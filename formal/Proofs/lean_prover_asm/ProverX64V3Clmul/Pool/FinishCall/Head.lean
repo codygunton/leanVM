@@ -31,10 +31,10 @@ open ProverAsm.Runtime (WordAt AtStop FixupsLayout FinishFixupsEnvAt TopologyAt 
 @[expose] public section
 
 /-- The environment of a walk of `run` at `st`: region 0 `run`'s frame (RSP `R` at its offset
-`8`), then `rs`, those of `ro` read-only. -/
+`8`), then `rs`, those of `ro` read-only; `ret` the return address of a call it ends in. -/
 abbrev renv (R : BitVec 64) (st : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat)
-    (vars : Nat → BitVec 64 := fun _ ↦ 0) : Env :=
-  { Env.ofMachine st ((R - 8#64, 2456) :: rs) vars with roRegions := ro }
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) : Env :=
+  { Env.ofMachine st ((R - 8#64, 2456) :: rs) vars ret with roRegions := ro }
 
 /-- The head's regions: `TOPOLOGY`'s bytes and `IN_TASK`. -/
 abbrev headRs [Kraken.Labels] (it : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -82,10 +82,59 @@ structure HeadOut [Kraken.Labels] (R it base : BitVec 64) (L T : Nat) (st st' : 
   it1 : WordAt st'.dmem it 1 1
   kept : Kept st.dmem st'.dmem
   env : ∀ sb, FinishFixupsEnvAt (fixLayout R base L T sb) st'.dmem
+  rm : ∀ q, InRange (R + 984#64) 16 q → st'.dmem.get? q = st.dmem.get? q
+
+/-- The frame's words at the offsets `os` hold in `d'` what they held in `d`. -/
+def FWords (os : List Nat) (R : BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ o ∈ os, ∀ i < 8, d'.get? (R + BitVec.ofNat 64 (o + i)) = d.get? (R + BitVec.ofNat 64 (o + i))
+
+/-- The frame's words `finish` reads and does not write: `L` (`16`), the outputs' base (`24`),
+`IN_TASK`'s address (`64`), the outputs' end (`104`), the run's state (`120`), `steps` (`272`), the
+pair mask (`984`), the `RowSet` (`992`). -/
+def finOs : List Nat := [16, 24, 64, 104, 120, 272, 984, 992]
+
+/-- The frame's words the count pass keeps from its chain on: `finOs`, and the buffer's capacity
+(`528`) and address (`536`). -/
+def cntOs : List Nat := [16, 24, 64, 104, 120, 272, 528, 536, 984, 992]
 
 end
 
 public section
+
+theorem FWords.trans {os : List Nat} {R : BitVec 64} {d d' d'' : DataMem} (h1 : FWords os R d d')
+    (h2 : FWords os R d' d'') : FWords os R d d'' := fun o ho i hi ↦ (h2 o ho i hi).trans (h1 o ho i hi)
+
+theorem FWords.mono {os os' : List Nat} {R : BitVec 64} {d d' : DataMem} (h : FWords os' R d d')
+    (hs : ∀ o ∈ os, o ∈ os') : FWords os R d d' := fun o ho i hi ↦ h o (hs o ho) i hi
+
+theorem FWords.refl (os : List Nat) (R : BitVec 64) (d : DataMem) : FWords os R d d := fun _ _ _ _ ↦ rfl
+
+/-- A word at a kept offset keeps its value. -/
+theorem FWords.word {os : List Nat} {R : BitVec 64} {d d' : DataMem} (h : FWords os R d d') {o v : Nat}
+    (ho : o ∈ os) (hw : WordAt d (R + BitVec.ofNat 64 o) 8 v) : WordAt d' (R + BitVec.ofNat 64 o) 8 v :=
+  hw.of_agree fun i hi ↦ by rw [ProverAsm.Runtime.add_ofNat_add_ofNat]; exact h o ho i hi
+
+/-- The words outside what a change writes are kept. -/
+theorem FWords.of_same {os : List Nat} {R : BitVec 64} {d d' : DataMem} {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ o ∈ os, ∀ i < 8, ¬ W (R + BitVec.ofNat 64 (o + i))) :
+    FWords os R d d' := fun o ho i hi ↦ hs _ (hW o ho i hi)
+
+/-- **The frame bytes a walk does not write**, between frame offsets `lo` and `hi` of region `0`
+at `F`: as at the walk's start, where the other regions written do not hold them. -/
+theorem frame_hole [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    (hwf : env.WFRo) {F : BitVec 64} (hb0 : env.regions[0]? = some (F, 2456)) {lo hi : Nat}
+    {q : BitVec 64} (hq1 : F.toNat + lo ≤ q.toNat) (hq2 : q.toNat < F.toNat + hi)
+    (hws : ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ lo ∨ hi ≤ w.off)
+    (hr : ∀ w ∈ S.mem, w.r ≠ 0 → ∀ b sz, env.regions[w.r]? = some (b, sz) →
+      b.toNat + w.off ≤ q.toNat → q.toNat < b.toNat + w.off + w.n → False) :
+    m.dmem.get? q = env.mem0.get? q :=
+  hm.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ by
+    by_cases h0 : w.r = 0
+    · rw [h0, hb0] at hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rcases hws w hw h0 with h | h <;> omega
+    · exact hr w hw h0 b sz hb h1 h2
 
 /-! ## The environment -/
 
@@ -94,28 +143,38 @@ theorem fr_add (R : BitVec 64) (o : Nat) :
   rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
     BitVec.sub_add_cancel]
 
+/-- A byte of the frame's `[984, 1000)` as a number. -/
+theorem rm_toNat {R q : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hq : InRange (R + 984#64) 16 q) :
+    (R - 8#64).toNat + 992 ≤ q.toNat ∧ q.toNat < (R - 8#64).toNat + 1008 := by
+  unfold NoWrap at hnw
+  have e : (R + 984#64).toNat = (R - 8#64).toNat + 992 := by
+    rw [show (984#64 : BitVec 64) = BitVec.ofNat 64 984 from rfl, ← fr_add R 984,
+      toNat_add_ofNat _ _ (by omega)]
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at hq
+  omega
+
 variable [Kraken.Labels]
 
 omit [Kraken.Labels] in
 theorem renv_base0 {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} : (renv R st rs ro vars).base 0 = R - 8#64 := rfl
+    {vars : Nat → BitVec 64} {ret : BitVec 64} : (renv R st rs ro vars ret).base 0 = R - 8#64 := rfl
 
 /-- RSP at the frame's offset `8`. -/
 theorem renv_rsp {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} (h : rspOf st = R) :
-    reg st .rsp = (Sym.ptr 0 8).eval (renv R st rs ro vars) := by
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (h : rspOf st = R) :
+    reg st .rsp = (Sym.ptr 0 8).eval (renv R st rs ro vars ret) := by
   show rspOf st = R - 8#64 + BitVec.ofInt 64 8
   rw [h, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
 
 /-- A frame word: frame offset `o` is region offset `o + 8`. -/
 theorem renv_word {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} {o n v : Nat} (h : WordAt st.dmem (R + BitVec.ofNat 64 o) n v) :
-    (Sym.load 0 (o + 8) n).eval (renv R st rs ro vars) = BitVec.ofNat 64 v :=
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {o n v : Nat} (h : WordAt st.dmem (R + BitVec.ofNat 64 o) n v) :
+    (Sym.load 0 (o + 8) n).eval (renv R st rs ro vars ret) = BitVec.ofNat 64 v :=
   load_eval (by show WordAt st.dmem (R - 8#64 + BitVec.ofNat 64 (o + 8)) n v; rw [fr_add]; exact h)
 
 theorem renv_ptr {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} (o : Nat) :
-    (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (renv R st rs ro vars) = R + BitVec.ofNat 64 o := by
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
+    (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (renv R st rs ro vars ret) = R + BitVec.ofNat 64 o := by
   show R - 8#64 + BitVec.ofInt 64 ((o + 8 : Nat) : Int) = _
   rw [BitVec.ofInt_natCast, fr_add]
 
@@ -363,9 +422,21 @@ structure Div2Out (R base : BitVec 64) (L T : Nat) (st st' : MachineData) : Prop
   rbx : reg st' .rbx = BitVec.ofNat 64 (nTasksOf L T)
   r14 : reg st' .r14 = BitVec.ofNat 64 (L + chunkW L T - 1)
   r15 : reg st' .r15 = BitVec.ofNat 64 (chunkW L T)
+  rm : ∀ q, InRange (R + 984#64) 16 q → st'.dmem.get? q = st.dmem.get? q
 
 omit [Host] in
 theorem chainA_r : ∀ w ∈ chainA, w.r ≠ 2 := by decide
+
+omit [Host] in
+theorem chainA_r0 : ∀ w ∈ chainA, w.r = 0 := by decide
+
+omit [Host] in
+/-- The chain's first words miss the frame's `[984, 1000)`. -/
+theorem chainA_rm : ∀ w ∈ chainA, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
+
+omit [Host] in
+/-- The chain's last words miss the frame's `[984, 1000)`. -/
+theorem chainB_rm : ∀ w ∈ chainB, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
 
 omit [Host] in
 theorem chainA_ws : ∀ w ∈ chainA, (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨
@@ -423,7 +494,7 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
         x < 2 ^ 64 → WordAt s.data.dmem (R - 8#64 + BitVec.ofNat 64 off) 8 x :=
       fun hoff hw hu hx ↦ wordAt_of_write hms h0 hoff hw hu (by simpa using hx) (by decide)
     refine .done _ ⟨hpcs, fun q hq ↦ hms.kept_ro hwf q (show (st.data.dmem.get? q).isSome by rw [hd]; exact hq), fun q hq ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_,
-      (hms.regs .r14 _ hr14).trans hmS, (hms.regs .r15 _ hr15).trans hwS⟩
+      (hms.regs .r14 _ hr14).trans hmS, (hms.regs .r15 _ hr15).trans hwS, fun q hq ↦ ?_⟩
     · rw [head_out hwf hms (lo := 448) (hi := 1048) (by rw [hmems]; exact chainA_ws)
         (by simpa using hq) (fun ⟨w, hw, hr⟩ ↦ absurd hr (chainA_r w (hmems ▸ hw))), hd]
     · exact hms.kept_ro hwf _ (h'.frame i hi)
@@ -443,6 +514,11 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
         (h1.regs r hr)
     · exact hms.df.trans h1.df
     · exact (hms.regs .rbx _ hv).trans (hrbx v hv)
+    · have hq' := rm_toNat h.frameNw hq
+      refine (frame_hole hms hwf h0 hq'.1 hq'.2 (by rw [hmems]; exact chainA_rm)
+        (fun w hw h0' ↦ absurd (chainA_r0 w (hmems ▸ hw)) h0')).trans ?_
+      show st.data.dmem.get? q = _
+      rw [hd]
   have hn32 : ∀ x : Nat, x < 2 ^ 32 → UnOp.apply .trunc .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x :=
     fun x hx ↦ by
       apply BitVec.eq_of_toNat_eq
@@ -636,7 +712,7 @@ theorem head_tail (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
   refine .done _ (.inr ⟨hps, ?_, ?_, fun r hr ↦ hkeep r (by simp [hr]) |>.trans (h2.regs r hr),
     hms.df.trans h2.df, (hkeep .rbx (by simp)).trans h2.rbx, (hkeep .r14 (by simp)).trans h2.r14,
     (hkeep .r15 (by simp)).trans h2.r15, fun q hq hq2 ↦ ?_, ?_,
-    fun q hq ↦ hms.kept_ro hwf q (h2.kept q hq), fun sb ↦ ?_⟩)
+    fun q hq ↦ hms.kept_ro hwf q (h2.kept q hq), fun sb ↦ ?_, fun q hq ↦ ?_⟩)
   · rw [rspOf, hms.regs .rsp _ hrs]
     exact (renv_ptr 0).trans (BitVec.add_zero _)
   · exact fun i hi ↦ hms.kept_ro hwf _ (h'.frame i hi)
@@ -669,6 +745,18 @@ theorem head_tail (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
       rw [BitVec.add_assoc, show (1024#64 : BitVec 64) + 16#64 = BitVec.ofNat 64 1040 from rfl]
       exact frame_word_keep (o := 1040) (n := 8) (lo := 704) (hi := 816) hnw hap (by omega)
         (by omega) (by omega) (by omega) h2.vL hout
+  · have hq' := rm_toNat hnw hq
+    refine (frame_hole hms hwf h0 hq'.1 hq'.2 (by rw [hmems]; exact chainB_rm) ?_).trans (h2.rm q hq)
+    intro w hw h0' b sz hb h1 h2'
+    rcases chainB_ws w (hmems ▸ hw) with ⟨hr, -⟩ | ⟨hr, ho, hn⟩
+    · exact h0' hr
+    rw [hr] at hb
+    simp only [env, Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
+      Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    unfold Apart at hap
+    unfold NoWrap at hnw
+    omega
 
 /-- **`finish`'s head** (`L567` to `L583`): under the cut's facts, the machine reaches the job's
 publication with the fixups' environment's chain in the frame, the task count in RBX and

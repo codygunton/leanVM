@@ -33,20 +33,20 @@ sym_walk derefWRsvPostW := run derefTab.rsv (jumpTable derefTab.rsv) [] 7 (rsvPo
 theorem derefWRsvPost : run derefTab.rsv (jumpTable derefTab.rsv) [] 7 (rsvPostS derefTab.H) = some (rsvPostL derefTab) := derefWRsvPostW.trans rfl
 sym_walk derefWFailW := run derefTab.fail (jumpTable derefTab.fail) [] 0 frS
 theorem derefWFail : run derefTab.fail (jumpTable derefTab.fail) [] 0 frS = some (failL derefTab) := derefWFailW.trans rfl
-sym_walk derefWDstW := run derefTab.seg (jumpTable derefTab.seg) cutsC 55 dstS
-theorem derefWDst : run derefTab.seg (jumpTable derefTab.seg) cutsC 55 dstS = some dstB := derefWDstW.trans rfl
-sym_walk derefWDstPostW := run derefTab.seg (jumpTable derefTab.seg) cutsC 60 frS
-theorem derefWDstPost : run derefTab.seg (jumpTable derefTab.seg) cutsC 60 frS = some (dstPostL derefTab) := derefWDstPostW.trans rfl
-sym_walk derefWV16W := run derefTab.seg (jumpTable derefTab.seg) cutsC 113 v16S
-theorem derefWV16 : run derefTab.seg (jumpTable derefTab.seg) cutsC 113 v16S = some v16B := derefWV16W.trans rfl
-sym_walk derefWV4W := run derefTab.seg (jumpTable derefTab.seg) cutsC 152 v4S
-theorem derefWV4 : run derefTab.seg (jumpTable derefTab.seg) cutsC 152 v4S = some v4B := derefWV4W.trans rfl
-sym_walk derefWRemW := run derefTab.seg (jumpTable derefTab.seg) cutsC 162 frS
-theorem derefWRem : run derefTab.seg (jumpTable derefTab.seg) cutsC 162 frS = some remB := derefWRemW.trans rfl
-sym_walk derefWS1W := run derefTab.seg (jumpTable derefTab.seg) cutsC 175 s1S
-theorem derefWS1 : run derefTab.seg (jumpTable derefTab.seg) cutsC 175 s1S = some s1B := derefWS1W.trans rfl
-sym_walk derefWS4W := run derefTab.seg (jumpTable derefTab.seg) cutsC 190 s4S
-theorem derefWS4 : run derefTab.seg (jumpTable derefTab.seg) cutsC 190 s4S = some s4B := derefWS4W.trans rfl
+sym_walk derefWDstW := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iDst dstS
+theorem derefWDst : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iDst dstS = some (dstL derefTab) := derefWDstW.trans rfl
+sym_walk derefWDstPostW := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRet frS
+theorem derefWDstPost : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRet frS = some (dstPostL derefTab) := derefWDstPostW.trans rfl
+sym_walk derefWV16W := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV16 v16S
+theorem derefWV16 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV16 v16S = some (v16L derefTab) := derefWV16W.trans rfl
+sym_walk derefWV4W := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV4 v4S
+theorem derefWV4 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV4 v4S = some (v4L derefTab) := derefWV4W.trans rfl
+sym_walk derefWRemW := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRem frS
+theorem derefWRem : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRem frS = some (remL derefTab) := derefWRemW.trans rfl
+sym_walk derefWS1W := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS1 s1S
+theorem derefWS1 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS1 s1S = some (s1L derefTab) := derefWS1W.trans rfl
+sym_walk derefWS4W := run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS4 s4S
+theorem derefWS4 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS4 s4S = some (s4L derefTab) := derefWS4W.trans rfl
 sym_walk derefWFail2W := run derefTab.fail2 (jumpTable derefTab.fail2) [] 0 frS
 theorem derefWFail2 : run derefTab.fail2 (jumpTable derefTab.fail2) [] 0 frS = some fail2B := derefWFail2W.trans rfl
 

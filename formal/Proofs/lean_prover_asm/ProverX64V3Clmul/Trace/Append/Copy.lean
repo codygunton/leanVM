@@ -70,20 +70,30 @@ def copyOk (n o : Nat) (mem : List Write) : Bool :=
 
 /-! ## The walks' leaves for a table -/
 
+/-- `dst`'s allocation for `T`. -/
+noncomputable def dstL (T : Tab) : List Leaf := dstB.map (·.reAt T.cmap)
+
 /-- After `dst`'s `malloc` for `T`: its failure, then by `C` and the overlap. -/
 noncomputable def dstPostL (T : Tab) : List Leaf :=
-  [dstPostB.L0.withStop (.out T.lFail2), dstPostB.L1, dstPostB.L2, dstPostB.L3, dstPostB.L4]
+  dstPostB.L0.withStop (.out T.lFail2) :: [dstPostB.L1, dstPostB.L2, dstPostB.L3, dstPostB.L4].map (·.reAt T.cmap)
 
-/-- **`T`'s walks of the copy**, the `SET` table's leaves but for the label of `dst`'s failed
-allocation. -/
+/-- The loops for `T`. -/
+noncomputable def v16L (T : Tab) : List Leaf := v16B.map (·.reAt T.cmap)
+noncomputable def v4L (T : Tab) : List Leaf := v4B.map (·.reAt T.cmap)
+noncomputable def remL (T : Tab) : List Leaf := remB.map (·.reAt T.cmap)
+noncomputable def s1L (T : Tab) : List Leaf := s1B.map (·.reAt T.cmap)
+noncomputable def s4L (T : Tab) : List Leaf := s4B.map (·.reAt T.cmap)
+
+/-- **`T`'s walks of the copy**, the `SET` table's leaves at `T`'s directives (`Tab.cmap`) but for
+the label of `dst`'s failed allocation. -/
 structure Tab.CopyOk (T : Tab) : Prop where
-  dst : run T.seg (jumpTable T.seg) cutsC 55 dstS = some dstB
-  dstPost : run T.seg (jumpTable T.seg) cutsC 60 frS = some (dstPostL T)
-  v16 : run T.seg (jumpTable T.seg) cutsC 113 v16S = some v16B
-  v4 : run T.seg (jumpTable T.seg) cutsC 152 v4S = some v4B
-  rem : run T.seg (jumpTable T.seg) cutsC 162 frS = some remB
-  s1 : run T.seg (jumpTable T.seg) cutsC 175 s1S = some s1B
-  s4 : run T.seg (jumpTable T.seg) cutsC 190 s4S = some s4B
+  dst : run T.seg (jumpTable T.seg) T.cutsC T.iDst dstS = some (dstL T)
+  dstPost : run T.seg (jumpTable T.seg) T.cutsC T.iRet frS = some (dstPostL T)
+  v16 : run T.seg (jumpTable T.seg) T.cutsC T.iV16 v16S = some (v16L T)
+  v4 : run T.seg (jumpTable T.seg) T.cutsC T.iV4 v4S = some (v4L T)
+  rem : run T.seg (jumpTable T.seg) T.cutsC T.iRem frS = some (remL T)
+  s1 : run T.seg (jumpTable T.seg) T.cutsC T.iS1 s1S = some (s1L T)
+  s4 : run T.seg (jumpTable T.seg) T.cutsC T.iS4 s4S = some (s4L T)
   fail2 : run T.fail2 (jumpTable T.fail2) [] 0 frS = some fail2B
   lFail2 : T.fail2[0]? = some (.label T.lFail2)
 
@@ -149,7 +159,7 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
   have hhw : ∀ {a v}, (∀ i < 8, hdr X.hb (a + BitVec.ofNat 64 i)) → WordAt d a 8 v → WordAt d' a 8 v :=
     fun ha hw ↦ hw.of_agree fun i hi ↦ hhd _ (ha i hi)
   have hHd : ∀ {o i : Nat}, o + i < 24 → hdr X.hb (X.hb + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    fun h ↦ by unfold hdr; rw [add_ofNat_add_ofNat]; exact inRange_off0 h (by decide)
+    fun h ↦ by unfold hdr; rw [add_ofNat_add_ofNat]; exact inRange_off0 h (by leaf_decide)
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
   have e72 : X.hb + 8#64 = X.hb + BitVec.ofNat 64 8 := rfl
   refine ⟨hs.rs.of_agree hy hk fun q h1 h2 h3 ↦ hag q fun h ↦ h3 (hD q h).1,
@@ -160,7 +170,9 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR,
+    fun q hq ↦ (hag q fun h ↦ hq (.inr (.inr (hs.new_w (hD q h).1 (hD q h).2.2)))).trans (hs.same q hq),
+    hs.sep⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -171,8 +183,8 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     exact ⟨h3, h4, (hag q fun h ↦ (hD q h).2.2 ⟨h1, h2⟩).trans h5⟩
 
 /-- **The copy's state**, `i` pointers copied: the resize done (`C` chunks of pointers `cp`), `dst` a
-live block of `8 C` bytes at `p`, none of them the buffer's or, but the old buffer's, a block of
-the start's; `dst[c] = cp c` for `c < i`. -/
+live block of `8 C` bytes at `p`, none of them the buffer's, a chunk's or, but the old buffer's, a
+block of the start's; `dst[c] = cp c` for `c < i`. -/
 structure CState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (p : BitVec 64) (i : Nat) (d : DataMem) :
     Prop where
@@ -180,6 +192,7 @@ structure CState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
   dst : (p, 8 * chunksOf X.E) ∈ σ.live
   dstOk : ∀ q, InRange p (8 * chunksOf X.E) q → ¬ InRegions (hc.block 24) q ∧
     ¬ (InLive X.σ0 q ∧ ¬ InRegions (X.hc0.block 24) q)
+  dstNew : ∀ q, InRange p (8 * chunksOf X.E) q → ∀ c < chunksOf X.E, ¬ InRange (cp c) X.cb q
   copied : ∀ c < i, WordAt d (p + BitVec.ofNat 64 (8 * c)) 8 (cp c).toNat
 
 theorem CState.noWrap {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
@@ -188,6 +201,16 @@ theorem CState.noWrap {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     Mapped d p (8 * chunksOf X.E) ∧ NoWrap p (8 * chunksOf X.E) ∧ p ≠ 0 :=
   let h' := h.ast.rs.rt.2.1.2.2 _ h.dst
   ⟨h'.1, h'.2.1, h'.2.2.1⟩
+
+/-- **`dst`'s bytes are fresh** since the resize's start: the runtime's then, unmapped at `m0`, or the
+old buffer's (a block live at the start holds only the old buffer's bytes of `dst`, by `dstOk`). -/
+theorem CState.dstFresh {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+    {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {p : BitVec 64} {i : Nat} {d : DataMem}
+    (h : CState rt S m0 K X σ hc cp p i d) {q : BitVec 64} (hq : InRange p (8 * chunksOf X.E) q) :
+    X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q := by
+  by_cases hb : (p, 8 * chunksOf X.E) ∈ X.σ0.live
+  · exact .inr (.inr (Classical.byContradiction fun hn ↦ (h.dstOk q hq).2 ⟨⟨_, hb, hq⟩, hn⟩))
+  · exact h.ast.growR _ h.dst hb q hq
 
 /-- A copying walk's regions: the frame, `n` entries' pointers from entry `i` (read only), `dst`'s
 words `i` to `i + n`. -/
@@ -283,7 +306,7 @@ theorem CState.step {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 �
     rw [inRange_iff (by omega)]
     omega
   refine ⟨hs.of_live hy (hm.kept_ro hwf) hag fun q hq ↦ ⟨⟨_, h.dst, hsub q hq⟩, h.dstOk q (hsub q hq)⟩,
-    h.dst, h.dstOk, fun c hc' ↦ ?_⟩
+    h.dst, h.dstOk, h.dstNew, fun c hc' ↦ ?_⟩
   by_cases hci : c < i
   · refine (h.copied c hci).of_agree fun t ht ↦ hag _ fun hin' ↦ ?_
     rw [inRange_iff (by omega), hdst, add_ofNat_add_ofNat, toNat_add_ofNat _ _ (by omega)] at hin'
@@ -379,7 +402,7 @@ theorem lastBlk_eval [Kraken.Labels] {env : Env} {r : Sym} {C j : Nat} (hC : C <
     omega
   show (if !CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (r.eval env))
     (BitVec.ofNat 64 (2 ^ j - 1))) (BitVec.ofNat 64 0) then _ else _) = _
-  rw [hr, trunc_and_apply hC hk, eq32_apply hm (by decide)]
+  rw [hr, trunc_and_apply hC hk, eq32_apply hm (by leaf_decide)]
   unfold lastBlk
   by_cases h0 : C % 2 ^ j = 0
   · simp only [h0, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
@@ -430,43 +453,43 @@ def CHead (k j : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64
     reg st.data .r12 = X.tls ∧ R hc.ptr st.data
 
 /-- The loop of 16 at `i`. -/
-def C113 (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CV16 (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (i : Nat) (st : MachineState) : Prop :=
-  i % 16 = 0 ∧ i + 16 ≤ stopAt 16 (chunksOf X.E) ∧ CHead k 113 rt S m0 K X p i (fun buf d ↦
+  i % 16 = 0 ∧ i + 16 ≤ stopAt 16 (chunksOf X.E) ∧ CHead k T.iV16 rt S m0 K X p i (fun buf d ↦
     reg d .rdi = BitVec.ofNat 64 i ∧ reg d .rsi = centry buf i + BitVec.ofNat 64 296 ∧
     reg d .rcx = BitVec.ofNat 64 (stopAt 16 (chunksOf X.E)) ∧
     reg d .rdx = BitVec.ofNat 64 (lastBlk 16 (chunksOf X.E))) st
 
 /-- The loop of 4 at `i`. -/
-def C152 (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CV4 (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (i : Nat) (st : MachineState) : Prop :=
-  i % 4 = 0 ∧ i + 4 ≤ stopAt 4 (chunksOf X.E) ∧ CHead k 152 rt S m0 K X p i (fun buf d ↦
+  i % 4 = 0 ∧ i + 4 ≤ stopAt 4 (chunksOf X.E) ∧ CHead k T.iV4 rt S m0 K X p i (fun buf d ↦
     reg d .rdx = BitVec.ofNat 64 i ∧ reg d .rsi = centry buf i + 8#64 ∧
     reg d .rcx = BitVec.ofNat 64 (stopAt 4 (chunksOf X.E))) st
 
 /-- `.LBB507_248` at `i`. -/
-def C162 (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CRem (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (i : Nat) (st : MachineState) : Prop :=
-  i < chunksOf X.E ∧ CHead k 162 rt S m0 K X p i (fun _ d ↦ reg d .rcx = BitVec.ofNat 64 i) st
+  i < chunksOf X.E ∧ CHead k T.iRem rt S m0 K X p i (fun _ d ↦ reg d .rcx = BitVec.ofNat 64 i) st
 
 /-- The loop of 1 from `i0`, `t` done. -/
-def C175 (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CS1 (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (i0 t : Nat) (st : MachineState) : Prop :=
-  i0 < chunksOf X.E ∧ t < (chunksOf X.E - i0) % 4 ∧ CHead k 175 rt S m0 K X p (i0 + t) (fun buf d ↦
+  i0 < chunksOf X.E ∧ t < (chunksOf X.E - i0) % 4 ∧ CHead k T.iS1 rt S m0 K X p (i0 + t) (fun buf d ↦
     reg d .rsi = centry buf i0 + 8#64 ∧ reg d .r8 = BitVec.ofNat 64 (3 * t) ∧
     reg d .rdi = BitVec.ofNat 64 (3 * ((chunksOf X.E - i0) % 4)) ∧
     reg d .rdx = BitVec.ofNat 64 (i0 + t) ∧ reg d .rcx = BitVec.ofNat 64 i0) st
 
 /-- The unrolled loop of 4 at `i`. -/
-def C190 (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CS4 (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (i : Nat) (st : MachineState) : Prop :=
-  i < chunksOf X.E ∧ (chunksOf X.E - i) % 4 = 0 ∧ CHead k 190 rt S m0 K X p i (fun buf d ↦
+  i < chunksOf X.E ∧ (chunksOf X.E - i) % 4 = 0 ∧ CHead k T.iS4 rt S m0 K X p i (fun buf d ↦
     reg d .rdx = BitVec.ofNat 64 i ∧ reg d .rcx = centry buf i + BitVec.ofNat 64 80) st
 
 /-- **The pointers copied**, at the job (`.LBB507_254`). -/
-def CDone (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def CDone (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (p : BitVec 64) (st : MachineState) : Prop :=
-  CHead k 203 rt S m0 K X p (chunksOf X.E) (fun _ _ ↦ True) st
+  CHead k T.iJob rt S m0 K X p (chunksOf X.E) (fun _ _ ↦ True) st
 
 end
 
@@ -601,10 +624,10 @@ variable [Host]
 /-- **The loop of 16**: to its next step, or past it to `.LBB507_248` or the loop of 4. -/
 theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (h : C113 k rt S m0 K X p i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ C113 k rt S m0 K X p (i + 16) st' ∨
-      C162 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
-      C152 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
+    {st : MachineState} (h : CV16 T k rt S m0 K X p i st) :
+    Eventually (step1 Host.exe) (fun st' ↦ CV16 T k rt S m0 K X p (i + 16) st' ∨
+      CRem T k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
+      CV4 T k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
   obtain ⟨hi16, hle, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdi, hrsi, hrcx, hrdx⟩ := h
   have hC62 := lt64_of_cs hcs
   have hlb := lastBlk_le (k := 16) (C := chunksOf X.E) (by omega)
@@ -630,7 +653,7 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     rw [hrcx, hrdi, add_ofNat_apply, eq_apply (by omega) (by omega), Nat.add_comm 16]
   have hcB : (SBool.cmp .ult .W32 (.reg .rdx) (.lit 5)).eval env = decide (lastBlk 16 (chunksOf X.E) < 5) := by
     show CmpOp.apply .ult .W32 (reg st.data .rdx) (BitVec.ofNat 64 5) = _
-    rw [hrdx, ult32_apply (by omega) (by decide)]
+    rw [hrdx, ult32_apply (by omega) (by leaf_decide)]
   have leaf : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
       copyOk 16 0 S'.mem = true → S'.reg .rsp = some (.ptr 0 8) →
       (∀ r ∈ [Reg64.rax, .r13, .rbp, .r12], S'.reg r = some (.reg r)) →
@@ -646,7 +669,7 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     subst hpc'
     rw [hcA] at hc1
     have hne : stopAt 16 (chunksOf X.E) ≠ i + 16 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inl ⟨by omega, by omega, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7, ?_, ?_,
       (hm'.regs .rcx _ rfl).trans hrcx, (hm'.regs .rdx _ rfl).trans hrdx⟩)
     · refine (hm'.regs .rdi _ rfl).trans ?_
@@ -661,7 +684,7 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     rw [hcB] at hc1
     rw [hcA] at hc2
     have he : stopAt 16 (chunksOf X.E) = i + 16 := by simpa using hc2
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inr (.inl ⟨by omega, rfl, σ, hc, cp, he ▸ g1, g2, g3, g4, g5, g6, g7,
       (hm'.regs .rcx _ rfl).trans hrcx⟩))
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
@@ -674,7 +697,7 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     have h4m := stopAt_mod (k := 4) (C := chunksOf X.E)
     have h4b := lastBlk_le (k := 4) (C := chunksOf X.E) (by omega)
     have h4c : stopAt 4 (chunksOf X.E) + lastBlk 4 (chunksOf X.E) = (chunksOf X.E) := by unfold stopAt; omega
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inr (.inr ⟨by omega, by omega, rfl, σ, hc, cp, he ▸ g1, g2, g3, g4, g5, g6, g7,
       ?_, ?_, ?_⟩))
     · exact (hm'.regs .rdx _ rfl).trans hrcx
@@ -686,9 +709,9 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 /-- **The loop of 4**: to its next step, or past it to `.LBB507_248`. -/
 theorem v4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (h : C152 k rt S m0 K X p i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ C152 k rt S m0 K X p (i + 4) st' ∨
-      C162 k rt S m0 K X p (stopAt 4 (chunksOf X.E)) st') st := by
+    {st : MachineState} (h : CV4 T k rt S m0 K X p i st) :
+    Eventually (step1 Host.exe) (fun st' ↦ CV4 T k rt S m0 K X p (i + 4) st' ∨
+      CRem T k rt S m0 K X p (stopAt 4 (chunksOf X.E)) st') st := by
   obtain ⟨hi4, hle, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdx, hrsi, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
   have hsm := stopAt_mod (k := 4) (C := chunksOf X.E)
@@ -727,7 +750,7 @@ theorem v4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     subst hpc'
     rw [hcA] at hc1
     have hne : stopAt 4 (chunksOf X.E) ≠ i + 4 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inl ⟨by omega, by omega, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7, ?_, ?_,
       (hm'.regs .rcx _ rfl).trans hrcx⟩)
     · refine (hm'.regs .rdx _ rfl).trans ?_
@@ -741,16 +764,16 @@ theorem v4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     subst hpc'
     rw [hcA] at hc1
     have he : stopAt 4 (chunksOf X.E) = i + 4 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inr ⟨hsC, rfl, σ, hc, cp, he ▸ g1, g2, g3, g4, g5, g6, g7,
       (hm'.regs .rcx _ rfl).trans hrcx⟩)
 
 /-- **The unrolled loop of 4**: to its next step, or past the last to the job. -/
 theorem s4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (h : C190 k rt S m0 K X p i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ C190 k rt S m0 K X p (i + 4) st' ∨
-      CDone k rt S m0 K X p st') st := by
+    {st : MachineState} (h : CS4 T k rt S m0 K X p i st) :
+    Eventually (step1 Host.exe) (fun st' ↦ CS4 T k rt S m0 K X p (i + 4) st' ∨
+      CDone T k rt S m0 K X p st') st := by
   obtain ⟨hiC, h4, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdx, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
   have hin : i + 4 ≤ chunksOf X.E := by omega
@@ -784,7 +807,7 @@ theorem s4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     subst hpc'
     rw [hcA] at hc1
     have hne : chunksOf X.E ≠ i + 4 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inl ⟨by omega, by omega, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7, ?_, ?_⟩)
     · refine (hm'.regs .rdx _ rfl).trans ?_
       show BinOp.apply .add .W64 (BitVec.ofNat 64 4) (reg st.data .rdx) = _
@@ -797,16 +820,16 @@ theorem s4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     subst hpc'
     rw [hcA] at hc1
     have he : chunksOf X.E = i + 4 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     exact .done _ (.inr ⟨rfl, σ, hc, cp, he ▸ g1, g2, g3, g4, g5, g6, g7, trivial⟩)
 
 
 /-- **`.LBB507_248`**: the pointers left modulo 4 one at a time, or none, to the unrolled loop. -/
 theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (h : C162 k rt S m0 K X p i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ C190 k rt S m0 K X p i st' ∨
-      C175 k rt S m0 K X p i 0 st') st := by
+    {st : MachineState} (h : CRem T k rt S m0 K X p i st) :
+    Eventually (step1 Host.exe) (fun st' ↦ CS4 T k rt S m0 K X p i st' ∨
+      CS1 T k rt S m0 K X p i 0 st') st := by
   obtain ⟨hiC, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
   have hF := hy.frame
@@ -824,7 +847,7 @@ theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
       (.lit 3)) (.lit 0)).eval env = decide ((chunksOf X.E - i) % 4 = 0) := by
     show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (BinOp.apply .sub .W32 (UnOp.apply .trunc .W32
       (reg st.data .r13)) (reg st.data .rcx)) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 0) = _
-    rw [hrem, eq32_apply (by omega) (by decide)]
+    rw [hrem, eq32_apply (by omega) (by leaf_decide)]
   have hja : ((SBool.cmp .ult .W64 (.bin .sub .W64 (.reg .rcx) (.reg .r13)) (.lit 18446744073709551612)).not.and
       (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .rcx) (.reg .r13)) (.lit 18446744073709551612)).not).eval env =
       decide (chunksOf X.E - i < 4) := by
@@ -853,7 +876,7 @@ theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     subst hpc'
     rw [hc0] at hc2
     simp only [decide_eq_true_eq] at hc2
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hkeep hm' rfl rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hkeep hm' rfl rfl (by leaf_decide)
     exact .done _ (.inl ⟨hiC, hc2, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7,
       (hm'.regs .rdx _ rfl).trans hrcx, (hm'.regs .rcx _ rfl).trans (centry_sym 80 hrbp hrcx)⟩)
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -861,7 +884,7 @@ theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
     subst hpc'
     rw [hc0] at hc1
     simp only [decide_eq_false_iff_not] at hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hkeep hm' rfl rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hkeep hm' rfl rfl (by leaf_decide)
     refine .done _ (.inr ⟨hiC, by omega, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7,
       (hm'.regs .rsi _ rfl).trans (centry_sym 8 hrbp hrcx), (hm'.regs .r8 _ rfl).trans rfl, ?_,
       (hm'.regs .rdx _ rfl).trans hrcx, (hm'.regs .rcx _ rfl).trans hrcx⟩)
@@ -877,10 +900,10 @@ theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 /-- **The loop of 1**: to its next step, or past the last to the job or the unrolled loop. -/
 theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i0 t : Nat}
-    {st : MachineState} (h : C175 k rt S m0 K X p i0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ C175 k rt S m0 K X p i0 (t + 1) st' ∨
-      CDone k rt S m0 K X p st' ∨
-      C190 k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
+    {st : MachineState} (h : CS1 T k rt S m0 K X p i0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ CS1 T k rt S m0 K X p i0 (t + 1) st' ∨
+      CDone T k rt S m0 K X p st' ∨
+      CS4 T k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
   obtain ⟨hiC, ht, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrsi, hr8, hrdi, hrdx, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
   have hin : i0 + t + 1 ≤ chunksOf X.E := by omega
@@ -929,7 +952,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     subst hpc'
     rw [hcA] at hc1
     have hne : t + 1 ≠ (chunksOf X.E - i0) % 4 := by simpa using hc1
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inl ⟨hiC, by omega, rfl, σ, hc, cp, g1, g2, g3, g4, g5, g6, g7,
       (hm'.regs .rsi _ rfl).trans hrsi, ?_, (hm'.regs .rdi _ rfl).trans hrdi,
       (hm'.regs .rdx _ rfl).trans hrdx1, (hm'.regs .rcx _ rfl).trans hrcx⟩)
@@ -946,7 +969,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     simp only [decide_eq_true_eq] at hc1
     have he : t + 1 = (chunksOf X.E - i0) % 4 := by simpa using hc2
     have hall : i0 + t + 1 = chunksOf X.E := by omega
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     exact .done _ (.inr (.inl ⟨rfl, σ, hc, cp, hall ▸ g1, g2, g3, g4, g5, g6, g7, trivial⟩))
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
     simp only [Stop.Ok] at hpc'
@@ -956,7 +979,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
     simp only [decide_eq_false_iff_not] at hc1
     have he : t + 1 = (chunksOf X.E - i0) % 4 := by simpa using hc2
     have hall : i0 + t + 1 = i0 + (chunksOf X.E - i0) % 4 := by omega
-    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by decide) (by decide) rfl (by decide)
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := leaf hm' (by leaf_decide) (by leaf_decide) rfl (by leaf_decide)
     refine .done _ (.inr (.inr ⟨by omega, by omega, rfl, σ, hc, cp, hall ▸ g1, g2, g3, g4, g5, g6, g7,
       ?_, ?_⟩))
     · rw [← hall]; exact (hm'.regs .rdx _ rfl).trans hrdx1
@@ -983,15 +1006,15 @@ theorem fail_stop2 (hC : T.CopyOk) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/
 theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
-    (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ p, C113 k rt S m0 K X p 0 st' ∨ C152 k rt S m0 K X p 0 st' ∨
-      C162 k rt S m0 K X p 0 st' ∨ AtStop st') st := by
+    (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone T k rt S m0 K X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ p, CV16 T k rt S m0 K X p 0 st' ∨ CV4 T k rt S m0 K X p 0 st' ∨
+      CRem T k rt S m0 K X p 0 st' ∨ AtStop st') st := by
   obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13, hr12⟩ := h
   have hF := hy.frame
   have hC62 : chunksOf X.E < 2 ^ 59 := by have := hs.capC; have := hs.cap63; omega
   have hgm := hs.rs.rt.2.2.1 "malloc" (by simp [runtimeSyms])
   let env : Env := { Env.ofMachine st.data [(X.F - 8#64, 176), (gotAddr "malloc", 8)] (fun _ ↦ 0)
-    (Host.addrOf (k + 60)).toBitVec with roRegions := [1] }
+    (Host.addrOf (k + T.iRet)).toBitVec with roRegions := [1] }
   have hfm : Mapped st.data.dmem (X.F - 8#64) 176 := fun t ht ↦ (hs.rs.lowOk _ (hF.frame_low ht)).1
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨hfm, hF.noWrap⟩, ⟨hgm.1.1, hgm.2.1⟩, trivial⟩ ?_
@@ -1006,7 +1029,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     subst hr1
     cases h1
     cases h2
-    exact hF.apart (by decide) fun t ht ↦ hy.got _ (by simp [runtimeSyms]) t ht
+    exact hF.apart (by leaf_decide) fun t ht ↦ hy.got _ (by simp [runtimeSyms]) t ht
   have hm0 : Match env dstS st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
@@ -1036,6 +1059,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
           omega
         have := hm1.mem 0 _ 176 rfl _ hi8.2
         unfold memByte at this
+        simp only [Leaf.reAt_S] at this
         rw [show findWrite 0 (q - (X.F - 8#64)).toNat dstB.S0.mem = none by
           rw [show dstB.S0.mem = [⟨0, 0, 8, .retAddr⟩] from rfl]
           simp only [findWrite]
@@ -1043,7 +1067,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
           · omega
           · rfl, ← addr_of_sub] at this
         exact this
-    · refine get?_of_unwritten hm1 hwf (rs := [0]) (by decide) fun r hr b sz hb hin' ↦ ?_
+    · refine get?_of_unwritten hm1 hwf (rs := [0]) (by leaf_decide) fun r hr b sz hb hin' ↦ ?_
       rw [List.mem_singleton] at hr
       subst hr
       cases hb
@@ -1089,10 +1113,10 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     rw [and_self_apply, eq_zero_apply]
   have h17 : (SBool.not (.cmp .ult .W64 (.reg .r13) (.lit 17))).eval env2 = !decide (chunksOf X.E < 17) := by
     show (!CmpOp.apply .ult .W64 (reg st2.data .r13) (BitVec.ofNat 64 17)) = _
-    rw [hr13', ult_apply (by omega) (by decide)]
+    rw [hr13', ult_apply (by omega) (by leaf_decide)]
   have h5 : (SBool.cmp .ult .W64 (.reg .r13) (.lit 5)).eval env2 = decide (chunksOf X.E < 5) := by
     show CmpOp.apply .ult .W64 (reg st2.data .r13) (BitVec.ofNat 64 5) = _
-    rw [hr13', ult_apply (by omega) (by decide)]
+    rw [hr13', ult_apply (by omega) (by leaf_decide)]
   -- The copy's state, nothing copied.
   have hcs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.mem = [] → p ≠ 0 →
       CState rt S m0 K X σ' hc cp p 0 d.dmem := by
@@ -1102,10 +1126,13 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     rw [hdm]
     have hcap := hs1.cap63
     have hcC := hs1.capC
-    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
-    have hq' := (hpn (q - p).toNat hq).2.2.2
-    rw [← addr_of_sub p q] at hq'
-    refine ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun q hq c hc hin ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact hq' ⟨_, hs1.chunks c hc, hin⟩
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d →
       (∀ r ∈ [Reg64.rax, .r13, .rbp, .r12], S'.reg r = some (.reg r)) → S'.reg .rsp = some (.ptr 0 8) →
       reg d .rsp = X.F ∧ d.df = false ∧ reg d .rax = p ∧ reg d .r13 = BitVec.ofNat 64 (chunksOf X.E) ∧
@@ -1124,7 +1151,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     subst hpc3
     rw [hA] at hc0
     have hp0 : p ≠ 0 := by simpa using hc0
-    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by decide) rfl
+    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by leaf_decide) rfl
     exact .done _ ⟨p, .inr (.inr (.inl ⟨hC0, rfl, σ', hc, cp, hcs hm3 rfl hp0, g1, g2, g3, g4, g5, g6,
       hm3.regs .rcx (.lit 0) rfl⟩))⟩
   · rintro ⟨d, pc⟩ ⟨hm3, ⟨hc17, -, -, hc0, -⟩, hpc3⟩
@@ -1134,7 +1161,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     rw [hA] at hc0
     have hp0 : p ≠ 0 := by simpa using hc0
     have hge : 17 ≤ chunksOf X.E := by simpa using hc17
-    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by decide) rfl
+    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by leaf_decide) rfl
     have hsm := stopAt_mod (k := 16) (C := chunksOf X.E)
     have hlb := lastBlk_le (k := 16) (C := chunksOf X.E) (by omega)
     refine .done _ ⟨p, .inl ⟨rfl, by unfold stopAt at hsm ⊢; omega, rfl, σ', hc, cp, hcs hm3 rfl hp0,
@@ -1154,7 +1181,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     rw [hA] at hc0
     have hp0 : p ≠ 0 := by simpa using hc0
     have hge : 5 ≤ chunksOf X.E := by simpa using hc5
-    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by decide) rfl
+    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by leaf_decide) rfl
     have hsm := stopAt_mod (k := 4) (C := chunksOf X.E)
     have hlb := lastBlk_le (k := 4) (C := chunksOf X.E) (by omega)
     refine .done _ ⟨p, .inr (.inl ⟨rfl, by unfold stopAt at hsm ⊢; omega, rfl, σ', hc, cp, hcs hm3 rfl hp0,
@@ -1173,7 +1200,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     dsimp only at hc0
     rw [hA] at hc0
     have hp0 : p ≠ 0 := by simpa using hc0
-    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by decide) rfl
+    obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hregs hm3 (by leaf_decide) rfl
     exact .done _ ⟨p, .inr (.inr (.inl ⟨hC0, rfl, σ', hc, cp, hcs hm3 rfl hp0, g1, g2, g3, g4, g5, g6,
       hm3.regs .rcx (.lit 0) rfl⟩))⟩
 
@@ -1183,8 +1210,8 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
 /-- The unrolled loop of 4, from `i`: to the job. -/
 theorem s4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
-    ∀ n i, chunksOf X.E - i = n → ∀ st, C190 k rt S m0 K X p i st →
-      Eventually (step1 Host.exe) (CDone k rt S m0 K X p) st := by
+    ∀ n i, chunksOf X.E - i = n → ∀ st, CS4 T k rt S m0 K X p i st →
+      Eventually (step1 Host.exe) (CDone T k rt S m0 K X p) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -1197,9 +1224,9 @@ theorem s4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 /-- The loop of 1, from `i0`, `t` done: to the job or the unrolled loop. -/
 theorem s1_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i0 : Nat} :
-    ∀ n t, (chunksOf X.E - i0) % 4 - t = n → ∀ st, C175 k rt S m0 K X p i0 t st →
-      Eventually (step1 Host.exe) (fun st' ↦ CDone k rt S m0 K X p st' ∨
-        C190 k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
+    ∀ n t, (chunksOf X.E - i0) % 4 - t = n → ∀ st, CS1 T k rt S m0 K X p i0 t st →
+      Eventually (step1 Host.exe) (fun st' ↦ CDone T k rt S m0 K X p st' ∨
+        CS4 T k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
   intro n
   induction n with
   | zero => intro t hn st h; exact absurd h.2.1 (by omega)
@@ -1214,8 +1241,8 @@ theorem s1_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 /-- The loop of 4, from `i`: to `.LBB507_248`. -/
 theorem v4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
-    ∀ n i, stopAt 4 (chunksOf X.E) - i = n → ∀ st, C152 k rt S m0 K X p i st →
-      Eventually (step1 Host.exe) (C162 k rt S m0 K X p (stopAt 4 (chunksOf X.E))) st := by
+    ∀ n i, stopAt 4 (chunksOf X.E) - i = n → ∀ st, CV4 T k rt S m0 K X p i st →
+      Eventually (step1 Host.exe) (CRem T k rt S m0 K X p (stopAt 4 (chunksOf X.E))) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -1228,9 +1255,9 @@ theorem v4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 /-- The loop of 16, from `i`: to `.LBB507_248` or the loop of 4. -/
 theorem v16_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
-    ∀ n i, stopAt 16 (chunksOf X.E) - i = n → ∀ st, C113 k rt S m0 K X p i st →
-      Eventually (step1 Host.exe) (fun st' ↦ C162 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
-        C152 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
+    ∀ n i, stopAt 16 (chunksOf X.E) - i = n → ∀ st, CV16 T k rt S m0 K X p i st →
+      Eventually (step1 Host.exe) (fun st' ↦ CRem T k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
+        CV4 T k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -1244,8 +1271,8 @@ theorem v16_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 /-- From `.LBB507_248` at `i`: to the job. -/
 theorem rem_done {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (h : C162 k rt S m0 K X p i st) :
-    Eventually (step1 Host.exe) (CDone k rt S m0 K X p) st := by
+    {st : MachineState} (h : CRem T k rt S m0 K X p i st) :
+    Eventually (step1 Host.exe) (CDone T k rt S m0 K X p) st := by
   refine Eventually.bind (rem_spec hC hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact s4_loop hC hp hy _ i rfl st1 h1
@@ -1259,11 +1286,11 @@ a live block of `8 C` bytes holding chunk `c`'s pointer at `8 c`, at the job (`C
 (`dst`'s allocation failing). -/
 theorem copy_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
-    (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st := by
+    (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone T k rt S m0 K X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone T k rt S m0 K X p st') ∨ AtStop st') st := by
   refine Eventually.bind (dst_spec hC hp hp3 hmal hy h) fun st1 ⟨p, h1⟩ ↦ ?_
-  have lift : ∀ st', CDone k rt S m0 K X p st' → Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st' := fun st' h' ↦ .done _ (.inl ⟨p, h'⟩)
+  have lift : ∀ st', CDone T k rt S m0 K X p st' → Eventually (step1 Host.exe)
+      (fun st' ↦ (∃ p, CDone T k rt S m0 K X p st') ∨ AtStop st') st' := fun st' h' ↦ .done _ (.inl ⟨p, h'⟩)
   rcases h1 with h1 | h1 | h1 | h1
   · refine Eventually.bind (v16_loop hC hp hy _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2

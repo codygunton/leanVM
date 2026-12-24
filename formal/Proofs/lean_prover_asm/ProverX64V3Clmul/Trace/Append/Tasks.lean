@@ -1,11 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Seg
+public import ProverX64V3Clmul.Trace.Append.TasksWalks
 public import ProverX64V3Clmul.Trace.Common
 public import Bridge.ProverAsm.Statement.RawVec
-public import Elf.X64.Sym.WalkCmd
-public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Trace.Append.Seg
 
 /-!
 # `Rows::append`'s tasks, in `RowSet::append` (x86-64)
@@ -15,10 +12,16 @@ table's source chunks, the 32-byte task (the chunk's `Vec`, the part's offsets a
 row the chunk goes to) pushed on the tasks' `Vec` (in the frame at `F + 56`), `grow_one` growing it
 when it is full; `end`, at `F + 16`, the row after the last.
 
-The `SET` dispatch's loop (`setSeg`, from `.LBB507_213`): the entry (directive 0), the parts' loop
-(`.LBB507_216`, 17), the chunks' loop head (`.LBB507_219`, 47: the push's capacity check, a call
-of `grow_one` returning to 53) and body (`.LBB507_218`, 33), to `.LBB507_222` (55). Each block runs
-by a walk (`sym_walk`) with the frame as region 0, from the return slot of a call at `F - 8`.
+A table's loop (`Tbl.tseg`; for `SET` from `.LBB507_213`): the entry (`Tbl.iEnt`; `XOR`'s is the
+function's prologue), the parts' loop (`Tbl.iOut`, `.LBB507_216`), the chunks' loop head
+(`Tbl.iHead`, `.LBB507_219`: the push's capacity check, a call of `grow_one` returning to
+`Tbl.iPost`) and body (`Tbl.iBody`, `.LBB507_218`), to the resize (`Tbl.iEnd`, `.LBB507_222`). The
+six tables' loops are one code but for the table's place in the `RowSet` (`Tbl.H`), a few registers
+and the part's frame word (`Tbl.rOff`, `Tbl.rVec`, `Tbl.rEnd`, `Tbl.rPart`, `Tbl.partSlot`) and the
+order of the blocks. Each block runs by a walk (`sym_walk`, `TasksWalks.lean`) with the frame as
+region 0, from the return slot of a call at `F - 8`; a step's proof is stated for a table `t` about
+`t`'s walk's leaves (`TasksLeaves.lean`), the facts it reads off them checked for each table
+(`Tbl.ent_ok`, `Tbl.out_ok`, `Tbl.head_ok`, `Tbl.body_ok`).
 
 The parts are `Parts`: `P` parts at `pp`, each a `RowSet` `rs p`, its offsets `op p` and their
 count `ol p`; the table's chunks of part `p`, `nc p` chunk `Vec`s at `cp p`, chunk `c` of `cl p c`
@@ -34,6 +37,8 @@ namespace ProverX64V3Clmul.Trace.Append
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+
+variable {σL : RtState} {dS : DataMem}
 
 @[expose] public section
 
@@ -108,7 +113,7 @@ def slot (F : BitVec 64) (o : Nat) : BitVec 64 := F + BitVec.ofNat 64 o
 
 /-- The frame's bytes (the walks' region 0, from the return slot at `F - 8`) and `grow_one`'s
 stack of `S` bytes below the slot. -/
-def low (F : BitVec 64) (S : Nat) : BitVec 64 → Prop := InRange (F - BitVec.ofNat 64 (S + 8)) (S + 184)
+def low (F : BitVec 64) (S : Nat) : BitVec 64 → Prop := InRange (F - BitVec.ofNat 64 (S + 8)) (S + 176)
 
 /-- `q` is in a live heap block. -/
 def InLive (σ : RtState) (q : BitVec 64) : Prop := ∃ b ∈ σ.live, InRange b.1 b.2 q
@@ -119,10 +124,15 @@ variable [Kraken.Labels]
 the runtime's state, the block live and below `2^63` bytes; the frame and `grow_one`'s stack data
 memory that the runtime does not own, apart from the block and from every live block; the bytes `K`
 as at the entry `m0`, not the runtime's and apart from the block; `m0`'s data memory kept; the bytes
-`Z` in no live block; the blocks `B` live. -/
-structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
-    (Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (σ : RtState) (h : VecHdr) (d : DataMem) :
-    Prop where
+`Z` in no live block; the blocks `B` live. Against the runtime at the entry `σL` (its live blocks
+apart and mapped at `m0`): its live blocks still live; the runtime owning only bytes it owned at the
+entry or that were unmapped (fresh bytes), a block live since and the tasks' block made of such
+bytes (the loop's blocks are `grow_one`'s). Against the memory `dS` at the loop's start: memory
+changed only in the frame and the stack below it (`low`), the runtime's bytes at the entry and the
+unmapped. -/
+structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
+    (K : BitVec 64 → Prop) (Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (σ : RtState) (h : VecHdr)
+    (d : DataMem) : Prop where
   rt : RtAt rt σ d
   live : BlocksLive σ d (h.block 32)
   cap : 32 * h.cap.toNat < 2 ^ 63
@@ -132,39 +142,16 @@ structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64) (K 
   lowLive : ∀ q, low F S q → ¬ InLive σ q
   zLive : ∀ q, Z q → ¬ InLive σ q
   bLive : ∀ b ∈ B, b ∈ σ.live
+  laL : LiveApart σL m0.dmem
+  liveL : ∀ b ∈ σL.live, b ∈ σ.live
+  ownL : ∀ q, σ.own q → σL.own q ∨ (m0.dmem.get? q).isNone
+  growL : ∀ b ∈ σ.live, b ∉ σL.live → ∀ q, InRange b.1 b.2 q → σL.own q ∨ (m0.dmem.get? q).isNone
+  freshT : ∀ q, InRegions (h.block 32) q → σL.own q ∨ (m0.dmem.get? q).isNone
+  same : SameOutside dS d (fun q ↦ low F S q ∨ σL.own q ∨ (m0.dmem.get? q).isNone)
 
 end
 
-/-! ## The walks -/
-
-/-- The cuts: the parts' loop, the chunks' body and head, after `grow_one`, the end. -/
-def cutsT : List Nat := [17, 33, 47, 53, 55]
-
-/-- The entry: region 0 the frame, region 1 the table's `Rows`'s length (RBX the `RowSet`). -/
-def entS : SState := initRo [1] [176, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 (-88))]
-
-/-- A part: region 0 the frame, region 1 the part's entry (R14), region 2 the table's chunks'
-pointer and count in the part's `RowSet` (from the entry's first word). -/
-def outS : SState := initRo [1, 2] [176, 24, 16] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [] []
-  [(.load 1 0 8, 2, -72)]
-
-/-- The chunks' head, and after `grow_one`: the frame. -/
-def headS : SState := init [176] [(.rsp, .ptr 0 8)]
-
-/-- The chunks' body: region 0 the frame, region 1 the task's 32 bytes (RAX + R15 - 24), region 2
-the chunk's length (R12 its `Vec`). -/
-def bodyS : SState := initRo [2] [176, 32, 8] [(.rsp, .ptr 0 8), (.r12, .ptr 2 (-16))] [] []
-  [(.bin .add .W64 (.reg .rax) (.reg .r15), 1, 24)]
-
-set_option Elab.async false
-
-sym_walk wEnt := run setSeg (jumpTable setSeg) cutsT 0 entS
-sym_walk wOut := run setSeg (jumpTable setSeg) cutsT 17 outS
-sym_walk wHead := run setSeg (jumpTable setSeg) cutsT 47 headS
-sym_walk wPost := run setSeg (jumpTable setSeg) cutsT 53 headS
-sym_walk wBody := run setSeg (jumpTable setSeg) cutsT 33 bodyS
-
-public section
+@[expose] public section
 
 /-! ## The parts' counts -/
 
@@ -316,17 +303,18 @@ theorem InLive.mono {σ σ' : RtState} (h : ∀ b ∈ σ.live, b ∈ σ'.live) {
 the tasks' block that keeps data memory mapped. -/
 theorem LoopRt.of_agree [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {σ : RtState} {h : VecHdr} {d d' : DataMem}
-    (hl : LoopRt rt S m0 F K Z B σ h d) (hk : Kept d d')
-    (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)) (hKl : ∀ q, K q → ¬ low F S q)
+    (hl : LoopRt rt S m0 σL dS F K Z B σ h d) (hk : Kept d d')
+    (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 176)) (hKl : ∀ q, K q → ¬ low F S q)
     (hag : ∀ q, ¬ low F S q → ¬ InRegions (h.block 32) q → d'.get? q = d.get? q) :
-    LoopRt rt S m0 F K Z B σ h d' := by
-  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl⟩ := hl
+    LoopRt rt S m0 σL dS F K Z B σ h d' := by
+  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl, hlaL, hlL, hoL, hgL, hfT, hsm⟩ := hl
   have hown : ∀ q, σ.own q → d'.get? q = d.get? q := fun q hq ↦
     hag q (fun hq' ↦ (hlow q hq').2.1 hq) fun hb ↦ by
       obtain ⟨b, hb', hin⟩ := hb
       exact not_own_of_live hla (hlive b hb').1 hin hq
   refine ⟨⟨rt.inv_frame σ d d' hinv hown, ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, ⟨fun l hl ↦ ?_, hgs.2⟩⟩,
-    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl⟩
+    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl, hlaL, hlL, hoL, hgL, hfT,
+    fun q hq ↦ (hag q (fun h ↦ hq (.inl h)) fun hb ↦ hq (.inr (hfT q hb))).trans (hsm q hq)⟩
   · obtain ⟨h1, h2, h3⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3⟩
   · obtain ⟨hw, hnw, hno⟩ := hgs.1 l hl
@@ -456,7 +444,7 @@ theorem FrameFit.slot_low {S : Nat} {F : BitVec 64} (h : FrameFit S F) {o i : Na
 
 /-- The frame's region in the walks' environments is data memory, from what the loop keeps. -/
 theorem LoopRt.frameMapped [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
-    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {σ : RtState} {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 F K Z B σ h d)
+    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {σ : RtState} {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 σL dS F K Z B σ h d)
     (hF : FrameFit S F) : Mapped d (F - 8#64) 176 := fun _ hi ↦ (hl.lowOk _ (hF.frame_low hi)).1
 
 /-! ## The cuts -/
@@ -465,21 +453,22 @@ theorem LoopRt.frameMapped [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : Machin
 GOT slots apart from the frame and `grow_one`'s stack, the parts in memory and fitting, their bytes
 among the kept bytes `K`, which are data memory and apart from the frame; the bytes `Z` and the
 blocks `B`'s bytes (each block nonempty) kept. -/
-structure THyp [Kraken.Labels] (S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
+structure THyp [Kraken.Labels] (fo S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
     (Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) : Prop where
   frame : FrameFit S F
-  got : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)
-  parts : PartsAt 64 Q m0.dmem
-  fit : PartsFit 64 Q start
-  keepParts : ∀ q, PartsBytes 64 Q q → K q
+  got : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 176)
+  parts : PartsAt fo Q m0.dmem
+  fit : PartsFit fo Q start
+  keepParts : ∀ q, PartsBytes fo Q q → K q
   keepLow : ∀ q, K q → ¬ low F S q
   keepMapped : ∀ q, K q → (m0.dmem.get? q).isSome
   zKeep : ∀ q, Z q → K q
   bKeep : ∀ b ∈ B, 0 < b.2 ∧ ∀ i < b.2, K (b.1 + BitVec.ofNat 64 i)
 
 /-- The frame's words at a cut: RSP `F`, the direction flag clear, the tasks' `Vec` (`h`, `n` tasks),
-`end`, the parts' end. -/
-structure TFrame (Q : Parts) (F : BitVec 64) (h : VecHdr) (n endv : Nat) (m : MachineData) : Prop where
+`end`, the parts' end, `IN_TASK`'s TLS address `tls` and the `RowSet` `sf`; the parts and their count,
+which the later tables read. -/
+structure TFrame (t : Tbl) (Q : Parts) (F tls sf : BitVec 64) (h : VecHdr) (n endv : Nat) (m : MachineData) : Prop where
   rsp : reg m .rsp = F
   df : m.df = false
   cap : WordAt m.dmem (slot F 56) 8 h.cap.toNat
@@ -487,76 +476,90 @@ structure TFrame (Q : Parts) (F : BitVec 64) (h : VecHdr) (n endv : Nat) (m : Ma
   wn : WordAt m.dmem (slot F 72) 8 n
   wend : WordAt m.dmem (slot F 16) 8 endv
   last : WordAt m.dmem (slot F 128) 8 (Q.ent Q.P).toNat
+  wtls : WordAt m.dmem (slot F 8) 8 tls.toNat
+  wsf : WordAt m.dmem (slot F 80) 8 sf.toNat
   le : n ≤ h.cap.toNat
+  wpp : t ≠ .kec → WordAt m.dmem (slot F 88) 8 Q.pp.toNat
+  wP : WordAt m.dmem (slot F 152) 8 Q.P
 
-/-- The chunks' loop's registers and part word, at chunk `c` of part `p`. -/
-structure TRegs (Q : Parts) (F : BitVec 64) (h : VecHdr) (p c : Nat) (m : MachineData) : Prop where
+/-- The chunks' loop's registers and part word, at chunk `c` of part `p`, in table `t`'s registers
+and frame word (`Tbl.rOff`, `Tbl.rVec`, `Tbl.rEnd`, `Tbl.partSlot`). -/
+structure TRegs (t : Tbl) (Q : Parts) (F : BitVec 64) (h : VecHdr) (p c : Nat) (m : MachineData) : Prop where
   rax : reg m .rax = h.ptr
   rbp : reg m .rbp = BitVec.ofNat 64 (Q.idx p c)
-  r15 : reg m .r15 = BitVec.ofNat 64 (32 * Q.idx p c + 24)
+  off : reg m t.rOff = BitVec.ofNat 64 (32 * Q.idx p c + 24)
   rbx : reg m .rbx = Q.op p
   r14 : reg m .r14 = BitVec.ofNat 64 (Q.ol p)
-  r12 : reg m .r12 = Q.vec p c
-  r13 : reg m .r13 = Q.vec p (Q.nc p)
-  part : WordAt m.dmem (slot F 24) 8 (Q.ent p).toNat
+  vec : reg m t.rVec = Q.vec p c
+  cend : reg m t.rEnd = Q.vec p (Q.nc p)
+  part : WordAt m.dmem (slot F t.partSlot) 8 (Q.ent p).toNat
 
 section
 variable [Host]
 
-/-- The dispatch's entry (`.LBB507_213`): RBX the `RowSet`, whose table's length at `sf + 88` is
-`start`, R14 the parts, the frame's parts' count and end; the runtime at some `σ`, no tasks'
-block yet. -/
-def TEntry (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (sf : BitVec 64) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 0) ∧ reg st.data .rsp = F ∧ reg st.data .rbx = sf ∧
-    reg st.data .r14 = Q.pp ∧ st.data.df = false ∧ WordAt st.data.dmem (sf + 88#64) 8 start ∧
-    NoWrap (sf + 88#64) 8 ∧ (∀ i < 8, ¬ low F S (sf + 88#64 + BitVec.ofNat 64 i)) ∧
+/-- Table `t`'s dispatch's entry (`Tbl.iEnt`; `.LBB507_213` for `SET`): RBX the `RowSet` `sf`,
+whose table's length at `sf + H + 24` is `start`, R14 the parts, the frame's parts' count and end,
+`IN_TASK`'s TLS address `tls` and `sf`; the runtime at some `σ`, no tasks' block yet. -/
+def TEntry (t : Tbl) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (F : BitVec 64)
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + t.iEnt) ∧ reg st.data .rsp = F ∧ reg st.data .rbx = sf ∧
+    reg st.data .r14 = Q.pp ∧ st.data.df = false ∧
+    WordAt st.data.dmem (sf + BitVec.ofNat 64 (t.H + 24)) 8 start ∧
+    NoWrap (sf + BitVec.ofNat 64 (t.H + 24)) 8 ∧
+    (∀ i < 8, ¬ low F S (sf + BitVec.ofNat 64 (t.H + 24) + BitVec.ofNat 64 i)) ∧
     WordAt st.data.dmem (slot F 152) 8 Q.P ∧ WordAt st.data.dmem (slot F 128) 8 (Q.ent Q.P).toNat ∧
-    ∃ σ, LoopRt rt S m0 F K Z B σ ⟨0#64, 8#64⟩ st.data.dmem
+    WordAt st.data.dmem (slot F 8) 8 tls.toNat ∧ WordAt st.data.dmem (slot F 80) 8 sf.toNat ∧
+    WordAt st.data.dmem (slot F 88) 8 Q.pp.toNat ∧
+    LoopRt rt S m0 σL st.data.dmem F K Z B σL ⟨0#64, 8#64⟩ st.data.dmem
 
-/-- Part `p`'s head (`.LBB507_216`). -/
-def TOut (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 17) ∧ p < Q.P ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p 0) (start + Q.rowsBefore p 0) st.data ∧ reg st.data .rax = h.ptr ∧
-    reg st.data .rbp = BitVec.ofNat 64 (Q.idx p 0) ∧ reg st.data .r14 = Q.ent p ∧
+/-- Part `p`'s head (`Tbl.iOut`; `.LBB507_216` for `SET`). -/
+def TOut (t : Tbl) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64) (p : Nat)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + t.iOut) ∧ p < Q.P ∧ ∃ σ h, LoopRt rt S m0 σL dS F K Z B σ h st.data.dmem ∧
+    TFrame t Q F tls sf h (Q.idx p 0) (start + Q.rowsBefore p 0) st.data ∧ reg st.data .rax = h.ptr ∧
+    reg st.data .rbp = BitVec.ofNat 64 (Q.idx p 0) ∧ reg st.data t.rPart = Q.ent p ∧
     DoneAt st.data.dmem h.ptr Q start p 0
 
-/-- Chunk `c` of part `p`, at the push's capacity check (`.LBB507_219`). -/
-def THead (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p c : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 47) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
+/-- Chunk `c` of part `p`, at the push's capacity check (`Tbl.iHead`; `.LBB507_219` for `SET`). -/
+def THead (t : Tbl) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (p c : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + t.iHead) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 σL dS F K Z B σ h st.data.dmem ∧
+    TFrame t Q F tls sf h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs t Q F h p c st.data ∧
     DoneAt st.data.dmem h.ptr Q start p c
 
-/-- Chunk `c` of part `p`, with room for its task (`.LBB507_218`). -/
-def TBody (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p c : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 33) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
+/-- Chunk `c` of part `p`, with room for its task (`Tbl.iBody`; `.LBB507_218` for `SET`). -/
+def TBody (t : Tbl) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (p c : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + t.iBody) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 σL dS F K Z B σ h st.data.dmem ∧
+    TFrame t Q F tls sf h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs t Q F h p c st.data ∧
     DoneAt st.data.dmem h.ptr Q start p c ∧ Q.idx p c < h.cap.toNat
 
-/-- The tasks built (`.LBB507_222`). -/
-def TEnd (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 55) ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
+/-- The tasks built (`Tbl.iEnd`; `.LBB507_222` for `SET`). -/
+def TEnd (t : Tbl) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + t.iEnd) ∧ ∃ σ h, LoopRt rt S m0 σL dS F K Z B σ h st.data.dmem ∧
+    TFrame t Q F tls sf h (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
     DoneAt st.data.dmem h.ptr Q start Q.P 0
 
 end
 
 theorem THyp.partsAt [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
-    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState}
-    {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 F K Z B σ h d) : PartsAt 64 Q d :=
+    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {fo : Nat} {Q : Parts} {start : Nat} (hy : THyp fo S m0 F K Z B Q start) {σ : RtState}
+    {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 σL dS F K Z B σ h d) : PartsAt fo Q d :=
   hy.parts.of_agree fun q hq ↦ (hl.keep q (hy.keepParts q hq)).1
 
 /-- What the loop keeps, after a walk that writes only the frame. -/
 theorem LoopRt.after_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {fo : Nat} {Q : Parts} {start : Nat} (hy : THyp fo S m0 F K Z B Q start)
     {σ : RtState} {h : VecHdr} {env : Env} {S' : SState} {m' : MachineData}
-    (hl : LoopRt rt S m0 F K Z B σ h env.mem0) (hm' : Match env S' m') (hwf : env.WFRo)
+    (hl : LoopRt rt S m0 σL dS F K Z B σ h env.mem0) (hm' : Match env S' m') (hwf : env.WFRo)
     (hb : env.regions[0]? = some (F - 8#64, 176)) (hwi : writesIn [0] S' = true) :
-    LoopRt rt S m0 F K Z B σ h m'.dmem :=
+    LoopRt rt S m0 σL dS F K Z B σ h m'.dmem :=
   hl.of_agree (hm'.kept_ro hwf) hy.got hy.keepLow fun q hq _ ↦
     get?_of_unwritten hm' hwf hwi fun r hr b sz hb' hin ↦ by
       rw [List.mem_singleton] at hr
@@ -571,18 +574,60 @@ theorem fb_add8 (F : BitVec 64) : F - 8#64 + BitVec.ofInt 64 8 = F := by
 theorem DoneAt.zero {d : DataMem} {tp : BitVec 64} {Q : Parts} {start : Nat} :
     DoneAt d tp Q start 0 0 := fun _ _ _ hb ↦ by omega
 
+theorem add_ofNat_ofInt_neg (a : BitVec 64) (n : Nat) :
+    a + BitVec.ofNat 64 n + BitVec.ofInt 64 (-(n : Int)) = a := by
+  rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_assoc, ← BitVec.sub_eq_add_neg, BitVec.sub_self,
+    BitVec.add_zero]
+
+theorem Tbl.rPart_ne {t : Tbl} (ht : t ≠ .xor) : t.rPart = .r14 := by
+  cases t <;> first | rfl | exact absurd rfl ht
+
+theorem retOk_at [Host] {env : Env} {k i : Nat} {lf : Leaf} (h : lf.stop = .at i) : lf.stop.RetOk env k := by
+  rw [h]; trivial
+
+theorem retOk_call [Host] {env : Env} {k i : Nat} {l : Label} {lf : Leaf} (h : lf.stop = .call l i)
+    (hr : env.ret = (Host.addrOf (k + i)).toBitVec) : lf.stop.RetOk env k := by
+  rw [h]; exact hr
+
+/-! ### The entry's leaves -/
+
+/-- The entry's branch: no parts. -/
+def entC : SBool := .cmp .eq .W64 (.load 0 160 8) (.lit 0)
+
+/-- The entry's state after either leaf: only the frame written, RSP the frame, the tasks' `Vec`
+emptied, `end` the table's length; the parts' end, the TLS address and the `RowSet` left. -/
+abbrev EntPost (S' : SState) : Prop :=
+  writesIn [0] S' = true ∧ S'.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (64 + i) S'.mem = some (.lit 0, i)) ∧
+    (∀ i < 8, findWrite 0 (72 + i) S'.mem = some (.lit 8, i)) ∧
+    (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.lit 0, i)) ∧
+    (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.load 1 0 8, i)) ∧
+    (∀ o ∈ [128, 8, 80, 88, 152], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none)
+
+/-- The entry's leaves: no parts, to the end; else to the parts' loop, RAX `8`, RBP `0`, R14 kept. -/
+theorem Tbl.ent_ok : ∀ t : Tbl, t ≠ .xor →
+    (t.ent0.conds = [(entC, true)] ∧ t.ent0.stop = .at t.iEnd ∧ EntPost t.ent0.S) ∧
+    t.ent1.conds = [(entC, false)] ∧ t.ent1.stop = .at t.iOut ∧ EntPost t.ent1.S ∧
+    t.ent1.S.reg .rax = some (.lit 8) ∧ t.ent1.S.reg .rbp = some (.lit 0) ∧
+    t.ent1.S.reg .r14 = some (.reg .r14)
+  | .xor, h => absurd rfl h
+  | .mul, _ | .set, _ | .deref, _ | .jump, _ | .kec, _ => by leaf_facts
+
 section
 variable [Host]
 
 /-- **The entry**: to the parts' loop, or with no parts to the end, the tasks' `Vec` empty. -/
-theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {sf : BitVec 64} {st : MachineState} (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TOut k rt S m0 F K Z B Q start 0 st' ∨
-      TEnd k rt S m0 F K Z B Q start st') st := by
-  obtain ⟨hpc, hrsp, hrbx, hr14, hdf, hstart, hnw, hsl, hP, hlast, σ, hl⟩ := h
+theorem entry_spec (t : Tbl) (ht : t ≠ .xor) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat}
+    {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts}
+    {start : Nat} (hy : THyp t.H S m0 F K Z B Q start)
+    {tls sf : BitVec 64} {st : MachineState} (h : TEntry t k rt S m0 σL F K Z B Q start tls sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TOut t k rt S m0 σL st.data.dmem F K Z B Q start tls sf 0 st' ∨
+      TEnd t k rt S m0 σL st.data.dmem F K Z B Q start tls sf st') st := by
+  obtain ⟨hpc, hrsp, hrbx, hr14, hdf, hstart, hnw, hsl, hP, hlast, htls, hsf, hpp, hl⟩ := h
+  obtain ⟨⟨e0c, e0s, e0p⟩, e1c, e1s, e1p, e1ax, e1bp, e1r14⟩ := Tbl.ent_ok t ht
   have hF := hy.frame
-  let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (sf + 88#64, 8)] with roRegions := [1] }
+  let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (sf + BitVec.ofNat 64 (t.H + 24), 8)] with
+    roRegions := [1] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨hl.frameMapped hF, hF.noWrap⟩,
       ⟨hstart.1, hnw⟩, trivial⟩ ?_
@@ -600,48 +645,49 @@ theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     exact hF.apart (by decide) hsl
   have hb0 : env.regions[0]? = some (F - 8#64, 176) := rfl
   have hstart' : env.load 1 0 8 = BitVec.ofNat 64 start :=
-    eval_load (by rw [show env.base 1 = sf + 88#64 from rfl, add_ofNat_zero]; exact hstart)
+    eval_load (by rw [show env.base 1 = sf + BitVec.ofNat 64 (t.H + 24) from rfl, add_ofNat_zero]; exact hstart)
   have hP' : env.load 0 160 8 = BitVec.ofNat 64 Q.P := frame_load rfl rfl hP
   have hP64 : Q.P < 2 ^ 64 := lt_of_wordAt hP
   have hs64 : start < 2 ^ 64 := lt_of_wordAt hstart
-  have hm0 : Match env entS st.data := by
+  have hm0 : Match env t.entS st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
       rw [hrsp, fb_add8]
-    · show reg st.data .rbx = sf + 88#64 + BitVec.ofInt 64 (-88)
-      rw [hrbx, BitVec.add_assoc, show 88#64 + BitVec.ofInt 64 (-88) = 0#64 by decide, BitVec.add_zero]
-  have hc : (SBool.cmp .eq .W64 (.load 0 160 8) (.lit 0)).eval env = decide (Q.P = 0) := by
-    simp only [SBool.eval, Sym.eval]
+    · show reg st.data .rbx = sf + BitVec.ofNat 64 (t.H + 24) + BitVec.ofInt 64 (-((t.H + 24 : Nat) : Int))
+      rw [hrbx, add_ofNat_ofInt_neg]
+  have hc : entC.eval env = decide (Q.P = 0) := by
+    simp only [entC, SBool.eval, Sym.eval]
     rw [hP', show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, eq_apply hP64 (by decide)]
-  have hfr : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
-      S'.reg .rsp = some (.ptr 0 8) →
-      (∀ i < 8, findWrite 0 (64 + i) S'.mem = some (.lit 0, i)) →
-      (∀ i < 8, findWrite 0 (72 + i) S'.mem = some (.lit 8, i)) →
-      (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.lit 0, i)) →
-      (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.load 1 0 8, i)) →
-      (∀ i < 8, findWrite 0 (136 + i) S'.mem = none) →
-      LoopRt rt S m0 F K Z B σ ⟨0#64, 8#64⟩ d.dmem ∧
-        TFrame Q F ⟨0#64, 8#64⟩ 0 start d := by
-    intro S' d hm' hwi hsp h64 h72 h80 h24 h136
+  have hfr : ∀ {S' : SState} {d : MachineData}, Match env S' d → EntPost S' →
+      LoopRt rt S m0 σL st.data.dmem F K Z B σL ⟨0#64, 8#64⟩ d.dmem ∧
+        TFrame t Q F tls sf ⟨0#64, 8#64⟩ 0 start d := by
+    intro S' d hm' ⟨hwi, hsp, h64, h72, h80, h24, hno⟩
     refine ⟨LoopRt.after_frame hy hl hm' hwf hb0 hwi, (hm'.regs .rsp _ hsp).trans (fb_add8 F),
       hm'.df.trans hdf, frame_write hm' hb0 (by omega) h64, frame_write hm' hb0 (by omega) h72,
-      ?_, ?_, frame_keep hm' hb0 (by omega) h136 hlast, Nat.le_refl _⟩
+      ?_, ?_, frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hlast,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) htls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hsf, Nat.le_refl _,
+      fun _ ↦ frame_keep hm' hb0 (by omega) (hno 88 (by simp)) hpp,
+      frame_keep hm' hb0 (by omega) (hno 152 (by simp)) hP⟩
     · have := frame_write hm' hb0 (o := 72) (by omega) h80
       exact this
     · have := frame_write hm' hb0 (o := 16) (by omega) h24
       rw [show (Sym.load 1 0 8).eval env = _ from hstart', BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hs64] at this
       exact this
-  refine walk_then hp wEnt hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp (Tbl.wEnt t ht) hwf ⟨retOk_at e0s, retOk_at e1s, trivial⟩ hpc hm0
+    ⟨?_, ?_, trivial⟩
   · -- No parts: the end.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e0c] at hcs
+    rw [e0s] at hpc'
+    obtain ⟨hc1, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hc] at hc1
     have hP0 : Q.P = 0 := of_decide_eq_true hc1
-    obtain ⟨hl', hfr'⟩ := hfr hm' (by decide) rfl (by decide) (by decide) (by decide) (by decide)
-      (by decide)
-    refine .done _ (.inr ⟨rfl, σ, _, hl', ?_, ?_⟩)
+    obtain ⟨hl', hfr'⟩ := hfr hm' e0p
+    refine .done _ (.inr ⟨rfl, σL, _, hl', ?_, ?_⟩)
     · have e1 : Q.idx Q.P 0 = 0 := by simp [Parts.idx, Parts.chunksBefore, hP0]
       have e2 : Q.rowsBefore Q.P 0 = 0 := by simp [Parts.rowsBefore, hP0]
       rw [e1, e2, Nat.add_zero]
@@ -649,21 +695,24 @@ theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     · intro p' c' _ hb
       omega
   · -- The parts' loop.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e1c] at hcs
+    rw [e1s] at hpc'
+    obtain ⟨hc1, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hc] at hc1
     have hP0 : Q.P ≠ 0 := of_decide_eq_false hc1
-    obtain ⟨hl', hfr'⟩ := hfr hm' (by decide) rfl (by decide) (by decide) (by decide) (by decide)
-      (by decide)
-    refine .done _ (.inl ⟨rfl, by omega, σ, _, hl', ?_, ?_, ?_, ?_, DoneAt.zero⟩)
+    obtain ⟨hl', hfr'⟩ := hfr hm' e1p
+    refine .done _ (.inl ⟨rfl, by omega, σL, _, hl', ?_, ?_, ?_, ?_, DoneAt.zero⟩)
     · have e1 : Q.idx 0 0 = 0 := rfl
       have e2 : Q.rowsBefore 0 0 = 0 := rfl
       rw [e1, e2, Nat.add_zero]
       exact hfr'
-    · exact hm'.regs .rax (.lit 8) rfl
-    · exact hm'.regs .rbp (.lit 0) rfl
-    · refine (hm'.regs .r14 (.reg .r14) rfl).trans ?_
+    · exact hm'.regs .rax (.lit 8) e1ax
+    · exact hm'.regs .rbp (.lit 0) e1bp
+    · rw [Tbl.rPart_ne ht]
+      refine (hm'.regs .r14 (.reg .r14) e1r14).trans ?_
       show reg st.data .r14 = _
       rw [hr14]
       simp [Parts.ent]
@@ -750,10 +799,10 @@ theorem entry_inBlock {h : VecHdr} {t j : Nat} (ht : t < h.cap.toNat) (hj : j < 
 
 /-- The tasks survive a walk that writes only the frame. -/
 theorem DoneAt.after_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start p c : Nat}
-    (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr} {env : Env} {S' : SState}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {fo : Nat} {Q : Parts} {start p c : Nat}
+    (hy : THyp fo S m0 F K Z B Q start) {σ : RtState} {h : VecHdr} {env : Env} {S' : SState}
     {m' : MachineData} (hd : DoneAt env.mem0 h.ptr Q start p c)
-    (hl : LoopRt rt S m0 F K Z B σ h env.mem0) (hle : Q.idx p c ≤ h.cap.toNat) (hm' : Match env S' m')
+    (hl : LoopRt rt S m0 σL dS F K Z B σ h env.mem0) (hle : Q.idx p c ≤ h.cap.toNat) (hm' : Match env S' m')
     (hwf : env.WFRo) (hb : env.regions[0]? = some (F - 8#64, 176)) (hwi : writesIn [0] S' = true) :
     DoneAt m'.dmem h.ptr Q start p c :=
   hd.of_agree fun p' c' hc hbf j hj ↦ get?_of_unwritten hm' hwf hwi fun r hr b sz hb' hin ↦ by
@@ -775,23 +824,69 @@ theorem DoneAt.next_chunk {d : DataMem} {tp : BitVec 64} {Q : Parts} {start p c 
       subst this
       exact he
 
+theorem Tbl.partSlot_le (t : Tbl) : t.partSlot + 16 ≤ 176 := by cases t <;> decide
+
+/-! ### A part's leaves -/
+
+/-- A part's branch: the last. -/
+def outL : SBool := .cmp .eq .W64 (.ptr 1 24) (.load 0 136 8)
+
+/-- A part's branch: no chunks. -/
+def outZ : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 2 8 8) (.load 2 8 8)) (.lit 0)
+
+/-- The task's offset in the tasks' buffer, plus 24: `32 n | 24`, RBP the task's index `n`. -/
+def offSym : Sym := .bin .or .W64 (.bin .shl .W64 (.reg .rbp) (.lit 5)) (.lit 24)
+
+/-- The part's chunks' end: its chunks' pointer plus 24 times their count. -/
+def endSym : Sym :=
+  .bin .add .W64 (.load 2 0 8) (.bin .mul .W64 (.bin .add .W64 (.load 2 8 8)
+    (.bin .mul .W64 (.load 2 8 8) (.lit 2))) (.lit 8))
+
+/-- A part's state after each leaf: only the frame written, RSP the frame, the part's word written;
+the tasks' `Vec`, `end`, the parts' end, the TLS address, the `RowSet`, the parts' count and, but for
+`KECCAK` (whose part's word it is), the parts left. -/
+abbrev OutPost (t : Tbl) (S' : SState) : Prop :=
+  writesIn [0] S' = true ∧ S'.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (t.partSlot + 8 + i) S'.mem = some (.ptr 1 0, i)) ∧
+    (∀ o ∈ [56, 64, 72, 16, 128, 8, 80, 152], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) ∧
+    (t ≠ .kec → ∀ i < 8, findWrite 0 (88 + 8 + i) S'.mem = none)
+
+/-- A part's leaves: no chunks and the last, to the end; no chunks, to the next part; else to its
+first chunk's head. -/
+theorem Tbl.out_ok : ∀ t : Tbl,
+    (t.out0.conds = [(outL, true), (outZ, true)] ∧ t.out0.stop = .at t.iEnd ∧ OutPost t t.out0.S) ∧
+    (t.out1.conds = [(outL, false), (outZ, true)] ∧ t.out1.stop = .at t.iOut ∧ OutPost t t.out1.S ∧
+      t.out1.S.reg .rax = some (.reg .rax) ∧ t.out1.S.reg .rbp = some (.reg .rbp) ∧
+      t.out1.S.reg t.rPart = some (.ptr 1 24)) ∧
+    t.out2.conds = [(outZ, false)] ∧ t.out2.stop = .at t.iHead ∧ OutPost t t.out2.S ∧
+      t.out2.S.reg .rax = some (.reg .rax) ∧ t.out2.S.reg .rbp = some (.reg .rbp) ∧
+      t.out2.S.reg t.rOff = some offSym ∧ t.out2.S.reg .rbx = some (.load 1 8 8) ∧
+      t.out2.S.reg .r14 = some (.load 1 16 8) ∧ t.out2.S.reg t.rVec = some (.load 2 0 8) ∧
+      t.out2.S.reg t.rEnd = some endSym
+  | .xor | .mul | .set | .deref | .jump | .kec => by leaf_facts
+
 section
 variable [Host]
 
-theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {p : Nat} {st : MachineState} (h : TOut k rt S m0 F K Z B Q start p st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-      else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ THead k rt S m0 F K Z B Q start p 0 st') st := by
+/-- **A part's head**: with no chunks, to the next part or the end; else to its first chunk's head. -/
+theorem out_spec (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
+    (hy : THyp t.H S m0 F K Z B Q start)
+    {tls sf : BitVec 64} {p : Nat} {st : MachineState} (h : TOut t k rt S m0 σL dS F K Z B Q start tls sf p st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
+      else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨
+      THead t k rt S m0 σL dS F K Z B Q start tls sf p 0 st') st := by
   obtain ⟨hpc, hpP, σ, hv, hl, hfr, hrax, hrbp, hr14, hdone⟩ := h
+  obtain ⟨⟨e0c, e0s, e0p⟩, ⟨e1c, e1s, e1p, e1ax, e1bp, e1rp⟩, e2c, e2s, e2p, e2ax, e2bp, e2off, e2bx,
+    e2r14, e2vec, e2end⟩ := Tbl.out_ok t
   have hF := hy.frame
   have hf := hy.fit
   have hQ := hy.partsAt hl
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (Q.ent p, 24),
-    (Q.rs p + BitVec.ofNat 64 (64 + 8), 16)] with roRegions := [1, 2] }
-  have hnc' : Q.rs p + BitVec.ofNat 64 (64 + 8) + 8#64 = Q.rs p + BitVec.ofNat 64 (64 + 16) := by
+    (Q.rs p + BitVec.ofNat 64 (t.H + 8), 16)] with roRegions := [1, 2] }
+  have hnc' : Q.rs p + BitVec.ofNat 64 (t.H + 8) + 8#64 = Q.rs p + BitVec.ofNat 64 (t.H + 16) := by
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
-  have hkl : ∀ {a : BitVec 64} {n : Nat}, (∀ i < n, PartsBytes 64 Q (a + BitVec.ofNat 64 i)) →
+  have hkl : ∀ {a : BitVec 64} {n : Nat}, (∀ i < n, PartsBytes t.H Q (a + BitVec.ofNat 64 i)) →
       ∀ i < n, ¬ low F S (a + BitVec.ofNat 64 i) := fun ha i hi ↦
     hy.keepLow _ (hy.keepParts _ (ha i hi))
   have hwf : env.WFRo := by
@@ -811,7 +906,7 @@ theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 :
     · exact hF.apart (by decide) (hkl fun i hi ↦ .inr (.inl ⟨p, hpP, inRange_off0 hi (by decide)⟩))
   have hb0 : env.regions[0]? = some (F - 8#64, 176) := rfl
   have hb1 : env.base 1 = Q.ent p := rfl
-  have hb2 : env.base 2 = Q.rs p + BitVec.ofNat 64 (64 + 8) := rfl
+  have hb2 : env.base 2 = Q.rs p + BitVec.ofNat 64 (t.H + 8) := rfl
   have hrs : env.load 1 0 8 = Q.rs p := by
     rw [eval_load (v := (Q.rs p).toNat) (by rw [hb1, add_ofNat_zero]; exact hQ.rs p hpP), ofNat_toNat']
   have hop : env.load 1 8 8 = Q.op p := by
@@ -824,53 +919,56 @@ theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 :
   have hnc64 : Q.nc p < 2 ^ 64 := lt_of_wordAt (hQ.nc p hpP)
   have hlast : env.load 0 136 8 = Q.ent Q.P := by
     rw [frame_load rfl rfl hfr.last, ofNat_toNat']
-  have hm0 : Match env outS st.data := by
+  have hm0 : Match env t.outS st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
       rw [hfr.rsp, fb_add8]
-    · show reg st.data .r14 = Q.ent p + BitVec.ofInt 64 0
+    · show reg st.data t.rPart = Q.ent p + BitVec.ofInt 64 0
       rw [hr14, add_ofInt_zero]
-    · show env.load 1 0 8 = Q.rs p + BitVec.ofNat 64 (64 + 8) + BitVec.ofInt 64 (-72)
-      rw [hrs, BitVec.add_assoc, show BitVec.ofNat 64 (64 + 8) + BitVec.ofInt 64 (-72) = 0#64 by decide,
-        BitVec.add_zero]
-  have hcz : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 2 8 8) (.load 2 8 8)) (.lit 0)).eval env =
-      decide (Q.nc p = 0) := by
-    simp only [SBool.eval, Sym.eval]
+    · show env.load 1 0 8 = Q.rs p + BitVec.ofNat 64 (t.H + 8) + BitVec.ofInt 64 (-((t.H + 8 : Nat) : Int))
+      rw [hrs, add_ofNat_ofInt_neg]
+  have hcz : outZ.eval env = decide (Q.nc p = 0) := by
+    simp only [outZ, SBool.eval, Sym.eval]
     rw [hnc]
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
     exact eq_apply hnc64 (by decide)
-  have hcl : (SBool.cmp .eq .W64 (.ptr 1 24) (.load 0 136 8)).eval env = decide (p + 1 = Q.P) := by
-    simp only [SBool.eval, Sym.eval]
+  have hcl : outL.eval env = decide (p + 1 = Q.P) := by
+    simp only [outL, SBool.eval, Sym.eval]
     rw [hb1, hlast, Q.ent_succ]
     simp only [CmpOp.apply, low_W64]
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
     exact Q.ent_eq_last hf hpP
   -- After the part's head: the part's word written, the rest of the frame as it was.
-  have hfr0 : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
-      S'.reg .rsp = some (.ptr 0 8) →
-      (∀ i < 8, findWrite 0 (32 + i) S'.mem = some (.ptr 1 0, i)) →
-      (∀ o ∈ [56, 64, 72, 16, 128], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
-      LoopRt rt S m0 F K Z B σ hv d.dmem ∧ TFrame Q F hv (Q.idx p 0) (start + Q.rowsBefore p 0) d ∧
-        WordAt d.dmem (slot F 24) 8 (Q.ent p).toNat := by
-    intro S' d hm' hwi hsp h32 hno
+  have hfr0 : ∀ {S' : SState} {d : MachineData}, Match env S' d → OutPost t S' →
+      LoopRt rt S m0 σL dS F K Z B σ hv d.dmem ∧ TFrame t Q F tls sf hv (Q.idx p 0) (start + Q.rowsBefore p 0) d ∧
+        WordAt d.dmem (slot F t.partSlot) 8 (Q.ent p).toNat := by
+    intro S' d hm' ⟨hwi, hsp, h32, hno, hno88⟩
     refine ⟨LoopRt.after_frame hy hl hm' hwf hb0 hwi, ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 F),
       hm'.df.trans hfr.df, frame_keep hm' hb0 (by omega) (hno 56 (by simp)) hfr.cap,
       frame_keep hm' hb0 (by omega) (hno 64 (by simp)) hfr.ptr,
       frame_keep hm' hb0 (by omega) (hno 72 (by simp)) hfr.wn,
       frame_keep hm' hb0 (by omega) (hno 16 (by simp)) hfr.wend,
-      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last, hfr.le⟩, ?_⟩
-    have := frame_write hm' hb0 (o := 24) (by omega) h32
+      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) hfr.wtls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hfr.wsf, hfr.le,
+      fun hk ↦ frame_keep hm' hb0 (by omega) (hno88 hk) (hfr.wpp hk),
+      frame_keep hm' hb0 (by omega) (hno 152 (by simp)) hfr.wP⟩, ?_⟩
+    have := frame_write hm' hb0 (o := t.partSlot) t.partSlot_le h32
     rwa [show (Sym.ptr 1 0).eval env = Q.ent p from add_ofInt_zero _] at this
-  refine walk_then hp wOut hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+  refine walk_then hp (Tbl.wOut t) hwf ⟨retOk_at e0s, retOk_at e1s, retOk_at e2s,
+    trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- An empty part, the last.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e0c] at hcs
+    rw [e0s] at hpc'
+    obtain ⟨hc1, hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcl] at hc1
     rw [hcz] at hc2
     have hlst : p + 1 = Q.P := of_decide_eq_true hc1
     have h0 : Q.nc p = 0 := of_decide_eq_true hc2
-    obtain ⟨hl', hfr', -⟩ := hfr0 hm' (by decide) rfl (by decide) (by decide)
+    obtain ⟨hl', hfr', -⟩ := hfr0 hm' e0p
     refine .done _ (.inl ?_)
     simp only [hlst, ↓reduceIte]
     refine ⟨rfl, σ, hv, hl', ?_, ?_⟩
@@ -879,56 +977,62 @@ theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 :
     · rw [← hlst]
       refine DoneAt.next_part ?_
       rw [h0]
-      exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 (by decide)
+      exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 e0p.1
   · -- An empty part, not the last.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e1c] at hcs
+    rw [e1s] at hpc'
+    obtain ⟨hc1, hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcl] at hc1
     rw [hcz] at hc2
     have hlst : ¬ p + 1 = Q.P := of_decide_eq_false hc1
     have h0 : Q.nc p = 0 := of_decide_eq_true hc2
-    obtain ⟨hl', hfr', -⟩ := hfr0 hm' (by decide) rfl (by decide) (by decide)
+    obtain ⟨hl', hfr', -⟩ := hfr0 hm' e1p
     refine .done _ (.inl ?_)
     simp only [hlst, ↓reduceIte]
-    refine ⟨rfl, by omega, σ, hv, hl', ?_, (hm'.regs .rax _ rfl).trans hrax, ?_, ?_, ?_⟩
+    refine ⟨rfl, by omega, σ, hv, hl', ?_, (hm'.regs .rax _ e1ax).trans hrax, ?_, ?_, ?_⟩
     · rw [← Q.idx_last, ← Q.rowsBefore_last, h0]
       exact hfr'
     · rw [← Q.idx_last, h0]
-      exact (hm'.regs .rbp _ rfl).trans hrbp
-    · exact (hm'.regs .r14 (.ptr 1 24) rfl).trans (Q.ent_succ p)
+      exact (hm'.regs .rbp _ e1bp).trans hrbp
+    · exact (hm'.regs t.rPart (.ptr 1 24) e1rp).trans (Q.ent_succ p)
     · refine DoneAt.next_part ?_
       rw [h0]
-      exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 (by decide)
+      exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 e1p.1
   · -- A part with chunks.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e2c] at hcs
+    rw [e2s] at hpc'
+    obtain ⟨hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcz] at hc2
     have h0 : Q.nc p ≠ 0 := of_decide_eq_false hc2
-    obtain ⟨hl', hfr', hpart⟩ := hfr0 hm' (by decide) rfl (by decide) (by decide)
+    obtain ⟨hl', hfr', hpart⟩ := hfr0 hm' e2p
     have hidx : 32 * Q.idx p 0 + 24 < 2 ^ 64 := by
       have := Q.idx_lt hpP (Nat.pos_of_ne_zero h0)
       have := hf.tasks
       omega
     refine .done _ (.inr ⟨rfl, hpP, Nat.pos_of_ne_zero h0, σ, hv, hl', hfr', ⟨
-      (hm'.regs .rax _ rfl).trans hrax, (hm'.regs .rbp _ rfl).trans hrbp, ?_,
-      (hm'.regs .rbx _ rfl).trans hop, (hm'.regs .r14 _ rfl).trans hol, ?_, ?_, hpart⟩, ?_⟩)
-    · refine (hm'.regs .r15 _ rfl).trans ?_
-      simp only [Sym.eval]
+      (hm'.regs .rax _ e2ax).trans hrax, (hm'.regs .rbp _ e2bp).trans hrbp, ?_,
+      (hm'.regs .rbx _ e2bx).trans hop, (hm'.regs .r14 _ e2r14).trans hol, ?_, ?_, hpart⟩, ?_⟩)
+    · refine (hm'.regs t.rOff _ e2off).trans ?_
+      simp only [offSym, Sym.eval]
       rw [show env.regs .rbp = _ from hrbp]
       exact r15_eq hidx
-    · refine (hm'.regs .r12 _ rfl).trans ?_
+    · refine (hm'.regs t.rVec _ e2vec).trans ?_
       show env.load 2 0 8 = _
       rw [hcp]
       simp [Parts.vec]
-    · refine (hm'.regs .r13 _ rfl).trans ?_
-      simp only [Sym.eval]
+    · refine (hm'.regs t.rEnd _ e2end).trans ?_
+      simp only [endSym, Sym.eval]
       rw [hcp, hnc, show (2 : Nat) = 2 from rfl, mul_apply, add_ofNat_apply, mul_apply, add_apply]
       unfold Parts.vec
       congr 2
       omega
-    · exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 (by decide)
+    · exact DoneAt.after_frame hy hdone hl hfr.le hm' hwf hb0 e2p.1
 
 end
 
@@ -965,16 +1069,57 @@ theorem block_slot {σ : RtState} {d : DataMem} {h : VecHdr} (hb : BlocksLive σ
   unfold NoWrap
   omega
 
+/-! ### A chunk's body's leaves -/
+
+/-- A chunk's body's branch: the part's last chunk. -/
+def bodyA (t : Tbl) : SBool := .cmp .eq .W64 (.ptr 2 8) (.reg t.rEnd)
+
+/-- A chunk's body's branch: the last part. -/
+def bodyB (t : Tbl) : SBool :=
+  .cmp .eq .W64 (.bin .add .W64 (.lit 24) (.load 0 (t.partSlot + 8) 8)) (.load 0 136 8)
+
+/-- A chunk's body's state after each leaf: the frame and the task written, RSP the frame; `end`
+advanced by the chunk's rows, the count by one; the task the chunk's `Vec`, the part's offsets and
+their count, `end`; the rest of the frame left. -/
+abbrev BodyPost (t : Tbl) (S' : SState) : Prop :=
+  writesIn [0, 1] S' = true ∧ S'.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.bin .add .W64 (.load 2 0 8) (.load 0 24 8), i)) ∧
+    (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.bin .add .W64 (.reg .rbp) (.lit 1), i)) ∧
+    (∀ o ∈ [56, 64, 128, t.partSlot, 8, 80, 88, 152], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) ∧
+    (∀ i < 8, findWrite 1 (0 + i) S'.mem = some (.ptr 2 (-16), i)) ∧
+    (∀ i < 8, findWrite 1 (8 + i) S'.mem = some (.reg .rbx, i)) ∧
+    (∀ i < 8, findWrite 1 (16 + i) S'.mem = some (.reg .r14, i)) ∧
+    (∀ i < 8, findWrite 1 (24 + i) S'.mem = some (.load 0 24 8, i))
+
+/-- A chunk's body's leaves: the part's last chunk and the last part, to the end; the part's last
+chunk, to the next part; else to the next chunk's head. -/
+theorem Tbl.body_ok : ∀ t : Tbl,
+    (t.body0.conds = [(bodyB t, true), (bodyA t, true)] ∧ t.body0.stop = .at t.iEnd ∧
+      BodyPost t t.body0.S) ∧
+    (t.body1.conds = [(bodyB t, false), (bodyA t, true)] ∧ t.body1.stop = .at t.iOut ∧
+      BodyPost t t.body1.S ∧ t.body1.S.reg .rax = some (.reg .rax) ∧
+      t.body1.S.reg .rbp = some (.bin .add .W64 (.reg .rbp) (.lit 1)) ∧
+      t.body1.S.reg t.rPart = some (.bin .add .W64 (.lit 24) (.load 0 (t.partSlot + 8) 8))) ∧
+    t.body2.conds = [(bodyA t, false)] ∧ t.body2.stop = .at t.iHead ∧ BodyPost t t.body2.S ∧
+      t.body2.S.reg .rax = some (.reg .rax) ∧ t.body2.S.reg .rbp = some (.bin .add .W64 (.reg .rbp) (.lit 1)) ∧
+      t.body2.S.reg t.rOff = some (.bin .add .W64 (.lit 32) (.reg t.rOff)) ∧
+      t.body2.S.reg .rbx = some (.reg .rbx) ∧ t.body2.S.reg .r14 = some (.reg .r14) ∧
+      t.body2.S.reg t.rVec = some (.ptr 2 8) ∧ t.body2.S.reg t.rEnd = some (.reg t.rEnd)
+  | .xor | .mul | .set | .deref | .jump | .kec => by leaf_facts
+
 section
 variable [Host]
 
-theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {p c : Nat} {st : MachineState} (h : TBody k rt S m0 F K Z B Q start p c st) :
+theorem body_spec (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
+    (hy : THyp t.H S m0 F K Z B Q start)
+    {tls sf : BitVec 64} {p c : Nat} {st : MachineState} (h : TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st) :
     Eventually (step1 Host.exe) (fun st' ↦ if c + 1 = Q.nc p then
-      (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st' else TOut k rt S m0 F K Z B Q start (p + 1) st')
-      else THead k rt S m0 F K Z B Q start p (c + 1) st') st := by
+      (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st')
+      else THead t k rt S m0 σL dS F K Z B Q start tls sf p (c + 1) st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone, hncap⟩ := h
+  obtain ⟨⟨e0c, e0s, e0p⟩, ⟨e1c, e1s, e1p, e1ax, e1bp, e1rp⟩, e2c, e2s, e2p, e2ax, e2bp, e2off, e2bx,
+    e2r14, e2vec, e2end⟩ := Tbl.body_ok t
   have hF := hy.frame
   have hf := hy.fit
   have hQ := hy.partsAt hl
@@ -1028,26 +1173,26 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
   have hcl : env.load 2 0 8 = BitVec.ofNat 64 (Q.cl p c) :=
     eval_load (by rw [hb2, add_ofNat_zero]; exact hQ.cl p hpP c hcn)
   have hend : env.load 0 24 8 = BitVec.ofNat 64 (start + Q.rowsBefore p c) := frame_load rfl rfl hfr.wend
-  have hpart : env.load 0 32 8 = Q.ent p := by rw [frame_load rfl rfl hrg.part, ofNat_toNat']
+  have hpart : env.load 0 (t.partSlot + 8) 8 = Q.ent p := by rw [frame_load rfl rfl hrg.part, ofNat_toNat']
   have hlast : env.load 0 136 8 = Q.ent Q.P := by rw [frame_load rfl rfl hfr.last, ofNat_toNat']
   have hol64 : Q.ol p < 2 ^ 64 := lt_of_wordAt (hQ.ol p hpP)
   have hvec : (Sym.ptr 2 (-16)).eval env = Q.vec p c := by
     show Q.vec p c + 16#64 + BitVec.ofInt 64 (-16) = _
     rw [BitVec.add_assoc, show 16#64 + BitVec.ofInt 64 (-16) = 0#64 by decide, BitVec.add_zero]
-  have hm0 : Match env bodyS st.data := by
+  have hm0 : Match env t.bodyS st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
       rw [hfr.rsp, fb_add8]
-    · show reg st.data .r12 = Q.vec p c + 16#64 + BitVec.ofInt 64 (-16)
-      rw [hrg.r12]
+    · show reg st.data t.rVec = Q.vec p c + 16#64 + BitVec.ofInt 64 (-16)
+      rw [hrg.vec]
       exact hvec.symm
-    · show BinOp.apply .add .W64 (env.regs .rax) (env.regs .r15) =
+    · show BinOp.apply .add .W64 (env.regs .rax) (env.regs t.rOff) =
         hv.ptr + BitVec.ofNat 64 (32 * n) + BitVec.ofInt 64 24
-      rw [show env.regs .rax = _ from hrg.rax, show env.regs .r15 = _ from hrg.r15, add_apply,
+      rw [show env.regs .rax = _ from hrg.rax, show env.regs t.rOff = _ from hrg.off, add_apply,
         show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 by decide, add_ofNat_add_ofNat]
-  have hcA : (SBool.cmp .eq .W64 (.ptr 2 8) (.reg .r13)).eval env = decide (c + 1 = Q.nc p) := by
-    simp only [SBool.eval, Sym.eval]
-    rw [hb2, Q.vec_succ, show env.regs .r13 = _ from hrg.r13]
+  have hcA : (bodyA t).eval env = decide (c + 1 = Q.nc p) := by
+    simp only [bodyA, SBool.eval, Sym.eval]
+    rw [hb2, Q.vec_succ, show env.regs t.rEnd = _ from hrg.cend]
     simp only [CmpOp.apply, low_W64]
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
     constructor
@@ -1057,28 +1202,19 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
       omega
     · intro e
       rw [e]
-  have hcB : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.load 0 32 8)) (.load 0 136 8)).eval env =
-      decide (p + 1 = Q.P) := by
-    simp only [SBool.eval, Sym.eval]
+  have hcB : (bodyB t).eval env = decide (p + 1 = Q.P) := by
+    simp only [bodyB, SBool.eval, Sym.eval]
     rw [hpart, hlast, add_apply, BitVec.add_comm, show BitVec.ofNat 64 24 = BitVec.ofInt 64 24 by decide,
       Q.ent_succ]
     simp only [CmpOp.apply, low_W64]
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
     exact Q.ent_eq_last hf hpP
   -- After the body: the task written, `end` and the count advanced.
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0, 1] S' = true →
-      S'.reg .rsp = some (.ptr 0 8) →
-      (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.bin .add .W64 (.load 2 0 8) (.load 0 24 8), i)) →
-      (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.bin .add .W64 (.reg .rbp) (.lit 1), i)) →
-      (∀ o ∈ [56, 64, 128, 24], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
-      (∀ i < 8, findWrite 1 (0 + i) S'.mem = some (.ptr 2 (-16), i)) →
-      (∀ i < 8, findWrite 1 (8 + i) S'.mem = some (.reg .rbx, i)) →
-      (∀ i < 8, findWrite 1 (16 + i) S'.mem = some (.reg .r14, i)) →
-      (∀ i < 8, findWrite 1 (24 + i) S'.mem = some (.load 0 24 8, i)) →
-      LoopRt rt S m0 F K Z B σ hv d.dmem ∧
-        TFrame Q F hv (Q.idx p (c + 1)) (start + Q.rowsBefore p (c + 1)) d ∧
-        DoneAt d.dmem hv.ptr Q start p (c + 1) ∧ WordAt d.dmem (slot F 24) 8 (Q.ent p).toNat := by
-    intro S' d hm' hwi hsp h24 h80 hno h0 h8 h16 h24'
+  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → BodyPost t S' →
+      LoopRt rt S m0 σL dS F K Z B σ hv d.dmem ∧
+        TFrame t Q F tls sf hv (Q.idx p (c + 1)) (start + Q.rowsBefore p (c + 1)) d ∧
+        DoneAt d.dmem hv.ptr Q start p (c + 1) ∧ WordAt d.dmem (slot F t.partSlot) 8 (Q.ent p).toNat := by
+    intro S' d hm' ⟨hwi, hsp, h24, h80, hno, h0, h8, h16, h24'⟩
     have hag : ∀ q, ¬ low F S q → ¬ InRegions (hv.block 32) q → d.dmem.get? q = st.data.dmem.get? q :=
       fun q hq hqb ↦ get?_of_unwritten hm' hwf hwi fun r hr b sz hb' hin ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -1125,8 +1261,12 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     refine ⟨hl.of_agree (hm'.kept_ro hwf) hy.got hy.keepLow hag, ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 F),
       hm'.df.trans hfr.df, frame_keep hm' hb0 (by omega) (hno 56 (by simp)) hfr.cap,
       frame_keep hm' hb0 (by omega) (hno 64 (by simp)) hfr.ptr, ?_, ?_,
-      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last, by rw [Q.idx_succ]; omega⟩,
-      hdone'.next_chunk hentry, frame_keep hm' hb0 (by omega) (hno 24 (by simp)) hrg.part⟩
+      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) hfr.wtls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hfr.wsf, by rw [Q.idx_succ]; omega,
+      fun hk ↦ frame_keep hm' hb0 (by omega) (hno 88 (by simp)) (hfr.wpp hk),
+      frame_keep hm' hb0 (by omega) (hno 152 (by simp)) hfr.wP⟩,
+      hdone'.next_chunk hentry, frame_keep hm' hb0 t.partSlot_le (hno t.partSlot (by simp)) hrg.part⟩
     · have := frame_write hm' hb0 (o := 72) (by omega) h80
       rwa [show (Sym.bin .add .W64 (.reg .rbp) (.lit 1)).eval env = BitVec.ofNat 64 (n + 1) by
         simp only [Sym.eval]; rw [show env.regs .rbp = _ from hrg.rbp, add_ofNat_apply],
@@ -1139,20 +1279,23 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
   have hrbp' : (Sym.bin .add .W64 (.reg .rbp) (.lit 1)).eval env = BitVec.ofNat 64 (Q.idx p (c + 1)) := by
     simp only [Sym.eval]
     rw [show env.regs .rbp = _ from hrg.rbp, add_ofNat_apply, Q.idx_succ]
-  have hr14' : (Sym.bin .add .W64 (.lit 24) (.load 0 32 8)).eval env = Q.ent (p + 1) := by
+  have hr14' : (Sym.bin .add .W64 (.lit 24) (.load 0 (t.partSlot + 8) 8)).eval env = Q.ent (p + 1) := by
     simp only [Sym.eval]
     rw [hpart, add_apply, BitVec.add_comm, show BitVec.ofNat 64 24 = BitVec.ofInt 64 24 by decide, Q.ent_succ]
-  refine walk_then hp wBody hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+  refine walk_then hp (Tbl.wBody t) hwf ⟨retOk_at e0s, retOk_at e1s, retOk_at e2s,
+    trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- The part's last chunk, the last part.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e0c] at hcs
+    rw [e0s] at hpc'
+    obtain ⟨hc1, hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcB] at hc1
     rw [hcA] at hc2
     have hlst : p + 1 = Q.P := of_decide_eq_true hc1
     have hcl' : c + 1 = Q.nc p := of_decide_eq_true hc2
-    obtain ⟨hl', hfr', hd', -⟩ := post hm' (by decide) rfl (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
+    obtain ⟨hl', hfr', hd', -⟩ := post hm' e0p
     refine .done _ ?_
     simp only [hlst, hcl', ↓reduceIte]
     refine ⟨rfl, σ, hv, hl', ?_, ?_⟩
@@ -1163,45 +1306,49 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
       rw [← hcl']
       exact hd'
   · -- The part's last chunk, another part.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e1c] at hcs
+    rw [e1s] at hpc'
+    obtain ⟨hc1, hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcB] at hc1
     rw [hcA] at hc2
     have hlst : ¬ p + 1 = Q.P := of_decide_eq_false hc1
     have hcl' : c + 1 = Q.nc p := of_decide_eq_true hc2
-    obtain ⟨hl', hfr', hd', -⟩ := post hm' (by decide) rfl (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
+    obtain ⟨hl', hfr', hd', -⟩ := post hm' e1p
     refine .done _ ?_
     simp only [hlst, hcl', ↓reduceIte]
-    refine ⟨rfl, by omega, σ, hv, hl', ?_, (hm'.regs .rax _ rfl).trans hrg.rax, ?_,
-      (hm'.regs .r14 _ rfl).trans hr14', ?_⟩
+    refine ⟨rfl, by omega, σ, hv, hl', ?_, (hm'.regs .rax _ e1ax).trans hrg.rax, ?_,
+      (hm'.regs t.rPart _ e1rp).trans hr14', ?_⟩
     · rw [← Q.idx_last, ← Q.rowsBefore_last, ← hcl']
       exact hfr'
     · rw [← Q.idx_last, ← hcl']
-      exact (hm'.regs .rbp _ rfl).trans hrbp'
+      exact (hm'.regs .rbp _ e1bp).trans hrbp'
     · refine DoneAt.next_part ?_
       rw [← hcl']
       exact hd'
   · -- Another chunk.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e2c] at hcs
+    rw [e2s] at hpc'
+    obtain ⟨hc2, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hcA] at hc2
     have hcl' : ¬ c + 1 = Q.nc p := of_decide_eq_false hc2
-    obtain ⟨hl', hfr', hd', hpart'⟩ := post hm' (by decide) rfl (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide)
+    obtain ⟨hl', hfr', hd', hpart'⟩ := post hm' e2p
     refine .done _ ?_
     simp only [hcl', ↓reduceIte]
-    refine ⟨rfl, hpP, by omega, σ, hv, hl', hfr', ⟨(hm'.regs .rax _ rfl).trans hrg.rax,
-      (hm'.regs .rbp _ rfl).trans hrbp', ?_, (hm'.regs .rbx _ rfl).trans hrg.rbx,
-      (hm'.regs .r14 _ rfl).trans hrg.r14, ?_, (hm'.regs .r13 _ rfl).trans hrg.r13, hpart'⟩, hd'⟩
-    · refine (hm'.regs .r15 _ rfl).trans ?_
+    refine ⟨rfl, hpP, by omega, σ, hv, hl', hfr', ⟨(hm'.regs .rax _ e2ax).trans hrg.rax,
+      (hm'.regs .rbp _ e2bp).trans hrbp', ?_, (hm'.regs .rbx _ e2bx).trans hrg.rbx,
+      (hm'.regs .r14 _ e2r14).trans hrg.r14, ?_, (hm'.regs t.rEnd _ e2end).trans hrg.cend, hpart'⟩, hd'⟩
+    · refine (hm'.regs t.rOff _ e2off).trans ?_
       simp only [Sym.eval]
-      rw [show env.regs .r15 = _ from hrg.r15, add_ofNat_apply, Q.idx_succ]
+      rw [show env.regs t.rOff = _ from hrg.off, add_ofNat_apply, Q.idx_succ]
       congr 1
       omega
-    · refine (hm'.regs .r12 _ rfl).trans ?_
+    · refine (hm'.regs t.rVec _ e2vec).trans ?_
       show env.base 2 + BitVec.ofInt 64 8 = _
       rw [hb2, Q.vec_succ]
 
@@ -1281,8 +1428,8 @@ theorem FrameFit.slot_off {S : Nat} {F : BitVec 64} (h : FrameFit S F) {o i : Na
 variable [Kraken.Labels] in
 /-- **`grow_one`'s precondition** at the call, RSP at the return slot `F - 8`, RDI the tasks' `Vec`. -/
 theorem grow_pre {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
-    {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
-    {d : MachineData} (hl : LoopRt rt S m0 F K Z B σ h d.dmem) (hrsp : rspOf d = F - 8#64)
+    {fo : Nat} {Q : Parts} {start : Nat} (hy : THyp fo S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
+    {d : MachineData} (hl : LoopRt rt S m0 σL dS F K Z B σ h d.dmem) (hrsp : rspOf d = F - 8#64)
     (hrdi : reg d .rdi = slot F 56) (hdf : d.df = false) (hcap : WordAt d.dmem (slot F 56) 8 h.cap.toNat)
     (hptr : WordAt d.dmem (slot F 64) 8 h.ptr.toNat) : GrowOnePreFor 32 rt S σ h d := by
   have hF := hy.frame
@@ -1379,10 +1526,10 @@ variable [Kraken.Labels] in
 /-- **After `grow_one`**: the runtime at some `σ'`, the tasks' `Vec` `h'` of capacity
 `max (2 cap) 4` holding the old block's bytes, the rest of the frame as it was, what the loop keeps. -/
 theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
-    {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
-    {d m2 : MachineData} (hl : LoopRt rt S m0 F K Z B σ h d.dmem) (hrsp : rspOf d = F - 8#64)
+    {fo : Nat} {Q : Parts} {start : Nat} (hy : THyp fo S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
+    {d m2 : MachineData} (hl : LoopRt rt S m0 σL dS F K Z B σ h d.dmem) (hrsp : rspOf d = F - 8#64)
     (hrdi : reg d .rdi = slot F 56) (hpost : GrowOnePostFor 32 8 rt S σ h d m2) :
-    ∃ σ' h', LoopRt rt S m0 F K Z B σ' h' m2.dmem ∧ RawVecAt m2.dmem (slot F 56) h' ∧
+    ∃ σ' h', LoopRt rt S m0 σL dS F K Z B σ' h' m2.dmem ∧ RawVecAt m2.dmem (slot F 56) h' ∧
       h'.cap.toNat = max (2 * h.cap.toNat) 4 ∧
       (∀ o v, o + 8 ≤ 168 → (o + 8 ≤ 56 ∨ 72 ≤ o) → WordAt d.dmem (slot F o) 8 v →
         WordAt m2.dmem (slot F o) 8 v) ∧
@@ -1414,8 +1561,39 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
   have hkeepq : ∀ q, K q → ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧ ¬ InRegions (h.block 32) q := fun q hq ↦
     have h1 := hl.keep q hq
     ⟨h1.2.1, by rw [h1.1]; exact hy.keepMapped q hq, h1.2.2⟩
+  -- Bytes fresh since the entry: unmapped at `d` was unmapped at the entry.
+  have hnone : ∀ q, (d.dmem.get? q).isNone → (m0.dmem.get? q).isNone := fun q h ↦ by
+    cases e : m0.dmem.get? q with
+    | none => rfl
+    | some v =>
+      have := hl.kept q (by rw [e]; rfl)
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at this; cases this
+  have hfresh' : ∀ q, InRegions (h'.block 32) q → σL.own q ∨ (m0.dmem.get? q).isNone := fun q hq ↦ by
+    rcases hmv with e | hh
+    · rw [e] at hq; exact hl.freshT q hq
+    · obtain ⟨b, hb, hin⟩ := hq
+      obtain ⟨-, -, hby⟩ := hh b hb
+      rw [addr_of_sub b.1 q]
+      rcases (hby _ hin).1 with h1 | h1 | h1
+      · exact hl.ownL _ h1
+      · exact .inr (hnone _ h1)
+      · exact hl.freshT _ h1
+  -- The old block is no block live at the entry (its bytes are fresh, a live block's are not).
+  have hnotL : ∀ b ∈ h.block 32, b ∉ σL.live := fun b hb hbL ↦ by
+    obtain ⟨rfl, h0⟩ := mem_block hb
+    have hpos : 0 < 32 * h.cap.toNat := by have := cap_pos h0; omega
+    have hin : InRegions (h.block 32) h.ptr := ⟨_, hb, by simp only [InRange, BitVec.sub_self, BitVec.toNat_ofNat]; omega⟩
+    have h00 := hl.laL.1 _ hbL 0 hpos
+    have hm := (hl.laL.2.2 _ hbL).1 0 hpos
+    rw [add_ofNat_zero] at h00 hm
+    rcases hl.freshT _ hin with h1 | h1
+    · exact h00 h1
+    · exact isSome_not_isNone hm h1
   refine ⟨σ', h', ⟨⟨hinv, hla, hgs⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
+    fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_, hl.laL,
+    fun b hb ↦ ?_, fun q ho ↦ ?_, fun b hb hbL q hq ↦ ?_, hfresh', fun q hq ↦ (hso q fun hw ↦ ?_).trans
+      (hl.same q hq)⟩, hraw, hP, ?_, ?_,
     ⟨hsr, hkept⟩, hdf⟩
   · obtain ⟨h1, h2, h3⟩ := hl.lowOk q hq
     refine ⟨hkept q h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
@@ -1445,6 +1623,24 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
     have hk0 := hk 0 hpos
     rw [BitVec.add_zero] at hk0
     exact (hkeepq _ hk0).2.2 ⟨b, hbo, by simp only [InRange, BitVec.sub_self, BitVec.toNat_ofNat]; omega⟩
+  · rw [hlv]
+    exact List.mem_append_right _ (mem_foldl_erase (hl.liveL b hb) fun hbo ↦ hnotL b hbo hb)
+  · rcases hown q ho with h1 | h1 | h1 | h1
+    · exact hl.ownL q h1
+    · exact .inr (hnone q h1)
+    · exact absurd ho (hno q ⟨_, List.mem_singleton_self _, h1⟩)
+    · exact hl.freshT q h1
+  · rw [hlv, List.mem_append] at hb
+    rcases hb with hb | hb
+    · exact hfresh' q ⟨b, hb, hq⟩
+    · exact hl.growL b (mem_of_foldl_erase hb) hbL q hq
+  · -- What the growth writes is the frame, the stack, the runtime's or fresh.
+    rcases hw with h4 | h4 | (h4 | h4) | h4
+    · exact hq (.inr (hl.ownL q h4))
+    · exact hq (.inl (hscr q h4))
+    · exact hq (.inl (hF.vec_low h4))
+    · exact hq (.inr (hl.freshT q h4))
+    · exact hq (.inr (.inr (hnone q h4)))
   · intro o v ho hv hw
     refine hw.of_agree fun i hi ↦ hso _ ?_
     have hoff := hF.slot_off (o := o) (i := i) (by omega) (by omega)
@@ -1472,36 +1668,72 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
 
 /-! ## The chunks' head -/
 
-theorem TFrame.of_same {Q : Parts} {F : BitVec 64} {h : VecHdr} {n e : Nat} {m m' : MachineData}
-    (hf : TFrame Q F h n e m) (hd : m'.dmem = m.dmem) (hrsp : reg m' .rsp = F) (hdf : m'.df = m.df) :
-    TFrame Q F h n e m' :=
-  ⟨hrsp, hdf.trans hf.df, hd ▸ hf.cap, hd ▸ hf.ptr, hd ▸ hf.wn, hd ▸ hf.wend, hd ▸ hf.last, hf.le⟩
+theorem TFrame.of_same {t : Tbl} {Q : Parts} {F tls sf : BitVec 64} {h : VecHdr} {n e : Nat} {m m' : MachineData}
+    (hf : TFrame t Q F tls sf h n e m) (hd : m'.dmem = m.dmem) (hrsp : reg m' .rsp = F) (hdf : m'.df = m.df) :
+    TFrame t Q F tls sf h n e m' :=
+  ⟨hrsp, hdf.trans hf.df, hd ▸ hf.cap, hd ▸ hf.ptr, hd ▸ hf.wn, hd ▸ hf.wend, hd ▸ hf.last,
+    hd ▸ hf.wtls, hd ▸ hf.wsf, hf.le, fun hk ↦ hd ▸ hf.wpp hk, hd ▸ hf.wP⟩
 
-theorem TRegs.of_same {Q : Parts} {F : BitVec 64} {h : VecHdr} {p c : Nat} {m m' : MachineData}
-    (hr : TRegs Q F h p c m) (hd : m'.dmem = m.dmem)
-    (hk : ∀ r ∈ [Reg64.rax, .rbp, .r15, .rbx, .r14, .r12, .r13], reg m' r = reg m r) :
-    TRegs Q F h p c m' :=
-  ⟨(hk _ (by simp)).trans hr.rax, (hk _ (by simp)).trans hr.rbp, (hk _ (by simp)).trans hr.r15,
-    (hk _ (by simp)).trans hr.rbx, (hk _ (by simp)).trans hr.r14, (hk _ (by simp)).trans hr.r12,
-    (hk _ (by simp)).trans hr.r13, hd ▸ hr.part⟩
+/-- The registers of the chunks' loop, `TRegs`'s. -/
+def Tbl.loopRegs (t : Tbl) : List Reg64 := [.rax, .rbp, t.rOff, .rbx, .r14, t.rVec, t.rEnd]
+
+theorem TRegs.of_same {t : Tbl} {Q : Parts} {F : BitVec 64} {h : VecHdr} {p c : Nat} {m m' : MachineData}
+    (hr : TRegs t Q F h p c m) (hd : m'.dmem = m.dmem)
+    (hk : ∀ r ∈ t.loopRegs, reg m' r = reg m r) :
+    TRegs t Q F h p c m' :=
+  ⟨(hk _ (by simp [Tbl.loopRegs])).trans hr.rax, (hk _ (by simp [Tbl.loopRegs])).trans hr.rbp,
+    (hk _ (by simp [Tbl.loopRegs])).trans hr.off, (hk _ (by simp [Tbl.loopRegs])).trans hr.rbx,
+    (hk _ (by simp [Tbl.loopRegs])).trans hr.r14, (hk _ (by simp [Tbl.loopRegs])).trans hr.vec,
+    (hk _ (by simp [Tbl.loopRegs])).trans hr.cend, hd ▸ hr.part⟩
 
 theorem fb_add64 (F : BitVec 64) : F - 8#64 + BitVec.ofInt 64 64 = slot F 56 := by
   rw [show BitVec.ofInt 64 64 = BitVec.ofNat 64 (56 + 8) by decide, slot_eq]
+
+theorem Tbl.loopRegs_saved : ∀ t : Tbl, ∀ r ∈ t.loopRegs.tail, calleeSaved r = true
+  | .xor | .mul | .set | .deref | .jump | .kec => by decide
+
+theorem Tbl.partSlot_out (t : Tbl) : t.partSlot + 8 ≤ 56 ∨ 72 ≤ t.partSlot := by cases t <;> decide
+
+/-! ### A chunk's head's leaves -/
+
+/-- A chunk's head's branch: room in the tasks' `Vec`. -/
+def headC : SBool := .not (.cmp .eq .W64 (.reg .rbp) (.load 0 64 8))
+
+/-- A chunk's head's leaves: room, to the body, nothing written and the registers kept; full,
+`grow_one`'s call on the tasks' `Vec` (RDI `F + 56`), only the frame written, its words left, the
+registers but RAX kept. After `grow_one`: to the body, RAX the tasks' buffer, the rest kept. -/
+theorem Tbl.head_ok : ∀ t : Tbl,
+    (t.head0.conds = [(headC, true)] ∧ t.head0.stop = .at t.iBody ∧ t.head0.S.mem = [] ∧
+      t.head0.S.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ t.loopRegs, t.head0.S.reg r = some (.reg r)) ∧
+    (t.head1.conds = [(headC, false)] ∧ t.head1.stop = .call eventGrowOneSym t.iPost ∧
+      writesIn [0] t.head1.S = true ∧ t.head1.S.reg .rsp = some (.ptr 0 0) ∧
+      t.head1.S.reg .rdi = some (.ptr 0 64) ∧
+      (∀ o ∈ [56, 64, 72, 16, 128, 8, 80, t.partSlot, 88, 152], ∀ i < 8,
+        findWrite 0 (o + 8 + i) t.head1.S.mem = none) ∧
+      ∀ r ∈ t.loopRegs.tail, t.head1.S.reg r = some (.reg r)) ∧
+    t.post0.conds = [] ∧ t.post0.stop = .at t.iBody ∧ t.post0.S.mem = [] ∧
+      t.post0.S.reg .rsp = some (.ptr 0 8) ∧ t.post0.S.reg .rax = some (.load 0 72 8) ∧
+      ∀ r ∈ t.loopRegs.tail, t.post0.S.reg r = some (.reg r)
+  | .xor | .mul | .set | .deref | .jump | .kec => by leaf_facts_rfl
 
 section
 variable [Host]
 
 /-- **The chunks' head**: with room in the tasks' `Vec`, to the body; full, through `grow_one` (or to
 one of its stops) to the body with the `Vec` grown. -/
-theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
-    (h : THead k rt S m0 F K Z B Q start p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ AtStop st') st := by
+theorem head_spec (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
+    (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {p c : Nat} {st : MachineState}
+    (h : THead t k rt S m0 σL dS F K Z B Q start tls sf p c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st' ∨ AtStop st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
+  obtain ⟨⟨e0c, e0s, e0m, e0sp, e0r⟩, ⟨e1c, e1s, e1w, e1sp, e1di, e1no, e1r⟩, p0c, p0s, p0m, p0sp, p0ax,
+    p0r⟩ := Tbl.head_ok t
   have hF := hy.frame
+  have hps := t.partSlot_le
   set n := Q.idx p c with hn
-  let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 53)).toBitVec
+  let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + t.iPost)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hl.frameMapped hF, hF.noWrap⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hb0 : env.regions[0]? = some (F - 8#64, 176) := rfl
   have hm0 : Match env headS st.data := by
@@ -1510,43 +1742,49 @@ theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     rw [hfr.rsp, fb_add8]
   have hcap64 := lt_of_wordAt hfr.cap
   have hn64 : n < 2 ^ 64 := by have := hfr.le; omega
-  have hc : (SBool.not (SBool.cmp .eq .W64 (.reg .rbp) (.load 0 64 8))).eval env =
-      !decide (n = hv.cap.toNat) := by
-    simp only [SBool.eval, Sym.eval]
+  have hc : headC.eval env = !decide (n = hv.cap.toNat) := by
+    simp only [headC, SBool.eval, Sym.eval]
     rw [show env.regs .rbp = _ from hrg.rbp, frame_load rfl rfl hfr.cap, eq_apply hn64 hcap64]
-  refine walk_then hp wHead hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp (Tbl.wHead t) hwf.toWFRo ⟨retOk_at e0s, retOk_call e1s rfl, trivial⟩ hpc hm0
+    ⟨?_, ?_, trivial⟩
   · -- Room for the task.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
+    rw [e0c] at hcs
+    rw [e0s] at hpc'
+    obtain ⟨hc1, -⟩ := hcs
     simp only [Stop.Ok] at hpc'
     subst hpc'
     rw [hc] at hc1
     have hne : n ≠ hv.cap.toNat := by simpa using hc1
-    have hdm : d.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
-    refine .done _ (.inl ⟨rfl, hpP, hcn, σ, hv, hdm ▸ hl,
-      hfr.of_same hdm ((hm'.regs .rsp _ rfl).trans (fb_add8 F)) hm'.df,
-      hrg.of_same hdm fun r hr ↦ hm'.regs r (.reg r) ?_, hdm ▸ hdone, by have := hfr.le; omega⟩)
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+    have hdm : d.dmem = st.data.dmem := hm'.dmem_eq hwf e0m
+    exact .done _ (.inl ⟨rfl, hpP, hcn, σ, hv, hdm ▸ hl,
+      hfr.of_same hdm ((hm'.regs .rsp _ e0sp).trans (fb_add8 F)) hm'.df,
+      hrg.of_same hdm fun r hr ↦ hm'.regs r (.reg r) (e0r r hr), hdm ▸ hdone, by have := hfr.le; omega⟩)
   · -- Full: `grow_one`.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc', hret⟩
+    rintro ⟨d, pc⟩ ⟨hm', hcs, hst⟩
+    rw [e1c] at hcs
+    rw [e1s] at hst
+    obtain ⟨hc1, -⟩ := hcs
+    obtain ⟨hpc', hret⟩ := hst
     rw [hc] at hc1
     have he : n = hv.cap.toNat := by simpa using hc1
-    have hl1 : LoopRt rt S m0 F K Z B σ hv d.dmem := LoopRt.after_frame hy hl hm' hwf.toWFRo hb0 (by decide)
-    have hrsp1 : rspOf d = F - 8#64 := (hm'.regs .rsp (.ptr 0 0) rfl).trans (add_ofInt_zero _)
-    have hrdi1 : reg d .rdi = slot F 56 := (hm'.regs .rdi (.ptr 0 64) rfl).trans (fb_add64 F)
+    have hl1 : LoopRt rt S m0 σL dS F K Z B σ hv d.dmem := LoopRt.after_frame hy hl hm' hwf.toWFRo hb0 e1w
+    have hrsp1 : rspOf d = F - 8#64 := (hm'.regs .rsp (.ptr 0 0) e1sp).trans (add_ofInt_zero _)
+    have hrdi1 : reg d .rdi = slot F 56 := (hm'.regs .rdi (.ptr 0 64) e1di).trans (fb_add64 F)
     have hdf1 : d.df = false := hm'.df.trans hfr.df
-    have hcap1 := frame_keep hm' hb0 (o := 56) (by omega) (by decide) hfr.cap
-    have hptr1 := frame_keep hm' hb0 (o := 64) (by omega) (by decide) hfr.ptr
-    have hwn1 := frame_keep hm' hb0 (o := 72) (by omega) (by decide) hfr.wn
-    have hwend1 := frame_keep hm' hb0 (o := 16) (by omega) (by decide) hfr.wend
-    have hlast1 := frame_keep hm' hb0 (o := 128) (by omega) (by decide) hfr.last
-    have hpart1 := frame_keep hm' hb0 (o := 24) (by omega) (by decide) hrg.part
+    have hcap1 := frame_keep hm' hb0 (o := 56) (by omega) (e1no 56 (by simp)) hfr.cap
+    have hptr1 := frame_keep hm' hb0 (o := 64) (by omega) (e1no 64 (by simp)) hfr.ptr
+    have hwn1 := frame_keep hm' hb0 (o := 72) (by omega) (e1no 72 (by simp)) hfr.wn
+    have hwend1 := frame_keep hm' hb0 (o := 16) (by omega) (e1no 16 (by simp)) hfr.wend
+    have hlast1 := frame_keep hm' hb0 (o := 128) (by omega) (e1no 128 (by simp)) hfr.last
+    have htls1 := frame_keep hm' hb0 (o := 8) (by omega) (e1no 8 (by simp)) hfr.wtls
+    have hsf1 := frame_keep hm' hb0 (o := 80) (by omega) (e1no 80 (by simp)) hfr.wsf
+    have hpp1 := fun hk ↦ frame_keep hm' hb0 (o := 88) (by omega) (e1no 88 (by simp)) (hfr.wpp hk)
+    have hP1 := frame_keep hm' hb0 (o := 152) (by omega) (e1no 152 (by simp)) hfr.wP
+    have hpart1 := frame_keep hm' hb0 (o := t.partSlot) hps (e1no t.partSlot (by simp)) hrg.part
     have hdone1 : DoneAt d.dmem hv.ptr Q start p c :=
-      DoneAt.after_frame hy hdone hl hfr.le hm' hwf.toWFRo hb0 (by decide)
-    have hk1 : ∀ r ∈ [Reg64.rbp, .r15, .rbx, .r14, .r12, .r13], reg d r = reg st.data r := fun r hr ↦
-      hm'.regs r (.reg r) (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
+      DoneAt.after_frame hy hdone hl hfr.le hm' hwf.toWFRo hb0 e1w
+    have hk1 : ∀ r ∈ t.loopRegs.tail, reg d r = reg st.data r := fun r hr ↦ hm'.regs r (.reg r) (e1r r hr)
     have hpre := grow_pre hy hl1 hrsp1 hrdi1 hdf1 hcap1 hptr1
     have hpc1 : pc = Kraken.label! eventGrowOneSym := hpc'
     subst hpc1
@@ -1556,10 +1794,8 @@ theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
       have hrsp2' : reg st2.data .rsp = F := by
         show rspOf st2.data = F
         rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
-      have hcs : ∀ r ∈ [Reg64.rbp, .r15, .rbx, .r14, .r12, .r13], reg st2.data r = reg st.data r :=
-        fun r hr ↦ (hsv r (by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)).trans (hk1 r hr)
+      have hcs : ∀ r ∈ t.loopRegs.tail, reg st2.data r = reg st.data r :=
+        fun r hr ↦ (hsv r (t.loopRegs_saved r hr)).trans (hk1 r hr)
       have hptr2 : WordAt st2.data.dmem (slot F 64) 8 h'.ptr.toNat := by
         have := hraw.2
         rwa [show slot F 56 + 8#64 = slot F 64 by
@@ -1570,26 +1806,29 @@ theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
         refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
         show reg st2.data .rsp = F - 8#64 + BitVec.ofInt 64 8
         rw [hrsp2', fb_add8]
-      refine walk_then hp wPost hwf2.toWFRo ⟨trivial, trivial⟩ (hpc2.trans hret) hm2 ⟨?_, trivial⟩
+      refine walk_then hp (Tbl.wPost t) hwf2.toWFRo ⟨retOk_at p0s, trivial⟩ (hpc2.trans hret) hm2
+        ⟨?_, trivial⟩
       rintro ⟨d3, pc3⟩ ⟨hm3, -, hpc3⟩
+      rw [p0s] at hpc3
       simp only [Stop.Ok] at hpc3
       subst hpc3
-      have hdm : d3.dmem = st2.data.dmem := hm3.dmem_eq hwf2 rfl
+      have hdm : d3.dmem = st2.data.dmem := hm3.dmem_eq hwf2 p0m
       have hle' : n < h'.cap.toNat := by rw [hcap']; omega
-      refine .done _ (.inl ⟨rfl, hpP, hcn, σ', h', hdm ▸ hl2, ⟨(hm3.regs .rsp _ rfl).trans (fb_add8 F),
+      have hr3 : ∀ r ∈ t.loopRegs.tail, reg d3 r = reg st.data r := fun r hr ↦
+        (hm3.regs r (.reg r) (p0r r hr)).trans (hcs r hr)
+      refine .done _ (.inl ⟨rfl, hpP, hcn, σ', h', hdm ▸ hl2, ⟨(hm3.regs .rsp _ p0sp).trans (fb_add8 F),
         hm3.df.trans hdf2, hdm ▸ hraw.1, hdm ▸ hptr2, hdm ▸ hfw 72 _ (by omega) (by omega) hwn1,
         hdm ▸ hfw 16 _ (by omega) (by omega) hwend1, hdm ▸ hfw 128 _ (by omega) (by omega) hlast1,
-        Nat.le_of_lt hle'⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hdm ▸ hfw 24 _ (by omega) (by omega) hpart1⟩,
-        ?_, hle'⟩)
-      · refine (hm3.regs .rax (.load 0 72 8) rfl).trans ?_
+        hdm ▸ hfw 8 _ (by omega) (by omega) htls1, hdm ▸ hfw 80 _ (by omega) (by omega) hsf1,
+        Nat.le_of_lt hle', fun hk ↦ hdm ▸ hfw 88 _ (by omega) (by omega) (hpp1 hk),
+        hdm ▸ hfw 152 _ (by omega) (by omega) hP1⟩, ⟨?_, (hr3 .rbp (by simp [Tbl.loopRegs])).trans hrg.rbp,
+        (hr3 t.rOff (by simp [Tbl.loopRegs])).trans hrg.off, (hr3 .rbx (by simp [Tbl.loopRegs])).trans hrg.rbx,
+        (hr3 .r14 (by simp [Tbl.loopRegs])).trans hrg.r14, (hr3 t.rVec (by simp [Tbl.loopRegs])).trans hrg.vec,
+        (hr3 t.rEnd (by simp [Tbl.loopRegs])).trans hrg.cend,
+        hdm ▸ hfw t.partSlot _ (by omega) t.partSlot_out hpart1⟩, ?_, hle'⟩)
+      · refine (hm3.regs .rax (.load 0 72 8) p0ax).trans ?_
         show env2.load 0 72 8 = _
         rw [frame_load (o := 64) rfl rfl hptr2, ofNat_toNat']
-      · exact (hm3.regs .rbp (.reg .rbp) rfl).trans ((hcs .rbp (by simp)).trans hrg.rbp)
-      · exact (hm3.regs .r15 (.reg .r15) rfl).trans ((hcs .r15 (by simp)).trans hrg.r15)
-      · exact (hm3.regs .rbx (.reg .rbx) rfl).trans ((hcs .rbx (by simp)).trans hrg.rbx)
-      · exact (hm3.regs .r14 (.reg .r14) rfl).trans ((hcs .r14 (by simp)).trans hrg.r14)
-      · exact (hm3.regs .r12 (.reg .r12) rfl).trans ((hcs .r12 (by simp)).trans hrg.r12)
-      · exact (hm3.regs .r13 (.reg .r13) rfl).trans ((hcs .r13 (by simp)).trans hrg.r13)
       · rw [hdm]
         intro p' c' hc hb
         have hlt := Q.idx_lt_of_before hc hb
@@ -1606,20 +1845,20 @@ section
 variable [Host]
 
 /-- **The chunks' loop** of part `p`, from chunk `c`: to the next part, or the end, or a stop. -/
-theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p : Nat} :
-    ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start p c st →
-      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ AtStop st') st := by
+theorem chunk_loop (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {p : Nat} :
+    ∀ j c, Q.nc p - c = j → ∀ st, THead t k rt S m0 σL dS F K Z B Q start tls sf p c st →
+      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
+        else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨ AtStop st') st := by
   intro j
   induction j with
   | zero => intro c hj st h; exact absurd h.2.2.1 (by omega)
   | succ j ih =>
     intro c hj st h
-    refine Eventually.bind (head_spec hp hy hgrow h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (head_spec t hp hy hgrow h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
-    · refine Eventually.bind (body_spec hp hy h1) fun st2 h2 ↦ ?_
+    · refine Eventually.bind (body_spec t hp hy h1) fun st2 h2 ↦ ?_
       by_cases hc : c + 1 = Q.nc p
       · simp only [hc, ↓reduceIte] at h2
         exact .done _ (.inl h2)
@@ -1628,29 +1867,29 @@ theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     · exact .done _ (.inr h1)
 
 /-- **The parts' loop**, from part `p`: to the end, or a stop. -/
-theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) :
-    ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+theorem part_loop (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} :
+    ∀ j p, Q.P - p = j → ∀ st, TOut t k rt S m0 σL dS F K Z B Q start tls sf p st →
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ AtStop st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
   | succ j ih =>
     intro p hj st h
-    have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st' :=
+    have next : ∀ st', (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
+        else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') →
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ AtStop st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
           exact .done _ (.inl h')
         · simp only [hl, ↓reduceIte] at h'
           exact ih (p + 1) (by omega) st' h'
-    refine Eventually.bind (out_spec hp hy h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (out_spec t hp hy h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     · exact next st1 h1
-    · refine Eventually.bind (chunk_loop hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
+    · refine Eventually.bind (chunk_loop t hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact next st2 h2
       · exact .done _ (.inr h2)
@@ -1658,14 +1897,14 @@ theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
 /-- **A table's tasks** (the `SET` dispatch's): from the dispatch's entry, `RowSet::append` builds the
 tasks of the parts' chunks in the tasks' `Vec`, `end` past their rows (`TEnd`), or reaches a stop
 (`grow_one`'s, its allocation failing). -/
-theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
-    (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
-  refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
+theorem tasks_spec (t : Tbl) (ht : t ≠ .xor) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {st : MachineState}
+    (h : TEntry t k rt S m0 σL F K Z B Q start tls sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL st.data.dmem F K Z B Q start tls sf st' ∨ AtStop st') st := by
+  refine Eventually.bind (entry_spec t ht hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
-  · exact part_loop hp hy hgrow _ 0 rfl st1 h1
+  · exact part_loop t hp hy hgrow _ 0 rfl st1 h1
   · exact .done _ (.inl h1)
 
 end

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Trace.Common
 public import Elf.X64.Sym.WalkCmd
+import ProverX64V3Clmul.Pool.Hole
+import ProverAsm.Runtime.Hole
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure02
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure02
 public meta import Elf.X64.Sym.WalkCmd
@@ -613,11 +615,18 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
   have hso : SameOutside (appendEff .krow L.chunkPtr L.bytes L.pos L.len L.n c m.dmem)
       st3.data.dmem (scratch m S) := fun p hp ↦ by rw [hdm3]; exact hm2 p hp
   refine .inl ⟨hpc3, hrsp3, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, hsv,
-    hdf3.trans hdf⟩,
+    hdf3.trans hdf, ?_⟩,
     ⟨rtStep_of_sameOutside hrt htls hoff hsv fun p hp ↦ ?_, fun _ h ↦ (nomatch h)⟩⟩
-  rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
-  show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _
-  exact doneTo_out hc (fun i h0 hi hr ↦ hp (.inl (.inr ⟨i, h0, hi, hr⟩))) _ _ _ _
+  -- The claim writes only its rows and its stack, both mapped: the hole stays unmapped.
+  · exact ProverX64V3Clmul.Pool.holeKept_of_eff
+      (R := fun p ↦ ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg .krow L.chunkPtr i p) hst hso
+      (fun p hp ↦ by
+        show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _
+        exact doneTo_out hc (fun i h0 hi hr ↦ hp ⟨i, h0, hi, hr⟩) _ _ _ _)
+      fun p ⟨i, h0, hi, hr⟩ ↦ NativeRustcX64.Mapped.isSome_of_inRange (hinv.mapped i h0 hi) hr
+  · rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
+    show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _
+    exact doneTo_out hc (fun i h0 hi hr ↦ hp (.inl (.inr ⟨i, h0, hi, hr⟩))) _ _ _ _
 
 end
 
