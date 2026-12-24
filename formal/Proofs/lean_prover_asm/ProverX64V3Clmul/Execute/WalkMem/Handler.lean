@@ -40,6 +40,9 @@ it writes the frame only elsewhere, and `fp`, `next_free` and the rows through `
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault runHint runOp hintWF)
@@ -384,7 +387,8 @@ def OpRegs (d : DataMem) (ops : BitVec 64) (pc : Nat) (m : MachineData) : Prop :
 /-- **At an op handler's entry**, the op `op` at the pc, the loop in `s` (the model past the hints,
 the g-power cover and the bytecode count: the state the op runs from): RSP `R` (`On`), RAX and RCX
 the op's place, its bytes in R15, R10, R9, RBX, R8, RBP, R14 (`OpRegs`); the iteration's locals, the count before
-(`1264`); the counts in range, the step count below the limit; nothing past `used` (`clean`). -/
+(`1264`); the counts in range, the step count below the limit; the cells' counts the steps handed
+so far's (`esCnt`), the pc's count theirs and this step's (`esBc`); nothing past `used` (`clean`). -/
 structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) : Prop where
   on : On c s L m
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
@@ -397,6 +401,7 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
   cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
     s.r.steps < ProverAsm.Model.Execute.maxSteps
+  rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = cntBump (esBc s.es) s.r.pc
   clean : s.mem.Clean
 
 /-- The loop's head's registers: EDI the pc, EDX `ending_pc`, RCX the step count, RAX the lists'
@@ -447,6 +452,18 @@ inductive Handler where
 def HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
   | .hint t => HintOk K rt S t
   | .op t => OpOk K rt S t
+
+/-- **The pc's count before the step** (as `1264` holds it) is the steps' (`esBc`), below `2^32`. -/
+theorem OpPre.bc_prev [Host] {c : Ctx} {s : LS} {L : Nat} {op : Op} {m : MachineData}
+    (h : OpPre c s L op m) :
+    s.r.bytecodeCount s.r.pc - 1 = esBc s.es s.r.pc ∧ s.r.bytecodeCount s.r.pc - 1 < 2 ^ 32 := by
+  have h1 : s.r.bytecodeCount s.r.pc = esBc s.es s.r.pc + 1 := by rw [h.rows.2]; simp [cntBump]
+  have h2 := h.cnt.2.2.1 s.r.pc
+  have h3 := h.cnt.2.2.2
+  have hm : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  rw [hm] at h3
+  rw [h1, Nat.add_sub_cancel]
+  exact ⟨rfl, by omega⟩
 
 end
 

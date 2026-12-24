@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
-public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverX64V3Clmul.Execute.WalkMem.RowCounts
 public import ProverAsm.Model.Execute.Plan
 
 /-!
@@ -42,6 +42,9 @@ object.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
+
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
@@ -145,8 +148,8 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
   at `la` the Keccak steps `ks`, in the blocks `hb`; it reads only the `RowSet`'s 192 bytes, the
   `Vec`'s 24 and `hb`, and moves with the `RowSet`'s bytes (`walk` takes the rows into its frame and
   puts them back); a step's Keccak lanes pushed (`LanesPushed`) extend it with the `RowSet`'s bytes
-  and the other blocks kept (`held_lanes`), and a step's rows pushed (`RowsPushed`) with the `Vec`'s
-  bytes and the other blocks kept (`held_rows`). -/
+  and the other blocks kept (`held_lanes`), and a step's rows pushed (`RowsPushed`, its row's counts
+  from the steps' `esCnt` and `esBc`) with the `Vec`'s bytes and the other blocks kept (`held_rows`). -/
 structure MemWalkKit where
   Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → PlanHdr → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -203,7 +206,8 @@ structure MemWalkKit where
     (∀ i < 192, d'.get? (rw + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
     (∀ p, InRegions rb p → d'.get? p = d.get? p) → Held d' rw la es ks' (rb ++ hk'.block lanesBytes)
   held_rows : ∀ d d' rw la es ks rh rh' hb e, Held d rw la es ks (rowSetBlocks rh ++ hb) →
-    RowsPushed d d' rw rh rh' e → (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) →
+    RowsPushed d d' rw rh rh' (esCnt es) (esBc es) e →
+    (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) →
     Held d' rw la (es ++ [e]) ks (rowSetBlocks rh' ++ hb)
 
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
@@ -388,6 +392,9 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + walkFrame) ∧
     ConstsOffTable
+  /-- The cells' access counts and the pcs' execution counts are the steps `es`' (`esCnt`, `esBc`):
+  the rows' counts `Held`'s pushes take. -/
+  cnts : x.1.cnt = esCnt es ∧ x.2.1.bytecodeCount = esBc es
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
     TableBlocksOffStack tb m (S + walkFrame)
   wOk : ∀ p, WalkW m bl p → ¬ σ.own p ∧ ¬ scratchRet m (S + walkFrame) p ∧ ¬ K.reads p ∧

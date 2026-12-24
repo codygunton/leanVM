@@ -40,8 +40,9 @@ abbrev A (n : Nat) : BitVec 64 := BitVec.ofNat 64 n
 /-- The g-power table: one stride, the first powers, both indices empty. -/
 def wGPow : GPow := ⟨#[1], Array.ofFn fun i : Fin 64 ↦ g ^ i.val, Index.new, Index.new⟩
 
-/-- The written cell: the limbs `5`, `7`, `11`, accessed once. -/
-def wCell0 : Cell := ⟨.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11), 1, .written⟩
+/-- The written cell: the limbs `5`, `7`, `11`, its access count `0` (no step handed yet,
+`WalkMemPre.cnts`). -/
+def wCell0 : Cell := ⟨.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11), 0, .written⟩
 
 /-- The cells: `0` written, `1` linked, the rest unwritten. -/
 def wCells (c : Nat) : Cell :=

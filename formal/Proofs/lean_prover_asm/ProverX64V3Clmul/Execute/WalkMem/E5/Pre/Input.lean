@@ -147,7 +147,8 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat}
 as at the entry; the iteration's words, the entry's slots, `out`, the placed byte; the `Mem` after
 the 17 reads, which pass (`keccakReads`), and whose low limbs make the lanes `lanes`
 (`keccakInputOf`); the lanes at `464(%rsp)` and `752(%rsp)`; the counts' bound; RBX the
-`Vec<Lanes>`'s length, RAX its address. -/
+`Vec<Lanes>`'s length, RAX its address; the row's counts' slots (`2208 + 4 i`) the reads' counts
+(`rcOf`), then zeros. -/
 structure InputDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : List Nat)
     (f : KeccakFlags) (pb out : Nat) (lanes : KeccakState) (s : LS) (m : MachineData) : Prop where
   on : On c s L m
@@ -169,6 +170,7 @@ structure InputDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : Lis
   rax : reg m .rax = c.la
   fill : WordAt m.dmem (c.slot 2072) 8
     (ProverAsm.Model.Execute.keccakFill f (readLimbs s0.mem offs s0.r.fp)).lane.toNat
+  cn : ∀ i < 30, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 ((rcOf s0.mem offs s0.r.fp).getD i 0)
 
 /-! ## Frame bookkeeping -/
 
@@ -411,7 +413,8 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
         keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hent.w1348⟩,
       keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.out,
       keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.pb, hreads, hki,
-      fun l hl ↦ ?_, fun l hl ↦ ?_, hL.bound, hL.inr, ?_, ?_, ?_⟩
+      fun l hl ↦ ?_, fun l hl ↦ ?_, hL.bound, hL.inr, ?_, ?_, ?_,
+      fun i hi ↦ keep3 (by omega) (by omega) (by omega) (by omega) (by omega) (hL.cn i hi)⟩
     · have hw' := hL.words w hw
       simp only [kWords, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>

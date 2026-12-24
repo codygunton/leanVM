@@ -24,6 +24,9 @@ the loop's RSP) and the table's header, kept by the spills and `malloc`.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.RawVec (GrowOnePreFor GrowOnePostFor GrownPost RawVecAt)
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt not_isNone_of_isSome isNone_of_kept)
@@ -283,8 +286,7 @@ and the chunk at `cp`; `o'`'s block `Ob` or fresh, apart from the chunk and the 
 holding `Ob`'s old chunk headers; the chunk fresh, apart from the callees' stack; and the push's
 writes from `m5` to `m'` as `NewChunkPushOk` has them. -/
 theorem On.newChunk_finish {L : Nat} {m m5 m' : MachineData} (h : On c s L m) {j n : Nat}
-    {e : ProverAsm.Model.Trace.Emit} {cs : List Nat} {br : Nat} (hj : j < 6)
-    (htab : tableOf e.ins = j) (hcs : cs.length = countsOf e.ins)
+    {e : ProverAsm.Model.Trace.Emit} (hj : j < 6) (htab : tableOf e.ins = j)
     (hrows : RowsAt m.dmem (tableAddr c j) (tableHdr s.rh j) n) (hmod : n % chunkRows = 0)
     {σ2 : RtState} {o' : VecHdr} {cp : BitVec 64}
     (hF5 : KeccakGkr.Frame c.rt s.σ σ2
@@ -308,7 +310,8 @@ theorem On.newChunk_finish {L : Nat} {m m5 m' : MachineData} (h : On c s L m) {j
     (hhdr : VecHdrAt m'.dmem (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh j).chunks.length))
       ⟨BitVec.ofNat 64 chunkRows, cp⟩ 1)
     (hcnt : WordAt m'.dmem (tableAddr c j + 24#64) 8 (n + 1))
-    (hfs : ∀ f ∈ rowFields e cs br, WordAt m'.dmem (cp + BitVec.ofNat 64 f.1) f.2.1 f.2.2)
+    (hfs : ∀ f ∈ rowFields e (rowCounts e (esCnt s.es)) (esBc s.es e.pc.toNat),
+      WordAt m'.dmem (cp + BitVec.ofNat 64 f.1) f.2.1 f.2.2)
     (hdiff : ∀ p, m'.dmem.get? p ≠ m5.dmem.get? p → OpScratch c s p ∨
       InRange (tableAddr c j) 32 p ∨
       InRange (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh j).chunks.length)) 24 p ∨
@@ -408,8 +411,9 @@ theorem On.newChunk_finish {L : Nat} {m m5 m' : MachineData} (h : On c s L m) {j
     rw [VecHdr.block_of_ne (h := ⟨BitVec.ofNat 64 chunkRows, cp⟩)
       (show BitVec.ofNat 64 chunkRows ≠ 0 by decide)]
     rfl
-  have hrp : RowsPushed m.dmem m'.dmem c.rows s.rh (s.rh.set j ((tableHdr s.rh j).withChunk o' cp)) e := by
-    refine ⟨cs, br, hcs, ?_⟩
+  have hrp : RowsPushed m.dmem m'.dmem c.rows s.rh (s.rh.set j ((tableHdr s.rh j).withChunk o' cp))
+      (esCnt s.es) (esBc s.es) e := by
+    unfold RowsPushed
     rw [htab]
     have hlenN : (tableHdr s.rh j).chunks.length = n / chunkRows := by rw [hrows.2.2.1]; unfold chunkRows at *; omega
     -- An old chunk header's byte, at `o'` in `m'`, is `((tableHdr s.rh j).outer.block 24)`'s at `m`.
@@ -770,7 +774,7 @@ theorem On.grow_ret {L : Nat} {m m1 m2 m3 m5 : MachineData} (h : On c s L m)
 /-- **`Rows::push` into a new chunk keeps the loop's state** (`NewChunkPushOk`), for every runtime
 and callees' stack. -/
 theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
-  intro c s L m m1 j n e cs br hrt hS h hj htab hcs hrows hmod hsl1 hce1 hrdi1
+  intro c s L m m1 j n e hrt hS h hj htab hrows hmod hsl1 hce1 hrdi1
   subst hrt hS
   have H := h.held
   obtain ⟨hS8, hRtop⟩ := h.stackN
@@ -913,7 +917,7 @@ theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
         (h16 i hi).trans (tabKeep _ (inRange_off0 (by omega)))
       have ho' : o' = (tableHdr s.rh j).outer := vecHdr_eq_of_words hw.1 hw.2 hout'.1 hout'.2.1
       subst ho'
-      refine ⟨σ1, h.newChunk_finish hj htab hcs hrows hmod
+      refine ⟨σ1, h.newChunk_finish hj htab hrows hmod
         (F12.mono (fun p hp ↦ hp.elim .inl fun hp ↦ .inr (.inl hp)) fun _ h ↦ h.elim)
         (fun b ↦ ?_) (fun b hb ↦ (hCOb b hb).symm) (.inl rfl)
         (fun b hb ↦ H.stack.1 b (List.mem_append_left _ (hObB hb))) (fun i hi ↦ ?_) hcfresh hcS
@@ -956,7 +960,7 @@ theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
             b ∉ (tableHdr s.rh j).outer.block 24) := fun b ↦ by
         rw [hlive2, List.mem_append, mem_foldl_erase_block (by decide) hla1.2.1, hlive1,
           List.mem_cons]
-      refine ⟨σ2, h.newChunk_finish hj htab hcs hrows hmod hF5 (fun b ↦ ?_) (fun b hb ↦ ?_) ?_
+      refine ⟨σ2, h.newChunk_finish hj htab hrows hmod hF5 (fun b ↦ ?_) (fun b hb ↦ ?_) ?_
         (fun b hb ↦ ?_) (fun i hi ↦ ?_) hcfresh hcS hrsp' hdf' hk' hout' hhdr hcnt hfs hdiff⟩
       · rw [hmemE]
         constructor

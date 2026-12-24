@@ -22,6 +22,9 @@ An op handler's push of its row (`RowPush.lean`) writes only the `RowSet` in the
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverX64V3Clmul.Hints (TableMem)
@@ -203,7 +206,8 @@ theorem Held.rowW_off (H : Held c s d) {p : BitVec 64} (hp : RowW c s p) :
 the rows pushed (`RowsPushed`) to the shape `rh'` of the same blocks; the steps handed the trace
 one more, `e`. -/
 theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
-    {e : ProverAsm.Model.Trace.Emit} (hrp : RowsPushed d d' c.rows s.rh rh' e)
+    {e : ProverAsm.Model.Trace.Emit}
+    (hrp : RowsPushed d d' c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hbl : rowSetBlocks rh' = rowSetBlocks s.rh)
     (hag : ∀ p, ¬ RowW c s p → (HeldReads c s p ∨ ¬ InRange (c.R - 8#64) frameBytes p) →
       d'.get? p = d.get? p) :
@@ -232,7 +236,7 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
       ((List.pairwise_cons.mp hd.2).1 x hxT) hpf hpx
   have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
   -- The rows' new shape, from the push.
-  obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
+  obtain ⟨n, -, hrs', -⟩ := id hrp
   have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
       d'.get? p = d.get? p := fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩
@@ -349,7 +353,7 @@ theorem On.of_rows {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf
     (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∨
       RowW c s p)
     {rh' : List RowsHdr} {e : ProverAsm.Model.Trace.Emit}
-    (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' e)
+    (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hbl : rowSetBlocks rh' = rowSetBlocks s.rh) :
     On c { s with es := s.es ++ [e], rh := rh' } L m' := by
   have H := h.held

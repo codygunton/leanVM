@@ -129,7 +129,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m0 m : MachineData}
 
 /-- **At cell `j`'s iteration** (3555): the loop at `s`, a run from the entry `m0` (`OpRun`); the
 entry's slots; cells `i < j` at `2336 + 4 i` (`cellOf`) and in range; RBX `4 j`, R12 `out`, R13 the
-`Mem`, R15 the placed byte. -/
+`Mem`, R15 the placed byte; the row's 30 counts at `2208 + 4 i` zero. -/
 structure CellLoop (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (offs : List Nat)
     (f : KeccakFlags) (pb out j : Nat) (m : MachineData) : Prop where
   run : OpRun c s L m0 s m
@@ -140,10 +140,11 @@ structure CellLoop (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (offs : List 
   r12 : reg m .r12 = BitVec.ofNat 64 out
   r13 : reg m .r13 = c.ma
   r15 : reg m .r15 = BitVec.ofNat 64 pb
+  zs : ∀ i < 30, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 0
 
 /-- **The cells done** (3736): the loop at `s`, a run from `m0`; the entry's slots; the 17 cells at
 `2336 + 4 i`, in range; `out` at `2080(%rsp)`, the placed byte at `1296(%rsp)`; R15 `0`, R14 `272`,
-R13 the `Mem`. -/
+R13 the `Mem`; the row's 30 counts at `2208 + 4 i` zero. -/
 structure CellsDone (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (offs : List Nat)
     (f : KeccakFlags) (pb out : Nat) (m : MachineData) : Prop where
   run : OpRun c s L m0 s m
@@ -155,6 +156,7 @@ structure CellsDone (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (offs : List
   r15 : reg m .r15 = 0
   r14 : reg m .r14 = BitVec.ofNat 64 272
   r13 : reg m .r13 = c.ma
+  zs : ∀ i < 30, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 0
 
 
 
@@ -326,7 +328,8 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         keep (by omega) (by omega) hL.run.count⟩,
       ⟨fun i hi ↦ keep (by omega) (by omega) (hent.offs i hi), keep (by omega) (by omega) hent.flags,
         keep (by omega) (by omega) hent.w1344, keep (by omega) (by omega) hent.w1348⟩,
-      fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_⟩
+      fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_,
+      fun i hi ↦ keep (by omega) (by omega) (hL.zs i hi)⟩
     · rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
       · exact keep (by omega) (by omega) (hL.cells i hi)
       · have hcl : cellOf offs s.r.fp i = s.r.fp + offs.getD (cellOp i) 0 + cellStep i := rfl

@@ -20,6 +20,9 @@ Each handler's `Step` extends the run since the entry (`Acc.step`); the model's 
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault HintList runHint runOp walk
@@ -33,6 +36,24 @@ public section
 
 section
 variable {T : Type} [ProverAsm.Model.Execute.GPowTable T]
+
+/-- **An instruction's counts**: from the steps' `es` counts, the pc's one more (`opFrom`), the
+instruction `op` gives the steps' and its row's (`emitOf`). -/
+theorem step_rows {plan : Plan} {prog : LeanIsaProgram} {ks ks' : Array KeccakState}
+    {m m' : Mem T} {r r' : Run} {op : Op} {es : List ProverAsm.Model.Trace.Emit}
+    (h0 : m.cnt = esCnt es ∧ r.bytecodeCount = cntBump (esBc es) r.pc) (hpc : r.pc < 2 ^ 32)
+    (hr : runOp plan ks m r op = .ok (m', r', ks')) :
+    m'.cnt = esCnt (es ++ [emitOf prog m r op]) ∧
+      r'.bytecodeCount = esBc (es ++ [emitOf prog m r op]) := by
+  refine ⟨funext fun i ↦ ?_, funext fun i ↦ ?_⟩
+  · rw [ProverAsm.Model.Execute.runOp_cnt plan prog ks m r op _ hr i, esCnt_append, h0.1]
+  · have hepc : (emitOf prog m r op).pc.toNat = r.pc := by
+      cases op <;> simp only [emitOf] <;> exact Nat.mod_eq_of_lt hpc
+    rw [runOp_bc hr, h0.2, esBc_append, hepc]
+    unfold cntBump
+    by_cases h : i = r.pc
+    · subst h; simp
+    · simp [h, Ne.symm h]
 
 /-- Hints keep the pc, `fp` and the step count. -/
 theorem fold_regs : ∀ {hs : List (RHint × Nat)} {m m' : Mem T} {r r' : Run},
@@ -194,24 +215,32 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   have hpc0 : s.r.pc = s0.r.pc := by rw [hr]; exact hregs.1
   have hst0 : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2
   have hlim : s0.r.steps < maxSteps := pass.lim.2 ▸ pass.lim.1
+  have hpc32 : s.r.pc < 2 ^ 32 := by
+    have := (c.K.shared_plan _ _ _ _ _ pre.on.held.shared).fits
+    have := pass.pcLt
+    omega
   rcases hpost with ⟨-, ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
     ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
     ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun⟩⟩ | hstop
   · -- the back edge
+    have hrows := step_rows (prog := c.prog) pre.rows hpc32 hrun
+    rw [← hes'] at hrows
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows⟩
     · rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
       rfl
   · -- the head
+    have hrows := step_rows (prog := c.prog) pre.rows hpc32 hrun
+    rw [← hes'] at hrows
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
-      pass.wf, pass.ins, hcnt⟩, by rw [hsr']⟩)
+      pass.wf, pass.ins, hcnt, hrows.1, by rw [hsr']; exact hrows.2⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl

@@ -221,6 +221,7 @@ def bumpPOk (up : Bool) (j i : Nat) (lf : Leaf) : Bool :=
     usedIs up lf (.reg .rdx) false && writesWithin lf.S (bumpLim ++ cntP i) &&
     ((List.range 4).all fun t ↦ findWrite 6 (24 + t) lf.S.mem == some (E3.Set.cntS, t)) &&
     ((List.range 4).all fun t ↦ findWrite 2 (760 + t) lf.S.mem == some (E3.Set.maxS, t)) &&
+    ((List.range 4).all fun t ↦ findWrite 0 (2284 + 4 * i + t) lf.S.mem == some (.load 6 24 4, t)) &&
     lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .r12 == some (.lit (4 * (i + 1))) &&
     lf.S.reg .r13 == some (.lit (4 * j)) && lf.S.reg .rcx == some (.lit (16 * (j - i - 1))) &&
     lf.S.reg .rbx == some (.bin .add .W64 (.lit 16) (.reg .rbx)) &&

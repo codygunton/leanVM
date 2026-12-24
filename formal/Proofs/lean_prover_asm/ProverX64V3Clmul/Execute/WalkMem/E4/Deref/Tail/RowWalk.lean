@@ -44,13 +44,39 @@ theorem PushOut.post {D : PushCode} (hE : D.iE = 5720) {s0 : LS} {m0 : MachineDa
   exact ⟨hE ▸ hpc, hks, { s' with r := { s'.r with pc := s0.r.pc + 1 } }, hon.withPc _,
     hst.withR _, hx, by rw [hr], hkk, hes, hrdi, hsteps⟩
 
+omit [Host] in
+/-- **The row's counts' sources at `y`**: the frame's word at `D.c0` `u0`, the frame's at `D.c1`
+(`D.rK` where `none`) `u1`, R12 `u2`, the bytecode count's (`1264`) `ub`, each below `2^32`. -/
+def PushCode.CountsAt (D : PushCode) (c : Ctx) (y : MachineData) (u0 u1 u2 ub : Nat) : Prop :=
+  WordAt y.dmem (c.slot D.c0) 8 u0 ∧ (D.c1 = none → reg y D.rK = BitVec.ofNat 64 u1) ∧
+    (∀ o, D.c1 = some o → WordAt y.dmem (c.slot o) 8 u1) ∧
+    reg y .r12 = BitVec.ofNat 64 u2 ∧ WordAt y.dmem (c.slot 1264) 8 ub ∧
+    u0 < 2 ^ 32 ∧ u1 < 2 ^ 32 ∧ u2 < 2 ^ 32 ∧ ub < 2 ^ 32
+
+/-- The row's counts' frame words lie below the `RowSet` (as a push's frame kept off its table
+carries them). -/
+def PushCode.Low (D : PushCode) : Prop := D.c0 + 16 ≤ 1488 ∧ ∀ o, D.c1 = some o → o + 16 ≤ 1488
+
+omit [Host] in
+/-- **The counts' sources carried** from `x` to `y`: the frame's words below the `RowSet` kept,
+`rK` and R12 kept. -/
+theorem PushCode.CountsAt.of_frame {D : PushCode} {x y : MachineData} {u0 u1 u2 ub : Nat}
+    (hC : D.CountsAt c x u0 u1 u2 ub)
+    (hw : ∀ {o v : Nat}, o + 16 ≤ 1488 → WordAt x.dmem (c.slot o) 8 v → WordAt y.dmem (c.slot o) 8 v)
+    (hK : reg y D.rK = reg x D.rK) (h12 : reg y .r12 = reg x .r12) (hL : D.Low) :
+    D.CountsAt c y u0 u1 u2 ub := by
+  obtain ⟨h0, h1n, h1s, h2, hb, hu⟩ := hC
+  exact ⟨hw hL.1 h0, fun hn ↦ hK.trans (h1n hn), fun o ho ↦ hw (hL.2 o ho) (h1s o ho),
+    h12.trans h2, hw (by decide) hb, hu⟩
+
 /-- **The row's walks** (`i0`–`iE`, `RowWalksAt D`) at a machine `y` of the frame. The last
 chunk's header `hdr = P + 24 kk` (`rP` `P`, RBX `kk + 1`): capacity `CHUNK`, pointer `Q`, length
 `r < CHUNK`; the row at `Q + 24 r`; the row count `n` at the table's `24` (`1608(%rsp)` for
 `Deref`); `hdr` and the row mapped, apart from each
-other and from the fixed regions. At `iE`: memory changed only in the row count, the chunk's
-length and the row; they hold `n + 1`, `r + 1` and the step `e`'s fields (`rowFields`, three
-counts); EDI the pc; RSP `R`; `rK` kept. -/
+other and from the fixed regions; the counts' sources `D.CountsAt`. At `iE`: memory changed only in
+the row count, the chunk's length and the row; they hold `n + 1`, `r + 1` and the step `e`'s
+fields (`rowFields`, the counts `u0`, `u1`, `u2`, the bytecode count `ub`); EDI the pc; RSP `R`;
+`rK` kept. -/
 theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed ExecuteMem.code k)
     (h : On c s L m) (hF : FrameAt c s L y)
     (hdf : y.df = false) {P Q : BitVec 64} {kk r n : Nat} (hk64 : kk + 1 < 2 ^ 64)
@@ -72,21 +98,22 @@ theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed 
     (hrf : ∀ (cs : List Nat) br, cs.length = 3 → rowFields e cs br = [(0, 4, e.pc.toNat),
       (4, 4, e.fp.toNat), (8, 4, cs.getD 0 0), (12, 4, cs.getD 1 0), (16, 4, cs.getD 2 0),
       (20, 4, br)])
-    (hepc : e.pc.toNat = pc) (hefp : e.fp.toNat = fp) {R : MachineState → Prop}
+    (hepc : e.pc.toNat = pc) (hefp : e.fp.toNat = fp) {u0 u1 u2 ub : Nat}
+    (hC : D.CountsAt c y u0 u1 u2 ub) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + D.iE) → rspOf st.data = c.R →
       st.data.df = false → Kept y.dmem st.data.dmem →
       (∀ p, ¬ InRange (c.slot (D.t + 24)) 8 p → ¬ InRange (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 p →
         ¬ InRange (Q + BitVec.ofNat 64 (24 * r)) 24 p → st.data.dmem.get? p = y.dmem.get? p) →
       WordAt st.data.dmem (c.slot (D.t + 24)) 8 (n + 1) →
       WordAt st.data.dmem (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 (r + 1) →
-      (∃ cs br, cs.length = 3 ∧ ∀ f ∈ rowFields e cs br,
+      (∀ f ∈ rowFields e [u0, u1, u2] ub,
         WordAt st.data.dmem (Q + BitVec.ofNat 64 (24 * r) + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
       reg st.data .rdi = BitVec.ofNat 64 pc → reg st.data D.rK = reg y D.rK →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + D.i0)⟩ := by
-  obtain ⟨⟨S0, w5330, hmem1, hrsp1, hbx1, hbp1, h13a, hK1⟩,
-    ⟨S1, S1', l, w5335, hmem2, hrsp2, h15b, hbxb, h13b, hbpb, hK2⟩,
-    ⟨S2, w5340, hw3, hrsp3, hrdi3, hK3, hwc, hwl, hw0, hw4, hwr⟩⟩ := hW
+  obtain ⟨⟨S0, w5330, hmem1, hrsp1, hbx1, hbp1, h13a, hK1, h12a⟩,
+    ⟨S1, S1', l, w5335, hmem2, hrsp2, h15b, hbxb, h13b, hbpb, hK2, h12b⟩,
+    ⟨S2, w5340, hw3, hrsp3, hrdi3, hK3, hwc, hwl, hw0, hw4, hw8, hw12, hw16, hw20⟩⟩ := hW
   have htF : D.t + 24 + 16 ≤ frameBytes := by
     have : frameBytes = 2696 := rfl
     unfold PushCode.t; omega
@@ -223,20 +250,34 @@ theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed 
       (by rw [hlv, E1.toNat_ofNat_lt hl64]; exact hl64)
     rwa [hlv, E1.toNat_ofNat_lt hl64] at this
   -- The row's fields.
-  obtain ⟨v8, hw8⟩ := hwr 8 (by simp)
-  obtain ⟨v12, hw12⟩ := hwr 12 (by simp)
-  obtain ⟨v16, hw16⟩ := hwr 16 (by simp)
-  obtain ⟨v20, hw20⟩ := hwr 20 (by simp)
+  -- The counts: their sources at `y`, the frame and `rK`, R12 kept by `i0` and `i1`.
+  obtain ⟨hc0, hc1n, hc1s, hc2, hcb, hu0, hu1, hu2, hub⟩ := hC
+  have tr : ∀ {v : Sym} {u : Nat}, v.eval env2 = BitVec.ofNat 64 u → u < 2 ^ 32 →
+      ((Sym.un .trunc .W32 v).eval env2).toNat = u := fun h hu ↦ by
+    rw [Set.trunc_eval, h, E1.toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt hu]
+  have hv8 : (Sym.load 0 (D.c0 + 8) 8).eval env2 = BitVec.ofNat 64 u0 :=
+    slot_load (o := D.c0) (hdm ▸ hc0)
+  have hv12 : D.v1.eval env2 = BitVec.ofNat 64 u1 := by
+    rcases hd : D.c1 with _ | o
+    · have h1 : reg y D.rK = BitVec.ofNat 64 u1 := hc1n hd
+      have e : D.v1 = .reg D.rK := by unfold PushCode.v1; rw [hd]
+      rw [e]
+      exact ((reg_kept hm2 hK2).trans (reg_kept hm1 hK1)).trans h1
+    · have h1 : WordAt y.dmem (c.slot o) 8 u1 := hc1s o hd
+      have e : D.v1 = .load 0 (o + 8) 8 := by unfold PushCode.v1; rw [hd]
+      rw [e]
+      exact slot_load (o := o) (hdm ▸ h1)
+  have hv16 : (Sym.reg .r12).eval env2 = BitVec.ofNat 64 u2 :=
+    ((reg_kept hm2 h12b).trans (reg_kept hm1 h12a)).trans hc2
+  have hv20 : (Sym.load 0 1272 8).eval env2 = BitVec.ofNat 64 ub :=
+    slot_load (o := 1264) (hdm ▸ hcb)
   have hpc32 : pc < 2 ^ 32 := E1.wordAt_lt hpc
   have hfp32 : fp < 2 ^ 32 := E1.wordAt_lt hfp
   have hv0 : (Sym.load 0 28 4).eval env2 = BitVec.ofNat 64 pc := slot_load (o := 20) (hdm ▸ hpc)
   have hv4 : (Sym.load 0 100 4).eval env2 = BitVec.ofNat 64 fp := slot_load (o := 92) (hdm ▸ hfp)
-  let cs : List Nat := [((Sym.un .trunc .W32 v8).eval env2).toNat,
-    ((Sym.un .trunc .W32 v12).eval env2).toNat, ((Sym.un .trunc .W32 v16).eval env2).toNat]
-  let br : Nat := ((Sym.un .trunc .W32 v20).eval env2).toNat
-  have hfs : ∀ f ∈ rowFields e cs br,
+  have hfs : ∀ f ∈ rowFields e [u0, u1, u2] ub,
       WordAt st3.data.dmem (row + BitVec.ofNat 64 f.1) f.2.1 f.2.2 := by
-    rw [hrf cs br rfl]
+    rw [hrf [u0, u1, u2] ub rfl]
     intro f hf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
     rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
@@ -247,10 +288,14 @@ theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed 
     · have := wordAt_of_write hm3 hb6r (o := 4) (n := 4) (by decide) hw4
         (by rw [hv4, E1.toNat_ofNat_lt (by omega)]; exact hfp32)
       rwa [hv4, E1.toNat_ofNat_lt (by omega), ← hefp] at this
-    · exact wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) hw8 (Set.trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) hw12 (Set.trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) hw16 (Set.trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) hw20 (Set.trunc_lt _)
+    · have := wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) hw8 (Set.trunc_lt _)
+      rwa [tr hv8 hu0] at this
+    · have := wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) hw12 (Set.trunc_lt _)
+      rwa [tr hv12 hu1] at this
+    · have := wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) hw16 (Set.trunc_lt _)
+      rwa [tr hv16 hu2] at this
+    · have := wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) hw20 (Set.trunc_lt _)
+      rwa [tr hv20 hub] at this
   -- What the leaf wrote.
   have hs3 := hm3.sameOutside_within hwf2 hw3
   have hsame : ∀ p, ¬ InRange (c.slot (D.t + 24)) 8 p → ¬ InRange (hdr + 16#64) 8 p →
@@ -273,7 +318,7 @@ theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed 
       (hm1.df.trans hdf))))
     (fun p hp ↦ hm3.kept_ro hwf2 p (show (st2.data.dmem.get? p).isSome by rw [hdm]; exact hp))
     hsame hcntW hclenW
-    ⟨cs, br, rfl, hfs⟩ ((hm3.regs .rdi _ hrdi3).trans hv0)
+    hfs ((hm3.regs .rdi _ hrdi3).trans hv0)
     ((reg_kept hm3 hK3).trans ((reg_kept hm2 hK2).trans (reg_kept hm1 hK1)))
 
 end

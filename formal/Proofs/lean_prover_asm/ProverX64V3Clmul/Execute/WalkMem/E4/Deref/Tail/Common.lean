@@ -135,6 +135,16 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.cell_match (h : On c s L m) {
     rw [hb6, hz]
     exact cell_eval hpgp (low16_eval hr') (Nat.mod_lt _ (by decide))
 
+/-- **A covered cell's count**, as the cell's environment loads it (region `6`'s `24`). -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.cell_count (h : On c s L m) {a : Nat}
+    (hlt : a < s.mem.used) (ret : BitVec 64) :
+    (c.env m (cellEx s.hm a) [5] ret).load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a).count := by
+  have H := h.held
+  have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
+  apply E1.load_of_wordAt
+  rw [cellEx_base6 (c := c) (s := s) m a [5] ret]
+  exact (H.mem.mem.pages.cell a hpg).count
+
 /-- **A bump's leaf with spills**: from the loop's state `s` at `m`, the cell `a` covered, its count
 below `2^32 - 1`, a leaf `S` of the cell's environment writing the bump's words (`BumpLeaf`'s) and
 besides only frame ranges `lim0` (spills, `frameFree`), at a machine `m'` with the leaf's memory,

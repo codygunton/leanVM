@@ -22,6 +22,9 @@ the iteration's kept); the model's values so far: `a1 = fp + o1`, its read, `a2`
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Semantics (DerefMode)
 open ProverAsm.Model.Execute (Op Mem asBase derefA2 derefMode emitOf runOp maxCells)
@@ -111,7 +114,8 @@ def ModesOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The tail**: from the bumps, the back edge with the step's row pushed, or a stop; `a2` the row's
 second cell (`derefTarget`), `a3` its third, the program's instruction a `DEREF` (`OpIns`); the counts in range
-(the bumps' `count + 1` cannot wrap). -/
+(the bumps' `count + 1` cannot wrap); the op's entry (`OpPre`), and the counts at the bumps `a1`'s
+read's (`derefA2` and the mode keep them), whence the row's counts. -/
 def TailOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L o1 o2 o3 mode m0 a2 a3 s m, c.K = K →
     c.rt = rt → c.S = S → On c s0 L m0 → AtTail c s0 L m0 o1 a2 a3 s m →
@@ -119,6 +123,7 @@ def TailOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     OpIns (.deref o1 o2 o3 mode) (ProverAsm.Model.Trace.insAt c.prog s0.r.pc) →
     s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s0.r.steps + 1 ∧
       s0.r.steps < ProverAsm.Model.Execute.maxSteps →
+    OpPre c s0 L (.deref o1 o2 o3 mode) m0 → s.mem.cnt = cntBump s0.mem.cnt (a1Of s0 o1) →
     Eventually (step1 Host.exe) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5262)⟩

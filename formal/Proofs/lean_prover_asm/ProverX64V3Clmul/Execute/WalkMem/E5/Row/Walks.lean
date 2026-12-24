@@ -20,7 +20,7 @@ table is table `5` of the `RowSet`, at `1648(%rsp)` (its chunks' `Vec`: capacity
 | `6557` (`.LBB484_961`) | `wStage`: the row's first 152 bytes staged at `464(%rsp)` from `2176(%rsp)` (the placed fills, then the counts from `2208(%rsp)`); the row count's low 14 bits zero: a new chunk (`6575`); else the chunks' pointer to R14 and their count to RBX (`6596`) |
 | `6575`, `6580`, `6588` (`.LBB484_963`, `.LBB484_966`) | a new chunk: `malloc(CHUNK · 176)`; null: `handle_error` (8397, `kNull`); the chunks' `Vec` full: `grow_one` (back at 6588); the header `(CHUNK, R15, 0)` and the chunks' count (`kNewChunkWalks`) |
 | `6596`, `6601` (`.LBB484_967`) | the last chunk's header, its length against its capacity (`k0_ok`, `k1_ok`) |
-| `6606` (`.LBB484_969`) | `wRow`: the row at the last chunk's pointer plus `176` times its length R15: the staged 152 bytes at `0`, the fill (`2072(%rsp)`) at `152`, the pc and `fp` at `160`, `164`, the bytecode count at `168`; the chunk's length and the row count one more; on to `5720` |
+| `6606` (`.LBB484_969`) | `wRow`: the row at the last chunk's pointer plus `176` times its length R15: the staged 152 bytes at `0`, the fill (`2072(%rsp)`) at `152`, the pc and `fp` at `160`, `164`, the bytecode count (`1264(%rsp)`'s `u32`) at `168`; the chunk's length and the row count one more; on to `5720` |
 
 `krow_layout` composes the staging and the row's stores: the row's byte `o < 152` is
 `2176(%rsp) + o` at `6557`, so the placed fills (`2176(%rsp)`, `z_leaf`) are at `0` and the counts
@@ -39,10 +39,11 @@ open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail (PushCode lastHdr chunkRoomC
 @[expose] public section
 
 /-- `KECCAK`'s copy of the push: the `Krow` table (`5`, `1648(%rsp)`), from `6575` and `6596` to the
-back edge; R14 the chunks' pointer, R12 `3 n`, R13 kept. -/
+back edge; R14 the chunks' pointer, R12 `3 n`, R13 kept. Its row is not `PushCode`'s three counts
+(its walks are `krowWalk`'s), so the count sources `c0`, `c1` are only the shared walks' fields. -/
 def kPush : PushCode :=
   { j := 5, iM := 6575, iR := 6580, iH := 6588, i0 := 6596, i1 := 6601, i2 := 6606, iE := 5720,
-    rP := .r14, rN := .r12, rK := .r13 }
+    rP := .r14, rN := .r12, rK := .r13, c0 := 0, c1 := none }
 
 /-- The word `v` (8 bytes) at region `r`'s `o`. -/
 def wordAtR (S : SState) (r o : Nat) (v : Sym) : Bool :=
@@ -79,7 +80,7 @@ def stagedOk (lf : Leaf) : Bool :=
 
 /-- **The row's stores**: the staged bytes from `464(%rsp)` at `0`, the fill from `2072(%rsp)` at
 `152`, the pc and `fp` at `160`, `164`; the chunk's length and the row count one more; nothing else
-written but the bytecode count at `168`; RSP `R`, EDI the pc, R13 kept. -/
+written; RSP `R`, EDI the pc, R13 kept; the bytecode count's `u32` (`1264(%rsp)`) at `168`. -/
 def rowOk (S : SState) : Bool :=
   (List.range 19).all (fun k ↦ wordAtR S 6 (8 * k) (.load 0 (472 + 8 * k) 8)) &&
     wordAtR S 6 152 (.load 0 2080 8) && word4AtR S 6 160 (.load 0 28 4) &&
@@ -88,7 +89,7 @@ def rowOk (S : SState) : Bool :=
     wordAtR S 5 16 (.bin .add .W64 (.reg .r15) (.lit 1)) &&
     writesWithin S [(0, 1680, 1688), (5, 16, 24), (6, 0, 176)] &&
     S.reg .rsp == some (.ptr 0 8) && S.reg .rdi == some (.load 0 28 4) &&
-    S.reg .r13 == some (.reg .r13)
+    S.reg .r13 == some (.reg .r13) && word4AtR S 6 168 (.un .trunc .W32 (.load 0 1272 8))
 
 /-- **The push into a new chunk's walks** (`6575`, `6580`, `6588`, to `6596`), as
 `NewChunkWalksAt kPush` with `KECCAK`'s `malloc(CHUNK · 176)` and its null branch (8397):
@@ -190,8 +191,8 @@ public theorem krow_layout :
     simp only [stagedOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at this
     exact this.1.2 k hk
   · simp only [rowOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hrow
-    exact hrow.1.1.1.1.1.1.1.1.1 k hk
+    exact hrow.1.1.1.1.1.1.1.1.1.1 k hk
   · simp only [rowOk, Bool.and_eq_true] at hrow
-    exact hrow.1.1.1.1.1.1.1.1.2
+    exact hrow.1.1.1.1.1.1.1.1.1.2
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Row

@@ -18,6 +18,9 @@ chunk). Both pushes are `Deref`'s, at the op's copy (`xorPush`, `mulPush`): `pus
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
@@ -164,7 +167,10 @@ theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : R
     (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {a b cc : Nat} {xp : Mem GPow} {s : LS}
     (h : AtRow c s0 L m0 isXor a b cc xp s m) {n : Nat}
-    (hn : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) :
+    (hn : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) (hL : D.Low)
+    {u0 u1 u2 ub : Nat} (hC : D.CountsAt c m u0 u1 u2 ub)
+    (hcsE : [u0, u1, u2] = rowCounts (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) (esCnt s0.es))
+    (hbrE : ub = esBc s0.es s0.r.pc) :
     (n % chunkRows = 0 → Eventually (step1 Host.exe)
       (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AtStop st) ⟨m, Host.addrOf (k + D.iM)⟩) ∧
     (n % chunkRows ≠ 0 → reg m D.rP = (tableHdr s0.rh D.j).outer.ptr →
@@ -178,10 +184,12 @@ theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : R
       s.mem st → RowPost c k s0 L m0 isXor a b cc xp st := fun st hp ↦ by
     have H := hp.post hE
     rw [h.mem] at H; exact H
+  have hbrE' : ub = esBc s0.es (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).pc.toNat := by
+    rw [hepc]; exact hbrE
   exact ⟨fun hmod ↦ (newChunkG hNW hRW hj hsz hcs hmal hgo hpl h0 h.pushRun hn hmod (htab.trans hD) he3
-      hepc hefp).mono fun st ↦ Or.imp_left (post st),
+      hepc hefp hL hC hcsE hbrE').mono fun st ↦ Or.imp_left (post st),
     fun hmod h13 hbx ↦ (push_inChunkG hRW hj hsz hpl h0 h.pushRun (by rw [← tab_slot]; exact hn)
-      hmod h13 hbx (htab.trans hD) he3 hepc hefp).mono fun st ↦ Or.imp_left (post st)⟩
+      hmod h13 hbx (htab.trans hD) he3 hepc hefp hC hcsE hbrE').mono fun st ↦ Or.imp_left (post st)⟩
 
 /-! ## The row -/
 
@@ -189,8 +197,9 @@ theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : R
 new one (`rowPush`), from `malloc`'s and `grow_one<Drow>`'s contracts. -/
 theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) : RowOk K rt S := by
-  intro k hpl c s0 L isXor a b cc m0 x1 s m hK hrt hS h0 h
+  intro k hpl c s0 L isXor a b cc m0 x1 s m hK hrt hS hpre h
   subst hrt hS
+  have h0 := hpre.on
   have hon := h.run.on
   have H := hon.held
   have hnw := hon.frame_noWrap
@@ -213,6 +222,42 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     omega
   set ac := s0.r.fp + cc with hac
   have hlt : ac < s.mem.used := h.used
+  -- The row's counts: `aa`'s and `ab`'s reads' (`448(%rsp)`, R14), `ac`'s before its bump (R12,
+  -- `rB`'s), from `x1`, whose counts are the entry's (both `runArith`'s and `finish`'s steps add
+  -- the three cells), so the steps' (`OpPre.rows`).
+  have hsc : s.mem.cnt = cntBump (cntBump x1.cnt (s0.r.fp + a)) (s0.r.fp + b) := by
+    rw [ProverAsm.Model.Execute.Mem.cnt_put h.put]
+    show ((x1.read _).2.2.read _).2.2.cnt = _
+    rw [read_cnt, read_cnt]
+  have hx1 : x1.cnt = s0.mem.cnt := by
+    have hfin : finish isXor x1 s0.r (s0.r.fp + a) (s0.r.fp + b) ac =
+        .ok ((s.mem.bump ac).2, { s0.r with pc := s0.r.pc + 1 }) := by
+      rw [finish_eq, h.put]; rfl
+    have hA := ProverAsm.Model.Execute.runArith_cnt isXor s0.mem s0.r a b cc _
+      (h.solved.1.trans hfin)
+    have hB : ProverAsm.Model.Execute.Adds x1 (s.mem.bump ac).2
+        [s0.r.fp + a, s0.r.fp + b, s0.r.fp + cc] :=
+      (((ProverAsm.Model.Execute.adds_read x1 _).trans
+        (ProverAsm.Model.Execute.adds_read _ _)).keep
+        (ProverAsm.Model.Execute.Mem.cnt_put h.put)).trans (ProverAsm.Model.Execute.adds_bump _ _)
+    funext i
+    have e1 : (s.mem.bump ac).2.cnt i =
+        s0.mem.cnt i + [s0.r.fp + a, s0.r.fp + b, s0.r.fp + cc].count i := hA i
+    have e2 : (s.mem.bump ac).2.cnt i =
+        x1.cnt i + [s0.r.fp + a, s0.r.fp + b, s0.r.fp + cc].count i := hB i
+    omega
+  have hcsE : [(readA x1 (s0.r.fp + a)).2.1, (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1,
+      (s.mem.cells ac).count] =
+      rowCounts (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) (esCnt s0.es) := by
+    obtain ⟨-, hc3, -⟩ := ins_row h.op.ins
+    have h3 : countsOf (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).ins = 3 := by
+      rw [(emit_arith c.prog s0.mem s0.r isXor a b cc).2.2]; exact hc3
+    have hcells : (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).cells =
+        [s0.r.fp + a, s0.r.fp + b, s0.r.fp + cc] := by cases isXor <;> rfl
+    rw [← hpre.rows.1, rowCounts_three h3 hcells, ← hx1, ← hsc]
+    show [(x1.read _).2.1, ((x1.read _).2.2.read _).2.1, _] = _
+    rw [read_count_cnt, read_count_cnt, read_cnt]
+    rfl
   have hpg : ac < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : ac / pageCells < s.mem.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hpg
@@ -262,6 +307,46 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
       hon.bumpLeaf hlt hcnt hm1 hbl (m' := st1.data) rfl rfl (rsp_R hm1 hrsp)
     exact ⟨⟨h.run.next h0 hon1 hst1 hfr1, h.op, h.same, rfl⟩, hfr1⟩
   have hrh : s.rh = s0.rh := h.same.2.2.2.1
+  -- The row's counts' sources past `rB`, below `2^32`.
+  have hm32 : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  have hu0 : (readA x1 (s0.r.fp + a)).2.1 < 2 ^ 32 := by
+    rw [read_count_cnt]
+    have h1 := h.solved.2.1 (s0.r.fp + a)
+    have h2 := h.solved.2.2
+    have h3 := h.op.cnt.2.1
+    have h4 := h.op.cnt.2.2.2
+    rw [hm32] at h4
+    show (x1.cells _).count < _
+    omega
+  have hu1 : (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1 < 2 ^ 32 := by
+    show ((x1.read _).2.2.read _).2.1 < _
+    rw [read_count_cnt]
+    have h1 := (h.solved.2.1.read (s0.r.fp + a)) (s0.r.fp + b)
+    have h2 := counts_le_read h.solved.2.1 (s0.r.fp + a)
+    have h3 := h.solved.2.2
+    have h4 := h.op.cnt.2.1
+    have h5 := h.op.cnt.2.2.2
+    rw [hm32] at h5
+    show ((x1.read _).2.2.cells _).count < _
+    omega
+  have hu2 : (s.mem.cells ac).count < 2 ^ 32 := by omega
+  have mkC : ∀ (D : PushCode) (st1 : MachineState) (S' : SState), D.c0 = 448 → D.c1 = none →
+      D.rK = .r14 → S' ∈ [rB.S1, rB.S2, rB.S3, rB.S4] → Match env S' st1.data →
+      (∀ p, InRange c.R walkFrame p → st1.data.dmem.get? p = m.dmem.get? p) →
+      D.CountsAt c st1.data (readA x1 (s0.r.fp + a)).2.1 (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1
+        (s.mem.cells ac).count (s0.r.bytecodeCount s0.r.pc - 1) := by
+    intro D st1 S' h0' h1' hK' hS' hm1 hfr1
+    obtain ⟨-, -, h14, h12⟩ := rB_leaves S' hS'
+    refine ⟨?_, fun _ ↦ ?_, (fun o ho ↦ by rw [h1'] at ho; cases ho), ?_, ?_, hu0, hu1, hu2,
+      hpre.bc_prev.2⟩
+    · rw [h0']
+      exact wordAt_keep h.cntA fun p hp ↦ hfr1 p (slot_above hnw (by decide) (by decide) hp)
+    · rw [hK']
+      exact (reg_kept hm1 h14).trans h.cntB
+    · exact (hm1.regs .r12 _ h12).trans (hon.cell_count hlt 0)
+    · exact wordAt_keep h.run.count fun p hp ↦ hfr1 p (slot_above hnw (by decide) (by decide) hp)
+  have hLX : xorPush.Low := ⟨by decide, fun o h ↦ by simp [xorPush] at h⟩
+  have hLM : mulPush.Low := ⟨by decide, fun o h ↦ by simp [mulPush] at h⟩
   obtain ⟨h13X, hbxX, h13M, hbxM⟩ := rB_last
   have hpanic := rB_panic
   refine walk_then hpl rB hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ rfl hm
@@ -279,7 +364,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn).1 hz
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn hLX
+      (mkC xorPush st1 _ rfl rfl rfl (by simp) hm1 hfr1) hcsE hpre.bc_prev.1).1 hz
   · -- `Xor`, the last chunk (`5691`).
     have hX : isXor = true := (tag_eval h.tag rfl).symm.trans hc.2.1
     subst hX
@@ -288,7 +374,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn).2 hmod
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn hLX
+      (mkC xorPush st1 _ rfl rfl rfl (by simp) hm1 hfr1) hcsE hpre.bc_prev.1).2 hmod
       ((hm1.regs .r13 _ h13X).trans hp) ((hm1.regs .rbx _ hbxX).trans hl)
   · -- `Mul`, a new chunk (`5620`).
     have hX : isXor = false := by
@@ -299,7 +386,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn).1 hz
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn hLM
+      (mkC mulPush st1 _ rfl rfl rfl (by simp) hm1 hfr1) hcsE hpre.bc_prev.1).1 hz
   · -- `Mul`, the last chunk (`5641`).
     have hX : isXor = false := by
       have := (tag_eval h.tag rfl).symm.trans hc.2.1; simpa using this
@@ -309,7 +397,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn).2 hmod
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn hLM
+      (mkC mulPush st1 _ rfl rfl rfl (by simp) hm1 hfr1) hcsE hpre.bc_prev.1).2 hmod
       ((hm1.regs .r13 _ h13M).trans hp) ((hm1.regs .rbx _ hbxM).trans hl)
 
 end

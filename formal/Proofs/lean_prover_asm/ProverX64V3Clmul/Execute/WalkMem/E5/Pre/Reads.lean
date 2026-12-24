@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E5.Pre.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.ReadCell
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Body
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutProof
+public import ProverX64V3Clmul.Execute.WalkMem.E5.Pre.KCounts
 import ProverAsm.Heavy
 
 /-!
@@ -18,8 +19,11 @@ word's top limb (`after_walk`): nonzero, `ExecError::new` for `KeccakInput` and 
 two low limbs to `144(%rsp) + 16 j`, the count to `2208(%rsp) + 4 j`, and on.
 
 `ReadLoop … j`: at read `j`, the `Mem` after the first `j` reads (`readsAll`), their words' top
-limbs zero and their low limbs and counts in the frame. `read_step` takes one read; `reads_ok`
-goes from `OpPre` to `ReadLoop … 17` at `keccak_input`'s call (4151), or to `OpPost`'s error branch.
+limbs zero and their low limbs and counts in the frame, the row's other counts zero. `read_step`
+takes one read; `reads_ok` goes from `OpPre` to `ReadLoop … 17` at `keccak_input`'s call (4151), or
+to `OpPost`'s error branch. `ReadLoop.cn`: after the 17 reads the row's 30 counts' slots hold the
+reads' counts (`rcOf`), then zeros; `keccak_rowCounts`: the row's counts are those, then the written
+cells' (`readCountsN` from the counts after the reads).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Pre
@@ -36,6 +40,7 @@ open ProverAsm.Model.Execute (Op maxCells keccakOffsets Mem)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Semantics (KeccakFlags)
 open LeanVM.Parameters (K)
+open ProverAsm.Model.Trace (rowCounts readCountsN countsOf)
 
 @[expose] public section
 
@@ -151,7 +156,8 @@ in `s0`: the loop at `s`, a step from `s0`, the fixed locals kept, the run, the 
 rows and the lanes as at the entry; the iteration's words (`kWords`), the entry's slots, the 17
 cells at `2336 + 4 i` and in range, `out`, the placed byte; the `Mem` after the first `j` reads,
 their words' top limbs zero, their low limbs at `144 + 16 i` and `152 + 16 i`, their counts at
-`2208 + 4 i`; the counts below `30 steps + j`; R15 `4 j`, R14 `272 - 16 j`, R13 the `Mem`. -/
+`2208 + 4 i`, the row's other counts' slots zero; the counts below `30 steps + j`; R15 `4 j`, R14
+`272 - 16 j`, R13 the `Mem`. -/
 structure ReadLoop (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : List Nat)
     (f : KeccakFlags) (pb out j : Nat) (s : LS) (m : MachineData) : Prop where
   on : On c s L m
@@ -177,6 +183,7 @@ structure ReadLoop (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : List
   r15 : reg m .r15 = BitVec.ofNat 64 (4 * j)
   r14 : reg m .r14 = BitVec.ofNat 64 (272 - 16 * j)
   r13 : reg m .r13 = c.ma
+  zs : ∀ i, j ≤ i → i < 30 → WordAt m.dmem (c.slot (2208 + 4 * i)) 4 0
 
 omit [Host] in
 /-- The first `j` reads' list has `j` entries (`j ≤ 17`). -/
@@ -474,7 +481,8 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       fun i hi ↦ keep (by omega) (by omega) (by omega) (by omega) (by omega) (hL.cells i hi),
       hL.inr, keep (by omega) (by omega) (by omega) (by omega) (by omega) hL.out,
       keep (by omega) (by omega) (by omega) (by omega) (by omega) hL.pb,
-      by rw [hRB, hmem'], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      by rw [hRB, hmem'], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+      fun i hji hi ↦ keep (by omega) (by omega) (by omega) (by omega) (by omega) (hL.zs i (by omega) hi)⟩
     · rw [hRB]
       intro p hp
       rcases List.mem_append.mp hp with hp | hp
@@ -555,7 +563,7 @@ theorem reads_start {s : LS} {m0 m : MachineData} {offs : List Nat} {fl : Keccak
     hD.cells, hD.inr, hD.out, hD.pb, rfl, fun p hp ↦ by simp [readsAll] at hp,
     fun i p hp ↦ by simp [readsAll] at hp, fun i p hp ↦ by simp [readsAll] at hp,
     fun i p hp ↦ by simp [readsAll] at hp, ⟨hcnt.1, hcnt.2.1, hcnt.2.2⟩,
-    by rw [hD.r15]; rfl, hD.r14, hD.r13⟩
+    by rw [hD.r15]; rfl, hD.r14, hD.r13, fun i _ hi ↦ hD.zs i hi⟩
   simp only [kWords, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact hit.1
@@ -584,8 +592,64 @@ theorem reads_ok (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     reads_from hpl hg hgo hS hbaby h.on herr (fun st' s' hpc' hL ↦ hdone st' s' pb hpc' hpb hL)
       16 0 rfl s st hpc (reads_start hD ⟨h.cnt.1, h.cnt.2.1, h.cnt.2.2.2⟩)
 
+/-- The reads' counts: each read's count before it (`readsAll`), in the cells' order. -/
+def rcOf (x : Mem GPow) (offs : List Nat) (fp : Nat) : List Nat :=
+  (readsAll x (kcells offs fp)).1.map (·.2)
+
+omit [Host] in
+theorem rcOf_length (x : Mem GPow) (offs : List Nat) (fp : Nat) : (rcOf x offs fp).length = 17 := by
+  simp [rcOf, readsAll_length, kcells_length]
+
+/-- **The row's counts' slots after the reads**: at read `17`, the reads' counts (`rcOf`) at
+`2208 + 4 i`, the other thirteen zero. -/
+theorem ReadLoop.cn {s0 : LS} {m0 : MachineData} {offs : List Nat} {f : KeccakFlags}
+    {pb out : Nat} {s : LS} {m : MachineData} (hL : ReadLoop c s0 L m0 offs f pb out 17 s m) :
+    ∀ i < 30, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 ((rcOf s0.mem offs s0.r.fp).getD i 0) := by
+  intro i hi
+  have ht : (kcells offs s0.r.fp).take 17 = kcells offs s0.r.fp :=
+    List.take_of_length_le (by rw [kcells_length])
+  by_cases h17 : i < 17
+  · have hl : i < (readsAll s0.mem (kcells offs s0.r.fp)).1.length := by
+      rw [readsAll_length, kcells_length]; exact h17
+    have hp := hL.cnts i _ (by rw [ht]; exact List.getElem?_eq_getElem hl)
+    simpa [rcOf, List.getD_eq_getElem?_getD, List.getElem?_map, hl] using hp
+  · rw [getD_of_length_le _ (by rw [rcOf_length]; omega)]
+    exact hL.zs i (by omega) hi
+
 end
 
 #guard_axioms reads_ok
+
+/-! ## The row's counts in the model -/
+
+public section
+
+/-- **A `KECCAK` step's cells**: its 17 reads (`kcells`), then its `written` cells from `fp + out`. -/
+theorem emit_keccak_cells {prog : LeanVM.Semantics.LeanIsaProgram} {x : Mem GPow}
+    {r : ProverAsm.Model.Execute.Run} {mo : Vector Nat 4} {tail b8 cap out : Nat}
+    {xs : Vector Nat 2} {fl : KeccakFlags} :
+    (ProverAsm.Model.Execute.emitOf prog x r (.keccak mo tail b8 cap out xs fl)).cells =
+      kcells (keccakOffsets mo tail b8 cap out xs) r.fp ++
+        (List.range fl.written).map (r.fp + out + ·) := by
+  simp only [ProverAsm.Model.Execute.emitOf, kcells]
+  congr 1
+
+/-- **A `KECCAK` row's counts** from the cells' counts `x.cnt` before it: the reads' (`rcOf`), then
+the written cells', from the counts after the reads. -/
+theorem keccak_rowCounts {prog : LeanVM.Semantics.LeanIsaProgram} {x : Mem GPow}
+    {r : ProverAsm.Model.Execute.Run} {mo : Vector Nat 4} {tail b8 cap out : Nat}
+    {xs : Vector Nat 2} {fl : KeccakFlags}
+    (h30 : countsOf (ProverAsm.Model.Execute.emitOf prog x r (.keccak mo tail b8 cap out xs fl)).ins
+      = 30) {i : Nat} (hi : i < 30) :
+    (rowCounts (ProverAsm.Model.Execute.emitOf prog x r (.keccak mo tail b8 cap out xs fl))
+      x.cnt).getD i 0 =
+      (rcOf x (keccakOffsets mo tail b8 cap out xs) r.fp ++
+        readCountsN ((List.range fl.written).map (r.fp + out + ·))
+          (readsAll x (kcells (keccakOffsets mo tail b8 cap out xs) r.fp)).2.cnt).getD i 0 := by
+  unfold rowCounts
+  rw [h30, getD_range_map _ hi, emit_keccak_cells, readCountsN_append, rcOf,
+    (readsAll_counts x _).1, (readsAll_counts x _).2]
+
+end
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre

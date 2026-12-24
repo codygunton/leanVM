@@ -305,6 +305,8 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   wOk := wOk_w hS
   wGot := wGot_w
   errConsts := walkMemErrConsts_sat hS
+  cnts := ⟨funext fun k ↦ by show (wCells k).count = 0; unfold wCells; split_ifs <;> rfl,
+    funext fun _ ↦ rfl⟩
 
 #guard_axioms walkMemPre_sat
 #guard_axioms walkMemErrConsts_sat

@@ -13,6 +13,9 @@ walks `wLast` and `wRow` push the step's row in place and reach the back edge `5
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Set
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverAsm.Model.Execute (Op Mem maxCells emitOf)
@@ -98,6 +101,11 @@ theorem trunc_lt (x : Sym) : ((Sym.un .trunc .W32 x).eval env).toNat < 256 ^ 4 :
   simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
   omega
 
+/-- A 32-bit truncation: the value's low 32 bits. -/
+theorem trunc_eval (x : Sym) : ((Sym.un .trunc .W32 x).eval env).toNat = (x.eval env).toNat % 2 ^ 32 := by
+  simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
+  exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))
+
 end
 
 /-! ## The push into the last chunk -/
@@ -121,15 +129,18 @@ theorem rsp_R {ex : List Region} {ro : List Nat} {ret : BitVec 64} {S : SState} 
     8).trans (BitVec.sub_add_cancel _ _)
 
 /-- **The push into the last chunk** (`3976`): after the bump (`PostSt`, the `Mem` `x`), the `Srow`
-table's `n` rows not a multiple of `CHUNK`, R12 its chunks' pointer, RBX their count: the last
-chunk's header, its length below `CHUNK` (no `grow_one`), the row's four `u32`s, the chunk's length
-and the row count one more, in place; the back edge `5720` (`PushPost`). -/
+table's `n` rows not a multiple of `CHUNK`, R12 its chunks' pointer, RBX their count, R14 the cell's
+count before the bump and `1264` the bytecode count before (`hcs`, `hbr`: the steps' counts):
+the last chunk's header, its length below `CHUNK` (no `grow_one`), the row's four `u32`s, the
+chunk's length and the row count one more, in place; the back edge `5720` (`PushPost`). -/
 theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
     (hit : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem)
     (hmod : ∀ n, WordAt m.dmem (c.slot 1576) 8 n → n % chunkRows ≠ 0)
     (hbx : ∀ v, WordAt m.dmem (c.slot 1568) 8 v → reg m .rbx = BitVec.ofNat 64 v)
     (h12 : ∀ v, WordAt m.dmem (c.slot 1560) 8 v → reg m .r12 = BitVec.ofNat 64 v)
-    {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc)) :
+    {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc))
+    (hcs : [(reg m .r14).toNat % 2 ^ 32] = rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es))
+    (hbr : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc) :
     Eventually (step1 Host.exe) (fun st ↦
       PushPost c k s L m0 (emitOf c.prog s.mem s.r (.set o kv)) s'.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3976)⟩ := by
@@ -210,7 +221,7 @@ theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
   have hwf0 : (c.env m [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm0 : Match (c.env m [] [] 0) sNone m :=
     hon.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
-  obtain ⟨hmem1, hrsp1, hbx1, h131, h121, -⟩ := last_leaf
+  obtain ⟨hmem1, hrsp1, hbx1, h131, h121, h141⟩ := last_leaf
   refine walk_then hpl wLast hwf0 ⟨trivial, trivial⟩ rfl hm0
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf0 hmem1
@@ -332,6 +343,20 @@ theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
   let v12 : Sym := .un .trunc .W32 (.load 0 1272 8)
   let cs : List Nat := [(v8.eval env1).toNat]
   let br : Nat := (v12.eval env1).toNat
+  -- The counts: R14 the cell's (kept by `wLast`), `1264` the pc's, the steps' counts before.
+  have hcsE : cs = rowCounts e (esCnt s'.es) := by
+    rw [hes, ← hcs]
+    have hr14 : (Sym.reg .r14).eval env1 = reg m .r14 := hm1.regs .r14 _ h141
+    show [((Sym.un .trunc .W32 (.reg .r14)).eval env1).toNat] = _
+    rw [trunc_eval, hr14]
+  have hbrE : br = esBc s'.es e.pc.toNat := by
+    rw [hepc, hes, ← hbr]
+    have h64 : s.r.bytecodeCount s.r.pc - 1 < 2 ^ 64 := by
+      have := E1.wordAt_lt hP.count; simpa using this
+    have hl : (Sym.load 0 1272 8).eval env1 = BitVec.ofNat 64 (s.r.bytecodeCount s.r.pc - 1) :=
+      slot_load (o := 1264) (by rw [hd1]; exact hP.count)
+    show ((Sym.un .trunc .W32 (.load 0 1272 8)).eval env1).toNat = _
+    rw [trunc_eval, hl, E1.toNat_ofNat_lt h64]
   have hrf : rowFields e cs br = [(0, 4, e.pc.toNat), (4, 4, e.fp.toNat), (8, 4, cs.getD 0 0),
       (12, 4, br)] := by
     simp only [rowFields, hEins]; rfl
@@ -395,8 +420,10 @@ theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
         · exact h1 (by rw [hA1]; exact h)
         · exact h2 h
         · exact h3 (by rw [hra]; exact h)
-  have hrps : RowsPushed st1.data.dmem st3.data.dmem c.rows s'.rh s'.rh e :=
-    ⟨cs, br, by rw [hEins]; rfl, by rw [hEins]; exact hrp⟩
+  have hrps : RowsPushed st1.data.dmem st3.data.dmem c.rows s'.rh s'.rh (esCnt s'.es) (esBc s'.es) e := by
+    unfold RowsPushed
+    rw [← hcsE, ← hbrE, hEins]
+    exact hrp
   have hon3 := hon1.of_rows (rsp_R hm3 hrsp3) (hm3.df.trans hon1.df) hk3 hs3
     (fun p hw ↦ .inr (hW p hw)) hrps rfl
   have hst3 : Step c s' { s' with es := s'.es ++ [e], rh := s'.rh } [] m st3.data :=

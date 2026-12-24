@@ -32,6 +32,9 @@ them into `WalkMemSpec`.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault HintList runHint runOp walk
@@ -67,6 +70,8 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
+  /-- The cells' and the pcs' counts are the steps handed so far's (the rows' counts). -/
+  rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es
 
 /-- **A pass from the head's state `s0`**: the head's tests passed. -/
 structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
@@ -79,6 +84,7 @@ structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s0.mem s0.r
+  rows : s0.mem.cnt = esCnt s0.es ∧ s0.r.bytecodeCount = esBc s0.es
 
 /-- The hint loop's pointers are the pc's list's: its hints at `hp`, its streams' indices from
 `sp`. -/
@@ -155,7 +161,8 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
   ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
     s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
-    CountsOk s.mem { s.r with steps := s0.r.steps + 1 }
+    CountsOk s.mem { s.r with steps := s0.r.steps + 1 } ∧
+    s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es
 
 /-- **At the halt's or the stop's write-back**: the model's walk from the loop's state `s` returns
 `b` there, handing nothing more, the step count a `u64`; at `.LBB484_1075` (7396) EDX the pc,

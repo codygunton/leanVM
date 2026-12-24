@@ -23,6 +23,9 @@ them (`sameCounts_put`) and the bump adds one.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Set
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
@@ -121,7 +124,19 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
   obtain ⟨d2, pc2⟩ := st2
   dsimp only at hpc2 hB
   subst hpc2
-  refine set_bump hpl hB hcnt fun st3 hbr hP _ ↦ ?_
+  -- The row's count: the cell's before the bump, `put` keeping it, the steps' (`OpPre.rows`).
+  have hcs : ∀ m3 : MachineData, reg m3 .r14 = BitVec.ofNat 64 (s2.mem.cells (s.r.fp + o)).count →
+      [(reg m3 .r14).toNat % 2 ^ 32] =
+        rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es) := fun m3 h14 ↦ by
+    obtain ⟨i1, i2, hI⟩ : ∃ a b, ProverAsm.Model.Trace.insAt c.prog s.r.pc = .setConstant a b := by
+      have := hpre.ins
+      revert this
+      cases ProverAsm.Model.Trace.insAt c.prog s.r.pc <;> simp [OpIns]
+    rw [rowCounts_one (a := s.r.fp + o) (by simp [emitOf, hI, countsOf]) rfl, ← hpre.rows.1,
+      ← ProverAsm.Model.Execute.Mem.cnt_put hput2, h14, E1.toNat_ofNat_lt (by omega),
+      Nat.mod_eq_of_lt (by omega)]
+    rfl
+  refine set_bump hpl hB hcnt fun st3 hbr hP h14 ↦ ?_
   -- At the back edge: `OpPost`'s first branch.
   have fin : ∀ st, PushPost c k s L m (emitOf c.prog s.mem s.r (.set o kv))
       (s2.mem.bump (s.r.fp + o)).2 st ∨ AtStop st → OpPost c k s L (.set o kv) m st := by
@@ -142,11 +157,13 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
     · show s3.r.bytecodeCount i ≤ s.r.steps + 1
       rw [hr]
       exact hbc0 i
+  have hbc : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc := by
+    rw [Nat.mod_eq_of_lt hpre.bc_prev.2]; exact hpre.bc_prev.1
   have hit := hpre.iter.keep hP.keeps
   obtain ⟨d3, pc3⟩ := st3
   rcases hbr with ⟨hpc3, hmod⟩ | ⟨hpc3, hmod, hbx, h12'⟩ <;> dsimp only at hpc3 <;> subst hpc3
-  · exact (set_newChunk hpl hmal hgo hP hit hmod hpre.ins).mono fin
-  · exact (set_push hpl hP hit hmod hbx h12' hpre.ins).mono fin
+  · exact (set_newChunk hpl hmal hgo hP hit hmod hpre.ins (hcs _ h14) hbc).mono fin
+  · exact (set_push hpl hP hit hmod hbx h12' hpre.ins (hcs _ h14) hbc).mono fin
 
 /-! ## The handler -/
 

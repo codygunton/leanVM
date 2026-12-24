@@ -140,6 +140,7 @@ structure PushDone [Host] (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs
   inr : ∀ i < 17, cellOf offs s0.r.fp i < maxCells
   fill : WordAt m.dmem (c.slot 2072) 8
     (ProverAsm.Model.Execute.keccakFill f (readLimbs s0.mem offs s0.r.fp)).lane.toNat
+  cn : ∀ i < 30, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 ((rcOf s0.mem offs s0.r.fp).getD i 0)
 
 end
 
@@ -310,7 +311,7 @@ theorem push_ok (hpl : Placed ExecuteMem.code k)
         keepW (by decide) (by decide) hD.out, keepW (by decide) (by decide) hD.pb, hD.reads,
         hD.input, fun i hi ↦ keepW (by omega) (by decide) (hD.at464 i hi),
         fun i hi ↦ keepW (by omega) (by decide) (hD.at752 i hi), hD.bound, hD.inr,
-        keepW (by decide) (by decide) hD.fill⟩
+        keepW (by decide) (by decide) hD.fill, fun i hi ↦ keepW (by omega) (by omega) (hD.cn i hi)⟩
     obtain ⟨h1, h2, h3⟩ := kWords_lay c s0 w hw
     exact keepW (by omega) h2 (hD.words w hw)
   rcases hpc with ⟨hpc, hne⟩ | ⟨hpc, hfull⟩
@@ -431,6 +432,20 @@ theorem PushDone.afterRounds {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl 
     obtain ⟨rfl, rfl⟩ := hb
     simp only [Bool.or_eq_true, decide_eq_true_eq] at hq'
     omega
+
+omit [Host] in
+/-- The rounds' frame ranges miss the row's counts' slots. -/
+theorem lim0_cnt : ∀ i < 30, Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ 2208 + 4 * i + 8) ||
+    decide (2208 + 4 * i + 8 + 4 ≤ q.2.1)) = true := by
+  decide
+
+/-- **The row's counts' slots after the rounds**: the reads' counts (`rcOf`), then zeros. -/
+theorem RoundsDone.cn {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
+    {pb out : Nat} {lanes : KeccakState} {s : LS} {m d : MachineData}
+    (hD : RoundsDone c s0 L m0 offs fl pb out lanes s m d) :
+    ∀ i < 30, WordAt d.dmem (c.slot (2208 + 4 * i)) 4 ((rcOf s0.mem offs s0.r.fp).getD i 0) :=
+  fun i hi ↦ hD.keep (by have : frameBytes = 2696 := rfl; omega) (by decide) (lim0_cnt i hi)
+    (hD.done.cn i hi)
 
 /-- **A walk's leaf from `RoundsDone`** that writes nothing, RSP `R`: `RoundsDone` at its machine,
 the fixed locals kept. -/

@@ -17,6 +17,9 @@ logarithms at 4053 (`AtJump`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Jump
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3
@@ -100,13 +103,16 @@ theorem rows4 (c : Ctx) : c.rows + BitVec.ofNat 64 (32 * 4) = c.slot 1616 := by
   simp only [Ctx.rows, Ctx.slot, BitVec.add_assoc]; rfl
 
 /-- **The row** (3949 to 4051): from `AtRow`, the step's row pushed into the `Jrow` table (a new
-chunk or the last one); the branch (`PushOut`), or a stop. -/
+chunk or the last one), its counts the three reads' (`48(%rsp)`, `448(%rsp)`, R12), the steps'; the
+branch (`PushOut`), or a stop. -/
 theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
-    (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) (h0 : On c s0 L m0) {oc od of : Nat}
-    {s : LS} {m : MachineData} (hA : AtRow c s0 L m0 oc od of s m) :
+    (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) {oc od of : Nat}
+    (hpre : OpPre c s0 L (.jump oc od of) m0) {s : LS} {m : MachineData}
+    (hA : AtRow c s0 L m0 oc od of s m) :
     Eventually (step1 Host.exe) (fun st ↦
       PushOut c k jumpPush s0 L m0 m (emitOf c.prog s0.mem s0.r (.jump oc od of)) s.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3949)⟩ := by
+  have h0 := hpre.on
   have hon := hA.run.on
   have hrh : s.rh = s0.rh := hA.run.same.2.2.2.1
   have hwf : (c.env m [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
@@ -126,6 +132,54 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
   obtain ⟨⟨t0m, t0r⟩, ⟨t1m, t1r⟩⟩ := tLeaves
   have t0r' := leafRegs_spec t0r
   have t1r' := leafRegs_spec t1r
+  -- The row's counts: the three reads' (`48(%rsp)`, `448(%rsp)`, R12), the steps'.
+  have hle := hA.op.cnt.1
+  have hle1 := hle.read (s0.r.fp + oc)
+  have hle2 := hle1.read (s0.r.fp + od)
+  have e1 := Xor.counts_le_read hle (s0.r.fp + oc)
+  have e2 := Xor.counts_le_read hle1 (s0.r.fp + od)
+  have hcs := hA.op.cnt.2.1
+  have hst := hA.op.cnt.2.2.2
+  have hm32 : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  rw [hm32] at hst
+  have hu0 : (s0.mem.read (s0.r.fp + oc)).2.1 < 2 ^ 32 := by
+    rw [read_count_cnt]; have := hle (s0.r.fp + oc); show (s0.mem.cells (s0.r.fp + oc)).count < _; omega
+  have hu1 : (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.1 < 2 ^ 32 := by
+    show ((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.1 < _
+    rw [read_count_cnt]
+    have := hle1 (s0.r.fp + od)
+    show ((s0.mem.read (s0.r.fp + oc)).2.2.cells (s0.r.fp + od)).count < _
+    omega
+  have hu2 : (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.1 < 2 ^ 32 := by
+    show (((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.2.read (s0.r.fp + of)).2.1 < _
+    rw [read_count_cnt]
+    have := hle2 (s0.r.fp + of)
+    show (((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.2.cells (s0.r.fp + of)).count <
+      _
+    omega
+  have mkC : ∀ {S : SState} {st1 : MachineState}, Match (c.env m [] [] 0) S st1.data →
+      S.mem = [] → S.reg .r12 = some (.reg .r12) →
+      jumpPush.CountsAt c st1.data (s0.mem.read (s0.r.fp + oc)).2.1
+        (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.1
+        (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.1
+        (s0.r.bytecodeCount s0.r.pc - 1) := by
+    intro S st1 hm1 hmem h12
+    have hd : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem
+    refine ⟨by rw [hd]; exact hA.n48, fun h ↦ by simp [jumpPush] at h, fun o ho ↦ ?_,
+      (reg_kept hm1 h12).trans hA.r12, by rw [hd]; exact hA.run.count, hu0, hu1, hu2,
+      hpre.bc_prev.2⟩
+    simp [jumpPush] at ho
+    subst ho
+    rw [hd]; exact hA.n448
+  have hL : jumpPush.Low := ⟨by decide, fun o h ↦ by simp [jumpPush] at h; omega⟩
+  have hcsE : [(s0.mem.read (s0.r.fp + oc)).2.1, (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.1,
+      (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.1] =
+      rowCounts (emitOf c.prog s0.mem s0.r (.jump oc od of)) (esCnt s0.es) := by
+    rw [← hpre.rows.1, rowCounts_three he3.1 rfl]
+    simp only [readF, readD, read_count_cnt, read_cnt]
+  have hbrE : s0.r.bytecodeCount s0.r.pc - 1 =
+      esBc s0.es (emitOf c.prog s0.mem s0.r (.jump oc od of)).pc.toNat := by
+    rw [hepc]; exact hpre.bc_prev.1
   -- At a leaf that wrote nothing: the cut, the rows, `PushOut` back at `m`.
   have quiet : ∀ {S : SState} {st1 : MachineState}, Match (c.env m [] [] 0) S st1.data →
       S.mem = [] → S.reg .rsp = some (.ptr 0 8) → S.reg .rbp = some (.reg .rbp) →
@@ -155,7 +209,7 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     rw [state_eta hpc1]
     exact (newChunkG newChunkWalks_jump rowWalks_jump (by decide) rfl rfl hmal hgo hpl h0 hrun.pushRun
       (by rw [show tableAddr c jumpPush.j = c.slot 1616 from rows4 c]; exact hrows) hz htab he3
-      hepc hefp).mono (back hd hrbp)
+      hepc hefp hL (mkC hm1 t0m (t0r' (.r12, .reg .r12) (by simp))) hcsE hbrE).mono (back hd hrbp)
   · -- Else the last chunk.
     have hz : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     obtain ⟨hrun, hd, hrbp, hrows, -⟩ := quiet hm1 t1m (t1r' (.rsp, .ptr 0 8) (by simp))
@@ -176,7 +230,7 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
       exact slot_load (o := 1632) this
     rw [state_eta hpc1]
     exact (push_inChunkG rowWalks_jump (by decide) rfl hpl h0 hrun.pushRun hrows hz hptr hlen htab he3
-      hepc hefp).mono (back hd hrbp)
+      hepc hefp (mkC hm1 t1m (t1r' (.r12, .reg .r12) (by simp))) hcsE hbrE).mono (back hd hrbp)
 
 /-! ## The branch -/
 

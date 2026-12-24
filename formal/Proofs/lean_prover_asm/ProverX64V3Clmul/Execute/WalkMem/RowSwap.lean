@@ -32,6 +32,9 @@ blocks `T` (`TempOff`: handed out after the op's entry, so apart from all `Held`
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt not_isNone_of_isSome isNone_of_kept)
 open ProverX64V3Clmul.Hints (TableMem inRange_off0 tableLabel tableBytes)
@@ -888,7 +891,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     (hW : ∀ p, W p → InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ OpScratch c s p ∨
       InRange c.rows 192 p ∨ InRegions N p)
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) {rh' : List RowsHdr}
-    {e : ProverAsm.Model.Trace.Emit} (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' e)
+    {e : ProverAsm.Model.Trace.Emit} (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hB : s.blocks.Perm (Ob ++ KB))
     (hB' : ({ s with σ := σ', es := s.es ++ [e], rh := rh' } : LS).blocks.Perm (N ++ KB))
     (hObR : ∀ b ∈ Ob, b ∈ rowSetBlocks s.rh) (hls : LiveSwap s.σ σ' Ob N)
@@ -921,7 +924,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
       have agR : ∀ p, HeldReads c s p → (RowW c s p → False) → m'.dmem.get? p = m.dmem.get? p :=
         fun p hp hw ↦ ag p hp (fun hx ↦ hw (.inl hx)) fun hO ↦ hw (hRW (.inr hO))
       have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
-      obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
+      obtain ⟨n, -, hrs', -⟩ := id hrp
       have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
           m'.dmem.get? p = m.dmem.get? p := fun p hp ↦ by
         rcases hp with hp | ⟨y, hy, hpy⟩
