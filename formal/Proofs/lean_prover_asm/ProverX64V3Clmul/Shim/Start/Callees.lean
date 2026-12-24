@@ -330,7 +330,7 @@ def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ let v := reg m .rdi; let cap := fieldOf m.dmem v 0
         let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1); let len := fieldOf m.dmem v 2
       Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) vs ∧
-        (reg m .rdx).toNat = (reg m .rsi).toNat + vs.length ∧ vs.length % 24 = 0 ∧
+        reg m .rdx = reg m .rsi + BitVec.ofNat 64 vs.length ∧ vs.length % 24 = 0 ∧
         len + vs.length / 24 ≤ cap ∧ 24 * cap < 2 ^ 63 ∧ (cap ≠ 0 → (ptr, 24 * cap) ∈ σ.live) ∧
         Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24), stackRegion m S] ∧
         NotOwned σ [(reg m .rsi, vs.length)])
