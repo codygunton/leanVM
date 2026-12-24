@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import ProverAsm.Model.Segments.Glue
 public import ProverAsm.Model.Segments.SegMachine
 

@@ -1,0 +1,403 @@
+module
+
+public import ProverX64V3Clmul.Execute.ExecOnce.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.Callees
+public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverAsm.Model.Segments.Exec
+
+/-!
+# `segments::run` by its cuts (x86-64): the interfaces between the lane's parts
+
+`segments::run` (`Execute.SegmentsRun.code`, `segments.rs:192`) is proved part by part. Each part
+proves, from the machine at one of the cuts below, that it inevitably reaches one of its exit cuts
+or a stop entry (`AtStop`: an allocation failure). The cuts are what the parts share. They are
+stated on the machine (pc, RSP, memory), not as a part's symbolic template: each part builds its
+own templates and ghosts from them. Directives are the ingested code's (`.LBB485_567` is `3625`).
+
+| cut | directive | from | to |
+|---|---|---|---|
+| `Head` | 44 (`.LBB485_1`, the `'loops` head) | entry, `Again` | `Ready`, `Again`, `Ret` (a) |
+| `Again` | 1589, 4753 (`continue 'loops`) | (a), `Tail` | `Head` (a) |
+| `Ready` | 1873 (`.LBB485_256`) | (a) | `Launch` (b) |
+| `Launch` | 2006 | (b) | `Ran` (c) |
+| `Ran` | 2131 | (c) | `MergeHead 0`, `Fail` (d) |
+| `MergeHead c` | 2241 (`.LBB485_319`) | (d), (e) | `MergeHead (c+1)`, `AtCut`, `MergeFail` (e) |
+| `MergeFail` | 4345 (`.LBB485_694`) | (e) | `Fail` (tails) |
+| `Fail` | 4355 (`.LBB485_696`) | (d), tails | `Tail` (tails) |
+| `AtCut` | 3625 (`.LBB485_567`, `SegRun.AtCut`) | (e) | `Tail` (finish) |
+| `Tail` | 4693 (`.LBB485_756`) | finish, `Fail` | `Again`, `Ret` (tails) |
+| `Ret` | 4843 (`.LBB485_786`, the epilogue) | (a), tails | the return (assembly) |
+
+Every cut of a call of `segments::run` from the machine `m0` (`Ctx`) holds:
+
+- `RSP = R`, `R = rspOf m0 - 2440`: the six pushed registers at `R + 2392 ...`, the return address
+  at `R + 2440` (`Saved`);
+- `Sofar`: memory and the runtime went from `m0` and `σ0` as the postcondition allows so far (its
+  frame part: the writes, the runtime's memory, the live blocks swapped for `lv`, `TABLE`, the
+  hole);
+- the model's state, and the continuation from it to the run's `Loops` from `x0`.
+
+The model is `Loops (execDriver plan) (segMachine plan) threads` (`ProverAsm.Model.Segments`) over
+`WalkState GPow`.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Top
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverAsm.Model.Execute (Mem Run Plan ExecError WalkState)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Segments (Loops Walk Prediction Arg SegOut RunSegs mergeAll prep bounds
+  segmentCount reach execDriver segMachine)
+open ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute.WalkMem
+open ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.Execute.SegRun (SegDone slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
+  RunAt outBytes ErrAt ErrIs)
+open ProverAsm.Statement.RawVec
+
+@[expose] public section
+
+/-! ## The call -/
+
+/-- **A call of `segments::run`**: what `SegmentsRunSpec` quantifies, the machine `m0` at the
+entry and the code's place `k`. -/
+structure Ctx where
+  K : MemWalkKit
+  E : DispatchEnv
+  rt : Runtime
+  S : Nat
+  σ0 : RtState
+  plan : Plan
+  prog : LeanIsaProgram
+  threads : Nat
+  x0 : WalkState GPow
+  es0 : List ProverAsm.Model.Trace.Emit
+  bl0 : List Region
+  tb0 : Option GPowHdr
+  m0 : MachineData
+  k : Nat
+
+namespace Ctx
+
+variable (c : Ctx)
+
+/-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
+def R : BitVec 64 := rspOf c.m0 - 2440#64
+
+/-- The `Mem`, the `Run`, the Keccak steps' `Vec`, the result, the plan: the entry's arguments. -/
+def ma : BitVec 64 := reg c.m0 .rdx
+def ra : BitVec 64 := reg c.m0 .rcx
+def la : BitVec 64 := reg c.m0 .r8
+def res : BitVec 64 := reg c.m0 .rdi
+def pl : BitVec 64 := reg c.m0 .rsi
+
+/-- The entry's machine with the memory `d`: the machine the precondition's facts are about, at a
+cut. -/
+def virt (d : DataMem) : MachineData := { c.m0 with dmem := d }
+
+/-- The machine at directive `i`. -/
+def At [Host] (i : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (c.k + i) ∧ rspOf st.data = c.R
+
+/-- The model's run (`ExecOnce.SegRunPost`'s). -/
+abbrev Run' : WalkState GPow → Except ExecError (Option (WalkState GPow)) → Prop :=
+  Loops (execDriver c.plan) (segMachine c.plan) c.threads
+
+/-- What the postcondition lets the call write, `TABLE`'s memory aside. -/
+def W (p : BitVec 64) : Prop := WalkMem.WalkW c.m0 c.bl0 p ∨ c.E.writes c.m0 p
+
+end Ctx
+
+/-! ## What every cut holds -/
+
+/-- The callee-saved registers the prologue pushes, from `R + 2392` up. -/
+def savedRegs : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
+
+/-- **The frame's saved words**: the pushed registers (`savedRegs`, the entry's) and the return
+address, which the epilogue restores. -/
+def Saved (c : Ctx) (d : DataMem) : Prop :=
+  (∀ i (hi : i < savedRegs.length), WordAt d (c.R + BitVec.ofNat 64 (2392 + 8 * i)) 8
+    (reg c.m0 savedRegs[i]).toNat) ∧
+  WordAt d (c.R + 2440#64) 8 (wordOf c.m0.dmem (rspOf c.m0) 8)
+
+/-- **So far as the postcondition allows**: from `m0` and `σ0` to memory `d` and the runtime at `σ`,
+memory changed only in the runtime's memory, the scratch stack (the frame among it), the writes
+`W`, `TABLE`'s memory and unmapped bytes, and stays mapped; the runtime's invariant, its live
+blocks apart, its GOT slots; it owns only what it owned, what was unmapped or the objects' old
+blocks; the caller's live blocks `bl0` swapped for `lv` (the objects' blocks and the function's
+own, each handed out); `TABLE` gone from its state to `tb`; the hole left alone; the pool's
+environment kept. -/
+structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb : Option GPowHdr)
+    (d : DataMem) : Prop where
+  inv : c.rt.Inv σ d
+  apart : LiveApart σ d
+  same : SameOutside c.m0.dmem d (fun p ↦ c.σ0.own p ∨ scratch c.m0 (c.S + segRunFrame) p ∨
+    c.W p ∨ TableMem tb p ∨ (c.m0.dmem.get? p).isNone)
+  kept : Kept c.m0.dmem d
+  own : ∀ p, σ.own p → c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p
+  got : GotSlots σ d
+  swap : LiveSwap c.σ0 σ c.bl0 lv
+  handed : ∀ b ∈ lv, b ∈ c.bl0 ∨
+    Handed (c.S + segRunFrame) c.σ0 σ (InRegions c.bl0) c.m0 (c.virt d) b.1 b.2
+  table : ∀ t, DlogTableAt c.σ0 c.m0.dmem t → DlogTableAt σ d tb ∧ TableStep t tb ∧
+    ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2
+  hole : HoleKept c.m0 (c.virt d)
+  pool : c.E.Ok σ (c.virt d) c.threads
+
+/-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
+structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  at' : c.At i st
+  df : st.data.df = false
+  saved : Saved c st.data.dmem
+  sofar : Sofar c σ lv tb st.data.dmem
+
+/-- **The continuation**: every run of the model from `s` is one from the entry's `x0`, its steps
+`es0` and then `es'`. -/
+def Cont (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
+
+/-! ## The frame's words at the loop's head -/
+
+/-- **The words the loop's head reads in the frame** (`.LBB485_1` and the walks' calls): the
+objects (`8` the `Mem`, `120` the `Run`, `272` the steps' `Vec`), the result (`320`), the plan
+(`440`) and its slices' words (`1016`, `760`, `752`, `1008`: the plan's words `8`, `16`, `40`,
+`32`), the addresses `976` (`Mem + 696`), `656` (`Mem + 48`), `968` (`Mem + 728`), `1000`
+(`Run + 24`), `992` (`Run + 48`), `64` (`IN_TASK`'s address `it`), and the constants `744` (`0`),
+`984` (`2 ^ 55 - 2`), `432` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.331`). -/
+structure HeadSlots [Kraken.Labels] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
+  ma : WordAt d (c.R + 8#64) 8 c.ma.toNat
+  ra : WordAt d (c.R + 120#64) 8 c.ra.toNat
+  la : WordAt d (c.R + 272#64) 8 c.la.toNat
+  res : WordAt d (c.R + 320#64) 8 c.res.toNat
+  pl : WordAt d (c.R + 440#64) 8 c.pl.toNat
+  plan8 : WordAt d (c.R + 1016#64) 8 (wordOf c.m0.dmem (c.pl + 8#64) 8)
+  plan16 : WordAt d (c.R + 760#64) 8 (wordOf c.m0.dmem (c.pl + 16#64) 8)
+  plan40 : WordAt d (c.R + 752#64) 8 (wordOf c.m0.dmem (c.pl + 40#64) 8)
+  plan32 : WordAt d (c.R + 1008#64) 8 (wordOf c.m0.dmem (c.pl + 32#64) 8)
+  links : WordAt d (c.R + 976#64) 8 (c.ma + 696#64).toNat
+  g : WordAt d (c.R + 656#64) 8 (c.ma + 48#64).toNat
+  prog : WordAt d (c.R + 968#64) 8 (c.ma + 728#64).toNat
+  counts : WordAt d (c.R + 1000#64) 8 (c.ra + 24#64).toNat
+  rows : WordAt d (c.R + 992#64) 8 (c.ra + 48#64).toNat
+  inTask : WordAt d (c.R + 64#64) 8 it.toNat
+  zero : WordAt d (c.R + 744#64) 8 0
+  mask : WordAt d (c.R + 984#64) 8 36028797018963966
+  anon : WordAt d (c.R + 432#64) 8
+    (addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331").toNat
+
+/-- **The plan marks only long streams** (`may_be_loop`, `planNew`'s `mark`): a stream a pc marks
+has more than `FIRST + 2 MIN_ITERATIONS` entries, so the code's unchecked `n - 1 - FIRST` and
+`n - 3` are the model's. -/
+def MarksLong (plan : Plan) (s : WalkState GPow) : Prop :=
+  ∀ pc l st, plan.lists pc = some l → l.mark = some st →
+    ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen s st) = true
+
+/-! ## The cuts -/
+
+/-- **`Head` (44, `.LBB485_1`)**: the loop's head, the model at `s` with the steps `es0 ++ es'`:
+`segments::run`'s precondition on the entry's machine with the current memory (`virt`), for `s`,
+the objects' blocks `bl`, `TABLE` at `tb`, the runtime at `σ`; the frame's words; no block of the
+function's own live. -/
+structure Head [Host] (c : Ctx) (s : WalkState GPow)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl : List Region) (σ : RtState) (tb : Option GPowHdr)
+    (st : MachineState) : Prop where
+  base : Base c 44 σ bl tb st
+  pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads s (c.es0 ++ es') bl tb
+    (c.virt st.data.dmem)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  marks : MarksLong c.plan s
+  cont : Cont c s
+
+/-- **`Again` (1589 and 4753)**: `continue 'loops` with `Head`'s facts at `s`, and `frame1`'s
+buffer: the byte at `R + 7` is `0` iff the buffer `buf` (its pointer in R12 at 1589, at `R + 48`
+at 4753) is a live block of the function's own, the last of `lv`. -/
+structure Again [Host] (c : Ctx) (i : Nat) (s : WalkState GPow)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl : List Region) (σ : RtState) (tb : Option GPowHdr)
+    (st : MachineState) : Prop where
+  site : i = 1589 ∨ i = 4753
+  head : Head c s es' bl σ tb { st with pc := Host.addrOf (c.k + 44) }
+  pc : st.pc = Host.addrOf (c.k + i)
+  buf : ∃ f, WordAt st.data.dmem (c.R + 7#64) 1 f ∧
+    (f = 0 → ∃ b : Region, b ∈ σ.live ∧ b ∉ bl ∧ 0 < b.2 ∧
+      (i = 1589 → reg st.data .r12 = b.1) ∧ (i = 4753 → WordAt st.data.dmem (c.R + 48#64) 8 b.1.toNat))
+
+/-- **The loop's pass from `Head` at `s` to its dispatch**: `walk` stopped at `t` (`Stop::First`),
+the tests before the dispatch (`prep`) led to the dispatch of `p`, whose stream has `n` entries,
+from `v`, and memory holds `v` prepared (`m.reserve(reach)`, `m.g.grow_to(reach)`): `y`. -/
+structure Pass (c : Ctx) (s t : WalkState GPow) (p : Prediction Arg) (n : Nat)
+    (y : WalkState GPow) : Prop where
+  walk : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))
+  prep : prep (execDriver c.plan) c.threads t (.ready p n y)
+  cont : Cont c s
+
+/-- The dispatch's bounds and segment count. -/
+def Pass.bs (n threads : Nat) : List Nat := bounds n (segmentCount n threads)
+
+/-- **`Ready` (1873, `.LBB485_256`)**: the dispatch of `p` next (`Pass`), the objects holding
+`D.prepare v (reach p n)` (`yp`) with the steps `es0 ++ es'`, owning `bl`; the prediction at
+`R + 328` (`PredAt`, its cursors' `Vec`s `hc`, `hd`, its arguments `ArgsAt` at `R + 384`); the
+bounds' `Vec<usize>` (pointer at `112`, length at `80`: `bounds n segs`), the segment count at `72`,
+`reach` at `256`; the function's own live blocks `own` (the prediction's three `Vec`s, the bounds',
+`frame1`'s buffer, `at1`'s cursors); `Head`'s slots and precondition for `yp` (`SegRunPre`). -/
+structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 1873 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads yp (c.es0 ++ es') bl tb
+    (c.virt st.data.dmem)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
+    ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
+    hc.block 8 ⊆ own ∧ hd.block 8 ⊆ own ∧ ha.block 48 ⊆ own
+  bounds : ∃ bp : BitVec 64,
+    WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat ∧
+    WordAt st.data.dmem (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
+    (∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
+      ((Pass.bs n c.threads).getD j 0)) ∧
+    (bp, 8 * (segmentCount n c.threads + 1)) ∈ own
+  segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
+  reach : WordAt st.data.dmem (c.R + 256#64) 8 (reach p n)
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  ownApart : Disjoint (bl ++ own)
+
+/-- **`Launch` (2006)**: `Ready`'s facts but the frame's dispatch words, after `par_lo`, the pages'
+pointers (`m.page_ptrs()`, a `Vec<SendPtr<Cell>>` at `776` (capacity) and `784` (pointer), `pg`'s
+pages), the g-power table taken (its 648 bytes at `R + 1744`, `GPow::new(0)` in the `Mem`), the
+outputs' `Vec<Option<Out>>` (`segs` slots of `outBytes` at `ob`), the job's closure environment
+(`R + 1704`, `R + 1712`, `448`). The `Mem` at `ma` holds `yp`'s but its table (`MemAt`). -/
+structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 2006 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
+    ArgsAt st.data.dmem (c.R + 384#64) ha p.args
+  mem : ∃ h pg ctrl tt, MemAt st.data.dmem c.ma h pg ctrl tt yp.1 ∧
+    WordAt st.data.dmem (c.R + 776#64) 8 yp.1.pages ∧
+    ∃ pp : BitVec 64, WordAt st.data.dmem (c.R + 784#64) 8 pp.toNat ∧
+      ∀ i < yp.1.pages, WordAt st.data.dmem (pp + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
+  outs : ∃ ob : BitVec 64, Mapped st.data.dmem ob (outBytes * segmentCount n c.threads) ∧
+    (ob, outBytes * segmentCount n c.threads) ∈ own
+  segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  ownApart : Disjoint (bl ++ own)
+
+/-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` holds segment `j`'s
+result (`SegDone`, from `yp` with the pages `pg`); the pool's environment back (`Sofar.pool`). -/
+structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 2131 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  ran : ∃ (ob : BitVec 64) (pg : Nat → BitVec 64), ∀ j < segmentCount n c.threads,
+    SegDone c.plan yp p (Pass.bs n c.threads) j ob pg st.data.dmem
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+
+/-- **The merge's facts the model does not give** (rule 38, kind (b), discharged from
+`Model/Segments/CountBound` and `MAX_STEPS`): each output's `used` fits a `u32` index, its
+overlay's counts plus the deltas and its `counts` fit a `u32`, the step counts fit a `u64`. -/
+def Fits (m : Mem GPow) (r : Run) (gs : List SegOut) : Prop :=
+  ∀ g ∈ gs, g.2.1.used ≤ 2 ^ 32 ∧ g.2.1.counts < 2 ^ 32 ∧ r.steps + g.1.steps < 2 ^ 64 ∧
+    ∀ x o, g.2.1.overlay x = some o →
+      o.cell.count + ((ProverAsm.Model.Segments.memCell m x).count - o.init) < 2 ^ 32
+
+/-- **The predicted starts the merge computes fit its words** (`pred.start(b)`, in `u32` for the
+frame and `next_free`, `u64` for the cursors): discharged from `qualifies` (`reach < MAX_CELLS`)
+and `Reserved`. -/
+def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
+  ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32 ∧
+    ∀ x ∈ (p.start b).cursors, x < 2 ^ 64
+
+/-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
+(`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
+`some w`); the `Mem` at `ma` holds `w`'s but its table (`MemAt`, `GPow::new(0)` in its place), the
+`Run` at `ra` holds `w`'s; outputs below `j` are merged (`mergedSeg`), the rest as they ran, each
+with its fixups (`SegFixupsAt`); the frame's merge words (`24` base, `104` end, `16` and `72` `L`,
+`112`/`80` the bounds, `424` `L`, `240` `j`, `176` output `j`). -/
+structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
+    (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
+    (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 2241 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (ob : BitVec 64),
+    RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
+    gs.length = segmentCount n c.threads ∧ j ≤ gs.length ∧
+    mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
+      (gs.take j) = some w ∧
+    Fits w.1 w.2.1 (gs.drop j) ∧ StartsFit p (Pass.bs n c.threads) ∧
+    (∃ h pg ctrl tt, MemAt st.data.dmem c.ma h pg ctrl tt w.1) ∧
+    (∃ hs es hc pcs, RunAt st.data.dmem c.ra hs es hc pcs w.2.1) ∧
+    (∀ i g, gs[i]? = some g → ∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x
+      (if i < j then (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
+        ((Pass.bs n c.threads).length - 1) 0 s' gs).getD i s'.1) g
+        (Nat.beq (i + 1) gs.length), g.2.2) else g)) ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
+    WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
+    WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
+    WordAt st.data.dmem (c.R + 240#64) 8 j ∧
+    WordAt st.data.dmem (c.R + 176#64) 8 (slot ob j).toNat
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+
+/-- **The dispatch failed** (`Dispatch … none`): a segment's walk did not stop where it should
+(`RunSegs` to `none`), or a merge's check failed (`mergeAll` to `none`). -/
+def Failed (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow) : Prop :=
+  RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp none ∨
+    ∃ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
+      mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = none
+
+/-- **`MergeFail` (4345, `.LBB485_694`)** and **`Fail` (4355, `.LBB485_696`)**: the dispatch failed
+(`Failed`); the `Mem` holds some state, the outputs (at `MergeFail`, `L` at `16`, base at `24`) not
+yet dropped, (at `Fail`) dropped, their blocks no longer in `own`. -/
+structure Fail [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow)
+    (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
+    (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
+  site : i = 4345 ∨ i = 4355
+  base : Base c i σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  failed : Failed c p n yp
+  mem : ∃ (h : MemHdrs) (y : Mem GPow), WalkMem.MemHeld σ st.data.dmem c.ma h y tb
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+
+/-- **`Tail` (4693, `.LBB485_756`)**: the dispatch is over, merged (EBP `1`, the objects holding
+the merged and finished state `w` with the segments' steps `es''` appended, `Again` next) or not
+(EBP `0`, `Ret` with `Ok(false)` next). -/
+structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 4693 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  out : (reg st.data .rbp = 0 ∧ Failed c p n yp) ∨
+    (reg st.data .rbp = 1 ∧ ∃ w es'', ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
+      (Pass.bs n c.threads) yp (some w) ∧ WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la w
+        (c.es0 ++ es' ++ es'') bl)
+  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+
+/-- **`Ret` (4843, `.LBB485_786`)**: the epilogue next; the result written for the model's end `r`
+from the entry, as `ExecOnce.SegRunPost`'s cases say; no block of the function's own live. -/
+structure Ret [Host] (c : Ctx) (σ : RtState) (bl eb : List Region)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 4843 σ (bl ++ eb) tb st
+  run : ∃ r, c.Run' c.x0 r ∧
+    match r with
+    | .ok (some y) => eb = [] ∧ (∃ es', WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ es') bl) ∧
+        WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 1
+    | .ok none => eb = [] ∧ (∃ y es', WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ es') bl) ∧
+        WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 0
+    | .error e => ErrAt st.data.dmem c.res eb ∧ ErrIs st.data.dmem c.res e ∧
+        WalkMem.RunTaken st.data.dmem c.ra ∧
+        ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
+          WalkMem.MemFullAt st.data.dmem c.ma hm y ∧ VecHdrAt st.data.dmem c.la hk n ∧
+          bl = hm.blocks y ++ hk.block lanesBytes
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Top
