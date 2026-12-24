@@ -114,7 +114,7 @@ variable [Kraken.Labels]
     rw [Bool.eq_iff_iff]
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     omega
-  ok := by heavy_decide
+  ok := by decide +kernel
 
 /-- The wake loop, through `syscall`'s GOT slot. -/
 @[expose] def kitW1 : WakeCodeG code kitR1 where
@@ -128,17 +128,17 @@ variable [Kraken.Labels]
   h1 := k1WHead.S1
   h2 := k1WHead.S2
   wH_eq := k1WHead
-  h0_S := by heavy_decide
-  h1_S := by heavy_decide
-  h2_S := by heavy_decide
+  h0_S := by decide +kernel
+  h1_S := by decide +kernel
+  h2_S := by decide +kernel
   p0 := k1WPark.S0
   p1 := k1WPark.S1
   wP_eq := k1WPark
-  p0_S := by heavy_decide
-  p1_S := by heavy_decide
+  p0_S := by decide +kernel
+  p1_S := by decide +kernel
   o0 := k1WBack.S0
   wO_eq := k1WBack
-  o0_S := by heavy_decide
+  o0_S := by decide +kernel
   saved := by decide
 
 /-- **The site's walks on the pool's path.** -/
@@ -153,28 +153,28 @@ variable [Kraken.Labels]
   wake0 := 928
   lvL := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 lockS)
   wL := k1Lock.trans (by rw [k1Lock]; rfl)
-  okL := by rw [k1Lock]; heavy_decide
+  okL := by rw [k1Lock]; decide +kernel
   R := kitR1
   Wk := .got kitW1
   lvS := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 928 (wake0S .r15))
   wS := k1Setup.trans (by rw [k1Setup]; rfl)
-  okS := by rw [k1Setup]; heavy_decide
+  okS := by rw [k1Setup]; decide +kernel
   okKr := by decide
   lvC := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 callS)
   wC := k1Call.trans (by rw [k1Call]; rfl)
-  okC := by rw [k1Call]; heavy_decide
+  okC := by rw [k1Call]; decide +kernel
   cl := 805
   un := 821
   lockO := 64
   lvJ := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 802 (joinS .r15))
   wJ := k1J0.trans (by rw [k1J0]; rfl)
-  okJ := by rw [k1J0]; heavy_decide
+  okJ := by rw [k1J0]; decide +kernel
   lvCl := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 805 (joinS .r15))
   wCl := k1Close.trans (by rw [k1Close]; rfl)
-  okCl := by rw [k1Close]; heavy_decide
+  okCl := by rw [k1Close]; decide +kernel
   lvU := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 48 64 .r15))
   wU := k1Un.trans (by rw [k1Un]; rfl)
-  okU := by rw [k1Un]; heavy_decide
+  okU := by rw [k1Un]; decide +kernel
   okCR := by decide
   okData := by decide
   okN := by decide
@@ -192,13 +192,13 @@ variable [Kraken.Labels]
   itR := [.r13]
   lvI := lvOf (run code jt (sCuts [881, 883]) 874 inlS)
   wI := k1Inl.trans (by rw [k1Inl]; rfl)
-  okI := by rw [k1Inl]; heavy_decide
+  okI := by rw [k1Inl]; decide +kernel
   lvT := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1 [.r13]))
   wT := k1Clr.trans (by rw [k1Clr]; rfl)
-  okT := by rw [k1Clr]; heavy_decide
+  okT := by rw [k1Clr]; decide +kernel
   lvE := lvOf (run code jt (sCuts [881, 883]) 881 (clrS kitK1 [.r13]))
   wE := k1Clr.trans (by rw [k1Clr]; rfl)
-  okE := by rw [k1Clr]; heavy_decide
+  okE := by rw [k1Clr]; decide +kernel
   okItR := by decide
   okRs := by decide
   okSv := by decide
