@@ -495,6 +495,7 @@ theorem stepL59 (h : SHyp c) (hp : Placed code c.k)
         toNat_add_ofNat _ _ (by omega)
       unfold Apart
       rw [h88, h24]
+      have hfs : DecodeOp.frameSize = 88 := rfl
       omega
     · rw [hfb]
       show Apart _ _ (reg s1.data .rsi) 96
@@ -565,16 +566,16 @@ theorem stepL59 (h : SHyp c) (hp : Placed code c.k)
     have hfw : ∀ o, o < 16 → findWrite 0 (slot 152 + o) wL59.S0.mem = none := by decide +kernel
     have hs1 : ∀ o, o < 16 → s1.data.dmem.get? (c.base + BitVec.ofNat 64 (slot 152 + o)) =
         s.data.dmem.get? (c.base + BitVec.ofNat 64 (slot 152 + o)) := fun o ho ↦ by
-      rw [hm.mem 0 c.base (fsz + 8) (base0 rfl hA.fixed s.data _) _ (by simp only [slot, fsz] <;> omega)]
+      rw [hm.mem 0 c.base (fsz + 8) (base0 rfl hA.fixed s.data _) _ (by simp only [slot, fsz]; omega)]
       unfold memByte
       rw [hfw o ho]
       rfl
     refine ⟨?_, ?_⟩
-    · rw [dop_frame h hso' (by simp only [slot, fsz] <;> omega) (by simp only [slot, fsz] <;> omega), hs1 i (by omega)]
+    · rw [dop_frame h hso' (by simp only [slot]; omega) (by simp only [slot]; omega), hs1 i (by omega)]
       exact (hpl i hi).1
-    · rw [dop_frame h hso' (by simp only [slot, fsz] <;> omega) (by simp only [slot, fsz] <;> omega),
-        show slot 160 + i = slot 152 + (8 + i) by simp only [slot, fsz] <;> omega, hs1 _ (by omega),
-        show slot 152 + (8 + i) = slot 160 + i by simp only [slot, fsz] <;> omega]
+    · rw [dop_frame h hso' (by simp only [slot]; omega) (by simp only [slot]; omega),
+        show slot 160 + i = slot 152 + (8 + i) by simp only [slot]; omega, hs1 _ (by omega),
+        show slot 152 + (8 + i) = slot 160 + i by simp only [slot]; omega]
       exact (hpl i hi).2
   have hN2 : NamesVec c s2.data.dmem g c.A.names := by
     refine hN.frame (fun i hi ↦ ?_) fun p hp hm0 ↦ by rw [hR2 p hp hm0, hb.2.2.1 p hp hm0]
@@ -807,8 +808,8 @@ theorem stepDR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {
     have hfw : ∀ o, o < 48 → findWrite 0 (slot 16 + o) wDR.S1.mem = none := by decide +kernel
     have hfp : ∀ o, o < 16 → findWrite 0 (slot 152 + o) wDR.S1.mem = none := by decide +kernel
     have hagO : AgreeAt s.data.dmem s1.data.dmem (c.base + BitVec.ofNat 64 24) 48 := fun i hi ↦ by
-      rw [Repr.addr_add, show 24 + i = slot 16 + i by simp only [slot, fsz] <;> omega]
-      exact leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz] <;> omega) (hfw i hi)
+      rw [Repr.addr_add, show 24 + i = slot 16 + i by simp only [slot]]
+      exact leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz]; omega) (hfw i hi)
     have hblk : ∀ b ∈ nameOpBlocks g, ∀ i < b.2,
         s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 i) :=
       fun b hbm i hi ↦ todo_same h hrs hA hb (by decide +kernel) hsame hbm hi
@@ -823,11 +824,11 @@ theorem stepDR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {
         (by simp [nameOpBlocks, vecBlock, h0]) i hi
     have hpl1 : OpsPL c s1.data.dmem g := fun i hi ↦ by
       refine ⟨?_, ?_⟩
-      · rw [leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz] <;> omega) (hfp i (by omega))]
+      · rw [leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz]; omega) (hfp i (by omega))]
         exact (hpl i hi).1
-      · rw [show slot 160 + i = slot 152 + (8 + i) by simp only [slot, fsz] <;> omega,
-          leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz] <;> omega) (hfp _ (by omega)),
-          show slot 152 + (8 + i) = slot 160 + i by simp only [slot, fsz] <;> omega]
+      · rw [show slot 160 + i = slot 152 + (8 + i) by simp only [slot]; omega,
+          leaf_frame (A := dR) rfl hA hm (by simp only [slot, fsz]; omega) (hfp _ (by omega)),
+          show slot 152 + (8 + i) = slot 160 + i by simp only [slot]; omega]
         exact (hpl i hi).2
     have hgk' : ∀ k, k < 125 → gOf σDX (dR.envAt c.k g s.data) k = g k := fun k hk ↦
       hgk k (by omega)
@@ -902,7 +903,7 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
     have hr := inLim_single e6 (by rw [h131]; exact hnwS) ha
     rw [h131] at hr
     obtain ⟨t, ht', he'⟩ := ProverX64V3Clmul.Shim.inRange_exists hnwS hr
-    exact ⟨t, ht', he'.symm⟩
+    exact ⟨t, ht', he'⟩
   have hn0 : (g 33).toNat ≠ 0 := by omega
   have hmemO : (g 34, 48 * (g 33).toNat) ∈ nameOpBlocks g := by
     have : (BitVec.ofNat 64 (g 34).toNat, 48 * (g 33).toNat) ∈ nameOpBlocks g := by
@@ -934,7 +935,7 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
       have hnd := ht.1
       simp only [nameOpBlocks, vecBlock, hn0', hn0, ite_false, List.singleton_append] at hnd
       rw [e, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hnd
-      exact (List.nodup_cons.mp hnd).1 (List.mem_singleton.mpr (by rw [← e]; rfl))
+      exact (List.nodup_cons.mp hnd).1 (List.mem_singleton.mpr (by rw [← e]))
     have := hkeep _ hmemN i (by simp only; rw [hN.2.1]; omega) fun t ht' ↦ by
       rw [addr2]
       exact live_apart hn.2.1 (ht.2 _ hmemN).1 (ht.2 _ hmemO).1 hne (by simp only; rw [hN.2.1]; omega)
@@ -948,6 +949,7 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
     have := copiedB_spec hm e6 (by decide) hcp hi
     rw [Nat.zero_add] at this
     rw [← h131, this, Repr.addr_add, hres i hi]
+    rfl
   have hop1 : DecodeOp.OpAt s1.data.dmem (elemAddr (g 34).toNat 48 j) op := by
     unfold elemAddr
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -993,10 +995,10 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
       rfl
   · rw [he 34 (by omega) (by omega)]
     have hfw152 : ∀ t < 8, findWrite 0 (slot 152 + t) wX80.S0.mem = none := by decide +kernel
-    rw [leaf_frame (A := x80) rfl hA hm (by simp only [slot, fsz] <;> omega) (hfw152 i hi)]
+    rw [leaf_frame (A := x80) rfl hA hm (by simp only [slot, fsz]; omega) (hfw152 i hi)]
     exact (hpl i hi).1
   · rw [h35']
-    rw [hm.mem 0 c.base (fsz + 8) (base0 rfl hA.fixed s.data _) _ (by simp only [slot, fsz] <;> omega)]
+    rw [hm.mem 0 c.base (fsz + 8) (base0 rfl hA.fixed s.data _) _ (by simp only [slot, fsz]; omega)]
     have hw160 : ∀ t < 8, findWrite 0 (slot 160 + t) wX80.S0.mem =
         some (.bin .add .W64 (.var 35) (.lit 1), t) := by decide +kernel
     unfold memByte
@@ -1015,7 +1017,7 @@ theorem stepX80 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
     ∀ g s, AtS c x80 (PX80 c j ps) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : x80.rs.take 6 = baseRs := rfl
-  obtain ⟨⟨hj, hJ, h123, h124⟩, -, op, hd, hop⟩ := hA.p
+  obtain ⟨⟨hj, hJ, h123, h124⟩, _hj2, op, hd, hop⟩ := hA.p
   obtain ⟨hmp, hlen, hb, hN, hg, h33, hcap, hov, hpl⟩ := hJ
   have hlt := instrs_lt h
   have h35 : g 35 = BitVec.ofNat 64 j := by
