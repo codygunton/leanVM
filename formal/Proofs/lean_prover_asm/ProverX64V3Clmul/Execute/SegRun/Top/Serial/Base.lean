@@ -116,11 +116,12 @@ def writable : List (Nat × Nat × Nat) :=
 
 /-- A cut of part (a): directive `i`, RSP in the frame, the registers `regs`, the base's words and
 `words`, the base's regions and `rs` (from 13, all born), aliases `al`, read-only regions of its
-own; the writable regions dirty; facts `bnds` of its own (a window's alignment). -/
+own; the writable regions dirty; facts `bnds` of its own (a window's alignment), dirty ranges `dty` of its own (a window a callee may
+write). -/
 def sc (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := [])
     (rs : List (Nat × Nat) := []) (al : List (Sym × Nat × Int) := []) (ro born : List Nat := [])
     (vregs : List (RegMm × List Sym) := []) (ret : Nat := 0) (labs : List (Label × Nat) := [])
-    (bnds : List (Sym × Nat) := []) : Cut2 where
+    (bnds : List (Sym × Nat) := []) (dty : List (Nat × Nat × Nat) := []) : Cut2 where
   i := i
   rs := baseRs ++ rs
   regs := (.rsp, .ptr 0 8) :: regs
@@ -131,7 +132,7 @@ def sc (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := [])
   labels := baseLabels ++ labs
   ro := baseRo ++ ro
   born := baseBorn ++ (List.range rs.length).map (13 + ·) ++ born
-  dirty := writable
+  dirty := writable ++ dty
   ret := ret
 
 /-- The jumps of part (a)'s code, from `jumpTable code` (a hint the walk checks; the whole
