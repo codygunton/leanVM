@@ -23,6 +23,10 @@ fillers):
 - `x64ExtEdgesCheck`: with `X64ElfSpec.checkExtTargets` (off by default), each direct call, jump
   and conditional jump of the code to a label that `allowExt` leaves external must reach the
   address of the symbol of that name that `.symtab` defines once (`x64ExtTargets`).
+- `x64GotEvidenceCheck`: with a non-empty `X64ElfSpec.extGotSyms`, the slot of each of them is the
+  one `GLOB_DAT` or `JUMP_SLOT` relocation of that undefined symbol, in `PT_GNU_RELRO`, under
+  immediate binding (`File.loaderSlotCheck`), and every GOT slot of the layout is of `gotSyms` or
+  of `extGotSyms`.
 - `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
   (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
   function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
@@ -69,6 +73,11 @@ structure X64ElfSpec where
   leaves external against the ELF (`x64ExtEdgesCheck`): its target must be the address of a symbol
   of that name that `.symtab` defines once (`File.definedSymAddr?`). Off by default. -/
   checkExtTargets : Bool := false
+  /-- Symbols the code reads through GOT slots that the dynamic loader fills: the layout must put
+  the slot of each at the one slot that `File.loaderSlotCheck` finds. When the list is not empty,
+  every GOT slot of the layout must be of a symbol of `gotSyms` or of it (`x64GotEvidenceCheck`).
+  Empty by default. -/
+  extGotSyms : List Label := []
   /-- Read-only tables that hold relocated words, such as vtables `(label, items)`: each item bytes
   the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). -/
   relroSecs  : List (Label × List RelroItem) := []
@@ -314,6 +323,36 @@ def x64ExtEdgesOk (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout
   | .ok () => true
   | .error _ => false
 
+/-- The GOT slot that the dynamic loader fills with the address of `sym` in the ELF `elfBytes`
+(`File.loaderSlotCheck`), in the coordinates of the layout's addresses; `none` when the file does
+not parse or the check fails. -/
+def x64LoaderSlot (elfBytes : ByteArray) (sym : Label) : Option Nat :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => elf.loaderSlotCheck sym with
+  | .ok slot => some slot
+  | .error _ => none
+
+/-- Check the GOT slots of `spec.extGotSyms` in the ELF `elf` against `lay`. With an empty list it
+checks nothing. Otherwise every GOT slot of the layout must be of a symbol of `spec.gotSyms` or of
+`spec.extGotSyms`, and the layout's slot of each symbol of `spec.extGotSyms` must be the one that
+the loader fills (`File.loaderSlotCheck`). -/
+def x64GotEvidenceCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) : Except String Unit := do
+  if spec.extGotSyms.isEmpty then return
+  for (sym, slot) in lay.gotAddrs do
+    if !(spec.gotSyms.contains sym || spec.extGotSyms.contains sym) then
+      throw s!"GOT slot {hexNat slot} of `{sym}` is of no symbol of gotSyms or extGotSyms"
+  for sym in spec.extGotSyms do
+    let some slot := lay.lookupGot sym
+      | throw s!"missing GOT slot address for `{sym}`"
+    let loaded ← elf.loaderSlotCheck sym
+    if slot != loaded then
+      throw s!"the layout puts the GOT slot of `{sym}` at {hexNat slot}, but the loader fills {hexNat loaded}"
+
+/-- Whether the GOT slots of `spec.extGotSyms` in the ELF `elfBytes` pass `x64GotEvidenceCheck`. -/
+def x64GotEvidenceOk (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Bool :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => x64GotEvidenceCheck spec elf lay with
+  | .ok () => true
+  | .error _ => false
+
 /-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
 def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
     Except String Unit := do
@@ -445,7 +484,7 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
     let resolved ← elf.resolveGotSlot slotVaddr
     if resolved != targetVaddr then
       throw s!"GOT slot {hexNat slotVaddr} for `{sym}` resolves to {hexNat resolved}, expected {hexNat targetVaddr}"
-  pure ()
+  x64GotEvidenceCheck spec elf lay
 
 /-- Complete pure validator for a linked x86-64 ELF binary against `spec` and `lay`. -/
 def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Except String Unit :=

@@ -203,6 +203,13 @@ name = "ext-edges-prover-x64"
 root = "ExtEdgesProverX64"
 srcDir = "cli"
 
+# The GOT evidence (`GotEvidenceProverX64`): a test harness of `x64GotEvidenceCheck` on the GOT slots that the
+# ingested functions of the linked pin read.
+[[lean_exe]]
+name = "got-evidence-prover-x64"
+root = "GotEvidenceProverX64"
+srcDir = "cli"
+
 [[lean_lib]]
 name = "ProverAsmPlacement"
 roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro"]

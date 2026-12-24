@@ -871,6 +871,42 @@ def File.lazyBindWords (f : File) : List Nat :=
       else acc
     | none => []
 
+/-- The GOT slot that the dynamic loader fills with the address of the symbol `sym` that the file
+imports. There must be exactly one `R_X86_64_GLOB_DAT` or `R_X86_64_JUMP_SLOT` relocation whose
+`.dynsym` symbol is named `sym`; that symbol must be undefined in the file (`SHN_UNDEF`: the loader
+binds it to another object); the relocation's addend must be 0 and no other relocation may touch
+its 8 bytes; the slot must lie in `PT_GNU_RELRO` and outside `PT_DYNAMIC`; the file must ask for
+immediate binding (`bindsNow`) and must need a dynamic loader (not `runsWithoutLoader`). Then the
+loader writes the address it binds `sym` to there before the program runs, and the slot is
+read-only after that. -/
+def File.loaderSlotCheck (f : File) (sym : String) : Except String Nat := do
+  let target := sym.toUTF8.data.toList
+  let named (r : Rela) : Bool :=
+    (r.rType == R_X86_64_GLOB_DAT || r.rType == R_X86_64_JUMP_SLOT) &&
+      (f.dynsym[r.symIdx.toNat]?.any (·.nameBytes == target))
+  let r ← match f.relas.filter named with
+    | [r] => pure r
+    | [] => throw s!"no GLOB_DAT or JUMP_SLOT relocation names `{sym}`"
+    | _ => throw s!"several GLOB_DAT or JUMP_SLOT relocations name `{sym}`"
+  let slot := r.offset
+  if !(f.dynsym[r.symIdx.toNat]?.any (·.shndx == SHN_UNDEF)) then
+    throw s!"`{sym}`, which the relocation at {hexNat slot} names, is defined in the file"
+  if r.addend != 0 then
+    throw s!"the relocation of `{sym}` at {hexNat slot} has a non-zero addend"
+  match f.relas.filter (f.relaTouches slot 8) with
+  | [_] => pure ()
+  | _ => throw s!"another relocation touches the GOT slot of `{sym}` at {hexNat slot}"
+  if !f.bindsNow then
+    throw s!"the file does not ask for immediate binding, so the GOT slot of `{sym}` is filled lazily"
+  if f.runsWithoutLoader then
+    throw s!"the file may run without a dynamic loader, which fills the GOT slot of `{sym}`"
+  if f.phdrs.any fun p =>
+      p.pType == PT_DYNAMIC && !decide (p.pVaddr + p.pMemsz ≤ slot ∨ slot + 8 ≤ p.pVaddr) then
+    throw s!"the GOT slot of `{sym}` at {hexNat slot} overlaps PT_DYNAMIC"
+  if !f.inRelro slot 8 then
+    throw s!"the GOT slot of `{sym}` at {hexNat slot} is not covered by PT_GNU_RELRO"
+  pure slot
+
 /-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, outside
 `PT_DYNAMIC` (which glibc's loader writes with no relocation record, `DT_DEBUG` for one), enforcing
 `PT_GNU_RELRO` (with `page`-sized pages) on writable segments, where the slot must not overlap a
