@@ -242,7 +242,7 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
     (Rc := c.fr.rtFoot σ' st1.data (InRange p n)) hok fun st2 ⟨⟨σ'', hpost⟩, hdf2⟩ ↦ ?_
   rw [hrdi1] at hpost
   obtain ⟨-, hpost, hlive⟩ : p ≠ 0 ∧ RtPost c.rt c.S σ' σ'' (InRange p n) st1.data st2.data ∧
-      σ''.live = σ'.live.erase (p, n) := hpost.resolve_left fun h ↦ hp0 h.1
+      σ''.live = σ'.live.erase (p, n) := hpost.1.resolve_left fun h ↦ hp0 h.1
   have hpos : 0 < n := hmid.xbDisj.2 _ (List.mem_append_left _ (List.mem_singleton_self _))
   have hsw := liveSwap_erase hpos hmid.rt.at'.2.1.2.1 hlive
   have hG : ∀ q, InRange p n q → InRegions [(p, n)] q := fun q h ↦ ⟨_, List.mem_singleton_self _, h⟩

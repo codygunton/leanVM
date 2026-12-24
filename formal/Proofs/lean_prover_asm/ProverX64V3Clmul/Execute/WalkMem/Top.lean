@@ -382,7 +382,8 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
     exact hvt
   refine .done _ (.inl ⟨s, l, hp, sp, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, same,
     ⟨ptrs0, hhp, hsp⟩, ⟨hon', hiter, ⟨w448, ?_, ?_, ?_⟩, ?_, w96, ?_, ?_, ?_, ?_,
-      pass.wf.1 s0.r.pc l hl _ (List.getElem_mem hi), ⟨hfields', htag'⟩, hmap', ⟨hnwH, hrdH⟩,
+      pass.wf.1 s0.r.pc l hl _ (List.getElem_mem hi), pass.wf.2 s0.r.pc l hl _ (List.getElem_mem hi),
+      ⟨hfields', htag'⟩, hmap', ⟨hnwH, hrdH⟩,
       fun p hp' ↦ hrefs' p hp'⟩, acc.step hon hstep, ?_⟩)
   · exact wordAt_keep w1016 (hkeepSlot (by decide) (by decide) (by decide))
   · exact wordAt_keep w744 (hkeepSlot (by decide) (by decide) (by decide))

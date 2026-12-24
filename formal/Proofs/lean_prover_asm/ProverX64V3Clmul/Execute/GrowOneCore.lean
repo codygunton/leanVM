@@ -302,7 +302,7 @@ pointer (ghost 22) the new block. -/
       σ1.live = (g 22, size * (g 20).toNat) :: (h.block size).foldl List.erase σ0.live))
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
-theorem entry_step (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤ S)
+theorem entry_step (hp : Placed code k) (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 8 rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 48 (OutR σ0 S 8 h m0) NoH post (PostQ rt σ0 S 8 h m0) g' st')
@@ -380,7 +380,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤
   have hFg : FgPre rt Sf 8 σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, ⟨by omega, by omega, .inl hr8⟩, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -634,7 +634,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 8 rt S σ0 h m0)
 
 /-- **`RawVec<Box<[Cell; PAGE]>>::grow_one` meets `GrowOneSpecFor`**, given `finish_grow`'s
 contract with 48 bytes less of stack. -/
-theorem grow_one_spec (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤ S) :
+theorem grow_one_spec (hp : Placed code k) (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor Grow.cellGrowOneSym 8 8 rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! Grow.cellGrowOneSym = Host.addrOf k from hp.label (j := 0) rfl]
@@ -661,8 +661,6 @@ public theorem grow_spec_alloc [Host] {k kg kf : Nat} (hp : Placed ProverX64V3Cl
     (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : Grow.GrowSpec rt S :=
   Grow.grow_spec hp hcalloc (grow_one_core_spec hpg hpf hmal hre hS)
 
-/-- info: 'ProverX64V3Clmul.Execute.GrowOne.grow_spec_alloc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms grow_spec_alloc
+#guard_axioms grow_spec_alloc
 
 end ProverX64V3Clmul.Execute.GrowOne
