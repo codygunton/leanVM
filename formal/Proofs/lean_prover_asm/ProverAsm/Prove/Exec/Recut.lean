@@ -63,6 +63,11 @@ theorem At2.recut (hA : At2 k m0 fsz Out H A P g st) {ws : List Write} (hB : B =
   · intro r b n h; rw [hreg] at h; rw [show B.born = A.born by rw [hB]]; exact hA.outer r b n h
   · intro r hr b n h; rw [hreg] at h; rw [show B.born = A.born by rw [hB]] at hr; exact hA.born r hr b n h
 
+/-- **A cut's facts weakened.** -/
+theorem At2.mapP {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 fsz Out H A P g st)
+    (hP : P g st.data → P' g st.data) : At2 k m0 fsz Out H A P' g st :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hP hA.p⟩
+
 end
 
 end

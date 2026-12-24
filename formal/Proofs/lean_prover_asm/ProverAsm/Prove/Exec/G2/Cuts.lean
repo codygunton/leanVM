@@ -20,8 +20,9 @@ trace at `536(%rsp)`) to the commit fragment's start (3267, line 103586). On the
   `1984`), of `1 << log` (the byte at `8`) where the entry's flag (the byte at `0`) is set, by a 16-entry vector
   loop (`.LBB325_459`, 2806), a 4-entry vector loop (`.LBB325_462`, 2907) and a scalar loop (`.LBB325_465`, 2941),
   stored at `896(%rsp)`;
-- `public_input_bytes` (2952 to 2958): its `assert!` that both halves' top limbs are zero (a failure calls
-  `panic_fmt` at 7834), the four low limbs stored at `912`, `1336`, `128`, `904`;
+- `public_input_bytes` (2952 to 2958): its `assert!` that both halves' top limbs are zero (the cuts hold them `0`,
+  `piTopW`, so the walk never reaches its `panic_fmt` at 7834), the four low limbs stored at `912`, `1336`, `128`,
+  `904`;
 - `ProverState::new` (2959 to 3003): `FiatShamirState::new` builds the lanes at `480(%rsp)` (ground none, the
   program's `fiat_shamir_iv` (32 bytes at `184(%rbp)`) and the public input's four limbs) and calls `duplex(1344(%rsp),
   480(%rsp))` (2981); the state moves to `960(%rsp)`, the proof's `Vec<u8>` (capacity `0`, buffer `1`, length `0`)
@@ -91,6 +92,10 @@ def slotW : List Write :=
     ⟨0, 1848, 8, .var 40⟩, ⟨0, 2000, 8, .var 41⟩, ⟨0, 2008, 8, .var 42⟩] ++
     (List.range 6).map (fun j => ⟨0, 2064 + 8 * j, 8, .var (31 + j)⟩) ++ [⟨0, 2112, 8, .var 37⟩]
 
+/-- The public input's top limbs (`16` and `40`), `0`: `public_input_bytes`' `assert!` holds, so the walk from the
+join never reaches its `panic_fmt`. -/
+def piTopW : List Write := [⟨2, 16, 8, .lit 0⟩, ⟨2, 40, 8, .lit 0⟩]
+
 /-- The read-only regions: the program, the public input, the constants. -/
 def ro0 : List Nat := [1, 2, 3, 4, 5]
 
@@ -110,7 +115,7 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write := []) (ret : Nat
   rs := rs0 ++ extra
   regs := (.rsp, .ptr 0 8) :: regs
   vregs := vregs
-  words := keepWords ++ constW ++ slotW ++ ws
+  words := keepWords ++ constW ++ piTopW ++ slotW ++ ws
   dirty := dFrame ++ born.map fun r => (r, 0, 24)
   born := born
   labels := labs
@@ -301,6 +306,14 @@ theorem w2656_ok : w2656.S0.reg .rdi = some (.ptr 0 544) ∧ w2656.S0.reg .rsp =
     callOk2 [] [] [] c2656 c2658 6 w2656.S0 limF [] [] = true := by
   decide +kernel
 
+/-- `drop_glue::<Trace>`'s leaf writes only the return slot. -/
+theorem w2656_wl : writesWithin w2656.S0 [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- `drop_glue::<Trace>`'s call leaf covers the frame. -/
+theorem c2656_cov : (c2656.dirty ++ limF ++ []).all (covered [] (exOf [] []) c2656 c2658) = true := by
+  decide +kernel
+
 /-- **No entry: to the join**, the sum `0`. -/
 theorem w2658_2950 : edgeOk2 [(50, .lit 0)] c2658 c2950 6 w2658.S0 limF = true := by
   decide +kernel
@@ -333,11 +346,17 @@ theorem w2941_ok : edgeOk2 (σ2941 w2941.S0) c2941 c2941 6 w2941.S0 limF = true 
     edgeOk2 [(50, rg w2941.S0 .r8)] c2941 c2950 6 w2941.S0 limF = true := by
   decide +kernel
 
-/-- `FiatShamirState::new`'s `duplex(1344(%rsp), 480(%rsp))`; its other leaf is `public_input_bytes`' `panic_fmt`. -/
-theorem w2950_dup : w2950.S1.reg .rdi = some (.ptr 0 1352) ∧ w2950.S1.reg .rsi = some (.ptr 0 488) ∧
-    w2950.S1.reg .rsp = some (.ptr 0 0) ∧
-    callOk2 [] [] [(0, 720, 60), (0, 488, 61)] c2950 c2982r 6 w2950.S1 limF [(0, 488, 728), (0, 1352, 1376)] [] =
+/-- `FiatShamirState::new`'s `duplex(1344(%rsp), 480(%rsp))`, the walk's only leaf: `public_input_bytes`' `assert!`
+holds (`piTopW`), so its `panic_fmt` is not reached. -/
+theorem w2950_dup : w2950.S0.reg .rdi = some (.ptr 0 1352) ∧ w2950.S0.reg .rsi = some (.ptr 0 488) ∧
+    w2950.S0.reg .rsp = some (.ptr 0 0) ∧
+    callOk2 [] [] [(0, 720, 60), (0, 488, 61)] c2950 c2982r 6 w2950.S0 limF [(0, 488, 728), (0, 1352, 1376)] [] =
       true := by
+  decide +kernel
+
+/-- `duplex`'s call leaf covers the frame, the state at `480(%rsp)` and the challenge's slot. -/
+theorem c2950_cov : (c2950.dirty ++ limF ++ [(0, 488, 728), (0, 1352, 1376)]).all
+    (covered [] (exOf [] [(0, 720, 60), (0, 488, 61)]) c2950 c2982r) = true := by
   decide +kernel
 
 /-- The `k`-th growth's call: `do_reserve_and_handle(1200(%rsp), 24 k, 24)`. -/
@@ -346,6 +365,36 @@ def ResArgs (S : SState) (k : Nat) : Prop :=
     S.reg .rsp = some (.ptr 0 0)
 
 instance (S : SState) (k : Nat) : Decidable (ResArgs S k) := by unfold ResArgs; infer_instance
+
+/-! ### The state's bytes the walks write (probes) -/
+
+/-- `FiatShamirState::new`'s writes to the state at `480(%rsp)` (region offset `488`): the ground's tag `0`, the
+IV (`184(%rbp)`), the public input's four low limbs, zeros to the count. -/
+def rawW (j : Nat) : Option (Sym × Nat) :=
+  if j < 8 then some (.lit 0, j)
+  else if j < 32 then none
+  else if j < 64 then some (.load 1 (184 + (j - 32) / 8 * 8) 8, j % 8)
+  else if j < 96 then some (.load 2 ([0, 8, 24, 32].getD ((j - 64) / 8) 0) 8, j % 8)
+  else some (.lit 0, j % 8)
+
+theorem w2950_raw : ∀ j < 240, findWrite 0 (488 + j) w2950.S0.mem = rawW j := by
+  decide +kernel
+
+/-- The state copied from `480(%rsp)` to `960(%rsp)`: the ground's tag `0`, the rest as loaded. -/
+def copyW (j : Nat) : Option (Sym × Nat) :=
+  if j < 8 then some (.lit 0, j) else some (.load 0 (488 + j / 8 * 8) 8, j % 8)
+
+/-- The copy with the first scalar stored at lane `0` (`log_mem`, ghost 37) and counted (`cnt`). -/
+def firstW (cnt : Sym) (j : Nat) : Option (Sym × Nat) :=
+  if 232 ≤ j then some (cnt, j - 232)
+  else if j < 32 ∨ 64 ≤ j then copyW j
+  else if j < 40 then some (.var 37, j - 32)
+  else if j < 48 then some (.lit 0, j - 40)
+  else if j < 56 then some (.lit 0, j - 48)
+  else some (.lit 1, j - 56)
+
+theorem w2982_first1 : ∀ j < 240, findWrite 0 (968 + j) w2982.S0.mem = firstW (.lit 1) j := by
+  decide +kernel
 
 /-- **The first append's growth** (the proof's capacity `0`). -/
 theorem w2982_ok : ResArgs w2982.S0 0 ∧ callOk2 [] [] [] c2982 (cR 0) 6 w2982.S0 limF [(0, 1208, 1224)] [] = true := by
