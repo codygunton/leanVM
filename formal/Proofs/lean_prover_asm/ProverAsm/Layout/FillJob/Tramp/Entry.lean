@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Layout.FillJob.Tramp.Env
 public import ProverAsm.Runtime.LibcWitness.Heap
 

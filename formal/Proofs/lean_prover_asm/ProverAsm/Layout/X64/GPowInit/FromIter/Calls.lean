@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Facts
 
 /-!

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Pool.FinishCounts.Ends
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline

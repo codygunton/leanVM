@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.X64.Reserve
 public meta import ProverAsm.Runtime.X64.Reserve
 
