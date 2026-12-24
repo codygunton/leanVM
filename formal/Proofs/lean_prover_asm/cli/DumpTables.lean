@@ -3,6 +3,7 @@ import Bridge.ProverAsm.Statement.Commit.X64
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
 import Bridge.ProverAsm.Statement.Build.X64
+import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 
 /-!
 # `dump-tables`
@@ -59,4 +60,5 @@ def main : IO UInt32 := do
   dump "tableFillTables" Build.X64.tableFillTables
   dump "keccakPaddingTables" Build.X64.keccakPaddingTables
   dump "keccakWindowsTables" Build.X64.keccakWindowsTables
+  dump "proveLayerTables" KeccakGkr.proveLayerTables
   return 0
