@@ -163,8 +163,8 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
     Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = (if n + 1 = 16 then Host.addrOf (k + b92Offset) else Host.addrOf (k + b91Offset)) ∧
       reg st'.data .rax = raxAt (n + 1) ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
-      (∀ j : Fin 4, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
-      (∀ j : Fin 4, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
+      (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
+      (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
       ∀ a, st'.data.dmem.get? a = if Chunk n (a - cBase st.data).toNat
         then some (cofByte e w (a - cBase st.data).toNat) else st.data.dmem.get? a) st := by
   set m := st.data with hmdef
@@ -248,7 +248,7 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
   -- The run.
   obtain ⟨hx, hrx, hregs, hz12, hz14⟩ := cof_out
   refine exec_at_ro (b91_at hp) cof.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
-    fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun r hr ↦ ?_, fun j ↦ ?_, fun j ↦ ?_, fun a ↦ ?_⟩
+    fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun a ↦ ?_⟩
   -- Where it goes: back to `.LBB236_114` unless RAX reaches `0`.
   · rw [hx, Nat.add_assoc, b91_next] at hpc'
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at hpc'
@@ -267,11 +267,11 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
     exact raxAt_succ n
   · exact hm'.regs r _ (hregs r (mem_allRegs r) hr)
   -- YMM12 and YMM14 kept.
-  · rw [hm'.vregs .mm12 _ hz12 j (by show 64 * j.val < 512; omega)]
-    simp only [atomsL, vlaneAt_mkLanes, show j.val < 8 by omega, ite_true]
+  · rw [hm'.vregs .mm12 _ hz12 j (by show 64 * j < 512; omega)]
+    simp only [atomsL, vlaneAt_mkLanes, hj, ite_true]
     rfl
-  · rw [hm'.vregs .mm14 _ hz14 j (by show 64 * j.val < 512; omega)]
-    simp only [atomsL, vlaneAt_mkLanes, show j.val < 8 by omega, ite_true]
+  · rw [hm'.vregs .mm14 _ hz14 j (by show 64 * j < 512; omega)]
+    simp only [atomsL, vlaneAt_mkLanes, hj, ite_true]
     rfl
   -- Memory: chunk `n` of the cofactors written, the rest kept.
   · have hcb : (cBase m).toNat + 4096 ≤ 2 ^ 64 := hin.cNw
@@ -324,14 +324,14 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
       omega
 
 /-- **The cofactor loop**: from `.LBB236_114` with RAX `-512` to `b92` with RAX `0`, the other
-general registers, YMM12 and YMM14 kept, the cofactors (`cofByte`) written, every other byte kept. -/
+general registers, YMM12 and YMM14 (all eight lanes) kept, the cofactors (`cofByte`) written, every other byte kept. -/
 theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b91Offset)) (hin : CofIn st.data e w)
     (hrax : reg st.data .rax = raxAt 0) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
       reg st'.data .rax = raxAt 16 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
-      (∀ j : Fin 4, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
-      (∀ j : Fin 4, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
+      (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
+      (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
       ∀ a, st'.data.dmem.get? a = if (a - cBase st.data).toNat < 4096
         then some (cofByte e w (a - cBase st.data).toNat) else st.data.dmem.get? a) st := by
   set m0 := st.data with hm0
@@ -339,15 +339,16 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
   let I : Nat → MachineState → Prop := fun t s ↦ ∃ n, t = 16 - n ∧ n < 16 ∧
     s.pc = Host.addrOf (k + b91Offset) ∧ reg s.data .rax = raxAt n ∧
     (∀ r, r ≠ .rax → reg s.data r = reg m0 r) ∧
-    (∀ j : Fin 4, lane64 (s.data.zmms.get512 .mm12) j = lane64 (m0.zmms.get512 .mm12) j) ∧
-    (∀ j : Fin 4, lane64 (s.data.zmms.get512 .mm14) j = lane64 (m0.zmms.get512 .mm14) j) ∧
+    (∀ j < 8, lane64 (s.data.zmms.get512 .mm12) j = lane64 (m0.zmms.get512 .mm12) j) ∧
+    (∀ j < 8, lane64 (s.data.zmms.get512 .mm14) j = lane64 (m0.zmms.get512 .mm14) j) ∧
     ∀ a, s.data.dmem.get? a = if (a - cBase m0).toNat < 4096 ∧ (a - cBase m0).toNat % 512 / 32 < n
       then some (cofByte e w (a - cBase m0).toNat) else m0.dmem.get? a
   refine loop I (fun t s ⟨n, ht, hn, hpc, hrax, hregs, h12, h14, hmem⟩ ↦ ?_)
-    ⟨0, rfl, by omega, hpc, hrax, fun _ _ ↦ rfl, fun _ ↦ rfl, fun _ ↦ rfl, fun a ↦ by simp [hm0]⟩
+    ⟨0, rfl, by omega, hpc, hrax, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun a ↦ by simp [hm0]⟩
   have hcB : cBase s.data = cBase m0 := by simp only [cBase, hregs .r15 (by decide)]
   have hin' : CofIn s.data e w := by
-    refine hin.congr (hregs .rsp (by decide)) (hregs .r15 (by decide)) h12 h14
+    refine hin.congr (hregs .rsp (by decide)) (hregs .r15 (by decide))
+      (fun j ↦ h12 j (by omega)) (fun j ↦ h14 j (by omega))
       (fun a ha ↦ by rw [hmem a, ite_eq_right (fun h ↦ ha h.1)]) fun i hi ↦ ?_
     rw [hmem]
     split
@@ -364,11 +365,11 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
     (hregs' r hr).trans (hregs r hr)
   by_cases h16 : n + 1 = 16
   · refine .inl ⟨by rw [hpc', ite_eq_left h16], by rw [hrax', h16], hregs'',
-      fun j ↦ (h12' j).trans (h12 j), fun j ↦ (h14' j).trans (h14 j), fun a ↦ ?_⟩
+      fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj), fun a ↦ ?_⟩
     rw [hcomb a]
     split_ifs <;> first | rfl | omega
   · exact .inr ⟨t - 1, by omega, n + 1, by omega, by omega, by rw [hpc', ite_eq_right h16],
-      hrax', hregs'', fun j ↦ (h12' j).trans (h12 j), fun j ↦ (h14' j).trans (h14 j), hcomb⟩
+      hrax', hregs'', fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj), hcomb⟩
 
 end
 

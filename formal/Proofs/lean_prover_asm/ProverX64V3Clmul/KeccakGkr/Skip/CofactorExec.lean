@@ -162,6 +162,10 @@ theorem cofactor_lane (a b : Ymm) (wa wb : Nat → Ymm) (n : Nat) (j : Fin 4) :
 def cofVal (e : Nat → Ymm) (w : Nat → Nat → Ymm) (c : Nat) : Nat → Ymm :=
   if c = 0 then cofactor (e 1) (w 0) (e 3) (w 1) else cofactor (e 3) (w 2) (e 0) (w 3)
 
+theorem cofVal_eq (e : Nat → Ymm) (w : Nat → Nat → Ymm) (c : Nat) :
+    cofVal e w c = if c = 0 then cofactor (e 1) (w 0) (e 3) (w 1) else cofactor (e 3) (w 2) (e 0) (w 3) := by
+  unfold cofVal; rfl
+
 set_option linter.unusedSimpArgs false in
 /-- **A stored lane is the model's**: lane `j` of word `n` of cofactor `c`. -/
 theorem cofLane_eval [Kraken.Labels] {env : Env} {e : Nat → Ymm} {w : Nat → Nat → Ymm} (ha : CofAtoms env e w)
