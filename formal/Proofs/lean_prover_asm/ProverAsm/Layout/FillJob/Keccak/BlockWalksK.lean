@@ -176,17 +176,13 @@ def M1Ok (q : Nat) (lv : List Leaf) : Bool :=
     (List.finRange 25).all (fun i => (List.range 4).all fun j => locHas lf.S inLoc[i] j (grLane q j i)) &&
     (List.finRange 5).all (fun x => (List.range 4).all fun j =>
       vlaneAt ((lf.S.vreg parReg[x]).getD []) j == grPar q j x) &&
-    writesWithin lf.S [(0, 72, 904), (0, 1768, 2568)]
+    writesWithin lf.S [(0, 72, 296), (0, 360, 552), (0, 680, 904), (0, 1768, 2568)]
 
-/-- The ghost number of a vector register that holds lanes at `cA` (`Keccak.BlockFacts.aRegs`). -/
-def mmIx : RegMm → Nat
-  | .mm12 => 12 | .mm6 => 6 | .mm5 => 5 | .mm7 => 7 | .mm8 => 8 | _ => 0
-
-/-- Lane `j` of location `L` at `cA`: its slot's word, or its register's lane's ghost. -/
+/-- Lane `j` of location `L` at `cA`: its slot's word, or its register's lane. -/
 def aSym (L : ProverAsm.Keccak.X64.Loc) (j : Nat) : Sym :=
   match L with
   | .slot o => .load 0 (o + 8 + 8 * j) 8
-  | .reg r => .var (300 + 4 * mmIx r + j)
+  | .reg r => .vreg r j
 
 /-- `cA`'s test: RBX less four is not zero (another group). -/
 def aCond : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551612) (.var 101)) (.lit 0))

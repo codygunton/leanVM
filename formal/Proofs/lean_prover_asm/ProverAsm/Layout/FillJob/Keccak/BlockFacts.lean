@@ -117,21 +117,22 @@ def GrAt (q : Nat) (z : Bool) (g : Nat → BitVec 64) (m : MachineData) : Prop :
   OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧
     (z → BytesAt m.dmem (rspOf J.m0 + BitVec.ofNat 64 1760) (List.replicate 800 0))
 
-/-- The vector registers holding lanes at `cA`, with their numbers (`Keccak.BlockCuts.cA`). -/
-def aRegs : List (RegMm × Nat) := [(.mm12, 12), (.mm6, 6), (.mm5, 5), (.mm7, 7), (.mm8, 8)]
+/-- The word the eight bytes of `m` at `a` hold, little-endian, an unmapped byte `0` (as `Sym.Env.load` reads). -/
+def loadW (m : MachineData) (a : BitVec 64) : BitVec 64 :=
+  BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map fun u => (m.dmem.get? (a + BitVec.ofNat 64 u)).getD 0))
 
-/-- Lane `j` of the 4-way location `L`: its frame slot's word `j` (`o + 8 j` from RSP, `Keccak.PermLayout.inLoc`),
-or vector register `mm i`'s lane `j` (ghost `300 + 4 i + j`). -/
-def LocIs (m : MachineData) (g : Nat → BitVec 64) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : UInt64) : Prop :=
+/-- Lane `j` of the 4-way location `L` holds `v`: the word its frame slot loads (`o + 8 j` from RSP,
+`Keccak.PermLayout.inLoc`), or its vector register's lane `j`. -/
+def LocIs (m : MachineData) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : UInt64) : Prop :=
   match L with
-  | .reg r => ∃ i, (r, i) ∈ aRegs ∧ g (300 + 4 * i + j) = v.toBitVec
-  | .slot o => ∀ u < 8, m.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + 8 * j + u)) = some (Sym.byteOf v.toBitVec u)
+  | .reg r => lane64 (m.zmms.get512 r) j = v.toBitVec
+  | .slot o => loadW m (rspOf J.m0 + BitVec.ofNat 64 (o + 8 * j)) = v.toBitVec
 
 /-- **Past group `q`'s 4-way Keccak-f** (`cA q`): its four states permuted, lane `i` of state `4 q + j` at
 `inLoc[i]`'s lane `j`; the first `4 q` stored back. -/
 def AAt (q : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧
-    ∀ i : Fin 25, ∀ j < 4, LocIs J m g inLoc[i] j (keccakF1600 (J.inp (4 * q + j)))[i]
+    ∀ i : Fin 25, ∀ j < 4, LocIs J m inLoc[i] j (keccakF1600 (J.inp (4 * q + j)))[i]
 
 /-- **At `keccak_f`'s loop's head** (`cK`, and after its return `cKr`, `r`): `s ≥ 1` states left (RBX's ghost 101
 `200 s`), the ones before permuted, the next one's address in RDI's (R14's after the return) ghost. -/
