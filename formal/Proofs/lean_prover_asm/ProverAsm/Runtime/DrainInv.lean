@@ -55,13 +55,13 @@ theorem inv_gap (S T : Nat) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
     have hne : X ≠ p := by
       rintro rfl
       exact hp (.inr ⟨.inr (.inl (by rw [hX]; rfl)), fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil⟩)
-    rw [hget p, if_neg hne]
+    rw [hget p, ite_eq_right hne]
   · rw [hget p]
     split
     · rfl
     · exact hp
   · show ¬ (d'.get? X).isNone
-    rw [hget X, if_pos rfl]
+    rw [hget X, ite_eq_left rfl]
     simp
 
 end
