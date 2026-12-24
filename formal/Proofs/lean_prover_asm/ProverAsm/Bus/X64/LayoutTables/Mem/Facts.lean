@@ -16,7 +16,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Mem
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier ProverAsm.Bus.X64.LayoutTables.Term ProverAsm.Bus.X64.LayoutTables.Recs
-open ProverAsm.Bus.X64.LayoutTables.Arith (LabOk LitsOk litsW_bytes lits_one one_lits)
+open ProverAsm.Bus.X64.LayoutTables.Arith (LabOk LitsOk litsW litsW_bytes lits_one one_lits)
 
 set_option Elab.async false
 
@@ -31,7 +31,7 @@ def Std (c : Cut2) : Bool := c.rs.take 6 == rs0 && c.labels == labsAt
 theorem lits_gen : LitsOk [2, 0, 0] := by unfold LitsOk; decide
 
 /-- `E::GEN`'s words. -/
-theorem gen_lits {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} :
+theorem gen_lits [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} :
     ∀ w ∈ litsW 4 [2, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,
@@ -42,7 +42,7 @@ theorem gen_lits {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env
   · exact (esAt_byte hx (j := 16 + i) (by omega)).trans (gen_bytes 2 (by decide) i hi)
 
 /-- `E::ONE`'s words, in region 5. -/
-theorem one_lits5 {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} :
+theorem one_lits5 [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} :
     ∀ w ∈ litsW 5 [1, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,
@@ -80,7 +80,7 @@ theorem rsA_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {r : BitVec
   obtain ⟨hrs, hno, -, hd⟩ := h.2.2.2.2.2.2.1
   have hnw : NoWrap r.1 r.2 := hd.1 r (List.mem_append_left _ hr)
   have hd2 := hd.2
-  simp only [rsA, List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons] at hd2
+  simp only [List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons] at hd2
   obtain ⟨h1, ⟨h2, ⟨h3, -⟩⟩⟩ := hd2
   have hst : Apart r.1 r.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     simp only [rsA, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -111,6 +111,9 @@ theorem lab_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∀ r ∈
   rcases hr with rfl | rfl | rfl | rfl
   · have hl : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
     obtain ⟨hw, hnw, hown⟩ := hgs.1 "malloc" hl
+    have hS0 := (pre_rt h).1.1
+    have hS1 := (pre_rt h).1.2.1
+    show LabOk σ0 S m0 (gotAddr "malloc", 8)
     refine ⟨fun i hi => by rw [GotSlots.byte hgs hl hi]; rfl, ⟨hnw, ?_⟩, fun i hi => hown i hi⟩
     exact apart_of_pt (n := 8) (by decide) (by omega) fun i hi j hj he => hgo _ hl i hi (by
       rw [he]; unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
@@ -182,7 +185,7 @@ theorem std_cut (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : Ctx 
     simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact hmem _ (List.mem_cons_self ..) (by rw [hA.fixed.regs .rsi])
+    exact hmem _ (List.mem_cons_self ..) (by rw [show g 4 = reg m0 .rsi from hA.fixed.regs .rsi])
   | j + 2, _, hj =>
     have hj4 : j < 4 := by omega
     have hbase := base_lab hA hc hj4
@@ -190,8 +193,8 @@ theorem std_cut (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : Ctx 
       interval_cases j <;> simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hb <;> exact ⟨hb.1.symm, hb.2.symm⟩
     obtain ⟨rfl, rfl⟩ := hbn
-    rw [hbase]
-    exact hmem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩)) rfl
+    exact hmem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨labs[j]'(by simp [labs, gotLabs]; omega),
+      List.getElem_mem _, rfl⟩)) (by rw [hbase])
 
 end
 

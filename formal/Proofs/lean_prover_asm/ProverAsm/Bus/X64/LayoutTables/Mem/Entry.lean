@@ -45,9 +45,9 @@ theorem entry_region {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat}
   | 1, hq =>
     cases hq
     refine .inr ⟨le_refl _, by simp [labRegs, labs, gotLabs], ?_⟩
-    show (entryG m0 208 labs 4, 24) = _
-    rw [entryG_low (by decide), fixedG_reg m0 208 .rsi]
-    rfl
+    show (entryG m0 208 labs 4, 24) = (NativeRustcX64.reg m0 .rsi, 24)
+    rw [entryG_low (by decide)]
+    exact congrArg (·, 24) (fixedG_reg m0 208 .rsi)
   | j + 2, hq =>
     simp only [entry, Cut2.entry, Cut.entry, List.cons_append, List.nil_append, List.getElem?_cons_succ,
       List.getElem?_mapIdx] at hq
@@ -108,7 +108,7 @@ theorem entry_base {j : Nat} (hj : j < labs.length) :
     (entry.envAt k (g0 m0) m0).base (2 + j) = (Kraken.Labels.label! labs[j].1).toBitVec := by
   have := entry_label_base (rest := [(4, 24)]) (k := k) (m0 := m0) (lw := labW) (ret := 12) (ro := [1, 2, 3, 4, 5])
     (bd := []) (fsz := 208) hj
-  rw [show 1 + [(4, 24)].length + j = 2 + j by simp; omega] at this
+  rw [show 1 + [(4, 24)].length + j = 2 + j by simp] at this
   exact this
 
 /-- **The label regions' words are their bytes at the entry.** -/

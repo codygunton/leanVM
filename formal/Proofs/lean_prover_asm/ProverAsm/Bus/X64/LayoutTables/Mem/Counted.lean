@@ -112,7 +112,7 @@ theorem entryRegs_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) :
   refine ⟨fun e he => ?_, List.pairwise_cons.mpr ⟨fun y hy => ?_, ?_⟩⟩
   · rcases List.mem_cons.mp he with rfl | he
     · obtain ⟨hmap, hoff, hown⟩ := rsA_ok h (r := (reg m0 .rcx, 72)) (by simp [rsA])
-      exact ⟨hoff, hmap, hown, by decide⟩
+      exact ⟨hoff, hmap, hown, by simp⟩
     · have hl := h.2.2.2.2.2.2.1.2.2.1 e he
       have hst : Apart e.1 e.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=
         Tables.apart_symm ((List.pairwise_cons.mp hd2.2.1).1 e (hmem e he))
@@ -126,7 +126,7 @@ theorem vals_kept (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : Ct
     FormSliceAt d1.dmem (reg m0 .rcx) vs.toList tv ∧ HeightsAt d1.dmem (reg m0 .rcx) vs.toList.length H := by
   obtain ⟨hl, hf⟩ := h.2.2.2.1
   have hH := h.2.2.2.2.2.1
-  have h3 : vs.toList.length = 3 := Vector.length_toList _
+  have h3 : vs.toList.length = 3 := Vector.length_toList
   have hsame : ∀ j, j + 24 ≤ 72 → Same m0.dmem d1.dmem (off (reg m0 .rcx) j) (off (reg m0 .rcx) j) 24 :=
     fun j hj i hi => by
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -137,7 +137,7 @@ theorem vals_kept (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : Ct
     exact blks_mine h (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩)) hj
   · rw [h3] at hi
     obtain ⟨v, hv, hvH⟩ := hH i hi
-    refine ⟨v, hv.move fun j hj => ?_, hvH⟩
+    refine ⟨v, UsizeAt.move hv fun j hj => ?_, hvH⟩
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hkm _ (vals_mine h hC (i := 24 * i + 8 + j) (by omega))
 
@@ -166,7 +166,7 @@ theorem countedPreM (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : 
   obtain ⟨hR, h16, hret⟩ := frame_callee h hC hSr hrsp hk0 hrt
   obtain ⟨hvals, hvH⟩ := vals_kept h hC hkm
   obtain ⟨hE, hEp⟩ := entryRegs_ok h
-  have h3 : vs.toList.length = 3 := Vector.length_toList _
+  have h3 : vs.toList.length = 3 := Vector.length_toList
   have hNpos : ∀ x ∈ formBlocks t0 ++ formBlocks tc, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2 ∧ 0 < x.2 :=
     fun x hx => ⟨(hN x hx).1, (hN x hx).2, by
       rcases List.mem_append.mp hx with hx | hx <;> exact Tables.formBlocks_pos hx⟩
@@ -176,8 +176,7 @@ theorem countedPreM (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : 
     simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl <;> simp only <;> omega
   have hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1 := by
-    simp only [ws, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-      List.pairwise_nil, and_true]
+    simp [ws]
     omega
   obtain ⟨hmapG, hno, -, -⟩ := callee_env hC hSr hrsp hrt hk0 hws hwp hNpos (Kept.refl _) hNp
   have hD := disj_mix hC hSr hrsp hrt hk0 hws hwp hNpos (Kept.refl _) hNp hE hEp
@@ -204,8 +203,8 @@ theorem countedPreM (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : 
     · exact ⟨(hN x (List.mem_append_right _ hx)).1, (hN x (List.mem_append_right _ hx)).2.1,
         (hN x (List.mem_append_right _ hx)).2.2.1⟩
   · refine disjoint_perm hD (List.perm_iff_count.mpr fun a => ?_)
-    simp only [h3, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append,
-      List.count_cons, List.count_append]
+    simp only [h3, Nat.reduceMul, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append,
+      List.nil_append, List.count_cons, List.count_append]
     omega
   · obtain ⟨r, hr, hin⟩ := ha
     simp only [h3, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -240,11 +239,11 @@ theorem addr_moved (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {d1 : M
     exact hkm _ (blks_mine h (List.mem_append_left _ hx) hi)
   refine ⟨h.2.2.1.move hs hag, ?_⟩
   obtain ⟨v, hv, hvH⟩ := h.2.2.2.2.1 0 (by omega)
-  refine ⟨v, hv.move fun i hi => ?_, hvH⟩
+  refine ⟨v, UsizeAt.move hv fun i hi => ?_, hvH⟩
   have := hs (8 + i) (by omega)
   simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add] at this ⊢
-  rw [show 32 + (24 + (8 + i)) = 32 + (32 + i) by omega] at this
-  simpa using this
+  rw [show 32 + 32 + i = 32 + 24 + (8 + i) by omega, show 24 * 0 + 8 + i = 8 + i by omega]
+  exact this
 
 /-- **What a `counted` reads from the frame** after a leaf from a `Std` cut that knows or wrote the closure's words
 and the address's copy (`envW`, `addrW`): the closure's three words, and the address's form at the frame's 56. -/
@@ -353,10 +352,14 @@ theorem a_counted (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack S
         s.blocks (rB oc fc vs0) = GShape.blocks (rK vs0) { s with forms := s.forms.take 1 } ++
           formBlocks ((s.forms.drop 1).headD none) := fun s hat => by
     obtain ⟨hat0, hl, hts, hbs⟩ := GAt.split (rk := rK vs0) (ops := [(oc, fc)]) hat
+    have h1 : (rK vs0).fs.length = 1 := rfl
+    rw [h1] at hat0 hl hts hbs
     obtain ⟨t, ht⟩ := List.length_eq_one_iff.mp hl
-    have := hts 0 (by simp) (by simp [ht])
-    simp only [ht] at this hbs ⊢
-    exact ⟨hat0, this, by simpa using hbs⟩
+    have := hts 0 (by simp) (by rw [ht]; simp)
+    have e : (s.forms.drop 1).headD none = t := by rw [ht]; rfl
+    simp only [ht, List.getElem_cons_zero, List.flatMap_cons, List.flatMap_nil, List.append_nil] at this hbs
+    rw [e]
+    exact ⟨hat0, this, hbs⟩
   refine held_call (rk := rK vs0) (r' := rA o fc vs0 fA vs) (ws := [(o, 24)]) (padF := fun _ => [])
     (σs := []) (res := []) (resM := [])
     (Pc := fun σ s => CountedClosurePre rt (countedClosureStack Sr H) H σ (frB 208 m0 + BitVec.ofNat 64 32)
@@ -373,9 +376,9 @@ theorem a_counted (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack S
     obtain ⟨t0, tc, hsf⟩ : ∃ t0 tc, s.forms = [t0, tc] := by
       match hm' : s.forms, hfl with
       | [t0, tc], _ => exact ⟨t0, tc, rfl⟩
-    have h0 := hat.2.2.2.2 0 (by decide) (by rw [hsf]; decide)
-    have h1 := hat.2.2.2.2 1 (by decide) (by rw [hsf]; decide)
-    simp only [hsf, List.getElem_cons_zero, List.getElem_cons_succ] at h0 h1
+    have h0 := hat.2.2.2.2 0 (by simp) (by rw [hsf]; simp)
+    have h1 := hat.2.2.2.2 1 (by simp) (by rw [hsf]; simp)
+    simp only [hsf, List.singleton_append, List.getElem_cons_zero, List.getElem_cons_succ] at h0 h1
     simp only [hsf, List.headD_cons, List.drop_succ_cons, List.drop_zero]
     have hblk : formBlocks t0 ++ formBlocks tc = s.forms.flatMap formBlocks := by simp [hsf]
     have hsub : (formBlocks t0 ++ formBlocks tc).Sublist ([] ++ s.blocks (rB oc fc vs0)) := by
@@ -388,9 +391,9 @@ theorem a_counted (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack S
     have hc0 : FormAt st1.data.dmem (off (frB 208 m0 + BitVec.ofNat 64 32) (24 * 0)) (constant eGen) t0 := by
       rw [show off (frB 208 m0 + BitVec.ofNat 64 32) (24 * 0) = off (frB 208 m0) 32 by simp [off]]
       exact h0.1
-    obtain ⟨v0, hv0, hv0H⟩ := h0.2 (by decide) 0 (by omega)
+    obtain ⟨v0, hv0, hv0H⟩ := h0.2 (by simp [r0]) 0 (by omega)
     obtain ⟨vc, hvc, hvcH⟩ := h1.2 hoz 0 (by omega)
-    refine countedPreM h hC hSr hrsp1 hk0 hrt hkm hdf ho ho' hoc hoc' hooc hrdi1 hrsi1 hrdx1 henv
+    refine countedPreM h hC hSc hrsp1 hk0 hrt hkm hdf ho ho' hoc hoc' hooc hrdi1 hrsi1 hrdx1 henv
       ⟨rfl, fun i hi hi' => ?_⟩ (fun i hi => ?_) h1.1 (fun i hi => ⟨vc, ?_, by omega⟩) hN hNp
       (fun x hx => hperm.mem_iff.mpr (List.mem_append_right _ hx))
     · match i, hi with
@@ -403,10 +406,11 @@ theorem a_counted (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack S
       exact hvc
   · -- the records the call keeps, and what it leaves
     obtain ⟨hat0, -, hbs⟩ := hsplit s hat
-    refine ⟨{ s with forms := s.forms.take 1 }, formBlocks ((s.forms.drop 1).headD none), [], hat0, ?_,
-      Arith.blkIn_mono hbl fun x hx => nomatch hx, fun σ d2 hq => ?_⟩
+    refine ⟨{ s with forms := s.forms.take 1 }, formBlocks ((s.forms.drop 1).headD none), [], hat0, ?_, ?_,
+      fun σ d2 hq => ?_⟩
     · rw [hbs]
       simpa using List.perm_append_comm
+    · exact Arith.blkIn_mono hbl fun x hx => nomatch hx
     obtain ⟨σ', sh, hpost, hrow, hsw, hH, -, hno, hdf2⟩ := hq
     refine ⟨σ', sh.blocks, _, hpost, fun a ha => ?_, fun a ha hg => ?_,
       ⟨_, _, [], hsw, by simp, by simp⟩, fun b hb i hi => ?_, hdf2, fun _ hk => ?_⟩
@@ -419,7 +423,7 @@ theorem a_counted (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack S
     · exact ((hH b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim)
     · rw [hrdi1] at hrow
       obtain ⟨h1, h2⟩ := hk.pushVec (o := o) hrow (fun h => absurd h hoz')
-      exact ⟨_, h1, by simpa using h2⟩
+      exact ⟨_, h1, by simpa [rA] using h2⟩
 end
 
 end

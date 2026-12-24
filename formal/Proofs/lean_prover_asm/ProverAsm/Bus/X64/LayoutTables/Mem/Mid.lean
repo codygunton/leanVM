@@ -132,8 +132,8 @@ theorem b3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB3 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hks : ([Sym.var 3].map fun s => (s.eval (b3.envAt k g st.data)).toNat) = [(reg m0 .rdx).toNat] := by
-    show [(g 3).toNat] = _
-    rw [hA.fixed.regs .rdx]
+    show [(g Reg64.rdx.idx).toNat] = _
+    rw [hA.fixed.regs .rdx]; rfl
   have := a_inline (A := b3) (B := x3) (pad0 := []) h hS (by decide) (p := 6) (by decide) rfl rfl hA
     (mk_blkIn (bl := [(51, 8), (52, 544)]) rfl (by decide) (by decide) fun x hx => hx) hm hpc
     b3_edge b3_within (by decide) (by decide +kernel) b3_writes (by decide) (o := 80) (rk := 6) (rl := 7) (n := 1)

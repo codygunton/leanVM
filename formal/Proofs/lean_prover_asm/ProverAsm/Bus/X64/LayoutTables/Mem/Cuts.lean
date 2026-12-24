@@ -58,6 +58,9 @@ def entry : Cut2 := Cut2.entry 208 [(4, 24)] labs labW 12 [1, 2, 3, 4, 5]
 def pushW : List Write :=
   [⟨0, 208, 8, .var 16⟩, ⟨0, 200, 8, .var 15⟩, ⟨0, 192, 8, .var 14⟩, ⟨0, 184, 8, .var 12⟩, ⟨0, 176, 8, .var 1⟩]
 
+/-- The callee-saved registers the code never writes: RBP and R13. -/
+def keptR : List (Reg64 × Sym) := [(.rbp, .var 7), (.r13, .var 13)]
+
 /-- The label regions of every cut after the entry. -/
 def labsAt : List (Label × Nat) := [(gotLabel "malloc", 2), (lcpi, 3), (genLabel, 4), (oneLabel, 5)]
 
@@ -71,7 +74,7 @@ def mk (pc ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (bl : Li
   i := pc
   ret := ret
   rs := rs0 ++ bl
-  regs := (.rsp, .ptr 0 8) :: regs
+  regs := (.rsp, .ptr 0 8) :: keptR ++ regs
   words := pushW ++ labW ++ words
   dirty := (0, 0, 208) :: bl.zipIdx.map fun (q, j) => (6 + j, 0, q.2)
   born := bl.zipIdx.map fun (_, j) => 6 + j
@@ -93,40 +96,40 @@ def envW : List Write := [⟨0, 8, 8, .ptr 0 32⟩, ⟨0, 16, 8, .var 2⟩, ⟨0
 
 /-! ## `constant(SEP_MEM)`, `col(count, 1)` and the push row -/
 
-/-- After `malloc(544)`, its result RAX (ghost 50); `handle_alloc_error` returns to 91. -/
-def m1 : Cut2 := mk 12 91 (kR ++ [(.r15, .var 2), (.rax, .var 50)]) []
+/-- After `malloc(544)`, its result RAX (ghost 50); `handle_alloc_error` returns to 82. -/
+def m1 : Cut2 := mk 12 82 (kR ++ [(.r15, .var 2), (.rax, .var 50)]) []
 
 /-- The constant's leaf (region 6). -/
 def b1 : Cut2 := mk 14 0 (kR ++ [(.r15, .var 2), (.rax, .ptr 6 0)]) [] [(50, 544)] lcpiAligned
 
-/-- After the leaf: `constant(SEP_MEM)` at the frame's 32 (a record), the address copied; `col` returns to 33. -/
-def x1 : Cut2 := mk 27 33 (kR ++ [(.r15, .var 2)]) addrW
+/-- After the leaf: `constant(SEP_MEM)` at the frame's 32 (a record), the address copied; `col` returns to 32. -/
+def x1 : Cut2 := mk 27 32 (kR ++ [(.r15, .var 2)]) addrW
 
-/-- After `col(count, 1)` into the frame's 128; the first `counted` returns to 43. -/
-def c1 : Cut2 := mk 33 43 (kR ++ [(.r15, .var 2)]) addrW
+/-- After `col(count, 1)` into the frame's 128; the first `counted` returns to 40. -/
+def c1 : Cut2 := mk 32 40 (kR ++ [(.r15, .var 2)]) addrW
 
 /-! ## `col(count, 0)` and the pull row -/
 
-/-- After the first `counted` into the frame's 104; `malloc(8)` returns to 46. -/
-def c2 : Cut2 := mk 43 46 (kR ++ [(.r15, .var 2)]) (addrW ++ envW)
+/-- After the first `counted` into the frame's 104; `malloc(8)` returns to 42. -/
+def c2 : Cut2 := mk 40 42 (kR ++ [(.r15, .var 2)]) (addrW ++ envW)
 
-/-- After `malloc(8)`, its result RAX (ghost 51); `handle_alloc_error` returns to 98. -/
-def m2 : Cut2 := mk 46 98 (kR ++ [(.rax, .var 51)]) (addrW ++ envW)
+/-- After `malloc(8)`, its result RAX (ghost 51); `handle_alloc_error` returns to 87. -/
+def m2 : Cut2 := mk 42 87 (kR ++ [(.rax, .var 51)]) (addrW ++ envW)
 
-/-- The key's buffer (region 6); `malloc(544)` returns to 52. -/
-def b2 : Cut2 := mk 48 52 (kR ++ [(.rax, .ptr 6 0)]) (addrW ++ envW) [(51, 8)]
+/-- The key's buffer (region 6); `malloc(544)` returns to 48. -/
+def b2 : Cut2 := mk 44 48 (kR ++ [(.rax, .ptr 6 0)]) (addrW ++ envW) [(51, 8)]
 
 /-- After `malloc(544)`, its result RAX (ghost 52), the key `[count]` in region 6; `handle_alloc_error` returns
-to 105. -/
-def m3 : Cut2 := mk 52 105 (kR ++ [(.r15, .ptr 6 0), (.rax, .var 52)]) (addrW ++ envW ++ [⟨6, 0, 8, .var 3⟩])
+to 92. -/
+def m3 : Cut2 := mk 48 92 (kR ++ [(.r15, .ptr 6 0), (.rax, .var 52)]) (addrW ++ envW ++ [⟨6, 0, 8, .var 3⟩])
   [(51, 8)]
 
 /-- The leaf (region 7). -/
-def b3 : Cut2 := mk 54 0 (kR ++ [(.r15, .ptr 6 0), (.rax, .ptr 7 0)]) (addrW ++ envW ++ [⟨6, 0, 8, .var 3⟩])
+def b3 : Cut2 := mk 50 0 (kR ++ [(.r15, .ptr 6 0), (.rax, .ptr 7 0)]) (addrW ++ envW ++ [⟨6, 0, 8, .var 3⟩])
   [(51, 8), (52, 544)]
 
-/-- After the leaf: `col(count, 0)` at the frame's 80 (a record); the second `counted` returns to 70. -/
-def x3 : Cut2 := mk 65 70 kR (addrW ++ envW)
+/-- After the leaf: `col(count, 0)` at the frame's 80 (a record); the second `counted` returns to 65. -/
+def x3 : Cut2 := mk 61 65 kR (addrW ++ envW)
 
 /-! ## `pair`, the drop and the return -/
 
@@ -136,21 +139,21 @@ def mkT (pc ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 
   i := pc
   ret := ret
   rs := [(17, 216)]
-  regs := (.rsp, .ptr 0 8) :: regs
+  regs := (.rsp, .ptr 0 8) :: keptR ++ regs
   words := pushW ++ words
   dirty := [(0, 0, 208)]
 
-/-- After the second `counted` into the frame's 152; `pair` returns to 76. -/
-def c3 : Cut2 := mkT 70 76 [(.rbx, .var 5)] addrW
+/-- After the second `counted` into the frame's 152; `pair` returns to 69. -/
+def c3 : Cut2 := mkT 65 69 [(.rbx, .var 5)] addrW
 
-/-- After `pair`; `drop_glue::<[Form]>` returns to 80. -/
-def c4 : Cut2 := mkT 76 80 [] addrW
+/-- After `pair`; `drop_glue::<[Form]>` returns to 72. -/
+def c4 : Cut2 := mkT 69 72 [] addrW
 
 /-- After `drop_glue::<[Form]>`: the return. -/
-def c5 : Cut2 := mkT 80 0 [] []
+def c5 : Cut2 := mkT 72 0 [] []
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [12, 14, 27, 33, 43, 46, 48, 52, 54, 65, 70, 76, 80]
+def cuts : List Nat := [12, 14, 27, 32, 40, 42, 44, 48, 50, 61, 65, 69, 72]
 
 end
 

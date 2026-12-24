@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Mem.Entry
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Malloc
 public import ProverAsm.Bus.X64.LayoutTables.Recs.New
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
 
 /-!
 # `Flushes::memory`: the steps every cut shares
@@ -173,7 +174,7 @@ theorem a_const (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 
     refine ⟨0, ?_, le_refl _⟩
     rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hu
-  have hF2 := hF.addForm (o := o) (by rw [constNode_blocks]; exact hp) hform (fun _ => hht)
+  have hF2 := hF.addForm (o := o) (by rw [constNode_blocks bl v]; exact hp) hform (fun _ => hht)
   obtain ⟨hdf, hP, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF2
   obtain ⟨-, -, -, σ1, s1, -, -, hnb1, -⟩ := hA.p
   exact held_edge hBl hBal hA hnb1 (blkIn_mono hbl fun x hx => List.mem_append_left _ hx) hm hpc hok hcv

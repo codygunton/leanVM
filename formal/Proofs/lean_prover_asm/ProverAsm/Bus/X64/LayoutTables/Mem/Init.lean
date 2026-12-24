@@ -48,7 +48,7 @@ theorem addr_load (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hC : Ct
   have hb : (c.envAt k g st.data).regions[1]? = some (reg m0 .rsi, 24) := by
     show (c.regions g)[1]? = _
     rw [region_get hc (by decide)]
-    show some (g 4, 24) = _
+    show some (g Reg64.rsi.idx, 24) = _
     rw [hA.fixed.regs .rsi]
   have hmem : (reg m0 .rsi, 24) ∈ regs0 m0 := List.mem_cons_self ..
   have hmine : ∀ i < 8, Mine [] σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 (o + i)) := fun i hi =>
@@ -125,7 +125,7 @@ theorem b1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
       (fun st' => ∃ g', AtM k S σ0 m0 x1 (Held rt σ0 m0 208 (AddrG m0) rX1 []) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB1 ⟨trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨_, ?_⟩, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨gOf addrLoads (b1.envAt k g st.data), ?_⟩, trivial⟩
   have hld : ∀ o, o + 8 ≤ 24 → (b1.envAt k g st.data).load 1 o 8 = word m0.dmem (off (reg m0 .rsi) o) :=
     fun o ho => addr_load h hC hA (by decide) (by decide +kernel) ho
   exact a_const (A := b1) (B := x1) (pad0 := []) h hS (by decide) (p := 6) (by decide) rfl rfl hA
@@ -150,7 +150,7 @@ theorem x1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 208 ≤ 
   have hrsi : (reg st1.data .rsi).toNat = (reg m0 .rdx).toNat := by
     rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]
     show (g 3).toNat = _
-    rw [hA.fixed.regs .rdx]
+    exact congrArg BitVec.toNat (hA.fixed.regs .rdx)
   have hrdx : (reg st1.data .rdx).toNat = 1 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     rfl
