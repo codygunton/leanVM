@@ -52,8 +52,7 @@ def tableVtLabelsF : List Label :=
 
 /-- `ProverAsm.Witness.Commit`'s labels, but for what `layout_of` reads of the image (see the module's
 docstring). -/
-instance (priority := high) labelsF : Kraken.Labels where
-  label? l := some <|
+@[irreducible] def labF (l : Label) : Int64 :=
     if l ∈ imgTabs.map (·.1) then Int64.ofNat (0x400000 + 0x100 * (imgTabs.map (·.1)).idxOf l)
     else if l ∈ tableVtLabelsF then Int64.ofNat (0x490000 + 0x40 * tableVtLabelsF.idxOf l)
     else if l = oneLabel then 0x480000
@@ -61,6 +60,10 @@ instance (priority := high) labelsF : Kraken.Labels where
     else if l = keccakHeadLabel then 0x481000
     else if l = jumpColumnsLabel then 0x482000
     else (ProverAsm.Witness.Commit.labels.label? l).getD 0
+
+/-- The labels: `labF`, irreducible so that elaboration never evaluates it (the kernel's checks do). -/
+instance (priority := high) labelsF : Kraken.Labels where
+  label? l := some (labF l)
 
 theorem gotAddr_F : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
   decide +kernel
@@ -166,11 +169,11 @@ theorem layOkL : LayOk (entsL.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
 theorem entsL_len : ∀ e ∈ entsL, e.2.2.length = e.2.1 := by decide +kernel
 
-/-- The memory. -/
-def dmL : DataMem := storeAll {} entsL
+/-- The memory; irreducible so that elaboration never evaluates it (`holdIn` states what it holds). -/
+@[irreducible] def dmL : DataMem := storeAll {} entsL
 
-theorem holdIn {e : Ent} (he : e ∈ entsL) : HoldsAt dmL e.1 e.2.2 :=
-  holdsAt_storeAll entsL {} entsL_len layOkL e he
+theorem holdIn {e : Ent} (he : e ∈ entsL) : HoldsAt dmL e.1 e.2.2 := by
+  unfold dmL; exact holdsAt_storeAll entsL {} entsL_len layOkL e he
 
 theorem holdL (i : Nat) (h : i < entsLit.length) : HoldsAt dmL entsLit[i].1 entsLit[i].2.2 :=
   holdIn (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem h)))
@@ -287,24 +290,25 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
       rw [ha]
       have hn : (BitVec.ofNat 64 A).toNat = A := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
       refine ⟨⟨by unfold NoWrap; simp only [List.length_singleton]; rw [hn]; omega,
-        by show BytesAt dmL _ _; simpa using hh⟩, ⟨by unfold NoWrap; rw [hn]; omega, ?_⟩, fun r hr ↦ ?_, fun _ _ h ↦ h⟩
+        by show BytesAt dmL _ _; simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact fun i hi => hh i hi⟩, ⟨by unfold NoWrap; rw [hn]; omega, ?_⟩, fun r hr ↦ ?_, fun _ _ h ↦ h⟩
       · unfold Apart; rw [hn, rsp_sL]
         have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
         rw [this]; omega
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl <;> (unfold Apart; rw [hn]; simp only [e1, e2]; omega)
     rcases hc with rfl | rfl
-    · exact hb oneLabel _ 0x480000 addr_one (by decide) (by decide) (holdL 5 (by decide))
-    · exact hb genLabel _ 0x480020 addr_gen (by decide) (by decide) (holdL 6 (by decide))
+    · exact hb oneLabel (ProverAsm.Model.Layout.Verifier.eNew 1 0 0) 0x480000 addr_one (by decide) (by decide) (holdL 5 (by decide))
+    · exact hb genLabel ProverAsm.Model.Layout.Verifier.eGen 0x480020 addr_gen (by decide) (by decide) (holdL 6 (by decide))
   · exact refTableL addr_kh (by decide) (by decide) (by decide) (holdL 7 (by decide)) (by decide +kernel)
   · exact refTableL addr_jc (by decide) (by decide) (by decide) (holdL 8 (by decide)) (by decide +kernel)
   · -- a vtable's `count_columns` slot: `0`, every function's label
     obtain ⟨hj, ha, hc⟩ := tableVt_ok v hv
     rw [ha, hc]
-    refine ⟨wordAt_z (vtHold _ hj) tableCountColumns 8 (by decide) rfl, ?_⟩
+    have hw : WordAt dmL (BitVec.ofNat 64 (0x490000 + 0x40 * tableVtLabelsF.idxOf v.vtable) +
+        BitVec.ofNat 64 tableCountColumns) 8 0 := wordAt_z (vtHold _ hj) tableCountColumns 8 (by decide) rfl
+    refine ⟨by rw [Int64.toBitVec_zero, BitVec.toNat_zero]; exact hw, ?_⟩
     unfold NoWrap
-    rw [BitVec.toNat_ofNat]
-    have := Nat.mod_le (0x490000 + 0x40 * tableVtLabelsF.idxOf v.vtable) (2 ^ 64)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show tableCountColumns = 32 from rfl]
     omega
   · -- a vtable: data memory, off the stack, none of the runtime's
     obtain ⟨hj, ha, h56⟩ := vtSizes_ok v hv
@@ -340,7 +344,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
         fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ _ h ↦ h, gotSlotsL,
-      by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_, ?_, ?_, ?_⟩
+      gotApart_at gotAddr_F (by decide) (by decide) (Or.inl (by decide))⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_, ?_, ?_, ?_⟩
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in)

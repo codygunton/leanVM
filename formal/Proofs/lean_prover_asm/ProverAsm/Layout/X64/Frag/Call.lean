@@ -38,8 +38,9 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 
 /-- The facts at `cL`: both lengths powers of two; ghost 21 the program's length's `log2`, 23 the length, 18 to
 20 the regions' bases as at the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning
-only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out
-fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs` (`LayoutIn`); the hole
+only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out,
+distinct, not empty and fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs`, which its
+drop frees (`LayoutIn`); the hole
 left alone since `m0`; the direction flag clear. -/
 def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
@@ -50,7 +51,7 @@ def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → 
     g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧ HoleKept m0 d ∧ d.df = false ∧
     ∃ σ' bs, RtAt rt σ' d.dmem ∧ KeepsLive σ0 σ' ∧
       (∀ p, σ'.own p → σ0.own p ∨ Unm m0 p ∨ InRange (proveLayoutOfLoc.layout m0) 208 p) ∧
-      (∀ b ∈ bs, Fresh S σ0 σ' m0 d b.1 b.2) ∧
+      bs.Nodup ∧ (∀ b ∈ bs, 0 < b.2 ∧ Fresh S σ0 σ' m0 d b.1 b.2) ∧
       LayoutIn d.dmem (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0)
 
 end
@@ -222,7 +223,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin, hhk2, hdf2⟩ := hq
+  obtain ⟨σ', bs, hpost, -, hkl, ⟨hnd, hfresh, hin⟩, hhk2, hdf2⟩ := hq
   -- the walk wrote only frame bytes, mapped at the start: the hole as at the start
   have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hsame fun a ha => by
     obtain ⟨i, hi, rfl⟩ := hF.inFrag_off (hfr a ha)
@@ -251,15 +252,15 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
     refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
-      fun p hp => ?_, fun b hb => ?_, hin⟩
+      fun p hp => ?_, hnd, fun b hb => ?_, hin⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]
     · rcases hpost.2.2.2.2.1 p hp with ho | hu | hg
       · exact .inl ho
       · exact .inr (.inl (unm_of_kept hk1 hu))
       · exact .inr (.inr hg)
-    · obtain ⟨⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
-      refine ⟨⟨hmb, hnw, fun i hi => ⟨?_, (hby i hi).2.1, fun hs => ?_⟩⟩, hlv, hnlv⟩
+    · obtain ⟨hpos, ⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
+      refine ⟨hpos, ⟨hmb, hnw, fun i hi => ⟨?_, (hby i hi).2.1, fun hs => ?_⟩⟩, hlv, hnlv⟩
       · rcases (hby i hi).1 with h1 | h1 | h1
         · exact .inl h1
         · exact .inr (.inl (unm_of_kept hk1 h1))
