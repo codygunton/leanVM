@@ -7,17 +7,25 @@ public import ProverAsm.Runtime.Bytes
 # The pool's counter across a dispatch's claims (untrusted)
 
 `drain` alternates two kinds of step: it adds to the pool's counter (`lock xaddq`, a change of the counter's 8
-bytes alone that keeps mapped memory mapped), then runs a claim, which returns. `Round` is one such pair.
+bytes alone that keeps mapped memory mapped, modulo `2 ^ 64`), then runs a claim, which returns. `Round` is one
+such pair.
 
 Under `CounterSep`'s separation the counter's bytes survive each returning claim (`ctr_kept`, from `ClaimPost`,
 `UpToBlocks` and `Confined` alone) and stay off the runtime's changeable memory across the increment
 (`notRtMem_of_kept`) and the claim's `RtStep` (`ctr_offRtMem_step`). By induction over any number of rounds,
 none included (`ctr_rounds`): the counter's VALUE after `k` rounds is its value at `drain`'s entry plus the
-increments, it stays off the runtime's changeable memory, and so it stays mapped (`mapped_of_notRtMem`).
+increments modulo `2 ^ 64`, it stays off the runtime's changeable memory, and so it stays mapped
+(`mapped_of_notRtMem`). The sum never wraps (`fetch_bound`, `fetch_bound_room`): over every fetch of the counter,
+the overshooting ones (a thread's last, at or past the task count) included, under `CounterRoom`.
+
+The job's heap stays off the counter (`heap_rounds`): an increment keeps the heap (`heap_of_ctr`), and a claim
+whose heap gains only blocks that were not live or were old scratch lines (`HeapGain`, the per-claim `HeapOld`;
+CONDITIONAL: lane B's `JobSpecInOr` does not give it) adds only blocks of the runtime's changeable memory, which
+holds no byte of the counter (`heap_off_step`).
 
 What the increments keep: the job's invariant and the readiness of every claim the dispatch can make
-(`CounterSep.inv`, `CounterSep.ready`, `CounterSep.allReady`), the job's heap in a memory meeting the
-invariant (`CounterSep.heap`), and what each claim writes (`CounterSep.eff`). `rounds_carry` carries any
+(`CounterSep.inv`, `CounterSep.ready`, `CounterSep.allReady`), the job's heap where it is off the counter
+(`heap_of_ctr`), and what each claim writes (`CounterSep.eff`). `rounds_carry` carries any
 property the increments keep through the rounds, given that each claim carries it: the claims' own part is
 `drain`'s sequential argument, not this module's, so the carried property is a CONDITIONAL result.
 -/
@@ -32,7 +40,7 @@ open NativeRustcX64 ProverAsm.Runtime
 theorem inRange_ofNat {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
     InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
-  rw [toNat_add_ofNat_sub a (by omega)]
+  rw [toNat_add_ofNat_sub a (Nat.lt_of_lt_of_le hi hn)]
   exact hi
 
 /-- A byte off the runtime's changeable memory is mapped. -/
@@ -90,6 +98,11 @@ theorem ctr_offRtMem_step [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat �
     cases hk
   · exact hR (hst.2.2.1 i hi q h)
 
+/-- An 8-byte word is below `2 ^ 64`. -/
+theorem wordOf8_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := by
+  have h := wordOf_lt_pow d a 8
+  rwa [show (256 : Nat) ^ 8 = 2 ^ 64 from rfl] at h
+
 /-- **One round of `drain`** with the counter's 8 bytes at `a`: from `e`, the increment by `δ` to `x` (a change
 of the counter alone that keeps mapped memory mapped), then claim `c` from `x` returning at `e'`, with the
 runtime from `σ` and `lines` to `σ'` and `lines'`; the counter is off the claim's scratch stack. -/
@@ -98,14 +111,14 @@ structure Round [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec
     (c : Claim) (σ σ' : RtState) (lines lines' : Nat → BitVec 64 × Nat) (e x e' : MachineData) : Prop where
   kept : Kept e.dmem x.dmem
   inc : SameOutside e.dmem x.dmem (InRange a 8)
-  add : wordOf x.dmem a 8 = wordOf e.dmem a 8 + δ
+  add : wordOf x.dmem a 8 = (wordOf e.dmem a 8 + δ) % 2 ^ 64
   post : ClaimPost S eff Same σ σ' T lines lines' c x e'
   step : RtStep rt T tbs off σ lines σ' lines' x e'
   scr : ∀ q, InRange a 8 q → ¬ scratch x S q
 
 /-- **The counter across alternating increments and returning claims**: after `k` rounds (none included),
 each with a claim the dispatch can make, the counter holds its value at `drain`'s entry plus the `k`
-increments, and stays off the runtime's changeable memory (so mapped, `mapped_of_notRtMem`), given it is
+increments modulo `2 ^ 64` (no wrap: `fetch_bound_room`), and stays off the runtime's changeable memory (so mapped, `mapped_of_notRtMem`), given it is
 off that memory at the entry and outside every such claim's footprint and the renaming's blocks and
 pointer words. -/
 theorem ctr_rounds [Kraken.Labels] {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {off : Nat}
@@ -118,9 +131,10 @@ theorem ctr_rounds [Kraken.Labels] {rt : Runtime} {S T n : Nat} {tbs : Nat → B
       (∀ i < k, ClaimOf T n (cs i) ∧ Round rt S T tbs off eff Same a (δ i) (cs i) (σs i) (σs (i + 1))
         (ls i) (ls (i + 1)) (es i) (xs i) (es (i + 1))) →
       (∀ q, InRange a 8 q → ¬ RtMem (σs 0) T (ls 0) (es 0).dmem q) →
-      wordOf (es k).dmem a 8 = wordOf (es 0).dmem a 8 + ((List.range k).map δ).sum ∧
+      wordOf (es k).dmem a 8 = (wordOf (es 0).dmem a 8 + ((List.range k).map δ).sum) % 2 ^ 64 ∧
         ∀ q, InRange a 8 q → ¬ RtMem (σs k) T (ls k) (es k).dmem q
-  | 0, _, _, _, _, _, _, _, hR => ⟨by simp, hR⟩
+  | 0, _, _, _, _, _, _, _, hR => ⟨by
+      rw [List.range_zero, List.map_nil, List.sum_nil, Nat.add_zero, Nat.mod_eq_of_lt (wordOf8_lt _ _)], hR⟩
   | k + 1, cs, δ, es, xs, σs, ls, h, hR => by
     obtain ⟨ihv, ihR⟩ := ctr_rounds hU hC hsep k cs δ es xs σs ls (fun i hi ↦ h i (by omega)) hR
     obtain ⟨hcl, r⟩ := h k (by omega)
@@ -129,8 +143,8 @@ theorem ctr_rounds [Kraken.Labels] {rt : Runtime} {S T n : Nat} {tbs : Nat → B
     have hk : ∀ q, InRange a 8 q → (es (k + 1)).dmem.get? q = (xs k).dmem.get? q := fun q hq ↦
       ctr_kept hU hC r.post ((hsep q hq).1 _ hcl) (hsep q hq).2.1 (hsep q hq).2.2 (r.scr q hq) (hRx q hq)
     refine ⟨?_, fun q hq ↦ ctr_offRtMem_step (hRx q hq) ?_ r.step⟩
-    · rw [wordOf_congr fun i hi ↦ hk _ (inRange_ofNat hi (by decide)), r.add, ihv, List.range_succ,
-        List.map_append, List.sum_append]
+    · rw [wordOf_congr fun i hi ↦ hk _ (inRange_ofNat hi (by decide)), r.add, ihv, Nat.mod_add_mod,
+        List.range_succ, List.map_append, List.sum_append]
       simp [Nat.add_assoc]
     · rw [hk q hq]
       exact isSome_of_notRtMem (hRx q hq)
@@ -150,6 +164,130 @@ theorem rounds_carry {a : BitVec 64} {I : MachineData → Prop}
       (fun i hi ↦ hclaim i (by omega)) h0
     have hx : I (xs k) := hinc _ _ ihk (hr k (by omega)).1 (hr k (by omega)).2
     refine ⟨hclaim k (by omega) hx, fun i hi ↦ ?_⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · exact ihx i hi
+    · exact hx
+
+/-- The number of the first `k` fetches that overshoot (`ov`). -/
+def ovCount (ov : Nat → Bool) (k : Nat) : Nat := ((List.range k).filter fun i ↦ ov i).length
+
+theorem ovCount_succ (ov : Nat → Bool) (k : Nat) :
+    ovCount ov (k + 1) = ovCount ov k + if ov k then 1 else 0 := by
+  unfold ovCount
+  rw [List.range_succ, List.filter_append, List.length_append]
+  cases ov k <;> simp
+
+/-- **The counter never wraps**: fetches `i < k` add `δ i ≤ M` modulo `N` (`2 ^ 64` for `lock xaddq`) to the
+counter's value `v i`, from `c`; a fetch that does not overshoot (`ov i = false`) starts below the task count `n`;
+at most `R` overshoot. Then each value is `c` plus the fetches so far, exactly, and at most `max c (n - 1 + M)`
+plus `M` per overshoot, when that bound with `R` overshoots is below `N`. The fetches are every `lock xaddq` on the counter in the
+order x86-TSO gives them, the overshooting ones (a thread's last fetch, at or past `n`) included. -/
+theorem fetch_bound {N M n c R : Nat} (hroom : max c (n - 1 + M) + R * M < N) :
+    ∀ (k : Nat) (v δ : Nat → Nat) (ov : Nat → Bool), v 0 = c →
+      (∀ i < k, δ i ≤ M ∧ v (i + 1) = (v i + δ i) % N ∧ (ov i = false → v i < n)) →
+      ovCount ov k ≤ R →
+      v k = c + ((List.range k).map δ).sum ∧ v k ≤ max c (n - 1 + M) + ovCount ov k * M
+  | 0, v, _, _, h0, _, _ => ⟨by simp [h0], by
+    rw [h0]
+    simp only [ovCount, List.range_zero, List.filter_nil, List.length_nil, Nat.zero_mul, Nat.add_zero]
+    exact Nat.le_max_left _ _⟩
+  | k + 1, v, δ, ov, h0, h, hR => by
+    have hc := ovCount_succ ov k
+    obtain ⟨ihv, ihb⟩ := fetch_bound hroom k v δ ov h0 (fun i hi ↦ h i (by omega)) (by
+      split at hc <;> omega)
+    obtain ⟨hδ, hv, hn⟩ := h k (by omega)
+    have hRM : ovCount ov (k + 1) * M ≤ R * M := Nat.mul_le_mul_right _ hR
+    have hle : v k + δ k ≤ max c (n - 1 + M) + ovCount ov (k + 1) * M := by
+      cases e : ov k
+      · have := hn e
+        rw [hc, e]
+        simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
+        have : n - 1 + M ≤ max c (n - 1 + M) := Nat.le_max_right _ _
+        omega
+      · rw [hc, e]
+        simp only [↓reduceIte, Nat.add_mul, Nat.one_mul]
+        omega
+    have hlt : v k + δ k < N := by omega
+    rw [hv, Nat.mod_eq_of_lt hlt]
+    refine ⟨?_, hle⟩
+    rw [ihv, List.range_succ, List.map_append, List.sum_append]
+    simp [Nat.add_assoc]
+
+/-- `fetch_bound` under `CounterRoom` with at most `T` overshooting fetches (one per thread that drains). -/
+theorem fetch_bound_room {T n c : Nat} (hroom : CounterRoom T n c) {k : Nat} {v δ : Nat → Nat}
+    {ov : Nat → Bool} (h0 : v 0 = c)
+    (h : ∀ i < k, δ i ≤ claimBatchMax ∧ v (i + 1) = (v i + δ i) % 2 ^ 64 ∧ (ov i = false → v i < n))
+    (hR : ovCount ov k ≤ T) :
+    v k = c + ((List.range k).map δ).sum ∧ v k < 2 ^ 64 := by
+  obtain ⟨hcn, hb⟩ := hroom
+  -- keep the `2 ^ 64` literal away from `omega`
+  generalize hN : (2 : Nat) ^ 64 = N at hb h ⊢
+  have hTM : T * claimBatchMax + claimBatchMax = (T + 1) * claimBatchMax := by
+    rw [Nat.add_mul, Nat.one_mul]
+  have hroom' : max c (n - 1 + claimBatchMax) + T * claimBatchMax < N := by
+    have : max c (n - 1 + claimBatchMax) ≤ n + claimBatchMax := by
+      rcases Nat.le_total c (n - 1 + claimBatchMax) with h | h
+      · rw [Nat.max_eq_right h]; omega
+      · rw [Nat.max_eq_left h]; omega
+    omega
+  obtain ⟨hv, hle⟩ := fetch_bound hroom' k v δ ov h0 h hR
+  have : ovCount ov k * claimBatchMax ≤ T * claimBatchMax := Nat.mul_le_mul_right _ hR
+  exact ⟨hv, by omega⟩
+
+/-- **An increment keeps the job's heap** where the heap is off the counter: `H` reads only `J` and its own
+blocks (`HeapReads`), neither holding a byte of the counter. -/
+theorem heap_of_ctr {J ctr : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {d d' : DataMem}
+    (hH : HeapReads J H) (hJ : ∀ q, ctr q → ¬ J q) (hb : ∀ b ∈ H d, ∀ q, ctr q → ¬ InRange b.1 b.2 q)
+    (hs : SameOutside d d' ctr) : H d = H d' :=
+  hH d d' fun p hp ↦ (hs p fun hc ↦ hp.elim (hJ p hc) fun ⟨b, hb', hin⟩ ↦ hb b hb' p hc hin).symm
+
+/-- **A claim's heap gains only blocks that were not live or were old scratch lines**, from `x` to `x'` with
+the runtime at `σ` and the lines `lines` at `x`: the per-claim `HeapOld` without its last clause. -/
+def HeapGain (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (x x' : MachineData) : Prop :=
+  ∀ b ∈ H x'.dmem, b ∈ H x.dmem ∨ b ∉ σ.live ∨ ∃ j < T, b = lineBlock (lines j)
+
+/-- **A claim keeps the job's heap off a byte range off the runtime's changeable memory**: each block the
+heap gains (`HeapGain`) was not live, so the runtime's changeable memory (`RtStep`'s last clause, the block live
+after the claim by `JobHeap`), or an old scratch line, so that memory too. -/
+theorem heap_off_step [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {x x' : MachineData}
+    {H : DataMem → List (BitVec 64 × Nat)} {ctr : BitVec 64 → Prop}
+    (hR : ∀ q, ctr q → ¬ RtMem σ T lines x.dmem q) (hst : RtStep rt T tbs off σ lines σ' lines' x x')
+    (hJH : JobHeap σ' T tbs off lines' H x'.dmem) (hg : HeapGain H σ T lines x x')
+    (hprev : ∀ b ∈ H x.dmem, ∀ q, ctr q → ¬ InRange b.1 b.2 q) :
+    ∀ b ∈ H x'.dmem, ∀ q, ctr q → ¬ InRange b.1 b.2 q := by
+  intro b hb q hq hin
+  rcases hg b hb with h | h | ⟨j, hj, rfl⟩
+  · exact hprev b h q hq hin
+  · exact hR q hq (hst.2.2.2.2.2 b (hJH b hb).1 h q hin)
+  · exact hR q hq (.inr (.inr ⟨j, hj, hin⟩))
+
+/-- **The job's heap stays off the counter across the rounds**, none included: the increment keeps the heap
+(`heap_of_ctr`) and the claim adds only blocks off the counter (`heap_off_step`), given each claim's
+`HeapGain` (CONDITIONAL) and `JobHeap` at its return, the counter off the job's bytes and off the runtime's
+changeable memory at each claim's entry (`ctr_rounds`, `notRtMem_of_kept`), and the heap off the counter at
+`drain`'s entry (`CounterSep`). -/
+theorem heap_rounds [Kraken.Labels] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {a : BitVec 64}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (hH : HeapReads J H)
+    (hJ : ∀ q, InRange a 8 q → ¬ J q) :
+    ∀ (k : Nat) (cs : Nat → Claim) (δ : Nat → Nat) (es xs : Nat → MachineData) (σs : Nat → RtState)
+      (ls : Nat → Nat → BitVec 64 × Nat),
+      (∀ i < k, Round rt S T tbs off eff Same a (δ i) (cs i) (σs i) (σs (i + 1)) (ls i) (ls (i + 1))
+          (es i) (xs i) (es (i + 1)) ∧
+        JobHeap (σs (i + 1)) T tbs off (ls (i + 1)) H (es (i + 1)).dmem ∧
+        HeapGain H (σs i) T (ls i) (xs i) (es (i + 1)) ∧
+        ∀ q, InRange a 8 q → ¬ RtMem (σs i) T (ls i) (xs i).dmem q) →
+      (∀ b ∈ H (es 0).dmem, ∀ q, InRange a 8 q → ¬ InRange b.1 b.2 q) →
+      (∀ b ∈ H (es k).dmem, ∀ q, InRange a 8 q → ¬ InRange b.1 b.2 q) ∧
+        ∀ i < k, H (xs i).dmem = H (es i).dmem
+  | 0, _, _, _, _, _, _, _, h0 => ⟨h0, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+  | k + 1, cs, δ, es, xs, σs, ls, h, h0 => by
+    obtain ⟨ihk, ihx⟩ := heap_rounds hH hJ k cs δ es xs σs ls (fun i hi ↦ h i (by omega)) h0
+    obtain ⟨r, hJH, hg, hR⟩ := h k (by omega)
+    have hx : H (xs k).dmem = H (es k).dmem := (heap_of_ctr hH hJ ihk r.inc).symm
+    refine ⟨heap_off_step hR r.step hJH hg (hx ▸ ihk), fun i hi ↦ ?_⟩
     rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
     · exact ihx i hi
     · exact hx
@@ -191,14 +329,11 @@ theorem CounterSep.allReady {job : Job} (h : CounterSep T job.tasks cell σ line
     (hr : AllReady T job c Ready d) : AllReady T job c Ready d' :=
   fun k hk' hc ↦ h.ready hk hs hk' (hr k hk' hc)
 
-/-- **An increment keeps the job's heap** in a memory meeting the invariant: `H` reads only `J` and its own
-blocks (`HeapReads`), and in such a memory neither holds a byte of the counter. With `rounds_carry` this holds
-at every increment at which the invariant does, not only at `drain`'s entry. -/
-theorem CounterSep.heap (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) (hH : HeapReads J H)
-    {d d' : DataMem} (hi : Inv d)
-    (hs : SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)) : H d = H d' :=
-  hH d d' fun p hp ↦ (hs p fun hc ↦ hp.elim (h.1 p hc).1
-    fun ⟨b, hb, hin⟩ ↦ (h.1 p hc).2.2.2.1 d hi b hb hin).symm
+/-- The counter's separation from the job's bytes and its heap at `drain`'s entry, as `heap_rounds` takes it. -/
+theorem CounterSep.heap (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) :
+    (∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q → ¬ J q) ∧
+      ∀ b ∈ H m.dmem, ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q → ¬ InRange b.1 b.2 q :=
+  ⟨fun q hq ↦ (h.1 q hq).1, fun b hb q hq ↦ (h.1 q hq).2.2.2.1 b hb⟩
 
 /-- **An increment keeps what a claim the dispatch can make writes**: its writes depend only on its
 footprint, which holds no byte of the counter. -/

@@ -325,14 +325,14 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (fun c c' _ q hq _ ↦ hq)
     (fun q hq ↦ ⟨e.best, hal, hq, fun i hi ↦ inRange_add (by decide) hi⟩)
     (grindEff_commute _ _).upTo m
-    ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, ?_, fun _ _ ↦ trivial⟩
+    ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, ?_, ?_, fun _ _ ↦ trivial⟩
   · rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
       wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]
   · -- `CounterSep` for the grind job (512 claims): the counter is off the job's bytes, the runtime's
     -- changeable memory and `WORKER_ID` (the dispatch's facts); its footprint `best` and reads are the
     -- job's bytes; no block is renamed; its heap is empty in every memory; its invariant reads only the
     -- job's bytes; its readiness is `True`
-    refine ⟨fun p hp ↦ ⟨(hctr p hp).1, (hctr p hp).2.1, (hctr p hp).2.2, fun _ _ b hb ↦ absurd hb List.not_mem_nil,
+    refine ⟨fun p hp ↦ ⟨(hctr p hp).1, (hctr p hp).2.1, (hctr p hp).2.2, fun b hb ↦ absurd hb List.not_mem_nil,
       fun _ _ ↦ ⟨fun hw ↦ (hctr p hp).1 (hbJ _ hw), (hctr p hp).1⟩, fun _ h ↦ h, fun h ↦ h⟩,
       fun d d' hk hs ↦ ⟨fun hi ↦ grindInv_of_agree hi hk fun r hr i hi' ↦ hs _ fun hc ↦
         (hctr _ hc).1 ⟨r, ?_, ?_⟩, fun _ _ _ ↦ trivial⟩⟩
@@ -343,6 +343,10 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     · show (r.1 + BitVec.ofNat 64 i - r.1).toNat < r.2
       rw [BitVec.add_sub_cancel_left, BitVec.toNat_ofNat]
       exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi'
+  · -- `CounterRoom` for 512 tasks from `0`: `T < 2 ^ 32` (`TopologyAt`)
+    obtain ⟨_, _, _, _, _, _, _, hT⟩ := hpre.2.2.1
+    have h1 : (T + 1) * claimBatchMax ≤ 2 ^ 32 * 4096 := Nat.mul_le_mul_right 4096 hT
+    exact ⟨Nat.zero_le _, Nat.lt_of_le_of_lt (Nat.add_le_add_left h1 512) (by decide)⟩
 
 end
 
