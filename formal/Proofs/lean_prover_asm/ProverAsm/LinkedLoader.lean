@@ -8,7 +8,7 @@ public import Bridge.ProverAsm.StatementX64.BinaryX64
 `loaderBounds_slot`: `LoaderBounds` requires the loader slot of EVERY loader-bound symbol, `abort`
 included, so an image without one fails it rather than passing vacuously. The negative case: an image
 without `abort`'s slot (here the empty file, which `x64LoaderSlot` cannot parse) does not meet
-`LoaderBounds`. `placed_of_mem_X`: each section of `X` is placed on the extension host, from its
+`LoaderBounds`. `flatSecsOk_sorted`: accepted sections are pairwise apart. `placed_of_mem_X`: each section of `X` is placed on the extension host, from its
 address. `pltJmp_of_instance`: on the host of a `LinkedRuntimeInstance`, the stub `pltStubSec` that it
 places at `x64PltStub` (Kraken's `jmpq *_Unwind_Resume@GOTPCREL(%rip)`) jumps through the slot: from the
 stub's label, with the slot holding `_Unwind_Resume`'s address, the machine reaches it in the same state
@@ -44,6 +44,29 @@ theorem loaderBounds_slot {elfBytes : ByteArray} {bias : Nat} {loaded : Label �
     (x64LoaderSlot elfBytes l).isSome := by
   obtain ⟨-, s, hs, -⟩ := h.2 l hl
   simp [hs]
+
+/-- **Accepted sections are pairwise apart**: `flatSecsOk` checks each sorted section against the next; by
+transitivity every earlier section ends before every later one starts. On the linked host this gives the
+apartness of any two checked sections (GOT slots, statics, relocated tables, code) and of the further
+sections `X`, with no runtime premise. -/
+theorem flatSecsOk_sorted {I C : Type} (l : Sizes) :
+    ∀ (secs : List (FlatSec I C)) (k : Nat), flatSecsOk l secs k = true →
+      ∀ (i j : Nat) (hij : i < j) (hj : j < secs.length),
+        secs[i].vaddr + secs[i].byteLen ≤ secs[j].vaddr
+  | [], _, _, _, _, _, hj => by simp at hj
+  | [_], _, _, i, j, hij, hj => by simp at hj; omega
+  | s₁ :: s₂ :: rest, k, h, i, j, hij, hj => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨-, h12⟩, hrest⟩ := h
+    have ih := flatSecsOk_sorted l (s₂ :: rest) _ hrest
+    match i, j with
+    | 0, 1 => simpa using h12
+    | 0, j + 2 =>
+      have := ih 0 (j + 1) (by omega) (by simpa using hj)
+      simp only [List.getElem_cons_succ, List.getElem_cons_zero] at this ⊢
+      omega
+    | i + 1, j + 1 =>
+      simpa using ih i j (by omega) (by simpa using hj)
 
 /-- **A section of `X` is placed** on the extension host: its directives from some `k`, each label the
 first of its name, `k` at the section's address. -/
