@@ -244,7 +244,7 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
 A linked ELF's checked code calls functions it does not contain (the C library, the loader's
 `__tls_get_addr`, std's panic and stop functions). `X` is a list of further sections, the code and data
 at those addresses: none of it is checked against `elfBytes`. With `X = []` these are `rawSections`,
-`flatProg`, `flatLayout` and `structuralOk` (the untrusted lemma `structuralOkExt_nil`, owed). -/
+`flatProg`, `flatLayout` and `structuralOk` (`structuralOkExt_nil`). -/
 
 /-- `rawSections` with the further sections `X`. -/
 def X64ElfLayout.rawSectionsExt (spec : X64ElfSpec) (lay : X64ElfLayout)
@@ -271,9 +271,10 @@ def X64ElfLayout.flatLayoutExt (spec : X64ElfSpec) (lay : X64ElfLayout)
     instrSize_pos := fun _ => by omega
     alignSize := fun i => max 1 (tree.get i) }
 
-/-- `structuralOk` over the checked sections and `X` together: the section lengths, the `NatTree` bound,
-no section overlapping or wrapping (so `X` redefines no checked byte), and every label of the union
-distinct (so `X` redefines no checked label). -/
+/-- `structuralOk` over the checked sections and `X` together: the section lengths, each section of `X` with
+one size per directive (so it shifts no later section's sizes in the `NatTree`, and the per-directive
+addresses of the checked code are determined), the `NatTree` bound, no section overlapping or wrapping (so `X`
+redefines no checked byte), and every label of the union distinct (so `X` redefines no checked label). -/
 def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
     (X : List (FlatSec Instr ConstExpr)) : Bool :=
   let secs := lay.sortedSectionsExt spec X
@@ -284,9 +285,102 @@ def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
   decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
   decide (lay.relroAddrs.length = spec.relroSecs.length) &&
   decide (lay.dataAddrs.length = spec.dataSecs.length) &&
+  X.all (fun s => s.dirSizes.length == s.prog.length) &&
   decide ((flattenDirSizes secs).length ≤ 1048576) &&
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
+
+/-- `insertByVaddr` adds exactly its section. -/
+theorem insertByVaddr_mem {Instr Const : Type} (s : FlatSec Instr Const) :
+    ∀ (l : List (FlatSec Instr Const)) (x : FlatSec Instr Const), x ∈ insertByVaddr s l ↔ x = s ∨ x ∈ l
+  | [], x => by simp [insertByVaddr]
+  | y :: ys, x => by
+    unfold insertByVaddr
+    split
+    · simp
+    · simp only [List.mem_cons, insertByVaddr_mem s ys x]
+      tauto
+
+/-- `sortByVaddr` keeps exactly its sections. -/
+theorem sortByVaddr_mem {Instr Const : Type} :
+    ∀ (l : List (FlatSec Instr Const)) (x : FlatSec Instr Const), x ∈ sortByVaddr l ↔ x ∈ l
+  | [], _ => by simp [sortByVaddr]
+  | s :: ss, x => by simp [sortByVaddr, insertByVaddr_mem, sortByVaddr_mem ss x]
+
+/-- `instrSizeList` gives one size per directive. -/
+theorem instrSizeList_length : ∀ (prog : Program) (szs : List Nat),
+    (instrSizeList prog szs).length = prog.length
+  | [], _ => rfl
+  | d :: ds, s :: ss => by
+    unfold instrSizeList
+    split <;> simp [instrSizeList_length]
+  | _ :: ds, [] => by simp [instrSizeList, instrSizeList_length]
+
+/-- Every checked section has one size per directive: a code function's (`instrSizeList`), a table's, a GOT
+slot's, a relocated table's and a static's. -/
+theorem X64ElfLayout.rawSections_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayout) :
+    ∀ s ∈ lay.rawSections spec, s.dirSizes.length = s.prog.length := by
+  intro s hs
+  simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
+  rcases hs with ⟨⟨⟨_, _⟩, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ |
+      ⟨⟨_, _⟩, -, rfl⟩ <;>
+    simp [x64CodeFlatSec, x64RodataFlatSec, x64GotFlatSec, x64RelroFlatSec, instrSizeList_length]
+
+/-- **Acceptance gives one size per directive** in each section of `X` (`structuralOkExt`'s check), so no
+transfer lemma takes it as a hypothesis. -/
+theorem X64ElfLayout.structuralOkExt_dirSizes {spec : X64ElfSpec} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} (h : lay.structuralOkExt spec X = true) :
+    ∀ s ∈ X, s.dirSizes.length = s.prog.length := by
+  simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
+  exact h.1.1.1.2
+
+/-- **With no further section, `structuralOkExt` is `structuralOk`** (the length check on `X` is vacuous). -/
+theorem X64ElfLayout.structuralOkExt_nil (spec : X64ElfSpec) (lay : X64ElfLayout) :
+    lay.structuralOkExt spec [] = lay.structuralOk spec := by
+  simp [X64ElfLayout.structuralOkExt, X64ElfLayout.structuralOk, X64ElfLayout.sortedSectionsExt,
+    X64ElfLayout.rawSectionsExt, X64ElfLayout.flatLayoutExt, X64ElfLayout.flatLayout,
+    X64ElfLayout.flatProgExt, X64ElfLayout.flatProg, X64ElfLayout.sortedSections]
+
+/-- Under `structuralOkExt`, every section of the union, checked or of `X`, has one size per directive. -/
+theorem X64ElfLayout.sortedSectionsExt_dirSizes {spec : X64ElfSpec} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} (h : lay.structuralOkExt spec X = true) :
+    ∀ s ∈ lay.sortedSectionsExt spec X, s.dirSizes.length = s.prog.length := by
+  intro s hs
+  have hs' : s ∈ lay.rawSectionsExt spec X := (sortByVaddr_mem _ s).mp hs
+  rcases List.mem_append.mp hs' with hc | hx
+  · exact lay.rawSections_dirSizes spec s hc
+  · exact X64ElfLayout.structuralOkExt_dirSizes h s hx
+
+/-- **Labels, alignments and gap fillers shift no section's sizes**: when every section has one size per
+directive, the size of directive `i` of section `t` sits at that directive's own index in the flattened
+program (`flatOffsetOf secs t + i`): a label or an alignment takes its own entry, and each gap filler the
+one entry `flattenDirSizes` inserts for it. -/
+theorem flattenDirSizes_getElem? {Instr Const : Type} :
+    ∀ (secs : List (FlatSec Instr Const)), (∀ s ∈ secs, s.dirSizes.length = s.prog.length) →
+    ∀ (t i : Nat) (sec : FlatSec Instr Const), secs[t]? = some sec → i < sec.prog.length →
+      (flattenDirSizes secs)[flatOffsetOf secs t + i]? = sec.dirSizes[i]?
+  | [], _, _, _, _, ht, _ => by simp at ht
+  | [s], _, t, i, sec, ht, _ => by
+    cases t with
+    | zero => simp_all [flattenDirSizes, flatOffsetOf]
+    | succ t => simp at ht
+  | s₁ :: s₂ :: rest, h, t, i, sec, ht, hi => by
+    have h₁ := h s₁ (by simp)
+    cases t with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at ht
+      subst ht
+      simp only [flattenDirSizes, flatOffsetOf, Nat.zero_add]
+      rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_left (by omega)]
+    | succ t =>
+      have ih := flattenDirSizes_getElem? (s₂ :: rest) (fun s hs => h s (List.mem_cons_of_mem _ hs)) t i
+        sec (by simpa using ht) hi
+      have hlen : (s₁.dirSizes ++ [1]).length = s₁.prog.length + 1 := by simp [h₁]
+      simp only [flattenDirSizes, flatOffsetOf]
+      rw [List.getElem?_append_right (by rw [hlen]; omega), hlen,
+        show s₁.prog.length + 1 + flatOffsetOf (s₂ :: rest) t + i - (s₁.prog.length + 1) =
+          flatOffsetOf (s₂ :: rest) t + i by omega]
+      exact ih
 
 /-- The alignment of every function's entry: rustc's assembly aligns each function's section to it,
 and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive inside a function that

@@ -36,6 +36,42 @@ SECTION = re.compile(r'^\t\.section \.text\.(\S+),"ax",@progbits$')
 PRINTED_JUMP = re.compile(r"^\t(j[a-z]+) (?!\*)")
 
 
+class ExtentError(Exception):
+    """A function's text in the assembly is malformed: no label, no `.Lfunc_end` before the next symbol, or a cut
+    label not defined exactly once inside it."""
+
+
+def function_starts(lines: list[str]) -> dict[str, int]:
+    """Each global label of the assembly (a line `sym:` at column 0, not local): its line index."""
+    return {l[:-1]: i for i, l in enumerate(lines) if l.endswith(":") and not l.startswith((".", "\t", " "))}
+
+
+def function_extent(lines: list[str], starts: dict[str, int], sym: str, cut: str | None = None) -> tuple[int, int]:
+    """The lines `[i, end)` of `sym`'s text: from its label to its `.Lfunc_end<n>:` (excluded), which must come before
+    any other global label; with a cut label, to the line after that label, which must be defined exactly once in
+    that extent. Fails closed (`ExtentError`) on a missing label, a missing terminator, or a cut label defined zero
+    times or more than once in the function (a definition outside it does not count)."""
+    if sym not in starts:
+        raise ExtentError(f"{sym}: no label in the assembly")
+    i = starts[sym]
+    end = None
+    for j in range(i + 1, len(lines)):
+        s = lines[j]
+        if s.strip().startswith(".Lfunc_end"):
+            end = j
+            break
+        if s.endswith(":") and not s.startswith((".", "\t", " ")):
+            raise ExtentError(f"{sym}: no .Lfunc_end before the next symbol {s[:-1]}")
+    if end is None:
+        raise ExtentError(f"{sym}: no .Lfunc_end after its label")
+    if cut is None:
+        return i, end
+    at = [j for j in range(i, end) if lines[j].strip() == f"{cut}:"]
+    if len(at) != 1:
+        raise ExtentError(f"{sym}: the cut label {cut} is defined {len(at)} times in the function, not once")
+    return i, at[0] + 1  # the tail dropped is exactly the lines after the label
+
+
 def rustc_jumps(objdump: str, obj: str) -> dict[str, list[bool]]:
     """Per function symbol, whether each of its direct jumps in `obj` is long (`e9`, `0f 8x`), in order."""
     dis = subprocess.run([objdump, "-d", obj], capture_output=True, text=True, check=True).stdout
@@ -98,16 +134,13 @@ def main() -> None:
     ingested = [r[0] for r in rows if r[3] == "1"]
     cuts = {r[0]: r[4] for r in rows if r[3] == "1" and len(r) > 4}
     lines = open(asm, encoding="utf-8").read().split("\n")
-    start = {l[:-1]: i for i, l in enumerate(lines) if l.endswith(":") and not l.startswith((".", "\t", " "))}
+    start = function_starts(lines)
     chunks = []
     for sym in ingested:
-        i = start[sym]
-        end = next(j for j in range(i, len(lines)) if lines[j].strip().startswith(".Lfunc_end"))
-        if sym in cuts:
-            at = [j for j in range(i, end) if lines[j].strip() == f"{cuts[sym]}:"]
-            if len(at) != 1:
-                sys.exit(f"{sym}: the cut label {cuts[sym]} is defined {len(at)} times in rustc's text, not once")
-            end = at[0] + 1  # the tail dropped is exactly the lines after the label
+        try:
+            i, end = function_extent(lines, start, sym, cuts.get(sym))
+        except ExtentError as e:
+            sys.exit(str(e))
         body = []
         for l in lines[i:end]:
             s = l.strip()
