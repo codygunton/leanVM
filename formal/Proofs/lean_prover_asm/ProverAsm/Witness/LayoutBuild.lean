@@ -939,7 +939,7 @@ def sBL : MachineData :=
     dmem := dmB }
 
 /-- **`block_lanes_into`'s preconditions hold**: depth `12`, the slot `None`, no stack. -/
-theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by
+theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 none sBL := by
   refine ⟨rtPreB sBL 0 rfl ⟨Nat.zero_le _, by decide, ?_⟩ (gotOffStackB sBL 0 (by decide) (by decide)),
     by decide, rfl, by decide, by decide, by decide, usizeAt_of h_slot (by decide),
     mapped_append (mapped_of h_slot 8 (by decide)) (mapped_of h_slot2 16 (by decide)), mapped_of h_res 24 (by decide),

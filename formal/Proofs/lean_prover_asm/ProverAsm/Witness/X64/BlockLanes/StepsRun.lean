@@ -57,14 +57,14 @@ theorem bl_run (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     (hround : BlRoundSpec k) (hslice : BlSliceSpec k) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
-        BlockLanesIntoPost x.rt x.S x.σ0 x.depth x.m0 st.data) ∨ AtStop st)
+        BlockLanesIntoPost x.rt x.S x.σ0 x.depth none x.m0 st.data) ∨ AtStop st)
       ⟨x.m0, Host.addrOf k⟩ := by
   -- from the frees to the return
   have tail : ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k x.m0 48 x.Out NoH c618 (P618 x) g st →
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
-          BlockLanesIntoPost x.rt x.S x.σ0 x.depth x.m0 st.data) ∨ AtStop st) st :=
+          BlockLanesIntoPost x.rt x.S x.σ0 x.depth none x.m0 st.data) ∨ AtStop st) st :=
     fun hA ↦ (c618_step hp hx hfs hA).bind fun _ ⟨_, hA1⟩ ↦
       (c624_step hp hx hfs hA1).bind fun _ ⟨_, hA2⟩ ↦
         (c626_exit hp hx hA2).mono fun _ h ↦ .inl h

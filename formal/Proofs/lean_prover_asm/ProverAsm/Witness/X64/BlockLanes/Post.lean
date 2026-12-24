@@ -90,7 +90,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
       (fun p ↦ scratch x.m0 x.S p ∨ x.σ0.own p ∨ Unm x.m0 p ∨ InRange x.res 24 p))
     (hcap : WordAt m'.dmem x.res 8 x.len) (hptr : WordAt m'.dmem (off x.res 8) 8 buf.toNat)
     (hlen : WordAt m'.dmem (off x.res 16) 8 x.len) (hseg : SegDone x buf x.q m'.dmem) :
-    BlockLanesIntoPost x.rt x.S x.σ0 x.depth x.m0 m' := by
+    BlockLanesIntoPost x.rt x.S x.σ0 x.depth none x.m0 m' := by
   obtain ⟨σ', ⟨hinv, hla, hgot⟩, -, hlive, hown, hborn⟩ := hrt
   have hq := hx.q_pos
   have hn : 0 < 8 * x.len := by unfold Ctx.len; omega
@@ -104,12 +104,13 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
     hlive, hdf,
     ⟨x.len, usizeAt_of_wordAt hcap, usizeAt_of_wordAt hptr, by
       rw [hlenW]; exact usizeAt_of_wordAt hlen, hlenW.le, hlen63, hbuf0, hal⟩,
-    usizeAt_of_wordAt hcap, ⟨⟨hbM, hbW, fun i hi ↦ ?_⟩, hmem, fun h0 ↦ ?_⟩, ?_⟩
+    usizeAt_of_wordAt hcap, ⟨⟨hbM, hbW, fun i hi ↦ ?_⟩, hmem, fun h0 ↦ ?_⟩, ?_,
+    fun _ h ↦ Option.noConfusion h⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl h)
     · exact .inl h
     · exact .inr (.inr (.inr h))
-    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inl (.inl h)))
   · rcases hown p hp with h | h
     · exact .inl h
     · exact .inr (.inl h)

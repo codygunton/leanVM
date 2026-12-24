@@ -272,19 +272,32 @@ def blockLanesIntoLabel : Label := "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7
 /-- The words `block_lanes_into` returns: `STATE_LANES · (ROUNDS / depth) · BLOCK`. -/
 def blockLanesWords (depth : Nat) : Nat := 25 * (24 / depth) * 512
 
-/-- `block_lanes_into(depth, &[], None)`'s entry state, as the pinned tier specializes it (the inputs constant-folded
+/-- The bytes of `block_lanes_into`'s slot: none, or the `2560000` bytes (`ROUNDS + 1` rounds of `BLOCK_LEN`
+words) of the one-block extent from `base`. -/
+def slotRegions : Option (BitVec 64) → List (BitVec 64 × Nat)
+  | none => []
+  | some base => [(base, 2560000)]
+
+/-- `block_lanes_into(depth, &[], slot)`'s entry state, as the pinned tier specializes it (the inputs constant-folded
 to none). It has two call sites: `write_committed`'s padding block (`block_lanes`, slot `None`, assembly line
 102124, in the build fragment, the slot at `1344(%rsp)`, in `prove_execution`'s frame) and `Witness::padding`
-(`Some(slot)`, line 41637); this contract states the first. With `S` bytes of stack: RSP `8` modulo `16`, the direction
+(`Some(slot)`, line 41637, in `Witness::from_committed`). With `S` bytes of stack: RSP `8` modulo `16`, the direction
 flag clear; the runtime at `σ`; the result's 24 bytes at RDI; `depth` in RSI, dividing `24`; the slot's
-`Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`), `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
+`Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`): `None` its tag word `0`, `Some`
+its tag word `1`, its base `base` at `8` and its stride `12800` at `16` (`Extent::slot` of a one-block extent), the
+`2560000` bytes from `base` mapped (`slotRegions`); its constants, `linear`'s and the round constants at their
 labels (`TablesAt`: off the stack and not wrapping, as `ι` reads `RC[r - 1]` across the rounds while the stack is
 written), none of the runtime's. -/
-def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
-    Prop :=
+def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
+    (slot : Option (BitVec 64)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
-    depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 24)] ∧
+    depth ∣ 24 ∧
+    (match slot with
+      | none => UsizeAt m.dmem (reg m .rdx) 0
+      | some base => UsizeAt m.dmem (reg m .rdx) 1 ∧ UsizeAt m.dmem (off (reg m .rdx) 8) base.toNat ∧
+          UsizeAt m.dmem (off (reg m .rdx) 16) 12800 ∧ Mapped m.dmem base 2560000) ∧
+    Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Regions σ m S ([(reg m .rdi, 24), (reg m .rdx, 24)] ++ slotRegions slot) ∧
     TablesAt m S (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
       ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
@@ -293,25 +306,30 @@ def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (d
       ∀ i < r.2, ¬ σ.own (off r.1 i)
 
 /-- `block_lanes_into`'s return: at the result a `Vec<u64>` of `blockLanesWords depth` words in a fresh heap
-block, word `i` the model's padding block's committed lanes (`blockLanesInto` of no inputs, no slot: slot `s` of
-instance `j` at `512 s + j`); memory changed only in the result and the runtime's; the result's block the only new
-live one (`σ'.live = (ptr, 8 cap) :: σ.live`: on the path to `retq`, assembly line 44108, the function allocates
-the result (`malloc`, line 43480) and two 102400-byte buffers (`calloc`, lines 43493 and 43500), which it frees
-before it returns (`free`, lines 44091 and 44093); its callees, the `block` closure and `linear`, call no allocator);
-the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's). -/
-def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
-    Prop :=
-  let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
-    σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
+block, word `i` the model's padding block's committed lanes (`blockLanesInto` of no inputs: slot `s` of instance
+`j` at `512 s + j`, the same with or without a slot); with a slot `base`, its `320000` words the model's one-block
+extent's (`blockLanesInto`'s `ext` at the slot `⟨0, 12800⟩`, relative to `base`); memory changed only in the
+result, the slot's bytes and the runtime's; the result's block the only new live one (`σ'.live = (ptr, 8 cap) ::
+σ.live`: on the path to `retq`, assembly line 44108, the function allocates the result (`malloc`, line 43480) and
+two 102400-byte buffers (`calloc`, lines 43493 and 43500), which it frees before it returns (`free`, lines 44091
+and 44093); its callees, the `block` closure, `linear` and `memcpy`, call no allocator); the runtime given nothing
+(`NoGift`: the result's 24 bytes and the slot's are the caller's). -/
+def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
+    (slot : Option (BitVec 64)) (m m' : MachineData) : Prop :=
+  let r := ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] (slot.map fun _ ↦ ⟨0, 12800⟩)
+    ⟨fun _ ↦ 0, fun _ ↦ 0⟩
+  ∃ σ' ptr cap, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions (slotRegions slot) p) m m' ∧
+    NoGift σ σ' m ∧ σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap) ∧
-    ∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (col i).toNat
+    (∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (r.col i).toNat) ∧
+    ∀ base, slot = some base →
+      ∀ i < 320000, ProverAsm.Runtime.WordAt m'.dmem (off base (8 * i)) 8 (r.ext i).toNat
 
-/-- **`block_lanes_into`'s contract.** -/
+/-- **`block_lanes_into`'s contract**, with either slot. -/
 def BlockLanesIntoSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ depth, SpecOrStop (Kraken.label! blockLanesIntoLabel) (BlockLanesIntoPre rt S σ depth)
-    (BlockLanesIntoPost rt S σ depth)
+  ∀ σ depth slot, SpecOrStop (Kraken.label! blockLanesIntoLabel) (BlockLanesIntoPre rt S σ depth slot)
+    (BlockLanesIntoPost rt S σ depth slot)
 
 /-! ## `g_powers`' trampoline -/
 

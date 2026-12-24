@@ -422,7 +422,7 @@ variable [Kraken.Labels]
 /-- **The entry's facts** from `BlockLanesIntoPre` (with the round constants among the tables), for
 a callee's stack `S'` of at least `linear`'s and the `lanes` closure's. -/
 theorem ok_of_pre {rt : Runtime} {S S' : Nat} {σ : RtState} {depth : Nat} {m : MachineData}
-    (h : BlockLanesIntoPre rt S σ depth m) (hS : S' + 1400 ≤ S)
+    (h : BlockLanesIntoPre rt S σ depth none m) (hS : S' + 1400 ≤ S)
     (hl : ProverAsm.Statement.Keccak.linearStack ≤ S') (hc : 744 ≤ S') :
     Ok ⟨m, rt, S, S', σ, depth⟩ := by
   obtain ⟨hpre, hal, hdf, hrsi, hd0, hdv, hslot, hslotM, hresM, hreg, htab, -, hown⟩ := h

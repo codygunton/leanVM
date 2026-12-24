@@ -183,7 +183,7 @@ theorem c626_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (hA : At2 k x.m0 48 x.Out NoH c626 (P626 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf x.m0 ∧
       rspOf st'.data = rspOf x.m0 + 8#64 ∧
-      BlockLanesIntoPost x.rt x.S x.σ0 x.depth x.m0 st'.data) st := by
+      BlockLanesIntoPost x.rt x.S x.σ0 x.depth none x.m0 st'.data) st := by
   obtain ⟨hbuf, h27, hrt, hseg⟩ := hA.p
   have hB := hbuf.1.1
   have h21 := hB.2.2.2.2.2.2

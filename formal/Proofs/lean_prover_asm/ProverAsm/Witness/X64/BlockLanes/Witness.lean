@@ -14,7 +14,7 @@ bytes, the slot (`None`, its tag word `0`), the tables and the round constants, 
 owns nothing (`σ1`) and `depth = 1`.
 
 `blockLanesIntoPre_sat`: the precondition holds with a stack that leaves the callees the `S'` bytes
-`blockLanesInto_spec` asks for, so that theorem's hypotheses hold together.
+`blockLanesInto_none_spec` asks for, so that theorem's hypotheses hold together.
 -/
 
 @[expose] public section
@@ -195,7 +195,7 @@ theorem zeros24 {a : Nat} (h : (BitVec.ofNat 64 a, List.replicate 24 (0 : UInt8)
 
 /-- **`block_lanes_into`'s precondition holds** at `mB` with a stack of `n ≤ stackBytes` bytes. -/
 theorem blockLanesIntoPreB {n : Nat} (hn : n ≤ stackBytes) :
-    BlockLanesIntoPre trivialRuntime n σ1 1 mB := by
+    BlockLanesIntoPre trivialRuntime n σ1 1 none mB := by
   have htab := tablesAtB hn
   have hrc : RcAt mB.dmem := (htab (rcLabel, rcBytes) (by simp [keccakFTables])).1
   have hres : (BitVec.ofNat 64 resA, List.replicate 24 (0 : UInt8)) ∈ segsB := by simp [segsB]
@@ -215,11 +215,11 @@ theorem blockLanesIntoPreB {n : Nat} (hn : n ≤ stackBytes) :
       zeros24 hres hi]
     rfl
 
-/-- **`blockLanesInto_spec`'s hypotheses on the stack hold with its precondition**: with
+/-- **`blockLanesInto_none_spec`'s hypotheses on the stack hold with its precondition**: with
 `S' = linearStack` and `S = S' + 1400`, `BlockLanesIntoPre` holds at `mB`. -/
 theorem blockLanesIntoPre_sat :
     ∃ S S', S' + 1400 ≤ S ∧ linearStack ≤ S' ∧ 744 ≤ S' ∧
-      BlockLanesIntoPre trivialRuntime S σ1 1 mB :=
+      BlockLanesIntoPre trivialRuntime S σ1 1 none mB :=
   ⟨linearStack + 1400, linearStack, le_rfl, le_rfl, by decide,
     blockLanesIntoPreB (by decide)⟩
 
