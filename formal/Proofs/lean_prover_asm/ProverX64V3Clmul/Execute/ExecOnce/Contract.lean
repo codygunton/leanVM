@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverAsm.Model.Segments.Glue
 public import ProverAsm.Model.Segments.SegMachine
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 
 /-!
 # `segments::run`'s contract (x86-64), as `execute_once` calls it
