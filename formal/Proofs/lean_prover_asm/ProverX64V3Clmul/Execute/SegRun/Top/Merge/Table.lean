@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 def cutOf : Nat → Option Cut2
   | 2241 => some cHead | 2259 => some cAllocA | 2275 => some cVecA | 2306 => some cOneA
   | 2317 => some cSteps | 2339 => some cAllocB | 2363 => some cVecB16 | 2413 => some cVecB4
-  | 2430 => some cOneB | 2437 => some cCmp | 2456 => some cBcmp | 2462 => some cSeeds0
+  | 2430 => some cOneB | 2437 => some cCmp | 2456 => some cBcmp | 2462 => some cSeedsIn
   | 2476 => some cScan | 2481 => some cGroup | 2488 => some cBucket | 2499 => some cPage
   | 2502 => some cCell | 2528 => some cHeld0 | 2543 => some cArgsRet | 2551 => some cHeldLoop
   | 2570 => some cOvProbe0 | 2572 => some cOvProbe | 2584 => some cOvCand
@@ -32,6 +32,9 @@ def cutOf : Nat → Option Cut2
   | 2717 => some cDeltaSub | 2722 => some cDeltaNext | 2758 => some cEnsure | 2767 => some cLinks0
   | 4339 => some cFailA | 4332 => some cFailB
   | _ => none
+
+/-- The ranges of `lim` in the base regions (below `13`). -/
+def baseLim (lim : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) := lim.filter (·.1 < 13)
 
 /-- A call's memory results and the ranges it writes, by its return's directive:
 `Prediction::args` (back at `2543`) writes its map at the frame's words `1024` to `1056`. -/
@@ -53,13 +56,12 @@ def records (lv : Option (List Leaf)) (A : Cut2) (p : Nat) : String :=
     let one (s : String) : String := s.replace "\n" " "
     "\n".intercalate (lv.map fun lf =>
       let k := states.idxOf lf.S
-      let lim := Edge.autoLim A lf.S
-      let ext := lim.drop Serial.writable.length
+      let lim := Edge.autoLim lf.S
       match lf.stop with
       | .at i => match cutOf i with
         | some B =>
           let σ := simpσ (Edge.autoσ B lf.S p)
-          s!"EDGE|{k}|at|{i}|{one (reprStr σ)}|{one (reprStr ext)}|||" ++
+          s!"EDGE|{k}|at|{i}|{one (reprStr σ)}|{one (reprStr lim)}|||" ++
             s!"|{edgeOk2 σ A B p lf.S lim}|{(A.dirty ++ lim).all (covered σ [] A B)}"
         | none => s!"EDGE|{k}|stop|{i}|||||||"
       | .call _ i => match cutOf i with
@@ -70,10 +72,10 @@ def records (lv : Option (List Leaf)) (A : Cut2) (p : Nat) : String :=
           let (resM, clim) := callMem i
           let σ := simpσ ((Edge.autoσ B lf.S p).filter fun q =>
             !(res.any (·.2 == q.1)) && !(resM.any (·.2.2 == q.1)))
-          s!"EDGE|{k}|call|{i}|{one (reprStr σ)}|{one (reprStr ext)}|{one (reprStr res)}|" ++
+          s!"EDGE|{k}|call|{i}|{one (reprStr σ)}|{one (reprStr lim)}|{one (reprStr res)}|" ++
             s!"{one (reprStr resM)}|{one (reprStr clim)}|{callOk2 σ res resM A B p lf.S lim clim []}|"
         | none => s!"EDGE|{k}|call?|{i}|||||||"
-      | _ => s!"EDGE|{k}|other|0|||||||")
+      | st => s!"EDGE|{k}|other|0|{one (reprStr st)}||||||")
 
 /-- Each leaf of a walk from `A`: its state's index, its stop, and its edge check with the guessed
 ghosts (regions from `p` new). -/
@@ -87,7 +89,7 @@ def probe (lv : Option (List Leaf)) (A : Cut2) (p : Nat) : String :=
       match lf.stop with
       | .at i => match cutOf i with
         | some B => s!"S{k} at {i}: " ++
-          Edge.diag (Edge.autoσ B lf.S p) A B p lf.S (Edge.autoLim A lf.S)
+          Edge.diag (Edge.autoσ B lf.S p) A B p lf.S (Edge.autoLim lf.S)
         | none => s!"S{k} at {i}: no cut; conds {reprStr lf.conds}"
       | .call l i => match cutOf i with
         | some B =>
@@ -98,7 +100,7 @@ def probe (lv : Option (List Leaf)) (A : Cut2) (p : Nat) : String :=
           let σ := (Edge.autoσ B lf.S p).filter fun q =>
             !(res.any (·.2 == q.1)) && !(resM.any (·.2.2 == q.1))
           s!"S{k} call {l} back {i}: " ++
-            Edge.diagCall σ res resM A B p lf.S (Edge.autoLim A lf.S) clim
+            Edge.diagCall σ res resM A B p lf.S (Edge.autoLim lf.S) clim
         | none => s!"S{k} call {l} back {i}: no cut"
       | .callAt t i => s!"S{k} callAt {reprStr t} back {i}"
       | _ => s!"S{k} other {reprStr lf.stop}")

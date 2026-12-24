@@ -33,14 +33,11 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 
 @[expose] public section
 
-/-- The frame's word at offset `o` (region offset `o + 8`). -/
-def fl (o n : Nat) : Sym := .load 0 (o + 8) n
-
 /-- Output `j`'s region (`584` bytes, ghost `45`), at the frame's word `176`. -/
 def outR : Nat × Nat := (45, 584)
 
-/-- Output `j`'s alias: region `13` at the frame's word `176`. -/
-def outAl : Sym × Nat × Int := (fl 176 8, 13, 0)
+/-- Output `j`'s alias: region `13` at the frame's word `176` (ghost `126`). -/
+def outAl : Sym × Nat × Int := (.var 126, 13, 0)
 
 /-- Output `j`'s words the first half reads (region `13`): the streams' pointer and count, the
 run's `fp`, the overlay's control bytes and mask (ghosts `51` to `55`). -/
@@ -52,21 +49,40 @@ def outW : List Write :=
 (ghosts `65`, `66`, `64`). -/
 def memW : List Write := [⟨3, 8, 8, .var 65⟩, ⟨3, 16, 8, .var 66⟩, ⟨3, 736, 8, .var 64⟩]
 
-/-- The merge cuts' words: output `j`'s and the `Mem`'s. -/
-def mw : List Write := outW ++ memW
+/-- The frame's words of `MergeHead` the first half keeps (ghosts `120` to `138`, at body offsets):
+`16` the outputs' count, `24` their base `ob`, `72` `L`, `80` `L + 1`, `104` the outputs' end,
+`112` the bounds' pointer, `176` output `j`'s address, `224` `nn`, `240` `jw` (`j` at `2241`,
+then `j + 1`), `248`, `256` `dcur`'s pointer, `312` `8 nn`, `424` `L`, `480` `at2.cursors`'
+pointer, `692`, `696`, `700`, `896` (four bytes each), `952`. -/
+def envW (jw : Sym) : List Write :=
+  [⟨0, 24, 8, .var 120⟩, ⟨0, 32, 8, .var 121⟩, ⟨0, 80, 8, .var 122⟩, ⟨0, 88, 8, .var 123⟩,
+    ⟨0, 112, 8, .var 124⟩, ⟨0, 120, 8, .var 125⟩, ⟨0, 184, 8, .var 126⟩, ⟨0, 232, 8, .var 127⟩,
+    ⟨0, 248, 8, jw⟩, ⟨0, 256, 8, .var 129⟩, ⟨0, 264, 8, .var 130⟩, ⟨0, 320, 8, .var 131⟩,
+    ⟨0, 432, 8, .var 132⟩, ⟨0, 488, 8, .var 133⟩, ⟨0, 700, 4, .var 135⟩, ⟨0, 704, 4, .var 134⟩,
+    ⟨0, 708, 4, .var 136⟩, ⟨0, 904, 4, .var 137⟩, ⟨0, 960, 8, .var 138⟩]
 
-/-- Also `b = bounds[j + 1]`, the frame's word `168` (ghost `50`), from `2259` to `2528`. -/
-def hw : List Write := mw ++ [⟨0, 176, 8, .var 50⟩]
+/-- `j + 1`, the frame's word `240` past `2241` (`j` is ghost `128`). -/
+def j1 : Sym := .bin .add .W64 (.var 128) (.lit 1)
 
-/-- `j + 1`, the frame's word at `240` plus one. -/
-def j1 : Sym := .bin .add .W64 (fl 240 8) (.lit 1)
+/-- `2241`'s words: output `j`'s, the `Mem`'s, `MergeHead`'s frame words with `j`. -/
+def headW : List Write := outW ++ memW ++ envW (.var 128)
+
+/-- Past `2241`: the frame's words with `j + 1`, and `b = bounds[j + 1]` (body `168`, ghost
+`50`). -/
+def allocW : List Write := outW ++ memW ++ envW j1 ++ [⟨0, 176, 8, .var 50⟩]
+
+/-- The merge cuts' words from `2275` on: also `end`'s block `A` (body `128`, ghost `139`). -/
+def mw : List Write := allocW ++ [⟨0, 136, 8, .var 139⟩]
+
+/-- The head's and the seeds' words (`mw`). -/
+abbrev hw : List Write := mw
 
 /-- `&bounds[j + 1]`. -/
-def boundAddr : Sym := .bin .add .W64 (fl 112 8) (.bin .mul .W64 j1 (.lit 8))
+def boundAddr : Sym := .bin .add .W64 (.var 125) (.bin .mul .W64 j1 (.lit 8))
 
 /-- `2241`: output `j` and `bounds[j + 1]`'s window (region 14, read-only). -/
 def cHead : Cut2 :=
-  sc 2241 [] (words := mw) (rs := [outR, (46, 8)]) (al := [outAl, (boundAddr, 14, 0)]) (ro := [14]) (ret := 2259)
+  sc 2241 [] (words := headW) (rs := [outR, (46, 8)]) (al := [outAl, (boundAddr, 14, 0)]) (ro := [14]) (ret := 2259)
 
 /-- `b - 2`, R15 past `2241` (`b`, ghost `50`, stored at `168`). -/
 def b2 : Sym := .bin .add .W64 (.var 50) (.lit 18446744073709551614)
@@ -76,21 +92,21 @@ def headRegs : List (Reg64 × Sym) := [(.r15, b2)]
 
 /-- `2259`, after `__rust_alloc(8 n, 8)`: RAX `A` (ghost 70) or null. -/
 def cAllocA : Cut2 :=
-  sc 2259 ((.rax, .var 70) :: (.r14, .lit 8) :: headRegs) (words := hw) (rs := [outR]) (al := [outAl])
+  sc 2259 ((.rax, .var 70) :: (.r14, .lit 8) :: headRegs) (words := allocW) (rs := [outR]) (al := [outAl])
 
 /-- `b - 2`'s high half. -/
 def b2hi : Sym := .bin .shr .W64 b2 (.lit 32)
 
-/-- The window's address in the array at the frame's word `o`, byte offset `x`. -/
-def winAt (o : Nat) (x : Sym) : Sym := .bin .add .W64 (fl o 8) x
+/-- The window's address in the array at ghost `v`, byte offset `x`. -/
+def winAt (v : Nat) (x : Sym) : Sym := .bin .add .W64 (.var v) x
 
 /-- `2275`: `A`'s entries from byte offset `x` (ghost 71), eight at a time; windows over `dcur`
 (region 14, its pointer at `256`), `at2.cursors` (region 15, at `480`) and `A` (region 16, at
 `128`), 64 bytes each. -/
 def cVecA : Cut2 :=
   sc 2275 ((.rax, .var 71) :: headRegs) (words := hw) (rs := [outR, (46, 64), (47, 64), (48, 64)])
-    (al := [outAl, (winAt 256 (.var 71), 14, 0), (winAt 480 (.var 71), 15, 0),
-      (winAt 128 (.var 71), 16, 0)]) (ro := [14, 15])
+    (al := [outAl, (winAt 130 (.var 71), 14, 0), (winAt 133 (.var 71), 15, 0),
+      (winAt 139 (.var 71), 16, 0)]) (ro := [14, 15])
     (vregs := [(.mm0, [b2, b2, b2, b2]), (.mm1, [b2hi, b2hi, b2hi, b2hi])])
 
 /-- Entry `i`'s byte offset, `8 i`. -/
@@ -99,8 +115,8 @@ def x8 (i : Sym) : Sym := .bin .mul .W64 i (.lit 8)
 /-- `2306`: `A`'s entry `i` (ghost 72); 8-byte windows. -/
 def cOneA : Cut2 :=
   sc 2306 ((.rax, .var 72) :: headRegs) (words := hw) (rs := [outR, (46, 8), (47, 8), (48, 8)])
-    (al := [outAl, (winAt 256 (x8 (.var 72)), 14, 0), (winAt 480 (x8 (.var 72)), 15, 0),
-      (winAt 128 (x8 (.var 72)), 16, 0)]) (ro := [14, 15])
+    (al := [outAl, (winAt 130 (x8 (.var 72)), 14, 0), (winAt 133 (x8 (.var 72)), 15, 0),
+      (winAt 139 (x8 (.var 72)), 16, 0)]) (ro := [14, 15])
 
 /-- `2317`: `end.cursors` in `A` (or none), `run.steps` next. -/
 def cSteps : Cut2 := sc 2317 headRegs (words := hw) (rs := [outR]) (al := [outAl]) (ret := 2339)
@@ -158,35 +174,6 @@ def cFailA : Cut2 := sc 4339 [] (words := mw) (rs := [outR]) (al := [outAl])
 /-- `4332` (`.LBB485_689`, `Merge.FailB`): a failed check, `start_of(r)`'s block (R12, its length
 in R14) and `end`'s still live. -/
 def cFailB : Cut2 := sc 4332 [(.r12, bS), (.r14, lenS)] (words := hw) (rs := [outR]) (al := [outAl])
-
-/-! ### Legacy: the `initRo` templates' pieces, for the merge's second half until it moves to `sc`
-
-The first templates (SegRunMerge's) were `initRo` states: region `0` the frame, `1` the `Run`, `2`
-output `j`, `3` the `Mem`, and the GOT slots as label regions from region `r` (`gotAt`). -/
-
-/-- The regions every legacy cut has: the frame, the `Run`, output `j`. -/
-def baseRegions : List Nat := [2456, 288, 584]
-
-/-- The `Run` and output `j` at the frame's words `120` and `176`. -/
-def baseAliases : List (Sym × Nat × Int) := [(fl 120 8, 1, 0), (fl 176 8, 2, 0)]
-
-/-- The GOT slots of `syms` as label regions from region `r` (8 bytes each, read-only), each
-holding its symbol. -/
-def gotAt (S : SState) (r : Nat) (syms : List Label) : SState :=
-  { S with
-    regions := S.regions ++ syms.map fun _ ↦ 8
-    labels := S.labels ++ syms.mapIdx fun i l ↦ (gotLabel l, r + i)
-    known := S.known ++ syms.mapIdx fun i l ↦ ⟨r + i, 0, 8, .label l⟩
-    roRegions := S.roRegions ++ (List.range syms.length).map (r + ·) }
-
-/-- The legacy regions from the seeds on: also the `Mem`. -/
-def seedRegions : List Nat := baseRegions ++ [768]
-
-/-- The `Mem` at the frame's word `8`. -/
-def seedAliases : List (Sym × Nat × Int) := baseAliases ++ [(fl 8 8, 3, 0)]
-
-/-- The legacy overlay's control bytes (output `j` as region `2`). -/
-def ovCtrl : Sym := .load 2 408 8
 
 /-- The cuts of the head's walks: its own, the failures `4332` and `4339`, the panic `4958`, the
 stops `4967` and `5086`. -/

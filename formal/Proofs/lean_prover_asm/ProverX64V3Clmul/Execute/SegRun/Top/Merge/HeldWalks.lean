@@ -34,21 +34,22 @@ sym_walk wScanDone := run code jumpTargets heldCuts cScanDone.i cScanDone.S
 /-! ## The edges
 
 Each leaf at a cut of the first half is checked against the cut's template with its ghosts `σ`
-(written from `Edge.autoσ`; regions from `14` new at the edge), its writes within the writable
-regions and the windows it writes (`lim`). -/
+(written from `Edge.autoσ`; regions from `14` new at the edge) and the bytes it writes (`lim`,
+each write's, `Edge.autoLim`). -/
 
 @[expose] public section
 
 /-- **`wHeld0`'s edges.** -/
 theorem wHeld0_edges :
-    edgeOk2 [(46, .var 54)] cHeld0 cDelta0 14 wHeld0.S0 Serial.writable = true ∧
-    callOk2 [] [] [(0, 1032, 67), (0, 1040, 68), (0, 1056, 69)] cHeld0 cArgsRet 14 wHeld0.S1
-        Serial.writable [(0, 1032, 1064)] [] = true := by
+    edgeOk2 [(46, .var 54)] cHeld0 cDelta0 14 wHeld0.S0 [(0, 44, 48), (0, 168, 172)] = true ∧
+    callOk2 [] [] [(0, 1032, 67), (0, 1040, 68), (0, 1056, 69)] cHeld0 cArgsRet 14 wHeld0.S1 [(0,
+        0, 8), (0, 44, 48), (0, 168, 172)] [(0, 1032, 1064)] [] = true := by
   decide +kernel
 
-/-- `wHeld0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wHeld0`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wHeld0_cov :
-    (cHeld0.dirty ++ Serial.writable).all (covered [(46, .var 54)] [] cHeld0 cDelta0) = true := by
+    (cHeld0.dirty ++ baseLim [(0, 44, 48), (0, 168, 172)]).all (covered [(46, .var 54)] [] cHeld0
+        cDelta0) = true := by
   decide +kernel
 
 /-- The ghosts of `wArgsRet`'s leaf at `2551` (`cHeldLoop`). -/
@@ -58,12 +59,12 @@ def wArgsRet_σ0 : List (Nat × Sym) :=
 
 /-- **`wArgsRet`'s edges.** -/
 theorem wArgsRet_edges :
-    edgeOk2 wArgsRet_σ0 cArgsRet cHeldLoop 14 wArgsRet.S0 Serial.writable = true := by
+    edgeOk2 wArgsRet_σ0 cArgsRet cHeldLoop 14 wArgsRet.S0 [] = true := by
   decide +kernel
 
-/-- `wArgsRet`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wArgsRet`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wArgsRet_cov :
-    (cArgsRet.dirty ++ Serial.writable).all (covered wArgsRet_σ0 [] cArgsRet cHeldLoop) = true := by
+    (cArgsRet.dirty ++ baseLim []).all (covered wArgsRet_σ0 [] cArgsRet cHeldLoop) = true := by
   decide +kernel
 
 /-- The ghosts of `wHeldLoop`'s leaf at `2668` (`cCmpCells`). -/
@@ -101,20 +102,19 @@ def wHeldLoop_σ3 : List (Nat × Sym) :=
 
 /-- **`wHeldLoop`'s edges.** -/
 theorem wHeldLoop_edges :
-    edgeOk2 [(90, .un .trunc .W32 (.var 91))] cHeldLoop cEndScan 14 wHeldLoop.S0 Serial.writable =
-        true ∧
-    edgeOk2 wHeldLoop_σ1 cHeldLoop cCmpCells 14 wHeldLoop.S1 Serial.writable = true ∧
-    edgeOk2 wHeldLoop_σ2 cHeldLoop cArgProbe0 14 wHeldLoop.S2 Serial.writable = true ∧
-    edgeOk2 wHeldLoop_σ3 cHeldLoop cOvProbe0 14 wHeldLoop.S3 Serial.writable = true := by
+    edgeOk2 [(90, .un .trunc .W32 (.var 91))] cHeldLoop cEndScan 14 wHeldLoop.S0 [] = true ∧
+    edgeOk2 wHeldLoop_σ1 cHeldLoop cCmpCells 14 wHeldLoop.S1 [] = true ∧
+    edgeOk2 wHeldLoop_σ2 cHeldLoop cArgProbe0 14 wHeldLoop.S2 [] = true ∧
+    edgeOk2 wHeldLoop_σ3 cHeldLoop cOvProbe0 14 wHeldLoop.S3 [] = true := by
   decide +kernel
 
-/-- `wHeldLoop`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wHeldLoop`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wHeldLoop_cov :
-    (cHeldLoop.dirty ++ Serial.writable).all (covered [(90, .un .trunc .W32 (.var 91))] []
-        cHeldLoop cEndScan) = true ∧
-    (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ1 [] cHeldLoop cCmpCells) = true ∧
-    (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ2 [] cHeldLoop cArgProbe0) = true ∧
-    (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ3 [] cHeldLoop cOvProbe0) = true := by
+    (cHeldLoop.dirty ++ baseLim []).all (covered [(90, .un .trunc .W32 (.var 91))] [] cHeldLoop
+        cEndScan) = true ∧
+    (cHeldLoop.dirty ++ baseLim []).all (covered wHeldLoop_σ1 [] cHeldLoop cCmpCells) = true ∧
+    (cHeldLoop.dirty ++ baseLim []).all (covered wHeldLoop_σ2 [] cHeldLoop cArgProbe0) = true ∧
+    (cHeldLoop.dirty ++ baseLim []).all (covered wHeldLoop_σ3 [] cHeldLoop cOvProbe0) = true := by
   decide +kernel
 
 /-- The ghosts of `wOvProbe0`'s leaf at `2572` (`cOvProbe`). -/
@@ -124,12 +124,12 @@ def wOvProbe0_σ0 : List (Nat × Sym) :=
 
 /-- **`wOvProbe0`'s edges.** -/
 theorem wOvProbe0_edges :
-    edgeOk2 wOvProbe0_σ0 cOvProbe0 cOvProbe 14 wOvProbe0.S0 Serial.writable = true := by
+    edgeOk2 wOvProbe0_σ0 cOvProbe0 cOvProbe 14 wOvProbe0.S0 [] = true := by
   decide +kernel
 
-/-- `wOvProbe0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wOvProbe0`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wOvProbe0_cov :
-    (cOvProbe0.dirty ++ Serial.writable).all (covered wOvProbe0_σ0 [] cOvProbe0 cOvProbe) = true := by
+    (cOvProbe0.dirty ++ baseLim []).all (covered wOvProbe0_σ0 [] cOvProbe0 cOvProbe) = true := by
   decide +kernel
 
 /-- The ghosts of `wOvProbe`'s leaf at `2668` (`cCmpCells`). -/
@@ -171,18 +171,18 @@ def wOvProbe_σ3 : List (Nat × Sym) :=
 
 /-- **`wOvProbe`'s edges.** -/
 theorem wOvProbe_edges :
-    edgeOk2 wOvProbe_σ0 cOvProbe cCmpCells 14 wOvProbe.S0 Serial.writable = true ∧
-    edgeOk2 wOvProbe_σ1 cOvProbe cArgProbe0 14 wOvProbe.S1 Serial.writable = true ∧
-    edgeOk2 wOvProbe_σ2 cOvProbe cOvProbe0 14 wOvProbe.S2 Serial.writable = true ∧
-    edgeOk2 wOvProbe_σ3 cOvProbe cOvCand 14 wOvProbe.S3 Serial.writable = true := by
+    edgeOk2 wOvProbe_σ0 cOvProbe cCmpCells 14 wOvProbe.S0 [] = true ∧
+    edgeOk2 wOvProbe_σ1 cOvProbe cArgProbe0 14 wOvProbe.S1 [] = true ∧
+    edgeOk2 wOvProbe_σ2 cOvProbe cOvProbe0 14 wOvProbe.S2 [] = true ∧
+    edgeOk2 wOvProbe_σ3 cOvProbe cOvCand 14 wOvProbe.S3 [] = true := by
   decide +kernel
 
-/-- `wOvProbe`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wOvProbe`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wOvProbe_cov :
-    (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ0 [] cOvProbe cCmpCells) = true ∧
-    (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ1 [] cOvProbe cArgProbe0) = true ∧
-    (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ2 [] cOvProbe cOvProbe0) = true ∧
-    (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ3 [] cOvProbe cOvCand) = true := by
+    (cOvProbe.dirty ++ baseLim []).all (covered wOvProbe_σ0 [] cOvProbe cCmpCells) = true ∧
+    (cOvProbe.dirty ++ baseLim []).all (covered wOvProbe_σ1 [] cOvProbe cArgProbe0) = true ∧
+    (cOvProbe.dirty ++ baseLim []).all (covered wOvProbe_σ2 [] cOvProbe cOvProbe0) = true ∧
+    (cOvProbe.dirty ++ baseLim []).all (covered wOvProbe_σ3 [] cOvProbe cOvCand) = true := by
   decide +kernel
 
 /-- The ghosts of `wOvCand`'s leaf at `2668` (`cCmpCells`). -/
@@ -246,22 +246,22 @@ def wOvCand_σ5 : List (Nat × Sym) :=
 
 /-- **`wOvCand`'s edges.** -/
 theorem wOvCand_edges :
-    edgeOk2 wOvCand_σ0 cOvCand cCmpCells 14 wOvCand.S0 Serial.writable = true ∧
-    edgeOk2 wOvCand_σ1 cOvCand cArgProbe0 14 wOvCand.S1 Serial.writable = true ∧
-    edgeOk2 wOvCand_σ2 cOvCand cOvCand 14 wOvCand.S2 Serial.writable = true ∧
-    edgeOk2 wOvCand_σ3 cOvCand cCmpCells 14 wOvCand.S3 Serial.writable = true ∧
-    edgeOk2 wOvCand_σ4 cOvCand cArgProbe0 14 wOvCand.S4 Serial.writable = true ∧
-    edgeOk2 wOvCand_σ5 cOvCand cOvProbe0 14 wOvCand.S5 Serial.writable = true := by
+    edgeOk2 wOvCand_σ0 cOvCand cCmpCells 14 wOvCand.S0 [] = true ∧
+    edgeOk2 wOvCand_σ1 cOvCand cArgProbe0 14 wOvCand.S1 [] = true ∧
+    edgeOk2 wOvCand_σ2 cOvCand cOvCand 14 wOvCand.S2 [] = true ∧
+    edgeOk2 wOvCand_σ3 cOvCand cCmpCells 14 wOvCand.S3 [] = true ∧
+    edgeOk2 wOvCand_σ4 cOvCand cArgProbe0 14 wOvCand.S4 [] = true ∧
+    edgeOk2 wOvCand_σ5 cOvCand cOvProbe0 14 wOvCand.S5 [] = true := by
   decide +kernel
 
-/-- `wOvCand`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wOvCand`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wOvCand_cov :
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ0 [] cOvCand cCmpCells) = true ∧
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ1 [] cOvCand cArgProbe0) = true ∧
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ2 [] cOvCand cOvCand) = true ∧
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ3 [] cOvCand cCmpCells) = true ∧
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ4 [] cOvCand cArgProbe0) = true ∧
-    (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ5 [] cOvCand cOvProbe0) = true := by
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ0 [] cOvCand cCmpCells) = true ∧
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ1 [] cOvCand cArgProbe0) = true ∧
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ2 [] cOvCand cOvCand) = true ∧
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ3 [] cOvCand cCmpCells) = true ∧
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ4 [] cOvCand cArgProbe0) = true ∧
+    (cOvCand.dirty ++ baseLim []).all (covered wOvCand_σ5 [] cOvCand cOvProbe0) = true := by
   decide +kernel
 
 /-- The ghosts of `wArgProbe0`'s leaf at `2626` (`cArgProbe`). -/
@@ -271,13 +271,12 @@ def wArgProbe0_σ0 : List (Nat × Sym) :=
 
 /-- **`wArgProbe0`'s edges.** -/
 theorem wArgProbe0_edges :
-    edgeOk2 wArgProbe0_σ0 cArgProbe0 cArgProbe 14 wArgProbe0.S0 Serial.writable = true := by
+    edgeOk2 wArgProbe0_σ0 cArgProbe0 cArgProbe 14 wArgProbe0.S0 [] = true := by
   decide +kernel
 
-/-- `wArgProbe0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wArgProbe0`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wArgProbe0_cov :
-    (cArgProbe0.dirty ++ Serial.writable).all (covered wArgProbe0_σ0 [] cArgProbe0 cArgProbe) =
-        true := by
+    (cArgProbe0.dirty ++ baseLim []).all (covered wArgProbe0_σ0 [] cArgProbe0 cArgProbe) = true := by
   decide +kernel
 
 /-- The ghosts of `wArgProbe`'s leaf at `2668` (`cCmpCells`). -/
@@ -303,16 +302,16 @@ def wArgProbe_σ2 : List (Nat × Sym) :=
 
 /-- **`wArgProbe`'s edges.** -/
 theorem wArgProbe_edges :
-    edgeOk2 wArgProbe_σ0 cArgProbe cCmpCells 14 wArgProbe.S0 Serial.writable = true ∧
-    edgeOk2 wArgProbe_σ1 cArgProbe cArgProbe0 14 wArgProbe.S1 Serial.writable = true ∧
-    edgeOk2 wArgProbe_σ2 cArgProbe cArgCand 14 wArgProbe.S2 Serial.writable = true := by
+    edgeOk2 wArgProbe_σ0 cArgProbe cCmpCells 14 wArgProbe.S0 [] = true ∧
+    edgeOk2 wArgProbe_σ1 cArgProbe cArgProbe0 14 wArgProbe.S1 [] = true ∧
+    edgeOk2 wArgProbe_σ2 cArgProbe cArgCand 14 wArgProbe.S2 [] = true := by
   decide +kernel
 
-/-- `wArgProbe`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wArgProbe`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wArgProbe_cov :
-    (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ0 [] cArgProbe cCmpCells) = true ∧
-    (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ1 [] cArgProbe cArgProbe0) = true ∧
-    (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ2 [] cArgProbe cArgCand) = true := by
+    (cArgProbe.dirty ++ baseLim []).all (covered wArgProbe_σ0 [] cArgProbe cCmpCells) = true ∧
+    (cArgProbe.dirty ++ baseLim []).all (covered wArgProbe_σ1 [] cArgProbe cArgProbe0) = true ∧
+    (cArgProbe.dirty ++ baseLim []).all (covered wArgProbe_σ2 [] cArgProbe cArgCand) = true := by
   decide +kernel
 
 /-- The ghosts of `wArgCand`'s leaf at `2668` (`cCmpCells`). -/
@@ -344,65 +343,65 @@ def wArgCand_σ3 : List (Nat × Sym) :=
 
 /-- **`wArgCand`'s edges.** -/
 theorem wArgCand_edges :
-    edgeOk2 wArgCand_σ0 cArgCand cCmpCells 14 wArgCand.S0 Serial.writable = true ∧
-    edgeOk2 wArgCand_σ1 cArgCand cArgCand 14 wArgCand.S1 Serial.writable = true ∧
-    edgeOk2 wArgCand_σ2 cArgCand cCmpCells 14 wArgCand.S2 Serial.writable = true ∧
-    edgeOk2 wArgCand_σ3 cArgCand cArgProbe0 14 wArgCand.S3 Serial.writable = true := by
+    edgeOk2 wArgCand_σ0 cArgCand cCmpCells 14 wArgCand.S0 [] = true ∧
+    edgeOk2 wArgCand_σ1 cArgCand cArgCand 14 wArgCand.S1 [] = true ∧
+    edgeOk2 wArgCand_σ2 cArgCand cCmpCells 14 wArgCand.S2 [] = true ∧
+    edgeOk2 wArgCand_σ3 cArgCand cArgProbe0 14 wArgCand.S3 [] = true := by
   decide +kernel
 
-/-- `wArgCand`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wArgCand`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wArgCand_cov :
-    (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ0 [] cArgCand cCmpCells) = true ∧
-    (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ1 [] cArgCand cArgCand) = true ∧
-    (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ2 [] cArgCand cCmpCells) = true ∧
-    (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ3 [] cArgCand cArgProbe0) = true := by
+    (cArgCand.dirty ++ baseLim []).all (covered wArgCand_σ0 [] cArgCand cCmpCells) = true ∧
+    (cArgCand.dirty ++ baseLim []).all (covered wArgCand_σ1 [] cArgCand cArgCand) = true ∧
+    (cArgCand.dirty ++ baseLim []).all (covered wArgCand_σ2 [] cArgCand cCmpCells) = true ∧
+    (cArgCand.dirty ++ baseLim []).all (covered wArgCand_σ3 [] cArgCand cArgProbe0) = true := by
   decide +kernel
 
 /-- **`wCmpCells`'s edges.** -/
 theorem wCmpCells_edges :
-    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S0 Serial.writable = true ∧
-    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S1 Serial.writable = true ∧
-    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S2 Serial.writable = true ∧
-    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S3 Serial.writable = true ∧
+    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S0 [] = true ∧
+    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S1 [] = true ∧
+    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S2 [] = true ∧
+    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S3 [] = true ∧
     edgeOk2 [(90, .un .trunc .W32 (.bin .add .W64 (.var 90) (.lit 1)))] cCmpCells cHeldLoop 14
-        wCmpCells.S4 Serial.writable = true ∧
-    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S4 Serial.writable = true := by
+        wCmpCells.S4 [] = true ∧
+    edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S4 [] = true := by
   decide +kernel
 
-/-- `wCmpCells`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wCmpCells`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wCmpCells_cov :
-    (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true ∧
-    (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true ∧
-    (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true ∧
-    (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true ∧
-    (cCmpCells.dirty ++ Serial.writable).all (covered [(90, .un .trunc .W32 (.bin .add .W64 (.var
-        90) (.lit 1)))] [] cCmpCells cHeldLoop) = true ∧
-    (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true := by
+    (cCmpCells.dirty ++ baseLim []).all (covered [] [] cCmpCells cEndScan) = true ∧
+    (cCmpCells.dirty ++ baseLim []).all (covered [] [] cCmpCells cEndScan) = true ∧
+    (cCmpCells.dirty ++ baseLim []).all (covered [] [] cCmpCells cEndScan) = true ∧
+    (cCmpCells.dirty ++ baseLim []).all (covered [] [] cCmpCells cEndScan) = true ∧
+    (cCmpCells.dirty ++ baseLim []).all (covered [(90, .un .trunc .W32 (.bin .add .W64 (.var 90)
+        (.lit 1)))] [] cCmpCells cHeldLoop) = true ∧
+    (cCmpCells.dirty ++ baseLim []).all (covered [] [] cCmpCells cEndScan) = true := by
   decide +kernel
 
 /-- **`wEndScan`'s edges.** -/
 theorem wEndScan_edges :
-    edgeOk2 [] cEndScan cScanDone 14 wEndScan.S0 Serial.writable = true ∧
-    edgeOk2 [] cEndScan cScanDone 14 wEndScan.S1 Serial.writable = true ∧
-    callOk2 [] [] [] cEndScan cScanDone 14 wEndScan.S2 Serial.writable [] [] = true := by
+    edgeOk2 [] cEndScan cScanDone 14 wEndScan.S0 [] = true ∧
+    edgeOk2 [] cEndScan cScanDone 14 wEndScan.S1 [] = true ∧
+    callOk2 [] [] [] cEndScan cScanDone 14 wEndScan.S2 [(0, 0, 8)] [] [] = true := by
   decide +kernel
 
-/-- `wEndScan`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wEndScan`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wEndScan_cov :
-    (cEndScan.dirty ++ Serial.writable).all (covered [] [] cEndScan cScanDone) = true ∧
-    (cEndScan.dirty ++ Serial.writable).all (covered [] [] cEndScan cScanDone) = true := by
+    (cEndScan.dirty ++ baseLim []).all (covered [] [] cEndScan cScanDone) = true ∧
+    (cEndScan.dirty ++ baseLim []).all (covered [] [] cEndScan cScanDone) = true := by
   decide +kernel
 
 /-- **`wScanDone`'s edges.** -/
 theorem wScanDone_edges :
-    edgeOk2 [] cScanDone cFailA 14 wScanDone.S0 Serial.writable = true ∧
-    edgeOk2 [(46, .var 54)] cScanDone cDelta0 14 wScanDone.S0 Serial.writable = true := by
+    edgeOk2 [] cScanDone cFailA 14 wScanDone.S0 [] = true ∧
+    edgeOk2 [(46, .var 54)] cScanDone cDelta0 14 wScanDone.S0 [] = true := by
   decide +kernel
 
-/-- `wScanDone`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wScanDone`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wScanDone_cov :
-    (cScanDone.dirty ++ Serial.writable).all (covered [] [] cScanDone cFailA) = true ∧
-    (cScanDone.dirty ++ Serial.writable).all (covered [(46, .var 54)] [] cScanDone cDelta0) = true := by
+    (cScanDone.dirty ++ baseLim []).all (covered [] [] cScanDone cFailA) = true ∧
+    (cScanDone.dirty ++ baseLim []).all (covered [(46, .var 54)] [] cScanDone cDelta0) = true := by
   decide +kernel
 
 end

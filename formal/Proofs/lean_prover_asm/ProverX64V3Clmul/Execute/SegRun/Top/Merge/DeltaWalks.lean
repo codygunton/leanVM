@@ -31,8 +31,8 @@ sym_walk wEnsure := run code jumpTargets deltaCuts cEnsure.i cEnsure.S
 /-! ## The edges
 
 Each leaf at a cut of the first half is checked against the cut's template with its ghosts `σ`
-(written from `Edge.autoσ`; regions from `14` new at the edge), its writes within the writable
-regions and the windows it writes (`lim`). -/
+(written from `Edge.autoσ`; regions from `14` new at the edge) and the bytes it writes (`lim`,
+each write's, `Edge.autoLim`). -/
 
 @[expose] public section
 
@@ -45,14 +45,14 @@ def wDelta0_σ1 : List (Nat × Sym) :=
 
 /-- **`wDelta0`'s edges.** -/
 theorem wDelta0_edges :
-    edgeOk2 [] cDelta0 cEnsure 14 wDelta0.S0 Serial.writable = true ∧
-    edgeOk2 wDelta0_σ1 cDelta0 cDeltaTest 14 wDelta0.S1 Serial.writable = true := by
+    edgeOk2 [] cDelta0 cEnsure 14 wDelta0.S0 [] = true ∧
+    edgeOk2 wDelta0_σ1 cDelta0 cDeltaTest 14 wDelta0.S1 [] = true := by
   decide +kernel
 
-/-- `wDelta0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDelta0`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDelta0_cov :
-    (cDelta0.dirty ++ Serial.writable).all (covered [] [] cDelta0 cEnsure) = true ∧
-    (cDelta0.dirty ++ Serial.writable).all (covered wDelta0_σ1 [] cDelta0 cDeltaTest) = true := by
+    (cDelta0.dirty ++ baseLim []).all (covered [] [] cDelta0 cEnsure) = true ∧
+    (cDelta0.dirty ++ baseLim []).all (covered wDelta0_σ1 [] cDelta0 cDeltaTest) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaTest`'s leaf at `2741` (`cDeltaBucket`). -/
@@ -62,16 +62,14 @@ def wDeltaTest_σ0 : List (Nat × Sym) :=
 
 /-- **`wDeltaTest`'s edges.** -/
 theorem wDeltaTest_edges :
-    edgeOk2 wDeltaTest_σ0 cDeltaTest cDeltaBucket 14 wDeltaTest.S0 Serial.writable = true ∧
-    edgeOk2 [(46, .var 83)] cDeltaTest cDeltaScan 14 wDeltaTest.S1 Serial.writable = true := by
+    edgeOk2 wDeltaTest_σ0 cDeltaTest cDeltaBucket 14 wDeltaTest.S0 [] = true ∧
+    edgeOk2 [(46, .var 83)] cDeltaTest cDeltaScan 14 wDeltaTest.S1 [] = true := by
   decide +kernel
 
-/-- `wDeltaTest`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaTest`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaTest_cov :
-    (cDeltaTest.dirty ++ Serial.writable).all (covered wDeltaTest_σ0 [] cDeltaTest cDeltaBucket) =
-        true ∧
-    (cDeltaTest.dirty ++ Serial.writable).all (covered [(46, .var 83)] [] cDeltaTest cDeltaScan) =
-        true := by
+    (cDeltaTest.dirty ++ baseLim []).all (covered wDeltaTest_σ0 [] cDeltaTest cDeltaBucket) = true ∧
+    (cDeltaTest.dirty ++ baseLim []).all (covered [(46, .var 83)] [] cDeltaTest cDeltaScan) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaGroup`'s leaf at `2729` (`cDeltaScan`). -/
@@ -91,16 +89,14 @@ def wDeltaGroup_σ1 : List (Nat × Sym) :=
 
 /-- **`wDeltaGroup`'s edges.** -/
 theorem wDeltaGroup_edges :
-    edgeOk2 wDeltaGroup_σ0 cDeltaScan cDeltaScan 14 wDeltaGroup.S0 Serial.writable = true ∧
-    edgeOk2 wDeltaGroup_σ1 cDeltaScan cDeltaBucket 14 wDeltaGroup.S1 Serial.writable = true := by
+    edgeOk2 wDeltaGroup_σ0 cDeltaScan cDeltaScan 14 wDeltaGroup.S0 [] = true ∧
+    edgeOk2 wDeltaGroup_σ1 cDeltaScan cDeltaBucket 14 wDeltaGroup.S1 [] = true := by
   decide +kernel
 
-/-- `wDeltaGroup`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaGroup`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaGroup_cov :
-    (cDeltaScan.dirty ++ Serial.writable).all (covered wDeltaGroup_σ0 [] cDeltaScan cDeltaScan) =
-        true ∧
-    (cDeltaScan.dirty ++ Serial.writable).all (covered wDeltaGroup_σ1 [] cDeltaScan cDeltaBucket) =
-        true := by
+    (cDeltaScan.dirty ++ baseLim []).all (covered wDeltaGroup_σ0 [] cDeltaScan cDeltaScan) = true ∧
+    (cDeltaScan.dirty ++ baseLim []).all (covered wDeltaGroup_σ1 [] cDeltaScan cDeltaBucket) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaBucket`'s leaf at `2717` (`cDeltaSub`). -/
@@ -117,24 +113,24 @@ def wDeltaBucket_σ1 : List (Nat × Sym) :=
 
 /-- **`wDeltaBucket`'s edges.** -/
 theorem wDeltaBucket_edges :
-    edgeOk2 wDeltaBucket_σ0 cDeltaBucket cDeltaSub 14 wDeltaBucket.S0 Serial.writable = true ∧
-    edgeOk2 wDeltaBucket_σ1 cDeltaBucket cDeltaPage 14 wDeltaBucket.S1 Serial.writable = true ∧
-    edgeOk2 [] cDeltaBucket cDeltaNext 14 wDeltaBucket.S3 Serial.writable = true ∧
-    edgeOk2 wDeltaBucket_σ0 cDeltaBucket cDeltaSub 14 wDeltaBucket.S0 Serial.writable = true ∧
-    edgeOk2 wDeltaBucket_σ1 cDeltaBucket cDeltaPage 14 wDeltaBucket.S1 Serial.writable = true := by
+    edgeOk2 wDeltaBucket_σ0 cDeltaBucket cDeltaSub 14 wDeltaBucket.S0 [] = true ∧
+    edgeOk2 wDeltaBucket_σ1 cDeltaBucket cDeltaPage 14 wDeltaBucket.S1 [] = true ∧
+    edgeOk2 [] cDeltaBucket cDeltaNext 14 wDeltaBucket.S3 [] = true ∧
+    edgeOk2 wDeltaBucket_σ0 cDeltaBucket cDeltaSub 14 wDeltaBucket.S0 [] = true ∧
+    edgeOk2 wDeltaBucket_σ1 cDeltaBucket cDeltaPage 14 wDeltaBucket.S1 [] = true := by
   decide +kernel
 
-/-- `wDeltaBucket`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaBucket`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaBucket_cov :
-    (cDeltaBucket.dirty ++ Serial.writable).all (covered wDeltaBucket_σ0 [] cDeltaBucket cDeltaSub)
-        = true ∧
-    (cDeltaBucket.dirty ++ Serial.writable).all (covered wDeltaBucket_σ1 [] cDeltaBucket
-        cDeltaPage) = true ∧
-    (cDeltaBucket.dirty ++ Serial.writable).all (covered [] [] cDeltaBucket cDeltaNext) = true ∧
-    (cDeltaBucket.dirty ++ Serial.writable).all (covered wDeltaBucket_σ0 [] cDeltaBucket cDeltaSub)
-        = true ∧
-    (cDeltaBucket.dirty ++ Serial.writable).all (covered wDeltaBucket_σ1 [] cDeltaBucket
-        cDeltaPage) = true := by
+    (cDeltaBucket.dirty ++ baseLim []).all (covered wDeltaBucket_σ0 [] cDeltaBucket cDeltaSub) =
+        true ∧
+    (cDeltaBucket.dirty ++ baseLim []).all (covered wDeltaBucket_σ1 [] cDeltaBucket cDeltaPage) =
+        true ∧
+    (cDeltaBucket.dirty ++ baseLim []).all (covered [] [] cDeltaBucket cDeltaNext) = true ∧
+    (cDeltaBucket.dirty ++ baseLim []).all (covered wDeltaBucket_σ0 [] cDeltaBucket cDeltaSub) =
+        true ∧
+    (cDeltaBucket.dirty ++ baseLim []).all (covered wDeltaBucket_σ1 [] cDeltaBucket cDeltaPage) =
+        true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaPage`'s leaf at `2716` (`cDeltaCell`). -/
@@ -146,13 +142,12 @@ def wDeltaPage_σ0 : List (Nat × Sym) :=
 
 /-- **`wDeltaPage`'s edges.** -/
 theorem wDeltaPage_edges :
-    edgeOk2 wDeltaPage_σ0 cDeltaPage cDeltaCell 14 wDeltaPage.S0 Serial.writable = true := by
+    edgeOk2 wDeltaPage_σ0 cDeltaPage cDeltaCell 14 wDeltaPage.S0 [] = true := by
   decide +kernel
 
-/-- `wDeltaPage`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaPage`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaPage_cov :
-    (cDeltaPage.dirty ++ Serial.writable).all (covered wDeltaPage_σ0 [] cDeltaPage cDeltaCell) =
-        true := by
+    (cDeltaPage.dirty ++ baseLim []).all (covered wDeltaPage_σ0 [] cDeltaPage cDeltaCell) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaCell`'s leaf at `2717` (`cDeltaSub`). -/
@@ -162,24 +157,24 @@ def wDeltaCell_σ0 : List (Nat × Sym) :=
 
 /-- **`wDeltaCell`'s edges.** -/
 theorem wDeltaCell_edges :
-    edgeOk2 wDeltaCell_σ0 cDeltaCell cDeltaSub 14 wDeltaCell.S0 Serial.writable = true := by
+    edgeOk2 wDeltaCell_σ0 cDeltaCell cDeltaSub 14 wDeltaCell.S0 [] = true := by
   decide +kernel
 
-/-- `wDeltaCell`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaCell`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaCell_cov :
-    (cDeltaCell.dirty ++ Serial.writable).all (covered wDeltaCell_σ0 [] cDeltaCell cDeltaSub) =
-        true := by
+    (cDeltaCell.dirty ++ baseLim []).all (covered wDeltaCell_σ0 [] cDeltaCell cDeltaSub) = true := by
   decide +kernel
 
 /-- **`wDeltaSub`'s edges.** -/
 theorem wDeltaSub_edges :
-    edgeOk2 [] cDeltaSub cFailA 14 wDeltaSub.S0 Serial.writable = true ∧
-    edgeOk2 [] cDeltaSub cDeltaNext 14 wDeltaSub.S1 (Serial.writable ++ [(14, 0, 48)]) = true := by
+    edgeOk2 [] cDeltaSub cFailA 14 wDeltaSub.S0 [] = true ∧
+    edgeOk2 [] cDeltaSub cDeltaNext 14 wDeltaSub.S1 [(14, 44, 48)] = true := by
   decide +kernel
 
-/-- `wDeltaSub`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaSub`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaSub_cov :
-    (cDeltaSub.dirty ++ Serial.writable).all (covered [] [] cDeltaSub cFailA) = true := by
+    (cDeltaSub.dirty ++ baseLim []).all (covered [] [] cDeltaSub cFailA) = true ∧
+    (cDeltaSub.dirty ++ baseLim [(14, 44, 48)]).all (covered [] [] cDeltaSub cDeltaNext) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaNext`'s leaf at `2726` (`cDeltaTest`). -/
@@ -189,26 +184,25 @@ def wDeltaNext_σ0 : List (Nat × Sym) :=
 
 /-- **`wDeltaNext`'s edges.** -/
 theorem wDeltaNext_edges :
-    edgeOk2 [] cDeltaNext cEnsure 14 wDeltaNext.S0 Serial.writable = true ∧
-    edgeOk2 wDeltaNext_σ0 cDeltaNext cDeltaTest 14 wDeltaNext.S0 Serial.writable = true := by
+    edgeOk2 [] cDeltaNext cEnsure 14 wDeltaNext.S0 [] = true ∧
+    edgeOk2 wDeltaNext_σ0 cDeltaNext cDeltaTest 14 wDeltaNext.S0 [] = true := by
   decide +kernel
 
-/-- `wDeltaNext`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wDeltaNext`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wDeltaNext_cov :
-    (cDeltaNext.dirty ++ Serial.writable).all (covered [] [] cDeltaNext cEnsure) = true ∧
-    (cDeltaNext.dirty ++ Serial.writable).all (covered wDeltaNext_σ0 [] cDeltaNext cDeltaTest) =
-        true := by
+    (cDeltaNext.dirty ++ baseLim []).all (covered [] [] cDeltaNext cEnsure) = true ∧
+    (cDeltaNext.dirty ++ baseLim []).all (covered wDeltaNext_σ0 [] cDeltaNext cDeltaTest) = true := by
   decide +kernel
 
 /-- **`wEnsure`'s edges.** -/
 theorem wEnsure_edges :
-    edgeOk2 [] cEnsure cLinks0 14 wEnsure.S0 Serial.writable = true ∧
-    callOk2 [] [] [] cEnsure cLinks0 14 wEnsure.S1 Serial.writable [] [] = true := by
+    edgeOk2 [] cEnsure cLinks0 14 wEnsure.S0 [] = true ∧
+    callOk2 [] [] [] cEnsure cLinks0 14 wEnsure.S1 [(0, 0, 8)] [] [] = true := by
   decide +kernel
 
-/-- `wEnsure`'s dirty ranges and writes lie in its targets' dirty ranges. -/
+/-- `wEnsure`'s dirty ranges and writes to the base regions lie in its targets' dirty ranges. -/
 theorem wEnsure_cov :
-    (cEnsure.dirty ++ Serial.writable).all (covered [] [] cEnsure cLinks0) = true := by
+    (cEnsure.dirty ++ baseLim []).all (covered [] [] cEnsure cLinks0) = true := by
   decide +kernel
 
 end

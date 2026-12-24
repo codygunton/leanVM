@@ -29,7 +29,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 
 /-- `2698`: the overlay's first group (region 14, read-only, 16-aligned). -/
 def cDelta0 : Cut2 :=
-  aligned14 (sc 2698 [] (words := mw) (rs := [outR, (46, 16)]) (al := [outAl, (ovC, 14, 0)]) (ro := [14]))
+  sc 2698 [] (words := mw) (rs := [outR, (46, 16)]) (al := [outAl, (ovC, 14, 0)]) (ro := [14])
+    (bnds := [alignFact 14 16])
 
 /-- The scan's registers. -/
 def deltaRegs : List (Reg64 × Sym) := [(.rax, .var 80), (.r8, .var 81), (.rcx, .var 82)]
@@ -39,8 +40,8 @@ def cDeltaTest : Cut2 := sc 2726 ((.rdx, .var 83) :: deltaRegs) (words := mw) (r
 
 /-- `2729` (`.LSegmentsRun_403`): the next group (region 14, read-only, 16-aligned). -/
 def cDeltaScan : Cut2 :=
-  aligned14 (sc 2729 ((.rdx, .var 83) :: deltaRegs) (words := mw) (rs := [outR, (46, 16)])
-    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]))
+  sc 2729 ((.rdx, .var 83) :: deltaRegs) (words := mw) (rs := [outR, (46, 16)])
+    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]) (bnds := [alignFact 14 16])
 
 /-- The bucket's end: `RCX` plus ghost 84. -/
 def ovBucket : Sym := .bin .add .W64 (.var 82) (.var 84)
@@ -77,9 +78,6 @@ def cEnsure : Cut2 := sc 2758 [] (words := mw) (rs := [outR]) (al := [outAl]) (r
 
 /-- `2767`: the links' move next (`Merge.Mid`). -/
 def cLinks0 : Cut2 := sc 2767 [] (rs := [outR]) (al := [outAl])
-
-/-- The legacy `2767` state, for the second half's `initRo` walks. -/
-def sLinks0 : SState := initRo [] seedRegions [(.rsp, .ptr 0 8)] [] [] seedAliases
 
 /-- The cuts of the deltas. -/
 def deltaCuts : List Nat := [2714, 2716, 2717, 2722, 2726, 2729, 2741, 2758, 2767, 4339, 5094]

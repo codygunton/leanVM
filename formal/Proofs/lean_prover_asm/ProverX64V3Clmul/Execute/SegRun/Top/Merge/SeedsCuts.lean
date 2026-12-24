@@ -28,21 +28,22 @@ The `Mem` is `sc`'s region `3`. The scan's cuts (own ghosts from `80`):
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc spillAligned)
+open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 
 @[expose] public section
-
-/-- A cut whose window region `14` is 16-aligned (`vpcmpeqb`, `vmovdqa` on control bytes). -/
-def aligned14 (c : Cut2) : Cut2 := { c with bounds := spillAligned ++ [alignFact 14 16] }
 
 /-- The seeds' control bytes' pointer. -/
 def seedCtrl : Sym := .load 13 376 8
 
-/-- `2462`: the seeds' first group (region 14, 16 bytes; writable and dirty, as a region new after
-`free`'s call must be). -/
+/-- `2462`, back from `free(B)`: no window (a region new after a call must be dirty, and the
+templates' dirty ranges are the writable regions). -/
+def cSeedsIn : Cut2 := sc 2462 [] (words := hw) (rs := [outR]) (al := [outAl])
+
+/-- `2462`: the seeds' first group (region 14, 16 bytes, read-only, 16-aligned), from `cSeedsIn`
+by `Bridge` (`base_of_at2`, `at2_of_base`). -/
 def cSeeds0 : Cut2 :=
-  let c := aligned14 (sc 2462 [] (words := hw) (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)]))
-  { c with dirty := c.dirty ++ [(14, 0, 16)] }
+  sc 2462 [] (words := hw) (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)]) (ro := [14])
+    (bnds := [alignFact 14 16])
 
 /-- The scan's registers: `used`, the pages' pointer and count, the items left, the mask, the
 buckets' end. -/
@@ -52,11 +53,13 @@ def scanRegs : List (Reg64 × Sym) :=
 
 /-- `2476`: the next group's control bytes (region 14, read-only). -/
 def cScan : Cut2 :=
-  aligned14 (sc 2476 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
-    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]))
+  sc 2476 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
+    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]) (bnds := [alignFact 14 16])
 
 /-- `2481`: the same template, at the group's test. -/
-def cGroup : Cut2 := { cScan with i := 2481 }
+def cGroup : Cut2 :=
+  sc 2481 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
+    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]) (bnds := [alignFact 14 16])
 
 /-- `-tzcnt(mask)`, RDI at `2490`. -/
 def negTz : Sym := .un .neg .W64 (.un .ctz .W32 (.var 81))

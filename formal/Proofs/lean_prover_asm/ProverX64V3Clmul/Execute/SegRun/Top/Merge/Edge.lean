@@ -65,10 +65,10 @@ def autoσ (B : Cut2) (S : SState) (p : Nat) : List (Nat × Sym) :=
   let σ := wordSigma B S ++ regSigma B S ++ vregSigma B S
   σ ++ baseSigma σ B p
 
-/-- The ranges a leaf writes: the writable regions, and whole each window (from `13`) it writes. -/
-def autoLim (A : Cut2) (S : SState) : List (Nat × Nat × Nat) :=
-  Serial.writable ++ ((List.range A.rs.length).filter fun r =>
-    decide (13 ≤ r) && S.mem.any (·.r == r)).map fun r => (r, 0, sizeAt A.toCut r)
+/-- The ranges a leaf writes, each write's own bytes, once. -/
+def autoLim (S : SState) : List (Nat × Nat × Nat) :=
+  S.mem.foldl (fun acc w ↦ if acc.contains (w.r, w.off, w.off + w.n) then acc
+    else acc ++ [(w.r, w.off, w.off + w.n)]) []
 
 /-- Which parts of `edgeOk2 σ A B p S lim` fail, for a failed check's repair. -/
 def diag (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)

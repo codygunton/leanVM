@@ -182,7 +182,7 @@ structure MergeEnv [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Pre
 first `j` merged into `w`, `g` is segment `j`, `b` its bound, `last` whether it is the last; the
 merge memories (`mergeMems`) through `j`; outputs other than `j` as at `MergeHead`, each owning
 its blocks `obl i`; output `j` holding `gj` (`OutAt`, `Heap`, `SegFixupsAt`); the frame's words
-of the outputs. -/
+of the outputs (the word `240` is `j + 1`: the head's first step counts output `j` done). -/
 structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (own : List Region) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow)
     (g : SegOut) (ob : BitVec 64) (obl : Nat → List Region) (gj : SegOut) (d : DataMem) : Prop where
@@ -209,7 +209,7 @@ structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
   blocks : (ob, outBytes * gs.length) ∈ own ∧ ∀ i < gs.length, obl i ⊆ own
   words : WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
-    WordAt d (c.R + 16#64) 8 gs.length ∧ WordAt d (c.R + 240#64) 8 j ∧
+    WordAt d (c.R + 16#64) 8 gs.length ∧ WordAt d (c.R + 240#64) 8 (j + 1) ∧
     WordAt d (c.R + 176#64) 8 (slot ob j).toNat
 
 /-- Segment `j`'s bound, `bounds[j+1]`. -/
