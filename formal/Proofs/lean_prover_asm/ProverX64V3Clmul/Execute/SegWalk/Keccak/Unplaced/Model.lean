@@ -81,16 +81,16 @@ theorem forM_writes (hb : base ≤ maxCells) (n : Nat) :
       · simp only [h2, show ¬ base + (n + 1) ≤ maxCells by omega, ↓reduceIte]
         rfl
 
-/-- **The unplaced write** on a segment's machine, `base` below `MAX_CELLS`: the first `written`
+/-- **The unplaced write** on a segment's machine, `base` at most `MAX_CELLS`: the first `written`
 writes of the output's cells, or `OutOfMemory` past `MAX_CELLS`. -/
 theorem unplaced_run {flags : KeccakFlags} (output : KeccakState) (h : flags.place = none)
-    (hb : base < maxCells) (s : SegMem GPow) :
+    (hb : base ≤ maxCells) (s : SegMem GPow) :
     keccakWriteS base flags output s =
       if base + flags.written ≤ maxCells then
         .ok ((), wrun base (outW output flags.outOdd) s flags.written)
       else .error .outOfMemory := by
   rw [keccakWriteS_none output h s]
-  exact forM_writes (v := outW output flags.outOdd) (by omega) _
+  exact forM_writes (v := outW output flags.outOdd) hb _
 
 /-- The writes keep the own ranges. -/
 theorem wrun_own (j : Nat) : (wrun base v s j).seg.own = s.seg.own := by

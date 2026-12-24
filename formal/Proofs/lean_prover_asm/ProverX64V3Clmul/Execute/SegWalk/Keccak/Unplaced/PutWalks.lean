@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.PutRun
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Stop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the unplaced write: `put`'s walks
@@ -118,9 +119,6 @@ theorem ok_NO : callOk2 [(34, flagK (.reg .r12))] [(.rax, 22)] [] ens cell 2 wN.
 theorem ok_N_r12 : rg wN.S0 .r12 = flagK (.reg .r12) ∧ rg wN.S2 .r12 = flagK (.reg .r12) := by
   decide +kernel
 
-theorem ok_Npanic : wN.S1.reg .rsp = some (.ptr 0 8) ∧ wN.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
-
 theorem ok_NP2 : edgeOk2 (σPg (flagK (.reg .r12)) offK idxT) ens pgSlot 2 wN.S2 [] = true ∧
     (ens.dirty ++ []).all (covered (σPg (flagK (.reg .r12)) offK idxT) [] ens pgSlot) = true := by
   decide +kernel
@@ -194,17 +192,17 @@ theorem ok_SX : edgeOk2 [] afterSpread exit 2 wS.S0 [] = true ∧
     afterSpread.dirty.all (covered [] [] afterSpread exit) = true := by decide +kernel
 
 /-- **The copy's walks**, each leaf of its kind. -/
-theorem walks : WalksK cuts jt where
+theorem walks : WalksK panicAt1682 cuts jt where
   n := .of wN
     ⟨.inl ⟨rfl, by decide +kernel, _, _, rfl, ok_NO.1, ok_NO.2.1, ok_NO.2.2.1,
         ok_NO.2.2.2.1, ok_NO.2.2.2.2.1, ok_NO.2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, rfl⟩, rfl, rfl, ok_NP2.1, ok_NP2.2⟩),
       .inl ⟨rfl, by decide +kernel, _, _, rfl, ok_NO.1, ok_NO.2.1, ok_NO.2.2.1,
         ok_NO.2.2.2.1, ok_NO.2.2.2.2.1, ok_NO.2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, rfl⟩, rfl, rfl, ok_NP2.1, ok_NP2.2⟩),
-      .inr (.inl ⟨rfl, ok_Npanic.2⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inr ⟨by decide +kernel, rfl⟩, rfl, rfl, ok_NP4.1, ok_NP4.2⟩),
       trivial⟩
   p := .of wP ⟨⟨rfl, _, rfl, ok_PC.1, ok_PC.2⟩, trivial⟩
