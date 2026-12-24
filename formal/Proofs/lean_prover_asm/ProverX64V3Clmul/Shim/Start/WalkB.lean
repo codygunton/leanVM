@@ -598,6 +598,7 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
       have hout : out s1.data = c.base + BitVec.ofNat 64 24 := hrdi
       refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, hS24, by rw [hout]; exact hmo, by rw [hout]; exact hnwo,
         by rw [hout]; exact hapo, fun t htl ↦ ?_, by rw [hrdx, toNat_ofNat_lt hszlt, hsz],
+        by rw [← hsz]; omega,
         by rw [hrsi, ← hsz]; exact hnwb, fun hne ↦ ?_,
         utf8At h hrs rfl hA hb hm hw (by decide +kernel) hrsp⟩
       · rw [hrsi]
