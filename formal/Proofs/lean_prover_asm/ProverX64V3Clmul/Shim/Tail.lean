@@ -344,7 +344,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
   refine Eventually.mono (At2.call hA hm hpc (hdrop σ r.program r.bl) hpre hdi (σ := [])
     (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := Rc c σ (fun a ↦ ∃ b ∈ r.bl, InRange b.1 b.2 a) s1.data) hok ?_) fun s2 h ↦ ⟨_, h⟩
-  intro s2 ⟨⟨σ', hpost⟩, hdf2⟩
+  intro s2 ⟨⟨σ', hpost⟩, hdf2, _⟩
   have hfreshG : ∀ a, (∃ b ∈ r.bl, InRange b.1 b.2 a) → c.Fresh a := fun a ⟨b, hb, hin⟩ ↦ by
     obtain ⟨hl, hf, -⟩ := ht1.2 b (by simpa using hb)
     obtain ⟨j, hj, rfl⟩ := inRange_exists (hn1.2.1.2.2 b hl).2.1 hin
