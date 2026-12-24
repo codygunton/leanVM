@@ -150,7 +150,7 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     have := hs1.2.1
     omega
   refine ⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hrsp, Fragment.fragBase_toNat hF.1]
     have := hF.1
     have := h.2.1
@@ -168,6 +168,8 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     exact Nat.lt_of_le_of_lt hL63 (by decide)
   · rw [hrdi]
     exact Fragment.GotApart.sub hF.gotApart fun q hq => hF.inFrag_slot (o := 320) (n := 24) (by decide) hq
+  · rw [hrdi]
+    exact fun i hi => hk _ (hF.2.2.1.shift (o := 320) (n' := 24) (by decide) i hi)
   · rw [hrsi]
     exact (hreg _ hpsM).2.2
   · rw [hrdi, hrsi]
@@ -357,7 +359,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (ProverAsm.Statement.SpecOrAlloc.orStop (hsv σ0 sponge proof [] (heap0 buf cap0 p)))
     hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
+  obtain ⟨σ', hpost, -, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
   rw [hrdi] at hzc hzp
