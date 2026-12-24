@@ -185,7 +185,7 @@ theorem world_leaf0 (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     by rw [df_leaf hm]; exact hdf,
     formAt_congr hfa fun p hp => hs p fun hr => hp fun h => h.elim (hself p hr) (hblk p hr),
     hso, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw,
-    fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2 h0).imp_left hHk⟩
+    fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩
   intro h i hi
   obtain ⟨v, hv, hle⟩ := h i hi
   obtain rfl : i = 0 := by omega

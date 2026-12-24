@@ -43,6 +43,10 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg :
   {m0 : MachineData} {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
   {d d' : MachineData}
 
+/-- An occupied `tf` keeps the world's tree occupied. -/
+theorem world_occ (hW : World rt σ0 m0 tf σ fc n xs d) : Occupied tf → Occupied n :=
+  hW.2.2.2.2.2.2.2.2.2
+
 /-- `World`'s runtime part. -/
 theorem world_m (hW : World rt σ0 m0 tf σ fc n xs d) : WorldM rt σ0 m0 tf σ (formBlocks n ++ xs) d := by
   obtain ⟨h1, h2, -, -, h5, h6, h7, -⟩ := hW
@@ -94,7 +98,7 @@ theorem world_frame (hW : World rt σ0 m0 tf σ fc n xs d) (hk : Kept d.dmem d'.
   refine ⟨hrt.frame hs hk (fun a h => (hR a h).1) hg, hdf,
     formAt_congr hfa fun p hp => hs p fun hr => hp fun h => h.elim (hR p hr).2.1 (hR p hr).2.2,
     hso, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw,
-    fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2 h0).imp_left hHk⟩
+    fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩
   intro h i hi
   obtain ⟨v, hv, hle⟩ := h i hi
   obtain rfl : i = 0 := by omega
@@ -141,7 +145,7 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
   refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hdf,
     formAt_congr hfa fun p hp => hpost.2.2.2.1 p fun h => hp fun h' => hnot p h' h,
     hso, swapLive_trans hsw0 hsw, fun b hb => ?_, hpw, fun h0 => (hht.1 h0).imp_left hHk,
-    fun h0 => (hht.2 h0).imp_left hHk⟩
+    fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt.2 a h
     · exact .inr (unm_of_kept hk0 h)

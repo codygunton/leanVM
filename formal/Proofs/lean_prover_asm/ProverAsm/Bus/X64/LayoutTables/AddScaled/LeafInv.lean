@@ -526,7 +526,7 @@ def LenByte (m0 : MachineData) (p : BitVec 64) : Prop :=
 
 /-- **The world with a subtree replaced**: memory that changes only in the subtree's blocks, on the stack
 and in `self`'s length, holding a new subtree at the same address (its blocks the old one's and the spare
-ones), the tree's entries the new form's, a longer one. -/
+ones), the tree's entries the new form's, a longer one, occupied when the old tree was. -/
 theorem world_plug (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
     {T : Node} (hW : World rt σ0 m0 tf σ fc (some T) xs d) {cx : Path} {nd nd' : Node}
     (hT : plug cx nd = T) (hok : PathOk cx) {h : Nat}
@@ -537,7 +537,8 @@ theorem world_plug (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
     {xs' : List (BitVec 64 × Nat)} (hbl : (nd'.blocks ++ xs').Perm (nd.blocks ++ xs))
     {fc' : FormRs} (hfc : (plug cx nd').entries = fc'.terms) (hso : fc'.Sorted)
     (hlen : UsizeAt d'.dmem (off (reg m0 .rdi) 16) fc'.terms.length)
-    (hlen' : fc.terms.length ≤ fc'.terms.length) :
+    (hlen' : fc.terms.length ≤ fc'.terms.length)
+    (hocc : Occupied (some (plug cx nd)) → Occupied (some (plug cx nd'))) :
     World rt σ0 m0 tf σ fc' (some (plug cx nd')) xs' d' := by
   have hC := ctx hpre hS
   subst hT
@@ -589,7 +590,8 @@ theorem world_plug (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
         h1 ⟨b, List.mem_append_left _ hb, hr⟩, hfc⟩, hso,
     ?_, fun b hb => (hnew b (hperm.mem_iff.mp hb)).imp id fun h => h.kept hk,
     (hperm.pairwise_iff fun {_ _} h => apart_symm h).mpr hpw, fun h0 => (hht.1 h0).imp hHk fun h12 => by omega,
-    fun h0 => (hht.2 h0).imp hHk (Or.imp (fun h12 => by omega) fun h => nomatch h)⟩
+    fun h0 => (hht.2.1 h0).imp hHk (Or.imp (fun h12 => by omega) fun h => nomatch h),
+    fun ho => hocc (hht.2.2 ho)⟩
   · rw [addr_plug cx nd nd' ha]
     exact usizeAt_congr hs hroot fun i hi => by simpa [off] using hs16 0 (by omega) i hi
   · obtain ⟨rest, h1, h2⟩ := hsw

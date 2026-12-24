@@ -69,6 +69,13 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
+/-- The tree with the split child's halves in a parent with room: occupied when `tf` is. -/
+theorem fit_occ {σ : RtState} {fc : FormRs} {T : Node} {xs : List (BitVec 64 × Nat)} {d : MachineData}
+    (hW : World rt σ0 m0 tf σ fc (some T) xs d) {p : Node} {i : Nat} {cx : Path} {o l r : Node} {kup : KV}
+    (hT : plug ((p, i) :: cx) o = T) (hok : PathOk ((p, i) :: cx)) (hocc : Occupied tf → l.Full ∧ r.Full) :
+    Occupied tf → Occupied (some (plug cx (insP p i l kup r))) := fun ho =>
+  occupied_plug_insP hok kup (hT ▸ world_occ hW ho) (hocc ho).1 (hocc ho).2
+
 /-- **The climb ends at a parent with room**: `insP` in memory below the parents, memory since the climb's
 state changed only on the stack, in `self`'s length (one more) and in `insP`'s blocks; the value's update next,
 the key's leaf (30) and index (49) the climb's (73, 62). -/
@@ -83,7 +90,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     (hg : ∀ j, 22 ≤ j → j ≤ 28 → g'' j = g' j) (h30 : g'' 30 = g' 73) (h49 : g'' 49 = g' 62) :
     PV rt σ0 m0 f g tf tg g'' d := by
   obtain ⟨t, h, kk, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk00, hT, hPS, hSh, hH, hE,
-    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen1, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen1, hnl, hnr, hkb, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   have hkd : Kept m0.dmem d1.dmem := hk00.trans hk1
   have hok := hPS.ok
   have hok' : PathOk cx := fun q hq => hok q (List.mem_cons_of_mem _ hq)
@@ -118,7 +125,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     · exact .inr ⟨b, hb, hr⟩
   have hPbl : ∀ q, InRegions P.blocks q → InRegions (formBlocks (some T) ++ ys ++ xs ++ []) q := fun q hq =>
     (hPin q hq).elim (fun ⟨b, hb, hr⟩ => ⟨b, by simp [hn0T b hb], hr⟩)
-      fun ⟨b, hb, hr⟩ => ⟨b, by simp only [List.mem_append] at hb ⊢; tauto, hr⟩
+      fun ⟨b, hb, hr⟩ => ⟨b, by rcases List.mem_append.mp hb with hb | hb <;> simp [hb], hr⟩
   have hTbl : ∀ q, InRegions (formBlocks (some T)) q → InRegions (formBlocks (some T) ++ ys ++ xs ++ []) q :=
     fun q ⟨b, hb, hr⟩ => ⟨b, by simp [hb], hr⟩
   -- the bytes memory changed since `d0`
@@ -216,7 +223,8 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
       show TermsSorted _ by rw [hent]; exact entryAdd_sorted _ _ _ hTs,
       ⟨rest, h1, h2.trans (hperm.append_right rest).symm⟩, fun b hb => hnew b (hperm.mem_iff.mp hb),
       (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr (hgrow (hht.1 h0)),
-      fun h0 => .inr (.inl (hgrow ((hht.2 h0).imp_right fun h => h.resolve_right fun h => nomatch h)))⟩
+      fun h0 => .inr (.inl (hgrow ((hht.2.1 h0).imp_right fun h => h.resolve_right fun h => nomatch h))),
+      fit_occ hW0 hT hok hocc⟩
   -- the key's leaf below `insP`
   set idx : Nat := if side then i else i + 1 with hidx
   have hplugP : plug (pH ++ [(P, idx)]) nd = P := insP_plug (p := .mk a ks es) hi hpH

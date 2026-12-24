@@ -89,7 +89,8 @@ blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the re
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
 memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
 `add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
-the call); the three forms not the runtime's; the direction flag clear. -/
+the call); its tree occupied when `self`'s was (`Occupied`, `add_scaled`'s); the three forms not the runtime's;
+the direction flag clear. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
@@ -98,7 +99,7 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧
+    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧ (Occupied tf → Occupied n) ∧
     NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end

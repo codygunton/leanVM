@@ -127,7 +127,7 @@ theorem world_entry (hpre : AddScaledPre rt S σ0 f g tf tg m0) : World rt σ0 m
   refine ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hdf, hfa, hso,
     ⟨rest, hr, by simpa using hr⟩, fun b hb => .inl (by simpa using hb),
     by simpa using hpw.sublist (((List.sublist_append_left _ (formBlocks tg)).trans
-      (List.sublist_cons_self _ _)).trans (List.sublist_append_right _ _)), fun h => .inl h, fun h => ?_⟩
+      (List.sublist_cons_self _ _)).trans (List.sublist_append_right _ _)), fun h => .inl h, fun h => ?_, id⟩
   -- a null root: no tree (a tree's root block is not at `0`)
   cases tf with
   | none => exact .inr (.inr rfl)

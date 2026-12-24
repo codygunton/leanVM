@@ -199,7 +199,7 @@ theorem a_addS (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S
     obtain ⟨s0, hat0, -, hbs, hz0⟩ := hacc s hat
     refine ⟨s0, formBlocks (tfOf s), [], hat0, hbs, blkIn_mono hbl fun x hx => List.mem_append_left _ hx,
       fun σ d2 hq => ?_⟩
-    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, -, hno, hdf2⟩ := hq
     refine ⟨σ', formBlocks n', _, hpost, fun a h => ?_, fun a h hg => ?_,
       ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩,
       fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩

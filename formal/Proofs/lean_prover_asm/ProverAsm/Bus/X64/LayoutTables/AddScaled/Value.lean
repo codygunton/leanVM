@@ -317,7 +317,9 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     by show SwapLive σ0 σ _ ((plug ctx _).blocks ++ []); rw [hTb]; exact hsw,
     fun b hb => ?_, by show ((plug ctx _).blocks ++ []).Pairwise _; rw [hTb]; exact hpw,
     fun h0' => by rw [hlen]; exact (hht.1 h0').imp_left hHk,
-    fun h0' => by rw [hlen]; exact ((hht.2 h0').imp_left hHk).imp_right (Or.imp_right fun h => nomatch h)⟩
+    fun h0' => by rw [hlen]; exact ((hht.2.1 h0').imp_left hHk).imp_right (Or.imp_right fun h => nomatch h),
+    fun ho => occupied_plug_congr (n := .mk a ks es) hPS.ok rfl (by simp [Node.setKey, Node.keys])
+      (by rw [hplug]; exact hht.2.2 ho)⟩
   · have hb' : b ∈ formBlocks (some T) ++ [] := by
       have : b ∈ (plug ctx ((Node.mk a ks es).setKey i (ks[i].1, x))).blocks ++ [] := hb
       rw [hTb] at this; exact this

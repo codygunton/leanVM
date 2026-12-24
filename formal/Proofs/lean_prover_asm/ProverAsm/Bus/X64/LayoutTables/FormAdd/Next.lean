@@ -74,7 +74,7 @@ theorem nx_exit (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
   have h0 : (nx.envAt k gh st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 128, 136) :=
     (std_cut1 hA (by decide +kernel)).frame
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
-  obtain ⟨n, rest, Fd, hrt, h0', h1, hp, -, hF, ⟨hres, hpw⟩, hH⟩ := (MemAt.leaf0 hpre hS hA hM hm hw).2
+  obtain ⟨n, rest, Fd, hrt, h0', h1, hp, -, hF, ⟨hres, hpw⟩, hH, hocc⟩ := (MemAt.leaf0 hpre hS hA hM hm hw).2
   have hsc : ∀ q, InRange (rspOf m0 - BitVec.ofNat 64 S) S q ↔
       (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat := fun q => by
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
@@ -86,7 +86,7 @@ theorem nx_exit (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
     · exact .inl hin
     · exact .inr (.inl hin)
   refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, e4.mono fun q h => ?_, fun p ho => ?_, hrt.1.2.2⟩, hF,
-    ⟨rest, h0', by simpa using h1⟩, fun b hb' => ⟨(hres b hb').1, (hres b hb').2.1, fun i hi => ?_⟩, hpw, hH,
+    ⟨rest, h0', by simpa using h1⟩, fun b hb' => ⟨(hres b hb').1, (hres b hb').2.1, fun i hi => ?_⟩, hpw, hH, hocc,
     forms_not_own hpre hrt, (df_leaf hm).trans hdf⟩
   · rcases h with ⟨qq, hqq, bb, sz, hbb, hlo, hhi⟩ | ((h | h) | h) | (h | h | h) | h
     · simp only [nx, mk, List.append_nil, List.mem_singleton] at hqq

@@ -81,7 +81,7 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   generalize hnr_def : g' 176 = nr at h176 hU hn0 hn544
   obtain ⟨-, bl, -, -, hblm, hpw, -⟩ := up_worldM hU
   obtain ⟨t, h, kk, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk00, hT, hPS, hSh, hH, hE,
-    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   simp only [plug] at hT
   subst hT
   set hl := (g' 170).toNat with hhl
@@ -379,7 +379,8 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       show TermsSorted _ by rw [hent]; exact entryAdd_sorted _ _ _ hTs,
       ⟨rest, h1, h2.trans (hperm.append_right rest).symm⟩, fun b hb => hnew b (hperm.mem_iff.mp hb),
       (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr (hgrow (hht.1 h0)),
-      fun h0 => .inr (.inl (hgrow ((hht.2 h0).imp_right fun h => h.resolve_right fun h => nomatch h)))⟩
+      fun h0 => .inr (.inl (hgrow ((hht.2.1 h0).imp_right fun h => h.resolve_right fun h => nomatch h))),
+      fun ho => by rw [hT']; exact occupied_root nr kup (hocc ho).1 (hocc ho).2⟩
   -- the key's leaf below the new root
   set i : Nat := if side then 0 else 1 with hi
   have hplug : plug (pH ++ [(T', i)]) nd = T' := by

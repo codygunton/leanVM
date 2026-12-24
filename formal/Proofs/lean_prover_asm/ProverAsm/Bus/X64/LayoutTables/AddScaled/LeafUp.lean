@@ -46,6 +46,42 @@ def halfR (b : BitVec 64) (ks : List KV) (i : Nat) (kv : KV) : Node :=
 theorem midOld_idx : ∀ i ≤ 11, (i ≤ 5 → i ≤ midOld i) ∧ (¬i ≤ 5 → midOld i + 1 ≤ i ∧ i - (midOld i + 1) ≤ 10 - midOld i) := by
   decide
 
+theorem midOld_range :
+    ∀ i ≤ 11, (i ≤ 5 → 4 ≤ midOld i ∧ midOld i ≤ 5) ∧ (¬i ≤ 5 → 5 ≤ midOld i ∧ midOld i ≤ 6) := by
+  decide
+
+/-- **The full leaf's left half is full**: five or six keys. -/
+theorem full_halfL (a : BitVec 64) (ks : List KV) (hk : ks.length = 11) {i : Nat} (hi : i ≤ 11) (kv : KV) :
+    (halfL a ks i kv).Full := by
+  obtain ⟨hL, -⟩ := midOld_idx i hi
+  obtain ⟨hm1, hm2⟩ := midOld_range i hi
+  unfold halfL
+  split
+  · next h =>
+    refine Node.full_mk.mpr ⟨?_, fun _ h => absurd h List.not_mem_nil⟩
+    rw [List.length_insertIdx_of_le_length (by rw [List.length_take]; omega), List.length_take]
+    omega
+  · next h =>
+    refine Node.full_mk.mpr ⟨?_, fun _ h => absurd h List.not_mem_nil⟩
+    rw [List.length_take]
+    omega
+
+/-- **The full leaf's right half is full**: six or five keys. -/
+theorem full_halfR (b : BitVec 64) (ks : List KV) (hk : ks.length = 11) {i : Nat} (hi : i ≤ 11) (kv : KV) :
+    (halfR b ks i kv).Full := by
+  obtain ⟨-, hR⟩ := midOld_idx i hi
+  obtain ⟨hm1, hm2⟩ := midOld_range i hi
+  unfold halfR
+  split
+  · next h =>
+    refine Node.full_mk.mpr ⟨?_, fun _ h => absurd h List.not_mem_nil⟩
+    rw [List.length_drop]
+    omega
+  · next h =>
+    refine Node.full_mk.mpr ⟨?_, fun _ h => absurd h List.not_mem_nil⟩
+    rw [List.length_insertIdx_of_le_length (by rw [List.length_drop]; omega), List.length_drop]
+    omega
+
 /-- **The full leaf's insertion** is the two halves around the middle key. -/
 theorem ins_halves (a b : BitVec 64) (ks : List KV) (hk : ks.length = 11) {i : Nat} (hi : i ≤ 11) (kv : KV) :
     ins (.mk a ks []) i kv none b = .split (halfL a ks i kv) (ks.getD (midOld i) kv) (halfR b ks i kv) := by
@@ -452,7 +488,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       got_congr hG fun j h1 h2 => hg j (by omega), hW, hk0, hAr.1, hPS, shape_of_nodeAt hn0, by rw [← hHe]; exact hH0,
       ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [← List.append_assoc] at hWM; rw [List.append_nil]; exact hWM, hk.trans hk1,
       hs.mono fun p hp => (hR p hp).imp_right (Or.imp_right Or.inl), hlenN, ?_, ?_, hkup',
-      ?_, trivial, rfl, rfl,
+      fun _ => ⟨full_halfL a ks h11 hi11 kv, full_halfR b ks h11 hi11 kv⟩, ?_, trivial, rfl, rfl,
       by show (hks.insertIdx idx kv).length ≤ 11; rw [List.length_insertIdx_of_le_length hidx]; omega,
       by rw [hg 73 (by omega), g73]; rfl, ?_⟩
     · rw [halves_entries a b ks h11 hi11 kv, ← hfi]
