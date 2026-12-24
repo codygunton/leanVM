@@ -32,6 +32,7 @@ defaultTargets = [
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
+  "ProverAsmBusScaled",
   "ProverAsmFieldE",
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
@@ -269,6 +270,13 @@ globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
 
 # `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
 # Kraken's semantics, joined in `flush_spec`.
+# `leaf::BusForm::scaled`'s machine code against its contract (`ProverAsm/Bus/X64/Scaled*`,
+# `Contract.Bus.Scaled`): the symbolic executor's walks, its three products on Kraken's semantics.
+[[lean_lib]]
+name = "ProverAsmBusScaled"
+roots = []
+globs = ["ProverAsm.Bus.X64.Scaled.+"]
+
 [[lean_lib]]
 name = "ProverAsmBusFlush"
 roots = []
