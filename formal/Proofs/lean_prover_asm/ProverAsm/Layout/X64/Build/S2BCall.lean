@@ -10,7 +10,7 @@ cut of the placements has regions past the allocations' (`rsB xs`): a call needs
 runtime's and off the callees' stack (`ExtraOff`).
 
 - `rsB_off`: a byte of a cut of the placements' regions, none of the runtime's and off the callees' stack;
-- `mallocB`: `malloc`'s call from a cut of the placements.
+- `allocB`: an allocator's call (`malloc`, `__rust_alloc`) from a cut of the placements.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -81,24 +81,31 @@ theorem atB_of {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
   · exact .inr (.inr (.inl h1))
   · exact .inr (.inr (.inr h1))
 
-/-- **`malloc`'s call from a cut of the placements**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
-ghost `res`: null, or a block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live
-before. -/
-theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    {Sr : Nat} (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
+/-- **An allocator's call from a cut of the placements** (`l`, with the precondition `Pre` and a postcondition
+`Allocated` of `rdi` bytes), of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a
+block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
+theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Sr : Nat} (hSr : Sr + 8 ≤ S) {l : Label} {Pre : RtState → MachineData → Prop}
+    {al : MachineData → BitVec 64 → Prop}
+    (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
+      (reg m .rdi).toNat (al m)) ∧ m'.df = false))
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {B : Cut2}
     {xs ys : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} {ax : List (Sym × Nat × Int)}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : B.rs = rsB ys)
-    (hBb : B.bounds = boundsD ++ []) (hBa : B.aliases = aliasD ++ ax) (hax : ax = [])
+    (hBb : B.bounds = boundsD ++ []) (hBa : B.aliases = aliasD ++ ax)
     (hBi : B.i = A.ret) {res : Nat} (hres : 93 ≤ res) {lf : Leaf} {σl : List (Nat × Sym)}
     (hσ : ∀ q ∈ σl, 93 ≤ q.1)
+    (hax : ∀ (d2 : MachineData), ∀ q ∈ ax,
+      q.1.eval (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2) =
+        (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R A X g st)
     (hb : ∀ σ, X g σ st.data → BlksB σs T sc m0 (A.envAt k g st.data) dx g σ st.data)
     (hxo : ∀ σ, R σ st1.data → X g σ st.data → ExtraOff S m0 (A.envAt k g st.data) σ)
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
+    (hpre : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pre σ st1.data)
     {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) {p : Nat} (hp : B.rs.length ≤ p)
     (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)
     (hcov : (covL A p (A.dirty ++ [])).all (covered σl (exOf [(.rax, res)] []) A B) = true)
@@ -108,6 +115,7 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
+      LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       (reg st2.data .rax = 0 ∨ (Blk σs T sc m0 (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
@@ -122,8 +130,8 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   have hb1 := hbx.1.keep hkb1 (fun _ h => h) hgp1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   have hrsp1 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm hrsp
-  have hpre := hRO.pre hr1 hk0 hrsp1 hSr
-  have hla1 : LiveApart σ st1.data.dmem := hpre.2.2.1
+  have hpre1 := hRO.pre hr1 hk0 hrsp1 hSr
+  have hla1 : LiveApart σ st1.data.dmem := hpre1.2.2.1
   have he : ∀ {d2 : MachineData}, ∀ j < 93, gC σl [(.rax, res)] [] (A.envAt k g st.data) d2 j = g j :=
     fun {d2} j hj => (gC_gok _ _ _ _ d2 j (by simp [exOf]; omega)).trans (gOf_low hσ _ hj)
   refine (At2.call (B := B) (σ := σl) (res := [(.rax, res)]) (resM := []) (p := p)
@@ -131,7 +139,7 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
       (P' := PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
-      hA hm hpc (hmal σ) ⟨hpre, by rw [hrdi]; exact hn, hm.df.trans hB.1⟩ hBi hok fun st2 hq => ?_).mono
+      hA hm hpc (hspec σ) (hpre σ hpre1 (hm.df.trans hB.1)) hBi hok fun st2 hq => ?_).mono
       fun _ h2 => ⟨_, atB_of h2⟩
   obtain ⟨⟨σ', hpost, hres'⟩, hdf2⟩ := hq
   have hkl : KeepsLive σ σ' := fun b hb => by
@@ -149,7 +157,10 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   · obtain ⟨ho, hbel⟩ := rsB_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo1 hrb hi
     exact hh.elim ho fun hs => hbel (Fragment.callee_scratch hstk hSr hrsp1 hs).1
   · intro q hq
-    rw [hBa, hax, List.append_nil] at hq
+    rw [hBa] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    swap
+    · exact hax _ q hq
     exact aliasD_at hA (by rw [hAr]; exact rsB_eq xs) hAa (by rw [hBr]; exact rsB_eq ys)
       (fun j hj => he j (by omega)) ((he 87 (by omega)).trans h87) _ q hq
   · intro q hq
@@ -187,7 +198,7 @@ theorem mallocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
         hw.elim (fun hg => hg.elim) id)), hs1 q fun hw => hq (.inl hw)]
       rfl
     refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hbuf hR'
-      (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hpost.2.2.1 hkl hs2 ?_⟩
+      (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hpost.2.2.1 hkl hs2 hla1 hk hrsp1 ?_⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) (hk.trans hpost.1.2))
     rcases hres' with ⟨h0, -⟩ | ⟨-, hH, -, hl⟩
     · exact .inl h0
