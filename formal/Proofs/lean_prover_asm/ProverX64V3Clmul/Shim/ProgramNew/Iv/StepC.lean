@@ -110,14 +110,14 @@ theorem kh_fr (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hfree : Fr
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sc a ∨ InRange (g 73) (9 + 128 * r.prog.length) a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  rintro st2 ⟨⟨σ2, hpost⟩, hdf2⟩
+  rintro st2 ⟨⟨σ2, hpost, hhq⟩, hdf2⟩
   rcases hpost with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
   · exact absurd (hrdi.symm.trans h0) h73
   rw [hrdi] at hpost hl
   have hGF : ∀ a, InRange (g 73) (9 + 128 * r.prog.length) a → Fresh r.σ0 r.m0 a := fun a h => by
     obtain ⟨i, hi, rfl⟩ := inRange_cases hnwI h
     exact hibF i hi
-  have hB2 := RtB.free hpre hS (nb := [sb r g]) hB1 hk0 hrsp hpost hl
+  have hB2 := RtB.free hpre hS (nb := [sb r g]) hB1 hk0 hrsp hpost hl hhq
   have hsbk := live_kept_post hpre hS hB1.1 hB1.2.2.2.2.2.1 hrsp hpost hsb fun i hi h =>
     not_inRange_of_apart hnwS hnwI hap hi h
   refine ⟨rt_callEff hpre hS hA (by decide) (by decide) hm hrsp hB1.1 hpost hGF,
@@ -178,11 +178,11 @@ theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 65)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)), hG2,
     hiv.ghosts fun j hj => by interval_cases j <;> rfl, hX, ?_⟩
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · exact .inl ⟨h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl⟩
+  rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+  · exact .inl ⟨h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl hal.2.2⟩
   · rw [hN] at hH hl
     exact .inr ⟨h0, hdf2, σ2, (RtB.alloc hpre hS hB1 hk0 hrsp hpost hH
-      (by have := nBlk_pos hn0; omega) hl).1⟩
+      (by have := nBlk_pos hn0; omega) hl hal.2.2).1⟩
 
 /-- **At `a2`**: a null buffer ends at `raw_vec::handle_error`; else the first block, `chunk` with
 `PChunk 0`. -/

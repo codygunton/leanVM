@@ -33,7 +33,7 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {m0 d1 d2 : Machi
 /-- **`RtIn` after a call** from `d1` (the runtime at `σ`) to `d2` (at `σ'`): the runtime's state
 at `d2`, owning only what it owned or what was not data memory at the call; every live block kept;
 the new ones `TABLES`' buffers, handed out of the runtime's memory or of memory that was not data
-memory at the call; `TABLES`' buffers at the call still its buffers. -/
+memory at the call; `TABLES`' buffers at the call still its buffers; the hole as at the entry. -/
 theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d1)
     (hkl : KeepsLive σ0 σ) (hnl : NewLiveIn σ0 σ d1.dmem nb) (how : Owned σ0 m0 σ nb)
@@ -44,7 +44,8 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (htab' : GPowTablesAt σ' d2.dmem) (hgb : ∀ b ∈ gPowBlocks d1.dmem, b ∈ gPowBlocks d2.dmem)
-    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) (htf' : TabFrom σ0 m0 d2.dmem) :
+    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) (htf' : TabFrom σ0 m0 d2.dmem)
+    (hhk' : HoleKept m0 d2) :
     RtIn rt σ0 m0 nb d2 := by
   have hunm : ∀ p, (d1.dmem.get? p).isNone → Unm m0 p := fun p h => by
     unfold Unm
@@ -58,7 +59,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     h.elim (hrt.2.2 p) fun h => .inr (hunm p h)
   refine ⟨hdf, σ', ⟨hinv, ⟨hla, hgs⟩, fun a ha => hprov a (hown a ha)⟩, htab',
     fun b hb => hkl' b (hkl b hb), fun b hb hb0 => ?_, ⟨how.1, fun b hb => ?_⟩, fun b hb hb0 => ?_,
-    hnt', htf'⟩
+    hnt', htf', hhk'⟩
   · by_cases hs : b ∈ σ.live
     · exact (hnl b hs hb0).imp id (hgb b)
     · exact .inr (hnew b hb hs).1

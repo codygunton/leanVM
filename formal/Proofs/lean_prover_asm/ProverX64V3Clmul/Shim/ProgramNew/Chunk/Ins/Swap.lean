@@ -65,11 +65,14 @@ theorem vecBlock_one (size cap ptr : Nat) : AtMostOne (vecBlock size cap ptr) :=
 theorem RtInAt.congr [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {nb : List HeapBlock} {σ : RtState} {d d' : MachineData} (h : RtInAt rt σ0 m0 nb σ d)
     (hdm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : RtInAt rt σ0 m0 nb σ d' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  refine ⟨hdf.trans h1, ?_, hdm ▸ h3, h4, hdm ▸ h5, h6, h7, hdm ▸ h8, hdm ▸ h9⟩
-  unfold ProverAsm.Bus.X64.RtAt at h2 ⊢
-  rw [hdm]
-  exact h2
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  refine ⟨hdf.trans h1, ?_, hdm ▸ h3, h4, hdm ▸ h5, h6, h7, hdm ▸ h8, hdm ▸ h9, fun p hp hn => ?_⟩
+  · unfold ProverAsm.Bus.X64.RtAt at h2 ⊢
+    rw [hdm]
+    exact h2
+  · show (d'.dmem.get? p).isNone
+    rw [hdm]
+    exact h10 p hp hn
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8}
@@ -88,7 +91,8 @@ theorem RtInAt.swap (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0)
     (hsc : ∀ a, scratch d1 Sc a → scratchRet m0 S a)
     (hlive : σ'.live = new ++ old.foldl List.erase σ.live)
     (hnew : ∀ b ∈ new, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
-      (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ G (b.1 + BitVec.ofNat 64 i)) :
+      (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ G (b.1 + BitVec.ofNat 64 i))
+    (hh : HoleKept d1 d2) :
     RtInAt rt σ0 m0 nb' σ' d2 := by
   have hnd : nb.Nodup := h.2.2.2.2.2.1.1
   have hnbL : ∀ b ∈ nb, b ∈ σ.live := fun b hb => (h.2.2.2.2.2.1.2 b hb).2.1
@@ -109,7 +113,7 @@ theorem RtInAt.swap (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0)
     refine hp'.nodup_iff.mpr (List.nodup_append.mpr ⟨hnew1.nodup, (List.nodup_append.mp hndK).2.1,
       fun a ha b hb he => hnewK a ha (he ▸ hb)⟩)
   refine RtInAt.call hpre h hpost hk0 hdf hG hsc (fun b hb hbn => ?_) (fun b hb => ?_)
-    (fun b hb hb' => ?_) hnd' (fun b hb => ?_) (fun b hb hbn i hi => ?_)
+    (fun b hb hb' => ?_) hnd' (fun b hb => ?_) (fun b hb hbn i hi => ?_) hh
   · rw [hlive]
     exact List.mem_append_right _ (mem_foldl_erase hold hb fun ho => hbn (holdnb b ho))
   · rw [hlive] at hb

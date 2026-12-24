@@ -104,7 +104,7 @@ theorem free_call (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
       obtain ⟨hp', he⟩ := h.p
       rw [he] at h
       exact { h with p := hp' }
-  rintro st2 ⟨⟨σ2, hpost⟩, hdf2⟩
+  rintro st2 ⟨⟨σ2, hpost, hhq⟩, hdf2⟩
   rcases hpost with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
   · exact absurd (hrdi.symm.trans h0) hx0
   rw [hrdi] at hpost hl
@@ -121,7 +121,7 @@ theorem free_call (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
         have hbn := List.mem_of_mem_erase hb
         have hbx : b ≠ x := fun he => (hnd.mem_erase_iff.mp (he ▸ hb)).1 rfl
         rw [hl]; exact (List.mem_erase_of_ne hbx).mpr (how b hbn).2.1)
-      (fun b hb hbn => absurd (List.mem_of_mem_erase hb) hbn)
+      (fun b hb hbn => absurd (List.mem_of_mem_erase hb) hbn) hhq
   have hgC : gC [] [] [] (A.envAt r.k g st.data) st2.data = g := gC_nil' _ _
   rw [hgC]
   have hk2 : Kept st.data.dmem st2.data.dmem := hk1.trans hpost.1.2
@@ -226,7 +226,7 @@ theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok
       unfold gC
       rw [h1]
       rfl) hk2 ?_⟩
-  rcases hal2.2 with ⟨h0, -⟩ | ⟨h0, hH, -, -⟩
+  rcases hal2.2.1 with ⟨h0, -⟩ | ⟨h0, hH, -, -⟩
   · exact .inl (hg73.trans h0)
   · obtain ⟨hB2, -⟩ := RtInAt.alloc hpre hB hal2 h0 hk0 hdf2 fun a h => Iv.scratch_m0 hpre hSc hrsp h
     rw [hrdi] at hH hB2

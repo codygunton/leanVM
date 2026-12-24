@@ -200,7 +200,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
     bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length) ++ []
   have hrin' : RtIn rt r.σ0 r.m0 nbl st'.data :=
     Err.RtIn.leaf hpre hS hA rfl hrin hm (by decide) wrFin
-  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, -, -, -⟩ := hrin'
+  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, -, -, -, hhk⟩ := hrin'
   -- the leaf writes neither `cbl` nor `nbl`
   have hR : ∀ a, InLim (fin.envAt r.k g st.data) limF a →
       scratch r.m0 S a ∨ InRange (reg r.m0 .rdi) 216 a :=
@@ -246,7 +246,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
   have h31 : (g 31).toNat ≠ 0 := fun h =>
     (hrt.2.1.1.2.2 _ (hlive _ hsb)).2.2.1 (BitVec.eq_of_toNat_eq (by simpa using h))
   -- the result
-  refine .done _ (.inl ⟨hpc', hrsp', σ, hdf', htab, ?_⟩)
+  refine .done _ (.inl ⟨hpc', hrsp', ⟨σ, hdf', htab, ?_⟩, hhk⟩)
   rw [hok]
   refine ⟨⟨⟨hsv', hrt.1, hrt.2.1.1, hso'.mono fun a h => ?_,
       fun p hp => (hrt.2.2 p hp).elim .inl fun h => .inr (.inl h), hrt.2.1.2⟩, hrt.2.2⟩,

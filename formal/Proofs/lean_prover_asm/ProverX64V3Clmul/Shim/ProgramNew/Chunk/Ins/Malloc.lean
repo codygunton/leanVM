@@ -120,13 +120,13 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
     · rename_i h0
       rw [List.append_nil]
       have hlv : σ'.live = σ.live := by
-        rcases hal'.2 with ⟨-, h⟩ | ⟨h, -⟩
+        rcases hal'.2.1 with ⟨-, h⟩ | ⟨h, -⟩
         · exact h
         · exact absurd h0 h
       refine rtIn_iff.mpr ⟨σ', RtInAt.call hpre hrtA hpost hk1 hdf2 (fun _ h => h.elim) hsc
         (fun b hb _ => by rw [hlv]; exact hb) (fun b hb => .inl (by rw [← hlv]; exact hb))
         (fun b hb _ => hb) hnd (fun b hb => by rw [hlv]; exact (how b hb).2.1)
-        (fun b hb hb' => absurd hb hb')⟩
+        (fun b hb hb' => absurd hb hb') hal'.2.2⟩
     · rename_i h0
       have := (RtInAt.alloc hpre hrtA hal' h0 hk1 hdf2 hsc).1
       rw [List.append_assoc] at this

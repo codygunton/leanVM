@@ -107,9 +107,9 @@ theorem blkG_ghosts {cj : Nat} {ex : List HeapBlock} {g g' : Nat → BitVec 64} 
 /-- `RtIn` holds of a permutation of the blocks. -/
 theorem RtIn.perm {σ0 : RtState} {m0 d : MachineData} {nb nb' : List HeapBlock}
     (h : RtIn rt σ0 m0 nb d) (hp : nb.Perm nb') : RtIn rt σ0 m0 nb' d := by
-  obtain ⟨hdf, σ, hrt, htab, hkl, hnl, ⟨hnd, how⟩, hnf, hnt, htf⟩ := h
+  obtain ⟨hdf, σ, hrt, htab, hkl, hnl, ⟨hnd, how⟩, hnf, hnt, htf, hhk⟩ := h
   refine ⟨hdf, σ, hrt, htab, hkl, fun b hb hb0 => ?_, ⟨hp.nodup_iff.mp hnd, fun b hb => how b
-    (hp.mem_iff.mpr hb)⟩, hnf, fun b hb => hnt b (hp.mem_iff.mpr hb), htf⟩
+    (hp.mem_iff.mpr hb)⟩, hnf, fun b hb => hnt b (hp.mem_iff.mpr hb), htf, hhk⟩
   rcases hnl b hb hb0 with h | h
   · exact .inl (hp.mem_iff.mp h)
   · exact .inr h

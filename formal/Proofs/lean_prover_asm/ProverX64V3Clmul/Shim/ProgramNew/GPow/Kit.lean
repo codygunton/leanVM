@@ -311,7 +311,7 @@ theorem built_table {σ : RtState} {d : DataMem} (ht : GPowTablesAt σ d)
     have hwc : wordOf d (off (addrOf gPowTablesLabel) (24 * k)) 8 = cap :=
       (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
     have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := hb.2
-    simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+    simp only [gPowBlocks, TablesBuilt, hw0, ↓reduceIte, List.mem_map, List.mem_range]
     refine ⟨k, hk, ?_⟩
     rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · have := ks_usize hks (i := i) (by simpa using hi)

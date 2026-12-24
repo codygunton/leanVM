@@ -150,13 +150,13 @@ theorem mc_kh (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hkh : Kecc
     (clim := [(0, 464, 496)]) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  rintro st2 ⟨σ2, hdf2, ⟨hpost, hown2⟩, hkl2, hsub2, hdig⟩
+  rintro st2 ⟨σ2, hdf2, ⟨hpost, hown2⟩, hkl2, hsub2, hdig, hhq⟩
   rw [hout] at hpost hdig
   have hG2 : ∀ a, InRange (rspOf r.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 464) 32 a →
       scratchRet r.m0 S a := fun a h => by
     obtain ⟨i, hi, rfl⟩ := inRange_cases hnwO h
     exact (hframe i hi).1
-  have hB2 := RtB.same hpre hS hB1 hk0 hrsp hpost hG2 hown2 fun b => ⟨hsub2 b, hkl2 b⟩
+  have hB2 := RtB.same hpre hS hB1 hk0 hrsp hpost hG2 hown2 (fun b => ⟨hsub2 b, hkl2 b⟩) hhq
   have hsbk := live_kept_post hpre hS hB1.1 hB1.2.2.2.2.2.1 hrsp hpost hsb fun i hi h =>
     live_off_stack hpre hnf hsb hi (hG2 _ h)
   refine ⟨rt_callEffIn hpre hS hA (by decide) (by decide) hm hrsp hB1.1 hpost (fun a h => ?_),

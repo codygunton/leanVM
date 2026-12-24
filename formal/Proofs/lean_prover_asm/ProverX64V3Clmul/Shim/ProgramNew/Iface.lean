@@ -129,12 +129,12 @@ def TabFrom [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (d : DataMem) : P
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
 not then among `nb` or `TABLES`' buffers, all handed out since the entry (`NewFrom`); `nb` handed
 out since the entry, none of them `TABLES`' buffers; `TABLES`' buffers its buffers at the entry or
-new (`TabFrom`). -/
+new (`TabFrom`); the hole as at the entry (`HoleKept`). -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
-    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem
+    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem ∧ HoleKept m0 d
 
 /-! ## `bytecode.blocks`' trees -/
 

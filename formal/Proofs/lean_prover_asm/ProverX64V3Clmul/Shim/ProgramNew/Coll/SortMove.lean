@@ -158,7 +158,7 @@ theorem sortG_call (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {cj : Nat}
     (hk0 : Kept r.m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf r.m0 - BitVec.ofNat 64 fsz)
     (hpost : RtPost rt Sd σ1 σ2 (InRange (g 73) (32 * es.length)) d1 d2) (hdf : d2.df = false)
     (hkl : KeepsLive σ1 σ2) (hlv : ∀ b ∈ σ2.live, b ∈ σ1.live)
-    (hys : ElemsAt d2.dmem (g 73).toNat ys') (hl : ys'.length = es.length) :
+    (hys : ElemsAt d2.dmem (g 73).toNat ys') (hl : ys'.length = es.length) (hh : HoleKept d1 d2) :
     SortG rt r cj es ys' g d2 := by
   obtain ⟨⟨hb, hcj, h67, h72⟩, -, -, h77, hL, hmap, hnw⟩ := hs
   set nb := (g 31, 128 * r.prog.length) :: bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj ++
@@ -174,7 +174,7 @@ theorem sortG_call (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {cj : Nat}
   have hrt2 : RtInAt rt r.σ0 r.m0 nb σ2 d2 :=
     RtInAt.call hr.2 hrt1 hpost hk0 hdf (fun a h => ⟨_, hx, h⟩) hsc (fun b hb _ => hkl b hb)
       (fun b hb => .inl (hlv b hb)) (fun b hb _ => hb) hnd (fun b hb => hkl b (how b hb).2.1)
-      (fun b hb hbo => absurd hb hbo)
+      (fun b hb hbo => absurd hb hbo) hh
   -- the blocks besides the `Vec`'s buffer are kept
   have hag : ∀ b ∈ nb, b ≠ (g 73, 32 * es.length) → ∀ i < b.2,
       d2.dmem.get? (b.1 + BitVec.ofNat 64 i) = d1.dmem.get? (b.1 + BitVec.ofNat 64 i) := by

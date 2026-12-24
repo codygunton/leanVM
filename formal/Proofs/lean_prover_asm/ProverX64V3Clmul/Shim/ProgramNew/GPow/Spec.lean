@@ -152,8 +152,10 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone) ini_ok ?_)
       fun st2 h => h.elim (fun h => .inr (.inl ⟨_, h⟩)) .inl
     intro st2 hq
-    obtain ⟨σ', hdf2, hpost, hownW, hkl', hnew, htab', hbw, hgb, hgbf⟩ := hq
+    obtain ⟨σ', hdf2, hpost, hownW, hkl', hnew, htab', hbw, hgb, hgbf, hhq⟩ := hq
     have hnwT : NoWrap (addrOf gPowTablesLabel) 56 := hT0.2.2.1
+    have hhk1 : HoleKept m0 st1.data :=
+      (HoleKept.refl m0).write hs fun a ha => .inl (frame_ok hrt hS' ha).1
     refine ⟨CallEff.of_rtpost_in hpost hk (fun a h => .inl (.inl h))
         (fun a h => .inl (scratch_out hrt hS hrsp1 h))
         (fun a h => ⟨(1, 0, 56), List.mem_singleton_self _, _, 56, hb1, ?_⟩)
@@ -165,7 +167,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
         ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩ (fun b hb hb0 => absurd hb hb0)
         hpost.2.1 hpost.2.2.1 hpost.2.2.2.2.2 hownW hkl' hnew htab' hgb
         (fun b hb => absurd hb List.not_mem_nil)
-        (TabFrom.step (fun b hb => .inl (hgb1 ▸ hb)) (fun b h => h) hgbf),
+        (TabFrom.step (fun b hb => .inl (hgb1 ▸ hb)) (fun b h => h) hgbf) (hhk1.trans hhq),
       hbw, fun hB => hn hB.2, he32, ?_⟩
     · have h : InRange (addrOf gPowTablesLabel) 56 a := h
       unfold NoWrap at hnwT

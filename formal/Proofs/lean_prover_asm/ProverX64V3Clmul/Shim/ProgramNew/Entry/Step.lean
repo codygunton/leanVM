@@ -161,7 +161,7 @@ theorem rtIn0 (hr : r.Ok rt S) : RtIn rt r.σ0 r.m0 [] r.m0 := by
   have hrt := pre_rt hpre
   refine ⟨hpre.2.1, r.σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h => .inl h⟩,
     (tables_ok hpre).1, fun _ h => h, fun _ hb hb0 => absurd hb hb0, ⟨List.nodup_nil, nofun⟩,
-    fun _ hb hb0 => absurd hb hb0, nofun, fun _ hb => .inl hb⟩
+    fun _ hb hb0 => absurd hb hb0, nofun, fun _ hb => .inl hb, HoleKept.refl _⟩
 
 /-- **The stacked buffer across a leaf** that writes the frame only. -/
 theorem buf_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
@@ -513,7 +513,7 @@ theorem entry_step (hcal : CallocSpec rt Sc) (hS : Sc + fsz ≤ S) : EntryStep r
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 31)] []) (gC_gok _ _ _ _ _)
         covCal h)) (fun h => .inr (.inl h)), hNG, ?_⟩
-    rcases hal.2 with ⟨h0, -⟩ | ⟨h0, hH, halign, hl⟩
+    rcases hal.2.1 with ⟨h0, -⟩ | ⟨h0, hH, halign, hl⟩
     · exact .inl h0
     · rw [hsz] at hH hl halign
       obtain ⟨-, hbytes⟩ := hz h0
@@ -521,7 +521,7 @@ theorem entry_step (hcal : CallocSpec rt Sc) (hS : Sc + fsz ≤ S) : EntryStep r
       refine .inr ⟨h0, halign 3 (by decide)
           (show 2 ^ 3 ≤ 128 * r.prog.length by rw [show (2 : Nat) ^ 3 = 8 from rfl]; omega),
         Iv.rtIn_iff.mpr ⟨hdf2, σ2,
-          (Iv.RtB.alloc hpre hS hB1 hk0 hrsp hpost hH (by omega) hl).1⟩, ?_⟩
+          (Iv.RtB.alloc hpre hS hB1 hk0 hrsp hpost hH (by omega) hl hal.2.2).1⟩, ?_⟩
       refine wordsAt_zeros ?_
       rw [show 8 * (r.prog.length <<< busBits) = 128 * r.prog.length by
         simp only [busBits, Nat.shiftLeft_eq]; omega]

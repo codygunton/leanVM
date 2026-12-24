@@ -57,7 +57,7 @@ theorem rtIn_init (hpre : GPowPre rt S σ0 e m0) : RtIn rt σ0 m0 [] m0 := by
   exact ⟨hpre.2.1, σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a ha => .inl ha⟩, (pre_tables hpre).1,
     fun b hb => hb, fun b hb hb0 => absurd hb hb0,
     ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩, fun b hb hb0 => absurd hb hb0,
-    fun b hb => absurd hb List.not_mem_nil, fun b hb => .inl hb⟩
+    fun b hb => absurd hb List.not_mem_nil, fun b hb => .inl hb, HoleKept.refl m0⟩
 
 /-- **The runtime across writes to the call's stack.** -/
 theorem rtIn_frame (hpre : GPowPre rt S σ0 e m0) {d d' : MachineData} (h : RtIn rt σ0 m0 [] d)
@@ -310,10 +310,10 @@ theorem post_of {d : MachineData} (h : Rt rt σ0 m0 d)
     (hso : SameOutside m0.dmem d.dmem
       (fun a => scratch m0 S a ∨ InRange (addrOf gPowTablesLabel) 56 a ∨ σ0.own a ∨ Unm m0 a))
     (hrax : (reg d .rax).toNat = ProverAsm.Model.Shim.gPowWord e) : GPowPost rt S σ0 e m0 d := by
-  obtain ⟨⟨hdf, σ', hrtat, htab, hkl, hnl, -, hnf, -, htf⟩, hb, hsame⟩ := h
+  obtain ⟨⟨hdf, σ', hrtat, htab, hkl, hnl, -, hnf, -, htf, hhk⟩, hb, hsame⟩ := h
   refine ⟨σ', hdf, ⟨⟨hsv, hrtat.1, hrtat.2.1.1, hso.mono fun a h => ?_,
       fun p hp => (hrtat.2.2 p hp).elim .inl fun h => .inr (.inl h), hrtat.2.1.2⟩,
-    fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf, hnf, htab, hb, hsame, hrax⟩
+    fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf, hnf, htab, hb, hsame, hrax, hhk⟩
   rcases h with h | h | h | h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
@@ -338,7 +338,7 @@ theorem gPowBlocks_nil (hpre : GPowPre rt S σ0 e m0) (h : ¬Built m0) : gPowBlo
         rw [show addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i =
           addrOf gPowTablesLabel + BitVec.ofNat 64 (48 + i) from ProverAsm.Model.End.Repr.addr_add _ _ _]
         exact hmap (48 + i) (by omega), hw⟩
-  simp only [gPowBlocks, hw, ↓reduceIte]
+  simp only [gPowBlocks, TablesBuilt, hw, ↓reduceIte]
 
 /-- **A buffer of `TABLES`** at a state past the initializer: data memory, not wrapping around,
 apart from the frame; not outer memory if `TABLES` was built at the entry, otherwise handed out
@@ -352,7 +352,7 @@ theorem buf_fresh (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S) {d : MachineDa
         Out σ0 S m0 (t.1 + BitVec.ofNat 64 i) ∨ m0.dmem.get? (t.1 + BitVec.ofNat 64 i) = none) := by
   have hrt := pre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  obtain ⟨⟨-, σ, hrtat, htab, -, -, -, hnf, -, htf⟩, -, hsame⟩ := h
+  obtain ⟨⟨-, σ, hrtat, htab, -, -, -, hnf, -, htf, -⟩, -, hsame⟩ := h
   have hlive : t ∈ σ.live := gPowBlocks_live htab ht
   obtain ⟨hmap, hnw, -, -, -, -⟩ := hrtat.2.1.1.2.2 t hlive
   unfold NoWrap at hnw

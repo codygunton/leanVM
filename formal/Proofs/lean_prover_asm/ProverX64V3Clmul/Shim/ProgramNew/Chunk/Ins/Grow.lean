@@ -371,7 +371,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
         ProverAsm.Statement.TranscriptTier.InRegions (h0.block 2) a ∨ (st1.data.dmem.get? a).isNone)
       ok_GgA ?_) fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
     intro st2 hq
-    obtain ⟨σ', h', hpost, hraw', hcap', hsz', -, -, -, hlive', hmov, -, -, hdf2⟩ := hq
+    obtain ⟨σ', h', hpost, hraw', hcap', hsz', -, -, -, hlive', hmov, -, -, hhq, hdf2⟩ := hq
     rw [hrdi] at hpost hraw'
     have hso : SameOutside st1.data.dmem st2.data.dmem R := hpost.2.2.2.1
     let g' := gC σGA [] [] env st2.data
@@ -480,7 +480,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
         (by rw [List.append_assoc])))).trans (perm_swap3 _ _ _)
     rw [hnew0, hblk0] at hlive'
     have hrt2 := RtInAt.swap hpre hrtA1 hperm hperm' (vecBlock_one _ _ _) (vecBlock_one _ _ _)
-      hdiff hpost hk1 hdf2 (fun a h => ?_) hsc hlive' (fun b hb t ht => ?_)
+      hdiff hpost hk1 hdf2 (fun a h => ?_) hsc hlive' (fun b hb t ht => ?_) hhq
     rotate_left
     · rcases h with h | ⟨x, hx, hin⟩
       · obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange he16 h

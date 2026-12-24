@@ -21,12 +21,13 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `RtIn` at the runtime state `σ` (the same conjuncts, `TABLES`' provenance `TabFrom` last). -/
+/-- `RtIn` at the runtime state `σ` (the same conjuncts, `TABLES`' provenance `TabFrom` and the hole
+`HoleKept` last). -/
 def RtInAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (σ : RtState) (d : MachineData) : Prop :=
   d.df = false ∧ ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
-    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem
+    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem ∧ HoleKept m0 d
 
 theorem rtIn_iff [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
     {nb : List HeapBlock} : RtIn rt σ0 m0 nb d ↔ ∃ σ, RtInAt rt σ0 m0 nb σ d := by
@@ -47,7 +48,7 @@ theorem gPowTablesMem_live [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d
     have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := h0.2
     have hwp := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
     have hwc := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
-    simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+    simp only [gPowBlocks, TablesBuilt, hw0, ↓reduceIte, List.mem_map, List.mem_range]
     exact ⟨j, hj, by simp only [off] at hwp hwc; rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
 
 /-- A live block's byte is no other live block's. -/
@@ -80,10 +81,11 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
     (hkeep : ∀ b ∈ σ.live, b ∉ nb → b ∈ σ'.live) (hl : ∀ b ∈ σ'.live, b ∈ σ.live ∨ b ∈ nb')
     (hkeep2 : ∀ b ∈ nb, b ∈ σ'.live → b ∈ nb') (hnd : nb'.Nodup) (hlive : ∀ b ∈ nb', b ∈ σ'.live)
     (hnew : ∀ b ∈ nb', b ∉ nb → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
-      (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ G (b.1 + BitVec.ofNat 64 i)) :
+      (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ G (b.1 + BitVec.ofNat 64 i))
+    (hh : HoleKept d1 d2) :
     RtInAt rt σ0 m0 nb' σ' d2 := by
   have h0 := h
-  obtain ⟨hdf1, hrt, htab, hkl, hnl, ⟨hnd0, how⟩, hnf, hnt, htf⟩ := h0
+  obtain ⟨hdf1, hrt, htab, hkl, hnl, ⟨hnd0, how⟩, hnf, hnt, htf, hhk⟩ := h0
   obtain ⟨hsv, hinv', hla', hso, hown', hgot'⟩ := hpost
   have hsafe : ∀ a, ¬σ0.own a → ¬Unm m0 a → ¬InRegions nb a := fun a h1 h2 hin =>
     (nb_bytes h hin).elim h1 h2
@@ -170,7 +172,8 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
           cases this
       · exact nb_bytes h (hG _ hp)
   refine ⟨hdf, ⟨hinv', ⟨hla', hgot'⟩, hown0⟩, ⟨fun i hi ho => ?_, ?_⟩, fun b hb => ?_, ?_, ⟨hnd,
-    fun b hb => ⟨(hla'.2.2 b (hlive b hb)).2.2.2.2.1, hlive b hb, hnewB b hb⟩⟩, ?_, ?_, ?_⟩
+    fun b hb => ⟨(hla'.2.2 b (hlive b hb)).2.2.2.2.1, hlive b hb, hnewB b hb⟩⟩, ?_, ?_, ?_,
+    hhk.trans hh⟩
   · have hs := (tables_safe hpre hi).1
     rcases hown' _ ho with hp | hp | hp
     · exact htab.1 i hi hp
@@ -216,7 +219,7 @@ theorem RtInAt.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb :
     (hk0 : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hsc : ∀ a, scratch d1 Sc a → scratchRet m0 S a) :
     RtInAt rt σ0 m0 (nb ++ [(p, n)]) σ' d2 ∧ Handed Sc σ σ' (fun _ ↦ False) d1 d2 p n := by
-  obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, hH, -, hlv⟩⟩ := hal
+  obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, hH, -, hlv⟩, hh⟩ := hal
   · exact absurd h0 hp
   have hnb : ∀ b ∈ nb, b ∈ σ.live := fun b hb => (h.2.2.2.2.2.1.2 b hb).2.1
   have hpn : (p, n) ∈ σ'.live := by rw [hlv]; exact List.mem_cons_self
@@ -236,7 +239,7 @@ theorem RtInAt.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb :
     (fun b hb _ => List.mem_append_left _ hb)
     (List.nodup_append.mpr ⟨h.2.2.2.2.2.1.1, List.nodup_singleton _, fun a ha b hb => by
       rw [List.mem_singleton] at hb; subst hb; exact fun he => hnotin (he ▸ ha)⟩)
-    (fun b hb => ?_) (fun b hb hbo i hi => ?_), hH⟩
+    (fun b hb => ?_) (fun b hb hbo i hi => ?_) hh, hH⟩
   · rw [hlv] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · exact .inr (List.mem_append_right _ List.mem_cons_self)
