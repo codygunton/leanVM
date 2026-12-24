@@ -83,6 +83,17 @@ def strFoldHash (s : String) : Nat :=
 def strEntryAt (d : DataMem) (a : BitVec 64) (k : String) (v : Nat) : Prop :=
   StrRefAt d a k ∧ WordAt d (a + 16#64) 4 v
 
+/-- `strEntryAt` with the key's bytes in `R`. -/
+def strEntryIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (k : String) (v : Nat) : Prop :=
+  strEntryAt d a k v ∧ ∃ p : BitVec 64, WordAt d a 8 p.toNat ∧ ∀ i < k.utf8ByteSize, R (p + BitVec.ofNat 64 i)
+
+/-- The names' `reserve_rehash`'s own facts: the keys' bytes `R` none of the runtime's, off the
+stack, apart from the header and the old block (nothing the copy writes or hands back). -/
+def strRehashExtra (R : BitVec 64 → Prop) (σ : RtState) (S : Nat) (ctrl : BitVec 64) (mask : Nat)
+    (m : MachineData) : Prop :=
+  ∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 32 p ∧
+    ¬ InRegions (HashTable.block 24 ctrl mask) p
+
 /-- `RawTable<(&str, u32)>::reserve_rehash::<make_hasher<&str, u32, Fold>>`, the names' copy. -/
 def strRehashLabel : Label := ProverX64V3Clmul.Execute.ExecuteFoldClosure0.entryLabel
 
@@ -90,13 +101,16 @@ def strRehashLabel : Label := ProverX64V3Clmul.Execute.ExecuteFoldClosure0.entry
 def strPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 HashTable.ctrlDeleted)]
 
 /-- **The names' `reserve_rehash` contract**: one more entry, for the 24-byte entries of
-`(&str, u32)` hashed by `Fold` over the name's bytes; `HashTable.RehashSpecFor` with an allocation
-failure's entry its only stop. -/
+`(&str, u32)` hashed by `Fold` over the name's bytes, the keys' bytes in a region `R` the copy
+neither writes nor hands back (`strRehashExtra`): it copies each entry's 24 bytes as they are, so
+the keys still name their bytes in `R`; `HashTable.RehashSpecFor`'s pre and post with an
+allocation failure's entry its only stop. -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ctrl (t : HashTable.RawTable String Nat) mp, ProverX64V3Clmul.Shim.SpecOrAlloc
-    (Kraken.label! strRehashLabel)
-    (HashTable.TablePre 24 strEntryAt strFoldHash strPools (fun _ ↦ True) rt S σ ctrl t mp)
-    (HashTable.TablePost 24 strEntryAt strFoldHash 1 rt S σ ctrl t mp)
+  ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
+    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
+      (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
+        (strRehashExtra R σ S ctrl t.mask) rt S σ ctrl t mp)
+      (HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp)
 
 /-! ## `Plan::new::{closure#0}` -/
 
