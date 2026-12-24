@@ -143,7 +143,8 @@ theorem dlog_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
   refine ⟨σ1, h, IndexNewProof.rtPost_of_frame hsv
       (hF.mono (fun _ h ↦ h) fun _ h ↦ .inr h) fun p hp ↦ ?_,
     DlogTableAt.of_agree M.tab hk1'' fun p hp ↦ hso1 p fun hin ↦ M.outOff p hin hp, M.step, M.swap,
-    HandedAll.kept M.handed hk1'', fun p hp ↦ ?_, hw0, hw8, fun v hv ↦ ?_⟩
+    HandedAll.kept M.handed hk1'', fun p hp ↦ ?_, hw0, hw8, fun v hv ↦ ?_,
+    M.hole.trans (HoleKept.of_sameOutside hso1 fun p hp ↦ homap1.isSome_of_inRange hp)⟩
   · rcases hp with hp | hp
     · exact .inl hp
     · exact .inr (.inr (.inr (.inl hp)))

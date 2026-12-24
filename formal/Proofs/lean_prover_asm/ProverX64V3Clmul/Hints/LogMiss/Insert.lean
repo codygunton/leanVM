@@ -212,7 +212,7 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
   swap
   · exact .done _ (hstop _ hs)
   rw [InsertPost, e_rdi, e_rsi, hkk, n_ins] at hpost
-  obtain ⟨hdf2, σ', hi, hrp, hown24, hix', hswap, -, hmv⟩ := hpost
+  obtain ⟨hdf2, σ', hi, hrp, hown24, hix', hswap, -, hmv, hhk⟩ := hpost
   set ti := t.index.insert (FindProof.kOf y) kk with hti
   -- The blocks: the strides' (`P`), the index's (`O`), the coarse index's (`Q`).
   have hbl : h.blocks t = [(h.strides, 8 * h.cap.toNat)] ++ h.index.blocks t.index.slots.size ++
@@ -328,7 +328,7 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
         (hNfresh b hb)⟩
   have cr2 : Carry c σ' { h with index := hi } { t with index := ti } tb st2.data :=
     cr.callBlocks C e_rsp hrp (fun q hq ↦ hq.imp_left (hsub q)) hown hbl hbl' hgp hinv hswap hmv
-      hNd hcoffN
+      hNd hcoffN hhk
   have hsv := hrp.1
   -- `b13`: EDX from EBX, on to `b14`.
   have hpc2' : st2.pc = Host.addrOf (k + b13Offset) := by
