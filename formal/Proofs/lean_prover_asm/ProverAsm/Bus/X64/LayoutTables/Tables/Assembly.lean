@@ -8,6 +8,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.E.Table
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Phase
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Phase
 public import ProverAsm.Bus.X64.LayoutTables.VerifierKeccakF
+public import ProverAsm.Bus.X64.LayoutTables.Arith.Run
+public import ProverAsm.Bus.X64.LayoutTables.Col.Exit
+public import ProverAsm.Bus.X64.LayoutTables.SD.Exit
 public import ProverAsm.Heavy
 
 /-!

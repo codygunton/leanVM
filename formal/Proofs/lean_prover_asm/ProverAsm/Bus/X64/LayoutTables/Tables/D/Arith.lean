@@ -168,7 +168,7 @@ theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack S
       flushesArithPre_of hpre hSr hrt hrsp hk0 hdf hrod h8 hfo hrdi1 hrdx)
     (fun s hat => ⟨s, [], [], hat, by simp, hbl s hat, fun σ d2 hq => ?_⟩) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
-  obtain ⟨σ', sh, hpost, hflA, hcP, hcL, hNB, hno, hdf2⟩ := hq
+  obtain ⟨σ', sh, hpost, hflA, hcap, hNB, hno, hdf2⟩ := hq
   rw [hrsi] at hflA
   refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(r.fo, 48), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
@@ -176,7 +176,7 @@ theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack S
     fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ hat2 => ?_⟩
   refine ⟨{ s with fl := sh }, ⟨hat2.1, hat2.2.1, fun f hf => ?_, hat2.2.2.2.1, hat2.2.2.2.2⟩, blocks_fl hfl _ s sh⟩
   obtain rfl := (Option.some.inj hf).symm
-  refine ⟨?_, hcP, hcL⟩
+  refine ⟨?_, hcap⟩
   show FlushesAt d2.dmem (off (fr0 m0) r.fo) _ sh
   rw [off, ← hrdi1]
   exact hflA

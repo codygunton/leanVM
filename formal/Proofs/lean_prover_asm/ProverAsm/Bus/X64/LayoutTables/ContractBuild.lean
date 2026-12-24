@@ -348,6 +348,9 @@ def flushesArithLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout13flushes_
 every form it builds a leaf. -/
 def flushesArithStack (Sr : Nat) : Nat := memoryColsStack Sr 0 + bytecodeStack Sr 0 + 688
 
+/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
+abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
+
 section
 variable [Kraken.Labels]
 
@@ -369,9 +372,8 @@ was unmapped; the result holds `flushesArithRs opcode multiply`, its two buffers
 owns the call's new live blocks; the result not the runtime's; the direction flag clear. -/
 def FlushesArithPost (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m m' : MachineData) : Prop :=
   ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧
-    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧
-    24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63 ∧ NewBlocks S σ σ' m m' s.blocks ∧
-    NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
+    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧ FlCap s ∧
+    NewBlocks S σ σ' m m' s.blocks ∧ NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
 
 end
 
