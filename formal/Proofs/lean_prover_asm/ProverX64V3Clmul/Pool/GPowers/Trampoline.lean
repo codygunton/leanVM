@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Pool.GPowers.Task
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Runtime.Common
+import ProverAsm.Runtime.Hole
+import ProverX64V3Clmul.Pool.Hole
 
 /-!
 # `g_powers`'s trampoline (x86-64)
@@ -366,7 +368,11 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
       Or.inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
-        hdf'.trans hdf⟩, ?_⟩
+        hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The claim writes only the buffer's bytes and its stack, both mapped: the hole stays unmapped.
+  · refine holeKept_of_eff hst hso (R := InTasks base n c.start c.stop) (fun p hp ↦ ?_)
+      fun p h ↦ NativeRustcX64.Mapped.isSome_of_inRange hbm (inTasks_buf h)
+    rw [ProverAsm.Runtime.get?_gPowersEff gWord hb64, ite_eq_right hp]
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ GPowersJ data e v base n p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

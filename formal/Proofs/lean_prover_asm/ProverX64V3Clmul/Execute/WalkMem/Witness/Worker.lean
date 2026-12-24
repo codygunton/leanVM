@@ -1089,7 +1089,7 @@ theorem slot_unwritten {T : Type} (s : ProverAsm.Model.Segments.SegMem T)
         ProverAsm.Model.Segments.SegMem.abandon, hf, ho, hs, hm]
 
 /-- **`WorkerRoom`**: every segment starts from `wS`'s unwritten cells (`wPred` has no argument,
-so no seed), each of count `0`, and `cellBumps` (`10`) bumps for each of `maxSteps` steps stay below `2^32`. -/
+so no seed), each of count `0`, and `cellBumps` bumps for each of `maxSteps` steps stay below `2^32`. -/
 theorem workerRoom (m : MachineData) : WorkerRoom wPlan wS wPred wBs m := by
   intro c _ _
   have hm : ∀ i, (segInit wS wPred wBs c).1.1.cells i = Cell.unwritten := fun i ↦ by
@@ -1104,8 +1104,9 @@ theorem workerRoom (m : MachineData) : WorkerRoom wPlan wS wPred wBs m := by
       ⟨(segInit wS wPred wBs c).1.1, (segInit wS wPred wBs c).2.2.1⟩ k).1.count +
       ProverAsm.Model.Execute.cellBumps *
         (ProverAsm.Model.Execute.maxSteps - (segInit wS wPred wBs c).2.1.steps) < 2 ^ 32
-  rw [hu k, ProverAsm.Model.Execute.cellBumps_eq]
-  exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_left 10 (Nat.sub_le _ _)) _)
+  rw [hu k]
+  exact Nat.lt_of_le_of_lt
+    (Nat.add_le_add_left (Nat.mul_le_mul_left ProverAsm.Model.Execute.cellBumps (Nat.sub_le _ _)) _)
     (by decide)
 
 /-- **The empty range** (`lo = hi = 0`): `WorkerSpec`'s precondition, `WorkerPre` and
