@@ -108,7 +108,8 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
     Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧
         reg st.data .rax = BitVec.ofNat 64 tlsBase +
-          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ⟨m, Kraken.label! "__tls_get_addr"⟩ := by
+          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m st.data)
+      ⟨m, Kraken.label! "__tls_get_addr"⟩ := by
   rw [lbl hp (i := 18) rfl]
   let env := Env.ofMachine m [(reg m .rdi, 16)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -133,8 +134,43 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
     rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, ← addr_add]
   refine Eventually.mono (ret0 hp rfl (by simp [tlsr]) e_tlsr rfl rfl rfl (by decide) hpc1
     (stackOk_zero hpre.1) hrsp1 hd1) fun st ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, ?_, rfl,
-      h4.trans hrax1⟩
+      h4.trans hrax1, fun _ _ h => by rw [h3]; exact h⟩
   exact rtPost_same hpre (hs1.trans h5) h3 _
+
+/-- **The witness's procedure linkage table entry of `__tls_get_addr`** jumps through the
+function's GOT slot: the label, then `jmpq *__tls_get_addr@GOTPCREL(%rip)`, which reads the slot. -/
+theorem tlsGetAddr_plt (hp : Placed libc k) : PltJmp "__tls_get_addr" := by
+  intro m hw
+  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp rfl
+  have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp rfl (by simp [tlsp])
+  rw [hl]
+  refine (Host.eventually_of_interp (p := tlsp.tail) hk
+    (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 62 + 1)⟩) ?_).bind fun st e ↦ ?_
+  · simp [Directive.interp, Kraken.Effects.All]
+  · subst e
+    refine Host.eventually_of_interp (p := []) hk.cons.2 ?_
+    have hld : Mem.loadInt m.dmem (gotAddr "__tls_get_addr") 8 =
+        some ((Kraken.label! "__tls_get_addr").toBitVec.toNat : Int) := by
+      rw [loadInt_of_get? m.dmem _ 8 (fun i ↦ (m.dmem.get? (gotAddr "__tls_get_addr" +
+        BitVec.ofNat 64 i)).getD 0) fun i hi ↦ ?_, ofBytes_natCast, ← wordOf_eq_ofBytes, hw.2]
+      have := hw.1 i hi
+      revert this
+      cases m.dmem.get? (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) <;> simp
+    have ha : ∀ u : Int64, BitVec.zeroExtend 64 (BitVec.ofInt Width.W64.bits
+        (u.toInt + 0 + (Kraken.label! "__tls_get_addr@GOTPCREL" - u).toInt)) =
+        gotAddr "__tls_get_addr" := fun u ↦ by
+      rw [gotAddr, gotLabel, show "__tls_get_addr" ++ "@GOTPCREL" = "__tls_get_addr@GOTPCREL" from rfl]
+      generalize Kraken.label! "__tls_get_addr@GOTPCREL" = L
+      simp only [Int.add_zero, Int64.toInt, Int64.toBitVec_sub, Width.bits]
+      rw [BitVec.ofInt_add, BitVec.ofInt_toInt, BitVec.ofInt_toInt, BitVec.add_comm,
+        BitVec.sub_add_cancel]
+      rfl
+    simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp,
+      AddrExpr.interp, MachineData.load, ConstExpr.interp!]
+    rw [ha, show Width.W64.bytes = 8 from rfl, hld]
+    unfold Kraken.require_access
+    dsimp only
+    split <;> simp [Kraken.Effects.All, BitVec.ofInt_natCast]
 
 /-- **`__tls_get_addr` meets its contract** for the thread block `tlsBase`. -/
 theorem tlsGetAddr_spec (hp : Placed libc k) (hdf : DfKept) (rt : Runtime) :

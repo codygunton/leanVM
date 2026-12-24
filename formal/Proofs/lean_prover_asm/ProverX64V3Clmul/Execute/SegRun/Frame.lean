@@ -2,7 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # A function's frame and the runtime, for its cut proof (x86-64)

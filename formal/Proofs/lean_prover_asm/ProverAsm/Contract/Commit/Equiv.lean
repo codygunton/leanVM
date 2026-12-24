@@ -288,24 +288,81 @@ theorem commitKeeping_specNode (msg : List K) (logN ρ : Nat) (t : ProverAsm.Mod
   fun j i hc hj hi ↦ (hnode j i hc hj hi).trans
     (ProverAsm.Model.Merkle.buildTreeM_node keccakF1600 _ _ j i hj hi)
 
+/-- **The model's tree's nodes are the contract's**, when it has `2^N` leaves, the cut `cut ≤ N` and the
+specification's nodes from the cut up. -/
+theorem cutTreeNodes_eq (t : ProverAsm.Model.Merkle.CutTree) (N : Nat) (word : Word) (hn : t.numLeaves = 2 ^ N)
+    (hc : t.cut ≤ N) (hnode : ∀ j i, t.cut ≤ j → j ≤ N → i < 2 ^ (N - j) → t.node j i = treeNode N word j i) :
+    ProverAsm.Contract.Commit.Merkle.cutTreeNodes t = cutNodes N t.cut word := by
+  rw [ProverAsm.Contract.Commit.Merkle.cutTreeNodes, cutNodes, hn, Nat.log2_two_pow]
+  refine flatMap_congr_mem _ _ _ fun l hl ↦ ?_
+  have hl' := List.mem_range.mp hl
+  rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
+  exact List.map_congr_left fun i hi ↦ hnode _ _ (by omega) (by omega) (List.mem_range.mp hi)
+
 /-- **The model's `CutTree` in memory is the contract's `CutTreeAt`**, when it has `2^N` leaves, the cut `cut ≤ N`
 and the specification's nodes from the cut up. -/
 theorem cutTreeModelAt_cutTreeAt (d : DataMem) (p np : BitVec 64) (t : ProverAsm.Model.Merkle.CutTree) (N : Nat)
     (word : Word) (hn : t.numLeaves = 2 ^ N) (hc : t.cut ≤ N)
     (hnode : ∀ j i, t.cut ≤ j → j ≤ N → i < 2 ^ (N - j) → t.node j i = treeNode N word j i)
     (h : ProverAsm.Contract.Commit.Merkle.CutTreeModelAt d p np t) : CutTreeAt d p np N t.cut word := by
-  have hnodes : ((List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
-      (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i) = cutNodes N t.cut word := by
-    rw [cutNodes, hn, Nat.log2_two_pow]
-    refine flatMap_congr_mem _ _ _ fun l hl ↦ ?_
-    have hl' := List.mem_range.mp hl
-    rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
-    exact List.map_congr_left fun i hi ↦ hnode _ _ (by omega) (by omega) (List.mem_range.mp hi)
   obtain ⟨hv, hd, hcut, hleaves⟩ := h
-  rw [hnodes] at hv hd
+  rw [cutTreeNodes_eq t N word hn hc hnode] at hv hd
   exact ⟨hv, hd, hcut, hn ▸ hleaves⟩
 
+/-- **The cut tree's last node is the root**: the nodes from the cut `c ≤ N` up end with the top level's one
+node, `treeRoot` (`CutTree::root` reads it). -/
+theorem cutNodes_eq_append_root (N c : Nat) (word : Word) (hc : c ≤ N) :
+    ∃ pre, cutNodes N c word = pre ++ [treeRoot N word] := by
+  refine ⟨(List.range (N - c)).flatMap fun l ↦
+    (List.range (2 ^ (N - (c + l)))).map fun i ↦ treeNode N word (c + l) i, ?_⟩
+  rw [cutNodes, show N + 1 - c = N - c + 1 by omega, List.range_succ, List.flatMap_append,
+    List.flatMap_singleton, show N - (c + (N - c)) = 0 by omega, show c + (N - c) = N by omega]
+  congr 1
+
 /-! ## `ood_sample` -/
+
+theorem verifier_bind_assoc {α β γ : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
+    (g : β → VerifierProgram γ) : (p.bind f).bind g = p.bind fun a ↦ (f a).bind g := by
+  induction p with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => exact congrArg VerifierProgram.read (funext ih)
+  | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
+  | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
+theorem script_bind_assoc {α β γ : Type} (s : Script α) (f : α → Script β) (g : β → Script γ) :
+    (s.bind f).bind g = s.bind fun a ↦ (f a).bind g := by
+  induction s with
+  | ret a => rfl
+  | send x k ih => exact congrArg (Script.send x) ih
+  | sample k ih => exact congrArg Script.sample (funext ih)
+  | grind k ih => exact congrArg Script.grind ih
+  | commit w k ih => exact congrArg (Script.commit w) ih
+  | query k ih => exact congrArg Script.query (funext ih)
+
+/-- **`sampledN` is the run's `n` samples**: the verifier's program sampling `n` challenges, against a script
+receiving `n` challenges, runs on from the challenges and the sponge `sampledN` gives. -/
+theorem runFrom_sampleN {α β : Type} (cs : List (Tree × Nat)) :
+    ∀ (n : Nat) (sp : Sponge) (k : List E → VerifierProgram α) (s : List E → Script β),
+      Id.run (runFrom (m := Id) keccakF1600 ((VerifierProgram.sampleChallenges n).bind k)
+          (some ((Script.sampleN n).bind s)) sp cs) =
+        Id.run (runFrom (m := Id) keccakF1600 (k (X64.sampledN sp n).1) (some (s (X64.sampledN sp n).1))
+          (X64.sampledN sp n).2 cs)
+  | 0, _, _, _ => rfl
+  | n + 1, sp, k, s => by
+    have hv : (VerifierProgram.sampleChallenges (n + 1)).bind k =
+        .sample fun x ↦ (VerifierProgram.sampleChallenges n).bind fun xs ↦ k (x :: xs) := by
+      show (VerifierProgram.bind (.sample fun x ↦ (VerifierProgram.sampleChallenges n).bind
+        fun xs ↦ .ret (x :: xs)) k) = _
+      exact congrArg VerifierProgram.sample (funext fun x ↦ verifier_bind_assoc _ _ _)
+    have hs : (Script.sampleN (n + 1)).bind s =
+        .sample fun x ↦ (Script.sampleN n).bind fun xs ↦ s (x :: xs) := by
+      show (Script.bind (.sample fun x ↦ (Script.sampleN n).bind fun xs ↦ .ret (x :: xs)) s) = _
+      exact congrArg Script.sample (funext fun x ↦ script_bind_assoc _ _ _)
+    rw [hv, hs]
+    exact runFrom_sampleN cs n _ _ _
 
 /-- The stack padded with zeros to `2^μ` words: the stack `ood_sample`'s contract evaluates. -/
 def padded (stack : List K) (μ : Nat) : Array K := Array.ofFn (n := 2 ^ μ) fun i ↦ stack.getD i.val 0

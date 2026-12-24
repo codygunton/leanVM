@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.BitFold.Contract
 public import ProverX64V3Clmul.BitFold.Cuts
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `BitFold::new`, x86v3clmul: the call and its entry facts

@@ -9,9 +9,6 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveCore
 /-!
 # `do_reserve_and_handle` of `lean_vm_core`, by its cuts
 
-Copy of `prover-fv/a-fggen` 19325b2a67, for `cpu::execute`'s `grow_one` (`GrowOneCore.lean`),
-which reuses its lemmas; drop at the union refresh.
-
 `RawVecInner::reserve::do_reserve_and_handle(&mut vec.buf, len, additional, align, size)` (RDI,
 RSI, RDX, RCX, R8) of the `lean_vm_core` crate (`RawVec.coreReserveSym`): if `len + additional`
 overflows it calls `handle_error`; else it computes the new capacity, the largest of
@@ -493,7 +490,8 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
     exact (stack_okR hpre (a := a) (by omega) (by omega)).2.1 ho
 
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
-theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48 ≤ S)
+theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf size)
+    (hS : Sf + 48 ≤ S)
     (hsize : 0 < size) (hpre : ReservePreFor size 8 true rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
@@ -582,7 +580,7 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
   have hFg : FgPre rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, ⟨by omega, by omega, .inl hr8⟩, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -880,7 +878,7 @@ end
 /-- **`do_reserve_and_handle` of `lean_vm_core` meets `ReserveSpecFor`** for elements of any
 positive size aligned to `8`, given `finish_grow`'s contract with 48 bytes less of stack. -/
 theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf size : Nat}
-    (hfg : FgSpec rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 0 < size) :
+    (hfg : FgSpec FinishGrow.fgSym rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 0 < size) :
     ReserveSpecFor coreReserveSym size 8 true rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! coreReserveSym = Host.addrOf k from hp.label (j := 0) rfl]

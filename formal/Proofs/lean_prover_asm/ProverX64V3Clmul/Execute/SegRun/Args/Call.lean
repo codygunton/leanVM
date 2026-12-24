@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Args.Walks
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `Prediction::args` (x86-64): the call and its entry facts

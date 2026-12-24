@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.StepLift
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Witness
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.HeadStage
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `walk::<Segment>`'s op handlers lifted to the loop (x86-64)
