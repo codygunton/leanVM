@@ -66,8 +66,8 @@ def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R : BitVe
   RtPre rt (S + frameSize) σ m ∧ m.df = false ∧
     f.At R m.dmem (reg m .rsi) ∧ F192At R m.dmem (reg m .rdx) w ∧
     NoWrap (reg m .rsi) 72 ∧ NoWrap (reg m .rdx) 24 ∧
-    Mapped m.dmem out 72 ∧ TablesAt m (S + frameSize) scaledTables ∧
-    Regions σ m (S + frameSize) ((out, 72) :: tableRegions scaledTables) ∧
+    Mapped m.dmem out 72 ∧ TablesAt m (S + frameSize) Bus.scaledTables ∧
+    Regions σ m (S + frameSize) ((out, 72) :: tableRegions Bus.scaledTables) ∧
     ∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m (S + frameSize) p ∧ ¬ InRange out 72 p
 
 /-- `scaled`'s return: the runtime from `σ` to some `σ'`, memory changed only at the result slot, the runtime's
