@@ -368,9 +368,9 @@ theorem allocRun_one [Kraken.Labels] {S T : Nat}
     (p4 : JobHeap σ' T tbs dtpoff lines' (fun _ ↦ bs) m'.dmem)
     (p5 : bs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2))
     (p6 : ∀ b ∈ bs, NewBlock σ σ' T lines lines' b) :
-    ∃ gs, AllocRun S T eff tbs dtpoff σ lines σ' lines' m [cl] gs m' := by
+    AllocRun S T eff tbs dtpoff σ lines σ' lines' m [cl] (fun _ ↦ bs) m' := by
   have e : [cl].flatMap (fun _ ↦ bs) = bs := by simp
-  refine ⟨fun _ ↦ bs, fun q hq => ?_, by rw [e]; exact p4, by rw [e]; exact p5, by rw [e]; exact p6⟩
+  refine ⟨fun q hq => ?_, by rw [e]; exact p4, by rw [e]; exact p5, by rw [e]; exact p6⟩
   show m'.dmem.get? q = (eff cl bs m.dmem).get? q
   rw [← hmd, ← hd]
   refine hso q fun hf => hq ?_
@@ -384,8 +384,8 @@ theorem allocRun_one [Kraken.Labels] {S T : Nat}
 order (`Reorder.refl`, `List.Perm.refl`), and the trampoline's contract keeps the runtime's
 state; for a job whose claims keep the live blocks, that claim's contract (`KeepsLiveJob`) keeps
 them and its scratch lines (`NewLiveIn`); for a job whose claims allocate and keep blocks, that
-claim's contract (`AllocJobSpec`) gives the blocks `bs` it was handed, and the run is its effect
-with them (`AllocRun`, `gs := fun _ ↦ bs`). -/
+claim's contract (`AllocJobSpec`) gives the blocks `bs` it was handed, of the job's shape `Bk`,
+and the run is its effect with them (`AllocRun`, `gs := fun _ ↦ bs`). -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
   ⟨fun Stp _ T job _ _ eff Same _ _ _ _ _ Inv J Ready _ σ tbs lines H _ hU hJob _ _ _ _ _ _ _ _ _ _ _
@@ -407,28 +407,31 @@ theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} 
         let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, _, hk⟩, g4, g5⟩ :=
           drainDone_post h' _ (O := fun cs π => π.Perm cs) List.Perm.refl
         ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩,
-   fun _ _ T _ _ _ eff _ _ _ _ _ _ Free σ tbs lines _ hJob _ _ _ _ _ _ _ _ m
+   fun _ _ T _ _ _ eff _ _ _ _ _ _ Free σ tbs lines _ Bk hJob _ _ _ _ _ _ _ _ m
       ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
     Eventually.mono (drain_run hp hdf (eff := fun _ d ↦ d) (Same := fun _ _ ↦ True)
         (fun _ ↦ trivial)
         (E := fun mc ↦ mc.dmem = m.dmem ∧ rspOf mc = rspOf m)
-        (X := fun cs σ' lines' _ m' ↦ ∃ gs, AllocRun S T eff tbs dtpoff σ lines σ' lines' m cs gs m')
+        (X := fun cs σ' lines' _ m' ↦ ∃ gs, AllocRun S T eff tbs dtpoff σ lines σ' lines' m cs gs m' ∧
+          ∀ c ∈ cs, Bk c (gs c))
         (fun cl hc mc ⟨⟨g1, g2, g3, g4, g5⟩, hmd, hrs⟩ =>
           (hJob cl hc σ lines mc ⟨g1, g2, g3, g4, g5⟩).mono fun _ h =>
             h.imp_left fun ⟨r1, r2, σ', lines', bs, ⟨⟨d, hd, hso⟩, hsv, hdf', hk⟩, p2, p3, p4, p5,
-                p6⟩ =>
-              ⟨r1, r2, σ', lines', ⟨⟨d, trivial, hso⟩, hsv, hdf', hk⟩, p2, p3,
-                allocRun_one (by obtain ⟨h, -⟩ := hpre; exact h) hmd hrs hd hso p4 p5 p6⟩)
+                p6, p7⟩ =>
+              ⟨r1, r2, σ', lines', ⟨⟨d, trivial, hso⟩, hsv, hdf', hk⟩, p2, p3, fun _ ↦ bs,
+                allocRun_one (by obtain ⟨h, -⟩ := hpre; exact h) hmd hrs hd hso p4 p5 p6,
+                fun c hc => by rw [List.mem_singleton.mp hc]; exact p7⟩)
         (fun _ hd hr _ => ⟨hd, hr⟩)
-        (fun d hd => ⟨fun _ ↦ [], fun q _ => by show d.dmem.get? q = m.dmem.get? q; rw [hd],
-          fun _ hb => by simp at hb, List.Pairwise.nil, fun _ hb => by simp at hb⟩)
+        (fun d hd => ⟨fun _ ↦ [], ⟨fun q _ => by show d.dmem.get? q = m.dmem.get? q; rw [hd],
+          fun _ hb => by simp at hb, List.Pairwise.nil, fun _ hb => by simp at hb⟩,
+          fun _ hc => by simp at hc⟩)
         hpre hinv hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left fun h' => (by
         obtain ⟨g1, g2, ⟨cs, π, _, σ', lines', ht, hπ, -, -, hst, hh, hX, hhk⟩, g4, g5⟩ :=
           drainDone_post h' Free Reorder.refl
-        obtain ⟨gs, hrun, hk, hpw, hnb⟩ := hX
+        obtain ⟨gs, ⟨hrun, hk, hpw, hnb⟩, hbk⟩ := hX
         refine ⟨g1, g2, ⟨cs, π, gs, σ', lines', ht, hπ, fun q hq => hrun q fun hf => hq ?_, hst, hh,
-          hk, hpw, hnb, hhk⟩, g4, g5⟩
+          hk, hpw, hnb, hhk, hbk⟩, g4, g5⟩
         rcases hf with hf | hf | hf
         · exact .inl hf
         · exact .inr (.inl hf)
