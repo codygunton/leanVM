@@ -35,9 +35,10 @@ theorem byte_h2' {env : Env} (h26 : env.vars 26 = BitVec.ofNat 64 (c.hs / 2 ^ 57
   apply UInt8.toNat.inj
   rw [byteOf_mod, UnOp.apply, toNat_ext, toNat_low, h26, h2, UInt8.toNat_ofNat', UInt8.toNat_ofNat',
     BitVec.toNat_ofNat]
-  simp only [Width.bits, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  rw [Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide)), Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide)),
-    Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide))]
+  simp only [Width.bits, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+    Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide : 2 ^ 7 < 2 ^ 8)),
+    Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide : 2 ^ 7 < 2 ^ 64)),
+    Nat.mod_eq_of_lt (Nat.lt_trans h7 (by decide : 2 ^ 7 < 256))]
 
 /-- Whether the slot was `EMPTY`: its control byte's low bit. -/
 theorem eval_r8m {env : Env} {b : UInt8} (h35 : env.vars 35 = BitVec.ofNat 64 b.toNat)
@@ -62,7 +63,7 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   obtain ⟨hle, hnf, -⟩ := he.rep.findInsertSlot_spec hfis
   have hM := he.M_lt58
   have hb34 : g 34 = g 20 + g 25 := by
-    rw [← envAt_base (k := k) (d := st.data) (A := c153) (r := 5) (x := 34) (n := 1) rfl]
+    rw [← envAt_base (k := k) (g := g) (d := st.data) (A := c153) (r := 5) (x := 34) (n := 1) rfl]
     exact baseSlot hA rfl
   have hb5 : env.base 5 = c.ctrl + g 25 := by
     rw [envAt_base (A := c153) (r := 5) (x := 34) (n := 1) rfl, hb34, h20]
@@ -107,8 +108,8 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
     have hand : g 25 &&& BitVec.ofNat 64 c.M = g 25 := by
       apply BitVec.eq_of_toNat_eq
       rw [he.and_mask]
-      exact Nat.and_eq_left_of_le hle
-    rw [hand, Nat.and_eq_left_of_le hle] at this
+      exact he.and_le hle
+    rw [hand, he.and_le hle] at this
     rw [← this, h20]
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [ProverX64V3Clmul.Pool.Fixups.shiftCount_lit (by decide)]
@@ -158,7 +159,7 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   refine .done _ (.inr ⟨8, g', ?_, by simp only [μ]; omega⟩)
   refine At2.edge' he cutOk153 cutOk163 rfl hA hm hpc ok153 rfl hg'.symm ?_ hwinA ?_ ?_ ?_ ?_ ?_
   · intro q hq
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact .inl ⟨rfl, by decide⟩
     · exact .inr ⟨le_rfl, by decide⟩
@@ -194,7 +195,7 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
     · rw [hmt, hbt]; omega
     · exact absurd rfl hne
   · intro q hq
-    simp only [c163, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq
+    simp only [c163, List.mem_cons, List.not_mem_nil, or_false] at hq
     have hb5' : (c163.envAt k g' st'.data).base 5 = c.ctrl + mp + BitVec.ofNat 64 16 := by
       rw [envAt_base (A := c163) (r := 5) (x := 40) (n := 1) rfl, e40]
     have hb6' : (c163.envAt k g' st'.data).base 6 = bucketAt c.ctrl 32 (g 25).toNat := by
@@ -205,8 +206,8 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
       have hand : g 25 &&& BitVec.ofNat 64 c.M = g 25 := by
         apply BitVec.eq_of_toNat_eq
         rw [he.and_mask]
-        exact Nat.and_eq_left_of_le hle
-      rw [hand, Nat.and_eq_left_of_le hle] at this
+        exact he.and_le hle
+      rw [hand, he.and_le hle] at this
       rw [← this, show BitVec.ofInt 64 (32 : Int) = BitVec.ofNat 64 32 from rfl, BitVec.sub_add_cancel]
     rcases hq with rfl | rfl | rfl
     · show BinOp.apply .add .W64 (g' 20) (g' 39) = _ + BitVec.ofInt 64 (-16)
@@ -239,11 +240,11 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   · refine ⟨⟨by rw [hm.df]; exact hdf, ?_, by rw [hk 20 rfl]; exact h20, by rw [hk 21 rfl]; exact h21,
       by rw [hk 26 rfl]; exact h26, fun q hq ↦ by rw [hk 31 rfl]; exact h31 q hq⟩,
       by rw [hk 25 rfl]; exact hfis, by rw [e36, hk 25 rfl], by rw [e39, hk 25 rfl, hk 21 rfl],
-      by rw [hk 20 rfl, hk 25 rfl] at *; rw [h20] at *; exact hslot, hframe⟩
+      by rw [hk 25 rfl]; exact hslot, hframe⟩
     · -- Memory: the entry's outside the frame and the slot's byte.
       refine fun a ha ↦ (hso2 a fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ ?_).trans (hso a fun h ↦ ha (.inl h))
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq
-      rw [hk 25 rfl]
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rw [hk 25 rfl] at ha
       rcases hq with rfl | rfl
       · have hb' : b = c.fr := by
           have := Env.base_eq hb

@@ -175,10 +175,11 @@ theorem step198 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   have hs : SameOutside c.m0.dmem env.mem0 (FrW c) := hso
   have hb5 : env.base 5 = c.ctrl + BitVec.ofNat 64 0 := by
     have := hA.m.aliases _ _ _ (show c198.S.aliases.lookup (v 20) = some (5, 0) from rfl)
-    rw [← this]
-    show g 20 + BitVec.ofInt 64 0 = c.ctrl + BitVec.ofNat 64 0
-    rw [h20]
-    rfl
+    have e : env.base 5 = g 20 := by
+      rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at this
+      exact this.symm
+    rw [e, h20]
+    exact (BitVec.add_zero _).symm
   obtain ⟨h16, j0, hfs0, hfis⟩ := he.rep.fixup_full hsl hfull
   obtain ⟨hj0le, -, -⟩ := he.rep.findInsertSlot_spec hfis
   set X := ((movmskB 16 grpL).eval env).toNat with hXd

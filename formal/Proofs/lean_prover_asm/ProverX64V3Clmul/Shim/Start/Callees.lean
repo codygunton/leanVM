@@ -157,7 +157,8 @@ def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtStat
 
 /-- **`insert`'s postcondition**: the runtime gives nothing and keeps its blocks; memory changed in
 the map's header, its table's block and `out`; the map holds `mp` with the key mapped to the value,
-in the same block (no growth), one less to grow into; `out` `None` (word `0` all ones). -/
+in the same block (no growth), one less to grow into; `out` `None` (word `0` all ones); the hole
+left alone (`HoleKept`, decision 11). -/
 def InsertPost [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtState) (k0 k1 : BitVec 64)
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m m' : MachineData) : Prop :=
@@ -167,7 +168,7 @@ def InsertPost [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtSta
       InRegions (block 32 ctrl t.mask) p) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
     RawTableAtBy 32 hintE m'.dmem a ctrl t' ∧
     t'.Rep (H k0 k1) (fun k ↦ if k = key then some v else mp k) ∧ t'.mask = t.mask ∧
-    t'.growth + 1 ≥ t.growth ∧ fieldOf m'.dmem (reg m .rdi) 0 = 2 ^ 64 - 1
+    t'.growth + 1 ≥ t.growth ∧ fieldOf m'.dmem (reg m .rdi) 0 = 2 ^ 64 - 1 ∧ HoleKept m m'
 
 /-- **The hint map's `insert`'s contract**, for a hasher `H`. -/
 def HintsInsertSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=

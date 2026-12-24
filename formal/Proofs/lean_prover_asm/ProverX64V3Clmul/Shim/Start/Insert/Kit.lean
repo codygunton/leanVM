@@ -253,6 +253,10 @@ theorem Facts.toNat_M (he : Facts c) : (BitVec.ofNat 64 c.M).toNat = c.M := by
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (Nat.lt_trans he.M_lt (by decide))
 
+/-- A bucket's index is its own `&&&` with the mask. -/
+theorem Facts.and_le (he : Facts c) {x : Nat} (h : x ≤ c.M) : x &&& c.M = x :=
+  (he.rep.shape.and_mask x).trans (Nat.mod_eq_of_lt (by simp only [Ctx.M] at h; omega))
+
 /-- The hash's top 7 bits are `h2`. -/
 theorem h2_toNat (h : Nat) (hh : h < 2 ^ 64) : (h2 h).toNat = h / 2 ^ 57 := by
   rw [h2, UInt8.toNat_ofNat']

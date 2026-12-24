@@ -148,6 +148,14 @@ def σ153 : List (Nat × Sym) :=
   [(36, r8m), (39, r9m), (40, .bin .add .W64 (.bin .add .W64 (v 20) r9m) (.lit 16)),
     (41, .bin .sub .W64 (.bin .sub .W64 (v 20) slot32) (.lit 32))]
 
+/-- The exit walk's writes, newest first: `out`'s word, the bucket (the value's words from the
+frame, then the key), the header's counts, the mirror's byte. -/
+def memX : List Write :=
+  [⟨1, 0, 8, .lit 18446744073709551615⟩, ⟨6, 24, 8, .load 0 32 8⟩, ⟨6, 16, 8, .load 0 24 8⟩,
+    ⟨6, 12, 8, .load 0 20 8⟩, ⟨6, 4, 8, .load 0 12 8⟩, ⟨6, 0, 4, .un .trunc .W32 (v 3)⟩,
+    ⟨2, 24, 8, .bin .sub .W64 (.load 2 24 8) (.lit 18446744073709551615)⟩,
+    ⟨2, 16, 8, .bin .sub .W64 (.load 2 16 8) (v 36)⟩, ⟨5, 0, 1, .un .trunc .W8 (v 26)⟩]
+
 /-- The exit's writes: the frame, `out`'s word, the header's counts, the mirror, the bucket. -/
 def limX : List (Nat × Nat × Nat) := [(0, 0, 88), (1, 0, 8), (2, 16, 32), (5, 0, 1), (6, 0, 32)]
 
@@ -212,11 +220,16 @@ theorem w102_mem : w102.S0.mem = [] ∧ w102.S1.mem = [] := by decide +kernel
 theorem w116_mem : w116.S0.mem = [] ∧ w116.S1.mem = [] ∧ w116.S2.mem = [] ∧ w116.S3.mem = [] ∧
     w116.S4.mem = [] := by decide +kernel
 theorem w149_mem : w149.S0.mem = [] ∧ w198.S0.mem = [] ∧ w202.S0.mem = [] := by decide +kernel
+/-- The exit's writes: `out`'s word, the bucket (the key, then the value's words from the frame),
+the header's counts, the mirror's byte. -/
+theorem w163_mem : w163.S0.mem = memX := by decide +kernel
+
 theorem w153_mem : w153.S0.mem = [⟨5, 0, 1, .un .trunc .W8 (v 26)⟩, ⟨0, 24, 8, .load 3 8 8⟩,
     ⟨0, 16, 8, .load 3 0 8⟩, ⟨0, 32, 8, .load 3 16 8⟩] := by decide +kernel
 
 end
 
 #guard_axioms wE_r8
+
 
 end ProverX64V3Clmul.Shim.Start.Insert
