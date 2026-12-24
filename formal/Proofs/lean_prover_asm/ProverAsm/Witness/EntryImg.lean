@@ -1,9 +1,8 @@
 module
 
-public import Bridge.ProverAsm.StatementX64.Image
-public import Elf.X64.Sym.Run
-public import ProverAsm.Witness.Commit
-public import ProverAsm.Heavy
+public import ProverAsm.Witness.EntryImg.Rodata
+public import ProverAsm.Witness.EntryImg.Relro
+public import ProverAsm.Witness.EntryImg.Hold
 
 /-!
 # The entries' image premise holds (`EntryImg`)
@@ -29,6 +28,9 @@ holds it), `WORKER_ID`, `IN_TASK` and `KEYS` zero. The runtime owns nothing; the
 them (`POOL` uninitialized, `TABLES` not built, `TABLE` fresh, no panic); the call's output struct is at
 `0x5000000`, its buffer empty, its stack the return address at `0x6000000`; the live blocks are any in
 `[0x7000000, 0x8000000)`.
+
+The labels, the tables' places and the memory are in `EntryImg/`: one module per group of facts, each kernel check
+small (`Labels`, `Ro*` and `Rodata`, `Relro`, `Data`, `Hold`).
 -/
 
 @[expose] public section
@@ -37,139 +39,6 @@ namespace ProverAsm.Witness.EntryImg
 
 open NativeRustcX64 NativeRustcX64.BinaryBridge XmssAsm.Witness ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Statement.X64 ProverAsm.Statement.TranscriptTier ProverAsm.Witness.Commit
-
-/-! ## The labels -/
-
-/-- The statics' labels, in `proverData`'s order. -/
-def dataLabels : List Label := proverData.map (·.1)
-
-/-- The relocated tables' labels. -/
-def relroLabels : List Label := proverRelro.map (·.1)
-
-/-- Each label's address (the module's docstring). -/
-def labelAt (l : Label) : Int64 :=
-  if l ∈ dataLabels then Int64.ofNat (0x2100000 + 0x400 * dataLabels.idxOf l)
-  else if l ∈ tlsIndexSyms then Int64.ofNat (0x2200000 + 16 * tlsIndexSyms.idxOf l)
-  else if l = inTaskDtpoffLabel then 0x60
-  else if l = keysDtpoffLabel then 0x80
-  else if l ∈ gotLabels then Int64.ofNat (0x4000000 + 8 * gotLabels.idxOf l)
-  else if l ∈ relroLabels then 0x2000000
-  else 0x1000000
-
-/-- The witness's labels. -/
-scoped instance (priority := high) labelsI : Kraken.Labels := ⟨fun l ↦ some (labelAt l)⟩
-
-theorem rodata_at : ∀ t ∈ proverRodata, addrOf t.1 = BitVec.ofNat 64 0x1000000 ∧ t.2.length ≤ 0x1000000 := by
-  intro t ht
-  rw [proverRodata, List.mem_eraseDups] at ht
-  revert t
-  decide +kernel
-
-theorem relro_at :
-    ∀ t ∈ proverRelro, addrOf t.1 = BitVec.ofNat 64 0x2000000 ∧ (t.2.map RelroItem.size).sum ≤ 0x100000 := by
-  decide +kernel
-
-theorem data_at : ∀ t ∈ proverData,
-    0x2100000 ≤ (addrOf t.1).toNat ∧ (addrOf t.1).toNat + (t.2.map RelroItem.size).sum ≤ 0x2104000 := by
-  decide +kernel
-
-theorem tls_at : ∀ l ∈ tlsIndexSyms, 0x2200000 ≤ (addrOf l).toNat ∧ (addrOf l).toNat + 16 ≤ 0x2200090 := by
-  decide +kernel
-
-theorem got_at : ∀ l ∈ runtimeSyms, 0x4000000 ≤ (gotAddr l).toNat ∧ (gotAddr l).toNat + 8 ≤ 0x4000068 := by
-  decide +kernel
-
-theorem inTask_at : addrOf inTaskDtpoffLabel = BitVec.ofNat 64 0x60 := by decide +kernel
-
-theorem keys_at : (Kraken.label! keysDtpoffLabel).toBitVec = BitVec.ofNat 64 0x80 := by decide +kernel
-
-theorem data_disjoint : TranscriptTier.Disjoint (relroRegions proverData) := by
-  unfold TranscriptTier.Disjoint NoWrap Apart
-  decide +kernel
-
-/-! ## The memory -/
-
-/-- An item's initial bytes: its bytes, or zeros for a relocated word. -/
-def itemBytes : RelroItem → List UInt8
-  | .bytes bs => bs
-  | .sym _ => List.replicate 8 0
-  | .rel32 _ => List.replicate 4 0
-
-theorem length_itemBytes (it : RelroItem) : (itemBytes it).length = it.size := by
-  cases it <;> simp [itemBytes, RelroItem.size]
-
-/-- A static's initial bytes. -/
-def initBytes (items : List RelroItem) : List UInt8 := items.flatMap itemBytes
-
-theorem length_initBytes (items : List RelroItem) : (initBytes items).length = (items.map RelroItem.size).sum := by
-  simp [initBytes, List.length_flatMap, length_itemBytes]
-
-/-- The dispatcher's block of thread-local storage, its `WORKER_ID` and its call's objects. -/
-abbrev tb0 : BitVec 64 := BitVec.ofNat 64 0x3000000
-abbrev cell0 : BitVec 64 := tb0 + BitVec.ofNat 64 0x40
-abbrev rsi0 : BitVec 64 := BitVec.ofNat 64 0x5000000
-abbrev rsp0 : BitVec 64 := BitVec.ofNat 64 0x6000000
-
-/-- The thread-local block's 256 bytes: `SCRATCH` empty (borrow flag, capacity, the dangling buffer `0x40`, length,
-state byte `1`), then zeros (`WORKER_ID` at `0x40`, `IN_TASK` at `0x60`, `KEYS` at `0x80`). -/
-def tlsBlock : List UInt8 := w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ [1] ++ List.replicate 7 0 ++ List.replicate 216 0
-
-theorem length_tlsBlock : tlsBlock.length = 256 := by decide +kernel
-
-/-- The regions: the read-only window, the relocated window, the `tls_index`es, the thread-local block, the
-statics. -/
-def ents : List Ent :=
-  [(BitVec.ofNat 64 0x1000000, 0x1000000, List.replicate 0x1000000 0),
-    (BitVec.ofNat 64 0x2000000, 0x100000, List.replicate 0x100000 0),
-    (BitVec.ofNat 64 0x2200000, 144, List.replicate 144 0), (tb0, 256, tlsBlock)] ++
-  proverData.map fun t ↦ (addrOf t.1, (t.2.map RelroItem.size).sum, initBytes t.2)
-
-theorem ents_lay : ents.map (fun e ↦ (e.1, e.2.1)) =
-    [(BitVec.ofNat 64 0x1000000, 0x1000000), (BitVec.ofNat 64 0x2000000, 0x100000),
-      (BitVec.ofNat 64 0x2200000, 144), (tb0, 256)] ++ relroRegions proverData := by
-  simp only [ents, List.map_append, List.map_cons, List.map_nil, List.map_map]
-  rfl
-
-theorem layOk : LayOk ([(BitVec.ofNat 64 0x1000000, 0x1000000), (BitVec.ofNat 64 0x2000000, 0x100000),
-    (BitVec.ofNat 64 0x2200000, 144), (tb0, 256)] ++ relroRegions proverData) := by
-  decide +kernel
-
-theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
-  intro e he
-  rcases List.mem_append.1 he with he | he
-  · rcases List.mem_cons.1 he with rfl | he
-    · exact List.length_replicate
-    rcases List.mem_cons.1 he with rfl | he
-    · exact List.length_replicate
-    rcases List.mem_cons.1 he with rfl | he
-    · exact List.length_replicate
-    rcases List.mem_cons.1 he with rfl | he
-    · exact length_tlsBlock
-    exact absurd he List.not_mem_nil
-  · obtain ⟨t, -, rfl⟩ := List.mem_map.1 he
-    exact length_initBytes t.2
-
-/-- The memory. -/
-def dmI : DataMem := storeAll {} ents
-
-theorem hold : ∀ e ∈ ents, HoldsAt dmI e.1 e.2.2 :=
-  holdsAt_storeAll ents {} ents_len (by rw [ents_lay]; exact layOk)
-
-theorem hold_ro : HoldsAt dmI (BitVec.ofNat 64 0x1000000) (List.replicate 0x1000000 0) :=
-  hold _ (List.mem_append_left _ List.mem_cons_self)
-
-theorem hold_rel : HoldsAt dmI (BitVec.ofNat 64 0x2000000) (List.replicate 0x100000 0) :=
-  hold _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-
-theorem hold_tls : HoldsAt dmI (BitVec.ofNat 64 0x2200000) (List.replicate 144 0) :=
-  hold _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-
-theorem hold_tb : HoldsAt dmI tb0 tlsBlock :=
-  hold _ (List.mem_append_left _
-    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
-
-theorem hold_data {t : Label × List RelroItem} (ht : t ∈ proverData) : HoldsAt dmI (addrOf t.1) (initBytes t.2) :=
-  hold _ (List.mem_append_right _ (List.mem_map.2 ⟨t, ht, rfl⟩))
 
 /-! ## Addresses -/
 
@@ -300,63 +169,6 @@ theorem imageSafe {lv : List (BitVec 64 × Nat)} (hlv : LvOk lv) : ImageSafe (σ
   omega
 
 /-! ## The statics -/
-
-/-- The item list of a static that is one run of bytes. -/
-def oneBytes : List RelroItem → Bool
-  | [.bytes _] => true
-  | _ => false
-
-theorem oneBytes_eq {items : List RelroItem} (h : oneBytes items = true) : ∃ bs, items = [.bytes bs] := by
-  unfold oneBytes at h
-  split at h
-  · exact ⟨_, rfl⟩
-  · simp at h
-
-/-- A static that is one run of bytes is as the image holds it. -/
-theorem fresh_of {l : Label} (h : ∀ t ∈ proverData, t.1 = l → oneBytes t.2 = true) : Fresh dmI l := by
-  intro t ht hl
-  obtain ⟨bs, hbs⟩ := oneBytes_eq (h t ht hl)
-  have hh := hold_data ht
-  obtain ⟨lab, items⟩ := t
-  simp only at hbs
-  subst hbs
-  intro k hk
-  simp only [List.length_cons, List.length_nil] at hk
-  obtain rfl : k = 0 := by omega
-  simp only [initBytes, List.flatMap_cons, List.flatMap_nil, itemBytes, List.append_nil] at hh
-  show BytesAt dmI ((Kraken.label! lab).toBitVec + BitVec.ofNat 64 (([] : List RelroItem).map RelroItem.size).sum) _
-  rw [List.map_nil, List.sum_nil, BitVec.add_zero]
-  exact hh
-
-/-- `proverData`'s entries 2 (`GLOBAL_PANIC_COUNT`), 4 (`POOL`) and 6 (`TABLES`). -/
-theorem mem_data {i : Nat} {t : Label × List RelroItem} (h : proverData0[i]? = some t) : t ∈ proverData :=
-  List.mem_flatten.2 ⟨_, List.mem_singleton_self _, List.mem_of_getElem? h⟩
-
-/-- A static of one run of bytes `bs` holds them. -/
-theorem hold_bytes {l : Label} {bs : List UInt8} (h : (l, [RelroItem.bytes bs]) ∈ proverData) :
-    HoldsAt dmI (addrOf l) bs := by
-  have hh := hold_data h
-  simp only [initBytes, List.flatMap_cons, List.flatMap_nil, itemBytes, List.append_nil] at hh
-  exact hh
-
-theorem hold_pool : HoldsAt dmI (addrOf poolLabel) [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0] :=
-  hold_bytes (mem_data (i := 4) rfl)
-
-theorem hold_tables :
-    HoldsAt dmI (addrOf Build.X64.gPowTablesLabel) (List.replicate 48 0 ++ [3, 0, 0, 0, 0, 0, 0, 0]) :=
-  hold_bytes (mem_data (i := 6) rfl)
-
-theorem hold_panic : HoldsAt dmI (addrOf globalPanicCountLabel) [0, 0, 0, 0, 0, 0, 0, 0] :=
-  hold_bytes (mem_data (i := 2) rfl)
-
-theorem tables_word : WordAt dmI (addrOf Build.X64.gPowTablesLabel + 48#64) 4 3 :=
-  ⟨mapped_at hold_tables 48 4 (by simp), (wordOf_at hold_tables 48 4 (by simp)).trans (by decide)⟩
-
-theorem gPowBlocks_dm : Build.X64.gPowBlocks dmI = [] := by
-  unfold Build.X64.gPowBlocks
-  dsimp only
-  rw [tables_word.2]
-  rfl
 
 theorem gPowTables {lv : List (BitVec 64 × Nat)} : Build.X64.GPowTablesAt (σI lv) dmI := by
   have ha : (addrOf Build.X64.gPowTablesLabel).toNat + 56 ≤ 2 ^ 64 ∧
