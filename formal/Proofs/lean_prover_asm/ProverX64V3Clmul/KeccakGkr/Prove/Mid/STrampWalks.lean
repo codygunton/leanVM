@@ -184,6 +184,23 @@ public section
 
 theorem xor_w170 : xorOk w170.S0 = true ∧ xorOk w170.S1 = true := by decide +kernel
 
+/-! ## `out` across the calls' joins -/
+
+@[expose] public section
+
+/-- **A leaf leaves `out` alone**: no byte of `out` (frame offsets `144` to `1680`) is written. -/
+def outKept (S : SState) : Bool :=
+  (List.range 1536).all fun o ↦ (findWrite 0 (144 + o) S.mem).isNone
+
+end
+
+public section
+
+theorem out_kept : outKept w133.S0 = true ∧ outKept w142.S0 = true ∧ outKept w153.S0 = true ∧
+    outKept w164.S0 = true := by decide +kernel
+
+end
+
 /-! ## The divisions' edges -/
 
 theorem ok_div34 : edgeOkF 18 [] c34 c35 11 (afterDiv 60 61 c34.S) [] = true ∧

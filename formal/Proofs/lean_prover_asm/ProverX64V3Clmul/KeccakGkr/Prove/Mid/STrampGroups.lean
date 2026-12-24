@@ -34,7 +34,8 @@ buffer after the groups before it. -/
 def L98 (x : Cx) (t G : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LT x t g ∧ g 51 = 8#64 ∧ g 52 = x.y.buf + BitVec.ofNat 64 (24576 * t) ∧
     g 53 = BitVec.ofNat 64 x.y.gs.length ∧ g 54 = g 52 + BitVec.ofNat 64 24576 ∧
-    g 55 = BitVec.ofNat 64 (512 * t) ∧ g 45 = BitVec.ofNat 64 G ∧ G < x.y.gs.length ∧
+    g 55 = BitVec.ofNat 64 (512 * t) ∧ g 45 = BitVec.ofNat 64 G ∧ g 40 = entryAt x G ∧
+    G < x.y.gs.length ∧
     x.y.BufAt x.m0.dmem x.c.start t G 0 d.dmem
 
 end
@@ -92,21 +93,28 @@ namespace Cx
 variable (hx : x.Ok)
 include hx
 
-/-- `c98`'s regions: `rsB`'s and group `G`'s entry. -/
-theorem regions98 {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g) :
-    c98.regions g = x.regsB ++ [(g 40, 24)] := by
-  show (rsB ++ [(40, 24)]).map (fun p : Nat × Nat ↦ (g p.1, p.2)) = _
-  rw [List.map_append]
+/-- The regions of a cut over `rsB` and one more region `(j, n)`. -/
+theorem regionsJ {B : Cut2} {j n : Nat} (hrs : B.rs = rsB ++ [(j, n)]) {g : Nat → BitVec 64}
+    (hf : Fixed x.m0 fsz g) (hv : VG x g) : B.regions g = x.regsB ++ [(g j, n)] := by
+  show B.rs.map (fun p : Nat × Nat ↦ (g p.1, p.2)) = _
+  rw [hrs, List.map_append]
   have := regions_rsB (c := c21) rfl hf hv hx.rdi
   rw [← this]
   rfl
 
-/-- **Group `G`'s entry is a new region at `c98`.** -/
-theorem fresh98 {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g) {G : Nat}
-    (hG : G < x.y.gs.length) (h40 : g 40 = entryAt x G) {d : MachineData}
-    (hk : Kept x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g 11 := by
-  intro r hr b n hb
-  have hreg := regions98 hx hf hv
+/-- `c98`'s regions: `rsB`'s and group `G`'s entry. -/
+theorem regions98 {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g) :
+    c98.regions g = x.regsB ++ [(g 40, 24)] :=
+  regionsJ hx rfl hf hv
+
+/-- **A read-only region `11` of bytes the job reads is new at a cut** over `rsB` and it. -/
+theorem freshJ {B : Cut2} {j n : Nat} (hrs : B.rs = rsB ++ [(j, n)]) (hro : B.ro = roB ++ [11])
+    (hborn : B.born = []) {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g)
+    (hn : 0 < n) (hR : ∀ i < n, SumsR x.y (g j + BitVec.ofNat 64 i)) (hmap : Mapped x.d0 (g j) n)
+    (hnw : NoWrap (g j) n) {d : MachineData} (hk : Kept x.m0.dmem d.dmem) :
+    Fresh2 x.m0 d x.Out B g 11 := by
+  intro r hr b n' hb
+  have hreg := regionsJ hx hrs hf hv
   rw [hreg] at hb
   have hr11 : r = 11 := by
     have := (List.getElem?_eq_some_iff.mp hb).1
@@ -114,30 +122,37 @@ theorem fresh98 {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g) {G
     have : x.regsB.length = 11 := rfl
     omega
   subst hr11
-  rw [show (x.regsB ++ [(g 40, 24)])[11]? = some (g 40, 24) from rfl, Option.some.injEq,
+  rw [show (x.regsB ++ [(g j, n)])[11]? = some (g j, n) from rfl, Option.some.injEq,
     Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  rw [h40]
-  refine ⟨fun i hi ↦ hk _ (mapped_d0 hx (entry_mapped hx hG) i hi), entry_nw hx hG,
-    fun r2 b2 n2 hne h2 hro ↦ ?_, fun _ i hi ↦ job_notOut hx (.inl (entry_R hx hG
-      (inRange_of_lt _ hi))), fun h ↦ by cases h⟩
-  -- Only the frame is not read-only: the entry is the job's, the frame the claim's stack.
+  refine ⟨fun i hi ↦ hk _ (mapped_d0 hx hmap i hi), hnw, fun r2 b2 n2 hne h2 hro' ↦ ?_,
+    fun _ i hi ↦ job_notOut hx (.inl (hR i hi)), fun h ↦ by rw [hborn] at h; cases h⟩
+  -- Only the frame is not read-only: the region is the job's, the frame the claim's stack.
   have hr0 : r2 = 0 := by
     have hlt := (List.getElem?_eq_some_iff.mp h2).1
     simp only [hreg, List.length_append, List.length_singleton] at hlt
     have : x.regsB.length = 11 := rfl
-    rcases hro with h | h
+    rw [hro] at hro'
+    rcases hro' with h | h
     · exact absurd (by decide) h
     · refine Classical.byContradiction fun hne ↦ h ?_
       have : r2 < 11 := by omega
-      simp only [c98, roB, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+      simp only [roB, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
       omega
   subst hr0
   rw [hreg, List.getElem?_append_left (show 0 < x.regsB.length from Nat.zero_lt_succ _)] at h2
   simp only [regsB, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h2
   obtain ⟨rfl, rfl⟩ := h2
-  exact apart_of_bytes (by decide) (by decide) fun i hi hin ↦
-    hx.J _ (frame_scratch hx hi) (.inl (entry_R hx hG hin))
+  exact apart_of_bytes hn (by decide) fun i hi hin ↦ by
+    obtain ⟨i', hi', he⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
+    exact hx.J _ (frame_scratch hx hi) (.inl (by rw [he]; exact hR i' hi'))
+
+/-- **Group `G`'s entry is a new region at `c98`.** -/
+theorem fresh98 {g : Nat → BitVec 64} (hf : Fixed x.m0 fsz g) (hv : VG x g) {G : Nat}
+    (hG : G < x.y.gs.length) (h40 : g 40 = entryAt x G) {d : MachineData}
+    (hk : Kept x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g 11 :=
+  freshJ hx rfl rfl rfl hf hv (by decide) (fun i hi ↦ h40 ▸ entry_R hx hG (inRange_of_lt _ hi))
+    (h40 ▸ entry_mapped hx hG) (h40 ▸ entry_nw hx hG) hk
 
 /-- **A leaf to `c98`** whose ghosts make region `11` group `G`'s entry (ghost `40`) and give the
 group (`45`). -/
@@ -223,6 +238,12 @@ theorem edge69 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Mach
     rw [h51, and_self_W64]; decide
   have hlim : ∀ q ∈ limF, q.1 = 0 ∧ q.2.2 ≤ fsz + 8 := fun q hq ↦ by
     simp only [limF, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by decide⟩
+  have h40 : gOf σGroups (c69.envAt k g st.data) 40 = entryAt x 0 := by
+    rw [gOf_given' (rfl : σGroups.lookup 40 = _), eval_var]
+    show g 35 = _
+    rw [hv 35 (by decide) (by decide) (by decide)]
+    show x.y.gp = x.y.gp + BitVec.ofNat 64 (24 * 0)
+    rw [show BitVec.ofNat 64 (24 * 0) = 0#64 from rfl, BitVec.add_zero]
   refine At2.walk hp hA w69 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ⟨_, .inr (next0 hx hA rfl hm hpc ok_w69_none.1 hlim
         ok_w69_none.2 (by decide) (by decide) rfl rfl fun hb ↦ ⟨⟨hst, htl, h50⟩, ?_⟩)⟩,
@@ -240,18 +261,14 @@ theorem edge69 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Mach
   · have h := hc.2.1
     simp only [hzero, decide_eq_false_iff_not] at h
     omega
-  · rw [gOf_given' (rfl : σGroups.lookup 40 = _), eval_var]
-    show g 35 = _
-    rw [hv 35 (by decide) (by decide) (by decide)]
-    show x.y.gp = x.y.gp + BitVec.ofNat 64 (24 * 0)
-    rw [show BitVec.ofNat 64 (24 * 0) = 0#64 from rfl, BitVec.add_zero]
+  · exact h40
   · rw [gOf_given' (rfl : σGroups.lookup 45 = _), eval_lit]
   · have h := hc.2.1
     simp only [hzero, decide_eq_false_iff_not] at h
     have hk : ∀ j, (∀ q ∈ σGroups, q.1 ≠ j) →
         gOf σGroups (c69.envAt k g st.data) j = g j := fun j hj ↦ gOf_keep' hj
     refine ⟨⟨hst, htl, (hk 50 (by decide)).trans h50⟩, (hk 51 (by decide)).trans h51,
-      (hk 52 (by decide)).trans h52, ?_, ?_, ?_, ?_, by omega, ?_⟩
+      (hk 52 (by decide)).trans h52, ?_, ?_, ?_, ?_, h40, by omega, ?_⟩
     · rw [gOf_given' (rfl : σGroups.lookup 53 = _)]; exact hgs
     · rw [gOf_given' (rfl : σGroups.lookup 54 = _), hk 52 (by decide), h52]
       simp only [endS, eval_add, eval_mul, eval_var, eval_lit, eval_shl _ _ (s := 10) (by decide)]
