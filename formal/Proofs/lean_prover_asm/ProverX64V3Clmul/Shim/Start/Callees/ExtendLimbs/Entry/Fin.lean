@@ -40,7 +40,8 @@ theorem entry_fin (F : Facts rt S σ vs m0) {st1 : MachineState} {Sy : SState}
   refine ⟨_, into_fin F hA hm hpc hok (fun a h ↦ entry_cov F h) ⟨?_, ?_⟩⟩
   · exact com_step F hA hm hlim (com0 F) (fun a h ↦ entry_cov F h)
       fun i hi ↦ absurd hi (by rw [hn]; simp)
-  · rw [hn]
+  · -- `Nat.add_zero` by `rw`, not by defeq: the kernel would unfold the word to check `x + 0 = x`.
+    rw [hn, Nat.add_zero]
     exact envE_load (j := 2)
 
 end

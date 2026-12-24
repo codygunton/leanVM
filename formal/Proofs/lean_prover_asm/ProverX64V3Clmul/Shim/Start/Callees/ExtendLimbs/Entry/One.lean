@@ -42,7 +42,9 @@ theorem entry_one (F : Facts rt S σ vs m0) {st1 : MachineState} {Sy : SState}
     ?_, rfl, ?_, ?_⟩⟩
   · exact com_step F hA hm hlim (com0 F) (fun a h ↦ entry_cov F h) fun i hi ↦ absurd hi (by simp)
   · exact envE_load (j := 1)
-  · exact envE_load (j := 2)
+  · -- `Nat.add_zero` by `rw`, not by defeq: the kernel would unfold the word to check `x + 0 = x`.
+    rw [Nat.add_zero]
+    exact envE_load (j := 2)
   · show (elemAt (.var 4) (.lit 0)).eval (envE k m0) = _
     rw [elemAt_eval]
     show (envE k m0).vars 4 + BitVec.ofNat 64 0 * _ = _
