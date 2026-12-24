@@ -451,47 +451,59 @@ theorem merkle_invFrameB {d d' : DataMem} (hi : MerkleInv p base units uptr N cu
     (fun ⟨_, hw⟩ ↦ hw.elim (merkleRead_not_hdrW hi hq) (merkleRead_not_inBuilder hi hq))
     fun h ↦ (hi.1 q (merkleRead_own hq)).1 h.2
 
-/-- **The Merkle sink's calls on the window are admissible** (`SinkAdmissible`, its linearizable branch), the
-window of `wt` blocks of `2^b` rows from task `first0` (`wt ∣ first0`), the flags placed at `a` in `Arena`
-(ruling (c): the window's words), for a builder laid out as the steps need (`Layout`) of `N = 2^h` leaves; the
-job's bytes `J` holding the header words and the nodes and counters, off the runtime and the regions `rs`; the
-heap `H` holding the flags' block in `Arena`; the worker's cell off the header, the nodes and counters and
-`Arena`; the scratch cells `Free` off the nodes and counters and `Arena`. The blocks `B` the claims allocate
-are the bytes of `Arena` in the flags' block; `P` is `Arena`, `Free` and the flags' pointer; the footprints are
-the header words and the nodes and counters, the reads all but the cell. The claims synchronize through the
-aligned words `L` and `O`, and the sink's code realizes the steps in `exe` (`hreal`, the machine side:
-`SinkCodeSteps`). `merkle_invFrameB` gives decision 8's frame of the invariant (`InvFrameB`). -/
-theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
-    (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
-    (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
+/-- **The Merkle sink's calls on the window, with the witnesses explicit**: the clauses of `SinkAdmissible`'s
+linearizable branch that are facts about the sink, at the blocks `B` the bytes of `Arena` in the flags' block
+(`fun d q ↦ FlagsBlk p d q ∧ Arena q`), `P` `Arena`, `Free` and the flags' pointer
+(`fun q ↦ Arena q ∨ Free q ∨ PtrWord p q`), the footprints `W` the header words and the nodes and counters
+(`fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q`), the reads `R` all but the worker's cell
+(`fun _ q ↦ ¬ InRange cell 8 q`), and the claims' steps `Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a))
+first0` from `l0`: `UpToBlocks`, `ConfinedB`, `InvFrame`, `InvSame`, `ReadySame`, `FreeFrame`, `Linearizable`,
+`ReadySteps` (run invariant `MQ`) and `InvFrameB`. `SinkAdmissible`'s other clauses restate a caller's facts (the
+heap, the job's bytes off the runtime and the regions, the aligned words, `hreal`) and are not taken here.
+`merkle_sinkAdmissible` is its `∃` form; a caller that needs the witnesses (the hand-over's
+`Call.merkle_hoLinOk`) applies it directly. -/
+theorem merkle_sinkAdmissible_w [Kraken.Labels] (T : Nat) (cell : BitVec 64) (aT : TransformArgs)
+    (k first0 wt : Nat) (blk blkR : Nat → List K)
     (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
     (hAF : ∀ q, Arena q → ¬ Free q) (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
     (hN : N = 2 ^ cx.sh.h) (hk : k = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
     (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hw : wt ∣ first0)
-    (hJ : ∀ q, HdrW p q ∨ InBuilder base uptr N cut q → J q ∧ ¬ InRegions rs q)
-    (hJrt : ∀ q, J q → OffRt σ T sc.tbs sc.off sc.lines q)
-    (hH : ∀ d q, FlagsBlk p d q → Arena q → ∃ b ∈ H d, InRange b.1 b.2 q)
     (hcell : ∀ i < 8, ¬ Hdr p (cell + BitVec.ofNat 64 i) ∧
-      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i))
-    (exe : Executable) (rt : Runtime) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
-    (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
-    (hreal : SinkStepsRealized exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
-      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) J H T wt
-      aT.firstRow k blkR L O (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) l0
-      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
-        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
-      (MerkleSame p Arena Free)) :
-    SinkAdmissible exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
-      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) aT.firstRow k blkR
-      σ T sc cell
-      (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
-        (MerklePre cx p base uptr N cut Arena Free wt blk)) k)
-      (MerkleSame p Arena Free)
-      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
-        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
-      (MerkleInv p base units uptr N cut lh tabs Arena Free) J H
-      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
-        (MerklePre cx p base uptr N cut Arena Free wt blk)) k) Free rs wt := by
+      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i)) :
+    UpToBlocks (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k))
+      (MerkleSame p Arena Free) (fun d q ↦ FlagsBlk p d q ∧ Arena q)
+      (fun q ↦ Arena q ∨ Free q ∨ PtrWord p q) ∧
+    ConfinedB (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k))
+      (fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q) (fun _ q ↦ ¬ InRange cell 8 q)
+      (fun d q ↦ FlagsBlk p d q ∧ Arena q) cell ∧
+    InvFrame (MerkleInv p base units uptr N cut lh tabs Arena Free)
+      (fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q) ∧
+    InvSame (MerkleSame p Arena Free) (MerkleInv p base units uptr N cut lh tabs Arena Free) ∧
+    ReadySame (MerkleSame p Arena Free)
+      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k) ∧
+    FreeFrame (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k))
+      (MerkleInv p base units uptr N cut lh tabs Arena Free)
+      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k) Free ∧
+    Linearizable ((merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready
+        aT.firstRow aT.windowRows k blkR)
+      (MerkleSame p Arena Free) (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) l0
+      (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k)) T ∧
+    ReadySteps ((merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready
+        aT.firstRow aT.windowRows k blkR)
+      (MerkleInv p base units uptr N cut lh tabs Arena Free) l0
+      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) k)
+      (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) wt ∧
+    InvFrameB (MerkleInv p base units uptr N cut lh tabs Arena Free)
+      (fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q) (fun d q ↦ FlagsBlk p d q ∧ Arena q) := by
   subst hk
   have hEff := claimEff_eq (cx := cx) (p := p) (base := base) (units := units) (uptr := uptr) (N := N)
     (cut := cut) (lh := lh) (tabs := tabs) (Arena := Arena) (Free := Free) (a := a) (wt := wt) (blk := blk)
@@ -518,13 +530,10 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
     obtain ⟨hob, -, -⟩ := merkle_obligations (cx := cx) (d0 := d0) (first := first0)
       (fun i hi ↦ ⟨(hL.hdr i hi).2.1, (hL.hdr i hi).2.2⟩) (simulates hL fun _ ↦ hfa) heldOk l0 held_l0 T
     exact hob.2 c n cs ht ι hι d (mpre_of_quiet hR hq)
-  refine ⟨fun d q ↦ FlagsBlk p d q ∧ Arena q, fun q ↦ Arena q ∨ Free q ∨ PtrWord p q,
-    fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q, fun _ q ↦ ¬ InRange cell 8 q,
-    ⟨MerkleSame.refl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun c d d' h ↦ ?_,
+  refine ⟨⟨MerkleSame.refl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun c d d' h ↦ ?_,
       fun d d' h q _ _ hP ↦ h.outside q (fun h' ↦ hP (.inl h')) (fun h' ↦ hP (.inr (.inl h')))
         fun h' ↦ hP (.inr (.inr h'))⟩,
     ⟨fun c d q hq ↦ ?_, fun c d d' h q hq ↦ ?_, fun c i hi ↦ ⟨fun hW ↦ ?_, fun hR ↦ hR (inRange_add hi)⟩⟩,
-    fun d q h ↦ hH d q h.1 h.2,
     fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q fun ⟨_, hw⟩ ↦
       hw.elim (merkleRead_not_hdrW hi hq) (merkleRead_not_inBuilder hi hq),
     merkle_invSame base units uptr N cut lh tabs,
@@ -532,11 +541,10 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
       (fun _ _ _ _ h hp ↦ merklePre_same hL hF h hp) aT cx.sh.b,
     ⟨fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q (hi.1 q (merkleRead_own hq)).2.1,
       fun c d d' hr _ hs ↦ ?_, fun c d d' hs q hq ↦ ?_⟩,
-    hJrt, fun _ q hq ↦ hJ q hq,
-    .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, L, O, hlin,
-      ⟨MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
-        fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
-        fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩, fun _ _ hi hk hs ↦ merkle_invFrameB hi hk hs, hLa, hOa, hreal⟩⟩
+    hlin,
+    ⟨MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
+      fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
+      fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩, fun _ _ hi hk hs ↦ merkle_invFrameB hi hk hs⟩
   · -- `congr`
     rw [hEff, hEff]; exact eff_same hL hF hfa first0 c h
   · -- a claim writes its footprint and the flags' block of `Arena`
@@ -585,6 +593,53 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hf
     exact ready_step hL hfa hN hfirst hw0 hw hc hc' hap (Ctx.mem_claimBlocks_of_labels ht) hs hr
 
+/-- **The Merkle sink's calls on the window are admissible** (`SinkAdmissible`, its linearizable branch), the
+window of `wt` blocks of `2^b` rows from task `first0` (`wt ∣ first0`), the flags placed at `a` in `Arena`
+(ruling (c): the window's words), for a builder laid out as the steps need (`Layout`) of `N = 2^h` leaves; the
+job's bytes `J` holding the header words and the nodes and counters, off the runtime and the regions `rs`; the
+heap `H` holding the flags' block in `Arena`; the worker's cell off the header, the nodes and counters and
+`Arena`; the scratch cells `Free` off the nodes and counters and `Arena`. The blocks `B` the claims allocate
+are the bytes of `Arena` in the flags' block; `P` is `Arena`, `Free` and the flags' pointer; the footprints are
+the header words and the nodes and counters, the reads all but the cell. The claims synchronize through the
+aligned words `L` and `O`, and the sink's code realizes the steps in `exe` (`hreal`, the machine side:
+`SinkCodeSteps`). `merkle_invFrameB` gives decision 8's frame of the invariant (`InvFrameB`). The sink's facts
+at the witnesses are `merkle_sinkAdmissible_w`'s. -/
+theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+    (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
+    (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
+    (hAF : ∀ q, Arena q → ¬ Free q) (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (hN : N = 2 ^ cx.sh.h) (hk : k = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
+    (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hw : wt ∣ first0)
+    (hJ : ∀ q, HdrW p q ∨ InBuilder base uptr N cut q → J q ∧ ¬ InRegions rs q)
+    (hJrt : ∀ q, J q → OffRt σ T sc.tbs sc.off sc.lines q)
+    (hH : ∀ d q, FlagsBlk p d q → Arena q → ∃ b ∈ H d, InRange b.1 b.2 q)
+    (hcell : ∀ i < 8, ¬ Hdr p (cell + BitVec.ofNat 64 i) ∧
+      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i))
+    (exe : Executable) (rt : Runtime) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+    (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
+    (hreal : SinkStepsRealized exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
+      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) J H T wt
+      aT.firstRow k blkR L O (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) l0
+      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
+      (MerkleSame p Arena Free)) :
+    SinkAdmissible exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
+      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) aT.firstRow k blkR
+      σ T sc cell
+      (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) k)
+      (MerkleSame p Arena Free)
+      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
+      (MerkleInv p base units uptr N cut lh tabs Arena Free) J H
+      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) k) Free rs wt := by
+  obtain ⟨hU, hC, hIF, hIS, hRS, hFF, hlin, hRSt, hIFB⟩ :=
+    merkle_sinkAdmissible_w T cell aT k first0 wt blk blkR hL hF hAF hfa hN hk hfirst hwt hw0 hw hcell
+  exact ⟨_, _, _, _, hU, hC, fun d q h ↦ hH d q h.1 h.2, hIF, hIS, hRS, hFF, hJrt, fun _ q hq ↦ hJ q hq,
+    .inr ⟨MLoc, _, l0, L, O, hlin, hRSt, hIFB, hLa, hOa, hreal⟩⟩
+
 end
 
 end
@@ -593,6 +648,7 @@ end
 #guard_axioms mq_step
 #guard_axioms ready_step
 #guard_axioms merkle_invFrameB
+#guard_axioms merkle_sinkAdmissible_w
 #guard_axioms merkle_sinkAdmissible
 
 end ProverAsm.Contract.Commit.Merkle
