@@ -53,7 +53,7 @@ variable [Host] {k : Nat}
 theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} :
     OnceCallSpec rt S := by
   intro Stp σ f P Q hcl m hpm
-  obtain ⟨hP, hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf⟩ := hpm
+  obtain ⟨hP, hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf, -⟩ := hpm
   have hstk0 := stackOk_zero hpre.1
   have hwm : Mapped m.dmem (reg m .rdi) 4 := by
     rcases hw with hw | hw <;> exact hw.1

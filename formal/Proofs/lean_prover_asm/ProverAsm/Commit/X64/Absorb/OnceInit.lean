@@ -418,7 +418,9 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
       (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (Sc + closureFrame + onceFrame) p) ∧
       GotApart (reg m .rdi) 4 ∧
       WordAt m.dmem (reg m .rdx + 32#64) 8 (Kraken.label! claimOnceClosureLabel).toBitVec.toNat ∧
-      NoWrap (reg m .rdx + 32#64) 8 := by
+      NoWrap (reg m .rdx + 32#64) 8 ∧
+      (∀ p, InRange (reg m .rdx + 32#64) 8 p →
+        ¬ scratchRet m (Sc + closureFrame + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p) := by
   obtain ⟨hT, htop, hreg, -⟩ := nums h
   obtain ⟨hLw, hLo⟩ := hreg _ List.mem_cons_self
   obtain ⟨hVw, hVo⟩ := hreg claimOnceSlot (by simp)
@@ -454,7 +456,23 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
       have hs := frame_scratch h (o := 0) (len := 48) (by omega) (by rwa [off, BitVec.add_zero])
       rw [sr_iff h, toNat_add_of_lt (by omega)] at hs
       omega
-  exact ⟨hpreO, a.df, h16, hw3, hnwW, hwOff, hgotW, hvt2, by rw [eV]; exact hVw⟩
+  -- The slot is off `Once::call`'s stack and off the `Once` word: `OnceInitPre`'s regions keep
+  -- `claimOnceSlot` off the entry's stack and apart from the `OnceLock`.
+  have hLV : Apart (reg m0 .rdi) 24 claimOnceSlot.1 claimOnceSlot.2 :=
+    (List.pairwise_cons.mp h.2.2.2.2.2.2.1.2).1 claimOnceSlot (by simp)
+  simp only [claimOnceSlot] at hLV
+  unfold Apart at hLV
+  have hvOff : ∀ p, InRange (reg m .rdx + 32#64) 8 p →
+      ¬ scratchRet m (Sc + closureFrame + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p := fun p hp' ↦ by
+    rw [eV, inRange_num rfl hVw] at hp'
+    refine ⟨fun hs ↦ ?_, fun hw ↦ ?_⟩
+    · have hso : Sc + closureFrame + onceFrame = Sc + 144 := rfl
+      rw [scratchRet_iff (by rw [hrsp2N, hso]; omega) (by rw [hrsp2N]; omega), hrsp2N, hso] at hs
+      omega
+    · rw [a.rdi] at hw
+      have := (word_lock h hw).2
+      omega
+  exact ⟨hpreO, a.df, h16, hw3, hnwW, hwOff, hgotW, hvt2, by rw [eV]; exact hVw, hvOff⟩
 
 /-- **`Once::call`'s accesses**, the `Once` word, the vtable's `call_mut` word and its stack, within
 `initialize`'s. -/
@@ -862,7 +880,8 @@ theorem once_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + closu
   subst hfp
   refine eventually_at hpc (honce ProverAsm.Runtime.AtStop σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
-    (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a; exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩))
+    (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := once_pre h a
+        exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9, h10⟩))
   rintro m rfl m1 hcb1
   exact (hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).mono fun st h' ↦
     h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
@@ -881,11 +900,12 @@ theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) :
   intro σ n fp m0 h
   refine once_init_run hp h (fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))) fun hfp st2 a hpc ↦ ?_
   subst hfp
-  obtain ⟨hpreO, hdf2, h16, hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩ := once_pre h a
+  obtain ⟨hpreO, hdf2, h16, hw3, hnwW, hwOff, hgotW, hvt2, hvnw, hvOff⟩ := once_pre h a
   obtain ⟨hRd, hWr⟩ := call_in h a
   refine .step _ _ (.inr ⟨Sc + closureFrame, σ, Kraken.label! claimOnceClosureLabel, onceInitRd σ Sc m0,
     onceInitWr σ Sc m0, fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2,
-    hpc, ⟨hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩, fun q hq ↦ hRd q hq, fun q hq ↦ hWr q hq,
+    hpc, ⟨hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw, hvOff⟩, fun q hq ↦ hRd q hq,
+    fun q hq ↦ hWr q hq,
     fun _ m1 hcb1 ↦ ?_, fun _ h ↦ h⟩) fun _ h ↦ .done _ h
   obtain ⟨hcRd, hcWr⟩ := closure_in h a hcb1
   exact ((hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).of_imp

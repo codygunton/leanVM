@@ -74,8 +74,12 @@ def OnceReturn (m m1 m2 : MachineData) : Prop :=
 /-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack
 for the closure and the closure at `f`: RSP `8` modulo `16` (System V), the `Once` word `3` or `0`
 (the sequential view, module doc), data memory the runtime does not own, apart from the stack and
-from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around.
-`OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
+from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around, off
+`Once::call`'s stack (its frame and its return address) and off the `Once` word. The pinned code
+pushes its frame and sets the word to `1` before it loads `call_mut` (`callq *32(%rax)`), so a
+`call_mut` word in the frame or on the word would be overwritten first; every pinned call site
+passes a static `.data.rel.ro` vtable. `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share
+it. -/
 def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
     Prop :=
   RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -83,7 +87,8 @@ def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) 
     NoWrap (reg m .rdi) 4 ∧
     (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
     GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
-    NoWrap (reg m .rdx + 32#64) 8
+    NoWrap (reg m .rdx + 32#64) 8 ∧
+    (∀ p, InRange (reg m .rdx + 32#64) 8 p → ¬ scratchRet m (S + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p)
 
 /-- **`Once::call`'s return**, from its entry `m` to `m'`, with the runtime at `σ`, `S` bytes of
 stack for the closure and the closure's own post `Q`: the callee-saved registers kept, the direction
