@@ -28,7 +28,7 @@ theorem proveVt_move [Kraken.Labels] {Rd Rd' : BitVec 64 → Prop} {d d' : DataM
     ProveVt Rd' d' l t := by
   obtain ⟨⟨hw, hnw⟩, hnw48, -⟩ := h
   refine ⟨⟨hw.of_agree fun j hj ↦ ?_, hnw⟩, hnw48, hR⟩
-  rw [add_add_ofNat, add_add_ofNat]
+  rw [show (40#64 : BitVec 64) = BitVec.ofNat 64 40 from rfl, add_add_ofNat]
   exact hm _ (by omega)
 
 section

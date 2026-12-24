@@ -136,7 +136,7 @@ theorem epi (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
         ClaimPost x.S (vEffJ x.E x.M) Eq x.σ σ' x.M.T x.lines lines' x.c x.m0 st'.data ∧
         RtStep x.rt x.M.T x.tbs x.off x.σ x.lines σ' lines' x.m0 st'.data ∧
         JobHeap σ' x.M.T x.tbs x.off lines' (fun _ ↦ []) st'.data.dmem) st := by
-  obtain ⟨⟨hv, -, hdf, hrt⟩, h42, hacc⟩ := hA.p
+  obtain ⟨⟨hv, -, hdf, hrt, hhole⟩, h42, hacc⟩ := hA.p
   obtain ⟨h0, h9, -⟩ := regs_loop hx (k := k) (c := c125) rfl hA.fixed hv (d := st.data)
   refine At2.walk hp hA w125 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc (lim := []) ok_w125
@@ -156,7 +156,8 @@ theorem epi (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     · exact hnl i hi he
   have hst := hx.st
   have h88 := S88 hx
-  refine ⟨hpc', hrsp', σ', x.lines, ⟨⟨_, rfl, fun p hp ↦ ?_⟩, hsv', hdf'⟩,
+  refine ⟨hpc', hrsp', σ', x.lines, ⟨⟨_, rfl, fun p hp ↦ ?_⟩, hsv', hdf',
+      fun q hq hn ↦ by rw [hsame]; exact hhole q hq hn⟩,
     ⟨hrtσ, htls, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩),
       fun b hb _ ↦ by rw [hlive, List.nil_append]; exact hb,
       fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),

@@ -48,7 +48,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       At2 k c.m0 2008 (OutT c) NoH c2002
         (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' ∨ AtStop st') st := by
   obtain ⟨⟨hdf, h30, h31, -, hsz, hpd, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
-    hmv, hwh, hcs⟩, hlt⟩ := hA.p
+    hmv, hwh, hshape⟩, hlt⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hbase : c.base.toNat + 2016 ≤ 2 ^ 64 := by omega
   refine At2.walk hp hA w1992 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -195,7 +195,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
             ⟨_, List.mem_map_of_mem ht, inRange_of_lt _ hi⟩
           exact hrd1 _ (he.layerTablesRd _ hin) (htabB _ hin)
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun b hb ↦ (hrun1.blocks b (hL b hb)).1, he.shape, hsz,
-      padsOk_held hpd (fun p hp ↦ hkB p ⟨_, List.mem_append_right _ pd_mem_loopRest, hp⟩), hcs,
+      padsOk_held hpd (fun p hp ↦ hkB p ⟨_, List.mem_append_right _ pd_mem_loopRest, hp⟩), hshape,
       htab, fun p hp ↦ ⟨he.layerTablesRd p hp, htabB p hp⟩, fun v hv ↦ ?_, he.layerStack⟩
     · rw [hrdi1, hrcx1, hr91, hrsi1]; exact hpre
     · rw [hrdx1]

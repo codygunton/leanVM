@@ -493,7 +493,7 @@ theorem eq_step : EqStepStmt := by
   have hR : RunT c l' ((buf, 24 * N) :: bl) sp pf pv σ2 st2.data :=
     hrun1.dispatch he hr1 (W := InRange (c.base + BitVec.ofNat 64 592) 24) hf2
       (fun p hp ↦ by obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp; exact he.frame_stack (by omega))
-      hkeep hdisp hnew harr hpos hlive
+      hkeep hdisp hnew harr.1 hpos hlive
       (fun p hp ↦ by obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp; exact hown j hj) hnb
   have hNpos : 0 < 24 * N := by positivity
   have hpos2 : ∀ b ∈ (buf, 24 * N) :: bl, 0 < b.2 := fun b hb ↦

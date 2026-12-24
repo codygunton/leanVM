@@ -50,6 +50,11 @@ def tblBl (g : Nat → BitVec 64) : Region := (g 78, 8 * (g 77).toNat)
 /-- The pads' block (ghost `80`), `38400 · 2 ^ slot_log` bytes (ghost `103`). -/
 def pdsBl (g : Nat → BitVec 64) : Region := (g 80, 38400 * 2 ^ (g 103).toNat)
 
+/-- The table's capacity in words, `Scratch::new`'s `rows · ROW + rows · ROW / 2` for
+`rows = 2^(y_vars - SKIP)` (`ScratchSized`). -/
+def tblCap (c : Call) : Nat :=
+  2 ^ (yVars c.w.shape - 4) * rowWords + 2 ^ (yVars c.w.shape - 4) * rowWords / 2
+
 /-- The run's new blocks after the table's allocation and after the pads'. -/
 def bl1817 (c : Call) (g : Nat → BitVec 64) : List Region := tblBl g :: cloneBl c g
 def bl1965 (c : Call) (g : Nat → BitVec 64) : List Region := pdsBl g :: bl1817 c g
@@ -84,13 +89,13 @@ def P1781 (c : Call)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Core c pl (cloneBl c) g d ∧ c.w.shape.depth ≤ 12 ∧ g 100 = BitVec.ofNat 64 (24 / c.w.shape.depth)
 
-/-- **After the table's `__rust_alloc`** (`c1817`): its capacity (ghost `77`) positive; its block
-(`78`) null, or a new block of the run. -/
+/-- **After the table's `__rust_alloc`** (`c1817`): its capacity (ghost `77`) positive, `tblCap`;
+its block (`78`) null, or a new block of the run. -/
 structure P1817 (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  g77 : 0 < (g 77).toNat
+  g77 : 0 < (g 77).toNat ∧ (g 77).toNat = tblCap c
   res : (g 78 = 0 ∧ Core c pl (cloneBl c) g d) ∨ (g 78 ≠ 0 ∧ Core c pl (bl1817 c) g d)
 
 /-- The table allocated. -/
@@ -98,7 +103,7 @@ def PT (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  0 < (g 77).toNat ∧ g 78 ≠ 0 ∧ Core c pl (bl1817 c) g d
+  (0 < (g 77).toNat ∧ (g 77).toNat = tblCap c) ∧ g 78 ≠ 0 ∧ Core c pl (bl1817 c) g d
 
 /-- Before the second division (`c1953`): AX `24` (ghost `101`), its quotient ghost `102`. -/
 def P1953 (c : Call)
@@ -115,16 +120,17 @@ def P1954 (c : Call)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT c pl g d ∧ c.w.shape.depth ≤ 12 ∧ g 102 = BitVec.ofNat 64 (24 / c.w.shape.depth)
 
-/-- **After the pads' `__rust_alloc_zeroed`** (`c1965`): `slot_log` (ghost `103`) at most `5`;
-the pads' block (`80`) null, or a new block of the run. -/
+/-- **After the pads' `__rust_alloc_zeroed`** (`c1965`): `slot_log` (ghost `103`) the segment's
+variables (`segN`); the pads' block (`80`) null, or a new block of the run holding zeros. -/
 structure P1965 (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  g77 : 0 < (g 77).toNat
+  g77 : 0 < (g 77).toNat ∧ (g 77).toNat = tblCap c
   ne78 : g 78 ≠ 0
-  g103 : (g 103).toNat ≤ 5
-  res : (g 80 = 0 ∧ Core c pl (bl1817 c) g d) ∨ (g 80 ≠ 0 ∧ Core c pl (bl1965 c) g d)
+  g103 : (g 103).toNat = segN c
+  res : (g 80 = 0 ∧ Core c pl (bl1817 c) g d) ∨ (g 80 ≠ 0 ∧ Core c pl (bl1965 c) g d ∧
+    ∀ i < 38400 * 2 ^ (g 103).toNat, d.dmem.get? (g 80 + BitVec.ofNat 64 i) = some 0)
 
 end
 
@@ -223,16 +229,24 @@ theorem tbl_zero_false {env : Env} {t : Sym} {a : Nat} (ht : t.eval env = BitVec
   simp at hB
   omega
 
-/-- `slot_log`, `64 - lzcnt(24 / depth - 1)`, for `depth ≤ 12`: at most `5`. -/
+/-- `slot_log`, `64 - lzcnt(24 / depth - 1)`, for `depth ≤ 12`: `log2_ceil(24 / depth)`, at most
+`5`. -/
 theorem slotS_eval {env : Env} {j d : Nat} (hj : env.vars j = BitVec.ofNat 64 (24 / d))
     (hd : d ∣ 24) (h0 : 0 < d) (h12 : d ≤ 12) :
-    ∃ s, s ≤ 5 ∧ (slotS j).eval env = BitVec.ofNat 64 s := by
+    LeanVM.log2Ceil (24 / d) ≤ 5 ∧
+      (slotS j).eval env = BitVec.ofNat 64 (LeanVM.log2Ceil (24 / d)) := by
   simp only [slotS, Sym.eval, hj]
   interval_cases d <;> first
     | (exfalso; revert hd; decide)
-    | exact ⟨1, by norm_num, by decide⟩ | exact ⟨2, by norm_num, by decide⟩
-    | exact ⟨3, by norm_num, by decide⟩ | exact ⟨4, by norm_num, by decide⟩
-    | exact ⟨5, by norm_num, by decide⟩
+    | exact ⟨by decide, by decide⟩
+
+/-- **The table's capacity**, `x + x / 2` for `x = 4800 << (a - 8)`, `9 ≤ a ≤ 58`: no word
+wraps around. -/
+theorem tblR_toNat {env : Env} {t : Sym} {a : Nat} (ht : t.eval env = BitVec.ofNat 64 a)
+    (h9 : 9 ≤ a) (h58 : a ≤ 58) :
+    ((tblR t).eval env).toNat = 2 ^ (a - 8) * 4800 + 2 ^ (a - 8) * 4800 / 2 := by
+  simp only [tblR, tblX, Sym.eval, ht]
+  interval_cases a <;> decide
 
 /-- A shift of `4800` or `38400` by at most `5`. -/
 theorem shl_eval {env : Env} {x : Sym} {s m : Nat} (hx : x.eval env = BitVec.ofNat 64 s)
@@ -260,6 +274,17 @@ public section
 variable [Kraken.Labels] {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
     LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
+
+omit [Kraken.Labels] in
+/-- The segment's variables, `log2_ceil(24 / depth)`. -/
+theorem segN_eq : segN c = LeanVM.log2Ceil (24 / c.w.shape.depth) := rfl
+
+omit [Kraken.Labels] in
+/-- The point's length is `y_vars`. -/
+theorem ptLen_yVars : ptLen c = yVars c.w.shape := by
+  have hl : (segment c).length = segN c := length_sampledN _ _
+  rw [ptLen, hl]
+  rfl
 
 omit [Kraken.Labels] in
 theorem bl2058_congr {g g' : Nat → BitVec 64} (hk : ∀ i ∈ coreG, g' i = g i) :
@@ -569,7 +594,7 @@ theorem cutWordT (he : Entry c) {A : Cut2} (hAc : DropCut A) {O : BitVec 64 → 
 /-- **A call of an allocation** (`Allocated`, of `n > 0` bytes) from a leaf `st1` of a drops cut
 `A` over `OutT`, with `PB` at the leaf: at `B`, the result in ghost `j`, null and `PB` as before,
 or a new block of the run in front of the blocks; the frame's pieces and the blocks `bl g`
-kept. -/
+kept; the callee's further fact `Z` on the memory after it (`__rust_alloc_zeroed`'s zeros). -/
 theorem allocT_step (he : Entry c) (hal : AllocStmt) (hnull : AllocNullStmt) {A B : Cut2}
     (hAc : DropCut A) (hBc : DropCut B) {PA PB' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A PA g st)
@@ -580,13 +605,14 @@ theorem allocT_step (he : Entry c) (hal : AllocStmt) (hnull : AllocNullStmt) {A 
     {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtPre c.rt c.S σ st1.data → Pc σ st1.data) {n : Nat} {al : BitVec 64 → Prop}
+    {Z : MachineData → Prop}
     (hQc : ∀ σ d', Qc σ st1.data d' →
-      (∃ σ', Allocated c.rt c.S σ σ' st1.data d' (reg d' .rax) n al) ∧ d'.df = false)
+      (∃ σ', Allocated c.rt c.S σ σ' st1.data d' (reg d' .rax) n al) ∧ d'.df = false ∧ Z d')
     (hn : 0 < n) {σ' : List (Nat × Sym)} {j : Nat}
     (hok : callOk2 σ' [(.rax, j)] [] A B 8 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered σ' (exOf [(.rax, j)] []) A B) = true)
     (hkeep : ∀ i ∈ 17 :: coreG, i ≠ j ∧ ∀ q ∈ σ', q.1 ≠ i)
-    (hPB : ∀ d : MachineData, d.df = false →
+    (hPB : ∀ d : MachineData, d.df = false → Z d →
       (∀ p, FrameP c p ∨ InRegions (bl g) p → d.dmem.get? p = st1.data.dmem.get? p) →
       ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
           PB c pl (fun _ ↦ bl g) (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
@@ -605,7 +631,7 @@ theorem allocT_step (he : Entry c) (hal : AllocStmt) (hnull : AllocNullStmt) {A 
   refine (At2.call hA hm hpc (hspec σc) (hPc σc hpre) rfl (σ := σ') (res := [(.rax, j)])
     (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOfT c env) hok
     fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hQc σc _ hq
+  obtain ⟨⟨σ2, hpost, hres⟩, hdf2, hZ⟩ := hQc σc _ hq
   set g' := gC σ' [(.rax, j)] [] env st2.data with hg'
   have hg : ∀ i ∈ 17 :: coreG, g' i = g i := fun i hi ↦
     gC_keep (hkeep i hi).2 (fun q hq ↦ by
@@ -650,7 +676,7 @@ theorem allocT_step (he : Entry c) (hal : AllocStmt) (hnull : AllocNullStmt) {A 
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok σ' [(.rax, j)] [] env st2.data) hcv (H' := NoH _)
       (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
-    hPB st2.data hdf2 (fun p hp ↦ hp.elim (fun h ↦ hag p (.inl h))
+    hPB st2.data hdf2 hZ (fun p hp ↦ hp.elim (fun h ↦ hag p (.inl h))
       fun ⟨b, hb, hin⟩ ↦ hag p (.inr ⟨b, List.mem_append_left _ hb, hin⟩)) ?_⟩
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq
@@ -699,6 +725,46 @@ theorem gOf_core {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, q.1 ∉ 17 :: cor
     ∀ i ∈ 17 :: coreG, gOf σ env i = env.vars i := fun _ hi ↦
   gOf_keep fun q hq h ↦ hσ q hq (h ▸ hi)
 
+/-- The segment's variables for `depth > 12` (so `depth = 24`): none. -/
+theorem segN_of_gt (he : Entry c) (h : ¬ c.w.shape.depth ≤ 12) : segN c = 0 := by
+  obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
+  rw [segN_eq]
+  generalize c.w.shape.depth = d at hd0 hd24 hdvd h
+  interval_cases d <;> first | (exfalso; revert hdvd; decide) | omega | decide
+
+/-- **The table's shift `n_log + slot_log` is at most `58`**: the committed block's
+`2^(n_log + log2_ceil(25 · segments))` elements are its length, a 64-bit word (R8), and
+`log2_ceil(25 · segments) = slot_log + 5`. -/
+theorem shift_le58 (he : Entry c) : c.w.shape.nLog + segN c ≤ 58 := by
+  obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
+  have hlt : 2 ^ (c.w.shape.nLog + LeanVM.log2Ceil (25 * (24 / c.w.shape.depth))) < 2 ^ 64 := by
+    rw [← he.block, ← he.committed.1]
+    exact BitVec.isLt _
+  have h5 : LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) = segN c + 5 := by
+    rw [segN_eq]
+    generalize c.w.shape.depth = d at hd0 hd24 hdvd
+    interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+  have h64 : c.w.shape.nLog + LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) < 64 := by
+    by_contra hc
+    exact absurd hlt (not_lt.2 (Nat.pow_le_pow_right (by norm_num) (not_lt.1 hc)))
+  omega
+
+/-- **The first claim's shape** (`ClaimShape`): `y_vars` coordinates, `1600` weights, `16` `mu`. -/
+theorem claimShape_claim0M (he : Entry c) (hwl : c.output.weights.length = 1600) :
+    ClaimShape c.w.shape (claim0M c) := by
+  have hpl : (claim0M c).point.length = ptLen c := pointM_length he
+  have hmuL : (claim0M c).mu.length = 16 := muM_length he
+  have hw : (claim0M c).weights.length = 1600 := hwl
+  exact ⟨hpl.trans ptLen_yVars, hw.trans rfl, hmuL⟩
+
+/-- `depth > 12` from a leaf's condition list holding `depth ≤ 12`'s test false. -/
+theorem not_le12 {env : Env} (hle : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
+      (.cmp .eq .W64 (.var 30) (.lit 12))).eval env = decide (c.w.shape.depth ≤ 12))
+    (h : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
+      (.cmp .eq .W64 (.var 30) (.lit 12))).eval env = false) : ¬ c.w.shape.depth ≤ 12 := by
+  rw [hle] at h
+  simpa using h
+
 /-- The table's call from a leaf of `w1765` or `w1781` (`t` the shift), to `c1817`. -/
 theorem table_call (he : Entry c) (hra : RustAllocSpec c.rt c.S) (hal : AllocStmt)
     (hnull : AllocNullStmt) {A : Cut2} (hAc : DropCut A) {PA : (Nat → BitVec 64) → MachineData → Prop}
@@ -709,6 +775,7 @@ theorem table_call (he : Entry c) (hra : RustAllocSpec c.rt c.S) (hal : AllocStm
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {t : Sym} (hrdi : S.reg .rdi = some (tblB t))
     (hrsi : S.reg .rsi = some (.lit 8)) (hr13 : S.reg .r13 = some (tblR t))
     {a : Nat} (ht : t.eval (A.envAt k g st.data) = BitVec.ofNat 64 a) (h9 : 9 ≤ a) (h63 : a ≤ 63)
+    (ha : a = c.w.shape.nLog + segN c)
     (hlt : ((tblR t).eval (A.envAt k g st.data)).toNat < 2 ^ 61)
     (hC : Core c pl (cloneBl c) g st1.data)
     (hok : callOk2 [(77, regOf S .r13)] [(.rax, 78)] [] A c1817 8 S lim0 [cstk] [] = true)
@@ -718,21 +785,28 @@ theorem table_call (he : Entry c) (hra : RustAllocSpec c.rt c.S) (hal : AllocStm
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1817 (P1817 c pl) g' st2) st1 := by
   let env := A.envAt k g st.data
   obtain ⟨hB8, hRpos⟩ := tbl_size ht h9 h63 hlt
+  have hcap : ((tblR t).eval env).toNat = tblCap c := by
+    have h58 := shift_le58 he
+    have h9' := he.shape.nLog_ge
+    rw [tblR_toNat ht h9 (by omega), tblCap, ← ptLen_yVars, ptLen,
+      show (segment c).length = segN c from length_sampledN _ _,
+      show c.w.shape.nLog - 4 + segN c - 4 = a - 8 by omega]
+    rfl
   have hn : (reg st1.data .rdi).toNat = 8 * ((tblR t).eval env).toNat := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi, hB8]
   have hsi : reg st1.data .rsi = BitVec.ofNat 64 8 := hm.regs .rsi _ hrsi
   refine allocT_step (l := "_RNvCs5fGHjzWXRav_7___rustc12___rust_alloc") he hal hnull hAc
     dropCut_1817 hA hm hpc hrsp hC.pb (hspec := hra)
-    (n := (reg st1.data .rdi).toNat)
+    (n := (reg st1.data .rdi).toNat) (Z := fun _ ↦ True)
     (fun σ hpre ↦ ⟨hpre, by
       show 0 < (reg st1.data .rdi).toNat; rw [hn]; exact Nat.mul_pos (by norm_num) hRpos,
       ⟨3, by rw [hsi]; rfl⟩, hC.pb.df⟩)
-    (fun σ d' h ↦ h) (by rw [hn]; exact Nat.mul_pos (by norm_num) hRpos) hok hcv
+    (fun σ d' h ↦ ⟨h.1, h.2, trivial⟩) (by rw [hn]; exact Nat.mul_pos (by norm_num) hRpos) hok hcv
     (fun i hi ↦ ⟨by simp only [coreG, List.mem_cons, List.not_mem_nil, or_false] at hi; omega,
       fun q hq ↦ by
         simp only [List.mem_singleton] at hq; subst hq
         simp only [coreG, List.mem_cons, List.not_mem_nil, or_false] at hi; omega⟩)
-    fun d hdf hag hres ↦ ?_
+    fun d hdf _ hag hres ↦ ?_
   set g' := gC [(77, regOf S .r13)] [(.rax, 78)] [] env d
   have hk : ∀ i ∈ coreG, g' i = g i := fun i hi ↦
     gC_keep (fun q hq ↦ by
@@ -745,7 +819,7 @@ theorem table_call (he : Entry c) (hra : RustAllocSpec c.rt c.S) (hal : AllocStm
   have h77 : g' 77 = (tblR t).eval env := by
     show (sv [(77, regOf S .r13)] 77).eval env = _
     simp [sv, regOf, hr13]
-  refine ⟨by rw [h77]; exact hRpos, ?_⟩
+  refine ⟨⟨by rw [h77]; exact hRpos, by rw [h77]; exact hcap⟩, ?_⟩
   rcases hres with ⟨h0, hpb⟩ | ⟨hne, -, hpb⟩
   · exact .inl ⟨h0, hC.ofCall he (PB.congrBl hpb (cloneBl_congr hk)) hk (fun b hb ↦ hb) hag⟩
   · refine .inr ⟨hne, hC.ofCall he (PB.congrBl hpb ?_) hk
@@ -760,11 +834,12 @@ theorem pads_call (he : Entry c) (hraz : RustAllocZeroedSpec c.rt c.S) (hal : Al
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1
       (.call "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed" c1965.i))
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) {s : Nat} (hs : s ≤ 5)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {s : Nat} (hs : s ≤ 5) (hsN : s = segN c)
     (hrdi : (reg st1.data .rdi).toNat = 38400 * 2 ^ s)
     (hrsi : S.reg .rsi = some (.lit 8))
     (hr14 : (regOf S .r14).eval (A.envAt k g st.data) = BitVec.ofNat 64 s)
-    (h77 : 0 < (g 77).toNat) (h78 : g 78 ≠ 0) (hC : Core c pl (bl1817 c) g st1.data)
+    (h77 : 0 < (g 77).toNat ∧ (g 77).toNat = tblCap c) (h78 : g 78 ≠ 0)
+    (hC : Core c pl (bl1817 c) g st1.data)
     (hok : callOk2 [(103, regOf S .r14)] [(.rax, 80)] [] A c1965 8 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all
       (covered [(103, regOf S .r14)] (exOf [(.rax, 80)] []) A c1965) = true) :
@@ -776,15 +851,17 @@ theorem pads_call (he : Entry c) (hraz : RustAllocZeroedSpec c.rt c.S) (hal : Al
   refine allocT_step (l := "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed") he hal hnull hAc
     dropCut_1965 hA hm hpc hrsp hC.pb (hspec := hraz)
     (n := (reg st1.data .rdi).toNat)
+    (Z := fun d' ↦ reg d' .rax ≠ 0 →
+      BytesAt d'.dmem (reg d' .rax) (List.replicate (reg st1.data .rdi).toNat 0))
     (fun σ hpre ↦ ⟨hpre, by show 0 < (reg st1.data .rdi).toNat; rw [hrdi]; exact hpos,
       ⟨3, by rw [hsi]; rfl⟩, by rw [hsi]; decide, hC.pb.df⟩)
-    (fun σ d' h ↦ by obtain ⟨⟨σ', ha, -⟩, hdf⟩ := h; exact ⟨⟨σ', ha⟩, hdf⟩)
+    (fun σ d' h ↦ by obtain ⟨⟨σ', ha, hz⟩, hdf⟩ := h; exact ⟨⟨σ', ha⟩, hdf, hz⟩)
     (by rw [hrdi]; exact hpos) hok hcv
     (fun i hi ↦ ⟨by simp only [coreG, List.mem_cons, List.not_mem_nil, or_false] at hi; omega,
       fun q hq ↦ by
         simp only [List.mem_singleton] at hq; subst hq
         simp only [coreG, List.mem_cons, List.not_mem_nil, or_false] at hi; omega⟩)
-    fun d hdf hag hres ↦ ?_
+    fun d hdf hz hag hres ↦ ?_
   set g' := gC [(103, regOf S .r14)] [(.rax, 80)] [] env d
   have hk : ∀ i ∈ [77, 78] ++ coreG, g' i = g i := fun i hi ↦
     gC_keep (fun q hq ↦ by
@@ -801,13 +878,20 @@ theorem pads_call (he : Entry c) (hraz : RustAllocZeroedSpec c.rt c.S) (hal : Al
   have hs' : (g' 103).toNat = s := by rw [h103, toNat_ofNat_lt (by omega)]
   have hb17 : bl1817 c g' = bl1817 c g := by
     rw [bl1817, bl1817, tblBl, tblBl, cloneBl_congr hkc, hk 77 (by decide), hk 78 (by decide)]
-  refine ⟨by rw [hk 77 (by decide)]; exact h77, by rw [hk 78 (by decide)]; exact h78, by omega, ?_⟩
+  have h80 : g' 80 = reg d .rax := by
+    show (gC [(103, regOf S .r14)] [(.rax, 80)] [] env d) 80 = _
+    simp [gC]
+  refine ⟨by rw [hk 77 (by decide)]; exact h77, by rw [hk 78 (by decide)]; exact h78,
+    hs'.trans hsN, ?_⟩
   rcases hres with ⟨h0, hpb⟩ | ⟨hne, -, hpb⟩
   · exact .inl ⟨h0, hC.ofCall he (PB.congrBl hpb hb17) hkc
       (fun b hb ↦ List.mem_cons_of_mem _ hb) hag⟩
   · refine .inr ⟨hne, hC.ofCall he (PB.congrBl hpb ?_) hkc
-      (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hag⟩
-    rw [bl1965, pdsBl, hb17, hs', hrdi]
+      (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hag, fun i hi ↦ ?_⟩
+    · rw [bl1965, pdsBl, hb17, hs', hrdi]
+    · rw [h80] at hne ⊢
+      have := hz hne i (by rw [List.length_replicate, hrdi, ← hs']; exact hi)
+      simpa using this
 
 /-- **From `c1765`**: the table's shift and size; the first division (`c1780`), or (`depth > 12`)
 the table's `__rust_alloc` (`c1817`); a stop on an overflowing size. -/
@@ -859,8 +943,10 @@ theorem s1765 (hp : Placed WitnessProve.code k) (he : Entry c) (hra : RustAllocS
   · -- the table's `__rust_alloc`, `depth > 12`
     have hC1 := hC.walkLeaf he hb0 (lim := [(0, 8, 16), (0, 1048, 1096)]) (by decide)
       (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf ww2) hm.df
+    have h12 : ¬ c.w.shape.depth ≤ 12 := not_le12 hle hc.2.2.1
     refine (table_call he hra hal hnull dropCut_1765 hA hm hpc r2 rdi2 rsi2 r13_2 ht (by omega)
-      (by omega) (shr61 (or_flag hc.2.1)) hC1 e1817a e1817a_cov).mono fun _ h ↦ .inr (.inr h)
+      (by omega) (by rw [segN_of_gt he h12]) (shr61 (or_flag hc.2.1)) hC1 e1817a
+      e1817a_cov).mono fun _ h ↦ .inr (.inr h)
 
 /-- **The first division**, to `c1781`. -/
 theorem s1780 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
@@ -894,8 +980,9 @@ theorem s1781 (hp : Placed WitnessProve.code k) (he : Entry c) (hra : RustAllocS
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have h9 := he.shape.nLog_ge
   have h59 := he.nLog59
-  obtain ⟨s, hs5, hs⟩ := slotS_eval (env := env) (j := 100) h100 hdvd hd0 h12
-  have ht : tblT1.eval env = BitVec.ofNat 64 (c.w.shape.nLog + s) :=
+  obtain ⟨hs5, hs⟩ := slotS_eval (env := env) (j := 100) h100 hdvd hd0 h12
+  have hsN : segN c = LeanVM.log2Ceil (24 / c.w.shape.depth) := segN_eq
+  have ht : tblT1.eval env = BitVec.ofNat 64 (c.w.shape.nLog + segN c) :=
     tblT_eval hC.pb.g31 hs (by omega)
   refine At2.walk hp hA w1781 ⟨trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -905,7 +992,8 @@ theorem s1781 (hp : Placed WitnessProve.code k) (he : Entry c) (hra : RustAllocS
   · have hC1 := hC.walkLeaf he hb0 (lim := [(0, 8, 16)]) (by decide) (hm.kept_ro hA.wf)
       (hm.sameOutside_within hA.wf ww1) hm.df
     exact (table_call he hra hal hnull dropCut_1781 hA hm hpc r1 rdi1 rsi1 r13_1 ht (by omega)
-      (by omega) (shr61 (or_flag hc.2.1)) hC1 e1817b e1817b_cov).mono fun _ h ↦ .inr h
+      (by omega) rfl (shr61 (or_flag hc.2.1)) hC1 e1817b e1817b_cov).mono
+      fun _ h ↦ .inr h
 
 /-- **From `c1817`**: a null table stops; otherwise the second division (`c1953`), or
 (`depth > 12`) the pads' `__rust_alloc_zeroed` (`c1965`). -/
@@ -972,7 +1060,9 @@ theorem s1817 (hp : Placed WitnessProve.code k) (he : Entry c)
     have h78 := hne78 hc.2.1
     have hC1 := (hT h78).walkLeaf he hb0 (lim := [(0, 8, 16)]) (by decide) (hm.kept_ro hA.wf)
       (hm.sameOutside_within hA.wf ww2) hm.df
-    refine (pads_call he hraz hal hnull dropCut_1817 hA hm hpc r2 (s := 0) (by norm_num) ?_ rsi2
+    have h12 : ¬ c.w.shape.depth ≤ 12 := not_le12 hle hc.1
+    refine (pads_call he hraz hal hnull dropCut_1817 hA hm hpc r2 (s := 0) (by norm_num)
+      (segN_of_gt he h12).symm ?_ rsi2
       (by simp [regOf, r14_2]; rfl) h77 h78 hC1 e1965a e1965a_cov).mono
       fun _ h ↦ .inr (.inr h)
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rdi2]
@@ -1009,14 +1099,17 @@ theorem s1954 (hp : Placed WitnessProve.code k) (he : Entry c)
   have hb0 := drop_region0 (k := k) dropCut_1954 hA.fixed.base_eq st.data
   let env := c1954.envAt k g st.data
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
-  obtain ⟨s, hs5, hs⟩ := slotS_eval (env := env) (j := 102) h102 hdvd hd0 h12
+  obtain ⟨hs5, hs⟩ := slotS_eval (env := env) (j := 102) h102 hdvd hd0 h12
   refine At2.walk hp hA w1954 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hC1 := hC.walkLeaf he hb0 (lim := [(0, 8, 16)]) (by decide) (hm.kept_ro hA.wf)
     (hm.sameOutside_within hA.wf ww0) hm.df
-  refine pads_call he hraz hal hnull dropCut_1954 hA hm hpc r0 hs5 ?_ rsi0
+  refine pads_call he hraz hal hnull dropCut_1954 hA hm hpc r0 hs5 segN_eq.symm ?_ rsi0
     (by simp only [regOf, r14_0, Option.getD_some]; exact hs) h77 h78 hC1 e1965b e1965b_cov
   rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rdi0, shl_eval hs hs5 (.inr rfl),
-    toNat_ofNat_lt (by have : 2 ^ s ≤ 2 ^ 5 := Nat.pow_le_pow_right (by norm_num) hs5; omega)]
+    toNat_ofNat_lt (by
+      have : 2 ^ LeanVM.log2Ceil (24 / c.w.shape.depth) ≤ 2 ^ 5 :=
+        Nat.pow_le_pow_right (by norm_num) hs5
+      omega)]
 
 /-- **From `c1965`**: a null pads' block stops; otherwise the scratch's words, at the loop's head
 (`c1992`, step `0`). -/
@@ -1024,7 +1117,8 @@ theorem s1965 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitV
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c1965 (P1965 c pl) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g' st') st := by
-  obtain ⟨h77, h78, h103, hres⟩ := hA.p
+  obtain ⟨h77, h78, h103e, hres⟩ := hA.p
+  have h103 : (g 103).toNat ≤ 5 := h103e ▸ segN_le5 he
   obtain ⟨r0, rcx1, ww1⟩ := w1965_ok
   have hb0 := drop_region0 (k := k) dropCut_1965 hA.fixed.base_eq st.data
   let env := c1965.envAt k g st.data
@@ -1038,10 +1132,21 @@ theorem s1965 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitV
       false := hc.1
     rw [andSelf_cond] at h
     exact of_decide_eq_false h
-  have hC : Core c pl (bl1965 c) g st.data := by
+  obtain ⟨hC, hz⟩ : Core c pl (bl1965 c) g st.data ∧
+      ∀ i < 38400 * 2 ^ (g 103).toNat, st.data.dmem.get? (g 80 + BitVec.ofNat 64 i) = some 0 := by
     rcases hres with ⟨h0, -⟩ | ⟨-, h⟩
     · exact absurd h0 h80
     · exact h
+  -- The pads' zeros, kept by the walk (its writes are on the stack, the block is the run's).
+  have hz1 : ∀ i < 38400 * 2 ^ (g 103).toNat,
+      st1.data.dmem.get? (g 80 + BitVec.ofNat 64 i) = some 0 := by
+    obtain ⟨_, _, _, _, _, _, _, _, hrun0, -⟩ := hC.pb.run
+    intro i hi
+    rw [hm.sameOutside_within hA.wf ww1 _ fun hl ↦ he.prov_off
+      ((hrun0.blocks (pdsBl g) (by simp [bl1965])).2 (g 80 + BitVec.ofNat 64 i)
+        (inRange_of_lt (g 80) hi))
+      (inLim_stack he hb0 (lim := [(0, 144, 152), (0, 256, 304), (0, 432, 440)]) (by decide) hl)]
+    exact hz i hi
   have hC1 := hC.walkLeaf he hb0 (lim := [(0, 144, 152), (0, 256, 304), (0, 432, 440)])
     (by decide) (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf ww1) hm.df
   obtain ⟨a, lines, pv, σc, sp, pf, haeq, haai, hrun, hpos, hdisj, hmv, hwh⟩ := hC1.pb.run
@@ -1128,11 +1233,31 @@ theorem s1965 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitV
          exact wH (w := ⟨0, 288, 8, .var 80⟩) (by decide) rfl rfl (by norm_num),
       by rw [show (40#64 : BitVec 64) = BitVec.ofNat 64 40 from rfl, e]
          exact wH (w := ⟨0, 296, 8, .var 79⟩) (by decide) rfl rfl (by norm_num),
-      by show 0 < (g' 77).toNat; rw [hk 77 (by decide)]; exact h77,
+      by show 0 < (g' 77).toNat; rw [hk 77 (by decide)]; exact h77.1,
       by show 0 < (g' 79).toNat; rw [g79n]; positivity⟩
+  have hsized : ScratchSized c.w.shape (tbOf g') (pdOf g') := by
+    refine ⟨?_, ?_⟩
+    · show (g' 77).toNat = _
+      rw [hk 77 (by decide)]
+      exact h77.2
+    · show (g' 79).toNat = _
+      rw [g79n, h103e]
+      show _ = 3 * LeanVM.Protocol.Verifier.keccakBits * _
+      rw [show 3 * LeanVM.Protocol.Verifier.keccakBits = 4800 from rfl]
+      rfl
+  have hpads : PadsOk st1.data.dmem c.w (pdOf g') := by
+    refine .inr fun i hi ↦ ?_
+    have hi' : i < 38400 * 2 ^ (g 103).toNat := by
+      have e : (pdOf g').2 = 4800 * 2 ^ (g 103).toNat := g79n
+      rw [e] at hi
+      omega
+    show st1.data.dmem.get? (g' 80 + BitVec.ofNat 64 i) = some 0
+    rw [hk 80 (by decide)]
+    exact hz1 i hi'
   refine .done _ (.inr ⟨g', { hB0 with p := ⟨⟨hC1.pb.df, (hkc 30 (by decide)).trans hC1.pb.g30,
-    (hkc 31 (by decide)).trans hC1.pb.g31, by rw [g76]; exact Nat.zero_le _,
-    claim0M c, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc, hmv, by rw [g76]; exact hwh⟩,
+    (hkc 31 (by decide)).trans hC1.pb.g31, by rw [g76]; exact Nat.zero_le _, hsized, hpads,
+    claim0M c, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc, hmv, by rw [g76]; exact hwh,
+    claimShape_claim0M he hC1.pb.weightsLen⟩,
     by rw [g76]; exact hd0⟩ }⟩)
   · rw [hlist]; exact hrun.sub fun b hb ↦ hperm.mem_iff.mp hb
   · rw [hlist]; exact fun b hb ↦ hpos b (hperm.mem_iff.mp hb)

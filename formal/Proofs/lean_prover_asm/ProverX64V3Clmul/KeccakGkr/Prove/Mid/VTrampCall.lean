@@ -22,10 +22,10 @@ open ProverX64V3Clmul.KeccakGkr.OpenAtInstanceClosure1 (code)
 @[expose] public section
 
 /-- From `__tls_get_addr`'s return on: the kept ghosts, the module's block, the direction flag, the
-runtime with no block of the claim's. -/
+runtime with no block of the claim's, the hole left alone since the entry. -/
 def PR [Host] (x : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   VG x g ∧ g 26 = x.tb + BitVec.ofNat 64 x.dtp ∧ d.df = false ∧
-    RtNow x.rt x.M.T x.tbs x.off x.lines x.σ x.m0 [] d.dmem
+    RtNow x.rt x.M.T x.tbs x.off x.lines x.σ x.m0 [] d.dmem ∧ HoleKept x.m0 d
 
 end
 
@@ -139,10 +139,13 @@ theorem PR.step {g : Nat → BitVec 64} {d d' : MachineData} {env : Env} (henv :
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) (hdf : d'.df = d.df)
     {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (35 ≤ q.1)) = true) :
     PR x (gOf σ env) d' := by
-  obtain ⟨hv, h26, hdf0, hrt⟩ := hP
+  obtain ⟨hv, h26, hdf0, hrt, hhole⟩ := hP
   subst henv
   refine ⟨vG_gOf hσ hv, ?_, hdf.trans hdf0, hrt.frame hk hs fun a h ↦
-    fs_off hx (inLim_fs (x := x) h0 h9 hq h)⟩
+    fs_off hx (inLim_fs (x := x) h0 h9 hq h), fun p hh hn ↦ ?_⟩
+  swap
+  · rw [hs p fun h ↦ (fs_off hx (inLim_fs (x := x) h0 h9 hq h)).2.1 hn]
+    exact hhole p hh hn
   rw [gOf_keep' fun q hq h ↦ by
     have := List.all_eq_true.mp hσ q hq
     simp only [decide_eq_true_eq] at this
@@ -161,6 +164,18 @@ theorem scratchRet_mono {m : MachineData} {a S : Nat} (hst : StackOk m S) (h : a
   have h2 := hst.2.1
   unfold scratchRet InRange at *
   bv_omega
+
+/-- `__tls_get_addr`'s contract at its procedure linkage table entry, the hole left alone
+(`TlsGetAddrSpec.plt` with its `HoleKept`). -/
+theorem tlsPltHole {rt : Runtime} {S : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
+        HoleKept m m') ∧ m'.df = false) :=
+  ProverX64V3Clmul.Runtime.Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
 
 namespace Cx
 
@@ -232,7 +247,7 @@ theorem edge12 (hp : Placed code k) (htls : TlsGetAddrSpec x.rt x.S' x.tb)
     fun i hi ↦ .inl (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
       (inRange_of_lt _ hi))))))))))
   have hdf1 : st1.data.df = false := hm.df.trans hdf
-  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt x.σ
+  have hspec := tlsPltHole htls hplt x.σ
   -- The call's scratch stack is outer memory, below the frame on the claim's stack.
   have hlow' : ∀ p, scratch st1.data x.S' p →
       InRange (rspOf x.m0 - BitVec.ofNat 64 x.S) (x.S - 80) p := fun p h ↦ by
@@ -253,7 +268,14 @@ theorem edge12 (hp : Placed code k) (htls : TlsGetAddrSpec x.rt x.S' x.tb)
       (cp := []) (H' := NoH) (P' := fun g d ↦ PR x g d ∧ VA x g)
       (Rc := fun a ↦ x.σ.own a ∨ scratch st1.data x.S' a ∨ (st1.data.dmem.get? a).isNone)
       hok fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ := hq
+  -- The hole: the walk wrote only the frame, mapped at the entry; the call left it alone.
+  have hhole : HoleKept x.m0 st2.data := (HoleKept.of_sameOutside hso1 fun p hp ↦ by
+    have hu := (fs_off hx (p := p) (.inl (by unfold Fr InRange at hp; unfold InRange; omega))).2.1
+    unfold Unm at hu
+    cases h : x.m0.dmem.get? p with
+    | none => rw [h] at hu; exact absurd rfl hu
+    | some _ => rfl).trans hhk
   have hsv := hpost.1
   have hso2 := hpost.2.2.2.1
   -- The ghosts after the call: RAX in `26`, the others kept.
@@ -278,7 +300,7 @@ theorem edge12 (hp : Placed code k) (htls : TlsGetAddrSpec x.rt x.S' x.tb)
       hsv.1⟩, (fun c hc ↦ by cases hc), fresh2_none (Nat.le_of_eq rfl), fun q hq ↦ ?_,
     (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [(.rax, 26)] []) (gC_gok _ _ _ _ _) hcov
-      (h.elim id False.elim)), ⟨hv', h26, hdf2, ?_⟩, fun j hj ↦ (hg j (by
+      (h.elim id False.elim)), ⟨hv', h26, hdf2, ?_, hhole⟩, fun j hj ↦ (hg j (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega)).trans (hva j hj)⟩
   · -- The callee's footprint: the runtime's, its stack, or no data memory at the call.
     rcases h with h | h | h
