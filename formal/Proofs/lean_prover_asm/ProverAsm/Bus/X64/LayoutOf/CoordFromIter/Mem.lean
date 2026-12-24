@@ -39,12 +39,12 @@ abbrev Blk := BitVec 64 × Nat
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
 
-/-- **The heap with the blocks `news` allocated**: the direction flag clear; the runtime at some `σ`, owning
+/-- **The heap with the blocks `news` allocated**: the direction flag clear; the hole left alone; the runtime at some `σ`, owning
 only what it owned at the entry or what was not data memory then (`RtOk`), its live blocks `news` and the
 entry's, up to order; each of `news` handed out of the runtime's memory or of what was not data memory at the
 entry, none of it the runtime's now (`NewBlk`). -/
 def Mem (news : List Blk) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (news ++ σ0.live) ∧
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (news ++ σ0.live) ∧
     ∀ b ∈ news, NewBlk σ0 m0 σ d b.1 b.2
 
 end
@@ -55,12 +55,13 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {news
 
 /-- **The heap at the entry**: no block allocated. -/
 theorem mem_entry {S : Nat} (h : RtPre rt S σ0 m0) (hdf : m0.df = false) : Mem rt σ0 m0 [] m0 :=
-  ⟨hdf, σ0, ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ h => .inl h⟩, by simp, fun _ h => by cases h⟩
+  ⟨hdf, HoleKept.refl m0, σ0, ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ h => .inl h⟩, by simp,
+    fun _ h => by cases h⟩
 
 /-- The heap with its blocks reordered. -/
 theorem Mem.perm (h : Mem rt σ0 m0 news d) (hp : news.Perm news') : Mem rt σ0 m0 news' d := by
-  obtain ⟨hdf, σ, hrt, hl, hnb⟩ := h
-  exact ⟨hdf, σ, hrt, hl.trans (hp.append_right _), fun b hb => hnb b (hp.mem_iff.mpr hb)⟩
+  obtain ⟨hdf, hh, σ, hrt, hl, hnb⟩ := h
+  exact ⟨hdf, hh, σ, hrt, hl.trans (hp.append_right _), fun b hb => hnb b (hp.mem_iff.mpr hb)⟩
 
 /-- **A block the call allocated**: live, of `0 < n < 2^63` bytes at a nonzero address, ending below
 `2^64`, apart from the runtime's GOT slots, each byte the runtime's at the entry or not data memory then,
@@ -68,7 +69,7 @@ none of them the runtime's now, data memory. -/
 theorem Mem.blk (h : Mem rt σ0 m0 news d) {b : Blk} (hb : b ∈ news) :
     ∃ σ, RtOk rt σ0 m0 σ d ∧ b ∈ σ.live ∧ NewBlk σ0 m0 σ d b.1 b.2 ∧ 0 < b.2 ∧ b.2 < 2 ^ 63 ∧
       b.1 ≠ 0 ∧ b.1.toNat + b.2 < 2 ^ 64 ∧ GotApart b.1 b.2 := by
-  obtain ⟨-, σ, hrt, hl, hnb⟩ := h
+  obtain ⟨-, -, σ, hrt, hl, hnb⟩ := h
   have hlive : b ∈ σ.live := hl.mem_iff.mpr (List.mem_append_left _ hb)
   obtain ⟨-, -, h0, h63, hpos, hend⟩ := hrt.1.2.1.2.2 b hlive
   exact ⟨σ, hrt, hlive, hnb b hb, hpos, h63, h0, hend, hrt.1.2.2.2.1 b hlive⟩
@@ -76,7 +77,7 @@ theorem Mem.blk (h : Mem rt σ0 m0 news d) {b : Blk} (hb : b ∈ news) :
 /-- **The blocks the call allocated are pairwise apart**, and apart from the entry's live blocks. -/
 theorem Mem.apart (h : Mem rt σ0 m0 news d) :
     (news ++ σ0.live).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 := by
-  obtain ⟨-, σ, hrt, hl, -⟩ := h
+  obtain ⟨-, -, σ, hrt, hl, -⟩ := h
   exact (hl.pairwise_iff fun h => DyingNext.apart_symm h).mp hrt.1.2.1.2.1
 
 /-- Two of the blocks the call allocated, different, are apart. -/
@@ -93,13 +94,13 @@ theorem Mem.byte (h : Mem rt σ0 m0 news d) {b : Blk} (hb : b ∈ news) {p : Bit
   rw [he]
   exact (hnb.2.2 _ (by omega)).1
 
-/-- **The heap across a change of memory** that keeps data memory, the runtime's state and the direction
-flag. -/
+/-- **The heap across a change of memory** that keeps data memory, the runtime's state, the direction flag
+and the hole. -/
 theorem Mem.keep (h : Mem rt σ0 m0 news d) (hk : Kept d.dmem d'.dmem)
-    (hrt : ∀ σ, RtOk rt σ0 m0 σ d → RtOk rt σ0 m0 σ d') (hdf : d'.df = false) :
+    (hrt : ∀ σ, RtOk rt σ0 m0 σ d → RtOk rt σ0 m0 σ d') (hdf : d'.df = false) (hh : HoleKept d d') :
     Mem rt σ0 m0 news d' := by
-  obtain ⟨-, σ, hr, hl, hnb⟩ := h
-  exact ⟨hdf, σ, hrt σ hr, hl, fun b hb => (hnb b hb).kept hk⟩
+  obtain ⟨-, hh0, σ, hr, hl, hnb⟩ := h
+  exact ⟨hdf, hh0.trans hh, σ, hrt σ hr, hl, fun b hb => (hnb b hb).kept hk⟩
 
 /-- **A frame's byte is in no block the call allocated**: it was data memory at the entry, not the
 runtime's. -/

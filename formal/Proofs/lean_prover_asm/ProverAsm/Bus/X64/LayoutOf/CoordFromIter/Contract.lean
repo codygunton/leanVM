@@ -55,8 +55,8 @@ def CoordOk (f : FormRs) : Prop :=
 /-- `from_iter(out, start, end)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSI the slice of
 the `n` tuples `fss` (`n < 2 ^ 32`), RDX its end; tuple `i` a `Vec<Form>` (`FormsAt`) with its memory `rows[i]`,
 of fewer than `2 ^ 32` forms, each `CoordOk`; the tuples' blocks live; RDI the result's 24 bytes, data memory; the
-result, the slice, the stack and the blocks pairwise apart, the result and the slice none of the runtime's, the
-result apart from the runtime's GOT slots; the direction flag clear; RSP 8 past a multiple of 16 (the ABI's:
+result, the slice, the stack and the blocks pairwise apart, the result and the slice none of the runtime's and
+apart from its GOT slots; the direction flag clear; RSP 8 past a multiple of 16 (the ABI's:
 the code's `vmovaps` to `16(%rsp)` and `48(%rsp)` ask it). -/
 def CoordFromIterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fss : List (List FormRs))
     (rows : List FormsShape) (m : MachineData) : Prop :=
@@ -69,7 +69,7 @@ def CoordFromIterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fs
     (∀ i (h : i < fss.length) (h' : i < rows.length), FormsAt m.dmem (off a (24 * i)) fss[i] rows[i]) ∧
     (∀ fs ∈ fss, fs.length < 2 ^ 32 ∧ ∀ f ∈ fs, CoordOk f) ∧
     BlocksLive σ m.dmem bs ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem a (24 * fss.length) ∧
-    NotOwned σ rs ∧ GotApart (reg m .rdi) 24 ∧
+    NotOwned σ rs ∧ GotApart (reg m .rdi) 24 ∧ GotApart a (24 * fss.length) ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: bs)
 
 /-- `from_iter`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was

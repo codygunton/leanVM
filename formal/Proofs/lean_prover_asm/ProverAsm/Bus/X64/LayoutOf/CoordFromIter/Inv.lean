@@ -57,14 +57,17 @@ def Outer (i : Nat) (r : Res) (g : Nat → BitVec 64) (d : MachineData) : Prop :
     ResAt (coordsRs fss) d.dmem r i 0
 
 /-- **Inside tuple `i`, before its coordinate `j`**: as `Outer`; the tuple's length (24), forms (25) and
-buffer (26), its capacity the length; the first `j` coordinates done; the blocks `extra` allocated besides
-the result's. -/
-def Tup (i j : Nat) (r : Res) (extra : List Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+buffer (26), its capacity the length; the first `j` coordinates done. -/
+def TupG (i j : Nat) (r : Res) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   i < fss.length ∧ j ≤ (tup fss i).length ∧ g 22 = r.ob.ptr ∧ g 23 = BitVec.ofNat 64 i ∧
     g 28 = BitVec.ofNat 64 fss.length ∧ r.ob.cap = fss.length ∧
     g 24 = BitVec.ofNat 64 (tup fss i).length ∧ g 25 = (shpOf rows i).buf.ptr ∧ g 26 = r.tb.ptr ∧
     g 27 = BitVec.ofNat 64 j ∧ r.tb.cap = (tup fss i).length ∧ r.tb.ptr ≠ 0 ∧ r.tb.ptr.toNat % 8 = 0 ∧
-    r.sh.length = j ∧ Mem rt σ0 m0 (r.blocks ++ extra) d ∧ ResAt (coordsRs fss) d.dmem r i j
+    r.sh.length = j ∧ ResAt (coordsRs fss) d.dmem r i j
+
+/-- `TupG`, the heap with the result's blocks and `extra`. -/
+def Tup (i j : Nat) (r : Res) (extra : List Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  TupG fss rows i j r g d ∧ Mem rt σ0 m0 (r.blocks ++ extra) d
 
 /-- **The form `j` of tuple `i` is the tree `n` at height `h`**, in memory at the entry, its entries the
 form's terms. -/
@@ -78,25 +81,32 @@ def VecSt (vb : Buf) (cs : List Coord) (g : Nat → BitVec 64) (d : MachineData)
     cs.length ≤ vb.cap ∧ 4 ≤ vb.cap ∧ vb.cap ≤ 2 * cs.length + 4 ∧ vb.ptr ≠ 0 ∧ vb.ptr.toNat % 8 = 0 ∧
     CoordsInL d.dmem vb.ptr cs (cs.map fun _ => .atom)
 
-/-- **A form's iteration after `k` terms**, the entries left (35): the form `j` of tuple `i` the tree `n`, the
+/-- **A form's iteration after `k` terms**, `e` entries left (35): the form `j` of tuple `i` the tree `n`, the
 blocks `extra` besides the result's. -/
-def It (i j : Nat) (n : Node) (h k : Nat) (r : Res) (extra : List Blk) (g : Nat → BitVec 64) (d : MachineData) :
+def ItG (i j : Nat) (n : Node) (h k : Nat) (r : Res) (e : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  Tup rt σ0 fss rows m0 i j r extra g d ∧ j < (tup fss i).length ∧ Tree fss rows m0 i j n h ∧
-    k ≤ count n ∧ g 35 = BitVec.ofNat 64 (count n - k)
+  TupG fss rows i j r g d ∧ j < (tup fss i).length ∧ Tree fss rows m0 i j n h ∧ k ≤ count n ∧
+    g 35 = BitVec.ofNat 64 e
+
+/-- `ItG`, the heap with the result's blocks and `extra`. -/
+def It (i j : Nat) (n : Node) (h k : Nat) (r : Res) (extra : List Blk) (e : Nat) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  ItG fss rows m0 i j n h k r e g d ∧ Mem rt σ0 m0 (r.blocks ++ extra) d
 
 /-- **The first phase**: no term with a nonzero coefficient among the first `k`. -/
-def It1 (i j : Nat) (n : Node) (h k : Nat) (r : Res) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  It rt σ0 fss rows m0 i j n h k r [] g d ∧ csTo n.entries k = []
+def It1 (i j : Nat) (n : Node) (h k : Nat) (r : Res) (e : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  It rt σ0 fss rows m0 i j n h k r [] e g d ∧ csTo n.entries k = []
 
 /-- **The second phase**: the coordinates so far in the `Vec`'s buffer `vb`. -/
-def It2 (i j : Nat) (n : Node) (h k : Nat) (r : Res) (vb : Buf) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  It rt σ0 fss rows m0 i j n h k r (vb.block 32) g d ∧ VecSt vb (csTo n.entries k) g d
+def It2 (i j : Nat) (n : Node) (h k : Nat) (r : Res) (vb : Buf) (e : Nat) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  It rt σ0 fss rows m0 i j n h k r (vb.block 32) e g d ∧ VecSt vb (csTo n.entries k) g d
 
 /-- An iteration in phase `ph` (`false` the first, `true` the second). -/
-def ItP (ph : Bool) (i j : Nat) (n : Node) (h k : Nat) (r : Res) (g : Nat → BitVec 64) (d : MachineData) :
-    Prop :=
-  if ph then ∃ vb, It2 rt σ0 fss rows m0 i j n h k r vb g d else It1 rt σ0 fss rows m0 i j n h k r g d
+def ItP (ph : Bool) (i j : Nat) (n : Node) (h k : Nat) (r : Res) (e : Nat) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  if ph then ∃ vb, It2 rt σ0 fss rows m0 i j n h k r vb e g d else It1 rt σ0 fss rows m0 i j n h k r e g d
 
 /-! ## The entry and the outer loop -/
 
@@ -139,11 +149,11 @@ def FrontE (n : Node) (k : Nat) (g : Nat → BitVec 64) : Prop :=
 
 /-- `p1N`, `p2`: the head at the front's leaf edge, the flag set. -/
 def PHead (ph : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i j n h k r, ItP rt σ0 fss rows m0 ph i j n h k r g d ∧ FrontE n k g ∧ (g 36).getLsbD 0 = true
+  ∃ i j n h k r, ItP rt σ0 fss rows m0 ph i j n h k r (count n - k) g d ∧ FrontE n k g ∧ (g 36).getLsbD 0 = true
 
 /-- The lazy root's descent's base: the first phase at `k = 0`, an entry left. -/
 def LazyB (i j : Nat) (n : Node) (h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ r, It1 rt σ0 fss rows m0 i j n h 0 r g d ∧ 0 < count n ∧ g 34 = BitVec.ofNat 64 h
+  ∃ r, It1 rt σ0 fss rows m0 i j n h 0 r (count n) g d ∧ 0 < count n ∧ g 34 = BitVec.ofNat 64 h
 
 /-- `ld`: a step at a time, the node (37) at height `h - done` (39), the height's low three bits (40). -/
 def PLd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -162,7 +172,7 @@ def PLf (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- The climb's base: an entry left after `k`, the path's split. -/
 def ClimbB (ph : Bool) (i j : Nat) (n : Node) (h k : Nat) (pre : List Step) (s : Step) (post : List Step)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ r, ItP rt σ0 fss rows m0 ph i j n h k r g d ∧ k < count n ∧ Split m0.dmem n h k pre s post
+  ∃ r, ItP rt σ0 fss rows m0 ph i j n h k r (count n - k) g d ∧ k < count n ∧ Split m0.dmem n h k pre s post
 
 /-- `c1`, `c2`: the climb at the path's node `x` (37), its height (39); in the second phase R8's low byte
 `x + 1` (60). -/
@@ -206,15 +216,14 @@ def PDx (ph : Bool) (jx : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop 
 /-- `k1`, `k2`: the entry `k`, in its node (37) at its index (41), the front after it at the leaf (69) and
 the index (38). -/
 def PK (ph : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i j n h k r, ItP rt σ0 fss rows m0 ph i j n h k r g d ∧ k < count n ∧
+  ∃ i j n h k r, ItP rt σ0 fss rows m0 ph i j n h k r (count n - k) g d ∧ k < count n ∧
     (kvAt n h k).1 = g 37 ∧ (kvAt n h k).2.2 = (g 41).toNat ∧ frontEdge n (k + 1) = (g 69, (g 38).toNat) ∧
     (g 38).toNat ≤ 11
 
 /-- The entry `k`'s term `t`, the iteration after it. -/
 def Ent (ph : Bool) (i j : Nat) (n : Node) (h k : Nat) (r : Res) (t : List Nat × E) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ItP rt σ0 fss rows m0 ph i j n h k r g d ∧ k < count n ∧ g 35 = BitVec.ofNat 64 (count n - k) ∧
-    n.entries[k]? = some t ∧ frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11
+  ItP rt σ0 fss rows m0 ph i j n h k r (count n - k - 1) g d ∧ k < count n ∧ n.entries[k]? = some t ∧ frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11
 
 /-- `kv1 len`, `kv2 len`: the entry `k`'s term, its coefficient nonzero and in `K`, its monomial of `len ≤ 2`
 indices: its node (47), `3 idx` (48), its key (45) and the key's buffer (46), the coefficient's words. -/
@@ -231,24 +240,24 @@ def CrdG (t : List Nat × E) (g : Nat → BitVec 64) : Prop := CrdW (coordTerm t
 
 /-- `m1`: after `malloc(128)` for the `Vec` of the first coordinate: RAX (52) null, or the block. -/
 def PM1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i j n h k r t, It rt σ0 fss rows m0 i j n h k r [] g d ∧ k < count n ∧
-    g 35 = BitVec.ofNat 64 (count n - k - 1) ∧ n.entries[k]? = some t ∧ t.2 ≠ 0 ∧ csTo n.entries k = [] ∧
+  ∃ i j n h k r t, ItG fss rows m0 i j n h k r (count n - k - 1) g d ∧ d.df = false ∧ k < count n ∧
+    n.entries[k]? = some t ∧ t.2 ≠ 0 ∧ csTo n.entries k = [] ∧
     frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11 ∧ CrdG t g ∧
     ((g 52 = 0 ∧ Mem rt σ0 m0 r.blocks d) ∨
       (g 52 ≠ 0 ∧ (g 52).toNat % 8 = 0 ∧ Mem rt σ0 m0 (r.blocks ++ [(g 52, 128)]) d))
 
 /-- `mb`: the `Vec`'s buffer (52). -/
 def PMb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i j n h k r t, It rt σ0 fss rows m0 i j n h k r [(g 52, 128)] g d ∧ k < count n ∧
-    g 35 = BitVec.ofNat 64 (count n - k - 1) ∧ n.entries[k]? = some t ∧ t.2 ≠ 0 ∧ csTo n.entries k = [] ∧
+  ∃ i j n h k r t, It rt σ0 fss rows m0 i j n h k r [(g 52, 128)] (count n - k - 1) g d ∧ k < count n ∧
+    n.entries[k]? = some t ∧ t.2 ≠ 0 ∧ csTo n.entries k = [] ∧
     frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11 ∧ CrdG t g ∧ g 52 ≠ 0 ∧
     (g 52).toNat % 8 = 0
 
 /-- The push's base: the `Vec` of the coordinates of the first `k` terms, the term `k`'s coordinate to push. -/
 def PushB (i j : Nat) (n : Node) (h k : Nat) (r : Res) (vb : Buf) (t : List Nat × E) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  It rt σ0 fss rows m0 i j n h k r (vb.block 32) g d ∧ VecSt vb (csTo n.entries k) g d ∧ k < count n ∧
-    g 35 = BitVec.ofNat 64 (count n - k - 1) ∧ n.entries[k]? = some t ∧ t.2 ≠ 0 ∧
+  It rt σ0 fss rows m0 i j n h k r (vb.block 32) (count n - k - 1) g d ∧ VecSt vb (csTo n.entries k) g d ∧
+    k < count n ∧ n.entries[k]? = some t ∧ t.2 ≠ 0 ∧
     frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11 ∧ CrdG t g
 
 /-- `rc`: the `Vec` full, its new capacity twice the old (66). -/
@@ -259,8 +268,8 @@ def PRc (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- `ra`: after `realloc` to the new capacity (66): RAX (65) null, the `Vec` as it was; or the new buffer,
 holding the old one's coordinates. -/
 def PRa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i j n h k r vb t, It rt σ0 fss rows m0 i j n h k r [] g d ∧ k < count n ∧
-    g 35 = BitVec.ofNat 64 (count n - k - 1) ∧ n.entries[k]? = some t ∧ t.2 ≠ 0 ∧
+  ∃ i j n h k r vb t, ItG fss rows m0 i j n h k r (count n - k - 1) g d ∧ d.df = false ∧ k < count n ∧
+    n.entries[k]? = some t ∧ t.2 ≠ 0 ∧
     frontEdge n (k + 1) = (g 37, (g 38).toNat) ∧ (g 38).toNat ≤ 11 ∧ CrdG t g ∧
     VecSt vb (csTo n.entries k) g d ∧ (csTo n.entries k).length = vb.cap ∧
     g 66 = BitVec.ofNat 64 (2 * vb.cap) ∧
