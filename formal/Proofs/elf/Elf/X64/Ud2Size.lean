@@ -15,8 +15,7 @@ public import Bridge.Elf.X64.Ud2
   `Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2`. The proof reads the code check
   `x64CodeSecsCheck` of `verifyX64ElfBytes`: each function's bytes matched its program with exactly
   the layout's sizes.
-- `verifyX64Elf_ud2SizeExt`: the same on the `Host` that `mkX64HostExt` builds, when every section of
-  the further sections `X` has one size per directive.
+- `verifyX64Elf_ud2SizeExt`: the same on the `Host` that `mkX64HostExt` builds.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -245,11 +244,10 @@ theorem verifyX64Elf_ud2Size {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X
   exact ⟨k, hP, haddr, fun _ hj => addrOf_ud2 haddr hm hj⟩
 
 /-- **`verifyX64Elf_ud2Size` on the extension host.** The same, for the `Host` that `mkX64HostExt`
-builds from the accepted layout and further sections `X` (`structuralOkExt`), when every section of
-`X` has one size per directive (`hXlen`, as `X64ElfLayout.structuralOkExt_addrOf` needs). -/
+builds from the accepted layout and further sections `X` (`structuralOkExt`). -/
 theorem verifyX64Elf_ud2SizeExt {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) (X : List (FlatSec Instr ConstExpr))
-    (hX : lay.structuralOkExt spec X = true) (hXlen : ∀ s ∈ X, s.dirSizes.length = s.prog.length)
+    (hX : lay.structuralOkExt spec X = true)
     {i : Nat} (hi : i < spec.codeFns.length) :
     letI : Host := mkX64HostExt spec lay X hX
     ∃ k, Placed spec.codeFns[i].2 k ∧
@@ -259,7 +257,7 @@ theorem verifyX64Elf_ud2SizeExt {spec : X64ElfSpec} {elfBytes : ByteArray} {lay 
           some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive) →
         Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2 := by
   letI : Host := mkX64HostExt spec lay X hX
-  obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOkExt_addrOf spec lay X hX hXlen hi
+  obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOkExt_addrOf spec lay X hX hi
   obtain ⟨slice, lk, hm⟩ := verifyX64Elf_match hok hi
   exact ⟨k, hP, haddr, fun _ hj => addrOf_ud2 haddr hm hj⟩
 

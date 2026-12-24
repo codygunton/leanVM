@@ -446,17 +446,6 @@ private theorem mkX64HostExt_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
   simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hst
   exact nodup_of_labelKeys (allDistinct_sound hst.2)
 
-/-- Every section of `lay.sortedSectionsExt spec X` has one size per directive, when every section of
-`X` has. -/
-private theorem length_dirSizesExt (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (X : List (FlatSec Instr ConstExpr)) (hX : ∀ s ∈ X, s.dirSizes.length = s.prog.length) :
-    ∀ s ∈ lay.sortedSectionsExt spec X, s.dirSizes.length = s.prog.length := by
-  intro s hs
-  rw [X64ElfLayout.sortedSectionsExt, mem_sortByVaddr, X64ElfLayout.rawSectionsExt, List.mem_append] at hs
-  rcases hs with hs | hs
-  · exact length_dirSizes spec lay s ((mem_sortByVaddr _ _).mpr hs)
-  · exact hX s hs
-
 /-- The extension layout's size of the flattened directive `i` is its entry of `flattenDirSizes`. -/
 private theorem flatLayoutExt_instrSize (spec : X64ElfSpec) (lay : X64ElfLayout)
     (X : List (FlatSec Instr ConstExpr))
@@ -468,19 +457,19 @@ private theorem flatLayoutExt_instrSize (spec : X64ElfSpec) (lay : X64ElfLayout)
   exact ⟨congrArg (max 1) hg, congrArg (max 1) hg⟩
 
 /-- **The addresses of a placed code function on the extension host.** `structuralOk_addrOf` for the
-`Host` that `mkX64HostExt` builds, when every section of `X` has one size per directive (`hX`). Without
-`hX`, a section of `X` with more or fewer sizes than directives shifts the sizes that the layout reads
-for every later section. -/
+`Host` that `mkX64HostExt` builds. `structuralOkExt` checks that every section of `X` has one size per
+directive (`X64ElfLayout.sortedSectionsExt_dirSizes`), so no section of `X` shifts the sizes that the
+layout reads for a later section. -/
 public theorem X64ElfLayout.structuralOkExt_addrOf (spec : X64ElfSpec) (lay : X64ElfLayout)
     (X : List (FlatSec Instr ConstExpr)) (hst : lay.structuralOkExt spec X = true)
-    (hX : ∀ s ∈ X, s.dirSizes.length = s.prog.length) {i : Nat} (hi : i < spec.codeFns.length) :
+    {i : Nat} (hi : i < spec.codeFns.length) :
     letI : Host := mkX64HostExt spec lay X hst
     ∃ k, Placed spec.codeFns[i].2 k ∧ ∀ j ≤ spec.codeFns[i].2.length,
       Host.addrOf (k + j) =
         Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j) := by
   have hst' := hst
   simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true, decide_eq_true_eq] at hst'
-  obtain ⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst'
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64HostExt_nodup spec lay X hst
   letI host : Host := mkX64HostExt spec lay X hst
   have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈
@@ -526,7 +515,7 @@ public theorem X64ElfLayout.structuralOkExt_addrOf (spec : X64ElfSpec) (lay : X6
     have hprog : Host.prog[flatOffsetOf (lay.sortedSectionsExt spec X) m + j]? = some F[j] := by
       rw [List.getElem?_eq_getElem hkj, hget]
     have hjd : j < (lay.sortedSectionsExt spec X)[m].dirSizes.length := by rw [hds, hdsLen]; exact hjF
-    have hflat := flattenDirSizes_offset (lay.sortedSectionsExt spec X) (length_dirSizesExt spec lay X hX)
+    have hflat := flattenDirSizes_offset (lay.sortedSectionsExt spec X) (X64ElfLayout.sortedSectionsExt_dirSizes hst)
       m hm j hjd
     have hfl : flatOffsetOf (lay.sortedSectionsExt spec X) m + j <
         (flattenDirSizes (lay.sortedSectionsExt spec X)).length := by
