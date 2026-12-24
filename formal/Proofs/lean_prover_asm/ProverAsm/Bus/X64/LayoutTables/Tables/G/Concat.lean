@@ -106,7 +106,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (res := []) (padF := fun _ => []) (r := rV4) (rk := rV4) (r' := rC1) (ws := [(56, 24)])
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2] (s.vecs.getD 1 vD)
       (s.vecs.getD 2 vD))
-    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) σ sepJ [cs1, cs2])
+    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2])
     (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
     hm hpc hF (by decide) gV4_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
@@ -136,7 +136,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩) hbp
   · -- the call takes nothing and writes the record at 56
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
+    obtain ⟨σ', sh, hpost, hform, -, hnew, hno, hdf2⟩ := hq
     refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(56, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
       ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,
@@ -352,7 +352,7 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (res := []) (padF := fun _ => []) (r := rV5) (rk := rV5) (r' := rC2) (ws := [(24, 24)])
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ (s.vecs.getD 3 vD)
       (s.vecs.getD 4 vD))
-    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) σ sepJ zerosJ)
+    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ)
     (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
     hm hpc hF (by decide) gV5_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
@@ -381,7 +381,7 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩) hbp
   · -- the call takes nothing and writes the record at 24
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
+    obtain ⟨σ', sh, hpost, hform, -, hnew, hno, hdf2⟩ := hq
     refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(24, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
       ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,

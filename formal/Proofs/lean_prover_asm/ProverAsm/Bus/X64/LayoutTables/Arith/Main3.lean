@@ -466,7 +466,8 @@ theorem d11_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecode
     rw [show g 4 = _ from hA.fixed.regs .rsi]
   exact a_bytecode (r0 := rC5) (oV := 560) hbc hSr h (A := d11) (B := c6) (by decide) (by decide) (p := 9)
     (by decide) rfl rfl rfl rfl hA (blkIn_short (by decide) (by decide)) hm hpc (by decide) (by decide) d11_call
-    (by decide) (by decide) (by decide) hr1 hr2 hr6 hrsi hrdx hrcx d11_writes (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) hr1 hr2 hr6 hrsi hrdx hrcx d11_writes (by decide)
+    (by simp [col, constant, FormRs.term]) (by decide) (by decide)
     fun d2 => hA.p.2.1.gC fun i hi => ⟨by simp [exOf], rfl⟩
 
 end
