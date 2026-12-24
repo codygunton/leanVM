@@ -126,6 +126,17 @@ theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
   apply BitVec.eq_of_toNat_eq
   simp [Nat.mod_eq_of_lt x.isLt]
 
+/-- A word of two bytes from its bytes. -/
+theorem word16_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 16)
+    (h : ∀ t < 2, d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t)) :
+    WordAt d a 2 v := by
+  refine ⟨fun t ht => by rw [h t ht]; rfl, ?_⟩
+  unfold wordOf
+  rw [show List.range 2 = [0, 1] from rfl]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, h 0 (by decide),
+    h 1 (by decide), Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
+  omega
+
 theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
 
 /-- A `usize` from its bytes. -/

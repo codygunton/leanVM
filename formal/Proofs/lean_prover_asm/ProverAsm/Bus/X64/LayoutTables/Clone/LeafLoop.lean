@@ -15,7 +15,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Clone
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters LeanVM.Protocol.KeccakHash
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize load_word)
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize)
 open ProverX64V3Clmul.Verifier.FieldEGlobal
 
 set_option Elab.async false
