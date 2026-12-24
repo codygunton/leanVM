@@ -358,25 +358,28 @@ theorem edge1863 (hp : Placed WitnessProve.code k) (hx : x.Ok k) {i t : Nat} {g 
   have hel : (eqM x.c).size < 2 ^ 64 := by
     have h : NoWrap (x.g 52) (24 * (eqM x.c).size) := hx.vinv.noWrap.2.2.2.2.2.2.2.2.1
     unfold NoWrap at h; omega
-  refine At2.walk hp hA w1863 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm ok_w1863.2.2.1 (by decide) hpc).mono
-        fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm ok_w1863.2.2.2 (by decide) hpc).mono
-        fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨gOf σElemI env, ?_⟩), trivial⟩
-  -- past the checks: `t` below both lengths
-  have hts : t < nM x.c := by
-    have := hc.1
-    simp only [cond_not, cond_ult, eval_var, Bool.not_eq_false'] at this
-    have h' := of_decide_eq_true this
-    change (g 172).toNat < (g 83).toNat at h'
-    rwa [h172, hg 83 (by decide), g83 hx, toNat_ofNat_lt htl, toNat_ofNat_lt (by omega)] at h'
+  have hts : t < nM x.c :=
+    lt_of_lt_of_le hti1 ((Nat.mul_le_mul_right _ hil).trans hle)
   have hte : t < (eqM x.c).size := by
-    have := hc.2.1
-    simp only [cond_not, cond_ult, eval_var, Bool.not_eq_false'] at this
-    have h' := of_decide_eq_true this
-    change (g 172).toNat < (g 53).toNat at h'
-    rwa [h172, hg 53 (by decide), g53 hx, toNat_ofNat_lt htl, toNat_ofNat_lt hel] at h'
+    unfold eqM
+    rw [ProverAsm.Mle.eqTable_size, hx.he.inst]
+    exact hts
+  refine At2.walk hp hA w1863 ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun _ ⟨_, hc, _⟩ ↦ by
+        have h := hc.1
+        simp only [cond_not, cond_ult, eval_var, Bool.not_eq_true'] at h
+        have h' := of_decide_eq_false h
+        change ¬(g 172).toNat < (g 53).toNat at h'
+        rw [h172, hg 53 (by decide), g53 hx, toNat_ofNat_lt htl, toNat_ofNat_lt hel] at h'
+        exact absurd hte h',
+      fun _ ⟨_, hc, _⟩ ↦ by
+        have h := hc.1
+        simp only [cond_not, cond_ult, eval_var, Bool.not_eq_true'] at h
+        have h' := of_decide_eq_false h
+        change ¬(g 172).toNat < (g 83).toNat at h'
+        rw [h172, hg 83 (by decide), g83 hx, toNat_ofNat_lt htl, toNat_ofNat_lt (by omega)] at h'
+        exact absurd hts h',
+      fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨gOf σElemI env, ?_⟩), trivial⟩
   have hσ : σElemI.all (fun q ↦ decide (153 ≤ q.1)) = true := by decide
   have hg' : ∀ j < 150, gOf σElemI env j = x.g j := fun j hj ↦
     (gOf_low hσ (j := j) (by omega)).trans (hg j hj)

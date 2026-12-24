@@ -322,7 +322,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g' st') st := by
   have hP := hA.p
-  obtain ⟨r0, r3, c1, c2, cW⟩ := w64_ok
+  obtain ⟨-, r3, c1, c2, cW⟩ := w64_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   obtain ⟨hL5, hL64⟩ := ptLen_bounds he
   have h9 := he.shape.nLog_ge
@@ -330,7 +330,8 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
   have hlen : lenS.eval env = BitVec.ofNat 64 (ptLen c) := lenS_eval hP.len hP.g31 (by omega)
   have h24 : (times24 lenS).eval env = BitVec.ofNat 64 (24 * ptLen c) := times24_eval hlen
   refine At2.walk hp hA w64 ⟨trivial, trivial, rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (ult_cond hP.g31 rfl (by have := he.nLog59; omega) (by decide)))
+      (by simp; omega),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
       fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
       trivial⟩

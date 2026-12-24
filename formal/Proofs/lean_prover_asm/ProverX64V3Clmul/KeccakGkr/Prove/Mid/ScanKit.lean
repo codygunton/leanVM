@@ -232,27 +232,6 @@ theorem shr6_eval {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNat 64 a) (ha 
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.shiftRight_eq_div_pow,
     Nat.mod_eq_of_lt (by omega)]
 
-/-- The code's `x = y`. -/
-theorem eq_cond {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
-    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (SBool.cmp .eq .W64 x y).eval env = decide (a = b) := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy]
-  rw [Bool.eq_iff_iff]
-  simp only [beq_iff_eq, decide_eq_true_eq]
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-  · rintro rfl
-    rfl
-
-/-- The code's `x < y`, unsigned. -/
-theorem ult_cond {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
-    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (SBool.cmp .ult .W64 x y).eval env = decide (a < b) := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
-
 omit [Kraken.Labels] in
 theorem ofNat_lane_eq_zero (u : UInt64) : BitVec.ofNat 64 u.toNat = 0 ↔ u = 0 := by
   constructor

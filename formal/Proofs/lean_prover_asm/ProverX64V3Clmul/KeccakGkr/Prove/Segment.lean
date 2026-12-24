@@ -143,6 +143,25 @@ abbrev sp1 (c : Call) : Sponge := (ProverAsm.Statement.Commit.X64.sampledN c.sp 
   if segN c = 0 then [] else [(g 36, 24 * (g 35).toNat)]
 
 omit [Kraken.Labels] in
+/-- A squeeze leaves no grind's challenge waiting. -/
+theorem sampled_ground (sp : Sponge) : (ProverAsm.Statement.Transcript.sampled sp).2.ground = none := by
+  unfold ProverAsm.Statement.Transcript.sampled LeanVM.Protocol.Compile.squeeze
+  cases hg : sp.ground with
+  | some _ => rfl
+  | none => simpa [LeanVM.Protocol.Compile.duplex] using hg
+
+omit [Kraken.Labels] in
+/-- Challenges drawn from a sponge with no grind's challenge waiting leave none waiting. -/
+theorem sampledN_ground : ∀ (sp : Sponge) (n : Nat), sp.ground = none →
+    (ProverAsm.Statement.Commit.X64.sampledN sp n).2.ground = none
+  | _, 0, h => h
+  | sp, n + 1, _ => sampledN_ground _ n (sampled_ground sp)
+
+/-- After the segment's challenges, no grind's challenge waits (`ProvePre.ground`). -/
+theorem sp1_ground (he : Entry c) : (sp1 c).ground = none :=
+  sampledN_ground _ _ he.ground
+
+omit [Kraken.Labels] in
 theorem length_sampledN (sp : Sponge) :
     ∀ n, (ProverAsm.Statement.Commit.X64.sampledN sp n).1.length = n
   | 0 => rfl
@@ -388,6 +407,62 @@ theorem segS_eval {env : Env} (he : Entry c) (h12 : c.w.shape.depth ≤ 12)
   generalize c.w.shape.depth = d at hd0 h12 hdvd
   interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
 
+/-- `log2_ceil(25 · q)` as the code forms it from the quotient `q = 24 / depth` (ghost `32`),
+`64 - lzcnt(25 q - 1)`: the committed block's slot variables. -/
+def slotLogS : Sym :=
+  .bin .sub .W64 (.lit 64) (.un .clz .W64 (.bin .sub .W64
+    (.bin .add .W64 (.bin .add .W64 (.un (.zext .W8) .W32 (.var 32))
+        (.bin .mul .W64 (.un (.zext .W8) .W32 (.var 32)) (.lit 4)))
+      (.bin .mul .W64 (.bin .add .W64 (.un (.zext .W8) .W32 (.var 32))
+        (.bin .mul .W64 (.un (.zext .W8) .W32 (.var 32)) (.lit 4))) (.lit 4)))
+    (.lit 1)))
+
+theorem slotLogS_eval {env : Env} {d : Nat} (h32 : env.vars 32 = BitVec.ofNat 64 (24 / d))
+    (hd : d ∣ 24) (h0 : 0 < d) :
+    LeanVM.log2Ceil (25 * (24 / d)) ≤ 10 ∧
+      slotLogS.eval env = BitVec.ofNat 64 (LeanVM.log2Ceil (25 * (24 / d))) := by
+  have : d ≤ 24 := Nat.le_of_dvd (by decide) hd
+  simp only [slotLogS, Sym.eval, h32]
+  interval_cases d <;> first
+    | (exfalso; revert hd; decide)
+    | exact ⟨by decide, by decide⟩
+
+/-- **The committed block's length** as the code forms it, `1 << (n_log + log2_ceil(25 q))`, from
+`n_log` (ghost `31`) and `q = 24 / depth` (ghost `32`): `committed.len()` (`ProvePre.block`). -/
+theorem blockLen_eval (he : Entry c) {env : Env}
+    (h31 : env.vars 31 = BitVec.ofNat 64 c.w.shape.nLog)
+    (h32 : env.vars 32 = BitVec.ofNat 64 (24 / c.w.shape.depth)) :
+    (Sym.bin .shl .W64 (.lit 1) (.bin .add .W32 (.var 31) slotLogS)).eval env =
+      BitVec.ofNat 64 c.committed.size := by
+  obtain ⟨hd0, -, hdvd⟩ := depth_facts he
+  obtain ⟨hL10, hL⟩ := slotLogS_eval h32 hdvd hd0
+  have h59 := he.nLog59
+  have hlt : c.committed.size < 2 ^ 64 := by
+    rw [← he.committed.1]; exact (reg c.m0 .r8).isLt
+  rw [he.block] at hlt ⊢
+  generalize LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) = L at hL10 hL hlt ⊢
+  have h64 : c.w.shape.nLog + L < 64 := (Nat.pow_lt_pow_iff_right (by decide)).mp hlt
+  show BinOp.apply .shl .W64 (BitVec.ofNat 64 1)
+    (BinOp.apply .add .W32 (env.vars 31) (slotLogS.eval env)) = _
+  have hadd : BinOp.apply .add .W32 (env.vars 31) (slotLogS.eval env) =
+      BitVec.ofNat 64 (c.w.shape.nLog + L) := by
+    rw [h31, hL]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_add,
+      BitVec.toNat_ofNat]
+    omega
+  have hsc : shiftCount .W64 (BitVec.ofNat 64 (c.w.shape.nLog + L)) = c.w.shape.nLog + L := by
+    unfold shiftCount shiftMask
+    rw [toNat_low]
+    show (BitVec.ofNat 64 _).toNat % 2 ^ 8 &&& 0x3f = _
+    rw [BitVec.toNat_ofNat, show (0x3f : Nat) = 2 ^ 6 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  rw [hadd]
+  simp only [BinOp.apply, low_W64, ext_W64, hsc]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+    Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide), Nat.one_mul]
+
 variable (hp : Placed WitnessProve.code k) (he : Entry c) (hsv : SampleVecSpec c.rt c.S)
 include hp he hsv
 
@@ -398,16 +473,21 @@ theorem c33_step {g : Nat → BitVec 64} {st : MachineState}
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g' st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st') st := by
-  obtain ⟨hP, -⟩ := hA.p
+  obtain ⟨hP, h32⟩ := hA.p
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
-  obtain ⟨r0, hW1, hz⟩ := w33_ok
+  obtain ⟨-, hW1, hz⟩ := w33_ok
+  have hcs : c.committed.size < 2 ^ 64 := by
+    rw [← he.committed.1]; exact (reg c.m0 .r8).isLt
   obtain ⟨c1, c2, c3, c4, cW⟩ := w33_call
   have hle : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
       (.cmp .eq .W64 (.var 30) (.lit 12))).eval (c33.envAt k g st.data) =
       decide (c.w.shape.depth ≤ 12) :=
     le_cond hP.g30 (by omega) (by decide)
   refine At2.walk hp hA w33 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (ne_cond
+      ((hA.fixed.regs .r8).trans (BitVec.eq_of_toNat_eq (by
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcs]; exact he.committed.1)))
+      (blockLen_eval he hP.g31 h32) hcs hcs)) (by simp),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h1 : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
         (.cmp .eq .W64 (.var 30) (.lit 12))).eval (c33.envAt k g st.data) = true := hc.1

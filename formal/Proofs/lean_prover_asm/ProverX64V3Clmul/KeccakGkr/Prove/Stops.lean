@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # `Witness::prove`'s calls of stop entries (x86-64)
@@ -134,15 +135,34 @@ theorem stop_walk : ∀ i ∈ stopSites, ∃ l S' j, l ∈ stopEntries ∧
   · exact ⟨_, _, _, by simp [stopEntries], wS2633⟩
   · exact ⟨_, _, _, by simp [stopEntries], wS2742⟩
 
+/-- At an allocation site (`allocSites`), the walk calls an allocation failure's entry. -/
+theorem alloc_walk : ∀ i ∈ allocSites, ∃ l S' j, l ∈ ProverAsm.Statement.allocFailureEntries ∧
+    run code jt [] i stT.S = some [⟨[], S', .call l j⟩] := by
+  intro i hi
+  simp only [allocSites, List.mem_cons, List.not_mem_nil, or_false] at hi
+  rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS79⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS646⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS716⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS896⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS1296⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS1808⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2563⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2568⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2580⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2609⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2619⟩
+  · exact ⟨_, _, _, by simp [ProverAsm.Statement.allocFailureEntries], wS2633⟩
+
 section
 variable [Host] {k : Nat}
 
-/-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
-does not wrap around, the machine reaches the stop entry. -/
-public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
+/-- **A walk ending at a call**: from code offset `i`, whose walk calls `l`, with the 8 bytes below
+RSP data memory that does not wrap around, the machine reaches `l`. -/
+public theorem call_at (hp : Placed code k) {i : Nat} {l : Label} {S' : SState} {j : Nat}
+    (hw : run code jt [] i stT.S = some [⟨[], S', .call l j⟩]) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! l) ⟨m, Host.addrOf (k + i)⟩ := by
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
@@ -159,7 +179,23 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
   refine walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  exact .done _ ⟨l, hl, hl'.2.2.1⟩
+  exact .done _ hl'.2.2.1
+
+/-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
+does not wrap around, the machine reaches the stop entry. -/
+public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
+  obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
+  exact (call_at hp hw hmap hnw).mono fun _ h ↦ ⟨l, hl, h⟩
+
+/-- **A call of an allocation failure's entry**: at one of `allocSites`, with the 8 bytes below RSP
+data memory that does not wrap around, the machine reaches it. -/
+public theorem alloc_at (hp : Placed code k) {i : Nat} (hi : i ∈ allocSites) {m : MachineData}
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
+    Eventually (step1 Host.exe) ProverAsm.Statement.AtAllocFailure ⟨m, Host.addrOf (k + i)⟩ := by
+  obtain ⟨l, S', j, hl, hw⟩ := alloc_walk i hi
+  exact (call_at hp hw hmap hnw).mono fun _ h ↦ ⟨l, hl, h⟩
 
 end
 

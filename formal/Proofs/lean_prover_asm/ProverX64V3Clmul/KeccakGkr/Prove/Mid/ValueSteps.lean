@@ -113,7 +113,7 @@ theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g' st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g' st') st := by
-  obtain ⟨r16, cW, cW1576⟩ := w1239_ok
+  obtain ⟨-, cW, cW1576⟩ := w1239_ok
   have hP := hA.p
   have h83 : (c1239.envAt k g st.data).vars 83 = BitVec.ofNat 64 (nM c) := hP.ai.sumsLen.2.1
   obtain ⟨hch, hta⟩ := σDiv_eval he h83
@@ -133,7 +133,9 @@ theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       ⟨(hP.keep he hk hs (fun p hp ↦ hp) (mu_walk he hA rfl hm cW1576)
         (hdf.trans hP.k.df)).congr hlow, hch, hta, rfl⟩
   refine At2.walk hp hA w1239 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (zero_cond h83 (by
+        have := he.nLog59; unfold nM; exact (Nat.pow_lt_pow_iff_right (by decide)).mpr (by omega)))
+        (by simp [nM])).elim,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · -- `divl`: `n >> 32` is `0`.
     have h32 := nM_lt32 he h83 hc.1

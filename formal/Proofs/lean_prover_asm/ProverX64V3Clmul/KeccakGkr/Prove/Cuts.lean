@@ -115,6 +115,12 @@ def stopSites : List Nat :=
     2191, 2222, 2229, 2252, 2289, 2304, 2352, 2360, 2383, 2390, 2424, 2479, 2487, 2510, 2533, 2543,
     2559, 2563, 2568, 2580, 2601, 2609, 2614, 2619, 2633, 2742]
 
+/-- The stop sites that call `raw_vec::handle_error` after a failed allocation: the only stops of
+`prove`'s own code that its contract keeps (`SpecOrAlloc`); every other one is refuted where a walk
+reaches it. -/
+def allocSites : List Nat :=
+  [79, 646, 716, 896, 1296, 1808, 2563, 2568, 2580, 2609, 2619, 2633]
+
 /-- The entry's regions but the frame: the opening (RDI, 48), the witness (RSI, 88), the
 transcript (RDX, 288), the output claim (R9, 96). -/
 def entryRest : List (Nat × Nat) :=
