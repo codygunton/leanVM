@@ -144,8 +144,8 @@ theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
 /-- **A block of the run as a `FillTab.Area`** at a call from the frame. -/
 theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d)
-    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {b : Region} (hb : b ∈ bl) :
-    Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
+    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {b : Region} (hb : b ∈ bl)
+    : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
   ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
     fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
     h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
@@ -469,9 +469,10 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     fun hn h ↦ areaX_of_fill hSS hn h
   have hpA := hAr (hV1.pos _ hpb) (blockArea he hrun1 hr1 hpb)
   have hwA := hAr (hV1.pos _ hwm) (blockArea he hrun1 hr1 hwm)
-  have hoA := hAr (by decide) (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide))
-  have hcA := hAr (by decide) (frameArea he hrun1 hr1 (o := 1504) (n := 48) (by decide)
+  have hoA := hAr (by decide) (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide)
     (by decide))
+  have hcA := hAr (by decide) (frameArea he hrun1 hr1 (o := 1504) (n := 48) (by decide)
+    (by decide) (by decide))
   have htA := hAr (by decide) (rdArea he hrun1 hr1 he.table.1.2.1 (constAt_rd he.table.1))
   -- Facts on bytes for the apartness.
   have hfr : ∀ o n, o + n ≤ 2016 → ∀ i < n,
@@ -521,7 +522,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         dNotStack := fun p hp hs ↦ hrun1.stackX p (.inl (scratchRet_call he hr1 (by
           rw [hSS] at hs; exact hs))) (.inl hp)
         dNotGot := fun l hl i hi hW ↦
-          (hrun1.disp.own _ (.inl hW)).2 l hl i hi (Mle.FillTab.inRange_self _)
+          (hrun1.disp.own_W hW).2 l hl i hi (Mle.FillTab.inRange_self _)
         eqStack := ?_
         hSc := he.hSc
         pointS := by

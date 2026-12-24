@@ -343,7 +343,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
-    hnew, hnb, harr⟩ := hq
+    hnew, hnb, harr, -⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ c.output.instance.length with hN
   have hN59 : N < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) (by rw [hil]; exact h59)
