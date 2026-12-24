@@ -251,10 +251,12 @@ public theorem X64ElfLayout.flatProg_all (spec : X64ElfSpec) (lay : X64ElfLayout
   rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
   rcases hs with ⟨⟨⟨f, a⟩, szs⟩, hm, rfl⟩ | ⟨⟨⟨l, bs⟩, a⟩, _, rfl⟩ | ⟨⟨sym, a⟩, _, rfl⟩ |
-    ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩ | ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩
+    ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩ | ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩ | ⟨⟨l, a⟩, _, rfl⟩
   · exact List.all_eq_true.mp hcode f (List.of_mem_zip (List.of_mem_zip hm).1).1
   · simp [x64RodataFlatSec, hlabel, hbytes]
   · simp [x64GotFlatSec, hlabel, hword]
+  rotate_left 2
+  · simp [x64DtpoffFlatSec, hlabel]
   all_goals
     simp only [x64RelroFlatSec, List.all_cons, hlabel, Bool.true_and, List.all_map, List.all_eq_true]
     intro it _

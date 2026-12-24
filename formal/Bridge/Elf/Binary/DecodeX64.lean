@@ -1085,9 +1085,11 @@ def evalX64Const (pc nextPc : Nat) (lookupLabel : Label → Option Nat) : ConstE
   | .add a b => do pure ((← evalX64Const pc nextPc lookupLabel a) + (← evalX64Const pc nextPc lookupLabel b))
   | .sub a b => do pure ((← evalX64Const pc nextPc lookupLabel a) - (← evalX64Const pc nextPc lookupLabel b))
 
-/-- True iff every `.label l` inside `e` satisfies `allowExt l`. -/
+/-- True iff every `.label l` inside `e` satisfies `allowExt l` and is not a thread-local's `@DTPOFF`
+offset: a `@DTPOFF` label must resolve (the layout's windows, `X64ElfLayout.dtpoffAddrs`), so that each
+displacement the linker wrote for it is compared, never let through as external. -/
 def x64ConstIsExternal (allowExt : Label → Bool) : ConstExpr → Bool
-  | .label l => allowExt l
+  | .label l => allowExt l && !l.endsWith "@DTPOFF"
   | .int64 _ | .after_current_instruction => true
   | .add a b | .sub a b => x64ConstIsExternal allowExt a && x64ConstIsExternal allowExt b
 
@@ -1347,6 +1349,53 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
       if h : w1 = w2 then avxOpMatches pc nextPc lookupLabel allowExt (h ▸ op1) op2 else false
     | _, _ => false
 
+/-! ## The relaxed local-dynamic thread-local access
+
+The linker of an executable relaxes `leaq S@TLSLD(%rip), %rdi` (7 bytes) followed by `callq
+__tls_get_addr@PLT` (5 bytes) to `mov %fs:0, %rax` with three `data16` prefixes, the same 12 bytes
+(`x64RelaxedTlsBytes`). The matchers accept the pair at such bytes and give the two directives their
+unrelaxed sizes 7 and 5, so every later directive keeps its address. They accept the `lea` only when the
+next directive is the `call`, and the `call` only 7 bytes after the start of the 12 bytes. No other path
+can end at that point: a decode from any of the first 7 bytes either meets the `0x64` prefix (rejected) or
+runs past it. This checks bytes and sizes only: the effects of the relaxed instruction are not those of
+the pair (no return address pushed, no caller-saved register clobbered, RAX the thread pointer). -/
+
+/-- `data16 data16 data16 mov %fs:0, %rax`, the linker's relaxation of a local-dynamic pair. -/
+def x64RelaxedTlsBytes : List UInt8 := [0x66, 0x66, 0x66, 0x64, 0x48, 0x8B, 0x04, 0x25, 0, 0, 0, 0]
+
+/-- Whether the 12 bytes of `bs` at `off` are `x64RelaxedTlsBytes`. -/
+def x64RelaxedTlsAt (bs : ByteArray) (off : Nat) : Bool :=
+  (List.range 12).all fun i => readU8 bs (off + i) == x64RelaxedTlsBytes[i]?
+
+/-- The `…@TLSLD` label of a RIP-relative operand. -/
+def x64TlsLdOperand? : ConstExpr → Option Label
+  | .label l | .sub (.label l) .after_current_instruction => if l.endsWith "@TLSLD" then some l else none
+  | _ => none
+
+/-- `leaq S@TLSLD(%rip), %rdi`. -/
+def x64IsTlsLdLea : Instr → Bool
+  | .regular _ .W64 (.lea (.low .rdi _) { base := some .rip, idx := none, disp }) => (x64TlsLdOperand? disp).isSome
+  | _ => false
+
+/-- `callq __tls_get_addr@PLT`. -/
+def x64IsTlsGetAddrCall : Instr → Bool
+  | .regular _ _ (.call (.rel (.label "__tls_get_addr@PLT")))
+  | .regular _ _ (.call (.rel (.sub (.label "__tls_get_addr@PLT") .after_current_instruction))) => true
+  | _ => false
+
+/-- The `lea` of a local-dynamic pair: `x64IsTlsLdLea`, the next directive `x64IsTlsGetAddrCall`. -/
+def x64TlsLeaPair (e : Instr) (ds : Program) : Bool :=
+  x64IsTlsLdLea e && match ds with
+    | .instr c :: _ => x64IsTlsGetAddrCall c
+    | _ => false
+
+/-- The size the matchers give the directive `.instr e` (followed by `ds`) at offset `off` of `bs` when it
+is half of a relaxed pair: `7` for its `lea`, `5` for its `call`. -/
+def x64RelaxedTlsSize? (bs : ByteArray) (off : Nat) (e : Instr) (ds : Program) : Option Nat :=
+  if x64TlsLeaPair e ds && x64RelaxedTlsAt bs off then some 7
+  else if x64IsTlsGetAddrCall e && decide (7 ≤ off) && x64RelaxedTlsAt bs (off - 7) then some 5
+  else none
+
 /-- Pass 1 over a linked x86-64 function slice: decode instruction boundaries to compute the exact
 per-instruction byte-size list (`List Nat`) and all internal label addresses (`List (Label × Nat)`).
 This pass does not resolve symbolic targets yet; Pass 2 (`matchX64Program`) checks every decoded
@@ -1370,10 +1419,13 @@ def scanX64Layout (bytes : ByteArray) (vaddr : Nat) (prog : Program) :
       if !checkNopPadding bytes off padLen then
         throw s!"invalid NOP padding for .align {align} at {hexNat curPc} ({padLen} bytes)"
       go (off + padLen) (padLen :: sizesRev) labelsRev ds
-    | .instr _ :: ds => do
-      let (_, len) ← decodeX64Instr bytes off (vaddr + off)
-      if len == 0 then throw s!"zero-length decoded x86-64 instruction at {hexNat (vaddr + off)}"
-      go (off + len) (len :: sizesRev) labelsRev ds
+    | .instr e :: ds =>
+      match x64RelaxedTlsSize? bytes off e ds with
+      | some len => go (off + len) (len :: sizesRev) labelsRev ds
+      | none => do
+        let (_, len) ← decodeX64Instr bytes off (vaddr + off)
+        if len == 0 then throw s!"zero-length decoded x86-64 instruction at {hexNat (vaddr + off)}"
+        go (off + len) (len :: sizesRev) labelsRev ds
     | _ :: _ => throw s!"unexpected data directive in x86-64 code section at {hexNat (vaddr + off)}"
   go 0 [] [] prog
 
@@ -1395,12 +1447,15 @@ def matchX64Program (bytes : ByteArray) (vaddr : Nat) (prog : Program)
       if padLen == 0 || !checkNopPadding bytes off padLen then
         throw s!"invalid NOP padding for .align {align} at {hexNat curPc} (directive #{idx})"
       go (off + padLen) (idx + 1) (padLen :: sizesRev) ds
-    | .instr expected :: ds => do
-      let (decoded, len) ← decodeX64Instr bytes off (vaddr + off)
-      if len == 0 then throw s!"zero-length x86-64 instruction at {hexNat (vaddr + off)}"
-      if !x64InstrMatches expected decoded (vaddr + off) (vaddr + off + len) lookupLabel allowExt then
-        throw s!"x86-64 instruction mismatch at {hexNat (vaddr + off)} (directive #{idx}, len={len})"
-      go (off + len) (idx + 1) (len :: sizesRev) ds
+    | .instr expected :: ds =>
+      match x64RelaxedTlsSize? bytes off expected ds with
+      | some len => go (off + len) (idx + 1) (len :: sizesRev) ds
+      | none => do
+        let (decoded, len) ← decodeX64Instr bytes off (vaddr + off)
+        if len == 0 then throw s!"zero-length x86-64 instruction at {hexNat (vaddr + off)}"
+        if !x64InstrMatches expected decoded (vaddr + off) (vaddr + off + len) lookupLabel allowExt then
+          throw s!"x86-64 instruction mismatch at {hexNat (vaddr + off)} (directive #{idx}, len={len})"
+        go (off + len) (idx + 1) (len :: sizesRev) ds
     | _ :: _ => throw s!"unexpected data directive in x86-64 code section at {hexNat (vaddr + off)}"
   go 0 0 [] prog
 

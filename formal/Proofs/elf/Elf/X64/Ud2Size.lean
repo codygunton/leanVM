@@ -80,6 +80,17 @@ theorem matchGo_ud2 (bytes : ByteArray) (vaddr : Nat) (lk : _root_.Label → Opt
           | succ j => simpa using hq j (by simpa using hj)
     · next e ds' heq =>
       cases heq
+      split at h
+      · next len hlen =>
+        obtain ⟨tail, hres, hq⟩ := matchGo_ud2 bytes vaddr lk ae ds (off + len) (idx + 1) (len :: acc) res h
+        refine ⟨len :: tail, by simp [hres], fun j hj => ?_⟩
+        rw [instrSizeList_sized _ rfl]
+        cases j with
+        | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq, Directive.instr.injEq] at hj
+          subst hj
+          simp [x64RelaxedTlsSize?, x64TlsLeaPair, x64IsTlsLdLea, x64IsTlsGetAddrCall] at hlen
+        | succ j => simpa using hq j (by simpa using hj)
       obtain ⟨⟨dec, len⟩, hdec, h⟩ := bind_ok h
       simp only at h
       split at h

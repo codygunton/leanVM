@@ -62,6 +62,21 @@ def proverX64ElfSpec : X64ElfSpec where
   relroSecs := proverRelro
   dataSecs := proverData
 
+/-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand: lane A's `x64DtpoffLabel` of it. -/
+def dtpoffLabelOf (ld : Label) : Label := x64DtpoffLabel (tlsSymOf ld)
+
+/-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, with its
+start aligned (`p_vaddr % p_align = 0`: lane A's check rejects a nonzero residue, for which the offset
+formula differs), and each thread-local the code reaches (`tlsIndexSyms`) has its `@DTPOFF` label
+RESOLVED by the host (`label?`, not `label!`'s default) at its thread-pointer offset there, modulo
+`2 ^ 64`. The addends the code adds to these labels (`+8`, `+32` for `SCRATCH`) are checked site by site
+by lane A against the same value. `LinkedElfTheorems` carries it, PROVED from acceptance
+(`linkedTlsLayout_of_verify`, from lane A's `verifyX64Elf_tls`). -/
+def LinkedTlsLayout [Kraken.Labels] (elfBytes : ByteArray) : Prop :=
+  ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧
+    ∀ ld ∈ tlsIndexSyms, ∃ v, x64TlsSymValue elfBytes (tlsSymOf ld) = some v ∧
+      Kraken.Labels.label? (dtpoffLabelOf ld) = some (Int64.ofInt (x64TlsTpoff v memsz al))
+
 /-- **The end statements on a linked ELF, for every runtime placed beside it.** For any ELF64 byte array
 `elfBytes` and layout `lay` that `verifyX64Elf` accepts against `proverX64ElfSpec`, and any further
 sections `X` (the runtime's code and data: the C library, the loader's `__tls_get_addr`, std's
@@ -109,6 +124,7 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
       ∀ st : MachineState, st.pc = Host.addrOf k →
         8 ≤ (rspOf st.data).toNat → Mapped st.data.dmem (rspOf st.data - 8#64) 8 →
         step1 Host.exe st (fun st' ↦ AtEnvSite st' s)) ∧
+    LinkedTlsLayout elfBytes ∧
     ProveCorrectOn S Sw (S + frames) ∧ ExecuteCorrectOn S Sw (S + frames)
 
 /-- The labels a linked prover's host must resolve outside the checked sections: those the ingested
@@ -334,20 +350,6 @@ owed: lane A's decoded relaxed pair and the `%fs` read's semantics), together wi
 compiled code treats the caller-saved registers, the flags and the slot below RSP as dead after the
 call, or (b) an explicit trusted row (`RelaxedTlsEquivalence` in `TCB-runtime.md`). Until one of them
 lands, the linked claim for the thread-local accesses is NOT ESTABLISHED. -/
-
-/-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand: lane A's `x64DtpoffLabel` of it. -/
-def dtpoffLabelOf (ld : Label) : Label := x64DtpoffLabel (tlsSymOf ld)
-
-/-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, with its
-start aligned (`p_vaddr % p_align = 0`: lane A's check rejects a nonzero residue, for which the offset
-formula differs), and each thread-local the code reaches (`tlsIndexSyms`) has its `@DTPOFF` label
-RESOLVED by the host (`label?`, not `label!`'s default) at its thread-pointer offset there, modulo
-`2 ^ 64`. The addends the code adds to these labels (`+8`, `+32` for `SCRATCH`) are checked site by site
-by lane A against the same value. -/
-def LinkedTlsLayout [Kraken.Labels] (elfBytes : ByteArray) : Prop :=
-  ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧
-    ∀ ld ∈ tlsIndexSyms, ∃ v, x64TlsSymValue elfBytes (tlsSymOf ld) = some v ∧
-      Kraken.Labels.label? (dtpoffLabelOf ld) = some (Int64.ofInt (x64TlsTpoff v memsz al))
 
 /-- `SCRATCH`'s offset from the block's base `tb` on the linked host (`tb` the thread pointer): its
 thread-pointer offset modulo `2 ^ 64`, the `Nat` that `scratchCell tb off = tb + BitVec.ofNat 64 off`

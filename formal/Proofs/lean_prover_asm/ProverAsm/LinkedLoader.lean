@@ -101,10 +101,11 @@ theorem flatSecsOk_sorted {I C : Type} (l : Sizes) :
     | i + 1, j + 1 =>
       simpa using ih i j (by omega) (by simpa using hj)
 
-/-- **A section of `X` is placed** on the extension host: its directives from some `k`, each label the
-first of its name, `k` at the section's address. -/
-theorem placed_of_mem_X {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
-    (hst : lay.structuralOkExt spec X = true) {sec : FlatSec Instr ConstExpr} (hs : sec ∈ X) :
+/-- **A section of the extension host is placed**: its directives from some `k`, each label the first
+of its name, `k` at the section's address. -/
+theorem placed_of_mem_rawExt {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hst : lay.structuralOkExt spec X = true) {sec : FlatSec Instr ConstExpr}
+    (hs : sec ∈ lay.rawSectionsExt spec X) :
     letI : Host := mkX64HostExt spec lay X hst
     ∃ k, Placed sec.prog k ∧ Host.addrOf k = Int64.ofNat sec.vaddr := by
   have hst' := hst
@@ -113,8 +114,8 @@ theorem placed_of_mem_X {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (Flat
     nodup_of_labelKeys (allDistinct_sound hst'.2)
   letI host : Host := mkX64HostExt spec lay X hst
   have hmem : sec ∈ lay.sortedSectionsExt spec X := by
-    rw [X64ElfLayout.sortedSectionsExt, mem_sortByVaddr, X64ElfLayout.rawSectionsExt]
-    exact List.mem_append_right _ hs
+    rw [X64ElfLayout.sortedSectionsExt, mem_sortByVaddr]
+    exact hs
   obtain ⟨m, hm, hsec⟩ := List.mem_iff_getElem.mp hmem
   have hinf : sec.prog.IsInfixAt Host.prog (flatOffsetOf (lay.sortedSectionsExt spec X) m) := by
     have h := flat_isInfixAt (.int64 0) (lay.sortedSectionsExt spec X) m hm
@@ -132,6 +133,49 @@ theorem placed_of_mem_X {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (Flat
     refine h.trans ?_
     rw [hsec]
     rfl
+
+/-- **A section of `X` is placed** on the extension host. -/
+theorem placed_of_mem_X {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hst : lay.structuralOkExt spec X = true) {sec : FlatSec Instr ConstExpr} (hs : sec ∈ X) :
+    letI : Host := mkX64HostExt spec lay X hst
+    ∃ k, Placed sec.prog k ∧ Host.addrOf k = Int64.ofNat sec.vaddr :=
+  placed_of_mem_rawExt hst (List.mem_append_right _ hs)
+
+/-- **A `@DTPOFF` window resolves on the extension host**: the label of each window of
+`lay.dtpoffAddrs` is RESOLVED (`label?`) at the window's address. -/
+theorem dtpoff_label_ext {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hst : lay.structuralOkExt spec X = true) {l : Label} {va : Nat} (h : (l, va) ∈ lay.dtpoffAddrs) :
+    letI : Host := mkX64HostExt spec lay X hst
+    Kraken.Labels.label? l = some (Int64.ofNat va) := by
+  letI : Host := mkX64HostExt spec lay X hst
+  obtain ⟨k, hp, ha⟩ :=
+    placed_of_mem_rawExt hst (List.mem_append_left X (mem_rawSections_dtpoff spec lay h))
+  have h0 : Host.prog.findIdx? (· = .label l) = some k := by
+    simpa [x64DtpoffFlatSec] using hp.2 0 (by simp [x64DtpoffFlatSec])
+  have hk : Host.prog.findIdx? (·.isLabel l) = some k := by
+    rw [← h0]
+    congr 1
+    funext d
+    exact Bool.eq_iff_iff.mpr (by simp [Kraken.Directive.isLabel_iff])
+  rw [Kraken.label?_eq_some_addrOf hk, ha]
+  rfl
+
+/-- **The linked ELF's thread-local layout from acceptance** (`LinkedElfTheorems`' `LinkedTlsLayout`
+conjunct), on the extension host: lane A's `verifyX64Elf_tls` gives the segment, its residue and each
+thread-local's value and window; `dtpoff_label_ext` resolves the window's label; the window's address is
+the thread-pointer offset modulo `2 ^ 64` (`int64_ofNat_emod_toNat`). -/
+theorem linkedTlsLayout_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
+    {X : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt proverX64ElfSpec X = true) :
+    letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+    LinkedTlsLayout elfBytes := by
+  letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+  obtain ⟨va, memsz, al, hseg, hres, hall⟩ :=
+    verifyX64Elf_tls hok (by simp [proverX64ElfSpec, tlsIndexSyms])
+  refine ⟨va, memsz, al, hseg, hres, fun ld hld => ?_⟩
+  obtain ⟨v, hv, -, hw⟩ := hall (tlsSymOf ld) (List.mem_map_of_mem hld)
+  refine ⟨v, hv, ?_⟩
+  rw [dtpoffLabelOf, dtpoff_label_ext hX hw, int64_ofNat_emod_toNat]
 
 /-- **The placed stub jumps through `_Unwind_Resume`'s slot** (`PltJmp`), on the host of a
 `LinkedRuntimeInstance`: from the stub's label `_Unwind_Resume@PLT`, one zero-size step past the label,
