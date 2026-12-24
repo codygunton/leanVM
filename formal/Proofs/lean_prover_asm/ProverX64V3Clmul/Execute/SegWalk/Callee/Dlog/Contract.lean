@@ -242,7 +242,7 @@ theorem boundedDlog_seg [Host] {rt : Runtime} {S : Nat} (hD : DlogSpec rt S) :
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
   · obtain ⟨hdf, σ', x, hrp, htab, hts, hswap, hhand, hno, hw0, -, hwk⟩ := hpost
     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _
-      List.mem_cons_self)) hreg hemp hrp hdf hno htab hts hswap hhand ⟨rfl, hw0, hwk⟩⟩
+      List.mem_cons_self)) hreg hemp hrp hdf hno htab hts hswap hhand ⟨rfl, hw0, hwk.1⟩⟩
   · exact .inr hstop
 
 end
