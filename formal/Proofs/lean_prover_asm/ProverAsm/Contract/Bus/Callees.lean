@@ -325,33 +325,61 @@ def SummandAt (d : DataMem) (a : BitVec 64) (s : ProverAsm.Model.Table.Summand) 
   (∃ p, VecAt d (off a 48) p s.used.length ∧ ∀ i (h : i < s.used.length), UsizeAt d (off p (8 * i)) s.used[i]) ∧
   BytesAt d (off a 72) s.constant.toBytes
 
-/-- `message_small`'s entry state: the runtime at `σ`; the result's 48 bytes at RDI;
-the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX; `eqr` at R8, R9; `half` and
-`at_one` on the stack. The summand, the state and `eqr` are in the bytes `inputs`, apart from the result. -/
+/-- `message_small`'s read-only data: `.LCPI357_0`, the reduction's nibble table twice (`G_SPILL_256`, read by
+`vmovdqa`, 32-aligned in `tableAlign`). It is one of `tableConsts`. -/
+def messageSmallTables : List (Label × List UInt8) := [(".LCPI357_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The vtables of `message_small`'s three row closures (`|i| v[i]`, `|i| v[half + i]`, `|i| eqr[i]`), with the
+closures, which `array::try_from_fn` calls through the `call` slot: the last three of `tableVtables`. -/
+def messageSmallVtables : List (Label × Label) :=
+  [(messageSmallAVtableLabel,
+      "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls0_00B7_"),
+    (messageSmallBVtableLabel,
+      "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls1_00B7_"),
+    (messageSmallCVtableLabel,
+      "_RNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls2_0B5_")]
+
+/-- The bytes `message_small` reads that no argument names: its table and its closures' vtables' `call` slots. -/
+def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.tableRegions messageSmallTables ++
+    messageSmallVtables.map fun v ↦ (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8)
+
+/-- `message_small`'s entry state: the runtime at `σ`, the direction flag clear; the result's 48 bytes at RDI;
+the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at
+R8, R9; `half` and `at_one` on the stack. The summand, the state, `eqr`, the table and the closures' vtables'
+`call` slots (`messageSmallRo`) are in the bytes `inputs`, apart from the result.
+
+`half ≤ 4` and `half ≤ |eqr|` are the code's bounds checks: the closures read `v[half + i]` of a row's eight
+scalars and `eqr[i]`, for every `i < half` (`table_sumcheck.rs`, `message_small`'s `pad`); both callers pass
+`half = 2^m < 8` with `|eqr| = half`. -/
 def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let inp := fun d ↦ SummandAt d (reg m .rsi) s ∧
     (∀ c < s.width, X8At d (off (reg m .rdx) (192 * c)) (state c)) ∧ EsAt d (reg m .r8) eqr
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
+  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
-    (reg m .rcx).toNat = s.width ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
+    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧
+    stackArg m 1 = half ∧ half ≤ 4 ∧ half ≤ eqr.length ∧
     stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
-    Regions σ m S [(reg m .rdi, 48)] ∧
+    ProverAsm.Statement.TablesAt m S messageSmallTables ∧ VtablesAt m.dmem messageSmallVtables ∧
+    Regions σ m S [(reg m .rdi, 48)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdi) 48 p
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
-result, the runtime's memory and the stack; every live block kept; the runtime given nothing (`NoGift`). -/
+result, the runtime's memory and the stack; every live block kept; the runtime given nothing (`NoGift`); the
+direction flag clear. -/
 def MessageSmallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool) (m m' : MachineData) :
     Prop :=
   let r := ProverAsm.Model.Table.messageSmall s state eqr.toArray half atOne
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
-    EsAt m'.dmem (reg m .rdi) [r.1, r.2]
+    EsAt m'.dmem (reg m .rdi) [r.1, r.2] ∧ m'.df = false
 
-/-- **`message_small`'s contract**. -/
+/-- **`message_small`'s contract**: it returns as `MessageSmallPost` says, or stops at an allocation failure
+(`malloc` or `posix_memalign` failing); every other stop is refuted (decision 14(c)). -/
 def MessageSmallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s state eqr half atOne inputs, SpecOrStop (Kraken.label! messageSmallLabel)
+  ∀ σ s state eqr half atOne inputs, ProverAsm.Statement.SpecOrAlloc (Kraken.label! messageSmallLabel)
     (MessageSmallPre rt S σ s state eqr half atOne inputs) (MessageSmallPost rt S σ s state eqr half atOne)
 
 /-! ## `QuaternaryLayerState::leave_groups` -/
