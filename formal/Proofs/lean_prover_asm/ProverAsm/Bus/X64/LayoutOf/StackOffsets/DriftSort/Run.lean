@@ -24,6 +24,7 @@ open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
 open ProverAsm.Model.Sort
 open ProverAsm.Commit.X64 (ult_toNat eq_toNat add_toNat)
+open ProverAsm.Model.Sort.Drift (add_ofNat shr_ofNat)
 open ScratchSort (Hv BornApart FrameByte RegionOk)
 
 set_option Elab.async false
@@ -70,7 +71,7 @@ theorem rn_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
   have cD : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 37) (g 37)) (BitVec.ofNat 64 0) = !dsc := by
     rw [g37, andB_eq]
   have eH : BinOp.apply .shr .W64 (g 35) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (L / 2) := by
-    rw [g35, shr_ofNat (by omega) (by decide)]; rfl
+    rw [g35, shr_ofNat (by omega) (by decide)]
   have cH : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (g 35) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) =
       decide (L / 2 = 0) := by
     rw [eH, eq_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; rfl

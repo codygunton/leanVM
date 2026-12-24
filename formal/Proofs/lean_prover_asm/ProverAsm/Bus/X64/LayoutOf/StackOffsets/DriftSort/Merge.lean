@@ -19,6 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
 open ProverAsm.Commit.X64 (ult_toNat eq_toNat)
+open ProverAsm.Model.Sort.Drift (length_le_of_lt add_ofNat shr_ofNat)
 open ScratchSort (Hv BornApart)
 
 set_option Elab.async false
@@ -390,11 +391,9 @@ theorem mh2_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
   have eX : (shr1 topS).eval E = BitVec.ofNat 64 X.length := by
     show BinOp.apply .shr .W64 (topS.eval E) (BitVec.ofNat 64 1) = _
     rw [e51, shr_ofNat (by omega) (by decide), hXl]
-    rfl
   have eY : (shr1 (.var 25)).eval E = BitVec.ofNat 64 Y.length := by
     show BinOp.apply .shr .W64 (g 25) (BitVec.ofNat 64 1) = _
     rw [e25, shr_ofNat (by omega) (by decide), hYl]
-    rfl
   have esum : sumS.eval E = BitVec.ofNat 64 (X.length + Y.length) := by
     show BinOp.apply .add .W64 ((shr1 topS).eval E) ((shr1 (.var 25)).eval E) = _
     rw [eX, eY, add_ofNat]

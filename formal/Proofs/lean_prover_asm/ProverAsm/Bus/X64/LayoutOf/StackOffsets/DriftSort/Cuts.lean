@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Div
 public import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure05
+public import ProverAsm.Model.Sort.Drift
 
 /-!
 # `drift::sort`'s cuts
@@ -49,6 +50,7 @@ bounds.
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Model.Sort.Drift (mgBigOf mgSmallOf depthOf)
 
 @[expose] public section
 
@@ -351,25 +353,15 @@ def σC0 : List (Nat × Sym) := [(19, .var 9)]
 /-- The edge into `c1`: `c`, `e`'s word. -/
 def σC1 : List (Nat × Sym) := [(20, .load 2 0 8)]
 
-/-- `bsr x`, or `y` when `x` is zero (the register keeps its value). -/
-def bsrS (x y : Sym) : Sym := .ite (.cmp .eq .W64 x (.lit 0)) y (.un .bsr .W64 x)
+/-- `bsr`'s destination before the `bsr` of `len | 1`: what it keeps were `len | 1` zero. -/
+def lgFb : Sym :=
+  .bin .shr .W64 (.bin .or .W64 (.bin .add .W64 (.var 4) (.lit 4611686018427387903)) (.var 4)) (.lit 32)
 
-/-- From `4097` words: `ilog2 (len | 1)`, as the code computes it. -/
-def lgS : Sym :=
-  bsrS (.bin .or .W64 (.var 4) (.lit 1))
-    (.bin .shr .W64 (.bin .or .W64 (.bin .add .W64 (.var 4) (.lit 4611686018427387903)) (.var 4)) (.lit 32))
+/-- The good run's length from `4097` words: `sqrt_approx len` (`mgBig_val`). -/
+def mgBig : Sym := mgBigOf (.var 4) lgFb
 
-/-- `ilog2 (len | 1)` less its half: the shift of `sqrt_approx`. -/
-def shS : Sym := .bin .sub .W32 lgS (.bin .shr .W32 (.un .trunc .W32 lgS) (.lit 1))
-
-/-- The good run's length from `4097` words: `sqrt_approx len`. -/
-def mgBig : Sym := shr1 (add64 (.bin .shl .W64 (.lit 1) shS) (.bin .shr .W64 (.var 4) shS))
-
-/-- `len - len / 2`. -/
-def halfUp : Sym := .bin .sub .W64 (.var 4) (shr1 (.var 4))
-
-/-- The good run's length below `4097` words: `min (len - len / 2) 64`. -/
-def mgSmall : Sym := .ite (.cmp .ult .W64 halfUp (.lit 64)) halfUp (.lit 64)
+/-- The good run's length below `4097` words: `min (len - len / 2) 64` (`mgSmall_val`). -/
+def mgSmall : Sym := mgSmallOf (.var 4)
 
 /-- The edge from the divisions into `hd`: the scan at `0`, the rest `len`, the previous run sorted
 and empty, the stack empty, the good run's length `mg`. -/
@@ -469,7 +461,7 @@ def xorS : Sym :=
   .bin .xor .W64 (.bin .mul .W64 (add64 (shr1 (.var 33)) (.bin .mul .W64 (.var 23) (.lit 2))) (.var 21))
     (.bin .mul .W64 (.bin .sub .W64 (add64 (.var 23) (.var 23)) (shr1 (.var 25))) (.var 21))
 
-def depthS : Sym := .bin .xor .W32 (bsrS xorS (.lit 127)) (.lit 63)
+def depthS : Sym := depthOf xorS
 
 /-- The edge from `dp`: the depth. -/
 def σDp : List (Nat × Sym) := [(49, depthS)]

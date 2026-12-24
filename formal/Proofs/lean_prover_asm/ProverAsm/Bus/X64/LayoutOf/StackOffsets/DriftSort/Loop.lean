@@ -23,6 +23,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir
+open ProverAsm.Model.Sort.Drift (length_le_of_lt)
 
 @[expose] public section
 

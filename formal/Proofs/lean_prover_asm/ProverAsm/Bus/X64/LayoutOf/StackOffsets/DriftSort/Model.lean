@@ -19,7 +19,7 @@ scratch's) and the sort lazy.
 - At the end the stack is the empty sorted run and one run of all the words; sorted, it is their
   sort (`eq_keySort`).
 - The depths on the stack strictly increase and are at most `64`: at most `65` of them
-  (`length_le_of_lt`).
+  (`ProverAsm.Model.Sort.Drift.length_le_of_lt`).
 -/
 
 @[expose] public section
@@ -101,17 +101,6 @@ theorem sorted_of_adj {a : List Nat} (h : Adj (fun p q => ¬KeyLt sizes q p) a a
 theorem sorted_rev_of_adj {a : List Nat} (h : Adj (fun p q => KeyLt sizes q p) a a.length) :
     a.reverse.Pairwise (KeyLe sizes) :=
   pairwise_reverse_of_adj (Le := KeyLe sizes) keyLe_of_lt (fun _ _ _ h1 h2 => keyLe_trans sizes h1 h2) h
-
-/-- **Strictly increasing values from `lo`, at most `B`**: at most `B + 1 - lo` of them. -/
-theorem length_le_of_lt : ∀ {ds : List Nat} {lo B : Nat}, ds.Pairwise (· < ·) → (∀ d ∈ ds, lo ≤ d ∧ d ≤ B) →
-    ds.length ≤ B + 1 - lo
-  | [], _, _, _, _ => Nat.zero_le _
-  | d :: ds, lo, B, h, hb => by
-    have hd := hb d (List.mem_cons_self ..)
-    have ih := length_le_of_lt (lo := d + 1) (B := B) (List.pairwise_cons.mp h).2 fun e he =>
-      ⟨(List.pairwise_cons.mp h).1 e he, (hb e (List.mem_cons_of_mem _ he)).2⟩
-    simp only [List.length_cons]
-    omega
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
 

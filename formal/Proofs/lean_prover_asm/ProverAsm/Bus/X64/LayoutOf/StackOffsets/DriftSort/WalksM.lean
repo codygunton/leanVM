@@ -204,12 +204,9 @@ theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 
     PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
   decide +kernel
 
-/-- `ilog2 (n | 1) xor 63` of the length `n` (ghost `j`), as the code computes it. -/
-def lz63S (j : Nat) : Sym := .bin .xor .W32 (bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)) (.lit 63)
-
-/-- A `quicksort`'s limit, `2 ilog2 (n | 1)`, as the code computes it: the final one's of `len`
-(ghost 4), a merge's of a run's length (ghosts 52, 53). -/
-def limS (j : Nat) : Sym := .bin .xor .W32 (.bin .add .W32 (lz63S j) (lz63S j)) (.lit 126)
+/-- A `quicksort`'s limit, `2 ilog2 (n | 1)`, as the code computes it (`limOf_le`): the final one's
+of `len` (ghost 4), a merge's of a run's length (ghosts 52, 53). -/
+def limS (j : Nat) : Sym := ProverAsm.Model.Sort.Drift.limOf (.var j) (.reg .r8)
 
 /-- The final `quicksort`'s call: the closure `e` (R9 at the entry) in the frame's word 8, the stack
 argument; RSP the frame's base; the limit; `v`, its length, the scratch, its length, no ancestor. -/

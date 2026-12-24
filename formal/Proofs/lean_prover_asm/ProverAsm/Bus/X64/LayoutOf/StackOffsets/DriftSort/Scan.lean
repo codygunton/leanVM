@@ -20,6 +20,7 @@ open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
 open ProverAsm.Model.Sort
 open ProverAsm.Commit.X64 (ult_toNat eq_toNat add_toNat)
+open ProverAsm.Model.Sort.Drift (add_ofNat)
 open ScratchSort (Hv BornApart FrameByte RegionOk)
 
 set_option Elab.async false

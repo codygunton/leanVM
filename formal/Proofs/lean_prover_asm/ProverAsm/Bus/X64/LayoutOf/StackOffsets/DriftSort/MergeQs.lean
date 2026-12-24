@@ -19,6 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
 open ProverAsm.Commit.X64 (ult_toNat eq_toNat)
+open ProverAsm.Model.Sort.Drift (limOf_le)
 open ScratchSort (Hv BornApart)
 
 set_option Elab.async false
@@ -90,7 +91,7 @@ theorem qa_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (by show s.data.regs.get64 .rsi = _; rw [hm.regs .rsi _ hrsi]; exact ofNat_of_toNat h52)
     (by show s.data.regs.get64 .rdx = _; rw [hm.regs .rdx _ hrdx]; exact hA.fixed.regs .rdx)
     (by show s.data.regs.get64 .rcx = _; rw [hm.regs .rcx _ hrcx]; exact hA.fixed.regs .rcx)
-    (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limS_le 52 _)
+    (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limOf_le (.var 52) (.reg .r8))
     (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ hr9]; rfl)
     (by rw [show (reg m0 .r9) = g 9 from (hA.fixed.regs .r9).symm]; exact he) hXk hreg hba
     (fun d2 hk2 => by
@@ -147,7 +148,7 @@ theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (by show s.data.regs.get64 .rsi = _; rw [hm.regs .rsi _ hrsi]; exact ofNat_of_toNat h53)
     (by show s.data.regs.get64 .rdx = _; rw [hm.regs .rdx _ hrdx]; exact hA.fixed.regs .rdx)
     (by show s.data.regs.get64 .rcx = _; rw [hm.regs .rcx _ hrcx]; exact hA.fixed.regs .rcx)
-    (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limS_le 53 _)
+    (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limOf_le (.var 53) (.reg .r8))
     (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ hr9]; rfl)
     (by rw [show (reg m0 .r9) = g 9 from (hA.fixed.regs .r9).symm]; exact he) hYk hreg hba
     (fun d2 hk2 => by

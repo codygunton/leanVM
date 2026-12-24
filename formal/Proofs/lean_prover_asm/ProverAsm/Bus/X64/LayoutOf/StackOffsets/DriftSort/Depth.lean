@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Div
 # `drift::sort`: the next run's depth
 
 `dp_step`: from `dp`, the next run's depth in the merge tree (`merge_tree_depth`, ghost 49), at most
-`64` whatever the scaled midpoints (`depthS_le`: `bsr`'s index xor `63`, or `64` for equal ones),
+`64` whatever the scaled midpoints (`depth_le`: `bsr`'s index xor `63`, or `64` for equal ones),
 then the push (`ps`) when the stack has fewer than two entries, else the merge loop's head (`mh`).
 The walk keeps `v` and the run stack.
 -/
@@ -17,7 +17,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
-open ProverAsm.Commit.X64 (bsr_toNat ult_toNat)
+open ProverAsm.Commit.X64 (ult_toNat)
+open ProverAsm.Model.Sort.Drift (depth_le)
 open ScratchSort (Hv BornApart)
 
 set_option Elab.async false
@@ -27,25 +28,6 @@ set_option Elab.async false
 theorem frameCut_dp : FrameCut dp := ⟨rfl, fun q hq => by simpa [dp, mcut] using hq⟩
 theorem frameCut_ps : FrameCut ps := ⟨rfl, fun q hq => by simpa [ps, mcut] using hq⟩
 theorem frameCut_mh : FrameCut mh := ⟨rfl, fun q hq => by simpa [mh, mcut] using hq⟩
-
-/-- `xor 63` in 32 bits of a bit index or of `127`: at most `64`. -/
-theorem xor63_le : ∀ b < 128, (b < 64 ∨ b = 127) →
-    (BinOp.apply .xor .W32 (BitVec.ofNat 64 b) (BitVec.ofNat 64 63)).toNat ≤ 64 := by
-  decide +kernel
-
-/-- **The depth is at most `64`.** -/
-theorem depthS_le [Kraken.Labels] (E : Env) : (depthS.eval E).toNat ≤ 64 := by
-  show (BinOp.apply .xor .W32 (if CmpOp.apply .eq .W64 (xorS.eval E) (BitVec.ofNat 64 0) = true then
-    BitVec.ofNat 64 127 else UnOp.apply .bsr .W64 (xorS.eval E)) (BitVec.ofNat 64 63)).toNat ≤ 64
-  split
-  · exact xor63_le 127 (by decide) (.inr rfl)
-  · rename_i h
-    have hne : xorS.eval E ≠ 0 := fun h' => h (by rw [h']; rfl)
-    have h0 : (xorS.eval E).toNat ≠ 0 := fun h0 => hne (BitVec.eq_of_toNat_eq (by simpa using h0))
-    have hlt : Nat.log2 (xorS.eval E).toNat < 64 := (Nat.log2_lt h0).mpr (BitVec.isLt _)
-    rw [show UnOp.apply .bsr .W64 (xorS.eval E) = BitVec.ofNat 64 (Nat.log2 (xorS.eval E).toNat) from
-      BitVec.eq_of_toNat_eq (by rw [bsr_toNat hne, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])]
-    exact xor63_le _ (by omega) (.inl hlt)
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs : List Nat}
@@ -77,7 +59,7 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     intro Sy s B Q hm hok hs hQ
     obtain ⟨hww, -⟩ := ScratchSort.ww_of_edgeOkF hok
     exact ⟨⟨W, N, R, rs, ds, ⟨ScratchSort.v_leaf hb hS hA frameCut_dp rfl hm hww hlen hv, hperm, hruns,
-      hbot, stackAt_leaf hm hr0 hs hst hds, hds⟩, hN, hNR, h23, h26, hQ⟩, depthS_le _⟩
+      hbot, stackAt_leaf hm hr0 hs hst hds, hds⟩, hN, hNR, h23, h26, hQ⟩, depth_le xorS⟩
   have hregs : ∀ {B : Cut2}, B.rs = rs0 → 0 ∉ B.ro ∧ 1 ∈ B.ro ∧ 2 ∈ B.ro ∧ 3 ∈ B.ro → B.born = [] →
       RegsOk σ S m0 B (gOf σDp (dp.envAt k g st.data)) ∧ BornApart B (gOf σDp (dp.envAt k g st.data)) :=
     fun hrs hro hbn => rs0_regsOk hpre hrs hro hbn e17 hclo

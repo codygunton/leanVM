@@ -23,7 +23,8 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir
 open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
 open ProverAsm.Commit.X64.Absorb (div64_apply shr_or_eq_zero ofNat_ne shr_apply_toNat)
-open ProverAsm.Commit.X64 (bsr_toNat ult_toNat eq_toNat)
+open ProverAsm.Commit.X64 (ult_toNat eq_toNat)
+open ProverAsm.Model.Sort.Drift (add_ofNat mgBigOf mgSmallOf mgBig_val mgSmall_val)
 open ScratchSort (Hv)
 
 set_option Elab.async false
@@ -31,100 +32,6 @@ set_option Elab.async false
 @[expose] public section
 
 theorem frameCut_hd : FrameCut hd := ⟨rfl, fun q hq => by simpa [hd, mcut] using hq⟩
-
-/-! ## The arithmetic -/
-
-
-theorem add_ofNat {a b : Nat} : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) =
-    BitVec.ofNat 64 (a + b) := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_add]
-
-theorem shr_ofNat {a s : Nat} (ha : a < 2 ^ 64) (hs : s < 64) :
-    BinOp.apply .shr .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 s) = BitVec.ofNat 64 (a / 2 ^ s) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [shr_apply_toNat _ hs, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
-    Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha)]
-
-theorem shS_lit : ∀ L < 64, BinOp.apply .sub .W32 (BitVec.ofNat 64 L)
-    (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 L)) (BitVec.ofNat 64 1)) =
-      BitVec.ofNat 64 (L - L / 2) := by
-  decide +kernel
-
-theorem shl1_lit : ∀ s < 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 s) =
-    BitVec.ofNat 64 (2 ^ s) := by
-  decide +kernel
-
-section
-variable [Kraken.Labels] {E : Env}
-
-theorem mgSmall_val {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
-    (mgSmall.eval E).toNat = min (n - n / 2) 64 := by
-  have hh : halfUp.eval E = BitVec.ofNat 64 (n - n / 2) := by
-    show BinOp.apply .sub .W64 (E.vars 4) (BinOp.apply .shr .W64 (E.vars 4) (BitVec.ofNat 64 1)) = _
-    rw [h4, shr_ofNat hn (by decide)]
-    apply BitVec.eq_of_toNat_eq
-    rw [ProverAsm.Commit.X64.sub_toNat (by simp only [BitVec.toNat_ofNat]; omega)]
-    simp only [BitVec.toNat_ofNat]
-    omega
-  show (if CmpOp.apply .ult .W64 (halfUp.eval E) (BitVec.ofNat 64 64) = true then halfUp.eval E
-    else BitVec.ofNat 64 64).toNat = _
-  rw [hh, ult_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n - n / 2 < 2 ^ 64 by omega)]
-  by_cases h : n - n / 2 < 64
-  · simp only [h, decide_true, ↓reduceIte, BitVec.toNat_ofNat]; omega
-  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, BitVec.toNat_ofNat]; omega
-
-theorem mgBig_val {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) (h4097 : 4097 ≤ n) :
-    1 ≤ (mgBig.eval E).toNat ∧ (mgBig.eval E).toNat ≤ n / 2 := by
-  have hor1 : n ||| 1 < 2 ^ 64 := Nat.or_lt_two_pow (by omega) (by decide)
-  have hor : BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (n ||| 1) := by
-    rw [h4]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_or, BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by decide), Nat.mod_eq_of_lt hor1]
-  have horn : n ≤ n ||| 1 := Nat.left_le_or
-  have hor2 : n ||| 1 ≤ n + 1 := Nat.or_le_add
-  have h0 : n ||| 1 ≠ 0 := by omega
-  generalize hL : Nat.log2 (n ||| 1) = L
-  have hL12 : 12 ≤ L := by rw [← hL, Nat.le_log2 h0]; omega
-  have hL64 : L < 64 := by rw [← hL, Nat.log2_lt h0]; exact hor1
-  have hpL : 2 ^ L ≤ n + 1 := by rw [← hL]; exact Nat.le_trans (Nat.log2_self_le h0) hor2
-  have hlg : lgS.eval E = BitVec.ofNat 64 L := by
-    have hne : BitVec.ofNat 64 (n ||| 1) ≠ 0 := fun h => h0 (by
-      have := congrArg BitVec.toNat h; rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hor1] at this)
-    show (if CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)
-      = true then _ else _) = _
-    rw [hor, eq_toNat]
-    have hf : decide ((BitVec.ofNat 64 (n ||| 1)).toNat = (BitVec.ofNat 64 0).toNat) = false := by
-      simp
-    simp only [hf, Bool.false_eq_true, ↓reduceIte]
-    apply BitVec.eq_of_toNat_eq
-    show (UnOp.apply .bsr .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1))).toNat = _
-    rw [hor, bsr_toNat hne, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hor1, hL,
-      Nat.mod_eq_of_lt (by omega)]
-  generalize hs : L - L / 2 = s
-  have hs6 : 6 ≤ s := by omega
-  have hs64 : s < 64 := by omega
-  have hsh : shS.eval E = BitVec.ofNat 64 s := by
-    show BinOp.apply .sub .W32 (lgS.eval E) (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (lgS.eval E))
-      (BitVec.ofNat 64 1)) = _
-    rw [hlg, shS_lit L hL64, hs]
-  have ha : 64 * 2 ^ s ≤ n + 1 := by
-    have : 2 ^ 6 * 2 ^ s ≤ 2 ^ L := by
-      rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega)
-    omega
-  have hb : 64 * (n / 2 ^ s) ≤ n := by
-    have h1 : n / 2 ^ s ≤ n / 64 :=
-      Nat.div_le_div_left (by simpa using Nat.pow_le_pow_right (n := 2) (by decide) hs6) (by decide)
-    omega
-  have h64 : 64 ≤ 2 ^ s := by simpa using Nat.pow_le_pow_right (n := 2) (by decide) hs6
-  have hval : mgBig.eval E = BitVec.ofNat 64 ((2 ^ s + n / 2 ^ s) / 2) := by
-    show BinOp.apply .shr .W64 (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (shS.eval E))
-      (BinOp.apply .shr .W64 (E.vars 4) (shS.eval E))) (BitVec.ofNat 64 1) = _
-    rw [hsh, shl1_lit s hs64, h4, shr_ofNat (by omega) hs64, add_ofNat, shr_ofNat (by omega) (by decide), Nat.pow_one]
-  rw [hval, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  constructor <;> omega
-
-end
 
 /-! ## The division and the walk to `hd` -/
 
@@ -227,11 +134,11 @@ theorem c1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
   · have hbig : (!(CmpOp.apply .ult .W64 (g1 4) (BitVec.ofNat 64 4097))) = true := hc'.2.1
     rw [e4', ult_toNat] at hbig
     simp only [BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not] at hbig
-    obtain ⟨h1, h2⟩ := mgBig_val hE4 (by omega) (by omega)
-    show 1 ≤ (mgBig.eval _).toNat ∧ (mgBig.eval _).toNat ≤ _
+    obtain ⟨h1, h2⟩ := mgBig_val (n := .var 4) (fb := lgFb) hE4 (by omega) (by omega)
+    show 1 ≤ ((mgBigOf (.var 4) lgFb).eval _).toNat ∧ ((mgBigOf (.var 4) lgFb).eval _).toNat ≤ _
     exact ⟨h1, by omega⟩
-  · have h := mgSmall_val hE4 (by omega)
-    show 1 ≤ (mgSmall.eval _).toNat ∧ (mgSmall.eval _).toNat ≤ _
+  · have h := mgSmall_val (n := .var 4) hE4 (by omega)
+    show 1 ≤ ((mgSmallOf (.var 4)).eval _).toNat ∧ ((mgSmallOf (.var 4)).eval _).toNat ≤ _
     rw [h]
     omega
 
