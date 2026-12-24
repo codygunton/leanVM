@@ -10,8 +10,11 @@ public meta import ProverAsm.Runtime.X64.Reserve
 27 instructions (26 in a copy whose `finish_grow` takes no alignment) that differ only in their
 labels, the `finish_grow` they call, and the element's layout they pass it: the new capacity is twice the old one, at least 4 (`ncapS`); `finish_grow`
 regrows the block; on success the `RawVecInner` takes the new capacity and block, on an error the
-run reaches `handle_error`, a stop. One proof serves every copy (`grow_one_gen`), from two walks
-of the copy that a copy's module checks:
+run reaches `handle_error`, a stop. One proof serves every copy (`grow_one_he`), from two walks
+of the copy that a copy's module checks. It shows that the run stops only at `handle_error`, and
+with an `AllocError` there when the new block passes `Layout::array`'s test (`Reserve.SpecOrHe`);
+`GrowOneSpecFor` follows (`grow_one_gen`, `grow_one_fg`), and `GrowOneSpecForAlloc` too
+(`RawVecAlloc.lean`). The walks:
 
 - the entry's walk reaches the call of `finish_grow`, returning to directive `n`, with the one leaf
   `callLeaf fgL a8 r9 n`: R8 the immediate `a8`, R9 the immediate `b` (`r9 = some b`) or the
@@ -34,7 +37,8 @@ namespace ProverAsm.Runtime.X64.GrowOne
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Runtime.X64.FinishGrow
 open ProverAsm.Runtime.X64.Reserve (OutR EntR frameR cut_regionsR not_entR RtAtR
-  bytesAt_prefix apart_of wordAt_at g0R inLim_frame inLim_outR load_wordAt wordAt_of_bytes)
+  bytesAt_prefix apart_of wordAt_at g0R inLim_frame inLim_outR load_wordAt wordAt_of_bytes
+  AtHandleError SpecOrHe)
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
 set_option Elab.async false
@@ -143,15 +147,15 @@ def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : Vec
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, with the error's
-alignment word (ghost 22) not `0` when the layout is valid (`AllocError`), or `0` and the pointer
-(ghost 22) the new block. -/
-def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
+/-- After `finish_grow`, called with the alignment `al`: the new capacity (ghost 20); the tag
+(ghost 21) is `1`, with the error's alignment word (ghost 22) not `0` when the layout is valid
+(`AllocError`), or `0` and the pointer (ghost 22) the new block. -/
+def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size al : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
       (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
-      size * (g 20).toNat + 8 ≤ 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
+      size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧
       σ1.live = (g 22, size * (g 20).toNat) :: (h.block size).foldl List.erase σ0.live))
@@ -384,13 +388,14 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
 
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
-theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl 8 rt Sf size σ))
+theorem entry_step {al : Nat} (hp : Placed code k)
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ)) (hfa : 0 < al ∧ al ≤ 8)
     (hbr : ∀ σ m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hpre : GrowOnePreFor size rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g' st')
+      ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size al h m0) g' st')
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (entry n) (fun _ d => d.df = false) (g0R m0)
@@ -569,8 +574,8 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
-      hal 3 (by decide) hnb,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2,
+      by have := hfa.1; omega, hq, hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -609,16 +614,18 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
         exact (stack_okG hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
-new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k)
+/-- **After `finish_grow`**: its error stops at `handle_error`, with RDI, the error's first word,
+not `0` (`AllocError`, not `CapacityOverflow`) when the new block of `max (2 · cap) 4` elements
+passes `Layout::array`'s test for the alignment `al`; else the `RawVecInner` takes the new capacity
+and block, and the function returns. -/
+theorem post_step {al : Nat} (hp : Placed code k)
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st) :
+    (hmin : minCap size = 4) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size al h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      AtHandleError (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63) st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : ((post n).envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post n) rfl hA.fixed
@@ -626,7 +633,18 @@ theorem post_step (hp : Placed code k)
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+    obtain ⟨-, hn, htag⟩ := hA.p
+    have hrdi : reg st'.data .rdi = g 22 := hm.regs .rdi (.var 22) rfl
+    refine .done _ (.inr ⟨hpc.1, fun hB => ?_⟩)
+    rcases htag with ⟨-, hq⟩ | ⟨h0, -⟩
+    · rw [hrdi]; exact hq (by rw [hn]; exact hB)
+    · have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
+          ((post n).envAt k g st.data) = true := hc.1
+      have hv : ((post n).envAt k g st.data).vars 21 = 0#64 := h0
+      exfalso
+      simp only [SBool.eval, Sym.eval, hv] at hc1
+      revert hc1
+      decide
   intro st' ⟨hm, hc, hpc⟩
   obtain ⟨hdf, hn, htag⟩ := hA.p
   have hn4 : 4 ≤ (g 20).toNat := by rw [hn]; omega
@@ -664,7 +682,7 @@ theorem post_step (hp : Placed code k)
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by rw [hmin]; exact hn,
     by show size * (g 20).toNat < 2 ^ 63; omega,
     Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
@@ -729,48 +747,75 @@ theorem post_step (hp : Placed code k)
         · exact hx.2.2 hb'
 
 
-/-- **Every copy of `RawVec<T>::grow_one` meets `GrowOneSpecFor`**, for elements of `size ≥ 2`
-bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contract `Pre` of the
-`finish_grow` it calls (`fgL`) with 48 bytes less of stack, and that the state at the call meets
-`Pre` (`hbr`). -/
-theorem grow_one_gen {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+/-- **Every copy of `RawVec<T>::grow_one` meets its contract, stopping only at `handle_error`**
+(`SpecOrHe`), for elements of `size ≥ 2` bytes aligned to a divisor of `8`: given its two walks
+(`hE`, `hP`), the contract `Pre` of the `finish_grow` it calls (`fgL`) with 48 bytes less of
+stack, for an alignment `al` from `1` to `8` (`hfa`), and that the state at the call meets `Pre`
+(`hbr`); its smallest nonzero capacity is `4` (`minCap`: elements of `2` to `1024` bytes), the
+growth `max (2 · cap) 4` the code computes. At `handle_error` RDI is not `0` (no
+`CapacityOverflow`) when the new block of `max (2 · cap) (minCap size)` elements passes
+`Layout::array`'s test for `al`. -/
+theorem grow_one_he {sym : Label} {al : Nat} (hp : Placed code k)
+    (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl 8 rt Sf size σ))
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ))
     (hbr : ∀ σ h m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
-    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) :
-    GrowOneSpecFor sym size align rt S := by
-  intro σ0 h m0 hpre
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hmin : minCap size = 4 := by decide +kernel)
+    (hfa : 0 < al ∧ al ≤ 8 := by decide) (σ0 : RtState) (h : VecHdr) :
+    SpecOrHe (Kraken.label! sym) (GrowOnePreFor size rt S σ0 h) (GrowOnePostFor size align rt S σ0 h)
+      fun _ ↦ max (2 * h.cap.toNat) (minCap size) * size + al ≤ 2 ^ 63 := by
+  intro m0 hpre
   rw [show Kraken.label! sym = Host.addrOf k from hp.label (j := 0) hsym]
-  exact Eventually.bind (entry_step hp hE hfg (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
-    post_step hp hP hpre (by omega) hsz hdvd hA
+  refine Eventually.bind (entry_step hp hE hfg hfa (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
+    (post_step hp hP hpre (by omega) hsz hdvd hmin hA).mono fun _ h' => h'.imp_right fun he =>
+      ⟨he.1, fun hB => he.2 (by rw [hmin, Nat.mul_comm (max _ _) size] at hB; exact hB)⟩
 
-/-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
-lane A's contract of the `finish_grow` it calls: the alignment `8`, or a smaller divisor of `8`
-for elements whose size is a multiple of `4` (`FinishGrow.AlignOk`). -/
-theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+/-- **Every copy of `RawVec<T>::grow_one` meets `GrowOneSpecFor`**: `grow_one_he`. -/
+theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
+    (hsym : code[0]? = some (.label sym))
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
+    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ))
+    (hbr : ∀ σ h m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
+      (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hmin : minCap size = 4 := by decide +kernel)
+    (hfa : 0 < al ∧ al ≤ 8 := by decide) :
+    GrowOneSpecFor sym size align rt S := fun σ0 h =>
+  (grow_one_he hp hsym hE hP hfg hbr hS hsz hdvd hmin hfa σ0 h).toStop
+
+/-- **A copy that passes the alignment in R8 and the size in R9 meets its contract, stopping only
+at `handle_error`** (`grow_one_he`), given lane A's contract of the `finish_grow` it calls, for an
+alignment that divides `8`. -/
+theorem grow_one_fg_he {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)
-    (hdvd : align ∣ 8) (h0 : 0 < align) (h4 : align = 8 ∨ 4 ∣ size) :
-    GrowOneSpecFor sym size align rt S := by
-  refine grow_one_gen (Pre := fun σ => FgPre rt Sf size σ) hp hsym hE hP hfg ?_ hS hsz hdvd
-  intro σ h m hc h8 h9
+    (hdvd : align ∣ 8) (h0 : 0 < align) (hmin : minCap size = 4 := by decide +kernel)
+    (σ0 : RtState) (h : VecHdr) :
+    SpecOrHe (Kraken.label! sym) (GrowOnePreFor size rt S σ0 h) (GrowOnePostFor size align rt S σ0 h)
+      fun _ ↦ max (2 * h.cap.toNat) (minCap size) * size + align ≤ 2 ^ 63 := by
   have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
+  refine grow_one_he (Pre := fun σ m => FgPre rt Sf size σ m ∧ (reg m .r8).toNat = align) hp hsym
+    hE hP (fun σ m ⟨hm, hr⟩ => (hfg σ m hm).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, hr ▸ h3⟩) ?_ hS
+    hsz hdvd hmin ⟨h0, ha8⟩ σ0 h
+  intro σ h m hc h8 h9
   have hr8 : (reg m .r8).toNat = align := by
     rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   have hr9 : (reg m .r9).toNat = size := by
     rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64
-  refine ⟨hc.1, hc.2.1, ⟨by omega, by omega, ?_⟩, hr9, hc.2.2.2⟩
-  rw [hr8]
-  rcases h4 with h4 | h4
-  · exact .inl h4
-  · refine .inr ?_
-    unfold nbOf
-    rw [hc.2.2.1]
-    have h2 : 2 ∣ max (2 * h.cap.toNat) 4 := by omega
-    exact Nat.mul_dvd_mul h4 h2
+  exact ⟨⟨hc.1, hc.2.1, ⟨by omega, by omega⟩, hr9, hc.2.2.2⟩, hr8⟩
+
+/-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**:
+`grow_one_fg_he`. -/
+theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
+    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+    (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)
+    (hdvd : align ∣ 8) (h0 : 0 < align) (hmin : minCap size = 4 := by decide +kernel) :
+    GrowOneSpecFor sym size align rt S := fun σ0 h =>
+  (grow_one_fg_he hp hsym hE hP hfg hS hsz hsz64 hdvd h0 hmin σ0 h).toStop
 
 end
 

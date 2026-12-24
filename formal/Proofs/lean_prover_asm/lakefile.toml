@@ -68,6 +68,7 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
@@ -87,6 +88,7 @@ defaultTargets = [
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirPcsOpen",
   "ProverAsmWhirRecDrain",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
@@ -495,7 +497,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.DrainAlloc", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleHeader", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -758,6 +760,12 @@ name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
 
+# The drop glue of package B-F (`ProverX64V3Clmul/DropGlue`).
+[[lean_lib]]
+name = "ProverX64V3ClmulDropGlue"
+roots = []
+globs = ["ProverX64V3Clmul.DropGlue.+"]
+
 [[lean_lib]]
 name = "ProverAsmContractWhir"
 roots = []
@@ -809,3 +817,9 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# `lean_vm_core::pcs::open`'s machine code against `PcsOpenSpec` (`ProverAsm/Whir/X64/PcsOpen*`).
+[[lean_lib]]
+name = "ProverAsmWhirPcsOpen"
+roots = []
+globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
