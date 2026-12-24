@@ -89,6 +89,7 @@ end
 
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.RawVec
+open ProverAsm.Statement (SpecOrAlloc AtAllocFailure allocFailureEntries)
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive stackRegion)
 
 /-- `layout_of`'s closure `bytecode_block`. -/
@@ -163,7 +164,7 @@ theorem hole_leaf {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64
   HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
     have hs : sizeAt c.toCut q.1 = sz := sizeAt_of (g := g) hb
     have hf := of_decide_eq_true (List.all_eq_true.mp hfit q hq)
-    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (n := sz) (by omega) (by omega)
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hA.wf.mapped _ _ _ hb i hi
 
 /-- After `malloc` (each cut's fact also keeps the hole since the entry): the runtime at some `σ1`, and RAX (ghost 19) null with the live blocks as they
@@ -835,6 +836,8 @@ theorem blk_step (hp : Placed code k) (hres : ReserveSpecForAlloc coreReserveSym
       exact hpre.1.2.2.2.2.2 l hl i hi (frame_scr hpre hS64 (by omega) (by omega))
   have hPreA : ReservePreForAlloc 32 8 true rt Sr σ1 ⟨BitVec.ofNat 64 3, g 19⟩ st1.data := by
     refine ⟨hPre, ?_⟩
+    show max ((reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat)
+      (max (2 * (BitVec.ofNat 64 3).toNat) (minCap 32)) * 32 + 8 ≤ 2 ^ 63
     rw [hrsi, hrdx]
     decide +kernel
   refine Eventually.mono (At2.callS hA hm hpc (hres σ1 ⟨BitVec.ofNat 64 3, g 19⟩) hPreA rfl
@@ -1159,7 +1162,7 @@ theorem post2_exit (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
   have hco := coords_of hm hb3 (by decide +kernel)
   refine ⟨e1, e2, σ2, (g 20).toNat, g 21, ⟨e3, hrt'.1, hrt'.2.1.1, ?_,
     fun a h => (hrt.2.2 a h).imp_right .inl, hrt'.2.1.2⟩, ?_, ?_, w0, w8, w16, h16, ?_, h0, h8,
-    hlb ▸ w24, w32, k0, k8, k32, hcnt', hco,
+    hlb ▸ w24, w32, ⟨k0, k8, k32, hcnt', hco⟩,
     hh.trans (hole_leaf hA hm (lim := [(0, 0, 64), (1, 0, 40), (3, 0, 512)]) (by decide +kernel)
       (by decide +kernel))⟩
   · -- the frame: the scratch stack, the `Block`, the runtime's memory or what was not data memory
