@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Coll.SortMove
 public import ProverAsm.Bus.X64.Sort.Kit
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
+import ProverAsm.Runtime.AllocFailure
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Coll.SortCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
