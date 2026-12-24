@@ -418,6 +418,59 @@ theorem fullIdx_le {d : DataMem} {ctrl mask i : Nat} (hi : i ∈ Repr.fullIdx d 
   have := List.mem_range.mp (List.mem_filter.mp hi).1
   omega
 
+/-- The blocks of a nonempty hint map: its full buckets', then the table's. -/
+theorem hintsBlocks_ne {d : DataMem} {ctrl mask items : Nat} (hm : mask ≠ 0) :
+    Repr.hintsBlocks d ctrl mask items = ((Repr.fullIdx d ctrl mask).take items).flatMap
+      (fun i ↦ Repr.bucketBlocks d (Repr.bucketAt ctrl i)) ++
+      [(BitVec.ofNat 64 ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 33 * (mask + 1) + 16)] := by
+  unfold Repr.hintsBlocks
+  simp only [hm, ↓reduceIte]
+
+/-- The full buckets in memory that agrees on the control bytes. -/
+theorem fullIdx_frame {d d' : DataMem} {ctrl mask : Nat}
+    (hc : AgreeAt d d' (BitVec.ofNat 64 ctrl) (mask + 1)) :
+    Repr.fullIdx d' ctrl mask = Repr.fullIdx d ctrl mask := by
+  unfold Repr.fullIdx
+  refine List.filter_congr fun i hi ↦ ?_
+  rw [hc.byteAt (List.mem_range.mp hi)]
+
+/-- A bucket's buffer, in memory that agrees on the bucket's blocks. -/
+theorem bucketBuf_agree {d d' : DataMem} {b : BitVec 64}
+    (hbl : ∀ x ∈ Repr.bucketBlocks d b, AgreeAt d d' x.1 x.2) (hc : u64At d b 8 ≠ 0) :
+    AgreeAt d d' (BitVec.ofNat 64 (u64At d b 16)) (40 * u64At d b 8) :=
+  hbl (BitVec.ofNat 64 (u64At d b 16), 40 * u64At d b 8) (by
+    unfold Repr.bucketBlocks
+    exact List.mem_append_right _ (ProverAsm.Model.End.vecBlock_mem hc))
+
+/-- **A full bucket's entry in other memory** (its key and its `Vec<RHint>`), the memories
+agreeing on its 32 bytes and its blocks. -/
+theorem bucketEntry_frame {d d' : DataMem} {b : BitVec 64} {k : Nat} {xs : List RHint}
+    (hb : AgreeAt d d' b 32) (hbl : ∀ x ∈ Repr.bucketBlocks d b, AgreeAt d d' x.1 x.2)
+    (h : Mapped d b 32 ∧ u32At d b 0 = k ∧ Repr.VecIn d b 8 40 8 (Repr.RHintAt d) xs) :
+    Mapped d' b 32 ∧ u32At d' b 0 = k ∧ Repr.VecIn d' b 8 40 8 (Repr.RHintAt d') xs := by
+  obtain ⟨hm32, hkey, hv⟩ := h
+  refine ⟨hb.mapped hm32, (hb.u32 (o := 0) (by omega)).trans hkey, ?_⟩
+  have hlen : u64At d b (8 + 16) = xs.length := hv.2.1
+  rw [show (8 : Nat) + 16 = 24 from rfl] at hlen
+  refine VecIn.frame hv (hb.shift (by omega)) (bucketBuf_agree hbl) fun j hj hae hr ↦
+    RHintAt.frame hae (fun x hx ↦ ?_) hr
+  rw [rhintBlocks_bridge] at hx
+  have hj' : j < u64At d b 24 := by omega
+  exact hbl x (by
+    unfold Repr.bucketBlocks
+    exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj', hx⟩))
+
+/-- **A full bucket's blocks in other memory**, the memories agreeing on its 32 bytes and its
+blocks. -/
+theorem bucketBlocks_frame {d d' : DataMem} {b : BitVec 64} {xs : List RHint}
+    (hb : AgreeAt d d' b 32) (hbl : ∀ x ∈ Repr.bucketBlocks d b, AgreeAt d d' x.1 x.2)
+    (hv : Repr.VecIn d b 8 40 8 (Repr.RHintAt d) xs) :
+    Repr.bucketBlocks d' b = Repr.bucketBlocks d b := by
+  have hlen : u64At d b (8 + 16) = xs.length := hv.2.1
+  have hcap : xs.length ≤ u64At d b 8 := hv.2.2.1
+  rw [show (8 : Nat) + 16 = 24 from rfl] at hlen
+  exact bucketBlocksR_congr hb (by omega) (bucketBuf_agree hbl)
+
 /-- **The hint map's entries and blocks in other memory** (`HintsAt`, `Repr.hintsBlocks`), the
 memories agreeing on its blocks. -/
 theorem HintsAt.frame {d d' : DataMem} {ctrl mask items : Nat} {hints : List (Nat × List RHint)}
@@ -430,78 +483,46 @@ theorem HintsAt.frame {d d' : DataMem} {ctrl mask items : Nat} {hints : List (Na
     unfold Repr.hintsBlocks
     simp only [hm, ↓reduceIte]
   obtain ⟨hmap, hcnt, hlen, hel⟩ := h.2 hm
-  set F := Repr.fullIdx d ctrl mask with hFdef
-  have hBl : Repr.hintsBlocks d ctrl mask items = (F.take items).flatMap
-      (fun i ↦ Repr.bucketBlocks d (Repr.bucketAt ctrl i)) ++
-      [(BitVec.ofNat 64 ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 33 * (mask + 1) + 16)] := by
-    unfold Repr.hintsBlocks
-    simp only [hm, ↓reduceIte]
+  have hFt : (Repr.fullIdx d ctrl mask).take items = Repr.fullIdx d ctrl mask :=
+    List.take_of_length_le (by omega)
+  have hBl := hintsBlocks_ne (d := d) (ctrl := ctrl) (items := items) hm
+  rw [hFt] at hBl
+  -- The table's block: the buckets and the control bytes.
   have hT : AgreeAt d d' (BitVec.ofNat 64 ctrl - BitVec.ofNat 64 (32 * (mask + 1)))
-      (33 * (mask + 1) + 16) := fun j hj ↦ hag _ (by rw [hBl]; exact List.mem_append_right _ List.mem_cons_self) j hj
-  have hctl : ∀ i ≤ mask, d'.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 i) =
-      d.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 i) := fun i hi ↦ by
+      (33 * (mask + 1) + 16) :=
+    hag (BitVec.ofNat 64 ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 33 * (mask + 1) + 16) (by
+      rw [hBl]
+      exact List.mem_append_right _ List.mem_cons_self)
+  have hctl : AgreeAt d d' (BitVec.ofNat 64 ctrl) (mask + 1) := fun i hi ↦ by
     rw [ctrl_addr _ mask i]
     exact hT _ (by omega)
-  have hfull : Repr.fullIdx d' ctrl mask = F := by
-    unfold Repr.fullIdx
-    refine List.filter_congr fun i hi ↦ ?_
-    have := List.mem_range.mp hi
-    unfold DecodeOp.byteAt
-    rw [hctl i (by omega)]
-  have hFt : F.take items = F := List.take_of_length_le (by omega)
-  have hmemF : ∀ t < hints.length, F.getD t 0 ∈ F := fun t ht ↦ by
-    rw [List.getD_eq_getElem _ 0 (by omega)]
-    exact List.getElem_mem _
-  have hbk : ∀ i ≤ mask, AgreeAt d d' (Repr.bucketAt ctrl i) 32 := fun i hi ↦ by
+  have hfull := fullIdx_frame hctl
+  have hbk : ∀ i ∈ Repr.fullIdx d ctrl mask, AgreeAt d d' (Repr.bucketAt ctrl i) 32 := fun i hi ↦ by
+    have hi' := fullIdx_le hi
     unfold Repr.bucketAt
-    rw [bucket_addr _ hi]
+    rw [bucket_addr _ hi']
     exact hT.shift (by
       have := Nat.mul_le_mul_left 32 (show i + 1 ≤ mask + 1 by omega)
       omega)
-  have hsub : ∀ i ∈ F, ∀ b ∈ Repr.bucketBlocks d (Repr.bucketAt ctrl i), AgreeAt d d' b.1 b.2 :=
-    fun i hi b hb ↦ hag b (by rw [hBl, hFt]; exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, hi, hb⟩))
-  have hbuf : ∀ i ∈ F, u64At d (Repr.bucketAt ctrl i) 8 ≠ 0 →
-      AgreeAt d d' (BitVec.ofNat 64 (u64At d (Repr.bucketAt ctrl i) 16)) (40 * u64At d (Repr.bucketAt ctrl i) 8) :=
-    fun i hi hc ↦ hsub i hi _ (by
-      unfold Repr.bucketBlocks
-      exact List.mem_append_right _ (ProverAsm.Model.End.vecBlock_mem hc))
-  -- Each full bucket's `Vec<RHint>`, no longer than its capacity.
-  have hcap : ∀ t < hints.length, u64At d (Repr.bucketAt ctrl (F.getD t 0)) 24 ≤
-      u64At d (Repr.bucketAt ctrl (F.getD t 0)) 8 := fun t ht ↦ by
-    obtain ⟨-, -, -, hvl, hvb⟩ := hel t ht
-    have := hvb.1
-    rw [show (24 : Nat) = 8 + 16 from rfl, hvl]
-    exact this
-  refine ⟨⟨fun h' ↦ absurd h' hm, fun _ ↦ ⟨fun i hi ↦ ?_, by rw [hfull]; exact hcnt, hlen,
+  have hsub : ∀ i ∈ Repr.fullIdx d ctrl mask, ∀ x ∈ Repr.bucketBlocks d (Repr.bucketAt ctrl i),
+      AgreeAt d d' x.1 x.2 := fun i hi x hx ↦
+    hag x (by rw [hBl]; exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, hi, hx⟩))
+  have hmemF : ∀ t < hints.length, (Repr.fullIdx d ctrl mask).getD t 0 ∈ Repr.fullIdx d ctrl mask :=
+    fun t ht ↦ by
+      rw [List.getD_eq_getElem _ 0 (by omega)]
+      exact List.getElem_mem _
+  refine ⟨⟨fun h' ↦ absurd h' hm, fun _ ↦ ⟨hctl.mapped hmap, by rw [hfull]; exact hcnt, hlen,
     fun t ht ↦ ?_⟩⟩, ?_⟩
-  · rw [hctl i (by omega)]; exact hmap i hi
-  · obtain ⟨hm32, hkey, hv⟩ := hel t ht
-    have hb := hbk _ (fullIdx_le (hmemF t ht))
-    rw [hfull]
-    refine ⟨hb.mapped hm32, (hb.u32 (o := 0) (by omega)).trans hkey, ?_⟩
-    refine VecIn.frame hv (hb.shift (by omega)) (hbuf _ (hmemF t ht)) fun j hj hae hr ↦
-      RHintAt.frame hae (fun b hb' ↦ ?_) hr
-    rw [rhintBlocks_bridge] at hb'
-    have hj' : j < u64At d (Repr.bucketAt ctrl (F.getD t 0)) 24 := by
-      have : u64At d (Repr.bucketAt ctrl (F.getD t 0)) (8 + 16) = (hints[t]).2.length := hv.2.1
-      rw [show (8 : Nat) + 16 = 24 from rfl] at this
-      omega
-    exact hsub _ (hmemF t ht) b (by
-      unfold Repr.bucketBlocks
-      exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj', hb'⟩))
-  · have hB' : Repr.hintsBlocks d' ctrl mask items = (F.take items).flatMap
-        (fun i ↦ Repr.bucketBlocks d' (Repr.bucketAt ctrl i)) ++
-        [(BitVec.ofNat 64 ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 33 * (mask + 1) + 16)] := by
-      unfold Repr.hintsBlocks
-      simp only [hm, ↓reduceIte, hfull]
-    rw [hB', hBl, hFt]
-    congr 1
-    refine flatMap_congr' fun i hi ↦ ?_
+  · rw [hfull]
+    exact bucketEntry_frame (hbk _ (hmemF t ht)) (hsub _ (hmemF t ht)) (hel t ht)
+  · rw [hintsBlocks_ne hm, hintsBlocks_ne hm, hfull, hFt]
+    refine congrArg (· ++ _) (flatMap_congr' fun i hi ↦ ?_)
     obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hi
     have ht' : t < hints.length := by omega
-    have hD : F[t] = F.getD t 0 := (List.getD_eq_getElem _ 0 ht).symm
+    have hD : (Repr.fullIdx d ctrl mask)[t] = (Repr.fullIdx d ctrl mask).getD t 0 :=
+      (List.getD_eq_getElem _ 0 ht).symm
     rw [hD]
-    exact bucketBlocksR_congr (hbk _ (fullIdx_le (hmemF t ht'))) (hcap t ht') (hbuf _ (hmemF t ht'))
+    exact bucketBlocks_frame (hbk _ (hmemF t ht')) (hsub _ (hmemF t ht')) (hel t ht').2.2
 
 /-- **A compiled program's instructions, hint map and blocks in other memory** (`CompiledAt`,
 `compiledBlocks`), the memories agreeing on its blocks. -/
@@ -528,7 +549,8 @@ theorem bytecodeR_congr {d d' : DataMem} {cap ptr len : Nat} (hsh : Repr.BlocksS
       Repr.arrayBlocks 32 (u64At d0 o 8) (u64At d0 o 16) (fun e ↦ vecBlock 2 (u64At d0 e 8) (u64At d0 e 16)) ++
         vecBlock 32 (u64At d0 o 0) (u64At d0 o 8)) ++ vecBlock 24 cap ptr := fun _ ↦ rfl
   have hout : cap ≠ 0 → AgreeAt d d' (BitVec.ofNat 64 ptr) (24 * cap) := fun hc ↦
-    hag _ (by rw [hdef]; exact List.mem_append_right _ (ProverAsm.Model.End.vecBlock_mem hc))
+    hag (BitVec.ofNat 64 ptr, 24 * cap)
+      (by rw [hdef]; exact List.mem_append_right _ (ProverAsm.Model.End.vecBlock_mem hc))
   rw [hdef, hdef]
   refine congrArg (· ++ _) (arrayBlocksR_congr fun j hj ↦ ?_)
   have hj' : j < len := hj
@@ -538,7 +560,8 @@ theorem bytecodeR_congr {d d' : DataMem} {cap ptr len : Nat} (hsh : Repr.BlocksS
   refine congrArg (· ++ _) (arrayBlocksR_congr fun i hi ↦ ?_)
   have hi' : i < u64At d (Repr.elemAddr ptr 24 j) 0 := Nat.lt_of_lt_of_le hi hil
   have hinner : AgreeAt d d' (BitVec.ofNat 64 (u64At d (Repr.elemAddr ptr 24 j) 8))
-      (32 * u64At d (Repr.elemAddr ptr 24 j) 0) := hag _ (by
+      (32 * u64At d (Repr.elemAddr ptr 24 j) 0) :=
+    hag (BitVec.ofNat 64 (u64At d (Repr.elemAddr ptr 24 j) 8), 32 * u64At d (Repr.elemAddr ptr 24 j) 0) (by
     rw [hdef]
     exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj',
       List.mem_append_right _ (ProverAsm.Model.End.vecBlock_mem (by omega))⟩))
@@ -548,6 +571,14 @@ theorem bytecodeR_congr {d d' : DataMem} {cap ptr len : Nat} (hsh : Repr.BlocksS
 end
 
 /-! ## `Program::new`'s precondition at its call -/
+
+/-- The read-only tables `Program::new`'s callees read are nonempty. -/
+theorem rodata_pos : ((Bus.clmulRodata ++ Keccak.keccakFTables).all fun t ↦ decide (0 < t.2.length)) = true := by
+  decide +kernel
+
+/-- `Program::new`'s jump tables are nonempty. -/
+theorem jumpTables_pos : (ProgramNew.jumpTables.all fun t ↦ decide (0 < 4 * t.2.length)) = true := by
+  decide +kernel
 
 section
 variable [Host] {c : SC}
@@ -575,10 +606,11 @@ theorem static_offStack (h : SHyp c) {m : MachineData} (hrsp : rspOf m = c.base)
   have hlo : (rspOf m - BitVec.ofNat 64 c.S).toNat = c.base.toNat - c.S := by
     rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]
     omega
-  refine ⟨hnw, apart_symm (apart_of_bytes (by (try unfold NoWrap); omega) hnw (by omega) hpos
+  have hl := low_toNat h
+  refine ⟨hnw, apart_symm (apart_of_bytes (by unfold NoWrap; omega) hnw (by omega) hpos
     fun i hi hin ↦ ?_)⟩
   refine (static_byte h hr hi).2.2.1 ((stack_scratch h).mp ?_)
-  rw [inRange_iff (by (try unfold NoWrap); omega), hlo] at hin
+  rw [inRange_iff (by omega), hlo] at hin
   rw [inRange_iff (by omega), BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
@@ -599,9 +631,12 @@ theorem inFrame_of (h : SHyp c) {o n : Nat} (hon : o + n ≤ fsz + 8) {p : BitVe
     (hp : InRange (c.base + BitVec.ofNat 64 o) n p) : InRange c.base (fsz + 8) p := by
   have := h.rsp
   have hbt := SC.base_toNat h
-  rw [inRange_iff (by (try unfold NoWrap); rw [toNat_add_ofNat _ _ (by omega)]; omega),
-    toNat_add_ofNat _ _ (by omega)] at hp
-  rw [inRange_iff (by (try unfold NoWrap); omega)]
+  have hlt := (c.base + BitVec.ofNat 64 o).isLt
+  rcases Nat.eq_zero_or_pos n with rfl | hn0
+  · rw [inRange_iff (by omega)] at hp
+    omega
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hp
+  rw [inRange_iff (by omega)]
   omega
 
 /-- A byte of the frame is not fresh. -/
@@ -609,7 +644,7 @@ theorem frame_not_fresh (h : SHyp c) {p : BitVec 64} (hp : InRange c.base (fsz +
     ¬ c.rc.Fresh p := by
   have := h.rsp
   have hbt := SC.base_toNat h
-  obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (by (try unfold NoWrap); omega) hp
+  obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (by unfold NoWrap; omega) hp
   exact (held_frame h hi).not_fresh
 
 /-- A live block of fresh bytes is apart from `n` bytes none of which is fresh. -/
@@ -640,9 +675,9 @@ theorem stackOffLive_call (h : SHyp c)
     rw [← low_eq h, hl] at this
     rw [hl]
     omega
-  · exact fresh_apart hn hb hf (by (try unfold NoWrap); omega) (by omega) fun i hi ↦
+  · exact fresh_apart hn hb hf (by unfold NoWrap; omega) (by omega) fun i hi ↦
       stack_not_fresh h (inRange_mono (by
-        rw [inRange_iff (by (try unfold NoWrap); omega), toNat_add_ofNat _ _ (by omega), hl]
+        rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hl]
         omega) (Nat.le_refl _))
 
 /-- A list of distinct live blocks is pairwise apart. -/
@@ -702,11 +737,9 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
     rintro ts (rfl | rfl) r hr
     · exact hstatic r (List.mem_append_left _ (List.mem_append_right _ hr))
     · exact hstatic r (List.mem_append_right _ hr)
-  have hpos0 : ((Bus.clmulRodata ++ Keccak.keccakFTables).all fun t ↦ decide (0 < t.2.length)) = true := by
-    decide +kernel
   have hpos : ∀ ts, (ts = Bus.clmulRodata ∨ ts = Keccak.keccakFTables) → ∀ t ∈ ts, 0 < t.2.length := by
     rintro ts hts t ht
-    refine of_decide_eq_true (List.all_eq_true.mp hpos0 t ?_)
+    refine of_decide_eq_true (List.all_eq_true.mp rodata_pos t ?_)
     rcases hts with rfl | rfl
     · exact List.mem_append_left _ ht
     · exact List.mem_append_right _ ht
@@ -733,15 +766,18 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
       obtain ⟨hm, hnw, -⟩ := hn.2.1.2.2 q hl
       exact ⟨hm, hnw, fun i hi ↦ ⟨hn.2.1.1 q hl i hi, fun hs ↦ scratchRet_not_fresh h hrsp hs (hfr i hi)⟩⟩
   · -- `Disjoint`.
-    have hnwF : ∀ o n, o + n ≤ fsz + 8 → NoWrap (c.base + BitVec.ofNat 64 o) n := fun o n hon ↦ by
-      (try unfold NoWrap); rw [toNat_add_ofNat _ _ (by omega)]; omega
+    have hnwF : ∀ o n, 0 < n → o + n ≤ fsz + 8 → NoWrap (c.base + BitVec.ofNat 64 o) n :=
+      fun o n hn0 hon ↦ by
+        unfold NoWrap
+        rw [toNat_add_ofNat _ _ (by omega)]
+        omega
     refine ⟨fun r hr ↦ ?_, List.pairwise_append.mpr ⟨?_, live_pairwise hn hcbl.1 fun b hb ↦ (hcbl.2 b hb).1,
       fun a ha b hb ↦ ?_⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
       · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
         rcases hr with rfl | rfl
-        · exact hnwF 616 216 (by omega)
-        · exact hnwF 488 128 (by omega)
+        · exact hnwF 616 216 (by omega) (by omega)
+        · exact hnwF 488 128 (by omega) (by omega)
       · exact (hn.2.1.2.2 r (hcbl.2 r hr).1).2.1
     · refine List.pairwise_pair.mpr ?_
       unfold Apart
@@ -751,7 +787,7 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
       have hpos' := (hcbl.2 b hb).2.2.2
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
       have hsym : ∀ o n, 0 < n → o + n ≤ fsz + 8 → Apart (c.base + BitVec.ofNat 64 o) n b.1 b.2 :=
-        fun o n hn0 hon ↦ apart_symm (fresh_apart hn (hcbl.2 b hb).1 hfr (hnwF o n hon) hn0
+        fun o n hn0 hon ↦ apart_symm (fresh_apart hn (hcbl.2 b hb).1 hfr (hnwF o n hn0 hon) hn0
           fun i hi ↦ by
             rw [ProverAsm.Model.End.Repr.addr_add]
             exact (held_frame h (by omega)).not_fresh)
@@ -763,14 +799,15 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
       hstatic _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
         (List.mem_cons_of_mem _ List.mem_cons_self))))
     refine ⟨⟨fun i hi ↦ hnown _ hTr i hi, GPowTablesMem.mono hcont.1.2 fun b hb ↦ hlf.1 b hb⟩,
-      static_offStack h hrsp hTr (by decide), hTnw.2, fun p ⟨r, hr, hin⟩ ↦ ?_, fun b hb ↦ ?_,
-      hcont.2.1, static_offStack h hrsp hvt (by decide)⟩
+      static_offStack h hrsp hTr (by show 0 < 56; decide), hTnw.2, fun p ⟨r, hr, hin⟩ ↦ ?_,
+      fun b hb ↦ ?_, hcont.2.1, static_offStack h hrsp hvt (by show 0 < 8; decide)⟩
     · simp only [List.mem_singleton] at hr
       subst hr
       exact static_not_objs h hTr hobj p hin
     · rcases hlf.2 b hb with hb0 | hfr
       · exact hC b hb0
-      · exact fresh_apart hn hb hfr hTnw.1 (by decide) fun i hi ↦ (static_byte h hTr hi).2.1
+      · exact fresh_apart hn hb hfr hTnw.1 (by show 0 < 56; decide) fun i hi ↦
+          (static_byte h hTr hi).2.1
   · -- `ConstsOk`.
     intro ts hts
     have hts' : ts = Bus.clmulRodata ∨ ts = Keccak.keccakFTables := by
@@ -795,9 +832,7 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
     have hrj : (((Kraken.label! t.1).toBitVec, 4 * t.2.length) : BitVec 64 × Nat) ∈ staticsIn c.m0.dmem :=
       hro _ (List.mem_append_left _ (List.mem_append_right _
         (List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ht)))
-    have hjpos0 : (ProgramNew.jumpTables.all fun t ↦ decide (0 < 4 * t.2.length)) = true := by
-      decide +kernel
-    have hjpos : 0 < 4 * t.2.length := of_decide_eq_true (List.all_eq_true.mp hjpos0 t ht)
+    have hjpos : 0 < 4 * t.2.length := of_decide_eq_true (List.all_eq_true.mp jumpTables_pos t ht)
     obtain ⟨-, -, hent⟩ := hcont.2.2.2.2.2.2.2.2.1 t ht
     refine ⟨static_offStack h hrsp hrj hjpos, hstat _ hrj, fun p ⟨r, hr, hin⟩ hin' ↦ ?_,
       fun i hi ↦ hnown _ hrj i hi, hent⟩
@@ -905,8 +940,11 @@ theorem inLim_frame (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Na
     InLim (A.env g d ret) [(0, lo, hi)] p := by
   have := h.rsp
   have hbt := SC.base_toNat h
-  rw [inRange_iff (by (try unfold NoWrap); rw [toNat_add_ofNat _ _ (by omega)]; omega),
-    toNat_add_ofNat _ _ (by omega)] at hp
+  have hlt := (c.base + BitVec.ofNat 64 o).isLt
+  rcases Nat.eq_zero_or_pos n with rfl | hn0
+  · rw [inRange_iff (by omega)] at hp
+    omega
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hp
   exact ⟨(0, lo, hi), List.mem_singleton_self _, c.base, fsz + 8,
     base0 (rs_get hrs (by decide)) hfx d ret, by simp only; omega, by simp only; omega⟩
 
@@ -1018,7 +1056,7 @@ theorem programAt_new {d0 d : DataMem} {cbs bs : List UInt8} {prog : List Op}
   rw [compiledBlocks_take (d := X) htake, compiledBlocks_take (d := Repr.restrict d0 cbl) htake, ← hcb] at hcbX
   have hpb : Repr.progBlocks bs X = cbl ++ nbl := by
     unfold Repr.progBlocks
-    rw [hcbX, ← hnbl]
+    rw [compiledBlocks_take htake, hcbX, ← hnbl]
   have hw : ∀ o n, o + n ≤ 124 → Repr.bsWord bs o n = Repr.bsWord cbs o n := fun o n h ↦ bsWord_take htake h
   obtain ⟨-, -, h24, h40, h48, -, -⟩ := hca
   have e24 : Repr.bsWord bs 24 8 = 0 := (hw 24 8 (by omega)).trans h24
@@ -1463,7 +1501,10 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       obtain ⟨k, hk, he⟩ := ProverX64V3Clmul.Shim.inRange_exists (hn1.2.1.2.2 b' hbl'.1).2.1 hx
       exact live_apart hn1.2.1 hbw.1 hbl'.1 hne hj hk he
   have hspec := C.programNew σ cbs prog hs cbl
-  refine (At2.callS (Stp := AtStop) hA hm hpc hspec hpre (B := h694) rfl (σ := []) (res := [])
+  refine (At2.callS (Stp := AtStop) hA hm hpc
+    (Pc := ProgramNew.ProgramNewPre c.rt c.S σ cbs prog hs cbl)
+    (Qc := fun m m' ↦ ProgramNew.ProgramNewPost c.rt c.S σ cbs prog cbl m m' ∧ HoleKept m m')
+    hspec hpre (B := h694) rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 488, 832)]) (cp := [])
     (Rc := Rc c σ (fun a ↦ InRange ProgramNew.tablesRegion.1 56 a ∨ InRegions cbl a) s1.data)
     (by decide +kernel) fun s2 hq ↦ ?_).bind fun s2 h2 ↦
@@ -1495,7 +1536,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       (fun r _ _ h6 hr ↦ absurd (regions_lt hr) (by show ¬ r < 6; omega)) (B := h694) (g' := g) (p := 6)
     have hwk : ∀ b ∈ wbl, ∀ i < b.2, s2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
         s.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb' i hi ↦ by
-      rw [hkeepW hrp.1 (fun a ha ↦ (hW a ha).elim (fun hf ↦ .inl (hWF a hf)) id) b hb' i hi,
+      rw [hkeepW hrp.1 (fun a ha ↦ (hW a ha).elim (fun hf ↦ .inl (hWF a hf)) .inr) b hb' i hi,
         hsameB b (List.mem_append_right _ hb') i hi]
     obtain ⟨hwv2, hWB2⟩ := WitVec.frame hwv fun b hb' i hi ↦ hwk b hb' i hi
     refine ⟨hce, rtNow_post hrp.1 hn1.2.2.2 hk1 fun a ho _ hno hm ↦ ?_, hk1.trans hrp.1.1.2,
@@ -1518,14 +1559,14 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
     decide +kernel
   have hdirty : ∀ a, InLim (hPN.envAt c.k g s.data) (hPN.dirty ++ [(0, 0, 8)] ++ [(0, 488, 832)]) a ∨ False →
       InLim (h694.envAt c.k g s2.data) h694.dirty a ∨ False ∨ c.Out a ∨ Unm c.m0 a := fun a h' ↦
-    .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcv (h'.elim id False.elim))
+    .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ s2.data) hcv (h'.elim id False.elim))
   rw [hgC]
   have hwnd : wbl.Nodup := ht1.1.sublist (List.sublist_append_right _ _)
   have hwnc : ∀ b ∈ wbl, b ∉ cbl := fun b hb' hc ↦ List.disjoint_of_nodup_append ht1.1 hc hb'
   cases hpe : ProgramNew.programNewE prog with
   | error e =>
     rw [hpe] at hcase
-    obtain ⟨hrp, hniche, -, hkeep, -⟩ := hcase
+    obtain ⟨hrp, hniche, -, -, hkeep, -⟩ := hcase
     obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp fun a ha ↦ by
       rcases ha with (hf | hf | ht) | hc
       · exact .inl (.inl hf)
@@ -1671,7 +1712,7 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
         (fun b hb' ↦ hb') List.nodup_nil (fun b hb' ↦ absurd hb' List.not_mem_nil)
         (fun σ ↦ C.witnessVecDrop σ _)
         (fun σ hn ht hpre hdf hk hrsp hsame ↦ witDropAt_pc h (o := 24) rfl (by omega) (by omega) hrs hA
-          (fun b hb' ↦ hb') ht.1 hwok (by rw [← hwbl.symm ▸ rfl, hwbl, wBlocks_free])
+          (fun b hb' ↦ hb') ht.1 hwok (by rw [hwbl]; exact wBlocks_free _ _)
           (fun r hr ↦ by rw [hwbl]; exact wBlocks_reads hwok r hr) (by decide +kernel)
           (fun i h1 h2 ↦ frame_not_in1 h hrs hA.fixed (by omega) fun q hq ↦ by
             simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
@@ -1726,9 +1767,8 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
         rw [Repr.addr_add, Repr.addr_add, Nat.mul_zero, Nat.zero_add, hcopy t (by omega)]
         unfold SC.slotA
         rw [Repr.addr_add]
-        rfl
-      refine exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 296)])
-        (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_)
+      refine .done _ (exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 296)])
+        (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_))
       unfold StartRes
       rw [hcons]
       have h52 : (g 52).toNat = ((Sym.var 52).eval (h694.envAt c.k g s.data)).toNat := rfl
@@ -1740,7 +1780,9 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       · rw [f28, f29]; exact hwv1.2.2.2.2
       · rw [f30]
         show (Env.base _ 3 + BitVec.ofInt 64 0).toNat = _
-        rw [Env.base_eq (base3 (rs_get hrs (by decide)) hA.fixed s.data _)]
+        have hb3 : (h694.envAt c.k g s.data).base 3 = c.outp :=
+          Env.base_eq (base3 (rs_get hrs (by decide)) hA.fixed s.data _)
+        rw [hb3]
         simp
       · rw [← inW_pi c hj, ← hpi j hj]
         interval_cases j

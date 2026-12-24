@@ -14,7 +14,8 @@ public meta import ProverX64V3Clmul.Shim.Start.Cuts
 From `tail` (543): the counts left not both `0` (a failure, status `BAD_INPUT`) to `errWit`; `main`'s
 frame not a `u32` (`BAD_INPUT`) through the hint map's drop (`h557`), the instructions' buffer's
 `free` (`h561`) and the witness's drop (`h564`) to `errNames`; else to `h649`, past the checks, before
-`Program::new` (`P649`). `tailWalk` proves `TailWalk` given the end from `h649`.
+`Program::new` (`P649`). `tailWalk_of` proves `TailWalk` given the end from `h669`; `PNew.lean`'s
+`tailWalk` supplies it.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
