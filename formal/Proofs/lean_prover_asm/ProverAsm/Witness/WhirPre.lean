@@ -859,8 +859,9 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     by decide, by decide, by decide, rfl, dataAt, rfl, configAt, rfl,
     (wordOf_hold 11 (by decide) 1 (by decide) (n := 8) (by decide)).trans (by decide),
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
+    fun _ h ↦ absurd h List.not_mem_nil, by decide,
     (ProverAsm.Witness.Commit.wordOf_at hs 8 8 (by decide)).trans (by decide), ringAt, by decide, by decide,
-    by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
+    by decide, Nat.mod_one _, by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel)⟩
   · exact regions_of mO S0 _ (by decide) (by decide) (by decide)

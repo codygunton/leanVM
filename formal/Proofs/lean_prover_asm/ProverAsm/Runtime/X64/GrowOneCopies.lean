@@ -39,10 +39,10 @@ the `finish_grow` it calls:
   their sizes multiples of `4` (`FinishGrow.AlignOk`);
 - `leanvm_prover_pin`'s, `lean_vm_core`'s with its labels renamed (`pin_copy`, `fg_spec_pin`), for
   `Vec<F192>`;
-- `pcs`'s and `primitives`'s, for `F64` and `F192`: not ingested yet (`callees.txt`, "unproved
-  alloc copy"), so their `FgSpec` is the theorem's hypothesis;
+- `pcs`'s and `primitives`'s, for `F64` and `F192`: their `FgSpec` is the theorem's hypothesis;
+  `primitives`' is proved in `FinishGrowPrim.lean` (`FinishGrowPrim.fg_spec`, `growOne_spec`);
 - `keccak_gkr`'s, for `[F192; 4]`: a `finish_grow` monomorphised for the alignment `8`, taking the
-  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet either.
+  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet.
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOneCopies
@@ -82,9 +82,9 @@ def FgPreK [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Mac
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- **The contract of `keccak_gkr`'s `finish_grow`**: `FgPost`, the alignment `8`. -/
+/-- **The contract of `keccak_gkr`'s `finish_grow`**: `FgPostAl`, the alignment `8`. -/
 def FgSpecK [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (FgPreK rt S size σ) (FgPost rt S size σ)
+  ∀ σ, Spec (Kraken.label! sym) (FgPreK rt S size σ) (FgPostAl 8 rt S size σ)
 
 /-- `RawVec<segments::Fixup>` (`lean_vm_core`)'s `grow_one`. -/
 def fixupGrowOneSym : Label :=
@@ -146,6 +146,15 @@ theorem fg_spec_pin [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecInn
     (hS : Sr + 80 ≤ S) : FgSpec pinFgSym rt S size := by
   rw [← pin_copy.2]
   exact fg_spec_relabel _ (pin_copy.1 ▸ hp) hmal hre hS
+
+/-- **`leanvm_prover_pin`'s `finish_grow` meets its contract for every alignment its code
+serves**, given the allocator's. -/
+theorem fg_specAl_pin [Host] {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code k) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FinishGrow.FgSpecAl pinFgSym rt S size := by
+  rw [← pin_copy.2]
+  exact FinishGrow.fg_specAl_relabel _ (pin_copy.1 ▸ hp) hmal hre hS
 
 /-! ## The copies -/
 
