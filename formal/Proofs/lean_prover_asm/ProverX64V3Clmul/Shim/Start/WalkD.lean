@@ -47,6 +47,17 @@ def σ0L : List (Nat × Sym) := σOf d73 wD0.S2 ++ [(147, .bin .add .W64 (.var 1
 def σLL : List (Nat × Sym) :=
   σOf d73 wD73.S2 ++ [(147, .bin .add .W64 (.var 103) (rg wD73.S2 .rsi))]
 
+/-- The areas' words `group` holds, as phases B to E keep them (`bW`). -/
+def σAreas : List (Nat × Sym) :=
+  [(36, .var 111), (37, .var 110), (38, .var 113), (39, .var 112), (40, .var 115), (41, .var 114),
+    (42, .var 105)]
+
+/-- Into `group` from `kR` (no list): the empty table, the keys, the areas. -/
+def σKG : List (Nat × Sym) := σOf group wKR.S1 ++ σAreas
+
+/-- Into `group` from `rR`: the areas. -/
+def σRG : List (Nat × Sym) := σOf group wRR.S0 ++ σAreas
+
 /-- `reserve_rehash`'s result: RAX, the table's four words. -/
 def rrM : List (Nat × Nat × Nat) := [(0, 616, 44), (0, 624, 45), (0, 632, 46), (0, 640, 47)]
 
@@ -695,11 +706,12 @@ example : callOk2 [] [(.rax, 144), (.rdx, 145)] [] e65 kR 6 wE65.S0 dirty0 [] []
   decide +kernel
 example : callOk2 (σOf rR wKR.S0) [(.rax, 146)] rrM kR rR 6 wKR.S0 dirty0 [(0, 616, 32)] [] = true := by
   decide +kernel
-example : edgeOk2 (σOf group wKR.S1) kR group 6 wKR.S1 dirty0 = true := by decide +kernel
+example : edgeOk2 σKG kR group 6 wKR.S1 dirty0 = true := by decide +kernel
 example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf group wRR.S0) rR group 6 wRR.S0 dirty0 = true := by decide +kernel
+example : edgeOk2 σRG rR group 6 wRR.S0 dirty0 = true := by decide +kernel
 end checks
 
 end
+
 
 end ProverX64V3Clmul.Shim.Start
