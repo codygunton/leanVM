@@ -170,7 +170,7 @@ def RuntimeOk [Host] (S Sw : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : Bi
 satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure
 (`AtAllocFailure`: an allocation failure's entry, or `raw_vec::handle_error` on its `AllocError`
 arm). Every other stop (a panic, an abort, `handle_error`'s `CapacityOverflow` arm) is excluded: the
-proof refutes it (decision 14(c)). -/
+proof refutes it. -/
 def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ProverAsm.Runtime.SpecOrStopIn AtAllocFailure entry P Q
@@ -201,7 +201,7 @@ struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stac
 RSP, RSP `8` modulo `16` (the System V ABI at a call); the runtime `rt`'s contracts hold at the
 stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and
 `Img` holds (`RuntimeOk`); the input, the output's struct, the buffer, the stack and `own` are apart;
-and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's
+and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the prover's
 Merkle sink keeps its model's flags there; true of every x86-64 process, as these addresses are
 non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
@@ -225,8 +225,8 @@ memory kept, and memory changed only in the output's written words and buffer, t
 runtime's memory, the program's statics `W` (their bytes and the memory they hold:
 `ProverAsm.Statement.X64.StaticsMem`) and memory unmapped at entry (the heap it allocates); or it
 stops at an environmental failure (`AtEnvStop`: an allocation failure, a thread the pool cannot
-create, no entropy for a hash map's keys, or a failed write to stderr; user decision 14 (c)), never at
-an internal panic. -/
+create, no entropy for a hash map's keys, or a failed write to stderr), never at an internal panic.
+`AtEnvStop` observes the PC and, at some entries, RDI or the return address. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own W : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=

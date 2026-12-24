@@ -102,12 +102,12 @@ def DrainStopsAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Na
 /-- `DrainSpecRaceFree` at the job's stops `AtAllocFailure`. -/
 theorem DrainSpecRaceFree.alloc [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
     (h : DrainSpecRaceFree rt S cell off) : DrainSpecRaceFreeAlloc rt S cell off :=
-  h AtAllocFailure fun _ h ↦ h
+  h AtAllocFailure (.inr rfl)
 
 /-- `DrainSpecLinearizable` at the job's stops `AtAllocFailure`. -/
 theorem DrainSpecLinearizable.alloc [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
     (h : DrainSpecLinearizable rt S cell off) : DrainSpecLinearizableAlloc rt S cell off :=
-  h AtAllocFailure fun _ h ↦ h
+  h AtAllocFailure (.inr rfl)
 
 /-- **`drain`'s contract stops only on an allocation failure for jobs that do** (decision 14(c)). -/
 theorem drainStopsAlloc_of [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}

@@ -523,6 +523,14 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
     (Keep → NewLiveIn σ σ' T lines lines' []) ∧ HoleKept m m') ∧
     Saved m m' ∧ m'.df = false
 
+/-- **The stops a dispatch may report**: any stop entry (`AtStop`) or only an allocation failure
+(`AtAllocFailure`). A claim runs on a worker, and the dispatch reports the state its claim stops in
+(the sequential view, `TCB-runtime.md`): a worker's panic is re-raised on the dispatching thread at a
+stop entry (`resume_unwind`), and a worker's allocation failure ends the process. Each contains
+`drain`'s own stops, its allocation failures (`drain`'s own code has no other). -/
+def DrainStops [Kraken.Labels] (Stp : MachineState → Prop) : Prop :=
+  Stp = AtStop ∨ Stp = AtAllocFailure
+
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
@@ -534,15 +542,15 @@ the claims' other writes depend on, `drain`, entered with memory meeting the inv
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
-`DrainPost` or reaches one of the job's stops `Stp`, which admit `drain`'s own allocation failures
-(`AtAllocFailure`; `drain`'s own code has no other stop, decision 14 (c)); for a job whose claims keep the live blocks
+`DrainPost` or reaches the job's stops `Stp`, any stop entry or only an allocation failure
+(`DrainStops`); for a job whose claims keep the live blocks
 (`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
 live after it that was not live before or was a scratch line is a worker's scratch line. With the
 memory the runtime could hand out at `drain`'s entry among `Fresh`, the trampoline's contract need
 hold only on claims from runtime states with the same property (`JobSpecIn`): the claim runs from
 `drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (Stp : MachineState → Prop), (∀ st, AtAllocFailure st → Stp st) → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop), DrainStops Stp → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
@@ -867,7 +875,7 @@ order, with the pool's own accesses (`formal/Proofs/lean_prover_asm/TCB-runtime.
 whole-claim contract (`JobSpec`) is the sequential view's, which `drain`'s own code meets under
 Kraken's semantics. -/
 def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (Stp : MachineState → Prop), (∀ st, AtAllocFailure st → Stp st) → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop), DrainStops Stp → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat))
     (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
@@ -1110,11 +1118,13 @@ the C library copies `.tdata` into a thread's block when it creates the thread).
 
 Or it stops at an environmental failure (`AtEnvStop`): one of the pool's allocations fails
 (`Vec::with_capacity` of `T` workers goes to `handle_alloc_error`), or a worker's thread cannot be
-created (`envSites`' E-b: `pthread_create` fails and the setup calls `std::process::abort`). Its other
+created (`envSites`: `pthread_create` fails and the setup calls `std::process::abort`). Its other
 stops are not reached: the C library's `pthread_attr_init` and `pthread_attr_destroy` return `0`,
-`pthread_attr_setstacksize` fails only with `EINVAL`, and the pool's sizes fit (`TopologyAt`'s `T` is
-below `2 ^ 32`). Since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
+`pthread_attr_setstacksize` fails only with `EINVAL`, and the pool's sizes fit: `T` is the count
+`TopologyAt` gives at the call, `1 ≤ T < 2 ^ 32` (`TopologyAt`'s docstring says where each bound comes
+from). `TOPOLOGY` and `POOL` are the program's, not the runtime's memory: the bounds on `T` are
+`TopologyAt`'s premise at the call, not the runtime's, and nothing in the contract keeps `POOL` from
+being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
 address, apart from the GOT slots. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
