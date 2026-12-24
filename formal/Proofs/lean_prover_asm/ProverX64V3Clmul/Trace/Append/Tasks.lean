@@ -1391,6 +1391,7 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
       Saved d m2 ∧ m2.df = false := by
   obtain ⟨σ', h', ⟨⟨hsr, hkept⟩, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlv, hmv,
     hno, -, -, hdf⟩ := hpost
+  rw [show minCap 32 = 4 by decide +kernel] at hP
   have hF := hy.frame
   rw [hrdi] at hraw hno hso hown
   -- What the growth may change, apart from the tasks' `Vec`, is no `low` and no kept byte.
