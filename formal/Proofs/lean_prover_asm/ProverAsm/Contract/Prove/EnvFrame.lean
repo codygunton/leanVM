@@ -230,6 +230,40 @@ private theorem tail_frame {σ σ' : RtState} {T : Nat} {pool wp tb : BitVec 64}
     · exact hap r hr b hb'
     · exact hnew b hb hb' r hr
 
+/-- `TABLES`' buffers in memory that keeps `TABLES`' 56 bytes. -/
+theorem gPowBlocks_congr {d d' : DataMem}
+    (h : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d'.get? q = d.get? q) : gPowBlocks d' = gPowBlocks d := by
+  have hw : ∀ {o n : Nat}, o + n ≤ 56 → wordOf d' (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n =
+      wordOf d (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n := fun hon ↦
+    ProverAsm.Runtime.wordOf_congr fun i hi ↦ h _ (inR_off (by omega))
+  simp only [gPowBlocks, ProverAsm.Statement.Commit.off]
+  rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
+  split
+  · refine List.map_congr_left fun k hk ↦ ?_
+    rw [List.mem_range] at hk
+    rw [hw (o := 24 * k + 8) (n := 8) (by omega), hw (o := 24 * k) (n := 8) (by omega)]
+  · rfl
+
+/-- **What `ProveState` reads is fixed by those bytes**: in memory that agrees on them, it reads the
+same bytes. -/
+theorem ProveStateReads.frame {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {d d' : DataMem}
+    (hag : ∀ q, ProveStateReads T pool wp cell tb sc d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    ProveStateReads T pool wp cell tb sc d' q ↔ ProveStateReads T pool wp cell tb sc d q := by
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
+    hag q (.inl (.inl (.inl (.inr (.inl hq)))))
+  have hg := gPowBlocks_congr (d := d) (d' := d') fun q hq ↦ hag q (.inr (.inr (.inl hq)))
+  unfold ProveStateReads PoolReads DispatchReads
+  rw [ProverX64V3Clmul.Runtime.poolMem_congr harr q, hg]
+
+/-- What the environment reads is fixed by the bytes `ProveState` reads (`TABLES`' 56 bytes fix
+`ProveUninitReads`' buffers). -/
+theorem EnvReads.frame_state {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {d d' : DataMem}
+    (hag : ∀ q, ProveStateReads T pool wp cell tb sc d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    EnvReads T pool wp cell tb sc d' q ↔ EnvReads T pool wp cell tb sc d q := by
+  have hg := gPowBlocks_congr (d := d) (d' := d') fun q hq ↦ hag q (.inr (.inr (.inl hq)))
+  unfold EnvReads ProveUninitReads
+  rw [ProveStateReads.frame hag q, hg]
+
 /-- **`ProveState` across a change of memory** that keeps the bytes it reads (`ProveStateReads`) and
 the mapped bytes mapped, leaves the hole alone, to a runtime that keeps the live blocks holding a
 byte it reads and the scratches' lines, whose new blocks are apart from the read-only data, and
@@ -243,7 +277,7 @@ theorem ProveState.frame {σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 
     (hown : ∀ q, ProveStateReads T pool wp cell tb sc m.dmem q → σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone)
     (hhole : HoleKept m m') :
     ProveState σ' T pool wp cell tb sc m' := by
-  obtain ⟨htb, hpr, hin, hg, hrs, hap, hhu⟩ := h
+  obtain ⟨htb, hpr, hin, hg, hrs, hap, hhu, hmap⟩ := h
   obtain ⟨hin', hg', hrs', hap', hhu'⟩ := tail_frame hin hg hrs hap hhu hk (fun q hq ↦ hag q (by
     rcases hq with h | h | h | h
     · exact .inr (.inl h)
@@ -257,7 +291,7 @@ theorem ProveState.frame {σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 
       (fun i hi _ hb ↦ hkeep _ hb (.inr (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)))
       (fun b hb ⟨q, hin, hq⟩ ↦ hkeep b hb (.inl ⟨q, .inl (.inl (.inl hq)), hin⟩))
       (fun q hq ho ↦ hown q (.inl (hq.elim (fun h ↦ .inl (.inl h)) .inr)) ho),
-    hin', hg', hrs', hap', hhu'⟩
+    hin', hg', hrs', hap', hhu', fun q hq ↦ hk _ (hmap q ((EnvReads.frame_state hag q).mp hq))⟩
 
 /-- **`ProveStateUninit` across a change of memory** that keeps the bytes it reads
 (`ProveUninitReads`) and the workers' array at `wp` (`RodataSafe`'s `PoolMem`) and the mapped bytes
@@ -294,31 +328,6 @@ theorem ProveStateUninit.frame {S S' : Nat} {σ σ' : RtState} {T : Nat} {pool w
 
 /-! ### What `ProveState` reads, and `TOPOLOGY` -/
 
-/-- `TABLES`' buffers in memory that keeps `TABLES`' 56 bytes. -/
-theorem gPowBlocks_congr {d d' : DataMem}
-    (h : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d'.get? q = d.get? q) : gPowBlocks d' = gPowBlocks d := by
-  have hw : ∀ {o n : Nat}, o + n ≤ 56 → wordOf d' (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n =
-      wordOf d (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n := fun hon ↦
-    ProverAsm.Runtime.wordOf_congr fun i hi ↦ h _ (inR_off (by omega))
-  simp only [gPowBlocks, ProverAsm.Statement.Commit.off]
-  rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
-  split
-  · refine List.map_congr_left fun k hk ↦ ?_
-    rw [List.mem_range] at hk
-    rw [hw (o := 24 * k + 8) (n := 8) (by omega), hw (o := 24 * k) (n := 8) (by omega)]
-  · rfl
-
-/-- **What `ProveState` reads is fixed by those bytes**: in memory that agrees on them, it reads the
-same bytes. -/
-theorem ProveStateReads.frame {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {d d' : DataMem}
-    (hag : ∀ q, ProveStateReads T pool wp cell tb sc d q → d'.get? q = d.get? q) (q : BitVec 64) :
-    ProveStateReads T pool wp cell tb sc d' q ↔ ProveStateReads T pool wp cell tb sc d q := by
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
-    hag q (.inl (.inl (.inl (.inr (.inl hq)))))
-  have hg := gPowBlocks_congr (d := d) (d' := d') fun q hq ↦ hag q (.inr (.inr (.inl hq)))
-  unfold ProveStateReads PoolReads DispatchReads
-  rw [ProverX64V3Clmul.Runtime.poolMem_congr harr q, hg]
-
 /-- `ProveState`'s pool has a thread or more. -/
 theorem ProveState.one_le {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {m : MachineData} (h : ProveState σ T pool wp cell tb sc m) : 1 ≤ T := by
@@ -336,6 +345,67 @@ theorem ProveStateReads.topo {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scrat
     {d : DataMem} {i : Nat} (hi : i < topoBytes) :
     ProveStateReads T pool wp cell tb sc d (addrOf topologyLabel + BitVec.ofNat 64 i) :=
   .inl (.inl (.inr (.inl (inR hi))))
+
+/-- What `ProveStateUninit` reads is fixed by those bytes. -/
+theorem ProveUninitReads.frame {tb : BitVec 64} {d d' : DataMem}
+    (hag : ∀ q, ProveUninitReads tb d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    ProveUninitReads tb d' q ↔ ProveUninitReads tb d q := by
+  have hg := gPowBlocks_congr (d := d) (d' := d') fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inl hq)))))
+  unfold ProveUninitReads
+  rw [hg]
+
+/-- **What the environment reads is fixed by those bytes** (`EnvReads`). -/
+theorem EnvReads.frame {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {d d' : DataMem}
+    (hag : ∀ q, EnvReads T pool wp cell tb sc d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    EnvReads T pool wp cell tb sc d' q ↔ EnvReads T pool wp cell tb sc d q := by
+  unfold EnvReads
+  rw [ProveStateReads.frame (fun q hq ↦ hag q (.inl hq)) q, ProveUninitReads.frame (fun q hq ↦ hag q (.inr hq)) q]
+
+omit [Kraken.Labels] in
+/-- The environment's reads depend on the scratches only through their blocks of thread-local
+storage and offset, not their lines. -/
+theorem EnvReads.sc_congr [Kraken.Labels] {T : Nat} {pool wp cell tb : BitVec 64} {sc sc' : Scratches}
+    (htbs : sc'.tbs = sc.tbs) (hoff : sc'.off = sc.off) {d : DataMem} {q : BitVec 64} :
+    EnvReads T pool wp cell tb sc' d q ↔ EnvReads T pool wp cell tb sc d q := by
+  unfold EnvReads ProveStateReads
+  rw [htbs, hoff]
+
+/-- `EnvApart` in memory that keeps the bytes the environment reads. -/
+theorem EnvApart.frame {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {m : MachineData} {d d' : DataMem}
+    (h : EnvApart S rs σ T pool wp cell tb sc m d)
+    (hag : ∀ q, EnvReads T pool wp cell tb sc d q → d'.get? q = d.get? q) :
+    EnvApart S rs σ T pool wp cell tb sc m d' := fun q hq ↦
+  h q ((EnvReads.frame hag q).mp hq)
+
+/-- **`ProveState` and `EnvApart` across writes off the environment** (a walk's, `memcpy`'s): memory
+that keeps every byte none of the runtime's, off the stack and off the objects `rs`, the mapped
+bytes mapped and the hole alone, keeps both, the runtime unchanged. -/
+theorem ProveState.keep_apart {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc sc' : Scratches} {m0 m m' : MachineData}
+    (h : ProveState σ T pool wp cell tb sc' m) (hea : EnvApart S rs σ T pool wp cell tb sc m0 m.dmem)
+    (htbs : sc'.tbs = sc.tbs) (hoff : sc'.off = sc.off) (hk : Kept m.dmem m'.dmem) (hh : HoleKept m m')
+    (hag : ∀ a, ¬ σ.own a → ¬ scratchRet m0 S a → ¬ InRegions rs a → m'.dmem.get? a = m.dmem.get? a) :
+    ProveState σ T pool wp cell tb sc' m' ∧ EnvApart S rs σ T pool wp cell tb sc m0 m'.dmem := by
+  have hr : ∀ q, EnvReads T pool wp cell tb sc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
+    let ⟨h1, h2, h3⟩ := hea q hq; hag q h1 h2 h3
+  refine ⟨ProveState.frame h hk (fun q hq ↦ hr q ((EnvReads.sc_congr htbs hoff).mp (.inl hq)))
+    (fun b hb _ ↦ hb) (fun b hb hb' ↦ absurd hb hb') (fun q _ ho ↦ .inl ho) hh, hea.frame hr⟩
+
+/-- **`ProveStateUninit` across writes off the environment**, as `ProveState.keep_apart`, at a call
+whose stack is the caller's. -/
+theorem ProveStateUninit.keep_apart {S S' S0 : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {m0 m m' : MachineData}
+    (h : ProveStateUninit S σ T pool wp tb sc m) (hea : EnvApart S0 rs σ T pool wp cell tb sc m0 m.dmem)
+    (hk : Kept m.dmem m'.dmem) (hh : HoleKept m m')
+    (hag : ∀ a, ¬ σ.own a → ¬ scratchRet m0 S0 a → ¬ InRegions rs a → m'.dmem.get? a = m.dmem.get? a)
+    (hscr : ∀ p, scratchRet m' S' p → scratchRet m S p) :
+    ProveStateUninit S' σ T pool wp tb sc m' := by
+  have hr : ∀ q, EnvReads T pool wp cell tb sc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
+    let ⟨h1, h2, h3⟩ := hea q hq; hag q h1 h2 h3
+  exact ProveStateUninit.frame h hk (fun q hq ↦ hr q (.inr hq))
+    (fun q hq ↦ hr q (.inl (.inl (.inl (.inl (.inr (.inl hq))))))) hscr (fun b hb _ ↦ hb)
+    (fun b hb hb' ↦ absurd hb hb') (fun q _ ho ↦ .inl ho) hh
 
 /-! ### `EnvApart` across a call and a change of memory -/
 
