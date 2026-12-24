@@ -53,7 +53,7 @@ theorem c523_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   let env := c523.envAt k g st.data
   have hb0 := region0 hA (A := c523) rfl
   have hs := hm.sameOutside_within hA.wf wm5
-  have hPB : PB c 1 g st'.data := hP.toPB.walk he (by decide) hb0 (hm.kept_ro hA.wf) hs hm.df
+  have hPB : PBs c 1 g st'.data := hP.toPBs.walk he (by decide) hb0 (hm.kept_ro hA.wf) hs hm.df
   have hσ : σ616d w523s.S5 = [(71, .var 67), (72, .var 103), (100, .lit 0), (101, .lit 8),
       (102, .lit 0)] := by
     simp [σ616d, regOf, r13_5, r14_5]
@@ -92,7 +92,7 @@ theorem c523_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   let env := c523.envAt k g st.data
   have hb0 := region0 hA (A := c523) rfl
   have hs := hm.sameOutside_within hA.wf wm7
-  have hPB : PB c 1 g st'.data := hP.toPB.walk he (by decide) hb0 (hm.kept_ro hA.wf) hs hm.df
+  have hPB : PBs c 1 g st'.data := hP.toPBs.walk he (by decide) hb0 (hm.kept_ro hA.wf) hs hm.df
   have hσ : σ684b w523s.S7 = [(71, .var 70), (72, .var 105), (100, .lit 0), (101, .lit 8),
       (102, .lit 0)] := by
     simp [σ684b, regOf, r15_7, r13_7]

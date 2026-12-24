@@ -8,7 +8,6 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
 - `witnessMAt_move`: the witness in a later memory, its read bytes kept;
 - `frame_regions`: pieces of the frame's region and blocks of the run, a transcript call's regions;
 - `claimBlocks_vecBl`: a claim's blocks as its two `Vec`s' (`vecBl`);
-- `prov_outT`: a byte the run may hand out is outer memory or was unmapped at the entry;
 - `proveVt_move`: a dispatch's vtable in a later memory, its bytes kept.
 -/
 
@@ -71,14 +70,6 @@ theorem claimBlocks_vecBl (g : Nat → BitVec 64) :
   simp only [claimBlocks, lastPb, lastWb, vecBl, vecBlock, e0]
 
 variable [Kraken.Labels] {c : Call}
-
-/-- A byte the run may hand out is outer memory, or was not data memory at the entry. -/
-theorem prov_outT {p : BitVec 64} (hp : Prov c p) : OutT c p ∨ Unm c.m0 p := by
-  rcases hp with h | h | h | h
-  · exact .inl (.inl (.inl h))
-  · exact .inr h
-  · exact .inl (.inl (.inr (.inr (.inr (.inr h)))))
-  · exact .inl (.inr h)
 
 /-- **A transcript call's regions**: pieces of the frame's region, pairwise apart, and blocks of
 the run. -/

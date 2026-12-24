@@ -194,12 +194,15 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
               ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
             ⟨_, List.mem_map_of_mem ht, inRange_of_lt _ hi⟩
           exact hrd1 _ (he.layerTablesRd _ hin) (htabB _ hin)
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun b hb ↦ (hrun1.blocks b (hL b hb)).1, he.shape, hsz,
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun b hb ↦ (hrun1.blocks b (hL b hb)).1, he.shape, hsz,
       padsOk_held hpd (fun p hp ↦ hkB p ⟨_, List.mem_append_right _ pd_mem_loopRest, hp⟩), hshape,
       htab, fun p hp ↦ ⟨he.layerTablesRd p hp, htabB p hp⟩, fun v hv ↦ ?_, he.layerStack⟩
     · rw [hrdi1, hrcx1, hr91, hrsi1]; exact hpre
     · rw [hrdx1]
       exact witnessMAt_move he.witness fun p hp hmp ↦ ⟨⟨hp, hmp⟩, hrd1 p hp hmp⟩
+    · rw [hrdx1]
+      obtain ⟨hnw, hb⟩ := he.objs (reg c.m0 .rsi, 88) (by simp)
+      exact ⟨hnw, fun i hi ↦ ⟨⟨(hb i hi).1, (hb i hi).2⟩, hk01 _ (hb i hi).2⟩⟩
     · rw [hrdi1, hrcx1, hr91, hrsi1]; exact hRd
     · rw [hr81]; exact hlt
     · rw [hrdi1]; exact fa_mapped he hk01 (by norm_num)

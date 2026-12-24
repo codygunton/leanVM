@@ -140,7 +140,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   have hr1 := rsp_call hA hA0 hm hrsp
   have hdf1 : st1.data.df = false := hm.df.trans hP.sk.k.df
   have h76 : g 76 = gotAddr "realloc" := g76_eq hA hArs hAal
-  have hPB1 : PB c t g st1.data := hP.toPB.walk he ht hb0 hK1 hs1 hm.df
+  have hPB1 : PBs c t g st1.data := hP.toPBs.walk he ht hb0 hK1 hs1 hm.df
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := hPB1.sk.run
   set L := (slotsUpto (wM c t) (sOf g)).length with hL
   set cap := (slotsCap g t).toNat with hcapD

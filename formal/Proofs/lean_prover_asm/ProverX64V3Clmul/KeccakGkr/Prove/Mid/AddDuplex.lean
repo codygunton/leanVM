@@ -367,7 +367,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
         omega
     have hmu : AgreeOn st1.data.dmem st2.data.dmem (BitVec.ofNat 64 (fr c 1560)) 384 :=
       AgreeOn.of_get fun i hi ↦ hsame _ fun hx ↦ by
-        rw [ofNat_fr, add_add_ofNat] at hx
+        rw [ofNat_frC, add_add_ofNat] at hx
         have hq : (c.base + BitVec.ofNat 64 (1560 + 16 + i)).toNat =
             (rspOf c.m0).toNat - 2008 + (1576 + i) := by
           rw [toNat_add_ofNat _ _ (by omega), h4n]

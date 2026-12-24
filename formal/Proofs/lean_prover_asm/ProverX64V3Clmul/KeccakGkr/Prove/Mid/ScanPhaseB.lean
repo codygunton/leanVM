@@ -11,7 +11,7 @@ cuts:
 - `inner0B`: the slot's head to its inner loop at offset `0`;
 - `inner_nextB`: the inner loop's next step;
 - `slot_nextB`: the slot not weighted, the next slot;
-- `PB.next`, `VecB.of_eq`: the predicates at the next slot.
+- `PBs.next`, `VecB.of_eq`: the predicates at the next slot.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -47,9 +47,9 @@ theorem VecB.of_eq (h : VecB c k g d) (e : TblG g' g)
     by rw [slotsCap_congr e]; exact h.cap4, by rw [slotsCap_congr e]; exact h.capLt⟩
 
 /-- **The next slot in phase `b`**: slot `s` not weighted, `s + 1` below the slots. -/
-theorem PB.next (h : PB c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
+theorem PBs.next (h : PBs c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
     (hs : sOf g' = sOf g + 1) (hb : g' 65 = wBuf g k + BitVec.ofNat 64 (1536 * (sOf g + 1)))
-    (hw : slotW (wM c k) (sOf g) = false) (hlt : sOf g + 1 < nSlots c k) : PB c k g' d :=
+    (hw : slotW (wM c k) (sOf g) = false) (hlt : sOf g + 1 < nSlots c k) : PBs c k g' d :=
   ⟨by rw [tblBl_congr e]; exact h.sk.congrPre e64 e, h.prior.congr e, by rw [hs]; exact hlt,
     by rw [hb, wBuf_congr e64, hs], h.vb.of_eq e (by rw [hs, slotsUpto_succ_false hw])⟩
 
@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **Phase `b`'s slot to its inner loop** (`c347` to `c361`, `c507` to `c523`): the offset `0`. -/
 theorem inner0B (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PB c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBs c t) g st)
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAal : A.aliases = [reAlias])
     (hBrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hBal : B.aliases = [reAlias])
     (hBbd : B.bounds = alignFact 0 16 :: [(.var 66, 1489)])
@@ -140,7 +140,7 @@ theorem inner_nextB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat 
   refine ⟨g', edge_stepX (B := A) (σ := σinner) he hA hm hpc (writesWithin_of_edgeOkF hok) hok hcv
     (by decide) hA0 (fresh2_none (by rw [hArs, rs0_eq]; decide))
     (reAlias_at hArs h76 hAal fun _ h ↦ by cases h) hAbd (fun q hq ↦ ?_)
-    fun hk _ hdf ↦ ⟨(hP.toPB.walk he ht hb0 hk hs hdf).congr e64 eT e64' e65,
+    fun hk _ hdf ↦ ⟨(hP.toPBs.walk he ht hb0 hk hs hdf).congr e64 eT e64' e65,
       InnerAt.next hz hc0 hc1 (by omega) e64' h66'⟩,
     by simp only [sOf, e64'], ?_⟩
   · simp only [List.mem_singleton] at hq
@@ -170,7 +170,7 @@ theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
     (hend : endTest.eval (A.envAt k g st.data) = true) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PB c t) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PBs c t) g' st' ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -207,8 +207,8 @@ theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
   have h76 : g' 76 = gotAddr "realloc" := (gOf_off (by decide)).trans (g76_eq hA hArs hAal)
   have hw : slotW (wM c t) (sOf g) = false := slotW_of_inner hz hc0 hc1
   have hPw : ∀ {d'}, Kept st.data.dmem d'.dmem → SameOutside st.data.dmem d'.dmem (InLim env limMu) →
-      d'.df = st.data.df → PB c t g' d' := fun hk hs' hdf ↦
-    (hP.toPB.walk he ht hb0 hk hs' hdf).next e64 eT hsO h65 hw hlt
+      d'.df = st.data.df → PBs c t g' d' := fun hk hs' hdf ↦
+    (hP.toPBs.walk he ht hb0 hk hs' hdf).next e64 eT hsO h65 hw hlt
   have hfr : Fresh2 c.m0 st'.data (Out c) B g' 8 :=
     fresh_slot he (hA.kept.trans hk1) (regions_pre_of hA hArs hAlab hBrs e64) hBrs hBro h8ro h8b
       h76 (by omega) hb9 (s := sOf g + 1) (by rw [h65, wBuf_congr e64]) hlt

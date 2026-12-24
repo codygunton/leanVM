@@ -409,11 +409,11 @@ theorem PA.congr (h : PA c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
     h.prior.congr e, by simp only [sOf, e64']; exact h.lt,
     by rw [e65, wBuf_congr e64, sOf, e64']; exact h.base, by simp only [sOf, e64']; exact h.none⟩
 
-theorem PB.keep (hk : k ≤ 1) (h : PB c k g d)
+theorem PBs.keep (hk : k ≤ 1) (h : PBs c k g d)
     (hag : AgreeBl (scanBl c g (preBl g k ++ tblBl g k)) d.dmem d'.dmem)
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
     (hdf : d'.df = false) (hrun : MidRun c (scanBl c g (preBl g k ++ tblBl g k)) d') :
-    PB c k g d' :=
+    PBs c k g d' :=
   { h with
     sk := h.sk.keep hag hmu hdf hrun
     prior := h.prior.keep fun _ hj ↦ hag.of_sub fun b hb ↦
@@ -422,10 +422,10 @@ theorem PB.keep (hk : k ≤ 1) (h : PB c k g d)
       slots := usizesAt_keepCap h.vb.slots h.vb.le
         (hag.of_sub fun b hb ↦ ex_scanBl b (List.mem_append_right _ hb)) } }
 
-/-- **`PB` across a walk's writes below the first claim's `mu`.** -/
-theorem PB.walk (he : Entry c) (hk : k ≤ 1) (h : PB c k g d) {env : Env}
+/-- **`PBs` across a walk's writes below the first claim's `mu`.** -/
+theorem PBs.walk (he : Entry c) (hk : k ≤ 1) (h : PBs c k g d) {env : Env}
     (h0 : env.regions[0]? = some (c.base, 2016)) (hkept : Kept d.dmem d'.dmem)
-    (hs : SameOutside d.dmem d'.dmem (InLim env limMu)) (hdf : d'.df = d.df) : PB c k g d' :=
+    (hs : SameOutside d.dmem d'.dmem (InLim env limMu)) (hdf : d'.df = d.df) : PBs c k g d' :=
   h.keep hk (h.sk.run.agree_stack he hs fun _ ↦ limMu_stack he h0) (agree_muWalk he h0 hs)
     (hdf.trans h.sk.k.df) (h.sk.run.write he hkept hs fun _ ↦ limMu_stack he h0)
 
@@ -435,8 +435,8 @@ theorem VecB.congr (h : VecB c k g d) (e : TblG g' g) (e64' : g' 64 = g 64) : Ve
     by rw [hs]; exact h.pos, by rw [hs, slotsCap_congr e]; exact h.le,
     by rw [slotsCap_congr e]; exact h.cap4, by rw [slotsCap_congr e]; exact h.capLt⟩
 
-theorem PB.congr (h : PB c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
-    (e64' : g' 64 = g 64) (e65 : g' 65 = g 65) : PB c k g' d :=
+theorem PBs.congr (h : PBs c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
+    (e64' : g' 64 = g 64) (e65 : g' 65 = g 65) : PBs c k g' d :=
   ⟨by rw [tblBl_congr e]; exact h.sk.congrPre e64 e, h.prior.congr e,
     by simp only [sOf, e64']; exact h.lt,
     by rw [e65, wBuf_congr e64, sOf, e64']; exact h.base, h.vb.congr e e64'⟩

@@ -190,7 +190,7 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     · exact hap b' hb' _ hin hx
     · exact not_isNone_of_isSome hmap hx
   · -- `mu`'s bytes: above the callee's stack, kept by the leaf.
-    rw [← hmu1 i hi, ofNat_fr, add_add_ofNat, show 1560 + 16 + i = 1576 + i by omega]
+    rw [← hmu1 i hi, ofNat_frC, add_add_ofNat, show 1560 + 16 + i = 1576 + i by omega]
     have hq := he.frame_stack (i := 1576 + i) (by omega)
     have hqn : (c.base + BitVec.ofNat 64 (1576 + i)).toNat = c.base.toNat + (1576 + i) :=
       toNat_add_ofNat _ _ (by omega)

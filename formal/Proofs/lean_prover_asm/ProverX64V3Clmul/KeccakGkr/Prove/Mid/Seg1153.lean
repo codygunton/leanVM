@@ -634,7 +634,7 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
     Array.length_toList
   have hwn : 24 * c.output.blockWeights.size < 2 ^ 64 := by
     have := hwsl.2.2.1; have := hwsl.1; rw [hlen] at *; omega
-  have hsg : ∀ b ∈ segBl c g, b ∈ cloneBl c g :: baseBlF c g := fun b hb ↦
+  have hsg : ∀ b ∈ segBl c g, b ∈ bwCloneBl c g :: baseBlF c g := fun b hb ↦
     List.mem_cons_of_mem _ (segBl_baseBlF b hb)
   have hV := hF.k.pv hR
   have hs1 := hm.sameOutside_within hA.wf wW
@@ -645,7 +645,7 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
   have hn : (reg st1.data .rdx).toNat = 24 * c.output.blockWeights.size := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ wx,
       times24_eval (env := c1215.envAt k g st.data) (x := .var 55) hF.bwLen.1, toNat_ofNat_lt hwn]
-  have hbl : cloneBl c g ∈ cloneBl c g :: baseBlF c g := List.mem_cons_self
+  have hbl : bwCloneBl c g ∈ bwCloneBl c g :: baseBlF c g := List.mem_cons_self
   have hnwB : (g 88).toNat + 24 * c.output.blockWeights.size ≤ 2 ^ 64 := hrun1.blockNw hbl
   have hdst : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
       InRange (g 88) (24 * c.output.blockWeights.size) p := fun p hp ↦ by
@@ -653,7 +653,7 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
   -- the weights' bytes: read bytes
   have hsrc : ∀ i < 24 * c.output.blockWeights.size,
       (st1.data.dmem.get? (g 54 + BitVec.ofNat 64 i)).isSome ∧
-        (∀ b ∈ cloneBl c g :: baseBlF c g, ¬InRange b.1 b.2 (g 54 + BitVec.ofNat 64 i)) ∧
+        (∀ b ∈ bwCloneBl c g :: baseBlF c g, ¬InRange b.1 b.2 (g 54 + BitVec.ofNat 64 i)) ∧
         st1.data.dmem.get? (g 54 + BitVec.ofNat 64 i) =
           c.m0.dmem.get? (g 54 + BitVec.ofNat 64 i) := fun i hi ↦ by
     have hb := sliceE_byte hwsl (i := i) (by rw [hlen]; exact hi)
@@ -729,10 +729,10 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
   have hnb : c.output.blockWeights.size < 2 ^ 64 := by
     have := hbw.2.2.1; rw [Array.length_toList] at this; omega
   have h55 : g 55 ≠ 0 := by rw [hF.bwLen.1]; exact ofNat_ne0 hnb hF.bwLen.2
-  have hcl : capBl (g 88) (g 55) 24 = [cloneBl c g] := by
-    rw [capBl_ne h55, cloneBl, hF.bwLen.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnb]
+  have hcl : capBl (g 88) (g 55) 24 = [bwCloneBl c g] := by
+    rw [capBl_ne h55, bwCloneBl, hF.bwLen.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnb]
   have hb : blk1239 c (gOf σ1239 (c1222.envAt k g st.data)) =
-      baseBlF c (gOf σ1239 (c1222.envAt k g st.data)) ++ [cloneBl c g] := by
+      baseBlF c (gOf σ1239 (c1222.envAt k g st.data)) ++ [bwCloneBl c g] := by
     show baseBlF c (gOf σ1239 (c1222.envAt k g st.data)) ++ capBl (g 88) (g 55) 24 = _
     rw [hcl]
   refine ⟨hFd.k, ⟨hFd.sums, ⟨hFd.sumsLen.1, hFd.sumsLen.2.1, ?_⟩, hF0.cw, hF0.cwLen, hbw',

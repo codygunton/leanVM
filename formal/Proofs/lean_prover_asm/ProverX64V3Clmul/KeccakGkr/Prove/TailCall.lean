@@ -34,6 +34,20 @@ def RcOfT (c : Call) (env : Env) (a : BitVec 64) : Prop :=
 
 end
 
+public section
+
+variable [Kraken.Labels] {c : Call}
+
+/-- A byte the run may hand out: outer memory once the proof grew, or unmapped at the entry. -/
+theorem prov_outT {p : BitVec 64} (hp : Prov c p) : OutT c p ∨ Unm c.m0 p := by
+  rcases hp with h | h | h | h
+  · exact .inl (.inl (.inl h))
+  · exact .inr h
+  · exact .inl (.inl (.inr (.inr (.inr (.inr h)))))
+  · exact .inl (.inr h)
+
+end
+
 /-! ## Layouts in a later memory -/
 
 public section

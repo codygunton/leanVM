@@ -69,7 +69,7 @@ theorem c361_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   have hb0 := region0 hA (A := c361) rfl
   have hs := hm.sameOutside_within hA.wf wm5
   have hk1 := hm.kept_ro hA.wf
-  have hPB : PB c 0 g st'.data := hP.toPB.walk he (by decide) hb0 hk1 hs hm.df
+  have hPB : PBs c 0 g st'.data := hP.toPBs.walk he (by decide) hb0 hk1 hs hm.df
   set g' := gOf (σ457c w361s.S5) env
   have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
   have eT : TblG g' g := tblG_of (by decide)
@@ -111,7 +111,7 @@ theorem c361_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   have hb0 := region0 hA (A := c361) rfl
   have hs := hm.sameOutside_within hA.wf wm6
   have hk1 := hm.kept_ro hA.wf
-  have hPB : PB c 0 g st'.data := hP.toPB.walk he (by decide) hb0 hk1 hs hm.df
+  have hPB : PBs c 0 g st'.data := hP.toPBs.walk he (by decide) hb0 hk1 hs hm.df
   have hσ : σ616b w361s.S6 = [(70, .lit 0), (71, .var 67), (72, .var 103), (100, .lit 0),
       (101, .lit 8), (102, .lit 0), (105, .lit 8), (106, .lit 0)] := by
     simp [σ616b, regOf, r13_6, r14_6]

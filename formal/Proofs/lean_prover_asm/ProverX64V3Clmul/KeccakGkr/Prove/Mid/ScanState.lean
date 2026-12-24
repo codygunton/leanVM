@@ -15,7 +15,7 @@ table's weights `wM c k`.
 | `PAi` | `c298`, `c466` | `preBl` | and the inner loop: offset `66 = 48 t`, the slot's first `2 t` weights zero |
 | `PAm` | `c317`, `c489` | `preBl` | slot `s` weighted, `malloc(32)`'s result `69` null or a new block |
 | `PAb` | `c319`, `c491` | `preBl`, `(69, 32)` | the block |
-| `PB` | `c347`, `c507` | `preBl`, `tblBl` | phase `b`: the `Vec` holds `slotsUpto w s` (`VecB`) |
+| `PBs` | `c347`, `c507` | `preBl`, `tblBl` | phase `b`: the `Vec` holds `slotsUpto w s` (`VecB`) |
 | `PBi` | `c361`, `c523` | `preBl`, `tblBl` | and the inner loop |
 | `PPush` | `c337`, `c414`, `c584` | `preBl`, `tblBl` | slot `s` weighted, room in the `Vec` |
 | `PRe` | `c398`, `c564` | `preBl` | the `Vec` full, `realloc`'s result `77` null or the new block, `78` its capacity |
@@ -100,7 +100,7 @@ structure PAb (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
 
 /-- **Phase `b`, slot `s`** of table `k` (`c347`, `c507`): the `Vec` (`VecB`), its block among the
 run's; region `9` the slot. -/
-structure PB (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure PBs (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   sk : ScanK c (preBl g k ++ tblBl g k) g d
   prior : Prior c k g d
   lt : sOf g < nSlots c k
@@ -109,7 +109,7 @@ structure PB (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Pr
 
 /-- **Phase `b`'s inner loop** (`c361`, `c523`). -/
 structure PBi (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends PB c k g d where
+    extends PBs c k g d where
   inner : InnerAt c k g
 
 /-- **A push of slot `s`** (`c337`, `c414`, `c584`): `s` weighted, room in the `Vec`; region `9`
@@ -179,7 +179,7 @@ abbrev P289 (c : Call) := PA c 0
 abbrev P298 (c : Call) := PAi c 0
 abbrev P317 (c : Call) := PAm c 0
 abbrev P319 (c : Call) := PAb c 0
-abbrev P347 (c : Call) := PB c 0
+abbrev P347 (c : Call) := PBs c 0
 abbrev P361 (c : Call) := PBi c 0
 abbrev P337 (c : Call) := PPush c 0
 abbrev P414 (c : Call) := PPush c 0
@@ -188,7 +188,7 @@ abbrev P457 (c : Call) := PA c 1
 abbrev P466 (c : Call) := PAi c 1
 abbrev P489 (c : Call) := PAm c 1
 abbrev P491 (c : Call) := PAb c 1
-abbrev P507 (c : Call) := PB c 1
+abbrev P507 (c : Call) := PBs c 1
 abbrev P523 (c : Call) := PBi c 1
 abbrev P584 (c : Call) := PPush c 1
 abbrev P564 (c : Call) := PRe c 1

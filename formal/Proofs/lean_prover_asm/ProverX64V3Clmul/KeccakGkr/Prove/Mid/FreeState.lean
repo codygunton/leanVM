@@ -119,16 +119,16 @@ def PF (bl : Call → (Nat → BitVec 64) → List Region) (c : Call) (g : Nat �
   FK c g d ∧ MidRun c (bl c g) d
 
 /-- `block_weights`' clone (ghost `88`), `24` bytes a weight. -/
-def cloneBl (c : Call) (g : Nat → BitVec 64) : Region := (g 88, 24 * c.output.blockWeights.size)
+def bwCloneBl (c : Call) (g : Nat → BitVec 64) : Region := (g 88, 24 * c.output.blockWeights.size)
 
 /-- **After `to_vec`'s `malloc`** (`c1215`): the clone (ghost `88`) null, or `8`-aligned and a new
 block of the run. -/
 def P1215 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FK c g d ∧ (g 88 ≠ 0 → (g 88).toNat % 8 = 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d)
+  FK c g d ∧ (g 88 ≠ 0 → (g 88).toNat % 8 = 0 ∧ MidRun c (bwCloneBl c g :: baseBlF c g) d)
 
 /-- **After `to_vec`'s `memcpy`** (`c1222`): the clone a block of the run holding `block_weights`. -/
 def P1222 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FK c g d ∧ g 88 ≠ 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d ∧
+  FK c g d ∧ g 88 ≠ 0 ∧ MidRun c (bwCloneBl c g :: baseBlF c g) d ∧
     SliceAt 24 8 (F192At fun _ ↦ True) d.dmem (g 88).toNat c.output.blockWeights.toList
 
 end
@@ -214,7 +214,7 @@ theorem mu_of_frame (he : Entry c) {dd dd' : DataMem}
     (h : AgreeOn dd dd' (c.base + BitVec.ofNat 64 16) 2000) :
     AgreeOn dd dd' (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length) := by
   have hl : (firstM c).mu.length = 16 := muM_length he
-  rw [ofNat_fr, hl, show (1560 + 16 : Nat) = 16 + 1560 from rfl, ← add_add_ofNat]
+  rw [ofNat_frC, hl, show (1560 + 16 : Nat) = 16 + 1560 from rfl, ← add_add_ofNat]
   exact h.sub (by omega)
 
 omit [Kraken.Labels] in

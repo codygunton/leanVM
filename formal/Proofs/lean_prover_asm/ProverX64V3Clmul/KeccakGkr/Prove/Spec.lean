@@ -65,7 +65,7 @@ theorem to_144_of_125 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Me
     (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st') st :=
-  (c125_step hp he hmc hA).bind fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ c143_step hp he h) (.done _)
+  (c125_step hp he hmc hA).bind fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ c143_step hp he h) fun h ↦ .done _ h
 
 /-- **The copies** (`c104` to `c144`): the point's and the segment's, each when its length is
 positive. -/
@@ -120,7 +120,10 @@ theorem prove_spec {rt : Runtime} {S Sc : Nat} {X : Disp}
   let c : Call := ⟨rt, S, σ, X, Sc, lines, Rd, w, committed, output, sp, pf, os, h, m⟩
   have he : Entry c := hpre
   obtain ⟨k2, hsp⟩ := H.swPlaced
-  have hfb : SlotWeights.frameBytes ≤ S := by have := he.eqStack; omega
+  have hfb : SlotWeights.frameBytes ≤ S := by
+    have := he.eqStack
+    show SlotWeights.frameBytes ≤ c.S
+    omega
   have hfree' : FreeSpec rt (S - SlotWeights.frameBytes + SlotWeights.frameBytes) := by
     rw [Nat.sub_add_cancel hfb]; exact H.free
   have hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X

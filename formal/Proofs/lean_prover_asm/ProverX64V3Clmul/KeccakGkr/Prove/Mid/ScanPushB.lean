@@ -160,7 +160,7 @@ theorem push_entryB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
       BitVec.add_zero, pushAt_eval (show g' n = _ by rw [hgn, hn']), h75]
     show g' b + _ = _
     rw [hgb, hbV]
-  · have hPB := (hP.toPB.walk he ht hb0 hk (hm.sameOutside_within hA.wf hWm) hdf).congr e64 eT
+  · have hPB := (hP.toPBs.walk he ht hb0 hk (hm.sameOutside_within hA.wf hWm) hdf).congr e64 eT
       e64' e65
     have hsO : sOf g' = sOf g := by simp only [sOf, e64']
     exact ⟨hPB.sk, hPB.prior, hPB.lt, by rw [hsO]; exact hwt, hPB.vb,

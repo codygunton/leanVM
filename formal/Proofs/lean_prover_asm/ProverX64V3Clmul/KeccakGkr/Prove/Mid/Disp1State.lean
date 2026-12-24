@@ -159,7 +159,7 @@ theorem mu_addr (he : Entry c) {i : Nat} (hi : i < 24 * (firstM c).mu.length) :
       1576 + i < 1960 := by
   have hl : (firstM c).mu.length = 16 := muM_length he
   rw [hl] at hi
-  exact ⟨by rw [ofNat_fr, add_add_ofNat], by omega⟩
+  exact ⟨by rw [ofNat_frC, add_add_ofNat], by omega⟩
 
 /-- A walk's writes below region `0`'s `1576` (`limMu`) are on the call's stack. -/
 theorem limMu_stack (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016))

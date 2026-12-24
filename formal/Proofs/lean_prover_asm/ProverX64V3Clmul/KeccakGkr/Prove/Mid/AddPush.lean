@@ -537,7 +537,7 @@ theorem push_leaf (he : Entry c)
   -- `mu[0]`
   have hmuL : (firstM c).mu.length = 16 := muM_length he
   have hmu0 := hK.mu.2.2.2 0 (by rw [hmuL]; decide)
-  rw [Nat.mul_zero, Nat.add_zero, ofNat_fr] at hmu0
+  rw [Nat.mul_zero, Nat.add_zero, ofNat_frC] at hmu0
   have hgetD : (firstM c).mu.getD 0 0 = (firstM c).mu[0]'(by rw [hmuL]; decide) := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hmuL]; decide)]; rfl
   have hw49 := hW (o := 1576) (j := 49) (by simp [words1658])

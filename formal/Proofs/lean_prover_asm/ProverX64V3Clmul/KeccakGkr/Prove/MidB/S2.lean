@@ -76,9 +76,9 @@ theorem bl2058_congr {g g' : Nat → BitVec 64} (hg : ∀ j < 90, g' j = g j) :
 
 /-- **The run from `1658` on across a stretch** that keeps the run (`RunT.same`), the moved
 arguments' bytes and the ghosts below `90`. -/
-theorem MidRun.transport {bl : List Region} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (h : MidRun c pl bl g d) (hg : ∀ j < 90, g' j = g j) (hk : Kept d.dmem d'.dmem)
-    (hag : ∀ p, d'.dmem.get? p = d.dmem.get? p) : MidRun c pl bl g' d' := by
+theorem MidRunT.transport {bl : List Region} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (h : MidRunT c pl bl g d) (hg : ∀ j < 90, g' j = g j) (hk : Kept d.dmem d'.dmem)
+    (hag : ∀ p, d'.dmem.get? p = d.dmem.get? p) : MidRunT c pl bl g' d' := by
   obtain ⟨a, lines, pv, σc, sp, pf, haeq, haai, hrun, hpos, hdisj, hmv, hwh⟩ := h
   rw [← bl2058_congr hg] at hrun hpos hdisj
   exact ⟨a, lines, pv, σc, sp, pf, haeq, haai, hrun.same hk hag, hpos, hdisj,
@@ -95,7 +95,7 @@ theorem slice_agree {d d' : DataMem} {ptr : BitVec 64} {xs : List LeanVM.Paramet
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hag _ (inRange_of_lt _ hi)
 
-/-- The bytes `PB` and `MidRun` read besides the run: `mu` (frame bytes `1576` on), `eq` and the
+/-- The bytes `PB` and `MidRunT` read besides the run: `mu` (frame bytes `1576` on), `eq` and the
 `AtInstance` before `open` moves them (`512`, `360`), `open`'s moved blocks and the drops'. -/
 def KeepS (c : Call) (a : OpenMoved) (g : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   InRange (fa c 1576) 384 p ∨ InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p ∨
@@ -134,8 +134,8 @@ theorem PB.step (he : Entry c) {bl bl' : (Nat → BitVec 64) → List Region}
     · rw [bl2058, vecBl_ne h39, hptL.2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL64]
       exact List.mem_cons_self
     · simp [bl2058, bl2063]
-  have hrun' : MidRun c pl (bl' g') g' d' := by
-    unfold MidRun
+  have hrun' : MidRunT c pl (bl' g') g' d' := by
+    unfold MidRunT
     rw [bl2058_congr hg]
     exact ⟨a, lines, pv, σc', sp, pf, haeq, haai, hr', hpos', hdisj',
       movedAt_held (F := fun p ↦ InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p)
@@ -193,7 +193,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **No read byte is dirty** at a cut whose dirty ranges are the frame's and the transcript's
 (`base`'s), regions `0` and `3` the entry's. -/
-theorem dirty_notRd (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016))
+theorem dirty_notRdE (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016))
     (h3 : env.regions[3]? = some (reg c.m0 .rdx, 288)) {a : BitVec 64}
     (ha : InLim env [(0, 0, 2008), (3, 0, 288)] a) : ¬c.Rd a := by
   obtain ⟨h1, h2, h3', h4, hn, hS⟩ := he.rsp_toNat
@@ -428,7 +428,7 @@ theorem s2_head (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → Bi
       rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
       have := he.t220.2
       omega
-  exact .done _ (.inr ⟨g', At2.withRed he hA1 hb9' (fun a ha ↦ dirty_notRd he hb0' hb3' ha) hal⟩)
+  exact .done _ (.inr ⟨g', At2.withRed he hA1 hb9' (fun a ha ↦ dirty_notRdE he hb0' hb3' ha) hal⟩)
 
 end
 
@@ -510,7 +510,7 @@ theorem s2_val (hp : Placed WitnessProve.code k) (he : Entry c) (hvs : ValStmt)
     simp only [σ1727, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> simp only <;> omega
   -- The operands: `eq[segments - 1]` in region `8`, `output.value` in region `4`.
-  have hd : ∀ a, InLim env c1669.dirty a → ¬c.Rd a := fun a ha ↦ dirty_notRd he hb0 hb3 ha
+  have hd : ∀ a, InLim env c1669.dirty a → ¬c.Rd a := fun a ha ↦ dirty_notRdE he hb0 hb3 ha
   set i := (g 67).toNat with hi
   have hil : i < (eqSegM c).toList.length := by rw [Array.length_toList]; exact hidx
   set e := (eqSegM c).toList[i] with he'

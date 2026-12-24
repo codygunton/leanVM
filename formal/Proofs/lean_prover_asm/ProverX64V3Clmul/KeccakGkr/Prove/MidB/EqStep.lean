@@ -541,7 +541,7 @@ theorem eq_step : EqStepStmt := by
     have h17 : g' 17 = c.base := (hk 17 (by decide) (by decide) (by decide)).trans hA.fixed.base_eq
     exact align0 he (drop_region0 (k := k) hBc h17 st2.data)
   have hkd : ∀ j, j < 90 → g' j = g j := fun j hj ↦ hk j (by omega) (by omega) (by omega)
-  have hrunB : MidRun c pl (eqSegBl g') g' st2.data := by
+  have hrunB : MidRunT c pl (eqSegBl g') g' st2.data := by
     refine ⟨a, l', pv, σ2, sp, pf, haeq, haai, ?_, ?_, ?_, ?_, hwh⟩
     · rw [hsb, hbl']; exact hR
     · rw [hsb, hbl']; exact hpos2

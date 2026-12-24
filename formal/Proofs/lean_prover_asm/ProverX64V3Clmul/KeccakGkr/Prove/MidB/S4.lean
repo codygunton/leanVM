@@ -305,7 +305,7 @@ theorem PB.congr {bl bl' : (Nat → BitVec 64) → List Region} {g g' : Nat → 
     (hk 37 (by decide)).trans h.g37, ?_, by rw [hk 38 (by decide)]; exact h.point,
     ⟨h.pointLen.1, (hk 39 (by decide)).trans h.pointLen.2⟩, by rw [hk 43 (by decide)]; exact h.clone,
     h.weightsLen, h.mu⟩
-  unfold MidRun
+  unfold MidRunT
   rw [hbl, bl2058_congr hk]
   exact h.run
 

@@ -8,12 +8,12 @@ public import ProverX64V3Clmul.Mle.EqTab.Contract
 /-!
 # `Witness::prove` from `1658` to the layer loop: the states (x86-64)
 
-`MidRun c pl bl g d`: the run from `1658` on, `P1666`'s with the blocks `bl` in front: `open`'s moved
+`MidRunT c pl bl g d`: the run from `1658` on, `P1666`'s with the blocks `bl` in front: `open`'s moved
 arguments `a` (the model's `eq` and `AtInstance`, `MovedAt`), the run (`RunT`) with the blocks
 `bl ++ a.taken ++ bl2058 g` of positive size and apart, the model's script left to run from the first
 claim valued (`claim0M`) at step `0`.
 
-`PB c pl bl g d`: `MidRun` and the frame's values the clone reads: the point, the weights' clone,
+`PB c pl bl g d`: `MidRunT` and the frame's values the clone reads: the point, the weights' clone,
 `mu` at code offset `1560`.
 
 `P1664`: after `eq_table(&segment)` (directive `1663`): its `Vec` at code offset `576` (ghosts `90`
@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 variable [Kraken.Labels]
 
 /-- **The run from `1658` on**, the blocks `bl` in front of `P1666`'s. -/
-def MidRun (c : Call)
+def MidRunT (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (bl : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -61,7 +61,7 @@ structure PB (c : Call)
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
   /-- The segment's length (ghost `37`, code `488`): the point's length `ptLenS` reads it. -/
   g37 : g 37 = BitVec.ofNat 64 (segment c).length
-  run : MidRun c pl (bl g) g d
+  run : MidRunT c pl (bl g) g d
   /-- The point (`38` buffer, `39` its capacity `L`). -/
   point : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 38).toNat (pointM c)
   pointLen : (pointM c).length = ptLen c ∧ g 39 = BitVec.ofNat 64 (ptLen c)

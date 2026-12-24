@@ -146,7 +146,7 @@ theorem clone_mem {g : Nat → BitVec 64} : (g 43, 38400) ∈ bl2058 g := by
 facts name kept. -/
 theorem PB.ofRun (he : Entry c) {bl bl' : (Nat → BitVec 64) → List Region}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PB c pl bl g d) (hdf : d'.df = false)
-    (hg : ∀ i ∈ [30, 31, 37, 38, 39, 43], g' i = g i) (hrun : MidRun c pl (bl' g') g' d')
+    (hg : ∀ i ∈ [30, 31, 37, 38, 39, 43], g' i = g i) (hrun : MidRunT c pl (bl' g') g' d')
     (hag : ∀ p, (InRange (fa c 1576) 384 p ∨ InRegions (bl2058 g) p) →
       d'.dmem.get? p = d.dmem.get? p) :
     PB c pl bl' g' d' := by
@@ -162,7 +162,7 @@ theorem PB.ofRun (he : Entry c) {bl bl' : (Nat → BitVec 64) → List Region}
     exact sliceE_agree h.clone fun i hi ↦ hblk _ clone_mem _
       (slice_inRange (b := (g 43, 38400)) (by rw [h.weightsLen]) hi)
 
-/-- **`MidRun` at a new state** from its parts: the run there with the blocks `L` in front, the
+/-- **`MidRunT` at a new state** from its parts: the run there with the blocks `L` in front, the
 bytes of `open`'s moved arguments kept. -/
 theorem midRun_of {a : OpenMoved} {lines : Nat → BitVec 64 × Nat} {pv : VecHdr} {σ2 : RtState}
     {sp : Sponge} {pf : List UInt8} {L : List Region} {g g' : Nat → BitVec 64}
@@ -174,7 +174,7 @@ theorem midRun_of {a : OpenMoved} {lines : Nat → BitVec 64 × Nat} {pv : VecHd
     (hmv : MovedAt c a 512 360 d.dmem) (hwh : Whole c pl a 0 (claim0M c) sp pf)
     (hag : ∀ p, (InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p) ∨ InRegions a.taken p →
       d'.dmem.get? p = d.dmem.get? p) :
-    MidRun c pl L g' d' := by
+    MidRunT c pl L g' d' := by
   refine ⟨a, lines, pv, σ2, sp, pf, haeq, haai, ?_, ?_, ?_,
     movedAt_held hmv (fun p hp ↦ .inl hp) (fun p hp ↦ .inr hp) (fun b hb ↦ hb) hag, hwh⟩ <;>
     rw [h58] <;> assumption
