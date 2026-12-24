@@ -1045,6 +1045,29 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def PoolUninit [Kraken.Labels] (d : DataMem) : Prop :=
   ∃ s, WordAt d (addrOf poolLabel + 8#64) 4 s ∧ s ≠ 0
 
+/-- The `Once::call` vtable that `OnceLock<&Pool>::initialize` passes (`.data.rel.ro`). -/
+def poolOnceVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.12"
+
+/-- The closure in that vtable's `call_mut` slot: `call_once_force`'s closure around the pool's
+setup. -/
+def poolOnceClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB1a_11get_or_initNCNvB1J_4pool0E0zE0E0B1J_"
+
+/-- **`POOL` fresh at its setup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: its
+`Once` word (at `8`) `3` (incomplete, as the image holds it; `1`, running, would send `Once::call`
+into its futex wait), none of the runtime's (as `Once::call` asks), and the vtable's `call_mut` word
+(at `32`) the closure, data memory that does not wrap around, off the scratch stack and the return
+address (which hold the setup's 48 bytes, `Once::call`'s frame and the closure's stack) and off the
+word. -/
+def PoolFresh [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  WordAt m.dmem (addrOf poolLabel + 8#64) 4 3 ∧
+    (∀ p, InRange (addrOf poolLabel + 8#64) 4 p → ¬ σ.own p) ∧
+    WordAt m.dmem (addrOf poolOnceVtableLabel + 32#64) 8
+      (Kraken.label! poolOnceClosureLabel).toBitVec.toNat ∧
+    NoWrap (addrOf poolOnceVtableLabel + 32#64) 8 ∧
+    ∀ p, InRange (addrOf poolOnceVtableLabel + 32#64) 8 p →
+      ¬ scratchRet m S p ∧ ¬ InRange (addrOf poolLabel + 8#64) 4 p
+
 /-- **The workers' fresh scratches**: worker `i` of `1` to `T - 1` has its block of thread-local
 storage at `tbs i`, whose `SCRATCH` (at `@DTPOFF` `off`) holds the scratch a thread starts with
 (`scratchEmpty`), in bytes taken from the runtime's memory or unmapped that the runtime no longer
@@ -1132,7 +1155,9 @@ def PoolReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (t
     (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
 
-/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
+/-- **The pool's setup**: called while `POOL` is data memory and fresh (`PoolFresh`: its word `3`,
+with its vtable), the direction flag clear and RSP `8` modulo `16` (System V; the setup calls
+`Once::call`, whose contract asks both), with
 `num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
 runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
 and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`),
@@ -1156,10 +1181,10 @@ being reset. For the same reason the facts about
 address, apart from the GOT slots. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
   ∀ σ T, SpecOrStopIn AtEnvStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolFresh S σ m ∧ NoPanic m.dmem ∧
       Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
       (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
-      GotApart (addrOf poolLabel) 16)
+      GotApart (addrOf poolLabel) 16 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
     (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       (∀ q, PoolMem p wp T m'.dmem q →

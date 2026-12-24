@@ -231,8 +231,10 @@ theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
 theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S') :
     PoolInitSpec rt S' off := fun σ T =>
   SpecOrStopIn.weaken (h σ T)
-    (fun _ ⟨a, t, u, np, mp, nw, ns, ga⟩ =>
-      ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga⟩)
+    (fun _ ⟨a, t, ⟨w, o, v, nv, hv⟩, np, mp, nw, ns, ga, df, al⟩ =>
+      ⟨RtPre.down hle a, t,
+        ⟨w, o, v, nv, fun p hp => ⟨fun hs => (hv p hp).1 (scratch_mono a.1 hle hs), (hv p hp).2⟩⟩, np,
+        mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga, df, al⟩)
     fun _ _ hm ⟨σ', p, wp, tbs, a, b, c, d, e, f, g⟩ =>
       ⟨σ', p, wp, tbs, RtPost.up hm.1.1 hle a, b, c, d,
         fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,

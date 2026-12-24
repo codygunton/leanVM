@@ -695,7 +695,7 @@ bump word `h`, at `h + 16` and `h + 672`, live after it (`poolσ`). -/
 theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hpool : addrOf poolLabel = poolW) (hpanic : addrOf globalPanicCountLabel = panicW) :
     PoolInitSpec wrt S dtpoff := by
-  rintro σ T m ⟨hpre, htop, -, hnp, hmapP, -, hstkP, hga⟩
+  rintro σ T m ⟨hpre, htop, -, hnp, hmapP, -, hstkP, hga, -⟩
   rw [hpool] at hmapP hstkP
   obtain ⟨perf, eff, hperf, heff, -, hT, -⟩ := htop
   rw [htopo] at hperf heff
