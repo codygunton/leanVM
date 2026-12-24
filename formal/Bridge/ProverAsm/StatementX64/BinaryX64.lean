@@ -46,7 +46,7 @@ def proverGotSyms : List Label :=
     "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write"]
 
 /-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
-def tlsSymOf (ld : Label) : Label := (ld.dropRight "@TLSLD".length).toString
+def tlsSymOf (ld : Label) : Label := String.ofList (ld.toList.take (ld.length - "@TLSLD".length))
 
 /-- Binary ELF64 specification of the x86-64 prover pin. -/
 def proverX64ElfSpec : X64ElfSpec where
@@ -183,7 +183,7 @@ checked code reaches through a slot and the imported stops. -/
 def LoaderImage [Kraken.Labels] (elfBytes : ByteArray) (bias : Nat) (loaded : Label → Nat)
     (m : MachineData) : Prop :=
   ∀ l ∈ proverLoaderSyms, ∃ s, x64LoaderSlot elfBytes l = some s ∧
-    WordAt m.dmem (BitVec.ofNat 64 s) 8 (modelAddr bias (loaded l)) ∧
+    ProverAsm.Runtime.WordAt m.dmem (BitVec.ofNat 64 s) 8 (modelAddr bias (loaded l)) ∧
     (Kraken.label! l).toBitVec.toNat = modelAddr bias (loaded l)
 
 /-- The procedure linkage table's labels the linked process uses: `_Unwind_Resume@PLT`, the stub the 293
@@ -194,8 +194,8 @@ def proverPltLabels : List Label := ["_Unwind_Resume@PLT", gotLabel "_Unwind_Res
 /-- `jmpq *l@GOTPCREL(%rip)` as Kraken's parser reads it (the shape of the ingested
 `callq *memcpy@GOTPCREL(%rip)`; the decoder's form of `FF 25 disp32` matches it, `targetMatches`). -/
 def pltStubInstr (l : Label) : Instr :=
-  .regular .W64 .W64 (.jmp (.mem { base := some .rip, idx := none,
-    disp := .sub (.label (gotLabel l)) .after_current_instruction }))
+  .regular .W64 .W64 (.jmp (.mem
+    { base := some .rip, idx := none, disp := .sub (.label (gotLabel l)) .after_current_instruction }))
 
 /-- The procedure linkage table stub of `l` at `vaddr`: its label `l@PLT` and `pltStubInstr l`, 6 bytes
 (`FF 25 disp32`). -/

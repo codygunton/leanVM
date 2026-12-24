@@ -47,15 +47,15 @@ theorem loaderBounds_slot {elfBytes : ByteArray} {bias : Nat} {loaded : Label �
 
 /-- `SCRATCH`'s `…@TLSLD` operand is one of the thread-locals the code reaches. -/
 theorem scratchTlsIndexLabel_mem : ProverAsm.Runtime.scratchTlsIndexLabel ∈ tlsIndexSyms := by
-  simp [ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchLabel, tlsIndexSyms]
+  decide
 
 /-- `SCRATCH`'s `@DTPOFF` operand is the one `LinkedTlsLayout` binds for its `…@TLSLD` operand. -/
 theorem scratchDtpoffLabel_eq : dtpoffLabelOf ProverAsm.Runtime.scratchTlsIndexLabel = ProverAsm.Runtime.scratchDtpoffLabel := by
-  simp [dtpoffLabelOf, tlsSymOf, ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchDtpoffLabel]
+  decide
 
 /-- `SCRATCH`'s `…@TLSLD` operand names `SCRATCH`. -/
 theorem tlsSymOf_scratch : tlsSymOf ProverAsm.Runtime.scratchTlsIndexLabel = ProverAsm.Runtime.scratchLabel := by
-  simp [tlsSymOf, ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchLabel]
+  decide
 
 /-- **`SCRATCH`'s `@DTPOFF` label on the linked host**, from the ELF's thread-local layout: the host's labels
 RESOLVE it (`label?`, not `label!`'s default) to `SCRATCH`'s thread-pointer offset in the ELF's TLS segment,
