@@ -12,10 +12,15 @@ the contracts state (`proverRodata`), the relocated read-only tables, the contra
 ingested functions' jump tables among them (`proverRelro`), the writable statics the ingested code
 names (`proverData`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
 hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
-unresolved
-(`proverExtern`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
-it, the `Host` that `mkX64Host` builds puts each table's label at its address in the layout, and the
-end statements hold there with their placement hypothesis discharged.
+unresolved (`proverExtern`).
+
+`LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against it and every runtime `X`
+beside its checked sections, the `Host` that `mkX64HostExt` builds puts each table's label at its address in
+the layout, the stop entries are told apart and the environmental sites are the code's actual calls, and the
+end statements hold there with their placement hypothesis discharged. `LinkedRuntimeInstance`: what makes an
+`X` an instance of the actual linked process, against the same ELF and layout (CHECKED versus EXTENSION
+labels, each external label's binding, no spurious stop). Whether the end statements are non-vacuous on the
+linked host is NOT ESTABLISHED.
 -/
 
 @[expose] public section
@@ -45,10 +50,16 @@ conclusions there.
 
 `X` is quantified universally, once, for both entries. This does NOT verify the actual runtime of the
 linked process: quantifying over `X`, or exhibiting some witness `X`, says nothing of the real C library,
-loader or kernel. The real process is an instance only through `LinkedRuntimeBound` (each external label
-at the ELF's actual target, the targets from lane A's executable checks) and the runtime's contracts as
+loader or kernel. The real process is an instance only through `LinkedRuntimeInstance` (each external
+label bound against the same ELF and layout by lane A's executable checks) and the runtime's contracts as
 the trusted assumption about that runtime (`TCB-runtime.md`). With `X = []` the runtime's labels are
-unresolved, and `RuntimeOk` can be neither witnessed nor refuted there.
+unresolved; that the premises can be met on the linked host is NOT ESTABLISHED (F1 may refute them).
+
+(S) `raw_vec::handle_error`'s address is no other stop entry's, so `AtAllocFailure`'s RDI guard tells its
+`AllocError` arm from every other listed stop; (S*) no ingested function's entry other than a stop entry is
+at a stop entry's address, so no checked call target is a spurious stop; (R) each environmental site is the
+call directive of the placed code that pushes `label! ret − back`, one step from it reaching the site's
+entry (decision 14 (c)).
 
 Its proof uses only the structural part of acceptance (`verifyX64Elf_layout`), as
 `VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined`'s does: that the bytes of `elfBytes` decode to
@@ -65,6 +76,16 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
       Kraken.label! proverRelro[j].1 = Int64.ofNat (lay.relroAddrs.getD j 0)) ∧
     (∀ j (hj : j < proverData.length),
       Kraken.label! proverData[j].1 = Int64.ofNat (lay.dataAddrs.getD j 0)) ∧
+    (∀ l ∈ envStopEntries.tail, Kraken.label! handleErrorLabel ≠ Kraken.label! l) ∧
+    (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, ∀ f ∈ proverFunctions,
+      f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries → Kraken.label! f.1 ≠ Kraken.label! s) ∧
+    (∀ s ∈ envSites, ∃ k,
+      Host.prog[k]? = some (.instr (.regular .W64 .W64
+        (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
+      Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧
+      ∀ st : MachineState, st.pc = Host.addrOf k →
+        8 ≤ (rspOf st.data).toNat → Mapped st.data.dmem (rspOf st.data - 8#64) 8 →
+        step1 Host.exe st (fun st' ↦ AtEnvSite st' s)) ∧
     ProveCorrectOn S Sw (S + frames) ∧ ExecuteCorrectOn S Sw (S + frames)
 
 /-- The labels a linked prover's host must resolve outside the checked sections: those the ingested
@@ -76,22 +97,60 @@ targets of the process. -/
 def proverLinkedExtLabels : List Label :=
   proverExtern ++ ProverAsm.Runtime.runtimeSyms ++ ProverAsm.Runtime.stopEntries ++ envStopEntries
 
-/-- **The concrete instantiation obligation** for a runtime `X` beside an accepted layout `lay`, against
-the targets `tgt` of the linked process: every external label (`proverLinkedExtLabels`, the stop entries
-and the premises' labels included) is defined in `X` at its actual target in the linked ELF (`tgt l`, its
-`.symtab` address, or the value the eager-binding loader writes in its GOT slot for the runtime's
-functions; `tgt` is to be the value lane A's executable checks compute: the external-target check and
-`extGotSyms`), and no external label other than a stop entry is at a stop entry's address (no spurious
-stop: a runtime whose code put `AtStop` at a non-stop function would make a stop vacuous). It is a
-requirement on the witness and on the correspondence claim, not a premise of `LinkedElfTheorems`; model-
-only sections of `X` (the unrelaxed `__tls_get_addr` stub and its slot that the relaxed process does not
-run) are not bound by it, and their agreement with the relaxed instructions stays trusted evidence. -/
-def LinkedRuntimeBound (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
-    (hX : lay.structuralOkExt proverX64ElfSpec X = true) (tgt : Label → Option Nat) : Prop :=
+/-- The stop entries: the panic and abort entries and the environmental stops. -/
+def proverStops : List Label := ProverAsm.Runtime.stopEntries ++ envStopEntries
+
+/-- The CHECKED labels: those the checked sections define (the ingested code, the tables, the GOT slots of
+`lay`, the statics), at the addresses the accepted ELF gives. -/
+def proverCheckedLabels (lay : X64ElfLayout) : List Label := progLabels (lay.flatProg proverX64ElfSpec)
+
+/-- The EXTENSION labels: those the further sections `X` define. -/
+def extensionLabels (X : List (FlatSec Instr ConstExpr)) : List Label := progLabels (X.flatMap (·.prog))
+
+/-- The MODEL-ONLY labels of a runtime: the unrelaxed thread-local access's `__tls_get_addr`, its
+procedure linkage table stub and its GOT slot. The linked process runs the relaxed form (`mov %fs:0,%rax`)
+and never reaches them; their agreement with it is trusted evidence (the `LoaderTls` row), not a binding. -/
+def proverModelOnlyLabels : List Label :=
+  ["__tls_get_addr", "__tls_get_addr@PLT", gotLabel "__tls_get_addr"]
+
+/-- The stop entries the linked ELF imports (undefined in its `.symtab`): the loader binds them. -/
+def proverImportedStops : List Label := ["abort", "_Unwind_Resume"]
+
+/-- **The concrete instantiation obligation**: `X` is an instance of the actual linked process of `elfBytes`
+at the accepted layout `lay`, judged against that same ELF and layout. Each of `proverLinkedExtLabels`
+(every external reference, the stop entries and the labels that appear only in premises included) is
+either CHECKED (defined by `lay`'s sections, at the ELF's address) or an EXTENSION label of `X`, bound by
+its class:
+- the ELF defines it (`x64ExtTargets`, lane A: its one `.symtab` address, link-time coordinates, so the one
+  load bias of the PIE moves it with the checked sections): `X` puts it exactly there, below `2^63` (no
+  truncation by `Int64.ofNat`), and the checked edges to it are verified (`x64ExtEdgesOk`: call, jump and
+  conditional-jump targets; RIP-relative data operands remain an unverified class);
+- the ELF does not define it: a runtime symbol (bound by the loader through its GOT slot: `x64GotEvidenceOk`
+  checks the slot's relocation, RELRO and BIND_NOW; `GotSlots` states the slot's content), a stop entry the
+  ELF imports, or a model-only label (no binding).
+No label of `X` other than a stop entry is at a stop entry's address, and no section of `X` defining a stop
+entry meets a checked section (no spurious stop at checked code). The statement does not take it as a
+premise: it is what a non-vacuity witness and the correspondence claim must meet. MISSING: its proof of
+consumption (that an `X` meeting it with the joint witness's state satisfies `LinkedElfTheorems`' premises
+at the ELF's real targets), and the coverage lemma that every label the ingested code references is checked
+or in `proverExtern` (from `x64ExtEdgesOk` and the decoder's `allowExt` rule). The three functions are lane
+A's (`prover-fv/a-decoderext3-held`, DecoderExt3), not in this base. -/
+def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
+    (hX : lay.structuralOkExt proverX64ElfSpec X = true) : Prop :=
   letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
-  (∀ l ∈ proverLinkedExtLabels, ∃ a, tgt l = some a ∧ Kraken.Labels.label? l = some (Int64.ofNat a)) ∧
-  ∀ l ∈ proverLinkedExtLabels, ∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries,
-    l ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries → Kraken.label! l ≠ Kraken.label! s
+  x64ExtEdgesOk proverX64ElfSpec elfBytes lay = true ∧
+  x64GotEvidenceOk proverX64ElfSpec elfBytes lay = true ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ proverCheckedLabels lay ∨ l ∈ extensionLabels X) ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X → ∀ a,
+    x64ExtTargets proverX64ElfSpec elfBytes lay l = some a →
+      a < 2 ^ 63 ∧ Kraken.Labels.label? l = some (Int64.ofNat a)) ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X →
+    x64ExtTargets proverX64ElfSpec elfBytes lay l = none →
+      l ∈ ProverAsm.Runtime.runtimeSyms ∨ l ∈ proverImportedStops ∨ l ∈ proverModelOnlyLabels) ∧
+  (∀ l ∈ extensionLabels X, ∀ s ∈ proverStops, l ∉ proverStops → Kraken.label! l ≠ Kraken.label! s) ∧
+  ∀ sec ∈ X, (∃ s ∈ proverStops, Directive.label s ∈ sec.prog) →
+    ∀ c ∈ lay.rawSections proverX64ElfSpec,
+      c.vaddr + c.byteLen ≤ sec.vaddr ∨ sec.vaddr + max 1 sec.byteLen ≤ c.vaddr
 
 end ProverAsm.Statement.X64
 
