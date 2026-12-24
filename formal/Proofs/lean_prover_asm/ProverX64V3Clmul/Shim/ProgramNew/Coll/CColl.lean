@@ -178,7 +178,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
         vecBlock 32 ([] : List (Nat × Nat × Nat × Nat)).length
           (gOf σL (coll.envAt r.k g st.data) 73).toNat = treeBlocks none := rfl
     rw [hv]
-    exact ph_leaf hr hS hA rfl hph hm (by decide +kernel) fun j hj => gOf_none (by revert j; decide)
+    exact ph_leaf hr hS hA rfl hph hm ww_c1 fun j hj => gOf_none (by revert j; decide)
   · -- an empty tree, a leaf root
     simp only [CondsOk, AllOf] at hc
     obtain ⟨c1, c2, c3, -⟩ := hc
@@ -187,7 +187,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     have h70 : (g 70).toNat = 0 := of_decide_eq_true c1
     obtain ⟨t0, rfl, h69a, h0, hsh⟩ := hempty h69 (hlen0.symm.trans (of_decide_eq_true c3))
     have hSh := shapeAt_of_pshape t0 _ none hsh
-    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := z) hm (by decide +kernel) [(75, .var 69)] (by decide)
+    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := z) hm ww_c2 [(75, .var 69)] (by decide)
     have hF := frontAt_all hSh t0.count le_rfl
     have hx : (t0.addr, 368) ∈ (g 31, 128 * r.prog.length) ::
         bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
@@ -229,7 +229,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     have h7 : (g 70).toNat % 8 = 0 := of_decide_eq_true c2
     obtain ⟨t0, rfl, h69a, h0, hsh⟩ := hempty h69 (hlen0.symm.trans (of_decide_eq_true c5))
     have hSh := shapeAt_of_pshape t0 _ none hsh
-    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zx 0) hm (by decide +kernel) [(75, .var 69), (82, .var 70)]
+    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zx 0) hm ww_c3 [(75, .var 69), (82, .var 70)]
       (by decide)
     have hx : (t0.addr, 464) ∈ (g 31, 128 * r.prog.length) ::
         bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
@@ -260,7 +260,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     have h7 : ¬(g 70).toNat % 8 = 0 := of_decide_eq_false c1
     obtain ⟨t0, rfl, h69a, h0, hsh⟩ := hempty h69 (hlen0.symm.trans (of_decide_eq_true c4))
     have hSh := shapeAt_of_pshape t0 _ none hsh
-    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zd) hm (by decide +kernel)
+    obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zd) hm ww_c4
       [(75, .var 69), (83, .lit 0), (82, .bin .and .W64 (.var 70) (.lit 7))] (by decide)
     have hx : (t0.addr, 464) ∈ (g 31, 128 * r.prog.length) ::
         bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
@@ -319,7 +319,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
       · cases h
       · cases ht1; rfl
     subst hnc
-    obtain ⟨hs, hk, hdf⟩ := Chunk.leaf_mem hr hS hA rfl hm (.inl rfl) (by decide +kernel)
+    obtain ⟨hs, hk, hdf⟩ := Chunk.leaf_mem hr hS hA rfl hm (.inl rfl) ww_c6
     refine .done _ (.inl ⟨_, next_c (B := pa) (σ := σPa) hr hS hA (by decide +kernel)
       (by decide +kernel) hm hpc e_pa (keys_none (by decide)) (l1 := coll.dirty ++ [(0, 0, fsz)])
       (l2 := []) (List.append_nil _).symm (by decide +kernel) rfl hrt (fresh_none11 rfl)
@@ -329,9 +329,9 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
       ⟨t0, (g 70).toNat, st.data.dmem, ?_, hsh, fun b hb i hi => ?_, gOf_some rfl |>.trans hlenE,
         by omega, hcn, (gOf_some rfl).trans hshl, by rw [gOf_none rfl]; exact h69a,
         by rw [gOf_none rfl]; rfl, by rw [gOf_none rfl]; exact h71', ?_⟩⟩)
-    · exact blkG_perm (ph_leaf hr hS hA rfl hph hm (by decide +kernel)
+    · exact blkG_perm (ph_leaf hr hS hA rfl hph hm ww_c6
         fun j hj => gOf_none (by revert j; decide)).1 (blocks_perm t0) |> fun h =>
-          ⟨h, (ph_leaf hr hS hA rfl hph hm (by decide +kernel) fun j hj => gOf_none (by revert j; decide)).2⟩
+          ⟨h, (ph_leaf hr hS hA rfl hph hm ww_c6 fun j hj => gOf_none (by revert j; decide)).2⟩
     · exact RtIn.agree hr.2 hrt hs (fun _ h => h) b (node_nb hb) i hi
     · show (gOf σPa (coll.envAt r.k g st.data) 79).toNat % 2 = 1
       rw [gOf_some rfl]

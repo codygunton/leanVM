@@ -97,7 +97,8 @@ theorem rx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (hj : j < 7) {g : Nat
   have hbB : BaseOk (rx (j + 1)) = true := by
     have := rx_walk (j + 1)
     rcases Nat.lt_or_ge (j + 1) 7 with h | h
-    · exact (this h).2.2.2.2.1
+    · obtain ⟨_, _, _, _, _, hb, _⟩ := this h
+      exact hb
     · obtain rfl : j = 6 := by omega
       decide +kernel
   refine desc_edge hr hS hA hbA hbB hcs (nA := 376) ?_ hND hm hpc hok (by decide) rfl hcov hww

@@ -35,8 +35,8 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
   have hn64 : 32 * t.count < 2 ^ 64 := by omega
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) wPa ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine alloc_call hra hSc hr hA (by decide +kernel) rfl hm hpc (by decide +kernel) (by decide +kernel)
-    (j := 82) (n := 32 * t.count) (by decide +kernel) h82 (by omega) hn64 (by decide +kernel) hrt rfl
+  refine alloc_call hra hSc hr hA (by decide +kernel) rfl hm hpc ww_pa rsp_pa
+    (j := 82) (n := 32 * t.count) rdi_pa h82 (by omega) hn64 rsi_pa hrt rfl
     e_pa_al (by decide +kernel) rfl rfl rfl ?_
   intro d2 g' hg hk2 hcase
   have e : ∀ q, q ≠ 73 → g' q = g q := hg
@@ -119,7 +119,7 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
     have e : ∀ j, j ≠ 78 → gOf [(78, .var 71)] (al.envAt r.k g st.data) j = g j := fun j hj =>
       gOf_none (by simp [List.lookup_cons, beq_eq_false_iff_ne.mpr hj])
     have hrt := hcs.1.1.2.2.2.2.2.2.2.2.2.2.2
-    obtain ⟨hs, hk, hdf⟩ := Chunk.leaf_mem hr hS hA rfl hm (.inl rfl) (by decide +kernel)
+    obtain ⟨hs, hk, hdf⟩ := Chunk.leaf_mem hr hS hA rfl hm (.inl rfl) ww_al4
     refine .done _ (.inr ⟨_, next_c (B := hd0) (σ := [(78, .var 71)]) hr hS hA (by decide +kernel)
       (by decide +kernel) hm hpc e_al_hd0 (keys_none (by decide)) (l1 := al.dirty ++ [(0, 0, fsz)])
       (l2 := []) (List.append_nil _).symm (by decide +kernel) rfl hrt (fresh_none11 rfl)

@@ -352,6 +352,16 @@ theorem fw_buf1 : ∀ t < 8, findWrite 14 (16 + t) wSt2.S1.mem = some (.load 13 
   decide +kernel
 theorem fw_len1 : ∀ t < 8, findWrite 14 (24 + t) wSt2.S1.mem = some (.load 13 16 8, t) := by
   decide +kernel
+theorem ww_c1 : writesWithin wColl.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_c2 : writesWithin wColl.S2 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_c3 : writesWithin wColl.S3 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_c4 : writesWithin wColl.S4 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_c6 : writesWithin wColl.S6 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_pa : writesWithin wPa.S0 [(0, 0, 8)] = true := by decide +kernel
+theorem rsp_pa : wPa.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem rdi_pa : wPa.S0.reg .rdi = some (.var 82) := by decide +kernel
+theorem rsi_pa : wPa.S0.reg .rsi = some (.lit 8) := by decide +kernel
+theorem ww_al4 : writesWithin wAl.S4 [(0, 0, fsz)] = true := by decide +kernel
 theorem cov_z_zc : (z.dirty ++ []).all (covered [(89, .ptr 11 0)] [] z zc) = true := by decide +kernel
 theorem ww_z0 : writesWithin wZ.S0 [] = true := by decide +kernel
 theorem cov_z_zl : (z.dirty ++ []).all (covered σZl [] z zl) = true := by decide +kernel

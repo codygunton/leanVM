@@ -321,7 +321,8 @@ theorem zx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (hj : j < 7) {g : Nat
     gOf_none (by simp [List.lookup_cons, beq_eq_false_iff_ne.mpr hq])
   have hbB : BaseOk (zx (j + 1)) = true := by
     rcases Nat.lt_or_ge (j + 1) 7 with h | h
-    · exact (zx_walk (j + 1) h).2.2.2.2
+    · obtain ⟨_, _, _, _, hb⟩ := zx_walk (j + 1) h
+      exact hb
     · obtain rfl : j = 6 := by omega
       decide +kernel
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) hw ⟨trivial, trivial⟩ ?_
