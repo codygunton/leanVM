@@ -54,13 +54,13 @@ def proveVtables [Kraken.Labels] : List (Label × Label) :=
     ProverAsm.Statement.Whir.X64.openVtables ++ ProverAsm.Statement.Whir.X64.whirVtables ++ rowsVtables
 
 /-- The read-only data none of the runtime's or the pool's (`RodataSafe`): the tables, the vtables, the
-dyn `Table` vtables, `TABLES`' initializer's, the grind's, the panic counter, the round constants,
+dyn `Table` vtables, `TABLES`' initializer's, the Merkle builder's flags' `Once` closure's, the grind's, the panic counter, the round constants,
 `g_powers`' constant, the thread-local indices. -/
 def proveRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tableRegions proveTables ++ vtableRegions (dispatchVtables proveVtables) ++
     vtableRegions ([arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map
       (·, 56)) ++
-    [(addrOf gPowInitVtableLabel, 40), (addrOf TranscriptTier.grindVtableLabel, 48),
+    [(addrOf gPowInitVtableLabel, 40), (addrOf claimOnceVtableLabel, 40), (addrOf TranscriptTier.grindVtableLabel, 48),
       (TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize),
       (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)] ++ ProverAsm.Statement.Bus.X64.busShared ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
@@ -107,10 +107,27 @@ def ProveStateUninit [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp
     GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
     (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
 
-/-- **`prove_execution`'s environment** at its entry `m`: `ProveFrame` and `ProveState`. -/
+/-- **The bytes `ProveState` reads**: the pool's (`PoolReads`: its memory, `TOPOLOGY`, `POOL`, `WORKER_ID`, the panic
+counter, the workers' `SCRATCH` cells), `IN_TASK`, `TABLES`' 56 bytes and its buffers, the read-only data. -/
+def ProveStateReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  PoolReads pool wp T cell sc.tbs sc.off d q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q ∨ InRegions proveRo q
+
+/-- **The bytes `ProveStateUninit` reads**: `TOPOLOGY`, `POOL`, the panic counter, `IN_TASK`, `TABLES`' 56 bytes and
+its buffers, the read-only data. -/
+def ProveUninitReads [Kraken.Labels] (tb : BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) 16 q ∨
+    InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q ∨ InRegions proveRo q
+
+/-- **`prove_execution`'s environment** at its entry `m`: `ProveFrame` and `ProveState`, the bytes `ProveState` reads
+off the `S` bytes of stack below RSP and the return address (so the callees' and the function's own stack writes keep
+them). -/
 def ProveEnv [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (m : MachineData) : Prop :=
-  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m
+  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m ∧
+    ∀ q, ProveStateReads T pool wp cell tb sc m.dmem q → ¬ scratchRet m S q
 
 end
 
