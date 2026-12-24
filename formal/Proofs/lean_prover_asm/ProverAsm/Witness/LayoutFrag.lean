@@ -325,7 +325,7 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
     have hh : HoldsAt dmL (0x4A0000 : BitVec 64) jtBytes := holdL 9 (by decide)
     unfold OffsetCoordsJTAt
     rw [jtRegion_eq]
-    refine ⟨fun j hj ↦ ⟨0xFFB60000#32, ?_, ?_⟩, ⟨by decide, ?_⟩, fun r hr ↦ ?_, fun _ _ h ↦ h⟩
+    refine ⟨fun j hj ↦ ⟨0xFFB60000#32, ?_, ?_⟩, ⟨noWrap_of (by decide), ?_⟩, fun r hr ↦ ?_, fun _ _ h ↦ h⟩
     · have hj6 : j < 6 := by simpa [offsetCoordsArms] using hj
       have ha : addrOf offsetCoordsJT = (0x4A0000 : BitVec 64) := congrArg Prod.fst jtRegion_eq
       rw [ha]
@@ -339,7 +339,7 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
       have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
       rw [this]; decide
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl <;> decide
+      rcases hr with rfl | rfl <;> (unfold Apart; decide)
   · -- a vtable: data memory, off the stack, none of the runtime's
     obtain ⟨hj, ha, h56⟩ := vtSizes_ok v hv
     rw [ha, h56]
@@ -401,7 +401,19 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   · show (wordOf dmL (off (execAt sL) 24) 8).log2 ≤ 32
     rw [execAt_sL, wordOf_at h3 24 8 (by decide)]
     decide
-  · refine ⟨fun i hi ↦ ?_, imageL, imageApartL⟩
+  · refine ⟨fun i hi ↦ ?_, ?_, ?_, imageL, imageApartL⟩
+    rotate_left
+    · have hv : proveLayoutOfLoc.progLen sL = 1 := by
+        show wordOf dmL (off progL 16) 8 = 1
+        have hp2 : HoldsAt dmL progL (z 16 ++ w 1) := holdL 2 (by decide)
+        rw [wordOf_at hp2 16 8 (by decide)]
+        decide
+      rw [hv]; rfl
+    · have hv : proveLayoutOfLoc.memLen sL = 1 := by
+        show wordOf dmL (off (execAt sL) 24) 8 = 1
+        rw [execAt_sL, wordOf_at h3 24 8 (by decide)]
+        decide
+      rw [hv]; rfl
     simp only [proveLayoutOfLoc, Vector.getElem_ofFn]
     show wordOf dmL (off (execAt sL) (80 + 32 * i)) 8 ≤ 2 ^ 30
     rw [execAt_sL]

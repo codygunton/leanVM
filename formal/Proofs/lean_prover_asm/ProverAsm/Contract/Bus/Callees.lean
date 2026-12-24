@@ -9,6 +9,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import ProverAsm.Contract.Bus.JumpTable
 public import Bridge.ProverAsm.Statement.Build.X64
 public import ProverAsm.Contract.Bus.LayoutDrop
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -236,7 +237,7 @@ def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc 
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ logBc logMem rows, SpecOrStop (Kraken.label! layoutOfLabel) (LayoutOfPre rt S σ logBc logMem rows)
+  ∀ σ logBc logMem rows, Statement.SpecOrAlloc (Kraken.label! layoutOfLabel) (LayoutOfPre rt S σ logBc logMem rows)
     (LayoutOfPost rt S σ logBc logMem rows)
 
 /-! ## `leaf::accumulate_form` -/

@@ -157,6 +157,24 @@ theorem log2_of_popcnt {x : BitVec 64}
   refine ⟨by rw [hl]; exact hp, ?_⟩
   rw [hl, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-- `popcnt (2 ^ k) == 1` for each `k < 64`. -/
+theorem popcnt_pow_tab : ∀ k < 64,
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ k))) (BitVec.ofNat 64 1) = true := by
+  decide +kernel
+
+/-- **A power of two's `popcnt` is `1`**: the test `log2_strict_usize`'s `assert` makes passes. -/
+theorem popcnt_of_pow {x : BitVec 64} {k : Nat} (h : x.toNat = 2 ^ k) :
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 x) (BitVec.ofNat 64 1) = true := by
+  have hk : k < 64 := by
+    have hx := x.isLt
+    rw [h] at hx
+    exact (Nat.pow_lt_pow_iff_right (by decide)).1 hx
+  have hx : x = BitVec.ofNat 64 (2 ^ k) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hk)]
+  rw [hx]
+  exact popcnt_pow_tab k hk
+
 end
 
 end ProverAsm.Layout.X64.Frag

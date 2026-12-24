@@ -14,12 +14,11 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 # The `layout_of` fragment's walks between its cuts (`ProverAsm.Layout.X64.Frag.Cuts`)
 
 - `w0` from `c0`: a length that is not a power of two (the program's, `S0`; the memory's, `S1`) reaches the call
-  of `panic_fmt` (1266); else the call of `layout_of` (`S2`), its arguments the `Layout`'s slot `2432(%rsp)`
-  (RDI), the lengths' `tzcnt` (RSI, RDX), the row counts' array `480(%rsp)` (RCX), the row counts copied there
-  from the execution's bytes `80` to `240`;
+  of `panic_fmt` (1266), which the precondition excludes; else the call of `layout_of` (`S2`), its arguments the
+  `Layout`'s slot `2432(%rsp)` (RDI), the lengths' `tzcnt` (RSI, RDX), the row counts' array `480(%rsp)` (RCX),
+  the row counts copied there from the execution's bytes `80` to `240`;
 - `wL` from `cL`: `mu < 31` reaches `.LBB325_19` (118, `S0`), else the `Err` writes and the call of
   `drop_glue::<Layout>` (112, `S1`);
-- `wStop` from the stop call (1266): `panic_fmt`.
 -/
 
 namespace ProverAsm.Layout.X64.Frag
@@ -33,7 +32,6 @@ set_option Elab.async false
 
 sym_walk w0 := run code jt cuts c0.i c0.S
 sym_walk wL := run code jt cuts cL.i cL.S
-sym_walk wStop := run code jt [] 1266 stopS
 
 /-- The program's length, `16(%rsi)`. -/
 abbrev progS : Sym := .load 1 0 8
@@ -43,11 +41,6 @@ abbrev memS : Sym := .load 2 0 8
 
 /-- The row count of table `t`, `80 + 32 t` of the execution. -/
 abbrev rowS (t : Nat) : Sym := .load 2 (56 + 32 * t) 8
-
-/-- `w0`'s two panics jump to the stop call with RSP as at the start, the lengths' tests failed: the program's
-(`S0`), the memory's (`S1`, the program's passed). -/
-theorem w0_stops : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 /-- `layout_of`'s call leaf of `w0`: the `Layout`'s slot (RDI), the lengths' `tzcnt` (RSI, RDX), the row counts'
 array (RCX), RSP the callees' return slot. -/

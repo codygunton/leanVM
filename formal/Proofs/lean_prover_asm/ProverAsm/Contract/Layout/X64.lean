@@ -17,7 +17,8 @@ stated as `Commit.X64.CommitSpec` is: the arguments where a location (`*Loc`) sa
   MAX_STACKED_LOG { return Err(WitnessOutOfRange { log_committed: mu }) }`. Two exits: `.LBB325_19` (directive
   `118`) with the model's `layoutOf` in the frame and `mu ≤ 30`, and the `Err` path's call of
   `drop_glue::<Layout>` (directive `112`) with `ProveError::WitnessOutOfRange` written to the result. A length
-  that is not a power of two panics (`log2_strict_usize`'s `assert`, `.LBB325_205`).
+  that is not a power of two panics (`log2_strict_usize`'s `assert`, `.LBB325_205`): the precondition excludes it,
+  so the run stops only on an allocation failure (`Fragment2OrAlloc`).
 
 The fragment starts at the label `.LBB325_13` (directive `69`), which the unconstrained reads' test jumps to when
 there are none; directive `176`, which the B2.7 map names its end, is the `vzeroupper` before
@@ -30,16 +31,18 @@ namespace ProverAsm.Contract.Layout
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Callees
+open ProverAsm.Statement (AtAllocFailure)
 
 /-! ## Fragments with two exits -/
 
-/-- **A fragment's contract with two exits**: from `start`, in any state `m` satisfying `P`, the machine
-inevitably reaches `ok` in a state `m'` with `Qok m m'`, `err` in a state `m'` with `Qerr m m'`, or a stop
-entry. -/
-def Fragment2OrStop [Host] (start ok err : Int64) (P : MachineData → Prop)
+/-- **A fragment's contract with two exits whose run may stop on an allocation failure**: from `start`, in any
+state `m` satisfying `P`, the machine inevitably reaches `ok` in a state `m'` with `Qok m m'`, `err` in a state
+`m'` with `Qerr m m'`, or an allocation failure's entry (`AtAllocFailure`). Every other stop (a panic, an abort)
+is excluded: the proof refutes it (decision 14(c)), as `FragmentOrAlloc` for a fragment with one exit. -/
+def Fragment2OrAlloc [Host] (start ok err : Int64) (P : MachineData → Prop)
     (Qok Qerr : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = ok ∧ Qok m st.data) ∨ (st.pc = err ∧ Qerr m st.data) ∨ AtStop st) ⟨m, start⟩
+    (fun st ↦ (st.pc = ok ∧ Qok m st.data) ∨ (st.pc = err ∧ Qerr m st.data) ∨ AtAllocFailure st) ⟨m, start⟩
 
 /-- **What a fragment that calls the runtime leaves**, from `m` with the runtime at `σ` to `m'` with it at
 `σ'`: RSP as at the start, the runtime's invariant (`RtAt`), every live block still live, the mapped memory
@@ -91,7 +94,9 @@ counts' slots, the result and the bytes read apart, off the stack, none of the r
 the caller's result are not `prove_execution`'s locals); the sizes `layout_of`'s contract asks (`LayoutOfPre`:
 `log2` of each length at most `32`, each table at most `2^30` rows), which a run gives: the program at most
 `2^32` instructions (`u32` indices), the memory at most `MAX_CELLS = 2^28` cells, each table at most
-`MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
+`MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); both lengths powers of two, which `log2_strict_usize` asserts
+(`Program::new` rejects a bytecode whose length is not one; `execute` sets the memory's length to a power of
+two); the `mu` check after `layout_of` refuses the stacks past the
 verifier's window; what `layout_of` reads of the image (`LayoutOfImage`, apart from the `Layout`'s and the row
 counts' slots), apart from the frame and its callees' return slot (`layoutOfImageRegions`: read-only data is not
 `prove_execution`'s locals). The
@@ -105,24 +110,24 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (poo
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)] ∧
     (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ (∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30) ∧
+    loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
     LayoutOfImage σ S [(loc.layout m, 208), (loc.rowsArg m, 48)] m ∧
     RegionsApart layoutOfImageRegions [(rspOf m - BitVec.ofNat 64 8, loc.frameBytes + 8)]
 
-/-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, in its
-208 bytes and heap blocks `bl` handed out during the fragment (`LayoutBlocks`: fresh and live, none of the
-runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs; the blocks its drop frees), its
-`mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
+/-- The `Ok` exit: the model's `layoutOf` at the lengths' log-sizes at `loc.layout`, in its 208 bytes and heap
+blocks `bl` handed out during the fragment (`LayoutBlocks`: fresh and live, none of the runtime's, off the stack,
+as the build fragment's `BuildPre` asks of its inputs; the blocks its drop frees), its `mu` at most
+`MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
 the frame's clobbered slots and where `layout_of` may write (`FragRt`); the hole left alone (`HoleKept`); the
 direction flag clear. -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
   ∃ σ' bl, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
-    loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
     LayoutBlocks S σ σ' m m' m'.dmem (loc.layout m) (loc.layoutRs m) bl ∧
     (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack ∧ HoleKept m m' ∧ m'.df = false
 
-/-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
+/-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: the model's
 `layoutOf` at `loc.layout` in heap blocks `bl` handed out during the fragment (`LayoutBlocks`, which the drop
 frees), its `mu` above `MAX_STACKED_LOG`, and the result
 `Err(ProveError::WitnessOutOfRange { log_committed: mu })`; the live registers hold their values; memory changed
@@ -132,17 +137,17 @@ def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
     (m m' : MachineData) : Prop :=
   ∃ σ' bl, FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
     RegsAt loc.errRegs m m' ∧
-    loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
     LayoutBlocks S σ σ' m m' m'.dmem (loc.layout m) (loc.layoutRs m) bl ∧
     Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (loc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu ∧ HoleKept m m' ∧ m'.df = false
 
-/-- **The `layout_of` fragment's contract**, from `start` to `ok` or `err`: under `layout_of`'s contract with `Sl`
-bytes of stack (`LayoutOfSpec`, lane A's `a-layoutof`), its call taking `8` more. -/
+/-- **The `layout_of` fragment's contract**, from `start` to `ok` or `err`, or an allocation failure: under
+`layout_of`'s contract with `Sl` bytes of stack (`LayoutOfSpec`, lane A's `a-layoutof`), its call taking `8`
+more. -/
 def LayoutOfFragSpec [Host] (rt : Runtime) (S Sl : Nat) (start ok err : Int64) (loc : LayoutOfLoc) : Prop :=
   Sl + 8 ≤ S → LayoutOfSpec rt Sl → ∀ σ pool wp cell T (sc : Scratches),
-    Fragment2OrStop start ok err (LayoutOfFragPre rt S σ pool wp cell T sc loc) (LayoutOfFragOk rt S σ loc)
+    Fragment2OrAlloc start ok err (LayoutOfFragPre rt S σ pool wp cell T sc loc) (LayoutOfFragOk rt S σ loc)
       (LayoutOfFragErr rt S σ loc)
 
 /-- The executor's result, `&Execution`, whose address the prologue saves at `192(%rsp)` (assembly line 100241). -/

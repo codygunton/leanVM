@@ -77,7 +77,7 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutO
     ∃ σ' bs, FragRt rt S σ0 σ' W m0 st'.data ∧
       LayoutBlocks S σ0 σ' m0 st'.data st'.data.dmem (proveLayoutOfLoc.layout m0) (proveLayoutOfLoc.layoutRs m0) bs ∧
       HoleKept m0 st'.data ∧ st'.data.df = false := by
-  obtain ⟨-, -, -, -, -, -, -, hhk, hdf, σ', bs, ⟨hinv, hla, hgot⟩, hkl, hown, hnd, hfresh, hin⟩ := hA.p
+  obtain ⟨-, -, -, -, -, hhk, hdf, σ', bs, ⟨hinv, hla, hgot⟩, hkl, hown, hnd, hfresh, hin⟩ := hA.p
   have hF := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
@@ -168,7 +168,7 @@ theorem mu_load (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc
     {st : MachineState} (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st) :
     (cL.envAt k g st.data).load 0 2536 8 = BitVec.ofNat 64 (proveLayoutOfLoc.layoutRs m0).shape.mu ∧
       (proveLayoutOfLoc.layoutRs m0).shape.mu < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, σ', bs, -, -, -, -, -, hin⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, σ', bs, -, -, -, -, -, hin⟩ := hA.p
   have hL := (hin st.data.dmem fun _ _ => rfl).1
   have hmu := hL.2.2.2.2.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
@@ -189,8 +189,8 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell 
     Eventually (step1 Host.exe) (fun st' =>
       (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
-      AtStop st') st := by
-  obtain ⟨hpow, hmow, h21, h23, h18, h19, h20, -⟩ := hA.p
+      ProverAsm.Statement.AtAllocFailure st') st := by
+  obtain ⟨h21, h23, h18, h19, h20, -⟩ := hA.p
   have hF := h.2.2.1
   have h8 := hF.1
   have hfix := hA.fixed
@@ -240,7 +240,7 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell 
         Nat.mod_eq_of_lt hmul] at this
       simpa using this
     have hpl : proveLayoutOfLoc.progLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
-    refine ⟨hpc, σ', bs, hfr, fun r hr => ?_, fun s hs => ?_, hpow, hmow, hlb, show _ ≤ 30 by omega, hhk, hdf⟩
+    refine ⟨hpc, σ', bs, hfr, fun r hr => ?_, fun s hs => ?_, hlb, show _ ≤ 30 by omega, hhk, hdf⟩
     · simp only [proveLayoutOfLoc, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl
       · exact hbp
@@ -285,7 +285,7 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell 
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at htag
     rw [show (Sym.load 0 2536 8).eval env = env.load 0 2536 8 from rfl, hmu, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt hmul] at hmuw
-    refine ⟨hpc, σ', bs, hfr, fun r hr => ?_, hpow, hmow, hlb, show 30 < _ by omega, htag, hmuw, hhk, hdf⟩
+    refine ⟨hpc, σ', bs, hfr, fun r hr => ?_, hlb, show 30 < _ by omega, htag, hmuw, hhk, hdf⟩
     simp only [proveLayoutOfLoc, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
     · exact hrdi

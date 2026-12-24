@@ -10,7 +10,8 @@ public meta import ProverAsm.Layout.X64.Frag.Walks
 # The `layout_of` fragment from its start to `layout_of`'s return (`c0` to `cL`)
 
 At `c0` the state is the start `m0` (`P0`). The walk `w0` reaches the call of `panic_fmt` (a length that is not a
-power of two, `stop_site`) or `layout_of`'s call (`start_call`): there the lengths are powers of two, their
+power of two, which `LayoutOfFragPre` excludes: `popcnt_of_pow` refutes both leaves) or `layout_of`'s call
+(`start_call`): there the lengths are powers of two, their
 `tzcnt` their `log2` (`log2_of_popcnt`), the row counts copied to `480(%rsp)`, and `LayoutOfPre` holds: the
 runtime as at the start (the walk writes only frame slots), the `Layout`'s slot and the row counts' array off the
 callee's stack. After `layout_of` the cut is `cL` with `PL`: the lengths, the ghosts, the runtime after the call
@@ -36,17 +37,14 @@ variable [Kraken.Labels]
 /-- The facts at `c0`: the state is the start. -/
 def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = m0
 
-/-- The facts at `cL`: both lengths powers of two; ghost 21 the program's length's `log2`, 23 the length, 18 to
-20 the regions' bases as at the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning
-only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out,
-distinct, not empty and fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs`, which its
-drop frees (`LayoutIn`); the hole
-left alone since `m0`; the direction flag clear. -/
+/-- The facts at `cL`: ghost 21 the program's length's `log2`, 23 the length, 18 to 20 the regions' bases as at
+the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning only what it owned at
+`m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out, distinct, not empty
+and fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs`, which its drop
+frees (`LayoutIn`); the hole left alone since `m0`; the direction flag clear. -/
 def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  proveLayoutOfLoc.progLen m0 = 2 ^ (proveLayoutOfLoc.progLen m0).log2 ∧
-    proveLayoutOfLoc.memLen m0 = 2 ^ (proveLayoutOfLoc.memLen m0).log2 ∧
-    g 21 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0).log2 ∧
+  g 21 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0).log2 ∧
     g 23 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0) ∧
     g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧ HoleKept m0 d ∧ d.df = false ∧
     ∃ σ' bs, RtAt rt σ' d.dmem ∧ KeepsLive σ0 σ' ∧
@@ -59,32 +57,16 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **The stop call** (1266): from a state there whose 8 bytes below RSP are data memory, the run is at a stop. -/
-theorem stop_site (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1266))
-    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
-  stop_call hp wStop (fun lf hlf => by
-    simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-
-/-- **A leaf at the stop call**, RSP 8 into the frame region. -/
-theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 8 Out H A P g st)
-    (hrs : A.rs[0]? = some (17, 2888 + 8)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 1266)) :
-    Eventually (step1 Host.exe) AtStop st' :=
-  hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp) hpc
-
 variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches}
   {m0 : MachineData}
 
 /-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract (with `Sl + 8 ≤ S` bytes of
-stack) returns at `cL` with `PL`, or the run stops. -/
+stack) returns at `cL` with `PL`, or the run reaches an allocation failure's entry. -/
 theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S) (hlo : LayoutOfSpec rt Sl) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
-      (PL rt S σ0 m0) g st2) ∨ AtStop st2) st := by
+      (PL rt S σ0 m0) g st2) ∨ ProverAsm.Statement.AtAllocFailure st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -95,11 +77,6 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hrs0 : c0.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 : (c0.envAt k (startG m0) m0).regions[0]? = some (Fragment.fragBase m0, 2888 + 8) :=
     Fragment.region0 hA hrs0 m0
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
-  obtain ⟨r0, r1⟩ := w0_stops
-  refine ⟨fun s h => (stop_leaf hp hA hrs0 h.1 r0 h.2.2).mono fun _ h => .inr h,
-    fun s h => (stop_leaf hp hA hrs0 h.1 r1 h.2.2).mono fun _ h => .inr h, fun st1 hl => ?_, trivial⟩
-  obtain ⟨hm, ⟨hcm, hcp, -⟩, hpc, hret⟩ := hl
   -- the environment at the start: the regions, the lengths
   set env := c0.envAt k (startG m0) m0 with henv
   have hr1 : env.regions[1]? = some (off (reg m0 .rsi) 16, 8) := by rw [henv, c0_env_regions]; rfl
@@ -120,6 +97,24 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     rfl
   have hpl : proveLayoutOfLoc.progLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
   have hml : proveLayoutOfLoc.memLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
+  -- both lengths are powers of two (`LayoutOfFragPre`): `log2_strict_usize`'s tests pass
+  have hp1 : CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (env.load 1 0 8)) (BitVec.ofNat 64 1) = true := by
+    rw [hprog]
+    exact popcnt_of_pow (k := (proveLayoutOfLoc.progLen m0).log2)
+      (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hpl]; exact h.2.2.2.2.2.2.2.2.2.2.2.1)
+  have hm1 : CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (env.load 2 0 8)) (BitVec.ofNat 64 1) = true := by
+    rw [hmemL]
+    exact popcnt_of_pow (k := (proveLayoutOfLoc.memLen m0).log2)
+      (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hml]; exact h.2.2.2.2.2.2.2.2.2.2.2.2.1)
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
+  refine ⟨fun s h => ?_, fun s h => ?_, fun st1 hl => ?_, trivial⟩
+  · -- the program's length not a power of two: refuted
+    obtain ⟨-, ⟨hc, -⟩, -⟩ := h
+    simp only [SBool.eval, Sym.eval, ← henv, hp1, Bool.not_true, Bool.false_eq_true] at hc
+  · -- the memory's length not a power of two: refuted
+    obtain ⟨-, ⟨hc, -⟩, -⟩ := h
+    simp only [SBool.eval, Sym.eval, ← henv, hm1, Bool.not_true, Bool.false_eq_true] at hc
+  obtain ⟨hm, ⟨hcm, hcp, -⟩, hpc, hret⟩ := hl
   -- the lengths are powers of two, their `tzcnt` their `log2`
   have hpp : CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0)))
       (BitVec.ofNat 64 1) = true := by
@@ -127,10 +122,10 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hpm : CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (proveLayoutOfLoc.memLen m0)))
       (BitVec.ofNat 64 1) = true := by
     rw [← hmemL]; simpa [SBool.eval, Sym.eval] using hcm
-  obtain ⟨hpow, hctz⟩ := log2_of_popcnt hpp
-  obtain ⟨hmow, hctzm⟩ := log2_of_popcnt hpm
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hpl] at hpow hctz
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hml] at hmow hctzm
+  obtain ⟨-, hctz⟩ := log2_of_popcnt hpp
+  obtain ⟨-, hctzm⟩ := log2_of_popcnt hpm
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hpl] at hctz
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hml] at hctzm
   have hlg : (proveLayoutOfLoc.progLen m0).log2 < 2 ^ 64 :=
     Nat.lt_of_le_of_lt (Nat.log2_le_self _) hpl
   have hlgm : (proveLayoutOfLoc.memLen m0).log2 < 2 ^ 64 :=
@@ -184,7 +179,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hpre : LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
       (proveLayoutOfLoc.rows m0) st1.data := by
     have hrt1 := Fragment.callee_rtPre hRt hSl hrsp hk1 hinv1 hla1 hgot1 fun _ h => .inl h
-    obtain ⟨hdf0, hal0, -, -, -, -, -, -, hbp, hbm, hbr, himg, himgF⟩ := h
+    obtain ⟨hdf0, hal0, -, -, -, -, -, -, hbp, hbm, hbr, -, -, himg, himgF⟩ := h
     refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr, ?_, ?_, ?_⟩
     · rw [hrdi]
       exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 2432) (n' := 208) (by decide) i hi)
@@ -251,7 +246,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
-    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
+    refine ⟨?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
       fun p hp => ?_, hnd, fun b hb => ?_, hin⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]
