@@ -52,7 +52,7 @@ theorem count_over (B : r.BLoc c) {g : Nat → BitVec 64} {st : MachineState} {�
     {S : SState} {d1 : MachineData} (hm : Match ((overOf D io regs ws ret).envAt k g st.data) S d1)
     {lim : List (Nat × Nat × Nat)} (hwl : writesWithin S lim = true)
     (hlim : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28))
-    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i')) :
+    {vc : Sym} (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (vc, i')) (hvc : CntOk vc) :
     SegHeld σc d1.dmem r.c.sa (hc.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 })
       (sC r.s c) r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc := by
   have P := B.pre
@@ -70,8 +70,8 @@ theorem count_over (B : r.BLoc c) {g : Nat → BitVec 64} {st : MachineState} {�
       BitVec.ofNat 64 (x0 r.s c).count :=
     Arith.Reads.load_of (Env.base_eq h3) hcell.count
   have hcnt : WordAt d1.dmem (g 23 + BitVec.ofNat 64 24) 4 ((x0 r.s c).count + 1) :=
-    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 24) (n := 4) (by decide) (v := cntS) hw
-      (cntS_eval hload hfit) (by show (x0 r.s c).count + 1 < 256 ^ 4; omega) (by decide)
+    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 24) (n := 4) (by decide) (v := vc) hw
+      (hvc _ _ hload hfit) (by show (x0 r.s c).count + 1 < 256 ^ 4; omega) (by decide)
   have hso := hm.sameOutside_within hA.wf hwl
   have hk := hm.kept_ro hA.wf
   have hown0 : (sO r.s c).own c = false := by
@@ -147,9 +147,11 @@ theorem over_pend (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hpc : st'.pc = Host.addrOf (k + ip))
     (hok : EdgeChk σPend (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S (limOverAt o fl) =
       true)
-    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
+    {vc : Sym} (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (vc, i'))
     (ho : o + 8 ≤ 1160 := by decide)
-    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil)
+    (hvc : CntOk vc :=
+      by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.cntS_ok) :
     r.At k (pendOf D ip regsp wsp) (r.qPend c)
       (gOf σPend ((overOf D io regs ws ret).envAt k g st.data)) st' := by
   have P := B.pre
@@ -162,7 +164,7 @@ theorem over_pend (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
   have H1 := count_over B hA hS hi hf hkey h23 hown hm (FrameAddress.edgeOk2_lim hok)
-    (limOverAt_cls ho hfl) hw
+    (limOverAt_cls ho hfl) hw hvc
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   have hSeg : r.Seg σc (hc'.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 })
       (sC r.s c) tbc st'.data :=
@@ -209,9 +211,11 @@ theorem over_grow (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hhb : highBorn (overOf D io regs ws ret)
       ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o fl ++ climOverGrow) = true)
     (hrdi : S.reg .rdi = some (.ptr 1 48)) (hrsp1 : S.reg .rsp = some (.ptr 0 0))
-    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
+    {vc : Sym} (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (vc, i'))
     (ho : o + 8 ≤ 1160 := by decide)
-    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil)
+    (hvc : CntOk vc :=
+      by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.cntS_ok) :
     Eventually (step1 Host.exe) (fun st2 ↦
       r.At k (pendOf D ip regsp wsp) (r.qPend c)
         (gC σPend [] [] ((overOf D io regs ws ret).envAt k g st.data) st2.data) st2 ∨
@@ -225,7 +229,7 @@ theorem over_grow (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     rw [hreg]; rfl
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
-  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho hfl) hw
+  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho hfl) hw hvc
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   obtain ⟨l1, l2, -, -⟩ := over_loads hA hS
   have hnw3 : NoWrap (g 23) 32 := hA.wf.noWrap 3 _ _ h3
