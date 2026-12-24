@@ -166,6 +166,7 @@ structure AtBump (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (u0 a2 a3 : Na
   r15 : reg m .r15 = BitVec.ofNat 64 a3
   w720 : WordAt m.dmem (c.slot 720) 8 u0
 
+omit [Host] in
 /-- `720(%rsp)`'s word, carried by a step that keeps the frame above `R`. -/
 theorem w720_keep {m m' : MachineData} (hnw : NoWrap (c.R - 8#64) frameBytes) {u0 : Nat}
     (hf : ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p)
