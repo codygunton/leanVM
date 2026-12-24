@@ -189,7 +189,7 @@ theorem key_free (hfree : FreeSpec rt Sr) (hS : formAddStack Sr ≤ S) (hpre : F
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h => h
   rintro st2 ⟨⟨σ', hcase⟩, hdf2⟩
   rw [hrdi] at hcase
-  obtain ⟨-, hrp, hlive⟩ := hcase.resolve_left fun h => node_ne hpre hbg h.1
+  obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => node_ne hpre hbg h.1
   have hg : gC [] [] [] (key.envAt k gh st.data) st2.data = gh := rfl
   rw [hg]
   have hG : ∀ p, InRange b.ptr (8 * b.cap) p → InRegions (gone tf tg) p := fun p h => ⟨_, hbg, h⟩
