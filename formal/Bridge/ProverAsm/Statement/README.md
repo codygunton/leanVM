@@ -22,7 +22,6 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
 - `RuntimeOk`: some runtime, stack budget, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
-- `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
 
 ## Layouts (`Layout.lean`)
@@ -47,6 +46,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.
 - `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
+- `allocFailureEntries`, `AtAllocFailure` (`Runtime/Basic.lean`, namespace `ProverAsm.Statement`): the allocation error handler's entries, and the machine at one.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
 - `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, proved from the C library's, not assumed.
