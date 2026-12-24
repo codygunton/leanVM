@@ -52,7 +52,7 @@ variable [Host] {k : Nat}
 /-- **`Once::call` meets its contract**, for every runtime. -/
 theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} :
     OnceCallSpec rt S := by
-  intro σ f P Q hcl m hpm
+  intro Stp σ f P Q hcl m hpm
   obtain ⟨hP, hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf⟩ := hpm
   have hstk0 := stackOk_zero hpre.1
   have hwm : Mapped m.dmem (reg m .rdi) 4 := by
@@ -88,7 +88,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
         fun l hl i hi hr => hga l hl i hi hr
     have hret : retOf st.data = retOf m :=
       retOf_eq h2 fun i hi => h6 _ fun hr => (hown _ hr).2 (slot_scratchRet hpre.1 hi)
-    refine Eventually.mono (SpecOrStop.apply (hcl m hP) h1 hcb) fun st' h' => h'.imp_left
+    refine Eventually.mono (SpecOrStopIn.apply (hcl m hP) h1 hcb) fun st' h' => h'.imp_left
       fun ⟨g1, g2, ⟨hs, hdf2, hun, hhk⟩, hq⟩ => ⟨by rw [g1, hret], by rw [g2, h2], h4.trans hs, hdf2,
         fun _ => ⟨st.data, st'.data, hcb, ⟨hs, hdf2, hun, hhk⟩, hq, fun _ h => h,
           h7.of_agree fun i hi => by rw [hun _ (.inr (by unfold InRange; rw [show reg m .rdi + BitVec.ofNat 64 i - reg m .rdi = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]; omega))], fun _ _ => rfl⟩,

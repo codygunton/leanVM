@@ -6,48 +6,36 @@ public import ProverAsm.Runtime.Drain
 /-!
 # Dispatches that stop only on an allocation failure
 
-The pool's contracts (`JobSpec`, `JobSpecIn`, `DrainSpecRaceFree`, `DrainSpecLinearizable`,
-`Bridge/ProverAsm/Statement/Runtime/Pool.lean`) let a claim and `drain` reach any stop entry
-(`SpecOrStop`). A contract that only an allocation failure may end (`SpecOrAlloc`, decision 14(c))
-and that dispatches needs more: that a claim and `drain` stop only on an allocation failure
-(`AtAllocFailure`).
-
-`DrainStopsAlloc` is that, as a named hypothesis of the proofs that dispatch on the opening's path
-(the WHIR opening's callees), until decision 14(c) restates the pool's contracts: the same contracts,
-each `SpecOrStop` a `SpecOrAlloc`, and a job's contract (`JobSpecAlloc`, `JobSpecInAlloc`) a
-`SpecOrAlloc` too. The claims' contracts are the jobs' proofs' own obligations; `drain`'s is the
-hypothesis. It is pending in lane B's ledger ("DrainStopsAlloc, pending 14(c)").
+A contract that only an allocation failure may end (`SpecOrAlloc`, decision 14(c)) and that
+dispatches needs a claim and `drain` to stop only on an allocation failure (`AtAllocFailure`). The
+pool's contracts (`Bridge/ProverAsm/Statement/Runtime/Pool.lean`) take the job's stops `Stp` and
+stop in them (`JobSpecOr`, `JobSpecInOr`, `KeepsLiveJobOr`), `drain`'s own allocation failures among
+them. `DrainStopsAlloc` is their instance at `Stp := AtAllocFailure` (`JobSpecAlloc`,
+`JobSpecInAlloc`), and `drainStopsAlloc_of` derives it from `DrainSpec`.
 -/
 
 namespace ProverAsm.Runtime
 
 open NativeRustcX64
-open ProverAsm.Statement (SpecOrAlloc)
+open ProverAsm.Statement (SpecOrAlloc AtAllocFailure)
 
 @[expose] public section
 
-/-- **The trampoline's contract, stopping only on an allocation failure**: `JobSpec` with
-`SpecOrAlloc` for `SpecOrStop`. -/
+/-- **The trampoline's contract, stopping only on an allocation failure**: `JobSpecOr` at
+an allocation failure (`AtAllocFailure`). -/
 def JobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrAlloc job.entry
-    (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
-    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
-      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
+  JobSpecOr AtAllocFailure rt S T tbs off job cell Inv J Ready eff Same H
 
-/-- `JobSpecIn` with `SpecOrAlloc` for `SpecOrStop`. -/
+/-- `JobSpecInOr` at an allocation failure (`AtAllocFailure`). -/
 def JobSpecInAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop) :
     Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrAlloc job.entry
-    (fun m ↦ JobPre rt S T tbs off job cell Inv J Ready H c σ lines m ∧
-      ∀ p, RtMem σ T lines m.dmem p → Fresh p)
-    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
-      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
+  JobSpecInOr AtAllocFailure rt S T tbs off job cell Inv J Ready eff Same H Fresh
 
 /-- `JobSpecAlloc` gives `JobSpecInAlloc` for every `Fresh`, as `JobSpec.in`. -/
 theorem JobSpecAlloc.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
@@ -79,7 +67,7 @@ def DrainSpecRaceFreeAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (o
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPost S T job c eff Same Free rt σ tbs off lines H
-          (KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H))
+          (KeepsLiveJobOr AtAllocFailure rt S T tbs off job cell Inv J Ready eff Same H))
 
 /-- `DrainSpecLinearizable`, its job's contract and its own stopping only on an allocation failure. -/
 def DrainSpecLinearizableAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
@@ -107,10 +95,24 @@ def DrainSpecLinearizableAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
 
 /-- **`drain` and its claims stop only on an allocation failure** (decision 14(c)): `DrainSpec`'s
-two kinds of job, each `SpecOrStop` a `SpecOrAlloc`. A named hypothesis of the dispatching proofs
-until decision 14(c) restates the pool's contracts. -/
+race-free and linearizable jobs at `Stp := AtAllocFailure` (`drainStopsAlloc_of`). -/
 def DrainStopsAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   DrainSpecRaceFreeAlloc rt S cell off ∧ DrainSpecLinearizableAlloc rt S cell off
+
+/-- `DrainSpecRaceFree` at the job's stops `AtAllocFailure`. -/
+theorem DrainSpecRaceFree.alloc [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
+    (h : DrainSpecRaceFree rt S cell off) : DrainSpecRaceFreeAlloc rt S cell off :=
+  h AtAllocFailure fun _ h ↦ h
+
+/-- `DrainSpecLinearizable` at the job's stops `AtAllocFailure`. -/
+theorem DrainSpecLinearizable.alloc [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
+    (h : DrainSpecLinearizable rt S cell off) : DrainSpecLinearizableAlloc rt S cell off :=
+  h AtAllocFailure fun _ h ↦ h
+
+/-- **`drain`'s contract stops only on an allocation failure for jobs that do** (decision 14(c)). -/
+theorem drainStopsAlloc_of [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
+    (h : DrainSpec rt S cell off) : DrainStopsAlloc rt S cell off :=
+  ⟨h.1.alloc, h.2.1.alloc⟩
 
 end
 

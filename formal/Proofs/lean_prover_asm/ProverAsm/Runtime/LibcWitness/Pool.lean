@@ -11,7 +11,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 initialized. `TOPOLOGY` is the program's static, not the runtime's memory: the setup's
 precondition maps it and keeps it off the stack.
 
-`poolInit_spec`: `POOL`'s setup aborts unless `TOPOLOGY` says one worker and the heap has room
+`poolInit_spec`: `POOL`'s setup fails as an allocation failure (`handle_alloc_error`, an `AtEnvStop`) unless `TOPOLOGY` says one worker and the heap has room
 for the pool. Else it allocates the `Pool` and its one worker's array from the bump word, as `malloc`
 does (each block's size in the 8 bytes before it), and lays the pool out: both locks free, no panic
 pending, one worker whose thread never started; then `POOL` holds the pool, initialized, and both
@@ -199,14 +199,14 @@ theorem room_eq_zero {h : Nat} (hh : h < 2 ^ 63) :
   simp only [BitVec.toNat_ofNat]
   omega
 
-/-- `POOL`'s setup's test, when `TOPOLOGY` holds `perf` and `eff` and the bump word `h`: it aborts
-unless `perf` is `1`, `eff` is `0` and `h ≤ 0x1ffffd40` (the heap has `704` bytes from `h`); else it
+/-- `POOL`'s setup's test, when `TOPOLOGY` holds `perf` and `eff` and the bump word `h`: it fails as an allocation
+failure unless `perf` is `1`, `eff` is `0` and `h ≤ 0x1ffffd40` (the heap has `704` bytes from `h`); else it
 reaches its stores with RCX `POOL`, RAX `h` and RDX the bump word, memory unchanged. -/
 theorem poolTest (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hpool : addrOf poolLabel = poolW) {m : MachineData} {perf eff h : Nat}
     (hperf : WordAt m.dmem topoW 8 perf) (heff : WordAt m.dmem (topoW + 8#64) 8 eff)
     (hbump : WordAt m.dmem bumpW 8 h) (hh : h < 2 ^ 63) {R : MachineState → Prop}
-    (hstop : ∀ st, AtStop st → R st)
+    (hstop : ∀ st, ProverAsm.Statement.AtAllocFailure st → R st)
     (cont : ∀ st, st.pc = Host.addrOf (k + off 49) → perf = 1 → eff = 0 → h ≤ 0x1ffffd40 →
       st.data.dmem = m.dmem → Saved m st.data → reg st.data .rsp = reg m .rsp →
       reg st.data .rcx = poolW → reg st.data .rax = BitVec.ofNat 64 h → reg st.data .rdx = bumpW →
@@ -245,7 +245,7 @@ theorem poolTest (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
         simp [hz, this])
   by_cases hab : ¬ (BitVec.ofNat 64 perf = 1#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧ h ≤ 0x1ffffd40)
   · rw [ite_eq_left hab] at hpc1
-    exact .done _ (hstop _ ⟨"abort", by simp [stopEntries], hpc1⟩)
+    exact .done _ (hstop _ (.inl ⟨"_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error", by simp [ProverAsm.Statement.allocFailureEntries], hpc1⟩))
   rw [ite_eq_right hab, nxt (i := 48) rfl] at hpc1
   obtain ⟨h1, h2, h3⟩ := Classical.not_not.mp hab
   refine cont st1 hpc1 (eq_of_ofNat64 (WordAt.lt64 hperf) (by decide) h1)
@@ -703,7 +703,7 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhi : h ≤ 0x20000000 := hi.hi
   rw [show Kraken.label! poolInitLabel = Host.addrOf (k + off 48) from lbl hp rfl]
-  refine poolTest hp htopo hpool hperf heff hi.bump (by omega) (fun _ h => .inr h)
+  refine poolTest hp htopo hpool hperf heff hi.bump (by omega) (fun _ h => .inr (.inl h))
     fun st1 hpc1 hp1 he0 hroom hd1 hs1 hsp1 hrcx hrax hrdx => ?_
   subst hp1 he0
   obtain rfl : T = 1 := hT
