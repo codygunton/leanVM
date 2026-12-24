@@ -29,6 +29,9 @@ defaultTargets = [
   "ProverAsmLayoutFragX64",
   "ProverAsmLayoutBuildX64",
   "ProverAsmLayoutTablesX64",
+  "ProverAsmLayoutFillJob",
+  "ProverAsmLayoutTableFill",
+  "ProverAsmLayoutGPowInitX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -65,6 +68,7 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
@@ -84,6 +88,7 @@ defaultTargets = [
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirPcsOpen",
   "ProverAsmWhirRecDrain",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
@@ -451,6 +456,27 @@ name = "ProverAsmLayoutTablesX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Tables.+"]
 
+# The fills' jobs (`Contract.Layout.FillJobSpec`): the five `FillCtx::runs` trampolines on the machine, and their
+# admissibility for the pool's linearizable route (`ProverAsm/Layout/FillJob/`).
+[[lean_lib]]
+name = "ProverAsmLayoutFillJob"
+roots = []
+globs = ["ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.Jobs.WordsEff"]
+
+# The tables' fills (`Contract.Layout.TableFillSpec`): the five `Table::fill`s on the machine, their dispatch of the
+# fills' jobs (`ProverAsm/Layout/TableFill/`).
+[[lean_lib]]
+name = "ProverAsmLayoutTableFill"
+roots = []
+globs = ["ProverAsm.Layout.TableFill.+"]
+
+# `g_pow`'s `TABLES` initializer (`ProverAsm/Layout/X64/GPowInit*`): `OnceLock::initialize`, its closure and
+# `spec_from_iter` against `Contract.Layout.GPowInit`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutGPowInitX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.GPowInit.+"]
+
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
@@ -471,7 +497,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.DrainAlloc", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -734,6 +760,12 @@ name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
 
+# The drop glue of package B-F (`ProverX64V3Clmul/DropGlue`).
+[[lean_lib]]
+name = "ProverX64V3ClmulDropGlue"
+roots = []
+globs = ["ProverX64V3Clmul.DropGlue.+"]
+
 [[lean_lib]]
 name = "ProverAsmContractWhir"
 roots = []
@@ -785,3 +817,9 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# `lean_vm_core::pcs::open`'s machine code against `PcsOpenSpec` (`ProverAsm/Whir/X64/PcsOpen*`).
+[[lean_lib]]
+name = "ProverAsmWhirPcsOpen"
+roots = []
+globs = ["ProverAsm.Whir.X64.PcsOpen.+"]

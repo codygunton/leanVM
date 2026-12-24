@@ -54,6 +54,10 @@ has a missing label or an alignment mismatch) and `note`. The config's `unstated
 the `str` and `reloc` labels the contracts read, address only and not as a panic's operand, and do not state yet:
 `--fail-on-missing` also fails when one is no longer such a label of any contract.
 
+The config's `jump_tables` entries (`label`, `note`, `targets`) are relative jump tables
+(`.long .LBB<n>_<k>-.LJTI<n>_<m>`) a contract states as hypotheses: `--check` fails when the table's entries are not
+`targets`, the `k` of each in order.
+
 A contract that states a label's alignment itself (a `(addrOf l).toNat % 16 = 0` beside its bytes, outside `tableAlign`)
 has it in the config's `stated_align` entries (`label`, `align`, `note`), one per label. A stated label's alignment is
 then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it is checked against the assembly (the
@@ -138,6 +142,7 @@ class Asm:
     """The functions (their label reads and calls) and the data labels of one assembly file."""
 
     def __init__(self, path: str) -> None:
+        self.path = path
         # function -> {label -> [kinds set, need, mnemonics set]}
         self.reads: dict[str, dict[str, list]] = {}
         # direct calls and jumps: function -> callee -> lines
@@ -694,6 +699,34 @@ def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     return lines, [f"vtable {b}" for b in bad]
 
 
+def check_jump_tables(asm: Asm, tables: list[dict]) -> tuple[list[str], list[str]]:
+    """Each jump table's entries in the assembly against the config's `targets`."""
+    with open(asm.path, encoding="utf-8") as f:
+        text = [ln.strip() for ln in f]
+    lines, bad = [], []
+    for t in tables:
+        lab = t["label"]
+        m = re.fullmatch(r"\.LJTI(\d+)_\d+", lab)
+        if m is None or f"{lab}:" not in text:
+            msg = f"`{lab}`: no jump table under the label in the assembly"
+            lines.append(f"- **MISMATCH** {msg}")
+            bad.append(msg)
+            continue
+        got = []
+        for ln in text[text.index(f"{lab}:") + 1:]:
+            e = re.fullmatch(r"\.long\s+\.LBB" + m.group(1) + r"_(\d+)-" + re.escape(lab), ln)
+            if e is None:
+                break
+            got.append(int(e.group(1)))
+        if got == t["targets"]:
+            lines.append(f"- `{lab}`: {len(got)} targets equal")
+        else:
+            msg = f"`{lab}`: config targets {t['targets']}, assembly {got}"
+            lines.append(f"- **MISMATCH** {msg}")
+            bad.append(msg)
+    return lines, bad
+
+
 def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         cfg = json.load(f)
@@ -741,6 +774,10 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     bad += vt_bad
     bodies += ["## `TableVtable` slots against the assembly's vtables", "",
                f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
+    jt_lines, jt_bad = check_jump_tables(asm, cfg.get("jump_tables", []))
+    if jt_lines:
+        bodies += ["## Jump tables against the assembly", ""] + jt_lines + [""]
+    bad += jt_bad
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them

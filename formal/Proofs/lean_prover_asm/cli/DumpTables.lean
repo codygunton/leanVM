@@ -3,6 +3,7 @@ import Bridge.ProverAsm.Statement.Commit.X64
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
 import Bridge.ProverAsm.Statement.Build.X64
+import ProverAsm.Contract.Whir.PcsOpen
 
 /-!
 # `dump-tables`
@@ -38,6 +39,7 @@ def main : IO UInt32 := do
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
   dump "calleeTables" Whir.X64.calleeTables
+  dump "pcsOpenTables" ProverAsm.Contract.Whir.pcsOpenTables
   dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "gkrRodata" Bus.gkrRodata
   dump "eqRodata" Bus.eqRodata

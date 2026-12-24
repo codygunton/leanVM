@@ -65,7 +65,7 @@ is live and holds the old block's first `keep` elements; it is the old block or 
 (`Moved`), and it replaces the old block among the live blocks (`h'.block size ++` the old list less
 the old block, as `ReallocSpec` has it). What a next call on the same `Vec` needs again holds: the
 runtime does not own the `RawVecInner`, and it, the stack and the new block are pairwise apart; the
-direction flag is clear. -/
+hole is left alone (`HoleKept`); the direction flag is clear. -/
 def GrownPost [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (P : Nat → Prop) (keep : Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
@@ -77,7 +77,7 @@ def GrownPost [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : 
     σ'.live = h'.block size ++ (h.block size).foldl List.erase σ.live ∧
     Moved S σ σ' m m' (h.block size) (h'.block size) ∧
     NotOwned σ' [(a, 16)] ∧ Disjoint ((a, 16) :: stackRegion m S :: h'.block size) ∧
-    m'.df = false
+    HoleKept m m' ∧ m'.df = false
 
 /-- `do_reserve_and_handle`'s postcondition: the `RawVecInner` grown (`GrownPost`) to a capacity of
 at least `len + additional` (RSI, RDX), its first `len` elements kept. -/
@@ -109,11 +109,24 @@ def GrowOnePreFor [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : Rt
     BlocksLive σ m.dmem (h.block size) ∧
     Disjoint ((a, 16) :: stackRegion m S :: h.block size) ∧ NotOwned σ [(a, 16)] ∧ GotApart a 16
 
+/-- **The smallest nonzero capacity of a `RawVec`** of elements of `size` bytes:
+`RawVecInner::MIN_NON_ZERO_CAP` of `library/alloc/src/raw_vec/mod.rs` in the pinned toolchain
+(rustc 1.99.1, commit `58cf8f9c35b355199727627d07ae34a4e2846d67`, the `.file 1` of the pinned
+assembly): `8` for elements of one byte, `4` for elements of at most 1024 bytes, `1` for larger
+elements. `grow_one` grows a full `Vec` to `max (2 · cap) MIN_NON_ZERO_CAP`. -/
+def minCap (size : Nat) : Nat := if size = 1 then 8 else if size ≤ 1024 then 4 else 1
+
+/-- **The element sizes of the existing `grow_one` instances keep the old capacity** `max (2 · cap) 4`:
+their smallest nonzero capacity is `4`. -/
+theorem minCap_instances : ∀ s ∈ ([8, 12, 16, 24, 32, 48, 56, 88, 96, 176] : List Nat), minCap s = 4 := by
+  decide +kernel
+
 /-- `grow_one`'s postcondition: the `RawVecInner` grown (`GrownPost`) to the capacity the code
-computes, twice the old one and at least 4 (so at least one more), every old element kept. -/
+computes, twice the old one and at least the smallest nonzero capacity (`minCap`, so at least one
+more), every old element kept. -/
 def GrowOnePostFor [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (h : VecHdr) (m m' : MachineData) : Prop :=
-  GrownPost size align rt S σ h (fun c ↦ c = max (2 * h.cap.toNat) 4) h.cap.toNat m m'
+  GrownPost size align rt S σ h (fun c ↦ c = max (2 * h.cap.toNat) (minCap size)) h.cap.toNat m m'
 
 /-- **The contract of `grow_one`'s copy `sym`**, for elements of `size` bytes aligned to `align`,
 for every runtime state and `RawVecInner`. If the allocation fails, the run reaches

@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Whir.Spec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # The machine-code contract of the ring switch and the WHIR opening, x86-64 `x86v3clmul`
@@ -20,7 +21,9 @@ claims, against the commitment `commit_keeping` left. Where the verifier's ring 
 stacked opening (`openingProgram`) accepts along the specification's `ringFast` then `openingFast`
 from the sponge and the stack's tree (`Accepts`), its proof is that run's, or `Err` when a
 proof-of-work search finds no nonce. `Accepts` is the protocol's completeness, not an entry
-hypothesis: every entry hypothesis is about the machine's state. The call takes the stack and the
+hypothesis: every entry hypothesis is about the machine's state. Only an allocation failure ends a
+run early (`SpecOrAlloc`): the entry state refutes every assertion of the call (decision 14(c)), and
+the call keeps the hole unmapped (`HoleKept`, decision 11). The call takes the stack and the
 `ProverData` (their heap blocks are freed) and dispatches on the thread pool (`DrainSpec`), writing
 the workers' scratches (`Scratches`, `ScratchPre`) and its `IN_TASK` byte, which it reaches by a
 local-dynamic access (`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`) as `grind` does. Its
@@ -387,9 +390,9 @@ pool set up with the workers' scratches `sc`; RSP `8` mod `16` (the call's align
 flag clear, its callees' needs (`CalleesPre`, the read-only data `openTables`); the arguments in their
 registers and stack words, as `OpenArgs` says, the levels the ladder's at `2^μ` cells and the rate
 `2^-ρ`; the stack `nLanes` whole lanes, `1 ≤ nLanes ≤ 64`, and the `ProverData` its commitment;
-the claims on whole blocks, the ring claim's
-point of `q_keccak`'s variables, its slices `64`; the layout of `2^μ` cells and `nLanes` committed
-lanes. The `ProverState`'s blocks and the taken heap blocks, which are `owned`, are live; the
+the claims on whole blocks inside the stack, at most `maxStackedClaims` with the ring claim; the
+ring claim's point of `q_keccak`'s variables, its block aligned to its size and inside the stack, its
+slices `64`; the layout of `2^μ` cells and `nLanes` committed lanes. The `ProverState`'s blocks and the taken heap blocks, which are `owned`, are live; the
 regions and those blocks are apart, off the stack, none of the runtime's; the scratches are none of
 them and none of the read-only data; the pool's memory and the statics a dispatch reads are apart from
 the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
@@ -408,10 +411,14 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     reg m .r8 = a.config ∧ WhirConfigAt m.dmem a.config a.configBufs a.levels ∧
     reg m .r9 = a.claims ∧ stackArg m 1 = a.rest.length ∧
     StackClaimsAt m.dmem a.claims a.claimPtrs (a.rest.map (pointOf a.μ)) ∧ (∀ d ∈ a.rest, Sliced a.μ d) ∧
+    (∀ d ∈ a.rest, (pointOf a.μ d).offset + 2 ^ (pointOf a.μ d).lowPoint.length ≤ 2 ^ a.μ) ∧
+    a.rest.length + 1 ≤ maxStackedClaims ∧
     stackArg m 2 = a.ring.toNat ∧
     RingOpenAt m.dmem a.ring a.ringBufs (ringBlock a.μ a.layout) a.point a.slices ∧
     a.point.length = (a.layout.placement qkeccak).variableCount ∧
     (a.layout.placement qkeccak).variableCount ≤ a.μ ∧ a.slices.length = 64 ∧
+    ringBlock a.μ a.layout % 2 ^ a.point.length = 0 ∧
+    ringBlock a.μ a.layout + 2 ^ a.point.length ≤ 2 ^ a.μ ∧
     a.layout.stackLog = a.μ ∧ a.layout.stackLanes = a.nLanes ∧
     Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.taken m.dmem, b ∈ a.owned) ∧ (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
@@ -424,7 +431,8 @@ and a proof and openings in live heap blocks, and, if the program accepts along 
 (`Accepts`): if the specification's run writes the bytes `r`, the call returns `Ok` and
 `into_proof`'s bytes are those before the call with `r` inserted after the proof
 (`ProverAsm.Model.Transcript.proveFrom_intoProof`'s form); if a proof-of-work search finds no
-nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime
+nonce, it returns `Err`. The callee-saved registers are kept, the direction flag clear and the hole
+unmapped where it was (`HoleKept`); the runtime
 and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
 scratches some lines, the pool ready for the next dispatch), the taken blocks and the `ProverState`'s
 old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
@@ -434,7 +442,7 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -449,7 +457,7 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`,
 and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`. -/
 def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrAlloc (Kraken.label! openLabel)
     (OpenPre rt S σ T pool wp tb cell sc a)
     (OpenPost rt S σ T pool wp cell tb sc a)
 
