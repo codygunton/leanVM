@@ -291,18 +291,18 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
 
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
-pointer (ghost 22) the new block. -/
+pointer (ghost 22) the new block, the hole left alone. -/
 @[expose] def PostQ (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
+    (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat + 8 ≤ 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧
       σ1.live = (g 22, size * (g 20).toNat) :: (h.block size).foldl List.erase σ0.live))
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
-theorem entry_step (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤ S)
+theorem entry_step (hp : Placed code k) (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 8 rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 48 (OutR σ0 S 8 h m0) NoH post (PostQ rt σ0 S 8 h m0) g' st')
@@ -380,7 +380,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤
   have hFg : FgPre rt Sf 8 σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, ⟨by omega, by omega, .inl hr8⟩, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -472,15 +472,18 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤
   · -- `PostQ`
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl hw
+    have hhk2 : HoleKept m0 st2.data :=
+      (HoleKept.of_sameOutside hso1 fun a hin => (stack_okG hpre (by have := (hfr a hin).1; omega)
+        (by have := (hfr a hin).2; omega)).1).trans hhk
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf 8 st1.data = 8 * (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
-      ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
+      hal 3 (by decide) hnb, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
       · exact .inr (.inl (unm_of_kept hk1 h1))
@@ -544,7 +547,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 8 rt S σ0 h m0)
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
+  obtain ⟨-, σ1, hrt, hhk, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) (by decide +kernel)
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) (by decide +kernel)
   have hW : ∀ a, InLim (post.envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S 8 h m0 a :=
@@ -572,7 +575,8 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 8 rt S σ0 h m0)
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
-    by show 8 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
+    by show 8 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_,
+    hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
       · exact .inr (.inl ha)
@@ -634,7 +638,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 8 rt S σ0 h m0)
 
 /-- **`RawVec<Box<[Cell; PAGE]>>::grow_one` meets `GrowOneSpecFor`**, given `finish_grow`'s
 contract with 48 bytes less of stack. -/
-theorem grow_one_spec (hp : Placed code k) (hfg : FgSpec rt Sf 8) (hS : Sf + 48 ≤ S) :
+theorem grow_one_spec (hp : Placed code k) (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor Grow.cellGrowOneSym 8 8 rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! Grow.cellGrowOneSym = Host.addrOf k from hp.label (j := 0) rfl]
@@ -661,8 +665,6 @@ public theorem grow_spec_alloc [Host] {k kg kf : Nat} (hp : Placed ProverX64V3Cl
     (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : Grow.GrowSpec rt S :=
   Grow.grow_spec hp hcalloc (grow_one_core_spec hpg hpf hmal hre hS)
 
-/-- info: 'ProverX64V3Clmul.Execute.GrowOne.grow_spec_alloc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms grow_spec_alloc
+#guard_axioms grow_spec_alloc
 
 end ProverX64V3Clmul.Execute.GrowOne
