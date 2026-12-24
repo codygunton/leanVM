@@ -41,6 +41,7 @@ def main : IO UInt32 := do
   dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "gkrRodata" Bus.gkrRodata
   dump "eqRodata" Bus.eqRodata
+  dump "scaledTables" Bus.scaledTables
   dump "productsRodata" Bus.productsRodata
   dump "tableRodata" Bus.tableRodata
   dump "balanceRodata" Bus.balanceRodata
