@@ -4,6 +4,7 @@ public import Bridge.Elf.X64.Basic
 public import Bridge.Elf.ElfWitness
 public import Bridge.Elf.Binary.Elf64
 public import Bridge.Elf.Binary.DecodeX64
+public import Bridge.Elf.X64.Tls
 
 /-!
 # Linked-ELF layout bridge for x86-64
@@ -95,6 +96,11 @@ structure X64ElfSpec where
   `PT_LOAD` outside `PT_GNU_RELRO`, its items the bytes it holds when the program starts (a
   `.bss` static's zeros past `p_filesz`) or a word the loader fills with a label's address. -/
   dataSecs   : List (Label × List RelroItem) := []
+  /-- Thread-locals the code reaches by local-dynamic accesses (`S`, the symbol of `S@TLSLD` and
+  `S@DTPOFF`). When not empty, the layout must put the label `S@DTPOFF` of each at its thread-pointer
+  offset in the ELF's one TLS segment, modulo `2 ^ 64` (`x64TlsLayoutCheck`, `x64DtpoffWindows`), so
+  that the decoder compares each `S@DTPOFF+a` displacement with it. Empty by default. -/
+  tlsSyms    : List Label := []
 
 /-- Concrete virtual-address and instruction-size layout of an x86-64 ELF binary. -/
 structure X64ElfLayout where
@@ -110,6 +116,10 @@ structure X64ElfLayout where
   relroAddrs  : List Nat := []
   /-- Virtual address of each static in `spec.dataSecs` (same order). -/
   dataAddrs   : List Nat := []
+  /-- The `@DTPOFF` windows `(S@DTPOFF, address)` of `spec.tlsSyms` (same order): empty sections whose
+  only directive is the label, at the thread-pointer offset modulo `2 ^ 64` (near `2 ^ 64`: the offsets
+  are negative). Model-only: the process maps nothing there. -/
+  dtpoffAddrs : List (Label × Nat) := []
   deriving Repr, BEq, DecidableEq
 
 /-- Build a `FlatSec` for one x86-64 code function. -/
@@ -169,8 +179,15 @@ def x64RelroFlatSec (lbl : Label) (items : List RelroItem) (vaddr : Nat) : FlatS
   dirSizes := 1 :: items.map fun _ => 1
   byteLen  := (items.map RelroItem.size).sum
 
-/-- Unsorted code, `.rodata`, GOT, relocated-table and static sections from `spec` and `lay`. A
-static's section is as a relocated table's: its label, then its items. -/
+/-- Build the empty `FlatSec` of a `@DTPOFF` window: its label only, at `vaddr`. -/
+def x64DtpoffFlatSec (lbl : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
+  vaddr    := vaddr
+  prog     := [.label lbl]
+  dirSizes := [1]
+  byteLen  := 0
+
+/-- Unsorted code, `.rodata`, GOT, relocated-table, static and `@DTPOFF` window sections from `spec` and
+`lay`. A static's section is as a relocated table's: its label, then its items. -/
 def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
     (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
@@ -178,7 +195,8 @@ def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (Fl
     (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va) ++
   (lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va) ++
   ((spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => x64RelroFlatSec rt.1 rt.2 va) ++
-  (spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => x64RelroFlatSec dt.1 dt.2 va))))
+  ((spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => x64RelroFlatSec dt.1 dt.2 va) ++
+  lay.dtpoffAddrs.map (fun (l, va) => x64DtpoffFlatSec l va)))))
 
 /-- Address-sorted code and `.rodata` sections from `spec` and `lay`. -/
 def X64ElfLayout.sortedSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
@@ -219,7 +237,8 @@ def X64ElfLayout.labelTable (spec : X64ElfSpec) (lay : X64ElfLayout) : List (Lab
   (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va)) ++
   lay.gotAddrs.map (fun (sym, va) => (gotLabel sym, va)) ++
   (spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => (rt.1, va)) ++
-  (spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => (dt.1, va))
+  (spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => (dt.1, va)) ++
+  lay.dtpoffAddrs
 
 /-- Lookup a GOT slot virtual address in `lay.gotAddrs`. -/
 def X64ElfLayout.lookupGot (lay : X64ElfLayout) (l : Label) : Option Nat :=
@@ -306,8 +325,9 @@ theorem X64ElfLayout.rawSections_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayou
   intro s hs
   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
   rcases hs with ⟨⟨⟨_, _⟩, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ |
-      ⟨⟨_, _⟩, -, rfl⟩ <;>
-    simp [x64CodeFlatSec, x64RodataFlatSec, x64GotFlatSec, x64RelroFlatSec, instrSizeList_length]
+      ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ <;>
+    simp [x64CodeFlatSec, x64RodataFlatSec, x64GotFlatSec, x64RelroFlatSec, x64DtpoffFlatSec,
+      instrSizeList_length]
 
 /-- **Acceptance gives one size per directive** in each section of `X` (`structuralOkExt`'s check), so no
 transfer lemma takes it as a hypothesis. -/
@@ -481,7 +501,9 @@ def x64FuncExtEdgesCheck (bytes : ByteArray) (vaddr : Nat) (prog : Program) (szs
     | .label _ :: ds, szs => go off ds szs
     | .align _ _ :: ds, s :: szs => go (off + s) ds szs
     | .instr e :: ds, s :: szs => do
-      x64InstrExtEdgeCheck bytes off (vaddr + off) (vaddr + off + s) lookupLabel extTarget allowExt e
+      -- Half of a relaxed thread-local pair: no edge in the bytes (`x64RelaxedTlsSize?`).
+      if (x64RelaxedTlsSize? bytes off e ds).isNone then
+        x64InstrExtEdgeCheck bytes off (vaddr + off) (vaddr + off + s) lookupLabel extTarget allowExt e
       go (off + s) ds szs
     | _, _ => throw s!"the sizes of the function at {hexNat vaddr} do not follow its directives"
   go 0 prog szs
@@ -687,11 +709,26 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
       throw s!"GOT slot {hexNat slotVaddr} for `{sym}` resolves to {hexNat resolved}, expected {hexNat targetVaddr}"
   x64GotEvidenceCheck spec elf lay
 
+/-- **The thread-local layout check.** With `spec.tlsSyms` empty, the layout has no `@DTPOFF` window.
+Otherwise its windows are exactly `x64DtpoffWindows` of the ELF: one supported TLS segment
+(`x64TlsSupported`) and each thread-local's label at its thread-pointer offset modulo `2 ^ 64`. The
+code check then compares each `S@DTPOFF+a` displacement with the window plus `a` (the decoder's
+sign-extended `disp32`, `x64ConstIsExternal` letting no `@DTPOFF` label through). -/
+def x64TlsLayoutCheck (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
+    Except String Unit :=
+  if spec.tlsSyms.isEmpty then
+    if lay.dtpoffAddrs.isEmpty then .ok () else .error "TLS: @DTPOFF windows without tlsSyms"
+  else
+    match x64DtpoffWindows elfBytes spec.tlsSyms with
+    | .error e => .error e
+    | .ok ws => if lay.dtpoffAddrs == ws then .ok () else .error "TLS: the layout's @DTPOFF windows are not the ELF's"
+
 /-- Complete pure validator for a linked x86-64 ELF binary against `spec` and `lay`. -/
 def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Except String Unit :=
   if !lay.structuralOk spec then
     .error "x86-64 ELF section bounds or label uniqueness check failed"
-  else
+  else do
+    x64TlsLayoutCheck spec elfBytes lay
     verifyX64ElfBytes spec elfBytes lay
 
 /-- Extract a single `(label, addend)` from an x86-64 `ConstExpr` if present. -/
@@ -768,6 +805,8 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
         throw s!"invalid NOP padding for .align {align} at {hexNat curPc}"
       go (off + padLen) (padLen :: sizesRev) calls gots rodatas ds
     | .instr expected :: ds => do
+      if let some len := x64RelaxedTlsSize? slice off expected ds then
+        return (← go (off + len) (len :: sizesRev) calls gots rodatas ds)
       let (decoded, len) ← decodeX64Instr slice off (vaddr + off)
       if len == 0 then throw s!"zero-length decoded x86-64 instruction at {hexNat (vaddr + off)}"
       let nextPc := vaddr + off + len
@@ -984,7 +1023,8 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
   let gotAddrs := gotMap.reverse
-  pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs, dataAddrs }
+  let dtpoffAddrs ← if spec.tlsSyms.isEmpty then pure [] else x64DtpoffWindows elfBytes spec.tlsSyms
+  pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs, dataAddrs, dtpoffAddrs }
 
 /-- Discover and certify a linked x86-64 ELF binary against `spec`. -/
 def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
@@ -1098,7 +1138,40 @@ theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64
     verifyX64ElfBytes spec elfBytes lay = .ok () := by
   unfold verifyX64Elf at hok
   rw [verifyX64Elf_structuralOk hok] at hok
-  simpa using hok
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
+  cases ht : x64TlsLayoutCheck spec elfBytes lay with
+  | error e => rw [ht] at hok; exact absurd hok (by simp [bind, Except.bind])
+  | ok u => rw [ht] at hok; exact hok
+
+theorem verifyX64Elf_tlsCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    x64TlsLayoutCheck spec elfBytes lay = .ok () := by
+  unfold verifyX64Elf at hok
+  rw [verifyX64Elf_structuralOk hok] at hok
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
+  cases ht : x64TlsLayoutCheck spec elfBytes lay with
+  | error e => rw [ht] at hok; exact absurd hok (by simp [bind, Except.bind])
+  | ok u => rfl
+
+/-- **The thread-local layout of an accepted ELF** (lane A's soundness lemma for `x64TlsLayoutCheck`).
+If `verifyX64Elf` accepts `elfBytes` and `lay` against a `spec` with thread-locals, the ELF has one TLS
+segment `(va, memsz, al)` with its start aligned (`al ≤ 1 ∨ va % al = 0`), and each thread-local `S` of
+`spec.tlsSyms` has a value `v` (the one defined `STT_TLS` symbol `S` of `.symtab`, inside the segment)
+with the window `(S@DTPOFF, x64TlsTpoff v memsz al mod 2 ^ 64)` in `lay.dtpoffAddrs`. -/
+theorem verifyX64Elf_tls {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (hne : spec.tlsSyms ≠ []) :
+    ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧
+      ∀ s ∈ spec.tlsSyms, ∃ v, x64TlsSymValue elfBytes s = some v ∧ v ≤ memsz ∧
+        (x64DtpoffLabel s, ((x64TlsTpoff v memsz al) % (2 ^ 64 : Int)).toNat) ∈ lay.dtpoffAddrs := by
+  have h := verifyX64Elf_tlsCheck hok
+  have hne' : spec.tlsSyms.isEmpty = false := by simpa using hne
+  cases hw : x64DtpoffWindows elfBytes spec.tlsSyms with
+  | error e => exact absurd h (by simp [x64TlsLayoutCheck, hne', hw])
+  | ok ws =>
+    by_cases heq : lay.dtpoffAddrs = ws
+    · rw [heq]
+      exact x64DtpoffWindows_sound hw
+    · exact absurd h (by simp [x64TlsLayoutCheck, hne', hw, heq])
 
 /-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout. -/
 @[instance_reducible]
@@ -1196,7 +1269,7 @@ private theorem mem_rawSections_data (spec : X64ElfSpec) (lay : X64ElfLayout)
     {j : Nat} (hj : j < spec.dataSecs.length) :
     x64RelroFlatSec spec.dataSecs[j].1 spec.dataSecs[j].2 lay.dataAddrs[j] ∈ lay.rawSections spec := by
   refine List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-    (List.mem_append_right _ ?_)))
+    (List.mem_append_right _ (List.mem_append_left _ ?_))))
   have hj' : j < (spec.dataSecs.zip lay.dataAddrs).length := by
     simp [List.length_zip, hlenD, hj]
   refine List.mem_map.mpr ⟨(spec.dataSecs.zip lay.dataAddrs)[j], List.getElem_mem hj', ?_⟩
@@ -1329,6 +1402,19 @@ theorem X64ElfLayout.structuralOk_data (spec : X64ElfSpec) (lay : X64ElfLayout)
   rw [hgetD]
   exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_data spec lay hlenD hj))
     (rest := _) rfl
+
+private theorem mem_rawSections_dtpoff (spec : X64ElfSpec) (lay : X64ElfLayout) {l : Label} {va : Nat}
+    (h : (l, va) ∈ lay.dtpoffAddrs) : x64DtpoffFlatSec l va ∈ lay.rawSections spec :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+    (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(l, va), h, rfl⟩)))))
+
+/-- **The `@DTPOFF` windows of a structurally checked layout.** The `Host` that `mkX64Host` builds resolves
+the label of each window of `lay.dtpoffAddrs` to its address. -/
+theorem X64ElfLayout.structuralOk_dtpoff (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {l : Label} {va : Nat} (h : (l, va) ∈ lay.dtpoffAddrs) :
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l = Int64.ofNat va :=
+  label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_dtpoff spec lay h))
+    (rest := []) rfl
 
 /-- **The statics of an accepted layout** (`X64ElfLayout.structuralOk_data`). Their bytes when the
 program starts are `verifyX64ElfBytes`' executable check, which no theorem reads. -/
