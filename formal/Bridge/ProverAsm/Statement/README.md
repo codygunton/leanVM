@@ -22,7 +22,6 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory, the program's statics (`W`) and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
 - `RuntimeOk S Sw tb cell off Img`: at the stack budgets `S` and `Sw`, with the dispatcher's thread-local block `tb`, worker-id cell `cell` and `SCRATCH` `@DTPOFF` `off`, some runtime for which `ProverAsm.Runtime.RuntimeContracts` hold, the entry state meets `RtPre`, and `Img` holds of the runtime's state (`StatementX64/Image.lean`'s `ImageApart` and `StaticsOk`).
-- `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
 
 ## The loaded image and the statics (`../StatementX64/Image.lean`, `Hints.lean`)
@@ -56,6 +55,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.
 - `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
+- `allocFailureEntries`, `AtAllocFailure` (`Runtime/Basic.lean`, namespace `ProverAsm.Statement`): the allocation error handler's entries, and the machine at one.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
 - `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, proved from the C library's, not assumed.
