@@ -192,13 +192,12 @@ def TlsAccesses [Host] (rt : Runtime) (S : Nat) (tls : Label → BitVec 64) : Pr
     TlsAccessSpec rt S tls ld (Host.addrOf k) (Host.addrOf (k + 2))
 
 /-- **The loader's and the link's thread-local facts on the assembly-level host, at the program's
-entry `m`**, a premise of that host's end theorem: (1) the loader has written each access's
-`tls_index` (the GOT pair the linker makes for its `…@TLSLD` operand: the program's one module, and
-offset `0`, `TlsIndexAt`); (2) the final link binds eagerly (`-z now`), so `__tls_get_addr`'s GOT slot
-holds its address before the program runs. They are facts of one state. That the bytes stay so is
-not stated here: the contracts' preconditions keep them as read-only data, none of the runtime's
-(`RodataSafe`, `GotSlots`) and apart from what the program writes, and every call's `RtPost` keeps
-every byte that is not the runtime's, the call's stack or its `G`. -/
+entry `m`**, a premise of that host's end theorem: (1) each access's `tls_index` (the GOT pair the
+linker makes for its `…@TLSLD` operand) is in place (`TlsIndexAt`: its 16 bytes data memory, not
+wrapping around, and its second word, the offset, `0`; the first word, the module id, is not
+stated); (2) the final link binds eagerly (`-z now`), so `__tls_get_addr`'s GOT slot holds its
+address before the program runs. They are facts of one state. That the bytes stay so at later
+states is not stated here; it is an obligation of the end theorem's proof. -/
 def LoaderTls [Host] (m : MachineData) : Prop :=
   (∀ k ld, (Host.prog.drop k).take 2 = tlsPair ld →
     ProverAsm.Statement.TlsIndexAt m.dmem (Kraken.label! ld).toBitVec) ∧
