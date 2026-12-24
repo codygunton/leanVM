@@ -1,7 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Prove
-import ProverAsm.Heavy
+public import ProverAsm.Heavy
 
 /-!
 # Allocation failures are stops
