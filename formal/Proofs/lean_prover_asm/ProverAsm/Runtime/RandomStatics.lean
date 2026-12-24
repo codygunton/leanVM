@@ -158,6 +158,41 @@ theorem randomWords_of_post {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Mach
   · exact keep _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l ↦ (gotAddr l, 8)) hl)) i hi _ rfl
       ((hg l hl).1 i hi)
 
+/-- The words of `RandomWords` are mapped where it holds. -/
+theorem RandomWords.mapped {d : DataMem} (h : RandomWords d) :
+    ∀ r ∈ hrkWords, ∀ i < r.2, (d.get? (r.1 + BitVec.ofNat 64 i)).isSome := by
+  obtain ⟨hv, ho, hg⟩ := h
+  intro r hr i hi
+  simp only [hrkWords, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hr
+  rcases hr with (rfl | rfl) | ⟨l, hl, rfl⟩
+  · exact hv.1 i hi
+  · exact ho.1 i hi
+  · exact (hg l hl).1 i hi
+
+/-- **Any call meeting `RtPost` with frame `G` keeps the read-only words, CONDITIONALLY**: given that each of
+their bytes is off the call's stack and return address, none of the runtime's memory at the call's entry, and
+outside `G` (the caller's facts). `RtPost` lets the call change the runtime's memory, the scratch stack and
+unmapped bytes besides `G`, so `G` apart from the words alone does not keep them. For `TOPOLOGY`'s setup on
+the paths where it calls no `hashmap_random_keys` (`TOPOLOGY` complete, or `KEYS` drawn), whose precondition
+asks no `RandomInit`, this is the form `RandomWords` survives in: the caller supplies `hloc` and `hG`
+(`G = TopoWrites tb m`). -/
+theorem randomWords_of_rtPost {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {m m' : MachineData} (hw : RandomWords m.dmem) (hpost : RtPost rt S σ σ' G m m')
+    (hloc : ∀ r ∈ hrkWords, ∀ i < r.2,
+      ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ σ.own (r.1 + BitVec.ofNat 64 i))
+    (hG : ∀ r ∈ hrkWords, ∀ i < r.2, ¬ G (r.1 + BitVec.ofNat 64 i)) : RandomWords m'.dmem :=
+  RandomWords.of_sameOutside hw hpost.2.2.2.1 fun r hr i hi ↦ by
+    rintro (h | h | h | h)
+    · exact (hloc r hr i hi).2 h
+    · refine (hloc r hr i hi).1 ?_
+      unfold scratch InRange at h
+      unfold scratchRet InRange
+      omega
+    · exact hG r hr i hi h
+    · have hm := RandomWords.mapped hw r hr i hi
+      rw [Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+
 /-! ## The separations the image gives -/
 
 /-- **What `hashmap_random_keys` writes is pairwise apart**, from the image's sections being apart

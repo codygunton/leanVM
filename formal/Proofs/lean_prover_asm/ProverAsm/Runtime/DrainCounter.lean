@@ -213,7 +213,19 @@ theorem fetch_bound {N M n c R : Nat} (hroom : max c (n - 1 + M) + R * M < N) :
     rw [ihv, List.range_succ, List.map_append, List.sum_append]
     simp [Nat.add_assoc]
 
-/-- `fetch_bound` under `CounterRoom` with at most `T` overshooting fetches (one per thread that drains). -/
+/-- `fetch_bound` under `CounterRoom` with at most `T` overshooting fetches (one per thread that drains).
+
+NAMED ASSUMPTIONS (not proved; TCB prose until a Lean link exists), under which the fetches of a dispatch meet
+the hypotheses here:
+- `TSO-FETCH-ORDER`: the `lock xaddq` fetches of the counter by all threads are totally ordered (x86-TSO orders
+  `lock`-prefixed read-modify-writes), and each returns the value the previous one left; so they form one
+  sequence `v`, `δ` as `fetch_bound` takes it.
+- `SINGLE-GENERATION`: each thread runs `drain` at most once per dispatch (`worker_main` waits for a new
+  generation, joins once, drains, counts its exit; the dispatcher waits for every joined worker before it
+  returns), and the participants are the dispatcher and at most `T - 1` workers; so `ovCount ov k ≤ T`.
+The pinned `drain` (canonical `prover-x86v3clmul.s`, sha256 `643eaaae…`, from line 234172) gives the rest: each
+fetch adds `δ ∈ [1, 4096]` (`claimBatchMax`), a run's fetch that returns a start at or past `n` is its last
+(`jae .LBB578_18`, lines 234239 and 234278), and a fetch is made only after a load below `n`. -/
 theorem fetch_bound_room {T n c : Nat} (hroom : CounterRoom T n c) {k : Nat} {v δ : Nat → Nat}
     {ov : Nat → Bool} (h0 : v 0 = c)
     (h : ∀ i < k, δ i ≤ claimBatchMax ∧ v (i + 1) = (v i + δ i) % 2 ^ 64 ∧ (ov i = false → v i < n))
