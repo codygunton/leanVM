@@ -47,8 +47,8 @@ theorem pq_setG {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : 
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData} {j : Nat}
     {x : BitVec 64} (hrs : ∀ p ∈ B.rs, p.1 ≠ j) (hQ : Q g d → Q (setG g j x) d)
     (h : Pq rt σ S m0 B Q g d) : Pq rt σ S m0 B Q (setG g j x) d := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  refine ⟨h1, h2, fun r b n hr => h3 r b n (by rwa [regions_setG hrs] at hr),
+  obtain ⟨h1, h2, h0, h3, h4, h5⟩ := h
+  refine ⟨h1, h2, h0, fun r b n hr => h3 r b n (by rwa [regions_setG hrs] at hr),
     fun r r2 b b2 n n2 hne hr hr2 hb hb2 => h4 r r2 b b2 n n2 hne hr hr2 (by rwa [regions_setG hrs] at hb)
       (by rwa [regions_setG hrs] at hb2), hQ h5⟩
 
@@ -114,7 +114,7 @@ theorem entry_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ 
   have e22 : g1 22 = BitVec.ofNat 64 (scaleN xs.length % xs.length) := by rw [← hg1, setG_eq]
   have e4' : g1 4 = BitVec.ofNat 64 xs.length := (e 4 (by decide) (by decide)).trans e4
   have e17 : g1 17 = rspOf m0 - BitVec.ofNat 64 F := Kit.base17 hA1
-  have e18 : g1 18 = gotAddr "memcpy" := hA1.p.2.2.2.2
+  have e18 : g1 18 = gotAddr "memcpy" := hA1.p.2.2.2.2.2
   let E := entry.envAt k g1 m0
   have hE4 : E.vars 4 = BitVec.ofNat 64 xs.length := e4'
   -- The edge to `hd`, the good run's length `mg`.

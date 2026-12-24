@@ -67,6 +67,151 @@ theorem okMhPs : edgeOkF 18 [] mh ps 2 wMh.S0 (writable mh) = true := by
 theorem okMhMh2 : edgeOkF 18 σMh2 mh mh2 2 wMh.S1 (writable mh) = true := by
   decide +kernel
 
+/-- The merges' callees may write the windows. -/
+def clim3 : List (Nat × Nat × Nat) := [(2, 0, 32), (3, 0, 32), (4, 0, 32)]
+
+theorem okMh2Ql : callOk2 σM [] [] mh2 ql 2 wMh2.S0 (writable mh2) [] [] = true := by
+  decide +kernel
+
+theorem okMh2Qr : callOk2 σM [] [] mh2 qr 2 wMh2.S1 (writable mh2) [] [] = true := by
+  decide +kernel
+
+theorem okMh2Cp : edgeOkF 18 σM mh2 cp 2 wMh2.S2 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Ps : edgeOkF 18 (σEmpty (.lit 1)) mh2 ps 2 wMh2.S3 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Mh : edgeOkF 18 (σEmpty (.var 50)) mh2 mh 2 wMh2.S4 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Cp2 : edgeOkF 18 σM mh2 cp 2 wMh2.S5 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Ps2 : edgeOkF 18 (σEmpty (.lit 1)) mh2 ps 2 wMh2.S6 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Mh2 : edgeOkF 18 (σEmpty (.var 50)) mh2 mh 2 wMh2.S7 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Mh3 : edgeOkF 18 (σJoin (.var 50)) mh2 mh 2 wMh2.S8 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Ps3 : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 2 wMh2.S9 (writable mh2) = true := by
+  decide +kernel
+
+theorem okQlCp : edgeOkF 18 [] ql cp 2 wQl.S0 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlPs : edgeOkF 18 (σMerged (.lit 1)) ql ps 2 wQl.S1 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlMh : edgeOkF 18 (σMerged (.var 50)) ql mh 2 wQl.S2 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlQr : callOk2 [] [] [] ql qr 2 wQl.S3 (writable ql) [] [] = true := by
+  decide +kernel
+
+theorem okQrPs : edgeOkF 18 (σMerged (.lit 1)) qr ps 2 wQr.S0 (writable qr) = true := by
+  decide +kernel
+
+theorem okQrMh : edgeOkF 18 (σMerged (.var 50)) qr mh 2 wQr.S1 (writable qr) = true := by
+  decide +kernel
+
+theorem okQrCp : edgeOkF 18 [] qr cp 2 wQr.S2 (writable qr) = true := by
+  decide +kernel
+
+theorem okCpPs : edgeOkF 18 (σMerged (.lit 1)) cp ps 2 wCp.S0 (writable cp) = true := by
+  decide +kernel
+
+theorem okCpMh : edgeOkF 18 (σMerged (.var 50)) cp mh 2 wCp.S1 (writable cp) = true := by
+  decide +kernel
+
+theorem okCpMc : callOk2 σMc [] [] cp mc 2 wCp.S2 (writable cp) [] [] = true := by
+  decide +kernel
+
+theorem okMcMu : edgeOkF 18 σMu mc mu 2 wMc.S0 (writable mc) = true := by
+  decide +kernel
+
+theorem okMcMd : edgeOkF 18 σMd mc md 2 wMc.S1 (writable mc) = true := by
+  decide +kernel
+
+theorem okMdMf : callOk2 [] [] [] md mf 2 wMd.S0 (writable md) clim3 [] = true := by
+  decide +kernel
+
+theorem okMdMd : edgeOkF 18 σMdN md md 2 wMd.S1 (writable md) = true := by
+  decide +kernel
+
+theorem okMdMf2 : callOk2 [] [] [] md mf 2 wMd.S2 (writable md) clim3 [] = true := by
+  decide +kernel
+
+theorem okMdMf3 : callOk2 [] [] [] md mf 2 wMd.S3 (writable md) clim3 [] = true := by
+  decide +kernel
+
+theorem okMdMd2 : edgeOkF 18 σMdN md md 2 wMd.S4 (writable md) = true := by
+  decide +kernel
+
+theorem okMdMf4 : callOk2 [] [] [] md mf 2 wMd.S5 (writable md) clim3 [] = true := by
+  decide +kernel
+
+theorem okMuMf : callOk2 [] [] [] mu mf 2 wMu.S0 (writable mu) clim3 [] = true := by
+  decide +kernel
+
+theorem okMuMu : edgeOkF 18 σMuN mu mu 2 wMu.S1 (writable mu) = true := by
+  decide +kernel
+
+theorem okMuMf2 : callOk2 [] [] [] mu mf 2 wMu.S2 (writable mu) clim3 [] = true := by
+  decide +kernel
+
+theorem okMuMf3 : callOk2 [] [] [] mu mf 2 wMu.S3 (writable mu) clim3 [] = true := by
+  decide +kernel
+
+theorem okMuMu2 : edgeOkF 18 σMuN mu mu 2 wMu.S4 (writable mu) = true := by
+  decide +kernel
+
+theorem okMuMf4 : callOk2 [] [] [] mu mf 2 wMu.S5 (writable mu) clim3 [] = true := by
+  decide +kernel
+
+theorem okMfPs : edgeOkF 18 (σMerged (.lit 1)) mf ps 2 wMf.S0 (writable mf) = true := by
+  decide +kernel
+
+theorem okMfMh : edgeOkF 18 (σMerged (.var 50)) mf mh 2 wMf.S1 (writable mf) = true := by
+  decide +kernel
+
+/-- The push's depth byte `i`: the depth (49) at the stack's length (26), else as it was. -/
+def pushB (i : Nat) : Sym :=
+  .ite (.cmp .eq .W64 (.var 26) (.lit i)) (.un .trunc .W8 (.var 49)) (.load 0 (142 + i) 1)
+
+/-- The push's run word `i`: the run (25) at the stack's length, else as it was. -/
+def pushE (i : Nat) : Sym := .ite (.cmp .eq .W64 (.var 26) (.lit i)) (.var 25) (.load 0 (208 + 8 * i) 8)
+
+/-- A leaf's writes to the run stack are the push's, on each of its `66` slots. -/
+def PushW (Sy : SState) : Bool :=
+  (List.range 66).all fun i => findWrite 0 (142 + i) Sy.mem == some (pushB i, 0) &&
+    (List.range 8).all fun t => findWrite 0 (208 + 8 * i + t) Sy.mem == some (pushE i, t)
+
+theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 = true ∧
+    PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
+  decide +kernel
+
+/-- The return, the frame written. -/
+theorem okPsRet : exitOk F ps.toCut wPs.S3 (.var 16) [(0, 0, F)] = true := by
+  decide +kernel
+
+/-- The final `quicksort`, a tail call: RSP back at the entry's, the callee-saved registers the
+entry's, the whole slice, the scratch, the limit `2 ilog2 (len | 1)`, no ancestor; the frame
+written. -/
+theorem wPs_out : wPs.S4.reg .rsp = some (.ptr 0 784) ∧
+    [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q => wPs.S4.reg q == some (.var q.idx)) = true ∧
+    wPs.S4.reg .rdi = some (.var 5) ∧ wPs.S4.reg .rsi = some (.var 4) ∧ wPs.S4.reg .rdx = some (.var 3) ∧
+    wPs.S4.reg .rcx = some (.var 2) ∧ wPs.S4.reg .r8 = some (limOf (.var 4) (.reg .r8)) ∧
+    wPs.S4.reg .r9 = some (.lit 0) ∧ writesWithin wPs.S4 [(0, 0, F)] = true := by
+  decide +kernel
+
+/-- The depth keeps the run stack. -/
+theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
+  decide +kernel
+
 
 end
 

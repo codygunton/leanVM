@@ -365,6 +365,14 @@ theorem keeps_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {st' :
     · exact ha.2.2.1 (h.ok hb hS).1
     · exact ha.2.2.2 h).trans (keeps_at hb hS hA hc a ha)
 
+/-- **The hole across a leaf** that writes where it may: those bytes are data memory. -/
+theorem hole_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 F (Out F σ S m0) H A P g st) (hc : FrameCut F A)
+    (hbv : BornVS m0 A g) (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hw : writesWithin Sy (writable F A) = true) : HoleKept st.data st'.data :=
+  HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun _ ha =>
+    hA.kept _ ((writable_cases hA hc hbv ha).elim (fun h => (h.ok hb hS).2.1) fun h => VS.mapped hb h)
+
 /-- **A range the function only reads**, where its own bytes are kept. -/
 theorem Keeps.mem (hb : Base rt S σ xs rm m0) {d : DataMem} (hk : Keeps σ S m0 d)
     {x : BitVec 64 × Nat} (hx : x ∈ rm) {i : Nat} (hi : i < x.2) :
@@ -393,11 +401,11 @@ def BornApart (B : Cut2) (g : Nat → BitVec 64) : Prop :=
   ∀ r r2 b b2 n n2, r ≠ r2 → r ∈ B.born → r2 ∈ B.born → (B.regions g)[r]? = some (b, n) →
     (B.regions g)[r2]? = some (b2, n2) → Apart b n b2 n2
 
-/-- A cut's facts: the direction flag clear, the runtime's invariant, the regions, the cut's own
-facts `Q`. -/
+/-- A cut's facts: the direction flag clear, the runtime's invariant, the hole left alone since the
+entry, the regions, the cut's own facts `Q`. -/
 def Pq [Kraken.Labels] (F : Nat) (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ rt.Inv σ d.dmem ∧ RegsOk F σ S m0 B g ∧ BornApart B g ∧ Q g d
+  d.df = false ∧ rt.Inv σ d.dmem ∧ HoleKept m0 d ∧ RegsOk F σ S m0 B g ∧ BornApart B g ∧ Q g d
 
 theorem RegsOk.bornVS {F : Nat} {σ : RtState} {S : Nat} {m0 : MachineData} {B : Cut2}
     {g : Nat → BitVec 64} (h : RegsOk F σ S m0 B g) : BornVS m0 B g := fun r hr b n hb i hi => by
@@ -512,7 +520,7 @@ theorem next_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A B : Cut2}
       (q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ' (A.envAt k g st.data)) st'.data) :
     At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') (gOf σ' (A.envAt k g st.data)) st' := by
-  obtain ⟨hdf, hinv, hregA, -, -⟩ := hA.p
+  obtain ⟨hdf, hinv, hhole, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   set g' := gOf σ' (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 F := by
@@ -524,7 +532,8 @@ theorem next_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A B : Cut2}
     fun a ha => frameByte_dirty hb hS hcB hdB e17 ha
   refine hA.nextF hm hpc hok (fresh_of hb hS (hA.kept.trans (hm.kept_ro hA.wf)) hreg hba) hal hbd
     (fun a h => ?_) ⟨(ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
-      inv_leaf hb hS hA hcA hregA.bornVS hm hww hinv, hreg, hba, hQ⟩
+      inv_leaf hb hS hA hcA hregA.bornVS hm hww hinv,
+      hhole.trans (hole_leaf hb hS hA hcA hregA.bornVS hm hww), hreg, hba, hQ⟩
   rcases h with h | h
   · rcases inLim_append.mp h with h | h
     · obtain ⟨q, hq, rest⟩ := h

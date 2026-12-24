@@ -134,7 +134,7 @@ theorem entry_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) :
     (entryGot_words (rest := []) (syms := ["memcpy"]) (ret := 0)
       (fun _ hl _ hi => hgot.byte hl hi))
     (fun r b n hr i hi => (hfr r (Nat.zero_le _) b n hr).2.2.2.1 (by rw [entry_born]; simp) i hi)
-    ⟨hb.2.2.2.2.2.2.1, hb.1.2.1, hreg, hba, g0_18⟩
+    ⟨hb.2.2.2.2.2.2.1, hb.1.2.1, HoleKept.refl _, hreg, hba, g0_18⟩
 
 /-- **The slice's and the scratch's bytes across a leaf** from a cut with no born region. -/
 theorem vs_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2}
@@ -462,7 +462,7 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
     (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
       G (b + BitVec.ofNat 64 i) → InLim (A.envAt k g st.data) clim (b + BitVec.ofNat 64 i))
     (hclv : ∀ a, InLim (A.envAt k g st.data) clim a → VS m0 a)
-    (hQc : ∀ d2, Qc st1.data d2 → RtPost rt S' σ σ G st1.data d2 ∧ d2.df = false)
+    (hQc : ∀ d2, Qc st1.data d2 → RtPost rt S' σ σ G st1.data d2 ∧ d2.df = false ∧ HoleKept st1.data d2)
     (hreg : RegsOk F σ S m0 B (gOf σ' (A.envAt k g st.data)))
     (hba : BornApart B (gOf σ' (A.envAt k g st.data)))
     (hal : ∀ d2 : MachineData, Keeps σ S m0 d2.dmem → ∀ q ∈ B.aliases,
@@ -474,7 +474,7 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') g' st2) ∨ Stp st2) st1 := by
-  obtain ⟨-, -, hregA, -, -⟩ := hA.p
+  obtain ⟨-, -, hhole, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_callOk2 hok
   set E := A.envAt k g st.data with hE
   set g' := gOf σ' E with hg'
@@ -492,7 +492,7 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
         a ≠ b + BitVec.ofNat 64 i)
     (H' := Hv m0) (P' := Pq F rt σ S m0 B Q') ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) fun h => h
   intro st2 hq
-  obtain ⟨hpost, hdf2⟩ := hQc st2.data hq
+  obtain ⟨hpost, hdf2, hh2⟩ := hQc st2.data hq
   have hkeep2 : Keeps σ S m0 st2.data.dmem := fun a ha =>
     (hpost.2.2.2.1 a fun h => by
       rcases h with h | h | h | h
@@ -506,7 +506,8 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
   refine ⟨call_eff hb hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
     (fun cc hcc => by cases hcc), fresh_of hb hS (hk01.trans hpost.1.2) hreg hba,
     hal st2.data hkeep2, (fun q hq => by rw [hbd] at hq; cases hq), (fun a h => ?_),
-    hdf2, hpost.2.1, hreg, hba, hQ' st2.data hq hkeep2 hpost.2.2.2.1⟩
+    hdf2, hpost.2.1, (hhole.trans (hole_leaf hb hS hA hcA hregA.bornVS hm hww)).trans hh2, hreg, hba,
+    hQ' st2.data hq hkeep2 hpost.2.2.2.1⟩
   rcases h with h | h
   · rcases inLim_append.mp h with h | h
     · rcases inLim_append.mp h with h | h
@@ -552,7 +553,7 @@ theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS
       Keeps σ S m0 d2.dmem → Q' (gOf σ' (A.envAt k g st.data)) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') g' st2) ∨ Stp st2) st1 := by
-  obtain ⟨hdf, hinv, hregA, -, -⟩ := hA.p
+  obtain ⟨hdf, hinv, -, hregA, -, -⟩ := hA.p
   have hww := (ww_of_callOk2 hok).1
   have hS' : S - F + F ≤ S := by omega
   have hrsp1 := rsp_at hA hcA hm hrsp
@@ -598,8 +599,20 @@ theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS
     (G := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) hdV
     (fun r b n hr hbn i hi _ => hcl r b n hr hbn i hi) hclv
     (fun d2 h => ⟨rtPost_memcpy hrt (fun p hp => (VS.ok (F := F) hb (hdV p hp)).1)
-      (fun l hl i hi h' => (hb.got_mine hl hi).2.2.2 (hdV _ h')) h.1, h.2⟩) hreg hba hal
-    fun d2 hq hkeep2 _ => ?_
+      (fun l hl i hi h' => (hb.got_mine hl hi).2.2.2 (hdV _ h')) h.1, h.2, ?_⟩) hreg hba hal
+    ?_
+  · -- the hole: `memcpy` writes the destination and its stack, data memory
+    obtain ⟨⟨d, ⟨-, -, hso1, -⟩, hso2⟩, -⟩ := h.1
+    refine HoleKept.of_sameOutside (R := fun p => InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨
+      scratch st1.data (S - F) p) (hso1.trans hso2) fun p hp => ?_
+    rcases hp with hp | hp
+    · rw [hrdi, hn] at hp
+      obtain ⟨i, hi, rfl⟩ := inRange_elim' hp
+      exact hk01 _ (htm i hi)
+    · unfold scratch at hp
+      obtain ⟨i, hi, rfl⟩ := inRange_elim' hp
+      exact hrt.1.2.2 i (by omega)
+  intro d2 hq hkeep2 _
   obtain ⟨⟨d, ⟨-, hby, hso1, -⟩, hso2⟩, -⟩ := hq.1
   have hscr : ∀ a, VS m0 a → ¬scratch st1.data (S - F) a := fun a ha h =>
     (VS.ok (F := F) hb ha).2.1 (callee_scratch hb hS' hrsp1 h).2.2

@@ -50,6 +50,40 @@ theorem wE_div : wE.S0.reg .rax = some (.bin .sub .W64 (add64 (.var 4) (.lit 461
     wE.S0.reg .rdx = some (.lit 0) ∧ wE.S0.reg .rsi = some (.var 4) := by
   decide +kernel
 
+/-- The run's creation keeps the run stack. -/
+theorem wHd_stack : StackKept wHd.S0 = true ∧ StackKept wHd.S1 = true ∧ StackKept wHd.S2 = true := by
+  decide +kernel
+
+/-- The short run and `find_existing_run` keep the run stack. -/
+theorem wRun_stack : StackKept wSh.S0 = true ∧ StackKept wSh.S1 = true ∧ StackKept wQ1r.S0 = true ∧
+    StackKept wF.S0 = true ∧ StackKept wF.S1 = true ∧ StackKept wF.S2 = true ∧ StackKept wA0.S0 = true ∧
+    StackKept wA0.S1 = true ∧ StackKept wA0.S2 = true ∧ StackKept wD0.S0 = true ∧ StackKept wD0.S1 = true ∧
+    StackKept wD0.S2 = true ∧ StackKept wRn.S0 = true ∧ StackKept wRn.S1 = true ∧ StackKept wRn.S2 = true ∧
+    StackKept wRv.S0 = true ∧ StackKept wRv.S1 = true := by
+  decide +kernel
+
+/-- The eager `quicksort`'s call from `sh`: RSP the frame's base; the run's start; the rest's first
+`min rest 32` entries; the scratch; the limit `0`, no ancestor. -/
+theorem wSh_call : wSh.S1.reg .rsp = some (.ptr 0 0) ∧ wSh.S1.reg .rdi = some (.var 28) ∧
+    wSh.S1.reg .rsi = some min32 ∧ wSh.S1.reg .rdx = some (.var 3) ∧ wSh.S1.reg .rcx = some (.var 2) ∧
+    wSh.S1.reg .r8 = some (.lit 0) ∧ wSh.S1.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- The scans write only the frame. -/
+theorem wScan_frame : writesWithin wF.S0 [(0, 0, F)] = true ∧ writesWithin wF.S1 [(0, 0, F)] = true ∧
+    writesWithin wF.S2 [(0, 0, F)] = true ∧ writesWithin wA0.S0 [(0, 0, F)] = true ∧
+    writesWithin wA0.S1 [(0, 0, F)] = true ∧ writesWithin wA0.S2 [(0, 0, F)] = true ∧
+    writesWithin wD0.S0 [(0, 0, F)] = true ∧ writesWithin wD0.S1 [(0, 0, F)] = true ∧
+    writesWithin wD0.S2 [(0, 0, F)] = true := by
+  decide +kernel
+
+/-- The reverse's swap: the front's 32 bytes from the back's, the back's from the front's. -/
+theorem wRv_swap : (∀ o ∈ [0, 8, 16, 24], ∀ t < 8,
+      findWrite 2 (o + t) wRv.S0.mem = some (.load 3 o 8, t) ∧ findWrite 3 (o + t) wRv.S0.mem = some (.load 2 o 8, t)) ∧
+    (∀ o ∈ [0, 8, 16, 24], ∀ t < 8,
+      findWrite 2 (o + t) wRv.S1.mem = some (.load 3 o 8, t) ∧ findWrite 3 (o + t) wRv.S1.mem = some (.load 2 o 8, t)) := by
+  decide +kernel
+
 /-- `entry` does not mention the division's ghosts. -/
 theorem entry_free : stFree (some 21) entry.S = true ∧ stFree (some 22) entry.S = true := by decide +kernel
 
