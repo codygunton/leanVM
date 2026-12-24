@@ -89,9 +89,9 @@ theorem tn2_un : untouched wTN2f.S0 0 280 24 = true ∧ untouched wTN2t.S0 0 280
 
 sym_walk wTS := run code jt cuts cTS.i cTS.S
 
-theorem ts_regs : wTS.S2.reg .rsp = some (.ptr 0 0) ∧ wTS.S2.reg .rdi = some (.ptr 8 0) := by decide +kernel
-theorem ts_call : callOk2 [] [] [] cTS cTF1 9 wTS.S2 [(0, 0, 384)] [(8, 0, 16)] [] = true := by decide +kernel
-theorem ts_un : untouched wTS.S2 0 280 24 = true ∧ untouched wTS.S2 0 72 24 = true := by decide +kernel
+theorem ts_regs : wTS.S1.reg .rsp = some (.ptr 0 0) ∧ wTS.S1.reg .rdi = some (.ptr 8 0) := by decide +kernel
+theorem ts_call : callOk2 [] [] [] cTS cTF1 9 wTS.S1 [(0, 0, 384)] [(8, 0, 16)] [] = true := by decide +kernel
+theorem ts_un : untouched wTS.S1 0 280 24 = true ∧ untouched wTS.S1 0 72 24 = true := by decide +kernel
 
 sym_walk wTF1 := run code jt cuts cTF1.i cTF1.S
 
@@ -101,15 +101,23 @@ theorem tf1_un : untouched wTF1.S0 0 280 24 = true ∧ untouched wTF1.S0 0 72 24
 
 sym_walk wTF2 := run code jt cuts cTF2.i cTF2.S
 
-theorem tf2_regs : wTF2.S0.reg .rsp = some (.ptr 0 0) ∧ wTF2.S0.reg .rdi = some (.ptr 0 40) ∧
-    wTF2.S0.reg .rsi = some (.ptr 0 280) ∧ wTF2.S0.reg .rdx = some (.ptr 0 136) := by
+theorem tf2_cadd : edgeOk2 [] cTF2 cAdd 8 wTF2.S0 [(0, 0, 384)] = true := by decide +kernel
+theorem tf2_un : untouched wTF2.S0 0 280 24 = true ∧ untouched wTF2.S0 0 72 24 = true := by decide +kernel
+theorem tf2_loop : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] cTF2 cT1 8 wTF2.S0 [(0, 0, 384)] = true := by
   decide +kernel
-theorem tf2_add : callOk2 [] [] [] cTF2 cF 8 wTF2.S0 [(0, 0, 384)]
+
+/-! ## The second `add` -/
+
+sym_walk wAdd := run code jt cuts cAdd.i cAdd.S
+
+theorem add_regs : wAdd.S0.reg .rsp = some (.ptr 0 0) ∧ wAdd.S0.reg .rdi = some (.ptr 0 40) ∧
+    wAdd.S0.reg .rsi = some (.ptr 0 280) ∧ wAdd.S0.reg .rdx = some (.ptr 0 136) := by
+  decide +kernel
+theorem add_call : callOk2 [] [] [] cAdd cF 8 wAdd.S0 [(0, 0, 384)]
     ([(40, 24), (280, 24), (136, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by
   decide +kernel
-theorem tf2_kn : knownCp cTF2 wTF2.S0 72 136 = true := by decide +kernel
-theorem tf2_loop : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] cTF2 cT1 8 wTF2.S1 [(0, 0, 384)] = true := by
-  decide +kernel
+theorem add_kn : knownCp cAdd wAdd.S0 72 136 = true := by decide +kernel
+theorem add_un : untouched wAdd.S0 0 280 24 = true := by decide +kernel
 
 /-! ## Back to the loop's head -/
 

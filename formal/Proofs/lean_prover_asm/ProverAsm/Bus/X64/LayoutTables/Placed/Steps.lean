@@ -109,10 +109,9 @@ theorem mk_blkIn8 [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.r
 
 /-- The alignment facts of a `Std` cut: the frame's offsets 8 past a multiple of 16 are 16-aligned. -/
 theorem alignP (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {c : Cut2} (hc : Std c = true)
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP k S σ0 tb m0 c P g st) {os : List Nat} (hos : ∀ o ∈ os, o % 16 = 8 ∧ o ≤ 384) {d : MachineData} :
-    ∀ q ∈ alignAt os, (q.1.eval (c.envAt k g d)).toNat < q.2 :=
-  align_ok (ctx h hS) h.1.2.2.1 (by decide) hos (by rw [region_get hc (by decide), ← base17 hA]; rfl)
+    {g : Nat → BitVec 64} (h17 : g 17 = frB 384 m0) {os : List Nat} (hos : ∀ o ∈ os, o % 16 = 8 ∧ o ≤ 384)
+    {d : MachineData} : ∀ q ∈ alignAt os, (q.1.eval (c.envAt k g d)).toNat < q.2 :=
+  align_ok (ctx h hS) h.1.2.2.1 (by decide) hos (by rw [region_get hc (by decide)]; show some (g 17, 392) = _; rw [h17])
 
 /-- **A leaf and `malloc(sz)`**, from a cut `A` (blocks `padF g`) to `B`: `HMal`, its result ghost `j`. -/
 theorem p_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlacedPre rt S σ0 place fb tb m0)
@@ -142,6 +141,40 @@ theorem p_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
     hok hcv hrsp (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rP hfr) (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad (fun d2 => hP d2 hF.2.1)
     (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX)
+
+/-- **A leaf that moves the records (`ρ`), then `malloc(sz)`**, from `A` (no block being filled) to `B`. -/
+theorem p_malR (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlacedPre rt S σ0 place fb tb m0)
+    {A B : Cut2} (hAs : Std A = true) {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
+    (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop} {fs : List (Nat × FormRs)} {o : Nat} {f0 : FormRs}
+    (hr0 : fs[0]? = some (o, f0)) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtP k S σ0 tb m0 A (fun g d => Held rt (σT σ0 tb) m0 384 P (rP fs) [] g d ∧ XR m0 True o d) g st)
+    (hbl : BlkIn 8 A g []) {Sy : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    {σs : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σs [(.rax, j)] [] A B p Sy lim [] [] = true) (hwo : WriteOk 8 [] A lim = true)
+    (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B 8) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {sz : Nat} (hrdi : Sy.reg .rdi = some (.lit sz)) (hsz : sz < 2 ^ 64)
+    (h8 : 8 ≤ sz) (ρ : Nat → Nat) (hmv : ((fs.map Prod.fst).all fun o => movedRe A Sy o (ρ o)) = true)
+    (hfr : ∀ q ∈ fs, q.1 + 24 ≤ 392 ∧ ρ q.1 + 24 ≤ 392)
+    (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
+    {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
+      (fun g' d => HMal rt (σT σ0 tb) m0 384 Q (rP (fs.map fun q => (ρ q.1, q.2))) [] j sz g' d ∧
+        XR m0 True (ρ o) d) g' st2) st1 := by
+  have hC := ctx h (by omega)
+  have hstd := (std_cut h hC hA hAs).regsOk
+  obtain ⟨hF0, hX0⟩ := hA.p
+  obtain ⟨hF, hX⟩ := leafX hC hA hF0 (r := rP fs) hr0 hX0 hstd hbl hm (callOk2_within hok) hwo
+    (by simp [GRecs.recs]) (by intro q hq; simp [GRecs.recs] at hq) ρ hmv hfr (fun _ _ h => by simp at h)
+  have hfr' : ∀ q ∈ fs.map (fun q => (ρ q.1, q.2)), q.1 + 24 ≤ 392 := fun q hq => by
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hq
+    exact (hfr x hx).2
+  have hr0' : (fs.map fun q => (ρ q.1, q.2))[0]? = some (ρ o, f0) := by simp [hr0]
+  exact held_mallocX (padF := fun _ => []) hmal hC hSr hBl hBal hA hstd hm hpc hF
+    (fun s _ => blkIn_mono' hbl fun x hx => by simp at hx) hok hcv hrsp
+    (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
+    (recsIn_rP hfr') (fun d2 q hq => by rw [hBb] at hq; cases hq) hj (fun _ => rfl) (fun d2 => hP d2 hF.2.1)
+    (X := XR m0 True (ρ o)) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0' hX)
 
 /-- **The null test after `malloc`**, from `A` to `B`: a block is `B`'s last region. -/
 theorem p_blk (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {A B : Cut2} (hAs : Std A = true)
@@ -210,8 +243,8 @@ theorem p_inline (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) 
     {ks : List Sym} (hks : ks.length = n)
     (hwr : (formW od rl ++ (leafW rl rk n).take 7 ++ keyW rk ks).all (hasWord A Sy) = true)
     (hlen : wroteLen Sy rl = true) (hp : pad.Perm ([(bl, 544), (bk, 8 * n)] ++ pad0)) :
-    AtP k S σ0 tb m0 B (fun g d => Held rt (σT σ0 tb) m0 384 P
-      (rP (fs ++ [(od, .term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0))])) pad0 g d ∧
+    AtP k S σ0 tb m0 B (fun g' d => Held rt (σT σ0 tb) m0 384 P
+      (rP (fs ++ [(od, .term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0))])) pad0 g' d ∧
       XR m0 True o d) g st' := by
   have hC := ctx h hS
   have hstd := (std_cut h hC hA hAs).regsOk

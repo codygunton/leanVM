@@ -50,6 +50,7 @@ theorem l_exit : exitOk 384 cL.toCut wL.S0 (.var 16) [(3, 0, 24)] = true := by d
 theorem l_copy : copied wL.S0 3 0 0 40 3 = true := by decide +kernel
 theorem l_skip : edgeOk2 [(22, .bin .add .W64 cV (.lit 1))] cL cL 8 wL.S1 [] = true := by decide +kernel
 theorem l_body : edgeOk2 [] cL cB 8 wL.S1 [] = true := by decide +kernel
+theorem l_un : untouched wL.S1 0 40 24 = true := by decide +kernel
 
 /-! ## The body's head and `malloc(16)` -/
 
@@ -73,6 +74,7 @@ theorem n1_regs : wN1.S0.reg .rsp = some (.ptr 0 0) ∧ wN1.S0.reg .rdi = some (
 theorem n1_call : callOk2 [(55, minS outS (.var 23)), (56, maxS outS (.var 23))] [(.rax, 51)] [] cN1 cM2 9
     wN1.S0 [(0, 0, 384), (8, 0, 16)] [] [] = true := by
   decide +kernel
+theorem n1_un : untouched wN1.S0 0 72 24 = true := by decide +kernel
 
 sym_walk wM2 := run code jt cuts cM2.i cM2.S
 
@@ -100,6 +102,7 @@ theorem p1_regs : wP1.S0.reg .rsp = some (.ptr 0 0) ∧ wP1.S0.reg .rdi = some (
 theorem p1_call : callOk2 [] [] [] cP1 cA1 8 wP1.S0 [(0, 0, 384)]
     ([(40, 24), (72, 24), (136, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by
   decide +kernel
+theorem p1_un : untouched wP1.S0 0 72 24 = true ∧ untouched wP1.S0 0 136 24 = true := by decide +kernel
 
 end
 

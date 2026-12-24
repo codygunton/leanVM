@@ -128,12 +128,12 @@ def regsB : List (Reg64 × Sym) := [(.r14, cMul 2), (.rbx, .bin .add .W64 (cMul 
 
 /-- After the loop's test, `c < 8`: RAX `8c`, R10 `8c + 8`, R9 `c + 1`. -/
 def cB : Cut2 :=
-  mk 42 0 (regsK ++ regsB ++ [(.rax, cMul 8), (.r10, .bin .add .W64 (.lit 8) (cMul 8)), (.r9, .bin .add .W64 cV (.lit 1))])
+  mk 42 54 (regsK ++ regsB ++ [(.rax, cMul 8), (.r10, .bin .add .W64 (.lit 8) (cMul 8)), (.r9, .bin .add .W64 cV (.lit 1))])
     kW [] [(cV, 8), alignFactAt 0 40 16, alignFactAt 0 72 16]
 
 /-- After `malloc(16)`, its result RAX (ghost 50); `place[c]` in R13 and RBP (ghost 23). -/
 def cM1 : Cut2 :=
-  mk 54 467 (regsB ++ [(.r15, .label "malloc"), (.r13, .var 23), (.rax, .var 50)]) (kW ++ saveW)
+  mk 54 471 (regsB ++ [(.r15, .label "malloc"), (.r13, .var 23), (.rax, .var 50)]) (kW ++ saveW)
 
 /-- The key's buffer (region 8); `malloc(544)` returns to 68. -/
 def cN1 : Cut2 :=
@@ -141,7 +141,7 @@ def cN1 : Cut2 :=
 
 /-- After `malloc(544)` (ghost 51), the key `[min(f, k + 43), max(f, k + 43)]` (ghosts 55, 56) in region 8. -/
 def cM2 : Cut2 :=
-  mk 68 472 (regsB ++ [(.r15, .ptr 8 0), (.rax, .var 51)]) (bW ++ keyW 8 [.var 55, .var 56]) [(50, 16)]
+  mk 68 476 (regsB ++ [(.r15, .ptr 8 0), (.rax, .var 51)]) (bW ++ keyW 8 [.var 55, .var 56]) [(50, 16)]
 
 /-- The leaf (region 9). -/
 def cN2 : Cut2 :=
@@ -151,7 +151,7 @@ def cN2 : Cut2 :=
 def cP1 : Cut2 := mk 81 85 regsB bW
 
 /-- After `add`, the sum at the frame's 40; the frame's 40 and 280 16-byte aligned. -/
-def cA1 : Cut2 := mk 85 0 regsB bW [] [alignFactAt 0 40 16, alignFactAt 0 280 16]
+def cA1 : Cut2 := mk 85 482 regsB bW [] [alignFactAt 0 40 16, alignFactAt 0 280 16]
 
 /-- The general case's switch load: RCX its index (ghost 30, below 25), R14 `below`'s word (31), R9 `below > 0`
 (32), RDX `past > 0` (33), RDI and RSI the last term's tag and value (34, 35). -/
@@ -175,11 +175,11 @@ def regsT : List (Reg64 × Sym) := [(.r12, .ptr 0 152), (.r14, .var 23), (.r15, 
 
 /-- The first term's head: RCX `0`, the sum empty. -/
 def cT0 : Cut2 :=
-  mk 175 0 (regsT ++ [(.rcx, .lit 0), (.rbp, .var 61)]) (bW ++ entW ++ [⟨0, 16, 8, .lit 0⟩, ⟨0, 24, 8, .lit 0⟩])
+  mk 175 190 (regsT ++ [(.rcx, .lit 0), (.rbp, .var 61)]) (bW ++ entW ++ [⟨0, 16, 8, .lit 0⟩, ⟨0, 24, 8, .lit 0⟩])
 
 /-- Term `i`'s head (ghost 24, below 4), `i > 0`: the sum a record at the frame's 72, its height in RBP. -/
 def cT1 : Cut2 :=
-  mk 175 431 (regsT ++ [(.rcx, .var 24), (.rbp, .var 61)]) (tW ++ sumW) [] [(.var 24, 4)]
+  mk 175 190 (regsT ++ [(.rcx, .var 24), (.rbp, .var 61)]) (tW ++ sumW) [] [(.var 24, 4)]
 
 /-- The words of a term's cuts: `tW`, the term's index at the frame's 272, the sum's words once it is a record
 (`s`). -/
@@ -187,7 +187,7 @@ def tWs (s : Bool) : List Write := tW ++ [⟨0, 272, 8, .var 24⟩] ++ if s then
 
 /-- After `malloc(16)` (ghost 50), the term's column in RBX (ghost 57). -/
 def cTM1 (s : Bool) : Cut2 :=
-  mk 190 451 (regsT ++ [(.rbp, .var 61), (.rbx, .var 57), (.rax, .var 50)]) (tWs s)
+  mk 190 455 (regsT ++ [(.rbp, .var 61), (.rbx, .var 57), (.rax, .var 50)]) (tWs s)
 
 /-- The key's buffer (region 8). -/
 def cTN1 (s : Bool) : Cut2 :=
@@ -195,7 +195,7 @@ def cTN1 (s : Bool) : Cut2 :=
 
 /-- After `malloc(544)` (ghost 51), the key `[min, max]` (ghosts 55, 56) in region 8 (R13). -/
 def cTM2 (s : Bool) : Cut2 :=
-  mk 201 456 (regsT ++ [(.rbp, .var 61), (.r13, .ptr 8 0), (.rax, .var 51)]) (tWs s ++ keyW 8 [.var 55, .var 56])
+  mk 201 460 (regsT ++ [(.rbp, .var 61), (.r13, .ptr 8 0), (.rax, .var 51)]) (tWs s ++ keyW 8 [.var 55, .var 56])
     [(50, 16)]
 
 /-- The leaf (region 9); `add_scaled` returns to 222. -/
@@ -220,11 +220,15 @@ def cTF1 : Cut2 :=
 def cTF2 : Cut2 :=
   mk 168 432 [(.r12, .ptr 0 152), (.r14, .var 23), (.rbp, .var 61)] (tWs true ++ [⟨0, 120, 8, .var 61⟩])
 
+/-- After the last term: the second `add`, `add(acc, sum)` (the sum copied to the frame's 136), returns to 432. -/
+def cAdd : Cut2 :=
+  mk 422 432 [(.r12, .ptr 0 152), (.r14, .var 23), (.r15, .label "malloc"), (.rbp, .var 61)] (tW ++ sumW)
+
 /-- After the second `add`: the sum at the frame's 40; back to the loop's head. -/
 def cF : Cut2 := mk 432 0 [(.r12, .ptr 0 152), (.r15, .label "malloc")] bW
 
 /-- The cut directives. -/
-def cuts : List Nat := [25, 42, 54, 56, 68, 70, 81, 85, 125, 175, 190, 192, 201, 203, 222, 250, 168, 432]
+def cuts : List Nat := [25, 42, 54, 56, 68, 70, 81, 85, 125, 175, 190, 192, 201, 203, 222, 250, 168, 422, 432]
 
 end
 

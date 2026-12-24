@@ -94,16 +94,11 @@ def colS : Sym :=
 
 sym_walk wT1 := run code jt cuts cT1.i cT1.S
 
-theorem t1_regsA : wT1.S0.reg .rsp = some (.ptr 0 0) ∧ wT1.S0.reg .rdi = some (.ptr 0 40) ∧
-    wT1.S0.reg .rsi = some (.ptr 0 280) ∧ wT1.S0.reg .rdx = some (.ptr 0 136) := by
-  decide +kernel
-theorem t1_add : callOk2 [] [] [] cT1 cF 8 wT1.S0 [(0, 0, 384)]
-    ([(40, 24), (280, 24), (136, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by
-  decide +kernel
-theorem t1_kn : knownCp cT1 wT1.S0 72 136 = true := by decide +kernel
-theorem t1_loop : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] cT1 cT1 8 wT1.S1 [] = true := by decide +kernel
-theorem t1_regs : wT1.S2.reg .rsp = some (.ptr 0 0) ∧ wT1.S2.reg .rdi = some (.lit 16) := by decide +kernel
-theorem t1_call : callOk2 [(57, colS)] [(.rax, 50)] [] cT1 (cTM1 true) 8 wT1.S2 [(0, 0, 384)] [] [] = true := by
+theorem t1_cadd : edgeOk2 [] cT1 cAdd 8 wT1.S0 [] = true := by decide +kernel
+theorem t1_un : untouched wT1.S0 0 280 24 = true ∧ untouched wT1.S0 0 72 24 = true := by decide +kernel
+theorem t1_loop : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] cT1 cT1 8 wT1.S0 [] = true := by decide +kernel
+theorem t1_regs : wT1.S1.reg .rsp = some (.ptr 0 0) ∧ wT1.S1.reg .rdi = some (.lit 16) := by decide +kernel
+theorem t1_call : callOk2 [(57, colS)] [(.rax, 50)] [] cT1 (cTM1 true) 8 wT1.S1 [(0, 0, 384)] [] [] = true := by
   decide +kernel
 
 end
