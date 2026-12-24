@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverAsm.StatementX64.Image
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Runtime.Ranges
 
 /-!
 # `hashmap_random_keys`' state between calls (untrusted)
