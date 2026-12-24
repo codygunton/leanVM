@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Prove.Exec.G6.Base
+public import ProverAsm.Prove.Exec.G6.Refute
 public meta import ProverAsm.Prove.Exec.G6.Base
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Call2
@@ -287,6 +288,52 @@ theorem w6301_ok : (leavesOf w6301).all (fun lf => match lf.stop with
         c6301.dirty [(0, 488, 576)] []
     | _ => stopOk c6301 lf) = true := by
   decide +kernel
+
+
+/-! ## The internal panics refuted (decision 14 (c))
+
+Under the facts the composition proves at each walk's cut (`Facts.dead`): the layout has `210` placements
+(`1984(%rsp)`, ghost `73`), placement `0` and placement `5` are `Some` (tag word `1`), placement `0`'s variables `n`
+are at least `1` and at most `384307168202282325` (`24 n ≤ isize::MAX`), each claim's column below `210`, `q_keccak`'s
+window inside the stacked witness (`136(placement 5) + 2^vars ≤ 1840(%rsp)`). The `slot_claims` loop for at most
+five placements (6258) is never entered. -/
+
+def panics : List Nat := [7935, 7447, 5990, 7992, 7624, 7622, 6843, 7986, 7507, 7514, 7453, 6258]
+
+def f5976 : Facts := { iv := [(.load 0 1992 8, 210, 210)] }
+def f5981 : Facts := { iv := [(.load 15 0 1, 1, 1), (.load 15 8 8, 1, 384307168202282325)] }
+def fPt : Facts := { iv := [(.var 78, 1, 18446744073709551615)] }
+def f6230 : Facts := { iv := [(.var 73, 210, 210), (.load 0 1992 8, 210, 210)] }
+def f6367 : Facts := { iv := [(.var 73, 210, 210), (.load 0 1992 8, 210, 210), (.load 16 24 8, 0, 209),
+  (.load 15 120 8, 1, 1)], arr := [(15, 0, 24, 210, 8, 1, 1)] }
+/-- `q_keccak`'s window: `1 << vars`, `vars` the byte at `128` of placement `5`. -/
+def winLen : Sym := .bin .shl .W64 (.lit 1) (.un (.zext .W8) .W32 (.load 15 128 1))
+def f6301 : Facts :=
+  { iv := [(.load 15 120 1, 1, 1)], le := [(.load 15 136 8, .load 0 1848 8),
+    (winLen, .bin .sub .W64 (.load 0 1848 8) (.load 15 136 8))] }
+
+theorem dead5976 : f5976.deadIn panics (leavesOf w5976) = true := by decide +kernel
+theorem dead5981 : f5981.deadIn panics (leavesOf w5981) = true := by decide +kernel
+theorem dead6001 : fPt.deadIn panics (leavesOf w6001) = true := by decide +kernel
+theorem dead6011 : fPt.deadIn panics (leavesOf w6011) = true := by decide +kernel
+theorem dead6019 : fPt.deadIn panics (leavesOf w6019) = true := by decide +kernel
+theorem dead6230 : f6230.deadIn panics (leavesOf w6230) = true := by decide +kernel
+theorem dead6301 : f6301.deadIn panics (leavesOf w6301) = true := by decide +kernel
+theorem dead6367 : f6367.deadIn panics (leavesOf w6367) = true := by decide +kernel
+
+/-! ### The other walks reach no panic -/
+
+theorem dead6026 : ({} : Facts).deadIn panics (leavesOf w6026) = true := by decide +kernel
+theorem dead6030 : ({} : Facts).deadIn panics (leavesOf w6030) = true := by decide +kernel
+theorem dead6037 : ({} : Facts).deadIn panics (leavesOf w6037) = true := by decide +kernel
+theorem dead6044 : ({} : Facts).deadIn panics (leavesOf w6044) = true := by decide +kernel
+theorem dead6090 : ({} : Facts).deadIn panics (leavesOf w6090) = true := by decide +kernel
+theorem dead6097 : ({} : Facts).deadIn panics (leavesOf w6097) = true := by decide +kernel
+theorem dead6140 : ({} : Facts).deadIn panics (leavesOf w6140) = true := by decide +kernel
+theorem dead6147 : ({} : Facts).deadIn panics (leavesOf w6147) = true := by decide +kernel
+theorem dead6204 : ({} : Facts).deadIn panics (leavesOf w6204) = true := by decide +kernel
+theorem dead7496 : ({} : Facts).deadIn panics (leavesOf w7496) = true := by decide +kernel
+theorem dead7503 : ({} : Facts).deadIn panics (leavesOf w7503) = true := by decide +kernel
 
 end
 

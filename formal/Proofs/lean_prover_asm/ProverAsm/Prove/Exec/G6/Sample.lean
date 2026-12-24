@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Prove.Exec.G6.Base
+public import ProverAsm.Prove.Exec.G6.Refute
 public meta import ProverAsm.Prove.Exec.G6.Base
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Call2
@@ -322,6 +323,24 @@ theorem w5839_ok : (leavesOf w5839).all (fun lf => match lf.stop with
     | .call _ 5841 => callOk2 [] [] [] c5839 c5841 16 lf.S c5839.dirty [] []
     | _ => false) = true := by
   decide +kernel
+
+
+/-! ## The internal panics refuted (decision 14 (c))
+
+Under the facts the composition proves at the walk's cut (`Facts.dead`): `panic_bounds_check` at 7915 needs fewer
+than six table claims (the `Vec` at `824(%rsp)`, `TablePost`: six); `slice_index_fail` at 7416 to 7433 needs the
+`eq` table (`1352(%rsp)`, `2^KECCAK_WORD_BITS = 128` weights) below `75` or the `KECCAK` table's claim's values
+(`280` of the claims) below `79`. -/
+
+/-- At 5436: the table claims' length (word `2` of the `Vec` at `824(%rsp)`) is `6`. -/
+def f5436 : Facts := { iv := [(.load 0 840 8, 6, 6)] }
+
+theorem dead5436 : f5436.deadIn [7915] (leavesOf w5436) = true := by decide +kernel
+
+/-- At 5585: the `eq` table has at least `75` weights, the `KECCAK` table's claim at least `79` values. -/
+def f5585 : Facts := { iv := [(.load 0 1368 8, 75, 18446744073709551615), (.load 15 280 8, 79, 18446744073709551615)] }
+
+theorem dead5585 : f5585.deadIn [7416, 7419, 7424, 7428, 7433] (leavesOf w5585) = true := by decide +kernel
 
 end
 

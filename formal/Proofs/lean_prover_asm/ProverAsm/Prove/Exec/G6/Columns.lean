@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Prove.Exec.G6.Base
+public import ProverAsm.Prove.Exec.G6.Refute
 public meta import ProverAsm.Prove.Exec.G6.Base
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Call2
@@ -307,6 +308,37 @@ theorem w5906_ok : from5906 0 (leavesOf w5906_0) = true ∧ from5906 1 (leavesOf
     from5906 2 (leavesOf w5906_2) = true ∧ from5906 3 (leavesOf w5906_3) = true ∧
     from5906 4 (leavesOf w5906_4) = true ∧ from5906 5 (leavesOf w5906_5) = true := by
   decide +kernel
+
+
+/-! ## The internal panics refuted (decision 14 (c))
+
+`panic_bounds_check` at 7591 needs table `k ≤ 5` past the claims' length (`120(%rsp)`, copied from `832`: six);
+at 7457 needs the column `j` (ghost `61`) past table `k`'s claim's values (word `5` of its claim). -/
+
+/-- At 5890: the table claims' length is at least `6`. -/
+def f5890 : Facts := { iv := [(.load 0 128 8, 6, 6)] }
+
+/-- In table `k`'s columns' loop: the column `j` is below its claim's values' length. -/
+def fCol (k : Nat) : Facts := { lt := [(.var 61, .load 15 (48 * k + 40) 8)] }
+
+theorem dead5890_0 : f5890.deadIn [7591] (leavesOf w5890_0) = true := by decide +kernel
+theorem dead5890_1 : f5890.deadIn [7591] (leavesOf w5890_1) = true := by decide +kernel
+theorem dead5890_2 : f5890.deadIn [7591] (leavesOf w5890_2) = true := by decide +kernel
+theorem dead5890_3 : f5890.deadIn [7591] (leavesOf w5890_3) = true := by decide +kernel
+theorem dead5890_4 : f5890.deadIn [7591] (leavesOf w5890_4) = true := by decide +kernel
+theorem dead5890_5 : f5890.deadIn [7591] (leavesOf w5890_5) = true := by decide +kernel
+theorem dead5927_0 : (fCol 0).deadIn [7457] (leavesOf w5927_0) = true := by decide +kernel
+theorem dead5927_1 : (fCol 1).deadIn [7457] (leavesOf w5927_1) = true := by decide +kernel
+theorem dead5927_2 : (fCol 2).deadIn [7457] (leavesOf w5927_2) = true := by decide +kernel
+theorem dead5927_3 : (fCol 3).deadIn [7457] (leavesOf w5927_3) = true := by decide +kernel
+theorem dead5927_4 : (fCol 4).deadIn [7457] (leavesOf w5927_4) = true := by decide +kernel
+theorem dead5927_5 : (fCol 5).deadIn [7457] (leavesOf w5927_5) = true := by decide +kernel
+theorem dead5951_0 : (fCol 0).deadIn [7457] (leavesOf w5951_0) = true := by decide +kernel
+theorem dead5951_1 : (fCol 1).deadIn [7457] (leavesOf w5951_1) = true := by decide +kernel
+theorem dead5951_2 : (fCol 2).deadIn [7457] (leavesOf w5951_2) = true := by decide +kernel
+theorem dead5951_3 : (fCol 3).deadIn [7457] (leavesOf w5951_3) = true := by decide +kernel
+theorem dead5951_4 : (fCol 4).deadIn [7457] (leavesOf w5951_4) = true := by decide +kernel
+theorem dead5951_5 : (fCol 5).deadIn [7457] (leavesOf w5951_5) = true := by decide +kernel
 
 end
 

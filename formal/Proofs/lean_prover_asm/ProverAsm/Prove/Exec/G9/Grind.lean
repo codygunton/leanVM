@@ -274,7 +274,7 @@ theorem w6774_ok : (leavesOf w6774).all (leafOk c6774 tpl heads clim) = true := 
   decide +kernel
 
 /-- **The return**. -/
-theorem w60_exit : exitOk G0.frameSize c60.toCut w60.S0 (.var 16) [] = true := by
+theorem w60_exit : exitOk frameSize c60.toCut w60.S0 (.var 16) [] = true := by
   decide +kernel
 
 end

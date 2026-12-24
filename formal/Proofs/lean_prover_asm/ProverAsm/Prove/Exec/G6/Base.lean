@@ -50,7 +50,7 @@ def lcpiWords : List Nat := [7815787534036572928, 14112292170975327407]
 of `free`, `malloc`, `memcpy`, `memset` (`4` to `7`, ghosts `18` to `21`); `.LCPI325_8` (`8`, ghost `23`), the
 column starts (`9`, ghost `24`) and the five vtables' first `32` bytes (`10` to `14`, ghosts `33` to `37`). -/
 def rsBase : List (Nat × Nat) :=
-  [(17, G0.frameSize + 8), (Reg64.rdi.idx, 296), (Reg64.rdx.idx, 296), (Reg64.rcx.idx, 24), (18, 8), (19, 8),
+  [(17, frameSize + 8), (Reg64.rdi.idx, 296), (Reg64.rdx.idx, 296), (Reg64.rcx.idx, 24), (18, 8), (19, 8),
     (20, 8), (21, 8), (23, 16), (24, 48), (33, 32), (34, 32), (35, 32), (36, 32), (37, 32)]
 
 /-- The base's label regions. -/
