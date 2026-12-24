@@ -23,7 +23,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -81,7 +82,8 @@ theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : Data
 /-- **The facts past `cpu::prove`**: the runtime with the blocks `pend` then the witness's and the
 program's to give back, in `dp` (the memory right after the call, which agrees with `start`'s on the
 witness's and the program's blocks); the rate below `2^32`, the buffer checked; the result's words
-(ghosts `70` on) and blocks `rb` in `dp`. -/
+(ghosts `70` on) and blocks `rb` in `dp`; where the entry runs the executor, the callees' run (the
+one `execute_with` made) one the executor's model allows (`ExecRelAt`). -/
 structure PF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb pend : List HeapBlock) (L F : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
@@ -95,6 +97,7 @@ structure PF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   outp : g 22 = c.outp
   res : ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
     (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (resF g) dp (r.cpu C x) rb
+  rel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
@@ -108,7 +111,8 @@ theorem resF_congr {g g' : Nat → BitVec 64} (hg : ∀ j, 70 ≤ j → j < 83 �
 
 /-- **At a drop loop's entry**: a leaf of a cut past `start` at the loop's entry, the blocks of the
 witness and the program left to give back, as in `dp`, which agrees with `start`'s memory on them;
-the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's. -/
+the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's, the callees' run
+one the model allows where the entry runs the executor. -/
 theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {L : LoopIdx}
     {st : Bool} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem}
@@ -122,14 +126,15 @@ theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {
     (hgw' : GW r (r.W C c x).length (r.W C c x).faultPc (gOf σ (A.envAt c.k g s.data)))
     (hst : if st then (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status
       else (r.W C c x).status = 0)
-    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt s.data.dmem c.buf bs) :
+    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt s.data.dmem c.buf bs)
+    (hrel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program) :
     At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st)
       (gOf σ (A.envAt c.k g s.data)) s1 := by
   refine next_edge he hrs hA (Rt.dh hrt hag) hdf hm hpc hok hlim hcv
     (fresh2_none (by simp [lEntry, mk, baseRs])) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt' hdf' hb ↦
       ⟨hrt', hdf', hgw'.wptr, hgw'.wlen, hgw'.wcap, hgw'.prog, hgw'.len, hgw'.fpc, hgw'.lt, hst,
-        fun bs h ↦ let ⟨hl, hb'⟩ := hbytes bs h; ⟨hl, hb bs hl hb'⟩⟩
+        (fun bs h ↦ let ⟨hl, hb'⟩ := hbytes bs h; ⟨hl, hb bs hl hb'⟩), hrel⟩
 
 /-- The output's alias (`outA`) of a cut past `start`, the output's address in ghost `22`. -/
 theorem alias_outA {B : Cut2} (hB2 : B.rs[2]? = some (Reg64.rsi.idx, 32)) {g : Nat → BitVec 64}
@@ -164,6 +169,7 @@ theorem PF.mono {dp : DataMem} {rb pend pend' : List HeapBlock} {L F L' F' : Nat
         rw [hk _ hk'.1 hk'.2.1 hk'.2.2.1 hk'.2.2.2.1 hk'.2.2.2.2.1 hk'.2.2.2.2.2]
     rw [he]
     exact h.res
+  rel := h.rel
 
 /-- **An edge between cuts past `cpu::prove`**: `PF` across a leaf at `B`, under `σ` keeping the
 ghosts `PF` reads, `B`'s aliases the output's. -/

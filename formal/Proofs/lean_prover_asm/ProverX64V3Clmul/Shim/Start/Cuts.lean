@@ -218,6 +218,9 @@ def errOps : Cut2 :=
   mk 574 [(.r15, .var 29)]
     [slotW 96 (.var 30), slotW 104 (.var 31), slotW 144 (.var 33), slotW 152 (.var 34)] (ret := 580)
 
+/-- **The status's return** (`.LBB19_134`, directive `199`): R15 the status. -/
+def retS : Cut2 := mk 199 [(.r15, .var 29)] []
+
 /-- **A failure with the names' buffer** (`.LBB19_50`, directive `193`): R15 the status; the
 names' `Vec`'s capacity and buffer; `free` returns to directive `199`. -/
 def errNames : Cut2 := mk 193 [(.r15, .var 29)] [slotW 96 (.var 30), slotW 104 (.var 31)] (ret := 199)

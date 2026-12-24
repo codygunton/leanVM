@@ -1,0 +1,65 @@
+module
+
+public import ProverX64V3Clmul.Shim.Start.WalkD
+public import ProverX64V3Clmul.Shim.Start.Main
+public import ProverX64V3Clmul.Shim.Start.Err
+import ProverAsm.Heavy
+
+/-!
+# `start`'s entry walk, phases A to E, and `start`'s contract from its phases
+
+`entryWalk`: `EntryWalk` (`Shim/Start/Main.lean`) from the phases' walks (`phaseA`, `phaseB`,
+`phaseC`, `phaseD`, `stepE65`, `stepKR`, `r67Walk`).
+
+`start_spec`: `start` meets `StartSpecStop` from its callees' contracts (`StartCallees`), the
+entry's `KEYS` facts (`KeysEntry`), and the phases' walks not proved here: phases F and G's
+(`FGWalk`), phase H's (`TailWalk`).
+-/
+
+namespace ProverX64V3Clmul.Shim.Start
+
+set_option linter.unusedSectionVars false
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement
+open ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
+
+@[expose] public section
+
+section
+variable [Host] {c : SC}
+
+/-- **Phases A to E**: `EntryWalk` from the phases' walks. -/
+theorem entryWalk (h : SHyp c) (hp : Placed code c.k) (hl : Kraken.label! startLabel = Host.addrOf c.k)
+    {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
+    (hvw : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S) (hS : 88 ≤ c.S) (hke : KeysEntry c tb) :
+    EntryWalk c := by
+  intro kG kM kO kN
+  rw [hl]
+  exact toC56 h hp C.finishGrow C.fromUtf8 hS (phaseC h hp hvw C.decodeOpAt hS kN kO
+    (phaseD h hp kO (stepE65 h hp hke C.randomState (stepKR h hp kG (r67Walk h hp C.rehash kM kG)))))
+
+end
+
+/-- **`start`'s contract** from its callees' contracts, for every call: the entry's `KEYS` facts,
+`vec_with::<Op>`'s contract with the hole left alone, a callee stack of at least `88` bytes, and
+the walks of phases F and G and of phase H. -/
+theorem start_spec [Host] {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 → Prop} {k : Nat}
+    {tb : BitVec 64} (hp : Placed code k) (hl : Kraken.label! startLabel = Host.addrOf k)
+    (C : StartCallees rt S H SM tb) (hvw : VwSpecL Callees.VecWith.opSym 8 48 rt S) (hS : 88 ≤ S)
+    (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = H → c.SM = SM → SHyp c →
+      KeysEntry c tb ∧ FGWalk c ∧ TailWalk c) :
+    StartSpecStop shimRepr rt (S + fsz) SM :=
+  start_spec_of hp hl fun c hk hrt hS' hH hSM h hp' hl' ↦ by
+    obtain ⟨hke, hFG, hT⟩ := hw c hk hrt hS' hH hSM h
+    rw [← hrt, ← hS', ← hH, ← hSM] at C
+    rw [← hrt, ← hS'] at hvw
+    rw [← hS'] at hS
+    exact ⟨entryWalk h hp' hl' C hvw hS hke, hFG, hT, errWalk h hp' C⟩
+
+#guard_axioms entryWalk
+#guard_axioms start_spec
+
+end
+
+end ProverX64V3Clmul.Shim.Start

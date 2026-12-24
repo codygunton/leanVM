@@ -4,6 +4,7 @@ public import ProverAsm.Model.End.Entry
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Shim.Start.Statics
+public import ProverAsm.Contract.Prove.Env
 
 /-!
 # `leanvm_prover_prove`'s callees and entry, as hypotheses
@@ -19,10 +20,11 @@ contracts the walk (`Shim/Main.lean`) takes of them:
   (`RtPostW`).
 * `CpuProveSpec`: `cpu::prove(res, &program, witness, len, &public, rate)` on a `Program` at RSI
   (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
-  slot, every live block that is not empty still live (`KeepsLivePos`), or stops on an allocation
-  failure.
-* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
-  hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
+  slot, every live block that is not empty still live (`KeepsLivePos`), the hole left alone
+  (`HoleKept`), or stops on an allocation failure.
+* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime and leaves
+  the hole alone (`HoleKept`). It reads the hint map's jump table (`HintsJtAt`,
+  `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
   the table, as the linker writes them for the code placed at `k`.
 * `EntryHyp`: the entry state: the input spelling `x`, the output, the stack (the 912-byte frame
@@ -69,7 +71,8 @@ def StartSMApart [Host] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineDat
 `x` in `R`, the output naming the buffer `buf` of `cap` bytes, the 296-byte slot, the input, the
 output's struct and the slot apart from each other, from the runtime's memory and from the call's
 stack; the read-only data `start`'s callees read (`StartStatics`); the statics memory `SM` apart
-from those (`StartSMApart`). -/
+from those (`StartSMApart`), holding `TABLES` and its buffers (`Program::new`'s `g_pow` builds
+them). -/
 def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtState) (x : Input)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
@@ -78,15 +81,18 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtS
     GotApart outp 32 ∧
     (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p) ∧
     StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)] ∧
-    StartSMApart SM σ m S res outp R
+    StartSMApart SM σ m S res outp R ∧
+    ∀ r ∈ ProgramNew.tablesRegion :: Build.X64.gPowBlocks m.dmem, ∀ i < r.2, SM (r.1 + BitVec.ofNat 64 i)
 
 /-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
-output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`. -/
+output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`; the hole left
+alone (`HoleKept`, decision 11). -/
 def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
-    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem
+    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem ∧
+      HoleKept m m'
 
 /-- **`start`'s contract**, with the statics memory `SM`. -/
 def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
@@ -113,38 +119,57 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
 live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
-input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
+input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots, the
+program's blocks distinct and apart from the slot;
+the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes
+they read none of the runtime's, off the call's stack and the slot: `EnvApart`), the plan
+`Plan::new` builds well formed (`PW`), the process's environment as the executor takes it (`NP`).
 -/
 def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+    (T : Nat) (pool wp cell tb : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches)
+    (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
-  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+  RtPre rt S σ m ∧ m.df = false ∧ ProverAsm.Contract.Prove.ProveFrame S m ∧
+    (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc m ∨
+      ProverAsm.Contract.Prove.ProveStateUninit S σ T pool wp tb sc m) ∧
+    ProverAsm.Contract.Prove.EnvApart S [(res, 296)] σ T pool wp cell tb sc m m.dmem ∧
+    PW (ProverAsm.Contract.Prove.planOf program) ∧ NP σ m.dmem ∧
+    PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
       ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧
+    bl.Nodup ∧ ProverAsm.Statement.Commit.X64.RegionsApart bl [(res, 296)]
 
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live
 
-/-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block that is not
-empty still live, memory changed in the slot, `CpuProvePost`. -/
+/-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, the hole left alone
+(`HoleKept`), every live block that is not empty still live, memory changed in the slot,
+`CpuProvePost` for the pool's `T` threads. -/
 def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
-    (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
-    (ρ : Nat) (m m' : MachineData) : Prop :=
+    (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (x : Input)
+    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
-  ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
-    CpuProvePost C x program ρ res σ m σ' m'.dmem
+  ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
+    KeepsLivePos σ σ' ∧
+    CpuProvePost C x program ρ T res σ m σ' m'.dmem
 
-/-- **`cpu::prove`'s contract** on the input `x`. -/
+/-- **`cpu::prove`'s contract** on the input `x`, worker `0`'s thread-local block `tb`, the
+scratches at offset `off`. -/
 def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
-    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl ρ, SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
-    (CpuProvePostM C rt S σ x program ρ)
+    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (cell tb : BitVec 64)
+    (off : Nat) (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
+    (x : Input) : Prop :=
+  ∀ σ T pool wp (sc : ProverAsm.Statement.Commit.X64.Scratches) program bl ρ, sc.off = off →
+    SpecOrAlloc (Kraken.label! cpuProveLabel)
+      (CpuProvePre PR rt S σ T pool wp cell tb sc PW NP x program bl ρ)
+      (CpuProvePostM C rt S σ T x program ρ)
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
 precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its
@@ -158,11 +183,12 @@ def ProgramDropPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .rdi) 216 (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRange jt 64 (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
 
-/-- **The drop glue's contract**: the runtime takes the program's blocks back. -/
+/-- **The drop glue's contract**: the runtime takes the program's blocks back, the hole left alone
+(`HoleKept`). -/
 def ProgramDropSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ p bl, Spec (Kraken.label! dropProgramLabel) (ProgramDropPre PR rt S σ p bl)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m') ∧
-      m'.df = false)
+      m'.df = false ∧ HoleKept m m')
 
 /-! ## The jump table -/
 
@@ -249,6 +275,11 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
+  /-- **A placeholder** until 13(a) gives `start` its statics memory (`StaticsMem M`): `TABLES` in
+  the statics memory `start` gets here, none (`fun _ ↦ False`). It cannot hold, so `entry_spec` is
+  vacuous until 13(a) replaces this field. -/
+  smTables : ∀ i < ProgramNew.tablesRegion.2,
+    (fun _ : BitVec 64 ↦ False) (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 

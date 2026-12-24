@@ -135,18 +135,64 @@ structure SHyp [Host] (c : SC) : Prop where
   pre : StartPre c.rt (c.S + fsz) c.SM c.σ₀ c.x c.R c.buf c.cap c.m0
   input : InputWith c
 
+/-- **`RandomState::new`'s statics at the entry** (`KeysPre` with `start`'s `S + fsz` bytes of
+stack), on the thread whose block of thread-local storage is at `tb`. A named hypothesis of
+`EntryWalk` until `StartPre` states it (EndTheorem5's 13(a) change; `keysEntry_of_pre` then). -/
+def KeysEntry [Host] (c : SC) (tb : BitVec 64) : Prop := KeysPre c.SM tb c.σ₀ c.m0 (c.S + fsz)
+
 /-! ## The callees -/
 
 /-- `drop_glue::<HashMap<u32, Vec<RHint>>>`'s callees' stack within `S`: its frame and return
 address below. -/
 abbrev hintsDropS (S : Nat) : Nat := S - (Drop.Hints.hF.P + 8)
 
+section
+open ProverAsm.Runtime.X64.FinishGrow (FgPre nbOf old)
+open ProverAsm.Statement.TranscriptTier (InRegions)
+
+/-- **`finish_grow`'s postcondition as `start`'s call needs it**: `FgPost`'s, the live blocks
+unchanged on the error `1` (requested of `FgPost`, as `VwPostAl`'s), the hole left alone
+(`HoleKept`, decision 11). -/
+def FgPostL [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
+    Prop :=
+  let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
+  m'.df = false ∧ HoleKept m m' ∧
+    ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
+      (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
+      ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
+        (word m'.dmem out = 0#64 ∧ n + 8 ≤ 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
+          Handed S σ σ' (InRegions (old size m)) m m' q n ∧
+          σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
+
+/-- **`finish_grow`'s contract as `start`'s call needs it** (`FgPostL`), at the copy `sym`. -/
+def FgSpecL [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPostL rt S size σ)
+
+end
+
+/-- **The witness's drop's contract with the hole left alone**: `WitnessVecDropSpec`'s
+(`GlueSpec`), and `HoleKept` (decision 11). -/
+def WitnessVecDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! ProverX64V3Clmul.Field.Gf264x3F192Vec4.entryLabel)
+    (fun m ↦ WitnessVecOk m.dmem (reg m .rdi) ∧
+      ProverX64V3Clmul.DropGlue.GluePre rt S σ [(reg m .rdi, 24)] (witnessVecFree m.dmem (reg m .rdi))
+        (witnessVecReads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ ProverX64V3Clmul.DropGlue.GluePost rt S σ bl m m' ∧ HoleKept m m')
+
+/-- **The hint map's drop's contract with the hole left alone**: `HintsDropSpec`'s, and
+`HoleKept` (decision 11). -/
+def HintsDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ (h : BitVec 64) (all : List Drop.Blk) (σ : RtState),
+    Spec (Kraken.label! ProverX64V3Clmul.Isa.IsaRHintHashMap.entryLabel)
+      (fun m ↦ Drop.Pre Drop.Hints.hF rt S σ (Drop.Hints.objs h) all m ∧ Drop.Hints.HX h all m)
+      (fun m m' ↦ Drop.Post Drop.Hints.hF rt S σ all m m' ∧ HoleKept m m')
+
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
-memory `SM`. -/
-structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop) :
-    Prop where
+memory `SM`, the thread's block of thread-local storage `tb`. -/
+structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
+    (tb : BitVec 64) : Prop where
   /-- The pin's `finish_grow`, for the names' `Vec<&str>` (`vec_with` inlined). -/
-  finishGrow : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
+  finishGrow : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
   /-- `vec_with::<Op>`, also the witness's (an identical copy). -/
   vecOp : Callees.VecWith.VwSpec Callees.VecWith.opSym 48 rt S
   vecRHint : Callees.VecWith.VwSpec Callees.VecWith.rhintSym 40 rt S
@@ -155,21 +201,25 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   decodeOpAt : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
     Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd
   fromUtf8 : FromUtf8Spec S
-  randomState : RandomStateSpec rt S SM
+  randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
-  decodeHint : DecodeHintSpec rt S
-  stringOf : StringOfSpec rt S
+  decodeHint : DecodeHintSpecH rt S
+  stringOf : StringOfSpecH rt S
   extend : ExtendLimbsSpec rt S
-  pushRHint : PushMutSpec ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
-  pushCol : PushMutSpec ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S
-  pushElem : PushMutSpec ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S
+  pushRHint : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
+  pushCol : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S
+  pushElem : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S
   optRHintVecDrop : OptRHintVecDropSpec rt S
   rhintVecDrop : RHintVecDropSpec rt S
   f192VecVecDrop : F192VecVecDropSpec rt S
-  witnessVecDrop : WitnessVecDropSpec rt S
+  /-- The witness's drop, the hole left alone (owed: the drop glue's proof, from `free`'s
+  `HoleKept`). -/
+  witnessVecDrop : WitnessVecDropSpecH rt S
   hintsDropFits : Drop.Hints.hF.P + 8 ≤ S
-  hintsDrop : Drop.Hints.HintsDropSpec rt (hintsDropS S)
+  /-- The hint map's drop, the hole left alone (owed: the drop's proof, from `free`'s
+  `HoleKept`). -/
+  hintsDrop : HintsDropSpecH rt (hintsDropS S)
   programNew : ProgramNew.ProgramNewSpec rt S
   free : FreeSpec rt S
 
@@ -185,12 +235,14 @@ def LiveFrom (c : SC) (σ : RtState) : Prop :=
 
 /-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
 `start` owns, the live set (`LiveFrom`); the input's areas' bytes that were data memory at the
-entry as they were. -/
+entry as they were; the hole left alone since the entry (`HoleKept`, decision 11); the statics as at
+the entry (`staticsIn`, `TABLES` and its buffers among them, which the statics memory holds). -/
 def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
   d.df = false ∧
     (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
       ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ) ∧
-    ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p
+    (∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p) ∧
+    HoleKept c.m0 d ∧ AgreeOn c.m0.dmem d.dmem (staticsIn c.m0.dmem)
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
 each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of
@@ -222,17 +274,19 @@ def AreasW (c : SC) (g : Nat → BitVec 64) : Prop :=
 
 /-- **At `group`** (phase F's start): for some oracle prefix `o`, the names `names`, the
 instructions `prog` and the count of lists `lists` (`checkPcs`'s), `start` leads to phase F's loop
-head on the empty map (`leads_group`); the names', the instructions' and the table's blocks
+head on the empty map (`leads_group`), fewer than `2 ^ 32` instructions (the map's keys are `u32`); the names', the instructions' and the table's blocks
 `start`'s; the hint map an empty table (the static one, or one `reserve_rehash` grew) with room for
-`lists` entries, under the keys at `640(%rsp)`; the areas' words. -/
+`lists` entries, under the keys at `640(%rsp)`, its control bytes the static group when it is
+the empty singleton; the areas' words. -/
 def PGroup (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (names : List String) (prog : List Op) (lists : Nat)
     (t : RawTable UInt32 VecWords),
     Leads (start c.hd c.ct) o (hintsAt names [] c.ct.hints c.ct.armSizes >>= restF c.hd c.ct names prog) ∧
-    checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧
+    checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧ prog.length < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ block 32 (g 44) t.mask) d ∧
     NamesVec c d.dmem g names ∧ OpsVec d.dmem g prog ∧
     RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧ t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧
+    (t.mask = 0 → g 44 = (Kraken.label! emptyGroupLabel).toBitVec) ∧
     lists ≤ t.growth ∧ AreasW c g
 
 /-- **The hint map at `a` holds the entries `byPc`** (its table at `a`, `RandomState`'s keys at
@@ -295,6 +349,12 @@ def PErrOps (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
+
+/-- **At the status's return** (`retS`): for some oracle prefix `o` and status `s` (R15, ghost
+`29`), `start` leads to `fail s`; `start` owns no block. -/
+def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c [] d
 
 end
 
