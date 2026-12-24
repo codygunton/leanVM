@@ -349,7 +349,7 @@ theorem to_tab (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
   have hbt' := built_leaf hpre hS hA hc0 hm hw rfl hbt
   have hPt : Ptab rt r pc j g' st'.data := ⟨⟨hcore', hot.1, hot.2, fun _ => hbt'⟩, hg74⟩
   obtain ⟨cap, hblk, hcap, -, -⟩ := tab_word hPt
-  obtain ⟨-, σr, hrtσ, htab, -, -, -, hnf, -, htf⟩ := hcore'.2.2.2.2.2.2.1
+  obtain ⟨-, σr, hrtσ, htab, -, -, -, hnf, -, htf, -⟩ := hcore'.2.2.2.2.2.2.1
   have hlive := gPowBlocks_live htab hblk
   obtain ⟨b, hbdef⟩ : ∃ b : Bool, (b = true ↔ (g' 74, 8 * cap) ∈ gPowBlocks r.m0.dmem) :=
     ⟨decide _, decide_eq_true_iff⟩

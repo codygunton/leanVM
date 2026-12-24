@@ -71,8 +71,8 @@ theorem RtB.same (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (h : RtB rt σ0 m0 nb σ1 d1) (hk0 : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hpost : RtPost rt Sc σ1 σ2 G d1 d2)
     (hG : ∀ a, G a → scratchRet m0 S a) (hown : ∀ a, σ2.own a → σ1.own a ∨ (d1.dmem.get? a).isNone)
-    (hl : ∀ b, b ∈ σ2.live ↔ b ∈ σ1.live) : RtB rt σ0 m0 nb σ2 d2 := by
-  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
+    (hl : ∀ b, b ∈ σ2.live ↔ b ∈ σ1.live) (hh : HoleKept d1 d2) : RtB rt σ0 m0 nb σ2 d2 := by
+  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf, hhk⟩ := h
   have hown' : ∀ a, σ2.own a → Fresh σ0 m0 a := fun a ho =>
     (hown a ho).elim (hrt.2.2 a) fun h => .inr (unm_of hk0 h)
   obtain ⟨hrt2, htab2, hgb⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown'
@@ -81,7 +81,8 @@ theorem RtB.same (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (fun b hb => (hl b).mpr (gPowBlocks_live htab hb))
   refine ⟨hrt2, htab2, fun b hb => (hl b).mpr (hkl b hb), fun b hb hb0 => ?_,
     ⟨how.1, fun b hb => ⟨(how.2 b hb).1, (hl b).mpr (how.2 b hb).2.1, (how.2 b hb).2.2⟩⟩,
-    fun b hb => hnf b ((hl b).mp hb), fun b hb => by rw [hgb]; exact hnt b hb, by unfold TabFrom; rw [hgb]; exact htf⟩
+    fun b hb => hnf b ((hl b).mp hb), fun b hb => by rw [hgb]; exact hnt b hb,
+    by unfold TabFrom; rw [hgb]; exact htf, hhk.trans hh⟩
   rw [hgb]
   exact hnl b ((hl b).mp hb) hb0
 

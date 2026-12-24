@@ -39,18 +39,24 @@ def OutE (σ0 : RtState) (S : Nat) (m0 : MachineData) (cbl : List HeapBlock) (a 
 section
 variable [Kraken.Labels]
 
+/-- The hole as at the entry `m0`, in data memory `d`: `HoleKept m0` on `d`. -/
+def HoleIn (m0 : MachineData) (d : DataMem) : Prop :=
+  ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
+
 /-- **The runtime on the failure paths** at `σ` in `d`, the function holding the blocks `nb`, the
 compiled program's blocks `cbl` given back iff `dr`: its invariant, the live blocks apart and mapped,
 its GOT slots; what it owns its own at the entry, not data memory then or `cbl`'s; `TABLES` (its
 buffers its own at the entry or new, `TabFrom`); every other block live at the entry live; the
 blocks live now and not then among `nb` or `TABLES`' buffers, handed out since the entry
-(`NewFrom`); `nb` handed out since the entry (`Owned`), none of them `TABLES`' buffers. -/
+(`NewFrom`); `nb` handed out since the entry (`Owned`), none of them `TABLES`' buffers; the hole
+as at the entry (`HoleIn`). -/
 def RtE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cbl : List HeapBlock) (dr : Bool)
     (nb : List HeapBlock) (σ : RtState) (d : DataMem) : Prop :=
   rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d ∧
     (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions cbl a) ∧ GPowTablesAt σ d ∧ TabFrom σ0 m0 d ∧
     (∀ b ∈ σ0.live, b ∉ cbl → b ∈ σ.live) ∧ (∀ b ∈ cbl, (b ∈ σ.live ↔ dr = false)) ∧
-    NewLiveIn σ0 σ d nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ ∀ b ∈ nb, b ∉ gPowBlocks d
+    NewLiveIn σ0 σ d nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ (∀ b ∈ nb, b ∉ gPowBlocks d) ∧
+    HoleIn m0 d
 
 /-- **After the drop** (`errD`): `Program::new` fails; the compiled program given back, the
 function holding the stacked buffer (capacity ghost `36`, buffer `31`). -/
@@ -151,9 +157,9 @@ theorem cbl_not_tab (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {d : D
 theorem RtIn.toE (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
     {d : MachineData} (h : RtIn rt σ0 m0 nb d) :
     d.df = false ∧ ∃ σ, RtE rt σ0 m0 cbl false nb σ d.dmem := by
-  obtain ⟨hdf, σ, ⟨hinv, ⟨hla, hgs⟩, hown⟩, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
+  obtain ⟨hdf, σ, ⟨hinv, ⟨hla, hgs⟩, hown⟩, htab, hkl, hnl, how, hnf, hnt, htf, hhk⟩ := h
   refine ⟨hdf, σ, hinv, hla, hgs, fun a ha => (hown a ha).elim .inl fun h => .inr (.inl h), htab,
-    htf, fun b hb _ => hkl b hb, fun b hb => ?_, hnl, how, hnf, hnt⟩
+    htf, fun b hb _ => hkl b hb, fun b hb => ?_, hnl, how, hnf, hnt, hhk⟩
   simp only [iff_true]
   exact hkl b (hpre.2.2.2.2.2.2.2.2.2.1 b hb)
 
@@ -259,7 +265,7 @@ theorem gPowTablesMem_mono [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d
       have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := h0.2
       have hwp := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
       have hwc := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
-      simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+      simp only [gPowBlocks, TablesBuilt, hw0, ↓reduceIte, List.mem_map, List.mem_range]
       exact ⟨j, hj, by rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
     exact ⟨buf, cap, hc, hp, hl', hcap, hl _ hmem hlive, hks⟩
 
@@ -316,8 +322,8 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
     (hpost : CompiledDropPost rt Sc σ cbl d1 d2) :
     d2.df = false ∧ ∃ σ', RtE rt σ0 m0 cbl true nb σ' d2.dmem ∧
       RtPost rt Sc σ σ' (InRegions cbl) d1 d2 := by
-  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt⟩ := hE
-  obtain ⟨σ', hdf2, hp, hgone, hkeep, hsub⟩ := hpost
+  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
+  obtain ⟨σ', hdf2, hp, hgone, hkeep, hsub, hhq⟩ := hpost
   have hcl : ∀ b ∈ cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   -- `TABLES`' buffers are none of `cbl`'s, and apart from them
   have hGb : ∀ b ∈ gPowBlocks d1.dmem, ∀ i < b.2, ¬InRegions cbl (b.1 + BitVec.ofNat 64 i) :=
@@ -332,7 +338,8 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
     fun b hb hnc => hkeep b (hkl b hb hnc) hnc, fun b hb => ⟨fun h => absurd h (hgone b hb), nofun⟩,
     fun b hb hb0 => by rw [heq]; exact hnl b (hsub b hb) hb0,
     ⟨how.1, fun x hx => ⟨(how.2 x hx).1, hnbl x hx, (how.2 x hx).2.2⟩⟩,
-    fun b hb hb0 => hnf b (hsub b hb) hb0, by rw [heq]; exact hnt⟩, hp⟩
+    fun b hb hb0 => hnf b (hsub b hb) hb0, by rw [heq]; exact hnt,
+    fun p hp hn => hhq p hp (hhk p hp hn)⟩, hp⟩
   rcases hp.2.2.2.2.1 a ha with h | h | h
   · exact hown a h
   · exact .inr (.inl (ProverAsm.Commit.X64.unm_of_kept hk0 h))
@@ -345,12 +352,12 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
     (hsc : ∀ a, scratch d1 Sc a → scratchRet m0 S a) (hrdi : reg d1 .rdi = x.1)
     (hpost : FreePost rt Sc σ x.2 d1 d2) :
     ∃ σ', RtE rt σ0 m0 cbl dr [] σ' d2.dmem ∧ RtPost rt Sc σ σ' (InRange x.1 x.2) d1 d2 := by
-  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt⟩ := hE
+  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
   have hx := List.mem_singleton_self x
   have hxl : x ∈ σ.live := (how.2 x hx).2.1
   have hxm := hla.2.2 x hxl
   have hx0 : x ∉ σ0.live := not_live0 hpre how hx
-  obtain ⟨σ', hpost⟩ := hpost
+  obtain ⟨σ', hpost, hhq⟩ := hpost
   rw [hrdi] at hpost
   rcases hpost with ⟨h0, -⟩ | ⟨-, hp, hlv⟩
   · exact absurd h0 hxm.2.2.1
@@ -369,7 +376,8 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
   refine ⟨σ', ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
     fun b hb hnc => (hmem b).mpr ⟨fun he => hx0 (he ▸ hb), hkl b hb hnc⟩,
     fun b hb => ?_, fun b hb hb0 => ?_, ⟨List.nodup_nil, nofun⟩,
-    fun b hb hb0 => hnf b ((hmem b).mp hb).2 hb0, nofun⟩, hp⟩
+    fun b hb hb0 => hnf b ((hmem b).mp hb).2 hb0, nofun,
+    fun p hp hn => hhq p hp (hhk p hp hn)⟩, hp⟩
   · rcases hp.2.2.2.2.1 a ha with h | h | h
     · exact hown a h
     · exact .inr (.inl (ProverAsm.Commit.X64.unm_of_kept hk0 h))
@@ -615,7 +623,7 @@ theorem RtIn.leaf (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
     (hl : lim.all (fun q => (q.1 == 0 && decide (q.2.2 ≤ fsz)) || (q.1 == 1 && decide (q.2.2 ≤ 216))) = true)
     (hw : writesWithin Sy lim = true) : RtIn rt σ0 m0 nb st1.data := by
   have hR := fun a (h : InLim (c.envAt k g st.data) lim a) => inLim_fs hpre hS hA hrs hl h
-  obtain ⟨-, σ, -, htab, -, -, -, hnf, -, htf⟩ := id hrin
+  obtain ⟨-, σ, -, htab, -, -, -, hnf, -, htf, -⟩ := id hrin
   refine RtIn.frame hrin (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) hm.df
     (fun a h => .inl ?_) (fun l hl' i hi h => ?_) (fun i hi h => ?_) (fun b hb i hi h => ?_)
   · rcases hR a h with h | h
@@ -899,9 +907,9 @@ theorem post_of
     (hf : fieldOf d.dmem (reg m0 .rdi) 0 = 2 ^ 64 - 1 ∧ fieldOf d.dmem (reg m0 .rdi) 1 = bytecodeShape) :
     ProgramNewPost rt S σ0 cbs prog cbl m0 d := by
   obtain ⟨e, he⟩ := herr
-  obtain ⟨hinv, hla, hgs, hown, htab, -, hkl, hcbl, hnl, -, -, -⟩ := hE
+  obtain ⟨hinv, hla, hgs, hown, htab, -, hkl, hcbl, hnl, -, -, -, hhk⟩ := hE
   have hown' : ∀ p, σ'.own p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions cbl p := hown
-  refine ⟨σ', hdf, htab, ?_⟩
+  refine ⟨⟨σ', hdf, htab, ?_⟩, hhk⟩
   rw [he]
   refine ⟨⟨hsv, hinv, hla, hso.mono fun p h => ?_, fun p hp => ?_, hgs⟩, hown', hf.1, hf.2,
     fun b hb h => by simpa using (hcbl b hb).mp h, hkl, hnl⟩

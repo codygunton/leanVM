@@ -94,7 +94,7 @@ theorem built_tables {σ : RtState} {d : DataMem} (ht : GPowTablesAt σ d)
   have hwc : wordOf d (off (addrOf gPowTablesLabel) 0) 8 = cap :=
     (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
   have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := hb.2
-  simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+  simp only [gPowBlocks, TablesBuilt, hw0, ↓reduceIte, List.mem_map, List.mem_range]
   refine ⟨0, by decide, ?_⟩
   show (BitVec.ofNat 64 (wordOf d (off (addrOf gPowTablesLabel) 8) 8),
     8 * wordOf d (off (addrOf gPowTablesLabel) 0) 8) = _

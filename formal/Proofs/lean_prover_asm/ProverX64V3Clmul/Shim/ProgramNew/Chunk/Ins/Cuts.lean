@@ -19,10 +19,11 @@ frame's words are the loop's (`loopW`), the word's index at `288(%rsp)` and R15'
 - `LM1 i`, `LM2 i` (`.LBB188_155 + 13`, `+ 22`): the leaf's keys, then its values, moved up from `i`;
   R13 `i`, R12 the keys' bytes moved (`84`), R15 the length (`85`).
 - `SA i` (`.LBB188_163 + 4`): a full leaf split for a key at `i`: `malloc(368)` returned (RAX `81`).
-- `PG i sz` (`.LBB188_224`): the key's entry `i` of the node (`sz` bytes), its `Vec<u16>` to push;
-  `grow_one` returns to `.LBB188_226`.
-- `PB` (`.LBB188_226`): the push: region `11` the `Vec`'s 24 bytes (`85`), region `12` its slot
-  (`87`, 2 bytes, born; the buffer's address plus `2` lengths, an alias), R14 its length (`86`).
+- `PG` (`.LBB188_224`): the key's entry, its `Vec<u16>` to push (region `11`); `grow_one`
+  returns to `.LBB188_226`.
+- `PA` (`.LBB188_226`): the `Vec` with room: region `11` the `Vec`'s 24 bytes (`85`), R14 its
+  length (`86`). `PB`, the same directive: `PA` and region `12`, the slot (`87`, 2 bytes, born; the
+  buffer's address plus `2` lengths, an alias).
 - `ST` (`.LBB188_329`): `handle_alloc_error(8, 368)`.
 -/
 
@@ -78,12 +79,16 @@ def LM2 (i : Nat) : Cut2 :=
   mk (label_155Offset + 22) [(.r13, .lit i), (.r12, .var 84), (.r15, .var 85), (.r14, .var 78),
     (.rbx, .var 69), (.rbp, .var 74)] lmW (extra := [(80, 368)]) (born := [11])
 
+/-- The word `112(%rsp)` when the key goes right: `movb $1, %al; movl %eax, 112(%rsp)`, RAX the
+height left less one; its low byte `1`. -/
+def sideS : Sym := .un .trunc .W32 (.bin .merge .W8 (.bin .sub .W64 (.var 83) (.lit 1)) (.lit 1))
+
 /-- A full leaf split for a key at `i`: the middle (R15), whether the key goes right
-(`112(%rsp)`, 4 bytes), its index in its half (`72(%rsp)`), the keys' address (`56(%rsp)`). -/
+(`112(%rsp)`, 4 bytes, its low byte the flag: `sideS`), its index in its half (`72(%rsp)`), the keys' address (`56(%rsp)`). -/
 def splitW (i : Nat) : List Write :=
   lmW ++ [slotW 72 (.lit (if i < 5 then i else if i = 5 then 5 else if i = 6 then 0 else i - 7)),
     slotW 56 (.ptr 11 8),
-    ⟨0, slot 112, 4, .lit (if i ≤ 5 then 0 else 1)⟩]
+    ⟨0, slot 112, 4, if i ≤ 5 then .lit 0 else sideS⟩]
 
 /-- `malloc(368)` returned, for the full leaf's split at `i`. -/
 def SA (i : Nat) : Cut2 :=
@@ -93,17 +98,41 @@ def SA (i : Nat) : Cut2 :=
 /-- The push's frame words. -/
 def pW : List Write := loopW ++ [slotW 288 (.var 77)]
 
-/-- The key's entry `i` of the node of `sz` bytes; `grow_one` returns to `.LBB188_226`. -/
-def PG (i sz : Nat) : Cut2 :=
-  mk label_224Offset [(.rdi, .ptr 11 0), (.r10, .lit i), (.r15, .var 73), (.rbx, .var 69),
-    (.r13, .var 67), (.rbp, .var 74)] pW (extra := [(80, sz)]) (born := [11])
-    (ret := label_226Offset)
+/-- The key's entry's address less `96`, as the code computes it from the node (RDI) and the index
+(R10): `node + 8 (3 i)`. -/
+def entS : Sym :=
+  .bin .add .W64 (.var 80) (.bin .mul .W64 (.bin .add .W64 (.var 79) (.bin .mul .W64 (.var 79) (.lit 2)))
+    (.lit 8))
 
-/-- The push: the `Vec`'s 24 bytes, its slot. -/
+/-- **The key's entry** (`.LBB188_224`): RDI the node (`80`), R10 the index (`79`), region `11` the
+entry's `Vec<u16>` (24 bytes at `85`, born, `entS + 96`); `grow_one` returns to `.LBB188_226`. -/
+def PG : Cut2 :=
+  mk label_224Offset [(.rdi, .var 80), (.r10, .var 79), (.r15, .var 73), (.rbx, .var 69),
+    (.r13, .var 67), (.rbp, .var 74)] pW (extra := [(85, 24)]) (born := [11])
+    (aliases := [(entS, 11, -96)]) (ret := label_226Offset)
+
+/-- The `Vec`'s slot: its buffer plus `2` lengths. -/
+def slotS : Sym := .bin .add .W64 (.load 11 8 8) (.bin .mul .W64 (.var 86) (.lit 2))
+
+/-- The registers at the push: R12 the entry (`entS + 96`), R14 its length (`86`), the loop's. -/
+def pR : List (Reg64 × Sym) :=
+  [(.r12, .bin .add .W64 entS (.lit 96)), (.r14, .var 86), (.r15, .var 73), (.rbx, .var 69),
+    (.r13, .var 67), (.rbp, .var 74)]
+
+/-- **The `Vec` with room** (`.LBB188_226`, as `grow_one` returns or the `Vec` had room): region
+`11` the entry's `Vec`, R14 its length. -/
+def PA : Cut2 :=
+  mk label_226Offset pR pW (extra := [(85, 24)]) (born := [11]) (aliases := [(entS, 11, -96)])
+
+/-- **The push** (`.LBB188_226`, `PA` with the slot): region `12` the slot (2 bytes at `87`,
+born). -/
 def PB : Cut2 :=
-  mk label_226Offset [(.r12, .ptr 11 0), (.r14, .var 86), (.r15, .var 73), (.rbx, .var 69),
-    (.r13, .var 67), (.rbp, .var 74)] pW (extra := [(85, 24), (87, 2)]) (born := [11, 12])
-    (aliases := [(.bin .add .W64 (.load 11 8 8) (.bin .mul .W64 (.var 86) (.lit 2)), 12, 0)])
+  mk label_226Offset pR pW (extra := [(85, 24), (87, 2)])
+    (born := [11, 12]) (aliases := [(entS, 11, -96), (slotS, 12, 0)])
+
+/-- `RawVec<u16>::grow_one`, the `verifier` crate's copy. -/
+def pnGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVectE8grow_oneCs2L9M1WNSt1a_8verifier"
 
 /-- `handle_alloc_error(8, 368)`. -/
 def stopAt : Nat := label_329Offset

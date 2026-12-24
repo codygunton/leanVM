@@ -125,7 +125,7 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
     {nb : List HeapBlock} {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → FrameB m0 a ∨ InNb nb a) : RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnb, htf⟩ := h
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnb, htf, hhk⟩ := h
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : ∀ {a}, FrameB m0 a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬Out σ0 S m0 a :=
     fun ha => frame_ok hpre hS ha.1 ha.2
@@ -172,7 +172,12 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
         by_cases hbb : b' = b
         · subst hbb; exact hnb b' hbn hb
         · exact live_byte_ne hrt.2.1.1 hlive (how.2 b' hbn).2.1 hbb hi hj he.symm
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_⟩
+  have hhk' : HoleKept m0 d' := hhk.write hs fun a ha => by
+    rcases hR a ha with hf | hn
+    · exact .inl (hfr hf).1
+    · obtain ⟨b, hb, i, hi, rfl, -⟩ := hnbl hn
+      exact .inr ((hrt.2.1.1.2.2 b hb).1 i hi)
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_, hhk'⟩
   · exact gPowTablesAt_frame htab hk ht hb
   · intro b hb' hb0
     rcases hnl b hb' hb0 with h | h

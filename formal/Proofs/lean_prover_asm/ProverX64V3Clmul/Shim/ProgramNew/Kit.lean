@@ -428,7 +428,7 @@ theorem gPowTablesMem_frame {Live : BitVec 64 × Nat → Prop} {d d' : DataMem}
       have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := h0.2
       have hwp := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
       have hwc := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
-      simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+      simp only [gPowBlocks, TablesBuilt, hw0, ↓reduceIte, List.mem_map, List.mem_range]
       exact ⟨j, hj, by rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
     refine ⟨buf, cap, tables_usizeAt ht (by omega) hc, tables_usizeAt ht (by omega) hp,
       tables_usizeAt ht (by omega) hl, hcap, hlive, hks.1, fun i hi => ?_⟩
@@ -457,9 +457,9 @@ theorem gPowBlocks_frame {d d' : DataMem}
     simp only [off]
     rw [ProverAsm.Model.End.Repr.addr_add]
     exact ht (o + i) (by omega)
-  dsimp only [gPowBlocks]
-  rw [show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 = wordOf d (addrOf gPowTablesLabel + 48#64) 4
-    from he 48 4 (by omega)]
+  dsimp only [gPowBlocks, TablesBuilt]
+  simp only [show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 =
+    wordOf d (addrOf gPowTablesLabel + 48#64) 4 from he 48 4 (by omega)]
   split
   · apply List.map_congr_left
     intro j hj
@@ -477,7 +477,7 @@ end
 theorem gPowBlocks_live [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GPowTablesAt σ d)
     {t : HeapBlock} (ht : t ∈ gPowBlocks d) : t ∈ σ.live := by
   obtain ⟨-, -, -, -, hst⟩ := h
-  unfold gPowBlocks at ht
+  unfold gPowBlocks TablesBuilt at ht
   dsimp only at ht
   split at ht
   · rename_i h0
@@ -522,6 +522,17 @@ theorem nb_tables_apart [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : M
 
 /-! ## The runtime along the function -/
 
+/-- **The hole across writes** outside `R`, each byte of `R` data memory at the entry or now. -/
+theorem _root_.ProverAsm.Runtime.HoleKept.write {m0 d d' : MachineData} (h : HoleKept m0 d)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ a, R a → (m0.dmem.get? a).isSome ∨ (d.dmem.get? a).isSome) : HoleKept m0 d' :=
+  fun p hp hn => by
+    have hnd := h p hp hn
+    rw [hs p fun hr => (hR p hr).elim
+      (fun h1 => by rw [Option.isNone_iff_eq_none.mp hn] at h1; cases h1)
+      (fun h1 => by rw [Option.isNone_iff_eq_none.mp hnd] at h1; cases h1)]
+    exact hnd
+
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData}
   {nb : List HeapBlock}
@@ -536,7 +547,7 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (ht : ∀ i < 56, ¬R (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i)) :
     RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnt, htf, hhk⟩ := h
   have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho => by
     rcases hR a hr with h | ⟨b, hb, hin⟩
     · exact (hrt.2.2 a ho).elim h.1 h.2
@@ -547,7 +558,7 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
       exact hrt.2.1.1.1 b (how.2 b hb).2.1 i hi ho
   have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => hs _ (ht i hi)
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_⟩
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_, ?_⟩
   · exact gPowTablesAt_frame htab hk hsame fun b hb' i hi => hs _ (hb b hb' i hi)
   · intro b hb hb0
     rcases hnl b hb hb0 with h | h
@@ -558,6 +569,22 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     exact hnt b hb
   · rw [TabFrom, gPowBlocks_frame hsame]
     exact htf
+  · -- a byte of `R` was data memory at the entry, or is in a block of `nb`, live
+    intro p hp hn
+    have hnd := hhk p hp hn
+    have hnr : ¬R p := fun hr => by
+      rcases hR p hr with h | ⟨b, hb, hin⟩
+      · exact h.2 hn
+      · have hl := (how.2 b hb).2.1
+        have hnw := (hrt.2.1.1.2.2 b hl).2.1
+        unfold NoWrap at hnw
+        rw [inRange_iff hnw] at hin
+        obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b.1) (a := p) (n := b.2) hin.1 hin.2
+        have := (hrt.2.1.1.2.2 b hl).1 i hi
+        rw [Option.isNone_iff_eq_none.mp hnd] at this
+        cases this
+    rw [hs p hnr]
+    exact hnd
 
 /-- **`TabFrom` across a call** that keeps every block live (from `σ0` to `σ`) and whose `TABLES`'
 buffers are its buffers before or blocks not live at the call (`GPowPost`'s). -/

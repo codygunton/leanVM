@@ -626,7 +626,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
         (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
       fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩))) fun h => .inr (.inr (.inr
         (ProverAsm.Statement.atStop_of_atAllocFailure h)))
-    intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2⟩
+    intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2, hhq⟩
     rw [hrdi, List.length_map] at hpost
     rw [hrdi] at hbytes2
     have hgv : ∀ j, gC [] [] [] (srt.envAt r.k g st.data) st2.data j = g j := fun j => rfl
@@ -684,7 +684,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
     · exact fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h))
     · refine ⟨es, ys, sortG_ghosts (fun j _ => hgv j) (sortG_call hr hSd hs1 (by omega) hrt1 hk0
-        hrsp hpost hdf2 hkl hlv hys hyp.length_eq), hyp⟩
+        hrsp hpost hdf2 hkl hlv hys hyp.length_eq hhq), hyp⟩
   · -- the insertion sort
     simp only [CondsOk, AllOf, ev_not, hcmp 21 (by decide), hcmp 2 (by decide)] at hc
     have h21 : es.length < 21 := by simp at hc; omega

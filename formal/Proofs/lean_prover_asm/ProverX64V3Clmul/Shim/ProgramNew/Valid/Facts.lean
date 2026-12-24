@@ -95,7 +95,7 @@ omit [Host] in
 theorem gPowBlocks_live [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GPowTablesAt σ d)
     {b : HeapBlock} (hb : b ∈ gPowBlocks d) : b ∈ σ.live := by
   obtain ⟨-, -, -, -, hst⟩ := h
-  dsimp only [gPowBlocks] at hb
+  dsimp only [gPowBlocks, TablesBuilt] at hb
   split at hb
   · rename_i hw0
     obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hb

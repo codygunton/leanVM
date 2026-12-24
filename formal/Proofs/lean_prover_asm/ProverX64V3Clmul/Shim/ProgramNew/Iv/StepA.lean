@@ -101,11 +101,11 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 73)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)), hG2, e74, ?_⟩
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · exact .inl ⟨e73.trans h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl⟩
+  rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+  · exact .inl ⟨e73.trans h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl hal.2.2⟩
   · rw [hN] at hH hl
     exact .inr ⟨h0, hdf2, σ2,
-      (RtB.alloc hpre hS hB1 hk0 hrsp hpost hH (by omega) hl).1⟩
+      (RtB.alloc hpre hS hB1 hk0 hrsp hpost hH (by omega) hl hal.2.2).1⟩
 
 /-- **At `a1`**: a null block ends at `raw_vec::handle_error`; a block is `bk`'s born region. -/
 theorem a1_bk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
