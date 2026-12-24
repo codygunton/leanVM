@@ -312,7 +312,9 @@ theorem padWord_lt (hpl : e.padLen = 512 * e.slots) {s i j : Nat} (hs : s < e.sl
   rw [hpl]; omega
 
 /-- **`run`'s dispatch on the machine**: `drain` on `run`'s job leaves every byte of the column the
-model's, outside the scratch stack, the counter and the heap's scratch `H`. -/
+model's, outside the scratch stack, the counter and the heap's scratch `H`. The counter facts are a NAMED
+CONDITIONAL premise its producer owes (`CounterOwed`, with the counter off the inputs and `H`), OPEN while the
+dispatch is not walked. -/
 theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : Nat}
     {cell : BitVec 64} (hd : DrainSpecRaceFree rt S cell off) (hcs : CallocSpec rt S')
     (hfs : FreeSpec rt S') (hmc : MemcpySpec S') (hls : LanesSpec S')
@@ -328,7 +330,10 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, e.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p) ∧
+        DrainCounter.CounterOwed T (forEachJob runTrampoline e.data vt e.nBlocks).tasks cell σ lines e.J
+          (blocksW (bufsRanges e.bufs)) e.Inv m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ inputsBytes e.inp e.nInputs p ∧ ¬ H p)
       (BufsPost e.bufs (decodeInputs e.inp e.nInputs) (runVal e.shape e.col) S H σ T lines) := by
   have hsize := colBuf_size he.hn
   have hb : BufsOk e.bufs :=
@@ -403,7 +408,10 @@ theorem run_site_placed (hp : Placed code k) {kL S'' : Nat}
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, e.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p) ∧
+        DrainCounter.CounterOwed T (forEachJob runTrampoline e.data vt e.nBlocks).tasks cell σ lines e.J
+          (blocksW (bufsRanges e.bufs)) e.Inv m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ inputsBytes e.inp e.nInputs p ∧ ¬ H p)
       (BufsPost e.bufs (decodeInputs e.inp e.nInputs) (runVal e.shape e.col) S H σ T lines) :=
   run_site_ok (vt := vt) (w0 := w0) hp he hd hcs hfs hmc
     (ProverAsm.Witness.X64.Lanes.lanes_spec hpL hmcL) hlin hcell hcellR hH hHw hHr hHb

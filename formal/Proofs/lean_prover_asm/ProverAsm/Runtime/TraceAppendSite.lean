@@ -293,9 +293,10 @@ theorem appendBytes_of_tasksRun {k : RowKind} {chunkPtr : Nat → BitVec 64} {n 
 trampoline's contract (from the job's invariant `Inv`, which reads none of the rows the claims
 write, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
 published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
-in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves the
-table's rows `pos 0` to `pos n` as their bytes (`AppendPost`), where the tasks' ranges follow each
-other and the rows are apart. `append_site_env` instantiates the invariant. -/
+in place, the job's bytes and its stack off them (`OffRt`), its stack apart from `J`, and the counter facts
+its producer owes (`CounterOwed`), leaves the table's rows `pos 0` to `pos n` as their bytes (`AppendPost`),
+where the tasks' ranges follow each other and the rows are apart. `append_site_env` instantiates the
+invariant. -/
 theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -310,7 +311,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
-        DrainCounter.CounterOff T n cell σ lines J (appendW k chunkPtr pos len n) Inv m ∧ CounterRoom T n 0)
+        DrainCounter.CounterOwed T n cell σ lines J (appendW k chunkPtr pos len n) Inv m)
       (AppendPost k chunkPtr bytes pos n S σ T lines) := by
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
@@ -587,8 +588,7 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         (∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p) ∧
-        DrainCounter.CounterOff T L.n cell σ lines (L.J k) (appendW k L.chunkPtr L.pos L.len L.n) (AppendInv k L) m ∧
-        CounterRoom T L.n 0)
+        DrainCounter.CounterOwed T L.n cell σ lines (L.J k) (appendW k L.chunkPtr L.pos L.len L.n) (AppendInv k L) m)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S σ T lines) :=
   append_site hd hc hr (appendInv_frame hc) hjob
 

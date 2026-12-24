@@ -267,8 +267,9 @@ theorem fixupsBytes_of_tasksRun {w L : Nat} (hw : 0 < w) {fx : Nat → List (Bit
 contract (from the job's invariant `Inv`, which reads no segment's words, and a stack apart from the
 job's bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant
 holding, the runtime's state and the workers' scratches in place, the job's bytes and its stack off
-them (`OffRt`), and its stack apart from `J`, leaves each segment's words as its fixups leave them
-(`FinishFixupsPost`). `finishFixups_site_env` instantiates the invariant. -/
+them (`OffRt`), its stack apart from `J`, and the counter facts its producer owes (`CounterOwed`, a
+NAMED CONDITIONAL premise: `finish`'s dispatch is not walked, so it stays OPEN), leaves each segment's
+words as its fixups leave them (`FinishFixupsPost`). `finishFixups_site_env` instantiates the invariant. -/
 theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -281,7 +282,8 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+        DrainCounter.CounterOwed T (finishFixupsJob data vt w L).tasks cell σ lines J (fixupsW fx w L) Inv m)
       (FinishFixupsPost fx L S σ T lines) := by
   have ht := (segs_taskRegions hf).ranges (chunks_disjoint w L) ((L + w - 1) / w)
   intro m hP
@@ -367,7 +369,7 @@ theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (
   exact h.apart p hp e he hr
 
 /-- **`finish`'s fixups, from their environment**: `finishFixups_site` with the job's invariant
-`FixupsInv` and the job's bytes `FixupsLayout.J`. -/
+`FixupsInv` and the job's bytes `FixupsLayout.J`; the counter facts stay the producer's (`CounterOwed`). -/
 theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -380,7 +382,9 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, F.J fx p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p) ∧
+        DrainCounter.CounterOwed T (finishFixupsJob F.data vt F.w F.L).tasks cell σ lines (F.J fx)
+          (fixupsW fx F.w F.L) (FixupsInv fx F) m)
       (FinishFixupsPost fx F.L S σ T lines) :=
   finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
 
@@ -517,8 +521,9 @@ theorem countsBytes_of_tasksRun {tot : BitVec 64} {seg : Nat → BitVec 64} {K P
 contract (from the job's invariant `Inv`, which reads no count, and a stack apart from the job's
 bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant holding, the
 runtime's state and the workers' scratches in place, the job's bytes and its stack off them
-(`OffRt`), and its stack apart from `J`, makes every pc's counts serial (`FinishCountsPost`).
-`finishCounts_site_env` instantiates the invariant. -/
+(`OffRt`), its stack apart from `J`, and the counter facts its producer owes (`CounterOwed`, a NAMED
+CONDITIONAL premise: `finish`'s dispatch is not walked, so it stays OPEN), makes every pc's counts serial
+(`FinishCountsPost`). `finishCounts_site_env` instantiates the invariant. -/
 theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -532,7 +537,8 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+        DrainCounter.CounterOwed T (finishCountsJob data vt P).tasks cell σ lines J (countsW tot seg K P) Inv m)
       (FinishCountsPost tot seg K P S σ T lines) := by
   have ht := (slots_taskRegions hc).ranges (chunks_disjoint 4096 P) ((P + 4096 - 1) / 4096)
   intro m hP
@@ -619,7 +625,9 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, C.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p) ∧
+        DrainCounter.CounterOwed T (finishCountsJob C.data vt C.P).tasks cell σ lines C.J
+          (countsW C.tot C.seg C.K C.P) (CountsInv C) m)
       (FinishCountsPost C.tot C.seg C.K C.P S σ T lines) :=
   finishCounts_site hd hc (countsInv_frame C) hjob
 

@@ -250,8 +250,9 @@ def BlocksPost (rg : Nat → List (BitVec 64 × Nat)) {I : Type} (decode : DataM
 trampoline's contract (with the claims' effect `blocksEff`, up to the heap's scratch `H`), `drain`,
 entered with the job of `n` tasks published, the counter at `0`, the job's invariant `Inv` (which
 reads no byte a claim writes), the runtime's state and the workers' scratches in place, the job's
-bytes and its stack off them (`OffRt`), and its stack apart from the job's bytes `J`, leaves the
-tasks' bytes. -/
+bytes and its stack off them (`OffRt`), its stack apart from the job's bytes `J`, and the counter facts its
+producer owes (`CounterOwed`, with the counter off the claims' reads `Rd` and the heap's scratch `H`: a NAMED
+CONDITIONAL premise, OPEN while the dispatch is not walked), leaves the tasks' bytes. -/
 theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree rt S cell off)
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     (h : BlocksOk rg decode Rd cell)
@@ -264,7 +265,9 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+        DrainCounter.CounterOwed T job.tasks cell σ lines J (blocksW rg) Inv m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ Rd p ∧ ¬ H p)
       (BlocksPost rg decode val job.tasks S H σ T lines) := by
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
@@ -272,8 +275,10 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
   refine (hd ProverAsm.Runtime.AtStop (.inl rfl) T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hjob.in _) (fun _ _ _ ↦ rfl)
     (blocks_confined h) hinv (readyFrame_true _)
     hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1,
+      DrainCounter.counterSep_of_off_rb hP.2.2.2.2.2.2.1.1
+        (fun p hp ↦ ⟨fun _ _ ↦ (hP.2.2.2.2.2.2.2 p hp).1, fun _ ↦ (hP.2.2.2.2.2.2.2 p hp).2⟩),
+      hP.2.2.2.2.2.2.1.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
@@ -533,7 +538,8 @@ def BufsPost (bs : List Buf) {I : Type} (decode : DataMem → I) (val : I → Bi
     Saved m m' ∧ m'.df = false
 
 /-- **A block dispatch over buffers on the machine**: the job of `n` tasks, each buffer of at most
-`n` blocks; `drain` leaves every buffer byte as `val x p`. -/
+`n` blocks; `drain` leaves every buffer byte as `val x p`. The counter facts stay its producer's
+(`CounterOwed`, `blocks_site`). -/
 theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -551,7 +557,9 @@ theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+        DrainCounter.CounterOwed T job.tasks cell σ lines J (blocksW (bufsRanges bs)) Inv m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ Rd p ∧ ¬ H p)
       (BufsPost bs decode val S H σ T lines) := by
   intro m hP
   refine (blocks_site hd (blocksOk_bufs hb hR hdec hcell hcellR) hH hinv hinvS hjob m hP).mono ?_
@@ -657,7 +665,8 @@ from them and from `H`, and the written blocks at most `nBlocks`. The trampoline
 `drain`'s entry assume the job's invariant `SiteInv ws rs`: `ws` the environment's words
 (`runWords …`), `rs` the regions the trampoline reads (the inputs, the padding lanes, its `.rodata`
 constants), which reads no byte a claim writes (`siteInv_frame`); and the stack apart from the
-job's bytes (`SiteJ`). -/
+job's bytes (`SiteJ`). The counter facts are a NAMED CONDITIONAL premise its producer owes (`CounterOwed`,
+with the counter off `Rd` and `H`), OPEN while the dispatch is not walked. -/
 theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -684,7 +693,11 @@ theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         SiteInv ws rs (runBufs col slots nBlocks extent) m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, SiteJ ws rs (runBufs col slots nBlocks extent) p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs (runBufs col slots nBlocks extent) p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs (runBufs col slots nBlocks extent) p) ∧
+        DrainCounter.CounterOwed T (forEachJob runTrampoline data vt nBlocks).tasks cell σ lines
+          (SiteJ ws rs (runBufs col slots nBlocks extent)) (blocksW (bufsRanges (runBufs col slots nBlocks extent)))
+          (SiteInv ws rs (runBufs col slots nBlocks extent)) m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ Rd p ∧ ¬ H p)
       (BufsPost (runBufs col slots nBlocks extent) decode val S H σ T lines) := by
   refine bufs_site hd hb hR hdec hcell hcellR hH (fun b hb' ↦ ?_) (siteInv_frame hb)
     (siteInv_sameOff hHw hHr hHb) hjob
@@ -703,7 +716,8 @@ published and the counter at `0`, leaves every byte of the extent's blocks as `v
 committed column's words at the start, and every other byte as it was, outside the scratch stack,
 the counter and the heap's scratch `H` (each task allocates its inputs and its block's state). The
 job's invariant is `SiteInv ws rs`, `ws` the environment's words (`fromCommittedWords …`), `rs`
-the committed column and the trampoline's constants. -/
+the committed column and the trampoline's constants. The counter facts are a NAMED CONDITIONAL premise its
+producer owes (`CounterOwed`, with the counter off `Rd` and `H`), OPEN while the dispatch is not walked. -/
 theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -727,7 +741,10 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
         SiteInv ws rs [extBuf ext written] m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, SiteJ ws rs [extBuf ext written] p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs [extBuf ext written] p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs [extBuf ext written] p) ∧
+        DrainCounter.CounterOwed T (forEachJob fromCommittedTrampoline data vt written).tasks cell σ lines
+          (SiteJ ws rs [extBuf ext written]) (blocksW (bufsRanges [extBuf ext written])) (SiteInv ws rs [extBuf ext written]) m ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ Rd p ∧ ¬ H p)
       (BufsPost [extBuf ext written] decode val S H σ T lines) := by
   refine bufs_site hd hb (fun b hb' ↦ ?_) hdec (fun b hb' ↦ ?_) hcellR hH (fun b hb' ↦ ?_)
     (siteInv_frame hb) (siteInv_sameOff hHw hHr hHb) hjob

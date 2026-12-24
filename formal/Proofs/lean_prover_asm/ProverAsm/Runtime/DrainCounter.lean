@@ -345,7 +345,7 @@ theorem CounterSep.allReady {job : Job} (h : CounterSep T job.tasks cell σ line
 /-- **The counter off a site's job**, for a site whose job keeps no heap, renames no block, reads only its
 bytes `J` and is always ready: the counter off `J`, the runtime's changeable memory, `WORKER_ID` and the writes
 `W` of every claim the dispatch can make, and the invariant surviving a change of the counter alone. A site
-states it in its precondition; `counterSep_of_off` gives `CounterSep`. -/
+states it in its precondition (`CounterOwed`); `counterSep_of_off` gives `CounterSep`. -/
 def CounterOff [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (J : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (Inv : DataMem → Prop) (m : MachineData) : Prop :=
   (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
@@ -354,15 +354,36 @@ def CounterOff [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (li
     ∀ d d', Inv d → Kept d d' → SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) →
       Inv d'
 
-/-- `CounterSep` for a site's job (no heap, no renaming, no reads but `J`, always ready) from `CounterOff`.
-Its readiness is `True`, so the readiness clause holds trivially here: this proves nothing for a job with
-another readiness, which owes `CounterSep`'s readiness clause itself. -/
+/-- `CounterSep` for a site's job with no heap, reads `R` and a renaming of blocks `B`, always ready, from
+`CounterOff` and the counter off the claims' reads and the renamed blocks. Its readiness is `True`, so the
+readiness clause holds trivially here: this proves nothing for a job with another readiness, which owes
+`CounterSep`'s readiness clause itself. -/
+theorem counterSep_of_off_rb {R : Claim → BitVec 64 → Prop} {B : DataMem → BitVec 64 → Prop}
+    (h : CounterOff T n cell σ lines J W Inv m)
+    (hR : ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
+      (∀ c, ClaimOf T n c → ¬ R c p) ∧ ∀ d, ¬ B d p) :
+    CounterSep T n cell σ lines J (fun _ ↦ []) W R B (fun _ ↦ False) Inv (fun _ _ ↦ True) m :=
+  ⟨fun p hp ↦ ⟨(h.1 p hp).1, (h.1 p hp).2.1, (h.1 p hp).2.2.1, fun _ hb ↦ absurd hb List.not_mem_nil,
+      fun c hc ↦ ⟨(h.1 p hp).2.2.2 c hc, (hR p hp).1 c hc⟩, (hR p hp).2, id⟩,
+    fun d d' hk hs ↦ ⟨fun hi ↦ h.2 d d' hi hk hs, fun _ _ _ ↦ trivial⟩⟩
+
+/-- `CounterSep` for a site's job (no heap, no renaming, no reads but `J`, always ready) from `CounterOff`
+(`counterSep_of_off_rb` with no reads and no renaming). -/
 theorem counterSep_of_off (h : CounterOff T n cell σ lines J W Inv m) :
     CounterSep T n cell σ lines J (fun _ ↦ []) W (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) Inv
       (fun _ _ ↦ True) m :=
-  ⟨fun p hp ↦ ⟨(h.1 p hp).1, (h.1 p hp).2.1, (h.1 p hp).2.2.1, fun _ hb ↦ absurd hb List.not_mem_nil,
-      fun c hc ↦ ⟨(h.1 p hp).2.2.2 c hc, id⟩, fun _ h ↦ h, id⟩,
-    fun d d' hk hs ↦ ⟨fun hi ↦ h.2 d d' hi hk hs, fun _ _ _ ↦ trivial⟩⟩
+  counterSep_of_off_rb h fun _ _ ↦ ⟨fun _ _ ↦ id, fun _ ↦ id⟩
+
+/-- **The counter facts a dispatch site owes its producer**, a NAMED CONDITIONAL premise: `CounterOff` for the
+site's job and `CounterRoom` from the counter `0`. A site lemma stated at `drain`'s entry takes it in its
+precondition beside its other entry facts (`DrainPre`, the invariant, `OffRt`); the site does NOT discharge it.
+Its producer owes it: the inlined dispatch that resets the counter to `0` in the `Pool` (a live block of the
+runtime's heap, apart from the job's bytes, the scratch lines and `WORKER_ID`) and calls `drain`, with a task
+count and a thread count leaving room. Where that dispatch is not walked, it stays OPEN, one ledger row per
+site. -/
+def CounterOwed [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (J : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (Inv : DataMem → Prop) (m : MachineData) : Prop :=
+  CounterOff T n cell σ lines J W Inv m ∧ CounterRoom T n 0
 
 /-- The counter's separation from the job's bytes and its heap at `drain`'s entry, as `heap_rounds` takes it. -/
 theorem CounterSep.heap (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) :

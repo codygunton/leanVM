@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.GPowers
+public import ProverAsm.Runtime.DrainCounter
 
 /-!
 # `g_powers`'s dispatch on the machine
@@ -286,8 +287,9 @@ def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (σ : Rt
 /-- **`g_powers`'s dispatch**: under the pool's contract for race-free jobs and the trampoline's
 contract, `drain`, entered with the job published, the counter at `0`, the environment's chain in
 place (`GPowersInv`), the runtime's state and the workers' scratches in place, the job's bytes and
-its stack off them (`OffRt`), and its stack and return address apart from the job's bytes, leaves
-the buffer's words `gw j` (`GPowersPost`). -/
+its stack off them (`OffRt`), its stack and return address apart from the job's bytes, and the counter
+facts its producer owes (`CounterOwed`, a NAMED CONDITIONAL premise: `g_powers`' inlined dispatch is not
+walked, so it stays OPEN), leaves the buffer's words `gw j` (`GPowersPost`). -/
 theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -302,7 +304,9 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, GPowersJ data e v base n p ∨ scratchRet m (S + drainFrame) p →
           OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p) ∧
+        DrainCounter.CounterOwed T (gPowersJob data vt n).tasks cell σ lines (GPowersJ data e v base n)
+          (gPowersW base n) (GPowersInv data e v base n) m)
       (GPowersPost gw base n S σ T lines) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
@@ -313,7 +317,8 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (gPowers_raceFree base n)
     (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
-      hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
+      hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1,
+      DrainCounter.counterSep_of_off hP.2.2.2.2.2.2.1, hP.2.2.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

@@ -395,8 +395,9 @@ theorem fLo_tasks {y : FillLayout} (hok : FillOk y) : fLo y y.tasks = y.n := by
 /-- **`fill_eq_table`'s dispatch**: under the pool's contract for race-free jobs and the
 trampoline's contract, `drain`, entered with the job published, the counter at `0`, the job's
 invariant (`FillInv`), the runtime's state and the workers' scratches in place, the job's bytes and
-its stack off them (`OffRt`), and its stack apart from the job's bytes, leaves the output's entries
-`fillEntry` (`FillPost`). -/
+its stack off them (`OffRt`), its stack apart from the job's bytes, and the counter facts its producer
+owes (`CounterOwed`, a NAMED CONDITIONAL premise, OPEN while the dispatch is not walked), leaves the output's
+entries `fillEntry` (`FillPost`). -/
 theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -409,7 +410,8 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, FillJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p) ∧
+        DrainCounter.CounterOwed T (fillJob y vt).tasks cell σ lines (FillJ y) (fillW y) (FillInv y) m)
       (FillPost mul y S σ T lines) := by
   have he := fill_commute mul hok hcell
   intro m hP
@@ -417,8 +419,11 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (fun _ _ _ ↦ rfl) (fill_confined mul hok hcell)
     (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1,
+      -- the claims read `y.Reads`, which are the job's bytes
+      DrainCounter.counterSep_of_off_rb hP.2.2.2.2.2.2.1
+        (fun p hp ↦ ⟨fun _ _ hr ↦ (hP.2.2.2.2.2.2.1.1 p hp).1 (.inr (.inl hr)), fun _ ↦ id⟩),
+      hP.2.2.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

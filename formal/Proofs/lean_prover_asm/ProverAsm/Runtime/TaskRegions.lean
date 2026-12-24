@@ -326,8 +326,8 @@ the trampoline's contract (`JobSpec`, from the job's invariant `Inv`, which read
 regions, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
 published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
 in place, the job's bytes and its stack off them (`OffRt`), its stack apart from `J`, the pool's counter off
-the job (`CounterOff`, with the tasks' writes) and room for it (`CounterRoom`), leaves memory as the tasks run
-in order leave it (`RegionsPost`). -/
+the job (`CounterOff`, with the tasks' writes) and room for it (`CounterRoom`), as the conditional premise its
+producer owes (`CounterOwed`), leaves memory as the tasks run in order leave it (`RegionsPost`). -/
 theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -341,7 +341,7 @@ theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
-        DrainCounter.CounterOff T job.tasks cell σ lines J (regionsW Reg n) Inv m ∧ CounterRoom T job.tasks 0)
+        DrainCounter.CounterOwed T job.tasks cell σ lines J (regionsW Reg n) Inv m)
       (RegionsPost f n S σ T lines) := by
   have he := regions_commute h
   intro m hP
