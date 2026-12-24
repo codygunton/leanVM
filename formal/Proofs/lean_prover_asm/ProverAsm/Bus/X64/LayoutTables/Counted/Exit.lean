@@ -310,6 +310,16 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,
     fun a ha ho => ?_, (df_leaf hm).trans hdf⟩)
+  · rcases ha with ha | ha | ha | ha | ha
+    · exact .inl ha
+    · exact .inr (.inl ha)
+    · exact .inr (.inr (.inl (.inl ha)))
+    · exact .inr (.inr (.inl (.inr ha)))
+    · exact .inr (.inr (.inr ha))
+  · rcases hown a ho with h' | h' | h'
+    · exact .inl h'
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inr h'))
   · -- the result: data memory at the entry, none of the runtime's then, apart from the counter's tree
     obtain ⟨r, hr, hin⟩ := ha
     rw [List.mem_singleton] at hr
@@ -321,16 +331,6 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     · exact hmine.2.1 h'
     · exact hmine.not_unm h'
     · exact hmine.2.2.2 h'
-  · rcases ha with ha | ha | ha | ha | ha
-    · exact .inl ha
-    · exact .inr (.inl ha)
-    · exact .inr (.inr (.inl (.inl ha)))
-    · exact .inr (.inr (.inl (.inr ha)))
-    · exact .inr (.inr (.inr ha))
-  · rcases hown a ho with h' | h' | h'
-    · exact .inl h'
-    · exact .inr (.inl h')
-    · exact .inr (.inr (.inr h'))
 
 /-- **`counted`'s closure meets its contract**, with `malloc`'s, `spec_extend`'s and `drop_glue::<[Form]>`'s
 contracts for `Sr` bytes of stack. -/
