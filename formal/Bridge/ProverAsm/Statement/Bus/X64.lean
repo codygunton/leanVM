@@ -369,6 +369,23 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared) ∧
     Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
 
+/-- **The sumcheck's variables are within `maxTableTau`** when every table's are: `n` is the tallest table's
+log-height, so the bus point's `eq` table (`24 · 2^(n - 1)` bytes) stays below `isize::MAX` under `TablePre`. -/
+theorem TableArgs.n_le_maxTableTau {a : TableArgs} (h : ∀ t ∈ a.ts, t.tau ≤ maxTableTau) :
+    a.n ≤ maxTableTau := by
+  have key : ∀ (l : List Nat) (acc : Nat), acc ≤ maxTableTau → (∀ x ∈ l, x ≤ maxTableTau) →
+      l.foldl max acc ≤ maxTableTau := by
+    intro l
+    induction l with
+    | nil => intro acc hacc _; exact hacc
+    | cons x l ih =>
+      intro acc hacc hl
+      exact ih _ (Nat.max_le.2 ⟨hacc, hl x (List.mem_cons_self ..)⟩)
+        fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
+  refine key _ 0 (Nat.zero_le _) fun x hx ↦ ?_
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
+  exact h t ht
+
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
