@@ -760,6 +760,12 @@ name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
 
+# `keccak_gkr::witness::Witness::from_committed`'s contract (`ProverAsm/Contract/KeccakGkr`).
+[[lean_lib]]
+name = "ProverAsmContractKeccakGkr"
+roots = []
+globs = ["ProverAsm.Contract.KeccakGkr.+"]
+
 # The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
 [[lean_lib]]
 name = "ProverAsmModelSort"
