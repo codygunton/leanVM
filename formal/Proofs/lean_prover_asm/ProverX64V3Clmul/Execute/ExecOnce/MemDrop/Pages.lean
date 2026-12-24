@@ -69,6 +69,17 @@ theorem eval_ptr8 [Kraken.Labels] (m0 m : MachineData) (rest : List Blk) (ret : 
     (Sym.ptr 0 8).eval (ME m0 m rest ret) = rspOf m0 - BitVec.ofNat 64 mF.P :=
   Shim.Drop.frm8
 
+/-- A register of the registers-only start state is its atom. -/
+theorem init_reg (r : Reg64) : (Sym.init []).reg r = some (.reg r) := by cases r <;> rfl
+
+theorem ofNat_inj64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+  · rintro rfl; rfl
+
 section
 variable (C : Cx k rt S Sf σ hm y m0 mp)
 include C
@@ -113,7 +124,11 @@ theorem Cx.ptBlk (hn : 0 < y.pages) :
       ∀ i ≤ y.pages, (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∉ pageRegs hm.pg i := by
   have hle := C.ptHdr.2.2.2.1
   have hc : hm.pt.cap ≠ 0 := fun h ↦ by rw [h] at hle; simp at hle; omega
-  have hb : hm.pt.block 8 = [(hm.pt.ptr, 8 * hm.pt.cap.toNat)] := by simp [VecHdr.block, hc]
+  have hb : hm.pt.block 8 = [(hm.pt.ptr, 8 * hm.pt.cap.toNat)] := by
+    unfold VecHdr.block
+    split
+    · contradiction
+    · rfl
   have hmem : (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∈ memFree hm y := by
     unfold memFree; rw [hb]; simp
   refine ⟨hb, hmem, fun i hi hin ↦ ?_⟩
@@ -142,14 +157,6 @@ structure AtPt (C : Cx k rt S Sf σ hm y m0 mp) (st : MachineState) : Prop where
   rbx : st.data.regs.get64 .rbx = C.a
   pc : st.pc = Host.addrOf (k + b4Offset)
 
-theorem ofNat_inj64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-  · rintro rfl; rfl
-
 /-- **Page `i`'s body** (`b2`, `b3`): the page freed; the next page's body, or `b4`. -/
 theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineState → Prop}
     (next : ∀ st', PL C (i + 1) st' → Eventually (step1 Host.exe) R st')
@@ -172,10 +179,9 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
       · exact ⟨C.V.frm_mapped hk, C.V.frm_noWrap⟩
       · exact (C.V.area_blk hk hptm hwin (by decide)).1
     · exact List.pairwise_pair.mpr (C.V.area_blk hk hptm hwin (by decide)).2
-  have hm : Match env pS st.data := by
+  have hM : Match env pS st.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
-    · show st.data.regs.get64 .rsp = (Sym.ptr 0 8).eval env
-      rw [L.T.rsp, eval_ptr8]
+    · exact L.T.rsp.trans (eval_ptr8 _ _ _ _).symm
     · show st.data.regs.get64 .r13 = (Sym.label "free").eval env
       rw [L.r13]; rfl
     · show pageAddr.eval env = env.base 1 + BitVec.ofInt 64 0
@@ -185,7 +191,7 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.ofNat_mul, BitVec.mul_comm]
   have hdv : (Sym.load 1 0 8).eval env = (hm.pg i, pageBytes).1 := by
     show env.load 1 0 8 = hm.pg i
-    have hbd : (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∉ pageRegs hm.pg i := hptn i (by omega)
+    have hbd : (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∉ pageRegs hm.pg i := hptn i (by have := L.lt; omega)
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf, show env.mem0 = st.data.dmem from rfl,
       show env.base 1 = hm.pt.ptr + BitVec.ofNat 64 (8 * i) from rfl,
       show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero,
@@ -194,16 +200,19 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
     rw [← pageRegs_succ]
     exact (pageRegs_prefix hm.pg L.lt).trans (by unfold memFree; simp [List.append_assoc])
   refine Tail.callReg C.V C.P C.hdk C.hSf C.hfree L.T (env := env)
-    (b2_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf rfl hm rfl rfl q2_mem
+    (b2_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf rfl hM rfl rfl q2_mem
     q2_regs.1 q2_regs.2.1 hdv L.pc (r := []) (by simpa using hpfx) fun st3 T3 hpc3 hreg3 _ ↦ ?_
   rw [← pageRegs_succ] at T3
   have r12 : st3.data.regs.get64 .r12 = BitVec.ofNat 64 (i + 1) := by
     rw [hreg3 .r12 rfl _ q2_regs.2.2]
     show st.data.regs.get64 .r12 + BitVec.ofNat 64 1 = _
     rw [L.r12, BitVec.ofNat_add]
-  have hkp : ∀ r ∈ [Reg64.rbx, .r14, .r15], st3.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ by
-    rw [hreg3 r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl <;> rfl) _ (q2_keep.1 r hr)]
+  have hkp : ∀ r ∈ [Reg64.rbx, .r14, .r15], st3.data.regs.get64 r = st.data.regs.get64 r := by
+    intro r hr
+    have hcs : calleeSaved r = true := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl <;> rfl
+    rw [hreg3 r hcs _ (q2_keep.1 r hr)]
     rfl
   have r13 : st3.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec := by
     rw [hreg3 .r13 rfl _ q2_keep.2]; rfl
@@ -213,7 +222,7 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
   refine T3.test C.hdk (b3_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
     (Env.wf_nil _) hm3 rfl q3_mem ⟨q3_regs .rsp (by simp), rfl⟩ hpc3 fun st4 T4 hm4 _ hpc4 ↦ ?_
   have hk4 : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15], st4.data.regs.get64 r = st3.data.regs.get64 r :=
-    fun r hr ↦ reg_kept hm3 hm4 (q3_regs r hr) rfl
+    fun r hr ↦ reg_kept hm3 hm4 ((q3_regs r hr).trans (init_reg r).symm) (by rw [init_reg]; rfl)
   have hlt : y.pages < 2 ^ 64 := Nat.lt_of_le_of_lt hcap hm.pt.cap.isLt
   have hc : (SBool.not (.cmp .eq .W64 (.reg .r15) (.reg .r12))).eval (Env.ofMachine st3.data [] (fun _ ↦ 0) 0) =
       !decide (y.pages = i + 1) := by
@@ -221,7 +230,7 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
     rw [(hkp .r15 (by simp)).trans L.r15, r12]
     by_cases h : y.pages = i + 1
     · simp [h]
-    · simp [h, ofNat_inj64 hlt (show i + 1 < 2 ^ 64 by omega)]
+    · simp [h, ofNat_inj64 hlt (show i + 1 < 2 ^ 64 by have := L.lt; omega)]
   rw [hc] at hpc4
   by_cases h : y.pages = i + 1
   · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc,
