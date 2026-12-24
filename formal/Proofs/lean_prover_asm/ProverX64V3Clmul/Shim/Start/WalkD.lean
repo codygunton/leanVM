@@ -1090,7 +1090,7 @@ theorem loopC (h : SHyp c) (hp : Placed code c.k)
 /-- **Phase C**: from `c56`, the instructions decoded, to `c63`; `vec_with`'s failure to
 `errNames`, a record's to `errOps`. -/
 theorem phaseC (h : SHyp c) (hp : Placed code c.k)
-    (hvw : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S)
+    (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S)
     (hdo : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
       Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd)
     (hS : 88 ≤ c.S) {Q : MachineState → Prop}

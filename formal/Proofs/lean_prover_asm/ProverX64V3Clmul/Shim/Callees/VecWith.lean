@@ -60,12 +60,12 @@ runtime from `σ` to some `σ'`, memory changed only in `out` (`RtPost`), the ru
 what it owned or what was not data memory; at `out` `ALLOC_FAILED` (the capacity word all ones, the
 bytes `4, 0, 0, 0` at `8`, the live blocks unchanged), or the `Vec` of capacity `n` (RSI) and length `0` whose pointer `q` is
 the dangling `al` for `n = 0`, else a new live block of `size · n` bytes, aligned to `al`, the
-allocator's. -/
+allocator's. Either way the hole is left alone (`HoleKept`, `finish_grow`'s). -/
 def VwPostAl [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rsi).toNat; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
-    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
+    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧ HoleKept m m' ∧
     ((word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧
         σ'.live = σ.live) ∨
       (word m'.dmem out = reg m .rsi ∧ word m'.dmem (out + 16#64) = 0#64 ∧
@@ -181,11 +181,11 @@ def postLeaves : List Leaf :=
         known := knownP }
      stop := .ret (.var 16) }]
 
-/-- After `finish_grow`: `n ≠ 0`; `tmp`'s first word (ghost 20) the error `1`, the live blocks
-unchanged, or `0` and the new block (ghost 21) aligned to `al`. -/
+/-- After `finish_grow`: `n ≠ 0`, the hole as at the entry; `tmp`'s first word (ghost 20) the
+error `1`, the live blocks unchanged, or `0` and the new block (ghost 21) aligned to `al`. -/
 def PostP [Kraken.Labels] (al size : Nat) (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ reg m0 .rsi ≠ 0 ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
+  d.df = false ∧ reg m0 .rsi ≠ 0 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
     ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ (g 21).toNat % al = 0 ∧
       size * (reg m0 .rsi).toNat + al ≤ 2 ^ 63 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (size * (reg m0 .rsi).toNat) ∧
@@ -259,7 +259,7 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
     Eventually (step1 Host.exe) (Done al size rt S σ0 m0) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs 48 objs m0 := post_regions hA
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  obtain ⟨hdf, hn0, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hn0, hh, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `finish_grow` succeeded: the `Vec`.
@@ -268,7 +268,7 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
     rcases hcase with ⟨h1, -⟩ | ⟨-, hq, hal, hb, hH, hlv⟩
     · rw [h1] at hc1
       exact absurd hc1 (by decide)
-    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hrt', hpost, hso, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc
       (wr := [1]) (lim := [(1, 0, 24)]) rfl rfl rfl hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .var 4) hb1 (by decide) (by decide +kernel)
     have hw8 := word_at hm (r := 1) (off := 8) (v := .var 21) hb1 (by decide) (by decide +kernel)
@@ -276,7 +276,7 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
     rw [BitVec.add_zero] at hw0
     have hg4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
     refine .done _ ⟨h1, h2, hdf', σ1, ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost
-      fun _ h ↦ wr_out h, own_of hrt', .inr ⟨hw0.trans hg4, hw16,
+      fun _ h ↦ wr_out h, own_of hrt', hole_ent hh hso fun _ h ↦ h.1, .inr ⟨hw0.trans hg4, hw16,
       .inr ⟨fun h ↦ hn0 (BitVec.eq_of_toNat_eq h), ?_⟩⟩⟩
     show word st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 8) ≠ 0 ∧ _
     rw [hw8]
@@ -289,13 +289,13 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
       · exact h
       · rw [h0] at hc1
         exact absurd hc1 (by decide)
-    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hrt', hpost, hso, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc
       (wr := [1]) (lim := [(1, 0, 24)]) rfl rfl rfl hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 18446744073709551615) hb1 (by decide)
       (by decide +kernel)
     rw [BitVec.add_zero] at hw0
     exact .done _ ⟨h1, h2, hdf', σ1, ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost
-      fun _ h ↦ wr_out h, own_of hrt',
+      fun _ h ↦ wr_out h, own_of hrt', hole_ent hh hso fun _ h ↦ h.1,
       .inl ⟨hw0, bytes4 hm (off := 8) hb1 (by decide) (by decide +kernel), hlv⟩⟩
 
 omit [Host] in
@@ -447,10 +447,12 @@ theorem entry_step (hp : Placed code k)
           word st2.data.dmem (reg st1.data .rdi + 8#64) := by
         show word _ (_ + BitVec.ofNat 64 16) = _
         rw [he16]
-      refine ⟨hdf2, hn0, σ1, hrt, ?_⟩
+      have hhk : HoleKept st1.data st2.data :=
+        hres.elim (fun h ↦ h.2.2.2) fun h ↦ h.2.2.2.2.2.2.2
+      refine ⟨hdf2, hn0, (hole_ent (.refl m0) hso1 fun a h ↦ (hW1 a h).1).trans hhk, σ1, hrt, ?_⟩
       rw [hg20, hg21]
-      rcases hres with h | ⟨h0, hb, hq, hma, hH, -, hlv⟩
-      · exact .inl h
+      rcases hres with h | ⟨h0, hb, hq, hma, hH, -, hlv, -⟩
+      · exact .inl ⟨h.1, h.2.1⟩
       · rw [hnb, hr8] at hb
         rw [hnb] at hma hH hlv
         rw [hold, List.foldl_nil] at hlv
@@ -467,7 +469,7 @@ theorem entry_step (hp : Placed code k)
     have hn : reg m0 .rsi = 0 := by
       have := ProverAsm.Runtime.X64.FinishGrow.cZero_spec hz
       rw [← hg4]; exact of_decide_eq_true this.symm
-    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS48 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hrt', hpost, hso, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS48 hA hreg hm hpc
       (wr := [1]) (lim := [(0, 0, 48), (1, 0, 24)]) rfl rfl rfl hA.p
       (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     -- the leaf's writes hold the alignment `al`, a variable: by cases on the byte, not `decide`
@@ -479,7 +481,8 @@ theorem entry_step (hp : Placed code k)
       (lt8_cases rfl rfl rfl rfl rfl rfl rfl rfl)
     rw [BitVec.add_zero] at hw0
     exact .done _ (.inl ⟨h1, h2, hdf', σ0, ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost
-      fun _ h ↦ wr_out h, fun a h ↦ .inl h, .inr ⟨hw0.trans hn.symm, hw16,
+      fun _ h ↦ wr_out h, fun a h ↦ .inl h, hole_ent (.refl m0) hso fun _ h ↦ h.1,
+      .inr ⟨hw0.trans hn.symm, hw16,
       .inl ⟨by rw [hn]; rfl, hw8, rfl⟩⟩⟩)
 
 /-- **Every copy of `vec_with::<T>` meets its contract**, for `T` of `size` bytes aligned to

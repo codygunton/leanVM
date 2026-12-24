@@ -175,13 +175,11 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {
 the entry. -/
 theorem ros_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → Unm m0 a) {x : BitVec 64 × Nat} (hx : x ∈ ros m0) {i : Nat} (hi : i < x.2) :
     st.data.dmem.get? (x.1 + BitVec.ofNat 64 i) = m0.dmem.get? (x.1 + BitVec.ofNat 64 i) := by
   have hent := ros_ent hpre hS hx hi
-  obtain ⟨hnw, -, -⟩ := ros_ok hpre _ hx
-  have hap := ros_apart hpre hS hx (y := (rspOf m0 - BitVec.ofNat 64 frameSize, frameSize + 8))
-    (List.mem_cons_self ..)
   have hunm : ¬ Unm m0 (x.1 + BitVec.ofNat 64 i) := fun hq ↦ by
     have h1 : (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome := hent.1
     unfold Unm at hq
@@ -189,18 +187,9 @@ theorem ros_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     cases h1
   refine hA.frame _ fun hq ↦ ?_
   rcases hq with hq | hq | hq | hq
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hq
-    rw [hd, List.mem_singleton] at hq
-    subst hq
-    rw [hreg] at hb
-    simp only [regs8, frameRs, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, -⟩ := hb
-    unfold Apart at hap
-    unfold NoWrap at hnw
-    simp only at h1 h2 hap hnw
-    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-    omega
+  · rcases dirty_byte hpre hS hreg hd hq with h | ⟨o, ho, hin⟩
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.1 h
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.2 o ho hin
   · exact hunm (hH _ hq)
   · exact hent.2 hq
   · exact hunm hq
@@ -299,19 +288,30 @@ theorem leaf_keep (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
   · obtain ⟨-, hnw, -⟩ := hpf.2.2.1 (reg m0 .rdi, 40) (by simp [objAddrs])
     exact ho ((inRange_nat hnw).mp (Callees.wrIn_one.mp h))
 
-/-- **The runtime across a leaf** whose writes lie in the frame and `out`. -/
+/-- **The runtime and the hole across a leaf** whose writes lie in the frame and the objects
+`wr`. -/
+theorem leaf_rtW (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
+    (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hwl : writesWithin Sy lim = true)
+    {wr : List Nat} (hwr : ∀ j ∈ wr, j < 3) (hL : lim.all (okq frameSize objs wr) = true)
+    {σ1 : RtState} (hrt : RtH rt σ0 m0 σ1 st.data) : RtH rt σ0 m0 σ1 st'.data := by
+  have hpf := pre_fpre hpre
+  have he' : ({ c.envAt k g st.data with regions := frameRs frameSize objs m0 } : Env).regions =
+      frameRs frameSize objs m0 := rfl
+  exact ⟨hrt.1.frame (hm.sameOutside_within hA.wf hwl) (hm.kept_ro hA.wf)
+    (fun a h => inLim_ent hpf (Callees.oldOk_nil S objs m0) hS he' hL (inLim_frame hreg hwr hL h))
+    (fun l hl i hi h ↦ inLim_not_got hpf hS he' hL l hl i hi (inLim_frame hreg hwr hL h)),
+    Callees.hole_match hrt.2 hA.wf rfl hm⟩
+
+/-- **The runtime and the hole across a leaf** whose writes lie in the frame and `out`. -/
 theorem leaf_rt (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
     (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hwl : writesWithin Sy lim = true)
     (hL : lim.all (okq frameSize objs [1]) = true) {σ1 : RtState}
-    (hrt : RtAt rt σ0 m0 [] σ1 st.data) : RtAt rt σ0 m0 [] σ1 st'.data := by
-  have hpf := pre_fpre hpre
-  have he' : ({ c.envAt k g st.data with regions := frameRs frameSize objs m0 } : Env).regions =
-      frameRs frameSize objs m0 := rfl
-  exact hrt.frame (hm.sameOutside_within hA.wf hwl) (hm.kept_ro hA.wf)
-    (fun a h => inLim_ent hpf (Callees.oldOk_nil S objs m0) hS he' hL (inLim_frame hreg (by decide) hL h))
-    (fun l hl i hi h ↦ inLim_not_got hpf hS he' hL l hl i hi (inLim_frame hreg (by decide) hL h))
+    (hrt : RtH rt σ0 m0 σ1 st.data) : RtH rt σ0 m0 σ1 st'.data :=
+  leaf_rtW hpre hS hA hreg hm hwl (by decide) hL hrt
 
 /-- A leaf that writes nothing keeps every byte. -/
 theorem same_nil (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
@@ -319,24 +319,36 @@ theorem same_nil (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
     st'.data.dmem.get? a = st.data.dmem.get? a :=
   hm.sameOutside_within hA.wf hwl a fun ⟨_, hq, _⟩ ↦ by cases hq
 
+omit [Host] in
+/-- **A byte of `out` or `arm`**, the objects `wr` written. -/
+theorem wrIn12 {wr : List Nat} (hwr : ∀ j ∈ wr, j = 1 ∨ j = 2) {a : BitVec 64}
+    (h : WrIn objs wr m0 a) : InRange (reg m0 .rdi) 40 a ∨ InRange (reg m0 .r8) 16 a := by
+  obtain ⟨j, hj, o, -, ho, hin⟩ := h
+  rcases hwr j hj with rfl | rfl
+  · obtain rfl : o = (.rdi, 40) := by simpa using ho.symm
+    exact .inl hin
+  · obtain rfl : o = (.r8, 16) := by simpa using ho.symm
+    exact .inr hin
+
 /-- `exit8`'s `RtPost` over `out` and `arm`, the heap part not data memory at the entry. -/
-theorem post_of {σ1 : RtState} {d : MachineData} (hH : ∀ a, H g a → Unm m0 a)
-    (h : RtPost rt S σ0 σ1 (fun a ↦ WrIn objs [1] m0 a ∨ H g a) m0 d) :
+theorem post_of {σ1 : RtState} {d : MachineData} {wr : List Nat} (hH : ∀ a, H g a → Unm m0 a)
+    (h : RtPost rt S σ0 σ1 (fun a ↦ WrIn objs wr m0 a ∨ H g a) m0 d)
+    (hwr : ∀ j ∈ wr, j = 1 ∨ j = 2 := by decide) :
     RtPost rt S σ0 σ1 (fun p ↦ InRange (reg m0 .rdi) 40 p ∨ InRange (reg m0 .r8) 16 p) m0 d :=
-  rtPost_unm (rtpost_mono h fun a h ↦ h.elim (fun h ↦ .inl (.inl (Callees.wrIn_one.mp h)))
-    fun h ↦ .inr (hH a h))
+  rtPost_unm (rtpost_mono h fun a h ↦ h.elim (fun h ↦ .inl (wrIn12 hwr h)) fun h ↦ .inr (hH a h))
 
 /-- **A tail-call leaf**: RSP and the return address the entry's, the runtime at `σ1`, `RtPost`
-over `out`. -/
+over `out` and `arm`. -/
 theorem tail_post (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st) (hH : ∀ a, H g a → Unm m0 a)
     (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hok : tailOk frameSize c.toCut Sy lim = true)
-    (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
+    (hL : (c.dirty ++ lim).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
-    {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 st.data) :
-    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ RtAt rt σ0 m0 [] σ1 st'.data ∧
-      RtPost rt S σ0 σ1 (InRange (reg m0 .rdi) 40) m0 st'.data := by
+    {σ1 : RtState} (hrt : RtH rt σ0 m0 σ1 st.data) :
+    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ RtH rt σ0 m0 σ1 st'.data ∧
+      RtPost rt S σ0 σ1 (fun p ↦ InRange (reg m0 .rdi) 40 p ∨ InRange (reg m0 .r8) 16 p) m0
+        st'.data := by
   have hpf := pre_fpre hpre
   have hold := Callees.oldOk_nil S objs m0
   obtain ⟨e1, e2, e3, e4⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
@@ -344,22 +356,22 @@ theorem tail_post (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     simp only [tailOk, Bool.and_eq_true] at hok
     exact hok.1.2
   have hso := hm.sameOutside_within hA.wf hwl
-  have hlimq : lim.all (okq frameSize objs [1]) = true := by
+  have hlimq : lim.all (okq frameSize objs [1, 2]) = true := by
     rw [List.all_eq_true] at hL ⊢
     exact fun q hq => hL q (List.mem_append_right _ hq)
   have he' : ({ c.envAt k g st.data with regions := frameRs frameSize objs m0 } : Env).regions =
       frameRs frameSize objs m0 := rfl
-  have hrt' := hrt.frame hso (hm.kept_ro hA.wf)
+  have hrt' := hrt.1.frame hso (hm.kept_ro hA.wf)
     (fun a h => inLim_ent hpf hold hS he' hlimq (inLim_frame hreg (by decide) hlimq h))
     (fun l hl i hi h ↦ inLim_not_got hpf hS he' hlimq l hl i hi
       (inLim_frame hreg (by decide) hlimq h))
   have hS0 := hpf.2.1.1.1
-  refine ⟨e1, e2, hrt', ⟨e3, hrt'.1, hrt'.2.1, e4.mono fun a h => ?_, fun a ha => ?_,
-    hrt'.2.2.1⟩⟩
+  refine ⟨e1, e2, ⟨hrt', Callees.hole_match hrt.2 hA.wf rfl hm⟩, ⟨e3, hrt'.1, hrt'.2.1,
+    e4.mono fun a h => ?_, fun a ha => ?_, hrt'.2.2.1⟩⟩
   · rcases h with h | h | h | h
     · rcases (inLim_out hpf hS he' hL (inLim_frame hreg (by decide) hL h)).2 hL' with h | h
       · exact .inr (.inl h)
-      · exact .inr (.inr (.inl (Callees.wrIn_one.mp h)))
+      · exact .inr (.inr (.inl (wrIn12 (by decide) h)))
     · exact .inr (.inr (.inr (hH a h)))
     · rcases h with h | h | h
       · exact .inl h
@@ -381,10 +393,10 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st) (hH : ∀ a, H g a → Unm m0 a)
     (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hok : tailOk frameSize c.toCut Sy lim = true)
-    (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
+    (hL : (c.dirty ++ lim).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
     (hpc : st'.pc = Kraken.Labels.label! "free") (hdf : st'.data.df = false)
-    {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 st.data) (hng : NoGift σ0 σ1 m0)
+    {σ1 : RtState} (hrt : RtH rt σ0 m0 σ1 st.data) (hng : NoGift σ0 σ1 m0)
     {p : BitVec 64} {n : Nat} (hrdi : reg st'.data .rdi = p) (hp0 : p ≠ 0)
     (hlive : σ1.live = (p, n) :: σ0.live) (hh : Handed S σ0 σ1 (fun _ ↦ False) m0 st.data p n)
     {s : Nat} (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s)) {orc : List Bool}
@@ -403,7 +415,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   have hscr_own : ∀ a, scratchRet m0 S a → ¬ σ1.own a := fun a ha ho ↦ by
-    rcases hrt'.2.2.2 a ho with h | h | ⟨_, hr, _⟩
+    rcases hrt'.1.2.2.2 a ho with h | h | ⟨_, hr, _⟩
     · exact hrt0.2.2.2.1 a ha h
     · unfold scratchRet at ha
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at ha
@@ -413,8 +425,8 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
       cases this
     · cases hr
   have hPc : RtPre rt Sf σ1 st'.data := by
-    refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi => ?_⟩, hrt'.1, hrt'.2.1,
-      fun a ha => hscr_own a (hsr a ha), hrt'.2.2.1,
+    refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi => ?_⟩, hrt'.1.1, hrt'.1.2.1,
+      fun a ha => hscr_own a (hsr a ha), hrt'.1.2.2.1,
       fun l hl i hi ha => hrt0.2.2.2.2.2 l hl i hi (hsr _ ha)⟩
     have := hk _ (hrt0.1.2.2 (S - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sf + i) =
@@ -431,7 +443,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
   subst hpc
   refine Eventually.mono (hfree σ1 n d ⟨⟨hPc, .inr ⟨by rw [hrdi, hlive]; exact List.mem_cons_self ..,
     by rw [hrdi]; exact hmapP, by rw [hrdi]; exact hh.2.1⟩⟩, hdf⟩) fun st2 h => ?_
-  obtain ⟨hpc2, hrsp2, ⟨σ2, hal⟩, hdf2⟩ := h
+  obtain ⟨hpc2, hrsp2, ⟨σ2, hal, hhole⟩, hdf2⟩ := h
   rw [hrdi] at hal
   obtain ⟨hpost2, hlive2⟩ : RtPost rt Sf σ1 σ2 (InRange p n) d st2.data ∧
       σ2.live = σ1.live.erase (p, n) := by
@@ -446,7 +458,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     · exact h.elim
   have hpost' := rtPost_trans hpost hpost2 hrsp hSf (fun a h ↦ .inr (hblk a h)) hS0
   refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], hdf2, σ2,
-    rtpost_mono hpost' fun a h ↦ .inl h, fun a ha ↦ ?_, orc, .error s, hdec, ?_, ?_⟩
+    hpost', fun a ha ↦ ?_, hrt'.2.trans hhole, orc, .error s, hdec, ?_, ?_⟩
   · rcases hpost2.2.2.2.2.1 a ha with h | h | h
     · exact hng a h
     · exact .inr (unm_of_kept hk h)
@@ -466,7 +478,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
       constructor <;> omega
     have he := out_ent hpre hS hb
     rcases h with h | h | h | h
-    · rcases hrt'.2.2.2 _ h with h | h | ⟨_, hr, _⟩
+    · rcases hrt'.1.2.2.2 _ h with h | h | ⟨_, hr, _⟩
       · exact he.2 (.inl h)
       · have := he.1
         unfold Unm at h
