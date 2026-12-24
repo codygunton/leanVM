@@ -204,7 +204,7 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
-  decodeHint : DecodeHintSpec rt S
+  decodeHint : DecodeHintSpecH rt S
   stringOf : StringOfSpecH rt S
   extend : ExtendLimbsSpec rt S
   pushRHint : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
