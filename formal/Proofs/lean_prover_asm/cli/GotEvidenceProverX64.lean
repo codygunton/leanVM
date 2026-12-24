@@ -82,6 +82,8 @@ public def main (args : List String) : IO UInt32 := do
   let gotAddrs := slots.toList.mergeSort (fun a b => a.2 ≤ b.2)
   for (s, slot) in gotAddrs do
     IO.println s!"SLOT\t{s}\t{hexNat slot}\t{(x64LoaderSlot bytes s).map hexNat}"
+  for s in ["abort", "_Unwind_Resume", "__tls_get_addr", "__cxa_thread_atexit_impl"] do
+    IO.println s!"LOADER\t{s}\t{(x64LoaderSlot bytes s).map hexNat}\t{match elf.loaderSlotCheck s with | .ok _ => "ok" | .error e => e}"
   let lay : X64ElfLayout :=
     { codeAddrs := [], instrSizes := [], rodataAddrs := [], gotAddrs, relroAddrs := [], dataAddrs := [] }
   let res := x64GotEvidenceCheck spec elf lay
