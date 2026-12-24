@@ -404,8 +404,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   have hWF : ∀ a, (InRange (c.base + BitVec.ofNat 64 616) 216 a ∨ InRange (c.base + BitVec.ofNat 64 488) 128 a) →
       InRange c.base (fsz + 8) a := by
     rintro a (ha | ha)
-    · exact inFrame_of h (o := 616) (by omega) ha
-    · exact inFrame_of h (o := 488) (by omega) ha
+    · exact inFrame_ofs h (o := 616) (by omega) ha
+    · exact inFrame_ofs h (o := 488) (by omega) ha
   have hWlim : ∀ a, (InRange (c.base + BitVec.ofNat 64 616) 216 a ∨ InRange (c.base + BitVec.ofNat 64 488) 128 a) →
       InLim (hPN.envAt c.k g s.data) [(0, 488, 832)] a := by
     rintro a (ha | ha)
@@ -527,8 +527,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       rw [block_kept h hn1 hrsp1 hrp.1 hbl.1 hbl.2.1 (fun j hj hx ↦ ?_) i hi,
         hsameB b (List.mem_append_left _ hb') i hi]
       rcases hx with hx | hx | hx
-      · exact frame_not_fresh h (inFrame_of h (o := 616) (by omega) hx) (hbl.2.1 j hj)
-      · exact frame_not_fresh h (inFrame_of h (o := 488) (by omega) hx) (hbl.2.1 j hj)
+      · exact frame_not_fresh h (inFrame_ofs h (o := 616) (by omega) hx) (hbl.2.1 j hj)
+      · exact frame_not_fresh h (inFrame_ofs h (o := 488) (by omega) hx) (hbl.2.1 j hj)
       · obtain ⟨k, hk, he⟩ := ProverX64V3Clmul.Shim.inRange_exists hTnw.1 hx
         exact (static_byte h (List.mem_append_left _ tablesRegion_mem) hk).2.1 (he ▸ hbl.2.1 j hj)
     have hnblL : ∀ b ∈ nbl, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ i < b.2,

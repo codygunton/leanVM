@@ -88,7 +88,7 @@ theorem static_not_objs (h : SHyp c) {r : BitVec 64 × Nat} (hr : r ∈ staticsI
   · exact hf hx
 
 /-- A range of the frame from offset `o` lies in the frame. -/
-theorem inFrame_of (h : SHyp c) {o n : Nat} (hon : o + n ≤ fsz + 8) {p : BitVec 64}
+theorem inFrame_ofs (h : SHyp c) {o n : Nat} (hon : o + n ≤ fsz + 8) {p : BitVec 64}
     (hp : InRange (c.base + BitVec.ofNat 64 o) n p) : InRange c.base (fsz + 8) p := by
   have := h.rsp
   have hbt := SC.base_toNat h
@@ -180,8 +180,8 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
     rcases List.mem_append.mp ho with ho | ho
     · simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
       rcases ho with rfl | rfl
-      · exact .inl (inFrame_of h (o := 616) (by omega) hp)
-      · exact .inl (inFrame_of h (o := 488) (by omega) hp)
+      · exact .inl (inFrame_ofs h (o := 616) (by omega) hp)
+      · exact .inl (inFrame_ofs h (o := 488) (by omega) hp)
     · obtain ⟨hl, hfr, -, -⟩ := hcbl.2 o ho
       obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (hn.2.1.2.2 o hl).2.1 hp
       exact .inr (hfr i hi)
