@@ -147,9 +147,9 @@ theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc :=
   rw [hl]
   refine (h σ m ⟨hrt, hdf, h16, htab, hoff, hgot, hvt, hvoff, hta, fun p hp hp' => hra p hp' hp,
     hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, ⟨σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab', hw⟩,
-      hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, fun p ho => ?_, hkl, fun b hb hb0 => ⟨(hnew b hb hb0).1,
-        fun i hi => ?_⟩, htab', hw, fun b hb => by rw [h0] at hb; cases hb,
-        fun b hb => .inr (hfr hn b hb), hhk⟩) id
+      hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, (fun p ho => ?_), hkl,
+        (fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩), htab', hw,
+        (fun b hb => by rw [h0] at hb; cases hb), (fun b hb => .inr (hfr hn b hb)), hhk⟩) id
   · rcases hpost.2.2.2.2.1 p ho with h | h | h
     · exact .inl h
     · exact .inr h
