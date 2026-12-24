@@ -44,9 +44,10 @@ def clim2 : List (Nat × Nat × Nat) := [(0, 15, 16), (0, 48, 72), (0, 168, 272)
 
 /-! ### A task's start -/
 
-/-- Into the task: the captures' address, `stop`, `start`. -/
+/-- Into the task: the captures' address and its second word's, `stop`, `start`. -/
 def σTask0 : List (Nat × Sym) :=
-  [(22, .load 1 0 8), (32, .var Reg64.rdx.idx), (33, .var Reg64.rsi.idx)]
+  [(22, .load 1 0 8), (23, .bin .add .W64 (.load 1 0 8) (.lit 8)), (32, .var Reg64.rdx.idx),
+    (33, .var Reg64.rsi.idx)]
 
 /-- The output's and the lists' `Vec`'s addresses. -/
 def σCaps : List (Nat × Sym) := [(24, .load 6 0 8), (25, .load 7 0 8)]
@@ -62,14 +63,23 @@ def σLists : List (Nat × Sym) :=
 def cntT (o : Nat) : Sym :=
   .bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.load 0 (o + 8) 8) (.load 0 o 8)) (.lit 3)) inv5S
 
-/-- The first capacity less one: `max (count, 3)`. -/
-def cap1T : Sym := .ite (.cmp .ult .W64 (cntT 136) (.lit 4)) (.lit 3) (cntT 136)
+/-- The lists' end. -/
+def σIter : List (Nat × Sym) := [(30, hiS)]
 
-/-- Into `malloc`, the front null. -/
-def σMal0 : List (Nat × Sym) := [(40, .lit 3), (41, .lit 16)]
+/-- Into the size hint, the front null. -/
+def σHint1a : List (Nat × Sym) := [(52, .lit 0), (53, .lit 0)]
 
-/-- Into `malloc`, the front not null. -/
-def σMal1 : List (Nat × Sym) := [(40, cap1T), (41, .bin .add .W64 (.bin .mul .W64 cap1T (.lit 4)) (.lit 4))]
+/-- Into the size hint, the front not null. -/
+def σHint1b : List (Nat × Sym) := [(52, cntT 136), (53, .lit 0)]
+
+/-- The size hint's lower bound. -/
+def loT : Sym := .bin .add .W64 (.var 52) (.var 53)
+
+/-- The first capacity less one: `max (lower bound, 3)`. -/
+def cap1T : Sym := .ite (.cmp .ult .W64 loT (.lit 4)) (.lit 3) loT
+
+/-- Into `malloc`. -/
+def σMal : List (Nat × Sym) := [(40, cap1T), (41, .bin .add .W64 (.bin .mul .W64 cap1T (.lit 4)) (.lit 4))]
 
 /-- The flag as the code reads it. -/
 def flagT : Sym := .un (.zext .W8) .W32 (.load 0 15 1)
@@ -103,11 +113,14 @@ def dblT : Sym := .bin .add .W64 (.var 44) (.var 44)
 def maxT : Sym :=
   .ite (.and (.not (.cmp .ult .W64 sumT dblT)) (.not (.cmp .eq .W64 sumT dblT))) sumT dblT
 
-/-- Into `realloc`, the new capacity at least 5. -/
-def σGrow0 : List (Nat × Sym) := [(44, maxT), (41, .bin .mul .W64 maxT (.lit 4))]
+/-- Past the capacity's check, the new capacity at least 5. -/
+def σGrow0 : List (Nat × Sym) := [(54, maxT)]
 
 /-- The new capacity `4`. -/
-def σGrow1 : List (Nat × Sym) := [(44, .lit 4), (41, .lit 16)]
+def σGrow1 : List (Nat × Sym) := [(54, .lit 4)]
+
+/-- Into `realloc`: the new capacity and its bytes. -/
+def σRealloc : List (Nat × Sym) := [(44, .var 54), (41, .bin .mul .W64 (.var 54) (.lit 4))]
 
 /-- After `realloc`, into the store. -/
 def σGrown : List (Nat × Sym) :=
@@ -115,8 +128,9 @@ def σGrown : List (Nat × Sym) :=
 
 /-! ### The task's end -/
 
-/-- The next task. -/
-def σNextTask : List (Nat × Sym) := [(33, .bin .add .W64 (.var 33) (.lit 1))]
+/-- The next task, the captures' second word's address. -/
+def σNextTask : List (Nat × Sym) :=
+  [(23, .bin .add .W64 (.var 22) (.lit 8)), (33, .bin .add .W64 (.var 33) (.lit 1))]
 
 end
 
@@ -124,13 +138,16 @@ sym_walk wEnt := run code jumpTargets cuts entry.i entry.S
 sym_walk wTask := run code jumpTargets cuts task.i task.S
 sym_walk wCaps := run code jumpTargets cuts caps.i caps.S
 sym_walk wLists := run code jumpTargets cuts lists.i lists.S
+sym_walk wIter := run code jumpTargets cuts iter.i iter.S
 sym_walk wNext1 := run code jumpTargets cuts next1.i next1.S
+sym_walk wHint1 := run code jumpTargets cuts hint1.i hint1.S
 sym_walk wMal := run code jumpTargets cuts mal.i mal.S
 sym_walk wFirst := run code jumpTargets cuts first.i first.S
 sym_walk wLoop := run code jumpTargets cuts loop.i loop.S
 sym_walk wNext2 := run code jumpTargets cuts next2.i next2.S
 sym_walk wStore := run code jumpTargets cuts store.i store.S
 sym_walk wHint2 := run code jumpTargets cuts hint2.i hint2.S
+sym_walk wGrow := run code jumpTargets cuts grow.i grow.S
 sym_walk wGrown := run code jumpTargets cuts grown.i grown.S
 sym_walk wFreed := run code jumpTargets cuts freed.i freed.S
 
@@ -154,8 +171,13 @@ theorem ok_caps :
   decide +kernel
 
 theorem ok_lists :
-    callOk2 [] [(.rax, 34), (.rdx, 35)] [] lists next1 6 wLists.S1 lim0 clim1 [] = true ∧
-    (lists.dirty ++ lim0 ++ clim1).all (covered [] (exOf [(.rax, 34), (.rdx, 35)] []) lists next1) =
+    edgeOk2 σIter lists iter 6 wLists.S1 lim0 = true ∧
+    (lists.dirty ++ lim0).all (covered σIter [] lists iter) = true := by
+  decide +kernel
+
+theorem ok_iter :
+    callOk2 [] [(.rax, 34), (.rdx, 35)] [] iter next1 6 wIter.S0 lim0 clim1 [] = true ∧
+    (iter.dirty ++ lim0 ++ clim1).all (covered [] (exOf [(.rax, 34), (.rdx, 35)] []) iter next1) =
       true := by
   decide +kernel
 
@@ -164,10 +186,15 @@ theorem ok_next1 :
     (next1.dirty ++ lim0).all (covered σEnd1 [] next1 freed) = true ∧
     callOk2 σEnd1 [] [] next1 freed 6 wNext1.S2 lim0 [] [] = true ∧
     (next1.dirty ++ lim0).all (covered σEnd1 [] next1 freed) = true ∧
-    callOk2 σMal0 [(.rax, 39)] [] next1 mal 6 wNext1.S4 lim0 [] [] = true ∧
-    (next1.dirty ++ lim0).all (covered σMal0 (exOf [(.rax, 39)] []) next1 mal) = true ∧
-    callOk2 σMal1 [(.rax, 39)] [] next1 mal 6 wNext1.S5 lim0 [] [] = true ∧
-    (next1.dirty ++ lim0).all (covered σMal1 (exOf [(.rax, 39)] []) next1 mal) = true := by
+    edgeOk2 σHint1a next1 hint1 6 wNext1.S4 lim0 = true ∧
+    (next1.dirty ++ lim0).all (covered σHint1a [] next1 hint1) = true ∧
+    edgeOk2 σHint1b next1 hint1 6 wNext1.S5 lim0 = true ∧
+    (next1.dirty ++ lim0).all (covered σHint1b [] next1 hint1) = true := by
+  decide +kernel
+
+theorem ok_hint1 :
+    callOk2 σMal [(.rax, 39)] [] hint1 mal 6 wHint1.S0 lim0 [] [] = true ∧
+    (hint1.dirty ++ lim0).all (covered σMal (exOf [(.rax, 39)] []) hint1 mal) = true := by
   decide +kernel
 
 theorem ok_mal :
@@ -205,10 +232,15 @@ theorem ok_store :
   decide +kernel
 
 theorem ok_hint2 :
-    callOk2 σGrow0 [(.rax, 47)] [] hint2 grown 6 wHint2.S1 lim0 [] [] = true ∧
-    (hint2.dirty ++ lim0).all (covered σGrow0 (exOf [(.rax, 47)] []) hint2 grown) = true ∧
-    callOk2 σGrow1 [(.rax, 47)] [] hint2 grown 6 wHint2.S3 lim0 [] [] = true ∧
-    (hint2.dirty ++ lim0).all (covered σGrow1 (exOf [(.rax, 47)] []) hint2 grown) = true := by
+    edgeOk2 σGrow0 hint2 grow 6 wHint2.S1 lim0 = true ∧
+    (hint2.dirty ++ lim0).all (covered σGrow0 [] hint2 grow) = true ∧
+    edgeOk2 σGrow1 hint2 grow 6 wHint2.S3 lim0 = true ∧
+    (hint2.dirty ++ lim0).all (covered σGrow1 [] hint2 grow) = true := by
+  decide +kernel
+
+theorem ok_grow :
+    callOk2 σRealloc [(.rax, 47)] [] grow grown 6 wGrow.S0 lim0 [] [] = true ∧
+    (grow.dirty ++ lim0).all (covered σRealloc (exOf [(.rax, 47)] []) grow grown) = true := by
   decide +kernel
 
 theorem ok_grown :
@@ -219,6 +251,11 @@ theorem ok_grown :
 theorem ok_freed :
     edgeOk2 σNextTask freed task 6 wFreed.S0 (limW 56) = true ∧
     (dirtyRs ++ lim0).all (covered σNextTask [] freed task) = true := by
+  decide +kernel
+
+theorem ok_exit :
+    exitOk frameSize entry.toCut wEnt.S0 (.var 16) lim0 = true ∧
+    exitOk frameSize freed.toCut wFreed.S1 (.var 16) (limW 56) = true := by
   decide +kernel
 
 end

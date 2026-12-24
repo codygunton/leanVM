@@ -99,7 +99,7 @@ def dirtyRs : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
 /-- A cut past the entry with windows `more`. -/
 def bodyCut (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (aliases : List (Sym × Nat × Int) := []) (ro born : List Nat := [])
-    (vregs : List (RegMm × List Sym) := []) : Cut2 where
+    (vregs : List (RegMm × List Sym) := []) (ret : Nat := 0) : Cut2 where
   i := i
   rs := baseRs ++ more
   regs := regs ++ bodyRegs
@@ -111,6 +111,7 @@ def bodyCut (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (w
   ro := baseRo ++ ro
   born := born
   dirty := dirtyRs
+  ret := ret
 
 /-! ## A task's start -/
 
@@ -144,13 +145,26 @@ def lists : Cut2 :=
     ((.rax, .var 28) :: (.r12, .var 29) ::
       (.rdi, .bin .shl .W64 (.var 33) (.lit 10)) :: taskRegs) initWords
     (aliases := [(.bin .add .W64 (.var 28) (.lit 8), 6, 0),
-      (.bin .add .W64 (.var 28) (.lit 16), 7, 0)]) (ro := [6, 7])
+      (.bin .add .W64 (.var 28) (.lit 16), 7, 0)]) (ro := [6, 7]) (ret := 248)
+
+/-- The lists' end `hi` (ghost 30): `min (lo + 1024, n)`. -/
+def hiS : Sym :=
+  .ite (.not (.cmp .ult .W64 (.bin .add .W64 (.bin .shl .W64 (.var 33) (.lit 10)) (.lit 1024))
+    (.load 7 0 8))) (.load 7 0 8) (.bin .add .W64 (.bin .shl .W64 (.var 33) (.lit 10)) (.lit 1024))
+
+/-- Past the slice's check (37): the lists' end `hi` (ghost 30, RSI); region 6 the lists' pointer's
+word. -/
+def iter : Cut2 :=
+  bodyCut 37 [(26, 8)]
+    ((.rax, .var 28) :: (.r12, .var 29) :: (.rsi, .var 30) ::
+      (.rdi, .bin .shl .W64 (.var 33) (.lit 10)) :: taskRegs) initWords
+    (aliases := [(.bin .add .W64 (.var 28) (.lit 8), 6, 0)]) (ro := [6]) (ret := 55)
 
 /-! ## Phase one: the first hint -/
 
 /-- After `next` (55): EAX ghost 34, EDX 35; R12 the slots. -/
 def next1 : Cut2 :=
-  bodyCut 55 [] ((.rax, .var 34) :: (.rdx, .var 35) :: (.r12, .var 29) :: taskRegs) []
+  bodyCut 55 [] ((.rax, .var 34) :: (.rdx, .var 35) :: (.r12, .var 29) :: taskRegs) [] (ret := 100)
 
 /-- The slots' word: `72(rsp)`. -/
 def slotsWord : Write := ⟨0, 80, 8, .var 29⟩
@@ -158,11 +172,16 @@ def slotsWord : Write := ⟨0, 80, 8, .var 29⟩
 /-- The hint's number as a `u32` (EBP). -/
 def numS : Sym := .un .trunc .W32 (.var 35)
 
+/-- `.LBB477_15` (126): the front's hints left (ghost 52, RAX), the back's (53, R12). -/
+def hint1 : Cut2 :=
+  bodyCut 126 [] [(.rax, .var 52), (.r12, .var 53), (.rbp, numS), (.rbx, capMaxS), (.r15, inv5S)]
+    [slotsWord] (ret := 134)
+
 /-- After `malloc` (134): its result (ghost 39, RAX), the capacity less one (40, R12), the bytes
 (41, R15), the hint's number in EBP (ghost 35). -/
 def mal : Cut2 :=
   bodyCut 134 [] [(.rax, .var 39), (.r12, .var 40), (.r15, .var 41), (.rbp, numS),
-    (.rbx, capMaxS)] [slotsWord]
+    (.rbx, capMaxS)] [slotsWord] (ret := 253)
 
 /-- Past the null test (136): region 6 the ids' first `u32` (ghost 39). -/
 def first : Cut2 :=
@@ -179,10 +198,10 @@ def p2Regs : List (Reg64 × Sym) :=
   [(.r15, .ptr 0 200), (.rbp, .var 43), (.r12, .var 44), (.rbx, capMaxS)]
 
 /-- `.LBB477_19` (164): the call of `next` on the second iterator. -/
-def loop : Cut2 := bodyCut 164 [] p2Regs idsWords
+def loop : Cut2 := bodyCut 164 [] p2Regs idsWords (ret := 168)
 
 /-- After `next` (168). -/
-def next2 : Cut2 := bodyCut 168 [] ((.rax, .var 34) :: (.rdx, .var 35) :: p2Regs) idsWords
+def next2 : Cut2 := bodyCut 168 [] ((.rax, .var 34) :: (.rdx, .var 35) :: p2Regs) idsWords (ret := 100)
 
 /-- The ids' next `u32`: `ptr + 4 len`. -/
 def storeS : Sym := .bin .add .W64 (.var 43) (.bin .mul .W64 (.var 45) (.lit 4))
@@ -196,7 +215,12 @@ def store : Cut2 :=
 /-- `.LBB477_27` (198): the growth's lower bound plus one (ghost 50, RAX), `back`'s count `0`. -/
 def hint2 : Cut2 :=
   bodyCut 198 [] ((.rax, .var 50) :: (.rcx, .lit 0) :: (.rdx, .var 35) :: (.rdi, inv5S) :: p2Regs)
-    idsWords
+    idsWords (ret := 243)
+
+/-- Past the capacity's check (212): the new capacity (ghost 54, R12), the number in EDX. -/
+def grow : Cut2 :=
+  bodyCut 212 [] [(.r12, .var 54), (.rdx, .var 35), (.rbp, .var 43), (.rbx, capMaxS)] idsWords
+    (ret := 219)
 
 /-- After `realloc` (219): its result (ghost 47, RAX), the new capacity (44, R12), its bytes (41,
 R15), the number (35, R13D), the task in RBX, `stop` in R14. -/
@@ -210,6 +234,7 @@ def grown : Cut2 where
   labels := baseLabels
   ro := baseRo
   dirty := dirtyRs
+  ret := 243
 
 /-! ## The task's end -/
 
@@ -224,7 +249,7 @@ def freed : Cut2 :=
     dirty := dirtyRs ++ [(6, 0, 56)] }
 
 /-- The cuts of the walks. -/
-def cuts : List Nat := [19, 22, 31, 55, 100, 134, 136, 159, 164, 168, 198, 219]
+def cuts : List Nat := [19, 22, 31, 37, 55, 100, 126, 134, 136, 159, 164, 168, 198, 212, 219]
 
 end
 
