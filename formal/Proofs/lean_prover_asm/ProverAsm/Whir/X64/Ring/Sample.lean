@@ -21,7 +21,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Whir
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 open Statement.TranscriptTier (FsAt RcAt rcSize duplexStack duplexed DuplexSpec DuplexPre)
 
@@ -88,13 +87,13 @@ theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
 theorem PC.congr {rt : Runtime} {σ0 : RtState} {sc : Scratches} {m0 : MachineData} {sHat point : List E}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PC rt σ0 sc m0 sHat point g d) (he : ∀ i < 40, g' i = g i) :
     PC rt σ0 sc m0 sHat point g' d := by
-  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
+  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hrt, hfr, hxs, hhk⟩, hcp⟩, hcase⟩, hst⟩ := h
   have e26 := he 26 (by decide)
   have e27 := he 27 (by decide)
   have hc : copyB point.length g' = copyB point.length g := by simp only [copyB, e27]
   refine ⟨⟨⟨⟨hdf, ⟨(he 18 (by decide)).trans h18, (he 19 (by decide)).trans h19, (he 20 (by decide)).trans h20,
     (he 28 (by decide)).trans h28, fun i hi => (he i ?_).trans (hj i hi)⟩, e26 ▸ h0, e26 ▸ hal, σ, hrt,
-    e26 ▸ hfr, hc ▸ hxs⟩, hcp⟩, ?_⟩, e26 ▸ hst⟩
+    e26 ▸ hfr, hc ▸ hxs, hhk⟩, hcp⟩, ?_⟩, e26 ▸ hst⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
     omega
   · simp only [CopyAt, e26, e27]
@@ -157,6 +156,20 @@ def SampleW (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 10280) ∨ InRange (openRingLoc.ps m0) 240 a ∨
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a
 
+/-- **A byte the samples may write was data memory at the start**: a frame byte, a byte of the sponge or of the
+stack below the frame. -/
+theorem sampleW_isSome (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS : 8 ≤ S) {p : BitVec 64} (hp : SampleW S m0 p) : (m0.dmem.get? p).isSome := by
+  obtain ⟨hRt, -, -, -, -, -, hst, -, -, -, -, -, hF, -⟩ := h
+  rcases hp with ⟨hf, -⟩ | hps | hb
+  · exact hF.isSome hRt.1 hS hf
+  · have hpsmap : Mapped m0.dmem (openRingLoc.ps m0) 240 := by
+      obtain ⟨bs, hbs, hby⟩ := hst
+      have hl : bs.length = 240 := NativeProver.Transcript.length_stateBytes hbs
+      exact fun i hi => by rw [hby i (by omega)]; rfl
+    exact hpsmap.isSome_of_inRange hps
+  · exact hRt.1.2.2.isSome_of_inRange (by unfold InRange at hb ⊢; omega)
+
 /-- **A block handed out along the fragment misses the samples' writes.** -/
 theorem fresh_not_sampleW (hRt : RtPre rt S σ0 m0) {n : Nat} (hoff : RegionsOff σ0 S m0 (ringOut b n m0))
     {σ : RtState} {d : MachineData} {x : BitVec 64 × Nat} (h : FreshF σ0 σ m0 x d) {p : BitVec 64}
@@ -193,16 +206,18 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     (hs : SameOutside d.dmem d'.dmem (SampleW S m0))
     (hrtW : ∀ σ, RtF rt σ0 0 sc m0 σ d → RtF rt σ0 0 sc m0 σ d') : PC rt σ0 sc m0 sHat point g d' := by
   have hpsA := ps_apart h hS
+  have hW0 := fun p (hp : SampleW S m0 p) => sampleW_isSome h hS hp
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
-  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
+  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hrt, hfr, hxs, hhk⟩, hcp⟩, hcase⟩, hst⟩ := hP
   have hrt' := hrtW σ1 hrt
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   refine ⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt', hfr.post hrt'.2.1 fun _ h => h,
-    fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h⟩, fun i hi => (hs _ ?_).trans (hcp i hi)⟩,
+    fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h, holeKept_frame hhk hs hW0⟩,
+    fun i hi => (hs _ ?_).trans (hcp i hi)⟩,
     CopyAt.frame hcase fun hne h27 _ i hi => hs _ ?_⟩, fun i hi => (hs _ ?_).trans (hst i hi)⟩
   · have hi' : i < 1536 := hlenB ▸ hi
     have ha : (off (rspOf m0) 10280 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + 10280 + i := by
@@ -216,11 +231,11 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
       rw [inRange_iff (x := rspOf m0 - BitVec.ofNat 64 S) (n := S - 8) (by rw [hsub]; omega), hsub, ha] at hb
       omega
   · exact fresh_not_sampleW hRt hoff (copy_fresh hxs hne h27)
-      (inRange_add _ hi (by have := (copy_fresh hxs hne h27).2.2.2.1; unfold NoWrap at this; omega))
+      (inRange_add hi)
   · have hi' : i < 1536 := hlenB ▸ hi
     refine fresh_not_sampleW hRt hoff hfr (show InRange (g 26) 1560 _ from ?_)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_add _ (by omega) (by have := hfr.2.2.2.1; unfold NoWrap at this; omega)
+    exact inRange_add (by omega)
 
 /-- **The sponge's bytes are no frame bytes.** -/
 theorem ps_not_frag (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
@@ -405,7 +420,7 @@ theorem dC_call (hp : Placed code k)
   have hfs1 : FsAt st1.data.dmem (openRingLoc.ps m0) (sampledN sponge j).2 :=
     ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs1 fun i hi hl => hps_nf i hi (hfr1 _ hl)
   have hrcIn : ∀ i < 192, InRange Statement.TranscriptTier.rcAddr 192
-      (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := fun i hi => inRange_add _ hi (by omega)
+      (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := fun i hi => inRange_add hi
   have hrc1 : RcAt st1.data.dmem := fun i hi =>
     (hs1 _ fun hl => (rc_off h hS8 (hrcIn i (hrcl ▸ hi))).1 (hfr1 _ hl)).trans (hrc i hi)
   -- `duplex`'s precondition
@@ -612,8 +627,7 @@ theorem rC_step (hp : Placed code k)
           have := hpsA.1
           omega
       · have hin : InRange Statement.TranscriptTier.rcAddr 192
-            (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := inRange_add _ (hrcl ▸ hi) (by
-          have := (rc_apart h hS8).2.2.1; omega)
+            (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := inRange_add (hrcl ▸ hi)
         obtain ⟨hf, hq, -⟩ := rc_off h hS8 hin
         exact (hs _ fun hl => (hfp _ hl).elim (fun h => hf h.1) hq).trans (hrc i hi)
     exact .done _ ⟨_, hA.next (B := dC (j + 1)) hm hpc (σ := []) (p := 6) (lim := limR j) hok
@@ -648,12 +662,12 @@ theorem entry_mem (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
     rintro (hl | hH | hO | hU)
     · exact hps_nf i hi' (hfr _ hl)
     · exact hH
-    · exact hO.2 (inRegions_out ⟨(openRingLoc.ps m0, 240), by simp [ringRegions], inRange_add _ hi' (by omega)⟩)
+    · exact hO.2 (inRegions_out ⟨(openRingLoc.ps m0, 240), by simp [ringRegions], inRange_add hi'⟩)
     · unfold Unm at hU
       rw [hat i hi] at hU
       simp at hU
   · have hin : InRange Statement.TranscriptTier.rcAddr 192 (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
-      inRange_add _ (hrcl ▸ hi) (by omega)
+      inRange_add (hrcl ▸ hi)
     obtain ⟨hf, -, -⟩ := rc_off h hS8 hin
     rintro (hl | hH | hO | hU)
     · exact hf (hfr _ hl)
@@ -704,7 +718,7 @@ theorem cE_step (hp : Placed code k)
     refine ⟨PC.keep h hS8 hoff hPC (hm.df.trans hdf) (hs.mono fun a ha => (hfp a ha).imp_right .inl)
       fun σ hσ => hσ.frame (hm.kept_ro hA.wf) hs fun a ha =>
         sampleW_rt h hS8 hoff hσ.2.2.2.1 ((hfp a ha).imp_left And.left), fun i hi => ?_⟩
-    obtain ⟨hf, hq, -⟩ := rc_off h hS8 (inRange_add _ (hrcl ▸ hi) (by omega))
+    obtain ⟨hf, hq, -⟩ := rc_off h hS8 (inRange_add (hrcl ▸ hi))
     exact (hs _ fun hl => (hfp _ hl).elim (fun h => hf h.1) hq).trans (hrc i hi)
   -- the sponge's bytes past the tag miss the walk's writes
   have hpast : ∀ {lim : List (Nat × Nat × Nat)}, (∀ q ∈ lim, q = (4, 0, 8) ∨ (q.1 = 0 ∧ q.2.2 ≤ 10288)) →

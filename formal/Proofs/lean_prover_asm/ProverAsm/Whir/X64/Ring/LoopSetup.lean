@@ -19,7 +19,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir ProverAsm.Field.Lanes
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -59,14 +58,14 @@ theorem tab_facts (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
   have hps : (openRingLoc.ps m0, proverStateBytes) ∈ openRingLoc.regions b point sHat m0 :=
     by simp [RingLoc.regions, RingLoc.args]
   have h3 := (List.pairwise_append.mp hpw).2.2 _ hps _ hro
-  obtain ⟨hby, ⟨hmap, hnw, -⟩, halg⟩ := htab t ht
+  obtain ⟨⟨hby, halg⟩, hmap, hnw, -⟩ := htab t ht
   rw [hl] at h1 h3 hmap hnw
   rw [hal] at halg
   simp only at h1
   refine ⟨?_, ?_, hnw, halg, hmap, fun i hi => ⟨_, hro, ?_⟩⟩
   · unfold Apart; rw [fragBase_toNat hR8]; omega
   · unfold Apart at h3 ⊢; simp only [proverStateBytes] at h3; omega
-  · rw [hl]; exact inRange_add _ hi (by unfold NoWrap at hnw; omega)
+  · rw [hl]; exact inRange_add hi
 
 omit [Host] in
 theorem tabA_align : Statement.tableAlign tabA = 16 := by decide

@@ -1196,6 +1196,16 @@ def FragmentOrStop [Host] (start stop : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
 
+/-- **A fragment's contract whose run may stop only at an `AtAllocFailure` entry**: from `start`, in any
+state `m` satisfying `P`, the machine inevitably reaches `stop` in a state `m'` with `Q m m'`, or an entry
+of `allocFailureEntries` (`AtAllocFailure`), as `SpecOrAlloc` for a function. Every other stop entry is
+excluded. `AtAllocFailure` names its entries by address only: `raw_vec::handle_error` counts on either
+arm until decision 14(c) guards it with its `AllocError` arm (RDI ≠ 0). -/
+def FragmentOrAlloc [Host] (start stop : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, start⟩
+
 /-- The registers live at a fragment's `stop`, each with its value as a function of the state at `start`. -/
 abbrev LiveRegs := List (Reg64 × (MachineData → BitVec 64))
 

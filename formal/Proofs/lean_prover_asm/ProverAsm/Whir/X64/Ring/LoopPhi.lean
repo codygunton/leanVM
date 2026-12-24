@@ -18,7 +18,6 @@ open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit Pro
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir ProverAsm.Field.Lanes
 open ProverAsm.FieldE (square64)
 open ProverAsm.Whir.X64.FoldRows (cl ch xo add64 xor64)
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -281,7 +280,7 @@ theorem slot_fresh (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc 
   have hin : ∀ i < 24, InFrag m0 18008 (g 144 + BitVec.ofNat 64 i) := fun i hi => by
     unfold InFrag
     rw [h144, BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_add _ (by omega) (by omega)
+    exact inRange_add (by omega)
   refine ⟨fun i hi => ?_, by unfold NoWrap; rw [h144n]; omega, fun r2 b2 n2 hne hb2 _ => ?_,
     fun _ i hi hO => hO.2 (inFrag_out (hin i hi)), fun hb => by simp [cW] at hb⟩
   · have := (hmap.of_kept hk) (5256 + 24 * w + i) (by omega)

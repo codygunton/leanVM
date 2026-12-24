@@ -6,6 +6,7 @@ public import ProverAsm.Whir.X64.Ring.Stops
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Commit.X64.Digests
+public import ProverAsm.Runtime.Hole
 public meta import ProverAsm.Whir.X64.Ring.Walks
 
 /-!
@@ -29,7 +30,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Whir
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -69,19 +69,19 @@ def BaseR (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
 
 /-- The facts at `cM` and `cN`: the direction flag clear; the regions' ghosts the start's; the runtime along the
 fragment at some `σ`; the states' buffer (ghost 26) null, or `1560` bytes handed out along the fragment and
-aligned as `malloc`'s. -/
+aligned as `malloc`'s; the hole unmapped where it was at the start. -/
 def PM (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ BaseR m0 g ∧ ∃ σ, RtF rt σ0 0 sc m0 σ d ∧
-    (g 26 = 0 ∨ (g 26 ≠ 0 ∧ FreshF σ0 σ m0 (g 26, 1560) d ∧ MallocAligned 1560 (g 26)))
+    (g 26 = 0 ∨ (g 26 ≠ 0 ∧ FreshF σ0 σ m0 (g 26, 1560) d ∧ MallocAligned 1560 (g 26))) ∧ HoleKept m0 d
 
 /-- The facts from `cN` on: the direction flag clear; the regions' ghosts the start's; the runtime along the
 fragment at some `σ`; the states' buffer (ghost 26) `1560` bytes handed out along the fragment, aligned as
-`malloc`'s; and so the blocks `xs g`. -/
+`malloc`'s; and so the blocks `xs g`; the hole unmapped where it was at the start. -/
 def PB (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
     (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ BaseR m0 g ∧ g 26 ≠ 0 ∧ MallocAligned 1560 (g 26) ∧ ∃ σ, RtF rt σ0 0 sc m0 σ d ∧
-    FreshF σ0 σ m0 (g 26, 1560) d ∧ ∀ x ∈ xs g, FreshF σ0 σ m0 x d
+    FreshF σ0 σ m0 (g 26, 1560) d ∧ (∀ x ∈ xs g, FreshF σ0 σ m0 x d) ∧ HoleKept m0 d
 
 /-- The facts from `cS` on: `PB`, and the claim's slices `sHat` copied to `10280(%rsp)`. -/
 def PS (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat : List E)
@@ -142,6 +142,21 @@ theorem BaseR.congr {m0 : MachineData} {g g' : Nat → BitVec 64} (h : BaseR m0 
     omega
   exact (he j this.1 this.2).trans (hj j hj')
 
+omit [Kraken.Labels] in
+/-- **The hole since the start is kept by a change of memory on bytes mapped at the start.** -/
+theorem holeKept_frame {m0 d d' : MachineData} (h : HoleKept m0 d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ p, W p → (m0.dmem.get? p).isSome) : HoleKept m0 d' :=
+  fun p hp hn => by
+    rw [hs p fun hw => by have := hW p hw; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
+    exact h p hp hn
+
+omit [Kraken.Labels] in
+/-- **A `memcpy` keeps the hole**: it writes its destination and its stack, data memory at its call. -/
+theorem holeKept_memcpy {d1 d2 : MachineData} {Sr n : Nat} {a : BitVec 64} (hmap : Mapped d1.dmem a n)
+    (hstk : StackOk d1 Sr) (hs : SameOutside d1.dmem d2.dmem (fun p => InRange a n p ∨ scratch d1 Sr p)) :
+    HoleKept d1 d2 :=
+  HoleKept.of_sameOutside hs fun _ hp => hp.elim hmap.isSome_of_inRange (hstk.isSome_of_scratch le_rfl)
+
 /-- The point's copy's size as the code computes it. -/
 theorem sz24_eval {env : Env} {n : Nat} (h : env.vars 23 = BitVec.ofNat 64 n) :
     sz24.eval env = BitVec.ofNat 64 (24 * n) := by
@@ -199,7 +214,7 @@ theorem ringOut_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc
       hreg.2.sublist (List.sublist_append_right _ _)⟩ fun r hr => by
       rcases List.mem_append.mp hr with ht | hr
       · obtain ⟨t, ht', rfl⟩ := List.mem_map.mp ht
-        exact (htab t ht').2.1.1
+        exact (htab t ht').2.1
       · rw [List.mem_singleton] at hr
         subst hr
         intro i hi
@@ -322,8 +337,18 @@ theorem slot_call {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp
     BytesAt d2.dmem (off (rspOf m0) o) xs := fun i hi =>
   (hs _ fun h => h.elim (hW i hi) fun hsc => hF.call_apart hstk hSr (X := fun _ => False) (σ' := σ0)
     (fun _ h => h.elim) (fun _ h => .inl h) hrsp (G := fun _ => False) (fun _ h => h)
-    (hF.inFrag_slot (o := o) (n := xs.length) ho (inRange_add _ hi (by omega))) (.inr (.inl hsc))).trans
+    (hF.inFrag_slot (o := o) (n := xs.length) ho (inRange_add hi)) (.inr (.inl hsc))).trans
     (hb i hi)
+
+/-- **`__tls_get_addr` through its PLT entry**, its contract with the hole kept (`TlsGetAddrSpec.plt` of
+`ProverX64V3Clmul.Runtime` drops `HoleKept`). -/
+theorem tls_plt {tb : BitVec 64} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt Sr σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
+        m'.df = false) :=
+  ProverX64V3Clmul.Runtime.Spec.plt hplt (by decide) (fun m hm ↦ (htls σ m hm).mono fun _ h ↦ h) fun _ h ↦ h.1
 
 /-- **`malloc`'s call from the start to `cM`**: from `c0`, through `w0` and `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack), the run reaches `cM` with `PM`. -/
@@ -360,8 +385,8 @@ theorem c0_call (hp : Placed code k)
   have hreg : ∀ (r : Nat) (a : BitVec 64) (n : Nat), (c0.envAt k (startG m0) m0).regions[r]? = some (a, n) →
       ∀ i < n, InRegions (ringOut b point.length m0) (a + BitVec.ofNat 64 i) := fun r a n hr i hi =>
     inRegions_out ⟨(a, n), List.mem_of_getElem? (by rw [c0_env_regions] at hr; exact hr),
-      inRange_add a hi (by have := hA.wf.noWrap r a n hr; omega)⟩
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans hdf⟩ rfl (σ := [])
+      inRange_add hi⟩
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => ⟨_, h⟩
@@ -374,7 +399,7 @@ theorem c0_call (hp : Placed code k)
     fun q hq => by simp [cM] at hq,
     fun a ha => .inl (covered_all (ex := exOf [(.rax, 26)] []) (gC_gok _ _ _ _ _) hcov
       (ha.resolve_right fun h => h)), hdf2, ?_, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_,
-      fun b' hb' _ => ?_⟩, ?_⟩
+      fun b' hb' _ => ?_⟩, ?_, (Match.holeKept hm hA.wf rfl).trans hal.2.2⟩
   · refine ⟨rfl, rfl, rfl, rfl, fun j hj => ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -382,12 +407,12 @@ theorem c0_call (hp : Placed code k)
     · exact .inl h
     · exact .inr (unm_of_kept hk1 h)
     · exact h.elim
-  · rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+  · rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
   · show reg st2.data .rax = 0 ∨ (reg st2.data .rax ≠ 0 ∧ FreshF σ0 σ1 m0 (reg st2.data .rax, 1560) st2.data ∧
       MallocAligned 1560 (reg st2.data .rax))
-    rcases hal.2 with ⟨h0, -⟩ | ⟨h0, hH, hal', hl⟩
+    rcases hal.2.1 with ⟨h0, -⟩ | ⟨h0, hH, hal', hl⟩
     · exact .inl h0
     · rw [hrdi] at hH hal' hl
       exact .inr ⟨h0, freshF_of_handed hRt.2.2.1 hk1 (fun _ h => .inl h) hH (hl ▸ List.mem_cons_self) (show 0 < 1560 by decide),
@@ -402,14 +427,14 @@ theorem cM_step (hp : Placed code k)
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cM (PM rt σ0 sc m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cN
-      (PB rt σ0 sc m0 fun _ => []) g' st') ∨ AtStop st') st := by
+      (PB rt σ0 sc m0 fun _ => []) g' st') ∨ ProverAsm.Statement.AtAllocFailure st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  obtain ⟨hdf, hbase, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hbase, σ1, hrt, hcase, hhk⟩ := hA.p
   obtain ⟨hok, hcovB, hwr, hrsp0⟩ := wM_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ⟨fun st' hh => ?_, fun st' hh => ?_, trivial⟩
   · obtain ⟨hm, -, hpc⟩ := hh
-    exact (stop_leaf hp hA rfl hm hrsp0 (by decide) hpc).mono fun _ h => .inr h
+    exact (alloc_leaf hp hA rfl hm hrsp0 (by decide) hpc).mono fun _ h => .inr h
   obtain ⟨hm, hc, hpc⟩ := hh
   have h0 : g 26 ≠ 0 := fun h0 =>
     absurd ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mpr h0) (by decide)
@@ -419,7 +444,8 @@ theorem cM_step (hp : Placed code k)
   refine .done _ (.inl ⟨_, hA.next (B := cN) hm hpc (σ := []) (p := 5) (lim := []) hok ?_
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcovB h)) (fun h => h.elim))
-    ⟨hm.df.trans hdf, hbase, h0, halign, σ1, hrt', hfresh', fun _ h => absurd h List.not_mem_nil⟩⟩)
+    ⟨hm.df.trans hdf, hbase, h0, halign, σ1, hrt', hfresh', fun _ h => absurd h List.not_mem_nil,
+      hhk.trans (Match.holeKept hm hA.wf rfl)⟩⟩)
   refine fresh2_new (B := cN) (p := 5) rfl (by decide) rfl hfresh'.2.2.1 hfresh'.2.2.2.1
     (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
   · have hr2 : r2 < 5 := by
@@ -466,7 +492,7 @@ theorem rsB_region {n : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64)
       rw [← region_lt5 (A := A) (X := [(26, 1560)]) hrs h17 hbase hr']
       exact hr
     exact .inl fun i hi => inRegions_out
-      ⟨(a, n'), List.mem_of_getElem? hrr, inRange_add a hi (by have := hA.wf.noWrap r a n' hr; omega)⟩
+      ⟨(a, n'), List.mem_of_getElem? hrr, inRange_add hi⟩
   · obtain rfl : r = 5 := by omega
     have : (A.envAt k g st.data).regions[5]? = some (g 26, 1560) := by
       show (A.regions g)[5]? = _
@@ -550,7 +576,7 @@ theorem copy_region {n c : Nat} (hoff : RegionsOff σ0 S m0 (ringOut b n m0)) {O
   rcases rsB_region (b := b) (n := n) hA hrs hbase hr with ho | he
   · exact fresh_not_out hoff hfc hin (ho i hi)
   · cases he
-    exact Fragment.not_apart (hA.wf.noWrap r _ _ hr) hfc.2.2.2.1 (inRange_add _ hi (by omega)) hin hap
+    exact Fragment.not_apart (hA.wf.noWrap r _ _ hr) hfc.2.2.2.1 (inRange_add hi) hin hap
 
 /-- **The point's copy is kept by a walk** from a cut from `cN` on whose writes lie in the cut's regions. -/
 theorem copyAt_walk (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {Out : BitVec 64 → Prop}
@@ -569,7 +595,7 @@ theorem copyAt_walk (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {Ou
     obtain ⟨j, hj, he⟩ := addr_of_range (b := a') (a := g 27 + BitVec.ofNat 64 i) (n := sz) (by omega) (by omega)
     refine copy_region hoff hA hrs hbase hfc hap hb hj ?_
     rw [← he]
-    exact inRange_add _ hi (by have := hfc.2.2.2.1; unfold NoWrap at this; omega)
+    exact inRange_add hi
 
 /-- **The point's copy is kept by a call** entered at the frame's base with `Sr + 8 ≤ S` that writes bytes `W` of
 the cut's regions and its own stack. -/
@@ -588,7 +614,7 @@ theorem copyAt_call (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hR
     · obtain ⟨r, a, n, hb, j, hj, he⟩ := hW _ hw
       refine copy_region hoff hA hrs hbase hfc hap hb hj ?_
       rw [← he]
-      exact inRange_add _ hi (by have := hfc.2.2.2.1; unfold NoWrap at this; omega)
+      exact inRange_add hi
     · exact (hfc.callee_off hla hRt hSr hrsp hi).2 hsc
 
 /-- **`__tls_get_addr`'s call** (`IN_TASK`'s address, through its PLT entry) from `cN` to `cT`, with `Sr + 8 ≤ S`
@@ -606,7 +632,7 @@ theorem cN_call (hp : Placed code k)
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw⟩ := h
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
-  obtain ⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -⟩ := hA.p
+  obtain ⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -, hhk⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS⟩ := wN_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wN ⟨rfl, trivial⟩ ⟨fun st1 hh => ?_, trivial⟩
@@ -620,13 +646,12 @@ theorem cN_call (hp : Placed code k)
   have hrt1 := RtF.walk hF hstk hS8 hA rfl hrt hm (by decide) hwr
   have hPc : RtPre rt Sr σ1 st1.data := callee_rtPre hRt hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 hrt1.2.2.2.1
   have hrdi : reg st1.data .rdi = tlsIndex := (hm.regs _ _ hrdiS).trans hidx
-  have hspec : Spec (Kraken.Labels.label! "__tls_get_addr@PLT") _ _ :=
-    ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ1
+  have hspec : Spec (Kraken.Labels.label! "__tls_get_addr@PLT") _ _ := tls_plt htls hplt σ1
   refine Eventually.mono (At2.call hA hm hpc hspec ⟨hPc, by rw [hrdi]; exact fun i hi => hk1 _ (htm i hi),
     by rw [hrdi]; exact htnw, hm.df.trans hdf⟩ rfl (σ := []) (res := []) (resM := []) (p := 6) (lim := limT)
     (clim := []) (cp := []) (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨⟨σ2, hpost, hlive, _⟩, hdf2⟩
+  intro st2 ⟨⟨σ2, hpost, hlive, _, hhk2⟩, hdf2⟩
   have hkl : KeepsLive σ1 σ2 := fun b hb => hlive ▸ hb
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>
     (hpost.2.2.2.2.1 a ha).elim .inl fun h => h.elim .inr False.elim
@@ -636,10 +661,48 @@ theorem cN_call (hp : Placed code k)
     fun q hq => by simp [cT] at hq,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ _) hcov (ha.resolve_right fun h => h)),
     hdf2, hbase, h0, halign, σ2, hrt1.post hk1 hpost hng hkl, hfresh.post hpost.2.2.1 hkl,
-    fun _ h => absurd h List.not_mem_nil⟩
+    fun _ h => absurd h List.not_mem_nil, (hhk.trans (Match.holeKept hm hA.wf rfl)).trans hhk2⟩
 
-/-- **`memcpy` of the claim's slices** to `10280(%rsp)`, from `cT` to `cS` with `Sr + 8 ≤ S` bytes of stack, or
-a panic. The claim's own fold (177) is not reached: the slices' capacity is below `2^63`. -/
+omit [Host] in
+/-- **`prove_prepare`'s assertion's test**, `cmpq %rax, %r13; ja` with RAX `1 << len`: a length `x` of at most
+`2^n` words (`n < 64`) is not above it. -/
+theorem q_test {x : BitVec 64} {n : Nat} (hn : n < 64) (hx : x.toNat ≤ 2 ^ n) :
+    (!(CmpOp.apply .ult .W64 x (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n))) &&
+      !(CmpOp.apply .eq .W64 x (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n)))) ≠ true := by
+  have hc : shiftCount .W64 (BitVec.ofNat 64 n) = n :=
+    (show ∀ i : Fin 64, shiftCount .W64 (BitVec.ofNat 64 i.val) = i.val by decide) ⟨n, hn⟩
+  have hs : (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n)).toNat = 2 ^ n := by
+    rw [show BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n) = 1#64 <<< n by
+      simp only [BinOp.apply, low_W64, ext_W64, hc], BitVec.toNat_shiftLeft,
+      show (1#64).toNat = 1 from rfl, Nat.shiftLeft_eq, Nat.one_mul,
+      Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hn)]
+  generalize BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n) = B at hs ⊢
+  rcases Nat.lt_or_eq_of_le (hs ▸ hx) with hlt | heq
+  · have h1 : CmpOp.apply .ult .W64 x B = true := by
+      simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq]
+      exact hlt
+    simp [h1]
+  · have h1 : CmpOp.apply .eq .W64 x B = true := by
+      simp only [CmpOp.apply, low_W64, beq_iff_eq]
+      exact BitVec.eq_of_toNat_eq heq
+    simp [h1]
+
+/-- **The packed witness's length at the start**, R13 − R14, is at most `2^len` words, `len < 64` the first
+claim's point's length (`openRingLoc.liveIn`, `prove_prepare`'s assertion). -/
+theorem q_bound (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) :
+    (reg m0 .r13 - reg m0 .r14).toNat ≤ 2 ^ point.length ∧ point.length < 64 := by
+  have hcl := claimOf_eq h
+  obtain ⟨-, -, -, -, -, -, -, ⟨-, -, ⟨⟨_cap, -, -, h16, -⟩, -⟩, -⟩, -, -, -, -, -, -, ⟨-, -, hl64, hq⟩, -⟩ := h
+  have hw : wordOf m0.dmem (off (BitVec.ofNat 64 (frameWord m0 104)) 16) 8 = point.length := by
+    rw [show BitVec.ofNat 64 (frameWord m0 104) = claimOf m0 from rfl, hcl]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt h16).2
+  rw [hw] at hl64 hq
+  exact ⟨hq, hl64⟩
+
+/-- **`memcpy` of the claim's slices** to `10280(%rsp)`, from `cT` to `cS` with `Sr + 8 ≤ S` bytes of stack. The
+claim's own fold (177) is not reached: the slices' capacity is below `2^63`. Neither panic is reached: the claim's
+point's length equals itself (`assert_failed`, 3866), and the packed witness has at most `2^len` words (`panic_fmt`,
+3872, `q_bound`). -/
 theorem cT_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
@@ -647,19 +710,21 @@ theorem cT_call (hp : Placed code k)
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cT
       (PB rt σ0 sc m0 fun _ => []) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cS (PS rt σ0 sc m0 sHat fun _ => []) g' st') ∨ AtStop st') st := by
+      (fun _ _ => False) cS (PS rt σ0 sc m0 sHat fun _ => []) g' st') ∨ ProverAsm.Statement.AtAllocFailure st') st := by
   have hcl := claimOf_eq h
   have hS8 : 8 ≤ S := by omega
   have hslA : (b.slices, 24 * sHat.length) ∈ openRingLoc.args b point sHat m0 := by simp [RingLoc.args]
   have harg := arg_walk (k := k) h hS8 hslA
   have hfs : (rspOf m0).toNat + 18008 ≤ b.slices.toNat ∨ b.slices.toNat + 24 * sHat.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS8 (List.mem_append_left _ hslA) (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
+  obtain ⟨hq, hl64⟩ := q_bound h
+  obtain ⟨-, hg23, -⟩ := point_ghosts h hA.p.2.1
   obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
-  obtain ⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -⟩ := hA.p
+  obtain ⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -, hhk⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hrsp0, hrsp2⟩ := wT_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -682,11 +747,12 @@ theorem cT_call (hp : Placed code k)
     unfold NoWrap at this
     rwa [hlen] at this
   have hsO : ∀ i < 24 * sHat.length, InRegions (ringOut b point.length m0) (b.slices + BitVec.ofNat 64 i) :=
-    fun i hi => ⟨(b.slices, 1536), by simp [ringOut], inRange_add _ (by rw [hlen] at hi; omega) (by omega)⟩
+    fun i hi => ⟨(b.slices, 1536), by simp [ringOut], inRange_add (by rw [hlen] at hi; omega)⟩
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wT ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' hh => ?_, fun st' hh => ?_, fun st' hh => ?_, fun st1 hh => ?_, trivial⟩
-  · obtain ⟨hm, -, hpc⟩ := hh
-    exact (stop_leaf hp hA rfl hm hrsp0 (by decide) hpc).mono fun _ h => .inr h
+  · -- `assert_failed` (3866): the claim's point's length against itself
+    obtain ⟨-, hc, -⟩ := hh
+    exact absurd hc.1 (by simp [SBool.eval, CmpOp.apply])
   · obtain ⟨-, hc, -⟩ := hh
     have h1 := (ProverAsm.Bus.X64.LayoutTables.eq_test (.var 24) 18446744073709551615 hc.1).mp rfl
     have hc' : (g 24).toNat < 2 ^ 63 := by
@@ -694,8 +760,18 @@ theorem cT_call (hp : Placed code k)
       exact hcap
     rw [show g 24 = BitVec.ofNat 64 18446744073709551615 from h1] at hc'
     exact absurd hc' (by simp)
-  · obtain ⟨hm, -, hpc⟩ := hh
-    exact (stop_leaf hp hA rfl hm hrsp2 (by decide) hpc).mono fun _ h => .inr h
+  · -- `panic_fmt` (3872): the packed witness longer than `2^len` words
+    obtain ⟨-, hc, -⟩ := hh
+    have e13 : g 13 = reg m0 .r13 := hA.fixed.regs .r13
+    have e14 : g 14 = reg m0 .r14 := hA.fixed.regs .r14
+    refine absurd hc.1 ?_
+    show (!(CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (g 13) (g 14))
+        (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (g 23))) &&
+      !(CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 13) (g 14))
+        (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (g 23)))) ≠ true
+    rw [e13, e14, hg23, show BinOp.apply .sub .W64 (reg m0 .r13) (reg m0 .r14) = reg m0 .r13 - reg m0 .r14 by
+      simp only [BinOp.apply, low_W64, ext_W64]]
+    exact q_test hl64 hq
   obtain ⟨hm, -, hpc⟩ := hh
   have hrsp : rspOf st1.data = fragBase m0 := by
     have := hm.regs _ _ hrspS
@@ -753,7 +829,9 @@ theorem cT_call (hp : Placed code k)
       (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
     fun q hq => by simp [cS] at hq, fun a ha => ?_,
-    ⟨hdf2, hbase, h0, halign, σ1, hrt2, hfresh.post hrt2.2.1 fun _ h => h, fun _ h => absurd h List.not_mem_nil⟩,
+    ⟨hdf2, hbase, h0, halign, σ1, hrt2, hfresh.post hrt2.2.1 fun _ h => h, fun _ h => absurd h List.not_mem_nil,
+      (hhk.trans (Match.holeKept hm hA.wf rfl)).trans
+        (holeKept_memcpy (by have := hPm.2.1; rwa [hrdi, hrdx] at this) hPc.1 hsoS)⟩,
     fun i hi => ?_⟩
   · obtain ⟨x1, x2⟩ := (inRange_iff (by rw [hdN]; omega)).mp ha
     rw [hdN] at x1 x2
@@ -787,7 +865,7 @@ theorem cS_call (hp : Placed code k)
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
-  obtain ⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -⟩, hcp⟩ := hA.p
+  obtain ⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -, hhk⟩, hcp⟩ := hA.p
   obtain ⟨hokJ, hcovJ, hwrJ, hok, hcov, hwr, hrspS, hrdiS⟩ := wS_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wS ⟨trivial, rfl, trivial⟩
@@ -805,7 +883,8 @@ theorem cS_call (hp : Placed code k)
       (fresh2_none (by decide)) (fun q hq => by simp [cJ, cQ, cS] at hq) (fun q hq => by simp [cJ, cQ, cS] at hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcovJ h)) (fun h => h.elim))
       ⟨⟨⟨hm.df.trans hdf, hbase.congr fun j h26 h27 => ?_, h0, halign, σ1, hrt',
-        hfresh.post hrt'.2.1 fun _ h => h, fun x hx => by simp [copyB, hn] at hx⟩,
+        hfresh.post hrt'.2.1 fun _ h => h, fun x hx => by simp [copyB, hn] at hx,
+        hhk.trans (Match.holeKept hm hA.wf rfl)⟩,
         slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwrJ hcp⟩,
         .inl ⟨hn, rfl⟩⟩⟩)
     have he : (j == 27) = false := by simp [h27]
@@ -831,14 +910,14 @@ theorem cS_call (hp : Placed code k)
     rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdiS, sz24_eval hg23, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt h24n]
   have hcp1 := slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 27)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => .inl ⟨_, h⟩
   intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
   have hpost := hal.1
   have hkl : KeepsLive σ1 σ2 := fun b' hb' => by
-    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>
@@ -848,7 +927,8 @@ theorem cS_call (hp : Placed code k)
       (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cP, cS] at hq,
     fun q hq => by simp [cP, cS] at hq, fun a ha => ?_,
-    ⟨⟨⟨hdf2, hbase.congr fun j h26 h27 => ?_, h0, halign, σ2, hrt2, hfresh.post hpost.2.2.1 hkl, ?_⟩, ?_⟩,
+    ⟨⟨⟨hdf2, hbase.congr fun j h26 h27 => ?_, h0, halign, σ2, hrt2, hfresh.post hpost.2.2.1 hkl, ?_,
+      (hhk.trans (Match.holeKept hm hA.wf rfl)).trans hal.2.2⟩, ?_⟩,
       hnpos, ?_⟩⟩
   · have hl := ha.resolve_right fun h => h
     exact .inl (covered_all (gC_gok [] [(.rax, 27)] [] (cS.envAt k g st.data) st2.data) hcov hl)
@@ -863,7 +943,7 @@ theorem cS_call (hp : Placed code k)
     · rename_i hne
       rw [List.mem_singleton] at hx
       subst hx
-      rcases hal.2 with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
+      rcases hal.2.1 with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
       · exact absurd (.inl h0') hne
       · rw [hrdi] at hH hl
         exact freshF_of_handed hRt.2.2.1 hk1 hrt1.2.2.2.1 hH (hl ▸ List.mem_cons_self)
@@ -872,10 +952,10 @@ theorem cS_call (hp : Placed code k)
     refine (frame_rtPost hF hstk hS8 hSr hrt1.2.2.2.1 hrsp hk1 (fun _ h => h.elim) hpost ?_).trans (hcp1 i hi)
     have hi' : i < 1536 := by rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen] at hi; exact hi
     exact hF.inFrag_slot (o := 10280) (n := 1536) (by omega)
-      (inRange_add _ hi' (by decide))
+      (inRange_add hi')
   · intro hne
     show MallocAligned (24 * point.length) (reg st2.data .rax) ∧ Apart (g 26) 1560 (reg st2.data .rax) _
-    rcases hal.2 with ⟨h0', -⟩ | ⟨-, hH, hal', -⟩
+    rcases hal.2.1 with ⟨h0', -⟩ | ⟨-, hH, hal', -⟩
     · exact absurd h0' hne
     · rw [hrdi] at hal' hH
       refine ⟨hal', Fragment.apart_of_disjoint (by decide) (by omega) hfresh.2.2.2.1 hH.2.1 fun p h1 h2 => ?_⟩
@@ -898,7 +978,7 @@ theorem cP_call (hp : Placed code k)
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
       (PP rt σ0 sc m0 sHat point.length) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cQ (PJ rt σ0 sc m0 sHat point) g' st') ∨ AtStop st') st := by
+      (fun _ _ => False) cQ (PJ rt σ0 sc m0 sHat point) g' st') ∨ ProverAsm.Statement.AtAllocFailure st') st := by
   have hS8 : 8 ≤ S := by omega
   have harg := arg_walk (k := k) h hS8 (a := b.point) (xs := point) (by simp [RingLoc.args])
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.1.2.1
@@ -907,13 +987,13 @@ theorem cP_call (hp : Placed code k)
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   have hstk : StackOk m0 S := hRt.1
-  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hnpos, hcpy⟩ := hA.p
+  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs, hhk⟩, hcp⟩, hnpos, hcpy⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hrsp0⟩ := wP_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wP ⟨trivial, rfl, trivial⟩
     ⟨fun st' hh => ?_, fun st1 hh => ?_, trivial⟩
   · obtain ⟨hm, -, hpc⟩ := hh
-    exact (stop_leaf hp hA rfl hm hrsp0 (by decide) hpc).mono fun _ h => .inr h
+    exact (alloc_leaf hp hA rfl hm hrsp0 (by decide) hpc).mono fun _ h => .inr h
   obtain ⟨hm, hc, hpc⟩ := hh
   have h27 : g 27 ≠ 0 := fun h0 =>
     absurd ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 27) hc.1).mpr h0) (by decide)
@@ -924,7 +1004,7 @@ theorem cP_call (hp : Placed code k)
   have hcO : ∀ p, InRange (g 27) (24 * point.length) p → ¬ InRegions (ringOut b point.length m0) p :=
     fun p hp' => fresh_not_out hoff hfc hp'
   have hpO : ∀ i < 24 * point.length, InRegions (ringOut b point.length m0) (b.point + BitVec.ofNat 64 i) :=
-    fun i hi => ⟨(b.point, 24 * point.length), by simp [ringOut], inRange_add _ hi (by omega)⟩
+    fun i hi => ⟨(b.point, 24 * point.length), by simp [ringOut], inRange_add hi⟩
   have hrsp : rspOf st1.data = fragBase m0 := by
     have := hm.regs _ _ hrspS
     simp only [Sym.eval] at this
@@ -987,14 +1067,16 @@ theorem cP_call (hp : Placed code k)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cQ, cS] at hq,
     fun q hq => by simp [cQ, cS] at hq, fun a ha => ?_,
     ⟨⟨hdf2, hbase, h0, halign, σ1, hrt2, hfresh.post hrt2.2.1 fun _ h => h,
-      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h⟩, fun i hi => ?_⟩,
+      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h,
+      (hhk.trans (Match.holeKept hm hA.wf rfl)).trans
+        (holeKept_memcpy (by have := hPm.2.1; rwa [hrdi, hrdx] at this) hPc.1 hsoS)⟩, fun i hi => ?_⟩,
     .inr ⟨fun hn => hn0 (by simp [hn]), h27, halc, hapc, hfc.2.2.2.1, fun i hi => (hsc _ (hfc.callee_off
       hrt1.2.1 hRt hSr hrsp (by rwa [ProverAsm.Bus.X64.LayoutTables.esBytes_length] at hi)).2).trans
       (hbytes i hi)⟩⟩
   · have hl := ha.resolve_right fun h => h
     exact .inl (covered_all (gC_gok [] [] [] (cP.envAt k g st.data) st2.data) hcov hl)
   · exact slot_call hF hstk hSr hrsp (by rw [hlenB]; decide) (fun i hi hx => hcO _ hx (inFrag_out
-      (hF.inFrag_slot (o := 10280) (n := 1536) (by omega) (inRange_add _ (hlenB ▸ hi) (by decide))))) hsoS
+      (hF.inFrag_slot (o := 10280) (n := 1536) (by omega) (inRange_add (hlenB ▸ hi))))) hsoS
       (slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp) i hi
 
 /-- **From the point's copy to the slices' second copy** (`cQ` to `cJ`), writing nothing. -/
@@ -1007,7 +1089,7 @@ theorem cQ_step (hp : Placed code k)
       (fun _ _ => False) cJ (PJ rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
-  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩ := hA.p
+  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs, hhk⟩, hcp⟩, hcase⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wQ_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wQ ⟨trivial, trivial⟩ ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
@@ -1018,7 +1100,8 @@ theorem cQ_step (hp : Placed code k)
     (fun q hq => by simp [cJ, cQ, cS] at hq) (fun q hq => by simp [cJ, cQ, cS] at hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) (fun h => h.elim))
     ⟨⟨⟨hm.df.trans hdf, hbase, h0, halign, σ1, hrt', hfresh.post hrt'.2.1 fun _ h => h,
-      fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h⟩, fun i hi => (hsame _).trans (hcp i hi)⟩,
+      fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h,
+      hhk.trans (Match.holeKept hm hA.wf rfl)⟩, fun i hi => (hsame _).trans (hcp i hi)⟩,
       CopyAt.frame hcase fun _ _ _ i _ => hsame _⟩⟩
 
 /-- **`memcpy` of the slices' copy** from `10280(%rsp)` to `5248(%rsp)`, from `cJ` to `cK` with `Sr + 8 ≤ S` bytes
@@ -1037,7 +1120,7 @@ theorem cJ_call (hp : Placed code k)
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
-  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩ := hA.p
+  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs, hhk⟩, hcp⟩, hcase⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS⟩ := wJ_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -1106,7 +1189,9 @@ theorem cJ_call (hp : Placed code k)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cK, cQ, cS] at hq,
     fun q hq => by simp [cK, cQ, cS] at hq, fun a ha => ?_,
     ⟨⟨⟨hdf2, hbase, h0, halign, σ1, hrt2, hfresh.post hrt2.2.1 fun _ h => h,
-      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h⟩,
+      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h,
+      (hhk.trans (Match.holeKept hm hA.wf rfl)).trans
+        (holeKept_memcpy (by have := hPm.2.1; rwa [hrdi, hrdx] at this) hPc.1 hsoS)⟩,
       slot_call hF hstk hSr hrsp (by rw [hlenB]; decide) (fun i hi hx => by
         rw [hlenB] at hi
         rw [inRange_iff (by rw [hdN]; omega), hdN, toNat_add_ofNat _ _ (by rw [hsN]; omega), hsN] at hx
@@ -1139,7 +1224,7 @@ theorem cK_call (hp : Placed code k)
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
-  obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩, hk5⟩ := hA.p
+  obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs, hhk⟩, hcp⟩, hcase⟩, hk5⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS⟩ := wK_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -1244,9 +1329,11 @@ theorem cK_call (hp : Placed code k)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cB, cQ, cS] at hq,
     fun q hq => by simp [cB, cQ, cS] at hq, fun a ha => ?_,
     ⟨⟨⟨hdf2, hbase, h0, halign, σ1, hrt2, hfresh.post hrt2.2.1 fun _ h => h,
-      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h⟩,
+      fun x hx => (hxs x hx).post hrt2.2.1 fun _ h => h,
+      (hhk.trans (Match.holeKept hm hA.wf rfl)).trans
+        (holeKept_memcpy (by have := hPm.2.1; rwa [hrdi, hrdx] at this) hPc.1 hsoS)⟩,
       slot_call hF hstk hSr hrsp (by rw [hlenB]; decide) (fun i hi hx => (hS5 _ (hdst _ hx)).2.2
-        (hF.inFrag_slot (o := 10280) (n := 1536) (by omega) (inRange_add _ (hlenB ▸ hi) (by decide)))) hsoS
+        (hF.inFrag_slot (o := 10280) (n := 1536) (by omega) (inRange_add (hlenB ▸ hi)))) hsoS
         (slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp)⟩,
       copyAt_call hoff hRt hSr hA rfl hbase hxs hrt1.2.1 hrsp
         (copyAt_walk hoff hA rfl hbase hxs hcase hm hwr (by decide)) (W := InRange (g 26 + BitVec.ofNat 64 24) 1536)
@@ -1304,7 +1391,7 @@ theorem cB_step (hp : Placed code k)
       (fun _ _ => False) cE (PC rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
-  obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hA.p
+  obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs, hhk⟩, hcp⟩, hcase⟩, hst⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wB_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -1316,7 +1403,8 @@ theorem cB_step (hp : Placed code k)
     (fresh2_none (by decide)) (fun q hq => by simp [cE, dC] at hq) (alignS_ok h16 hF.1 hF.2.1 h17)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) (fun h => h.elim))
     ⟨⟨⟨⟨hm.df.trans hdf, hbase, h0, halign, σ1, hrt', hfresh.post hrt'.2.1 fun _ h => h,
-      fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h⟩,
+      fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h,
+      hhk.trans (Match.holeKept hm hA.wf rfl)⟩,
       slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp⟩,
       copyAt_walk hoff hA rfl hbase hxs hcase hm hwr (by decide)⟩, fun i hi => ?_⟩⟩
   have hi' : i < 1536 := hlenB ▸ hi
@@ -1324,7 +1412,7 @@ theorem cB_step (hp : Placed code k)
   have hf := inFrag_of_inLim (region0 hA (size := 18008) rfl st.data) hF.noWrap (by decide) hl
   refine fresh_not_out hoff hfresh (show InRange (g 26) 1560 _ from ?_) (inFrag_out hf)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact inRange_add _ (by omega) (by omega)
+  exact inRange_add (by omega)
 
 end
 
