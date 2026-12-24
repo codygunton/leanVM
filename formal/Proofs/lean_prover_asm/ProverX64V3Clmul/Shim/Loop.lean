@@ -137,6 +137,7 @@ theorem LF.mono {st : Bool} {todo todo' : List HeapBlock} {g g' : Nat → BitVec
   lt := h.lt
   status := by rw [hg 29 (by omega)]; exact h.status
   bytes bs hbs := let ⟨hl, hb'⟩ := h.bytes bs hbs; ⟨hl, hb bs hl hb'⟩
+  rel := h.rel
 
 /-- A substitution of the loop's ghosts keeps the others. -/
 theorem gOf_out [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ 40 ≤ q.1 && q.1 < 47))

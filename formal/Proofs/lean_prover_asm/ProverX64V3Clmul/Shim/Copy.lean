@@ -266,7 +266,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have h := to_entry H.he (L := L1) (st := false) rfl hA (by simpa [vecBlock] using hrt) hp.agree
       hp.df hm hpc (σ := []) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (by rw [gOf_nil]; exact hgw) (by simpa using hst)
-      (fun bs' h ↦ by rw [hW] at h; cases h; exact ⟨hle, hbuf⟩)
+      (fun bs' h ↦ by rw [hW] at h; cases h; exact ⟨hle, hbuf⟩) hp.rel
     rw [gOf_nil] at h
     exact entry1 H.he H.hr H.hp H.hfree H.hdrop h
   · -- The proof's buffer's `free`.
@@ -294,7 +294,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
         hgw.lt, hst, fun bs' h ↦ by
           rw [hW] at h
           cases h
-          exact ⟨hle, hb bs hle hbuf⟩⟩
+          exact ⟨hle, hb bs hle hbuf⟩, hp.rel⟩
 
 /-- **Past `cpu::prove`, to the entry's end.** -/
 theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}

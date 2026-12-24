@@ -444,6 +444,13 @@ name = "ProverAsmCommitOodX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Ood.+"]
 
+# `cpu::prove_execution`'s own body (B2.7): the glue between its fragments and `ProveExecutionSpec`'s assembly,
+# through the symbolic executor's cuts (`ProverAsm/Prove/Exec/`).
+[[lean_lib]]
+name = "ProverAsmProveExec"
+roots = []
+globs = ["ProverAsm.Prove.Exec.+"]
+
 # `layout_of` and the `mu` check inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Frag*`), the fragment
 # of `Contract.Layout.LayoutOfFragSpec`, through the symbolic executor's cuts.
 [[lean_lib]]

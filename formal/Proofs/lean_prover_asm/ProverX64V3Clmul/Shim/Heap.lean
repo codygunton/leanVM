@@ -130,7 +130,7 @@ theorem PF.toL2' (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
   rw [List.nil_append] at hrt
   exact ProverX64V3Clmul.Shim.entry2 H.he H.hr H.hp H.hfree H.hdrop
     (to_entry H.he hrs hA hrt hp.agree hp.df hm hpc hok hlim hcv hgw (by simpa using hst)
-      fun bs h ↦ by rw [hb] at h; cases h)
+      (fun bs h ↦ by rw [hb] at h; cases h) hp.rel)
 
 /-- **To the second drop loop**: a leaf at its entry, the result's blocks given back, the writes'
 `length` and `fault_pc` the output's, a status. -/

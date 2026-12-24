@@ -20,7 +20,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -188,12 +189,34 @@ theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize 
   rw [addr_add]
   exact held_frame he (by omega)
 
-/-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuProveSpec`), to `afterProve`
-with `PF` in the memory the call leaves (or an allocation failure), then the entry's end. -/
-theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
+/-- **`cpu::prove`'s call from the entry**: its contract (`CpuProveSpec`, worker `0`'s thread-local
+block `tb`, the scratches at offset `off`), the plan of `start`'s program well formed (`PW`), and,
+at the call (RSP the frame's base, the entry's data memory kept, the runtime at `σ`), the
+environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes they
+read none of the runtime's, off the call's stack and the result slot at `48(%rsp)`: `EnvApart`) and the process's
+environment as the executor takes it (`NP`). The last four are the entry's statics'
+(decision 13 (a)), named here for the end theorem to discharge. -/
+def CpuCall (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) :
+    Prop :=
+  ∃ (cell tb : BitVec 64) (off : Nat) (PW : ProverAsm.Model.Execute.Plan → Prop)
+    (NP : RtState → DataMem → Prop),
+    CpuProveSpec PR C c.rt c.S cell tb off PW NP x ∧
+    (∀ r, RunOk PR c x r → PW (ProverAsm.Contract.Prove.planOf r.program)) ∧
+    ∀ σ (d : MachineData), RtNow c σ d.dmem → rspOf d = c.base → Kept c.m0.dmem d.dmem →
+      ∃ T pool wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.off = off ∧ ProverAsm.Contract.Prove.ProveFrame c.S d ∧
+        (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc d ∨
+          ProverAsm.Contract.Prove.ProveStateUninit c.S σ T pool wp tb sc d) ∧
+        ProverAsm.Contract.Prove.EnvApart c.S [(c.base + BitVec.ofNat 64 48, 296)] σ T pool wp cell tb sc d
+          d.dmem ∧ NP σ d.dmem
+
+/-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuCall`), to `afterProve`
+with `PF` in the memory the call leaves (or an allocation failure), then the entry's end, for the
+callees with `execute_with` the run `cpu::prove` made (`FinalX`). -/
+theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuCall PR C c x)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (FinalX C c x) s := by
+  obtain ⟨cell, tb, off, PW, NP, hcpu, hpw, henv⟩ := hcpu
   have he := H.he
   have hr := H.hr
   have hp := hA.p
@@ -233,7 +256,9 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       omega
   have hlive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simp [hb])).1
   have hwlt : r.wlen < 2 ^ 63 := by have := hr.wcap; omega
-  have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
+  obtain ⟨T, pool, wp, sc, hoff, hframe, hstate, hapart, hnp⟩ := henv σ s1.data hn1 hrsp1 hk1
+  have hpre : CpuProvePre PR c.rt c.S σ T pool wp cell tb sc PW NP x r.program r.bl x.rho
+      s1.data := by
     have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
         ¬ scratchRet s1.data c.S (b.1 + BitVec.ofNat 64 i) := fun b hb i hi h ↦ by
       -- The run's blocks are fresh, the call's stack is not.
@@ -246,7 +271,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       rw [hj'] at hf
       obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
       exact Ctx.not_fresh h1 h2 hf
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, hframe, hstate, by rw [hrdi]; exact hapart, hpw r hr, hnp, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦ hfresh b (List.mem_append_left _ hb)⟩, ?_,
       fun j hj ↦ ?_, ?_, ?_, ?_⟩
@@ -293,13 +318,16 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     unfold scratch at h
     rwa [hrsp1] at h
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho)
-    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho) (hcpu σ r.program r.bl x.rho) hpre rfl
+    (Pc := CpuProvePre PR c.rt c.S σ T pool wp cell tb sc PW NP x r.program r.bl x.rho)
+    (Qc := CpuProvePostM C c.rt c.S σ T x r.program x.rho)
+    (hcpu σ T pool wp sc r.program r.bl x.rho hoff) hpre rfl
     (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
     (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
-    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
+    (P' := fun g' d ↦ ∃ run dp rb,
+      PF (ProverAsm.Contract.Prove.withRun C run) c x r dp rb rb 0 0 g' d)
+    (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, -, hkl, run, hrel, bl, hres, hO⟩ := hq
     rw [hrdi] at hrp hres
     -- The slot's bytes are the frame's.
     have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
@@ -329,11 +357,11 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       fun _ hq ↦ (List.not_mem_nil hq).elim,
       fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
         (h.elim id False.elim)),
-      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
+      run, s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
       hp.gw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hp.gw.len)
         ((hg' _ 67 (by omega)).trans hp.gw.fpc) hp.gw.lt,
       fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hp.rate, hp.buf, (hg' _ 22 (by omega)).trans hp.outp,
-      resultAt_congr (fun k hk ↦ ?_) hres⟩
+      resultAt_congr (fun k hk ↦ ?_) hres, fun hR ↦ ⟨T, hrel ⟨hR.1, hR.2.1⟩⟩⟩
     · have := he.rsp
       have hbt := Ctx.base_toNat he
       have hnw : (c.base + BitVec.ofNat 64 48).toNat = c.base.toNat + 48 :=
@@ -356,9 +384,9 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
         Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
       rfl
   · rcases h with h | h
-    · obtain ⟨dp, rb, hp2⟩ := h.p
-      exact post_final H { h with p := hp2 }
-    · exact .done _ (.inr h)
+    · obtain ⟨run, dp, rb, hp2⟩ := h.p
+      exact (post_final H { h with p := hp2 }).mono fun _ h ↦ ⟨fun _ _ _ ↦ run, h⟩
+    · exact .done _ (FinalX.of (.inr h))
 
 end
 
