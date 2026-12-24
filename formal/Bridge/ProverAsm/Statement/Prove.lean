@@ -160,18 +160,15 @@ def RuntimeOk [Host] (S Sw : Nat) (m : MachineData) (own : BitVec 64 → Prop) :
     ProverAsm.Runtime.RuntimeContracts rt S Sw tb cell off ∧ ProverAsm.Runtime.RtPre rt S σ m ∧
       own = σ.own
 
-/-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
-allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a
-`Vec` reaches. -/
-def allocFailureEntries : List Label := [
-    "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
-    "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
-    "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom",
-    "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"]
-
-/-- The machine is at an allocation failure's entry. -/
-def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
-  ∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l
+/-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
+satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
+entry (`AtAllocFailure`). Every other stop (a panic, an abort) is excluded: the proof refutes it
+(decision 14(c)). -/
+def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, entry⟩
 
 /-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
 satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
