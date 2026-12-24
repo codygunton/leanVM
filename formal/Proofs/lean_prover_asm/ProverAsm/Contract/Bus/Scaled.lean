@@ -55,7 +55,8 @@ def OutBytes (out cp pp : BitVec 64) (n k : Nat) (p : BitVec 64) : Prop :=
   InRange out 72 p ∨ InRange cp (24 * n) p ∨ InRange pp (40 * k) p
 
 /-- `scaled`'s entry state: the runtime at `σ`, with `S` bytes of stack for `malloc` below the function's own frame,
-the direction flag clear; the form `f` at RSI and `w` at RDX, their bytes in `R`; the 72-byte result slot at RDI
+the direction flag clear; the form `f` at RSI and `w` at RDX, their bytes in `R`, neither wrapping around; the 72-byte
+result slot at RDI
 mapped; the read-only data at its labels (`TablesAt`); the slot and the tables apart from each other, from the stack,
 from the runtime's memory and from its GOT slots (`Regions`); `R` none of the runtime's, off the stack and apart from
 the result slot. -/
@@ -64,6 +65,7 @@ def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R : BitVe
   let out := reg m .rdi
   RtPre rt (S + frameSize) σ m ∧ m.df = false ∧
     f.At R m.dmem (reg m .rsi) ∧ F192At R m.dmem (reg m .rdx) w ∧
+    NoWrap (reg m .rsi) 72 ∧ NoWrap (reg m .rdx) 24 ∧
     Mapped m.dmem out 72 ∧ TablesAt m (S + frameSize) scaledTables ∧
     Regions σ m (S + frameSize) ((out, 72) :: tableRegions scaledTables) ∧
     ∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m (S + frameSize) p ∧ ¬ InRange out 72 p
