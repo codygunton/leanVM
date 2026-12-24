@@ -36,32 +36,12 @@ set_option Elab.async false
 def h557 : Cut2 := mk 557 [(.rbx, .var 33), (.r15, .var 34)] (namesW ++ witW) (ret := 561)
 def h561 : Cut2 := mk 561 [] (namesW ++ witW) (ret := 564)
 def h564 : Cut2 := mk 564 [] namesW
-def copyW : List Write :=
-  [slotW 832 (.var 44), slotW 840 (.var 45), slotW 848 (.var 46), slotW 856 (.var 47),
-    slotW 864 (.var 48), slotW 872 (.var 49), slotW 400 (.var 52), slotW 408 (.var 53),
-    slotW 416 (.var 54), slotW 208 (.var 101), slotW 216 (.var 102), slotW 224 (.var 103),
-    slotW 232 (.var 104), slotW 64 (.var 105), slotW 72 (.var 106)]
-def alignB : List (Sym × Nat) := [alignFactAt 0 24 16, alignFactAt 0 72 16, alignFactAt 0 408 16]
-def h649 : Cut2 :=
-  mk 649 [(.rbx, .var 33), (.r15, .var 34), (.r14, .var 100)] (namesW ++ opsW ++ mapW ++ witW)
-    (bounds := alignB) (ret := 669)
-def h669 : Cut2 :=
-  mk 669 [(.rbx, .var 33), (.r15, .var 34), (.r12, .var 35), (.r14, .var 100)]
-    (opsW ++ mapW ++ witW ++ copyW) (bounds := alignB) (ret := 694)
-def h694 : Cut2 :=
-  mk 694 [] [slotW 16 (.var 52), slotW 24 (.var 53), slotW 32 (.var 54), slotW 208 (.var 101),
-    slotW 216 (.var 102), slotW 224 (.var 103), slotW 232 (.var 104), slotW 64 (.var 105),
-    slotW 72 (.var 106)] (bounds := alignB) (ret := 743)
-def h743 : Cut2 := mk 743 [] [⟨1, 0, 8, .lit 18446744073709551615⟩, ⟨1, 8, 4, .lit 2⟩]
 def cutsH : List Nat := [193, 543, 557, 561, 564, 645, 649, 669, 694, 743]
 sym_walk wTail := run code jt cutsH tail.i tail.S
 sym_walk wH557 := run code jt cutsH h557.i h557.S
 sym_walk wH561 := run code jt cutsH h561.i h561.S
 sym_walk wH564 := run code jt cutsH h564.i h564.S
 sym_walk wH649 := run code jt cutsH h649.i h649.S
-sym_walk wH669 := run code jt cutsH h669.i h669.S
-sym_walk wH694 := run code jt cutsH h694.i h694.S
-sym_walk wH743 := run code jt cutsH h743.i h743.S
 
 
 /-! ## The model past the checks -/
@@ -806,8 +786,8 @@ theorem h649_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.
     · rw [hsg j hj]
       exact hpi j hj
 
-/-- **Phase H**, given the end from `h669` (`Program::new` and the return). -/
-theorem tailWalk (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
+/-- **Phase H**, given the end from `h669` (`Program::new` and the return, `tailWalk`). -/
+theorem tailWalk_of (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
     (hD : (rspOf c.m0).toNat % 16 = 8) (hN : Ends c h669 (P669 c)) : TailWalk c :=
   fun _ ↦ tail_final h hp C hD (h649_final h hp C.free hD hN)
 
@@ -815,6 +795,6 @@ end
 
 end
 
-#guard_axioms tailWalk
+#guard_axioms tailWalk_of
 
 end ProverX64V3Clmul.Shim.Start

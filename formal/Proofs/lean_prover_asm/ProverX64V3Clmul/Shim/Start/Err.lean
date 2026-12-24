@@ -344,17 +344,18 @@ theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C :
   exact ⟨o, sv, hlead, h29, hlt, by rw [hHB]; exact hb1, hok1⟩
 
 /-- **The witness's drop's precondition** at a call leaf of a cut `A` past phase A (writing `lim`,
-none of the witness's 24 bytes at `240(%rsp)`), RDI the witness, its blocks `wbl` the last of
+none of the witness's 24 bytes at frame offset `o`), RDI the witness, its blocks `wbl` the last of
 `start`'s blocks, the ones its drop frees, covering what it reads: the contract's precondition and
 its `Gives`. -/
-theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem witDropAt_pc (h : SHyp c) {wa : BitVec 64} {o : Nat} (hwa : wa = c.base + BitVec.ofNat 64 o)
+    (ho : 8 ≤ o) (ho' : o + 24 ≤ fsz + 8) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
     (hA : AtS c A P g s) {todo wbl : List HeapBlock} (hG : ∀ b ∈ wbl, b ∈ todo) (hndG : wbl.Nodup)
-    (hwok : WitnessVecOk s.data.dmem c.witA) (hwfree : wbl.map (·.1) = witnessVecFree s.data.dmem c.witA)
-    (hwreads : ∀ r ∈ witnessVecReads s.data.dmem c.witA, ∃ b ∈ wbl, Drop.Within r.1 r.2 b.1 b.2)
+    (hwok : WitnessVecOk s.data.dmem wa) (hwfree : wbl.map (·.1) = witnessVecFree s.data.dmem wa)
+    (hwreads : ∀ r ∈ witnessVecReads s.data.dmem wa, ∃ b ∈ wbl, Drop.Within r.1 r.2 b.1 b.2)
     {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true)
-    (hwit : ∀ i, 248 ≤ i → i < 272 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
-    (hrdi : reg s1.data .rdi = c.witA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
+    (hwit : ∀ i, o ≤ i → i < o + 24 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
+    (hrdi : reg s1.data .rdi = wa) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
     (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
     (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : Kept c.m0.dmem s1.data.dmem)
     (hrsp : rspOf s1.data = c.base)
@@ -367,20 +368,19 @@ theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
   have := h.rsp
   have hbt := SC.base_toNat h
   have hfsz : fsz = 976 := rfl
-  have hwitIn : ∀ {x : BitVec 64}, InRange c.witA 24 x → ∃ j < 24, x = c.base + BitVec.ofNat 64 (248 + j) :=
+  subst hwa
+  have hwitIn : ∀ {x : BitVec 64}, InRange (c.base + BitVec.ofNat 64 o) 24 x →
+      ∃ j < 24, x = c.base + BitVec.ofNat 64 (o + j) :=
     fun hin ↦ by
-      obtain ⟨j, hj, rfl⟩ := inRange_exists (show NoWrap c.witA 24 by
-        show NoWrap (c.base + BitVec.ofNat 64 248) 24
+      obtain ⟨j, hj, rfl⟩ := inRange_exists (show NoWrap (c.base + BitVec.ofNat 64 o) 24 by
         unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega) hin
       exact ⟨j, hj, ProverAsm.Model.End.Repr.addr_add _ _ _⟩
   have hfresh : ∀ b ∈ wbl, ∀ i < b.2, c.rc.Fresh (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
     (ht.2 b (hG b hb)).2.1 i hi
-  have hag24 : AgreeAt s.data.dmem s1.data.dmem c.witA 24 := fun i hi ↦ by
-    show s1.data.dmem.get? (c.base + BitVec.ofNat 64 248 + BitVec.ofNat 64 i) =
-      s.data.dmem.get? (c.base + BitVec.ofNat 64 248 + BitVec.ofNat 64 i)
+  have hag24 : AgreeAt s.data.dmem s1.data.dmem (c.base + BitVec.ofNat 64 o) 24 := fun i hi ↦ by
     rw [ProverAsm.Model.End.Repr.addr_add]
-    exact hsame _ (hwit (248 + i) (by omega) (by omega))
-  have hagR : ∀ r ∈ witnessVecReads s.data.dmem c.witA, AgreeAt s.data.dmem s1.data.dmem r.1 r.2 := by
+    exact hsame _ (hwit (o + i) (by omega) (by omega))
+  have hagR : ∀ r ∈ witnessVecReads s.data.dmem (c.base + BitVec.ofNat 64 o), AgreeAt s.data.dmem s1.data.dmem r.1 r.2 := by
     intro r hr i hi
     obtain ⟨b, hb, hw⟩ := hwreads r hr
     have hlb := (ht.2 b (hG b hb)).1
@@ -400,19 +400,40 @@ theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
     fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
     fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
-  · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨248, 24, by
-      simp only [List.mem_singleton] at hq; rw [hq]; rfl, by omega, by omega, by omega⟩
+  · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨o, 24, by
+      simp only [List.mem_singleton] at hq; rw [hq], by omega, by omega, by omega⟩
   · intro q hq
     simp only [List.mem_singleton] at hq
     subst hq
-    exact gotApart_frame h (o := 248) (by omega) (by omega)
+    exact gotApart_frame h (o := o) (by omega) (by omega)
   · intro b hb i hi
     have hf := hfresh b hb i hi
     refine ⟨fun q hq hin ↦ ?_, fun hs ↦ scratchRet_not_fresh h hrsp hs hf⟩
     simp only [List.mem_singleton] at hq
     subst hq
     obtain ⟨j, hj, he⟩ := hwitIn hin
-    exact (held_frame h (show 248 + j < fsz + 8 by omega)).not_fresh (he ▸ hf)
+    exact (held_frame h (show o + j < fsz + 8 by omega)).not_fresh (he ▸ hf)
+
+/-- `witDropAt_pc` for the witness at `240(%rsp)` (`SC.witA`). -/
+theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : AtS c A P g s) {todo wbl : List HeapBlock} (hG : ∀ b ∈ wbl, b ∈ todo) (hndG : wbl.Nodup)
+    (hwok : WitnessVecOk s.data.dmem c.witA) (hwfree : wbl.map (·.1) = witnessVecFree s.data.dmem c.witA)
+    (hwreads : ∀ r ∈ witnessVecReads s.data.dmem c.witA, ∃ b ∈ wbl, Drop.Within r.1 r.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true)
+    (hwit : ∀ i, 248 ≤ i → i < 272 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
+    (hrdi : reg s1.data .rdi = c.witA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
+    (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : Kept c.m0.dmem s1.data.dmem)
+    (hrsp : rspOf s1.data = c.base)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
+    (WitnessVecOk s1.data.dmem (reg s1.data .rdi) ∧
+      DropGlue.GluePre c.rt c.S σ [(reg s1.data .rdi, 24)] (witnessVecFree s1.data.dmem (reg s1.data .rdi))
+        (witnessVecReads s1.data.dmem (reg s1.data .rdi)) wbl s1.data) ∧
+    ∀ m', DropGlue.GluePost c.rt c.S σ wbl s1.data m' ∧ HoleKept s1.data m' →
+      m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' wbl s1.data m' :=
+  witDropAt_pc h (o := 248) rfl (by decide) (by decide) hrs hA hG hndG hwok hwfree hwreads hlim hwit
+    hrdi σ hn ht hpre hdf hk hrsp hsame
 
 /-- **`errWit`**: the witness dropped (`WitnessVecDropSpec`), then `errMap`. -/
 theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :

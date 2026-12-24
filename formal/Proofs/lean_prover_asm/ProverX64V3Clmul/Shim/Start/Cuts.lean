@@ -225,6 +225,59 @@ def retS : Cut2 := mk 199 [(.r15, .var 29)] []
 names' `Vec`'s capacity and buffer; `free` returns to directive `199`. -/
 def errNames : Cut2 := mk 193 [(.r15, .var 29)] [slotW 96 (.var 30), slotW 104 (.var 31)] (ret := 199)
 
+
+/-! ## Phase H past the checks: `Program::new` and the return -/
+
+/-- The copies before `Program::new`: the hint map's words at `832(%rsp)` (ghosts `44` to `49`),
+the witness's `Vec` at `400(%rsp)` (ghosts `52` to `54`), the public input's six words at
+`208(%rsp)` and `64(%rsp)` (ghosts `101` to `106`). -/
+def copyW : List Write :=
+  [slotW 832 (.var 44), slotW 840 (.var 45), slotW 848 (.var 46), slotW 856 (.var 47),
+    slotW 864 (.var 48), slotW 872 (.var 49), slotW 400 (.var 52), slotW 408 (.var 53),
+    slotW 416 (.var 54), slotW 208 (.var 101), slotW 216 (.var 102), slotW 224 (.var 103),
+    slotW 232 (.var 104), slotW 64 (.var 105), slotW 72 (.var 106)]
+/-- The `16`-aligned frame words the copies move with `vmovdqa`. -/
+def alignB : List (Sym × Nat) := [alignFactAt 0 24 16, alignFactAt 0 72 16, alignFactAt 0 408 16]
+/-- **Past the checks** (directive `649`): the names' buffer to free. -/
+def h649 : Cut2 :=
+  mk 649 [(.rbx, .var 33), (.r15, .var 34), (.r14, .var 100)] (namesW ++ opsW ++ mapW ++ witW)
+    (bounds := alignB) (ret := 669)
+/-- **Before `Program::new`** (`.LBB19_133`, directive `669`): RBX, R15, R12 the instructions' `Vec`, R14 `main`'s frame. -/
+def h669 : Cut2 :=
+  mk 669 [(.rbx, .var 33), (.r15, .var 34), (.r12, .var 35), (.r14, .var 100)]
+    (opsW ++ mapW ++ witW ++ copyW) (bounds := alignB) (ret := 694)
+/-- **After `Program::new`** (directive `694`): the witness's `Vec` at `16(%rsp)`, the public
+input's words. -/
+def h694 : Cut2 :=
+  mk 694 [] [slotW 16 (.var 52), slotW 24 (.var 53), slotW 32 (.var 54), slotW 208 (.var 101),
+    slotW 216 (.var 102), slotW 224 (.var 103), slotW 232 (.var 104), slotW 64 (.var 105),
+    slotW 72 (.var 106)] (bounds := alignB) (ret := 743)
+/-- **After the witness's drop on `Program::new`'s failure** (directive `743`): `res` the
+failure `BAD_PROGRAM`. -/
+def h743 : Cut2 := mk 743 [] [⟨1, 0, 8, .lit 18446744073709551615⟩, ⟨1, 8, 4, .lit 2⟩]
+
+/-- **The compiled program** `start` hands `Program::new` (128 bytes at `480(%rsp)`): the
+instructions' `Vec` (ghosts `33` to `35`), the empty `fn_ranges` and `src_lines`, the hint map
+(ghosts `44` to `49`), `main`'s frame (ghost `100`'s low half). -/
+def pnW : List Write :=
+  [slotW 480 (.var 33), slotW 488 (.var 34), slotW 496 (.var 35), slotW 504 (.lit 0),
+    slotW 512 (.lit 8), slotW 520 (.lit 0), slotW 528 (.lit 0), slotW 536 (.lit 4),
+    slotW 544 (.lit 0), slotW 552 (.var 44), slotW 560 (.var 45), slotW 568 (.var 46),
+    slotW 576 (.var 47), slotW 584 (.var 48), slotW 592 (.var 49),
+    ⟨0, slot 600, 4, .un .trunc .W32 (.var 100)⟩]
+
+/-- **At `Program::new`'s call** (directive `693`): RDI the result's slot at `608(%rsp)`, RSI the
+compiled program at `480(%rsp)` (`pnW`); the hint map at `608(%rsp)` (`mapW`, dead from the
+call), the witness's `Vec` at `16(%rsp)` and the public input's words, which `h694` reads. -/
+def hPN : Cut2 :=
+  mk 693 [(.rdi, .ptr 0 (slot 608)), (.rsi, .ptr 0 (slot 480))]
+    (pnW ++ mapW ++ [slotW 16 (.var 52), slotW 24 (.var 53), slotW 32 (.var 54),
+      slotW 208 (.var 101), slotW 216 (.var 102), slotW 224 (.var 103), slotW 232 (.var 104),
+      slotW 64 (.var 105), slotW 72 (.var 106)]) (ret := 694)
+
+/-- The cuts of `Program::new`'s walks. -/
+def cutsP : List Nat := [669, 693, 694, 743]
+
 end
 
 end ProverX64V3Clmul.Shim.Start
