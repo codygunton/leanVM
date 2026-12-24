@@ -215,6 +215,11 @@ theorem gC_ctx [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : ∀ j ∈ ctxG, �
   simp only [gC, List.find?_nil, sv, hσ j hj, Option.getD_none]
   rfl
 
+/-- The ghosts after a call with no results and no new ghosts: the cut's. -/
+theorem gC_nil {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d d2 : MachineData} :
+    gC [] [] [] (A.envAt k g d) d2 = g :=
+  funext fun _ => rfl
+
 /-- **A copy between split cuts**: the walk from `A` calls `memcpy` or `memmove` (`hspec`) on `N`
 bytes from region `rS` at `oS` to region `rD` at `oD`, which returns to `B`. -/
 theorem copy_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤ S) {cj w : Nat}

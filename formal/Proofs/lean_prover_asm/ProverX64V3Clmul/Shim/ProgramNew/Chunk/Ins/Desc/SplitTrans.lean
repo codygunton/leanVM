@@ -119,10 +119,10 @@ theorem walk_keep (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2} (hsA : SCut A)
       have htt := off_inj hN.2.2.2.1 ht (by omega) he
       subst htt
       have := List.all_eq_true.mp hin _ hq
-      simp only [bne_iff_ne, ne_eq, not_true_eq_false, Bool.false_or, List.any_eq_true,
-        Bool.and_eq_true, decide_eq_true_eq] at this
+      simp only [bne_self_eq_false, Bool.false_or, List.any_eq_true, Bool.and_eq_true,
+        decide_eq_true_eq] at this
       obtain ⟨p, hp, hp1, hp2⟩ := this
-      exact hnw ⟨p, hp, by simp only at hp1 ⊢; omega, by simp only at hp2 ⊢; omega⟩
+      exact hnw ⟨p, hp, by omega, by omega⟩
     · exact not_inRange_of_apart hN.2.2.1 hN1.2.2.1 (nb_apart hctx hrr h1112 (Ne.symm hqr)) ht
         (by rw [he]; exact Err.inRange_self hN1.2.2.1 (by omega))
 
@@ -188,8 +188,8 @@ theorem xHalf_facts {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length =
   obtain ⟨h4, h6, -, -, hxl, -, -⟩ := split_nums hi
   unfold xHalf oHalf sxr nbase
   rw [hxl]
-  cases hs : sgt i <;>
-    simp [FNode.rHalf, FNode.lHalf, FNode.size, h0, hna, h11] <;> omega
+  cases hs : sgt i <;> simp [FNode.rHalf, FNode.lHalf, FNode.size, h0, hna, h11]
+  omega
 
 /-- `FNode.AtIns` in memory that agrees on the node's 368 bytes. -/
 theorem AtIns.keep {x : FNode} {d d' : DataMem} {i : Nat} {k v : Bool} (h : x.AtIns d i k v)
@@ -206,6 +206,7 @@ theorem AtIns.keep {x : FNode} {d d' : DataMem} {i : Nat} {k v : Bool} (h : x.At
     simp only [shf]; split <;> omega
   have s1 := hs true
   have s2 := hs v
+  have s3 := hs k
   exact ⟨usize_win a1 (win _ 8 (by omega)), usize_win a2 (win _ 8 (by omega)),
     usize_win a3 (win _ 8 (by omega)), usize_win a4 (win _ 8 (by omega)), a5, a6⟩
 
@@ -257,7 +258,7 @@ theorem step_sb (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
     (rsp0 : S0.reg .rsp = some (.ptr 0 0)) (rdi0 : S0.reg .rdi = some (.ptr 12 ((8 : Nat) : Int)))
     (rsi0 : S0.reg .rsi = some (.ptr 11 ((8 + 8 * (smid i + 1) : Nat) : Int)))
     (rdx0 : S0.reg .rdx = some (.lit (8 * (10 - smid i))))
-    (hl11 : limIn lim 11 [] = true) (hl12 : limIn lim 12 [(0, 8), (362, 364)] = true)
+    (hl11 : limIn lim 11 [] = true)
     (hw0 : ∀ t < 8, findWrite 12 (0 + t) S0.mem = some (.lit 0, t))
     (hwl : ∀ t < 2, findWrite 12 (362 + t) S0.mem = some (.lit (10 - smid i), t)) :
     r.Reach S (SB i) (SP rt r cj w QSB) (r.In S (C1 i) (SP rt r cj w (QC1 i))) := by
@@ -351,6 +352,7 @@ theorem step_c1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
     rfl hok hww hlim cov rsp0 rdi0 rsi0 rdx0 (.inr rfl) (.inl rfl) (by omega) (by omega) (by omega)
     hcpy (fun _ _ h => h) (fun d hd => memcpy_pc hd) ?_ hA
   intro ns n st1 d2 hctx hq hm hs1 hs2 hby
+  rw [gC_nil]
   have hctx0 := hctx
   obtain ⟨-, -, -, -, -, hna, hh0, h11, -⟩ := hctx0
   obtain ⟨hn, hmid, hkeys, hpar, hlen⟩ := hq
@@ -372,11 +374,15 @@ theorem step_c1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
   have hr2 : ∀ t < 368, (t < 96 ∨ 96 + 24 * (10 - smid i) ≤ t) →
       d2.dmem.get? (g 81 + BitVec.ofNat 64 t) = st.data.dmem.get? (g 81 + BitVec.ofNat 64 t) :=
     fun t ht h => (hk2r t ht h).trans (hk1r t ht)
-  have hdl : (n.vals.drop (smid i + 1)).length = 10 - smid i := by simp [h11]; omega
+  have hdl : (n.vals.drop (smid i + 1)).length = 10 - smid i := by
+    simp only [List.length_drop, h11]; omega
+  have hlen' : WordAt d2.dmem (off (g 81) 362) 2 (n.vals.drop (smid i + 1)).length := by
+    rw [hdl]; exact word_win hlen fun t h1 h2 => hr2 t (by omega) (.inr (by omega))
+  have hpar' : UsizeAt d2.dmem (g 81) 0 :=
+    usize_base hpar fun t ht => hr2 t (by omega) (.inl (by omega))
   refine ⟨hn2, hmid, ?_⟩
   show (FNode.mk (g 81) 0 0 0 (n.vals.drop (smid i + 1)) []).At d2.dmem
-  refine FNode.At.mkLeaf (by omega) (by rw [hdl]; exact word_win hlen fun t h1 h2 => hr2 t (by omega)
-    (.inr (by omega))) (usize_base hpar fun t ht => hr2 t (by omega) (.inl (by omega)))
+  refine FNode.At.mkLeaf (l := n.vals.drop (smid i + 1)) (by rw [hdl]; omega) hlen' hpar'
     fun j hj => ?_
   rw [hdl] at hj
   rw [List.getElem_drop]
@@ -395,13 +401,14 @@ theorem step_c1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
     rwa [nbase12, off, Repr.addr_add, show 96 + (24 * j + o) = 96 + 24 * j + o by omega] at this
   refine ⟨usize_win key fun t h1 h2 => hr2 t (by omega) (.inl (by omega)),
     by simpa using cp 0 _ (by omega) (by simpa using b2), ?_, ?_, b5, b6⟩
-  · have := cp 8 _ (by omega) (by rw [show 96 + 24 * (smid i + 1 + j) + 8 = 104 + 24 * (smid i + 1 + j)
-      by omega]; exact b3)
+  · have e : 96 + 24 * (smid i + 1 + j) + 8 = 104 + 24 * (smid i + 1 + j) := by omega
+    have := cp 8 _ (by omega) (by rw [e]; exact b3)
     rwa [show 96 + 24 * j + 8 = 104 + 24 * j by omega] at this
-  · have := cp 16 _ (by omega) (by rw [show 96 + 24 * (smid i + 1 + j) + 16 = 112 + 24 * (smid i + 1 + j)
-      by omega]; exact b4)
+  · have e : 96 + 24 * (smid i + 1 + j) + 16 = 112 + 24 * (smid i + 1 + j) := by omega
+    have := cp 16 _ (by omega) (by rw [e]; exact b4)
     rwa [show 96 + 24 * j + 16 = 112 + 24 * j by omega] at this
 
+omit [Host] in
 /-- The halves after the leaf's length is written (`smid i`, at `362`), the new node kept. -/
 theorem halves_after {n : FNode} (hh0 : n.h = 0) (h11 : n.vals.length = 11) {i : Nat}
     (hi : i ≤ 11) {g : Nat → BitVec 64} (hna : n.a = g 80) {d d1 : DataMem} (hn : n.At d)
@@ -420,10 +427,12 @@ theorem halves_after {n : FNode} (hh0 : n.h = 0) (h11 : n.vals.length = 11) {i :
 /-- The other half's region. -/
 def sor (i : Nat) : Nat := if sgt i then 11 else 12
 
+omit [Host] in
 theorem sor_facts {i : Nat} : (sor i = 11 ∨ sor i = 12) ∧ sor i ≠ sxr i := by
   unfold sor sxr
   cases sgt i <;> simp
 
+omit [Host] in
 /-- The halves' blocks. -/
 theorem halves_a {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length = 11) (h0 : n.h = 0)
     {g : Nat → BitVec 64} (hna : n.a = g 80) :
@@ -455,6 +464,7 @@ theorem step_c2m (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz �
     rfl hok hww hlim cov rsp0 rdi0 rsi0 rdx0 hsxr hsxr (by omega) (by omega) (by omega)
     hmv (fun _ _ h => h) (fun d hd => memmove_pc hd) ?_ hA
   intro ns n st1 d2 hctx hq hm hs1 hs2 hby
+  rw [gC_nil]
   have hctx0 := hctx
   obtain ⟨-, -, -, -, -, hna, hh0, h11, -⟩ := hctx0
   obtain ⟨hn, hmid, hrh⟩ := hq
@@ -550,6 +560,7 @@ theorem step_m1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
     rfl hok hww hlim cov rsp0 rdi0 rsi0 rdx0 hsxr hsxr (by omega) (by omega) (by omega)
     hmv (fun _ _ h => h) (fun d hd => memmove_pc hd) ?_ hA
   intro ns n st1 d2 hctx hq hm hs1 hs2 hby
+  rw [gC_nil]
   have hctx0 := hctx
   obtain ⟨-, -, -, -, -, hna, hh0, h11, -⟩ := hctx0
   obtain ⟨hmid, ho, hx⟩ := hq
@@ -562,8 +573,10 @@ theorem step_m1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
     rintro rr (rfl | rfl) t ht
     · rw [nbase11]; exact hk1l t ht
     · rw [nbase12]; exact hk1r t ht
-  have ho1 := at_keep ho hos fun t ht => by rw [hoa]; exact hk1 _ sor_facts.1 t ht
-  have hx1 := AtIns.keep hx fun t ht => by rw [hxa]; exact hk1 _ hsxr t ht
+  have ho1 : (oHalf i n (g 81)).At st1.data.dmem :=
+    at_keep ho hos fun t ht => by rw [hoa]; exact hk1 _ sor_facts.1 t ht
+  have hx1 : (xHalf i n (g 81)).AtIns st1.data.dmem (sidx i) true false :=
+    AtIns.keep hx fun t ht => by rw [hxa]; exact hk1 _ hsxr t ht
   refine ⟨hmid, at_keep ho1 hos fun t ht => ?_, ?_⟩
   · rw [hoa]
     exact copy_keep hr hctx hsxr (by omega) hs2 sor_facts.1 ht (.inl sor_facts.2)

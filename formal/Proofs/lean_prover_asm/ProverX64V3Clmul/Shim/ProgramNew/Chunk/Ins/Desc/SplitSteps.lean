@@ -203,6 +203,27 @@ theorem fresh_s [Host] {rt : Runtime} {S : Nat} {r : Run} (hr : r.Ok rt S) (hS :
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
 
+/-- A byte written over a word's low byte (`movb`): its low byte. -/
+theorem setWidth_replaceLow8 (x : BitVec 64) (b : BitVec 8) : (x.replaceLow b).setWidth 8 = b := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hj, decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := x.drop 8) (y := b) (i := j)
+  simp only [hj, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hj, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simpa [hj, show j < 64 by omega] using h
+
+/-- Two words with the same low byte have the same byte `0`. -/
+theorem byteOf0_congr {x y : BitVec 64} (h : x.setWidth 8 = y.setWidth 8) :
+    byteOf x 0 = byteOf y 0 := by
+  have := congrArg BitVec.toNat h
+  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth] at this
+  unfold byteOf
+  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+  apply UInt8.toNat_inj.mp
+  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat']
+  exact this
+
 /-- `sideS`'s low byte is `1`. -/
 theorem sideS_byte [Kraken.Labels] (env : Env) :
     byteOf (sideS.eval env) 0 = byteOf ((Sym.lit 1).eval env) 0 := by
@@ -212,29 +233,9 @@ theorem sideS_byte [Kraken.Labels] (env : Env) :
   generalize BinOp.apply .sub .W64 (env.vars 83) (BitVec.ofNat 64 1) = z
   show byteOf (BitVec.setWidth 64 (BitVec.setWidth 32
     (z.replaceLow (BitVec.setWidth 8 (BitVec.ofNat 64 1))))) 0 = byteOf (BitVec.ofNat 64 1) 0
-  unfold byteOf
-  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  unfold UInt8.ofNat
-  congr 1
-  apply BitVec.eq_of_toNat_eq
-  have hX : ∀ x : BitVec 64, (BitVec.setWidth 64 (BitVec.setWidth 32 x)).toNat % 2 ^ 8 =
-      x.toNat % 2 ^ 8 := fun x => by
-    rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth,
-      Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide : 8 ≤ 64)),
-      Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide : 8 ≤ 32))]
-  have h8 : BitVec.setWidth 8 (z.replaceLow (BitVec.setWidth 8 (BitVec.ofNat 64 1))) =
-      BitVec.setWidth 8 (BitVec.ofNat 64 1) := by
-    apply BitVec.eq_of_getLsbD_eq
-    intro j hj
-    simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hj, decide_true, Bool.true_and]
-    have h := BitVec.getLsbD_append (x := z.drop 8) (y := BitVec.setWidth 8 (BitVec.ofNat 64 1)) (i := j)
-    simp only [hj, ite_true] at h
-    rw [BitVec.getLsbD_eq_getElem hj, BitVec.getLsbD_eq_getElem (by omega)] at h
-    simp [hj, show j < 64 by omega]
-    exact h
-  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, hX]
-  have := congrArg BitVec.toNat h8
-  rwa [BitVec.toNat_setWidth, BitVec.toNat_setWidth] at this
+  apply byteOf0_congr
+  rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_setWidth_of_le _ (by decide),
+    setWidth_replaceLow8]
 
 /-! ## `SA i`: the null test -/
 
@@ -270,7 +271,8 @@ theorem sa_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} {S0 S1 : SState
         subst hw
         change t < 1 at ht
         obtain rfl : t = 0 := by omega
-        have hk := hA.m.known ⟨0, slot 112, 4, sideS⟩ (by simp [SA, mk, splitW, hi5]) 0 (by decide)
+        have hk := hA.m.known ⟨0, slot 112, 4, sideS⟩
+          (show _ ∈ (SA i).words from List.mem_append_right _ (by simp [splitW, hi5])) 0 (by decide)
         change st.data.dmem.get? (((SA i).envAt r.k g st.data).base 0 + BitVec.ofNat 64 (slot 112 + 0)) =
           some (byteOf ((Sym.lit 1).eval ((SA i).envAt r.k g st.data)) 0)
         rw [← sideS_byte]

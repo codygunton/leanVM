@@ -8,8 +8,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitDone
 `step_e`: from `E i` the walk writes the key's entry into its half (its word, an empty `Vec`, the
 half's length), stores the middle entry for the climb, and tests the leaf's `parent`: not `0`, the
 climb (`Cl`, the parent region `12`, the right half `13`); `0`, a new root (`NR`). A third leaf,
-the middle entry's capacity `2^64 - 1` (`.LBB188_216`, `Option::None`'s niche), is dead: the
-capacity is at most `2^15` (`VecsOk`).
+the middle entry's capacity `2^64 - 1` (`Option::None`'s niche: through `.LBB188_216` to the cut
+`.LBB188_224`), is dead: the capacity is at most `2^15` (`VecsOk`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
@@ -31,7 +31,7 @@ def cpar : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 11 0 8) (.load 11 0 8))
 
 /-- **What the walk from `E i` writes** (state `S`, ranges `lim`): in the key's half its key (`78`),
 its entry's `Vec` (capacity `0`, buffer `2`, length `0`), its length; nothing in the other half. -/
-def EndW (i : Nat) (S : SState) (lim : List (Nat × Nat × Nat)) : Prop :=
+abbrev EndW (i : Nat) (S : SState) (lim : List (Nat × Nat × Nat)) : Prop :=
   writesWithin S lim = true ∧ LimOk lim = true ∧
     limIn lim (sxr i) [(8 + 8 * sidx i, 16 + 8 * sidx i), (96 + 24 * sidx i, 120 + 24 * sidx i),
       (362, 364)] = true ∧ limIn lim (sor i) [] = true ∧
@@ -104,14 +104,20 @@ theorem nT'_at [Kraken.Labels] {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.va
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl | rfl <;> simp only at hp1 hp2 <;> omega)
     (by rw [hxa]; exact hkey)
-    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by decide) wc)
-    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by decide) wp)
-    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by decide) wl) (Nat.le_refl _) (by decide)
+    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by simp [kv]) wc)
+    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by simp [kv]) wp)
+    (by rw [hxa]; exact wrote_usize hm hb (by omega) (by simp [kv]) wl) (Nat.le_refl _) (by simp [kv])
     (by rw [hxa, hxl]; exact wrote_len hm hb (by omega) (by omega) wn)
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
+omit [Host] in
+/-- The right half's block: the new node's. -/
+theorem nR'_a {i : Nat} {n : FNode} {g : Nat → BitVec 64} : (nR' i n g).a = g 81 := by
+  unfold nR'; cases sgt i <;> rfl
+
+omit [Host] in
 /-- The leaf's `parent` field, from the halves at `E`. -/
 theorem lpar {i : Nat} {n : FNode} {g : Nat → BitVec 64} {d : DataMem} (hna : n.a = g 80)
     (ho : (oHalf i n (g 81)).At d) (hx : (xHalf i n (g 81)).AtIns d (sidx i) true true) :
@@ -126,12 +132,12 @@ theorem lpar {i : Nat} {n : FNode} {g : Nat → BitVec 64} {d : DataMem} (hna : 
 theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) {S0 S1 S2 : SState}
     {lim1 lim2 : List (Nat × Nat × Nat)}
     (hw : run code jt ecuts (E i).i (E i).S = some
-      [⟨[(c97, true)], S0, .at label_216Offset⟩, ⟨[(cpar, true), (c97, false)], S1, .at NR.i⟩,
+      [⟨[(c97, true)], S0, .at label_224Offset⟩, ⟨[(cpar, true), (c97, false)], S1, .at NR.i⟩,
         ⟨[(cpar, false), (c97, false)], S2, .at Cl.i⟩])
     (okN : edgeOk2 (σNR i) (E i) NR 11 S1 lim1 = true) (hW1 : EndW i S1 lim1)
     (covN : ((E i).dirty ++ lim1).all (fun q => covered (σNR i) [] (E i) NR q ||
       ((q.1 == 11 || q.1 == 12) && decide (q.2.2 ≤ 368))) = true)
-    (okC : edgeOk2 (σCl i) (E i) Cl 12 S2 lim2 = true) (hW2 : EndW i S2 lim2)
+    (okC : edgeOk2 (σCl i) (E i) Cl 11 S2 lim2 = true) (hW2 : EndW i S2 lim2)
     (covC : ((E i).dirty ++ lim2).all (fun q => covered (σCl i) [] (E i) Cl q ||
       ((q.1 == 11 || q.1 == 12) && decide (q.2.2 ≤ 368))) = true) :
     r.Reach S (E i) (SP rt r cj w (QM2 i)) fun st ↦
@@ -144,7 +150,10 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
   have hsA : SCut (E i) := ⟨rfl, rfl⟩
   have hb11 : ((E i).envAt r.k g st.data).regions[11]? = some (g 80, 368) := hsA.r11
   have hpar : ((E i).envAt r.k g st.data).load 11 0 8 = n.p := by
-    have := load_usize (o := 0) hb11 (by simpa using lpar hna ho hx)
+    have hu : UsizeAt ((E i).envAt r.k g st.data).mem0 (g 80 + BitVec.ofNat 64 0) n.p.toNat := by
+      rw [show g 80 + BitVec.ofNat 64 0 = g 80 from BitVec.add_zero _]
+      exact lpar hna ho hx
+    have := load_usize (o := 0) hb11 hu
     rw [this]
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt n.p.isLt]
@@ -184,7 +193,7 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
       exact at_keep ho hos fun t ht => by
         rw [hoa]
         exact walk_keep hr hS hsA hA hctx hlim hs1 sor_facts.1 hlo ht (by rintro ⟨p, hp, -⟩; cases hp)
-  refine At2.walk hr.1 hA hw ⟨trivial, trivial, trivial⟩
+  refine At2.walk hr.1 hA hw ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hlf => ?_, fun st1 hlf => ?_, fun st1 hlf => ?_, trivial⟩
   · -- the niche: dead
     exfalso
@@ -273,7 +282,7 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
     · obtain ⟨hxa, -, -, -, -, hxh⟩ := xHalf_facts hi h11 hh0 hna
       refine ⟨sNs i ns n g, nL' i n g, nR' i n g, nT' i n g, kv g, pbase_ghosts hg hPB,
         by rw [e95]; exact hLX, hent, hat', nT'_mem.elim (fun h => h ▸ hLm) (fun h => h ▸ hRm),
-        by rw [e80]; exact hxa, ?_, hxh, hLm, ?_, ?_, ?_, hRm, by rw [e95]; rfl, ?_, ?_,
+        by rw [e80]; exact hxa, ?_, hxh, hLm, ?_, ?_, ?_, hRm, by rw [e95, nR'_a], ?_, ?_,
         by rw [e95]; exact hne69, hmle, hmlt, hmL, hm15⟩
       · show (nT' i n g).vals[(BitVec.ofNat 64 (sidx i)).toNat]? = _
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (show sidx i ≤ 6 by omega)
@@ -318,10 +327,15 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
       show ((E i).envAt r.k g st.data).base (sxr i) + BitVec.ofInt 64 0 = _
       rw [Env.base_eq (hsA.base_nb hsxr)]; exact BitVec.add_zero _
     have e89 : gOf (σCl i) ((E i).envAt r.k g st.data) 89 = n.p := hpar
+    have e88 : gOf (σCl i) ((E i).envAt r.k g st.data) 88 = g 80 := by
+      show ((E i).envAt r.k g st.data).base 11 + BitVec.ofInt 64 0 = g 80
+      rw [Env.base_eq hsA.r11]; exact BitVec.add_zero _
     have hrt := hctx.1.1.2.2.2.2.2.2.2.2.2.2.2
     have hne := sctx_ne hctx
     have e11 : (Cl.regions (gOf (σCl i) ((E i).envAt r.k g st.data)))[11]? = some (g 80, 368) := by
-      rw [Cut.regions_get]; rfl
+      rw [Cut.regions_get]
+      show some (gOf (σCl i) ((E i).envAt r.k g st.data) 88, 368) = _
+      rw [e88]
     have e12 : (Cl.regions (gOf (σCl i) ((E i).envAt r.k g st.data)))[12]? = some (n.p, 464) := by
       rw [Cut.regions_get]
       show some (gOf (σCl i) ((E i).envAt r.k g st.data) 89, 464) = _
@@ -332,7 +346,7 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
       rw [e95]
     refine .done _ (.inl ⟨_, hA.next (B := Cl) hm hpc okC ?_ (fun q hq => by cases hq)
       (fun q hq => by cases hq) (fun a h => ?_) ?_⟩)
-    · refine fresh_nb hr.2 hS hA hsA.base (p := 12) (by omega) (fun j hj => by
+    · refine fresh_nb hr.2 hS hA hsA.base (p := 11) (Nat.le_refl _) (fun j hj => by
         interval_cases j <;> rfl) hrt (fun j hj x hx => ?_) (fun j1 j2 x1 x2 h1 h2 hne' hx1 hx2 => ?_)
         (fun j hj hj' => ?_) (hm.kept_ro hA.wf)
       · have hj' : j < 14 := regions_lt (B := Cl.toCut) hx
@@ -359,9 +373,10 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
         all_goals first
           | exact fun h => hne (congrArg Prod.fst h)
           | exact fun h => hne (congrArg Prod.fst h).symm
-          | exact fun h => absurd (congrArg Prod.snd h) (by decide)
+          | exact fun h => absurd (congrArg Prod.snd h) (by simp)
       · have : Cl.rs.length = 14 := rfl
-        obtain rfl | rfl : j = 12 ∨ j = 13 := by omega
+        obtain rfl | rfl | rfl : j = 11 ∨ j = 12 ∨ j = 13 := by omega
+        · exact List.mem_cons_self
         · exact List.mem_cons_of_mem _ List.mem_cons_self
         · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
     · rcases h with h | h
@@ -383,13 +398,12 @@ theorem step_e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) 
       refine ⟨sNs i ns n g, nL' i n g, nR' i n g, nT' i n g, kv g, pbase_ghosts hg hPB,
         by rw [e95]; exact hLX, hent, hat', nT'_mem.elim (fun h => h ▸ hLm) (fun h => h ▸ hRm),
         by rw [e80]; exact hxa, ?_, hxh, hLm, ?_, ?_, ?_, by rw [e89]; exact hp0, ?_, hRm,
-        by rw [e95]; rfl, ?_, ?_, by rw [e95]; exact hne69, hmle, hmlt, hmL, hm15⟩
+        by rw [e95, nR'_a], ?_, ?_, by rw [e95]; exact hne69, hmle, hmlt, hmL, hm15⟩
       · show (nT' i n g).vals[(BitVec.ofNat 64 (sidx i)).toNat]? = _
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (show sidx i ≤ 6 by omega)
           (by decide))]
         exact nT'_val hi h11 hh0 hna
-      · show (nL' i n g).a = g 80
-        rw [← hna]; unfold nL'; cases sgt i <;> rfl
+      · rw [e88, ← hna]; unfold nL'; cases sgt i <;> rfl
       · show (nL' i n g).h = (BitVec.ofNat 64 0).toNat
         unfold nL'; cases sgt i <;> simp [FNode.lHalf, FNode.insV, hh0]
       · rw [e89]; unfold nL'; cases sgt i <;> rfl

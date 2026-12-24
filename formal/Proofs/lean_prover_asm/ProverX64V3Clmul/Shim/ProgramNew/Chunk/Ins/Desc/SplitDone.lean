@@ -44,9 +44,10 @@ def sNs (i : Nat) (ns : List FNode) (n : FNode) (g : Nat → BitVec 64) : List F
 theorem halves'_at {i : Nat} {n : FNode} {g : Nat → BitVec 64} {d : DataMem}
     (hx : (nT' i n g).At d) (ho : (oHalf i n (g 81)).At d) :
     (nL' i n g).At d ∧ (nR' i n g).At d := by
-  unfold nT' xHalf oHalf at *
+  unfold nT' xHalf at hx
+  unfold oHalf at ho
   unfold nL' nR'
-  cases sgt i
+  cases hs : sgt i <;> simp only [hs, Bool.false_eq_true, ↓reduceIte] at hx ho ⊢
   · exact ⟨hx, ho⟩
   · exact ⟨ho, hx⟩
 
@@ -128,6 +129,7 @@ theorem blocks_insV (x : FNode) (s : Nat) (g : Nat → BitVec 64) :
     (x.insV s (kv g)).blocks = x.blocks := by
   simp only [FNode.blocks, FNode.insV, FNode.size]
   rw [vblocks_insertIdx (v := kv g) rfl]
+  rfl
 
 theorem nLR_blocks (i : Nat) (n : FNode) (g : Nat → BitVec 64) :
     (nL' i n g).blocks ++ (nR' i n g).blocks =
@@ -209,11 +211,9 @@ theorem split_done {cj w i : Nat} (hi : i ≤ 11) {ns : List FNode} {n : FNode} 
     have c4 := congrArg (List.count x) (nLR_blocks i n g)
     simp only [sNs, flatBlocks, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
       List.append_nil, List.count_append] at c1 c2 c3 c4 ⊢
-    simp only [flatBlocks] at c1 c2
     omega
   have hfromN : ∀ v ∈ n.vals, v.2.2.2 ≤ w - 1 - loW cj ∧ v.2.1 ≤ 2 ^ 15 := hvo n hn
   have hmv := hfromN _ (List.mem_of_getElem? hv)
-  simp only at hmv
   refine ⟨⟨BlkG.perm hb hperm, hcj, h67, h72, hlo, hhi, h74, h71, ?_⟩, hLX, ?_, ?_, ?_, ?_, ?_,
     hle, Nat.lt_of_le_of_lt hmv.2 (by decide), hmv.1, hmv.2⟩
   · -- the `Vec`s' lengths
@@ -240,9 +240,11 @@ theorem split_done {cj w i : Nat} (hi : i ≤ 11) {ns : List FNode} {n : FNode} 
         · exact hfromN v (List.mem_of_mem_drop hv')
   · have := entries_setN hl.nodup hn hLa
     have hlen := nLR_len hi h11 g
-    simp only [sNs, entries, List.map_append, List.map_cons, List.map_nil, List.sum_append,
-      List.sum_cons, List.sum_nil] at this ⊢
-    simp only [entries] at this
+    rw [he, h11] at this
+    have e : entries (sNs i ns n g) = entries (setN ns (nL' i n g)) + (nR' i n g).vals.length := by
+      simp only [sNs, entries, List.map_append, List.map_cons, List.map_nil, List.sum_append,
+        List.sum_cons, List.sum_nil, Nat.add_zero]
+    rw [e]
     omega
   · intro m hm'
     rcases List.mem_append.mp hm' with hm' | hm'
