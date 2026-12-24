@@ -909,10 +909,10 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
     simp only [SBool.eval, Bool.not_eq_true'] at hc1
     have hρ := of_decide_eq_false (hrate hc1).symm
     obtain ⟨h1, h2, hdf', hpost, hso⟩ := exit_rt hpre hS1 hA hreg hm hpc
-      (lim := [(0, 0, frameSize), (1, 0, 16)]) (by heavy_decide) (by heavy_decide) hA.p
+      (lim := [(0, 0, frameSize), (1, 0, 16)]) (by decide +kernel) (by decide +kernel) hA.p
       (rtAt_entry hpre.1)
     have hw := wordOf_at hm (region1 hreg) (off := 0) (v := .lit 9223372036854775808) (by decide)
-      (by heavy_decide)
+      (by decide +kernel)
     refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', hole_walk hpre hS1 hA.kept hso, fun _ h _ ↦ h,
       runOf C x program, fun h ↦ absurd h hρ, [], ?_,
       List.nodup_nil, fun _ h ↦ absurd h (List.not_mem_nil)⟩)
@@ -927,36 +927,36 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
     obtain ⟨⟨hS0, -, -⟩, -⟩ := id hpre.1
     have hb0 := base0 hreg
     have hrsp : rspOf st1.data = base m0 := by
-      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by heavy_decide)]
+      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by decide +kernel)]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
       rw [hb0]
       exact BitVec.add_zero _
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, frameSize)]) (by heavy_decide)
+    have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, frameSize)]) (by decide +kernel)
     have hkeep : ∀ a, ¬scratchRet m0 S a → st1.data.dmem.get? a = m0.dmem.get? a :=
       fun a ha ↦ keep_off hpre hS1 hreg hso1 (by decide) ha
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data := (rtAt_entry hpre.1).walk hpre hS1
       (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h) hk1
     have hrdi : reg st1.data .rdi = base m0 + BitVec.ofNat 64 384 := by
       show st1.data.regs.get64 .rdi = _
-      rw [hm.regs .rdi (.ptr 0 384) (by heavy_decide)]
+      rw [hm.regs .rdi (.ptr 0 384) (by decide +kernel)]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 384 = _
       rw [hb0]
       rfl
     have hr9 : reg st1.data .r9 = base m0 + BitVec.ofNat 64 8 := by
       show st1.data.regs.get64 .r9 = _
-      rw [hm.regs .r9 (.ptr 0 8) (by heavy_decide)]
+      rw [hm.regs .r9 (.ptr 0 8) (by decide +kernel)]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 8 = _
       rw [hb0]
       rfl
     have hrsi : reg st1.data .rsi = reg m0 .rsi :=
-      (hm.regs .rsi (.var Reg64.rsi.idx) (by heavy_decide)).trans (g0_reg .rsi)
+      (hm.regs .rsi (.var Reg64.rsi.idx) (by decide +kernel)).trans (g0_reg .rsi)
     have hrdx : reg st1.data .rdx = reg m0 .rdx :=
-      (hm.regs .rdx (.var Reg64.rdx.idx) (by heavy_decide)).trans (g0_reg .rdx)
+      (hm.regs .rdx (.var Reg64.rdx.idx) (by decide +kernel)).trans (g0_reg .rdx)
     have hrcx : reg st1.data .rcx = reg m0 .rcx :=
-      (hm.regs .rcx (.var Reg64.rcx.idx) (by heavy_decide)).trans (g0_reg .rcx)
+      (hm.regs .rcx (.var Reg64.rcx.idx) (by decide +kernel)).trans (g0_reg .rcx)
     have hr8 : reg st1.data .r8 = reg m0 .r8 :=
-      (hm.regs .r8 (.var Reg64.r8.idx) (by heavy_decide)).trans (g0_reg .r8)
+      (hm.regs .r8 (.var Reg64.r8.idx) (by decide +kernel)).trans (g0_reg .r8)
     obtain ⟨-, -, hfr0, hst0, hea0, hpw, hnp, hprog, hlive, hoffs, -, ⟨wbl, hwit, hwoff⟩, hlen, hpub, -,
       hobjs, -⟩ := id hpre
     have hh1 : HoleKept m0 st1.data := hole_walk hpre hS1 hA.kept
@@ -1006,13 +1006,13 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
         exact wordOf_congr fun t ht ↦ by
           rw [addr_add, hkeep _ (hoffO _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) _ (by omega))]
       · have hv := wordOf_at hm (region0 hreg) (off := 8 + 8 * 0) (v := .lit 0) (by decide)
-          (by heavy_decide)
+          (by decide +kernel)
         rw [hr9]
         unfold fieldOf
         rw [addr_add, hv]
         rfl
       · have hv := wordOf_at hm (region0 hreg) (off := 8 + 8 * 2) (v := .lit 0) (by decide)
-          (by heavy_decide)
+          (by decide +kernel)
         rw [hr9]
         unfold fieldOf
         rw [addr_add, hv]
@@ -1036,7 +1036,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
       (σ := []) (res := []) (resM := [(0, 8, 20), (0, 16, 21), (0, 24, 22)]) (p := 4)
       (lim := [(0, 0, frameSize)]) (clim := [(0, 8, 32), (0, 384, 680)]) (cp := [])
       (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
-      (B := afterExec) (P' := RunP XR rt S σ0 m0 x program T pool wp cell tb sc 384) (by heavy_decide) ?_)
+      (B := afterExec) (P' := RunP XR rt S σ0 m0 x program T pool wp cell tb sc 384) (by decide +kernel) ?_)
       fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
     intro st2 hq
     obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, hh2, -, hkl, hgrown, sc', hsc1, hsc2, hst', run, hrel, ebl, kbl,
@@ -1047,7 +1047,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
       (fun c hc ↦ by cases hc), fresh2_none (by decide : afterExec.rs.length ≤ 4),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
       fun a h ↦ .inl (covered_all (ex := exOf [] [(0, 8, 20), (0, 16, 21), (0, 24, 22)])
-        (gC_gok _ _ _ _ _) (by heavy_decide) (h.elim id False.elim)), ?_⟩
+        (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)), ?_⟩
     · -- the callee's footprint
       rcases h with h | h | h | h
       · exact .inr (.inl (.inl h))
@@ -1426,17 +1426,17 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
     rw [hb0]
     rfl
   have hrsp : rspOf st1.data = base m0 := by
-    rw [show rspOf st1.data = reg st1.data .rsp from rfl, hptr (o := 0) (by heavy_decide)]
+    rw [show rspOf st1.data = reg st1.data .rsp from rfl, hptr (o := 0) (by decide +kernel)]
     exact BitVec.add_zero _
-  have hrdi : reg st1.data .rdi = base m0 + BitVec.ofNat 64 680 := hptr (by heavy_decide)
-  have hrsi : reg st1.data .rsi = base m0 + BitVec.ofNat 64 384 := hptr (by heavy_decide)
+  have hrdi : reg st1.data .rdi = base m0 + BitVec.ofNat 64 680 := hptr (by decide +kernel)
+  have hrsi : reg st1.data .rsi = base m0 + BitVec.ofNat 64 384 := hptr (by decide +kernel)
   have hrdx : (reg st1.data .rdx).toNat = 296 := by
     show (st1.data.regs.get64 .rdx).toNat = _
-    rw [hm.regs .rdx (.lit 296) (by heavy_decide)]
+    rw [hm.regs .rdx (.lit 296) (by decide +kernel)]
     rfl
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hw1 : writesWithin wAfterExec.S0 [(0, 0, 8)] = true := by heavy_decide
+  have hw1 : writesWithin wAfterExec.S0 [(0, 0, 8)] = true := by decide +kernel
   have hso1 := hm.sameOutside_within hA.wf hw1
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data := hrt.walk hpre hS1
     (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h) hk1
@@ -1482,7 +1482,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
   refine Eventually.mono (At2.call hA hm hpc hmc hPc rfl (B := afterCopy) (H' := NoH)
     (P' := RunP XR rt S σ0 m0 x program T pool wp cell tb sc 680) (σ := []) (res := []) (resM := copyRes) (p := 4)
     (lim := [(0, 0, 8)]) (clim := [(0, 680, 976)]) (cp := [])
-    (Rc := fun a ↦ scratch st1.data Sc a) (by heavy_decide) ?_) fun st2 h ↦ ⟨_, h⟩
+    (Rc := fun a ↦ scratch st1.data Sc a) (by decide +kernel) ?_) fun st2 h ↦ ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hby, hsame, hsv⟩, hsc⟩, hk2⟩, hdf2⟩
   rw [hrdi, hrsi, hrdx] at hby
   rw [hrdi, hrdx] at hsame
@@ -1523,7 +1523,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
       hk2, fun r hr ↦ hsv.1 r hr⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : afterCopy.rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
-    fun a h ↦ .inl (covered_all (ex := exOf [] copyRes) (gC_gok _ _ _ _ _) (by heavy_decide)
+    fun a h ↦ .inl (covered_all (ex := exOf [] copyRes) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)), ?_⟩
   · -- the callee's footprint: the copy's destination and its stack
     rw [hsc a fun h ↦ ha (.inr (.inl h))]
@@ -1626,7 +1626,7 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
       st := by
   have hreg : (afterCopy.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   have h30 : (g 30).toNat = fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 := by
-    have := wordOf_known hA.m (w := ⟨0, 680, 8, .var 30⟩) (by heavy_decide) rfl
+    have := wordOf_known hA.m (w := ⟨0, 680, 8, .var 30⟩) (by decide +kernel) rfl
     rw [base0 hreg] at this
     rw [fieldOf_zero, show (afterCopy.envAt k g st.data).mem0 = st.data.dmem from rfl] at *
     rw [this]
@@ -1642,15 +1642,15 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
     rw [niche_spec] at hc1
     have hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 = 2 ^ 64 - 1 := by
       rw [← h30]; exact of_decide_eq_true hc1
-    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by heavy_decide)
+    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by decide +kernel)
     obtain ⟨e, he⟩ : ∃ e, run.1 = .error e := by
       revert hrun
       cases run.1 with
       | ok e => exact fun h ↦ absurd hn h.1
       | error e => exact fun _ ↦ ⟨e, rfl⟩
     exact .done _ (.inr ⟨_, hA.next (B := errRun) hm hpc (σ := []) (p := 4) (lim := [])
-      (by heavy_decide) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by heavy_decide)
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (h.elim id False.elim)))
       ⟨run, RunPr.congr hP hm.df hmem, e, he⟩⟩)
   · -- an `Execution`
@@ -1660,15 +1660,15 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
     rw [niche_spec] at hc1
     have hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 ≠ 2 ^ 64 - 1 := by
       rw [← h30]; exact of_decide_eq_false hc1
-    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by heavy_decide)
+    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by decide +kernel)
     obtain ⟨e, he⟩ : ∃ e, run.1 = .ok e := by
       revert hrun
       cases run.1 with
       | ok e => exact fun _ ↦ ⟨e, rfl⟩
       | error e => exact fun h ↦ absurd h.1 hn
     exact .done _ (.inl ⟨_, hA.next (B := okRun) hm hpc (σ := []) (p := 4) (lim := [])
-      (by heavy_decide) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by heavy_decide)
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (h.elim id False.elim)))
       ⟨run, RunPr.congr hP hm.df hmem, e, he⟩⟩)
 
@@ -1711,27 +1711,27 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
     rw [hb0]
     rfl
   have hrsp : rspOf st1.data = base m0 := by
-    rw [show rspOf st1.data = reg st1.data .rsp from rfl, hptr (o := 0) (by heavy_decide)]
+    rw [show rspOf st1.data = reg st1.data .rsp from rfl, hptr (o := 0) (by decide +kernel)]
     exact BitVec.add_zero _
-  have hrdx : reg st1.data .rdx = base m0 + BitVec.ofNat 64 88 := hptr (by heavy_decide)
-  have hrcx : reg st1.data .rcx = base m0 + BitVec.ofNat 64 384 := hptr (by heavy_decide)
+  have hrdx : reg st1.data .rdx = base m0 + BitVec.ofNat 64 88 := hptr (by decide +kernel)
+  have hrcx : reg st1.data .rcx = base m0 + BitVec.ofNat 64 384 := hptr (by decide +kernel)
   have hrdi : reg st1.data .rdi = reg m0 .rdi := by
     show st1.data.regs.get64 .rdi = _
-    rw [hm.regs .rdi (.ptr 1 0) (by heavy_decide)]
+    rw [hm.regs .rdi (.ptr 1 0) (by decide +kernel)]
     show (okRun.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (region1 hreg)]
     exact BitVec.add_zero _
   have hvar : ∀ {r : Reg64} {j : Nat}, wOkRun.S0.reg r = some (.var j) →
       reg st1.data r = g j := fun h ↦ hm.regs _ _ h
   have hrsi : reg st1.data .rsi = reg m0 .rsi :=
-    (hvar (j := Reg64.rsi.idx) (by heavy_decide)).trans (hA.fixed.regs .rsi)
+    (hvar (j := Reg64.rsi.idx) (by decide +kernel)).trans (hA.fixed.regs .rsi)
   have hr8 : reg st1.data .r8 = reg m0 .r8 :=
-    (hvar (j := Reg64.r8.idx) (by heavy_decide)).trans (hA.fixed.regs .r8)
+    (hvar (j := Reg64.r8.idx) (by decide +kernel)).trans (hA.fixed.regs .r8)
   have hr9 : reg st1.data .r9 = reg m0 .r9 :=
-    (hvar (j := Reg64.r9.idx) (by heavy_decide)).trans (hA.fixed.regs .r9)
+    (hvar (j := Reg64.r9.idx) (by decide +kernel)).trans (hA.fixed.regs .r9)
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hw1 : writesWithin wOkRun.S0 [(0, 0, frameSize)] = true := by heavy_decide
+  have hw1 : writesWithin wOkRun.S0 [(0, 0, frameSize)] = true := by decide +kernel
   have hso1 := hm.sameOutside_within hA.wf hw1
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data := hrt.walk hpre hS1
     (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h) hk1
@@ -1751,7 +1751,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
     hkeep _ ((hpre.1.2.2.1.2.2 b (hlive b hb)).1 i hi) (hpre.1.2.2.1.1 b (hlive b hb) i hi)
       (hoffs b hb i hi)
   -- The run, moved: `[80, 376)` of the frame holds `[672, 968)`.
-  have hcopy : copyOk wOkRun.S0 0 88 0 680 296 = true := by heavy_decide
+  have hcopy : copyOk wOkRun.S0 0 88 0 680 296 = true := by decide +kernel
   have hmove : ∀ i < 296,
       st1.data.dmem.get? (base m0 + BitVec.ofNat 64 88 + BitVec.ofNat 64 i) =
         st.data.dmem.get? (base m0 + BitVec.ofNat 64 680 + BitVec.ofNat 64 i) := fun i hi ↦ by
@@ -1768,7 +1768,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       unfold fieldOf
       rw [addr_add]
       have : ∀ t < 8, findWrite 0 (384 + 8 * j + t) wOkRun.S0.mem = some (.var (20 + j), t) := by
-        interval_cases j <;> heavy_decide
+        interval_cases j <;> decide +kernel
       exact frame_word hreg hm (by omega) this
   have hlanes1 : XR.lanesAt st1.data.dmem (g 21) (g 22).toNat run.2 :=
     XR.lanesAt_frame hlanes fun i hi ↦ hfr1 _ (by
@@ -1950,7 +1950,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
     (hpe σ1 T pool wp sc1 program bl e run.2 ebl kbl (reg m0 .r9).toNat hsc2) hPre rfl
     (B := tail 67) (P' := FinP C rt σ0 m0 x program T) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
-    (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
+    (by decide +kernel) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
   intro st2 hq
   obtain ⟨σ', hpost, hnge, hdf2, hh2, -, -, -, hkl', rbl, hres, hO'⟩ := hq
   rw [hrdi, hrdx, hrcx] at hpost
@@ -1963,7 +1963,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       hpost.1.2, hpost.1.1⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 67).rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
-    fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
+    fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)), ?_⟩
   · -- the callee's writes
     rcases h with h | h | h | h
@@ -2027,9 +2027,9 @@ theorem tail_step (hp : Placed code k) (hpre : CpuProvePre PR rt S σ0 T pool wp
       by rw [hd]; exact hres, hO⟩
   rcases hi with rfl | rfl
   · refine hwalk wTail67 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-    exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
+    exact hleaf hm hpc (by decide +kernel) (by decide +kernel)
   · refine hwalk wTail96 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-    exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
+    exact hleaf hm hpc (by decide +kernel) (by decide +kernel)
 
 /-- `Execution`'s error copied to the result: the result's word `j < 13` is the copy's `j + 1`. -/
 theorem err_fields {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d : MachineData}
@@ -2084,10 +2084,10 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
     have h0 : g 20 = 0 := of_decide_eq_true (hcap0 hc.1).symm
     have hk0 : kbl = [] := by rw [hkbl, h0]; rfl
     obtain ⟨h1, h2, hdf', hpost, hso⟩ := exit_rt hpre hS1 hA hreg hm hpc
-      (lim := [(0, 0, frameSize), (1, 0, 104)]) (by heavy_decide) (by heavy_decide) hdf hrt
+      (lim := [(0, 0, frameSize), (1, 0, 104)]) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', hh.trans (hole_walk hpre hS1 hA.kept hso),
       fun b hb _ ↦ hkl b hb, run, fun _ ↦ hrel, ebl,
-      hresult hm (by heavy_decide) (by heavy_decide), hO1⟩)
+      hresult hm (by decide +kernel) (by decide +kernel), hO1⟩)
   · -- the call of `free` of the lanes' buffer
     intro st1 ⟨hm, hc, hpc⟩
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 20) (.var 20)) (.lit 0)).eval
@@ -2101,23 +2101,23 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
       (hO.2 _ (List.mem_append_right _ (by rw [hkb]; exact List.mem_singleton_self _))).2.1
     have hb0 := base0 hreg
     have hrsp : rspOf st1.data = base m0 := by
-      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by heavy_decide)]
+      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by decide +kernel)]
       show (errRun.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
       rw [hb0]
       exact BitVec.add_zero _
-    have hrdi : reg st1.data .rdi = g 21 := hm.regs .rdi (.var 21) (by heavy_decide)
+    have hrdi : reg st1.data .rdi = g 21 := hm.regs .rdi (.var 21) (by decide +kernel)
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-    have hw1 : writesWithin wErrRun.S1 [(0, 0, frameSize), (1, 0, 104)] = true := by heavy_decide
+    have hw1 : writesWithin wErrRun.S1 [(0, 0, frameSize), (1, 0, 104)] = true := by decide +kernel
     have hso1 := hm.sameOutside_within hA.wf hw1
     have hrt1 : RtAt rt σ0 m0 σ1 st1.data := hrt.walk hpre hS1
-      (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h) hk1
+      (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide +kernel) h) hk1
     have hfr1' : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a := hrt1.2.2.2
     have hlm := hrt1.2.1.2.2 _ hkin
     have hPc : FreePre rt Sc σ1 (200 * (g 20).toNat) st1.data ∧ st1.data.df = false :=
       ⟨⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, .inr ⟨by rw [hrdi]; exact hkin,
         by rw [hrdi]; exact hlm.1, by rw [hrdi]; exact hlm.2.1⟩⟩, hm.df.trans hdf⟩
-    have hres1 := hresult hm (by heavy_decide) (by heavy_decide)
+    have hres1 := hresult hm (by decide +kernel) (by decide +kernel)
     -- The buffer's bytes were the runtime's or not data memory at the entry.
     have hbuf : ∀ a, InRange (g 21) (200 * (g 20).toNat) a → σ0.own a ∨ Unm m0 a := fun a h ↦ by
       rw [inRange_iff hlm.2.1] at h
@@ -2135,7 +2135,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
     refine Eventually.mono (At2.call hA hm hpc (hfree σ1 (200 * (g 20).toNat)) hPc rfl
       (B := tail 96) (H' := NoH) (P' := FinP C rt σ0 m0 x program T) (σ := []) (res := [])
       (resM := []) (p := 4) (lim := [(0, 0, frameSize), (1, 0, 104)]) (clim := []) (cp := [])
-      (Rc := Rc) (by heavy_decide) ?_) fun st2 h ↦ .inr ⟨_, h⟩
+      (Rc := Rc) (by decide +kernel) ?_) fun st2 h ↦ .inr ⟨_, h⟩
     rintro st2 ⟨⟨σ', hcase, hfh⟩, hdf2⟩
     rw [hrdi] at hcase
     obtain ⟨hpost, hlv⟩ : RtPost rt Sc σ1 σ' (InRange (g 21) (200 * (g 20).toNat)) st1.data
@@ -2147,7 +2147,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         fun r b n hr i hi h ↦ ?_, hpost.1.2, hpost.1.1⟩,
       (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 96).rs.length ≤ 4),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
-      fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
+      fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
         (h.elim id False.elim)), ?_⟩
     · have he := (regions_ent hpre hS1 hreg hr).2 i hi
       rcases hRc _ h with h | h
@@ -2172,7 +2172,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         exact hkeep _ (fun hf ↦ not_ent hf (ent_of_obj hS1 hmap (fun j hj ↦ (ho j hj).1)
           (fun j hj ↦ (ho j hj).2) hi)) ((ho i hi).2)
       have hh1 : HoleKept st.data st1.data := hole_walk hpre hS1 hA.kept
-        (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h)
+        (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide +kernel) h)
       refine ⟨hdf2, hh.trans (hh1.trans hfh), run, fun _ ↦ hrel, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
         fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
         ebl, ?_, ⟨hO1.1, fun b hb ↦ ⟨(hO1.2 b hb).1, ?_, (hO1.2 b hb).2.2⟩⟩⟩
