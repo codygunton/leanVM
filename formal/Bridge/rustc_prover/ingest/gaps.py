@@ -45,7 +45,9 @@ OUTSIDE = [
 # Component, phase, its roots (the functions whose demangled name starts with one of these, `<` aside), the outside
 # code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
 # calls through that outside code only, unless an earlier closure took them. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C14: the
+# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees), and
+# `verifier::keccak::weights_of`, which `cpu::prove_execution` calls, with the two window functions it is passed
+# (a root that is outside code the closure takes joins it too). C14: the
 # code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
@@ -53,6 +55,8 @@ OUTSIDE = [
 # for a tier crate (a symbol ending in `x86v3clmul`): those are C15's.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C13", 2, ["verifier::keccak::weights_of", "verifier::keccak::output_word_windows",
+                "verifier::keccak::input_word_windows"], ["rt:verifier"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
 ]
 # C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
@@ -128,6 +132,9 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
         todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
+        for s in todo:
+            if comp[s] in outside:
+                comp[s] = c
         while todo:
             for g in calls[todo.pop()]:
                 if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
