@@ -146,7 +146,7 @@ theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc :=
   have h0 : gPowBlocks m.dmem = [] := by simp [gPowBlocks, TablesBuilt, hn]
   rw [hl]
   refine (h σ m ⟨hrt, hdf, h16, htab, hoff, hgot, hvt, hvoff, hta, fun p hp hp' => hra p hp' hp,
-    hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, ⟨σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab', hw⟩,
+    hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, ⟨σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab', hw, _⟩,
       hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, (fun p ho => ?_), hkl,
         (fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩), htab', hw,
         (fun b hb => by rw [h0] at hb; cases hb), (fun b hb => .inr (hfr hn b hb)), hhk⟩) id
