@@ -28,6 +28,7 @@ the C library's code and, for `drain`, its own code under Kraken's semantics.
 namespace ProverAsm.Runtime.Witness
 
 open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Statement (envStopEntries handleErrorLabel)
 
 @[expose] public section
 
@@ -87,21 +88,30 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | exact wordAt_store_self _ _ (by decide) (by decide)
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
-/-- Every label at `0x3000`, `TOPOLOGY` and `POOL` there, but the runtime's GOT slots: the `j`-th
-at `8 j`. -/
+/-- Every label at `0x3000`, `TOPOLOGY` and `POOL` there, but the runtime's GOT slots, the `j`-th at
+`8 j`, and the stop entries `AtEnvStop` names (`envStopEntries`), the `j`-th at `0x5000000 + 16 j`: each
+at an address of its own, so that `raw_vec::handle_error` is no other stop's entry. -/
 def labelAddr (l : Label) : Int64 :=
-  if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l) else 0x3000
+  if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
+  else if l ∈ envStopEntries then Int64.ofNat (0x5000000 + 16 * envStopEntries.idxOf l) else 0x3000
 
 instance labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
 
-/-- No runtime function's label is a GOT slot's. -/
-theorem syms_not_got : ∀ l ∈ runtimeSyms, l ∉ gotLabels := by decide
+/-- No runtime function's label is a GOT slot's or a stop entry's. -/
+theorem syms_not_got : ∀ l ∈ runtimeSyms, l ∉ gotLabels ++ envStopEntries := by decide
 
-theorem label!_eq {l : Label} (h : l ∉ gotLabels) : Kraken.label! l = 0x3000 :=
-  (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans (ite_eq_right h)
+theorem label!_eq {l : Label} (h : l ∉ gotLabels ++ envStopEntries) : Kraken.label! l = 0x3000 := by
+  rw [List.mem_append, not_or] at h
+  exact (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans
+    ((ite_eq_right h.1).trans (ite_eq_right h.2))
 
-theorem addrOf_eq (l : Label) (h : l ∉ gotLabels) : addrOf l = 0x3000#64 := by
+theorem addrOf_eq (l : Label) (h : l ∉ gotLabels ++ envStopEntries) : addrOf l = 0x3000#64 := by
   rw [addrOf, label!_eq h]; rfl
+
+/-- The stop entries are apart: `handle_error`'s address is no other stop's (decision 14 (c)'s
+negative check holds on the witness). -/
+theorem stops_apart : ∀ l ∈ envStopEntries.tail, Kraken.label! handleErrorLabel ≠ Kraken.label! l := by
+  decide +kernel
 
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) ∧

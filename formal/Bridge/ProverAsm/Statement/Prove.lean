@@ -161,32 +161,22 @@ def RuntimeOk [Host] (S Sw : Nat) (m : MachineData) (own : BitVec 64 → Prop) :
       own = σ.own
 
 /-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
-satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
-entry (`AtAllocFailure`). Every other stop (a panic, an abort) is excluded: the proof refutes it
-(decision 14(c)). -/
+satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure
+(`AtAllocFailure`: an allocation failure's entry, or `raw_vec::handle_error` on its `AllocError`
+arm). Every other stop (a panic, an abort, `handle_error`'s `CapacityOverflow` arm) is excluded: the
+proof refutes it (decision 14(c)). -/
 def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
-    ⟨m, entry⟩
+  ProverAsm.Runtime.SpecOrStopIn AtAllocFailure entry P Q
 
-/-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
-satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
-entry (`AtAllocFailure`). Every other stop (a panic, an abort) is excluded: the proof refutes it
-(decision 14(c)). -/
-def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
-    (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
-    ⟨m, entry⟩
-
-/-- An allocation failure's entry is a stop entry. -/
+/-- An allocation failure is at a stop entry. -/
 theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st) :
     ProverAsm.Runtime.AtStop st := by
-  obtain ⟨l, hl, hpc⟩ := h
-  refine ⟨l, ?_, hpc⟩
-  simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
-  rcases hl with rfl | rfl | rfl | rfl <;> simp [ProverAsm.Runtime.stopEntries]
+  rcases h with ⟨l, hl, hpc⟩ | ⟨hpc, -⟩
+  · refine ⟨l, ?_, hpc⟩
+    simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl | rfl <;> simp [ProverAsm.Runtime.stopEntries]
+  · exact ⟨_, by simp [ProverAsm.Runtime.stopEntries, handleErrorLabel], hpc⟩
 
 /-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
 theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
@@ -233,8 +223,10 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 �
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
 memory kept, and memory changed only in the output's written words and buffer, the stack, the
-runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an allocation
-failure. -/
+runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an
+environmental failure (`AtEnvStop`: an allocation failure, a thread the pool cannot
+create, no entropy for a hash map's keys, or a failed write to stderr; user decision 14 (c)), never at
+an internal panic. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=
@@ -246,7 +238,7 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → P
           OutRegion (reg initState .rsi) buf cap unit p ∨
             InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨
             (initState.dmem.get? p).isNone)) ∨
-      AtAllocFailure st)
+      AtEnvStop st)
     ⟨initState, Kraken.label! entry⟩
 
 /-! ## The end statements -/

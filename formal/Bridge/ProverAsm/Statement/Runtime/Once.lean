@@ -110,13 +110,15 @@ def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- **`Once::call`'s contract**, with the runtime at `σ` and `S` bytes of stack for the closure,
 for a closure at `f` that from each entry `m` meeting `P` returns as `OnceReturn` says, with
-`Q m`, or stops: from an entry `m` meeting `P` and `OncePre`, the call either stops or returns as
-`OncePost` says. -/
+`Q m`, or stops in `Stp`: from an entry `m` meeting `P` and `OncePre`, the call either stops in `Stp`
+(only where the closure does: `Once::call`'s own code has no panic, it ignores the `futex` calls'
+results) or returns as `OncePost` says. -/
 def OnceCallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop)
+  ∀ (Stp : MachineState → Prop) (σ : RtState) (f : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    (∀ m, P m → SpecOrStop f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
-    SpecOrStop (Kraken.label! onceCallLabel)
+    (∀ m, P m → SpecOrStopIn Stp f (OnceCallback rt S σ m)
+      (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
+    SpecOrStopIn Stp (Kraken.label! onceCallLabel)
       (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 end
