@@ -828,9 +828,17 @@ def w1065vs1 : List (Nat × Sym) :=
     (1013, .var 1013), (1029, .var 1029), (1412, .var 1412), (1260, .var 1142), (1261, .var 1143),
     (1262, .var 1144), (1142, .var 1142), (1143, .var 1143), (1144, .var 1144)] ++ keepSV
 
-/-- The coordinates' count nonzero and at most `r9max` (R9, ghost 32). -/
+/-- The coordinates' count above R9 (ghost 32): `48 n` past `isize::MAX`. -/
+def big48 : SBool :=
+  .and (.not (.cmp .ult .W64 (.load 8 16 8) (.var 32))) (.not (.cmp .eq .W64 (.load 8 16 8) (.var 32)))
+
+/-- The block's head: the offsets' bounds check (1679) with the block's index past layout `s`'s count; the leaves'
+sizes past the blocks' (1309); `48 n` past `isize::MAX` (1697); a second bounds check (1559) on the index the first
+passed; the edges with the coordinates' count nonzero and at most `r9max` (R9, ghost 32). -/
 def w1065chk (s : Nat) : List (Leaf → Bool) :=
-  [fun _ => true, fun _ => true, fun _ => true, fun _ => true,
+  [fun lf => condIn (inOffs s 31) true lf, fun _ => true,
+   fun lf => condIn (inOffs s 31) false lf && condIn big48 true lf,
+   fun lf => condIn (inOffs s 31) true lf && condIn (inOffs s 31) false lf,
    fun lf => missesR [8] lf && condIn (inOffs s 31) false lf && hasG (c1065 s) (c1138 s) [] w1065vs0 lf && frameOnly lf,
    fun lf => missesR [8] lf && condIn (inOffs s 31) false lf &&
      condIn (.cmp .eq .W64 (.bin .and .W64 (.load 8 16 8) (.load 8 16 8)) (.lit 0)) false lf &&
@@ -922,7 +930,7 @@ def w1119chk (s : Nat) : List (Leaf → Bool) :=
    fun lf => condIn (.cmp .ult .W64 (.var 32) (.var (1164 + 4 * s))) true lf &&
      condIn (.not (.cmp .eq .W64 (.bin .and .W64 left32 left32) (.lit 0))) false lf &&
      hasG (c1119 s) (c1138 s) [] (w1119vs1 s) lf && frameOnly lf,
-   fun _ => true]
+   fun lf => condIn (.cmp .ult .W64 (.var 32) (.var (1164 + 4 * s))) false lf]
 
 theorem w1119_chk0 : (run code jumpTargets cutsC (c1119 0).i (c1119 0).S).all (leavesOk (w1119chk 0)) = true := by
   rw [w1119_0]; decide +kernel

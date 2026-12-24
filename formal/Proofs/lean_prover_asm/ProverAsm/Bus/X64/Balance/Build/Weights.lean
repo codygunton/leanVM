@@ -271,10 +271,10 @@ theorem malloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   have hborn : (List.range' 7 (c.B.rs.length - 7)).all
       (fun r => ([] : List Nat).contains r || c.B.born.contains r) = true := by rw [hl7]; rfl
   refine alloc_stepE (XB := []) h hSr hA hrsA hlabA hok hlimA hl hstop (Nat.le_of_eq hp7.symm) hcp hrsB hpos hborn hbdB
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
-    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) hn (al := MallocAligned n)
+    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hn, h2⟩) hn (al := MallocAligned n)
     (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_
   intro st2 σ σ1 L hs1 hreg hq hs2 hkeep _
   have h0 : (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data).regions[0]? =
