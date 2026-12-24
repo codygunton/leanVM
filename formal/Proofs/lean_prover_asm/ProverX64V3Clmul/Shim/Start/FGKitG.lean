@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Shim.Start.Witness
 
 - `gOf_id`: an edge whose substitution keeps every ghost;
 - `pairs_get`, `srec_word`, `ent_word`: the stream records' and the value counts' words;
-- `WitVec.frame`: the witness in memory that agrees on its blocks, its blocks read alike;
+- `WitVec.frameAgree`: the witness in memory that agrees on its blocks, its blocks read alike;
 - `GCore.frame`, `GCore.congr`: phase G's facts in other memory, over other ghosts;
 - `GFail.frame`: a failure's facts after a call that keeps the blocks but `more`;
 - `errWit_of_gfail`: **the failures' shared lemma**, `GFail` with no block besides the witness's
@@ -131,7 +131,7 @@ theorem elem_addr (p j : Nat) :
 
 /-- **The witness in memory that agrees on its blocks**: it holds the same elements, its blocks
 read alike. -/
-theorem WitVec.frame {g : Nat → BitVec 64} {w : List (String × List (List E))}
+theorem WitVec.frameAgree {g : Nat → BitVec 64} {w : List (String × List (List E))}
     (h : WitVec d g w) (hag : Agree d d' (wBlocks d (g 53).toNat (g 54).toNat (g 52).toNat)) :
     WitVec d' g w ∧
       wBlocks d' (g 53).toNat (g 54).toNat (g 52).toNat = wBlocks d (g 53).toNat (g 54).toNat (g 52).toNat := by
@@ -261,7 +261,7 @@ theorem GCore.frame {g : Nat → BitVec 64} {d d' : MachineData} {names : List S
   have hstat := ctrl_agree hb0.2.2.2.2 hb.2.2.2.2 hcs
   obtain ⟨hM', hbeq⟩ := MapHolds.frame hM hhdr hstat
     (fun b hb i hi ↦ hblk b (List.mem_append_left _ (List.mem_append_right _ hb)) i hi)
-  obtain ⟨hW', hweq⟩ := WitVec.frame hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
+  obtain ⟨hW', hweq⟩ := WitVec.frameAgree hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
   obtain ⟨hN', hO'⟩ := namesOps_frame hb0 hb hN hO fun b hb i hi ↦
     hblk b (List.mem_append_left _ (List.mem_append_left _ hb)) i hi
   refine ⟨⟨by rw [hbeq, hweq]; exact hb, hN', hO', hM', hW', fun h0 ↦ ?_, hwc⟩, hbeq, hweq⟩
@@ -281,7 +281,7 @@ theorem GFail.frame {g : Nat → BitVec 64} {d d' : MachineData} {more more' : L
   obtain ⟨o, s, w, hlead, h29, hlt, -, hok, hW⟩ := hF
   obtain ⟨hHB, hok'⟩ := hints_congr (fun b hb i hi ↦ hblk b (List.mem_append_left _ hb) i hi)
     (fun _ hx ↦ hx) (fun k hk ↦ hhdr.field (by omega)) hok
-  obtain ⟨hW', hweq⟩ := WitVec.frame hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
+  obtain ⟨hW', hweq⟩ := WitVec.frameAgree hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
   exact ⟨o, s, w, hlead, h29, hlt, by rw [hHB, hweq]; exact hb, hok', hW'⟩
 
 /-- The hint map's table well formed, from `MapHolds`. -/
