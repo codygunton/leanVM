@@ -84,7 +84,7 @@ def proveExecutionLabel : Label :=
 the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d p n ks`, the `n`
 lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
 (`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
-argument), so an instance's 296 bytes hold no pointer into themselves.
+argument, a range that does not wrap), so an instance's 296 bytes hold no pointer into themselves.
 
 What `build` reads of a run (`execArgs`): its bytes are `build`'s arguments (`ExecAtUr`, lane A's
 `ExecAt` with the unconstrained reads `e.unconstrainedReads`), the memory image's words and length,
@@ -97,7 +97,7 @@ the layout), which kills `build`'s internal panics on `g_powers[count]`; the run
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
   execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
-    {bl : List HeapBlock}, execAt d a e bl →
+    {bl : List HeapBlock}, execAt d a e bl → NoWrap a' 296 →
     (∀ i < 296, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) →
     (∀ b ∈ bl, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     execAt d' a' e bl

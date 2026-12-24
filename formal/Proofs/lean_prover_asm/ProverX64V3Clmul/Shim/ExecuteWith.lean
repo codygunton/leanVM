@@ -1556,7 +1556,7 @@ theorem exit_step (hpre : ExecuteWithPre PR rt S σ0 T pool wp cell tb sc x PW N
     | .ok (some r), hR, ⟨hks, _, _, tr, hx, htd⟩ =>
       obtain ⟨hrel, hpow⟩ := hRok.ok r hR tr
       subst hks
-      refine ⟨_, hrel, ebl, kbl, hvec', hO, hnr', hsl, ?_, XR.execAt_move hx hmove hebl, htd, hpow⟩
+      refine ⟨_, hrel, ebl, kbl, hvec', hO, hnr', hsl, ?_, XR.execAt_move hx (pre_objs hpre _ (List.mem_cons_self ..)).2.1 hmove hebl, htd, hpow⟩
       rw [fieldOf_move (N := 296) hmove (by decide)]
       exact hn1
   · -- an error, its fields copied under the niche `-1`

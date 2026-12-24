@@ -1639,7 +1639,8 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
       cases run.1 with
       | ok e =>
         rintro ⟨h0, hx, htd⟩
-        exact ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)], XR.execAt_move hx hmove hebl, htd⟩
+        exact ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)],
+          XR.execAt_move hx (hframe (o := 680) (n := 296) (by omega) (by omega)).2 hmove hebl, htd⟩
       | error e =>
         rintro ⟨h0, hx⟩
         refine ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)],
@@ -1799,7 +1800,8 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
     hfr1 _ (owned_fr hO (List.mem_append_left _ hb) hi)
   have hexec1 : XR.execAt st1.data.dmem (base m0 + BitVec.ofNat 64 88) e ebl :=
-    XR.execAt_move hexec hmove hebl
+    XR.execAt_move hexec (frame_obj hpre hS hrsp hk01 (fun a h ↦ hrt.2.2.2 a h) (o := 88) (n := 296)
+      (by decide) (by decide) (by decide)).2.1 hmove hebl
   -- The lanes' `Vec` at `376(%rsp)`.
   have hv : ∀ j < 3, fieldOf st1.data.dmem (base m0 + BitVec.ofNat 64 384) j = (g (20 + j)).toNat :=
     fun j hj ↦ by
