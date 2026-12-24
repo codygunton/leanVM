@@ -26,12 +26,12 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 
 /-- `3480`: the overlay's first group (region 14, 16-aligned, read-only). -/
 def cCounts0 : Cut2 :=
-  sc 3480 [] (rs := [outR, (46, 16)]) (al := [outAl, (.load 13 408 8, 14, 0)]) (ro := [14])
+  sc 3480 [] (words := mw) (rs := [outR, (46, 16)]) (al := [outAl, (ovC, 14, 0)]) (ro := [14])
     (bnds := [alignFact 14 16])
 
 /-- `3500` (`.LSegmentsRun_548`): the next group at R12 (region 14, 16-aligned, read-only). -/
 def cCountGroup : Cut2 :=
-  sc 3500 [] (rs := [outR, (46, 16)]) (al := [outAl, (.reg .r12, 14, 0)]) (ro := [14])
+  sc 3500 [] (words := mw) (rs := [outR, (46, 16)]) (al := [outAl, (.reg .r12, 14, 0)]) (ro := [14])
     (bnds := [alignFact 14 16])
 
 /-- `3511`: the bucket, 48 bytes ending at `R15 + RAX` (read-only). -/
@@ -42,7 +42,7 @@ def cCountPg : Cut2 := evPg 3536 .rcx
 
 /-- `3539`: the cell at `RCX + RAX` (region 14); RDX the `Mem`. -/
 def cCountCell : Cut2 :=
-  sc 3539 [] (rs := [outR, (46, 32)])
+  sc 3539 [] (words := mw) (rs := [outR, (46, 32)])
     (al := [outAl, (.bin .add .W64 (.reg .rcx) (.reg .rax), 14, 0),
       (.bin .add .W64 (.reg .rax) (.reg .rcx), 14, 0), (.reg .rdx, 3, 0)]) (bnds := evAligned)
 

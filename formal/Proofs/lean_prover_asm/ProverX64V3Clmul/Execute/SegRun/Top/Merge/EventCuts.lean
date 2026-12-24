@@ -38,10 +38,10 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 def evAligned : List (Sym × Nat) :=
   [alignFactAt 0 712 16, alignFactAt 0 456 16, alignFactAt 0 808 16, alignFactAt 0 536 16]
 
-/-- A cut of the events at `i`: output `j` and the windows `ws` (sizes, with their aliases) from
+/-- A cut of the events at `i`: the merge's words (`mw`), output `j` and the windows `ws` (sizes, with their aliases) from
 region `14`, those of `ro` read-only. -/
 def evT (i : Nat) (ro : List Nat) (ws : List (Nat × List (Sym × Int))) : Cut2 :=
-  sc i [] (rs := outR :: ws.zipIdx.map fun (w, k) ↦ (46 + k, w.1))
+  sc i [] (words := mw) (rs := outR :: ws.zipIdx.map fun (w, k) ↦ (46 + k, w.1))
     (al := outAl :: ws.zipIdx.flatMap fun (w, k) ↦ w.2.map fun (a, o) ↦ (a, 14 + k, o)) (ro := ro)
     (bnds := evAligned)
 
