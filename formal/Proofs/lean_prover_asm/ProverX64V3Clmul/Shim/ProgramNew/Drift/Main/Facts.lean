@@ -297,6 +297,16 @@ theorem rtAt_leaf (hpre : Pre rt S σ0 xs m0) (hS : 4176 ≤ S)
     obtain ⟨h1, h2⟩ := inLim_frame hpre hS hA hrs0 hl ha
     exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS h1 h2)
 
+/-- **The hole across a leaf** that writes only the frame, data memory at the entry. -/
+theorem hole_leaf (hpre : Pre rt S σ0 xs m0) (hS : 4176 ≤ S)
+    (hA : At2 k m0 4176 (Out σ0 S m0) Hp cc P g st) (hrs0 : cc.rs[0]? = some (17, 4184))
+    {st' : MachineState} {Sy : SState} (hm : Match (cc.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : FrOnly lim = true) : HoleKept st.data st'.data :=
+  HoleKept.of_sameOutside (m := st.data) (hm.sameOutside_within hA.wf hw) fun a ha => by
+    obtain ⟨h1, h2⟩ := inLim_frame hpre hS hA hrs0 hl ha
+    exact hA.kept _ (frame_ok hpre hS h1 h2).1
+
 /-! ## The stack of a callee -/
 
 variable {Sr : Nat}

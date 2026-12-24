@@ -191,6 +191,7 @@ theorem entry_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 x
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr) ⟨(ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf, hr,
         v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) rfl hv,
+        hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide),
         σ0, rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrtA,
         .inl ⟨by omega, ?_, rfl, rfl⟩⟩⟩)
     show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 32 = g0 m0 17 + BitVec.ofNat 64 32
@@ -206,7 +207,8 @@ theorem entry_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 x
         .inr) ⟨(ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf, hr, by omega,
           by show (kS.eval (entry.envAt k (g0 m0) m0)).toNat = _; rw [hk]; omega, ?_,
         v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) rfl hv,
-        rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrtA⟩⟩)
+        rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrtA,
+        hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide)⟩⟩)
     show (BinOp.apply .shl .W64 (kS.eval (entry.envAt k (g0 m0) m0)) (BitVec.ofNat 64 5)).toNat = _
     rw [shl5_toNat (by rw [hk]; omega), hk]
     omega

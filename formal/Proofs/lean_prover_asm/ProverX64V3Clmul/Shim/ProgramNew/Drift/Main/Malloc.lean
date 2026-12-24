@@ -133,7 +133,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4176 
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4176 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g' st') st := by
   have hS : 4176 ≤ S := by omega
-  obtain ⟨hdf, h20, h128, h21, h22, hv, hrt⟩ := hA.p
+  obtain ⟨hdf, h20, h128, h21, h22, hv, hrt, hh⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMa ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -165,10 +165,11 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4176 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 23)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => (h : False).elim), hdf2, h20, h128, h21,
-    v_call hpre hSr hpost hrt1 hrsp hk0 (fun _ _ h => h) rfl hv1, σ1,
+    v_call hpre hSr hpost hrt1 hrsp hk0 (fun _ _ h => h) rfl hv1,
+    (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hal.2.2, σ1,
     rtAt_post hpost hrt1 hk0 (fun a (h : False) => h.elim), ?_⟩
   show (reg st2.data .rax = 0 ∧ _) ∨ (reg st2.data .rax ≠ 0 ∧ _)
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+  rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
   · exact .inl ⟨h0, hl⟩
   · rw [hrdi] at hl hH
     refine .inr ⟨h0, hl, hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
@@ -183,7 +184,7 @@ theorem pm_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m
     Eventually (step1 Host.exe)
       (fun st' => (∃ g', At2 k m0 4176 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g' st') ∨
         ProverAsm.Statement.AtAllocFailure st') st := by
-  obtain ⟨hdf, h20, h128, h21, hv, σ, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, h20, h128, h21, hv, hh, σ, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -196,7 +197,8 @@ theorem pm_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr) ⟨(ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf, h20,
-      v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) rfl hv, σ,
+      v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) rfl hv,
+      hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide)), σ,
       rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrt,
       .inr ⟨h128, h21, h0, hl, hnb.kept hk1⟩⟩⟩)
 

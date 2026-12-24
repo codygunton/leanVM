@@ -44,7 +44,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4176 �
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4176 (Out σ0 S m0) Hp x (PX rt σ0 m0 xs) g' st') st := by
   have hS : 4176 ≤ S := by omega
-  obtain ⟨hdf, h20, ⟨ys, hyp, hv⟩, σ, hrt, hscr⟩ := hA.p
+  obtain ⟨hdf, h20, ⟨ys, hyp, hv⟩, hh, σ, hrt, hscr⟩ := hA.p
   have hlen : ys.length = xs.length := hyp.length_eq
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRd ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -63,7 +63,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4176 �
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
           .inr) ⟨(ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
           ⟨ys, hyp, v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hlen hv⟩,
-          σ, rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrt, hl⟩⟩
+          hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide)), σ, rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) hrt, hl⟩⟩
     · omega
   · -- `free` of the block
     have hc1 : 128 < (g 20).toNat := by
@@ -102,7 +102,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4176 �
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
     intro st2 ⟨⟨σ2, hcase⟩, hdf2⟩
     have hrdi0 : reg st1.data .rdi ≠ 0 := by rw [hrdi]; exact h0
-    obtain ⟨-, hpost, hl2⟩ := hcase.resolve_left fun h => hrdi0 h.1
+    obtain ⟨-, hpost, hl2⟩ := hcase.1.resolve_left fun h => hrdi0 h.1
     refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2.2 a h).imp_left .inl)
         (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => (hblk a h).imp_left .inl)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
@@ -111,7 +111,8 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4176 �
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => (h : False).elim),
-      hdf2, ⟨ys, hyp, v_call hpre hSr hpost hrt1 hrsp hk0 (fun a hV hb => ?_) hlen hv1⟩, σ2,
+      hdf2, ⟨ys, hyp, v_call hpre hSr hpost hrt1 hrsp hk0 (fun a hV hb => ?_) hlen hv1⟩,
+      (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hcase.2, σ2,
       rtAt_post hpost hrt1 hk0 hblk, by rw [hl2, hrdi, hl, List.erase_cons_head]⟩
     obtain ⟨hmv, hov, -⟩ := v_ok hpre hV
     rcases hblk a hb with h | h
@@ -129,7 +130,7 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (xs : List Ent) (m0 : MachineD
 theorem x_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0)
     (hA : At2 k m0 4176 (Out σ0 S m0) Hp x (PX rt σ0 m0 xs) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 xs m0) st := by
-  obtain ⟨hdf, ⟨ys, hyp, hv⟩, σ, hrt, hl⟩ := hA.p
+  obtain ⟨hdf, ⟨ys, hyp, hv⟩, hh, σ, hrt, hl⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn := pre_n hpre
   have hlen : ys.length = xs.length := hyp.length_eq
@@ -145,7 +146,8 @@ theorem x_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0
     ⟨⟨e3, hrt'.1, hrt'.2.1.1, e4.mono fun a h => ?_,
       fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.2.1.2⟩, fun a h => hrt'.2.2 a h⟩,
     fun b hb => by rw [hl]; exact hb, fun b hb => by rw [hl] at hb; exact hb,
-    hyp.map entBytes, Drift.ents_bytes ys _ hv'⟩
+    hyp.map entBytes, Drift.ents_bytes ys _ hv',
+    hh.trans (hole_leaf hpre hS hA rfl hm (lim := []) (by decide +kernel) (by decide))⟩
   rcases h with h | h | h | h
   · rw [List.append_nil] at h
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h

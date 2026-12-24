@@ -31,14 +31,15 @@ open ProverX64V3Clmul.Shim.ProgramNew.Coll (Ent)
 def PMa [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 128 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
-    (g 22).toNat = 32 * rN xs.length ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧ RtAt rt σ0 m0 σ0 d
+    (g 22).toNat = 32 * rN xs.length ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧ RtAt rt σ0 m0 σ0 d ∧
+    HoleKept m0 d
 
 /-- After `malloc`: RAX (ghost 23) null with the live blocks as they were, or a block of `32 rN n`
 bytes handed out, now live. -/
 def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 128 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
-    ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
+    ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧ HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
       ((g 23 = 0 ∧ σ.live = σ0.live) ∨
         (g 23 ≠ 0 ∧ σ.live = (g 23, 32 * rN xs.length) :: σ0.live ∧
           NewBlk σ0 m0 σ d (g 23) (32 * rN xs.length)))
@@ -55,20 +56,20 @@ def Scr (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState) (g : Nat →
 def PDs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
+    HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- After `drift::sort`: `v` holds a permutation of `xs`, the scratch. -/
 def PRd [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧
     (∃ ys : List Ent, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
+    HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- At the return: `v` holds a permutation of `xs`, the live blocks the entry's. -/
 def PX [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (∃ ys : List Ent, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = σ0.live
+    HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = σ0.live
 
 end
 

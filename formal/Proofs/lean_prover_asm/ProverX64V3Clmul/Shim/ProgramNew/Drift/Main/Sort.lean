@@ -39,7 +39,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 4176 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 xs) g' st') st := by
   have hS : 4176 ≤ S := by omega
-  obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p
+  obtain ⟨hdf, h20, hv, hh, σ, hrt, hscr⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hF := toNat_sub_ofNat (x := rspOf m0) (n := 4176) (by omega)
   have hn := pre_n hpre
@@ -139,14 +139,15 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InV m0 a ∨ InBuf σ0 m0 σ a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σ', ys, hpost, hlive, hno, hys, hperm, hdf2⟩
+  intro st2 ⟨σ', ys, hpost, hlive, hno, hys, hperm, hdf2, hh2⟩
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hk2, hpost.1.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => (h : False).elim),
-    hdf2, h20, ⟨ys, hperm, by rw [← hrdi]; exact hys⟩, σ',
+    hdf2, h20, ⟨ys, hperm, by rw [← hrdi]; exact hys⟩,
+    (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hh2, σ',
     ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
   · -- the footprint
     rcases h with h | h | h | h
