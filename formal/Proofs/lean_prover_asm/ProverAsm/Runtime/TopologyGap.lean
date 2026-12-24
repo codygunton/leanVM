@@ -233,10 +233,16 @@ theorem topo_once_frame {S Sc : Nat} {m m' : MachineData} (hS : topoCallFrame + 
   rw [scratchRet_iff hR htop]
   omega
 
-/-- The new contract asks more of its entry: the old one implies it. -/
-theorem topologyInitSpec_of_old [Host] {rt : Runtime} {S : Nat} (h : TopologyInitSpecOld rt S) :
-    TopologyInitSpec rt S :=
-  fun σ m hm ↦ h σ m ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1⟩
+/-- The new contract asks more of its entry: its precondition implies the old one's. -/
+theorem topoPre_old_of_new [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64}
+    {m : MachineData}
+    (hm : RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧ NoWrap (addrOf topologyLabel) 24 ∧
+      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ∀ r ∈ hrkRegions, ¬ InRange r.1 r.2 p) ∧
+      GotApart (addrOf topologyLabel) 24 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ TopoReady S σ m ∧
+      ((∃ T, TopologyAt T m.dmem) ∨ TopoKeys S σ tb m)) :
+    RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧ NoWrap (addrOf topologyLabel) 24 ∧
+      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p) ∧ GotApart (addrOf topologyLabel) 24 :=
+  ⟨hm.1, hm.2.1, hm.2.2.1, fun p hp ↦ (hm.2.2.2.1 p hp).1, hm.2.2.2.2.1⟩
 
 section Run
 

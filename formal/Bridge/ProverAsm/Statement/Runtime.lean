@@ -51,7 +51,7 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsAccesses rt S (fun d ↦ tb + tlsOff d) ∧ Log10Spec S ∧
     CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S ∧
+    TopologyInitSpec rt S tb ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S ∧
     HashmapRandomKeysSpec rt S
 
 /-- **The runtime's contracts at the end statements**: `Contracts` at the budget `S`, `drain`'s at
