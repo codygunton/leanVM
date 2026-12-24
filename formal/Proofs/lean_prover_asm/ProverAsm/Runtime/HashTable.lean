@@ -264,7 +264,7 @@ block (`RtPost`), and the runtime owns at most what it owned, what was unmapped 
 block; the header's table `t'` holds `mp'`; its block is live, the old one or one handed
 out (`Moved`), and replaces the old one among the live blocks; what a next call on the table needs
 again holds (the header not the runtime's, the header, the stack and the table apart); the
-direction flag is clear. -/
+direction flag is clear; the hole is left alone (`HoleKept`, decision 11). -/
 def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
     (add : Nat)
     (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V)
@@ -277,7 +277,8 @@ def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → 
     BlocksLive σ' m'.dmem (block size ctrl' t'.mask) ∧
     σ'.live = block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live ∧
     Moved S σ σ' m m' (block size ctrl t.mask) (block size ctrl' t'.mask) ∧
-    NotOwned σ' [(a, 32)] ∧ Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl' t'.mask)
+    NotOwned σ' [(a, 32)] ∧ Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl' t'.mask) ∧
+    HoleKept m m'
 
 /-- **The contract of `reserve_rehash`'s copy `sym`** (`RawTable<T>::reserve_rehash(&mut self, add,
 hasher, Infallible)`, `add` folded into the copy): for entries of `size` bytes encoded by `enc`,
