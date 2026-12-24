@@ -260,9 +260,9 @@ cut's two reads of `__cxa_thread_atexit_impl`'s slot; versus the loader slots th
 (2455 on the link c6576248…) are all `lea` address constants: the 83 of named functions (function pointers,
 `externFunction`) are VERIFIED with their exact effective addresses against `.symtab` (lane A's held check,
 d25dd7a379); the 2372 of assembler locals (2265 `externPanic`, 107 `externUnstated`) stay OPEN and
-UNVERIFIED, classified by use (mostly panic entries' arguments, 68 stack stores), of which 405 uses that live
-past the straight line (at a jump 247, a label 153, a conditional jump 11, an indirect call 1) are NOT
-traced. No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
+UNVERIFIED, classified by use, one use each: 1892 traced to a panic entry's argument register, 68 to a stack
+store, and 412 that live past the straight line (at a jump 247, a label 153, a conditional jump 11, an
+indirect call 1) are NOT traced. No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
 in the model, that no store of either run writes a loader slot is OWED with the proof of consumption.
 The stop entries are apart (`StopsApart` over the union's sorted sections: no non-stop callable at a stop
 address, and every other directive there in the stop's own section). The statement does not take it as a premise: it is what a
