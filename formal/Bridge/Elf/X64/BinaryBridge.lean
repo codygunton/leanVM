@@ -271,9 +271,10 @@ def X64ElfLayout.flatLayoutExt (spec : X64ElfSpec) (lay : X64ElfLayout)
     instrSize_pos := fun _ => by omega
     alignSize := fun i => max 1 (tree.get i) }
 
-/-- `structuralOk` over the checked sections and `X` together: the section lengths, the `NatTree` bound,
-no section overlapping or wrapping (so `X` redefines no checked byte), and every label of the union
-distinct (so `X` redefines no checked label). -/
+/-- `structuralOk` over the checked sections and `X` together: the section lengths, each section of `X` with
+one size per directive (so it shifts no later section's sizes in the `NatTree`, and the per-directive
+addresses of the checked code are determined), the `NatTree` bound, no section overlapping or wrapping (so `X`
+redefines no checked byte), and every label of the union distinct (so `X` redefines no checked label). -/
 def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
     (X : List (FlatSec Instr ConstExpr)) : Bool :=
   let secs := lay.sortedSectionsExt spec X
@@ -284,6 +285,7 @@ def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
   decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
   decide (lay.relroAddrs.length = spec.relroSecs.length) &&
   decide (lay.dataAddrs.length = spec.dataSecs.length) &&
+  X.all (fun s => s.dirSizes.length == s.prog.length) &&
   decide ((flattenDirSizes secs).length ≤ 1048576) &&
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
