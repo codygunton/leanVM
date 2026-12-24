@@ -11,8 +11,7 @@ The plan `wPlan`: one op, `Xor(0, 0, 0)`, no hint list, no stream; its program `
 
 `wKit`: the kit whose `Shared` says that the plan's bytes are `wmem`'s (`wShared`), which keeps
 its frame law by definition and gives the layout (`planAt`) and the sites (`sitesAt`); its
-`Entries` holds of a stream without entries (the witness has no stream), `Held` always (it pushes no
-row before the walk).
+`Entries` and `Held` hold always (the witness has no stream and pushes no row before the walk).
 -/
 
 @[expose] public section
@@ -156,10 +155,37 @@ theorem sitesReads {d pl plan prog ph} (hs : wShared d pl plan prog ph) :
   · obtain ⟨rfl, rfl⟩ := hz h1 h2 h3 h4
     rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
 
+/-- The stream's entries at `e` are the witness's one entry, `wmem`'s on the plan's bytes. -/
+def wEntries (d : DataMem) (e : BitVec 64 × Nat) (st : ProverAsm.Model.Execute.Stream) : Prop :=
+  e = (A entA, 1) ∧ st.entries = some #[[wE]] ∧ ∀ p, wReads p → d.get? p = wmem.get? p
+
+/-- **The entry's `Vec<F192>`**, among the plan's bytes. -/
+theorem entriesVec {d e st es} (h : wEntries d e st) (he : st.entries = some es) :
+    ∀ j (hj : j < es.size), SegWalk.EntryVecAt wReads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j] := by
+  obtain ⟨rfl, h2, hd⟩ := h
+  rw [h2] at he
+  cases he
+  intro j hj
+  obtain rfl : j = 0 := by simp at hj; omega
+  show SegWalk.EntryVecAt wReads d (A entA + BitVec.ofNat 64 (24 * 0)) [wE]
+  have hv := reads_of (a := A valA) (o := 0x7E0) (n := 24) (by paddr) (by omega) (by omega)
+  have ha := reads_of (a := A entA + BitVec.ofNat 64 (24 * 0)) (o := 0x7C0) (n := 24) (by paddr)
+    (by omega) (by omega)
+  refine ⟨⟨1, A valA⟩, ⟨planWord hd (o := 0x7C0) (by paddr) (by omega) (by omega) (by decide)
+      (by decide), planWord hd (o := 0x7C8) (by paddr) (by omega) (by omega) (lt256 _) (by decide),
+      planWord hd (o := 0x7D0) (by paddr) (by omega) (by omega) (by decide) (by decide),
+      by decide⟩, ha.1, ha.2, by simpa using hv.1, fun v hv' ↦ ?_⟩
+  obtain rfl : v = 0 := by simp at hv'; omega
+  show SegWalk.WordE d (A valA + BitVec.ofNat 64 (24 * 0)) wE ∧ _
+  refine ⟨⟨planWord hd (o := 0x7E0) (by paddr) (by omega) (by omega) (by decide) (by decide),
+    planWord hd (o := 0x7E8) (by paddr) (by omega) (by omega) (by decide) (by decide),
+    planWord hd (o := 0x7F0) (by paddr) (by omega) (by omega) (by decide) (by decide)⟩, ?_⟩
+  simpa using hv.2
+
 /-- **The witness's kit.** -/
 def wKit : MemWalkKit where
   Shared := wShared
-  Entries _ _ st := st.entries = none
+  Entries := wEntries
   reads := wReads
   shared_frame := by
     rintro d d' pl plan prog ph ⟨h1, h2, h3, h4, hd⟩ he
@@ -200,12 +226,15 @@ def wKit : MemWalkKit where
   shared_hdr := by
     rintro d pl plan prog ph ⟨rfl, rfl, rfl, rfl, hd⟩
     exact reads_of (o := 0x608) (by paddr) (by omega) (by omega)
-  entries_frame _ _ _ _ h _ := h
+  entries_frame := by
+    rintro d d' e st ⟨h1, h2, hd⟩ he
+    exact ⟨h1, h2, fun p hp ↦ (he p hp).trans (hd p hp)⟩
   entries_next _ _ _ _ h := h
-  entries_vec _ _ _ _ h hs := absurd (h.symm.trans hs) (by simp)
+  entries_vec _ _ _ _ := entriesVec
   Held _ _ _ _ _ _ := True
   held_move _ _ _ _ _ _ _ _ _ _ _ := trivial
-  held_push _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
+  held_lanes _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
+  held_rows _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
 
 /-- The witness's plan is shared. -/
 theorem wKit_shared : wKit.Shared wmem (A planA) wPlan wProg wPh :=

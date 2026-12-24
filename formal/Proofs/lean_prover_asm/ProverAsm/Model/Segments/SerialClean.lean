@@ -6,15 +6,17 @@ public import ProverAsm.Model.Segments.Preserve
 /-!
 # The serial run keeps nothing past `used`
 
-Every operation of `Mem` keeps `Mem.Clean` (`MemInv`), so a pass of the loop does
-(`walkStepM_pres`), and so does every state the serial run reaches (`reaches_clean`).
+Every operation of `Mem` keeps `Mem.Clean` (`MemInv`), so a hint does (`runHint_clean`), an op
+does (`runOp_clean`), a pass of the loop does (`walkStepM_pres`), and so does every state the
+serial run reaches (`reaches_clean`).
 -/
 
 namespace ProverAsm.Model.Segments
 
 open LeanVM LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Plan Run WalkState GPowTable Machine Preserves walkStep
-  walkStep_eq_M walkStepM_pres)
+  walkStep_eq_M walkStepM_pres RHint Op runHint runOp runHint_eq_M runOp_eq_M runHintS_pres
+  runOpS_pres)
 
 @[expose] public section
 
@@ -34,6 +36,16 @@ theorem mem_clean_preserves : Preserves (M := Mem T) Mem.Clean where
   gGrow _ k h := h.gGrow k
   gPow _ _ h := h
   gLogBelow _ x b h := h.gLogBelow x b
+
+/-- A hint keeps nothing past `used`. -/
+theorem runHint_clean {m m' : Mem T} {r r' : Run} {h : RHint} {sid : Nat} (hm : m.Clean)
+    (hr : runHint m r h sid = .ok (m', r')) : m'.Clean :=
+  runHintS_pres mem_clean_preserves r h sid m r' m' hm (by rw [runHint_eq_M, hr]; rfl)
+
+/-- An op keeps nothing past `used`. -/
+theorem runOp_clean {plan : Plan} {ks ks' : Array KeccakState} {m m' : Mem T} {r r' : Run}
+    {op : Op} (hm : m.Clean) (hr : runOp plan ks m r op = .ok (m', r', ks')) : m'.Clean :=
+  runOpS_pres mem_clean_preserves plan ks r op m (r', ks') m' hm (by rw [runOp_eq_M, hr]; rfl)
 
 /-- A pass of the serial loop keeps nothing past `used`. -/
 theorem walkStep_clean {plan : Plan} {ks : Array KeccakState} {m : Mem T} {r : Run}

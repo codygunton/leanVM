@@ -13,7 +13,7 @@ public import ProverAsm.Runtime.Bytes
 | `[0, 0xA000)` | the statics: `TOPOLOGY`'s `Once` word `1` (not complete) |
 | `[0xA000, 0xA068)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
 | `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`) |
-| `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, eleven live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001420` |
+| `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, twelve live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001620` |
 | `[0x20000000, 0x20400000)` | the segment worker's two pages (zeros) |
 | `[0x30000000, 0x30001000)` | the walk's objects and the plan, the segment worker's from `0x800` (`dataByte`) |
 
@@ -56,14 +56,18 @@ abbrev planA : Nat := dBase + 0x600
 abbrev progA : Nat := dBase + 0x680
 abbrev atA : Nat := dBase + 0x700
 abbrev opsA : Nat := dBase + 0x740
+/-- The stream's entries' slice: one entry, a `Vec<F192>`. -/
+abbrev entA : Nat := dBase + 0x7C0
+/-- The entry's one value. -/
+abbrev valA : Nat := dBase + 0x7E0
 
 /-- The live blocks: `0`–`4` the g-power table's strides and its indices' slots and tags, `5` the
 bytecode counts, `6` the `Mem`'s page table, `7` its links' table (four buckets of 32 bytes, then
 the control bytes), `8` the one link's `Vec<u32>`, `9` the unwritten reads' `Vec<u32>`, `10` the
-page (`pageCells` cells of 32 bytes), the last. -/
-def blkSize (b : Nat) : Nat := [8, 256, 16, 256, 16, 4, 8, 148, 4, 4, 0x200000].getD b 0
+`Run`'s one stream, `11` the page (`pageCells` cells of 32 bytes), the last. -/
+def blkSize (b : Nat) : Nat := [8, 256, 16, 256, 16, 4, 8, 148, 4, 4, 40, 0x200000].getD b 0
 
-/-- Block `b`'s address, `0x200` apart from `0x10000020`; the page, block `10`, runs on past the
+/-- Block `b`'s address, `0x200` apart from `0x10000020`; the page, block `11`, runs on past the
 others' spacing. -/
 abbrev blkAddr (b : Nat) : Nat := 0x10000020 + 0x200 * b
 
@@ -71,7 +75,7 @@ abbrev blkAddr (b : Nat) : Nat := 0x10000020 + 0x200 * b
 abbrev ctrlA : Nat := blkAddr 7 + 128
 
 /-- The bump value: past the page. -/
-abbrev heapTop : Nat := 0x10201420
+abbrev heapTop : Nat := 0x10201620
 
 /-! ## Bytes -/
 
@@ -125,19 +129,19 @@ def pageWords : List (Nat × Nat) :=
 /-- The page's byte `q`: its first two cells; `0` past them. -/
 def pageByte (q : Nat) : UInt8 := if q < 64 then wordsByte pageWords q else 0
 
-/-- The nonzero words of blocks `6` to `9`, by heap offset: the page table's pointer, the links'
+/-- The nonzero words of blocks `6` to `10`, by heap offset: the page table's pointer, the links'
 bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `2`), the
-unwritten read (cell `1`). -/
+unwritten read (cell `1`), the stream's entries' slice (pointer and length; its cursor `0`). -/
 def blkWords : List (Nat × Nat) :=
-  [(0xC20, blkAddr 10), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 2),
-    (0x1220, 1)]
+  [(0xC20, blkAddr 11), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 2),
+    (0x1220, 1), (0x1430, entA), (0x1438, 1)]
 
 /-- The heap's byte `o`: the bump word, the page, each block's size word below it, the strides' one
-word `1`, blocks `6` to `9`'s words and control bytes; `0` elsewhere. -/
+word `1`, blocks `6` to `10`'s words and control bytes; `0` elsewhere. -/
 def heapByte (o : Nat) : UInt8 :=
   if o < 8 then wb heapTop o
-  else if 0x1420 ≤ o then (if o < 0x1420 + 0x200000 then pageByte (o - 0x1420) else 0)
-  else if 0x18 ≤ o ∧ (o - 0x18) / 0x200 < 11 then
+  else if 0x1620 ≤ o then (if o < 0x1620 + 0x200000 then pageByte (o - 0x1620) else 0)
+  else if 0x18 ≤ o ∧ (o - 0x18) / 0x200 < 12 then
     if (o - 0x18) % 0x200 < 8 then wb (blkSize ((o - 0x18) / 0x200)) ((o - 0x18) % 0x200)
     else if (o - 0x18) / 0x200 = 0 ∧ (o - 0x18) % 0x200 < 16 then wb 1 ((o - 0x18) % 0x200 - 8)
     else if 6 ≤ (o - 0x18) / 0x200 then
@@ -147,19 +151,20 @@ def heapByte (o : Nat) : UInt8 :=
 
 /-- The objects' nonzero words, by offset from `dBase`: the `Mem` (the page table's and the
 unwritten reads' vectors, the g-power table's vectors, the links' table, the program, `used`,
-`counts`), the `Run` (one step, its vectors, the profile's `None`), the `Vec<Lanes>`, the plan and
-its program. -/
+`counts`), the `Run` (one step, its vectors, the profile's `None`), the `Vec<Lanes>`, the plan,
+its program and the stream's one entry (a `Vec<F192>` of one value, `3`). -/
 def dataWords : List (Nat × Nat) :=
   [(0x100, 1), (0x108, blkAddr 6), (0x110, 1), (0x118, 1), (0x120, blkAddr 9), (0x128, 1),
     (0x130, 1), (0x138, blkAddr 0), (0x140, 1),
     (0x148, 16), (0x150, blkAddr 1), (0x158, 16), (0x160, 16), (0x168, blkAddr 2), (0x170, 16),
     (0x180, 16), (0x188, blkAddr 3), (0x190, 16), (0x198, 16), (0x1A0, blkAddr 4), (0x1A8, 16),
     (0x3B8, ctrlA), (0x3C0, 3), (0x3C8, 2), (0x3D0, 1), (0x3D8, progA), (0x3E0, 2), (0x3F8, 1),
-    (0x408, 8), (0x418, 1), (0x420, blkAddr 5), (0x428, 1), (0x508, 1),
+    (0x400, 1), (0x408, blkAddr 10), (0x410, 1), (0x418, 1), (0x420, blkAddr 5), (0x428, 1),
+    (0x508, 1),
     (0x438, 8), (0x458, 8), (0x478, 8), (0x498, 8), (0x4B8, 8), (0x4D8, 8), (0x4F0, 2 ^ 64 - 1),
     (0x548, 8),
     (0x608, atA), (0x610, 1), (0x620, 8), (0x638, 4), (0x648, progA),
-    (0x688, opsA), (0x690, 1)]
+    (0x688, opsA), (0x690, 1), (0x7C0, 1), (0x7C8, valA), (0x7D0, 1), (0x7E0, 3)]
 
 /-! ## The segment worker's objects -/
 

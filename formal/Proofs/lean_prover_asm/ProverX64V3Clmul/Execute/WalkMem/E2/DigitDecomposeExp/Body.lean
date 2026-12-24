@@ -295,7 +295,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
         Eventually (step1 Host.exe) (PutPost c k true s L m putD d1 s' a (D.f t))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hCf hSp putD true putD_walks.toPutLookWalks s s' L m d1 hPS a (D.f t) haM
-        hrbx hrbx (fun _ ↦ hr14) hv hrbp (by rw [e1]; rfl) (by rw [e2]; rfl) _
+        hrbx hrbx (fun _ ↦ hr14) hv hv hrbp (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putD_walks⟩)
     have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putD d1 s' a (D.f t))
         ⟨d1, pc1⟩ := by

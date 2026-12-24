@@ -39,7 +39,7 @@ fails. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.E2.PutSt.faultPost {rs : List Reg64}
     {m1 m : MachineData} (P : PutSt c true s0 L m0 rs m1 s m) {f : Fault}
     (hrun : runHint s0.mem s0.r h sid = .error f) {st : MachineState}
-    (hP : BitsBase.FaultPost c k s L m st) : HintPost c k s0 L h sid m0 st :=
+    (hP : FaultPost c k s L m st) : HintPost c k s0 L h sid m0 st :=
   hintPost_of_fault P.on0 P.on P.step P.keeps P.same.2.1 P.same.2.2.1 hrun hP
 
 /-- **At the allocation** (2450): the loop at `s` by a step from the entry `m0`, R15 `ptr`, R13

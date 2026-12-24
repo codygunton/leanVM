@@ -151,7 +151,8 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c2.lane.toNat)
-    {i : Nat} (hi : (i = P.iL ∧ a < s1.mem.used) ∨ (i = P.iG ∧ s1.mem.used ≤ a)) :
+    {i : Nat} (hi : (i = P.iL ∧ a < s1.mem.used) ∨ (i = P.iG ∧ s1.mem.used ≤ a))
+    (hqS : P.qS = P.q := by rfl) :
     Eventually (step1 Host.exe) (fun st ↦ HintPost c k s L (.fieldLimbs value base len) sid m st ∨
       ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧ ∃ s' : LS,
         PutSt c true s L m P.rs m1 s' st.data ∧
@@ -162,7 +163,7 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
       s1.mem.put a (fl s value j) = r := by
     intro r; rw [putEach_succ, hpe, ha]; rfl
   refine (put_cell k hpl c hG hC hSp P true hW.toPutLookWalks s s1 L m m1 h a (fl s value j) ha' hr
-    hrr (fun _ ↦ hmr) hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2, hW⟩)).mono fun st hp ↦ ?_
+    hrr (fun _ ↦ hmr) hv (by rw [hqS]; exact hv) he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2, hW⟩)).mono fun st hp ↦ ?_
   rcases hp with hstop | ⟨hpc, kl, s', eb, f, hon, hst, herr, hfresh, hput, hks, hes⟩ |
     ⟨hpc, s', hst, hput, hrm, -⟩
   · exact .inl (.inr hstop)

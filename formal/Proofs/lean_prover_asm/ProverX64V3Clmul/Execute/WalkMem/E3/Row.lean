@@ -181,7 +181,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.withPc (h : On c s L m) (n : 
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.withR {s s' : LS} {eb : List Region}
     {m m' : MachineData} (h : Step c s s' eb m m') (r : ProverAsm.Model.Execute.Run) :
     Step c s { s' with r := r } eb m m' :=
-  ⟨h.1, h.2, h.3, h.4, h.5⟩
+  ⟨h.1, h.2, h.3, h.4, h.5, h.6⟩
 
 /-- **A byte a push writes is off a slot** below the `RowSet` (`o + 8 + n ≤ 1496`) or above it. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Held.rowW_not_slot {d : DataMem} (H : Held c s d)

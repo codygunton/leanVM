@@ -41,7 +41,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute (lineTemplateLabel ErrBytesAt ErrConstsAt)
-open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue placeFillsOf)
+open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue keccakFill placeFillsOf)
 open ProverAsm.Statement.Keccak (wordsBytes)
 open ProverAsm.Statement (TablesAt)
 open ProverAsm.Model.Segments (Segment SegMem)
@@ -360,8 +360,10 @@ def LimbsAt (d : DataMem) (a : BitVec 64) (rs : List (K × K)) : Prop :=
 def inputBytes : Nat := 216
 
 /-- **`keccak_input(out, flags, &reads)`** (RDI, RSI, RDX; `keccak.rs:117`), 17 reads: memory
-changed only in the result; `Ok` (tag `0` at `0`) of `keccakInputOf`'s lanes at `8`, or `Err`
-(tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. -/
+changed only in the result; `Ok` (tag `0` at `0`) of `keccakInputOf`'s lanes at `8` and of the
+`fill` (`keccak.rs:121-125`, the read limb that holds no lane: `keccakFill`) at `208`, or `Err`
+(tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. (`walk::<Mem>`'s
+`KECCAK` copies the fill from `672(%rsp)`, its result's `208`, to `2072(%rsp)` for the row.) -/
 def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (fl : KeccakFlags) (reads : List (K × K)), SpecOrStop (Kraken.label! keccakInputLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ OutOk σ m S (reg m .rdi) inputBytes ∧
@@ -370,8 +372,9 @@ def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ m'.df = false ∧ RtPost rt S σ σ (InRange (reg m .rdi) inputBytes) m m' ∧
       match keccakInputOf fl reads with
       | some lanes => WordAt m'.dmem (reg m .rdi) 8 0 ∧
-          ∀ l (hl : l < 25), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (8 + 8 * l)) 8
-            (lanes[l]'hl).toNat
+          (∀ l (hl : l < 25), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (8 + 8 * l)) 8
+            (lanes[l]'hl).toNat) ∧
+          WordAt m'.dmem (reg m .rdi + 208#64) 8 (keccakFill fl reads).lane.toNat
       | none => WordAt m'.dmem (reg m .rdi) 8 1 ∧
           ∃ c < 17, WordAt m'.dmem (reg m .rdi + 8#64) 8 c)
 

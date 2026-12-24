@@ -233,14 +233,14 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
   have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
   -- The rows' new shape, from the push.
   obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
-  have hlanes : LanesPushed d d' c.la s.hk s.hk s.ks s.ks :=
-    .inl ⟨rfl, rfl, fun p hp ↦ by
+  have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
+      d'.get? p = d.get? p := fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inl hp)))))) fun hw ↦ (off hw).2.2.2.1 hp
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
-          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩⟩
-  have hheld := c.K.held_push _ _ _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
+          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
+  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (fun hw ↦ (off hw).1 hp) (.inr (memF p hp))
   have hM : MemFullAt d' c.ma s.hm s.mem := by
@@ -424,11 +424,12 @@ memory changed only in the loop's regions. -/
 theorem Step.of_same {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
     (hW : ∀ p, W p → InRegions (s.regions c) p) {s' : LS} (hσ : s'.σ = s.σ) (htb : s'.tb = s.tb)
-    (hbl : s'.blocks = s.blocks) (hg : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs) :
+    (hbl : s'.blocks = s.blocks) (hg : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs)
+    (hhm : s'.hm = s.hm) :
     Step c s s' [] m m' := by
   have hr := Step.refl h
   have ht : Hints.tableNew s.tb s'.tb = [] := by rw [htb]; cases s.tb <;> rfl
-  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg⟩
+  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg, fun h0 ↦ by rw [hhm] at h0 ⊢; exact ⟨h0, rfl⟩⟩
   · rw [hσ]
     exact (h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
       (fun p hp ↦ .inl hp) fun p hp ↦ hp
@@ -445,6 +446,7 @@ theorem Step.of_rows {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept 
     {es' : List ProverAsm.Model.Trace.Emit} (hbl : rowSetBlocks rh' = rowSetBlocks s.rh) :
     Step c s { s with es := es', rh := rh' } [] m m' :=
   Step.of_same h hk hs hW rfl rfl (by simp only [LS.blocks, hbl]) ⟨rfl, rfl, rfl, rfl⟩
+    rfl
 
 end
 

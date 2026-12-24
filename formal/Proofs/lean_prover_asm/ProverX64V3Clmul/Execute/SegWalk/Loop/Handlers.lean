@@ -35,8 +35,6 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   list, with `S` bytes of stack below a call from the loop (`S - (walkFrame + 8)` for the walk's
   stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
-- `OpenHandlers`: what is not proved yet: `KECCAK`'s (`5`) open pieces (`Keccak.OpenPieces`), from
-  which `Keccak.keccak_ok` proves its `OpOk`.
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
   `FrameAddress.hintOk`), `AllocFrames` (`1`, `AllocFrames.hintOk`), `Alloc` (`2`,
   `Alloc.hintOk`), `AllocDyn` (`3`, `AllocDyn.hintOk`), `AllocArm` (`4`, `AllocArm.hintOk`),
@@ -48,9 +46,9 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   `Inverse.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL` (`0`,
   `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`); `DEREF` (`3`, `Deref.deref_ok`) and `JUMP`
   (`4`, `Jump.jump_ok`), both with the program's length law `Jump.PlanLenLaw`; `KECCAK` (`5`,
-  `Keccak.keccak_ok`) from what is open of it.
-- `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
-  (with `PlanLenLaw`) and what is open. Once `OpenHandlers` is empty it is the end theorem.
+  `Keccak.keccak_ok`).
+- `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list and the kits' laws
+  (with `PlanLenLaw`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -201,16 +199,10 @@ theorem deref : Deref.Callees rt S :=
 
 end SegWalkCallees
 
-/-- **What is not proved yet**: `KECCAK`'s open pieces on the callees' stack below the walk's frame
-and its return slot (`Keccak.OpenPieces`). -/
-structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop where
-  keccakPieces : Keccak.OpenPieces rt (S - (walkFrame + 8))
-
-/-- **Every handler's obligation**, from the callees' contracts, the program's length law
-(`Jump.PlanLenLaw`) and what is not proved yet. -/
+/-- **Every handler's obligation**, from the callees' contracts and the program's length law
+(`Jump.PlanLenLaw`). -/
 theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
-    (C : SegWalkCallees rt (S - (walkFrame + 8))) (PL : Jump.PlanLenLaw K LK)
-    (U : OpenHandlers K LK rt S) :
+    (C : SegWalkCallees rt (S - (walkFrame + 8))) (PL : Jump.PlanLenLaw K LK) :
     ∀ h, HandlerOk K LK rt S h := by
   have hXM := Arith.arith_ok (K := K) (LK := LK) C.arith
   have hFA : HintOk K LK rt S 0 := FrameAddress.hintOk C.cacheInsert C.execErrorNew
@@ -257,22 +249,20 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact Set.set_ok C.set
     | 3, _ => exact Deref.deref_ok C.deref PL
     | 4, _ => exact Jump.jump_ok C.jump PL
-    | 5, _ => exact Keccak.keccak_ok U.keccakPieces C.keccak
+    | 5, _ => exact Keccak.keccak_ok C.keccak
     | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Segment>` meets its contract**, its code at `k`, from its callees' contracts
 (`SegWalkCallees`, below the walk's frame and its return slot), the heap's and the shared
-objects' laws (`HeapLaws`, `SharedLaws`, the program's length's `Jump.PlanLenLaw`) and what is
-not proved yet (`OpenHandlers`). -/
+objects' laws (`HeapLaws`, `SharedLaws`, the program's length's `Jump.PlanLenLaw`). -/
 theorem walk_seg_spec {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     (hpl : Placed SegmentsSegment.code k) (C : SegWalkCallees rt (S - (walkFrame + 8)))
-    (HL : HeapLaws K LK) (SL : SharedLaws K LK) (PL : Jump.PlanLenLaw K LK)
-    (U : OpenHandlers K LK rt S) :
+    (HL : HeapLaws K LK) (SL : SharedLaws K LK) (PL : Jump.PlanLenLaw K LK) :
     SegWalkSpec K rt S := by
   obtain ⟨kE, hpE⟩ := C.errNewCode
   have h144 := C.errNewStack
   exact walk_spec hpl hpE (by omega) HL SL C.rowSetDrop C.free C.errNewMalloc C.errNewMemcpy
-    C.errNewFormat (handlersOk C PL U)
+    C.errNewFormat (handlersOk C PL)
 
 end
 

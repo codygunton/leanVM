@@ -102,7 +102,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
           (PutPost c k true s L m putBDE d1 s' (bb + j) (expBitOf nv j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putBDE true putBDE_walks.toPutLookWalks s s' L m d1 hPS (bb + j)
-        (expBitOf nv j) ha hr15 hrbx (fun _ ↦ hrbp) hv hr13
+        (expBitOf nv j) ha hr15 hrbx (fun _ ↦ hrbp) hv hv hr13
         (by rw [(expBitOf_lanes nv j).2.1]; rfl) (by rw [(expBitOf_lanes nv j).2.2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putBDE_walks⟩)
     have hrun : Eventually (step1 Host.exe)

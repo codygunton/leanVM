@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Pool.MleEvalPar.Contract
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Seed
+import ProverAsm.Runtime.Hole
 
 /-!
 # The trampoline's entry and its call of `__tls_get_addr` (x86-64)
@@ -330,6 +331,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       rspOf st.data = fb m + 16#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
       reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ st.data.df = false ∧
+      HoleKept m st.data ∧
       ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
         σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
       ⟨m, Kraken.label! mleTrampoline⟩ := by
@@ -455,7 +457,8 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hdf1 : st1.data.df = false := hm1.df.trans hdf
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
-    by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩
+    fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (fb m + 8#64).toNat ≤ p.toNat → ¬ σ.own p → (st1.data.dmem.get? p).isSome →
@@ -484,8 +487,12 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have htlsW : WordAt st1.data.dmem (addrOf mleTlsIndex + 8#64) 8 0 :=
     hinv.tls_off.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
+  -- The prologue writes only the frame, mapped; `__tls_get_addr` keeps the hole.
+  have hhk : HoleKept m st2.data :=
+    (HoleKept.of_sameOutside (R := InRange (fb m) 152) hso1
+      fun p hp ↦ hst.isSome_of_scratch le_rfl (hscr p hp)).trans hhk2
   refine .done _ ⟨by rw [hpc2, Nat.add_assoc, b0_next], hrsp2', ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_⟩, hdf2,
-    σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
+    hhk, σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
   · rw [hreg .rbx rfl]
     show st1.data.regs.get64 .rbx = _
     rw [hm1.regs _ _ hrbx]

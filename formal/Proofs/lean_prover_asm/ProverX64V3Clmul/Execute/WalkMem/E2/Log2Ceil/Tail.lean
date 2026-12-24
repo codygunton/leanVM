@@ -143,7 +143,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
         Eventually (step1 Host.exe) (PutPost c k true s L m putL d1 s1 a v)
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putL true putL_walks.toPutLookWalks s s1 L m d1 hPS a v ha
-        hrbx hr13 (fun h ↦ absurd h (by decide)) hv hr14 (by rw [e1]; rfl) (by rw [e2]; rfl) _
+        hrbx hr13 (fun h ↦ absurd h (by decide)) hv hv hr14 (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putL_walks⟩)
     have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putL d1 s1 a v) ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩

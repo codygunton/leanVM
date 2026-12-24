@@ -447,7 +447,7 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
   refine ⟨⟨⟨hrspE, hdfE, fun p hp hn ↦ ?_, ?_⟩,
     ⟨σ2, h1, tb1, hk2, hst, hrows', hOn', hF', hlk', hro, hLS, hbl2,
       fun b hb r hr ↦ b2 (solid_rows P hOn hra hr) b hb, fun b hb ↦ ?_, fun b hb ↦ ?_, hNO⟩,
-    M.entry, M.own, M.rowsEq, M.align, ?_⟩,
+    M.entry, M.own, H.toHFrame.ownPaged, M.rowsEq, M.align, ?_⟩,
     fun l hl ↦ pushWord (by omega) (by decide) (A.lanesW l hl).2,
     frameWord' (by decide) (by decide) (by decide) M.fpW,
     ⟨frameWord' (by decide) (by decide) (by decide) M.flagsW.w1312,

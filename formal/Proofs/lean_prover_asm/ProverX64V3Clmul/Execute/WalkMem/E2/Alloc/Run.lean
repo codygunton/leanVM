@@ -204,8 +204,11 @@ theorem run_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c.
     have hprog : WordAt st1.data.dmem (c.slot 40) 8 c.ph.program.toNat :=
       P1.on.slots.1 (40, 8, c.ph.program.toNat)
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact (BitsBase.fault_exitAt hpl hE babyBlocksPos tRun_eq tRunR tRunR_leaf tRun_leaf P1.on hpc1
-      (fun _ ↦ rfl) (by decide) (by decide) hprog).mono fun st2 h2 ↦ P1.faultPost (hoom hge) h2
+    exact (fault_exitG hpl hE babyBlocksPos (oo := 144) (of := 464) (by decide) (by decide)
+      (by decide) (by decide) tRun_eq tRun_leaf P1.on hpc1 (prog_load (op := 40) hprog)
+      (fun _ ↦ rfl) (by decide) (by decide) (bd := []) (fun _ _ h ↦ absurd h List.not_mem_nil) tRunR
+      (exitLeafOk_exit ⟨tRunR_leaf.1, tRunR_leaf.2.1, rfl, tRunR_leaf.2.2⟩)).mono
+      fun st2 h2 ↦ P1.faultPost (hoom hge) h2
   · -- `e`'s stride not covered: `GPow::extend(e)`.
     have hlt := hlt_of hcO
     have hnc : s.mem.g.strides.size ≤ (nf + size) / 64 := by

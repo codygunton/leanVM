@@ -106,7 +106,12 @@ def errRetS (al : Bool) : SState :=
 `st1` of `ExecError::new` (`ErrCallLeaf`, the program from slot `q`, the fault's tag `t` not `5`,
 its bytes `byteOf t`), back at `i1` a walk from `errRetS al` whose leaves are ``errRetLeaf`s. The machine
 reaches the error exit with the locals kept and the loop in a state of the call's runtime, the
-error at the result, its blocks new; or a stop. -/
+error at the result, its blocks new; or a stop.
+
+Not an instance of `WalkMem.fault_exitG`: this starts at the call leaf (the walk to it is the
+caller's, `hm1`), its spills may write the hint loop's locals (`frameFree false`, so it keeps only
+`KeepsLocals c false`), and states the loop's other fields kept (`s'.mem = s.mem`, …), which
+`FaultPost` drops. -/
 theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {q t : Nat} {lim : List (Nat × Nat × Nat)} {S1 : SState}
     (hL : ErrCallLeaf S1 q t lim) (ht5 : t ≠ 5)

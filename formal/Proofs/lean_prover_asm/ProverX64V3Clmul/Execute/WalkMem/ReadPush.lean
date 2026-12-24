@@ -15,7 +15,8 @@ full `Vec` (`ReadsGrowOneSpec`), then, at a cut where a register `r` holds the `
 `40`) one more. Every handler that reads a cell (`Deref`, `Xor`/`Mul`, `Jump`) inlines it with its
 own registers.
 
-- `pushSlot`, `pushA r`, `pushS r`: the slot, its address with the length in `r`, the cut's state.
+- `pushSlot`, `pushA r`, `pushSG r rpm`: the slot, its address with the length in `r`, the cut's
+  state (the registers `rpm` the `Mem`'s pointer; `pushS r` with none).
 - `On.push_env`: the cut's environment (the slot region `5`) well formed and matched.
 - `On.push_leaf`: a leaf of a walk from it that wrote the length `n + 1` and the slot `a`, RSP back
   at `R`: the loop at the `Mem` with `a` pushed; a step; the frame kept.
@@ -37,18 +38,25 @@ def pushSlot (h : VecHdr) (n : Nat) : BitVec 64 := h.ptr + BitVec.ofNat 64 (4 * 
 /-- The slot's address, the length in `r`: the `Mem`'s `32` plus `4 r`. -/
 def pushA (r : Reg64) : Sym := .bin .add .W64 (.load 2 32 8) (.bin .mul .W64 (.reg r) (.lit 4))
 
+/-- At a push, the length in `r`, the registers `rpm` the `Mem`'s pointer: region `5` the slot
+(4 bytes). -/
+def pushSG (r : Reg64) (rpm : List Reg64) : SState :=
+  handlerS [4] [] (rpm.map fun x ↦ (x, .ptr 2 0)) [] [(pushA r, 5, 0)]
+
 /-- At a push, the length in `r`: region `5` the slot (4 bytes). -/
-def pushS (r : Reg64) : SState := handlerS [4] [] [] [] [(pushA r, 5, 0)]
+def pushS (r : Reg64) : SState := pushSG r []
 
 variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- **The push's environment**: the slot `pushSlot rd n` (region `5`), `n` below the capacity, is
-mapped, apart from the fixed regions; with the length `n` in `r`, the machine matches `pushS r`. -/
+mapped, apart from the fixed regions; with the length `n` in `r` and the `Mem`'s pointer in `rpm`,
+the machine matches `pushSG r rpm`. -/
 theorem On.push_env {m : MachineData} (h : On c s L m)
     (hlt : s.mem.unwrittenReads.size < s.hm.rd.cap.toNat) (ret : BitVec 64) {r : Reg64}
-    (hr : reg m r = BitVec.ofNat 64 s.mem.unwrittenReads.size) :
+    (hr : reg m r = BitVec.ofNat 64 s.mem.unwrittenReads.size) {rpm : List Reg64}
+    (hrpm : ∀ x ∈ rpm, reg m x = c.ma) :
     (c.env m [(pushSlot s.hm.rd s.mem.unwrittenReads.size, 4)] [] ret).WFRo ∧
-      Match (c.env m [(pushSlot s.hm.rd s.mem.unwrittenReads.size, 4)] [] ret) (pushS r) m := by
+      Match (c.env m [(pushSlot s.hm.rd s.mem.unwrittenReads.size, 4)] [] ret) (pushSG r rpm) m := by
   set n := s.mem.unwrittenReads.size with hn
   have H := h.held
   have hrd := H.mem.reads
@@ -78,7 +86,13 @@ theorem On.push_env {m : MachineData} (h : On c s L m)
     have := hrd.1.2.1; rwa [BitVec.add_assoc] at this
   have hptr : env.load 2 32 8 = s.hm.rd.ptr :=
     (E3.mem_load hptrW).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
-  refine ⟨hwf, h.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ ?_)⟩
+  have hb2 : env.regions[2]? = some (c.ma, memBytes) := rfl
+  refine ⟨hwf, h.handler_match (by simp) (by simp) (fun q hq ↦ ?_) (by simp) (fun p hp ↦ ?_)⟩
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hq
+    show reg m x = _
+    rw [hrpm x hx]
+    have := eval_ptr hb2 0
+    simpa using this.symm
   simp only [List.mem_singleton] at hp; subst hp
   show BinOp.apply .add .W64 (env.load 2 32 8)
     (BinOp.apply .mul .W64 (env.regs r) (BitVec.ofNat 64 4)) = env.base 5 + BitVec.ofInt 64 0

@@ -50,7 +50,9 @@ bounds check, `extend`'s assertion past `MAX_INDEX`) ends the run at a stop entr
 model's value `t` at its address with ghost block addresses (`IndexAt`, `GPowAt`), its blocks live
 and apart from the structure (`HeapOk`). The postcondition gives the model's result, the new
 blocks (`LiveSwap`, `Moved`), and an `RtPost` whose given memory is the structure and its old
-blocks. A function's stack is `S` below its own frame (`*Frame`, which counts the return slot of
+blocks. Each postcondition also leaves the hole alone (`HoleKept`): the runtime calls' posts
+state it and the function's own writes are to data memory, so a pool claim that calls it keeps
+`ClaimPost`'s `HoleKept`. A function's stack is `S` below its own frame (`*Frame`, which counts the return slot of
 its calls); the callees' contracts are taken at the `S` they then have.
 
 The first `bounded_dlog` builds the baby table through `OnceLock` (`DlogTableAt`):
@@ -198,7 +200,9 @@ def ConstsOff [Kraken.Labels] (rs : List Region) : Prop :=
 /-! ## `TABLE` -/
 
 /-- **The baby table built at `TABLE`** in the blocks `h`: `babyTable` at `TABLE`, the giant step
-at `648`, its blocks live and apart from `TABLE` and from the read-only constants. -/
+at `648`, its blocks live and apart from `TABLE` and from the read-only constants. Not
+`ProverAsm.Statement.Build.X64.TablesBuilt`, which is the g-power tables' Once (`TABLES`); this is
+`bounded_dlog`'s `TABLE`. -/
 def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
   let a := addrOf tableLabel
   GPowAt d a h babyTable ∧ WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
@@ -304,7 +308,7 @@ def IndexNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' :
   m'.df = false ∧ ∃ σ' h, RtPost rt (S + indexNewFrame) σ σ' (InRange out indexBytes) m m' ∧
     NotOwned σ' [(out, indexBytes)] ∧ IndexAt m'.dmem out h Index.new ∧
     LiveSwap σ σ' [] (h.blocks 16) ∧
-    HandedAll (S + indexNewFrame) σ σ' m m' (h.blocks 16)
+    HandedAll (S + indexNewFrame) σ σ' m m' (h.blocks 16) ∧ HoleKept m m'
 
 def IndexNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! indexNewLabel) (IndexNewPre rt S σ) (IndexNewPost rt S σ)
@@ -330,7 +334,7 @@ def InsertPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : Inde
     NotOwned σ' [(a, indexBytes)] ∧ IndexAt m'.dmem a h' t' ∧
     LiveSwap σ σ' old (h'.blocks t'.slots.size) ∧
     (t.slots.size < 2 * (t.len + 1) ∨ h' = h) ∧
-    Moved (S + insertFrame) σ σ' m m' old (h'.blocks t'.slots.size)
+    Moved (S + insertFrame) σ σ' m m' old (h'.blocks t'.slots.size) ∧ HoleKept m m'
 
 def InsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, SpecOrStop (Kraken.label! indexInsertLabel) (InsertPre rt S σ h t) (InsertPost rt S σ h t)
@@ -353,7 +357,7 @@ def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : 
   let out := reg m .rdi; let t := GPow.new (reg m .rsi).toNat
   m'.df = false ∧ ∃ σ' h, RtPost rt (S + gpowNewFrame) σ σ' (InRange out gpowBytes) m m' ∧
     NotOwned σ' [(out, gpowBytes)] ∧ GPowAt m'.dmem out h t ∧ LiveSwap σ σ' [] (h.blocks t) ∧
-    HandedAll (S + gpowNewFrame) σ σ' m m' (h.blocks t) ∧ Disjoint (h.blocks t)
+    HandedAll (S + gpowNewFrame) σ σ' m m' (h.blocks t) ∧ Disjoint (h.blocks t) ∧ HoleKept m m'
 
 def GPowNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gpowNewLabel) (GPowNewPre rt S σ) (GPowNewPost rt S σ)
@@ -377,7 +381,7 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
     Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
-    ConstsOff (h'.blocks t') ∧ Disjoint (h'.blocks t')
+    ConstsOff (h'.blocks t') ∧ Disjoint (h'.blocks t') ∧ HoleKept m m'
 
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -389,7 +393,7 @@ def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def GPowDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, Spec (Kraken.label! gpowDropLabel) (GPowPre rt (S + dropFrame) σ h t)
     (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt (S + dropFrame) σ σ' (InRegions (h.blocks t)) m m' ∧
-      LiveSwap σ σ' (h.blocks t) [])
+      LiveSwap σ σ' (h.blocks t) [] ∧ HoleKept m m')
 
 /-- `GPow::find(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `findBelow` in EAX:EDX;
 memory changes only on the stack and in the table, which it may build: the `GPow` and its blocks
@@ -447,7 +451,7 @@ def DlogPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Optio
     LiveSwap σ σ' [] (tableNew tb (some h)) ∧ HandedAll (S + dlogFrame) σ σ' m m' (tableNew tb (some h)) ∧
     NotOwned σ' [(out, 32)] ∧
     WordAt m'.dmem out 8 (if r.isSome then 1 else 0) ∧ WordAt m'.dmem (out + 8#64) 8 0 ∧
-    ∀ k, r = some k → WordAt m'.dmem (out + 16#64) 16 k
+    (∀ k, r = some k → WordAt m'.dmem (out + 16#64) 16 k) ∧ HoleKept m m'
 
 def DlogSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ tb, SpecOrStop (Kraken.label! boundedDlogLabel) (DlogPre rt S σ tb) (DlogPost rt S σ tb)
@@ -479,7 +483,7 @@ def TableClosurePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sl
     WordAt m'.dmem slot 8 0 ∧ TableBuilt σ' m'.dmem h ∧ NotOwned σ' [(slot, 8)] ∧
     NotOwned σ' [(addrOf tableLabel, giantOff + 8)] ∧
     LiveSwap σ σ' [] (h.blocks babyTable) ∧
-    HandedAll (S + closureFrame) σ σ' m m' (h.blocks babyTable)
+    HandedAll (S + closureFrame) σ σ' m m' (h.blocks babyTable) ∧ HoleKept m m'
 
 /-- **The closure's contract** (`tableClosureLabel`), what `OnceCallSpec` takes of it. -/
 def TableClosureSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -496,7 +500,7 @@ def TableInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ m'.df = false ∧ ∃ σ' h, RtPost rt (S + initFrame) σ σ' (TableMem (some h)) m m' ∧
       DlogTableAt σ' m'.dmem (some h) ∧ TableStep tb (some h) ∧
       LiveSwap σ σ' [] (tableNew tb (some h)) ∧
-      HandedAll (S + initFrame) σ σ' m m' (tableNew tb (some h)))
+      HandedAll (S + initFrame) σ σ' m m' (tableNew tb (some h)) ∧ HoleKept m m')
 
 end
 

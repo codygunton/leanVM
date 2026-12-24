@@ -1,0 +1,78 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Run
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Frees.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Put.Run
+import ProverAsm.Heavy
+
+/-!
+# `walk::<Segment>`'s `KECCAK` handler (x86-64): the placed write (`PlacedSpec`)
+
+From 6768 (`BaseDone`, `place = some cc`) in the code's order (`Iface.lean`'s table): the cells
+(`Cells.cells_ok`) to 7823 (`AtCells`) or, past `MAX_CELLS`, the error exit 10562; the prior words
+(`PriorSpec`) to 7929 (`AtPlaced`); the put (`PutSpec`) to 8125 (`AtPut`); the frees
+(`Frees.frees_run`) to the row (8143, `RowPre`). The model is `placed_run`: `OutOfMemory` past
+`MAX_CELLS`, else the prior words' reads (`getRun`) and the put (`putRun`) of `place_value`'s.
+
+`placed_of`: `PlacedSpec` from the two middle pieces' obligations; `placed_spec`: with them
+discharged (`Prior.prior_spec`, `Put.put_spec`), from the code's placement and the callees'
+contracts alone.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute.SegmentsSegment (code)
+open ProverAsm.Model.Execute (maxCells)
+
+public section
+
+variable [Host] {k : Nat}
+
+/-- **The placed write** (6768 to 8143, or its error exit 10562), given the prior words' piece
+(K9) and the put's (K10). -/
+theorem placed_of (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
+    {ks : Array KeccakState} (Cl : SegKeccakCallees c.rt c.S) (hPr : PriorSpec k c la hk ks)
+    (hPu : PutSpec k c la hk ks) : PlacedSpec k c la hk ks := by
+  intro mo tail b8 cap out x flags lanes s base m hpl P sd B
+  obtain ⟨cc, hcc⟩ := Option.isSome_iff_exists.mp hpl
+  have hrun := placed_run B.baseLt (keccakF1600 lanes) hcc s
+  obtain ⟨q, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hcells⟩ := Cells.cells_ok hp Cl P hcc B
+  refine hcells.bind fun st hG ↦ ?_
+  rcases hG with ⟨hpc, hle, hAC⟩ | ⟨hgt, hE⟩ | hS
+  · -- the prior words, the put, the frees
+    simp only [hle, ↓reduceIte] at hrun
+    refine Frees.from_pc (fun d hAC ↦ ?_) hpc hAC
+    refine (hPr mo tail b8 cap out x flags q.lanes q.cc q.base q.r.s d P sd hcc hAC).bind
+      fun st2 h2 ↦ ?_
+    rcases h2 with ⟨hpc2, hAP⟩ | hS
+    swap
+    · exact .done _ (.inr (.inr hS))
+    refine Frees.from_pc (fun d2 hAP ↦ ?_) hpc2 hAP
+    refine (hPu mo tail b8 cap out x flags q.lanes q.cc q.base q.r.s d2 P sd hcc hAP).bind
+      fun st3 h3 ↦ ?_
+    rcases h3 with ⟨hpc3, hAU⟩ | hS
+    swap
+    · exact .done _ (.inr (.inr hS))
+    refine Frees.from_pc (fun d3 hAU ↦ ?_) hpc3 hAU
+    exact (Frees.frees_run hp P.toOpPre Cl.free P.r15 hAU).mono fun st4 ⟨hpc4, hR⟩ ↦
+      .inl ⟨hpc4, _, hrun, hR⟩
+  · -- past `MAX_CELLS`: the error exit
+    have hnle : ¬ (q.base + placedCells q.cc ≤ maxCells) := Nat.not_le.mpr hgt
+    simp only [hnle, ↓reduceIte] at hrun
+    exact .done _ (.inr (.inl ⟨_, hrun, hE⟩))
+  · exact .done _ (.inr (.inr hS))
+
+/-- **The placed write** (`PlacedSpec`, 6768 to 8143, or its error exit 10562). -/
+theorem placed_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
+    {ks : Array KeccakState} (Cl : SegKeccakCallees c.rt c.S) : PlacedSpec k c la hk ks :=
+  placed_of hp Cl (Prior.prior_spec hp Cl.row.over Cl.event Cl.placeValue) (Put.put_spec hp Cl)
+
+end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.placed_spec
+
+end ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed

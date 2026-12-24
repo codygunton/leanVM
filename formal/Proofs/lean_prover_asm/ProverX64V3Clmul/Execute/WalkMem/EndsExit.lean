@@ -668,7 +668,8 @@ theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execu
       exact BitVec.add_zero _
     · rw [hreg hrbx]
       show (BinOp.apply .merge .W8 (reg st.data .rbx) (BitVec.ofNat 64 1)).toNat % 256 = 1
-      have := congrArg BitVec.toNat (setWidth_replaceLow (reg st.data .rbx) (low .W8 (BitVec.ofNat 64 1)))
+      have := congrArg BitVec.toNat
+        (setWidth_replaceLow (reg st.data .rbx) (low .W8 (BitVec.ofNat 64 1)))
       rw [BitVec.toNat_setWidth] at this
       exact this
 

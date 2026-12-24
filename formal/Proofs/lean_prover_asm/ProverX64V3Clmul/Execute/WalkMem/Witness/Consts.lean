@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostJt
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Rt
 
 /-!

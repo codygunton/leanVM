@@ -74,16 +74,6 @@ omit [Host] in
 theorem KeepsSlots.trans {m1 m2 m3 : MachineData} (h1 : KeepsSlots c m1 m2)
     (h2 : KeepsSlots c m2 m3) : KeepsSlots c m1 m3 := fun p hp ↦ (h2 p hp).trans (h1 p hp)
 
-omit [Host] in
-/-- An error's site block is not empty. -/
-theorem newErr_pos {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
-    {eb : List Region} (h : NewErrAt d out f pc eb) : ∀ b ∈ eb, 0 < b.2 := by
-  intro b hb
-  obtain ⟨cap, ptr, -, -, -, heb, -⟩ := h
-  rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
-  · cases hb
-  · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
-
 /-! ## The error's tail -/
 
 /-- **The error exit from 8113**: the loop at `s2` (a step from the entry `m0` handing out `eb`,
@@ -193,7 +183,7 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
     rw [hrsi, hrdi] at hpost
     obtain ⟨σ'', hhd⟩ := hpost.eb_handed
     exact ⟨s'.mem, eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, _, h0, hnot⟩ ↦
-      ⟨rfl, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot.1⟩⟩
+      ⟨rfl, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
   -- Back at 6696: the error (its capacity below `2^63`, not `Ok`'s niche) staged.
   obtain ⟨rfl, ⟨f, pc, hnew, h0⟩, hfresh⟩ := hret
   set s2 : LS := { s' with σ := σ', mem := s'.mem, hm := hm', tb := tb' } with hs2
@@ -316,7 +306,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       obtain ⟨x', eb, hpost⟩ := hQ
       obtain ⟨σ'', hhd⟩ := hpost.eb_handed
       exact ⟨x', eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, h0, hnot⟩ ↦
-        .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot⟩⟩
+        .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
   -- Back at 6728.
   set s2 : LS := { s' with σ := σ', mem := x', hm := hm', tb := tb' } with hs2
   have hstepT : Step c s s2 eb m0 st2.data := Step.trans hS.on0 hS.on hS.step hstep2

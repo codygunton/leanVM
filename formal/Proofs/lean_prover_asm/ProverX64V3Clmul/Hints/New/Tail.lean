@@ -438,7 +438,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   refine callS_then hpc7 (hins σ4 h2 Index.new) hpre (fun st8 hpc8 hrsp8 hpost ↦ ?_) hstop
   unfold InsertPost at hpost
   rw [e, erdi7] at hpost
-  obtain ⟨hdf8, σ8, h2', hrt8, hown8, hix8, hswap8, -, hmv8⟩ := hpost
+  obtain ⟨hdf8, σ8, h2', hrt8, hown8, hix8, hswap8, -, hmv8, hhk8⟩ := hpost
   rw [hkey, hexp] at hix8 hswap8 hmv8
   have hn' : 0 < (Index.new.insert 1 0).slots.size :=
     Nat.lt_of_lt_of_le (by decide) (insert_size Index.new 1 0)
@@ -449,6 +449,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
         simp only [indexBytes] at hi
         rw [C.inLoc_iff, add_off, fr_off C (by omega)]; omega,
         hown8 q ⟨_, List.mem_singleton_self _, hq⟩⟩) .inr) (by simp [hB4]) hlive hswap8 hmv8 hNp hNpos
+    hhk8
   have ag8 : Agree c B2 [(208, 264)] st7.data.dmem st8.data.dmem := fun q hq ha ↦
     cr7.agree C ersp7 hrt8 (hq.imp_right fun ⟨b, hb', hq⟩ ↦ ⟨b, m2 b hb', hq⟩) fun hG ↦ by
       rcases hG with hG | hG
