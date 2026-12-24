@@ -62,10 +62,10 @@ def ChX [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) (
     (∃ cap p, VecWords d.dmem (g 24) 2184 cap p r.1.length ∧ PointAt S σ0 m0 T sc a cap p r.1 σ g d) ∧
     ∀ t : Fin 3,
       (∃ cap p, VecWords d.dmem (g 24) (1808 + 104 * t.val) cap p 4 ∧ (foldT r.2 t).size = 4 ∧
-        EsAt d.dmem p (foldT r.2 t).toList ∧ RL.VecLive σ0 m0 a σ d 24 cap p) ∧
+        EsAt d.dmem p (foldT r.2 t).toList ∧ RL.VecLive (fun b => NewBlk σ0 m0 σ d b.1 b.2 ∨ b ∈ a.taken) σ 24 cap p) ∧
       ∀ q ∈ [(24, 1536), (48, 1536), (72, 16)], ∃ cap p : BitVec 64,
         UsizeAt d.dmem (off (g 24) (1808 + 104 * t.val + q.1)) cap.toNat ∧
-        UsizeAt d.dmem (off (g 24) (1808 + 104 * t.val + q.1 + 8)) p.toNat ∧ RL.VecLive σ0 m0 a σ d q.2 cap p
+        UsizeAt d.dmem (off (g 24) (1808 + 104 * t.val + q.1 + 8)) p.toNat ∧ RL.VecLive (fun b => NewBlk σ0 m0 σ d b.1 b.2 ∨ b ∈ a.taken) σ q.2 cap p
 
 /-- **At `ch`**, `Q`'s exit as `CH` takes it: `PQ` (`Q.QAt`) with `afterRounds` left, the
 `ProverState` holding the sponge `sp`, and `ChX`. -/
