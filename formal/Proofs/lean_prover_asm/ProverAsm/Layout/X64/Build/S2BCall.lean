@@ -239,6 +239,9 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       σ'.live = σ.live.erase y →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone) →
+      SameOutside st1.data.dmem st2.data.dmem (fun q =>
+        σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone) →
+      LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
   obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
@@ -324,7 +327,7 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       rw [hlive]
       exact (List.mem_erase_of_ne hne').mpr hx
     refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hR'
-      (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hlive hs2⟩
+      (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hlive hs2 hpost.2.2.2.1 hla1 hk hrsp1⟩
       (hbuf.elim .inl fun hf => hyg.elim .inl fun hne =>
         .inr (hf.keep (hkeep _ hf.1 (Ne.symm hne)) (hk.trans hpost.1.2)))
 
