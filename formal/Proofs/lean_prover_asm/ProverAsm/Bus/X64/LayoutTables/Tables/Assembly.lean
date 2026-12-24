@@ -11,6 +11,19 @@ public import ProverAsm.Bus.X64.LayoutTables.VerifierKeccakF
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Run
 public import ProverAsm.Bus.X64.LayoutTables.Col.Exit
 public import ProverAsm.Bus.X64.LayoutTables.SD.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Named.Spec
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Spec
+public import ProverAsm.Bus.X64.LayoutTables.FormAdd.Spec
+public import ProverAsm.Bus.X64.LayoutTables.EMul.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Clmul.Exit
+public import ProverAsm.Bus.X64.LayoutTables.ESquare.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Prod.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Pair.Spec
+public import ProverAsm.Bus.X64.LayoutTables.Clone.Spec
+public import ProverAsm.Bus.X64.LayoutTables.Concat.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Extend.Exit
+public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Spec
+public import ProverAsm.Bus.X64.LayoutOf.DropForms.Spec
 public import ProverAsm.Heavy
 
 /-!
@@ -19,8 +32,10 @@ public import ProverAsm.Heavy
 `toBEnd` runs phase A (`phaseA`, from the entry to `bA`) and phase B (`phaseB1`, `bBC_step` and `msgLoop`, from `bA`
 to the value slots' loop head `slotH 0`, then `PhaseBRest`, from `slotH 0` to `bEnd`). `fromBEnd` runs phases C to H
 in order: from `bEnd` (KECCAK's columns split, its `Flushes` at the frame's 88) to the return with `TablesPost`, or a
-stop entry. `tables_spec` is `TablesSpec` from the two, with `PhaseBRest` and the callees' contracts as hypotheses;
-`keccak_f`'s contract is `verifierKeccakF_spec`, given its code placed.
+stop entry. `tables_spec` is `TablesSpec` from the two, with `PhaseBRest` as a hypothesis. It builds the contracts
+of the callees with a proof from their code placed: `keccak_f`, `flushes_arith`, `named`, `col`, `state_derived`,
+`prod`, `pair`, `<E as Mul>::mul`, `clmul`, `E::square`, `add_scaled`, `<Form as Add>::add`, `dying_next`,
+`drop_glue::<[Form]>`, `clone_subtree`, `concat` and `spec_extend`. The other callees' contracts are hypotheses.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -35,12 +50,12 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k kf : Nat} {rt : Runtime}
-  {S Sr Sn Sc Sp Sa Sl Sd Sb Sm Sk Sx Sq Sz Sy Sf Sw So : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime}
+  {S Sr Sn Sc Sp Sa Sl Sd Sb Sm Sk Sx Sq Sz Sy Sf Sg So : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From phase B's exit to the return**: phases C to H, from `bEnd` to the return or a stop entry. -/
 theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr)
-    (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hkf : VerifierKeccakFSpec)
+    (hSr : Sr + 2064 ≤ S) (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S) (hkf : VerifierKeccakFSpec)
     (hSk' : verifierKeccakFStack + 2064 ≤ S) (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
     (hfa : FlushesArithSpec rt Sz) (hSz : flushesArithStack Sz + 2064 ≤ S) (hc9 : ColsSpec 9 Sc)
     (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
@@ -65,10 +80,10 @@ theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (phaseF hp hnamed hSn hc4 hc3 hSc hmal hset hSr hprod hSp hadd hSa hcol hSl hsd hSd hbc
-    hSb hmc hSm hmem hSy hdrop hSr hpre hS hA) fun st h => ?_
+    hSb hmc hSm hmem hSy hdrop hSg hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
-  exact phaseG hp hnamed hSn hc9 hc5 hSc hmal hfree hset hdrop hSr hprod hSp hadd hSa hcol hSl hsd hSd hbc hSb hmc
+  exact phaseG hp hnamed hSn hc9 hc5 hSc hmal hfree hset hSr hdrop hSg hprod hSp hadd hSa hcol hSl hsd hSd hbc hSb hmc
     hSm hcl hSk hcc hSx hpair hSq hpre hA
 
 /-- **The rest of phase B**: from the value slots' loop head `slotH 0` (`msgLoop`'s exit, the thirteen message cells
@@ -82,8 +97,8 @@ def PhaseBRest (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **Phases A and B**: from `tables`' entry, in a state with `TablesPre`, the run reaches phase B's exit `bEnd` or a
 stop entry, given the rest of phase B (`PhaseBRest`). -/
-theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hcpy : MemcpySpec Sw) (hSw : Sw + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
+theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S)
+    (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hc4 : ColsSpec 4 Sc) (hSc : Sc + 2064 ≤ S)
     (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hlimb : KeccakLimbSpec rt So)
@@ -92,51 +107,99 @@ theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hdrop : DropForms
     Eventually (step1 Host.exe)
       (fun st => AtStop st ∨ ∃ g, AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 2064 ≤ S := by omega
-  refine Eventually.bind (phaseA hp hmal hSr hcpy hSw hfmt hSf hhint hSh hpre) fun st h => ?_
+  refine Eventually.bind (phaseA hp hmal hSr hcpy hSr hfmt hSf hhint hSh hpre) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (phaseB1 hp hc4 hSc hcol hSl hmal hSr hsd hSd hbc hSb hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (bBC_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (msgLoop hp hlimb hSo hmal hSr hprod hSp hmem hSy hdrop hSr hpre hA) fun st h => ?_
+  refine Eventually.bind (msgLoop hp hlimb hSo hmal hSr hprod hSp hmem hSy hdrop hSg hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   exact hB σ0 m0 g st hpre hA
 
 omit [Host] in
-/-- `memory`'s stack for a sum of height `0` is within its stack for height `1`. -/
-theorem memoryStack_zero_le (n : Nat) : memoryStack n 0 ≤ memoryStack n 1 := by
-  simp only [memoryStack, countedClosureStack, specExtendStack]
+/-- The stack `flushes_arith` gives its callees `col` and `state_derived`, and `drop_glue::<[Form]>`, within its own. -/
+theorem fa_callees (Sr : Nat) :
+    Sr + 64 + 688 ≤ flushesArithStack Sr ∧ Sr + 128 + 688 ≤ flushesArithStack Sr ∧
+      Sr + 80 + 688 ≤ flushesArithStack Sr := by
+  simp only [flushesArithStack, memoryColsStack, memoryStack, bytecodeStack, countedClosureStack, specExtendStack]
   omega
 
-/-- **`tables` meets `TablesSpec`**, given the rest of phase B (`PhaseBRest`), `keccak_f`'s code placed, and its other
-callees' contracts. -/
-theorem tables_spec (hp : Placed code k) (hB : PhaseBRest k rt S) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpk : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kf) (hSk' : verifierKeccakFStack + 2064 ≤ S)
-    (hcpy : MemcpySpec Sw) (hSw : Sw + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
+omit [Host] in
+/-- **The callees' stacks**: with `flushes_arith`'s stack for `Sr` bytes of the runtime's within `S - 2064`, so is
+every other callee's that `tables_spec` builds from `Sr`. -/
+theorem tables_stacks {Sr S : Nat} (h : flushesArithStack Sr + 2064 ≤ S) :
+    Sr + 2064 ≤ S ∧ Sr + 64 + 2064 ≤ S ∧ Sr + 80 + 2064 ≤ S ∧ Sr + 128 + 2064 ≤ S ∧ Sr + 144 + 2064 ≤ S ∧
+      namedStack Sr + 2064 ≤ S ∧ formAddStack Sr + 2064 ≤ S ∧ bytecodeStack Sr 0 + 2064 ≤ S ∧
+      memoryColsStack Sr 0 + 2064 ≤ S ∧ memoryStack Sr 0 + 2064 ≤ S ∧ memoryStack Sr 1 + 2064 ≤ S ∧
+      Clone.cloneStack Sr 0 + 2064 ≤ S ∧ concatFormsStack Sr 0 + 2064 ≤ S := by
+  simp only [flushesArithStack, memoryColsStack, memoryStack, bytecodeStack, countedClosureStack, specExtendStack,
+    namedStack, formAddStack, Clone.cloneStack, concatFormsStack] at h ⊢
+  omega
+
+/-- **`tables` meets `TablesSpec`**, given the rest of phase B (`PhaseBRest`), the code of `tables` and of its callees
+placed, and the contracts not proved here: the runtime's (`malloc`, `free`, `memset`, `memcpy`, `memmove`, `reserve`
+and `grow_one`), `format_inner`'s, `columns_hint`'s, `layout_limb`'s, and the `cols`, `bytecode`, `memory_cols` and
+`memory` methods'. Every callee with a contract proved here runs within `Sr` bytes of stack plus its own frames;
+`flushes_arith`'s stack for `Sr` is within `S - 2064`. -/
+theorem tables_spec (hp : Placed code k) (hB : PhaseBRest k rt S)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr)
+    (hmm : MemmoveSpec Sr) (hres : VerifierReserveSpec rt Sr 24)
+    (hgrow : ProverAsm.Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ Sr)
+    (hR : 176 ≤ Sr) (hS : flushesArithStack Sr + 2064 ≤ S)
+    {kf ka kc kd kn ks kfa kdn kdf ke kcm ksq kpr kpa kcl kcc kx : Nat}
+    (hpk : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kf)
+    (hpa : Placed ProverX64V3Clmul.Verifier.LayoutFlushesArith.code ka)
+    (hpc : Placed ProverX64V3Clmul.Verifier.LayoutCol.code kc)
+    (hpd : Placed ProverX64V3Clmul.Verifier.FlushesStateDerived.code kd)
+    (hpn : Placed ProverX64V3Clmul.Verifier.TablesClosure1.code kn)
+    (hps : Placed ProverX64V3Clmul.Verifier.FormAddScaled.code ks)
+    (hpfa : Placed ProverX64V3Clmul.Verifier.AddAdd.code kfa)
+    (hpdn : Placed ProverX64V3Clmul.Verifier.FieldEDyingNext.code kdn)
+    (hpdf : Placed ProverX64V3Clmul.Verifier.LayoutFormForm2.code kdf)
+    (hpe : Placed ProverX64V3Clmul.Verifier.MulMul.code ke)
+    (hpcm : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kcm)
+    (hpsq : Placed ProverX64V3Clmul.Verifier.ESquare.code ksq)
+    (hppr : Placed ProverX64V3Clmul.Verifier.LayoutProd.code kpr)
+    (hppa : Placed ProverX64V3Clmul.Verifier.FlushesPair.code kpa)
+    (hpcl : Placed ProverX64V3Clmul.Verifier.FieldEGlobal.code kcl)
+    (hpcc : Placed ProverX64V3Clmul.Verifier.LayoutFormConcat.code kcc)
+    (hpx : Placed ProverX64V3Clmul.Verifier.LayoutFormSpecExtend.code kx)
+    (hSk' : verifierKeccakFStack + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hlimb : KeccakLimbSpec rt So)
     (hSo : keccakLimbStack So + 2064 ≤ S)
-    (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hfa : FlushesArithSpec rt Sz)
-    (hSz : flushesArithStack Sz + 2064 ≤ S) (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc)
-    (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
-    (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
-    (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm)
-    (hSm : memoryColsStack Sm 0 + 2064 ≤ S) (hmem : MemorySpec rt Sy) (hSy : memoryStack Sy 1 + 2064 ≤ S)
-    (hcl : Clone.CloneSubtreeSpec rt Sk) (hSk : Clone.cloneStack Sk 0 + 2064 ≤ S) (hcc : ConcatFormsSpec rt Sx)
-    (hSx : concatFormsStack Sx 0 + 2064 ≤ S) (hpair : PairSpec rt Sq) (hSq : Sq + 2064 ≤ S) :
+    (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
+    (hScA : Sc + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
+    (hmem : MemorySpec rt Sr) :
     TablesSpec rt S := by
-  have hSy0 : memoryStack Sy 0 + 2064 ≤ S := (Nat.add_le_add_right (memoryStack_zero_le Sy) _).trans hSy
+  obtain ⟨hS0, hS64, hS80, hS128, hS144, hSn, hSa, hSb, hSm, hSy0, hSy1, hSk, hSx⟩ := tables_stacks hS
+  obtain ⟨hlA, hdA, hxA⟩ := fa_callees Sr
+  have hmul : EMulSpec Sr :=
+    EMul.emul_spec hpe (Clmul.clmul_spec hpcm (show 48 ≤ Sr - 128 by omega)) (show Sr - 128 + 128 ≤ Sr by omega)
+  have hpair : PairSpec rt Sr := Pair.pair_spec hppa hgrow hSg
+  have hcol : ColSpec rt (Sr + 64) := Col.col_spec hpc hmal hmul le_rfl
+  have hsd : StateDerivedSpec rt (Sr + 128) := SD.state_derived_spec hpd hmal hpair le_rfl
+  have hprod : ProdSpec rt (Sr + 144) :=
+    Prod.prod_spec hppr hmal hmul (ESquare.esquare_spec hpsq (by omega)) le_rfl
+  have hcl : Clone.CloneSubtreeSpec rt Sr := Clone.clone_subtree_spec hpcl hmal hcpy
+  have hcc : ConcatFormsSpec rt Sr := Concat.concat_spec hpcc hmal (Extend.spec_extend_spec hpx hres hcl)
+  have hads : AddScaledSpec rt Sr := AddScaled.add_scaled_spec hps hmal hcpy hmm hfree hmul
+  have hadd : FormAddSpec rt Sr :=
+    FormAdd.formAdd_spec hpfa hads (LayoutOf.DyingNext.dyingNext_spec hpdn hfree le_rfl) hfree
+  have hdrop : DropFormsSpec rt (Sr + 80) := LayoutOf.DropForms.dropForms_spec hpdf hfree le_rfl
+  have hnamed : NamedSpec rt Sr := Named.named_spec hpn (hpn.label (j := 0) rfl) hmal hcpy
+  have hfa : FlushesArithSpec rt Sr :=
+    Arith.flushesArith_spec hpa hc9 hc3 hScA hcol hlA hmal hsd hdA hbc hmc hadd hads hfree hmem hdrop hxA
   intro σ0 m0 hpre
   rw [show Kraken.label! tablesLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl, Nat.add_zero]
-  refine Eventually.bind (toBEnd hp hmal hdrop hSr hcpy hSw hfmt hSf hhint hSh hc4 hSc hcol hSl hsd hSd hbc hSb hlimb
-    hSo hprod hSp hmem hSy hB hpre) fun st h => ?_
+  refine Eventually.bind (toBEnd hp hmal hcpy hS0 hdrop hS80 hfmt hSf hhint hSh hc4 hSc hcol hS64 hsd hS128 hbc hSb
+    hlimb hSo hprod hS144 hmem hSy1 hB hpre) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
-  exact fromBEnd hp hmal hfree hset hdrop hSr (verifierKeccakF_spec hpk) hSk' hnamed hSn hfa hSz hc9 hc5 hc4 hc3
-    hSc hprod hSp hadd hSa hcol hSl hsd hSd hbc hSb hmc hSm hmem hSy0 hcl hSk hcc hSx hpair hSq hpre hA
+  exact fromBEnd hp hmal hfree hset hS0 hdrop hS80 (verifierKeccakF_spec hpk) hSk' hnamed hSn hfa hS hc9 hc5 hc4 hc3
+    hSc hprod hS144 hadd hSa hcol hS64 hsd hS128 hbc hSb hmc hSm hmem hSy0 hcl hSk hcc hSx hpair hS0 hpre hA
 
 end
 
