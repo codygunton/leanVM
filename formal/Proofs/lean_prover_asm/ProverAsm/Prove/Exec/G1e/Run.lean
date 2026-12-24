@@ -89,12 +89,6 @@ theorem live_nodup {σ : RtState} {d : DataMem} (hla : LiveApart σ d) : σ.live
 variable {pl : Plan} {u : BitVec 64} {tr : List (BitVec 64 × Nat)} {R : DataMem → Prop}
   {L : ProverAsm.Model.Layout.LayoutRs}
 
-theorem rem25_sub {g : Nat → BitVec 64} : ∀ b ∈ rem25 pl u tr g, b ∈ Fof pl u tr := fun b hb ↦ by
-  unfold rem25 rem28 at hb
-  unfold Fof
-  simp only [List.mem_append] at hb ⊢
-  tauto
-
 /-- **The call of `drop_glue::<Layout>`** (112): the layout's blocks given back, 113 with `TailP`. -/
 theorem step112 (hp : Placed code k) (h : Hyp rt S Sc σ0 m0 fr) (hdl : LayoutDropSpec rt Sc)
     (hR : Framed σ0 S m0 fr R) (hF : ∀ b ∈ Fof pl u tr, b ∈ fr)

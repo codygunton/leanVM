@@ -38,7 +38,7 @@ set_option linter.unusedSectionVars false
 
 /-- **What the drop tail frees**, read off the entry: `keccak_blocks`' buffer (capacity `kcap`, at `kptr`), the run's
 `np` memory pages (page `p` at `pages p`, `32·2^16` bytes), the pages' buffer (`pbuf`, capacity `pcap`), the
-unconstrained reads' buffer (`ubuf`, capacity `ucap`). -/
+unconstrained reads' buffer (`ubuf`, capacity `ucap`) and their count `ulen`. -/
 structure Plan where
   kcap : Nat
   kptr : BitVec 64
@@ -48,6 +48,7 @@ structure Plan where
   pbuf : BitVec 64
   ucap : Nat
   ubuf : BitVec 64
+  ulen : Nat
 
 namespace Plan
 
@@ -80,6 +81,7 @@ structure PlanAt (m0 : MachineData) (pl : Plan) (tr : List (BitVec 64 × Nat)) :
   page : ∀ p < pl.np, UsizeAt m0.dmem (off pl.pbuf (8 * p)) (pl.pages p).toNat
   ucap : UsizeAt m0.dmem (off (reg m0 .rdx) 32) pl.ucap
   ubuf : UsizeAt m0.dmem (off (reg m0 .rdx) 40) pl.ubuf.toNat
+  ulen : UsizeAt m0.dmem (off (reg m0 .rdx) 48) pl.ulen
   trace : ∃ t bc n, TraceAt m0.dmem (off (reg m0 .rdx) 56) t bc n
   tr : tr = traceBlocks m0.dmem (off (reg m0 .rdx) 56)
 
@@ -357,6 +359,12 @@ theorem edge_keep {A B : Cut2} {F : List (BitVec 64 × Nat)} {R : DataMem → Pr
 theorem rem28_sub {pl : Plan} {u : BitVec 64} {tr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} :
     ∀ b ∈ rem28 pl u tr g, b ∈ Fof pl u tr := fun b hb ↦ by
   unfold rem28 at hb
+  unfold Fof
+  simp only [List.mem_append] at hb ⊢
+  tauto
+
+theorem rem25_sub {pl : Plan} {u : BitVec 64} {tr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} : ∀ b ∈ rem25 pl u tr g, b ∈ Fof pl u tr := fun b hb ↦ by
+  unfold rem25 rem28 at hb
   unfold Fof
   simp only [List.mem_append] at hb ⊢
   tauto

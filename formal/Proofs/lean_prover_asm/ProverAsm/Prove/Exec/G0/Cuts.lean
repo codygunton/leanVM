@@ -9,6 +9,7 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import ProverAsm.Prove.Exec.Frame
 public meta import ProverAsm.Prove.Exec.Frame
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `cpu::prove_execution`'s entry and its unconstrained reads' exit: the cuts (B2.7, piece G0)
@@ -245,6 +246,23 @@ theorem w60_exit : exitOk frameSize c60.toCut w60.S0 (.var 16) [] = true := by
   decide +kernel
 
 
+
+
+/-- The entry's edges' dirty ranges are the next cuts'. -/
+theorem entry_cov :
+    (entry.dirty ++ limE).all (covered [(20, urLen)] [] entry c25) = true ∧
+    (entry.dirty ++ limE).all (covered [(20, urLen)] [] entry c28) = true ∧
+    (entry.dirty ++ [(0, 0, 2944)]).all (covered [(20, urLen)] [] entry c69) = true := by
+  decide +kernel
+
+/-- **The entry's writes**: with unconstrained reads, the result's tag `UnconstrainedReads` (`2^63 + 2`) and the
+reads' `Vec` moved from the run's `32` to the result's `8`; the run and `keccak_blocks`' `Vec` left alone. -/
+theorem entry_writes :
+    ProverAsm.Bus.X64.LayoutTables.wrote wEntry.S1 1 0 (.lit 9223372036854775810) = true ∧
+    ProverAsm.Bus.X64.LayoutTables.copied wEntry.S1 1 8 2 32 3 = true ∧
+    ProverAsm.Bus.X64.LayoutTables.untouched wEntry.S1 2 0 296 = true ∧
+    ProverAsm.Bus.X64.LayoutTables.untouched wEntry.S1 3 0 24 = true := by
+  decide +kernel
 
 /-! ## The tail's writes and what its cuts cover
 
