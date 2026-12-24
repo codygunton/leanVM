@@ -472,19 +472,31 @@ def AllReady (T : Nat) (job : Job) (c : Nat) (Ready : Claim → DataMem → Prop
     Prop :=
   ∀ k, ClaimOf T job.tasks k → c ≤ k.start → Ready k d
 
+/-- **`drain`'s reads apart from its writes**, with `S` bytes of stack for the claims: `drain` pushes its
+frame before it reads the pool's job words, and adds to the pool's counter (`lock xaddq`) before it reads
+the job's `call` slot. So the pool's bytes are off `drain`'s stack and return address, and the `call` slot
+is off them and off the counter. The slot is read once: every later claim is called through the register
+`drain` loaded it into, which each claim keeps (`ClaimPost`'s `Saved`). Every pinned call site publishes a
+static `.data.rel.ro` vtable. -/
+def DrainApart (S : Nat) (job : Job) (m : MachineData) : Prop :=
+  (∀ q, InRange (reg m .rdi) poolBytes q → ¬ scratchRet m (S + drainFrame) q) ∧
+    ∀ q, InRange (job.vtable + BitVec.ofNat 64 vtableCall) 8 q →
+      ¬ scratchRet m (S + drainFrame) q ∧ ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
+
 /-- `drain(pool)`'s precondition (RDI): the stack has `S + drainFrame` bytes, RSP is `8` modulo
 `16` (the System V ABI's alignment at a function's entry, which `drain` passes on to the
 trampoline it jumps to), `num_threads()` is
 `T`, the `Pool` at RDI does not wrap around, its counter holds `c`, the job is published, the
 running thread's `WORKER_ID` (at `cell`) holds `w0`, one of the `T` workers (the dispatcher is
-worker `0`, and a joined worker that drains has its own index), and the direction flag is clear
-(the System V ABI). -/
+worker `0`, and a joined worker that drains has its own index), the direction flag is clear
+(the System V ABI), and the pool and the job's `call` slot apart from what `drain` writes first
+(`DrainApart`). -/
 def DrainPre [Kraken.Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
     Prop :=
   let p := reg m .rdi
   StackOk m (S + drainFrame) ∧ (rspOf m).toNat % 16 = 8 ∧ TopologyAt T m.dmem ∧ NoWrap p poolBytes ∧
     WordAt m.dmem (p + BitVec.ofNat 64 poolCounter) 8 c ∧ JobAt p job m.dmem ∧
-    WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ m.df = false
+    WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ m.df = false ∧ DrainApart S job m
 
 /-- **The memory a dispatch leaves unstated, `Free`**: in the sequential view every claim runs on
 the dispatcher, with its thread-local storage, where in the concurrent run each runs on its worker's

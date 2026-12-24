@@ -306,9 +306,19 @@ theorem stackOk1 : StackOk m1 144 := by
 from the job's environment word. -/
 theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
     ∀ p, scratchRet m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
+  -- The pool `[0x4000, 0x4280)` and the `call` slot `[0x6028, 0x6030)` are off the stack
+  -- `[0x1108 − 144, 0x1110)`, and the slot is off the counter `[0x4080, 0x4088)`.
+  have hA : DrainApart 16 job m1 := by
+    refine ⟨fun q hq hs ↦ ?_, fun q hq ↦ ⟨fun hs ↦ ?_, fun hc ↦ ?_⟩⟩
+    · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame, reg, rdi1, poolBytes] at hq hs
+      bv_omega
+    · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame, job, vtableCall] at hq hs
+      bv_omega
+    · simp only [InRange, reg, rdi1, job, vtableCall, poolCounter] at hq hc
+      bv_omega
   refine ⟨?_, ?_, fun p hp ↦ ?_⟩
   · refine ⟨stackOk1, by simp only [rspOf, rsp1]; decide, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, by unfold NoWrap; decide, ?_,
-      ⟨by decide, ?_, ?_, ?_, ?_, by unfold NoWrap; decide⟩, ?_, by decide, rfl⟩ <;>
+      ⟨by decide, ?_, ?_, ?_, ?_, by unfold NoWrap; decide⟩, ?_, by decide, rfl, hA⟩ <;>
       (try simp (disch := decide) only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
       (change WordAt poolMem _ _ _; unfold poolMem; word_at)
   · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
