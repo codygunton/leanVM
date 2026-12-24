@@ -302,19 +302,12 @@ def cbEq (s : Nat) (ws : List Write) : CallB :=
     σ := some [], ws := some (⟨0, 0, 8, .retAddr⟩ :: ws),
     args := [(.rdi, .ptr 0 984), (.rsi, .var 100), (.rdx, selN), (.rcx, zetaHi), (.r8, selN)] }
 
-/-- The first two bits' slots (ghost 103) at index 0 (104), from the buffer. -/
-def σP20 : List (Nat × Sym) := [(104, .lit 0), (103, .bin .sub .W64 (addS (.var 100) (.lit 32)) (.lit 32))]
-
-/-- The last bit's slot at index 0, from the buffer. -/
-def σOne0 : List (Nat × Sym) :=
-  [(104, .lit 0), (103, addS (.var 100) (mulS (addS (.lit 0) (mulS (.lit 0) (.lit 2))) (.lit 8)))]
-
 /-- `cSel s`'s walk: the panic at `μ < κ` (`S0`), `eq_eval` at no bits (`S1`), two bits (`S2`), one (`S3`). -/
 def cSelChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
   leafOk (cSel s) .stop ⟨[], S0, .at 5395⟩ &&
     leafOk (cSel s) (.callTo (cbEq s [])) ⟨[], S1, .call eqEvalSym 5091⟩ &&
-    leafOk (cSel s) (.edge (cP2 s) 8 (some σP20) (some [])) ⟨[], S2, .at 5052⟩ &&
-    leafOk (cSel s) (.edge (cS1 s) 8 (some σOne0) (some [])) ⟨[], S3, .at 5071⟩
+    leafOk (cSel s) (.edge (cP2 s) 8 none (some [])) ⟨[], S2, .at 5052⟩ &&
+    leafOk (cSel s) (.edge (cS1 s) 8 none (some [])) ⟨[], S3, .at 5071⟩
 
 theorem w_cSel0_ok : cSelChk 0 w_cSel0.S0 w_cSel0.S1 w_cSel0.S2 w_cSel0.S3 = true := by decide +kernel
 theorem w_cSel1_ok : cSelChk 1 w_cSel1.S0 w_cSel1.S1 w_cSel1.S2 w_cSel1.S3 = true := by decide +kernel
@@ -334,18 +327,13 @@ def p2W : List Write :=
   [⟨8, 40, 8, .lit 0⟩, ⟨8, 32, 8, .lit 0⟩, ⟨8, 24, 8, bitHi⟩, ⟨8, 16, 8, .lit 0⟩, ⟨8, 8, 8, .lit 0⟩,
     ⟨8, 0, 8, bitLo⟩]
 
-/-- The next index after two bits (ghost 104). -/
-abbrev nextI : Sym := addS (.lit 2) (.var 104)
-
 /-- `cP2 s`'s walk: the next two bits (`S0`), the panic at `μ < κ` (`S1`), `eq_eval` (`S2`), the last bit
 (`S3`). -/
 def cP2Chk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
-  leafOk (cP2 s) (.edge (cP2 s) 8 (some [(104, nextI), (103, .ptr 8 48)]) (some p2W)) ⟨[], S0, .at 5052⟩ &&
+  leafOk (cP2 s) (.edge (cP2 s) 8 none (some p2W)) ⟨[], S0, .at 5052⟩ &&
     leafOk (cP2 s) .stop ⟨[], S1, .at 5395⟩ &&
     leafOk (cP2 s) (.callTo (cbEq s p2W)) ⟨[], S2, .call eqEvalSym 5091⟩ &&
-    leafOk (cP2 s) (.edge (cS1 s) 8
-      (some [(104, nextI), (103, addS (.var 100) (mulS (addS nextI (mulS nextI (.lit 2))) (.lit 8)))]) (some p2W))
-      ⟨[], S3, .at 5071⟩
+    leafOk (cP2 s) (.edge (cS1 s) 8 none (some p2W)) ⟨[], S3, .at 5071⟩
 
 theorem w_cP20_ok : cP2Chk 0 w_cP20.S0 w_cP20.S1 w_cP20.S2 w_cP20.S3 = true := by decide +kernel
 theorem w_cP21_ok : cP2Chk 1 w_cP21.S0 w_cP21.S1 w_cP21.S2 w_cP21.S3 = true := by decide +kernel
@@ -366,7 +354,7 @@ theorem w_cS12_ok : cS1Chk 2 w_cS12.S0 w_cS12.S1 = true := by decide +kernel
 /-- `cE s`'s walk: the panic at a table past `forms[s]` (`S0`), the form (`S1`, region 9 new). -/
 def cEChk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cE s) .stop ⟨[], S0, .at 5409⟩ &&
-    leafOk (cE s) (.edge (cF s) 8 (some [(108, formAddr s)]) (some [])) ⟨[], S1, .at 5093⟩
+    leafOk (cE s) (.edge (cF s) 8 none (some [])) ⟨[], S1, .at 5093⟩
 
 theorem w_cE0_ok : cEChk 0 w_cE0.S0 w_cE0.S0 = true := by decide +kernel
 theorem w_cE1_ok : cEChk 1 w_cE1.S0 w_cE1.S0 = true := by decide +kernel
