@@ -67,7 +67,7 @@ theorem lab_ok (h : FlushesArithPre rt S σ0 mul m0) : ∀ r ∈ labRegs, LabOk 
       rw [he]; unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
   have htab : ∀ t ∈ flushesArithRodata ++ stateDerivedRodata ++ flushesRodata,
       LabOk σ0 S m0 ((Kraken.label! t.1).toBitVec, t.2.length) := fun t ht => by
-    obtain ⟨⟨-, ⟨hmap, hnw, hap⟩, -⟩, hown⟩ := tab_ok h ht
+    obtain ⟨⟨-, hmap, hnw, hap⟩, hown⟩ := tab_ok h ht
     exact ⟨hmap, ⟨hnw, hap⟩, hown⟩
   intro r hr
   simp only [labRegs, labs, gotLabs, List.map_cons, List.map_nil, List.cons_append, List.nil_append,

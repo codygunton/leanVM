@@ -75,6 +75,7 @@ def ToBEnd (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
     (fun st => AtStop st ∨ ∃ g, AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st)
     ⟨m0, Kraken.label! tablesLabel⟩
 
+omit [Host] in
 /-- The stack `flushes_arith` gives its callees `col` and `state_derived`, and `drop_glue::<[Form]>`, within its own. -/
 theorem fa_callees (Sr : Nat) :
     Sr + 64 + 688 ≤ flushesArithStack Sr ∧ Sr + 128 + 688 ≤ flushesArithStack Sr ∧ Sr + 688 ≤ flushesArithStack Sr := by

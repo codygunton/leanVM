@@ -225,9 +225,9 @@ theorem tables_callee (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (hrsp : rspO
     Statement.TablesAt d1 Sr ts ∧ (∀ b ∈ frameAreas F m0 ws ++ bl, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬σ.own (off (Kraken.label! t.1).toBitVec i) := by
   refine ⟨tablesAt_below hts hC.stack.1 hSr hrsp fun t ht i hi =>
-      hkm _ (mine_of_region hC (hts t ht).2.1.1 ⟨(hts t ht).2.1.2.1, (hts t ht).2.1.2.2⟩ (hown t ht)
+      hkm _ (mine_of_region hC (hts t ht).2.1 ⟨(hts t ht).2.2.1, (hts t ht).2.2.2⟩ (hown t ht)
         (fun _ _ => not_inRegions_nil) hi), fun b hb t ht => ?_, fun t ht i hi => ?_⟩
-  · obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hts t ht
+  · obtain ⟨-, hmap, hnw, hap⟩ := hts t ht
     rcases List.mem_append.mp hb with hb | hb
     · unfold frameAreas at hb
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hb
@@ -239,7 +239,7 @@ theorem tables_callee (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (hrsp : rspO
       unfold Apart at this ⊢
       omega
   · rw [off]
-    exact Tables.not_own_of hrt ((hts t ht).2.1.1 i hi) (by rw [← off]; exact hown t ht i hi)
+    exact Tables.not_own_of hrt ((hts t ht).2.1 i hi) (by rw [← off]; exact hown t ht i hi)
 
 end
 

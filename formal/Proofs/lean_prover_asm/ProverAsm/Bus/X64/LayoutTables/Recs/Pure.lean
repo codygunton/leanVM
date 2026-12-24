@@ -134,7 +134,7 @@ theorem held_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
       cases hxe
       simp [List.getD_eq_getElem?_getD, hx]
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-    exact .inr (.inl (newBlk_byte hC hnb ((hbl s hat q.1 (.inl hpq) b sz hb').2 i hi)).1)
+    exact .inr (.inl (newBlk_byte hC hnb ((hbl s hat q.1 (.inl hpq.1) b sz hb').2 i hi)).1)
   · exact .inl (covered_spec (gC_gok _ _ _ _ _) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
 
 end

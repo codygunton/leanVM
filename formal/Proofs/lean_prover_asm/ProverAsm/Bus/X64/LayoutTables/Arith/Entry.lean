@@ -158,7 +158,7 @@ theorem labW_bytes (h : FlushesArithPre rt S σ0 mul m0) :
   have hbase : ∀ j (hj : j < labs.length), (entry.envAt k (g0 m0) m0).base (1 + j) =
       (Kraken.Labels.label! labs[j].1).toBitVec := fun j hj => entry_base hj
   have htab : ∀ t ∈ flushesArithRodata ++ stateDerivedRodata ++ flushesRodata,
-      BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 := fun t ht => (tab_ok h ht).1.1
+      BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 := fun t ht => (tab_ok h ht).1.1.1
   intro w hw i hi
   simp only [labW, List.mem_append] at hw
   rcases hw with ((((((hw | hw) | hw) | hw) | hw) | hw) | hw)

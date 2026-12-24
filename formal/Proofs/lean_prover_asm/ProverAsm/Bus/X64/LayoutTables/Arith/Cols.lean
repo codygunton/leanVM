@@ -116,7 +116,7 @@ theorem colsA_pre (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0 m
     exact ⟨apart_frame_off hC hoff (by omega) (by omega), offStack_callee hC hSr hrsp hoff⟩
   -- the tables, for the callee
   have hTa : Statement.TablesAt d1 Sr flushesArithRodata := tablesAt_below hT hS0 hSr hrsp fun t ht i hi =>
-    hkm _ (mine_of_region hC (hT t ht).2.1.1 ⟨(hT t ht).2.1.2.1, (hT t ht).2.1.2.2⟩ (hTo t ht)
+    hkm _ (mine_of_region hC (hT t ht).2.1 ⟨(hT t ht).2.2.1, (hT t ht).2.2.2⟩ (hTo t ht)
       (fun _ _ => not_inRegions_nil) hi)
   -- `ARITH_COLUMNS`, for the callee
   obtain ⟨⟨hmap, hnw, hap⟩, hal, hown, hws⟩ := h.2.2.2.2.2.2.2.2.1
@@ -148,7 +148,7 @@ theorem colsA_pre (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0 m
     have hin : i < n := by omega
     rw [hrsi]
     simp only [List.getElem_map]
-    exact ⟨(hw i hin).1, (hw i hin).2, (hTa _ (List.mem_append_left _ (htn i hin).1)).1⟩
+    exact ⟨(hw i hin).1, (hw i hin).2, (hTa _ (List.mem_append_left _ (htn i hin).1)).1.1⟩
   refine ⟨callee_stackOk hC hSr hrsp hk0, hnames, by rw [hrdx]; exact hcols, by rw [hrcx]; rfl, hsub,
     fun i hi => ?_, ⟨?_, ?_⟩, fun q hq => ?_⟩
   · rw [hrdi, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -170,7 +170,7 @@ theorem colsA_pre (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0 m
         obtain ⟨rfl, rfl⟩ := he
         have hin : i < n := by simp at hi; omega
         obtain ⟨hmem, hlen⟩ := htn i hin
-        have hbuf := (hT _ (List.mem_append_left _ hmem)).2.1
+        have hbuf := (hT _ (List.mem_append_left _ hmem)).2
         have hpos := arith_pos _ hmem
         simp only at hbuf hpos
         exact hoffs ⟨hbuf.2.1, hbuf.2.2⟩ hlen hpos
@@ -182,7 +182,7 @@ theorem colsA_pre (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0 m
         obtain ⟨rfl, rfl⟩ := he
         have hit : i < arithColumnNames.length := by simp at hi; omega
         have hir : i < arithColumnsRs.length := by simp at hi; omega
-        have hbuf := (hT _ (List.mem_append_left _ (List.getElem_mem hit))).2.1
+        have hbuf := (hT _ (List.mem_append_left _ (List.getElem_mem hit))).2
         have hlen := arith_lens i hit hir
         have hpos := arith_pos _ (List.getElem_mem hit)
         exact hoffs ⟨hbuf.2.1, hbuf.2.2⟩ hlen hpos

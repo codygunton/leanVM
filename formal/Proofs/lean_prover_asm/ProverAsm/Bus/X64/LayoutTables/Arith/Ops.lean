@@ -40,7 +40,7 @@ theorem lcpi_ok (h : FlushesArithPre rt S Ïƒ0 mul m0) {c c' : Cut2} {P : (Nat â†
   rw [lcpiAligned, List.mem_singleton] at hq
   subst hq
   have h21 := base_lab hA hc (j := 3) (by decide)
-  have hal := (tab_ok h (t := (lcpi, wordsLE [0, 0, 8, 0])) (by decide)).1.2.2
+  have hal := (tab_ok h (t := (lcpi, wordsLE [0, 0, 8, 0])) (by decide)).1.1.2
   have hb : (c'.envAt k g d).base 4 = g 21 := by
     apply Env.base_eq (n := 32)
     show (c'.regions g)[4]? = _
