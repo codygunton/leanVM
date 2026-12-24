@@ -692,7 +692,8 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       | .regular _ _ (.call (.rel (.label tgt))),
         .regular _ _ (.call (.rel (.int64 addr))) =>
         calls' := (tgt, addr.toBitVec.toNat) :: calls'
-      | .regular _ _ (.call (.mem a1)), .regular _ _ (.call (.mem a2)) =>
+      | .regular _ _ (.call (.mem a1)), .regular _ _ (.call (.mem a2))
+      | .regular _ _ (.jmp (.mem a1)), .regular _ _ (.jmp (.mem a2)) =>
         let (c', g') := recordGot (extractGotAddrRef nextPc a1 a2) calls' gots'
         calls' := c'; gots' := g'
       | .regular _ _ (.lea _ a1), .regular _ _ (.lea _ a2) =>
@@ -712,8 +713,11 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       | .regular _ _ (.or o1 o2), .regular _ _ (.or d1 d2)
       | .regular _ _ (.and o1 o2), .regular _ _ (.and d1 d2)
       | .regular _ _ (.cmp o1 o2), .regular _ _ (.cmp d1 d2) =>
-        let (_, r1) := extractRmRefs nextPc o1 d1
-        let (_, r2) := extractOpRefs nextPc o2 d2
+        let (g1, r1) := extractRmRefs nextPc o1 d1
+        let (g2, r2) := extractOpRefs nextPc o2 d2
+        let (c1, gs1) := recordGot g1 calls' gots'
+        let (c2, gs2) := recordGot g2 c1 gs1
+        calls' := c2; gots' := gs2
         if let some r := r1 then rodatas' := r :: rodatas'
         if let some r := r2 then rodatas' := r :: rodatas'
       | .regular _ _ (.movzx _ o2), .regular _ _ (.movzx _ d2)

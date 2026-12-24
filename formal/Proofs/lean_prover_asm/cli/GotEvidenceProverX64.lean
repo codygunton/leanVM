@@ -9,8 +9,8 @@ import Std.Data.HashMap
 
 A test harness for `x64GotEvidenceCheck` (`Bridge/Elf/X64/BinaryBridge.lean`), not a check of the
 statement. It finds the GOT slot of each `sym@GOTPCREL(%rip)` operand of the ingested functions in a
-linked ELF (from the decoded displacement, as `scanX64Func` does: an indirect call or jump, or a
-`mov` source), walking each function as `ext-edges-prover-x64` does, and runs `x64GotEvidenceCheck`
+linked ELF (from the decoded displacement, as `scanX64Func` does: an indirect call or jump, a `mov`
+source, or a `cmp` destination), walking each function as `ext-edges-prover-x64` does, and runs `x64GotEvidenceCheck`
 with `proverX64ElfSpec` on a layout of these slots. It prints each slot, the instructions naming a
 GOT label whose slot it does not find, and the check's result. Exit 0 iff the check passes and every
 such instruction is found.
@@ -31,7 +31,8 @@ def tlsRewriteAt (slice : ByteArray) (off : Nat) : Bool :=
 def gotRef (nextPc : Nat) : Instr → Instr → Option (Label × Nat)
   | .regular _ _ (.call (.mem a1)), .regular _ _ (.call (.mem a2))
   | .regular _ _ (.jmp (.mem a1)), .regular _ _ (.jmp (.mem a2)) => extractGotAddrRef nextPc a1 a2
-  | .regular _ _ (.mov _ (.regOrMem (.mem a1))), .regular _ _ (.mov _ (.regOrMem (.mem a2))) =>
+  | .regular _ _ (.mov _ (.regOrMem (.mem a1))), .regular _ _ (.mov _ (.regOrMem (.mem a2)))
+  | .regular _ _ (.cmp (.mem a1) _), .regular _ _ (.cmp (.mem a2) _) =>
     extractGotAddrRef nextPc a1 a2
   | _, _ => none
 

@@ -34,12 +34,13 @@ namespace ProverAsm.Statement.X64
 open NativeRustc NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
 /-- The C library's functions that the ingested code reads through a GOT slot (`sym@GOTPCREL`), each
-bound by the dynamic loader: the runtime's (`runtimeSyms` but `__cxa_thread_atexit_impl`, which no
-ingested instruction reads, and `__tls_get_addr`, whose relaxed calls read no slot), then those that
-the standard library's ingested functions call. -/
+bound by the dynamic loader: the runtime's (`runtimeSyms` but `__tls_get_addr`, whose relaxed calls
+read no slot; `__cxa_thread_atexit_impl` is read by the ingested prefix of
+`thread_local::destructors::linux_like::register`, `cmpq $0` and `jmpq *` through its slot), then
+those that the standard library's ingested functions call. -/
 def proverGotSyms : List Label :=
   ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp",
-    "syscall", "log10",
+    "syscall", "log10", "__cxa_thread_atexit_impl",
     "__errno_location", "close", "dlsym", "getpid", "getrandom", "pthread_attr_destroy",
     "pthread_attr_init", "pthread_attr_setstacksize", "pthread_create", "pthread_detach",
     "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write"]
