@@ -37,7 +37,8 @@ opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus
 the transpose masks of `keccak_gkr`'s `block` closures (`.LCPI207_4`, `.LCPI209_4`, `.LCPI213_4`, `.LCPI214_4`) at 32
 and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.LCPI420_1` and
 `KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `clmul`'s `.LCPI1155_1` to `.LCPI1155_3`, `.LCPI420_3` to
-`.LCPI420_5` and `.LCPI426_0` at 16;
+`.LCPI420_5` and `.LCPI426_0` at 16; `layout_of`'s `.LCPI327_2` at 32 and `.LCPI327_5` at 16, `offset_coords`'
+`.LCPI469_0` at 32;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -62,7 +63,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI1172_0", ".LCPI1172_1", ".LCPI1172_2", ".LCPI1172_3", ".LCPI1172_4", ".LCPI1172_5", ".LCPI1172_6",
       ".LCPI1172_7", ".LCPI1172_8", ".LCPI1172_9", ".LCPI1172_10", ".LCPI1172_11", ".LCPI1172_12", ".LCPI1172_13",
       ".LCPI1172_14", ".LCPI1172_15", ".LCPI1172_16", ".LCPI1172_17", ".LCPI1172_18", ".LCPI1172_19",
-      ".LCPI1172_20", ".LCPI1172_21", ".LCPI1172_22"] then 32
+      ".LCPI1172_20", ".LCPI1172_21", ".LCPI1172_22", ".LCPI327_2", ".LCPI469_0"] then 32
   else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1161_0", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
@@ -72,7 +73,8 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
       ".LCPI723_1", ".LCPI764_1",
       ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0",
-      ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
+      ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0",
+      ".LCPI327_5"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
@@ -121,9 +123,16 @@ makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pin
 id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
 `__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
 contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
-read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`. -/
+read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`,
+`WORKER_ID`'s at `workerIdTlsIndexLabel` (`leaq …WORKER_ID…@TLSLD(%rip), %rdi`, line 313712 in `mle_eval_par`'s
+trampoline). -/
 def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ (t, 16)
+
+/-- **A local-dynamic `tls_index` at `t`** in `d` (`tlsIndexRegions`): its 16 bytes data memory, not wrapping
+around, and its offset word (the second) `0`, so `__tls_get_addr` returns the thread's block itself. -/
+abbrev TlsIndexAt (d : DataMem) (t : BitVec 64) : Prop :=
+  Mapped d t 16 ∧ NoWrap t 16 ∧ WordAt d (t + 8#64) 8 0
 
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
