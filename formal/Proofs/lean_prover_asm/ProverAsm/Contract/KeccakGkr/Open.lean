@@ -97,7 +97,7 @@ def WeightsOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (t : W
     VecEAt (fun p ↦ InRange out 24 p ∨ InRange buf (24 * t.len) p) m'.dmem out
       (ProverAsm.Model.KeccakGkr.Stage.weightsOf t.windows words t.len).toList ∧
     fieldOf m'.dmem out 0 = t.len ∧ fieldOf m'.dmem out 1 = buf.toNat ∧
-    Owned (S + weightsOfFrame) σ σ' (InRange out 24) m m' buf (24 * t.len) ∧
+    Bus.X64.Owned (S + weightsOfFrame) σ σ' (fun _ ↦ False) m m' buf (24 * t.len) ∧
     ∀ b, b ∈ σ'.live ↔ b = (buf, 24 * t.len) ∨ b ∈ σ.live
 
 /-- **`weights_of`'s contract**, for both tables. -/
