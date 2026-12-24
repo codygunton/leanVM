@@ -53,7 +53,7 @@ theorem isSome_of_notRtMem {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 �
 /-- Bytes off the runtime's changeable memory are mapped. -/
 theorem mapped_of_notRtMem {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     {a : BitVec 64} {n : Nat} (hn : n ≤ 2 ^ 64) (hR : ∀ q, InRange a n q → ¬ RtMem σ T lines d q) :
-    Mapped d a n := fun i hi ↦ isSome_of_notRtMem (hR _ (inRange_ofNat hi hn))
+    Mapped d a n := fun _ hi ↦ isSome_of_notRtMem (hR _ (inRange_ofNat hi hn))
 
 /-- **A change that keeps mapped memory mapped keeps a byte off the runtime's changeable memory**: the
 runtime's state and the lines are the same, and the byte stays mapped. -/
@@ -175,7 +175,7 @@ theorem ovCount_succ (ov : Nat → Bool) (k : Nat) :
     ovCount ov (k + 1) = ovCount ov k + if ov k then 1 else 0 := by
   unfold ovCount
   rw [List.range_succ, List.filter_append, List.length_append]
-  cases ov k <;> simp
+  by_cases h : ov k <;> simp [h]
 
 /-- **The counter never wraps**: fetches `i < k` add `δ i ≤ M` modulo `N` (`2 ^ 64` for `lock xaddq`) to the
 counter's value `v i`, from `c`; a fetch that does not overshoot (`ov i = false`) starts below the task count `n`;
@@ -300,7 +300,7 @@ variable [Kraken.Labels] {T n : Nat} {cell : BitVec 64} {σ : RtState} {lines : 
   {Ready : Claim → DataMem → Prop} {m : MachineData}
 
 /-- No byte of the counter is a byte of the running thread's `WORKER_ID`. -/
-theorem CounterSep.cell (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) :
+theorem CounterSep.workerCell (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) :
     ∀ i < 8, ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 (cell + BitVec.ofNat 64 i) :=
   fun i hi hc ↦ (h.1 _ hc).2.2.1 i hi rfl
 
@@ -327,7 +327,27 @@ theorem CounterSep.allReady {job : Job} (h : CounterSep T job.tasks cell σ line
     {d d' : DataMem} (hk : Kept d d')
     (hs : SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)) {c : Nat}
     (hr : AllReady T job c Ready d) : AllReady T job c Ready d' :=
-  fun k hk' hc ↦ h.ready hk hs hk' (hr k hk' hc)
+  fun k hk' hc ↦ CounterSep.ready h hk hs hk' (hr k hk' hc)
+
+/-- **The counter off a site's job**, for a site whose job keeps no heap, renames no block, reads only its
+bytes `J` and is always ready: the counter off `J`, the runtime's changeable memory, `WORKER_ID` and the writes
+`W` of every claim the dispatch can make, and the invariant surviving a change of the counter alone. A site
+states it in its precondition; `counterSep_of_off` gives `CounterSep`. -/
+def CounterOff [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (J : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (Inv : DataMem → Prop) (m : MachineData) : Prop :=
+  (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
+    ¬ J p ∧ ¬ RtMem σ T lines m.dmem p ∧ (∀ i < 8, p ≠ cell + BitVec.ofNat 64 i) ∧
+      ∀ c, ClaimOf T n c → ¬ W c p) ∧
+    ∀ d d', Inv d → Kept d d' → SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) →
+      Inv d'
+
+/-- `CounterSep` for a site's job (no heap, no renaming, no reads but `J`, always ready) from `CounterOff`. -/
+theorem counterSep_of_off (h : CounterOff T n cell σ lines J W Inv m) :
+    CounterSep T n cell σ lines J (fun _ ↦ []) W (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) Inv
+      (fun _ _ ↦ True) m :=
+  ⟨fun p hp ↦ ⟨(h.1 p hp).1, (h.1 p hp).2.1, (h.1 p hp).2.2.1, fun _ hb ↦ absurd hb List.not_mem_nil,
+      fun c hc ↦ ⟨(h.1 p hp).2.2.2 c hc, id⟩, fun _ h ↦ h, id⟩,
+    fun d d' hk hs ↦ ⟨fun hi ↦ h.2 d d' hi hk hs, fun _ _ _ ↦ trivial⟩⟩
 
 /-- The counter's separation from the job's bytes and its heap at `drain`'s entry, as `heap_rounds` takes it. -/
 theorem CounterSep.heap (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) :

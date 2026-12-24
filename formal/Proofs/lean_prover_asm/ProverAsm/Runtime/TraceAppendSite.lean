@@ -309,7 +309,8 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+        DrainCounter.CounterOff T n cell σ lines J (appendW k chunkPtr pos len n) Inv m ∧ CounterRoom T n 0)
       (AppendPost k chunkPtr bytes pos n S σ T lines) := by
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
@@ -585,7 +586,9 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p) ∧
+        DrainCounter.CounterOff T L.n cell σ lines (L.J k) (appendW k L.chunkPtr L.pos L.len L.n) (AppendInv k L) m ∧
+        CounterRoom T L.n 0)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S σ T lines) :=
   append_site hd hc hr (appendInv_frame hc) hjob
 
