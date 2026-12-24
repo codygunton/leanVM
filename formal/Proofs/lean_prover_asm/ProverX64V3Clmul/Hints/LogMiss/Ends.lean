@@ -257,10 +257,10 @@ theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
   · exact .done _ (hstop _ hst)
   rw [n_find, hrdi] at hpost
   rw [hrdi] at hofft'
-  obtain ⟨hdf', hrp, hown, hgp, hswap, -, hhand, -, -⟩ := hpost
+  obtain ⟨hdf', hrp, hown, hgp, hswap, -, hhand, -, -, hhk⟩ := hpost
   have hsv := hrp.1
   refine cont st' σ' tb' ⟨by rw [hpc', hret], by rw [hrsp', hrsp], ?_, ?_, ?_, hdf',
-    cr.callFind C hrsp hrp hown hgp (by simpa using hswap) hhand htab' hstep hofft'⟩ ?_
+    cr.callFind C hrsp hrp hown hgp (by simpa using hswap) hhand htab' hstep hofft' hhk⟩ ?_
   · exact (hsv.1 .rbx rfl).trans hrbx
   · exact (hsv.1 .r12 rfl).trans hr12
   · exact (hsv.1 .r13 rfl).trans hr13

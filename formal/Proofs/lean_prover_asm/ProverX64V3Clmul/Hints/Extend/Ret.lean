@@ -75,7 +75,7 @@ theorem post (C : Ctx c) (cr : Carry c σ h t d)
     by rw [show tableNew none none = [] from rfl, List.append_nil]; exact cr.swap, .inr fun b hb ↦ ?_,
     fun b hb ↦ by simp [tableNew] at hb, fun b hb ↦ ?_,
     ⟨fun r hr ↦ cr.disj.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)),
-      cr.disj.2.of_cons.of_cons⟩⟩
+      cr.disj.2.of_cons.of_cons⟩, cr.hole⟩
   · rcases hp with hp | hp | hp | hp | hp
     · exact .inl hp
     · exact .inr (.inr (.inr (.inl hp)))
@@ -112,6 +112,7 @@ theorem congr (cr : Carry c σ h t d) {d' : MachineData} (hd : d'.dmem = d.dmem)
   own := cr.own
   swap := cr.swap
   fresh := cr.fresh
+  hole := fun p hp hn ↦ by rw [hd]; exact cr.hole p hp hn
 
 end Carry
 

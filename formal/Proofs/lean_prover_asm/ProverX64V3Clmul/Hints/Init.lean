@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.Execute.HintsGPowClosure0
@@ -241,7 +242,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
     simp only [PcOk] at hpc2
     have hd2 : st2.data.dmem = m0.dmem := hm2.dmem_eq hwf q1_mem
     have hsv : Saved m0 st2.data := hm0.saved hm2 hwf rfl q1_keeps
-    refine ⟨?_, ?_, ?_, σ, h, ?_, ?_, fun _ ↦ rfl, ?_, fun b hb ↦ ?_⟩
+    refine ⟨?_, ?_, ?_, σ, h, ?_, ?_, fun _ ↦ rfl, ?_, ⟨fun b hb ↦ ?_, fun _ _ hn ↦ by rw [hd2]; exact hn⟩⟩
     · rw [hpc2]
       exact load_ret (F := 48) (rest := [(T, tableBytes)])
         (StackOk.mono hrt.1 (by simp only [initFrame]; omega)) fun _ _ ↦ rfl
@@ -533,12 +534,12 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
     -- The closure's return, as `Once::call` needs it.
     have hret1 : ∀ m1 m2, OnceCallback rt (Sc + closureFrame) σ st2.data m1 →
         TableClosurePost rt Sc σ slot m1 m2 → OnceReturn st2.data m1 m2 := by
-      rintro m1 m2 ⟨⟨j, hj, hrsp1⟩, -, -, -, hk21, -, -⟩ ⟨hdfm2, σ', g, hpost, -⟩
+      rintro m1 m2 ⟨⟨j, hj, hrsp1⟩, -, -, -, hk21, -, -⟩ ⟨hdfm2, σ', g, hpost, -, -, -, -, -, -, hhk⟩
       simp only [onceFrame] at hj
       obtain ⟨hr1, hs1⟩ := hm1 m1 j hj hrsp1
       have hjN : (rspOf st2.data - rspOf m1).toNat = j := by
         rw [hrsp1, sub_sub_self64, BitVec.toNat_ofNat]; omega
-      refine ⟨hpost.1, hdfm2, fun p hp ↦ ?_⟩
+      refine ⟨hpost.1, hdfm2, fun p hp ↦ ?_, hhk⟩
       rw [hjN, inR hr1 (by omega), e_rdi] at hp
       rcases hp with hp | hp
       · have hs : scratchRet m0 (S + 48) p := (hsr p).2 (by omega)
@@ -566,12 +567,11 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
     refine eventually_at hpc2.1 (Eventually.bind (honce σ (Kraken.label! tableClosureLabel)
       (fun m ↦ m = st2.data) (fun _ m1 m2 ↦ TableClosurePost rt Sc σ slot m1 m2) hcb st2.data
       ⟨rfl, hpreO, hdf2', h16', .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩) fun st3 h3 ↦ ?_)
-    dsimp only at h3
-    rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -⟩ | hstop
+    rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -, hhk23⟩ | hstop
     swap
     · exact .done _ (.inr hstop)
     obtain ⟨m1, m2, ⟨⟨j, hj, hrsp1⟩, -, -, -, hk21, hs21, hrt1⟩, -,
-      ⟨-, σ', g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand⟩, hk23, hw0, hs23⟩ := hpost3 hw3
+      ⟨-, σ', g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand, -⟩, hk23, hw0, hs23⟩ := hpost3 hw3
     rw [e_rdi] at hw0 hs23
     simp only [onceFrame] at hj
     obtain ⟨-, hs1⟩ := hm1 m1 j hj hrsp1
@@ -635,6 +635,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           rw [hslR] at h; rw [hs0]; omega
         · exact .inr (.inl (hT656T p h))
         · exact .inr (.inl (hword p h))
+    have hhk03 : HoleKept m0 st3.data := (holeKept_of_writes hrt hs02 hB48).trans hhk23
     -- No byte the runtime does not own and that was mapped is in the table's new blocks.
     have hnb : ∀ p, ¬ σ.own p → (m0.dmem.get? p).isSome → ¬ InRegions (g.blocks babyTable) p := by
       rintro p h1 h2 ⟨b, hb, hin⟩
@@ -668,7 +669,8 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
     have hsv34 : Saved st3.data st4.data := hm3.saved hm4 hwf3 rfl q3_keeps
     refine ⟨?_, ?_, by rw [hdf4]; exact hdf3, σ', g,
       RtPost.of_frame (fun r hr ↦ (hsv34.1 r hr).trans ((hsv23.1 r hr).trans (hsv02.1 r hr)))
-        (hF.congr hd4) fun _ h ↦ h, ?_, (fun hc ↦ by cases hc), hswap, ?_⟩
+        (hF.congr hd4) fun _ h ↦ h, ?_, (fun hc ↦ by cases hc), hswap,
+      ⟨?_, fun p hp hn ↦ by rw [hd4]; exact hhk03 p hp hn⟩⟩
     · -- The return address, kept.
       rw [hpc4]
       refine load_ret (F := 48) (rest := [(T, tableBytes)])

@@ -111,7 +111,7 @@ theorem kfree_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → Bit
       (st'.data.dmem.get? a).isNone)
     ok_wK_G fun st2 ⟨⟨σ', hfp⟩, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
   rw [hrdi] at hfp
-  rcases hfp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
+  rcases hfp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhkF⟩
   · exact absurd h0 (hpre1.2.2.1.2.2 _ hlive.1).2.2.1
   have hlv : ∀ b ∈ σc.live, b ≠ (hc.slots, 16 * t.slots.size) → b ∈ σ'.live := fun b hb hne ↦ by
     rw [hl, mem_erase_iff ha.f.2.2.1.2.1 (fun h ↦ by unfold Apart at h; dsimp only at h; omega)]
@@ -123,7 +123,8 @@ theorem kfree_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → Bit
     (fun c hcp ↦ by cases hcp), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
     (fun q hq ↦ by cases hq), fun a h ↦ ?_, hdf2, ⟨σ', ?_, Frame.after_call ha.f hr1 gc1.pre.1.1.1 hpost
       fun _ h ↦ .inr (.inr (.inr ⟨_, List.mem_cons_self .., h⟩)), ?_,
-      gc_no_after gc1 ha hpost fun q hq ↦ not_in_of_apart hIS G.a G.sl hq⟩, ?_, ?_, ?_, gc1.pre,
+      gc_no_after gc1 ha hpost fun q hq ↦ not_in_of_apart hIS G.a G.sl hq, ha.hole.trans hhkF⟩,
+    ?_, ?_, ?_, gc1.pre,
     gc1.grow⟩
   · rcases h with h | h
     · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) cov_KG
@@ -209,7 +210,7 @@ theorem to_tC {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g :
   have hwf := hctx.wf
   have G := geo_of hctx.apart hctx.stk
   have := G.rs; have := G.r8; have := G.a; have := G.sl; have := G.t
-  obtain ⟨σc, -, -, hbl, -⟩ := hctx.run
+  obtain ⟨σc, -, -, hbl, -, -⟩ := hctx.run
   have hhn : hhOf tc m0 < tc.slots.size := home_fst_lt hwf.pow _
   have hnl : tc.slots.size ≤ 2 ^ 60 := by omega
   have h16 : 16 * hhOf tc m0 < 2 ^ 64 := by omega
@@ -324,10 +325,11 @@ theorem grow_probe_edge (hp : Placed code k) {h' : IndexHdr} {g : Nat → BitVec
   have hrun' : RtI rt S σ m0 (hc.blocks t.slots.size)
       (LS σ (hc.blocks t.slots.size) (h'.blocks (2 * t.slots.size))) (h'.blocks (2 * t.slots.size))
       st'.data := by
-    obtain ⟨σc, hQ, hF, hbl, hno⟩ := hrun
+    obtain ⟨σc, hQ, hF, hbl, hno, hhk⟩ := hrun
     exact ⟨σc, hQ, Frame.step hF hk hso (fun p ⟨_, h, _⟩ ↦ by cases h)
       (fun _ _ _ _ ⟨_, h, _⟩ ↦ by cases h),
-      fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1.of_kept hk, (hbl b hb).2.2⟩, hno⟩
+      fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1.of_kept hk, (hbl b hb).2.2⟩, hno,
+      hhk.trans (holeKept_of_match hA.wf rfl hm)⟩
   -- The ghosts the edge gives.
   set E := gC.envAt k g st.data with hE
   have hb1 : E.base 1 = aOf m0 := by rw [← hB.a]; rfl
@@ -397,7 +399,7 @@ theorem post_grow (hpre : BasePre rt S σ hc t m0) (hg : t.slots.size < 2 * (t.l
       st) :
     (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data) ∨
       AtStop st := by
-  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, hQ, hF, hbl, hno⟩
+  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, hQ, hF, hbl, hno, hhk⟩
   · exact .inr h
   have hszn := (Index.WF.regrow hpre.2.2.2.1 t.slots.size).2.1
   rw [hszn] at hbl
@@ -405,7 +407,7 @@ theorem post_grow (hpre : BasePre rt S σ hc t m0) (hg : t.slots.size < 2 * (t.l
     rw [Index.insert_of_grow hg, place_size, hszn]
   obtain ⟨hnw, hpw⟩ := hap
   refine .inl ⟨hpc, hsp, hdf, σc, h', RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_, .inl hg,
-    .inr ?_⟩
+    ⟨.inr ?_, hhk⟩⟩
   · show IndexAt _ _ _ (t.insert (xOf m0) (kOf m0))
     rw [Index.insert_of_grow hg]; exact hidx
   · show LiveSwap σ σc (hc.blocks t.slots.size) (h'.blocks (t.insert (xOf m0) (kOf m0)).slots.size)
