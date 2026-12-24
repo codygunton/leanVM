@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Kit
 public import ProverX64V3Clmul.Shim.Exit
 public import ProverX64V3Clmul.Shim.Kept
