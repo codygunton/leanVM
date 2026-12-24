@@ -147,7 +147,7 @@ public section
 
 /-- **The two halves give the contract.** -/
 theorem foldGroupSpec_of [Host] {N k S : Nat} (hh : HeadSpec N k S) (ht : TailSpec N k S) :
-    FoldGroupSpec N S := by
+    FoldGroupSpecStop N S := by
   intro ws cs n slots start out m0 hpre
   refine (hh ws cs n slots start out m0 hpre).bind fun st hst ↦ ?_
   rcases hst with ⟨nib, hc⟩ | hstop

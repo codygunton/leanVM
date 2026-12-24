@@ -27,13 +27,13 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 variable [Host]
 
 /-- **The callees' contracts `883 → 1153` takes**: `malloc`, `memset`; for some stack sizes
-within the call's, the futex wake's, `drain`'s for race-free jobs and the trampoline's
-(`SumsTrampSpec`), which give `drain`'s on the published sums job and the inline call's
+within the call's, the futex wake's, `drain`'s for race-free jobs (`DrainStopsAlloc`) and the
+trampoline's (`SumsTrampSpec`), both stopping only on an allocation failure, which give `drain`'s on the published sums job and the inline call's
 (`sumsDrainSpec`, `sumsInlineSpec`). The closure's vtable is the entry's (`ProvePre.vtS`). -/
 def Sums1153H (c : Call) : Prop :=
   MallocSpec c.rt c.S ∧ MemsetSpec c.S ∧
     ∃ St Sw : Nat, St + drainFrame + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧
-      FutexWakeSpec Sw ∧ DrainSpecRaceFree c.rt St c.X.cell c.X.off ∧
+      FutexWakeSpec Sw ∧ DrainStopsAlloc c.rt St c.X.cell c.X.off ∧
       SumsTrampSpec c.rt St c.X.T c.X.tbs c.X.off c.X.cell
 
 end

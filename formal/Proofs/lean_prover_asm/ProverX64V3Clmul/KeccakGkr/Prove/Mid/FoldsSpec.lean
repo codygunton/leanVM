@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Tls
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # `step_sums`' `BitFold`s dispatch: the site's contracts (x86-64), open hypotheses
@@ -153,7 +154,8 @@ kept, the direction flag clear; for some runtime state `σ'`, workers' lines `li
 `tns`, the runtime stepped (`RtStep`); slot `i` holds group `i`'s `BitFold` with blocks `tns[i]`;
 its rows of `8` to `128` bytes; the blocks live in `σ'`, handed out during the dispatch (not live in
 `σ`, or an old scratch line), none of the new lines, pairwise apart; memory changed only on the
-scratch stack, in `X`, in the buffer and in the memory the runtime may change (`RtMem`). -/
+scratch stack, in `X`, in the buffer and in the memory the runtime may change (`RtMem`); the hole
+left alone (`HoleKept`, decision 11). -/
 def FoldsPost (S : Nat) (X : BitVec 64 → Prop) (rt : Runtime) (σ : RtState) (T : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (y : FoldsLayout)
     (m m' : MachineData) : Prop :=
@@ -169,7 +171,7 @@ def FoldsPost (S : Nat) (X : BitVec 64 → Prop) (rt : Runtime) (σ : RtState) (
         ∀ i < T, b ≠ lineBlock (lines' i)) ∧
       (foldsBl y tns).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
       SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ X q ∨ InRange y.buf (56 * y.n) q ∨
-        RtMem σ T lines m.dmem q)
+        RtMem σ T lines m.dmem q) ∧ HoleKept m m'
 
 /-- What both entries take of memory and the runtime, with `S` bytes of stack: the job's memory,
 the runtime's state, the workers' scratches, the job's bytes and the stack off the runtime's state,
@@ -187,20 +189,22 @@ end
 variable [Host]
 
 /-- **The trampoline on `[0, n)`**, called by the dispatching thread (`WORKER_ID` `w0 < T` at
-`cell`), with `S` bytes of stack: open hypothesis (see the module's docstring). -/
+`cell`), with `S` bytes of stack, stopping only on an allocation failure (`SpecOrAlloc`, decision
+14(c)): open hypothesis (see the module's docstring). -/
 def FoldsInlineSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
-  ∀ σ lines y w0, SpecOrStop (Kraken.label! foldsTramp)
+  ∀ σ lines y w0, ProverAsm.Statement.SpecOrAlloc (Kraken.label! foldsTramp)
     (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.n ∧ 0 < y.n ∧
       StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ WordAt m.dmem cell 8 w0 ∧ w0 < T ∧
       FoldsMemPre S rt σ T tbs off lines y m)
     (FoldsPost S (fun _ ↦ False) rt σ T tbs off lines y)
 
 /-- **`drain(pool)` on the published folds job** (`DrainPre` from the counter `0`), with `S` bytes
-of stack for the claims and `drainFrame` for itself: open hypothesis (see the module's docstring). -/
+of stack for the claims and `drainFrame` for itself, stopping only on an allocation failure
+(`SpecOrAlloc`, decision 14(c)): open hypothesis (see the module's docstring). -/
 def FoldsDrainSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
-  ∀ σ lines y w0, SpecOrStop (Kraken.label! drainLabel)
+  ∀ σ lines y w0, ProverAsm.Statement.SpecOrAlloc (Kraken.label! drainLabel)
     (fun m ↦ DrainPre S T (foldsJob y) cell 0 w0 m ∧ FoldsMemPre (S + drainFrame) rt σ T tbs off lines y m)
     (fun m m' ↦ FoldsPost (S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
       rt σ T tbs off lines y m m')

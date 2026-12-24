@@ -149,7 +149,7 @@ theorem dispPost_of {S : Nat} {X : BitVec 64 → Prop} {σ : RtState}
     (h : FoldsPost S X c.rt σ c.X.T c.X.tbs c.X.off lines y m m') :
     DispPost S X (InRange y.buf (56 * y.n)) c.rt σ c.X.T c.X.tbs c.X.off lines
       (Val1 c y d0) m m' := by
-  obtain ⟨hsv, hdf, σ', lines', tns, hlen, hst, hf, hbl, hpw, hso⟩ := h
+  obtain ⟨hsv, hdf, σ', lines', tns, hlen, hst, hf, hbl, hpw, hso, -⟩ := h
   exact ⟨hsv, hdf, σ', lines', hst, hso, tns, hlen, hf, newBlocks_of_post hk hst hbl, hpw⟩
 
 end
@@ -168,7 +168,8 @@ theorem drain_conv {Sd : Nat} (hdr : FoldsDrainSpec c.rt Sd c.X.T c.X.tbs c.X.of
         (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) (Bf1 c g) c.rt σ c.X.T c.X.tbs
         c.X.off lines (Val1 c (yOf c g d0.dmem) d0) m m') := fun m ⟨hdp, hpre, hk⟩ ↦
   (hdr σ lines (yOf c g d0.dmem) c.X.w0 m ⟨hdp, hpre⟩).mono fun _ h ↦
-    h.imp_left fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_of hk hq⟩
+    (h.imp_left fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_of hk hq⟩).imp_right
+      ProverAsm.Statement.atStop_of_atAllocFailure
 
 /-- **The trampoline's contract for the kit** from `FoldsInlineSpec`. -/
 theorem tramp_conv {Si : Nat} (hin : FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.off c.X.cell)
@@ -182,7 +183,8 @@ theorem tramp_conv {Si : Nat} (hin : FoldsInlineSpec c.rt Si c.X.T c.X.tbs c.X.o
         (Val1 c (yOf c g d0.dmem) d0)) :=
   fun m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hpre, hk⟩ ↦
   (hin σ lines (yOf c g d0.dmem) c.X.w0 m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hpre⟩).mono
-    fun _ h ↦ h.imp_left fun ⟨e1, e2, hq⟩ ↦ ⟨e1, e2, dispPost_of hk hq⟩
+    fun _ h ↦ (h.imp_left fun ⟨e1, e2, hq⟩ ↦ ⟨e1, e2, dispPost_of hk hq⟩).imp_right
+      ProverAsm.Statement.atStop_of_atAllocFailure
 
 end
 
