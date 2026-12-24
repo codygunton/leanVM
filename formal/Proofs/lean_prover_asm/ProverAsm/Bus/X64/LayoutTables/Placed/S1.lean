@@ -210,7 +210,8 @@ theorem entry_edge (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S
     rw [g0, entryG_low (by decide)]
     rfl
   refine held_edge (by decide) rfl hA (σ := σ0) (L := []) (fun _ h => nomatch h) (blkIn_shortP (by decide) rfl)
-    hm hpc e_edge e_cov (fun q hq => alignP h hS (by decide) h17 (os := [40]) (by decide) q hq) ⟨⟨(df_leaf hm).trans hA.p,
+    hm hpc e_edge e_cov (fun q hq => alignP h hS (by decide) h17 (os := [40]) (by decide) q hq)
+    ⟨⟨(df_leaf hm).trans hA.p,
       rfl, nofun, σ0, ⟨[], ⟨0, 8⟩, [], ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩, [tb], []⟩, hrt, ?_,
       fun x hx => (hnb0 x (by simpa [GShape.blocks, Tables.tabsBlocks] using hx)).kept hk, ?_⟩,
       fun _ => .inl (Tables.HeightsAt.move_one h.2.2.2.2.2.1 hcp)⟩
@@ -263,7 +264,8 @@ theorem l_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0
     refine ⟨hc8, gOf [(22, .bin .add .W64 cV (.lit 1))] (cL.envAt k g st.data), ?_⟩
     have := p_move h hS (A := cL) (B := cL) (by decide) (by decide) rfl (fs := [(40, accF place fb (kOf m0) c)])
       rfl hA (blkIn_shortP (by decide) rfl) hm hpc l_skip (edgeOk2_within l_skip) (by decide) (by decide)
-      (fun q hq => alignP h hS (c := cL) (by decide) (g := gOf [(22, .bin .add .W64 cV (.lit 1))] (cL.envAt k g st.data))
+      (fun q hq => alignP h hS (c := cL) (by decide)
+        (g := gOf [(22, .bin .add .W64 cV (.lit 1))] (cL.envAt k g st.data))
         (show gOf [(22, .bin .add .W64 cV (.lit 1))] (cL.envAt k g st.data) 17 = frB 384 m0 from h17)
         (os := [40]) (by decide) q hq) id
       (by simp [movedRe, Tables.movedOk, l_un]) (by simp) (Q := GL (c + 1)) (fun hg => by
@@ -380,7 +382,8 @@ theorem m2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
   have hA' : AtP k S σ0 tb m0 cM2 (fun g' d => HMal rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)])
       [(g 50, 16)] 51 544 g' d ∧ XR m0 True 72 d) g st := hA.reP hA.p
   have hB := p_blk h hS (A := cM2) (B := cN2) (by decide) rfl (by decide) rfl (by decide) (by decide)
-    (pad := [(g 50, 16)]) hA' hnz (mk_blkIn8 (bl := [(50, 16)]) rfl (by decide) (by decide) fun x hx => by simpa using hx)
+    (pad := [(g 50, 16)]) hA' hnz
+    (mk_blkIn8 (bl := [(50, 16)]) rfl (by decide) (by decide) fun x hx => by simpa using hx)
     hm hpc m2_edge m2_within (by decide) (fun q hq => nomatch hq)
   exact hB.reP hB.p
 

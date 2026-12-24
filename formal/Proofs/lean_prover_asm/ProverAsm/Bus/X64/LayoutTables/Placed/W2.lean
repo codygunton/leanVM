@@ -64,7 +64,8 @@ def σW : List (Nat × Sym) := [(30, idxS), (31, belowS), (32, r9S), (33, pastPo
 /-- The ghosts of `cT0` from `cW`: `out(window_word(8k - o))` from the switch table, `below > 0` and its column. -/
 def σSw : List (Nat × Sym) :=
   [(40, .un (.zext .W8) .W32 (.loadx 7 0 (.var 30) 1)), (41, .bin .merge .W8 (.lit 0) (.un .trunc .W8 (.var 32))),
-    (42, .bin .add .W64 (.lit 99) (.bin .shr .W64 (.var 31) (.lit 1))), (43, .var 33), (44, .var 34), (45, .var 35), (61, .reg .rbp)]
+    (42, .bin .add .W64 (.lit 99) (.bin .shr .W64 (.var 31) (.lit 1))), (43, .var 33), (44, .var 34), (45, .var 35),
+    (61, .reg .rbp)]
 
 sym_walk wA1 := run code jt cuts cA1.i cA1.S
 

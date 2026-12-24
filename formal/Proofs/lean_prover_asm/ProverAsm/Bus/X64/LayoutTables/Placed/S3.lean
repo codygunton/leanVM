@@ -133,16 +133,19 @@ theorem t1_tag {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → B
   match i, hi with
   | 0, _ =>
     simp (config := { decide := true }) only [ite_true, ite_false]
-    exact ⟨l 152 (.lit 1) 4 (by decide) (by decide), (l 160 (.var 40) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
+    exact ⟨l 152 (.lit 1) 4 (by decide) (by decide),
+      (l 160 (.var 40) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
   | 1, _ =>
     simp (config := { decide := true }) only [ite_true, ite_false]
-    exact ⟨l 168 (.var 41) 4 (by decide) (by decide), (l 176 (.var 42) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
+    exact ⟨l 168 (.var 41) 4 (by decide) (by decide),
+      (l 176 (.var 42) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
   | 2, _ =>
     simp (config := { decide := true }) only [ite_true, ite_false]
     exact ⟨l 184 (.var 43) 4 (by decide) (by decide), l 192 (.lit 4) 8 (by decide) (by decide)⟩
   | 3, _ =>
     simp (config := { decide := true }) only [ite_false]
-    exact ⟨l 200 (.var 44) 4 (by decide) (by decide), (l 208 (.var 45) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
+    exact ⟨l 200 (.var 44) 4 (by decide) (by decide),
+      (l 208 (.var 45) 8 (by decide) (by decide)).trans (by rw [hlt]; rfl)⟩
 
 /-- The facts at term `i`'s head (`i > 0`): the sum of the first `i` terms' products a record at the frame's 72. -/
 abbrev HT1 (rt : Runtime) (σ0 : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node) (m0 : MachineData)
@@ -219,7 +222,8 @@ theorem t1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 �
     have := p_move h hS (A := cT1) (B := cAdd) (by decide) (by decide) rfl
       (fs := recI place fb (kOf m0) c es i true) (recI_head ..) hA (blkIn_shortP (by decide) rfl) hm hpc t1_cadd
       (edgeOk2_within t1_cadd) (by decide) (by decide) (fun q hq => nomatch hq) id
-      (by simp [recI, movedRe, Tables.movedOk, t1_un.1, t1_un.2]) (fun q hq => ⟨recI_fr _ _ _ _ _ _ _ q hq, recI_fr _ _ _ _ _ _ _ q hq⟩)
+      (by simp [recI, movedRe, Tables.movedOk, t1_un.1, t1_un.2])
+      (fun q hq => ⟨recI_fr _ _ _ _ _ _ _ q hq, recI_fr _ _ _ _ _ _ _ q hq⟩)
       (Q := GE place c es) fun hg => hg.1
     simp only [recI, ↓reduceIte] at this ⊢
     rw [sumP_none hl hnone]
@@ -235,7 +239,8 @@ theorem t1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 �
     have := p_move h hS (A := cT1) (B := cT1) (by decide) (by decide) rfl
       (fs := recI place fb (kOf m0) c es i true) (recI_head ..) hA (blkIn_shortP (by decide) rfl) hm hpc t1_loop
       (edgeOk2_within t1_loop) (by decide) (by decide) (fun q hq => ?_) id
-      (by simp [recI, movedRe, Tables.movedOk, t1_un.1, t1_un.2]) (fun q hq => ⟨recI_fr _ _ _ _ _ _ _ q hq, recI_fr _ _ _ _ _ _ _ q hq⟩)
+      (by simp [recI, movedRe, Tables.movedOk, t1_un.1, t1_un.2])
+      (fun q hq => ⟨recI_fr _ _ _ _ _ _ _ q hq, recI_fr _ _ _ _ _ _ _ q hq⟩)
       (Q := GH place c es (i + 1)) fun hg => ⟨⟨⟨h22, h23⟩, hkeep _ fun j h1 h2 => by simp; omega⟩, by
         show BinOp.apply .add .W64 (g 24) (BitVec.ofNat 64 1) = _
         rw [h24, add1_apply]⟩

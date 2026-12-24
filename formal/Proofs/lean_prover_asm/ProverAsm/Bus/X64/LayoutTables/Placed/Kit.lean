@@ -106,7 +106,8 @@ theorem tables0 (h : KeccakPlacedPre rt S σ0 place fb tb m0) {ts : List (Label 
   obtain ⟨-, -, hnw, -⟩ := hT t ht
   have hap := hA b (by simp [hb]) t ht
   exact Tables.apart_ne (x := ((Kraken.label! t.1).toBitVec, t.2.length)) (y := b)
-    (by unfold Apart at hap ⊢; simp only at hap ⊢; omega) hnw ((tb_facts h).1 b hb).2 (by rw [off]; exact inRange_add hi) hin
+    (by unfold Apart at hap ⊢; simp only at hap ⊢; omega) hnw ((tb_facts h).1 b hb).2
+    (by rw [off]; exact inRange_add hi) hin
 
 omit [Host] in
 theorem clmul_pos : ∀ t ∈ clmulRodata, 0 < t.2.length := by decide +kernel

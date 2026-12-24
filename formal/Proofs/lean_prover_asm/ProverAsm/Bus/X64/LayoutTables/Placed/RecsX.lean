@@ -51,7 +51,8 @@ theorem recok_leaf {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **`Held.leafWithW` with one more fact `X` after the leaf**, which `hT` gives with the records (`hT`): a leaf that writes the frame, the regions `W` below `N`
+/-- **`Held.leafWithW` with one more fact `X` after the leaf**, which `hT` gives with the records (`hT`): a leaf that
+writes the frame, the regions `W` below `N`
 (the function's own, none born, apart from the GOT slots: the result) and the regions from `N` on (the blocks `pad`)
 leaves the records' blocks alone; from the records `r` at the cut and that agreement, `hT` gives the records `r'`
 after it and the blocks being filled `pad'`, the same blocks in all. -/
@@ -141,13 +142,16 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
     (hpad : ∀ d2, padF (gC σs res resM (A.envAt k g st.data) d2) = pad)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (pad ++ s.blocks r ++ σ0.live) →
       (∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
-      GAt r st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → rspOf st1.data = (rspOf m0 - BitVec.ofNat 64 F) → Kept m0.dmem st1.data.dmem →
+      GAt r st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → rspOf st1.data = (rspOf m0 - BitVec.ofNat 64 F) →
+      Kept m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
-    (hQ : ∀ s, GAt r st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → ∃ sk gone Y, GAt rk st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) sk ∧
+    (hQ : ∀ s, GAt r st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → ∃ sk gone Y,
+      GAt rk st1.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) sk ∧
       (s.blocks r).Perm (gone ++ (Y ++ sk.blocks rk)) ∧ BlkIn N A g (pad ++ (Y ++ sk.blocks rk)) ∧
       ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
         RtPost rt Sr σ σ' G st1.data d2 ∧
-        (∀ a, G a → (∃ w ∈ ws, InRange ((rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
+        (∀ a, G a → (∃ w ∈ ws, InRange ((rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 w.1) w.2 a) ∨
+          InRegions gone a) ∧
         (∀ a, G a → ¬InRegions gone a → ¬σ'.own a) ∧
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
@@ -156,7 +160,8 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) sk →
           ∃ s', GAt r' d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res resM (A.envAt k g st.data) d2))
-    {X : MachineData → Prop} (hX : ∀ σ s sk (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → GAt rk st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) sk →
+    {X : MachineData → Prop} (hX : ∀ σ s sk (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
+      GAt rk st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) sk →
       Qc σ s st1.data d2 → GAt rk d2.dmem (rspOf m0 - BitVec.ofNat 64 F) sk → X d2) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
@@ -236,7 +241,8 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
     refine hsk.move (hagK.mono fun _ h => List.mem_append_right _ h) fun q hq i hi => hpost.2.2.2.1 _ fun h => ?_
     have hq2 := hrec2 q hq
     have hj : q.1 + i < F + 8 := by omega
-    have ha : off ((rspOf m0 - BitVec.ofNat 64 F)) q.1 + BitVec.ofNat 64 i = (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 (q.1 + i) := by
+    have ha : off ((rspOf m0 - BitVec.ofNat 64 F)) q.1 + BitVec.ofNat 64 i =
+          (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 (q.1 + i) := by
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     rw [ha] at h
     have hfb := frame_byte hC hj
@@ -369,7 +375,8 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
   have hrs : ∀ q ∈ r.recs, Same st1.data.dmem st2.data.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
       (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2 := fun q hq i hi => hpost.2.2.2.1 _ fun h => by
       have hj' : q.1 + i < F + 8 := by have := hrec2 q hq; omega
-      have ha : off ((rspOf m0 - BitVec.ofNat 64 F)) q.1 + BitVec.ofNat 64 i = (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 (q.1 + i) := by
+      have ha : off ((rspOf m0 - BitVec.ofNat 64 F)) q.1 + BitVec.ofNat 64 i =
+          (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 (q.1 + i) := by
         rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       rw [ha] at h
       have hfb := frame_byte hC hj'
@@ -486,7 +493,8 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
       obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
       exact (hnbB.2.2 i hi).1⟩
   -- memory of the records and the other blocks: kept
-  have hag : Agree st1.data.dmem st2.data.dmem (pad.erase (b, n) ++ s.blocks r) := fun a ha => hpost.2.2.2.1 a fun h => by
+  have hag : Agree st1.data.dmem st2.data.dmem (pad.erase (b, n) ++ s.blocks r) := fun a ha =>
+    hpost.2.2.2.1 a fun h => by
     obtain ⟨x, hx, hxa⟩ := ha
     have hxL : x ∈ pad ++ s.blocks r := hsplit.mem_iff.mpr (List.mem_cons_of_mem _ hx)
     have hxb := newBlk_byte hC hnb ⟨x, hxL, hxa⟩

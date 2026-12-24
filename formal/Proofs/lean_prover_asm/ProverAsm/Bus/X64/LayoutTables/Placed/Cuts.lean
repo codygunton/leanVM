@@ -128,7 +128,8 @@ def regsB : List (Reg64 × Sym) := [(.r14, cMul 2), (.rbx, .bin .add .W64 (cMul 
 
 /-- After the loop's test, `c < 8`: RAX `8c`, R10 `8c + 8`, R9 `c + 1`. -/
 def cB : Cut2 :=
-  mk 42 54 (regsK ++ regsB ++ [(.rax, cMul 8), (.r10, .bin .add .W64 (.lit 8) (cMul 8)), (.r9, .bin .add .W64 cV (.lit 1))])
+  mk 42 54 (regsK ++ regsB ++ [(.rax, cMul 8), (.r10, .bin .add .W64 (.lit 8) (cMul 8)),
+    (.r9, .bin .add .W64 cV (.lit 1))])
     kW [] [(cV, 8), alignFactAt 0 40 16, alignFactAt 0 72 16]
 
 /-- After `malloc(16)`, its result RAX (ghost 50); `place[c]` in R13 and RBP (ghost 23). -/

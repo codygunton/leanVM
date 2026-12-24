@@ -222,7 +222,8 @@ theorem w_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0
     show BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (UnOp.apply .trunc .W8 (g 32)) = _
     rw [h32]
   have e42 : gOf σSw (cW.envAt k g st.data) 42 =
-      BinOp.apply .add .W64 (BitVec.ofNat 64 99) (BinOp.apply .shr .W64 (vKC (kOf m0) c belowS) (BitVec.ofNat 64 1)) := by
+      BinOp.apply .add .W64 (BitVec.ofNat 64 99)
+        (BinOp.apply .shr .W64 (vKC (kOf m0) c belowS) (BitVec.ofNat 64 1)) := by
     show BinOp.apply .add .W64 (BitVec.ofNat 64 99) (BinOp.apply .shr .W64 (g 31) (BitVec.ofNat 64 1)) = _
     rw [h31]
   have e43 : gOf σSw (cW.envAt k g st.data) 43 = vKC (kOf m0) c pastPosS := h33

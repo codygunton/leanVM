@@ -121,7 +121,8 @@ theorem ctx (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) :
 /-- The live blocks at the entry: the tree's, then `σB`'s. -/
 theorem live_perm (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
     σ0.live.Perm (formBlocks tb ++ (σB σ0 (formBlocks tb)).live) := by
-  have hnd : (formBlocks tb).Nodup := ProverAsm.Bus.X64.LayoutOf.DyingNext.nodup_of_apart (tb_facts h).2 fun b hb => ((tb_facts h).1 b hb).1
+  have hnd : (formBlocks tb).Nodup :=
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.nodup_of_apart (tb_facts h).2 fun b hb => ((tb_facts h).1 b hb).1
   refine List.perm_iff_count.mpr fun b => ?_
   rw [List.count_append]
   show σ0.live.count b = (formBlocks tb).count b + ((formBlocks tb).foldl List.erase σ0.live).count b

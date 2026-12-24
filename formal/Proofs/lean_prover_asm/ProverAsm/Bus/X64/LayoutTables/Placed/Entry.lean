@@ -195,7 +195,8 @@ theorem labW_bytes (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
     have hb := (hT _ hm).1.1
     have hl : j < (swBytes.map Nat.toUInt8).length := by simp only [List.length_map]; exact hjl
     rw [show 7 = 4 + 3 from rfl, entry_base (j := 3) (by decide), Nat.add_zero]
-    rw [show labs[3].1 = swLabel from rfl, hb j hl, sw_bytes j (by have : swBytes.length = 25 := rfl; omega) hl, hxj, List.getD_eq_getElem?_getD,
+    rw [show labs[3].1 = swLabel from rfl, hb j hl, sw_bytes j (by have : swBytes.length = 25 := rfl; omega) hl, hxj,
+      List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem hjl]
     rfl
 

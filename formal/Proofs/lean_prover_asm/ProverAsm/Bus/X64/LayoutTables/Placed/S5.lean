@@ -220,7 +220,8 @@ theorem add_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddS
   have hsum : (sum1 place fb (kOf m0) c).add (sumP (place.getD c 0) es 4) = accF place fb (kOf m0) (c + 1) := by
     rw [sumP_four hl4 hfm, accF_hit hr]
   have := p_add hadd hSr h (A := cAdd) (B := cF) (by decide) (by decide) (p := 8) (by decide) rfl
-    (f := sum1 place fb (kOf m0) c) (f2 := sumP (place.getD c 0) es 4) (FormRs.add_sorted (accF_sorted place h.2.2.2.2.1 _ c) _) (add_ne_nil_left (sum1_ne _ _ _ _) _) hA'
+    (f := sum1 place fb (kOf m0) c) (f2 := sumP (place.getD c 0) es 4)
+    (FormRs.add_sorted (accF_sorted place h.2.2.2.2.1 _ c) _) (add_ne_nil_left (sum1_ne _ _ _ _) _) hA'
     (blkIn_shortP (by decide) rfl) hm hpc (fun o => if o = 72 then 136 else o) (od := 40) (by decide) (by decide)
     add_call (by decide) (by decide) (by decide) hr1 hr2 hr3 hr4
     (by simp [movedRe, Tables.movedOk, add_un, add_kn]) (by omega) (fun d2 q hq => nomatch hq)
