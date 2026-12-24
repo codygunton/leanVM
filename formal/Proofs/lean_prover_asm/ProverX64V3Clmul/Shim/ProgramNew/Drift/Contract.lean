@@ -53,12 +53,11 @@ variable [Kraken.Labels]
 def SlScr (m : MachineData) (n : Nat) (p : BitVec 64) : Prop :=
   InRange (reg m .rdi) (32 * n) p ∨ InRange (reg m .rdx) (32 * (reg m .rcx).toNat) p
 
-/-- A sort's return: memory changed only in the slice and the scratch (`RtPost`), the runtime owning
-none of them after; the live blocks as they were; the slice a permutation of `xs`; the direction
-flag clear; the hole left alone (`HoleKept`). -/
+/-- A sort's return: memory changed only in the slice and the scratch (`RtPost`), the runtime's state
+as it was (the sorts allocate nothing); the slice a permutation of `xs`; the direction flag clear; the
+hole left alone (`HoleKept`). -/
 def SortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m m' : MachineData) : Prop :=
-  ∃ (σ' : RtState) (ys : List Ent), RtPost rt S σ σ' (SlScr m xs.length) m m' ∧ σ'.live = σ.live ∧
-    (∀ p, SlScr m xs.length p → ¬ σ'.own p) ∧ ElemsAt EntAt 32 m'.dmem (reg m .rdi) ys ∧
+  ∃ ys : List Ent, RtPost rt S σ σ (SlScr m xs.length) m m' ∧ ElemsAt EntAt 32 m'.dmem (reg m .rdi) ys ∧
     ys.Perm xs ∧ m'.df = false ∧ HoleKept m m'
 
 /-! ## `drift::sort` -/
