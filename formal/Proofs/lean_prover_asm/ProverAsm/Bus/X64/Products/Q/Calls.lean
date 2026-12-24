@@ -498,6 +498,16 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
           ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
         exact not_both (hla.2.2 b hb).2.1 (hla.2.2 mb hmb).2.1 (hla.2.1.forall hb hmb hF) hin hm), hof⟩
 
+omit [Host] in
+/-- **A `Vec`'s pointer nonzero and 8-aligned** (`ChX`'s round point at 2184): `malloc`'s block of at
+least 8 bytes, which is not `0` and has `malloc`'s alignment (`MallocAligned`), or the dangling `8` of an
+empty `Vec`. -/
+theorem ptr8_of {p : BitVec 64} {n : Nat}
+    (h : (p ≠ 0 ∧ 8 ≤ n ∧ MallocAligned n p) ∨ p = 8#64) : p ≠ 0 ∧ p.toNat % 8 = 0 := by
+  rcases h with ⟨h0, hn, ha⟩ | rfl
+  · exact ⟨h0, ha 3 (by omega) hn⟩
+  · decide
+
 /-- **`malloc(n)` from a cut of `Q`** (`q_rtcall`): the call is given nothing; the block it hands out,
 if any, is off the stack (`handed_off`); after it (`hpost`, from `Allocated`) `B`'s new regions,
 aliases and bounds and `X'`. -/
