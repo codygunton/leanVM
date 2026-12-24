@@ -101,6 +101,22 @@ theorem frame_not_ret (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : 
   rw [toNat_add_ofNat _ _ (by omega)] at h2
   omega
 
+/-- A frame byte is in none of a leaf's frame writes that miss it. -/
+theorem frame_not_in (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
+    {i : Nat} (hi : i < fsz + 8) (hl : ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ i ∨ i < q.2.1)) :
+    ¬ InLim (A.env g d ret) lim (c.base + BitVec.ofNat 64 i) := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  obtain ⟨hq0, hqi⟩ := hl q hq
+  have hA0 : A.rs[0]? = some (17, fsz + 8) := rs_get hrs (by decide)
+  rw [hq0, base0 hA0 hfx, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, -⟩ := hb
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have ha : (c.base + BitVec.ofNat 64 i).toNat = c.base.toNat + i := toNat_add_ofNat _ _ (by omega)
+  simp only [ha] at h1 h2
+  omega
+
 /-- A fresh byte is in none of a leaf's writes (`limOk`). -/
 theorem fresh_not_lim (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
@@ -285,10 +301,12 @@ def Gives (c : SC) (σ σ' : RtState) (G : List HeapBlock) (m m' : MachineData) 
 `todo` but `G`, still owned, `LiveFrom`; the other blocks' bytes kept. -/
 theorem give_live (h : SHyp c) {σ σ' : RtState} {todo todo' G : List HeapBlock}
     {m m' : MachineData} (hn : RtNow c.rc σ m.dmem) (ht : TodoOk c.rc σ todo m.dmem m.dmem)
-    (hlf : LiveFrom c σ) (hk : Kept c.m0.dmem m.dmem)
+    {L : RtState → Prop} (hlf : L σ)
+    (hL : L σ → (∀ b ∈ σ'.live, b ∈ σ.live) → (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) →
+      (∀ b ∈ G, b ∉ c.σ₀.live) → L σ') (hk : Kept c.m0.dmem m.dmem)
     (hscr : ∀ a, scratch m c.S a → ¬ c.rc.Fresh a) (hG : ∀ b ∈ G, b ∈ todo)
     (hpost : Gives c σ σ' G m m') (hnd : todo'.Nodup) (hsub : ∀ b ∈ todo', b ∈ todo ∧ b ∉ G) :
-    (RtNow c.rc σ' m'.dmem ∧ TodoOk c.rc σ' todo' m'.dmem m'.dmem ∧ LiveFrom c σ') ∧
+    (RtNow c.rc σ' m'.dmem ∧ TodoOk c.rc σ' todo' m'.dmem m'.dmem ∧ L σ') ∧
     ∀ b ∈ todo, b ∉ G → ∀ i < b.2,
       m'.dmem.get? (b.1 + BitVec.ofNat 64 i) = m.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, hinv, hla, hso, hown, hgot⟩, hl1, hl2⟩ := hpost
@@ -324,9 +342,16 @@ theorem give_live (h : SHyp c) {σ σ' : RtState} {todo todo' G : List HeapBlock
   · obtain ⟨hbt, hbG⟩ := hsub b hb
     obtain ⟨hl', hf', -, hpos'⟩ := ht.2 b hbt
     exact ⟨hl2 b hl' hbG, hf', fun _ _ ↦ rfl, hpos'⟩
-  · refine ⟨fun b0 hb0 ↦ hl2 b0 (hlf.1 b0 hb0) fun hg ↦ ?_, fun b' hb' ↦ hlf.2 b' (hl1 b' hb')⟩
+  · refine hL hlf hl1 hl2 fun b0 hg hb0 ↦ ?_
     obtain ⟨-, hfg, -, hposg⟩ := ht.2 b0 (hG b0 hg)
     exact fresh_not_live0 h hfg hposg hb0
+
+/-- **The live set from the entry's** after a call that gives back blocks `G`, none live at the
+entry. -/
+theorem LiveFrom.gives {σ σ' : RtState} {G : List HeapBlock} (hlf : LiveFrom c σ)
+    (hl1 : ∀ b ∈ σ'.live, b ∈ σ.live) (hl2 : ∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live)
+    (hG : ∀ b ∈ G, b ∉ c.σ₀.live) : LiveFrom c σ' :=
+  ⟨fun b0 hb0 ↦ hl2 b0 (hlf.1 b0 hb0) fun hg ↦ hG b0 hg hb0, fun b' hb' ↦ hlf.2 b' (hl1 b' hb')⟩
 
 /-- `free`'s return as a call that gives its block back. -/
 theorem gives_free {σ : RtState} {b : HeapBlock} {m m' : MachineData}
@@ -349,7 +374,8 @@ bytes. -/
 theorem give_call (h : SHyp c) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) (hA6 : A.rs.length = 6)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtS c A P g s) {todo todo' G : List HeapBlock} (hb0 : SBase c todo s.data) {S : SState}
+    (hA : AtS c A P g s) {todo todo' G : List HeapBlock} {rs : List (BitVec 64 × Nat)}
+    {L : RtState → Prop} (hb0 : SBaseOn c rs L todo s.data) {S : SState}
     {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat} {l : Label}
     (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call l i)) (hi : B.i = i)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
@@ -370,15 +396,18 @@ theorem give_call (h : SHyp c) {A B : Cut2}
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' →
         m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' G s1.data m')
-    (hP : ∀ s2 : MachineState, SBase c todo' s2.data →
+    (hP : ∀ s2 : MachineState, SBaseOn c rs L todo' s2.data →
       (∀ b ∈ todo, b ∉ G → ∀ j < b.2,
         s2.data.dmem.get? (b.1 + BitVec.ofNat 64 j) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 j)) →
       (∀ a, c.Held a → ¬ InLim (A.envAt c.k g s.data) lim a →
         s2.data.dmem.get? a = s.data.dmem.get? a) →
-      P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
+      P' (gOf sg (A.envAt c.k g s.data)) s2.data)
+    (hrsS : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr)
+    (hL : ∀ σ σ', L σ → (∀ b ∈ σ'.live, b ∈ σ.live) → (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) →
+      (∀ b ∈ G, b ∉ c.σ₀.live) → L σ' := by exact fun _ _ ↦ LiveFrom.gives) :
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
-  obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb0
+  obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb0 hrsS
   obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1⟩, hR1, hH1, hag1⟩ := hb1
   have hA0 : A.rs[0]? = some (17, fsz + 8) := by
     rw [← List.getElem?_take_of_lt (show 0 < 6 by decide), hrs]; rfl
@@ -402,7 +431,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     unfold scratch at hs
     rw [hrsp1] at hs
     exact below_not_fresh h hs
-  obtain ⟨hrt2, hkeep⟩ := give_live h hn1 ht1 hlf1 hk1 hscr hG hgv hnd hsub
+  obtain ⟨hrt2, hkeep⟩ := give_live h hn1 ht1 hlf1 (hL σ σ') hk1 hscr hG hgv hnd hsub
   refine ⟨callEff_rt h hrs hlab hA hrp hn1.2.2.2 hk1 hrsp1 (fun a h' ↦ .inr h') hfreshG
       (fun r _ _ h6 hr ↦ absurd (regions_lt hr) (by rw [hA6]; omega)),
     fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by omega), ?_, ?_,
@@ -415,7 +444,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
   · rw [hgC s2.data]
     have hso := hrp.2.2.2.1
     refine hP s2 ⟨hdf2, ⟨σ', hrt2⟩, fun p hp hm0 ↦ ?_, hH1.trans hH2,
-      agree_post h hn1 hrsp1 hrp (fun a h' ↦ .inr (hfreshG a h')) hag1⟩ (fun b' hb' hne j hj ↦ ?_)
+      agree_post h hn1 hrsp1 hrp (fun a h' ↦ .inr (hfreshG a h')) hag1 hrsS⟩ (fun b' hb' hne j hj ↦ ?_)
       fun a ha hl ↦ ?_
     · rw [← hR1 p hp hm0]
       refine hso p fun hx ↦ ?_
