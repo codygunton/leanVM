@@ -272,7 +272,8 @@ def σH4 : List (Nat × Sym) :=
 
 /-- **`head4` to `tw`**: the count starts at the first record. -/
 theorem head4_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kTw : ∀ g s, AtS c tw (PTw c) g s → Eventually (step1 Host.exe) Q s) {g : Nat → BitVec 64}
+    {g : Nat → BitVec 64}
+    (kTw : ∀ g' s, AtS c tw (PTw c) g' s → g' 61 = g 61 → Eventually (step1 Host.exe) Q s)
     {s : MachineState} (hA : AtS c head4 (PHead4 c) g s) : Eventually (step1 Host.exe) Q s := by
   obtain ⟨o, names, prog, m, lists, arms, rest, hlead, hF, hR, hne, h60⟩ := hA.p
   obtain ⟨⟨i, hrest, h61⟩, hcp, hgt⟩ := hR
@@ -285,6 +286,7 @@ theorem head4_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Pro
   refine kTw _ s1 (edge_step h rfl hA hF.base hm hpc (B := tw) (P' := PTw c) (σs := σH4) (p := 7)
     (lim := []) (by decide +kernel) (by decide +kernel) (by decide +kernel) (fresh2_none (by decide))
     (fun q hq ↦ ?_) (fun q hq ↦ by simp [tw, mk] at hq) fun hb1 hsame ↦ ?_)
+    (by rw [gOf_none rfl, henv])
   · simp only [tw, mk, List.mem_singleton] at hq
     subst hq
     show BinOp.apply .add .W64 (gOf σH4 (head4.envAt c.k g s.data) 61)
@@ -347,7 +349,8 @@ def σTw : List (Nat × Sym) :=
 /-- **A step of the run's count**: the panic at `.LBB19_88` dead (`run_no_borrow`), the next record
 at `tw` with fewer left, or the call of `vec_with::<RHint>` with the count. -/
 theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kVw : ∀ g s, AtS c tw (PTw c) g s → ∀ s1 : MachineState,
+    {x : BitVec 64}
+    (kVw : ∀ g s, AtS c tw (PTw c) g s → g 61 = x → ∀ s1 : MachineState,
       (Match (tw.envAt c.k g s.data) wTw.S1 s1.data ∧
         CondsOk (tw.envAt c.k g s.data) [(SBool.cmp .ult .W64 (.var 60) (.var 66), false),
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, true)] ∧
@@ -360,10 +363,10 @@ theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
       Eventually (step1 Host.exe) Q s1)
-    (n : Nat) (s : MachineState) (hI : ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n) :
+    (n : Nat) (s : MachineState) (hI : ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n ∧ g 61 = x) :
     Eventually (step1 Host.exe)
-      (fun s' ↦ Q s' ∨ ∃ n' < n, ∃ g, AtS c tw (PTw c) g s' ∧ twLeft g = n') s := by
-  obtain ⟨g, hA, rfl⟩ := hI
+      (fun s' ↦ Q s' ∨ ∃ n' < n, ∃ g, AtS c tw (PTw c) g s' ∧ twLeft g = n' ∧ g 61 = x) s := by
+  obtain ⟨g, hA, rfl, hx⟩ := hI
   obtain ⟨o, names, prog, m, lists, arms, rest, hlead, hF, hR, hne, h60, h62, h63, h64, h66, h65,
     hpre⟩ := hA.p
   obtain ⟨⟨i, hrest, h61⟩, hcp, hgt⟩ := hR
@@ -372,9 +375,9 @@ theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
   have henv : (tw.envAt c.k g s.data).vars = g := rfl
   have hle : (g 66).toNat ≤ (g 60).toNat := by omega
   refine At2.walk hp hA wTw ⟨trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun s1 ⟨_, hc, _⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ (kVw g s hA s1 (.inl ⟨hm, hc, hpc⟩)).mono
+    ⟨fun s1 ⟨_, hc, _⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ (kVw g s hA hx s1 (.inl ⟨hm, hc, hpc⟩)).mono
       fun _ hq ↦ .inl hq, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨_, hc, _⟩ ↦ ?_,
-      fun s1 ⟨hm, hc, hpc⟩ ↦ (kVw g s hA s1 (.inr ⟨hm, hc, hpc⟩)).mono fun _ hq ↦ .inl hq, trivial⟩
+      fun s1 ⟨hm, hc, hpc⟩ ↦ (kVw g s hA hx s1 (.inr ⟨hm, hc, hpc⟩)).mono fun _ hq ↦ .inl hq, trivial⟩
   · -- `.LBB19_88` from the count's end at another `pc`: `rbx < rbp`, against `rbp ≤ rbx`
     have := cond_ult hc.1
     simp only [Sym.eval, henv] at this
@@ -435,7 +438,8 @@ theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       edge_step h rfl hA hF.base hm hpc (B := tw) (P' := PTw c) (σs := σTw) (p := 6) (lim := [])
         (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (rec_fresh h h17 h5 h3 hk (i := i + ((g 66).toNat + 1)) (by omega) h67)
-        (fun q hq ↦ ?_) (fun q hq ↦ by simp [tw, mk] at hq) fun hb1 hsame ↦ ?_, rfl⟩)
+        (fun q hq ↦ ?_) (fun q hq ↦ by simp [tw, mk] at hq) fun hb1 hsame ↦ ?_, rfl,
+        by rw [gOf_none rfl, henv]; exact hx⟩)
     · unfold twLeft
       rw [hg66, gOf_none rfl, henv]
       omega
@@ -475,7 +479,8 @@ theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
 
 /-- **The run's count**: from `tw`, the call of `vec_with::<RHint>` with the count. -/
 theorem tw_loop (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kVw : ∀ g s, AtS c tw (PTw c) g s → ∀ s1 : MachineState,
+    {x : BitVec 64}
+    (kVw : ∀ g s, AtS c tw (PTw c) g s → g 61 = x → ∀ s1 : MachineState,
       (Match (tw.envAt c.k g s.data) wTw.S1 s1.data ∧
         CondsOk (tw.envAt c.k g s.data) [(SBool.cmp .ult .W64 (.var 60) (.var 66), false),
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, true)] ∧
@@ -488,10 +493,10 @@ theorem tw_loop (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
       Eventually (step1 Host.exe) Q s1)
-    {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c tw (PTw c) g s) :
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c tw (PTw c) g s) (hx : g 61 = x) :
     Eventually (step1 Host.exe) Q s :=
-  NativeRustcX64.Sym.loop (fun n s ↦ ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n)
-    (tw_step h hp kVw) ⟨g, hA, rfl⟩
+  NativeRustcX64.Sym.loop (fun n s ↦ ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n ∧ g 61 = x)
+    (tw_step h hp kVw) ⟨g, hA, rfl, hx⟩
 
 end
 

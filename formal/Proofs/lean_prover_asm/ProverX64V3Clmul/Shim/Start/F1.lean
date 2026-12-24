@@ -285,9 +285,9 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.r
 
 /-- **The count's two ends** at `vec_with::<RHint>`: `tw_loop`'s continuation, from `vw4`'s. -/
 theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S)
-    {Q : MachineState → Prop}
-    (kVw4 : ∀ g s, AtS c vw4 (PVw4 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c tw (PTw c) g s → ∀ s1 : MachineState,
+    {Q : MachineState → Prop} {x : BitVec 64}
+    (kVw4 : ∀ g s, AtS c vw4 (PVw4 c) g s → g 61 = x → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c tw (PTw c) g s → g 61 = x → ∀ s1 : MachineState,
       (Match (tw.envAt c.k g s.data) wTw.S1 s1.data ∧
         CondsOk (tw.envAt c.k g s.data) [(SBool.cmp .ult .W64 (.var 60) (.var 66), false),
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, true)] ∧
@@ -300,14 +300,15 @@ theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
       Eventually (step1 Host.exe) Q s1 := by
-  intro g s hA s1 hleaf
+  intro g s hA hx s1 hleaf
   have henv : (tw.envAt c.k g s.data).vars = g := rfl
   rcases hleaf with ⟨hm, hc, hpc⟩ | ⟨hm, hc, hpc⟩
   · obtain ⟨hw, hrsp0, hrdi0, hrsi, hok⟩ := twVw1_ok
     refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw1) (by decide) rfl rfl hw hrsp0 hrdi0 hok
       (by decide +kernel) (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 66) hrsi]; rfl)
       fun rest i hrest hne h32 h60 h62 h63 h64 h66 h65 hpre hload hpcs ↦ ?_).bind
-      fun s2 h2 ↦ kVw4 _ s2 h2
+      fun s2 h2 ↦ kVw4 _ s2 h2 (by
+        rw [gC_sv rfl rfl]; unfold sv; rw [show σVw1.lookup 61 = none from rfl]; exact hx)
     have hult : BitVec.ult (g 60) (g 66) = false := by
       have := hc.1; simpa [SBool.eval, CmpOp.apply, Sym.eval, henv] using this
     have hle : (g 66).toNat ≤ (g 60).toNat := by
@@ -326,7 +327,8 @@ theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S
     refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw4) (by decide) rfl rfl hw hrsp0 hrdi0 hok
       (by decide +kernel) (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 64) hrsi]; rfl)
       fun rest i hrest hne h32 h60 h62 h63 h64 h66 h65 hpre hload hpcs ↦ ?_).bind
-      fun s2 h2 ↦ kVw4 _ s2 h2
+      fun s2 h2 ↦ kVw4 _ s2 h2 (by
+        rw [gC_sv rfl rfl]; unfold sv; rw [show σVw4.lookup 61 = none from rfl]; exact hx)
     have heq := cond_eq hc.2.2.1
     rw [hload] at heq
     have hpj : pcOf (rest.getD (g 66).toNat []) = pcOf (rest.getD 0 []) := by
