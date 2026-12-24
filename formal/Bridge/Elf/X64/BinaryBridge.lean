@@ -22,7 +22,8 @@ fillers):
   label uniqueness (`allDistinct`).
 - `x64ExtEdgesCheck`: with `X64ElfSpec.checkExtTargets` (off by default), each direct call, jump
   and conditional jump of the code to a label that `allowExt` leaves external must reach the
-  address of the symbol of that name that `.symtab` defines once (`x64ExtTargets`).
+  address of the symbol of that name that `.symtab` defines once (`x64ExtTargets`), and each
+  RIP-relative `lea` of such a label, but an assembler local (`.L…`), must compute it.
 - `x64GotEvidenceCheck`: with a non-empty `X64ElfSpec.extGotSyms`, the slot of each of them is the
   one `GLOB_DAT` or `JUMP_SLOT` relocation of that undefined symbol, in `PT_GNU_RELRO`, under
   immediate binding (`File.loaderSlotCheck`), and every GOT slot of the layout is of `gotSyms` or
@@ -73,8 +74,9 @@ structure X64ElfSpec where
   /-- Predicate for dead unreachable panic/message labels allowed to remain external. -/
   allowExt   : Label → Bool := fun _ => false
   /-- Check each direct call, jump and conditional jump of the code to a label that `allowExt`
-  leaves external against the ELF (`x64ExtEdgesCheck`): its target must be the address of a symbol
-  of that name that `.symtab` defines once (`File.definedSymAddr?`). Off by default. -/
+  leaves external, and each RIP-relative `lea` of such a label other than an assembler local,
+  against the ELF (`x64ExtEdgesCheck`): its target or effective address must be the address of a
+  symbol of that name that `.symtab` defines once (`File.definedSymAddr?`). Off by default. -/
   checkExtTargets : Bool := false
   /-- Symbols the code reads through GOT slots that the dynamic loader fills: the layout must put
   the slot of each at the one slot that `File.loaderSlotCheck` finds. When the list is not empty,
@@ -323,12 +325,21 @@ def x64RelInner : ConstExpr → ConstExpr
   | .sub inner .after_current_instruction => inner
   | other => other
 
+/-- The labels of a constant expression. -/
+def x64ConstLabels : ConstExpr → List Label
+  | .label l => [l]
+  | .add a b | .sub a b => x64ConstLabels a ++ x64ConstLabels b
+  | _ => []
+
 /-- Check the external edge of the instruction `expected`, at `pc` with its next instruction at
 `nextPc`, whose bytes start at offset `off` of `bytes`. A direct call or jump (`.rel`) or a
 conditional jump whose target the layout's labels (`lookupLabel`) do not resolve must reach, from
 `nextPc`, the address that `extTarget` gives its labels that `allowExt` leaves external (plus the
-target's constant addend), and that address must be below `2 ^ 63`. Every other instruction passes:
-`matchX64Program` checks a resolved target exactly. -/
+target's constant addend), and that address must be below `2 ^ 63`. A RIP-relative `lea` whose
+displacement names such a label must compute, from `nextPc`, that address (plus the addend), below
+`2 ^ 63`, unless every unresolved label it names is an assembler local (`.L…`, which `.symtab`
+never holds: such a `lea` is not checked here). Every other instruction passes: `matchX64Program`
+checks a resolved target or displacement exactly. -/
 def x64InstrExtEdgeCheck (bytes : ByteArray) (off pc nextPc : Nat)
     (lookupLabel extTarget : Label → Option Nat) (allowExt : Label → Bool) (expected : Instr) :
     Except String Unit := do
@@ -362,6 +373,25 @@ def x64InstrExtEdgeCheck (bytes : ByteArray) (off pc nextPc : Nat)
       throw s!"the conditional jump at {hexNat pc} reaches {hex}, but `{l}` is at {hexNat a}"
     if a ≥ 2 ^ 63 then
       throw s!"`{l}`, the target of the conditional jump at {hexNat pc}, is not below 2^63"
+  | .regular _ _ (.lea _ a) =>
+    if a.base != some .rip || (evalX64Const pc nextPc lookupLabel a.disp).isSome then return
+    if (x64ConstLabels a.disp).all fun l => (lookupLabel l).isSome || l.startsWith ".L" then return
+    let (decoded, _) ← decodeX64Instr bytes off pc
+    let .regular _ _ (.lea _ a2) := decoded
+      | throw s!"the external lea at {hexNat pc} does not decode to a lea"
+    let .int64 d := a2.disp
+      | throw s!"the external lea at {hexNat pc} does not decode to a displacement"
+    if a2.base != some .rip then
+      throw s!"the external lea at {hexNat pc} does not decode to a RIP-relative one"
+    let some v := evalX64Const pc nextPc lookupExt a.disp
+      | throw s!"the external lea at {hexNat pc} names a label that .symtab does not define at one \
+          address"
+    let ea := (Int64.ofNat nextPc + d).toBitVec.toNat
+    if v != d then
+      throw s!"the lea at {hexNat pc} computes {hexNat ea}, but its external operand is at \
+        {hexNat (Int64.ofNat nextPc + v).toBitVec.toNat}"
+    if ea ≥ 2 ^ 63 then
+      throw s!"the external operand of the lea at {hexNat pc} is not below 2^63"
   | _ => pure ()
 
 /-- Check the external edges (`x64InstrExtEdgeCheck`) of the function `prog` at `vaddr`, whose bytes

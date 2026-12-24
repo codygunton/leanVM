@@ -14,7 +14,9 @@ A test harness for `x64InstrExtEdgeCheck` (`Bridge/Elf/X64/BinaryBridge.lean`), 
 statement. For each ingested function of `proverFunctions` it walks the function's slice of a linked
 ELF (its symbol's address and size) with the decoder's lengths, as `decode-x64-prover-census` does,
 and runs `x64InstrExtEdgeCheck` on every instruction, with the labels of the ingested functions as
-the layout's labels, `proverExtern` as `allowExt` and `File.definedSymAddr?` as the external
+the layout's labels (the tables and statics of the specification, which it does not place, at
+address 0: the verifier checks their operands against their layout addresses), `proverExtern` as
+`allowExt` and `File.definedSymAddr?` as the external
 targets: the check that `verifyX64ElfBytes` runs on every function when `checkExtTargets` is set.
 The walk takes the linker's local-dynamic to local-exec rewrite (`mov %fs:0, %rax`, 12 bytes) for
 the two directives `leaq S@TLSLD(%rip), %rdi` and `callq __tls_get_addr@PLT` and checks neither
@@ -106,6 +108,53 @@ def indirectOf : Instr → Option (Option Label)
   | .regular _ _ (.call (.reg _)) | .regular _ _ (.jmp (.reg _)) => some none
   | _ => none
 
+/-- The 64-bit register under a register of any width, `none` for `ah`, `ch`, `dh`, `bh`. -/
+def baseReg {w : Width} : Reg w → Option Reg64
+  | .low r _ => some r
+  | _ => none
+
+/-- The use of the address that the `lea` `e` makes, from the directives `rest` after it in its
+function, followed in a straight line with the registers that hold it (the `lea`'s destination, and
+each register a `mov` copies it to): the first direct call while an argument register holds it
+(`arg <reg> -> <callee>`) or while only other registers do (`live at call <callee>`), an indirect
+call, a store of a holding register (`stored to stack` or `stored to memory`), a branch or return
+while a register holds it, a label (`live at a label`: control can join there), the write of the
+last holding register (`overwritten`), or the end of the window of 32 directives. -/
+def leaUse (e : Instr) (rest : Program) : String := Id.run do
+  let .regular _ _ (.lea d _) := e | return "not a lea"
+  let some r := baseReg d | return "byte register"
+  let argRegs : List Reg64 := [.rdi, .rsi, .rdx, .rcx, .r8, .r9]
+  let mut held : List Reg64 := [r]
+  for x in rest.take 32 do
+    match x with
+    | .label _ => return "live at a label"
+    | .instr (.regular _ _ op) =>
+      match op with
+      | .call (.rel t) =>
+        let callee := (x64ConstLabels (x64RelInner t)).headD "?"
+        return match held.find? argRegs.contains with
+          | some a => s!"arg {repr a} -> {callee}"
+          | none => s!"live at call {callee}"
+      | .call _ => return "live at an indirect call"
+      | .mov (.mem a) (.regOrMem (.reg s)) =>
+        if (baseReg s).any held.contains then
+          return s!"stored to {if a.base == some (.reg .rsp) then "stack" else "memory"}"
+      | .mov (.reg s) (.regOrMem (.reg s2)) =>
+        if let some b := baseReg s then
+          if (baseReg s2).any held.contains then
+            if !held.contains b then held := b :: held
+          else
+            held := held.erase b
+      | .mov (.reg s) _ | .lea s _ =>
+        if let some b := baseReg s then held := held.erase b
+      | .jmp _ => return "live at a jump"
+      | .jcc _ _ => return "live at a conditional jump"
+      | .ret => return "live at a return"
+      | _ => pure ()
+      if held.isEmpty then return "overwritten"
+    | _ => pure ()
+  return "window end"
+
 end ExtEdgesProverX64
 
 open ExtEdgesProverX64 NativeRustc.Binary.Elf64 NativeRustc.Binary.X64 NativeRustcX64.BinaryBridge in
@@ -137,6 +186,7 @@ public def main (args : List String) : IO UInt32 := do
         if !m.contains l then m := m.insert l n
     return m
   let mut opClasses : Std.HashMap String Nat := {}
+  let mut uses : Std.HashMap String Nat := {}
   -- The defined names at each address, for the alias class.
   let namesAt : Std.HashMap Nat (List String) := elf.symtab.foldl (fun m s =>
     if s.shndx != SHN_UNDEF && s.shndx < SHN_LORESERVE && s.name != "" then
@@ -163,10 +213,18 @@ public def main (args : List String) : IO UInt32 := do
         walks := walks.push (name, prog, sym.value, slice, steps)
   let lookupLabel (l : Label) : Option Nat :=
     labels[l]? <|> (pltTab.find? (·.1 == l)).map (·.2)
+  -- The tables and statics of the specification, which this harness does not place: the verifier
+  -- resolves them to their layout addresses and checks their operands exactly. Here they take the
+  -- address 0, so that `x64InstrExtEdgeCheck` treats them as resolved, as in the verifier.
+  let tables : Std.HashMap Label Unit :=
+    ((spec.rodataSecs.map (·.1)) ++ (spec.relroSecs.map (·.1)) ++ (spec.dataSecs.map (·.1))).foldl
+      (fun m l => m.insert l ()) {}
+  let lookupChecked (l : Label) : Option Nat :=
+    lookupLabel l <|> (if tables.contains l then some 0 else none)
   -- Pass 2: the check and the classes.
   let mut stops : Std.HashMap Label Nat := {}
   for (name, prog, va, slice, steps) in walks do
-    for (d, s) in prog.zip steps do
+    for ((d, s), idx) in (prog.zip steps).zipIdx do
       let .instr e := d | continue
       let some n := s.size | t := { t with tls := t.tls + 1 }; continue
       let pc := va + s.off
@@ -221,9 +279,17 @@ public def main (args : List String) : IO UInt32 := do
             let loc := if ls.all (·.startsWith ".L") then ".L-local" else "named"
             let key := s!"{kind}\t{(ls.map (sub.getD · "?")).eraseDups}\t{loc}\t{if defined then "symtab" else "no-symtab"}"
             opClasses := opClasses.insert key (opClasses.getD key 0 + 1)
-      match x64InstrExtEdgeCheck slice s.off pc (pc + n) lookupLabel elf.definedSymAddr? allowExt e with
+            if loc == "named" then
+              IO.println s!"LEA\t{hexNat pc}\t{name}\t{ls}\t{ls.map (elf.definedSymAddr? · |>.map hexNat)}"
+            if loc == ".L-local" then
+              let u := leaUse e (prog.drop (idx + 1))
+              let ukey := s!"{(ls.map (sub.getD · "?")).eraseDups}\t{u}"
+              uses := uses.insert ukey (uses.getD ukey 0 + 1)
+      match x64InstrExtEdgeCheck slice s.off pc (pc + n) lookupChecked elf.definedSymAddr? allowExt e with
       | .ok () => pure ()
       | .error err => IO.println s!"FAIL\t{hexNat pc}\t{name}\t{err}"; t := { t with fail := t.fail + 1 }
+  for (k, c) in uses.toList do
+    IO.println s!"USE\t{c}\t{k}"
   for (k, c) in opClasses.toList do
     IO.println s!"OPERAND\t{c}\t{k}"
   for (l, k) in stops.toList do
