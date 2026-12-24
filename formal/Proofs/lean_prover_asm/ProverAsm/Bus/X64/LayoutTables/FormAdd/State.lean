@@ -91,18 +91,25 @@ theorem a_forms {a : BitVec 64} (ha : a = reg m0 .rdi ∨ a = reg m0 .rsi) :
     (a, 24) ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by
   rcases ha with rfl | rfl <;> simp
 
-/-- **A byte of the result's form is the runtime's at no `σ` of a `MemAt`**. -/
-theorem a_not_own (hpre : FormAddPre rt S σ0 f g tf tg m0) {σ : RtState} {d : MachineData}
-    (hrt : RtOk rt (σX σ0 (gone tf tg)) m0 σ d) {a : BitVec 64} (ha : a = reg m0 .rdi ∨ a = reg m0 .rsi)
-    {i : Nat} (hi : i < 24) : ¬σ.own (a + BitVec.ofNat 64 i) := fun h => by
-  have hf := a_forms ha
+/-- **No byte of the three forms is the runtime's** at a `σ` of a `MemAt`. -/
+theorem forms_not_own (hpre : FormAddPre rt S σ0 f g tf tg m0) {σ : RtState} {d : MachineData}
+    (hrt : RtOk rt (σX σ0 (gone tf tg)) m0 σ d) :
+    NotOwned σ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := fun p ⟨x, hx, hin⟩ h => by
+  have hnw := (objs_offStack hpre (List.mem_append_left _ hx)).1
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (inRange_nat hnw hin).1 (inRange_nat hnw hin).2
   rcases hrt.2 _ h with (h | h) | h
-  · exact (pre_parts hpre).2.2.2.2.2.2.2 _ ⟨_, hf, inRange_off (n := 24) hi (by decide)⟩ h
-  · exact form_not_gone hpre hf hi h
-  · have := ((pre_parts hpre).2.2.2.2.2.2.1 _ hf).1 i hi
+  · exact (pre_parts hpre).2.2.2.2.2.2.2 _ ⟨x, hx, hin⟩ h
+  · exact form_not_gone hpre hx hi h
+  · have := ((pre_parts hpre).2.2.2.2.2.2.1 _ hx).1 i hi
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
+
+/-- **A byte of the result's form is the runtime's at no `σ` of a `MemAt`**. -/
+theorem a_not_own (hpre : FormAddPre rt S σ0 f g tf tg m0) {σ : RtState} {d : MachineData}
+    (hrt : RtOk rt (σX σ0 (gone tf tg)) m0 σ d) {a : BitVec 64} (ha : a = reg m0 .rdi ∨ a = reg m0 .rsi)
+    {i : Nat} (hi : i < 24) : ¬σ.own (a + BitVec.ofNat 64 i) :=
+  forms_not_own hpre hrt _ ⟨_, a_forms ha, inRange_off (n := 24) hi (by decide)⟩
 
 omit [Host] in
 /-- **The result's form across a change** that copies its 24 bytes from `a` to `a'` and keeps its tree's
