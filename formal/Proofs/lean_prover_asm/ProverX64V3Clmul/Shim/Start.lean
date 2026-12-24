@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Shim
 set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
-open ProverAsm.Runtime hiding NativeRustcX64.Sym.byteOf
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
