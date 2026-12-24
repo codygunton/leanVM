@@ -87,10 +87,13 @@ structure DispatchEnv [Kraken.Labels] where
     fresh_ok b
   /-- What `Ok` needs is fixed by the bytes it reads. -/
   needs_frame : ∀ m m' b, (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) → needs m' b → needs m b
-  /-- A block whose bytes the runtime owns or are not data memory, not empty, is not needed. -/
-  not_needs : ∀ σ m T b, Ok σ m T → 0 < b.2 →
+  /-- A block whose bytes the runtime owns or are not data memory, not empty, is not needed (the
+  live blocks apart, `LiveApart`, as the runtime keeps them). -/
+  not_needs : ∀ σ m T b, Ok σ m T → LiveApart σ m.dmem → 0 < b.2 →
     (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
     ¬ needs m b
+  /-- What `Ok` reads is data memory and never the runtime's. -/
+  reads_own : ∀ σ m T q, Ok σ m T → reads m q → ¬ σ.own q ∧ (m.dmem.get? q).isSome
   /-- `parallel::num_threads()`, which `segments::run` reads inline: `TOPOLOGY` holds `T`, its
   bytes among what `Ok` reads. -/
   topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
@@ -106,7 +109,7 @@ def runRoData : List (Label × List UInt8) :=
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
 builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
-`FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`); the pool ready on `threads` threads (`E.Ok`), none of
+`FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`); no live block on its stack (`StackOffLive`); the pool ready on `threads` threads (`E.Ok`), none of
 what it reads written by the run, off the stack. -/
 structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
@@ -158,6 +161,7 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
+  stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   runRo : ProverAsm.Statement.TablesAt m (S + segRunFrame) runRoData ∧
     NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
     ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧ ¬ TableMem tb p
