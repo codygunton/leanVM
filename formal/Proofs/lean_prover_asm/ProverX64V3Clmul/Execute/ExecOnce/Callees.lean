@@ -7,6 +7,8 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMemMem
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecutePlanClosure0
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteFoldClosure0
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
+public import ProverAsm.Model.End.ProgramLaws
+public import ProverX64V3Clmul.Shim.Contracts
 
 /-!
 # `execute_once`'s callees: the `Mem`'s drop and `Plan::new`'s job
@@ -26,7 +28,9 @@ other module states:
   into its 56-byte slot of the output: the streams' names in first-pop order with their pops
   (`Vec<(&str, usize)>`), each hint's stream (`Vec<u32>`, `u32::MAX` for none), whether one prints.
   Its two `Vec`s are blocks it hands out; its `FastMap<&str, u32>` it frees. A name is a `&str` into
-  the hint that first pops it; the slot states its bytes (`NameAt`).
+  the hint that first pops it; the slot states its bytes (`Model.End.StrRefAt`). Its only stops are
+  allocation failures (`Shim.SpecOrAlloc`): a failed growth of its `Vec`s or of the `FastMap`
+  reaches `raw_vec::handle_error`; its slice index check (`slice_index_fail`) is dead.
 
 `StrRehashSpec` is the contract of the `FastMap<&str, u32>`'s `reserve_rehash` copy
 (`ProverX64V3Clmul.Execute.ExecuteFoldClosure0`), `HashTable.RehashSpecFor` for 24-byte entries
@@ -40,6 +44,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (RHint numberTask listsPerTask)
 open ProverX64V3Clmul.Execute.WalkMem (MemFullAt MemHdrs memBytes hintTag)
 open ProverX64V3Clmul.Execute.WalkMem.Glue (GluePre GluePost)
+open ProverAsm.Model.End (StrRefAt)
 
 @[expose] public section
 
@@ -71,12 +76,6 @@ def foldStep (h x : Nat) : Nat :=
 /-- **`Fold`'s hash of a `&str`** (`impl Hash for str`): each byte, then `0xff`. -/
 def strFoldHash (s : String) : Nat :=
   foldStep (s.toUTF8.toList.foldl (fun h b ↦ foldStep h b.toNat) 0) 0xff
-
-/-- **The `&str` at `a` names `s`**: its pointer at `a`, its length at `a + 8`, its bytes `s`'s
-UTF-8, not wrapping around. -/
-def StrRefAt (d : DataMem) (a : BitVec 64) (s : String) : Prop :=
-  ∃ p : BitVec 64, WordAt d a 8 p.toNat ∧ WordAt d (a + 8#64) 8 s.utf8ByteSize ∧
-    BytesAt d p s.toUTF8.toList ∧ NoWrap p s.utf8ByteSize
 
 /-- A `FastMap<&str, u32>`'s entry of 24 bytes at `a`: the key's `&str`, the value a `u32` at
 `16`. -/
@@ -137,11 +136,13 @@ def HintNameAt (d : DataMem) (a : BitVec 64) (h : RHint) : Prop :=
 
 /-- **The lists at `e.lists` are `ls`**, list `i`'s hints at `hp i`: each list's 32 bytes, its hints'
 pointer at `0` and length at `8`; each hint's tag (`u32` at `0`) and stream name; the hints'
-bytes not wrapping around. -/
+bytes not wrapping around; the lists' pointer and each list's hints' pointer not null (a `Vec`'s
+never is; the code's `FlatMap` takes a null one for an exhausted iterator). -/
 def ListsAt (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) :
     Prop :=
-  e.n = ls.length ∧ NoWrap e.lists (32 * e.n) ∧
+  e.n = ls.length ∧ NoWrap e.lists (32 * e.n) ∧ e.lists ≠ 0#64 ∧
     ∀ i (hi : i < ls.length), WordAt d (e.lists + BitVec.ofNat 64 (32 * i)) 8 (hp i).toNat ∧
+      hp i ≠ 0#64 ∧
       WordAt d (e.lists + BitVec.ofNat 64 (32 * i) + 8#64) 8 ls[i].1.length ∧
       NoWrap (hp i) (40 * ls[i].1.length) ∧
       ∀ j (hj : j < ls[i].1.length),
@@ -190,18 +191,20 @@ def nextPoolLabel : Label := ".LCPI557_0"
 
 /-- **The closure's read-only constants**: the empty `FastMap` (`emptyTableLabel`, 32 bytes: the
 static group's address, then zeros) it starts from, the static group of sixteen `EMPTY` bytes
-(`emptyGroupLabel`), and `next`'s constant (16-aligned, `HashTable.PoolsAt`). -/
+(`emptyGroupLabel`), `next`'s constant and the names' `reserve_rehash` pool (`strPools`), each
+16-aligned (`HashTable.PoolsAt`). -/
 def PlanConsts [Kraken.Labels] (d : DataMem) : Prop :=
   let tb := (Kraken.label! SegRun.Args.emptyTableLabel).toBitVec
   let gp := (Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec
   WordAt d tb 8 gp.toNat ∧ BytesAt d (tb + 8#64) (List.replicate 24 0) ∧
     BytesAt d gp (List.replicate 16 HashTable.ctrlEmpty) ∧ gp.toNat % 16 = 0 ∧
-    HashTable.PoolsAt d [(nextPoolLabel, List.replicate 8 0 ++ List.replicate 8 0xff)]
+    HashTable.PoolsAt d ((nextPoolLabel, List.replicate 8 0 ++ List.replicate 8 0xff) :: strPools)
 
 /-- The constants' regions. -/
 def planConstRegions [Kraken.Labels] : List Region :=
   [((Kraken.label! SegRun.Args.emptyTableLabel).toBitVec, 32),
-    ((Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec, 16), ((Kraken.label! nextPoolLabel).toBitVec, 16)]
+    ((Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec, 16), ((Kraken.label! nextPoolLabel).toBitVec, 16),
+    ((Kraken.label! ".LCPI273_0").toBitVec, 16)]
 
 /-- **The closure's precondition** on the tasks `[start, stop)` (RSI, RDX), `stop` at most the
 tasks, with `S` bytes of stack: the runtime's; RDI the environment holding the captures' address;
@@ -239,9 +242,9 @@ def PlanClaimPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : P
       LiveSwap σ σ' [] nb ∧ ProverX64V3Clmul.Hints.HandedAll S σ σ' m m' nb ∧ Disjoint nb
 
 /-- **`Plan::new::{closure#0}`'s contract** on a claim of the tasks `[start, stop)`; an allocation
-that fails reaches a stop entry. -/
+that fails reaches an allocation failure's entry. -/
 def PlanClaimSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ e ls hp start stop, SpecOrStop
+  ∀ σ e ls hp start stop, ProverX64V3Clmul.Shim.SpecOrAlloc
     (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel)
     (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls start stop)
 
