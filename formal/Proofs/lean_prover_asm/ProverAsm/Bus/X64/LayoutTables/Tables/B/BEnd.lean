@@ -89,7 +89,7 @@ theorem kX12_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 
 /-- **B's end**, from `kX 12` to `bEnd`: the `Flushes` moved to the frame's 88, `three` freed, the columns' ghosts
 dropped. -/
-theorem bEnd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem kEnd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kX 12) (fun g d => GFacts rt σ0 m0 12 (rBK 13) (blksAt kBl g) g d) g st) :
     Eventually (step1 Host.exe)

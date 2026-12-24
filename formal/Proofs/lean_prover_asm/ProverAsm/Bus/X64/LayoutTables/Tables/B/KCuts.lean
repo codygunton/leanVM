@@ -32,7 +32,7 @@ set_option Elab.async false
 abbrev rBKz (n : Nat) : GRecs := { rBK n with hz := [24] }
 
 /-- The output loop's words: `kWB`, `three`. -/
-abbrev kW : List Write := kWB ++ kWV
+abbrev kWBV : List Write := kWB ++ kWV
 
 /-- `three`'s block being filled: ghost 120, 32 bytes. -/
 abbrev kBl : List (Nat × Nat) := [(120, 32)]
@@ -60,26 +60,26 @@ def kKr (c : Nat) : List (Reg64 × Sym) :=
   if c < 2 then [(.rdx, .lit (123 + c))] else if c = 2 then [] else [(.r8, .lit (123 + c))]
 
 /-- After the first `layout_limb`; the second returns to 1130. -/
-def kL1 (c : Nat) : Cut2 := cutB 1106 (kR c) kW kBl (ret := 1130)
+def kL1 (c : Nat) : Cut2 := cutB 1106 (kR c) kWBV kBl (ret := 1130)
 
 /-- After the second `layout_limb`; `prod` returns to 1135. -/
-def kL2 (c : Nat) : Cut2 := cutB 1130 (kR c) kW kBl (ret := 1135)
+def kL2 (c : Nat) : Cut2 := cutB 1130 (kR c) kWBV kBl (ret := 1135)
 
 /-- After `prod`; the first `placed` returns to 1145. -/
-def kP (c : Nat) : Cut2 := cutB 1135 (kR c) kW kBl (ret := 1145)
+def kP (c : Nat) : Cut2 := cutB 1135 (kR c) kWBV kBl (ret := 1145)
 
 /-- After the first `placed`, its height word (ghost 130); the second returns to 1155. -/
-def kQ1 (c : Nat) : Cut2 := cutB 1145 (kR c) (kW ++ [⟨0, 64, 8, .var 130⟩]) kBl (ret := 1155)
+def kQ1 (c : Nat) : Cut2 := cutB 1145 (kR c) (kWBV ++ [⟨0, 64, 8, .var 130⟩]) kBl (ret := 1155)
 
 /-- After the second `placed`, its height word (ghost 131). -/
-def kQ2 (c : Nat) : Cut2 := cutB 1155 (kR c) (kW ++ [⟨0, 64, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩]) kBl
+def kQ2 (c : Nat) : Cut2 := cutB 1155 (kR c) (kWBV ++ [⟨0, 64, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩]) kBl
 
 /-- The first result moved to the frame's 280, before the cell's branch (directive 1159); `malloc(544)` returns to
 `kMi c`. -/
-def kV (c : Nat) : Cut2 := cutB 1159 (kR c) (kW ++ [⟨0, 288, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩]) kBl (ret := kMi c)
+def kV (c : Nat) : Cut2 := cutB 1159 (kR c) (kWBV ++ [⟨0, 288, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩]) kBl (ret := kMi c)
 
 /-- The words from the first result's move to 280 until the values' cut. -/
-def kWM (c : Nat) : List Write := kW ++ [⟨0, 288, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩] ++ kFl c
+def kWM (c : Nat) : List Write := kWBV ++ [⟨0, 288, 8, .var 130⟩, ⟨0, 1040, 8, .var 131⟩] ++ kFl c
 
 /-- After `malloc(544)`, its result RAX (ghost 132). -/
 def kM (c : Nat) : Cut2 := cutB (kMi c) (kR c ++ [(.rax, .var 132)]) (kWM c) kBl (ret := kMh c)
@@ -90,13 +90,13 @@ def kB (c : Nat) : Cut2 := cutB (kMi c + 2) (kR c ++ [(.rax, .ptr 51 0)]) (kWM c
 /-- The values at the frame's 88, 112 and 136, their height words; the row's call returns to `kDi c`. -/
 def kK (c : Nat) : Cut2 :=
   cutB (kKi c) (kR c ++ kKr c)
-    (kW ++ [⟨0, 96, 8, .var 130⟩, ⟨0, 120, 8, .var 131⟩, ⟨0, 144, 8, .lit 0⟩] ++ kFl c) kBl (ret := kDi c)
+    (kWBV ++ [⟨0, 96, 8, .var 130⟩, ⟨0, 120, 8, .var 131⟩, ⟨0, 144, 8, .lit 0⟩] ++ kFl c) kBl (ret := kDi c)
 
 /-- After the row's call; `drop_glue` returns to `kXi c`. -/
-def kD (c : Nat) : Cut2 := cutB (kDi c) (kR c) kW kBl (ret := kXi c)
+def kD (c : Nat) : Cut2 := cutB (kDi c) (kR c) kWBV kBl (ret := kXi c)
 
 /-- After `drop_glue`. -/
-def kX (c : Nat) : Cut2 := cutB (kXi c) (kR c) kW kBl
+def kX (c : Nat) : Cut2 := cutB (kXi c) (kR c) kWBV kBl
 
 /-- B's end before `free`: the `Flushes` at the frame's 88, `three`'s pointer (the ghost 120) at 48 and its
 capacity at 328; `free` returns to 1276. -/

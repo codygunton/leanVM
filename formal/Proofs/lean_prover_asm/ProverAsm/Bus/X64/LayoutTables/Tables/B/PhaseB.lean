@@ -22,7 +22,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Placed.Rt
 # `tables`' phase B: the output loop, and phase B whole
 
 `outLoop`: the thirteen output cells, from the loop's head `kH 0` to `bEnd` (`out0_step` to `out12_step`, then
-`bEnd_step`); KECCAK's `Flushes` `flushesKeccakRs` at the frame's 88. It is `Assembly`'s `PhaseBRest` for each
+`kEnd_step`); KECCAK's `Flushes` `flushesKeccakRs` at the frame's 88. It is `Assembly`'s `PhaseBRest` for each
 `σ0`, `m0`. `phaseB` chains `phaseB1`, `bBC_step`, `msgLoop`, `slotLoop` and `outLoop`, from `bA` to `bEnd`. Both
 build the contract of `placed` from its code placed (`keccakPlaced_spec_rt`), with the code of its callees placed
 and the runtime's contracts.
@@ -116,7 +116,7 @@ theorem outLoop (hp : Placed code k) {Sl Sp Sr Sm Sn Sd kq ks kfa kdn ke kcm : N
     fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
-  exact bEnd_step hp hfree hSr hpre hA
+  exact kEnd_step hp hfree hSr hpre hA
 
 /-- **Phase B**, from `bA` (phase A done) to `bEnd` or a stop entry: `phaseB1`, `bBC_step`, `msgLoop`, `slotLoop`
 and `outLoop`, with `placed`'s contract built as in `outLoop`. -/
