@@ -32,7 +32,6 @@ namespace ProverAsm.Bus.X64.Table
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement
-open ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.TableSumcheckProve
 
 set_option Elab.async false

@@ -132,9 +132,11 @@ def f : Cut2 where
   dirty := [(0, 0, 48)]
 
 /-- A cut from `f` on: the frame, the `TableInput`s, the GOT slots, the local area and the return slot
-(`f`'s), the constants (`constRs`, regions 11 to 21), then the regions `rs` (from 22). -/
+(`f`'s), the constants (`constRs`, regions 11 to 21), then the regions `rs` (from 22); `ret` the
+directive after the call that walks from it reach, `dirty` its dirty ranges besides the frame's. -/
 def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 where
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := []) : Cut2 where
   i := i
   rs := baseRs ++ constRs ++ rs
   regs := (.rsp, .ptr 9 0) :: (.rbp, .ptr 0 40) :: regs
@@ -144,7 +146,21 @@ def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   bounds := alignB ++ constAl 11
   ro := roRs ++ constRo 11 ++ ro
   born := [9, 10] ++ born
-  dirty := [(0, 0, 48)]
+  ret := ret
+  dirty := (0, 0, 48) :: dirty
+
+/-- `IN_TASK`'s address: ghost 35. -/
+abbrev taskG : Nat := 35
+
+/-- **A cut from the rounds' loop on** (`E`'s `__tls_get_addr` of `IN_TASK`, directive 1280, on):
+`cut2` with `IN_TASK`'s byte the shared region 22 (ghost 35, one byte, writable: a dispatch sets it
+and clears it), its address the word at `88(%rsp)`, the byte `task` (`0` outside a dispatch). A
+cut's own regions follow, from 23. -/
+def cut3 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0)
+    (ret : Nat := 0) (dirty : List (Nat × Nat × Nat) := []) : Cut2 :=
+  cut2 i regs (⟨9, 88, 8, .ptr 22 0⟩ :: ⟨22, 0, 1, task⟩ :: words) ((taskG, 1) :: rs) al ro born ret
+    (dirty ++ [(22, 0, 1)])
 
 /-- The cuts' directives. -/
 def cuts : List Nat := [10]

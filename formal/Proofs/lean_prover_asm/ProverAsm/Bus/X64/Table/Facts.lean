@@ -66,12 +66,13 @@ theorem bytes_mapped {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesA
 theorem TableInputAt.mapped {d : DataMem} {p : BitVec 64} {b : TableInputBufs} {t : TableInputData}
     (h : TableInputAt d p b t) : Mapped d p 96 := by
   obtain ⟨⟨h0, -⟩, ⟨h1, -⟩, h2, ⟨h3, h4, -⟩, h5⟩ := h
-  have h2' : Mapped d (off (off p 24) 24) 24 := by
+  have hlen : t.constant.toBytes.length = 24 := by
+    simp [LeanVM.Parameters.E.toBytes, LeanVM.Parameters.K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+  have h2' : Mapped d (off p 48) 24 := by
     have := bytes_mapped h2
-    rwa [E.length_toBytes, Products.off_off] at this
+    rwa [hlen] at this
   exact Mapped.append (Mapped.append (Mapped.append (Mapped.append (Mapped.append (VecAt.mapped h0)
-    (VecAt.mapped h1)) (n' := 24) (by rwa [Products.off_off] at h2'))
-    (n' := 8) (by rw [show 24 + 24 + 24 = 72 from rfl]; exact UsizeAt.mapped h3))
+    (VecAt.mapped h1)) (n' := 24) h2') (n' := 8) (UsizeAt.mapped h3))
     (n' := 8) (UsizeAt.mapped h4)) (n' := 8) (UsizeAt.mapped h5)
 
 /-! ## The entry state -/
@@ -124,7 +125,6 @@ theorem pre_poolNW (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
 omit [Host] in
 theorem gots_sublist : gots.Sublist runtimeSyms := by decide +kernel
 
-omit [Host] in
 theorem inputsR_mem : inputsR m0 ∈ preRs sc a m0 := by
   simp [preRs, TableArgs.regions, TableArgs.written]
 
@@ -210,7 +210,7 @@ omit [Host] in
 theorem consts_length : consts.length = 11 := by decide +kernel
 
 omit [Host] in
-theorem ownConsts_sub : ∀ t ∈ ownConsts, t ∈ tableRodata := fun t ht =>
+theorem ownConsts_sub : ∀ t ∈ ownConsts, t ∈ tableRodata := fun _ ht =>
   List.mem_append_left _ (List.mem_of_mem_take ht)
 
 /-- A static the dispatches read (`DispatchReads`' bytes, `n` of them from `a`, not wrapping, data
@@ -364,6 +364,8 @@ theorem constW_ok {env : Env} {r0 : Nat}
       simp only [List.mem_singleton] at hw
       subst hw
       have hb' : b < ownConsts[j].2.length % 8 := hbn
+      show env.mem0.get? (env.base (r0 + j) + BitVec.ofNat 64 (8 * (ownConsts[j].2.length / 8) + b)) =
+        some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (wordAt8 ownConsts[j].2 (8 * (ownConsts[j].2.length / 8)))) b)
       exact key _ (by omega) (by omega) (by omega)
 
 /-- A range of the stack below the frame: data memory, apart from the frame, the `TableInput`s and the
