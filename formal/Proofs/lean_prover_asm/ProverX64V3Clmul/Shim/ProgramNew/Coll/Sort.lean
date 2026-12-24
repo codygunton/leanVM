@@ -609,7 +609,8 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
     have hPc : DriftsortBcPre rt Sd σ1 (es.map entBytes) st1.data := by
       refine ⟨rtPre_call hr.2 hSd hrtA hk0 hrsp, hdf1, ?_, by rw [List.length_map]; omega,
         by rw [List.length_map]; exact hL, fun e he' => ?_, by rw [hrdi]; exact hbytes,
-        fun q hq => ?_, by rw [hrdi, List.length_map]; exact hrtA.2.1.2.2.1 _ hxl⟩
+        fun q hq => ?_, by rw [hrdi, List.length_map]; exact hrtA.2.1.2.2.1 _ hxl,
+        by rw [hrdi, List.length_map]; exact (hrtA.2.1.1.2.2 _ hxl).2.2.2.2.2⟩
       · rw [hrsi, List.length_map, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       · obtain ⟨v, -, rfl⟩ := List.mem_map.mp he'; exact entBytes_length v
       · rw [List.mem_singleton] at hq
