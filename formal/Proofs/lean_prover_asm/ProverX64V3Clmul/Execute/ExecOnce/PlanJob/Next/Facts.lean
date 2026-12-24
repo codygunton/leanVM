@@ -111,6 +111,7 @@ structure PhA (c : NC) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   same : ∀ x, ¬ InRange c.base (frameSize + 8) x → ¬ InRange c.it 72 x → ¬ Low c x →
     d.dmem.get? x = c.m0.dmem.get? x
   rt : RtNow c.call c.σ c.h.blocks d
+  hole : HoleKept c.m0 d
 
 /-! ## The iterator -/
 
@@ -245,6 +246,7 @@ structure InsS (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) (
   vec : VecP c d hn vn
   tbl : TblP c d ctrl t (nameMap c.names)
   rt : RtNow c.call σ' (hn.block 24 ++ HashTable.block 24 ctrl t.mask) d
+  hole : HoleKept c.m0 d
 
 /-- **Before the push**: the names the entry's, the table with room for one more. -/
 def PreP (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) : Prop :=

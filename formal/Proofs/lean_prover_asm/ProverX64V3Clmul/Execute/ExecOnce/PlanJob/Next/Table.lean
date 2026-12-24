@@ -51,6 +51,7 @@ structure FoundS (c : NC) (g : Nat → BitVec 64) (d : MachineData) (σ' : RtSta
   vec : VecP c d hn vn
   tbl : TblP c d ctrl t (nameMap vn)
   rt : RtNow c.call σ' (hn.block 24 ++ HashTable.block 24 ctrl t.mask) d
+  hole : HoleKept c.m0 d
 
 /-- **The slot's byte stored**: memory the state's but for it, the key's `h2`; ghost 54 its old
 byte. -/
@@ -116,8 +117,9 @@ def fact (c : NC) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 22 => fun g d ↦ ∃ s, PushedP c g d s (StoreG g s)
   | _ => MirrorP c
 
-/-- Every cut's heap part: none (the windows into the state's blocks are outer memory). -/
-def heap (_ : Nat) (_ : Nat → BitVec 64) (_ : BitVec 64) : Prop := False
+/-- Every cut's heap part: the bytes an allocator may hand out or the state's old blocks
+(`Kit.Heapish`), so that the writes to the blocks' windows need no dirty range. -/
+def heap (c : NC) (_ : Nat) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop := Kit.Heapish c.call a
 
 /-- A hint's weight. -/
 abbrev W : Nat := 2 ^ 110
@@ -173,7 +175,7 @@ variable [Host]
 /-- From cut `j` at `st`: the return, an allocation failure, or a cut of lower measure. -/
 def Goal (k : Nat) (c : NC) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
-    At2 k c.m0 frameSize (Kit.Out c.call) (heap j') (node j') (fact c j') g' st' ∧
+    At2 k c.m0 frameSize (Kit.Out c.call) (heap c j') (node j') (fact c j') g' st' ∧
       μ c j' g' st'.data < μ c j g st.data) st
 
 end
