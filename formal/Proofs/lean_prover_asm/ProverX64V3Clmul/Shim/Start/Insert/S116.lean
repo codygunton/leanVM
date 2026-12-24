@@ -125,11 +125,16 @@ theorem Pos.slot_le {i : Nat} (h : c.t.slotFrom (c.M + 1) (c.t.probeAt c.hs 0) 0
   obtain ⟨n, -, -, j, -, rfl, -⟩ := slotFrom_spec c.t c.hs _ 0 _ h
   exact Nat.and_le_right
 
+/-- The table's buckets are fewer than `2 ^ 58`. -/
+theorem Facts.M_lt58 (he : Facts c) : c.M + 1 < 2 ^ 58 := by
+  obtain ⟨-, -, h⟩ := he.geo
+  simp only [Ctx.blkN] at h
+  omega
+
 /-- The stride's next value. -/
 theorem eval_r9n {env : Env} {n : Nat} (he : Facts c) (h23 : (env.vars 23).toNat = 16 * n)
     (hn : n + 1 ≤ c.M) : (r9n.eval env).toNat = 16 * (n + 1) := by
-  have hM := he.M_lt
-  have h23l := (env.vars 23).isLt
+  have hM := he.M_lt58
   show (BinOp.apply .add .W64 (BitVec.ofNat 64 16) (env.vars 23)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, h23]
@@ -139,9 +144,8 @@ theorem eval_r9n {env : Env} {n : Nat} (he : Facts c) (h23 : (env.vars 23).toNat
 theorem eval_r8n {env : Env} {n : Nat} (he : Facts c) (h23 : (env.vars 23).toNat = 16 * n)
     (h22 : (env.vars 22).toNat = c.t.probeAt c.hs n) (hn : n + 1 ≤ c.M) :
     (r8n.eval env).toNat &&& c.M = c.t.probeAt c.hs (n + 1) := by
-  have hM := he.M_lt
+  have hM := he.M_lt58
   have hp := probeAt_le c.t c.hs n
-  have h23l := (env.vars 23).isLt
   show (BinOp.apply .add .W64 (BitVec.ofNat 64 16)
     (BinOp.apply .add .W64 (env.vars 23) (env.vars 22))).toNat &&& c.M = _
   simp only [BinOp.apply, low_W64, ext_W64]

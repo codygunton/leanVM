@@ -25,12 +25,6 @@ variable [Host] {k : Nat} {c : Ctx}
 
 /-! ## Numbers -/
 
-/-- The table's buckets are fewer than `2 ^ 58`. -/
-theorem Facts.M_lt58 (he : Facts c) : c.M + 1 < 2 ^ 58 := by
-  obtain ⟨-, -, h⟩ := he.geo
-  simp only [Ctx.blkN] at h
-  omega
-
 /-- `h2` of the hash, as the code truncates its top 7 bits to a byte. -/
 theorem byte_h2' {env : Env} (h26 : env.vars 26 = BitVec.ofNat 64 (c.hs / 2 ^ 57)) :
     byteOf ((Sym.un .trunc .W8 (v 26)).eval env) 0 = h2 c.hs := by
