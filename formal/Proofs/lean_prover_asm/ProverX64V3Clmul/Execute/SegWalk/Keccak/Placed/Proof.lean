@@ -2,6 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Run
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Frees.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Put.Run
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64): the placed write (`PlacedSpec`)
@@ -12,7 +15,9 @@ From 6768 (`BaseDone`, `place = some cc`) in the code's order (`Iface.lean`'s ta
 (`Frees.frees_run`) to the row (8143, `RowPre`). The model is `placed_run`: `OutOfMemory` past
 `MAX_CELLS`, else the prior words' reads (`getRun`) and the put (`putRun`) of `place_value`'s.
 
-`placed_of`: `PlacedSpec` from the two middle pieces' obligations.
+`placed_of`: `PlacedSpec` from the two middle pieces' obligations; `placed_spec`: with them
+discharged (`Prior.prior_spec`, `Put.put_spec`), from the code's placement and the callees'
+contracts alone.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed
@@ -61,6 +66,13 @@ theorem placed_of (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr
     exact .done _ (.inr (.inl ⟨_, hrun, hE⟩))
   · exact .done _ (.inr (.inr hS))
 
+/-- **The placed write** (`PlacedSpec`, 6768 to 8143, or its error exit 10562). -/
+theorem placed_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
+    {ks : Array KeccakState} (Cl : SegKeccakCallees c.rt c.S) : PlacedSpec k c la hk ks :=
+  placed_of hp Cl (Prior.prior_spec hp Cl.row.over Cl.event Cl.placeValue) (Put.put_spec hp Cl)
+
 end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.placed_spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed
