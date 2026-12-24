@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.LibcWitness.Alloc
 public import ProverAsm.Runtime.LibcWitness.PoolBlocks
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.RandomStatics
 
 /-!
 # The thread pool's setup and dispatch meet their contracts
@@ -130,12 +131,20 @@ section
 variable [Host] {k S : Nat}
 
 /-- **`TOPOLOGY`'s setup meets its contract**, for the witness's runtime, with `TOPOLOGY` at
-`topoW`. -/
-theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
-    TopologyInitSpec wrt S := by
-  rintro σ m ⟨hpre, hmap, -, hstk, hga, -⟩
+`topoW`: it writes `TOPOLOGY` alone (the first of `TopoWrites`' regions), so `hashmap_random_keys`' statics,
+apart from it, survive, and the direction flag stays clear (`DfKept`). -/
+theorem topologyInit_spec (hp : Placed libc k) (hdf : DfKept) (htopo : addrOf topologyLabel = topoW)
+    {tb : BitVec 64} : TopologyInitSpec wrt S tb := by
+  intro σ m hm
+  obtain ⟨hpre, hmap, -, hstk, hga, hdf0, -, -, -⟩ := hm
   rw [htopo] at hmap hstk hga
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
+  suffices hrun : Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
+      rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' T, RtPost wrt S σ σ' (TopoWrites tb m) m st.data ∧
+        NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ HoleKept m st.data ∧
+        (RandomStatics m.dmem → RandomStatics st.data.dmem)) ⟨m, Host.addrOf (k + off 20)⟩ by
+    exact Eventually.mono (hrun.dfKept hdf) fun _ ⟨⟨h1, h2, σ', T, a, b, c, d, e, f⟩, hd⟩ ↦
+      .inl ⟨h1, h2, σ', T, a, b, c, d, e, hd.trans hdf0, f⟩
   obtain ⟨h, hi⟩ := hpre.2.1
   let env := Env.ofMachine m [(topoW, 24)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, by unfold NoWrap; decide⟩, trivial⟩
@@ -164,11 +173,17 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
   have hk1 : Kept m.dmem st1.data.dmem := hm1.kept hwf
   have hslot : ∀ i < 8, st1.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi' =>
-    hout _ fun hr => hstk _ hr (slot_scratchRet hpre.1 hi')
+    hout _ fun hr => (hstk _ hr).1 (slot_scratchRet hpre.1 hi')
   refine Eventually.mono (ret1 hp (i := 21) rfl (by simp [topor]) e_topor rfl rfl rfl (by decide)
     hpc1 (stackOk_zero hpre.1) (Match.reg_eq hm hm1 rfl rfl) hslot)
     fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_,
-      fun p _ hu => by rw [h3, hout p (not_inRange_of_unm hmap hu)]; exact hu⟩
+      fun p _ hu => by rw [h3, hout p (not_inRange_of_unm hmap hu)]; exact hu,
+      fun hr => RandomStatics.of_agree hr fun r hr' i hi => by
+        rw [h3]
+        refine hout _ fun hin => (hstk _ hin).2 r (List.mem_append_left _ (List.mem_append_left _ hr')) ?_
+        show (r.1 + BitVec.ofNat 64 i - r.1).toNat < r.2
+        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi⟩
   · refine ⟨(Match.saved hm hm1 hwf rfl (by decide)).trans h5,
       ⟨h, hi.ofKept (fun _ _ h => h) rfl fun p hp' => by
         rw [h3, hout p (not_inRange_heap (by decide) hp')]⟩,
@@ -176,7 +191,7 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
       fun _ h => .inl h, GotSlots.frame hpre.2.2.2.2.1 fun l hl i hi' => by
         rw [h3]; exact hout _ (hga l hl i hi')⟩
     rw [h3]
-    exact hout p fun hr => hp' (.inr (.inr (.inl (by rw [htopo]; exact hr))))
+    exact hout p fun hr => hp' (.inr (.inr (.inl (.inl (by rw [htopo]; exact hr)))))
   · unfold TopologyAt
     rw [htopo]
     refine ⟨1, 0, ?_, ?_, ?_, rfl, Nat.le_refl _, by decide⟩ <;> rw [h3]

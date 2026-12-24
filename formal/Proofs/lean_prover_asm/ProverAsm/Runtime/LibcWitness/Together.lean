@@ -47,7 +47,7 @@ theorem contracts_hold (S : Nat) (cell : BitVec 64) (off : Nat) :
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
     tlsAccesses_of_call (tlsGetAddr_spec hp host_dfKept wrt) (tlsGetAddr_plt hp), log10_spec hp,
     cxaThreadAtexit_spec hp host_dfKept,
-    topologyInit_spec hp host_topo, poolInit_spec hp host_topo host_pool host_panic,
+    topologyInit_spec hp host_dfKept host_topo, poolInit_spec hp host_topo host_pool host_panic,
     drain_spec hp host_dfKept, onceCall_spec hp host_dfKept,
     hashmapRandomKeys_spec hp host_dfKept⟩
 

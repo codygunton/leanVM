@@ -104,7 +104,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
         h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ =>
           ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
-  obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
+  obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0, -⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
   have hstk0 := stackOk_zero hstk
@@ -205,10 +205,13 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     show (env0.load 1 16 8).toNat = _
     rw [hlt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt htl]
   have hpc1 := pc_cond (P := job.tasks ≤ c) hpc1 (by
-    simp [SBool.eval, Sym.eval, CmpOp.apply, BitVec.ult, hlc, hlt, Nat.mod_eq_of_lt hcl,
-      Nat.mod_eq_of_lt htl]
+    simp [SBool.eval, Sym.eval, CmpOp.apply, BitVec.ult, hlc, hlt]
     rw [Bool.eq_iff_iff]
-    simp)
+    simp
+    -- `simp` leaves `c % 2 ^ 64 < tasks % 2 ^ 64 ↔ c < tasks`, the literal written out
+    have hcl' : c < 18446744073709551616 := hcl
+    have htl' : job.tasks < 18446744073709551616 := htl
+    constructor <;> intro h <;> omega)
   by_cases hge : job.tasks ≤ c
   · rw [ite_eq_left hge, lbl hp (i := 55) rfl] at hpc1
     exact .done _ (.inl ⟨hpc1, hd1, hsp1, hs1, hge⟩)
@@ -313,11 +316,11 @@ them and its scratch lines (`NewLiveIn`). -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
   ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
-      ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, hF⟩ =>
+      ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob id hpre hinv hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
    fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
-      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
+      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, _, hF⟩ =>
     Eventually.mono (drain_run (Keep := False) hp hdf hU.refl hJob False.elim hpre hinv
         hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left fun h' =>
