@@ -73,7 +73,7 @@ end
 
 /-! ## Its value -/
 
-section
+@[expose] public section
 variable [Kraken.Labels] (env : Env)
 
 /-- The value of four words. -/

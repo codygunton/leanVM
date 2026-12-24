@@ -35,6 +35,24 @@ theorem cutOk_entry : CutOk entry := by
   refine ⟨rfl, rfl, ?_, rfl⟩
   simp [entry, Cut2.entry]
 
+theorem cutOk95 : CutOk c95 := by
+  refine ⟨rfl, rfl, by simp [c95], rfl⟩
+theorem cutOk102 : CutOk c102 := by
+  refine ⟨rfl, rfl, by simp [c102], rfl⟩
+theorem cutOk116 : CutOk c116 := by
+  refine ⟨rfl, rfl, by simp [c116], rfl⟩
+theorem cutOk149 : CutOk c149 := by
+  refine ⟨rfl, rfl, by simp [c149], rfl⟩
+theorem cutOk198 : CutOk c198 := by
+  refine ⟨rfl, rfl, by simp [c198], rfl⟩
+theorem cutOk202 : CutOk c202 := by
+  refine ⟨rfl, rfl, by simp [c202, c149], rfl⟩
+theorem cutOk153 : CutOk c153 := by
+  refine ⟨rfl, rfl, by simp [c153], rfl⟩
+theorem cutOk163 : CutOk c163 := by
+  refine ⟨rfl, rfl, by simp [c163], rfl⟩
+
+
 /-- Region `r < 5` of a cut is `baseRegs`'s. -/
 theorem base_regions {A : Cut2} (hc : CutOk A) {g : Nat → BitVec 64}
     (hf : Fixed c.m0 frameSize g) (h18 : g 18 = poolA) {r : Nat} (hr : r < 5) :
