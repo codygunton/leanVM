@@ -27,7 +27,8 @@ open ProverAsm.Statement (SpecOrAlloc)
 @[expose] public section
 
 /-- **The trampoline's contract, stopping only on an allocation failure**: `JobSpec` with
-`SpecOrAlloc` for `SpecOrStop`. -/
+`SpecOrAlloc` for `SpecOrStop`. TEMPORARY: replaced by decision 14(c)'s restatement of DrainSpec; delete then. No proof unfolds it
+except to apply it. -/
 def JobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
@@ -37,7 +38,8 @@ def JobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (of
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
 
-/-- `JobSpecIn` with `SpecOrAlloc` for `SpecOrStop`. -/
+/-- `JobSpecIn` with `SpecOrAlloc` for `SpecOrStop`. TEMPORARY: replaced by decision 14(c)'s restatement of DrainSpec; delete then. No proof unfolds it
+except to apply it. -/
 def JobSpecInAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
@@ -58,7 +60,9 @@ theorem JobSpecAlloc.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 
     JobSpecInAlloc rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
   fun c hc σ lines m hm ↦ h c hc σ lines m hm.1
 
-/-- `DrainSpecRaceFree`, its job's contract and its own stopping only on an allocation failure. -/
+/-- `DrainSpecRaceFree`, its job's contract and its own stopping only on an allocation failure.
+TEMPORARY: replaced by decision 14(c)'s restatement of DrainSpec; delete then. No proof unfolds it
+except to apply it. -/
 def DrainSpecRaceFreeAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -81,7 +85,9 @@ def DrainSpecRaceFreeAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (o
         (DrainPost S T job c eff Same Free rt σ tbs off lines H
           (KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H))
 
-/-- `DrainSpecLinearizable`, its job's contract and its own stopping only on an allocation failure. -/
+/-- `DrainSpecLinearizable`, its job's contract and its own stopping only on an allocation failure.
+TEMPORARY: replaced by decision 14(c)'s restatement of DrainSpec; delete then. No proof unfolds it
+except to apply it. -/
 def DrainSpecLinearizableAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -108,7 +114,9 @@ def DrainSpecLinearizableAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64
 
 /-- **`drain` and its claims stop only on an allocation failure** (decision 14(c)): `DrainSpec`'s
 two kinds of job, each `SpecOrStop` a `SpecOrAlloc`. A named hypothesis of the dispatching proofs
-until decision 14(c) restates the pool's contracts. -/
+until decision 14(c) restates the pool's contracts.
+TEMPORARY: replaced by decision 14(c)'s restatement of DrainSpec; delete then. No proof unfolds it
+except to apply it. -/
 def DrainStopsAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   DrainSpecRaceFreeAlloc rt S cell off ∧ DrainSpecLinearizableAlloc rt S cell off
 
