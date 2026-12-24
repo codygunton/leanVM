@@ -98,7 +98,7 @@ theorem leaf748 (t : Fin 3)
   obtain ⟨⟨⟨⟨⟨h1045, h1052⟩, h8704⟩, h8712⟩, -⟩, -⟩ := h
   obtain ⟨σ, hB, hxp⟩ := hA.p.2.rt
   have h69 : g 69 = pool := hxp.2
-  obtain ⟨L, ⟨htop, hpa, -, -⟩, -⟩ := hB.pool.1
+  obtain ⟨L, ⟨htop, ⟨hpa, -⟩, -⟩, -⟩ := hB.pool.1
   have hAs : Std (c748 t.val) := cB_std
   rcases hs with e | e | e | e
   · rw [e] at h1045
@@ -146,7 +146,7 @@ theorem leaf790 (t : Fin 3) {Y : RtState → (Nat → BitVec 64) → MachineData
   obtain ⟨⟨⟨⟨h1062, hpan⟩, h8722⟩, h8911⟩, -⟩ := h
   obtain ⟨σ, hB, hy⟩ := hA.p.2.rt
   have h69 : g 69 = pool := (hYp _ _ _ hy).2
-  obtain ⟨d0, ⟨-, hpa, -⟩, -, hag, hst, -⟩ := hB.pool.1
+  obtain ⟨d0, ⟨-, ⟨hpa, -⟩, -⟩, -, hag, hst, -⟩ := hB.pool.1
   have hAs : Std (c790 t.val) := cB_std
   /- a word of the `Pool` off `PubOff`: as when the pool was ready -/
   have hw : ∀ {o n v : Nat}, 540 ≤ o ∧ o + n ≤ poolBytes →

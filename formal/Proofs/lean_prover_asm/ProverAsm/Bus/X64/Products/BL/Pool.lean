@@ -33,17 +33,17 @@ workers' array** (`d` the entry's memory; `PoolPre.parker`). `ProductsPre` does 
 lemmas take both as named hypotheses `hpw` and `hpk`, until `PoolReady` states the array and the
 threads' blocks live. -/
 def ParkerApart [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
-  ∀ i < T, WordAt d (ProverX64V3Clmul.Runtime.onceAddr wp i) 4 0 →
-    NoWrap (ProverX64V3Clmul.Runtime.parkerOf d wp i) 4 ∧
-    ∀ j < 4, ¬InRange p poolBytes (ProverX64V3Clmul.Runtime.parkerOf d wp i + BitVec.ofNat 64 j) ∧
-      ¬InRange wp (workerBytes * T) (ProverX64V3Clmul.Runtime.parkerOf d wp i + BitVec.ofNat 64 j)
+  ∀ i < T, WordAt d (ProverAsm.Runtime.onceAddr wp i) 4 0 →
+    NoWrap (ProverAsm.Runtime.parkerOf d wp i) 4 ∧
+    ∀ j < 4, ¬InRange p poolBytes (ProverAsm.Runtime.parkerOf d wp i + BitVec.ofNat 64 j) ∧
+      ¬InRange wp (workerBytes * T) (ProverAsm.Runtime.parkerOf d wp i + BitVec.ofNat 64 j)
 
 /-- **A started worker's parker word** at the entry is neither a `Pool` byte nor the array's (`hpk`). -/
 theorem ParkerApart.parker [Kraken.Labels] {p wp : BitVec 64} {T : Nat} {d : DataMem} (hpk : ParkerApart p wp T d)
     (hpa : PoolAt p wp T d) {x : BitVec 64} (h : ParkerW T d x) : ¬InRange p poolBytes x ∧ ¬InRange wp (workerBytes * T) x := by
   obtain ⟨i, hi, hw, hx⟩ := h
   rw [workersOf_eq hpa] at hw hx
-  obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
   exact (hpk i hi hw).2 j hj
 
 /-- `BL`'s GOT slots are the runtime's. -/
@@ -64,6 +64,15 @@ theorem baseRs_pos : ∀ p ∈ baseRs ++ constRs, 0 < p.2 := by
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+/-- **`hpk` from the precondition**: `PoolReady`'s `PoolPre.parker`. -/
+theorem pre_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ParkerApart pool wp T m0.dmem :=
+  hpre.2.2.2.1.2.1.parker
+
+/-- **`hpw` from the precondition**: `PoolReady`'s `PoolPre.workers`. -/
+theorem pre_workers (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    Apart pool poolBytes wp (workerBytes * T) :=
+  hpre.2.2.2.1.2.1.workers
 
 /-- **A byte of the `Pool` or of the workers' array** (`PoolReady`'s bytes that are the pool's
 memory, `PoolMem`'s first two parts). -/
@@ -105,9 +114,9 @@ theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x
         (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
     exact (hsa.2.2.2 x hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
     exact (hsa.2.2.2 _ hd).2.2.1 l (gots_runtime l hl) i hi (by unfold InRange; simp)
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
     exact const_not_poolMem hpre hc hi hx
 
 /-- **A base region's byte is not the pool's nor the array's** (`base_not_poolMem`). -/
@@ -248,7 +257,7 @@ theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     show env.load 22 0 8 = pool
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h22, BitVec.add_zero]
     show BitVec.ofNat 64 (wordOf st.data.dmem (addrOf poolLabel) 8) = pool
-    rw [hpr.2.1.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [hpr.2.1.pool.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   /- the leaf writes `IN_TASK`'s byte -/
   have hR : ∀ x, InLim env [(24, 0, 1)] x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x := by
     intro x hx
@@ -270,7 +279,7 @@ theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_)
     (pool_fresh hpre hS hpk hAs hBs hA (fun j hj => gOf_base hkeys hj) (R.cut3_task _) (by rw [hout taskG (by decide)]; exact hpb.task) rfl
       (by rw [R.regions_some (rfl : (c748 t.val).rs[25]? = some (69, 640)), h69]; rfl)
-      (by simp [c748, dispC, cB, cut3, cut2]) fun i hi => hk _ (hpr.2.1.2.2.1 i hi))
+      (by simp [c748, dispC, cB, cut3, cut2]) fun i hi => hk _ (hpr.2.1.pool.2.2.1 i hi))
     (fun q hq => ?_) (fun q hq => ?_)
     (hpb.frameT hpre hb' hg hso hk hR fun σ' hB' hxd' =>
       ⟨⟨hxd'.xn.frameT hpre hB' (fun j hj => hout j (by

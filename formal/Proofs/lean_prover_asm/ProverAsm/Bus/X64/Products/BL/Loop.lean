@@ -233,7 +233,12 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     exact ⟨R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (hhdr i hi).1,
       rtMemT_not_stack hpre ((hnew44.2.2 _ (hhdr i hi).1).1.imp_right taken_freed)⟩
   /- the header's pointer and length, loaded by the edge -/
-  obtain ⟨lc, ⟨cap, q, -, h8, h16, hle, -, hblk⟩, -⟩ := hj _ hlvD
+  obtain ⟨lc, ⟨cap, q, -, h8, h16, hle, -, hblk⟩, hsl⟩ := hj _ hlvD
+  have hlc0 : 0 < lc.length := by
+    split at hsl
+    · exact hsl.1
+    · rename_i hn
+      exact absurd ⟨le_rfl, hxl0.even⟩ hn
   have hq : env.load o0 8 8 = q := by
     rw [load_usize e59 (by rw [hb59]; exact h8), BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hn : env.load o0 16 8 = BitVec.ofNat 64 lc.length := load_usize e59 (by rw [hb59]; exact h16)
@@ -271,7 +276,11 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr)
       rw [hb59]
       exact hfoot i hi)
-  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ) ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hB.rt, hm.df.trans hb.df⟩
+  have hcap0 : 0 < capN := by
+    rw [hcapN]
+    split <;> omega
+  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ)
+    ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hB.rt, by rw [hrdi']; omega, hm.df.trans hb.df⟩
     (σ := σ641) (res := [(.rax, 60)]) (resM := []) (p := 25) (lim := [(9, 0, 8), (8, 40, 1448)]) (clim := [])
     hok (by decide) (by decide) (fun q hq => ?_) (Rc := fun x => RtFoot σ Sr st1.data x ∨ False) fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_
   · simp only [show (c641 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
@@ -347,7 +356,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     by rw [hg' taskG (by decide) (by decide) (by decide) (by decide)]; exact hpb.task, σ',
     RtB.rtCall hpre hSr hb.loc hr hk0 hB hpost hkl hrt2
       (PoolNowA.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
-        (fun _ _ _ _ _ => trivial) fun _ h => h.elim) (fun j hj => hg' j ?_ ?_ ?_ ?_),
+        (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) fun _ _ _ => trivial) (fun j hj => hg' j ?_ ?_ ?_ ?_),
     ⟨⟨by rw [e44, e58]; exact hxl1.rtCall hpre hSr hb.loc hr hla hpost hkl, by rw [e58]; exact hxl0.even,
       by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le, hsep2⟩,
       ⟨by rw [ehdr, e61]; exact hword (by decide) h8, by rw [ehdr, e62, hlenN]; exact hword (by decide) h16,
@@ -380,7 +389,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         have hb1 := OldBlk.frame hso2 hlay2 hbl2 ((OldBlk.congr hgo).mp hob)
         have hpos : 0 < b.2 := by unfold InRange at hin; omega
         have hlvb := OldBlk.live hB hxl1 hb1 hpos
-        obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+        obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact hla.1 _ hlvb j hj (e ▸ h)
         · have := (hla.2.2 _ hlvb).1 j hj
@@ -395,7 +404,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         have hx : InRange q (24 * cap) (reg st2.data .rax + BitVec.ofNat 64 i) := by
           unfold InRange at hin ⊢
           omega
-        obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+        obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hx
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact hla.1 _ hlq j hj (e ▸ h)
         · have := (hla.2.2 _ hlq).1 j hj

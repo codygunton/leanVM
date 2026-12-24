@@ -72,11 +72,6 @@ structure RtBP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Ma
     ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (111 + 3 * t'.val)) (g (112 + 3 * t'.val)) (g (113 + 3 * t'.val))
       ls ∧ LayersOf a.D (a.P t') ls
 
-/-- **The workers' array as at the entry**: nothing writes it, so a worker's `Once` word and thread
-read off it now are the entry's, and its parker word the entry's (`ParkerW`, outer memory). -/
-def ArrKept (m0 : MachineData) (wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
-  ∀ q, InRange wp (workerBytes * T) q → d.get? q = m0.dmem.get? q
-
 /-- **The pool ready now** (`PoolNow`), the workers' array as at the entry (`ArrKept`). -/
 abbrev PoolNowA [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (σ : RtState) (d : DataMem) : Prop :=
@@ -134,10 +129,11 @@ theorem PoolNowA.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr
     (hkl : ∀ b ∈ σ.live, F b → b ∈ σ'.live)
     (hFl : ∀ lines, PoolReady σ T pool wp cell { sc with lines := lines } d1.dmem → ∀ i < T,
       0 < (lines i).2 → F (lineBlock (lines i)))
-    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
+    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x)
+    (hFp : ∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ PoolMem pool wp T m0.dmem q) → F b) :
     PoolNowA σ0 m0 T pool wp cell sc a σ' d2.dmem := by
   obtain ⟨lines, hpr, -⟩ := h.1
-  refine ⟨PoolNow.rtCall hpre hSr hl hd hrt h.1 hpost hkl hFl hGp, ArrKept.keep (pool := pool) (cell := cell) (sc := sc) h.2 hpost.2.2.2.1 fun q hx hf => ?_⟩
+  refine ⟨PoolNow.rtCall hpre hSr hl hd hrt h.1 hpost hkl hFl hGp hFp, ArrKept.keep (pool := pool) (cell := cell) (sc := sc) h.2 hpost.2.2.2.1 fun q hx hf => ?_⟩
   rcases hx with hx | hx | hx | hx
   · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inl hx)
   · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hx))
@@ -190,7 +186,7 @@ theorem own_taken {σ : RtState} {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.l
   · exact .inl h
   rcases List.mem_append.mp hr with hr | hr
   · exact .inr ⟨r, hr, hxr⟩
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxr
     exact absurd ho (hrt.2.1.1.1 r (PHdr.live hh hps r hr) i hi)
 
 omit [Host] in
@@ -338,7 +334,7 @@ omit [Host] in
 theorem apart_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat} (hb : b ∈ σ.live)
     (hc : c ∈ σ.live) (hne : b ≠ c) {x : BitVec 64} (h1 : InRange b.1 b.2 x) (h2 : InRange c.1 c.2 x) : False :=
   haveI : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   not_both (hla.2.2 b hb).2.1 (hla.2.2 c hc).2.1 (hla.2.1.forall hb hc hne) h1 h2
 
 /-- **The `Leaves`' 288 bytes** are in no block the call may free. -/
@@ -364,7 +360,7 @@ theorem RtRd.heapy {t : Nat} {Pl : RtState → DataMem → Prop} {σ : RtState} 
     {d : MachineData} (hB : RtBP rt S σ0 m0 T sc a t Pl σ g d) {b : BitVec 64 × Nat} (h : RtRd a t g d b)
     {x : BitVec 64} (hx : InRange b.1 b.2 x) :
     (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∨ InRegions (a.regions m0) x := by
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
   rcases h with ⟨t', -, hb⟩ | hb | ⟨t', hne, rfl⟩ | ⟨t', ht, hb⟩
   · exact .inl (.inr (taken_freed ⟨b, List.mem_flatMap.mpr ⟨t', List.mem_finRange _, hb⟩, hx⟩))
   · exact .inr ⟨b, by simp [ProductsArgs.regions, PsArgs.regions, hb], hx⟩
@@ -471,7 +467,7 @@ theorem RtBP.rtW (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Nat}
       rcases RtRd.heapy h hR hb with h' | h'
       · exact ho.not_heap h'
       · exact ho.not_regions h'
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     have hn := (hBn c hc).2.2 i hi
     have hcl := hBl c hc
     refine ⟨?_, ?_, ?_, ?_, ?_⟩

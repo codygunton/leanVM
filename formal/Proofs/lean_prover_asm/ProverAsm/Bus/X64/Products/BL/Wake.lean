@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
-open ProverX64V3Clmul.Runtime (PubOff onceAddr parkerOf wAddr wAddr_inRange wAddr_noWrap wAddr_alias
+open ProverX64V3Clmul.Runtime (PubOff wAddr wAddr_inRange wAddr_noWrap wAddr_alias
   parkerOf_congr once_congr and32_self_apply mul24_lt)
 open ProverX64V3Clmul.Trace (add_ofNat_apply mul_apply shl_apply eq_apply wordOf_lt')
 
@@ -220,7 +220,7 @@ theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   let env := (c748 t.val).envAt k g st.data
   obtain ⟨σ, hB, hxp⟩ := hA.p.2.rt
   obtain ⟨⟨L, hpr, -⟩, -⟩ := hB.pool
-  have hpa := hpr.2.1
+  have hpa := hpr.2.1.pool
   obtain ⟨-, -, -, -, -, -, hT1⟩ := hpr.1
   have h24 := t24 hpre
   /- the `Pool`'s words the edge reads -/

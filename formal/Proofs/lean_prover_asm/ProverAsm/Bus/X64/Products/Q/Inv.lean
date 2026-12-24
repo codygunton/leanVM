@@ -300,7 +300,7 @@ theorem MovedApart.apart {g : Nat → BitVec 64} {d : MachineData} {mb : BitVec 
     {b : BitVec 64 × Nat} (hb : R.CallBlk T sc a g d b) (hbl : b ∈ σ.live) {y : BitVec 64}
     (hy : InRange b.1 b.2 y) : ¬InRange mb.1 mb.2 y := fun hm => by
   have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   have hpos : 0 < b.2 := by
     rcases Nat.eq_zero_or_pos b.2 with h0 | h0
     · unfold InRange at hy; omega
@@ -366,7 +366,7 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   /- a byte of the moved-out block: memory a call may change, none of the runtime's -/
   have hmH : ∀ x, InRange mb.1 mb.2 x → (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧ ¬σ.own x :=
     fun x hx => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact ⟨hheap i hi, hla.1 mb hmb i hi⟩
   /- a live block of the call's: none of its bytes written but the stack's and the arguments' -/
   have hcb : ∀ b, R.CallBlk T sc a g d b → b ∈ σ.live → ∀ y, InRange b.1 b.2 y →
@@ -578,7 +578,7 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
   h.rtCallF hpre hSr hd hb hg hσ (F := fun _ => True) (fun _ _ => trivial)
     ⟨σ', hpost, fun b hb _ => hkl b hb, fun x hx b hb _ hin => hGl x hx ⟨b, hb, hin⟩, hnl, hrt',
       PoolNow.rtCall hpre hSr h.base.loc hd hσ.1 hσ.2.2.2.1 hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
-        (fun _ _ _ _ _ => trivial) hGp, hx'⟩
+        (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial), hx'⟩
     (fun x hx h => hGa x hx (h.elim (fun h => ⟨_, List.mem_append_left _ R.ps_mem, h⟩)
       fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩))
     fun x hx i hi hc => hGp x hx (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
@@ -619,7 +619,7 @@ theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
       RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x := fun x hx =>
     RtMem.entry hrt hLi hk0 (.inr (.inr hx))
   have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   refine PQP.rtCallF hpre hSr h hd hb hg hσ (F := QBlk σ0 m0 T sc a g d1) (fun _ h => h)
     ⟨σ', hpost, fun b hb hF => hs.2.2.2.1 b hb (hne b hF), fun x hx b hb hF hin => ?_, fun b hb => ?_,
       (RtStep.entry hrt hLi hk0 hs).1, hPl σ' L' hs hsv hso, hx'⟩
@@ -659,10 +659,10 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
     PQ rt S σ0 m0 T pool wp cell sc a k sp bytes held X' g' d2 := by
   have hl := h.base.loc
   have hrt := hσ.1
-  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.2.2.2 hLi hne hstep hWa
+  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.2.2.2.1 hLi hne hstep hWa
     (fun x h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))) hWF
     (fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))))
-    fun σ' L' hs hsv hso => PoolNow.dispatch hrt hk0 hpr hLi hsv.2 hso (fun q hq hf => ?_) hs
+    fun σ' L' hs hsv hso => PoolNow.dispatch hpre hrt hk0 hpr hLi hσ.2.2.2.1.choose_spec.2.2 hsv.2 hso (fun q hq hf => ?_) hs
   rcases hq with hq | hq | hq
   · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hq))
   · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hf

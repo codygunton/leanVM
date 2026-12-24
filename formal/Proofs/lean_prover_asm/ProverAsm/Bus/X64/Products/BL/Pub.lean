@@ -25,7 +25,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
-open ProverX64V3Clmul.Runtime (PubOff onceAddr parkerOf wAddr)
+open ProverX64V3Clmul.Runtime (PubOff wAddr)
 open ProverX64V3Clmul.Trace (add_ofNat_apply mul_apply shl_apply eq_apply)
 
 set_option Elab.async false

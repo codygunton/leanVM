@@ -60,7 +60,7 @@ theorem inLim_range {env : Env} {r lo hi : Nat} {b : BitVec 64} {n : Nat} (hrb :
 /-- **A byte of the `ProverState`'s sponge** is an argument's, in no block the call may free. -/
 theorem sponge_arg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : InRange (reg m0 .rdx) 240 x) : InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x := by
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
   exact ⟨⟨_, ps_mem, inRange_add_self (by show i < 288; omega)⟩, (ps_apart hpre).2 i (by omega)⟩
 
 /-- `cp`'s leaves' branch past the assertion `roots[0] = roots[1]`: the first two roots' lanes equal. -/
@@ -201,7 +201,7 @@ theorem cp_dx0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     rcases hx with hx | hx
     · exact .inr (hrsi ▸ hx)
     · rw [hrdi] at hx
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact .inl (houtS i hi)
   /- the leaf's writes to the `ProverState`: an argument's bytes; none to own region 1, not a region here -/
   have hown0 : ∀ {hi : Nat}, hi ≤ 288 → ∀ x, InLim env [(own 0, 0, hi)] x → InRegions (a.regions m0) x := by

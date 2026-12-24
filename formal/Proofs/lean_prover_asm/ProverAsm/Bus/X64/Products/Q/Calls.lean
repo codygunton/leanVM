@@ -80,7 +80,7 @@ theorem clim_loc {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineDa
 
 /-- **`posix_memalign(out, align, n)` from a cut of `Q`** (`q_rtcall`), `out` the local area's slot
 at offset `o` (RDI), in the leaf's call ranges `clim` (the local area's), `align` (RSI) a power of
-two from `8`: the bytes the call writes are `out`'s, which it does not give the runtime (`NoGift`);
+two from `8`, `n` (RDX) positive: the bytes the call writes are `out`'s, which it does not give the runtime (`NoGift`);
 after it (`hpost`, from `PmPost`) `B`'s new regions, aliases and bounds and `X'`. -/
 theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {A B : Cut2} (hAs : Std A)
@@ -105,7 +105,7 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     (hXl : ∀ σr, X σr g st.data → X σr g st1.data)
     {o : Nat} (hout : reg st1.data .rdi = g 24 + BitVec.ofNat 64 o)
     (hoc : ∃ q ∈ clim, q.2.1 ≤ o ∧ o + 8 ≤ q.2.2)
-    (halign : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j)
+    (halign : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j) (hrdx0 : 0 < (reg st1.data .rdx).toNat)
     (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
     (hpost : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ∀ (st2 : MachineState) (σ' : RtState), PmPost rt Sr σr σ' st1.data st2.data → st2.data.df = false →
@@ -154,7 +154,7 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       exact R.loc_scratch hpre hS hb hi)
     hown hXl (fun σr hrt _ => ?_) hg fun σr hrt hx1 st2 ⟨⟨σ', hpp⟩, hdf2⟩ => ?_
   · refine ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hrt, halign, fun i hi => ?_, ?_, fun i hi => ⟨?_, ?_⟩,
-      fun l hl i hi hin => ?_, hdf1⟩
+      fun l hl i hi hin => ?_, hrdx0, hdf1⟩
     · rw [hle]
       cases h : st1.data.dmem.get? (g 24 + BitVec.ofNat 64 (o + i))
       · exact absurd (.inr (.inr (by rw [h]; rfl))) (hap σr hrt i hi)
@@ -164,15 +164,15 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       omega
     · rw [hle]; exact hoO σr hrt i hi
     · rw [hle]; exact loc_not_callee hpre hSr hb.loc hr (by omega)
-    · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+    · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
       exact (pre_rt hpre).2.2.2.2.2 l hl i hi (by rw [e, hle]; exact hoS j hj)
   · obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 σ' hpp hdf2
     rcases hpp with ⟨-, q, hpost', hng, -, hH, -, hlv⟩ | ⟨-, hpost', hlv⟩
     · refine ⟨σ', InRange (reg st1.data .rdi) 8, hpost', fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb,
         fun x hx => ?_, fun x hx ho => ?_, fun b hb => ?_, hdf2, hfr, hal, hbd, hX'⟩
-      · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
         rw [hle]; exact hoA j hj
-      · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
         rw [hle] at ho
         rcases hng _ ho with h | h
         · exact hoO σr hrt j hj h
@@ -273,9 +273,9 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, hcl⟩ := hlv σr st2.data hq
   refine ⟨σ', InRange (reg st1.data .rdi) 24, hpost', hkl, fun x hx => ?_, fun x hx ho => ?_,
     fun b hb => ?_, hdf2, hfr, hal, hbd, hX' σ'⟩
-  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     rw [hle]; exact hoA j hj
-  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     rw [hle] at ho
     rcases hng _ ho with h | h
     · exact hoO σr hrt j hj h
@@ -385,7 +385,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
     (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hy (Nat.le_add_right _ _))).1
   /- `mb`'s bytes: memory a call may change, off the stack -/
   have hmH : ∀ x, InRange mb.1 mb.2 x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x := fun x hx => by
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact hheap i hi
   /- a live block of the call's misses `G` -/
   have hGc : ∀ b, R.CallBlk T sc a g d1 b → b ∈ σ.live → ∀ y, InRange b.1 b.2 y → G y →
@@ -446,10 +446,13 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2) fun e => ?_,
     fun b hb => (hnl b hb).elim (hlo b) id,
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun b => b ≠ mb) (fun b hb hF => hkl b hb hF)
-      (fun lines hpr i hi h0 => hne _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr.2.2.2 i hi).1.2.1,
-        (hpr.2.2.2 i hi).1.2.2.1, h0, rfl⟩))
+      (fun lines hpr i hi h0 => hne _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr.2.2.2.1 i hi).1.2.1,
+        (hpr.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
       (fun x hx hf => (hG x hx).elim (fun h => PoolFoot.not_stack hpre h hf)
-        fun h => R.heap_not_pool hpre (hmH _ h) hf),
+        fun h => R.heap_not_pool hpre (hmH _ h) hf)
+      (fun _ _ ⟨q, hq, hm⟩ e => by
+        subst e
+        exact poolMem_not_rtMem hpre hm (hmH q hq)),
     fun t => ?_, hps', fun t => ?_, hx'⟩
   · -- a block live at the entry the call may not take is not `mb`
     subst e
@@ -482,10 +485,10 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
       (fun b hb => hne b (.inl ⟨t, hb.imp_right .inl⟩)) (fun b hb hF => hkl b hb hF)
       (fun x hx hH b hb hF hin => (hG x hx).elim (rtMemT_not_stack hpre hH) fun hm => by
         have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-          ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+          ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
         exact not_both (hla.2.2 b hb).2.1 (hla.2.2 mb hmb).2.1 (hla.2.1.forall hb hmb hF) hin hm), hof⟩
 
-/-- **`malloc(n)` from a cut of `Q`** (`q_rtcall`): the call is given nothing; the block it hands out,
+/-- **`malloc(n)` from a cut of `Q`** (`q_rtcall`), `n` positive (`hrdi0`, `MallocSpec`'s pre): the call is given nothing; the block it hands out,
 if any, is off the stack (`handed_off`); after it (`hpost`, from `Allocated`) `B`'s new regions,
 aliases and bounds and `X'`. -/
 theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
@@ -496,7 +499,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) (hrdi0 : 0 < (reg st1.data .rdi).toNat)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
     {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ res resM A B p Sy lim [] [] = true) (hkeys : KeepsBase σ = true)
@@ -530,7 +533,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
   refine q_rtcall hpre hS hSr hAs hBs hAborn hAt hA hm hrsp hpc (fun σr => hmal σr) hok hkeys hres hlimS hlim
     (fun x hx => by obtain ⟨q, hq, -⟩ := hx; cases hq) hown hXl
-    (fun σr hrt _ => ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hrt, hm.df.trans hb.df⟩) hg
+    (fun σr hrt _ => ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hrt, hrdi0, hm.df.trans hb.df⟩) hg
     fun σr hrt hx1 st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_
   obtain ⟨hfr, hali, hbd, hX'⟩ := hpost σr hrt hx1 st2 σ' hal hdf2
   obtain ⟨hpost', ⟨-, hlv⟩ | ⟨-, hH, -, hlv⟩⟩ := hal
@@ -618,7 +621,7 @@ theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
   have hq1 := hA.p.2.stack hpre hb1 (fun _ _ => rfl) hso hk1 hR fun σr _ h => hXl σr h
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
   obtain ⟨σr, hσ⟩ := hq1.rt
-  obtain ⟨hrt, -, hlo, ⟨L, hpr, hLi⟩, -, -, -, hx1⟩ := id hσ
+  obtain ⟨hrt, -, hlo, ⟨L, hpr, hLi, -⟩, -, -, -, hx1⟩ := id hσ
   refine pcallS hpre hS hAs hBs hA hm hpc (hspec σr L) (hPc σr L hrt hpr hLi hx1) hok hkeys hres hlim
     (Rc := fun x => RtFoot σr Sr st1.data x ∨ ∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x)
     fun st2 hq => ?_
@@ -648,7 +651,7 @@ theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
       (fun hx => regionsRc_not_stack hpre ⟨_, List.mem_append_left _ R.ps_mem, hx⟩ (hclimS x h))
       fun hx => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩ (hclimS x h))
     (fun x h hf => PoolFoot.not_stack hpre (hclimS x h) hf) fun x h b hb _ hin => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
       exact hlo b hb i hi (hclimS _ h)
 
 
@@ -774,7 +777,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       · exact h')
     fun x h b hb hQ hin => by
       rcases hclimP x h with h' | ⟨i, hi, -, rfl⟩
-      · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+      · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
         subst e
         exact hlo b hb j hj h'
       · exact hnp b hQ _ h (inRange_add_self hi) hin

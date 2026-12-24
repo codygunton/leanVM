@@ -18,11 +18,11 @@ region 1, in the proof's block) and the proof's length 24 more (`PushedAt`), and
 
 namespace ProverAsm.Bus.X64.Products.R
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat InRange.exists)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
-open ProverAsm.Transcript.X64Tier (InRange.exists InRange.of_off Disjoint.head_apart FsAt.keep VecHdrAt.keep
+open ProverAsm.Transcript.X64Tier (InRange.of_off Disjoint.head_apart FsAt.keep VecHdrAt.keep
   BytesAt.keep BytesVecAt.keep BlocksLive.keep pairwise_mem)
 open ProverAsm.Statement.TranscriptTier (duplexed)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile

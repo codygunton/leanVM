@@ -31,8 +31,8 @@ set_option Elab.async false
 /-- **`next_level`'s job's contract** from the callees': `products_into`'s and `memcpy`'s, each on a
 stack below the trampoline's frame within the jobs' (`nextLevelJob_spec`), the trampoline placed. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Callees.nextLevelJob [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Bus.NextLevelClosure0Closure0.code k) {R enc rt F X cell dtp}
-    (h : Callees R enc rt F X cell dtp) (hpi : F.productsInto + 12376 ≤ F.job)
+    (hp : Placed ProverX64V3Clmul.Bus.NextLevelClosure0Closure0.code k) {enc rt F X cell dtp}
+    (h : Callees enc rt F X cell dtp) (hpi : F.productsInto + 12376 ≤ F.job)
     (hm : F.memcpy + 12376 ≤ F.job) : NextLevelJobSpec rt F.job dtp cell :=
   NextLevelTramp.nextLevelJob_spec hp h.productsInto h.memcpy hpi hm rt dtp cell
 
@@ -396,7 +396,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     fun p hp => by
       rcases hblk with h0 | ⟨-, hn | ht⟩
       · unfold InRange at hp; omega
-      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
         exact (hn.2.2 i (by omega)).1.imp_right taken_freed
       · refine .inr (taken_freed ⟨_, ht, ?_⟩)
         unfold InRange at hp ⊢; dsimp only; omega
@@ -416,7 +416,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   rotate_left
   · rcases hp with hp | hp
     · exact hheap p hp
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
       exact (hnew.2.2 i (by rw [hlen] at hi; omega)).1.imp_right taken_freed
   have h8 : c.rs[8]? = some (24, 3072) := by
     obtain ⟨t, ht⟩ := hcs.rs
@@ -450,9 +450,9 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · exact W (o := 2944) (v := .ptr 8 1728) (by simp [envW]) (by decide) (ptr 1728 1728 (by decide))
     · exact W (o := 1728) (v := .var 61) (by simp [envW]) (by decide) rfl
     · rw [off_off]; exact W (o := 1736) (v := nL) (by simp [envW]) (by decide) (by rw [hlen]; rfl)
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     exact rtMemT_not_stack hpre ((hnew.2.2 i (by omega)).1.imp_right taken_freed) hx
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     rcases hp with hp | hr
     · exact hap i (by omega) (by rw [← hlen]; exact hp)
     · rcases (hnew.2.2 i (by omega)).1 with h | h

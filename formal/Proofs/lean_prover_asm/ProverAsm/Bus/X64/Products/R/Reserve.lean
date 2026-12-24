@@ -22,12 +22,12 @@ of at least `len + 24` bytes (`GrownPost`); the old block is the extra memory it
 
 namespace ProverAsm.Bus.X64.Products.R
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat InRange.exists)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 open ProverAsm.Statement.RawVec (ReservePreFor RawVecAt)
-open ProverAsm.Transcript.X64Tier (InRange.exists liveSwap_of_grown bytesVecAt_of_grown pairwise_mem
+open ProverAsm.Transcript.X64Tier (liveSwap_of_grown bytesVecAt_of_grown pairwise_mem
   not_inRange_of_apart InRange.of_off Disjoint.cons Disjoint.sublist Disjoint.head_apart FsAt.keep VecHdrAt.keep
   BytesAt.keep)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
@@ -128,13 +128,13 @@ theorem live0_not_freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     · exact ⟨hpre.2.2.2.2.2.2.1 r hr, fun e => hf (e ▸ List.mem_append_left _ hr)⟩
     · exact ⟨(hpre.2.2.2.2.2.2.2.2.1.1.2.1.2.1 r hr).1, fun e => hf (e ▸ List.mem_append_right _ hr)⟩
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-      refine ⟨(hpre.2.2.2.1.2.2.2 j (List.mem_range.mp hj)).2.1 ?_,
+      refine ⟨(hpre.2.2.2.1.2.2.2.1 j (List.mem_range.mp hj)).2.1 ?_,
         fun e => hl (e ▸ List.mem_map.mpr ⟨j, hj, rfl⟩)⟩
       unfold InRange lineBlock at hx
       dsimp only at hx
       exact Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hx; omega
   have hap := pairwise_mem hla.2.1 hrl.1 hb hrl.2
-  have hap' : Apart r.1 r.2 b.1 b.2 := hap.elim id ProverAsm.Transcript.X64Tier.Apart.symm
+  have hap' : Apart r.1 r.2 b.1 b.2 := hap.elim id ProverAsm.Commit.X64.Apart.symm
   exact not_both (hla.2.2 r hrl.1).2.1 (hla.2.2 b hb).2.1 hap' hx (inRange_add_self hi)
 
 /-- **The `ProverState` after `do_reserve_and_handle`** on its proof (`GrownPost`), the runtime from
@@ -236,7 +236,7 @@ theorem PsAt.grown (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
     rcases hmoved with heq | hh
     · have hc0 : c ∈ pv.block 1 := heq ▸ hc
       rcases List.mem_cons.mp hr with rfl | hr
-      · exact ProverAsm.Transcript.X64Tier.Apart.symm (Disjoint.head_apart hdj c (List.mem_append_left _ hc0))
+      · exact ProverAsm.Commit.X64.Apart.symm (Disjoint.head_apart hdj c (List.mem_append_left _ hc0))
       · exact hpw c hc0 r hr
     · obtain ⟨-, -, hby'⟩ := hh c hc
       have hrpos : 0 < r.2 := by
@@ -293,7 +293,7 @@ theorem PsAt.grown (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
   · -- the blocks: the new one apart from the rest
     rw [e']
     refine disjoint_insert ⟨fun r hr => hdj.1 r ?_, ?_⟩ ⟨fun c hc => (hbl c hc).2.2, ?_⟩
-      (fun c hc => ProverAsm.Transcript.X64Tier.Apart.symm (hnew c hc _ (List.mem_cons_self ..)))
+      (fun c hc => ProverAsm.Commit.X64.Apart.symm (hnew c hc _ (List.mem_cons_self ..)))
       fun c hc r hr => hnew c hc r (List.mem_cons_of_mem _ hr)
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact List.mem_cons_self ..
@@ -599,7 +599,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
       .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
     obtain ⟨lines, hpr0, -⟩ := hpool
-    exact hWn _ (((hpr0.2.2.2 i hi).2.2.2 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
+    exact hWn _ (((hpr0.2.2.2.1 i hi).2.2.2 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
       (fun h => PoolFoot.not_stack hpre h hf) (fun hy => PoolFoot.not_regions hpre ⟨_, hps, hhdr _ hy⟩ hf)
       (fun hy => heap_not_pool hpre (hold _ hy).1 hf) (hk0 _ (poolFoot_mapped hpre.2.2.2.1 hf))
   have hcb21 : ∀ b, CallBlk T sc a g st2.data b → CallBlk T sc a g st1.data b :=
@@ -650,13 +650,14 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
   · -- the pool
     exact PoolNow.rtCall hpre hSr hb.loc hr hrt hpool hpost (F := fun b => b ∉ pv.block 1)
       (fun b hb hn => hkeep b hb hn)
-      (fun lines hpr0 i hi h0 => hcbNot _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr0.2.2.2 i hi).1.2.1,
-        (hpr0.2.2.2 i hi).1.2.2.1, h0, rfl⟩))
-      fun x hx hf => by
+      (fun lines hpr0 i hi h0 => hcbNot _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr0.2.2.2.1 i hi).1.2.1,
+        (hpr0.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
+      (fun x hx hf => by
         rcases hx with hx | hx
         · rw [hrdi] at hx
           exact PoolFoot.not_regions hpre ⟨_, hps, hhdr _ hx⟩ hf
-        · exact heap_not_pool hpre (hold _ hx).1 hf
+        · exact heap_not_pool hpre (hold _ hx).1 hf)
+      fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hold _ ⟨b, hin, hq⟩).1
   · -- the clones
     refine (hcl t).keepF hk2 hso2 (fun hne hl i hi => ?_) (fun hne hl => hkeep _ hl (hcbNot _ (.inl ⟨t, .inr (.inr
       ⟨hne, rfl⟩)⟩))) hla'.1
@@ -678,7 +679,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     · obtain ⟨c0, hc0, hxc⟩ := hx
       have hap := pairwise_mem hla.2.1 hb (hpf.2.1 c0 hc0).1 fun e => hn (e ▸ hc0)
       exact not_both (hla.2.2 b hb).2.1 (hpf.2.1 c0 hc0).2.2
-        (hap.elim id ProverAsm.Transcript.X64Tier.Apart.symm) hxb hxc
+        (hap.elim id ProverAsm.Commit.X64.Apart.symm) hxb hxc
 
 /-- **`ln0 → rv0`**: with `c` scalars waiting (`ln0`'s walk `wkLn0 c`), the root of tree 0 stored,
 `do_reserve_and_handle` stops or returns at `rv0` with room for its push. -/

@@ -269,7 +269,7 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     ⟨σ', hpost, hkl, fun x h ⟨c, hc, hxc⟩ => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxc
       exact hlo c hc i hi (hGs _ h), hnl, hrt2, hX' hrt2⟩
     (fun x h hx => regionsRc_not_stack hpre hx (hGs x h)) (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)
 

@@ -135,12 +135,12 @@ theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bit
       ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
+  obtain ⟨⟨-, -, hnw, hst⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
   obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxr
   refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_, (hno i hi).2,
     hRA _ ⟨_, hr, hxr⟩, fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_right _ hr, hxr⟩⟩
   · unfold NoWrap stackOf
@@ -157,7 +157,7 @@ theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hdt : ∀ x, InLim (A.envAt k g st.data) A.dirty.tail x → ¬RodataBytes x) : RodataIn st.data.dmem := by
   intro t ht
-  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
+  obtain ⟨⟨hby, hal⟩, -, hnw, -⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata := List.mem_map_of_mem ht
   refine ⟨ProverAsm.Transcript.X64Tier.BytesAt.keep hby hA.frame fun i hi hR => ?_, hnw, hal⟩
   have hx : RodataBytes ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := ⟨_, hr, inRange_add_self hi⟩
@@ -426,7 +426,11 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
       rw [Option.isNone_iff_eq_none.mp hx] at this
       cases this
   refine Eventually.mono (pcall hpre hS hAs hBs hA hm hpc (hmal σ')
-    ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, hm.df.trans hb.df⟩
+    ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, by
+      rw [hrdi]
+      cases h : (a.leaves t).ones with
+      | nil => exact absurd h hne
+      | cons _ _ => simp, hm.df.trans hb.df⟩
     (σ := σ) (res := [(.rax, blkG t)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
     hok hkeys hkey
     (fun q hq => by

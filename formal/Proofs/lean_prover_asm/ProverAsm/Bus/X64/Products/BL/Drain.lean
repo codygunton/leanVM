@@ -54,7 +54,7 @@ theorem nlVt_mem [Kraken.Labels] : nlVt ∈ vtableRegions (dispatchVtables gkrVt
 /-- A byte `8 ≤ i < 8 + n` past `a + o` is `i` past `a`. -/
 theorem sub_off {a x : BitVec 64} {o n : Nat} (ho : o + n < 2 ^ 64) (h : InRange (a + BitVec.ofNat 64 o) n x) :
     o ≤ (x - a).toNat ∧ (x - a).toNat < o + n := by
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
   rw [BitVec.add_assoc, BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (a := o) (by omega), Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (by omega)]
   omega
@@ -196,7 +196,7 @@ theorem OldRd.heapy {t : Nat}
     (hbl : Built σ0 m0 T sc.lines a σ d P a.D level (g 44)) {b : BitVec 64 × Nat} (h : OldRd a t g d b)
     {x : BitVec 64} (hx : InRange b.1 b.2 x) :
     (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∨ InRegions (a.regions m0) x := by
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
   rcases h with h | h | h | h | rfl | ⟨j, hj, c, q, h0, h8, rfl⟩
   · exact RtRd.heapy hB (.inl h) hx
   · exact RtRd.heapy hB (.inr (.inl h)) hx
@@ -467,7 +467,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     omega
   /- the call -/
   have hcp : ∀ x, InRange (pool + BitVec.ofNat 64 poolCounter) 8 x → InRange pool poolBytes x := fun x hx => by
-    obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     rw [addr_add]
     exact inRange_add_self (by unfold poolBytes poolCounter; omega)
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
@@ -564,7 +564,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         exact Nat.not_lt_zero _ hx
       · exact apart_live hla hb' ((hts i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne b (.inl (.inr hO)) i hi) hin hx
     · exact OldRd.not_pool hpre hB hxn.loop.built hO (hcp x hx) hin
-    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact hnb.2.2.2.2 b (.inr hO) j (by omega) hin
   have hGa : ∀ x, ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) ∨
       (InRange (pool + BitVec.ofNat 64 poolCounter) 8 x ∨ InRange (g 60) (24 * (cur.length / 4)) x)) →

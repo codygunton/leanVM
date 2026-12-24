@@ -414,8 +414,9 @@ theorem PoolNow.keep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtS
     (h : Products.PoolNow σ0 m0 σ T pool wp cell sc taken d) (hk : Kept d d') {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) :
     Products.PoolNow σ0 m0 σ T pool wp cell sc taken d' :=
-  let ⟨lines, hr, hl⟩ := h
-  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h, hl⟩
+  let ⟨lines, hr, hl, ha⟩ := h
+  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h)
+    (fun _ hb _ => hb) hr.2.1.own, hl, fun q hq => (hs q fun hx => hR q hx (.inr (.inl hq))).trans (ha q hq)⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
@@ -597,7 +598,7 @@ theorem psRc_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
     ¬(RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) := by
   intro hh
   rcases hx with hx | hx
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact hh.elim (regions_not_rtMem hpre ⟨_, ps_mem, hx⟩) ((ps_apart hpre).2 i hi)
   have hrc : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x :=
     ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩
@@ -655,7 +656,7 @@ theorem PsAt.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
       · exact hent (by
           simp only [TranscriptTier.PsHeap.blocks, List.mem_append]
           exact .inl (.inl (by rw [show a.ps.heap.proof.block 1 = pv.block 1 from he.symm]; exact hb)))
-      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hy
         exact ((hh b hb).2.2 i hi).2.2
     · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inl (.inr hb))
     · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inr hb)
@@ -665,7 +666,7 @@ theorem PsAt.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
       ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks) p →
       ¬(σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone) := by
     rintro p ⟨b, hb, hp⟩ hr
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
     have hmap := hlive b hb i hi
     rcases List.mem_cons.mp hb with rfl | hb'
     · have hps : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
@@ -783,7 +784,7 @@ theorem ProofApart.apart {g : Nat → BitVec 64} {d : MachineData} (h : ProofApa
     (hpl : TranscriptTier.BlocksLive σ d.dmem (pv.block 1)) {b : BitVec 64 × Nat} (hb : CallBlk T sc a g d b)
     (hbl : b ∈ σ.live) : ∀ c ∈ pv.block 1, Apart c.1 c.2 b.1 b.2 := fun c hc =>
   haveI : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   hla.2.1.forall (hpl c hc).1 hbl fun e => h pv hv.1 hv.2.1 c hc (e ▸ hb)
 
 omit [Host] in
@@ -902,7 +903,7 @@ theorem heap_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
     · exact unm h
     · exact hnr ⟨lineBlock (sc.lines j), List.mem_append_left _ (List.mem_flatMap.mpr
         ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
-  · have htls := hpre.2.2.2.1.2.2.2 i hi
+  · have htls := hpre.2.2.2.1.2.2.2.1 i hi
     rcases hx with h | h | ⟨j, hj, h⟩
     · exact (htls.2.2.2 x hc).1 h
     · exact unm h
@@ -936,7 +937,7 @@ theorem CallBlk.live {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} {t
     · exact absurd h1 hne
     · exact hlv
   · obtain ⟨lines, hpr, -⟩ := hpool
-    obtain ⟨⟨-, w8, w16, -⟩, hlv, -⟩ := hpr.2.2.2 i hi
+    obtain ⟨⟨-, w8, w16, -⟩, hlv, -⟩ := hpr.2.2.2.1 i hi
     obtain rfl : cap = (lines i).2 := h8.2.symm.trans w8.2
     obtain rfl : q = (lines i).1 := BitVec.eq_of_toNat_eq (h16.2.symm.trans w16.2)
     exact hlv hcap
@@ -952,7 +953,7 @@ theorem proof_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : Rt
   rcases hprov with he | hh
   · have hy' : InRegions (freedB a) y := ⟨b, List.mem_append_right _ (he ▸ hb), hyb⟩
     exact ⟨.inr hy', regions_not_stack hpre (freed_regions hy')⟩
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hyb
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hyb
   obtain ⟨h1, -, h3⟩ := (hh b hb).2.2 i hi
   refine ⟨?_, h3⟩
   rcases h1 with h | h | ⟨r, hr, hxr⟩
@@ -1025,7 +1026,7 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' := by
     refine hrt.frame hs hk (fun x hx ho => ?_) fun l hl i hi hr => ?_
     · obtain ⟨c0, hc0, hxc⟩ := hH x hx (hrt.2.2 x ho)
-      obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxc
       exact hla.1 c0 (hpf.2.1 c0 hc0).1 j hj ho
     · rcases hpb _ hr with ⟨c0, hc0, hxc⟩ | h | h
       · exact hrt.2.1.2.2.1 c0 (hpf.2.1 c0 hc0).1 l hl i hi hxc
