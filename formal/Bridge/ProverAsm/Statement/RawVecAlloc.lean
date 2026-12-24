@@ -12,7 +12,9 @@ entry (`SpecOrStop`). The contracts here let it stop only at an allocation failu
 `raw_vec::handle_error` either for an allocation that fails (`AllocError`) or for a capacity that
 overflows (`CapacityOverflow`, an internal panic). The precondition excludes the second: the new
 block's size passes `Layout::array`'s test, `bytes ≤ isize::MAX - (align - 1)`, that is
-`bytes + align ≤ 2^63`. The postconditions are those of `RawVec.lean`.
+`bytes + align ≤ 2^63`. `grow_one`'s postcondition is that of `RawVec.lean`.
+`do_reserve_and_handle`'s postcondition is that of `RawVec.lean` with a bound above the new
+capacity: the value of `grow_amortized` (`ReservePostForAlloc`).
 
 This file is apart from `RawVec.lean` so that `RawVec.lean`'s importers do not import `Prove.lean`.
 -/
@@ -48,13 +50,23 @@ def ReservePreForAlloc [Kraken.Labels] (size align : Nat) (layoutArgs : Bool) (r
     max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCap size)) * size +
       align ≤ 2 ^ 63
 
+/-- `do_reserve_and_handle`'s postcondition when only an allocation failure may stop it: the
+`RawVecInner` grown (`GrownPost`) to a capacity of at least `len + additional` (RSI, RDX) and at
+most `grow_amortized`'s value `max (len + additional) (max (2 · cap) (minCap size))`, its first
+`len` elements kept. -/
+def ReservePostForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+    (h : VecHdr) (m m' : MachineData) : Prop :=
+  GrownPost size align rt S σ h (fun c ↦ (reg m .rsi).toNat + (reg m .rdx).toNat ≤ c ∧
+      c ≤ max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCap size)))
+    (reg m .rsi).toNat m m'
+
 /-- **The contract of `do_reserve_and_handle`'s copy `sym` when only an allocation failure may
 stop it**, for elements of `size` bytes aligned to `align`, for every runtime state and
 `RawVecInner`. -/
 def ReserveSpecForAlloc [Host] (sym : Label) (size align : Nat) (layoutArgs : Bool) (rt : Runtime)
     (S : Nat) : Prop :=
   ∀ σ h, SpecOrAlloc (Kraken.label! sym) (ReservePreForAlloc size align layoutArgs rt S σ h)
-    (ReservePostFor size align rt S σ h)
+    (ReservePostForAlloc size align rt S σ h)
 
 end ProverAsm.Statement.RawVec
 
