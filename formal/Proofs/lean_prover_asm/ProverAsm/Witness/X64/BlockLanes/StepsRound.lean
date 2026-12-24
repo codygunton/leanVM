@@ -306,7 +306,7 @@ theorem c460_step (hx : Ok x) (hspec : BlRoundSpec k) {g : Nat → BitVec 64} {s
     · exact hr15'.trans ((hA.m.regs .r15 _ rfl).trans (hav _ rfl).symm)
   · -- the facts
     have hrt' : Live x g st'.data.dmem :=
-      Tramp.RtNow.frameBs hrt (tls0 _ _) hkept hso fun p hp ↦ by
+      hrt.keepBs hkept hso fun p hp ↦ by
         rcases hp with h | h | h
         · exact .inr ⟨(g 23, stateBytes), st_mem, h⟩
         · exact .inr ⟨(g 24, stateBytes), u_mem, h⟩

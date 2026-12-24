@@ -172,8 +172,8 @@ public theorem blRound_spec (hp : Placed code k) (hlin : LinearSpec) : BlRoundSp
       exact fun i hi ↦ hkA _ (hBm i (by unfold blRoundStack; omega))
     · obtain ⟨hby, hnw, hal, hnot⟩ := hlt t ht
       have hpos := linearTables_pos t ht
-      refine ⟨fun i hi ↦ (hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h))))).trans
-        (hby i hi), ⟨fun i hi ↦ ?_, hnw, ?_⟩, hal⟩
+      refine ⟨⟨fun i hi ↦ (hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h))))).trans
+        (hby i hi), hal⟩, fun i hi ↦ ?_, hnw, ?_⟩
       · rw [hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h)))), hby i hi]
         rfl
       · rw [hstk]

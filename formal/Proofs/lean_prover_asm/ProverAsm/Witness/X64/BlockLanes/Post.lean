@@ -16,7 +16,8 @@ pointer, length) at the result. `post_of` turns that into `BlockLanesIntoPost`:
 - `col_of_segDone`: the committed segments are the model's padding block's lanes, word by word
   (`blockLanesInto_col_eq`);
 - `post_of`: the runtime's frame (`RtPost`), nothing given to the runtime (`NoGift`: it owns only
-  what it owned or what was unmapped), the buffer fresh (`Fresh`) and the only new live block
+  what it owned or what was unmapped), the hole left alone (`HoleKept`, carried by `RtNow` from
+  the entry), the buffer fresh (`Fresh`) and the only new live block
   (`RtNow`'s live list: the two `calloc`'d buffers are freed before the return).
 -/
 
@@ -91,7 +92,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
     (hcap : WordAt m'.dmem x.res 8 x.len) (hptr : WordAt m'.dmem (off x.res 8) 8 buf.toNat)
     (hlen : WordAt m'.dmem (off x.res 16) 8 x.len) (hseg : SegDone x buf x.q m'.dmem) :
     BlockLanesIntoPost x.rt x.S x.σ0 x.depth none x.m0 m' := by
-  obtain ⟨σ', ⟨hinv, hla, hgot⟩, -, hlive, hown, hborn⟩ := hrt
+  obtain ⟨⟨σ', ⟨hinv, hla, hgot⟩, -, hlive, hown, hborn⟩, hhole⟩ := hrt
   have hq := hx.q_pos
   have hn : 0 < 8 * x.len := by unfold Ctx.len; omega
   have hmem : (buf, 8 * x.len) ∈ σ'.live := by rw [hlive]; exact List.mem_cons_self
@@ -100,7 +101,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
   have hlen63 : x.len < 2 ^ 63 := by
     have := q_le x; unfold Ctx.len; omega
   refine ⟨σ', buf, x.len, ⟨hsv, hinv, hla, fun p hp ↦ hframe p fun h ↦ hp ?_,
-      fun p hp ↦ ?_, hgot⟩, fun p hp ↦ hown p hp,
+      fun p hp ↦ ?_, hgot⟩, fun p hp ↦ hown p hp, hhole.holeKept,
     hlive, hdf,
     ⟨x.len, usizeAt_of_wordAt hcap, usizeAt_of_wordAt hptr, by
       rw [hlenW]; exact usizeAt_of_wordAt hlen, hlenW.le, hlen63, hbuf0, hal⟩,

@@ -238,7 +238,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       · exact (hx.frameByte hi).2.2 ho
       · exact (hx.stackOff (frameIn i hi)).1 ho
   · refine ⟨⟨e17, e5, e3, e18, e19, e20, e21⟩, ?_, hm.df.trans hx.df⟩
-    refine hx.rtNow0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
+    refine hx.rtNow0.keep hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
     subst hq
     have hb' : b = x.rsp0 - 48#64 := by

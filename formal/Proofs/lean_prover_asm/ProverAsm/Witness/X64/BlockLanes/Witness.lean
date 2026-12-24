@@ -155,12 +155,12 @@ theorem tablesAtB {n : Nat} (hn : n ≤ stackBytes) : TablesAt mB n tabsW := by
   have hA : (BitVec.ofNat 64 (0x2000 + 0x100 * tabLabels.idxOf t.1)).toNat =
       0x2000 + 0x100 * tabLabels.idxOf t.1 := by
     rw [BitVec.toNat_ofNat]; omega
-  rw [TableAt, BufAt, ha]
-  refine ⟨holds hseg, ⟨mapped_of (holds hseg) (Nat.le_refl _), ?_, Or.inl ?_⟩, ?_⟩
-  · unfold NoWrap; rw [hA]; omega
-  · rw [hA, hst]; omega
+  rw [TableAt, TableDataAt, BufAt, ha]
+  refine ⟨⟨holds hseg, ?_⟩, mapped_of (holds hseg) (Nat.le_refl _), ?_, Or.inl ?_⟩
   · rw [hA, show 0x2000 + 0x100 * tabLabels.idxOf t.1 = 0x100 * (0x20 + tabLabels.idxOf t.1) by omega]
     exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (Nat.dvd_of_mod_eq_zero hal) (Nat.dvd_mul_right _ _))
+  · unfold NoWrap; rw [hA]; omega
+  · rw [hA, hst]; omega
 
 /-! ## The precondition -/
 
@@ -197,7 +197,7 @@ theorem zeros24 {a : Nat} (h : (BitVec.ofNat 64 a, List.replicate 24 (0 : UInt8)
 theorem blockLanesIntoPreB {n : Nat} (hn : n ≤ stackBytes) :
     BlockLanesIntoPre trivialRuntime n σ1 1 none mB := by
   have htab := tablesAtB hn
-  have hrc : RcAt mB.dmem := (htab (rcLabel, rcBytes) (by simp [keccakFTables])).1
+  have hrc : RcAt mB.dmem := (htab (rcLabel, rcBytes) (by simp [keccakFTables])).1.1
   have hres : (BitVec.ofNat 64 resA, List.replicate 24 (0 : UInt8)) ∈ segsB := by simp [segsB]
   have hslot : (BitVec.ofNat 64 slotA, List.replicate 24 (0 : UInt8)) ∈ segsB := by simp [segsB]
   have hw0 : wordBytes (0 : Nat).toUInt64 = List.replicate 8 0 := by decide

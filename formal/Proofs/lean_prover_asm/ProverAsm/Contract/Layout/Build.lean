@@ -313,13 +313,14 @@ result, the slot's bytes and the runtime's; the result's block the only new live
 σ.live`: on the path to `retq`, assembly line 44108, the function allocates the result (`malloc`, line 43480) and
 two 102400-byte buffers (`calloc`, lines 43493 and 43500), which it frees before it returns (`free`, lines 44091
 and 44093); its callees, the `block` closure, `linear` and `memcpy`, call no allocator); the runtime given nothing
-(`NoGift`: the result's 24 bytes and the slot's are the caller's). -/
+(`NoGift`: the result's 24 bytes and the slot's are the caller's); the hole left alone (`HoleKept`: the
+function writes only mapped bytes, and `malloc`, `calloc` and `free` leave it alone, user decision 11). -/
 def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
     (slot : Option (BitVec 64)) (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] (slot.map fun _ ↦ ⟨0, 12800⟩)
     ⟨fun _ ↦ 0, fun _ ↦ 0⟩
   ∃ σ' ptr cap, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions (slotRegions slot) p) m m' ∧
-    NoGift σ σ' m ∧ σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
+    NoGift σ σ' m ∧ HoleKept m m' ∧ σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap) ∧
     (∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (r.col i).toNat) ∧

@@ -94,7 +94,7 @@ theorem table_keep (hpre : Pre m0) {d : MachineData} (hB : Base m0 d) {t : Label
     (ht : t ∈ linearTables) {i : Nat} (hi : i < t.2.length) :
     d.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) = some t.2[i] := by
   obtain ⟨-, -, htab, -, ⟨-, hno, -⟩, -, hapT⟩ := hpre.pre
-  obtain ⟨hby, ⟨-, hnw, hapS⟩, -⟩ := htab t ht
+  obtain ⟨⟨hby, -⟩, -, hnw, hapS⟩ := htab t ht
   have hF := hpre.top
   have hS : (stackOf m0 linearStack).toNat = (frameOf m0).toNat := rfl
   have hap := hapT t ht
@@ -117,7 +117,7 @@ theorem pi_keep (hpre : Pre m0) {d : MachineData} (hB : Base m0 d) {i : Nat}
 
 theorem table_nw (hpre : Pre m0) {t : Label × List UInt8} (ht : t ∈ linearTables) :
     NoWrap (Kraken.label! t.1).toBitVec t.2.length :=
-  (hpre.pre.2.2.1 t ht).2.1.2.1
+  (hpre.pre.2.2.1 t ht).2.2.1
 
 end
 
