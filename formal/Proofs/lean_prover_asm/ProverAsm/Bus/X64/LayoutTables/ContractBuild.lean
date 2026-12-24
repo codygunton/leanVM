@@ -291,10 +291,11 @@ def LayoutLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (e o : Option Nat) (mi
       OptIs tag v miss) ∧ (∀ i < 16, ¬ σ.own (off sp (8 + i))) ∧ Apart (off sp 8) 16 (reg m .rdi) 24 ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧ FlushesConstsAt σ S [(reg m .rdi, 24)] m
 
-/-- `layout_limb`'s postcondition: `FormPost` with `layoutLimbRs even odd flag missing`. -/
+/-- `layout_limb`'s postcondition: `FormPost` with `layoutLimbRs even odd flag missing`; the result a leaf, its
+height word `0` (a sum of at most three terms). -/
 def LayoutLimbPost (rt : Runtime) (S : Nat) (σ : RtState) (e o : Option Nat) (miss : Option Nat)
     (m m' : MachineData) : Prop :=
-  FormPost rt S σ (reg m .rdi) (layoutLimbRs e o (reg m .r9).toNat miss) m m'
+  FormPost rt S σ (reg m .rdi) (layoutLimbRs e o (reg m .r9).toNat miss) m m' ∧ HeightsAt m'.dmem (reg m .rdi) 1 0
 
 end
 
@@ -446,17 +447,17 @@ variable [Kraken.Labels]
 
 /-- `placed(base, k)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`, neither the runtime's nor
 on the stack; RSI the captured `place`, its eight columns; RDX the 24 bytes of the form `base` moved in, holding
-`fb`, its tree `tb`, whose blocks are live; RCX `k`, a limb of the thirteen output cells; the result, `place`,
-`base`, the stack and the tree's blocks pairwise apart, the first three not the runtime's; `FlushesConstsAt` apart
-from the result and `base`. -/
+`fb`, its tree `tb`, whose blocks are live, `fb` sorted, `base` a leaf (height `0`); RCX `k`, a limb of the
+thirteen output cells; the result, `place`, `base`, the stack and the tree's blocks pairwise apart, the first three
+not the runtime's; `FlushesConstsAt` apart from the result, `base` and `base`'s tree's blocks. -/
 def KeccakPlacedPre (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m : MachineData) : Prop :=
   let rs := [(reg m .rdi, 24), (reg m .rsi, 64), (reg m .rdx, 24)]
   EntryOk rt S σ m ∧ place.length = 8 ∧ NatsAt m.dmem (reg m .rsi) place ∧ FormAt m.dmem (reg m .rdx) fb tb ∧
-    (reg m .rcx).toNat < 2 * keccakStateCellsRs ∧ BlocksLive σ m.dmem (formBlocks tb) ∧
-    (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
+    fb.Sorted ∧ HeightsAt m.dmem (reg m .rdx) 1 0 ∧ (reg m .rcx).toNat < 2 * keccakStateCellsRs ∧
+    BlocksLive σ m.dmem (formBlocks tb) ∧ (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: formBlocks tb) ∧
-    FlushesConstsAt σ S [(reg m .rdi, 24), (reg m .rdx, 24)] m
+    FlushesConstsAt σ S ([(reg m .rdi, 24), (reg m .rdx, 24)] ++ formBlocks tb) m
 
 /-- `placed`'s postcondition: the runtime goes to some `σ'`, memory changes only in the result, `base`, the
 runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the result holds
