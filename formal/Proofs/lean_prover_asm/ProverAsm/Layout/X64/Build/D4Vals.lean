@@ -287,8 +287,7 @@ theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       omega
     · rw [hj] at hj'
       cases hj'
-      obtain ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-        ⟨rfl, -⟩ | ⟨rfl, -⟩ := cutD4_dom hB <;> revert hjs <;> decide
+      obtain ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ := cutD4_dom hB <;> revert hjs <;> decide
     · rw [hj] at hj'
       cases hj'
   refine walkD4 hp hA wkCD4_ok fun lf hl st1 hh => ?_
@@ -298,13 +297,13 @@ theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · exact (no_stopC lf hl j hj hjs hc).elim
   rw [hj] at hpc
   have hjs : j ∉ stopSites := by
-    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
+    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
   have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide) (by decide)
   have hkept : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩
   all_goals try exact absurd hq List.not_mem_nil
   -- to `cG4`
   obtain rfl := List.mem_singleton.mp hq

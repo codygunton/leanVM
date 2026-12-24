@@ -166,8 +166,8 @@ theorem cG4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · exact (no_stop (by decide) hl hj hjs hc).elim
   rw [hj] at hpc
   have hjs : j ∉ stopSites := by
-    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
+    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
   have hwr : writesWithin lf.S (lim4 ++ slotLim) = true := by
     have h1 := hok.1
@@ -298,8 +298,8 @@ theorem cG4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hi1 : (g 233 + 1).toNat = i + 1 := toNat_add_ofNat (g 233) 1 (by omega)
   have hwin : ∀ c < 4, gOf (σE cG4 B lf.S) (cG4.envAt k g st.data) (227 + c) = g (227 + c) :=
     fun c hc => wins_of_way hq hg _ c hc
-  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩
   all_goals try exact absurd hq List.not_mem_nil
   · -- to `cL4`: the next cell
     obtain rfl := List.mem_singleton.mp hq

@@ -5,8 +5,8 @@ public import ProverAsm.Layout.X64.Build.D4Start
 /-!
 # From D4's start and the pages' buffer to the small fill's loop
 
-`c5_small`: from D4's start (`c5`), a walk's leaf under `bigC` goes to the memory image's dispatch (`D4Big`, the
-large path); else the walk reaches `cP4` (`PP4`), the loop's head `cL4` before the first cell (`PL4`), or S5's start
+`c5_small`: from D4's start (`c5`), a walk's leaf under `bigC` goes to the dispatch's head `cH4` and on by the memory
+image's dispatch (`D4Big`, the large path); else the walk reaches `cP4` (`PP4`), the loop's head `cL4` before the first cell (`PL4`), or S5's start
 `c6` with no cell (`P6`). `cP4_step`: from `cP4` to `cL4` with the first page, or to `c6`. No stop is reached: the
 walks' stops are panics whose conditions are false (`bzhi_false`, `workers_false`).
 -/
@@ -44,14 +44,21 @@ def Done6 (k S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scra
   (∃ g, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c6
     (P6 R₂ σs T sc pool wp k tb m0 M a) g st) ∨ AtStop st
 
-/-- **The memory image's dispatch** (D4's large path, from a leaf of D4's start's walk under `bigC`): to S5's start
-with `P6`, or a stop. -/
+/-- **The facts at the dispatch's head** (`cH4`): S3's facts and S4's buffers after the six tables' fills, `Keep4`,
+the memory's four windows (`Win5`), and the memory of at least a block of cells. -/
+abbrev PH4 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+    (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (b6 M) g d ∧ Keep4 a M m0 g d) ∧ Win5 a M g ∧
+    1024 ≤ a.mem.len
+
+/-- **The memory image's dispatch** (D4's large path, from the dispatch's head `cH4`): to S5's start with `P6`, or a
+stop. -/
 def D4Big (k S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (tb : BitVec 64)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
-  ∀ g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5
-    (P5 R₂ σs T sc pool wp k tb m0 M a) g st →
-    ∀ lf, leafD4Ok c5 lf = true → bigC ∈ lf.conds → ∀ st', lf.Holds (c5.envAt k g st.data) k st' →
-      Eventually (step1 Host.exe) (Done6 k S σs T pool wp sc tb a m0 R₂ M) st'
+  ∀ g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cH4
+    (PH4 R₂ σs T sc pool wp k tb m0 M a) g st →
+    Eventually (step1 Host.exe) (Done6 k S σs T pool wp sc tb a m0 R₂ M) st
 
 end
 
@@ -86,8 +93,7 @@ theorem no_stop {A : Cut2} (hA : A.i ≠ 2362) {lf : Leaf} (h : leafD4Ok A lf = 
     · exact workers_false hall
   · rw [hj] at hj'
     cases hj'
-    obtain ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ := cutD4_dom hB <;> revert hjs <;> decide
+    obtain ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ := cutD4_dom hB <;> revert hjs <;> decide
   · rw [hj] at hj'
     cases hj'
 
@@ -119,7 +125,7 @@ theorem p6_empty {g : Nat → BitVec 64} {d : MachineData}
   exact ⟨⟨1, Nat.one_pos, e ▸ hP⟩, hK.1, hK.2.1, h5⟩
 
 /-- **From D4's start below a block of cells** (`c5`): to `cP4` with a page, to `cL4` before the first cell with
-none, to `c6` with no cell; above, the memory image's dispatch (`D4Big`). -/
+none, to `c6` with no cell; above, the dispatch's head `cH4` and on by the memory image's dispatch (`D4Big`). -/
 theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hbig : D4Big k S σs T pool wp sc tb a m0 R₂ M) {g : Nat → BitVec 64} {st : MachineState}
@@ -150,19 +156,33 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have h18 : g 18 = proveBuildLoc.exec m0 := hB.2.1
   refine walkD4 hp hA wkD4_ok fun lf hl st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafD4_path hl (by decide) with ⟨-, hb⟩ | ⟨j, hj, hjs⟩ | ⟨j, B, q, hj, hBj, hq, hcs, hg, hw⟩
-  · exact (hbig g st hA lf hl hb st1 ⟨hm, hc, hpc⟩).mono fun _ h => .inr (.inr h)
+  have hlenv : (c5.envAt k g st.data).vars 24 = BitVec.ofNat 64 a.mem.len := h24
+  rcases leafD4_path hl (by decide) with ⟨-, hb, hst, hw⟩ | ⟨j, hj, hjs⟩ | ⟨j, B, q, hj, hBj, hq, hcs, hg, hw⟩
+  · -- the dispatch's head
+    rw [hst] at hpc
+    have hbig1 : 1024 ≤ a.mem.len := by
+      have := smallC_true (cond_of hc hb)
+      rwa [hlenv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64] at this
+    have hok := leafD4_edge hl hst rfl (by decide)
+    have hwin : Win5 a M (gOf (σE c5 cH4 lf.S) (c5.envAt k g st.data)) :=
+      Win5.congr (fun c hc => gOf_low (σE_ge231 (A := c5) (B := cH4) (exB := []) rfl
+        (fun _ h => absurd h List.not_mem_nil) rfl lf.S) _ (by omega)) h5
+    refine (hbig _ st1 (edgeSmall4 h hS8 hRO (B := cH4) (exA := []) (exB := []) (alA := []) (alB := [])
+      (rexA := []) hAr hAa rfl hAo (fun _ h => absurd h List.not_mem_nil) (List.append_nil _).symm
+      (List.append_nil _).symm rfl (fun _ h => absurd h List.not_mem_nil) rfl hA' hm hpc hok.1 hw
+      (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil)
+      (P' := PH4 R₂ σs T sc pool wp k tb m0 M a) fun hP' hK' => ⟨⟨hP', hK'⟩, hwin, hbig1⟩)).mono
+      fun _ h => .inr (.inr h)
   · exact (no_stop (by decide) hl hj hjs hc).elim
   have hw := hw rfl
   rw [hj] at hpc
-  have hlenv : (c5.envAt k g st.data).vars 24 = BitVec.ofNat 64 a.mem.len := h24
   have hwin : Win5 a M (gOf (σE c5 B lf.S) (c5.envAt k g st.data)) :=
     Win5.congr (fun c hc => wins_of_way hq hg _ c hc) h5
   have hK1 := args_walk h hS8 hAr rfl hAo (fun _ h => absurd h List.not_mem_nil) hA0 hm hw hK
   have hsm : ∀ c ∈ q.1, c ∈ lf.conds := hcs
   have hjs : j ∉ stopSites := by
-    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
+    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
   have hlen0 : lenZ.eval (c5.envAt k g st.data) = false → a.mem.len ≠ 0 := fun hz hl0 => by
     have := lenZ_false hz
@@ -179,8 +199,8 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     exact this
   have hsize : (c5.envAt k g st.data).load 1 16 8 = BitVec.ofNat 64 a.mem.pages.size :=
     exec_load hAr h18 hK (by decide) hps
-  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩
   · -- to `cP4`: a page
     obtain rfl := List.mem_singleton.mp hq
     have hsm1 := smallC_false (cond_of hc (hsm _ (by simp)))
@@ -224,8 +244,6 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (by decide) rfl hA' hm hpc hok.1 hw hfr (fun _ h => absurd h List.not_mem_nil)
       (P' := PP4 R₂ σs T sc pool wp k tb m0 M a) fun hP' hK' => ⟨⟨hP', hK', hwin, hlt⟩, h231, hs0⟩⟩)
   · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
   · -- to `cL4`: no page, before the first cell
     obtain rfl := List.mem_singleton.mp hq
     have hlt := hsmall (cond_of hc (hsm _ (by simp)))
@@ -258,9 +276,6 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (List.append_nil _).symm rfl (fun _ h => absurd h List.not_mem_nil) rfl hA' hm hpc hok.1 hw
       (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil)
       (P' := P6 R₂ σs T sc pool wp k tb m0 M a) fun hP' hK' => p6_empty hP' hK' hwin hl0⟩)))
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
 
 /-- **From the pages' buffer's first word** (`cP4`): to the loop's head `cL4` before the first cell with the first
 page, or to `c6` with no cell. -/
@@ -295,8 +310,8 @@ theorem cP4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hwin : Win5 a M (gOf (σE cP4 B lf.S) (cP4.envAt k g st.data)) :=
     Win5.congr (fun c hc => wins_of_way hq hg _ c hc) h5
   have hjs : j ∉ stopSites := by
-    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
+    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
   have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide) (by decide)
   have hlen0 : lenZ.eval (cP4.envAt k g st.data) = false → a.mem.len ≠ 0 := fun hz hl0 => by
@@ -308,10 +323,8 @@ theorem cP4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rw [hlenv] at this
     have := congrArg BitVec.toNat this
     rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64] at this
-  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
+  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩
   · exact absurd hq List.not_mem_nil
   · exact absurd hq List.not_mem_nil
   · -- to `cL4`: the first page, before the first cell
@@ -345,9 +358,6 @@ theorem cP4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (fun _ h => absurd h List.not_mem_nil) rfl hA' hm hpc hok.1 hw (fresh2_none (by decide))
       (fun _ h => absurd h List.not_mem_nil) (P' := P6 R₂ σs T sc pool wp k tb m0 M a)
       fun hP' hK' => p6_empty hP' hK' hwin hl0⟩))
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
-  · exact absurd hq List.not_mem_nil
 
 end
 

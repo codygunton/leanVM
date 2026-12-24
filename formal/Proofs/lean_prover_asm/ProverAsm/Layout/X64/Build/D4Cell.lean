@@ -271,14 +271,14 @@ theorem cL4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hwin : Win5 a M (gOf (σE cL4 B lf.S) (cL4.envAt k g st.data)) :=
     Win5.congr (fun c hc => wins_of_way hq hg _ c hc) h5
   have hjs : j ∉ stopSites := by
-    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
-      ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
+    rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
   have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide) (by decide)
   have hK1 := args_walk h hS8 hAr rfl hAo hnil hA0 hm hw hK4.2.2
   have hkept : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩
   all_goals try exact absurd hq List.not_mem_nil
   -- to `cC4`
   have hlow : ∀ j < 231, gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data) j = g j := fun j hj =>

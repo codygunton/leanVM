@@ -137,6 +137,11 @@ theorem smallC_false (h : smallC.eval env = false) : (env.vars 24).toNat < 1024 
     decide_eq_true_eq] at h
   simpa using h
 
+theorem smallC_true (h : smallC.eval env = true) : 1024 ≤ (env.vars 24).toNat := by
+  simp only [smallC, SBool.eval, Sym.eval, CmpOp.apply, low_W64, Bool.not_eq_true', BitVec.ult,
+    decide_eq_false_iff_not] at h
+  simpa using h
+
 /-- A condition among a leaf's holds. -/
 theorem cond_of {cs : List (SBool × Bool)} (hc : CondsOk env cs) {c : SBool} {v : Bool} (h : (c, v) ∈ cs) :
     c.eval env = v :=
@@ -146,9 +151,8 @@ end
 
 /-- D4's cut at a directive is one of its cuts. -/
 theorem cutD4_dom {j : Nat} {B : Cut2} (h : cutD4 j = some B) :
-    (j = 2165 ∧ B = cP4) ∨ (j = 2229 ∧ B = cS4) ∨ (j = 2232 ∧ B = cJ4) ∨ (j = 2336 ∧ B = cR4) ∨
-      (j = 2348 ∧ B = cL4) ∨ (j = 2362 ∧ B = cC4) ∨ (j = 2370 ∧ B = cG4) ∨ (j = 2382 ∧ B = c6) ∨
-      (j = 3447 ∧ B = cWH4) ∨ (j = 3455 ∧ B = cWP4) ∨ (j = 3465 ∧ B = cWF4) := by
+    (j = 2165 ∧ B = cP4) ∨ (j = 2174 ∧ B = cH4) ∨ (j = 2348 ∧ B = cL4) ∨ (j = 2362 ∧ B = cC4) ∨
+      (j = 2370 ∧ B = cG4) ∨ (j = 2382 ∧ B = c6) := by
   unfold cutD4 at h
   split at h <;> simp_all
 

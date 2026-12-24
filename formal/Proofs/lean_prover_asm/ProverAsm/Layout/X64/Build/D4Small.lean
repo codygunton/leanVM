@@ -9,7 +9,7 @@ public import ProverAsm.Layout.X64.Build.EdgeGen
 
 `leafD4_cases`: a leaf `leafD4Ok` accepts is a stop at a panic's conditions, an edge `edgeGen` accepts with its
 aliases (`alOk`), or a call. `leafD4_path`: a leaf of the small fill is a stop, an edge taking one of `alt4`'s ways
-(its conditions holding, its ghosts the way's), or a leaf of D4's start under `bigC`. `leafD4_slots`: a leaf of
+(its conditions holding, its ghosts the way's), or a leaf of D4's start under `bigC` at the dispatch's head. `leafD4_slots`: a leaf of
 `cG4` holds the four slots' writes.
 -/
 
@@ -42,20 +42,21 @@ theorem leafD4_gen {A : Cut2} {lf : Leaf} (h : leafD4Ok A lf = true) : leafGen c
   simp only [leafD4Ok, Bool.and_eq_true] at h
   exact h.1.1.1.1
 
-/-- **A leaf of the small fill** (`leafD4Ok` from one of its cuts): of D4's start under `bigC`, a stop, or an edge to
-D4's cut `B` taking one of `alt4`'s ways `p` (its conditions among the leaf's, its ghosts `σE`'s), from D4's start
-writing only `lim4`. -/
+/-- **A leaf of the small fill** (`leafD4Ok` from one of its cuts): of D4's start under `bigC` at the dispatch's
+head (`cH4`, 2174) writing only `lim4`, a stop, or an edge to D4's cut `B` taking one of `alt4`'s ways `p` (its
+conditions among the leaf's, its ghosts `σE`'s), from D4's start writing only `lim4`. -/
 theorem leafD4_path {A : Cut2} {lf : Leaf} (h : leafD4Ok A lf = true) (hA : A.i ∈ smallSrc) :
-    (A.i = 2158 ∧ bigC ∈ lf.conds) ∨ (∃ j, lf.stop = .at j ∧ j ∈ stopSites) ∨
+    (A.i = 2158 ∧ bigC ∈ lf.conds ∧ lf.stop = .at 2174 ∧ writesWithin lf.S lim4 = true) ∨
+    (∃ j, lf.stop = .at j ∧ j ∈ stopSites) ∨
     ∃ j B p, lf.stop = .at j ∧ cutD4 j = some B ∧ p ∈ alt4 A.i j ∧ (∀ c ∈ p.1, c ∈ lf.conds) ∧
       (∀ q ∈ p.2, sv (σE A B lf.S) q.1 = q.2) ∧ (A.i = 2158 → writesWithin lf.S lim4 = true) := by
   simp only [leafD4Ok, Bool.and_eq_true] at h
   have hb := h.1.2
   have hA' : smallSrc.contains A.i = true := List.contains_iff_mem.mpr hA
   simp only [pathOk, hA', Bool.not_true, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    List.contains_iff_mem] at hb
+    List.contains_iff_mem, decide_eq_true_eq] at hb
   rcases hb with hb | hb
-  · exact .inl hb
+  · exact .inl ⟨hb.1.1.1, hb.1.1.2, hb.1.2, hb.2⟩
   · revert hb
     cases hst : lf.stop with
     | «at» j =>
