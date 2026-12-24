@@ -112,7 +112,7 @@ theorem DrainSpecLinearizable.alloc [Host] {rt : Runtime} {S : Nat} {cell : BitV
 /-- **`drain`'s contract stops only on an allocation failure for jobs that do** (decision 14(c)). -/
 theorem drainStopsAlloc_of [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
     (h : DrainSpec rt S cell off) : DrainStopsAlloc rt S cell off :=
-  ⟨h.1.alloc, h.2.1.alloc⟩
+  ⟨h.1.alloc, h.2.alloc⟩
 
 end
 
