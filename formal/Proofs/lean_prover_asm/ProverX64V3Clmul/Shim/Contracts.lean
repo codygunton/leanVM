@@ -51,7 +51,7 @@ def jumpTableLabel : Label := ".LJTI32_0"
 
 /-! ## Contracts
 
-`SpecOrAlloc`, `RtPostW` and `CallerObjs` are `Shim/Spec.lean`'s. -/
+`RtPostW` and `CallerObjs` are `Shim/Spec.lean`'s, `SpecOrAlloc` `Statement/Prove.lean`'s. -/
 
 /-- `start(res, input, output)`'s precondition (RDI, RSI, RDX): the runtime's, the input spelling
 `x` in `R`, the output naming the buffer `buf` of `cap` bytes, the 296-byte slot, the input, the
