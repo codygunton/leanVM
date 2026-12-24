@@ -106,7 +106,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     refine ⟨fun x hx => ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
-      · exact ⟨hvo.1, hvo.2, hpre.2.2.2.2.2.2.2⟩
+      · exact ⟨hvo.1, hvo.2, hpre.2.2.2.2.2.2.2.1⟩
       · exact ⟨hso.1, hso.2, kind_gotApart hpre hS hp02 hscrk⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq,
         List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
@@ -116,7 +116,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
       by rw [hrdi]; exact hv1, by rw [hrsi]; exact hn, hnpos, hn14, by rw [hrdx, hrcx]; exact hscrM,
       by rw [hrcx]; exact hk.1, by rw [hrcx]; exact hk.2, fun h => absurd h (by decide),
-      by rw [hrdi, hrdx, hrcx]; exact hregs⟩
+      by rw [hrdi, hrdx, hrcx]; exact hregs, by rw [hrdi]; exact hpre.2.2.2.2.2.2.2.2⟩
   -- what the call writes: the slice, the scratch
   have hscrG : ∀ a, InRange (reg st1.data .rdx) (32 * (reg st1.data .rcx).toNat) a →
       InLim (ds.envAt k g st.data) [(0, 32, 4128)] a ∨ InBuf σ0 m0 σ a := fun a h => by

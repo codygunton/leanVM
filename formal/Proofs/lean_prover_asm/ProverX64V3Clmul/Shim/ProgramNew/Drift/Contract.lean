@@ -66,13 +66,15 @@ def SortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m m' : M
 /-- `drift::sort(v, len, scratch, k, eager)`'s entry: `xs` at RDI, `1 ≤ len ≤ 2^14` (RSI), the scratch
 at RDX of `k` entries (RCX) data memory, `k ≥ len - len / 2` (the lazy runs' and merges' bound) and
 `k ≥ 32` (the eager runs' small sorts); with `eager` the flag (`R8`'s low byte) set; the slice and the
-scratch apart, off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
+scratch apart, off the stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the
+direction flag clear. -/
 def DriftPre (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool) (xs : List Ent)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat
   RtPre rt S σ m ∧ m.df = false ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     0 < xs.length ∧ xs.length ≤ 2 ^ 14 ∧ Mapped m.dmem scr (32 * k) ∧ xs.length - xs.length / 2 ≤ k ∧
-    32 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k)]
+    32 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k)] ∧
+    v.toNat + 32 * xs.length < 2 ^ 64
 
 end
 
@@ -88,13 +90,14 @@ variable [Kraken.Labels]
 /-- `quicksort(v, len, scratch, k, limit, ancestor)`'s entry: `xs` at RDI, `len ≤ 2^14` (RSI), the
 scratch at RDX of `k ≥ len` entries (RCX) data memory, the limit (`R8D`) at most `L`; the ancestor
 pivot (R9) none or 32 bytes of data memory; the slice, the scratch and the ancestor apart, off the
-stack, none of the runtime's (`Regions`); the direction flag clear. -/
+stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the direction flag clear. -/
 def QsPre (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat) (xs : List Ent) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let a := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     xs.length ≤ 2 ^ 14 ∧ Mapped m.dmem scr (32 * k) ∧ xs.length ≤ k ∧ (reg m .r8).toNat % 2 ^ 32 ≤ L ∧
     (a = 0 ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k)] ∨
-      a ≠ 0 ∧ Mapped m.dmem a 32 ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k), (a, 32)])
+      a ≠ 0 ∧ Mapped m.dmem a 32 ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k), (a, 32)]) ∧
+    v.toNat + 32 * xs.length < 2 ^ 64
 
 end
 

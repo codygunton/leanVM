@@ -37,7 +37,8 @@ set_option Elab.async false
 def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m : MachineData) : Prop :=
   let v := reg m .rdi
   RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = xs.length ∧ 0 < xs.length ∧ xs.length ≤ 2 ^ 14 ∧
-    ElemsAt EntAt 32 m.dmem v xs ∧ CallerObjs σ m S [(v, 32 * xs.length)] ∧ GotApart v (32 * xs.length)
+    ElemsAt EntAt 32 m.dmem v xs ∧ CallerObjs σ m S [(v, 32 * xs.length)] ∧ GotApart v (32 * xs.length) ∧
+    v.toNat + 32 * xs.length < 2 ^ 64
 
 /-- The slice's bytes. -/
 def InV (m0 : MachineData) (a : BitVec 64) : Prop := InRange (reg m0 .rdi) (32 * (reg m0 .rsi).toNat) a
@@ -176,7 +177,7 @@ theorem got_mine (hpre : Pre rt S σ0 xs m0) {l : Label} (hl : l ∈ runtimeSyms
     (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
   have hrt := pre_rt hpre
   refine ⟨(hrt.2.2.2.2.1.1 l hl).1.1 i hi, (hrt.2.2.2.2.1.1 l hl).2.2 i hi, hrt.2.2.2.2.2 l hl i hi,
-    fun h => hpre.2.2.2.2.2.2.2 l hl i hi ?_⟩
+    fun h => hpre.2.2.2.2.2.2.2.1 l hl i hi ?_⟩
   unfold InV at h; rwa [pre_n hpre] at h
 
 /-! ## The kinds of bytes a callee sees -/

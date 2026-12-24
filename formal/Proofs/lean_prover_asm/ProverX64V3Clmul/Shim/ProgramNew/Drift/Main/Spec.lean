@@ -172,12 +172,12 @@ theorem driftsort_spec (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt 
     (hfree : FreeSpec rt Sm) (hSm : Sm + 4176 ≤ S) (hdrift : Drift.DriftSpec rt Sd false)
     (hSd : Sd + 4176 ≤ S) : DriftsortBcSpec rt S := by
   intro σ0 es m0 hpre0
-  obtain ⟨hrt, hdf, hn, hpos, h14, hl32, hby, hobj, hgot⟩ := hpre0
+  obtain ⟨hrt, hdf, hn, hpos, h14, hl32, hby, hobj, hgot, hend⟩ := hpre0
   obtain ⟨xs, hxs, hv⟩ := Drift.bytes_ents es (reg m0 .rdi) hl32 hby
   subst hxs
   have hpre : Pre rt S σ0 xs m0 := by
-    simp only [List.length_map] at hn hpos h14 hobj hgot
-    exact ⟨hrt, hdf, hn, hpos, h14, hv, hobj, hgot⟩
+    simp only [List.length_map] at hn hpos h14 hobj hgot hend
+    exact ⟨hrt, hdf, hn, hpos, h14, hv, hobj, hgot, hend⟩
   have hS : 4176 ≤ S := by omega
   have hl : Kraken.label! driftsortBcLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
