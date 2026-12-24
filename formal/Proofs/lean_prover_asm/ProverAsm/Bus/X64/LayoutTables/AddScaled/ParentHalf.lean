@@ -529,7 +529,7 @@ theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
 theorem worldM_blk_ne {σ : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
     (hW : WorldM rt σ0 m0 tf σ bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) : b.1 ≠ 0 := by
   obtain ⟨⟨⟨-, ⟨-, -, hmap⟩, -⟩, -⟩, -, ⟨r, -, hl⟩, -, -⟩ := hW
-  exact (hmap _ (hl.symm.mem_iff.mp (List.mem_append_left _ hb))).2.2
+  exact (hmap _ (hl.symm.mem_iff.mp (List.mem_append_left _ hb))).2.2.1
 
 /-- **The climb's height below a parent** fits a word with one more. -/
 theorem up_height (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {hl : Nat} {p : Node} {i : Nat}
