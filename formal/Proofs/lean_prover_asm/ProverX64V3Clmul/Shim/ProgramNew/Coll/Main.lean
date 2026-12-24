@@ -38,7 +38,7 @@ theorem coll_step_of (h1 : CollectStep rt S) (h2 : SortStep rt S) (h3 : PushStep
 
 /-- **W5's step** from the runtime's contracts. -/
 theorem coll_step_all {Sc Sd : Nat} (hra : RustAllocSpec rt Sc) (hfree : FreeSpec rt Sc)
-    (hSc : Sc + fsz ≤ S) (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) :
+    (hSc : Sc + fsz ≤ S) (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) :
     CollStep rt S :=
   coll_step_of (collect_step hra hfree hSc) (sort_step hdrift hSd) (push_step (by omega))
 

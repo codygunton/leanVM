@@ -27,7 +27,7 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   or stops (`SpecOrStop`, as its initializer's contract).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
-  the slice ends a permutation of itself.
+  the slice ends a permutation of itself, or the run stops on an allocation failure (`SpecOrAlloc`).
 * `CompiledDropSpec`: `drop_glue::<CompiledProgram>` gives the compiled program's blocks back.
 -/
 
@@ -255,13 +255,16 @@ section
 variable [Kraken.Labels]
 
 /-- `driftsort_main(v, len)`'s precondition (RDI, RSI) on the 32-byte elements `es` (each element's
-bytes): the runtime's, the direction flag clear, the slice's bytes data memory, below `2^64`, none of
-the runtime's nor the call's stack. -/
+bytes): the runtime's, the direction flag clear; between `1` and `2^14` elements (`drift::sort`
+divides by the length; a block of `Bytecode::new` has at most `2^14` positions, which bounds the
+recursion and so the stack); the slice's bytes data memory, below `2^64`, none of the runtime's nor
+the call's stack, apart from the runtime's GOT slots (`GotApart`). -/
 def DriftsortBcPre (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UInt8))
     (m : MachineData) : Prop :=
   let v := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ (∀ e ∈ es, e.length = 32) ∧
-    BytesAt m.dmem v es.flatten ∧ CallerObjs σ m S [(v, 32 * es.length)]
+  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
+    es.length ≤ 2 ^ 14 ∧ (∀ e ∈ es, e.length = 32) ∧ BytesAt m.dmem v es.flatten ∧
+    CallerObjs σ m S [(v, 32 * es.length)] ∧ GotApart v (32 * es.length)
 
 /-- `driftsort_main`'s return: the slice's bytes a permutation of its elements; memory changed only
 in the slice (`RtPostW`), every live block kept, none new; the direction flag clear. -/
@@ -273,9 +276,17 @@ def DriftsortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UIn
 
 end
 
-/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks. -/
+/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks. Above `128` elements its scratch is
+`malloc`'s, so the run may stop at `handle_error` (`SpecOrAlloc`). -/
 def DriftsortBcSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ es, Spec (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es) (DriftsortBcPost rt S σ es)
+  ∀ σ es, SpecOrAlloc (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es)
+    (DriftsortBcPost rt S σ es)
+
+/-- The stack `driftsort_main`'s frames take below its return address on the deepest path, the
+callee's return slots included: its own `4176`; lazy `drift::sort`'s `784`; `quicksort` at each of
+the `29` limits from `2 ilog2 (2^14) = 28` down to `0`, `144` each; eager `drift::sort` from the
+limit `0`, `784`. `memcpy`'s stack comes below it. -/
+def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784
 
 /-! ## `drop_glue::<CompiledProgram>` -/
 

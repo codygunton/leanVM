@@ -550,13 +550,19 @@ theorem da_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
       (sortG_stack hr hs (hm.sameOutside_within hA.wf (by decide +kernel)) (hm.kept_ro hA.wf) hm.df
         fun a ha => lim0_scratch hr.2 hS hA rfl ha)) hp⟩⟩
 
+/-- An allocation failure's entry is a stop entry. -/
+private theorem atStop_of_alloc {st : MachineState} (h : ProverAsm.Statement.AtAllocFailure st) :
+    AtStop st := by
+  obtain ⟨l, hl, hpc⟩ := h
+  have hsub : ∀ l ∈ ProverAsm.Statement.allocFailureEntries, l ∈ stopEntries := by decide +kernel
+  exact ⟨l, hsub l hl, hpc⟩
+
 /-- **From `srt`**: `psh` below two entries; the insertion sort from 2 to 20; `driftsort_main`
-from 21. -/
-theorem srt_step (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) {Sd : Nat}
-    (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S) {cj : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : r.At S srt (PSrt rt r cj) g st) :
+from 21, which may stop on an allocation failure. -/
+theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
+    {cj : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S srt (PSrt rt r cj) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
-      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st') st := by
+      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ AtStop st') st := by
   have hS : fsz ≤ S := by omega
   obtain ⟨es, hv⟩ := hA.p
   have hv0 := hv
@@ -608,8 +614,9 @@ theorem srt_step (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) {Sd
       have : List.length ∘ entBytes = fun _ ↦ 32 := funext entBytes_length
       simp [List.length_flatten, this, Nat.mul_comm]
     have hPc : DriftsortBcPre rt Sd σ1 (es.map entBytes) st1.data := by
-      refine ⟨rtPre_call hr.2 hSd hrtA hk0 hrsp, hdf1, ?_, fun e he' => ?_, by rw [hrdi]; exact hbytes,
-        fun q hq => ?_⟩
+      refine ⟨rtPre_call hr.2 hSd hrtA hk0 hrsp, hdf1, ?_, by rw [List.length_map]; omega,
+        by rw [List.length_map]; exact hL, fun e he' => ?_, by rw [hrdi]; exact hbytes,
+        fun q hq => ?_, by rw [hrdi, List.length_map]; exact hrtA.2.1.2.2.1 _ hxl⟩
       · rw [hrsi, List.length_map, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       · obtain ⟨v, -, rfl⟩ := List.mem_map.mp he'; exact entBytes_length v
       · rw [List.mem_singleton] at hq
@@ -617,12 +624,14 @@ theorem srt_step (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) {Sd
         simp only [List.length_map, hrdi]
         refine ⟨hmap1, hnw, fun i hi => ⟨hrtA.2.1.1.1 _ hxl i hi, fun h => ?_⟩⟩
         refine live_off_stack hr.2 hnf hxl hi (scratch_call hr.2 hSd hrsp h)
-    refine Eventually.mono (At2.call (B := da) (P' := PDa rt r cj) (H' := Hp r.σ0 r.m0) hA hm hpc
-      (hdrift Sd hSd σ1 (es.map entBytes)) hPc rfl (σ := []) (res := []) (resM := []) (p := 11)
-      (lim := [(0, 0, fsz)]) (clim := []) (cp := [])
+    refine Eventually.mono (At2.callS (Stp := ProverAsm.Statement.AtAllocFailure) (B := da)
+      (P' := PDa rt r cj)
+      (H' := Hp r.σ0 r.m0) hA hm hpc (hdrift σ1 (es.map entBytes)) hPc rfl (σ := []) (res := [])
+      (resM := []) (p := 11) (lim := [(0, 0, fsz)]) (clim := []) (cp := [])
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sd a ∨ InRange (g 73) (32 * es.length) a ∨
         (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
-      fun st2 h => .inr (.inr ⟨_, h⟩)
+      fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩))) fun h => .inr (.inr (.inr
+        (atStop_of_alloc h)))
     intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2⟩
     rw [hrdi, List.length_map] at hpost
     rw [hrdi] at hbytes2
@@ -709,16 +718,16 @@ theorem srt_step (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) {Sd
         (hst hm (by decide +kernel))) (List.Perm.refl _)⟩⟩)
 
 /-- **The sort** (`SortStep`), `driftsort_main` by its contract. -/
-theorem sort_step (hdrift : ∀ Sd, Sd + fsz ≤ S → DriftsortBcSpec rt Sd) {Sd : Nat}
-    (hSd : Sd + fsz ≤ S) : SortStep rt S := by
+theorem sort_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) :
+    SortStep rt S := by
   intro r hr cj g st hA
   have hS : fsz ≤ S := by omega
-  refine Eventually.mono (Eventually.bind (srt_step hdrift hSd hr hA) fun st1 h1 => ?_)
-    fun _ h => .inr h
-  rcases h1 with h | ⟨g1, hB⟩ | ⟨g1, hB⟩
-  · exact .done _ h
-  · exact ss_run hr hS 20 0 g1 st1 (by omega) hB
-  · exact da_step hr hS hB
+  refine Eventually.bind (srt_step hdrift hSd hr hA) fun st1 h1 => ?_
+  rcases h1 with h | ⟨g1, hB⟩ | ⟨g1, hB⟩ | h
+  · exact .done _ (.inr h)
+  · exact Eventually.mono (ss_run hr hS 20 0 g1 st1 (by omega) hB) fun _ h => .inr h
+  · exact Eventually.mono (da_step hr hS hB) fun _ h => .inr h
+  · exact .done _ (.inl h)
 
 end
 
