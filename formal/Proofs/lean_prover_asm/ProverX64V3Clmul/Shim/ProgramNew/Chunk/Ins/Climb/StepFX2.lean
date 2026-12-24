@@ -23,6 +23,9 @@ set_option Elab.async false
 section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
+omit [Host] in
+theorem fx_len (pi : Nat) : (FX pi).rs.length = 14 := rfl
+
 /-- **The split in memory, the half's insert starts** (`FL` to `FX`). -/
 theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 12) (hok : okF pi = true)
     {c91 c92 c95 c96 : BitVec 64} (h96 : c96 ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
@@ -62,7 +65,8 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     rcases h12 with h | ⟨hs, h⟩
     · exact hm0.regs .r12 _ h
     · rw [hm0.regs .r12 _ h, sideIte_eval]
-      simp [sxr, hs]
+      simp only [sxr, hs, ↓reduceIte]
+      rfl
   have hm := hm0.withReg h12'
   -- the regions
   set nb := (g 31, 128 * r.prog.length) ::
@@ -126,7 +130,7 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     have h2 : P.edges[m + 1 + (y.pi - (m + 1))]? = some y.a := by
       rw [show m + 1 + (y.pi - (m + 1)) = y.pi by omega]; exact hqe
     rw [List.getElem?_eq_getElem (by omega)] at h2
-    rw [hca, hchild]; exact (Option.some.inj h2).symm
+    rw [hca, hchild _ hj]; exact (Option.some.inj h2).symm
   have hcP : ∀ j (hj : j < cnt), (c j hj).a ≠ P.a := fun j hj he => by
     have := hch j hj
     rw [hl.eq_of_a (hc j hj) hP' he] at this
@@ -152,8 +156,10 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     · rw [hregc j hj, Option.some.injEq, Prod.mk.injEq] at hbq
       obtain ⟨rfl, rfl⟩ := hbq
       have hnw := hnwb _ (hnode _ (hc j hj))
-      refine .inr ⟨j, hj, (inRange_iff (by have := (c j hj).size_ge; unfold NoWrap at hnw; omega)).mpr
-        ⟨by simp only at h1; omega, by simp only at h2; omega⟩⟩
+      have hsz := (c j hj).size_ge
+      unfold NoWrap at hnw
+      simp only at hnw h1 h2
+      exact .inr ⟨j, hj, (inRange_iff (n := 368) (by omega)).mpr ⟨by omega, by omega⟩⟩
   have hscr : ∀ a, InLim env [(0, 0, fsz)] a → scratchRet r.m0 S a :=
     fun a h => Coll.lim0_scratch hr.2 hS hA hc0 h
   have hRW : ∀ a, InLim env lim a → scratchRet r.m0 S a ∨ InRegions nb a := by
@@ -188,21 +194,41 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
   have hLd : (splitL P m).At st'.data.dmem := by
     refine hatP.splitL hm11 (fun t ht h => ?_) ?_
     · have := (okS_spec hok3 (t := t) (by omega)).2.2.2
-      rw [if_neg (by omega)] at this
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (show ¬(362 ≤ t ∧ t < 364) by omega))] at this
       exact hmP' t (by omega) _ this
     · exact hmP'.word_lt (o := 362) (by omega) (by omega) fun t ht => by
         have := (okS_spec hok3 (t := 362 + t) (by omega)).2.2.2
-        rw [if_pos (by omega)] at this
-        rw [this]; congr 2; omega
+        rw [ite_eq_left_of_eq_true _ _ (eq_true (show 362 ≤ 362 + t ∧ 362 + t < 364 by omega))] at this
+        rw [this, Nat.add_sub_cancel_left]
   have hNd : (splitR P m c96).At st'.data.dmem := by
-    refine hatP.splitR hPh hPL (by omega) (hmN'.sub fun t ht s hs =>
+    refine hatP.splitR hPh hPL (by omega) (XMap.sub hmN' fun t ht s hs =>
       (okS_spec hok3 ht).1 s hs) ?_ ?_
     · have := hmN'.usize_lt (o := 0) (c := 0) (by omega) (by decide) fun t ht => by
         rw [Nat.zero_add]; exact (okS_spec hok3 (t := t) (by omega)).2.1 ht
       simpa only [off, BitVec.ofNat_eq_ofNat, BitVec.add_zero] using this
     · exact hmN'.word_lt (o := 362) (by omega) (by omega) fun t ht => by
-        rw [(okS_spec hok3 (t := 362 + t) (by omega)).2.2.1 ⟨by omega, by omega⟩]
-        congr 2; omega
+        rw [(okS_spec hok3 (t := 362 + t) (by omega)).2.2.1 ⟨by omega, by omega⟩,
+          Nat.add_sub_cancel_left]
+  -- a moved child's bytes past its region: kept
+  have hkidhi : ∀ j (hj : j < cnt), ∀ t, 368 ≤ t → t < (c j hj).size →
+      st'.data.dmem.get? ((c j hj).a + BitVec.ofNat 64 t) =
+        st.data.dmem.get? ((c j hj).a + BitVec.ofNat 64 t) := by
+    intro j hj t h1 h2
+    have hy := hnode _ (hc j hj)
+    refine hs1 _ fun hin => ?_
+    rcases hcls _ hin with h | ⟨j', hj', h⟩
+    · exact live_off_stack hr.2 hnf (hlive _ hy) h2 (hscr _ h)
+    · by_cases hjj : j' = j
+      · subst hjj
+        unfold InRange at h
+        have hnw := hnwb _ hy
+        unfold NoWrap at hnw
+        simp only at hnw
+        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
+        omega
+      · exact not_inRange_of_apart (hnwb _ hy) (hnwb _ (hnode _ (hc j' hj')))
+          (hap _ hy _ (hnode _ (hc j' hj')) fun he => hjj (hcinj _ _ _ _ (congrArg Prod.fst he).symm))
+          h2 (inRange_le h (c j' hj').size_ge)
   have hchAt : ∀ y ∈ ns, y.a ≠ P.a → y.p = P.a → m + 1 ≤ y.pi →
       ({ y with p := c96, pi := y.pi - (m + 1) } : FNode).At st'.data.dmem := by
     intro y hy hyP hyp hypi
@@ -211,13 +237,15 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     have hpi' : (c j hj).pi - (m + 1) = 0 + j := by rw [hcpi]; omega
     rw [hpi']
     refine FNode.At.reparent (hcx.at0 _ (hc j hj)) (fun t ht => ?_) ?_ ?_
-    · rcases byte_only hm (hregc j hj) hk.2.2 (t := t) (by have := (c j hj).size_ge; omega) with
-        ⟨x, hx, h1, h2⟩ | h
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl
-        · exact .inl (.inl h2)
-        · exact .inl (.inr ⟨h1, h2⟩)
-      · exact .inr (h.trans (hag _ (hc j hj) (hcP j hj) _ (List.mem_singleton_self _) t ht))
+    · by_cases ht3 : t < 368
+      · rcases byte_only hm (hregc j hj) hk.2.2 (t := t) ht3 with ⟨x, hx, h1, h2⟩ | h
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact .inl (.inl h2)
+          · exact .inl (.inr ⟨h1, h2⟩)
+        · exact .inr (h.trans (hag _ (hc j hj) (hcP j hj) _ (List.mem_singleton_self _) t ht))
+      · exact .inr ((hkidhi j hj t (by omega) ht).trans
+          (hag _ (hc j hj) (hcP j hj) _ (List.mem_singleton_self _) t ht))
     · have := usize_wrote hm (hregc j hj) (o := 0) (by omega) hk.1
       rw [ptr_eval hreg13] at this
       simpa only [off, BitVec.ofNat_eq_ofNat, BitVec.add_zero] using this
@@ -267,7 +295,7 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     rw [hl.eq_of_a hcx.hR hP' he] at hRh; omega
   have hRs : splitUpd P m c96 nR = nR := by
     rw [splitUpd_other hRP]
-    exact if_neg fun h => hl.ne0 P hP' (h.1.symm.trans hcx.hRp)
+    exact ite_eq_right_of_eq_false _ _ (eq_false fun h => hl.ne0 P hP' (h.1.symm.trans hcx.hRp))
   have hRmem : nR ∈ ns' := hRs ▸ List.mem_cons_of_mem _ (List.mem_map_of_mem hcx.hR)
   have hTk := splitUpd_keep (P := P) (m := m) (N := c96) hTP
   have hctx : Ctx rt r cj w (exF c91 c92 (g 97) (g 98)) 1 (fun a ↦ a = c95 ∨ a = c96) ns' nR
@@ -275,7 +303,11 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     { base := ⟨by rw [hex]; exact hbk', hcj, h67, h72, hlo, hhi, h74, h71,
         vecsOk_splitCfg hl hP' hvo⟩
       links := splitCfg_links hl hP' hPh (by rw [hel, hPL]) hm11 hNn h96
-      ent := by have := entries_splitCfg (N := c96) hl hP' hm11; have := hcx.ent; omega
+      ent := by
+        have h1 := entries_splitCfg (N := c96) hl hP' hm11
+        rw [← hns'] at h1
+        have h2 := hcx.ent
+        omega
       at0 := hatS
       hT := List.mem_cons_of_mem _ (List.mem_map_of_mem hcx.hT)
       hTa := by rw [splitUpd_a]; exact hcx.hTa
@@ -298,18 +330,14 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
       gQ_lt (show 89 < 101 by decide), gQ_lt (show 69 < 101 by decide),
       gQ_lt (show 90 < 101 by decide), gQ_lt (show 70 < 101 by decide),
       gQ_lt (show 91 < 101 by decide), gQ_lt (show 92 < 101 by decide)]
-    refine ⟨e95, e96, rfl, rfl, rfl, rfl, ⟨splitL P m, hLmem, hPa, hXh.symm⟩,
-      ⟨splitR P m c96, hNmem, e96.symm, rfl, hXh.symm⟩, hXa, ?_, ?_⟩
+    refine ⟨e95, e96, trivial, trivial, trivial, trivial, ⟨splitL P m, hLmem, hPa, hXh.symm⟩,
+      ⟨splitR P m c96, hNmem, e96.symm, rfl, hXh.symm⟩, hXa, ?_, ?_, hh90, hH70, by omega, e91,
+      e92⟩
     · rw [e96]; exact fun he => hNn rt0 hrt0m (hrt0a.trans he.symm)
     · rw [e96, ← hPa]; exact hNn P hP'
-    · exact hh90
-    · exact hH70
-    · omega
-    · exact e91
-    · exact e92
   have hsl := sidx_le pi hpi
   have hgen : ∀ j < 101, gOf [] env j = g j := fun j _ => Coll.gOf_none rfl
-  refine ⟨_, hA.next (B := FX pi) hm hpc hok2 (fresh2_none (by decide)) (fun q hq => by cases hq)
+  refine ⟨_, hA.next (B := FX pi) hm hpc hok2 (fresh2_none (by rw [fx_len])) (fun q hq => by cases hq)
     (fun q hq => by cases hq) ?_ (QI.ghosts (by unfold xbOf; split <;> decide) (g := g) hgen ?_)⟩
   · -- the leaf's writes: the frame, the children (the heap)
     intro a h
@@ -335,15 +363,14 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     · have hXL : (splitR P m c96).vals.length = sxlen pi := by
         simp only [splitR, List.length_drop, sxlen, hs, ↓reduceIte]; omega
       refine ⟨ns', nR, splitUpd P m c96 nT, v, st'.data.dmem, splitR P m c96, hctx, hNmem,
-        by simp only [xbOf, hs, ↓reduceIte]; exact e96.symm, hXL, by rw [hXL]; exact hsl.1,
-        by rw [hXL]; exact hsl.2, hPh, hRh, fun y hy _ => rfl, XMap.refl g _,
+        by simp only [xbOf, hs, ↓reduceIte]; exact e96.symm, hXL, hsl.1, hsl.2, hPh, hRh,
+        fun _ _ _ _ _ _ _ => rfl, XMap.refl g _,
         hEF _ rfl (.inr e96.symm)⟩
     · have hXL : (splitL P m).vals.length = sxlen pi := by
         simp only [splitL, List.length_take, sxlen, hs, ↓reduceIte, Bool.false_eq_true]; omega
       refine ⟨ns', nR, splitUpd P m c96 nT, v, st'.data.dmem, splitL P m, hctx, hLmem,
         by simp only [xbOf, hs, ↓reduceIte, Bool.false_eq_true]; exact hPa, hXL,
-        by rw [hXL]; exact hsl.1, by rw [hXL]; exact hsl.2, hPh, hRh, fun y hy _ => rfl,
-        XMap.refl g _, hEF _ rfl (.inl hPa)⟩
+        hsl.1, hsl.2, hPh, hRh, fun _ _ _ _ _ _ _ => rfl, XMap.refl g _, hEF _ rfl (.inl hPa)⟩
 
 end
 

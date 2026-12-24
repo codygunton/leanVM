@@ -32,7 +32,7 @@ theorem c97_dead [Kraken.Labels] (env : Env) (h : (env.vars 97).toNat < 2 ^ 63) 
     have : CmpOp.apply .eq .W64 (env.vars 97) (BitVec.ofNat 64 18446744073709551615) = true := he
     rwa [Chunk.eq64, beq_iff_eq] at this
   have hN : (BitVec.ofNat 64 18446744073709551615).toNat = 18446744073709551615 := by
-    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by decide)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide)]
   rw [he', hN] at h
   exact absurd h (by decide)
 
@@ -53,21 +53,19 @@ theorem insUpd_same (hl : LinksD ns root H D) (hX : X ∈ ns) {y : FNode} (hy : 
     (insUpd X i e R y).a = y.a ∧ (insUpd X i e R y).p = y.p ∧ (insUpd X i e R y).h = y.h := by
   by_cases h1 : y.a = X.a
   · obtain rfl := hl.eq_of_a hy hX h1
-    unfold insUpd; simp only [↓reduceIte, FNode.ins]; exact ⟨rfl, rfl, rfl⟩
+    unfold insUpd
+    simp only [↓reduceIte, FNode.ins, and_self]
   · unfold insUpd; simp only [h1, hyR, ↓reduceIte]
-    rw [if_neg fun h => hyp h.1]
+    rw [ite_eq_right_of_eq_false _ _ (eq_false fun h => hyp h.1)]
     exact ⟨rfl, rfl, rfl⟩
 
 end
-
-theorem xl_sxr (pi : Nat) : (XL pi).rs[sxr pi]? = some (xbOf pi, 464) := by
-  unfold sxr xbOf; split <;> rfl
 
 theorem gOf_add1 [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : σ.lookup j = some (.bin .add .W64 (.var j) (.lit 1))) : gOf σ env j = env.vars j + 1#64 := by
   rw [Coll.gOf_some h]
   show BinOp.apply .add .W64 (env.vars j) (BitVec.ofNat 64 1) = _
-  rw [Chunk.add64]; rfl
+  rw [Chunk.add64]
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
@@ -118,7 +116,7 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
   have hheap : ∀ a, InRegions (flatBlocks ns) a → ∀ g'', Hp r.σ0 r.m0 g'' a := by
     rintro a ⟨y, hy, hin⟩ g''
     have hy' : y ∈ nb := List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
-    obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange (nb_block hrt hy').2.2.1 hin
+    obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange (nb_block hrt hy').2.2.2.1 hin
     exact (how _ hy').2.2 t ht
   have hX0 := hl.ne0 X hX
   have hRa := hcx.hRa
@@ -144,7 +142,8 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
     · exact usize_win hat' fun t _ ht =>
         hag PL hPL hXP _ (List.mem_singleton_self _) t (by have := PL.size_ge; omega)
   have hload : env.load 11 0 8 = PL.p := by
-    rw [load_usize hreg11 (by simpa only [off, BitVec.ofNat_eq_ofNat, BitVec.add_zero] using hPLu),
+    rw [load_usize hreg11 (by simpa only [off, BitVec.ofNat_eq_ofNat, BitVec.add_zero] using
+      (show UsizeAt env.mem0 (off PL.a 0) PL.p.toNat from hPLu)),
       BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- the insert's nodes
   set e := eOf g with hedef
@@ -173,7 +172,8 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
     vecsOk_insCfg hl hX hvo (by omega) ⟨hcx.mid.2.2.1, hcx.mid.2.2.2⟩
   have hperm : (flatBlocks ns ++ exF c91 c92 c97 c98).Perm
       (flatBlocks ns' ++ vecBlock 2 c97.toNat c98.toNat) := by
-    have h1 := flatBlocks_insCfg (e := e) (Rn := nR) hl hX (by omega)
+    have h1 := flatBlocks_insCfg (i := i) (e := e) (Rn := nR) hl hX (by omega)
+    rw [← hns'] at h1
     rw [show e.2.1 = c91.toNat by simp [hedef, eOf, e91],
       show e.2.2.1 = c92.toNat by simp [hedef, eOf, e92]] at h1
     rw [List.perm_iff_count] at h1 ⊢
@@ -200,27 +200,29 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
         unfold sxr at hqi; split at hqi <;> simp_all
       obtain ⟨b, sz, hbq, h1, h2⟩ := hrest
       refine .inr (hheap a ?_)
-      have hin : ∀ y ∈ ns, y.a = b → sz ≤ y.size → InRegions (flatBlocks ns) a := by
-        intro y hy hya hs
-        refine ⟨(y.a, y.size), node_mem_flat hy, (inRange_iff (hnw y hy)).mpr ⟨?_, ?_⟩⟩ <;>
-          simp only <;> omega
       rcases hq' with rfl | rfl
       · rw [hreg11, Option.some.injEq, Prod.mk.injEq] at hbq
-        exact hin PL hPL hbq.1 (by rw [← hbq.2, size_int (by omega)])
+        obtain ⟨rfl, rfl⟩ := hbq
+        simp only at h1 h2
+        exact ⟨(PL.a, PL.size), node_mem_flat hPL, (inRange_iff (hnw PL hPL)).mpr
+          ⟨by omega, by rw [size_int (by omega)]; omega⟩⟩
       · have : env.regions[13]? = some (NN.a, 464) := by rw [hNNa]; rfl
         rw [this, Option.some.injEq, Prod.mk.injEq] at hbq
-        exact hin NN hNN hbq.1 (by rw [← hbq.2, size_int (by omega)])
+        obtain ⟨rfl, rfl⟩ := hbq
+        simp only at h1 h2
+        exact ⟨(NN.a, NN.size), node_mem_flat hNN, (inRange_iff (hnw NN hNN)).mpr
+          ⟨by omega, by rw [size_int (by omega)]; omega⟩⟩
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data →
       Kept st.data.dmem st'.data.dmem := fun hm => hm.kept_ro hA.wf
   have hbaseOk : Coll.BaseOk (XL pi) = true := by
     simp only [Coll.BaseOk, Bool.and_eq_true, beq_iff_eq]; exact ⟨take_rs rfl, rfl⟩
   have hnodeb : ∀ y ∈ ns, (y.a, y.size) ∈ flatBlocks ns := fun y hy => node_mem_flat hy
   -- the covering of the leaf's writes, for `B`
-  have hcovB : ∀ {B : Cut2} {σ : List (Nat × Sym)} {p : Nat} {st' : MachineState},
+  have hcovB : ∀ {B : Cut2} {σ : List (Nat × Sym)} {st' : MachineState},
       Match env l1.S st'.data → covH σ (XL pi) B (limXL pi) = true → ∀ a,
       InLim env ((XL pi).dirty ++ limXL pi) a ∨ Hp r.σ0 r.m0 g a →
       InLim (B.envAt r.k (gOf σ env) st'.data) B.dirty a ∨ Hp r.σ0 r.m0 (gOf σ env) a := by
-    intro B σ p st' hm hcov a h
+    intro B σ st' hm hcov a h
     simp only [covH, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hcov
     rcases h with h | h
     · obtain ⟨q, hqm, hrest⟩ := h
@@ -293,6 +295,7 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
         (by rw [hNNh', hPLh']; omega)
       rwa [hPLh'] at this
     have h90' : (g' 90).toNat = h + 1 := by
+      show (gOf _ env 90).toNat = _
       rw [gOf_add1 rfl]
       show (g 90 + 1#64).toNat = _
       rw [toNat_add_one (by omega), h90]
@@ -327,8 +330,15 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
           have hPN : PL.a ≠ NN.a := by rw [hPLa, hNNa]; exact h8996
           rcases hR q1 b1 m1 h1 hq1 with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;>
             rcases hR q2 b2 m2 h2 hq2 with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩
-          all_goals first | exact absurd rfl hne | exact hPQ | exact hPQ.symm | exact hQN
-            | exact hQN.symm | exact hPN | exact hPN.symm)
+          all_goals
+            first
+              | exact absurd rfl hne
+              | exact hPQ
+              | exact hPQ.symm
+              | exact hQN
+              | exact hQN.symm
+              | exact hPN
+              | exact hPN.symm)
       refine fresh_many hr.2 hS hA hbaseOk (p := 12) (by omega) (hbase rfl hσ) hrt blk
         (fun q b n' hq hb' => ?_) hinj (fun q hq hql => by
           simp only [show Cl.rs.length = 14 from rfl] at hql
@@ -341,19 +351,19 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
       · show LinksX ns' (g 69) (g 70).toNat (g 96); exact hlX
       · show entries ns' = (g 71).toNat; exact hent
       · show _ = g 89; rw [hPLa', hPLa]
-      · rw [h90', hPLh', hPLh]
+      · rw [h90', hPLh', hPLh]; exact hXhh
       · show _ = env.load 11 0 8; rw [hPLp', hload]
       · show env.load 11 0 8 ≠ 0; rw [hload]; exact hpar
       · rw [h90']; show _ < (g 70).toNat; omega
       · show _ = g 96; rw [hNNa', hNNa]
-      · rw [h90', hNNh', hNNh]
+      · rw [h90', hNNh', hNNh]; exact hXhh
       · rw [hNNp'', hNNp]
       · show g 96 ≠ g 69; exact h9669
     · show (g 70).toNat = H; exact h70
   · -- to a new root: `P` is the root
     rw [hal2.stop] at hpc
-    rw [hS2] at hm
-    obtain ⟨hnodes, -, -⟩ := post hm
+    have hm1 : Match env l1.S st'.data := hS2 ▸ hm
+    obtain ⟨hnodes, -, -⟩ := post hm1
     have hcp := allOf_mem hc _ hc2
     have hpar : PL.p = 0 := by
       have : (SBool.not cpar).eval env = false := hcp
@@ -372,13 +382,13 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
       have := hlX.root_h hPLm (by rw [hPLa']; exact hroot)
       rwa [hPLh'] at this
     have h90' : (g' 90).toNat = h + 1 := by
+      show (gOf _ env 90).toNat = _
       rw [gOf_add1 rfl]
       show (g 90 + 1#64).toNat = _
       rw [toNat_add_one (by omega), h90]
-    rw [← hS2] at hm
-    refine .done _ (.inr ⟨g', hA.next (B := NR) (by rwa [hS2] at hm) hpc (σ := σNR) (p := 11)
+    refine .done _ (.inr ⟨g', hA.next (B := NR) hm hpc (σ := σNR) (p := 11)
       hal2.ok ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (by rw [hS2] at hm; exact hcovB hm hal2.cov) ?_⟩)
+      (hcovB hm1 hal2.cov) ?_⟩)
     · -- fresh: the old root and the new node
       have hR : ∀ q b n', 11 ≤ q → (NR.regions g')[q]? = some (b, n') →
           (q = 11 ∧ b = PL.a ∧ n' = 368) ∨ (q = 12 ∧ b = NN.a ∧ n' = 368) := by
@@ -399,7 +409,11 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
           have hPN : PL.a ≠ NN.a := by rw [hPLa, hNNa]; exact h8996
           rcases hR q1 b1 m1 h1 hq1 with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;>
             rcases hR q2 b2 m2 h2 hq2 with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩
-          all_goals first | exact absurd rfl hne | exact hPN | exact hPN.symm)
+          all_goals
+            first
+              | exact absurd rfl hne
+              | exact hPN
+              | exact hPN.symm)
       refine fresh_many hr.2 hS hA hbaseOk (p := 11) le_rfl (hbase rfl hσ) hrt blk
         (fun q b n' hq hb' => ?_) hinj (fun q hq hql => by
           simp only [show NR.rs.length = 13 from rfl] at hql
@@ -407,16 +421,16 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
       obtain ⟨h1, h2, h3⟩ := hblk q b n' hq hb'
       exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ h1)), h2, h3⟩
     · refine ⟨ns', insUpd X i e nR.a PL, insUpd X i e nR.a NN, insUpd X i e nR.a nT, v,
-        hpb hσ rfl rfl hm, ?_, ?_, hnodes, hTm, hT1, hT2, hT3, hPLm, ?_, ?_, ?_, hNNm, ?_, ?_,
+        hpb hσ rfl rfl hm1, ?_, ?_, hnodes, hTm, hT1, hT2, hT3, hPLm, ?_, ?_, ?_, hNNm, ?_, ?_,
         ?_, ?_, hmidok rfl rfl⟩
       · show LinksX ns' (g 69) (g 70).toNat (g 96); exact hlX
       · show entries ns' = (g 71).toNat; exact hent
       · show _ = g 69; rw [hPLa', hroot]
-      · rw [h90', hPLh', hPLh]
+      · rw [h90', hPLh', hPLh]; exact hXhh
       · apply BitVec.eq_of_toNat_eq
         rw [h90']; show _ = (g 70).toNat; omega
       · show _ = g 96; rw [hNNa', hNNa]
-      · rw [h90', hNNh', hNNh]
+      · rw [h90', hNNh', hNNh]; exact hXhh
       · rw [hNNp'', hNNp]
       · show g 96 ≠ g 69; exact h9669
 

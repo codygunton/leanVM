@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A node at another node's height is not its child. -/
-theorem LinksD.p_ne_of_h {ns : List FNode} {root : BitVec 64} {H : Nat} {D : BitVec 64 → Prop}
+theorem _root_.ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.LinksD.p_ne_of_h {ns : List FNode} {root : BitVec 64} {H : Nat} {D : BitVec 64 → Prop}
     (hl : LinksD ns root H D) {X y : FNode} (hX : X ∈ ns) (hy : y ∈ ns) (hh : y.h = X.h) :
     y.p ≠ X.a := fun he => by
   obtain ⟨q, hq, hqa, hqh, -⟩ := hl.up y hy (by rw [he]; exact hl.ne0 X hX)
@@ -41,6 +41,9 @@ theorem xl_rs (pi : Nat) : (XL pi).rs = baseRs ++ (nR3 ++ chRs (sxlen pi - sidx 
 theorem xl_len (pi : Nat) : (XL pi).rs.length = 14 + (sxlen pi - sidx pi) := by
   simp [xl_rs, baseRs, nR3, pR, chRs]; omega
 
+theorem xl_sxr (pi : Nat) : (XL pi).rs[sxr pi]? = some (xbOf pi, 464) := by
+  unfold sxr xbOf; split <;> rfl
+
 theorem xl_ch {pi j : Nat} (hj : j < sxlen pi - sidx pi) :
     (XL pi).rs[14 + j]? = some (101 + j, 368) := by
   rw [xl_rs, ← List.append_assoc, List.getElem?_append_right (by simp [baseRs, nR3, pR]),
@@ -51,13 +54,13 @@ section
 variable [Kraken.Labels] {rt : Runtime} {r : Run}
 
 /-- The regions of a cut with `P`, the right half and `N`: nodes. -/
-theorem reg_nR3 {c : Cut2} (h : c.rs = baseRs ++ nR3) {cj w : Nat} {ex : List HeapBlock} {k : Nat}
+theorem reg_nR3 {c : Cut2} (hrs : c.rs = baseRs ++ nR3) {xb cj w : Nat} {ex : List HeapBlock} {k : Nat}
     {D : BitVec 64 → Prop} {c91 c92 c95 c96 c97 c98 c99 c100 : BitVec 64} {h H : Nat}
     {g : Nat → BitVec 64} {d : MachineData} :
     ∀ ns nR nT v d0 X, Ctx rt r cj w ex k D ns nR nT v d0 g d → X ∈ ns → X.a = g xb → 0 < X.h →
       EF c91 c92 c95 c96 c97 c98 c99 c100 h H ns X (gQ g) → ∀ q b m, 11 ≤ q → (c.regions g)[q]? = some (b, m) →
         ∃ y ∈ ns, y.a = b ∧ m ≤ y.size :=
-  fun _ nR _ _ _ X hc hX _ hXh hE => reg_nodes h fun x hx => by
+  fun _ nR _ _ _ X hc hX _ hXh hE => reg_nodes hrs fun x hx => by
     obtain ⟨-, -, -, -, -, -, ⟨PL, hPL, hPLa, hPLh⟩, ⟨NN, hNN, hNNa, -, hNNh⟩, -⟩ := hE
     rw [gQ_lt (by decide)] at hPLa hNNa
     simp only [nR3, pR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -84,7 +87,7 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
       (insF (sidx pi) (sxlen pi)) (EF c91 c92 c95 c96 c97 c98 c99 c100 h H))) st := by
   simp only [okF, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_false_iff_not] at hok
-  obtain ⟨⟨⟨⟨-, hX⟩, hG⟩, -⟩⟩ := hok
+  obtain ⟨⟨⟨-, hX⟩, hG⟩, -⟩ := hok
   obtain ⟨l0, hw0, hP0⟩ := m1_spec hX
   have hmp : ∀ d : MachineData, MemmovePre Sc d → d.df = false → MemmovePre Sc d ∧ d.df = false :=
     fun _ h1 h2 => ⟨h1, h2⟩
@@ -94,7 +97,8 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
   have hI : okI i L = true := okI_all L hsl.2 i (by omega)
   have hrX := sxr_rs pi
   -- the leaf at `XL`: `X`'s children past the key's edge its new regions
-  have hfr : ∀ {f : Nat → Option Src}, insOk (dropF f (insRs i)) i L = true →
+  have hfr : ∀ {f : Nat → Option Src}, (∀ j < L - i, ∀ t < 8,
+        f (368 + 8 * (i + 2 + j) + t) = some (.old (368 + 8 * (i + 1 + j) + t))) →
       ∀ {g3 : Nat → BitVec 64} {st3 : MachineState} (hcn : 368 + 8 * (i + 2 + (L - i)) ≤ 464),
       ∀ ns nR nT v d0 X, Ctx rt r cj w ex 1 D ns nR nT v d0 g3 st3.data → X ∈ ns →
         X.a = g3 (xbOf pi) → 0 < X.h → X.vals.length = L → nR.h + 1 = X.h →
@@ -109,10 +113,9 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
               some (b1, m1) →
             ((XL pi).regions (gOf (σch (sxr pi) (i + 2) (L - i)) (A.envAt r.k g3 st3.data)))[q2]? =
               some (b2, m2) → blk q1 ≠ blk q2) := by
-    intro f hins g3 st3 hcn ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE A hAr
+    intro f hedge g3 st3 hcn ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE A hAr
     have hl := hc.links
-    let g' := gOf (σch (sxr pi) (i + 2) (L - i)) (A.envAt r.k g3 st3.data)
-    have hg' : ∀ j < 101, g' j = g3 j := fun j hj => Coll.gOf_none (σch_low _ _ _ j hj)
+    have hg' : ∀ j < 101, gOf (σch (sxr pi) (i + 2) (L - i)) (A.envAt r.k g3 st3.data) j = g3 j := fun j hj => Coll.gOf_none (σch_low _ _ _ j hj)
     obtain ⟨-, -, -, -, -, -, ⟨PL, hPL, hPLa, hPLh⟩, ⟨NN, hNN, hNNa, hNNp, hNNh⟩, -, -, h8996, -⟩ := hE
     rw [gQ_lt (by decide)] at hPLa hNNa h8996
     have hel : X.edges.length = L + 1 := by
@@ -123,11 +126,11 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     · simp only [nR3, pR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
         or_false] at hx
       rcases hx with rfl | rfl | rfl
-      · exact ⟨PL, hPL, by rw [hg' 89 (by decide)]; exact hPLa, by rw [size_int (by omega)],
+      · exact ⟨PL, hPL, hPLa.trans (hg' 89 (by decide)).symm, by rw [size_int (by omega)],
           hl.p_ne_of_h hX hPL hPLh⟩
-      · exact ⟨nR, hc.hR, by rw [hg' 95 (by decide)]; exact hc.hRa, nR.size_ge, by
+      · exact ⟨nR, hc.hR, hc.hRa.trans (hg' 95 (by decide)).symm, nR.size_ge, by
           rw [hc.hRp]; exact hX0.symm⟩
-      · exact ⟨NN, hNN, by rw [hg' 96 (by decide)]; exact hNNa, by rw [size_int (by omega)],
+      · exact ⟨NN, hNN, hNNa.trans (hg' 96 (by decide)).symm, by rw [size_int (by omega)],
           by rw [hNNp]; exact hX0.symm⟩
     · simp only [nR3, pR, List.cons_append, List.nil_append, List.map_cons, List.map_nil,
         List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_false_eq_true,
@@ -144,7 +147,7 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
         rw [hAr, List.getElem?_map, hrX, hXa]; rfl
       refine edge_load (e := i + 2 + j) hregX hmap (hc.at0 X hX) hXh (by omega) (by omega)
         fun t ht => ?_
-      exact dropF_some (insOk_edge hins hj t ht)
+      exact hedge j hj t ht
   by_cases hlt : i < L
   · simp only [hlt, ↓reduceIte] at hP0
     obtain ⟨⟨hk1, hk2⟩, hk3⟩ := hG.resolve_left (not_not.mpr hlt)
@@ -161,10 +164,10 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     refine Eventually.bind (qi_call hr hS hSc hmv hmp (take_rs rfl) rfl hA2 (rX := sxr pi) hrX
       (sxr_ge pi) (reg_nR3 rfl) hwb (.inl rfl) hPb hE.1 (fun q hq => (hE.2 q hq).trans (by omega))
       (by omega) (by omega) (by omega)) fun st3 ⟨g3, hA3⟩ => ?_
-    have hI' : insOk (dropF (insF i L) (insRs i)) i L = true := hI
-    simp only [insF, hlt, ↓reduceIte] at hI'
+    have hedge := fun j (hj : j < L - i) t (ht : t < 8) => dropF_some (insOk_edge hI hj t ht)
+    simp only [insF, hlt, ↓reduceIte] at hedge
     have h4 := qi_leaf hr hS (take_rs rfl) rfl hA3 (rX := sxr pi) hrX (xb_lt pi) hwc (.inl rfl) hPc
-      (fun _ h => by cases h) (fun _ h => by cases h) (by omega) (rB := sxr pi) hrX rfl rfl
+      (fun _ h => by cases h) (fun _ h => by cases h) (by omega) (rB := sxr pi) (xl_sxr pi) rfl rfl
       (by omega)
       (base_regions (take_rs rfl) (take_rs rfl) fun x hx =>
         Coll.gOf_none (σch_low _ _ _ x.1 (baseRs_low x hx)))
@@ -172,7 +175,8 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
         rw [xl_len] at hql
         exact List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       (fun ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE' =>
-        hfr hI' (by omega) ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE' (A := G3 pi)
+        hfr (fun j hj t ht => hedge j hj t ht) (by omega) ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE'
+          (A := G3 pi)
           (by simp only [Cut.regions]; rfl))
       (fun j hj => xl_ch hj) rfl
     simp only [insF, hlt, ↓reduceIte]
@@ -180,18 +184,17 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
   · have hpn : i = L := by omega
     simp only [hlt, ↓reduceIte] at hP0
     have hE := entWs_ok (o := 96 + 24 * i) (by omega)
-    have hI' : insOk (dropF (insF i L) (insRs i)) i L = true := hI
-    simp only [insF, hlt, ↓reduceIte] at hI'
     have h4 := qi_leaf hr hS (take_rs rfl) rfl hA (rX := sxr pi) hrX (xb_lt pi) hw0 (.inl rfl)
-      (e0 := i + 2) (cnt := 0) (by rw [show L - i = 0 by omega] at hP0; exact hP0) hE.1 hE.2
-      (by omega) (rB := sxr pi) hrX (by simp [XL, mk, chAl, show L - i = 0 by omega]) rfl (by omega)
+      (B := XL pi) (p := 14) (e0 := i + 2) (cnt := 0) hP0 hE.1 hE.2
+      (by omega) (rB := sxr pi) (xl_sxr pi)
+      (by show chAl (sxr pi) 14 (i + 2) (L - i) = _; rw [show L - i = 0 by omega]) rfl (by omega)
       (base_regions (take_rs rfl) (take_rs rfl) fun x hx =>
         Coll.gOf_none (σch_low _ _ _ x.1 (baseRs_low x hx)))
       (fun q hq hql => by
         rw [xl_len] at hql
         exact List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       (fun ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE' => by
-        have := hfr hI' (by omega) ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE' (A := FX pi)
+        have := hfr (fun j hj => absurd hj (by omega)) (by omega) ns nR nT v d0 X hc hX hXa hXh hXL hRX hmap hE' (A := FX pi)
           (by simp only [Cut.regions]; rfl)
         rwa [show L - i = 0 by omega] at this)
       (fun j hj => absurd hj (Nat.not_lt_zero _)) rfl
