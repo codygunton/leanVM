@@ -62,6 +62,9 @@ def σKG : List (Nat × Sym) := σOf group wKR.S0 ++ σAreas
 /-- Into `group` from `rR`: the areas. -/
 def σRG : List (Nat × Sym) := σOf group wRR.S0 ++ σAreas
 
+/-- Into `rR` from `r67`: the keys' words. -/
+def σ67R : List (Nat × Sym) := σOf rR wR67.S0 ++ [(48, .var 144), (49, .var 145)]
+
 /-- `reserve_rehash`'s result: RAX, the table's four words. -/
 def rrM : List (Nat × Nat × Nat) := [(0, 616, 44), (0, 624, 45), (0, 632, 46), (0, 640, 47)]
 
@@ -254,15 +257,22 @@ theorem to_errOps (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + errOps.i))
     {σs : List (Nat × Sym)} (hok : edgeOk2 σs A errOps 6 S dirty0 = true)
     (hlim : limOk A dirty0 = true) (hcv : (A.dirty ++ dirty0).all (covered σs [] A errOps) = true)
-    (hlow : (List.range 120).all (fun k ↦ decide (sv σs k = .var k)) = true) {o : List Bool}
+    (hlow : (List.range 4).all (fun k ↦ decide (sv σs ([30, 31, 33, 34].getD k 0) =
+      .var ([30, 31, 33, 34].getD k 0))) = true) {o : List Bool}
     {st : Nat} (hL : Leads (start c.hd c.ct) o (fail st))
     (h29 : (gOf σs (A.envAt c.k g s.data) 29).toNat = st) (hst : st < 2 ^ 32) :
     AtS c errOps (PErrOps c) (gOf σs (A.envAt c.k g s.data)) s1 := by
   have hnb : nameOpBlocks (gOf σs (A.envAt c.k g s.data)) = nameOpBlocks g := by
     unfold nameOpBlocks
-    rw [gOf_low hlow (k := 30) (by decide), gOf_low hlow (k := 31) (by decide),
-      gOf_low hlow (k := 33) (by decide), gOf_low hlow (k := 34) (by decide)]
-    rfl
+    have hs : ∀ j < 4, gOf σs (A.envAt c.k g s.data) ([30, 31, 33, 34].getD j 0) =
+        g ([30, 31, 33, 34].getD j 0) := fun j hj ↦ by
+      show (sv σs _).eval _ = _
+      rw [of_decide_eq_true (List.all_eq_true.mp hlow j (List.mem_range.mpr hj))]
+      rfl
+    rw [show (30 : Nat) = [30, 31, 33, 34].getD 0 0 from rfl, hs 0 (by decide),
+      show (31 : Nat) = [30, 31, 33, 34].getD 1 0 from rfl, hs 1 (by decide),
+      show (33 : Nat) = [30, 31, 33, 34].getD 2 0 from rfl, hs 2 (by decide),
+      show (34 : Nat) = [30, 31, 33, 34].getD 3 0 from rfl, hs 3 (by decide)]
   exact edge_step h hrs hA hb hm hpc hok hlim hcv (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
     (fun q hq ↦ by cases hq) fun hb1 _ ↦ ⟨o, st, hL, h29, hst, by rw [hnb]; exact hb1⟩
 
@@ -723,7 +733,7 @@ example : edgeOk2 (σOf e65 wD73.S2) d73 e65 6 wD73.S2 dirty0 = true := by decid
 example : callOk2 [] [(.rax, 144), (.rdx, 145)] [] e65 kR 6 wE65.S0 dirty0 [] [] = true := by
   decide +kernel
 example : edgeOk2 (σOf r67 wKR.S0) kR r67 6 wKR.S0 dirty0 = true := by decide +kernel
-example : callOk2 (σOf rR wR67.S0) [(.rax, 146)] rrM r67 rR 6 wR67.S0 dirty0 [(0, 616, 32)] [] = true := by
+example : callOk2 σ67R [(.rax, 146)] rrM r67 rR 6 wR67.S0 dirty0 [(0, 616, 32)] [] = true := by
   decide +kernel
 example : edgeOk2 σKG kR group 6 wKR.S0 dirty0 = true := by decide +kernel
 example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by decide +kernel
