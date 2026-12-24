@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff rows_of_step)
 open ProverX64V3Clmul.Execute.SegWalk.Loop (LanesStep)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.SegWalk.Keccak.Input (FrOff fwOk avoids fr_sound fr_fw fr_apart
-  fr_avoid frame_of_frOff frOff_safe segStep_of_frame)
+  fr_avoid frame_of_frOff frOff_safe frOff_mapped segStep_of_frame)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Semantics (KeccakState)
@@ -92,12 +92,13 @@ theorem MidL.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : MidL c la hk 
   have hR0 : rspOf c.m0 = c.R := M.entry.1
   have hs' : SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (FrOff c L)
       σ1 h1 s tb1 m m' :=
-    segStep_of_frame hOn hF hf fun p hp ↦ by
+    segStep_of_frame hOn hF hf (fun p hp ↦ by
       rcases hW p hp with h' | h'
       · refine .inl ?_
         unfold scratchRet at h' ⊢
         rwa [hrspm, ← hR0]
-      · exact .inr h'
+      · exact .inr h')
+      (HoleKept.of_sameOutside hs fun _ hp ↦ frOff_mapped H hOn hF hrspm hL hp)
   have hsafe := frOff_safe H hOn hF hrspm hL
   have hop' := OpStep.extend' hop hk0 hs (fun p hp ↦ .inl (hW p hp)) hsafe.1 hsafe.2 hs'.held
   have hW' : ∀ p, FrOff c L p → ¬ rowsArea c.R p ∧ ¬ InRegions (rowBlocks c.rs) p :=

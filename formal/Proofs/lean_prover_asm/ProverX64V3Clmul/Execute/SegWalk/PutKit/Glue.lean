@@ -608,7 +608,7 @@ theorem step_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
         · exact .inl (.inl h)
         · exact .inr h
         · exact .inl (.inr (.inr (.inl h)))
-    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 X.d.S p ∨
         (SegW X.d.sa h2 s'.seg X.d.pg X.d.n p ∨ W' p ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by

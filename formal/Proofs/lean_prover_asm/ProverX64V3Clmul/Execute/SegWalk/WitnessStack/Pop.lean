@@ -205,7 +205,7 @@ theorem step_same (H : HFrame c) {W : BitVec 64 → Prop} {d : MachineData}
   SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
     H.on.held.live (fun p hp ↦ by rw [he]; exact hp) (fun p _ ↦ he p) (fun _ h ↦ h.elim)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-    (H.on.held.agree (fun p hp ↦ by rw [he]; exact hp) fun p _ ↦ he p) rfl
+    (H.on.held.agree (fun p hp ↦ by rw [he]; exact hp) fun p _ ↦ he p) rfl (fun _ h ↦ h.elim)
 
 /-- A frame byte is none of the runtime's after a step from the handler's entry. -/
 theorem frame_not_own0 (H : HFrame c) {W : BitVec 64 → Prop} {σ0 : RtState} {h0 : SegHdrs}

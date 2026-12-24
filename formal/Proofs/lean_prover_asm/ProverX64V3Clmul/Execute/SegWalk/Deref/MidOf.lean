@@ -211,6 +211,7 @@ theorem Mid.of_frame (M : Mid c s m) (hk : Kept m.dmem m'.dmem)
       (fun p hp ↦ .inr hp) (fun p hp ↦ hFr.notOwned p ⟨_, List.mem_singleton_self _, hp.1⟩)
       (fun l hl i hi hp ↦ hFr.got l hl i hi hp.1)
       (hOn.held.agree hk fun p hp ↦ hsF p fun h ↦ foot_not_frame hOn.held hFr hp h.1) rfl
+      fun p hp ↦ mapped_byte hFr.mapped hp.1
   exact M.of_step hs0 hra hOn hFr hlk hro hs (fun p hp ↦ .inr hp)
     (fun p hp ↦ W_ro HZ (.inr hp.1)) rfl rfl M.nbump M.fit hrsp hdf hr15 hkeep
 

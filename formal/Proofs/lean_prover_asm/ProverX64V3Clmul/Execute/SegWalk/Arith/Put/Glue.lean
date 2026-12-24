@@ -36,11 +36,11 @@ theorem SegStep.then_writes {Y : BitVec 64 → Prop}
     (hY : ∀ p, Y p → SegW sa h' s'.seg pg n p ∨ W p) (hown : ∀ p, Y p → ¬ σ'.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i))
     (hh : SegHeld σ' m2.dmem sa h' s'' pg pgt ga n gh tb') (hg : s''.mem.g = s'.mem.g)
-    (ho : s'.seg.own = s.seg.own) :
+    (ho : s'.seg.own = s.seg.own) (hYm : ∀ p, Y p → (m1.dmem.get? p).isSome) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s'' tb' m m2 := by
   have h2 : SegStep rt S σ' sa h' s' pg pgt ga n gh tb' W σ' h' s'' tb' m1 m2 :=
     SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY hown
-      hgot hh hg
+      hgot hh hg hYm
   refine (SegStep.trans hl hb hs h2 ho fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id
   unfold scratchRet at h1 ⊢
   rwa [hr]
@@ -90,7 +90,7 @@ theorem stepped_write (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GPo
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   obtain ⟨hh2, hq'⟩ := hh σ2 h2 tb2 hs hq
   refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk hw
-    (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_) hh2 hg ho, hq'⟩
+    (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_) hh2 hg ho (fun p hp ↦ ?_), hq'⟩
   · rcases (hY p hp).1 with h | h
     · exact .inl (.inl h)
     · exact .inr ((hY p hp).2 h)
@@ -100,6 +100,9 @@ theorem stepped_write (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GPo
   · rcases (hY _ hp).1 with h | h
     · exact H.on.held.got _ List.mem_cons_self l hl i hi h
     · exact H.frame.got l hl i hi h
+  · rcases (hY p hp).1 with h | h
+    · exact mapped_byte (hs.held.mapped _ List.mem_cons_self) h
+    · exact hs.frame.1 p (mapped_byte H.frame.mapped h)
 
 /-- **A known word of a cut's region** at `off`, `n` bytes, its value `x`: the word at the region's
 base plus `off`. -/
@@ -304,6 +307,7 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
       (fun p hp ↦ .inr (hY p hp).2) (fun p hp ↦ frame_not_own H hs (hY p hp).1)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi (hY _ hp).1)
       (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (hY p h).1 hf) rfl ho
+      fun p hp ↦ hs.frame.1 p (mapped_byte H.frame.mapped (hY p hp).1)
   obtain ⟨σ3, h3, tb3, hsv, hdf2, hs2, hret⟩ := SegStep.of_post hp
   refine ⟨hsv, hdf2, ⟨σ3, h3, tb3, ?_, hret⟩, fun p hne ↦ ?_⟩
   rotate_left
@@ -324,7 +328,7 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
         · exact .inl (.inl h)
         · exact .inr h
         · exact .inl (.inr (.inr (.inl h)))
-    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 X.c.S p ∨
         (SegW X.c.sa h2 s'.seg X.c.pg X.c.n p ∨ False ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by

@@ -315,7 +315,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
       (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb (cacheNote s (cacheArgs m).1 (cacheArgs m).2)
       (fun _ ↦ False) (fun _ _ ↦ True) m m' := by
-  obtain ⟨hdf, σ', ctrl', t', hrt, hown, hat, hrep', -, hbl', hlive, hmv, -, -⟩ := hP
+  obtain ⟨hdf, σ', ctrl', t', hrt, hown, hat, hrep', -, hbl', hlive, hmv, -, -, hhk⟩ := hP
   have H := O.held
   have hnwS : NoWrap sa segBytes := H.disj.1 _ List.mem_cons_self
   have hb := blocks_cache h
@@ -435,7 +435,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     · rw [hrdi] at hp; exact .inl (hdr_seg hnwS hp)
     · exact .inr (.inl ⟨q, by rw [hb]; simp [hq], hpq⟩)
   obtain ⟨hs, hinv, hla, hso, ho, hgs⟩ := hrt
-  refine ⟨hdf, σ', { h with cx := ⟨ctrl', t'⟩ }, tb,
+  refine ⟨hdf, hhk, σ', { h with cx := ⟨ctrl', t'⟩ }, tb,
     ⟨hs, hinv, hla, fun p hp ↦ hso p fun hh ↦ hp ?_, fun p hp ↦ ?_, hgs⟩, fun p hp ↦ ?_, held,
     rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hbm ↦ ?_, by simp [htn], hemp, trivial⟩
   · rcases hh with hh | hh | hh | hh

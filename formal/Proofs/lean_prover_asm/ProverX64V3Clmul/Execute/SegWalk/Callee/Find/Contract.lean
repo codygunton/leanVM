@@ -38,7 +38,7 @@ theorem SegOn.post_of_tableAny (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     (hrp : RtPost rt S σ σ' (TableMem tb') m m') (hdf : m'.df = false)
     (htab : DlogTableAt σ' m'.dmem tb') (hts : TableStep tb tb')
     (hswap : LiveSwap σ σ' [] (tableNew tb tb'))
-    (hhand : HandedAll S σ σ' m m' (tableNew tb tb')) (hret : ret h m') :
+    (hhand : HandedAll S σ σ' m m' (tableNew tb tb')) (hret : ret h m') (hhk : HoleKept m m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb s (fun _ ↦ False) ret m m' := by
   have H := O.held
   have hF := KeccakGkr.Frame.of_post hrp
@@ -73,7 +73,7 @@ theorem SegOn.post_of_tableAny (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
                      rwa [base_off] at this) H.vtableOff
   have H2 := H1.agreeT hF.1 (fun p hp ↦ O.foot_same hrp (hp.elim .inl fun h ↦ .inr (.inr h))
     (O.not_table_built hts hhand hp)) htab hoff hoffE hvt
-  refine ⟨hdf, σ', h, tb', KeccakGkr.RtPost.of_frame hrp.1.1 (hF.mono (fun _ h ↦ h)
+  refine ⟨hdf, hhk, σ', h, tb', KeccakGkr.RtPost.of_frame hrp.1.1 (hF.mono (fun _ h ↦ h)
       fun _ h ↦ .inr (.inr h)) fun _ h ↦ h,
     fun p ho ↦ (hown p ho).elim .inl fun h ↦ .inr (.inl h), H2, rfl, hts, fun b ↦ ?_,
     fun b hb ↦ .inl hb, fun b hb ↦ ?_, fun c hc ↦ hc, hret⟩
@@ -143,7 +143,7 @@ theorem find_seg [Host] {rt : Runtime} {T : Nat} (hF : FindSpec rt T) :
   obtain ⟨hG, htab, hts, hvt, hvo, hco, hoff, htbo⟩ := O.findPre P.align hrdi.symm
   refine (hF σ gh s.mem.g tb m ⟨hG, hb, htab, hts, hvt, hvo, hco, hoff, htbo⟩).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, σ', tb', hpost, htab', hstep, -, hopt, hkeep⟩ | hstop
-  · obtain ⟨hdf, hrp, hno, -, hswap, -, hhand, -, -⟩ := hpost
+  · obtain ⟨hdf, hrp, hno, -, hswap, -, hhand, -, -, hhk⟩ := hpost
     have H := O.held
     -- The table's bytes and blocks are kept, so the call writes only `TABLE`'s memory.
     have hblk : ∀ b ∈ gh.blocks s.mem.g, b ∈ σ'.live := fun b hb ↦
@@ -181,7 +181,7 @@ theorem find_seg [Host] {rt : Runtime} {T : Nat} (hF : FindSpec rt T) :
           · exact .inr (.inl hb)
           · exact .inl ⟨h1, hb⟩
         · exact .inr (.inr h1)
-    exact .inl ⟨hpc, hrsp, O.post_of_tableAny hrp' hdf htab' hstep hswap' hhand hopt⟩
+    exact .inl ⟨hpc, hrsp, O.post_of_tableAny hrp' hdf htab' hstep hswap' hhand hopt hhk⟩
   · exact .inr hstop
 
 end

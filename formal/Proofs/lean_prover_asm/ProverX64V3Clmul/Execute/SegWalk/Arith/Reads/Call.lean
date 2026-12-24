@@ -81,6 +81,7 @@ theorem step_slot (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
       (fun p hp ho ↦ F.notOwned p ⟨_, List.mem_singleton_self _, (slot_in P hp).1⟩ ho)
       (fun l hl i hi hp ↦ F.got l hl i hi (slot_in P hp).1)
       (O.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ foot_not_frame O.held F hf (slot_in P h).1) rfl
+      fun p hp ↦ mapped_byte F.mapped (slot_in P hp).1
   refine (SegStep.trans P.on.rt.2.2.1 P.on.held.live hs hs2 hown fun p h1 h2 ↦ absurd (by
     unfold scratchRet at h1 ⊢; rw [hr, ← P.pre.rsp]; exact h1) h2).mono fun p hp ↦ hp.elim id id
 
@@ -141,7 +142,7 @@ theorem Seg.call (P : r.Pre) {sc : SegMem GPow} {X : SegHdrs → Prop} {d d1 : M
         · exact .inl (.inl h)
         · exact .inr h
         · exact .inl (.inr (.inr (.inl h)))
-    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 r.c.S p ∨
         (SegW r.c.sa h2 sc.seg r.c.pg r.c.n p ∨ False ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by

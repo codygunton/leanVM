@@ -268,7 +268,8 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
   have hsRefl : SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1
       (fun p ↦ c.W p ∨ InRange la 24 p) σ1 h1 s tb1 m m :=
     (segStep_of_frame (X := fun _ ↦ False) hOn hF
-      (ProverX64V3Clmul.KeccakGkr.Frame.refl hOn.rt) fun _ h ↦ h.elim).mono fun _ h ↦ h.elim
+      (ProverX64V3Clmul.KeccakGkr.Frame.refl hOn.rt) (fun _ h ↦ h.elim) (HoleKept.refl _)).mono
+      fun _ h ↦ h.elim
   have hoNotH1 : ∀ b ∈ hk.block lanesBytes, b ∉ h1.blocks := fun b hb hb1 ↦ by
     have := apart_self_pos (hap b hb b (List.mem_append_left _ hb1))
     have := (blk_pos P.live b hb).2

@@ -147,6 +147,7 @@ theorem entry_body {S : SState} {st : MachineData}
       (fun _ hp ↦ .inr hp) (fun p hp ↦ (P.stack0 (hX p hp)).2.1)
       (fun l hl i hi hp ↦ P.call.rt.2.2.2.2.2 l hl i hi (hX _ hp))
       (O.held.agree hk fun p hp ↦ hsame p fun hx ↦ P.notFoot0 (hX p hx) hp) rfl
+      fun p hp ↦ (P.stack0 (hX p hp)).1
   have hrsp' : rspOf st = c.R - 72#64 := by
     rw [show rspOf st = st.regs.get64 .rsp from rfl, hm.regs .rsp _ hrsp]
     show env.base 0 + BitVec.ofInt 64 8 = _

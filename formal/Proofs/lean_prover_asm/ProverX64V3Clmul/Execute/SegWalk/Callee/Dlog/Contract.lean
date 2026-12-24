@@ -132,19 +132,6 @@ theorem SegOn.not_table_built (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {tb
       · exact not_isNone_of_isSome hmap h1
       · exact h1
 
-/-- **The machine's regions are data memory.** -/
-theorem SegHeld.regions_mapped {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb) :
-    ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Mapped d r.1 r.2 := by
-  intro r hr
-  by_cases hf : r ∈ (sa, segBytes) :: (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n
-  · exact H.mapped r hf
-  · have : r ∈ h.blocks ∨ r ∈ gh.blocks s.mem.g := by
-      simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr hf
-      tauto
-    rcases this with hb | hb
-    · exact (H.live r hb).2.1
-    · exact (H.gLive r hb).2.1
-
 /-- **A call that writes `out` and builds `TABLE`, the machine left**: `SegCallPost` with the
 machine unchanged and `W` the `k` bytes of `out`, from the call's runtime postcondition (writes in
 `out` and `TABLE`'s memory), `out` apart from the machine's regions and static groups and not the
@@ -157,7 +144,7 @@ theorem SegOn.post_of_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {out 
     (hdf : m'.df = false) (hno : NotOwned σ' [(out, k)])
     (htab : DlogTableAt σ' m'.dmem (some x)) (hts : TableStep tb (some x))
     (hswap : LiveSwap σ σ' [] (tableNew tb (some x)))
-    (hhand : HandedAll S σ σ' m m' (tableNew tb (some x))) (hret : ret h m') :
+    (hhand : HandedAll S σ σ' m m' (tableNew tb (some x))) (hret : ret h m') (hhk : HoleKept m m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb s (InRange out k) ret m m' := by
   have H := O.held
   have hF := KeccakGkr.Frame.of_post hrp
@@ -197,7 +184,7 @@ theorem SegOn.post_of_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {out 
                      rwa [base_off] at this) H.vtableOff
   have H2 := H1.agreeT hF.1 (fun p hp ↦ O.foot_same hrp (hp.elim .inl fun h ↦ .inr (.inr h))
     fun hG ↦ hG.elim (fun h ↦ hout p h hp) (O.not_table_built hts hhand hp)) htab hoff hoffE hvt
-  refine ⟨hdf, σ', h, some x, KeccakGkr.RtPost.of_frame hrp.1.1 (hF.mono (fun _ h ↦ h)
+  refine ⟨hdf, hhk, σ', h, some x, KeccakGkr.RtPost.of_frame hrp.1.1 (hF.mono (fun _ h ↦ h)
       fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)) fun _ h ↦ h,
     fun p ho ↦ (hown p ho).elim .inl fun h ↦ .inr (.inl h), H2, rfl, hts, fun b ↦ ?_,
     fun b hb ↦ .inl hb, fun b hb ↦ ?_, fun c hc ↦ hc, hret⟩
@@ -242,7 +229,7 @@ theorem boundedDlog_seg [Host] {rt : Runtime} {S : Nat} (hD : DlogSpec rt S) :
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
   · obtain ⟨hdf, σ', x, hrp, htab, hts, hswap, hhand, hno, hw0, -, hwk⟩ := hpost
     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _
-      List.mem_cons_self)) hreg hemp hrp hdf hno htab hts hswap hhand ⟨rfl, hw0, hwk.1⟩⟩
+      List.mem_cons_self)) hreg hemp hrp hdf hno htab hts hswap hhand ⟨rfl, hw0, hwk.1⟩ hwk.2⟩
   · exact .inr hstop
 
 end

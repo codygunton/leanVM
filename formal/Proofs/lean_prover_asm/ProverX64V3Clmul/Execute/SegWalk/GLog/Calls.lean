@@ -103,7 +103,7 @@ variable [Host] {z : HCtx} {l : Loc} {σ : RtState} {h : SegHdrs} {s : SegMem GP
 theorem GSt.start (H : HFrame z) : GSt z l z.σ z.h z.s z.tb z.m0 :=
   ⟨rfl, SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
     H.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
-    (fun _ _ _ _ h ↦ h.elim) H.on.held rfl⟩
+    (fun _ _ _ _ h ↦ h.elim) H.on.held rfl (fun _ h ↦ h.elim)⟩
 
 /-- A machine of the same memory. -/
 theorem GSt.congr (hS : GSt z l σ h s tb m) (hd : m1.dmem = m.dmem) : GSt z l σ h s tb m1 where
@@ -116,7 +116,8 @@ theorem GSt.congr (hS : GSt z l σ h s tb m) (hd : m1.dmem = m.dmem) : GSt z l �
       live := hS.step.live
       handed := fun b hb ↦ (hS.step.handed b hb).imp id fun h ↦ ⟨hd ▸ h.1, h.2⟩
       tableHanded := fun b hb ↦ ⟨hd ▸ (hS.step.tableHanded b hb).1, (hS.step.tableHanded b hb).2⟩
-      empty := hS.step.empty }
+      empty := hS.step.empty
+      hole := fun p hp hn ↦ by rw [hd]; exact hS.step.hole p hp hn }
 
 /-- **The callees' stack is no read-only data.** -/
 theorem scratch_not_ro (H : HFrame z) {p : BitVec 64} (hp : scratch z.m0 (z.S + 8) p) :

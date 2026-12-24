@@ -64,7 +64,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64
 the segment's machine that leaves it as it was. -/
 theorem segStep_of_frame (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     (hF : FrameOk σ m.dmem R sa h s pg pgt ga n gh tb) (hf : ProverX64V3Clmul.KeccakGkr.Frame rt σ σ X (fun _ ↦ False) m m')
-    (hX : ∀ p, X p → scratchRet m S p ∨ InRange (frameReg R).1 (frameReg R).2 p) :
+    (hX : ∀ p, X p → scratchRet m S p ∨ InRange (frameReg R).1 (frameReg R).2 p)
+    (hhk : HoleKept m m') :
     SegStep rt S σ sa h s pg pgt ga n gh tb X σ h s tb m m' where
   frame := hf.mono (fun _ hp ↦ .inr (.inr hp)) fun _ hp ↦ hp.elim
   held := O.held.agree hf.1 fun p hp ↦ hf.2.2.2.1 p fun hh ↦ by
@@ -86,6 +87,7 @@ theorem segStep_of_frame (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   handed b hb := .inl hb
   tableHanded b hb := by rw [tableNew_self] at hb; cases hb
   empty := fun _ hc ↦ hc
+  hole := hhk
 
 end
 
@@ -125,7 +127,8 @@ theorem Mid.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : Mid c la hk s 
     {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr} (hS : StepAt c hk s m σ1 h1 tb1)
     {L : List (Nat × Nat)} (hL : fwOk L = true) (hav : avoids L 0 8 && avoids L 64 8 = true)
     (hf : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ1 (FrOff c L) (fun _ ↦ False) m m')
-    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15) :
+    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
+    (hhk : HoleKept m m') :
     Mid c la hk s m' ∧ StepAt c hk s m' σ1 h1 tb1 := by
   obtain ⟨hs0, hra, hOn, hF, hlk, hro, hbl, hap⟩ := hS
   obtain ⟨hR0, hla0, hbl0⟩ := M.entry
@@ -135,12 +138,12 @@ theorem Mid.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : Mid c la hk s 
   have hW : ∀ p, FrOff c L p → c.W p := fun p hp ↦ (fr_sound H hL hp).2.1
   have hs : SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (FrOff c L)
       σ1 h1 s tb1 m m' :=
-    segStep_of_frame hOn hF hf fun p hp ↦ by
+    segStep_of_frame hOn hF hf (fun p hp ↦ by
       rcases hW p hp with h' | h'
       · refine .inl ?_
         unfold scratchRet at h' ⊢
         rwa [hrspm, ← hR0]
-      · exact .inr h'
+      · exact .inr h') hhk
   have hst : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ1 h1 s tb1 c.m0 m' :=
     (SegStep.trans hla0 hbl0 hs0 hs M.own fun p h1 h2 ↦

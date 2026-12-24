@@ -97,7 +97,7 @@ theorem input_err (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     Eventually (step1 Host.exe)
       (fun st' ↦ ErrAtExit k c la hk ks [10485] .keccakInput st' ∨ AtStop st') st := by
   obtain ⟨M', hS'⟩ := Mid.of_frame H P M hS (L := lIn) (by decide) (by decide) A.frame A.rsp A.df
-    A.r15
+    A.r15 A.hole
   obtain ⟨hs0, hra, hOn, hF, -, hro, hbl, hap⟩ := hS'
   have hrsp : rspOf st.data = c.R := A.rsp
   obtain ⟨hS8, htop, e8⟩ := nums H

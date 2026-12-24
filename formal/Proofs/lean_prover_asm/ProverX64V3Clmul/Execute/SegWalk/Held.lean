@@ -278,12 +278,13 @@ and `bounded_dlog`'s table `tb'` (`SegHeld`, the pages, the g-power table and it
 memory changed only in what a call on the segment writes (`SegW`), in `W` and in `TABLE`'s memory;
 the runtime owns only what it owned, what was unmapped and the segment's old blocks; the
 segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the new
-tables' static groups old ones; the direction flag clear; and the call's own result `ret h'`. -/
+tables' static groups old ones; the direction flag clear; the hole left alone (`HoleKept`); and the
+call's own result `ret h'`. -/
 def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (s' : SegMem GPow) (W : BitVec 64 → Prop)
     (ret : SegHdrs → MachineData → Prop) (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ∃ (σ' : RtState) (h' : SegHdrs) (tb' : Option GPowHdr),
+  m'.df = false ∧ HoleKept m m' ∧ ∃ (σ' : RtState) (h' : SegHdrs) (tb' : Option GPowHdr),
     RtPost rt S σ σ' (fun p ↦ SegW sa h s.seg pg n p ∨ W p ∨ TableMem tb' p) m m' ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions h.blocks p) ∧
     SegHeld σ' m'.dmem sa h' s' pg pgt ga n gh tb' ∧ s'.mem.g = s.mem.g ∧ TableStep tb tb' ∧

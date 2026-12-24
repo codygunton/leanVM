@@ -191,7 +191,7 @@ theorem Body0.finish (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st' : MachineDa
       (InRange c.out faultBytes) σ1 h1 s1 tb1 st st' :=
     SegStep.of_writes B.on.rt.2.1 B.on.rt.2.2.1 B.on.rt.2.2.2.2.1 H1.live hk hw
       (fun _ hp ↦ .inr hp) hown1 (fun l hl i hi hp ↦ hgoto l hl i hi hp)
-      (H1.agree hk fun p hp ↦ hw p (hfoot p hp)) rfl
+      (H1.agree hk fun p hp ↦ hw p (hfoot p hp)) rfl fun p hp ↦ B.step.frame.1 p (P.out0 hp).1
   have hs := SegStep.trans P.call.rt.2.2.1 P.call.held.live B.step hs2 B.own
     fun _ hp _ ↦ P.stack0 hp
   exact hs.post ⟨fun r hr ↦ hsv r hr, hs.frame.1⟩ hdf (fun _ hp ↦ hp) (hret _)

@@ -343,7 +343,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       keep := fun _ _ _ ↦ rfl
       step := ⟨σ1, h1, tb1, SegStep.of_writes (X := fun _ ↦ False) Hc.on.rt.2.1 Hc.on.rt.2.2.1
         Hc.on.rt.2.2.2.2.1 Hc.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-        (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) Hc.on.held rfl⟩ }
+        (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) Hc.on.held rfl (fun _ h ↦ h.elim)⟩ }
   have hr15' : reg st1.data .r15 = reg c.m0 .r15 := by
     show st1.data.regs.get64 .r15 = _
     rw [hm.regs .r15 _ hr15]

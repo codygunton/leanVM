@@ -42,13 +42,15 @@ def lOk : List (Nat × Nat) :=
   [(0, 8), (536, 752), (536, 736), (856, 1056), (1544, 1744), (1800, 1808)]
 
 /-- **After `keccak_input`**, at `d`, from the reads' end `m` in the runtime `σ1`: memory changed
-only in `FrOff c L`, the runtime's state kept; RSP `R`, the direction flag clear, R15 kept. -/
+only in `FrOff c L`, the runtime's state kept, the hole left alone; RSP `R`, the direction flag
+clear, R15 kept. -/
 structure AfterIn [Kraken.Labels] (c : OpCtx) (σ1 : RtState) (m : MachineData) (L : List (Nat × Nat))
     (d : MachineData) : Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ1 (FrOff c L) (fun _ ↦ False) m d
   rsp : rspOf d = c.R
   df : d.df = false
   r15 : reg d .r15 = reg m .r15
+  hole : HoleKept m d
 
 end
 
@@ -98,6 +100,8 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
   have hs1 : SameOutside m.dmem st1.data.dmem (FrOff c lIn) := hraw1.mono fun a ha ↦
     (frame_writes (X := cIn) rfl rfl (by omega) (by simp) ha).mono (by simp [lIn])
   have hf1 := frame_of_frOff H hOn hF hrsp (by decide) hk1 hs1
+  have hhk1 : HoleKept m st1.data :=
+    HoleKept.of_sameOutside hs1 fun _ hp ↦ frOff_mapped H hOn hF hrsp (by decide) hp
   have hrspE1 : rspOf st1.data = c.R - 8#64 := by
     show st1.data.regs.get64 .rsp = _
     rw [hm1.regs .rsp _ hrsp1]
@@ -158,13 +162,14 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     ⟨hCP.rt, hdf1, by rw [hrdi]; exact out_ok H hF hk1 hrspE1 (by decide) (by decide), hflags,
       M.len, hlimbs, hap⟩ (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
   -- Back from `keccak_input` (5697).
-  obtain ⟨hdf2, hrt2, -, hres⟩ := hpost
+  obtain ⟨hdf2, hrt2, hhkC, hres⟩ := hpost
   rw [hrdi] at hres hrt2
   have hrspE2 : rspOf st2.data = c.R := by rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
   have hf2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ1 (FrOff c lIn) (fun _ ↦ False) m st2.data :=
     frame_then hf1 (ProverX64V3Clmul.KeccakGkr.Frame.of_post hrt2) (fun _ h ↦ h)
       (fun p hp ↦ scratch_frOff H hrspE1 hp)
       fun p hp ↦ res_frOff H (o := 528) (n := 216) (by decide) (by decide) (by simp [lIn]) hp
+  have hhk2 : HoleKept m st2.data := hhk1.trans hhkC
   have hr152 : reg st2.data .r15 = reg m .r15 :=
     (hrt2.1.1 .r15 rfl).trans ((hm1.regs .r15 _ hr151).trans rfl)
   -- The result's walk (`wRes`).
@@ -248,7 +253,8 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
           (List.mem_range.mpr ht)
         simpa only [Bool.and_eq_true, decide_eq_true_eq] using h
       refine ⟨lanes, rfl, ⟨hf3.mono (fun p hp ↦ hp.mono (by decide)) fun _ h ↦ h,
-        hrspL hm3 hrspO, hm3.df.trans hdf2, hr15L hm3 hr15O⟩,
+        hrspL hm3 hrspO, hm3.df.trans hdf2, hr15L hm3 hr15O,
+        hhk2.trans (ProverX64V3Clmul.Hints.holeKept_of_match hwf2 rfl hm3)⟩,
         (hm3.regs .rbx _ hrbxO).trans hlenL, fun l hl ↦ ⟨?_, ?_⟩⟩
       · have h := match_word hm3 hb0 (o := 528 + 8 * l) (by omega) fun i hi ↦ by
           rw [show 528 + 8 * l + 8 + i = 536 + 8 * l + i by omega]; exact (hcopy l hl i hi).1
@@ -272,7 +278,8 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       have hf3 := leaf (lim := []) hm3 hww0 (by simp) (by decide)
       refine herr st3 ci hpc3 hki hci
         ⟨hf3.mono (fun p hp ↦ hp.mono (by simp [lIn])) fun _ h ↦ h, hrspL hm3 hrsp0,
-          hm3.df.trans hdf2, hr15L hm3 hr150⟩ ?_
+          hm3.df.trans hdf2, hr15L hm3 hr150,
+          hhk2.trans (ProverX64V3Clmul.Hints.holeKept_of_match hwf2 rfl hm3)⟩ ?_
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_off] at hcw
       exact hcw.of_agree fun i _ ↦
         (hm3.sameOutside_within hwf2 hww0) _ fun ⟨q, hq, _⟩ ↦ by cases hq

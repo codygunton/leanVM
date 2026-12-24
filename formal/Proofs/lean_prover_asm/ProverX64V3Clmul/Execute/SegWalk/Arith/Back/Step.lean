@@ -246,7 +246,7 @@ theorem step_frame (H : OpPre c)
     (fun p hp ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, backW_frame H hp⟩)
     (fun l hl i hi hp ↦ hF.got l hl i hi (backW_frame H hp))
     (hOn.held.agree hk fun p hp ↦ hs p fun hq ↦ foot_not_frame hOn.held hF hp (backW_frame H hq))
-    rfl
+    rfl fun _ hp ↦ mapped_byte hF.mapped (backW_frame H hp)
 
 /-- A byte of the frame is data memory, not the runtime's, in none of the segment's blocks. -/
 theorem frame_byte (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)

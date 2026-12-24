@@ -98,7 +98,7 @@ theorem post_chgW (hS : r.Seg σc hc sc tbc d) {d1 d2 : MachineData}
     (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc'
       W' ret d1 d2) {a : BitVec 64} (hne : d2.dmem.get? a ≠ d1.dmem.get? a) :
     W' a ∨ InRange r.c.sa 272 a ∨ r.O a ∨ Unm r.m a := by
-  obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+  obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
   have hunm : (d1.dmem.get? a).isNone → Unm r.m a := fun h ↦
     isNone_of_kept hS.step.frame.1 (isNone_of_kept hk1 h)
   have hc : σc.own a ∨ scratch d1 r.c.S a ∨

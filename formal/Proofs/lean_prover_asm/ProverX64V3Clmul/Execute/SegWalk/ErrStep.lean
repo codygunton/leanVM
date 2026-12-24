@@ -770,7 +770,7 @@ theorem err_callAt (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo gc 
         st.data st1.data :=
       SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk1 hw1
         (fun p hp ↦ .inr (.inr hp)) hnoF (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
-        hPc.held rfl
+        hPc.held rfl fun p hp ↦ hs.frame.1 p (frame_byte HF hp).1
     refine (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 hown1 fun p h1 h2 ↦ ?_).mono
       fun p hp ↦ hp.elim id id
     unfold scratchRet at h1 h2

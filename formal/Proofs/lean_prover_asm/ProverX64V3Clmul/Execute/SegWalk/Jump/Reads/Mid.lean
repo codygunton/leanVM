@@ -76,6 +76,7 @@ theorem mid_of_cells (H : OpPre c) (hF : JumpFrame c) {ac ad af : Nat} {m : Mach
       (fun p hp ↦ H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (H.on.held.agree hk fun p hp ↦ hsF p (foot_not_frame H.on.held H.frame hp)) rfl
+      fun p hp ↦ mapped_byte H.frame.mapped hp
   have hrows : RowsAt c.σ m.dmem c.R c.s.seg c.rs := by
     refine H.rows.agree (fun p hp ↦ hD.same p fun hx ↦ ?_) fun b hb ↦ (H.rows.live b hb).1
     have hin := cellsW_in HF hx

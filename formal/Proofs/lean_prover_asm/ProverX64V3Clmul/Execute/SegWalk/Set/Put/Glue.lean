@@ -290,7 +290,7 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
         · exact .inl (.inl h)
         · exact .inr h
         · exact .inl (.inr (.inr (.inl h)))
-    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 X.c.S p ∨
         (SegW X.c.sa h2 s'.seg X.c.pg X.c.n p ∨ False ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by

@@ -338,7 +338,7 @@ theorem bounds_ok (hal : X.c.R.toNat % 16 = 0) {env : Env} (hb : env.base 0 = X.
 theorem stepped_refl (H : PPre X) {fr : List (Nat × Nat)} : Stepped X fr X.s (fun _ ↦ True) X.m :=
   ⟨X.σ1, X.h1, X.tb1, SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1
     H.on.rt.2.2.2.2.1 H.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl, trivial⟩
+    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl (fun _ h ↦ h.elim), trivial⟩
 
 /-- **The entry's state matches the cut `entry`.** -/
 theorem entry_match (H : PPre X) (hv : ValRegs X.m X.v) (hrsi : (reg X.m .rsi).toNat = X.ac)
