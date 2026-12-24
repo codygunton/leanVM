@@ -187,36 +187,56 @@ theorem walk_df (hp : Placed code k) (hdk : DfKept) {i : Nat} {S : SState} {lv :
     fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦
       ⟨lf, hlf, h, hdf⟩
 
-/-- RSP's 16 bytes from `8` below as a walk's region `0`. -/
-@[expose] def stackS : SState := init [16] [(.rsp, .ptr 0 8)]
-
-/-- **A panic's block**: its walk calls a stop entry, so the machine stops. -/
-theorem stop_block (hp : Placed code k) {j j' : Nat} {cs : List (SBool × Bool)} {S : SState}
-    {l : Label} (hw : run code jt [] j stackS = some [⟨cs, S, .call l j'⟩]) (hl : l ∈ stopEntries)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
-    (hM : Mapped st.data.dmem (rspOf st.data - 8#64) 16) (hN : NoWrap (rspOf st.data - 8#64) 16) :
-    Eventually (step1 Host.exe) AtStop st := by
-  let env : Env := { Env.ofMachine st.data [(rspOf st.data - 8#64, 16)] (fun _ ↦ 0)
-    (Host.addrOf (k + j')).toBitVec with roRegions := [] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro ⟨⟨hM, hN⟩, trivial⟩ ?_
-    intro q q' b b' n n' _ hne h1 h2
-    have hq : q < 1 := (List.getElem?_eq_some_iff.mp h1).1
-    have hq' : q' < 1 := (List.getElem?_eq_some_iff.mp h2).1
-    omega
-  have hm : Match env stackS st.data := by
-    refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show rspOf st.data = rspOf st.data - 8#64 + BitVec.ofInt 64 8
-    rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
-  refine walk_cases hp hw hwf (fun lf hlf ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    subst hlf
-    rfl) hpc hm fun lf hlf st' h ↦ ?_
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  subst hlf
-  exact .done _ ⟨l, hl, h.2.2.1⟩
-
 end
+
+/-! ### The checks that pass -/
+
+/-- **A slot inside `committed` does not borrow**: with `idx + 64 ≤ len`, the bounds check's first
+leaf (`len < idx`, `slice_index_fail`) is not taken. -/
+theorem not_borrow [Kraken.Labels] {env : Env} {a b : Sym} {len idx : Nat}
+    {rest : List (SBool × Bool)} (h : CondsOk env ((SBool.cmp .ult .W64 a b, true) :: rest))
+    (ha : a.eval env = BitVec.ofNat 64 len) (hb : b.eval env = BitVec.ofNat 64 idx)
+    (hlen : len < 2 ^ 64) (hidx : idx < 2 ^ 64) (hfit : idx + 64 ≤ len) : False := by
+  simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, ha, hb] at h
+  have h1 := h.1
+  rw [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hlen, Nat.mod_eq_of_lt hidx] at h1
+  omega
+
+/-- **A slot inside `committed` is not short**: with `idx + 64 ≤ len`, the bounds check's second
+leaf (`len - idx ≤ 63`, `slice_index_fail`) is not taken. -/
+theorem not_short [Kraken.Labels] {env : Env} {a b : Sym} {len idx : Nat}
+    {rest : List (SBool × Bool)}
+    (h : CondsOk env (((SBool.cmp .ult .W64 (.bin .sub .W64 a b) (.lit 63)).or
+      (SBool.cmp .eq .W64 (.bin .sub .W64 a b) (.lit 63)), true) :: rest))
+    (ha : a.eval env = BitVec.ofNat 64 len) (hb : b.eval env = BitVec.ofNat 64 idx)
+    (hlen : len < 2 ^ 64) (hidx : idx < 2 ^ 64) (hfit : idx + 64 ≤ len) : False := by
+  simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, Bool.or_eq_true, Sym.eval,
+    BinOp.apply, ext_W64, ha, hb] at h
+  have hsub : (BitVec.ofNat 64 len - BitVec.ofNat 64 idx).toNat = len - idx := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen,
+      Nat.mod_eq_of_lt hidx]
+    omega
+  rcases h.1 with h1 | h1
+  · rw [BitVec.ult, decide_eq_true_eq, hsub] at h1
+    simp only [BitVec.toNat_ofNat] at h1
+    rw [show (63 : Nat) % 2 ^ Width.W64.bits = 63 from rfl] at h1
+    omega
+  · have h2 := congrArg BitVec.toNat (beq_iff_eq.mp h1)
+    rw [hsub] at h2
+    simp only [BitVec.toNat_ofNat] at h2
+    rw [show (63 : Nat) % 2 ^ Width.W64.bits = 63 from rfl] at h2
+    omega
+
+/-- **An equality check that holds is passed**: the leaf of `s ≠ t` is not taken when `s` and `t`
+evaluate alike (the `BitFold`'s `assert_eq!`s). -/
+theorem not_ne [Kraken.Labels] {env : Env} {s t : Sym} {rest : List (SBool × Bool)}
+    (h : CondsOk env (((SBool.cmp .eq .W64 s t).not, true) :: rest))
+    (hst : s.eval env = t.eval env) : False := by
+  simp only [CondsOk, AllOf] at h
+  have h1 := h.1
+  simp only [SBool.eval, CmpOp.apply, hst, beq_self_eq_true, Bool.not_true] at h1
+  exact absurd h1 (by decide)
 
 end
 

@@ -594,7 +594,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
       frame_sub (reg m .rsp) (by omega) (by omega), ite_eq_right (by omega)]
   -- The epilogue.
   refine (ep_block T.in_ep T.ok_ep s7 hpc7 ?_ ?_).mono
-    fun s8 ⟨hpc8, hrsp8, hpush8, hr8, hmem8, hdf8⟩ ↦ .inl ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    fun s8 ⟨hpc8, hrsp8, hpush8, hr8, hmem8, hdf8⟩ ↦ ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · unfold NoWrap
     rw [hrsp7]
     omega

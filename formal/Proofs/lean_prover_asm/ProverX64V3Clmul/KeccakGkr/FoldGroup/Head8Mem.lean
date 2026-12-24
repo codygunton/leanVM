@@ -22,6 +22,26 @@ theorem load_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x.toNat) : env.load r o 8 = x := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-- **The `BitFold`'s count words, as a walk loads them**: an environment whose region `r` is the
+`BitFold`'s words from `32`, as at the entry, loads its nibble entries' count `24 N` at `8` and `N`
+at `16`, so its checks (`assert_eq!`) pass. -/
+theorem bitFold_words [Kraken.Labels] {env : Env} {r N : Nat} {f nib : BitVec 64} {ws : List E}
+    {d0 : DataMem} (hbf : FoldBitFoldAt d0 N f nib ws) (hb : env.base r = f + 32#64)
+    (hd : ∀ i < 24, env.mem0.get? (f + 32#64 + BitVec.ofNat 64 i) =
+      d0.get? (f + 32#64 + BitVec.ofNat 64 i)) :
+    env.load r 8 8 = BitVec.ofNat 64 (24 * N) ∧ env.load r 16 8 = BitVec.ofNat 64 N := by
+  obtain ⟨-, h40, h48, -⟩ := hbf
+  have w : ∀ {o v : Nat}, o + 8 ≤ 24 → UsizeAt d0 (f + 32#64 + BitVec.ofNat 64 o) v →
+      env.load r o 8 = BitVec.ofNat 64 v := fun {o v} ho hu ↦ by
+    refine load_of_wordAt ?_
+    rw [hb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1]
+    refine (UsizeAt.wordAt hu).of_agree fun i hi ↦ ?_
+    rw [BitVec.add_assoc (f + 32#64), ← BitVec.ofNat_add]
+    exact hd (o + i) (by omega)
+  refine ⟨w (o := 8) (by decide) ?_, w (o := 16) (by decide) ?_⟩
+  · rwa [show f + 32#64 + BitVec.ofNat 64 8 = off f 40 by simp only [off]; bv_omega]
+  · rwa [show f + 32#64 + BitVec.ofNat 64 16 = off f 48 by simp only [off]; bv_omega]
+
 /-- The bytes of a word at an environment's region `r`, offset `o`. -/
 theorem get?_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x.toNat) {t : Nat} (ht : t < 8) :
@@ -71,7 +91,7 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
     {m0 : MachineData} {st : MachineState} (h : AtA k S ws cs n slots start out m0 st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := h.pre
   obtain ⟨hlen, htop24, hr8, hr9, hout⟩ := hargs
@@ -191,7 +211,6 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     have := get?_of_wordAt (env := env) (r := 3) (o := 0) (x := (Kraken.Labels.label! "memset").toBitVec)
       (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hgotS) hi
     exact this
-  have hBN : NoWrap (base8 m0) 2248 := by unfold NoWrap; omega
   have hkept : ∀ {m : MachineData} {S : SState}, Match env S m → Kept m0.dmem m.dmem :=
     fun hm' p hp ↦ hm'.kept_ro hwf p (h.mapped p hp)
   refine Eventually.bind (walk_df hp hdk wB hwf (fun lf hlf ↦ by
@@ -202,11 +221,11 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     · exact (rfl : (Host.addrOf (k + 138)).toBitVec = _)) h.pc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.mono (stop_at hp wP15 (by simp [stopEntries]) hBN hpc1
-      (rsp_ptr8 hm1 wB_stops.1) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
-  · exact Eventually.mono (stop_at hp wP16 (by simp [stopEntries]) hBN hpc1
-      (rsp_ptr8 hm1 wB_stops.2) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
+  have hwd := bitFold_words (env := env) (r := 1) ⟨h32, h40, h48, hfN, hnibN, hnib⟩ rfl
+    fun i hi ↦ hdat _ (hd1 i hi)
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact (not_ne hc (by show env.load 1 16 8 = _; rw [hwd.2]; rfl)).elim
+  · exact (not_ne hc (by show env.load 1 8 8 = _; rw [hwd.1]; rfl)).elim
   obtain ⟨hcols, hwr, -, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wB_memset
   -- the call of `memset`
   have hb0 : env.base 0 = base8 m0 := rfl
@@ -244,7 +263,7 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       rw [hB 672 (by decide)]
       omega
   refine call_leaf (env := env) hpc1 hset hPc
-    fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ .done _ (.inr ⟨nib, ?_⟩)
+    fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ .done _ ⟨nib, ?_⟩
   rw [hdst, hlen1] at hbytes hso
   rw [hsi] at hbytes
   -- memory after `memset`
@@ -364,17 +383,13 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       omega
   · exact fun p hp ↦ hkept3 p (hkept hm1 p hp)
 
-/-- **`fold_group::<8>`'s head**: from the entry, the cut or a stop. -/
+/-- **`fold_group::<8>`'s head**: from the entry, the slot inside `committed`, the cut. -/
 theorem head8 (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset : MemsetSpec S') :
     HeadSpec 8 k S := by
-  intro ws cs n slots start out m0 hpre
-  refine (stepA hp hdk hS hpre).bind fun st h ↦ ?_
-  rcases h with hs | hA
-  · exact .done _ (.inr hs)
-  refine (stepB hp hdk hS hset hA).bind fun st2 h2 ↦ ?_
-  rcases h2 with hs | ⟨nib, hM⟩
-  · exact .done _ (.inr hs)
-  exact (stepC hp hdk hS hM).mono fun _ h ↦ .inl ⟨nib, h⟩
+  intro ws cs n slots start out m0 hpre hfit
+  refine (stepA hp hdk hS hpre hfit).bind fun st hA ↦ ?_
+  refine (stepB hp hdk hS hset hA).bind fun st2 ⟨nib, hM⟩ ↦ ?_
+  exact (stepC hp hdk hS hM).mono fun _ h ↦ ⟨nib, h⟩
 
 end
 

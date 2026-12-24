@@ -16,7 +16,6 @@ through the byte transpose to the loop's head again or past the loop.
 - `apart_of_outside`, `off_frame`, `frame_mapped`, `read_offF`, `slot_offF`: the frame, mapped
   and apart from the data a walk reads.
 - `FoldBitFoldAt.mapped`: the `BitFold`'s words the heads read are mapped.
-- `stopAt`: a panic's block stops the machine.
 - `memset_leaf`: a walk's call of `memset` on a run of the frame above RSP.
 -/
 
@@ -200,19 +199,6 @@ theorem FoldBitFoldAt.mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : L
       simp only [off]; bv_omega] at this
 
 variable [Host]
-
-/-- **A panic's block** of any code: from RSP `8` above a mapped run of at least `16` bytes, the
-machine stops. -/
-theorem stopAt {code : List Directive} {k j j' : Nat} {cs : List (SBool × Bool)} {S : SState}
-    {l : Label} (hp : Placed code k)
-    (hw : run code (jumpTable code) [] j stackS = some [⟨cs, S, .call l j'⟩])
-    (hl : l ∈ stopEntries) {B : BitVec 64} {sz : Nat} (hsz : 16 ≤ sz) (hBN : NoWrap B sz)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hrsp : rspOf st.data = B + 8#64)
-    (hM : Mapped st.data.dmem B sz) :
-    Eventually (step1 Host.exe) AtStop st := by
-  have e : rspOf st.data - 8#64 = B := by rw [hrsp, BitVec.add_sub_cancel]
-  exact stop_block hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
-    (by rw [e]; unfold NoWrap at hBN ⊢; omega)
 
 /-- **A call of `memset`** with RSP at `B`, on the `len` bytes at `B + o` (`8 ≤ o`), the `S'` bytes
 below `B` the callee's stack: the machine returns to the directive after the call with RSP `B + 8`,

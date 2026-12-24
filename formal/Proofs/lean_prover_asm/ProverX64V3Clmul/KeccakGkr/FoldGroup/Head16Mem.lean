@@ -44,7 +44,7 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
     {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
     {m0 : MachineData} {st : MachineState} (h : AtPast k S ws cs n slots start out m0 st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨hI, hpc⟩ := h
   have hpre' := hI.pre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -122,13 +122,10 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
     · exact (rfl : (Host.addrOf (k + 162)).toBitVec = _)) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.mono (stopAt hp wP16 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
-  · exact Eventually.mono (stopAt hp wP17 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.2).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+  have hwd := bitFold_words (env := env) (r := 1) hbf rfl fun i hi ↦ hdat _ (hd1 i hi)
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact (not_ne hc (by show env.load 1 16 8 = _; rw [hwd.2]; rfl)).elim
+  · exact (not_ne hc (by show env.load 1 8 8 = _; rw [hwd.1]; rfl)).elim
   obtain ⟨hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr152, hwr, hkeep2⟩ := wT_memset
   have hrspB : rspOf st1.data = base m0 := by
     show reg st1.data .rsp = _
@@ -166,7 +163,7 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have := hB (x + j) (by omega)
     exact h21 _ (by omega) (by omega) (by omega)
-  refine .done _ (.inr ⟨nib, ⟨⟨hI.pre, hrsp3, (hkeepR .rbp (by simp)).trans hI.rbp,
+  refine .done _ (⟨nib, ⟨⟨hI.pre, hrsp3, (hkeepR .rbp (by simp)).trans hI.rbp,
     (hkeepR .r12 (by simp)).trans hI.r12, (hkeepR .r13 (by simp)).trans hI.r13,
     (hkeepR .r14 (by simp)).trans hI.r14, hI.fp.of_agree fun j hj ↦ ?_,
     fun q hq ↦ (hI.pushes q hq).of_agree fun j hj ↦ ?_, fun j hj q hq ↦ ?_, fun a ha ↦ ?_,
@@ -305,29 +302,20 @@ theorem stepC (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws : 
   · exact fun a ha ↦ (hsame a).trans (h.same a ha)
   · exact fun a ha ↦ by rw [hsame]; exact h.mapped a ha
 
-/-- **`fold_group::<16>`'s head**: from the entry, the cut or a stop. -/
+/-- **`fold_group::<16>`'s head**: from the entry, the slots inside `committed`, the cut. -/
 theorem head16 (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset : MemsetSpec S') :
     HeadSpec 16 k S := by
-  intro ws cs n slots start out m0 hpre
-  have hpost : ∀ st, (AtStop st ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st) →
-      Eventually (step1 Host.exe) (fun st ↦
-        (∃ nib, ColsAt 16 k S ws cs n slots start out nib m0 st) ∨ AtStop st) st := by
-    rintro st (hs | ⟨nib, hM⟩)
-    · exact .done _ (.inr hs)
-    · exact (stepC hp hdk hS hM).mono fun _ h ↦ .inl ⟨nib, h⟩
+  intro ws cs n slots start out m0 hpre hfit
   refine (stepA hp hdk hS hset hpre).bind fun st0 h0 ↦ ?_
-  refine (stepL1 hp hdk hS h0).bind fun st1 h1 ↦ ?_
-  rcases h1 with hs | h1
-  · exact .done _ (.inr hs)
+  refine (stepL1 hp hdk hS h0 hfit).bind fun st1 h1 ↦ ?_
   refine (stepL2 hp hdk hS h1).bind fun st2 h2 ↦ ?_
   rcases h2 with ⟨-, h2⟩ | ⟨h, -⟩
-  · refine (stepL1 hp hdk hS h2).bind fun st3 h3 ↦ ?_
-    rcases h3 with hs | h3
-    · exact .done _ (.inr hs)
+  · refine (stepL1 hp hdk hS h2 hfit).bind fun st3 h3 ↦ ?_
     refine (stepL2 hp hdk hS h3).bind fun st4 h4 ↦ ?_
     rcases h4 with ⟨h, -⟩ | ⟨-, h4⟩
     · exact absurd h (by decide)
-    exact (stepT hp hdk hS hset h4).bind hpost
+    exact (stepT hp hdk hS hset h4).bind fun st5 ⟨nib, hM⟩ ↦
+      (stepC hp hdk hS hM).mono fun _ h ↦ ⟨nib, h⟩
   · exact absurd h (by decide)
 
 end

@@ -27,7 +27,6 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup16
   its address), the `memset` of the words' buffer (region 2 the GOT slot), or the panics (431, 438).
 - `wC` from `memset`'s return (162): RBX to the nibble entries' second half, the mask broadcast
   (region 1 `.LCPI264_1`), RDX the columns' upper half, to the limb loop's head (166).
-- `wP15`, `wP18`, `wP16`, `wP17` from the panics' blocks: the call of a stop entry.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup.H16
@@ -77,11 +76,6 @@ sym_walk wL1 := run C (jumpTable C) [35, 420, 425] 26 sL1
 sym_walk wL2 := run C (jumpTable C) [26, 148] 35 sL2
 sym_walk wT := run C (jumpTable C) [431, 438] 148 sT
 sym_walk wC := run C (jumpTable C) [166] 162 sC
-sym_walk wP15 := run C (jumpTable C) [] 420 stackS
-sym_walk wP18 := run C (jumpTable C) [] 425 stackS
-sym_walk wP16 := run C (jumpTable C) [] 431 stackS
-sym_walk wP17 := run C (jumpTable C) [] 438 stackS
-
 
 @[expose] public section
 
@@ -118,7 +112,7 @@ registers kept. -/
 def L1Ok (S : SState) : Prop := S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
     S.reg .rdi = some idxS ∧ keeps S [.rax, .rbx, .rcx, .rsi, .rbp, .r8, .r12, .r13, .r14, .r15] = true
 
-theorem wL1_states : L1Ok wL1.S0 ∧ L1Ok wL1.S1 := by
+theorem wL1_load : L1Ok wL1.S1 := by
   unfold L1Ok
   heavy_decide
 
@@ -127,9 +121,6 @@ theorem wL2_body : colsOkAt wL2.S0 2 0 1 = true ∧ wL2.S0.reg .rsp = some (.ptr
     wL2.S0.reg .rbx = some (.reg .rax) ∧ wL2.S0.reg .rcx = some (.lit 0) ∧
     wL2.S0.reg .r15 = some (.lit 1) ∧
     keeps wL2.S0 [.rax, .rsi, .rbp, .r8, .r12, .r13, .r14] = true := by heavy_decide
-
-theorem wT_stops : wT.S0.reg .rsp = some (.ptr 0 8) ∧ wT.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
 
 theorem wT_memset : wT.S2.reg .rsp = some (.ptr 0 0) ∧ wT.S2.reg .rdi = some (.ptr 0 176) ∧
     wT.S2.reg .rdx = some (.lit 1536) ∧ wT.S2.reg .rsi = some (.lit 0) ∧

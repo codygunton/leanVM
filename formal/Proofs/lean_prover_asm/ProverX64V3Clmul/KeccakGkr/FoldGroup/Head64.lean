@@ -203,14 +203,15 @@ theorem stepA64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S)
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
     omega
 
-/-- **Slot `i`'s bounds checks**: a stop, or the first load, RAX the slot's word index, its 64 words
-inside `committed`. -/
+/-- **Slot `i`'s bounds checks**, its 64 words inside `committed`: they pass, to the first load,
+RAX the slot's word index. -/
 theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : MachineState}
-    (h : Inv64 S ws cs n slots start out m0 i st) (hpc : st.pc = Host.addrOf (k + 146)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 155) ∧
+    (h : Inv64 S ws cs n slots start out m0 i st) (hpc : st.pc = Host.addrOf (k + 146))
+    (hfit : ∀ s ∈ slots, s * n + start + 64 ≤ cs.length) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 155) ∧
       Inv64 S ws cs n slots start out m0 i st' ∧
       reg st'.data .rax = BitVec.ofNat 64 (idx64 slots n start i) ∧
-      idx64 slots n start i + 64 ≤ cs.length)) st := by
+      idx64 slots n start i + 64 ≤ cs.length) st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, -, -, -, -, -, -, hrd, -, -⟩ :=
     id h.pre
   obtain ⟨hlen, htop24, hr9, hnw, hsl, hstart, hout⟩ := hargs
@@ -245,25 +246,10 @@ theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
     show reg st.data .r8 + reg st.data .r14 * 8#64 = _
     rw [h.regs .r8 (by simp [loopRegs]), h.r14, show (8#64) = BitVec.ofNat 64 8 from rfl,
       ← BitVec.ofNat_mul, Nat.mul_comm]
-  have hfrM : Mapped st.data.dmem (base64 m0) 5832 := fun j hj ↦
-    h.mapped _ (stack_mapped hst (a := 5824) (n := 5832) hS8 (by omega) j hj)
-  have hBN : NoWrap (base64 m0) 5832 := by unfold NoWrap; omega
-  have hrspK : ∀ {S1 : SState} {st1 : MachineState}, Match env S1 st1.data →
-      keeps S1 [.rsp] = true → rspOf st1.data = base64 m0 + 8#64 :=
-    fun hm1 hk ↦ (Match.reg_kept hm1 hk List.mem_cons_self).trans h.rsp
-  refine Eventually.bind (walk_df hp hdk wL1 hwf (fun lf hlf ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
-    fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · exact (stopAt hp wPan16 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.1) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).mono fun _ h ↦ .inl h
-  · exact (stopAt hp wPan19 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.2) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).mono fun _ h ↦ .inl h
-  obtain ⟨hmem1, hrax1, hkeep1⟩ := wL1_load
-  have hidxLt : idx64 slots n start i < 2 ^ 64 :=
-    hslot _ (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil])
+  have hmemi : slots.getD i 0 ∈ slots := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil]
+  have hidxLt : idx64 slots n start i < 2 ^ 64 := hslot _ hmemi
+  have hfit0 : idx64 slots n start i + 64 ≤ cs.length := hfit _ hmemi
   have hidxE : idxS64.eval env = BitVec.ofNat 64 (idx64 slots n start i) := by
     have hload : env.load 0 0 8 = BitVec.ofNat 64 (slots.getD i 0) := load_of_usizeAt hU
     simp only [idxS64, Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -273,11 +259,19 @@ theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
   have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
   have hrdxE : (Sym.reg .rdx).eval env = BitVec.ofNat 64 cs.length :=
     (h.regs .rdx (by simp [loopRegs])).trans (bv_of_toNat hrdx)
+  refine Eventually.bind (walk_df hp hdk wL1 hwf (fun lf hlf ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+    rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
+    fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact (not_borrow hc hrdxE hidxE hcsLt hidxLt hfit0).elim
+  · exact (not_short hc hrdxE hidxE hcsLt hidxLt hfit0).elim
+  obtain ⟨hmem1, hrax1, hkeep1⟩ := wL1_load
   have hsame : ∀ a, st1.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm1.get?_mem0_ro hwf fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
-  refine .done _ (.inr ⟨hpc1, h.transfer (fun r hr ↦ Match.reg_kept hm1 hkeep1 hr) hsame hdf1,
-    (hm1.regs .rax _ hrax1).trans hidxE, fits_of_conds (a := .reg .rdx) (b := idxS64) hrdxE hidxE
-      hcsLt hidxLt hc⟩)
+  refine .done _ ⟨hpc1, h.transfer (fun r hr ↦ Match.reg_kept hm1 hkeep1 hr) hsame hdf1,
+    (hm1.regs .rax _ hrax1).trans hidxE, hfit0⟩
 
 /-- **Slot `i`'s columns**: from the first load, its 8 columns stored, to the loop's head with slot
 `i + 1` or past the loop after the last slot. -/
@@ -437,22 +431,21 @@ theorem stepL2 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
     | exact .inr ⟨rfl, hpc1, hinv st1 hm1 hdf1⟩
     | exact absurd hc (by decide)
 
-/-- **The slot loop**: from its head with slot `i` next, a stop, or past the loop with the 8 slots'
-columns. -/
-theorem loop64 (hp : Placed C64 k) (hdk : DfKept) :
+/-- **The slot loop**: from its head with slot `i` next, the slots inside `committed`, past the
+loop with the 8 slots' columns. -/
+theorem loop64 (hp : Placed C64 k) (hdk : DfKept)
+    (hfit : ∀ s ∈ slots, s * n + start + 64 ≤ cs.length) :
     ∀ d i (st : MachineState), i + d = 8 → i < 8 → Inv64 S ws cs n slots start out m0 i st →
       st.pc = Host.addrOf (k + 146) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-        (st'.pc = Host.addrOf (k + 267) ∧ Inv64 S ws cs n slots start out m0 8 st')) st
+      Eventually (step1 Host.exe) (fun st' ↦
+        st'.pc = Host.addrOf (k + 267) ∧ Inv64 S ws cs n slots start out m0 8 st') st
   | 0, _, _, hd, hi, _, _ => absurd hi (by omega)
   | d + 1, i, st, hd, hi, h, hpc => by
-    refine (stepL1 hp hdk hi h hpc).bind fun st1 h1 ↦ ?_
-    rcases h1 with hs | ⟨hpc1, h1, hrax, hfit⟩
-    · exact .done _ (.inl hs)
-    refine (stepL2 hp hdk hi h1 hpc1 hrax hfit).bind fun st2 h2 ↦ ?_
+    refine (stepL1 hp hdk hi h hpc hfit).bind fun st1 ⟨hpc1, h1, hrax, hfit1⟩ ↦ ?_
+    refine (stepL2 hp hdk hi h1 hpc1 hrax hfit1).bind fun st2 h2 ↦ ?_
     rcases h2 with ⟨hlt, hpc2, h2⟩ | ⟨heq, hpc2, h2⟩
-    · exact loop64 hp hdk d (i + 1) st2 (by omega) hlt h2 hpc2
-    · exact .done _ (.inr ⟨hpc2, heq ▸ h2⟩)
+    · exact loop64 hp hdk hfit d (i + 1) st2 (by omega) hlt h2 hpc2
+    · exact .done _ ⟨hpc2, heq ▸ h2⟩
 
 end
 

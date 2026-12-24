@@ -151,22 +151,15 @@ def FoldGroupPost (N S : Nat) (ws : List E) (cs : List K) (n : Nat) (slots : Lis
 
 /-- **`fold_group::<N>`'s contract** (decision 14(c)): from `FoldGroupPre` and each slot's `64`
 words inside `committed` (`slot · n + start + 64 ≤ committed.len()`, which rules out the slices'
-bounds panics), it returns as `FoldGroupPost`; it never stops but on an allocation failure
-(`SpecOrAlloc`; `fold_group` allocates nothing, so it never stops). Each caller discharges the
-slots' bound: `step_sums`' trampoline from `SumsMem.slots`, and `open::open`'s own call (not yet
-proved) must too. -/
+bounds panics, as the `BitFold`'s words rule out its checks' panics), it returns as
+`FoldGroupPost`; it never stops but on an allocation failure (`SpecOrAlloc`; `fold_group` allocates
+nothing, so it never stops). Each caller discharges the slots' bound: `step_sums`' trampoline from
+`SumsMem.slots`, and `open::open`'s own call (not yet proved) must too. -/
 def FoldGroupSpec [Host] (N S : Nat) : Prop :=
   ∀ ws cs n slots start out, ProverAsm.Statement.SpecOrAlloc (Kraken.label! (label N))
     (fun m ↦ FoldGroupPre N S ws cs n slots start out m ∧
       ∀ s ∈ slots, s * n + start + 64 ≤ cs.length)
     (FoldGroupPost N S ws cs n slots start out)
-
-/-- **What the pinned `fold_group::<N>` is proved to do so far**: `FoldGroupSpec` with any stop
-allowed (`SpecOrStop`), from `FoldGroupPre` alone. Transitional: it is replaced by `FoldGroupSpec`
-once the heads refute the bounds panics under the slots' bound (decision 14(c)), and then deleted. -/
-def FoldGroupSpecStop [Host] (N S : Nat) : Prop :=
-  ∀ ws cs n slots start out, SpecOrStop (Kraken.label! (label N))
-    (FoldGroupPre N S ws cs n slots start out) (FoldGroupPost N S ws cs n slots start out)
 
 /-- The instance's code is placed in the host at `k`. -/
 def PlacedN [Host] (N k : Nat) : Prop :=
@@ -178,10 +171,10 @@ def PlacedN [Host] (N k : Nat) : Prop :=
 
 /-- **What is to be proved of `fold_group::<N>`**, `N` one of `chunkCounts`: placed in the host at
 `k`, in a host whose steps keep the direction flag, with `memset`'s contract on `S'` bytes and
-`frame N + S' ≤ S`, it meets its contract, so far with any stop (`FoldGroupSpecStop`). -/
+`frame N + S' ≤ S`, it meets its contract (`FoldGroupSpec`). -/
 def FoldGroupStatement [Host] (N k S S' : Nat) : Prop :=
   N ∈ chunkCounts → PlacedN N k → DfKept → frame N + S' ≤ S → MemsetSpec S' →
-    FoldGroupSpecStop N S
+    FoldGroupSpec N S
 
 end
 

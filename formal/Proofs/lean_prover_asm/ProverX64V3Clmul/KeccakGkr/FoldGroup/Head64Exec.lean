@@ -28,7 +28,6 @@ the return address at `5824`, the stack arguments `start` and `out` at `5832` an
   (region 0, frame offsets `0` to `152`), back to the loop's head (146) or past the loop (267).
 - `wM64` from past the loop (267): the `BitFold`'s checks (region 1 its words `32` to `56`, a mismatch
   `assert_failed`), to the call of `memset` through its GOT slot (region 2). Region 0 the frame.
-- `wPan16`, `wPan19`, `wPan17`, `wPan18` from the panics' blocks (537, 543, 550, 559): a stop entry's call.
 - `wC64` from `memset`'s return (283): the nibble entries' address plus `480`, the mask broadcast
   (region 1 `.LCPI266_1`), to the limb loop's head (286).
 -/
@@ -79,10 +78,6 @@ sym_walk wL1 := run C64 (jumpTable C64) [155, 537, 543] 146 sL1
 sym_walk wL2 := run C64 (jumpTable C64) [146, 267] 155 sL2
 sym_walk wM64 := run C64 (jumpTable C64) [550, 559] 267 sM64
 sym_walk wC64 := run C64 (jumpTable C64) [286] 283 sC64
-sym_walk wPan16 := run C64 (jumpTable C64) [] 537 stackS
-sym_walk wPan19 := run C64 (jumpTable C64) [] 543 stackS
-sym_walk wPan17 := run C64 (jumpTable C64) [] 550 stackS
-sym_walk wPan18 := run C64 (jumpTable C64) [] 559 stackS
 
 @[expose] public section
 
@@ -105,8 +100,6 @@ theorem wA64_head : PushesOk64 wA64.S0 ∧ (∀ w ∈ wA64.S0.mem, w.r = 0 ∧ w
 /-- The registers the slot loop keeps. -/
 def loopRegs : List Reg64 := [.rdx, .rbp, .rsi, .rdi, .rcx, .r8, .r12, .r13, .r15]
 
-theorem wL1_stops : keeps wL1.S0 [.rsp] = true ∧ keeps wL1.S1 [.rsp] = true := by heavy_decide
-
 theorem wL1_load : wL1.S1.mem = [] ∧ wL1.S1.reg .rax = some idxS64 ∧
     keeps wL1.S1 ([.rsp, .rbx, .r14, .r10, .r11] ++ loopRegs) = true := by heavy_decide
 
@@ -115,9 +108,6 @@ theorem wL2_next : colsOkAt wL2.S0 1 0 2 = true ∧
     wL2.S0.reg .rsp = some (.ptr 0 8) ∧ wL2.S0.reg .rbx = some (.ptr 1 992) ∧
     wL2.S0.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
     keeps wL2.S0 ([.r10, .r11] ++ loopRegs) = true := by heavy_decide
-
-theorem wM64_stops : wM64.S0.reg .rsp = some (.ptr 0 8) ∧ wM64.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
 
 theorem wM64_memset : (∀ w ∈ wM64.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     wM64.S2.reg .rsp = some (.ptr 0 0) ∧ wM64.S2.reg .rdi = some (.ptr 0 4256) ∧

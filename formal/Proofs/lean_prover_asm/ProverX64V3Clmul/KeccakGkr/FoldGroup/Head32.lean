@@ -343,9 +343,9 @@ theorem idx_eval [Kraken.Labels] {env : Env} {sl nn st0 : Nat}
 `committed`. -/
 theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : List E}
     {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
-    {i : Nat} {st : MachineState} (h : AtHead k S ws cs n slots start out m0 i st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ AtLoad k S ws cs n slots start out m0 i st') st := by
+    {i : Nat} {st : MachineState} (h : AtHead k S ws cs n slots start out m0 i st)
+    (hfit : ∀ s ∈ slots, s * n + start + 64 ≤ cs.length) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoad k S ws cs n slots start out m0 i st') st := by
   obtain ⟨hL, hpc⟩ := h
   have hpre' := hL.pre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -370,8 +370,11 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
     (UsizeAt.wordAt (hsl i hil)).of_agree fun j hj ↦ hL.same _ fun hc ↦
       hslotS j hj (scratchRet_of_scratch' hc)
   have hslLt : slots.getD i 0 < 2 ^ 64 := (hsl i hil).1
-  have hidxLt : idx slots n start i < 2 ^ 64 := hslot _ (by
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil])
+  have hmemi : slots.getD i 0 ∈ slots := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil]
+  have hidxLt : idx slots n start i < 2 ^ 64 := hslot _ hmemi
+  have hfit0 : idx slots n start i + 64 ≤ cs.length := hfit _ hmemi
+  have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
   -- the walk
   let env : Env := { Env.ofMachine st.data [(base m0, 200), (a, 8)] with roRegions := [1] }
   have hBN : NoWrap (base m0) 200 := by unfold NoWrap; omega
@@ -399,7 +402,6 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
     · show reg st.data .r12 + reg st.data .r14 * 8#64 = a + BitVec.ofInt 64 0
       rw [hL.r12, hL.r14, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, ha, off,
         show (8#64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
-  have hb0 : env.base 0 = base m0 := rfl
   have hidxE : idxS.eval env = BitVec.ofNat 64 (idx slots n start i) := by
     refine idx_eval hL.r15 (hL.r13.trans (eq_ofNat hrcx)) (load_of_wordAt ?_)
     show WordAt st.data.dmem (a + BitVec.ofNat 64 0) 8 (BitVec.ofNat 64 (slots.getD i 0)).toNat
@@ -411,24 +413,17 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  obtain ⟨hA, hB⟩ := wL1_states
+  have hB := wL1_load
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · obtain ⟨-, hrsp1, -⟩ := hA
-    exact Eventually.mono (stopAt hp wP15 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
-  · obtain ⟨-, hrsp1, -⟩ := hB
-    exact Eventually.mono (stopAt hp wP18 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+  · exact (not_borrow hc hL.rsi hidxE hcsLt hidxLt hfit0).elim
+  · exact (not_short hc hL.rsi hidxE hcsLt hidxLt hfit0).elim
   · obtain ⟨hmem1, hrsp1, hrdi1, hkeep1⟩ := hB
-    have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
     have hfits := fits_of_conds (a := .reg .rsi) (b := idxS) (env := env) hL.rsi hidxE hcsLt
       hidxLt hc
     have hsame : ∀ a, st1.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
       hm1.get?_mem0_ro hwf fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
-    refine .done _ (.inr ⟨hL.of_same hsame (hdf1) ((rsp_ptr8 hm1 hrsp1).trans ?_)
-      fun r hr ↦ Match.reg_kept hm1 hkeep1 hr, hpc1, (hm1.regs .rdi _ hrdi1).trans hidxE, hfits⟩)
+    refine .done _ ⟨hL.of_same hsame (hdf1) ((rsp_ptr8 hm1 hrsp1).trans ?_)
+      fun r hr ↦ Match.reg_kept hm1 hkeep1 hr, hpc1, (hm1.regs .rdi _ hrdi1).trans hidxE, hfits⟩
     rw [hL.rsp]
     rfl
 

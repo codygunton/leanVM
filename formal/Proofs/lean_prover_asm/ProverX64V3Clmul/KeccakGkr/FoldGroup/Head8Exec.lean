@@ -19,13 +19,12 @@ return address, `2248` bytes, so that RSP after the prologue is frame offset `8`
 is `memset`'s return address.
 
 - `wA` from the entry (directive 0): the prologue and the slot's bounds checks, to the first load
-  (13), or `slice_index_fail` (stop entries) on a slot's words outside `committed`. Region 1 the
-  `BitFold`'s words `32` to `56`.
+  (13), or the blocks of `slice_index_fail` (392, 398) on a slot's words outside `committed`.
+  Region 1 the `BitFold`'s words `32` to `56`.
 - `wB` from the first load (13): the slot's 64 words (region 2, at `rsi + 8 rcx`) turned into the
-  columns at frame offset `160`, the `BitFold`'s checks (`assert_failed` on a mismatch), to the call
-  of `memset` through its GOT slot (region 3). Region 4 the stack argument `out`.
-- `wP13`, `wP2`, `wP15`, `wP16` from the panics' blocks (392, 398, 404, 413): the call of a
-  stop entry.
+  columns at frame offset `160`, the `BitFold`'s checks (the blocks of `assert_failed`, 404 and 413,
+  on a mismatch), to the call of `memset` through its GOT slot (region 3). Region 4 the stack
+  argument `out`.
 - `wC` from `memset`'s return (138): the nibble entries' address plus `480`, the mask broadcast
   (region 1 `.LCPI265_1`), to the limb loop's head (141).
 -/
@@ -64,10 +63,6 @@ set_option Elab.async false
 sym_walk wA := run C8 (jumpTable C8) [13, 392, 398] 0 sA
 sym_walk wB := run C8 (jumpTable C8) [404, 413] 13 sB
 sym_walk wC := run C8 (jumpTable C8) [141] 138 sC
-sym_walk wP13 := run C8 (jumpTable C8) [] 392 stackS
-sym_walk wP2 := run C8 (jumpTable C8) [] 398 stackS
-sym_walk wP15 := run C8 (jumpTable C8) [] 404 stackS
-sym_walk wP16 := run C8 (jumpTable C8) [] 413 stackS
 
 @[expose] public section
 
@@ -91,11 +86,6 @@ abbrev PushesOk (S : SState) : Prop :=
 
 /-- The mask's lanes: the byte at the label in each byte. -/
 def maskLanes : List Sym := mkLanes 4 fun _ ↦ rep8 (mkUn .trunc .W8 (.load 1 0 1))
-
-theorem wA_stops : wA.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
-
-theorem wB_stops : wB.S0.reg .rsp = some (.ptr 0 8) ∧ wB.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
 
 theorem wA_at13 : PushesOk wA.S1 ∧ (∀ w ∈ wA.S1.mem, w.r = 0 ∧ 2208 ≤ w.off ∧ w.off + w.n ≤ 2240) ∧
     wA.S1.reg .rsp = some (.ptr 0 8) ∧ wA.S1.reg .rcx = some idxS ∧

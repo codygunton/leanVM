@@ -126,19 +126,19 @@ structure ColsAt [Host] (N k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slo
   mapped : Kept m0.dmem st.data.dmem
   df : st.data.df = false
 
-/-- **The tail's statement** (FoldCols): from the cut, the machine returns as the contract asks, or
-stops. -/
+/-- **The tail's statement** (FoldCols): from the cut, the machine returns as the contract asks. -/
 def TailSpec [Host] (N k S : Nat) : Prop :=
   ∀ ws cs n slots start out nib m0 st, ColsAt N k S ws cs n slots start out nib m0 st →
     Eventually (step1 Host.exe) (fun st' ↦
-      (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ AtStop st') st
+      st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+        FoldGroupPost N S ws cs n slots start out m0 st'.data) st
 
-/-- **The head's statement**: from the entry, the machine reaches the cut, or stops. -/
+/-- **The head's statement**: from the entry, each slot's `64` words inside `committed`, the
+machine reaches the cut: the slots' bounds checks and the `BitFold`'s checks pass. -/
 def HeadSpec [Host] (N k S : Nat) : Prop :=
   ∀ ws cs n slots start out m0, FoldGroupPre N S ws cs n slots start out m0 →
-    Eventually (step1 Host.exe) (fun st ↦
-      (∃ nib, ColsAt N k S ws cs n slots start out nib m0 st) ∨ AtStop st)
+    (∀ s ∈ slots, s * n + start + 64 ≤ cs.length) →
+    Eventually (step1 Host.exe) (fun st ↦ ∃ nib, ColsAt N k S ws cs n slots start out nib m0 st)
       ⟨m0, Kraken.label! (label N)⟩
 
 end
@@ -147,12 +147,10 @@ public section
 
 /-- **The two halves give the contract.** -/
 theorem foldGroupSpec_of [Host] {N k S : Nat} (hh : HeadSpec N k S) (ht : TailSpec N k S) :
-    FoldGroupSpecStop N S := by
-  intro ws cs n slots start out m0 hpre
-  refine (hh ws cs n slots start out m0 hpre).bind fun st hst ↦ ?_
-  rcases hst with ⟨nib, hc⟩ | hstop
-  · exact (ht ws cs n slots start out nib m0 st hc).mono fun st' h ↦ h
-  · exact .done _ (.inr hstop)
+    FoldGroupSpec N S := by
+  intro ws cs n slots start out m0 ⟨hpre, hfit⟩
+  exact (hh ws cs n slots start out m0 hpre hfit).bind fun st ⟨nib, hc⟩ ↦
+    (ht ws cs n slots start out nib m0 st hc).mono fun _ h ↦ .inl h
 
 end
 

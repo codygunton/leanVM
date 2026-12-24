@@ -89,7 +89,7 @@ theorem stepM64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (h
     {st : MachineState} (h : Inv64 S ws cs n slots start out m0 8 st)
     (hpc : st.pc = Host.addrOf (k + 267)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM64 k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ ∃ nib, AtM64 k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := id h.pre
   obtain ⟨hlen, htop24, hr9, hnw, hsl, hstart, hout⟩ := hargs
@@ -157,13 +157,11 @@ theorem stepM64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (h
     · exact (rfl : (Host.addrOf (k + 283)).toBitVec = _)) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.mono (stopAt hp wPan17 (by simp [stopEntries]) (by decide) hBN hpc1
-      (rsp_ptr8 hm1 wM64_stops.1) fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hfrM i hi)))
-      fun _ h ↦ .inl h
-  · exact Eventually.mono (stopAt hp wPan18 (by simp [stopEntries]) (by decide) hBN hpc1
-      (rsp_ptr8 hm1 wM64_stops.2) fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hfrM i hi)))
-      fun _ h ↦ .inl h
+  have hwd := bitFold_words (env := env) (r := 1) ⟨h32, h40, h48, hfN, hnibN, hnib⟩ rfl
+    fun i hi ↦ hdat _ (hd1 i hi)
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact (not_ne hc (by show env.load 1 16 8 = _; rw [hwd.2]; rfl)).elim
+  · exact (not_ne hc (by show env.load 1 8 8 = _; rw [hwd.1]; rfl)).elim
   obtain ⟨hwr, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wM64_memset
   have hb0 : env.base 0 = base64 m0 := rfl
   have hrspB : rspOf st1.data = base64 m0 := by
@@ -194,7 +192,7 @@ theorem stepM64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (h
     fun x hx ↦ addN (by omega)
   refine memset_leaf hset hpc1 hrspB hdst hlen1 hsi (by decide) (by omega) (by omega)
     (fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hS'M i hi))) (hdf1.trans h.df)
-    fun st3 hpc3 hrsp3 hzero hso hsv hkept3 hdf3 ↦ .done _ (.inr ⟨nib, ?_⟩)
+    fun st3 hpc3 hrsp3 hzero hso hsv hkept3 hdf3 ↦ .done _ ⟨nib, ?_⟩
   have hrbp3 : reg st3.data .rbp = reg m0 .rbp := (hsv .rbp rfl).trans
     ((Match.reg_kept hm1 hkeep2 List.mem_cons_self).trans (h.regs .rbp (by simp [loopRegs])))
   have hr133 : reg st3.data .r13 = reg m0 .r13 := (hsv .r13 rfl).trans
@@ -356,18 +354,14 @@ theorem stepC64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) {o
   · exact fun a ha ↦ (hsame a).trans (h.same a ha)
   · exact fun a ha ↦ by rw [hsame]; exact h.mapped a ha
 
-/-- **`fold_group::<64>`'s head**: from the entry, the cut or a stop. -/
+/-- **`fold_group::<64>`'s head**: from the entry, the slots inside `committed`, the cut. -/
 theorem head64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (hset : MemsetSpec S') :
     HeadSpec 64 k S := by
-  intro ws cs n slots start out m0 hpre
+  intro ws cs n slots start out m0 hpre hfit
   refine (stepA64 hp hdk hS hpre).bind fun st ⟨hpc, hA⟩ ↦ ?_
-  refine (loop64 hp hdk 8 0 st (by omega) (by decide) hA hpc).bind fun st2 h2 ↦ ?_
-  rcases h2 with hs | ⟨hpc2, h2⟩
-  · exact .done _ (.inr hs)
-  refine (stepM64 hp hdk hS hset h2 hpc2).bind fun st3 h3 ↦ ?_
-  rcases h3 with hs | ⟨nib, hM⟩
-  · exact .done _ (.inr hs)
-  exact (stepC64 hp hdk hS hM).mono fun _ h ↦ .inl ⟨nib, h⟩
+  refine (loop64 hp hdk hfit 8 0 st (by omega) (by decide) hA hpc).bind fun st2 ⟨hpc2, h2⟩ ↦ ?_
+  refine (stepM64 hp hdk hS hset h2 hpc2).bind fun st3 ⟨nib, hM⟩ ↦ ?_
+  exact (stepC64 hp hdk hS hM).mono fun _ h ↦ ⟨nib, h⟩
 
 end
 

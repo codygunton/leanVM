@@ -8,9 +8,10 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadFacts
 
 From the entry to the cut (`HeadSpec 8`):
 
-- `stepA`: the prologue and the slot's bounds checks (`wA`): a stop, or the first load with the
-  slot's 64 words inside `committed` (`AtA`).
-- `stepB`: the columns, the `BitFold`'s checks (`wB`): a stop, or the call of `memset` (`AtB`).
+- `stepA`: the prologue and the slot's bounds checks (`wA`), passed as the slot's 64 words are
+  inside `committed`, to the first load (`AtA`).
+- `stepB`: the columns, the `BitFold`'s checks (`wB`), passed as its words are `BitFold::new`'s, to
+  the call of `memset`.
 - `stepM`: `memset` zeroes the words' buffer (`AtM`).
 - `stepC`: the mask (`wC`), at the cut (`ColsAt`).
 -/
@@ -80,17 +81,6 @@ theorem rsp_ptr8 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm 
   simp only [Sym.eval] at this
   exact this
 
-/-- At a panic's block with RSP the frame's offset `8`, the frame mapped: the machine stops. -/
-theorem stop_at [Host] {k : Nat} {j j' : Nat} {cs : List (SBool × Bool)} {S : SState} {l : Label}
-    (hp : Placed C8 k) (hw : run C8 (jumpTable C8) [] j stackS = some [⟨cs, S, .call l j'⟩])
-    (hl : l ∈ stopEntries) {B : BitVec 64} (hBN : NoWrap B 2248) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + j)) (hrsp : rspOf st.data = B + 8#64)
-    (hM : Mapped st.data.dmem B 2248) :
-    Eventually (step1 Host.exe) AtStop st := by
-  have e : rspOf st.data - 8#64 = B := by rw [hrsp, BitVec.add_sub_cancel]
-  exact stop_block hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
-    (by rw [e]; unfold NoWrap at hBN ⊢; omega)
-
 /-- **The mask**: four lanes of the byte `15` at the label make `maskYmm`. -/
 theorem mask_eq [Kraken.Labels] {env : Env} {z : BitVec 512} (h : VecOk env maskLanes z)
     (h15 : (env.mem0.get? (env.base 1 + BitVec.ofNat 64 0)) = some 15) :
@@ -135,8 +125,9 @@ variable [Host] {k S S' : Nat}
 
 theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : List E}
     {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
-    (hpre : FoldGroupPre 8 S ws cs n slots start out m0) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ AtA k S ws cs n slots start out m0 st)
+    (hpre : FoldGroupPre 8 S ws cs n slots start out m0)
+    (hfit : ∀ s ∈ slots, s * n + start + 64 ≤ cs.length) :
+    Eventually (step1 Host.exe) (fun st ↦ AtA k S ws cs n slots start out m0 st)
       ⟨m0, Kraken.label! (label 8)⟩ := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := hpre
@@ -188,10 +179,8 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
       rw [show BitVec.ofInt 64 (-32) = -32#64 from rfl, BitVec.add_assoc,
         show (32#64 + -32#64) = 0#64 from rfl, BitVec.add_zero]
   have hb0 : env.base 0 = base8 m0 := rfl
-  have hBN : NoWrap (base8 m0) 2248 := by unfold NoWrap; omega
   have hkept : ∀ {m : MachineData} {S : SState}, Match env S m → Kept m0.dmem m.dmem :=
     fun hm' ↦ hm'.kept_ro hwf
-  have hfrM : Mapped m0.dmem (base8 m0) 2248 := stack_mapped hst hS8 (by omega)
   have hidx : (Sym.bin .add .W64 (.reg .r9) (.bin .mul .W64 (.reg .rcx) (.reg .r8))).eval env =
       BitVec.ofNat 64 (idx8 slots n start) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -200,9 +189,11 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
       rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rw [e _ _ hr9, e _ _ hrcx, e _ _ hr8, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, idx8,
       Nat.mul_comm n, Nat.add_comm]
-  have hidxLt : idx8 slots n start < 2 ^ 64 := hslot _ (by
+  have hmem0 : slots.getD 0 0 ∈ slots := by
     have : 0 < slots.length := by rw [hlen]; decide
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem this])
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem this]
+  have hidxLt : idx8 slots n start < 2 ^ 64 := hslot _ hmem0
+  have hfit0 : idx8 slots n start + 64 ≤ cs.length := hfit _ hmem0
   have hrdxE : (Sym.reg .rdx).eval env = BitVec.ofNat 64 cs.length := by
     show NativeRustcX64.reg m0 .rdx = _
     rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -215,10 +206,8 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · exact Eventually.mono (stop_at hp wP13 (by simp [stopEntries]) hBN hpc1
-      ((rsp_ptr8 hm1 wA_stops).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
-  · exact Eventually.mono (stop_at hp wP2 (by simp [stopEntries]) hBN hpc1
-      ((rsp_ptr8 hm1 wA_at13.2.2.1).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
+  · exact (not_borrow hc hrdxE hidx hcsLt hidxLt hfit0).elim
+  · exact (not_short hc hrdxE hidx hcsLt hidxLt hfit0).elim
   · obtain ⟨hpush, hwr, hrsp1, hrcx1, hkeep1, hrdi1⟩ := wA_at13
     have hsubE : (Sym.bin .sub .W64 (.reg .rdx)
         (.bin .add .W64 (.reg .r9) (.bin .mul .W64 (.reg .rcx) (.reg .r8)))).eval env =
@@ -268,7 +257,7 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
         show base8 m0 + 2208#64 = base8 m0 + BitVec.ofNat 64 2208 from rfl,
         toNat_add_ofNat _ _ (by omega)]
       omega
-    refine .done _ (.inr ⟨⟨nib, hst, hdf, hwsl, ⟨h32, h40, h48, hfN, hnibN, hnib⟩, hks, hrdx, hrcx,
+    refine .done _ (⟨⟨nib, hst, hdf, hwsl, ⟨h32, h40, h48, hfN, hnibN, hnib⟩, hks, hrdx, hrcx,
       ⟨hlen, htop24, hr8, hr9, hout⟩, hslot, hmask, hgot, hgotN, houtM, houtN, houtAp, hrd, hargD, houtS⟩,
       hpc1, (rsp_ptr8 hm1 hrsp1).trans (by rw [hb0]), ?_, hfits, hregs, ?_,
       fun a ha ↦ (hm1.get?_mem0_ro hwf fun hw ↦ ha (hwrIn a hw)), hkept hm1,
