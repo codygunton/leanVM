@@ -94,14 +94,15 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
 /-- `execute_with`'s postcondition: the runtime from `σ` to some `σ'`, every live block still
 live, memory changed in the slot and the `Vec`; the `Vec` holds the model's lanes; the slot holds
 the model's run (its first word not the error's niche `-1`) or its error, as `ResultAt` has
-`ProveError::Execution` one word further. The run's and the lanes' blocks are handed out. -/
+`ProveError::Execution` one word further. The run's and the lanes' blocks are handed out. The hole
+is left alone (`HoleKept`, decision 11). -/
 def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
     (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
-    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
+    HoleKept m m' ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
@@ -151,7 +152,8 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
 
 /-- `prove_execution`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the
 slot, the moved run and `Vec` and their blocks, which go back to the runtime; every other live
-block that is not empty still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out. -/
+block that is not empty still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out;
+the hole left alone (`HoleKept`, decision 11). -/
 def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block)) (ks : Blocks)
@@ -159,7 +161,7 @@ def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
   let res := reg m .rdi
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (reg m .rdx) 296 p ∨
       InRange (reg m .rcx) 24 p ∨ ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) m m' ∧ m'.df = false ∧
-    SlotsKept σ' [(res, 296), (reg m .rdx, 296), (reg m .rcx, 24)] ∧
+    HoleKept m m' ∧ SlotsKept σ' [(res, 296), (reg m .rdx, 296), (reg m .rcx, 24)] ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ ebl ++ kbl → b ∈ σ'.live) ∧
     ∃ rbl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem res) m'.dmem

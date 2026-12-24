@@ -100,15 +100,16 @@ def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
   C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
 
 /-- **The run's facts**, `execute_with`'s result at the frame's region offset `off`: DF clear, the
-rate in `1..=4`, the runtime at some `σ1`, every block live at the entry live, the run's and the
-lanes' blocks handed out since the entry; the lanes' `Vec` the ghosts `20` to `22` (capacity,
-buffer, length), its lanes the model's; the run or its error at `off`. -/
+hole left alone since the entry, the rate in `1..=4`, the runtime at some `σ1`, every block live
+at the entry live, the run's and the lanes' blocks handed out since the entry; the lanes' `Vec` the
+ghosts `20` to `22` (capacity, buffer, length), its lanes the model's; the run or its error at
+`off`. -/
 def RunP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (off : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   let a := base m0 + BitVec.ofNat 64 off
-  d.df = false ∧ 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4 ∧
+  d.df = false ∧ HoleKept m0 d ∧ 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4 ∧
   ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ KeepsLive σ0 σ1 ∧ ∃ ebl kbl, Owned σ0 m0 σ1 (ebl ++ kbl) ∧
     (g 22).toNat ≤ (g 20).toNat ∧ 200 * (g 20).toNat < 2 ^ 63 ∧
     XR.lanesAt d.dmem (g 21) (g 22).toNat (runOf C x program).2 ∧
@@ -120,12 +121,13 @@ def RunP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Tr
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fun k ↦ fieldOf d.dmem a (k + 1))
         d.dmem (.error (.execution e)) ebl
 
-/-- **The result's facts**: DF clear, the runtime at some `σ2`, every block live at the entry
-live, the result `proveBytes` with its blocks handed out since the entry. -/
+/-- **The result's facts**: DF clear, the hole left alone since the entry, the runtime at some
+`σ2`, every block live at the entry live, the result `proveBytes` with its blocks handed out since
+the entry. -/
 def FinP [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (σ0 : RtState)
     (m0 : MachineData) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ KeepsLivePos σ0 σ2 ∧ ∃ rbl,
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ KeepsLivePos σ0 σ2 ∧ ∃ rbl,
     ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf d.dmem (reg m0 .rdi))
       d.dmem (proveBytes C x.prog x.input program program.decoded.witness (reg m0 .r9).toNat)
@@ -383,6 +385,27 @@ theorem RtAt.walk (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : fram
     RtAt rt σ0 m0 σ1 d' :=
   hrt.frame hso hk (fun _ h hf ↦ not_ent hf (w0_facts hpre hS h).1)
     fun l hl i hi h ↦ (w0_facts hpre hS h).2.1 l hl i hi rfl
+
+/-- **A walk's writes leave the hole alone**: it writes only the function's writable bytes, data
+memory at the entry, kept since. -/
+theorem hole_walk (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+    {d d' : MachineData} (hk : Kept m0.dmem d.dmem) (hso : SameOutside d.dmem d'.dmem (W0 m0)) :
+    HoleKept d d' :=
+  HoleKept.of_sameOutside hso fun _ h ↦ hk _ (w0_facts hpre hS h).1.1
+
+/-- A byte in a mapped range is data memory. -/
+theorem mapped_of_inRange {d : DataMem} {b a : BitVec 64} {n : Nat} (hm : Mapped d b n)
+    (h : InRange b n a) : (d.get? a).isSome := by
+  have he : b + BitVec.ofNat 64 (a - b).toNat = a := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
+    exact BitVec.sub_add_cancel a b
+  rw [← he]
+  exact hm _ h
+
+/-- A byte of the scratch stack is data memory. -/
+theorem scratch_mapped {d : MachineData} {n : Nat} (hs : StackOk d n) {a : BitVec 64}
+    (h : scratch d n a) : (d.dmem.get? a).isSome :=
+  mapped_of_inRange (n := n) (fun i hi ↦ hs.2.2 i (by omega)) h
 
 /-- The runtime at the entry. -/
 theorem rtAt_entry (hrt : RtPre rt S σ0 m0) : RtAt rt σ0 m0 σ0 m0 :=
@@ -752,12 +775,13 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc x)
     have hc1 : (SBool.not _).eval (entry.envAt k (g0 m0) m0) = true := hc.1
     simp only [SBool.eval, Bool.not_eq_true'] at hc1
     have hρ := of_decide_eq_false (hrate hc1).symm
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS1 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hpost, hso⟩ := exit_rt hpre hS1 hA hreg hm hpc
       (lim := [(0, 0, frameSize), (1, 0, 16)]) (by heavy_decide) (by heavy_decide) hA.p
       (rtAt_entry hpre.1)
     have hw := wordOf_at hm (region1 hreg) (off := 0) (v := .lit 9223372036854775808) (by decide)
       (by heavy_decide)
-    refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', fun _ h _ ↦ h, [], ?_,
+    refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', hole_walk hpre hS1 hA.kept hso, fun _ h _ ↦ h,
+      [], ?_,
       List.nodup_nil, fun _ h ↦ absurd h (List.not_mem_nil)⟩)
     rw [proveBytes_rate hρ]
     exact ⟨hw, rfl⟩
@@ -852,7 +876,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc x)
       (B := afterExec) (P' := RunP XR C rt σ0 m0 x program 384) (by heavy_decide) ?_)
       fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
     intro st2 hq
-    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hvec, hO, hrun⟩ := hq
+    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, hh2, -, hkl, ebl, kbl, hvec, hO, hrun⟩ := hq
     have hk2 : Kept m0.dmem st2.data.dmem := hk1.trans hpost.1.2
     refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_, hpost.1.2,
         hpost.1.1⟩,
@@ -912,7 +936,9 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc x)
       rw [← h20, ← h21] at hkbl
       rw [← h20, ← h22] at hle
       rw [← h20] at hcap
-      exact ⟨hdf2, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+      have hh1 : HoleKept m0 st1.data := hole_walk hpre hS1 hA.kept
+        (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h)
+      exact ⟨hdf2, hh1.trans hh2, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
         fun a ha ↦ (hown' a ha).imp_right (unm_of_kept hk1)⟩, hkl, ebl, kbl, owned_up hk1 hO,
         hle, hcap, hlanes, hkbl, hrun⟩
 
@@ -1149,7 +1175,7 @@ theorem RunP.congr [Kraken.Labels] {XR : ExecRepr Trace Block}
     {d d' : MachineData}
     (h : RunP XR C rt σ0 m0 x program off g d) (hdf : d'.df = d.df) (hdm : d'.dmem = d.dmem) :
     RunP XR C rt σ0 m0 x program off g d' := by
-  simp only [RunP, RtAt, hdf, hdm] at h ⊢
+  simp only [RunP, RtAt, HoleKept, hdf, hdm] at h ⊢
   exact h
 
 /-- `RunP` reads ghosts `20` to `22` only. -/
@@ -1211,7 +1237,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterExec ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
-  obtain ⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩ := hA.p
+  obtain ⟨hdf, hh, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩ := hA.p
   have hptr : ∀ {r : Reg64} {o : Nat}, wAfterExec.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = base m0 + BitVec.ofNat 64 o := fun h ↦ by
     show st1.data.regs.get64 _ = _
@@ -1353,8 +1379,19 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
     have hebl : ∀ b ∈ ebl, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
         st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
       hfr2 _ (owned_fr hO (List.mem_append_left _ hb) hi)
+    -- the hole: the leaf writes the frame, `memcpy` the copy's destination and its stack
+    have hmh : HoleKept st1.data st2.data :=
+      HoleKept.of_sameOutside (m := st1.data) (m' := st2.data)
+        (R := fun a ↦ InRange (base m0 + BitVec.ofNat 64 680) 296 a ∨ scratch st1.data Sc a)
+        (fun a ha ↦ by
+          rw [hsc a fun h ↦ ha (.inr h)]
+          exact hsame a fun h ↦ ha (.inl h))
+        fun a h ↦ h.elim (mapped_of_inRange (hframe (o := 680) (n := 296) (by omega) (by omega)).1)
+          (scratch_mapped hPc.2.1)
+    have hh2 : HoleKept m0 st2.data := hh.trans ((hole_walk hpre hS1 hA.kept
+      (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h)).trans hmh)
     refine RunP.ghosts (hg 20 (by decide)) (hg 21 (by decide)) (hg 22 (by decide)) ?_
-    refine ⟨hdf2, hr1, hr4, σ1, hrt2, hkl, ebl, kbl, hO, hle, hcap,
+    refine ⟨hdf2, hh2, hr1, hr4, σ1, hrt2, hkl, ebl, kbl, hO, hle, hcap,
       XR.lanesAt_frame hlanes fun i hi ↦ hfr2 _ ?_, hkbl, ?_⟩
     · -- a lane's byte is the lanes' block's
       have hc0 : (g 20).toNat ≠ 0 := fun h ↦ by
@@ -1400,7 +1437,7 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
     rw [this]
     rfl
   have hP := hA.p
-  obtain ⟨-, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, hrun⟩ := id hP
+  obtain ⟨-, -, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, hrun⟩ := id hP
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterCopy ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the niche: an error
@@ -1462,7 +1499,8 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   have hb0 := base0 hreg
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
+  obtain ⟨⟨hdf, hh, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ :=
+    hA.p
   rw [he] at hrun
   obtain ⟨-, hexec⟩ := hrun
   obtain ⟨-, -, hprog, hlive, hoffs, -, -, -, hpub, -, hobjs, -⟩ := id hpre
@@ -1622,7 +1660,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
     (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
   intro st2 hq
-  obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl', rbl, hres, hO'⟩ := hq
+  obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, hh2, -, hkl', rbl, hres, hO'⟩ := hq
   rw [hrdi, hrdx, hrcx] at hpost
   rw [hrdi] at hres
   have hk2 : Kept m0.dmem st2.data.dmem := hk01.trans hpost.1.2
@@ -1658,7 +1696,10 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   · -- `FinP`
     have hrt2 : RtAt rt σ0 m0 σ' st2.data := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
       fun a ha ↦ (hown' a ha).elim (hfr1' a) fun h ↦ .inr (unm_of_kept hk01 h)⟩
-    refine ⟨hdf2, σ', hrt2, fun b hb hpos ↦ ?_, rbl, ?_, owned_trans hk01 hfr1' hO'⟩
+    have hh1 : HoleKept st.data st1.data := hole_walk hpre hS1 hA.kept
+      (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h)
+    refine ⟨hdf2, hh.trans (hh1.trans hh2), σ', hrt2, fun b hb hpos ↦ ?_, rbl, ?_,
+      owned_trans hk01 hfr1' hO'⟩
     · refine hkl' b (hkl b hb) hpos (not_mem_owned hpre.1.2.2.1 hb hO)
     · rw [proveBytes_ok ⟨hr1, hr4⟩ he]
       exact hres
@@ -1670,7 +1711,7 @@ theorem tail_step (hp : Placed code k) (hpre : CpuProvePre PR rt S σ0 x program
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st) :
     Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st := by
   have hreg : ((tail i).envAt k g st.data).regions = frameRs m0 := mk_regions hA
-  obtain ⟨hdf, σ2, hrt, hkl, rbl, hres, hO⟩ := hA.p
+  obtain ⟨hdf, hh, σ2, hrt, hkl, rbl, hres, hO⟩ := hA.p
   have hwalk : ∀ {lv : List Leaf}, run code (jumpTable code) cuts (tail i).i (tail i).S = some lv →
       AllOf (fun lf ↦ lf.stop.RetOk ((tail i).envAt k g st.data) k) lv →
       AllOf (fun lf ↦ ∀ st', lf.Holds ((tail i).envAt k g st.data) k st' →
@@ -1684,10 +1725,11 @@ theorem tail_step (hp : Placed code k) (hpre : CpuProvePre PR rt S σ0 x program
       exitOk frameSize (tail i).toCut S' (.var 16) [] = true → S'.mem = [] →
       Done C rt S σ0 m0 x program st' := by
     intro S' st' hm hpc hok hmem
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS hA hreg hm hpc hok
+    obtain ⟨h1, h2, hdf', hpost, hso⟩ := exit_rt hpre hS hA hreg hm hpc hok
       (show (dRes ++ []).all okq = true by decide) hdf hrt
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
-    exact ⟨h1, h2, σ2, hpost, hdf', hkl, rbl, by rw [hd]; exact hres, hO⟩
+    exact ⟨h1, h2, σ2, hpost, hdf', hh.trans (hole_walk hpre hS hA.kept hso), hkl, rbl,
+      by rw [hd]; exact hres, hO⟩
   rcases hi with rfl | rfl
   · refine hwalk wTail67 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
@@ -1718,7 +1760,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
   have hreg : (errRun.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, -, hkbl, hrun⟩, e, he⟩ := hA.p
+  obtain ⟨⟨hdf, hh, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, -, hkbl, hrun⟩, e, he⟩ := hA.p
   rw [he] at hrun
   obtain ⟨-, hres⟩ := hrun
   have hpb : proveBytes C x.prog x.input program program.decoded.witness (reg m0 .r9).toNat =
@@ -1743,9 +1785,10 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
     intro st' ⟨hm, hc, hpc⟩
     have h0 : g 20 = 0 := of_decide_eq_true (hcap0 hc.1).symm
     have hk0 : kbl = [] := by rw [hkbl, h0]; rfl
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS1 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hpost, hso⟩ := exit_rt hpre hS1 hA hreg hm hpc
       (lim := [(0, 0, frameSize), (1, 0, 104)]) (by heavy_decide) (by heavy_decide) hdf hrt
-    exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', fun b hb _ ↦ hkl b hb, ebl,
+    exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', hh.trans (hole_walk hpre hS1 hA.kept hso),
+      fun b hb _ ↦ hkl b hb, ebl,
       hresult hm (by heavy_decide) (by heavy_decide), hO1⟩)
   · -- the call of `free` of the lanes' buffer
     intro st1 ⟨hm, hc, hpc⟩
@@ -1795,7 +1838,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
       (B := tail 96) (H' := NoH) (P' := FinP C rt σ0 m0 x program) (σ := []) (res := [])
       (resM := []) (p := 4) (lim := [(0, 0, frameSize), (1, 0, 104)]) (clim := []) (cp := [])
       (Rc := Rc) (by heavy_decide) ?_) fun st2 h ↦ .inr ⟨_, h⟩
-    rintro st2 ⟨⟨σ', hcase⟩, hdf2⟩
+    rintro st2 ⟨⟨σ', hcase, hfh⟩, hdf2⟩
     rw [hrdi] at hcase
     obtain ⟨hpost, hlv⟩ : RtPost rt Sc σ1 σ' (InRange (g 21) (200 * (g 20).toNat)) st1.data
         st2.data ∧ σ'.live = σ1.live.erase (g 21, 200 * (g 20).toNat) := by
@@ -1830,7 +1873,10 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         obtain ⟨hmap, -, ho⟩ := hpre.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_cons_self ..)
         exact hkeep _ (fun hf ↦ not_ent hf (ent_of_obj hS1 hmap (fun j hj ↦ (ho j hj).1)
           (fun j hj ↦ (ho j hj).2) hi)) ((ho i hi).2)
-      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
+      have hh1 : HoleKept st.data st1.data := hole_walk hpre hS1 hA.kept
+        (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h)
+      refine ⟨hdf2, hh.trans (hh1.trans hfh), σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+        fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
         ebl, ?_, ⟨hO1.1, fun b hb ↦ ⟨(hO1.2 b hb).1, ?_, (hO1.2 b hb).2.2⟩⟩⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact hfr1' a h

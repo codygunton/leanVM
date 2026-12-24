@@ -299,7 +299,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
     (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, -, hkl, bl, hres, hO⟩ := hq
     rw [hrdi] at hrp hres
     -- The slot's bytes are the frame's.
     have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
