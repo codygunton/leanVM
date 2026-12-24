@@ -179,10 +179,12 @@ in which a run may also swap the Keccak steps' blocks and push one more state (`
 and each error exit by `Keccak.exits_ok`. Proved pieces, from the callees' contracts
 (`Keccak.SegKeccakCallees`, built from `SegWalkCallees` by `SegWalkCallees.keccak`;
 `OpenPieces.pieces`): the cells (`Cells.cells_spec`), the reads (`Reads.reads_spec`), the input
-(`Input.input_spec`), the base (`Base.base_spec`), the row (`Row.row_spec`). The read-only data
-at every entry (`Keccak.consts_of`) comes from the loop's invariant (`Held.kconsts`), which the
-entry takes from `SegWalkPre.keccakConsts`. What stays open (`OpenHandlers`): the rounds', the
-unplaced cells' and the placed cells' obligations (`Keccak.OpenPieces`).
+(`Input.input_spec`), the base (`Base.base_spec`), the row (`Row.row_spec`); and, with no callee,
+the rounds (`Rounds.rounds_spec`: `keccak_f` inlined, one iteration of two rounds proved on the
+executor's normal forms against `ProverAsm.Model.Keccak.round`, the twelve by induction). The
+read-only data at every entry (`Keccak.consts_of`, `Pre.constsOff`) comes from the loop's invariant
+(`Held.kconsts`), which the entry takes from `SegWalkPre.keccakConsts`. What stays open
+(`OpenHandlers`): the unplaced cells' and the placed cells' obligations (`Keccak.OpenPieces`).
 
 ## Internal panics
 

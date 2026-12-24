@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Err
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Rounds.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Exits
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
@@ -19,14 +20,16 @@ import ProverAsm.Heavy
 `keccak_ok`: op `5` (`KECCAK`) meets `Loop.OpOk`, given its open pieces' obligations
 (`OpenPieces`) and its callees' contracts (`SegKeccakCallees`), from which the proved pieces'
 obligations follow (`OpenPieces.pieces`: `Cells.cells_spec`, `Reads.reads_spec`,
-`Input.input_spec`, `Base.base_spec`, `Row.row_spec`). From the loop's `OpPre` and `OpModel`:
+`Input.input_spec`, `Base.base_spec`, `Row.row_spec`; the rounds' `Rounds.rounds_spec` needs no
+callee). From the loop's `OpPre` and `OpModel`:
 
 - the handler's precondition (`pre_of`): an op handler's (`OpPre.toOp`); the op's fields
   (`LoopKit.opAt_keccak`) and its 48 bytes, shared reads, so mapped and apart from the frame;
   R15; the frame's words (the loop's fixed locals); `keccak_steps` (`lanesPre_of`: the loop's
   `LK.Lanes`, its header `hk` from `LoopKit.lanes_block`, the regions' apartness from `Held`); the
-  read-only data (`consts_of`, from `Held.kconsts`); what `ExecError::new` reads, off the loop's
-  regions (`readsOff_of`);
+  read-only data (`consts_of`, from `Held.kconsts`), off the blocks the run writes (`Held.kconsts`'
+  apartness from the loop's regions); what `ExecError::new` reads, off the loop's regions
+  (`readsOff_of`);
 - what the pieces know of the model (`Side`): from `OpModel`, the own cells in the pages from
   `OpPre.ownPaged`;
 - the handler's end (`spec_out`) lifted: the back edge and each error exit by `On.of_opStepL`
@@ -172,12 +175,11 @@ def PieceOk (rt : Runtime) (S : Nat)
 
 /-- **The pieces' obligations at every entry** not proved yet. -/
 structure OpenPieces (rt : Runtime) (S : Nat) : Prop where
-  rounds : PieceOk rt S RoundsSpec
   unplaced : PieceOk rt S UnplacedSpec
   placed : PieceOk rt S PlacedSpec
 
-/-- **The pieces' obligations at every entry**: the open ones, and the proved ones from the
-callees' contracts (`cells`, `reads`, `input`, the base, `row`). -/
+/-- **The pieces' obligations at every entry**: the open ones, and the proved ones: the rounds',
+and from the callees' contracts `cells`, `reads`, `input`, the base's and `row`. -/
 theorem OpenPieces.pieces {rt : Runtime} {S : Nat} (U : OpenPieces rt S)
     (C : SegKeccakCallees rt S) {k : Nat} (hpl : Placed code k) {c : OpCtx} (hrt : c.rt = rt)
     (hS : c.S = S) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
@@ -187,7 +189,7 @@ theorem OpenPieces.pieces {rt : Runtime} {S : Nat} (U : OpenPieces rt S)
     { cells := Cells.cells_spec hpl C.errNew
       reads := Reads.reads_spec hpl C.row.over C.row.pend C.errNew
       input := Input.input_spec hpl C.keccakInput C.keccakFault C.lanesGrowOne
-      rounds := U.rounds k hpl c la hk ks rfl rfl
+      rounds := Rounds.rounds_spec hpl
       base := Base.base_spec hpl C.errNew
       unplaced := U.unplaced k hpl c la hk ks rfl rfl
       placed := U.placed k hpl c la hk ks rfl rfl
@@ -282,7 +284,13 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
         · exact hlaR
         rcases List.mem_append.1 hb with hb | hb
         · exact List.mem_append_right _ (LS.rows_blocks hb)
-        · exact List.mem_append_right _ (LS.lb_blocks (hlb ▸ hb)) }
+        · exact List.mem_append_right _ (LS.lb_blocks (hlb ▸ hb))
+      constsOff := fun o ho b hb ↦ (H.kconsts.2 _ (List.mem_map_of_mem ho)).2.2.1 b (by
+        rcases List.mem_cons.1 hb with rfl | hb
+        · exact hlaR
+        rcases List.mem_append.1 hb with hb | hb
+        · exact List.mem_append_right _ (LS.rows_blocks hb)
+        · exact List.mem_append_right _ (LS.lb_blocks (hlb ▸ hb))) }
   have sd : Side (c.opc s m) :=
     ⟨fun t ↦ lt_of_le_of_lt (M.rows t) (lt_trans M.lim (by decide)), M.room, M.pcNext,
       P.ownPaged⟩
