@@ -38,64 +38,64 @@ theorem lfP1_11_0 : leafAt rkP1_11 0 = wkP1_11.S0 := by
   rw [rkP1_11, wkP1_11]; rfl
 
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pl wp cell tlsIndex dtpoff : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pl wp cell : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
   {kr : Script (List E × List E)} {spg : Sponge} {bytes : List UInt8} {held : Sponge}
   {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
 
 /-- The walk from `gcP1_5` (`wkP1_6`): 1 leaves, 0 given. -/
-theorem qwP1_6 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_6 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_5.i) (Xc gcP1_5))
     (hsub : ∀ B ∈ [gcP1_6], ∀ σr g d, Xc gcP1_5 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_5) gcP1_5 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_6]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_5) gcP1_5 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_6]) st :=
   hA.walk hp wkP1_6 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_6_0 ▸ hm) hpc okP1_6_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_6` (`wkP1_7`): 1 leaves, 0 given. -/
-theorem qwP1_7 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_7 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_6.i) (Xc gcP1_6))
     (hsub : ∀ B ∈ [gcP1_7], ∀ σr g d, Xc gcP1_6 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_6) gcP1_6 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_7]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_6) gcP1_6 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_7]) st :=
   hA.walk hp wkP1_7 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_7_0 ▸ hm) hpc okP1_7_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_7` (`wkP1_8`): 1 leaves, 0 given. -/
-theorem qwP1_8 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_8 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_7.i) (Xc gcP1_7))
     (hsub : ∀ B ∈ [gcP1_8], ∀ σr g d, Xc gcP1_7 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_7) gcP1_7 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_8]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_7) gcP1_7 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_8]) st :=
   hA.walk hp wkP1_8 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_8_0 ▸ hm) hpc okP1_8_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_8` (`wkP1_9`): 1 leaves, 0 given. -/
-theorem qwP1_9 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_9 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_8.i) (Xc gcP1_8))
     (hsub : ∀ B ∈ [gcP1_9], ∀ σr g d, Xc gcP1_8 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_8) gcP1_8 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_9]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_8) gcP1_8 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_9]) st :=
   hA.walk hp wkP1_9 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_9_0 ▸ hm) hpc okP1_9_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_9` (`wkP1_10`): 1 leaves, 0 given. -/
-theorem qwP1_10 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_10 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_9.i) (Xc gcP1_9))
     (hsub : ∀ B ∈ [gcP1_10], ∀ σr g d, Xc gcP1_9 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_9) gcP1_9 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_10]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_9) gcP1_9 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_10]) st :=
   hA.walk hp wkP1_10 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_10_0 ▸ hm) hpc okP1_10_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_10` (`wkP1_11`): 1 leaves, 0 given. -/
-theorem qwP1_11 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_11 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc gcP1_10.i) (Xc gcP1_10))
     (hsub : ∀ B ∈ [gcP1_11], ∀ σr g d, Xc gcP1_10 σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_10) gcP1_10 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [gcP1_11]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_10) gcP1_10 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [gcP1_11]) st :=
   hA.walk hp wkP1_11 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA (lfP1_11_0 ▸ hm) hpc okP1_11_0 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `gcP1_11` (`wkP1_12`): 3 leaves, 2 given. -/
-theorem qwP1_12 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+theorem qwP1_12 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc gcP1_11) gcP1_11 g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(tp 1), (th 1)] stops gcP1_11 [0, 2] g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(tp 1), (th 1)]) st :=
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc gcP1_11) gcP1_11 g st)
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [(tp 1), (th 1)] stops gcP1_11 [0, 2] g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell scr a kr spg bytes held Xc [(tp 1), (th 1)]) st :=
   hA.walk hp wkP1_12 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkP1_12]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP1_12_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkP1_12]; rfl) _ h, trivial⟩
 
 end

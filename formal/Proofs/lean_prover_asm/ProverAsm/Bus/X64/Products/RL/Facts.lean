@@ -78,13 +78,13 @@ the `Leaves`' and the proof's, which a `realloc` may move) and the scratches' li
 with the scratches' lines now (`PoolNow`), and `X` (a part's own facts at `σ`: the trees' states
 live, `TreesLive`, but where part b frees a tree's old `Vec`s before it stores the new ones). -/
 structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
   D : (g 26).toNat = a.D
   D64 : a.D < 64
-  inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧ g 41 = sc.tbs 0 + dtpoff
+  inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + addrOf inTaskDtpoffLabel ∧ g 41 = sc.tbs 0 + addrOf inTaskDtpoffLabel
   rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
     PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem ∧ X σ g d
 
@@ -95,12 +95,12 @@ def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- `IN_TASK`'s byte is off the stack. -/
-theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    ¬scratchRet m0 S (sc.tbs 0 + dtpoff) := by
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
+theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    ¬scratchRet m0 S (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
     (by simp)
   have hs := pre_stack hpre
   have := hs.1
@@ -142,16 +142,16 @@ theorem TreesLive.carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' : 
 /-- **`IN_TASK`'s byte** is none of the memory the runtime may change at the entry (`RtMem`) or of
 the blocks the call may free (`freedB`), of `PoolReady`'s bytes (`PoolFoot`) or of the runtime's
 GOT slots. -/
-theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    ¬(RtMem σ0 T sc.lines m0.dmem (sc.tbs 0 + dtpoff) ∨ InRegions (freedB a) (sc.tbs 0 + dtpoff)) ∧
-      ¬PoolFoot T pool wp cell sc (sc.tbs 0 + dtpoff) ∧
-      ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ sc.tbs 0 + dtpoff := by
-  have hin : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    ¬(RtMem σ0 T sc.lines m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∨ InRegions (freedB a) (sc.tbs 0 + addrOf inTaskDtpoffLabel)) ∧
+      ¬PoolFoot T pool wp cell sc (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
+      ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
+  have hin : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
         (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hin
-  have hself : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff) := by unfold InRange; simp
+  have hself : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
   have hsp := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
   rw [BitVec.add_zero] at hmap
@@ -175,11 +175,11 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 /-- **`PR` at `d'` from `PR` at `d`**: the ghosts `g'` keep `PR`'s (`PRG`), `Base` at `d'`; the
 runtime at `σ` with the entry's live blocks and the pool ready at `d'`, and `X'`. -/
 theorem PR.at {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j) {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d')
     (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live)
     (hpool : PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d'.dmem) (hX : X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
+    PR rt σ0 m0 T pool wp cell sc a X' g' d' := by
   refine ⟨hb, ?_, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, ?_, σ, hrt, hlive, hpool, hX⟩
   · obtain ⟨h1, h2⟩ := h.ones
     refine ⟨fun t => ?_, by rw [hg 423 (by unfold PRG; omega)]; exact h2⟩
@@ -192,14 +192,14 @@ theorem PR.at {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} 
 memory, `PoolReady`'s bytes (`PoolFoot`) and the runtime's GOT slots (`hR`); the runtime at the
 same `σ`, the ghosts `PR` reads kept, `Base` at the new cut, `X` carried by `hX`. -/
 theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d →
       (∀ x, R x → ¬σ.own x ∧ ¬PoolFoot T pool wp cell sc x) ∧
         ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
+    PR rt σ0 m0 T pool wp cell sc a X' g' d' := by
   obtain ⟨σ, hrt, hlive, ⟨lines, hpr, hli⟩, hx⟩ := h.rt
   obtain ⟨hRo, hRg⟩ := hR σ hrt hx
   have hrt' := hrt.frame hs hk (fun x hx => (hRo x hx).1) hRg
@@ -212,15 +212,15 @@ live at `PR`'s `σ` (with the part's facts `X`) that `PoolReady` does not read (
 stack's bytes are none of the runtime's memory (`rtMemT_not_stack`), of the pool's
 (`PoolFoot.not_stack`) or of its GOT slots, `IN_TASK`'s byte neither (`task_off`), a live block's
 none of the runtime's (`LiveApart`) or of the GOT slots (`GotSlots`). -/
-theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → ∀ x, R x →
-      scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨ (InRegions σ.live x ∧ ¬PoolFoot T pool wp cell sc x))
+      scratchRet m0 S x ∨ x = sc.tbs 0 + addrOf inTaskDtpoffLabel ∨ (InRegions σ.live x ∧ ¬PoolFoot T pool wp cell sc x))
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
+    PR rt σ0 m0 T pool wp cell sc a X' g' d' := by
   obtain ⟨tm, tp, tg⟩ := task_off hpre
   refine h.frame hb hg hk hs (fun σ hrt hx => ⟨fun x hr => ?_, fun l hl i hi hr => ?_⟩) hX
   · rcases hR σ hrt hx x hr with hs | rfl | ⟨⟨b, hb, hxb⟩, hf⟩
@@ -234,25 +234,25 @@ theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     · exact hrt.2.1.2.2.1 b hb l hl i hi hxb
 
 /-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.fresh`. -/
-theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j)
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ x, R x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff)
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ x = sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' :=
+    PR rt σ0 m0 T pool wp cell sc a X' g' d' :=
   h.fresh hpre hb hg hk hs (fun _ _ _ x hx => (hR x hx).imp_right .inl) hX
 
 /-- **`PR` across a leaf that writes only the stack** (`R`, the entry's scratch stack). -/
-theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j)
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ x, R x → scratchRet m0 S x)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' :=
+    PR rt σ0 m0 T pool wp cell sc a X' g' d' :=
   h.stackT hpre hb (fun j hj => hg j hj) hk hs (fun x hx => .inl (hR x hx)) hX
 
 end

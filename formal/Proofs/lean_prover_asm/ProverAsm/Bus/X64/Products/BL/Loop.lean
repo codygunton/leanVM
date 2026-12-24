@@ -104,7 +104,7 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- **`layers[level]`'s header** in `layers`' block (`XL`): byte `i` is the block's `24 level + i`. -/
@@ -117,15 +117,15 @@ theorem XL.hdr {lines : Nat → BitVec 64 × Nat} {t : Fin 3} {σ : RtState} {g 
   exact ⟨by omega, by rw [hdrL, off, addr_add]⟩
 
 /-- **`c670 → c678`**: `next`'s block not null (`nz60`), stored in its slot; `XN`. -/
-theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c670 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X670 σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X670 σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c670 t.val).i (c670 t.val).S).getD [])
     (hstop : l.stop = .at 678) {st' : MachineState} (hm : Match ((c670 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c670 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c678 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c678 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XN σ0 m0 T sc.lines a t) g d)
       (gOf [] ((c670 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -168,24 +168,25 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact ((hnew.2.2 _ (hxl.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
   rcases hnb with h0 | hnb
   · exact absurd h0 hnz
-  refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
+  refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le,
+      XSep.frameT hpre hBx hxl.built hxl.sep (fun _ _ => rfl) hso fun x h => .inl (hR x h)⟩,
     ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2.1,
     hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hBx hxl.built hso (fun x h => .inl (hR x h)) hb)⟩
 
 /-- **`c641 → c670`**, `next`'s `malloc(24 cap)` (`cap` the code's capacity off `layers[level]`'s
 length): at `c670` with the current level (`CurW`, ghosts 61, 62, 84 off its header) and `next`'s
 block (ghost 60) null or a live block handed out during the call (`NextBlk`). -/
-theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) (t : Fin 3) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c641 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XL σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XL σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c641 t.val).i (c641 t.val).S).getD [])
     (hcall : l.stop = .call "malloc" 670) {st1 : MachineState}
     (hm : Match ((c641 t.val).envAt k g st.data) l.S st1.data)
     (hpc : Stop.Ok ((c641 t.val).envAt k g st.data) k st1 (.call "malloc" (c670 t.val).i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c670 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X670 σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X670 σ0 m0 T sc.lines a t) g d)
       (gC σ641 [(.rax, 60)] [] ((c641 t.val).envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -232,7 +233,12 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     exact ⟨R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (hhdr i hi).1,
       rtMemT_not_stack hpre ((hnew44.2.2 _ (hhdr i hi).1).1.imp_right taken_freed)⟩
   /- the header's pointer and length, loaded by the edge -/
-  obtain ⟨lc, ⟨cap, q, -, h8, h16, hle, -, hblk⟩, -⟩ := hj _ hlvD
+  obtain ⟨lc, ⟨cap, q, -, h8, h16, hle, -, hblk⟩, hsl⟩ := hj _ hlvD
+  have hlc0 : 0 < lc.length := by
+    split at hsl
+    · exact hsl.1
+    · rename_i hn
+      exact absurd ⟨le_rfl, hxl0.even⟩ hn
   have hq : env.load o0 8 8 = q := by
     rw [load_usize e59 (by rw [hb59]; exact h8), BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hn : env.load o0 16 8 = BitVec.ofNat 64 lc.length := load_usize e59 (by rw [hb59]; exact h16)
@@ -270,7 +276,11 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr)
       rw [hb59]
       exact hfoot i hi)
-  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ) ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hB.rt, hm.df.trans hb.df⟩
+  have hcap0 : 0 < capN := by
+    rw [hcapN]
+    split <;> omega
+  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ)
+    ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hB.rt, by rw [hrdi']; omega, hm.df.trans hb.df⟩
     (σ := σ641) (res := [(.rax, 60)]) (resM := []) (p := 25) (lim := [(9, 0, 8), (8, 40, 1448)]) (clim := [])
     hok (by decide) (by decide) (fun q hq => ?_) (Rc := fun x => RtFoot σ Sr st1.data x ∨ False) fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_
   · simp only [show (c641 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
@@ -315,15 +325,40 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have e84 : (gC σ641 [(.rax, 60)] [] env st2.data 84).toNat = if lc.length % 4 = 0 then 0 else 1 := by
     rw [show gC σ641 [(.rax, 60)] [] env st2.data 84 = neL.eval env from rfl, neL_toNat hn, hlenN]
   have e60 : gC σ641 [(.rax, 60)] [] env st2.data 60 = reg st2.data .rax := by simp [gC]
+  have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) →
+      gC σ641 [(.rax, 60)] [] env st2.data j = g j := fun j hj => by
+    have : j ≠ 60 ∧ j ≠ 61 ∧ j ≠ 62 ∧ j ≠ 84 := by
+      rcases hj with ⟨t', rfl⟩ | hj | rfl <;> first | omega | (fin_cases t' <;> decide)
+    exact hg' j this.1 this.2.1 this.2.2.1 this.2.2.2
+  /- the headers `BL` reads: off the call's footprint -/
+  have hfr : ∀ x, ¬RtFoot σ Sr st1.data x →
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone) x := fun x h hr => h (by
+    rcases hr with hr | hr | hr | hr
+    exacts [.inl hr, .inr (.inl hr), hr.elim, .inr (.inr hr)])
+  have hlay2 : ∀ t' : Fin 3, t'.val < t.val → ∀ j < (g (113 + 3 * t'.val)).toNat, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone)
+        (off (g (112 + 3 * t'.val)) (24 * j) + BitVec.ofNat 64 i) := fun t' ht j hj i hi => by
+    obtain ⟨ls, hL, -⟩ := hB.layers t' ht
+    obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
+    rw [e]
+    exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hL.2.2.1 (hL.2.2.2.1.mono fun _ => taken_freed) hlt)
+  have hbl2 : ∀ j ≤ a.D, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone)
+        (off (g 44) (24 * j) + BitVec.ofNat 64 i) := fun j hj i hi => by
+    rw [off, addr_add]
+    exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (by omega))
+  have hsep2 : XSep a t.val (gC σ641 [(.rax, 60)] [] env st2.data) st2.data :=
+    (XSep.frameT hpre hB0 hxl0.built hxl0.sep (fun _ _ => rfl) hso1 fun x h => .inl (hR1 x h)).frame hgo hso2
+      hlay2 hbl2
   refine ⟨hce, fresh2_none (Nat.le_of_eq (rfl : (c670 t.val).rs.length = 25)), fun q hq => ?_, fun q hq => ?_,
     hdf2, Base.next (fun j hj => gC_base (by decide) (by decide) hj) hb hdf2,
     ⟨fun t' => ?_, ?_⟩, by rw [hg' 26 (by decide) (by decide) (by decide) (by decide)]; exact hpb.D, hpb.D64,
     by rw [hg' taskG (by decide) (by decide) (by decide) (by decide)]; exact hpb.task, σ',
     RtB.rtCall hpre hSr hb.loc hr hk0 hB hpost hkl hrt2
       (PoolNowA.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
-        (fun _ _ _ _ _ => trivial) fun _ h => h.elim) (fun j hj => hg' j ?_ ?_ ?_ ?_),
+        (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) fun _ _ _ => trivial) (fun j hj => hg' j ?_ ?_ ?_ ?_),
     ⟨⟨by rw [e44, e58]; exact hxl1.rtCall hpre hSr hb.loc hr hla hpost hkl, by rw [e58]; exact hxl0.even,
-      by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le⟩,
+      by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le, hsep2⟩,
       ⟨by rw [ehdr, e61]; exact hword (by decide) h8, by rw [ehdr, e62, hlenN]; exact hword (by decide) h16,
         by rw [e84, e62, hlenN]⟩, ?_⟩⟩
   · simp [c670, cB, cut3, cut2] at hq
@@ -351,31 +386,16 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         fun i hi hin => ?_, fun b hob i hi hin => ?_⟩
       rotate_right
       · /- `next`'s bytes were the runtime's or not data memory: in no live block `BL` tracks -/
-        have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) →
-            gC σ641 [(.rax, 60)] [] env st2.data j = g j := fun j hj => by
-          have : j ≠ 60 ∧ j ≠ 61 ∧ j ≠ 62 ∧ j ≠ 84 := by
-            rcases hj with ⟨t', rfl⟩ | hj | rfl <;> first | omega | (fin_cases t' <;> decide)
-          exact hg' j this.1 this.2.1 this.2.2.1 this.2.2.2
-        have hfr : ∀ x, ¬RtFoot σ Sr st1.data x →
-            ¬(σ.own x ∨ scratch st1.data Sr x ∨ False ∨ (st1.data.dmem.get? x).isNone) := fun x h hr => h (by
-          rcases hr with hr | hr | hr | hr
-          exacts [.inl hr, .inr (.inl hr), hr.elim, .inr (.inr hr)])
-        have hb1 := OldBlk.frame hso2 (fun t' ht j hj i hi => ?_) (fun j hj i hi => ?_) ((OldBlk.congr hgo).mp hob)
-        · have hpos : 0 < b.2 := by unfold InRange at hin; omega
-          have hlvb := OldBlk.live hB hxl1 hb1 hpos
-          obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
-          rcases (hh.2.2 i hi).1 with h | h | h
-          · exact hla.1 _ hlvb j hj (e ▸ h)
-          · have := (hla.2.2 _ hlvb).1 j hj
-            rw [← e, Option.isNone_iff_eq_none.mp h] at this
-            cases this
-          · exact h
-        · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
-          obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
-          rw [e]
-          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hL.2.2.1 (hL.2.2.2.1.mono fun _ => taken_freed) hlt)
-        · rw [off, addr_add]
-          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (by omega))
+        have hb1 := OldBlk.frame hso2 hlay2 hbl2 ((OldBlk.congr hgo).mp hob)
+        have hpos : 0 < b.2 := by unfold InRange at hin; omega
+        have hlvb := OldBlk.live hB hxl1 hb1 hpos
+        obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
+        rcases (hh.2.2 i hi).1 with h | h | h
+        · exact hla.1 _ hlvb j hj (e ▸ h)
+        · have := (hla.2.2 _ hlvb).1 j hj
+          rw [← e, Option.isNone_iff_eq_none.mp h] at this
+          cases this
+        · exact h
       swap
       · /- the current level's scalars were live: none the runtime's, all data memory -/
         rcases hblk with hc0 | ⟨hlq, -⟩
@@ -384,7 +404,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         have hx : InRange q (24 * cap) (reg st2.data .rax + BitVec.ofNat 64 i) := by
           unfold InRange at hin ⊢
           omega
-        obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+        obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hx
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact hla.1 _ hlq j hj (e ▸ h)
         · have := (hla.2.2 _ hlq).1 j hj

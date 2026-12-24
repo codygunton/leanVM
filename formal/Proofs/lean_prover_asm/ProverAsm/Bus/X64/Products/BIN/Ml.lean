@@ -42,9 +42,9 @@ def NewPt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
 the block (ghost 181) null or new (`NewPt`); `BinL`, `y`'s limbs, the values `binVals a y` at 2944;
 the block 8-aligned (`malloc`'s alignment, which the result's `Vec` asks). -/
 def PMl [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) ⟨binVals a (sampled sp).1, [(sampled sp).1]⟩)
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a (a.D - 1) ⟨binVals a (sampled sp).1, [(sampled sp).1]⟩)
       (sampled sp).2 bytes (sampled sp).2 g d
       (fun σ g d => g 181 = 0 ∨ NewPt S σ0 m0 T sc a (g 181) σ g d) ∧
     BinL a g ∧ XLanes (sampled sp).1 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a (sampled sp).1) ∧
@@ -56,11 +56,11 @@ public section
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A block `malloc` hands out** (from the runtime at `σ`, along the call) was the runtime's at the
 entry, not data memory then, or a block the call may free; off the entry's stack. -/
-theorem handed_entry (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem handed_entry (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     {σ σ' : RtState} {d1 d2 : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1)
     (hk0 : Kept m0.dmem d1.dmem) {p : BitVec 64} {n : Nat} (hH : Handed Sr σ σ' (fun _ => False) d1 d2 p n) :
     Handed S σ0 σ' (a.freed T sc) m0 d2 p n := by
@@ -114,15 +114,15 @@ theorem handed_not_live {Sr : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p :
 
 /-- **`chl → ml`**: the values folded at 2944 (`binVals a y`), the call of `malloc(24)`, back at
 `BIN.ml` with its block (ghost 181) null or new (`PMl`). -/
-theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.chl
-      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell sc a sp bytes g d) g st)
     (hm : Match (BIN.chl.envAt k g st.data) BIN.wkChl.S0 st1.data)
     (hpc : Stop.Ok (BIN.chl.envAt k g st.data) k st1 (.call "malloc" BIN.ml.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.ml
-      (fun g d => Base m0 g d ∧ PMl rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d)
+      (fun g d => Base m0 g d ∧ PMl rt S σ0 m0 T pool wp cell sc a sp bytes g d)
       (gC [] [(.rax, 181)] [] (BIN.chl.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hσ0, hrsp, hrdi, hw⟩ := BIN.chlCall
   have hok := BIN.callChlMl

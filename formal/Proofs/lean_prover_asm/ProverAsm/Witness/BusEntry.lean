@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Heavy
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -65,11 +66,16 @@ def labelTab : List (Label × Int64) :=
 def vtE : List (Label × Label) :=
   gkrVtables ++ tableVtables ++ balanceVtables ++ mleEvalVtables ++ fillEqVtables
 
-/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, every other at `0x90000`; the
-GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, holding `0x90000`. -/
+/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, `IN_TASK`'s `tls_index` at
+`0x38000` and its `@DTPOFF` `0x2000`, `WORKER_ID`'s `@DTPOFF` `-0x31000` (the scratches' block `sc`, `0x37000`,
+plus it is `WORKER_ID`'s word at `0x6000`), every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms`
+at `0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
     else if l ∈ vtE.map (·.1) then Int64.ofNat (0x92000 + 0x40 * (vtE.map (·.1)).idxOf l)
+    else if l = inTaskTlsIndexLabel then 0x38000
+    else if l = inTaskDtpoffLabel then 0x2000
+    else if l = workerIdDtpoffLabel then -0x31000
     else (labelTab.lookup l).getD 0x90000
 
 /-- The GOT's 13 words, each `0x90000`. -/
@@ -346,7 +352,7 @@ theorem holdsAt_append {d : DataMem} {a : BitVec 64} {l₁ l₂ : List UInt8} (h
   refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · rw [h i (by rw [List.length_append]; omega), List.getElem_append_left hi]
   · have := h (l₁.length + i) (by rw [List.length_append]; omega)
-    rw [← add_ofNat_add] at this
+    rw [← ProverAsm.Runtime.add_ofNat_add] at this
     rw [this]
     simp [List.getElem_append_right]
 
@@ -402,13 +408,15 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
   refine ⟨hn, fun i hi ↦ ?_⟩
   have hi' : i < 8 := by rw [length_w] at hi; exact hi
   have := h (j + i) (by omega)
-  rw [← add_ofNat_add] at this
+  rw [← ProverAsm.Runtime.add_ofNat_add] at this
   rw [this, List.getElem_of_eq hw.symm hi, List.getElem_take, List.getElem_drop]
 
 /-! ## The runtime, the pool, the scratch, the transcript -/
 
-/-- The runtime: it owns nothing; the trees' buffers are live. -/
-def σE : RtState := ⟨fun _ ↦ False, (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
+/-- The runtime: it owns nothing; the `Pool` at `0x4000`, its workers' array at `0x5000` and the trees' buffers
+are live. -/
+def σE : RtState :=
+  ⟨fun _ ↦ False, (0x4000, 640) :: (0x5000, 24) :: (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
 
 /-- A region's bytes are mapped. -/
 theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.1)) : Mapped dmE b.1 b.2 := by
@@ -474,7 +482,7 @@ theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h :
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
-        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 by decide) b hb⟩⟩,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
@@ -513,10 +521,19 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
       · exact mapped_of (holdE 14 (by decide)) 8 (by decide),
     noWrap_of (by decide)⟩
 
-/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
+/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, `sc` plus its
+`@DTPOFF`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchE⟩
+  have honce : ¬ WordAt dmE (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ honce (fun _ h ↦ h) addrE_topology
+    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
+    (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
+    by unfold NoWrap; decide, List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
@@ -656,7 +673,7 @@ theorem tablesAtE (m : MachineData) (hd : m.dmem = dmE) (ts : List (Label × Lis
   have hh := holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   rw [← dmE_eq, ← hd] at hh
   have hno := layOkE.1 _ (List.mem_map.mpr ⟨_, hm, rfl⟩)
-  exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hno, hs⟩, hal⟩
+  exact ⟨⟨hh, hal⟩, mapped_of hh _ (le_refl _), hno, hs⟩
 
 /-- `FROBENIUS` at `0x85000`, its bytes the stored ones by definition, not decided. -/
 theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6144 (stackOf m 0) 8) :
@@ -669,8 +686,8 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
-  rw [TableAt, BufAt, hd, ha, hl]
-  exact ⟨hh, ⟨mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩, by decide⟩
+  rw [TableAt, TableDataAt, BufAt, hd, ha, hl]
+  exact ⟨⟨hh, by decide⟩, mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩
 
 /-! ## `prove_products_with` -/
 
@@ -707,25 +724,28 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
       ⟨noWrap_of (by decide), holdE 54 (by decide)⟩ (hr 2 (by decide))
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
-theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0x38000 0x2000 scr aP sP := by
-  have ht := holdM' (0x38000, 16, z 16) (by decide +kernel)
+theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
+  have ht : TablesAt sP 0 productsRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
+  have htl := holdM' (0x38000, 16, z 16) (by decide +kernel)
   have hi := holdM' (0x39000, 1, [0]) (by decide +kernel)
-  have htb : TablesAt sP 0 productsRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
+  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
-    fun _ h ↦ h, by decide, psPreE, ⟨htb, regionsApart_of _ _ (by decide)⟩,
+    fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h), by decide, psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables htb)
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
         (mapped_regions_append mappedSharedE mappedVtE))
-      fun r hr ↦ by
-        obtain rfl : r = (0x38000, 16) := by simpa [tlsIndexRegions] using hr
-        exact mapped_of ht 16 (by decide)),
+      (fun r hr ↦ by
+        simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst hr
+        rw [hta]
+        exact mapped_of htl 16 (by decide))),
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     by unfold OffStack NoWrap Apart; decide,
-    sharedApartE 0 sP rfl _ (by decide) (by decide), mapped_of ht 16 (by decide),
-    ⟨mapped_at ht 8 8 (by decide), (wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,
-    by rw [show scr.tbs 0 + (0x2000 : BitVec 64) = 0x39000 by decide]
+    sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
+    by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
+    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
        exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
 
 /-! ## `table_sumcheck::prove` -/
@@ -1042,5 +1062,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
     · simp [scratch, InRange]
     · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq
+
+#guard_axioms poolReadyE
 
 end ProverAsm.Witness.BusEntry

@@ -52,13 +52,13 @@ the entry and none of the runtime's (`Std.old`), the outer memory's only if born
 the return slot, off the heap: `stack_not_heapy`); `IN_TASK`'s byte not in the heap
 (`task_not_heapy`); the regions from 25 on given (`hown`). -/
 theorem rt_apart [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-    {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-    (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S) {Sr : Nat}
+    {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+    (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {A : Cut2} (hAs : Std A) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} (htask : (A.regions g)[24]? = some (g taskG, 1))
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (hgt : g taskG = sc.tbs 0 + dtpoff) {d1 : MachineData} (hk1 : Kept st.data.dmem d1.dmem)
+    (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {d1 : MachineData} (hk1 : Kept st.data.dmem d1.dmem)
     (hr : rspOf d1 = g 24 - 8#64) {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1)
     (hown : ∀ r, 25 ≤ r → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬RtFoot σ Sr d1 (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) :
@@ -126,21 +126,21 @@ def X297 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **`c297 2 → rt`**: the three trees' layers' `Vec`s at 672 (ghosts 120 to 128), `R`'s entry
 `R.PRt`. -/
-theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c297 2)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a 2 (X297 σ0 m0 T sc.lines a 2) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a 2 (X297 σ0 m0 T sc.lines a 2) g d) g st)
     (hm : Match ((c297 2).envAt k g st.data) w297_2.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + Products.rt.i))
     (hln : ∀ i < T, ∀ cap q, WordAt st'.data.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap →
       WordAt st'.data.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock)
     (hap : R.CallApart T sc a (gOf σ297 ((c297 2).envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
-      (fun g d => Base m0 g d ∧ R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g d)
+      (fun g d => Base m0 g d ∧ R.PRt rt S σ0 m0 T pool wp cell sc a g d)
       (gOf σ297 ((c297 2).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -167,7 +167,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hb' : Base m0 (gOf σ297 env) st'.data :=
     Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   -- `PB` at the next state, the layers' `Vec` of tree 2 over the old ghosts
-  have hpb' : PB rt S σ0 m0 T pool wp cell dtpoff sc a 2
+  have hpb' : PB rt S σ0 m0 T pool wp cell sc a 2
       (fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g 26 + 1) (g 44) (g 26 + 1) ls ∧ LayersOf a.D (a.P 2) ls)
       (gOf σ297 env) st'.data :=
     PB.stack hpre (X := fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g 26 + 1) (g 44) (g 26 + 1) ls ∧ LayersOf a.D (a.P 2) ls)

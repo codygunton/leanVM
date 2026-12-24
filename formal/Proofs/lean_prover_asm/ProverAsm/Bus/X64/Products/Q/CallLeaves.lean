@@ -25,7 +25,7 @@ set_option Elab.async false
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **What `q_mallocQ` still takes at a call site** besides the walk's decided checks: the stack the
 callee uses (`Sr`) and `malloc`'s contract there, the regions from 25 on off the call's footprint,
@@ -58,7 +58,7 @@ def MallocRest (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 /-- **`malloc(n)`'s call leaf** of a walk of `Q` from a cut `A` between two dispatches (`qPhase` `0`
 at `A` and at `B`) to `B` of `Bs`: `q_malloc`, the cut's dirty ranges and the leaf's the stack's or
 `IN_TASK`'s byte (in `B`'s dirty ranges, `hd`), the rest `MallocRest`. -/
-theorem q_mallocQ (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_mallocQ (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {Bs : List Cut2} (hB : B ∈ Bs)
     (hAs : Std A) (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r)
     (hphA : qPhase A.i = 0) (hphB : qPhase B.i = 0)
@@ -67,7 +67,7 @@ theorem q_mallocQ (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held (Xc A) A g st)
+    (hA : QAt k rt S σ0 m0 T pool wp cell sc a kr sp bytes held (Xc A) A g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -76,10 +76,10 @@ theorem q_mallocQ (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hres : (exOf res resM).all keyOk = true) (hlimS : ∀ q ∈ lim, StackLim q = true)
     (hd : (A.dirty.tail ++ (lim ++ [])).all (fun q => StackLim q || q == (24, 0, 1)) = true)
     (hR : MallocRest k rt S σ0 m0 T sc a Xc A B σ res resM p g st st1) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held Xc Bs) st1 := by
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held Xc Bs) st1 := by
   obtain ⟨Sr, hSr, hmal, hown, hXl, hg, hpost⟩ := hR
   have hA' : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held (Xc A) g d) g st :=
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell sc a kr sp bytes held (Xc A) g d) g st :=
     { hA with p := ⟨hA.p.1, hA.p.2.pl fun _ _ h => (QPl.now hphA).mp h⟩ }
   have hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ []), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
       ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨

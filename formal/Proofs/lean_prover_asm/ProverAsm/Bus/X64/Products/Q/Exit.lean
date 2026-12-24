@@ -30,7 +30,7 @@ set_option Elab.async false
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pl wp cell tlsIndex dtpoff : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pl wp cell : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
   {kr : Script (List E × List E)} {spg : Sponge} {bytes : List UInt8} {held : Sponge}
   {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
 
@@ -38,26 +38,26 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 of `cs` of smaller measure. -/
 theorem q_walk {cs : List Cut2} (Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop)
     (μ : Cut2 → (Nat → BitVec 64) → MachineData → Nat) {Ex : MachineState → Prop}
-    (step : ∀ A ∈ cs, ∀ g st, QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc A) A g st →
+    (step : ∀ A ∈ cs, ∀ g st, QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc A) A g st →
       Eventually (step1 Host.exe) (fun st' => (AtStop st' ∨ Ex st') ∨ ∃ B ∈ cs, ∃ g',
-        QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc B) B g' st' ∧
+        QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc B) B g' st' ∧
           μ B g' st'.data < μ A g st.data) st)
     {A : Cut2} (hA : A ∈ cs) {g : Nat → BitVec 64} {st : MachineState}
-    (h : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc A) A g st) :
+    (h : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc A) A g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Ex st') st :=
   loop (fun n st => ∃ A ∈ cs, ∃ g, n = μ A g st.data ∧
-      QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc A) A g st)
+      QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held (Xc A) A g st)
     (fun _ st ⟨A, hA, g, hn, h⟩ => (step A hA g st h).mono fun _ h' =>
       h'.imp id fun ⟨B, hB, g', h2, hlt⟩ => ⟨_, hn ▸ hlt, B, hB, g', rfl, h2⟩) ⟨A, hA, g, rfl, h⟩
 
 /-- **`Q`'s exit into `RL`**: from `fin 5157` with `PQ` and `X` (writes to the stack keep it, it gives
 `QTrees` over the blocks `bk` allows), a stop or `rl` with `PQ`, `X`, `RL.TreesLive` and the values within their capacity. -/
 theorem q_exit {bk : BitVec 64 × Nat → Prop} (hp : Placed code k)
-    (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0)
+    (hpre : ProductsPre rt S σ0 T pl wp cell scr a m0)
     (hS : 3200 ≤ S) (hX : StableQ m0 S qK X) (hT : ∀ σr g d, X σr g d → QTrees bk σr g)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X (fin 5157) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr
+    (hA : QAt k rt S σ0 m0 T pl wp cell scr a kr spg bytes held X (fin 5157) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', QAt k rt S σ0 m0 T pl wp cell scr a kr
       spg bytes held (fun σr g d => X σr g d ∧ RL.TreesLive bk σr g ∧
         ∀ t < 3, (RL.stG g t 2).toNat ≤ (RL.stG g t 0).toNat) rl g' st') st := by
   refine hA.walk hp wkS8 (BL.retsOk_retOk (by decide +kernel)) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

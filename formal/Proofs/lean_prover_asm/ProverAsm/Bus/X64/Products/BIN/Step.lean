@@ -25,13 +25,13 @@ set_option Elab.async false
 /-- **At `BIN.hd`**: `PLoop`, and R12 (ghost 154) `24 layer - 8`, the offset of the layer below's
 `Vec` past its first word. -/
 def PHd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PLoop rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d ∧ g 154 + 8#64 = g 152 * 24#64
+  PLoop rt S σ0 m0 T pool wp cell sc a s sp bytes g d ∧ g 154 + 8#64 = g 152 * 24#64
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 theorem hdσ_keep [Kraken.Labels] {env : Env} {x : Sym} {j : Nat} (hj : j ≠ 154) :
@@ -44,13 +44,13 @@ theorem hdσ_keep [Kraken.Labels] {env : Env} {x : Sym} {j : Nat} (hj : j ≠ 15
 
 /-- **`lp → BIN.hd`**: R12 `24 layer - 8`, RBX the point's length; the leaf writes only the stack, not
 the values at 2944. -/
-theorem lp_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem lp_hd (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) lp
-      (fun g d => Base m0 g d ∧ PLoop rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PLoop rt S σ0 m0 T pool wp cell sc a s sp bytes g d) g st)
     (hm : Match (lp.envAt k g st.data) BIN.wkLp.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.hd.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.hd
-      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d)
+      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell sc a s sp bytes g d)
       (gOf (srcσ BIN.wkLp.S0 BIN.σLpHd) (lp.envAt k g st.data)) st' := by
   have hb := hA.p.1
   obtain ⟨hpr, h0, hD, h153', hv, hpar, hlen, hcap, hv3⟩ := hA.p.2

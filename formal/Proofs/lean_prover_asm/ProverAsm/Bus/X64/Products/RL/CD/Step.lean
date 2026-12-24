@@ -30,7 +30,7 @@ set_option Elab.async false
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- The callees of parts c and d, by the cut their call returns to: `posix_memalign` (EAX, the
 block at 672, its range), `__rust_alloc` and `__rust_realloc` (RAX), `coarsen` (the `Vec` at 1344,
@@ -382,26 +382,26 @@ def ccOk (A : Cut2) : Option (List Leaf) → Bool
   | none => false
 
 /-- At a cut of parts c and d with `PR`, `X` its part's facts. -/
-abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (A : Cut2)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st
+    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st
 
 /-- **A walk of parts c and d with no call and no stop left to the caller** (`rl_walkR`): from a
 `Plain` cut with `PR`, at one of the `Plain` cuts `Bs` with `PR`, the part's facts carried by `hX`,
 or at a stop. -/
-theorem cd_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cd_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : walkR A Bs [] cdCallee [] cdPanics (some lv) = true)
     (hX : ∀ σr (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σr g st.data → X' σr g' d') :
     Eventually (step1 Host.exe)
-      (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B X' s) ∨ AtStop s) st :=
+      (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell sc a m0 B X' s) ∨ AtStop s) st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok cdPanics_sites (X' := fun _ => X')
     (fun _ _ _ _ _ _ σr d' _ hg hk _ hx => hX σr _ d' hg hk hx) (fun _ _ h => .inr h)
     (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', h⟩)) (fun _ _ _ _ hC => absurd hC List.not_mem_nil)

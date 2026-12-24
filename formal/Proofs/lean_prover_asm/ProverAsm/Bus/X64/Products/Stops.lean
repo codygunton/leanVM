@@ -154,9 +154,9 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
 
 /-- **A leaf at a stop**, RSP the local area's base: from a site whose state reaches a stop when the 8
 bytes below RSP are data memory (`hs`), the run reaches it (the return slot is data memory). -/
-theorem stop_leaf {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
+theorem stop_leaf {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-    (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 Out H A (fun g d => Base m0 g d ∧ Q g d) g st) {Sy : SState}
@@ -177,8 +177,8 @@ theorem stop_leaf {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
 
 /-- **A leaf at a panic's call**, RSP the local area's base: the run reaches the stop. -/
 theorem panic_leaf (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-    {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-    (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+    (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 Out H A (fun g d => Base m0 g d ∧ Q g d) g st) {Sy : SState}

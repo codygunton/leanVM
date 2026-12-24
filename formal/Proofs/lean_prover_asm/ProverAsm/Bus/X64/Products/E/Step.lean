@@ -46,11 +46,11 @@ theorem f_std : Std f :=
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A leaf at a call of a stop entry** (`panic_fmt` at 9044, `handle_error` at 9106), RSP the local
 area's base: the run reaches the stop. -/
-theorem stop_at (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem stop_at (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -84,7 +84,7 @@ theorem onesG_σL {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed 
     rw [load_usize hr1 hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv.1]
 
 /-- `D` as an edge gives it (ghost 26, `dS` after `σL`). -/
-theorem D_σL (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A : Cut2} (hAs : Std A)
+theorem D_σL (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2} (hAs : Std A)
     {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hl : LeavesIn a m0 d.dmem)
     (rest : List (Nat × Sym)) : (gOf (σL ++ (26, dS) :: rest) (A.envAt k g d) 26).toNat = a.D := by
   have hv := (hl.words 0).2.2
@@ -95,7 +95,7 @@ theorem D_σL (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   exact dS_toNat ((A.envAt k g d).load 1 16 8)
 
 /-- A leaf's writes in the frame, the local area or the return slot (`StackLim`) are the entry's stack. -/
-theorem stackLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem stackLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hb : Base m0 g d)
     {lim : List (Nat × Nat × Nat)} (hlim : ∀ q ∈ lim, StackLim q = true) {x : BitVec 64}
     (h : InLim (A.envAt k g d) lim x) : scratchRet m0 S x := by
@@ -130,17 +130,17 @@ theorem stackLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
 /-- **A constant's byte** (`RodataBytes`) is off the entry's stack, data memory none of the
 runtime's nor the pool's at the entry (`RodataPre`, `RodataSafe`), no argument's (`RodataPre`) and no
 worker's scratch's (`ScratchPre`). -/
-theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : RodataBytes x) : ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ (m0.dmem.get? x).isSome ∧
       ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
+  obtain ⟨⟨-, -, hnw, hst⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
   obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxr
   refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_, (hno i hi).2,
     hRA _ ⟨_, hr, hxr⟩, fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_right _ hr, hxr⟩⟩
   · unfold NoWrap stackOf
@@ -151,13 +151,13 @@ theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **The products' constants in place** (`RodataIn`) at a standard cut whose dirty ranges past the
 frame miss them (`hdt`): the frame's are the entry's stack, the call changes none of their bytes
 (`At2.frame`, `rodata_not`). -/
-theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hdt : ∀ x, InLim (A.envAt k g st.data) A.dirty.tail x → ¬RodataBytes x) : RodataIn st.data.dmem := by
   intro t ht
-  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
+  obtain ⟨⟨hby, hal⟩, -, hnw, -⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata := List.mem_map_of_mem ht
   refine ⟨ProverAsm.Transcript.X64Tier.BytesAt.keep hby hA.frame fun i hi hR => ?_, hnw, hal⟩
   have hx : RodataBytes ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := ⟨_, hr, inRange_add_self hi⟩
@@ -188,7 +188,7 @@ theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
-    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1 h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1.pool h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
@@ -227,7 +227,7 @@ theorem onesG_of {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed m
 
 /-- **`PE` at the leaf of an edge from `f`**: `D` set (`dS`), the `Leaves`' ghosts loaded (`σL`),
 writes to the stack only, no clone done. -/
-theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
     {Sy : SState} (hm : Match (f.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -247,7 +247,7 @@ theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
 
 /-- **`PE` at the leaf of an edge from a join**: its ghosts `D`, the clones' blocks kept, each of the
 `Leaves`' kept or loaded again; writes to the stack only. -/
-theorem pe_j (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pe_j (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 a n) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -267,7 +267,7 @@ theorem pe_j (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
 
 /-- **An edge to the next join**, tree `t`'s `ones` empty: its block the dangling `8`; `PE` at the
 leaf with `t` clones done gives `t + 1` at `B`. -/
-theorem skip_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem skip_step (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) (hAd : A.dirty.tail = []) (hBn : B.rs.length ≤ 24)
     (hBa : B.aliases.tail = []) (hBb : B.bounds.drop 17 = []) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -333,7 +333,7 @@ theorem rsp_call {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineDa
 /-- **A callee's stack apart from the cut's regions**, the callee entered by a call from the local
 area's base: the local area and its return slot above it, a region not born outside the outer
 memory, a born one off the stack (`hborn`). -/
-theorem callee_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem callee_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st) {d1 : MachineData}
@@ -373,7 +373,7 @@ theorem callee_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 /-- **`malloc(16 n)` for tree `t`'s clone**, `n` its `ones`' length, nonempty, from a cut with base
 regions only: its block (ghost `blkG t`, RAX) null, or a live block the runtime handed out during the
 call, at `B` (the clone's `pmC`); `PE` at the leaf with `t` clones done. -/
-theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAd : A.dirty.tail = []) (hAn : A.rs.length ≤ 24) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 24 ≤ r)
     (hBn : B.rs.length ≤ 24) (hBa : B.aliases.tail = []) (hBb : B.bounds.drop 17 = [])
@@ -426,7 +426,11 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
       rw [Option.isNone_iff_eq_none.mp hx] at this
       cases this
   refine Eventually.mono (pcall hpre hS hAs hBs hA hm hpc (hmal σ')
-    ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, hm.df.trans hb.df⟩
+    ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, by
+      rw [hrdi]
+      cases h : (a.leaves t).ones with
+      | nil => exact absurd h hne
+      | cons _ _ => simp, hm.df.trans hb.df⟩
     (σ := σ) (res := [(.rax, blkG t)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
     hok hkeys hkey
     (fun q hq => by
@@ -505,7 +509,7 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
       · exact h.elim
 
 /-- **`f → j0`**, the first `ones` empty: its block the dangling `8`. -/
-theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
     (hm : Match (f.envAt k g st.data) wkF.S3 st'.data)
@@ -525,7 +529,7 @@ theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
     (fun q hq => by simp only [List.mem_singleton] at hq; subst hq; rfl) 0 hpe rfl h0⟩
 
 /-- **`f → c0.pmC`**, the first `ones` nonempty: `malloc(16 n)`, its block null or handed out. -/
-theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
@@ -577,7 +581,7 @@ theorem ones_ne {env : Env} {g : Nat → BitVec 64} (hones : OnesG a g) (t : Fin
   exact hz (BitVec.eq_of_toNat_eq (by rw [hlen]; rfl))
 
 /-- **`j0 → j1`**, the second `ones` empty: its block the dangling `8`. -/
-theorem j0_j1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem j0_j1 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
     (hm : Match (j0.envAt k g st.data) wkJ0.S0 st'.data)
@@ -593,7 +597,7 @@ theorem j0_j1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     hpe rfl (ones_nil hpe.ones 1 rfl hc)
 
 /-- **`j0 → c1.pmC`**, the second `ones` nonempty: `malloc(16 n)`, its block null or handed out. -/
-theorem j0_pm1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem j0_pm1 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
     (hm : Match (j0.envAt k g st.data) wkJ0.S1 st1.data)
@@ -609,7 +613,7 @@ theorem j0_pm1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (rdi_shl4 hm wkJ0_S1_rdi (hpe.ones.1 1).1 (ones_lt hpe.leaves 1))
 
 /-- **`j1 → j2`**, the third `ones` empty: its block the dangling `8`. -/
-theorem j1_j2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem j1_j2 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
     (hm : Match (j1.envAt k g st.data) wkJ1.S0 st'.data)
@@ -625,7 +629,7 @@ theorem j1_j2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     hpe rfl (ones_nil hpe.ones 2 rfl hc)
 
 /-- **`j1 → c2.pmC`**, the third `ones` nonempty: `malloc(16 n)`, its block null or handed out. -/
-theorem j1_pm2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem j1_pm2 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
     (hm : Match (j1.envAt k g st.data) wkJ1.S1 st1.data)

@@ -210,12 +210,12 @@ theorem dCallOk_leaf {A : Cut2} {Cs : List Cut2} {callee : Cut2 → Callee} {lb 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- At one of the cuts `Bs` of part d with its facts (`xdAt`), or at a stop. -/
-abbrev XNextD (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev XNextD (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (Bs : List Cut2) (s : MachineState) : Prop :=
-  (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨
+  (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell sc a m0 B (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨
     AtStop s
 
 omit [Host] in
@@ -231,13 +231,13 @@ theorem xdAt_of_XE {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {
 `coarsen` (`cc0`, its runs its descriptor's: `ccOk`) when no tree has groups, else the chunks'
 `__rust_alloc` of `capS n << 4` bytes (`rl_rustAlloc`), at `chA k` (the first tree `k - 1` with
 groups) holding its block on success. -/
-theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) d0
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) d0.i) g d) g st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [cc0, chA 1, chA 2, chA 3]) st := by
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell sc a m0 [cc0, chA 1, chA 2, chA 3]) st := by
   cases hw : run code jumpTargets stopsCD d0.i d0.S with
   | none => have h := okd0; rw [hw] at h; cases h
   | some lv =>
@@ -325,20 +325,20 @@ theorem runs_mem {g : Nat → BitVec 64} {cap : Nat → Nat} {t : Nat} (ht : t <
 1344, RSI and RDX ghosts `ra`, `rl`, tree `t`'s runs' pointer and length by `A`'s facts, `hreg`) returning to
 `C`, part d's facts carried (no chunks' block at either), or a stop. The runs are read off their
 block (`runs_read`), part e's when there is one (`RunsFit`). -/
-theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {A C : Cut2} (hAp : Plain A)
     (hCp : Plain C) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) {t ra rl : Nat} (ht : t < 3)
     (hdA : ∀ g, dChunk A.i g = []) (hdC : ∀ g, dChunk C.i g = []) (hCi : C.i ≠ 7628) (hchC : ∀ g, chInv C.i g)
     (hcal : (cdCallee C).clim = [(8, 1344, 1368)]) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     (hreg : ∀ σ d, xdAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i σ g d → g ra = stG g t 4 ∧ g rl = stG g t 5)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : walkR A [] [C] cdCallee [] cdPanics (some lv) = true)
     (hdc : dCallOk A [C] cdCallee coarsenLabel [(.rdi, .ptr 8 1344), (.rsi, .var ra), (.rdx, .var rl)]
       (fun _ _ => true) (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [C]) st := by
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell sc a m0 [C]) st := by
   refine rl_walkR hp hpre hS hAp (fun _ h => absurd h List.not_mem_nil) hA hw hok cdPanics_sites
     (X' := fun _ _ _ _ => True) (fun _ _ _ h => absurd h List.not_mem_nil) (fun _ _ h => .inr h)
     (fun _ h => absurd h List.not_mem_nil) ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
@@ -393,13 +393,13 @@ theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     exact ho.keep hc hkl
 
 /-- **Tree 0's `coarsen`** (`cc0 → co0`): its runs (RSI, RDX ghosts 1316, 1317) its descriptor's. -/
-theorem cc0_co0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cc0_co0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cc0
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) cc0.i) g d) g st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co0]) st :=
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell sc a m0 [co0]) st :=
   co_call hp hpre hS hSr hco cc0_plain co0_plain (by decide) (t := 0) (by decide) (fun _ => rfl) (fun _ => rfl)
     (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => by
       obtain ⟨-, hd, -, hc, -⟩ := hx
@@ -407,35 +407,35 @@ theorem cc0_co0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     wcc0 (wcc0 ▸ okcc0) (wcc0 ▸ dccc0)
 
 /-- **Tree 1's `coarsen`** (`co0 → co1`). -/
-theorem co0_co1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem co0_co1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co0
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co0.i) g d) g st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co1]) st :=
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell sc a m0 [co1]) st :=
   co_call hp hpre hS hSr hco co0_plain co1_plain (by decide) (t := 1) (by decide) (fun _ => rfl) (fun _ => rfl)
     (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => hx.2.1 1 (by decide)) wco0 (wco0 ▸ okco0) (wco0 ▸ dcco0)
 
 /-- **Tree 2's `coarsen`** (`co1 → co2`). -/
-theorem co1_co2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem co1_co2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co1
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co1.i) g d) g st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co2]) st :=
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell sc a m0 [co2]) st :=
   co_call hp hpre hS hSr hco co1_plain co2_plain (by decide) (t := 2) (by decide) (fun _ => rfl) (fun _ => rfl)
     (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => hx.2.1 2 (by decide)) wco1 (wco1 ▸ okco1) (wco1 ▸ dcco1)
 
 /-- **To part e's entry** (`co2 → ve`, `ve` a `Plain` cut): part e's facts (`XE`, `XE_of_xdAt`), the
 groups' ghosts kept (`glOk cdKeep`). -/
-theorem co2_ve (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem co2_ve (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co2
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co2.i) g d) g st) :
-    Eventually (step1 Host.exe) (fun s => (∃ B ∈ [ve], CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B
+    Eventually (step1 Host.exe) (fun s => (∃ B ∈ [ve], CDAt k rt S σ0 T pool wp cell sc a m0 B
       (XE T sc (Blk σ0 m0 T pool wp cell sc a)) s) ∨ AtStop s) st :=
   rl_walkR hp hpre hS co2_plain (fun B hB => by rw [List.mem_singleton.mp hB]; exact ve_plain) hA wco2
     (wco2 ▸ okco2) cdPanics_sites (X' := fun _ => XE T sc (Blk σ0 m0 T pool wp cell sc a))

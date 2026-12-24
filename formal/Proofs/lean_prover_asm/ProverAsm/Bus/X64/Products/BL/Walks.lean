@@ -289,18 +289,6 @@ theorem e790 : ∀ t < 3, walkB (c790 t) (tgts t) (run code jumpTargets stops (c
   | 2, _ => e790_2
   | _ + 3, h => absurd h (by omega)
 
-theorem e801 : ∀ t < 3, walkB (c801 t) (tgts t) (run code jumpTargets stops (c801 t).i (c801 t).S) = true
-  | 0, _ => e801_0
-  | 1, _ => e801_1
-  | 2, _ => e801_2
-  | _ + 3, h => absurd h (by omega)
-
-theorem e1094 : ∀ t < 3, walkB (c1094 t) (tgts t) (run code jumpTargets stops (c1094 t).i (c1094 t).S) = true
-  | 0, _ => e1094_0
-  | 1, _ => e1094_1
-  | 2, _ => e1094_2
-  | _ + 3, h => absurd h (by omega)
-
 theorem e853 : ∀ t < 3, walkB (c853 t) (tgts t) (run code jumpTargets stops (c853 t).i (c853 t).S) = true
   | 0, _ => e853_0
   | 1, _ => e853_1

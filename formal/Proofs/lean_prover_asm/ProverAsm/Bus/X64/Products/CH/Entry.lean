@@ -72,9 +72,9 @@ def ChX [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) (
 /-- **At `ch`**, `Q`'s exit as `CH` takes it: `PQ` (`Q.QAt`) with `afterRounds` left, the
 `ProverState` holding the sponge `sp`, and `ChX`. -/
 abbrev ChAt [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (n : Nat) (s : GkrState)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (n : Nat) (s : GkrState)
     (r : List E × GkrFold) (sp : Sponge) (bytes : List UInt8) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Q.QAt k rt S σ0 m0 T pool wp cell dtpoff sc a (afterRounds a n r) sp bytes sp
+  Q.QAt k rt S σ0 m0 T pool wp cell sc a (afterRounds a n r) sp bytes sp
     (ChX S σ0 m0 T sc a n s r) ch g st
 
 end

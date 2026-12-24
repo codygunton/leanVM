@@ -23,7 +23,6 @@ The first messages' dispatches (`round_message`, `gkr.rs:899`) hand their jobs (
 namespace ProverAsm.Bus.X64.Products.Q
 
 open ProverAsm.Model.Gkr ProverAsm.Statement.Bus ProverAsm.Runtime
-open ProverAsm.Contract.Bus.Callees (LaneReps)
 
 @[expose] public section
 
@@ -81,14 +80,14 @@ theorem q_rmsJob [Host] {rt : Runtime} {S dtp : Nat} {cell : BitVec 64} (hj : Rm
 /-- **`vertical::message`'s job at `Q`'s dispatch** (`VMessageJobSpec`): tree `l`'s state's runs
 `coarsen(ones, layer)` sorted (`q_identity`), the `SplitEq` over `3 ≤ |vars| < 67` variables fitting
 the values' groups (`q_eqFits`). -/
-theorem q_vmJob [Host] {Rp : LaneReps} {rt : Runtime} {S dtp : Nat} {cell : BitVec 64}
-    (hj : VMessageJobSpec Rp rt S dtp cell) {P : Array LeanVM.Parameters.E} {D : Nat} {l : LeafVecs}
+theorem q_vmJob [Host] {rt : Runtime} {S dtp : Nat} {cell : BitVec 64}
+    (hj : VMessageJobSpec rt S dtp cell) {P : Array LeanVM.Parameters.E} {D : Nat} {l : LeafVecs}
     (hl : LeavesOf P D l) (layer : Nat) {vars : List LeanVM.Parameters.E} (h3 : 3 ≤ vars.length)
     (h67 : vars.length < 67) {y : SlotView} {vt : BitVec 64} {values : Array LeanVM.Parameters.E}
     {inputs : BitVec 64 → Prop} (hs : y.stride = 128) (hk : y.k = 4) (hsz : 24 * values.size < 2 ^ 63)
     (hn : values.size ≤ 8 * 2 ^ vars.length) :
     SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
-      (fun d ↦ VMessageEnvAt Rp inputs d y.env values (coarsen l.ones layer) (SplitEq.new vars)) inputs
+      (fun d ↦ VMessageEnvAt inputs d y.env values (coarsen l.ones layer) (SplitEq.new vars)) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values (coarsen l.ones layer) (SplitEq.new vars) i))
       (fun _ d ↦ d) (fun _ ↦ False) :=
   hj y vt values _ _ inputs hs hk hsz (q_eqFits h3 h67 hn) (q_identity hl layer).1

@@ -116,17 +116,17 @@ structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A clone across writes to the stack.** -/
-theorem CloneOk.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem CloneOk.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {d d' : MachineData} {b : BitVec 64} {ones : List (Nat × Nat)} (h : CloneOk σ0 m0 σ d b ones)
     (hrt : RtAt rt σ0 m0 σ d') (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ x, R x → scratchRet m0 S x) : CloneOk σ0 m0 σ d' b ones :=
   h.keep hk hs (fun x hx _ _ hr => new_not_stack hpre hx (hR x hr)) (fun _ h => h) hrt.2.1.1.1
 
 /-- **`PE` across writes to the stack**, under ghosts that keep `D` and the clones' blocks. -/
-theorem PE.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {n : Nat}
+theorem PE.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {n : Nat}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PE rt σ0 m0 a n g d) (hb : Base m0 g' d')
     (hones : OnesG a g') (hD : g' 26 = g 26) (hblk : ∀ t : Fin 3, t.val < n → g' (blkG t) = g (blkG t))
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
@@ -141,13 +141,13 @@ end
 /-- **At `bl`**, `E`'s exit: `PE` with the three clones done, `D` below `64`, `IN_TASK`'s address (the
 word at `72(%rsp)`, ghost 40 plus its `@DTPOFF`) the dispatcher's, its byte clear, the pool ready and
 the three `Leaves` and the transcript as at the entry, all at the runtime's `σ`. -/
-structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
   D : (g 26).toNat = a.D
   D64 : a.D < 64
-  inTask : g 40 + (Kraken.Labels.label! dtp).toBitVec = sc.tbs 0 + dtpoff ∧ WordAt d.dmem (sc.tbs 0 + dtpoff) 1 0
+  inTask : g 40 + (Kraken.Labels.label! dtp).toBitVec = sc.tbs 0 + addrOf inTaskDtpoffLabel ∧ WordAt d.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones) ∧
     ∀ t : Fin 3, LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)

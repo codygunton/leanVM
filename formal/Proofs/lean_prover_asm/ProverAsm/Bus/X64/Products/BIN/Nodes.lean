@@ -43,9 +43,9 @@ def KidLanes (a : ProductsArgs) (u : Fin 3) (g : Nat → BitVec 64) : Prop :=
 /-- **At tree `t`'s nodes' cut**: `PLb`, the nodes (`NodesAt`), ghost 155 `D - 1`, the earlier trees'
 nodes' limbs. -/
 def PNd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (t : Fin 3) (two : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PLb rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d ∧ NodesAt a t two g d ∧
+  PLb rt S σ0 m0 T pool wp cell sc a sp bytes g d ∧ NodesAt a t two g d ∧
     ((g 155).toNat = a.D - 1 ∧ ∀ u : Fin 3, u.val < t.val → KidLanes a u g)
 
 /-- Each scalar 24 bytes: byte `24 i + j` of the list's is byte `j` of its `i`th. -/
@@ -102,7 +102,7 @@ theorem nodeShape [Kraken.Labels] (t : Fin 3) (two : Bool) : NodeShape t two (BI
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- The ghosts an edge into a nodes' cut sets: the nodes' (132 to 137), 155, the lanes (160 to 177). -/
@@ -121,14 +121,14 @@ theorem nodeKeys_keep [Kraken.Labels] {τ : List (Nat × Sym)} (h : NodeKeys τ 
 `ProverState` and the layer below's headers its own regions 0 to 3), its writes the stack: the
 layer below's length (`hlen`) two or one, its pointer the first node's (own region 4) and 24 more the
 second's (own region 5), in the layer's block; `PLb` kept, `NodesAt`, and the ghost facts `Q'`. -/
-theorem to_node (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem to_node (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A)
     (hAh : ∀ u : Fin 3, A.rs[own (1 + u.val)]? = some (129 + u.val, 24)) (hAd : A.dirty.tail = [(24, 0, 1)])
     (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 24 ≤ r)
     (t : Fin 3) (two : Bool) {sp : Sponge} {bytes : List UInt8} {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (hpb : PLb rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g st.data)
+    (hpb : PLb rt S σ0 m0 T pool wp cell sc a sp bytes g st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + (BIN.nodeC t.val two).i)) {τ : List (Nat × Sym)}
     (hok : edgeOk2 τ A (BIN.nodeC t.val two) 29 Sy stk = true) (hkeys : KeepsBase τ = true)
@@ -137,7 +137,7 @@ theorem to_node (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlen : (A.envAt k g st.data).load (own (1 + t.val)) 16 8 = if two then 2#64 else 1#64)
     {Q' : (Nat → BitVec 64) → Prop} (hQ' : Q' (gOf τ (A.envAt k g st.data))) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.nodeC t.val two)
-      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d ∧ NodesAt a t two g d ∧ Q' g)
+      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell sc a sp bytes g d ∧ NodesAt a t two g d ∧ Q' g)
       (gOf τ (A.envAt k g st.data)) st' := by
   have hB := nodeShape t two
   have hb := hA.p.1
@@ -343,15 +343,15 @@ theorem toNat_add_m1 {x : BitVec 64} (h : 0 < x.toNat) : (x + 184467440737095516
 
 /-- **`lb →` tree 0's nodes**: the layer below's length (`hlen`) two or one; `PNd` at tree 0, ghost
 155 `D - 1`. -/
-theorem lb_node (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S) (two : Bool)
+theorem lb_node (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) (two : Bool)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.lb
-      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell sc a sp bytes g d) g st)
     (hm : Match (BIN.lb.envAt k g st.data) (if two then BIN.wkLb.S3 else BIN.wkLb.S2) st'.data)
     (hpc : st'.pc = Host.addrOf (k + (BIN.nodeC 0 two).i))
     (hlen : (BIN.lb.envAt k g st.data).load (own 1) 16 8 = if two then 2#64 else 1#64) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.nodeC 0 two)
-      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes 0 two g d)
+      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell sc a sp bytes 0 two g d)
       (gOf (srcσ (if two then BIN.wkLb.S3 else BIN.wkLb.S2) BIN.σLbT0) (BIN.lb.envAt k g st.data)) st' := by
   have hbg := hA.p.2.2.1
   have h155 : ∀ τ : List (Nat × Sym), sv τ 155 = .bin .add .W64 (.var 152) (.lit 18446744073709551615) →
@@ -381,11 +381,11 @@ theorem lb_node (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
 /-- **A nodes' cut to the next tree's** (`t → t'`, `t' = t + 1`): the source's nodes' limbs loaded at
 the edge (`hL`, `hR`: the second's, or the identity's literals) give `KidLanes a t`; the earlier
 trees' kept (`hlo`), ghost 155 kept. -/
-theorem node_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem node_next (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) (two : Bool) (t' : Fin 3) (ht : t'.val = t.val + 1) (two' : Bool)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.nodeC t.val two)
-      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes t two g d) g st)
+      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell sc a sp bytes t two g d) g st)
     {Sy : SState} (hm : Match ((BIN.nodeC t.val two).envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + (BIN.nodeC t'.val two').i)) {τ : List (Nat × Sym)}
     (hok : edgeOk2 τ (BIN.nodeC t.val two) (BIN.nodeC t'.val two') 29 Sy stk = true) (hkeys : KeepsBase τ = true)
@@ -397,7 +397,7 @@ theorem node_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hR : ∀ j : Fin 3, sv τ (163 + 6 * t.val + j.val) =
       if two then .load (own 5) (8 * j.val) 8 else .lit (if j.val = 0 then 1 else 0)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.nodeC t'.val two')
-      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes t' two' g d)
+      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell sc a sp bytes t' two' g d)
       (gOf τ ((BIN.nodeC t.val two).envAt k g st.data)) st' := by
   have hB := nodeShape t two
   obtain ⟨hpb, ⟨hn0, hn1⟩, h155g, hkl⟩ := hA.p.2
@@ -429,14 +429,14 @@ theorem node_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 
 /-- **`t0 → t1`**, both levels storing two nodes: `node_next` on the checked edge (`okT0T1`, `srcNodes`);
 the other seven edges between nodes' cuts are its like. -/
-theorem t0_t1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem t0_t1 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.t0
-      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes 0 true g d) g st)
+      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell sc a sp bytes 0 true g d) g st)
     (hm : Match (BIN.t0.envAt k g st.data) BIN.wkT0.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.t1.i))
     (hlen : (BIN.t0.envAt k g st.data).load (own 2) 16 8 = 2#64) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.t1
-      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes 1 true g d)
+      (fun g d => Base m0 g d ∧ PNd rt S σ0 m0 T pool wp cell sc a sp bytes 1 true g d)
       (gOf (srcσ BIN.wkT0.S3 BIN.σT0T1) (BIN.t0.envAt k g st.data)) st' := by
   have hok := BIN.okT0T1
   rw [BIN.srcNodes.2.2.1] at hok ⊢

@@ -18,7 +18,7 @@ lanes copied (`PadPost`); `run_site` asks for them as the bytes of `runVal`, the
 - `pad_word`: a padding block's word, the padding lanes' word of its slot, is the model's column
   word at an instance past the inputs;
 - `decodeInputs_block`: the instances a block task reads are the model's `blockInputs`;
-- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`WordAt.byte`), are the bytes
+- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`Runtime.WordAt.byte`), are the bytes
   `wordByte` that `blocksEff` writes.
 -/
 
@@ -60,7 +60,7 @@ theorem colBlock_bytes {d : DataMem} {col : BitVec 64} {slots nBlocks g : Nat} {
   have hoff : (col + BitVec.ofNat 64 (8 * (a * (512 * nBlocks) + 512 * g + k / 8)) +
       BitVec.ofNat 64 (k % 8) - col).toNat = 8 * (a * (512 * nBlocks) + 512 * g + k / 8) + k % 8 := by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact toNat_add_ofNat_sub (by have := stride_le (M := 512 * nBlocks) (L := 512) rfl ha hg; omega)
+    exact toNat_add_ofNat_sub _ (by have := stride_le (M := 512 * nBlocks) (L := 512) rfl ha hg; omega)
   rw [hoff, show (8 * (a * (512 * nBlocks) + 512 * g + k / 8) + k % 8) / 8 =
     a * (512 * nBlocks) + 512 * g + k / 8 by omega,
     show (8 * (a * (512 * nBlocks) + 512 * g + k / 8) + k % 8) % 8 = k % 8 by omega, byteOf,

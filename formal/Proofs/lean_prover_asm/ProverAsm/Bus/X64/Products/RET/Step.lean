@@ -68,10 +68,10 @@ def ResAt (m0 : MachineData) (s : GkrState) (g : Nat → BitVec 64) (d : Machine
 at the runtime's `σ` the live blocks the call may not take kept, the pool ready, the clones from `i`
 on, the `ProverState`, the point's block; the clones apart from what `RET` keeps (`Sep`). -/
 structure PRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
-  task : g taskG = sc.tbs 0 + dtpoff
+  task : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel
   ones : OnesG a g
   run : transcriptRun (productsA a.D a.P) a.ps.sponge = some ((s.point, s.values), sp, bytes)
   res : ResAt m0 s g d
@@ -89,16 +89,16 @@ public section
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A standard cut's regions** (born only the local area and the return slot) **miss the heap of a
 call**: memory a call may change at the entry or a block it may free. -/
-theorem std_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem std_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) (hborn : ∀ r ∈ A.born, r = 8 ∨ r = 9)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     (htask : (A.regions g)[24]? = some (g taskG, 1)) {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (hgt : g taskG = sc.tbs 0 + dtpoff) {r : Nat} (hr : r < 25) {b : BitVec 64} {n : Nat}
+    (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {r : Nat} (hr : r < 25) {b : BitVec 64} {n : Nat}
     (hbr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬(RtMem σ0 T sc.lines m0.dmem (b + BitVec.ofNat 64 i) ∨ InRegions (freedB a) (b + BitVec.ofNat 64 i)) := by
   intro hx
@@ -183,7 +183,7 @@ omit [Host] in
 theorem live_apart {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat}
     (hb : b ∈ σ.live) (hc : c ∈ σ.live) (hne : b ≠ c) : Apart b.1 b.2 c.1 c.2 := by
   have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   exact hla.2.1.forall hb hc hne
 
 omit [Host] in
@@ -211,7 +211,7 @@ theorem ResAt.pt {s : GkrState} {g : Nat → BitVec 64} {σ : RtState} {d : Mach
 
 /-- **The result's 96 bytes** miss the heap of a call (memory a call may change at the entry, the
 blocks it may free) and are data memory at the entry. -/
-theorem res_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {i : Nat} (hi : i < 96) :
+theorem res_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 96) :
     ¬(RtMem σ0 T sc.lines m0.dmem (reg m0 .rdi + BitVec.ofNat 64 i) ∨
       InRegions (freedB a) (reg m0 .rdi + BitVec.ofNat 64 i)) ∧
     ¬scratchRet m0 S (reg m0 .rdi + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)).isSome := by
@@ -220,13 +220,13 @@ theorem res_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     hpre.2.2.2.2.1 i hi⟩
 
 /-- **`PRet` across writes to the stack**, under ghosts that keep its own. -/
-theorem PRet.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {s : GkrState}
+theorem PRet.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {s : GkrState}
     {sp : Sponge} {bytes : List UInt8} {i : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (h : PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes i g d) (hb : Base m0 g' d')
+    (h : PRet rt S σ0 m0 T pool wp cell sc a s sp bytes i g d) (hb : Base m0 g' d')
     (hg : ∀ j, (j = taskG ∨ j = 150 ∨ j = 151 ∨ (∃ t, j = E.blkG t) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x) :
-    PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes i g' d' := by
+    PRet rt S σ0 m0 T pool wp cell sc a s sp bytes i g' d' := by
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hpt⟩ := h.rt
   have h150 := hg 150 (.inr (.inl rfl))
   have h151 := hg 151 (.inr (.inr (.inl rfl)))
@@ -253,8 +253,8 @@ theorem PRet.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 omit [Host] in
 /-- `PRet` with fewer clones still to free. -/
 theorem PRet.mono {s : GkrState} {sp : Sponge} {bytes : List UInt8} {i i' : Nat} {g : Nat → BitVec 64}
-    {d : MachineData} [Kraken.Labels] (h : PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes i g d) (hi : i ≤ i') :
-    PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes i' g d :=
+    {d : MachineData} [Kraken.Labels] (h : PRet rt S σ0 m0 T pool wp cell sc a s sp bytes i g d) (hi : i ≤ i') :
+    PRet rt S σ0 m0 T pool wp cell sc a s sp bytes i' g d :=
   let ⟨σ, h1, h2, h3, h4, h5, h6⟩ := h.rt
   ⟨h.base, h.task, h.ones, h.run, h.res, h.sep.mono hi, σ, h1, h2, h3, fun t ht => h4 t (by omega), h5, h6⟩
 
@@ -278,18 +278,18 @@ theorem ones_test [Kraken.Labels] {g : Nat → BitVec 64} (hones : OnesG a g) (t
 
 /-- **A clone's skip** (`dg → f1`, `f1 → f2`, `f2 → f3`, taken for an empty `ones`): `PRet` with one
 clone fewer. -/
-theorem clone_skip (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem clone_skip (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1))
     (hBt : ∀ g, (B.regions g)[24]? = some (g taskG, 1)) (hAd : A.dirty.tail = [(24, 0, 1)])
     (hBd : (24, 0, 1) ∈ B.dirty) (hAl : A.rs.length = 25) (hBa : B.aliases.tail = [])
     (hBb : B.bounds.drop 17 = []) (hBl : B.rs.length = 25)
     {t : Fin 3} {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes t.val g d) g st)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes t.val g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hw : writesWithin Sy R.stk = true) (hok : edgeOk2 [] A B 25 Sy RET.lims = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes (t.val + 1) g d)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes (t.val + 1) g d)
       (gOf [] (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hp := hA.p.2
@@ -318,7 +318,7 @@ theorem clone_skip (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **A clone's `free`** (`dg → f1`, `f1 → f2`, `f2 → f3` for a nonempty `ones`, `hcond`): the
 runtime takes clone `t`'s block back (`FreeSpec`); every other block `RET` keeps differs from it
 (`Sep`), so stays live and apart from it: `PRet` with one clone fewer. -/
-theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1))
     (hBt : ∀ g, (B.regions g)[24]? = some (g taskG, 1)) (hAd : A.dirty.tail = [(24, 0, 1)])
@@ -326,14 +326,14 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     (hBb : B.bounds.drop 17 = []) (hBl : B.rs.length = 25)
     {t : Fin 3} {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes t.val g d) g st)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes t.val g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i))
     (hw : writesWithin Sy R.stk = true) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hrdi : Sy.reg .rdi = some (.var (E.blkG t))) (hok : callOk2 [] [] [] A B 25 Sy RET.lims [] [] = true)
     (hcond : (SBool.cmp .eq .W64 (.var (420 + t.val)) (.lit 0)).eval (A.envAt k g st.data) = false) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes (t.val + 1) g d)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes (t.val + 1) g d)
       (gC [] [] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hfx := hA.fixed
@@ -361,7 +361,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   have hrdi' : reg st1.data .rdi = g (E.blkG t) := hm.regs .rdi _ hrdi
   have hE : ∀ x, InRange (g (E.blkG t)) (16 * (a.leaves t).ones.length) x →
       RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x := fun x hx => by
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     rcases (hbn i hi).1 with h | h
     · exact .inl (.inl h)
     · exact .inl (.inr (.inl h))
@@ -493,7 +493,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **A byte of the frame's first 48, the local area or its return slot** of a standard cut carrying
 `Base` is in the entry's scratch stack, below RSP. -/
-theorem lim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem lim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hb : Base m0 g d)
     {q : Nat × Nat × Nat} (hq : q = (0, 0, 48) ∨ q = (8, 0, 3072) ∨ q = (9, 0, 8)) {x : BitVec 64}
     (h : InLim (A.envAt k g d) [q] x) : scratch m0 S x := by
@@ -525,7 +525,7 @@ theorem lim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 
 /-- **What the outer memory is** at the return: memory code that dispatches may write (`DispatchMem`)
 or an argument's. -/
-theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {x : BitVec 64} (h : Out σ0 S m0 T sc a x ∨ Unm m0 x) :
     DispatchMem S σ0 pool wp T sc m0 x ∨ InRegions (a.regions m0) x := by
   have hs := pre_stack hpre
@@ -542,10 +542,10 @@ theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- **`RET`'s return** (`f3`, all clones freed): `ProductsPost`, the result from `PRet`, the frees'
 `FreesPost` from the runtime along the call (`RtAtM`), memory the frame's. -/
-theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) RET.f3
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes 3 g d) g st)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes 3 g d) g st)
     (hm : Match (RET.f3.envAt k g st.data) RET.wkF3.S0 st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (RET.f3.envAt k g st.data))) :
     st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ ProductsPost rt S σ0 T pool wp sc a m0 st'.data := by
@@ -561,7 +561,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hp := hA.p.2.stack hpre hb' (fun _ _ => rfl) hso1 hk hR
   obtain ⟨σ, hrt, hlive, ⟨lines, hpr, -⟩, -, ⟨pv, hP, hprov, -⟩, hpt⟩ := hp.rt
   /- `IN_TASK`'s byte: `0`, as at the entry -/
-  have htask : m0.dmem.get? (sc.tbs 0 + dtpoff) = st'.data.dmem.get? (sc.tbs 0 + dtpoff) := by
+  have htask : m0.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = st'.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
     have h0 := WordAt.get? (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2) (i := 0) (by decide)
     have h24 : env.regions[24]? = some (g taskG, 1) := by
       show (RET.f3.regions g)[24]? = _
@@ -579,7 +579,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     ⟨hrt.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.2.2.2⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
     ⟨pv, hP, hprov⟩, hp.res.1, hp.res.2, ?_⟩
   · -- memory: the frame's, `IN_TASK`'s byte restored
-    by_cases ht : x = sc.tbs 0 + dtpoff
+    by_cases ht : x = sc.tbs 0 + addrOf inTaskDtpoffLabel
     · subst ht; exact htask.symm
     refine hso x fun h => hx ?_
     rcases h with h | h | h | h

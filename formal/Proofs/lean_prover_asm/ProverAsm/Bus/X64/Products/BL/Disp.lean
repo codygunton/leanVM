@@ -31,8 +31,8 @@ set_option Elab.async false
 /-- **`next_level`'s job's contract** from the callees': `products_into`'s and `memcpy`'s, each on a
 stack below the trampoline's frame within the jobs' (`nextLevelJob_spec`), the trampoline placed. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Callees.nextLevelJob [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Bus.NextLevelClosure0Closure0.code k) {R enc rt F X cell dtp}
-    (h : Callees R enc rt F X cell dtp) (hpi : F.productsInto + 12376 ≤ F.job)
+    (hp : Placed ProverX64V3Clmul.Bus.NextLevelClosure0Closure0.code k) {enc rt F X cell dtp}
+    (h : Callees enc rt F X cell dtp) (hpi : F.productsInto + 12376 ≤ F.job)
     (hm : F.memcpy + 12376 ≤ F.job) : NextLevelJobSpec rt F.job dtp cell :=
   NextLevelTramp.nextLevelJob_spec hp h.productsInto h.memcpy hpi hm rt dtp cell
 
@@ -85,15 +85,17 @@ theorem known_usize [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVe
     exact this
 
 /-- **At the dispatch** (from `c704` on): the loop's facts with `next`'s block (`XN`), the current
-level of more than `8191` scalars (the code's branch at `c678`). -/
+level of more than `8191` scalars (the code's branch at `c678`), `next`'s length (ghost 85) its full
+rows and the tail's. -/
 structure XD (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   xn : XN σ0 m0 T lines a t σ g d
   big : 8192 ≤ (g 62).toNat
+  len : (g 85).toNat = (g 62).toNat / 4 + (g 84).toNat
 
 theorem ok678 : ∀ t < 3, ((run code jumpTargets stops (c678 t).i (c678 t).S).getD []).all (fun l =>
     l.stop != .at 704 || (edgeOk2 (σOf [] (c678 t) (c704 t) l.S) (c678 t) (c704 t) 25 l.S [(8, 992, 2952)] &&
-      (σOf [] (c678 t) (c704 t) l.S).map (·.1) == [85] &&
+      σOf [] (c678 t) (c704 t) l.S == [(85, nxV)] &&
       decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
         (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true
   | 0, _ => ok678_0
@@ -132,11 +134,11 @@ theorem loc_off {m0 : MachineData} {l : BitVec 64} (hl : LocOk m0 l) {o : Nat} (
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A word a standard cut knows in its local area** at `o`, with the value `x`: in place, not
 wrapping around, its bytes on the stack. -/
-theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {c : Cut2} (hcs : Std c) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H c P g st) (hb : Base m0 g st.data) {o : Nat} {v : Sym} {x : Nat}
@@ -164,16 +166,17 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   dsimp only
   omega
 
-/-- **`XN` across writes to the stack and off the heap** (`OffHeap`), from the cut's runtime facts
-(`RtB`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
+/-- **`XN` across writes to the stack and off the heap but for the pool's** (`HeapFree`), from the
+cut's runtime facts (`RtBP`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
 layers'). -/
-theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
-    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
+    {Pl : RtState → DataMem → Prop} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
       (111 ≤ j ∧ j < 120)) → g' j = g j)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x) :
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x) :
     XN σ0 m0 T sc.lines a t σ g' d' := by
   have hH : ∀ y, (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → ¬W y := fun y hy hr =>
     (hR y hr).elim (rtMemT_not_stack hpre hy) fun ho => ho.not_heap hy
@@ -199,7 +202,8 @@ theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact ((hnew.2.2 _ (h.loop.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
   have hnb := h.next
   refine ⟨⟨by rw [e44, e58]; exact h.loop.built.keep hs hk hN hF, by rw [e58]; exact h.loop.even,
-      by rw [e72, e58]; exact h.loop.next, by rw [e72]; exact h.loop.le⟩,
+      by rw [e72, e58]; exact h.loop.next, by rw [e72]; exact h.loop.le,
+      XSep.frameT hpre hB h.loop.built h.loop.sep hgo hs hR⟩,
     ⟨by rw [hhdr, e61]; exact hword (by decide) h.cur.1, by rw [hhdr, e62]; exact hword (by decide) h.cur.2.1,
       by rw [e84, e62]; exact h.cur.2.2⟩, ?_⟩
   simp only [NextBlk] at hnb ⊢
@@ -207,8 +211,19 @@ theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2.1, hnb.2.2.2.1,
     fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
 
+/-- **`XN` across writes to the stack and off the heap** (`OffHeap`, `XN.frameF`). -/
+theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+    (h : XN σ0 m0 T sc.lines a t σ g d)
+    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
+      (111 ≤ j ∧ j < 120)) → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x) :
+    XN σ0 m0 T sc.lines a t σ g' d' :=
+  h.frameF hpre hB hg hs hk fun x hx => (hR x hx).imp_right OffHeap.free
+
 /-- **`XN` across writes to the stack** (`XN.frameT`). -/
-theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3} {σ : RtState}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
@@ -217,17 +232,59 @@ theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' :=
   h.frameT hpre hB hg hs hk fun x hx => .inl (hR x hx)
 
+omit [Host] in
+/-- **`next`'s length** (`nxV`, ghost 85) for a level below `2^60` scalars, the tail's flag at most
+one: the full rows and the tail's, which `next`'s capacity holds. -/
+theorem nxV_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60) (hne : (env.vars 84).toNat ≤ 1) :
+    (nxV.eval env).toNat = (env.vars 62).toNat / 4 + (env.vars 84).toNat := by
+  have hc := capS_toNat env hn hne
+  have h2 : shiftCount .W64 (BitVec.ofNat 64 2) = 2 := by decide
+  obtain ⟨X, hX⟩ : ∃ X, X = (Sym.bin .add .W64 fullS neS).eval env := ⟨_, rfl⟩
+  have hx : X.toNat = (env.vars 62).toNat / 4 + (env.vars 84).toNat := by
+    rw [hX]
+    simp only [fullS, neS, nL, Sym.eval, BinOp.apply, low_W64, ext_W64, h2, BitVec.toNat_add]
+    rw [show ((env.vars 62).ushiftRight 2).toNat = (env.vars 62).toNat / 2 ^ 2 from by
+      rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]]
+    rw [Nat.mod_eq_of_lt (by omega)]
+    rfl
+  have e : nxV.eval env = if (!(low .W64 X).ult (low .W64 (capS.eval env))) = true then capS.eval env else X := by
+    rw [hX]; rfl
+  rw [e, low_W64, low_W64]
+  by_cases hlt : X.ult (capS.eval env) = true
+  · rw [hlt]
+    exact hx
+  · have hge : (capS.eval env).toNat ≤ X.toNat := by
+      simp only [BitVec.ult, decide_eq_true_eq] at hlt
+      omega
+    have hc' : (!X.ult (capS.eval env)) = true := by simpa using hlt
+    simp only [hc', ↓reduceIte]
+    omega
+
+/-- **The level's length** (ghost 62) is below `2^60`: its buffer's `24` bytes a scalar do not wrap. -/
+theorem XN.len60 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
+    {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} (h : XN σ0 m0 T sc.lines a t σ g d) :
+    (g 62).toNat < 2 ^ 60 := by
+  have hlvD : (g 58).toNat ≤ a.D := by have := h.loop.next; have := h.loop.le; omega
+  obtain ⟨lc, ⟨cap, q, -, -, h16, hle, -, hblk⟩, -⟩ := h.loop.built.2.2 _ hlvD
+  rw [← UsizeAt.unique h16 h.cur.2.1]
+  rcases hblk with hc | ⟨-, hn' | ht⟩
+  · omega
+  · have := hn'.2.1; unfold NoWrap at this; omega
+  · have := (region_ok hpre (show (q, 24 * cap) ∈ a.regions m0 by
+      simp only [ProductsArgs.regions, List.mem_append]; exact .inr ht)).1
+    unfold NoWrap at this; omega
+
 /-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
 (`envW`), `next`'s length (ghost 85); `XD`. -/
-theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c678 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c678 t.val).i (c678 t.val).S).getD [])
     (hstop : l.stop = .at 704) {st' : MachineState} (hm : Match ((c678 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c678 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c704 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XD σ0 m0 T sc.lines a t) g d)
       (gOf (σOf [] (c678 t.val) (c704 t.val) l.S) ((c678 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -238,8 +295,9 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rw [hstop] at hok'
   simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok'
   obtain ⟨⟨hok, hσ⟩, hcond⟩ := hok'
-  have h85 : ∀ q ∈ σOf [] (c678 t.val) (c704 t.val) l.S, q.1 = 85 := fun q hq =>
-    List.mem_singleton.mp (hσ ▸ List.mem_map_of_mem (f := fun q : Nat × Sym => q.1) hq)
+  have h85 : ∀ q ∈ σOf [] (c678 t.val) (c704 t.val) l.S, q.1 = 85 := fun q hq => by
+    rw [hσ, List.mem_singleton] at hq
+    rw [hq]
   have hkeys : KeepsBase (σOf [] (c678 t.val) (c704 t.val) l.S) = true := by
     unfold KeepsBase
     rw [List.all_eq_true]
@@ -262,7 +320,10 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         first | decide | (fin_cases t' <;> decide) | omega)) hso hk hR
       fun σ hB hxn => ⟨hxn.stack hpre hB (fun j hj => hout j (by
         rcases hj with h | h | h | h | h | h | h | ⟨t', rfl⟩ | h <;> first | omega | (fin_cases t' <;> decide)))
-        hso hk hR, by rw [hout 62 (by decide)]; exact hbig⟩)
+        hso hk hR, by rw [hout 62 (by decide)]; exact hbig, by
+        have e85 : gOf (σOf [] (c678 t.val) (c704 t.val) l.S) env 85 = nxV.eval env := by rw [hσ]; rfl
+        rw [e85, hout 62 (by decide), hout 84 (by decide)]
+        exact nxV_toNat env (hxn.len60 hpre) (by show (g 84).toNat ≤ 1; have := hxn.cur.2.2; split at this <;> omega)⟩)
   · simp only [show (c678 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -276,9 +337,9 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 
 /-- **A cut's dirty `IN_TASK` byte is no constant's** (`rodata_task`): its dirty ranges past the frame
 `IN_TASK`'s byte alone, its region 24. -/
-theorem task_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Cut2}
+theorem task_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Cut2}
     {g : Nat → BitVec 64} {d : MachineData} (hdt : c.dirty.tail = [(24, 0, 1)])
-    (htask : (c.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + dtpoff) :
+    (htask : (c.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) :
     ∀ x, InLim (c.envAt k g d) c.dirty.tail x → ¬RodataBytes x := by
   intro x hx
   rw [hdt] at hx
@@ -298,11 +359,11 @@ view (`NextOk`) and the job's invariant (`NextInv`), its inputs the level's scal
 the destination's bytes memory a call may change at the entry or a block it may free. `hend`:
 `next`'s block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty
 ranges past the frame miss the constants (`E.rodataIn`). -/
-theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {c : Cut2} (hcs : Std c) {t : Fin 3} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState}
+theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
+    {c : Cut2} (hcs : Std c) {t : Fin 3} {Pl : RtState → DataMem → Prop}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val X g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val Pl X g d) g st)
     (hX : ∀ σ, X σ g st.data → XN σ0 m0 T sc.lines a t σ g st.data)
     (henv : ∀ w ∈ envW, w ∈ c.words) (hpos : 0 < (g 62).toNat / 4)
     (hend : (g 60).toNat + 24 * ((g 62).toNat / 4) < 2 ^ 64)
@@ -335,7 +396,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun p hp => by
       rcases hblk with h0 | ⟨-, hn | ht⟩
       · unfold InRange at hp; omega
-      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
         exact (hn.2.2 i (by omega)).1.imp_right taken_freed
       · refine .inr (taken_freed ⟨_, ht, ?_⟩)
         unfold InRange at hp ⊢; dsimp only; omega
@@ -355,7 +416,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rotate_left
   · rcases hp with hp | hp
     · exact hheap p hp
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
       exact (hnew.2.2 i (by rw [hlen] at hi; omega)).1.imp_right taken_freed
   have h8 : c.rs[8]? = some (24, 3072) := by
     obtain ⟨t, ht⟩ := hcs.rs
@@ -389,9 +450,9 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact W (o := 2944) (v := .ptr 8 1728) (by simp [envW]) (by decide) (ptr 1728 1728 (by decide))
     · exact W (o := 1728) (v := .var 61) (by simp [envW]) (by decide) rfl
     · rw [off_off]; exact W (o := 1736) (v := nL) (by simp [envW]) (by decide) (by rw [hlen]; rfl)
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     exact rtMemT_not_stack hpre ((hnew.2.2 i (by omega)).1.imp_right taken_freed) hx
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     rcases hp with hp | hr
     · exact hap i (by omega) (by rw [← hlen]; exact hp)
     · rcases (hnew.2.2 i (by omega)).1 with h | h

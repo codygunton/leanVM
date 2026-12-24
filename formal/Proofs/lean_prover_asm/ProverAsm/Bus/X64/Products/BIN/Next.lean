@@ -39,9 +39,9 @@ abbrev binS (a : ProductsArgs) (y : E) : GkrState := ⟨binVals a y, [y]⟩
 `D - 1` at `binS` left, the block (ghost 181) new (`NewPt`); `BinL`, `y`'s limbs, the values at 2944;
 the block nonzero and 8-aligned. -/
 def PMk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
       (fun σ g d => NewPt S σ0 m0 T sc a (g 181) σ g d) ∧
     BinL a g ∧ XLanes y 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y) ∧
     g 181 ≠ 0 ∧ (g 181).toNat % 8 = 0
@@ -50,9 +50,9 @@ def PMk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDa
 point's `Vec` of capacity `1` at ghost 151 holding `[y]`; the layer below (ghost 152) `D - 1`, `D`
 odd, R12 (ghost 154) `24 D - 8`; the values at 2944; the point's pointer nonzero and 8-aligned. -/
 def PNx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a 1 (g 151) [y] σ g d) ∧
     (g 152).toNat = a.D - 1 ∧ a.D % 2 = 1 ∧ g 154 + 8#64 = (g 152 + 1#64) * 24#64 ∧
     EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y) ∧ g 151 ≠ 0 ∧ (g 151).toNat % 8 = 0
@@ -63,15 +63,15 @@ public section
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- `PR` with other own facts, which follow from `X`'s at the runtime's state. -/
 theorem PR.mapX [Kraken.Labels] {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {d : MachineData} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X L)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d X L)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X' σ g d) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X' L := by
+    PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d X' L := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, hx⟩ := h.rt
   exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6,
     hX σ h1 hx⟩
@@ -103,7 +103,7 @@ theorem NewPt.pointAt [Kraken.Labels] {p : BitVec 64} {σ : RtState} {g : Nat �
 the block's bytes are memory a call may change at the entry or in a block it may free, which the
 state's 288 bytes and the round constants are not (`psRc_not_heap`); live and none of the state's
 blocks, it is apart from them. -/
-theorem PsAt.newBlk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem PsAt.newBlk (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {g : Nat → BitVec 64} {d d' : MachineData} {sp : Sponge} {bytes : List UInt8} {p : BitVec 64}
     (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d) (hla : LiveApart σ d.dmem)
     (hp : NewPt S σ0 m0 T sc a p σ g d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
@@ -111,7 +111,7 @@ theorem PsAt.newBlk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d' := by
   obtain ⟨hl, hh, -, hnps⟩ := hp
   have hheap : ∀ x, InRange p 24 x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x := fun x hx => by
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact (handed_heap hh hi).1
   obtain ⟨_, ⟨hfs, -⟩, _⟩ := id h
   have hfs' := ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs fun i hi hr => by
@@ -128,7 +128,7 @@ theorem PsAt.newBlk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   have hbl := psHeap_live hP b hb
   have hne : b ≠ (p, 24) := fun e => hnps pv c0 c8 (e ▸ hb)
   have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+    ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
   have hap := hla.2.1.forall hbl hl hne
   exact not_both (hla.2.2 b hbl).2.1 (hla.2.2 _ hl).2.1 hap hy hyp
 
@@ -165,7 +165,7 @@ entry, an entry line's, or in a block the call may free (an argument's). -/
 theorem handed_hp [Kraken.Labels] {σ : RtState} {d : MachineData} {p : BitVec 64} {n : Nat}
     (hh : Handed S σ0 σ (a.freed T sc) m0 d p n) {g : Nat → BitVec 64} {x : BitVec 64} (hx : InRange p n x) :
     Hp S σ0 T pool wp sc a m0 g x := by
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
   rcases (handed_heap hh hi).1 with (h | h | ⟨j, hj, h⟩) | h
   · exact .inl (.inr (.inl h))
   · exact .inl (.inr (.inr (.inl h)))
@@ -174,15 +174,15 @@ theorem handed_hp [Kraken.Labels] {σ : RtState} {d : MachineData} {p : BitVec 6
 
 /-- **`ml → mk`**, the block not null (`hcond`): the block own region 1, born (`fresh_born`: handed
 out during the call, apart from the `ProverState`); `PMk`. -/
-theorem ml_mk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem ml_mk (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.ml
-      (fun g d => Base m0 g d ∧ PMl rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PMl rt S σ0 m0 T pool wp cell sc a sp bytes g d) g st)
     (hm : Match (BIN.ml.envAt k g st.data) BIN.wkMl.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.mk.i))
     (hcond : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 181) (.var 181)) (.lit 0)).eval
       (BIN.ml.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.mk
-      (fun g d => Base m0 g d ∧ PMk rt S σ0 m0 T pool wp cell dtpoff sc a (sampled sp).1 (sampled sp).2 bytes g d)
+      (fun g d => Base m0 g d ∧ PMk rt S σ0 m0 T pool wp cell sc a (sampled sp).1 (sampled sp).2 bytes g d)
       (gOf (srcσ BIN.wkMl.S1 []) (BIN.ml.envAt k g st.data)) st' := by
   have hb := hA.p.1
   obtain ⟨hpr, hbl, hy, hv, hal8⟩ := hA.p.2
@@ -287,7 +287,7 @@ theorem ml_mk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 /-- **`mk`'s leaf that frees the old point never runs**: the old point is the empty one of capacity
 `0` (`BinG`), so its test `80(%rsp) = 0` holds. -/
 theorem mk_free_never {y : E} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {d : MachineData}
-    (h : PMk rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d) :
+    (h : PMk rt S σ0 m0 T pool wp cell sc a y sp bytes g d) :
     (SBool.cmp .eq .W64 (.var 150) (.lit 0)).eval (BIN.mk.envAt k g d) = true := by
   have h0 : g 150 = 0 := h.2.1.1.2.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
@@ -297,13 +297,13 @@ theorem mk_free_never {y : E} {sp : Sponge} {bytes : List UInt8} {g : Nat → Bi
 /-- **`mk → nx`**: the challenge's limbs stored in the new block (`PR.frameB` across the block's
 writes), the block the point's `Vec` of capacity `1` holding `[y]` (`NewPt.pointAt`); the layer below
 (ghost 152) `D - 1`. -/
-theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {y : E} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.mk
-      (fun g d => Base m0 g d ∧ PMk rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PMk rt S σ0 m0 T pool wp cell sc a y sp bytes g d) g st)
     (hm : Match (BIN.mk.envAt k g st.data) BIN.wkMk.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.nx.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.nx
-      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d)
+      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell sc a y sp bytes g d)
       (gOf (srcσ BIN.wkMk.S0 BIN.σNx) (BIN.mk.envAt k g st.data)) st' := by
   have hb := hA.p.1
   obtain ⟨hpr, hbl, hy, hv, h181nz, hal8⟩ := hA.p.2
@@ -326,7 +326,7 @@ theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hnw : (g 181).toNat + 24 ≤ 2 ^ 64 := hh.2.1
   have hheap : ∀ x, InRange (g 181) 24 x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x :=
     fun x hx => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact (handed_heap hh hi).1
   /- the writes: the block's 24 bytes -/
   have hso := hm.sameOutside_within hA.wf BIN.mkNx.2.2.1
@@ -412,15 +412,15 @@ theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 
 /-- **`nx → hd`**, a layer left (`hcond`): at the layer `D - 1` (even) with the point `vec![y]`
 (capacity `1`, length `1`), R12 `24` less: `PHd` at `binS`. -/
-theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {y : E} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.nx
-      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell sc a y sp bytes g d) g st)
     (hm : Match (BIN.nx.envAt k g st.data) BIN.wkNx.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.hd.i))
     (hcond : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 152) (.var 152)) (.lit 0)).eval
       (BIN.nx.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.hd
-      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell dtpoff sc a (binS a y) sp bytes g d)
+      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell sc a (binS a y) sp bytes g d)
       (gOf (srcσ BIN.wkNx.S0 BIN.σNxHd) (BIN.nx.envAt k g st.data)) st' := by
   have hb := hA.p.1
   obtain ⟨hpr, h152, hodd, h154, hv, -⟩ := hA.p.2
@@ -516,15 +516,15 @@ theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 /-- **`nx → res`**, at the leaves (`hcond`, `D = 1`): the walk done at `binS`, the point `vec![y]`
 (capacity `1`, length `1` at 80): `PRes`; the result the new region (own region 0, the entry's RDI,
 `res_apart`), its pointer the word at 2912. -/
-theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {y : E} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.nx
-      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell sc a y sp bytes g d) g st)
     (hm : Match (BIN.nx.envAt k g st.data) BIN.wkNx.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + res.i))
     (hcond : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 152) (.var 152)) (.lit 0)).eval
       (BIN.nx.envAt k g st.data) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
-      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a (binS a y) sp bytes g d)
+      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a (binS a y) sp bytes g d)
       (gOf (srcσ BIN.wkNx.S0 BIN.σNxRes) (BIN.nx.envAt k g st.data)) st' := by
   have hb := hA.p.1
   obtain ⟨hpr, h152, hodd, -, hv, hnz, hal8⟩ := hA.p.2

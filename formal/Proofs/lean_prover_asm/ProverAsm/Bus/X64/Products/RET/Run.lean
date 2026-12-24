@@ -24,7 +24,7 @@ public section
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 theorem dg_task (g : Nat → BitVec 64) : (RET.dg.regions g)[24]? = some (g taskG, 1) := by unfold RET.dg; exact cut3_task g
 theorem f1_task (g : Nat → BitVec 64) : (RET.f1.regions g)[24]? = some (g taskG, 1) := by unfold RET.f1; exact cut3_task g
@@ -33,7 +33,7 @@ theorem f3_task (g : Nat → BitVec 64) : (RET.f3.regions g)[24]? = some (g task
 
 /-- **A clone's cut** (`dg`, `f1`, `f2`, from `PRet t`): its walk's two leaves, the skip for an empty
 `ones` (`clone_skip`) and the `free` (`clone_free`), reach the next cut with `PRet (t + 1)`. -/
-theorem clone_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem clone_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A B : Cut2} (hAs : Std A)
     (hBs : Std B) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1))
     (hBt : ∀ g, (B.regions g)[24]? = some (g taskG, 1)) (hAd : A.dirty.tail = [(24, 0, 1)])
@@ -48,9 +48,9 @@ theorem clone_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     (hok0 : edgeOk2 [] A B 25 S0 RET.lims = true) (hok1 : callOk2 [] [] [] A B 25 S1 RET.lims [] [] = true)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes t.val g d) g st) :
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes t.val g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes (t.val + 1) g d) g' st') st := by
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes (t.val + 1) g d) g' st') st := by
   rw [hw] at hret
   refine hA.walk hp hw (BL.retsOk_retOk hret)
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, clone_skip hpre hS hAs hBs hAt hBt hAd hBd hAl hBa hBb hBl hA hm hpc hw0 hok0⟩,
@@ -58,12 +58,12 @@ theorem clone_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
        hrsp hrdi hok1 hc.1).mono fun _ h => ⟨_, h⟩, trivial⟩
 
 /-- **`RET`'s run**: from `res` with `PRes` (the walk done at `s`), the return with `ProductsPost`. -/
-theorem ret_run (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem ret_run (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr)
     (hdrop : DropVecsSpec dropLayerVecsLabel layerVecsHdrs rt Sr)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
-      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st) :
+      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a s sp bytes g d) g st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ProductsPost rt S σ0 T pool wp sc a m0 st'.data) st := by
   obtain ⟨hr0, hr1, hr2, hr3, hr4⟩ := RET.rets

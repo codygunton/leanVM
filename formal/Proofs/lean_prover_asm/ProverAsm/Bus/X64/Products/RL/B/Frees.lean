@@ -55,16 +55,16 @@ theorem bsS_next : ∀ t < 3, bsS t (next t).i = LS
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **One free's walk of tree `t`** from cut `i` to the cut `o` (`plainOk`, the target `B`). -/
-theorem b_freeStep (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem b_freeStep (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {t i o : Nat} {B : Cut2}
     (hw : walkOk t (cutAt t i) (tgts t) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true)
     (hpl : plainOk t (cutAt t i) (tgts t) [o] (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true)
     (hB : (tgts t).find? (·.i == o) = some B) {st : MachineState}
-    (hA : BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 (cutAt t i) st) :
-    Eventually (step1 Host.exe) (fun s => BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 B s ∨ AtStop s) st := by
+    (hA : BAt t k rt S σ0 T pool wp cell sc a m0 (cutAt t i) st) :
+    Eventually (step1 Host.exe) (fun s => BAt t k rt S σ0 T pool wp cell sc a m0 B s ∨ AtStop s) st := by
   obtain ⟨g, hA⟩ := hA
   cases hr : run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S with
   | none => rw [hr] at hpl; cases hpl
@@ -78,11 +78,11 @@ theorem b_freeStep (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
 
 /-- **The frees after tree `t`'s message**: from after the slots' `free` (7025) to `next t`, the
 old values and runs freed, part b's facts carried. -/
-theorem b_frees (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem b_frees (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {t : Nat} (ht : t < 3)
-    {st : MachineState} (hA : BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 (cutAt t 7025) st) :
+    {st : MachineState} (hA : BAt t k rt S σ0 T pool wp cell sc a m0 (cutAt t 7025) st) :
     Eventually (step1 Host.exe)
-      (fun s => BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 (next t) s ∨ AtStop s) st := by
+      (fun s => BAt t k rt S σ0 T pool wp cell sc a m0 (next t) s ∨ AtStop s) st := by
   have step := fun {i o : Nat} {B : Cut2} hw hpl hB {st : MachineState} hA =>
     b_freeStep (t := t) (i := i) (o := o) (B := B) hp hpre hS hSr hfree hw hpl hB (st := st) hA
   refine (step (e7025 t ht) (p7025 t ht) (tgts_7035 t ht) hA).bind fun s h => ?_
