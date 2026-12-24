@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Frag.Kit
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Layout.X64.Frag.Walks
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Bus.X64.LayoutOf.Image

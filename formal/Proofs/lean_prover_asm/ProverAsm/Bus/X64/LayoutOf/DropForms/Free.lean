@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Tree
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `drop_glue::<[Form]>`: a call of `free`

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Keys
 public import ProverAsm.Bus.X64.LayoutTables.Frame
 
