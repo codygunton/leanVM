@@ -40,12 +40,12 @@ theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
   rw [get_low, low_W64]
   exact h
 
-/-- A call site of a contract that may stop, as `Spec.apply`. -/
-theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
+/-- A call site of a contract that may stop in `Stp`, as `Spec.apply`. -/
+theorem SpecOrStopIn.apply {Stp : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecOrStopIn Stp entry P Q) {s : MachineState}
     (hpc : s.pc = entry) (hP : P s.data) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
-      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
+      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ Stp st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
   exact h m hP
@@ -69,16 +69,17 @@ def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
       (Keep → NewLiveIn σ σ' T lines lines' [])) ∧
     Saved m st.data ∧ st.data.df = false ∧ HoleKept m st.data
 
-/-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around. -/
+/-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around, reaching the
+job's stops `Stp` only through a claim's. -/
 theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64}
     {c w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {rt : Runtime} {tbs : Nat → BitVec 64} {dtpoff : Nat} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop}
-    {Fresh : BitVec 64 → Prop}
+    {Fresh : BitVec 64 → Prop} {Stp : MachineState → Prop}
     (hrefl : ∀ d, Same d d)
-    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
-    (hKeep : Keep → KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H)
+    (hJob : JobSpecInOr Stp rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
+    (hKeep : Keep → KeepsLiveJobOr Stp rt S T tbs dtpoff job cell Inv J Ready eff Same H)
     {m : MachineData}
     (hpre : DrainPre S T job cell c w0 m) (hinv : Inv m.dmem)
     (hready : AllReady T job c Ready m.dmem)
@@ -87,10 +88,10 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     (hoff : ∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs dtpoff lines p)
     (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) (hF : ∀ p, RtMem σ T lines m.dmem p → Fresh p) :
     Eventually (step1 Host.exe)
-      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines H Keep m st ∨ AtStop st)
+      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines H Keep m st ∨ Stp st)
       ⟨m, Kraken.label! drainLabel⟩ := by
   -- The trampoline's contract, keeping the live blocks when `Keep` holds.
-  have hJob' : ∀ cl, ClaimOf T job.tasks cl → ∀ σ lines, SpecOrStop job.entry
+  have hJob' : ∀ cl, ClaimOf T job.tasks cl → ∀ σ lines, SpecOrStopIn Stp job.entry
       (fun m ↦ JobPre rt S T tbs dtpoff job cell Inv J Ready H cl σ lines m ∧
         ∀ p, RtMem σ T lines m.dmem p → Fresh p)
       (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' cl m m' ∧
@@ -136,7 +137,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
         · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
           exact ⟨by rw [hr]; exact a1, by rw [hr]; exact a2, by rw [hr, h2]; exact a3⟩
-      refine Eventually.mono (SpecOrStop.apply (hJob' cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
+      refine Eventually.mono (SpecOrStopIn.apply (hJob' cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
           ⟨⟨hcp, ⟨by rw [h2]; exact hheap.1, fun b hb q hq hs => hheap.2 b (by rwa [h2] at hb) q hq
               (hsr q hs)⟩, by rw [h2]; exact hrt, by rw [h2]; exact htls,
             fun q hq => hoff q (hq.imp_right (hsr q))⟩, by rw [h2]; exact hF⟩)
@@ -311,11 +312,11 @@ state; for a job whose claims keep the live blocks, that claim's contract (`Keep
 them and its scratch lines (`NewLiveIn`). -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
-  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
       ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, hF⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob id hpre hinv hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
-   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
       ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
     Eventually.mono (drain_run (Keep := False) hp hdf hU.refl hJob False.elim hpre hinv
         hready hheap hrt htls hoff hJ hF)

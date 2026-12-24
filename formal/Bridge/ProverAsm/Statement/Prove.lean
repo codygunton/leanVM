@@ -166,18 +166,22 @@ def RuntimeOk [Host] (S Sw : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : Bi
   ProverAsm.Runtime.RuntimeContracts rt S Sw tb cell off ∧
     ∃ σ : ProverAsm.Runtime.RtState, ProverAsm.Runtime.RtPre rt S σ m ∧ own = σ.own ∧ Img σ m
 
-/-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
-allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a
-`Vec` reaches. -/
-def allocFailureEntries : List Label := [
-    "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
-    "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
-    "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom",
-    "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"]
+/-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
+satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure
+(`AtAllocFailure`: an allocation failure's entry, or `raw_vec::handle_error` on its `AllocError`
+arm). Every other stop (a panic, an abort, `handle_error`'s `CapacityOverflow` arm) is excluded: the
+proof refutes it. -/
+def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, entry⟩
 
-/-- The machine is at an allocation failure's entry. -/
-def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
-  ∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l
+/-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
+theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecOrAlloc entry P Q) :
+    ProverAsm.Runtime.SpecOrStop entry P Q :=
+  fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right atStop_of_atAllocFailure
 
 /-- The `prove` entry's label. -/
 def proveLabel : Label := "leanvm_prover_prove"
@@ -199,7 +203,7 @@ struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stac
 RSP, RSP `8` modulo `16` (the System V ABI at a call); the runtime `rt`'s contracts hold at the
 stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and
 `Img` holds (`RuntimeOk`); the input, the output's struct, the buffer, the stack and `own` are apart;
-and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's
+and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the prover's
 Merkle sink keeps its model's flags there; true of every x86-64 process, as these addresses are
 non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
@@ -222,7 +226,9 @@ return address popped, in a state `m` with `post m`, the callee-saved registers 
 memory kept, and memory changed only in the output's written words and buffer, the stack, the
 runtime's memory, the program's statics `W` (their bytes and the memory they hold:
 `ProverAsm.Statement.X64.StaticsMem`) and memory unmapped at entry (the heap it allocates); or it
-stops at an allocation failure. -/
+stops at an environmental failure (`AtEnvStop`: an allocation failure, a thread the pool cannot
+create, no entropy for a hash map's keys, or a failed write to stderr), never at an internal panic.
+`AtEnvStop` observes the PC and, at some entries, RDI or the return address. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own W : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=
@@ -234,7 +240,7 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own W : BitVec 64 →
           OutRegion (reg initState .rsi) buf cap unit p ∨
             InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨ W p ∨
             (initState.dmem.get? p).isNone)) ∨
-      AtAllocFailure st)
+      AtEnvStop st)
     ⟨initState, Kraken.label! entry⟩
 
 end

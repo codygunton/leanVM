@@ -215,6 +215,10 @@ theorem ok_wP_ret : exitOk 160 pC.toCut wP.S0 (.var 16) limO = true ∧
 theorem ok_wM : edgeOkF 18 [] mC xC 6 wM.S2 lim0 = true ∧
     (mC.dirty ++ lim0).all (covered [] [] mC xC) = true := by decide +kernel
 
+/-- At the null `malloc`'s `raw_vec::handle_error`, RDI is the alignment `8`: the `AllocError` arm
+(decision 14 (c)). -/
+theorem ok_wM_err : wM.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem ok_wX : edgeOkF 18 σX xC hC 6 wX.S0 lim0 = true ∧
     (xC.dirty ++ lim0).all (covered σX [] xC hC) = true := by decide +kernel
 

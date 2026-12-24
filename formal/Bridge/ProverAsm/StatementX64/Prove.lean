@@ -11,10 +11,10 @@ public import Bridge.ProverAsm.StatementX64.Image
 functions (`AllPlaced`), what the entries do there (`ProveCorrectOn`, `ExecuteCorrectOn`): under the
 runtime's contracts, `leanvm_prover_prove` and
 `leanvm_prover_execute` called on an input that spells a valid `x` return one of the statuses of
-`ProveOutcome` and `ExecuteOutcome` (`Bridge.ProverAsm.Statement.Prove`), or stop at an allocation
-failure; a return leaves the program's statics in a state the next call accepts. The premises take the
-loaded image's bytes (`ImageData`), the loader's thread-local words (`LoaderTls`),
-the image apart from the call's objects and the runtime
+`ProveOutcome` and `ExecuteOutcome` (`Bridge.ProverAsm.Statement.Prove`), or stop at an
+environmental failure (`AtEnvStop`); a return leaves the program's statics in a state the next call
+accepts. The premises take the loaded image's bytes (`ImageData`), the loader's thread-local words
+(`LoaderTls`), the image apart from the call's objects and the runtime
 (`ImageApart`) and the statics' state (`StaticsOk`), and a return gives what the next call needs of them
 (`LeftForNext`, `Bridge.ProverAsm.StatementX64.Image`). The runtime's
 contracts hold at the stack budget `S` (`drain`'s up to the workers' `Sw`), and the entries get
@@ -30,7 +30,7 @@ open NativeRustcX64 LeanVM LeanVM.Parameters LeanVM.Semantics ProverAsm.Statemen
 /-- What `leanvm_prover_prove` does on the host `Host`: under the runtime's contracts, called on an
 input that spells a valid `x` with a rate below `2^32`, it returns one of `ProveOutcome`'s statuses
 (never `BAD_INPUT` or `BAD_PROGRAM`) and leaves the runtime and the statics in a state the next call
-accepts (`LeftForNext`), or it stops on an allocation failure. The runtime `rt`'s contracts hold at the
+accepts (`LeftForNext`), or it stops at an environmental failure (`AtEnvStop`). The runtime `rt`'s contracts hold at the
 stack budgets `S` and `Sw` with the dispatcher's thread-local block `tb`, `WORKER_ID` cell `cell` and
 `SCRATCH` offset `off`; the entry has `stackSize` bytes of stack; the loaded image holds its bytes
 (`ImageData`) apart from the call's objects and the runtime, the loader has written the thread-local
@@ -52,7 +52,7 @@ def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
 /-- What `leanvm_prover_execute` does on the host `Host`: under the runtime's contracts, called on
 an input that spells a valid `x` and a buffer of fewer than `2^32` words, it returns one of
 `ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`) and leaves the statics in a state the
-next call accepts (`LeftForNext`), or it stops on an allocation failure. The premises are
+next call accepts (`LeftForNext`), or it stops at an environmental failure (`AtEnvStop`). The premises are
 `ProveCorrectOn`'s, with a buffer of words. -/
 def ExecuteCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
   ∀ (x : Input) (_hValid : ValidInput x)
