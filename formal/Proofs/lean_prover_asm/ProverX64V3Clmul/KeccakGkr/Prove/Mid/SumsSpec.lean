@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Tls
+public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 
 /-!
 # `step_sums`' sums dispatch: the site's contracts (x86-64), open hypotheses
@@ -28,7 +29,9 @@ The job's environment, as the code lays it out in the frame (`SumsLayout`, `Sums
   (`56` bytes) at `fp + 56 i` is group `i`'s row's `BitFold` with blocks `tns[i]` (`FoldAt`);
 - `committed`: `8`-byte words;
 - the buffer: `48 n` bytes, all zero (`malloc`, `memset` and the last entry's two stores,
-  `902`–`973`).
+  `902`–`973`);
+- the constants the trampoline and `fold_group` read: the permutation table (`permLabel`) and
+  `fold_group::<N>`'s masks (`FoldGroup.maskLabel`).
 
 Task `t` reads the groups, the folds and `committed`, and writes chunk `t`'s entries of the buffer.
 The model of the whole dispatch is `ProverAsm.Model.KeccakGkr.stepSums sh committed wts`, flat
@@ -43,14 +46,14 @@ the runtime stepped (`RtStep`).
 
 - `SumsInlineSpec`: the trampoline called on `[0, ⌈n / w⌉)` by the dispatching thread (worker
   `w0`);
-- `SumsDrainSpec`: `drain(pool)` with the job published (`DrainPre`).
+- `SumsDrainSpec`: `drain(pool)` with the job published (`DrainPre`), the buffer apart from
+  `WORKER_ID`'s word and the pool's counter.
 
-As `FoldsSpec`'s, they should follow from the trampoline's `JobSpec` (the machine proof of
-`for_each<for_each_chunks_mut<[F192; 2], chunks_mut<step_sums::{closure}>>>`'s trampoline, from
-`BitFold::fold_columns`' contract), `drain`'s `DrainSpecRaceFree` (claims that do not allocate:
-`Same` equality, `upToBlocks_eq`; footprints the chunks, `chunks_disjoint`; nothing atomic) and
-`stepSums_deterministic`; they state that conclusion, no stronger than `DrainPost`'s frame and
-`ClaimPost`'s.
+`Mid/SumsDrain.lean` proves both from the trampoline's `JobSpec` (`SumsTrampSpec`, the machine
+proof of `for_each<for_each_chunks_mut<[F192; 2], chunks_mut<step_sums::{closure}>>>`'s trampoline)
+and, for `drain`, `DrainSpecRaceFree` (claims that do not allocate: `Same` equality; footprints the
+chunks' entries, `SumsLayout.taskRegions`; nothing atomic): `sumsInlineSpec`, `sumsDrainSpec`. They
+are no stronger than `DrainPost`'s frame and `ClaimPost`'s.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -158,16 +161,30 @@ structure SumsMem (y : SumsLayout) (d : DataMem) : Prop where
       (y.tns.getD i (0, 0)).1 (y.tns.getD i (0, 0)).2
   committed : SliceAt 8 8 (KAt fun _ ↦ True) d y.cp.toNat y.committed.toList
   buf : BytesAt d y.buf (List.replicate (48 * y.n) 0) ∧ NoWrap y.buf (48 * y.n)
+  /-- The two weight tables (`[&[F192]; 2]`). -/
+  wts : y.wts.length = 2
+  /-- The folds' blocks do not wrap around (`fold_group`'s `FoldBitFoldAt`). -/
+  foldNw : ∀ b ∈ y.foldBls, NoWrap b.1 b.2
+  /-- Each group's slot `s` has its `n` words in `committed`, so `fold_group`'s `s · n + start`
+  (`start < n`) is below `2 ^ 64`. -/
+  slots : ∀ g ∈ y.gs, ∀ s ∈ g.2, (s + 1) * y.n ≤ y.committed.size
+  /-- The shape's steps, `2 ^ n_log`, are whole chunks of `512` (`Shape.Valid`). -/
+  nLog9 : 9 ≤ y.sh.nLog
+  /-- The permutation table and `fold_group`'s masks. -/
+  perm : ConstAt (fun _ ↦ True) d permLabel 512 permValue
+  masks : ∀ N ∈ FoldGroup.chunkCounts, ConstAt (fun _ ↦ True) d (FoldGroup.maskLabel N) 1 15
 
 /-- **The bytes the job reads**: the environment's words, the groups' `Vec`, buffer and slots, the
-folds' `Vec`, buffer and blocks, `n`'s word and `committed`. -/
+folds' `Vec`, buffer and blocks, `n`'s word, `committed`, the permutation table and the masks. -/
 def SumsR (y : SumsLayout) (q : BitVec 64) : Prop :=
   InRange y.e 8 q ∨ InRange y.pr 16 q ∨ InRange y.fr 8 q ∨ InRange y.f 40 q ∨
     InRange y.view 24 q ∨ InRange y.np 8 q ∨ InRange y.gv 24 q ∨
     InRange y.gp (24 * y.gs.length) q ∨
     (∃ i < y.gs.length, InRange (y.sps.getD i 0) (8 * (y.gs.getD i (0, [])).2.length) q) ∨
     InRange y.fv 24 q ∨ InRange y.fp (56 * y.gs.length) q ∨
-    (∃ b ∈ y.foldBls, InRange b.1 b.2 q) ∨ InRange y.cp (8 * y.committed.size) q
+    (∃ b ∈ y.foldBls, InRange b.1 b.2 q) ∨ InRange y.cp (8 * y.committed.size) q ∨
+    InRange (addrOf permLabel) 512 q ∨
+    ∃ N ∈ FoldGroup.chunkCounts, q = addrOf (FoldGroup.maskLabel N)
 
 /-- **The job's bytes**: what it reads and the buffer. -/
 def SumsJ (y : SumsLayout) (q : BitVec 64) : Prop := SumsR y q ∨ InRange y.buf (48 * y.n) q
@@ -214,11 +231,15 @@ def SumsInlineSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (SumsPost S (fun _ ↦ False) rt σ T tbs off lines y)
 
 /-- **`drain(pool)` on the published sums job** (`DrainPre` from the counter `0`), with `S` bytes
-of stack for the claims and `drainFrame` for itself: open hypothesis (see the module's docstring). -/
+of stack for the claims and `drainFrame` for itself, the buffer apart from `WORKER_ID`'s word at
+`cell` (which the claims must not write) and from the pool's counter (which `drain` writes): open
+hypothesis (see the module's docstring). -/
 def SumsDrainSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
   ∀ σ lines y w0, SpecOrStop (Kraken.label! drainLabel)
-    (fun m ↦ DrainPre S T (sumsJob y) cell 0 w0 m ∧ SumsMemPre (S + drainFrame) rt σ T tbs off lines y m)
+    (fun m ↦ DrainPre S T (sumsJob y) cell 0 w0 m ∧ SumsMemPre (S + drainFrame) rt σ T tbs off lines y m ∧
+      ∀ q, InRange y.buf (48 * y.n) q →
+        ¬ InRange cell 8 q ∧ ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)
     (fun m m' ↦ SumsPost (S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
       rt σ T tbs off lines y m m')
 
