@@ -1,19 +1,14 @@
 module
 
-public import ProverX64V3Clmul.Shim.Start.FGPushE
+public import ProverX64V3Clmul.Shim.Start.FGElemBytes
+public import ProverX64V3Clmul.Shim.Start.FGElemAt
+public import ProverX64V3Clmul.Shim.Start.FGWitPrefix
 
 /-!
-# `start`'s phase G: a stream pushed into the witness (`pushE` or `sVec` to `pushW5`)
+# `start`'s phase G: a stream pushed into the witness, the call (`pushE` or `sVec` to `pushW5`)
 
-A stream done (`SDone`): the leaf copies the element `(String, Vec<Vec<F192>>)` (the name's words
-`208`, `64`, `184(%rsp)`, the stream's `264(%rsp)`) to `16(%rsp)` and calls
-`push_mut::<(String, Vec<Vec<F192>>)>` on the witness at `240(%rsp)`, which copies its 48 bytes to
-the buffer's slot `k` (`PushMutSpecH`, size 48). Two leaves reach that call: `pushE`'s, the last
-entry pushed, and `sVec`'s, a stream with no value count.
-- `elemBytes`, `elemPiece_byte`: the element's bytes, as the leaves' writes hold them;
-- `restrict_of_mem'`, `witnessElem_of`: a witness element from its parts;
-- `witVec_prefix`: the witness's elements in memory that agrees on them and their slots;
-- `done_pushW5`: `push_mut`'s call from a stream done, at `pushW5`;
+- `done_pushW5`: `push_mut::<(String, Vec<Vec<F192>>)>`'s call from a stream done (`SDone`), at
+  `pushW5` (`PushMutSpecH`, size 48);
 - `pushE_done`, `sVec_done`: the two leaves' streams done.
 -/
 
@@ -30,153 +25,6 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 open LeanVM.Parameters (E)
 
 @[expose] public section
-
-/-! ## The element's bytes -/
-
-/-- The element's 48 bytes, as ghosts `89` to `91` (the name) and `95` to `97` (the stream) hold
-them. -/
-def elemBytes (g : Nat → BitVec 64) : List UInt8 :=
-  (List.range 48).map fun t ↦ byteOf (g ([89, 90, 91, 95, 96, 97].getD (t / 8) 0)) (t % 8)
-
-theorem elemBytes_length (g : Nat → BitVec 64) : (elemBytes g).length = 48 := by
-  simp [elemBytes]
-
-theorem elemBytes_get (g : Nat → BitVec 64) {t : Nat} (ht : t < (elemBytes g).length) :
-    (elemBytes g)[t] = byteOf (g ([89, 90, 91, 95, 96, 97].getD (t / 8) 0)) (t % 8) := by
-  simp [elemBytes]
-
-/-- **A copied element's byte** (`elemPiece`): byte `t` of the element's words. -/
-theorem elemPiece_byte [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 48) :
-    byteOf ((elemPiece t).1.eval env) (elemPiece t).2 =
-      byteOf (env.vars ([89, 90, 91, 95, 96, 97].getD (t / 8) 0)) (t % 8) := by
-  unfold elemPiece
-  by_cases h4 : t / 8 = 4
-  · simp only [h4, ↓reduceIte]
-    by_cases hl : t % 8 < 4
-    · simp only [hl, ↓reduceIte, eval_bytes]
-      rw [byteOf_bytesOf' _ hl (by omega), Nat.zero_add]
-      rfl
-    · simp only [hl, ↓reduceIte, eval_bytes]
-      rw [byteOf_bytesOf' _ (show t % 8 - 4 < 4 by omega) (by omega),
-        show 4 + (t % 8 - 4) = t % 8 by omega]
-      rfl
-  · simp only [h4, ↓reduceIte]
-    rfl
-
-/-! ## A witness element -/
-
-/-- `restrict_of_mem` for any offset in the block. -/
-theorem restrict_of_mem' {d : DataMem} {bl : List HeapBlock} {b : HeapBlock} (hb : b ∈ bl) {i : Nat}
-    (hi : i < b.2) :
-    (restrict d bl).get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) := by
-  have e : BitVec.ofNat 64 i = BitVec.ofNat 64 (i % 2 ^ 64) := by
-    apply BitVec.eq_of_toNat_eq; simp
-  rw [e]
-  exact restrict_of_mem hb (by have := Nat.mod_le i (2 ^ 64); omega) (Nat.mod_lt _ (by decide))
-
-/-- **A witness element from its parts**: its 48 bytes data memory, the name's `String` at `0`,
-the stream's columns at `24`. -/
-theorem witnessElem_of {d : DataMem} {e : BitVec 64} {name : String} {es : List (List E)}
-    (hm : Mapped d e 48) (hN : NameStr d (fieldOf d e 0) (fieldOf d e 1) (fieldOf d e 2) name)
-    (h5 : fieldOf d e 5 = es.length)
-    (hb : VecBody d 24 8 (ProverAsm.Model.End.Repr.ColAt d) (fieldOf d e 3) (fieldOf d e 4) es) :
-    shimRepr.witnessElem d e (name, es) := by
-  show ElemAt (restrict d ((e, 48) :: elemBlocks d e)) e (name, es)
-  have hag : ∀ b ∈ (e, 48) :: elemBlocks d e,
-      AgreeAt d (restrict d ((e, 48) :: elemBlocks d e)) b.1 b.2 := fun b hb i hi ↦
-    restrict_of_mem' hb hi
-  have h48 := hag (e, 48) List.mem_cons_self
-  have hm' := h48.mapped hm
-  have hf : ∀ o, o + 8 ≤ 48 →
-      u64At (restrict d ((e, 48) :: elemBlocks d e)) e o = u64At d e o := fun o ho ↦ h48.u64 ho
-  have hmem : ∀ b ∈ elemBlocks d e, b ∈ (e, 48) :: elemBlocks d e := fun b hb ↦ List.mem_cons_of_mem _ hb
-  obtain ⟨hc, hl, h63, hp0, hby⟩ := hN
-  have e0 : u64At d e 0 = fieldOf d e 0 := rfl
-  have e8 : u64At d e 8 = fieldOf d e 1 := rfl
-  have e16 : u64At d e 16 = fieldOf d e 2 := rfl
-  have e24 : u64At d e 24 = fieldOf d e 3 := rfl
-  have e32 : u64At d e 32 = fieldOf d e 4 := rfl
-  have e40 : u64At d e 40 = fieldOf d e 5 := rfl
-  refine ⟨hm', ⟨fun i hi ↦ ?_, ?_, ?_⟩, ⟨fun i hi ↦ ?_, ?_, ?_⟩⟩
-  · rw [ProverAsm.Model.End.Repr.addr_add]; exact hm' _ (by omega)
-  · show u64At _ e 16 = _
-    rw [hf 16 (by omega), e16, hl]
-    simp [ByteArray.length_toList]
-  · show VecBody _ 1 1 _ (u64At _ e 0) (u64At _ e 8) _
-    rw [hf 0 (by omega), hf 8 (by omega), e0, e8]
-    refine ⟨by rw [hc]; simp [ByteArray.length_toList], by rw [hc]; exact h63, hp0, Nat.mod_one _,
-      fun j hj ↦ ?_⟩
-    have hj' : j < (fieldOf d e 0) := by rw [hc]; simpa [ByteArray.length_toList] using hj
-    have hblk : (BitVec.ofNat 64 (fieldOf d e 1), 1 * fieldOf d e 0) ∈ elemBlocks d e := by
-      unfold elemBlocks vecBlock
-      simp [show fieldOf d e 0 ≠ 0 by omega]
-    have ha : elemAddr (fieldOf d e 1) 1 j = BitVec.ofNat 64 (fieldOf d e 1) + BitVec.ofNat 64 j := by
-      unfold elemAddr; rw [Nat.one_mul]
-    have hr := restrict_of_mem' (d := d) (hmem _ hblk) (i := j) (by show j < 1 * fieldOf d e 0; omega)
-    rw [ha]
-    refine ⟨fun i hi ↦ ?_, ?_⟩
-    · have hi0 : i = 0 := by omega
-      subst hi0
-      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-      rw [hr, hby j hj]; rfl
-    · exact hr.trans (hby j hj)
-  · rw [ProverAsm.Model.End.Repr.addr_add]; exact hm' _ (by omega)
-  · show u64At _ e 40 = _
-    rw [hf 40 (by omega), e40, h5]
-  · show VecBody _ 24 8 _ (u64At _ e 24) (u64At _ e 32) _
-    rw [hf 24 (by omega), hf 32 (by omega), e24, e32]
-    have hp : (BitVec.ofNat 64 (fieldOf d e 4)).toNat = fieldOf d e 4 := by
-      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)
-    have hb' : VecBody d 24 8 (ProverAsm.Model.End.Repr.ColAt d) (fieldOf d e 3)
-        (BitVec.ofNat 64 (fieldOf d e 4)).toNat es := by rw [hp]; exact hb
-    have := (streamVec_frame (d' := restrict d ((e, 48) :: elemBlocks d e))
-      (p := BitVec.ofNat 64 (fieldOf d e 4)) hb' fun b hb i hi ↦ hag b (hmem b (by
-        unfold elemBlocks
-        rw [← h5, hp] at hb
-        rcases List.mem_append.mp hb with hb | hb
-        · exact List.mem_append_left _ (List.mem_append_right _ hb)
-        · exact List.mem_append_right _ hb)) i hi).1
-    rwa [hp] at this
-
-section
-variable {d d' : DataMem}
-
-/-- **The witness's elements in memory that agrees on their blocks and their slots** (the
-buffer's first `len` elements): the same elements, their shape, their blocks read alike. -/
-theorem witVec_prefix {g : Nat → BitVec 64} {w : List (String × List (List E))}
-    (h : WitVec d g w)
-    (hag : ∀ b ∈ elemsBlocks d (BitVec.ofNat 64 (g 53).toNat) 0 (g 54).toNat, AgreeAt d d' b.1 b.2)
-    (hbuf : AgreeAt d d' (BitVec.ofNat 64 (g 53).toNat) (48 * (g 54).toNat)) :
-    SliceAt 48 8 shimRepr.witnessElem d' (g 53).toNat w ∧ WitnessShape d' (g 53).toNat (g 54).toNat ∧
-      elemsBlocks d' (BitVec.ofNat 64 (g 53).toNat) 0 (g 54).toNat =
-        elemsBlocks d (BitVec.ofNat 64 (g 53).toNat) 0 (g 54).toNat := by
-  obtain ⟨⟨hp0, hpal, hbnd, hel⟩, hlen, -, -, hsh⟩ := h
-  set p := (g 53).toNat
-  set n := (g 54).toNat
-  have h48 : ∀ j < n, AgreeAt d d' (BitVec.ofNat 64 p + BitVec.ofNat 64 (48 * j)) 48 :=
-    fun j hj i hi ↦ by rw [addr2]; exact hbuf _ (by omega)
-  have hblk : ∀ j < n, ∀ b ∈ elemBlocks d (BitVec.ofNat 64 p + BitVec.ofNat 64 (48 * j)),
-      AgreeAt d d' b.1 b.2 := fun j hj b hb ↦
-    hag b (List.mem_flatMap.mpr ⟨j, List.mem_range'.mpr ⟨j, hj, by omega⟩, hb⟩)
-  refine ⟨⟨hp0, hpal, hbnd, fun j hj ↦ ?_⟩, fun j hj ↦ ?_, ?_⟩
-  · rw [elem_addr]
-    have := hel j hj
-    rw [elem_addr] at this
-    exact shimRepr.witnessElem_frame this (h48 j (by omega)) (hblk j (by omega))
-  · rw [(h48 j hj).field (k := 5) (by omega), (h48 j hj).field (k := 3) (by omega)]
-    exact hsh j hj
-  · unfold elemsBlocks
-    refine List.flatMap_congr fun j hj ↦ ?_
-    have hj' : j < n := by have := List.mem_range'.mp hj; omega
-    have := hel j (by omega)
-    rw [elem_addr] at this
-    exact elemBlocks_congr this fun b hb i hi ↦ by
-      rcases List.mem_cons.mp hb with rfl | hb
-      · exact h48 j hj' i hi
-      · exact hblk j hj' b hb i hi
-
-end
-
 
 /-! ## `push_mut`'s call -/
 

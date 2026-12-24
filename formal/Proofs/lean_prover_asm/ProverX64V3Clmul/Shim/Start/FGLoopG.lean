@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Shim.Start.FGPushS
+public import ProverX64V3Clmul.Shim.Start.FGPushD
 public import ProverX64V3Clmul.Shim.Start.FGPushW
 public import ProverX64V3Clmul.Shim.Start.FGLoopF
 
