@@ -405,13 +405,13 @@ theorem pagesKept_at {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc prove
     cases this
 
 /-- **The facts at S6's start** (`c7`): S3's facts and S4's buffers at the build's end (`bufsEnd`: after the tables'
-fills, the memory image and the bytecode counters) for some positive chunk, the model's links (`X4`) and `TABLES`
-kept (`TabKeep`). -/
+fills, the memory image and the bytecode counters) for some positive chunk, the model's links (`X4`), `TABLES`
+kept (`TabKeep`), and `g_powers`' buffer, if any, not the windows' block, which S6 frees first. -/
 def P7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat)
     (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   (∃ chunk, 0 < chunk ∧ P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (bufsEnd chunk M a) g d) ∧
-    X4 a M g d ∧ TabKeep m0 d
+    X4 a M g d ∧ TabKeep m0 d ∧ (g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols))
 
 /-- `P7` gives S3's facts and S4's buffers (`P4B`), what `Rest` asks of D5's end. -/
 theorem P7.p4B {k : Nat} {R₂ : RtState → MachineData → Prop} {M : Model4} {g : Nat → BitVec 64} {d : MachineData}
