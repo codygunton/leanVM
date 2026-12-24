@@ -3,6 +3,8 @@ module
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
 
+open Kraken.X64 (Operation)
+
 /-!
 # `drain` meets its contract
 
@@ -423,8 +425,8 @@ theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} 
         (jobSpec_keep hJob id) (fun _ _ _ _ => trivial)
         (fun _ _ _ _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
-   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ σ _ lines _ hU hJob _ _ _ _ _ _ _ _ _ _
-      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
+   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ σ _ lines _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl (E := fun _ ↦ True) (X := fun _ _ _ _ _ ↦ True)
         (fun cl hc mc hm => (hJob cl hc σ lines mc hm.1).mono fun _ h =>
           h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ => ⟨g1, g2, σ', lines', g3, g4, g5, trivial⟩)
