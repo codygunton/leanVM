@@ -5,6 +5,8 @@ public import ProverAsm.Contract.Bus.Lanes
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -54,6 +56,7 @@ namespace ProverAsm.Contract.Bus.Callees
 open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64
+open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs)
 
 /-! ## Labels -/
 
@@ -130,6 +133,36 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     UsizeAt d (off a 96) L.shape.mu ∧ UsizeAt d (off a 104) L.shape.nLanes ∧
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
+/-- All the read-only data `layout_of` and its callees read as bytes: its own (`Build.X64.layoutOfTables`) and
+`verifier::layout::tables`' (`TablesPre`'s `clmulRodata`, `squareRodata`, `tablesRodata`). -/
+def layoutOfRodata : List (Label × List UInt8) :=
+  Statement.Build.X64.layoutOfTables ++ clmulRodata ++ squareRodata ++ tablesRodata
+
+/-- **What `layout_of` and its callees read of the image**, with `S` bytes of stack, apart from the caller's
+`areas`: the read-only data (`layoutOfRodata`) at their labels, off the stack (`TablesAt`), none of it the
+runtime's; `tables()`' constants `1` and `g` (`ConstsAt`, apart from `areas`) and its two slice tables
+(`RefTableAt`: `KECCAK_HEAD`'s and the `JUMP` columns' names); the `dyn Table` vtables' `count_columns` slots
+(`TableCountVtablesAt`), the five vtables (`tableVtableSizes`) data memory, off the stack and none of them the
+runtime's. -/
+def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
+    Prop :=
+  Statement.TablesAt m S layoutOfRodata ∧
+    (∀ t ∈ layoutOfRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    ConstsAt σ S areas [(oneLabel, ProverAsm.Model.Layout.Verifier.eNew 1 0 0),
+      (genLabel, ProverAsm.Model.Layout.Verifier.eGen)] m ∧
+    RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
+    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
+    Statement.Build.X64.TableCountVtablesAt m.dmem ∧
+    ∀ v ∈ Statement.Build.X64.tableVtableSizes, Mapped m.dmem (addrOf v.1) v.2 ∧ OffStack m S (addrOf v.1) v.2 ∧
+      ∀ i < v.2, ¬ σ.own (off (addrOf v.1) i)
+
+/-- The regions `LayoutOfImage` reads: the read-only data, the vtables, `tables()`' two constants (24 bytes each)
+and its two slice tables (16 bytes a slice). -/
+def layoutOfImageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  Statement.tableRegions layoutOfRodata ++ Statement.vtableRegions Statement.Build.X64.tableVtableSizes ++
+    [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
+      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)]
+
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
 natural numbers (`Bus.X64.LayoutOf.Bounds`):
@@ -142,12 +175,20 @@ natural numbers (`Bus.X64.LayoutOf.Bounds`):
   `1 << kappa` (`shlxq`, masked mod 64) and the stack's running sums over its `108` blocks stay below `2^43`.
 
 `layout_of` is called before `prove_execution` checks the stack's size against `MAX_STACKED_LOG`, so these are
-wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`). -/
+wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`).
+
+What `layout_of` and its callees read of the pinned image: the direction flag clear and RSP `8` modulo `16` (its
+frame is fixed, so it calls `verifier::layout::tables` at `TablesPre`'s alignment, assembly lines 111322 and
+111598); the read-only data (`layoutOfRodata`) at their labels, off the stack, none of it the runtime's;
+`tables()`' constants and slice tables (`TablesPre`'s `ConstsAt` and `RefTableAt`); the `dyn Table` vtables'
+`count_columns` slots (`TableCountVtablesAt`, called at line 111507), the vtables off the stack and none of them
+the runtime's. -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
-    logBc ≤ 32 ∧ logMem ≤ 32 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
+    logBc ≤ 32 ∧ logMem ≤ 32 ∧ (∀ i (h : i < 6), rows[i] ≤ 2 ^ 30) ∧
+    m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ LayoutOfImage σ S [(reg m .rdi, 208), (reg m .rcx, 48)] m
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
 buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
@@ -159,12 +200,14 @@ def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : P
 /-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
 take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
-stack; the runtime given nothing (`NoGift`). -/
+stack; the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`, decision 11: its allocations hand out
+no byte of the hole); the direction flag clear. -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows) ∧ HoleKept m m' ∧
+    m'.df = false
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

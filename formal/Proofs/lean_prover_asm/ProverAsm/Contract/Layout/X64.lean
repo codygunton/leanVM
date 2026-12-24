@@ -92,7 +92,10 @@ the caller's result are not `prove_execution`'s locals); the sizes `layout_of`'s
 `log2` of each length at most `32`, each table at most `2^30` rows), which a run gives: the program at most
 `2^32` instructions (`u32` indices), the memory at most `MAX_CELLS = 2^28` cells, each table at most
 `MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
-verifier's window. The pool's parameters only place `FragmentFrame`'s
+verifier's window; what `layout_of` reads of the image (`LayoutOfImage`, apart from the `Layout`'s and the row
+counts' slots), apart from the frame and its callees' return slot (`layoutOfImageRegions`: read-only data is not
+`prove_execution`'s locals). The
+pool's parameters only place `FragmentFrame`'s
 frame and keep the pool apart from the fragment's writes: the fragment does not dispatch. -/
 def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (loc : LayoutOfLoc) (m : MachineData) : Prop :=
@@ -101,25 +104,29 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (poo
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)] ∧
-    (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
+    (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ (∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30) ∧
+    LayoutOfImage σ S [(loc.layout m, 208), (loc.rowsArg m, 48)] m ∧
+    RegionsApart layoutOfImageRegions [(rspOf m - BitVec.ofNat 64 8, loc.frameBytes + 8)]
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
 from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
 of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), its `mu` at most
 `MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
-the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
+the frame's clobbered slots and where `layout_of` may write (`FragRt`); the hole left alone (`HoleKept`); the
+direction flag clear. -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
-    (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack
+    (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack ∧ HoleKept m m' ∧ m'.df = false
 
 /-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
 `layoutOf` at `loc.layout`, its `mu` above `MAX_STACKED_LOG`, and the result
 `Err(ProveError::WitnessOutOfRange { log_committed: mu })`; the live registers hold their values; memory changed
-only in the frame's clobbered slots, the result and where `layout_of` may write. -/
+only in the frame's clobbered slots, the result and where `layout_of` may write; the hole left alone; the direction
+flag clear. -/
 def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
   ∃ σ', FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
@@ -127,7 +134,7 @@ def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
     LayoutAt m'.dmem (loc.layout m) (loc.layoutRs m) ∧ Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (loc.result m) witnessOutOfRangeTag ∧
-    UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu
+    UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu ∧ HoleKept m m' ∧ m'.df = false
 
 /-- **The `layout_of` fragment's contract**, from `start` to `ok` or `err`: under `layout_of`'s contract with `Sl`
 bytes of stack (`LayoutOfSpec`, lane A's `a-layoutof`), its call taking `8` more. -/
