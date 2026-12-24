@@ -217,8 +217,8 @@ def HintsInsertSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
 precondition with `out` (24 bytes); the bytes data memory, off the stack and the runtime's memory.
 After: memory changed in `out` (`RtPost`), the runtime giving nothing; `out` the status
 `ALLOC_FAILED` (word `0` all ones, the `u32` `4` at `8`, the live blocks unchanged), or the `String`
-of `bs`: capacity and length `len`, its bytes `bs` in a new block of `len` bytes (none, the pointer
-`1`, for `len = 0`). -/
+of `bs`: capacity and length `len` (below `2 ^ 63`), its bytes `bs` in a new block of `len` bytes at a
+nonzero address (none, the pointer `1`, for `len = 0`). -/
 def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
     (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
@@ -231,7 +231,7 @@ def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
             σ'.live = σ.live) ∨
           (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
             ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-              (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
+              (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
                 BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
 /-! ## `decode_hint` -/

@@ -97,7 +97,7 @@ unchanged, or `0` and the new block (ghost 21). -/
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧
-    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧
+    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) bs.length ∧
       σ1.live = (g 21, bs.length) :: σ0.live))
 
@@ -105,6 +105,7 @@ def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 
 def Post2P [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧ g 21 ≠ 0 ∧
+    bs.length < 2 ^ 63 ∧
     Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) bs.length ∧
     σ1.live = (g 21, bs.length) :: σ0.live ∧ BytesAt d.dmem (g 21) bs
 
@@ -117,7 +118,7 @@ def Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m m' 
         σ'.live = σ.live) ∨
       (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
         ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-          (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
+          (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
             BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live))))
 
 /-- The function's return, its contract's. -/
@@ -357,11 +358,11 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       have hn : (reg st1.data .rcx).toNat = bs.length := by rw [hrcx, F.len]
       refine ⟨hdf2, hn0, σ1, hrt, ?_⟩
       rw [hg20, hg21]
-      rcases hres with ⟨h1, hl⟩ | ⟨h0, ⟨hz, -⟩ | ⟨-, -, hq, hH, hlv⟩⟩
+      rcases hres with ⟨h1, hl⟩ | ⟨h0, ⟨hz, -⟩ | ⟨-, hlt, hq, hH, hlv⟩⟩
       · exact .inl ⟨h1, hl⟩
       · exact absurd (hn.symm.trans hz) hn0
-      · rw [hn] at hH hlv
-        exact .inr ⟨h0, hq, handed_up F.out.2.1 hk1 hH, hlv⟩
+      · rw [hn] at hH hlv hlt
+        exact .inr ⟨h0, hq, hlt, handed_up F.out.2.1 hk1 hH, hlv⟩
   · -- `len = 0`: the empty `String`.
     have hz : (SBool.not (cZero (.var 3))).eval (entry.envAt k (g0 m0) m0) = false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
@@ -409,7 +410,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
   · -- `finish_grow` succeeded: the call of `memcpy`.
     have hc1 : (!CmpOp.apply .eq .W32 (UnOp.apply (.bytes 0 4) .W64 (g 20)) (BitVec.ofNat 64 1)) =
         true := hc.1
-    obtain ⟨-, hq, hH, hlv⟩ : g 20 = 0#64 ∧ g 21 ≠ 0 ∧
+    obtain ⟨-, hq, hlt, hH, hlv⟩ : g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
         Handed S σ0 σ1 (fun _ ↦ False) m0 st.data (g 21) bs.length ∧
         σ1.live = (g 21, bs.length) :: σ0.live := by
       rcases hcase with ⟨h1, -⟩ | h
@@ -506,7 +507,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
         rw [he'] at he
         exact not_ent (own_or_unm (hH.2.2 j hj).1) he
       · exact he.2 (scratch_out F.out.2.1 hS hrsp h)
-    · exact ⟨hdf2, hn0, σ1, hrt2, hq, handed_kept hH (hkst.trans hkp), hlv,
+    · exact ⟨hdf2, hn0, σ1, hrt2, hq, hlt, handed_kept hH (hkst.trans hkp), hlv,
         fun i hi ↦ (hsoS _ (hqs i hi)).trans (hbyt i hi)⟩
   · -- `finish_grow` failed: `ALLOC_FAILED`.
     have hc1 : (!CmpOp.apply .eq .W32 (UnOp.apply (.bytes 0 4) .W64 (g 20)) (BitVec.ofNat 64 1)) =
@@ -532,7 +533,7 @@ theorem post2_step (hp : Placed code k) (F : Facts rt S σ0 bs m0) (hS80 : 80 �
     Eventually (step1 Host.exe) (Done rt S σ0 bs m0) st := by
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (post2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  obtain ⟨hdf, hn0, σ1, hrt, hq, hH, hlv, hbyt⟩ := hA.p
+  obtain ⟨hdf, hn0, σ1, hrt, hq, hlt, hH, hlv, hbyt⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost2 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨e1, e2, hdf', -, hpost, hso, hk⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
@@ -549,7 +550,7 @@ theorem post2_step (hp : Placed code k) (F : Facts rt S σ0 bs m0) (hS80 : 80 �
     rw [hw8.2]
     show BitVec.ofNat 64 (g 21).toNat = g 21
     simp
-  refine .done _ ⟨e1, e2, hdf', σ1, hpost, hrt.2.2.2, .inr ⟨?_, ?_, .inr ⟨hn0, ?_, ?_, ?_⟩⟩⟩
+  refine .done _ ⟨e1, e2, hdf', σ1, hpost, hrt.2.2.2, .inr ⟨?_, ?_, .inr ⟨hn0, hq1 ▸ hq, hlt, ?_, ?_, ?_⟩⟩⟩
   · show wordOf _ (_ + BitVec.ofNat 64 0) 8 = _
     rw [hw0.2]
     exact hg3
