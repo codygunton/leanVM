@@ -80,6 +80,71 @@ theorem Walk.rows {I : Interp S Er} (row : S → α) {stop : Stop} {s : S} {r : 
     obtain ⟨rs, hrs⟩ := ih
     exact ⟨_, .next hh hr hs hrs⟩
 
+/-- **A walk's result is unique.** -/
+theorem Walk.det {I : Interp S Er} {stop : Stop} {s : S} {r r' : Except Er (Bool × S)}
+    (h : Walk I stop s r) (h' : Walk I stop s r') : r = r' := by
+  induction h generalizing r' with
+  | halt hh => cases h' <;> simp_all
+  | fault hh => cases h' <;> simp_all
+  | stopped hh hr => cases h' <;> simp_all
+  | fail hh hr hs => cases h' <;> simp_all
+  | next hh hr hs _ ih =>
+    cases h' with
+    | halt hh' => rw [hh] at hh'; cases hh'
+    | fault hh' => rw [hh] at hh'; cases hh'
+    | stopped _ hr' => rw [hr] at hr'; cases hr'
+    | fail _ _ hs' => rw [hs] at hs'; cases hs'
+    | next _ _ hs' hw' => rw [hs] at hs'; cases hs'; exact ih hw'
+
+/-- **The rows of a serial piece**: from `s` to `t` the walk of `I` passes through states whose rows,
+by `row`, are `rs`, in order. -/
+inductive ReachRows (I : Interp S Er) (row : S → α) : S → S → List α → Prop
+  | refl (s : S) : ReachRows I row s s []
+  | step {s t u : S} {rs : List α} : I.head s = .ok false → I.step s = .ok t →
+      ReachRows I row t u rs → ReachRows I row s u (row s :: rs)
+
+theorem ReachRows.trans {I : Interp S Er} {row : S → α} {s t u : S} {rs rs' : List α}
+    (h : ReachRows I row s t rs) (h' : ReachRows I row t u rs') : ReachRows I row s u (rs ++ rs') := by
+  induction h with
+  | refl => exact h'
+  | step hh hs _ ih => exact .step hh hs (ih h')
+
+theorem ReachRows.reaches {I : Interp S Er} {row : S → α} {s t : S} {rs : List α}
+    (h : ReachRows I row s t rs) : Reaches I s t := by
+  induction h with
+  | refl s => exact .refl s
+  | step hh hs _ ih => exact .step hh hs ih
+
+theorem Reaches.rows {I : Interp S Er} (row : S → α) {s t : S} (h : Reaches I s t) :
+    ∃ rs, ReachRows I row s t rs := by
+  induction h with
+  | refl s => exact ⟨[], .refl s⟩
+  | step hh hs _ ih => obtain ⟨rs, h⟩ := ih; exact ⟨_, .step hh hs h⟩
+
+/-- A walk that stopped at `t` passes, from `s` to `t`, through the states of its rows. -/
+theorem WalkRows.reach {I : Interp S Er} {row : S → α} {stop : Stop} {s t : S} {rs : List α}
+    (hw : Walk I stop s (.ok (true, t))) (h : WalkRows I row stop s rs) : ReachRows I row s t rs := by
+  generalize hr : (Except.ok (true, t) : Except Er (Bool × S)) = r at hw
+  induction hw generalizing rs with
+  | halt => cases hr
+  | fault => cases hr
+  | fail => cases hr
+  | stopped hh hrc =>
+    cases hr
+    cases h with
+    | done => exact .refl _
+    | next _ hr' _ _ => rw [hrc] at hr'; cases hr'
+  | next hh hrc hs _ ih =>
+    cases h with
+    | done hd =>
+      rcases hd with hd | hd | ⟨e, he⟩
+      · exact absurd hh hd
+      · rw [hrc] at hd; cases hd
+      · rw [hs] at he; cases he
+    | next _ _ hs' hrs =>
+      rw [hs] at hs'; cases hs'
+      exact .step hh hs (ih hrs hr)
+
 end Rows
 
 /-! ## A segment's rows -/
@@ -214,3 +279,80 @@ end EmitSim
 end
 
 end ProverAsm.Model.Execute
+
+namespace ProverAsm.Model.Segments
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Model.Execute (WalkState Plan Run Mem GPowTable LawfulGPowTable ExecError walkStepM
+  walkStep walkStepM_steps maxSteps maxIndex Simulates walkStepE passEmit walkStep_eq_M
+  walkStepE_of_M walkStepE_sim)
+
+@[expose] public section
+
+variable {T : Type} [GPowTable T] [SharedGPowTable T]
+
+/-- The emit of a serial pass from the walk's state. -/
+def memEmit (plan : Plan) (prog : LeanIsaProgram) (u : WalkState T) : Trace.Emit :=
+  passEmit plan prog u.2.2 u.1 u.2.1
+
+/-- **A segment's rows are the serial walk's**: under a relation the serial memory simulates the
+segment's machine by, the serial walk to the segment's stop (`segWalk_sim`) passes through states
+whose emits are the segment's rows' emits, in order. -/
+theorem segRows_sim [LawfulGPowTable T] {ctx : SegCtx T} {R : Mem T → SegMem T → Prop}
+    (hS : Simulates (SegEsc ctx) R) {plan : Plan} {prog : LeanIsaProgram}
+    (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
+    {x y : WalkState T × SegOut} {d : Nat} {bc : Nat → Nat} {pre : Array KeccakState}
+    (hw : Walk (segInterp (T := T) plan) stop x (.ok (true, y)))
+    (hy : ¬ SegEsc ctx (toSegMem y)) (hlim : d + y.2.1.steps ≤ maxSteps)
+    {rs : List Execute.PassRow} (hrs : SegRows plan prog stop x rs) :
+    ∀ {u : WalkState T}, R u.1 (toSegMem x) → u.2.1 = x.2.1.shift d bc →
+      u.2.2 = pre ++ x.2.2.2 →
+      WalkRows (execInterp plan) (memEmit plan prog) stop u (rs.map (·.emit)) := by
+  generalize hr : (Except.ok (true, y) : Except ExecError (Bool × (WalkState T × SegOut))) = r
+    at hw
+  induction hw generalizing rs with
+  | halt => cases hr
+  | fault => cases hr
+  | fail => cases hr
+  | @stopped x hh hrc =>
+    cases hr
+    intro u _ hrun _
+    cases hrs with
+    | done => exact .done (.inr (.inl (by rw [reached_shift plan stop _ u hrun]; exact hrc)))
+    | next _ hr' _ _ => rw [hrc] at hr'; cases hr'
+  | @next x z res hh hrc hst hwz ih =>
+    subst hr
+    intro u hu hrun hks
+    cases hrs with
+    | done hd =>
+      rcases hd with hd | hd | ⟨e, he⟩
+      · exact absurd hh hd
+      · rw [hrc] at hd; cases hd
+      · rw [hst] at he; cases he
+    | @next _ z' rs' _ _ hst' hrs' =>
+      rw [hst] at hst'; cases hst'
+      obtain ⟨y', hw', hz, hz1⟩ := segStep_eq hst
+      have hsteps := segWalk_steps hwz
+      have hlt : d + x.2.1.steps < maxSteps := by
+        have := (walkStepM_steps hw').1; omega
+      have hE := walkStepE_of_M (prog := prog) hw'
+      rcases walkStepE_sim hS (pre := pre) (d := d) (bc := bc) hsz hu hE hlt with he | ⟨u1, hu1, hr1⟩
+      · exact absurd (segWalk_esc hS.esc hwz (hz ▸ he)) hy
+      have hstep : walkStep plan u.2.2 u.1 u.2.1 = .ok (u1, z.2.1.shift d bc, pre ++ z.2.2.2) := by
+        rw [← walkStep_eq_M, hrun, hks, ← Execute.walkStepE_fst plan prog, hu1]; rfl
+      have hemit : memEmit plan prog u = (segPassRow plan prog x).emit := by
+        show passEmit plan prog u.2.2 u.1 u.2.1 = passEmit plan prog x.2.2.2 (toSegMem x) x.2.1
+        unfold passEmit
+        rw [hrun, hks, hu1, hE]
+      rw [List.map_cons, ← hemit]
+      refine .next ?_ ?_ ?_ (ih hrs' rfl (u := (u1, z.2.1.shift d bc, pre ++ z.2.2.2))
+        (hz ▸ hr1) rfl rfl)
+      · show Execute.walkHead plan u.2.1 = _
+        rw [hrun, walkHead_shift]; exact hh
+      · rw [reached_shift plan stop _ u hrun]; exact hrc
+      · show walkStep plan u.2.2 u.1 u.2.1 = _
+        exact hstep
+
+end
+
+end ProverAsm.Model.Segments

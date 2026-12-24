@@ -202,6 +202,18 @@ theorem walkStepE_fst (plan : Plan) (prog : LeanIsaProgram) (ks : Array KeccakSt
   · rw [← stepAtE_fst plan prog, MachineM.map_apply]
     rcases stepAtE plan prog ks r m with _ | ⟨⟨⟨_, _⟩, _⟩, _⟩ <;> rfl
 
+/-- A pass that succeeds pushes its emit. -/
+theorem walkStepE_of_M {plan : Plan} {prog : LeanIsaProgram}
+    {ks : Array KeccakState} {m : M} {r : Run} {y : M × Run × Array KeccakState}
+    (h : walkStepM plan ks m r = .ok y) :
+    walkStepE plan prog ks m r = .ok (y, passEmit plan prog ks m r) := by
+  have hf := walkStepE_fst plan prog ks m r
+  rw [h] at hf
+  unfold passEmit
+  rcases hE : walkStepE plan prog ks m r with err | ⟨y', e⟩
+  · rw [hE] at hf; cases hf
+  · rw [hE] at hf; cases hf; rfl
+
 end Generic
 
 end
