@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Shim.Spec
 
 **`powers_spec`**: rustc's `field::powers`, placed anywhere in the program, with `malloc` meeting
 the runtime's contract, meets its contract (`PowersPre`, `PowersPost`) or stops on an allocation
-failure (`Shim.SpecOrAlloc`): `capacity_overflow` is dead below `PowersPre.nLt` (`edgeE`), and the
+failure (`SpecOrAlloc`): `capacity_overflow` is dead below `PowersPre.nLt` (`edgeE`), and the
 only other stop is `handle_error` after a null `malloc` (`edgeM`).
 -/
 
@@ -640,7 +640,7 @@ theorem at_entry (hpre : PowersPre rt S σ x m0) :
 /-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
 the runtime's. -/
 theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
-    Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
+    ProverAsm.Statement.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := by
   intro m0 hpre
   rw [hp.label FieldPowers.entry_at, show FieldPowers.entryOffset = 0 from rfl, Nat.add_zero]

@@ -15,7 +15,7 @@ the inlined `F192` product, and writes `(capacity, pointer, length) = (n, buf, n
 `n = 0` the buffer is the dangling pointer `8` and nothing is allocated. Its internal panic,
 `capacity_overflow` for `24 n` past `isize::MAX` (`n ≥ 384307168202282326`), is dead below
 `PowersPre`'s `n < 2^58`; its one other stop, `handle_error` when `malloc` fails, is an allocation
-failure, so the contract is a `Shim.SpecOrAlloc` (`powers_spec`).
+failure, so the contract is a `SpecOrAlloc` (`powers_spec`).
 
 It reads two constants RIP-relative: `.LCPI764_2`, the word `1` (the product's start `F192::ONE`),
 and `.LCPI764_1`, `G_SPILL`'s 16 bytes (the reduction's lookup, by `vmovdqa`: 16-aligned).
