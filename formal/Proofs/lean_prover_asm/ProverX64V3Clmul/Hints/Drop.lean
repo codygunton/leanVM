@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.Execute.HintsGPowGPow
@@ -98,7 +99,8 @@ structure DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : N
 blocks without them. -/
 def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : Nat → Buf)
     (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt (S + 16) σ σ' (Gdone v 5) m m' ∧ σ'.live = liveAfter v 5 σ.live ∧ m'.df = false
+  ∃ σ', RtPost rt (S + 16) σ σ' (Gdone v 5) m m' ∧ σ'.live = liveAfter v 5 σ.live ∧ m'.df = false ∧
+    HoleKept m m'
 
 /-- The regions: the 16 bytes below the entry's RSP and the return address, the vectors, `free`'s
 GOT slot. -/
@@ -138,7 +140,7 @@ structure Pushed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp 
 
 /-- **At a test**: RSP 8 below the entry's, RBX the `GPow`, the direction flag clear, the other
 callee-saved registers the entry's, and the run's effect since the push `mp` a `Frame` that gives
-back `G`, the live blocks `live`. -/
+back `G`, the live blocks `live`, the hole left alone. -/
 structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : MachineData)
     (G : BitVec 64 → Prop) (live : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   rsp : rspOf st.data = rspOf m0 - 8#64
@@ -146,6 +148,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : 
   df : st.data.df = false
   regs : ∀ r, calleeSaved r = true → r ≠ .rbx → st.data.regs.get64 r = m0.regs.get64 r
   frame : ∃ σ', Frame rt σ0 σ' (scratch mp (S + 8)) G mp st.data ∧ σ'.live = live
+  hole : HoleKept mp st.data
 
 end
 
@@ -459,7 +462,7 @@ theorem Mid.weaken (M : Mid rt S σ0 m0 mp G live st) {G' : BitVec 64 → Prop}
     {live' : List (BitVec 64 × Nat)} (hG : ∀ a, G a → G' a) (hl : live' = live) :
     Mid rt S σ0 m0 mp G' live' st := by
   obtain ⟨σ', hf, hl'⟩ := M.frame
-  exact ⟨M.rsp, M.rbx, M.df, M.regs, σ', hf.mono (fun _ h ↦ h) hG, hl'.trans hl.symm⟩
+  exact ⟨M.rsp, M.rbx, M.df, M.regs, ⟨σ', hf.mono (fun _ h ↦ h) hG, hl'.trans hl.symm⟩, M.hole⟩
 
 end
 
@@ -496,7 +499,7 @@ theorem test_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (hdk : DfKep
     simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64, M.load C P hG 0 ho hw]
     rfl
   simp only [PcOk, hcap] at hpc'
-  refine ⟨?_, ⟨?_, ?_, ?_, fun r hr hne ↦ ?_, ?_⟩⟩
+  refine ⟨?_, ⟨?_, ?_, ?_, fun r hr hne ↦ ?_, ?_, ?_⟩⟩
   · by_cases hc : v.cap = 0
     · simp only [hc, beq_self_eq_true, ↓reduceIte] at hpc'
       exact .inl ⟨hc, hpc'⟩
@@ -512,6 +515,7 @@ theorem test_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (hdk : DfKep
   · rw [hsv.1 r hr]; exact M.regs r hr hne
   · obtain ⟨σ', hf, hl⟩ := M.frame
     exact ⟨σ', hf.congr hd, hl⟩
+  · exact fun p hp hn ↦ by rw [hd]; exact M.hole p hp hn
 
 /-- **A call of `free` on a vector's buffer**: from a test's fall-through, `free` takes the buffer
 back and returns past the call, `Mid` with the buffer given back and no longer live. -/
@@ -576,9 +580,17 @@ theorem call_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (hdk : DfKep
       rw [inRange_num (KeccakGkr.toNat_sub_of_le (by omega)) (by omega)] at hq
       rw [scratchRet_iff h1 h2]
       omega
+  have hh2 : HoleKept st.data st2.data :=
+    holeKept_of_writes hpre1 hso fun q hq ↦ by
+      have h1 := hpre1.1.1
+      have h2 := hpre1.1.2.1
+      rw [inRange_num (KeccakGkr.toNat_sub_of_le (by omega)) (by omega)] at hq
+      rw [scratchRet_iff h1 h2]
+      omega
   have hdf2' : st2.data.df = false := hdf2.trans M.df
   refine free_call (n := v.n) hfree hpc2.1 hpre2 hdf2' (by rw [hrdi2, hlive]; exact hl)
-    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
+    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hh3 ↦
+      .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_, (M.hole.trans hh2).trans hh3⟩
   · rw [hpc3, hpc2.2]
   · rw [hrsp3, hrsp2, M.rsp]
     bv_omega
@@ -635,6 +647,12 @@ theorem Mid.frame0 {G : BitVec 64 → Prop} {live : List (BitVec 64 × Nat)} {st
   refine ⟨σ', ((Frame.of_writes C.pre P.kept P.same fun _ h ↦ slot_scratchRet C.T C.top h).trans
     hf).mono (fun _ h ↦ w_mid C P h) (fun _ h ↦ h.elim False.elim id), hl⟩
 
+/-- The hole from the entry to a test. -/
+theorem Mid.hole0 {G : BitVec 64 → Prop} {live : List (BitVec 64 × Nat)} {st : MachineState}
+    (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (M : Mid rt S σ0 m0 mp G live st) :
+    HoleKept m0 st.data :=
+  (holeKept_of_writes C.pre P.same fun _ h ↦ slot_scratchRet C.T C.top h).trans M.hole
+
 /-- RBX restored from its slot by a block that reads it at offset 8 of region 0. -/
 theorem rbx_restored {G : BitVec 64 → Prop} {live : List (BitVec 64 × Nat)} {st : MachineState}
     (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (M : Mid rt S σ0 m0 mp G live st)
@@ -666,17 +684,19 @@ theorem tail_free (C : Ctx rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 64 �
     {st5 : MachineState} (hpc : st5.pc = Kraken.label! "free") (ersp : rspOf st5.data = rspOf m0)
     (hsv : ∀ r, calleeSaved r = true → st5.data.regs.get64 r = m0.regs.get64 r)
     (hdf : st5.data.df = false) (hf : Frame rt σ0 σ' (scratch m0 (S + 16)) G m0 st5.data)
+    (hhk : HoleKept m0 st5.data)
     (hG : ∀ a, G a → ¬ scratchRet m0 (S + 16) a) (hret : retOf st5.data = retOf m0) {n : Nat}
     (hl : (reg st5.data .rdi, n) ∈ σ'.live) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ'', RtPost rt (S + 16) σ0 σ'' (fun a ↦ G a ∨ InRange (reg st5.data .rdi) n a) m0 st.data ∧
-        σ''.live = σ'.live.erase (reg st5.data .rdi, n) ∧ st.data.df = false) st5 := by
+        σ''.live = σ'.live.erase (reg st5.data .rdi, n) ∧ st.data.df = false ∧
+        HoleKept m0 st.data) st5 := by
   have hT := C.T
   have hpre : RtPre rt S σ' st5.data := RtPre.of_frame C.pre hf ersp (by omega) hG
   refine free_call hfree hpc hpre hdf hl
-    fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
+    fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 hhk6 ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
       RtPost.of_frame (fun r hr ↦ (hsv6.1 r hr).trans (hsv r hr))
-        ((hf.trans hf6).mono (fun q hq ↦ ?_) fun _ h ↦ h) fun _ h ↦ h, hl6, hdf6⟩
+        ((hf.trans hf6).mono (fun q hq ↦ ?_) fun _ h ↦ h) fun _ h ↦ h, hl6, hdf6, hhk.trans hhk6⟩
   rcases hq with hq | hq
   · exact hq
   · rw [scratch_iff (by rw [ersp]; omega), ersp] at hq
@@ -717,7 +737,7 @@ theorem pushed_of {G : BitVec 64 → Prop} (C : Ctx rt S σ0 m0) (hwf : (midEnv 
     ⟨ersp, hkept, hso, hslot, RtPre.of_push (j := 8) (S := S + 8) (σ := σ0)
       (show RtPre rt (S + 8 + 8) σ0 m0 by rw [show S + 8 + 8 = S + 16 by omega]; exact C.pre) ersp
       hkept hso⟩
-  refine ⟨P, ersp, ?_, hdf1, fun r hr hne ↦ ?_, σ0, Frame.refl P.pre, rfl⟩
+  refine ⟨P, ersp, ?_, hdf1, fun r hr hne ↦ ?_, ⟨σ0, Frame.refl P.pre, rfl⟩, HoleKept.refl _⟩
   · show st1.data.regs.get64 .rbx = _
     rw [hm1.regs .rbx _ hrbx]
     exact BitVec.add_zero _
@@ -898,10 +918,11 @@ theorem drop_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (�
     · rw [hm9.regs r _ (hkr9 r (calleeSaved_other hr hrb))]
       exact M6.regs r hr hrb
   refine Eventually.mono (tail_free C hfree hpc9 ersp hsv9 (hdf9.trans M6.df) (hf.congr hd9)
+    (fun p hp hn ↦ by rw [hd9]; exact M6.hole0 C P p hp hn)
     (fun p h ↦ (hG 4 (by decide) p h).1)
     (retOf_congr ersp fun j hj ↦ by rw [hd9]; exact M6.ret C P (hG 4 (by decide)) hj)
     (n := (v 4).n) (by rw [erdi, hl]; exact hmem 4 (by decide)))
-    fun st' ⟨h1, h2, σ'', hpost, hl', hdf'⟩ ↦ ⟨h1, h2, σ'', ?_, ?_, hdf'⟩
+    fun st' ⟨h1, h2, σ'', hpost, hl', hdf', hhk'⟩ ↦ ⟨h1, h2, σ'', ?_, ?_, hdf', hhk'⟩
   · rw [erdi] at hpost
     exact RtPost.mono_gift hpost fun _ h ↦ gdone_succ h
   · rw [hl', erdi, hl, ← liveAfter_succ]
@@ -1063,9 +1084,9 @@ theorem gpow_drop_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed co
       rcases Nat.lt_or_gt_of_ne hij with hl | hl
       · exact hb i j (by omega) (by omega) hl
       · exact (hb j i (by omega) (by omega) hl).symm
-  refine (drop_spec hp hdk hfree σ (bufsOf h t) m D).mono fun st ⟨h1, h2, σ', hpost, hl', hdf'⟩ ↦
+  refine (drop_spec hp hdk hfree σ (bufsOf h t) m D).mono fun st ⟨h1, h2, σ', hpost, hl', hdf', hhk⟩ ↦
     ⟨h1, h2, hdf', σ', RtPost.mono_gift hpost fun a ⟨j, hj, hin⟩ ↦ ⟨(bufsOf h t j).blk, ?_, hin⟩,
-      fun b ↦ ?_⟩
+      ⟨fun b ↦ ?_, hhk⟩⟩
   · rw [← done_bufsOf]
     exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
   · have hpos : ∀ j < 5, 0 < (bufsOf h t j).n := fun j hj ↦ by

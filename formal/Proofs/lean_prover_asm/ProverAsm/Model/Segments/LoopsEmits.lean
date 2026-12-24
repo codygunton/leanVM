@@ -25,42 +25,48 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 
 variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 
-/-- `derefFrom` on a good table: the discrete logarithms. -/
-theorem derefFrom_logs {m : Mem T} (hi : LawfulGPowTable.Inv m.g) (p : E) (o2 : Nat) :
-    derefFrom m p o2 = match asBase p with
-      | none => 0
-      | some p => match dlogBelow p maxCells with
-        | some b => if b + o2 < maxCells then b + o2 else (dlogBelow (p * g ^ o2) maxCells).getD 0
-        | none => (dlogBelow (p * g ^ o2) maxCells).getD 0 := by
+/-- **`derefFrom` reads the table only through its discrete logarithms**: on two good tables it
+names the same cell. The searches below `MAX_CELLS` stay opaque (`D`, `N`): nothing may evaluate
+one, the kernel included. -/
+theorem derefFrom_congr {m m' : Mem T} (hi : LawfulGPowTable.Inv m.g)
+    (hi' : LawfulGPowTable.Inv m'.g) (p : E) (o2 : Nat) : derefFrom m p o2 = derefFrom m' p o2 := by
   cases hb : asBase p with
   | none => simp only [derefFrom, hb]
   | some p =>
     simp only [derefFrom, hb]
-    have h1 := LawfulGPowTable.logBelow_fst (x := p) hi maxCells_le_maxIndex
-    have hi1 := LawfulGPowTable.inv_logBelow (x := p) hi maxCells_le_maxIndex
-    -- The logarithms stay opaque: nothing may evaluate a search below `MAX_CELLS`.
-    generalize dlogBelow p maxCells = d1 at h1 ⊢
-    generalize hd2 : dlogBelow (p * g ^ o2) maxCells = d2
+    have hN : maxCells ≤ maxIndex := maxCells_le_maxIndex
+    have h1 := LawfulGPowTable.logBelow_fst (x := p) hi hN
+    have h1' := LawfulGPowTable.logBelow_fst (x := p) hi' hN
+    have hi1 := LawfulGPowTable.inv_logBelow (x := p) hi hN
+    have hi1' := LawfulGPowTable.inv_logBelow (x := p) hi' hN
     unfold Mem.gLogBelow
-    generalize GPowTable.logBelow m.g p maxCells = q at h1 hi1
+    generalize GPowTable.logBelow m.g p maxCells = q at h1 hi1 ⊢
+    generalize GPowTable.logBelow m'.g p maxCells = q' at h1' hi1' ⊢
     obtain ⟨k, t⟩ := q
-    dsimp only at h1 hi1 ⊢
-    have h2 := LawfulGPowTable.logBelow_fst (x := p * g ^ o2) hi1 maxCells_le_maxIndex
-    rw [hd2] at h2
-    rw [h1]
-    rcases d1 with _ | b <;> dsimp only
-    · rw [h2]
-    · split
+    obtain ⟨k', t'⟩ := q'
+    dsimp only at h1 h1' hi1 hi1'
+    have hk : k = k' := h1.trans h1'.symm
+    subst hk
+    have h2 := LawfulGPowTable.logBelow_fst (x := p * g ^ o2) hi1 hN
+    have h2' := LawfulGPowTable.logBelow_fst (x := p * g ^ o2) hi1' hN
+    have hr : (GPowTable.logBelow t (p * g ^ o2) maxCells).1 =
+        (GPowTable.logBelow t' (p * g ^ o2) maxCells).1 := by
+      generalize (dlogBelow : K → Nat → Option Nat) = D at h2 h2'
+      exact h2.trans h2'.symm
+    rcases k with _ | b
+    · exact congrArg (Option.getD · 0) hr
+    · dsimp only
+      split
       · rfl
-      · rw [h2]
+      · exact congrArg (Option.getD · 0) hr
 
 /-- **`DEREF`'s second cell reads the memory only through its words**, on good tables. -/
 theorem derefTarget_congr {m m' : Mem T} (hw : ∀ c, (m.cells c).word = (m'.cells c).word)
     (hi : LawfulGPowTable.Inv m.g) (hi' : LawfulGPowTable.Inv m'.g) (a o : Nat) :
     derefTarget m a o = derefTarget m' a o := by
   show derefFrom (m.read a).2.2 (m.read a).1 o = derefFrom (m'.read a).2.2 (m'.read a).1 o
-  rw [derefFrom_logs (by rw [read_g]; exact hi), derefFrom_logs (by rw [read_g]; exact hi'), read_fst,
-    read_fst, hw]
+  rw [read_fst, read_fst, hw]
+  exact derefFrom_congr (by rw [read_g]; exact hi) (by rw [read_g]; exact hi') _ _
 
 omit [LawfulGPowTable T] in
 /-- **An emit reads the memory only through its words and `DEREF`'s second cells.** -/

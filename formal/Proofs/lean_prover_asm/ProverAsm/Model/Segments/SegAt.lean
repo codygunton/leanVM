@@ -58,6 +58,32 @@ theorem RunSegsAt.snoc {M : SegMachine S E A G} {p : Prediction A} {bs : List Na
   | there hw0 ho0 _ ih =>
     exact .there hw0 ho0 (ih (by simpa [Nat.add_assoc, Nat.add_comm 1] using hw))
 
+/-- **The segments' runs are unique.** -/
+theorem RunSegs.det {M : SegMachine S E A G} {p : Prediction A} {bs : List Nat} {c : Nat} {s : S}
+    {x x' : Option (S × List G)} (h : RunSegs M p bs c s x) (h' : RunSegs M p bs c s x') :
+    x = x' := by
+  induction h generalizing x' with
+  | done hle =>
+    cases h' with
+    | done => rfl
+    | failed hlt => omega
+    | ran hlt => omega
+  | failed hlt hw ho =>
+    cases h' with
+    | done hle => omega
+    | failed => rfl
+    | ran _ hw' ho' =>
+      rw [Walk.det hw hw', ho'] at ho; cases ho
+  | ran hlt hw ho _ ih =>
+    cases h' with
+    | done hle => omega
+    | failed _ hw' ho' =>
+      rw [Walk.det hw hw', ho'] at ho; cases ho
+    | ran _ hw' ho' hr' =>
+      rw [Walk.det hw hw', ho'] at ho
+      cases ho
+      rw [ih hr']
+
 end Generic
 
 variable {T : Type} [GPowTable T] [SharedGPowTable T]
