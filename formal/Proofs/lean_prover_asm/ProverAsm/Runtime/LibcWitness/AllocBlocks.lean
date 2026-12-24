@@ -66,6 +66,7 @@ sym_block e_pm4 := exec pm4 (init [])
 sym_block e_pm5 := exec pm5 sRet
 sym_block e_fr := exec fr sRet
 sym_block e_cxa := exec cxa sRet
+sym_block e_hrk := exec hrk sRet
 
 end
 

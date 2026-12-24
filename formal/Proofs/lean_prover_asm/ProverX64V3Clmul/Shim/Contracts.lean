@@ -19,8 +19,8 @@ contracts the walk (`Shim/Main.lean`) takes of them:
   (`RtPostW`).
 * `CpuProveSpec`: `cpu::prove(res, &program, witness, len, &public, rate)` on a `Program` at RSI
   (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
-  slot, every live block that is not empty still live (`KeepsLivePos`), or stops on an allocation
-  failure.
+  slot, every live block that is not empty still live (`KeepsLivePos`), the hole left alone
+  (`HoleKept`), or stops on an allocation failure.
 * `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
   hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
@@ -131,13 +131,15 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live
 
-/-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block that is not
-empty still live, memory changed in the slot, `CpuProvePost`. -/
+/-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, the hole left alone
+(`HoleKept`), every live block that is not empty still live, memory changed in the slot,
+`CpuProvePost`. -/
 def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
-  ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
+  ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
+    KeepsLivePos σ σ' ∧
     CpuProvePost C x program ρ res σ m σ' m'.dmem
 
 /-- **`cpu::prove`'s contract** on the input `x`. -/

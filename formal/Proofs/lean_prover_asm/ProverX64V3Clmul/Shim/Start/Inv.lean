@@ -142,9 +142,9 @@ address below. -/
 abbrev hintsDropS (S : Nat) : Nat := S - (Drop.Hints.hF.P + 8)
 
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
-memory `SM`. -/
-structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop) :
-    Prop where
+memory `SM`, the thread's block of thread-local storage `tb`. -/
+structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
+    (tb : BitVec 64) : Prop where
   /-- The pin's `finish_grow`, for the names' `Vec<&str>` (`vec_with` inlined). -/
   finishGrow : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
   /-- `vec_with::<Op>`, also the witness's (an identical copy). -/
@@ -155,7 +155,7 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   decodeOpAt : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
     Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd
   fromUtf8 : FromUtf8Spec S
-  randomState : RandomStateSpec rt S SM
+  randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
   decodeHint : DecodeHintSpec rt S
