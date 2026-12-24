@@ -64,7 +64,7 @@ public section
 /-! ## The leaves at the next cut -/
 
 /-- `main_frame`, from the entry on. -/
-def σMf : List (Nat × Sym) := [(30, .load 2 120 4)]
+@[expose] def σMf : List (Nat × Sym) := [(30, .load 2 120 4)]
 
 theorem ok_ent :
     edgeOk2 [(29, .lit 6)] entry errNew 10 wEnt.S0 lim0 = true ∧
@@ -115,6 +115,13 @@ theorem ok_errRet : edgeOk2 [] errRet ret 10 wErrRet.S0 limR = true ∧
 
 theorem ok_ret : exitOk frameSize ret.toCut wRet.S0 (.var 16) lim0 = true := by
   decide +kernel
+
+/-! ## The calls' arguments -/
+
+theorem bcmp_rsp : wHeadJ.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem bcmp_rdi : wHeadJ.S2.reg .rdi = some (.load 11 8 8) := by decide +kernel
+theorem bcmp_rsi : wHeadJ.S2.reg .rsi = some (.load 10 8 8) := by decide +kernel
+theorem bcmp_rdx : wHeadJ.S2.reg .rdx = some (.var 28) := by decide +kernel
 
 end
 

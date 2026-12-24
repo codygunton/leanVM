@@ -205,51 +205,49 @@ theorem frame_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
   obtain ⟨rfl, rfl⟩ := h0
   exact ⟨Nat.le_add_right _ _, fun i hi => he.ok.safe_frame hrt.own hi⟩
 
-/-- **A window of a witness entry**, the new region `10` of a cut: data memory, not wrapping, read-only
-and apart from the frame, the result and the `Vec` (the cut's writable regions), none of its bytes
-outer memory. -/
-theorem fresh_win (he : Entry c) {B : Cut2} {w : Nat} (hrs : B.rs = baseRs ++ [(w, 48)])
-    (hro : ∀ j ∈ 10 :: baseRo, j ∈ B.ro) (hborn : B.born = []) {g' : Nat → BitVec 64}
-    (h17 : g' 17 = c.fr.base) (hrdi : g' Reg64.rdi.idx = c.res) (hr9 : g' Reg64.r9.idx = c.vec)
-    {i : Nat} (hi : i < c.n) (hw : g' w = c.entryAt i) {d : MachineData}
-    (hk : Kept c.m0.dmem d.dmem) : Fresh2 c.m0 d c.fr.Out B g' 10 := by
+/-- **Windows of witness entries**, a cut's new regions from `p` (at least `10`) on: data memory,
+not wrapping, read-only and apart from the frame, the result and the `Vec` (the cut's writable
+regions), none of their bytes outer memory. -/
+theorem fresh_win (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    (hro : ∀ j, j ∈ baseRo ∨ (10 ≤ j ∧ j < B.rs.length) → j ∈ B.ro) (hborn : B.born = []) {g' : Nat → BitVec 64}
+    {p : Nat} (hp : 10 ≤ p) (h17 : g' 17 = c.fr.base) (hrdi : g' Reg64.rdi.idx = c.res)
+    (hr9 : g' Reg64.r9.idx = c.vec)
+    (hw : ∀ r, p ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) → ∃ i < c.n, b = c.entryAt i ∧ n = 48)
+    {d : MachineData} (hk : Kept c.m0.dmem d.dmem) : Fresh2 c.m0 d c.fr.Out B g' p := by
+  have hlen : ∀ r b n, (B.regions g')[r]? = some (b, n) → r < B.rs.length := fun r b n h => by
+    rw [Cut.regions_get] at h
+    by_contra hc
+    rw [List.getElem?_eq_none (by omega)] at h
+    cases h
+  intro r hr b n hb
+  have hrl := hlen r b n hb
+  obtain ⟨i, hi, rfl, rfl⟩ := hw r hr b n hb
   obtain ⟨harea, hres, hvec⟩ := he.wit i hi
   have hcl := he.ok.clean_of_area harea
-  intro r hr b n hb
-  rw [Cut.regions_get, hrs] at hb
-  have hr10 : r = 10 := by
-    rcases Nat.lt_or_ge r 11 with h | h
-    · omega
-    · rw [List.getElem?_eq_none (by simp [baseRs]; omega)] at hb; cases hb
-  subst hr10
-  simp only [baseRs, List.cons_append, List.nil_append, List.getElem?_cons_succ,
-    List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
-  rw [hw]
   refine ⟨mapped_kept hk hcl.2.1, hcl.1, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ => hcl.2.2,
     fun h => by simp [hborn] at h⟩
-  have h10 : (10 : Nat) ∈ B.ro := hro 10 (by simp)
-  have hr2 : r2 ∉ B.ro := hro2.resolve_left (fun h => h h10)
-  rw [Cut.regions_get, hrs] at hb2
+  have hrro : r ∈ B.ro := hro r (.inr ⟨by omega, hrl⟩)
+  have hr2 : r2 ∉ B.ro := hro2.resolve_left (fun h => h hrro)
   have hlt : r2 < 10 := by
-    rcases Nat.lt_or_ge r2 11 with h | h
-    · omega
-    · rw [List.getElem?_eq_none (by simp [baseRs]; omega)] at hb2; cases hb2
-  have nro : ∀ j ∈ baseRo, r2 ≠ j := fun j hj h => hr2 (h ▸ hro j (by simp [hj]))
+    rcases Nat.lt_or_ge r2 10 with h | h
+    · exact h
+    · exact absurd (hro r2 (.inr ⟨h, hlen r2 b2 n2 hb2⟩)) hr2
+  rw [Cut.regions_get, hrs, List.getElem?_append_left (by simp [baseRs]; omega)] at hb2
+  have nro : ∀ j ∈ baseRo, r2 ≠ j := fun j hj h => hr2 (h ▸ hro j (.inl hj))
   match r2, hlt, hb2 with
   | 0, _, hb2 =>
-    simp only [baseRs, List.cons_append, List.getElem?_cons_zero, Option.map_some,
-      Option.some.injEq, Prod.mk.injEq] at hb2
+    simp only [baseRs, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+      Prod.mk.injEq] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
     rw [h17]; exact Apart.symm' (he.ok.area_frame harea)
   | 1, _, hb2 =>
-    simp only [baseRs, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2
+    simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      Option.some.injEq, Prod.mk.injEq] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
     rw [hrdi]; exact hres
   | 4, _, hb2 =>
-    simp only [baseRs, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2
+    simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      Option.some.injEq, Prod.mk.injEq] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
     rw [hr9]; exact hvec
   | 2, _, _ => exact absurd rfl (nro 2 (by decide))
@@ -259,6 +257,60 @@ theorem fresh_win (he : Entry c) {B : Cut2} {w : Nat} (hrs : B.rs = baseRs ++ [(
   | 7, _, _ => exact absurd rfl (nro 7 (by decide))
   | 8, _, _ => exact absurd rfl (nro 8 (by decide))
   | 9, _, _ => exact absurd rfl (nro 9 (by decide))
+
+/-- A cut's region `0`, the frame, in its environment. -/
+theorem env_region0 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    (g : Nat → BitVec 64) (d : MachineData) :
+    (B.envAt k g d).regions[0]? = some (g 17, frameSize + 8) := by
+  show (B.regions g)[0]? = _
+  rw [Cut.regions_get, hrs]
+  rfl
+
+/-- **The frame's writes are covered** at an edge between two cuts whose dirty range is the
+frame, the frame's base ghost kept. -/
+theorem frame_cov {A B : Cut2} {mA mB : List (Nat × Nat)} (hrsA : A.rs = baseRs ++ mA)
+    (hrsB : B.rs = baseRs ++ mB) (hdA : A.dirty = lim0) (hdB : B.dirty = lim0)
+    {g g' : Nat → BitVec 64} (h17 : g' 17 = g 17) {d d' : MachineData} (a : BitVec 64)
+    (h : InLim (A.envAt k g d) (A.dirty ++ lim0) a ∨ heap c g a) :
+    InLim (B.envAt k g' d') B.dirty a ∨ heap c g' a := by
+  rcases h with h | h
+  · left
+    rw [hdB]
+    have hl : InLim (A.envAt k g d) lim0 a := by
+      rw [hdA, inLim_append, or_self] at h; exact h
+    obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hl
+    rw [lim0, List.mem_singleton] at hq
+    subst hq
+    rw [env_region0 hrsA, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨_, List.mem_singleton_self _, _, _, env_region0 hrsB g' d', by rw [h17]; exact h1,
+      by rw [h17]; exact h2⟩
+  · exact .inr h
+
+/-- **An area's bytes are as at the entry** at a cut whose dirty range is the frame. -/
+theorem area_same (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    (hd : B.dirty = lim0) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize c.fr.Out (heap c) B P g st) {a : BitVec 64}
+    {n : Nat} (ha : c.fr.Area a n) {i : Nat} (hi : i < n) :
+    st.data.dmem.get? (a + BitVec.ofNat 64 i) = c.m0.dmem.get? (a + BitVec.ofNat 64 i) := by
+  have hcl := he.ok.clean_of_area ha
+  refine hA.frame _ fun h => ?_
+  rcases h with h | h | h | h
+  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+    rw [hd, lim0, List.mem_singleton] at hq
+    subst hq
+    rw [region0 hrs hA, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hap := he.ok.area_frame ha
+    have hfn : NoWrap c.fr.base (frameSize + 8) := he.ok.frame_clean.1
+    exact Apart.not_inRange (Apart.symm' hap) hcl.1 hfn hi
+      (by rw [inRange_iff hfn]; dsimp only at h1 h2; omega)
+  · exact Fr.heapish_not_clean h hcl hi rfl
+  · exact hcl.2.2 i hi h
+  · have := hcl.2.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    exact absurd this (by decide)
 
 end
 

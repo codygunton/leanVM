@@ -10,9 +10,9 @@ The heap part of every cut is `heap c`: the bytes an allocator may hand out (`Fr
 cut's facts, with `i` the stream tested (ghost 23) and `j` the earlier one (ghost 26, `48 j`):
 
 - `Pe` at the entry: the entry's state;
-- `PI` at `headI`: `main_frame` below `MAX_CELLS`, `1 ≤ i < n`, R15 `48 i`, no name below `i`
+- `PI` at `headI`: `main_frame` below `MAX_CELLS`, `1 ≤ i < n`, R15 `48 i`, entry `i`'s base, no name below `i`
   given twice; the runtime as at the entry;
-- `PJ` at `headJ`: and `j < i`, `i`'s name's length (ghost 28), no name below `j` equal to `i`'s;
+- `PJ` at `headJ`: and `j < i`, entry `j`'s base, `i`'s name's length (ghost 28), no name below `j` equal to `i`'s;
 - `PC` at `cmp`: and `j`'s name as long as `i`'s, `bcmp`'s result (ghost 29) zero exactly when the
   names are equal;
 - `POk` at `ok`: both tests passed (part P1's start);
@@ -57,12 +57,14 @@ structure PI (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   ge : 1 ≤ (g 23).toNat
   lt : (g 23).toNat < c.n
   g24 : g 24 = BitVec.ofNat 64 (48 * (g 23).toNat)
+  g25 : g 25 = c.entryAt (g 23).toNat
   none : c.NoTwiceBelow (g 23).toNat
 
 /-- At `headJ`: stream `j` (ghost 26, `48 j`) against `i`. -/
 structure PJ (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop extends PI c g d where
   j48 : (g 26).toNat % 48 = 0
   jlt : (g 26).toNat < 48 * (g 23).toNat
+  g27 : g 27 = c.entryAt ((g 26).toNat / 48)
   g28 : g 28 = BitVec.ofNat 64 (c.nm (g 23).toNat).utf8ByteSize
   below : ∀ j < (g 26).toNat / 48, c.nm j ≠ c.nm (g 23).toNat
 

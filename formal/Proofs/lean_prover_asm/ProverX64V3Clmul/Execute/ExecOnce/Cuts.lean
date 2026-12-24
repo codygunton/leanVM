@@ -127,6 +127,7 @@ def iSpills : List Write :=
 10, ghost 25) and entry `j`'s (region 11, ghost 27), read-only. -/
 def headJ : Cut2 where
   i := 52
+  ret := 59
   rs := baseRs ++ winRs 25 ++ winRs 27
   regs := (.r15, .var 24) :: (.rbx, iOff) :: (.r14, .var 28) :: (.rbp, .var 26) :: loopRegs
   words := loopWords ++ iSpills
@@ -138,6 +139,7 @@ def headJ : Cut2 where
 /-- After `bcmp`: EAX its result (ghost 29). -/
 def cmp : Cut2 where
   i := 59
+  ret := 72
   rs := baseRs ++ winRs 25 ++ winRs 27
   regs := (.rax, .var 29) :: (.r15, .var 24) :: (.rbx, iOff) :: (.r14, .var 28) ::
     (.rbp, .var 26) :: loopRegs
@@ -161,6 +163,7 @@ def fmt : Cut2 where
 RBX the result, RCX the fault at `1488` (its tag, ghost 29, at `1488`), RSI the program. -/
 def errNew : Cut2 where
   i := 77
+  ret := 80
   rs := baseRs
   regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 8), (.rbx, .ptr 1 0), (.rcx, .ptr 0 1496),
     (.rsi, .ptr 2 0)]
