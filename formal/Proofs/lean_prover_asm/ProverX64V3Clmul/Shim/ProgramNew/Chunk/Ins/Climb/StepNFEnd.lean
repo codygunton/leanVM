@@ -150,7 +150,9 @@ theorem kl_pg (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi n : Nat} (hn : n < 11) 
       bytecodeBlocks st'.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (flatBlocks ns ++ vecBlock 2 (g 91).toNat (g 92).toNat) := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
-  have hnw : ∀ y ∈ flatBlocks ns, NoWrap y.1 y.2 := fun y hy => (nb_block hrt (hflat y hy)).2.2.2.1
+  have hnw : ∀ y ∈ flatBlocks ns, NoWrap y.1 y.2 := fun y hy => by
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt (hflat y hy)
+    exact hnw'
   have hheap : ∀ a, InRegions (flatBlocks ns) a → Hp r.σ0 r.m0 g' a := by
     rintro a ⟨y, hy, hin⟩
     obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange (hnw y hy) hin

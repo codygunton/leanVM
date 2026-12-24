@@ -259,7 +259,7 @@ theorem qf_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     · rename_i hj; exact hg' j (by omega)
     · rfl
   refine ⟨ns, nR, nT, v, d0, P, Ctx.ghosts (g := g) (fun j hj => hg' j (by omega))
-      { hcx with base := ⟨hb2, hcx.base.2⟩ },
+      (hcx.withBase ⟨hb2, hcx.base.2⟩),
     by rw [hg' 91 (by omega)]; exact e91, by rw [hg' 92 (by omega)]; exact e92,
     by rw [hg' 95 (by omega)]; exact e95, by rw [hg' 96 (by omega)]; exact e96, hP,
     by rw [hg' 89 (by omega)]; exact hPa, hPL, hPh, hRh, fun m hm' hmP b hb' t ht => ?_,

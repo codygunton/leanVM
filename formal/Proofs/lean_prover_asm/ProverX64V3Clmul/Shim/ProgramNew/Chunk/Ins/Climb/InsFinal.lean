@@ -137,7 +137,9 @@ theorem ins_final (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2} (hrs : A.rs.take 
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
   have hnode : ∀ y ∈ ns, (y.a, y.size) ∈ nb := fun y hy => hflat _ (node_mem_flat hy)
-  have hnw : ∀ y ∈ ns, NoWrap y.a y.size := fun y hy => (nb_block hrt (hnode y hy)).2.2.2.1
+  have hnw : ∀ y ∈ ns, NoWrap y.a y.size := fun y hy => by
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt (hnode y hy)
+    exact hnw'
   have hXsz : X.size = 464 := by
     unfold FNode.size; simp only [show X.h ≠ 0 by omega, ↓reduceIte]
   have hsz := fun (y : FNode) => y.size_ge

@@ -124,7 +124,7 @@ theorem qf_stack (hr : r.Ok rt S) {cj w : Nat} {c91 c92 c95 c96 : BitVec 64}
       d.dmem.get? (m.a + BitVec.ofNat 64 t) := fun m hm t ht =>
     hagB _ (hin _ (List.mem_append_left _ (node_mem_flat hm))) t ht
   have hPs : P.size = 464 := size_int h2
-  refine ⟨ns, nR, nT, v, d0, P, { hc with base := hpb }, e91, e92, e95, e96, hP, hPa, h1, h2, h3,
+  refine ⟨ns, nR, nT, v, d0, P, hc.withBase hpb, e91, e92, e95, e96, hP, hPa, h1, h2, h3,
     fun m hm hmP b hb t ht => ?_, hmP.keep fun t ht => hnode P hP t (by omega), ?_, hM, hE⟩
   · rw [List.mem_singleton] at hb
     subst hb

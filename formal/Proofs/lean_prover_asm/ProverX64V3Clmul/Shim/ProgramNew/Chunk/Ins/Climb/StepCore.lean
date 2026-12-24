@@ -103,6 +103,13 @@ theorem Ctx.ghosts {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 �
   hR69 := by rw [hg 95 (by omega), hg 69 (by omega)]; exact h.hR69
   mid := midOk_ghosts hg h.mid
 
+/-- The context with the function's blocks in another state. -/
+theorem Ctx.withBase {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 → Prop}
+    {ns : List FNode} {nR nT : FNode} {v : Nat × Nat × Nat × Nat} {d0 : DataMem}
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : Ctx rt r cj w ex k D ns nR nT v d0 g d)
+    (hb : PBase rt r cj w ns ex g d') : Ctx rt r cj w ex k D ns nR nT v d0 g d' :=
+  ⟨hb, h.links, h.ent, h.at0, h.hT, h.hTa, h.hTv, h.hTh, h.hR, h.hRa, h.hRp, h.hR69, h.mid⟩
+
 theorem QI.ghosts {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 → Prop}
     {xb L i : Nat} (hxb : xb < 101) {f : Nat → Option Src} {E : List FNode → FNode → (Nat → BitVec 64) → Prop}
     {g g' : Nat → BitVec 64} {d : MachineData} (hg : ∀ j < 101, g' j = g j)
@@ -339,7 +346,8 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     exact held_in hrt (y := (y.a, y.size)) (List.mem_cons_of_mem _ (List.mem_append_right _
       (List.mem_append_left _ hyf))) (by simp only; omega)
   have hXnw : NoWrap X.a 464 := by
-    have := (nb_block hrt hXnb).2.2.2.1; rw [hXsz] at this; exact this
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt hXnb
+    rwa [hXsz] at hnw'
   have hlimX : ∀ a, InLim (A.envAt r.k g st.data) ((0, 0, fsz) :: wsLim rX ws) a →
       InLim (A.envAt r.k g st.data) [(0, 0, fsz)] a ∨ InRange X.a 464 a := by
     rintro a ⟨q, hqm, b, sz, hbq, h1, h2⟩
@@ -417,7 +425,7 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
       omega
   have hmap2 : XMap g d0 d2.dmem X.a X.a (cpF (stF f ws) (stF f ws) od os len) :=
     hmap1.copy hmap1 hos (fun t ht => by have := hby2 t ht; rwa [← hXa] at this) hX2
-  refine ⟨ns, nR, nT, v, d0, X, { hcx with base := ⟨hb2, hcx.base.2⟩ }, hX, hXa, hXL, hiL, hL, hXh,
+  refine ⟨ns, nR, nT, v, d0, X, hcx.withBase ⟨hb2, hcx.base.2⟩, hX, hXa, hXL, hiL, hL, hXh,
     hRX, fun m hm' hmX => ?_, hmap2, hE⟩
   intro y hy t ht
   rw [List.mem_singleton] at hy
@@ -480,7 +488,8 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
   have hXnb : (X.a, X.size) ∈ nb := hflat _ hXf
   have hXnw : NoWrap X.a 464 := by
-    have := (nb_block hrt hXnb).2.2.2.1; rw [hXsz] at this; exact this
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt hXnb
+    rwa [hXsz] at hnw'
   have hq : (A.regions g)[rX]? = some (g xb, 464) := by
     rw [Cut.regions_get, hrX]; rfl
   have hq' : (A.envAt r.k g st.data).regions[rX]? = some (X.a, 464) := by rw [hXa]; exact hq
@@ -543,7 +552,7 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     xmap_leaf hm hq' hmap hc.2 fun q hq j hj => ⟨hv q hq j hj, rfl⟩
   refine .done _ ⟨g', hA.next (B := B) hm hpc hal.ok ?_ ?_ (by rw [hbd]; nofun) ?_
     (QI.ghosts hxb (g := g) (fun j hj => hg' j hj) ⟨ns, nR, nT, v, d0, X,
-      { hcx with base := ⟨hb', hcx.base.2⟩ }, hX, hXa, hXL, hiL, hL, hXh, hRX, fun m hm' hmX =>
+      hcx.withBase ⟨hb', hcx.base.2⟩, hX, hXa, hXL, hiL, hL, hXh, hRX, fun m hm' hmX =>
         ?_, hmap', hE⟩)⟩
   · exact fresh_many hr.2 hS hA hbaseA h11 hbase hrt blk (fun q b m hq11 hbq =>
       let h := hblk q b m hq11 hbq; ⟨hflat _ h.1, h.2⟩) hinj hborn (hm.kept_ro hA.wf)

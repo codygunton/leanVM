@@ -112,11 +112,14 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
       (flatBlocks ns ++ exF c91 c92 c97 c98) with hnb
   have hnode : ∀ y ∈ ns, (y.a, y.size) ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ (node_mem_flat hy)))
-  have hnw : ∀ y ∈ ns, NoWrap y.a y.size := fun y hy => (nb_block hrt (hnode y hy)).2.2.2.1
+  have hnw : ∀ y ∈ ns, NoWrap y.a y.size := fun y hy => by
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt (hnode y hy)
+    exact hnw'
   have hheap : ∀ a, InRegions (flatBlocks ns) a → ∀ g'', Hp r.σ0 r.m0 g'' a := by
     rintro a ⟨y, hy, hin⟩ g''
     have hy' : y ∈ nb := List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
-    obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange (nb_block hrt hy').2.2.2.1 hin
+    obtain ⟨_, -, -, hnw', -⟩ := nb_block hrt hy'
+    obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange hnw' hin
     exact (how _ hy').2.2 t ht
   have hX0 := hl.ne0 X hX
   have hRa := hcx.hRa
