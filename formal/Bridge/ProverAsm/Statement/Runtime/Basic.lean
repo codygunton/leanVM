@@ -167,19 +167,6 @@ no byte of the hole that was unmapped. -/
 def HoleKept (m m' : MachineData) : Prop :=
   ∀ p, InHole p → (m.dmem.get? p).isNone → (m'.dmem.get? p).isNone
 
-theorem HoleKept.refl (m : MachineData) : HoleKept m m := fun _ _ h => h
-
-theorem HoleKept.trans {m m' m'' : MachineData} (h : HoleKept m m') (h' : HoleKept m' m'') :
-    HoleKept m m'' := fun p hp hn => h' p hp (h p hp hn)
-
-/-- **A change of memory only on bytes mapped at the start leaves the hole alone**: a walk, whose
-writes are to its regions, data memory, or a contract writing its pre's regions and the stack. -/
-theorem HoleKept.of_sameOutside {m m' : MachineData} {R : BitVec 64 → Prop}
-    (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → (m.dmem.get? p).isSome) : HoleKept m m' :=
-  fun p _ hn => by
-    rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
-    exact hn
-
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
@@ -309,15 +296,6 @@ def handleErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_erro
 def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
   (∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l) ∨
     (st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0)
-
-/-- An allocation failure is at a stop entry. -/
-theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st) :
-    AtStop st := by
-  rcases h with ⟨l, hl, hpc⟩ | ⟨hpc, -⟩
-  · refine ⟨l, ?_, hpc⟩
-    simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
-    rcases hl with rfl | rfl | rfl <;> simp [stopEntries]
-  · exact ⟨_, by simp [stopEntries, handleErrorLabel], hpc⟩
 
 /-- A call site of a stop entry: the entry `entry`, and the return address the call pushes, `back`
 bytes below the label `ret` (the label of the directive after the call, or of the one after the `ud2`

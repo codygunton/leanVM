@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Callees.FromUtf8.Byte1
 public import ProverX64V3Clmul.Shim.Start.Callees.FromUtf8.Byte2
 public import ProverX64V3Clmul.Shim.Start.Callees.FromUtf8.Byte3

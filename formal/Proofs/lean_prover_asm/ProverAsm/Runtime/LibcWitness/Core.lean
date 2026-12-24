@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverAsm.Runtime.LibcWitness.AllocBlocks
 public import Bridge.ProverAsm.Statement.Runtime.Alloc

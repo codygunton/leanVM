@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Commit.X64.Keep.Plan
 public import ProverAsm.Commit.X64.Keep.Lines
 public meta import ProverAsm.Commit.X64.Keep.Walks
