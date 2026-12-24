@@ -26,7 +26,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 
 /-- `derefFrom` on a good table: the discrete logarithms. -/
-theorem derefFrom_eq {m : Mem T} (hi : LawfulGPowTable.Inv m.g) (p : E) (o2 : Nat) :
+theorem derefFrom_logs {m : Mem T} (hi : LawfulGPowTable.Inv m.g) (p : E) (o2 : Nat) :
     derefFrom m p o2 = match asBase p with
       | none => 0
       | some p => match dlogBelow p maxCells with
@@ -59,7 +59,7 @@ theorem derefTarget_congr {m m' : Mem T} (hw : ∀ c, (m.cells c).word = (m'.cel
     (hi : LawfulGPowTable.Inv m.g) (hi' : LawfulGPowTable.Inv m'.g) (a o : Nat) :
     derefTarget m a o = derefTarget m' a o := by
   show derefFrom (m.read a).2.2 (m.read a).1 o = derefFrom (m'.read a).2.2 (m'.read a).1 o
-  rw [derefFrom_eq (by rw [read_g]; exact hi), derefFrom_eq (by rw [read_g]; exact hi'), read_fst,
+  rw [derefFrom_logs (by rw [read_g]; exact hi), derefFrom_logs (by rw [read_g]; exact hi'), read_fst,
     read_fst, hw]
 
 omit [LawfulGPowTable T] in
