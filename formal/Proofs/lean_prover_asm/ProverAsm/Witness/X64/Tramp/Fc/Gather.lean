@@ -230,7 +230,7 @@ end
 section
 variable [Host] {k : Nat}
 
-theorem single_infix {code' : List Directive} {k' i : Nat} {d : Directive}
+public theorem single_infix {code' : List Directive} {k' i : Nat} {d : Directive}
     (hc : code'.IsInfixAt Host.prog k') (h : code'[i]? = some d) : [d].IsInfixAt Host.prog (k' + i) := by
   rw [List.isInfixAt_iff_getElem?] at hc ⊢
   intro j hj

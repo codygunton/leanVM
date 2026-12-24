@@ -32,11 +32,11 @@ def Alloc [Kraken.Labels] (x : Ctx) (p : BitVec 64) (bs : List (BitVec 64 × Nat
     (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ x.RtNow ((p, 102400) :: bs) d)
 
 /-- At `c52`, the gather's start: the head's facts, the slots' array (ghost `30`), the inputs'
-block, allocated. -/
+block, allocated, the task's slot (ghost `39`). -/
 def P52 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ g 30 = x.arr ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧
-    x.RtNow [(g 32, 102400)] d.dmem
+    x.RtNow [(g 32, 102400)] d.dmem ∧ g 39 = x.arr + BitVec.ofNat 64 (16 * (g 25).toNat)
 
 /-- At `c49`: the head's facts, the inputs' allocation. -/
 def P49 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -69,7 +69,7 @@ theorem gC_other {env : Env} {d : MachineData} {j i : Nat} (h : i ≠ j) :
 theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st' ∧ g' 25 = g 25) st := by
   obtain ⟨hb, ht, hrt, hext, hdf⟩ := hA.p
   have f20 := hb.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
@@ -91,16 +91,17 @@ theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
   have hrsi : NativeRustcX64.reg st1.data .rsi = 1#64 := hm.regs .rsi _ wHead_regs.2.2
   have hpc' : Stop.Ok env k st1 (.call "calloc" c49.i) := hpc
   refine (calloc_call (A := head) (B := c49) (σc := []) (j := 32) (lim := [(4, 0, 8)])
-    (S := wHead.S0) (H' := Hh x) (P' := P49 x) hx hcal hA rfl rfl hb hm hpc' hrsp hrdi hrsi hrt1
+    (S := wHead.S0) (H' := Hh x) (P' := P49 x) hx hcal hA
+    (fun r b n hr i hi ↦ regions_fixed hx hA rfl rfl hb hr hi) hb hm hpc' hrsp hrdi hrsi hrt1
     (hm.df.trans hdf) wHead_call rfl rfl rfl (by decide) (fun _ _ ↦ rfl) (fun d a h ↦ ?_)
-    fun st2 hres ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
+    fun st2 hres ↦ ?_).mono fun st2 h ↦ ⟨_, h, rfl⟩
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) wHead_cov h)
     · refine .inr (.inl ?_)
       show x.Exts x.start (gC [] [(.rax, 32)] [] env d 25).toNat a
       rw [eg d 25 (by decide)]
       exact h
-  · obtain ⟨halloc, hs2, -, hdf2⟩ := hres
+  · obtain ⟨halloc, hs2, -, hdf2, -⟩ := hres
     obtain ⟨⟨f20', f21⟩, f26, f22, f23, f24, f28⟩ := hb
     have e := eg st2.data
     refine ⟨⟨⟨(e 20 (by decide)).trans f20', (e 21 (by decide)).trans f21⟩,
@@ -222,7 +223,8 @@ reaches `c52`. -/
 theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st' ∧ g' 25 = g 25) ∨
+        AtStop st') st := by
   obtain ⟨hb, ht, hext, hdf, halloc⟩ := hA.p
   have f20 := hb.1.1
   have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
@@ -334,10 +336,11 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       w49_edge hfr hab.1 hab.2
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w49_cov (H' := Hh x (gOf σ52 env)) fun a h ↦ by
         show x.Exts x.start (gOf σ52 env 25).toNat a
-        rw [eg 25 (by simp)]; exact h) ?_⟩)
+        rw [eg 25 (by simp)]; exact h) ?_, rfl⟩)
     have hk : Kept st.data.dmem st1.data.dmem := hk1
     refine ⟨hb', by rw [TaskG, eg 25 (by simp), eg 29 (by simp)]; exact ht, ?_,
-      hm.df.trans hdf, e30, by rw [eg 32 (by simp)]; exact hne, ?_, ?_, ?_⟩
+      hm.df.trans hdf, e30, by rw [eg 32 (by simp)]; exact hne, ?_, ?_, ?_,
+      by rw [eg 25 (by simp)]; exact e39⟩
     · rw [eg 25 (by simp)]
       exact hext.frame hwr hW fun a h hin ↦ (hx.extOff a hin).1 (hWs a h)
     · rw [eg 32 (by simp)]; exact fun j hj ↦ hk _ (hmap j hj)

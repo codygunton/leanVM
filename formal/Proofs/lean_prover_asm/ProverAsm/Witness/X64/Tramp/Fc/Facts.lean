@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Cuts
+public import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public import ProverAsm.Witness.X64.Tramp.RtTrack
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Runtime.FirstDispatch
@@ -95,6 +96,14 @@ def RtNow [Kraken.Labels] (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
 
 end Ctx
 
+/-- The constants the trampoline reads (`fcTables`), the `lanes` closure reads (`fcLanesTables`),
+and `linear` and ι read (`linearTables`, `rcLabel`), with their alignments. -/
+def fcRdTables : List ProverAsm.Witness.X64.Lanes.Table :=
+  fcTables ++ ProverAsm.Witness.X64.Lanes.fcLanesTables ++
+    (ProverAsm.Statement.Keccak.linearTables ++
+      [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)]).map
+      fun t ↦ (t.1, t.2, ProverAsm.Statement.Keccak.tableAlign t.1)
+
 section
 variable [Kraken.Labels]
 
@@ -140,6 +149,14 @@ structure Ok (x : Ctx) : Prop where
   colExt : Apart x.cm (200 * x.n) x.ext (8 * (25 * (12800 * x.written)))
   /-- Each slot's two words do not wrap. -/
   slotNoWrap : ∀ t < x.written, NoWrap (x.arr + BitVec.ofNat 64 (16 * t)) 16
+  /-- The constants the trampoline and its callees read, at their labels, off the claim's stack,
+  the runtime and the extent. -/
+  tables : ProverAsm.Witness.X64.Lanes.TablesIn x.m0.dmem fcRdTables
+  tabOff : ∀ p, ProverAsm.Witness.X64.Lanes.InTables fcRdTables p → ¬ scratchRet x.m0 x.S p ∧
+    OffRt x.σ0 x.T x.tbs x.off x.lines p ∧ ¬ InRange x.ext (8 * (25 * (12800 * x.written))) p
+  /-- The callee's stack covers `linear`'s and the `lanes` closure's. -/
+  linStack : ProverAsm.Statement.Keccak.linearStack ≤ x.S'
+  lanesStack : 680 ≤ x.S'
 
 end
 

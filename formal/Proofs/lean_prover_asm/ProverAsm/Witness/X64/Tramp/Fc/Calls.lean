@@ -115,22 +115,26 @@ theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs.take 9 = rs9)
 
 /-- What a call of `calloc(102400, 1)` leaves: RAX `0` and the runtime as before, or RAX a block of
 `102400` zeros, data memory that does not wrap, now the trampoline's newest; memory changed only in
-the runtime's, the unmapped at the entry and the callee's stack; the direction flag clear. -/
+the runtime's, the unmapped at the entry and the callee's stack, the trampoline's live blocks `bs`
+kept; the direction flag clear. -/
 def CallocRes [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (m1 m2 : MachineData) : Prop :=
   ((reg m2 .rax = 0 ∧ x.RtNow bs m2.dmem) ∨
     (reg m2 .rax ≠ 0 ∧ Mapped m2.dmem (reg m2 .rax) 102400 ∧ NoWrap (reg m2 .rax) 102400 ∧
       BytesAt m2.dmem (reg m2 .rax) (List.replicate 102400 0) ∧
       x.RtNow ((reg m2 .rax, 102400) :: bs) m2.dmem)) ∧
   SameOutside m1.dmem m2.dmem (fun a ↦ x.σ0.own a ∨ Unm x.m0 a ∨ scratch m1 x.S' a) ∧
-  Kept m1.dmem m2.dmem ∧ m2.df = false
+  Kept m1.dmem m2.dmem ∧ m2.df = false ∧
+  ∀ b ∈ bs, ∀ i < b.2, m2.dmem.get? (b.1 + BitVec.ofNat 64 i) = m1.dmem.get? (b.1 + BitVec.ofNat 64 i)
 
-/-- **A call of `calloc(102400, 1)`** from a cut `A` with the head's regions, at the call leaf of a
-walk (`hm`, `hpc`), to the cut `B` after it with RAX the ghost `j`: given the runtime now at the
-call with the trampoline's blocks `bs`, `B`'s facts follow from what the call leaves. -/
+/-- **A call of `calloc(102400, 1)`** from a cut `A` whose regions' bytes are fixed (`FixedByte`),
+at the call leaf of a walk (`hm`, `hpc`), to the cut `B` after it with RAX the ghost `j`: given the
+runtime now at the call with the trampoline's blocks `bs`, `B`'s facts follow from what the call
+leaves. -/
 theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc : List (Nat × Sym)}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st)
-    (hArs : A.rs = rs9) (hAl : A.labels = labs) (hb : BaseG x g) {S : SState}
+    (hfixA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      FixedByte x (b + BitVec.ofNat 64 i)) (hb : BaseG x g) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "calloc" B.i))
     (hrsp : rspOf st1.data = x.fr - 8#64) (hrdi : reg st1.data .rdi = 102400#64)
@@ -151,9 +155,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   have hcell : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
       ¬ scratch st1.data x.S' p := fun i hi p hp hs ↦
     (hx.offStack p (hx.callee_out hrsp hs).1).2.2 i hi (.inl hp)
-  have fixA : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      FixedByte x (b + BitVec.ofNat 64 i) := fun r b n hr i hi ↦
-    regions_fixed hx hA hArs hAl hb hr hi
+  have fixA := hfixA
   refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, by rw [hrdi, hrsi]; decide, hdf⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
@@ -186,7 +188,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   have hfr : Fresh2 x.m0 st2.data x.Out B (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
     fresh2_none (by rw [hBrs]; decide)
   refine ⟨hce, (fun c hc ↦ absurd hc List.not_mem_nil), hfr, hab.1, hab.2,
-    hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2⟩⟩
+    hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2, fun b hb i hi ↦ ?_⟩⟩
   · simp only [hn] at hres
     rcases hres with ⟨h0, hr⟩ | ⟨hne, hh, -, hz, hr⟩
     · exact .inl ⟨h0, hr⟩
@@ -202,6 +204,17 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
       · rfl
       · have := hk0 a (by rw [h0]; rfl)
         rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+  · have hbl : b ∈ σ.live := by rw [hlive]; exact List.mem_append_left _ hb
+    refine hpost.2.2.2.1 _ fun h ↦ ?_
+    rcases h with h | h | h | h
+    · exact hrtσ.2.1.1 b hbl i hi h
+    · have hs := (hx.callee_out hrsp h).1
+      rcases hborn b hb i hi with h' | h'
+      · exact (hx.stackOff hs).1 h'
+      · exact (hx.stackOff hs).2.1 h'
+    · exact h
+    · have := (hrtσ.2.1.2.2 b hbl).1 i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
 
 end
 
