@@ -176,14 +176,15 @@ def HintsRehashSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`insert(out, map, key, value)`'s precondition** (RDI, RSI, EDX, RCX), the hint map's copy, for
 a hasher `H`: the runtime's; the map at RSI (its table, then `RandomState`'s keys `k0`, `k1` at
-`32`) holding `mp`, the key absent, room to grow into; its block live; the pool; `out` (24 bytes)
-and the value's header (24 bytes at RCX) data memory; the map's 48 bytes, `out`, the value, the
+`32`) holding `mp`, the key absent, room to grow into; its block live; the pool; the map's 48
+bytes, `out` (24 bytes) and the value's header (24 bytes at RCX) data memory; the map's 48 bytes, `out`, the value, the
 stack, the table and the pool pairwise apart, none the runtime's. -/
 def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtState) (k0 k1 : BitVec 64)
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m : MachineData) : Prop :=
   let a := reg m .rsi; let key := (reg m .rdx).toNat % 2 ^ 32
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy 32 hintE m.dmem a ctrl t ∧ t.Rep (H k0 k1) mp ∧
+  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem a 48 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Mapped m.dmem (reg m .rcx) 24 ∧ RawTableAtBy 32 hintE m.dmem a ctrl t ∧ t.Rep (H k0 k1) mp ∧
     fieldOf m.dmem a 4 = k0.toNat ∧ fieldOf m.dmem a 5 = k1.toNat ∧
     mp (UInt32.ofNat key) = none ∧ 1 ≤ t.growth ∧
     BlocksLive σ m.dmem (block 32 ctrl t.mask) ∧ PoolsAt m.dmem insertPools ∧
@@ -197,7 +198,7 @@ def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtStat
 /-- **`insert`'s postcondition**: the runtime gives nothing and keeps its blocks; memory changed in
 the map's header, its table's block and `out`; the map holds `mp` with the key mapped to the value,
 in the same block (no growth), one less to grow into; `out` `None` (word `0` all ones); the hole
-left alone (`HoleKept`). -/
+left alone (`HoleKept`, decision 11). -/
 def InsertPost [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtState) (k0 k1 : BitVec 64)
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m m' : MachineData) : Prop :=

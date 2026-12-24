@@ -10,8 +10,10 @@ public meta import ProverX64V3Clmul.Shim.Start.EntryCuts
 /-!
 # `start`'s phases D and E: the `pc`s' check and the hint map's walks
 
-The walks of `Shim/Start/EntryCuts.lean`'s cuts `c63`, `d73`, `e65`, `kR`, `rR`, each from the
-cut's state with the instructions' `Vec`'s pointer and length bytes known (`OpsPL`).
+The walks of `Shim/Start/EntryCuts.lean`'s cuts `c63`, `d73`, `e65`, `kR`, `r67`, `rR`, each from
+the cut's state with the instructions' `Vec`'s pointer and length bytes known (`OpsPL`). `r67Walk`:
+`reserve_rehash` for the lists from the empty table (`HintsRehashSpec`), refused to `errMap`, granted
+to `group`.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
@@ -733,8 +735,6 @@ example : edgeOk2 (σOf e65 wD73.S2) d73 e65 6 wD73.S2 dirty0 = true := by decid
 example : callOk2 [] [(.rax, 144), (.rdx, 145)] [] e65 kR 6 wE65.S0 dirty0 [] [] = true := by
   decide +kernel
 example : edgeOk2 (σOf r67 wKR.S0) kR r67 6 wKR.S0 dirty0 = true := by decide +kernel
-example : callOk2 σ67R [(.rax, 146)] rrM r67 rR 6 wR67.S0 dirty0 [(0, 616, 32)] [] = true := by
-  decide +kernel
 example : edgeOk2 σKG kR group 6 wKR.S0 dirty0 = true := by decide +kernel
 example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by decide +kernel
 example : edgeOk2 σRG rR group 6 wRR.S0 dirty0 = true := by decide +kernel
@@ -1296,6 +1296,628 @@ theorem stepKR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     rw [ev_not, e0] at e
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e
     exact kG _ s1 (kR_group h hA hm hpc e)
+
+end
+
+/-! ## From `r67`: `reserve_rehash` for the lists, to `rR`; from `rR` to `errMap` or `group` -/
+
+/-- **After `reserve_rehash`** (`rR`): every instruction decoded, the `pc`s checked with `lists`
+lists counted; RAX all ones and the hint map at `608(%rsp)` a table holding the empty map with room
+for `lists` entries, its block `start`'s; or another RAX and the map's mask (ghost `45`) still `0`.
+-/
+def PRR [Kraken.Labels] (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PC63 c g d ∧ ∃ lists, checkPcs c.A.instructions.length c.A.hints none 0 = pure lists ∧
+    ((g 146 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ ∃ t : HashTable.RawTable UInt32 VecWords,
+        SBase c (nameOpBlocks g ++ HashTable.block 32 (g 44) t.mask) d ∧
+        HashTable.RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧
+        t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧ t.mask ≠ 0 ∧ lists ≤ t.growth) ∨
+      (g 146 ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ g 45 = 0#64))
+
+/-- A table holding the empty map has no full bucket. -/
+theorem rep_none_full {H : UInt32 → Nat} {t : HashTable.RawTable UInt32 VecWords}
+    (hr : t.Rep H (fun _ ↦ none)) {i : Nat} (hi : i ≤ t.mask) : ¬ t.Full i := fun hf ↦ by
+  have := hr.full i hi hf
+  simp at this
+
+/-- **A table holding the empty map holds it under any hash**: no bucket is full. -/
+theorem rep_none {H H' : UInt32 → Nat} {t : HashTable.RawTable UInt32 VecWords}
+    (hr : t.Rep H (fun _ ↦ none)) : t.Rep H' (fun _ ↦ none) where
+  pow2 := hr.pow2
+  small := hr.small
+  empty := hr.empty
+  ctrlOk := hr.ctrlOk
+  mirror := hr.mirror
+  full := hr.full
+  h2Ok := fun _ hi hf ↦ absurd hf (rep_none_full hr hi)
+  uniq := hr.uniq
+  reach := fun _ _ hk ↦ by cases hk
+  items := hr.items
+  growth := hr.growth
+
+/-- **A table holding the empty map** in memory that keeps its header and its control bytes. -/
+theorem rawTable_keep {H : UInt32 → Nat} {d d' : DataMem} {a ctrl : BitVec 64}
+    {t : HashTable.RawTable UInt32 VecWords} (h : HashTable.RawTableAtBy 32 hintE d a ctrl t)
+    (hr : t.Rep H (fun _ ↦ none))
+    (ha : ∀ i < 32, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
+    (hc : ∀ j < HashTable.ctrlLen t.mask,
+      d'.get? (ctrl + BitVec.ofNat 64 j) = d.get? (ctrl + BitVec.ofNat 64 j)) :
+    HashTable.RawTableAtBy 32 hintE d' a ctrl t := by
+  have hw : ∀ o, o + 8 ≤ 32 → ∀ i < 8, d'.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+      d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho i hi ↦ by
+    rw [Repr.addr_add]
+    exact ha _ (by omega)
+  exact ⟨h.ptr.of_agree fun i hi ↦ ha i (by omega), h.mask.of_agree (hw 8 (by omega)),
+    h.growth.of_agree (hw 16 (by omega)), h.items.of_agree (hw 24 (by omega)), h.align,
+    fun j hj ↦ (hc j hj).trans (h.ctrlBytes j hj), fun i hi hf ↦ absurd hf (rep_none_full hr hi)⟩
+
+/-- **The empty table** at `a`: its four words, the static group. -/
+theorem emptyRT_at [Host] {d : DataMem} (het : EmptyTableAt d) {a : BitVec 64}
+    (h0 : WordAt d a 8 (Kraken.label! emptyGroupLabel).toBitVec.toNat)
+    (h1 : WordAt d (a + 8#64) 8 0) (h2 : WordAt d (a + 16#64) 8 0) (h3 : WordAt d (a + 24#64) 8 0) :
+    HashTable.RawTableAtBy 32 hintE d a (Kraken.label! emptyGroupLabel).toBitVec emptyRT := by
+  refine ⟨h0, h1, h2, h3, het.2.2.2, fun j hj ↦ ?_, fun _ _ hf ↦ absurd hf emptyRT_full⟩
+  have := het.2.2.1 j (by simpa [ProverAsm.Runtime.HashTable.ctrlLen, emptyRT] using hj)
+  rw [this, List.getElem_replicate]
+  rfl
+
+/-- The word whose 8 bytes hold `x`. -/
+theorem word_of_wordAt8 {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) : word d a = x :=
+  ProverAsm.Runtime.X64.FinishGrow.word_of_bytes fun i hi ↦ by
+    rw [h.byte hi, LibcWitness.byteOf_eq]
+
+/-- Two nonempty ranges, neither wrapping, apart: no byte of the one has what each byte of the other
+has. -/
+theorem apart_by {x y : BitVec 64} {n n' : Nat} (hx : NoWrap x n) (hy : NoWrap y n') (hn : 0 < n)
+    (hn' : 0 < n') {P Q : BitVec 64 → Prop} (hP : ∀ p, InRange x n p → P p)
+    (hQ : ∀ p, InRange y n' p → Q p) (hPQ : ∀ p, P p → Q p → False) : Apart x n y n' :=
+  Classical.byContradiction fun hc ↦ by
+    obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn' hc
+    exact hPQ a (hP a ((inRange_iff hx).mpr ⟨h1, h2⟩)) (hQ a ((inRange_iff hy).mpr ⟨h3, h4⟩))
+
+theorem gOf_var [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {k : Nat} (h : sv σ k = .var k) :
+    gOf σ env k = env.vars k := by
+  show (sv σ k).eval env = _
+  rw [h]
+  rfl
+
+section
+variable [Host] {c : SC}
+
+/-- `SBase` with fewer blocks. -/
+theorem SBase.left {todo new : List HeapBlock} {d : MachineData} (hb : SBase c (todo ++ new) d) :
+    SBase c todo d := by
+  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin, hhole, hag⟩ := hb
+  exact ⟨hdf, ⟨σ, hn, ht.sub (List.nodup_append.mp ht.1).1 fun b hb ↦ List.mem_append_left _ hb,
+    hlv⟩, hin, hhole, hag⟩
+
+/-- `PC63` under ghosts that agree on the names', the instructions' and phase A's (`GA`). -/
+theorem PC63.congr' {g g' : Nat → BitVec 64} {d : MachineData} (hJ : PC63 c g d)
+    (he : ∀ k, (k < 36 ∨ (100 ≤ k ∧ k < 116)) → g' k = g k) : PC63 c g' d := by
+  obtain ⟨prog, hmp, h1, h2, hb, hN, hg, h33, hcap, hov, hpl⟩ := hJ
+  have hnb : nameOpBlocks g' = nameOpBlocks g := by
+    unfold nameOpBlocks
+    rw [he 30 (by omega), he 31 (by omega), he 33 (by omega), he 34 (by omega)]
+  refine ⟨prog, hmp, h1, h2, by rw [hnb]; exact hb, hN.congr fun k h1 h2 ↦ he k (by omega),
+    ⟨fun i hi ↦ by rw [he _ (by omega)]; exact hg.1 i hi, fun i hi ↦ by rw [he _ (by omega)]; exact hg.2 i hi⟩,
+    by rw [he 33 (by omega)]; exact h33, hcap, ?_, ?_⟩
+  · unfold OpsVec at hov ⊢
+    rwa [he 33 (by omega), he 34 (by omega), he 35 (by omega)]
+  · unfold OpsPL at hpl ⊢
+    rwa [he 34 (by omega), he 35 (by omega)]
+
+/-- **A word of a cut past phase A that the leaf does not write**: at the leaf as the cut says. -/
+theorem cut_word {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8))
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 fsz c.Out H A P g s)
+    {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data) {X : Nat}
+    {v : Sym} (hX : slot X + 8 ≤ fsz + 8) (hw : (⟨0, slot X, 8, v⟩ : Write) ∈ A.words)
+    (hf : ∀ t < 8, findWrite 0 (slot X + t) S.mem = none) :
+    WordAt s1.data.dmem (c.base + BitVec.ofNat 64 (slot X)) 8 (v.eval (A.envAt c.k g s.data)).toNat :=
+  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    simp only [List.getElem_map, List.getElem_range]
+    have hb : (A.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 hA0 hA.fixed s.data _)
+    have hk := hA.m.known _ hw i hi
+    dsimp only at hk
+    rw [hb] at hk
+    rw [Repr.addr_add, leaf_frame hA0 hA hm (by omega) (hf i hi)]
+    exact hk
+
+end
+
+/-! ### The leaves' facts, checked here (a walk's state reduces only in its own module) -/
+
+theorem r67_low : ∀ k < 144, k < 44 ∨ 49 < k → sv σ67R k = .var k := by decide +kernel
+theorem r67_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wR67.S0.mem = none := by decide +kernel
+theorem rR_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wRR.S0.mem = none := by decide +kernel
+theorem rR_map : ∀ o < 32, findWrite 0 (slot 608 + o) wRR.S0.mem = none := by decide +kernel
+theorem rM_sv : sv (σOf errMap wRR.S0) 29 = .lit 4 ∧ sv (σOf errMap wRR.S0) 30 = .var 30 ∧
+    sv (σOf errMap wRR.S0) 31 = .var 31 ∧ sv (σOf errMap wRR.S0) 33 = .var 33 ∧
+    sv (σOf errMap wRR.S0) 34 = .var 34 := by
+  decide +kernel
+theorem rG_sv : sv σRG 44 = .var 44 ∧ sv σRG 36 = .var 111 ∧ sv σRG 37 = .var 110 ∧
+    sv σRG 38 = .var 113 ∧ sv σRG 39 = .var 112 ∧ sv σRG 40 = .var 115 ∧ sv σRG 41 = .var 114 ∧
+    sv σRG 42 = .var 105 ∧ sv σRG 43 = .var 104 ∧ sv σRG 50 = .var 102 ∧ sv σRG 51 = .var 103 := by
+  decide +kernel
+theorem rG_low : (List.range 36).all (fun k ↦ decide (sv σRG k = .var k)) = true := by decide +kernel
+
+section
+variable [Host] {c : SC}
+
+/-- The static group of the empty table is one of the statics. -/
+theorem group_static : ((Kraken.label! emptyGroupLabel).toBitVec, 16) ∈ staticsIn c.m0.dmem := by
+  simp [staticsIn, staticRegions, startRo]
+
+/-- `reserve_rehash`'s pool is one of the statics. -/
+theorem pool_static : ((Kraken.label! ".LCPI5_0").toBitVec, 16) ∈ staticsIn c.m0.dmem := by
+  simp [staticsIn, staticRegions, startRo, HashTable.poolRegions, rehashPools]
+
+/-- A byte of the statics: not the entry's stack, not fresh. -/
+theorem static_in (h : SHyp c) {r : BitVec 64 × Nat} (hr : r ∈ staticsIn c.m0.dmem) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : ¬ scratchRet c.m0 (c.S + fsz) p ∧ ¬ c.rc.Fresh p := by
+  obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (h.statics.2.2.1 r hr).1 hp
+  exact ⟨(static_byte h hr hi).2.2.1, (static_byte h hr hi).2.1⟩
+
+/-- A byte of the frame's `32` bytes from `616` is the entry's stack. -/
+theorem map_scratch (h : SHyp c) {p : BitVec 64} (hp : InRange (c.base + BitVec.ofNat 64 616) 32 p) :
+    scratchRet c.m0 (c.S + fsz) p :=
+  frame_scratch h (inFrameOf h (o := 616) (n := 32) (by decide) (by decide) hp)
+
+/-- **What `reserve_rehash` reads at the call from `r67`, pairwise apart**: the table's header (the
+frame's `32` bytes from `616`), the call's stack, the static group and the pool (statics). -/
+theorem r67_disj (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem)
+    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
+    (het : BytesAt d.dmem (Kraken.label! emptyGroupLabel).toBitVec (List.replicate 16 0xFF))
+    (hpool : BytesAt d.dmem (Kraken.label! ".LCPI5_0").toBitVec (List.replicate 16 0x80)) :
+    ProverAsm.Statement.TranscriptTier.Disjoint [(c.base + BitVec.ofNat 64 616, 32),
+      ProverAsm.Statement.TranscriptTier.stackRegion d c.S,
+      ((Kraken.label! emptyGroupLabel).toBitVec, 16), ((Kraken.label! ".LCPI5_0").toBitVec, 16)] ∧
+    ProverAsm.Statement.TranscriptTier.NotOwned σ
+      ((c.base + BitVec.ofNat 64 616, 32) :: HashTable.poolRegions rehashPools) := by
+  have := h.rsp
+  have hlt := low_toNat h
+  have hgr := group_static (c := c)
+  have hpr := pool_static (c := c)
+  have hlo : rspOf d - BitVec.ofNat 64 c.S = c.base - BitVec.ofNat 64 c.S := by rw [hrsp]
+  have hstk : ∀ p, InRange (rspOf d - BitVec.ofNat 64 c.S) (c.S + 8) p →
+      scratchRet c.m0 (c.S + fsz) p := fun p hp ↦
+    (stack_scratch h).mp (inRange_mono (by rwa [hlo] at hp) (by omega))
+  have hfo := objFrame h hn hk hrsp (o := 616) (n := 32) (by decide) (by decide) (by decide)
+  have hnwK : NoWrap (rspOf d - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    unfold NoWrap
+    rw [hlo, hlt]
+    omega
+  have hnwG := (h.statics.2.2.1 _ hgr).1
+  have hnwP := (h.statics.2.2.1 _ hpr).1
+  have hbyte : ∀ {a : BitVec 64} {v : UInt8}, BytesAt d.dmem a (List.replicate 16 v) →
+      NoWrap a 16 → ∀ p, InRange a 16 p → d.dmem.get? p = some v := fun hby hnw p hp ↦ by
+    obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists hnw hp
+    rw [hby i (by simpa using hi), List.getElem_replicate]
+  refine ⟨⟨fun r hr ↦ ?_, .cons ?_ (.cons ?_ (.cons ?_ (.cons (fun _ h ↦ by cases h) .nil)))⟩, ?_⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · exact hfo.2.1
+    · exact hnwK
+    · exact hnwG
+    · exact hnwP
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · exact hfo.2.2.1
+    · exact apart_by hfo.2.1 hnwG (by simp) (by simp) (fun _ ↦ map_scratch h)
+        (fun _ hp ↦ (static_in h hgr hp).1) fun _ h1 h2 ↦ h2 h1
+    · exact apart_by hfo.2.1 hnwP (by simp) (by simp) (fun _ ↦ map_scratch h)
+        (fun _ hp ↦ (static_in h hpr hp).1) fun _ h1 h2 ↦ h2 h1
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact apart_by hnwK hnwG (by simp [ProverAsm.Statement.TranscriptTier.stackRegion]) (by simp) hstk (fun _ hp ↦ (static_in h hgr hp).1)
+        fun _ h1 h2 ↦ h2 h1
+    · exact apart_by hnwK hnwP (by simp [ProverAsm.Statement.TranscriptTier.stackRegion]) (by simp) hstk (fun _ hp ↦ (static_in h hpr hp).1)
+        fun _ h1 h2 ↦ h2 h1
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    subst hr
+    exact apart_by hnwG hnwP (by simp) (by simp) (hbyte het hnwG) (hbyte hpool hnwP)
+      fun _ h1 h2 ↦ by rw [h1] at h2; exact absurd (Option.some.inj h2) (by decide)
+  · rintro p ⟨r, hr, hin⟩
+    simp only [HashTable.poolRegions, rehashPools, List.map_cons, List.map_nil, List.mem_cons,
+      List.not_mem_nil, or_false, List.length_replicate] at hr
+    rcases hr with rfl | rfl
+    · obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists hfo.2.1 hin
+      exact hfo.2.2.2.1 i hi
+    · exact fun ho ↦ (static_in h hpr hin).2 (hn.2.2.2 _ ho)
+
+/-- **The empty table at `608(%rsp)` at `r67`'s call**: the cut's words, which the walk leaves. -/
+theorem r67_table {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c r67 (PR67 c) g s)
+    {s1 : MachineState} (hm : Match (r67.envAt c.k g s.data) wR67.S0 s1.data)
+    (het : EmptyTableAt s1.data.dmem) :
+    HashTable.RawTableAtBy 32 hintE s1.data.dmem (c.base + BitVec.ofNat 64 616)
+      (Kraken.label! emptyGroupLabel).toBitVec emptyRT := by
+  have hword : ∀ X v, slot X + 8 ≤ fsz + 8 → (⟨0, slot X, 8, v⟩ : Write) ∈ r67.words →
+      (∀ t < 8, findWrite 0 (slot X + t) wR67.S0.mem = none) →
+      WordAt s1.data.dmem (c.base + BitVec.ofNat 64 (slot X)) 8
+        (v.eval (r67.envAt c.k g s.data)).toNat :=
+    fun X v hX hw hf ↦ cut_word rfl hA hm hX hw hf
+  have hma : ∀ o, c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 o =
+      c.base + BitVec.ofNat 64 (slot (608 + o)) := fun o ↦ by
+    rw [Repr.addr_add, show 616 + o = slot (608 + o) by simp only [slot]; omega]
+  exact emptyRT_at het
+      (hword 608 (.label emptyGroupLabel) (by decide) (by decide +kernel) (by decide +kernel))
+      (by
+        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, hma]
+        exact hword 616 (.lit 0) (by decide) (by decide +kernel) (by decide +kernel))
+      (by
+        rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, hma]
+        exact hword 624 (.lit 0) (by decide) (by decide +kernel) (by decide +kernel))
+      (by
+        rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, hma]
+        exact hword 632 (.lit 0) (by decide) (by decide +kernel) (by decide +kernel))
+
+/-- **`reserve_rehash`'s precondition at the call from `r67`**: the empty table at `608(%rsp)` (the
+cut's words, which the walk leaves), `RandomState`'s keys in RDX and RCX, the lists (at least one)
+in RSI, R8 `0`. -/
+theorem r67_pre (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c r67 (PR67 c) g s)
+    {s1 : MachineState} (hm : Match (r67.envAt c.k g s.data) wR67.S0 s1.data) {σ : RtState}
+    (hn : RtNow c.rc σ s1.data.dmem) (hk1 : Kept c.m0.dmem s1.data.dmem)
+    (hrsp : rspOf s1.data = c.base) (hdf1 : s1.data.df = false)
+    (hag1 : AgreeOn c.m0.dmem s1.data.dmem (staticsIn c.m0.dmem)) :
+    HashTable.TablePre 32 hintE (c.H (reg s1.data .rdx) (reg s1.data .rcx)) rehashPools
+      (fun m ↦ emptyRT.mask = 0 ∧ 1 ≤ (reg m .rsi).toNat ∧ reg m .rdx = reg s1.data .rdx ∧
+        reg m .rcx = reg s1.data .rcx ∧ reg m .r8 = 0#64)
+      c.rt c.S σ (Kraken.label! emptyGroupLabel).toBitVec emptyRT (fun _ ↦ none) s1.data := by
+  have hne := hA.p.2
+  have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 616 :=
+    leaf_ptr0 (A := r67) rfl hA.fixed hm (r := .rdi) (o := 616) (by decide +kernel)
+  have hrsi : reg s1.data .rsi = g 140 := hm.regs .rsi (.var 140) (by decide +kernel)
+  have hr8 : reg s1.data .r8 = 0#64 := hm.regs .r8 (.lit 0) (by decide +kernel)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hpools, het⟩ := h.statics.2.1 s1.data.dmem hag1
+  have hraw := r67_table hA hm het
+  have hmemP : ((".LCPI5_0" : Label), List.replicate 16 (0x80 : UInt8)) ∈
+      rehashPools ++ insertPools ++ decodeHintPools :=
+    List.mem_append_left _ (List.mem_append_left _ (by unfold rehashPools; exact List.mem_singleton_self _))
+  have hpool : BytesAt s1.data.dmem (Kraken.label! ".LCPI5_0").toBitVec (List.replicate 16 0x80) :=
+    (hpools _ hmemP).1
+  obtain ⟨hdisj, hnot⟩ := r67_disj h hn hk1 hrsp het.2.2.1 hpool
+  have hfo := objFrame h hn hk1 hrsp (o := 616) (n := 32) (by decide) (by decide) (by decide)
+  unfold HashTable.TablePre
+  refine ⟨hdf1, rtpre_of h hn hk1 hrsp, ?_, emptyRT_rep _, fun b hb ↦ ?_, fun p hp ↦ hpools p
+    (List.mem_append_left _ (List.mem_append_left _ hp)), ?_, ?_, ?_, rfl, ?_, rfl, rfl, hr8⟩
+  · rw [hrdi]
+    exact hraw
+  · simp [HashTable.block, emptyRT] at hb
+  · rw [hrdi]
+    simp only [HashTable.regions, HashTable.poolRegions, rehashPools, emptyRT, ↓reduceIte,
+      List.map_cons, List.map_nil, List.length_replicate, List.cons_append, List.nil_append]
+    exact hdisj
+  · rw [hrdi]
+    exact hnot
+  · rw [hrdi]
+    exact hfo.2.2.2.2
+  · rw [hrsi]
+    have : (g 140).toNat ≠ 0 := fun h0 ↦ hne (BitVec.eq_of_toNat_eq (by simpa using h0))
+    omega
+
+/-- **After `reserve_rehash` from `r67`**, granted or refused: given what it wrote within the
+table's header and the runtime's post, `SBase` with the new blocks and every instruction decoded. -/
+theorem r67_post (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c r67 (PR67 c) g s)
+    {s1 : MachineState} (hm : Match (r67.envAt c.k g s.data) wR67.S0 s1.data)
+    (hsame : ∀ a, ¬ InLim (r67.envAt c.k g s.data) dirty0 a → s1.data.dmem.get? a = s.data.dmem.get? a)
+    {σ : RtState} (hn : RtNow c.rc σ s1.data.dmem)
+    (ht : TodoOk c.rc σ (nameOpBlocks g) s1.data.dmem s1.data.dmem) (hlv : LiveFrom c σ)
+    (hin1 : ∀ p, c.R p → (c.m0.dmem.get? p).isSome → s1.data.dmem.get? p = c.m0.dmem.get? p)
+    (hk1 : Kept c.m0.dmem s1.data.dmem) (hrsp : rspOf s1.data = c.base)
+    (hhole1 : HoleKept c.m0 s1.data) (hag1 : AgreeOn c.m0.dmem s1.data.dmem (staticsIn c.m0.dmem))
+    {s2 : MachineState} {σ' : RtState} {W : BitVec 64 → Prop} {new : List HeapBlock}
+    (hrp : RtPost c.rt c.S σ σ' W s1.data s2.data)
+    (hWr : ∀ a, W a → InRange (c.base + BitVec.ofNat 64 616) 32 a) (hdf2 : s2.data.df = false)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone) (hlive : σ'.live = new ++ σ.live)
+    (hnd : new.Nodup) (hnew : ∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+      (s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
+    (hhole2 : HoleKept s1.data s2.data)
+    (htt' : TodoOk c.rc σ' (nameOpBlocks g) s1.data.dmem s2.data.dmem) :
+    SBase c (nameOpBlocks g ++ new) s2.data ∧ PC63 c g s2.data := by
+  have hrs : r67.rs.take 6 = baseRs := rfl
+  have hJ0 := hA.p.1.1
+  obtain ⟨-, -, -, hb⟩ := prog_len hJ0
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  have hx : (c.base + BitVec.ofNat 64 616).toNat = c.base.toNat + 616 :=
+    toNat_add_ofNat _ _ (by omega)
+  have hb2 := base_call h hn ht hlv hin1 hk1 hrsp hrp hdf2 (T := fun _ ↦ False)
+    (fun a ha ↦ .inl (inFrameOf h (o := 616) (n := 32) (by decide) (by decide) (hWr a ha)))
+    (fun _ h ↦ h.elim) hown hlive hnd hnew (hhole1.trans hhole2) hag1
+  refine ⟨hb2, pc63_mem hJ0 (SBase.left hb2)
+    (fun b hbm i hi ↦ ((htt'.2 b hbm).2.2.1 i hi).trans
+      (todo_same h hrs hA hb (by decide +kernel) hsame hbm hi))
+    (fun p hp hm0 ↦ (keep_post hrp hn hk1 hrsp hm0 (h.areas p hp).1
+        (fun hB ↦ (h.areas p hp).2.1 ((stack_scratch h).mp (below_stack h hB)))
+        fun hW ↦ (h.areas p hp).2.1 (map_scratch h (hWr _ hW))).trans
+      (hin1 p hp hm0 |>.trans (hb.2.2.1 p hp hm0).symm))
+    (fun o ho ↦ ?_) fun _ _ ↦ rfl⟩
+  have hy : (c.base + BitVec.ofNat 64 (slot 152 + o)).toNat = c.base.toNat + (slot 152 + o) :=
+    toNat_add_ofNat _ _ (by simp only [slot]; omega)
+  rw [keep_post hrp hn hk1 hrsp (held_frame h (by simp only [slot, fsz]; omega)).1
+    (held_frame h (by simp only [slot, fsz]; omega)).2.1
+    (frame_not_below h (by simp only [slot, fsz]; omega)) fun hW ↦ by
+      have := hWr _ hW
+      rw [inRange_iff (by omega), hx, hy] at this
+      simp only [slot] at this
+      omega]
+  exact leaf_frame rfl hA hm (by simp only [slot, fsz]; omega) (r67_pl o ho)
+
+/-- The ghosts after `reserve_rehash` from `r67`, below `144` but the table's and the keys': as
+before. -/
+theorem r67_ghosts {g : Nat → BitVec 64} {d : MachineData} {s2 : MachineData} {k : Nat}
+    (hk : k < 144) (hk' : k < 44 ∨ 49 < k) :
+    gC σ67R [(.rax, 146)] rrM (r67.envAt c.k g d) s2 k = g k := by
+  rw [gCsv (by simp; omega) (by simp [rrM]; omega)]
+  show (sv σ67R k).eval _ = _
+  rw [r67_low k hk hk']
+  rfl
+
+/-- **`r67`'s walk**: `reserve_rehash` for the lists, from the empty table at `608(%rsp)`, its
+return at `rR`. -/
+theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c.rt c.S)
+    {Q : MachineState → Prop}
+    (kRR : ∀ g s, AtS c rR (PRR c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : r67.rs.take 6 = baseRs := rfl
+  obtain ⟨⟨hJ, lists, hle, hchk, h140⟩, hne⟩ := hA.p
+  obtain ⟨-, -, -, hb⟩ := prog_len hJ
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hpl⟩ := hJ
+  have hb0 : (r67.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  have hm0 : Match (r67.envAt c.k g s.data) (withPL r67) s.data :=
+    (hA.m.withKnownBytes fun i hi ↦ by rw [hb0]; exact (hpl i hi).1).withKnownBytes
+      fun i hi ↦ by rw [hb0]; exact (hpl i hi).2
+  refine walk_then hp wR67 hA.wf ⟨rfl, trivial⟩ hA.pc hm0 ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  have hw : writesWithin wR67.S0 dirty0 = true := by decide +kernel
+  obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
+  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin1, hhole1, hag1⟩ := hb1
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  have hrsp : rspOf s1.data = c.base := by
+    have := leaf_ptr0 (A := r67) rfl hA.fixed hm (r := .rsp) (o := 0) (by decide +kernel)
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact this
+  have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 616 :=
+    leaf_ptr0 (A := r67) rfl hA.fixed hm (r := .rdi) (o := 616) (by decide +kernel)
+  have hrsi : reg s1.data .rsi = g 140 := hm.regs .rsi (.var 140) (by decide +kernel)
+  refine (call_step h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
+      show ¬ r < 6
+      omega)) hm hpc (todo := nameOpBlocks g) hn hk1 hrsp
+    (hrh (reg s1.data .rdx) (reg s1.data .rcx) σ (Kraken.label! emptyGroupLabel).toBitVec emptyRT
+      (fun _ ↦ none)) (r67_pre h hA hm hn hk1 hrsp hdf1 hag1) rfl (σs := σ67R) (res := [(.rax, 146)])
+    (resM := rrM) (lim := dirty0) (clim := [(0, 616, 648)]) (G := fun _ ↦ False) (fun _ h ↦ h.elim)
+    (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun s2 hq ↦ ?_).bind
+    fun s2 h2 ↦ kRR _ s2 h2
+  obtain ⟨hres, hhole2⟩ := hq
+  have hx : (c.base + BitVec.ofNat 64 616).toNat = c.base.toNat + 616 :=
+    toNat_add_ofNat _ _ (by omega)
+  -- What `reserve_rehash` writes, the table's header, is the call's range.
+  have hW0 : ∀ {W : BitVec 64 → Prop}, (∀ a, W a → InRange (c.base + BitVec.ofNat 64 616) 32 a) →
+      ∀ a, W a → InLim (r67.envAt c.k g s.data) [(0, 616, 648)] a := fun hWr a ha ↦ by
+    have := hWr a ha
+    rw [inRange_iff (by omega), hx] at this
+    exact ⟨(0, 616, 648), List.mem_singleton_self _, c.base, fsz + 8, base0 rfl hA.fixed s.data _,
+      by simp only; omega, by simp only; omega⟩
+  -- A block `start` owns is not the header.
+  have hnf : ∀ b ∈ nameOpBlocks g, ∀ j < b.2,
+      ¬ InRange (c.base + BitVec.ofNat 64 616) 32 (b.1 + BitVec.ofNat 64 j) := fun b hbm j hj hx ↦
+    (held_inFrame h (inFrameOf h (o := 616) (n := 32) (by decide) (by decide) hx)).not_fresh
+      ((ht.2 b hbm).2.1 j hj)
+  have hblk0 : HashTable.block 32 (Kraken.label! emptyGroupLabel).toBitVec emptyRT.mask = [] := rfl
+  have hlt32 := hints_lt h
+  have h140n : (g 140).toNat = lists := by rw [h140, toNat_ofNat_lt (by omega)]
+  rcases hres with ⟨hrax, hdf2, σ', ctrl', t', hrp, hown', hraw', hrep', hadd, -, hlive', hmv, -, -⟩ |
+    ⟨hrax, hdf2, σ', hrp, hng, hlive'⟩
+  · -- Granted: a table with room for the lists, in a block of `start`'s.
+    have hWr : ∀ a, (InRange (reg s1.data .rdi) 32 a ∨
+        InRegions (HashTable.block 32 (Kraken.label! emptyGroupLabel).toBitVec emptyRT.mask) a) →
+        InRange (c.base + BitVec.ofNat 64 616) 32 a := fun a ha ↦
+      ha.elim (fun ha ↦ by rwa [hrdi] at ha) fun ⟨r, hr, _⟩ ↦ by rw [hblk0] at hr; cases hr
+    have hown : ∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone := fun a ha ↦ by
+      rcases hown' a ha with h' | h' | ⟨r, hr, _⟩
+      · exact .inl h'
+      · exact .inr h'
+      · rw [hblk0] at hr
+        cases hr
+    have hlive : σ'.live = HashTable.block 32 ctrl' t'.mask ++ σ.live := by
+      rw [hlive', hblk0]
+      rfl
+    refine ⟨σ', _, hrp, fun a ha ↦ .inl (hW0 hWr a ha), hown, fun b hbm ↦ ⟨by
+      rw [hlive]; exact List.mem_append_right _ (ht.2 b hbm).1, fun j hj hW ↦ hnf b hbm j hj (hWr _ hW)⟩,
+      fun _ htt _ ↦ ?_⟩
+    have hnew : ∀ b ∈ HashTable.block 32 ctrl' t'.mask, 0 < b.2 ∧ ∀ i < b.2,
+        σ.own (b.1 + BitVec.ofNat 64 i) ∨ (s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone :=
+      fun b hbm ↦ by
+        refine ⟨?_, fun i hi ↦ ?_⟩
+        · unfold HashTable.block at hbm
+          split at hbm
+          · cases hbm
+          · rw [List.mem_singleton] at hbm
+            subst hbm
+            simp only
+            omega
+        · rcases hmv with hmv | hmv
+          · rw [hmv, hblk0] at hbm
+            cases hbm
+          · rcases ((hmv b hbm).2.2 i hi).1 with h' | h' | ⟨r, hr, _⟩
+            · exact .inl h'
+            · exact .inr h'
+            · rw [hblk0] at hr
+              cases hr
+    have hnd : (HashTable.block 32 ctrl' t'.mask).Nodup := by
+      unfold HashTable.block
+      split <;> simp
+    obtain ⟨hb2, hJ2⟩ := r67_post h hA hm hsame hn ht hlv hin1 hk1 hrsp hhole1 hag1 hrp hWr hdf2
+      hown hlive hnd hnew hhole2 (htt (TodoOk.self ht))
+    have h44 : gC σ67R [(.rax, 146)] rrM (r67.envAt c.k g s.data) s2.data 44 =
+        word s2.data.dmem (c.base + BitVec.ofNat 64 616) := by
+      show word _ ((r67.envAt c.k g s.data).base 0 + _) = _
+      rw [hb0]
+    rw [hrdi] at hraw'
+    have hctrl : word s2.data.dmem (c.base + BitVec.ofNat 64 616) = ctrl' :=
+      word_of_wordAt8 hraw'.ptr
+    have hnb : nameOpBlocks (gC σ67R [(.rax, 146)] rrM (r67.envAt c.k g s.data) s2.data) =
+        nameOpBlocks g := by
+      unfold nameOpBlocks
+      rw [r67_ghosts (by omega) (by omega), r67_ghosts (by omega) (by omega),
+        r67_ghosts (by omega) (by omega), r67_ghosts (by omega) (by omega)]
+    have hl0 : lists ≠ 0 := fun h0 ↦ hne (by rw [h140, h0])
+    rw [hrsi, h140n] at hadd
+    refine ⟨hJ2.congr' fun k hk ↦ r67_ghosts (by omega) (by omega), lists, hchk,
+      .inl ⟨hrax, t', ?_, ?_, rep_none hrep', fun h0 ↦ ?_, hadd⟩⟩
+    · rw [hnb, h44, hctrl]
+      exact hb2
+    · rw [h44, hctrl]
+      exact hraw'
+    · have := (hrep'.empty h0).2.1
+      omega
+  · -- Refused: the table as it was, its mask `0`.
+    refine ⟨σ', _, hrp, fun a ha ↦ ha.elim, hng, fun b hbm ↦ ⟨by rw [hlive']; exact (ht.2 b hbm).1,
+      fun _ _ h ↦ h⟩, fun _ htt _ ↦ ?_⟩
+    obtain ⟨-, hJ2⟩ := r67_post h hA hm hsame hn ht hlv hin1 hk1 hrsp hhole1 hag1 hrp
+      (new := []) (fun _ h ↦ h.elim) hdf2 hng (by rw [hlive']; rfl) List.nodup_nil
+      (fun _ h ↦ by cases h) hhole2 (htt (TodoOk.self ht))
+    have h45 : gC σ67R [(.rax, 146)] rrM (r67.envAt c.k g s.data) s2.data 45 =
+        word s2.data.dmem (c.base + BitVec.ofNat 64 624) := by
+      show word _ ((r67.envAt c.k g s.data).base 0 + _) = _
+      rw [hb0]
+    refine ⟨hJ2.congr' fun k hk ↦ r67_ghosts (by omega) (by omega), lists, hchk, .inr ⟨hrax, ?_⟩⟩
+    rw [h45]
+    refine word_of_wordAt8 (x := 0#64) ((cut_word (A := r67) rfl hA hm (X := 616) (v := .lit 0)
+      (by decide) (by decide +kernel) (by decide +kernel)).of_agree fun i hi ↦ ?_)
+    rw [Repr.addr_add]
+    exact keep_post hrp hn hk1 hrsp (held_frame h (by simp only [slot, fsz]; omega)).1
+      (held_frame h (by simp only [slot, fsz]; omega)).2.1
+      (frame_not_below h (by simp only [slot, fsz]; omega)) id
+
+/-- **`rR`'s walk**: `reserve_rehash` refused, to `errMap` with `ALLOC_FAILED`; granted, to
+`group`. -/
+theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c rR (PRR c) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : rR.rs.take 6 = baseRs := rfl
+  obtain ⟨hJ, lists, hchk, hres⟩ := hA.p
+  have hJ0 := hJ
+  obtain ⟨prog, hmp, hplen, hb⟩ := prog_len hJ
+  obtain ⟨-, -, -, -, -, -, hg, -, -, -, hpl⟩ := hJ
+  have hchk' : checkPcs prog.length c.ct.hints none 0 = pure lists := by rw [hplen]; exact hchk
+  have hb0 : (rR.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  have hm0 : Match (rR.envAt c.k g s.data) (withPL rR) s.data :=
+    (hA.m.withKnownBytes fun i hi ↦ by rw [hb0]; exact (hpl i hi).1).withKnownBytes
+      fun i hi ↦ by rw [hb0]; exact (hpl i hi).2
+  -- The map's table's 32 bytes at the leaf: as at `rR`.
+  have hmap : ∀ {s1 : MachineState}, Match (rR.envAt c.k g s.data) wRR.S0 s1.data → ∀ i < 32,
+      s1.data.dmem.get? (c.mapA + BitVec.ofNat 64 i) = s.data.dmem.get? (c.mapA + BitVec.ofNat 64 i) :=
+    fun hm i hi ↦ by
+      rw [show c.mapA + BitVec.ofNat 64 i = c.base + BitVec.ofNat 64 (slot 608 + i) by
+        unfold SC.mapA; exact Repr.addr_add _ _ _]
+      exact leaf_frame rfl hA hm (by simp only [slot, fsz]; omega) (rR_map i hi)
+  have e0 : (SBool.cmp .eq .W64 (.var 146) (.lit 18446744073709551615)).eval (rR.envAt c.k g s.data) =
+      decide (g 146 = BitVec.ofNat 64 (2 ^ 64 - 1)) := ev_eqW64 _ _ _
+  refine walk_then hp wRR hA.wf ⟨trivial, trivial, trivial⟩ hA.pc hm0
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- Refused: to `errMap`, `ALLOC_FAILED`, the map the empty one.
+    have e : (SBool.cmp .eq .W64 (.var 146) (.lit 18446744073709551615)).not.eval
+        (rR.envAt c.k g s.data) = true := hc.1
+    rw [ev_not, e0] at e
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at e
+    obtain ⟨-, h45⟩ := hres.resolve_left fun hr ↦ e hr.1
+    obtain ⟨e29, e30, e31, e33, e34⟩ := rM_sv
+    refine kM _ s1 (edge_step h hrs hA hb hm hpc (B := errMap) (σs := σOf errMap wRR.S0) (p := 6)
+      (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) fun hb1 _ ↦ ?_)
+    have hmask : fieldOf s1.data.dmem c.mapA 1 = 0 := by
+      unfold fieldOf
+      rw [ProverX64V3Clmul.Shim.wordOf_congr (d := s.data.dmem) fun t ht ↦ by
+          rw [Repr.addr_add]; exact hmap hm (8 * 1 + t) (by omega),
+        show c.mapA + BitVec.ofNat 64 (8 * 1) = c.base + BitVec.ofNat 64 (slot 616) by
+          unfold SC.mapA; exact Repr.addr_add _ _ _,
+        frame_word (A := rR) rfl hA (X := 616) (j := 45) (by decide), h45]
+      rfl
+    have hnb : nameOpBlocks (gOf (σOf errMap wRR.S0) (rR.envAt c.k g s.data)) = nameOpBlocks g := by
+      unfold nameOpBlocks
+      rw [gOf_var e30, gOf_var e31, gOf_var e33, gOf_var e34]
+      rfl
+    have hhb : ProverAsm.Model.End.hintsBlocks s1.data.dmem c.mapA = [] := by
+      unfold ProverAsm.Model.End.hintsBlocks
+      simp only [hmask, ↓reduceIte]
+    refine ⟨[true, true, false], allocFailed, leads_map_fail h hmp hchk', ?_, by decide, ?_,
+      fun h0 ↦ absurd hmask h0⟩
+    · show ((sv (σOf errMap wRR.S0) 29).eval _).toNat = _
+      rw [e29]
+      rfl
+    · rw [hhb, List.append_nil, hnb]
+      exact hb1
+  · -- Granted: to `group`.
+    have e : (SBool.cmp .eq .W64 (.var 146) (.lit 18446744073709551615)).not.eval
+        (rR.envAt c.k g s.data) = false := hc.1
+    rw [ev_not, e0] at e
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e
+    obtain ⟨-, t, hbt, hraw, hrep, hmask, hgrow⟩ := hres.resolve_right fun hr ↦ hr.1 e
+    obtain ⟨e44, e36, e37, e38, e39, e40, e41, e42, e43, e50, e51⟩ := rG_sv
+    have hgl : ∀ k, k < 36 → gOf σRG (rR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_low rG_low hk
+    have h44 : gOf σRG (rR.envAt c.k g s.data) 44 = g 44 := gOf_var e44
+    refine kG _ s1 (edge_step (A := rR) (B := group) h rfl hA hbt hm hpc (σs := σRG) (p := 6)
+      (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) fun hb1 hsame ↦ ?_)
+    have hJ1 := pc63_leaf h rfl rfl hA hJ0 hm (by decide +kernel) rR_pl hsame (SBase.left hb1)
+      (g' := g) fun _ _ ↦ rfl
+    obtain ⟨prog', hmp', -, hlen', -, hN', -, -, -, hov', -⟩ := hJ1
+    obtain rfl : prog = prog' := by rw [hmp] at hmp'; exact Except.ok.inj hmp'
+    have hnb : nameOpBlocks (gOf σRG (rR.envAt c.k g s.data)) = nameOpBlocks g := by
+      unfold nameOpBlocks
+      rw [hgl 30 (by omega), hgl 31 (by omega), hgl 33 (by omega), hgl 34 (by omega)]
+    refine ⟨[true, true, true], c.A.names, prog, lists, t, leads_group' h hmp hchk',
+      by rw [hchk']; rfl, by rw [hplen]; exact instrs_lt h, ?_,
+      hN'.congr fun k h1 h2 ↦ hgl k (by omega), ?_, ?_, rep_none hrep, fun h0 ↦ absurd h0 hmask,
+      hgrow, ?_⟩
+    · rw [hnb, h44]
+      exact hb1
+    · unfold OpsVec at hov' ⊢
+      rw [hgl 33 (by omega), hgl 34 (by omega), hgl 35 (by omega)]
+      exact hov'
+    · rw [h44]
+      refine rawTable_keep hraw hrep (fun i hi ↦ hmap hm i hi) fun j hj ↦ ?_
+      -- Control byte `j`: in the table's block, one of `start`'s.
+      have hmem : (g 44 - BitVec.ofNat 64 (HashTable.ctrlOff 32 (t.mask + 1)),
+          HashTable.ctrlOff 32 (t.mask + 1) + t.mask + 1 + 16) ∈
+          nameOpBlocks g ++ HashTable.block 32 (g 44) t.mask := by
+        apply List.mem_append_right
+        unfold HashTable.block
+        simp only [hmask, ↓reduceIte]
+        exact List.mem_singleton_self _
+      have := todo_same h hrs hA hbt (by decide +kernel) hsame hmem
+        (i := HashTable.ctrlOff 32 (t.mask + 1) + j)
+        (by simp only [HashTable.ctrlLen] at hj; simp only; omega)
+      rwa [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at this
+    · refine areasW_of h hg ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+        first
+        | (show (sv σRG 36).eval _ = _; rw [e36]; rfl)
+        | (show (sv σRG 37).eval _ = _; rw [e37]; rfl)
+        | (show (sv σRG 38).eval _ = _; rw [e38]; rfl)
+        | (show (sv σRG 39).eval _ = _; rw [e39]; rfl)
+        | (show (sv σRG 40).eval _ = _; rw [e40]; rfl)
+        | (show (sv σRG 41).eval _ = _; rw [e41]; rfl)
+        | (show (sv σRG 42).eval _ = _; rw [e42]; rfl)
+        | (show (sv σRG 43).eval _ = _; rw [e43]; rfl)
+        | (show (sv σRG 50).eval _ = _; rw [e50]; rfl)
+        | (show (sv σRG 51).eval _ = _; rw [e51]; rfl)
+
+/-- **`r67`'s walk to its ends**: `reserve_rehash` refused, to `errMap`; granted, to `group`. -/
+theorem r67Walk (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c.rt c.S)
+    {Q : MachineState → Prop}
+    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s :=
+  stepR67 h hp hrh (stepRR h hp kM kG)
 
 end
 
