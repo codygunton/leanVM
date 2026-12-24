@@ -105,9 +105,10 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b0_next] at hpc1
     exact C.s_b1 T h13 h0 hpc1 rest
 
-/-- **`drop_glue::<isa::program::Program>` meets `ProgramDropSpec`**, using the hint map's drop's
-code and `free`'s contract (`FreeSpec`, its stack `Sf`, `176` bytes below the drop's callees' `S`:
-the drop's frame, `80` bytes, and the hint map drop's, `96`). -/
+/-- **`drop_glue::<isa::program::Program>` meets `ProgramDropSpec`**, the hole left alone (from
+`prog_spec`), using the hint map's drop's code and `free`'s contract (`FreeSpec`, its stack `Sf`,
+`176` bytes below the drop's callees' `S`: the drop's frame, `80` bytes, and the hint map drop's,
+`96`). -/
 theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
     (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
     (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S) :
@@ -131,7 +132,7 @@ theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
       · exact (hbk b hb i hi).1
       · exact (hbk b hb i hi).2.1
   have h := prog_spec (S := S - 80) hp hph hdk hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
-  refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, _, hdf'⟩, _⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
+  refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, _, hdf'⟩, hhole⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf', hhole⟩
   rw [hS80] at hpost
   rw [hbl]
   exact hpost
