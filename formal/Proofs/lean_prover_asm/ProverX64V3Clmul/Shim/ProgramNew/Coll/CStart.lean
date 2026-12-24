@@ -123,7 +123,7 @@ theorem cs_start (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S A P g st) (hA0 : A.rs[0]? = some (17, fsz + 8)) {cj : Nat} {t : PNode} {h : Nat}
     (hb : PhaseG rt r cj t.blocks g st.data) (hsh : PShape st.data.dmem h none t)
-    (hc0 : t.count = 0) {Sl : SState} {d' : MachineData}
+    (hc0 : t.count = 0) (hh : h < 2 ^ 64) {Sl : SState} {d' : MachineData}
     (hm : Match (A.envAt r.k g st.data) Sl d') (hw : writesWithin Sl [(0, 0, fsz)] = true)
     {g' : Nat → BitVec 64} (hg : ∀ j ∈ phGhosts, g' j = g j) (h77 : g' 77 = 0) :
     CS rt r cj t h st.data.dmem 0 [] (BTree.nodeBlocks progGeom t) g' d' := by
@@ -138,7 +138,7 @@ theorem cs_start (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
   have hrt := hb.1.2.2.2.2.2.2.2.2.2.2.2
   refine ⟨phaseG_ghosts hg ⟨blkG_perm hp.1 hperm, hp.2⟩, hsh, by rw [h77, hc0]; rfl, by omega,
     Nat.zero_le _, fun b => ?_, fun b hbn i hi => ?_, fun i hi => by simp at hi, fun i hi => ?_,
-    by unfold NoWrap; rw [hc0]; exact Nat.le_of_lt (g' 73).isLt, ?_⟩
+    by unfold NoWrap; rw [hc0]; exact Nat.le_of_lt (g' 73).isLt, ?_, hh⟩
   · rw [ProverAsm.Bus.X64.BTree.restBlocks_zero]
     exact ⟨fun h => ⟨h, List.not_mem_nil⟩, fun h => h.1⟩
   · have hx : b ∈ (g 31, 128 * r.prog.length) ::

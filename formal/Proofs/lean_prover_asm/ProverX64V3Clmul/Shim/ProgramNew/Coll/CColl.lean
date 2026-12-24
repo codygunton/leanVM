@@ -139,7 +139,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     refine ⟨?_, h106.trans (by rw [h77, hn0])⟩
     have hf : BTree.freedTo progGeom t0 t0.count 0 = [] := by simp [ProverAsm.Bus.X64.BTree.freedTo]
     rw [hf, h0]
-    refine cs_start hr hS hA rfl hph hsh h0 hm hw (fun j hj => gOf_none ?_) (by rw [h77, hn0]; rfl)
+    refine cs_start hr hS hA rfl hph hsh h0 (g 70).isLt hm hw (fun j hj => gOf_none ?_) (by rw [h77, hn0]; rfl)
     refine ProverAsm.Bus.X64.LayoutOf.DyingNext.lookup_none fun q hq he => ?_
     rcases List.mem_append.mp hq with hq | hq
     · exact (hσ' q hq).2.2.2 (he ▸ hj)

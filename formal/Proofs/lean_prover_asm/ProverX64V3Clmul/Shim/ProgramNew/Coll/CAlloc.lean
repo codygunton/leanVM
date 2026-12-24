@@ -43,7 +43,8 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
   rcases hcase with h0 | ⟨hrt2, hkeep, hmap, hnw⟩
   · exact .inl h0
   refine .inr ⟨t, h, D, BTree.nodeBlocks progGeom t, ⟨⟨?_, ?_⟩, hsh, by rw [e 77 (by decide)]; exact h77,
-    hcn, Nat.zero_le _, fun b => ?_, fun b hb' i hi => ?_, fun i hi => by simp at hi, hmap, hnw, ?_⟩, hc0,
+    hcn, Nat.zero_le _, fun b => ?_, fun b hb' i hi => ?_, fun i hi => by simp at hi, hmap, hnw, ?_,
+    by rw [← h70]; exact (g 70).isLt⟩, hc0,
     by rw [e 69 (by decide)]; exact h69, by rw [e 70 (by decide)]; exact h70,
     by rw [e 71 (by decide)]; exact h71, by unfold Tag; rw [e 79 (by decide)]; exact htag⟩
   · have hvb : vecBlock 32 t.count (g' 73).toNat = [(g' 73, 32 * t.count)] := by

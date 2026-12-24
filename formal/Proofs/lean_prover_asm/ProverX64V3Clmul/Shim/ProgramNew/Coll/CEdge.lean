@@ -276,6 +276,116 @@ theorem ww_h0_1 : writesWithin wHd0.S1 [(0, 0, fsz)] = true := by decide +kernel
 theorem ww_h0_2 : writesWithin wHd0.S2 [(0, 0, fsz)] = true := by decide +kernel
 theorem ww_h0_3 : writesWithin wHd0.S3 [(0, 0, fsz)] = true := by decide +kernel
 
+
+/-! ## The loop's edges: their covers, writes and stores -/
+
+abbrev σHCl : List (Nat × Sym) := (81, .lit 0) :: σH0
+abbrev σHSt : List (Nat × Sym) := (76, inc (.var 76)) :: (84, .ptr 11 0) :: (79, .var 76) :: σH0
+abbrev σRSt : List (Nat × Sym) := [(76, .lit 1), (84, .ptr 11 0), (79, .lit 0), (74, .lit 0)]
+abbrev σRCl : List (Nat × Sym) := [(81, .lit 0), (74, .lit 0)]
+abbrev σCaX : List (Nat × Sym) := [(75, slotE), (84, .var 88), (82, .var 81)]
+abbrev σCaR : List (Nat × Sym) :=
+  [(75, slotE), (84, .var 88), (82, .bin .and .W64 (.var 81) (.lit 7)), (83, .lit 0)]
+abbrev σNrR : List (Nat × Sym) := [(75, .bin .add .W64 (.load 11 0 8) (.lit 368)), (83, inc (.var 83))]
+abbrev σNrS : List (Nat × Sym) := [(75, .load 11 0 8), (76, .lit 0)]
+abbrev σNrX : List (Nat × Sym) :=
+  [(75, .bin .add .W64 (.load 11 0 8) (.lit 368)), (82, .bin .sub .W64 (.var 81) (inc (.var 83)))]
+abbrev σX7X : List (Nat × Sym) := [(75, .bin .add .W64 (e368 11) (.lit 368)), (82, dec8 (.var 82))]
+abbrev σX7S : List (Nat × Sym) := [(75, e368 11), (76, .lit 0)]
+abbrev σS2H : List (Nat × Sym) := [(79, .bin .merge .W8 (.var 79) (.lit 1)), (74, inc (.var 74))]
+abbrev σZl : List (Nat × Sym) := [(89, .ptr 11 0), (88, .load 11 0 8)]
+
+theorem cov_h_cl : (hd.dirty ++ [(0, 0, fsz)]).all (covered σHCl [] hd cl) = true := by decide +kernel
+theorem ww_h4 : writesWithin wHd.S4 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_h_st : (hd.dirty ++ [(0, 0, fsz)]).all (covered σHSt [] hd st) = true := by decide +kernel
+theorem ww_h5 : writesWithin wHd.S5 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_rt_st : (rt.dirty ++ [(0, 0, fsz)]).all (covered σRSt [] rt st) = true := by decide +kernel
+theorem ww_rt0 : writesWithin wRt.S0 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_rt_cl : (rt.dirty ++ [(0, 0, fsz)]).all (covered σRCl [] rt cl) = true := by decide +kernel
+theorem ww_rt1 : writesWithin wRt.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_cl_cc : (cl.dirty ++ []).all (covered σCc [] cl cc) = true := by decide +kernel
+theorem ww_cl1 : writesWithin wCl.S1 [] = true := by decide +kernel
+theorem ww_cc : writesWithin wCc.S0 [(0, 0, 8)] = true := by decide +kernel
+theorem rsp_cc : wCc.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem rdi_cc : wCc.S0.reg .rdi = some (.var 89) := by decide +kernel
+theorem cov_cc_ca : (cc.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] cc ca) = true := by decide +kernel
+theorem cov_ca_cl : (ca.dirty ++ []).all (covered [(75, .var 88)] [] ca cl) = true := by decide +kernel
+theorem ww_ca0 : writesWithin wCa.S0 [] = true := by decide +kernel
+theorem cov_ca_nx : (ca.dirty ++ []).all (covered σCaX [] ca (nx 0)) = true := by decide +kernel
+theorem ww_ca3 : writesWithin wCa.S3 [] = true := by decide +kernel
+theorem cov_ca_nr : (ca.dirty ++ []).all (covered σCaR [] ca nr) = true := by decide +kernel
+theorem ww_ca4 : writesWithin wCa.S4 [] = true := by decide +kernel
+theorem cov_nr_nr : (nr.dirty ++ []).all (covered σNrR [] nr nr) = true := by decide +kernel
+theorem ww_nr0 : writesWithin wNr.S0 [] = true := by decide +kernel
+theorem cov_nr_st : (nr.dirty ++ []).all (covered σNrS [] nr st) = true := by decide +kernel
+theorem ww_nr1 : writesWithin wNr.S1 [] = true := by decide +kernel
+theorem cov_nr_nx : (nr.dirty ++ []).all (covered σNrX [] nr (nx 0)) = true := by decide +kernel
+theorem ww_nr2 : writesWithin wNr.S2 [] = true := by decide +kernel
+theorem cov_nx0 : ((nx 0).dirty ++ []).all (covered [(75, .load 11 0 8)] [] (nx 0) (nx 1)) = true := by
+  decide +kernel
+theorem cov_nx_mid : ∀ j < 6, ((nx (j + 1)).dirty ++ []).all
+    (covered [(75, e368 11)] [] (nx (j + 1)) (nx (j + 2))) = true := by decide +kernel
+theorem cov_nx7_nx : ((nx 7).dirty ++ []).all (covered σX7X [] (nx 7) (nx 0)) = true := by decide +kernel
+theorem ww_nx7_0 : writesWithin wNx7.S0 [] = true := by decide +kernel
+theorem cov_nx7_st : ((nx 7).dirty ++ []).all (covered σX7S [] (nx 7) st) = true := by decide +kernel
+theorem ww_nx7_1 : writesWithin wNx7.S1 [] = true := by decide +kernel
+theorem cov_st_st2 : (st.dirty ++ [(0, 0, fsz)]).all (covered σSt [] st st2) = true := by decide +kernel
+theorem ww_st1 : writesWithin wSt.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_st2_hd : [(0, 0, fsz), (8, 0, 56)].all (covered σS2H [] st2 hd) = true := by decide +kernel
+theorem cov_st2_z : [(0, 0, fsz), (8, 0, 56)].all (covered [(106, .var 77)] [] st2 z) = true := by
+  decide +kernel
+theorem born_st2 : [((14 : Nat), (0 : Nat), (32 : Nat))].all
+    (fun q ↦ st2.born.contains q.1 && decide (q.2.2 ≤ sizeAt st2.toCut q.1)) = true := by decide +kernel
+theorem ww_st2_0 : writesWithin wSt2.S0 [(0, 0, fsz), (14, 0, 32)] = true := by decide +kernel
+theorem ww_st2_1 : writesWithin wSt2.S1 [(0, 0, fsz), (14, 0, 32)] = true := by decide +kernel
+theorem fw_key : ∀ t < 8, findWrite 14 (0 + t) wSt2.S0.mem =
+    some (.loadx 12 8 (.bin .mul .W64 (.var 79) (.lit 8)) 8, t) := by decide +kernel
+theorem fw_cap : ∀ t < 8, findWrite 14 (8 + t) wSt2.S0.mem = some (.var 86, t) := by decide +kernel
+theorem fw_buf : ∀ t < 8, findWrite 14 (16 + t) wSt2.S0.mem = some (.load 13 8 8, t) := by
+  decide +kernel
+theorem fw_len : ∀ t < 8, findWrite 14 (24 + t) wSt2.S0.mem = some (.load 13 16 8, t) := by
+  decide +kernel
+theorem fw_key1 : ∀ t < 8, findWrite 14 (0 + t) wSt2.S1.mem =
+    some (.loadx 12 8 (.bin .mul .W64 (.var 79) (.lit 8)) 8, t) := by decide +kernel
+theorem fw_cap1 : ∀ t < 8, findWrite 14 (8 + t) wSt2.S1.mem = some (.var 86, t) := by decide +kernel
+theorem fw_buf1 : ∀ t < 8, findWrite 14 (16 + t) wSt2.S1.mem = some (.load 13 8 8, t) := by
+  decide +kernel
+theorem fw_len1 : ∀ t < 8, findWrite 14 (24 + t) wSt2.S1.mem = some (.load 13 16 8, t) := by
+  decide +kernel
+theorem cov_z_zc : (z.dirty ++ []).all (covered [(89, .ptr 11 0)] [] z zc) = true := by decide +kernel
+theorem ww_z0 : writesWithin wZ.S0 [] = true := by decide +kernel
+theorem cov_z_zl : (z.dirty ++ []).all (covered σZl [] z zl) = true := by decide +kernel
+theorem ww_z1 : writesWithin wZ.S1 [] = true := by decide +kernel
+theorem ww_zl : writesWithin wZl.S0 [(0, 0, 8)] = true := by decide +kernel
+theorem rsp_zl : wZl.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem rdi_zl : wZl.S0.reg .rdi = some (.var 89) := by decide +kernel
+theorem cov_zl_za : (zl.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] zl za) = true := by decide +kernel
+theorem cov_za_zl : (za.dirty ++ []).all (covered σZl [] za zl) = true := by decide +kernel
+theorem ww_za0 : writesWithin wZa.S0 [] = true := by decide +kernel
+theorem cov_za_zc : (za.dirty ++ []).all (covered [(89, .ptr 11 0)] [] za zc) = true := by decide +kernel
+theorem ww_za1 : writesWithin wZa.S1 [] = true := by decide +kernel
+theorem ww_zc : writesWithin wZc.S0 [(0, 0, 8)] = true := by decide +kernel
+theorem rsp_zc : wZc.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem rdi_zc : wZc.S0.reg .rdi = some (.var 89) := by decide +kernel
+theorem cov_zc_zf : (zc.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] zc zf0) = true := by decide +kernel
+theorem ww_zf : writesWithin wZf.S0 [(0, 0, fsz)] = true := by decide +kernel
+theorem cov_zf_srt : (zf.dirty ++ [(0, 0, fsz)]).all (covered [] [] zf srt) = true := by decide +kernel
+theorem cov_zd_zd : (zd.dirty ++ []).all (covered [(83, inc (.var 83)), (75, e368 11)] [] zd zd) = true := by
+  decide +kernel
+theorem ww_zd0 : writesWithin wZd.S0 [] = true := by decide +kernel
+theorem cov_zd_z : (zd.dirty ++ []).all (covered [(75, e368 11)] [] zd z) = true := by decide +kernel
+theorem ww_zd1 : writesWithin wZd.S1 [] = true := by decide +kernel
+theorem cov_zd_zx : (zd.dirty ++ []).all
+    (covered [(75, e368 11), (82, .bin .sub .W64 (.var 70) (inc (.var 83)))] [] zd (zx 0)) = true := by
+  decide +kernel
+theorem cov_zx_mid : ∀ j < 7, ((zx j).dirty ++ []).all (covered [(75, e368 11)] [] (zx j) (zx (j + 1))) =
+    true := by decide +kernel
+theorem cov_zx7_zx : ((zx 7).dirty ++ []).all (covered [(75, e368 11), (82, dec8 (.var 82))] [] (zx 7) (zx 0)) =
+    true := by decide +kernel
+theorem cov_zx7_z : ((zx 7).dirty ++ []).all (covered [(75, e368 11)] [] (zx 7) z) = true := by
+  decide +kernel
+theorem ww_zx7 : writesWithin wZx7.S0 [] = true := by decide +kernel
+
 end
 
 end ProverX64V3Clmul.Shim.ProgramNew.Coll

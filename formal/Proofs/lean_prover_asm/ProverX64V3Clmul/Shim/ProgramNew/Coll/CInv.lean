@@ -13,7 +13,7 @@ collect carries `CS`: the blocks' loop (`PhaseG`) with the function holding the 
 the entries' buffers and the `Vec`'s; the map `t` of height `h` as it was at `coll` in the memory `D`
 (`PShape`), its `count` the `Vec`'s capacity `L` (ghost `77`); after `k` entries moved, `F` of the
 front's path freed, the live nodes those of `restBlocks t k` not in `F`, as in `D`; the `Vec`'s
-buffer (ghost `73`) holding the first `k` entries; the live nodes each once.
+buffer (ghost `73`) holding the first `k` entries; the live nodes each once; the height below `2^64`.
 
 - `phaseG_write`: the loop's facts across writes on the stack and in the blocks besides the loop's.
 - `nb_facts`, `nb_apart`: a block the function holds is live, mapped, not at `0`; two are apart.
@@ -48,7 +48,7 @@ def CS (cj : Nat) (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (F live : List H
     (∀ b, b ∈ live ↔ BTree.Live (BTree.restBlocks progGeom t k) F b) ∧
     BTree.Agree live D d.dmem ∧ ElemsAt d.dmem (g 73).toNat (t.entries.take k) ∧
     Mapped d.dmem (g 73) (32 * t.count) ∧ NoWrap (g 73) (32 * t.count) ∧
-    (BTree.restBlocks progGeom t k).Nodup
+    (BTree.restBlocks progGeom t k).Nodup ∧ h < 2 ^ 64
 
 end
 
