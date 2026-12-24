@@ -180,11 +180,12 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     · exact .inl h
     · exact .inr (.inl h)
   · exact hq.elim
-  · rcases hq with hq | hq | hq
+  · rcases hq with hq | hq | hq | hq
     · exact .inr (.inr (.inl hq))
     · exact .inr (.inl (below_stack he hq))
     · exact .inl (.inr (by simpa using hq))
-  · exact .inr (.inr (.inr hq))
+    · exact .inr (.inr (.inr (.inr hq)))
+  · exact .inr (.inr (.inr (.inl hq)))
 
 /-- **The return past `start`'s success**: `exit_with` for the run's writes `W`, given the status,
 the buffer's bytes and, where the entry runs the executor, the callees' run one the model allows. -/

@@ -34,7 +34,7 @@ variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 /-- A frame byte is steady. -/
 theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
     c.Steady (c.base + BitVec.ofNat 64 i) := by
-  obtain ⟨h1, h2, h3⟩ := held_frame he hi
+  obtain ⟨h1, h2, h3, -⟩ := held_frame he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
   have hg := he.gotApart _ objs_stack l hl j hj
   apply hg
@@ -49,7 +49,7 @@ theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
 /-- A byte of the output's struct is steady. -/
 theorem steady_outp (he : EntryHyp c x R) {i : Nat} (hi : i < 32) :
     c.Steady (c.outp + BitVec.ofNat 64 i) := by
-  obtain ⟨h1, h2, h3⟩ := held_outp he hi
+  obtain ⟨h1, h2, h3, -⟩ := held_outp he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
   have hg := he.gotApart (c.outp, 32) (by simp [Ctx.objs]) l hl j hj
   apply hg
@@ -153,7 +153,7 @@ def Rc (c : Ctx) (σ : RtState) (G : BitVec 64 → Prop) (d1 : MachineData) (a :
 
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's base, the runtime's memory fresh, the cut's
 first six regions the entry's and its others (born) clear of the footprint. `W` is the call's
-ranges `clim` or the fresh blocks `G`. -/
+ranges `clim` or `G`: fresh blocks, or the statics memory. -/
 theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -161,7 +161,7 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.Fresh a)
+    (hG : ∀ a, G a → c.Fresh a ∨ c.SM a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
@@ -181,7 +181,9 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     rcases h with h | h | h | h
     · exact hf a (hown a h)
     · exact .inl (.inr (.inl h))
-    · exact hf a (hG a h)
+    · rcases hG a h with h | h
+      · exact hf a h
+      · exact .inl (.inr (.inr (.inr h)))
     · refine .inr ?_
       unfold Unm
       cases h0 : c.m0.dmem.get? a with
@@ -195,8 +197,10 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · have hh := held_base he hrs hlab hA h6 hr hi
       rintro (h | h | h | h)
       · exact hh.not_fresh (hown _ h)
-      · exact hh.2.2 h
-      · exact hh.not_fresh (hG _ h)
+      · exact hh.2.2.1 h
+      · rcases hG _ h with h | h
+        · exact hh.not_fresh h
+        · exact hh.2.2.2 h
       · have := hk0 _ hh.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this

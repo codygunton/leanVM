@@ -218,10 +218,10 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       (h.elim id False.elim)), ?_⟩
   · rcases h with h | h
     · exact .inl (.inr (.inl h))
-    · exact .inl (.inr (.inr h))
+    · exact .inl (.inr (.inr (.inl h)))
   · have hr6 : r' < 6 := regions_lt hr'
     rcases h with h | h
-    · exact (held_base he rfl rfl hA hr6 hr' hi).2.2 h
+    · exact (held_base he rfl rfl hA hr6 hr' hi).2.2.1 h
     · exact base_not_buf he rfl rfl hA hr6 hr' hi h
   · rw [hgC]
     have hrt2 : Rt c (rb ++ (r.elems 0 ++ r.wb ++ r.bl)) dp s2.data.dmem :=

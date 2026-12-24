@@ -210,7 +210,8 @@ def JumpTableAt [Host] (d : DataMem) (k : Nat) : Prop :=
 abbrev frameSize : Nat := 912
 
 /-- **A call of the entry**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, the
-callees' stack `S`, the output's buffer `buf` of `cap` bytes. -/
+callees' stack `S`, the output's buffer `buf` of `cap` bytes, the statics memory `SM` its callees
+may write (the end theorem's `StaticsMem M`). -/
 structure Ctx where
   k : Nat
   m0 : MachineData
@@ -219,6 +220,7 @@ structure Ctx where
   σ₀ : RtState
   buf : BitVec 64
   cap : Nat
+  SM : BitVec 64 → Prop
 
 namespace Ctx
 
@@ -275,11 +277,14 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
-  /-- **A placeholder** until 13(a) gives `start` its statics memory (`StaticsMem M`): `TABLES` in
-  the statics memory `start` gets here, none (`fun _ ↦ False`). It cannot hold, so `entry_spec` is
-  vacuous until 13(a) replaces this field. -/
-  smTables : ∀ i < ProgramNew.tablesRegion.2,
-    (fun _ : BitVec 64 ↦ False) (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)
+  /-- **The statics memory `SM`** (the end theorem's `StaticsMem M`): data memory at the entry,
+  none of the runtime's, apart from the GOT slots, the entry's objects, the read-only data `start`
+  reads (`startRo`) and the input's areas. -/
+  sm : ∀ p, c.SM p → (c.m0.dmem.get? p).isSome ∧ ¬ c.σ₀.own p ∧ GotApart p 1 ∧
+    (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) ∧ (∀ r ∈ startRo, ¬ InRange r.1 r.2 p) ∧ ¬ R p
+  /-- `TABLES` and its buffers in the statics memory (`Program::new`'s `g_pow` builds them). -/
+  smTables : ∀ r ∈ ProgramNew.tablesRegion :: Build.X64.gPowBlocks c.m0.dmem, ∀ i < r.2,
+    c.SM (r.1 + BitVec.ofNat 64 i)
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 

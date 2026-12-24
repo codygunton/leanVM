@@ -162,7 +162,9 @@ theorem hjt_held (he : EntryHyp c x R) {i : Nat} (hi : i < 64) :
     c.Held (c.hjt + BitVec.ofNat 64 i) := by
   have hap := hjt_stack he
   have hnw : NoWrap c.hjt 64 := he.hintsJt.2.1
-  refine ⟨he.hintsJt.1 i hi, he.hintsJtOwn i hi, fun hB ↦ ?_⟩
+  refine ⟨he.hintsJt.1 i hi, he.hintsJtOwn i hi, fun hB ↦ ?_, fun hs ↦ (he.sm _ hs).2.2.2.2.1
+    (c.hjt, 64) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      List.mem_cons_self))) (inRange_of hnw hi)⟩
   have := he.rsp
   have hs := stack_toNat he
   unfold Ctx.Below at hB
@@ -352,7 +354,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     obtain ⟨hl, hf, -⟩ := ht1.2 b (by simpa using hb)
     obtain ⟨j, hj, rfl⟩ := inRange_exists (hn1.2.1.2.2 b hl).2.1 hin
     exact hf j hj
-  refine ⟨callEff_rt he hrs rfl hA hpost hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h) hfreshG
+  refine ⟨callEff_rt he hrs rfl hA hpost hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h) (fun a h ↦ .inl (hfreshG a h))
       (fun r b n h6 hr ↦ absurd (regions_lt hr) (by simp [lWfreed, lAfter, mk, baseRs]; omega)),
     fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by simp [lDropped, lAfter, mk, baseRs]),
     fun _ hq ↦ (List.not_mem_nil hq).elim, fun _ hq ↦ (List.not_mem_nil hq).elim,
