@@ -996,8 +996,32 @@ def topologyInitLabel : Label :=
 def poolInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_"
 
+/-- The `Once::call` vtable that `OnceLock<Topology>::initialize` passes (`.data.rel.ro`). -/
+def topoOnceVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.10"
+
+/-- The closure in that vtable's `call_mut` slot: `call_once_force`'s closure around
+`default_topology`. -/
+def topoOnceClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtCsbEINLP2WzYj_8parallel8topology8TopologyE10initializeNCINvB1a_11get_or_initNvB1I_16default_topologyE0zE0E0B1K_"
+
+/-- **`TOPOLOGY` at its setup's entry `m`**, with `S` bytes of stack: either fresh, its `Once` word
+(at `16`) `3` (incomplete, as the image holds it) and the vtable's `call_mut` word (at `32`) the
+closure, data memory that does not wrap around, off the scratch stack and off the word; or complete
+with a valid count (`TopologyAt`). A complete word over counts that are not valid is neither: the
+image never holds one, and a setup that completes writes valid counts. -/
+def TopoReady [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∧
+    WordAt m.dmem (addrOf topoOnceVtableLabel + 32#64) 8
+      (Kraken.label! topoOnceClosureLabel).toBitVec.toNat ∧
+    NoWrap (addrOf topoOnceVtableLabel + 32#64) 8 ∧
+    ∀ p, InRange (addrOf topoOnceVtableLabel + 32#64) 8 p →
+      ¬ scratchRet m S p ∧ ¬ InRange (addrOf topologyLabel + 16#64) 4 p) ∨
+    ∃ T, TopologyAt T m.dmem
+
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
-scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
+scratch stack and the return address and apart from the runtime's GOT slots, fresh or complete
+(`TopoReady`), the direction flag clear and RSP `8` modulo `16` (System V; the setup calls
+`Once::call`, whose contract asks both), it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
 `num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`, whose docstring says what
@@ -1009,7 +1033,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
       NoWrap (addrOf topologyLabel) 24 ∧
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p) ∧
-      GotApart (addrOf topologyLabel) 24)
+      GotApart (addrOf topologyLabel) 24 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ TopoReady S m)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m')
 

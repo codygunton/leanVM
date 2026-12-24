@@ -133,7 +133,7 @@ variable [Host] {k S : Nat}
 `topoW`. -/
 theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
     TopologyInitSpec wrt S := by
-  rintro σ m ⟨hpre, hmap, -, hstk, hga⟩
+  rintro σ m ⟨hpre, hmap, -, hstk, hga, -, -, -⟩
   rw [htopo] at hmap hstk hga
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
   obtain ⟨h, hi⟩ := hpre.2.1
