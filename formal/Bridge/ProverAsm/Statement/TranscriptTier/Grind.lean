@@ -272,9 +272,7 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ
 /-- **`grind`'s contract**, with the thread's block of thread-local storage at `tb` (worker `0`'s
 of the scratches `sc`), its `WORKER_ID` at `cell`, the workers' `SCRATCH` at its `@DTPOFF` `off`,
 and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`: it
-returns as `GrindPost`, or the run reaches an entry of `allocFailureEntries` (`SpecOrAlloc`). No
-other stop entry is reached: a panic, an abort or a `CapacityOverflow` of the proof's growth
-(`PsCallPre`'s bound excludes it) does not occur. -/
+returns as `GrindPost`, or the run reaches an entry of `allocFailureEntries` (`SpecOrAlloc`). -/
 def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T p wp (sc : Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
     SpecOrAlloc (Kraken.label! grindSym)

@@ -15,11 +15,13 @@ fewer than 24 bytes free (`reserve_leaf`), and the nonce sent (`push_exit`). Wit
 more a window is dispatched (`disp_step`), by `dispatch_spec` from `drain`'s, the closure's and the
 futex wake's contracts.
 
-The run reaches no stop entry but an entry of `allocFailureEntries` (`SpecOrAlloc`): the walks
-refute every panic leaf, the proof's growth does not overflow its capacity
-(`grind_reserve_no_overflow`, from `PsCallPre`'s bound), and `do_reserve_and_handle` and `drain`
-reach no other stop entry (`ReserveSpecAlloc`; `DrainStopsAlloc`, a named hypothesis until decision
-14(c) states the pool's contracts with `SpecOrAlloc`).
+The run reaches no stop entry but an entry of `allocFailureEntries` (`SpecOrAlloc`). The proof
+refutes more than the statement says: the walks refute every panic leaf, and the proof refutes the
+`CapacityOverflow` of the proof's growth (`grind_reserve_no_overflow`, from `PsCallPre`'s bound),
+though `allocFailureEntries` holds `raw_vec::handle_error`, which that overflow reaches.
+`do_reserve_and_handle` and `drain` reach no other stop entry (`ReserveSpecAlloc`;
+`DrainStopsAlloc`, a named hypothesis until decision 14(c) states the pool's contracts with
+`SpecOrAlloc`).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
