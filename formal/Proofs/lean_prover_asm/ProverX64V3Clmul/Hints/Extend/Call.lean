@@ -80,7 +80,7 @@ theorem call (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0
     (hbl : h.blocks t = P ++ O ++ Q) (hbl' : h'.blocks t' = P ++ N ++ Q)
     (hgp : GPowAt d'.dmem c.a h' t') (hinv : t'.Inv) (hlive : BlocksLive σ' d'.dmem N)
     (hswap : LiveSwap σ σ' O N) (hmv : Moved c.S σ σ' d d' O N)
-    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) :
+    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hhk : HoleKept d d') :
     Carry c σ' h' t' d' := by
   have hT := C.T
   have hN := C.N_ge
@@ -181,7 +181,8 @@ theorem call (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0
       · exact .inr hb'
       · exact .inl (.inr hb')
   refine
-    { fr := hfr
+    { hole := cr.hole.trans hhk
+      fr := hfr
       saves := fun x hx' ↦ (cr.saves x hx').of_agree fun i hi ↦ by
         have hx'' : 64 ≤ x.1 ∧ x.1 + 8 ≤ 112 := by
           simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx'

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
@@ -419,6 +420,8 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   have hpre1 : RtPre rt S σ st1.data := RtPre.of_push (j := 32) hrt ersp1 hk1 hso1
   have F01 : Frame rt σ σ (InRange (rspOf m - 32#64) 32) (fun _ ↦ False) m st1.data :=
     Frame.of_writes hrt hk1 hso1 fun p hp ↦ by unfold scratchRet; unfold InRange at hp ⊢; bv_omega
+  have hh01 : HoleKept m st1.data :=
+    holeKept_of_writes hrt hso1 fun p hp ↦ by unfold scratchRet; unfold InRange at hp ⊢; bv_omega
   have hb0 : env0.regions[0]? = some (stackBelow m 32, 40) := rfl
   have hpbx : KeccakF.WordAt st1.data.dmem (stackBelow m 32 + BitVec.ofNat 64 16) (reg m .rbx) :=
     hm1.bytesAt_write hb0 (by decide) head_push.1
@@ -430,7 +433,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   -- `malloc(256)`.
   refine call_then hpc1 (hmal σ) ⟨hpre1, by rw [erdi1]; decide, hdf1.trans hdf⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
-  obtain ⟨hpost1, hres⟩ := hal
+  obtain ⟨hpost1, hres, hh12⟩ := hal
   have F12 := Frame.of_post hpost1
   have hsv1 := hpost1.1
   have ersp2 : rspOf st2.data = rspOf m - 32#64 + 8#64 := by rw [hrsp2, ersp1]
@@ -570,6 +573,8 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
         (by unfold InRange at h ⊢; omega)
     · exact hgaBuf l hl i hi h
   have Ft4 := Frame.ext Ft2 hk24 hso4 hW4own hW4got
+  have hh24 : HoleKept st2.data st4.data := HoleKept.of_sameOutside hso4 fun q hq ↦
+    hq.elim (fun hq ↦ (sFrame2.at (by unfold InRange at hq ⊢; omega)).1) fun hq ↦ (sBuf.at hq).1
   have Fs4 := (F12.trans Ft4).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id
   have hpre4 : RtPre rt S σ1 st4.data :=
     RtPre.of_frame hpre1 Fs4 (ersp4.trans ersp1.symm) le_rfl fun _ h ↦ h.elim
@@ -604,7 +609,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   refine call_then hpc4 (hcal σ1) ⟨hpre4, by rw [erdi4, ersi4]; decide,
     hdf4.trans (hdf3.trans hdf2)⟩
     fun st5 hpc5 hrsp5 ⟨hcp, hdf5⟩ ↦ ?_
-  obtain ⟨σ2, ⟨hpost2, hres2⟩, hzero⟩ := hcp
+  obtain ⟨σ2, ⟨hpost2, hres2, hh45⟩, hzero⟩ := hcp
   rw [erdi4, ersi4] at hres2 hzero
   have hsv2 := hpost2.1
   have F45 := Frame.of_post hpost2
@@ -672,6 +677,8 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   have hW7got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange out 56 (gotAddr l + BitVec.ofNat 64 i) :=
     fun l hl i hi ↦ hgapart l hl i hi
   have Ft7 := Frame.ext Ft5 hk57 hso7 hW7own hW7got
+  have hh57 : HoleKept st5.data st7.data :=
+    HoleKept.of_sameOutside hso7 fun q hq ↦ (sOut5.at hq).1
   have Fm7 := Frame.ext Fm5 hk57 hso7 hW7own hW7got
   have F57 := Frame.ext (rt := rt) (σ0 := σ2) (W0 := fun _ ↦ False) (G := fun _ ↦ False)
     ⟨fun _ h ↦ h, hpost2.2.1, hpost2.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hpost2.2.2.2.2.2⟩
@@ -783,7 +790,8 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
       · rw [addr_add, addr_add]
         exact hz7 i hi (8 + i') (by omega)
     · simpa [Index.new] using htags7
-  refine ⟨?_, ?_, hdf7.trans (hdf6.trans hdf5), σ2, ⟨buf, tags⟩, ?_, ?_, hidx, ?_, ?_⟩
+  refine ⟨?_, ?_, hdf7.trans (hdf6.trans hdf5), σ2, ⟨buf, tags⟩, ?_, ?_, hidx, ?_,
+    ⟨?_, (((hh01.trans hh12).trans hh24).trans hh45).trans hh57⟩⟩
   · rw [hpc7]
     exact load_ret (F := 32) (rest := [(out, 56)]) (StackOk.mono hst (by omega)) hret5
   · show st7.data.regs.get64 .rsp = _
