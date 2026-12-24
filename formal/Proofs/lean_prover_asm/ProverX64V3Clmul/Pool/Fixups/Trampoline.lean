@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Pool.Fixups.Claim
 public import ProverX64V3Clmul.Runtime.Common
+import ProverAsm.Runtime.Hole
+import ProverX64V3Clmul.Pool.Hole
 
 /-!
 # The fixups trampoline (x86-64)
@@ -151,7 +153,10 @@ theorem fixupsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime.Runti
   rcases h with h | ⟨hpc, hrsp, hso, hsv, hdf'⟩
   · exact .inr h
   refine .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
-    hdf'.trans hdf⟩, ?_⟩
+    hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The claim writes only the segments' counts and its stack, both mapped: the hole stays unmapped.
+  · exact holeKept_of_eff hst hso (tasks_same fx F _ m.dmem)
+      fun p ⟨e, he, x, hx, hr⟩ ↦ NativeRustcX64.Mapped.isSome_of_inRange (hinv.mapped e he x hx) hr
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ F.J fx p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
