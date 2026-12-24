@@ -28,6 +28,14 @@ def σRegs (B : Cut2) (S : SState) : List (Nat × Sym) :=
     | .var j => if 18 ≤ j then (S.reg p.1).map (j, ·) else none
     | _ => none
 
+/-- The ghosts of `B`'s vector registers' lanes, as the leaf `S` has them. -/
+def σVregs (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.vregs.flatMap fun p ↦ match S.vreg p.1 with
+    | some ls => (p.2.zipIdx).filterMap fun q ↦ match q.1 with
+      | .var j => if 18 ≤ j then some (j, vlaneAt ls q.2) else none
+      | _ => none
+    | none => []
+
 /-- The ghosts of `B`'s frame words, as the leaf `S` has them. -/
 def σWords (B : Cut2) (S : SState) : List (Nat × Sym) :=
   B.words.filterMap fun w ↦ match w.r, w.v with
@@ -46,12 +54,17 @@ def σWin (σ : List (Nat × Sym)) (A B : Cut2) : List (Nat × Sym) :=
 
 /-- The ghosts at the edge from `A` to `B` by the leaf `S`. -/
 def σOf (A B : Cut2) (S : SState) : List (Nat × Sym) :=
-  let σ := σRegs B S ++ σWords B S
+  let σ := σRegs B S ++ σVregs B S ++ σWords B S
   σ ++ σWin σ A B
 
-/-- What a walk from `A` may write: its dirty ranges and its writable windows, whole. -/
+/-- The base regions' bytes a walk may write: the frame below the pushed registers (`2400`), the
+result, the `Mem`, the `Run`, the steps' `Vec` (`Top.BaseLim`). -/
+def baseLim : List (Nat × Nat × Nat) :=
+  [(0, 0, 2400), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24)]
+
+/-- What a walk from `A` may write: `baseLim` and its writable windows, whole. -/
 def limOf (A : Cut2) : List (Nat × Nat × Nat) :=
-  A.dirty ++ ((A.rs.drop nBase).zipIdx nBase).filterMap fun p ↦
+  baseLim ++ ((A.rs.drop nBase).zipIdx nBase).filterMap fun p ↦
     if A.ro.contains p.2 then none else some (p.2, 0, p.1.2)
 
 /-- The edge from `A` to `B` by the leaf `S`: `edgeOk2` with the ghosts `σOf`, the windows new,

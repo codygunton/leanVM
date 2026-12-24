@@ -32,7 +32,6 @@ sym_walk wPn4 := run code jt stops pn4.i pn4.S
 sym_walk wPf := run code jt stops pf.i pf.S
 sym_walk wPq := run code jt stops pq.i pq.S
 sym_walk wQu := run code jt stops qu.i qu.S
-sym_walk wQuT := run code jt stops quT.i quT.S
 sym_walk wAg1589 := run code jt stops ag1589.i ag1589.S
 sym_walk wAg4753 := run code jt stops ag4753.i ag4753.S
 sym_walk wFr := run code jt stops fr.i fr.S
@@ -79,9 +78,6 @@ theorem okPq : ((run code jt stops pq.i pq.S).getD []).all (leafOk pq) = true :=
 
 theorem okQu : ((run code jt stops qu.i qu.S).getD []).all (leafOk qu) = true := by
   rw [wQu]; decide +kernel
-
-theorem okQuT : ((run code jt stops quT.i quT.S).getD []).all (leafOk quT) = true := by
-  rw [wQuT]; decide +kernel
 
 theorem okAg1589 : ((run code jt stops ag1589.i ag1589.S).getD []).all (leafOk ag1589) = true := by
   rw [wAg1589]; decide +kernel

@@ -7,11 +7,11 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
-# `segments::run`'s serial part (x86-64): `predict`'s ratio (798 to 975)
+# `segments::run`'s serial part (x86-64): `predict`'s ratio to `F64::inv` (798 to 894)
 
-The two walks through `predict`'s inline `F192` arithmetic (the norm of `c1`'s word before
-`F64::inv`, the product by the inverse after it), each value's term built once per distinct
-subterm (`sym_walk_shared`): their own module, for their size.
+The walk through `predict`'s inline `F192` norm of `c1`'s word before `F64::inv`, each value's
+term built once per distinct subterm (`sym_walk_shared`): its own module, for its size
+(`WalksG` the products after it).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial

@@ -14,7 +14,7 @@ templates by directive (`cutAt`), the callees' writes by return directive (`call
 check (`leafOk`).
 
 Ghosts from 170 on: 170 the count R13 holds through the ratio, 171 to 173 the registers at
-`F64::inv`'s return, 177 the ratio, 178 the
+`F64::inv`'s return, 177 the ratio, 190 to 194 the first product's parts (`rtM`), 178 the
 arguments' old pointer at `grow_one`'s return, 179 the arguments' new entry, 180 the block R12
 frees at 1591, 181 and 182 RBP and R14 at the at1 cursors' `free`'s return, 183 to 188 iteration
 2's cell as the loop's body copied it into the frame.
@@ -48,6 +48,13 @@ values, the ratio's block's products, are the step's (`SegWalk/Arith`), not the 
 def rtInv : Cut2 :=
   sc 895 ([(.rax, .var 173), (.r15, .var 171), (.rbp, .var 172), (.r13, .var 170),
     (.r14, .var 157)] ++ a2R) (plW ++ c2W)
+
+/-- Between `predict`'s two products (directive 922): `c2.word * inv(c1.word)`'s reduced low limb
+(RDX, 190) and its parts (XMM1's lanes, 191, 192), `.LCPI485_0` in XMM9 (193, 194). -/
+def rtM : Cut2 :=
+  sc 922 ([(.rdx, .var 190), (.r15, .var 171), (.rbp, .var 172), (.r13, .var 170),
+    (.r14, .var 157)] ++ a2R) (plW ++ c2W)
+    (vregs := [(.mm1, [.var 191, .var 192]), (.mm9, [.var 193, .var 194])])
 
 /-- The argument found (`.LBB485_123`): R15 the ratio (177). -/
 def ag : Cut2 :=
@@ -109,9 +116,6 @@ def pq : Cut2 := sc 1051 ((.r13, .ptr 4 0) :: a2R) w3W
 /-- The qualification (`.LBB485_129`, 1086). -/
 def qu : Cut2 := sc 1086 ((.r13, .ptr 4 0) :: a2R) w3W
 
-/-- After `TOPOLOGY`'s initialization (1677). -/
-def quT : Cut2 := sc 1677 ((.r13, .ptr 4 0) :: a2R) w3W
-
 /-! ## Back to the loop's head, and the epilogue -/
 
 /-- `Again` at 1589: R12 `frame1`'s buffer (180). -/
@@ -138,8 +142,8 @@ def ce4 : Cut2 := sc 4839 []
 /-- The templates of part a1, by directive. -/
 def cuts : List Cut2 :=
   [head, w1, w1m, w1l, w1s, w2, a1m, a1v, a1q, a1o, a1u, a1j, f1m, f1l, f1c, w3, a2m, a2v, a2q, a2o,
-    a2u, a2j, d0, dm, dm2, dl, dr, ds, dj, p0, pl, pc, pc2, pv, rt, rtInv, ag, agG, ap, pe, pn, pn1,
-    pn2, pn3, pn4, pf, pq, qu, quT, ag1589, ag4753, fr, fr1, ce1, ce2, ce3, ce4]
+    a2u, a2j, d0, dm, dm2, dl, dr, ds, dj, p0, pl, pc, pc2, pv, rt, rtInv, rtM, ag, agG, ap, pe, pn, pn1,
+    pn2, pn3, pn4, pf, pq, qu, ag1589, ag4753, fr, fr1, ce1, ce2, ce3, ce4]
 
 /-- The cuts of `segments::run`'s table part a1 reaches without a template of its own: `Checks 3`
 (1123), a2's `DropPred` (1545), `Ready` (1873), `Ret` (4843). -/
@@ -153,12 +157,11 @@ def cutAt (i : Nat) : Option Cut2 := cuts.find? (·.i == i)
 
 /-- What the callee that returns to directive `i` writes besides its results (`callOk2`'s `clim`):
 `walk::<Mem>` the result's slot (body `1024`-`1128`) and the objects, `RawVec::grow_one` and
-`do_reserve_and_handle` the `Vec` at body `1024`, `TOPOLOGY`'s initialization `TOPOLOGY`;
-`malloc`, `free` and `F64::inv` nothing. -/
+`do_reserve_and_handle` the `Vec` at body `1024`; `malloc`, `free` and `F64::inv` nothing.
+(`TOPOLOGY`'s initialization, a call to 1677, is not reached.) -/
 def callLim : Nat → List (Nat × Nat × Nat)
   | 56 | 98 | 373 => [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)]
   | 625 | 985 => [(0, 1032, 1048)]
-  | 1677 => [(12, 0, 20)]
   | _ => []
 
 /-- A leaf of a walk from `A`: at a template (`walkEdge`), at a cut of the table (`topStops`, the
