@@ -219,8 +219,8 @@ theorem tag_fw (P : r.Loc) (H : OpPre r.c) {T0 : Cut2} (hrs : T0.rs = rs0 ++ [])
   rw [hd] at hq
   simp only [RowKit.kitDirty, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at hb hlo hhi
-  all_goals try (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb;
-    rw [e8] at hlo hhi)
+  all_goals try
+    (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb; rw [e8] at hlo hhi)
   · refine .inl ?_
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
     omega
