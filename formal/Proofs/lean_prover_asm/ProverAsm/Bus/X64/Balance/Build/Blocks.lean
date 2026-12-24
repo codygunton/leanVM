@@ -927,10 +927,10 @@ theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   refine (alloc_stepE (XB := [7]) h hSr hA rfl rfl hok hmiss hl hstop (show 7 ≤ 8 by decide) rfl
     (show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl) (by rw [hB, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; rfl)
     (by rw [hB, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; rfl) rfl
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
-    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) (n := 48 * n) (by omega) (al := MallocAligned (48 * n))
+    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; omega, h2⟩) (n := 48 * n) (by omega) (al := MallocAligned (48 * n))
     (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
   intro st2 σ' σ1 L' hs1 hreg' hq' hs2 hkeep _
   set g' := (call1065 s).ghosts (c1065 s) lf.S env st2.data with hg'
