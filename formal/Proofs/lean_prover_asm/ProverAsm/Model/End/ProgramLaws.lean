@@ -95,10 +95,10 @@ def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (hs : List (Nat × List RHint)) : Prop :=
   ∃ (ctrl : BitVec 64) (n : Nat), WordAt d (a + 72#64) 8 ctrl.toNat ∧
     WordAt d (a + 96#64) 8 hs.length ∧
-    (hs ≠ [] → ctrl.toNat % 16 = 0 ∧ n % 16 = 0 ∧ 32 * n ≤ ctrl.toNat ∧ NoWrap ctrl n ∧
+    (hs ≠ [] → ctrl.toNat % 16 = 0 ∧ n % 16 = 0 ∧ NoWrap ctrl n ∧
       Mapped d ctrl n ∧ ReadsIn R ctrl n ∧ (fullPos d ctrl n).length = hs.length ∧
       ∀ t (ht : t < hs.length),
-        Mapped d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
+        32 * ((fullPos d ctrl n).getD t 0 + 1) ≤ ctrl.toNat ∧ Mapped d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
           ReadsIn R (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
           WordAt d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 4 hs[t].1 ∧
           VecIn R d (bucketOf ctrl ((fullPos d ctrl n).getD t 0) + 8#64) 40 (HintIn R d) hs[t].2)
@@ -132,10 +132,10 @@ on its 48 bytes and its blocks. The instance belongs to the representation's (`P
 integrator). -/
 structure ProgramLaws (PR : ProgramRepr) : Prop where
   program : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
-    {bl : List HeapBlock}, PR.programAt d a p bl →
+    {bl : List HeapBlock}, PR.programAt d a p bl → NoWrap a 216 → (∀ b ∈ bl, NoWrap b.1 b.2) →
     ProgramIn (fun q ↦ InRange a 216 q ∨ InRegions bl q) d a p
   elem : ∀ {d : DataMem} {e : BitVec 64} {x : String × List (List E)}, PR.witnessElem d e x →
-    ElemIn (fun q ↦ InRange e 48 q ∨ InRegions (elemBlocks d e) q) d e x
+    NoWrap e 48 → (∀ b ∈ elemBlocks d e, NoWrap b.1 b.2) → ElemIn (fun q ↦ InRange e 48 q ∨ InRegions (elemBlocks d e) q) d e x
 
 end
 

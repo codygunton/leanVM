@@ -1,0 +1,591 @@
+module
+
+public import ProverAsm.Model.End.Repr
+public import ProverAsm.Model.End.ProgramLaws
+import ProverAsm.Runtime.Bytes
+import ProverAsm.Heavy
+
+/-!
+# The pinned build's representation meets `ProgramLaws`
+
+`shimRepr_laws`: a `Program` and a witness element as `shimRepr` lays them out (`Repr.lean`, read
+through the restriction of memory to their bytes and blocks) are what `execute_once` reads
+(`ProgramIn`, `ElemIn`, `ProgramLaws.lean`), on their own bytes and blocks, given that none of them
+wraps around.
+
+The restriction `r` of memory `d` agrees with `d` wherever it holds a byte (`Agrees`), and a byte
+it holds is one of its blocks: each field `Repr.lean` reads through `r` from mapped bytes is the
+same word of `d` (`wordAt_of`), and each byte it reads is among the reads `R` (`reads_of`). A
+`Vec` as `Repr.lean` states it is one as `ProgramLaws.lean` states it (`vecIn_of_body`), its buffer
+not wrapping since its block does not. An op's fields (`OpAt`) are `opFields`, a hint's (`RHintAt`)
+`hintFields`, at the same offsets. The hint map's control bytes read by groups of 16 are `16
+⌈(mask + 1) / 16⌉`: with 16 buckets or more, the buckets' bytes; with fewer, the trailing `EMPTY`s
+after them, which hold no full bucket (`fullPos_eq`). The program's sites are empty (`start` passes
+`Vec::new()` for `fn_ranges` and `src_lines`).
+-/
+
+namespace ProverAsm.Model.End.Repr
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
+open ProverAsm.Model.Execute (Op RHint)
+open ProverX64V3Clmul.Execute.WalkMem
+
+@[expose] public section
+
+/-! ## Memory that agrees where it holds a byte -/
+
+/-- `r` agrees with `d` wherever it holds a byte. -/
+def Agrees (r d : DataMem) : Prop := ∀ q, (r.get? q).isSome → r.get? q = d.get? q
+
+theorem agrees_restrict (d : DataMem) (bl : List HeapBlock) : Agrees (restrict d bl) d :=
+  fun _ h ↦ restrict_eq h
+
+/-- A byte the restriction holds lies in one of its blocks. -/
+theorem inRegions_of_restrict {d : DataMem} {bl : List HeapBlock} {q : BitVec 64}
+    (h : ((restrict d bl).get? q).isSome) : InRegions bl q := by
+  rw [restrict_get?] at h
+  cases hin : bl.any fun b ↦ decide ((q - b.1).toNat < b.2) with
+  | false => rw [hin] at h; simp at h
+  | true =>
+    obtain ⟨b, hb, hlt⟩ := List.any_eq_true.mp hin
+    exact ⟨b, hb, of_decide_eq_true hlt⟩
+
+section
+variable {r d : DataMem} (hag : Agrees r d)
+include hag
+
+theorem mapped_of {a : BitVec 64} {n : Nat} (h : Mapped r a n) : Mapped d a n :=
+  fun i hi ↦ by rw [← hag _ (h i hi)]; exact h i hi
+
+theorem wordOf_of {a : BitVec 64} {n : Nat} (h : Mapped r a n) : wordOf r a n = wordOf d a n :=
+  wordOf_congr fun i hi ↦ hag _ (h i hi)
+
+/-- **A word read through `r` from mapped bytes** is the same word of `d`. -/
+theorem wordAt_of {a : BitVec 64} {n v : Nat} (h : Mapped r a n) (hv : wordOf r a n = v) :
+    WordAt d a n v :=
+  ⟨mapped_of hag h, (wordOf_of hag h).symm.trans hv⟩
+
+end
+
+theorem mapped_sub {r : DataMem} {a : BitVec 64} {n o k : Nat} (h : Mapped r a n) (hk : o + k ≤ n) :
+    Mapped r (a + BitVec.ofNat 64 o) k := fun i hi ↦ by
+  rw [add_ofNat_add]; exact h _ (by omega)
+
+/-- The field of `k` bytes at `o` of mapped bytes at `a`. -/
+theorem field_of {r d : DataMem} (hag : Agrees r d) {a : BitVec 64} {n o k v : Nat}
+    (h : Mapped r a n) (hk : o + k ≤ n) (hv : wordOf r (a + BitVec.ofNat 64 o) k = v) :
+    WordAt d (a + BitVec.ofNat 64 o) k v :=
+  wordAt_of hag (mapped_sub h hk) hv
+
+/-- The `n` bytes from `a`, mapped in `r`, are among the reads `R` of every byte `r` holds. -/
+theorem reads_of {r : DataMem} {R : BitVec 64 → Prop} (hR : ∀ q, (r.get? q).isSome → R q)
+    {a : BitVec 64} {n : Nat} (h : Mapped r a n) : ReadsIn R a n :=
+  fun i hi ↦ hR _ (h i hi)
+
+theorem byteAt_eq (r : DataMem) (a : BitVec 64) (o : Nat) :
+    byteAt r a o = wordOf r (a + BitVec.ofNat 64 o) 1 := by
+  simp [byteAt, wordOf]
+
+theorem add_zero' (a : BitVec 64) : a + BitVec.ofNat 64 0 = a := by
+  simp
+
+theorem toNat_ofNat_word (d : DataMem) (a : BitVec 64) :
+    (BitVec.ofNat 64 (wordOf d a 8)).toNat = wordOf d a 8 := by
+  rw [BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (by have := wordOf_lt_pow d a 8; simpa using this)
+
+/-- The `size`-byte elements from `ptr`, each mapped, map their `size · n` bytes. -/
+theorem mapped_array {r : DataMem} {ptr size n : Nat}
+    (h : ∀ j < n, Mapped r (elemAddr ptr size j) size) :
+    Mapped r (BitVec.ofNat 64 ptr) (size * n) := fun i hi ↦ by
+  have hs : 0 < size := Nat.pos_of_ne_zero fun h0 ↦ by simp [h0] at hi
+  have hj : i / size < n := (Nat.div_lt_iff_lt_mul hs).mpr (by rw [Nat.mul_comm]; exact hi)
+  have := h (i / size) hj (i % size) (Nat.mod_lt _ hs)
+  rwa [elemAddr, add_ofNat_add, add_ofNat_add, Nat.div_add_mod] at this
+
+/-- A block not wrapping holds its sub-range: the `size` bytes of element `j < cap` of a buffer of
+`cap` elements at `ptr` do not wrap. -/
+theorem noWrap_elem {ptr size cap j : Nat} (hp : ptr < 2 ^ 64)
+    (h : NoWrap (BitVec.ofNat 64 ptr) (size * cap)) (hj : j < cap) :
+    NoWrap (elemAddr ptr size j) size := by
+  unfold NoWrap at h ⊢
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp] at h
+  have h1 : size * j + size ≤ size * cap := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hj
+  rw [elemAddr, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp,
+    Nat.mod_eq_of_lt (by omega : size * j % 2 ^ 64 < 2 ^ 64)]
+  have h2 : size * j < 2 ^ 64 := by omega
+  rw [Nat.mod_eq_of_lt h2, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-! ## `Vec`s -/
+
+theorem u64At_lt (r : DataMem) (a : BitVec 64) (o : Nat) : u64At r a o < 2 ^ 64 := by
+  have := wordOf_lt_pow r (a + BitVec.ofNat 64 o) 8; simpa [u64At] using this
+
+theorem wordAt8_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
+  have := wordOf_lt_pow d a 8; rw [h.2] at this; simpa using this
+
+/-- A `Vec`'s elements, each mapped, map its buffer's `size · len` bytes. -/
+theorem VecBody.mapped {α : Type} {r : DataMem} {size align cap ptr : Nat}
+    {elem : BitVec 64 → α → Prop} {xs : List α} (hb : VecBody r size align elem cap ptr xs) :
+    Mapped r (BitVec.ofNat 64 ptr) (size * xs.length) :=
+  mapped_array fun j hj ↦ (hb.2.2.2.2 j hj).1
+
+/-- A `Vec`'s buffer of `len` elements does not wrap when its block does not. -/
+theorem VecBody.noWrap {α : Type} {r : DataMem} {size align cap ptr : Nat}
+    {elem : BitVec 64 → α → Prop} {xs : List α} (hb : VecBody r size align elem cap ptr xs)
+    (hnw : ∀ b ∈ vecBlock size cap ptr, NoWrap b.1 b.2) :
+    NoWrap (BitVec.ofNat 64 ptr) (size * xs.length) := by
+  rcases Nat.eq_zero_or_pos xs.length with h0 | hpos
+  · unfold NoWrap; rw [h0, Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
+  · have hc : cap ≠ 0 := by have := hb.1; omega
+    have := hnw _ (by simp [vecBlock, hc])
+    unfold NoWrap at this ⊢
+    have : size * xs.length ≤ size * cap := Nat.mul_le_mul_left _ hb.1
+    simp only at *
+    omega
+
+/-- Element `j` of a `Vec`'s buffer does not wrap when its block does not. -/
+theorem VecBody.noWrap_elem {α : Type} {r : DataMem} {size align cap ptr : Nat}
+    {elem : BitVec 64 → α → Prop} {xs : List α} (hb : VecBody r size align elem cap ptr xs)
+    (hnw : ∀ b ∈ vecBlock size cap ptr, NoWrap b.1 b.2) (hp : ptr < 2 ^ 64) {j : Nat}
+    (hj : j < xs.length) : NoWrap (elemAddr ptr size j) size := by
+  have hc : cap ≠ 0 := by have := hb.1; omega
+  exact noWrap_elem hp (hnw _ (by simp [vecBlock, hc])) (by have := hb.1; omega)
+
+
+/-- **A `Vec` as `Repr.lean` states it is one as `ProgramLaws.lean` does**: its header at `a` in
+`d` (capacity `cap`, pointer `ptr`, its length), its 24 bytes among `R`; its body (`VecBody`, read
+through `r`) whose buffer's block does not wrap; each element as `elem'` says, from `elem`, its
+bytes mapped in `r` and not wrapping. -/
+theorem vecIn_of_body {α : Type} {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+    (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {size align cap ptr : Nat}
+    {elem elem' : BitVec 64 → α → Prop} {xs : List α}
+    (hcap : WordAt d a 8 cap) (hptr : WordAt d (a + 8#64) 8 ptr)
+    (hlen : WordAt d (a + 16#64) 8 xs.length) (hrd : ReadsIn R a 24)
+    (hb : VecBody r size align elem cap ptr xs)
+    (hnw : ∀ b ∈ vecBlock size cap ptr, NoWrap b.1 b.2)
+    (hel : ∀ j (hj : j < xs.length), Mapped r (elemAddr ptr size j) size →
+      NoWrap (elemAddr ptr size j) size → elem (elemAddr ptr size j) xs[j] →
+      elem' (elemAddr ptr size j) xs[j]) :
+    ProverAsm.Model.End.VecIn R d a size elem' xs := by
+  have hptr64 : ptr < 2 ^ 64 := wordAt8_lt hptr
+  have hcap64 : cap < 2 ^ 64 := wordAt8_lt hcap
+  refine ⟨⟨BitVec.ofNat 64 cap, BitVec.ofNat 64 ptr⟩, ⟨?_, ?_, hlen, ?_⟩, hrd, hb.noWrap hnw,
+    reads_of hR hb.mapped, fun j hj ↦ hel j hj (hb.2.2.2.2 j hj).1 (hb.noWrap_elem hnw hptr64 hj)
+      (hb.2.2.2.2 j hj).2⟩
+  · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]; exact hcap
+  · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hptr64]; exact hptr
+  · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]; exact hb.1
+
+/-- `vecIn_of_body` for a `Vec` whose header `Repr.lean` reads at `a + o` through `r`. -/
+theorem vecIn_of {α : Type} {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+    (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {o size align : Nat}
+    {elem elem' : BitVec 64 → α → Prop} {xs : List α}
+    (h : Repr.VecIn r a o size align elem xs)
+    (hnw : ∀ b ∈ vecBlock size (u64At r a o) (u64At r a (o + 8)), NoWrap b.1 b.2)
+    (hel : ∀ j (hj : j < xs.length), Mapped r (elemAddr (u64At r a (o + 8)) size j) size →
+      NoWrap (elemAddr (u64At r a (o + 8)) size j) size →
+      elem (elemAddr (u64At r a (o + 8)) size j) xs[j] →
+      elem' (elemAddr (u64At r a (o + 8)) size j) xs[j]) :
+    ProverAsm.Model.End.VecIn R d (a + BitVec.ofNat 64 o) size elem' xs := by
+  obtain ⟨hm, hlen, hb⟩ := h
+  refine vecIn_of_body hag hR (cap := u64At r a o) (ptr := u64At r a (o + 8))
+    (field_of hag hm (o := 0) (by omega) ?_) ?_ ?_ (reads_of hR hm) hb hnw hel
+  · rw [add_zero']; rfl
+  · have := field_of hag hm (o := 8) (k := 8) (by omega) (v := u64At r a (o + 8))
+      (by rw [add_ofNat_add]; rfl)
+    rwa [add_ofNat_add] at this ⊢
+  · have := field_of hag hm (o := 16) (k := 8) (by omega) (v := xs.length)
+      (by rw [add_ofNat_add]; exact hlen)
+    rwa [add_ofNat_add] at this ⊢
+
+/-! ## Ops -/
+
+/-- `Repr`'s `DerefMode` byte is `WalkMem`'s. -/
+theorem derefIdx_eq (m : LeanVM.Semantics.DerefMode) : derefIdx m = derefModeByte m := by
+  cases m <;> rfl
+
+/-- **An op as `Repr.lean` states it** (`OpAt`, its 48 bytes mapped in `r`) **is one as
+`walk::<Mem>` reads it**: its tag byte, its 48 bytes, its fields (`opFields`). -/
+theorem opIn_of {r d : DataMem} (hag : Agrees r d) {a : BitVec 64} {op : Op}
+    (hm : Mapped r a 48) (h : OpAt r a op) : ProverAsm.Model.End.OpIn d a op := by
+  have W : ∀ o k v, o + k ≤ 48 → wordOf r (a + BitVec.ofNat 64 o) k = v →
+      WordAt d (a + BitVec.ofNat 64 o) k v := fun o k v hk hv ↦ field_of hag hm hk hv
+  have B : ∀ o v, o < 48 → byteAt r a o = v → WordAt d (a + BitVec.ofNat 64 o) 1 v :=
+    fun o v ho hv ↦ W o 1 v (by omega) (by rw [← byteAt_eq]; exact hv)
+  have W1 : ∀ k v, 1 + k < 48 → byteAt r a (1 + k) = v → WordAt d (a + 1#64 + BitVec.ofNat 64 k) 1 v :=
+    fun k v hk hv ↦ by rw [add_ofNat_add]; exact B (1 + k) v hk hv
+  have tag : ∀ v, byteAt r a 0 = v → WordAt d a 1 v := fun v hv ↦ by
+    have := B 0 v (by omega) hv; rwa [add_zero'] at this
+  refine ⟨?_, mapped_of hag hm, ?_⟩
+  · cases op <;> simp only [OpAt] at h <;> exact tag _ h.1
+  · cases op with
+    | xor x y z =>
+      obtain ⟨-, h4, h8, h12⟩ := h
+      exact ⟨W 4 4 x (by omega) h4, W 8 4 y (by omega) h8, W 12 4 z (by omega) h12⟩
+    | mul x y z =>
+      obtain ⟨-, h4, h8, h12⟩ := h
+      exact ⟨W 4 4 x (by omega) h4, W 8 4 y (by omega) h8, W 12 4 z (by omega) h12⟩
+    | set o k =>
+      obtain ⟨-, h4, h8, h16, h24⟩ := h
+      exact ⟨W 4 4 _ (by omega) h4, W 8 8 _ (by omega) h8, W 16 8 _ (by omega) h16,
+        W 24 8 _ (by omega) h24⟩
+    | deref o1 o2 o3 mode =>
+      obtain ⟨-, h1, h4, h8, h12⟩ := h
+      exact ⟨B 1 _ (by omega) (h1.trans (derefIdx_eq mode)), W 4 4 _ (by omega) h4,
+        W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12⟩
+    | jump x y z =>
+      obtain ⟨-, h4, h8, h12⟩ := h
+      exact ⟨W 4 4 x (by omega) h4, W 8 4 y (by omega) h8, W 12 4 z (by omega) h12⟩
+    | keccak m tail b8 cap out x f =>
+      obtain ⟨-, h1, h2, h3, h4, h5, h6, h7, hm0, hm1, hm2, hm3, ht, hb, hc, ho, hx0, hx1⟩ := h
+      refine ⟨⟨B 1 _ (by omega) h1, W1 1 _ (by omega) h2, W1 2 _ (by omega) h3,
+        W1 3 _ (by omega) h4, W1 4 _ (by omega) h5, W1 5 _ (by omega) h6,
+        fun c hc' ↦ W1 6 _ (by omega) (h7 c hc')⟩, ?_⟩
+      exact ⟨W 8 4 _ (by omega) hm0, W 12 4 _ (by omega) hm1, W 16 4 _ (by omega) hm2,
+        W 20 4 _ (by omega) hm3, W 24 4 _ (by omega) ht, W 28 4 _ (by omega) hb,
+        W 32 4 _ (by omega) hc, W 36 4 _ (by omega) ho, W 40 4 _ (by omega) hx0,
+        W 44 4 _ (by omega) hx1⟩
+
+/-! ## Hints -/
+
+/-- The low byte of a word of `n ≥ 1` bytes. -/
+theorem wordAt_low {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hn : 1 ≤ n)
+    (hv : v < 256) : WordAt d a 1 v := by
+  refine wordAt_of_digits (by simpa using hv) fun i hi ↦ ?_
+  have hi0 : i = 0 := by omega
+  subst hi0
+  simpa using h.byte (i := 0) (by omega)
+
+/-- **A `String` as `Repr.lean` states it** (`StrIn`, at `a + o`, read through `r`), its block
+not wrapping, **is a `&str` naming it** at `a + o + 8` (`StrRefIn`). -/
+theorem strRefIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+    (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {o : Nat} {s : String}
+    (hs : StrIn r a o s) (hblk : ∀ b ∈ vecBlock 1 (u64At r a o) (u64At r a (o + 8)), NoWrap b.1 b.2) :
+    ProverAsm.Model.End.StrRefIn R d (a + BitVec.ofNat 64 (o + 8)) s := by
+  obtain ⟨hm, hl, hb⟩ := hs
+  have hlen : s.toUTF8.toList.length = s.utf8ByteSize := by simp
+  have hp : WordAt d (a + BitVec.ofNat 64 (o + 8)) 8 (BitVec.ofNat 64 (u64At r a (o + 8))).toNat := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _), ← add_ofNat_add]
+    exact field_of hag hm (o := 8) (by omega) (by rw [add_ofNat_add]; rfl)
+  have hl' : WordAt d (a + BitVec.ofNat 64 (o + 8) + 8#64) 8 s.utf8ByteSize := by
+    rw [← hlen, ← add_ofNat_add, add_ofNat_add (a + BitVec.ofNat 64 o)]
+    exact field_of hag hm (o := 16) (by omega) (by rw [add_ofNat_add]; exact hl)
+  have hm' := hb.mapped
+  have hnw' := hb.noWrap hblk
+  simp only [Nat.one_mul, hlen] at hm' hnw'
+  refine ⟨⟨_, hp, hl', fun i hi ↦ ?_, hnw'⟩, ?_, fun p hp' ↦ ?_⟩
+  · have := (hb.2.2.2.2 i hi).2
+    simp only [elemAddr, Nat.one_mul] at this
+    exact (hag _ (by rw [this]; rfl)).symm.trans this
+  · have := mapped_sub hm (o := 8) (k := 16) (by omega)
+    rw [add_ofNat_add] at this
+    exact reads_of hR this
+  · have hpe : p = BitVec.ofNat 64 (u64At r a (o + 8)) :=
+      BitVec.eq_of_toNat_eq (hp'.2.symm.trans hp.2)
+    subst hpe
+    exact reads_of hR hm'
+
+/-- **A hint as `Repr.lean` states it** (`RHintAt`, its 40 bytes mapped in `r`, not wrapping, the
+blocks it owns not wrapping) **is one as `walk::<Mem>` reads it** (`HintIn`), on the reads `R`
+of every byte `r` holds. -/
+theorem hintIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+    (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {h : RHint}
+    (hm : Mapped r a 40) (hnwa : NoWrap a 40) (hnw : ∀ b ∈ rhintBlocks r a, NoWrap b.1 b.2)
+    (hh : RHintAt r a h) : ProverAsm.Model.End.HintIn R d a h := by
+  have W : ∀ o k v, o + k ≤ 40 → wordOf r (a + BitVec.ofNat 64 o) k = v →
+      WordAt d (a + BitVec.ofNat 64 o) k v := fun o k v hk hv ↦ field_of hag hm hk hv
+  have tag : ∀ v, wordOf r (a + BitVec.ofNat 64 0) 4 = v → WordAt d a 4 v := fun v hv ↦ by
+    have := W 0 4 v (by omega) hv; rwa [add_zero'] at this
+  have dest : ∀ o (b : LeanVM.Prover.Exec.BitsDest), o + 8 ≤ 40 → DestAt r a o b →
+      bitsFields d (a + BitVec.ofNat 64 o) b := fun o b ho hb ↦ by
+    cases b with
+    | stack x =>
+      obtain ⟨h0, h1⟩ := hb
+      exact ⟨W o 4 _ (by omega) h0, by rw [add_ofNat_add]; exact W (o + 4) 4 _ (by omega) h1⟩
+    | heap x =>
+      obtain ⟨h0, h1⟩ := hb
+      exact ⟨W o 4 _ (by omega) h0, by rw [add_ofNat_add]; exact W (o + 4) 4 _ (by omega) h1⟩
+  -- a `String` at `16` (a witness hint's name): its `&str` at `24`
+  have str : ∀ s, StrIn r a 16 s → (u32At r a 0 = 6 ∨ u32At r a 0 = 7) →
+      ProverAsm.Model.End.StrRefIn R d (a + 24#64) s := fun s hs htag ↦
+    strRefIn_of hag hR hs fun b hb' ↦ hnw b (by
+      rcases htag with h6 | h7 <;> simp only [rhintBlocks, h6, h7] <;> exact hb')
+  cases h with
+  | frameAddress off =>
+    obtain ⟨h0, h4⟩ := hh
+    exact ⟨tag _ h0, W 4 4 _ (by omega) h4, mapped_of hag hm, hnwa, reads_of hR hm,
+      fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | allocFrames ptr size stop si tail =>
+    obtain ⟨h0, h4, h8, h12, h16, h24⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12,
+      W 16 4 _ (by omega) h16, W 24 8 _ (by omega) h24⟩, mapped_of hag hm, hnwa, reads_of hR hm,
+      fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | alloc ptr size =>
+    obtain ⟨h0, h4, h8⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8⟩, mapped_of hag hm, hnwa,
+      reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | allocDyn ptr size =>
+    obtain ⟨h0, h4, h8⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8⟩, mapped_of hag hm, hnwa,
+      reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | allocArm ptr sel sizes =>
+    obtain ⟨h0, h4, h8, -, hl, hb⟩ := hh
+    have hblk : ∀ b ∈ vecBlock 4 (u64At r a 16) (u64At r a (16 + 8)), NoWrap b.1 b.2 :=
+      fun b hb' ↦ hnw b (by simp only [rhintBlocks, h0]; exact hb')
+    have hp : WordAt d (a + 24#64) 8 (BitVec.ofNat 64 (u64At r a (16 + 8))).toNat := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _)]
+      exact W 24 8 _ (by omega) rfl
+    have hl' : WordAt d (a + 32#64) 8 sizes.length := W 32 8 _ (by omega) hl
+    have hm' := hb.mapped
+    refine ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, _, hp, hl',
+      mapped_of hag hm', hb.noWrap hblk, fun i hi ↦ ?_⟩, mapped_of hag hm, hnwa, reads_of hR hm,
+      ?_, fun _ hs ↦ by cases hs⟩
+    · have := field_of hag (hb.2.2.2.2 i hi).1 (o := 0) (by omega) (hb.2.2.2.2 i hi).2
+      rwa [add_zero'] at this
+    · rintro q ⟨sp, len, hsp, hlen, hq⟩
+      have hspe : sp = u64At r a (16 + 8) := hsp.2.symm.trans (hp.2.trans
+        (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _)]))
+      have hlene : len = sizes.length := hlen.2.symm.trans hl'.2
+      subst hspe hlene
+      have hq' : q = BitVec.ofNat 64 (u64At r a (16 + 8)) +
+          BitVec.ofNat 64 (q - BitVec.ofNat 64 (u64At r a (16 + 8))).toNat := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      rw [hq']
+      exact hR _ (hm' _ hq)
+  | cellAddress ptr cell =>
+    obtain ⟨h0, h4, h8⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8⟩, mapped_of hag hm, hnwa,
+      reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | witnessStack name base len =>
+    obtain ⟨h0, h4, h8, hs⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8⟩, mapped_of hag hm, hnwa,
+      reads_of hR hm, fun _ hp ↦ hp.elim, fun s hs' ↦ by
+        cases hs'; exact str _ hs (.inl h0)⟩
+  | witnessHeap name ptr lo len =>
+    obtain ⟨h0, h4, h8, h12, hs⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12⟩,
+      mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim, fun s hs' ↦ by
+        cases hs'; exact str _ hs (.inr h0)⟩
+  | log2Ceil bits dst nbits floor =>
+    obtain ⟨h0, h4, h8, h12, h16⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12,
+      dest 16 bits (by omega) h16⟩, mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim,
+      fun _ hs ↦ by cases hs⟩
+  | bitDecompose value bits nbits =>
+    obtain ⟨h0, h4, h8, h12⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8,
+      dest 12 bits (by omega) h12⟩, mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim,
+      fun _ hs ↦ by cases hs⟩
+  | bitDecomposeExp value bits nbits =>
+    obtain ⟨h0, h4, h8, h12⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8,
+      dest 12 bits (by omega) h12⟩, mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim,
+      fun _ hs ↦ by cases hs⟩
+  | digitDecomposeExp value dst nbits ndigits digitBits start startCell =>
+    obtain ⟨h0, h4, h8, h12, h16, h20, h24, h32⟩ := hh
+    have opt : optFields d (a + 32#64) startCell := by
+      cases startCell with
+      | none => exact wordAt_low (W 32 4 0 (by omega) h32) (by omega) (by omega)
+      | some c =>
+        obtain ⟨ht, hc⟩ := h32
+        exact ⟨wordAt_low (W 32 4 1 (by omega) ht) (by omega) (by omega),
+          by rw [add_ofNat_add]; exact W (32 + 4) 4 c (by omega) hc⟩
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12,
+      W 16 4 _ (by omega) h16, W 20 4 _ (by omega) h20, dest 24 dst (by omega) h24, opt⟩,
+      mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | windowsExp value dest' pos start width count =>
+    obtain ⟨h0, h4, h8, h12, h16, h20, h24⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12,
+      W 16 4 _ (by omega) h16, W 20 4 _ (by omega) h20, dest 24 dest' (by omega) h24⟩,
+      mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | fieldLimbs value base len =>
+    obtain ⟨h0, h4, h8, h12⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8, W 12 4 _ (by omega) h12⟩,
+      mapped_of hag hm, hnwa, reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | inverse value dst =>
+    obtain ⟨h0, h4, h8⟩ := hh
+    exact ⟨tag _ h0, ⟨W 4 4 _ (by omega) h4, W 8 4 _ (by omega) h8⟩, mapped_of hag hm, hnwa,
+      reads_of hR hm, fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+  | print cell =>
+    obtain ⟨h0, h4, -⟩ := hh
+    exact ⟨tag _ h0, W 4 4 _ (by omega) h4, mapped_of hag hm, hnwa, reads_of hR hm,
+      fun _ hp ↦ hp.elim, fun _ hs ↦ by cases hs⟩
+
+
+/-! ## The hint map -/
+
+theorem mem_fullIdx {d : DataMem} {ctrl mask i : Nat} (h : i ∈ fullIdx d ctrl mask) :
+    i ≤ mask := by
+  simp only [fullIdx, List.mem_filter, List.mem_range] at h
+  omega
+
+/-- **The control bytes read by groups of 16** (`16 ⌈(mask + 1) / 16⌉` of them) hold the full
+buckets of a table of `mask + 1` buckets, a power of two: with 16 buckets or more the bytes read
+are the buckets'; with fewer, the trailing `EMPTY`s follow them. -/
+theorem fullPos_eq {r d : DataMem} (hag : Agrees r d) {ctrl mask : Nat}
+    (hpow : ∃ k, mask + 1 = 2 ^ k) (hmap : Mapped r (BitVec.ofNat 64 ctrl) (mask + 16))
+    (hE : ∀ j, mask + 1 ≤ j → j < 16 → byteAt r (BitVec.ofNat 64 ctrl) j = 0xFF) :
+    fullPos d (BitVec.ofNat 64 ctrl) ((mask + 16) / 16 * 16) = fullIdx r ctrl mask := by
+  have hb : ∀ j < mask + 16, ((d.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 j)).getD 0).toNat =
+      byteAt r (BitVec.ofNat 64 ctrl) j := fun j hj ↦ by
+    simp only [byteAt]; rw [hag _ (hmap j hj)]
+  unfold fullPos fullIdx
+  rcases Nat.lt_or_ge (mask + 1) 16 with hs | hl
+  · have hn : (mask + 16) / 16 * 16 = (mask + 1) + (15 - mask) := by omega
+    rw [hn, List.range_add, List.filter_append]
+    have h2 : (List.map (fun x ↦ mask + 1 + x) (List.range (15 - mask))).filter
+        (fun j ↦ decide (((d.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 j)).getD 0).toNat < 0x80))
+        = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro x hx
+      simp only [List.mem_map, List.mem_range] at hx
+      obtain ⟨y, hy, rfl⟩ := hx
+      rw [hb _ (by omega), hE _ (by omega) (by omega)]
+      decide
+    rw [h2, List.append_nil]
+    exact List.filter_congr fun i hi ↦ by
+      rw [hb i (by simp only [List.mem_range] at hi; omega)]
+  · obtain ⟨k, hk⟩ := hpow
+    have hk4 : 4 ≤ k := by
+      by_contra hc
+      have : 2 ^ k ≤ 2 ^ 3 := Nat.pow_le_pow_right (by omega) (by omega)
+      omega
+    have h16 : 16 ∣ mask + 1 := by
+      rw [hk]; exact (Nat.pow_dvd_pow 2 hk4)
+    have hn : (mask + 16) / 16 * 16 = mask + 1 := by
+      obtain ⟨q, hq⟩ := h16; omega
+    rw [hn]
+    exact List.filter_congr fun i hi ↦ by
+      rw [hb i (by simp only [List.mem_range] at hi; omega)]
+
+/-- The word of `n` bytes at offset `o` of the bytes `bs` at `a`. -/
+theorem slot_word {d : DataMem} {a : BitVec 64} {bs : List UInt8} (hbs : BytesAt d a bs) {o n : Nat}
+    (h : o + n ≤ bs.length) : WordAt d (a + BitVec.ofNat 64 o) n (bsWord bs o n) := by
+  refine ⟨fun i hi ↦ ?_, ?_⟩
+  · rw [add_ofNat_add, hbs (o + i) (by omega)]; rfl
+  · unfold wordOf bsWord
+    congr 1
+    refine List.map_congr_left fun i hi ↦ ?_
+    have hi' := List.mem_range.mp hi
+    rw [add_ofNat_add, hbs (o + i) (by omega), Option.getD_some,
+      List.getD_eq_getElem _ _ (by omega)]
+
+/-- The `n` bytes at offset `o` of the 216 bytes at `a` are among them. -/
+theorem slot_reads {a : BitVec 64} {P : BitVec 64 → Prop} {o n : Nat} (h : o + n ≤ 216) :
+    ReadsIn (fun q ↦ InRange a 216 q ∨ P q) (a + BitVec.ofNat 64 o) n := fun i hi ↦
+  .inl (by unfold InRange; rw [add_ofNat_add, toNat_add_ofNat_sub a (by omega)]; omega)
+
+/-- **The hint map as `Repr.lean` states it** (`HintsAt`, its words at `72`, `80`, `96` of the 216
+bytes at `a`), its blocks not wrapping, **is the map `Plan::new` iterates** (`HintMapIn`), on the
+reads `R` of every byte `r` holds; the control bytes read are `16 ⌈(mask + 1) / 16⌉`. -/
+theorem hintMapIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+    (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {bs : List UInt8} (hbs : BytesAt d a bs)
+    (hlen : bs.length = 216) {hs : List (Nat × List RHint)}
+    (h : HintsAt r (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8) hs)
+    (hnw : ∀ b ∈ hintsBlocks r (bsWord bs 72 8) (bsWord bs 80 8) (bsWord bs 96 8),
+      NoWrap b.1 b.2) :
+    ProverAsm.Model.End.HintMapIn R d a hs := by
+  generalize hc : bsWord bs 72 8 = ctrl at h hnw
+  generalize hmk : bsWord bs 80 8 = mask at h hnw
+  generalize hit : bsWord bs 96 8 = items at h hnw
+  have hw72 : WordAt d (a + 72#64) 8 ctrl := hc ▸ slot_word hbs (o := 72) (by omega)
+  have hctrl : (BitVec.ofNat 64 ctrl).toNat = ctrl := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (wordAt8_lt hw72)
+  have hhl : hs.length = items := by
+    by_cases hm0 : mask = 0
+    · obtain ⟨rfl, rfl⟩ := h.1 hm0; rfl
+    · exact (h.2 hm0).2.2.2.2.2.2.2.1
+  refine ⟨BitVec.ofNat 64 ctrl, (mask + 16) / 16 * 16, by rw [hctrl]; exact hw72,
+    by rw [hhl, ← hit]; exact slot_word hbs (o := 96) (by omega), fun hne ↦ ?_⟩
+  have hm0 : mask ≠ 0 := fun h0 ↦ hne (h.1 h0).1
+  obtain ⟨hpow, hal, hle, hmap, hnwc, hE, hfl, -, hb⟩ := h.2 hm0
+  have hfp := fullPos_eq hag (d := d) hpow hmap hE
+  have hn : (mask + 16) / 16 * 16 ≤ mask + 16 := Nat.div_mul_le_self _ _
+  refine ⟨by rw [hctrl]; exact hal, Nat.mul_mod_left _ _, ?_, fun i hi ↦ mapped_of hag hmap i
+    (by omega), fun i hi ↦ hR _ (hmap i (by omega)), by rw [hfp, hfl, hhl], fun t ht ↦ ?_⟩
+  · unfold NoWrap at hnwc ⊢; omega
+  rw [hfp]
+  obtain ⟨hmb, hkey, hvec⟩ := hb t ht
+  have htl : t < (fullIdx r ctrl mask).length := by rw [hfl, ← hhl]; exact ht
+  have hjmem : (fullIdx r ctrl mask).getD t 0 ∈ fullIdx r ctrl mask := by
+    rw [List.getD_eq_getElem _ _ htl]; exact List.getElem_mem _
+  have hjle := mem_fullIdx hjmem
+  have hbk : ∀ b ∈ bucketBlocks r (bucketAt ctrl ((fullIdx r ctrl mask).getD t 0)), NoWrap b.1 b.2 :=
+    fun b hb' ↦ hnw b (by
+      unfold hintsBlocks
+      rw [if_neg hm0, List.take_of_length_le (by omega)]
+      exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hjmem, hb'⟩))
+  generalize bucketAt ctrl ((fullIdx r ctrl mask).getD t 0) = bk at hmb hkey hvec hbk
+  refine ⟨by rw [hctrl]; have := Nat.mul_le_mul_left 32 (Nat.succ_le_succ hjle); omega,
+    mapped_of hag hmb, reads_of hR hmb, ?_, ?_⟩
+  · have := field_of hag hmb (o := 0) (by omega) hkey; rwa [add_zero'] at this
+  · refine vecIn_of hag hR (o := 8) hvec
+      (fun b hb' ↦ hbk b (List.mem_append_right _ hb')) fun j hj hmj hnwj hrh ↦
+        hintIn_of hag hR hmj hnwj (fun b hb' ↦ hbk b (List.mem_append_left _ ?_)) hrh
+    have hl := hvec.2.1
+    unfold arrayBlocks
+    exact List.mem_flatMap.mpr ⟨j, List.mem_range.mpr (by
+      rw [show (8 : Nat) + 16 = 24 from rfl] at hl; rw [hl]; exact hj), hb'⟩
+
+/-! ## The program -/
+
+/-- **A `Program` as `shimRepr` lays it out** (`ProgLayout` through the restriction to its blocks
+`bl`, its 216 bytes `bs` at `a`), none of them wrapping, **is one `execute_once` reads**
+(`ProgramIn`), on its 216 bytes and its blocks. -/
+theorem programIn_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
+    {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} (hbs : BytesAt d a bs)
+    (hlen : bs.length = 216) (hnwa : NoWrap a 216) (hnw : ∀ b ∈ bl, NoWrap b.1 b.2)
+    (h : ProgLayout (restrict d bl) bs p bl) :
+    ProverAsm.Model.End.ProgramIn (fun q ↦ InRange a 216 q ∨ InRegions bl q) d a p := by
+  have hag := agrees_restrict d bl
+  have hR : ∀ q, ((restrict d bl).get? q).isSome → InRange a 216 q ∨ InRegions bl q :=
+    fun _ hq ↦ .inr (inRegions_of_restrict hq)
+  obtain ⟨hbl, ⟨hplen, hvb, -, h40, -, h64, hhints⟩, hmf, -⟩ := h
+  have hsub : ∀ b ∈ compiledBlocks bs (restrict d bl), NoWrap b.1 b.2 := fun b hb ↦
+    hnw b (by rw [hbl]; exact List.mem_append_left _ hb)
+  have W : ∀ o n, o + n ≤ 216 → WordAt d (a + BitVec.ofNat 64 o) n (bsWord bs o n) :=
+    fun o n h ↦ slot_word hbs (by omega)
+  refine ⟨?_, hintMapIn_of hag hR hbs hlen hhints fun b hb ↦
+      hsub b (List.mem_append_right _ hb), hmf ▸ W 120 4 (by omega), slot_reads (by omega), ?_, ?_⟩
+  · refine vecIn_of_body hag hR (by have := W 0 8 (by omega); rwa [add_zero'] at this) (W 8 8 (by omega))
+      (hplen ▸ W 16 8 (by omega)) (by have := slot_reads (a := a) (P := InRegions bl) (o := 0)
+        (n := 24) (by omega); rwa [add_zero'] at this) hvb
+      (fun b hb ↦ hsub b (List.mem_append_left _ hb)) fun j hj hmj _ hop ↦ opIn_of hag hmj hop
+  · refine ⟨bsWord bs 32 8, 0, bsWord bs 56 8, 0, W 32 8 (by omega), h40 ▸ W 40 8 (by omega),
+      W 56 8 (by omega), h64 ▸ W 64 8 (by omega), (W 32 40 (by omega)).1, ?_,
+      fun i hi ↦ by omega, ?_, fun i hi ↦ by omega, ?_, fun i hi ↦ by omega⟩
+    · unfold NoWrap at hnwa ⊢
+      rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by simp; omega)]
+      simp
+      omega
+    · unfold NoWrap; simp only [Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
+    · unfold NoWrap; simp only [Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
+  · rintro q (⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, -, hfl, -, hll, hq⟩)
+    · left
+      unfold InRange
+      rw [show (32#64 : BitVec 64) = BitVec.ofNat 64 32 from rfl, add_ofNat_add,
+        toNat_add_ofNat_sub a (by omega)]
+      omega
+    · have hfl0 : fl = 0 := hfl.2.symm.trans ((W 40 8 (by omega)).2.trans h40)
+      have hll0 : ll = 0 := hll.2.symm.trans ((W 64 8 (by omega)).2.trans h64)
+      subst hfl0 hll0
+      rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
+
+/-! ## The witness element -/
+
+/-- **A witness element as `shimRepr` lays it out** (`ElemAt` through the restriction to its 48
+bytes and blocks), none of them wrapping, **is one `execute_once` reads** (`ElemIn`). -/
+theorem elemIn_of {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (hnwe : NoWrap e 48)
+    (hnw : ∀ b ∈ elemBlocks d e, NoWrap b.1 b.2)
+    (h : ElemAt (restrict d ((e, 48) :: elemBlocks d e)) e x) :
+    ProverAsm.Model.End.ElemIn (fun q ↦ InRange e 48 q ∨ InRegions (elemBlocks d e) q) d e x := by
+  have hag := agrees_restrict d ((e, 48) :: elemBlocks d e)
+  generalize restrict d ((e, 48) :: elemBlocks d e) = r at hag h ⊢
+  sorry
+
+end
+
+end ProverAsm.Model.End.Repr
