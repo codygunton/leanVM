@@ -250,6 +250,7 @@ theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   · obtain ⟨r, hr, hq⟩ := ht
     exact hsh.1 ⟨r, List.mem_append_right _ hr, hq⟩
 
+omit [Host] in
 /-- The pool's counter is a byte of the `Pool`, which does not wrap around. -/
 theorem ctr_inPool {p q : BitVec 64} (hnw : NoWrap p poolBytes)
     (hq : InRange (p + BitVec.ofNat 64 poolCounter) 8 q) : InRange p poolBytes q := by
