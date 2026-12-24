@@ -312,7 +312,7 @@ theorem pub_head {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ by
         show (st.data.dmem.get? _).isSome = true; rw [hd0]; exact (hy.lowOk _ (hF.frame_low hi)).1,
         hF.noWrap⟩,
-      ⟨by show Mapped st.data.dmem _ 1; rw [hd0]; exact hpub.inTask.1, hpub.itNw⟩,
+      ⟨by show Mapped st.data.dmem _ 1; rw [hd0]; exact hpub.inTask.1, it.isLt⟩,
       ⟨by show Mapped st.data.dmem _ topoBytes; rw [hd0]; exact TopologyAt.mapped hpub.topo,
         hpub.topoNw⟩, trivial⟩ ?_
     intro r r' b b' m m' hr hne h1 h2
@@ -510,10 +510,10 @@ theorem pub_lock {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
       hF.apart (by decide) fun i hi hl ↦ hpp.lowPool _ (hP i hi) hl
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.statics _ (.inl hin) (hPS i hi)
+        hpp.pre.not_statics (.inl hin) (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.statics _ (.inl hin) (hGS i hi)
+        hpp.pre.not_statics (.inl hin) (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -819,7 +819,7 @@ theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     refine match_ofMachine_ro ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .r12) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24)
     rw [hr14, hr12, add_apply, wAddr_alias]
-  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (l := .rbx) (r := .r12) hc.t24 ht hrbx hr12
   have done : ∀ {S' : SState} {d : MachineState}, Match env S' d.data → S'.mem = [] →
       d.pc = Kraken.label! ".LRowSetAppend_264" → S'.reg .rsp = some (.reg .rsp) →
       S'.reg .r13 = some (.reg .r13) → WDone F p wp T Sw d1 d := fun hm hmem hpc' hs hs13 ↦ ⟨hpc',
@@ -936,7 +936,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       unfold parkerOf
       rw [BitVec.add_assoc, show BitVec.ofNat 64 threadParker + BitVec.ofInt 64 (-40) = 0#64 by decide,
         BitVec.add_zero]
-  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (l := .rbx) (r := .r12) hc.t24 ht hrbx hr12
   -- The exchange: the parker word written, nothing else.
   have xchg : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
       Woken wp T (wakeSt F Sw) d1 d.dmem := fun hm hwi ↦
@@ -995,7 +995,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       show rspOf st2.data = F
       rw [hrsp2, hrspm, BitVec.sub_add_cancel]
     let env2 : Env := Env.ofMachine st2.data []
-    have c_end2 := end_eval (env := env2) (r := .r12) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
+    have c_end2 := end_eval (env := env2) (l := .rbx) (r := .r12) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
     refine walk_then hp wWoke (Env.wf_nil st2.data).toWFRo ⟨trivial, trivial, trivial⟩ hpc2 (match_nil st2.data)
       ⟨?_, ?_, trivial⟩
     · rintro st3 ⟨hm3, -, hpc3⟩
@@ -1160,7 +1160,7 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     fun q h1 h2 h3 hq ↦ (hWlow q hq).elim h1 fun h ↦ h.elim h2 h3
   have nWstat : ∀ q, Statics q → ¬ pubW F Sw it p wp T d0 q := fun q hq ↦
     nW q (fun hl ↦ hy.lowPub q hl (.inl hq)) (fun hi ↦ hpub.itStatics (eq_of_inRange_one hi ▸ hq))
-      (fun hm ↦ hpre.statics q hm hq)
+      (fun hm ↦ hpre.not_statics hm hq)
   have hrspm : rspOf d3 = F - 8#64 := (hm'.regs .rsp (.ptr 0 0) rfl).trans (add_ofInt_zero _)
   have hrdi : reg d3 .rdi = p := (hm'.regs .rdi _ rfl).trans hr13
   -- The `Pool`'s bytes are `m1`'s.

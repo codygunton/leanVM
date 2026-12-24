@@ -3,6 +3,9 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Relabel
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverAsm.Statement.RawVec
@@ -10,24 +13,32 @@ public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
+public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
+public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
+public meta import Elf.X64.Sym.Relabel
 
 /-!
 # `finish_grow` of `lean_vm_core`, by its cuts
 
-Copy of `prover-fv/a-fggen` 19325b2a67, for `cpu::execute`'s `grow_one`; drop at the union refresh.
-
 `RawVecInner::finish_grow(out, cap, ptr, new_cap, align, size)` (RDI, RSI, RDX, RCX, R8, R9) of the
-`lean_vm_core` crate, for the alignment `8`: it computes the new block's size `size · new_cap`
-(R14); on an overflow, or a size above `2^63 - 8`, it writes the error `1` at `out`; else it regrows
+`lean_vm_core` crate, for an alignment `align ≤ 8` (`AlignOk`): it computes the new block's size
+`size · new_cap` (R14); on an overflow, or a size above `2^63 - align`, it writes the error `1` at
+`out`; else it regrows
 the block `ptr` of `cap` elements with `realloc` (`cap ≠ 0`) or takes a new one from `malloc`, and
 writes `0` and the block at `out`, or the error `1` when the allocator fails. Its `posix_memalign`
 paths, taken for a size below the alignment, and the dangling pointer of size `0` are never taken
 here: the precondition asks the size to be at least `8` (`do_reserve_and_handle` asks at least 4
-elements, 8 of one byte).
+elements, 8 of one byte). An alignment below `8` comes with a size that is a multiple of `8`
+(`grow_one` doubles a capacity of elements whose size is a multiple of 4), so that the size is at
+most `2^63 - 8` for every alignment.
 
 The cuts: the entry (the frame of 80 bytes, `out`, the GOT slots of `malloc` and `realloc`), `mal`
-before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec` is the one
-`do_reserve_and_handle`'s proof calls it under.
+before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec sym` is the
+one `do_reserve_and_handle`'s proof calls it under.
+
+The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels renamed
+(`fg_spec_relabel`): its walks are the original's (`run_relabel`). The verifier's copy is one
+(`verifier_copy`, `fg_spec_verifier`).
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrow
@@ -86,6 +97,9 @@ sym_walk wPostR := run code (jumpTable code) [] postR.i postR.S
 
 sym_walk wPostM := run code (jumpTable code) [] postM.i postM.S
 
+/-- The code jumps through no value, so its copies' walks follow its own (`run_relabel`). -/
+theorem noJmpVal_code : noJmpVal code = true := by heavy_decide
+
 /-! ## The leaves' conditions -/
 
 /-- The bound `2^63 - align` the size is tested against (RCX at the test). -/
@@ -117,16 +131,23 @@ theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) :
   exact h
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
-`2^63 - 8`. -/
-theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : env.vars 8 = 8#64) (h : cOk.eval env = true) :
-    (env.vars 9).toNat * (env.vars 2).toNat + 8 ≤ 2 ^ 63 ∧
+`2^63 - align`, for an alignment (ghost 8) of at most `8`. -/
+theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 8)
+    (h : cOk.eval env = true) :
+    (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 9).toNat * (env.vars 2).toNat := by
-  simp only [cOk, lim8, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, h8, low, ext,
+  simp only [cOk, lim8, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
     Width.bits, BitVec.setWidth_eq, setWidth_replaceLow] at h ⊢
   generalize env.vars 9 = x at *
   generalize env.vars 2 = y at *
-  by_cases h1 : (!BitVec.ult (x * y) (9223372036854775808#64 - 8#64) &&
-      !x * y == 9223372036854775808#64 - 8#64) = true
+  generalize env.vars 8 = a at *
+  generalize hL : 9223372036854775808#64 - a = L at *
+  have hl : L.toNat = 9223372036854775808 - a.toNat := by
+    rw [← hL, BitVec.toNat_sub]
+    have : (9223372036854775808#64).toNat = 9223372036854775808 := rfl
+    rw [this]
+    omega
+  by_cases h1 : (!BitVec.ult (x * y) L && !x * y == L) = true
   · simp only [h1, ite_true] at h
     revert h
     by_cases h2 : (BitVec.unsigned (x * y) != x.unsigned * y.unsigned) = true <;> simp [h2]
@@ -134,32 +155,34 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : env.vars 8 = 8#64) (h : cOk.e
   · simp only [h2, ite_true] at h
     revert h
     simp
-  simp [BitVec.ult, BitVec.unsigned] at h1 h2
+  have h1' : (x * y).toNat ≤ L.toNat := by
+    simp only [Bool.and_eq_true, Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not,
+      not_and, Bool.not_eq_false, beq_iff_eq] at h1
+    by_cases hc : (x * y).toNat < L.toNat
+    · omega
+    · exact Nat.le_of_eq (congrArg BitVec.toNat (h1 (by simpa using hc)))
+  simp [BitVec.unsigned] at h2
   rw [← Int.natCast_mul] at h2
   have hm := BitVec.toNat_mul x y
   generalize x.toNat * y.toNat = P at *
   have hP : P < 2 ^ 64 := by omega
-  refine ⟨?_, by omega⟩
-  by_cases hge : 9223372036854775800 ≤ P % 18446744073709551616
-  · have := congrArg BitVec.toNat (h1 hge)
-    simp only [BitVec.toNat_ofNat] at this
-    omega
-  · omega
+  exact ⟨by omega, by omega⟩
 
-theorem cLe_spec [Kraken.Labels] {env : Env} (h8 : env.vars 8 = 8#64) {b : Bool}
-    (h : cLe.eval env = b) : b = decide (8 ≤ (nbytes.eval env).toNat) := by
+theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
+    (h : cLe.eval env = b) : b = decide ((env.vars 8).toNat ≤ (nbytes.eval env).toNat) := by
   subst h
-  simp only [cLe, SBool.eval, Sym.eval, CmpOp.apply, h8, low, Width.bits, BitVec.setWidth_eq]
+  simp only [cLe, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   generalize nbytes.eval env = x
-  by_cases hx : 8 ≤ x.toNat
+  generalize env.vars 8 = a
+  by_cases hx : a.toNat ≤ x.toNat
   · simp only [hx, decide_true]
-    by_cases h8x : x.toNat = 8
-    · have : x = 8#64 := BitVec.eq_of_toNat_eq (by simpa using h8x)
+    by_cases hax : a.toNat = x.toNat
+    · have : a = x := BitVec.eq_of_toNat_eq hax
       simp [this]
-    · simp [BitVec.ult, show 8 < x.toNat by omega]
+    · simp [BitVec.ult, show a.toNat < x.toNat by omega]
   · simp only [hx, decide_false]
-    have : ¬8#64 = x := fun h => hx (by simp [← h])
-    simp [BitVec.ult, this, show ¬ 8 < x.toNat by omega]
+    have : ¬a = x := fun h => hx (by simp [← h])
+    simp [BitVec.ult, this, show ¬ a.toNat < x.toNat by omega]
 
 theorem cZero_spec [Kraken.Labels] {env : Env} {x : Sym} {b : Bool} (h : (cZero x).eval env = b) :
     b = decide (x.eval env = 0#64) := by
@@ -186,14 +209,20 @@ def old (size : Nat) (m : MachineData) : List Region := (hdr m).block size
 /-- The new block's byte count, `size · new_cap`. -/
 def nbOf (size : Nat) (m : MachineData) : Nat := size * (reg m .rcx).toNat
 
-/-- `finish_grow`'s precondition, for elements of `size` bytes aligned to `8`, the runtime at `σ`
-and `S` bytes of stack: DF clear; the alignment `8` (R8), the size (R9), a new block of at least
+/-- An alignment `align` for a new block of `n` bytes that `finish_grow`'s proof serves: positive,
+at most `8`, and `8` itself or the size a multiple of `8` (then a size of at most `2^63 - align`
+bytes is one of at most `2^63 - 8`). -/
+def AlignOk (align n : Nat) : Prop := 0 < align ∧ align ≤ 8 ∧ (align = 8 ∨ 8 ∣ n)
+
+/-- `finish_grow`'s precondition, for elements of `size` bytes, the runtime at `σ` and `S` bytes of
+stack: DF clear; an alignment (R8) that `AlignOk` admits, the size (R9), a new block of at least
 `8` bytes; the old block live; `out`'s 24 bytes data memory, not wrapping, apart from the stack,
 not the runtime's and apart from its GOT slots; the old block apart from the stack and `out`. The
 GOT slots of `malloc` and `realloc` are `RtPre`'s (`GotSlots`, `GotOffStack`). -/
 def FgPre [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (reg m .r8).toNat = 8 ∧ (reg m .r9).toNat = size ∧
+  m.df = false ∧ RtPre rt S σ m ∧ AlignOk (reg m .r8).toNat (nbOf size m) ∧
+    (reg m .r9).toNat = size ∧
     8 ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
@@ -216,9 +245,9 @@ def FgPost [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : 
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
         σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
 
-/-- **`finish_grow`'s contract**, for every runtime state. -/
-def FgSpec [Host] (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! fgSym) (FgPre rt S size σ) (FgPost rt S size σ)
+/-- **`finish_grow`'s contract**, at the copy `sym`, for every runtime state. -/
+def FgSpec [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPost rt S size σ)
 
 end
 
@@ -301,6 +330,7 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 : MachineData}
+  {ρ : Label → Label}
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, the old
 block. -/
@@ -491,11 +521,11 @@ theorem entry_at (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) :
 
 /-- The ghosts of the arguments. -/
 theorem ghosts {g : Nat → BitVec 64} (hpre : FgPre rt S size σ0 m0) (hf : Fixed m0 80 g) :
-    g 8 = 8#64 ∧ (g 9).toNat * (g 2).toNat = nbOf size m0 ∧ g 4 = reg m0 .rsi ∧
-      g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi := by
+    AlignOk (g 8).toNat (nbOf size m0) ∧ (g 9).toNat * (g 2).toNat = nbOf size m0 ∧
+      g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi := by
   refine ⟨?_, ?_, hf.regs .rsi, hf.regs .rdx, hf.regs .rdi⟩
   · rw [show g 8 = reg m0 .r8 from hf.regs .r8]
-    exact BitVec.eq_of_toNat_eq (by rw [hpre.2.2.1]; rfl)
+    exact hpre.2.2.1
   · rw [show g 9 = reg m0 .r9 from hf.regs .r9, show g 2 = reg m0 .rcx from hf.regs .rcx,
       hpre.2.2.2.1]
     rfl
@@ -813,10 +843,13 @@ theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
     (hpre : FgPre rt S size σ0 m0) (hf : Fixed m0 80 g) (h : cOk.eval env = true) :
     nbOf size m0 + 8 ≤ 2 ^ 63 ∧ (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
-  obtain ⟨hg8, hg92, -⟩ := ghosts hpre hf
-  obtain ⟨h1, h2⟩ := cOk_spec hg8 h
+  obtain ⟨⟨ha0, ha8, ha⟩, hg92, -⟩ := ghosts hpre hf
+  obtain ⟨h1, h2⟩ := cOk_spec ha8 h
   rw [hg92] at h1 h2
-  exact ⟨h1, h2⟩
+  refine ⟨?_, h2⟩
+  rcases ha with ha | ha
+  · omega
+  · omega
 
 /-- The size, once tested. -/
 theorem nbytes_toNat {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
@@ -854,7 +887,8 @@ theorem old_bytes {d : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside m0.d
 
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
 the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
-theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S)
     (hpre : FgPre rt S size σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
@@ -868,7 +902,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
   have hb1 : (entry.envAt k (g0 m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   have hcap : ∀ {b : Bool}, (cZero (.var 4)).eval (entry.envAt k (g0 m0) m0) = b →
       b = decide (reg m0 .rsi = 0) := fun h => by rw [cZero_spec h]; rw [← hg4]; rfl
-  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code) wEntry
+  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wEntry rfl)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- the dangling block of size 0
@@ -898,8 +933,9 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
     intro st' ⟨hm, hc, hpc⟩
     exfalso
     obtain ⟨-, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.2.1
-    have := cLe_spec hg8 hc.1
+    have := cLe_spec hc.1
     rw [hn] at this
+    have h8 : ((entry.envAt k (g0 m0) m0).vars 8).toNat ≤ 8 := hg8.2.1
     simp at this
     omega
   · -- the call of `realloc`
@@ -967,8 +1003,9 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
     intro st' ⟨hm, hc, hpc⟩
     exfalso
     obtain ⟨-, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.1
-    have := cLe_spec hg8 hc.1
+    have := cLe_spec hc.1
     rw [hn] at this
+    have h8 : ((entry.envAt k (g0 m0) m0).vars 8).toNat ≤ 8 := hg8.2.1
     simp at this
     omega
   · -- the size's overflow: the error
@@ -981,7 +1018,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
     exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl hw⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S)
     (hpre : FgPre rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
     Eventually (step1 Host.exe)
@@ -991,7 +1029,8 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 �
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   obtain ⟨hdf, hc0, hb, hinv0, hgs0⟩ := hA.p
   have hold := old_of_eq (size := size) hc0
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wMal ⟨rfl, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st1 ⟨hm, hc, hpc⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
@@ -1009,7 +1048,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 �
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi nbytes rfl]
     exact nbytes_toNat rfl hpre hA.fixed hb
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; have := hpre.2.2.2.2.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
@@ -1074,13 +1113,15 @@ theorem post_done (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g :
   exact hby j hj
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+    (hpre : FgPre rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
@@ -1099,13 +1140,15 @@ theorem postR_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size 
       (by decide +kernel) (.inl hw0))
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+    (hpre : FgPre rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
@@ -1125,17 +1168,46 @@ theorem postM_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size 
 
 end
 
-/-- **`finish_grow` meets its contract**, given the allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
-    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) : FgSpec rt S size := by
+/-- **Every copy of `finish_grow` meets its contract**, given the allocator's: a copy is
+`lean_vm_core`'s code with its labels renamed by `ρ`, at the symbol `ρ fgSym`. -/
+theorem fg_spec_relabel [Host] (ρ : Label → Label) {k : Nat} (hp : Placed (code.map (relabel ρ)) k)
+    {rt : Runtime} {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S) : FgSpec (ρ fgSym) rt S size := by
   intro σ0 m0 hpre
-  rw [show Kraken.label! fgSym = Host.addrOf k from hp.label (j := 0) rfl]
+  rw [show Kraken.label! (ρ fgSym) = Host.addrOf k from hp.label (j := 0) rfl]
   refine Eventually.bind (entry_step hp hre hS hpre) fun st h => ?_
   rcases h with h | ⟨g, h⟩ | ⟨g, h⟩
   · exact .done _ h
   · exact Eventually.bind (mal_step hp hmal hS hpre h) fun _ ⟨_, h'⟩ =>
       postM_step hp (by omega) hpre h'
   · exact postR_step hp (by omega) hpre h
+
+/-- **`finish_grow` of `lean_vm_core` meets its contract**, given the allocator's. -/
+theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FgSpec fgSym rt S size :=
+  fg_spec_relabel id (by rwa [map_relabel_id]) hmal hre hS
+
+/-! ## The verifier's copy -/
+
+/-- `finish_grow`'s symbol in the verifier. -/
+def verifierFgSym : Label :=
+  "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCs2L9M1WNSt1a_8verifier"
+
+/-- **The verifier's `finish_grow` is `lean_vm_core`'s**, its labels renamed. -/
+theorem verifier_copy :
+    ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code =
+        code.map (relabel (relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code)) ∧
+      relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code fgSym = verifierFgSym := by
+  heavy_decide
+
+/-- **`finish_grow` of the verifier meets its contract**, given the allocator's. -/
+theorem fg_spec_verifier [Host] {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FgSpec verifierFgSym rt S size := by
+  rw [← verifier_copy.2]
+  exact fg_spec_relabel _ (verifier_copy.1 ▸ hp) hmal hre hS
 
 end
 

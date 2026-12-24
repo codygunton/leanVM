@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Own.Walks
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `Prediction::own` (x86-64): the call and its entry facts

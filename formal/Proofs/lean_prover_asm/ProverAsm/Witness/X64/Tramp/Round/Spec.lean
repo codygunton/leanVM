@@ -24,8 +24,8 @@ namespace ProverAsm.Witness.X64.Tramp.Round
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes
 open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
-open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables
-  linearSym positionsBytes rcBytes rcLabel TablesAt TableAt BufAt ApartTables FrameDf Frame stackOf tableAlign)
+open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables linearSym positionsBytes rcBytes rcLabel FrameDf Frame)
+open ProverAsm.Statement (TablesAt TableAt BufAt ApartTables stackOf tableAlign)
 open ProverAsm.Model.KeccakGkr.Witness (Buf linearB)
 open LeanVM.Parameters (keccakRC)
 
@@ -274,8 +274,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
       exact fun i hi ↦ hkA _ (hB.2 i hi)
     · obtain ⟨hby, hnw, hal, hnot⟩ := hlt t ht
       have hpos := linearTables_pos t ht
-      refine ⟨fun i hi ↦ (hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h))))).trans
-        (hby i hi), ⟨fun i hi ↦ ?_, hnw, ?_⟩, hal⟩
+      refine ⟨⟨fun i hi ↦ (hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h))))).trans
+        (hby i hi), hal⟩, fun i hi ↦ ?_, hnw, ?_⟩
       · rw [hsA _ fun h ↦ hnot i hi (.inr (.inr (hbelowFB _ (hb8 _ h)))), hby i hi]
         rfl
       · rw [hstk]

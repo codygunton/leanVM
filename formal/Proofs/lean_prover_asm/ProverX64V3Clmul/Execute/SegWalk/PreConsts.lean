@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.Execute.Word
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 public import ProverX64V3Clmul.Execute.SegRun.Frame
 
 /-!

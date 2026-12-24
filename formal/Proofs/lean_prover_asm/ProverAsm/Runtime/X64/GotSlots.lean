@@ -7,8 +7,6 @@ public import ProverAsm.Runtime.Bytes
 /-!
 # The runtime's GOT slots, as a call through them reads them
 
-Copy of `prover-fv/a-fggen` 19325b2a67, for `cpu::execute`'s `grow_one`; drop at the union refresh.
-
 `RtPre` states the runtime's GOT slots: each holds its function's address, does not wrap and is not
 the runtime's (`GotSlots`), and none is on the call's stack (`GotOffStack`). The cut framework reads
 a call's slots as the loader's `GotAt`: `RtPre.gotAt` gives it for some of the runtime's symbols,
