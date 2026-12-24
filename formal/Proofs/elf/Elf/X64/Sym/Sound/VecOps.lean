@@ -2191,8 +2191,8 @@ theorem movmskQ_bit {w : AvxWidth} {ls : List Sym} {x : BitVec w.bits} (hx : Vec
 theorem ok_movmskq {w : AvxWidth} {dst : Reg .W32} {src : AvxReg w} {S S' : SState} {x : Exit}
     {m : MachineData} (p : Std.Rco Int64) (hm : Match env S m)
     (h : VStep.movmskq dst src S = some (S', x)) (hn : vlanes w ≤ 32) :
-    (Kraken.Effects.done ⟨m.setReg dst ((m.zmms.get src).signBits Width.W64.bits), p.upper⟩).All
-      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+    (Kraken.Effects.done ⟨m.setReg dst ((m.zmms.get src).signBits Width.W64.bits), p.upper⟩).AllEnv
+      env (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [VStep.movmskq, Option.bind_eq_bind, Option.bind_eq_some_iff, fall,
     Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨ls, hls, S₁, hS, rfl, rfl⟩ := h
@@ -2248,7 +2248,7 @@ theorem ok_ptest {w : AvxWidth} {dst src : AvxRegOrMem w} {S S' : SState} {x : E
     (src.interp m p (fun b s => dst.interp s p (fun a s =>
       .done ⟨{ s with status := { cf := ~~~a &&& b == 0, pf := false, af := false,
                                   zf := a &&& b == 0, sf := false, of := false } },
-        p.upper⟩))).All
+        p.upper⟩))).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [VStep.ptest, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
     Prod.mk.injEq] at h
