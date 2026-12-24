@@ -119,7 +119,11 @@ def DrainSpecLinearizableAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64
 
 /-- **The trampoline's contract for a job whose claims allocate and keep blocks, stopping only on an
 allocation failure**: `AllocJobSpec` with `SpecOrAlloc` for `SpecOrStop`, its post also stating the
-blocks' shape `Bk c bs` of the blocks `bs` the claim keeps. -/
+blocks' shape `Bk c bs` of the blocks `bs` the claim keeps.
+
+TEMPORARY untrusted mirror: it must equal the trusted `AllocJobSpecOr AtAllocFailure … Bk` of
+decision 14(c) rev 2 with `drafts/pool-blockshape.diff`, and is deleted when that lands. Never edit
+one without the other. -/
 def AllocJobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop)
@@ -136,7 +140,11 @@ def AllocJobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64
       Bk c bs)
 
 /-- `DrainSpecAllocating`, its job's contract and its own stopping only on an allocation failure,
-and the blocks' shape `Bk` carried claim by claim from the trampoline's post to `drain`'s. -/
+and the blocks' shape `Bk` carried claim by claim from the trampoline's post to `drain`'s.
+
+TEMPORARY untrusted mirror: it must equal the trusted `DrainSpecAllocating` at
+`Stp := AtAllocFailure` of decision 14(c) rev 2 with `drafts/pool-blockshape.diff`, and is deleted
+when that lands. Never edit one without the other. -/
 def DrainSpecAllocatingAlloc [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) :
     Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
