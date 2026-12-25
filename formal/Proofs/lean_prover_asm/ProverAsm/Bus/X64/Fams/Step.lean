@@ -417,7 +417,8 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
     have htal := (const_facts hpre (t := (".LCPI402_0", reduceNibbles ++ reduceNibbles))
       (by simp [consts])).2.2.2.2.2
     have htal' : (Kraken.label! ".LCPI402_0").toBitVec.toNat % 32 = 0 := by
-      simpa [tableAlign] using htal
+      rw [show tableAlign ".LCPI402_0" = 32 by decide] at htal
+      exact htal
     have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
         (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
         ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval
