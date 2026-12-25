@@ -273,7 +273,7 @@ variable [Host] {k kf : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Dis
 
 /-- **`low` filled**: from `malloc` for `low`, `handle_error` (a stop) or `AtFilled`. -/
 theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hdk : DfKept) (hmal : MallocSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (hmal : MallocSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (h : AtLow k r m0 st)
     (cont : ∀ st σc lo, AtFilled k rt S σ X lines r m0 σc lo st →
       Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
@@ -406,8 +406,8 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     obtain ⟨d2, pc2⟩ := st2
     simp only at hpc
     subst hpc
-    refine df_then hdk (FillDbl.fill_eq_doubling_spec hpF (r.take 10) d2 hfill)
-      fun st3 ⟨hpc3, hrsp3, hval, hs23, hsv23⟩ hdf3 ↦ ?_
+    refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF (r.take 10) d2 hfill)
+      fun st3 ⟨hpc3, hrsp3, ⟨hval, hs23, hsv23⟩, hdf3⟩ ↦ ?_
     have hk23 := hsv23.2
     -- The fill writes `low` and the stack below the frame.
     have hmid3 : Mid rt S σ X lines r m0 σ1 lines st3.data := by
