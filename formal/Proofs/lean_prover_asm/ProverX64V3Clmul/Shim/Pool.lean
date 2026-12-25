@@ -93,7 +93,7 @@ theorem PoolLeft.keep (h : PoolLeft c cell tb off σ todo d) (hk : Kept d d')
     (hag : ∀ p, (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) → d'.get? p = d.get? p) : PoolLeft c cell tb off σ todo d' := by
   obtain ⟨E, M, hon, hM, hpm, hsc, hin, hst, hby⟩ := h
   have hs : E.Same d d' := fun q hq ↦ hag q (hby q (.inl hq)).2.1
-  refine ⟨E, M, hon, hM, fun p hp ↦ hpm p ((ProverX64V3Clmul.Runtime.poolMem_congr hs.array p).mp hp), hsc, hin,
+  refine ⟨E, M, hon, hM, fun p hp ↦ hpm p ((ProverX64V3Clmul.Runtime.poolMem_congr_of hs.array p).mp hp), hsc, hin,
     fun m hm ↦ ?_, fun p hp ↦ hby p ((PoolEnv.bytes_congr hs p).mp hp)⟩
   subst hm
   exact PoolEnv.State.keep (hst { m with dmem := d } rfl) hs hk fun p _ hn ↦ hu p hn
