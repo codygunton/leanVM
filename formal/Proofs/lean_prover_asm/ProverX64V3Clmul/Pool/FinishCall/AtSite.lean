@@ -250,7 +250,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (hblk : ∀ b ∈ h0.block 200, ∀ i < T, b ≠ lineBlock (lines i))
     (Qb : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
       QuietBase R S T σ lines d q)
-    (hrs : ∀ A : ASrc, RsWords A d rows → AppRowSet A)
+    (hrs : ∀ A : ASrc, RsWords A d rows → AppRowSet A) (hrnw : NoWrap rows 192)
+    (hsfb : ∀ A : ASrc, RsWords A d rows → AppSfBlks A σ h0 T lines)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -320,7 +321,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   stkLive := Fr.stkLive
   app := by
     obtain ⟨A, hA⟩ := N.app
-    exact ⟨A, appSite_of (hrs A hA.words) hA⟩
+    exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) hA⟩
 
 end
 
