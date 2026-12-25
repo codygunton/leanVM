@@ -146,7 +146,7 @@ theorem ObjsFoot.safe (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c 
 
 /-- **A safe byte stays** across a change of memory confined to the frame (`R - 8`'s `2456`
 bytes, the call's stack), the runtime's bytes and unmapped ones. -/
-theorem Safe.keep (h : Sofar c σ lv tb d) {d' : DataMem}
+theorem Safe.keep (_h : Sofar c σ lv tb d) {d' : DataMem}
     (hso : SameOutside d d' fun q ↦ σ.own q ∨ scratchRet c.m0 (c.S + segRunFrame) q ∨
       (d.get? q).isNone) {p : BitVec 64} (hp : Safe c σ d p) : d'.get? p = d.get? p :=
   hso p fun hq ↦ by

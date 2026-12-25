@@ -65,18 +65,16 @@ theorem frameLim_scratch {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
   rw [hq0, h0] at hb
   obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
   obtain ⟨hsb, hR8, -, h3, h4⟩ := h.toNats
-  have hn := segRunFrame_eq
+  -- `p` is in the frame's first `2448` bytes, which are the entry's scratch stack
+  have e2 : NoWrap (c.R - 8#64) 2448 := by clear h3; unfold NoWrap at h4 ⊢; rw [hR8]; omega
   clear h4
-  have e1 : NoWrap c.sb (c.S + segRunFrame) := by
-    have hsw := h.stack_noWrap
-    unfold NoWrap at hsw ⊢
-    exact Nat.le_trans (Nat.add_le_add_left (Nat.le_add_right _ 8) _) hsw
-  show InRange c.sb (c.S + segRunFrame) p
-  rw [ProverX64V3Clmul.Runtime.inRange_iff e1, hsb]
+  have hn := segRunFrame_eq
   rw [hR8] at h1 h2
-  generalize (rspOf c.m0).toNat = r at *
-  generalize p.toNat = x at *
-  exact ⟨by omega, by omega⟩
+  have hin : InRange (c.R - 8#64) 2448 p :=
+    (ProverX64V3Clmul.Runtime.inRange_iff e2).mpr (by rw [hR8]; exact ⟨by omega, by omega⟩)
+  clear e2 h1 h2
+  show InRange c.sb (c.S + segRunFrame) p
+  exact ProverAsm.Commit.X64.inRange_sub hin (by rw [hsb, hR8]; omega) (by rw [hsb, hR8]; omega)
 
 /-- **`wHead`'s call of `__rust_alloc(8 nn, 8)`**, from `cHead` (ghosts `g`, `BaseG`) with `Sofar`
 and `TABLE` in place at the template's machine `st`, `8 nn` at the frame's word `312`
@@ -203,7 +201,9 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
     h176.of_agree fun i hi ↦ (hfr1 (c.R + 176#64 + BitVec.ofNat 64 i) (by
       rw [hin176 i hi]; exact inRange_of_lt (by norm_num) (by omega))).trans (hsoL _ (hfr0 i hi))
   have hRb : ∀ r, r < 13 → (cAllocA.envAt c.k g' st2.data).regions[r]? = (Top.baseRegions c)[r]? :=
-    fun r hr ↦ hg'.region_base hr
+    fun r hr ↦ hg'.region_base (i := 2259) (regs := (.rax, .var 70) :: (.r14, .lit 8) :: headRegs)
+      (words := hw) (rs := [outR]) (al := [outAl]) (ro := []) (born := []) (vregs := []) (ret := 0)
+      (labs := []) (bnds := []) (dty := []) hr
   refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, fun q hq ↦ by cases hq,
     fresh2_none (by decide), fun q hq ↦ ?_, fun q hq ↦ ?_, fun a h ↦ ?_,
     hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal)⟩
