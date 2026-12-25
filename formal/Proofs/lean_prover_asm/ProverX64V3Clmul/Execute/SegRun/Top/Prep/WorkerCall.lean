@@ -253,6 +253,7 @@ theorem workerPre_of (H : AtWorker c σ tb st.data.dmem Ch (segmentCount n c.thr
       rd (.inr (.inl (ProverX64V3Clmul.Hints.inRange_sub (o := 24) (M := 288) (by decide) hq)))
     countsLow := hH.countsLow L
     countsLen := hH.countsLen L
+    streamsLen := L.fx.pre.streamsLen
     planWF := L.pre0.planWF
     readsOk := fun q hq ↦ ⟨(rdOk q hq).1, rdNT (L.lread_shared hq)⟩
     gLive := H.gLive L hC

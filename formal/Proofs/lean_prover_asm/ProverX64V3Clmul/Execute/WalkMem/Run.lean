@@ -228,8 +228,9 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
+    have hstr := walk_pass_streams hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows, hstr⟩
     · rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
       rfl
   · -- the head
@@ -238,9 +239,11 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
+    have hstr := walk_pass_streams hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
-      pass.wf, pass.ins, hcnt, hrows.1, by rw [hsr']; exact hrows.2⟩, by rw [hsr']⟩)
+      pass.wf, pass.ins, hcnt, ⟨hrows.1, by rw [hsr']; exact hrows.2⟩,
+      by rw [hsr']; exact Nat.le_of_le_of_eq pass.streams hstr.symm⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl

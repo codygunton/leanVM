@@ -1060,6 +1060,7 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   counts := countsAt
   countsLow := by decide
   countsLen := by decide
+  streamsLen := Nat.zero_le _
   planWF := ⟨fun _ _ h ↦ absurd h (by simp [wPlan]), fun _ _ h ↦ absurd h (by simp [wPlan]),
     fun _ _ h ↦ absurd h (by simp [wPlan])⟩
   readsOk := readsOk_ww

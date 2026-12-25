@@ -364,6 +364,7 @@ theorem walkPre_of {σ : RtState} {x : WalkState GPow} {es : List ProverAsm.Mode
       stopOk := ?_
       objsMapped := by rw [hc.rdx, hc.rcx, hc.r8]; exact hp.objsMapped
       countsLen := by rw [hc.rcx]; exact hp.countsLen
+      streamsLen := hp.streamsLen
       pos := hp.pos
       consts := ⟨⟨fun l hl => ⟨(hp.consts.1.1 l hl).1, (hp.consts.1.1 l hl).2.1,
           hn.constArea_callee hr (hp.consts.1.1 l hl).2.2⟩, hp.consts.1.2.1,

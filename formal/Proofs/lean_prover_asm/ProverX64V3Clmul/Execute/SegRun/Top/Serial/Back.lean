@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Swap
 public import ProverX64V3Clmul.Execute.SegRun.Top.PreKeep
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
+public import ProverAsm.Model.Segments.WalkEntries
 
 /-!
 # `segments::run` (x86-64): its precondition across a call that changes the objects
@@ -223,7 +224,7 @@ theorem Back.poolTable (hB : Back c σ σ' bl own nb tb tb' d d')
 /-- **`segments::run`'s precondition after a call that changes the objects** (`Back`): the objects
 at `y` with the steps `es'` (`objs`), the counts in range and the steps' (`counts`, `cnts`), an empty
 links' table at the same static group (`links`), the program pointer kept (`prog`), the bytecode
-counts at least the program's length (`len`), the streams' lengths as before (`lens`). -/
+counts at least the program's length (`len`), the streams' entries as before (`ents`). -/
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
     (hB : Back c σ σ' bl own nb tb tb' d d')
@@ -233,8 +234,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
       y.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es')
     (links : WalkMem.LinksKept c.ma d d') (prog : ProgKept c.ma d d')
     (len : ∃ n, WordAt d' (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n)
-    (lens : ∀ st, ProverAsm.Model.Segments.streamLen y st =
-      ProverAsm.Model.Segments.streamLen x st) :
+    (ents : y.2.1.entries = x.2.1.entries) :
     SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads y es' nb tb' (c.virt d') := by
   have hso := hB.before
   have hso' := hB.after
@@ -362,6 +362,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     objsMapped := ⟨fun i hi ↦ hk _ (h.objsMapped.1 i hi), fun i hi ↦ hk _ (h.objsMapped.2.1 i hi),
       fun i hi ↦ hk _ (h.objsMapped.2.2 i hi)⟩
     countsLen := len
+    streamsLen := by
+      have hsz := congrArg Array.size ents
+      simp only [ProverAsm.Model.Execute.Run.entries, Array.size_map] at hsz
+      exact Nat.le_of_le_of_eq h.streamsLen hsz.symm
     pos := fun b hb ↦ (hso'.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (h.consts.1.1 l hl).2.2⟩,
@@ -398,7 +402,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     roReads := h.roReads
     noPrint := h.noPrint
     marks := fun pc l st hl hm ↦ by
-      rw [lens]
+      rw [ProverAsm.Model.Segments.streamLen_congr ents]
       exact h.marks pc l st hl hm
     pool := hso'.pool
     poolReads := fun q hq ↦ ⟨fun hw ↦ (hso'.wOk q (hW hw)).2.2.1 hq, (hso'.reads q hq).2.1⟩

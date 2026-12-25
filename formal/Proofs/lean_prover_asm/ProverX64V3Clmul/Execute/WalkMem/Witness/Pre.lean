@@ -298,6 +298,7 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   objsMapped := ⟨wmem_mapped _ _, wmem_mapped _ _, wmem_mapped _ _⟩
   countsLen := ⟨1, dataWord (o := 0x428) (by rw [wm_rcx]; addr) (by omega) (by decide) (by decide),
     Nat.le_refl _⟩
+  streamsLen := Nat.zero_le _
   pos b hb := by
     obtain ⟨k, hk, rfl⟩ := mem_wBl hb
     exact (blkSize_le hk).1

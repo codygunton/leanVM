@@ -239,6 +239,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
       obtain ⟨n, h1, h2⟩ := h.countsLen
       exact ⟨n, h1.of_agree fun i hi ↦ hra _
         (ProverX64V3Clmul.Hints.inRange_off (o := 40) (by show 40 + i < 288; omega)), h2⟩
+    streamsLen := h.streamsLen
     pos := h.pos
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, (h.consts.1.1 l hl).2.2⟩,
       hI.frob, h.consts.1.2.2⟩, hI.vtable, h.consts.2.2.1, h.consts.2.2.2⟩

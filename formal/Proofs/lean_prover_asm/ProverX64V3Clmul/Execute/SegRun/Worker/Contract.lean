@@ -751,6 +751,8 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   countsLow : 4 * pcs < 2 ^ 63
   /-- The bytecode counts one per op at least, for `SegWalkPre.countsLen`. -/
   countsLen : plan.prog.size ≤ pcs
+  /-- The run has the plan's streams, as `SegRunPre.streamsLen`. -/
+  streamsLen : plan.streams.size ≤ s.2.1.streams.size
   /-- The plan's hints well formed, none a print hint, for `SegWalkPre.planWF`. -/
   planWF : PlanWF plan
   /-- The shared reads none of a GOT slot or of `TABLE`'s memory in either state, for

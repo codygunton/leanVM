@@ -310,6 +310,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
   countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
+  (`PlanWF.streams`) are in range. -/
+  streamsLen : plan.streams.size ≤ x.2.1.streams.size
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + segRunFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + segRunFrame) ∧
     ConstsOffTable

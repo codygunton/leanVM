@@ -620,7 +620,7 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
   refine ⟨hon, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨⟨P.rt.2.2.1, P.live, P.rt.1, P.table.1⟩, ?_, fun _ ↦ rfl, ?_, ?_,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun h0 ↦ memFull_emptyWords O.mem h0,
       hprog⟩,
-    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, hfp.2, P.planWF, P.ins, P.counts, P.cnts⟩
+    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, hfp.2, P.planWF, P.ins, P.counts, P.cnts, P.streamsLen⟩
   · rw [rg rdi, load_eq (Env.base_eq h3) rfl hR.pc]
   · rw [rg rdx, hend]; rfl
   · rw [rg rcx, load_eq (Env.base_eq h3) rfl hR.steps]

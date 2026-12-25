@@ -415,6 +415,9 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
     Mapped m.dmem (reg m .r8) 24
   /-- The bytecode counts (the `Run`'s `Vec` at `24`, its length at `40`) one per op at least. -/
   countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
+  (`PlanWF.streams`) are in range. -/
+  streamsLen : plan.streams.size ≤ x.2.1.streams.size
   /-- The blocks are not empty. -/
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + walkFrame) ∧
