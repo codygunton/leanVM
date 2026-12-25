@@ -606,8 +606,9 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     · have := hid1 q hin; omega
   · -- The late worker's `WORKER_ID` word does not wrap around.
     obtain rfl : w = 1 := by omega
-    rw [host_wid, htls, show (0x80#64 : BitVec 64) = BitVec.ofNat 64 0x80 from rfl, ← BitVec.ofNat_add]
-    exact hnw (by omega)
+    rw [host_wid, htls, show (0x80#64 : BitVec 64) = BitVec.ofNat 64 0x80 from rfl, ← BitVec.ofNat_add,
+      show h + 800 + 0x80 = h + 928 from Nat.add_assoc _ _ _]
+    exact hnw (o := 928) (n := 8) (by decide)
   · simp only [pool2σ, List.mem_cons] at hb
     rcases hb with rfl | rfl | rfl | hb
     · have := rgN hq (by omega); exact (hfree q (by omega) (by omega)).1
@@ -616,7 +617,7 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     · exact absurd hb hn
   · -- The runtime owns none of the threads' memory.
     have hh := hI.own_heap ho
-    rcases hq with ⟨i, hi', ⟨-, hw, -⟩ | hq⟩ | ⟨-, hq | ⟨l, hl, hq⟩⟩
+    rcases hq with ⟨i, hi', ⟨-, -, hw, -⟩ | hq⟩ | ⟨-, hq | ⟨l, hl, hq⟩⟩
     · exact honce i hi' hw
     · have : i = 0 ∨ i = 1 := by omega
       rcases this with rfl | rfl

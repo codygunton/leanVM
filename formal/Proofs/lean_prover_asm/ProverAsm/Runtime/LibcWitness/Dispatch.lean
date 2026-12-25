@@ -112,7 +112,7 @@ theorem call_rax {j : Nat} (hk : drt.IsInfixAt Host.prog j) (s : MachineData) (h
 
 /-- **`drain`'s run up to its claim**: with no task left, at its `retq`; else at its call of the trampoline, 8 bytes below the
 entry's stack pointer, the trampoline's arguments in place and memory as at the entry. -/
-theorem drain_head (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
+theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
     (hpre : DrainPre S T job cell c w0 m) :
     Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
       ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
@@ -314,7 +314,7 @@ structure Called (k : Nat) (job : Job) (c : Nat) (m m0 : MachineData) : Prop whe
 
 /-- **`drain` around its one claim**: the claim's run from the trampoline's entry to its return, in a memory that meets `E`
 and has `drain`'s return address, or to a state of `Stp`, gives `drain`'s run to its own return, or to `Stp`. -/
-theorem drain_call (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat}
+theorem drain_call (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat}
     {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks) {E : DataMem → Prop}
     {Stp : MachineState → Prop}
     (h : ∀ m0, Called k job c m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧

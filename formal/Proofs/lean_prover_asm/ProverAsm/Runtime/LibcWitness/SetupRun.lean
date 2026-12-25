@@ -151,10 +151,9 @@ theorem setup_pre : PoolInitPre (wrt 64) 64 σ0 2 mS := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
     omega
   · rw [ha]
-    unfold Apart
-    rw [BitVec.toNat_ofNat]
     refine .inl ?_
-    show 0x8800 + 16 ≤ _
+    show 0x8800 + 16 ≤ (BitVec.ofNat 64 a).toNat
+    rw [BitVec.toNat_ofNat]
     omega
 
 theorem counter_one : WordAt mS.dmem (addrOf threadCounterLabel) 8 1 := by
