@@ -14,11 +14,12 @@ One memory `dmB` and two entry states on which all the hypotheses on the entry s
 (`Contract.Layout.BuildPre`, at `prove_execution`'s `proveBuildLoc`) and of `block_lanes_into`
 (`Contract.Layout.BlockLanesIntoPre`) hold at once, so none of them is vacuous:
 
-- `build_pre`: `136` bytes of stack (`drainFrame + 8`, `BuildSpec`'s `Sj + drainFrame + 8 ≤ S` at `Sj = 0`); a
+- `build_pre`: `stackBytes = 0x10000` bytes of stack, enough for `BuildSpec`'s `Sb + 8 ≤ S` at the stack
+  `block_lanes_into`'s contract asks (`Sb = Sj + 1400` with `linearStack ≤ Sj`, so `42392 ≤ S`); a
   program of one instruction (`XOR 0 0 0`), a memory of one cell with no page, every table of the trace empty, one
   bytecode count, no `KECCAK` step, and a layout with no block, no placement and every height `0`; the pool one started thread, its scratch's block of thread-local storage at `0x37000`
   (`IN_TASK` at its `0x2000`, the `tls_index` at `0x38000`);
-- `blockLanesInto_pre`: no stack (`BuildSpec`'s `Sb + 8 ≤ S` at `S = 136`), depth `12`, the slot `None`.
+- `blockLanesInto_pre`: no stack, depth `12`, the slot `None` (`BlockLanes/Witness` gives it with a stack).
 
 The labels (`labelsB`) put the runtime's GOT slots at the 13 words from `0` (each holding `0`, every function's
 label), `GLOBAL_PANIC_COUNT` at `0x1000`, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `IN_TASK`'s `tls_index` at
@@ -286,6 +287,9 @@ abbrev resBL : BitVec 64 := 0x230000
 abbrev slotBL : BitVec 64 := 0x231000
 abbrev pl : BitVec 64 := 0x214000
 
+/-- The stack below the frame: `0x10000` bytes, from `0xF0000` to `rsp`. -/
+abbrev stackBytes : Nat := 0x10000
+
 /-- The frame's words below the layout: the program's length `1` at `112`, the execution's address at `192`. -/
 def fr1Ws : List Nat :=
   List.replicate 14 0 ++ [1] ++ List.replicate 9 0 ++ [ex.toNat] ++ List.replicate 279 0
@@ -324,7 +328,8 @@ def baseEnts : List Ent := [
   -- `keccak_f`'s round constants, `g_powers`' constant.
   (0x82800, 192, rcW), (0x82A00, 16, nibbleReduceBytes),
   -- The stack below the frame, the frame (its layout at `2432`).
-  (rsp - 136#64, 136, z 136), (rsp, 2432, fr1Ws.flatMap w), (rsp + 2432#64, 208, layWs.flatMap w),
+  (rsp - BitVec.ofNat 64 stackBytes, stackBytes, z stackBytes), (rsp, 2432, fr1Ws.flatMap w),
+  (rsp + 2432#64, 208, layWs.flatMap w),
   (rsp + 2640#64, 248, z 248),
   -- The program and its instruction, the execution, the bytecode counts, the steps.
   (pg, 24, pgWs.flatMap w), (ins, 48, z 48), (ex, 296, execWs.flatMap w), (bc, 8, z 8), (bk, 24, bkWs.flatMap w),
@@ -333,11 +338,7 @@ def baseEnts : List Ent := [
   -- `g_pow`'s `TABLES`, not built (its `Once` state `3`); its initializer's vtable's `call_mut` slot.
   (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8),
   -- The layout's placements: two blocks of `2^3` words at `0` and `8`, then `208` times `None`.
-  (pl, 5040, plWs.flatMap w),
-  -- The jobs' and the fills' vtables before their call slots, `TABLES`' initializer's before its `call_mut` slot.
-  (0x90000, 40, z 40), (0x90040, 40, z 40), (0x90080, 40, z 40), (0x900C0, 40, z 40), (0x90100, 40, z 40),
-  (0x92000, 40, z 40), (0x92040, 40, z 40), (0x92080, 40, z 40), (0x920C0, 40, z 40), (0x92100, 40, z 40),
-  (0x93000, 32, z 32)]
+  (pl, 5040, plWs.flatMap w)]
 
 /-- The tables' vtables, each `56` zero bytes: every slot holds `0`, every function's label. -/
 def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56, z 56)
@@ -382,7 +383,7 @@ theorem h_tls : HoldsAt dmB 0x38000 (z 16) := holdB 15 (by decide)
 theorem h_intask : HoldsAt dmB (0x37000 + 0x2000) [0] := holdB 16 (by decide)
 theorem h_rc : HoldsAt dmB 0x82800 rcW := holdB 17 (by decide)
 theorem h_gp : HoldsAt dmB 0x82A00 nibbleReduceBytes := holdB 18 (by decide)
-theorem h_st : HoldsAt dmB (rsp - 136#64) (z 136) := holdB 19 (by decide)
+theorem h_st : HoldsAt dmB (rsp - BitVec.ofNat 64 stackBytes) (z stackBytes) := holdB 19 (by decide)
 theorem h_fr1 : HoldsAt dmB rsp (fr1Ws.flatMap w) := holdB 20 (by decide)
 theorem h_lay : HoldsAt dmB (rsp + 2432#64) (layWs.flatMap w) := holdB 21 (by decide)
 theorem h_fr2 : HoldsAt dmB (rsp + 2640#64) (z 248) := holdB 22 (by decide)
@@ -733,7 +734,7 @@ def sB : MachineData :=
 
 theorem rsp8 : (rspOf sB - BitVec.ofNat 64 8).toNat = 0xFFFF8 := by decide
 
-theorem rspS : (rspOf sB - BitVec.ofNat 64 136).toNat = 0xFFF78 := by decide
+theorem rspS : (rspOf sB - BitVec.ofNat 64 stackBytes).toNat = 0xF0000 := by decide
 
 theorem exec_sB : proveBuildLoc.exec sB = ex := by
   show BitVec.ofNat 64 (wordOf dmB (off rsp 192) 8) = ex
@@ -852,14 +853,15 @@ theorem inputs_bound {p : BitVec 64} (hp : argsB.inputs p) :
 
 /-- The inputs are none of the runtime's, the stack's, the frame's but the layout's, the pool's, the scratch's,
 the GOT's, the read-only data's or `IN_TASK`'s. -/
-theorem inputsB : ∀ p, argsB.inputs p → ¬ σB.own p ∧ ¬ scratchRet sB 136 p ∧
+theorem inputsB : ∀ p, argsB.inputs p → ¬ σB.own p ∧ ¬ scratchRet sB stackBytes p ∧
     (InRange (rspOf sB) 2888 p → InRange (proveBuildLoc.layout sB) 208 p) ∧
     ¬ PoolMem 0x4000 0x5000 1 dmB p ∧ ¬ InRegions (scr.regions 1) p ∧ GotApart p 1 ∧ ¬ InRegions roB p ∧
     ¬ InRange (0x37000 + 0x2000) 1 p := by
   intro p hp
   have hb := inputs_bound hp
   have := p.isLt
-  refine ⟨fun h ↦ h, notIn rspS (by decide) (by omega), fun hf ↦ ?_, notPoolB (by omega), notScB (by omega),
+  refine ⟨fun h ↦ h, notIn rspS (by decide) (by rw [show stackBytes = 0x10000 from rfl]; omega), fun hf ↦ ?_,
+    notPoolB (by omega), notScB (by omega),
     gotApart_at gotAddr_B (by omega) (by decide) (Or.inl (by omega)), notRoB (by omega),
     notIn (by decide : (0x37000 + 0x2000 : BitVec 64).toNat = 0x39000) (by decide) (by omega)⟩
   rcases hb with hb | hb
@@ -893,14 +895,14 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht, buildReadsB, vt_B, addr_gpt]
   decide
 
-theorem stackB : StackOk sB 136 := by
+theorem stackB : StackOk sB stackBytes := by
   refine ⟨by decide, by decide, ?_⟩
-  show Mapped dmB (rsp - 136#64) (136 + 8)
-  refine mapped_append (mapped_of h_st 136 (by decide)) ?_
-  rw [show rsp - 136#64 + BitVec.ofNat 64 136 = rsp by decide]
+  show Mapped dmB (rsp - BitVec.ofNat 64 stackBytes) (stackBytes + 8)
+  refine mapped_append (mapped_of h_st stackBytes (List.length_replicate ..).ge) ?_
+  rw [show rsp - BitVec.ofNat 64 stackBytes + BitVec.ofNat 64 stackBytes = rsp by decide]
   exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
 
-theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
+theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr stackBytes 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
       buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
       [(addrOf gPowTablesLabel, 56)]) sB := by
@@ -926,7 +928,7 @@ theorem liveInB : proveBuildLoc.liveIn sB := by
   rw [wordOf_ws (b := off rsp 112) h_fr1 14 1 (by decide) (by decide) (by decide) (by decide),
     wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)]
 
-theorem panicB : PanicFree 136 (rdB ++ scr.regions 1) sB := by
+theorem panicB : PanicFree stackBytes (rdB ++ scr.regions 1) sB := by
   rw [PanicFree, addr_panic]
   refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ⟨r', hr', hin'⟩ ↦ ?_⟩
   obtain rfl := List.mem_singleton.1 hr
@@ -991,8 +993,8 @@ def rwB : List (BitVec 64 × Nat) :=
 def rotB : List (BitVec 64 × Nat) := tableRegions allTables ++ [(addrOf gPowersConst, 16)]
 
 /-- The witness places every region apart, the read-only constants among them. -/
-theorem regions_rsB : RegionsRo σB sB 136 rwB rotB :=
-  RegionsRo.of_regions (regionsB sB 136 _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
+theorem regions_rsB : RegionsRo σB sB stackBytes rwB rotB :=
+  RegionsRo.of_regions (regionsB sB stackBytes _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)
@@ -1091,12 +1093,13 @@ theorem rowsFitB : RowsFitTaus argsB := fun t _ => by
   generalize ProverAsm.Model.Witness.Tables.tables.getD t .set = k
   cases k <;> simp [fillRows, trace0]
 
-/-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
+/-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `stackBytes` of stack, on one
 started thread. -/
 theorem build_pre :
-    BuildPre rt 136 σB 1 0x4000 0x5000 0x6000 0x37000 scr proveBuildLoc argsB sB := by
+    BuildPre rt stackBytes σB 1 0x4000 0x5000 0x6000 0x37000 scr proveBuildLoc argsB sB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  refine ⟨rfl, by decide, frameB, rtPreB sB 136 rfl stackB (gotOffStackB sB 136 (by decide) (by decide)), poolReadyB,
+  refine ⟨rfl, by decide, frameB, rtPreB sB stackBytes rfl stackB (gotOffStackB sB stackBytes (by decide) (by decide)),
+    poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,
     at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay h_pl,
     fun d hd ↦ at_of d (agreeB hd h_pg 24 (by rw [length_ws]; rfl) (by decide))
@@ -1106,7 +1109,7 @@ theorem build_pre :
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide))
       (agreeB hd h_pl 5040 (by rw [length_ws]; rfl) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 136 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl stackBytes _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
     by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl,
     fun c h1 h2 ↦ by
@@ -1141,6 +1144,12 @@ theorem build_pre :
   · exact scratchPre_rsB
   · rw [addr_gpt]
     exact gptApart_rsB
+
+/-- `build_pre`'s stack fits `Layout.X64.Build.build_spec_placed`'s stack hypotheses at `Sj = linearStack`, the
+least `Sj` it allows: `block_lanes_into`'s `Sj + 1400 + 8 ≤ S` and the jobs' `Sj + drainFrame + 8 ≤ S`. -/
+theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stackBytes ∧
+    ProverAsm.Statement.Keccak.linearStack + drainFrame + 8 ≤ stackBytes := by
+  decide
 
 /-! ## `block_lanes_into` -/
 
