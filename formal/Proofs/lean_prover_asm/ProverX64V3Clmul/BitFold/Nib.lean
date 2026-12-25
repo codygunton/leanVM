@@ -78,14 +78,14 @@ public theorem ok_tabDone :
     (tabDone.dirty ++ lim0 ++ []).all (covered [] (exOf [(.rax, 26)] []) tabDone alloc2) = true ∧
     writesWithin wTabDone.S1 lim0 = true ∧
     wTabDone.S1.reg .rsp = some (.ptr 0 0) ∧ wTabDone.S1.reg .rdi = some nibsSym := by
-  heavy_decide
+  decide +kernel
 
 public theorem ok_alloc2 :
     wAlloc2.S0.reg .rsp = some (.ptr 0 8) ∧
     edgeOkF 18 σN0 alloc2 nib 5 wAlloc2.S1 lim0 = true ∧
     (alloc2.dirty ++ lim0).all (covered σN0 [] alloc2 nib) = true ∧
     writesWithin wAlloc2.S1 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 public theorem ok_nib :
     exitOk frameSize nib.toCut wNib.S0 (.var 16) limR = true ∧ nibsOk wNib.S0 = true ∧
@@ -98,6 +98,6 @@ public theorem ok_nib :
     writesWithin wNib.S1 [(0, 0, 6560), (6, 0, 64)] = true ∧
     writesWithin wNib.S2 [(0, 0, 6560), (6, 0, 64)] = true ∧
     (∀ q ∈ outWords, ∀ i < 8, findWrite 1 (q.1 + i) wNib.S0.mem = some (q.2, i)) := by
-  heavy_decide
+  decide +kernel
 
 end ProverX64V3Clmul.BitFold

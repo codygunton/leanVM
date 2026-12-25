@@ -41,7 +41,7 @@ public theorem ok_alloc1 :
     wAlloc1.S1.reg .rsp = some (.ptr 0 0) ∧ wAlloc1.S1.reg .rdi = some (.ptr 0 184) ∧
     wAlloc1.S1.reg .rdx = some (.lit 6216) ∧ wAlloc1.S1.reg .rsi = some (.lit 0) ∧
     wAlloc1.S1.reg .rbx = some (.var 4) := by
-  heavy_decide
+  decide +kernel
 
 public section
 
