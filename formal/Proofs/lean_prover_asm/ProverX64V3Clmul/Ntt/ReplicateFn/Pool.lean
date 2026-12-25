@@ -155,8 +155,8 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' lc, AtDone k rt X σ' lc st') ∨ AtStop st') st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw
-  have PP := h.poolPre
-  have hpa0 := h.poolAt
+  have PP := h.poolPre hT
+  have hpa0 := h.poolAt hT
   have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa0).2
   have hR : 0 < X.R := R_pos (t := 0) (by omega)
   have hst0 := h.stackOk
@@ -164,7 +164,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
   set d := st.data.dmem with hd0
   have hk0 : Kept X.m0.dmem d := hA.inv.kept
   have hPm : ∀ i < poolBytes, DispatchReads X.pool X.wp X.T X.cell X.m0.dmem (X.pool + BitVec.ofNat 64 i) :=
-    fun i hi ↦ .inl (.inl (inRange_add_lt hi))
+    fun i hi ↦ .inl ⟨hT, .inl (inRange_add_lt hi)⟩
   have hGS : ∀ i < 8, DispatchReads X.pool X.wp X.T X.cell X.m0.dmem (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
     fun i hi ↦ .inr (.inr (.inr (.inr (inRange_add_lt hi))))
   have hGnp : ∀ i < 8, ¬ PoolMem X.pool X.wp X.T X.m0.dmem (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
@@ -405,7 +405,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     ⟨hcallee q (Trace.scratchRet_of_scratch hq), hcalleeLt q (Trace.scratchRet_of_scratch hq)⟩
   have hsame2 : ∀ q, ¬ X.Chg q → M2.get? q = M1.get? q := fun q hq ↦
     hkD q (fun hs ↦ hq (.inl (.inl (hsc' q hs).1)))
-      (fun hc ↦ hq (.inl (.inr (.inr (.inr ⟨hT, .inl (counter_pool hc)⟩)))))
+      (fun hc ↦ hq (.inl (.inr (.inr (.inr ⟨hT, hT, .inl (counter_pool hc)⟩)))))
       (fun hr ↦ hq (inv1.rtMem_chg hr)) (fun hw' ↦ hq (.inl (.inr (.inr (.inl hw')))))
   have inv2 : RInv rt X σ' lines' M2 := inv1.drain hstep (hkeep hjobK) hsv3.2 hsame2
   have hkDr : ∀ q, DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q → (X.m0.dmem.get? q).isSome →
@@ -416,7 +416,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
   have hkDb : ∀ q, InRange X.fb 184 q → X.fb.toNat + 8 ≤ q.toNat → M2.get? q = M1.get? q := fun q hq hle ↦ by
     have hsr := h.fb_scratchRet hS hq
     refine hkD q (fun hs ↦ by have := (hsc' q hs).2; omega)
-      (fun hc ↦ fb_not_reads h hS hq (.inl (.inl (counter_pool hc))))
+      (fun hc ↦ fb_not_reads h hS hq (.inl ⟨hT, .inl (counter_pool hc)⟩))
       (inv1.not_rtMem (h.rtPre.2.2.2.1 q hsr) (RX.Pre.mapped_at hst0.2.2 hsr) fun s hs hqs ↦ h.sc_stack hs hqs hsr)
       fun hw' ↦ (h.region_byte RX.Pre.win_mem hw').1 hsr
   have hkDf : ∀ q, FrameBytes X q → M2.get? q = M1.get? q := fun q hq ↦
@@ -429,7 +429,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
       rintro ((hs | hc | hrm) | hf)
       · exact (h.region_byte RX.Pre.win_mem hq).1 (Trace.scratchRet_of_scratch (hsc' q hs).1)
       · rw [hrdi] at hc
-        exact (h.reads (.inl (.inl (counter_pool hc)))).2.2.2 ⟨_, List.mem_append_right _ RX.Pre.win_mem, hq⟩
+        exact (h.reads (.inl ⟨hT, .inl (counter_pool hc)⟩)).2.2.2 ⟨_, List.mem_append_right _ RX.Pre.win_mem, hq⟩
       · exact inv1.not_rtMem (h.region_byte RX.Pre.win_mem hq).2.1 (RX.Pre.mapped_at h.winMapped hq)
           (fun s hs hqs ↦ h.region_sc RX.Pre.win_mem hs hq hqs) hrm
       · exact hf
@@ -454,7 +454,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     (hPW1 (by decide) hA.entry) (hPW1 (by decide) hA.exited) (hPW1 (by decide) hA.lock)
   have hpm1 : ∀ i < poolBytes, (M1.get? (X.pool + BitVec.ofNat 64 i)).isSome := fun i hi ↦ hJ1.mapped i hi
   have hgnc : ∀ i < 8, ¬ InRange (X.pool + BitVec.ofNat 64 poolCounter) 8 (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
-    fun i hi hc ↦ hGnp i hi (.inl (counter_pool hc))
+    fun i hi hc ↦ hGnp i hi ⟨hT, .inl (counter_pool hc)⟩
   have hJ2 : JoinAt X.pool M2 := hJ1.of_agree hsv3.2
     (fun i h1' h2' ↦ hkDr _ (hPm i h2') ((ProverX64V3Clmul.Runtime.PoolAt.bytes hpa0).1 i h2')
       (not_counter hpnw h2' (.inr (by unfold poolEntry at h1'; omega))))
@@ -540,12 +540,12 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     rw [add_off]
     exact hd5p _ (by omega) (.inr (by omega))
   have hgpcM5 : NoPanic M5 := hJ2.noPanic.of_agree fun i hi ↦
-    hd5o _ fun hp' ↦ hGnp i hi (.inl hp')
+    hd5o _ fun hp' ↦ hGnp i hi ⟨hT, .inl hp'⟩
   -- The locks' release (127).
   let env5 : Env := { Env.ofMachine st5.data [(X.pool, poolBytes), (addrOf globalPanicCountLabel, 8)] with
     roRegions := [1] }
   have h12 : Apart X.pool poolBytes (addrOf globalPanicCountLabel) 8 :=
-    apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hGnp i hi (.inl hin)
+    apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hGnp i hi ⟨hT, .inl hin⟩
   have hwf5 : env5.WFRo := by
     refine Env.wf_of_ro (env := env5) ⟨⟨fun i hi ↦ hk25 _ (hJ2.mapped i hi), hJ2.nw⟩, ⟨hgpcM5.1, hgnw⟩, trivial⟩ ?_
     intro r r' b b' n n' hr hne e1 e2
@@ -627,21 +627,21 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
   have h26o : ∀ q, ¬ InRange X.pool poolBytes q → M6.get? q = M2.get? q := fun q hq ↦
     (hd6o q hq).trans (hd5o q hq)
   have hnpf : ∀ q, InRange X.fb 184 q → ¬ InRange X.pool poolBytes q := fun q hq hin ↦
-    fb_not_reads h hS hq (.inl (.inl hin))
+    fb_not_reads h hS hq (.inl ⟨hT, .inl hin⟩)
   have harr6 : ∀ q, InRange X.wp (workerBytes * X.T) q → M6.get? q = X.m0.dmem.get? q := fun q hq ↦ by
     have hnp : ¬ InRange X.pool poolBytes q := fun hin ↦
       not_inRange_of_apart PP.workers hpnw (ProverX64V3Clmul.Runtime.PoolAt.array hpa0).2 hq hin
     have hm' := RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.PoolAt.array hpa0).1 hq
-    rw [h26o q hnp, hkDr q (.inl (.inr (.inl hq))) hm' fun hc ↦ hnp (counter_pool hc),
-      hlo q (.inl (hnS q (.inl (.inr (.inl hq)))))]
+    rw [h26o q hnp, hkDr q (.inl ⟨hT, .inr (.inl hq)⟩) hm' fun hc ↦ hnp (counter_pool hc),
+      hlo q (.inl (hnS q (.inl ⟨hT, .inr (.inl hq)⟩)))]
     exact hA.arr q hq
   have hrsp6 : rspOf st6.data = X.fb + 8#64 := by
     show reg st6.data .rsp = _
     rw [reg_of_keepsAll (fun r v h ↦ hm6.regs r v h) hk6 (List.mem_singleton_self _)]
     exact hrsp5
-  refine .done _ (.inl ⟨σ', lines', hpc6, hrsp6, hm6.df.trans (hm5.df.trans (hm4.df.trans hdf3)), ?_, ?_, ?_, ?_,
-    harr6, fun q hq ↦ ?_⟩)
-  · refine inv2.writes h hk26 fun q hq ↦ h26o q fun hin ↦ hq (.inr (.inr (.inr ⟨hT, .inl hin⟩)))
+  refine .done _ (.inl ⟨σ', lines', hpc6, hrsp6, hm6.df.trans (hm5.df.trans (hm4.df.trans hdf3)), ?_, ?_, ?_,
+    fun _ ↦ ?_, fun _ ↦ harr6, fun q hq ↦ ?_⟩)
+  · refine inv2.writes h hk26 fun q hq ↦ h26o q fun hin ↦ hq (.inr (.inr (.inr ⟨hT, hT, .inl hin⟩)))
   · exact hA.frame.of_agree fun q hq ↦ (h26o q (hnpf q (frameBytes_fb hFnw hq))).trans ((hkDf q hq).trans (hfr1 q hq))
   · refine fun j hj ↦ bytesAt_fb (fun i hi ↦ ?_) hA.itSlot j hj
     have hi8 : i < 8 := by simpa using hi
@@ -668,9 +668,9 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
         · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1) hq
         · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpa0) hq
         · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa0).1 hq
-      rw [h26o q fun hin ↦ hnp (.inl hin), hkDr q hr hm' fun hc ↦ hnp (.inl (counter_pool hc))]
+      rw [h26o q fun hin ↦ hnp ⟨hT, .inl hin⟩, hkDr q hr hm' fun hc ↦ hnp ⟨hT, .inl (counter_pool hc)⟩]
       exact inv1.reads h hr hnp hm'
-  · exact (h26o q fun hin ↦ (h.reads (.inl (.inl hin))).2.2.2 ⟨_, List.mem_append_right _ RX.Pre.win_mem, hq⟩).trans
+  · exact (h26o q fun hin ↦ (h.reads (.inl ⟨hT, .inl hin⟩)).2.2.2 ⟨_, List.mem_append_right _ RX.Pre.win_mem, hq⟩).trans
       (hwin2 q hq)
 
 /-- **The pool's path**: from `POOL`'s test (68) with two tasks and two threads, the lock, the wake loop,

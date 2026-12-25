@@ -116,21 +116,6 @@ omit [Kraken.Labels] in
 theorem R_pos {t : Nat} (ht : t < ntask X.cap) : 0 < X.R := Nat.pos_of_ne_zero fun h0 ↦ by
   unfold ntask at ht; rw [RX.cap_replicas, h0, Nat.mul_zero] at ht; omega
 
-/-- The pool's memory, with one thread, is none the run may change. -/
-theorem RX.Pre.pool_not_chg (h : X.Pre rt) (hT : ¬ 2 ≤ X.T) {q : BitVec 64}
-    (hq : PoolMem X.pool X.wp X.T X.m0.dmem q) : ¬ X.Chg q := by
-  obtain ⟨hsr, ho, -, hreg⟩ := h.reads (.inl hq)
-  rintro ((hs | he | hw | ⟨hT', -⟩) | ho' | hu | hl)
-  · exact hsr (Trace.scratchRet_of_scratch hs)
-  · exact h.poolPre.itApart (he ▸ hq)
-  · exact hreg ⟨_, List.mem_append_right _ RX.Pre.win_mem, hw⟩
-  · exact hT hT'
-  · exact ho ho'
-  · have := h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq
-    rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
-  · obtain ⟨s, hs, hqs⟩ := RX.Pre.lines_sc hl
-    exact hreg ⟨s, List.mem_append_left _ hs, hqs⟩
-
 /-- The window and the message held apart. -/
 theorem RX.Pre.msg_apart (h : X.Pre rt) (hd : reg X.m0 .rdx ≠ 0) :
     Apart X.w X.winB (reg X.m0 .rdx) (8 * X.msgW.length) := by
@@ -711,8 +696,8 @@ theorem atDone_of (h : X.Pre rt) {σ1 : RtState} {st : MachineState}
     (hwin : ∀ q, InRange X.w X.winB q →
       st.data.dmem.get? q = (tasksRun (task X.cap X.B) (ntask X.cap) X.m0.dmem).get? q) :
     AtDone k rt X σ1 X.sc.lines st := by
-  refine ⟨hpc, hrsp, hdf, hi, hf, hit, ProverAsm.Runtime.PoolAt.of_agree h.poolAt fun q hq hm ↦ ?_,
-    fun q hq ↦ hpool q (.inr (.inl hq)), hwin⟩
+  refine ⟨hpc, hrsp, hdf, hi, hf, hit, fun hT ↦ ProverAsm.Runtime.PoolAt.of_agree hT (h.poolAt hT) fun q hq hm ↦ ?_,
+    fun hT q hq ↦ hpool q ⟨hT, .inr (.inl hq)⟩, hwin⟩
   by_cases hpm : PoolMem X.pool X.wp X.T X.m0.dmem q
   · exact hpool q hpm
   · refine hi.same q (h.reads_not_chg ?_ hpm hm)
@@ -783,10 +768,8 @@ theorem inline_path (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc 
     Eventually (step1 Host.exe) (AtDone k rt X σ1 X.sc.lines) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   set d := st.data.dmem with hd
-  have hpool : ∀ q, PoolMem X.pool X.wp X.T X.m0.dmem q → d.get? q = X.m0.dmem.get? q := fun q hq ↦ by
-    by_cases hT : 2 ≤ X.T
-    · exact hA.pool q ⟨hT, hq⟩
-    · exact hA.inv.same q (h.pool_not_chg hT hq)
+  have hpool : ∀ q, PoolMem X.pool X.wp X.T X.m0.dmem q → d.get? q = X.m0.dmem.get? q :=
+    fun q hq ↦ hA.pool q ⟨hq.1, hq⟩
   have hmem : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨hgot, hgnw, -⟩ := hA.inv.rtAt.2.2.1 _ hmem
   have hgA : ∀ j < 184, GotApart (X.fb + BitVec.ofNat 64 j) 1 := fun j hj l hl i hi hin ↦
