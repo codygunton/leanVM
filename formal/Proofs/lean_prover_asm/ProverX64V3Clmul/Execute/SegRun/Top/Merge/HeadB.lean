@@ -155,9 +155,9 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
   have hso0 := hH.sofar
   have hnwO := hH.objs.1.1
   have hpwO := hH.objs.1.2
-  have hnwR : NoWrap c.ra runBytes := hnwO _ (by simp)
-  have hnwM : NoWrap c.ma memBytes := hnwO _ (by simp)
-  have hnwL : NoWrap c.la 24 := hnwO _ (by simp)
+  have hnwR : NoWrap c.ra runBytes := hnwO (c.ra, runBytes) (by simp)
+  have hnwM : NoWrap c.ma memBytes := hnwO (c.ma, memBytes) (by simp)
+  have hnwL : NoWrap c.la 24 := hnwO (c.la, 24) (by simp)
   have apMR : Apart c.ma memBytes c.ra runBytes :=
     pairwise_apart hpwO (x := (c.ma, memBytes)) (y := (c.ra, runBytes)) (by simp) (by simp)
       fun h ↦ absurd (Prod.mk.inj h).2 (by decide)
@@ -447,7 +447,8 @@ theorem HeadB.merge_none {s t yp : WalkState GPow} {p : Prediction Arg} {n j : N
         s' (gs.take j) = some w ∧
       segMerge w g p (bnd n c.threads j) (lastOf j gs.length) = none := by
   obtain ⟨s', gs, w, g, -, -, hrs, -, hg, hmg, -, hobj, -⟩ := hB.model
-  obtain ⟨-, -, -, -, -, -, -, -, hR, -⟩ := hobj
+  -- `_`, not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it
+  obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := hobj
   have e : w.2.1.steps + g.1.steps = v := hR.steps.2.symm.trans hv.2
   exact ⟨s', gs, w, g, hrs, hg, hmg, segMerge_eq_none fun hc ↦ hc.1 (Or.inl (by rw [e]; exact hlt))⟩
 
