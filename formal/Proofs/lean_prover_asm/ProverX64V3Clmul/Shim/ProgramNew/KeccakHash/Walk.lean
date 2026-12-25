@@ -55,7 +55,54 @@ end
 
 public section
 
+/-! ## The registers -/
+
+theorem entry_regs0 : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S0.reg .rbx = some (.reg .rdi) ∧
+    wEntry.S0.reg .rbp = some (.reg .rbp) ∧ wEntry.S0.reg .r12 = some (.reg .rsi) ∧
+    wEntry.S0.reg .r13 = some (.ptr 0 8) ∧
+    wEntry.S0.reg .r14 = some (.bin .sub .W64 (.reg .rdx) blocksS) ∧
+    wEntry.S0.reg .r15 = some (.bin .add .W64 (.reg .rsi) blocksS) := by decide +kernel
+
+theorem entry_regs1 : wEntry.S1.reg .rsp = some (.ptr 0 0) ∧ wEntry.S1.reg .rbx = some (.reg .rdi) ∧
+    wEntry.S1.reg .rbp = some (.reg .rbp) ∧ wEntry.S1.reg .r12 = some (.lit 0) ∧
+    wEntry.S1.reg .r14 = some (.bin .sub .W64 (.reg .rdx) blocksS) ∧
+    wEntry.S1.reg .rdi = some (.ptr 0 216) ∧
+    wEntry.S1.reg .rsi = some (.bin .add .W64 (.reg .rsi) blocksS) ∧
+    wEntry.S1.reg .rdx = some (.bin .sub .W64 (.reg .rdx) blocksS) := by decide +kernel
+
+theorem loop_regs : wLoop.S0.reg .rsp = some (.ptr 0 0) ∧ wLoop.S0.reg .rbx = some (.reg .rbx) ∧
+    wLoop.S0.reg .rbp = some (.reg .rbp) ∧ wLoop.S0.reg .rdi = some (.reg .r13) ∧
+    wLoop.S0.reg .r12 = some (.ptr 1 0) ∧ wLoop.S0.reg .r13 = some (.reg .r13) ∧
+    wLoop.S0.reg .r14 = some (.reg .r14) ∧ wLoop.S0.reg .r15 = some (.reg .r15) := by decide +kernel
+
+theorem back_regs0 : wBack.S0.reg .rsp = some (.ptr 0 8) ∧ wBack.S0.reg .rbx = some (.reg .rbx) ∧
+    wBack.S0.reg .rbp = some (.reg .rbp) ∧
+    wBack.S0.reg .r12 = some (.bin .add .W64 (.lit 136) (.reg .r12)) ∧
+    wBack.S0.reg .r13 = some (.reg .r13) ∧ wBack.S0.reg .r14 = some (.reg .r14) ∧
+    wBack.S0.reg .r15 = some (.reg .r15) := by decide +kernel
+
+theorem back_regs1 : wBack.S1.reg .rsp = some (.ptr 0 0) ∧ wBack.S1.reg .rbx = some (.reg .rbx) ∧
+    wBack.S1.reg .rbp = some (.reg .rbp) ∧ wBack.S1.reg .r12 = some (.load 0 120 8) ∧
+    wBack.S1.reg .r14 = some (.reg .r14) ∧ wBack.S1.reg .rdi = some (.ptr 0 216) ∧
+    wBack.S1.reg .rsi = some (.reg .r15) ∧ wBack.S1.reg .rdx = some (.reg .r14) := by decide +kernel
+
+theorem pad_regs (r : Reg64) : wPad.S0.reg r = some (.reg r) := by cases r <;> decide +kernel
+
+theorem last_regs (r : Reg64) : wLast.S0.reg r = some (.reg r) := by cases r <;> decide +kernel
+
+theorem fin_regs : wFin.S0.reg .rsp = some (.ptr 0 0) ∧ wFin.S0.reg .rbx = some (.reg .rbx) ∧
+    wFin.S0.reg .rbp = some (.reg .rbp) ∧ wFin.S0.reg .rdi = some (.ptr 0 8) := by decide +kernel
+
+theorem out_regs : wOut.S0.reg .rsp = some (.ptr 0 536) ∧ wOut.S0.reg .rbp = some (.reg .rbp) ∧
+    ∀ p ∈ slots, wOut.S0.reg p.2 = some (.load 0 p.1 8) := by decide +kernel
+
 /-! ## The writes -/
+
+theorem pad_mem : wPad.S0.mem = [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 1)⟩] := by decide +kernel
+
+theorem last_mem : wLast.S0.mem =
+    [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 18446744073709551488)⟩] := by decide +kernel
+
 
 theorem entry_low : (∀ w ∈ wEntry.S0.mem, w.r = 0 ∧ w.off + w.n ≤ 528) ∧
     ∀ w ∈ wEntry.S1.mem, w.r = 0 ∧ w.off + w.n ≤ 528 := by decide +kernel

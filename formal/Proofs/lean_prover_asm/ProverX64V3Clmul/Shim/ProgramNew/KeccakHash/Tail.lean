@@ -289,11 +289,12 @@ theorem fin_step (hp : Placed code k) (hkf : VerifierKeccakFSpec) {rt : Runtime}
       finS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.fr.rsp, trivial⟩ trivial trivial trivial
   refine walk_then hp wFin hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
+  obtain ⟨esp, ebx, ebp, edi⟩ := fin_regs
   have hfr1 : Fr S m0 0 st.data := h.fr.step g
-    ((hm1.regs .rsp (.ptr 0 0) rfl).trans (eval_ptr rfl 0)) (hm1.regs .rbx (.reg .rbx) rfl)
-    (hm1.regs .rbp (.reg .rbp) rfl) (walk_low g hm1 hwf rfl fin_low) (hm1.kept_ro hwf) hm1.df
+    ((hm1.regs .rsp _ esp).trans (eval_ptr rfl 0)) (hm1.regs .rbx _ ebx)
+    (hm1.regs .rbp _ ebp) (walk_low g hm1 hwf rfl fin_low) (hm1.kept_ro hwf) hm1.df
   have hrdi : reg st.data .rdi = frAt m0 + BitVec.ofNat 64 8 :=
-    (hm1.regs .rdi (.ptr 0 8) rfl).trans (eval_ptr rfl 8)
+    (hm1.regs .rdi _ edi).trans (eval_ptr rfl 8)
   have hA : ProverAsm.Statement.Keccak.lanesOf
       (NativeRustcX64.bytesOf st.data.dmem (frAt m0 + BitVec.ofNat 64 8) 200) =
         xorRate A (blockOf D 0) := lanesOf_absorb fun j hj ↦ by

@@ -40,17 +40,6 @@ structure Cp [Host] (k S : Nat) (m0 : MachineData) (bs : List UInt8) (st : Machi
   rsi : reg st.data .rsi = reg m0 .rsi + BitVec.ofNat 64 (136 * (bs.length / 136))
   rdx : reg st.data .rdx = BitVec.ofNat 64 (bs.length % 136)
 
-/-- The multiply-high of the length. -/
-def mulS : Sym := .bin .mulhi .W64 (.reg .rdx) (.lit 17361641481138401521)
-
-/-- The whole blocks' bytes, as the prologue computes them. -/
-def blocksS : Sym :=
-  .bin .add .W64 (.bin .and .W64 mulS (.lit 18446744073709551488))
-    (.bin .mul .W64 (.bin .shr .W64 mulS (.lit 7)) (.lit 8))
-
-/-- There is a whole block, as the prologue tests it. -/
-def blocksC : SBool := .not (.cmp .eq .W64 (.bin .and .W64 blocksS blocksS) (.lit 0))
-
 end
 
 public section
@@ -204,25 +193,27 @@ theorem entry_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g 
     obtain ⟨d, pc⟩ := st
     obtain rfl : pc = Host.addrOf (k + 38) := hpc
     have hm1 : Match env wEntry.S0 d := hm1
+    obtain ⟨esp, ebx, ebp, e12, e13, e14, e15⟩ := entry_regs0
     refine cont d hpos ⟨hfr hm1 entry_low.1 (fun p hpm i hi ↦ (entry_slots p hpm i hi).1)
-      ((hm1.regs .rsp (.ptr 0 8) rfl).trans (eval_ptr h0 8)) rfl rfl, ?_,
-      (hm1.regs .r13 (.ptr 0 8) rfl).trans (eval_ptr h0 8), (hm1.regs .r14 _ rfl).trans h14,
-      (hm1.regs .r15 _ rfl).trans h15,
+      ((hm1.regs .rsp _ esp).trans (eval_ptr h0 8)) ebx ebp, ?_,
+      (hm1.regs .r13 _ e13).trans (eval_ptr h0 8), (hm1.regs .r14 _ e14).trans h14,
+      (hm1.regs .r15 _ e15).trans h15,
       hz fun j hj ↦ fb_zero hm1 h0 (by omega) (entry_zero.1 j hj)⟩
-    exact (hm1.regs .r12 (.reg .rsi) rfl).trans (BitVec.add_zero _).symm
+    exact (hm1.regs .r12 _ e12).trans (BitVec.add_zero _).symm
   · have hn : bs.length / 136 = 0 := Nat.eq_zero_of_not_pos (of_decide_eq_false (hc.symm.trans hcs.1))
     have hm1 : Match env wEntry.S1 st.data := hm1
+    obtain ⟨esp, ebx, ebp, e12, e14, edi, esi, edx⟩ := entry_regs1
     have hzs : ∀ j < 200, fb m0 st.data (8 + j) = 0 := fun j hj ↦
       fb_zero hm1 h0 (by omega) (entry_zero.2 j hj)
     have hzt : ∀ j < 264, ¬(136 ≤ j ∧ j < 144) → fb m0 st.data (216 + j) = 0 := fun j hj hn ↦
       fb_zero hm1 h0 (by omega) ((entry_tail j hj).trans (ite_neg' hn _ _))
     refine contE st ⟨hpc.1, hpc.2, ⟨hfr hm1 entry_low.2 (fun p hpm i hi ↦ (entry_slots p hpm i hi).2)
-      ((hm1.regs .rsp (.ptr 0 0) rfl).trans (eval_ptr h0 0)) rfl rfl, fun i hi ↦ ?_,
-      (hm1.regs .r14 _ rfl).trans h14, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_,
+      ((hm1.regs .rsp _ esp).trans (eval_ptr h0 0)) ebx ebp, fun i hi ↦ ?_,
+      (hm1.regs .r14 _ e14).trans h14, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_,
       by rw [hn]; exact hz hzs, fun j hj ↦ hzt j (by omega) (by omega)⟩,
-      (hm1.regs .rdi (.ptr 0 216) rfl).trans (eval_ptr h0 216), (hm1.regs .rsi _ rfl).trans h15,
-      (hm1.regs .rdx _ rfl).trans h14⟩
-    · rw [show reg st.data .r12 = BitVec.ofNat 64 0 from hm1.regs .r12 (.lit 0) rfl,
+      (hm1.regs .rdi _ edi).trans (eval_ptr h0 216), (hm1.regs .rsi _ esi).trans h15,
+      (hm1.regs .rdx _ edx).trans h14⟩
+    · rw [show reg st.data .r12 = BitVec.ofNat 64 0 from hm1.regs .r12 _ e12,
         show 120 + i = 8 + (112 + i) by omega, hzs _ (by omega)]
       simp [byteOf]
     · rw [show 392 + j = 216 + (176 + j) by omega, hzt _ (by omega) (by omega), hzs _ (by omega)]
@@ -260,11 +251,12 @@ theorem loop_step (hp : Placed code k) (hkf : VerifierKeccakFSpec)
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.fr.rsp, h.r12.trans (BitVec.add_zero _).symm, trivial⟩
       trivial trivial trivial
   refine walk_then hp wLoop hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
+  obtain ⟨esp, ebx, ebp, edi, e12, e13, e14, e15⟩ := loop_regs
   have hfr1 : Fr S m0 0 st.data := h.fr.step g
-    ((hm1.regs .rsp (.ptr 0 0) rfl).trans (eval_ptr h0 0)) (hm1.regs .rbx (.reg .rbx) rfl)
-    (hm1.regs .rbp (.reg .rbp) rfl) (walk_low g hm1 hwf h0 loop_low) (hm1.kept_ro hwf) hm1.df
+    ((hm1.regs .rsp _ esp).trans (eval_ptr h0 0)) (hm1.regs .rbx _ ebx)
+    (hm1.regs .rbp _ ebp) (walk_low g hm1 hwf h0 loop_low) (hm1.kept_ro hwf) hm1.df
   have hrdi : reg st.data .rdi = frAt m0 + BitVec.ofNat 64 8 :=
-    (hm1.regs .rdi (.reg .r13) rfl).trans h.r13
+    (hm1.regs .rdi _ edi).trans h.r13
   have hA : ProverAsm.Statement.Keccak.lanesOf
       (NativeRustcX64.bytesOf st.data.dmem (frAt m0 + BitVec.ofNat 64 8) 200) =
         xorRate (stN bs i) (blockOf bs (136 * i)) := lanesOf_absorb fun j hj ↦ by
@@ -285,10 +277,10 @@ theorem loop_step (hp : Placed code k) (hkf : VerifierKeccakFSpec)
   obtain ⟨d2, pc2⟩ := st2
   obtain rfl : pc2 = Host.addrOf (k + 56) := hpc2
   exact cont d2 ⟨hfr2,
-    (hsv .r12 rfl).trans ((hm1.regs .r12 (.ptr 1 0) rfl).trans (BitVec.add_zero _)),
-    (hsv .r13 rfl).trans ((hm1.regs .r13 (.reg .r13) rfl).trans h.r13),
-    (hsv .r14 rfl).trans ((hm1.regs .r14 (.reg .r14) rfl).trans h.r14),
-    (hsv .r15 rfl).trans ((hm1.regs .r15 (.reg .r15) rfl).trans h.r15),
+    (hsv .r12 rfl).trans ((hm1.regs .r12 _ e12).trans (BitVec.add_zero _)),
+    (hsv .r13 rfl).trans ((hm1.regs .r13 _ e13).trans h.r13),
+    (hsv .r14 rfl).trans ((hm1.regs .r14 _ e14).trans h.r14),
+    (hsv .r15 rfl).trans ((hm1.regs .r15 _ e15).trans h.r15),
     by rw [stN_succ]; exact hst2⟩
 
 /-- **After a block**: to the next one, or, after the last, to `memcpy`'s call. -/
@@ -341,17 +333,19 @@ theorem back_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g :
     obtain ⟨d', pc⟩ := st
     obtain rfl : pc = Host.addrOf (k + 38) := hpc
     have hm1 : Match env wBack.S0 d' := hm1
-    refine cont d' (by omega) ⟨h.fr.step g ((hm1.regs .rsp (.ptr 0 8) rfl).trans (eval_ptr h0 8))
-      (hm1.regs .rbx (.reg .rbx) rfl) (hm1.regs .rbp (.reg .rbp) rfl)
-      (walk_low g hm1 hwf h0 back_low.1) (hm1.kept_ro hwf) hm1.df, (hm1.regs .r12 _ rfl).trans h12,
-      (hm1.regs .r13 (.reg .r13) rfl).trans h.r13, (hm1.regs .r14 (.reg .r14) rfl).trans h.r14,
-      (hm1.regs .r15 (.reg .r15) rfl).trans h.r15, fun j hj ↦ ?_⟩
+    obtain ⟨esp, ebx, ebp, e12, e13, e14, e15⟩ := back_regs0
+    refine cont d' (by omega) ⟨h.fr.step g ((hm1.regs .rsp _ esp).trans (eval_ptr h0 8))
+      (hm1.regs .rbx _ ebx) (hm1.regs .rbp _ ebp)
+      (walk_low g hm1 hwf h0 back_low.1) (hm1.kept_ro hwf) hm1.df, (hm1.regs .r12 _ e12).trans h12,
+      (hm1.regs .r13 _ e13).trans h.r13, (hm1.regs .r14 _ e14).trans h.r14,
+      (hm1.regs .r15 _ e15).trans h.r15, fun j hj ↦ ?_⟩
     rw [walk_fb hm1 h0 (by omega), back_state.1 j hj]
     exact h.st j hj
   · have hl : i + 1 = bs.length / 136 := by
       have := hc.symm.trans hcs.1
       simpa using this
     have hm1 : Match env wBack.S1 st.data := hm1
+    obtain ⟨esp, ebx, ebp, e12, e14, edi, esi, edx⟩ := back_regs1
     have hst : ∀ j < 200, fb m0 st.data (8 + j) = fb m0 d (8 + j) := fun j hj ↦ by
       rw [walk_fb hm1 h0 (by omega), back_state.2 j hj]
       rfl
@@ -361,14 +355,14 @@ theorem back_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g :
         rw [walk_fb hm1 h0 ho, hw]
         exact byteOf_frame ht
     obtain ⟨hc0, hc1, hc2, hc3⟩ := back_copies
-    refine contE st ⟨hpc.1, hpc.2, ⟨h.fr.step g ((hm1.regs .rsp (.ptr 0 0) rfl).trans (eval_ptr h0 0))
-      (hm1.regs .rbx (.reg .rbx) rfl) (hm1.regs .rbp (.reg .rbp) rfl)
+    refine contE st ⟨hpc.1, hpc.2, ⟨h.fr.step g ((hm1.regs .rsp _ esp).trans (eval_ptr h0 0))
+      (hm1.regs .rbx _ ebx) (hm1.regs .rbp _ ebp)
       (walk_low g hm1 hwf h0 back_low.2) (hm1.kept_ro hwf) hm1.df, fun i hi ↦ ?_,
-      (hm1.regs .r14 (.reg .r14) rfl).trans h.r14, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_,
+      (hm1.regs .r14 _ e14).trans h.r14, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_,
       fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ fb_zero hm1 h0 (by omega) (back_blk j hj)⟩,
-      (hm1.regs .rdi (.ptr 0 216) rfl).trans (eval_ptr h0 216),
-      (hm1.regs .rsi (.reg .r15) rfl).trans h.r15, (hm1.regs .rdx (.reg .r14) rfl).trans h.r14⟩
-    · rw [show reg st.data .r12 = env.load 0 120 8 from hm1.regs .r12 (.load 0 120 8) rfl,
+      (hm1.regs .rdi _ edi).trans (eval_ptr h0 216),
+      (hm1.regs .rsi _ esi).trans h.r15, (hm1.regs .rdx _ edx).trans h.r14⟩
+    · rw [show reg st.data .r12 = env.load 0 120 8 from hm1.regs .r12 _ e12,
         show 120 + i = 8 + (112 + i) by omega, hst _ (by omega),
         show 8 + (112 + i) = 120 + i by omega]
       exact byteOf_frame hi

@@ -69,8 +69,9 @@ theorem out_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : 
   have h0 : env.regions[0]? = some (frAt m0, 536) := rfl
   refine walk_then hp wOut hwf ⟨trivial, trivial⟩ rfl hm ⟨fun st ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
   have hm1 : Match env wOut.S0 st.data := hm1
-  have hslot : ∀ p ∈ slots, wOut.S0.reg p.2 = some (.load 0 p.1 8) → reg st.data p.2 = reg m0 p.2 :=
-    fun p hpm hr ↦ (hm1.regs p.2 _ hr).trans (load_slot h hpm)
+  obtain ⟨esp, ebp, esl⟩ := out_regs
+  have hslot : ∀ p ∈ slots, reg st.data p.2 = reg m0 p.2 :=
+    fun p hpm ↦ (hm1.regs p.2 _ (esl p hpm)).trans (load_slot h hpm)
   have hO : ∀ p : BitVec 64, InRange (reg m0 .rdi) 32 p ↔
       (reg m0 .rdi).toNat ≤ p.toNat ∧ p.toNat < (reg m0 .rdi).toNat + 32 := fun p ↦
     NativeRustcX64.Sym.inRange_iff g.o
@@ -112,15 +113,15 @@ theorem out_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : 
       fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.1.2.2.2.2.1 hsame hgot⟩,
       fun p hp ↦ .inl hp⟩, fun _ hb ↦ hb, fun _ hb ↦ hb, fun j hj ↦ ?_,
     HoleKept.of_sameOutside hsame fun p hpw ↦ ?_⟩
-  · refine (hm1.regs .rsp (.ptr 0 536) rfl).trans ((eval_ptr h0 536).trans ?_)
+  · refine (hm1.regs .rsp _ esp).trans ((eval_ptr h0 536).trans ?_)
     exact frAt_528 m0 8
   · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
-    · exact hslot (488, .rbx) (by simp [slots]) rfl
-    · exact (hm1.regs .rbp (.reg .rbp) rfl).trans h.rbp
-    · exact hslot (496, .r12) (by simp [slots]) rfl
-    · exact hslot (504, .r13) (by simp [slots]) rfl
-    · exact hslot (512, .r14) (by simp [slots]) rfl
-    · exact hslot (520, .r15) (by simp [slots]) rfl
+    · exact hslot (488, .rbx) (by simp [slots])
+    · exact (hm1.regs .rbp _ ebp).trans h.rbp
+    · exact hslot (496, .r12) (by simp [slots])
+    · exact hslot (504, .r13) (by simp [slots])
+    · exact hslot (512, .r14) (by simp [slots])
+    · exact hslot (520, .r15) (by simp [slots])
   · have hj32 : j < 32 := by rwa [length_digest] at hj
     rw [hm1.mem 1 (reg m0 .rdi) 32 rfl j hj32]
     unfold memByte
@@ -143,8 +144,8 @@ theorem keccakHash_spec_of (hp : Placed code k) (hkf : VerifierKeccakFSpec) {Sm 
   have ht : bs.length % 136 < 136 := Nat.mod_lt _ (by decide)
   have hmap := h1.fr.mapped hpre g
   -- `PAD_FIRST` after the tail.
-  refine xorb_step (x := frAt m0 + BitVec.ofNat 64 (216 + bs.length % 136)) hp wPad rfl
-    (fun r ↦ by cases r <;> rfl) (b := 1) rfl ?_ (hmap _ (by omega)) fun d2 hr2 hs2 hx2 hk2 hd2 ↦ ?_
+  refine xorb_step (x := frAt m0 + BitVec.ofNat 64 (216 + bs.length % 136)) hp wPad pad_mem
+    pad_regs (b := 1) rfl ?_ (hmap _ (by omega)) fun d2 hr2 hs2 hx2 hk2 hd2 ↦ ?_
   · show BinOp.apply .add .W64 (BinOp.apply .add .W64 (reg d1 .rsp) (reg d1 .r14)) (BitVec.ofNat 64 208) = _
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [h1.fr.rsp, h1.r14, Hasher.add_ofNat_add, Hasher.add_ofNat_add]
@@ -152,8 +153,8 @@ theorem keccakHash_spec_of (hp : Placed code k) (hkf : VerifierKeccakFSpec) {Sm 
     omega
   have h2 := pad_step g ht h1 hr2 hs2 hx2 hk2 hd2
   -- `PAD_LAST` in the last byte.
-  refine xorb_step (x := frAt m0 + BitVec.ofNat 64 (216 + 135)) hp wLast rfl
-    (fun r ↦ by cases r <;> rfl) (b := 0x80) rfl ?_ (h2.fr.mapped hpre g _ (by omega))
+  refine xorb_step (x := frAt m0 + BitVec.ofNat 64 (216 + 135)) hp wLast last_mem
+    last_regs (b := 0x80) rfl ?_ (h2.fr.mapped hpre g _ (by omega))
     fun d3 hr3 hs3 hx3 hk3 hd3 ↦ ?_
   · show BinOp.apply .add .W64 (reg d2 .rsp) (BitVec.ofNat 64 343) = _
     simp only [BinOp.apply, low_W64, ext_W64]

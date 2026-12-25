@@ -66,6 +66,17 @@ def outS : SState := init [536, 32] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 /-- The prologue's slots in the frame. -/
 def slots : List (Nat × Reg64) := [(520, .r15), (512, .r14), (504, .r13), (496, .r12), (488, .rbx)]
 
+/-- The multiply-high of the length. -/
+def mulS : Sym := .bin .mulhi .W64 (.reg .rdx) (.lit 17361641481138401521)
+
+/-- The whole blocks' bytes, as the prologue computes them. -/
+def blocksS : Sym :=
+  .bin .add .W64 (.bin .and .W64 mulS (.lit 18446744073709551488))
+    (.bin .mul .W64 (.bin .shr .W64 mulS (.lit 7)) (.lit 8))
+
+/-- There is a whole block, as the prologue tests it. -/
+def blocksC : SBool := .not (.cmp .eq .W64 (.bin .and .W64 blocksS blocksS) (.lit 0))
+
 end
 
 end ProverX64V3Clmul.Shim.ProgramNew.KeccakHash
