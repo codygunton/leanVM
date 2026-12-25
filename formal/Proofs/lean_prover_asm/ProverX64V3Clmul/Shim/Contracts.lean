@@ -224,7 +224,8 @@ end Ctx
 /-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
 `R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
 it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
-tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart, none of the runtime's
+tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, those with a
+byte are apart (a buffer of capacity `0` may point anywhere, into the stack or an object too), none of the runtime's
 memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
 the runtime's memory; the statics memory `c.SM` apart from all of these and from the read-only data
 (`Shim/Absorb.lean`'s `sm_apart` gives it for `StaticsMem M`, from the end statements' `EntryImg`). -/
@@ -237,13 +238,14 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   df : c.m0.df = false
   jt : JumpTableAt c.m0.dmem c.k
   noWrap : ∀ o ∈ c.objs, NoWrap o.1 o.2
-  apart : c.objs.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
+  /-- Apart where the second has a byte: the buffer, the one object that may be empty, is the last. -/
+  apart : c.objs.Pairwise fun o o' ↦ 0 < o'.2 → Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
   gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
-  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects, none of
-  the runtime's memory nor of its GOT slots. -/
+  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects that have a
+  byte, none of the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.callObjs, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.callObjs, 0 < o.2 → Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack

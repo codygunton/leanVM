@@ -65,7 +65,7 @@ theorem steady_buf (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.ca
   have hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) c.buf c.cap := by
     have hp := he.apart
     simp only [Ctx.objs] at hp
-    exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp)
+    exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp) (Nat.zero_lt_of_lt hj)
   refine ⟨hmap, he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) j hj, fun hB ↦ ?_,
     fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) l hl i hi ?_⟩
   · have := he.rsp
@@ -312,12 +312,16 @@ theorem lim_cases (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 /-- The buffer's bytes are neither the frame's nor the output's. -/
 theorem buf_apart (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) :
     ¬ InRange c.base (frameSize + 8) a ∧ ¬ InRange c.outp 32 a := by
+  have hpos : 0 < c.cap := Nat.zero_lt_of_lt (show (a - c.buf).toNat < c.cap from h)
   have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false,
-    forall_eq_or_imp, forall_eq] at hp hnw
-  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
-  obtain ⟨-, -, hnO, -, hnB⟩ := hnw
+  simp only [Ctx.objs] at hp
+  have hSB : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) c.buf c.cap :=
+    (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp) hpos
+  have hOB : Apart c.outp 32 c.buf c.cap :=
+    (List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hp).2).2).1
+      (c.buf, c.cap) (by simp) hpos
+  have hnO : NoWrap c.outp 32 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
+  have hnB : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   have := he.rsp
   have hbt := Ctx.base_toNat he
   have hs := stack_toNat he

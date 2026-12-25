@@ -153,6 +153,7 @@ theorem hjt_stack (he : EntryHyp c x R) :
     (c.base - BitVec.ofNat 64 c.S).toNat + (c.S + frameSize + 8) ≤ c.hjt.toNat ∨
       c.hjt.toNat + 64 ≤ (c.base - BitVec.ofNat 64 c.S).toNat :=
   he.hintsJtApart (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) (by simp [Ctx.callObjs])
+    (show 0 < c.S + frameSize + 8 by omega)
 
 /-- The hint map drop's jump table is among the read-only data of `start`'s callees. -/
 theorem hjt_startRo : (c.hjt, 64) ∈ startRo := List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
@@ -190,7 +191,7 @@ theorem hjt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
   unfold NoWrap at hnw
   have ht := toNat_add_ofNat c.hjt i (by omega)
   have hapB := he.hintsJtApart (c.buf, c.cap) (by simp [Ctx.callObjs])
-  have hapO := he.hintsJtApart (c.outp, 32) (by simp [Ctx.callObjs])
+  have hapO := he.hintsJtApart (c.outp, 32) (by simp [Ctx.callObjs]) (Nat.succ_pos 31)
   have hnwB : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   have hnwO : NoWrap c.outp 32 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
   unfold Apart at hapB hapO

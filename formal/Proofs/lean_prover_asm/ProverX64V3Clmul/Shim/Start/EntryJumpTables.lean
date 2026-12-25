@@ -28,7 +28,7 @@ namespace ProverX64V3Clmul.Shim
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.X64
 open NativeRustcX64.BinaryBridge (RelroItem)
 open ProverX64V3Clmul.Execute.ExecOnce (mem_relro relJt_of_image inRo_relro hintsDropJt_relro RelroNear
-  getD_of_lt' InRo EntryCtx ImgPlace)
+  getD_of_lt' InRo InImage EntryCtx ImgPlace apart_of_disjoint)
 
 @[expose] public section
 
@@ -201,6 +201,14 @@ theorem entryJt_ro {r : BitVec 64 × Nat} (hr : r ∈ entryJtRegions) : InRo r :
 variable {σ : RtState} {m : MachineData} {stackSize unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {objs : List (BitVec 64 × Nat)}
 
+/-- A byte of a region of the image is the image's. -/
+theorem inImage_byte {r : BitVec 64 × Nat} (hr : InImage r) {i : Nat} (hi : i < r.2) :
+    InRegions imageRegions (r.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, r', hr', o, ho, e⟩ := hr
+  refine ⟨r', hr', ?_⟩
+  rw [e, ProverAsm.Runtime.add_ofNat_add]
+  exact ProverAsm.Runtime.inRange_add (by omega)
+
 /-- **Each jump table's place at an entry.** -/
 theorem entryJt_place (h : EntryCtx σ m stackSize unit R buf cap objs) {r : BitVec 64 × Nat}
     (hr : r ∈ entryJtRegions) : ImgPlace σ m.dmem (stackRegion m stackSize) objs r :=
@@ -222,15 +230,15 @@ end Place
 /-! ## The entry's -/
 
 /-- **The fields of `EntryHyp` about its two jump tables**: `jt`, the parts of `noWrap`, `notOwn` and
-`gotApart` at `(c.jt, 20)`, its places against the other objects (`apart`), and `hintsJt` with
-`hintsJtApart`, `hintsJtOwn` and `hintsJtGot`. -/
+`gotApart` at `(c.jt, 20)`, its places against the other objects that have a byte (`apart`), and `hintsJt`
+with `hintsJtApart`, `hintsJtOwn` and `hintsJtGot`. -/
 structure EntryJt [Host] (c : Ctx) : Prop where
   jt : JumpTableAt c.m0.dmem c.k
-  jtApart : ∀ o ∈ c.callObjs, Apart o.1 o.2 c.jt 20
+  jtApart : ∀ o ∈ c.callObjs, 0 < o.2 → Apart o.1 o.2 c.jt 20
   jtOwn : ∀ i < 20, ¬ c.σ₀.own (c.jt + BitVec.ofNat 64 i)
   jtGot : GotApart c.jt 20
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.callObjs, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.callObjs, 0 < o.2 → Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
 
@@ -241,32 +249,44 @@ theorem stackRegion_eq (c : Ctx) : stackRegion c.m0 (frameSize + c.S) =
   rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm c.S frameSize]
 
 /-- **`EntryHyp`'s jump-table fields at the entry**, from the image at the call: the entry's code placed at
-`c.k`, the input's, the output's and the buffer's bytes in the call's objects (`EntryCtx`; the buffer not
-empty). -/
+`c.k`, the input's and the output's bytes in the call's objects (`EntryCtx`), the buffer not wrapping around
+where it has a byte (`OutputAt`). A buffer of capacity `0` may point anywhere. -/
 theorem entryJt_of_image [Host] {c : Ctx} {R : BitVec 64 → Prop} (hI : ImageData c.m0)
     (hN : RelroNear) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
-    (h : EntryCtx c.σ₀ c.m0 (frameSize + c.S) 1 R c.buf c.cap
-      [(c.inp, 192), (c.outp, 32), (c.buf, c.cap)]) : EntryJt c := by
+    (h : EntryCtx c.σ₀ c.m0 (frameSize + c.S) 1 R c.buf c.cap [(c.inp, 192), (c.outp, 32)])
+    (hb : 0 < c.cap → NoWrap c.buf c.cap) : EntryJt c := by
   have hS := h.img.1
-  have hj := entryJt_place h (r := (addrOf jumpTableLabel, 20))
-    (List.mem_append_left _ List.mem_cons_self)
-  have hh := entryJt_place h (r := (addrOf hintsJtLabel, 64))
-    (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have off : ∀ {r : BitVec 64 × Nat}, ImgPlace c.σ₀ c.m0.dmem (stackRegion c.m0 (frameSize + c.S))
-      [(c.inp, 192), (c.outp, 32), (c.buf, c.cap)] r → ∀ o ∈ c.callObjs, Apart o.1 o.2 r.1 r.2 := by
-    intro r hr o ho
-    rcases List.mem_cons.mp ho with rfl | ho
+  have hjm : (addrOf jumpTableLabel, 20) ∈ entryJtRegions :=
+    List.mem_append_left _ List.mem_cons_self
+  have hhm : (addrOf hintsJtLabel, 64) ∈ entryJtRegions :=
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hj := entryJt_place h hjm
+  have hh := entryJt_place h hhm
+  have off : ∀ {r : BitVec 64 × Nat}, r ∈ entryJtRegions →
+      ∀ o ∈ c.callObjs, 0 < o.2 → Apart o.1 o.2 r.1 r.2 := by
+    intro r hm o ho hpos
+    have hr := entryJt_place h hm
+    unfold Ctx.callObjs at ho
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl | rfl | rfl
     · have h1 := hr.offStack
       rw [stackRegion_eq] at h1
       exact ProverX64V3Clmul.Hints.apart_symm h1
-    · exact ProverX64V3Clmul.Hints.apart_symm (hr.offObjs o ho)
+    · exact ProverX64V3Clmul.Hints.apart_symm (hr.offObjs (c.inp, 192) List.mem_cons_self)
+    · exact ProverX64V3Clmul.Hints.apart_symm
+        (hr.offObjs (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self))
+    · refine ProverX64V3Clmul.Hints.apart_symm (apart_of_disjoint hr.noWrap (hb hpos)
+        (entryJt_ro hm).1 hpos fun i hi hin ↦ ?_)
+      refine h.img.2 _ (inImage_byte (entryJt_ro hm).image hi) (.inr (.inr (.inl ?_)))
+      rw [Nat.one_mul]
+      exact hin
   exact
     { jt := jumpTableAt_of_image hI hS hN hp
-      jtApart := off hj
+      jtApart := off hjm
       jtOwn := hj.own
       jtGot := hj.got
       hintsJt := hintsJtAt_of_image hI hS hN
-      hintsJtApart := off hh
+      hintsJtApart := off hhm
       hintsJtOwn := hh.own
       hintsJtGot := hh.got }
 

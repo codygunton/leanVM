@@ -153,7 +153,7 @@ theorem inp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 192) :
     s.data.dmem.get? (c.inp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.inp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨hsi, -, -, -, hio, -, hib, -, -, -⟩, -, hnwi, hnwo, -, hnwb⟩ := objs_apart he
-  refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart hib hnwi hnwb hi)
+  refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart_pos hib hnwi hnwb hi)
     (not_stack he hsi hnwi hi) ?_
   have hap : Apart c.inp 192 (at' c.outp 16) 16 := by
     unfold Apart at hio ⊢
