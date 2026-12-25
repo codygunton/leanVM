@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Sort
+public import ProverAsm.Heavy
 
 /-!
 # `driftsort_main`'s contract
