@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Desc
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
@@ -68,37 +67,37 @@ theorem rx_mid (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
 theorem rx0_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 0) (PRx rt σ0 m0 fr 0) g st) :
     Next k rt S σ0 fr m0 (3 + 0) g st :=
-  rx_mid hp hpre hS (by decide) wRx0 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx0 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx1_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 1) (PRx rt σ0 m0 fr 1) g st) :
     Next k rt S σ0 fr m0 (3 + 1) g st :=
-  rx_mid hp hpre hS (by decide) wRx1 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx1 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx2_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 2) (PRx rt σ0 m0 fr 2) g st) :
     Next k rt S σ0 fr m0 (3 + 2) g st :=
-  rx_mid hp hpre hS (by decide) wRx2 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx2 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx3_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 3) (PRx rt σ0 m0 fr 3) g st) :
     Next k rt S σ0 fr m0 (3 + 3) g st :=
-  rx_mid hp hpre hS (by decide) wRx3 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx3 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx4_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 4) (PRx rt σ0 m0 fr 4) g st) :
     Next k rt S σ0 fr m0 (3 + 4) g st :=
-  rx_mid hp hpre hS (by decide) wRx4 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx4 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx5_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 5) (PRx rt σ0 m0 fr 5) g st) :
     Next k rt S σ0 fr m0 (3 + 5) g st :=
-  rx_mid hp hpre hS (by decide) wRx5 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx5 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx6_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 6) (PRx rt σ0 m0 fr 6) g st) :
     Next k rt S σ0 fr m0 (3 + 6) g st :=
-  rx_mid hp hpre hS (by decide) wRx6 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx6 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 /-- **The last load of 8**: 8 more steps, or the first leaf. -/
 theorem rx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
@@ -122,7 +121,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS :
       exact add_neg8 (by omega)
     have hB := desc_leaf (B := rx 0) (P' := PRx rt σ0 m0 fr 0) (σ := [(19, .load 4 544 8),
         (22, .bin .add .W64 (.lit 18446744073709551608) (.var 22))]) hpre hS hA hm hpc rfl
-        (by decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl hc rfl (nB := 552) rfl
+        (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl hc rfl (nB := 552) rfl
         rfl rfl rfl rfl ⟨by decide, le_rfl⟩ hND (by omega) hM (by simp) fun hs' hM' hN =>
       ⟨n, h, ⟨hs, hk, hM', UsizeAt.of_eq h1 fun _ _ => hs' _, by rw [gOf_cut rfl]; exact h23⟩, hfr,
         by rw [e22]; omega, by rw [e22]; omega, by rw [e22, Nat.sub_zero]; exact hN⟩
@@ -141,7 +140,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS :
     rw [he] at hND
     refine .done _ (.inr ⟨1, gOf [(19, .load 4 544 8)] ((rx 7).envAt k g st.data), ?_, ?_⟩)
     · refine desc_leaf (B := DyingNext.rt) (P' := PRt rt σ0 m0 fr) hpre hS hA hm hpc (σ := [(19, .load 4 544 8)]) (by simp) (by decide)
-        (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl hc rfl (nB := 544) rfl rfl rfl rfl
+        (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl hc rfl (nB := 544) rfl rfl rfl rfl
         rfl ⟨by decide, by decide⟩ hND (fun _ => le_rfl) hM (by simp) fun hs' hM' hN => ?_
       obtain ⟨ht, -⟩ := nodeD_zero hN
       refine ⟨n, h, ⟨hs, hk, hM', UsizeAt.of_eq h1 fun _ _ => hs' _, ?_⟩, hfr, by rw [ht], by rw [ht]⟩
@@ -172,8 +171,8 @@ theorem rd_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
         (rd.envAt k g st.data) 21).toNat = (g 21).toNat + 1 := by
       rw [gOf_some rfl]; exact e21
     have hB := desc_leaf (B := rd) (P' := PRd rt σ0 m0 fr) (σ := [(19, .load 4 544 8),
-        (21, .bin .add .W64 (.var 21) (.lit 1))]) hpre hS hA hm hpc rfl (by decide) (by heavy_decide)
-        (by heavy_decide) (by heavy_decide) rfl hc rfl (nB := 552) rfl rfl rfl rfl rfl
+        (21, .bin .add .W64 (.var 21) (.lit 1))]) hpre hS hA hm hpc rfl (by decide) (by decide +kernel)
+        (by decide +kernel) (by decide +kernel) rfl hc rfl (nB := 552) rfl rfl rfl rfl rfl
         ⟨by decide, le_rfl⟩ hND (by omega) hM (by simp) fun hs' hM' hN =>
       ⟨n, h, ⟨hs, hk, hM', UsizeAt.of_eq h1 fun _ _ => hs' _, by rw [gOf_cut rfl]; exact h23⟩, hfr,
         by rw [gOf_cut rfl]; exact h24, by rw [g21, gOf_cut rfl]; omega,
@@ -195,7 +194,7 @@ theorem rd_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       omega
     rw [show h - (g 21).toNat - 1 = 0 by omega] at hND
     have hB := desc_leaf (B := DyingNext.rt) (P' := PRt rt σ0 m0 fr) (σ := [(19, .load 4 544 8)])
-        hpre hS hA hm hpc rfl (by decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl hc
+        hpre hS hA hm hpc rfl (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl hc
         rfl (nB := 544) rfl rfl rfl rfl rfl ⟨by decide, by decide⟩ hND (fun _ => le_rfl) hM (by simp)
         fun hs' hM' hN => by
       obtain ⟨ht, -⟩ := nodeD_zero hN
@@ -222,7 +221,7 @@ theorem rd_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       omega
     have hB := desc_leaf (B := rx 0) (P' := PRx rt σ0 m0 fr 0) (σ := [(19, .load 4 544 8),
         (22, .bin .sub .W64 (.var 24) (.bin .add .W64 (.var 21) (.lit 1)))]) hpre hS hA hm hpc rfl
-        (by decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl hc rfl (nB := 552) rfl
+        (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl hc rfl (nB := 552) rfl
         rfl rfl rfl rfl ⟨by decide, le_rfl⟩ hND (by omega) hM (by simp) fun hs' hM' hN =>
       ⟨n, h, ⟨hs, hk, hM', UsizeAt.of_eq h1 fun _ _ => hs' _, by rw [gOf_cut rfl]; exact h23⟩, hfr,
         by rw [g22]; omega, by rw [g22]; omega,
