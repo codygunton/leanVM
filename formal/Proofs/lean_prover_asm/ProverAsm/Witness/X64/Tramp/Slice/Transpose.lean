@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Slice.Walks
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
+public import ProverAsm.Witness.X64.Tramp.Slice.WalksTabs
+public import ProverAsm.Witness.X64.Transpose.Table
+import all ProverAsm.Witness.X64.Tramp.Slice.Walks
 
 /-!
 # The slice's transpose on the machine
@@ -11,7 +13,11 @@ From the rows' end (`161`) to the scatter (`484`), `run`'s trampoline runs the f
 inlined `transpose64` (`ProverAsm.Witness.X64.Tramp.Slice.Walks`). Each output bit of each is one
 bit of its start (`SrcAll`, checked for every bit), and the composed sources (`chainSrc`) are the
 transpose (`transpose_ok`): bit `c` of the frame word `z` at `256` at the end is bit `z` of the
-frame word `c` at `256` at the start.
+frame word `c` at `256` at the start. Each stage's sources are a table (`s0Tab`, ...; literals in
+`Slice/WalksTabs.lean`, trusted for nothing), checked against the leaf by chunks of 8 words
+(`s0_chunks`, ...; `src_chunks`), and `TransposeOk` is checked on the tables (`TransposeOkT`), each
+a kernel check of its own. The checks read the walks' leaves, whose bodies only `import all` of
+`Slice.Walks` exposes to the kernel.
 
 - `transpose_spec`: the machine runs from `161` to `484`, the frame's words at `256` transposed,
   RSP and the loop's registers (`keptRegs`) kept, R9 incremented, the direction flag kept, memory
@@ -42,26 +48,63 @@ def TransposeOk : Bool :=
 
 end
 
-theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s3_next : NextOk runT s3.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s4_next : NextOk runT s4.S0 [] [] 160 1280 = true := by heavy_decide
+open Transpose (ChunkOk srcOk look)
+
+@[expose] public section
+
+/-- `chainSrc`, each stage read from its table. -/
+noncomputable def chainSrcT (z c : Nat) : Nat × Nat :=
+  let p := look s4Tab (srcW s4.S0 256 768) (z, c)
+  let p := look s3Tab (srcW s3.S0 768 768) p
+  let p := look s2Tab (srcW s2.S0 768 768) p
+  let p := look s1Tab (srcW s1.S0 768 768) p
+  look s0Tab (srcW s0.S0 768 256) p
+
+/-- `TransposeOk` on the tables (`transposeOk_eq`). -/
+noncomputable def TransposeOkT : Bool :=
+  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦ chainSrcT z c == (c, z)
+
+end
+
+theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s3_next : NextOk runT s3.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s4_next : NextOk runT s4.S0 [] [] 160 1280 = true := by decide +kernel
 
 theorem s0_keeps : Keeps s0.S0 keptRegs = true ∧
-    s0.S0.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) := by heavy_decide
-theorem s1_keeps : Keeps s1.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by heavy_decide
+    s0.S0.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) := by decide +kernel
+theorem s1_keeps : Keeps s1.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by decide +kernel
 
-theorem s0_src : SrcAll s0.S0 768 256 = true := by heavy_decide
-theorem s1_src : SrcAll s1.S0 768 768 = true := by heavy_decide
-theorem s2_src : SrcAll s2.S0 768 768 = true := by heavy_decide
-theorem s3_src : SrcAll s3.S0 768 768 = true := by heavy_decide
-theorem s4_src : SrcAll s4.S0 256 768 = true := by heavy_decide
+src_chunks s0_chunks := ChunkOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) s0Tab
+src_chunks s1_chunks := ChunkOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) s1Tab
+src_chunks s2_chunks := ChunkOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) s2Tab
+src_chunks s3_chunks := ChunkOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) s3Tab
+src_chunks s4_chunks := ChunkOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) s4Tab
 
-theorem transpose_ok : TransposeOk = true := by heavy_decide
+theorem s0_src : SrcAll s0.S0 768 256 = true := srcAll_of_chunks s0_chunks
+theorem s1_src : SrcAll s1.S0 768 768 = true := srcAll_of_chunks s1_chunks
+theorem s2_src : SrcAll s2.S0 768 768 = true := srcAll_of_chunks s2_chunks
+theorem s3_src : SrcAll s3.S0 768 768 = true := srcAll_of_chunks s3_chunks
+theorem s4_src : SrcAll s4.S0 256 768 = true := srcAll_of_chunks s4_chunks
+
+theorem chainSrcT_eq (z c : Nat) : chainSrcT z c = chainSrc z c := by
+  simp only [chainSrcT, look_of_chunks s0_chunks, look_of_chunks s1_chunks, look_of_chunks s2_chunks,
+    look_of_chunks s3_chunks, look_of_chunks s4_chunks]
+  rfl
+
+theorem transposeOk_eq : TransposeOk = TransposeOkT := by
+  simp only [TransposeOkT, chainSrcT_eq]
+  rfl
+
+theorem transposeT_ok : TransposeOkT = true := by decide +kernel
+
+theorem transpose_ok : TransposeOk = true := by
+  rw [transposeOk_eq]
+  exact transposeT_ok
 
 public section
 
