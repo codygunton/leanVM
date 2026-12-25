@@ -48,8 +48,8 @@ theorem vec_elem_in {d : DataMem} {a : BitVec 64} {h : VecHdr} {len size i j : N
 
 /-- What the objects (`ObjsHeld`, at `ma`, `ra`, `la`, blocks `bl`) read in `d`: their bytes, the
 blocks, the shared reads, `TABLE`'s memory, the links' static empty group. -/
-def ObjsFoot [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) (bl : List Region)
-    (p : BitVec 64) : Prop :=
+@[expose] def ObjsFoot [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem)
+    (bl : List Region) (p : BitVec 64) : Prop :=
   InRange c.ma WalkMem.memBytes p ∨ InRange c.ra SegRun.runBytes p ∨ InRange c.la 24 p ∨
     InRegions bl p ∨
     c.K.reads p ∨ TableMem tb p ∨
@@ -148,7 +148,7 @@ theorem hintsConsts_agree {σ : RtState} {d d' : DataMem} {S : Nat}
     exact inRange_off0 (by omega)
 
 /-- What the callees' environment (`RunEnv`) reads in memory. -/
-def RunFoot (c : Ctx) (tb : Option GPowHdr) (p : BitVec 64) : Prop :=
+@[expose] def RunFoot (c : Ctx) (tb : Option GPowHdr) (p : BitVec 64) : Prop :=
   c.K.reads p ∨ TableMem tb p ∨ InRange (c.ma + 728#64) 8 p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨
     ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions errConstRegions p ∨
     ∃ q ∈ runRoData, InRange (addrOf q.1) q.2.length p
@@ -181,7 +181,7 @@ theorem RunEnv.agree {σ : RtState} {tb : Option GPowHdr} {d d' : DataMem} (h : 
     exact ⟨hk _ h1, h2, h3⟩
 
 /-- What `Prediction::args`' environment (`ArgsEnv`) reads in memory. -/
-def ArgsFoot (p : BitVec 64) : Prop :=
+@[expose] def ArgsFoot (p : BitVec 64) : Prop :=
   InRange (addrOf emptyTableLabel) 32 p ∨ ∃ q ∈ argsConsts, InRange (addrOf q.1) q.2.length p
 
 /-- **`Prediction::args`' environment stays** where memory stays mapped and agrees on what it
