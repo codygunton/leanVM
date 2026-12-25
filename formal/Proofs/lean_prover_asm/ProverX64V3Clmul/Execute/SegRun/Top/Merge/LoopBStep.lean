@@ -162,7 +162,7 @@ theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
         g 73 + BitVec.ofNat 64 (8 * 0) := by
       show BinOp.apply .add .W64 (g 73)
         (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) = _
-      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul, Nat.mul_zero]
+      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul]
     have hLB : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wAllocB_σ1 (cAllocB.envAt c.k g st.data)) 74).toNat
         (gOf wAllocB_σ1 (cAllocB.envAt c.k g st.data)) st'.data := by
@@ -198,7 +198,7 @@ theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
         g 73 + BitVec.ofNat 64 (8 * 0) := by
       show BinOp.apply .add .W64 (g 73)
         (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) = _
-      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul, Nat.mul_zero]
+      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul]
     have hLB : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wAllocB_σ2 (cAllocB.envAt c.k g st.data)) 74).toNat
         (gOf wAllocB_σ2 (cAllocB.envAt c.k g st.data)) st'.data := by
@@ -226,7 +226,7 @@ theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
         g 73 + BitVec.ofNat 64 (8 * 0) := by
       show BinOp.apply .add .W64 (g 73)
         (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) = _
-      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul, Nat.mul_zero]
+      rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul]
     have hLB : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wAllocB_σ3 (cAllocB.envAt c.k g st.data)) 74).toNat
         (gOf wAllocB_σ3 (cAllocB.envAt c.k g st.data)) st'.data := by
@@ -354,16 +354,18 @@ theorem vecB16_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g :
         (BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 74)) (BitVec.ofNat 64 8)) = _
       rw [g74i, Trace.add_apply (BitVec.ofNat 64 16), ← BitVec.ofNat_add, Trace.mul_apply,
         Trace.add_apply, Nat.add_comm 16 i, Nat.mul_comm (i + 16) 8]
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 16)
+        (gOf wVecB16_σ0 (cVecB16.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wVecB16_σ0 (cVecB16.envAt c.k g st.data)) 74).toNat
         (gOf wVecB16_σ0 (cVecB16.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wVecB16_σ0 (cVecB16.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     have _e76 : ((gOf wVecB16_σ0 (cVecB16.envAt c.k g st.data)) 76).toNat = (g 76).toNat := rfl
     exact k16 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cVecB16) (off := 632) (sw := 640)
       (sb := 128) (x := i + 16) hL hg hA hm rfl hpc hσ wVecB16_edges.1 (hcv loopB_cov.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, h17, h77, h76, by omega, by omega,
         hm.df.trans hdf⟩) (by rw [g74', hi]) rfl
   · -- `2430` (`cOneB`): the loop's end (at most four entries left)
@@ -385,15 +387,17 @@ theorem vecB16_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g :
         g 73 + BitVec.ofNat 64 (8 * (i + 16)) := by
       show BinOp.apply .add .W64 (g 73) (BinOp.apply .mul .W64 (g 76) (BitVec.ofNat 64 8)) = _
       rw [g76i, Trace.mul_apply, Trace.add_apply, Nat.mul_comm (i + 16) 8]
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 16)
+        (gOf wVecB16_σ1 (cVecB16.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wVecB16_σ1 (cVecB16.envAt c.k g st.data)) 74).toNat
         (gOf wVecB16_σ1 (cVecB16.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wVecB16_σ1 (cVecB16.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     exact k1 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cOneB) (off := 32) (sw := 40)
       (sb := 8) (x := i + 16) hL hg hA hm rfl hpc hσ wVecB16_edges.2.1 (hcv loopB_cov.2.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, by omega, hm.df.trans hdf⟩)
   · -- `2413` (`cVecB4`): the loop's end, more than four entries left
     have h4 : ¬ (g 77).toNat ≤ 4 := fun h ↦ absurd ((cond_le4 hx77 hc.1).mp h) (by decide)
@@ -423,15 +427,17 @@ theorem vecB16_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g :
         (g 52).toNat - rest 4 (g 52).toNat := by
       rw [e76']
       exact sub_ofNat_toNat hr4.2.2.1
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 16)
+        (gOf wVecB16_σ2 (cVecB16.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wVecB16_σ2 (cVecB16.envAt c.k g st.data)) 74).toNat
         (gOf wVecB16_σ2 (cVecB16.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wVecB16_σ2 (cVecB16.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     exact k4 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cVecB4) (off := 152) (sw := 160)
       (sb := 32) (x := i + 16) hL hg hA hm rfl hpc hσ wVecB16_edges.2.2 (hcv loopB_cov.2.2.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, by omega, h76', by omega,
         by omega, hm.df.trans hdf⟩)
 
@@ -534,16 +540,18 @@ theorem vecB4_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : 
         (BinOp.apply .add .W64 (BitVec.ofNat 64 4) (g 74)) (BitVec.ofNat 64 8)) = _
       rw [g74i, Trace.add_apply (BitVec.ofNat 64 4), ← BitVec.ofNat_add, Trace.mul_apply,
         Trace.add_apply, Nat.add_comm 4 i, Nat.mul_comm (i + 4) 8]
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 4)
+        (gOf wVecB4_σ0 (cVecB4.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wVecB4_σ0 (cVecB4.envAt c.k g st.data)) 74).toNat
         (gOf wVecB4_σ0 (cVecB4.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wVecB4_σ0 (cVecB4.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     have _e76 : ((gOf wVecB4_σ0 (cVecB4.envAt c.k g st.data)) 76).toNat = (g 76).toNat := rfl
     exact k4 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cVecB4) (off := 152) (sw := 160)
       (sb := 32) (x := i + 4) hL hg hA hm rfl hpc hσ wVecB4_edges.1 (hcv loopB_cov.2.2.2.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, h5, h76, by omega, by omega,
         hm.df.trans hdf⟩) (by rw [g74', hi]) rfl
   · -- `2430` (`cOneB`): the loop's end
@@ -569,15 +577,17 @@ theorem vecB4_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : 
         g 73 + BitVec.ofNat 64 (8 * (i + 4)) := by
       show BinOp.apply .add .W64 (g 73) (BinOp.apply .mul .W64 (g 76) (BitVec.ofNat 64 8)) = _
       rw [g76i, Trace.mul_apply, Trace.add_apply, Nat.mul_comm (i + 4) 8]
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 4)
+        (gOf wVecB4_σ1 (cVecB4.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wVecB4_σ1 (cVecB4.envAt c.k g st.data)) 74).toNat
         (gOf wVecB4_σ1 (cVecB4.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wVecB4_σ1 (cVecB4.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     exact k1 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cOneB) (off := 32) (sw := 40)
       (sb := 8) (x := i + 4) hL hg hA hm rfl hpc hσ wVecB4_edges.2 (hcv loopB_cov.2.2.2.2.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, by omega, hm.df.trans hdf⟩)
 
 /-! ## One at a time -/
@@ -674,15 +684,17 @@ theorem oneB_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
         (BinOp.apply .add .W64 (g 74) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 8)) = _
       rw [g74i, Trace.add_apply (BitVec.ofNat 64 i), ← BitVec.ofNat_add, Trace.mul_apply,
         Trace.add_apply, Nat.mul_comm (i + 1) 8]
+    have hLBx : LoopB c s t yp p n j es' bl own tb lines (i + 1)
+        (gOf wOneB_σ0 (cOneB.envAt c.k g st.data)) st'.data := hLB'.congr rfl rfl rfl rfl rfl
     have hLB'' : LoopB c s t yp p n j es' bl own tb lines
         ((gOf wOneB_σ0 (cOneB.envAt c.k g st.data)) 74).toNat
         (gOf wOneB_σ0 (cOneB.envAt c.k g st.data)) st'.data := by
       rw [g74']
-      exact hLB'.congr rfl rfl rfl rfl rfl
+      exact hLBx
     have _e52 : ((gOf wOneB_σ0 (cOneB.envAt c.k g st.data)) 52).toNat = (g 52).toNat := rfl
     exact k1 _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopB_next (B := cOneB) (off := 32) (sw := 40)
       (sb := 8) (x := i + 1) hL hg hA hm rfl hpc hσ wOneB_edges.1 (hcv loopB_cov.2.2.2.2.2.1)
-      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLB''
+      (by decide) (by decide) (by omega) (by omega) (alias_sub rfl) g74' w46 w47 hLBx
       ⟨hLB'', by rw [g74']; exact w46, by rw [g74']; exact w47, by omega, hm.df.trans hdf⟩)
       (by rw [g74', hi]) rfl
   · -- `2437` (`cCmp`): `len = i + 1`, all entries filled
