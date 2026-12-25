@@ -220,6 +220,32 @@ theorem Mid.not_own (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64}
   FillTab.Frame.not_own h.frame hm ho fun hg ↦ hg.elim (fun hw ↦ hs (.inl (.inr (.inr hw))))
     fun hb ↦ hb.elim ho (KeccakGkr.not_isNone_of_isSome hm)
 
+/-- `Mid.not_line` from a byte the dispatch does not write at `m0` (`X.W`): only a written byte is a line. -/
+theorem Mid.not_lineW (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64}
+    (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) :
+    ¬ ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q := by
+  rintro ⟨i, hi, hin⟩
+  rcases h.newLines i hi q hin with h' | h' | h'
+  · exact hs (.inr (.inr h'))
+  · exact ho h'
+  · exact KeccakGkr.not_isNone_of_isSome hm h'
+
+/-- **Not written at `m0`, not written at `m`**, for a byte off the runtime's state at `m0`. -/
+theorem Mid.not_W (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64}
+    (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) :
+    ¬ X.W linesc m.dmem q := fun hq ↦ by
+  rw [Disp.W_congr (d := m0.dmem) (fun hT q hq ↦ h.arr hT q hq)] at hq
+  rcases hq with h1 | h1 | h1
+  · exact hs (.inl h1)
+  · exact hs (.inr (.inl h1))
+  · exact h.not_lineW hm ho hs h1
+
+/-- `Mid.not_own` from a byte the dispatch does not write at `m0` (`X.W`). -/
+theorem Mid.not_ownW (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64}
+    (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) : ¬ σc.own q :=
+  FillTab.Frame.not_own h.frame hm ho fun hg ↦ hg.elim (fun hw ↦ hs (.inr (.inr hw)))
+    fun hb ↦ hb.elim ho (KeccakGkr.not_isNone_of_isSome hm)
+
 /-- A byte the run does not write keeps its value from `m0`. -/
 theorem Mid.keep (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64}
     (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ.own q) (hw : ¬ Wf S σ X lines m0 q) :
@@ -528,16 +554,17 @@ theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispAt.fresh_not_line {σc : RtState
   · exact hla.1 _ hb j hj ho
   · exact KeccakGkr.not_isNone_of_isSome ((hla.2.2 _ hb).1 j hj) hn
 
-/-- **A block of `Gf` bytes is apart** from bytes mapped, not the runtime's and not shared at `m0`. -/
+/-- **A block of `Gf` bytes is apart** from bytes mapped, not the runtime's and not written by the dispatch
+at `m0` (`X.W`). -/
 theorem gf_apart {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (hnw : NoWrap a n)
     (ha : ∀ i < n, Gf σ X lines m0 (a + BitVec.ofNat 64 i))
     (hb : ∀ j < n', (m0.dmem.get? (b + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (b + BitVec.ofNat 64 j) ∧
-      ¬ X.Shared lines m0.dmem (b + BitVec.ofNat 64 j)) :
+      ¬ X.W lines m0.dmem (b + BitVec.ofNat 64 j)) :
     Apart a n b n' :=
   EqTabSer.apart_of_out hn hn' hnw fun j hj hin ↦ by
     obtain ⟨i, hi, he⟩ := eq_add_of_inRange hin
     rcases ha i hi with hl | h | h
-    · exact (hb j hj).2.2 (he ▸ .inl (.inr (.inr hl)))
+    · exact (hb j hj).2.2 (he ▸ .inr (.inr hl))
     · exact (hb j hj).2.1 (he ▸ h)
     · exact KeccakGkr.not_isNone_of_isSome (hb j hj).1 (he ▸ h)
 

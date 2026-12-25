@@ -112,25 +112,23 @@ abbrev readsB (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) : List (BitVec
 theorem taken_read (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {x r : BitVec 64 × Nat}
     (hx : x ∈ a.taken) (hr : r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) {q : BitVec 64}
     (h1 : InRange x.1 x.2 q) (h2 : InRange r.1 r.2 q) : False := by
-  have hL := h.regions
-  have hp := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hL.2).1).1).2.2 r hr x hx
+  have hp := (List.pairwise_append.mp (List.pairwise_append.mp h.front_pw).1).2.2 r hr x hx
   have hxL : x ∈ readsB tb a m0 :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx))
   have hrL : r ∈ readsB tb a m0 :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  exact Fragment.not_apart (hL.1 r hrL).1.1 (hL.1 x hxL).1.1 h2 h1 hp
+  exact Fragment.not_apart (h.entry hrL).1.1 (h.entry hxL).1.1 h2 h1 hp
 
 /-- A block of `a.taken` and a read-only region of `BuildPre`'s are apart. -/
 theorem taken_rod (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {x r : BitVec 64 × Nat}
     (hx : x ∈ a.taken)
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) {q : BitVec 64}
     (h1 : InRange x.1 x.2 q) (h2 : InRange r.1 r.2 q) : False := by
-  have hL := h.regions
   have hxA : x ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) :=
     List.mem_append_left _ (List.mem_append_right _ hx)
-  have hp := (List.pairwise_append.mp hL.2).2.2 x hxA r hr
-  exact Fragment.not_apart (hL.1 x (List.mem_append_left _ hxA)).1.1 (hL.1 r (List.mem_append_right _ hr)).1.1 h1 h2
+  have hp := h.front_apart hxA hr
+  exact Fragment.not_apart (h.entry (List.mem_append_left _ hxA)).1.1 (h.entry (List.mem_append_right _ hr)).1.1 h1 h2
     hp
 
 /-- A block of `a.taken` holds none of the statics a dispatch reads (`SharedApart`). -/
@@ -153,7 +151,7 @@ theorem taken_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   have hxL : x ∈ readsB tb a m0 :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx))
-  obtain ⟨⟨hnw, hap⟩, -, hgot⟩ := h.regions.1 x hxL
+  obtain ⟨⟨hnw, hap⟩, -, hgot⟩ := h.entry hxL
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
   obtain ⟨r, hr, hin⟩ := hp
   simp only [buildRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hr
@@ -252,7 +250,7 @@ theorem fresh_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       exact ⟨fun hb => h.frame.stackScratch (inRange_mono hb (by omega)) ⟨_, hreg, hin⟩,
         fun hfr => (h.frame.byte hfr).2 ⟨_, hreg, hin⟩⟩
     · have hx := htk r hr
-      obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.regions.1 r
+      obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.entry
         (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
       exact ⟨fun hb => Fragment.not_apart hnw hnwS hin (inRange_mono hb (by omega)) hap,
         fun hfr => taken_s1 h hS hx (frag_mem hfr) hin⟩

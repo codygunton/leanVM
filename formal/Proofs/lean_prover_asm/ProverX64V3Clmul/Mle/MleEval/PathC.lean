@@ -196,12 +196,11 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
   -- The frame above offset `8` and the result, as at 261.
   have hrdi : (reg m0 .rdi, 24) ∈ mleRegions m0 table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) := by simp [mleRegions]
+      vtableRegions (dispatchVtables fillEqVtables) := by simp [mleRegions]
   have hRA : FillTab.Area S σ X sc.lines m0 (reg m0 .rdi) 24 :=
     hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e)
       (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hmo
+      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this) le_rfl hmo
   have keep3 : ∀ {q : BitVec 64}, ¬ InRange (fb m0) 8 q → ¬ scratch mc Sc q → ¬ σc.own q →
       ¬ InRange p (192 * wOf n) q → (d.dmem.get? q).isSome → m3.dmem.get? q = d.dmem.get? q :=
     fun {q} h8 hs ho hp' hm ↦ by

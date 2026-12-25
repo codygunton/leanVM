@@ -630,7 +630,7 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · obtain ⟨i, hi, rfl⟩ := inRange_eq hp
       obtain ⟨-, -, hm0, hno⟩ := rod_facts h hcR hi
       exact hrw1.offRt hm0 hno (fun hreg => h.scratchPre _ hreg ⟨_, hcRs, inR _ hi⟩)
-        (ProverAsm.Commit.X64.Keep.GotApart.sub (h.regions.1 _ hcRs).2.2 fun x hx => inRange_one hx ▸ inR _ hi)
+        (ProverAsm.Commit.X64.Keep.GotApart.sub (h.entry hcRs).2.2 fun x hx => inRange_one hx ▸ inR _ hi)
     · have s0 := (sr p hp).1
       exact hrw1.offRt (srm p s0) (h.rtPre.2.2.2.1 p s0)
         (h.frame.2.2.2.2.2.2.1 p s0)

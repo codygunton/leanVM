@@ -41,7 +41,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
     exact hq.2
   have hFnw := hb0.fb_noWrap
   unfold NoWrap at hFnw
-  have harea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ¬ InRange a n q := fun ha hin ↦ by
+  have harea : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n → ¬ InRange a n q := fun ha hin ↦ by
     obtain ⟨j, hj', he'⟩ := eq_add_of_inRange hin
     exact ha.2.2.1 j hj' (he' ▸ hq0)
   have hblk : ∀ {a : BitVec 64} {n : Nat}, Blk σ X lines m0 σc linesc a n → ¬ InRange a n q := fun hb hin ↦ by
@@ -56,7 +56,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
   · rcases hJ with hJ | hJ | hJ
     · exact hblk h.high hJ
     · exact hblk h.low hJ
-    · exact harea he.tbA hJ
+    · exact harea he.tbA.ro hJ
   · obtain ⟨o, ho1, ho2, he'⟩ := mleY_word_frame hw
     rw [he'] at hJ
     exact hframe ho1 (by omega) hJ
@@ -64,7 +64,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
       unfold InRange at hJ ⊢; simp only [mleY] at hJ; omega
     exact hframe (o := 72) (by decide) (by decide) this
   · exact harea hj.cA hJ
-  · exact harea hj.wtA hJ
+  · exact harea hj.wtA.ro hJ
   · exact (h.mid.stack hb0 hq0).2.2.1 (.inr (.inl (.inr (.inr hJ))))
 
 /-- **The inline path**: the trampoline on `[0, rows)`, the combine and the tail. -/
@@ -166,11 +166,12 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   -- The trampoline's precondition.
   have hnf : ∀ q, ¬ scratchRet m0 S q → ¬ InRange (fb m0) 8 q := fun q hs hin ↦
     hs (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))
-  have hareaAg : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ q, InRange a n q →
+  have hareaAg : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n → ∀ q, InRange a n q →
       st1.data.dmem.get? q = dz.get? q := fun ha q hq ↦ by
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
-    obtain ⟨o1, o2, o3⟩ := Area.off ha hj'
-    exact hag1 _ (fun he' ↦ hmid.not_shared o1 o2 o3 (he' ▸ hitS)) (hnf _ (ha.2.2.1 j hj'))
+    obtain ⟨o1, o2, o3⟩ := FillTab.AreaRo.off ha hj'
+    exact hag1 _ (fun he' ↦ hmid.not_W o1 o2 o3 (he' ▸ .inr (.inl (FillTab.inRange_self _))))
+      (hnf _ (ha.2.2.1 j hj'))
   have hfrw : ∀ {o : Nat} {q : BitVec 64}, 8 ≤ o → o + 8 ≤ 312 → InRange (fb m0 + BitVec.ofNat 64 o) 8 q →
       st1.data.dmem.get? q = dz.get? q := fun {o q} ho1 ho2 hq ↦ by
     rw [Runtime.inRange_iff (by rw [fb_off hb0 (by omega)]; omega), fb_off hb0 (by omega)] at hq
@@ -185,7 +186,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     · refine hfrw (o := 72) (by decide) (by decide) ?_
       unfold InRange at hq ⊢; simp only [hy, mleY] at hq; omega
     · exact hareaAg hj.cA q hq
-    · exact hareaAg hj.wtA q hq
+    · exact hareaAg hj.wtA.ro q hq
   have hcell1 : WordAt st1.data.dmem X.cell 8 X.w0 := hdisp.pub.cellW.of_agree fun i hi' ↦ by
     have hin : InRange X.cell 8 (X.cell + BitVec.ofNat 64 i) := FillTab.inRange_add_of_lt hi'
     have hs : X.Shared linesc dz (X.cell + BitVec.ofNat 64 i) := .inr (.inl (.inr (.inr hin)))

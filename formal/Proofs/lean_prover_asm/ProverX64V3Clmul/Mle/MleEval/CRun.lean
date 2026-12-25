@@ -122,6 +122,26 @@ theorem CRun.agree_area (C : CRun rt S σ X L0 m0 σc Lc m) {a : BitVec 64} {n :
     · exact ho hg
     · exact KeccakGkr.not_isNone_of_isSome hmi hg
 
+/-- **A read-only area of the entry, apart from the result, is the entry's** during the run: only `¬ X.W`
+is needed. -/
+theorem CRun.agree_areaRo (C : CRun rt S σ X L0 m0 σc Lc m) {a : BitVec 64} {n : Nat}
+    (hA : FillTab.AreaRo S σ X L0 m0 a n) (hrdi : ∀ i < n, ¬ InRange (reg m0 .rdi) 24 (a + BitVec.ofNat 64 i))
+    {i : Nat} (hi : i < n) : m.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
+  obtain ⟨hm, -, hst, -, hos⟩ := hA
+  obtain ⟨ho, hs⟩ := hos i hi
+  have hmi := hm i hi
+  refine KeccakGkr.Frame.get_eq C.frame ho (fun hw ↦ ?_) (fun hg ↦ ?_) hmi
+  · rcases hw with hw | hw | hw | hw | hw
+    · exact hst i hi (FillTab.scratchRet_of_scratch hw)
+    · exact hrdi i hi hw
+    · exact hs hw
+    · exact ho hw
+    · exact KeccakGkr.not_isNone_of_isSome hmi hw
+  · rcases hg with hg | hg | hg
+    · exact hs (.inr (.inr hg))
+    · exact ho hg
+    · exact KeccakGkr.not_isNone_of_isSome hmi hg
+
 /-- **A new line's byte is memory the runtime could change** at the entry: a byte the runtime
 owned or that was unmapped, or one the dispatch writes that is no fixed shared byte. -/
 theorem rtMem_of_newLine {σ' : RtState} {d d' : DataMem} (hD : DispAt X σ' Lc d')
@@ -243,6 +263,14 @@ theorem area_not_gf {a : BitVec 64} {n : Nat} (hA : FillTab.Area S σ X L0 m0 a 
   · exact (hA.2.2.2.2 i hi).1 hg
   · exact KeccakGkr.not_isNone_of_isSome (hA.1 i hi) hg
 
+/-- A read-only area's byte is none of the run's `Gf` bytes. -/
+theorem areaRo_not_gf {a : BitVec 64} {n : Nat} (hA : FillTab.AreaRo S σ X L0 m0 a n) {i : Nat} (hi : i < n) :
+    ¬ Gf σ X L0 m0 (a + BitVec.ofNat 64 i) := fun hg ↦ by
+  rcases hg with hg | hg | hg
+  · exact (hA.2.2.2.2 i hi).2 (.inr (.inr hg))
+  · exact (hA.2.2.2.2 i hi).1 hg
+  · exact KeccakGkr.not_isNone_of_isSome (hA.1 i hi) hg
+
 /-- **A block live at the entry, of a byte and no old line, does not start at a byte given to the run**:
 live blocks are apart, the old lines live. -/
 theorem live_not_gf (hrt : RtPre rt S σ m0) (hd : DispAt X σ L0 m0.dmem) {b : BitVec 64 × Nat}
@@ -271,8 +299,8 @@ theorem live_not_gf (hrt : RtPre rt S σ m0) (hd : DispAt X σ L0 m0.dmem) {b : 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
 theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
-    {rs ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
-    (hP : DispParts rt S σ T pool wp cell sc rs ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
+    {rs ts ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
+    (hP : DispParts rt S σ T pool wp cell sc rs ts ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
     (C : CRun rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :

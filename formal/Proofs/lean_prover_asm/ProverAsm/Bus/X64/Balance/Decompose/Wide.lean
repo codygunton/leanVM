@@ -37,8 +37,8 @@ abbrev psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
 /-- The entry's regions, the stack arguments and the result first. -/
 theorem pre_regs' (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) :: (a.ps.regions (psOf m0) ++
-      (balanceBlocks m0 a ++ (ProverAsm.Statement.tableRegions balanceRodata ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)])))) := by
-  simpa [preRs, balanceArgs, List.append_assoc] using pre_regsRc h
+      (balanceBlocks m0 a ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)]))) := by
+  simpa [preRs, balanceArgs, List.append_assoc] using (pre_regsRc h).regions
 
 /-- **A region of the `ProverState`'s at the entry**: off the stack, none of the runtime's, apart from the GOT
 slots, the stack arguments, the result and the round constants. -/
@@ -48,13 +48,13 @@ theorem psRegs_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVe
       Apart (off (rspOf m0) 8) 64 x.1 x.2 ∧ Apart (reg m0 .rdi) 120 x.1 x.2 ∧ Apart x.1 x.2 ProverAsm.Statement.TranscriptTier.rcAddr rcSize := by
   have hr := pre_regs' h
   have hin : x ∈ a.ps.regions (psOf m0) ++
-      (balanceBlocks m0 a ++ (ProverAsm.Statement.tableRegions balanceRodata ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)])) :=
+      (balanceBlocks m0 a ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)]) :=
     List.mem_append_left _ hx
   obtain ⟨h1, h2, h3⟩ := hr.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hin))
   exact ⟨h1, h2, h3, (List.pairwise_cons.mp hr.2).1 _ (List.mem_cons_of_mem _ hin),
     (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).1 _ hin,
     (List.pairwise_append.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).2).2.2 _ hx _
-      (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self))⟩
+      (List.mem_append_right _ List.mem_cons_self)⟩
 
 /-- **The `ProverState`'s facts at the entry**: off the stack, none of the runtime's, apart from the GOT slots, the
 stack arguments, the result and the round constants. -/

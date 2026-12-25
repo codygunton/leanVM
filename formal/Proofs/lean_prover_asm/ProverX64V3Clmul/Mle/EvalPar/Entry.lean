@@ -186,7 +186,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have hscr : ∀ q, scratch m S q → scratchRet m S q := fun _ h ↦ scratchRet_of_scratch h
   -- The result's region: first of the regions.
-  have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
+  have hrdiR := hrg.1.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
@@ -218,8 +218,8 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
       · exact hss q ⟨_, hmem, hq⟩ (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
-  have hitR := hrg.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
-  have hpw := hrg.2
+  have hitR := hrg.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
+  have hpw := hrg.1.2
   simp only [mleRegions, List.cons_append, List.pairwise_cons] at hpw
   have hap : Apart (reg m .rdi) 24 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := hpw.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
   have hit : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := hin.of_agree fun i hi ↦ hso _ fun h ↦ by
@@ -278,7 +278,7 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hS1]
     omega
   -- The result's 24 bytes, off the stack.
-  have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
+  have hrdiR := hrg.1.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrnw : NoWrap (reg m .rdi) 24 := hrdiR.1.1
   have hap : Apart (fb m) 312 (reg m .rdi) 24 := EqTabSer.apart_of_out (by decide) (by decide) hfnw
     fun j hj hin ↦ Fragment.not_scratchRet_of_offStack hst hrdiR.1 (inRange_of_lt hj) (hfsR _ hin)

@@ -173,7 +173,7 @@ theorem fixed_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
   refine ⟨hstk.2.2 j hj, h.rtPre.2.2.2.1 _ hq, fun hr => h.frame.stackScratch hq (inRegions_blocks hr),
     fun ⟨x, hx, hin⟩ => ?_⟩
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.regions.1 x
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.entry
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
   exact Fragment.not_scratchRet_of_offStack hstk ⟨hnw, hap⟩ hin hq
 

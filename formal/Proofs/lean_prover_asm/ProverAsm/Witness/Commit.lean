@@ -1838,7 +1838,7 @@ theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2)
     ?_, ?_, ?_, ?_, stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
-  · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [mleRegions_m]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · rw [mleRegions_m]; exact scratchPre _ (by decide)
   · rw [mleRegions_m]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
@@ -1859,7 +1859,7 @@ theorem mleEval_pre : MleEvalPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] s
     stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
-  · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [mleRegions_m]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · rw [mleRegions_m]; exact scratchPre _ (by decide)
   · rw [mleRegions_m]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))

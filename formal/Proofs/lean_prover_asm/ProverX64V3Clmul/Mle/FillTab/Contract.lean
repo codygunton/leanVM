@@ -157,6 +157,21 @@ def Area [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → Bi
   Mapped m.dmem a n ∧ NoWrap a n ∧ (∀ i < n, ¬ scratchRet m S (a + BitVec.ofNat 64 i)) ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ X.Shared lines m.dmem (a + BitVec.ofNat 64 i)
 
+/-- **A read-only area**: `n` bytes at `a` the function only reads, as `Area` but apart only from what the dispatch
+writes (`X.W`), not from the rest of its shared bytes. The linker merges equal constants, and folds a constant into a
+longer one that holds its bytes: `.LCPI758_0` (`spill32`) and `.LCPI759_0` (`fillConst`, the trampoline's constant,
+a shared byte) are one object in the linked prover, and a 16-byte table may sit inside a 32-byte one. The function and
+the dispatch only read both, so a read-only constant needs only to be apart from the dispatch's writes. -/
+def AreaRo [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+  Mapped m.dmem a n ∧ NoWrap a n ∧ (∀ i < n, ¬ scratchRet m S (a + BitVec.ofNat 64 i)) ∧
+    GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ X.W lines m.dmem (a + BitVec.ofNat 64 i)
+
+/-- An area is a read-only area. -/
+theorem Area.ro [Kraken.Labels] {S : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat}
+    {m : MachineData} {a : BitVec 64} {n : Nat} (h : Area S σ X lines m a n) : AreaRo S σ X lines m a n :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun i hi ↦ ⟨(h.2.2.2.2 i hi).1, fun hw ↦ (h.2.2.2.2 i hi).2 (.inl hw)⟩⟩
+
 /-- **`fill_eq_table`'s precondition.** -/
 structure FillTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (r : List E) (m : MachineData) : Prop where
@@ -172,13 +187,13 @@ structure FillTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) 
   out : Area S σ X lines m (reg m .rdx) (24 * 2 ^ r.length)
   apOR : 0 < r.length → Apart (reg m .rdx) (24 * 2 ^ r.length) (reg m .rdi) (24 * r.length)
   one : WordAt m.dmem (addrOf oneConst) 16 1
-  oneA : Area S σ X lines m (addrOf oneConst) 16
+  oneA : AreaRo S σ X lines m (addrOf oneConst) 16
   s32 : WordAt m.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  s32A : Area S σ X lines m (addrOf spill32) 32
+  s32A : AreaRo S σ X lines m (addrOf spill32) 32
   s16 : WordAt m.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
-  s16A : Area S σ X lines m (addrOf spill16) 16
+  s16A : AreaRo S σ X lines m (addrOf spill16) 16
   apOConst : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf oneConst) 16 ∧
     Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill32) 32 ∧
     Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill16) 16

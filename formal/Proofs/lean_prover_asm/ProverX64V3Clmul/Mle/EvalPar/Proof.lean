@@ -33,8 +33,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
-theorem Mid.post {w0 : Nat} {rs ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
-    (hP : DispParts rt S σ T pool wp cell sc rs ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
+theorem Mid.post {w0 : Nat} {rs ts ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
+    (hP : DispParts rt S σ T pool wp cell sc rs ts ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
     (C : Mid rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :

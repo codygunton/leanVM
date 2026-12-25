@@ -155,16 +155,12 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   have hrt1 : RtPre rt (S - 160) σc m1 := C1.rtPre hrt hshS hrsp1' (by omega)
   -- The regions the call reads.
   set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
-  have hrsP := List.pairwise_append.mp hP.regions.2
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * point.length) ∈ rs := by simp [hrs, mleRegions]
-  have hfInA : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
-      vtableRegions (dispatchVtables fillEqVtables) :=
-    List.mem_append_left _ (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩)
-  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]; exact .inr (by simpa using hfInA)
+  -- `.LCPI761_0` is a table: one object with `.LCPI751_0`, `.LCPI756_0` and `.LCPI758_1` in the linked prover.
+  have hfT' : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables :=
+    List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
   have hfT := tableWord htabs (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hfT
   have hptM : Mapped m0.dmem (reg m0 .rcx) (24 * point.length) := fun i hi ↦ by
@@ -172,26 +168,18 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   have hRA : FillTab.Area S σ X sc.lines m0 (reg m0 .rdi) 24 :=
     hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e)
       (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hmo
+      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this) le_rfl hmo
   have hPA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * point.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
+    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
       (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
       le_rfl hptM
-  have hFA : FillTab.Area S σ X sc.lines m0 (addrOf FoldLadder.foldConst) 16 :=
-    hP.area hfR (fun e ↦ by cases congrArg Prod.snd e)
-      (PackedEq.ne_of_apart (FoldLadder.Apart.symm' (hrsP.2.2 _ (by simp [tlsIndexRegions]) _ hfInA))
-        (by simp))
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hfT.1.1
+  have hFA : FillTab.AreaRo S σ X sc.lines m0 (addrOf FoldLadder.foldConst) 16 := hP.areaRo hfT' le_rfl hfT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →
       ¬ InRange (reg m0 .rdi) 24 q := fun {_} hr h24 {_} hq hq' ↦
     hP.region_apart hr hrdi (fun e ↦ h24 (congrArg Prod.snd e)) hq hq'
-  have hoA : FoldLadder.Area S σ m0 (reg m0 .rdi) 24 := areaOf hrg hrdi hmo
-  have hptA : FoldLadder.Area S σ m0 (reg m0 .rcx) (24 * point.length) := areaOf hrg hptR hptM
-  have hfA : FoldLadder.Area S σ m0 (addrOf FoldLadder.foldConst) 16 := areaOf hrg hfR hfT.1.1
+  have hoA : FoldLadder.Area S σ m0 (reg m0 .rdi) 24 := areaOf hrg.1 hrdi hmo
+  have hptA : FoldLadder.Area S σ m0 (reg m0 .rcx) (24 * point.length) := areaOf hrg.1 hptR hptM
+  have hfA : FoldLadder.Area S σ m0 (addrOf FoldLadder.foldConst) 16 := areaOfRo hrg hfT' hfT.1.1
   have areaF : ∀ {a : BitVec 64} {n' : Nat}, FoldLadder.Area S σ m0 a n' → Apart (fb m0) 168 a n' :=
     fun {a n'} h ↦ by
       have hap := h.2.2.1
@@ -309,8 +297,8 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
         show Width.W64.bits = 64 from rfl]
       omega
     pointAt := by rw [hrdx1]; exact hrestE
-    const := hfT.1.of_agree fun i hi ↦ C1.agree_area hFA
-      (fun j hj ↦ notRdi hfR (by simp) (FillTab.inRange_add_of_lt hj)) hi
+    const := hfT.1.of_agree fun i hi ↦ C1.agree_areaRo hFA
+      (fun j hj hq ↦ hP.region_table_apart hrdi hfT' hq (FillTab.inRange_add_of_lt hj)) hi
     constAl := by
       have := hfT.2.1
       simp only [show tableAlign ".LCPI761_0" = 16 by decide] at this
@@ -318,7 +306,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     outA := by rw [hk1 .rdi (by simp), H.rdi]; exact below hoA hRA
     hdrA := by rw [hrsi1]; exact hdrA
     pointA := by rw [hrdx1]; exact below hrestA hrestFA
-    constA := below hfA hFA
+    constA := Area.below hfA hS0 C1.frame hrsp1' (by omega) fun i hi ↦ areaRo_not_gf hFA hi
     outBuf := by
       rw [hk1 .rdi (by simp), H.rdi]
       exact apartBuf (by omega) hoA.2.1 fun i hi ↦ area_not_gf hRA hi
@@ -330,7 +318,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       have := Apart.sub_left (o := 24 * L) (apartBuf (by omega) hptA.2.1 fun i hi ↦ area_not_gf hPA hi)
         hptA.2.1 (by omega)
       rwa [show 24 * point.length - 24 * L = 24 * (point.drop L).length by simp; omega] at this
-    constBuf := apartBuf (by omega) hfA.2.1 fun i hi ↦ area_not_gf hFA hi
+    constBuf := apartBuf (by omega) hfA.2.1 fun i hi ↦ areaRo_not_gf hFA hi
     bufStk := apartBuf (by omega) (by
         unfold NoWrap
         rw [hrsp1', show rspOf m0 - BitVec.ofNat 64 160 - BitVec.ofNat 64 (S - 160) =

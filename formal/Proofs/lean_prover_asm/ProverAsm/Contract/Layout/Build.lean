@@ -498,8 +498,10 @@ trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leave
 296 bytes, the steps' `Blocks` and the program's header and instructions (`buildReads`), the vtables (`buildVtables`) and the `tls_index`
 (`tlsIndexRegions`), read after the fragment's allocations and dispatches, the tables and the constants it and its
 callees read (`rod`: the tables, the round constants, `g_powers`' constant), and `IN_TASK`, which it reads and
-writes, pairwise apart, off the stack,
-none of the runtime's (`Regions`), apart from the frame and, with `TABLES`, from the scratches (`ScratchPre`), so that at `stop`
+writes, off the stack, none of the runtime's and pairwise apart, but the read-only constants (`rot`: the tables and
+`g_powers`' constant) may share bytes with each other (`RegionsRo`: the linker merges equal constants, so
+`.LCPI325_0`, `.LCPI426_0`, `.LCPI747_0` and `g_powers`' `.LCPI766_0` are one object; each table's bytes are still at
+its label, `TablesAt`, and the constant's word, `WordAt`), apart from the frame and, with `TABLES`, from the scratches (`ScratchPre`), so that at `stop`
 the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
 holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
@@ -543,6 +545,9 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let rw := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++
+    (vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+  let rot := tableRegions ts ++ [(addrOf gPowersConst, 16)]
   let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
@@ -555,7 +560,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
-    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S rs ∧
+    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ RegionsRo σ m S rw rot ∧
     RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
     ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks m.dmem) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧

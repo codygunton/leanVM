@@ -339,14 +339,13 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     arr := by rw [hd34]; exact C2.arr }
   -- The reduction's table.
   set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
-  have hcR : (addrOf reduceConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
+  -- `.LCPI751_0` is a table: one object with `.LCPI756_0`, `.LCPI758_1` and `.LCPI761_0` in the linked prover.
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables :=
+    List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
   have hcT := tableWord htabs (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hcT
-  have hcA : FoldLadder.Area S σ m0 (addrOf reduceConst) 16 := areaOf hrg hcR hcT.1.1
+  have hcA : FoldLadder.Area S σ m0 (addrOf reduceConst) 16 := areaOfRo hrg hcR hcT.1.1
   have hcF : Apart (fb m0) 168 (addrOf reduceConst) 16 := by
     have hap := hcA.2.2.1
     unfold Apart at hap ⊢
@@ -485,25 +484,14 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have hk5 : ∀ q ∈ [Reg64.rax, .rbx, .rdi, .rbp, .r12, .r13, .r14, .r15], reg m5 q = reg m4 q :=
     fun q hq ↦ reg_of_keepsAll hreg5 hkC4 hq
   -- The regions of the entry the loop reads.
-  have hrsP := List.pairwise_append.mp hP.regions.2
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hTA : FillTab.Area S σ X sc.lines m0 (reg m0 .rsi) (8 * table.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
+    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
       (r := (reg m0 .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
       le_rfl fun i hi ↦ by
         rw [htab.2 i (by rw [ProverAsm.Contract.Commit.MleEvalPar.length_flatMap_K]; exact hi)]; rfl
-  have hcInA : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
-      vtableRegions (dispatchVtables fillEqVtables) :=
-    List.mem_append_left _ (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩)
-  have hEA : FillTab.Area S σ X sc.lines m0 (addrOf reduceConst) 16 :=
-    hP.area hcR (fun e ↦ by cases congrArg Prod.snd e)
-      (PackedEq.ne_of_apart (FoldLadder.Apart.symm' (hrsP.2.2 _ (by simp [tlsIndexRegions]) _ hcInA))
-        (by simp))
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hcT.1.1
+  have hEA : FillTab.AreaRo S σ X sc.lines m0 (addrOf reduceConst) 16 := hP.areaRo hcR le_rfl hcT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →
       ¬ InRange (reg m0 .rdi) 24 q := fun {_} hr h24 {_} hq hq' ↦
     hP.region_apart hr hrdi (fun e ↦ h24 (congrArg Prod.snd e)) hq hq'
@@ -511,7 +499,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       ∀ i < r.2, m4.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) :=
     fun hr h24 hA i hi ↦ C4.agree_area hA (fun j hj ↦ notRdi hr h24 (FillTab.inRange_add_of_lt hj)) hi
   have hcW4 : WordAt m4.dmem (addrOf reduceConst) 16 mleConstWord :=
-    hcT.1.of_agree fun i hi ↦ agree4 hcR (by simp) hEA i hi
+    hcT.1.of_agree fun i hi ↦ C4.agree_areaRo hEA
+      (fun j hj hq ↦ hP.region_table_apart hrdi hcR hq (FillTab.inRange_add_of_lt hj)) hi
   have hxc := ProverX64V3Clmul.Pool.GPowers.wordAt16 hcW4
   -- A byte of an entry's area is none of the runtime's at `malloc`'s call.
   have ownA : ∀ {a : BitVec 64} {n' : Nat}, FillTab.Area S σ X sc.lines m0 a n' → ∀ i < n',

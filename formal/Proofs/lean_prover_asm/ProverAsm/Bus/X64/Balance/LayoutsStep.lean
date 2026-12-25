@@ -193,7 +193,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
   have htab : ∀ t ∈ balanceRodata, ∀ i < t.2.length,
       st1.data.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) =
         m0.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi =>
-    (leaf_kept h hS hA h0 hm hw' (offStack_not_ret h ((pre_regs h).1 _ (List.mem_append_right _ (table_mem ht))).1 hi)).trans
+    (leaf_kept h hS hA h0 hm hw' (offStack_not_ret h ((pre_regs h).entry (List.mem_append_right _ (table_mem ht))).1 hi)).trans
       (table_kept h hS hA hrs' hlab hd ht hi)
   have hPc := layout_pre h hS hSr hrt1 hk0 hrsp hl hrdi hrsi hrdx (hm.df.trans hdf) hinp htab
   -- a heap byte of the cut, through the leaf and the call

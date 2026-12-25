@@ -355,8 +355,15 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
       exact ⟨fun i hi ↦ k03 _ (hm i hi), hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
         fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
-  -- An area's bytes in `m3` are the entry's.
-  have areaKeep : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
+  -- A read-only area of the entry is one at `m3`: only `¬ X.W` carries over.
+  have hAreaRo : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n →
+      FillTab.AreaRo S' σ1 X lines m3 a n :=
+    fun {a n} ha ↦ by
+      obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
+      exact ⟨fun i hi ↦ k03 _ (hm i hi), hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
+        fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hw ↦ (hos i hi).2 ((FillTab.Disp.W_congr harr3 _).mp hw)⟩⟩
+  -- A read-only area's bytes in `m3` are the entry's.
+  have areaKeep : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n →
       ∀ i < n, m3.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun {a n} ha i hi ↦ by
       refine ProverX64V3Clmul.KeccakGkr.Frame.get_eq F03 (ha.2.2.2.2 i hi).1 (fun hs ↦ ?_) id (ha.1 i hi)
@@ -369,7 +376,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       (∀ j < n, (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j)) →
       Apart buf N a n := fun a n hn h ↦
     apart_of_ne hN hn hh.2.1 fun i hi j hj ↦ hbne _ (h j hj).1 (h j hj).2 i hi
-  have hAreaBuf : ∀ {a : BitVec 64} {n : Nat}, 0 < n → Area S σ X lines m0 a n → Apart buf N a n :=
+  have hAreaBuf : ∀ {a : BitVec 64} {n : Nat}, 0 < n → FillTab.AreaRo S σ X lines m0 a n → Apart buf N a n :=
     fun hn ha ↦ hbufAp _ _ hn fun j hj ↦ ⟨ha.1 j hj, (ha.2.2.2.2 j hj).1⟩
   have hbufArea : Area S' σ1 X lines m3 buf N := by
     refine ⟨fun i hi ↦ k23 _ (hh.1 i hi), hh.2.1, ?_, fun l hl i hi hin ↦ ?_, fun i hi ↦
@@ -402,18 +409,18 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       rw [hrdi3]
       exact eAt_of_agree (hpre.rAt i hi) fun t ht ↦ by
         rw [ProverX64V3Clmul.Mle.FillDbl.addr_ofNat_add]
-        exact areaKeep hpre.rA _ (by omega)
+        exact areaKeep hpre.rA.ro _ (by omega)
     rA := hrdi3 ▸ hArea hpre.rA
     out := hrdx3 ▸ hbufArea
-    apOR := fun hl ↦ by rw [hrdx3, hrdi3]; exact hAreaBuf (by omega) hpre.rA
+    apOR := fun hl ↦ by rw [hrdx3, hrdi3]; exact hAreaBuf (by omega) hpre.rA.ro
     one := hpre.one.of_agree fun i hi ↦ areaKeep hpre.oneA i hi
-    oneA := hArea hpre.oneA
+    oneA := hAreaRo hpre.oneA
     s32 := hpre.s32.of_agree fun i hi ↦ areaKeep hpre.s32A i hi
     s32Al := hpre.s32Al
-    s32A := hArea hpre.s32A
+    s32A := hAreaRo hpre.s32A
     s16 := hpre.s16.of_agree fun i hi ↦ areaKeep hpre.s16A i hi
     s16Al := hpre.s16Al
-    s16A := hArea hpre.s16A
+    s16A := hAreaRo hpre.s16A
     apOConst := by
       rw [hrdx3]
       exact ⟨hAreaBuf (by omega) hpre.oneA, hAreaBuf (by omega) hpre.s32A,

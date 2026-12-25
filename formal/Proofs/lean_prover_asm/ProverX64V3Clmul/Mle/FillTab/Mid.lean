@@ -182,6 +182,34 @@ theorem Mid.not_own {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Mac
   Frame.not_own h.frame hm ho fun hg ↦ hg.elim (fun hw ↦ hs (.inl (.inr (.inr hw)))) fun hb ↦ hb.elim ho
     (KeccakGkr.not_isNone_of_isSome hm)
 
+/-- `Mid.not_line` from a byte the dispatch does not write at `m0` (`X.W`): only a written byte is a line. -/
+theorem Mid.not_lineW {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
+    (h : Mid rt S σ X lines r m0 σc linesc m) {q : BitVec 64} (hm : (m0.dmem.get? q).isSome)
+    (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) :
+    ¬ ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q := by
+  rintro ⟨i, hi, hin⟩
+  rcases h.newLines i hi q hin with h' | h' | h'
+  · exact hs (.inr (.inr h'))
+  · exact ho h'
+  · exact KeccakGkr.not_isNone_of_isSome hm h'
+
+/-- **Not written at `m0`, not written at `m`**, for a byte off the runtime's state at `m0`. -/
+theorem Mid.not_W {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
+    (h : Mid rt S σ X lines r m0 σc linesc m) {q : BitVec 64} (hm : (m0.dmem.get? q).isSome)
+    (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) : ¬ X.W linesc m.dmem q := fun hq ↦ by
+  rw [Disp.W_congr (d := m0.dmem) (fun hT q hq ↦ h.arr hT q hq)] at hq
+  rcases hq with h1 | h1 | h1
+  · exact hs (.inl h1)
+  · exact hs (.inr (.inl h1))
+  · exact h.not_lineW hm ho hs h1
+
+/-- `Mid.not_own` from a byte the dispatch does not write at `m0` (`X.W`). -/
+theorem Mid.not_ownW {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
+    (h : Mid rt S σ X lines r m0 σc linesc m) {q : BitVec 64} (hm : (m0.dmem.get? q).isSome)
+    (ho : ¬ σ.own q) (hs : ¬ X.W lines m0.dmem q) : ¬ σc.own q :=
+  Frame.not_own h.frame hm ho fun hg ↦ hg.elim (fun hw ↦ hs (.inr (.inr hw))) fun hb ↦ hb.elim ho
+    (KeccakGkr.not_isNone_of_isSome hm)
+
 end
 
 /-! ## Across the function's own writes -/
@@ -203,6 +231,12 @@ theorem Mid.keep (h : Mid rt S σ X lines r m0 σc linesc m) {q : BitVec 64}
 theorem Area.off {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n) {i : Nat} (hi : i < n) :
     (m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 i) ∧
       ¬ X.Shared lines m0.dmem (a + BitVec.ofNat 64 i) :=
+  ⟨ha.1 i hi, (ha.2.2.2.2 i hi).1, (ha.2.2.2.2 i hi).2⟩
+
+/-- A read-only area's byte is mapped, not the runtime's and not written by the dispatch at `m0`. -/
+theorem AreaRo.off {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n) {i : Nat} (hi : i < n) :
+    (m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 i) ∧
+      ¬ X.W lines m0.dmem (a + BitVec.ofNat 64 i) :=
   ⟨ha.1 i hi, (ha.2.2.2.2 i hi).1, (ha.2.2.2.2 i hi).2⟩
 
 omit [Kraken.Labels] in

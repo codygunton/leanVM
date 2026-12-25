@@ -128,7 +128,8 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
       (by unfold OffStack NoWrap Apart; decide +kernel), tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
   · have h : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
     rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at h
-  · rw [mleRegions_w]; exact regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · rw [mleRegions_w]
+    exact RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
   · rw [mleRegions_w]; exact scratchPre _ (by decide +kernel)
   · rw [mleRegions_w]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide +kernel) (regionsApart_of _ _ (by decide +kernel))
@@ -136,8 +137,8 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
     exact sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide +kernel)) (regionsApart_of _ _ (by decide +kernel))
 
 /-- **The dispatch's parts** of that state. -/
-theorem dispParts3 : ∃ rs ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ro sW :=
-  ⟨_, _, mleEval_pre3.parts⟩
+theorem dispParts3 : ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ts ro sW :=
+  ⟨_, _, _, mleEval_pre3.parts⟩
 
 /-- **`mle_eval`'s contract applies**: the state takes the path through `packed_eq` with the stack
 `mleEval_spec` asks for `Sc = 160`, from a state whose live blocks have a byte. -/
@@ -156,16 +157,13 @@ theorem packedEqPre3 : ∃ w0, PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDis
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
   have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1 (by simp)
-      (by simp [tlsIndexRegions])
+    PackedEq.consts_of_parts (w0 := w0) hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨w0, PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w (hP.dispAt hw0 hlt)
     (fun q hq ↦ hP.stack q hq) rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
     (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))
     ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A⟩
-  exact PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-    (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-    (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
+  exact PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
     (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp) (by decide +kernel) le_rfl
     (mapped_of hpt 72 (by decide +kernel))
 

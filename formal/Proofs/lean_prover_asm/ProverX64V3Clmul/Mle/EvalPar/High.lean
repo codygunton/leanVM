@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm
   ProverX64V3Clmul.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp FillTabSpec FillTabPre FillTabPost
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp FillTabSpec FillTabPre FillTabPost
   stackFor levelBytes)
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff)
@@ -355,15 +355,15 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       rw [hlen] at hpos
       exact gf_apart hHpos (by omega) hha.2.1 hhiGf fun j hj ↦ by
         rw [FillDbl.addr_ofNat_add]
-        exact he.ptA.off (by omega)
-    one := hmid6.area_word he.oneA he.outOne he.one
-    oneA := by simpa using hmid6.area_call hb0 hrsp6 he.oneA (o := 0) (by omega) (by decide)
-    s32 := hmid6.area_word he.s32A he.outS32 he.s32
+        exact he.ptA.ro.off (by omega)
+    one := hmid6.areaRo_word he.oneA he.outOne he.one
+    oneA := by simpa using hmid6.areaRo_call hb0 hrsp6 he.oneA (o := 0) (by omega) (by decide)
+    s32 := hmid6.areaRo_word he.s32A he.outS32 he.s32
     s32Al := he.s32Al
-    s32A := by simpa using hmid6.area_call hb0 hrsp6 he.s32A (o := 0) (by omega) (by decide)
-    s16 := hmid6.area_word he.s16A he.outS16 he.s16
+    s32A := by simpa using hmid6.areaRo_call hb0 hrsp6 he.s32A (o := 0) (by omega) (by decide)
+    s16 := hmid6.areaRo_word he.s16A he.outS16 he.s16
     s16Al := he.s16Al
-    s16A := by simpa using hmid6.area_call hb0 hrsp6 he.s16A (o := 0) (by omega) (by decide)
+    s16A := by simpa using hmid6.areaRo_call hb0 hrsp6 he.s16A (o := 0) (by omega) (by decide)
     apOConst := by
       rw [hrdx6', hlen]
       exact ⟨gf_apart hHpos (by decide) hha.2.1 hhiGf fun j hj ↦ he.oneA.off hj,
