@@ -566,16 +566,26 @@ def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit
 
 /-! ## The out's drop -/
 
+/-- **Where an out at RDI and its blocks `bl` lie**, for a call with `S` bytes of stack: the out's bytes
+are data memory, do not wrap around and are apart from the runtime's GOT slots, none of them the
+runtime's, on the call's stack or in a block; no byte of a block is on the call's stack. The drop's
+pushes and `free` then change none of the headers it still reads. -/
+def OutPlace [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (bl : List Region) : Prop :=
+  Mapped m.dmem (reg m .rdi) outBytes ∧ NoWrap (reg m .rdi) outBytes ∧
+    GotApart (reg m .rdi) outBytes ∧
+    (∀ p, InRange (reg m .rdi) outBytes p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions bl p) ∧
+    ∀ p, InRegions bl p → ¬ scratchRet m S p
+
 /-- **The contract of `drop_glue::<(Run, Segment, Vec<Lanes>)>`** (an `Out`, `segments.rs:278`):
-from an out at RDI holding `g` and owning the live blocks `bl` (`OutAt`, `Heap`), the runtime
-takes the blocks back, memory changing only in its memory, the stack and the blocks, the hole left
+from an out at RDI holding `g` and owning the live blocks `bl` (`OutAt`, `Heap`), off the call's
+stack, the runtime's memory and each other (`OutPlace`), the runtime takes the blocks back, memory changing only in its memory, the stack and the blocks, the hole left
 alone (`HoleKept`: its only calls are `free`'s, whose post states it, and its own writes are to
 data memory). -/
 def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (g : SegOut) bl, SpecOrStop (Kraken.label! ExecuteRunVec2.entryLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
-      BlocksLive σ m.dmem bl ∧ Disjoint bl)
+      BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl)
     (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false ∧
       HoleKept m m')
 

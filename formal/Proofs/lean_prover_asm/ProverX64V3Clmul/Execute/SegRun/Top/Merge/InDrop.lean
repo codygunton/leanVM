@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Hints (GPowHdr GPowAt gpowBytes)
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc R_sub_add cT cZ)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
-open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs OutDropSpec outsBlocks)
+open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs OutDropSpec OutPlace outsBlocks)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_post Frame.ext Frame.refl Frame.get_eq
   apart_of_pairwise)
 open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' shr_apply add_ofInt_zero)
@@ -465,8 +465,39 @@ theorem Dropped.drop (hX : DropSite c L ob obl lv σ tb d)
       rw [BitVec.sub_self]
       exact hm.2.2.2.2.1
     exact hX.not_bs hbs hi hS ⟨b, hbi, h0⟩ ⟨b, hbb, h0⟩
+  have hpl : OutPlace σ' st1.data (c.S + WalkMem.walkFrame) (obl i) := by
+    have hobl := hs.live_of_lv hX.block
+    have hstk : ∀ p, scratchRet st1.data (c.S + WalkMem.walkFrame) p →
+        scratchRet c.m0 (c.S + segRunFrame) p := fun p hp ↦
+      scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hp))
+    have hob : ∀ p, InRange (slot ob i) outBytes p → InRange ob (outBytes * L) p := fun p hp ↦ by
+      obtain ⟨j, hj, rfl⟩ := inRange_addr hp
+      exact slot_in hi hj
+    unfold OutPlace
+    rw [hrdi]
+    refine ⟨fun j hj ↦ D1.fr.1 _ (hs.live_safe hobl (slot_in hi hj)).1.2, ?_, fun l hl j hj h ↦
+      (hs.wOk _ (.inr ⟨(ob, outBytes * L), List.mem_append_right _ hX.block, hob _ h⟩)).2.2.2.1
+        l hl j hj rfl, fun p hp ↦ ⟨fun ho ↦ ?_, fun h ↦ (hs.live_safe hobl (hob p hp)).2 (hstk p h),
+      fun ⟨b, hbi, hin⟩ ↦ not_inRange_of_apart' (apart_of_pairwise hla.2.1 hobl (hX.live hi hbi)
+        fun e ↦ hX.fresh i hi b hbi e.symm) (hla.2.2 _ hobl).2.1 (hla.2.2 b (hX.live hi hbi)).2.1
+        (hob p hp) hin⟩, fun p ⟨b, hbi, hin⟩ h ↦ (hs.live_safe (hX.live hi hbi) hin).2 (hstk p h)⟩
+    · have h1 := slot_nat hX.low hi.le
+      have h2 : outBytes * (i + 1) ≤ outBytes * L := Nat.mul_le_mul_left _ hi
+      have h3 := hX.low
+      unfold NoWrap
+      rw [h1]
+      rw [Nat.mul_succ] at h2
+      omega
+    · have hS := (hs.live_safe hobl (hob p hp)).1
+      rcases D1.fr.2.2.2.2.1 p ho with h | h | h
+      · exact hS.1 h
+      · have hm : (d.get? p).isSome := hS.2
+        have hn : (d.get? p).isNone := h
+        rw [Option.isNone_iff_eq_none.mp hn] at hm
+        cases hm
+      · exact hX.block_off hbs (hob p hp) h
   have hc := hdrop σ' g (obl i) st1.data (by
-    refine ⟨hpre, hdf, ?_, ?_, hliv, hX.one hi⟩ <;> rw [hrdi]
+    refine ⟨hpre, hdf, ?_, ?_, hliv, hX.one hi, hpl⟩ <;> rw [hrdi]
     · exact ⟨x, outAt_keep hi hH hO hag⟩
     · exact heap_keep hi hH hag)
   have est : (⟨st1.data, Kraken.label! ExecuteRunVec2.entryLabel⟩ : MachineState) = st1 :=

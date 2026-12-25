@@ -164,6 +164,13 @@ theorem Ctx.callStk_of_scratch (c : Ctx) {m : MachineData} (hrsp : rspOf m = c.R
   rw [hrsp] at hp
   exact inRange_sub hp (Nat.le_refl _) (Nat.add_le_add_left (Nat.le_add_right _ _) _)
 
+/-- A callee's stack with its return address, at a call from the body, is the call's own stack. -/
+theorem Ctx.callStk_of_scratchRet (c : Ctx) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    {p : BitVec 64} (hp : scratchRet m (c.S + WalkMem.walkFrame) p) : c.callStk p := by
+  unfold scratchRet at hp
+  rw [hrsp] at hp
+  exact hp
+
 omit [Host] in
 /-- The call's stack, as numbers: from `r - (S + F)` (`F = 2448 + W`), `S + W + 8` bytes, below
 `2 ^ 64` (`M`) and ending at `r - 2440`, below any `q` at or above `r - 2440`. -/
