@@ -112,7 +112,7 @@ theorem Ok.cell_safe {i : Nat} (hi : i < x.T) {p : BitVec 64}
     rw [← e]
     exact (hx.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hi'
   · by_cases hij : i = j
-    · subst hij; exact ((hx.tls i hi).2.2.2 p hp).2.2 hin
+    · subst hij; exact ((hx.tls i hi).2.2.2 p hp).2 hin
     · exact (hx.tls i hi).2.2.1 j hj hij p (.inl hp) (.inr hin)
 
 /-- **The bytes the claim keeps are `Safe`.** -/
@@ -120,7 +120,7 @@ theorem Ok.stk_safe {p : BitVec 64} (hp : x.Stk p) : Safe x.σ0 x.T x.lines x.m0
   hp.elim (fun h ↦ hx.stack_safe (hx.scratch_ret h)) (hx.cell_safe hx.T_pos)
 
 theorem Ok.stk_got {p : BitVec 64} (hp : x.Stk p) : GotApart p 1 :=
-  hp.elim (fun h ↦ (hx.offRt p (.inr (hx.scratch_ret h))).2.1) fun h ↦ ((hx.tls 0 hx.T_pos).2.2.2 p h).2.1
+  hp.elim (fun h ↦ (hx.offRt p (.inr (hx.scratch_ret h))).2.1) fun h ↦ hx.cellGot.at_byte h
 
 /-- **The job's regions and the window are `Safe`.** -/
 theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := by

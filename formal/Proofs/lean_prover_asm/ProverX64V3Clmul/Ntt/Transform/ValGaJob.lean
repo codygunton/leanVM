@@ -547,9 +547,9 @@ theorem ga_keepsLive (hs : GatheredRunSpec rt S cell tbs off) (hok : gp.Ok) (hn0
     KeepsLiveJob rt S T tbs off (gaJob gp src env) cell (GaInv gp src stream msg env pass win ntt basep w ev tb)
       (fun p ↦ InRegions (gaJobRs gp src env pass win ntt basep w ev tb) p) (fun _ _ ↦ True)
       (gaEff gp (src.model msg) (gaBatch src) w) (CellSame (tbs 0) off) (fun _ ↦ []) := by
-  intro cl hcl σ lines m hm
+  intro hcg cl hcl σ lines m hm
   have hmap : Mapped m.dmem w (gaN gp) := hm.1.2.2.2.2.2.2.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  refine (hs T gp src stream msg env pass win ntt basep w ev tb hok hn0 hsg hstep hal hdt hcxa cl hcl σ lines m
+  refine (hs T gp src stream msg env pass win ntt basep w ev tb hok hn0 hsg hstep hal hdt hcxa hcg cl hcl σ lines m
     hm).mono
     fun st hpo ↦ hpo.imp_left fun hq ↦ ?_
   obtain ⟨hpc, hsp, σ', l', ⟨⟨d, hd, hso⟩, hsv, hdf⟩, hst, hjh, hlive⟩ := hq
@@ -567,7 +567,8 @@ theorem ga_drain {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (hap : ∀ p, InRegions (gaInvR gp src env pass win ntt basep ev tb) p → ¬ InRange w (gaN gp) p)
     (hwc : ∀ i < 8, ¬ InRange w (gaN gp) (cell + BitVec.ofNat 64 i))
     (hwcell : ∀ p, InRange w (gaN gp) p → ¬ ScratchCellByte (tbs 0) off p)
-    (hicell : ∀ p, InRegions (gaInvR gp src env pass win ntt basep ev tb) p → ¬ ScratchCellByte (tbs 0) off p) :
+    (hicell : ∀ p, InRegions (gaInvR gp src env pass win ntt basep ev tb) p → ¬ ScratchCellByte (tbs 0) off p)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gaJob gp src env) cell 0 w0 m ∧
         DrainIn rt S T tbs off (gaJob gp src env) (GaInv gp src stream msg env pass win ntt basep w ev tb)
@@ -585,14 +586,14 @@ theorem ga_drain {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (tb := tb) (msg := msg) hs hok hn0 hsg hstep hal hN hdt hcxa
   obtain ⟨hcf, hrace, hcom⟩ := ga_race (src := src.model msg) (batch := gaBatch src) hok hN hwc
   exact kit_drain hd (ga_upTo hok hN hwcell)
-    (fun cl hcl σ lines m hm ↦ (hkl cl hcl σ lines m hm).mono fun _ h ↦
+    (fun hcg cl hcl σ lines m hm ↦ (hkl hcg cl hcl σ lines m hm).mono fun _ h ↦
       h.imp_left fun ⟨h1, h2, σ', l', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', l', h3, h4, h5⟩)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) hcf (ga_invFrame hap) (fun _ _ _ _ _ _ ↦ trivial)
     (fun _ _ hsm hi ↦ hi.congr (fun p hp ↦ hsm p (hicell p hp)) fun i hi' hm ↦ by
       rw [hsm _ (hwcell _ (ProverAsm.Commit.X64.inRange_add _ hi'))]; exact hm)
     (fun _ _ _ _ _ ↦ trivial) (freeFrame_none _ _ _) hrace (fun _ h ↦ h.elim)
     (fun cl cl' hc d _ _ ↦ by rw [hcom cl cl' hc d])
-    fun q hq ↦ ⟨fun _ hw ↦ hq (.inl hw.1), id, fun _ h ↦ h, fun h ↦ hq (.inr h)⟩
+    (fun q hq ↦ ⟨fun _ hw ↦ hq (.inl hw.1), id, fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) hcg
 
 end
 

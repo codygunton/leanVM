@@ -108,7 +108,7 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
         (match (generalizing := false) sink with | some s => s.2.Same | none => Eq)) H
       (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
       (LiveInHeap T H) := by
-  intro _ _ hn hds hlt1 hlt2 hlog hdf hdh hfr hss hdtp hcxa hnw hwa htab hHR hHn hctx _ c hc σ lines m hpre
+  intro _ _ hn hds hlt1 hlt2 hlog hdf hdh hfr hss hdtp hcxa hnw hwa htab hHR hHn hctx _ hcg c hc σ lines m hpre
   obtain ⟨Sc, Sr, Srg, hSc, hSr, hSrg, htls, hplt, hset, hreg, hres, hrl⟩ := hcal
   let x : DCtx :=
     { p := p, lt := lt, firstRow := firstRow, held := held, defer := defer, env := env, e := e, clp := clp,
@@ -117,7 +117,7 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
       Sr := Sr, Sc := Sc, T := T, tbs := tbs, off := off, cell := cell, J := J, c := c, σ0 := σ, lines := lines,
       m0 := m }
   have hx : x.Ok := ⟨hn, hds, hlt1, hlt2, hlog, hdf, hdh, hfr, hss, hSr, hSc, hdtp, hcxa, hnw, hwa, htab, hHR, hHn,
-    hctx, hc, hpre.1, hpre.2⟩
+    hctx, hc, hpre.1, hpre.2, hcg 0 (Nat.lt_of_le_of_lt (Nat.zero_le _) hc.2.2)⟩
   have hrun : x.TaskRun k := DCtx.taskRun hp hx hreg hSrg hset hres hrl htal hlogD hw0 hdata
   show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry deepInPlaceVtableLabel }
   rw [vtEntry_eq, show Kraken.label! _ = Host.addrOf (k + 0) from hp.label code_0]

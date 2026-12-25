@@ -28,7 +28,7 @@ theorem eq_base_add (b a : BitVec 64) : a = b + BitVec.ofNat 64 (a - b).toNat :=
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
 
 /-- **The scratches kept**: memory kept but on `R`, which misses every cell. -/
-theorem tls_keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hs : SameOutside d d' R) (hk : Kept d d')
     (hR : ∀ i < T, ∀ a, InRange (scratchCell (tbs i) off) scratchCellBytes a → ¬R a)
@@ -67,7 +67,7 @@ theorem recDrainSpec (hp : Placed code k)
     (hplt : PltJmp "__tls_get_addr")
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : cell = tb + dtpA) (hSr : Sr + 112 ≤ S) :
     RecDrainSpec rt S T tbs off cell data vt v rc mc pv ev base pp ep p eq := by
-  intro c hcl σ lines m hm
+  intro _ c hcl σ lines m hm
   obtain ⟨hcp, -, hrta, hts, hoffr⟩ := hm
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
   have hpre : Pre rt S P c σ m :=

@@ -92,7 +92,8 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     {R it base rs tot : BitVec 64} {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (h : CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines d)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
+    {st : MachineState} (hcg : CellsGot T tbs off)
+    (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
     (hrsp : reg st.data .rsp = R) (hrax : reg st.data .rax = it) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ CountsEnd k R it tot seg L P d st') st := by
   have hF := h.frame
@@ -127,7 +128,7 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     refine Eventually.bind (cnt_drain hp h hwake hc hpc2 hT2 hdf2 ho) fun s3 ⟨σ', p, wp, _, _, hcd⟩ ↦ ?_
     have hjob := FinishCounts.finishCountsTrampoline_spec (T := T) htr rt tbs off hS
       (cntLayout R tot b seg L P) h.cnt (cnt_scanOk h hc ho).1.nw (vtA cntVt) (fun _ _ ↦ True)
-    have hdrain := finishCounts_site_env (C := cntLayout R tot b seg L P) hdr h.cnt hjob
+    have hdrain := finishCounts_site_env (C := cntLayout R tot b seg L P) hdr h.cnt hjob hcg
       (σ := σ') (lines := lines) (w0 := w0) s3.data hcd.pre
     have e3 : s3 = ⟨s3.data, Kraken.label! drainLabel⟩ := by rw [← hcd.pc]
     rw [← e3] at hdrain

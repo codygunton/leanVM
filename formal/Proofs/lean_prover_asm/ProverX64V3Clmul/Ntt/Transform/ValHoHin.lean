@@ -162,7 +162,7 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
   set lines := (c.hoRt st.data).2 with hlines
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   have hD := hdn.choose_spec.1
-  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.2.2.1
+  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.1.2.2.1
   have hI : HeadInv hoK (c.kctx w0) σc lines st.data := h.headInv hS rfl hoK_vt hdn hit hro hw0 hlt
   have hkS : (c.kctx w0).S = c.S - fsz := rfl
   have hH := hHead g st hA

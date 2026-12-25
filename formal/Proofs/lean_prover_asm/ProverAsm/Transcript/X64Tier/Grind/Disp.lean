@@ -407,7 +407,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
       two := h2
       ready := hrt.2.2.1
       pool := by
-        have h := hrt.2.2.1.2.1
+        have h := hrt.2.2.1.1.2.1
         change PoolPre _ _ _ (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) _ _ _ at h
         rwa [htb] at h
       inTask := by

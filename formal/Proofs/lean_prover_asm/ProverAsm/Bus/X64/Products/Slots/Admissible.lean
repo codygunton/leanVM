@@ -52,8 +52,8 @@ theorem jobSpec_congr [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64
     {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
     (he : ∀ c, ClaimOf T job.tasks c → eff c = eff' c) :
     JobSpec rt S T tbs off job cell Inv J Ready eff' Same H := by
-  intro c hc σ lines
-  have := h c hc σ lines
+  intro hcg c hc σ lines
+  have := h hcg c hc σ lines
   simpa only [ClaimPost, he c hc] using this
 
 namespace SlotView

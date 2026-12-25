@@ -57,7 +57,7 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     JobSpecInLive rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
       (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks Fresh
       (LiveInHeap T gPowBlocks) := by
-  rintro cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
+  rintro - cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
   let x : Ctx := ⟨m, rt, S, Sb, Sm, T, tbs, off, σ, lines, cl, kind, y, a, Fresh, d0⟩
   have hx : Ok O x :=

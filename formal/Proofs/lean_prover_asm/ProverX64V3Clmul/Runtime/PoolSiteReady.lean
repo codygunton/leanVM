@@ -31,7 +31,7 @@ variable [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc
 /-- `PoolReady`'s worker index is the word at `cell`, below `T`. -/
 theorem w0_lt_of_ready (h : PoolReady σ T pool wp cell sc d) {w0 : Nat} (hw0 : WordAt d cell 8 w0) :
     w0 < T := by
-  obtain ⟨w1, hw1, hlt⟩ := h.2.2.1
+  obtain ⟨w1, hw1, hlt⟩ := h.1.2.2.1
   rw [← hw0.2, hw1.2]
   exact hlt
 
@@ -47,11 +47,11 @@ theorem poolSite_one (hT : T = 1) (h : PoolReady σ T pool wp cell sc d)
     (hw0 : WordAt d cell 8 w0) :
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
-  tls := h.2.2.2.1
-  statM := statM_of_ready h.2.1 h.1
-  statOff := statOff_of_ready h.2.2.2.1 hrd hL hlv
-  itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
-  cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
+  tls := h.1.2.2.2.1
+  statM := statM_of_ready h.1.2.1 h.1.1
+  statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
   pool := fun h2 ↦ absurd h2 (by omega)
 
 /-- **`PoolSite`**: `poolSite_one`'s facts, and with two threads or more the pool's: `PoolPre` is
@@ -66,12 +66,12 @@ theorem poolSite_of_ready (hla : LiveApart σ d) (h : PoolReady σ T pool wp cel
     (hlp : 2 ≤ T → LinesOffPool pool wp T sc.lines d) {w0 : Nat} (hw0 : WordAt d cell 8 w0) :
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
-  tls := h.2.2.2.1
-  statM := statM_of_ready h.2.1 h.1
-  statOff := statOff_of_ready h.2.2.2.1 hrd hL hlv
-  itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
-  cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
-  pool := fun h2 ↦ ⟨pool, wp, h.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
+  tls := h.1.2.2.2.1
+  statM := statM_of_ready h.1.2.1 h.1.1
+  statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  pool := fun h2 ↦ ⟨pool, wp, h.1.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
 
 end
 

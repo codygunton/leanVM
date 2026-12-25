@@ -327,7 +327,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
   have hR := c0_regions O os c.m0
   let env := (c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0
   have hL : env.regions = (c0 O os).regions (entryG c.m0 O.fsz labs) := rfl
-  have hpool := he.ready.2.1.pool
+  have hpool := he.ready.1.2.1.pool
   have hgot := he.rtPre.2.2.2.2.1.1
   have hsy : "syscall" ∈ runtimeSyms := by decide
   have hmc : "memcpy" ∈ runtimeSyms := by decide
@@ -345,7 +345,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
       rw [hR]
       exact ⟨⟨frame_mapped he hS, frame_nw he hS⟩, ⟨ctx_mapped he.ctxAt, he.ctxNw⟩,
         ⟨by rw [hn, ← he.winLen]; exact windows_mapped he.winAt, by rw [hn]; exact he.wslNw⟩,
-        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
+        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
         ⟨hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, he.panic.1.1⟩, ⟨(hgot _ hsy).1.1, (hgot _ hsy).2.1⟩,
         ⟨(hgot _ hmc).1.1, (hgot _ hmc).2.1⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
@@ -370,7 +370,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
     simp only [List.mem_append, labWords, selfWords, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map] at hw
     rcases hw with (rfl | rfl | rfl | rfl | rfl) | ⟨o, ho, rfl⟩
-    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.1
+    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.1.1
       rw [base 3 _ 20 (by rw [hR]; rfl), ← addr_add, WordAt.byte h16 hi]
       simp [Sym.byteOf, Sym.eval]
     · rw [base 4 _ 12 (by rw [hR]; rfl), ← addr_add, WordAt.byte hpool.2.1 hi]

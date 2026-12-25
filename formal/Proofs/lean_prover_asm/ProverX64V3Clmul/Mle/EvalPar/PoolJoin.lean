@@ -505,7 +505,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl) (mle_confined (mleEv y) hev hcell hok) (mle_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (mle_raceFree hok) (fun _ h ↦ h.elim)
-    hcm.upTo m ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8, fun _ _ ↦ trivial⟩
+    hcm.upTo hb0.disp.cellsGot m ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8, fun _ _ ↦ trivial⟩
   obtain ⟨dm, pcm⟩ := st2
   simp only at hpc2 hmd
   subst hpc2

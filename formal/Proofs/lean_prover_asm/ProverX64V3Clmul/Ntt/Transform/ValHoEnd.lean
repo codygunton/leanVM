@@ -281,7 +281,7 @@ theorem Call.ho_dispatchRt (h : Pre c) (hF : c.FreshOff) {Sd w0 k : Nat} {σc σ
     · exact (hSA.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
     · rcases hr with hpm | h1 | h1 | h1 | h1
-      · exact hF q (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
+      · exact hF q (hPR0.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
       · exact hsh (.inr (.inl (.inl h1)))
       · exact hsh (.inr (.inl (.inr (.inl h1))))
       · exact hsh (.inr (.inr (.inr h1)))

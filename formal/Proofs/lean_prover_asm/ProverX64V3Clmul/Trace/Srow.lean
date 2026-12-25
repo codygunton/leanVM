@@ -566,7 +566,7 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
     (vt cell : BitVec 64) (Ready : Claim → DataMem → Prop) :
     JobSpec rt S T tbs off (appendJob .srow L.data vt L.n) cell (AppendInv .srow L) (L.J .srow)
       Ready (appendEff .srow L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []) := by
-  intro c ⟨hc0, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc0, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hentry : Kraken.label! RowKind.srow.trampoline = Host.addrOf (K + 0) := hp.label rfl
   have hn64 : L.n < 2 ^ 64 := lt_of_wordAt hinv.env.tasksLen
   have hcn' : c.stop ≤ L.n := hcn

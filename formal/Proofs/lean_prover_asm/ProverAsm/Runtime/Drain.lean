@@ -43,7 +43,7 @@ theorem JobSpec.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {
     {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
     (hH : ∀ d, H d = []) (Fresh : BitVec 64 → Prop) :
     JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
-  fun c hc σ lines m hm ↦ (h c hc σ lines m hm.1).mono fun _ h' ↦ h'.imp_left
+  fun hcg c hc σ lines m hm ↦ (h hcg c hc σ lines m hm.1).mono fun _ h' ↦ h'.imp_left
     fun ⟨hpc, hrsp, σ', lines', h1, h2, h3⟩ ↦
       ⟨hpc, hrsp, σ', lines', h1, h2, h3, fun _ hb ↦ absurd (hH _ ▸ hb) List.not_mem_nil⟩
 

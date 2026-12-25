@@ -335,7 +335,7 @@ theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO, -⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hPF.1.1 hp
   exact ⟨((hRO _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))).2 i hi).1,
-    (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1.pool).1 i hi,
+    (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.1.2.1.pool).1 i hi,
     fun ⟨r, hr, hin⟩ => hPF.2 _ ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, List.mem_append_right _ hr, hin⟩⟩
 
 /-- A byte of a callee's stack (entered at the frame's base with `Sr + 8 ≤ S` bytes) is none of the runtime's at the
@@ -869,7 +869,7 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     · obtain ⟨q, hq, hq'⟩ := hs
       obtain ⟨i, hi, hq⟩ := List.mem_flatMap.mp hq
       rcases List.mem_cons.mp hq with rfl | hq
-      · have htls := h.2.2.2.2.1.2.2.2.1 i (List.mem_range.mp hi)
+      · have htls := h.2.2.2.2.1.1.2.2.2.1 i (List.mem_range.mp hi)
         exact not_new_of (htls.2.2.2 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
       · rw [List.mem_singleton.mp hq] at hq'
         exact hF.2.2.2 i (List.mem_range.mp hi) p hq' hin

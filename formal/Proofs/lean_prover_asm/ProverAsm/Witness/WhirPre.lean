@@ -434,9 +434,14 @@ theorem tlsScratch : TlsScratch σ0 1 scW.tbs scW.off scW.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAt0, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ hp ↦ ⟨fun h ↦ h, ProverAsm.Witness.Commit.gotApart_cell (g := 0x6500) (by decide +kernel)
-      (c := scratchCell tbW 0x30C00) (by decide) (by decide) (.inl (by decide)) hp,
-      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+
+/-- The worker's `SCRATCH` cell is apart from the GOT slots. -/
+theorem cellsGot : CellsGot 1 scW.tbs scW.off := by
+  intro i hi
+  obtain rfl : i = 0 := by omega
+  exact ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
+    (.inl (by decide))
 
 theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
   have hw : ∀ i (hi : i < groups[0].length) n (hn : n ≤ groups[0][i].2.2.length), Mapped dm groups[0][i].1 n :=
@@ -445,14 +450,14 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     rintro ⟨-, hz⟩
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
       (by decide)
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
     (fun _ h ↦ h) addr_topology addr_pool
     (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
     (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
     (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
     by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
       obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩
+      exact absurd ho honce⟩, cellsGot⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
   · rw [addr_topology]

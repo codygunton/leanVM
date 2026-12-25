@@ -120,7 +120,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
   -- The vtable's `call` slot.
   have hvs : VtableSlotAt m.dmem (addrOf mleEvalVtableLabel) vtableCall (Kraken.label! mleTrampoline) :=
     hvt (mleEvalVtableLabel, mleTrampoline) (by simp [mleEvalVtables, mleTrampoline])
-  have hwt := hpr.2.2.2.2.1.symm
+  have hwt := hpr.1.2.2.2.2.1.symm
   refine {
     c16 := hw756.1
     cAl := hw756.2.1
@@ -146,7 +146,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     wtOff := hwo
     outWt := fun i hi ↦ hout (r := (addrOf workerIdTlsIndexLabel, 16)) (by simp) hi
     cellE := hwt
-    cellNW := hpr.2.2.2.2.2.1
+    cellNW := hpr.1.2.2.2.2.2.1
     cellOff := fun j hj ↦ by
       have hq : DispatchReads pool wp T cell m.dmem (cell + BitVec.ofNat 64 j) :=
         .inr (.inr (.inr (.inl (FillTab.inRange_add_of_lt hj))))

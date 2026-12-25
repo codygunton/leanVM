@@ -334,6 +334,10 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
 theorem zK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q := fun t q hq ↦
   (hpre.thyp t).zKeep q ⟨t, Nat.le_refl _, hq⟩
 
+/-- With two threads or more the workers' `SCRATCH` cells are apart from the GOT slots (`scratch`'s `LineOff`). -/
+theorem cellsGot : 2 ≤ A.T → CellsGot A.T A.tbs A.off := fun h2 i hi ↦
+  GotApart.of_bytes fun q hq ↦ ((hpre.scratch h2).2 i hi q (.inl hq)).2.2.2.2.2
+
 end AppendPre
 
 /-- **Table `tb`'s dispatch's end to its join's end** (`HJoin`), under `drain`'s contract and the
@@ -341,7 +345,8 @@ table's trampoline's: `hjoin_of` after `AppendPre.dend_link`. -/
 theorem hjoin_spec (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
     {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
     (hjob : TblJob rt Sd A tb) : HJoin tb K0 rt S Sw Sd A m0 :=
-  fun hpre _ _ _ hl he h ↦ hjoin_of tb hcode hdr hjob (hpre.pub tb).align hpre.zK (hpre.dend_link tb hl he h)
+  fun hpre _ _ _ hl he h ↦ hjoin_of tb hcode hdr hjob (hpre.pub tb).align hpre.zK
+    hpre.cellsGot (hpre.dend_link tb hl he h)
 
 /-- **The `XOR` table's dispatch's end to its join's end** (`HJoinX`), under `drain`'s contract and
 the table's trampoline's: `hjoin_of` after `AppendPre.xend_link`. -/
@@ -349,7 +354,8 @@ theorem hjoinX_spec {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd 
     {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
     (hjob : TblJob rt Sd A .xor) : HJoinX K0 rt S Sw Sd A m0 :=
   fun hpre _ _ hl hmap hgs h ↦
-    hjoin_of .xor hcode hdr hjob (hpre.pub .xor).align hpre.zK (hpre.xend_link hl hmap hgs h)
+    hjoin_of .xor hcode hdr hjob (hpre.pub .xor).align hpre.zK
+      hpre.cellsGot (hpre.xend_link hl hmap hgs h)
 
 end
 

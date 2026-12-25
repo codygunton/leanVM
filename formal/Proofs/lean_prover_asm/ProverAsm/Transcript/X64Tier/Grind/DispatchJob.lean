@@ -261,7 +261,7 @@ theorem grind_jobSpec (hcl : GrindClaimSpec) {rt : Runtime} {S : Nat} (hS : grin
     (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) :
     JobSpec rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
       (fun _ _ ↦ True) (grindEff (windowPred tmpl pos bits w) e.best) Eq (fun _ ↦ []) := by
-  rintro c ⟨-, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, hinv, -, hdf⟩, -, hrt, htls, hoff⟩
+  rintro - c ⟨-, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, hinv, -, hdf⟩, -, hrt, htls, hoff⟩
   have hdata : reg m .rdi = data := hrdi
   have hpre : GrindClaimPre e tmpl pos bits w (wordOf m.dmem e.best 8) c.start c.stop m := by
     refine ⟨hdf, hrsi, hrdx, hcn, StackOk.mono hst hS, fun p hp ↦ ?_, ?_, ⟨hinv.2.1, rfl⟩⟩
@@ -301,7 +301,8 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S)
     {T w0 : Nat} {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} {pos bits w : Nat}
     (hal : e.best.toNat % 8 = 0) (hcell : ∀ i < 8, ¬ GrindJ e data (cell + BitVec.ofNat 64 i))
-    {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} :
+    {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (grindJob data) cell 0 w0 m ∧ GrindInv data e tmpl pos bits w m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -322,7 +323,7 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     grindInv_frame (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (fun c c' _ q hq _ ↦ hq)
     (fun q hq ↦ ⟨e.best, hal, hq, fun i hi ↦ inRange_add (by decide) hi⟩)
-    (grindEff_commute _ _).upTo m
+    (grindEff_commute _ _).upTo hcg m
     ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, fun _ _ ↦ trivial⟩
   rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
     wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]

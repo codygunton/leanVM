@@ -207,7 +207,7 @@ theorem keep_cell {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {i : Nat}
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) : d.get? q = c.m0.dmem.get? q := by
   have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
   exact hd.2.1 q (fun hs ↦ (sc_off he hsc).1 (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
-    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.ready.2.2.2.1 i hi).2.2.2 q h).1
+    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.ready.1.2.2.2.1 i hi).2.2.2 q h).1
     (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inr ⟨i, hi, h⟩))
 
 /-- `IN_TASK`'s byte is kept at the head. -/
@@ -243,7 +243,7 @@ theorem line_facts {i : Nat} (hi : i < c.T) {q : BitVec 64}
   have hpos : 0 < (c.sc.lines i).2 := by
     have : 0 < (lineBlock (c.sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) h
     exact Nat.pos_of_mul_pos_left this
-  have hl := (he.ready.2.2.2.1 i hi).2.1 hpos
+  have hl := (he.ready.1.2.2.2.1 i hi).2.1 hpos
   have hla := he.rtPre.2.2.1
   obtain ⟨j, hj, rfl⟩ := InRange.exists h
   exact ⟨hla.1 _ hl j hj, gotApart_in (he.rtPre.2.2.2.2.1.2.1 _ hl) h, (hla.2.2 _ hl).1 j hj, fun _ _ _ _ ↦ hl⟩
@@ -282,7 +282,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
   have hdr := fun {q} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) ↦ dr_off he h
   refine ⟨kframeOk he hO hK w0, fun q hq ↦ ?_, fun q hq hs ↦ ?_,
     fun q hq ↦ ownc q (he.rtPre.2.2.2.1 q (hst hq)) (stkm q (hst hq)),
-    fun l hl i hi hq ↦ he.rtPre.2.2.2.2.2 l hl i hi (hst hq), hd.2.2.1, ?_, ?_, hpr.2.2.2.1, fun q hs ↦ ?_,
+    fun l hl i hi hq ↦ he.rtPre.2.2.2.2.2 l hl i hi (hst hq), hd.2.2.1, ?_, ?_, hpr.1.2.2.2.1, fun q hs ↦ ?_,
     fun q hs ↦ ?_, fun i hi q hq hf ↦ ?_, ?_⟩
   · obtain ⟨j, hj, rfl⟩ := InRange.exists (hst hq)
     exact hd.1 _ (he.rtPre.1.2.2 j hj)
@@ -290,7 +290,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     · exact (hdr h).1 (hst hq)
     · exact itStk h (hst hq)
     · exact (sc_off he ⟨_, line_mem hi, h⟩).1 (hst hq)
-  · refine ⟨hpr.1, he.inTask.of_agree fun i hi ↦ keep_it he hd (inRange_add _ hi),
+  · refine ⟨hpr.1.1, he.inTask.of_agree fun i hi ↦ keep_it he hd (inRange_add _ hi),
       hw0.of_agree fun i hi ↦ keep_dr he hd (.inr (.inr (.inr (.inl (inRange_add _ hi))))), hlt,
       he.shared.2.1, he.shared.2.2.1, he.panic.1.1, fun h ↦ ?_, fun h ↦ ?_,
       ownc _ (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).1 (by
@@ -305,7 +305,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
       exact (hdr hd').2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
     · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
   · intro _
-    have := hpr.2.1
+    have := hpr.1.2.1
     rw [htb] at this
     exact this
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩

@@ -8,8 +8,9 @@ public import ProverX64V3Clmul.Ntt.HandOver.Seq
 
 `DCtx` is a call of the closure on a claim: the job's arguments (`DArgs`), the runtime, the stacks, the
 workers' scratches, the sink's bytes `J`, the claim `c`, the runtime's state and the workers' lines at its
-start and the machine `m0` there. `DCtx.Ok` is `DeepInPlaceSpec`'s hypotheses and the trampoline's
-precondition on it (`JobPre`, the runtime's memory among `Fresh`).
+start and the machine `m0` there. `DCtx.Ok` is `DeepInPlaceSpec`'s hypotheses, the trampoline's
+precondition on it (`JobPre`, the runtime's memory among `Fresh`) and worker `0`'s `SCRATCH` cell apart from the
+GOT slots.
 
 The model:
 - `j`: the sink's job, or with no sink `noJob` (no effect, `Same` equality), so that one accumulator (`Acc`)
@@ -123,7 +124,9 @@ def ReadyE (t : Nat) : Prop :=
 
 end DCtx
 
-/-- **The claim's hypotheses**: `DeepInPlaceSpec`'s and the trampoline's precondition. -/
+/-- **The claim's hypotheses**: `DeepInPlaceSpec`'s, the trampoline's precondition, and worker `0`'s `SCRATCH`
+cell apart from the GOT slots (`cellGot`, the contract's `CellsGot`), which the claim calls through after it writes
+the cell. -/
 structure DCtx.Ok [Host] (x : DCtx) : Prop where
   nPos : 0 < x.p.numNtts
   dsLe : x.p.deepStart ≤ x.p.logD
@@ -148,6 +151,7 @@ structure DCtx.Ok [Host] (x : DCtx) : Prop where
   claim : ClaimOf x.T x.job.tasks x.c
   pre : JobPre x.rt x.S x.T x.tbs x.off x.job x.cell x.Inv x.Jb x.Ready x.H x.c x.σ0 x.lines x.m0
   fresh : ∀ p, RtMem x.σ0 x.T x.lines x.m0.dmem p → x.Fresh p
+  cellGot : GotApart (scratchCell (x.tbs 0) x.off) scratchCellBytes
 
 namespace DCtx
 

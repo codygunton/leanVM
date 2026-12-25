@@ -132,7 +132,7 @@ theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) 
     (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
     KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
       (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) := by
-  intro cl hcl σ lines
+  intro _ cl hcl σ lines
   rw [hje]
   rintro m ⟨⟨hdi, hsi, hdx, hsk, -, hsJ, -, ⟨hTls, hCap, hMo, hMm⟩, -, hdf⟩, -, hrt, htls, hoff⟩
   have hT0 : 0 < T := Nat.lt_of_le_of_lt (Nat.zero_le _) hcl.2.2
@@ -237,7 +237,7 @@ theorem tlm_jobSpec (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (h
     (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
     JobSpec rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
       (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) :=
-  fun cl hcl σ lines m hm ↦ (tlm_keepsLive hs ok htb hje hjt cl hcl σ lines m hm).mono fun _ h ↦
+  fun hcg cl hcl σ lines m hm ↦ (tlm_keepsLive hs ok htb hje hjt hcg cl hcl σ lines m hm).mono fun _ h ↦
     h.imp_left fun ⟨h1, h2, σ', l', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', l', h3, h4, h5⟩
 
 end
@@ -504,7 +504,8 @@ theorem tp_drain (hd : DrainSpecRaceFree rt (tlmStack S) cell off) (hs : TlmSpec
     (ok : TlmOk tb off job.data c)
     (hwc : ∀ i < 8, ¬ InRange c.out (8 * c.outLen) (cell + BitVec.ofNat 64 i) ∧
       ¬ InRange c.msg (8 * c.msgLen) (cell + BitVec.ofNat 64 i))
-    (htb : tbs 0 = tb) (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
+    (htb : tbs 0 = tb) (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre (tlmStack S) T job cell 0 w0 m ∧
         DrainIn rt (tlmStack S) T tbs off job (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
@@ -518,7 +519,8 @@ theorem tp_drain (hd : DrainSpecRaceFree rt (tlmStack S) cell off) (hs : TlmSpec
   obtain ⟨hu, hcf, hif, hrf, his, hrs, hff, hrace, hat, hcom⟩ := tlm_race ok hwc
   have hnw : NoWrap c.out (8 * c.outLen) := ok.nowrap _ List.mem_cons_self
   exact kit_drain hd hu (tlm_jobSpec hs ok htb hje hjt) (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) hcf hif hrf his hrs hff
-    hrace hat hcom fun q hq ↦ ⟨fun _ hw ↦ hq (.inl (tlmW_out ok.geom hnw hw)), id, fun _ h ↦ h, fun h ↦ hq (.inr h)⟩
+    hrace hat hcom (fun q hq ↦
+      ⟨fun _ hw ↦ hq (.inl (tlmW_out ok.geom hnw hw)), id, fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) hcg
 
 end
 

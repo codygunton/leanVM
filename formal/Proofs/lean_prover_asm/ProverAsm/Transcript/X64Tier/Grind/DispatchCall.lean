@@ -164,6 +164,7 @@ theorem offRt_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
     OffRt σ T (rebase sc off) off lines q ↔ OffRt σ T sc.tbs sc.off lines q := by
   simp only [OffRt, scratchCell_rebase]
 
+omit [Kraken.Labels] in
 theorem tlsScratch_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
     TlsScratch σ T (rebase sc off) off lines d ↔ TlsScratch σ T sc.tbs sc.off lines d := by
@@ -310,14 +311,14 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   have hPS : ∀ q, PoolMem p wp T d0 q → ¬ Statics q := fun q ↦ h.pool.not_statics (q := q)
   refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS⟩
   · -- `drain`'s precondition.
-    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.2.1.pool).2,
+    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.1.2.1.pool).2,
       by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf⟩
     · have e : rspOf m - BitVec.ofNat 64 (S + drainFrame) = F - BitVec.ofNat 64 (dispatchStack S) :=
         BitVec.eq_of_toNat_eq (by rw [toNat_subN (by omega), toNat_subN h1, hrspN]; omega)
       refine ⟨by omega, by omega, fun i hi ↦ ?_⟩
       rw [e]
       exact hk _ (h.stack.2.2 i (by omega))
-    · exact TopologyAt.of_agree h.ready.1 fun i hi ↦ keep0 _
+    · exact TopologyAt.of_agree h.ready.1.1 fun i hi ↦ keep0 _
         (h.shared _ (.inl (.inr (.inl (inRange_add (by decide) hi))))).2.2
         fun hP ↦ hPS _ hP (.inl (inRange_add (by decide) hi))
     · rw [hrdi]
@@ -357,7 +358,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   · -- The workers' scratches.
     rw [tlsScratch_rebase]
     intro i hi
-    obtain ⟨hsa, hl, hd, ho⟩ := h.ready.2.2.2.1 i hi
+    obtain ⟨hsa, hl, hd, ho⟩ := h.ready.1.2.2.2.1 i hi
     exact ⟨hsa.of_sameOutside hk hs fun j hj _ hw ↦ by
       rcases preW_cases h hw with ⟨a, b⟩ | hP
       · exact (h.off _ (.inl (hA _ a (by omega)))).1.2.2 i hi (.inl (inRange_add (by decide) hj))

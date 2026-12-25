@@ -284,7 +284,7 @@ theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    ((he.ready.2.2.2.1 i hi).2.2.2 q h).1⟩
+    ((he.ready.1.2.2.2.1 i hi).2.2.2 q h).1⟩
 
 end
 
@@ -462,7 +462,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
       · exact ht.2.1 h
       · exact ht.1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
           callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))⟩
-      · have := hk1 _ (ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1 i hi)
+      · have := hk1 _ (ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1 i hi)
         unfold Unm at h
         rw [Option.isNone_iff_eq_none] at h
         rw [h] at this

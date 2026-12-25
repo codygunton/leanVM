@@ -476,9 +476,7 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
   obtain rfl : i = 0 := by omega
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ hp ↦ ⟨fun h ↦ h, gotApart_cell (g := 0x91000) (by decide +kernel) (c := sc) (by decide) (by decide)
-      (.inr (by decide)) (by rwa [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hp),
-      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
   rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
   exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
     ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
@@ -496,19 +494,25 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
       · exact mapped_of (holdE 14 (by decide)) 8 (by decide),
     noWrap_of (by decide)⟩
 
+/-- The worker's `SCRATCH` cell is apart from the GOT slots. -/
+theorem cellsGotE : CellsGot 1 scr.tbs scr.off := by
+  intro i hi
+  obtain rfl : i = 0 := by omega
+  exact gotApart_at (g := 0x91000) (by decide +kernel) (by decide) (by decide) (.inr (by decide))
+
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, `sc` plus its
 `@DTPOFF`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
   have honce : ¬ WordAt dmE (onceAddr 0x5000 0) 4 0 := by
     rintro ⟨-, hz⟩
     exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ honce (fun _ h ↦ h) addrE_topology
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ honce (fun _ h ↦ h) addrE_topology
     addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
     (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
     (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
     by unfold NoWrap; decide, List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
       obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩
+      exact absurd ho honce⟩, cellsGotE⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]

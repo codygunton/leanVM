@@ -320,7 +320,8 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
-      Eq (fun _ ↦ [])) :
+      Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -329,7 +330,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (AppendPost k chunkPtr bytes pos n S σ T lines) := by
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site hd rfl ht hinv hjob hcg m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost, hsv⟩
   exact ⟨hpc, hsp, appendBytes_of_tasksRun hc hr hpost, hsv⟩
@@ -596,14 +597,15 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
-      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ [])) :
+      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S σ T lines) :=
-  append_site hd hc hr (appendInv_frame hc) hjob
+  append_site hd hc hr (appendInv_frame hc) hjob hcg
 
 
 

@@ -184,7 +184,7 @@ theorem drainPre_of {k n Sd : Nat} {st : MachineState} (hst : AtDrain K k (kctx 
     · exact (ro_facts he (.inr (.inr (.inr h)))).2.2.2.2.1 hpm
     · rcases h with h | h | ⟨i, hi, hl⟩
       · rcases hd.2.2.2.2 p h with h | h
-        · exact he.ready.2.1.own p hpm h
+        · exact he.ready.1.2.1.own p hpm h
         · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) h
       · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) (isNone_of_kept hkm h)
       · exact (he.shared.2.2.2 _ (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _ (line_mem hi), hl⟩

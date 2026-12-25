@@ -137,18 +137,18 @@ theorem Ok.post_of_run (hx : x.Ok) {m' : MachineData} (hsv : Saved x.m0 m') (hru
     · subst hi0
       rw [hL0]
       refine ⟨h.scr, fun hpos ↦ ?_, fun j hj hij p h0 ↦ ?_, fun p hc ↦
-        ⟨acc.safe_not_own (hx.cell_safe hT hc), ((hx.tls 0 hT).2.2.2 p hc).2.1, fun hl ↦ ?_⟩⟩
+        ⟨acc.safe_not_own (hx.cell_safe hT hc), fun hl ↦ ?_⟩⟩
       · have := acc.linesLive 0 hT (by rw [hL0]; exact hpos)
         rwa [hL0] at this
       · rw [hLi j (Ne.symm hij)]
         exact hsep j hj (Ne.symm hij) p h0
       · rcases hnew p hl with he | ⟨-, -, hrm⟩
-        · exact ((hx.tls 0 hT).2.2.2 p hc).2.2 (by rw [← he]; exact hl)
+        · exact ((hx.tls 0 hT).2.2.2 p hc).2 (by rw [← he]; exact hl)
         · exact (hx.cell_safe hT hc).not_rtMem hrm
     · rw [hLi i hi0]
       refine ⟨(hx.tls i hi).1.of_sameOutside acc.kept h.wr fun j hj _ ↦ hcellW i hi hi0 _ (inRange_add' hj),
         fun hpos ↦ ?_, fun j hj hij p hpi ↦ ?_, fun p hc ↦
-        ⟨acc.safe_not_own (hx.cell_safe hi hc), ((hx.tls i hi).2.2.2 p hc).2.1, ((hx.tls i hi).2.2.2 p hc).2.2⟩⟩
+        ⟨acc.safe_not_own (hx.cell_safe hi hc), ((hx.tls i hi).2.2.2 p hc).2⟩⟩
       · have := acc.linesLive i hi (by rw [hLi i hi0]; exact hpos)
         rwa [hLi i hi0] at this
       · by_cases hj0 : j = 0

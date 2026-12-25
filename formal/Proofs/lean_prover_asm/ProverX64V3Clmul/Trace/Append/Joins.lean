@@ -271,7 +271,7 @@ end
 
 /-! ## The join's end, from the dispatch's end -/
 
-theorem TlsScratch.keep [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+theorem TlsScratch.keep {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {W : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' W)
     (hw : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ W q) :
@@ -280,7 +280,7 @@ theorem TlsScratch.keep [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → 
     (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
 
 /-- The workers' lines are their cells' words. -/
-theorem TlsScratch.unique [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+theorem TlsScratch.unique {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {l1 l2 : Nat → BitVec 64 × Nat} {d : DataMem} (h1 : TlsScratch σ T tbs off l1 d)
     (h2 : TlsScratch σ' T tbs off l2 d) {i : Nat} (hi : i < T) : l1 i = l2 i := by
   obtain ⟨-, a8, a16, -⟩ := (h1 i hi).1
@@ -552,7 +552,8 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
     (hc : PCall tb (K0 + tb.pOff) Sd rt σd A.F A.it A.cell N C dp A.p A.wp A.T A.w0 Sw dC st)
     (h13 : tb.isKec = true → reg st.data .r13 = BitVec.ofNat 64 closedBit)
     (hpool : PoolAt A.p A.wp A.T dC) (hinv : AppendInv tb.kind L st.data.dmem)
-    (hj : JPre rt S Sd tb A m0 σd X L st.data.dmem) :
+    (hj : JPre rt S Sd tb A m0 σd X L st.data.dmem)
+    (hcg : CellsGot A.T A.tbs A.off) :
     Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st := by
   obtain ⟨m, hmd, hb⟩ := hj.bhyp
   obtain ⟨-, hXF, -, -⟩ := hj.hX
@@ -567,7 +568,7 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
       ¬ ∃ i < A.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun q hq ⟨i, hi, hl⟩ ↦
     ((hli i hi).1 q (.inr hl)).2.2.2.2.1 hq
   refine Eventually.bind (table_drain_rt tb hdr (lines := lines) hj.hc hj.apart (hjob L hj.hc) hL hLn hc hinv
-    htls (fun q hq ↦ ?_) (fun q hq ↦ hj.jStack q ((hst q).mp hq))) fun st1 h1 ↦ ?_
+    htls (fun q hq ↦ ?_) (fun q hq ↦ hj.jStack q ((hst q).mp hq)) hcg) fun st1 h1 ↦ ?_
   · rcases hq with hq | hq
     · exact ⟨hj.jOwn q hq, hj.got q (.inr (.inl hq)), fun i hi hs ↦ ((hli i hi).1 q hs).1 hq⟩
     · have hl := hlowW q ((hst q).mp hq)
@@ -717,11 +718,11 @@ theorem hjoin_of (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {
     {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off) (hjob : TblJob rt Sd A tb)
     (halign : A.F.toNat % 16 = 0)
     (hzK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q) {st : MachineState}
-    (h : DLink tb K0 rt S Sw Sd A m0 st) :
+    (hcg : 2 ≤ A.T → CellsGot A.T A.tbs A.off) (h : DLink tb K0 rt S Sw Sd A m0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st := by
   rcases h with ⟨σd, X, L, N, C, dp, dC, hL, hLn, h2, hc, h13, hp, hinv, hj⟩ |
     ⟨σd, X, L, N, C, dp, d0, hL, hLn, hin, hp, hinv, hj⟩ | hs
-  · exact hjoin_drain tb hcode hdr hjob hzK hL hLn h2 hc h13 hp hinv hj
+  · exact hjoin_drain tb hcode hdr hjob hzK hL hLn h2 hc h13 hp hinv hj (hcg h2)
   · exact hjoin_inline tb hcode halign hzK hL hLn hin hp hinv hj
   · exact .done _ (.inr hs)
 

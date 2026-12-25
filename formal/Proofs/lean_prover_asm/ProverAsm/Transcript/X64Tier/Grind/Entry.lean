@@ -189,7 +189,7 @@ theorem topo {q : BitVec 64} (hq : InRange (addrOf topologyLabel) topoBytes q) :
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), hs⟩
   · exact hown h
   · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
-    have := ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1 j hj
+    have := ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1 j hj
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at this
     exact absurd this (by decide)
@@ -357,7 +357,7 @@ theorem entry_at {P : (Nat → BitVec 64) → MachineData → Prop}
         (entryG c.m0 672 labs0 18, 20)]
       rw [hg17, hg5, hg18]
       exact ⟨⟨frame_mapped he, frame_nw he⟩, ⟨he.psMap, he.ps_nw⟩,
-        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1, he.topoNw⟩, trivial⟩
+        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.topoNw⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
       have hL : (entry.envAt k (entryG c.m0 672 labs0) c.m0).regions =
           [(entryG c.m0 672 labs0 17, 680), (entryG c.m0 672 labs0 5, 288),

@@ -122,27 +122,29 @@ theorem inRange_of_sub {a q : BitVec 64} {o n m : Nat} (ho : o + n ≤ m) (hnw :
 
 variable [Host] {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
 
-/-- A byte the dispatch writes is the call's stack or a shared byte. -/
-theorem dispW_stk (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : DispW hoK c d q) :
-    hoK.Stk c q ∨ c.X.Shared lines d.dmem q := by
+/-- A byte the dispatch writes is the call's stack, `IN_TASK`'s or, with two threads, the pool's memory's. -/
+theorem dispW_cases (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : DispW hoK c d q) :
+    hoK.Stk c q ∨ q = c.X.it ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d.dmem q) := by
   have hf := hI.fr
   have := hf.top
   have hfsz : hoK.fsz = 640 := rfl
   rcases h with h | h | ⟨s, hs, hin⟩ | h | h
-  · exact .inr (shared_it h)
+  · exact .inr (.inl h)
   · exact .inl (hf.frame_stk (low_frame hf h))
   · refine .inl (hf.frame_stk (inRange_of_sub (o := s.1) (n := s.2.1) ?_ hf.top hin))
     have := of_decide_eq_true (List.all_eq_true.mp (show slotsOk hoK = true by decide) s hs)
     omega
-  · exact .inr (.inl (.inl h))
+  · exact .inr (.inr h)
   · exact .inl (hf.out_stack h).1
 
-/-- The call's stack and the shared bytes hold no byte of the runtime's GOT slots. -/
-theorem got_of_stk (hI : HeadInv hoK c σc lines d) {q : BitVec 64}
-    (h : hoK.Stk c q ∨ c.X.Shared lines d.dmem q) : GotApart q 1 := by
-  rcases h with h | h
-  · exact fun l hl i hi hin ↦ hI.stkGot l hl i hi (by rw [inRange_one.mp hin]; exact h)
-  · exact hI.got h
+/-- A byte the dispatch writes is the call's stack or a shared byte. -/
+theorem dispW_stk (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : DispW hoK c d q) :
+    hoK.Stk c q ∨ c.X.Shared lines d.dmem q :=
+  (dispW_cases hI h).imp_right fun h ↦ h.elim (fun h ↦ shared_it h) fun h ↦ .inl (.inl h)
+
+/-- The call's stack holds no byte of the runtime's GOT slots. -/
+theorem got_of_stk (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : hoK.Stk c q) : GotApart q 1 :=
+  fun l hl i hi hin ↦ hI.stkGot l hl i hi (by rw [inRange_one.mp hin]; exact h)
 
 /-- The environment's word: a frame word off the slots. -/
 theorem env_not_dispW (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : InRange (hoK.e c) 8 q) :
@@ -252,7 +254,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
     inv := HoArgs.Inv.of_agree hseq hj.heapReads hj.inv hag
     ready := HoArgs.Ready.of_agree hseq hj.heapReads hj.dvdHeld (le_of_eq hj.tasks) hj.ready hag
     rtAt := RtAt.frame hI.rt hk1 hs1 (fun p hp ↦ (dispW_stk hI hp).elim (fun h ↦ (hsafe p h).2.1) fun h ↦ (hI.own p h).1)
-      fun p hp ↦ got_of_stk hI (dispW_stk hI hp)
+      fun p hp ↦ (dispW_cases hI hp).elim (got_of_stk hI) hI.got
     tls := fun i hi ↦ ⟨(hI.tls i hi).1.of_sameOutside hk1 hs1 fun u hu _ ↦ hj.cells i hi _ (inRange_add' hu),
       (hI.tls i hi).2.1, (hI.tls i hi).2.2.1, (hI.tls i hi).2.2.2⟩
     heap := fun b hb ↦ by
@@ -287,7 +289,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
       rw [hframe (by omega)]
       exact inRange_add' (by omega)
     stkSafe := fun p hp ↦ hsafe p (hlow p hp)
-    stkGot := fun p hp ↦ got_of_stk hI (.inl (hlow p hp))
+    stkGot := fun p hp ↦ got_of_stk hI (hlow p hp)
     stkRs := fun p hp hr ↦ rs_not_dispW hI hj hr (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))
     stkCell := fun p hp i hi hin ↦ hj.cells i hi p hin
       (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))

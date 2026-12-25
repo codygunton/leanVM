@@ -260,8 +260,8 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
     · have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
         hM q (hpm q (.inl (.inr (.inl hq))))
       have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr (p := pool) harr
-      refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReady.of_agree hpr hk ?_
-        (fun b hb ↦ hb) (fun b hb ↦ hb) (fun q hq ↦ .inl hq), ?_, ?_⟩
+      refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReadyCore.of_agree_lines hpr hk ?_
+        (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_⟩
       · intro q hq _
         rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
         · exact hM q (hpm q (.inl h))
@@ -287,6 +287,63 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
   · rcases hdlog with h | ⟨h, hD, hDM⟩
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨h, hD.of_agree hk (himg dlog_mem) (fun r hr ↦ agree_of_mem hM hDM hr), hDM⟩
+
+/-! ## The `SCRATCH` cells off the GOT
+
+The code writes the `SCRATCH` cells and calls through the GOT, so `PoolReady` and `drain`'s contract ask that
+the two be apart (`CellsGot`). The entries' premises state only `PoolReadyCore`, and give the rest: the cells are
+bytes of the statics' memory `M` (`StaticsOk`), and no byte of `M` is a GOT slot's (`StaticsMemSafe`). The
+conclusions are about addresses alone, so what holds at the entry holds at every later dispatch on the same
+cells. The workers of a pool that the call itself sets up get it from `cellsGot_of_poolInit`, with worker `0`'s
+from here. -/
+
+/-- Bytes of the statics' memory hold no byte of a GOT slot. -/
+theorem StaticsMemSafe.gotApart {σ : RtState} {M : BitVec 64 → Prop} (hs : StaticsMemSafe σ M)
+    {a : BitVec 64} {n : Nat} (hM : ∀ p, InRange a n p → M p) : GotApart a n :=
+  GotApart.of_bytes fun p hp ↦ (hs p (hM p hp)).2.1
+
+/-- **The dispatcher's `SCRATCH` cell is apart from the GOT slots**, its thread-local cells in the statics'
+memory. -/
+theorem StaticsMemSafe.cellGot {σ : RtState} {M : BitVec 64 → Prop} (hs : StaticsMemSafe σ M)
+    {tb cell : BitVec 64} {off : Nat} (hM : ∀ p, TlsCells tb cell off p → M p) :
+    GotApart (scratchCell tb off) scratchCellBytes := hs.gotApart fun p hp ↦ hM p (.inl hp)
+
+/-- **The `SCRATCH` cells of `T` workers are apart from the GOT slots**, their scratches in the statics'
+memory. -/
+theorem StaticsMemSafe.cellsGot {σ : RtState} {M : BitVec 64 → Prop} (hs : StaticsMemSafe σ M) {T : Nat}
+    {sc : Commit.X64.Scratches} (hM : ∀ p, InRegions (sc.regions T) p → M p) : CellsGot T sc.tbs sc.off :=
+  fun i hi ↦ hs.gotApart fun p hp ↦
+    hM p ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hp⟩
+
+/-- `StaticsMemSafe.cellGot` at the entry. -/
+theorem StaticsOk.cellGot {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
+    {d : DataMem} (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) :
+    GotApart (scratchCell tb off) scratchCellBytes := hs.cellGot h.2.2.2.2.2.2.2.2.2
+
+/-- **At the entry the pool is not set up, or it is ready for a call that dispatches** (`PoolReady`): the entry's
+premises state its core (`PoolReadyCore`), and the workers' `SCRATCH` cells, in the statics' memory, are apart from
+the GOT slots. -/
+theorem StaticsOk.poolReady {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
+    {d : DataMem} (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) :
+    PoolUninit d ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReady σ T pool wp cell sc d :=
+  h.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM⟩ ↦
+    ⟨T, pool, wp, sc, h0, ho, hr, hs.cellsGot fun p hp ↦ hM p (.inr hp)⟩
+
+/-- **The workers' `SCRATCH` cells of a pool that the call sets up are apart from the GOT slots**: worker `0`'s is the
+dispatcher's at the entry, the new workers' are where `PoolInitSpec`, called from the runtime at `σ1` in `m`, puts
+them (`WorkersFresh`). -/
+theorem StaticsOk.cellsGot_of_poolInit {σ σ1 σ2 : RtState} {tb cell : BitVec 64} {off S T : Nat}
+    {M : BitVec 64 → Prop} {d : DataMem} {p wp : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData}
+    (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hg : GotSlots σ1 m.dmem)
+    (hw : WorkersFresh S σ1 σ2 p wp T tbs off m m') : CellsGot T (fun i ↦ if i = 0 then tb else tbs i) off :=
+  ProverAsm.Runtime.cellsGot_of_poolInit (h.cellGot hs) hg hw
+
+/-- **A byte that a call's statics may grow into is no GOT slot's**: one of the statics' memory at the entry
+`m0`, or one that the runtime owned or that was unmapped there (`LeftForNext` bounds the memory `M'` it leaves
+so). -/
+theorem gotApart_of_grown {σ : RtState} {M : BitVec 64 → Prop} (hs : StaticsMemSafe σ M) {d : DataMem}
+    (hg : GotSlots σ d) {p : BitVec 64} (h : M p ∨ σ.own p ∨ (d.get? p).isNone) : GotApart p 1 :=
+  h.elim (fun h ↦ (hs p h).2.1) (gotApart_of_ownOrNone hg)
 
 /-! ## The chain -/
 

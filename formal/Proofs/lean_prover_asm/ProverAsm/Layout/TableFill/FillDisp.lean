@@ -51,7 +51,7 @@ theorem fillDisp_of {code : List Directive} {K : DispSite} (D : DispCode code K)
   have hS : O.fsz ≤ c.S := by have := hO.le; omega
   obtain ⟨σc, hd⟩ := headMem_of he hS hA hsh (hPT g st.data hA.p)
   obtain ⟨y, hH, hy, hlt, hhK⟩ := hhead g st hA
-  obtain ⟨w0, hw0, hw0T⟩ := he.ready.2.2.1
+  obtain ⟨w0, hw0, hw0T⟩ := he.ready.1.2.2.1
   have hI := headInv_of he hO hK htb hvt hd hw0 hw0T
   have hh := hhK w0 σc hI
   set n := (c.a.height + runRows - 1) / runRows with hn
@@ -123,11 +123,11 @@ theorem fillDisp_of {code : List Directive} {K : DispSite} (D : DispCode code K)
     (fun σ lines m ↦ FillDrainPre c.rt Sj c.T c.sc.tbs c.sc.off c.cell c.kind y c.a (fillBf c) σ lines m)
     (fun σ lines m ↦ FillTrampPre c.rt Sj c.T c.sc.tbs c.sc.off c.kind y c.a (fillBf c) n σ lines m)
     hp hSj (by show Sj + 8 ≤ c.S - O.fsz; omega) hSw hwake c.sc.lines σc st hBf
-    (by rw [hJ]; exact hdrain v c.kind hkind c.T c.sc.tbs y (addrOf K.vt) c.a w0 (fillBf c) σc c.sc.lines)
+    (by rw [hJ]; exact hdrain v c.kind hkind c.T c.sc.tbs y (addrOf K.vt) c.a w0 (fillBf c) σc c.sc.lines he.ready.2)
     (fun st' h ↦ drainPre_of he hO hK hd hI hH h hSj)
     (by
       have ht := fill_tramp (y := y) (a := c.a) hjob hkind (T := c.T) (tbs := c.sc.tbs) (vt := addrOf K.vt) (w0 := w0)
-        (n := n) (Bf := fillBf c) (σ := σc) (lines := c.sc.lines)
+        (n := n) (Bf := fillBf c) (σ := σc) (lines := c.sc.lines) he.ready.2
       have he' : (fillJob c.kind y.data (addrOf K.vt) c.a.height).entry = Kraken.label! K.tramp := by
         simp only [fillJob, htr]
       rw [he', hy] at ht

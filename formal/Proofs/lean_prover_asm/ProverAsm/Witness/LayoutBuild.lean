@@ -499,9 +499,13 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ hp ↦ ⟨fun h ↦ h, ProverAsm.Witness.Commit.gotApart_cell gotAddr_B (c := sc) (by decide)
-      (by decide) (.inl (by decide)) (by rwa [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hp),
-      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+
+/-- The worker's `SCRATCH` cell is apart from the GOT slots. -/
+theorem cellsGotB : CellsGot 1 scr.tbs scr.off := by
+  intro i hi
+  obtain rfl : i = 0 := by omega
+  exact ProverAsm.Witness.Commit.gotApart_at gotAddr_B (by decide) (by decide) (.inl (by decide))
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, the scratches'
 block `0x37000` plus its `@DTPOFF` `-0x31000`. -/
@@ -509,12 +513,12 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   have honce : ¬ WordAt dmB (onceAddr 0x5000 0) 4 0 := by
     rintro ⟨-, hz⟩
     exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ honce (fun _ h ↦ h)
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ honce (fun _ h ↦ h)
     addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
     ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
       Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
       obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩
+      exact absurd ho honce⟩, cellsGotB⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]

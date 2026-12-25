@@ -223,7 +223,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1 hret1 hrsp1 hr14 hrbx hr13
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc d1
+  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc hdisp.cellsGot d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1, hoff⟩) fun st2 h2' ↦ ?_
   rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
   swap

@@ -107,7 +107,8 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     (hff : FreeFrame eff Inv Ready Free) (hL : ∀ d, AlignedWords (L d)) (hO : AlignedWords O)
     (hlin : Linearizable Pre Same steps l0 eff T)
     (hBf : ∀ q, ¬ Bf q → ¬ σ.own q → (∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
-      (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
+      (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧
         DrainInLin rt Sd T tbs off job cell L O steps l0 Same Pre Inv J Ready Free H Fresh Bf σ lines m)
@@ -115,7 +116,7 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
         T tbs off lines (JobValLin T job.tasks eff Same (drainStk Sd) Free tbs off H) m m') := by
   rintro m ⟨hpre, hP, hinv, hall, hhp, hrt, htls, hoff, hsJ, hcJ, hreal, hfr, -, -⟩
   refine (hd T job 0 w0 eff Same B P W R L O Loc steps l0 Pre Inv J Ready Free σ tbs lines H Fresh hu hjob hHR hcf
-    hif hrs his hrsm hff hL hO hlin m ⟨hpre, hP, hinv, hall, hhp, hrt, htls, hoff, hsJ, hcJ, hreal, hfr⟩).mono
+    hif hrs his hrsm hff hL hO hlin hcg m ⟨hpre, hP, hinv, hall, hhp, hrt, htls, hoff, hsJ, hcJ, hreal, hfr⟩).mono
     fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', ht, hp, hs, hso, hst, hjh, hnl, -⟩, hsv, hdf⟩
   refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_,
@@ -144,7 +145,8 @@ the output's bytes `Bf`, nothing (no footprint, no block the renaming moves, no 
 theorem kit_tramp_lin {Si : Nat}
     (hjob : JobSpecInLive rt Si T tbs off job cell Inv J Ready eff Same H Fresh (LiveInHeap T H))
     (hu : UpToBlocks eff Same B P) (hw : ∀ c d, SameOutside d (eff c d) (W c)) (hnlt : job.tasks < 2 ^ 64)
-    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
+    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop job.entry
       (fun m ↦ reg m .rdi = job.data ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 job.tasks ∧
         0 < job.tasks ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
@@ -156,7 +158,7 @@ theorem kit_tramp_lin {Si : Nat}
   have hcp : ClaimPre Si job cell Inv J Ready ⟨0, job.tasks, w0⟩ m :=
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt], hsk, hal, hsJ, hcw, hinv,
       hrdy w0 hcw, hdf⟩
-  refine (hjob _ hc σ lines m ⟨⟨hcp, hhp, hrt, htls, hoff⟩, hfr⟩).mono fun _ hpo ↦ hpo.imp_left ?_
+  refine (hjob hcg _ hc σ lines m ⟨⟨hcp, hhp, hrt, htls, hoff⟩, hfr⟩).mono fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, -, hnl, -⟩
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
     ⟨[⟨0, job.tasks, w0⟩], [⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩,

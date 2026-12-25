@@ -15,7 +15,7 @@ segment is unreachable (`seg_withMessage`). `transform_spec_tp`: `transform_spec
 discharged, under the transpose's closure's contract (`TlmSpec`), the gathered pass's (`GatheredRunSpec`), the
 pool's for race-free jobs (`DrainSpecRaceFree`) at each job's stack, the futex wake's (`FutexWakeSpec`), their
 stacks within `transform`'s below its frame. Worker `0`'s `SCRATCH` cell is apart from the GOT slots by
-`TransformPre`'s `TlsScratch` (`TlsScratch.gotApart`). The deep pass's segment (`c1022` to `c1158`) is proved when
+`TransformPre`'s `PoolReady` (`CellsGot`). The deep pass's segment (`c1022` to `c1158`) is proved when
 the plan does not fuse rows (`Call.seg_dpE` from `Call.dp_hin` and `Call.dp_hout`'s no-sink branch); when it fuses
 rows it stays a hypothesis (`hdpF`), as the hand-over's segment (`hho`).
 
@@ -50,10 +50,9 @@ theorem Call.seg_tp {St Sw : Nat} (hk : Placed code k) (h : Pre c)
     (hd : DrainSpecRaceFree c.rt (tlmStack St) c.cell c.sc.off) (hs : TlmSpec c.rt St (c.sc.tbs 0) c.sc.off)
     (hw : FutexWakeSpec Sw) (hSd : tlmStack St + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c291 c427 := by
-  -- Worker `0`'s `SCRATCH` cell is apart from the GOT slots (`PoolReady`'s `TlsScratch`).
-  have hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1 := by
-    obtain ⟨-, -, -, ⟨-, -, ⟨w0, -, hw0⟩, hTls, -⟩, -⟩ := h.pre
-    exact fun p hp ↦ hTls.gotApart (Nat.lt_of_le_of_lt (Nat.zero_le _) hw0) hp
+  -- Worker `0`'s `SCRATCH` cell is apart from the GOT slots (`PoolReady`'s `CellsGot`).
+  have hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1 :=
+    fun _ hp ↦ (h.cellsGot 0 h.T_pos).at_byte hp
   exact tp_seg hk (fun g st hA ↦ c.tp_hin h hd hs hw hSd hSw hGot g st hA)
     (fun g st d hA hK ↦ c.tp_hout g st d hA hK)
     (fun _ _ h ↦ by

@@ -285,7 +285,8 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (fixupsW fx w L))
     (hjob : JobSpec rt S T tbs off (finishFixupsJob data vt w L) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ [])) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -295,7 +296,7 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have ht := (segs_taskRegions hf).ranges (chunks_disjoint w L) ((L + w - 1) / w)
   intro m hP
-  refine (regions_site_rt hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site_rt hd rfl ht hinv hjob hcg m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, ⟨hpost, hsv⟩, hrt⟩
   exact ⟨hpc, hsp, ⟨fixupsBytes_of_tasksRun hw hf hpost, hsv⟩, hrt⟩
@@ -385,7 +386,8 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
     (hjob : JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
       (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -393,7 +395,7 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
         ∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p)
       (fun m m' ↦ FinishFixupsPost fx F.L S σ T lines m m' ∧
         ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') :=
-  finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
+  finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob hcg
 
 /-- **The fixups are the model's**: a segment's word after the dispatch is its value after the
 model of `finish`'s fixups (`finishFixups_deterministic`) on any tiling of the chunks, in any
@@ -538,7 +540,8 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hinv : InvFrame Inv (countsW tot seg K P))
     (hjob : JobSpec rt S T tbs off (finishCountsJob data vt P) cell Inv J
       (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -548,7 +551,7 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have ht := (slots_taskRegions hc).ranges (chunks_disjoint 4096 P) ((P + 4096 - 1) / 4096)
   intro m hP
-  refine (regions_site_rt hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site_rt hd rfl ht hinv hjob hcg m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, ⟨hpost, hsv⟩, hrt⟩
   exact ⟨hpc, hsp, ⟨countsBytes_of_tasksRun hc hpost, hsv⟩, hrt⟩
@@ -628,7 +631,8 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hjob : JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
       (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -636,7 +640,7 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
         ∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p)
       (fun m m' ↦ FinishCountsPost C.tot C.seg C.K C.P S σ T lines m m' ∧
         ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') :=
-  finishCounts_site hd hc (countsInv_frame C) hjob
+  finishCounts_site hd hc (countsInv_frame C) hjob hcg
 
 /-- **A count after the pass**: word `q` of pc `j` holds its serial value modulo `2^32`, where its
 bytes are outside the scratch stack and the counter. -/

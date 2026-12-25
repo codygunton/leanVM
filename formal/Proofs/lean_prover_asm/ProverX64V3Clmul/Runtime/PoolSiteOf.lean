@@ -132,6 +132,7 @@ theorem Statics.dispatchReads {q : BitVec 64} (hq : Statics q) : DispatchReads p
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inr h)))
 
+omit [Kraken.Labels] in
 /-- **A byte in no live block is in no worker's lines**: a line of a byte or more is live
 (`TlsScratch`). -/
 theorem not_line_of_offLive {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -162,7 +163,7 @@ theorem pubPre_of_ready (h : PoolReady σ T pool wp cell sc d) {w0 : Nat} (hw0 :
     (hown : ¬ σ.own (sc.tbs 0 + addrOf inTaskDtpoffLabel))
     (hL : TlsLayout T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell sc.tbs sc.off) :
     PubPre T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ d :=
-  { topo := h.1, inTask := hit, cellW := hw0, w0 := hlt, topoNw := hL.topoNw, poolNw := hL.poolNw,
+  { topo := h.1.1, inTask := hit, cellW := hw0, w0 := hlt, topoNw := hL.topoNw, poolNw := hL.poolNw,
     panicNw := hL.panicNw, itStatics := hL.itStatics, itCell := hL.itCell, itOwn := hown,
     itGot := hL.got _ (.inr (.inl (inRange_self (by decide)))) }
 
@@ -213,8 +214,8 @@ theorem poolOff_of_ready {it : BitVec 64} (hla : LiveApart σ d) (h : PoolReady 
     (hlv : OffLive σ T it cell sc.tbs sc.off) (hlp : LinesOffPool pool wp T sc.lines d) :
     ∀ q, PoolMem pool wp T d q → OffRt σ T sc.tbs sc.off sc.lines q := by
   intro q hq
-  have hpp := h.2.1
-  have hL := h.2.2.2.2.2.2
+  have hpp := h.1.2.1
+  have hL := h.1.2.2.2.2.2.2
   have hpl := hL.1
   have hwl := hL.2.1
   have htl := hL.2.2
@@ -232,7 +233,7 @@ theorem poolOff_of_ready {it : BitVec 64} (hla : LiveApart σ d) (h : PoolReady 
     · unfold InRange at hl
       simp [lineBlock, h0] at hl
     · obtain ⟨h1, h2, h3⟩ := hlp i hi hpos
-      exact poolMem_apart_of_live hla hL ((h.2.2.2.1 i hi).2.1 hpos) h1 h2 h3 hl hq
+      exact poolMem_apart_of_live hla hL ((h.1.2.2.2.1 i hi).2.1 hpos) h1 h2 h3 hl hq
 
 end
 

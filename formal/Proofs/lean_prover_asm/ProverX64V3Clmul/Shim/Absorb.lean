@@ -17,7 +17,7 @@ shows that each of these bytes is in the end frame (`EndFrame`):
   bytes (`proverData`'s entries);
 - `dispatchMem_absorbed`: `DispatchMem` is in the frame when the pool's memory and the scratches at the
   dispatch are the statics', the runtime's or unmapped at the entry (`FromEntry` carries the rest);
-- `ready_absorbed`: the pool already set up at the entry (`StaticsOk`'s `PoolReady` disjunct) gives
+- `ready_absorbed`: the pool already set up at the entry (`StaticsOk`'s `PoolReadyCore` disjunct) gives
   `dispatchMem_absorbed`'s premises;
 - `init_absorbed`: the pool set up in the run (`StaticsOk`'s `PoolUninit` disjunct, then `PoolInitSpec`)
   gives them: the pool's new memory and the workers' cells from `PoolInitSpec`'s post (the runtime's or
@@ -123,7 +123,7 @@ theorem dispatchMem_absorbed {S stackSize unit : Nat} {σ0 σ : RtState} {m0 m :
     · exact endFrame_of (hown h)
     · exact endFrame_of (.inr (.inr (hE.unmapped p h)))
 
-/-- **The pool set up at the entry** (`StaticsOk`'s `PoolReady` disjunct at `m0`, its pool's memory and
+/-- **The pool set up at the entry** (`StaticsOk`'s `PoolReadyCore` disjunct at `m0`, its pool's memory and
 the scratches `sc0` in `M`): at a dispatch whose pool's memory is the entry's (the workers' array and the
 parker words unchanged, `DispatchRt`) and whose scratches' bytes are the entry's scratches' or, regrown,
 the runtime's or unmapped at the entry, `dispatchMem_absorbed`'s premises hold. -/

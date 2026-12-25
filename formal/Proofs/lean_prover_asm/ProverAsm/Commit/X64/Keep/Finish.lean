@@ -59,12 +59,13 @@ def CellsApart (T : Nat) (sc : Scratches) : Prop :=
   ∀ i < T, ∀ j < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p →
     ¬ InRange (lineBlock (sc.lines j)).1 (lineBlock (sc.lines j)).2 p
 
+omit [Kraken.Labels] in
 /-- `TlsScratch` puts a worker's cell apart from its own lines and from the other workers' scratches. -/
 theorem cellsApart {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem}
     (h : TlsScratch σ T sc.tbs sc.off sc.lines d) : CellsApart T sc := fun i hi j hj p hc hl => by
   by_cases hij : i = j
   · subst hij
-    exact ((h i hi).2.2.2 p hc).2.2 hl
+    exact ((h i hi).2.2.2 p hc).2 hl
   · exact (h i hi).2.2.1 j hj hij p (.inl hc) (.inr hl)
 
 /-- **The tree `finish` left at `240`**, its nodes' buffer ghost 57 and their count ghost 58: a model tree of
@@ -324,7 +325,7 @@ theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
         · exact .inr h2
       exact (h.2.2.1.reads hq0).2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), hl⟩
-    · exact cellsApart h.2.2.2.2.1.2.2.2.1 j hj i hi q hc hl
+    · exact cellsApart h.2.2.2.2.1.1.2.2.2.1 j hj i hi q hc hl
 
 /-- **`finish`'s call** from a cut whose regions are `rsL` to `B`, `Sf + 8 ≤ S` bytes of stack for it, after the
 windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `finish` frees the builder's blocks;
@@ -527,7 +528,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       · exact absurd ho (live_not_own hla0 h0 hq)
       · exact (none_of_some hu (live_mapped hla0 h0 hq)).elim
       · exact ⟨j, hj, Classical.byContradiction fun hne =>
-          live_not_both hla0 h0 ((h.2.2.2.2.1.2.2.2.1 j hj).2.1 (line_pos hl)) hne hq hl⟩
+          live_not_both hla0 h0 ((h.2.2.2.2.1.1.2.2.2.1 j hj).2.1 (line_pos hl)) hne hq hl⟩
     · exact .inl h0
   have e5 : ∀ j o, (j = 57 ∧ o = 256) ∨ (j = 58 ∧ o = 264) →
       gC [] [] resX (A.envAt k g st.data) st2.data j = word st2.data.dmem (frameAt m0 (o - 8)) := by

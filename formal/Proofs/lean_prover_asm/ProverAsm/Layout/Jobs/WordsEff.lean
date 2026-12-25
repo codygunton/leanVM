@@ -312,7 +312,8 @@ theorem wordsEff_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hcell : ∀ c ∈ cols, ∀ i < 8, ¬ InRange c (8 * n) (cell + BitVec.ofNat 64 i))
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : ∀ d d', Inv d → Kept d d' → SameOutside d d' (InColumns cols n) → Inv d')
-    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (wordsEff cols w n val) Eq (fun _ ↦ [])) :
+    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (wordsEff cols w n val) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -326,7 +327,7 @@ theorem wordsEff_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl) hcf hinvW
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (words_raceFree hnw hap)
-    (fun _ h ↦ h.elim) he.upTo m
+    (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1,
       hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun st hpo ↦ hpo.imp_left ?_

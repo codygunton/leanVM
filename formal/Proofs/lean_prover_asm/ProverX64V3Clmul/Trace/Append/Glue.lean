@@ -765,7 +765,8 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
     (hoffRt : ∀ q, (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J tb.kind q ∨
       scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
     (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q →
-      ¬ (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J tb.kind q) :
+      ¬ (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J tb.kind q)
+    (hcg : CellsGot T tbs off) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + tb.pRet) ∧ reg st'.data .rsp = F ∧
       AppendPost tb.kind cp bytes (Q.tpos start) (Q.idx Q.P 0) Sd σ T lines st.data st'.data) ∨
       AtStop st') st :=
@@ -773,7 +774,7 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
     (Q.tpos_consecutive start) hr hjob rfl rfl h
     (table_appendInv tb hy ht hj hl hfr hdone hs hdst hdO hoff hsw h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.1.2.1
       h.2.2.2.2.2.2.1)
-    htls hoffRt hJ
+    htls hoffRt hJ hcg
 
 end
 

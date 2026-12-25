@@ -442,9 +442,9 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [ProverAsm.Commit.X64.Absorb.and_self_apply, ProverAsm.Commit.X64.Absorb.eq_apply,
       decide_eq_false_iff_not] at hnz
     have hnz' : npoS.eval (cR.envAt k g1 st.data) ≠ 0#64 := fun h0 => hnz (by rw [h0])
-    obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1
+    obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1.1
     have hTlt : T < 2 ^ 64 := by
-      have hnw := h.2.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
+      have hnw := h.2.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
       unfold NoWrap workerBytes at hnw
       omega
     have h0 := topo_load h hS hA1 rfl rfl (by decide) (o := 0) (by decide)

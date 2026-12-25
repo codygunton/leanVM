@@ -305,13 +305,16 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : rspOf st.data = R) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost k rt S Sw Sd Sa Sr Sm Sap R it cell
       base rs tot seg L P T w0 σ tbs off lines fx sv h0 len0 B0 ln nl tbk st.data.dmem st') st := by
+  have hcg : CellsGot T tbs off := by
+    obtain ⟨_, ha⟩ := h.app
+    exact fun i hi ↦ GotApart.of_bytes (ha.cellGot i hi)
   refine Eventually.bind (fixups_cnt hp hwake hdr htrF hS h.fix h.cnt h.apart h.cntSeg h.cellOff h.vtOff
-    h.statM hpc hrsp hdf rfl) fun s1 h1 ↦ ?_
+    h.statM hpc hcg hrsp hdf rfl) fun s1 h1 ↦ ?_
   rcases h1 with hs | hfe
   · exact .done _ (.inl hs)
   have hfe' := hfe
   obtain ⟨hpc1, hrsp1, hrax1, hdf1, σ1, l1, hc1, rr1, hfw1, hfb1, hpool1⟩ := hfe'
-  refine Eventually.bind (counts_rest hp hdk halloc hwake hdr htrC (by omega) hc1 hpc1 rfl hrsp1 hrax1
+  refine Eventually.bind (counts_rest hp hdk halloc hwake hdr htrC (by omega) hc1 hcg hpc1 rfl hrsp1 hrax1
     hdf1) fun s2 h2 ↦ ?_
   rcases h2 with hs | ⟨hce, σ2, l2, b, ho⟩
   · exact .done _ (.inl hs)

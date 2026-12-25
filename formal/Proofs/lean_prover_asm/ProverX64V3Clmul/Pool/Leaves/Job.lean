@@ -41,7 +41,7 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
     {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) :
     JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
       (fun _ ↦ []) := by
-  rintro c ⟨hcs, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
+  rintro - c ⟨hcs, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
   let x : Ctx := ⟨m, rt, S, S', T, tbs, off, σ, lines, c.start, c.stop, y⟩
   have hx : Ok x := ⟨hrdi, hrsi, hrdx, hcs, hcn, hst, hal, hS, hJ, hinv, hf, hdf, hrt, hts, hoff⟩
   have hentry : (leavesJob y vt).entry = Host.addrOf (k + entry.i) :=

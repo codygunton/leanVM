@@ -166,9 +166,9 @@ theorem tlsMapped (h : X.Pre rt) : Mapped X.m0.dmem (addrOf inTaskTlsIndexLabel)
 theorem tlsWord (h : X.Pre rt) : WordAt X.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := h.inline.2.2.2.1
 theorem inTask (h : X.Pre rt) : WordAt X.m0.dmem X.it 1 0 := h.inline.2.2.2.2
 
-theorem poolPre (h : X.Pre rt) : PoolPre X.pool X.wp X.T X.it X.cell X.σ X.m0.dmem := h.ready.2.1
+theorem poolPre (h : X.Pre rt) : PoolPre X.pool X.wp X.T X.it X.cell X.σ X.m0.dmem := h.ready.1.2.1
 theorem poolAt (h : X.Pre rt) : PoolAt X.pool X.wp X.T X.m0.dmem := h.poolPre.pool
-theorem tlsScratch (h : X.Pre rt) : TlsScratch X.σ X.T X.sc.tbs X.sc.off X.sc.lines X.m0.dmem := h.ready.2.2.2.1
+theorem tlsScratch (h : X.Pre rt) : TlsScratch X.σ X.T X.sc.tbs X.sc.off X.sc.lines X.m0.dmem := h.ready.1.2.2.2.1
 theorem stackOk (h : X.Pre rt) : StackOk X.m0 X.S := h.rtPre.1
 
 /-! ### The regions -/

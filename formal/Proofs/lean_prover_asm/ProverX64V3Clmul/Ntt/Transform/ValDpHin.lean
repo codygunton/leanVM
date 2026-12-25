@@ -187,7 +187,7 @@ theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {r
   set lines := (c.hoRt st.data).2
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   have hD := hdn.choose_spec.1
-  obtain ⟨w0, hw0', hlt⟩ := hD.2.2.1.2.2.1
+  obtain ⟨w0, hw0', hlt⟩ := hD.2.2.1.1.2.2.1
   have hI : HeadInv dpK (c.kctx w0) σc lines st.data := h.headInv hS rfl dpK_vt hdn hit hro hw0' hlt
   have hkS : (c.kctx w0).S = c.S - fsz := rfl
   -- `TransformPre`'s table buffers, the table as at the entry
@@ -311,14 +311,14 @@ theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {r
         rw [hs _ (hwcell _ (ProverAsm.Commit.X64.inRange_add _ hi))]
         exact (Deep.DArgs.inv_iff.mp hI').1.2.2.2.2.2.1 i hi)
       (fun cl _ d' _ _ ↦ c.dp_ready_noSink hnf ev' tb' cl d') (freeFrame_none _ _ _) hrace
-      (fun _ hp ↦ False.elim hp) hcom' hBfK m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
+      (fun _ hp ↦ False.elim hp) hcom' hBfK h.cellsGot m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
       fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_mono (fun _ _ _ _ hv ↦ jobVal_free hv hkl) hq⟩
   · -- the trampoline's contract
     intro m ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, ev', tb', htab', _, hin⟩
     obtain ⟨-, -, hkl⟩ := hjs htab'
     rw [← c.dp_jobEq w0 ev' tb'] at hkl
     exact kit_tramp (Keep := True) (Free := c.dpFree) (w0 := w0) hkl hu (c.dpEffS_same hN) hnLt
-      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun hc ↦ hq (.inr ⟨0, h.T_pos, hc⟩)⟩) m
+      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun hc ↦ hq (.inr ⟨0, h.T_pos, hc⟩)⟩) h.cellsGot m
       ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, hin⟩
   · -- no task: no claim
     refine ⟨⟨[], st.data.dmem, by rw [hn0']; exact Nat.le_refl 0, fun _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩,

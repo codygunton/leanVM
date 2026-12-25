@@ -93,7 +93,7 @@ theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.w
       ¬ InRegions (c.sc.regions c.T) q := by
   obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
-  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, -, -⟩ := hPR
+  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, -, -⟩ := hPR.1
   have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped c.m0.dmem a n → InRange a n q → (c.m0.dmem.get? q).isSome :=
     fun hm hin ↦ by
       have := hm _ hin
@@ -162,7 +162,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   obtain ⟨e, hD, -, -, hK0⟩ := hd
   have hst : ∀ {q}, K.Stk (c.kctx w0) q → scratchRet c.m0 c.S q := (Pre.kstk_iff hS hK w0).mp
   have hPR := hD.2.2.1
-  have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hPR.2.2.2.1
+  have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hPR.1.2.2.2.1
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
     have := hRt.1.1
@@ -258,7 +258,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   have hvs := hVts _ hvt
   refine ⟨h.kframeOk hS hK w0, fun q hq ↦ ?_, fun q hq hs ↦ ?_,
     fun q hq ↦ ownc q (hRt.2.2.2.1 q (hst hq)) ?_ fun hr ↦ hIDP.2.1 q hr (hst hq),
-    fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hst hq), hD.1, ?_, fun _ ↦ hPR.2.1, hTls, fun q hs ↦ ?_,
+    fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hst hq), hD.1, ?_, fun _ ↦ hPR.1.2.1, hTls, fun q hs ↦ ?_,
     fun q hs ↦ ?_, fun i hi q hq hf ↦ ?_, ?_⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists (hst hq)
     exact hK0 _ (hRt.1.2.2 j hj)
@@ -271,7 +271,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   · -- the dispatcher's statics
     have itSelf : InRange c.itA 1 c.itA := ProverX64V3Clmul.DispKit.inRange_self _
     have itRs : InRegions (c.sc.regions c.T ++ c.rs ev tb) c.itA := ⟨_, List.mem_append_right _ mI, itSelf⟩
-    refine ⟨hPR.1, hit, hw0, hlt, hSA.2.1, hSA.2.2.1, hPF.1.1, fun hs ↦ ?_,
+    refine ⟨hPR.1.1, hit, hw0, hlt, hSA.2.1, hSA.2.2.1, hPF.1.1, fun hs ↦ ?_,
       fun hs ↦ (hSA.2.2.2 _ (.inr (.inr (.inr (.inl hs))))).2.2.2 itRs,
       ownc _ (itOff itSelf).2.1 (itMap itSelf) (itOff itSelf).2.2.2.1, (itOff itSelf).2.2.1⟩
     have hd' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.itA := by

@@ -258,7 +258,7 @@ variable [Host] {k : Nat}
 theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64}
     {tbs : Nat → BitVec 64} {off : Nat} :
     HandOverSpec rt S Ss cell tbs off := by
-  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hHR hctx _ c hc σ
+  intro T numNtts firstRow held lr env e clp hs view w pf pl s j J H _ hlr hdh hdf hfh hss hnw hHR hctx _ _ c hc σ
     lines m hpre
   let x : CCtx := { toHoArgs := ⟨rt, Ss, T, tbs, off, numNtts, firstRow, held, lr, env, e, clp, hs, view, w, pf,
     pl, s, j, J, H⟩, S := S, cell := cell, c := c, σ0 := σ, lines := lines, m0 := m }

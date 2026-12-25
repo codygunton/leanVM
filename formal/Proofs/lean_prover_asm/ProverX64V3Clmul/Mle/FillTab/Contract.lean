@@ -134,6 +134,8 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   /-- The trampoline's constant is in no worker's `SCRATCH` cell. -/
   constCell : ∀ i < X.T, ∀ j < 32,
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)
+  /-- The workers' `SCRATCH` cells are apart from the GOT slots (`drain`'s and the trampoline's contracts take it). -/
+  cellsGot : CellsGot X.T X.tbs X.off
 
 /-- **A byte the dispatch writes is none of the runtime's or a GOT slot's.** -/
 theorem DispAt.own_W [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}

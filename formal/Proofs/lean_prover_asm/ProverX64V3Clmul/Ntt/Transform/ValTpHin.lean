@@ -170,7 +170,7 @@ theorem Pre.cell_off (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, hSP, -, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   have hD := hd.choose_spec.1
-  have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hD.2.2.1.2.2.2.1
+  have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hD.2.2.1.1.2.2.2.1
   intro i hi q hq
   have hsc : InRegions (c.sc.regions c.T) q :=
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
@@ -185,7 +185,7 @@ theorem Pre.cell_off (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   · exact nit (eq_of_inRange_one hit)
   · by_cases hij : i = j
     · subst hij
-      exact ((hTls i hi).2.2.2 q hq).2.2 hl
+      exact ((hTls i hi).2.2.2 q hq).2 hl
     · exact (hTls i hi).2.2.1 j hj hij q (.inl hq) (.inr hl)
   · rcases hst with h1 | h1 | h1
     · exact nreads (.inr (.inl h1))
@@ -634,7 +634,7 @@ theorem Call.tp_hin {k St Sw : Nat} (h : Pre c)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, h30, h31⟩ := hb.tp291 rfl
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   have hD := hdn.choose_spec.1
-  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.2.2.1
+  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.1.2.2.1
   have hI : HeadInv tpK (c.kctx w0) σc lines st.data := h.headInv hS rfl tpK_vt hdn hit hro hw0 hlt
   have hkS : (c.kctx w0).S = c.S - fsz := rfl
   -- the output's bytes: safe or a worker's cell
@@ -733,7 +733,7 @@ theorem Call.tp_hin {k St Sw : Nat} (h : Pre c)
     exact (ofNat_eq_of_toNat hn).symm
   · -- `drain`'s contract
     intro m ⟨hpre, s, hin⟩
-    refine (tp_drain hd hs (ok s) hwc rfl hje rfl m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
+    refine (tp_drain hd hs (ok s) hwc rfl hje rfl h.cellsGot m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
       fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_mono (fun _ _ _ _ hv ↦ jobVal_keep
         (tlm_keepsLive (T := c.T) (cell := c.cell) hs (ok s) rfl hje rfl) hv) hq⟩
   · -- the trampoline's contract
@@ -741,7 +741,7 @@ theorem Call.tp_hin {k St Sw : Nat} (h : Pre c)
     have hkl' := tlm_keepsLive (T := c.T) (cell := c.cell) hs (ok s) rfl hje rfl
     obtain ⟨hu', hcf', -⟩ := tlm_race (ok s) hwc
     exact kit_tramp (Keep := True) (Free := fun _ ↦ False) (w0 := w0) hkl' hu' hcf'.1 hnLt
-      (fun q hq ↦ ⟨fun _ hw ↦ hq (.inl (tlmW_out (ok s).geom hnw hw)), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) m
+      (fun q hq ↦ ⟨fun _ hw ↦ hq (.inl (tlmW_out (ok s).geom hnw hw)), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) h.cellsGot m
       ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hin⟩
   · -- no task: no claim
     refine ⟨⟨[], st.data.dmem, by rw [hn0]; exact Nat.le_refl 0, fun _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩,

@@ -160,7 +160,7 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
     obtain ⟨hE, hW, hU, hB⟩ := c.ho_env hA h17 hho (fun _ _ ↦ rfl)
     exact ⟨hE, hW, hU, hB, fun i hi ↦ hK0 _ (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hvtD⟩
   have hD' := hdn.choose_spec.1
-  obtain ⟨w1, hw1, hlt⟩ := hD'.2.2.1.2.2.1
+  obtain ⟨w1, hw1, hlt⟩ := hD'.2.2.1.1.2.2.1
   have hI1 : HeadInv hoK (c.kctx w1) σc lines st.data := h.headInv hS rfl hoK_vt hdn hit hro hw1 hlt
   refine ⟨⟨hvtD, hInv, HandOver.HoArgs.heapOff_iff.mp hh.rs⟩, ?_, hh.off, hh.arg, ?_⟩
   · -- the tasks ready at the head

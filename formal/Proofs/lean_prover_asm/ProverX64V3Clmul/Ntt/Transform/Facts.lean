@@ -134,7 +134,10 @@ theorem df : c.m0.df = false := h.pre.1
 
 theorem stackOk : StackOk c.m0 c.S := h.pre.2.2.1.1
 
-theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1
+theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1.1
+
+/-- The workers' `SCRATCH` cells are apart from the GOT slots (`PoolReady`). -/
+theorem cellsGot : CellsGot c.T c.sc.tbs c.sc.off := h.pre.2.2.2.1.2
 
 /-- A row is at most `4096` words, the transpose's tile. -/
 theorem num_le : c.a.numNtts ≤ 4096 := by
