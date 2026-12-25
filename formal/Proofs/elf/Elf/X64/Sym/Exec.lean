@@ -2032,7 +2032,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       | .W32 => VStep.vex2 (fun a b => some (zip32 (vlanes w) cmpeqDword a b)) dst src1 src2 S
       | .W64 => VStep.vex2 (fun a b => some (zipL (vlanes w) cmpeqQ a b)) dst src1 src2 S
       | _ => none
-  | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
+  | _, .vextracti128 dst src imm, S | _, .vextractf128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
 
 /-- One directive's symbolic step: a label and an alignment padded with no-ops are no-ops, data is
