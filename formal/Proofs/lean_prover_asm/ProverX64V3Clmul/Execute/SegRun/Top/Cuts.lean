@@ -513,6 +513,15 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
       (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
         objRegions c)
 
+/-- **Output `j`'s streams' block is not the outputs' block** (memory `d`; the outputs' base and
+count at the frame's words `24` and `16`, the streams' `Vec` at output `j`'s slot), as
+`MergeHead.pred`'s last conjunct for the prediction's blocks: the window of the merge's copy of
+the streams' cursors (`Merge.StrWin`) needs it. -/
+def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
+  ∀ (ob : BitVec 64) (L : Nat) (hs : VecHdr) (len : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
+    WordAt d (c.R + 16#64) 8 L → VecHdrAt d (slot ob j) hs len →
+    ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)
+
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
 `some w`); the `Mem` at `ma` holds `w`'s with the placeholder table (`MemHeld` of `gless`), the
@@ -527,7 +536,9 @@ where `SegFixupsAt` is first established (`SegRanFix`, from the segment worker's
 ProofSegC's part (c)) and carried with `SegFixupsAt`. The prediction's cursors' and steps' blocks
 are not the outputs' block (at the frame's words `24`, `16`; `pred`'s last conjunct): an internal
 fact of the cuts, produced by part (d) (`Ran` to `MergeHead 0`) and part (e) (`MergeHead (j+1)`),
-for the merge's windows over them (`Merge.LoopA`). -/
+for the merge's windows over them (`Merge.LoopA`). Output `j`'s streams' block is not the outputs'
+block (`strOff`, `StreamsOff`): the same kind of fact, with the same producers, for the window over
+the streams (`Merge.LoopB`). -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -590,6 +601,9 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own) ∧ Mapped st.data.dmem (c.R - 8#64) 2456 ∧
     Mapped st.data.dmem c.ma memBytes ∧ Mapped st.data.dmem c.ra runBytes
+  /-- Output `j`'s streams' block is not the outputs' block: produced by part (d) (`Ran` to
+  `MergeHead 0`) and part (e) (`MergeHead (j+1)`). -/
+  strOff : StreamsOff c j st.data.dmem
 
 /-- **`AtFin` (3625, `.LBB485_567`)**: every output merged (`MergeHead`'s facts at `j = L`):
 `mergeAll` of all of `gs` to `some w`, each output `mergedSeg` with its heap and fixups

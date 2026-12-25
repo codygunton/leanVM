@@ -144,6 +144,22 @@ theorem bounds_of_frame {d d' : DataMem}
     fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hag bp hbo _ (inRange_off (by omega)),
     hbo, fw h424 (by decide) (by decide), fw h72 (by decide) (by decide)⟩
 
+/-- **`StreamsOff` where memory agrees** (`d` to `d'`) on the frame's words `24` and `16` and on
+the outputs' block (base `ob` at the frame's word `24`, `L` outputs, `j < L`): the base in `d'`
+is `ob`, so output `j`'s streams' `Vec` (in its slot, `slot_in`) is the same in `d`. -/
+theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
+    (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
+    {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
+    (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : StreamsOff c j d' := by
+  intro ob' L' hs len h24' h16' hv
+  have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
+    WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
+  have e : ob' = ob := BitVec.eq_of_toNat_eq (h24d.2.symm.trans hob.2)
+  subst e
+  exact h ob' L' hs len h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
+    (SegWalk.VecHdrAt.agree hv fun k hk ↦
+      (hag _ (slot_in hj (show k < outBytes by unfold outBytes; omega))).symm)
+
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
 blocks; the frame's saved words; the prediction's blocks not the outputs' (`MergeHead.pred`'s,
@@ -207,6 +223,8 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
+  /-- Output `j`'s streams' block is not the outputs' block (`MergeHead.strOff`). -/
+  strOff : StreamsOff c j d
 
 /-- **A byte none of the callees' environment (`RunFoot`), `Prediction::args`' (`ArgsFoot`) and
 the workers' kit read.** `end`'s block is such: before `__rust_alloc` its bytes were the runtime's
@@ -287,7 +305,7 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       rcases List.mem_append.mp hr with h | h <;> simp [h]
     refine ⟨hsoX, ?_, hM.pass, hM.passE, ?_, ⟨hM.env.1.step hL hso hS, hM.env.2.step hS⟩, hM.fit,
       ?_, ?_, ?_, ?_, fun b hb ↦ ?_,
-      LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_⟩
+      LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_, ?_⟩
     · -- the saved words
       exact saved_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.base.saved
     · -- the slots
@@ -346,6 +364,11 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     · obtain ⟨hdj, hm1, hm2, hm3⟩ := hM.objs
       exact ⟨LoopEntry.disjoint_append_iff.mpr ⟨hdj, hxbD, apN⟩, fun i hi ↦ hS.kept _ (hm1 i hi),
         fun i hi ↦ hS.kept _ (hm2 i hi), fun i hi ↦ hS.kept _ (hm3 i hi)⟩
+    · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+      obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hM.model
+      exact StreamsOff.agree hM.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+        (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+        fun x hx ↦ hS.safe x (hso.live_safe (hlive _ hob) hx)
   exact hcore xb hsoX hxb hxbD hxbA
 
 /-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
@@ -621,7 +644,7 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
     hso0.live_of_lv (List.mem_append_right _ (List.mem_append_left _ hr))
   refine ⟨hso0.write (W := AWrites c a nn) (fun x hx ↦ ?_) hso hk, ?_, hH.pass, hH.passE, ?_,
     ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_, hH.ownLive, hH.disj,
-    ?_⟩
+    ?_, ?_⟩
   · -- what the loops write: `A` is the function's, the word `128` the call's stack
     rcases hx with hin | ⟨i, hi, rfl⟩
     · exact .inr ⟨(a, 8 * nn), List.mem_append_right _ (List.mem_append_left _
@@ -694,6 +717,11 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
         (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hH.model
+    exact StreamsOff.agree hH.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+      (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+      fun x hx ↦ agLive _ (List.mem_append_right _ hob) x hx
 
 end
 

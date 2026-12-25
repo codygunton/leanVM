@@ -128,6 +128,8 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
+  /-- Output `j`'s streams' block is not the outputs' block (`MergeHead.strOff`). -/
+  strOff : StreamsOff c j d
 
 /-- A byte of the `Run`'s steps word is a byte of the `Run`. -/
 theorem stepsWord_in {x : BitVec 64} (hx : InRange (c.ra + 264#64) 8 x) :
@@ -228,7 +230,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     hso0.live_of_lv (List.mem_append_right _ (List.mem_append_left _ hr))
   refine ⟨hso0.write (W := W) (fun x hx ↦ (hW x hx).elim (hwS x) fun h ↦ .inl h) hso hk, ?_, hH.pass,
     hH.passE, ?_, ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_,
-    hH.ownLive, hH.disj, ?_⟩
+    hH.ownLive, hH.disj, ?_, ?_⟩
   · -- the saved words
     exact saved_of_frame (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide))))
       hH.saved
@@ -311,6 +313,11 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
         (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hH.model
+    exact StreamsOff.agree hH.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+      (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+      fun x hx ↦ agLive _ (List.mem_append_right _ hob) x hx
 
 /-- **`HeadB` across a step** (memory `d` to `d'`, runtime `σ` to `σ'`) that keeps the frame
 (`hfr`), with `Sofar` at `d'` for the new blocks `nb` too (`hsoX`), live, disjoint and new (their
@@ -374,7 +381,8 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     tauto
   refine ⟨Sofar.congr hsoX fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE,
     ?_,
-    ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_⟩
+    ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_,
+    ?_⟩
   · -- the saved words
     exact saved_of_frame (fun hw hon _ ↦ fw hw hon) hB.saved
   · -- the slots
@@ -434,6 +442,11 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       fun i hi ↦ hS.kept _ (hm3 i hi)⟩
     rw [← List.append_assoc]
     exact LoopEntry.disjoint_append_iff.mpr ⟨hdj, hnbD, apN⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, _, -, -, hg, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hB.model
+    exact StreamsOff.agree hB.strOff (fa (o := 24) (k := 8) (by omega))
+      (fa (o := 16) (k := 8) (by omega)) h24 (List.getElem?_eq_some_iff.mp hg).1
+      fun x hx ↦ hS.safe x (hso.live_safe (hlive _ hob) hx)
 
 /-- **The merge of `j` fails past `MAX_STEPS`**: with `HeadB` and the `Run`'s steps word `v`
 past `maxSteps` (`2 ^ 27`), the model's run steps `w`'s plus segment `j`'s are `v`, so
