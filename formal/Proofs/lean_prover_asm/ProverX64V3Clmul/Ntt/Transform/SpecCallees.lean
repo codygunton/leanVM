@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Driver.Spec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import ProverX64V3Clmul.Ntt.Transform.ValHoEntry
+public import ProverX64V3Clmul.Ntt.Transform.ValDpEntry
 public import ProverX64V3Clmul.Ntt.HandOver.Spec
 public import ProverX64V3Clmul.Ntt.Transpose.Spec
 public import ProverX64V3Clmul.Ntt.Replicate.Spec
@@ -114,9 +115,9 @@ The gathered passes' closure (`hpGa`) meets `GatheredRunSpec` with `Sg` bytes of
 (`hga`); `helf`, the offsets of its jump table in the linked executable, is an obligation of the linked-host checks
 (F2).
 
-Open premises, each with its owner: `hdpF` (the deep pass's segment when the plan
-fuses rows, lane B); `hT` (the trampoline's part of the linearizable route
-from the sink's realization, lane A). -/
+Open premises, each with its owner: `hTD` (the trampoline's part of the deep
+pass's linearizable route when the plan fuses rows, lane B); `hT` (the trampoline's part of the hand-over's linearizable
+route from the sink's realization, lane A). -/
 theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT kR kF kQ kA kG kD kH : Nat}
     (hpT : Placed TransposeLaneMajorClosure0Closure0.code kT)
     (hpR : Placed ProverX64V3Clmul.Runtime.Register.code kR) (hpF : Placed SourceReplicate.code kF)
@@ -146,8 +147,12 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     (hcxaD : CxaThreadAtexitSpec rt (Deep.deepSrg S0 Ss))
     (hresD : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
-    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets (TransformEntry Host.exe rt S Ss cell gatheredJt) →
-      c.plan.fusesRows = true → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
+    (hdlD : DrainSpecLinearizable rt (Deep.deepSd S0 Ss) cell off)
+    (hTD : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true → ∀ x : HoLinW, c.HoLinOk x →
+      c.HoRealIn x → ∀ ev tb g st w0 st', c.DpTab ev tb →
+        At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
+        DispKit.AtDrain dpK k (c.kctx w0) c.dpN (Deep.deepSd S0 Ss) st.data st' →
+        c.DpTramp ev tb (Deep.deepSd S0 Ss) x (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data)
     (hdl : DrainSpecLinearizable rt (Ss + 32) cell off) (hrf : DrainSpecRaceFree rt (Ss + 32) cell off)
     (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → ∀ x : HoLinW, c.HoLinOk x → c.HoRealIn x →
       ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
@@ -160,6 +165,9 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     ProverAsm.Contract.Commit.TransformSpecAt (TransformEntry Host.exe rt S Ss cell gatheredJt) rt S Ss cell
       tb off := by
   have hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss) := runLayersD_placed hpL hpL8 hpL4 hpL2 hpW hmcD
+  have hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets (TransformEntry Host.exe rt S Ss cell gatheredJt) →
+      c.plan.fusesRows = true → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158 :=
+    seg_dpF_of_entry hk hpD htlsD hplt hsetD hpR hdf hcxaD hpA hpG hpm hmcA hfree hresD hrl hw hSdp hSw hdlD hdd hTD
   exact transform_spec_ho hk htls hplt hSr hd
     (tlmSpec_placed hpT hpR hpA hpG hdf hmcT hmsT htlsT hplt hcxa hpm hmcA hfree hSA) hw hSd hSw
     hdg (fun _ htb ↦ Gathered.gathered_spec hpGa (htb ▸ hga) helf) hSg hpD htlsD hsetD hpR hdf hcxaD hpA hpG hpm hmcA

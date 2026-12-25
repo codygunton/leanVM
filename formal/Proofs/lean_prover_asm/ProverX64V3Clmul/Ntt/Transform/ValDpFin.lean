@@ -12,11 +12,11 @@ public import ProverX64V3Clmul.Ntt.Transform.ValHoSteps
 `transform`'s call (`Call.Of`):
 - `Call.DpOpen`: the entry's facts `TransformPre` does not state; producer lane A's `TransformEntryAt`;
 - `Call.DpRoute`: `drain`'s contract for a job that calls the sink, on one of two routes:
-  - `lin`: the sink's linearizable branch (`Call.HoLinOk`), `DrainSpecLinearizable03` (held draft 03) and
-    `StepsRealized` at `drain`'s entry. The last waits for the user's Decision 21: the deferred claims call
+  - `lin`: the sink's linearizable branch (`Call.HoLinOk`), `DrainSpecLinearizable` and
+    `StepsRealizedOk` at `drain`'s entry. The last waits for the user's Decision 21: the deferred claims call
     `__tls_get_addr`, `__cxa_thread_atexit_impl`, `posix_memalign` and `free`, which the trusted `SegStepIn` does not
-    step over. `Call.dp_stepsRealized` gives it from the sink's realization and `Call.DpTramp`;
-  - `rf`: the sink's race-free branch (`Call.HoRFOk`) and `RaceFreeLive01` (held drafts 01 and 02).
+    step over. `Call.dp_stepsRealized` gives it from `Call.DpTramp`;
+  - `rf`: the sink's race-free branch (`Call.HoRFOk`) and `DrainSpecRaceFree`.
   On both, the claims' footprints are off `twiddle`'s tables; producer `SinkFrames`.
 
 With one thread the kit does not call `drain`, but the statement covers every thread count, so the route is a premise.
@@ -52,6 +52,8 @@ def Call.dpPreDL (c : Call) (Sd : Nat) (x : HoLinW) (σ : RtState) (l : Nat → 
     DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
       (c.dpPre ev tb) c.j.Inv ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF c.H c.j.Fresh
       (fun _ ↦ False) σ l m ∧
+    StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF σ l c.H m ∧
     (∀ q, scratch m (Sd + drainFrame) q → dpK.Stk (c.kctx 0) q) ∧ reg m .rdi = c.pool ∧ 2 ≤ c.T
 
 /-- **`drain`'s precondition beyond `DrainPre` at the deep site on the race-free route** (as `Call.hoPreRF`). -/
@@ -121,7 +123,7 @@ theorem Call.dp_hinG {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true)
   have hH := c.dp_head h hS hfr hO hWF hcomp htab hok hA
   set σc := (c.hoRt st.data).1 with hσc
   set lines := (c.hoRt st.data).2 with hlines
-  obtain ⟨w0, hw0', hlt⟩ := hdn.choose_spec.1.2.2.1.2.2.1
+  obtain ⟨w0, hw0', hlt⟩ := hdn.choose_spec.1.2.2.1.1.2.2.1
   have hI : HeadInv dpK (c.kctx w0) σc lines st.data := h.headInv hS rfl dpK_vt hdn hit hro hw0' hlt
   have hkS : (c.kctx w0).S = c.S - fsz := rfl
   have hbf : ∀ q, c.hoBfD st.data q → ¬ dpK.Stk (c.kctx w0) q ∧ ¬ (c.kctx w0).X.Shared lines st.data.dmem q :=
@@ -160,32 +162,31 @@ theorem Call.dp_hinG {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true)
     have ht := kit_tramp_linOld (Bf := c.hoBfD st.data) (Free := c.cellsF) (w0 := w0) (σ := σc) (lines := lines)
       hjb hx.hu hx.hw hnLt (fun q hq ho hl ↦ by
         obtain ⟨b1, -, b2, b3⟩ := c.hoBf_drain h hO.fresh hdn hx.hWJ hx.hB hx.hP q hq ho hl
-        exact ⟨b1, b2, b3⟩) m
+        exact ⟨b1, b2, b3⟩) h.cellsGot m
       ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9,
         ⟨a1, a2, a3, a4, a5, a6, a7, fun q hq hb ↦ (hbf q hb).1 (hstk q hq)⟩, a8⟩
     refine ht.mono fun _ hpo ↦ hpo.imp_left fun ⟨e1, e2, e3, e4, σ', l', e5, e6, e7⟩ ↦
       ⟨e1, e2, e3, e4, σ', l', e5, e6, ?_⟩
     rw [c.dpValK_f hfr]
-    exact JobValLinOld.mono_stk e7 fun q hq ↦ .inl (hstk q hq)
+    exact JobValOld.mono_stk e7 fun q hq ↦ .inl (hstk q hq)
   · -- the trampoline's precondition's part that the publication keeps
     obtain ⟨p1, p2, p3, p4⟩ := hH.pub w0 d' hag hk
     exact ⟨p1.1.1, fun _ _ ↦ p2 _ (Nat.le_refl _), p3, p4⟩
   · -- no task: no claim
     rw [c.dpValK_f hfr]
-    refine ⟨⟨⟨[], [], st.data.dmem, by rw [hn0]; exact Nat.le_refl 0, List.Perm.refl _, hcomp.refl _, fun _ _ ↦ rfl⟩,
-      hJH.1, fun b hb' hnew ↦ ?_⟩, fun b hb' ↦ .inl hb'⟩
-    exact hnew.elim (fun h1 ↦ absurd hb' h1) .inr
+    exact ⟨⟨[], [], st.data.dmem, by rw [hn0]; exact Nat.le_refl 0, List.Perm.refl _, hcomp.refl _, fun _ _ ↦ rfl⟩,
+      hJH.1, fun b hb' ↦ .inl hb'⟩
 
 /-- **The deep pass's dispatch's head on the linearizable route** (`Call.dp_hinG`): `drain`'s contract from
 `Call.dp_drainLin`, its precondition at its entry from `drainInLin_of_head`. -/
 theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) (hcomp : c.j.Composes c.J c.H) {x : HoLinW} (hx : c.HoLinOk x)
     (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
-    (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hSR : ∀ ev tb g st w0 st', c.DpTab ev tb →
       At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
       AtDrain dpK k (c.kctx w0) c.dpN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
     (hw : FutexWakeSpec Sw) (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
     (g : Nat → BitVec 64) (st : MachineState)
@@ -196,14 +197,14 @@ theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = tru
   refine c.dp_hinG h hfr hO hWF hcomp hx.eff hjob hw hSd hSw (fun g st w0 _ hdn hbf ↦ ?_)
     (fun g st w0 st' hA hI hdn hA' ↦ ?_) g st hA
   · -- `drain`'s contract
-    rintro m ⟨hpre, ev, tb, htab, hok, ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hstk, hrdi, hT2⟩
+    rintro m ⟨hpre, ev, tb, htab, hok, ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hsr, hstk, hrdi, hT2⟩
     rw [c.dp_jobEq w0 ev tb] at hpre
-    refine (c.dp_drainLin h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hdn w0 m ⟨hpre, a1, a2, a3, a4, a5, a6,
-      a7, a8, a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
-        (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩).mono
+    refine (c.dp_drainLin h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
+      a6, a7, a8, a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
+        (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hsr⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
     rw [c.dpValK_f hfr]
-    exact JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h
+    exact JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ ⟨hT2, hrdi ▸ h⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
     obtain ⟨ev, tb, htab⟩ := h.dpTab
@@ -211,7 +212,7 @@ theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = tru
     have hH := c.dp_head h hS hfr hO hWF hcomp htab hok hA
     refine ⟨ev, tb, htab, hok, drainInLin_of_head hI hA' hSd' (fun d' hag hk ↦ ?_)
       (c.dp_jobBytes h hS hO.slotR hok hdn hI) (h.cell_off hS (K := dpK) rfl hdn w0) (fun _ h ↦ h.elim)
-      (hSR ev tb g st w0 st' htab hA hA') (c.dp_rtFresh h hdn),
+      (hSR ev tb g st w0 st' htab hA hA').realized (c.dp_rtFresh h hdn), hSR ev tb g st w0 st' htab hA hA',
       fun q hq ↦ scratchRet_stk hI.fr hA'.rsp hSd' (scratch_ret hq), hA'.rdi, hA'.T2⟩
     obtain ⟨p1, p2, p3, p4⟩ := hH.pub w0 d' hag hk
     exact ⟨p1, p1.1.1, fun cl hcl _ ↦ p2 cl hcl.2.1, p3, p4⟩
@@ -222,7 +223,7 @@ theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) (hcomp : c.j.Composes c.J c.H) {x : HoRFW} (hx : c.HoRFOk x)
     (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
     (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p)
-    (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : RaceFreeLive01 c.rt Sd c.cell c.sc.off)
+    (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hw : FutexWakeSpec Sw) (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st) :
@@ -239,7 +240,7 @@ theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true
         (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, a8⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
     rw [c.dpValK_f hfr]
-    exact JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h
+    exact JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ ⟨hT2, hrdi ▸ h⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
     obtain ⟨ev, tb, htab⟩ := h.dpTab
@@ -321,24 +322,25 @@ theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.
 `Sd` bytes of stack for the claims, `transform`'s code placed at `k`. -/
 inductive Call.DpRoute (c : Call) (k Sd : Nat) : Prop where
   | lin (x : HoLinW) (hx : c.HoLinOk x) (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
-      (hd : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+      (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
       (hSR : ∀ ev tb g st w0 st', c.DpTab ev tb →
         At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
         AtDrain dpK k (c.kctx w0) c.dpN Sd st.data st' →
-        StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
+        StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
           c.j.Inv ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H
           st'.data)
   | rf (x : HoRFW) (hx : c.HoRFOk x) (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
-      (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p) (hd : RaceFreeLive01 c.rt Sd c.cell c.sc.off)
+      (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
 
-/-- **`StepsRealized` for the deep job** (`Call.DpRoute.lin`'s `hSR`) from the sink's realization (`Call.HoReal`,
-`SinkAdmissible`'s linearizable branch) and the trampoline's part (`Call.DpTramp`). -/
-theorem Call.dp_stepsRealized (hfr : c.plan.fusesRows = true) {ev tb : BitVec 64} {Sd : Nat} {x : HoLinW}
-    (hR : c.HoReal x) {σc : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData}
+/-- **The deep job's code realizes its steps** (`Call.DpRoute.lin`'s `hSR`) from the trampoline's part
+(`Call.DpTramp`, which holds the route's realization of the sink's steps). -/
+theorem Call.dp_stepsRealized {ev tb : BitVec 64} {Sd : Nat} {x : HoLinW}
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData}
     (hT : c.DpTramp ev tb Sd x σc lines m) :
-    StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+    StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
       ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF σc lines c.H m :=
-  stepsRealized_of_sink (c.dp_nEq hfr).symm hR hT
+  let ⟨_, _, ho, hok⟩ := hT
+  ⟨_, _, _, _, _, _, ho.codeSteps, fun M s hr ↦ hok M s hr.1 hr.2⟩
 
 /-- **The deep pass's segment, fusing rows** (`c1022` to `c1158`). CONDITIONAL on `Call.DpOpen` and `Call.DpRoute`
 (see the module's docstring); the other premises are the deep job's callees, its allocator and the stack budgets, as

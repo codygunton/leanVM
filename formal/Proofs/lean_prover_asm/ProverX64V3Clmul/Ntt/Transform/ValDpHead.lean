@@ -188,7 +188,7 @@ theorem Call.dp_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.fusesRows 
   have agD : AgreeJH c.J c.H st.data.dmem d' := fun p hp ↦ (hag' p (.inl (hbf p hp))).symm
   have hHd : c.H st.data.dmem = c.H d' := h.heapReads _ _ agD
   have hInv' : c.j.Inv d' := hcomp.inv _ _ agD hInv
-  obtain ⟨w1, hw1, hlt⟩ := hdn.choose_spec.1.2.2.1.2.2.1
+  obtain ⟨w1, hw1, hlt⟩ := hdn.choose_spec.1.2.2.1.1.2.2.1
   have hI1 : HeadInv dpK (c.kctx w1) σc lines st.data := h.headInv hS rfl dpK_vt hdn hit hro hw1 hlt
   have hgd : c.dpGuard ev tb d' := by
     refine Call.dpGuard_agree hg0 hInv' (fun p hp ↦ hag' p ?_) fun p ⟨b, hb, hin⟩ ↦

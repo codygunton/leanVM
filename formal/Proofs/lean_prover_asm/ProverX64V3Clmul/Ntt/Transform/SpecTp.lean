@@ -29,8 +29,8 @@ Premises of `transform_spec_tp` for the deep pass with no sink (each with its pr
   `transform_spec`'s own `htls`, `hplt`; the allocator's stack bound `hres` from `Deep.deep_budget`'s instance.
 - `hdd`: the pool's race-free contract at the deep job's stack `Deep.deepSd S0 Ss`, as `hd` and `hdg`.
 - `hSdp`: that stack within `transform`'s below its frame, as `hSd` and `hSg`.
-- `hdpF`: the deep pass's segment when the plan fuses rows. Producer: `Call.seg_dpF` (`ValDpFin`), CONDITIONAL on the
-  entry's facts (`Call.DpOpen`) and on `drain`'s contract for a job that calls the sink.
+- `hdpF`: the deep pass's segment when the plan fuses rows. Producer: `seg_dpF_of_entry` (`ValDpEntry`),
+  CONDITIONAL on the trampoline's part of `drain`'s linearizable route (`Call.DpTramp`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

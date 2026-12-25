@@ -132,11 +132,11 @@ theorem Call.dpBfD_f (hfr : c.plan.fusesRows = true) (d : MachineData) : c.dpBfD
   funext q
   simp only [Call.dpBfD, hfr, ↓reduceIte]
 
-/-- Fusing rows, the deep dispatch's site facts are the linearizable route's (`JobValLinOld`). -/
+/-- Fusing rows, the deep dispatch's site facts are `JobValOld`. -/
 theorem Call.dpValK_f (hfr : c.plan.fusesRows = true) :
-    c.dpValK = JobValLinOld c.T c.dpN c.hoEff c.j.Same
-      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
-      c.sc.off c.H := by
+    c.dpValK = JobValOld c.T c.dpN c.hoEff c.j.Same
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF
+      c.sc.tbs c.sc.off c.H := by
   funext σ l σ' l' m m'
   unfold Call.dpValK
   rw [ite_eq_left hfr]

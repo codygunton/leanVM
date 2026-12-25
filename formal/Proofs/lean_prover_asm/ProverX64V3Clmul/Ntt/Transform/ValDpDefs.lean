@@ -28,7 +28,7 @@ fixes what the segment's parts share (`ValDpSeg`'s `Call.seg_dp` and its slices)
   (`Call.hoBfD`: the sink's bytes, the heap, the workers' `SCRATCH` cells, `Fresh` off the runtime's and the
   dispatch's), with no sink the window's words and the workers' `SCRATCH` cells (lane A's Q1: inside `Call.Wr` or
   the cells, for `Call.DoneAt.kit`).
-- `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the hand-over's facts (`JobValLinOld`
+- `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the hand-over's facts (`JobValOld`
   of `Call.hoEff`, from either of `drain`'s routes, its own bytes in the kit's call's stack or the pool's
   counter, `Same` the sink's); with no sink the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`,
   the empty heap, `Same` up to worker `0`'s cell `CellSame`, the claims `Call.dpEffS`: `ValDpRace`, which is
@@ -113,16 +113,17 @@ defers, so its claims write none of the window), with no sink the window's words
 noncomputable def Call.dpBfD (d : MachineData) (q : BitVec 64) : Prop :=
   if c.plan.fusesRows then c.hoBfD d q else c.dpWin q ∨ c.dpFree q
 
-/-- **What the deep dispatch did** (the site's `Val`): with a sink the hand-over's facts (`JobValLinOld` of the
+/-- **What the deep dispatch did** (the site's `Val`): with a sink the hand-over's facts (`JobValOld` of the
 effects `Call.hoEff` on the finished rows, which the deferred claims' are: `Call.dpEff_hoEff`), the call's own bytes in
-the kit's call's stack or the pool's counter; with no sink `JobVal` of the claims `Call.dpEffS` on the window's words
-and the cells, the empty heap, `Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
+the kit's call's stack or, with two threads or more, the pool's counter; with no sink `JobVal` of the claims
+`Call.dpEffS` on the window's words and the cells, the empty heap, `Same` up to worker `0`'s cell, the claims keeping
+the live blocks. -/
 def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   if c.plan.fusesRows then
-    JobValLinOld c.T c.dpN c.hoEff c.j.Same
-      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
-      c.sc.off c.H σ l σ' l' m m'
+    JobValOld c.T c.dpN c.hoEff c.j.Same
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF
+      c.sc.tbs c.sc.off c.H σ l σ' l' m m'
   else
     JobVal c.T c.dpN c.dpEffS (CellSame (c.sc.tbs 0) c.sc.off) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree
       c.sc.tbs c.sc.off (fun _ ↦ []) True σ l σ' l' m m'

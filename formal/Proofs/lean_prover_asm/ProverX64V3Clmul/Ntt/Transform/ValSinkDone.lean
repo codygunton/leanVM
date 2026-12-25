@@ -48,9 +48,9 @@ def Call.PubMem (c : Call) (K : DispSite) (w0 : Nat) (d m : MachineData) : Prop 
 finished rows (`Call.hoEff`) in some order up to the sink's `Same`, off the call's own bytes. -/
 def Call.SinkRun (c : Call) (K : DispSite) (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState)
     (l' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  JobValLinOld c.T (c.a.windowRows / 2 ^ c.kL) c.hoEff c.j.Same
-    (fun _ q ↦ K.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs c.sc.off
-    c.H σ l σ' l' m m'
+  JobValOld c.T (c.a.windowRows / 2 ^ c.kL) c.hoEff c.j.Same
+    (fun _ q ↦ K.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF c.sc.tbs
+    c.sc.off c.H σ l σ' l' m m'
 
 /-- **A byte off `transform`'s stack, `IN_TASK` and the pool's memory is none the publication or the join
 touch** (`PubSet`). -/
@@ -102,7 +102,8 @@ theorem Call.sk_mJH {K : DispSite} (h : Pre c) {w0 : Nat} {σc : RtState} {lines
     {d0 m : MachineData} {e0 : DataMem} (hH : c.SinkHd d0)
     (hD : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] lines c.m0 d0)
     (hSO : SameOutside e0 d0.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
-      ¬ NewLive c.σ σc c.T c.sc.lines lines p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
+      ¬ (NewLive c.σ σc c.T c.sc.lines lines p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d0.dmem p)) ∨
+        c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
     (hJH : JobHeap σc c.T c.sc.tbs c.sc.off lines c.H d0.dmem)
     (hI : HeadInv K (c.kctx w0) σc lines d0) (hStk : c.KitStk K (c.kctx w0) d0)
     (hs1 : SameOutside d0.dmem m.dmem (PubSet K (c.kctx w0) d0)) :
@@ -122,7 +123,7 @@ theorem Call.sk_mJH {K : DispSite} (h : Pre c) {w0 : Nat} {σc : RtState} {lines
     rcases h1 with ⟨h2, h3⟩ | h2 | h2
     · rcases c.heapHead_offZ h hJH hq n1 n3 with h4 | h4
       · exact h4 h2
-      · exact h3 h4
+      · exact h3 ⟨h4, hq⟩
     · obtain ⟨b, hb, hin⟩ := hq
       rcases h2 with h2 | h2 | h2
       · exact hH.heapArg q ⟨b, hb, hin⟩ (.inr (.inr (.inr (.inr h2))))
@@ -157,7 +158,7 @@ theorem Call.sk_dispatchRt {K : DispSite} (h : Pre c) (hF : c.FreshOff) {w0 k : 
     · exact (hSA.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
     · rcases hr with hpm | h1 | h1 | h1 | h1
-      · exact hF q (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
+      · exact hF q ((hPR0.1.2.1 hpm.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
       · exact hsh (.inr (.inl (.inl h1)))
       · exact hsh (.inr (.inl (.inr (.inl h1))))
       · exact hsh (.inr (.inr (.inr h1)))
@@ -190,7 +191,7 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
   have hD2 := c.sk_dispatchRt h hF hH hd hI hStk hA
   obtain ⟨m, m', hv, -, hE⟩ := hA.eff
   have hPM : c.PubMem K w0 d0 m := ⟨hE.s1, hE.f1, hE.k1⟩
-  obtain ⟨⟨⟨cs, π, dd, ht, hp, hdd, hso⟩, hjh', hnl⟩, hOld⟩ := hpath m m' hv hPM
+  obtain ⟨⟨cs, π, dd, ht, hp, hdd, hso⟩, hjh', hOld⟩ := hpath m m' hv hPM
   obtain ⟨hready, hfit⟩ := hready m hPM
   obtain ⟨e, G, hSe, hGm, hGJ, hSOe, hBlk⟩ := c.ho_model hx hseq hst hSame0.1
     (c.sk_mJH h hH hD0 hSO0 hJH.1 hI hStk hE.s1) hready hfit hdvd hrows hpos ht hp hdd
@@ -204,7 +205,7 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
   have rtPool : ∀ q, PoolMem c.pool c.wp c.T d0.dmem q → ¬ RtMem σc c.T lines m.dmem q := fun q hq ↦ by
     have hq0 := hD0.2.2.2.1 q hq
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
-    exact c.notRtMem_of hd hE.k1 hown (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
+    exact c.notRtMem_of hd hE.k1 hown ((hPR0.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
       fun h1 ↦ hsc (h1.elim fun r hr ↦ ⟨r, List.mem_append_left _ hr.1, hr.2⟩)
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
   have rtIt : ¬ RtMem σc c.T lines m.dmem c.itA := by
@@ -213,8 +214,8 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
     have hm := hIDP.2.2.2.2.1 0 (by decide)
     rw [show c.sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _] at hm
     exact c.notRtMem_of hd hE.k1 hown hm hscr
-  have cntPool : ∀ q, InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q → PoolMem c.pool c.wp c.T d0.dmem q :=
-    fun q h1 ↦ .inl (cnt_pool h1)
+  have cntPool : ∀ q, 2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q →
+      PoolMem c.pool c.wp c.T d0.dmem q := fun q h1 ↦ ⟨h1.1, .inl (cnt_pool h1.2)⟩
   -- the heap's blocks at the call are the head's
   have eH : c.H d0.dmem = c.H m.dmem := c.sk_heapHead h hH hD0 hI hStk hE.s1
   -- the heap's blocks after the call: none of the call's own bytes, the cells, IN_TASK, the pool's memory
@@ -299,7 +300,8 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
     exact runClaims_get_off hx.hw (fun cl hw ↦ hJ (hx.hWJ cl q hw)) hB π m.dmem
   -- the head holds `e0`'s bytes off what the dispatches may write
   have d0e0 : ∀ q, ¬ c.Wr q → q ≠ c.itA → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
-      NewLive c.σ σc c.T c.sc.lines lines q) → d0.dmem.get? q = e0.get? q := fun q hw hit hq ↦
+      (NewLive c.σ σc c.T c.sc.lines lines q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d0.dmem q)) →
+        d0.dmem.get? q = e0.get? q := fun q hw hit hq ↦
     hSO0 q fun h1 ↦ h1.elim (fun ⟨h2, h3⟩ ↦ hq.elim (· h2) h3) fun h2 ↦ h2.elim hw hit
   have eqS : c.H m'.dmem = c.H st.data.dmem := h.heapReads _ _ fun p hp ↦ by
       rcases hp with hJ | ⟨b, hb, hin⟩
@@ -325,10 +327,10 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
         have hsafe := h.safe_stack hK0
         have hmq : m.dmem.get? q = d0.dmem.get? q := hE.f1 q hdw hfr
         have hm'm : m'.dmem.get? q = m.dmem.get? q := hE.s2 q fun h1 ↦ by
-          rcases h1 with h1 | h1 | ⟨-, h1⟩ | h1 | h1
+          rcases h1 with h1 | h1 | ⟨h2, h1⟩ | h1 | h1
           · exact hdw (.inr (.inl h1))
           · exact hdw (.inr (.inr (.inr (.inr h1))))
-          · exact hpm (.inl h1)
+          · exact hpm ⟨h2, .inl h1⟩
           · rcases h1 with hJ | hHp | ⟨i, hi, h2⟩ | ⟨-, -, -, h2, -⟩
             · exact hsJ q hK0 hJ
             · exact (hH.heapOff q hHp).1 hK0
@@ -356,18 +358,10 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
           rw [md0 q hit hs hpm]
           refine d0e0 q hw hit ?_
           by_cases hDM : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q
-          · rcases hdm with h1 | ⟨b, hb, hold, hnl', hin⟩
+          · -- a byte of the final heap is in the heap of the claims' memory: excluded here
+            rcases hdm with h1 | ⟨-, b, hb, hin⟩
             · exact absurd hDM h1
-            · by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)
-              · exact .inr ⟨b, hbc.1, hold, hbc.2, hin⟩
-              · exfalso
-                have hnew : b ∉ σc.live ∨ ∃ i < c.T, b = lineBlock (lines i) := by
-                  by_cases h1 : b ∈ σc.live
-                  · exact .inr (Classical.byContradiction fun hn ↦ hbc ⟨h1, fun i hi he ↦ hn ⟨i, hi, he⟩⟩)
-                  · exact .inl h1
-                rcases hnl b hb hnew with h2 | ⟨i, hi, he⟩
-                · exact hJHd (.inr ⟨b, by rw [← eHd]; exact h2, hin⟩)
-                · exact hnl' i hi he
+            · exact absurd (.inr ⟨b, by rw [← eHd, eqS]; exact hb, hin⟩) hJHd
           · exact .inl hDM
     · -- the heap's blocks at the end: off the pool's memory
       intro b hb q hin hpm

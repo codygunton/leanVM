@@ -251,38 +251,39 @@ theorem Call.dp_readySteps (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.D
     ⟨hR cl cl' hc hc' hap f hf s hq hrg.1, ?_⟩⟩
   exact hQI _ (hQs cl' hc' f hf s hq)
 
-/-- **`drain`'s contract for the deep job on the linearizable route** (`kit_drain_lin03`), CONDITIONAL on the OPEN
-premise `DrainSpecLinearizable03` (held draft 03). -/
+/-- **`drain`'s contract for the deep job on the linearizable route** (`kit_drain_lin_ok`), for a trampoline
+whose code keeps the machine's heap `HeapOk` (`StepsRealizedOk`). -/
 theorem Call.dp_drainLin (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p)
     {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {Sd : Nat} (hjob : c.DpJob ev tb Sd)
-    (hd : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off) {x : HoLinW} (hx : c.HoLinOk x)
+    (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off) {x : HoLinW} (hx : c.HoLinOk x)
     (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p) {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd0 : c.DoneAt bs σc lines d) (w0 : Nat) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.T (c.dpArgs ev tb).job c.cell 0 w0 m ∧
         DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
           (c.dpPre ev tb) c.j.Inv ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF c.H c.j.Fresh
-          (c.hoBf σc lines d) σc lines m)
+          (c.hoBf σc lines d) σc lines m ∧
+        StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
+          c.j.Inv ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF σc lines c.H m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValLinOld c.T (c.dpArgs ev tb).job.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H)
+        (JobValOld c.T (c.dpArgs ev tb).job.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H)
         m m') :=
-  kit_drain_lin03 hd hx.hu hjob
+  kit_drain_lin_ok hd hx.hu hjob
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left (c.dp_bytesJ hfr ev tb))) hx.hcf hx.hif
     (c.dp_readySteps h hfr hO hWF htab hok hx hWt) hx.his
     (fun cl d d' hs ⟨hr, hg⟩ ↦ ⟨hx.hrsm cl d d' hs hr, c.dpGuard_same h hO hWF htab hok hx.eff hx.his hs hg⟩)
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hg⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso,
       c.dpGuard_free h hO hWF htab hok hx.hff hg hk hso⟩, hx.hff.eff⟩
     hx.hL hx.hO ⟨hx.hlin.1, fun cl n cs ht ι hι d hp ↦ hx.hlin.2 cl n cs ht ι hι d hp.1⟩
-    (c.hoBf_drain h hO.fresh hd0 hx.hWJ hx.hB hx.hP)
+    (c.hoBf_drain h hO.fresh hd0 hx.hWJ hx.hB hx.hP) h.cellsGot
 
-/-- **`drain`'s contract for the deep job on the race-free route** (`kit_drain_rf`), CONDITIONAL on the OPEN premise
-`RaceFreeLive01` (held drafts 01 and 02). -/
+/-- **`drain`'s contract for the deep job on the race-free route** (`kit_drain_rf`). -/
 theorem Call.dp_drainRF (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p)
     {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {Sd : Nat} (hjob : c.DpJob ev tb Sd)
-    (hd : RaceFreeLive01 c.rt Sd c.cell c.sc.off) {x : HoRFW} (hx : c.HoRFOk x)
+    (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off) {x : HoRFW} (hx : c.HoRFOk x)
     (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
     (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p) {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd0 : c.DoneAt bs σc lines d) (w0 : Nat) :
@@ -292,7 +293,7 @@ theorem Call.dp_drainRF (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOp
           (c.dpReadyS ev tb) c.H c.j.Fresh (c.hoBf σc lines d) σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValLinOld c.T (c.dpArgs ev tb).job.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H)
+        (JobValOld c.T (c.dpArgs ev tb).job.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H)
         m m') :=
   kit_drain_rf hd hx.hu hjob
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left (c.dp_bytesJ hfr ev tb)))
@@ -303,6 +304,7 @@ theorem Call.dp_drainRF (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOp
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hg⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso,
       c.dpGuard_free h hO hWF htab hok hx.hff hg hk hso⟩, hx.hff.eff⟩
     hx.hrace hx.hat hx.hcom (c.hoBf_drain h hO.fresh hd0 hx.hWJ (fun d p h ↦ (hx.hBe d p h).elim) hx.hP)
+    h.cellsGot
 
 end
 

@@ -11,7 +11,7 @@ that call's contract for claims that allocate no block, and drops `HeapOld`. The
 may allocate, and the segment's end needs `HeapOld`.
 
 - `kit_tramp_linOld`: the trampoline's contract in the kit's form for claims that write their footprints and the blocks
-  of their results, with `JobValLinOld`;
+  of their results, with `JobValOld`;
 - `trampInH_of_head`: the trampoline's precondition at its entry, from the head's facts (the counterpart of
   `drainInLin_of_head`).
 -/
@@ -33,29 +33,30 @@ variable [Host] {rt : Runtime} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVe
 /-- **The trampoline's contract for a linearizable job's site, with blocks allocated**: from the job's
 (`JobSpecInLive` at `LiveInHeap`), with `Si` bytes of stack, called on the claim of the `n > 0` tasks, for claims that
 write, outside the output's bytes `Bf` and the memory the runtime could change, nothing (no footprint `W`, no block `B`
-of the result, no pointer word the renaming changes): `DispPost` with `JobValLinOld`. -/
+of the result, no pointer word the renaming changes): `DispPost` with `JobValOld`. -/
 theorem kit_tramp_linOld {Si : Nat}
     (hjob : JobSpecInLive rt Si T tbs off job cell Inv J Ready eff Same H Fresh (LiveInHeap T H))
     (hu : UpToBlocks eff Same B P) (hw : ∀ c d, SameOutside d (eff c d) (fun p ↦ W c p ∨ B (eff c d) p))
     (hnlt : job.tasks < 2 ^ 64)
     (hBf : ∀ q, ¬ Bf q → ¬ σ.own q → (∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
-      (∀ c, ¬ W c q) ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
+      (∀ c, ¬ W c q) ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop job.entry
       (fun m ↦ reg m .rdi = job.data ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 job.tasks ∧
         0 < job.tasks ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
         WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ TrampInLin rt Si T tbs off job cell Inv J Ready H Fresh Bf σ lines m)
       (DispPost Si (fun _ ↦ False) Bf rt σ T tbs off lines
-        (JobValLinOld T job.tasks eff Same (fun m q ↦ scratch m Si q) Free tbs off H)) := by
+        (JobValOld T job.tasks eff Same (fun m q ↦ scratch m Si q) Free tbs off H)) := by
   rintro m ⟨hdi, hsi, hdx, hn, hsk, hal, hdf, hcw, hw0, ⟨hinv, hrdy, hsJ, hhp, hrt, htls, hoff, -⟩, hfr⟩
   have hc : ClaimOf T job.tasks ⟨0, job.tasks, w0⟩ := ⟨hn, Nat.le_refl _, hw0⟩
   have hcp : ClaimPre Si job cell Inv J Ready ⟨0, job.tasks, w0⟩ m :=
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt], hsk, hal, hsJ, hcw, hinv,
       hrdy w0 hcw, hdf⟩
-  refine (hjob _ hc σ lines m ⟨⟨hcp, hhp, hrt, htls, hoff⟩, hfr⟩).mono fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, hold, hnl, -⟩
+  refine (hjob hcg _ hc σ lines m ⟨⟨hcp, hhp, hrt, htls, hoff⟩, hfr⟩).mono fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, hold, -⟩
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
-    ⟨⟨[⟨0, job.tasks, w0⟩], [⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩,
-      List.Perm.refl _, hs, fun q hq ↦ hso q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inr h))⟩, hjh, hnl⟩, hold⟩
+    ⟨[⟨0, job.tasks, w0⟩], [⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩,
+      List.Perm.refl _, hs, fun q hq ↦ hso q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inr h))⟩, hjh, hold⟩
   obtain ⟨hW, hB, hP⟩ := hBf q (fun h ↦ hq (.inr (.inr (.inl h)))) (fun h ↦ hq (.inr (.inr (.inr (.inl h)))))
     fun i hi h ↦ hq (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h⟩)))))
   rw [hso q ?_, hu.agree _ _ hs q (hB _) (hB _) hP]

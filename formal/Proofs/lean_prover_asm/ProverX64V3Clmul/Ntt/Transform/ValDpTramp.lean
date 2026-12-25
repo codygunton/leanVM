@@ -57,13 +57,13 @@ def Call.DpTrampOwn (ev tb : BitVec 64) (Sd : Nat) (x : HoLinW) (σc : RtState)
       ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF σc lines c.H m c.Ss c.a.sink c.j c.J c.a.firstRow
       c.kL (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) c.preS w (own w)
 
-/-- **The deep pass's trampoline's sink part** (as `Call.HoTrampSink`), for the own code `own w` of each realization
-`w`. -/
+/-- **The deep pass's trampoline's sink part** (as `Call.HoTrampSink`): the route's own realization `w` of the sink's
+claims' steps, with `TrampSinkPart` for the own code `own w`. -/
 def Call.DpTrampSink (ev tb : BitVec 64) (Sd : Nat) (x : HoLinW) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (m : MachineData) (own : SinkW x.Loc → Own x.Loc) : Prop :=
-  ∀ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T (c.dpArgs ev tb).job.tasks
+  ∃ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T (c.dpArgs ev tb).job.tasks
       c.a.firstRow c.kL (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS
-      c.j.Same w.Rep w.Bl w.Rd w.Wr w.segs w.At →
+      c.j.Same w.Rep w.Bl w.Rd w.Wr w.segs w.At ∧
     TrampSinkPart c.rt Sd c.T (c.dpArgs ev tb).job x.L x.O x.steps ((c.dpArgs ev tb).bytes c.J) c.cellsF σc lines
       c.H m c.J w (own w)
 
@@ -76,12 +76,21 @@ def Call.DpTramp (ev tb : BitVec 64) (Sd : Nat) (x : HoLinW) (σc : RtState)
 
 variable {c}
 
-/-- **`Call.DpTramp` from its two parts**, for one own code `own w` of each realization `w`. -/
+/-- **The deep pass's claims' stacks are inside `drain`'s scratch stack** (`ClaimsPlaced` at its job, gap F3, as
+`Call.HoClaimsPlaced`: what `CodeSteps.start` lacks, no fact that a caller can prove). -/
+def Call.DpClaimsPlaced (c : Call) (ev tb : BitVec 64) (Sd : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) : Prop :=
+  ClaimsPlaced Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell ((c.dpArgs ev tb).bytes c.J) σc lines c.H m
+
+/-- **`Call.DpTramp` from its two parts**, for the own code `own w` of the route's realization `w`. CONDITIONAL on
+`Call.DpClaimsPlaced`. -/
 theorem Call.DpTramp.of_parts {ev tb : BitVec 64} {Sd : Nat} {x : HoLinW} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {m : MachineData} {own : SinkW x.Loc → Own x.Loc}
-    (ho : c.DpTrampOwn ev tb Sd x σc lines m own) (hs : c.DpTrampSink ev tb Sd x σc lines m own) :
+    (ho : c.DpTrampOwn ev tb Sd x σc lines m own) (hs : c.DpTrampSink ev tb Sd x σc lines m own)
+    (hpl : c.DpClaimsPlaced ev tb Sd σc lines m) :
     c.DpTramp ev tb Sd x σc lines m :=
-  fun w sk ↦ ⟨own w, TrampSteps.of_parts sk (ho w sk) (hs w sk)⟩
+  let ⟨w, sk, hw⟩ := hs
+  ⟨w, own w, TrampSteps.of_parts sk (ho w sk) hw hpl, (ho w sk).heapOk⟩
 
 end
 
