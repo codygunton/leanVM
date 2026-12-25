@@ -21,7 +21,7 @@ What the end statements take of the process's memory at a call of an entry, in t
   runtime's, in no live heap block, and apart from its GOT slots. A loaded-image fact, as `ImageData` is.
 - `StaticsOk`: the state of the program's statics and the dispatcher's thread-locals. Each static is as the
   image holds it (`proverData`'s initial items, `Fresh`) or as an earlier call left it: `TOPOLOGY`
-  (`TopologyAt`), `POOL` (`PoolUninit` or `PoolReady`), `g_pow`'s `TABLES` (`GPowTablesAt`), `bounded_dlog`'s
+  (`TopologyAt`), `POOL` (`PoolUninit` or `PoolReadyCore`), `g_pow`'s `TABLES` (`GPowTablesAt`), `bounded_dlog`'s
   `TABLE` (`DlogBuilt`: the baby table `GPow::dense(2^17 - 1)` and the giant step `g^(-2^17)`),
   `GLOBAL_PANIC_COUNT` (`NoPanic`), and `IN_TASK` clear. The end statements take it at the call and give it
   at the return (`ProveCorrectOn`), so the state an earlier call leaves is one the next call accepts.
@@ -192,7 +192,7 @@ call left it:
 
 - `TOPOLOGY` fresh, or detected with `T` workers (`TopologyAt`);
 - `POOL` fresh (`PoolUninit`), with the dispatcher's `WORKER_ID` `0` and its `SCRATCH` holding a line or
-  none (`TlsScratch` for the one thread); or the pool between two dispatches (`PoolReady`, which carries the
+  none (`TlsScratch` for the one thread); or the pool between two dispatches (`PoolReadyCore`, which carries the
   scratches and `WORKER_ID`) with the image off the pool's memory (`RodataSafe`);
 - `g_pow`'s `TABLES` not built or built (`GPowTablesAt`, which states both);
 - `bounded_dlog`'s `TABLE` fresh or built (`DlogBuilt`);
@@ -210,7 +210,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧
         ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
           ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∨
-      ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReady σ T pool wp cell sc d ∧
+      ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions ∧
         ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧
     Build.X64.GPowTablesAt σ d ∧ (∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧

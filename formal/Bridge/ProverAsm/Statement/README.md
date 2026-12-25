@@ -29,7 +29,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 
 - `ImageData`: the read-only tables (`proverRodata`) and the relocated tables (`proverRelro`) hold the loaded binary's bytes and words at the entry.
 - `ImageApart`: the image's regions (and the statics', `proverData`) are mapped, not wrapping, apart from the GOT slots, the stack, the output's struct and buffer and the input's areas, none of the runtime's and in no live heap block.
-- `StaticsOk`: each static fresh (`Fresh`: `proverData`'s initial items) or as an earlier call left it (`TopologyAt`, `PoolUninit`/`PoolReady`, `GPowTablesAt`, `DlogBuilt`, `NoPanic`, `IN_TASK` clear), the memory the statics hold apart from the call's objects (`CallObjects`). The end statements take it at the call and give it at a return.
+- `StaticsOk`: each static fresh (`Fresh`: `proverData`'s initial items) or as an earlier call left it (`TopologyAt`, `PoolUninit`/`PoolReadyCore`, `GPowTablesAt`, `DlogBuilt`, `NoPanic`, `IN_TASK` clear), the memory the statics hold apart from the call's objects (`CallObjects`). The end statements take it at the call and give it at a return.
 - `DlogBuilt`, `GPowAt`, `IndexAt`, `SlotAt`, `GPowHdr`, `IndexHdr`: `bounded_dlog`'s `TABLE` once built, the baby table `GPow::dense(2^17 - 1)` (`dlogBaby`) and the giant step `Exec.giant`, in the pinned build's layout.
 - `Index`, `GPow` and their operations (`Hints.lean`): the model of `cpu::hints`' power table, the Rust step by step.
 
