@@ -83,9 +83,16 @@ def cCas : SBool := .cmp .eq .W64 (.reg .rax) (.load 0 256 8)
 def cExitJ (cR : Reg64) : SBool := .cmp .eq .W64 (.load 0 384 8)
   (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.bin .or .W64 (.reg .rax) (.reg cR)) (.lit 63)))
 
+/-- `exited` is the joined count, for a join that forms `entry | CLOSED` in another register and
+keeps `CLOSED` in `cR`, whose low byte it then sets to `63` (`bzhi` reads only the index's low
+byte, so this is `cExitJ`'s test). -/
+def cExitR (cR : Reg64) : SBool := .cmp .eq .W64 (.load 0 384 8)
+  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.reg cR) (.lit 63)))
+
 /-- The `CLOSED` loop's other ways: a failed `cmpxchg`, `exited` short of the joined count
-(`CLOSED` in `cR`). -/
-def closeBad (cR : Reg64) : List (SBool × Bool) := [(cCas, false), (cExitJ cR, false)]
+(`CLOSED` in `cR`, either form). -/
+def closeBad (cR : Reg64) : List (SBool × Bool) :=
+  [(cCas, false), (cExitJ cR, false), (cExitR cR, false)]
 
 /-- The panic lock taken (region `2` the `Pool`). -/
 def cPl : SBool := .cmp .eq .W32 (.lit 0) (.load 2 544 4)

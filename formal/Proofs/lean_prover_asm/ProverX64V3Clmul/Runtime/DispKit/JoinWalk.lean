@@ -179,6 +179,15 @@ theorem cExitJ_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax
       (BitVec.ofNat 64 63))) = true
   rw [h1, h2, h3]; decide
 
+omit [Host] in
+/-- `exited` is the joined count `0` when RAX and `exited` are `0`, `cR` `CLOSED` (`cExitR`'s form). -/
+theorem cExitR_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+    (h2 : env.regs cR = BitVec.ofNat 64 9223372036854775808)
+    (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : (cExitR cR).eval env = true := by
+  show CmpOp.apply .eq .W64 (env.load 0 384 8) (BinOp.apply .bzhi .W64 (env.regs .rax)
+    (BinOp.apply .merge .W8 (env.regs cR) (BitVec.ofNat 64 63))) = true
+  rw [h1, h2, h3]; decide
+
 /-- **`entry`'s read and the `CLOSED` loop**: from `drain`'s return with the `Pool` at `p` as `JoinAt`
 gives it (with `cSet`, `CLOSED` in the kept `cR`), to the locks' release (`un`): `entry` written in
 the `Pool` only, RSP, `pR` and `kr` kept. -/
@@ -245,9 +254,10 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
   have hbadC : ∀ cc ∈ closeBad cR, cc.1.eval env4 = !cc.2 := by
     intro cc hcc
     simp only [closeBad, List.mem_cons, List.not_mem_nil, or_false] at hcc
-    rcases hcc with rfl | rfl
+    rcases hcc with rfl | rfl | rfl
     · exact cCas_eval hrax4 (hL hJ2.entry)
     · exact cExitJ_eval hrax4 hcR4 (hL hJ2.exited)
+    · exact cExitR_eval hrax4 hcR4 (hL hJ2.exited)
   have hwf4 := hwfP st4.data hd4
   refine walk_cases hp hC hwf4 (leavesOk_retOk okC) hpc4 (hmP st4.data hpR4) fun lf hlf st5 h5 ↦ ?_
   obtain ⟨hm5, hcs5, hpc5⟩ := h5
