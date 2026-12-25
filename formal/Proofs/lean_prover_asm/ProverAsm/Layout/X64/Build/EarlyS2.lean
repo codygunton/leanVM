@@ -135,9 +135,7 @@ theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   obtain ⟨-, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, hdr, -⟩ := hC
   have hS8 : 8 ≤ S := by unfold drainFrame at hSj; omega
   have hSr : Sj + 8 ≤ S := by unfold drainFrame at hSj; omega
-  have hcg : ∀ i < T, GotApart (scratchCell (sc.tbs i) sc.off) scratchCellBytes :=
-    fun i hi l hl j hj hin =>
-      ProverAsm.Runtime.TlsScratch.gotApart h.2.2.2.2.1.2.2.2.1 hi hin l hl j hj (by simp [InRange])
+  have hcg : CellsGot T sc.tbs sc.off := h.2.2.2.2.1.2
   have hRO := runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg
   refine (early_c339 hp h hSr hmal htls hplt hSr hwake hSj hdr.1 hgj).bind fun s1 h1 => ?_
   rcases h1 with ⟨_, hA1⟩ | hs
