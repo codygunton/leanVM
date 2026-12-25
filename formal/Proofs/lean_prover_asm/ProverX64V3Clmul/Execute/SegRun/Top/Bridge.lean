@@ -133,7 +133,8 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
   · have hlen : ∀ q ∈ SegRun.Args.argsConsts, q.2.length = 16 := by
       simp [SegRun.Args.argsConsts]
     rw [hlen q hq] at hin
-    exact hseg (addrOf q.1, 16) (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩)) hin
+    exact hseg (addrOf q.1, 16)
+      (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩))) hin
 
 /-- **The `Run`'s steps word is off the constant reads** (`Layout.runOff`). -/
 theorem Layout.stepsWord_off [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
