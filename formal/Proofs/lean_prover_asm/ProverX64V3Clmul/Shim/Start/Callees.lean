@@ -44,8 +44,10 @@ each a field of `StartCallees`. The ones stated elsewhere are taken by name: the
   the oracle (`ProverAsm.Model.Shim.reserve`);
 - `ExtendLimbsSpec`: `Vec<F192>::extend_trusted` over value triples, with room for them;
 - `PushMutSpec`: `Vec<T>::push_mut` of an element of `size` bytes into a `Vec` with room;
-- the drop glues of `Option<Vec<RHint>>`, `Vec<RHint>`, `Vec<Vec<F192>>` and the witness's `Vec`,
-  instances of `DropGlue.GlueSpec`.
+- the drop glues of `Vec<Vec<F192>>` and the witness's `Vec`, instances of `DropGlue.GlueSpec`;
+  those of `Option<Vec<RHint>>` and `Vec<RHint>`, instances of `GlueSpecJt`: `GlueSpec` with
+  `drop_glue::<RHint>`'s jump table `.LJTI12_0` as a second caller object, which a `free` between
+  two hints keeps (the caller's side is `rhintJt_obj`, `Shim/Start/Kit.lean`).
 
 No contract here has a growth path: `start` reserves every `Vec` and the map exactly, so a callee's
 call of `grow_one`, `do_reserve_and_handle` or `reserve_rehash` is dead under its precondition.
@@ -375,14 +377,28 @@ def WitnessVecOk (d : DataMem) (a : BitVec 64) : Prop :=
 
 variable [Host]
 
+/-- The 64 bytes of `drop_glue::<RHint>`'s jump table `.LJTI12_0`. -/
+def rhintJtRegion [Kraken.Labels] : HeapBlock := ((Kraken.label! ".LJTI12_0").toBitVec, 64)
+
+/-- **A drop glue that also reads `.LJTI12_0`**: `GlueSpec`, the jump table among the caller's
+objects (`GluePre`'s `objs`: data memory, off the stack, none of the runtime's, apart from the GOT
+slots, and no byte of a freed block in it), so that a `free` between two hints keeps it. -/
+def GlueSpecJt (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 → Prop)
+    (free : DataMem → BitVec 64 → List (BitVec 64)) (reads : DataMem → BitVec 64 → List HeapBlock)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! entry)
+    (fun m ↦ ok m.dmem (reg m .rdi) ∧ DropGlue.GluePre rt S σ [(reg m .rdi, size), rhintJtRegion]
+      (free m.dmem (reg m .rdi)) (reads m.dmem (reg m .rdi)) bl m)
+    (DropGlue.GluePost rt S σ bl)
+
 /-- `drop_glue::<Option<Vec<RHint>>>`; it calls `drop_glue::<RHint>`, which reads `.LJTI12_0`. -/
-def OptRHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
+def OptRHintVecDropSpec := GlueSpecJt ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
   (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a ∧ RHintTagsOk d a) ∧
     RelJtAt d ".LJTI12_0" rhintDropJt)
   optRHintVecFree optRHintVecReads
 
 /-- `drop_glue::<Vec<RHint>>`. -/
-def RHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
+def RHintVecDropSpec := GlueSpecJt ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
   (fun d a ↦ VecOk d a ∧ RHintTagsOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree
   rhintVecReads
 
