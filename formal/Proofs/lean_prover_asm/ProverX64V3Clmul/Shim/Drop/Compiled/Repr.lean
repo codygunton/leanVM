@@ -18,14 +18,14 @@ namespace ProverX64V3Clmul.Shim.Drop.Compiled
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Model.Execute (Op RHint)
-open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At)
+open ProverX64V3Clmul.Shim.DecodeOp (u32At u64At)
 open ProverX64V3Clmul.Shim.Drop.Hints (rhintBlocks_eq)
 
 public section
 
 /-- An `RHint`'s tag is below `16`. -/
 theorem tag_lt {r : DataMem} {e : BitVec 64} {x : RHint} (h : Repr.RHintAt r e x) : u32At r e 0 < 16 := by
-  cases x <;> exact Nat.lt_of_eq_of_lt h.1 (by decide)
+  cases x <;> exact Nat.lt_of_le_of_lt (Nat.le_of_eq h.1) (by decide)
 
 /-- An `RHint`'s blocks in `Repr.lean`'s layout, by its tag, in the shape of `rhintBlocks_eq`. -/
 theorem repr_rhintBlocks_eq (d : DataMem) (e : BitVec 64) :
@@ -103,7 +103,8 @@ theorem hints_of {h : BitVec 64} {ctrl mask items : Nat} (h0 : fieldOf d h 0 = c
     unfold Repr.fullIdx
     exact List.filter_congr fun i hi ↦ by
       have hi := List.mem_range.mp hi
-      simp only [bucketFull, byteAt]
+      show decide (((d.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 i)).getD 0).toNat < 0x80) =
+        decide (((r.get? (BitVec.ofNat 64 ctrl + BitVec.ofNat 64 i)).getD 0).toNat < 0x80)
       rw [hag _ (hmap i (by omega))]
   have hfb : fullBuckets d (BitVec.ofNat 64 ctrl) mask items = Repr.fullIdx r ctrl mask := by
     rw [fullBuckets, hfi, List.take_of_length_le (by omega)]

@@ -117,7 +117,7 @@ theorem bucket_b10 (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
   have hw1 : ∀ off, off + 8 ≤ hF.P + 16 → wordOf st1.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =
       wordOf st.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 := fun off hle ↦ hfw1 off hle (by rw [q10a_mem]; simp)
   have hr1 : ∀ r ∈ [Reg64.r15, .r13, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
-    fun r hr ↦ hm1.regs r _ (hk1 r hr)
+    fun r hr ↦ hm1.regs r _ (hk1 r (reg_sub (by decide) hr))
   have I1 : Scan m0 a t g B st1 := I.keep (fun r hr ↦ hr1 r (reg_sub (by decide) hr)) fun off hoff ↦
     hw1 off (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hoff; rcases hoff with rfl | rfl <;> decide)
   have ercx : st1.data.regs.get64 .rcx = bk m0 a t + BitVec.ofNat 64 32 := by
@@ -135,7 +135,7 @@ theorem bucket_b10 (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hoff
     rcases hoff with rfl | rfl | rfl <;> exact hfw2 _ (by decide) (by rw [q10b_mem]; decide)
   have hr2 : ∀ r ∈ [Reg64.r15, .r13, .rbx, .rbp], st2.data.regs.get64 r = st1.data.regs.get64 r :=
-    fun r hr ↦ hm2.regs r _ (hk2 r hr)
+    fun r hr ↦ hm2.regs r _ (hk2 r (reg_sub (by decide) hr))
   have hbw : ∀ off, off + 8 ≤ 32 → wordOf st1.data.dmem (bk m0 a t + BitVec.ofNat 64 off) 8 =
       wordOf m0.dmem (bk m0 a t + BitVec.ofNat 64 off) 8 := fun off ho ↦ C.bk_word T1 hd ht ho (by decide)
   have hl : ∀ {off : Nat}, off + 8 ≤ 32 → (E m0 st1.data [(bk m0 a t, 32)]).load 1 off 8 =
@@ -177,7 +177,7 @@ theorem bucket_b10 (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
     have hw3 : ∀ off, off + 8 ≤ hF.P + 16 → wordOf st3.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =
         wordOf st2.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 := fun off hle ↦ hfw3 off hle (by rw [q11_mem]; simp)
     have hr3 : ∀ r ∈ [Reg64.r15, .r12, .r13, .rbx, .rbp], st3.data.regs.get64 r = st2.data.regs.get64 r :=
-      fun r hr ↦ hm3.regs r _ (hk3 r hr)
+      fun r hr ↦ hm3.regs r _ (hk3 r (reg_sub (by decide) hr))
     simp only [PcOk, C.lbl label_9_at, label_9_eq] at hpc3
     refine first st3 T3 {
       toBk := K.keep (fun r hr ↦ hr3 r (reg_sub (by decide) hr)) fun off hoff ↦ hw3 off (by
