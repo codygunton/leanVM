@@ -64,14 +64,14 @@ theorem countOff_add_four {t i : Nat} (h : FieldOk t i) : countOff t i + 4 ≤ r
   unfold FieldOk at h
   unfold countOff rowSize
   by_cases h2 : t = 2
-  · rw [if_pos h2, if_pos h2]
+  · rw [ite_eq_left h2, ite_eq_left h2]
     omega
   · by_cases h5 : t = 5
-    · rw [if_neg h2, if_pos h5] at h
-      rw [if_neg h2, if_pos h5, if_neg h2, if_pos h5]
+    · rw [ite_eq_right h2, ite_eq_left h5] at h
+      rw [ite_eq_right h2, ite_eq_left h5, ite_eq_right h2, ite_eq_left h5]
       omega
-    · rw [if_neg h2, if_neg h5] at h
-      rw [if_neg h2, if_neg h5, if_neg h2, if_neg h5]
+    · rw [ite_eq_right h2, ite_eq_right h5] at h
+      rw [ite_eq_right h2, ite_eq_right h5, ite_eq_right h2, ite_eq_right h5]
       omega
 
 /-! ## The fixups and the overlay -/
