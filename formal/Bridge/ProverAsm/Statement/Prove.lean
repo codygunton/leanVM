@@ -190,8 +190,10 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP; the runtime's contracts hold at the stack budgets `S` and `Sw`, the runtime owning `own`; the
-input, the output's struct, the buffer, the stack and `own` are apart; and no byte of the hole
+RSP, RSP `8` modulo `16` and the direction flag clear (the System V ABI at a call: the runtime's
+contracts the entries call require the flag clear, and nothing in the entries sets it); the
+runtime's contracts hold at the stack budgets `S` and `Sw`, the runtime owning `own`; the input,
+the output's struct, the buffer, the stack and `own` are apart; and no byte of the hole
 `[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its
 model's flags there; true of every x86-64 process, as these addresses are non-canonical with four-
 and five-level paging). -/
@@ -201,7 +203,7 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 �
   let outp := reg initState .rsi
   let stack := fun p ↦ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p
   InputAt R initState.dmem inp x ∧ OutputAt initState.dmem outp buf cap unit ∧
-    StackOk initState stackSize ∧
+    StackOk initState stackSize ∧ (rspOf initState).toNat % 16 = 8 ∧ initState.df = false ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
     RuntimeOk S Sw initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
