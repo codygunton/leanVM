@@ -123,7 +123,32 @@ theorem rbx_eq (h : RingPre rt S σ T pool wp cell tlsIndex sc openRingLoc spong
   rw [hl]
   exact hw
 
+/-- **A region of the arguments, the results or the read-only data is off the stack** at the start. -/
+theorem offStack_of_mem (h : RingPre rt S σ T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m)
+    {r : BitVec 64 × Nat} (hr : r ∈ openRingLoc.regions b point sHat m ++ ringRodata) : OffStack m S r.1 r.2 :=
+  (List.mem_append.mp hr).elim (fun hr => (h.2.2.2.2.2.2.2.2.2.2.2.1.1.1 r hr).1)
+    fun hr => (h.2.2.2.2.2.2.2.2.2.2.2.1.2 r hr).1
+
 end
+
+/-- **Regions off the stack, none of the runtime's and mapped, hold no byte of the runtime's, of the stack below
+the return slot, or unmapped**: `Fragment.regionsOff_regions` without the regions' pairwise apartness, for
+read-only data whose tables the linker may merge. -/
+theorem regionsOff_offStack {σ0 : RtState} {S : Nat} {m0 : MachineData} {R : List (BitVec 64 × Nat)}
+    (hstk : StackOk m0 S) (hoff : ∀ r ∈ R, OffStack m0 S r.1 r.2)
+    (hno : ∀ r ∈ R, ∀ i < r.2, ¬ σ0.own (r.1 + BitVec.ofNat 64 i))
+    (hmap : ∀ r ∈ R, Mapped m0.dmem r.1 r.2) : Fragment.RegionsOff σ0 S m0 R := fun p ⟨r, hr, hin⟩ => by
+  obtain ⟨hnw, hap⟩ := hoff r hr
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
+  refine ⟨hno r hr i hi, hmap r hr i hi, fun hb => ?_⟩
+  have hsub := Fragment.sub_toNat hstk.1
+  have hl := (rspOf m0).isLt
+  have hS0 := hstk.1
+  rw [inRange_iff (by rw [hsub]; omega), hsub] at hb
+  rw [inRange_iff hnw] at hin
+  unfold Apart at hap
+  rw [hsub] at hap
+  omega
 
 /-! ## The start -/
 
@@ -146,16 +171,15 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     At2 k m 8 Out H c0 P (startG m) ⟨m, Host.addrOf (k + c0.i)⟩ := by
   have hcl := claimOf_eq h
   have hrbx := rbx_eq h
-  obtain ⟨hRt, -, -, -, -, -, hst, hring, hlen, -, -, ⟨hreg, hpw0⟩, hF, hap, -⟩ := h
+  obtain ⟨hRt, -, -, -, -, -, hst, hring, hlen, -, -, ⟨⟨hreg, hpw⟩, -⟩, hF, hap, -⟩ := h
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 18016 := hF.mapped hstk hS
   have hmap : Mapped m.dmem (rspOf m) 18008 := hF.2.2.1
   have hnw : (rspOf m).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 := Fragment.sub_toNat hF.1
   -- the arguments: the sponge and the claim, apart from the frame and from each other
-  have hargs : ∀ r ∈ openRingLoc.args b point sHat m, r ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
-    fun r hr => List.mem_append_left _ (List.mem_append_left _ hr)
-  have hpw := hpw0.sublist (List.sublist_append_left _ ringRodata)
+  have hargs : ∀ r ∈ openRingLoc.args b point sHat m, r ∈ openRingLoc.regions b point sHat m :=
+    fun r hr => List.mem_append_left _ hr
   have hpsA : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.args b point sHat m := by
     simp [RingLoc.args]
   have hcmA : (b.claims, ringClaimBytes) ∈ openRingLoc.args b point sHat m := by
@@ -354,13 +378,13 @@ theorem ring_off {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     {P : (Nat → BitVec 64) → MachineData → Prop} {pc : Int64}
     (hA : At2 k m 8 Out H c0 P (startG m) ⟨m, pc⟩) : Fragment.RegionsOff σ S m (ringRegions m) := by
   have hcl := claimOf_eq h
-  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, hF, -⟩ := h
+  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, hF, -⟩ := h
   have hmap : ∀ r a n, (ringRegions m)[r]? = some (a, n) → Mapped m.dmem a n := fun r a n hr i hi =>
     hA.wf.mapped r a n (by rw [c0_env_regions]; exact hr) i hi
-  have hps : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
-    List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])
-  have hcm : (b.claims, ringClaimBytes) ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
-    List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])
+  have hps : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.regions b point sHat m := by
+    simp [RingLoc.regions, RingLoc.args]
+  have hcm : (b.claims, ringClaimBytes) ∈ openRingLoc.regions b point sHat m := by
+    simp [RingLoc.regions, RingLoc.args]
   have e : ringRegions m = [(Fragment.fragBase m, 18008 + 8)] ++ [(gotAddr "malloc", 8)] ++
       [(gotAddr "memcpy", 8)] ++ [(claimOf m, 48)] ++ [(openRingLoc.ps m, 240)] := rfl
   rw [e]
