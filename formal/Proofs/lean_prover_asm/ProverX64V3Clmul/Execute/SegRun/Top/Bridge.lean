@@ -83,6 +83,26 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   /-- The plan's first word off the call's stack (`SegRunPre.planHead`); its other header bytes
   are shared reads (`K.shared_hdr`, `RunEnv.readsOk`). -/
   planHeadOff : ∀ i < 8, ¬ scratchRet c.m0 (c.S + segRunFrame) (c.pl + BitVec.ofNat 64 i)
+  /-- The `Run`'s bytes are none of the plan's shared reads (`c.K.reads`, a fixed set at a fixed
+  place), so a write of the `Run` (`run.steps += r.steps`) keeps what reads them (`RunEnv`,
+  `ObjsHeld`). Producer: `SegRunPre.wOk` (the `Run` is written by the call: `WalkW`), by
+  `Layout.runReads_of_pre` where `Layout` is built at the entry. -/
+  runReads : ∀ i < runBytes, ¬ c.K.reads (c.ra + BitVec.ofNat 64 i)
+
+/-- **`Layout.runReads` at the entry**: `SegRunPre.wOk` for the `Run`'s bytes (`WalkW`'s third
+region). -/
+theorem Layout.runReads_of_pre [Host] {c : Ctx}
+    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) :
+    ∀ i < runBytes, ¬ c.K.reads (c.ra + BitVec.ofNat 64 i) := fun i hi ↦
+  (h.wOk _ ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]),
+    inRange_off0 hi⟩).2.2.1
+
+/-- **The `Run`'s steps word is none of the shared reads** (`Layout.runReads`). -/
+theorem Layout.stepsWord_not_reads [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
+    (hp : InRange (c.ra + 264#64) 8 p) : ¬ c.K.reads p := by
+  obtain ⟨k, hk, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hL.runReads (264 + k) (show 264 + k < 288 by omega)
 
 /-- **The templates' shared ghosts**: the entry's (`Fixed`), the label regions' bases, the plan's
 words `8`, `16`, `40`, `32` (40 to 43), `IN_TASK`'s address (44). -/
