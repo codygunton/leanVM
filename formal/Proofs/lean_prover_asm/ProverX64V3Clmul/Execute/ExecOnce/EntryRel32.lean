@@ -50,7 +50,7 @@ def linuxHashmapRandomKeysRow : List (Label × Nat) :=
 
 private theorem linuxHashmapRandomKeysRow_ok : ∀ q ∈ linuxHashmapRandomKeysRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code) (w := 7)
-    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 23) (by decide))
+    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 25) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Verifier.LayoutValueColumn`'s relative words, each with a directive a little before it. -/
@@ -70,7 +70,7 @@ def isaRHintHashMapRow : List (Label × Nat) :=
 
 private theorem isaRHintHashMapRow_ok : ∀ q ∈ isaRHintHashMapRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Isa.IsaRHintHashMap.code) (w := 8)
-    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 17) (by decide))
+    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 19) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Isa.IsaRHintRHint`'s relative words, each with a directive a little before it. -/
@@ -79,7 +79,7 @@ def isaRHintRHintRow : List (Label × Nat) :=
 
 private theorem isaRHintRHintRow_ok : ∀ q ∈ isaRHintRHintRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Isa.IsaRHintRHint.code) (w := 5)
-    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 21) (by decide))
+    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 23) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Isa.ProgramNew`'s relative words, each with a directive a little before it. -/
@@ -91,7 +91,7 @@ def programNewRow : List (Label × Nat) :=
 
 private theorem programNewRow_ok : ∀ q ∈ programNewRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Isa.ProgramNew.code) (w := 5)
-    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 28) (by decide))
+    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 30) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Prove.LeanvmProverPinDecodeHint`'s relative words, each with a directive a little before it. -/
@@ -119,7 +119,7 @@ def isaCompiledProgramCompiledProgramRow : List (Label × Nat) :=
 
 private theorem isaCompiledProgramCompiledProgramRow_ok : ∀ q ∈ isaCompiledProgramCompiledProgramRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Isa.IsaCompiledProgramCompiledProgram.code) (w := 8)
-    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 13) (by decide))
+    (fn_mem (d := isaFns) (List.mem_of_getElem? (i := 4) rfl) (i := 15) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Prove.LeanvmProverPinDecodeOp`'s relative words, each with a directive a little before it. -/
@@ -257,7 +257,7 @@ def fsExistsRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem fsExistsRow_ok : ∀ q ∈ fsExistsRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.FsExists.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 26) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 27) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Runtime.FmtPad`'s relative words. -/
@@ -266,7 +266,7 @@ def fmtPadRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem fmtPadRow_ok : ∀ q ∈ fmtPadRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.FmtPad.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 16) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 17) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Runtime.FmtPadIntegral`'s relative words. -/
@@ -275,7 +275,7 @@ def fmtPadIntegralRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem fmtPadIntegralRow_ok : ∀ q ∈ fmtPadIntegralRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.FmtPadIntegral.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 17) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 18) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Runtime.PathComponentEq`'s relative words. -/
@@ -284,7 +284,7 @@ def pathComponentEqRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem pathComponentEqRow_ok : ∀ q ∈ pathComponentEqRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.PathComponentEq.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 35) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 36) (by decide))
     (by decide +kernel)
 
 /-! ## Every relative word -/
