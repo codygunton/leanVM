@@ -43,7 +43,7 @@ budget `S'` (the job's frames above `S`) below `Sw`, and the entry's frames down
 call or dispatch below `frames`.
 
 **Evidence.** The witness host decides its layout with `heavy_decide` (`LibcWitness/Host.lean`).
-The default build runs it as `native_decide`: there these theorems depend on its auxiliary axioms
+The default build runs it by compiled evaluation: there these theorems depend on its auxiliary axioms
 (dev evidence, native axioms), which `#guard_axioms` below admits in that mode. The kernel-mode build
 (`lake-build.py --kernel-checks`) runs it as `decide +kernel`, and there the guards admit only
 `propext`, `Classical.choice` and `Quot.sound`: only that build is the kernel-checked claim.
