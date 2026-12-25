@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Image
 public import ProverX64V3Clmul.Execute.ExecOnce.Format
+public import Bridge.ProverAsm.Statement.Runtime.Env
 
 /-!
 # The read-only data `segments::run` reads, as `execute_once` carries them
@@ -11,7 +12,8 @@ read-only data that `segments::run` and its callees read (`SegRunImage`), and wh
 region of `segRunImageRegions` is data memory, does not wrap around, is apart from the GOT slots,
 is none of the runtime's, and is `Apart` from the stack `stk`, the caller's objects `objs`, every
 live block and `TABLE`. It also holds `execute_once`'s own read-only data (`ExecOnceRo`, the regions
-`execOnceRoRegions`: the "given twice" template), with the same placement facts. `execute_once`'s
+`execOnceRoRegions`: the "given twice" template and the key `DBG_PROF` that `std::env::var` looks up),
+with the same placement facts. `execute_once`'s
 contract is to take it the way `StartPre` takes
 `StartStatics`. Its proof carries the data to `segments::run`'s call by `ExecOnceStatics.frame`,
 and `SegRunPlaced.of_statics` (`ExecOnce/Placed.lean`) turns them into `segments::run`'s
@@ -48,19 +50,24 @@ theorem apart_regionIn {a : BitVec 64} {n : Nat} {r r' : Region} (h : Apart a n 
   unfold RegionIn at hw
   omega
 
-/-- `execute_once`'s own read-only data: the "given twice" template (`format_inner`'s, `Fmt0`). -/
+/-- The key `DBG_PROF`'s 8 bytes, `std::env::var`'s argument at directive 1188 (`EnvVarDbgProfSpec`). -/
+def dbgProfKeyLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.456"
+
+/-- `execute_once`'s own read-only data: the "given twice" template (`format_inner`'s, `Fmt0`) and the
+key `DBG_PROF`. -/
 def execOnceRoRegions [Kraken.Labels] : List Region :=
-  [(addrOf twiceTemplateLabel, twiceTemplateBytes.length)]
+  [(addrOf twiceTemplateLabel, twiceTemplateBytes.length), (addrOf dbgProfKeyLabel, dbgProfKey.length)]
 
 /-- Every region the statics place: the image's and `execute_once`'s own. -/
 def staticRegions [Kraken.Labels] : List Region := segRunImageRegions ++ execOnceRoRegions
 
-/-- **`execute_once`'s own read-only data, where they lie**: the template's bytes, each region of
+/-- **`execute_once`'s own read-only data, where they lie**: the template's and the key's bytes, each region of
 `execOnceRoRegions` not wrapping around, none of the runtime's, apart from the stack, the objects and
 every live block. -/
 structure ExecOnceRo [Kraken.Labels] (σ : RtState) (d : DataMem) (stk : Region) (objs : List Region) :
     Prop where
   tmpl : BytesAt d (addrOf twiceTemplateLabel) twiceTemplateBytes
+  key : BytesAt d (addrOf dbgProfKeyLabel) dbgProfKey
   noWrap : ∀ r ∈ execOnceRoRegions, NoWrap r.1 r.2
   notOwned : NotOwned σ execOnceRoRegions
   offStack : ∀ r ∈ execOnceRoRegions, Apart r.1 r.2 stk.1 stk.2
@@ -110,7 +117,8 @@ theorem ExecOnceStatics.frame [Host] {σ σ' : RtState} {d d' : DataMem} {stk st
     fun ⟨r, hr, hq⟩ ↦ ⟨r, mI hr, hq⟩
   have iR : ∀ {p}, InRegions execOnceRoRegions p → InRegions staticRegions p :=
     fun ⟨r, hr, hq⟩ ↦ ⟨r, mR hr, hq⟩
-  have tnw := h.ro.noWrap _ (List.mem_singleton_self _)
+  have tnw := h.ro.noWrap _ List.mem_cons_self
+  have knw := h.ro.noWrap _ (List.mem_cons_of_mem _ List.mem_cons_self)
   refine
     { image := h.image.of_agree hk fun p hp ↦ hd p (iI hp)
       mapped := fun r hr i hi ↦ hk _ (h.mapped r hr i hi)
@@ -127,8 +135,11 @@ theorem ExecOnceStatics.frame [Host] {σ σ' : RtState} {d d' : DataMem} {stk st
       offTable := h.offTable
       ro :=
         { tmpl := fun i hi ↦ by
-            rw [hd _ (iR ⟨_, List.mem_singleton_self _, inRange_of_lt tnw hi⟩)]
+            rw [hd _ (iR ⟨_, List.mem_cons_self, inRange_of_lt tnw hi⟩)]
             exact h.ro.tmpl i hi
+          key := fun i hi ↦ by
+            rw [hd _ (iR ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, inRange_of_lt knw hi⟩)]
+            exact h.ro.key i hi
           noWrap := h.ro.noWrap
           notOwned := fun p hp ho ↦ (hown p ho).elim (h.ro.notOwned p hp) fun hn ↦ hn (iR hp)
           offStack := fun r hr ↦ apart_regionIn (h.ro.offStack r hr) hstk
