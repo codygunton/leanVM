@@ -108,7 +108,7 @@ theorem pre_panicFree (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
 
 theorem pre_rodataSafe (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
     RodataSafe σ0 pool wp T m0.dmem (tableRegions tableRodata ++
-      (busShared ++ vtableRegions (dispatchVtables tableVtables)) ++
+      (busShared ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 

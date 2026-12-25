@@ -212,7 +212,7 @@ call writes** (`RegionsRo`): an argument's region or `IN_TASK`'s byte. -/
 theorem ro_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {r t : BitVec 64 × Nat}
     (hr : r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
     (ht : t ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables)) :
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) :
     Apart r.1 r.2 t.1 t.2 :=
   ProverAsm.Commit.X64.Apart.symm (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2 t ht r hr)
 

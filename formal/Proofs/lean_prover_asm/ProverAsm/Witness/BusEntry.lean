@@ -255,10 +255,10 @@ def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 /-- `FROBENIUS`'s region. -/
 def frobEntE : Ent := (0x85000, 6144, frobW)
 
-/-- The first `vtableCall` bytes of the gkr and the table vtables (`gkrVtables`, `tableVtables`, the first of `vtE`), before their
-`call` slots: with them each vtable's whole object is data memory (`vtableRegions`). -/
+/-- The first `vtableCall` bytes of the vtables `vtE`, before their `call` slots: with them each vtable's whole
+object is data memory (`vtableRegions`). -/
 def vtHeadsE : List Ent :=
-  (List.range (gkrVtables ++ tableVtables).length).map fun i ↦
+  (List.range vtE.length).map fun i ↦
     (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall)
 
 /-- `push_terms`' jump table: its seven arms at `0x90000`, `0x9000` past the table. -/
@@ -334,7 +334,7 @@ def entsE : List Ent := [
   (0x91000, 104, gotE),
   -- The thread's `IN_TASK` (at the scratch's block plus `0x2000`), clear; its `tls_index` is in `oneLabel`'s table.
   (0x39000, 1, [0])] ++
-  -- The gkr and the table vtables' heads and the vtables' `call` slots.
+  -- The vtables' heads and the vtables' `call` slots.
   (vtHeadsE ++ vtEnts 0x92000 vtE) ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
   ([(0x87000, 28, jtBytes), frobEntE] ++ balConsts ++ balStack ++ inEnts)
@@ -452,20 +452,16 @@ theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.
 theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
-/-- **The gkr and the table vtables are data memory**: each its head (`vtHeadsE`) and its `call` slot (`vtEnts`). -/
-theorem mappedVtE : ∀ r ∈ vtableRegions (dispatchVtables (gkrVtables ++ tableVtables)), Mapped dmE r.1 r.2 := by
-  have hv : ∀ i < (gkrVtables ++ tableVtables).length,
+/-- **The vtables are data memory**: each its head (`vtHeadsE`) and its `call` slot (`vtEnts`). -/
+theorem mappedVtE : ∀ r ∈ vtableRegions (dispatchVtables vtE), Mapped dmE r.1 r.2 := by
+  have hv : ∀ i < vtE.length,
       Mapped dmE (BitVec.ofNat 64 (0x92000 + 0x40 * i)) (vtableCall + 8) := by
     intro i hi
     have hh := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
       (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) :
       (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall) ∈ entsE)
-    have hlt : i < vtE.length := by
-      rw [List.length_append] at hi
-      simp only [vtE, List.length_append]
-      omega
     have hs := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
-      (List.mem_map.mpr ⟨i, List.mem_range.mpr hlt, rfl⟩))) :
+      (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) :
       _ ∈ entsE)
     intro j hj
     by_cases hj40 : j < vtableCall
@@ -481,11 +477,19 @@ theorem mappedVtE : ∀ r ∈ vtableRegions (dispatchVtables (gkrVtables ++ tabl
   simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map, Function.comp] at hr
   obtain ⟨v, hv', rfl⟩ := hr
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
-  have ha : ∀ i (h : i < (gkrVtables ++ tableVtables).length),
-      addrOf (gkrVtables ++ tableVtables)[i].1 = BitVec.ofNat 64 (0x92000 + 0x40 * i) := by
+  have ha : ∀ i (h : i < vtE.length),
+      addrOf vtE[i].1 = BitVec.ofNat 64 (0x92000 + 0x40 * i) := by
     decide +kernel
   rw [ha i hi]
   exact hv i hi
+
+/-- Some of the vtables `vtE` are data memory. -/
+theorem mapped_vts {vs : List (Label × Label)} (hs : ∀ v ∈ vs, v ∈ vtE) :
+    ∀ r ∈ vtableRegions (dispatchVtables vs), Mapped dmE r.1 r.2 := by
+  intro r hr
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hv
+  exact mappedVtE (addrOf x.1, vtableCall + 8) (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨x, hs x hx, rfl⟩, rfl⟩)
 
 theorem gotSlotsE : GotSlots σE dmE := by
   have h := holdM' (0x91000, 104, gotE) (by decide +kernel)
@@ -819,9 +823,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
-        (mapped_regions_append mappedSharedE fun r hr ↦ mappedVtE r (by
-          rw [dispatchVtables, List.map_append, vtableRegions, List.map_append]
-          exact List.mem_append_left _ hr)))
+        (mapped_regions_append mappedSharedE (mapped_vts fun _ h ↦ by
+          simp only [vtE, List.mem_append] at h ⊢; tauto)))
       (fun r hr ↦ by
         simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
         subst hr
@@ -897,9 +900,8 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     ⟨ht, regionsApart_of _ _ (by decide)⟩, vtablesAtE_table,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
-        (mapped_regions_append mappedSharedE fun r hr ↦ mappedVtE r (by
-          rw [dispatchVtables, List.map_append, vtableRegions, List.map_append]
-          exact List.mem_append_right _ hr)))
+        (mapped_regions_append mappedSharedE (mapped_vts fun _ h ↦ by
+          simp only [vtE, List.mem_append] at h ⊢; tauto)))
       (fun r hr ↦ by
         simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
         subst hr
@@ -1162,6 +1164,14 @@ theorem lb_bounded : LayoutBounded Lb := by
 theorem lb_built (n : Nat) : LayoutBuilt Lb n :=
   ⟨⟨[], [], by simp [LeanVM.Protocol.Verifier.busBlocks, Lb]⟩, fun b hb ↦ by simp [Lb] at hb⟩
 
+/-- `prove_balance`'s vtables are kept (`VtsKept`). -/
+theorem balance_vts : VtsKept σE 0 0x4000 0x5000 1 scr
+    (balanceArgs sB ++ (resB, 120) :: aB.ps.regions psA ++ balanceBlocks sB aB ++
+      [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) sB :=
+  ⟨regionsRoE _ _ _ (by decide) (by decide +kernel) (by decide) (by decide) (by decide +kernel) (by decide +kernel),
+    rodataSafeE _ (by decide +kernel) (mapped_vts fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto),
+    scratchPreE _ (by decide +kernel)⟩
+
 /-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
 no tables), five empty columns, and one thread. -/
 theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
@@ -1179,7 +1189,8 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     ⟨by decide, lb_built _⟩,
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance,
-    ⟨regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), by decide +kernel⟩,
+    ⟨regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), by decide +kernel,
+      balance_vts⟩,
     scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),

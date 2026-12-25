@@ -48,8 +48,9 @@ abbrev nlVt [Kraken.Labels] : BitVec 64 × Nat := (addrOf nextLevelVtableLabel, 
 theorem nlVt_gkr : (nextLevelVtableLabel, tramp5) ∈ gkrVtables :=
   List.mem_iff_getElem.mpr ⟨5, by decide, rfl⟩
 
-theorem nlVt_mem [Kraken.Labels] : nlVt ∈ vtableRegions (dispatchVtables gkrVtables) :=
-  List.mem_map.mpr ⟨(nextLevelVtableLabel, vtableCall + 8), List.mem_map.mpr ⟨_, nlVt_gkr, rfl⟩, rfl⟩
+theorem nlVt_mem [Kraken.Labels] : nlVt ∈ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
+  List.mem_map.mpr ⟨(nextLevelVtableLabel, vtableCall + 8),
+    List.mem_map.mpr ⟨_, List.mem_append_left _ nlVt_gkr, rfl⟩, rfl⟩
 
 /-- A byte `8 ≤ i < 8 + n` past `a + o` is `i` past `a`. -/
 theorem sub_off {a x : BitVec 64} {o n : Nat} (ho : o + n < 2 ^ 64) (h : InRange (a + BitVec.ofNat 64 o) n x) :
@@ -145,10 +146,11 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
       (m0.dmem.get? (nlVt.1 + BitVec.ofNat 64 i)).isSome ∧ ¬PoolMem pool wp T m0.dmem (nlVt.1 + BitVec.ofNat 64 i) ∧
       ¬InRegions (a.regions m0) (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬InRegions (sc.regions T) (nlVt.1 + BitVec.ofNat 64 i) ∧
       nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
-  have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
+  have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) ::
+      vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
     List.mem_cons_of_mem _ nlVt_mem
   have hro : nlVt ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
     List.mem_append_right _ hR
   have hregs := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨⟨hnw, hst⟩, hown, -⟩ := hregs.2.1 _ hro

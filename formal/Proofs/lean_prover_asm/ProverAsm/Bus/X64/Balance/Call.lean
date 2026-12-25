@@ -477,7 +477,7 @@ theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
 theorem pre_poolAlign (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg.2
+  exact hreg.2.1
 
 /-- The tables' regions are apart from the regions before them. -/
 theorem tables_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}

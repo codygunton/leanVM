@@ -119,7 +119,7 @@ abbrev productsRw (a : ProductsArgs) (sc : Scratches) (m : MachineData) : List (
 /-- `prove_products_with`'s read-only regions: its tables, the `tls_index`, the round constants, its jobs' vtables. -/
 abbrev productsRo : List (BitVec 64 × Nat) :=
   tableRegions productsRodata ++ (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables))
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)))
 
 /-- **No byte of `prove_products_with`'s read-only regions is written during the call.** -/
 theorem products_ro_not_written {a : ProductsArgs} (h : ProductsPre rt S σ T pool wp cell sc a m) :
@@ -144,7 +144,7 @@ abbrev tableRw (a : TableArgs) (sc : Scratches) (m : MachineData) : List (BitVec
 /-- `table_sumcheck::prove`'s read-only regions, as `productsRo`. -/
 abbrev tableRo : List (BitVec 64 × Nat) :=
   tableRegions tableRodata ++ (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables tableVtables))
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)))
 
 /-- **No byte of `table_sumcheck::prove`'s read-only regions is written during the call.** -/
 theorem table_ro_not_written {a : TableArgs} (h : TablePre rt S σ T pool wp cell sc a m) :
@@ -167,16 +167,24 @@ abbrev balanceRw (a : BalanceArgs) (sc : Scratches) (m : MachineData) : List (Bi
   balanceArgs m ++ (reg m .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m 8)) ++ balanceBlocks m a ++
     [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
 
-/-- `prove_balance`'s read-only regions: its tables, `push_terms`' jump table, the round constants, the `tls_index`. -/
+/-- `prove_balance`'s read-only regions: its tables, `push_terms`' jump table, the round constants, the `tls_index`,
+its jobs' vtables. -/
 abbrev balanceRo : List (BitVec 64 × Nat) :=
   tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms] ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ balanceVts
 
 /-- **No byte of `prove_balance`'s read-only regions is written during the call.** -/
 theorem balance_ro_not_written {a : BalanceArgs} (h : BalancePre rt S σ T pool wp cell sc a m) :
     ∀ p, InRegions balanceRo p → ¬ CallWrites S σ pool wp T sc (balanceRw a sc m) m p := by
-  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, hsc, -, -, hsafe, -⟩ := h
-  refine fun p hp ↦ ro_not_written hrt.1 (fun t ht ↦ hsafe t ?_) (fun t ht ↦ (hreg.2.1 t ht).1)
+  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -, hvr, hvs, hvc⟩, hsc, -, -, hsafe, -⟩ := h
+  intro p ⟨t, ht, hin⟩
+  rcases List.mem_append.mp ht with ht | ht
+  swap
+  · exact ro_not_written hrt.1 hvs (fun t ht ↦ (hvr.2.1 t ht).1)
+      (regionsApart_of_apart (fun t ht ↦ (hvr.2.1 t ht).1.1) (fun r hr ↦ (hvr.1.1 r hr).1.1) hvr.2.2) hvc ⟨t, ht, hin⟩
+  have hp : InRegions (tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms] ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) p := ⟨t, ht, hin⟩
+  refine ro_not_written hrt.1 (fun t ht ↦ hsafe t ?_) (fun t ht ↦ (hreg.2.1 t ht).1)
     (regionsApart_of_apart (fun t ht ↦ (hreg.2.1 t ht).1.1) (fun r hr ↦ (hreg.1.1 r hr).1.1) hreg.2.2)
     (fun q hq ⟨t, ht, hq'⟩ ↦ hsc q hq ⟨t, ?_, hq'⟩) hp
   · rcases List.mem_append.mp ht with ht | ht

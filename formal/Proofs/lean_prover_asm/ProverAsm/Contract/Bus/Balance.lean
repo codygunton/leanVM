@@ -187,6 +187,18 @@ def LayoutBuilt (L : LeanVM.Protocol.Verifier.Layout) (n : Nat) : Prop :=
     ∀ b ∈ L.push ++ L.pull ++ L.count, LeanVM.Protocol.Verifier.globalColumnBases.getD b.owner 0 +
       (LeanVM.Protocol.Verifier.tables.getD b.owner default).width ≤ n
 
+/-- The vtables of the jobs that `prove_balance` and its callees publish, as regions. -/
+abbrev balanceVts [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions
+    (ProverAsm.Statement.dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables))
+
+/-- **No code writes the jobs' vtables during the call**: off the stack, none of the runtime's or the pool's, apart from
+the regions `rw` it writes and from the workers' scratches. A dispatch reads one after the call's allocations. -/
+def VtsKept [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+    (rw : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  RegionsRo σ m S rw balanceVts ∧ ProverAsm.Statement.RodataSafe σ pool wp T m.dmem balanceVts ∧
+    ScratchPre T sc balanceVts
+
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
 in memory, in the bytes `inputs`, apart from the scratches and the pool's memory, which no write of the call may reach (the inputs' predicates
@@ -195,7 +207,7 @@ framework's five columns, and the table blocks the verifier's on them (`LayoutBu
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
 constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants, the jump table and the `tls_index` none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`fillEqVtables`), which no code writes during the call (`VtsKept`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
 `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which `prove_products_with` and
 `mle_eval_par` reach through `__tls_get_addr` (producer: `prove_execution`'s entry, OPEN). The regions, the
 stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and
@@ -227,7 +239,9 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
         (ProverAsm.Statement.tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms] ++
           [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
           ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-      ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0) ∧
+      (∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0) ∧
+      VtsKept σ S pool wp T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++
+        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       [jumpTableRegion pushTermsJT pushTermsArms] ++ ts) ∧
