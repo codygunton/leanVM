@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Copy
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -200,23 +200,23 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
   refine At2.walk H.hp hA wCallProve ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
-  obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
+  obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by decide +kernel) (by rfl)
     hp.rt
   obtain ⟨σ, hn1, ht1⟩ := hrt1
   have hb0 : (callProve.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
     base0 hA0 hA.fixed s.data _
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
-    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+    exact leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
   have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 48 :=
-    leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+    leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
   have hrsi : reg s1.data .rsi = c.base + BitVec.ofNat 64 424 :=
-    leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+    leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
   have hr8 : reg s1.data .r8 = c.base + BitVec.ofNat 64 376 :=
-    leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrdx : reg s1.data .rdx = g 21 := hm.regs .rdx (.var 21) (by heavy_decide)
-  have hrcx : reg s1.data .rcx = g 24 := hm.regs .rcx (.var 24) (by heavy_decide)
-  have hr9 : reg s1.data .r9 = g 23 := hm.regs .r9 (.var 23) (by heavy_decide)
+    leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
+  have hrdx : reg s1.data .rdx = g 21 := hm.regs .rdx (.var 21) (by decide +kernel)
+  have hrcx : reg s1.data .rcx = g 24 := hm.regs .rcx (.var 24) (by decide +kernel)
+  have hr9 : reg s1.data .r9 = g 23 := hm.regs .r9 (.var 23) (by decide +kernel)
   have hdf1 : s1.data.df = false := hm.df.trans hp.df
   -- The frame past the return address is the cut's.
   have hkeep : ∀ i, 8 ≤ i → i < frameSize + 8 →
@@ -299,7 +299,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       hr.encodes, hr.mainFrame, hr.areas, hr.start⟩) hpre rfl
     (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
     (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
-    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
+    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by decide +kernel) ?_) fun s2 h ↦ ?_
   · intro s2 hq
     obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
     rw [hrdi] at hrp hres
@@ -329,7 +329,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
           omega)),
       fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by decide), fun q hq ↦ ?_,
       fun _ hq ↦ (List.not_mem_nil hq).elim,
-      fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
+      fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by decide +kernel)
         (h.elim id False.elim)),
       s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
       hp.gw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hp.gw.len)

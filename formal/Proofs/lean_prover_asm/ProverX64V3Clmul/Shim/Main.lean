@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Started
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -310,7 +310,7 @@ theorem entry_final (G : Hyps PR C c x R) :
   obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := he.rt
   have hn0 : RtNow c c.σ₀ c.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
   have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
-  obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
+  obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by decide +kernel)
     rfl hrt0
   have hb0 : (entry.envAt c.k (gE c) c.m0).regions[0]? = some (c.base, frameSize + 8) :=
     base0 hA0 hA.fixed c.m0 _
@@ -329,10 +329,10 @@ theorem entry_final (G : Hyps PR C c x R) :
       (Classical.byContradiction fun h ↦ hne (hsame a h))).calm
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
-    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrdi : reg s1.data .rdi = c.res := leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+    exact leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
+  have hrdi : reg s1.data .rdi = c.res := leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
   have hrsi : reg s1.data .rsi = c.inp := by
-    rw [show reg s1.data .rsi = _ from hm.regs .rsi (.ptr 1 0) (by heavy_decide)]
+    rw [show reg s1.data .rsi = _ from hm.regs .rsi (.ptr 1 0) (by decide +kernel)]
     show (entry.envAt c.k (gE c) c.m0).base 1 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (b := c.inp) (n := 192) (by rw [show (entry.envAt c.k (gE c) c.m0).regions =
       entry.regions (gE c) from rfl, entry_regions]; rfl)]
@@ -340,7 +340,7 @@ theorem entry_final (G : Hyps PR C c x R) :
   have hb2 : (entry.envAt c.k (gE c) c.m0).base 2 = c.outp :=
     Env.base_eq (base2 rfl hA.fixed c.m0 _)
   have hrdx : reg s1.data .rdx = c.outp := by
-    rw [show reg s1.data .rdx = _ from hm.regs .rdx (.ptr 2 0) (by heavy_decide)]
+    rw [show reg s1.data .rdx = _ from hm.regs .rdx (.ptr 2 0) (by decide +kernel)]
     show (entry.envAt c.k (gE c) c.m0).base 2 + BitVec.ofInt 64 0 = _
     rw [hb2]
     simp
@@ -399,7 +399,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
     (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
-    (by heavy_decide) ?_) fun s2 h ↦ ?_
+    (by decide +kernel) ?_) fun s2 h ↦ ?_
   · intro s2 hq
     obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost⟩ := hq
     rw [hrdi, hrdx] at hrp hpost
@@ -424,7 +424,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by decide),
       fun _ hq ↦ (List.not_mem_nil hq).elim,
       by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he rfl (hfx' _),
-      fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
+      fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by decide +kernel)
         (h.elim id False.elim)),
       hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
       hk1, hn2, hpost⟩
