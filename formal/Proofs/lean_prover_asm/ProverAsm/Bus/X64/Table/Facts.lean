@@ -26,7 +26,7 @@ The stack's lemmas are `Products`' (`Products.rsp_sub_toNat`, `scratchRet_iff`, 
 namespace ProverAsm.Bus.X64.Table
 
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
-open ProverAsm.Bus.X64.Products (Out rsp_sub_toNat scratchRet_iff below_iff stack_mapped UsizeAt.mapped
+open ProverAsm.Bus.X64.Products (rsp_sub_toNat scratchRet_iff below_iff stack_mapped UsizeAt.mapped
   Mapped.append VecAt.mapped apart_of_bytes inRange_add_self and_mask_lt)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
@@ -41,6 +41,10 @@ set_option Elab.async false
 /-- The regions `TablePre` keeps apart: the arguments', `IN_TASK`'s byte and the `tls_index`. -/
 def preRs [Kraken.Labels] (sc : Scratches) (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
   a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
+/-- The function's outer memory: the runtime's at the entry and the stack below the frame of 48 bytes. -/
+def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (x : BitVec 64) : Prop :=
+  σ0.own x ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) x
 
 /-- The frame's heap part: what `TablePost` lets the body change besides the stack, the frame's writes
 `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the arguments'
