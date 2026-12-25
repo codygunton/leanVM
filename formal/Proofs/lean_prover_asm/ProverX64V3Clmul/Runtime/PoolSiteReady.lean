@@ -12,7 +12,7 @@ hypotheses `PoolSiteOf` names (`TlsLayout`, `OffLive`, `LinesOffPool`):
 
 - `poolSite_one`: one thread; the pool's clause is vacuous, `LinesOffPool` and `LiveApart` unused.
 - `poolSite_of_ready`: any number of threads; with two or more, the pool's clause from `PoolReady`'s
-  `PoolPre`, `LiveApart` and `LinesOffPool`.
+  `PoolPre`, `LiveApart` and `LinesOffPool`, and the pool's blocks live (`PoolReady`'s `PoolLive`).
 
 `IN_TASK` is `sc.tbs 0 + IN_TASK@DTPOFF` and `WORKER_ID` is `cell = sc.tbs 0 + WORKER_ID@DTPOFF`
 (`PoolReady`): both are fixed by the workers' blocks `sc.tbs`, so a run's dispatch and its `finish`
@@ -53,6 +53,7 @@ theorem poolSite_one (hT : T = 1) (h : PoolReady σ T pool wp cell sc d)
   itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
   cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
   pool := fun h2 ↦ absurd h2 (by omega)
+  poolLive := fun h2 ↦ absurd h2 (by omega)
 
 /-- **`PoolSite`**: `poolSite_one`'s facts, and with two threads or more the pool's: `PoolPre` is
 `PoolReady`'s, its memory off the runtime's state given the live blocks apart (`LiveApart`) and no
@@ -72,6 +73,7 @@ theorem poolSite_of_ready (hla : LiveApart σ d) (h : PoolReady σ T pool wp cel
   itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
   cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
   pool := fun h2 ↦ ⟨pool, wp, h.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
+  poolLive := fun _ ↦ ⟨pool, wp, h.2.1.pool, h.2.2.2.2.2.2⟩
 
 end
 

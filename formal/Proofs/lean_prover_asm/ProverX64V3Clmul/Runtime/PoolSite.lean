@@ -32,7 +32,9 @@ variable [Kraken.Labels]
 - `statM`, `statOff`: the statics (`Statics`) data memory, off the runtime's state;
 - `itOff`, `cellOff`: `IN_TASK` and `WORKER_ID`'s 8 bytes off the runtime's state;
 - `pool`: for `T ≥ 2`, the pool at `p` with the workers' array at `wp` between two dispatches
-  (`PoolPre`), its memory off the runtime's state. -/
+  (`PoolPre`), its memory off the runtime's state;
+- `poolLive`: for `T ≥ 2`, the pool's blocks live (`PoolLive`: the `Pool`, the workers' array, each
+  started worker's thread block), for the pool `PoolAt` fixes (`PoolReady`'s). -/
 structure PoolSite (T : Nat) (it cell : BitVec 64) (w0 : Nat) (σ : RtState) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   pub : PubPre T it cell w0 σ d
@@ -43,6 +45,7 @@ structure PoolSite (T : Nat) (it cell : BitVec 64) (w0 : Nat) (σ : RtState) (tb
   cellOff : ∀ i < 8, OffRt σ T tbs off lines (cell + BitVec.ofNat 64 i)
   pool : 2 ≤ T → ∃ p wp, PoolPre p wp T it cell σ d ∧
     ∀ q, PoolMem p wp T d q → OffRt σ T tbs off lines q
+  poolLive : 2 ≤ T → ∃ p wp, PoolAt p wp T d ∧ PoolLive σ p wp T d
 
 end
 

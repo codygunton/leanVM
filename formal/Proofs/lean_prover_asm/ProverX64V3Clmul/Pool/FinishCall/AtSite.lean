@@ -224,6 +224,25 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   app : ∃ A : ASrc, A.Bs = Bs0 ∧
     AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
+/-- **`PoolBlks` at a dispatch site**, for blocks `Bl` holding no byte of the pool's memory
+(`hoff`): with two threads or more, each byte of the pool's memory is in one of the pool's blocks,
+live (`PoolSite.poolLive`, for the pool `PoolAt` fixes: `poolAt_unique`); a started worker's parker
+word in its thread's block (`inRange_parker`). -/
+theorem PoolBlks.of_site {T w0 : Nat} {it cell : BitVec 64} {σ : RtState} {tbs : Nat → BitVec 64}
+    {off : Nat} {lines : Nat → BitVec 64 × Nat} {Bl : List (BitVec 64 × Nat)} {d : DataMem}
+    (PS : PoolSite T it cell w0 σ tbs off lines d)
+    (hoff : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ b ∈ Bl, ∀ q, InRange b.1 b.2 q →
+      ¬ PoolMem p wp T d q) :
+    PoolBlks T σ Bl d where
+  live := fun hT p wp hpa q hq ↦ by
+    obtain ⟨p0, wp0, hpa0, hp, hw, ht⟩ := PS.poolLive hT
+    obtain ⟨rfl, rfl⟩ := poolAt_unique hpa hpa0
+    rcases hq with hq | hq | ⟨i, hi, ho, hq⟩
+    · exact ⟨_, hp, hq⟩
+    · exact ⟨_, hw, hq⟩
+    · exact ⟨_, (ht i hi ho).1, inRange_parker hq⟩
+  off := hoff
+
 omit [Kraken.Labels] in
 /-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
 theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L : Nat}
