@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.E3Links
+import ProverAsm.Model.Segments.SegEmits
 import ProverAsm.Heavy
 
 /-!
@@ -43,11 +44,15 @@ section Ops
 
 variable {T : Type} {A : Nat → Prop} {m n : SegMem T}
 
-theorem RestEq.symm {m n : Mem T} (h : RestEq m n) : RestEq n m :=
-  congrArg (fun q : Mem T ↦ { q with cells := m.cells }) (Eq.symm h)
+theorem RestEq.eq {m n : Mem T} (h : RestEq m n) : { m with cells := n.cells } = n := h
 
-theorem RestEq.trans {a b c : Mem T} (h : RestEq a b) (h' : RestEq b c) : RestEq a c :=
-  (congrArg (fun q : Mem T ↦ { q with cells := c.cells }) h).trans h'
+theorem RestEq.symm {m n : Mem T} (h : RestEq m n) : RestEq n m := by
+  have e := congrArg (fun q : Mem T ↦ { q with cells := m.cells }) h.eq.symm
+  exact e
+
+theorem RestEq.trans {a b c : Mem T} (h : RestEq a b) (h' : RestEq b c) : RestEq a c := by
+  have e := congrArg (fun q : Mem T ↦ { q with cells := c.cells }) h.eq
+  exact e.trans h'.eq
 
 namespace Same
 
@@ -59,11 +64,17 @@ theorem symm (h : Same A m n) : Same A n m :=
 theorem own_eq (h : Same A m n) (c : Nat) : m.own c = n.own c := by
   simp only [SegMem.own, h.seg]
 
-theorem used (h : Same A m n) : m.mem.used = n.mem.used := congrArg Mem.used h.rest
+theorem used (h : Same A m n) : m.mem.used = n.mem.used := by
+  have e := congrArg Mem.used h.rest.eq
+  exact e
 
-theorem pages (h : Same A m n) : m.mem.pages = n.mem.pages := congrArg Mem.pages h.rest
+theorem pages (h : Same A m n) : m.mem.pages = n.mem.pages := by
+  have e := congrArg Mem.pages h.rest.eq
+  exact e
 
-theorem g (h : Same A m n) : m.mem.g = n.mem.g := congrArg Mem.g h.rest
+theorem g (h : Same A m n) : m.mem.g = n.mem.g := by
+  have e := congrArg Mem.g h.rest.eq
+  exact e
 
 /-- An update of the segment that keeps its ranges. -/
 theorem upd (h : Same A m n) {g g' : Segment} (e : g = g') (ho : g.own = m.seg.own)
@@ -83,11 +94,12 @@ theorem ensure (h : Same A m n) (c : Nat) : Same A (m.ensure c) (n.ensure c) :=
 
 theorem fresh (h : Same A m n) (c : Nat) : m.fresh c = n.fresh c := by
   by_cases hA : A c
-  · simp only [SegMem.fresh, SegMem.foreign, h.seg, h.pages, h.cells c hA]
-  · have hc : low ≤ c ∧ m.seg.parLo ≤ c := by
+  · unfold SegMem.fresh SegMem.foreign
+    rw [h.seg, h.pages, h.cells c hA]
+  · have hc : Segments.low ≤ c ∧ m.seg.parLo ≤ c := by
       by_contra hc
       exact hA (h.low c hc)
-    have h1 : Nat.ble low c = true := Nat.ble_eq.mpr hc.1
+    have h1 : Nat.ble Segments.low c = true := Nat.ble_eq.mpr hc.1
     have h2 : Nat.ble n.seg.parLo c = true := Nat.ble_eq.mpr (h.seg ▸ hc.2)
     simp only [SegMem.fresh, SegMem.foreign, h.seg, h1, h2, Bool.and_true, Bool.or_not_self,
       ↓reduceIte]

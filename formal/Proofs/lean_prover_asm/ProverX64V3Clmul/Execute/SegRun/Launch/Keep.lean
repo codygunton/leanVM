@@ -559,7 +559,7 @@ theorem worker_in {m : Nat} (hnw : ∀ i < m, NoWrap (pg i) pageBytes) {q : BitV
       Nat.mul_le_mul_left _ hj
     rw [Nat.mul_add, Nat.mul_one] at hle
     unfold SegRun.slot
-    exact inRange_off (by omega)
+    exact inRange_off (show outBytes * j + i < outBytes * segmentCount n c.threads by omega)
   · refine .inr ⟨_, page_mem hk, cell_in_page (hnw _ ?_) hin⟩
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]
     exact hk
@@ -866,7 +866,7 @@ theorem LaunchKeep.objsCells (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     exact a2 i hi
 
 /-- **The cells no segment owns stay `yp`'s.** -/
-theorem LaunchKeep.cellsRest (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
+theorem LaunchKeep.cellsRest (hso : Sofar c σ (bl ++ own) tb d)
     (hK : LaunchKeep c yp p n ob pg es bl own σ tb d)
     (E : LaunchEff c yp p n ob pg bl own nb Wp σ tb d σ' tb' d')
     (hP : PoolOff c (bl ++ own) d Wp) : CellsRest c yp p n pg d' := by
@@ -1030,7 +1030,7 @@ theorem LaunchKeep.ran (hL : Layout c)
     RanKeep c yp p n ob pg obl es bl (own ++ nb) σ' tb' d' := by
   have A := hK.agree hL hpre hso E hP
   refine ⟨hK.mergeKeep hL hso E A fun g e b hb ↦ hso'.stackLive b (table_live E.table e hb),
-    hK.objsCells hL hso E A, hK.cellsRest hL hso E hP, ?_, fun j hj x hx e ↦ hobl j hj x hx ?_⟩
+    hK.objsCells hL hso E A, hK.cellsRest hso E hP, ?_, fun j hj x hx e ↦ hobl j hj x hx ?_⟩
   · obtain ⟨hm, -, -, -, -, -, -, hM, -⟩ := hK.objs
     exact hM.full.fresh
   · rw [e]
