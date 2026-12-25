@@ -28,7 +28,7 @@ open ProverAsm.Model.Segments (RawTable Over foldHash h2)
 
 /-- The probe's facts at `st`, in a run from `m`: the frame, RBP the control bytes, R10 the mask,
 RDX the key, XMM1's bytes the key's `h2`; the control bytes and the buckets' keys in memory, none
-in the frame and each below `2 ^ 63`. -/
+in the frame and none the last address. -/
 structure ProbeAt (m : MachineData) (t : RawTable Over) (ctrl : BitVec 64) (key : Nat)
     (st : MachineData) : Prop where
   rsp : rspOf st = stackBelow m 200
@@ -40,12 +40,12 @@ structure ProbeAt (m : MachineData) (t : RawTable Over) (ctrl : BitVec 64) (key 
   h2 : H2At (st.zmms.get512 .mm1) (h2 (foldHash key)).toNat
   ctrlB : ∀ j < t.mask + 16, st.dmem.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
   ctrlA : ∀ j < t.mask + 16,
-    (ctrl + BitVec.ofNat 64 j).toNat < 2 ^ 63 ∧ ¬ InFrame m (ctrl + BitVec.ofNat 64 j)
+    (ctrl + BitVec.ofNat 64 j).toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m (ctrl + BitVec.ofNat 64 j)
   emptyCtrl : t.mask = 0 → ∀ j < 16, 0x80 ≤ (t.ctrl j).toNat
   keyW : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 →
     WordAt st.dmem (bucketAt ctrl (j &&& t.mask)) 4 (t.key (j &&& t.mask))
   keyA : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 → ∀ q < 4,
-    (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧
+    (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
       ¬ InFrame m (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q)
   maskLt : t.mask < 2 ^ 64
   keyLt : key < 2 ^ 32
@@ -120,8 +120,8 @@ theorem group_region {m st : MachineData} {t : RawTable Over} {ctrl : BitVec 64}
     (hA : ProbeAt m t ctrl key st) {pos : Nat} (hpos : pos ≤ t.mask) :
     Mapped st.dmem (ctrl + BitVec.ofNat 64 pos) 16 ∧ NoWrap (ctrl + BitVec.ofNat 64 pos) 16 ∧
       Apart (stackBelow m 208) 216 (ctrl + BitVec.ofNat 64 pos) 16 := by
-  refine ⟨fun i hi ↦ ?_, noWrap_of_low (by
-      have := (hA.ctrlA pos (by omega)).1; exact this) (by decide),
+  refine ⟨fun i hi ↦ ?_, noWrap_of_low (fun i hi ↦ by
+      rw [ctrl_add]; exact (hA.ctrlA (pos + i) (by omega)).1),
     apart_of_bytes hA.noWrap (by decide) (by decide) fun i hi hin ↦
       (hA.ctrlA (pos + i) (by omega)).2 (by rw [← ctrl_add]; exact hin)⟩
   rw [ctrl_add, hA.ctrlB (pos + i) (by omega)]
@@ -133,10 +133,7 @@ theorem key_region {m st : MachineData} {t : RawTable Over} {ctrl : BitVec 64} {
     (hA : ProbeAt m t ctrl key st) {j : Nat} (hj : j < t.mask + 16) (hf : (t.ctrl j).toNat < 0x80) :
     Mapped st.dmem (bucketAt ctrl (j &&& t.mask)) 4 ∧ NoWrap (bucketAt ctrl (j &&& t.mask)) 4 ∧
       Apart (stackBelow m 208) 216 (bucketAt ctrl (j &&& t.mask)) 4 := by
-  refine ⟨(hA.keyW j hj hf).1, noWrap_of_low (by
-      have := (hA.keyA j hj hf 0 (by decide)).1
-      rwa [show bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 0 = bucketAt ctrl (j &&& t.mask) from
-        BitVec.add_zero _] at this) (by decide),
+  refine ⟨(hA.keyW j hj hf).1, noWrap_of_low fun i hi ↦ (hA.keyA j hj hf i hi).1,
     apart_of_bytes hA.noWrap (by decide) (by decide) fun i hi hin ↦
       (hA.keyA j hj hf i hi).2 hin⟩
 

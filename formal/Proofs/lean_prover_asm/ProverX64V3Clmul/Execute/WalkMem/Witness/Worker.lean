@@ -1055,7 +1055,11 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   ownApart := ownApart_w hhi
   wOk := wOk_ww hS hhi
   wGot := wGot_ww hhi
-  slotsLow := by decide
+  slotsLow := by
+    rw [wwm_hi hhi]
+    have h : wkE.base.toNat + outBytes * 2 < 2 ^ 63 := by decide
+    unfold outBytes at h ⊢
+    omega
   table := table_w hS hhi
   hints := ⟨hintsConsts (by omega), vtableAt,
     vtableOffStack (by omega)⟩
