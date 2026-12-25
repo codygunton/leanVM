@@ -16,6 +16,7 @@ two modules' buckets of `32` bytes are the same.
 namespace ProverAsm.Model.End.Repr
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.HashTable
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At derefIdx OpAt)
 
 @[expose] public section
 

@@ -488,7 +488,7 @@ theorem tag_of {pc : Nat} (hr : r.Ok rt S) (hpc : pc < r.prog.length) {env : Env
   show (UnOp.apply (.zext .W8) .W32 (env.load 11 0 1)).toNat = _
   rw [env_load, hb, instr_word hr hkeep hpc h33 h35 (by omega), wordOf_one]
   have := opTag_byte (instr_opAt hr hpc)
-  unfold Repr.byteAt at this
+  unfold ProverX64V3Clmul.Shim.DecodeOp.byteAt at this
   rw [this]
   exact tag_eval (opTag_lt _)
 

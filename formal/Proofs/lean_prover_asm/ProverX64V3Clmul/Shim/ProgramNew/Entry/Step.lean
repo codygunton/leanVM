@@ -264,7 +264,7 @@ theorem tag_byte (hr : r.Ok rt S) (hn0 : 0 < r.prog.length) {d : DataMem}
   have hr0 := restrict_of_mem (d := r.m0.dmem) hmem (i := 0) (by dsimp only; omega) (by decide)
   dsimp only at hr0
   rw [hd, ← hop]
-  unfold Repr.byteAt elemAddr
+  unfold ProverX64V3Clmul.Shim.DecodeOp.byteAt elemAddr
   rw [Repr.addr_add, Nat.mul_zero, Nat.add_zero, hr0]
 
 /-- **`prog`'s buffer as region `11`** of `ent3`, new at the edge from `ent2`. -/

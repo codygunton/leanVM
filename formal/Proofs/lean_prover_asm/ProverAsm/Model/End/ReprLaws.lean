@@ -29,6 +29,7 @@ namespace ProverAsm.Model.End.Repr
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Execute.WalkMem
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At derefIdx OpAt)
 
 @[expose] public section
 
