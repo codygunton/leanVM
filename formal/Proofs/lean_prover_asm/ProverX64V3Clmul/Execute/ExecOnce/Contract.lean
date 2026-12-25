@@ -139,19 +139,36 @@ def EmptyRawTableAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d (addrOf SegRun.Args.emptyTableLabel) 8 (addrOf SegRun.Args.emptyGroupLabel).toNat ∧
     ∀ i < 3, WordAt d (addrOf SegRun.Args.emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
 
+/-- **`finish`'s read-only objects** in `d`: the `call` words of the jobs' vtables of the fixups'
+pass (`fixVt`, its trampoline `finishFixupsTrampoline`) and of the counts' pass (`cntVt`,
+`finishCountsTrampoline`), which the pool's `drain` calls, each vtable not wrapping; the fixups'
+jump table (`fixupsJT`, six entries, `JTEntryAt`), below `2 ^ 63`. -/
+def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall) 8
+      (Kraken.label! finishFixupsTrampoline).toBitVec.toNat ∧
+    NoWrap (Kraken.label! fixVt).toBitVec (vtableCall + 8) ∧
+    WordAt d ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall) 8
+      (Kraken.label! finishCountsTrampoline).toBitVec.toNat ∧
+    NoWrap (Kraken.label! cntVt).toBitVec (vtableCall + 8) ∧
+    (∀ i < 6, JTEntryAt d i) ∧ ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63
+
 /-- **`segments::run`'s own read-only objects besides its pools** in `d`: the segment worker's job
 vtable (`SegWorkerVtAt`), hashbrown's empty `RawTable` (`EmptyRawTableAt`), the 16-aligned
 constants of `Prediction::args` and the worker (`SegRun.Args.argsConsts`: the static empty group, the
-lookups, `.LCPI502_2`, the seeds' pool) and `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`). -/
+lookups, `.LCPI502_2`, the seeds' pool), `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`) and
+`finish`'s (`FinishRoAt`). -/
 def SegRunRoAt [Kraken.Labels] (d : DataMem) : Prop :=
   SegWorkerVtAt d ∧ EmptyRawTableAt d ∧
     (∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0) ∧
-    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0]
+    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d
 
-/-- The regions of `SegRunRoAt`'s objects. -/
+/-- The regions of `SegRunRoAt`'s objects (of `finish`'s vtables, the `call` word). -/
 def segRunRoRegions [Kraken.Labels] : List Region :=
   [(addrOf SegRun.segWorkerVt, vtableCall + 8), (addrOf SegRun.Args.emptyTableLabel, 32),
-    (addrOf SegRun.ownLowLabel, 4)] ++ SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16)
+    (addrOf SegRun.ownLowLabel, 4),
+    ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
+    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)] ++
+    SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16)
 
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
@@ -221,13 +238,14 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
       ¬ TableMem tb p ∧ ¬ E.writes m p
   /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory,
   not wrapping, apart from the GOT slots, off the stack, none of its bytes the runtime's, written by
-  the run (`WalkW`) or a dispatch (`E.writes`), or `TABLE`'s; the static empty group apart from the
-  seeds' pool (`Prediction::args`' `groupPool`). -/
+  the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment (`E.reads`), or
+  `TABLE`'s; the static empty group apart from the seeds' pool (`Prediction::args`' `groupPool`). -/
   segRo : SegRunRoAt m.dmem ∧
     (∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
         ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
-        ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i)) ∧
+        ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ E.reads m (r.1 + BitVec.ofNat 64 i)) ∧
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
 
 /-- **A region of `SegRunPre`'s other read-only objects** (`segRunRoRegions`): data memory, not
