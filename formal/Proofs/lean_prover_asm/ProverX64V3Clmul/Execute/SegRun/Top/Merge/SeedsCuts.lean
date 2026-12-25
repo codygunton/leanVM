@@ -38,6 +38,9 @@ def aligned14 (c : Cut2) : Cut2 := { c with bounds := spillAligned ++ [alignFact
 /-- The seeds' control bytes' pointer. -/
 def seedCtrl : Sym := .load 13 376 8
 
+/-- `2462`, past the head's checks: no window (`Merge.SeedsP`). -/
+def cSeedsIn : Cut2 := sc 2462 [] (words := hw) (rs := [outR]) (al := [outAl])
+
 /-- `2462`: the seeds' first group (region 14, 16 bytes; writable and dirty, as a region new after
 `free`'s call must be). -/
 def cSeeds0 : Cut2 :=
