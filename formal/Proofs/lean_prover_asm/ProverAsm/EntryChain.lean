@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.StatementX64.Image
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.StdStatics
 
 /-!
 # Two calls of the entries in a row
@@ -132,6 +133,37 @@ theorem tables_mem : (addrOf Build.X64.gPowTablesLabel, 56) ∈ imageRegions :=
 theorem dlog_mem : (addrOf Build.X64.dlogTableLabel, 664) ∈ imageRegions :=
   static_mem_image (by decide +kernel)
 
+theorem spawnMin_mem : (addrOf spawnMinLabel, 8) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem threadIdCounter_mem : (addrOf threadIdCounterLabel, 8) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem minStackDlsym_mem : (addrOf minStackDlsymLabel, 8) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem envLock_mem : (addrOf envLockLabel, 12) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem statxState_mem : (addrOf statxStateLabel, 1) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+/-- Each of `std`'s private statics is one of the image's regions, or `SPAWN_HOOKS`. -/
+theorem stdStatics_cases {tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ stdStatics tb) :
+    r ∈ imageRegions ∨ r = (spawnHooksCell tb, 16) := by
+  simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+  exacts [.inl spawnMin_mem, .inl threadIdCounter_mem, .inl minStackDlsym_mem, .inl envLock_mem, .inl statxState_mem,
+    .inr rfl]
+
+/-- A byte of `std`'s private statics is the statics' memory's or the image's. -/
+theorem stdStatic_held {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} (hM : ∀ p, TlsCells tb cell off p → M p)
+    {p : BitVec 64} (h : StdStatic tb p) : M p ∨ InRegions imageRegions p := by
+  obtain ⟨r, hr, hp⟩ := h
+  rcases stdStatics_cases hr with h | rfl
+  · exact .inr ⟨r, h, hp⟩
+  · exact .inl (hM p (.inr (.inr (.inr (.inr hp)))))
+
 /-- A static as the image holds it survives a change of memory that keeps the image's bytes. -/
 theorem Fresh.of_agree {d d' : DataMem} {l : Label} (h : Fresh d l)
     (hag : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p) : Fresh d' l := fun t ht hl ↦
@@ -251,8 +283,10 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦
         himg topo_mem i (by unfold topoBytes at hi; omega)⟩
-  · rcases hpool with ⟨hu, hf, hw, hcn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
-    · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, hcn, line, fun i hi ↦ ?_, hl⟩
+  · rcases hpool with ⟨hu, hf, hw, hcn, hstd, hsm, hsn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
+    · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, hcn,
+        hstd.of_agree fun p hp ↦ hag p (stdStatic_held htls hp), fun i hi ↦ hk _ (hsm i hi), hsn, line,
+        fun i hi ↦ ?_, hl⟩
       · obtain ⟨s, hs, hs0⟩ := hu
         exact ⟨s, wordAt_of_agree hs ((himg pool_mem).sub (k := 8) (by omega)), hs0⟩
       obtain ⟨h1, h2, h3, h4⟩ := hts i hi

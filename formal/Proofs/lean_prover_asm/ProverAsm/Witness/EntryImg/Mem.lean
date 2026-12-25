@@ -94,8 +94,9 @@ def poolBlock : List UInt8 := List.replicate 576 0 ++ w 0x10000320 ++ w 1 ++ Lis
 def workersBytes : List UInt8 := w 0 ++ [3, 0, 0, 0] ++ List.replicate 12 0
 
 /-- The thread-local block's 256 bytes: `SCRATCH` empty (borrow flag, capacity, the dangling buffer `0x40`, length,
-state byte `1`, as `.tdata` holds it), then zeros (`WORKER_ID` at `0x40`, `IN_TASK` at `0x60`, `KEYS` at `0x80`). -/
-def tlsBlock : List UInt8 := w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ [1] ++ List.replicate 7 0 ++ List.replicate 216 0
+state byte `1`, as `.tdata` holds it), then zeros (`WORKER_ID` at `0x40`, `IN_TASK` at `0x60`, `KEYS` at `0x80`) but
+`SPAWN_HOOKS`' state byte, `1`, at `0xA8` (`SPAWN_HOOKS` at `0xA0`, as `.tdata` holds it). -/
+def tlsBlock : List UInt8 := w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ [1] ++ List.replicate 135 0 ++ [1] ++ List.replicate 87 0
 
 /-- The heap's bump value: nothing allocated on the fresh path, past the pool's two blocks on the ready path. -/
 def bump : Bool → Nat
@@ -244,22 +245,22 @@ end
 
 theorem pool_ne_topo : poolLabel ≠ topologyLabel := by decide +kernel
 
-theorem dat_size_topo : ∀ i < 13, (dat i).1 = topologyLabel → datSize i = 24 := by decide +kernel
+theorem dat_size_topo : ∀ i < 15, (dat i).1 = topologyLabel → datSize i = 24 := by decide +kernel
 
-theorem dat_size_pool : ∀ i < 13, (dat i).1 = poolLabel → datSize i = 16 := by decide +kernel
+theorem dat_size_pool : ∀ i < 15, (dat i).1 = poolLabel → datSize i = 16 := by decide +kernel
 
 section
 variable [Kraken.Labels]
 
 theorem staticBytes_topo : staticBytes true (dat 1) = topoReady := ite_eq_left ⟨rfl, dat1_eq⟩
 
-theorem staticBytes_pool : staticBytes true (dat 4) = poolSet := by
-  have h1 : ¬ (true = true ∧ (dat 4).1 = topologyLabel) := fun h ↦
-    pool_ne_topo ((congrArg Prod.fst dat4_eq).symm.trans h.2)
-  have h2 : true = true ∧ (dat 4).1 = poolLabel := ⟨rfl, congrArg Prod.fst dat4_eq⟩
+theorem staticBytes_pool : staticBytes true (dat 5) = poolSet := by
+  have h1 : ¬ (true = true ∧ (dat 5).1 = topologyLabel) := fun h ↦
+    pool_ne_topo ((congrArg Prod.fst dat5_eq).symm.trans h.2)
+  have h2 : true = true ∧ (dat 5).1 = poolLabel := ⟨rfl, congrArg Prod.fst dat5_eq⟩
   rw [staticBytes, ite_eq_right h1, ite_eq_left h2]
 
-theorem length_staticBytes {r : Bool} {i : Nat} (hi : i < 13) : (staticBytes r (dat i)).length = datSize i := by
+theorem length_staticBytes {r : Bool} {i : Nat} (hi : i < 15) : (staticBytes r (dat i)).length = datSize i := by
   unfold staticBytes
   split
   · rename_i h
@@ -281,8 +282,8 @@ def datSeg (r : Bool) (i : Nat) : Seg := (datAddr i, datSize i, staticBytes r (d
 
 /-- `lowLay`'s regions. -/
 def lowSegs (r : Bool) : List Seg :=
-  [datSeg r 1, datSeg r 4, datSeg r 2, (0xA000, 104, gotBytes), datSeg r 0, datSeg r 3, datSeg r 5, datSeg r 6,
-    datSeg r 7, datSeg r 8, datSeg r 9, datSeg r 10, datSeg r 11, datSeg r 12]
+  [datSeg r 1, datSeg r 5, datSeg r 2, (0xA000, 104, gotBytes), datSeg r 0, datSeg r 4, datSeg r 6, datSeg r 7,
+    datSeg r 8, datSeg r 10, datSeg r 11, datSeg r 12, datSeg r 13, datSeg r 14, datSeg r 3, datSeg r 9]
 
 /-- `relLay`'s regions. -/
 def relSegs : List Seg :=
@@ -310,7 +311,7 @@ theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
   intro s hs
   rcases List.mem_append.1 hs with hs | hs
   · simp only [lowSegs, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact length_staticBytes (by decide)
     · exact length_staticBytes (by decide)
     · exact length_staticBytes (by decide)
@@ -381,22 +382,24 @@ theorem hold_rel {r : Bool} {j : Nat} (hj : j < proverRelro.length) :
       (List.mem_append_left _ (List.mem_map.2 ⟨_, mem_zipIdx_getElem hj, rfl⟩)))
   exact hold h
 
-theorem hold_dat {r : Bool} {i : Nat} (hi : i < 13) :
+theorem hold_dat {r : Bool} {i : Nat} (hi : i < 15) :
     HoldsAt (mem r) (BitVec.ofNat 64 (datAddr i)) (staticBytes r (dat i)) := by
   interval_cases i
   · exact hold_low (k := 4) (datSeg r 0) rfl
   · exact hold_low (k := 0) (datSeg r 1) rfl
   · exact hold_low (k := 2) (datSeg r 2) rfl
-  · exact hold_low (k := 5) (datSeg r 3) rfl
-  · exact hold_low (k := 1) (datSeg r 4) rfl
-  · exact hold_low (k := 6) (datSeg r 5) rfl
-  · exact hold_low (k := 7) (datSeg r 6) rfl
-  · exact hold_low (k := 8) (datSeg r 7) rfl
-  · exact hold_low (k := 9) (datSeg r 8) rfl
-  · exact hold_low (k := 10) (datSeg r 9) rfl
-  · exact hold_low (k := 11) (datSeg r 10) rfl
-  · exact hold_low (k := 12) (datSeg r 11) rfl
-  · exact hold_low (k := 13) (datSeg r 12) rfl
+  · exact hold_low (k := 14) (datSeg r 3) rfl
+  · exact hold_low (k := 5) (datSeg r 4) rfl
+  · exact hold_low (k := 1) (datSeg r 5) rfl
+  · exact hold_low (k := 6) (datSeg r 6) rfl
+  · exact hold_low (k := 7) (datSeg r 7) rfl
+  · exact hold_low (k := 8) (datSeg r 8) rfl
+  · exact hold_low (k := 15) (datSeg r 9) rfl
+  · exact hold_low (k := 9) (datSeg r 10) rfl
+  · exact hold_low (k := 10) (datSeg r 11) rfl
+  · exact hold_low (k := 11) (datSeg r 12) rfl
+  · exact hold_low (k := 12) (datSeg r 13) rfl
+  · exact hold_low (k := 13) (datSeg r 14) rfl
 
 theorem hold_got {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0xA000) gotBytes :=
   hold_low (k := 3) (0xA000, 104, gotBytes) rfl
@@ -485,7 +488,7 @@ theorem fresh_of (P : LabelPlan) {r : Bool} {l : Label}
   exact relroAt_of_holds h
 
 /-- A static of one run of bytes that no path changes holds them. -/
-theorem hold_static (P : LabelPlan) {r : Bool} {i : Nat} {l : Label} {bs : List UInt8} (hi : i < 13)
+theorem hold_static (P : LabelPlan) {r : Bool} {i : Nat} {l : Label} {bs : List UInt8} (hi : i < 15)
     (he : dat i = (l, [.bytes bs])) (hr : r = false ∨ (l ≠ topologyLabel ∧ l ≠ poolLabel)) :
     HoldsAt (mem r) (addrOf l) bs := by
   have h := hold_dat (r := r) hi
@@ -500,8 +503,8 @@ theorem hold_topoR (P : LabelPlan) : HoldsAt (mem true) (addrOf topologyLabel) t
   exact h
 
 theorem hold_poolR (P : LabelPlan) : HoldsAt (mem true) (addrOf poolLabel) poolSet := by
-  have h := hold_dat (r := true) (i := 4) (by decide)
-  rw [← P.dat 4 (by decide), staticBytes_pool, dat4_eq] at h
+  have h := hold_dat (r := true) (i := 5) (by decide)
+  rw [← P.dat 5 (by decide), staticBytes_pool, dat5_eq] at h
   exact h
 
 /-- Each runtime function's GOT slot holds its address. -/

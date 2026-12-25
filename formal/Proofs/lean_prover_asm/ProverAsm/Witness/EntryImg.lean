@@ -156,9 +156,10 @@ theorem gotApart_win (P : LabelPlan) {a : BitVec 64} {n : Nat} (hn : a.toNat + n
 /-- The dispatcher's thread-local cells are in its block. -/
 theorem tlsCells_win (P : LabelPlan) {p : BitVec 64} (h : TlsCells tb0 cell0 0 p) :
     0x30000000 ≤ p.toNat ∧ p.toNat < 0x30000100 := by
-  unfold TlsCells keysCell scratchCell at h
-  rw [P.inTask, P.keys] at h
-  rcases h with h | h | h | h
+  unfold TlsCells keysCell spawnHooksCell scratchCell at h
+  rw [P.inTask, P.keys, P.spawnHooks] at h
+  rcases h with h | h | h | h | h
+  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
   · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
   · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
   · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
@@ -286,8 +287,8 @@ theorem img_win (P : LabelPlan) {p : BitVec 64} (h : InRegions imageRegions p) :
 
 /-- The statics' regions, as addresses and sizes. -/
 theorem data_regions (P : LabelPlan) :
-    relroRegions proverData = (List.range 13).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
-  have hl : (relroRegions proverData).length = 13 := (List.length_map _).trans data_length
+    relroRegions proverData = (List.range 15).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
+  have hl : (relroRegions proverData).length = 15 := (List.length_map _).trans data_length
   apply List.ext_getElem
   · rw [hl, List.length_map, List.length_range]
   · intro i h1 h2
@@ -298,12 +299,34 @@ theorem data_regions (P : LabelPlan) :
     rw [hr, e, P.dat i (hl ▸ h1), List.getElem_map, List.getElem_range]
     rfl
 
+/-- The five thread-locals' offsets and sizes, as numbers. -/
+theorem tlsCellOffs_eq (P : LabelPlan) : tlsCellOffs =
+    ([(0, 40), (0x40, 8), (0x60, 1), (0x80, 24), (0xA0, 16)] : List (Nat × Nat)).map fun r ↦
+      (BitVec.ofNat 64 r.1, r.2) := by
+  have hk : addrOf keysDtpoffLabel = BitVec.ofNat 64 0x80 := P.keys
+  have hs : addrOf spawnHooksDtpoffLabel = BitVec.ofNat 64 0xA0 := P.spawnHooks
+  show [(addrOf scratchDtpoffLabel, 40), (addrOf workerIdDtpoffLabel, 8), (addrOf inTaskDtpoffLabel, 1),
+    (addrOf keysDtpoffLabel, 24), (addrOf spawnHooksDtpoffLabel, 16)] = _
+  rw [P.scratch, P.workerId, P.inTask, hk, hs]
+  rfl
+
+/-- **The thread-locals are apart in their block.** -/
+theorem tlsApart (P : LabelPlan) :
+    tlsCellOffs.Pairwise fun a b ↦ ∀ p, InRange a.1 a.2 p → ¬ InRange b.1 b.2 p := by
+  rw [tlsCellOffs_eq P, List.pairwise_map]
+  have h : ([(0, 40), (0x40, 8), (0x60, 1), (0x80, 24), (0xA0, 16)] : List (Nat × Nat)).Pairwise fun a b ↦
+      a.1 + a.2 ≤ b.1 ∧ b.1 + b.2 ≤ 2 ^ 62 := by decide
+  refine h.imp fun {a b} ⟨h0, h3⟩ p ha hb ↦ ?_
+  have h1 := (inRange_lit_iff (a := a.1) (n := a.2) (by omega)).1 ha
+  have h2 := (inRange_lit_iff (a := b.1) (n := b.2) h3).1 hb
+  omega
+
 theorem sectionsApart (P : LabelPlan) : ImageSectionsApart := by
   have hd : ∀ {p}, InRegions (relroRegions proverData) p → 0x8000 ≤ p.toNat ∧ p.toNat < 0xE000 := fun ⟨_, ha, hp⟩ ↦
     inRange_win (dat_reg P (r := false) ha).1 (by decide) hp
   have hr : ∀ {p}, InRegions (relroRegions proverRelro) p → 0x2000000 ≤ p.toNat ∧ p.toNat < 0x2200000 :=
     fun ⟨_, ha, hp⟩ ↦ inRange_win (rel_reg P (r := false) ha).1 (by decide) hp
-  refine ⟨fun p hp hq ↦ ?_, fun p hp hq ↦ ?_, ?_⟩
+  refine ⟨fun p hp hq ↦ ?_, fun p hp hq ↦ ?_, ?_, tlsApart P⟩
   · obtain ⟨a, ha, hpa⟩ := hp
     have h1 := inRange_win (ro_reg P (r := false) ha).1 (by decide) hpa
     obtain ⟨b, hb, hpb⟩ := hq
@@ -335,7 +358,7 @@ theorem imageSafe (P : LabelPlan) {r : Bool} : ImageSafe (σJ r) (mem r) := by
 /-! ## The statics -/
 
 /-- The address of a static, by its label. -/
-theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 13) {l : Label} (hl : (dat i).1 = l) :
+theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 15) {l : Label} (hl : (dat i).1 = l) :
     (addrOf l).toNat = datAddr i := by
   have h := dat_bounds i hi
   rw [← hl, P.dat i hi]
@@ -343,7 +366,7 @@ theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 13) {l : Label} (hl : (da
 
 theorem hold_tables (P : LabelPlan) {r : Bool} : HoldsAt (mem r) (addrOf Build.X64.gPowTablesLabel)
     (List.replicate 48 0 ++ [3, 0, 0, 0, 0, 0, 0, 0]) :=
-  hold_static P (by decide) dat6_eq (.inr tables_ne)
+  hold_static P (by decide) dat7_eq (.inr tables_ne)
 
 theorem tables_word (P : LabelPlan) {r : Bool} :
     ProverAsm.Runtime.WordAt (mem r) (addrOf Build.X64.gPowTablesLabel + 48#64) 4 3 :=
@@ -357,7 +380,7 @@ theorem gPowBlocks_nil (P : LabelPlan) {r : Bool} : Build.X64.gPowBlocks (mem r)
 
 theorem gPowTables (P : LabelPlan) {r : Bool} : Build.X64.GPowTablesAt (σJ r) (mem r) := by
   have ha : (addrOf Build.X64.gPowTablesLabel).toNat = 0xBC00 :=
-    static_win P (i := 6) (by decide) (congrArg Prod.fst dat6_eq)
+    static_win P (i := 7) (by decide) (congrArg Prod.fst dat7_eq)
   refine ⟨fun i hi h ↦ ?_, mapped_of (hold_tables P) 56 (by decide), ?_, ?_, .inl (tables_word P)⟩
   · have e := toNat_byte (a := addrOf Build.X64.gPowTablesLabel) (i := i) (hi := 0xE000) (by omega) (by decide)
     have := own_win h
@@ -416,6 +439,16 @@ theorem keysNoWrap (P : LabelPlan) : NoWrap (keysCell tb0) keysBytes := by
   rw [P.keys]
   decide
 
+theorem spawnMapped (P : LabelPlan) {r : Bool} : Mapped (mem r) (spawnHooksCell tb0) 16 := by
+  unfold spawnHooksCell
+  rw [P.spawnHooks]
+  exact mapped_at hold_tb 0xA0 16 (by decide +kernel)
+
+theorem spawnNoWrap (P : LabelPlan) : NoWrap (spawnHooksCell tb0) 16 := by
+  unfold spawnHooksCell NoWrap
+  rw [P.spawnHooks]
+  decide
+
 theorem noBlocks (P : LabelPlan) {r : Bool} {p : BitVec 64}
     (h : InRegions (Build.X64.gPowBlocks (mem r)) p) : False := by
   rw [gPowBlocks_nil P] at h
@@ -426,12 +459,25 @@ theorem noBlocks (P : LabelPlan) {r : Bool} {p : BitVec 64}
 
 theorem hold_poolF (P : LabelPlan) :
     HoldsAt (mem false) (addrOf poolLabel) [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0] :=
-  hold_static P (by decide) dat4_eq (.inl rfl)
+  hold_static P (by decide) dat5_eq (.inl rfl)
 
 /-- The fresh path: `POOL`'s `Once` word is `3`, not initialized. -/
 theorem poolUninit (P : LabelPlan) : PoolUninit (mem false) :=
   ⟨3, ⟨mapped_at (hold_poolF P) 8 4 (by decide), (wordOf_at (hold_poolF P) 8 4 (by decide)).trans (by decide +kernel)⟩,
     by decide⟩
+
+/-- **`std`'s private statics are as before the first spawn**: `ENV_LOCK` and `DLSYM` as the image holds them, no spawn
+hook, `SPAWN_HOOKS`' state byte the `1` of `.tdata`. -/
+theorem stdIdle (P : LabelPlan) : StdIdle tb0 (mem false) := by
+  have hE := hold_static P (r := false) (i := 3) (by decide) dat3_eq (.inl rfl)
+  have hD := hold_static P (r := false) (i := 13) (by decide) dat13_eq (.inl rfl)
+  unfold StdIdle spawnHooksCell
+  rw [P.spawnHooks]
+  refine ⟨⟨mapped_of hE 4 (by decide), (wordOf_base hE 4 (by decide)).trans (by decide +kernel)⟩,
+    ⟨mapped_of hD 8 (by decide), (wordOf_base hD 8 (by decide)).trans (by decide +kernel)⟩,
+    tlsWord 0xA0 8 0 (by decide) (by decide +kernel), 1, le_refl _, ?_⟩
+  rw [show tb0 + BitVec.ofNat 64 0xA0 + 8#64 = tb0 + BitVec.ofNat 64 0xA8 by decide]
+  exact tlsWord 0xA8 1 1 (by decide) (by decide +kernel)
 
 /-- The dispatcher's `WORKER_ID` is at the linked address. -/
 theorem workerCell_eq (P : LabelPlan) : hostWorkerCell tb0 = cell0 := congrArg (tb0 + ·) P.workerId
@@ -443,7 +489,8 @@ theorem staticsOk_fresh (P : LabelPlan) : StaticsOk (σJ false) tb0 cell0 0 (MJ 
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
     .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel),
-      by unfold NoWrap; decide, lineJ, tlsScratch, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+      by unfold NoWrap; decide, stdIdle P, spawnMapped P, spawnNoWrap P, lineJ, tlsScratch,
+      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, inTaskWord P, keysMapped P,
     keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
@@ -496,7 +543,7 @@ theorem poolPre (P : LabelPlan) :
   have hq : ∀ q, PoolMem poolJ wpJ 1 (mem true) q → 0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000338 := fun q h ↦
     live_win (poolMem_live h)
   have ht : (addrOf topologyLabel).toNat = 0x8000 := static_win P (i := 1) (by decide) dat1_eq
-  have hp : (addrOf poolLabel).toNat = 0x8800 := static_win P (i := 4) (by decide) (congrArg Prod.fst dat4_eq)
+  have hp : (addrOf poolLabel).toNat = 0x8800 := static_win P (i := 5) (by decide) (congrArg Prod.fst dat5_eq)
   have hc : (addrOf globalPanicCountLabel).toNat = 0x9800 :=
     static_win P (i := 2) (by decide) (congrArg Prod.fst dat2_eq)
   refine ⟨poolAt P, by unfold Apart; decide, fun q h ↦ ?_, fun h ↦ ?_, fun i hi h ↦ ?_,

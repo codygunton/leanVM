@@ -130,7 +130,8 @@ theorem labelPlan : @LabelPlan jlabels := by
   have hl := @LabelsAt.right jlabels _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
   refine @LabelPlan.mk jlabels (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hr rfl j hj)
     (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hl rfl j hj) (fun j hj ↦ ?_) (fun i hi ↦ ?_)
-    (h1 0 (by decide)) (h1 1 (by decide)) (h1 2 (by decide)) (h1 3 (by decide)) jhost_got
+    (h1 0 (by decide)) (h1 1 (by decide)) (h1 2 (by decide)) (h1 3 (by decide)) (h1 4 (by decide))
+    jhost_got
   · have hh := ht j hj
     have hj9 : j < 9 := tls_length ▸ hj
     have e : ((List.range 9).map tlsAddr).getD j 0 = tlsAddr j := by
@@ -138,7 +139,7 @@ theorem labelPlan : @LabelPlan jlabels := by
         Option.map_some, Option.getD_some]
     rw [e] at hh
     exact hh
-  · have hi' : i < (List.range 13).length := by rw [List.length_range]; exact hi
+  · have hi' : i < (List.range 15).length := by rw [List.length_range]; exact hi
     have hh := @LabelsAt.map jlabels _ _ _ _ _ hd List.length_range i hi'
     rw [List.getElem_range] at hh
     exact hh
@@ -167,12 +168,12 @@ theorem runtimeContracts (S Sw : Nat) (cell : BitVec 64) (off : Nat) :
   obtain ⟨_, hp⟩ := jhost_libc
   obtain ⟨_, hmc⟩ := jhost_memcpy
   obtain ⟨_, hms⟩ := jhost_memset
-  have hat : ∀ {i : Nat} {l : Label}, i < 13 → (dat i).1 = l → @addrOf jlabels l = BitVec.ofNat 64 (datAddr i) := by
+  have hat : ∀ {i : Nat} {l : Label}, i < 15 → (dat i).1 = l → @addrOf jlabels l = BitVec.ofNat 64 (datAddr i) := by
     intro i l hi hl
     rw [← hl]
     exact labelPlan.dat i hi
   exact @contracts_of jhost _ _ _ hp hmc hms jhost_dfKept (hat (i := 1) (by decide) dat1_eq)
-    (hat (i := 4) (by decide) (congrArg Prod.fst dat4_eq)) (hat (i := 2) (by decide) (congrArg Prod.fst dat2_eq))
+    (hat (i := 5) (by decide) (congrArg Prod.fst dat5_eq)) (hat (i := 2) (by decide) (congrArg Prod.fst dat2_eq))
     S Sw cell off
 
 #guard_axioms runtimeContracts
