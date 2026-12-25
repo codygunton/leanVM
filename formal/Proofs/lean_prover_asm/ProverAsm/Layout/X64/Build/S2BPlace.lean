@@ -201,7 +201,7 @@ theorem X907.pairsB {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx
 
 /-- **The windows' last turn to the placement loop** (`cWinV 12` to `cL2`, pair `0`), with pairs: windows `192` to
 `209` the empty slice, so all `210` `initW`; the first pair region `rD + 4`, inside the pairs' block. -/
-theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cWinV12_cL2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st st1 : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cWinV 12) (XWin σs T sc m0 a 192) g st) {lf : Leaf}

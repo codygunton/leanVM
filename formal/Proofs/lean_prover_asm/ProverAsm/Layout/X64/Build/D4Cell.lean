@@ -158,7 +158,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **A table of `buildRod`** holds no byte of S3's regions that are not read-only (the frame, `IN_TASK`, the `Pool`
 and S2's blocks), at a cut with S3's regions first. -/
-theorem rod_off3X (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rod_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g 83 = pool) {σ : RtState} {d : MachineData}
     (hb3 : Blocks3 σs T sc m0 g σ d) {t : BitVec 64 × Nat} (ht : t ∈ buildRod) (hmap : Mapped m0.dmem t.1 t.2)
@@ -201,7 +201,7 @@ theorem rod_off3X (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83] at hqj
-    have hp : PoolMem pool wp T m0.dmem (t.1 + BitVec.ofNat 64 j) := hqj ▸ .inl (inR _ hi)
+    have hp : PoolMem pool wp T m0.dmem (t.1 + BitVec.ofNat 64 j) := hqj ▸ ⟨twoLe T, .inl (inR _ hi)⟩
     exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t
       (rod_ro (List.mem_append_right _ ht))).2 j hj).2 hp
   · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
