@@ -69,7 +69,7 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
       have := x.fixups.ptr.isLt
       omega
     · have hb : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈ x.fixups.block 12 := by
-        rw [VecHdr.block, if_neg hcap]
+        rw [VecHdr.block, ite_eq_right hcap]
         exact List.mem_singleton_self _
       have hmem : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈
           heapBlocks hs hc h rs lb := by
@@ -125,7 +125,7 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
     have w2 := hrt.outer.2.2.1
     rw [e1] at w1
     rw [e2] at w2
-    simp only [rowCp, rowNch, if_pos htb]
+    simp only [rowCp, rowNch, ite_eq_left htb]
     exact ⟨w1, w2⟩
   · -- the count a fixup names
     obtain ⟨htab', hrow, hfield, -⟩ := hF i hi
@@ -149,11 +149,13 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
     have w16 := hch.2.2.1
     rw [e8] at w8
     rw [e16] at w16
-    simp only [rowCp, rowNch, if_pos htab', dif_pos hi]
+    simp only [rowCp, rowNch, ite_eq_left htab', dite_eq_left hi]
     refine ⟨hj, hfield, _, _, w8, w16, ?_, ?_⟩
     · rw [hlen]
       omega
-    · simp [List.getElem?_eq_getElem hj]
+    · -- `simp` evaluates `2 ^ 14`, so the index fact is stated with `16384`
+      have hj' : g.fixups[i].row / 16384 < (rs g.fixups[i].table).chunks.length := hj
+      simp [List.getElem?_eq_getElem hj']
 
 /-- The same, for `HeapAt`. -/
 theorem heapAt_fixupsAt [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 64} {r : Run}
