@@ -89,7 +89,7 @@ theorem c940_step (hp : Placed code k)
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H c940 P g st) (h87 : g 87 = addrOf ".LCPI325_0")
     (hP : ∀ st' : MachineState, Match (c940.envAt k g st.data) S941 st'.data → P' g st'.data) :
-    Eventually (step1 Host.exe) (At2 k m0 8 Out H c941 P' g) st := by
+    Eventually (step1 Host.exe) (At2 k m0 8 Out H c941 P' g ·) st := by
   rcases st with ⟨d, pc⟩
   have e : pc = Host.addrOf (k + 940) := hA.pc
   subst e

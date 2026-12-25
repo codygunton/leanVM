@@ -216,7 +216,8 @@ theorem Cfg.At2.walkRo {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cfg.Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hp : Placed code k) (hA : Cfg.At2 k m0 fsz Out H A P g st) {ro : List Nat}
+    (hp : Placed code k) {rel : Option (BitVec 64 → Prop)}
+    (hA : Cfg.At2 k m0 fsz Out H A P g st rel) {ro : List Nat}
     (hsub : ∀ r ∈ A.ro, r ∈ ro) (hin : Cfg.Cut.In Rd Wr { A.toCut with ro := ro } g) {lv : List Leaf}
     (hw : runRo code jt cuts A.i A.S ro = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
