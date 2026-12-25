@@ -467,22 +467,22 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
           rw [hP.g46, addr_add]
           exact hheapT _ (by omega))
       ⟨{ toP1Base := ⟨hm.df.trans hP.df, hP.mf, hP.none, hP.g31⟩
-          ne := hP.ne
-          g33 := hP.g33
-          tLe := by omega
-          j0Le := by have := hP.bLt; omega
-          inN := hP.inN
-          tEq := by rw [hcnt, ← hP.tEq]
-          g41 := hP.g41
-          g42 := hP.g42
-          g43 := hkv
-          g44 := by
-            show decS.eval E = _
-            rw [hdec, show hs.length - t - 1 = hs.length - (t + 1) by omega]
-          g45 := hP.g45
-          g35 := hP.g35
-          evTab := hP.evTab
-          rt := ⟨σ', [(g 32, 4 * nc)], hrt1, .inr ⟨hnc0, rfl⟩, hEv1, hAt1⟩ },
+         ne := hP.ne
+         g33 := hP.g33
+         tLe := by omega
+         j0Le := by have := hP.bLt; omega
+         inN := hP.inN
+         tEq := by rw [hcnt, ← hP.tEq]
+         g41 := hP.g41
+         g42 := hP.g42
+         g43 := hkv
+         g44 := by
+           show decS.eval E = _
+           rw [hdec, show hs.length - t - 1 = hs.length - (t + 1) by omega]
+         g45 := hP.g45
+         g35 := hP.g35
+         evTab := hP.evTab
+         rt := ⟨σ', [(g 32, 4 * nc)], hrt1, .inr ⟨hnc0, rfl⟩, hEv1, hAt1⟩ },
         by omega, hblsr⟩⟩)
   · -- no entry left and no chunk: dead (`h ≥ 1`)
     exfalso

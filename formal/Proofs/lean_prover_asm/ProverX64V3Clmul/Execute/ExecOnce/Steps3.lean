@@ -93,8 +93,9 @@ theorem evS_eval {E : Env} {t : Nat} (h45 : E.vars 45 = BitVec.ofNat 64 t) (ht :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     Nat.mod_eq_of_lt (by omega : t < 2 ^ 64), Nat.mod_eq_of_lt (by show t * 32 < 2 ^ 64; omega)]
-  show t * 32 = 32 * t
-  omega
+  show t * 32 = 32 * t % 2 ^ 64
+  rw [Nat.mod_eq_of_lt ht]
+  exact Nat.mul_comm t 32
 
 omit [Host] in
 /-- A mask's bits from `j0` are its bits from `b` when none is set in `[j0, b)`. -/
@@ -490,20 +491,20 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
       (frame_cov (A := item) (B := bkt) (mA := []) (mB := [(38, 32), (39, 32)]) rfl rfl rfl rfl
         (by rfl))
       ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
-          ne := hL.ne
-          g33 := hL.g33
-          tLe := hL.tLe
-          j0Le := by omega
-          inN := hL.inN
-          tEq := hL.tEq.trans (filter_grp_eq hb0 hnone hb16.le).symm
-          g41 := hL.g41
-          g42 := hL.g42
-          g43 := hL.g43
-          g44 := hL.g44
-          g45 := hL.g45
-          g35 := hL.g35
-          evTab := hL.evTab
-          rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
+         ne := hL.ne
+         g33 := hL.g33
+         tLe := hL.tLe
+         j0Le := by omega
+         inN := hL.inN
+         tEq := hL.tEq.trans (filter_grp_eq hb0 hnone hb16.le).symm
+         g41 := hL.g41
+         g42 := hL.g42
+         g43 := hL.g43
+         g44 := hL.g44
+         g45 := hL.g45
+         g35 := hL.g35
+         evTab := hL.evTab
+         rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
         hb16, htl, by rw [← shr_shl_eq hb0 hnone]; exact hmask, hbit, h38, h39⟩⟩)
   · -- no slot left: the next group
     have hz : (g 40).toNat % 2 ^ 16 = 0 :=
@@ -547,22 +548,22 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
       (align10 hreg10 (al16 (he2.al hL.ne) (G + 1)))
       (frame_cov (A := item) (B := grp) (mA := []) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
       ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
-          ne := hL.ne
-          g33 := hL.g33
-          tLe := hL.tLe
-          j0Le := le_rfl
-          inN := hL.inN
-          tEq := by
-            rw [show 16 * G + 16 = 16 * (G + 1) by ring]
-            exact hcnt.symm
-          g41 := hL.g41
-          g42 := hL.g42
-          g43 := hL.g43
-          g44 := hL.g44
-          g45 := hL.g45
-          g35 := hL.g35
-          evTab := hL.evTab
-          rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
+         ne := hL.ne
+         g33 := hL.g33
+         tLe := hL.tLe
+         j0Le := le_rfl
+         inN := hL.inN
+         tEq := by
+           rw [show 16 * G + 16 = 16 * (G + 1) by ring]
+           exact hcnt.symm
+         g41 := hL.g41
+         g42 := hL.g42
+         g43 := hL.g43
+         g44 := hL.g44
+         g45 := hL.g45
+         g35 := hL.g35
+         evTab := hL.evTab
+         rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
         htl, hnext⟩⟩)
 
 /-- **`grp`'s step**: group `G + 1` empty, `grp` at `G + 1`; else its lowest full slot's bucket at
@@ -635,22 +636,22 @@ theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       (align10 hreg10' (al16 (he2.al hL.ne) (G + 1 + 1)))
       (frame_cov (A := grp) (B := grp) (mA := [(42, 16)]) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
       ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
-          ne := hL.ne
-          g33 := hL.g33
-          tLe := hL.tLe
-          j0Le := le_rfl
-          inN := hnext
-          tEq := by
-            rw [show 16 * (G + 1) + 16 = 16 * (G + 1 + 1) by ring]
-            exact hcnt.symm
-          g41 := hnb
-          g42 := hn42
-          g43 := hL.g43
-          g44 := hL.g44
-          g45 := hL.g45
-          g35 := hL.g35
-          evTab := hL.evTab
-          rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
+         ne := hL.ne
+         g33 := hL.g33
+         tLe := hL.tLe
+         j0Le := le_rfl
+         inN := hnext
+         tEq := by
+           rw [show 16 * (G + 1) + 16 = 16 * (G + 1 + 1) by ring]
+           exact hcnt.symm
+         g41 := hnb
+         g42 := hn42
+         g43 := hL.g43
+         g44 := hL.g44
+         g45 := hL.g45
+         g35 := hL.g35
+         evTab := hL.evTab
+         rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
         htl, hnext'⟩⟩)
   · -- a full slot in group `G + 1`: its bucket
     have hnz : ((mergeGrpS 10).eval E).toNat % 2 ^ 16 ≠ 0 :=
@@ -736,20 +737,20 @@ theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       (frame_cov (A := grp) (B := bkt) (mA := [(42, 16)]) (mB := [(38, 32), (39, 32)]) rfl rfl
         rfl rfl (by rfl))
       ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
-          ne := hL.ne
-          g33 := hL.g33
-          tLe := hL.tLe
-          j0Le := by omega
-          inN := hnext
-          tEq := htG.trans (filter_grp_eq hb0 hnone hb16.le).symm
-          g41 := hnb
-          g42 := hn42
-          g43 := hL.g43
-          g44 := hL.g44
-          g45 := hL.g45
-          g35 := hL.g35
-          evTab := hL.evTab
-          rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
+         ne := hL.ne
+         g33 := hL.g33
+         tLe := hL.tLe
+         j0Le := by omega
+         inN := hnext
+         tEq := htG.trans (filter_grp_eq hb0 hnone hb16.le).symm
+         g41 := hnb
+         g42 := hn42
+         g43 := hL.g43
+         g44 := hL.g44
+         g45 := hL.g45
+         g35 := hL.g35
+         evTab := hL.evTab
+         rt := ⟨σ', bl, hrt1, hT, hEv1, hAt1⟩ },
         hb16, htl, by rw [← shr_shl_eq hb0 hnone]; exact hx, hbit, h38, h39⟩⟩)
 
 end
