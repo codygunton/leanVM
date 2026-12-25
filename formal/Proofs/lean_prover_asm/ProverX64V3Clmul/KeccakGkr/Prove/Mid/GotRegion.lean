@@ -90,7 +90,7 @@ theorem got_bytes {l : Label} (hl : l ∈ runtimeSyms) {lines : Nat → BitVec 6
     (h : RunAt c lines bl sp σc d) {i : Nat} (hi : i < 8) :
     d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (Sym.byteOf (Kraken.Labels.label! l).toBitVec i) :=
-  ProverX64V3Clmul.BitFold.bytes_of_wordAt (h.frame.2.2.2.2.2.1 _ hl).1 i hi
+  ProverAsm.Runtime.bytes_of_wordAt (h.frame.2.2.2.2.2.1 _ hl).1 i hi
 
 /-- **A runtime function's GOT slot, the one region a cut `B` adds after the entry's** (index `8`,
 read-only, not born): `Fresh2` from `8`, data memory kept since the entry. -/
