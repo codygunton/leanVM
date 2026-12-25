@@ -145,6 +145,11 @@ section Worker
 
 variable {T : Type} [GPowTable T] [SharedGPowTable T]
 
+/-- The segment worker's job's vtable (`map_collect`'s closure in `dispatch`, `FnOnce`: no drop,
+size `8`, align `8`, then `call_once`, the trampoline `ExecuteRunShim`, at `24`), which the
+dispatch writes to the job at `520` (`.LBB485_283`) and the pool reads through `call_once`. -/
+def segWorkerVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.13"
+
 /-- Output `c`'s address among the outputs at `base`. -/
 def slot (base : BitVec 64) (c : Nat) : BitVec 64 := base + BitVec.ofNat 64 (outBytes * c)
 
