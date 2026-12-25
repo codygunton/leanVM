@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Commit.X64.StandardTablesLoop
 public import ProverAsm.Commit.X64.StandardFrob
-public import ProverX64V3Clmul.Field.Inv
 
 /-!
 # `standard`'s contract, from its parts
@@ -13,8 +12,7 @@ public import ProverX64V3Clmul.Field.Inv
 
 What is taken as hypotheses: the callees' contracts (`malloc`, `memcpy`, `memset` and `F64::inv` with `Sc` bytes of
 stack, `free` with the entry's). The entry's facts (`EntryFacts`) come from `StandardPre` (`entryFacts_of_pre`),
-`FROBENIUS`'s words from its bytes (`frobeniusAt_of_bytes`). `standard_spec_placed`: `F64::inv`'s contract is its
-proof's (`inv_spec`), with `F64::inv` and `gf2_64::frobenius` placed.
+`FROBENIUS`'s words from its bytes (`frobeniusAt_of_bytes`).
 -/
 
 namespace ProverAsm.Commit.X64.Standard
@@ -93,14 +91,6 @@ theorem standard_spec (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (h
   intro σ dim m hpre
   obtain ⟨hdf, hal, hf⟩ := entryFacts_of_pre hpre
   exact standard_run hp ⟨StdPre.of_pre hpre, hdf, hal, by omega⟩ hSc hSi hmal hmc hms hinv hfree hf
-
-/-- **`standard`'s contract, `F64::inv` and `gf2_64::frobenius` placed**: from the runtime's contracts. -/
-theorem standard_spec_placed (hp : Placed code k) {ki kf : Nat}
-    (hpi : Placed ProverX64V3Clmul.Field.F64Inv.code ki)
-    (hpf : Placed ProverX64V3Clmul.Field.Gf264Frobenius.code kf) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hSi : invStack ≤ Sc) (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
-    (hfree : FreeSpec rt S) : StandardSpec rt S :=
-  standard_spec hp hSc hSi hmal hmc hms (inv_spec hpi hpf) hfree
 
 end
 
