@@ -193,7 +193,8 @@ call left it:
 - `TOPOLOGY` fresh, or detected with `T` workers (`TopologyAt`);
 - `POOL` fresh (`PoolUninit`), with the dispatcher's `WORKER_ID` `0` and its `SCRATCH` holding a line or
   none (`TlsScratch` for the one thread); or the pool between two dispatches (`PoolReadyCore`, which carries the
-  scratches and `WORKER_ID`) with the image off the pool's memory (`RodataSafe`);
+  scratches and `WORKER_ID`) with the image off the pool's memory (`RodataSafe`); with one thread it states no
+  pool, whatever `POOL` holds, since no code reads it;
 - `g_pow`'s `TABLES` not built or built (`GPowTablesAt`, which states both);
 - `bounded_dlog`'s `TABLE` fresh or built (`DlogBuilt`);
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);

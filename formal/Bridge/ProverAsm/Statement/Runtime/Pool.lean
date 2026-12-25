@@ -982,12 +982,14 @@ lines 405704 to 405726) calls `malloc(48)` and writes the counts `1` at `0` and 
 def threadBytes : Nat := 48
 
 /-- The pool's memory: the `Pool` at `p`, its workers' array of `T` workers at `wp`, and the
-parker word of each started worker's thread, which the dispatcher's wake writes. -/
+parker word of each started worker's thread, which the dispatcher's wake writes. With one thread there
+is none: every dispatch tests for two threads before it reads `POOL`, and otherwise runs its closure in
+place, so no code sets the pool up or reads it. -/
 def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨
+  2 ≤ T ∧ (InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨
     ∃ i < T, WordAt d (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
       InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
-        BitVec.ofNat 64 threadParker) 4 q
+        BitVec.ofNat 64 threadParker) 4 q)
 
 /-- `TOPOLOGY`'s bytes a dispatch reads: the two counts and the `Once` word. -/
 def topoBytes : Nat := 20

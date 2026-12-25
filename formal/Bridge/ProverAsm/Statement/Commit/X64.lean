@@ -215,6 +215,10 @@ The `Pool`, the workers' array and each started worker's thread block are live h
 the runtime's `LiveDisjoint` keeps them apart (`poolSep_of_ready`), and no other live block holds a byte of the
 pool's memory. The pool's setup gives `PoolLive` (`PoolInitSpec`).
 
+With one thread the pool is never set up (`PoolMem`), so `pool` and `wp` name nothing: `PoolPre` and `PoolLive`
+are stated for two threads or more, and `POOL`'s 12 bytes are only data memory. No thread has panicked
+(`NoPanic`) for every `T`.
+
 `WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
 (`crates/prover/parallel/src/lib.rs:50`, `const { Cell::new(0) }`; the `.tbss` word above), so every thread
 starts with `0` from the static TLS image, and only a pool worker's entry, `worker_main`, sets it
@@ -226,9 +230,10 @@ setup this is `ProverAsm.Runtime.workerId_of_poolInit`.
 It does not say that the workers' `SCRATCH` cells are apart from the GOT slots; `PoolReady` adds that. -/
 def PoolReadyCore [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
-  TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
+  TopologyAt T d ∧ (2 ≤ T → PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d) ∧
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
-    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ PoolLive σ pool wp T d
+    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ (2 ≤ T → PoolLive σ pool wp T d) ∧
+    Mapped d (addrOf poolLabel) poolStaticBytes ∧ NoPanic d
 
 /-- **The pool ready for a call that dispatches**: `PoolReadyCore`, and the `T` workers' `SCRATCH` cells apart from
 the runtime's GOT slots (`CellsGot`, a condition on the cells' addresses that `drain`'s contract takes). The end
