@@ -496,6 +496,38 @@ theorem ok_c551F :
     edgeOk2 [(97, .bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))), (98, .bin .add .W64 (.lit 16) (.var 98)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))) (.var 63)))] c551 p525 12 wk551.S3 lim0 = true := by
   decide +kernel
 
+/-- The `EMPTY` bytes of the group kept in ghosts 133 and 134. -/
+@[expose] def emp2S : Sym :=
+  movmskB 16 (cmpeqBLanes 2 [.var 133, .var 134] (mkLanes 2 fun _ ↦ .lit 18446744073709551615))
+
+/-- `m - 1` on 32 bits, `m` the matches left (ghost 125). -/
+@[expose] def prdS : Sym := .un .trunc .W32 (.bin .add .W64 (.var 125) (.lit 18446744073709551615))
+
+/-- Matches are left after the lowest. -/
+@[expose] def moreS : SBool := .not (.cmp .eq .W16 (.bin .and .W16 prdS (.var 125)) (.lit 0))
+
+/-- The bucket's key is not as long as the name. -/
+@[expose] def lenNe : SBool := .not (.cmp .eq .W64 (.load 13 8 8) (.var 94))
+
+/-- `wk543`, its conditions in short. -/
+theorem wk543C : run code jt cuts4 c543.i c543.S =
+    some [⟨[(moreS, true), (lenNe, true)], wk543.S0, .at 537⟩,
+      ⟨[(.not (zeroS emp2S), true), (moreS, false), (lenNe, true)], wk543.S1, .at 612⟩,
+      ⟨[(.not (zeroS emp2S), false), (moreS, false), (lenNe, true)], wk543.S2, .at 525⟩,
+      ⟨[(lenNe, false)], wk543.S3, .call "bcmp" 551⟩] :=
+  wk543.trans (by decide +kernel)
+
+/-- `wk551`, its conditions in short. -/
+theorem wk551C : run code jt cuts4 c551.i c551.S =
+    some [⟨[(.or (.cmp .ult .W64 (.var 61) (.load 13 16 4)) (.cmp .eq .W64 (.var 61) (.load 13 16 4)), true),
+        (zeroS (.var 129), true)], wk551.S0, .at 3311⟩,
+      ⟨[(.or (.cmp .ult .W64 (.var 61) (.load 13 16 4)) (.cmp .eq .W64 (.var 61) (.load 13 16 4)), false),
+        (zeroS (.var 129), true)], wk551.S0, .at 586⟩,
+      ⟨[(moreS, true), (zeroS (.var 129), false)], wk551.S1, .at 537⟩,
+      ⟨[(.not (zeroS emp2S), true), (moreS, false), (zeroS (.var 129), false)], wk551.S2, .at 612⟩,
+      ⟨[(.not (zeroS emp2S), false), (moreS, false), (zeroS (.var 129), false)], wk551.S3, .at 525⟩] :=
+  wk551.trans (by decide +kernel)
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
