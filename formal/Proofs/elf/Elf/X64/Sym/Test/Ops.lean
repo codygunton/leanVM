@@ -422,13 +422,15 @@ example : ((exec [vins (w := .W256) (.vmovmsk .W64 (.low .rbx .W32) (.ymm .mm0))
   rfl
 
 /-- `VPTEST %xmm0, %xmm0` of a nonzero register: ZF clear, CF set (`~x & x` is zero). -/
-example : ((exec [vins (.vptest (X .mm0) (X .mm0))] startLit).map
-    (fun r => (r.1.flags.zf, r.1.flags.cf))) = some (some (.lit false), some (.lit true)) := by
+example [Kraken.Labels] (env : Env) : ((exec [vins (.vptest (X .mm0) (X .mm0))] startLit).map
+    (fun r => (r.1.flags.zf.map (·.eval env), r.1.flags.cf.map (·.eval env)))) =
+      some (some false, some true) := by
   rfl
 
 /-- `VPTEST %ymm1, %ymm0`: `ymm0 & ymm1` is not zero, nor is `~ymm0 & ymm1`. -/
-example : ((exec [vins (.vptest (Y .mm0) (Y .mm1))] startLit).map
-    (fun r => (r.1.flags.zf, r.1.flags.cf))) = some (some (.lit false), some (.lit false)) := by
+example [Kraken.Labels] (env : Env) : ((exec [vins (.vptest (Y .mm0) (Y .mm1))] startLit).map
+    (fun r => (r.1.flags.zf.map (·.eval env), r.1.flags.cf.map (·.eval env)))) =
+      some (some false, some false) := by
   rfl
 
 /-- `VMOVD %eax, %xmm5` zero-extends; `VMOVD %xmm1, %ecx` takes the low dword. -/

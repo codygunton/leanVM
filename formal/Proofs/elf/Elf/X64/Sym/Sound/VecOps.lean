@@ -2242,24 +2242,6 @@ theorem eval_zeroLanes {n k : Nat} (hk : n = 64 * k) {ls : List Sym} {x : BitVec
   · rintro rfl j _
     simp [lane64]
 
-theorem ok_ptest {w : AvxWidth} {dst src : AvxRegOrMem w} {S S' : SState} {x : Exit}
-    {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
-    (h : VStep.ptest dst src S = some (S', x)) (p : Std.Rco Int64) :
-    (src.interp m p (fun b s => dst.interp s p (fun a s =>
-      .done ⟨{ s with status := { cf := ~~~a &&& b == 0, pf := false, af := false,
-                                  zf := a &&& b == 0, sf := false, of := false } },
-        p.upper⟩))).AllEnv env
-      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
-  simp only [VStep.ptest, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
-    Prod.mk.injEq] at h
-  obtain ⟨lb, hb, la, ha, rfl, rfl⟩ := h
-  have hk := bits_eq_lanes w
-  exact hm.readV hwf hb p fun b hb' => hm.readV hwf ha p fun a ha' =>
-    done_fall (hm.setFlags _ ⟨fun c hc => by
-        cases hc; exact (eval_zeroLanes hk (vecOk_andn _ hk ha' hb')).symm,
-      fun c hc => by cases hc; exact (eval_zeroLanes hk (vecOk_and _ hk ha' hb')).symm,
-      fun c hc => by cases hc; rfl, fun c hc => by cases hc; rfl⟩)
-
 omit [Kraken.Labels] in
 /-- Bit `k` of a vector is bit `k mod L` of its lane `k / L` of `L` bits. -/
 theorem getLsbD_eq_lane {n : Nat} (x : BitVec n) (L k : Nat) (hL : 0 < L) :
@@ -2681,7 +2663,6 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
       | W512 => cases h
     | W64 => cases w <;> exact ok_movmskq p hm h (by decide)
     | _ => cases h
-  | vptest dst src => exact ok_ptest hwf hm h p
   | vperm2i128 dst src1 src2 imm =>
     exact vex2i_ok (fun k a b => a.permute2Halves b k)
       (fun k _ _ _ _ _ hr ha hb => by cases hr; exact vecOk_perm2 k ha hb) hwf hm h p

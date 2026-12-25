@@ -1916,15 +1916,6 @@ def movmskq (dst : Reg .W32) (src : AvxReg w) (S : SState) : Option (SState × E
   let S' ← S.setR dst (movmskQ (vlanes w) ls)
   fall S'
 
-/-- `VPTEST dst, src`: ZF whether `dst &&& src` is zero, CF whether `~~~dst &&& src` is; SF and OF
-clear. -/
-def ptest (dst src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
-  let b ← S.readV src
-  let a ← S.readV dst
-  fall (S.setFlags ⟨some (zeroLanes (vlanes w) (zipL (vlanes w) andnLane a b)),
-    some (zeroLanes (vlanes w) (zipL (vlanes w) (mkBin .and .W64) a b)), some (.lit false),
-    some (.lit false)⟩)
-
 /-- `VMOVSD dst, src1, src2` between registers: the low qword of `src2`, the rest of `src1`. -/
 def movsMerge (dst src1 src2 : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let l1 ← S.vreg src1.base
@@ -2017,7 +2008,6 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | .W128, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | .W256, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | _, .vmovmsk .W64 dst src, S => VStep.movmskq dst src S
-  | _, .vptest dst src, S => VStep.ptest dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
   | _, .vmovddup dst src, S => VStep.bcastq dst src S
   | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
