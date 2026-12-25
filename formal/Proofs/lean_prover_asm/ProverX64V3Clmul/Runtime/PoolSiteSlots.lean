@@ -50,6 +50,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {P : BitVec 64 → Prop} {d : DataMe
 
 /-! ## The invariant -/
 
+omit [Kraken.Labels] in
 /-- **`OffLiveOn` across a step whose new live blocks are `FromRt`**, the bytes `P` mapped and none of
 the runtime's before it. -/
 theorem OffLiveOn.of_new (h : OffLiveOn σ P) (hfix : ∀ q, P q → (d.get? q).isSome ∧ ¬ σ.own q)
@@ -64,6 +65,7 @@ theorem OffLiveOn.of_new (h : OffLiveOn σ P) (hfix : ∀ q, P q → (d.get? q).
       cases hs
     · exact h q hq b0 hb0 hin0
 
+omit [Kraken.Labels] in
 /-- **`OffLiveOn` across a step that adds no live block.** -/
 theorem OffLiveOn.of_sub (h : OffLiveOn σ P) (hsub : ∀ b ∈ σ'.live, b ∈ σ.live) : OffLiveOn σ' P :=
   fun q hq b hb ↦ h q hq b (hsub b hb)
