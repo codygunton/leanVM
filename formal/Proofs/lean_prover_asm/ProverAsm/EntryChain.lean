@@ -261,9 +261,9 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
       have hi0 : i = 0 := by omega
       subst hi0
       exact ProverAsm.Runtime.inRange_add hj
-    · have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
-        hM q (hpm q (.inl (.inr (.inl hq))))
-      have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr (p := pool) harr
+    · have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hq ↦
+        hM q (hpm q (.inl ⟨h2, .inr (.inl hq)⟩))
+      have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr_of (p := pool) harr
       refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReadyCore.of_agree_lines hpr hk ?_
         (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_⟩
       · intro q hq _

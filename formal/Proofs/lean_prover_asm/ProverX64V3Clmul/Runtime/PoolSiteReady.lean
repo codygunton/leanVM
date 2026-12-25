@@ -48,7 +48,7 @@ theorem poolSite_one (hT : T = 1) (h : PoolReady σ T pool wp cell sc d)
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
   tls := h.1.2.2.2.1
-  statM := statM_of_ready h.1.2.1 h.1.1
+  statM := statM_of_ready h
   statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
   itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
   cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
@@ -67,11 +67,11 @@ theorem poolSite_of_ready (hla : LiveApart σ d) (h : PoolReady σ T pool wp cel
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
   tls := h.1.2.2.2.1
-  statM := statM_of_ready h.1.2.1 h.1.1
+  statM := statM_of_ready h
   statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
   itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
   cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
-  pool := fun h2 ↦ ⟨pool, wp, h.1.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
+  pool := fun h2 ↦ ⟨pool, wp, h.1.2.1 h2, poolOff_of_ready hla h hlv (hlp h2)⟩
 
 end
 

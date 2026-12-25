@@ -167,16 +167,16 @@ theorem pubPre_of_ready (h : PoolReady σ T pool wp cell sc d) {w0 : Nat} (hw0 :
     panicNw := hL.panicNw, itStatics := hL.itStatics, itCell := hL.itCell, itOwn := hown,
     itGot := hL.got _ (.inr (.inl (inRange_self (by decide)))) }
 
-/-- **The statics are data memory** where the pool is ready: `TOPOLOGY` (`TopologyAt`), `POOL` and
-`GLOBAL_PANIC_COUNT` (`PoolAt`). -/
-theorem statM_of_ready {it : BitVec 64} (h : PoolPre pool wp T it cell σ d) (ht : TopologyAt T d) :
-    ∀ q, Statics q → (d.get? q).isSome := by
+/-- **The statics are data memory** where the pool is ready, on any number of threads: `TOPOLOGY`
+(`TopologyAt`), `POOL` and `GLOBAL_PANIC_COUNT` (`NoPanic`). -/
+theorem statM_of_ready (h : PoolReady σ T pool wp cell sc d) : ∀ q, Statics q → (d.get? q).isSome := by
+  obtain ⟨ht, -, -, -, -, -, -, hpm, hnp⟩ := h.1
   rintro q (hq | hq | hq)
   · have := TopologyAt.mapped ht _ hq
     rwa [eq_add_off] at this
-  · have := PoolAt.staticMapped h.pool _ hq
+  · have := hpm _ hq
     rwa [eq_add_off] at this
-  · have := (PoolAt.noPanic h.pool).1 _ hq
+  · have := hnp.1 _ hq
     rwa [eq_add_off] at this
 
 /-- **The statics are off the runtime's state**: the runtime owns no byte a dispatch reads. -/
@@ -214,13 +214,13 @@ theorem poolOff_of_ready {it : BitVec 64} (hla : LiveApart σ d) (h : PoolReady 
     (hlv : OffLive σ T it cell sc.tbs sc.off) (hlp : LinesOffPool pool wp T sc.lines d) :
     ∀ q, PoolMem pool wp T d q → OffRt σ T sc.tbs sc.off sc.lines q := by
   intro q hq
-  have hpp := h.1.2.1
-  have hL := h.1.2.2.2.2.2.2
+  have hpp := h.1.2.1 hq.1
+  have hL := h.1.2.2.2.2.2.2.1 hq.1
   have hpl := hL.1
   have hwl := hL.2.1
   have htl := hL.2.2
   have hin : ∃ b ∈ σ.live, InRange b.1 b.2 q := by
-    rcases hq with hq | hq | ⟨i, hi, ho, hq⟩
+    rcases hq with ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩
     · exact ⟨_, hpl, hq⟩
     · exact ⟨_, hwl, hq⟩
     · exact ⟨_, (htl i hi ho).1, inRange_parker hq⟩
