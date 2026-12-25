@@ -28,7 +28,8 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   or stops (`SpecOrStop`, as its initializer's contract).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
-  the slice ends a permutation of itself.
+  the slice ends a permutation of itself, or the run stops on its scratch's allocation failure
+  (`SpecOrAlloc`).
 * `CompiledDropSpec`: `drop_glue::<CompiledProgram>` gives the compiled program's blocks back.
 -/
 
@@ -256,9 +257,17 @@ def DriftsortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UIn
 
 end
 
-/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks. -/
+/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks, or an allocation failure
+(`SpecOrAlloc`). From `129` elements it `malloc`s its scratch (assembly line 416753), and a null
+result reaches `raw_vec::handle_error` (line 416795), an allocation failure's entry. Its other stops
+are dead under the precondition: `capacity_overflow` (line 416743) needs `len = 2^59 - 1` (`32 * len`
+bytes of slice apart from the call's `S + 8` bytes of stack, so `S ≤ 24`, below the call's own
+frame of `4168` bytes), and `quicksort`'s `panic_fmt`, `panic_on_ord_violation` and
+`slice_index_fail` (lines 418044, 418052, 418062) are the library's checks, which a total order (the
+key is a `usize`) on an in-bounds slice does not fail. -/
 def DriftsortBcSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ es, Spec (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es) (DriftsortBcPost rt S σ es)
+  ∀ σ es, SpecOrAlloc (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es)
+    (DriftsortBcPost rt S σ es)
 
 /-! ## `drop_glue::<CompiledProgram>` -/
 
