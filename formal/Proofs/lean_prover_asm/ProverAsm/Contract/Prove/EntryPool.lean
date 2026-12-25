@@ -21,8 +21,7 @@ them, after an earlier call as it left them. From it:
 
 Open facts, taken as hypotheses:
 
-- `hcell`, `hnw`: `cell` is where the code reads `WORKER_ID`, and its 8 bytes do not wrap around. `StaticsOk` states
-  them only for a ready pool. Producer: the end statements at the linked addresses (a trusted change, not decided).
+- `hcell`: `cell` is where the code reads `WORKER_ID`. `StaticsOk` states it only for a ready pool. Producer: the end statements at the linked addresses (a trusted change, not decided).
 - `hro` (`ProveRoImage`): `prove_execution`'s read-only regions are bytes of the image. Proved:
   `proveRoImage` (`Contract/Prove/RoImage`).
 - `hb`: `TOPOLOGY`'s thread count is below `2 ^ 64`. Producer: a bound in `TopologyAt` (a trusted change, not decided).
@@ -64,15 +63,15 @@ theorem topologyFresh_of_fresh (h : Fresh d topologyLabel) : TopologyFresh d := 
   · rfl
   · rfl
 
-/-- **The pool at an entry**: `POOL` not set up, or the pool ready for a call that dispatches. `hcell` and `hnw` are
+/-- **The pool at an entry**: `POOL` not set up, or the pool ready for a call that dispatches. `hcell` is
 open (see the module's text). -/
 theorem staticsOk_pool (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
-    (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hnw : NoWrap cell 8) :
+    (hcell : cell = tb + addrOf workerIdDtpoffLabel) :
     (∃ line, PoolFresh σ cell ⟨fun _ ↦ tb, off, fun _ ↦ line⟩ d) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions := by
   obtain ⟨-, hp, -, -, -, hn, -, -, -, hM⟩ := h
-  rcases hp with ⟨hu, -, hw, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
+  rcases hp with ⟨hu, -, hw, hnw, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
   · obtain ⟨hmap, hnwp, hgot, -⟩ := hi.1 _ pool_mem
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
   · exact .inr ⟨T, pool, wp, sc, h0, ho, ⟨hr, hs.cellsGot fun p hp ↦ hMp p (.inr hp)⟩, hro⟩
@@ -85,9 +84,9 @@ theorem topologyAt_unique {T T' : Nat} (h : TopologyAt T d) (h' : TopologyAt T' 
 
 /-- **At an entry where `TOPOLOGY` names one thread the pool is ready**, whether `POOL` was set up or not. -/
 theorem staticsOk_ready_one (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
-    (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hnw : NoWrap cell 8) (ht : TopologyAt 1 d) :
+    (hcell : cell = tb + addrOf workerIdDtpoffLabel) (ht : TopologyAt 1 d) :
     ∃ pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ 1 pool wp cell sc d := by
-  rcases staticsOk_pool h hs hi hcell hnw with ⟨line, hf⟩ | ⟨T, pool, wp, sc, h0, ho, hr, -⟩
+  rcases staticsOk_pool h hs hi hcell with ⟨line, hf⟩ | ⟨T, pool, wp, sc, h0, ho, hr, -⟩
   · exact ⟨0, 0, _, rfl, rfl, PoolReady.of_fresh_one ht hf⟩
   · obtain rfl := topologyAt_unique hr.1.1 ht
     exact ⟨pool, wp, sc, h0, ho, hr⟩
@@ -207,13 +206,13 @@ theorem uninitReads_mapped {T : Nat} (hi : ImageSafe σ d) (hl : LiveApart σ d)
   · exact mapped_in ((ProveRoImage.safe hro hi hl).1 r hr).1 h
 
 /-- **The pool's state at an entry is the one `cpu::prove` takes** (`PoolEnv.State`), in a fresh process and after an
-earlier call, on the dispatcher's `WORKER_ID` at `cell` and thread-local block at `tb`. The hypotheses `hcell`, `hnw`,
+earlier call, on the dispatcher's `WORKER_ID` at `cell` and thread-local block at `tb`. The hypotheses `hcell`,
 `hro` and `hb` are open (see the module's text); `hb` says nothing where `TOPOLOGY` is fresh or names one thread. -/
 theorem entry_state (h : StaticsOk σ tb cell off M m.dmem) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ m.dmem)
     (hl : LiveApart σ m.dmem) (hhole : HoleUnmapped m.dmem) (hcell : cell = tb + addrOf workerIdDtpoffLabel)
-    (hnw : NoWrap cell 8) (hro : ProveRoImage) (hb : ∀ T, TopologyAt T m.dmem → T < 2 ^ 64) :
+    (hro : ProveRoImage) (hb : ∀ T, TopologyAt T m.dmem → T < 2 ^ 64) :
     ∃ E : PoolEnv, E.On cell tb off ∧ E.State σ m := by
-  have hp := staticsOk_pool h hs hi hcell hnw
+  have hp := staticsOk_pool h hs hi hcell
   obtain ⟨htopo, -, hg, -, -, hnp, hin, -⟩ := h
   obtain ⟨hro1, hro2⟩ := ProveRoImage.safe hro hi hl
   obtain ⟨-, htnw, htgot, -⟩ := hi.1 _ topo_mem
