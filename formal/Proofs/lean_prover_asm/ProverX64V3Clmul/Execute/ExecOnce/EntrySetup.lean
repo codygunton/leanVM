@@ -351,9 +351,11 @@ theorem quiet_ro (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) 
     exact hA.1.2.1 p ⟨r', h', hp'⟩ ⟨q, List.mem_append_right _ hq, hqp⟩
   · exact hA.1.2.2.1 p ⟨r', h', hp'⟩ h
 
+omit [Kraken.Labels] in
 theorem keysTls_mem : keysTlsIndexLabel ∈ tlsIndexSyms := by
   decide +kernel
 
+omit [Kraken.Labels] in
 theorem spawnHooksTls_mem : spawnHooksTlsIndexLabel ∈ tlsIndexSyms := by
   decide +kernel
 
@@ -574,6 +576,7 @@ theorem hrkReads_readAt (hE : EntryImg tb cell off M Lv stackSize unit R buf cap
     · exact ⟨Nat.succ_pos 151, hreg (hlast (List.mem_of_getElem? (i := 2) rfl))⟩
     · exact ⟨Nat.succ_pos 15, hreg (hlast (List.mem_of_getElem? (i := 0) rfl))⟩
 
+omit [Kraken.Labels] in
 theorem hrkWrites_labels : ([hrkDevice, hrkAvail, hrkInsecure, hrkOsFunctions] : List Label).Pairwise (· ≠ ·) := by
   decide +kernel
 
