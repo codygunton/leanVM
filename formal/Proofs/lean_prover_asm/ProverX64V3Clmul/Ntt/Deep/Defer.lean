@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Deep.Exit
+public import ProverX64V3Clmul.Ntt.Scratch.Borrow
+public import ProverAsm.Runtime.X64.CallR
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!
@@ -10,6 +12,12 @@ public meta import ProverX64V3Clmul.Ntt.Deep.Walks
   (`47`), the captures the frame keeps (`63` to `68`: `a9`, `a4`, the table, `a6`, `a5`, `a8`).
 - `c69_def`: the task's view with `defer = true`, to `register` (`c223`, the scratch's first use) or the borrow
   (`c99`).
+
+The steps of the scratch's prefix (`c69` to `c157`, this file and the `Defer` files after it) hold under any step
+relation with its bytes (`Conf`), for a claim whose bytes are within them (`AccIn`): the theorems whose names end in
+`R`. Each also keeps a fact `R` of worker `0`'s line, which the cell names (`LineP`), until `do_reserve_and_handle`
+replaces the line. A step that writes the line takes that `R` gives its bytes (`LineIn`). Under `step1` they are the
+theorems without `R`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Deep
@@ -18,6 +26,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt.HandOver (load_usize load_byte add_ofNat_zero ofNat_toNat' add_ofNat)
+open ProverX64V3Clmul.Ntt (ScratchF)
+open ProverAsm.Runtime.X64 (Conf CallIn)
 
 set_option Elab.async false
 
@@ -45,7 +55,24 @@ def P229 [Kraken.Labels] (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
 def P99 [Kraken.Labels] (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   x.PD t g ∧ x.Run t d
 
+/-- **The claim's bytes are within `C`'s**: the job's regions (`rsJ`) read; the claim's stack, its return address and
+worker `0`'s cell read and written; the bytes of the runtime that a call counts, in each state of the runtime that
+the claim can reach (`rt`). -/
+structure AccIn [Host] (C : Conf) : Prop where
+  rd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), x.rsJ[r]? = some (b, n) → ∀ i < n, C.Rd (b + BitVec.ofNat 64 i)
+  own : ∀ q, scratchRet x.m0 x.S q ∨ InRange x.cell0 scratchCellBytes q → C.Rd q ∧ C.Wr q
+  rt : ∀ (σ : RtState) (d : DataMem), (∀ q, σ.own q → RtMem x.σ0 x.T x.lines x.m0.dmem q) → Kept x.m0.dmem d →
+    ∀ q, C.X σ d q → C.Rd q ∧ C.Wr q
+
+/-- **`R` holds of worker `0`'s line**, the one its cell names in `d`. -/
+def LineP (R : BitVec 64 × Nat → Prop) (d : MachineData) : Prop :=
+  ∀ l f len, ScratchF d.dmem x.cell0 l f len → R l
+
 end DCtx
+
+/-- The bytes of the line `l` are within `C`'s. -/
+def LineIn [Host] (C : Conf) (l : BitVec 64 × Nat) : Prop :=
+  ∀ q, InRange (lineBlock l).1 (lineBlock l).2 q → C.Rd q ∧ C.Wr q
 
 end
 
@@ -99,16 +126,111 @@ theorem PD.congrσ [Kraken.Labels] {t : Nat} {g g' : Nat → BitVec 64} (h : x.P
     (e 62 (by simp)).trans h62, (e 63 (by simp)).trans h63, (e 64 (by simp)).trans h64, (e 65 (by simp)).trans h65,
     (e 66 (by simp)).trans h66, (e 67 (by simp)).trans h67, (e 68 (by simp)).trans h68⟩
 
+omit [Host] in
+/-- The cell names one line. -/
+theorem LineP.of {R : BitVec 64 × Nat → Prop} {l : BitVec 64 × Nat} {f len : Nat} {d : MachineData}
+    (h : ScratchF d.dmem x.cell0 l f len) (hR : R l) : x.LineP R d := fun l' f' len' h' ↦ by
+  have h1 : l'.1.toNat = l.1.toNat := h'.2.2.1.2.symm.trans h.2.2.1.2
+  have h2 : l'.2 = l.2 := h'.2.1.2.symm.trans h.2.1.2
+  obtain rfl : l' = l := Prod.ext (BitVec.eq_of_toNat_eq h1) h2
+  exact hR
+
+omit [Host] in
+theorem LineP.true (d : MachineData) : x.LineP (fun _ ↦ True) d := fun _ _ _ _ ↦ trivial
+
+omit [Host] in
+theorem RunE.line [Kraken.Labels] {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState}
+    {l : BitVec 64 × Nat} {d : MachineData}
+    {R : BitVec 64 × Nat → Prop} (h : x.RunE Em G σ l d) (hR : x.LineP R d) : R l :=
+  let ⟨len, hs⟩ := ScratchF.of_scratchAt h.scr
+  hR l 0 len hs
+
+omit [Host] in
+theorem RunE.lineP [Kraken.Labels] {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState}
+    {l : BitVec 64 × Nat} {d : MachineData}
+    {R : BitVec 64 × Nat → Prop} (h : x.RunE Em G σ l d) (hR : R l) : x.LineP R d :=
+  let ⟨_, hs⟩ := ScratchF.of_scratchAt h.scr
+  LineP.of hs hR
+
+/-- All bytes. -/
+theorem AccIn.all : x.AccIn Conf.all :=
+  ⟨fun _ _ _ _ _ _ ↦ trivial, fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ _ _ _ ↦ ⟨trivial, trivial⟩⟩
+
+theorem _root_.ProverX64V3Clmul.Ntt.Deep.LineIn.all {l : BitVec 64 × Nat} : LineIn Conf.all l :=
+  fun _ _ ↦ ⟨trivial, trivial⟩
+
+/-- **A cut's first `17` regions are within `C`'s bytes**, the frame and the cell writable. -/
+theorem AccIn.region {C : Conf} (h : x.AccIn C) (hx : x.Ok) {c : Cut2} (hc : c.rs.take 17 = rsH) (hro : c.ro = roH)
+    {g : Nat → BitVec 64} (hg : x.Gh g) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r < 17)
+    (hb : (c.regions g)[r]? = some (b, n)) : ∀ i < n,
+      C.Rd (b + BitVec.ofNat 64 i) ∧ (r ∉ c.ro → C.Wr (b + BitVec.ofNat 64 i)) := by
+  intro i hi
+  have hb' : x.rsJ[r]? = some (b, n) := (regions_rsH hc hg hr).symm.trans hb
+  refine ⟨h.rd r b n hb' i hi, fun hn ↦ ?_⟩
+  have h07 : r = 0 ∨ r = 7 := by
+    rw [hro] at hn
+    simp only [roH, List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
+    omega
+  have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr; have := hx.sc
+  rcases h07 with rfl | rfl
+  · obtain ⟨rfl, rfl⟩ : x.fb = b ∧ 216 = n := by simpa [rsJ] using hb'
+    refine (h.own _ (.inl ?_)).2
+    rw [hx.scratchRet_iff, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
+    omega
+  · obtain ⟨rfl, rfl⟩ : x.cell0 = b ∧ 40 = n := by simpa [rsJ] using hb'
+    exact (h.own _ (.inr (inRange_base_add hi))).2
+
+/-- **A cut's walk stays within `C`'s bytes** (`AccIn.region`), the regions being the first `17`. -/
+theorem AccIn.cut {C : Conf} (h : x.AccIn C) (hx : x.Ok) {c : Cut2} (hc : c.rs = rsH) (hro : c.ro = roH)
+    {g : Nat → BitVec 64} (hg : x.Gh g) : c.In C.Rd C.Wr g := fun r b n hb ↦
+  have hr : r < 17 := by have := lt_of_regions hb; rw [hc] at this; exact this
+  h.region hx (by rw [hc]; rfl) hro hg hr hb
+
+/-- **A callee's stack is the claim's**: entered with RSP `n` bytes below the entry's, with `S'` bytes of stack. -/
+theorem Ok.scratchRet_call (hx : x.Ok) {d : MachineData} {n S' : Nat}
+    (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 n) (hn : S' + n ≤ x.S) {p : BitVec 64}
+    (hp : scratchRet d S' p) : scratchRet x.m0 x.S p := by
+  have hS := hx.S_le; have hrl := hx.rsp_lt
+  have hA : (rspOf d).toNat = (rspOf x.m0).toNat - n := by
+    rw [hrsp, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hb0 : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf x.m0).toNat - n - S' := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hA]
+  unfold scratchRet at hp
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb0]; omega), hb0] at hp
+  rw [hx.scratchRet_iff]
+  omega
+
+/-- **A call from the claim counts only bytes within `C`'s**: what `C.X` counts of the runtime's state the claim
+reached, the callee's stack, and the blocks `B` it takes. -/
+theorem AccIn.call {C : Conf} (h : x.AccIn C) (hx : x.Ok) {σ : RtState} {d : MachineData} {n S' : Nat}
+    (hown : ∀ q, σ.own q → RtMem x.σ0 x.T x.lines x.m0.dmem q) (hk : Kept x.m0.dmem d.dmem)
+    (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 n) (hn : S' + n ≤ x.S)
+    {B : List ProverAsm.Statement.TranscriptTier.Region}
+    (hB : ∀ q, ProverAsm.Statement.TranscriptTier.InRegions B q → C.Rd q ∧ C.Wr q) {gs : List Label}
+    (hgs : ∀ l ∈ gs, ∀ i < 8, C.Rd (gotAddr l + BitVec.ofNat 64 i)) : CallIn C gs σ S' B d :=
+  ⟨fun q hq ↦ hq.elim (h.rt σ d.dmem hown hk q) fun hq ↦
+    hq.elim (fun hs ↦ h.own q (.inl (hx.scratchRet_call hrsp hn hs))) (hB q), hgs⟩
+
+/-- A cut's fact with one of the memory alone. -/
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.andMem {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {Q : MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (h : At2 k m0 fsz Out H A (fun g d ↦ P g d ∧ Q d) g st) : At2 k m0 fsz Out H A P g st ∧ Q st.data :=
+  ⟨{ h with p := h.p.1 }, h.p.2⟩
+
 /-- **Worker `0`'s cell at a cut from the head on**: the borrow flag `0`, the state byte `0` or `1`. -/
 theorem cell_vals [Kraken.Labels] {c : Cut2} (hc : c.rs.take 17 = rsH) {g : Nat → BitVec 64} (hg : x.Gh g)
     {d : MachineData} {l : BitVec 64 × Nat} (hsc : ScratchAt d.dmem x.cell0 l) :
     (Sym.load 7 0 8).eval (c.envAt k g d) = 0#64 ∧
-      ∃ s, (Sym.un (.zext .W8) .W32 (.load 7 32 1)).eval (c.envAt k g d) = BitVec.ofNat 64 s ∧
+      ∃ s, WordAt d.dmem (x.cell0 + 32#64) 1 s ∧
+        (Sym.un (.zext .W8) .W32 (.load 7 32 1)).eval (c.envAt k g d) = BitVec.ofNat 64 s ∧
         (s = 0 ∨ s = 1) := by
   have hb7 : (c.envAt k g d).regions[7]? = some (x.cell0, 40) := by
     rw [show (c.envAt k g d).regions[7]? = _ from regions_rsH hc hg (r := 7) (by decide)]; rfl
   obtain ⟨s, hs1, hs01⟩ := hsc.2.2.2.2.1
-  refine ⟨?_, s, ProverX64V3Clmul.Ntt.HandOver.eval_zext8' ?_ (by omega), hs01⟩
+  refine ⟨?_, s, hs1, ProverX64V3Clmul.Ntt.HandOver.eval_zext8' ?_ (by omega), hs01⟩
   · show (c.envAt k g d).load 7 0 8 = _
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf, Env.base_eq hb7, show BitVec.ofNat 64 0 = 0#64 from rfl,
       BitVec.add_zero]
@@ -146,10 +268,13 @@ theorem aliasesD_ok {c : Cut2} (hc : c.rs.take 17 = rsH) (hca : c.aliases = alia
 
 /-- **The task's view to a deferred task** (`defer = true`): the scratch's first use (state byte `1`) or the borrow
 (state byte `0`, the flag `0`). -/
-theorem c69_def (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c69 (x.P69 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g' st') ∨
-      ∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') st := by
+theorem c69_defR (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) (hdef : x.defer = true) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c69 (x.P69 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ ((WordAt st.data.dmem (x.cell0 + 32#64) 1 1 ∧
+        ∃ g', At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g' st') ∨
+      WordAt st.data.dmem (x.cell0 + 32#64) 1 0 ∧ ∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') ∧
+      x.LineP R st'.data) st := by
   obtain ⟨hgh, g35, hlo, hhi, -, g37, g38, G, σ, l, hrun⟩ := hA.p
   have hE := hx.run_E hrun
   let env := c69.envAt k g st.data
@@ -158,7 +283,7 @@ theorem c69_def (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : Na
       (by rw [show env.regions[r]? = _ from regions_rsH (c := c69) (by decide) hgh hr, List.getElem?_eq_getElem])
   have hal0 := aliasesH_ok (k := k) (c := c69) (by decide) hgh hE
   obtain ⟨-, ⟨hcl, ha0, ha1, ha2, -, -, -, -, -, -, -⟩, -⟩ := hE
-  obtain ⟨hf0, s, hs, hs01⟩ := cell_vals (k := k) (c := c69) (by decide) hgh hrun.scr
+  obtain ⟨hf0, s, hws, hs, hs01⟩ := cell_vals (k := k) (c := c69) (by decide) hgh hrun.scr
   -- the defer byte: `1`
   have ld9 : env.load 9 0 1 = BitVec.ofNat 64 1 := load_byte (by
     rw [hb 9 (by decide)]
@@ -215,7 +340,7 @@ theorem c69_def (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : Na
       · show gOf σ' env 67 = _; rw [h67, hb' 12 (by decide)]; exact (BitVec.add_zero _).symm
       · show gOf σ' env 68 = _; rw [h68, hb' 15 (by decide)]; exact (BitVec.add_zero _).symm
     · exact aliasesH_ok hB hpd.1 hE' q hq
-  refine At2.walk hp hA w69 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w69 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hdb.symm.trans hc.1) (by decide), fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun _ ⟨_, hc, _⟩ ↦ absurd (hfl.symm.trans hc.1) (by decide), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the state byte `1`: the scratch's first use
@@ -227,19 +352,30 @@ theorem c69_def (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : Na
     have e54 : gOf σ223 env 54 = BitVec.ofNat 64 1 := by
       show (Sym.un (.zext .W8) .W32 (.load 7 32 1)).eval env = _
       rw [hs, hs1]
-    exact .done _ (.inl ⟨gOf σ223 env, hA.next (S := w69.S1) (B := c223) (σ := σ223) (p := 17)
+    exact .done _ ⟨.inl ⟨hs1 ▸ hws, gOf σ223 env, hA.next (S := w69.S1) (B := c223) (σ := σ223) (p := 17)
       (lim := [(0, 72, 144)]) hm hpc w69_1 (fresh2_none (by decide))
       (alD (by decide) rfl hpd (hx.run_E hrun')) (fun q hq ↦ by simp [c223, base] at hq)
-      (covered_cov (ex := []) (fun _ _ ↦ rfl) w69_1_cov (fun _ h ↦ h)) ⟨hpd, e54, _, _, _, hrun'⟩⟩)
+      (covered_cov (ex := []) (fun _ _ ↦ rfl) w69_1_cov (fun _ h ↦ h)) ⟨hpd, e54, _, _, _, hrun'⟩⟩,
+      hrun'.lineP (hrun.line hR)⟩
   · -- the state byte `0`, the flag `0`: the borrow
+    have hs0 : s = 0 := hs01.resolve_right (of_decide_eq_false (hsC.symm.trans hc.2.1))
     have hk := hm.kept_ro hA.wf
     have hrun' := hx.run_stack hrun (fun a h ↦ hx.lim_scratch (c := c69) rfl hgh.1 (by decide) h)
       (hm.sameOutside_within hA.wf (wi_edge w69_3)) hk (hm.df.trans hrun.df)
     have hpd := pd w69.S2 st'
-    exact .done _ (.inr ⟨gOf σD env, hA.next (S := w69.S2) (B := c99) (σ := σD) (p := 17)
+    exact .done _ ⟨.inr ⟨hs0 ▸ hws, gOf σD env, hA.next (S := w69.S2) (B := c99) (σ := σD) (p := 17)
       (lim := [(0, 72, 144)]) hm hpc w69_3 (fresh2_none (by decide))
       (alD (by decide) rfl hpd (hx.run_E hrun')) (fun q hq ↦ by simp [c99, base] at hq)
-      (covered_cov (ex := []) (fun _ _ ↦ rfl) w69_3_cov (fun _ h ↦ h)) ⟨hpd, _, _, _, hrun'⟩⟩)
+      (covered_cov (ex := []) (fun _ _ ↦ rfl) w69_3_cov (fun _ h ↦ h)) ⟨hpd, _, _, _, hrun'⟩⟩,
+      hrun'.lineP (hrun.line hR)⟩
+
+/-- **The task's view to a deferred task** (`defer = true`): the scratch's first use (state byte `1`) or the borrow
+(state byte `0`, the flag `0`). -/
+theorem c69_def (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c69 (x.P69 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g' st') ∨
+      ∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') st :=
+  (c69_defR hp hx .all hdef hA (LineP.true _)).mono fun _ h ↦ h.1.imp And.right And.right
 
 end DCtx
 
