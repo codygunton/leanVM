@@ -7,12 +7,14 @@
 # differ from the assembly's data under its label, and when a label of a Lean list has no contract entry; it needs the
 # executable. The jump tables the proofs state are `cli/DumpJumpTables.lean`'s (`lake env lean --run`, in the package,
 # after building its `roots`), joined to the dump: `--check` fails when one differs from the assembly's entries in order.
-# Usage, from anywhere: ingest/rodata.sh [--check]
+# With `--check --mutation-tests`, once the check has passed, `rodata-closure-test.py` runs on the same dump, its output on
+# standard error: the script fails when the check accepts a mutant.
+# Usage, from anywhere: ingest/rodata.sh [--check [--mutation-tests]]
 set -euo pipefail
 
-case ${1:-} in
-  "" | --check) ;;
-  *) echo "usage: $0 [--check]" >&2; exit 2 ;;
+case $* in
+  "" | --check | "--check --mutation-tests") ;;
+  *) echo "usage: $0 [--check [--mutation-tests]]" >&2; exit 2 ;;
 esac
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -31,3 +33,4 @@ elif [[ -n ${1:-} ]]; then
   exit 1
 fi
 python3 -B "$here/rodata-closure.py" "$asm" --check "$here/rodata-contracts.json" "${tables[@]}" ${1:+--fail-on-missing}
+if [[ $* == *--mutation-tests ]]; then python3 -B "$here/rodata-closure-test.py" "$asm" "$work/tables.tsv" >&2; fi

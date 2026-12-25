@@ -547,9 +547,9 @@ lean_prover_asm() {
   # The pinned prover assembly is not committed (`Bridge/rustc_prover/build.sh` writes it): the check runs when it is
   # there, and always with `RODATA_CLOSURE=1`.
   if [[ -f Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s || -n ${RODATA_CLOSURE:-} ]]; then
-    step "lean_prover_asm: the contracts state the read-only data their entries read (rodata.sh --check: labels, alignments and bytes)"
-    Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null ||
-      fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
+    step "lean_prover_asm: the contracts state the read-only data their entries read (rodata.sh --check: labels, alignments and bytes), and the check fails on a real change (--mutation-tests)"
+    Bridge/rustc_prover/ingest/rodata.sh --check --mutation-tests > /dev/null ||
+      fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's, or the check accepts a mutant (Bridge/rustc_prover/ingest/rodata.sh)"
   fi
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
   Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns kat statement >&2 ||
