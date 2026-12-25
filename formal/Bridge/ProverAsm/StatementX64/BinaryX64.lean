@@ -91,7 +91,8 @@ def proverGotSyms : List Label :=
     "syscall", "log10", "__cxa_thread_atexit_impl",
     "__errno_location", "close", "dlsym", "getpid", "getrandom", "pthread_attr_destroy",
     "pthread_attr_init", "pthread_attr_setstacksize", "pthread_create", "pthread_detach",
-    "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write"]
+    "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write",
+    "open64", "lseek64", "fstat64", "stat64", "statx", "getenv", "strlen"]
 
 /-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
 def tlsSymOf (ld : Label) : Label := String.ofList (ld.toList.take (ld.length - "@TLSLD".length))
@@ -249,7 +250,8 @@ def proverImportedStops : List Label := ["abort", "_Unwind_Resume"]
 
 /-- The C library's functions in `proverGotSyms` that are not the runtime's (`runtimeSyms`): the
 standard library's callees (`__errno_location`, `close`, `dlsym`, `getpid`, `getrandom`, the six
-`pthread_*`, `read`, `sched_getaffinity`, `sysconf`, `write`). Their slots are checked against the loader's
+`pthread_*`, `read`, `sched_getaffinity`, `sysconf`, `write`, and the file and environment reads' `open64`, `lseek64`,
+`fstat64`, `stat64`, `statx`, `getenv`, `strlen`). Their slots are checked against the loader's
 (`extGotSyms`), but no contract states what they do: their behaviour is UNVERIFIED (ledger: F1 "ALSO
 FREE"). The other twelve are the runtime's, whose contracts `RuntimeOk` takes as trusted. -/
 def proverGotStdSyms : List Label := proverGotSyms.filter fun l ↦ !ProverAsm.Runtime.runtimeSyms.contains l
@@ -258,8 +260,7 @@ def proverGotStdSyms : List Label := proverGotSyms.filter fun l ↦ !ProverAsm.R
 (`setupSlotSyms`, `setupWeakSyms`) and that are not in `proverGotSyms`, since this line's ingested code does not hold
 their callers. The checked file must have a loader slot for each (`LoaderBounds`). -/
 def setupLoaderSyms : List Label :=
-  ["open64", "lseek64", "fstat64", "stat64", "statx", "getenv", "strlen", "pthread_self", "pthread_setname_np",
-    "pthread_key_create", "pthread_key_delete"]
+  ["pthread_self", "pthread_setname_np", "pthread_key_create", "pthread_key_delete"]
 
 /-- The symbols the dynamic loader binds that the linked process reaches: the C library's functions that
 the ingested code reads through a GOT slot (`proverGotSyms`), those that the setups call besides (`setupLoaderSyms`)
@@ -401,10 +402,10 @@ its class:
   is the resolved function, `label! "_Unwind_Resume"`, the loader's binding; one step through that exact
   slot joins them, not a blanket `allowExt`: the direct step from the stub, and with it
   `PltJmp "_Unwind_Resume"`, is DERIVED in untrusted proof (OWED: `pltJmp_of_instance`), not assumed.
-The GOT symbols (27, `proverGotSyms`): the twelve of `runtimeSyms` (contracts trusted, `RuntimeOk`;
+The GOT symbols (34, `proverGotSyms`): the twelve of `runtimeSyms` (contracts trusted, `RuntimeOk`;
 `__cxa_thread_atexit_impl`'s slot read by the `Register` cut, `cmpq $0` and `jmpq *`) and `proverGotStdSyms`
-(fifteen, behaviour UNVERIFIED). Two counts, kept apart: the INGESTED GOT reads, through the 27 slots of
-`proverGotSyms` (checked by `extGotSyms`, their content the loader row): 2975 GOT-indirect instructions in
+(twenty-two, behaviour UNVERIFIED). Two counts, kept apart: the INGESTED GOT reads, through the slots of
+`proverGotSyms` (checked by `extGotSyms`, their content the loader row): on the F2 line, with 27 of them, 2975 GOT-indirect instructions in
 DecoderExt3's census of the 653 functions, plus the `Register` cut's two; the census on the 654-function
 layout is OWED; versus the loader slots the CONTRACTS need, those of `GotSlots` over the 13 `runtimeSyms`
 (twelve in `proverGotSyms`, and `__tls_get_addr`, model-only). The other instructions of the ingested code that name an `allowExt` label
