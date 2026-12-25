@@ -116,6 +116,35 @@ theorem swapRemove_size {α : Type} [Inhabited α] (a : Array α) (i : Nat) :
   unfold swapRemove
   split <;> simp
 
+/-- `add_term` adds at most one entry. -/
+theorem addTerm_size_le (ts : Array Term) (u : Term) : (addTerm ts u).size ≤ ts.size + 1 := by
+  unfold addTerm
+  split
+  · dsimp only
+    split
+    · rw [swapRemove_size, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
+      omega
+    · rw [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
+      omega
+  · simp
+
+/-- Terms added one by one: at most one entry each. -/
+theorem foldl_addTerm_size_le : ∀ (l : List Term) (a : Array Term), (l.foldl addTerm a).size ≤ a.size + l.length
+  | [], a => by simp
+  | u :: l, a => by
+    have h1 := foldl_addTerm_size_le l (addTerm a u)
+    have h2 := addTerm_size_le a u
+    simp only [List.foldl_cons, List.length_cons]
+    omega
+
+/-- The delta after `t` of `group[j + 1]`'s terms: at most `group[j]`'s terms and `t` more. -/
+theorem dts_size_le (bs : List LeafBlock) (j t : Nat) :
+    (dts bs j t).size ≤ (bs.getD j default).terms.size + t := by
+  have h1 := foldl_addTerm_size_le ((bs.getD (j + 1) default).terms.toList.take t) (bs.getD j default).terms
+  have h2 := List.length_take_le t (bs.getD (j + 1) default).terms.toList
+  unfold dts
+  omega
+
 /-- `48 x`, as the delta's loop computes it. -/
 theorem nbytes3_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
     (hn : 48 * n < 2 ^ 64) : (nbytes3 x).eval env = BitVec.ofNat 64 (48 * n) := by

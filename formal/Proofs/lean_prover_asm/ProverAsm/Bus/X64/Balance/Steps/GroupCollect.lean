@@ -1114,15 +1114,27 @@ theorem e1867_1868 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1868
       (BaseB rt S σ0 m0 a c1868 Q1868) g' st2) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := cb1867) rfl hok
-  obtain ⟨-, -, -, -, -, -, w, i, Ln, ns, p, ks, n, -, -, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
+  obtain ⟨-, -, -, L, -, -, w, i, Ln, ns, p, ks, n, hV, hn, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
   have hregs : ∀ r v, (r, v) ∈ cb1867.args → reg st1.data r = v.eval (c1867.envAt k g st.data) := fun r v hr =>
     hl.1.regs r _ (leafOk_call_arg hok hr)
-  refine reserve_stepB h hSr hres hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  -- no `CapacityOverflow`: fewer than `201` blocks of the shape
+  have hlen : (refs ks i n).length ≤ 201 := by
+    obtain ⟨L1, -, hc, -⟩ := hV
+    have := hc.len_le
+    have : (refs ks i n).length ≤ n := (List.length_filter_le _ _).trans (List.length_range (n := n)).le
+    omega
+  have hfits : ReserveFitsB 8 8 ⟨g 1034, g 1035⟩ st1.data :=
+    reserveFitsB_of (len := (refs ks i n).length)
+      (by show (g 1034).toNat = _; rw [h1034, toNat_ofNat_lt (by omega)])
+      (by rw [hregs .rsi (.var 34) (by simp [cb1867])]; exact h34)
+      (by rw [hregs .rdx (.var 33) (by simp [cb1867])]; exact h33) (by decide) (by decide) (by omega)
+  refine reserve_stepB h hSr (fun σ hd => SpecOrStop.inB (hres σ hd) _) hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl
+    rfl rfl rfl rfl rfl rfl rfl
     (fun σ L hq => ?_) (by rw [hregs .rdi (.var 35) (by simp [cb1867])]; exact h35)
     (by rw [hregs .rsi (.var 34) (by simp [cb1867])]; exact h34.trans h1034.symm)
     (by rw [hregs .rdx (.var 33) (by simp [cb1867])]; exact h33)
     (by rw [hregs .rcx (.var 32) (by simp [cb1867])]; exact h32)
-    (by rw [hregs .r8 (.var 36) (by simp [cb1867])]; exact h36) ?_
+    (by rw [hregs .r8 (.var 36) (by simp [cb1867])]; exact h36) hfits ?_
   · obtain ⟨w, i, Ln, ns, p, ks, n, ⟨L1, hL, -, h0, -, h63, -⟩, -, -, h1034, -⟩ := hq
     rw [ptrs_length] at h0
     exact ⟨_, L1, hL, h1034, h0, h63⟩

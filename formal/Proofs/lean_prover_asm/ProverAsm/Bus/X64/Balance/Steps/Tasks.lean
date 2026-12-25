@@ -237,7 +237,7 @@ theorem e1803_2280 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by
       obtain ⟨x, hx, h1, h2⟩ := hblks.2.1
       exact ⟨x, by rw [hLs, hT0]; simp [hx], h1, h2⟩, ?_,
-    fun sh hsh => hbg.2.2.2 sh (mem_of_mem_shapesOf hsh),
+    fun sh hsh => hbg.2.2.2.1 sh (mem_of_mem_shapesOf hsh),
     .inr ⟨_, hsb, Nat.le_refl _, by dsimp only; rw [hwl]; omega⟩,
     .inr ⟨gb, hgb, Nat.le_refl _, by dsimp only [gb]; rw [hgl]⟩, lbs, ?_, ?_⟩
   · rw [hg33]

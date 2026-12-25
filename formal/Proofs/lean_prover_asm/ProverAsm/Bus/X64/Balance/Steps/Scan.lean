@@ -129,21 +129,22 @@ theorem InL.agree {L : List (BitVec 64 × Nat)} {d d' : DataMem} {b : BitVec 64}
 
 open ProverAsm.Contract.Bus.Callees (LeafBlockAt) in
 /-- **The blocks' `LeafBlock`s**: from `p` (its `88 n` bytes in a block of `L`, not wrapping) the leaf builder's
-model's `lbs`, whose `(kappa, rows)` are `ks`; block `j`'s terms at `tps j`, their bytes in a block of `L`, not
-wrapping. -/
+model's `lbs`, whose `(kappa, rows)` are `ks`, each of at most `2 ^ 40` terms (which rules out the delta's `grow_one`
+`CapacityOverflow`; a hypothesis on the leaf builder's blocks until part A ties them to the model's); block `j`'s
+terms at `tps j`, their bytes in a block of `L`, not wrapping. -/
 def LBsAt (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
   InL L p (88 * ks.length) ∧ NoWrap p (88 * ks.length) ∧
     ∃ (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) (tps : Nat → BitVec 64),
-      lbs.map (fun b => (b.kappa, b.rows)) = ks ∧ ∀ j (h : j < lbs.length),
+      lbs.map (fun b => (b.kappa, b.rows)) = ks ∧ (∀ b ∈ lbs, b.terms.size ≤ 2 ^ 40) ∧ ∀ j (h : j < lbs.length),
         LeafBlockAt d (off p (88 * j)) (tps j) lbs[j] ∧ (0 < lbs[j].terms.size → InL L (tps j) (48 * lbs[j].terms.size)) ∧
           NoWrap (tps j) (48 * lbs[j].terms.size)
 
 /-- The blocks' `LeafBlock`s where memory agrees on the blocks' bytes. -/
 theorem LBsAt.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     (h : LBsAt L d p ks) (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : LBsAt L d' p ks := by
-  obtain ⟨hL, hnw, lbs, tps, hks, hb⟩ := h
+  obtain ⟨hL, hnw, lbs, tps, hks, hT, hb⟩ := h
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
-  refine ⟨hL, hnw, lbs, tps, hks, fun j hj => ?_⟩
+  refine ⟨hL, hnw, lbs, tps, hks, hT, fun j hj => ?_⟩
   obtain ⟨hlb, hin, hnw'⟩ := hb j hj
   refine ⟨lb_agree hlb ((hL.agree hnw hk).sub (by rw [← hn]; omega)) ?_, hin, hnw'⟩
   rcases Nat.eq_zero_or_pos lbs[j].terms.size with h0 | h0
@@ -156,35 +157,35 @@ theorem LBsAt.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64
 theorem LBsAt.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     (h : LBsAt L d p ks) (hL : ∀ x ∈ L, x ∈ L') : LBsAt L' d p ks := by
   have m : ∀ {b n}, InL L b n → InL L' b n := fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
-  obtain ⟨hp, hnw, lbs, tps, hks, hb⟩ := h
-  exact ⟨m hp, hnw, lbs, tps, hks, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
+  obtain ⟨hp, hnw, lbs, tps, hks, hT, hb⟩ := h
+  exact ⟨m hp, hnw, lbs, tps, hks, hT, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
 
 open ProverAsm.Contract.Bus.Callees (LeafBlockAt) in
 /-- **The blocks' `LeafBlock`s are `lbs`**: `LBsAt` with the model's blocks named. -/
 def LBsOf (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat))
     (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) : Prop :=
   InL L p (88 * ks.length) ∧ NoWrap p (88 * ks.length) ∧ lbs.map (fun b => (b.kappa, b.rows)) = ks ∧
-    ∃ tps : Nat → BitVec 64, ∀ j (h : j < lbs.length),
+    (∀ b ∈ lbs, b.terms.size ≤ 2 ^ 40) ∧ ∃ tps : Nat → BitVec 64, ∀ j (h : j < lbs.length),
       LeafBlockAt d (off p (88 * j)) (tps j) lbs[j] ∧ (0 < lbs[j].terms.size → InL L (tps j) (48 * lbs[j].terms.size)) ∧
         NoWrap (tps j) (48 * lbs[j].terms.size)
 
 /-- The blocks' `LeafBlock`s, named. -/
 theorem LBsAt.lbsOf {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     (h : LBsAt L d p ks) : ∃ lbs, LBsOf L d p ks lbs := by
-  obtain ⟨hL, hnw, lbs, tps, hks, hb⟩ := h
-  exact ⟨lbs, hL, hnw, hks, tps, hb⟩
+  obtain ⟨hL, hnw, lbs, tps, hks, hT, hb⟩ := h
+  exact ⟨lbs, hL, hnw, hks, hT, tps, hb⟩
 
 theorem LBsOf.lbsAt {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) : LBsAt L d p ks := by
-  obtain ⟨hL, hnw, hks, tps, hb⟩ := h
-  exact ⟨hL, hnw, lbs, tps, hks, hb⟩
+  obtain ⟨hL, hnw, hks, hT, tps, hb⟩ := h
+  exact ⟨hL, hnw, lbs, tps, hks, hT, hb⟩
 
 theorem LBsOf.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs)
     (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : LBsOf L d' p ks lbs := by
-  obtain ⟨hL, hnw, hks, tps, hb⟩ := h
+  obtain ⟨hL, hnw, hks, hT, tps, hb⟩ := h
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
-  refine ⟨hL, hnw, hks, tps, fun j hj => ?_⟩
+  refine ⟨hL, hnw, hks, hT, tps, fun j hj => ?_⟩
   obtain ⟨hlb, hin, hnw'⟩ := hb j hj
   refine ⟨lb_agree hlb ((hL.agree hnw hk).sub (by rw [← hn]; omega)) ?_, hin, hnw'⟩
   rcases Nat.eq_zero_or_pos lbs[j].terms.size with h0 | h0
@@ -197,15 +198,16 @@ theorem LBsOf.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64
     {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) (hL : ∀ x ∈ L, x ∈ L') :
     LBsOf L' d p ks lbs := by
   have m : ∀ {b n}, InL L b n → InL L' b n := fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
-  obtain ⟨hp, hnw, hks, tps, hb⟩ := h
-  exact ⟨m hp, hnw, hks, tps, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
+  obtain ⟨hp, hnw, hks, hT, tps, hb⟩ := h
+  exact ⟨m hp, hnw, hks, hT, tps, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
 
 /-- **The blocks' `Vec` in the frame**: its buffer `p` at `656(%rsp)` (ghost 1082), its length at `664(%rsp)`
 (1083); the blocks as the model has them, in blocks of `L` (`LBsAt`), each `kappa` below 64 (a bounded layout's,
-which `tasks`' `next` needs). -/
+which `tasks`' `next` needs), at most `201` of them (three sides of at most `67` blocks, a bounded layout's, which
+rules out the grow sites' `CapacityOverflow`). -/
 def BlkG (L : List (BitVec 64 × Nat)) (d : DataMem) (g : Nat → BitVec 64) (p : BitVec 64)
     (ks : List (Nat × Nat)) : Prop :=
-  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsAt L d p ks ∧ ∀ x ∈ ks, x.1 < 64
+  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsAt L d p ks ∧ (∀ x ∈ ks, x.1 < 64) ∧ ks.length ≤ 201
 
 /-- The blocks' `Vec` in the frame, under ghosts that read `1082` and `1083` as they were, where memory agrees on
 the blocks' bytes. -/
