@@ -290,7 +290,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hEG⟩ := hobj
         obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
         exact notRun a1 (a5 _ (List.mem_append_right _ (by simp [objRegions]))) x h hs
-    have hobj' := hobj.setSteps hk
+    have hobj' := ObjsHeld.setSteps hobj hk
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
     refine ⟨s', gs, w, gs[j], ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_, hob,
@@ -370,7 +370,8 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] ++ bl ++ own ++ xb := fun r hr ↦ by
     simp only [List.mem_append] at hr ⊢
     tauto
-  refine ⟨hsoX.congr fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE, ?_,
+  refine ⟨Sofar.congr hsoX fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE,
+    ?_,
     ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_⟩
   · -- the saved words
     exact saved_of_frame (fun hw hon _ ↦ fw hw hon) hB.saved

@@ -130,6 +130,35 @@ theorem segMerge_eq_none {s : WalkState T} {g : SegOut} {p : Prediction Arg} {b 
     {last : Bool} (h : ¬ MergeChecks s g p b last) : segMerge s g p b last = none :=
   Classical.byContradiction fun hne ↦ h (mergeChecks_of_ne_none hne)
 
+/-- **The merge memory at `j`** (`mergeMems`): the memory of the state the first `j` merges reach
+(`mergeAll` of `gs.take j`), for `j ≤ gs.length`, whatever the default. -/
+theorem mergeMems_getD {plan : Plan} {p : Prediction Arg} {bs : List Nat} {segs : Nat} :
+    ∀ (j : Nat) (gs : List SegOut) (c : Nat) (s w : WalkState GPow) (m : Mem GPow),
+      j ≤ gs.length → mergeAll (segMachine plan) p bs segs c s (gs.take j) = some w →
+      (mergeMems plan p bs segs c s gs).getD j m = w.1
+  | 0, gs, c, s, w, m, _, h => by
+    simp only [List.take_zero, mergeAll, Option.some.injEq] at h
+    subst h
+    cases gs with
+    | nil =>
+      rw [mergeMems]
+      exact List.getD_cons_zero
+    | cons g gs =>
+      rw [mergeMems]
+      split <;> exact List.getD_cons_zero
+  | j + 1, [], _, _, _, _, hj, _ => absurd hj (Nat.not_succ_le_zero j)
+  | j + 1, g :: gs, c, s, w, m, hj, h => by
+    rw [List.take_succ_cons, mergeAll] at h
+    rw [mergeMems]
+    split
+    · next s1 hs =>
+      rw [hs, Option.bind_some] at h
+      rw [List.getD_cons_succ]
+      exact mergeMems_getD j gs (c + 1) s1 w m (Nat.le_of_succ_le_succ hj) h
+    · next hs =>
+      rw [hs, Option.bind_none] at h
+      cases h
+
 end Model
 
 /-! ## The machine at the cut -/

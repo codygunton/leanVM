@@ -481,6 +481,42 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
               fun h ↦ bad (ArgsFoot.safe hB1.env.2 h), fun h ↦ bad (hB1.env.1.kit_safe (.inl h)),
               fun h ↦ bad (hB1.env.1.kit_safe (.inr h))⟩
 
+/-! ## `cFailA` -/
+
+/-- **At `cFailA` the merge of `j` failed** (`FailA`, `MergeFailed` at `4339`): `FailAP`'s
+`HeadB` gives `MergeFailed`'s facts (`base_of_at2` with `StepsB`'s direction flag, the blocks
+reordered: `Sofar.congr`); output `j` is the model's segment `j` (`HeadB.model` at `i = j`); the
+merge memory at `j` the first `j` merges' (`mergeMems_getD`); the merge `none`, its steps past
+`MAX_STEPS` (`segMerge_eq_none`, as `HeadB.merge_none`); the objects hold the run with the summed
+steps. -/
+theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
+      (FailAP c s t yp p n j es' bl own tb lines) g st) :
+    ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
+  obtain ⟨⟨-, hdf, σ, ab, hB, hAE, -, -⟩, v, hv, hlt⟩ := hA.p
+  obtain ⟨s', gs, w, gj, ob, obl, hrs, hlen, hgj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
+    h16, h240, h176⟩ := hB.model
+  have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hgj).1
+  -- output `j`: the model's segment `j`
+  have ho := hoth j gj hgj
+  dsimp only at ho
+  rw [if_neg (Nat.lt_irrefl j)] at ho
+  obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hHp, hF⟩ := ho
+  -- the merge fails its step check: the `Run`'s steps word is `w`'s plus segment `j`'s
+  obtain ⟨-, -, -, -, -, -, -, -, hR, -⟩ := id hobj
+  have e : w.2.1.steps + gj.1.steps = v := hR.steps.2.symm.trans hv.2
+  obtain ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7, -⟩ := hB.pred
+  exact ⟨σ, ab,
+    ⟨base_of_at2 hA rfl hL hdf
+        (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
+      hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
+      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩,
+    hAE, s', gs, w, gj, gj, ob, obl,
+    ⟨hrs, hlen, hgj, hmg, mergeMems_getD j gs 0 s' w s'.1 (Nat.le_of_lt hj) hmg, hfits,
+      fun i g' _ hg' ↦ hoth i g' hg', ⟨⟨x, hO, hx1, hx2, hx3 (Nat.le_refl j)⟩, hHp, hF⟩,
+      ⟨hob, hobl⟩, ⟨h24, h104, h16, h240, h176⟩⟩,
+    segMerge_eq_none fun hc ↦ hc.1 (Or.inl (by rw [e]; exact hlt)), _, hobj⟩
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Merge
