@@ -27,6 +27,7 @@ sym_walk wCmp := run code jt cuts0 cmp.i cmp.S
 sym_walk wFmt := run code jt cuts0 fmt.i fmt.S
 sym_walk wErrNew := run code jt cuts0 errNew.i errNew.S
 sym_walk wErrRet := run code jt cuts0 errRet.i errRet.S
+sym_walk wRet := run code jt cuts0 ret.i ret.S
 
 @[expose] public section
 
@@ -63,12 +64,20 @@ public section
 /-! ## The leaves at the next cut -/
 
 /-- `main_frame`, from the entry on. -/
-def σMf : List (Nat × Sym) := [(30, .load 2 120 4)]
+@[expose] def σMf : List (Nat × Sym) := [(30, .load 2 120 4)]
 
 theorem ok_ent :
     edgeOk2 [(29, .lit 6)] entry errNew 10 wEnt.S0 lim0 = true ∧
     edgeOk2 σMf entry ok 10 wEnt.S1 lim0 = true ∧
     edgeOk2 (σMf ++ σI1) entry headI 10 wEnt.S2 lim0 = true := by
+  decide +kernel
+
+theorem cov_ent :
+    (entry.dirty ++ lim0).all (covered [(29, .lit 6)] [] entry errNew) = true ∧
+    (entry.dirty ++ lim0).all (covered σMf [] entry ok) = true ∧
+    (entry.dirty ++ lim0).all (covered (σMf ++ σI1) [] entry headI) = true ∧
+    writesWithin wEnt.S0 lim0 = true ∧ writesWithin wEnt.S1 lim0 = true ∧
+    writesWithin wEnt.S2 lim0 = true := by
   decide +kernel
 
 theorem ok_headI : edgeOk2 σJ0 headI headJ 11 wHeadI.S1 lim0 = true := by
@@ -91,8 +100,31 @@ theorem ok_cmp :
 theorem ok_fmt : edgeOk2 [(29, .lit 5)] fmt errNew 10 wFmt.S0 lim0 = true := by
   decide +kernel
 
-theorem ok_errNew : callOk2 [] [] [] errNew errRet 10 wErrNew.S0 lim0 [(1, 8, 112)] [] = true := by
+theorem ok_errNew : callOk2 [] [] [] errNew errRet 10 wErrNew.S0 lim0 [(1, 8, 112)] [] = true ∧
+    (errNew.dirty ++ lim0 ++ [(1, 8, 112)]).all (covered [] [] errNew errRet) = true ∧
+    wErrNew.S0.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
+
+/-- The leaf before the return writes the frame and the result's first word. -/
+@[expose] def limR : List (Nat × Nat × Nat) := [(0, 0, frameSize), (1, 0, 8)]
+
+theorem ok_errRet : edgeOk2 [] errRet ret 10 wErrRet.S0 limR = true ∧
+    (errRet.dirty ++ limR).all (covered [] [] errRet ret) = true ∧
+    (∀ i < 8, findWrite 1 (0 + i) wErrRet.S0.mem = some (.lit 18446744073709551614, i)) := by
+  decide +kernel
+
+theorem ok_ret : exitOk frameSize ret.toCut wRet.S0 (.var 16) lim0 = true := by
+  decide +kernel
+
+/-! ## The calls' arguments -/
+
+/-- `fmt`'s leaf writes only the fault's tag at `1496`. -/
+theorem fmt_writes : writesWithin wFmt.S0 [(0, 1496, 1500)] = true := by decide +kernel
+
+theorem bcmp_rsp : wHeadJ.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem bcmp_rdi : wHeadJ.S2.reg .rdi = some (.load 11 8 8) := by decide +kernel
+theorem bcmp_rsi : wHeadJ.S2.reg .rsi = some (.load 10 8 8) := by decide +kernel
+theorem bcmp_rdx : wHeadJ.S2.reg .rdx = some (.var 28) := by decide +kernel
 
 end
 
