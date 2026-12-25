@@ -52,7 +52,7 @@ head (five leaves, states `S0`, `S0`, `S1`, `S1`, `S2`), park (three, `S0`, `S0`
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.Disp
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Runtime.WakeLoop
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce (jt)
