@@ -130,7 +130,7 @@ theorem toC339 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T po
   · exact .done _ (.inr hs)
 
 /-- **S1 and D1** from the fragment's start to `split_stack`'s start (`c339`), or a stop. -/
-theorem early_c339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem early_c339 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw)
     (hSj : Sj + drainFrame + 8 ≤ S) (hd : DrainSpecRaceFree rt Sj cell sc.off)

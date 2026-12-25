@@ -82,7 +82,7 @@ theorem freesTo_taken (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   have hf : FreshB σs T sc (b :: tk) σ m0 b d := by
     refine ⟨⟨hbl, fun _ => hbm, (hla.2.2 b hbl).1, (hla.2.2 b hbl).2.1,
       fun i hi => .inr (.inr ⟨b, hbm, inR _ hi⟩)⟩, hpos, fun i hi n p h8 h16 q hq hl => ?_⟩
-    obtain ⟨rfl, rfl⟩ := cell_line hD.2.2.1.2.2.2.1 hi h8 h16
+    obtain ⟨rfl, rfl⟩ := cell_line hD.2.2.1.1.2.2.2.1 hi h8 h16
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     rcases src_line hD hi hl with ho | hu | ⟨x, hx, hin⟩
     · exact h.rtPre.2.2.1.1 b hbs j hj ho

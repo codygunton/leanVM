@@ -253,7 +253,8 @@ theorem lcpi1_base {env : Env} {S' : SState} {d : MachineData} (hm : Match env S
   simp
 
 /-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
-theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c907_step [Fact (2 ≤ T)] (hp : Placed code k)
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}

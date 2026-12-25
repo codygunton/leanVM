@@ -279,7 +279,8 @@ theorem c5_small [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
 
 /-- **From the pages' buffer's first word** (`cP4`): to the loop's head `cL4` before the first cell with the first
 page, or to `c6` with no cell. -/
-theorem cP4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cP4_step [Fact (2 ≤ T)] (hp : Placed code k)
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cP4 (PP4 R₂ σs T sc pool wp k tb m0 M a) g

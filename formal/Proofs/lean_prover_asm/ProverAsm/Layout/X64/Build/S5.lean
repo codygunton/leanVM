@@ -323,7 +323,7 @@ theorem c6_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (PW5 R₂ σs T sc pool wp k tb m0 M a) g st2) st := by
   obtain ⟨chunk, hc, hPB⟩ := hA.p.1
   have hTs : (g 84).toNat + (g 85).toNat = T := hPB.1.2.2.2.1
-  obtain ⟨_, _, -, -, -, -, hT1⟩ := h.2.2.2.2.1.1
+  obtain ⟨_, _, -, -, -, -, hT1⟩ := h.2.2.2.2.1.1.1
   obtain ⟨L, hL⟩ : ∃ L, (win4 M).len = L := ⟨_, rfl⟩
   let q := BitVec.ofNat 64 (L / (32 * T))
   let r := BitVec.ofNat 64 (L % (32 * T))
