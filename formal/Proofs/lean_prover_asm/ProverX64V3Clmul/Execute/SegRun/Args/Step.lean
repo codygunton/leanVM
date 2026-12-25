@@ -102,11 +102,11 @@ theorem RtNow.leaf7 (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : 
     exact ⟨hle, fun i hi => (hrt.within hp hw i hi).2.1⟩
 
 /-- **A leaf at a cut** of the function: `At2.next` with the base ghosts, the alignment facts, the
-windows fresh and the writes covered. -/
+windows fresh, its own bounds and the writes covered. -/
 theorem At2.step7 (he : Entry c) {A B : Cut2} {mA mB : List (Nat × Nat)}
     (hrsA : A.rs = baseRs ++ mA) (hrsB : B.rs = baseRs ++ mB)
-    (hroB : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo) (hbdB : B.bounds = baseBounds)
-    (hdA : A.dirty = [(0, 0, frameSize)]) (hdB : B.dirty = [(0, 0, frameSize)])
+    (hroB : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo)
+    (hdA : ∀ q ∈ A.dirty, q = (0, 0, frameSize)) (hdB : B.dirty = [(0, 0, frameSize)])
     {j j' : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) A P g st)
     (hbA : BaseG c g) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
@@ -122,18 +122,20 @@ theorem At2.step7 (he : Entry c) {A B : Cut2} {mA mB : List (Nat × Nat)}
       Apart b n b2 n2)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds, q ∈ baseBounds ∨
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 frameSize (Out c) (heap c j') B P' (gOf σ (A.envAt k g st.data)) st' := by
   have hbB : BaseG c (gOf σ (A.envAt k g st.data)) := hbA.gOf hσ rfl
   refine At2.next hA hm hpc hok (fresh_tail he hrsB hroB hbB rfl hW hpair) hal ?_ ?_ hP
-  · rw [hbdB]
-    exact align_ok he (env_r0 hrsB hbB) (env_base hrsB hbB (by decide))
-      (env_base hrsB hbB (by decide)) (env_base hrsB hbB (by decide))
+  · exact fun q hq => (hbd q hq).elim (align_ok he (env_r0 hrsB hbB) (env_base hrsB hbB (by decide))
+      (env_base hrsB hbB (by decide)) (env_base hrsB hbB (by decide)) q) id
   · intro a h
     rcases h with h | h
-    · rw [inLim_append, hdA] at h
-      rcases h with h | ⟨q, hq, hrest⟩
-      · exact .inl (by rw [hdB]; exact frame_lim hrsA hrsB hbA hbB h)
+    · rw [inLim_append] at h
+      rcases h with ⟨q, hq, hrest⟩ | ⟨q, hq, hrest⟩
+      · rw [hdA q hq] at hrest
+        exact .inl (by rw [hdB]; exact frame_lim hrsA hrsB hbA hbB ⟨_, List.mem_singleton_self _, hrest⟩)
       · rcases hl q hq with rfl | hh
         · exact .inl (by rw [hdB]; exact frame_lim hrsA hrsB hbA hbB ⟨_, List.mem_singleton_self _, hrest⟩)
         · obtain ⟨b, sz, hb, h1, h2⟩ := hrest

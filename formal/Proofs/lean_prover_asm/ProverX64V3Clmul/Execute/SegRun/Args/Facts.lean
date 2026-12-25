@@ -195,10 +195,10 @@ def Pg (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Pl (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i t σ' n, Iter c g d i t σ' ∧ KeyG c g i ∧ ProbeG c g i t n ∧ GroupG c g i t n
 
-/-- The group's matches left (ghost 51): bytes of the group equal to `h2`. -/
+/-- The group's matches left (ghost 51), at least one: bytes of the group equal to `h2`. -/
 def Pm (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i t σ' n, Iter c g d i t σ' ∧ KeyG c g i ∧ ProbeG c g i t n ∧ GroupG c g i t n ∧
-    (g 51).toNat < 2 ^ 16 ∧ ∀ b, (g 51).toNat.testBit b →
+    (g 51).toNat ≠ 0 ∧ (g 51).toNat < 2 ^ 16 ∧ ∀ b, (g 51).toNat.testBit b →
       b < 16 ∧ t.ctrl (t.probeAt (hashN c i) n + b) = HashTable.h2 (hashN c i)
 
 /-- The group's matches done. -/
@@ -226,6 +226,7 @@ def Pz (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i t σ' s d0, Iter c g { d with dmem := d0 } i t σ' ∧ KeyG c g i ∧
     t.findInsertSlot (hashN c i) = some s ∧ g 57 = BitVec.ofNat 64 s ∧
     g 59 = BitVec.ofNat 64 (if t.ctrl s = ctrlEmpty then 1 else 0) ∧
+    RtNow c σ' [cellTableBlock (g 34) t.mask] d ∧
     d.dmem.get? (g 34 + BitVec.ofNat 64 s) = some (HashTable.h2 (hashN c i)) ∧
     (∀ a, a ≠ g 34 + BitVec.ofNat 64 s → d.dmem.get? a = d0.get? a) ∧ d.df = false ∧
     Kept d0 d.dmem
