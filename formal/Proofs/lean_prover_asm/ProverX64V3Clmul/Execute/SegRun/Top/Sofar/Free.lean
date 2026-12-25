@@ -157,6 +157,16 @@ theorem Sofar.ret_callStk (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : InRange
   rw [c.callStk_base]
   refine inRange_sub hp ?_ ?_ <;> rw [hsb, hR8] <;> omega
 
+/-- The exits' callee stack (`Ends.CS`, a frame at `R`) is the call's own stack. -/
+theorem Ctx.callStk_of_CS (c : Ctx) {p : BitVec 64} (hp : Ends.CS c.R (c.S + WalkMem.walkFrame) p) :
+    c.callStk p := by
+  have e : c.R - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) =
+      c.R - 8#64 - BitVec.ofNat 64 (c.S + WalkMem.walkFrame) := by
+    rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm 8]
+  unfold Ends.CS at hp
+  rw [e] at hp
+  exact hp
+
 /-- A callee's stack, RSP `R - 8` at its entry, is on the call's own stack. -/
 theorem Ctx.callStk_of_scratch (c : Ctx) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     {p : BitVec 64} (hp : scratch m (c.S + WalkMem.walkFrame) p) : c.callStk p := by
