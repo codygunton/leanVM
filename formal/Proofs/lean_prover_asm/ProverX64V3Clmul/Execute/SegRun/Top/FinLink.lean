@@ -46,7 +46,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
-  StepsSite stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
+  StepsSite StepsApart stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
@@ -156,6 +156,73 @@ theorem AtFin.steps (h : AtFin c s t yp p n es' bl own σ tb st) :
       omega
     · intro i hi
       exact (hmap _ hm).1 i (by omega)
+
+omit [Host] in
+/-- Two `Vec` headers at one place are one. -/
+private theorem vecHdr_eq {d : DataMem} {a : BitVec 64} {h h' : VecHdr} {n n' : Nat}
+    (hv : VecHdrAt d a h n) (hv' : VecHdrAt d a h' n') : h = h' := by
+  obtain ⟨c1, p1⟩ := h
+  obtain ⟨c2, p2⟩ := h'
+  have e1 : c1 = c2 := BitVec.eq_of_toNat_eq (hv.1.2.symm.trans hv'.1.2)
+  have e2 : p1 = p2 := BitVec.eq_of_toNat_eq (hv.2.1.2.symm.trans hv'.2.1.2)
+  rw [e1, e2]
+
+omit [Host] in
+/-- A byte of `n` bytes from `a` is none of `k` bytes from `b` apart from them. -/
+private theorem not_inRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k)
+    (ha : NoWrap a n) (hb : NoWrap b k) (hq : InRange a n q) : ¬ InRange b k q := by
+  have e : a + BitVec.ofNat 64 (q - a).toNat = q := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  have h1 := NativeRustcX64.Apart.not_inRange (i := (q - a).toNat) h ha hb hq
+  rwa [e] at h1
+
+/-- **`steps`' header and block apart at `AtFin`** (`StepsApart`): the header `la` is one of the
+objects, `steps`' block one of the call's blocks `bl` (`ObjsHeld`, its header the one at `la`), the
+outputs `(base, 584 L)` one of `own` (`AtFin.model`, `base` and `L` the cut's); the frame, the
+objects, `bl` and `own` do not wrap and are pairwise apart (`AtFin.objs`); the objects are bytes the
+call writes itself, none of the GOT slots (`Sofar.wOk`). -/
+theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64}
+    {L T : Nat} {h0 : VecHdr} {len0 : Nat} (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem)
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) : StepsApart c.la h0 base L := by
+  obtain ⟨_, gs, _, ob, _, -, -, -, -, hobj, -, hown, -, h24, -, h16, -⟩ := h.model
+  obtain ⟨_, _, _, _, _, _, hk, -, -, -, -, -, hv, -, hbl, -⟩ := hobj
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have e0 : h0 = hk := vecHdr_eq hhdr hv
+  have hob : (base, 584 * L) ∈ own := by
+    rw [eb, eL]
+    exact hown
+  have hsb : ∀ b ∈ h0.block 200, b ∈ bl := fun b hb ↦ by
+    rw [hbl]
+    rw [e0] at hb
+    exact List.mem_append_right _ hb
+  -- `AtFin.objs`' list is `(objs ++ bl) ++ own`.
+  obtain ⟨hnw, hpw⟩ := h.objs.1
+  obtain ⟨hp1, -, hxo⟩ := List.pairwise_append.1 hpw
+  obtain ⟨-, -, hx⟩ := List.pairwise_append.1 hp1
+  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+      (c.ra, runBytes), (c.la, 24)] :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))
+  have nla : NoWrap c.la 24 := hnw _ (List.mem_append_left _ (List.mem_append_left _ hla))
+  have nob : NoWrap base (584 * L) := hnw _ (List.mem_append_right _ hob)
+  have nbl : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦
+    hnw b (List.mem_append_left _ (List.mem_append_right _ hb))
+  have hbo : ∀ b ∈ bl, Apart b.1 b.2 base (584 * L) := fun b hb ↦
+    hxo b (List.mem_append_left _ (List.mem_append_right _ hb)) _ hob
+  have aob : Apart base (584 * L) c.la 24 :=
+    Or.symm (hxo _ (List.mem_append_left _ hla) _ hob)
+  refine ⟨nla, fun l hl i hi hin ↦ ?_, fun q hq hin' ↦ ?_, fun q hq ↦ ⟨?_, ?_⟩⟩
+  · have hobj : (c.la, 24) ∈ objRegions c :=
+      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] from
+        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    exact (h.base.sofar.wOk _ (Or.inr ⟨(c.la, 24), List.mem_append_left _ hobj, hin⟩)).2.2.2.1 l hl
+      i hi rfl
+  · obtain ⟨b, hb, hin⟩ := hin'
+    exact not_inRange_of_apart (hx _ hla b (hsb b hb)) nla (nbl b (hsb b hb)) hq hin
+  · exact not_inRange_of_apart aob nob nla hq
+  · rintro ⟨b, hb, hin⟩
+    exact not_inRange_of_apart (Or.symm (hbo b (hsb b hb))) nob (nbl b (hsb b hb)) hq hin
 
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
@@ -398,7 +465,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
-    rsTot rsP hs.rows hhdr F C St N
+    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/

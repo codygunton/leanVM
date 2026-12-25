@@ -74,6 +74,15 @@ structure StepsSite (σ : RtState) (d : DataMem) (h0 : VecHdr) (len0 : Nat) (B0 
   blk : BlocksLive σ d (h0.block 200)
   blkPos : ∀ b ∈ h0.block 200, 0 < b.2
 
+/-- **`steps`' header and block apart from each other and from the outputs** (the header's 24 bytes
+at `sv`, the block `h0.block 200`, the `L` outputs' `584 L` bytes at `base`): the header not
+wrapping, off the GOT slots and off the block; the outputs off both. -/
+structure StepsApart (sv : BitVec 64) (h0 : VecHdr) (base : BitVec 64) (L : Nat) : Prop where
+  svNw : NoWrap sv 24
+  svGot : GotApart sv 24
+  svBlk : ∀ q, InRange sv 24 q → ¬ InRegions (h0.block 200) q
+  outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
+
 /-- **`finish`'s read-only objects at the site**, the frame at `R` with `S` bytes of stack: the
 `call` words of the fixups' and the count pass's jobs' vtables (holding their trampolines, not
 wrapping, off the stack; the count pass's none of the runtime's and off its GOT slots) and the
@@ -142,8 +151,8 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
 
 /-- **`FinishPre`'s own facts beyond the frame's words, `steps`' header, the thread, the frame and
 the cut** (`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMask`, `wRows`, `hdr`,
-`stkLive`, and `vtOff`'s scratch part, `cntVtScr` from `TlsLayout`, `TlsScratch` and
-`SlotsOffLive`). -/
+`stkLive`, `vtOff`'s scratch part (`cntVtScr` from `TlsLayout`, `TlsScratch` and `SlotsOffLive`),
+`StepsSite`'s and `StepsApart`'s). -/
 structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
@@ -162,10 +171,6 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
   quiet : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
     Quiet R S it T σ tbs off lines fx L tot seg P d q
-  svNw : NoWrap sv 24
-  svGot : GotApart sv 24
-  svBlk : ∀ q, InRange sv 24 q → ¬ InRegions (h0.block 200) q
-  outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
   srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
   app : ∃ A : ASrc, AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
@@ -180,8 +185,9 @@ theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L
 (`PoolSite`), the runtime's state (`RtAt`), the frame (`FrameSite`), the frame's words `finish`
 reads (`steps` at `272`, the pair mask `2 ^ 55 - 2` at `984`, the outputs' end at `104`, the run's
 state `rs` at `120`, the `RowSet` at `992`), the run's counts (`P` of them at `tot`, the words at
-`rs + 32` and `rs + 40`), `steps`' header, the vtables' slots (`TlsLayout`; in no live block,
-`SlotsOffLive`), and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`). -/
+`rs + 32` and `rs + 40`), `steps`' header, block (`StepsSite`) and their place (`StepsApart`), the
+vtables' slots (`TlsLayout`; in no live block, `SlotsOffLive`), and the rest by dispatch
+(`FixRest`, `CntRest`, `FinRest`). -/
 theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base rs tot : BitVec 64}
     {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
@@ -197,7 +203,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
     (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
     (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
-    (St : StepsSite σ d h0 len0 B0)
+    (St : StepsSite σ d h0 len0 B0) (Ap : StepsApart sv h0 base L)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -259,10 +265,10 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   outNl := N.outNl
   srcNw := N.srcNw
   quiet := N.quiet
-  svNw := N.svNw
-  svGot := N.svGot
-  svBlk := N.svBlk
-  outSteps := N.outSteps
+  svNw := Ap.svNw
+  svGot := Ap.svGot
+  svBlk := Ap.svBlk
+  outSteps := Ap.outSteps
   srcSteps := N.srcSteps
   stkLive := Fr.stkLive
   app := N.app
