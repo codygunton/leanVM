@@ -104,7 +104,6 @@ theorem atOk_of_idx {g : Nat → BitVec 64} {d : DataMem} {bl : List Region}
   · exact fun pc hpc => absurd hpc (Nat.not_lt_zero _)
   · exact atOk_zeros hz
 
-omit [Host] in
 /-- **Region 10's alignment**, its base `ctrl`-aligned. -/
 theorem align10 {env : Env} {b : BitVec 64} {n : Nat} (h : env.regions[10]? = some (b, n))
     (hal : b.toNat % 16 = 0) : ∀ q ∈ [alignFact 10 16], (q.1.eval env).toNat < q.2 := by
@@ -211,7 +210,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
     have hI1 := idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI
     exact .done _ (.inr ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (frame_cov (A := hloop) (B := p231) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+      (frame_cov (A := hloop) (B := p231) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
       { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31⟩
         g33 := hH.g33
         g43 := rfl
@@ -262,7 +261,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
         hkm)
       (fun q hq => by cases hq)
       (align10 hreg10 (he2.al hne))
-      (frame_cov (A := hloop) (B := grp0) (mA := []) (mB := [(42, 16)]) rfl rfl rfl rfl rfl)
+      (frame_cov (A := hloop) (B := grp0) (mA := []) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
       { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31⟩
         ne := hne
         g33 := hH.g33
@@ -298,7 +297,7 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     (fun _ h => List.mem_cons_of_mem _ h) (by rfl) hI
   exact .done _ ⟨_, At2.next hA hm hpc' ok_grp0 (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (frame_cov (A := grp0) (B := item) (mA := [(42, 16)]) (mB := []) rfl rfl rfl rfl rfl)
+    (frame_cov (A := grp0) (B := item) (mA := [(42, 16)]) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨0, 0, 0,
       { toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31⟩
         ne := hG.ne

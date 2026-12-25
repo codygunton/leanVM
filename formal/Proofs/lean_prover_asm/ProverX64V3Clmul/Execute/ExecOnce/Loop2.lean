@@ -71,7 +71,7 @@ theorem hmFold_full :
 
 theorem hmFold_succ {t : Nat} (ht : t < hs.length) :
     hmFold nc hs (t + 1) = listStep (hmFold nc hs t) hs[t] := by
-  simp only [hmFold, List.take_succ, List.getElem?_eq_getElem ht, Option.toList_some,
+  simp only [hmFold, List.take_add_one, List.getElem?_eq_getElem ht, Option.toList_some,
     List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 /-- **One more entry**, by components. -/
@@ -109,8 +109,8 @@ theorem hmFold_k_succ {t : Nat} (ht : t < hs.length) :
   rw [hmFold_succ' ht]
 
 /-- **List `i`** of the table after `t > i` entries: entry `i`'s hints and `k` after `i`. -/
-theorem hmFold_get : ∀ {t i : Nat}, t ≤ hs.length → (hi : i < t) →
-    (hmFold nc hs t).2.1[i]? = some (hs[i].2, (hmFold nc hs i).2.2)
+theorem hmFold_get : ∀ {t i : Nat} (ht : t ≤ hs.length) (hi : i < t),
+    (hmFold nc hs t).2.1[i]? = some ((hs[i]'(Nat.lt_of_lt_of_le hi ht)).2, (hmFold nc hs i).2.2)
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
   | t + 1, i, h, hi => by
     rw [hmFold_succ' (Nat.lt_of_succ_le h)]
@@ -150,8 +150,8 @@ theorem low16_grpBits {x : BitVec 64}
   intro i
   rw [Nat.testBit_mod_two_pow, grpBits_testBit]
   by_cases hi : i < 16
-  · rw [← BitVec.getLsbD, hx i hi]
-    simp [hi]
+  · simp only [hi, decide_true, Bool.true_and]
+    exact hx i hi
   · simp [hi]
 
 variable [Kraken.Labels] {env : Env} {r : Nat}
@@ -165,6 +165,7 @@ theorem notGrp_grpBits
   simp only [notGrpS, Sym.eval, UnOp.apply, ext, low, BitVec.getLsbD_setWidth,
     BitVec.getLsbD_not, grpMaskS_getLsbD, hm j hj, Width.bits, ctrlB]
   simp [hj, show j < 32 by omega, show j < 64 by omega]
+  exact decide_eq_decide.mpr Iff.rfl
 
 /-- **The merged mask of a group's load** (`grp` to `bkt`). -/
 theorem mergeGrp_grpBits
@@ -180,6 +181,7 @@ theorem mergeGrp_grpBits
   simp only [hj, ↓reduceIte, ext, low, BitVec.getLsbD_setWidth, BitVec.getLsbD_xor,
     grpMaskS_getLsbD, hm j hj, Width.bits, BitVec.getLsbD_ofNat, hff, ctrlB]
   simp [show j < 64 by omega]
+  exact decide_eq_decide.mpr Iff.rfl
 
 end
 
@@ -194,11 +196,13 @@ theorem filter_grp_eq {j0 b : Nat} (hjb : j0 ≤ b)
     (hnone : ∀ j', j0 ≤ j' → j' < b → (grpBits d ctrl G).testBit j' = false) (hb : b ≤ 16) :
     ((fullPos d ctrl N).filter (· < 16 * G + b)).length =
       ((fullPos d ctrl N).filter (· < 16 * G + j0)).length := by
-  rw [filter_lt_eq (by omega) fun x hx ⟨h1, h2⟩ ↦ ?_]
-  have hn := hnone (x - 16 * G) (by omega) (by omega)
-  rw [grpBits_testBit, show 16 * G + (x - 16 * G) = x by omega] at hn
-  have := (fullPos_mem.mp hx).2
-  simp [this, show x - 16 * G < 16 by omega] at hn
+  have key : ∀ x ∈ fullPos d ctrl N, ¬(16 * G + j0 ≤ x ∧ x < 16 * G + b) := by
+    rintro x hx ⟨h1, h2⟩
+    have hn := hnone (x - 16 * G) (by omega) (by omega)
+    rw [grpBits_testBit, show 16 * G + (x - 16 * G) = x by omega] at hn
+    have := (fullPos_mem.mp hx).2
+    simp [this, show x - 16 * G < 16 by omega] at hn
+  rw [filter_lt_eq (by omega) key]
 
 /-- **The bucket the mask's lowest bit `b` names** (`bkt`): the `t`-th full byte, `t` the full bytes
 below `16 G + j0`; one more below `16 G + b + 1`. -/
@@ -231,7 +235,7 @@ theorem iter_grp {j0 : Nat} (hj0 : j0 ≤ 16)
 theorem exists_ge_of_filter_lt {L : List Nat} {x : Nat} (h : (L.filter (· < x)).length < L.length) :
     ∃ y ∈ L, x ≤ y := by
   by_contra hc
-  push_neg at hc
+  push Not at hc
   rw [List.filter_eq_self.mpr fun y hy ↦ by simpa using hc y hy] at h
   exact Nat.lt_irrefl _ h
 

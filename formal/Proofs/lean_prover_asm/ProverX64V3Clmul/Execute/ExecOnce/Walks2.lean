@@ -26,6 +26,9 @@ Each walk's leaves, in the walker's order (run P1e, `explore-execonce-p1e.txt`):
   taken as an edge anyway); `S2` `malloc(56 ⌈t / 1024⌉)`;
 - `wMr2` from `mr2`: `S0` null, `handle_error` (an allocation failure's stop); `S1` to `p231`.
 
+`sym_walk` names each distinct state once (`w.S0`, `w.S1`, ... in the leaves' order): `wItem`'s and
+`wGrp`'s two leaves share one state (`S0`), their conditions alone differ.
+
 The window ghosts: 42 the group's control bytes, 38 the bucket, 39 the event's slot, 46 `at[pc]`.
 The masks are `Worker.RetainSyms`'s (`notGrpS`, `mergeGrpS`, `blsrS`), the walker's forms of the
 `retain` loops' same instructions.
@@ -114,11 +117,11 @@ theorem ok_grp0 : edgeOk2 σI0 grp0 item 10 wGrp0.S0 lim0 = true := by
   decide +kernel
 
 theorem ok_item :
-    edgeOk2 σIB item bkt 10 wItem.S0 lim0 = true ∧ edgeOk2 [] item grp 10 wItem.S1 lim0 = true := by
+    edgeOk2 σIB item bkt 10 wItem.S0 lim0 = true ∧ edgeOk2 [] item grp 10 wItem.S0 lim0 = true := by
   decide +kernel
 
 theorem ok_grp :
-    edgeOk2 σGG grp grp 10 wGrp.S0 lim0 = true ∧ edgeOk2 σGB grp bkt 10 wGrp.S1 lim0 = true := by
+    edgeOk2 σGG grp grp 10 wGrp.S0 lim0 = true ∧ edgeOk2 σGB grp bkt 10 wGrp.S0 lim0 = true := by
   decide +kernel
 
 theorem ok_bkt : edgeOk2 σBP bkt put 11 wBkt.S1 (limW 11 32) = true := by

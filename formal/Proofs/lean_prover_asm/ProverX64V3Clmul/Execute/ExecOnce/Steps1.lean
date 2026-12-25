@@ -119,7 +119,6 @@ theorem scratchRet_of_scratch' {m : MachineData} {S : Nat} {a : BitVec 64} (hs :
     scratchRet m S a := by
   unfold scratch at hs; unfold scratchRet InRange at *; omega
 
-omit [Host] in
 /-- `x & x = 0`, `x` the value `n`. -/
 theorem nzE {E : Env} {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hlt : n < 2 ^ 64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval E = decide (n = 0) := by
@@ -127,7 +126,6 @@ theorem nzE {E : Env} {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (h
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
 
-omit [Host] in
 /-- `x & x = 0` on a ghost. -/
 theorem zE {E : Env} {j : Nat} :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval E =
@@ -136,7 +134,6 @@ theorem zE {E : Env} {j : Nat} :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   exact Iff.rfl
 
-omit [Host] in
 /-- `32 h`, as `shl $5` forms it. -/
 theorem eval_h32 {E : Env} (h33 : E.vars 33 = BitVec.ofNat 64 h) (hlt : 32 * h < 2 ^ 64) :
     h32S.eval E = BitVec.ofNat 64 (32 * h) := by
@@ -227,7 +224,8 @@ theorem zeros_leaf (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B
   rintro ⟨q, hq, b', sz', hb', h1, h2⟩
   rw [lim0, List.mem_singleton] at hq
   subst hq
-  rw [env_region0 hrs, Option.some.injEq, Prod.mk.injEq, hA.fixed.base_eq.trans rfl] at hb'
+  rw [env_region0 hrs, Option.some.injEq, Prod.mk.injEq,
+    show g 17 = c.fr.base from hA.fixed.base_eq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
   dsimp only at h1 h2
   obtain ⟨j, hj, he'⟩ := addr_of_range (b := c.fr.base) (a := b.1 + BitVec.ofNat 64 i)
@@ -288,7 +286,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       (frame_writes he (more := []) rfl hA hO.rt)
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (frame_cov (A := ok) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+      (frame_cov (A := ok) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
       ⟨⟨hm.df.trans hO.df, hO.mf, hO.none, hn⟩, c.σ, [], hrt1, .inl ⟨h0, rfl, rfl⟩⟩⟩)
   · -- `calloc(4 n, 1)`
     have hnz : nc ≠ 0 := of_decide_eq_false (hz.symm.trans hc.1)
@@ -332,7 +330,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := calRet) (p := 10) (by decide),
       fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
     · rw [List.append_nil] at ha
-      exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl rfl a ha).elim
+      exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a ha).elim
         .inl fun h => .inr (.inl h)
     · have h32 : gC σOk [(.rax, 32)] [] E st2.data 32 = reg st2.data .rax := rfl
       refine ⟨⟨hdf2, hO.mf, hO.none, hn⟩, hnz, fun hne => ?_⟩
@@ -363,7 +361,7 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
   have hW := edgeOk2_within ok_calRet
   refine .done _ (.inl ⟨_, At2.next hA hm hpc' ok_calRet (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (frame_cov (A := calRet) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+    (frame_cov (A := calRet) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨⟨hm.df.trans hC.df, hC.mf, hC.none, hC.g31⟩, σ',
       [(g 32, 4 * nc)], rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       .inr ⟨hC.nz, rfl, zeros_leaf he (more := []) rfl hA hm hW hrt (List.mem_singleton_self _)
@@ -385,7 +383,7 @@ theorem sz_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h) {g : N
     h_load he he1 (more := []) rfl rfl hA
   exact .done _ (.inl ⟨_, At2.next hA hm hpc' ok_sz (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (frame_cov (A := sz) (B := mal) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+    (frame_cov (A := sz) (B := mal) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨⟨⟨hm.df.trans hS.df, hS.mf, hS.none, hS.g31⟩, σ', bl,
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI⟩, hh⟩⟩)
@@ -413,7 +411,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     have hrt1 := rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt)
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (frame_cov (A := mal) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+      (frame_cov (A := mal) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
       ⟨⟨hm.df.trans hM.df, hM.mf, hM.none, hM.g31⟩, hM.g33, σ', bl, [], hrt1,
         idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI,
         .inl ⟨by omega, rfl, rfl, rfl⟩⟩⟩)
@@ -450,7 +448,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := malRet) (p := 10) (by decide),
       fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
     · rw [List.append_nil] at ha
-      exact (frame_cov (A := mal) (B := malRet) (mA := []) (mB := []) rfl rfl rfl rfl rfl a
+      exact (frame_cov (A := mal) (B := malRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a
         ha).elim .inl fun h => .inr (.inl h)
     · have h34 : gC [] [(.rax, 34)] [] E st2.data 34 = reg st2.data .rax := rfl
       have hidx : IdxOk nc (gC [] [(.rax, 34)] [] E st2.data) st2.data.dmem bl := by
@@ -481,7 +479,7 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
   have hW := edgeOk2_within ok_malRet
   refine .done _ (.inl ⟨_, At2.next hA hm hpc' ok_malRet (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (frame_cov (A := malRet) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl rfl)
+    (frame_cov (A := malRet) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨⟨hm.df.trans hR.df, hR.mf, hR.none, hR.g31⟩, hR.g33, σ', bl, [(g 34, 32 * h)],
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       idx_leaf he (more := []) rfl hA hm hW hrt (fun b hb => List.mem_cons_of_mem _ hb) (by rfl) hI,
