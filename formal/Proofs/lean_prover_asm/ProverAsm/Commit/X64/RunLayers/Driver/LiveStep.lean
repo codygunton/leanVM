@@ -38,10 +38,10 @@ theorem doneR_all {g : Nat → BitVec 64} {p : BitVec 64} {rs : List Nat} (hp : 
   rfl
 
 /-- **A run of the last row**: its call, from the run's first row. -/
-theorem lv_one (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+theorem lv_one {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
     (hArs : A.rs = rs2 ++ [(32, 8)]) (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
     {caps : List Write} (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64}
-    (hclo : CloOk S Sc a m0 R caps lbl g) {st st1 : MachineState}
+    (hclo : CloOk tr S Sc a m0 R caps lbl g) {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A (LvP R S a m0) g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
     (hok : callOk2 σOne [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
@@ -49,7 +49,7 @@ theorem lv_one (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B :
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 56))
     (hrsi : Sy.reg .rsi = some (.bin .shr .W64 (.load 3 0 8) (.var 25))) (hkw : wordsIn Sy (swW ++ caps) = true)
     (hc : (SBool.cmp .eq .W64 (.var 28) (.lit 1)).eval (A.envAt k g st.data) = true) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually tr (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH B (EndP R S a m0) g' s ∧ μEnd a g' < μLv a g) ∨ AtStop s) st1 := by
   obtain ⟨hSw, p, rs, hp, h28l, h28p, h27, h32, hrs⟩ := hA.p
   have hsort := (by have hl := pre_live h; rw [hp] at hl; exact hl.2.2.2.2.1 : rs.Pairwise (· ≤ ·))
@@ -153,10 +153,10 @@ theorem run_vals (h : RunLayersPre S a m0) {R : Nat} {A : Cut2} (hArs : A.rs = r
   ⟨row_load h hp hi (by rw [lvR hArs hA.fixed.base_eq hSw.2.1, h32]) hSw.1, hv.2.2.1, by omega⟩
 
 /-- **A run's end**, the row read in another block: the run's call. -/
-theorem run_end (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+theorem run_end {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
     (hArs : A.rs = rs2 ++ [(32, 8)]) (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
     {caps : List Write} (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64}
-    (hclo : CloOk S Sc a m0 R caps lbl g) {st st1 : MachineState}
+    (hclo : CloOk tr S Sc a m0 R caps lbl g) {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A (RunP R S a m0) g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
     (hok : callOk2 σEnd [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
@@ -165,7 +165,7 @@ theorem run_end (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
     (hrsi : Sy.reg .rsi = some (.bin .shr .W64 (.var 31) (.var 25))) (hkw : wordsIn Sy (swW ++ caps) = true)
     (hc : (SBool.not (SBool.cmp .eq .W64 (.bin .shr .W64 (.var 30) (.var 25))
       (.bin .shr .W64 (.load 3 0 8) (.var 25)))).eval (A.envAt k g st.data) = true) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually tr (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH B (EndP R S a m0) g' s ∧ μEnd a g' < μRun a g) ∨ AtStop s) st1 := by
   obtain ⟨hSw, p, rs, i, hp, hlen, h29p, h29l, h27, h32, hrs, h31, h30, hrun⟩ := hA.p
   have hsort := (by have hl := pre_live h; rw [hp] at hl; exact hl.2.2.2.2.1 : rs.Pairwise (· ≤ ·))
@@ -273,10 +273,10 @@ theorem run_next (h : RunLayersPre S a m0) (hS : 224 ≤ S) {R : Nat} {A : Cut2}
     omega
 
 /-- **The last row, in the run**: the run's call. -/
-theorem run_last (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+theorem run_last {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
     (hArs : A.rs = rs2 ++ [(32, 8)]) (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
     {caps : List Write} (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64}
-    (hclo : CloOk S Sc a m0 R caps lbl g) {st st1 : MachineState}
+    (hclo : CloOk tr S Sc a m0 R caps lbl g) {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A (RunP R S a m0) g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
     (hok : callOk2 σLast [] [] A B 3 Sy [(0, 0, 224)] [] [] = true)
@@ -287,7 +287,7 @@ theorem run_last (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
       (A.envAt k g st.data) = false)
     (hc : (SBool.not (SBool.cmp .eq .W64 (.bin .shr .W64 (.var 30) (.var 25))
       (.bin .shr .W64 (.load 3 0 8) (.var 25)))).eval (A.envAt k g st.data) = false) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually tr (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH B (EndP R S a m0) g' s ∧ μEnd a g' < μRun a g) ∨ AtStop s) st1 := by
   obtain ⟨hSw, p, rs, i, hp, hlen, h29p, h29l, h27, h32, hrs, h31, h30, hrun⟩ := hA.p
   have hsort := (by have hl := pre_live h; rw [hp] at hl; exact hl.2.2.2.2.1 : rs.Pairwise (· ≤ ·))

@@ -157,10 +157,11 @@ section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- **The first whole load** (`c269`, `r ≥ 4`). -/
-theorem c269_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
+theorem c269_walk {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c269 s) (P269 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s 1 g) st := by
+    Eventually tr (AfterL k S a m0 s 1 g) st := by
   obtain ⟨-, -, -, -, h1, h2, h3, h4⟩ := sv_ld s
   cases s with
   | true =>
@@ -173,10 +174,11 @@ theorem c269_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
     exact c269_step hp hmc hSm h hS hA w269n hc h1 h2 h3 h4
 
 /-- **A load** (`cL s k`): the next half-row's `memcpy`, or the schedule's inputs. -/
-theorem cL_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
+theorem cL_walk {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk : kk < 8) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s (nxtL kk) g) st := by
+    Eventually tr (AfterL k S a m0 s (nxtL kk) g) st := by
   obtain ⟨hev, hodd, hwh, hkey, -⟩ := sv_ld s
   match s, kk, hk with
   | true, 0, _ =>

@@ -44,9 +44,10 @@ def After211 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul row's end.** -/
-theorem c211_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c211_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c211 (P211 S a m0) g st) :
-    Eventually (step1 Host.exe) (After211 k S a m0 (μTail a 3 g)) st := by
+    Eventually tr (After211 k S a m0 (μTail a 3 g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, hrow, hrows⟩ := hA.p
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   let E := c211.envAt k g st.data
@@ -58,7 +59,8 @@ theorem c211_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     rw [eq64, add64, hrow.1, hmul.2.2.1, ← BitVec.ofNat_add, ofNat_beq (by omega) hhw] at hb
     subst hb
     simp
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w211 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR hU.lift hp hA (in13 h hS (R_of rfl h hA hG) (by decide)) (cuts := cuts) (jt := jumpTable code) w211
+    ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last row pair: the return
     have hj1 := (hlast _ hc.1).mpr rfl

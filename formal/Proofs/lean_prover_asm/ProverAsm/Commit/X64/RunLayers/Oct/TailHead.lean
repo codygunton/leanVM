@@ -102,13 +102,14 @@ def After367 (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (M : Nat)
 
 set_option maxHeartbeats 1000000 in
 /-- **The tail's head's walk** `lv`, each leaf refuted for every count or handled (`hdLive`). -/
-theorem hd_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem hd_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c367 s) (P367 S a m0 s) g st) {lv : List Leaf}
     (hw : run code jtT (cutsFor (c367 s).ret) (c367 s).i (c367 s).S = some lv)
     (hchk : lv.all (fun lf => retB (c367 s) lf.stop &&
       (Dead0 s (List.range 8) lf.conds || hdLive s lf)) = true) :
-    Eventually (step1 Host.exe) (After367 k S a m0 s (μLane 15 a g)) st := by
+    Eventually tr (After367 k S a m0 s (μLane 15 a g)) st := by
   obtain ⟨hP, i, hi, c, hcn, hnc, hL, hrows⟩ := hA.p
   have hb0 : OctBase S a m0 st.data := hP.1.1.1.1.1.1
   have hG : G11 a m0 g := hP.1.1.1.1.1.2
@@ -139,7 +140,7 @@ theorem hd_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
     unreached (A := tB s) hd hr hv (nzOf_ok hnz) hc32 hcs
   have hlt : ∀ g' : Nat → BitVec 64, g' 57 = g 57 → ∀ p, 16 ≤ p → p < 500 →
       μT p a g' < μLane 15 a g := fun g' e57 p hp hp' => μT_lt e57 h76 hnw hcn hp hp'
-  refine At2.walkT hp hA hw hchk
+  refine At2.walkT hU.lift hp hA (in14 h hS rfl rfl hA hG) hw hchk
     (fun lf _ hd => unreached (A := tB s) hd (List.mem_range.mpr hr8) hv (nzOf_ok hnz) hc32)
     fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
   unfold hdLive at hl
@@ -186,7 +187,7 @@ theorem hd_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
           simp only [Nat.zero_mod, Nat.mul_zero, Nat.add_zero, Nat.zero_div] at htn ⊢
           exact hbuf t (by omega)⟩,
         show gOf σ367 E 57 = g 57 from gOf_below (m := 94) (by decide)
-          fun q hq => (σ367_keys q hq).1⟩).mono
+          fun q hq => (σ367_keys q hq).1⟩).monoR
       fun st2 hs2 => .inr (.inr (by
         obtain ⟨g'', hA'', e57⟩ := Lone.At2.split hs2
         exact ⟨g'', hA'', hlt _ e57 17 (by decide) (by decide)⟩))
@@ -220,10 +221,11 @@ theorem hd_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
     exact .done _ (.inr (.inl ⟨g'', hA'', hlt _ e57 16 (by decide) (by decide)⟩))
 
 /-- **The tail's head**: the group's end, or the loads by `memcpy` (`r < 4`) or whole (`r ≥ 4`). -/
-theorem c367_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem c367_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c367 s) (P367 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After367 k S a m0 s (μLane 15 a g)) st := by
+    Eventually tr (After367 k S a m0 s (μLane 15 a g)) st := by
   cases s with
   | true =>
     have hc := k367s

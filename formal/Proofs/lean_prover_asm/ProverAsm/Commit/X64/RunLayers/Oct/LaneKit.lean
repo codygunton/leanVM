@@ -370,6 +370,28 @@ theorem ch_blk (h : OctPre S a m0) {A : Cut2} {g : Nat → BitVec 64} {d : Machi
   rw [inRange_iff hnwb]
   omega
 
+/-- What a walk from a cut of lane `c`'s chunks accesses is within `Rd` and `Wr`. -/
+theorem in_ch {tr : StepRel} [hU : OctRun tr S a m0] (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {sc : Bool}
+    (hrs : A.rs = rs14 ++ chX sc) (hro : A.ro = chRo sc) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hG : G11 a m0 g)
+    {i c : Nat} (hi : i < a.e) (hc : c + 8 ≤ a.n) (hch : ChunkG a g i c) (hsrc : sc = true → SrcG a g i c) :
+    A.In hU.Rd hU.Wr g :=
+  rows_in (b0 := 94) (w := 8) (s := sc) h hS R14_ok (rsX_R (B := A.toCut) hrs hA.fixed.base_eq
+    ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) (nR := 14) rfl (by rw [hro]; cases sc <;> decide) hi hc
+    (by decide) (by
+      rw [hro]
+      change ∀ x ∈ (chX sc).zipIdx, x.1.2 = 8 * 8 ∧ x.1.1 = 94 + x.2 ∧ (x.2 < 8 ∨
+        (sc = true ∧ 8 ≤ x.2 ∧ x.2 < 2 * 8 ∧ 14 + x.2 ∈ chRo sc))
+      cases sc <;> decide) hch hsrc
+
+/-- What a walk from a lane cut accesses is within `Rd` and `Wr`. -/
+theorem in_st {tr : StepRel} [hU : OctRun tr S a m0] (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2}
+    (hrs : A.rs = rs14 ++ chX false) (hro : A.ro = chRo false) {Y F : List (Nat × Nat × Nat × Nat)} {zs : List Nat}
+    {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A (PSt Y F zs S a m0 s) g st) : A.In hU.Rd hU.Wr g := by
+  obtain ⟨hP, -, i, hi, c, hc, -, -, hch, -⟩ := hA.p
+  exact in_ch h hS hrs hro hA hP.1.1.1.1.1.2 hi hc hch fun h => nomatch h
+
 /-- **The bytes a cut of lane `c`'s chunks may have written**: the frames and the block. -/
 theorem ch_dirty (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)

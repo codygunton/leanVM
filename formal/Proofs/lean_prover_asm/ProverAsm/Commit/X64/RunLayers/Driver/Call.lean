@@ -30,7 +30,7 @@ theorem gC_nil [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) (d : MachineDa
 
 /-- **A closure's call** from a cut with `R8`'s regions and regions `X` apart from the buffer and the stack, RSP
 at the frame's base. -/
-theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
+theorem clo_call {tr : StepRel} (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A P g st) (hG : G8 m0 g) (hb0 : Base S a m0 st.data)
     {X : List (BitVec 64 × Nat)} (hAR : A.regions g = R8 m0 ++ X)
@@ -39,7 +39,7 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually tr (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
     (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
@@ -54,7 +54,7 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
     (hP' : ∀ d2 : MachineData, Base S a m0 d2 → Qc st1.data d2 → G8 m0 (gOf σ (A.envAt k g st.data)) →
       P' (gOf σ (A.envAt k g st.data)) d2) {Rel : (Nat → BitVec 64) → Prop}
     (hRel : Rel (gOf σ (A.envAt k g st.data))) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
+    Eventually tr (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
       st1 := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hbnw, hboff⟩ := buf_off h
@@ -78,7 +78,7 @@ theorem clo_call (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A B : Cut2}
   have hlow : ∀ j, j < 20 → gOf σ E j = g j := fun j hj => gOf_below hj hσ
   have hG2 : G8 m0 (gOf σ E) := ⟨(hlow 18 (by omega)).trans hG.1, (hlow 19 (by omega)).trans hG.2⟩
   have hR2 : B.regions (gOf σ E) = R8 m0 := R8_of hBrs ((hlow 17 (by omega)).trans hA.fixed.base_eq) hG2
-  refine Eventually.mono (hA.callS (B := B) (Stp := AtStop) hm hpc hspec hPc rfl (σ := σ) (res := []) (resM := [])
+  refine Eventually.monoR (hA.callSR (B := B) (Stp := AtStop) hm hpc hspec hPc rfl (σ := σ) (res := []) (resM := [])
     (p := 3) (lim := [(0, 0, 224)]) (clim := []) (cp := [])
     (Rc := fun x => InRange bl n x ∨ scratch st1.data Sc x) hok fun st2 hq => ?_)
     fun s hs => hs.imp_left fun hs => ⟨_, hs, hRel⟩

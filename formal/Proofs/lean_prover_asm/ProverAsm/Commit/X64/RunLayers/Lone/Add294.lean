@@ -72,9 +72,10 @@ def After294 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **Four lanes on the add path.** -/
-theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c294_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st) :
-    Eventually (step1 Host.exe) (After294 k S a m0 (μ294 a g)) st := by
+    Eventually tr (After294 k S a m0 (μ294 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, j, hj, c, hrow, hc4, hc16, hcn, h74, h75, h76, h77, h72, h73,
     hrows⟩ := hA.p
   have hn4 : 4 * (a.n / 4) ≤ a.n := Nat.mul_div_le _ _
@@ -120,7 +121,8 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     rw [eq64, hadd.1, hadd.2.2.2.2.1, ofNat_beq hnw (by omega)] at hb
     subst hb
     simp
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w294
+  refine At2.walkR hU.lift hp hA (in_two h hS hRA (by decide) hj (m := 4) (by omega) (by decide) e72 e73)
+    (cuts := cuts) (jt := jumpTable code) w294
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

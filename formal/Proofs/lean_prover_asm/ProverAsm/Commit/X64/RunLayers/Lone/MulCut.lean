@@ -175,7 +175,8 @@ theorem b_facts (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {Out' : BitVe
 cut whose first regions are `R13`'s: the leaf zeroes the buffer's 32 bytes, then `memcpy` copies
 `L ≤ 32` bytes of the block at `p` there. `B`'s facts given the block as before the call and the
 buffer: the block's bytes, then zeros. -/
-theorem buf_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem buf_call {tr : StepRel} [hU : LoneRun tr S a m0] {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm)
+    (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
@@ -204,7 +205,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
       (∀ i < 32, d2.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) =
         if i < L then d2.dmem.get? (a.blk + BitVec.ofNat 64 o + BitVec.ofNat 64 i) else some 0) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
+    Eventually tr (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
   have hnwb := blk_nw h
@@ -213,6 +214,8 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
   refine memcpy_to_buf hmc (by omega) h hS (bo := 72) (by decide) hA hb (by rw [hR 4 (by omega)]; rfl)
     hnout hm hpc hBi hok hlim hcov (fun d2 hb2 _ => ?_) hrsp hrdi hrsi hrdx hzw hL0 hL
     (by rw [hst]; omega) (fun i hi => by rw [addr_add]; exact hbm _ (by omega)) (by rw [hst]; omega)
+    (fun q hq => hU.foot.sub _ (hU.foot.blk _ (by
+      rw [inRange_iff (by rw [hst]; omega), hst] at hq; rw [inRange_iff hnwb]; omega)))
     hsrc hlen fun d2 hb2 hblk2 hbuf => hQ d2 hb2 (G11_of hG fun i hi => hlow d2 i hi) hblk2
       fun i hi => ?_
   · exact b_facts h hS hA hBrs hBal hBbd (hlow d2) hG hb2
@@ -224,7 +227,8 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
 /-- **A leaf's call of `memcpy` from the frame's buffer** at offset `72` into the block, to a
 row-tail cut `B`, from a cut with `R13`'s regions whose leaf writes only the frames: `memcpy` copies
 `L ≤ 32` bytes of the buffer to the block at `o`. `B`'s facts given the block after the call. -/
-theorem row_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem row_call {tr : StepRel} [hU : LoneRun tr S a m0] {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm)
+    (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
@@ -247,7 +251,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
         if o ≤ i ∧ i < o + L then st1.data.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + (i - o)))
         else st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
+    Eventually tr (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
   refine memcpy_to_blk hmc (by omega) h hS (bo := 72) (by decide) hA hb (by rw [hR]; rfl)
     (fun r b n hr i hi => have H := R13_outB h hS (by rw [← hR]; exact hr) hi
       ⟨fun hx => H (.inl hx), fun hx => H (.inr (inRange_dst h hL0 hoL hx))⟩) hm hpc hBi hok
@@ -260,7 +264,8 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
 /-- **A leaf's call of the row tail's first `memcpy`** (to `c168`), from a cut whose first regions
 are `R13`'s: the leaf zeroes the frame's buffer at offset `72` and copies the top row's tail
 (`n mod 4` words at `src`) there. -/
-theorem tail_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem tail_call {tr : StepRel} [hU : LoneRun tr S a m0] {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm)
+    (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
@@ -287,7 +292,7 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h53 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 53 =
       a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n)))
     (h54 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 54 = src.eval (A.envAt k g st.data)) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g' s ∧ g' 30 = g 30) st1 := by
   have hbe := (nums a h).1
   have hjn := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
@@ -296,7 +301,7 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
   refine (buf_call hmc hSm h hS hA hb hG hR hnout hm hpc rfl rfl rfl rfl hok hlim hcov
     (Q := fun g' d => P168 S a m0 g' d ∧ g' 30 = g 30)
     (fun d2 i hi => hlow d2 i (by omega)) hrsp hrdi hrsi hrdx hzw (by omega) (by omega) (by omega) hsrc hlen
-    fun d2 hb2 hG2 hblk2 hbuf => ?_).mono fun _ h => At2.split h
+    fun d2 hb2 hG2 hblk2 hbuf => ?_).monoR fun _ h => At2.split h
   have hlow2 := hlow d2
   refine ⟨?_, hlow2 30 (by omega)⟩
   refine ⟨⟨hb2, hG2⟩, hmul.of_low fun i hi => hlow2 i (by omega), htw, hr4, j, hj,

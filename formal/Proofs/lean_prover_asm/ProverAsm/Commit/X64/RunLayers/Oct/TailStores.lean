@@ -58,10 +58,11 @@ section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **The outputs with `r < 4`** (`c2454 s`): the first store's `memcpy`. -/
-theorem c2454_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem c2454_walk {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c2454 s) (POut false S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s 0 g) st := by
+    Eventually tr (AfterS k S a m0 s 0 g) st := by
   cases s with
   | true =>
     have hc := kO2454s
@@ -74,10 +75,11 @@ theorem c2454_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : 
 
 /-- **The outputs with `r ≥ 4`** (`c2454B s`): the first store's `memcpy`, or with `r = 4` the
 group's end. -/
-theorem c2454B_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem c2454B_walk {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c2454B s) (POut true S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s 1 g) st := by
+    Eventually tr (AfterS k S a m0 s 1 g) st := by
   cases s with
   | true =>
     have hc := kOBs
@@ -89,10 +91,11 @@ theorem c2454B_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm :
     exact c2454b_step hp hmc hSm h hS hA wOBn hc
 
 /-- **A store** (`cS s k`): the next output half-row's `memcpy`, or the group's end. -/
-theorem cS_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cS_walk {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {kk : Nat} (hk : kk < 16) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (PStore S a m0 s kk) g st) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s (kk + 2) g) st := by
+    Eventually tr (AfterS k S a m0 s (kk + 2) g) st := by
   match s, kk, hk with
   | true, 0, _ =>
     have hc := kS0s

@@ -116,10 +116,11 @@ theorem tailG_229 (h : QuadPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVec 
 
 set_option maxHeartbeats 1000000 in
 /-- **The tail's head**: the group's end, or the loads by `memcpy` (`r < 4`) or whole (`r ≥ 4`). -/
-theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
+theorem c229_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c229 s) (P229 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st := by
+    Eventually tr (After229 k S a m0 s (μLane 5 a g)) st := by
   obtain ⟨hq, i, hi, c, hcn, hnc, hL, hrows⟩ := hA.p
   obtain ⟨⟨hb0, hG⟩, -, h55, h56, hn0⟩ := id hq
   obtain ⟨h41, h42, h43, h44, h45, h58, -⟩ := id hL
@@ -157,7 +158,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
     exact hrows
   have to1431 : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + c1431.i) → edgeOkF 18 [] (c229 s) c1431 13 Sy frL = true →
-      a.n - c = 0 → i + 1 = a.q → Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st' :=
+      a.n - c = 0 → i + 1 = a.q → Eventually tr (After229 k S a m0 s (μLane 5 a g)) st' :=
     fun hm hpc hok h0 hl => .done _ (.inl (tail_1431 h hS hA hq hl hm hpc hok (fun x hx => .inr (hscr x hx))
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) (v229_1431 s) hx))
       (rows_of_scr h hA.wf hm (writes_of_edgeOkF hok) hscr (hend h0))))
@@ -165,7 +166,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
       st'.pc = Host.addrOf (k + c193.i) → edgeOkF 18 σEnd (c229 s) c193 13 Sy frL = true →
       (s = true → ∀ j < 3, ∀ u < 8,
         findWrite 4 (592 + 8 * j + u) (Sy.mem ++ Sy.known) = some (.var (72 + j), u)) →
-      a.n - c = 0 → i + 1 ≠ a.q → Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st' :=
+      a.n - c = 0 → i + 1 ≠ a.q → Eventually tr (After229 k S a m0 s (μLane 5 a g)) st' :=
     fun hm hpc hok hsw h0 hl => by
       obtain ⟨g', hA', e41⟩ := tail_193 h hS hA hq hL (by omega) hR4 hm hpc hok
         (fun x hx => .inr (hscr x hx))
@@ -176,7 +177,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
   have to269 : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + (c269 s).i) →
       edgeOkF 18 (σ269 s) (c229 s) (c269 s) 13 Sy frL = true → 4 ≤ a.n - c →
-      Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st' := fun {Sy st'} hm hpc hok h4 => by
+      Eventually tr (After229 k S a m0 s (μLane 5 a g)) st' := fun {Sy st'} hm hpc hok h4 => by
     let g' := gOf (σ269 s) E
     have hlow : ∀ j < 64, g' j = g j := fun j hj =>
       gOf_not_mem fun q hq he => by have := (σ269_keys s) q hq; omega
@@ -220,7 +221,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
       Sy.reg .rdx = some lenS →
       (∀ t < 4, ∀ u < 8, findWrite 4 (40 + 8 * t + u) Sy.mem = some (.lit 0, u)) →
       g b = inRow a.shape a.src 0 i → a.n - c ∈ [1, 2, 3] →
-      Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st1 :=
+      Eventually tr (After229 k S a m0 s (μLane 5 a g)) st1 :=
     fun {Sy st1 b i0} hm hpc hBi hok hrsp hrdi hrsi hrdx hzw hb hrR => by
       have hr3 : 0 < a.n - c ∧ a.n - c < 4 := by simp at hrR; omega
       have hlow : ∀ d2 : MachineData, ∀ j < 29, gC σ229 [] [] E d2 j = g j := fun d2 j hj =>
@@ -241,7 +242,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
           fun t ht htn => by
             simp only [Nat.zero_mod, Nat.mul_zero, Nat.add_zero, Nat.zero_div] at htn ⊢
             exact hbuf t (by omega)⟩,
-          show gOf σ229 E 41 = g 41 from gOf_below (m := 64) (by decide) (by decide)⟩).mono
+          show gOf σ229 E 41 = g 41 from gOf_below (m := 64) (by decide) (by decide)⟩).monoR
         fun st2 hs2 => .inr (.inr (.inr (by
           obtain ⟨g'', hA'', e41⟩ := Lone.At2.split hs2
           exact ⟨g'', hA'', μT_lt e41 h58 hnw hcn (by decide) (by decide)⟩)))
@@ -256,7 +257,8 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
   | true =>
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229s
     obtain ⟨p, len, hs, h46, -⟩ := hL.src_true
-    refine At2.walk hp hA (cuts := cutsFor 486) (jt := jumpTable code) w229s
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA hq.1.2)
+      (cuts := cutsFor 486) (jt := jumpTable code) w229s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
@@ -276,7 +278,8 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
   | false =>
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229n
     obtain ⟨hs, -⟩ := hL.src_false
-    refine At2.walk hp hA (cuts := cutsFor 520) (jt := jumpTable code) w229n
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA hq.1.2)
+      (cuts := cutsFor 520) (jt := jumpTable code) w229n
       ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨hm, hc, hpc⟩ => ?_,

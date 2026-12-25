@@ -88,10 +88,11 @@ def After125 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **Four lanes on the mul path.** -/
-theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem c125_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st) :
-    Eventually (step1 Host.exe) (After125 k S a m0 (μ125 a g)) st := by
+    Eventually tr (After125 k S a m0 (μ125 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, c, hrow, hc4, hcn, h48, h49, h50, h51, h52, hrows⟩ := hA.p
   obtain ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩ := hmul
   have hn4 : 4 * (a.n / 4) ≤ a.n := Nat.mul_div_le _ _
@@ -156,10 +157,11 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
     subst hb
     simp
   have hmul : MulG a g := ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w125
+  refine At2.walkR hU.lift hp hA (in_two h hS hRA (by decide) hj (m := 4) (by omega) (by decide) e50 e51)
+    (cuts := cuts) (jt := jumpTable code) w125
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ =>
-      (stop_fin4 hp hA (by rw [hRA]; rfl) hm wP328 (by simp [stopEntries]) hpc (by decide)).mono
+      (stop_fin4 hp h hS hA (by rw [hRA]; rfl) hm wP328 (by simp [stopEntries]) hpc (by decide)).monoR
         fun _ h => .inl h,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -270,7 +272,7 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
     refine (tail_call hmc hSm h hS hA hb0 hG hR13 (fun r b n hr i hi hx => ?_) hm hpc e125_168
       (fun x hx => ?_) (fun d2 x hx => ?_) (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i hi))
       hrs hrd hrsi hrdx z125_168 hj ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩
-      hrow htw hm4 hr hsrc (by show g 45 = _; rw [h45]) (fun d2 => ?_) (fun d2 => rfl)).mono
+      hrow htw hm4 hr hsrc (by show g 45 = _; rw [h45]) (fun d2 => ?_) (fun d2 => rfl)).monoR
       fun _ ⟨g', hA', h30⟩ => .inr (.inr (.inr ⟨g', hA', by
         unfold μTail μ125
         exact rowM_same h30 (by rw [t48]; omega) (by rw [t48]; omega)⟩))

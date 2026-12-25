@@ -24,10 +24,11 @@ section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **The schedule from `c2238`**: `c + e1`'s butterflies (`c2411`), `c + e0` zero. -/
-theorem c2238_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c2238_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (tlCut 2238 s y2238 f2238) (PT y2238 f2238 [4] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterT k S a m0 s [(2411, y2411, f2411, [])] g) st := by
+    Eventually tr (AfterT k S a m0 s [(2411, y2411, f2411, [])] g) st := by
   cases s with
   | true =>
     have hc := kT2238s

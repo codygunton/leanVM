@@ -47,9 +47,10 @@ def After45 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c45`.** -/
-theorem c45_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c45_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c45 (P45 S a m0) g st) :
-    Eventually (step1 Host.exe) (After45 k S a m0) st := by
+    Eventually tr (After45 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, h29, h34, -, -, hrows0⟩ := hA.p
   have hR := R_of rfl h hA hG
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
@@ -70,9 +71,9 @@ theorem c45_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g :
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After45 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w45
+      Eventually tr (After45 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (stop_fin hp h hS hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  refine At2.walkR hU.lift hp hA (in13 h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w45
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP355 (by simp [stopEntries]) hm hpc (by decide),

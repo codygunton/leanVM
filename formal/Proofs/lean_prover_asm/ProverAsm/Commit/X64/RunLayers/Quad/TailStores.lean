@@ -25,10 +25,11 @@ section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- **The outputs** (`c1181 s big`): the first store's `memcpy`, or with `r = 4` the group's end. -/
-theorem c1181_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
+theorem c1181_walk {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s big : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s big) (P1181 S a m0 s big) g st) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s (if big then 1 else 0) g) st := by
+    Eventually tr (AfterS k S a m0 s (if big then 1 else 0) g) st := by
   match s, big with
   | true, false =>
     have hc := k1181ns
@@ -48,10 +49,11 @@ theorem c1181_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : 
     exact c1181b_step hp hmc hSm h hS hA w1181bn hc
 
 /-- **A store** (`cS s k`): the next output half-row's `memcpy`, or the group's end. -/
-theorem cS_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
+theorem cS_walk {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk : kk < 8) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s (nxtL kk) g) st := by
+    Eventually tr (AfterS k S a m0 s (nxtL kk) g) st := by
   match s, kk, hk with
   | true, 0, _ =>
     have hc := kS0s

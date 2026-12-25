@@ -158,10 +158,11 @@ def After306 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **The inner loop's head**: the rows' chunks at lane `c`, before the loads. -/
-theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c306_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c306 s) (P306 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After306 k S a m0 (μLane 1 a g)) st := by
+    Eventually tr (After306 k S a m0 (μLane 1 a g)) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hrows⟩ := hA.p
   obtain ⟨⟨hb0, hG⟩, -, -, -, hn0⟩ := id hq
   obtain ⟨h41, h42, h43, h44, h45, h58, -⟩ := id hL
@@ -179,15 +180,16 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After306 k S a m0 (μLane 1 a g)) st' :=
-    fun hw hl _ _ hm hpc hrsp => (su_stop hp hA hR4 hm hw hl hpc hrsp).mono fun _ h => .inl (.inr h)
+      Eventually tr (After306 k S a m0 (μLane 1 a g)) st' :=
+    fun hw hl _ _ hm hpc hrsp => (su_stop hp h hS hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
   have hlt : ∀ g' : Nat → BitVec 64, g' 41 = g 41 → g' 58 = g 58 → μLane 2 a g' < μLane 1 a g :=
     fun g' e41 e58 => μLane_lt e41 h58 (e58.trans h58) hnw (by omega) (by omega) (by decide)
       (by omega)
   cases s with
   | false =>
     obtain ⟨hs, h46, -⟩ := hL.src_false
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w306n
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA hq.1.2)
+      (cuts := cuts) (jt := jumpTable code) w306n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, _, hpc⟩ => ?_,
@@ -213,7 +215,8 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       exact absurd ((and_zero _ c4').mp h46) (by simp)
   | true =>
     obtain ⟨p, len, hs, h46, -, h61, h62, h63, -, -, -, h59, h60⟩ := hL.src_true
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w306s
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA hq.1.2)
+      (cuts := cuts) (jt := jumpTable code) w306s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -340,9 +343,10 @@ theorem to432 {s : Bool} {i c : Nat} {g : Nat → BitVec 64} {st' : MachineState
 
 set_option maxHeartbeats 1000000 in
 /-- **The loads from the block and the first stage**, without a source. -/
-theorem c330_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c330_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c330 (P330 S a m0 false) g st) :
-    Eventually (step1 Host.exe) (After330 k S a m0 false (μLane 2 a g)) st := by
+    Eventually tr (After330 k S a m0 false (μLane 2 a g)) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hch, -, hrows⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have h58 := hL.2.2.2.2.2.1
@@ -359,7 +363,9 @@ theorem c330_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     fun r hr w hw t ht => ld_blk hreg hrows hi hc hs hr hw ht
   have t0 := fun hc => tws_zero (a := a) (g := g) (j := 0) hq.2.1.1 hc
   have t1 := fun hc => tws_zero (a := a) (g := g) (j := 1) hq.2.1.2.1 hc
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w330
+  refine At2.walkR hU.lift hp hA (inX h hS (X := [(64, 64), (65, 64), (66, 64), (67, 64)])
+      rfl (by decide) (w := 8) (s := false) (by decide) hA hq.1.2 hi hc (by decide) hch (fun h => nomatch h))
+      (cuts := cuts) (jt := jumpTable code) w330
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -385,9 +391,10 @@ theorem c330_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
 
 set_option maxHeartbeats 1000000 in
 /-- **The loads from the source and the first stage.** -/
-theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c320_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c320 (P330 S a m0 true) g st) :
-    Eventually (step1 Host.exe) (After330 k S a m0 true (μLane 2 a g)) st := by
+    Eventually tr (After330 k S a m0 true (μLane 2 a g)) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hch, hsg, hrows⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have h58 := hL.2.2.2.2.2.1
@@ -438,7 +445,10 @@ theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     fun r hr w hw t ht => ld_src h hS hA hd hs hreg hi hc hr hw ht
   have t0 := fun hc => tws_zero (a := a) (g := g) (j := 0) hq.2.1.1 hc
   have t1 := fun hc => tws_zero (a := a) (g := g) (j := 1) hq.2.1.2.1 hc
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w320
+  refine At2.walkR hU.lift hp hA (inX h hS
+      (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
+      rfl (by decide) (w := 8) (s := true) (by decide) hA hq.1.2 hi hc (by decide) hch hsg)
+      (cuts := cuts) (jt := jumpTable code) w320
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
