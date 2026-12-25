@@ -16,6 +16,8 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
 - `Once::call`: the word `0` returns; else the word set to `0` and a tail call of the closure;
+- `std::env::var::inner`: `Err(VarError::NotPresent)` for any key (the witness's environment is
+  empty, so `DBG_PROF` is unset);
 - `TOPOLOGY`'s setup: one performance worker, no efficiency worker, initialized;
 - the allocator, a bump allocator over runtime-owned memory: the bump word at `bumpAddr` holds the
   next free address `h`; a block of `n` bytes is `h + 16`, its size in the 8 bytes before it, and
@@ -411,12 +413,29 @@ def ab : List Directive := ⸨prog|
 abort:
   retq ⸩
 
+/-! ## `std::env::var::inner` on `DBG_PROF`
+
+The witness's environment has no `DBG_PROF`: the lookup writes `Err(VarError::NotPresent)` to the
+result at RDI, the tag word `1` and the niche word `2 ^ 63`, and returns. -/
+
+def ev0 : List Directive := ⸨prog|
+_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner:
+  movq $1, (%rdi)
+  movl $1, %eax
+  shlq $63, %rax ⸩
+
+def ev1 : List Directive := ⸨prog|
+  movq %rax, 8(%rdi) ⸩
+
+def ev2 : List Directive := ⸨prog|
+  retq ⸩
+
 /-! ## The program -/
 
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
   [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa,
-    oc0, oc1, oc2, dr3, oc4, tlsp, ab]
+    oc0, oc1, oc2, dr3, oc4, tlsp, ab, ev0, ev1, ev2]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten

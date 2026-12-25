@@ -111,7 +111,7 @@ theorem Entry.tmpl_of_statics [Host] {c : Call} {objs : List Region}
     c.fr.Area (addrOf twiceTemplateLabel) twiceTemplateBytes.length ∧
       BytesAt c.m0.dmem (addrOf twiceTemplateLabel) twiceTemplateBytes := by
   have hr : (addrOf twiceTemplateLabel, twiceTemplateBytes.length) ∈ execOnceRoRegions :=
-    List.mem_singleton_self _
+    List.mem_cons_self
   have hnw := h.ro.noWrap _ hr
   refine ⟨⟨fun i hi => ?_, hnw, Apart.symm' (h.ro.offStack _ hr),
     fun i hi => h.ro.notOwned _ ⟨_, hr, inRange_of_lt hnw hi⟩⟩, h.ro.tmpl⟩
