@@ -6,9 +6,8 @@ public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next.Entry
 # `next` (x86-64): the iterator's steps
 
 - `eval_cmpEq`, `eval_isZero`: the walks' conditions on numbers;
-- the iterator's addresses (`hintAddr_eq_iff`, `listAddr_eq_iff`, `listAddr_ne_zero`);
-- `PhA.leaf`: a leaf that writes only the frame and the iterator keeps `PhA`;
-- `entry_step`, `front_step`, `list_step`: the entry, a list's next hint, the next list.
+- the iterator's addresses (`hintAddr_eq_iff`, `listAddr_eq_iff`, `listAddr_zero`);
+- the hints left at a position (`rem_none_hi`, `rem_some_len`, `rem_some`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next
@@ -39,81 +38,54 @@ theorem eval_isZero {E : Env} {s : Sym} :
 
 end
 
-/-! ## Addresses -/
+/-! ## Addresses
+
+The addresses are compared as offsets from one base (`offset_inj`), so no step reasons about a sum modulo `2 ^ 64`. -/
+
+/-- Offsets below `2 ^ 64` from one base give one address only when they are equal. -/
+theorem offset_inj {b : BitVec 64} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+    (h : b + BitVec.ofNat 64 x = b + BitVec.ofNat 64 y) : x = y := by
+  have h1 := congrArg BitVec.toNat ((BitVec.add_right_inj b).mp h)
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at h1
+
+/-- An offset within a range that does not wrap around, from a base that is not null, is below `2 ^ 64`. -/
+theorem offset_lt {b : BitVec 64} {x m : Nat} (h0 : b ≠ 0#64) (hnw : NoWrap b m) (hx : x ≤ m) : x < 2 ^ 64 := by
+  have hb : 0 < b.toNat := Nat.pos_of_ne_zero fun h ↦ h0 (BitVec.eq_of_toNat_eq h)
+  unfold NoWrap at hnw
+  omega
 
 theorem toNat_hintAddr {hp : Nat → BitVec 64} {i j n : Nat} (hnw : NoWrap (hp i) (40 * n))
     (hj : j < n) : (hintAddr hp i j).toNat = (hp i).toNat + 40 * j := by
   unfold NoWrap at hnw
-  unfold hintAddr
-  rw [toNat_add_ofNat _ _ (by omega)]
+  exact NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
 
 /-- Two hints' addresses of a list, `j ≤ n`, are equal only for the same hint. -/
 theorem hintAddr_eq_iff {hp : Nat → BitVec 64} {i j n : Nat} (hnw : NoWrap (hp i) (40 * n))
     (h0 : hp i ≠ 0#64) (hj : j ≤ n) : hintAddr hp i j = hintAddr hp i n ↔ j = n := by
-  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
-  unfold NoWrap at hnw
-  have hp0 : 0 < (hp i).toNat := by
-    rcases Nat.eq_zero_or_pos (hp i).toNat with h' | h'
-    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h')) h0
-    · exact h'
-  have := congrArg BitVec.toNat h
-  unfold hintAddr at this
-  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
-  rcases Nat.lt_or_ge j n with hlt | hge
-  · rw [Nat.mod_eq_of_lt (a := 40 * j) (by omega), Nat.mod_eq_of_lt (a := (hp i).toNat + 40 * j)
-      (by omega)] at this
-    by_cases hn : (hp i).toNat + 40 * n < 2 ^ 64
-    · rw [Nat.mod_eq_of_lt (a := 40 * n) (by omega), Nat.mod_eq_of_lt hn] at this
-      omega
-    · have he : (hp i).toNat + 40 * n % 2 ^ 64 = 2 ^ 64 := by
-        rw [Nat.mod_eq_of_lt (a := 40 * n) (by omega)]; omega
-      rw [he, Nat.mod_self] at this
-      omega
-  · omega
-
-/-- A list's address. -/
-theorem toNat_listAddr {e : PlanEnv} {i : Nat} (hnw : NoWrap e.lists (32 * e.n)) (hi : i ≤ e.n) :
-    (listAddr e i).toNat = (e.lists.toNat + 32 * i) % 2 ^ 64 := by
-  unfold listAddr
-  unfold NoWrap at hnw
-  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := 32 * i) (by omega)]
+  refine ⟨fun h ↦ ?_, fun h ↦ h ▸ rfl⟩
+  have h1 : 40 * j = 40 * n :=
+    offset_inj (offset_lt h0 hnw (Nat.mul_le_mul_left 40 hj)) (offset_lt h0 hnw (Nat.le_refl _)) h
+  omega
 
 /-- Two lists' addresses, both at most the lists' count, are equal only for the same list. -/
 theorem listAddr_eq_iff {e : PlanEnv} {i j : Nat} (hnw : NoWrap e.lists (32 * e.n))
     (h0 : e.lists ≠ 0#64) (hi : i ≤ e.n) (hj : j ≤ e.n) : listAddr e i = listAddr e j ↔ i = j := by
-  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
-  have hp0 : 0 < e.lists.toNat := by
-    rcases Nat.eq_zero_or_pos e.lists.toNat with h' | h'
-    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h')) h0
-    · exact h'
-  have := congrArg BitVec.toNat h
-  rw [toNat_listAddr hnw hi, toNat_listAddr hnw hj] at this
-  unfold NoWrap at hnw
-  have ha : e.lists.toNat + 32 * i ≤ 2 ^ 64 := by omega
-  have hb : e.lists.toNat + 32 * j ≤ 2 ^ 64 := by omega
-  rcases Nat.lt_or_ge (e.lists.toNat + 32 * i) (2 ^ 64) with h1 | h1 <;>
-    rcases Nat.lt_or_ge (e.lists.toNat + 32 * j) (2 ^ 64) with h2 | h2
-  · rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] at this; omega
-  · rw [Nat.mod_eq_of_lt h1, show e.lists.toNat + 32 * j = 2 ^ 64 by omega, Nat.mod_self] at this
-    omega
-  · rw [Nat.mod_eq_of_lt h2, show e.lists.toNat + 32 * i = 2 ^ 64 by omega, Nat.mod_self] at this
-    omega
-  · omega
+  refine ⟨fun h ↦ ?_, fun h ↦ h ▸ rfl⟩
+  have h1 : 32 * i = 32 * j := offset_inj (offset_lt h0 hnw (Nat.mul_le_mul_left 32 hi))
+    (offset_lt h0 hnw (Nat.mul_le_mul_left 32 hj)) h
+  omega
 
 /-- A list's address is null only past the last list, at the top of memory. -/
 theorem listAddr_zero {e : PlanEnv} {i : Nat} (hnw : NoWrap e.lists (32 * e.n))
     (h0 : e.lists ≠ 0#64) (hi : i ≤ e.n) (h : listAddr e i = 0#64) : i = e.n := by
-  have hp0 : 0 < e.lists.toNat := by
-    rcases Nat.eq_zero_or_pos e.lists.toNat with h' | h'
-    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h')) h0
-    · exact h'
-  have := congrArg BitVec.toNat h
-  rw [toNat_listAddr hnw hi] at this
-  unfold NoWrap at hnw
-  simp only [BitVec.toNat_ofNat, Nat.zero_mod] at this
-  rcases Nat.lt_or_ge (e.lists.toNat + 32 * i) (2 ^ 64) with h1 | h1
-  · rw [Nat.mod_eq_of_lt h1] at this; omega
-  · omega
+  by_cases h1 : e.lists.toNat + 32 * i < 2 ^ 64
+  · refine absurd (BitVec.eq_of_toNat_eq ?_) h0
+    have h2 : (listAddr e i).toNat = e.lists.toNat + 32 * i := NativeRustcX64.Sym.toNat_add_ofNat _ _ h1
+    rw [h] at h2
+    exact Nat.eq_zero_of_add_eq_zero_right h2.symm
+  · clear h
+    unfold NoWrap at hnw
+    omega
 
 /-! ## The hints left -/
 
