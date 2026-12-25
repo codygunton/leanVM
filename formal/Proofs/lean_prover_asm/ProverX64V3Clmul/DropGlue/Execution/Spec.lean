@@ -9,9 +9,9 @@ public import ProverAsm.Heavy
 
 The drop frees, in order, the addresses `executionFree` lists: the pages, the pages' buffer,
 `unconstrained_reads`' buffer, then the `Trace`'s, by a tail call of `drop_glue::<Trace>`, whose
-contract `TraceDropSpec` is a hypothesis. The caller names the blocks `bl` at those addresses, so the
-blocks given back are always a prefix of `bl`, `bl.take n`. The pages' boxes lie in the pages' buffer
-(`pages_blk`, from `VecOk`), which the drop frees after them.
+contract with the hole left alone, `TraceDropSpecH`, is a hypothesis. The caller names the blocks `bl`
+at those addresses, so the blocks given back are always a prefix of `bl`, `bl.take n`. The pages'
+boxes lie in the pages' buffer (`pages_blk`, from `VecOk`), which the drop frees after them.
 
 `Shim.Drop.Run` proves the frame, the calls of `free` and the end; this module adds the tail call of
 a drop (`drop_done`), the registers the run keeps (`Inv`), the pages' loop (`loop_spec`), a `Vec`'s
@@ -33,17 +33,12 @@ public section
 variable [Host] {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {objs all : List Blk} {m0 mp : MachineData}
   {d : List Blk} {st : MachineState}
 
-/-- `Done` from what it says. -/
-theorem done_of {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {all : List Blk} {m0 : MachineData}
-    {st : MachineState} (h : st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data) :
-    Done F rt S σ all m0 st := h
-
-/-- **The epilogue's tail call of a drop** whose contract (`GlueSpec`, `St` bytes of stack) gives back
-the last blocks `dsC`, on its value at `c`, inside the objects: `Done`. -/
+/-- **The epilogue's tail call of a drop** whose contract (`GlueSpecH`, `St` bytes of stack) gives back
+the last blocks `dsC`, on its value at `c`, inside the objects, the hole left alone: `Done`. -/
 theorem drop_done (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfKept)
     {entry : Label} {size : Nat} {ok : DataMem → BitVec 64 → Prop}
     {free : DataMem → BitVec 64 → List (BitVec 64)} {reads : DataMem → BitVec 64 → List HeapBlock}
-    {St : Nat} (hcallee : GlueSpec entry size ok free reads rt St) (hSt : St ≤ S + F.P + 8)
+    {St : Nat} (hcallee : GlueSpecH entry size ok free reads rt St) (hSt : St ≤ S + F.P + 8)
     {dsC : List Blk} (hall : d ++ dsC = all) (B : Tail F rt S σ all m0 mp d st) {rest : List Blk}
     {S0 SC : SState} {bC : List Directive} {kC : Nat} {e : Sym}
     (hk : bC.IsInfixAt Host.prog kC) (hx : exec bC S0 = some (SC, .jump entry))
@@ -114,10 +109,11 @@ theorem drop_done (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (
   simp only [PcOk] at hpc2
   refine Eventually.bind (Spec.apply (hcallee σ' dsC) hpc2
     ⟨by rw [erdi, hd2]; exact hok, by rw [erdi, hd2]; exact hGP⟩)
-    fun st3 ⟨hpc3, hrsp3, σ'', hpost, hl3, hdf3⟩ ↦ .done _ (done_of ?_)
-  refine ⟨?_, ?_, σ'', RtPost.of_frame
+    fun st3 ⟨hpc3, hrsp3, ⟨σ'', hpost, hl3, hdf3⟩, hk3⟩ ↦ .done _ ?_
+  refine ⟨?_, ?_, ⟨σ'', RtPost.of_frame
       (fun r hr ↦ (hpost.1.1 r hr).trans (B.saved_of V P hm2 hsv hcov r hr))
-      ((hf2.trans (Frame.of_post hpost)).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
+      ((hf2.trans (Frame.of_post hpost)).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩,
+    (P.hole0 V).trans ((B.hole.trans fun p _ hn ↦ by rw [hd2]; exact hn).trans hk3)⟩
   · rw [hpc3]
     exact retOf_congr ersp fun j hj ↦ by rw [hd2]; exact hret j hj
   · rw [hrsp3, ersp]
@@ -566,10 +562,10 @@ theorem executionOk_empty (a : BitVec 64) : ExecutionOk (∅ : DataMem) a :=
   ⟨by simp [VecOk, fieldOf, wordOf], RowSet.rowSetOk_empty _⟩
 
 /-- **`drop_glue::<Execution>` meets `ExecutionDropSpec`**, placed at `k`, using `free`'s contract with
-`Sf ≤ S - 48` bytes of stack and `drop_glue::<Trace>`'s (`TraceDropSpec`, the tail call's) with
-`St ≤ S`. -/
+`Sf ≤ S - 48` bytes of stack and `drop_glue::<Trace>`'s with the hole left alone (`TraceDropSpecH`, the
+tail call's) with `St ≤ S`. -/
 theorem executionDrop_spec (hp : Placed xCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
-    {St : Nat} (htr : TraceDropSpec rt St) (hSt : St ≤ S) : ExecutionDropSpec rt S := by
+    {St : Nat} (htr : TraceDropSpecH rt St) (hSt : St ≤ S) : ExecutionDropSpec rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
   have hA : bl.map (·.1) = executionFree m0.dmem (reg m0 .rdi) := hpre.2.2.2.2.1
@@ -613,7 +609,7 @@ theorem executionDrop_spec (hp : Placed xCode k) (hdk : DfKept) (hfree : FreeSpe
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv rt (S - 48) σ bl m0 st1.data (pgL m0 0).length st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   have h14 : st1.data.regs.get64 .r14 = pgP m0 := by rw [hm1.regs .r14 _ h14']; exact e8
   have h15 : st1.data.regs.get64 .r15 = BitVec.ofNat 64 (pgN m0) := by rw [hm1.regs .r15 _ h15']; exact e16

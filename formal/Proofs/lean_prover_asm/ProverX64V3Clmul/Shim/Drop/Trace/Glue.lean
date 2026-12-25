@@ -178,11 +178,11 @@ theorem pre_glue (hS : 48 ≤ S)
       nodup := hnd
       blocks := fun b hb i hi ↦ ⟨by rw [eS]; exact (hblk b hb i hi).2, (hblk b hb i hi).1⟩ }
 
-/-- **`drop_glue::<Trace>`'s second copy meets the glue form of its contract** (`TraceDropSpec`),
-placed at `k` as `Execute.TraceTraceTrace2`, using `free`'s contract with `Sf ≤ S - 48` bytes of
-stack. -/
-theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k) (hdk : DfKept)
-    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : TraceDropSpec rt S := by
+/-- **`drop_glue::<Trace>`'s second copy meets the glue form of its contract with the hole left
+alone** (`TraceDropSpecH`), placed at `k` as `Execute.TraceTraceTrace2`, using `free`'s contract with
+`Sf ≤ S - 48` bytes of stack. -/
+theorem traceDropH_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : TraceDropSpecH rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have hA := hpre.2.2.2.2.1
   have hlive := hpre.2.2.2.2.2.2.1
@@ -195,14 +195,22 @@ theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.co
   have hrows := rowsOk_glue hA hlive hdis hk hok hpre.2.2.2.2.2.2.2.2
   rw [show ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel = code2.entry from rfl, hp.label facts2.2.2.1]
   exact Eventually.bind (walk_spec facts2 hp hdk hfree (by omega) V hrows) fun st h ↦ by
-    obtain ⟨hpc, hrsp, σ', hpost, hl, hdf⟩ := h
+    obtain ⟨hpc, hrsp, ⟨σ', hpost, hl, hdf⟩, hhole⟩ := h
     have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
     rw [hrun, eS] at hpost
     rw [hrun] at hl
-    exact .done _ ⟨hpc, hrsp, σ', hpost, hl, hdf⟩
+    exact .done _ ⟨hpc, hrsp, ⟨σ', hpost, hl, hdf⟩, hhole⟩
+
+/-- **`drop_glue::<Trace>`'s second copy meets the glue form of its contract** (`TraceDropSpec`),
+placed at `k` as `Execute.TraceTraceTrace2`, using `free`'s contract with `Sf ≤ S - 48` bytes of
+stack. -/
+theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : TraceDropSpec rt S :=
+  GlueSpecH.glue (traceDropH_spec hp hdk hfree hS)
 
 end
 
+#guard_axioms traceDropH_spec
 #guard_axioms traceDrop_spec
 
 end ProverX64V3Clmul.Shim.Drop.Trace

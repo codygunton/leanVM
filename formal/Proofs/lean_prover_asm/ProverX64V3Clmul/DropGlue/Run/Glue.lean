@@ -8,8 +8,8 @@ public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 What `drop_glue::<Run>` (a call of `drop_glue::<RowSet>`) and `drop_glue::<Execution>` (a tail call of
 `drop_glue::<Trace>`) need of a callee drop's contract `GlueSpec`:
 
-- `glue_callee`: the contract in the form `Shim.Drop.Tail.callDrop` takes (`Pre` of a frame without
-  pushes, `cF`, and the rest, `GlueX`);
+- `glue_callee`: the contract with the hole left alone (`GlueSpecH`) in the form
+  `Shim.Drop.Tail.callDrop` takes (`Pre` of a frame without pushes, `cF`, and the rest, `GlueX`);
 - `within_seg`: what the drop reads lies in one of the callee's blocks, when the block at its first
   byte is the callee's;
 - `rowSet_congr`: a `RowSet`'s addresses and reads from memory that agrees with the entry's on the
@@ -44,14 +44,14 @@ public section
 
 theorem cF_ok : cF.Ok := ⟨fun _ h ↦ absurd h List.not_mem_nil, Nat.le_refl _⟩
 
-/-- **A callee drop's contract, in `Tail.callDrop`'s form**, its value at `c`, from `GlueSpec` with
+/-- **A callee drop's contract, in `Tail.callDrop`'s form**, its value at `c`, from `GlueSpecH` with
 `Sc + 8` bytes of stack. -/
 theorem glue_callee [Host] {entry : Label} {size : Nat} {ok : DataMem → BitVec 64 → Prop}
     {free : DataMem → BitVec 64 → List (BitVec 64)} {reads : DataMem → BitVec 64 → List HeapBlock}
-    {rt : Runtime} {Sc : Nat} (h : GlueSpec entry size ok free reads rt (Sc + 8)) (c : BitVec 64)
+    {rt : Runtime} {Sc : Nat} (h : GlueSpecH entry size ok free reads rt (Sc + 8)) (c : BitVec 64)
     (bl : List Blk) (σ : RtState) :
     Spec (Kraken.label! entry) (fun m ↦ Pre cF rt Sc σ [(c, size)] bl m ∧ GlueX ok free reads c bl m)
-      (Post cF rt Sc σ bl) := by
+      (fun m m' ↦ Post cF rt Sc σ bl m m' ∧ HoleKept m m') := by
   intro m ⟨V, hrdi, hok, hmap, hpos, hreads⟩
   subst hrdi
   exact h σ bl m ⟨hok, V.pre, V.df, fun q hq ↦ ⟨(V.obj q hq).1, (V.obj q hq).2.1, (V.obj q hq).2.2.1⟩,

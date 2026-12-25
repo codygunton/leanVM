@@ -822,10 +822,10 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S)
   subst ho
   exact ⟨hmap, hnw, fun i hi ↦ by rw [eS]; exact hown i hi, hga _ List.mem_cons_self⟩
 
-/-- **`drop_glue::<RowSet>` meets `RowSetDropSpec`**, placed at `k`, using `free`'s contract with
-`Sf ≤ S - 48` bytes of stack. -/
-theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
-    RowSetDropSpec rt S := by
+/-- **`drop_glue::<RowSet>` meets `RowSetDropSpecH`** (`RowSetDropSpec`, the hole left alone), placed at
+`k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
+theorem rowSetDropH_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+    RowSetDropSpecH rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
   have hB : BlOk m0 bl := ⟨hpre.2.2.2.2.1, hok, fun b hb ↦ (hpre.2.2.2.2.2.2.1 b hb).2, hpre.2.2.2.2.2.2.2.2⟩
@@ -837,7 +837,7 @@ theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec 
   refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
-      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost⟩
+      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost, hd.hole⟩
   -- The prologue (`0` to `11`): the pushes, the `RowSet` in RBX, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, 184)] (fun _ ↦ 0) 0
@@ -889,10 +889,17 @@ theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec 
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte]
     rw [show k + 0 + 11 = k + (rs 0 + 5) by unfold rs; omega]
 
-end
+/-- **`drop_glue::<RowSet>` meets `RowSetDropSpec`**, placed at `k`, using `free`'s contract with
+`Sf ≤ S - 48` bytes of stack. -/
+theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+    RowSetDropSpec rt S :=
+  GlueSpecH.glue (rowSetDropH_spec hp hdk hfree hS)
 
 end
 
+end
+
+#guard_axioms rowSetDropH_spec
 #guard_axioms rowSetDrop_spec
 
 end ProverX64V3Clmul.DropGlue.RowSet

@@ -8,9 +8,9 @@ public import ProverAsm.Heavy
 # `drop_glue::<Run>` meets `RunDropSpec` (x86-64)
 
 The drop frees, in order, the addresses `runFree` lists: the buffers of the `Vec`s at `0` and `24`,
-the `RowSet`'s (through `drop_glue::<RowSet>`, whose contract `RowSetDropSpec` is a hypothesis), then
-`prof`'s. The caller names the blocks `bl` at those addresses, so the blocks given back are always a
-prefix of `bl`, `bl.take n`.
+the `RowSet`'s (through `drop_glue::<RowSet>`, whose contract with the hole left alone, `RowSetDropSpecH`,
+is a hypothesis), then `prof`'s. The caller names the blocks `bl` at those addresses, so the blocks
+given back are always a prefix of `bl`, `bl.take n`.
 
 `Shim.Drop.Run` proves the frame, the calls and the end; this module adds the registers the run
 keeps (`Inv`), a `Vec`'s buffer (`vec_tail`, `vec_step`), the `RowSet` (`rowSet_step`) and the end
@@ -222,7 +222,7 @@ theorem vec_step {o it nt ic nx : Nat} {lbl : Label} (ho : o + 16 ≤ 256) (hlen
 include hp hdk V P hA in
 /-- **The `RowSet` at `48`**, by the call of `drop_glue::<RowSet>` (`12`), whose contract gives back
 its blocks: those at `rowSetFree`'s addresses, after the first `pre`. -/
-theorem rowSet_step {Sc : Nat} (hrs : RowSetDropSpec rt (Sc + 8)) (hSc : Sc + 8 ≤ S)
+theorem rowSet_step {Sc : Nat} (hrs : RowSetDropSpecH rt (Sc + 8)) (hSc : Sc + 8 ≤ S)
     (hpos : ∀ b ∈ bl, 0 < b.2) (hok : RowSetOk m0.dmem (reg m0 .rdi + 48#64))
     (hreads : ∀ r ∈ rowSetReads m0.dmem (reg m0 .rdi + 48#64), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2)
     {pre : List (BitVec 64)}
@@ -377,7 +377,7 @@ theorem runFree_eq (d : DataMem) (a : BitVec 64) :
 
 include hp hdk hfree hSf V P hA in
 /-- **After the prologue** (`5`): the `Vec`s at `0` and `24`, the `RowSet`, `prof`. -/
-theorem rest_spec {Sc : Nat} (hrs : RowSetDropSpec rt (Sc + 8)) (hSc : Sc + 8 ≤ S)
+theorem rest_spec {Sc : Nat} (hrs : RowSetDropSpecH rt (Sc + 8)) (hSc : Sc + 8 ≤ S)
     (hpos : ∀ b ∈ bl, 0 < b.2) (hok : RowSetOk m0.dmem (reg m0 .rdi + 48#64))
     (hreads : ∀ r ∈ rowSetReads m0.dmem (reg m0 .rdi + 48#64), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2)
     (st1 : MachineState) (I0 : Inv rt S σ bl m0 mp ([] : List (BitVec 64)).length st1)
@@ -437,9 +437,10 @@ at `48` empty). -/
 theorem runOk_empty (a : BitVec 64) : RowSetOk (∅ : DataMem) (a + 48#64) := RowSet.rowSetOk_empty _
 
 /-- **`drop_glue::<Run>` meets `RunDropSpec`**, placed at `k`, using `free`'s contract with
-`Sf ≤ S - 16` bytes of stack and `drop_glue::<RowSet>`'s (`RowSetDropSpec`) with `Sc + 8 ≤ S - 16`. -/
+`Sf ≤ S - 16` bytes of stack and `drop_glue::<RowSet>`'s with the hole left alone (`RowSetDropSpecH`)
+with `Sc + 8 ≤ S - 16`. -/
 theorem runDrop_spec (hp : Placed rCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf + 16 ≤ S)
-    {Sc : Nat} (hrs : RowSetDropSpec rt (Sc + 8)) (hSc : Sc + 24 ≤ S) : RunDropSpec rt S := by
+    {Sc : Nat} (hrs : RowSetDropSpecH rt (Sc + 8)) (hSc : Sc + 24 ≤ S) : RunDropSpec rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
   have hA : bl.map (·.1) = runFree m0.dmem (reg m0 .rdi) := hpre.2.2.2.2.1
@@ -481,7 +482,7 @@ theorem runDrop_spec (hp : Placed rCode k) (hdk : DfKept) (hfree : FreeSpec rt S
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv rt (S - 16) σ bl m0 st1.data ([] : List (BitVec 64)).length st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
   simp only [PcOk] at hpc1
   rw [cz_eval e0 (wordOf_lt8 _ _), sl_len (by omega)] at hpc1
