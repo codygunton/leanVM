@@ -13,6 +13,7 @@ holds, sorted by where each fact comes from:
 - the dispatching thread's pool environment (`PoolSite`);
 - the runtime's state (`RtAt`);
 - the frame's place and the stack's bytes (`FrameSite`);
+- `steps`' block (`StepsSite`: live, mapped, its bytes `B0`);
 - the frame's words `finish` reads at `272`, `984`, `104`, `120` and `992`, the run's counts' `Vec`
   (`rs + 24`), and `steps`' header;
 - the rest, by dispatch: `FixRest` (the fixups' dispatch's facts `FixSite` adds to those),
@@ -44,6 +45,33 @@ structure FrameSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Pro
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
   got : GotApart (R - BitVec.ofNat 64 (S + 8)) (S + 2456)
   stkLive : ∀ q, stk R S q → ¬ InLive σ q
+
+/-- `n` bytes of memory `d` from `a`, as a list (`0` where unmapped). -/
+def stepsBytes (d : DataMem) (a : BitVec 64) (n : Nat) : List UInt8 :=
+  (List.range n).map fun i ↦ (d.get? (a + BitVec.ofNat 64 i)).getD 0
+
+theorem stepsBytes_length (d : DataMem) (a : BitVec 64) (n : Nat) :
+    (stepsBytes d a n).length = n := by
+  simp [stepsBytes]
+
+/-- Mapped bytes are their list. -/
+theorem bytesAt_stepsBytes {d : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped d a n) :
+    BytesAt d a (stepsBytes d a n) := by
+  intro i hi
+  have hi' : i < n := by rwa [stepsBytes_length] at hi
+  simp only [stepsBytes, List.getElem_map, List.getElem_range]
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hm i hi')
+  simp [hv]
+
+/-- **`steps`' block** (`Vec<Lanes>`, 200-byte elements, header `h0`, length `len0`), the runtime at
+`σ`: below `2 ^ 63` bytes, holding `B0` (`200 len0` bytes), live, mapped, not wrapping, nonempty. -/
+structure StepsSite (σ : RtState) (d : DataMem) (h0 : VecHdr) (len0 : Nat) (B0 : List UInt8) :
+    Prop where
+  cap63 : 200 * h0.cap.toNat < 2 ^ 63
+  bytes : BytesAt d h0.ptr B0
+  B0len : B0.length = 200 * len0
+  blk : BlocksLive σ d (h0.block 200)
+  blkPos : ∀ b ∈ h0.block 200, 0 < b.2
 
 /-- **`finish`'s read-only objects at the site**, the frame at `R` with `S` bytes of stack: the
 `call` words of the fixups' and the count pass's jobs' vtables (holding their trampolines, not
@@ -119,7 +147,7 @@ the cut** (`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMas
 structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
-    (len0 : Nat) (B0 : List UInt8) (ln : Nat → BitVec 64) (nl : Nat → Nat) (tbk rows : BitVec 64)
+    (len0 : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat) (tbk rows : BitVec 64)
     (d : DataMem) : Prop where
   apart : FixupsApart fx L cell
   cntSeg : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
@@ -130,11 +158,7 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   sm : Sm ≤ S
   sap : Sap + 232 ≤ S
   sf : Sf + 8 ≤ S
-  cap63 : 200 * h0.cap.toNat < 2 ^ 63
-  bytes : BytesAt d h0.ptr B0
-  B0len : B0.length = 200 * len0
-  blk : BlocksLive σ d (h0.block 200)
-  blkLine : ∀ b ∈ h0.block 200, 0 < b.2 ∧ ∀ i < T, b ≠ lineBlock (lines i)
+  blkLine : ∀ b ∈ h0.block 200, ∀ i < T, b ≠ lineBlock (lines i)
   outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
   outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
   srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
@@ -175,8 +199,9 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
     (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
     (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
-    (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 B0
-      ln nl tbk rows d) :
+    (St : StepsSite σ d h0 len0 B0)
+    (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
+      tbk rows d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
       len0 B0 ln nl tbk rows d where
   fix :=
@@ -227,11 +252,11 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   wMask := wMask
   wRows := wRows
   hdr := hdr
-  cap63 := N.cap63
-  bytes := N.bytes
-  B0len := N.B0len
-  blk := N.blk
-  blkLine := N.blkLine
+  cap63 := St.cap63
+  bytes := St.bytes
+  B0len := St.B0len
+  blk := St.blk
+  blkLine := fun b hb ↦ ⟨St.blkPos b hb, N.blkLine b hb⟩
   outLn := N.outLn
   outNl := N.outNl
   srcNw := N.srcNw

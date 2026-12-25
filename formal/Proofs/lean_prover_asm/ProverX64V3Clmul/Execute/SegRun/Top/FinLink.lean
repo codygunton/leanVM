@@ -43,7 +43,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
-  finishPre_of finish_spec)
+  StepsSite stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
@@ -124,6 +124,34 @@ theorem AtFin.runCounts (h : AtFin c s t yp p n es' bl own σ tb st) :
   obtain ⟨_, _, _, _, _, -, -, -, -, hobj, -⟩ := h.model
   obtain ⟨_, _, _, hc, pcs, _, _, -, hr, -⟩ := hobj
   exact ⟨hc, pcs, hr.counts⟩
+
+/-- **`steps`' block at `AtFin`** (`ObjsHeld`'s `Vec<Lanes>` at `la`, its block among the live
+blocks `bl` (`Sofar.swap`), mapped and not wrapping (`Sofar.apart`)), its bytes `stepsBytes`. -/
+theorem AtFin.steps (h : AtFin c s t yp p n es' bl own σ tb st) :
+    ∃ h0 len0, VecHdrAt st.data.dmem c.la h0 len0 ∧
+      StepsSite σ st.data.dmem h0 len0 (stepsBytes st.data.dmem h0.ptr (200 * len0)) := by
+  obtain ⟨_, _, w, _, _, -, -, -, -, hobj, -⟩ := h.model
+  obtain ⟨_, _, _, _, _, _, hk, -, -, -, -, -, hv, -, hbl, -⟩ := hobj
+  have so := h.base.sofar
+  have hlive : ∀ b ∈ hk.block 200, b ∈ σ.live := fun b hb ↦
+    (so.swap b).2 (Or.inr (List.mem_append_left _ (by rw [hbl]; exact List.mem_append_right _ hb)))
+  have hmap := fun (b : Region) (hb : b ∈ hk.block 200) ↦ so.apart.2.2 b (hlive b hb)
+  have hle : w.2.2.size ≤ hk.cap.toNat := hv.2.2.2
+  have hcases : hk.cap = 0 ∨ (hk.ptr, 200 * hk.cap.toNat) ∈ hk.block 200 := by
+    by_cases hc0 : hk.cap = 0
+    · exact .inl hc0
+    · exact .inr (by simp [VecHdr.block, hc0])
+  refine ⟨hk, _, hv, ⟨?_, bytesAt_stepsBytes ?_, stepsBytes_length _ _ _,
+    fun b hb ↦ ⟨hlive b hb, (hmap b hb).1, (hmap b hb).2.1⟩, fun b hb ↦ (hmap b hb).2.2.2.2.1⟩⟩
+  · rcases hcases with hc0 | hm
+    · simp [hc0]
+    · exact (hmap _ hm).2.2.2.1
+  · rcases hcases with hc0 | hm
+    · have : hk.cap.toNat = 0 := by simp [hc0]
+      intro i hi
+      omega
+    · intro i hi
+      exact (hmap _ hm).1 i (by omega)
 
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
@@ -302,8 +330,9 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
+    (St : StepsSite σ st.data.dmem h0 len0 B0)
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
-      lines fx c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
+      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
       tbs off lines fx sb c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem := by
   obtain ⟨_, hs⟩ := h.slots
@@ -315,7 +344,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsTot : WordAt st.data.dmem (c.ra + 32#64) 8 hc.ptr.toNat := by rw [← e32]; exact hcnt.2.1
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) FE.roSite hs.la wMask
-    hs.ra (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C N
+    hs.ra (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C St N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -340,13 +369,14 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
+    (St : StepsSite σ st.data.dmem h0 len0 B0)
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
-      lines fx c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
+      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut halign hchain PS FE hhdr hcnt F C N) h.base.at'.1 h.base.at'.2 h.base.df
+    (h.finishPre hcut halign hchain PS FE hhdr hcnt F C St N) h.base.at'.1 h.base.at'.2 h.base.df
 
 end
 
