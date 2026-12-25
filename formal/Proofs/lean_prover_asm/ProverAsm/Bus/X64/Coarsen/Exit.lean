@@ -110,6 +110,14 @@ theorem owned_of_newBlk (hB : Base rt S σ0 m0) {b : BitVec 64} {n : Nat}
     Owned S σ0 σ (fun _ ↦ False) m0 m' b n :=
   .inr ⟨n, Nat.le_refl _, handed_of_newBlk hB hnb, hmem⟩
 
+/-- **The live blocks after the function**: the entry's, the block it allocated (of capacity `cap`,
+not `0`) first, handed out. -/
+theorem live_of_newBlk (hB : Base rt S σ0 m0) {b : BitVec 64} {cap : Nat} (hc0 : cap ≠ 0)
+    (hnb : NewBlk σ0 m0 σ m' b (16 * cap)) (hl : σ.live = (b, 16 * cap) :: σ0.live) :
+    (cap = 0 ∧ σ.live = σ0.live) ∨
+      (cap ≠ 0 ∧ Handed S σ0 σ (fun _ ↦ False) m0 m' b (16 * cap) ∧ σ.live = (b, 16 * cap) :: σ0.live) :=
+  .inr ⟨hc0, handed_of_newBlk hB hnb, hl⟩
+
 /-- **The return's postcondition.** -/
 theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec 64} {cap len : Nat}
     (hsv : Saved m0 m') (hdf : m'.df = false)
@@ -121,11 +129,13 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     (hlen : len = (ProverAsm.Model.Gkr.coarsen ones 1).length) (hle : len ≤ cap)
     (hcap : cap < 2 ^ 63) (hp0 : p ≠ 0) (hp8 : p.toNat % 8 = 0)
     (hr : RangesAt m'.dmem p (ProverAsm.Model.Gkr.coarsen ones 1))
-    (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap)) :
+    (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap))
+    (hlv : (cap = 0 ∧ σ.live = σ0.live) ∨
+      (cap ≠ 0 ∧ Handed S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap) ∧ σ.live = (p, 16 * cap) :: σ0.live)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
   refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
-    ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
+    ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how, hlv⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre.base hS h))
     · exact .inr (.inr (.inl h))

@@ -7,6 +7,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 
 /-!
@@ -250,6 +251,160 @@ sym_walk w_cFr0 := run code jumpTargets cutsB (cFr 0).i (cFr 0).S
 sym_walk w_cFr1 := run code jumpTargets cutsB (cFr 1).i (cFr 1).S
 
 sym_walk w_cFr2 := run code jumpTargets cutsB (cFr 2).i (cFr 2).S
+
+/-- `eq_eval`'s symbol. -/
+def eqEvalSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear7eq_eval"
+
+/-- `accumulate_form`'s symbol. -/
+def accFormSym : String := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf15accumulate_form"
+
+/-- The selector (ghost 101): the block's offset `offsets[b] >> κ`. -/
+abbrev selS : Sym := .bin .shr .W64 (.load 10 0 8) (.var 93)
+
+/-- The selector's words written at the edge from `cOf s` to `cSel s` with no bits: the buffer dangling (`8`),
+the count `0`, the table's first column. -/
+def σSel0 : List (Nat × Sym) :=
+  [(101, selS), (85, .ptr 8 0), (99, .load 9 0 8), (100, .lit 8), (102, .lit 0)]
+
+/-- The call of `__rust_alloc(24 (μ - κ), 8)` at 4915: the bits' buffer at ghost 100 (RAX). -/
+def cbSa (s : Nat) : CallB :=
+  { B := cA s, p := 8, res := [(.rax, 100)], σ := some [(101, selS), (85, .ptr 8 0), (99, .load 9 0 8)],
+    ws := some [⟨0, 0, 8, .retAddr⟩, ⟨0, 168, 8, .lit 8⟩, ⟨0, 240, 8, .load 9 0 8⟩],
+    args := [(.rdi, sel24), (.rsi, .lit 8)] }
+
+/-- `cOf s`'s walk: no bits (`S0`, an edge to `cSel s`), `__rust_alloc` of them (`S1`). -/
+def cOfChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cOf s) (.edge (cSel s) 8 (some σSel0)
+      (some [⟨0, 712, 8, .lit 0⟩, ⟨0, 592, 8, .lit 8⟩, ⟨0, 240, 8, .load 9 0 8⟩])) ⟨[], S0, .at 5026⟩ &&
+    leafOk (cOf s) (.callTo (cbSa s)) ⟨[], S1, .call ProverAsm.Runtime.rustAllocLabel 4916⟩
+
+theorem w_cOf0_ok : cOfChk 0 w_cOf0.S0 w_cOf0.S1 = true := by decide +kernel
+theorem w_cOf1_ok : cOfChk 1 w_cOf1.S0 w_cOf1.S1 = true := by decide +kernel
+theorem w_cOf2_ok : cOfChk 2 w_cOf2.S0 w_cOf2.S1 = true := by decide +kernel
+
+/-- `cA s`'s walk: the bits' buffer (`S0`, an edge to `cSel s`), the allocation's failure (`S1`, 5357). -/
+def cAChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cA s) (.edge (cSel s) 8 (some [(102, selN)]) (some [⟨0, 592, 8, .var 100⟩, ⟨0, 712, 8, selN⟩]))
+      ⟨[], S0, .at 5026⟩ &&
+    leafOk (cA s) .stop ⟨[], S1, .at 5357⟩
+
+theorem w_cA0_ok : cAChk 0 w_cA0.S0 w_cA0.S0 = true := by decide +kernel
+theorem w_cA1_ok : cAChk 1 w_cA1.S0 w_cA1.S0 = true := by decide +kernel
+theorem w_cA2_ok : cAChk 2 w_cA2.S0 w_cA2.S0 = true := by decide +kernel
+
+/-- `ζ[κ..]`'s address, `ζ`'s buffer `24 κ` bytes on. -/
+abbrev zetaHi : Sym := addS (.var 55) (mulS (addS (.var 93) (mulS (.var 93) (.lit 2))) (.lit 8))
+
+/-- The call of `eq_eval(bits, ζ[κ..])` from a walk of side `s`'s selector, the leaf writing `ws` but the return
+address: the result at `976` (ghosts 105 to 107). -/
+def cbEq (s : Nat) (ws : List Write) : CallB :=
+  { B := cE s, p := 8, res := [], resM := [(0, 984, 105), (0, 992, 106), (0, 1000, 107)], clim := [(0, 984, 1008)],
+    σ := some [], ws := some (⟨0, 0, 8, .retAddr⟩ :: ws),
+    args := [(.rdi, .ptr 0 984), (.rsi, .var 100), (.rdx, selN), (.rcx, zetaHi), (.r8, selN)] }
+
+/-- `cSel s`'s walk: the panic at `μ < κ` (`S0`), `eq_eval` at no bits (`S1`), two bits (`S2`), one (`S3`). -/
+def cSelChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
+  leafOk (cSel s) .stop ⟨[], S0, .at 5395⟩ &&
+    leafOk (cSel s) (.callTo (cbEq s [])) ⟨[], S1, .call eqEvalSym 5091⟩ &&
+    leafOk (cSel s) (.edge (cP2 s) 8 none (some [])) ⟨[], S2, .at 5052⟩ &&
+    leafOk (cSel s) (.edge (cS1 s) 8 none (some [])) ⟨[], S3, .at 5071⟩
+
+theorem w_cSel0_ok : cSelChk 0 w_cSel0.S0 w_cSel0.S1 w_cSel0.S2 w_cSel0.S3 = true := by decide +kernel
+theorem w_cSel1_ok : cSelChk 1 w_cSel1.S0 w_cSel1.S1 w_cSel1.S2 w_cSel1.S3 = true := by decide +kernel
+theorem w_cSel2_ok : cSelChk 2 w_cSel2.S0 w_cSel2.S1 w_cSel2.S2 w_cSel2.S3 = true := by decide +kernel
+
+/-- Bit `i` of the selector (ghost 101) at index `i` (ghost 104), even. -/
+abbrev bitLo : Sym :=
+  .bin .and .W32 (.bin .shr .W64 (.var 101)
+    (.bin .merge .W8 (.un .trunc .W32 (.var 104)) (.bin .and .W8 (.un .trunc .W32 (.var 104)) (.lit 62)))) (.lit 1)
+
+/-- Bit `i + 1` of the selector. -/
+abbrev bitHi : Sym :=
+  .bin .and .W32 (.bin .shr .W64 (.var 101) (.un .trunc .W32 (addS (.un .trunc .W32 (.var 104)) (.lit 1)))) (.lit 1)
+
+/-- Two bits' slots written: each bit as `F192`, its high words zero. -/
+def p2W : List Write :=
+  [⟨8, 40, 8, .lit 0⟩, ⟨8, 32, 8, .lit 0⟩, ⟨8, 24, 8, bitHi⟩, ⟨8, 16, 8, .lit 0⟩, ⟨8, 8, 8, .lit 0⟩,
+    ⟨8, 0, 8, bitLo⟩]
+
+/-- `cP2 s`'s walk: the next two bits (`S0`), the panic at `μ < κ` (`S1`), `eq_eval` (`S2`), the last bit
+(`S3`). -/
+def cP2Chk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
+  leafOk (cP2 s) (.edge (cP2 s) 8 none (some p2W)) ⟨[], S0, .at 5052⟩ &&
+    leafOk (cP2 s) .stop ⟨[], S1, .at 5395⟩ &&
+    leafOk (cP2 s) (.callTo (cbEq s p2W)) ⟨[], S2, .call eqEvalSym 5091⟩ &&
+    leafOk (cP2 s) (.edge (cS1 s) 8 none (some p2W)) ⟨[], S3, .at 5071⟩
+
+theorem w_cP20_ok : cP2Chk 0 w_cP20.S0 w_cP20.S1 w_cP20.S2 w_cP20.S3 = true := by decide +kernel
+theorem w_cP21_ok : cP2Chk 1 w_cP21.S0 w_cP21.S1 w_cP21.S2 w_cP21.S3 = true := by decide +kernel
+theorem w_cP22_ok : cP2Chk 2 w_cP22.S0 w_cP22.S1 w_cP22.S2 w_cP22.S3 = true := by decide +kernel
+
+/-- The last bit's slot written. -/
+def s1W : List Write :=
+  [⟨8, 16, 8, .lit 0⟩, ⟨8, 8, 8, .lit 0⟩, ⟨8, 0, 8, .bin .and .W32 (.bin .shr .W64 (.var 101) (.var 104)) (.lit 1)⟩]
+
+/-- `cS1 s`'s walk: the panic at `μ < κ` (`S0`), `eq_eval` (`S1`). -/
+def cS1Chk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cS1 s) .stop ⟨[], S0, .at 5395⟩ && leafOk (cS1 s) (.callTo (cbEq s s1W)) ⟨[], S1, .call eqEvalSym 5091⟩
+
+theorem w_cS10_ok : cS1Chk 0 w_cS10.S0 w_cS10.S1 = true := by decide +kernel
+theorem w_cS11_ok : cS1Chk 1 w_cS11.S0 w_cS11.S1 = true := by decide +kernel
+theorem w_cS12_ok : cS1Chk 2 w_cS12.S0 w_cS12.S1 = true := by decide +kernel
+
+/-- `cE s`'s walk: the panic at a table past `forms[s]` (`S0`), the form (`S1`, region 9 new). -/
+def cEChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cE s) .stop ⟨[], S0, .at 5409⟩ &&
+    leafOk (cE s) (.edge (cF s) 8 none (some [])) ⟨[], S1, .at 5093⟩
+
+theorem w_cE0_ok : cEChk 0 w_cE0.S0 w_cE0.S0 = true := by decide +kernel
+theorem w_cE1_ok : cEChk 1 w_cE1.S0 w_cE1.S0 = true := by decide +kernel
+theorem w_cE2_ok : cEChk 2 w_cE2.S0 w_cE2.S0 = true := by decide +kernel
+
+/-- The call of `free` on the bits' buffer (ghost 100), returning to `cFr s`. -/
+def cbFb (s : Nat) : CallB := { B := cFr s, p := 8, res := [], args := [(.rdi, .var 100)] }
+
+/-- `cF s`'s walk: the block's constant added, then no coordinates and no bits (`S0`, the blocks loop's head),
+`free` of the bits (`S1`), the first coordinate (`S2`). -/
+def cFChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  leafOk (cF s) (.edge (cH s) 8) ⟨[], S0, .at 4871⟩ &&
+    leafOk (cF s) (.callTo (cbFb s)) ⟨[], S1, .call "free" 5227⟩ &&
+    leafOk (cF s) (.edge (cC s) 8) ⟨[], S2, .at 5161⟩
+
+theorem w_cF0_ok : cFChk 0 w_cF0.S0 w_cF0.S1 w_cF0.S2 = true := by decide +kernel
+theorem w_cF1_ok : cFChk 1 w_cF1.S0 w_cF1.S1 w_cF1.S2 = true := by decide +kernel
+theorem w_cF2_ok : cFChk 2 w_cF2.S0 w_cF2.S1 w_cF2.S2 = true := by decide +kernel
+
+/-- `cC s`'s walk: the panic at a coordinate past `w` (`S0`), `accumulate_form` (`S1`). -/
+def cCChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cC s) .stop ⟨[], S0, .at 5403⟩ &&
+    leafOk (cC s) .call ⟨[], S1, .call accFormSym 5218⟩
+
+theorem w_cC0_ok : cCChk 0 w_cC0.S0 w_cC0.S1 = true := by decide +kernel
+theorem w_cC1_ok : cCChk 1 w_cC1.S0 w_cC1.S1 = true := by decide +kernel
+theorem w_cC2_ok : cCChk 2 w_cC2.S0 w_cC2.S1 = true := by decide +kernel
+
+/-- The next coordinate's ghosts: `w`'s entry (110), the coordinate (112, 32 bytes on), the bytes left (113). -/
+def σAc : List (Nat × Sym) :=
+  [(110, .bin .sub .W64 (addS (.lit 24) (.var 121)) (.lit 16)), (112, addS (.lit 32) (.var 112)),
+    (113, addS (.lit 18446744073709551584) (.var 113))]
+
+/-- `cAc s`'s walk: the next coordinate (`S0`), the blocks loop's head with no bits (`S1`), `free` of them
+(`S2`). -/
+def cAcChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
+  leafOk (cAc s) (.edge (cC s) 8 (some σAc) (some [])) ⟨[], S0, .at 5161⟩ &&
+    leafOk (cAc s) (.edge (cH s) 8 (some []) (some [])) ⟨[], S1, .at 4871⟩ &&
+    leafOk (cAc s) (.callTo (cbFb s)) ⟨[], S2, .call "free" 5227⟩
+
+theorem w_cAc0_ok : cAcChk 0 w_cAc0.S0 w_cAc0.S1 w_cAc0.S2 = true := by decide +kernel
+theorem w_cAc1_ok : cAcChk 1 w_cAc1.S0 w_cAc1.S1 w_cAc1.S2 = true := by decide +kernel
+theorem w_cAc2_ok : cAcChk 2 w_cAc2.S0 w_cAc2.S1 w_cAc2.S2 = true := by decide +kernel
+
+/-- `cFr s`'s walk: the blocks loop's head, an edge that writes nothing. -/
+def cFrChk (s : Nat) (S0 : SState) : Bool := leafOk (cFr s) (.edge (cH s) 8 (some []) (some [])) ⟨[], S0, .at 4871⟩
+
+theorem w_cFr0_ok : cFrChk 0 w_cFr0.S0 = true := by decide +kernel
+theorem w_cFr1_ok : cFrChk 1 w_cFr1.S0 = true := by decide +kernel
+theorem w_cFr2_ok : cFrChk 2 w_cFr2.S0 = true := by decide +kernel
 
 end
 

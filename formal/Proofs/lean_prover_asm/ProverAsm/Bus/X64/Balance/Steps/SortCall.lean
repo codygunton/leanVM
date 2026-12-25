@@ -37,7 +37,7 @@ def QSorted : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Ma
   ∃ L0 p ks cap ys, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ ys.length ≤ cap ∧
     16 * cap < 2 ^ 63 ∧ 2 ≤ ys.length ∧ PairsAt d.dmem (g 1084) ys ∧
     Model.Bus.Leaves.dedupAdj ys = shapesOf ks ∧ g 1080 = BitVec.ofNat 64 cap ∧ g 31 = BitVec.ofNat 64 ys.length ∧
-    g 32 = BitVec.ofNat 64 (ys.length - 2) ∧ BlkG g p ks
+    g 32 = BitVec.ofNat 64 (ys.length - 2) ∧ BlkG L0 d.dmem g p ks
 
 /-! ## Pairs -/
 
@@ -174,7 +174,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 st1.data.dmem p ks ks.length ∧ lo ≤ (chunk ks).length ∧
         (chunk ks).length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧ PairsAt st1.data.dmem (g 1084) (chunk ks) ∧
         g 1080 = BitVec.ofNat 64 cap ∧ (g 32).toNat = (chunk ks).length ∧ g 31 = BitVec.ofNat 64 (chunk ks).length ∧
-        g 33 = g 1084 ∧ g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG g p ks := fun σ L hs1 hreg hq => by
+        g 33 = g 1084 ∧ g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG L0 st1.data.dmem g p ks := fun σ L hs1 hreg hq => by
     obtain ⟨L0, p, ks, cap, hL, hblks, hlo, -, hc, h63, hpr, h1080, h31, h32, h33, h34, hbg⟩ := hq
     have hk := hkeep σ L hs1 hreg
     have hnwB : NoWrap (g 1084) (16 * cap) := (hs1.2.2.1.2 _ (hL ▸ List.mem_cons_self)).2.1.2.1
@@ -183,7 +183,8 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       hk q (hL ▸ InBlk.cons hq _)
     refine ⟨L0, p, ks, cap, hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
         fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk0).1, hblks.2.1, hblks.2.2⟩, hlo, hc, h63,
-      hpr.keep fun o ho => hk _ ?_, h1080, by rw [h32, h31, toNat_ofNat_lt (by omega)], h31, h33, h34, hbg⟩
+      hpr.keep fun o ho => hk _ ?_, h1080, by rw [h32, h31, toNat_ofNat_lt (by omega)], h31, h33, h34,
+      hbg.keep rfl rfl hk0⟩
     refine InL.byte ⟨_, hL ▸ List.mem_cons_self, Nat.le_refl _, ?_⟩ hpr.1 ho
     dsimp only
     omega
@@ -232,7 +233,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
     obtain ⟨L0, p, ks, cap, hL, -, hlo, hc, h63, hpr, -, hn, -, h33, -⟩ := hpairs σa La
       (StateB.leaf h hS hA hrega hsa hm (leafOk_call_within hok) (limOk_of (leafOk_call_low hok).1)) hrega hqa
     rcases Nat.lt_or_ge r 7 with h7 | h7
-    · have hold := old_byte h hS hrega h7 hr i hi
+    · have hold := old_byte h hS hrega (.inl h7) hr i hi
       have hnwB : NoWrap (g 1084) (16 * cap) := (hsa.2.2.1.2 _ (hL ▸ List.mem_cons_self)).2.1.2.1
       unfold NoWrap at hnwB
       rw [inRange_iff (by omega)] at hG'
@@ -279,7 +280,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
       by rw [gv]; exact hL,
       ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk0).1,
         hblks.2.1, hblks.2.2⟩, by omega, h63, by omega, ?_, dedup_sorted hperm hsorted, by rw [gv]; exact h1080, ?_,
-      ?_, hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl)⟩
+      ?_, hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl) hk0⟩
     · rw [gv]
       exact ElemsAt.pairs hel' (show NoWrap (g 1084) (16 * ys.length) by unfold NoWrap; omega)
     · rw [gv, hyl]
@@ -298,7 +299,7 @@ theorem QSorted.keep {σ : RtState} {L : List (BitVec 64 × Nat)} {g : Nat → B
   refine ⟨L0, p, ks, cap, ys, hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ fun q hq => hk q (hL ▸ InBlk.cons hq _)).1, hblks.2.1, hblks.2.2⟩,
     hc, h63, h2, hpr.keep fun o ho => hk _ (InL.byte ⟨_, hL ▸ List.mem_cons_self, Nat.le_refl _, ?_⟩ hpr.1 ho), hd,
-    h1080, h31, h32, hbg⟩
+    h1080, h31, h32, hbg.keep rfl rfl fun q hq => hk q (hL ▸ InBlk.cons hq _)⟩
   dsimp only
   omega
 

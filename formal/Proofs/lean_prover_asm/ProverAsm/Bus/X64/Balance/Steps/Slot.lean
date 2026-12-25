@@ -61,7 +61,7 @@ theorem e1608_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     simp only [show ¬4 ≤ (ks.getD i (0, 0)).1 by omega, ↓reduceIte, List.append_nil]
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i + 1, cap, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) fun q hq => hk q (hV.1 ▸ InBlk.cons hq _)⟩
   · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 1035 = g 1035 by rw [hσ]; rfl]
     exact (hV.keep hk).next hi hy
   · rw [show gOf (sigmaOf c1608 c1605 lf.S) (c1608.envAt k g st.data) 1035 = g 1035 by rw [hσ]; rfl,
@@ -152,7 +152,7 @@ theorem e1608_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     g31.trans h32, by rw [hσ]; exact hkap, by rw [hσ]; exact hrow, ?_,
     by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 34 = g 33 by rw [hσ]; rfl]; exact h33,
     by rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 35 = g 34 by rw [hσ]; rfl]; exact h34r,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩,
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) fun q hq => hk q (hL ▸ InBlk.cons hq _)⟩,
     by rw [g40, g1035]; exact h31, by rw [hslot, g1035, g31, h32, toNat_ofNat_lt (by omega)]⟩
   rw [show gOf (sigmaOf c1608 c1625 lf.S) (c1608.envAt k g st.data) 33 =
     (c1608.envAt k g st.data).base 7 + BitVec.ofInt 64 88 by rw [hσ]; rfl, Env.base_eq (region7 rfl g), h100]
@@ -204,7 +204,7 @@ theorem e1608_1620 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [hσ]; rfl, by rw [hσ]; rfl, by rw [hσ]; rfl, ?_, by rw [hσ]; exact hkap, by rw [hσ]; exact hrow, ?_,
     by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 39 = g 33 by rw [hσ]; rfl]; exact h33,
     by rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 40 = g 34 by rw [hσ]; rfl]; exact h34r,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) fun q hq => hk q (hV.1 ▸ InBlk.cons hq _)⟩
   · rw [show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 35 =
       (c1608.envAt k g st.data).base 0 + BitVec.ofInt 64 280 by rw [hσ]; rfl, Env.base_eq hb0,
       show gOf (sigmaOf c1608 c1620 lf.S) (c1608.envAt k g st.data) 17 = g 17 by rw [hσ]; rfl]
@@ -256,7 +256,7 @@ theorem e1621_1625 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 33 = g 33 by rw [hσ]; rfl]; exact h33,
     by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34,
     by rw [show gOf (sigmaOf c1621 c1625 lf.S) (c1621.envAt k g st.data) 35 = g 35 by rw [hσ]; rfl]; exact h35r,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩,
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) fun q hq => hk q (hL ▸ InBlk.cons hq _)⟩,
     by rw [g40, g1035], by rw [hslot, g1035, g31, h31, toNat_ofNat_lt (by omega)]⟩
 
 /-- **Block `i`'s pair stored** (1625 to 1605): the length one more, the next block. -/
@@ -333,7 +333,7 @@ theorem e1625_1605 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 1034 = g 1034 by rw [hσ]; rfl]; exact h1034,
     ?_, by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 33 = g 33 by rw [hσ]; rfl]; exact h33,
     by rw [show gOf (sigmaOf c1625 c1605 lf.S) (c1625.envAt k g st.data) 34 = g 34 by rw [hσ]; rfl]; exact h34, ?_,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) hk0⟩
   · rw [g1035, hy]
     refine hpr'.snoc (by unfold NoWrap; omega) ?_ ?_
     · simpa using u1

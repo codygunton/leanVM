@@ -85,8 +85,7 @@ theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS
 theorem run_addr (hpre : CoarsenPre rt S σ0 ones m0) {j i : Nat} (hj : 16 * j + i < 16 * ones.length) :
     (reg m0 .rsi + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i).toNat =
       (reg m0 .rsi).toNat + 16 * j + i := by
-  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨⟨hnw, -⟩, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
+  obtain ⟨⟨hnw, -⟩, -⟩ := (pre_runs hpre (by omega)).1 (reg m0 .rsi, 16 * ones.length) (by simp)
   unfold NoWrap at hnw
   simp only at hnw
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -101,7 +100,7 @@ theorem run_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {j : Nat}
       ∀ i < 16, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   intro b
   obtain ⟨hS0, hS1⟩ := stack_facts hpre.base
-  obtain ⟨-, -, -, -, -, ⟨hall, hpw⟩, -⟩ := pre_parts hpre
+  obtain ⟨hall, hpw⟩ := pre_runs hpre (by omega)
   obtain ⟨⟨hnw, hap⟩, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
   have hb : b.toNat = (reg m0 .rsi).toNat + 16 * j := by
     have := run_addr hpre (j := j) (i := 0) (by omega)
@@ -143,7 +142,7 @@ theorem nil_post (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : Machi
   post_of hpre hS (p := 8#64) hsv hdf hso hrt (fun _ h => h) hc hpw hl (by rw [hnil]; rfl)
     (Nat.le_refl _) (by decide) (by decide) (by decide)
     (by rw [hnil]; exact ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩)
-    (.inl rfl)
+    (.inl rfl) (.inl ⟨rfl, rfl⟩)
 
 /-- The ghosts of `h1`'s state. -/
 theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt k g d).vars j = g j := rfl

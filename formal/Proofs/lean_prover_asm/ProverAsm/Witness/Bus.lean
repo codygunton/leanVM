@@ -62,7 +62,7 @@ theorem leavesOf_P16 : LeavesOf P16 4 leaves9 := by
   · rw [treeLayers_P16_four]; exact storesLevel_ones 1 1 (by decide) (by decide)
   · simp only [leaves9, List.mem_singleton] at hr
     subst hr
-    refine ⟨by decide, fun p _ _ ↦ ?_⟩
+    refine ⟨by decide, by decide, fun p _ _ ↦ ?_⟩
     by_cases hp : p < 16 <;> simp [P16, Array.getD_eq_getD_getElem?, hp]
 
 /-- **Three trees' leaves meet `prove_products_with`'s conditions together.** -/

@@ -62,7 +62,7 @@ def labelTab : List (Label × Int64) :=
     (".LCPI382_1", 0x84080), (".LCPI382_2", 0x840A0), (".LCPI383_0", 0x840B0), (".LCPI385_0", 0x840C0),
     (".LCPI386_0", 0x840D0), (".LCPI756_0", 0x840E0), (".LCPI763_1", 0x840F0), (".LCPI763_2", 0x84100),
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
-    (".LCPI1167_4", 0x84158)]
+    (".LCPI1167_4", 0x84158), (ProverAsm.Contract.Bus.pushTermsJT, 0x87000)]
 
 /-- The vtables the entry points read. -/
 def vtE : List (Label × Label) :=
@@ -242,6 +242,14 @@ def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 /-- `FROBENIUS`'s region. -/
 def frobEntE : Ent := (0x85000, 6144, frobW)
 
+/-- The first `vtableCall` bytes of the gkr vtables (`gkrVtables`, the first six of `vtE`), before their `call`
+slots: with them each vtable's whole object is data memory (`vtableRegions`). -/
+def vtHeadsE : List Ent :=
+  (List.range gkrVtables.length).map fun i ↦ (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall)
+
+/-- `push_terms`' jump table: its seven arms at `0x90000`, `0x9000` past the table. -/
+def jtBytes : List UInt8 := (List.replicate 7 [0x00, 0x90, 0, 0]).flatten
+
 /-- The regions. -/
 def entsE : List Ent := [
   -- `TOPOLOGY`, `POOL`, the pool and its worker, `WORKER_ID`, as `ProverAsm.Witness.Commit`'s: 0 to 7.
@@ -312,10 +320,10 @@ def entsE : List Ent := [
   (0x91000, 104, gotE),
   -- `IN_TASK`'s `tls_index` and the thread's `IN_TASK` (at the scratch's block plus `0x2000`), clear.
   (0x38000, 16, z 16), (0x39000, 1, [0])] ++
-  -- The vtables' `call` slots.
-  vtEnts 0x92000 vtE ++
+  -- The gkr vtables' heads and the vtables' `call` slots.
+  (vtHeadsE ++ vtEnts 0x92000 vtE) ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
-  ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
+  ([(0x87000, 28, jtBytes), frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -430,6 +438,35 @@ theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.
 theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
+/-- **The gkr vtables are data memory**: each its head (`vtHeadsE`) and its `call` slot (`vtEnts`). -/
+theorem mappedVtE : ∀ r ∈ vtableRegions (dispatchVtables gkrVtables), Mapped dmE r.1 r.2 := by
+  have hv : ∀ i < gkrVtables.length, Mapped dmE (BitVec.ofNat 64 (0x92000 + 0x40 * i)) (vtableCall + 8) := by
+    intro i hi
+    have hh := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) :
+      (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall) ∈ entsE)
+    have hs := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨i, List.mem_range.mpr (by simp only [vtE, List.length_append]; omega), rfl⟩))) :
+      _ ∈ entsE)
+    intro j hj
+    by_cases hj40 : j < vtableCall
+    · rw [hh j (by simpa using hj40)]
+      rfl
+    · have := hs (j - vtableCall) (by
+        simp only [NativeRustc.length_wordBytes]; simp only [vtableCall] at hj hj40 ⊢; omega)
+      rw [← BitVec.ofNat_add, show 0x92000 + 0x40 * i + vtableCall + (j - vtableCall) = 0x92000 + 0x40 * i + j by
+        omega, BitVec.ofNat_add] at this
+      rw [this]
+      rfl
+  intro r hr
+  simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map, Function.comp] at hr
+  obtain ⟨v, hv', rfl⟩ := hr
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
+  have ha : ∀ i (h : i < gkrVtables.length), addrOf gkrVtables[i].1 = BitVec.ofNat 64 (0x92000 + 0x40 * i) := by
+    decide +kernel
+  rw [ha i hi]
+  exact hv i hi
+
 theorem gotSlotsE : GotSlots σE dmE := by
   have h := holdM' (0x91000, 104, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
@@ -438,7 +475,7 @@ theorem gotSlotsE : GotSlots σE dmE := by
 /-- The vtables `vtE` hold their functions. -/
 theorem vtablesAtE_vtE : VtablesAt dmE vtE :=
   vtablesAt_ents (by decide) (by decide +kernel) fun e he ↦
-    holdM' e (List.mem_append_left _ (List.mem_append_right _ he))
+    holdM' e (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ he)))
 
 theorem vtablesAtE_products : VtablesAt dmE (gkrVtables ++ fillEqVtables) :=
   vtablesAt_sub vtablesAtE_vtE fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto
@@ -692,7 +729,7 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   obtain rfl := List.mem_singleton.mp ht
   have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
   have hm : frobEntE ∈ entsE := List.mem_append_right _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))))
   have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
@@ -744,7 +781,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h), by decide, psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht) mappedSharedE)
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
+        (mapped_regions_append mappedSharedE mappedVtE))
       (fun r hr ↦ by
         simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
         subst hr
@@ -919,12 +957,13 @@ theorem coordsAt_of {d : DataMem} : ∀ (cs : List Coord) {p : BitVec 64}, (∀ 
 
 /-- A `Block`'s 40 bytes, its coordinates in memory, are the `Block`. -/
 theorem blockAt_of {d : DataMem} {a ptr : BitVec 64} {b : Block} (h : HoldsAt d a (blkBytes ptr b))
-    (hok : HdrOk b.coords.length ptr b.coords.length) (hw : NoWrap ptr (32 * b.coords.length))
-    (hc : CoordsAt d ptr b.coords) (hk : b.kappa < 2 ^ 64) (hr : b.rows < 2 ^ 64) : BlockAt d a b := by
+    (hok : HdrOk b.coords.length ptr b.coords.length) (hnw : NoWrap ptr (32 * b.coords.length))
+    (hc : CoordsAt d ptr b.coords) (hk : b.kappa < 2 ^ 64)
+    (hr : b.rows < 2 ^ 64) : BlockAt d a b := by
   obtain ⟨h12, g3⟩ := holdsAt_append h
   obtain ⟨g1, g2⟩ := holdsAt_append h12
   simp only [List.length_append, length_hdr, length_w, Nat.reduceAdd] at g2 g3
-  exact ⟨⟨ptr, (vecAt_of g1 hok).1, hw, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
+  exact ⟨⟨ptr, (vecAt_of g1 hok).1, hnw, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
 
 theorem holdM (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := holdM' e he
 
@@ -973,23 +1012,23 @@ theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
   refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-  · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 6 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pushB 1) (hI 1 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 7 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pushB 2) (hI 2 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 6 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pushB 1) (hI 1 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 7 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pushB 2) (hI 2 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
 
 theorem pullBlocksAt : BlocksAt d pullA (sidesOf Lb).2.1 := by
   refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-  · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 9 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pullB 1) (hI 4 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 10 (by decide))) (by decide) (by decide)
-  · exact blockAt_of (b := pullB 2) (hI 5 (by decide)) (by decide) (noWrap_of (by decide))
-      (coordsAt_of _ (by decide) (hI 11 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 9 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pullB 1) (hI 4 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 10 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pullB 2) (hI 5 (by decide)) (by decide)
+      (noWrap_of (by decide)) (coordsAt_of _ (by decide) (hI 11 (by decide))) (by decide) (by decide)
 
 theorem colsAtB : ColsAt d colsSl colBufsB (List.replicate 5 []) := by
   refine ⟨noWrap_of (by decide), by decide, fun i hi ↦ ?_⟩
@@ -1045,6 +1084,25 @@ theorem stackOkB : StackOk sB 0 := by
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
   exact mapped_of holdStack 8 (by decide +kernel)
 
+/-- `push_terms`' jump table at `0x87000`: each entry `0x9000`, the arms' offset. -/
+theorem jumpTableE : ProverX64V3Clmul.Shim.RelJtAt dmE ProverAsm.Contract.Bus.pushTermsJT
+    ProverAsm.Contract.Bus.pushTermsArms := by
+  have hh : HoldsAt dmE 0x87000 jtBytes := holdM' (0x87000, 28, jtBytes) (by decide +kernel)
+  have ha : (Kraken.label! ProverAsm.Contract.Bus.pushTermsJT).toBitVec = (0x87000 : BitVec 64) := by decide
+  have hjl : jtBytes.length = 28 := by decide
+  unfold ProverX64V3Clmul.Shim.RelJtAt
+  dsimp only
+  rw [ha]
+  change Mapped dmE 0x87000 28 ∧ NoWrap 0x87000 28 ∧ _
+  refine ⟨mapped_of hh 28 (by rw [hjl]), noWrap_of (by decide), fun j hj ↦ ⟨0x9000#32, fun i hi ↦ ?_, ?_⟩⟩
+  · have hj7 : j < 7 := hj
+    have hi4 : i < 4 := by simpa using hi
+    rw [add_ofNat_add, hh (4 * j + i) (by rw [hjl]; omega), ← List.getElem?_eq_getElem, ← List.getElem?_eq_getElem]
+    interval_cases j <;> interval_cases i <;> decide
+  · have hj7 : j < 7 := hj
+    interval_cases j <;> simp only [ProverAsm.Contract.Bus.pushTermsArms, List.getElem_cons_zero,
+      List.getElem_cons_succ] <;> decide
+
 /-- The layout `Lb` is within the protocol's bounds; its push and pull sides' `μ` agree, its count side's (no blocks)
 is below them; it has no table blocks, so the owners' and the coordinates' bounds hold trivially. `layout`'s `μ` is read through `stackOffsets_snd` (the log-size of the blocks' total), as `decide`
 does not unfold `layout`'s sort. -/
@@ -1064,6 +1122,9 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   dsimp only
   rw [hps, hrdi]
   have ht : TablesAt sB 0 balanceRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
+  have htl := holdM' (0x38000, 16, z 16) (by decide +kernel)
+  have hin := holdM' (0x39000, 1, [0]) (by decide +kernel)
+  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_, by decide,
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
@@ -1071,7 +1132,19 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     ⟨RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), by unfold Apart; decide⟩, scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE), ?_⟩
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append
+      (mapped_regions_append (mapped_tables ht) mappedSharedE) (fun r hr ↦ by
+        rw [List.mem_singleton] at hr
+        subst hr
+        exact jumpTableE.1)) (fun r hr ↦ by
+        simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst hr
+        rw [hta]
+        exact mapped_of htl 16 (by decide))),
+    jumpTableE, by rw [hta]; exact mapped_of htl 16 (by decide),
+    by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
+    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
+       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩, ?_⟩
   · intro d hd
     refine inputsAt_of fun i h ↦ fun j hj ↦ ?_
     have hn := layOkE.1 (inEnts[i].1, inEnts[i].2.1) (List.mem_map.mpr ⟨_,

@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Entry
-public import ProverAsm.Bus.X64.Balance.Call
+public import ProverAsm.Bus.X64.Balance.PsKeep
 public import ProverAsm.Bus.X64.Balance.Stops
 public import ProverAsm.Commit.X64.Absorb.Div
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
@@ -31,11 +31,11 @@ set_option Elab.async false
 def P0 : (Nat → BitVec 64) → MachineData → Prop := fun _ d => d.df = false
 
 /-- **At `c46`**: the stack arguments' ghosts the start's (`ArgsG`); the remainder (ghost 35) zero, the block's
-bytes (36) `256`; RAX (ghost 33) null with the live
+bytes (36) `256`; the `ProverState` as at the entry; RAX (ghost 33) null with the live
 blocks as at the entry, or a new live block of 256 bytes, 16-aligned. -/
-def P46 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def P46 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ArgsG g m0 ∧ g 35 = 0 ∧ (g 36).toNat = 256 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
+  d.df = false ∧ ArgsG g m0 ∧ g 35 = 0 ∧ (g 36).toNat = 256 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ PsKept σ0 m0 a σ1 d ∧
     ((g 33 = 0 ∧ σ1.live = σ0.live) ∨
       (g 33 ≠ 0 ∧ σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256 ∧ (g 33).toNat % 16 = 0))
 
@@ -74,7 +74,7 @@ the run is at a stop or at `c46`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
   have hdf : m0.df = false := (pre_frame h).1
   have hn := len_ghost h
@@ -110,7 +110,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       Match (c0.envAt k (g1 m0) m0) Sy st1.data →
       Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) →
       Eventually (step1 Host.exe) (fun st => AtStop st ∨
-        ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) st1 := by
+        ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st) st1 := by
     intro σ Sy st1 hok hcov hw hσa hrdiS hrspS h35 h36 hm hpc
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA1.wf
     have hrsp := call_rsp hA1 rfl hm hrspS
@@ -121,7 +121,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
       rw [e31]
       decide
-    refine Eventually.mono (At2.call (B := c46) (H' := Hp σ0 m0) (P' := P46 rt σ0 m0) hA1 hm hpc (hmal σ0)
+    refine Eventually.mono (At2.call (B := c46) (H' := Hp σ0 m0) (P' := P46 rt σ0 m0 a) hA1 hm hpc (hmal σ0)
       ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := σ) (res := [(.rax, 33)]) (resM := []) (p := 7) (lim := limE) (clim := []) (cp := [])
       (Rc := fun q => σ0.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
       hok ?_) fun st2 h2 => .inr ⟨_, h2⟩
@@ -133,7 +133,12 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
         (by rw [List.append_nil]; exact hcov) h)) (fun h => .inr (.inl h)), ?_⟩
     · exact rt_call_eff h hSr hA1 rfl hrsp hk1 hrt1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
         (fun r b n hr => start_regions_ok h hS r b n (c0_regions_g1 ▸ hr))
-    refine ⟨hdf2, fun j hj => ?_, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+    have hl1 : ∀ b ∈ σ0.live, b ∈ σ1.live := fun b hb => by
+      rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+      · exact hb
+      · exact List.mem_cons_of_mem _ hb
+    refine ⟨hdf2, fun j hj => ?_, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩,
+      (psKept_entry.leaf h hS hA1 rfl hm hw).rtCall h hSr hrt1 hrsp hpost (fun _ _ h => h) hl1 hk1, ?_⟩
     · -- the arguments' ghosts: neither the result's nor rebound
       show gC σ [(.rax, 33)] [] (c0.envAt k (g1 m0) m0) st2.data (23 + j) = _
       have hf : ([(Reg64.rax, 33)] : List (Reg64 × Nat)).find? (fun q => q.2 == 23 + j) = none := by
