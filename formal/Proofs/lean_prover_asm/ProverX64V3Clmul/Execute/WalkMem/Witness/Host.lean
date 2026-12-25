@@ -28,7 +28,8 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
 once, no radix tree): its parts checked by the kernel in `HostSecs` and `HostLabels`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true :=
   structuralOk_of_linear spec lay (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    lay_flatLen lay_linearSecs lay_labels
+    (by decide +kernel) (by decide +kernel)
+    (Nat.le_trans lay_flatLen (by decide)) lay_linearSecs lay_labels
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
