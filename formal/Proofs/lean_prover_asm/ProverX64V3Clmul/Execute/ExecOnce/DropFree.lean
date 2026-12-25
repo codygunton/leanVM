@@ -122,7 +122,7 @@ theorem rowSet_ok {d : DataMem} {a : BitVec 64} {rh : List RowsHdr} (H : RowSetA
   fun j hj ↦ by
     obtain ⟨n, hn⟩ := H.2 j (by rw [H.1]; exact hj)
     obtain ⟨h0, -, h2⟩ := vec_fields hn.1
-    unfold VecOk
+    unfold WalkMem.Glue.VecOk
     rw [h0, h2]
     exact hn.1.2.2.2
 

@@ -68,6 +68,7 @@ theorem stack_not_born (hrt : RtPre rt S σ m0) {q : BitVec 64} (hq : scratchRet
     ¬ Born σ m0 q := fun hb ↦
   hb.elim (hrt.2.2.2.1 q hq) (KeccakGkr.not_isNone_of_isSome (mapped_of_scratchRet hrt.1 hq))
 
+omit [Kraken.Labels] in
 /-- A block of `Born` bytes is apart from a range with none. -/
 theorem apart_born {a buf : BitVec 64} {n N : Nat} (hn : 0 < n) (hN : 0 < N) (hnw : NoWrap a n)
     (hnb : ∀ i < n, ¬ Born σ m0 (a + BitVec.ofNat 64 i)) (hb : ∀ j < N, Born σ m0 (buf + BitVec.ofNat 64 j)) :

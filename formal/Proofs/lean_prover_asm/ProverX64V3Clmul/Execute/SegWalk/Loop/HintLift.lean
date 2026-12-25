@@ -735,7 +735,7 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
     have hszc := H.taken.1
     have hcap0 : s.hs.cap ≠ 0#64 := fun h0 ↦ by simp [h0] at hic
     have hnwB : s.hs.ptr.toNat + 40 * s.hs.cap.toNat ≤ 2 ^ 64 :=
-      H.noWrap (Ctx.mem_regions_block (LS.hs_blocks
+      H.disj.1 _ (Ctx.mem_regions_block (LS.hs_blocks
         (show (s.hs.ptr, 40 * s.hs.cap.toNat) ∈ s.hs.block 40 by simp [VecHdr.block, hcap0])))
     have hnX : ∀ {i j : Nat}, i < s.r.streams.size → j < 16 →
         ¬ X (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) := by

@@ -118,10 +118,12 @@ theorem opErrOut_of (H : OpPre c) {fw : BitVec 64 → Prop} {tag e : Nat} {m : M
     by_cases hh : b ∈ c.h.blocks
     · exact .inr (List.mem_append_left _ (List.mem_append_left _ hh))
     · exact .inl ⟨hrl b hb, hh⟩
-  refine { hE with err := ⟨σ', c.h, c.s, c.tb, c.rs, eb, ⟨hfr.mono (fun p hp ↦ ?_)
-    (fun p hp ↦ .inl hp), hH, rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_,
-    fun _ he ↦ he, fun b hb z hz ↦ ?_, hhk⟩, hrows σ' hlive', hres.1, hres.2, hnot,
-    rfl⟩, regs := hR }
+  refine { hE with
+    err := ⟨σ', c.h, c.s, c.tb, c.rs, eb, ⟨hfr.mono (fun p hp ↦ ?_)
+      (fun p hp ↦ .inl hp), hH, rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_,
+      fun _ he ↦ he, fun b hb z hz ↦ ?_, hhk⟩, hrows σ' hlive', hres.1, hres.2, hnot,
+      rfl⟩
+    regs := hR }
   · rcases hp with h | h | h
     · exact .inl h
     · exact .inr (.inl h)

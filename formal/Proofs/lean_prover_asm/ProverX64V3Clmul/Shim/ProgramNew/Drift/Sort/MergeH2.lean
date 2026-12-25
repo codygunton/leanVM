@@ -345,7 +345,7 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
     show (gOf σ' (mh2.envAt k g st.data) 26).toNat < 67
     rw [e26]; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMh2
-    ⟨rfl, rfl, trivial, trivial, trivial, rfl, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => (toQl hm hpc hc.1 rfl).mono fun _ h => .inl h,
       fun s ⟨hm, hc, hpc⟩ => (toQr hm hpc hc.1 rfl).mono fun _ h => .inr (.inl h),
       fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (toCp hm hpc okMh2Cp s2 (by

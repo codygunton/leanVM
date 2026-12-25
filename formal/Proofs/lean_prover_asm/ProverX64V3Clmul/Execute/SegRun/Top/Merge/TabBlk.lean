@@ -44,7 +44,7 @@ theorem heap_tabBlk [Host] {c : Ctx} {d : DataMem} {o : BitVec 64} {r : Run} {g 
     obtain rfl : ctrl = x.seedCtrl := BitVec.eq_of_toNat_eq (h1.2.symm.trans w1.2)
     obtain rfl : mask = x.seeds.mask := h2.2.symm.trans w2.2
     have hb : tabBlk 40 x.seedCtrl x.seeds.mask ∈ seedBlock sh.x := by
-      rw [hP.hx, seedBlock, if_neg h0]
+      rw [hP.hx, seedBlock, ite_eq_right h0]
       exact List.mem_singleton.mpr rfl
     exact hsub _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ hb)))))

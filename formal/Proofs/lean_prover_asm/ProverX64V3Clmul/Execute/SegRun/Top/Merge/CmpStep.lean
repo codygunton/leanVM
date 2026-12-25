@@ -304,7 +304,7 @@ theorem cmp_fail (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : 
     At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB (FailBP c s t yp p n j es' bl own tb lines)
       g st' := by
   have hR0 : cCmp.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
-    hg.regions 2437 ((.r12, bS) :: startRegs.filter (·.1 != .rbx)) hw [outR] [outAl] [] [] []
+    hg.regions 2437 ((.r12, bS) :: startRegs.filter (·.1 != .rbx)) Merge.hw [outR] [outAl] [] [] []
       2456 [] [] []
   have hB1 := hA.p.blk.leaf hL hA (show (cCmp.regions g)[0]? = _ by rw [hR0]; rfl) hm hw
     (by decide) (by decide) (by decide) (by decide)
