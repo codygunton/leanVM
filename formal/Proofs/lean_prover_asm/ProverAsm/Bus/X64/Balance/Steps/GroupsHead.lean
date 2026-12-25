@@ -21,53 +21,100 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq and_self)
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+open ProverAsm.Contract.Bus.Callees (LeafBlockAt)
 
 @[expose] public section
 
-/-- **The groups built**, `ns.length` of them, in the groups' buffer at `gp`: group `j`'s `Vec<LeafBlock>`
-(capacity, buffer, length `ns[j]`, 24 bytes), at least one block, its buffer's `88 ns[j]` bytes in a block of
-`Ln`. -/
-def GroupsIn (d : DataMem) (gp : BitVec 64) (Ln : List (BitVec 64 × Nat)) (ns : List Nat) : Prop :=
-  ∀ j < ns.length, ∃ cap ptr : Nat, UsizeAt d (off gp (24 * j)) cap ∧ UsizeAt d (off gp (24 * j + 8)) ptr ∧
-    UsizeAt d (off gp (24 * j + 16)) (ns.getD j 0) ∧ 0 < ns.getD j 0 ∧
-    InL Ln (BitVec.ofNat 64 ptr) (88 * ns.getD j 0)
+/-! ## `filled`'s blocks -/
+
+/-- **`filled`'s blocks** `Lf`: its buffer `fp` of capacity `fcap` one of them, holding `fs`; block `j`'s terms at
+`tp`, their capacity `tc` its first word, their buffer one of `Lf` apart from `filled`'s unless `tc = 0`. -/
+def FilledIn (Lf : List (BitVec 64 × Nat)) (d : DataMem) (fp : BitVec 64) (fcap : Nat) (fs : List LeafBlock) :
+    Prop :=
+  (fp, 88 * fcap) ∈ Lf ∧ fs.length ≤ fcap ∧
+    ∀ j (h : j < fs.length), ∃ tp tc, LeafBlockAt d (off fp (88 * j)) tp fs[j] ∧ UsizeAt d (off fp (88 * j)) tc ∧
+      fs[j].terms.size ≤ tc ∧ (tc = 0 ∨ (tp, 48 * tc) ∈ Lf ∧ Apart tp (48 * tc) fp (88 * fcap))
+
+/-- `filled`'s blocks where memory agrees on their bytes. -/
+theorem FilledIn.keep {Lf : List (BitVec 64 × Nat)} {d d' : DataMem} {fp : BitVec 64} {fcap : Nat}
+    {fs : List LeafBlock} (h : FilledIn Lf d fp fcap fs) (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2)
+    (hk : ∀ q, InBlk Lf q → d'.get? q = d.get? q) : FilledIn Lf d' fp fcap fs := by
+  obtain ⟨hm, hle, hb⟩ := h
+  refine ⟨hm, hle, fun j hj => ?_⟩
+  obtain ⟨tp, tc, hlb, hu, hn, htc⟩ := hb j hj
+  have hfw := hnw _ hm
+  unfold NoWrap at hfw
+  dsimp only at hfw
+  have hin : InL Lf (off fp (88 * j)) 88 :=
+    ⟨_, hm, by dsimp only; rw [off_toNat (by omega)]; omega, by dsimp only; rw [off_toNat (by omega)]; omega⟩
+  have ha := hin.agree (by unfold NoWrap; rw [off_toNat (by omega)]; omega) hk
+  refine ⟨tp, tc, lb_agree hlb ha ?_, usize_move hu (ha.head (by omega)), hn, htc⟩
+  rcases htc with h0 | htm
+  · intro o ho
+    omega
+  · have htw := hnw _ htm.1
+    exact (InL.agree ⟨_, htm.1, Nat.le_refl _, by dsimp only; omega⟩
+      (by unfold NoWrap at htw ⊢; dsimp only at htw; omega) hk)
+
+/-! ## The groups -/
+
+/-- **The groups built**, `gs.length` of them, in the groups' buffer at `gp`: group `j`'s `Vec<LeafBlock>`
+(capacity, buffer, length, 24 bytes), at least one block, its buffer and its blocks' terms' in blocks of `Ln`
+(`FilledIn`), holding `gs[j]`; the blocks of `Ln` not wrapping. -/
+def GroupsIn (d : DataMem) (gp : BitVec 64) (Ln : List (BitVec 64 × Nat)) (gs : List (List LeafBlock)) : Prop :=
+  (∀ x ∈ Ln, NoWrap x.1 x.2) ∧ ∀ j (h : j < gs.length), ∃ (cap : Nat) (ptr : BitVec 64),
+    UsizeAt d (off gp (24 * j)) cap ∧ UsizeAt d (off gp (24 * j + 8)) ptr.toNat ∧
+    UsizeAt d (off gp (24 * j + 16)) gs[j].length ∧ 0 < gs[j].length ∧ FilledIn Ln d ptr cap gs[j]
+
+/-- **Shape `sh`'s blocks sorted by offset**: the model's group of `sh` before `filled` is built from them. -/
+def sortedOf (lbs : List LeafBlock) (sh : Nat × Nat) : List LeafBlock :=
+  (lbs.filter fun b ↦ (b.kappa, b.rows) = sh).mergeSort fun a b ↦ decide (a.offset ≤ b.offset)
+
+/-- **The model's first `i` groups** of the blocks `lbs` with `(kappa, rows)` `ks`: the groups of their first `i`
+shapes. -/
+def groupsOf (lbs : List LeafBlock) (ks : List (Nat × Nat)) (i : Nat) : List (List LeafBlock) :=
+  ((shapesOf ks).take i).map (Model.Bus.Leaves.group lbs)
 
 /-- **The groups' context**, shape `i` next: the shapes of the blocks `ks` at `p` (`ShapesP`) under the groups'
 blocks `Ln` and buffer, the groups' buffer (ghost 1006, 1143; 8-aligned, not wrapping) of capacity `w` (1142)
-holding the `i` groups before (`GroupsIn`); `i` (1018) below `w`. -/
+holding the `i` groups before `gs` (`GroupsIn`), the model's first `i` groups of the blocks `lbs` past it
+(`LBsOf`, `groupsOf`); `i` (1018) below `w`. -/
 def GCtx (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
   ShapesP L (Ln ++ [(g 1006, 24 * w)]) g d w p ks ∧ i < w ∧ ns.length = i ∧ GroupsIn d.dmem (g 1006) Ln ns ∧
     NoWrap (g 1006) (24 * w) ∧ (g 1006).toNat % 8 = 0 ∧ g 1143 = g 1006 ∧ g 1142 = BitVec.ofNat 64 w ∧
-    g 1018 = BitVec.ofNat 64 i
+    g 1018 = BitVec.ofNat 64 i ∧ ∃ T lbs, L = Ln ++ [(g 1006, 24 * w)] ++ T ∧ LBsOf T d.dmem p ks lbs ∧
+      ns = groupsOf lbs ks i
 
 /-- The ghosts the groups' context reads. -/
 def gctxG : List Nat := [1006, 1014, 1018, 1023, 1080, 1082, 1083, 1084, 1142, 1143]
 
-/-- The groups built where their buffer's bytes are kept. -/
-theorem GroupsIn.keep {d d' : DataMem} {gp : BitVec 64} {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {w : Nat}
-    (h : GroupsIn d gp Ln ns) (hn : ns.length ≤ w)
-    (hk : ∀ o < 24 * w, d'.get? (gp + BitVec.ofNat 64 o) = d.get? (gp + BitVec.ofNat 64 o)) :
-    GroupsIn d' gp Ln ns := by
-  intro j hj
-  obtain ⟨cap, ptr, h1, h2, h3, h4, h5⟩ := h j hj
-  have hb : ∀ o, o + 8 ≤ 24 * w → ∀ t < 8,
+/-- The groups built where their slots' bytes and their blocks' are kept. -/
+theorem GroupsIn.keep {d d' : DataMem} {gp : BitVec 64} {Ln : List (BitVec 64 × Nat)} {gs : List (List LeafBlock)}
+    (h : GroupsIn d gp Ln gs)
+    (hk : ∀ o < 24 * gs.length, d'.get? (gp + BitVec.ofNat 64 o) = d.get? (gp + BitVec.ofNat 64 o))
+    (hkn : ∀ q, InBlk Ln q → d'.get? q = d.get? q) : GroupsIn d' gp Ln gs := by
+  refine ⟨h.1, fun j hj => ?_⟩
+  obtain ⟨cap, ptr, h1, h2, h3, h4, h5⟩ := h.2 j hj
+  have hb : ∀ o, o + 8 ≤ 24 * gs.length → ∀ t < 8,
       d'.get? (off gp o + BitVec.ofNat 64 t) = d.get? (off gp o + BitVec.ofNat 64 t) := fun o ho t ht => by
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hk _ (by omega)
   exact ⟨cap, ptr, UsizeAt.of_eq h1 (hb _ (by omega)), UsizeAt.of_eq h2 (hb _ (by omega)),
-    UsizeAt.of_eq h3 (hb _ (by omega)), h4, h5⟩
+    UsizeAt.of_eq h3 (hb _ (by omega)), h4, h5.keep h.1 hkn⟩
 
 /-- **The groups' context** where the blocks' bytes are kept, the ghosts it reads as they were. -/
 theorem GCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)}
     (h : GCtx L g d w i Ln ns p ks) (hg : ∀ j ∈ gctxG, g' j = g j)
     (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GCtx L g' d' w i Ln ns p ks := by
-  obtain ⟨hsh, hi, hn, hgi, hnw, h8, h43, h42, h18⟩ := h
+  obtain ⟨hsh, hi, hn, hgi, hnw, h8, h43, h42, h18, T, lbs, hLT, hlb, hns⟩ := h
   have g1006 := hg 1006 (by decide)
   refine ⟨?_, hi, hn, ?_, by rw [g1006]; exact hnw, by rw [g1006]; exact h8,
     by rw [hg 1143 (by decide), g1006]; exact h43, by rw [hg 1142 (by decide)]; exact h42,
-    by rw [hg 1018 (by decide)]; exact h18⟩
+    by rw [hg 1018 (by decide)]; exact h18, T, lbs, by rw [g1006]; exact hLT,
+    hlb.keep fun q hq => hk q (by rw [hLT]; exact inBlk_sub (fun x hx => by simp [hx]) hq), hns⟩
   · rw [g1006]
     refine hsh.keep (fun j hj => hg j ?_) hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -75,9 +122,10 @@ theorem GCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
   · rw [g1006]
     obtain ⟨L0, cap, hL, -⟩ := hsh
     unfold NoWrap at hnw
-    exact hgi.keep (w := w) (by omega) fun o ho => hk _ ⟨(g 1006, 24 * w), by rw [hL]; simp,
+    exact hgi.keep (fun o ho => hk _ ⟨(g 1006, 24 * w), by rw [hL]; simp,
       by dsimp only; rw [toNat_add_ofNat _ _ (by omega)]; omega,
-      by dsimp only; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
+      by dsimp only; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
+      fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, by rw [hL]; simp [hx], h1, h2⟩
 
 /-- An edge's ghosts that `σl` leaves as they were. -/
 theorem gctx_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
@@ -146,13 +194,17 @@ theorem e1660_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     show BinOp.apply .add .W64 (g 1084) (BitVec.ofNat 64 0) = g 1084
     rw [add_eq]
     exact BitVec.add_zero _
+  obtain ⟨L0', cap', hL', -, -, -, -, -, -, -, -, -, hbg'⟩ := id hsh'
+  obtain ⟨lbs, hlb⟩ := hbg'.2.2.1.lbsOf
   obtain ⟨L0, cap, hL, -, h63, -, hw0, hc, -, -, h1014, -⟩ := hsh
   have hnw : NoWrap (g 31) (24 * w) := (hs'.2.2.1.2 (g 31, 24 * w) (by rw [hL]; simp)).2.1.2.1
   refine ⟨fun r b n h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne, fun q hq => ?_, (fun _ hq => by cases hq),
     w, 0, [], [], p, ks, ⟨by rw [g1006, List.nil_append]; exact hsh', hw0, rfl,
-      fun j hj => absurd hj (Nat.not_lt_zero _), by rw [g1006]; exact hnw, by rw [g1006]; exact hal8 h31,
-      by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h1014, by rw [hg', hσ]; rfl⟩, g41,
+      ⟨fun _ hx => (List.not_mem_nil hx).elim, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, by rw [g1006]; exact hnw,
+      by rw [g1006]; exact hal8 h31,
+      by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h1014, by rw [hg', hσ]; rfl,
+      _, lbs, by rw [g1006, List.nil_append]; exact hL', hlb.mono fun x hx => List.mem_cons_of_mem _ hx, rfl⟩, g41,
     by rw [g108, g1084]; simp [off], by rw [hg', hσ]; rfl, by rw [show g' 1083 = g 1083 by rw [hg', hσ]; rfl]; exact h83⟩
   · obtain rfl := only7 rfl h7 hb
     rw [region7 rfl, Option.some.injEq, Prod.mk.injEq] at hb

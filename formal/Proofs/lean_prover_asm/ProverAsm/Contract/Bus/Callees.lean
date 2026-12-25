@@ -8,6 +8,7 @@ public import ProverAsm.Model.Table.Kernel
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Contract
 public import Bridge.ProverAsm.Statement.Build.X64
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -287,7 +288,7 @@ def TCoordAt (d : DataMem) : BitVec 64 → ProverAsm.Model.Bus.Leaves.Coord → 
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ TCoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ TCoordsAt d p cs
 
 /-- The leaf builder's model's `Coord`s `cs` from `p`, 32 bytes each. -/
 def TCoordsAt (d : DataMem) : BitVec 64 → List ProverAsm.Model.Bus.Leaves.Coord → Prop
@@ -308,33 +309,54 @@ def TermAt (d : DataMem) (a : BitVec 64) (t : ProverAsm.Model.Bus.Leaves.Term) :
 def TermsAt (d : DataMem) (a p : BitVec 64) (ts : Array ProverAsm.Model.Bus.Leaves.Term) : Prop :=
   VecAt d a p ts.size ∧ ∀ i (h : i < ts.size), TermAt d (off p (48 * i)) ts[i]
 
-/-- `push_terms`'s entry state: the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI;
-`public` in RDX; the terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k`
-at R8. -/
+/-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read; the entry of
+`prove_balance`'s read-only data (`pushTermsTable_mem`). -/
+def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
+
+theorem pushTermsTable_mem : pushTermsTable ∈ balanceRodata := by decide
+
+/-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table. -/
+def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(addrOf pushTermsTable.1, 16), jumpTableRegion pushTermsJT pushTermsArms]
+
+/-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
+of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of locals and the callee's return
+address a level; its caller bounds the coordinates' height): the direction flag clear; the runtime at `σ`; the
+coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
+`public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
+terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
+data `pushTermsRodata` in place, none of the runtime's. -/
 def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧
+  let S' := S + 112 * c.height
+  m.df = false ∧ RtPre rt S' σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧ NoWrap (reg m .rdi) 32 ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → TCoordAt d (reg m .rdi) c) ∧
-    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧
+    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧ (∀ s ∈ c.publics, pub + s < 2 ^ 64) ∧
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
-    Regions σ m S [(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
+    Statement.TableDataAt m.dmem pushTermsTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
+    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
-/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer kept or grown
-into a fresh one; every other live block kept. The runtime does not own the terms' 24 bytes or the constant's:
-only the old terms' buffer may be freed. -/
+/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer of `cap'`
+entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
+direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
+may be freed. -/
 def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
-  ∃ σ' tp', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
-      InRange tp (48 * cap) p) m m' ∧
+  let S' := S + 112 * c.height
+  ∃ σ' tp' cap', RtPost rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
+      InRange tp (48 * cap) p) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ.live, b ≠ (tp, 48 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 24), (reg m .r8, 24)] ∧
-    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧ BytesAt m'.dmem (reg m .r8) r.2.toBytes
+    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧
+    UsizeAt m'.dmem (reg m .rcx) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
+    ((tp', cap') = (tp, cap) ∨ Owned S' σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap')) ∧
+    BytesAt m'.dmem (reg m .r8) r.2.toBytes
 
 /-- **`push_terms`' contract.** -/
 def PushTermsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

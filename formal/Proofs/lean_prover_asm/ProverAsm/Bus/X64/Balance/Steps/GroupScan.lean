@@ -83,7 +83,7 @@ theorem e1817_1827 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
   obtain ⟨w, i, Ln, ns, p, ks, hc, -, h108, h31, h83⟩ := hq
   have hc' := hc.keep (gctx_keep hσ (by decide) (c1817.envAt k g st.data)) hk
-  obtain ⟨⟨L0, cap, hL, hblks, -, hwl, -, -, hpr, -, -, -, h82, h83'⟩, hi, -⟩ := hc
+  obtain ⟨⟨L0, cap, hL, hblks, -, hwl, -, -, hpr, -, -, -, h82, h83', -⟩, hi, -⟩ := hc
   have hlen : 0 < ks.length := Nat.pos_of_ne_zero fun h0 => h83 (by rw [h83', h0]; rfl)
   have hb7 : (c1817.envAt k g st.data).base 7 = off (g 1084) (16 * i) := by
     rw [Env.base_eq (region7 rfl g)]

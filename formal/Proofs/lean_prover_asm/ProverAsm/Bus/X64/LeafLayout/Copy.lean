@@ -38,29 +38,37 @@ theorem andLow (x : BitVec 64) {k : Nat} (hk : k ≤ 32) :
     Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hk), Nat.mod_eq_of_lt (by omega)]
   exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hk)
 
-/-- **A copy loop's remainder** (`and $(m - 1)`, then `cmovne` over `m`): `remOf m n`, `n` in RBX (ghost 3). -/
-theorem remSym [Kraken.Labels] {env : Env} {k a b : Nat} (hk : k ≤ 32) (ha : a = 2 ^ k - 1) (hb : b = 2 ^ k) :
-    (Sym.ite (SBool.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 (.var 3)) (.lit a)) (.lit 0)).not
-      (.bin .and .W32 (.un .trunc .W32 (.var 3)) (.lit a)) (.lit b)).eval env =
-      BitVec.ofNat 64 (remOf b (env.vars 3).toNat) := by
+/-- **A copy loop's remainder** (`and $(m - 1)`, then `cmovne` over `m`): `remOf m n`, `n` the value of `x`. -/
+theorem remSymOf [Kraken.Labels] {env : Env} {k a b : Nat} (x : Sym) (hk : k ≤ 32) (ha : a = 2 ^ k - 1)
+    (hb : b = 2 ^ k) :
+    (Sym.ite (SBool.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 x) (.lit a)) (.lit 0)).not
+      (.bin .and .W32 (.un .trunc .W32 x) (.lit a)) (.lit b)).eval env =
+      BitVec.ofNat 64 (remOf b (x.eval env).toNat) := by
   have hp := Nat.pow_le_pow_right (show 0 < 2 by decide) hk
-  have hm := Nat.mod_lt (env.vars 3).toNat (Nat.two_pow_pos k)
-  have hA : BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 3)) (BitVec.ofNat 64 a) =
-      BitVec.ofNat 64 ((env.vars 3).toNat % 2 ^ k) :=
+  have hm := Nat.mod_lt (x.eval env).toNat (Nat.two_pow_pos k)
+  have hA : BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (x.eval env)) (BitVec.ofNat 64 a) =
+      BitVec.ofNat 64 ((x.eval env).toNat % 2 ^ k) :=
     BitVec.eq_of_toNat_eq (by
-      rw [ha, andLow _ hk, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := (env.vars 3).toNat % 2 ^ k) (by omega)])
-  show (if !(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 3)) (BitVec.ofNat 64 a))
-    (BitVec.ofNat 64 0)) then BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 3)) (BitVec.ofNat 64 a)
+      rw [ha, andLow _ hk, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := (x.eval env).toNat % 2 ^ k) (by omega)])
+  show (if !(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (x.eval env)) (BitVec.ofNat 64 a))
+    (BitVec.ofNat 64 0)) then BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (x.eval env)) (BitVec.ofNat 64 a)
     else BitVec.ofNat 64 b) = _
   rw [hA]
-  have hc : CmpOp.apply .eq .W32 (BitVec.ofNat 64 ((env.vars 3).toNat % 2 ^ k)) (BitVec.ofNat 64 0) =
-      decide ((env.vars 3).toNat % 2 ^ k = 0) := by
+  have hc : CmpOp.apply .eq .W32 (BitVec.ofNat 64 ((x.eval env).toNat % 2 ^ k)) (BitVec.ofNat 64 0) =
+      decide ((x.eval env).toNat % 2 ^ k = 0) := by
     simp only [CmpOp.apply, low, Width.bits]
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
     simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt (a := (env.vars 3).toNat % 2 ^ k) (by omega), Nat.mod_eq_of_lt (by omega)]
+    rw [Nat.mod_eq_of_lt (a := (x.eval env).toNat % 2 ^ k) (by omega), Nat.mod_eq_of_lt (by omega)]
   rw [hc, hb, remOf]
-  by_cases h : (env.vars 3).toNat % 2 ^ k = 0 <;> simp [h]
+  by_cases h : (x.eval env).toNat % 2 ^ k = 0 <;> simp [h]
+
+/-- **A copy loop's remainder**, `n` in RBX (ghost 3). -/
+theorem remSym [Kraken.Labels] {env : Env} {k a b : Nat} (hk : k ≤ 32) (ha : a = 2 ^ k - 1) (hb : b = 2 ^ k) :
+    (Sym.ite (SBool.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 (.var 3)) (.lit a)) (.lit 0)).not
+      (.bin .and .W32 (.un .trunc .W32 (.var 3)) (.lit a)) (.lit b)).eval env =
+      BitVec.ofNat 64 (remOf b (env.vars 3).toNat) :=
+  remSymOf (.var 3) hk ha hb
 
 /-- `x + 8 y` of the buffer's word `j`. -/
 theorem dst_eval {x y : BitVec 64} {j : Nat} (hy : y.toNat = j) (hj : 8 * j < 2 ^ 64) :

@@ -284,6 +284,17 @@ theorem rtAt_leaf {rt : Runtime} {cell : BitVec 64}
       exact entry_not_own hrt hm0 hn)
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
+/-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
+theorem leaf_kept {rt : Runtime} {cell : BitVec 64}
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
+    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
+    (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
+    st1.data.dmem.get? p = st.data.dmem.get? p :=
+  hm.sameOutside_within hA.wf hw p fun hp => hret (frame_lim h hS hA h0 hp).1
+
 /-- The runtime at the entry. -/
 theorem rtAt_entry {rt : Runtime} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) : RtAt rt σ0 m0 σ0 m0 :=
@@ -409,7 +420,7 @@ theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
     st.data.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   refine byte_kept h hS hA hrs hl hd (fun ⟨r, hr, hq⟩ => hreg ⟨r, ?_, hq⟩) hown hret (input_not_out h hp) hmap
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
@@ -443,7 +454,7 @@ theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
       (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg.1
+  exact hreg.1.mono (List.Sublist.refl _) fun _ ht => List.mem_append_left _ ht
 
 /-- **The entry's regions**, the sides' blocks among them, and the tables, which may share bytes (`RegionsRo`). -/
 theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :

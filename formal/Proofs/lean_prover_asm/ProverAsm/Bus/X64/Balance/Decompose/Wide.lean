@@ -129,7 +129,7 @@ theorem pb_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64
     fun l hl i hi hq => hgot l hl i hi (by rw [hq]; exact hin)⟩
   · refine not_inRange_of_apart (b := rspOf m0 - BitVec.ofNat 64 S) (n := S + 8) hoff.2.symm
       (by unfold NoWrap; rw [toNat_sub_ofNat hS0]; omega) hnw hin hs
-  · obtain ⟨hreg, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hi
+  · obtain ⟨hreg, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hi
     exact hreg ⟨x, List.mem_append_right _ (List.mem_cons_of_mem _ (pb_mem hx)), hin⟩
   · have hdis := hps.1.2.2.2.2.2.2
     have hap := (List.pairwise_cons.mp hdis.2).1 x (by

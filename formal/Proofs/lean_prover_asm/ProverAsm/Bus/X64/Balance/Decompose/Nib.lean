@@ -56,7 +56,8 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   rw [hlen] at hmap hnw hstk
   -- The table and a writable region are apart (`RegionsRo.cross'`); two tables may share bytes.
   have hro : RegionsRo σ0 m0 S (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
-      balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (tableRegions balanceRodata) := hreg.1
+      balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (tableRegions balanceRodata) :=
+    hreg.1.mono (List.Sublist.refl _) fun _ ht => List.mem_append_left _ ht
   have hW : ∀ {x}, x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) →
       x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
         balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := fun hx =>
@@ -81,14 +82,15 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by omega)] at hs
     omega
   have hown : ∀ i < 16, ¬σ0.own (nibAt + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (nibAt + BitVec.ofNat 64 i) :=
-    fun i hi => (hsafe _ (List.mem_append_left _ nib_region)).2 i hi
+    fun i hi => (hsafe _ (List.mem_append_left _ (List.mem_append_left _ nib_region))).2 i hi
   refine ⟨hby, hmap, hnw, by rw [show tableAlign ".LCPI332_6" = 16 by decide] at hal; exact hal,
     ?_, Or.comm.mp hR, fun i hi => not_out_of (hown i hi).1 (fun hsc => ?_) (hown i hi).2 (fun ⟨x, hx, hr⟩ => ?_)
       (hoff i hi) (hmap i hi)⟩
   · unfold Apart
     rw [hlf]
     omega
-  · exact hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_right _ nib_region), inRange_off hi⟩
+  · exact hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ nib_region)),
+      inRange_off hi⟩
   · exact not_apart (hPnw x hx) hnw hr (inRange_off hi) (hP x hx)
 
 end
