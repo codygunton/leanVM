@@ -8,8 +8,10 @@ public import ProverAsm.Heavy
 
 `SinkCodeSteps` (`Statement/Commit/X64.lean`) is the sink's part of `drain`'s `CodeSteps`. A trampoline that calls the
 sink needs more of the sink's sets and boundaries than it states: a larger read set, or a boundary that depends on
-the runtime's state in another way, still meets it. `SinkCodeStepsIn` is `SinkCodeSteps` with these facts. It is an
+the runtime's state in another way, still meets it. `SinkCodeStepsIn` is `SinkCodeSteps` with these facts, and with
+`start` asked only of the calls whose stack is off the job's `Fresh` (`SinkCodeStepsOff`). It is an
 obligation of each caller of `transform`, one clause of its entry's facts: no field is a premise of an end theorem.
+It does not give the statement's `SinkStepsRealized`, which nothing in the proof of `transform` reads.
 
 - `rdIn`, `wrIn'`: a call reads only the job's bytes `J`, its stack and return slot, its rows and the runtime's GOT
   slots, and writes only its stack and return slot and the bytes `Wj`: the job's bytes that a call may write, smaller
@@ -23,8 +25,6 @@ obligation of each caller of `transform`, one clause of its entry's facts: no fi
   block live in the job's heap and made of such memory, and changes memory only as `RtLink` says;
 - `stableAt`: `stable` with its premise on the runtime given as the call's precondition at the new memory;
 - `later`: a claim's steps of a block keep its later blocks ready.
-
-`SinkStepsRealizedIn.realized` gives back `SinkStepsRealized`.
 -/
 
 namespace ProverAsm.Contract.Commit.SinkRealized
@@ -94,7 +94,67 @@ structure RtLink (rt : Runtime) (S : Nat) (J : BitVec 64 → Prop) (H : DataMem 
 def BlockReady (j : SinkJob) (k f : Nat) (xs : List K) (d : DataMem) : Prop :=
   ¬ j.Done d f ∧ j.Fits k f xs.length d ∧ j.Pre f xs d
 
-/-- **`SinkCodeSteps` with the frames that a trampoline needs** (see the module doc), the model's new heap blocks
+/-- **`SinkCodeSteps` at the calls whose stack is off the job's `Fresh`**: the statement's `SinkCodeSteps`
+(`Statement/Commit/X64.lean`, which documents the fields), but `start` also takes that no byte of the call's stack or
+return slot is in `j.Fresh`, where the model places the blocks that a call allocates. Without it no sink that allocates
+inside a claim meets `start` (`sinkCodeSteps_stack_conflict`, `Commit/X64/Keep/SinkConflict.lean`). `transform`'s proof
+gives it at each call of the sink (`Call.hoOwn_own`), from its entry's facts (`TransformEntryAt.fresh`). -/
+structure SinkCodeStepsOff (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
+    (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc))
+    (bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop)
+    (Rep : DataMem → DataMem × (Claim → Loc) → Prop) (Bl : Claim → Nat → Loc → Prop)
+    (Rd Wr : Claim → Nat → RtState → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop)
+    (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
+    (At : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop) :
+    Prop where
+  init : ∀ d, Pre d → Rep d (d, l0)
+  reads : ∀ M M' s, Rep M s → Kept M M' → (∀ q, JobByte J H M q → M'.get? q = M.get? q) → Rep M' s
+  final : ∀ M s, Rep M s → ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q → M.get? q = d.get? q
+  split : ∀ c, steps c = (List.range' c.start (c.stop - c.start)).flatMap (bsteps c)
+  bl0 : ∀ c, Bl c c.start (l0 c)
+  flat : ∀ c i, (segs c i).flatten = bsteps c i
+  start : ∀ c i σ m0 s, ClaimOf T n c → c.start ≤ i → i < c.stop →
+    SinkCallAt rt S sink J H σ (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 →
+    RtFresh j σ m0.dmem → (∀ q, scratchRet m0 S q → ¬ j.Fresh q) →
+    Rep m0.dmem s → Bl c i (s.2 c) → j.Inv s.1 → j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
+    ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
+    At c i σ m0 0 ⟨m0, sink.entry⟩ s
+  rep : ∀ c i σ m0 b st s, At c i σ m0 b st s → Rep st.data.dmem s
+  seg : ∀ c i σ m0 b st s, b < (segs c i).length → At c i σ m0 b st s →
+    let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
+    Eventually (SegStepIn exe rt (Rd c i σ m0 b s) (Wr c i σ m0 b s))
+      (fun st₁ ↦ AtStop st₁ ∨
+        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
+        At c i σ m0 (b + 1) st₁ s') st
+  wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
+    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
+  excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
+    At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
+    ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q
+  atomicOnly : ∀ c i σ m0 b st s q, At c i σ m0 b st s → Rd c i σ m0 b s q ∨ Wr c i σ m0 b s q →
+    ¬ InWords (L st.data.dmem) q
+  keep : ∀ c i σ m0 b st s s' q, At c i σ m0 b st s → OtherStep T n steps c s s' →
+    (Rd c i σ m0 b s q → Rd c i σ m0 b s' q) ∧ (Wr c i σ m0 b s q → Wr c i σ m0 b s' q)
+  stable : ∀ c i σ m0 b st s s' M', At c i σ m0 b st s → OtherStep T n steps c s s' → Rep M' s' →
+    Kept st.data.dmem M' →
+    (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
+      M'.get? q = st.data.dmem.get? q) →
+    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ H M', b ∈ σ₁.live) ∧
+        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) ∧
+        RtFresh j σ₁ M' ∧
+        ∀ b ∈ H M', b ∈ H st.data.dmem ∨ ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q)) →
+    At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+  done : ∀ c i σ m0 st s, At c i σ m0 (segs c i).length st s →
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
+    Bl c (i + 1) (s.2 c) ∧ ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ H st.data.dmem, b ∈ σ'.live
+
+/-- **`SinkCodeStepsOff` with the frames that a trampoline needs** (see the module doc), the model's new heap blocks
 in `Place`, the job's bytes that a call may write `Wj`. -/
 structure SinkCodeStepsIn (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
@@ -106,7 +166,7 @@ structure SinkCodeStepsIn (exe : Executable) (rt : Runtime) (S : Nat) (sink : Si
     (Rd Wr : Claim → Nat → RtState → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop)
     (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
     (At : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop) :
-    Prop extends SinkCodeSteps exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre Same Rep Bl Rd Wr segs
+    Prop extends SinkCodeStepsOff exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre Same Rep Bl Rd Wr segs
       At where
   rdIn : ∀ c i σ m0 b s q, Rd c i σ m0 b s q → J q ∨ scratchRet m0 S q ∨
     InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
@@ -147,20 +207,8 @@ def SinkStepsRealizedIn (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink
   ∃ bsteps Rep Bl Rd Wr segs At, SinkCodeStepsIn exe rt S sink j J H T n first k blk L O Place Wj steps bsteps l0 Pre
     Same Rep Bl Rd Wr segs At
 
-/-- The realization with its frames is the statement's `SinkStepsRealized`. -/
-theorem SinkStepsRealizedIn.realized {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
-    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat} {blk : Nat → List K}
-    {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Place Wj : BitVec 64 → Prop} {Loc : Type}
-    {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Pre : DataMem → Prop}
-    {Same : DataMem → DataMem → Prop}
-    (h : SinkStepsRealizedIn exe rt S sink j J H T n first k blk L O Place Wj steps l0 Pre Same) :
-    SinkStepsRealized exe rt S sink j J H T n first k blk L O steps l0 Pre Same :=
-  let ⟨bsteps, Rep, Bl, Rd, Wr, segs, At, h⟩ := h
-  ⟨bsteps, Rep, Bl, Rd, Wr, segs, At, h.toSinkCodeSteps⟩
-
 end
 
 #guard_axioms CallAtM.sets_off
-#guard_axioms SinkStepsRealizedIn.realized
 
 end ProverAsm.Contract.Commit.SinkRealized
