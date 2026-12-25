@@ -51,11 +51,6 @@ structure Callees (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop where
   ownS : ownFrame ≤ S
   own : OwnSpec (A := ProverAsm.Model.Segments.Arg) rt (S - ownFrame)
   walk : SegWalkSpec K rt S
-  /-- `walk::<Segment>` leaves the hole alone. Internal: its producer is the `HoleKept m m'`
-  conjunct SegHandlers12 adds to `SegWalkPost` (pending), whose proof chains the walk's leaves
-  (no store maps memory) and its callees' posts. -/
-  segWalkHole : ∀ σ plan (x : ProverAsm.Model.Execute.WalkState T × ProverAsm.Model.Segments.SegOut)
-    stop pg pgt ga n bl m m', SegWalkPost K rt S σ plan x stop pg pgt ga n bl m m' → HoleKept m m'
   drop : OutDropSpec K rt S
   /-- The g-power table's blocks are read off the shared reads (`SharedLaws.gBlocks_frame`). -/
   gBlocks : ∀ d d' ga g, (∀ p, K.reads p → d'.get? p = d.get? p) →
@@ -99,7 +94,7 @@ theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry)
   | 25, _, hA => exact copyS_step he hp hA
   | 26, _, hA => exact cntS_step hp he hc.calloc hA
   | 27, _, hA => exact callocC_step hp he hA
-  | 28, _, hA => exact atW_step hp he hroom hc.walk hc.segWalkHole hc.gBlocks hA
+  | 28, _, hA => exact atW_step hp he hroom hc.walk hc.gBlocks hA
   | i + 29, h, _ => exact absurd h (by omega)
 
 /-- **The segment worker meets its contract** (`WorkerSpec`), placed anywhere, given its callees'

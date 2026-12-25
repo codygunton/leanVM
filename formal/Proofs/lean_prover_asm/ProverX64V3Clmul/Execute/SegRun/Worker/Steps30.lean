@@ -513,8 +513,6 @@ theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSiz
 end in the frame's objects (`PpW`), or a stop. -/
 theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0)
     (hwalk : SegWalkSpec c.K c.rt c.S)
-    (hwh : ∀ σ plan (x : WalkState T × SegOut) stop pg pgt ga n bl m m',
-      SegWalkPost c.K c.rt c.S σ plan x stop pg pgt ga n bl m m' → HoleKept m m')
     (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
       c.K.gBlocks d' ga g = c.K.gBlocks d ga g)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -630,9 +628,8 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
     (clim := walkLim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inr ⟨31, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)
-  have hhW : HoleKept st1.data st2.data := hwh _ _ _ _ _ _ _ _ _ _ _ hpost
   obtain ⟨σ'', r, y, bl', eb, tn, tb', hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, htab,
-    hres, -⟩ := hpost
+    hres, hhW⟩ := hpost
   obtain ⟨htb', hstT, htn, -⟩ := htab tbw h1T
   -- the table's new blocks were the runtime's, unmapped or the walk's blocks
   have htnF : ∀ q, InRegions tn q → σ'.own q ∨ (st1.data.dmem.get? q).isNone ∨ InRegions bw q := by
