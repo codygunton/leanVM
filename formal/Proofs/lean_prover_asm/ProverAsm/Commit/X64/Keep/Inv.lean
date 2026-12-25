@@ -382,19 +382,38 @@ theorem msg_rwK {sc : Scratches} {m0 : MachineData} {msg : List K} :
 /-- A region of `CommitPre`'s is a writable one or a table. -/
 theorem rsK_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ rsK sc m0 msg) :
     r ∈ rwK sc m0 msg ++ ProverAsm.Statement.tableRegions commitTables := by
-  simp only [rsK, rsK0, rwK, List.mem_append, List.mem_cons] at hr ⊢
-  tauto
+  rcases List.mem_append.mp hr with hr | htl
+  · rcases List.mem_append.mp hr with hr | hit
+    · rcases List.mem_append.mp hr with hr | hrs
+      · rcases List.mem_append.mp hr with hr | hv
+        · rcases List.mem_append.mp hr with hmr | ht
+          · -- the message or a result's field
+            exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ hmr))))
+          · -- a table
+            exact List.mem_append_right _ ht
+        · -- a vtable
+          exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_left _ (List.mem_append_right _ hv))))
+      · -- the round constants or the `call_mut` slot
+        exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrs)))
+    · -- `IN_TASK`'s byte
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hit))
+  · -- a `tls_index`
+    exact List.mem_append_left _ (List.mem_append_right _ htl)
 
 /-- `roW` is among `CommitPre`'s writable regions. -/
 theorem roW_rw {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roW) :
     r ∈ rwK sc m0 msg := by
-  simp only [roW, rwK, List.mem_append, List.mem_cons] at hr ⊢
-  tauto
+  rcases List.mem_append.mp hr with hv | hrs
+  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv)))
+  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrs))
 
 /-- `roW` is part of `roK`. -/
 theorem roW_roK {r : BitVec 64 × Nat} (hr : r ∈ roW) : r ∈ roK := by
-  simp only [roW, roK, List.mem_append] at hr ⊢
-  tauto
+  rcases List.mem_append.mp hr with hv | hrs
+  · exact List.mem_append_left _ (List.mem_append_right _ hv)
+  · exact List.mem_append_right _ hrs
 
 /-- **`CommitPre`'s regions**: the writable ones (`rwK`) and the tables (`RegionsRo`). -/
 theorem commit_ro {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
