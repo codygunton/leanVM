@@ -687,7 +687,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         (by rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega) hstkG
     have hrdi' : reg m' .rdi = buf := (hm'.regs _ _ hdi').trans hrbxx
     refine free_call (n := N) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hbufx)
-      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf ↦ ?_
+      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf _ ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
     -- The run's last two steps write only `out` and the free's stack, and give back `buf`.

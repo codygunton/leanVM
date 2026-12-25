@@ -297,7 +297,7 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
     · rcases List.mem_append.mp hr with hr | hr
       · obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
         exact (hTB r hr t' ht').symm
-      · exact hflAp r hr t (hTm t ht)
+      · exact (hflAp r hr t (hTm t ht)).symm
 
 /-- `RtPre` reads only RSP and memory. -/
 theorem rtPre_congr {rt : Runtime} {m1 : MachineData} (h : RtPre rt S σ m) (hrsp : rspOf m1 = rspOf m)

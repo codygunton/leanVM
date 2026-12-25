@@ -163,7 +163,7 @@ theorem entry_at (he : Entry c) :
       (1 + entryRest.length + j) + BitVec.ofNat 64 i) = _
   rw [entry_label_base (ro := [2, 4] ++ gotRo 4 3) hj']
   simp only [gotLabs, List.getElem_map]
-  exact ProverX64V3Clmul.BitFold.bytes_of_wordAt
+  exact ProverAsm.Runtime.bytes_of_wordAt
     (he.rt.2.2.2.2.1.1 _ (gotS_sub (List.getElem_mem hj))).1 i (by simpa using hi)
 
 end
