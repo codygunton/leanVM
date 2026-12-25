@@ -2,6 +2,8 @@ module
 
 public import Bridge.ProverAsm.StatementX64.Prove
 public import ProverX64V3Clmul.Execute.ExecOnce.EntryImage
+public import ProverX64V3Clmul.Execute.ExecOnce.EntryJumpTables
+public import ProverX64V3Clmul.Execute.ExecOnce.EntryPools
 
 /-!
 # `execute_once`'s statics at the entries, from the loaded image
@@ -118,12 +120,14 @@ theorem roData_ro {r : Region} (hr : r ∈ roData) : InRo r := by
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact jt_ro t (List.mem_range.mp ht)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
       · exact inRo_table hintNames_mem rfl (by decide)
       · obtain ⟨items, h, hn⟩ := hintNamesRel_relro
         exact inRo_relro h hn (by decide) (by decide)
       · exact inRo_table lcpi0_mem rfl (by decide)
       · exact inRo_table lcpi1_mem rfl (by decide)
+      · exact inRo_table (memLinkPool_mem List.mem_cons_self) rfl (by decide)
+      · exact inRo_table (memLinkPool_mem (List.mem_cons_of_mem _ List.mem_cons_self)) rfl (by decide)
   · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
     unfold keccakRoLabels at hq
     rcases List.mem_append.mp hq with hq | hq
@@ -168,13 +172,15 @@ theorem segRunRo_cases {r : Region} (hr : r ∈ segRunRoRegions) :
   unfold segRunRoRegions at hr
   rcases List.mem_append.mp hr with hr | hr
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact .inl (vt_ro segWorkerVt_relro)
     · exact .inl (inRo_relro (N := 32) emptyTable_relro rfl (by decide) (by decide))
     · exact .inl (inRo_table ownLow_mem rfl (by decide))
     · exact .inl (vtCall_ro fixVt_relro)
     · exact .inl (vtCall_ro cntVt_relro)
     · exact .inl fixupsJT_ro
+    · exact .inl (inRo_relJt (segJt_relro 0 (by decide)) (by decide +kernel))
+    · exact .inl (inRo_relJt (segJt_relro 1 (by decide)) (by decide +kernel))
   · rcases List.mem_append.mp hr with hr | hr
     · unfold appendRoRegions at hr
       rcases List.mem_append.mp hr with hr | hr
@@ -270,7 +276,8 @@ private theorem walkConsts_of_image [Kraken.Labels]
     (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) : WalkConsts d := by
   have h0 := hR _ lcpi0_mem
   have h1 := hR _ lcpi1_mem
-  exact ⟨h1.1, align16 h1 lcpi_align.2, h0.1, align16 h0 lcpi_align.1, keccakConsts_of_image hR⟩
+  exact ⟨h1.1, align16 h1 lcpi_align.2, h0.1, align16 h0 lcpi_align.1, keccakConsts_of_image hR,
+    memLinkPools_of_image hR⟩
 
 /-- The hints' callees' lookups. -/
 private theorem lookups_of_image [Kraken.Labels]
@@ -344,8 +351,9 @@ private theorem errBytes_of_image [Kraken.Labels]
 /-- `segments::run`'s own read-only objects. -/
 private theorem segRunRo_of_image [Kraken.Labels]
     (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) (hW : ∀ t ∈ proverRelro, RelroAt d t)
-    (hfin : FinishRoAt d) (happ : AppendRoAt d) : SegRunRoAt d :=
-  ⟨segWorkerVt_of_image hW, emptyRawTable_of_image hW, argsConsts_of_image hR, (hR _ ownLow_mem).1, hfin, happ⟩
+    (hN : RelroNear) (hfin : FinishRoAt d) (happ : AppendRoAt d) : SegRunRoAt d :=
+  ⟨segWorkerVt_of_image hW, emptyRawTable_of_image hW, argsConsts_of_image hR, (hR _ ownLow_mem).1, hfin, happ,
+    segJtAt_of_near hW hN⟩
 
 /-- The static empty group is apart from the seeds' pool. -/
 private theorem groupPool_placed [Kraken.Labels]
@@ -354,6 +362,15 @@ private theorem groupPool_placed [Kraken.Labels]
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16 :=
   groupPool_of_image hR (hplace (inRo_table emptyGroup_mem List.length_replicate (by decide))).noWrap
     (hplace (inRo_table seedsPool_mem List.length_replicate (by decide))).noWrap
+
+/-- The segment workers' constant pools. -/
+private theorem segPools_placed [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) : SegWalk.SegPoolsAt d := by
+  have hc : ∀ t ∈ SegWalk.cachePools, NoWrap (addrOf t.1) 16 := fun t ht ↦ by
+    have h := segPool_mem (List.mem_append_right _ (List.mem_append_left _ ht))
+    exact (hplace (inRo_table h.1 h.2 (by decide))).noWrap
+  exact segPoolsAt_of_image hR (hc _ List.mem_cons_self) (hc _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 /-- `walk::<Mem>`'s jump tables. -/
 private theorem jt_placed [Host] (hW : ∀ t ∈ proverRelro, RelroAt d t) (hN : RelroNear)
@@ -378,9 +395,10 @@ theorem segRunImage_of_image [Host] {m : MachineData} (hI : ImageData m) (hO : E
       constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro⟩
       errBytes := errBytes_of_image hR hW
       runRo := fun t ht ↦ hR _ (runRoData_mem ht).1
-      segRo := segRunRo_of_image hR hW (finishRo_of_image hW hO.near hplace)
+      segRo := segRunRo_of_image hR hW hO.near (finishRo_of_image hW hO.near hplace)
         (appendRo_of_image hW hplace htls hO.tlsWord)
-      groupPool := groupPool_placed hR hplace }
+      groupPool := groupPool_placed hR hplace
+      segPools := segPools_placed hR hplace }
 
 end Contents
 
