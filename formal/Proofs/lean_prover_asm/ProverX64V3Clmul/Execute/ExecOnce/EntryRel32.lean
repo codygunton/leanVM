@@ -284,7 +284,7 @@ def pathComponentEqRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem pathComponentEqRow_ok : ∀ q ∈ pathComponentEqRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.PathComponentEq.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 36) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 37) (by decide))
     (by decide +kernel)
 
 /-! ## Every relative word -/
@@ -380,7 +380,7 @@ private theorem relroRest_rodata {t : Label × List RelroItem}
   obtain ⟨r, hr, e⟩ := List.mem_map.1 (relroRest_targets t ht l (mem_relTargets hl))
   refine ⟨r, ?_, e⟩
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
-  exact ⟨proverRelroTargets, List.mem_of_getElem? (i := 33) rfl, hr⟩
+  exact ⟨proverRelroTargets, List.mem_of_getElem? (i := 37) rfl, hr⟩
 
 /-- **What each relative word of the image names**: a label of the ingested code or a read-only table. -/
 theorem rel32_defined {t : Label × List RelroItem} (ht : t ∈ proverRelro) {l : Label}

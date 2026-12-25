@@ -29,6 +29,8 @@ theorem ro_productsIntoRodata : ∀ t ∈ Bus.productsIntoRodata, RoIn t := by d
 
 theorem ro_productsRodata : ∀ t ∈ Bus.productsRodata, RoIn t := by decide +kernel
 
+theorem ro_scaledTables : ∀ t ∈ Bus.scaledTables, RoIn t := by decide +kernel
+
 theorem ro_squareRodata : ∀ t ∈ Bus.squareRodata, RoIn t := by decide +kernel
 
 theorem ro_stateDerivedRodata : ∀ t ∈ Bus.stateDerivedRodata, RoIn t := by decide +kernel

@@ -3,7 +3,7 @@ module
 public import ProverAsm.Witness.EntryImg.Secs
 
 /-!
-# The joint witness: the Keccak tables (`Keccak.*`)
+# The joint witness: the Keccak tables (`Keccak.*`, `KeccakGkr.*`)
 
 One `decide +kernel` per named list (`RoIn`), so that each kernel check stays small.
 -/
@@ -21,6 +21,8 @@ theorem ro_hashManyTables : ∀ t ∈ Keccak.hashManyTables, RoIn t := by decide
 theorem ro_keccakFTables : ∀ t ∈ Keccak.keccakFTables, RoIn t := by decide +kernel
 
 theorem ro_linearTables : ∀ t ∈ Keccak.linearTables, RoIn t := by decide +kernel
+
+theorem ro_proveLayerTables : ∀ t ∈ KeccakGkr.proveLayerTables, RoIn t := by decide +kernel
 
 end ProverAsm.Witness.EntryImg
 

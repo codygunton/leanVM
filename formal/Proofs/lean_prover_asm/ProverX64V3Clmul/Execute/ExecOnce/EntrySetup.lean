@@ -40,23 +40,25 @@ theorem setupRodata_sub {t : Label × List UInt8} (h : t ∈ setupRodata) : t �
       ProverAsm.Statement.Whir.X64.foldRowsTables, ProverAsm.Statement.Keccak.hashManyTables,
       ProverAsm.Statement.Keccak.keccakFTables, ProverAsm.Statement.Build.X64.keccakPaddingTables,
       ProverAsm.Statement.Build.X64.keccakWindowsTables, ProverAsm.Statement.Bus.layoutConsts,
-      ProverAsm.Statement.Keccak.linearTables, ProverAsm.Statement.Commit.X64.oodTables,
-      ProverAsm.Statement.Whir.X64.openTables, ProverAsm.Statement.Bus.productsIntoRodata,
-      ProverAsm.Statement.Bus.productsRodata, ProverAsm.Statement.Whir.X64.recTables,
+      ProverAsm.Statement.Build.X64.layoutOfTables, ProverAsm.Statement.Keccak.linearTables,
+      ProverAsm.Statement.Commit.X64.oodTables, ProverAsm.Statement.Whir.X64.openTables,
+      ProverAsm.Statement.Bus.productsIntoRodata, ProverAsm.Statement.Bus.productsRodata,
+      ProverAsm.Statement.KeccakGkr.proveLayerTables, ProverAsm.Statement.Whir.X64.recTables,
       ProverAsm.Statement.Commit.X64.runLayersTables, ProverAsm.Statement.Build.X64.runRodata,
-      ProverAsm.Statement.Bus.squareRodata, ProverAsm.Statement.Commit.X64.standardTables,
-      ProverAsm.Statement.Bus.stateDerivedRodata, ProverAsm.Statement.Build.X64.tableFillTables,
-      ProverAsm.Statement.Bus.tableRodata, ProverAsm.Statement.Bus.tablesRodata,
-      ProverAsm.Statement.Commit.X64.transformTables, ProverAsm.Statement.Commit.X64.twiddleTables,
-      ProverAsm.Statement.Build.X64.unwrittenCellTables, proverConstants, proverRelroTargets][i]? = some L) →
+      ProverAsm.Statement.Bus.scaledTables, ProverAsm.Statement.Bus.squareRodata,
+      ProverAsm.Statement.Commit.X64.standardTables, ProverAsm.Statement.Bus.stateDerivedRodata,
+      ProverAsm.Statement.Build.X64.tableFillTables, ProverAsm.Statement.Bus.tableRodata,
+      ProverAsm.Statement.Bus.tablesRodata, ProverAsm.Statement.Commit.X64.transformTables,
+      ProverAsm.Statement.Commit.X64.twiddleTables, ProverAsm.Statement.Build.X64.unwrittenCellTables,
+      ProverAsm.Statement.Build.X64.weightsOfTables, proverConstants, proverRelroTargets][i]? = some L) →
       t ∈ proverRodata := fun ht ⟨_, hL⟩ ↦ by
     rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
     exact ⟨_, List.mem_of_getElem? hL, ht⟩
   rcases List.mem_append.mp h with h | h
   · rcases List.mem_append.mp h with h | h
-    · exact key h ⟨20, rfl⟩
+    · exact key h ⟨22, rfl⟩
     · exact key h ⟨2, rfl⟩
-  · exact key h ⟨32, rfl⟩
+  · exact key h ⟨36, rfl⟩
 
 /-- The bytes the image's lists give the table `l`. -/
 def bytesOf (l : Label) : Option (List UInt8) := (setupRodata.find? (·.1 == l)).map (·.2)

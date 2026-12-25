@@ -26,13 +26,13 @@ open ProverX64V3Clmul.Execute.WalkMem
 /-- An entry of `proverConstants` is a table of `proverRodata`. -/
 theorem mem_constants {t : Label × List UInt8} (h : t ∈ proverConstants) : t ∈ proverRodata := by
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
-  exact ⟨proverConstants, List.mem_of_getElem? (i := 32) rfl, h⟩
+  exact ⟨proverConstants, List.mem_of_getElem? (i := 36) rfl, h⟩
 
 /-- A table `standard` reads is a table of `proverRodata`. -/
 theorem mem_standard {t : Label × List UInt8}
     (h : t ∈ ProverAsm.Statement.Commit.X64.standardTables) : t ∈ proverRodata := by
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
-  exact ⟨ProverAsm.Statement.Commit.X64.standardTables, List.mem_of_getElem? (i := 24) rfl, h⟩
+  exact ⟨ProverAsm.Statement.Commit.X64.standardTables, List.mem_of_getElem? (i := 27) rfl, h⟩
 
 /-- **The key `DBG_PROF`** is a table of the image. -/
 theorem dbgProfKey_mem : (dbgProfKeyLabel, dbgProfKey) ∈ proverRodata :=
@@ -133,7 +133,7 @@ theorem segPool_mem {t : Label × List UInt8}
 /-- `Cell::UNWRITTEN`, 32 zero bytes. -/
 theorem unwritten_mem : (SegWalk.unwrittenLabel, List.replicate 32 (0 : UInt8)) ∈ proverRodata := by
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
-  refine ⟨ProverAsm.Statement.Build.X64.unwrittenCellTables, List.mem_of_getElem? (i := 31) rfl, ?_⟩
+  refine ⟨ProverAsm.Statement.Build.X64.unwrittenCellTables, List.mem_of_getElem? (i := 34) rfl, ?_⟩
   unfold ProverAsm.Statement.Build.X64.unwrittenCellTables
   exact List.mem_cons_self
 

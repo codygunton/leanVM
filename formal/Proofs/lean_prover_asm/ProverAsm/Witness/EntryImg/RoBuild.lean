@@ -23,6 +23,8 @@ theorem ro_keccakPaddingTables : ∀ t ∈ Build.X64.keccakPaddingTables, RoIn t
 
 theorem ro_keccakWindowsTables : ∀ t ∈ Build.X64.keccakWindowsTables, RoIn t := by decide +kernel
 
+theorem ro_layoutOfTables : ∀ t ∈ Build.X64.layoutOfTables, RoIn t := by decide +kernel
+
 theorem ro_runRodata : ∀ t ∈ Build.X64.runRodata, RoIn t := by decide +kernel
 
 theorem ro_tableFillTables : ∀ t ∈ Build.X64.tableFillTables, RoIn t := by
@@ -31,6 +33,8 @@ theorem ro_tableFillTables : ∀ t ∈ Build.X64.tableFillTables, RoIn t := by
   exact ⟨⟨⟨⟨by decide +kernel, by decide +kernel⟩, by decide +kernel⟩, ro_frobeniusTables⟩, ro_keccakWindowsTables⟩
 
 theorem ro_unwrittenCellTables : ∀ t ∈ Build.X64.unwrittenCellTables, RoIn t := by decide +kernel
+
+theorem ro_weightsOfTables : ∀ t ∈ Build.X64.weightsOfTables, RoIn t := by decide +kernel
 
 end ProverAsm.Witness.EntryImg
 

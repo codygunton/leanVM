@@ -39,12 +39,14 @@ private theorem mem_rodata {i : Nat} {L : List (Label × List UInt8)} {t : Label
       ProverAsm.Statement.Keccak.firstNonceTables, ProverAsm.Statement.Bus.flushesArithRodata,
       ProverAsm.Statement.Bus.flushesRodata, ProverAsm.Statement.Whir.X64.foldRowsTables,
       ProverAsm.Statement.Keccak.hashManyTables, ProverAsm.Statement.Keccak.keccakFTables, keccakPaddingTables,
-      keccakWindowsTables, ProverAsm.Statement.Bus.layoutConsts, ProverAsm.Statement.Keccak.linearTables, oodTables,
-      ProverAsm.Statement.Whir.X64.openTables, ProverAsm.Statement.Bus.productsIntoRodata,
-      ProverAsm.Statement.Bus.productsRodata, ProverAsm.Statement.Whir.X64.recTables, runLayersTables, runRodata,
-      ProverAsm.Statement.Bus.squareRodata, standardTables, ProverAsm.Statement.Bus.stateDerivedRodata,
-      tableFillTables, ProverAsm.Statement.Bus.tableRodata, ProverAsm.Statement.Bus.tablesRodata, transformTables,
-      twiddleTables, unwrittenCellTables, proverConstants, proverRelroTargets][i]? = some L)
+      keccakWindowsTables, ProverAsm.Statement.Bus.layoutConsts, layoutOfTables,
+      ProverAsm.Statement.Keccak.linearTables, oodTables, ProverAsm.Statement.Whir.X64.openTables,
+      ProverAsm.Statement.Bus.productsIntoRodata, ProverAsm.Statement.Bus.productsRodata,
+      ProverAsm.Statement.KeccakGkr.proveLayerTables, ProverAsm.Statement.Whir.X64.recTables, runLayersTables,
+      runRodata, ProverAsm.Statement.Bus.scaledTables, ProverAsm.Statement.Bus.squareRodata, standardTables,
+      ProverAsm.Statement.Bus.stateDerivedRodata, tableFillTables, ProverAsm.Statement.Bus.tableRodata,
+      ProverAsm.Statement.Bus.tablesRodata, transformTables, twiddleTables, unwrittenCellTables, weightsOfTables,
+      proverConstants, proverRelroTargets][i]? = some L)
     (ht : t ∈ L) : t ∈ proverRodata := by
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
   exact ⟨L, List.mem_of_getElem? hL, ht⟩
@@ -75,16 +77,16 @@ private theorem tables_mem [Kraken.Labels] {t : Label × List UInt8} (ht : t ∈
   rcases hts with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact mem_rodata (i := 2) rfl h
   · exact mem_rodata (i := 1) rfl h
-  · exact mem_rodata (i := 22) rfl h
-  · exact mem_rodata (i := 15) rfl h
-  · exact mem_rodata (i := 26) rfl h
+  · exact mem_rodata (i := 24) rfl h
+  · exact mem_rodata (i := 16) rfl h
+  · exact mem_rodata (i := 29) rfl h
   · exact mem_rodata (i := 12) rfl h
   · exact mem_rodata (i := 11) rfl h
   · exact mem_rodata (i := 5) rfl h
-  · exact mem_rodata (i := 16) rfl h
-  · exact mem_rodata (i := 0) rfl h
-  · exact mem_rodata (i := 27) rfl h
   · exact mem_rodata (i := 17) rfl h
+  · exact mem_rodata (i := 0) rfl h
+  · exact mem_rodata (i := 30) rfl h
+  · exact mem_rodata (i := 18) rfl h
   · exact mem_rodata (i := 3) rfl h
 
 /-- The vtables of `proveRo`, each with its size: the jobs' and closures', the `dyn Table` ones, `TABLES`'
