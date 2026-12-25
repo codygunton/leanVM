@@ -183,8 +183,9 @@ theorem mSegs_replicate (first0 : Nat) (i b : Nat) :
     ∃ n, (mSegs (cstep cx p base uptr N cut Arena fa) first0 c i).getD b [] =
       List.replicate n (cstep cx p base uptr N cut Arena fa c (first0 + i)) := by
   simp only [mSegs, blockSegs]
-  rcases b with _ | b
-  · exact ⟨4, rfl⟩
+  rcases b with _ | _ | b
+  · exact ⟨1, rfl⟩
+  · exact ⟨3, rfl⟩
   · simp only [List.getD_cons_succ]
     by_cases hb : b < 63
     · refine ⟨2, ?_⟩

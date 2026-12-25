@@ -200,14 +200,14 @@ theorem hdr_otherStep {a : BitVec 64} (hL : Layout p base uptr N cut Arena Free)
 
 end
 
-end
-
 /-- **`memcpy`'s GOT slot is the same in two memories where the runtime is in some state** (`RtAt`'s
 `GotSlots`: the slot holds `memcpy`'s address). `DoneRun.stable`'s `hgot`. -/
 theorem got_of_rtAt [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {M M' : DataMem} (h : RtAt rt σ M)
     (h' : RtAt rt σ' M') {q : BitVec 64} (hq : InRange (gotAddr "memcpy") 8 q) : M'.get? q = M.get? q := by
   have hm : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]
   rw [eq_add_of_inRange hq, (h'.2.2.1 _ hm).1.get? hq, (h.2.2.1 _ hm).1.get? hq]
+
+end
 
 #guard_axioms units_of_node
 #guard_axioms sinkRep_own
