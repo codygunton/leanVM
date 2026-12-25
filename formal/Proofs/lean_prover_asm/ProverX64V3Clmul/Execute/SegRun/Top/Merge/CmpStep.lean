@@ -164,7 +164,7 @@ theorem BlkP.keep (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
     BlkP c s t yp p n j es' bl own tb lines g m' := by
   obtain ⟨h50, -, σ', ab, bb, hbb, hH, hAE, hlo, hoff, h176⟩ := h
   have hso0 := hH.sofar
-  refine ⟨h50, hdf, σ', ab, bb, hbb, hH.keepFr hL hk hso hW hfr,
+  refine ⟨h50, hdf, σ', ab, bb, hbb, hH.keepFr hL hk hso hW fun u hu h1 h2 _ _ ↦ hfr u hu h1 h2,
     hAE.agree (fun i hi ↦ ?_) (fun x ⟨r, hr, hin⟩ ↦ ?_), hlo, hoff,
     WordAt.of_agree h176 fun i hi ↦ ?_⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]

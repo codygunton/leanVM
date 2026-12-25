@@ -10,8 +10,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopB
 are on the call's own stack:
 
 - `saved_of_frameC`, `slots_of_frameC`, `setup_of_frameC`, `bounds_of_frameC`: the frame's words
-  off `684` (four bytes) and `936`, `944` (the seeds' check writes `936`) move (as `saved_of_frame`
-  … off the head's words);
+  off `684` (four bytes), `936`, `944` (the seeds' check writes `936`), `36` (four bytes) and `160`
+  (`held`'s ends) move (as `saved_of_frame` … off the head's words);
 - `HeadB.keepFr`: `HeadB` across writes on the call's stack that keep the frame but those words;
   `HeadB.out_live`: output `j`'s bytes are in a live block;
 - `add32_toNat`, `mul32_toNat`, `bytes4_toNat`, `fp32_eval`, `nf32_eval`, `cond_ne32`,
@@ -38,15 +38,17 @@ open ProverX64V3Clmul.Execute.SegRun (slot outBytes RunAt)
 
 public section
 
-/-! ## The frame's words off `684`, `936` and `944` -/
+/-! ## The frame's words off `684`, `936`, `944`, `36` and `160` -/
 
 section
 variable [Host] {c : Ctx}
 
-/-- **The frame's saved words move** (`fw`: a word off `684`, `936` and `944` moves). -/
+/-- **The frame's saved words move** (`fw`: a word off `684`, `936`, `944`,
+`36` and `160` moves). -/
 theorem saved_of_frameC {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     (h : Saved c d) : Saved c d' := by
   obtain ⟨hsv, hret⟩ := h
@@ -56,7 +58,8 @@ theorem saved_of_frameC {d d' : DataMem}
 /-- **The loop head's frame slots move** (`fw`). -/
 theorem slots_of_frameC {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {it : BitVec 64} (h : HeadSlots c it d) : HeadSlots c it d' :=
   ⟨fw h.ma (by decide) (by decide), fw h.ra (by decide) (by decide),
@@ -72,7 +75,8 @@ theorem slots_of_frameC {d d' : DataMem}
 /-- **The merge's setup words move** (the prediction's copies, `nn` and its masks; `fw`). -/
 theorem setup_of_frameC {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {p : Prediction Arg}
     (h : let nn := min p.at2.cursors.length p.dcur.length
@@ -96,7 +100,8 @@ theorem setup_of_frameC {d d' : DataMem}
 /-- **The bounds' words move** (`fw`), memory agreeing on the bounds' block (`hag`). -/
 theorem bounds_of_frameC {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {n : Nat} {own : List Region}
     (hag : ∀ bp : BitVec 64, (bp, 8 * (segmentCount n c.threads + 1)) ∈ own →
@@ -131,28 +136,31 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {tb : Option GPowHdr}
 
 /-- **`HeadB` across writes on the call's stack** (`W`, the entry's scratch stack: `wCmp`'s
-leaves, `bcmp`), the runtime unchanged, the frame's bytes kept but the words at `684`, `936` and
-`944` (`hfr`): `Sofar` by `Sofar.write`; the function's blocks, the objects, the environments' and the
+leaves, `bcmp`), the runtime unchanged, the frame's bytes kept but the words at `684`, `936`,
+`944`, `36` and `160` (`hfr`): `Sofar` by `Sofar.write`; the function's blocks, the objects, the environments' and the
 kit's bytes are safe, so off the call's stack. -/
 theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d0) (hk : Kept d0 d) {W : BitVec 64 → Prop}
     (hso : SameOutside d0 d W) (hW : ∀ q, W q → scratch c.m0 (c.S + segRunFrame) q)
     (hfr : ∀ t, t < 2448 → (t < 684 ∨ 688 ≤ t) → (t < 936 ∨ 952 ≤ t) →
+      (t < 36 ∨ 40 ≤ t) → (t < 160 ∨ 168 ≤ t) →
       d.get? (c.R + BitVec.ofNat 64 t) = d0.get? (c.R + BitVec.ofNat 64 t)) :
     HeadB c s t yp p n j es' bl own xb σ tb d := by
   have hso0 := hH.sofar
   have ag : ∀ x, ¬ scratchRet c.m0 (c.S + segRunFrame) x → d.get? x = d0.get? x :=
     fun x hx ↦ hso x fun hw ↦ hx (scratchRet_of_scratch (hW x hw))
   have fw : ∀ {o k v : Nat}, WordAt d0 (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       WordAt d (c.R + BitVec.ofNat 64 o) k v := fun hw hon hav ↦
     WordAt.of_agree hw fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact hfr _ (by omega) (by omega) (by omega)
-  have fa : ∀ {o k : Nat}, o + k ≤ 2448 → (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) →
+      exact hfr _ (by omega) (by omega) (by omega) (by omega) (by omega)
+  have fa : ∀ {o k : Nat}, o + k ≤ 2448 → (o + k ≤ 684 ∨ 688 ≤ o) ∧ (o + k ≤ 936 ∨ 952 ≤ o) ∧
+        (o + k ≤ 36 ∨ 40 ≤ o) ∧ (o + k ≤ 160 ∨ 168 ≤ o) →
       SegWalk.AgreeAt d0 d (c.R + BitVec.ofNat 64 o) k := fun hon hav i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hfr _ (by omega) (by omega) (by omega)
+    exact hfr _ (by omega) (by omega) (by omega) (by omega) (by omega)
   -- the function's blocks, the objects, the environments' and the kit's bytes: safe
   have agLive : ∀ r ∈ bl ++ own, ∀ x, InRange r.1 r.2 x → d.get? x = d0.get? x := fun r hr x hx ↦
     ag x (hso0.live_safe (hso0.live_of_lv (List.mem_append_right _ hr)) hx).2

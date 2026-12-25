@@ -272,6 +272,27 @@ theorem SeedsP.move {g g' : Nat → BitVec 64} {m m' : MachineData}
   · rw [hd]
     exact h5
 
+/-- **`SeedsP` across writes on the call's stack** (`W`) off the frame but its words `936`, `944`, `36`
+and `160` (`hfr`), the runtime unchanged (`HeadB.keepFr`). -/
+theorem SeedsP.keep (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
+    (h : SeedsP c s t yp p n j es' bl own tb lines g m) (hdf : m'.df = m.df)
+    (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop} (hso : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ q, W q → scratch c.m0 (c.S + ExecOnce.segRunFrame) q)
+    (hfr : ∀ u, u < 2448 → (u < 936 ∨ 952 ≤ u) → (u < 36 ∨ 40 ≤ u) → (u < 160 ∨ 168 ≤ u) →
+      m'.dmem.get? (c.R + BitVec.ofNat 64 u) = m.dmem.get? (c.R + BitVec.ofNat 64 u)) :
+    SeedsP c s t yp p n j es' bl own tb lines g m' := by
+  obtain ⟨h50, hdf0, hok, h176, σ', ab, hH, hAE, hlo, hoff⟩ := h
+  have hso0 := hH.sofar
+  refine ⟨h50, hdf.trans hdf0, hok, WordAt.of_agree h176 fun i hi ↦ ?_, σ', ab,
+    hH.keepFr hL hk hso hW fun u hu _ h2 h3 h4 ↦ hfr u hu h2 h3 h4,
+    hAE.agree (fun i hi ↦ ?_) fun x ⟨r, hr, hin⟩ ↦ ?_, hlo, hoff⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfr _ (by omega) (by omega) (by omega) (by omega)
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfr _ (by omega) (by omega) (by omega) (by omega)
+  · exact hso x fun hw' ↦ (hso0.live_safe (hso0.live_of_lv (List.mem_append_left _ hr)) hin).2
+      (scratchRet_of_scratch (hW x hw'))
+
 /-- **`SeedsP` at a leaf** of a template `A` (the frame its region `0`) whose writes `lim` are the
 frame's words `936` and `944` (as `BlkP.leaf`). -/
 theorem SeedsP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -283,28 +304,46 @@ theorem SeedsP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → Mach
     (hw : writesWithin S lim = true) (hlim : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 2448)
     (hav1 : avoid A.toCut 0 8 944 lim = true) (hav2 : avoid A.toCut 0 960 2456 lim = true) :
     SeedsP c s t yp p n j es' bl own tb lines g st'.data := by
+  obtain ⟨-, -, -, -, _, _, hH, -⟩ := id h
   have hsoL := hm.sameOutside_within hA.wf hw
-  have hk := hm.kept_ro hA.wf
-  obtain ⟨h50, hdf, hok, h176, σ', ab, hH, hAE, hlo, hoff⟩ := h
-  have hso0 := hH.sofar
-  have hW : ∀ q, InLim (A.envAt c.k g st.data) lim q → scratch c.m0 (c.S + ExecOnce.segRunFrame) q :=
-    fun q hq ↦ frameLim_scratch hso0 (show (A.envAt c.k g st.data).regions[0]? = _ from h0) hlim hq
-  have hfr : ∀ u, u < 2448 → (u < 936 ∨ 952 ≤ u) →
+  refine h.keep hL hm.df (hm.kept_ro hA.wf) hsoL (fun q hq ↦ frameLim_scratch hH.sofar
+    (show (A.envAt c.k g st.data).regions[0]? = _ from h0) hlim hq) fun u hu h2 _ _ ↦ hsoL _ ?_
+  rw [← frame_add c u]
+  by_cases a2 : u < 936
+  · exact not_inLim hA.wf h0 (by decide) hav1 (by omega) (by omega)
+  · exact not_inLim hA.wf h0 (by decide) hav2 (by omega) (by omega)
+
+/-- **`SeedsP` at a leaf that writes `held`'s ends** (the frame's words `160` and `36`, four bytes
+each) and nothing else; the frame's word `936` stays. -/
+theorem SeedsP.leafHeld (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st)
+    (h : SeedsP c s t yp p n j es' bl own tb lines g st.data)
+    (h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456)) {S : SState}
+    (hm : Match (A.envAt c.k g st.data) S st'.data)
+    (hw : writesWithin S [(0, 44, 48), (0, 168, 172)] = true)
+    (hav1 : avoid A.toCut 0 8 44 [(0, 44, 48), (0, 168, 172)] = true)
+    (hav2 : avoid A.toCut 0 48 168 [(0, 44, 48), (0, 168, 172)] = true)
+    (hav3 : avoid A.toCut 0 176 2456 [(0, 44, 48), (0, 168, 172)] = true) :
+    SeedsP c s t yp p n j es' bl own tb lines g st'.data ∧
+      ∀ i < 8, st'.data.dmem.get? (c.R + 936#64 + BitVec.ofNat 64 i) =
+        st.data.dmem.get? (c.R + 936#64 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, _, _, hH, -⟩ := id h
+  have hsoL := hm.sameOutside_within hA.wf hw
+  have hfr : ∀ u, u < 2448 → (u < 36 ∨ 40 ≤ u) → (u < 160 ∨ 168 ≤ u) →
       st'.data.dmem.get? (c.R + BitVec.ofNat 64 u) = st.data.dmem.get? (c.R + BitVec.ofNat 64 u) :=
-    fun u hu h2 ↦ hsoL _ (by
+    fun u hu h3 h4 ↦ hsoL _ (by
       rw [← frame_add c u]
-      by_cases a2 : u < 936
+      by_cases a1 : u < 36
       · exact not_inLim hA.wf h0 (by decide) hav1 (by omega) (by omega)
-      · exact not_inLim hA.wf h0 (by decide) hav2 (by omega) (by omega))
-  refine ⟨h50, hm.df.trans hdf, hok, WordAt.of_agree h176 fun i hi ↦ ?_, σ', ab,
-    hH.keepFr hL hk hsoL hW fun u hu _ h2 ↦ hfr u hu h2,
-    hAE.agree (fun i hi ↦ ?_) fun x ⟨r, hr, hin⟩ ↦ ?_, hlo, hoff⟩
-  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hfr _ (by omega) (by omega)
-  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hfr _ (by omega) (by omega)
-  · exact hsoL x fun hw' ↦ (hso0.live_safe (hso0.live_of_lv (List.mem_append_left _ hr)) hin).2
-      (scratchRet_of_scratch (hW x hw'))
+      by_cases a2 : u < 160
+      · exact not_inLim hA.wf h0 (by decide) hav2 (by omega) (by omega)
+      · exact not_inLim hA.wf h0 (by decide) hav3 (by omega) (by omega))
+  refine ⟨h.keep hL hm.df (hm.kept_ro hA.wf) hsoL (fun q hq ↦ frameLim_scratch hH.sofar
+    (show (A.envAt c.k g st.data).regions[0]? = _ from h0) (by decide) hq)
+    fun u hu _ h3 h4 ↦ hfr u hu h3 h4, fun i hi ↦ ?_⟩
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hfr _ (by omega) (by omega) (by omega)
 
 end
 
