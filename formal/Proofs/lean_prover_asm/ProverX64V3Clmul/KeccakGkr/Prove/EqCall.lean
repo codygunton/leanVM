@@ -310,11 +310,11 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hpre : Mle.EqTab.EqTabPre c.rt c.S c.Sc σc c.X lines D c.output.instance st1.data := by
     have hrt := hrun1.rtPre he hr1
     refine ⟨hrt, hV1.pk.df, ?_, ?_, he.hSc, by rw [hil]; exact h59, hrdx, ?_, ?_, ?_, ?_,
-      constAt_run he hrun1 he.one, rdArea he hrun1 hr1 he.one.2.1
-        (constAt_rd he.one), constAt_run he hrun1 he.s32.1, he.s32.2,
-      rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1),
+      constAt_run he hrun1 he.one, (rdArea he hrun1 hr1 he.one.2.1
+        (constAt_rd he.one)).ro, constAt_run he hrun1 he.s32.1, he.s32.2,
+      (rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1)).ro,
       constAt_run he hrun1 he.s16.1, he.s16.2,
-      rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1), hrun1.disp,
+      (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1)).ro, hrun1.disp,
       fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 hq)), fun q hq ↦ hq⟩
     · have := he.rsp16
       rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),

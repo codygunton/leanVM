@@ -1456,7 +1456,7 @@ runtime's, and apart, but two tables may share bytes (`RegionsRo`: the linker me
 bytes are still at its label, `TablesAt`).
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
 `FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack. No byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the Merkle sink
-keeps its model's flags there, user decision 11).
+keeps its model's flags there).
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's

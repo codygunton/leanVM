@@ -12,25 +12,28 @@ public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Witness.Commit
+public import Elf.X64.ProverRodataFixture
 
 /-!
 # The commitment's preconditions hold on a pooled image
 
 `Witness/Commit.lean`'s witnesses again, on a memory where read-only tables share bytes as the linker places
 them (`RegionsRo`, `Statement/Commit/X64.lean`): the statement's guard that the tables' overlap is allowed, not
-only stated. The labels (`commitLabelTab`) fold the pilot ELF's groups (lane A's ElfAlias,
-`docs/ai/prover-fv/drafts/elf-rodata-alias/groups.md`; the shared fixture lane A's ElfOverlap will hold replaces
-this copy of the groups):
+only stated. The labels (`commitLabelTab`) fold the tables as the pilot ELF's groups do (`pilotAliasGroups` of the
+shared fixture `Elf/X64/ProverRodataFixture.lean`; `pooled_groups` checks that each group's members the witnesses
+place keep their offsets and sizes), and place one containment and one partial overlap of its
+`tableOverlapExamples`:
 
-- equal objects: `.LCPI635_0 = .LCPI636_0 = .LCPI637_0` (`0x80260`), `.LCPI615_12 = .LCPI638_0` (`0x80000`),
+- equal objects: `.LCPI635_0 = .LCPI636_0 = .LCPI637_0 = .LCPI758_0 = .LCPI759_0` (`0x80260`),
+  `.LCPI615_12 = .LCPI638_0` (`0x80000`),
   `.LCPI615_14 = .LCPI638_1`, `.LCPI615_16 = .LCPI638_2`, `.LCPI615_17 = .LCPI638_3`, `.LCPI615_18 = .LCPI638_4`,
   `.LCPI615_19 = .LCPI638_5`, `.LCPI615_15 = .LCPI747_0` (`0x80230`);
 - containment: `.LCPI615_14` (the word `4`) at `.LCPI615_0 + 16`, `.LCPI615_16` (the word `8`) at `.LCPI615_0 + 24`
   (`.LCPI615_0` holds the words `1, 2, 4, 8`);
-- a partial overlap: `.Lanon.8452a034753561ef8dfe2924a1481160.106` (eight zero bytes) at `0x7FFFC`, its last four
-  bytes the first four of `.LCPI638_0` (the word `0`);
-- `ood_sample`'s folds: `.LCPI751_0 = .LCPI756_0 = .LCPI758_1 = .LCPI761_0` (16 bytes, `0x802D0`),
-  `.LCPI758_0 = .LCPI759_0` (32 bytes, `0x80300`).
+- a partial overlap: `.Lanon.8452a034753561ef8dfe2924a1481160.106` (eight zero bytes) at `0x7FFF9`, its last
+  byte the first of `.LCPI638_0` (the word `0`; the fixture's offset `-7`, one byte);
+- `ood_sample`'s folds: `.LCPI751_0 = .LCPI756_0 = .LCPI758_1 = .LCPI761_0` (16 bytes, `0x802D0`), and
+  `.LCPI758_0 = .LCPI759_0` in the group of `.LCPI635_0` above.
 
 The definitions that read no label (the memory of apart regions, the runtime, the sponge, the frames, the stacks)
 are `Witness/Commit.lean`'s; the labels, the memory and the witnesses are this file's. Each byte is written once
@@ -86,9 +89,9 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI615_12", 0x80000), (".LCPI615_13", 0x80200), (".LCPI615_14", 0x80070), (".LCPI615_16", 0x80078),
     (".LCPI615_17", 0x80030), (".LCPI615_18", 0x80038), (".LCPI615_19", 0x80040), (".LCPI615_15", 0x80230),
     (".LCPI747_0", 0x80230), (".LCPI635_0", 0x80260), (".LCPI636_0", 0x80260), (".LCPI637_0", 0x80260),
-    (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x7FFFC),
-    (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802D0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x802D0),
-    (".LCPI759_0", 0x80300), (".LCPI761_0", 0x802D0), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
+    (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x7FFF9),
+    (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802D0), (".LCPI758_0", 0x80260), (".LCPI758_1", 0x802D0),
+    (".LCPI759_0", 0x80260), (".LCPI761_0", 0x802D0), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
     (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000),
     (zeroStateTable.1, 0x80400), (".LCPI203_0", 0x80500), (".LCPI203_1", 0x80520), (".LCPI203_2", 0x80540),
     (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550)]
@@ -108,23 +111,23 @@ local instance (priority := high) labels : Kraken.Labels where
 
 /-- Each table's bytes in the memory (`ents`): the region that holds them and their offset in it. A table that
 shares bytes with another is held from the other's region: `.LCPI638_0` and `.LCPI615_12` from `.Lanon…106`'s
-(region `58`, at `4`), `.LCPI615_14`, `.LCPI638_1`, `.LCPI615_16`, `.LCPI638_2` from `.LCPI615_0`'s (region `65`,
+(region `58`, at `7`), `.LCPI615_14`, `.LCPI638_1`, `.LCPI615_16`, `.LCPI638_2` from `.LCPI615_0`'s (region `65`,
 at `16` and `24`), `.LCPI615_17` to `.LCPI615_19` from `.LCPI638_3` to `.LCPI638_5`'s (regions `61` to `63`),
 `.LCPI747_0` from `.LCPI615_15`'s (region `84`), `.LCPI636_0` and `.LCPI637_0` from `.LCPI635_0`'s (region `86`);
-`ood_sample`'s folds: `.LCPI756_0`, `.LCPI758_1`, `.LCPI761_0` from `.LCPI751_0`'s (region `90`), `.LCPI759_0` from
-`.LCPI758_0`'s (region `92`). -/
+`ood_sample`'s folds: `.LCPI756_0`, `.LCPI758_1`, `.LCPI761_0` from `.LCPI751_0`'s (region `90`), `.LCPI758_0` and
+`.LCPI759_0` from `.LCPI635_0`'s (region `86`). -/
 def tabIdx (l : Label) : Nat × Nat :=
-  ((([(".LCPI638_0", (58, 4)), (".LCPI638_1", (65, 16)), (".LCPI638_2", (65, 24)), (".LCPI638_3", (61, 0)),
+  ((([(".LCPI638_0", (58, 7)), (".LCPI638_1", (65, 16)), (".LCPI638_2", (65, 24)), (".LCPI638_3", (61, 0)),
       (".LCPI638_4", (62, 0)), (".LCPI638_5", (63, 0))]) ++
     [(".LCPI615_0", (65, 0)), (".LCPI615_1", (66, 0)), (".LCPI615_2", (67, 0)), (".LCPI615_3", (68, 0)),
       (".LCPI615_4", (69, 0)), (".LCPI615_5", (70, 0)), (".LCPI615_6", (71, 0)), (".LCPI615_7", (72, 0)),
       (".LCPI615_8", (73, 0)), (".LCPI615_9", (74, 0)), (".LCPI615_10", (75, 0)), (".LCPI615_11", (76, 0)),
-      (".LCPI615_12", (58, 4)), (".LCPI615_13", (78, 0)), (".LCPI615_14", (65, 16)), (".LCPI615_16", (65, 24)),
+      (".LCPI615_12", (58, 7)), (".LCPI615_13", (78, 0)), (".LCPI615_14", (65, 16)), (".LCPI615_16", (65, 24)),
       (".LCPI615_17", (61, 0)), (".LCPI615_18", (62, 0)), (".LCPI615_19", (63, 0)), (".LCPI615_15", (84, 0)),
       (".LCPI747_0", (84, 0)), (".LCPI635_0", (86, 0)), (".LCPI636_0", (86, 0)), (".LCPI637_0", (86, 0)),
       (".Lanon.8452a034753561ef8dfe2924a1481160.106", (58, 0))] ++
-    [(".LCPI751_0", (90, 0)), (".LCPI756_0", (90, 0)), (".LCPI758_0", (92, 0)), (".LCPI758_1", (90, 0)),
-      (".LCPI759_0", (92, 0)), (".LCPI761_0", (90, 0)), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", (96, 0))] ++
+    [(".LCPI751_0", (90, 0)), (".LCPI756_0", (90, 0)), (".LCPI758_0", (86, 0)), (".LCPI758_1", (90, 0)),
+      (".LCPI759_0", (86, 0)), (".LCPI761_0", (90, 0)), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", (96, 0))] ++
     ([zeroStateTable.1, ".LCPI203_0", ".LCPI203_1", ".LCPI203_2", ".LCPI203_3", ".LCPI203_4"].zip
       ((List.range' 115 6).map (·, 0)))).lookup l).getD (0, 0)
 
@@ -133,6 +136,22 @@ theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide
 
 theorem addr_panic : addrOf globalPanicCountLabel = (0x6008 : BitVec 64) := by decide
+
+/-- The tables the witnesses place: `commit_keeping`'s, `ood_sample`'s and `absorb`'s. -/
+def pooledTables : List (Label × List UInt8) := commitTables ++ oodTables ++ absorbTables
+
+/-- **A pilot ELF group, on the pooled image**: its members the witnesses place keep their offsets from each other
+(two labels at one pilot address share an address here) and each has the group's size for it. -/
+def groupOk (g : Nat × Nat × List (String × Nat × Nat × String)) : Bool :=
+  match g.2.2.filter fun m ↦ (pooledTables.lookup m.1).isSome with
+  | [] => true
+  | m0 :: ms => (m0 :: ms).all fun m ↦ (addrOf m.1).toNat + m0.2.1 == (addrOf m0.1).toNat + m.2.1 &&
+      (pooledTables.lookup m.1).map List.length == some m.2.2.1
+
+/-- **The pooled image folds the tables as the pilot ELF does**: every one of the fixture's 101 groups
+(`NativeRustcX64.ProverRodataFixture.pilotAliasGroups`). -/
+theorem pooled_groups : NativeRustcX64.ProverRodataFixture.pilotAliasGroups.all groupOk = true := by
+  decide +kernel
 
 /-! ## The memory -/
 
@@ -174,10 +193,10 @@ def ents : List Ent := [
   (0x54000, 8, z 8), (0x55000, 40, z 40),
   -- `ood_sample`: its stack, the `ProverState` (the sponge, the proof's `Vec`), the stack's word, the claim.
   (rspO, 2888, frameO r13O rbpO), (0x62000, 8, ks 1),
-  -- `twiddle`'s tables: `.Lanon…106`'s eight zero bytes from `0x7FFFC`, the last four the first of
+  -- `twiddle`'s tables: `.Lanon…106`'s eight zero bytes from `0x7FFF9`, the last one the first of
   -- `.LCPI638_0` (`= .LCPI615_12`); `.LCPI638_1` and `.LCPI638_2` in `.LCPI615_0` (no bytes of their own here);
   -- `.LCPI638_3` to `.LCPI638_5` (`= .LCPI615_17` to `.LCPI615_19`).
-  (0x7FFFC, 36, z 4 ++ w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 0, []), (0x80028, 0, []), (0x80030, 8, w 12),
+  (0x7FFF9, 39, z 7 ++ w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 0, []), (0x80028, 0, []), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
   -- The runtime's 13 GOT slots, each holding `0x401000`, every runtime function's address.
   (0, 104, (List.replicate 13 (w 0x401000)).flatten),
@@ -197,8 +216,9 @@ def ents : List Ent := [
   (0x80240, 0, []), (0x80260, 32, layersShuffleBytes), (0x80280, 0, []),
   (0x802A0, 0, []), (0x802C0, 0, []),
   -- The `ood_sample` fragment's callees' tables, folded as the linker places them: `.LCPI751_0 = .LCPI756_0 =
-  -- .LCPI758_1 = .LCPI761_0` at `0x802D0`, `.LCPI758_0 = .LCPI759_0` at `0x80300` (no bytes of their own here).
-  (0x802D0, 16, reduceShuffleBytes), (0x802E0, 0, []), (0x80300, 32, layersShuffleBytes),
+  -- .LCPI758_1 = .LCPI761_0` at `0x802D0`, `.LCPI758_0 = .LCPI759_0` at `.LCPI635_0`'s `0x80260` (no bytes of
+  -- their own here).
+  (0x802D0, 16, reduceShuffleBytes), (0x802E0, 0, []), (0x80300, 0, []),
   (0x80320, 0, []), (0x80340, 0, []), (0x80360, 0, []),
   (0x80370, 24, w 1 ++ z 16),
   -- `standard`: its stack and result.
@@ -246,12 +266,12 @@ def lay : List (BitVec 64 × Nat) := [
   (off 0x41000 32, 8), (off 0x41000 40, 8), (off 0x41000 48, 8), (0x42000, 8), (off 0x43000 (8 * 0), 8),
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 2888), (0x62000, 8),
-  (0x7FFFC, 36), (0x80020, 0), (0x80028, 0), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 104),
+  (0x7FFF9, 39), (0x80020, 0), (0x80028, 0), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 104),
   (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
   (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 0), (0x80200, 8),
   (0x80208, 0), (0x80210, 0), (0x80218, 0), (0x80220, 0), (0x80228, 0), (0x80230, 16), (0x80240, 0),
   (0x80260, 32), (0x80280, 0), (0x802A0, 0), (0x802C0, 0),
-  (0x802D0, 16), (0x802E0, 0), (0x80300, 32), (0x80320, 0), (0x80340, 0), (0x80360, 0), (0x80370, 24),
+  (0x802D0, 16), (0x802E0, 0), (0x80300, 0), (0x80320, 0), (0x80340, 0), (0x80360, 0), (0x80370, 24),
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
   (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1), (0x68000, 16),
   claimOnceSlot,
@@ -565,8 +585,8 @@ theorem regionsRo_of (m : MachineData) (S : Nat) (rs ts : List (BitVec 64 × Nat
     (h4 : ∀ r ∈ rs ++ ts, 104 ≤ r.1.toNat) :
     RegionsRo σ m S rs ts :=
   ⟨regions_of m S rs (fun r hr ↦ h1 r (List.mem_append_left _ hr)) h2 fun r hr ↦ h4 r (List.mem_append_left _ hr),
-    fun t ht ↦ (regions_of m S [t] (fun r hr ↦ List.mem_singleton.mp hr ▸ h1 t (List.mem_append_right _ ht))
-      (List.pairwise_singleton _ _) fun r hr ↦ List.mem_singleton.mp hr ▸ h4 t (List.mem_append_right _ ht)).1 t
+    fun t ht ↦ (regions_of m S [t] (fun _r hr ↦ List.mem_singleton.mp hr ▸ h1 t (List.mem_append_right _ ht))
+      (List.pairwise_singleton _ _) fun _r hr ↦ List.mem_singleton.mp hr ▸ h4 t (List.mem_append_right _ ht)).1 t
       List.mem_cons_self,
     h3⟩
 
@@ -1509,9 +1529,10 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 /-! ## `ood_sample` -/
 
 /-- `ood_sample`'s tables are folded: `.LCPI751_0`, `.LCPI756_0`, `.LCPI758_1` and `.LCPI761_0` at one address,
-`.LCPI758_0` and `.LCPI759_0` at another. -/
+`.LCPI758_0` and `.LCPI759_0` at `.LCPI635_0`'s. -/
 theorem ood_folds : addrOf ".LCPI756_0" = addrOf ".LCPI751_0" ∧ addrOf ".LCPI758_1" = addrOf ".LCPI751_0" ∧
-    addrOf ".LCPI761_0" = addrOf ".LCPI751_0" ∧ addrOf ".LCPI759_0" = addrOf ".LCPI758_0" := by decide
+    addrOf ".LCPI761_0" = addrOf ".LCPI751_0" ∧ addrOf ".LCPI759_0" = addrOf ".LCPI758_0" ∧
+    addrOf ".LCPI758_0" = addrOf ".LCPI635_0" := by decide
 
 /-- `ood_sample`'s start at `prove_execution`'s frame (`frameO`, at `rspO`): RBP and R13 the live-ins' values, R14
 the stack's length `1`. -/
@@ -1617,7 +1638,7 @@ theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
 one address, the zero bytes `transform` takes. -/
 theorem transformTables_pooled : tableRegions transformTables =
     [((0x80000 : BitVec 64), 32), (0x80070, 8), (0x80078, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8)] ++
-      [(0x80260, 32), (0x80260, 32), (0x80260, 32)] ++ [(0x7FFFC, 8)] := by
+      [(0x80260, 32), (0x80260, 32), (0x80260, 32)] ++ [(0x7FFF9, 8)] := by
   decide
 
 /-- **The old clause fails on the pooled image**: `Regions` of `transform`'s regions and tables together, the
@@ -1678,6 +1699,7 @@ theorem transformPre_table_window [Kraken.Labels] {exe : Executable} {rt' : Runt
   have hap := hR.cross ht (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
   rw [hw] at hap
   unfold Apart at hap
+  dsimp only at hap
   omega
 
 end ProverAsm.Witness.Pooled

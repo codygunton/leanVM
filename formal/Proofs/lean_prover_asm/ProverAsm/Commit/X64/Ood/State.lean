@@ -70,7 +70,7 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : 
     (hp : UsizeAt m.dmem (off (proveOodLoc.ps m) 272) p) :
     ProverStateAt σ m.dmem (proveOodLoc.ps m) sponge proof [] (heap0 buf cap0 p) := by
   obtain ⟨-, -, -, hRt, -, -, -, -, -, hst, -, ⟨cap, hcap, hptr, hlen, hle, hc63, -, -, hbytes⟩, hcap0, h264, -,
-    h280, hlive, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -⟩ := h
+    h280, hlive, -, -, -, -, -, -, -, -, ⟨⟨hreg, hpw⟩, -⟩, -⟩ := h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc
@@ -104,12 +104,13 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : 
     exact Bus.X64.wordAt_of_usizeAt h280
   · simp [heap0, VecHdr.block] at hb
   · -- the structure and the proof's block: the first two of the arguments' regions
-    have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
+    -- the writable regions of `OodPre`'s `RegionsRo` (the tables are not among them)
+    have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
           tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       simp [OodLoc.regions, a]
-    have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
+    have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++
         vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
           tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by

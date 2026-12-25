@@ -645,7 +645,6 @@ theorem inRegions_swap {A B C : List (BitVec 64 × Nat)} {p : BitVec 64} (h : In
   simp only [List.mem_append] at hr ⊢
   tauto
 
-omit [Kraken.Labels] in
 /-- `ScratchPre` and `SharedApart` of the contracts' order give `DispParts`'s. -/
 theorem scratchShared_swap {σ : RtState} {S T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {A B C : List (BitVec 64 × Nat)} {m : MachineData} (hsp : ScratchPre T sc (A ++ (B ++ C)))

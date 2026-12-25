@@ -1133,7 +1133,13 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     ⟨?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
   · rw [ps_G]; exact psAt.1
   · rw [ring_G]; exact ringAt
-  · rw [hregs, ringRodata_eq]; exact regions_of mG S0 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · have hall : Regions σ0 mG S0 (openRingLoc.regions ⟨aRingClaim, aPoint, aSlices⟩ [] slices0 mG ++ ringRodata) := by
+      rw [hregs, ringRodata_eq]; exact regions_of mG S0 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    refine ⟨⟨fun r hr ↦ hall.1 r (List.mem_append_left _ hr), hall.2.sublist (List.sublist_append_left _ _)⟩,
+      fun r hr ↦ ⟨(hall.1 r (List.mem_append_right _ hr)).1, fun r' hr' ↦ ?_⟩⟩
+    have h := (List.pairwise_append.mp hall.2).2.2 r' hr' r hr
+    unfold Apart at h ⊢
+    omega
   · rw [hregs, ringRodata_eq]
     refine ⟨by decide, (by show rspF.toNat + 18008 ≤ 2 ^ 64; decide), hfm,
       fun j hj ↦ ⟨fun h ↦ h, regionsApart_of [(rspOf mG - BitVec.ofNat 64 8, 18016)] (scW.regions 1) (by decide) _

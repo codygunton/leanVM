@@ -10,11 +10,12 @@ public import ProverAsm.Commit.X64.RunLayers.Lone.Spec
 /-!
 # `run_layers`' contract
 
-`run_layers_spec_of`: the driver meets `RunLayersSpec` given its closures' contracts (`OctSpec`, `QuadSpec`,
-`LoneSpec`) with `Sc` bytes of stack and `memcpy`'s, `Sc + 224 ≤ S`. From the layers' head the cuts form a table
+`run_layers_df_of`: the driver meets `RunLayersSpec` with the direction flag clear at the return
+(`RunLayersPostDf`) given its closures' contracts (`OctSpec`, `QuadSpec`, `LoneSpec`) with `Sc` bytes of stack and
+`memcpy`'s, `Sc + 224 ≤ S`; `run_layers_spec_of` drops the flag. From the layers' head the cuts form a table
 (`node`, `fact`), each step dropping the measure `μD`: layers left first, then the sweep's blocks or live rows
-left (`Layer.lean`). `run_layers_spec`: the closures' contracts from `oct_spec`, `quad_spec` and `lone_spec`, given
-`twiddle`'s and `memcpy`'s contracts.
+left (`Layer.lean`). `run_layers_spec_df`, `run_layers_spec`: the closures' contracts from `oct_spec`, `quad_spec`
+and `lone_spec`, given `twiddle`'s and `memcpy`'s contracts.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Driver
@@ -162,11 +163,11 @@ theorem cut_step (hp : Placed code k) (h : RunLayersPre S a m0) (hSc : Sc + 224 
     · exact go (j' := 0) hA' hlt
     · exact go (j' := 13) hA' hlt
 
-/-- **`run_layers` meets its contract**, given its closures' contracts with `Sc` bytes of stack and `memcpy`'s with
-`Sm`, `Sm + 224 ≤ S` and `Sc + 224 ≤ S`. -/
-theorem run_layers_spec_of (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 224 ≤ S)
+/-- **`run_layers` meets its contract with the direction flag clear at the return**, given its closures'
+contracts with `Sc` bytes of stack and `memcpy`'s with `Sm`, `Sm + 224 ≤ S` and `Sc + 224 ≤ S`. -/
+theorem run_layers_df_of (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 224 ≤ S)
     (hSc : Sc + 224 ≤ S) (hoct : OctSpec s0Label Sc) (hquad : QuadSpec s1Label Sc) (hlone : LoneSpec s2Label Sc) :
-    RunLayersSpec S := by
+    ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPostDf S a) := by
   intro a m0 h
   have hS : 224 ≤ S := by omega
   have hl : Kraken.label! runLayersLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -179,22 +180,45 @@ theorem run_layers_spec_of (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm)
   · exact Cfg.spec2 node (fun _ => NoH) (fact S a m0) (μD a) (Q := Fin S a m0)
       (cut_step hp h hSc hoct hquad hlone) (j := 0) h44
 
+/-- `RunLayersSpec` from the contract with the direction flag clear. -/
+theorem spec_of_df (h : ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPostDf S a)) :
+    RunLayersSpec S := fun a m0 hm =>
+  (h a m0 hm).mono fun _ h' => h'.imp (fun ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.1⟩) id
+
+/-- **`run_layers` meets its contract**, given its closures' contracts with `Sc` bytes of stack and `memcpy`'s with
+`Sm`, `Sm + 224 ≤ S` and `Sc + 224 ≤ S`. -/
+theorem run_layers_spec_of (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 224 ≤ S)
+    (hSc : Sc + 224 ≤ S) (hoct : OctSpec s0Label Sc) (hquad : QuadSpec s1Label Sc) (hlone : LoneSpec s2Label Sc) :
+    RunLayersSpec S :=
+  spec_of_df (run_layers_df_of hp hmc hSm hSc hoct hquad hlone)
+
+/-- **`run_layers` meets its contract with the direction flag clear at the return**, its code and its closures'
+placed, given `twiddle`'s contract and `memcpy`'s with `Sm` bytes of stack, `Sm + 1688 ≤ S` and `1824 ≤ S` (the
+radix-8 closure's bound and the driver's `224` bytes). -/
+theorem run_layers_spec_df (hp : Placed code k) {kO kQ kL : Nat}
+    (hpO : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO)
+    (hpQ : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ)
+    (hpL : Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL) (htw : TwiddleSpec) {Sm : Nat}
+    (hmc : MemcpySpec Sm) (hSm : Sm + 1688 ≤ S) (hS : 1824 ≤ S) :
+    ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPostDf S a) :=
+  run_layers_df_of (Sc := S - 224) hp hmc (by omega) (by omega)
+    (Oct.oct_spec hpO rfl htw hmc (by omega) (by omega)) (Quad.quad_spec hpQ rfl htw hmc (by omega))
+    (Lone.lone_spec hpL rfl htw hmc (by omega))
+
 /-- **`run_layers` meets its contract**, its code and its closures' placed, given `twiddle`'s contract and
-`memcpy`'s with `Sm` bytes of stack, `Sm + 1688 ≤ S` and `1824 ≤ S` (the radix-8 closure's bound and the driver's
-`224` bytes). -/
+`memcpy`'s with `Sm` bytes of stack, `Sm + 1688 ≤ S` and `1824 ≤ S`. -/
 theorem run_layers_spec (hp : Placed code k) {kO kQ kL : Nat}
     (hpO : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO)
     (hpQ : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ)
     (hpL : Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL) (htw : TwiddleSpec) {Sm : Nat}
     (hmc : MemcpySpec Sm) (hSm : Sm + 1688 ≤ S) (hS : 1824 ≤ S) : RunLayersSpec S :=
-  run_layers_spec_of (Sc := S - 224) hp hmc (by omega) (by omega)
-    (Oct.oct_spec hpO rfl htw hmc (by omega) (by omega)) (Quad.quad_spec hpQ rfl htw hmc (by omega))
-    (Lone.lone_spec hpL rfl htw hmc (by omega))
+  spec_of_df (run_layers_spec_df hp hpO hpQ hpL htw hmc hSm hS)
 
 end
 
 end
 
+#guard_axioms run_layers_spec_df
 #guard_axioms run_layers_spec
 
 end ProverAsm.Commit.X64.RunLayers.Driver
