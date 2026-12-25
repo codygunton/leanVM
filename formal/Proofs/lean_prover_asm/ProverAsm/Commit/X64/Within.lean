@@ -148,8 +148,8 @@ def MemcpyIn (tr : StepRel) (Rd Wr : BitVec 64 → Prop) (Sm : Nat) : Prop :=
 theorem MemcpyIn.of {Sm : Nat} (h : MemcpySpec Sm) : MemcpyIn (step1 Host.exe) Rd Wr Sm := fun m hm => h m hm.1
 
 /-- `memcpy`'s call as one step of `step0In`. -/
-theorem MemcpyIn.leaf {rt : Runtime} {Sm : Nat} : MemcpyIn (step0In Host.exe rt Rd Wr) Rd Wr Sm :=
-  fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ ↦ .step _ _ (.inr (.inl ⟨Sm, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+theorem MemcpyIn.leaf {rt : Runtime} {Sm : Nat} (hb : rt.budget ≤ Sm) : MemcpyIn (step0In Host.exe rt Rd Wr) Rd Wr Sm :=
+  fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ ↦ .step _ _ (.inr (.inl (.inl ⟨Sm, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
 
 /-! ## `twiddle` -/
 
