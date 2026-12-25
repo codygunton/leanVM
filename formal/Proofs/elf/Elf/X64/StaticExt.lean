@@ -1,6 +1,7 @@
 module
 
 public import Bridge.Elf.X64.BinaryBridge
+import all Bridge.Elf.X64.BinaryBridge
 
 /-!
 # The statics' words that name a symbol outside the checked sections
@@ -25,6 +26,18 @@ theorem x64StaticExtAddr_nil {spec : X64ElfSpec} (h : spec.staticExtWords = []) 
     (offset : Nat) (target : Label) : x64StaticExtAddr spec elf static offset target = none := by
   simp [x64StaticExtAddr, h]
 
+/-- The derived test of a table's items is equality. -/
+private theorem relroItem_beq : ∀ {a b : RelroItem}, (a == b) = true → a = b
+  | .bytes _, .bytes _, h => congrArg _ (eq_of_beq h)
+  | .sym _, .sym _, h => congrArg _ (eq_of_beq h)
+  | .rel32 _, .rel32 _, h => congrArg _ (eq_of_beq h)
+  | .bytes _, .sym _, h => absurd h Bool.false_ne_true
+  | .bytes _, .rel32 _, h => absurd h Bool.false_ne_true
+  | .sym _, .bytes _, h => absurd h Bool.false_ne_true
+  | .sym _, .rel32 _, h => absurd h Bool.false_ne_true
+  | .rel32 _, .bytes _, h => absurd h Bool.false_ne_true
+  | .rel32 _, .sym _, h => absurd h Bool.false_ne_true
+
 /-- The target's address: the value of the one entry of its name in `.symtab`, which is defined in a section, has the
 stated type and lies in a segment with the stated flags. -/
 theorem x64StaticExtTarget_ok {elf : File} {w : X64StaticExtWord} {t : Nat} (h : x64StaticExtTarget elf w = .ok t) :
@@ -43,9 +56,9 @@ theorem x64StaticExtTarget_ok {elf : File} {w : X64StaticExtWord} {t : Nat} (h :
     split at h
     · exact absurd h (by simp)
     rename_i h3
-    simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_or, not_not] at h1
-    simp only [Bool.or_eq_true, bne_iff_ne, beq_iff_eq, not_or, ne_eq, not_not] at h2
-    simp only [bne_iff_ne, ne_eq, not_not] at h3
+    simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_or, Decidable.not_not] at h1
+    simp only [Bool.or_eq_true, bne_iff_ne, beq_iff_eq, not_or, ne_eq, Decidable.not_not] at h2
+    simp only [bne_iff_ne, ne_eq, Decidable.not_not] at h3
     injection h with h
     subst h
     exact ⟨s, hs, rfl, h1.1, h1.2, h2.1, h2.2, h3⟩
@@ -91,12 +104,12 @@ theorem verifyX64Elf_staticExt {spec : X64ElfSpec} {elfBytes : ByteArray} {lay :
   · exact absurd h (by simp)
   rename_i elf hp
   split at h
-  swap
+  rotate_left
   · exact absurd h (by simp)
   rename_i hn
   have h := List.findSome?_eq_none_iff.mp hn w hw
   split at h
-  swap
+  rotate_left
   · exact absurd h (by simp)
   rename_i hc
   unfold x64StaticExtWordCheck at hc
@@ -118,7 +131,18 @@ theorem verifyX64Elf_staticExt {spec : X64ElfSpec} {elfBytes : ByteArray} {lay :
     · rename_i hvt
       rw [beq_iff_eq] at hvt
       subst hvt
-      refine ⟨elf, items, a, v, hp, hm, by simpa using hi, fun p hp' he ↦ hx ?_, ht, ?_, hv⟩
+      have hi' : x64ItemAt items w.offset = some (.sym w.target) := by
+        cases hx' : x64ItemAt items w.offset with
+        | none =>
+          rw [hx'] at hi
+          exact absurd rfl hi
+        | some i =>
+          rw [hx'] at hi
+          refine congrArg some (relroItem_beq ?_)
+          cases hb : i == RelroItem.sym w.target with
+          | true => rfl
+          | false => exact absurd (congrArg not hb) hi
+      refine ⟨elf, items, a, v, hp, hm, hi', fun p hp' he ↦ hx ?_, ht, ?_, hv⟩
       · exact List.any_eq_true.mpr ⟨p, hp', by simpa using he⟩
       · unfold x64ExtTargets
         rw [hp]

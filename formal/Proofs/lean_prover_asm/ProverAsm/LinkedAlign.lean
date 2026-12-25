@@ -18,16 +18,13 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement ProverAsm.St
 
 public section
 
-/-- **Every table alignment is positive and divides a page**: `tableAlign` takes the values `32`, `16` and `1`,
-so a page-aligned load bias keeps every table aligned. -/
+/-- **Every table alignment is positive and divides a page**: `tableAlign` takes the values `32`, `16`, `8`
+and `1`, so a page-aligned load bias keeps every table aligned. -/
 theorem tableAlign_pos_dvd (l : Label) : 0 < ProverAsm.Statement.tableAlign l ∧
     ProverAsm.Statement.tableAlign l ∣ 4096 := by
   unfold ProverAsm.Statement.tableAlign
-  split
-  · decide
-  · split
-    · decide
-    · decide
+  repeat' split
+  all_goals decide
 
 /-- **The accepted prover layout aligns every read-only table** at the alignment the statement gives it
 (`tableAlign`, through `proverX64ElfSpec.rodataAlign`), a consequence of the checker (`verifyX64Elf_rodata`):
@@ -67,7 +64,7 @@ theorem tableAligned_of_verify [Kraken.Labels] {elfBytes : ByteArray} {lay : X64
   have hd : tableAlign proverRodata[j].1 ∣ 2 ^ 64 :=
     Nat.dvd_trans (tableAlign_pos_dvd _).2 (by decide)
   rw [hlab j hj, Int64.toBitVec_ofNat', BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ hd]
-  exact hall j hj
+  exact hall
 
 /-- **Every relocated table's label is off the address `0` and at its alignment** where an accepted layout puts the
 tables (`x64RelroPlaceCheck`). `hlab` is `LinkedElfTheorems`' second conjunct. -/
