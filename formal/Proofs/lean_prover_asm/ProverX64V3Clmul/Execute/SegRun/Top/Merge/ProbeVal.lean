@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsWin
 public import ProverX64V3Clmul.Execute.SegRun.Args.Values
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheModel
 public import ProverX64V3Clmul.Pool.Fixups.ProbeValues
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainBits
 
 /-!
 # `merge`'s table probes in `segments::run` (x86-64): the walks' terms on numbers
@@ -12,11 +13,13 @@ public import ProverX64V3Clmul.Pool.Fixups.ProbeValues
 buckets) inline, with hashbrown's code for a `u32` key. The registers are the cuts' ghosts, so the
 terms are `Pool.Fixups`' with ghosts for registers:
 
-- `eval_foldS`: the key's hash (`foldHash`); `byteV_h2S`: the broadcast's bytes are its `h2`;
+- `eval_foldS`: the key's hash (`foldHash`); `h2S_bytes`, `byteV_h2`: the broadcast's
+  bytes are its `h2`;
 - `mask_bits`, `noEmpty_iff`: a group's matching and `EMPTY` bytes (`BitInv`'s and `HasEmpty`'s);
 - `eval_idxS`: the bucket of the lowest matching byte; `eval_clrS`, `eval_moreS`: the lowest
   matching byte cleared, and whether one is left;
-- `over_end`, `args_end`: the bucket's end from the negated scaled index.
+- `eval_offO`, `over_bkt`, `eval_offA`, `args_bkt`: the bucket from the negated scaled index;
+- `and_pos`, `next_pos`, `next_stride`: the probe sequence.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -26,9 +29,9 @@ open ProverAsm.Model.Segments (foldHash)
 open ProverAsm.Runtime.HashTable (RawTable h2)
 open ProverX64V3Clmul.Execute.SegRun.Args (foldK eval_mulK eval_mulhiK hash_halves)
 open ProverX64V3Clmul.Execute.SegWalk.GLog (HasEmpty)
-open ProverX64V3Clmul.Execute.WalkMem.Spread (onesL byteV_onesL)
+open ProverX64V3Clmul.Execute.WalkMem.Spread (onesL byteV_onesL grpL)
 open ProverX64V3Clmul.Pool.Fixups (byteV movmsk_cmpeq_getLsbD uint8_beq_toNat bucketIdxOf zBOf
-  clrLowOf eval_bucketIdxOf eval_zBOf eval_clrLowOf rep8bv_byte h2_eq foldC)
+  clrLowOf eval_bucketIdxOf eval_zBOf eval_clrLowOf rep8bv_byte h2_eq foldC ofNat_mul48 neg48 bucket_alias)
 
 @[expose] public section
 
@@ -55,6 +58,26 @@ def moreS (v : Nat) : SBool :=
     (.bin .and .W16 (.un .trunc .W32 (.bin .add .W64 (.var v) (.lit 18446744073709551615)))
       (.var v)) (.lit 0))
 
+/-- The overlay's bucket's end from the control bytes, bucket `X`: `-(3 X) << 4`. -/
+def offO (X : Sym) : Sym :=
+  .bin .shl .W64 (.bin .add .W64 (.un .neg .W64 X) (.bin .mul .W64 (.un .neg .W64 X) (.lit 2)))
+    (.lit 4)
+
+/-- The arguments' bucket's end from the control bytes, over `8`, bucket `X`: `-(5 X)`. -/
+def offA (X : Sym) : Sym :=
+  .bin .add .W64 (.un .neg .W64 X) (.bin .mul .W64 (.un .neg .W64 X) (.lit 4))
+
+/-- The group's bytes (region `14`) equal to the ghost `v`'s. -/
+def hitS (v : Nat) : Sym := movmskB 16 (cmpeqBLanes 2 (grpL 14) [.var v, .var v])
+
+/-- The `EMPTY` bytes of the group (region `14`), or of the ghosts `106`, `107`. -/
+def emptyS : Sym := movmskB 16 (cmpeqBLanes 2 (grpL 14) onesL)
+def emptyV : Sym := movmskB 16 (cmpeqBLanes 2 [.var 106, .var 107] onesL)
+
+/-- `k`'s `h2` in every byte of a word. -/
+def H2W (a : BitVec 64) (k : Nat) : Prop :=
+  ∀ q < 8, a.toNat / 2 ^ (8 * q) % 256 = (h2 (foldHash k)).toNat
+
 end
 
 public section
@@ -69,15 +92,12 @@ theorem eval_foldS {s : Sym} {x : Nat} (hs : s.eval E = BitVec.ofNat 64 x) (hx :
   simp only [BinOp.apply, low_W64, ext_W64]
   exact hash_halves hx
 
-/-- The broadcast's bytes: the key's `h2`. -/
-theorem byteV_h2S {s : Sym} {x : Nat} (hs : s.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 32)
-    {a : BitVec 64} (ha : a = (h2S s).eval E) {ls : List Sym} {E' : Env}
-    (hl : ∀ i < 2, (vlaneAt ls i).eval E' = a) {q : Nat} (hq : q < 16) :
-    byteV E' ls q = (h2 (foldHash x)).toNat := by
-  unfold byteV
+/-- **The word `a` holds `k`'s `h2` in every byte.** -/
+theorem h2S_bytes {s : Sym} {x : Nat} (hs : s.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 32) :
+    H2W ((h2S s).eval E) x := fun q hq ↦ by
   have hr : h2S s = rep8 (mkUn .trunc .W8 (.un .trunc .W32
       (.bin .shr .W64 (.bin .mul .W64 foldK s) (.lit 57)))) := rfl
-  rw [hl _ (by omega), ha, hr, eval_rep8, rep8bv_byte _ (Nat.mod_lt _ (by decide))]
+  rw [hr, eval_rep8, rep8bv_byte _ hq]
   show _ = (ProverAsm.Model.Segments.h2 (foldHash x)).toNat
   rw [h2_eq hx, toNat_low]
   have hm := eval_mulK E hs hx
@@ -92,6 +112,20 @@ theorem byteV_h2S {s : Sym} {x : Nat} (hs : s.eval E = BitVec.ofNat 64 x) (hx : 
   simp only [Width.bits]
   have : foldC.toNat * x % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
   omega
+
+/-- A byte of two lanes. -/
+theorem byteV_pair (x y : Sym) {q : Nat} (hq : q < 16) :
+    byteV E [x, y] q =
+      (if q / 8 = 0 then x.eval E else y.eval E).toNat / 2 ^ (8 * (q % 8)) % 256 := by
+  unfold byteV
+  rcases (by omega : q / 8 = 0 ∨ q / 8 = 1) with h | h <;> simp [vlaneAt, h]
+
+/-- The bytes of the broadcast's two lanes (ghost `v`). -/
+theorem byteV_h2 {v x : Nat} (h : H2W (E.vars v) x) {q : Nat} (hq : q < 16) :
+    byteV E [.var v, .var v] q = (h2 (foldHash x)).toNat := by
+  rw [byteV_pair _ _ hq]
+  have := h (q % 8) (Nat.mod_lt _ (by decide))
+  split <;> exact this
 
 /-- **A group's matching bytes**, bit by bit. -/
 theorem mask_bits {K V : Type} {t : RawTable K V} {pos : Nat} {a b : List Sym} {h : UInt8}
@@ -144,41 +178,80 @@ theorem eval_moreS {v R : Nat} (h : E.vars v = BitVec.ofNat 64 R) (h1 : 1 ≤ R)
     (moreS v).eval E = !decide (R &&& (R - 1) = 0) :=
   eval_zBOf (env := { E with regs := fun _ ↦ E.vars v }) (b := .r8) h h1 hR
 
-omit [Kraken.Labels] in
-/-- **The overlay's bucket** (48 bytes) from the negated scaled index: `-(3 I) << 4` past the
-control bytes is its end. -/
-theorem over_end (ctrl : BitVec 64) (I : Nat) :
-    ctrl + ((-BitVec.ofNat 64 I + -BitVec.ofNat 64 I * 2#64) <<< 4) - 48#64 =
-      ctrl - BitVec.ofNat 64 (48 * (I + 1)) := by
-  rw [BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 4 = 16#64 from rfl,
-    show 48 * (I + 1) = 48 * I + 48 by omega, BitVec.ofNat_add, BitVec.ofNat_mul]
-  generalize BitVec.ofNat 64 I = x
-  rw [show (BitVec.ofNat 64 48 : BitVec 64) = 48#64 from rfl]
-  have e : (-x + -x * 2#64) * 16#64 = -(48#64 * x) := by
-    have h2 : (2#64 : BitVec 64) = 2 := rfl
-    have h16 : (16#64 : BitVec 64) = 16 := rfl
-    have h48 : (48#64 : BitVec 64) = 48 := rfl
-    rw [h2, h16, h48]
-    ring
-  rw [e]
-  abel
+/-- **The overlay's bucket's offset** from the lowest matching byte's bucket. -/
+theorem eval_offO {X : Sym} {I : Nat} (h : X.eval E = BitVec.ofNat 64 I) :
+    (offO X).eval E = 0 - BitVec.ofNat 64 (48 * I) := by
+  simp only [offO, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, h]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl, ofNat_mul48]
+  exact neg48 _
+
+/-- **The arguments' bucket's offset**, over `8`. -/
+theorem eval_offA {X : Sym} {I : Nat} (h : X.eval E = BitVec.ofNat 64 I) :
+    (offA X).eval E = -(BitVec.ofNat 64 I * 5#64) := by
+  show BinOp.apply .add .W64 (UnOp.apply .neg .W64 (X.eval E))
+    (BinOp.apply .mul .W64 (UnOp.apply .neg .W64 (X.eval E)) (BitVec.ofNat 64 4)) = _
+  rw [h]
+  exact Worker.step79_apply _
 
 omit [Kraken.Labels] in
-/-- **The arguments' bucket** (40 bytes): `-(5 I) * 8` past the control bytes is its end. -/
-theorem args_end (ctrl : BitVec 64) (I : Nat) :
-    ctrl + (-BitVec.ofNat 64 I + -BitVec.ofNat 64 I * 4#64) * 8#64 - 40#64 =
-      ctrl - BitVec.ofNat 64 (40 * (I + 1)) := by
-  rw [show 40 * (I + 1) = 40 * I + 40 by omega, BitVec.ofNat_add, BitVec.ofNat_mul]
-  generalize BitVec.ofNat 64 I = x
-  rw [show (BitVec.ofNat 64 40 : BitVec 64) = 40#64 from rfl]
-  have e : (-x + -x * 4#64) * 8#64 = -(40#64 * x) := by
-    have h4 : (4#64 : BitVec 64) = 4 := rfl
-    have h8 : (8#64 : BitVec 64) = 8 := rfl
-    have h40 : (40#64 : BitVec 64) = 40 := rfl
-    rw [h4, h8, h40]
-    ring
-  rw [e]
-  abel
+/-- The overlay's bucket, `48` below its end. -/
+theorem over_bkt (ctrl : BitVec 64) (I : Nat) :
+    ctrl + (0 - BitVec.ofNat 64 (48 * I)) =
+      ctrl - BitVec.ofNat 64 (48 * (I + 1)) + BitVec.ofInt 64 48 := bucket_alias ctrl I
+
+omit [Kraken.Labels] in
+/-- The arguments' bucket, `40` below its end. -/
+theorem args_bkt (ctrl : BitVec 64) (I : Nat) :
+    BinOp.apply .add .W64 ctrl (BinOp.apply .mul .W64 (-(BitVec.ofNat 64 I * 5#64))
+      (BitVec.ofNat 64 8)) =
+      ctrl - BitVec.ofNat 64 (40 * (I + 1)) + BitVec.ofInt 64 40 := by
+  rw [Worker.end_apply, show 40 * (I + 1) = 40 * I + 40 by omega, BitVec.ofNat_add,
+    show BitVec.ofInt 64 40 = BitVec.ofNat 64 40 from rfl]
+  generalize BitVec.ofNat 64 (40 * I) = x
+  bv_omega
+
+/-! ## Numbers -/
+
+omit [Kraken.Labels] in
+/-- A `u32` truncated. -/
+theorem trunc32_apply {k : Nat} (hk : k < 2 ^ 32) :
+    UnOp.apply .trunc .W32 (BitVec.ofNat 64 k) = BitVec.ofNat 64 k := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_ofNat, Width.bits]
+  omega
+
+omit [Kraken.Labels] in
+/-- The group's position, masked. -/
+theorem and_pos {a b : BitVec 64} {mask pos : Nat} (hb : b = BitVec.ofNat 64 mask)
+    (hm : mask < 2 ^ 64) (h : a.toNat &&& mask = pos) :
+    BinOp.apply .and .W64 a b = BitVec.ofNat 64 pos := by
+  have hp : pos < 2 ^ 64 := by
+    rw [← h]
+    exact Nat.lt_of_le_of_lt Nat.and_le_right hm
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.toNat_and, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm,
+    Nat.mod_eq_of_lt hp, h]
+
+omit [Kraken.Labels] in
+/-- The next group's position, not yet masked. -/
+theorem next_pos {a b : BitVec 64} {mask pos stride : Nat} (ha : a = BitVec.ofNat 64 pos)
+    (hb : b.toNat = stride % 2 ^ 64) (hm : mask < 2 ^ 64) :
+    (BinOp.apply .add .W64 (BitVec.ofNat 64 16) (BinOp.apply .add .W64 b a)).toNat &&& mask =
+      (pos + stride + 16) &&& mask := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [ha, BitVec.toNat_add, BitVec.toNat_add, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    ← ProverX64V3Clmul.Pool.Fixups.and_mask_mod (x := pos + stride + 16) hm]
+  refine congrArg (· &&& mask) ?_
+  omega
+
+omit [Kraken.Labels] in
+/-- The next stride. -/
+theorem next_stride {b : BitVec 64} {stride : Nat} (hb : b.toNat = stride % 2 ^ 64) :
+    (BinOp.apply .add .W64 (BitVec.ofNat 64 16) b).toNat = (stride + 16) % 2 ^ 64 := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.toNat_add, hb, BitVec.toNat_ofNat]
+  omega
 
 end
 

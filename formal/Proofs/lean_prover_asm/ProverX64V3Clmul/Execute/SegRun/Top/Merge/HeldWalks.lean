@@ -83,6 +83,67 @@ theorem wHeld0_covC :
       (covered [] [67, 68, 69] cHeld0 cArgsRet) = true := by
   decide +kernel
 
+/-! ## The states
+
+Nothing is stored but at the calls; the registers the probes keep. -/
+
+theorem wArgsRet_mem : wArgsRet.S0.mem = [] := by
+  decide +kernel
+
+theorem wHeldLoop_mem : wHeldLoop.S0.mem = [] ∧ wHeldLoop.S1.mem = [] ∧ wHeldLoop.S2.mem = [] ∧
+    wHeldLoop.S3.mem = [] := by
+  decide +kernel
+
+theorem wOvProbe0_mem : wOvProbe0.S0.mem = [] := by
+  decide +kernel
+
+theorem wOvProbe_mem : wOvProbe.S0.mem = [] ∧ wOvProbe.S1.mem = [] ∧ wOvProbe.S2.mem = [] ∧
+    wOvProbe.S3.mem = [] := by
+  decide +kernel
+
+theorem wOvCand_mem : wOvCand.S0.mem = [] ∧ wOvCand.S1.mem = [] ∧ wOvCand.S2.mem = [] ∧
+    wOvCand.S3.mem = [] ∧ wOvCand.S4.mem = [] ∧ wOvCand.S5.mem = [] := by
+  decide +kernel
+
+theorem wArgProbe0_mem : wArgProbe0.S0.mem = [] := by
+  decide +kernel
+
+theorem wArgProbe_mem : wArgProbe.S0.mem = [] ∧ wArgProbe.S1.mem = [] ∧ wArgProbe.S2.mem = [] := by
+  decide +kernel
+
+theorem wArgCand_mem : wArgCand.S0.mem = [] ∧ wArgCand.S1.mem = [] ∧ wArgCand.S2.mem = [] ∧
+    wArgCand.S3.mem = [] := by
+  decide +kernel
+
+theorem wCmpCells_mem : wCmpCells.S0.mem = [] ∧ wCmpCells.S1.mem = [] ∧ wCmpCells.S2.mem = [] ∧
+    wCmpCells.S3.mem = [] ∧ wCmpCells.S4.mem = [] := by
+  decide +kernel
+
+theorem wEndScan_mem : wEndScan.S0.mem = [] ∧ wEndScan.S1.mem = [] := by
+  decide +kernel
+
+theorem wScanDone_mem : wScanDone.S0.mem = [] := by
+  decide +kernel
+
+/-- The overlay's probe keeps RDX (the cell) and R8 (zero), as the loop's head leaves them. -/
+theorem wOvProbe0_regs : wOvProbe0.S0.reg .rdx = some (.reg .rdx) ∧
+    wOvProbe0.S0.reg .r8 = some (.reg .r8) := by
+  decide +kernel
+
+theorem wOvProbe_regs : (wOvProbe.S2.reg .rdx = some (.reg .rdx) ∧
+    wOvProbe.S2.reg .r8 = some (.reg .r8)) ∧
+    wOvProbe.S3.reg .rdx = some (.reg .rdx) ∧ wOvProbe.S3.reg .r8 = some (.reg .r8) := by
+  decide +kernel
+
+theorem wOvCand_regs : (wOvCand.S2.reg .rdx = some (.reg .rdx) ∧
+    wOvCand.S2.reg .r8 = some (.reg .r8)) ∧
+    wOvCand.S5.reg .rdx = some (.reg .rdx) ∧ wOvCand.S5.reg .r8 = some (.reg .r8) := by
+  decide +kernel
+
+theorem wHeldLoop_regs : wHeldLoop.S3.reg .rdx = some (.un .trunc .W32 (.var 90)) ∧
+    wHeldLoop.S3.reg .r8 = some (.lit 0) := by
+  decide +kernel
+
 /-- The ghosts of `wArgsRet`'s leaf at `2551` (`cHeldLoop`). -/
 def wArgsRet_σ0 : List (Nat × Sym) :=
   [(90, .load 0 168 4),
@@ -417,6 +478,22 @@ theorem wEndScan_edges :
     edgeOk2 [] cEndScan cScanDone 14 wEndScan.S0 Serial.writable = true ∧
     edgeOk2 [] cEndScan cScanDone 14 wEndScan.S1 Serial.writable = true ∧
     callOk2 [] [] [] cEndScan cScanDone 14 wEndScan.S2 Serial.writable [] [] = true := by
+  decide +kernel
+
+/-- The control bytes' offset in the arguments' map's block, less `48`, as the code computes it. -/
+def mapOffS : Sym :=
+  .bin .and .W64 (.bin .add .W64 (.bin .mul .W64 (.var 68) (.lit 8))
+    (.bin .mul .W64 (.bin .mul .W64 (.var 68) (.lit 8)) (.lit 4))) (.lit 18446744073709551600)
+
+/-- `wEndScan`'s registers at the map's `free`: its block. -/
+theorem wEndScan_callRegs :
+    wEndScan.S2.reg .rsp = some (.ptr 0 0) ∧
+      wEndScan.S2.reg .rdi = some (.bin .add .W64 (.lit 18446744073709551568)
+        (.bin .sub .W64 (.var 67) mapOffS)) := by
+  decide +kernel
+
+/-- `wEndScan`'s write to the call: the return address. -/
+theorem wEndScan_withinC : writesWithin wEndScan.S2 [(0, 0, 8)] = true := by
   decide +kernel
 
 /-- `wEndScan`'s dirty ranges and writes lie in its targets' dirty ranges. -/

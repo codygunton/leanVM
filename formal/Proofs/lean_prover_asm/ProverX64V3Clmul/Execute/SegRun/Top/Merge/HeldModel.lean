@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsTab
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheModel
 
 /-!
 # `merge`'s checks after the seeds' in `segments::run` (x86-64): the model's side, the overlay
@@ -61,7 +62,8 @@ def HeldW [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkS
       WordAt d (c.R + 36#64) 4 (heldOf g (lastOf j gs.length)).2
 
 /-- **Output `j`'s overlay's table**, the output at `o`: `t` as a scan of its full buckets reads it
-(`TabF`), each full bucket's key, cell and starting count, and the map it holds. -/
+(`TabF`), each full bucket's key, cell and starting count, the map it holds, and a group with an
+`EMPTY` byte on every probe sequence. -/
 structure OverF [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow)
     (own : List Region) (d : DataMem) (o ctrl : BitVec 64)
     (t : ProverAsm.Model.Segments.RawTable Over) : Prop where
@@ -73,6 +75,8 @@ structure OverF [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp :
   rep : ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
     t.Rep g.2.1.overlay
+  ends : ∀ h, ∃ n < t.mask + 1, SegWalk.GLog.HasEmpty (tview (·.cell) t)
+    (SegWalk.GLog.stepPos t.mask n (h &&& t.mask) 0)
 
 end
 
@@ -195,12 +199,16 @@ theorem HeadB.overF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVe
       exact List.mem_singleton.mpr rfl
     exact hE _ h1
   refine ⟨x.overCtrl, x.over, tabF_of hG hS.hdr (·.cell) hblk hro, fun i hi hf ↦ ?_, gen_full hG,
-    fun s2 gs2 g2 hrs2 hg2 ↦ ?_⟩
+    fun s2 gs2 g2 hrs2 hg2 ↦ ?_, fun h' ↦ ?_⟩
   · obtain ⟨h1, h2, h3, -⟩ := hS.full i hi hf
     exact ⟨h1, h2, h3⟩
   · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hrs.det hrs2))
     obtain rfl := Option.some.inj (hgj.symm.trans hg2)
     exact hS.rep
+  · obtain ⟨g', -, hgm, -, hgc, -, -, mp, hrep, -⟩ := hG
+    obtain ⟨n', hn', i, hi, he⟩ := SegWalk.GLog.hasEmpty_of_rep hrep h'
+    rw [hgm] at hn' he
+    exact ⟨n', hn', i, hi, (hgc _).symm.trans he⟩
 
 end
 
