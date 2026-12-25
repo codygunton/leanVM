@@ -34,6 +34,7 @@ defaultTargets = [
   "ProverAsmLayoutTableFill",
   "ProverAsmLayoutGPowInitX64",
   "ProverAsmContractProve",
+  "ProverAsmContractRuntime",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -481,6 +482,13 @@ globs = ["ProverAsm.Layout.X64.Tables.+"]
 name = "ProverAsmContractProve"
 roots = []
 globs = ["ProverAsm.Contract.Prove.+"]
+
+# The runtime contracts that `Bridge/ProverAsm/Statement/Runtime.lean` does not hold, open hypotheses of the proofs
+# (`format_inner`).
+[[lean_lib]]
+name = "ProverAsmContractRuntime"
+roots = []
+globs = ["ProverAsm.Contract.Runtime.+"]
 
 # The fills' jobs (`Contract.Layout.FillJobSpec`): the five `FillCtx::runs` trampolines on the machine, and their
 # admissibility for the pool's linearizable route (`ProverAsm/Layout/FillJob/`).
