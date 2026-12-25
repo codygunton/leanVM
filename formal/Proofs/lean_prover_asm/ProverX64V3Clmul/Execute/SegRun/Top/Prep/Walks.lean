@@ -46,6 +46,15 @@ theorem ok_Ready :
     wReady.S0.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
+/-- **`wReady`'s call of `Prediction::own`**: RSP `R - 8`, RDI the result at body `1024` (region `0`'s
+`1032`), RSI the prediction at `328` (`336`), RDX `bounds[0]` (region `14`), RCX `bounds[segs]`
+(region `15`). -/
+theorem wReady_callRegs :
+    wReady.S0.reg .rsp = some (.ptr 0 0) ∧ wReady.S0.reg .rdi = some (.ptr 0 1032) ∧
+      wReady.S0.reg .rsi = some (.ptr 0 336) ∧ wReady.S0.reg .rdx = some (.load 14 0 8) ∧
+      wReady.S0.reg .rcx = some (.load 15 0 8) := by
+  decide +kernel
+
 /-- `wOwn`'s leaf 0, at `cVec`. -/
 def σOwn0 : List (Nat × Sym) :=
   [(59, (.un .trunc .W32 (.bin .merge .W8 (.lit 0) (.ite (.cmp .ult .W32 (.un (.bytes 0 4) .W64 (.var 51)) (.un (.bytes 4 4) .W64 (.var 51))) (.lit 1) (.lit 0))))),
