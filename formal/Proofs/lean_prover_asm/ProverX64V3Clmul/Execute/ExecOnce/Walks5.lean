@@ -475,6 +475,11 @@ theorem ok_p525F :
     edgeOk2 [(125, hitS), (126, .bin .and .W64 (.var 97) (.var 63)), (133, .load 12 0 8), (134, .load 12 8 8)] p525 b537 12 wk525.S2 lim0 = true := by
   decide +kernel
 
+/-- `b537`'s edge, the frame alone written. -/
+theorem ok_b537F :
+    edgeOk2 [(127, .bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))), (128, .bin .sub .W64 (.bin .add .W64 (.var 62) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))) (.lit 8))) (.lit 24))] b537 c543 12 wk537.S0 lim0 = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
