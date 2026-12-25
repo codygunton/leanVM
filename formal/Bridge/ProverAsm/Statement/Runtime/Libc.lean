@@ -126,30 +126,6 @@ def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 
-/-! ## The statics of `hashmap_random_keys` -/
-
-/-- The labels of `getrandom::DEVICE`, `GETRANDOM_AVAILABLE` and `GRND_INSECURE_AVAILABLE`. -/
-def hrkDevice : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE"
-def hrkAvail : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom19GETRANDOM_AVAILABLE.0"
-def hrkInsecure : Label :=
-  "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0"
-
-/-- **`hashmap_random_keys`'s statics hold valid values**, for this call and for any next one:
-- `GETRANDOM_AVAILABLE` and `GRND_INSECURE_AVAILABLE` each a `bool` (`0` or `1`; std starts them at `1`);
-- `DEVICE` (a `OnceLock<File>`, 8 bytes: the `Once` word, then a descriptor, an `i32`) either not opened,
-  its word `3` (the image's value), or opened by an earlier call, its word `0`. Never the word `1`
-  (another thread opening it, outside the sequential view) nor the poisoned `2`. The descriptor's value is
-  not constrained, and what it names (a file, a pipe, nothing) is the kernel's state, OUTSIDE the modeled
-  memory: no clause here or in `RtPost` says it is `/dev/urandom` or even open. The contract's progress
-  assumption (A2) covers every read on it, whatever it names.
-`OS_FUNCTIONS` needs no value: the read-failure path compares it with `hrkOsTable`, writes `hrkOsTable` if
-it differs, and reads it only after that; it is in `hrkWrites`, as that path can go on to a normal return
-(an `EINTR` retried). -/
-def RandomStatics [Kraken.Labels] (d : DataMem) : Prop :=
-  (∃ b ≤ 1, WordAt d (Kraken.label! hrkAvail).toBitVec 1 b) ∧
-    (∃ b ≤ 1, WordAt d (Kraken.label! hrkInsecure).toBitVec 1 b) ∧
-    (WordAt d (Kraken.label! hrkDevice).toBitVec 4 3 ∨ WordAt d (Kraken.label! hrkDevice).toBitVec 4 0)
-
 end
 
 end ProverAsm.Runtime
