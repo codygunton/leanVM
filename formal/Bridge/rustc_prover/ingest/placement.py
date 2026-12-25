@@ -364,9 +364,10 @@ def jump_tables(dirs, asm):
     return out
 
 
-def statics(asm, dirs):
+def statics(cfg, asm, dirs):
     """`proverData`: each writable static (`.data`, `.bss`; not thread-local) an ingested function names by a
-    RIP-relative operand, sorted, with its items from the assembly (`.bss` zeros as bytes)."""
+    RIP-relative operand, and each of the config's `statics` (a contract names it, its reader is not ingested), sorted,
+    with its items from the assembly (`.bss` zeros as bytes)."""
     ingested = {sym for _, fns in dirs for sym, _ in fns}
     writable, section = set(), ""
     with open(ASM, encoding="utf-8", errors="replace") as f:
@@ -384,6 +385,12 @@ def statics(asm, dirs):
             for m in re.finditer(r"([A-Za-z_.$][\w.$]*)(?:[+-]\d+)?\(%rip\)", arg):
                 if m.group(1) in writable:
                     named.add(m.group(1))
+    for c in cfg.get("statics", []):
+        if c["label"] not in writable:
+            sys.exit(f"placement.py: {c['label']} (`statics`): no writable static of the assembly")
+        if c["label"] in named:
+            sys.exit(f"placement.py: {c['label']} (`statics`): an ingested function names it; remove the entry")
+    named |= {c["label"] for c in cfg.get("statics", [])}
     items = relro_items(ASM, named)
     out = []
     for lab in sorted(named):
@@ -516,7 +523,7 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
     tables |= {c["label"] for c in consts}
     relro = relro_tables(cfg, lean, asm, dirs)
     tables |= {lab for lab, _ in relro}
-    data = statics(asm, dirs)
+    data = statics(cfg, asm, dirs)
     tables |= {lab for lab, _ in data}
     # The data a relative word of `proverRelro` names, which the check places at the table's address plus the word; a
     # jump table's words name blocks of its function's code.
@@ -557,7 +564,8 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
                         "bytes, the 8-byte words the loader fills with a symbol's address and the 4-byte words the linker "
                         "fills with a symbol's address minus the table's, the assembly's.", relro_rows(relro))
     data_def = chunked("proverData", "List (Label × List RelroItem)",
-                       "The writable statics the ingested code names (`.data`, `.bss`), each the bytes it holds when "
+                       "The writable statics (`.data`, `.bss`) that the ingested code names, and `rodata-contracts.json`'s "
+                       "`statics`, which a contract names and code that is not ingested reads, each the bytes it holds when "
                        "the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's "
                        "address, the assembly's.", relro_rows(data))
     total = sum(len(v) for v in ext.values())

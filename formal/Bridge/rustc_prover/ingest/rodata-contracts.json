@@ -77,6 +77,10 @@
     {"class": "spilled panic message", "note": "a panic's message the analysis does not follow to the panic: spilled to the stack", "labels": [".Lanon.8452a034753561ef8dfe2924a1481160.294", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.103", ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.32", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.436"]},
     {"class": "panic Location", "note": "the `Location` `execute.rs:594:44` (inlined into `segments::run` and `Mem::conflict`): `segments::run` reads its address only (`leaq`, never its bytes): it spills it to the frame at `432` in the prologue (assembly line 194644, `HeadSlots.anon`) and passes it in RDX to `panic_bounds_check`, a stop entry, at 199651, 199692, 199717 and 199805, which alone reads the bytes", "labels": [".Lanon.fa7bb112913a791c48da4d7d7df50f96.331"]}
   ],
+  "statics": [
+    {"label": "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix8ENV_LOCK", "note": "`envLockLabel` (`Statement/Runtime/Pool.lean`): the pool's setup reads the environment through std's `getenv`, which is not ingested"},
+    {"label": "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx17STATX_SAVED_STATE.0", "note": "`statxStateLabel`: `TOPOLOGY`'s setup writes it in std's `try_statx`, which is not ingested"}
+  ],
   "relocated": [
     ".Lanon.0e00032d7fdf1d0fe2533a7209ff0aa2.2",
     ".Lanon.1c3fde9392cb6b7d548c96c127253740.10",

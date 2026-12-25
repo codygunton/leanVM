@@ -1048,6 +1048,63 @@ def topologyInitLabel : Label :=
 def poolInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_"
 
+/-! ## std's private statics
+
+The setups of `TOPOLOGY` and `POOL` run code of std that writes statics no other function of the pinned prover
+relies on. They are the PROGRAM's memory (`.data`, `.bss`, and `.tdata` in the calling thread's block), placed by
+the loader, so the contracts name them (`StdStatic`) in what they write and ask for them apart from the runtime's
+memory (`StdReady`); they are not the runtime's (`RtState.own`). What std keeps inside the C library (the record of
+a thread-local's destructor, `CxaThreadAtexitSpec`) is the C library's own memory, so the runtime's. -/
+
+/-- `std::thread::spawn_unchecked`'s `MIN`: the default stack size plus one, `0` until the first spawn (8 bytes). -/
+def spawnMinLabel : Label := "_RNvNCNvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_unchecked03MIN.0"
+/-- `ThreadId::new`'s `COUNTER`, the last id given (8 bytes). -/
+def threadIdCounterLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER"
+/-- `min_stack_size`'s `DLSYM`: `1` until `dlsym` is asked for `__pthread_get_minstack`, then its answer
+(8 bytes). -/
+def minStackDlsymLabel : Label :=
+  "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix14min_stack_size5DLSYM.1"
+/-- `ENV_LOCK`, the lock on the environment (12 bytes: the state word, the writers' word, the poison byte). -/
+def envLockLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix8ENV_LOCK"
+/-- `try_statx`'s `STATX_SAVED_STATE` (1 byte). -/
+def statxStateLabel : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx17STATX_SAVED_STATE.0"
+/-- The offset of `SPAWN_HOOKS` in its module's block of thread-local storage: the `…SPAWN_HOOKS…@DTPOFF`
+operand. -/
+def spawnHooksDtpoffLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- `SPAWN_HOOKS` of the thread whose block of thread-local storage is at `tb` (16 bytes): the list of hooks at
+`0`, its state byte at `8` (`1` until its destructor is registered). -/
+def spawnHooksCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 :=
+  tb + (Kraken.label! spawnHooksDtpoffLabel).toBitVec
+
+/-- **std's private statics**, as the thread whose block of thread-local storage is at `tb` sees them. -/
+def stdStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(addrOf spawnMinLabel, 8), (addrOf threadIdCounterLabel, 8), (addrOf minStackDlsymLabel, 8),
+    (addrOf envLockLabel, 12), (addrOf statxStateLabel, 1), (spawnHooksCell tb, 16)]
+
+/-- **A byte of std's private statics** (`stdStatics`): the bytes the setups of `TOPOLOGY` and `POOL` may write
+besides those each contract names by itself. -/
+def StdStatic [Kraken.Labels] (tb p : BitVec 64) : Prop := ∃ r ∈ stdStatics tb, InRange r.1 r.2 p
+
+/-- **std's private statics at a setup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: data memory
+that does not wrap around, pairwise apart, apart from the runtime's GOT slots, off the stack and the return
+address, none of the runtime's memory, and none of the bytes `R` that the setup reads or writes under another
+name. Facts of the loaded image (the statics' places, `tb`'s block) and of the memory the runtime starts with. -/
+def StdReady [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (R : BitVec 64 → Prop) (m : MachineData) :
+    Prop :=
+  (∀ r ∈ stdStatics tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2) ∧
+    (stdStatics tb).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    ∀ p, StdStatic tb p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ¬ R p
+
+/-- **The values std's private statics hold before the first spawn**: `ENV_LOCK` free (its state word `0`; any
+other would send a reader into a futex wait), `min_stack_size`'s `DLSYM` the image's `1` (the code calls any other
+nonzero word), no spawn hook and `SPAWN_HOOKS`' state byte `0` or `1`. The image holds them; a finished call of
+`std::env::var` leaves the lock free, and only a spawn writes the others. The other statics' values do not matter. -/
+def StdIdle [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d (addrOf envLockLabel) 4 0 ∧ WordAt d (addrOf minStackDlsymLabel) 8 1 ∧
+    WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
+
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of

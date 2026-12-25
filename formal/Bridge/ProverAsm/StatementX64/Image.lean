@@ -90,14 +90,22 @@ def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
 
 /-! ## The image against the call's objects and the runtime -/
 
+/-- The thread-locals the contracts name, as the link places them in the program's block of thread-local storage:
+their `@DTPOFF`s and their sizes. `SCRATCH`, `WORKER_ID`, `IN_TASK`, `KEYS`, `SPAWN_HOOKS`. -/
+def tlsCellOffs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(addrOf scratchDtpoffLabel, scratchCellBytes), (addrOf workerIdDtpoffLabel, 8), (addrOf inTaskDtpoffLabel, 1),
+    (addrOf keysDtpoffLabel, keysBytes), (addrOf spawnHooksDtpoffLabel, 16)]
+
 /-- **The image's sections are apart**: no byte of a read-only table is in a relocated table or a
-static, no byte of a relocated table is in a static, and the statics are pairwise apart. (Two read-only
+static, no byte of a relocated table is in a static, the statics are pairwise apart, and so are the thread-locals
+in their block (`tlsCellOffs`, by bytes: an offset may be negative, modulo `2 ^ 64`). (Two read-only
 tables may share bytes: the linker merges equal constants.) A fact about the link, of `ImageData`'s kind. -/
 def ImageSectionsApart [Kraken.Labels] : Prop :=
   (∀ p, InRegions (tableRegions proverRodata) p →
     ¬ InRegions (relroRegions proverRelro ++ relroRegions proverData) p) ∧
   (∀ p, InRegions (relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
-  Disjoint (relroRegions proverData)
+  Disjoint (relroRegions proverData) ∧
+  tlsCellOffs.Pairwise fun a b ↦ ∀ p, InRange a.1 a.2 p → ¬ InRange b.1 b.2 p
 
 /-- **The image is safe from the runtime**: its regions are mapped and do not wrap around, apart from the
 runtime's GOT slots, none of the runtime's (`σ`), and in no live heap block; and its sections are apart
@@ -185,10 +193,11 @@ def hostWorkerCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 := tb + addrOf w
 
 /-- **The dispatcher's thread-local cells**, with its block of thread-local storage at `tb`, its
 `WORKER_ID` at `cell` and the NTT's `SCRATCH` at `@DTPOFF` `off`: `SCRATCH`'s cell, `WORKER_ID`'s word,
-`IN_TASK`'s byte and `RandomState`'s `KEYS`. -/
+`IN_TASK`'s byte, `RandomState`'s `KEYS` and `std`'s `SPAWN_HOOKS`. -/
 abbrev TlsCells [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
   InRange (scratchCell tb off) scratchCellBytes p ∨ InRange cell 8 p ∨
-    InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRange (keysCell tb) keysBytes p
+    InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRange (keysCell tb) keysBytes p ∨
+    InRange (spawnHooksCell tb) 16 p
 
 /-- A static as the image holds it: its start-of-program items (`proverData`: bytes, `.bss` zeros, or
 relocated words). -/
@@ -210,10 +219,11 @@ call left it:
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
 - `RandomState`'s thread-local `KEYS` (24 bytes: the keys and the state byte, any value) data memory
   that does not wrap around;
-- while the pool is not set up, `WORKER_ID` does not wrap around (`PoolReadyCore` states it of a pool that is set up; no
-  other premise gives it).
+- while the pool is not set up, what its setup asks beside: `WORKER_ID` does not wrap around (`PoolReadyCore` states it
+  of a pool that is set up; no other premise gives it), and `std`'s private statics are as before the first spawn
+  (`StdIdle`: the image's values; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
 
-`M` holds the dispatcher's thread-locals (`IN_TASK`, `WORKER_ID`, `SCRATCH`, `KEYS`), the scratches' lines, the
+`M` holds the dispatcher's thread-locals (`TlsCells`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
 the image gives or a state a return of the entries leaves: no call leaves a static mid-initialization (a
 `Once` stores `COMPLETE` last, and a panic ends the run at a stop entry). -/
@@ -221,6 +231,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     (d : DataMem) : Prop :=
   (Fresh d topologyLabel ∨ ∃ T, TopologyAt T d) ∧
     ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ NoWrap cell 8 ∧
+        StdIdle tb d ∧ Mapped d (spawnHooksCell tb) 16 ∧ NoWrap (spawnHooksCell tb) 16 ∧
         ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
           ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧
