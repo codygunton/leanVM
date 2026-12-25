@@ -93,8 +93,8 @@ theorem u16_small [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowO
     fun σ m hm => (hfg σ m hm.1).mono fun _ ⟨h1, h2, h3⟩ =>
       ⟨h1, h2, fgPost8_of_al hm.1.2.2.1.2 hm.2 h3⟩
   exact Eventually.bind (GrowOne.entry_step hp
-    (u16WE.trans (rfl : _ = some [callLeaf verifierFgSym 2 (some 2) 16])) hfg' ⟨by decide, le_rfl⟩
-    hbr hS (by decide) hpre) fun st ⟨g, hA⟩ =>
+    (u16WE.trans (rfl : _ = some [callLeaf verifierFgSym 2 (some 2) 16])) hfg'
+    ⟨by decide, Nat.le_refl _⟩ hbr hS (by decide) hpre) fun st ⟨g, hA⟩ =>
       GrowOne.post_step hp (u16WP.trans rfl) hpre (by omega) (by decide) (by decide) hA
 
 /-- **The u16 copy's error is the allocator's**: at the cut after `finish_grow`, for a capacity of at
