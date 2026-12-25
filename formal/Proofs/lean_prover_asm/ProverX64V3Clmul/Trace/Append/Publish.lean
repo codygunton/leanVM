@@ -1663,8 +1663,9 @@ theorem pub_pool (t : Tbl) {k kw : Nat} (hp : Placed t.pseg k) (hpw : Placed t.w
     {st : MachineState} (h : P25 t k F it n C dp T d0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
       (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) st := by
+  have hT : 2 ≤ T := h.2.2.1
   refine Eventually.bind (pub_lock t hp hy hpp h) fun st2 h2 ↦ ?_
-  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h.2.2.1 h2.2.2.1
+  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hT h2.2.2.1
   have hpa := h2.2.2.1
   have hgot := hy.rt.2.2.1 "syscall" (by simp [runtimeSyms])
   have hgotW : WordAt st2.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=

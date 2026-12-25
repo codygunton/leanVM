@@ -19,7 +19,7 @@ namespace ProverAsm.Contract.Commit.MleEvalPar
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Runtime (poolMem_congr)
+open ProverX64V3Clmul.Runtime (poolMem_congr_of)
 
 @[expose] public section
 
@@ -95,8 +95,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       tauto
     exact Fragment.not_scratchRet_of_offStack hstk
       (hr'.elim (fun h ↦ (hrg.1.1 r h).1) fun h ↦ (hrg.2.1 r h).1) hq
-  have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
-    fun q hq ↦ ag q (hsa.2.2.2 q (.inl (.inr (.inl hq)))).1
+  have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
+    fun hT q hq ↦ ag q (hsa.2.2.2 q (.inl ⟨hT, .inr (.inl hq)⟩)).1
   have hroSub : (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)).Sublist
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) := by
     rw [vtableRegions_dispatch_append]
@@ -168,7 +168,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     obtain ⟨hm0, hro'⟩ := hro r ((hroSub.append htls).append_right _ |>.subset hr)
     refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
     obtain ⟨ho, hp⟩ := hro' i hi
-    exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm)⟩
+    exact ⟨ho, fun hpm ↦ hp ((poolMem_congr_of harr _).mp hpm)⟩
   · -- `RegionsRo`: fewer writable regions, the same tables.
     rw [hmr]
     unfold RegionsRo Regions
@@ -185,8 +185,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     exact ⟨hpf.1, fun p hp hin ↦ hpf.2 p hp (hmono (hsub.append_right _) p hin)⟩
   · -- `SharedApart`: the pool's memory is the same.
     rw [hmr]
-    refine ⟨fun q hq ↦ hsa.1 q ((poolMem_congr harr q).mp hq), hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_⟩
-    obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2 q (hq.imp_left (poolMem_congr harr q).mp)
+    refine ⟨fun q hq ↦ hsa.1 q ((poolMem_congr_of harr q).mp hq), hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_⟩
+    obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2 q (hq.imp_left (poolMem_congr_of harr q).mp)
     exact ⟨by rw [hSR]; exact h1, h2, h3, fun hin ↦ h4 (hmono (hsub.append_left _) q hin)⟩
   · -- The `tls_index`'s offset word.
     refine htw.of_agree fun i hi ↦ ag _ (offR (addrOf inTaskTlsIndexLabel, 16) ?_ _ ?_)

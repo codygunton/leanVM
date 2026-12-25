@@ -27,10 +27,10 @@ variable [Kraken.Labels] {E : PoolEnv} {d d' : DataMem}
 @[expose] def Same (E : PoolEnv) (d d' : DataMem) : Prop :=
   ∀ q, EnvReads E.T E.pool E.wp E.cell E.tb E.sc d q → d'.get? q = d.get? q
 
-/-- The workers' array is among the bytes read. -/
-theorem Same.array (h : E.Same d d') (q : BitVec 64) (hq : InRange E.wp (workerBytes * E.T) q) :
+/-- With two threads or more, the workers' array is among the bytes read. -/
+theorem Same.array (h : E.Same d d') (hT : 2 ≤ E.T) (q : BitVec 64) (hq : InRange E.wp (workerBytes * E.T) q) :
     d'.get? q = d.get? q :=
-  h q (.inl (.inl (.inl (.inl (.inr (.inl hq))))))
+  h q (.inl (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))))
 
 /-- `TABLES`' 56 bytes and its buffers are among the bytes read. -/
 theorem Same.tables (h : E.Same d d') (q : BitVec 64)
@@ -49,12 +49,12 @@ theorem Same.tables56 (h : E.Same d d') : ProverAsm.Statement.X64.Agree d d' (ad
 /-- **The bytes a dispatch writes** are the same in memory that agrees on the bytes it reads. -/
 theorem writes_congr (h : E.Same d d') (p : BitVec 64) : E.Writes d' p ↔ E.Writes d p := by
   unfold Writes
-  rw [ProverX64V3Clmul.Runtime.poolMem_congr h.array p]
+  rw [ProverX64V3Clmul.Runtime.poolMem_congr_of h.array p]
 
 /-- **The bytes a dispatch reads or writes** are the same in memory that agrees on the bytes it reads. -/
 theorem bytes_congr (h : E.Same d d') (p : BitVec 64) : E.Bytes d' p ↔ E.Bytes d p := by
   unfold Bytes EnvReads ProveStateReads ProveUninitReads PoolReads DispatchReads
-  rw [writes_congr h p, ProverX64V3Clmul.Runtime.poolMem_congr h.array p,
+  rw [writes_congr h p, ProverX64V3Clmul.Runtime.poolMem_congr_of h.array p,
     ProverAsm.Statement.X64.gPowBlocks_congr h.tables56]
 
 /-- What `ProveState` and `ProveStateUninit` share (`IN_TASK`, `TABLES`, the hole). -/
@@ -79,10 +79,10 @@ theorem proveState_keep {σ : RtState} {m m' : MachineData}
   refine ⟨htb, PoolReady.of_agree hpr hk (fun q hq _ ↦ h q (.inl (.inl hq))) (fun _ hb ↦ hb) (fun _ hb ↦ hb)
     (fun _ ho ↦ .inl ho), hin', hg', fun r hr ↦ ⟨fun i hi ↦ hk _ ((hrs r hr).1 i hi), fun i hi ↦
       ⟨((hrs r hr).2 i hi).1, fun hp ↦
-        ((hrs r hr).2 i hi).2 ((ProverX64V3Clmul.Runtime.poolMem_congr h.array _).mp hp)⟩⟩,
+        ((hrs r hr).2 i hi).2 ((ProverX64V3Clmul.Runtime.poolMem_congr_of h.array _).mp hp)⟩⟩,
     hap, hhu', fun q hq ↦ hk _ (hmap q ?_)⟩
   unfold EnvReads ProveStateReads ProveUninitReads PoolReads DispatchReads at hq ⊢
-  rwa [ProverX64V3Clmul.Runtime.poolMem_congr h.array q,
+  rwa [ProverX64V3Clmul.Runtime.poolMem_congr_of h.array q,
     ProverAsm.Statement.X64.gPowBlocks_congr h.tables56] at hq
 
 /-- **A pool not set up across writes elsewhere** (`PoolFresh`): memory that keeps what the setup and a closure run in
@@ -108,7 +108,7 @@ theorem proveStateUninit_keep {σ : RtState} {T : Nat} {m m' : MachineData}
   obtain ⟨htb, htopo, hfr, hnw, hga, hin, hg, hro, hap, hhu, hmap⟩ := hst
   obtain ⟨hin', hg', hhu'⟩ := shared_keep h hk hh hin hg hhu
   refine ⟨htb, htopo.imp (fun ht ↦ ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht.1 fun _ hi ↦
-      h _ (.inr (.inl (inRange_add hi))), ht.2⟩) (fun hf ↦
+      h _ (.inr (.inl (inRange_add (Nat.lt_of_lt_of_le hi (by decide))))), ht.2⟩) (fun hf ↦
       ProverAsm.Runtime.WordAt.of_agree hf fun i hi ↦ h _ (.inr (.inl ?_))),
     poolFresh_keep hfr h hk, hnw, hga, hin', hg', fun r hr ↦ ⟨fun i hi ↦ hk _ ((hro r hr).1 i hi), (hro r hr).2⟩,
     hap, hhu', fun q hq ↦ hk _ (hmap q ?_)⟩
@@ -142,7 +142,8 @@ theorem State.keep {σ : RtState} {m m' : MachineData} (hst : E.State σ m) (h :
 /-- **The pool held across writes elsewhere**, set up or not. -/
 theorem Held.keep {σ : RtState} (hst : E.Held σ d) (h : E.Same d d') (hk : Kept d d')
     (hh : ∀ p, InHole p → (d.get? p).isNone → (d'.get? p).isNone) : E.Held σ d' :=
-  ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree hst.1 fun _ hi ↦ h _ (.inr (.inl (inRange_add hi))),
+  ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree hst.1 fun _ hi ↦
+      h _ (.inr (.inl (inRange_add (Nat.lt_of_lt_of_le hi (by decide))))),
     fun m' hm' ↦ by
       subst hm'
       exact State.keep (hst.2 { m' with dmem := d } rfl) h hk hh⟩
