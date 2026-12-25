@@ -155,8 +155,6 @@ theorem scratchRet_zero {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero] at h
   have e : q - (rspOf m - BitVec.ofNat 64 S) = q - rspOf m + BitVec.ofNat 64 S := by
     rw [BitVec.sub_eq_add_neg, BitVec.neg_sub, BitVec.sub_eq_add_neg q, BitVec.add_assoc]
-    congr 1
-    rw [BitVec.sub_eq_add_neg, BitVec.add_comm]
   rw [e, BitVec.toNat_add, BitVec.toNat_ofNat]
   have h1 := Nat.mod_le ((q - rspOf m).toNat + S % 2 ^ 64) (2 ^ 64)
   have h2 := Nat.mod_le S (2 ^ 64)
@@ -259,6 +257,7 @@ theorem plan_tramp (hcl : PlanClaimSpec rt S) (σ : RtState) (lines : Nat → Bi
   · refine (hlive b).trans ⟨fun h ↦ h.imp_left (·.1), fun h ↦ h.imp_left fun h' ↦
       ⟨h', List.not_mem_nil⟩⟩
 
+omit [Host] in
 /-- **With no task the facts hold of the call's memory itself** (`eo_disp`'s `hempty`). -/
 theorem planVal_empty (d : MachineData) : PlanVal Nm e ls 0 σ lines σ lines d d := by
   refine ⟨rfl, fun _ _ h ↦ h, ?_, fun _ ↦ ⟨⟨0#64, 0#64⟩, ⟨0#64, 0#64⟩⟩,

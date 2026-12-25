@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Prove
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.WriteSafe

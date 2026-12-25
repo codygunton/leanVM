@@ -81,6 +81,22 @@ private theorem not_both {a b q : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb :
   unfold Apart at hap
   omega
 
+/-! The numbers of the function's stack, over variables: `r` the entry's RSP, `s` the callees' stack, `f` the
+frame, `b` its base. -/
+
+private theorem stk_fits {r s f : Nat} (h1 : s + f ≤ r) (h2 : r + 8 ≤ 2 ^ 64) :
+    r - (s + f) + (s + f + 8) ≤ 2 ^ 64 := by
+  omega
+
+private theorem stk_plan {r s f b x : Nat} (h1 : s + f ≤ r) (h4 : b = r - f) (hf : 672 ≤ f)
+    (h5 : b + 608 ≤ x) (h6 : x < b + 680) : r - (s + f) ≤ x ∧ x < r - (s + f) + (s + f + 8) := by
+  omega
+
+private theorem stk_call {r s f b x t : Nat} (h1 : s + f ≤ r) (h4 : b = r - f) (hT : t ≤ s)
+    (h : b - t ≤ x ∧ x < b - t + (t + 8)) :
+    (r - (s + f) ≤ x ∧ x < r - (s + f) + (s + f + 8)) ∧ x < b + 8 := by
+  omega
+
 section
 variable [Kraken.Labels] {c : Call} {q : BitVec 64}
 
@@ -109,10 +125,9 @@ theorem plan_stack (he : Entry c) (h : InRange (planAt c + 8#64) 72 q) :
     scratchRet c.m0 (c.S + frameSize) q := by
   obtain ⟨h1, h2, h3, h4⟩ := rsp_nums he
   obtain ⟨h5, h6⟩ := plan_nums he h
-  have hF : frameSize = 2896 := rfl
   unfold scratchRet
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h3]; omega), h3]
-  omega
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h3]; exact stk_fits h1 h2), h3]
+  exact stk_plan h1 h4 (by decide) h5 h6
 
 /-- A byte of the callee's stack at a call from the frame's base is the function's, below the
 frame's `8`. -/
@@ -128,8 +143,8 @@ theorem call_stack (he : Entry c) {m : MachineData} (hsp : rspOf m = c.fr.base) 
     rw [e, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
   unfold scratchRet at h ⊢
   rw [hsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb]; omega), hb] at h
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h3]; omega), h3]
-  omega
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h3]; exact stk_fits h1 h2), h3]
+  exact stk_call h1 h4 hT h
 
 omit [Kraken.Labels] in
 /-- A byte of data memory at the entry, none of the runtime's, is not heap. -/
@@ -177,7 +192,7 @@ theorem eoReads_ok (he : Entry c) (hc : KitCaller c) {σ' : RtState} {bl pb : Li
       obtain ⟨h1, h2, h3, -⟩ := rsp_nums he
       unfold NoWrap
       rw [h3]
-      omega
+      exact stk_fits h1 h2
     refine key p ?_ ?_ fun hs ↦ not_both hstk hnw hap hs h
     · rw [e]; exact hm i hi
     · rw [e]; exact ho i hi
@@ -218,7 +233,7 @@ theorem eoReads_off_ro [Host] {c : Call} (he : Entry c) (hc : KitCaller c) {objs
       obtain ⟨h1, h2, h3, -⟩ := rsp_nums he
       unfold NoWrap
       rw [h3]
-      omega
+      exact stk_fits h1 h2
     exact not_both (hS.noWrap r hr) hstk (hS.offStack r hr) hin (plan_stack he h)
   · obtain ⟨i, hi, e⟩ := inRange_addr h
     obtain ⟨j, hj, e'⟩ := inRange_addr hin

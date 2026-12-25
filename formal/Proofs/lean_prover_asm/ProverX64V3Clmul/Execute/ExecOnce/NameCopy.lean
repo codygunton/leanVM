@@ -62,7 +62,7 @@ theorem strA_eval {E : Env} :
   congr 1
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
-  simp only [Nat.mod_add_mod, Nat.add_mod_mod, Nat.mod_mul_mod, Nat.mul_mod_mod]
+  simp only [Nat.add_mod_mod, Nat.mod_mul_mod, Nat.mul_mod_mod]
   rw [show ∀ x : Nat, (x + x * 4) * 8 = 40 * x from fun x => by omega]
 
 end
