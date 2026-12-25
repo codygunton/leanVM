@@ -54,10 +54,15 @@ theorem full_and_mask {K V : Type} [DecidableEq K] {hash : K → Nat} {g : RawTa
     · -- fewer than sixteen buckets: the buckets' bytes again
       have hn4 : n < 4 := by
         by_contra hc
-        have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show 4 ≤ n by omega)
+        have h4 : 2 ^ 4 ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) (by omega)
+        have h16' : (2 : Nat) ^ 4 = 16 := by norm_num
         omega
+      have hv : g.mask + 1 = 1 ∨ g.mask + 1 = 2 ∨ g.mask + 1 = 4 ∨ g.mask + 1 = 8 := by
+        have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+        rcases this with rfl | rfl | rfl | rfl <;> simp [hn]
       have e : (g.mask + 1 + t) % 2 ^ n = g.mask + 1 + t - 16 := by
-        interval_cases n <;> simp at hn <;> omega
+        rw [← hn]
+        rcases hv with hv | hv | hv | hv <;> rw [hv] <;> omega
       rw [e]
       exact hf
 
