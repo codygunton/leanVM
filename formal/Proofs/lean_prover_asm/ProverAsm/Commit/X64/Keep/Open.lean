@@ -262,11 +262,13 @@ theorem keepCall_run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     rw [rwOf, nLanes_eq h]
     exact (rowsOf_blockRows_commit msg _ _ _ _ _ β (by omega) hrw0 hβ1).symm
 
-/-- **What `commit_keeping`'s proof leaves open, but the windows' realization** (`KeepOpen`): the Merkle sink's
+/-- **What `commit_keeping`'s proof leaves open, but the windows' realization and `transform`'s entry predicate**
+(`KeepOpen`): the Merkle sink's
 calls match their steps (`keepCall_run`, one segment a call), given the code placed, the callees' contracts each
 with its stack below `absorb`'s frame and the sink's code realizing its claims' steps on each window (`hreal`,
-decision 10's `SinkStepsRealized`). -/
-theorem keepOpen_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+decision 10's `SinkStepsRealized`), and `E` at `transform`'s calls (`hentry`). -/
+theorem keepOpen_of {E : ProverAsm.Contract.Commit.TransformEntryPred} {Sr : Nat}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {kc ka ki kq : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -278,14 +280,18 @@ theorem keepOpen_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hmc : MemcpySpec Sm) (hSm : Sm + Absorb.fsz ≤ Ss) (hcomp : CompleteSpec Sc lanes)
     (hSc : Sc + Absorb.fsz ≤ Ss)
     (hreal : ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
-      ∀ a, FlagsGap cx.G0 d.dmem a → ∀ w, 0 < w → w ≤ 2 ^ pin.b →
+      ∀ a, FlagsGap cx.G0 d.dmem a → (∀ i < cx.G0, InHole (a + BitVec.ofNat 64 i)) → ∀ w, 0 < w → w ≤ 2 ^ pin.b →
         WinRealized rt Ss T sc m0 msg cx pin (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
           (merkleHeap (frameAt m0 1344)) (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-          (keepArena σ0 T sc lanes m0 pin) a w) :
-    KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0 :=
-  fun pin σ d hps cx hcx a hg ↦
+          (keepArena σ0 T sc lanes m0 pin) a w)
+    (hentry : ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
+      ∀ a, FlagsGap cx.G0 d.dmem a → (∀ i < cx.G0, InHole (a + BitVec.ofNat 64 i)) →
+        EntryReady E rt S Sr Ss σ0 T pool wp cell sc m0 msg (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
+          (merkleHeap (frameAt m0 1344)) (holeJ (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin))) :
+    KeepOpen E rt S Sr Ss lanes σ0 T pool wp cell sc msg m0 :=
+  fun pin σ d hps cx hcx a hg hin ↦
     ⟨closureMatches_of_run fun _ _ _ _ _ hp _ ↦ keepCall_run h hS hps hcx hg hpc hkc hpa hpi hpq hcall hcal hSo
-      hleaf hSl hhm hSh hmc hSm hcomp hSc hp, hreal pin σ d hps cx hcx a hg⟩
+      hleaf hSl hhm hSh hmc hSm hcomp hSc hp, hreal pin σ d hps cx hcx a hg hin, hentry pin σ d hps cx hcx a hg hin⟩
 
 end
 
