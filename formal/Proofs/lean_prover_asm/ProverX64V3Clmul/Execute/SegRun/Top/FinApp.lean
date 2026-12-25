@@ -26,8 +26,9 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt RowSetAt rowSetBlocks rowBytes)
-open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs outA mem_vecBlock)
-open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf)
+open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs AppOffs outA
+  mem_vecBlock)
+open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf SrcRow)
 open ProverX64V3Clmul.Hints (GPowHdr)
 
 @[expose] public section
@@ -436,6 +437,114 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
     · rw [esrc]
     · rw [esrc]
       exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _
+
+
+omit [Host] in
+/-- A chunk below the chunk count holds a row: `c < ⌈N / 2 ^ 14⌉` gives `2 ^ 14 c < N`. -/
+private theorem chunk_pos {N c : Nat} (h : c < (N + 16384 - 1) / 16384) :
+    0 < min 16384 (N - 16384 * c) := by
+  have h2 := (Nat.le_div_iff_mul_le (by decide : 0 < 16384)).1 h
+  omega
+
+/-- **The outputs' chunks' `Vec`s' ends and offsets at `AtFin`** (`AppOffs`, `Bs` the blocks `own`):
+- `vecNw`: output `j`'s table `tb` chunks' `Vec` (its `Rows`' outer header, `rowSetAt_tbl` of
+  `WalkKit.heap_rows`; `A`'s by `OutWords`) of a chunk or more has a block of `24 cap` bytes, among
+  `own`, live, so ending below `2 ^ 64` (`LiveMapped`), `nc ≤ cap`;
+- `offsB`: a chunk `c < nc` holds a row (`RowsAt`: `min (2 ^ 14) (N - 2 ^ 14 c)` of them), whose
+  offset index is below `ol j` (`SrcRow`), so `ol j > 0`; output `j`'s offsets are its run's counts'
+  `Vec` (`OutAt.run.counts`: pointer at `32`, length at `40`, `A`'s by its words), its block among
+  `own` (`WalkKit.heap_counts`), `ol ≤ cap`. -/
+theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L T : Nat}
+    (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) {A : ASrc} (hB : A.Bs = own)
+    (hw : OutWords A st.data.dmem base L)
+    (hop : ∀ j < L, WordAt st.data.dmem (outA base j + 32#64) 8 (A.op j).toNat)
+    (hol : ∀ j < L, WordAt st.data.dmem (outA base j + 40#64) 8 (A.ol j))
+    (hsr : ∀ tb' : Tbl, ∀ j < L, ∀ cc < A.nc tb' j, ∀ i < A.cl tb' j cc,
+      SrcRow tb'.kind (A.Q base L 0 tb') (A.start tb') (A.src tb') (A.bytes tb') st.data.dmem j cc i) :
+    AppOffs A base L := by
+  have so := h.base.sofar
+  obtain ⟨_, gs, _, ob, obl, -, -, -, -, -, hout, -, hobl, h24, -, h16, -⟩ := h.model
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have hlv : ∀ b ∈ own, b ∈ σ.live := fun b hb ↦ (h.ownLive b hb).1
+  have eA : ∀ (tb' : Tbl) j (k : Nat), SegRun.slot ob j + 48#64 + BitVec.ofNat 64 tb'.H +
+      BitVec.ofNat 64 k = outA base j + 48#64 + BitVec.ofNat 64 (tb'.H + k) := fun tb' j k ↦ by
+    rw [BitVec.add_assoc (SegRun.slot ob j + 48#64), ← BitVec.ofNat_add, eb]
+    rfl
+  -- output `j`'s table `tb'` `Rows` and `A`'s values
+  have key : ∀ (tb' : Tbl) j, j < L → ∃ hr N, RowsAt st.data.dmem
+      (SegRun.slot ob j + 48#64 + BitVec.ofNat 64 tb'.H) hr N ∧
+      (∀ b ∈ hr.blocks tb'.kind.size, b ∈ own) ∧ A.cp tb' j = hr.outer.ptr ∧
+      A.nc tb' j = hr.chunks.length := fun tb' j hj ↦ by
+    have hj' := hj
+    rw [eL] at hj'
+    obtain ⟨-, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj')
+    obtain ⟨rh, hrs, hrb⟩ := c.KS.heap_rows _ _ _ _ _ _ _ _ hheap
+    obtain ⟨hr, N, hR, hb⟩ := rowSetAt_tbl hrs tb'
+    have hp := hR.1.2.1
+    have hn := hR.1.2.2.1
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, eA] at hp
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, eA] at hn
+    exact ⟨hr, N, hR, fun b hb' ↦ hobl j hj' (hrb b (hb b hb')),
+      BitVec.eq_of_toNat_eq ((hw.cp tb' j hj).2.symm.trans hp.2), (hw.nc tb' j hj).2.symm.trans hn.2⟩
+  refine ⟨fun tb' j hj hn ↦ ?_, fun tb' j hj cc hc ↦ ?_⟩
+  · obtain ⟨hr, N, hR, hb, ecp, enc⟩ := key tb' j hj
+    have hle : A.nc tb' j ≤ hr.outer.cap.toNat := enc ▸ hR.1.2.2.2
+    have hc0 : hr.outer.cap ≠ 0 := fun h0 ↦ by
+      rw [h0] at hle
+      simp at hle
+      omega
+    have hm : (hr.outer.ptr, 24 * hr.outer.cap.toNat) ∈ own :=
+      hb _ (List.mem_append_left _ (mem_vecBlock 24 hc0))
+    have hlt := (so.apart.2.2 _ (hlv _ hm)).2.2.2.2.2
+    rw [ecp]
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hle) _) hlt
+  · obtain ⟨hr, N, hR, -, ecp, enc⟩ := key tb' j hj
+    have hc' : cc < hr.chunks.length := enc ▸ hc
+    obtain ⟨-, hv⟩ := hR.2.2.2 cc hc'
+    have evec : (A.Q base L 0 tb').vec j cc = hr.outer.ptr + BitVec.ofNat 64 (24 * cc) := by
+      show A.cp tb' j + BitVec.ofNat 64 (24 * cc) = _
+      rw [ecp]
+    have hl := hw.cl tb' j hj cc hc
+    rw [evec] at hl
+    have ecl : A.cl tb' j cc = min 16384 (N - 16384 * cc) := hl.2.symm.trans hv.2.2.1.2
+    have hnc : cc < (N + 16384 - 1) / 16384 := by
+      have hc2 := hc'
+      rw [hR.2.2.1] at hc2
+      exact hc2
+    have hcl : 0 < A.cl tb' j cc := by
+      rw [ecl]
+      exact chunk_pos hnc
+    obtain ⟨pc, -, -, -, -, hpc, -⟩ := hsr tb' j hj cc hc 0 hcl
+    have hol0 : 0 < A.ol j := Nat.lt_of_le_of_lt (Nat.zero_le _) hpc
+    -- output `j`'s counts' `Vec`
+    have hj' := hj
+    rw [eL] at hj'
+    obtain ⟨⟨x, hx⟩, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj')
+    have hcv := hx.run.counts
+    have e32 : SegRun.slot ob j + 24#64 + 8#64 = outA base j + 32#64 := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, eb]
+      rfl
+    have e40 : SegRun.slot ob j + 24#64 + 16#64 = outA base j + 40#64 := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, eb]
+      rfl
+    have hp := hcv.2.1
+    have hn := hcv.2.2.1
+    rw [e32] at hp
+    rw [e40] at hn
+    have eop : A.op j = x.counts.ptr := BitVec.eq_of_toNat_eq ((hop j hj).2.symm.trans hp.2)
+    have eol : A.ol j = x.pcs := (hol j hj).2.symm.trans hn.2
+    have hle : A.ol j ≤ x.counts.cap.toNat := eol ▸ hcv.2.2.2
+    have hc0 : x.counts.cap ≠ 0 := fun h0 ↦ by
+      rw [h0] at hle
+      simp at hle
+      omega
+    have hm : (x.counts.ptr, 4 * x.counts.cap.toNat) ∈ obl j :=
+      c.KS.heap_counts _ _ _ _ _ _ _ _ _ _ hheap hcv _ (mem_vecBlock 4 hc0)
+    refine ⟨_, by rw [hB]; exact hobl j hj' hm, ?_, ?_⟩
+    · rw [eop]
+    · rw [eop]
+      exact Nat.add_le_add_left (Nat.mul_le_mul_left 4 hle) _
 
 end
 
