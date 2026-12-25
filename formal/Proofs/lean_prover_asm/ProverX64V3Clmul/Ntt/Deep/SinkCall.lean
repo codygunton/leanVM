@@ -106,20 +106,21 @@ theorem usize_byte0 {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) 
   rw [ProverAsm.Bus.X64.bytes_of_usizeAt h 0 (by decide)]
   simp [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1]
 
-/-- **The claim's own bytes are `Safe`**: the frame, `memset`'s GOT slot, worker `0`'s cell, the job's regions. -/
-theorem Ok.own_safe (hx : x.Ok) {a : BitVec 64} (h : x.Own a) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H a := by
+/-- **The claim's own bytes are `Safe`** (up to the tables' bytes among the sink's, `Jw`): the frame, `memset`'s GOT
+slot, worker `0`'s cell, the job's regions. -/
+theorem Ok.own_safe (hx : x.Ok) {a : BitVec 64} (h : x.Own a) : Safe x.σ0 x.T x.lines x.m0 x.Jw x.H a := by
   rcases h with h | h | h | h
-  · exact hx.stack_safe (hx.frame_stack h)
+  · exact safe_jw (hx.stack_safe (hx.frame_stack h))
   · obtain ⟨e, hl⟩ := inRange_base h
     have hgs := hx.got
     have hm := (hgs.1 _ memset_mem)
-    refine ⟨fun hj ↦ hx.jb_got (jx_jb hj) memset_mem hl e, by rw [← e]; exact hm.2.2 _ hl,
+    refine ⟨fun hj ↦ hx.jb_got (jx_jb hj.1) memset_mem hl e, by rw [← e]; exact hm.2.2 _ hl,
       by rw [← e]; exact hm.1.1 _ hl, fun b hb hin ↦ ?_, fun i hi hin ↦ ?_⟩
     · exact ((hx.heap.1 b hb).2 a hin).2.1 "memset" memset_mem _ hl (inRange_one.mpr e)
     · rcases Nat.eq_zero_or_pos (x.lines i).2 with h0 | h0
       · unfold InRange lineBlock at hin; rw [h0] at hin; exact absurd hin (Nat.not_lt_zero _)
       · exact hgs.2.1 _ ((hx.tls i hi).2.1 h0) "memset" memset_mem _ hl (by rw [e]; exact hin)
-  · exact hx.cell_safe hx.T_pos h
+  · exact safe_jw (hx.cell_safe hx.T_pos h)
   · exact hx.jb_safe (let ⟨r, hr, hin⟩ := h; ⟨r, List.mem_append_left _ hr, hin⟩)
 
 /-- **The sink's precondition at task `t`'s call**: RSP `160` bytes below the entry's, RDI the sink's environment,
@@ -169,7 +170,7 @@ theorem Ok.sinkPre (hx : x.Ok) (hdef : x.defer = false) {s : Sink × SinkJob} (h
   have htw : ∀ i < 8 * x.chunk, InRange x.w (8 * x.len) (x.taddr t + BitVec.ofNat 64 i) := fun i hi ↦
     (hx.task_win htk (inRange_add' hi)).1
   have hsafe : ∀ i < 8 * x.chunk, Safe x.σ0 x.T x.lines x.m0 x.Jx x.H (x.taddr t + BitVec.ofNat 64 i) :=
-    fun i hi ↦ hx.jb_safe (win_mem (htw i hi))
+    fun i hi ↦ hx.win_safe (htw i hi)
   -- the block ready, moved across the window's write and the claim's unstated bytes
   obtain ⟨hinv, hb, hwf, hmap, hoff⟩ := hx.readyE' hlo (Nat.le_of_lt hhi)
   have hr : x.rows (x.E t) t = x.rows x.m0.dmem t := rows_congr hx fun b hb' ↦
@@ -179,7 +180,7 @@ theorem Ok.sinkPre (hx : x.Ok) (hdef : x.defer = false) {s : Sink × SinkJob} (h
   have hG : ∀ p, x.TaskB t p → ¬ x.Jx p ∧ ¬ HeapAt x.H (x.W t (x.E t)) p := fun p hp ↦ by
     obtain ⟨b, hb', _, ep⟩ := taskB_def.mp hp
     subst ep
-    exact ⟨(hx.jb_safe (win_mem (inRange_add' hb'))).1, fun ⟨bl, hbl, hin⟩ ↦ hoff b hb' bl (hHW ▸ hbl) hin⟩
+    exact ⟨(hx.win_safe (inRange_add' hb')).1, fun ⟨bl, hbl, hin⟩ ↦ hoff b hb' bl (hHW ▸ hbl) hin⟩
   have htr := hx.jtransfer hG ⟨x.E t, hx.jrefl _, hsW⟩
   have htr2 := hx.jtransfer (G := G) (m := d.dmem) (fun p hp ↦ ⟨acc.offJ p hp, fun ⟨b, hb', hin⟩ ↦ acc.offH p hp b hb' hin⟩)
     acc.rel
@@ -239,19 +240,46 @@ theorem Ok.sinkPre (hx : x.Ok) (hdef : x.defer = false) {s : Sink × SinkJob} (h
     rw [hrdx] at hin
     exact acc.safe_not_heap (hsafe i hi) b hb' hin
 
+/-- **The sink's call keeps the tables**: its writes of the sink's bytes are off `twiddle`'s tables. A table's byte
+among the sink's is fixed by the sink's invariant (`Ok.jtab`), which holds before the call and after it (the
+effects' at task `t + 1`, moved to the memory); the others are `Safe`. -/
+theorem Ok.sink_frame (hx : x.Ok) {t : Nat} (hlo : x.c.start ≤ t) (hhi : t < x.c.stop) {σ σ' σ1 : RtState}
+    {L : Nat → BitVec 64 × Nat} {G' : BitVec 64 → Prop} {d1 d2 : MachineData}
+    (acc' : Acc x.rt x.Stk x.σ0 x.T x.lines L x.m0 x.j x.Jx x.H G' σ1 d2.dmem (x.E (t + 1)))
+    (hinv1 : x.j.Inv d1.dmem)
+    (hfr : SameOutside d1.dmem d2.dmem fun p ↦ x.Jx p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
+      RtFrame x.Ss σ σ' 0 noLines noLines d1 p)
+    (hstk : ∀ p, scratch d1 x.Ss p → scratch x.m0 x.S p)
+    (hkeep : ∀ p, Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p → ¬ scratch d1 x.Ss p →
+      d2.dmem.get? p = d1.dmem.get? p) :
+    SameOutside d1.dmem d2.dmem fun p ↦ x.Jw p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
+      RtFrame x.Ss σ σ' 0 noLines noLines d1 p := by
+  have hinv2 : x.j.Inv d2.dmem := (hx.jtransfer (fun p hp ↦ ⟨acc'.offJ p hp, fun ⟨b, hb, hin⟩ ↦
+    acc'.offH p hp b hb hin⟩) acc'.rel).1 (hx.readyE' (Nat.le_succ_of_le hlo) hhi).1
+  intro p hp
+  by_cases ht : x.Tab p
+  · by_cases hj : x.Jx p
+    · exact (hx.jtab hinv1 hinv2 ht hj).symm
+    · have hrs : InRegions (x.rs ++ [x.win]) p :=
+        let ⟨r, hr, hin⟩ := ht; ⟨r, List.mem_append_left _ (DArgs.tables_sub hr), hin⟩
+      exact hkeep p ⟨hj, (hx.jb_safe hrs).2⟩ fun hsc ↦ hx.stackJ p (hx.scratch_ret (hstk p hsc)) (.inl hrs)
+  · exact hfr p fun hw ↦ hp (hw.imp_left fun hj ↦ ⟨hj, ht⟩)
+
 /-- **The sink's call of task `t` keeps the claim**: from the claim with the window's write of task `t` in its
 effects, the call (`SinkSpecR`'s post) leaves the claim before task `t + 1`. -/
 theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t : Nat} (hlo : x.c.start ≤ t)
     (hhi : t < x.c.stop) {G : BitVec 64 → Prop} {σ σ' : RtState} {l : BitVec 64 × Nat} {d1 d2 : MachineData}
     (h : x.RunE (x.W t (x.E t)) G σ l d1) (hrsp : rspOf d1 = rspOf x.m0 - BitVec.ofNat 64 160)
-    (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) d1.dmem)
+    (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) d1.dmem) (hinv1 : x.j.Inv d1.dmem)
     (hrel : SinkRel x.j (RtFrame x.Ss σ σ' 0 noLines noLines d1) d2.dmem
       (x.j.eff (x.first t) (x.rows (x.E t) t) d1.dmem))
     (hpost : SinkPost x.rt x.H σ σ' d1.dmem d2.dmem)
     (hfr : SameOutside d1.dmem d2.dmem fun p ↦ x.Jx p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
       RtFrame x.Ss σ σ' 0 noLines noLines d1 p)
     (hk : Kept d1.dmem d2.dmem) (hhole : HoleKept d1 d2) (hdf : d2.df = false) :
-    ∃ G', x.RunAt (t + 1) G' σ' l d2 := by
+    (∃ G', x.RunAt (t + 1) G' σ' l d2) ∧
+      SameOutside d1.dmem d2.dmem fun p ↦ x.Jw p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
+        RtFrame x.Ss σ σ' 0 noLines noLines d1 p := by
   have hS := hx.S_le; have hrl := hx.rsp_lt; have hss := hx.ss
   have acc := h.acc
   have htk : t < x.held / 2 ^ x.lt := Nat.lt_of_lt_of_le hhi hx.stop_le
@@ -267,17 +295,18 @@ theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t 
   -- a byte that is `Safe` and off the sink's stack is kept
   have hkeep : ∀ p, Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p → ¬ scratch d1 x.Ss p → d2.dmem.get? p = d1.dmem.get? p :=
     fun p hsf hns ↦ safe_call acc hpost hfr hsf hns
+  have hfrT := hx.sink_frame hlo hhi (by rw [hE1]; exact acc') hinv1 hfr hstk hkeep
   obtain ⟨-, -, -, hmap, hoff⟩ := hx.readyE' hlo (Nat.le_of_lt hhi)
   have hHW := hx.H_W hmap hoff t
-  refine ⟨fun p ↦ (G p ∧ ¬ NewHeap x.H d1.dmem d2.dmem p) ∨ RtFrame x.Ss σ σ' 0 noLines noLines d1 p, ?_⟩
+  refine ⟨⟨fun p ↦ (G p ∧ ¬ NewHeap x.H d1.dmem d2.dmem p) ∨ RtFrame x.Ss σ σ' 0 noLines noLines d1 p, ?_⟩, hfrT⟩
   show x.RunE (x.E (t + 1)) _ σ' l d2
   rw [hE1]
   refine ⟨acc', h.scr.of_sameOutside hk (R := fun p ↦ ¬ (Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p ∧ ¬ scratch d1 x.Ss p))
       (fun p hp ↦ hkeep p (not_not.mp hp).1 (not_not.mp hp).2) fun i hi _ hn ↦ hn ⟨hx.cell_safe hx.T_pos
         (inRange_add' hi), fun hsc ↦ (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hsc)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))⟩,
-    fun i hi ↦ ?_, (h.wr.trans hfr).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf, fun b hb hn p hin hl ↦ ?_, fun hl ↦ ?_⟩
+    fun i hi ↦ ?_, (h.wr.trans hfrT).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf, fun b hb hn p hin hl ↦ ?_, fun hl ↦ ?_⟩
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    rw [hkeep _ (hx.jb_safe hwin) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
+    rw [hkeep _ (hx.win_safe (inRange_add' hi)) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
       (hx.jkeep _ _ _ (inRange_add' hi) fun ⟨b, hb, hin⟩ ↦ hoff i hi b (hHW ▸ hb) hin).1]
   · rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
     · exact .inr (.inr (.inl hj))
@@ -373,17 +402,17 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
   have hlim : ∀ a, x.fb.toNat ≤ a.toNat → a.toNat < x.fb.toNat + 48 → InLim env [(0, 0, 48)] a :=
     fun a h1 h2 ↦ ⟨(0, 0, 48), List.mem_singleton_self _, x.fb, 216, hreg0, by simpa using h1, h2⟩
   have notW : ∀ {σ' : RtState} {d2 : DataMem} {a : BitVec 64}, SinkPost x.rt x.H σ σ' st1.data.dmem d2 →
-      (x.J a ∨ HeapAt x.H st1.data.dmem a ∨ HeapAt x.H d2 a ∨ RtFrame x.Ss σ σ' 0 noLines noLines st1.data a) →
+      (x.Jw a ∨ HeapAt x.H st1.data.dmem a ∨ HeapAt x.H d2 a ∨ RtFrame x.Ss σ σ' 0 noLines noLines st1.data a) →
       ¬ InLim env [(0, 0, 48)] a → x.Out a := by
     intro σ' d2 a hpost hw hl ho
     have hsf := hx.own_safe ho
     rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
-    · exact hsf.1 ⟨hsome, hj⟩
-    · exact acc.safe_not_heap hsf b hb hin
+    · exact hsf.1 hj
+    · exact acc_not_heap acc hsf b hb hin
     · rcases hpost.heapOld b hb with h1 | h1
-      · exact acc.safe_not_heap hsf b h1 hin
+      · exact acc_not_heap acc hsf b h1 hin
       · rcases hpost.newMem b (hpost.heapLive b hb) h1 a hin with h2 | h2
-        · exact acc.safe_not_own hsf h2
+        · exact acc_not_own acc hsf h2
         · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h2
     · rcases hf with hsc | ⟨h1 | h1 | ⟨i, hi, -⟩, -⟩
       · obtain ⟨hs2, h1, h2⟩ := hx.callee_stk hrsp (by omega) hsc
@@ -395,7 +424,7 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
           exact hx.stack_got hs2 memset_mem hj e
         · exact (hx.offRt a (.inr hs2)).2.2 0 hx.T_pos (.inl h)
         · exact hx.rs_stack h hs2
-      · exact acc.safe_not_own hsf h1
+      · exact acc_not_own acc hsf h1
       · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h1
       · exact absurd hi (Nat.not_lt_zero _)
   refine (callAtS (Stp := AtStop) (Rc := x.Out) (Qc := fun m m' ↦ (∃ σ', SinkRel s.2 (RtFrame x.Ss σ σ' 0 noLines noLines m)
@@ -407,9 +436,10 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
   obtain ⟨⟨σ', hrel, hpost, hfr⟩, hsv, hdf2, hhole⟩ := hq
   have hgC : ∀ j, gC [] [] [] env st2.data j = g j := fun _ ↦ rfl
   have hgh2 : x.Gh (gC [] [] [] env st2.data) := hgh.congr fun i _ ↦ hgC i
-  obtain ⟨G', hrun2⟩ := hx.run_sink hs hlo hhi hrun1 hrsp (by rw [j_some hs]; exact hpre.2.2.2.2.2.2.1)
-    (by rw [j_some hs]; exact hrel) hpost (hfr.mono fun p h ↦ h.imp_left fun hj ↦ ⟨hsome, hj⟩) hsv.2 hhole hdf2
-  refine ⟨⟨hfr.mono fun a h ↦ ?_, fun a h ↦ .inl h, fun r b n hr i hi hout ↦ ?_, hsv.2, hsv.1⟩,
+  obtain ⟨⟨G', hrun2⟩, hfrT⟩ := hx.run_sink hs hlo hhi hrun1 hrsp (by rw [j_some hs]; exact hpre.2.2.2.2.2.2.1)
+    (by rw [j_some hs]; exact hpre.2.2.2.2.2.1) (by rw [j_some hs]; exact hrel) hpost
+    (hfr.mono fun p h ↦ h.imp_left fun hj ↦ ⟨hsome, hj⟩) hsv.2 hhole hdf2
+  refine ⟨⟨hfrT.mono fun a h ↦ ?_, fun a h ↦ .inl h, fun r b n hr i hi hout ↦ ?_, hsv.2, hsv.1⟩,
     fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq ↦ ?_,
     fun q hq ↦ by simp [c222, base] at hq, fun a h ↦ ?_,
     ⟨hgh2, (hgC 35).trans g35, hlo, hhi, (hgC 61).trans g61, (hgC 62).trans g62, G', σ', l, hrun2⟩⟩

@@ -1,11 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValHoLin
+public import ProverX64V3Clmul.Ntt.Transform.ValKitRF
 
 /-!
 # `drain`'s contract for the hand-over's job
 
-`Call.ho_drain`: `drain`'s linearizable contract in the kit's form (`kit_drain_lin`) for the hand-over's job
+`Call.ho_drain`: `drain`'s linearizable contract in the kit's form (`kit_drain_lin03`, CONDITIONAL on the OPEN
+premise `DrainSpecLinearizable03`, held draft 03) for the hand-over's job
 (`Call.hoJob`), its trampoline's contract from `HandOverSpec` (`Call.ho_jobSpec`), its output's bytes
 `Call.hoBf` (`Call.hoBf_drain`), its run's precondition `Call.hoPre` and its readiness `Call.hoReady`.
 
@@ -13,7 +15,8 @@ The job-level facts:
 - `HoLinW`, `Call.HoLinOk`: the witnesses and facts of `TransformPre`'s `SinkAdmissible` on its linearizable
   branch (the renaming `B`, `P`, the footprints `W`, `R`, the steps, the atomic words), with the held draft R1'(a)
   rev 6's additions (the blocks the claims allocate in `Fresh`, the renamed words in `J`, `Fresh` or the cells,
-  each step's footprint and heap growth). A named hypothesis: the race-free branch is not covered here.
+  each step's footprint and heap growth). A named hypothesis. The race-free branch is `ValHoRF`'s `HoRFOk`.
+- `HoEffW`, `Call.HoEffOk`: the facts of either branch that the hand-over's end reads (`HoLinOk.eff`).
 - `Call.ho_readySteps`: `ReadySteps` on the sink's invariant and `Call.hoReady`, from the sink's `ReadySteps` by
   `readySteps_lift_gen` (the guard `Call.hoG` kept along the run: the steps keep the job's regions while the heap is
   off them, and the heap grows only into `Fresh`, off the regions).
@@ -40,6 +43,15 @@ structure HoLinW where
   l0 : Claim → Loc
   L : DataMem → List (BitVec 64 × Nat)
   O : List (BitVec 64 × Nat)
+
+/-- **The witnesses the hand-over's end reads, on either branch**: the renaming `B`, `P` and the footprints `W`. -/
+structure HoEffW where
+  B : DataMem → BitVec 64 → Prop
+  P : BitVec 64 → Prop
+  W : Claim → BitVec 64 → Prop
+
+/-- The linearizable branch's witnesses the end reads. -/
+abbrev HoLinW.eff (x : HoLinW) : HoEffW := ⟨x.B, x.P, x.W⟩
 
 namespace Call
 variable [Kraken.Labels] (c : Call)
@@ -76,6 +88,16 @@ structure HoLinOk (x : HoLinW) : Prop where
   stepW : ∀ cl, ∀ f ∈ x.steps cl, ∀ s, SameOutside s.1 (f s).1 (fun p ↦ x.W cl p ∨ x.B (f s).1 p)
   stepH : ∀ cl, ∀ f ∈ x.steps cl, ∀ s p, ProverAsm.Statement.Commit.X64.HeapAt c.H (f s).1 p → ProverAsm.Statement.Commit.X64.HeapAt c.H s.1 p ∨ c.j.Fresh p
 
+/-- **The claims' effect facts the hand-over's end reads, on either branch**: the renaming (`B`, `P`), the claims
+writing only their footprints `W` (in `J`) and their blocks (in `Fresh`), the renamed words in `J`, `Fresh` or the
+cells (rev 6's `hP`, held). `HoLinOk.eff` and `HoRFOk.eff` give it. -/
+structure HoEffOk (x : HoEffW) : Prop where
+  hu : UpToBlocks c.hoEff c.j.Same x.B x.P
+  hw : ∀ cl d, SameOutside d (c.hoEff cl d) (fun p ↦ x.W cl p ∨ x.B (c.hoEff cl d) p)
+  hWJ : ∀ cl p, x.W cl p → c.J p
+  hB : ∀ d p, x.B d p → c.j.Fresh p
+  hP : ∀ p, x.P p → c.J p ∨ c.j.Fresh p ∨ c.cellsF p
+
 /-- **The readiness's guard kept by the sink's `Same` and by a change of the `SCRATCH` cells.** A named
 hypothesis: the regions' words and the window follow from rev 6's renaming (`P` in `J`, `Fresh` or the cells,
 `B` in `Fresh`, both off the regions), but the heap off the regions does not, for a sink whose heap reads `J`. -/
@@ -84,6 +106,10 @@ structure HoGuard : Prop where
   free : ∀ d d', c.hoG d → Kept d d' → SameOutside d d' c.cellsF → c.hoG d'
 
 end Call
+
+/-- The end's facts from the linearizable branch's. -/
+theorem Call.HoLinOk.eff {c : Call} {x : HoLinW} (hx : c.HoLinOk x) : c.HoEffOk x.eff :=
+  ⟨hx.hu, hx.hcf.1, hx.hWJ, hx.hB, hx.hP⟩
 
 section
 variable [Kraken.Labels] {c : Call}
@@ -123,14 +149,15 @@ end
 section
 variable [Host] {c : Call}
 
-/-- **`drain`'s contract for the hand-over's job** (`kit_drain_lin`), with `Sd` bytes of stack for the claims, at
-a dispatch's head after the dispatches so far (`Call.DoneAt`): from `DrainSpecLinearizable`, `HandOverSpec`,
+/-- **`drain`'s contract for the hand-over's job** (`kit_drain_lin03`), with `Sd` bytes of stack for the claims, at
+a dispatch's head after the dispatches so far (`Call.DoneAt`), with `HeapOld` of the same run: CONDITIONAL on the
+OPEN premise `DrainSpecLinearizable03` (held draft 03), from it, `HandOverSpec`,
 `SinkAdmissible`'s linearizable branch with rev 6 (`HoLinOk`), the guard's facts (`HoGuard`), the sink's call slot
 off `J` (`hslot`, rev 3's (4)), `Fresh` off the job's regions (`hFrs`, rev 3's (3)) and off the bytes the
 dispatches keep (`Call.FreshOff`, rev 3's (3) and rev 5's (B)), all named. -/
 theorem Call.ho_drain (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {off : Nat}
     (hc : c.Of rt S Ss cell tb off) (hnf : c.plan.fusesRows = false) {Sd : Nat}
-    (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
+    (hd : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hSd : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) {x : HoLinW} (hx : c.HoLinOk x) (hg : c.HoGuard)
     (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p) (hF : c.FreshOff) {bs : List Nat} {σc : RtState}
@@ -141,8 +168,8 @@ theorem Call.ho_drain (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 
           c.hoArgs.Jc c.hoReady c.cellsF c.H c.j.Fresh (c.hoBf σc lines d) σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValLin c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
-  kit_drain_lin hd hx.hu (c.ho_jobSpec h hc hnf hho hSd hslot)
+        (JobValLinOld c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
+  kit_drain_lin03 hd hx.hu (c.ho_jobSpec h hc hnf hho hSd hslot)
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left .inr)) hx.hcf hx.hif
     (c.ho_readySteps hnf hx (Call.ho_rsJ h hslot) hFrs) hx.his
     (fun cl d d' hs ⟨hr, hgd⟩ ↦ ⟨hx.hrsm cl d d' hs hr, hg.same d d' hs hgd⟩)

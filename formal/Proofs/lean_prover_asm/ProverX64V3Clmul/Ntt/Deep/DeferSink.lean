@@ -322,14 +322,16 @@ theorem Ok.run_sinkF (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t
     (hhi : t < x.c.stop) {G : BitVec 64 → Prop} {σ σ' : RtState} {l : BitVec 64 × Nat} {f len : Nat}
     {d1 d2 : MachineData} (h : x.RunF (x.W t (x.E t)) G σ l f len d1)
     (hrsp : rspOf d1 = rspOf x.m0 - BitVec.ofNat 64 160)
-    (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) d1.dmem)
+    (hpre : x.j.Pre (x.first t) (x.rows (x.E t) t) d1.dmem) (hinv1 : x.j.Inv d1.dmem)
     (hrel : SinkRel x.j (RtFrame x.Ss σ σ' 0 noLines noLines d1) d2.dmem
       (x.j.eff (x.first t) (x.rows (x.E t) t) d1.dmem))
     (hpost : SinkPost x.rt x.H σ σ' d1.dmem d2.dmem)
     (hfr : SameOutside d1.dmem d2.dmem fun p ↦ x.Jx p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
       RtFrame x.Ss σ σ' 0 noLines noLines d1 p)
     (hk : Kept d1.dmem d2.dmem) (hhole : HoleKept d1 d2) (hdf : d2.df = false) :
-    ∃ G', x.RunF (x.E (t + 1)) G' σ' l f len d2 := by
+    (∃ G', x.RunF (x.E (t + 1)) G' σ' l f len d2) ∧
+      SameOutside d1.dmem d2.dmem fun p ↦ x.Jw p ∨ HeapAt x.H d1.dmem p ∨ HeapAt x.H d2.dmem p ∨
+        RtFrame x.Ss σ σ' 0 noLines noLines d1 p := by
   have hS := hx.S_le; have hrl := hx.rsp_lt; have hss := hx.ss
   have acc := h.acc
   have hseq : SinkSeq x.j x.Jx x.H (InRange x.win.1 x.win.2) := by
@@ -342,16 +344,17 @@ theorem Ok.run_sinkF (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t
     rw [E_succ hlo, body_W]
   have hkeep : ∀ p, Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p → ¬ scratch d1 x.Ss p → d2.dmem.get? p = d1.dmem.get? p :=
     fun p hsf hns ↦ safe_call acc hpost hfr hsf hns
+  have hfrT := hx.sink_frame hlo hhi (by rw [hE1]; exact acc') hinv1 hfr hstk hkeep
   obtain ⟨-, -, -, hmap, hoff⟩ := hx.readyE' hlo (Nat.le_of_lt hhi)
   have hHW := hx.H_W hmap hoff t
-  refine ⟨fun p ↦ (G p ∧ ¬ NewHeap x.H d1.dmem d2.dmem p) ∨ RtFrame x.Ss σ σ' 0 noLines noLines d1 p, ?_⟩
+  refine ⟨⟨fun p ↦ (G p ∧ ¬ NewHeap x.H d1.dmem d2.dmem p) ∨ RtFrame x.Ss σ σ' 0 noLines noLines d1 p, ?_⟩, hfrT⟩
   rw [hE1]
   refine ⟨acc', h.scr.of_sameOutside hk (R := fun p ↦ ¬ (Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p ∧ ¬ scratch d1 x.Ss p))
       (fun p hp ↦ hkeep p (not_not.mp hp).1 (not_not.mp hp).2) fun i hi hn ↦ hn ⟨hx.cell_safe hx.T_pos
         (inRange_add' hi), fun hsc ↦ (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hsc)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))⟩,
-    fun i hi ↦ ?_, (h.wr.trans hfr).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf, fun b hb hn p hin hl ↦ ?_, fun hl ↦ ?_⟩
+    fun i hi ↦ ?_, (h.wr.trans hfrT).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf, fun b hb hn p hin hl ↦ ?_, fun hl ↦ ?_⟩
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    rw [hkeep _ (hx.jb_safe hwin) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
+    rw [hkeep _ (hx.win_safe (inRange_add' hi)) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
       (hx.jkeep _ _ _ (inRange_add' hi) fun ⟨b, hb, hin⟩ ↦ hoff i hi b (hHW ▸ hb) hin).1]
   · rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
     · exact .inr (.inr (.inl hj))
@@ -467,17 +470,17 @@ theorem c186_c192 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : 
   have hlim : ∀ a, x.fb.toNat ≤ a.toNat → a.toNat < x.fb.toNat + 48 → InLim env [(0, 0, 48)] a :=
     fun a h1 h2 ↦ ⟨(0, 0, 48), List.mem_singleton_self _, x.fb, 216, hreg0, by simpa using h1, h2⟩
   have notW : ∀ {σ' : RtState} {d2 : DataMem} {a : BitVec 64}, SinkPost x.rt x.H σ σ' st1.data.dmem d2 →
-      (x.J a ∨ HeapAt x.H st1.data.dmem a ∨ HeapAt x.H d2 a ∨ RtFrame x.Ss σ σ' 0 noLines noLines st1.data a) →
+      (x.Jw a ∨ HeapAt x.H st1.data.dmem a ∨ HeapAt x.H d2 a ∨ RtFrame x.Ss σ σ' 0 noLines noLines st1.data a) →
       ¬ InLim env [(0, 0, 48)] a → x.Out a := by
     intro σ' d2 a hpost hw hl ho
     have hsf := hx.own_safe ho
     rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
-    · exact hsf.1 ⟨hsome, hj⟩
-    · exact acc.safe_not_heap hsf b hb hin
+    · exact hsf.1 hj
+    · exact acc_not_heap acc hsf b hb hin
     · rcases hpost.heapOld b hb with h1 | h1
-      · exact acc.safe_not_heap hsf b h1 hin
+      · exact acc_not_heap acc hsf b h1 hin
       · rcases hpost.newMem b (hpost.heapLive b hb) h1 a hin with h2 | h2
-        · exact acc.safe_not_own hsf h2
+        · exact acc_not_own acc hsf h2
         · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h2
     · rcases hf with hsc | ⟨h1 | h1 | ⟨i, hi, -⟩, -⟩
       · obtain ⟨hs2, h1, h2⟩ := hx.callee_stk hrsp (by omega) hsc
@@ -489,7 +492,7 @@ theorem c186_c192 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : 
           exact hx.stack_got hs2 memset_mem hj e
         · exact (hx.offRt a (.inr hs2)).2.2 0 hx.T_pos (.inl h)
         · exact hx.rs_stack h hs2
-      · exact acc.safe_not_own hsf h1
+      · exact acc_not_own acc hsf h1
       · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h1
       · exact absurd hi (Nat.not_lt_zero _)
   refine (callAtS (Stp := AtStop) (Rc := x.Out) (Qc := fun m m' ↦ (∃ σ', SinkRel s.2 (RtFrame x.Ss σ σ' 0 noLines noLines m)
@@ -502,10 +505,11 @@ theorem c186_c192 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : 
   obtain ⟨⟨σ', hrel, hpost, hfr⟩, hsv, hdf2, hhole⟩ := hq
   have hgC : ∀ j, gC [] [] [] env st2.data j = g j := fun _ ↦ rfl
   have hgh2 : x.Gh (gC [] [] [] env st2.data) := hgh.congr fun i _ ↦ hgC i
-  obtain ⟨G', hrun2⟩ := hx.run_sinkF hs hlo hhi (by rw [W_defer hdef]; exact hrun1) hrsp
+  obtain ⟨⟨G', hrun2⟩, hfrT⟩ := hx.run_sinkF hs hlo hhi (by rw [W_defer hdef]; exact hrun1) hrsp
     (by rw [j_some hs]; exact hpre.2.2.2.2.2.2.1)
-    (by rw [j_some hs]; exact hrel) hpost (hfr.mono fun p h ↦ h.imp_left fun hj ↦ ⟨hsome, hj⟩) hsv.2 hhole hdf2
-  refine ⟨⟨hfr.mono fun a h ↦ ?_, fun a h ↦ .inl h, fun r b n hr i hi hout ↦ ?_, hsv.2, hsv.1⟩,
+    (by rw [j_some hs]; exact hpre.2.2.2.2.2.1) (by rw [j_some hs]; exact hrel) hpost
+    (hfr.mono fun p h ↦ h.imp_left fun hj ↦ ⟨hsome, hj⟩) hsv.2 hhole hdf2
+  refine ⟨⟨hfrT.mono fun a h ↦ ?_, fun a h ↦ .inl h, fun r b n hr i hi hout ↦ ?_, hsv.2, hsv.1⟩,
     fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq ↦ aliasesH_ok (by decide) hgh2 (hx.runF_E hrun2) q hq,
     fun q hq ↦ by simp [c192, base] at hq, fun a h ↦ ?_,

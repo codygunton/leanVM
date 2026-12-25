@@ -1,0 +1,107 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transform.SpecHo
+public import ProverX64V3Clmul.Ntt.Transpose.Spec
+public import ProverX64V3Clmul.Ntt.Replicate.Spec
+public import ProverX64V3Clmul.Ntt.ReplicateFn.Proof
+
+/-!
+# `transform` meets its contract, the transpose's closure and `replicate` from their code
+
+`transform_spec_ho` takes two contracts of `transform`'s callees as premises: the transpose's task closure's
+(`Transpose.TlmSpec`) and `source::replicate`'s (`ReplicateFnSpec`). Both have machine proofs from their code's
+placement (`Transpose.tlm_spec`, `ReplicateFn.replicateFn_spec`); this module composes them.
+
+- `tlmSpec_placed`: `TlmSpec` from the closure's placement and its callees: `memcpy`, `memset`,
+  `__tls_get_addr` and its PLT entry, `register` (`Runtime.Register.register_spec`, from its placement and
+  `__cxa_thread_atexit_impl`'s contract) and `pcs`'s copy of `do_reserve_and_handle` on `Vec<Line>`
+  (`hres`, OPEN: see below);
+- `replicateFnSpec_placed`: `ReplicateFnSpec` from `replicate`'s placement and its task closure's
+  (`Replicate.repl_spec`), with `__tls_get_addr`, `memcpy`, `drain` (race-free) and the futex wake;
+- `transform_spec_callees`: `transform_spec_ho` with these two premises discharged.
+
+OPEN premise `hres` (`ReserveSpecFor pcsReserveSym lineBytes lineBytes true`): the code is ingested
+(`ProverX64V3Clmul.Std.AllocGlobal2`, its `finish_grow` `ProverX64V3Clmul.Std.RawVecInnerFinishGrow`), but the
+kit (`Runtime.X64.Reserve.reserve_spec_relabel`, `FinishGrow.fg_specAl_relabel`) covers an alignment that divides
+`8` only (`malloc`/`realloc`). A `Line` is `64` bytes aligned to `64` (`lineBytes`): `finish_grow` takes its
+`posix_memalign` path, for a new block and for a grown one (`__rust_realloc`'s fallback: `posix_memalign`, `memcpy`,
+`free`). That path has no proof yet.
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transform
+
+open NativeRustcX64 hiding rcAddr
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Commit.TransformJobs
+open ProverAsm.Statement.RawVec (ReserveSpecFor)
+
+@[expose] public section
+
+section
+variable [Host]
+
+/-- **The transpose's task closure meets its contract** from its placement, `register`'s placement and the
+contracts of its other callees, each with `St` bytes of stack. OPEN: `hres` (the module doc). -/
+theorem tlmSpec_placed {kT kR : Nat} (hpT : Placed TransposeLaneMajorClosure0Closure0.code kT)
+    (hpR : Placed ProverX64V3Clmul.Runtime.Register.code kR) (hdf : DfKept) {rt : Runtime} {St : Nat}
+    {tb : BitVec 64} {off : Nat} (hmc : MemcpySpec St) (hms : MemsetSpec St) (htls : TlsGetAddrSpec rt St tb)
+    (hplt : PltJmp "__tls_get_addr") (hcxa : CxaThreadAtexitSpec rt St)
+    (hres : ReserveSpecFor Transpose.pcsReserveSym lineBytes lineBytes true rt St) :
+    Transpose.TlmSpec rt St tb off :=
+  Transpose.tlm_spec hpT
+    ⟨hmc, hms, htls, hplt, ProverX64V3Clmul.Runtime.Register.register_spec hpR hdf hcxa, hres⟩
+
+/-- **`source::replicate` meets its contract** from its placement and its task closure's, under
+`__tls_get_addr` with `St` bytes of stack, `memcpy` with `Smc`, `drain` with the closure's stack and the futex
+wake with `Sw`, each below `replicate`'s frame in its `S` bytes. -/
+theorem replicateFnSpec_placed {kF kQ : Nat} (hpF : Placed SourceReplicate.code kF)
+    (hpQ : Placed ReplicateClosure1Closure0.code kQ) {rt : Runtime} {S : Nat} {cell tb : BitVec 64}
+    {off St Smc Sw : Nat} (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 176 ≤ S)
+    (hmc : MemcpySpec Smc) (hSmc : Smc + 176 ≤ S)
+    (hd : DrainSpecRaceFree rt (Replicate.replStack Smc) cell off)
+    (hSd : Replicate.replStack Smc + drainFrame + 176 ≤ S) (hw : FutexWakeSpec Sw) (hSw : Sw + 176 ≤ S) :
+    ReplicateFnSpec rt S cell tb off :=
+  ReplicateFn.replicateFn_spec hpF htls hplt hSt hmc hSmc (Replicate.repl_spec hpQ hmc) hd hSd hw hSw
+
+end
+
+section
+variable [Host] {k : Nat}
+
+/-- **`transform` meets its contract**, `transform_spec_ho` with the transpose's closure's contract
+(`tlmSpec_placed`) and `replicate`'s (`replicateFnSpec_placed`) from their code. Open: as `transform_spec_ho`
+(`hdp`, `hgr`, `hopen`), and `hres` (`pcs`'s `do_reserve_and_handle` at alignment `64`, the module doc).
+`replicate` runs in `transform`'s `S - fsz` bytes, with `__tls_get_addr`'s `Sr` and the futex wake's `Sw`. -/
+theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT kR kF kQ : Nat}
+    (hpT : Placed TransposeLaneMajorClosure0Closure0.code kT)
+    (hpR : Placed ProverX64V3Clmul.Runtime.Register.code kR) (hpF : Placed SourceReplicate.code kF)
+    (hpQ : Placed ReplicateClosure1Closure0.code kQ) (hdf : DfKept) {rt : Runtime} {S Ss : Nat}
+    {cell tb : BitVec 64} {off : Nat} {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
+    (hd : DrainSpecRaceFree rt (Transpose.tlmStack St) cell off)
+    (hmcT : MemcpySpec St) (hmsT : MemsetSpec St) (htlsT : TlsGetAddrSpec rt St tb)
+    (hcxa : CxaThreadAtexitSpec rt St)
+    (hres : ReserveSpecFor Transpose.pcsReserveSym lineBytes lineBytes true rt St)
+    (hw : FutexWakeSpec Sw) (hSd : Transpose.tlmStack St + drainFrame + 8 + fsz ≤ S) (hSw : Sw + 8 + fsz ≤ S)
+    {Sg : Nat} (hdg : DrainSpecRaceFree rt Sg cell off)
+    (hgr : ∀ tbs : Nat → BitVec 64, tbs 0 = tb → GatheredRunSpec rt Sg cell tbs off)
+    (hSg : Sg + drainFrame + 8 + fsz ≤ S)
+    (hdp : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
+    {Sh Swh : Nat} (hopen : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.HoOpen k Sh Swh)
+    {Smc : Nat} (hmc : MemcpySpec Smc) (hSmc : Smc + 176 ≤ S - fsz)
+    (hdr : DrainSpecRaceFree rt (Replicate.replStack Smc) cell off)
+    (hSdr : Replicate.replStack Smc + drainFrame + 176 ≤ S - fsz) (hSrr : Sr + 176 ≤ S - fsz)
+    (hSwr : Sw + 176 ≤ S - fsz) :
+    TransformSpec rt S Ss cell tb off :=
+  transform_spec_ho hk htls hplt hSr hd (tlmSpec_placed hpT hpR hdf hmcT hmsT htlsT hplt hcxa hres) hw hSd hSw
+    hdg hgr hSg hdp hopen (replicateFnSpec_placed hpF hpQ htls hplt hSrr hmc hSmc hdr hSdr hw hSwr)
+
+end
+
+#guard_axioms tlmSpec_placed
+#guard_axioms replicateFnSpec_placed
+#guard_axioms transform_spec_callees
+
+end
+
+end ProverX64V3Clmul.Ntt.Transform

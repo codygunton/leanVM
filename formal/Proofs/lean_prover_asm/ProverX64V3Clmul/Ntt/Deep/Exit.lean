@@ -89,7 +89,7 @@ theorem Ok.post_of_run (hx : x.Ok) {m' : MachineData} (hsv : Saved x.m0 m') (hru
     · exact (hx.offRt p (.inr (hx.scratch_ret h1))).2.2 i hi (.inl hc)
     · exact (hx.tls 0 hT).2.2.1 i hi (Ne.symm hi0) p (.inl h1) (.inl hc)
     · exact (hx.offRt p (.inl (.inl (win_mem h1)))).2.2 i hi (.inl hc)
-    · exact hsf.1 h1
+    · exact hsf.1 h1.1
     · obtain ⟨b, hb, hin⟩ := h1
       exact hsf.2.2.2.1 b hb hin
     · exact hsf.not_rtMem h1

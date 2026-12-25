@@ -256,7 +256,7 @@ theorem Ok.task_win {t : Nat} (htk : t < x.held / 2 ^ x.lt) {p : BitVec 64} (hp 
 /-- No sink: `Same` (equality) survives a write of both sides. -/
 theorem Ok.jsamew : x.j.SameWrite x.Jx x.H := by
   cases hs : x.sink with
-  | some s => rw [j_some hs, jx_some hs]; exact (hx.ctx hs).2
+  | some s => rw [j_some hs, jx_some hs]; exact (hx.ctx hs).2.1
   | none =>
     rw [j_none hs]
     intro R d e d' e' hde hd he hR _
@@ -322,7 +322,7 @@ theorem Ok.run_write {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitV
   -- task `t`'s bytes: the window's, `Safe`, apart from the GOT
   have hwinB : ∀ p, InRange a n p → InRange x.w (8 * x.len) p ∧ x.TaskB t p := fun p hp ↦ hx.task_win htk hp
   have hsafe : ∀ p, InRange a n p → Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := fun p hp ↦
-    hx.jb_safe (win_mem (hwinB p hp).1)
+    hx.win_safe (hwinB p hp).1
   have hHm : x.H mid = x.H d1.dmem := (hx.heapReads d1.dmem mid fun p hp ↦ (hs1 p fun hr ↦ hp.elim (hsafe p hr).1
     fun ⟨b, hb, hin⟩ ↦ h.acc.safe_not_heap (hsafe p hr) b hb hin).symm).symm
   have hgot : ∀ p, InRange a n p → GotApart p 1 := fun p hp ↦

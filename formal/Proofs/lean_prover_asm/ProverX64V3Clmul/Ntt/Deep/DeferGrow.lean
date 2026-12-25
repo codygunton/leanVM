@@ -260,7 +260,7 @@ theorem Ok.runF_regrow (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
   refine ⟨_, acc', hscr, fun i hi ↦ ?_, (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf,
     fun b hb hb0 p hin hp' ↦ ?_, fun hl0 ↦ ?_⟩
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    have hsafe := hx.jb_safe hwin
+    have hsafe := hx.win_safe (inRange_add' hi)
     rw [hs _ fun hw ↦ ?_]
     · exact h.win i hi
     · rcases hw with ho | hsc | (hc | hol) | hun

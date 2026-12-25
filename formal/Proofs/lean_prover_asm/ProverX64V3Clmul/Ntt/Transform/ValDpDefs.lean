@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.Basic
 public import ProverX64V3Clmul.Ntt.Transform.ValHoSeg
+public import ProverX64V3Clmul.Ntt.Transform.ValHoDrain
 public import ProverX64V3Clmul.Ntt.Transform.ValDpRace
 
 /-!
@@ -23,13 +24,13 @@ fixes what the segment's parts share (`ValDpSeg`'s `Call.seg_dp` and its slices)
   the gathered passes').
 - `Call.dpEff`, `Call.dpBase`, `Call.dpN`: the job's effect, `Same` after worker `0`'s cell, its task count, as
   `Deep.DArgs.eff`, `Deep.DArgs.base` and the job's `tasks` at `Call.dpArgs` (definitionally, for any `ev`, `tb`).
-- `Call.dpBfD d`: the output's bytes at the head's data `d`: the window's words, and with a sink the hand-over's
+- `Call.dpBfD d`: the output's bytes at the head's data `d`: with a sink the hand-over's
   (`Call.hoBfD`: the sink's bytes, the heap, the workers' `SCRATCH` cells, `Fresh` off the runtime's and the
-  dispatch's), with no sink the workers' `SCRATCH` cells (lane A's Q1: inside `Call.Wr` or the cells, for
-  `Call.DoneAt.kit`).
-- `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the linearizable one (`JobValLin`,
-  `kit_drain_lin`, its own bytes in the kit's call's stack or the pool's counter, `Same` the sink's); with no sink
-  the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell
+  dispatch's), with no sink the window's words and the workers' `SCRATCH` cells (lane A's Q1: inside `Call.Wr` or
+  the cells, for `Call.DoneAt.kit`).
+- `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the hand-over's facts (`JobValLinOld`
+  of `Call.hoEff`, from either of `drain`'s routes, its own bytes in the kit's call's stack or the pool's
+  counter, `Same` the sink's); with no sink the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell
   `CellSame`, the claims `Call.dpEffS`: `ValDpRace`, which is `DeepInPlaceSpec`'s claim where the window is mapped,
   `Call.dpEff_eq`).
 - `Call.DpHd g`: the caller's facts at the head: `transform`'s precondition, the kit's context `transform`'s, the
@@ -106,19 +107,20 @@ variable [Host] (c : Call)
 /-- The window's words. -/
 abbrev Call.dpWin (q : BitVec 64) : Prop := InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q
 
-/-- **The deep dispatch's output's bytes at the head's data** `d`: the window's words, and with a sink the
-hand-over's (`Call.hoBfD`), with no sink the workers' `SCRATCH` cells. -/
+/-- **The deep dispatch's output's bytes at the head's data** `d`: with a sink the hand-over's (`Call.hoBfD`; the job
+defers, so its claims write none of the window), with no sink the window's words and the workers' `SCRATCH` cells. -/
 noncomputable def Call.dpBfD (d : MachineData) (q : BitVec 64) : Prop :=
-  c.dpWin q ∨ if c.plan.fusesRows then c.hoBfD d q else c.dpFree q
+  if c.plan.fusesRows then c.hoBfD d q else c.dpWin q ∨ c.dpFree q
 
-/-- **What the deep dispatch did** (the site's `Val`): with a sink `JobValLin` for the deep job, its own bytes in the
-kit's call's stack or the pool's counter; with no sink `JobVal` of the claims `Call.dpEffS` on the window's words and
-the cells, the empty heap, `Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
+/-- **What the deep dispatch did** (the site's `Val`): with a sink the hand-over's facts (`JobValLinOld` of the
+effects `Call.hoEff` on the finished rows, which the deferred claims' are: `Call.dpEff_hoEff`), the call's own bytes in
+the kit's call's stack or the pool's counter; with no sink `JobVal` of the claims `Call.dpEffS` on the window's words
+and the cells, the empty heap, `Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
 def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   if c.plan.fusesRows then
-    JobValLin c.T c.dpN c.dpEff c.dpBase
-      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.dpFree c.sc.tbs
+    JobValLinOld c.T c.dpN c.hoEff c.j.Same
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
       c.sc.off c.H σ l σ' l' m m'
   else
     JobVal c.T c.dpN c.dpEffS (CellSame (c.sc.tbs 0) c.sc.off) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree

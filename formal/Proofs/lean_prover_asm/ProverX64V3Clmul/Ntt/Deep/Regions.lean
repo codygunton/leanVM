@@ -380,7 +380,7 @@ theorem Ok.own_out {L : Nat → BitVec 64 × Nat} {G : BitVec 64 → Prop} {σ :
   · obtain ⟨e, hl⟩ := inRange_base h
     exact (acc.rtAt.2.2.1 _ memset_mem).2.2 _ hl (by rw [e]; exact ho)
   · exact acc.safe_not_own (hx.cell_safe hx.T_pos h) ho
-  · exact acc.safe_not_own (hx.jb_safe (let ⟨r, hr, hin⟩ := h; ⟨r, List.mem_append_left _ hr, hin⟩)) ho
+  · exact acc_not_own acc (hx.jb_safe (let ⟨r, hr, hin⟩ := h; ⟨r, List.mem_append_left _ hr, hin⟩)) ho
 
 /-- **A callee's stack** from RSP `n` bytes below the entry's: inside the claim's, below RSP. -/
 theorem Ok.callee_stk {d : MachineData} {n Sc : Nat} (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 n)

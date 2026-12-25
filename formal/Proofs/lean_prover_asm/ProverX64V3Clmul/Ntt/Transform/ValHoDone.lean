@@ -26,15 +26,17 @@ variable [Host] {c : Call} {σc σ' : RtState} {lines lines' : Nat → BitVec 64
   {d0 : MachineData}
 
 /-- **Across a call that dispatches and calls the sink**, from the head's data `d0` (the facts so far at `σc` and
-`lines`) to `d1` (`DispatchRt`, no block freed): with `e` the sink's calls on the blocks `bs'` from the entry up to
-`Same`, `d1` agreeing with `e` on each byte off `transform`'s writes and off what code that dispatches may write
-outside the blocks new and kept since the entry, and off `transform`'s stack, the pool's memory and the `SCRATCH`
-cells at the head and the memory the runtime could change at the head outside the blocks new and kept;
+`lines`) to `d1` (`DispatchRt`, no block freed): with `e` the sink's calls on the blocks `bs'` (one or more) from
+the entry up to `Same`, `d1` agreeing with `e` on each byte off `transform`'s writes and off what code that
+dispatches may write outside the blocks new and kept since the entry, and off `transform`'s stack, the pool's
+memory and the `SCRATCH` cells at the head and the memory the runtime could change at the head outside the blocks
+new and kept;
 the job's heap at `d1` in place and off the pool's memory: the facts with the blocks `bs'` at `σ'` and `lines'`. -/
 theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : MachineData}
     (hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 d1)
     (hk : Kept d0.dmem d1.dmem) {bs' : List Nat} {e : DataMem}
     (hSame : c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs' c.m0.dmem))
+    (hbs : bs' ≠ [])
     (hag : ∀ q, q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel → ¬ c.Wr q → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
       NewLive c.σ σ' c.T c.sc.lines lines' q) → ¬ scratch c.m0 c.S q → ¬ PoolMem c.pool c.wp c.T d0.dmem q →
       (∀ i < c.T, ¬ InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) →
@@ -178,7 +180,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
         have hr0 := rt0 q hr
         exact hag q hit hW hq0 (fun h' ↦ nrt0 q (scratch_ret h') hr0) (fun h' ↦ pmRt q h' hr0)
           (fun i hi hc ↦ cellRt i hi q hc hr0) fun _ ↦ hN
-  refine ⟨⟨e, hD', hSame, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, hJH', hHP⟩
+  refine ⟨⟨e, hD', ⟨hSame, fun h0 ↦ absurd h0 hbs⟩, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, hJH', hHP⟩
   have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr (.inl h1))
   refine agree p (fun h1 ↦ hp (.inr (.inr h1))) hW ?_
   by_cases h1 : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p

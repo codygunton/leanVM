@@ -95,6 +95,12 @@ def job : Job := ⟨x.env, addrOf deepInPlaceVtableLabel, x.held / 2 ^ x.lt, vtE
 /-- The job's bytes: the regions, the window and with a sink `J`. -/
 def Jb (q : BitVec 64) : Prop := InRegions (x.rs ++ [x.win]) q ∨ (x.sink.isSome ∧ x.J q)
 
+/-- A byte of `twiddle`'s tables. -/
+def Tab (q : BitVec 64) : Prop := InRegions (tableRegions transformTables) q
+
+/-- The sink's bytes but `twiddle`'s tables: what the sink's calls may change of `J` (`Ok.sink_frame`). -/
+def Jw (q : BitVec 64) : Prop := x.Jx q ∧ ¬ x.Tab q
+
 /-- The claims' readiness (`deepReady`). -/
 def Ready : Claim → DataMem → Prop := deepReady x.p x.lt x.firstRow x.w (x.sink.map (·.2))
 
@@ -143,8 +149,8 @@ structure DCtx.Ok [Host] (x : DCtx) : Prop where
   tables : ApartTables x.w (8 * (x.held * x.p.numNtts)) runLayersTables
   heapReads : HeapReads x.Jx x.H
   heapNone : x.sink = none → ∀ d, x.H d = []
-  sinkCtx : ∀ s ∈ x.sink, SinkCallCtx x.rt x.Ss s.1 s.2 x.J x.H (x.rs ++ [x.win]) (InRange x.win.1 x.win.2) ∧
-    s.2.SameWrite x.J x.H
+  sinkCtx : ∀ s ∈ x.sink, SinkCallCtx x.rt x.Ss s.1 s.2 x.J x.H (x.rsT ++ [x.win]) (InRange x.win.1 x.win.2) ∧
+    s.2.SameWrite x.J x.H ∧ TablesKept s.2 x.J
   claim : ClaimOf x.T x.job.tasks x.c
   pre : JobPre x.rt x.S x.T x.tbs x.off x.job x.cell x.Inv x.Jb x.Ready x.H x.c x.σ0 x.lines x.m0
   fresh : ∀ p, RtMem x.σ0 x.T x.lines x.m0.dmem p → x.Fresh p
