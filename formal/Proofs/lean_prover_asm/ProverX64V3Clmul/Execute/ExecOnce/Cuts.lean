@@ -33,7 +33,7 @@ result), 30 `main_frame`. The cuts:
 - `errNew` (77, `.LBB475_10`): `ExecError::new(res + 8, program, 0, &fault)` (79);
 - `errRet` (80): after it, `-2` at the result, then the return (`.LBB475_541`, 3023);
 - `ret` (3023, `.LBB475_541`): the epilogue and `ret`, the join of every exit;
-- `ok` (82, `.LBB475_11`): no stream given twice: part P1.
+- `ok` (82, `.LBB475_11`): no stream given twice: part P1 (`ExecOnce.Cuts1`; its call returns to 95).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -182,9 +182,11 @@ def errRet : Cut2 where
   ro := baseRo
   dirty := [(0, 0, frameSize), (1, 8, 296)]
 
-/-- `.LBB475_11`: no stream given twice; the spills. -/
+/-- `.LBB475_11`: no stream given twice; the spills. Its walk (part P1, `ExecOnce.Cuts1`) reaches
+`calloc`'s call, which returns to `95`. -/
 def ok : Cut2 where
   i := 82
+  ret := 95
   rs := baseRs
   regs := [(.rsp, .ptr 0 8)]
   words := frameWords ++ argSpills ++ gotWs
