@@ -448,6 +448,33 @@ theorem ok_h670F :
     edgeOk2 [(97, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))), (98, .lit 0), (99, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))), (123, .load 12 16 8), (121, .bin .add .W64 (.lit 24) (.var 73)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))) (.var 63)))] h670 p525 12 wk670.S0 lim0 = true := by
   decide +kernel
 
+/-- The probe's group (region 12). -/
+@[expose] def grp12 : List Sym := [.load 12 0 8, .load 12 8 8]
+
+/-- The group's bytes equal to `h2`. -/
+@[expose] def hitS : Sym := movmskB 16 (cmpeqBLanes 2 grp12 h2Lanes)
+
+/-- The group's `EMPTY` bytes. -/
+@[expose] def empS : Sym :=
+  movmskB 16 (cmpeqBLanes 2 grp12 (mkLanes 2 fun _ ↦ .lit 18446744073709551615))
+
+/-- A mask's test for zero. -/
+@[expose] def zeroS (M : Sym) : SBool := .cmp .eq .W32 (.bin .and .W32 M M) (.lit 0)
+
+/-- `wk525`, its conditions as the masks' tests. -/
+theorem wk525C : run code jt cuts4 p525.i p525.S =
+    some [⟨[(.not (zeroS empS), true), (zeroS hitS, true)], wk525.S0, .at 612⟩,
+      ⟨[(.not (zeroS empS), false), (zeroS hitS, true)], wk525.S1, .at 525⟩,
+      ⟨[(zeroS hitS, false)], wk525.S2, .at 537⟩] :=
+  wk525.trans (by decide +kernel)
+
+/-- `p525`'s edges, the frame alone written. -/
+theorem ok_p525F :
+    edgeOk2 [] p525 c612 12 wk525.S0 lim0 = true ∧
+    edgeOk2 [(97, .bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.bin .and .W64 (.var 97) (.var 63)))), (98, .bin .add .W64 (.lit 16) (.var 98)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.bin .and .W64 (.var 97) (.var 63)))) (.var 63)))] p525 p525 12 wk525.S1 lim0 = true ∧
+    edgeOk2 [(125, hitS), (126, .bin .and .W64 (.var 97) (.var 63)), (133, .load 12 0 8), (134, .load 12 8 8)] p525 b537 12 wk525.S2 lim0 = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
