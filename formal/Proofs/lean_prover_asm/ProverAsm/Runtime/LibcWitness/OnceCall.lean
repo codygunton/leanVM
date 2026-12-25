@@ -77,7 +77,7 @@ theorem once_begin (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} 
     (hpm : OncePre rt S σ f m) (hw : WordAt m.dmem (reg m .rdi) 4 3) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧ WordAt m1.dmem (reg m .rdi) 4 1 ∧
       Opened k m m1) ⟨m, Kraken.label! onceCallLabel⟩ := by
-  obtain ⟨hpre, hdf0, ha16, -, hnw, hown, hga, hf, hnwf⟩ := hpm
+  obtain ⟨hpre, hdf0, ha16, -, hnw, hown, hga, hf, hnwf, -⟩ := hpm
   have hwm : Mapped m.dmem (reg m .rdi) 4 := hw.1
   rw [show Kraken.label! onceCallLabel = Host.addrOf (k + off 57) from lbl hp rfl]
   -- `oc0`: the test of the word.
@@ -272,7 +272,7 @@ theorem once_done (hp : Placed libc k) {rt : Runtime} {S : Nat} (σ : RtState) (
     (hpm : OncePre rt S σ f m) (h0 : WordAt m.dmem (reg m .rdi) 4 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.dmem = m.dmem ∧
       Saved m st.data) ⟨m, Kraken.label! onceCallLabel⟩ := by
-  obtain ⟨hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf⟩ := hpm
+  obtain ⟨hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf, -⟩ := hpm
   have hstk0 := stackOk_zero hpre.1
   have hwm : Mapped m.dmem (reg m .rdi) 4 := by
     rcases hw with hw | hw <;> exact hw.1
