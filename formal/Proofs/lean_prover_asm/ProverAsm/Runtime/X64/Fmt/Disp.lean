@@ -13,6 +13,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWritePrefix
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWritePrefix
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPadIntegral
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPadIntegral
+import ProverAsm.Heavy
 
 /-!
 # The strings' `Display::fmt`, `Formatter::pad` and `Formatter::pad_integral`, by their cuts

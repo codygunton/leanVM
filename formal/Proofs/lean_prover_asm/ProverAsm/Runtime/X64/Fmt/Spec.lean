@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.Fmt.Num
 public import ProverAsm.Runtime.X64.Fmt.Inner
 public import ProverAsm.Runtime.X64.Fmt.Placed
 import ProverAsm.Runtime.Mono
+import ProverAsm.Heavy
 
 /-!
 # `format_inner`'s contract, from the pinned code

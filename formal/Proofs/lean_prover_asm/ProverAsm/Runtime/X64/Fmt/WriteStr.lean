@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Fmt.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
+import ProverAsm.Heavy
 
 /-!
 # `<String as fmt::Write>::write_str`, by its cuts

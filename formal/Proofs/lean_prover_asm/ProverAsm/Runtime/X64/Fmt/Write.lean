@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Fmt.WriteCode
 public meta import ProverAsm.Runtime.X64.Fmt.WriteCode
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWrite
+import ProverAsm.Heavy
 
 /-!
 # `core::fmt::write` writes the template's text

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.Fmt.NumCode
 public import ProverAsm.Runtime.X64.Fmt.Decimal
+import ProverAsm.Heavy
 
 /-!
 # `<usize as Display>::fmt` and `<u32 as Display>::fmt` write the number's decimal text

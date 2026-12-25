@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.Fmt.Grow
 import ProverAsm.Runtime.Word
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
+import ProverAsm.Heavy
 
 /-!
 # `do_reserve_and_handle` of `alloc`, by its cuts

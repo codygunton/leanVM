@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.Fmt.Str
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import ProverAsm.Runtime.X64.Fmt.Kit
+import ProverAsm.Heavy
 
 /-!
 # `finish_grow` of `alloc` (`finish_growB7_`), by its cuts

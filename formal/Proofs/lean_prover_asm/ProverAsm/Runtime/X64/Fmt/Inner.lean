@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
 public import ProverAsm.Runtime.X64.Fmt.Write
 import ProverAsm.Runtime.Word
+import ProverAsm.Heavy
 
 /-!
 # `alloc::fmt::format::format_inner` returns a new `String` of the template's text
