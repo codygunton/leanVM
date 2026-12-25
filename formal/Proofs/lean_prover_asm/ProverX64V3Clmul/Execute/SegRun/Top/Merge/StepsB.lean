@@ -85,6 +85,7 @@ blocks; `ab`'s and `bb`'s bytes read by neither environment nor the kit. -/
 
 /-! ## `wSteps`'s leaves -/
 
+omit [Host] in
 /-- A word from `a + 264` to `a + 271` (the `Run` at `a` not wrapping) is its steps word. -/
 theorem inRange_steps {a q : BitVec 64} (hnw : a.toNat + 288 ≤ 2 ^ 64)
     (h1 : a.toNat + 264 ≤ q.toNat) (h2 : q.toNat < a.toNat + 272) :
