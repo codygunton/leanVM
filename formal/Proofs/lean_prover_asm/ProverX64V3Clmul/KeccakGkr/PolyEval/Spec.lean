@@ -9,8 +9,8 @@ public import ProverX64V3Clmul.Field.Powers
 # `PolyEval::new` on x86-64
 
 **`polyEval_spec`**: rustc's `basis::PolyEval::new`, placed anywhere in the program, meets its
-contract (`PolyEvalPre`, `PolyEvalPost`) or stops at a panic entry, given the contracts of the
-functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
+contract (`PolyEvalPre`, `PolyEvalPost`) or stops on an allocation failure, given the contracts of
+the functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
 **`polyEval_spec_placed`**: the same with `powers` placed in the program, its contract by
 `powers_spec`.
 
@@ -23,16 +23,18 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
+open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
 @[expose] public section
 
-/-- The run's end: `PolyEval::new`'s return with its postcondition, or a stop. -/
+/-- The run's end: `PolyEval::new`'s return with its postcondition, or an allocation
+failure. -/
 def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data) ∨
-    AtStop st
+    AtAllocFailure st
 
 end
 
@@ -107,7 +109,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     Eventually (step1 Host.exe) (Done rt S σ s m0) st := by
   have hT := P.T'
   have htop := P.top
-  have hn8 : nOf m0 < 2 ^ 55 := P.n
+  have hn8 : nOf m0 < 2 ^ 50 := P.n
   have I := E.I
   have hk19 : b19.IsInfixAt Host.prog (k + b19Offset) := b19_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := oEnv_wf P I.fr.1
@@ -286,25 +288,29 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
           exact I1.pfresh hn _ hi
     · rw [hl3, hb.1, List.erase_cons_tail (by simpa using hne), List.erase_cons_head]
 
-/-- **`PolyEval::new` meets its contract** or stops at a panic entry, given its callees'. -/
+/-- **`PolyEval::new` meets its contract** or stops on an allocation failure, given its
+callees'. -/
 theorem polyEval_spec (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     (hmal : MallocSpec rt S) (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
-    SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) := by
+    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+      (PolyEvalPost rt S σ s) := by
   intro m0 P
-  have hstop : ∀ st, AtStop st → Done rt S σ s m0 st := fun _ h ↦ .inr h
+  have hstop : ∀ st, AtAllocFailure st → Done rt S σ s m0 st := fun _ h ↦ .inr h
   refine prologue hp hdk hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
   exact from_b1 hp hdk hmal P hpc I hL hrbx hstop
     (fun st σc buf hpc A ↦ loop hp hdk hset hmove P (fun st hpc E ↦ epilogue hp hdk hfree P hpc E)
       _ 0 st rfl hpc A)
     fun st σc buf cap hpc E ↦ epilogue hp hdk hfree P hpc E
 
-/-- **`PolyEval::new` meets its contract** or stops, with `powers` placed in the program. -/
+/-- **`PolyEval::new` meets its contract** or stops on an allocation failure, with `powers`
+placed in the program. -/
 theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) (hmal : MallocSpec rt S)
     (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
-    SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) :=
-  polyEval_spec hp hdk (fun σ x ↦ (powers_spec hpp hmal σ x).orStop) hmal hset hmove hfree σ s
+    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+      (PolyEvalPost rt S σ s) :=
+  polyEval_spec hp hdk (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
 
 end
 
