@@ -655,7 +655,7 @@ theorem bucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
           exact Nat.not_lt_zero _ hcap
         refine hH.winBlk hL h176 (N := 8 * hd.pt.cap.toNat) (.inl (F.ptIn ?_)) (by decide)
           (by clear hu hk64; omega)
-        rw [VecHdr.block, if_neg hc0]
+        rw [VecHdr.block, ite_eq_right hc0]
         exact List.mem_singleton_self _
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
