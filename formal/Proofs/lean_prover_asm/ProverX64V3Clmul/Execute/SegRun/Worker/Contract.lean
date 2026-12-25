@@ -419,7 +419,7 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   `TakenAt`. -/
   countsLen : ∃ k, WordAt m.dmem (reg m .rcx + 40#64) 8 k ∧ plan.prog.size ≤ k
   /-- The plan's hints ones the code computes as the model does, none a print hint (`PlanWF`,
-  `Compiled.Good.planNew_noPrint` of the statement's input), as `WalkMemPre.planWF`. -/
+  `Compiled.Good.planNew_wf` of the statement's input), as `WalkMemPre.planWF`. -/
   planWF : PlanWF plan
   /-- Each stream's name (`StreamNameIn`, the `&str` in its first 16 bytes) on the shared reads, for
   the run's streams' `Vec` `hs` at its entry: `Stream::pop`'s failing paths format it
