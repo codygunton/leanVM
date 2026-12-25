@@ -126,6 +126,28 @@ def SameAfterCell (tb : BitVec 64) (off : Nat) (base : DataMem → DataMem → P
 
 /-! ## `GatheredPass::run` -/
 
+/-- The arms of `GatheredPass::run`'s jump table on its source's tag, in the table's order (assembly lines 249648
+to 249652): the window's own blocks (tag `0`), its first block (`1`), a row-major message (`2`), and `Lanes` (`3`,
+whose arm the staged path never takes). -/
+def gatheredArms : List Label :=
+  [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
+
+/-- Entry `i`'s offset: the low 32 bits of arm `i`'s address less the table's (`.long .LBB627_b - .LJTI627_0`). -/
+def gatheredJtOff [Kraken.Labels] (i : Nat) : BitVec 32 :=
+  ((Kraken.label! (gatheredArms.getD i "")).toBitVec - (Kraken.label! ".LJTI627_0").toBitVec).setWidth 32
+
+/-- `GatheredPass::run`'s jump table `.LJTI627_0`: its four entries' offsets, four little-endian bytes each. -/
+def gatheredJt [Kraken.Labels] : Label × List UInt8 :=
+  (".LJTI627_0", (List.range (4 * gatheredArms.length)).map fun n ↦
+    ((gatheredJtOff (n / 4)).toNat / 256 ^ (n % 4) % 256).toUInt8)
+
+/-- **The jump table's ELF facts** (labels only): each entry's offset sign-extends to its arm's distance from the
+table (the distance fits an `i32`). An open obligation of the linked-host checks (F2), as `ValueColumnJtElf`; the
+closure's proof takes it as a hypothesis, `GatheredRunSpec` does not state it. -/
+def GatheredJtElf [Kraken.Labels] : Prop :=
+  ∀ i < gatheredArms.length, (Kraken.label! ".LJTI627_0").toBitVec + (gatheredJtOff i).signExtend 64 =
+    (Kraken.label! (gatheredArms.getD i "")).toBitVec
+
 /-- The kind of a gathered pass's source, and its tag (`Source`'s discriminant): the window's own
 blocks (`0`), the window's first block (`1`), the lane-major message at `msg`, `len` words, `nLanes`
 lanes (`3`). -/

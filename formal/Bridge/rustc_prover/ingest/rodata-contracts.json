@@ -66,6 +66,7 @@
     {"label": ".LJTI188_1", "note": "`Program::new` on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s): `ProgramNew.jumpTables` in `JumpTablesOk`"},
     {"label": ".LJTI383_0", "note": "`push_terms` on a coordinate's discriminant: `RelJtAt _ pushTermsJT pushTermsArms` (`ProverAsm/Contract/Bus/JumpTable.lean`, in `Contract/Bus/Callees.lean`'s `PushTermsPre` and `Contract/Bus/Balance.lean`'s `BalancePre`), its targets `.LBB383_<k>` renamed `.LLeafPushTerms_<k>`"},
     {"label": ".LJTI506_0", "note": "the fixups' trampoline on a fixup's table: `JTEntryAt` with `fixupsJT` and `fixupsArm` (`ProverAsm/Runtime/FinishSite.lean`), its targets `.LBB506_<k>` renamed `.LExecuteRunClosure02_<k>`"},
+    {"label": ".LJTI627_0", "note": "`GatheredPass::run`'s task closure on its source's tag: `GatheredJtElf` with `gatheredArms` (`Proofs/lean_prover_asm/ProverAsm/Contract/Commit/TransformJobs.lean`), its targets `.LBB627_<k>` renamed `.LRunClosure0_<k>`"},
     {"label": ".LJTI1183_0", "note": "`verifier::layout::value_column` on `from - 42`: `ValueColumnJtElf` with `valueColumnJtLabel` and `valueColumnArms` (`Proofs/lean_prover_asm/ProverAsm/Bus/X64/LayoutTables/Contract.lean`, in `LayoutOfImage`), its targets `.LBB1183_<k>` renamed `.LLayoutValueColumn_<k>`"}
   ],
   "unstated": [
