@@ -528,6 +528,19 @@ theorem wk551C : run code jt cuts4 c551.i c551.S =
       ⟨[(.not (zeroS emp2S), false), (moreS, false), (zeroS (.var 129), false)], wk551.S3, .at 525⟩] :=
   wk551.trans (by decide +kernel)
 
+/-- `c586`'s edges, the frame, the pops' word and the id's slot written. -/
+theorem ok_c586F :
+    edgeOk2 [(74, .bin .add .W64 (.var 74) (.lit 1))] c586 c789 12 wk586.S0 (lim0 ++ [(12, 0, 8), (13, 0, 4)]) = true ∧
+    edgeOk2 [(73, .var 121), (74, .bin .add .W64 (.var 74) (.lit 1))] c586 nm82 12 wk586.S0
+      (lim0 ++ [(12, 0, 8), (13, 0, 4)]) = true := by
+  decide +kernel
+
+/-- What 586 writes. -/
+theorem hit_memF :
+    (∀ i < 8, findWrite 12 (0 + i) wk586.S0.mem = some (.bin .add .W64 (.var 123) (.load 12 0 8), i)) ∧
+    ∀ i < 4, findWrite 13 (0 + i) wk586.S0.mem = some (.un .trunc .W32 (.var 162), i) := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
