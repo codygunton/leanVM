@@ -22,26 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- One element. -/
-theorem eat_single {d : MachineData} {a : BitVec 64} {x : T} (h : TripleAt d.dmem a x) : EAt d a [x] := fun j hj => by
-  obtain rfl : j = 0 := by simp only [List.length_singleton] at hj; omega
-  simp only [List.getElem_singleton, off, Nat.mul_zero]
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  exact h
-
-section
-variable [Kraken.Labels] {E : Env}
-
-/-- `4 < x`. -/
-theorem c_lt4 {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.lit 4) x).eval E = decide (4 < v) := ev_ultN rfl hx (by decide) hv
-
-/-- `1 < x`. -/
-theorem c_lt1 {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.lit 1) x).eval E = decide (1 < v) := ev_ultN rfl hx (by decide) hv
-
-end
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
@@ -104,7 +84,7 @@ theorem keep_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {
 
 /-- The group's elements in the half's source: the slice's from `o`. -/
 theorem grp_ins (hpre : Pre rt S σ xs m0) (h8 : 8 ≤ xs.length) :
-    Ins (srcL xs) (grp xs 0 ++ (srcL xs).drop 4) 4 ∧ Ins (srcR xs) (grp xs (hl xs) ++ (srcR xs).drop 4) 4 := by
+    InsT (srcL xs) (grpT xs 0 ++ (srcL xs).drop 4) 4 ∧ InsT (srcR xs) (grpT xs (hl xs) ++ (srcR xs).drop 4) 4 := by
   have hh : hl xs = xs.length / 2 := rfl
   have hsl := srcL_length hpre
   exact ⟨ins_grp (by omega) fun j hj => srcL_get (by omega), ins_grp (by rw [srcR_length]; omega) fun j _ => srcR_get⟩
@@ -125,22 +105,22 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   obtain ⟨hr4, -, hA0, -, -, b3, -, -, -, hE3⟩ :=
     env_s (k := k) (d := st.data) (rest := [24, 25, 26, 27, 28].map (·, 24)) (B := q2) rfl e4 e5 e17 e18 e19 e20
   have hrA : ∀ r, E.regions[r]? = (q2.rs[r]?).map fun (p : Nat × Nat) => (g p.1, p.2) := Cut.regions_get q2.toCut g
-  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltI xs) 0
-  obtain ⟨m1, m2, m3, m4⟩ := s4_lt (ltI xs) (hl xs)
+  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltT xs) 0
+  obtain ⟨m1, m2, m3, m4⟩ := s4_lt (ltT xs) (hl xs)
   have hE4 : E.regions[4]? = some (el (sp m0) (hl xs), 96) := by rw [hrA]; show some (g 20, 96) = _; rw [e20]
-  have hr5 : E.regions[5]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2, 24) := by
+  have hr5 : E.regions[5]? = some (el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.2, 24) := by
     rw [hrA]; show some (g 24, 24) = _; rw [h24]
-  have hr6 : E.regions[6]? = some (el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.2.1, 24) := by
+  have hr6 : E.regions[6]? = some (el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.2.1, 24) := by
     rw [hrA]; show some (g 25, 24) = _; rw [h25]
-  have hr7 : E.regions[7]? = some (el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.1, 24) := by
+  have hr7 : E.regions[7]? = some (el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.1, 24) := by
     rw [hrA]; show some (g 26, 24) = _; rw [h26]
-  have hr8 : E.regions[8]? = some (el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).1, 24) := by
+  have hr8 : E.regions[8]? = some (el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).1, 24) := by
     rw [hrA]; show some (g 27, 24) = _; rw [h27]
-  have hr9 : E.regions[9]? = some (el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.2.2, 24) := by
+  have hr9 : E.regions[9]? = some (el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.2.2, 24) := by
     rw [hrA]; show some (g 28, 24) = _; rw [h28]
   have key : ∀ {r i : Nat}, E.regions[r]? = some (el (reg m0 .rdi) i, 24) → i < xs.length →
       E.load r 16 8 = kb tripleKey xs i := fun hr hi => load_key hr hv hi (by rw [addr_add])
-  have hc5 : c5r.eval E = ltI xs (s4 (ltI xs) (hl xs)).2.2.1 (s4 (ltI xs) (hl xs)).2.1 :=
+  have hc5 : c5r.eval E = ltT xs (s4 (ltT xs) (hl xs)).2.2.1 (s4 (ltT xs) (hl xs)).2.1 :=
     ev_cmpk hv (by omega) (by omega) (key hr6 (by omega)) (key hr7 (by omega))
   have elx : ∀ {r i : Nat}, E.regions[r]? = some (el (reg m0 .rdi) i, 24) → i < xs.length →
       TripleAt E.mem0 (E.base r + BitVec.ofNat 64 0) (xs.getD i default) :=
@@ -162,7 +142,7 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have mem : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data → writesWithin Sy limQ2 = true →
       (cpW Sy 4 0 (ldW 8) && cpW Sy 4 24 (iteW c5r 6 7) && cpW Sy 4 48 (iteW c5r 7 6) && cpW Sy 4 72 (ldW 9) &&
         cpB Sy 3 72 16 (ldW 5)) = true →
-      LeftDone rt σ xs m0 3 4 (grp xs 0 ++ (srcL xs).drop 4) (grp xs (hl xs) ++ (srcR xs).drop 4) st'.data := by
+      LeftDone rt σ xs m0 3 4 (grpT xs 0 ++ (srcL xs).drop 4) (grpT xs (hl xs) ++ (srcR xs).drop 4) st'.data := by
     intro Sy st' hm hw hc
     simp only [Bool.and_eq_true] at hc
     obtain ⟨⟨⟨⟨c0, c1⟩, c2⟩, c3⟩, cm⟩ := hc
@@ -171,11 +151,11 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     have kp : ∀ {j : Nat}, j < 24 * hl xs → (j < 72 ∨ 88 ≤ j) → ¬InLim E limQ2 (sp m0 + BitVec.ofNat 64 j) :=
       fun hj ho => keep_two (E := E) (a3 := 72) (b3 := 88) (b4 := 96) hpre hSt hA0 hE3 hE4 (by omega) hj ho
     -- the first group
-    have hk3 : EAt st'.data (sp m0) ((grp xs 0).take 3) :=
+    have hk3 : EAt st'.data (sp m0) ((grpT xs 0).take 3) :=
       ElemsAt.of_eq tripleAt_local hsc3 fun j hj => by
         simp only [List.length_take, grp_length] at hj
         exact hso _ (kp (by omega) (.inl (by omega)))
-    have hmax : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 72) (xs.getD (s4 (ltI xs) 0).2.2.2 default) := by
+    have hmax : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 72) (xs.getD (s4 (ltT xs) 0).2.2.2 default) := by
       refine copy_bytes tripleAt_moves tripleAt_mapped (E := E) (r' := 5) (o' := 0) (fun i hi => ?_)
         (elx hr5 (by omega))
       rcases Nat.lt_or_ge i 16 with h | h
@@ -186,8 +166,8 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
         rw [addr_add, show 72 + (16 + t) = 88 + t by omega, hso _ (kp (by omega) (.inr (by omega))), hkn t (by omega),
           show (16 + t) / 8 = 2 by omega, show (16 + t) % 8 = t by omega, show 0 + 8 * 2 = 16 from rfl,
           key hr5 (by omega), h29]
-    have hgl : EAt st'.data (sp m0) (grp xs 0) := by
-      rw [show grp xs 0 = (grp xs 0).take 3 ++ [xs.getD (s4 (ltI xs) 0).2.2.2 default] by rw [grp_s4]; rfl]
+    have hgl : EAt st'.data (sp m0) (grpT xs 0) := by
+      rw [show grpT xs 0 = (grpT xs 0).take 3 ++ [xs.getD (s4 (ltT xs) 0).2.2.2 default] by rw [grp_s4]; rfl]
       exact eat_append hk3 (eat_single (by
         rw [List.length_take, grp_length]
         exact hmax))
@@ -197,7 +177,7 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
         TripleAt E.mem0 (E.base r' + BitVec.ofNat 64 0) x →
         TripleAt st'.data.dmem (el (sp m0) (hl xs) + BitVec.ofNat 64 o) x :=
       fun hc ho hs hx => put_elem tripleAt_moves tripleAt_mapped hm hE4 hc ho hs hx
-    have hgr : EAt st'.data (el (sp m0) (hl xs)) (grp xs (hl xs)) := by
+    have hgr : EAt st'.data (el (sp m0) (hl xs)) (grpT xs (hl xs)) := by
       rw [grp_s4]
       dsimp only
       intro j hj
@@ -207,21 +187,21 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
       | 1, _ =>
         refine put4 c1 (by omega) (hite 6 7) ?_
         rw [hc5]
-        cases ltI xs (s4 (ltI xs) (hl xs)).2.2.1 (s4 (ltI xs) (hl xs)).2.1 <;>
+        cases ltT xs (s4 (ltT xs) (hl xs)).2.2.1 (s4 (ltT xs) (hl xs)).2.1 <;>
           simp only [Bool.false_eq_true, ↓reduceIte]
         · exact elx hr7 (by omega)
         · exact elx hr6 (by omega)
       | 2, _ =>
         refine put4 c2 (by omega) (hite 7 6) ?_
         rw [hc5]
-        cases ltI xs (s4 (ltI xs) (hl xs)).2.2.1 (s4 (ltI xs) (hl xs)).2.1 <;>
+        cases ltT xs (s4 (ltT xs) (hl xs)).2.2.1 (s4 (ltT xs) (hl xs)).2.1 <;>
           simp only [Bool.false_eq_true, ↓reduceIte]
         · exact elx hr6 (by omega)
         · exact elx hr7 (by omega)
       | 3, _ => exact put4 c3 (by omega) (hld 9) (elx hr9 (by omega))
     obtain ⟨iL, iR⟩ := grp_ins hpre h8
-    have tL : (grp xs 0 ++ (srcL xs).drop 4).take (3 + 1) = grp xs 0 := List.take_left' (grp_length _ _)
-    have tR : (grp xs (hl xs) ++ (srcR xs).drop 4).take 4 = grp xs (hl xs) := List.take_left' (grp_length _ _)
+    have tL : (grpT xs 0 ++ (srcL xs).drop 4).take (3 + 1) = grpT xs 0 := List.take_left' (grp_length _ _ _)
+    have tR : (grpT xs (hl xs) ++ (srcR xs).drop 4).take 4 = grpT xs (hl xs) := List.take_left' (grp_length _ _ _)
     exact ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv'⟩, hv', iL, by rw [tL, el0]; exact hgl, by omega,
       .inl ⟨rfl, h8⟩, Nat.le_refl _, iR, by rw [tR]; exact hgr⟩
   have hrest := rest_two (E := E) (a3 := 72) (b3 := 88) (b4 := 96) hpre hSt hE3 hE4 (by omega)
@@ -257,13 +237,6 @@ theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     have hD := mem hm (ww_edge okQ2Ra) cQ22
     obtain ⟨g', hA'⟩ := left_to_ra hpre hSt hA rfl rfl hm hpc okQ2Ra rQ22 hrest rfl rfl hD (by omega) (by omega)
     exact .done _ (Next.to 7 hA' (μ_rank (n' := 7) (n := 2) (by decide) _ _ _ _))
-
-omit [Host] in
-/-- A list's first element. -/
-theorem take_one {l : List T} (h : 0 < l.length) : l.take 1 = [l.getD 0 default] := by
-  cases l with
-  | nil => simp at h
-  | cons a l => rfl
 
 /-- **From below `8` elements**: `v[0]` and `v[h]` to the scratch; the left half's insertion from `1`, or, at `2` or
 `3` elements, the merge or the right half's insertion. -/
