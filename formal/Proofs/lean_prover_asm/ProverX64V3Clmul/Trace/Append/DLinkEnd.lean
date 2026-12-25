@@ -73,7 +73,8 @@ theorem pool_not_pat (tb : Tbl) (h2 : 2 ≤ A.T) {q : BitVec 64}
     (hq : InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q) :
     ¬ (frameW tb A.F q ∨ InRange A.it 1 q ∨ False) := fun h ↦ by
   rcases h with h | h | h
-  · exact hpre.pool_not_low h2 (hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')) (frameW_low (hpre.thyp tb).frame h)
+  · exact hpre.pool_not_low h2 ⟨h2, hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')⟩
+      (frameW_low (hpre.thyp tb).frame h)
   · exact hpre.pool_ne_it h2 (hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')) (eq_of_inRange_one h)
   · exact h
 
