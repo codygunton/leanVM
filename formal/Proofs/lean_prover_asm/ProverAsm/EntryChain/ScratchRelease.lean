@@ -22,6 +22,16 @@ block followed by `free`. This file derives the clause from that post:
   be handed out again as a new block; its bytes were a live block's at the entry, so they are in `Lv`.
 - `held_next`: repeated calls. The bytes that a return may leave to the runtime, the statics and the live blocks after a
   second call are among those after the first (`Held`), so a caller's memory that avoids them once avoids them always.
+- `released_free`: nobody holds a released byte. `ReleasedLine` tests only the scratches of the entry. At the return no
+  live block, no scratch in `L'` (the cells and lines of the workers that this call started among them,
+  `StaticsOk.workers`) and no byte of the statics' memory is one that the runtime owns. It follows from the return's
+  `RtAt`, `StaticsOk` and `StaticsMemSafe`, so from `LeftForNext` (`LeftForNext.released_free`).
+
+What a proof of `LeftForNext` still owes is `StaticsOk` at the return with the new workers in it. The steps are here:
+`workersFresh_free` at the pool's setup (`PoolInitSpec`'s `WorkersFresh`), `tls_free` after a dispatch (`RtStep` gives
+`TlsScratch` again), `cell_free_of_rtPost` across a call into the runtime. Open, with its producers: carrying them from
+the setup to the return, by the posts of `execute_once`, `execute_with`, `prove_execution` and `cpu::prove`, and then by
+the entry points, which conclude `StaticsOk`.
 -/
 
 namespace ProverAsm.Statement.X64
@@ -123,6 +133,91 @@ theorem rtStep_fromLines [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {
   obtain ⟨-, -, hl, -, ho, hn⟩ := h
   exact ⟨fun p hp ↦ key p (ho p hp), fun i hi p hp ↦ key p (hl i hi p hp), fun b hb hb0 p hp ↦ key p (hn b hb hb0 p hp)⟩
 
+/-! ## Nobody holds what the runtime owns -/
+
+/-- **The runtime owns no byte of a worker's scratch**, cell or line, where the scratches are in place. -/
+theorem tls_free {σ : RtState} {T off : Nat} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+    (hla : LiveApart σ d) (h : TlsScratch σ T tbs off lines d) {i : Nat} (hi : i < T) {p : BitVec 64} (ho : σ.own p) :
+    ¬ InScratch (scratchCell (tbs i) off) (lines i) p := by
+  obtain ⟨-, hl, -, hc⟩ := h i hi
+  rintro (hp | hp)
+  · exact (hc p hp).1 ho
+  · exact not_own_of_live hla (hl (line_pos hp)) hp ho
+
+/-- **The workers that the pool's setup starts**: the runtime owns no byte of their scratches after it. -/
+theorem workersFresh_free {S T off : Nat} {σ σ' : RtState} {pool wp : BitVec 64} {tbs : Nat → BitVec 64}
+    {m m' : MachineData} (h : WorkersFresh S σ σ' pool wp T tbs off m m') {i : Nat} (h0 : 0 < i) (hi : i < T)
+    {p : BitVec 64} (ho : σ'.own p) : ¬ InScratch (scratchCell (tbs i) off) scratchEmpty p := by
+  rintro (hp | hp)
+  · exact ((h i h0 hi).2 p hp).2.1 ho
+  · exact Nat.not_lt_zero _ hp
+
+/-- **A `SCRATCH` cell stays off the runtime's memory across a call into the runtime**, if the call is given none of its
+bytes: the cell is mapped and was not the runtime's. -/
+theorem cell_free_of_rtPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {m m' : MachineData} (h : RtPost rt S σ σ' G m m') {c : BitVec 64} (hm : Mapped m.dmem c scratchCellBytes)
+    (hc : ∀ p, InRange c scratchCellBytes p → ¬ σ.own p ∧ ¬ G p) {p : BitVec 64}
+    (hp : InRange c scratchCellBytes p) : ¬ σ'.own p := fun ho ↦ by
+  rcases h.2.2.2.2.1 p ho with h1 | h1 | h1
+  · exact (hc p hp).1 h1
+  · have h2 := hm _ hp
+    rw [ProverAsm.Runtime.eq_add_off, Option.isNone_iff_eq_none.mp h1] at h2
+    exact Bool.false_ne_true h2
+  · exact (hc p hp).2 h1
+
+section
+variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
+  {M : BitVec 64 → Prop} {d : DataMem}
+
+/-- **Where the pool is set up, `L` has every worker**: as many scratches as `TOPOLOGY` counts threads, those that the
+call started among them. -/
+theorem StaticsOk.workers (h : StaticsOk σ tb cell off L M d) (hp : ¬ PoolUninit d) :
+    ∃ T sc, TopologyAt T d ∧ sc.off = off ∧ L = scratchedOf sc T := by
+  rcases h.2.1 with ⟨hu, -⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL⟩
+  · exact absurd hu hp
+  · exact ⟨T, sc, hr.1, hoff, hL⟩
+
+/-- The runtime owns no byte of a scratch in `L`. -/
+theorem StaticsOk.scratch_free (h : StaticsOk σ tb cell off L M d) (hla : LiveApart σ d)
+    {s : BitVec 64 × BitVec 64 × Nat} (hs : s ∈ L) {p : BitVec 64} (ho : σ.own p) :
+    ¬ InScratch (scratchCell s.1 off) s.2 p := by
+  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, -, hL⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL⟩
+  · rw [hL] at hs
+    obtain rfl := List.mem_singleton.mp hs
+    exact tls_free hla htl Nat.zero_lt_one ho
+  · rw [hL] at hs
+    unfold scratchedOf at hs
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hs
+    rw [← hoff]
+    exact tls_free hla hr.2.2.2.1 (List.mem_range.mp hi) ho
+
+/-- **Nobody holds a byte that the runtime owns**, in a state with its data in memory (`RtAt`) and the statics in place
+(`StaticsOk`, `StaticsMemSafe`): no live block, no worker's scratch and no static. -/
+theorem released_free (hrt : RtAt rt σ d) (hS : StaticsOk σ tb cell off L M d) (hMS : StaticsMemSafe σ M)
+    {p : BitVec 64} (ho : σ.own p) :
+    (∀ b ∈ σ.live, ¬ InRange b.1 b.2 p) ∧ (∀ s ∈ L, ¬ InScratch (scratchCell s.1 off) s.2 p) ∧ ¬ M p :=
+  ⟨fun _ hb hp ↦ not_own_of_live hrt.2.1 hb hp ho, fun _ hs ↦ hS.scratch_free hrt.2.1 hs ho, fun h ↦ (hMS p h).1 ho⟩
+
+/-- **`released_free` at a return**: a byte that the runtime owns, that it did not own at the entry `m0` and that was
+mapped there, was released (`ReleasedLine`), and nobody holds it: no live block, no scratch of any worker, those that
+the call started among them, and no static. -/
+theorem LeftForNext.released_free {own Lv : BitVec 64 → Prop} {m0 : MachineData}
+    (h : LeftForNext rt tb cell off L own M Lv m0 d) :
+    ∃ σ' L' M', RtAt rt σ' d ∧ StaticsOk σ' tb cell off L' M' d ∧
+      ∀ p, σ'.own p → ¬ own p → (m0.dmem.get? p).isSome → ReleasedLine off L d p ∧
+        (∀ b ∈ σ'.live, ¬ InRange b.1 b.2 p) ∧ (∀ s ∈ L', ¬ InScratch (scratchCell s.1 off) s.2 p) ∧ ¬ M' p := by
+  obtain ⟨σ', L', M', hrt, -, hS, hMS, hown, -⟩ := h
+  refine ⟨σ', L', M', hrt, hS, fun p ho hno hm ↦ ⟨?_, ProverAsm.Statement.X64.released_free hrt hS hMS ho⟩⟩
+  rcases hown p ho with h1 | h1 | h1
+  · exact absurd h1 hno
+  · rw [Option.isNone_iff_eq_none.mp h1] at hm
+    exact absurd hm Bool.false_ne_true
+  · exact h1.2
+
+end
+
+/-! ## `LeftForNext`'s clauses -/
+
 section
 variable [Kraken.Labels] {σ σ' : RtState} {tb cell buf : BitVec 64} {off stackSize unit cap : Nat} {L : ScratchList}
   {M Lv R : BitVec 64 → Prop} {m : MachineData} {d : DataMem} {p : BitVec 64}
@@ -178,5 +273,9 @@ end
 #guard_axioms left_own
 #guard_axioms left_live
 #guard_axioms held_next
+#guard_axioms workersFresh_free
+#guard_axioms cell_free_of_rtPost
+#guard_axioms StaticsOk.workers
+#guard_axioms LeftForNext.released_free
 
 end ProverAsm.Statement.X64
