@@ -43,21 +43,19 @@ variable [Host]
 
 /-- **D4 to S6**: from D4's start with the buffers after the six tables' fills (`M`, the runtime `R₂`): D4 (`c5` to
 S5's start `c6`, D4's facts `P6`), S5 (from `c6` to the counters' dispatch `cT5` with S5's facts `PT5`: `s5_seg` for
-fewer than `2^32` workers), D5 (from `cT5` to S6's start `c7`, its facts `P7` S3's and S4's buffers' for some
-buffers), all with S4's outer memory (`SegF`), and S6 (`c7` to the stop
-`c8`, the outer memory widened by the blocks of `a.taken`, `Seg`) from `P7` and the pages' buffer as at the start
-(`PagesKept`). -/
+fewer than `2^32` workers), D5 (from `cT5` to S6's start `c7` with `P7`, S4's buffers at the build's end), all with
+S4's outer memory (`SegF`), and S6 (`c7` to the stop `c8`, the outer memory widened by the blocks of `a.taken`, `Seg`)
+from `P7` and the pages' buffer as at the start (`PagesKept`). -/
 def Rest (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) : Prop :=
-  ∃ P7,
-    SegF k S σs T pool wp sc tb a m0 c5
+  SegF k S σs T pool wp sc tb a m0 c5
       (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ X4D a M g d ∧ TabKeep m0 d ∧ Win5 a M g) c6
       (P6 R₂ σs T sc pool wp k tb m0 M a) ∧
     SegF k S σs T pool wp sc tb a m0 c6 (P6 R₂ σs T sc pool wp k tb m0 M a) cT5
       (PT5 R₂ σs T sc pool wp k tb m0 M a) ∧
-    SegF k S σs T pool wp sc tb a m0 cT5 (PT5 R₂ σs T sc pool wp k tb m0 M a) c7 P7 ∧
-    (∀ g d, P7 g d → ∃ X b, P4B R₂ X σs T sc pool wp k tb m0 M b g d) ∧
-    Seg k S σs T pool wp sc tb a m0 c7 (fun g d => P7 g d ∧ PagesKept a m0 d) c8
+    SegF k S σs T pool wp sc tb a m0 cT5 (PT5 R₂ σs T sc pool wp k tb m0 M a) c7
+      (P7 R₂ σs T sc pool wp k tb m0 M a) ∧
+    Seg k S σs T pool wp sc tb a m0 c7 (fun g d => P7 R₂ σs T sc pool wp k tb m0 M a g d ∧ PagesKept a m0 d) c8
       (P8 rt S σs T pool wp cell tb sc a k m0)
 
 /-- **The segments before S4** (S1 to D3): from the start, `c4` with D4's facts, the runtime with no block given
@@ -115,7 +113,9 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
     (hD : Done4X k S σs T pool wp sc tb a m0 R₂ M st) :
     Eventually (step1 Host.exe) (fun st2 => (st2.pc = Host.addrOf (k + 2656) ∧
       BuildPost rt S σs T pool wp cell tb sc proveBuildLoc a m0 st2.data) ∨ AtStop st2) st := by
-  obtain ⟨P7, h4, h5, h5d, hP7, h6⟩ := hR
+  obtain ⟨h4, h5, h5d, h6⟩ := hR
+  have hP7 : ∀ g d, P7 R₂ σs T sc pool wp k tb m0 M a g d → ∃ X b, P4B R₂ X σs T sc pool wp k tb m0 M b g d :=
+    fun _ _ hp => hp.p4B
   rcases hD with ⟨g, hA⟩ | hs
   swap
   · exact .done _ (.inr hs)
@@ -133,7 +133,7 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   · exact .done _ (.inr hs)
   have hk := pagesKept_at h hS8 hA3 rfl rfl rfl hP7
   have hA3' : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c7
-      (fun g d => P7 g d ∧ PagesKept a m0 d) g3 st3 := { hA3 with p := ⟨hA3.p, hk⟩ }
+      (fun g d => P7 R₂ σs T sc pool wp k tb m0 M a g d ∧ PagesKept a m0 d) g3 st3 := { hA3 with p := ⟨hA3.p, hk⟩ }
   refine (h6 g3 st3 (widenE h hS8 rfl rfl (fun g d hp => hP7 g d hp.1) hA3')).bind fun st4 h4 => ?_
   rcases h4 with ⟨g4, hA4⟩ | hs
   · exact .done _ (.inl ⟨hA4.pc, atEnd h hS8 hA4⟩)

@@ -36,13 +36,14 @@ def XD2 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Build
     S2Bufs σs T sc m0 a (Function.update g 67 (g 95)) (zeroTail (bufs0 (g 94).toNat (stepsOf a)) placed) wins σ d ∧
     Blocks3 σs T sc m0 g σ d ∧ GBuf g d
 
-/-- `S2Bufs` reads ghosts 67, 98, 99 and 173 alone. -/
+/-- `S2Bufs` reads ghosts 22, 26, 67, 98, 99 and 173 alone. -/
 theorem S2Bufs.congr {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BuildArgs}
     {g g' : Nat → BitVec 64} {b : ProverAsm.Model.Witness.Columns.Bufs} {wins : Array Win} {σ : RtState}
     {d : MachineData} (h : S2Bufs σs T sc m0 a g b wins σ d) (h67 : g' 67 = g 67) (h98 : g' 98 = g 98)
-    (h99 : g' 99 = g 99) (h173 : g' 173 = g 173) : S2Bufs σs T sc m0 a g' b wins σ d := by
+    (h99 : g' 99 = g 99) (h173 : g' 173 = g 173) (h22 : g' 22 = g 22) (h26 : g' 26 = g 26) :
+    S2Bufs σs T sc m0 a g' b wins σ d := by
   unfold S2Bufs at h ⊢
-  rw [h67, h98, h99, h173]
+  rw [h67, h98, h99, h173, h22, h26]
   exact h
 
 /-- `Blocks3` reads ghosts 98, 99 and 173 alone. -/
@@ -196,7 +197,11 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       refine ⟨hr, hb3.congr h98 h99 h173, ⟨(g 94).toNat, _, wins, hcl, h68, splitStack_bufs0 hcv,
         hbufs.congr h67 (h98.trans (Function.update_of_ne (by omega) _ _).symm)
           (h99.trans (Function.update_of_ne (by omega) _ _).symm)
-          (h173.trans (Function.update_of_ne (by omega) _ _).symm)⟩, ?_⟩
+          (h173.trans (Function.update_of_ne (by omega) _ _).symm)
+          ((he 22 (by omega) (by omega) (by omega) (by omega) (by omega)).trans
+            (Function.update_of_ne (by omega) _ _).symm)
+          ((he 26 (by omega) (by omega) (by omega) (by omega) (by omega)).trans
+            (Function.update_of_ne (by omega) _ _).symm)⟩, ?_⟩
       unfold GBuf
       rw [he 22 (by omega) (by omega) (by omega) (by omega) (by omega),
         he 26 (by omega) (by omega) (by omega) (by omega) (by omega)]
