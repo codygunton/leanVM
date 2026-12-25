@@ -165,7 +165,7 @@ theorem proveRo_image : ∀ r ∈ proveRo, 0 < r.2 ∧ r ∈ imageRegions := by
     · exact ⟨Nat.succ_pos _, hpan⟩
     · exact ⟨Nat.succ_pos _, hrc⟩
     · obtain ⟨t, ht, e1, e2⟩ := gPowersConst_mem
-      have h := rodata_image (mem_rodata (i := 32) rfl ht)
+      have h := rodata_image (mem_rodata (i := 36) rfl ht)
       rw [e1, e2] at h
       exact ⟨Nat.succ_pos _, h⟩
     · exact ⟨Nat.succ_pos _, static_mem_image (l := gPowTablesLabel) (by decide +kernel)⟩
