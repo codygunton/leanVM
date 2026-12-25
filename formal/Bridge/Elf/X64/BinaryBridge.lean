@@ -1661,7 +1661,7 @@ private theorem mem_rodataSections (spec : X64ElfSpec) (lay : X64ElfLayout)
     exact List.mem_mapIdx.mpr ⟨j, hj', by simp [List.getElem_zip]⟩
   · exact ⟨_, mem_rodataSections_unfolded spec lay hlenR hf hj⟩
 
-private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
+theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length)
     {j : Nat} (hj : j < spec.rodataSecs.length) :
     ∃ bs, x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rawSections spec := by
