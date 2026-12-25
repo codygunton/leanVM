@@ -98,9 +98,9 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
       prep (execDriver c.plan) c.threads t (.exit (.cont u)) ∧ AtAgain c u st') ∨ AtRet c st') st
   /-- `continue 'loops` to the loop's head (`frame1`'s buffer freed). Owner: PartB3 (part (a)). -/
   again : ∀ s st, AtAgain c s st → Upto (AtHead c s) st
-  /-- **Part (c)**, the dispatch. `Launch.launch_serial` (fewer than two threads) and
-  `Launch.launch_pool` prove it from the worker's contract, the pool's and the kit's facts. Owner:
-  PartB3 (`WorkerPre` at the two entries), with lane A's pool contract version 3 for the pool. The outputs'
+  /-- **Part (c)**, the dispatch, on two threads or more (`Launch.threads_two_of_launch`).
+  `Launch.launch_pool` proves it from the worker's contract, the pool's and the kit's facts. Owner:
+  PartB3 (`WorkerPre` at the pool's jobs), with lane A's pool contract version 3 for the pool. The outputs'
   counts' lengths (`RanCounts`, `R + 536` the outputs' base) are HdpFused's, from the worker's `SegRan`. -/
   launch : ∀ s t yp p n es' bl own σ tb st0 it bp ob hm pg bl' own' σ' st, CountsBy s →
     Ready c s t yp p n es' bl own σ tb st0 → TableOff c tb st0.data.dmem →

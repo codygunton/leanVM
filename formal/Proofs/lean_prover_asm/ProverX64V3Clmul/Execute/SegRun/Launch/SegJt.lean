@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.Ends.Basic
   `SegRunPre` and `Sofar`, given `TABLE` apart from them (`OffTable`, `Launch.segJtTable`);
 - `segJtTable_of_pre`: that fact, from `segments::run`'s precondition at a cut (`Ready.pre`);
 - `SegJtRo.workerJt`: `WorkerPre.jt` at a worker's entry, on any stack apart from the tables;
-- `launch_workerJt`: `WorkerPre.jt` at an entry on the call's own stack (the serial path), from
+- `launch_workerJt`: `WorkerPre.jt` at an entry on the call's own stack, from
   `Launch`.
 
 The pool's path enters the worker on another thread's stack: it takes `launch_segJt` and
@@ -201,8 +201,8 @@ theorem launch_segJt
     SegJtRo (fun q ↦ c.K.reads q ∨ scratchRet c.m0 (c.S + segRunFrame) q) σ st.data.dmem :=
   segJt_of_sofar h0 hL.base.sofar hL.segJtTable
 
-/-- **`WorkerPre.jt` at an entry on the call's own stack** (the serial path, `launch_serial`'s
-`hpre`), `j` bytes below the entry's RSP, with `S` bytes of stack: from `Launch`, memory kept and
+/-- **`WorkerPre.jt` at an entry on the call's own stack** (a call from
+`segments::run`'s frame), `j` bytes below the entry's RSP, with `S` bytes of stack: from `Launch`, memory kept and
 agreeing on the tables, what the worker writes and walks (`W`, `WorkerT`) and its kit's shared
 reads (`Kr`) in the live blocks, the call's shared reads or its stack. -/
 theorem launch_workerJt

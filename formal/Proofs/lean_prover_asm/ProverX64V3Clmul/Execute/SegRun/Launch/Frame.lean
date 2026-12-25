@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Safe
 /-!
 # `segments::run` part (c): the kit's frame at the segments' dispatch (x86-64)
 
-`launch_serial` and `launch_pool` run the kit's dispatch in `segments::run`'s own frame. `LaunchFrame` is what they ask
+`launch_pool` runs the kit's dispatch in `segments::run`'s own frame. `LaunchFrame` is what it asks
 of the kit's context: its base, and its stack within the call's. The kit's frame ends with the return address (`2464`
 bytes from `R - 16`), so its stack is the call's scratch stack and those 8 bytes (`scratchRet`): the scratch stack alone
 (`scratch`) does not hold it.

@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 # `segments::run`'s dispatch's preparation (x86-64): what the launch gives the merge
 
 `launch_keep`: `LaunchKeep` at `Launch`, from `Ready` and part (b)'s facts (`LaunchFacts`), and RBX,
-the outputs' bytes (`hbx` of `launch_serial` and `launch_pool`). The outputs' block is none of the
+the outputs' bytes (`hbx` of `launch_pool`). The outputs' block is none of the
 prediction's, the bounds' and the table's: those are live at `Ready`, and it was handed out since
 (`LaunchFacts.outNew`). The constant pools and `Prediction::args`' data are off `TABLE`'s memory by
 `segments::run`'s precondition at `Ready` (`runRo`, `segRo`).
