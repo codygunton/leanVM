@@ -267,7 +267,7 @@ theorem tab_dirty {g : Nat → BitVec 64} {st : MachineState}
 /-- **A step of the subset-sum loop**: entry `v + 1`, or `memcpy` of table `j` into the block. -/
 theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt c) g st) : Goal k c 3 g st := by
-  obtain ⟨hokE, hcvE, hW0, hsl0, hno0, hsl1, hno1, hokC, hcvC, hW1, hrsp1, hrdi1, hrsi1, hrdx1⟩ :=
+  obtain ⟨hokE, hcvE, hW0, hsl0, hsl1, hokC, hcvC, hW1, hrsp1, hrdi1, hrsi1, hrdx1⟩ :=
     ok_tab
   have hP := hA.p
   have e1 : tableBytes = 6216 := rfl
@@ -316,7 +316,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
       show (g 40 + BitVec.ofNat 64 1).toNat = 256
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
-    have hstab := stab_step hm hreg0 h40 hv0 hP.vlt (slots_of_ok hsl0) (none_of_ok hno0) hP.stab hw
+    have hstab := stab_step hm hreg0 h40 hv0 hP.vlt (slots_of_ok hsl0) (none_of_ok hsl0) hP.stab hw
     have hg : ∀ i, i ≠ 40 → gOf σTT (tab.envAt k g st.data) i = g i := fun i h1 => by
       simp [gOf, sv, σTT, List.lookup, show (i == 40) = false from by simpa using h1]
       rfl
@@ -366,7 +366,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
       have h1 := hc.1
       simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at h1
       exact v255 _ hP.vlt h1
-    have hstab := stab_step hm hreg0 h40 hv0 hP.vlt (slots_of_ok hsl1) (none_of_ok hno1) hP.stab hw
+    have hstab := stab_step hm hreg0 h40 hv0 hP.vlt (slots_of_ok hsl1) (none_of_ok hsl1) hP.stab hw
     rw [hv255] at hstab
     have hrt1 : RtNow c σ' [(g 21, tabsLen c)] st1.data := RtNow.leaf hA hrt hm hW1 hfsafe
     have htabs1 : TabsAt c (g 21) (g 23).toNat st1.data.dmem := hP.tabs.keep (by omega) fun i hi =>
