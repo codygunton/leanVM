@@ -3,6 +3,7 @@ module
 public import ProverAsm.Transcript.X64Tier.Grind.Spec
 public import ProverAsm.Transcript.X64Tier.IntoProof
 public import ProverAsm.Transcript.X64Tier.Duplex
+public import ProverAsm.Transcript.X64Tier.Observe
 public import ProverAsm.Transcript.X64Tier.GrindClaim
 public import ProverAsm.Keccak.X64.FirstNonce
 public import ProverAsm.Runtime.X64.ReserveFs
@@ -22,6 +23,7 @@ holds:
 - `free` at `S` by `FreeSpec.up`;
 - `do_reserve_and_handle` (`reserve_fs_spec`) from `malloc` and `realloc` at `S0`, with 80 bytes of
   stack for it and its `finish_grow` (`S0 + 80 ≤ S`);
+- `observe` (`observe_spec_placed`) from `duplex`'s placed code alone;
 - `duplex` (`duplex_spec`), `first_nonce` (`firstNonce_correct`) and the grind's closure
   (`grind_claim_spec`) from their placed code.
 
@@ -85,8 +87,15 @@ theorem intoProof_spec_of_runtime {ki kr kf : Nat}
   obtain ⟨⟨-, -, -, -, -, -, -, -, hF, -⟩, -⟩ := hC
   exact IntoProof.intoProof_spec hpi rt S hR (FreeSpec.up hF (by omega))
 
+/-- **`observe` meets its contract** on the placed code, `duplex` placed. -/
+theorem observe_spec_placed {ko kd : Nat}
+    (hpo : Placed ProverX64V3Clmul.Transcript.FiatShamirStateObserve.code ko)
+    (hpd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd) : ObserveSpec :=
+  Observe.observe_spec hpo (Duplex.duplex_spec hpd)
+
 end
 
+#guard_axioms observe_spec_placed
 #guard_axioms reserve_of_runtime
 #guard_axioms grindCallees_of_runtime
 #guard_axioms grind_spec_of_runtime
