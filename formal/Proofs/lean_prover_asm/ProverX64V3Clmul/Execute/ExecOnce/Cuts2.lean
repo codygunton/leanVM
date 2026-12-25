@@ -147,9 +147,11 @@ def mr2 : Cut2 where
   dirty := [(0, 0, frameSize)]
 
 /-- `.LExecuteExecuteOnce_35` (231): the chunks' buffer (ghost 48) and count (49), R14 (ghost 50,
-its low byte `1` for no chunk), `t` (R15), `k` (RBP), `n` (R13), `&events` at 472. -/
+its low byte `1` for no chunk), `t` (R15), `k` (RBP), `n` (R13), `&events` at 472; its walk calls
+`__tls_get_addr` (243), which returns to 244 (`ExecOnce.Cuts3`). -/
 def p231 : Cut2 where
   i := 231
+  ret := 244
   rs := baseRs
   regs := [(.rsp, .ptr 0 8), (.rax, .var 48), (.rbx, .var 49), (.rbp, .var 43), (.r13, nS),
     (.r14, .var 50), (.r15, .var 45)]
