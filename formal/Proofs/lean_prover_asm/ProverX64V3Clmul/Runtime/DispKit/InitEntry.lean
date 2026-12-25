@@ -10,7 +10,7 @@ A dispatch whose caller has not set the pool up (`ProveStateUninit`'s path) cann
 kit's head: `HeadInv`'s pool clause (`PoolPre`) is false while `POOL`'s `Once` word is not `0`. This
 module adds, beside the kit's head and lock, the pieces of that path:
 
-- `AtHeadU`, `head_stepU`: the head's walk (`HeadCode`) from the head's facts but the pool's
+- `AtHeadU`, `head_endsU`, `head_stepU`: the head's walk (`HeadCode`) from the head's facts but the pool's
   (`TOPOLOGY`, `IN_TASK`, the frame), to the inline path's head (`AtInlU`) or `POOL`'s test
   (`AtPoolU`), memory changed only at `IN_TASK` and the frame's head bytes and slots (`KeepU`);
 - `AtPoolK`, `disp_spec_atK`: the kit's entry at the lock after `POOL`'s setup (`InitCall`'s
@@ -202,12 +202,13 @@ theorem datU {st : MachineState} (h : AtHeadU K k c n st) {S : SState}
     rw [h.regs q hq, hq2]
     rfl
 
-/-- **The head before the pool's setup** (`head_step` from `AtHeadU`): from the head, `IN_TASK`
-clear and `TOPOLOGY` initialized, to the inline path (fewer than two tasks or threads) or `POOL`'s
-test. -/
-theorem head_stepU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
+/-- **The head's ends before the pool's setup** (from `AtHeadU`): from the head, `IN_TASK` clear and
+`TOPOLOGY` initialized, to the inline path only with fewer than two tasks or threads (the code adds
+`TOPOLOGY`'s counts modulo `2^64`), else to `POOL`'s test. -/
+theorem head_endsU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadU K k c n st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtInlU K k c rs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
+      (AtInlU K k c rs st.data st' ∧ (n < 2 ∨ c.X.T % 2 ^ 64 < 2)) ∨
       AtPoolU K rs k c H.pool n st.data st') st := by
   have hf := h.fr
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := ProverX64V3Clmul.Runtime.TopologyAt.counts h.topo
@@ -286,10 +287,14 @@ theorem head_stepU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSt
     rw [c_it] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_topo] at hc1; cases hc1
-  · rintro st' ⟨hm', -, hpc'⟩
-    exact .done _ (.inl (inl ok2 hm' hpc'))
-  · rintro st' ⟨hm', -, hpc'⟩
-    exact .done _ (.inl (inl ok3 hm' hpc'))
+  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rw [c_n] at hc1
+    exact .done _ (.inl ⟨inl ok2 hm' hpc', .inl (of_decide_eq_true hc1)⟩)
+  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rw [c_T] at hc1
+    refine .done _ (.inl ⟨inl ok3 hm' hpc', .inr ?_⟩)
+    rw [hTT, Nat.add_comm perf eff]
+    exact of_decide_eq_true hc1
   · rintro st' ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
     rw [c_T] at hc1
     rw [c_n] at hc2
@@ -298,6 +303,13 @@ theorem head_stepU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSt
     obtain ⟨g1, g2, g3, g4⟩ := leaf_postU hf hdf hit hwf ok4 hm'
     have hle : (eff + perf) % 2 ^ 64 ≤ eff + perf := Nat.mod_le _ _
     exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, datU h H.okD hm'⟩)
+
+/-- **The head before the pool's setup**: `head_endsU` without the inline path's reason. -/
+theorem head_stepU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
+    (h : AtHeadU K k c n st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtInlU K k c rs st.data st' ∨
+      AtPoolU K rs k c H.pool n st.data st') st :=
+  (head_endsU H hp h).mono fun _ h' ↦ h'.imp_left And.left
 
 end
 
@@ -431,7 +443,7 @@ theorem poolPre_of_init {σ σ' : RtState} {p wp it cell : BitVec 64} {T : Nat} 
 
 end
 
-#guard_axioms head_stepU
+#guard_axioms head_endsU
 #guard_axioms disp_spec_atK
 #guard_axioms poolPre_of_init
 

@@ -18,6 +18,8 @@ steps can carry from its entry:
   runtime's nor in a live heap block. Producer at a function's entry: `ProveStateUninit` and
   `EnvApart` give all but the live blocks' part, which the entry's image premise gives (`EntryImg`:
   no live block holds a byte of the image or of the dispatcher's thread-local cells).
+- `SetupAt.keep`: `SetupAt` across a step that keeps those bytes the program's: none the runtime's, none in a
+  new live block.
 - `SetupAt.step`: `SetupAt` across a call or a walk that keeps those bytes.
 - `HeadInvU.of_setup`, `HeadInvT.of_setup`: the head's facts, given the frame's numbers, the
   function's stack apart from those bytes and the live blocks, and the job's vtable.
@@ -105,20 +107,12 @@ theorem SetupLayout.itStatics {sc : BitVec 64} (h : SetupLayout it cell sc) : ¬
 
 namespace SetupAt
 
-/-- **The state across a step** that keeps those bytes (`hag`) and the mapped ones, to a runtime `σ'`
-that keeps the dispatcher's line live, whose new live blocks are of the runtime's, unmapped or live
-blocks' bytes (`FromRt`), and that owns only such bytes: a call into the runtime (`RtPost` with
-`Handed`), a walk's writes elsewhere. -/
-theorem step (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
-    (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
-    (hline : lineBlock line ∈ σ.live → lineBlock line ∈ σ'.live)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → FromRt σ d q)
-    (hown : ∀ q, σ'.own q → FromRt σ d q) : SetupAt σ' it cell tbs off line d' := by
-  obtain ⟨⟨s, hs, hs0⟩, hnp, hpm, htm, hit, hcw, htls, ho, hlv⟩ := h
-  obtain ⟨hsa, hll, -, hcl⟩ := htls 0 (by decide)
-  have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ Classical.not_not.mp hq
-  have hsm : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → (d.get? q).isSome := fun q hq ↦ by
-    rcases hq with (hq | hq | hq | rfl | hq) | hq
+/-- Those bytes are data memory. -/
+theorem mapped (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}
+    (hq : SetupBytes it cell (scratchCell (tbs 0) off) q) : (d.get? q).isSome := by
+  obtain ⟨-, hnp, hpm, htm, hit, hcw, htls, -, -⟩ := h
+  obtain ⟨hsa, -⟩ := htls 0 (by decide)
+  rcases hq with (hq | hq | hq | rfl | hq) | hq
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
       exact htm j hj
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
@@ -131,28 +125,52 @@ theorem step (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
       exact hcw.1 j hj
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
       exact hsa.2.2.2.2.2.2.2.2.1 j hj
-  have hno : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ¬ FromRt σ d q := fun q hq hf ↦ by
-    rcases hf with hf | hf | ⟨b, hb, hf⟩
-    · exact ho q hq hf
-    · exact not_isNone_of_isSome (hsm q hq) hf
-    · exact hlv q hq b hb hf
+
+/-- **The state across a step** that keeps those bytes (`hag`) and the mapped ones, to a runtime `σ'`
+that keeps the dispatcher's line live, owns none of those bytes and has none in a new live block. -/
+theorem keep (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
+    (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
+    (hline : 0 < line.2 → lineBlock line ∈ σ.live → lineBlock line ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q →
+      ¬ InRange b.1 b.2 q)
+    (hown : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ¬ σ'.own q) :
+    SetupAt σ' it cell tbs off line d' := by
+  obtain ⟨⟨s, hs, hs0⟩, hnp, hpm, htm, hit, hcw, htls, -, hlv⟩ := h
+  obtain ⟨hsa, hll, -, hcl⟩ := htls 0 (by decide)
+  have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ Classical.not_not.mp hq
   refine ⟨⟨s, hs.of_agree fun i hi ↦ hag _ (.inl (.inr (.inl ?_))), hs0⟩,
     WordAt.of_agree hnp fun i hi ↦ hag _ (.inl (.inr (.inr (.inl (inRange_of_lt _ hi))))),
     fun i hi ↦ hk _ (hpm i hi), fun i hi ↦ hk _ (htm i hi),
     hit.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inl ?_))))),
     hcw.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inr (inRange_of_lt _ hi)))))),
-    fun i hi ↦ ?_, fun q hq hx ↦ hno q hq (hown q hx), fun q hq b hb hin ↦ ?_⟩
+    fun i hi ↦ ?_, hown, fun q hq b hb hin ↦ ?_⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
     exact inRange_of_lt _ (by omega)
   · obtain rfl : i = 0 := by omega
     exact add_ofNat_zero it
   · obtain rfl : i = 0 := by omega
     exact ⟨hsa.of_sameOutside hk hso fun j hj _ e ↦ e (hag _ (.inr (inRange_of_lt _ hj))),
-      fun hp ↦ hline (hll hp), fun j hj hne ↦ absurd (by omega) hne,
-      fun q hq ↦ ⟨fun hx ↦ hno q (.inr hq) (hown q hx), (hcl q hq).2⟩⟩
+      fun hp ↦ hline hp (hll hp), fun j hj hne ↦ absurd (by omega) hne,
+      fun q hq ↦ ⟨hown q (.inr hq), (hcl q hq).2⟩⟩
   · by_cases hold : b ∈ σ.live
     · exact hlv q hq b hold hin
-    · exact hno q hq (hnew b hb hold q hin)
+    · exact hnew b hb hold q hq hin
+
+/-- **The state across a step** (`keep`) to a runtime whose new live blocks are of the runtime's,
+unmapped or live blocks' bytes (`FromRt`), and that owns only such bytes: a call into the runtime
+(`RtPost` with `Handed`), a walk's writes elsewhere. -/
+theorem step (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
+    (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
+    (hline : lineBlock line ∈ σ.live → lineBlock line ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → FromRt σ d q)
+    (hown : ∀ q, σ'.own q → FromRt σ d q) : SetupAt σ' it cell tbs off line d' := by
+  have hno : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ¬ FromRt σ d q := fun q hq hf ↦ by
+    rcases hf with hf | hf | ⟨b, hb, hf⟩
+    · exact h.own q hq hf
+    · exact not_isNone_of_isSome (h.mapped hq) hf
+    · exact h.offLive q hq b hb hf
+  exact h.keep hk hag (fun _ ↦ hline) (fun b hb hn q hq hin ↦ hno q hq (hnew b hb hn q hin))
+    fun q hq hx ↦ hno q hq (hown q hx)
 
 /-- A byte in no live block is in no byte of the dispatcher's line. -/
 theorem not_line (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}

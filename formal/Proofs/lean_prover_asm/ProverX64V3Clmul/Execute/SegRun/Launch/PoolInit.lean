@@ -24,8 +24,8 @@ workers' array, the threads') belong to no list of `SegRunPost` (`LiveSwap σ σ
 `Handed` asks, is not stated by `PoolInitSpec` (`PoolSiteInv`'s `hnew`). `finish`'s two dispatches' setups
 (the fixups' and the count pass's) are open too.
 
-The hypotheses this file names, each open: `HeadInvU` at `Launch` (producer: `DispatchEnv.Ok`'s instance
-with the pool not set up, as `PoolSite` for the pool ready); `PoolInitSpecDf`
+The hypotheses this file names, each open: `HeadInvU` at `Launch` (producer: `headInvU_launch`,
+`Launch/SetupLaunch`, from `setupEnv`, `DispatchEnv`'s instance with the pool not set up); `PoolInitSpecDf`
 (`PoolInitSpecDf.of_dfKept`); the drain set for the pool the setup made (`hdrain`, as `launch_pool`'s).
 -/
 
