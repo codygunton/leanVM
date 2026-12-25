@@ -231,6 +231,9 @@ theorem decode_op_spec (hp : Placed code k) (h : Pre k m0) :
         (by decide +kernel) (fresh2_none (Nat.le_refl _)) (fun _ hq ↦ (List.not_mem_nil hq).elim) hbd
         (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨h20, by omega⟩
     exact disp_final hp h hB
+
+#guard_axioms decode_op_spec
+
 end
 
 end ProverX64V3Clmul.Shim.DecodeOp
