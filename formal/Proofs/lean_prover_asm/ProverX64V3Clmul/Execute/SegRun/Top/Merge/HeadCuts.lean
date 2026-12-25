@@ -188,6 +188,10 @@ def seedAliases : List (Sym × Nat × Int) := baseAliases ++ [(fl 8 8, 3, 0)]
 /-- The legacy overlay's control bytes (output `j` as region `2`). -/
 def ovCtrl : Sym := .load 2 408 8
 
+/-- **A stop's call from the frame**: the state at a stop directive (`4967`), region `0` the frame
+(`2456` bytes from `R - 8`), RSP `R`. -/
+def stopFr : SState := init [2456] [(.rsp, .ptr 0 8)]
+
 /-- The cuts of the head's walks: its own, the failures `4332` and `4339`, the panic `4958`, the
 stops `4967` and `5086`. -/
 def headCuts : List Nat :=

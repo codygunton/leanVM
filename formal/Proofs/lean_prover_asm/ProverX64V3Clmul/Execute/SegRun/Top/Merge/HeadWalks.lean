@@ -29,6 +29,7 @@ sym_walk wVecB4 := run code jumpTargets headCuts cVecB4.i cVecB4.S
 sym_walk wOneB := run code jumpTargets headCuts cOneB.i cOneB.S
 sym_walk wCmp := run code jumpTargets headCuts cCmp.i cCmp.S
 sym_walk wBcmp := run code jumpTargets headCuts cBcmp.i cBcmp.S
+sym_walk wStop4967 := run code jumpTargets [] 4967 stopFr
 
 /-! ## The edges
 
@@ -76,19 +77,39 @@ theorem wHead_covA :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by
   decide +kernel
 
-/-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). -/
+/-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call, of a stop entry
+(`raw_vec::handle_error`). -/
+theorem wStop4967_ok : ∃ lf l i, run code jumpTargets [] 4967 stopFr = some [lf] ∧
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
+  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+
+/-- `wAllocA`'s leaf at `4967`: RSP `R`. -/
+theorem wAllocA_rsp0 : wAllocA.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- The frame's word `wAllocA`'s leaves into the loops write: `A`'s pointer (`136`, the frame's
+`128`). -/
+def limA : List (Nat × Nat × Nat) := [(0, 136, 144)]
+
+/-- **`wAllocA`'s leaves at `2275` and `2306` write only `limA`.** -/
+theorem wAllocA_within : writesWithin wAllocA.S1 limA = true ∧ writesWithin wAllocA.S2 limA = true := by
+  decide +kernel
+
+/-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). `A`'s window is from `A` itself (ghost `70`):
+the ghosts are over `cAllocA`'s memory, where the frame's word `128` is not yet `A` (the leaf
+stores it). -/
 def wAllocA_σ1 : List (Nat × Sym) :=
   [(71, .lit 0),
    (46, .bin .add .W64 (.load 0 264 8) (.lit 0)),
    (47, .bin .add .W64 (.load 0 488 8) (.lit 0)),
-   (48, .bin .add .W64 (.load 0 136 8) (.lit 0))]
+   (48, .bin .add .W64 (.var 70) (.lit 0))]
 
 /-- The ghosts of `wAllocA`'s leaf at `2306` (`cOneA`). -/
 def wAllocA_σ2 : List (Nat × Sym) :=
   [(72, .lit 0),
    (46, .bin .add .W64 (.load 0 264 8) (.bin .mul .W64 (.lit 0) (.lit 8))),
    (47, .bin .add .W64 (.load 0 488 8) (.bin .mul .W64 (.lit 0) (.lit 8))),
-   (48, .bin .add .W64 (.load 0 136 8) (.bin .mul .W64 (.lit 0) (.lit 8)))]
+   (48, .bin .add .W64 (.var 70) (.bin .mul .W64 (.lit 0) (.lit 8)))]
 
 /-- **`wAllocA`'s edges.** -/
 theorem wAllocA_edges :
