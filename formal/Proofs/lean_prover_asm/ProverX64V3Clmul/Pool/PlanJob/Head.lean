@@ -169,6 +169,7 @@ variable [Kraken.Labels] {K : DispSite} {cx : DispCtx} {σc : RtState}
   {hp : Nat → BitVec 64} {n : Nat} {d : MachineData} {sl : List (Nat × Nat × DVal)}
   {m : MachineData} {S : Nat}
 
+omit [Kraken.Labels] in
 /-- A byte of the callee's stack at a call from region `0`'s `8` is below region `0`'s `16`. -/
 theorem scratchRet_low (hf : FrameOk K cx) (hsp : rspOf m = cx.base + 8#64) (hS : S + 8 ≤ cx.S)
     {q : BitVec 64} (hq : scratchRet m S q) : q.toNat < cx.base.toNat + 16 := by
