@@ -432,6 +432,7 @@ theorem finishPre_inhabited :
         exact ⟨quiet (by omega) (by omega) (by omega) this.2.2.1 this.2.2.2.2, noReg q,
           fun h ↦ by unfold InRange at h; bv_omega⟩
       noLive := fun q _ ↦ noLive q
+      poolBlk := fun hT ↦ absurd hT (by decide)
       cellGot := fun i hi q hq ↦ by
         simp only [scratchCell, scratchCellBytes] at hq; unfold InRange at hq
         exact gotApart1 (by bv_omega)

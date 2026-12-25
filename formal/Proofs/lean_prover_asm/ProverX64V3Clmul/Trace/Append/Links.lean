@@ -243,6 +243,47 @@ theorem AGhost.of_mem_Bd {A : AGhost} {tb : Tbl} {b : BitVec 64 × Nat} (hb : b 
   obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hb
   exact ⟨t, by simpa using (List.mem_filter.mp ht).2, hbt⟩
 
+/-! ## The pool's blocks
+
+The pool's memory lies in the pool's own heap blocks, live at the entry, which the run keeps live and
+no table keeps (`AppendPre.poolLive`). `AppendPre.pool_live` carries this to every link: the run frees
+or moves only the tables' old buffers and the workers' old lines, none of them a pool block
+(`Link.liveKeep`). So no block a table keeps holds a pool byte (`notB_of_pool`). -/
+
+/-- **A byte in a live block no table keeps live is in none of table `tb`'s dispatch's blocks**
+(`AGhost.Bd`) that is live. -/
+theorem notB_of_pool {A : AGhost} {σ : RtState} {d : DataMem} (hla : LiveApart σ d)
+    {b0 : BitVec 64 × Nat} (hb0 : b0 ∈ σ.live) {q : BitVec 64} (hin0 : InRange b0.1 b0.2 q)
+    (hn : ∀ t, b0 ∉ (A.g t).B) {tb : Tbl} {b : BitVec 64 × Nat} (hb : b ∈ A.Bd tb) (hbl : b ∈ σ.live) :
+    ¬ InRange b.1 b.2 q := fun hin ↦ by
+  obtain ⟨t, -, hbt⟩ := A.of_mem_Bd hb
+  exact inRange_live_apart hla hb0 hbl (fun e ↦ hn t (e ▸ hbt)) hin0 hin
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {A : AGhost} {m0 : MachineData}
+
+namespace AppendPre
+
+variable (hpre : AppendPre rt S Sw Sd A m0)
+include hpre
+
+/-- **The pool's memory after `n` tables**: each of its bytes at the entry in a block live at `σ`
+that no table keeps live. -/
+theorem pool_live (hT : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d : DataMem}
+    (hl : Link rt' S n A m0 σ d) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+    ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ ∀ tb, b ∉ (A.g tb).B := by
+  obtain ⟨b, hb, hin, hk, hn⟩ := hpre.poolLive hT q hq
+  exact ⟨b, hl.liveKeep b hb hk, hin, hn⟩
+
+/-- The pool's memory: bytes table `tb`'s dispatch keeps. -/
+theorem pool_kd (hT : 2 ≤ A.T) (tb : Tbl) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+    A.Kd tb q :=
+  hpre.kd_of_krd (hpre.poolK hT tb q hq)
+
+end AppendPre
+
+end
+
 /-! ## From a table's join to the next table's dispatch -/
 
 section

@@ -131,8 +131,9 @@ values `C`:
   other fixed bytes, the cells apart from all of them, the workers' lines none of the blocks;
 - two threads or more (`finish` runs only then); the thread (`PubPre`), `num_threads()` a word,
   each vtable's `call` slot holding its trampoline, apart from `IN_TASK` and from the pool;
-  `IN_TASK`'s TLS descriptor's offset word `0`; the pool (`PoolPre`); the workers' scratches
-  (`TlsScratch`);
+  `IN_TASK`'s TLS descriptor's offset word `0`; the pool (`PoolPre`), each byte of its memory in a
+  live block none of `self`'s or the parts' (`poolBlk`: the pool's own heap blocks); the workers'
+  scratches (`TlsScratch`);
 - each table's footprint (`CallG.FP`) apart from the runtime's GOT slots, its chunks at distinct
   addresses. -/
 structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineData) : Prop where
@@ -198,6 +199,8 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   pool : 2 ≤ C.T → PoolPre C.p C.wp C.T C.it C.cell C.σ m.dmem
   poolVt : 2 ≤ C.T → ∀ tb : Tbl, ∀ i < 8,
     ¬ PoolMem C.p C.wp C.T m.dmem (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  poolBlk : 2 ≤ C.T → ∀ q, PoolMem C.p C.wp C.T m.dmem q →
+    ∃ b ∈ C.σ.live, InRange b.1 b.2 q ∧ b ∉ C.sfBlks ++ C.Bp
   scratch : 2 ≤ C.T → TlsScratch C.σ C.T C.tbs C.off C.lines m.dmem
   -- what `AppendPre`'s `gotFP` and `RTab.chunkInj` read
   fpGot : ∀ tb q, C.FP tb q → GotApart q 1
@@ -672,6 +675,14 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
       pool := h.pool
       poolK := fun h2 _ _ hq ↦ hKrd (.inr (.inr (.inr (.inr (.inr ⟨h2, hq⟩)))))
       poolVt := h.poolVt
+      poolLive := fun h2 q hq ↦ by
+        obtain ⟨b, hb, hin, hn⟩ := h.poolBlk h2 q hq
+        refine ⟨b, hb, hin, ⟨by unfold InRange at hin; omega,
+          fun tb hbt ↦ hn (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hbt))),
+          fun h2' i hi e ↦ ?_⟩, fun tb hbt ↦ hn (CallG.mem_B hbt)⟩
+        -- A worker's line holds no byte of the pool's memory.
+        exact h.scrApart q ⟨h2', i, hi, .inr (e ▸ hin)⟩
+          (CallG.fixed_of (.inr (.inr (.inr (.inr (.inr ⟨h2', hq⟩))))))
       fpParts := fun _ _ hq ↦ .inl hq
       fpHdr := fun _ _ hq ↦ .inr (.inl hq)
       fpPtrs := fun _ c hc i hi ↦ .inr (.inr (.inl ⟨c, hc, i, hi, rfl⟩))

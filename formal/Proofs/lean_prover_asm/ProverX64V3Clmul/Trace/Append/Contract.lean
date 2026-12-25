@@ -45,8 +45,9 @@ def AppReads (A : AGhost) (m : MachineData) (q : BitVec 64) : Prop :=
 /-- **`AppendPre` survives a frame** (the statement; to be proved): from an entry `m` where it holds
 to a later entry `m'` with the same RSP, arguments and direction flag, the runtime at a state `σ'`
 with its call precondition and the stack in no live block, the bytes `AppReads` unchanged and not the
-runtime's, each table's bytes in no live block still in none, its blocks and the workers' lines still
-live: `AppendPre` at `m'` with the runtime at `σ'`. -/
+runtime's, each table's bytes in no live block still in none, its blocks, the workers' lines and every
+block live at the entry that the run keeps (`KeepBlk`) still live: `AppendPre` at `m'` with the
+runtime at `σ'`. -/
 def AppendPreFrame [Kraken.Labels] (rt : Runtime) (S Sw Sd : Nat) : Prop :=
   ∀ (A : AGhost) (m m' : MachineData) (σ' : RtState), AppendPre rt S Sw Sd A m →
     reg m' .rsp = reg m .rsp → reg m' .rdi = reg m .rdi → reg m' .rsi = reg m .rsi →
@@ -55,6 +56,7 @@ def AppendPreFrame [Kraken.Labels] (rt : Runtime) (S Sw Sd : Nat) : Prop :=
     (∀ q, AppReads A m q → m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q) →
     (∀ t q, (A.g t).Z q → ¬ InLive σ' q) → (∀ t, ∀ b ∈ (A.g t).B, b ∈ σ'.live) →
     (2 ≤ A.T → ∀ i < A.T, 0 < (A.lines0 i).2 → lineBlock (A.lines0 i) ∈ σ'.live) →
+    (∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live) →
     AppendPre rt S Sw Sd { A with σ0 := σ' } m'
 
 /-- **`RowSet::append`'s contract** for the thread whose block of thread-local storage is at `tbk`:

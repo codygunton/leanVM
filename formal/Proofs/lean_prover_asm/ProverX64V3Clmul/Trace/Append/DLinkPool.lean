@@ -15,6 +15,11 @@ where the incoming link holds `PoolAt A.p A.wp`.
 `σd`, from the bytes the resize keeps being as at the entry, mapped and not `σd`'s at the
 publication's entry memory `d1`, which `d` keeps mapped. `AppendPre.frameG` is the one pool clause
 that holds with fewer than two threads.
+
+The pool's memory lies in the pool's own heap blocks, live at every link and in no block a table
+keeps (`AppendPre.pool_live`, `notB_of_pool`). A dispatch, which writes only its tables' blocks, fresh
+blocks, the frame and `IN_TASK`, leaves the pool's memory as its tasks' end found it
+(`AppendPre.pool_ds`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -143,6 +148,41 @@ theorem pool_off_keep (tb : Tbl) (hT : 2 ≤ A.T) {X : BCtx} (hXF : X.F = A.F) (
   · obtain ⟨eF, hFn, -, -⟩ := hpre.pro.nums
     have := upper_nums hFn hu
     exact (hpre.k_off (hpre.kd_of_krd hkr)).1 ((Runtime.inRange_iff (by omega)).mpr (by omega))
+
+end AppendPre
+
+end
+
+section
+variable [Host]
+
+namespace AppendPre
+
+variable {rt : Runtime} {S Sw Sd : Nat} {A : AGhost} {m0 : MachineData}
+  (hpre : AppendPre rt S Sw Sd A m0)
+include hpre
+
+/-- **Table `tb`'s dispatch keeps the pool's memory**: from the link before the table (`σL`, memory
+`dS`) and what the dispatch leaves (`DState`, from its entry `mE`), a byte of the pool's memory at the
+run's entry is live at `σL`, none of the table's old buffer's, as at `mE` at the tasks' end (`dT`; a
+byte the dispatch keeps), and at the copy's end live at `σ`, none of the new buffer's and as at the
+tasks' end (the resize and the copy keep the live blocks but the old buffer, `AState.fixed`). -/
+theorem pool_ds (tb : Tbl) (hT : 2 ≤ A.T) {mE : MachineData} {σL : RtState} {dS : DataMem}
+    (hl : Link rt S tb.idx A m0 σL dS) {tls : BitVec 64} {σT : RtState} {hv : VecHdr} {dT : DataMem}
+    {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dC d : DataMem}
+    (hds : DState tb rt S mE σL dS A.F (A.Kd tb) (A.Zd tb) (A.Krd tb) (A.Bd tb) (A.g tb).Q
+      (A.g tb).start tls A.sf (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 σT hv dT σ hc cp dp dC d)
+    {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+    InLive σL q ∧ ¬ InRegions ((A.g tb).hc0.block 24) q ∧ dT.get? q = mE.dmem.get? q ∧
+      InLive σ q ∧ ¬ InRegions (hc.block 24) q ∧ dC.get? q = dT.get? q := by
+  obtain ⟨b, hb, hin, hn⟩ := hpre.pool_live hT hl hq
+  have hlp := hds.loop
+  have hbT : b ∈ σT.live := hlp.liveL b hb
+  have hold : ¬ InRegions ((A.g tb).hc0.block 24) q := fun ⟨b', hb', hin'⟩ ↦
+    notB_of_pool hlp.rt.2.1 hbT hin hn ((hpre.rtab tb).bBuf b' hb') (hlp.bLive b' ((hpre.rtab tb).bBuf b' hb'))
+      hin'
+  obtain ⟨h1, h2, h3⟩ := hds.ast.fixed q ⟨b, hbT, hin⟩ hold
+  exact ⟨⟨b, hb, hin⟩, hold, (hlp.keep q (hpre.pool_kd hT tb hq)).1, h1, h2, h3⟩
 
 end AppendPre
 

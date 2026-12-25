@@ -157,7 +157,8 @@ values `A`:
 - `Reads` `Calm`; the `RowSet`'s words, the vtables' slots, the statics, `IN_TASK`, `WORKER_ID`,
   `IN_TASK`'s TLS descriptor, the pool's memory and the workers' cells in no live block; the cells
   no GOT slot's; the `RowSet`'s words apart from the other fixed bytes; the vtables' slots and the
-  TLS descriptor's offset word. -/
+  TLS descriptor's offset word; each byte of the pool's memory in a live block none of the
+  `RowSet`'s or `Bs` (`poolBlk`: the pool's own heap blocks). -/
 structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -208,6 +209,8 @@ structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
       InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange it 1 q ∨ InRange cell 8 q ∨
     InRange (addrOf inTaskTlsld) 16 q ∨ (2 ≤ T ∧ ∃ p wp, PoolAt p wp T d ∧ PoolMem p wp T d q) ∨
     (∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q) → ¬ InLive σ q
+  poolBlk : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
+    ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs
   cellGot : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → GotApart q 1
   hdrApart : ∀ (tb : Tbl) q, InRange (rows + BitVec.ofNat 64 tb.H) 32 q →
     ¬ (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∧ ¬ Statics q ∧ ¬ InRange cell 8 q ∧
@@ -866,6 +869,20 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
           obtain ⟨hm, ho, hst, -⟩ := poolSt hT q hq
           exact notOwn' (nb hm (not_rtMem ho hm) hst)
         rwa [ha.itTbk] at this
+      poolBlk := fun hT q hq ↦ by
+        have hq' := (poolIff hT q).mp hq
+        obtain ⟨bb, hbb, hin, hn⟩ := ha.poolBlk hT p wp (hpp hT).1.pre.pool q hq'
+        obtain ⟨hm, ho, hst, -, -, -⟩ := poolSt hT q hq'
+        have hr : ¬ RtMem σ T lines d q := not_rtMem ho hm
+        have hpos : 0 < bb.2 := by unfold InRange at hin; omega
+        have hnl : ∀ i < T, bb ≠ lineBlock (lines i) := fun i hi e ↦ hr (.inr (.inr ⟨i, hi, e ▸ hin⟩))
+        refine ⟨bb, hs.live bb (R2.keep bb hbb hpos hnl) fun hbs ↦ hst ⟨bb, hbs, hin⟩, hin, fun hmem ↦ ?_⟩
+        rcases mem_pp (A := A) (pp := pp) (L := L) hmem with hb' | ⟨hL, rfl⟩
+        · exact hn hb'
+        · -- The parts' array is new: its bytes are `Born`, the pool's are not.
+          refine nb hm hr hst ?_
+          have := (hpm hL).born (q - pp).toNat (by rw [eL]; exact hin)
+          rwa [addr_of_sub'] at this
       poolVt := fun hT tb i hi hpm1 ↦
         (rd (.inr (.inr (.inl ⟨tb, inRange_add (by decide) hi⟩)))).1.pool hT p wp (hpp hT).1.pre.pool
           ((poolIff hT _).mp hpm1)

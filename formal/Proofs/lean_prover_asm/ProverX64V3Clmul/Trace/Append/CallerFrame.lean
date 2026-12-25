@@ -10,7 +10,8 @@ public import ProverAsm.Heavy
 `append_pre_frame` proves `AppendPreFrame`: `AppendPre` at an entry `m` still holds at a later entry
 `m'` with the same RSP, arguments and direction flag, the runtime at a new state `σ'` with its call
 precondition, the bytes `AppendPre` reads (`AppReads`) unchanged and not the runtime's, and the
-tables' bytes in no live block and their blocks and the workers' lines live as before. A caller
+tables' bytes in no live block and their blocks, the workers' lines and the blocks the run keeps live
+(the pool's among them) live as before. A caller
 (`segments::finish`) states the precondition before its own frame changes, then carries it to the
 call with this.
 -/
@@ -52,7 +53,7 @@ variable [Kraken.Labels]
 frame keeps, bytes `AppReads` holds unchanged, the runtime's state (the call precondition, the
 bytes it owns, the live blocks), or nothing of the state. -/
 theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw Sd := by
-  intro A m m' σ' hpre hrsp hrdi hrsi hrdx hdf hrt hstk hag hz hb hl
+  intro A m m' σ' hpre hrsp hrdi hrsi hrdx hdf hrt hstk hag hz hb hl hkb
   -- The bytes `AppReads` holds: unchanged and not the runtime's.
   have hK : ∀ {tb q}, A.Kd tb q → m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q :=
     fun ⟨t, _, hq⟩ ↦ hag _ (.inl ⟨t, .inr hq⟩)
@@ -147,6 +148,9 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
       pool := hpool
       poolK := hpoolK
       poolVt := hpoolVt
+      poolLive := fun h2 q hq ↦ by
+        obtain ⟨b, hb', hin, hk, hn⟩ := hpre.poolLive h2 q ((hpm h2 q).mp hq)
+        exact ⟨b, hkb b hb' hk, hin, hk, hn⟩
       len := hlen
       fpPool := fun h2 tb q hq hp ↦ hpre.fpPool h2 tb q hq ((hpm h2 q).mp hp)
       scratch := fun h2 ↦ by

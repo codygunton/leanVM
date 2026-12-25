@@ -135,7 +135,8 @@ structure AppFixed (σ : RtState) (it cell : BitVec 64) (T : Nat) (tbs : Nat →
 
 /-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
 `OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s and `sfNw`; the pool's memory in no live
-block (`noLivePool`); and `RsWords`, `OutWords`. -/
+block (`noLivePool`); each byte of the pool's memory in a live block none of the `RowSet`'s or `Bs`
+(`poolBlk`); and `RsWords`, `OutWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -153,6 +154,8 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
   noLivePool : ∀ q, (2 ≤ T ∧ ∃ p wp, PoolAt p wp T d ∧ PoolMem p wp T d q) → ¬ InLive σ q
+  poolBlk : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
+    ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs
 
 /-- **`AppSite` from its parts.** -/
 theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 64} {T : Nat}
@@ -206,6 +209,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
     · exact hfx.noLive q (.inr (.inr (.inr (.inr (.inl h5)))))
     · exact hr.noLivePool q h6
     · exact hfx.noLive q (.inr (.inr (.inr (.inr (.inr h7)))))
+  poolBlk := hr.poolBlk
   cellGot := hfx.cellGot
   hdrApart := hfx.hdrApart
   vt := hro.vt
