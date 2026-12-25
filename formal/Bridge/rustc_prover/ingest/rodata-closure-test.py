@@ -14,7 +14,8 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
-* `vtables`: a `call` slot of the assembly's vtable naming another function, a list the Lean lacks;
+* `vtables`: every slot of Wave 1's lists and `claimOnceVtableLabel`'s `call_mut` slot naming another function, a slot
+  at another offset, a list or a definition the Lean lacks, a config entry of another form;
 * `tableAlign`: a label stated above its alignment in the assembly, by its section's alignment and by its offset after
   other constants, and a label with no data; a lower `.p2align` in the assembly, through the whole check;
 * table bytes: a byte changed on either side, a table short or long by a byte, no data under its label;
@@ -235,7 +236,7 @@ def main() -> int:
         case("asm: no data under a table's label", check(asm_with(text[:i] + text[end:], d), CFG, dump), 1,
              f"`{lab}`: no data under the label in the assembly")
 
-    # The vtable lists' `call` slots and `tableAlign`.
+    # The `vtables` slots and `tableAlign`.
     with tempfile.TemporaryDirectory() as d:
         vt = ".Lanon.1c3fde9392cb6b7d548c96c127253740.7"
         i = text.index(vt + ":")
@@ -244,9 +245,39 @@ def main() -> int:
         mut[i] = "\t.quad\t" + rc.Lean(rc.DEFAULT_LEAN).vtable_list("proveLayerVtables")[1][1]
         case("asm: a dispatch vtable's call slot holds another trampoline", check(asm_with(mut, d), CFG, dump), 1,
              "vtable `proveLayerVtables`: Lean `")
-    c = copy.deepcopy(CFG)
-    next(e for e in c["contracts"] if e["name"] == "prove_layer")["vtables"] = ["strayVtables"]
-    case("config: a vtable list the Lean lacks", check(asm, c, dump), 1, "Lean vtable list 'strayVtables'")
+        # Every slot of Wave 1's lists, `claimOnceVtableLabel`'s `call_mut` slot among them, holds another function.
+        lean = rc.Lean(rc.DEFAULT_LEAN)
+        claim = {"vtable": "claimOnceVtableLabel", "target": "claimOnceClosureLabel", "slot": "vtableCallMut"}
+        wave1 = [s for e in ("transformVtables", "rowsVtables", "commitVtables", "mleEvalVtables", "fillEqVtables",
+                             "grindVtables", claim) for s in lean.vtable_entry(e)]
+        mut = list(text)
+        for vt, slot, _ in wave1:  # the slot's own word: an `Fn` closure's vtable holds the function at 32 and at 40
+            i = text.index(vt + ":")
+            words = [k for k in range(i, i + 6) if text[k].startswith("\t.quad\t")]  # at 24, 32 and 40
+            mut[words[(slot - 24) // 8]] = "\t.quad\t_RNvFixture"
+        code, rep = check(asm_with(mut, d), CFG, dump)
+        bad = [ln for ln in rep.splitlines() if ln.startswith("- **MISMATCH** vtable") and "`_RNvFixture`" in ln]
+        named = {(vt, slot) for vt, slot, _ in wave1 for ln in bad if ln.endswith(f"at `{vt}` + {slot}")}
+        results.append(("asm: each of Wave 1's 14 vtable slots holding another function fails",
+                        code == 1 and len(wave1) == 14 and named == {(vt, slot) for vt, slot, _ in wave1},
+                        f"rc {code}, {len(named)} of {len(wave1)} slots named"))
+
+    def with_vtables(name: str, es: list) -> dict:
+        c = copy.deepcopy(CFG)
+        next(e for e in c["contracts"] if e["name"] == name)["vtables"] = es
+        return c
+    commit = "prove_execution (commit fragment)"
+    wave = ["commitVtables", "transformVtables"]
+    case("config: claimOnceVtableLabel at the `call` slot, 40, not 32",
+         check(asm, with_vtables(commit, wave + [claim | {"slot": "vtableCall"}]), dump), 1,
+         "vtable `claimOnceVtableLabel at vtableCall`: Lean `")
+    case("config: a `vtables` slot that is a number, not a Lean definition",
+         check(asm, with_vtables(commit, wave + [claim | {"slot": 32}]), dump), 1, "no Lean definition 32 for its `slot`")
+    case("config: a `vtables` entry with no slot",
+         check(asm, with_vtables(commit, wave + [{k: claim[k] for k in ("vtable", "target")}]), dump), 1,
+         "not a list's name nor `vtable`, `target` and `slot`")
+    case("config: a vtable list the Lean lacks", check(asm, with_vtables("prove_layer", ["strayVtables"]), dump), 1,
+         "Lean vtable list 'strayVtables'")
     with tempfile.TemporaryDirectory() as d:
         i = text.index(".LCPI228_3:")
         k = max(k for k in range(i) if text[k].startswith("\t.p2align"))

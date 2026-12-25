@@ -49,10 +49,11 @@ which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads an
 whole), `assumes` (callees, as `entry_match` keys, whose own contracts the contract's proof
 takes as hypotheses: the closure stops at them, and their read-only data is their contracts'; for a `clean` contract each
 must be the entry of a whole-function contract of the config (else MISSING) that is `clean` (else OUT OF SCOPE) and
-passes, with its own `assumes` (else FAILING); the report lists each), `vtables` (Lean `List (Label × Label)` lists of
-`dyn Fn` vtables, each `(vtable, trampoline)`: the contract states their labels, and `--fail-on-missing` fails when the
-relocation at a vtable's `call` slot, `vtableCall` of `Statement/Runtime/Pool.lean`, is not the trampoline the list
-names), `labels` (Lean `Label`
+passes, with its own `assumes` (else FAILING); the report lists each), `vtables` (each entry the name of a Lean
+`List (Label × Label)` list of `dyn Fn` vtables, `(vtable, trampoline)`, their slot the `call` slot, `vtableCall` of
+`Statement/Runtime/Pool.lean`; or one vtable with another slot, `{"vtable": V, "target": F, "slot": N}`, `V` and `F` Lean
+`Label` definitions and `N` the Lean `Nat` definition of the slot's offset: the contract states their labels, and
+`--fail-on-missing` fails when the relocation at a vtable's slot is not the function the Lean names), `labels` (Lean `Label`
 definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
 `Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
 has a missing label or an alignment mismatch), `direct_reads_required` (`--fail-on-missing` fails when a label the entry
@@ -497,6 +498,17 @@ class Lean:
             raise SystemExit(f"Lean vtable list {name!r} (a literal `List (Label × Label)`) not found")
         return [(self.label(vt), self.label(tramp)) for vt, tramp in re.findall(pair, rhs)]
 
+    def vtable_entry(self, e: str | dict) -> list[tuple[str, int, str]]:
+        """A config `vtables` entry's `(vtable, slot, function)`s: a list's, at `vtableCall`, or the one it states."""
+        if isinstance(e, str):
+            return [(vt, self.nats["vtableCall"], f) for vt, f in self.vtable_list(e)]
+        if set(e) != {"vtable", "target", "slot"}:
+            raise SystemExit(f"config `vtables` entry {e!r}: not a list's name nor `vtable`, `target` and `slot`")
+        for key, defs in (("vtable", self.consts), ("target", self.consts), ("slot", self.nats)):
+            if e[key] not in defs:
+                raise SystemExit(f"config `vtables` entry {e!r}: no Lean definition {e[key]!r} for its `{key}`")
+        return [(self.consts[e["vtable"]], self.nats[e["slot"]], self.consts[e["target"]])]
+
     def _table_align(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -632,7 +644,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
-    stated |= {vt for name in c.get("vtables", []) for vt, _ in lean.vtable_list(name)}
+    stated |= {vt for name in c.get("vtables", []) for vt, _, _ in lean.vtable_entry(name)}
     missing, addr_only, mism, underalign, gaps, aligned = classify(asm, lean, labs, stated, stated_align, unstated,
                                                                   panics)
     # `direct_reads_required`: the entry function's own reads alone (reader the entry, not a callee), classified alike
@@ -656,7 +668,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
         out.append(f"- read only through those callees (their entries' scope, not this one's): {len(via_assumed)}")
     out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
                f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
-               f"{''.join(f', `{n}`' for n in c.get('labels', []) + c.get('vtables', []))} ({len(stated)} labels)")
+               f"{''.join(f', `{n}`' for n in c.get('labels', []) + [vtable_name(v) for v in c.get('vtables', [])])} ({len(stated)} labels)")
     if c.get("note"):
         out.append(f"- note: {c['note']}")
     out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
@@ -946,13 +958,17 @@ def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     return lines, [f"vtable {b}" for b in bad]
 
 
+def vtable_name(e: str | dict) -> str:
+    """A config `vtables` entry's name in the report."""
+    return e if isinstance(e, str) else f"{e['vtable']} at {e['slot']}"
+
+
 def check_vtable_lists(asm: Asm, lean: Lean, contracts: list[dict]) -> tuple[list[str], list[str]]:
-    """Each vtable of the contracts' `vtables` lists: the relocation at its `call` slot (`vtableCall`) in the assembly,
-    against the trampoline the Lean names."""
+    """Each vtable of the contracts' `vtables` entries: the relocation at its slot (a list's the `call` slot, `vtableCall`)
+    in the assembly, against the function the Lean names."""
     lines, bad = [], []
-    for name in sorted({n for c in contracts for n in c.get("vtables", [])}):
-        slot = lean.nats["vtableCall"]
-        for vt, want in lean.vtable_list(name):
+    for name, e in sorted({vtable_name(e): e for c in contracts for e in c.get("vtables", [])}.items()):
+        for vt, slot, want in lean.vtable_entry(e):
             got = asm.data.get(vt, {}).get("relocs", {}).get(slot)
             if got == want:
                 lines.append(f"- `{name}`: `{vt}` + {slot} is `{short(want, 60)}`")
@@ -1051,7 +1067,7 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
                f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
     vl_lines, vl_bad = check_vtable_lists(asm, lean, contracts)
     bad += vl_bad
-    bodies += ["## The vtable lists' `call` slots against the assembly's vtables", "",
+    bodies += ["## The `vtables` entries' slots against the assembly's vtables", "",
                f"{len(vl_bad)} mismatches.", ""] + vl_lines + [f"- **MISMATCH** {b}" for b in vl_bad] + [""]
     al_lines, al_bad = check_table_align(asm, lean.align)
     bad += al_bad
