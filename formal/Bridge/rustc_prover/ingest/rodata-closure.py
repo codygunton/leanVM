@@ -68,6 +68,9 @@ mergeable section (flag `M`) the entry size, as a linker moves each entry of one
 section entered with no `.p2align` yet, a directive or an instruction whose size this script does not know, a `.p2align`
 that may skip. It fails too when the source of `tableAlign` is not its lists of label literals, or when an alignment of
 the dump is not the one its source gives.
+The readers are checked too, over every function of the assembly: `--fail-on-missing` fails when an instruction needs
+more of a listed label, or of a label of the config's `constants`, than `tableAlign` gives it. A listed label whose
+readers all need less is only reported: a callee may load through its address, and the assembly gives the alignment.
 With `--tables` the check also fails on a label of a list of the dump that no contract states (its `tables`, `rcat` or
 `labels`): a table-specific omission. Without `--tables`, `--fail-on-missing` fails.
 
@@ -796,10 +799,20 @@ def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list
     return lines, bad
 
 
-def check_table_align(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
-    """Every alignment `tableAlign` lists against the one the assembly gives the label, and the dump's against it."""
+def check_table_align(asm: Asm, lean: Lean, constants: list[str]) -> tuple[list[str], list[str]]:
+    """Every alignment `tableAlign` lists against the one the assembly gives the label, and the dump's against it; and
+    for the listed labels and the config's `constants`, `tableAlign` against what the instructions that read them need."""
     lines, bad = [], []
-    for lab in sorted(set().union(*lean.align.values())):
+    listed = set().union(*lean.align.values())
+    needs: dict[str, int] = collections.Counter()
+    for reads in asm.reads.values():
+        for lab, (_, nd, _, _) in reads.items():
+            needs[lab] = max(needs[lab], nd)
+    for lab in sorted(listed | set(constants)):
+        if needs[lab] > lean.source_align(lab):
+            bad.append(f"`tableAlign` `{lab}`: {lean.source_align(lab)}, an instruction that reads it needs {needs[lab]}")
+    loose = [lab for lab in sorted(listed) if needs[lab] < lean.source_align(lab)]
+    for lab in sorted(listed):
         want, d = lean.source_align(lab), asm.data.get(lab)
         if d is None:
             bad.append(f"`tableAlign` `{lab}`: no data under the label in the assembly")
@@ -811,7 +824,9 @@ def check_table_align(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     for lab, al in sorted({(lab, al) for entries in lean.dump.values() for lab, al, _ in entries}):
         if al != lean.source_align(lab):
             bad.append(f"`tableAlign` `{lab}`: {al} in the dump, {lean.source_align(lab)} in the source")
-    return [f"{len(lines)} labels, {len(bad)} failures.", ""] + [f"- **MISMATCH** {b}" for b in bad] + lines, bad
+    return [f"{len(lines)} labels, {len(bad)} failures.", "",
+            f"No instruction needs the alignment listed for: {', '.join(f'`{lab}`' for lab in loose) or 'none'}.", ""
+            ] + [f"- **MISMATCH** {b}" for b in bad] + lines, bad
 
 
 JT_LITERAL = re.compile(r'"(\.LJTI\d+_\d+)"')
@@ -1006,7 +1021,7 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         elif al > d["align"]:
             bad.append(f"`stated_align` {lab}: stated {al}, the assembly gives {d['align']} "
                        f"(section `{d['section']}`, line {d['line']})")
-    al_lines, al_bad = check_table_align(asm, lean)
+    al_lines, al_bad = check_table_align(asm, lean, [c["label"] for c in cfg.get("constants", [])])
     bodies += ["## `tableAlign` against the assembly", ""] + al_lines + [""]
     bad += al_bad
     if lean.dump:

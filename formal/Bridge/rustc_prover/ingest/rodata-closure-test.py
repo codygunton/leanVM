@@ -17,7 +17,8 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
 * `tableAlign` against the assembly: a label's `.p2align` lowered, dropped or with a bound on its padding, bytes under
   another label before it, an unknown directive before it, a smaller entry size in its mergeable section, a label the
   assembly lacks, an alignment above the assembly's for a label at the start and one in the middle of its section, a
-  dump that differs from the source, and a source that is not lists of literals;
+  dump that differs from the source, and a source that is not lists of literals; and its readers: a listed label and a
+  constant of the config whose reader needs more than `tableAlign` gives, and a listed label no reader needs, reported;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -305,6 +306,18 @@ def main() -> int:
     case("Lean: the dump's alignment of .LCPI195_0 is not the source's",
          check(asm, CFG, [ln.replace("\t.LCPI195_0\t32\t", "\t.LCPI195_0\t16\t") for ln in dump]), 1,
          "`tableAlign` `.LCPI195_0`: 16 in the dump, 32 in the source")
+    lower = tables.replace('".LCPI1159_8", ', "", 1).replace('".LCPI1159_4",', '".LCPI1159_4", ".LCPI1159_8",', 1)
+    case("Lean: .LCPI1159_8 at 16, its reader a ymm vmovdqa", check(asm, CFG, dump, lower), 1,
+         "`tableAlign` `.LCPI1159_8`: 16, an instruction that reads it needs 32")
+    unlisted = tables.replace('".LCPI1159_8", ', "", 1)
+    case("Lean: .LCPI1159_8 not listed, no constant of the config", check(asm, CFG, dump, unlisted), 0)
+    c = copy.deepcopy(CFG)
+    c.setdefault("constants", []).append({"label": ".LCPI1159_8"})
+    case("Lean: .LCPI1159_8 not listed, a constant of the config", check(asm, c, dump, unlisted), 1,
+         "`tableAlign` `.LCPI1159_8`: 1, an instruction that reads it needs 32")
+    loose = tables.replace('".LCPI1159_4",', '".LCPI1159_4", ".LCPI1159_5",', 1)
+    results.append(("tableAlign: a listed label no reader needs is reported", "`.LCPI1159_5`" in check(
+        asm, CFG, dump, loose)[1].split("No instruction needs the alignment listed for: ", 1)[1].split("\n", 1)[0], ""))
     case("Lean: a list tableAlign names is not read", check(asm, CFG, dump, tables.replace(
         "def tableAlign (l : Label) : Nat :=", "def tableAlign (l : Label) : Nat :=\n  if l ∈ more then 32 else", 1)), 1,
         "`tableAlign` is not a chain of")
