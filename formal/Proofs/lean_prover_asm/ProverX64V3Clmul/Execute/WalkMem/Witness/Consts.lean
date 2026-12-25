@@ -57,6 +57,27 @@ theorem bytesAt_sec {j : Nat} (hj : j < 37) {bs : List UInt8} (hb : bs.length �
     rw [toNat_A (by simp only [roAddr, roBase]; omega), byteAt_ro hj (by omega), h i hi,
       getD_of_lt _ hi]
 
+/-- `place_value`'s pool `k`'s byte `i`, in section `9`'s slot (`pvByte`). -/
+theorem byteAt_pv {k i : Nat} (hk : k < 6) (hi : i < 0x20) :
+    byteAt (pvAddr k + i) = ((SegWalk.placeValueTables.getD k ("", [])).2).getD i 0 := by
+  rw [show pvAddr k + i = roAddr 9 + (0x100 + 0x20 * k + i) by simp only [pvAddr]; omega,
+    byteAt_ro (by decide) (by omega), roByte_9, pvByte, ite_eq_left (by omega),
+    show (0x100 + 0x20 * k + i - 0x100) / 0x20 = k by omega,
+    show (0x100 + 0x20 * k + i - 0x100) % 0x20 = i by omega]
+
+/-- **`place_value`'s pool `t`**, its `k`-th, at `pvAddr k`: its bytes, aligned (`TableDataAt`). -/
+theorem tableDataAt_pv {k : Nat} (hk : k < 6) {t : Label × List UInt8}
+    (ht : SegWalk.placeValueTables.getD k ("", []) = t)
+    (ha : addrOf t.1 = BitVec.ofNat 64 (pvAddr k)) (hl : t.2.length ≤ 0x20)
+    (hal : (BitVec.ofNat 64 (pvAddr k)).toNat % ProverAsm.Statement.tableAlign t.1 = 0) :
+    ProverAsm.Statement.TableDataAt wmem t := by
+  show BytesAt wmem (addrOf t.1) t.2 ∧ (addrOf t.1).toNat % ProverAsm.Statement.tableAlign t.1 = 0
+  rw [ha]
+  have e : (BitVec.ofNat 64 (pvAddr k)).toNat = pvAddr k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [pvAddr, roAddr, roBase]; omega)]
+  refine ⟨bytesAt_wmem (by rw [e]; simp only [pvAddr, roAddr, roBase]; omega) fun i hi ↦ ?_, hal⟩
+  rw [e, byteAt_pv hk (by omega), ht, getD_of_lt _ hi]
+
 /-! ## The jump tables -/
 
 /-- **The jump tables**, the code placed at `k`. -/
@@ -80,7 +101,7 @@ theorem cells_lt : ∀ c < 17, (keccakCells.getD c (0, 0)).1 < 256 ^ 8 ∧
 
 /-- **The walk's own read-only data.** -/
 theorem walkConsts : WalkConsts wmem := by
-  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_⟩⟩
   · rw [addr_lcpi1]
     exact bytesAt_sec (by decide) (by decide) fun i _ ↦ roByte_spill (.inl rfl)
   · rw [addr_lcpi1]; decide
@@ -106,7 +127,16 @@ theorem walkConsts : WalkConsts wmem := by
     exact bytesAt_sec (by decide) (by rw [rcBytes_length]; decide) fun i _ ↦ rfl
   · rw [addr_zeroWord]
     exact roWord (o := 8 * i) (j := 9) (by addr) (by decide) (by omega) (by decide)
-      fun k _ ↦ by simp [roByte, wb]
+      fun k hk ↦ by rw [roByte_9, pvByte, ite_eq_right (by omega)]; simp [wb]
+  · -- `place_value`'s pools, in section `9`'s slot.
+    simp only [SegWalk.placeValueTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact tableDataAt_pv (k := 0) (by decide) rfl addr_pv0 (by decide) (by decide +kernel)
+    · exact tableDataAt_pv (k := 1) (by decide) rfl addr_pv1 (by decide) (by decide +kernel)
+    · exact tableDataAt_pv (k := 2) (by decide) rfl addr_pv2 (by decide) (by decide +kernel)
+    · exact tableDataAt_pv (k := 3) (by decide) rfl addr_pv3 (by decide) (by decide +kernel)
+    · exact tableDataAt_pv (k := 4) (by decide) rfl addr_pv4 (by decide) (by decide +kernel)
+    · exact tableDataAt_pv (k := 5) (by decide) rfl addr_pv5 (by decide) (by decide +kernel)
 
 /-! ## The hints' callees' constants -/
 
@@ -201,11 +231,18 @@ theorem inSec_at {j n : Nat} (hj : j < 37) (hn : n ≤ 0x2000) : InSec j (A (roA
   simp only [A, roAddr, roBase, BitVec.toNat_ofNat]
   omega
 
+/-- `place_value`'s pool `k` lies in section `9`'s slot. -/
+theorem inSec_pv {k n : Nat} (hk : k < 6) (hn : n ≤ 0x20) :
+    InSec 9 (BitVec.ofNat 64 (pvAddr k), n) := by
+  unfold InSec
+  simp only [pvAddr, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
 /-- The walk's read-only data in sections `0` to `9`. -/
 theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
   intro r hr
-  simp only [roData, keccakRoLabels, List.mem_append, List.mem_map, List.mem_range, List.mem_cons,
-    List.not_mem_nil, or_false] at hr
+  simp only [roData, keccakRoLabels_eq, List.mem_append, List.mem_map, List.mem_range,
+    List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
   · have : jtSize t ≤ 16 := by match t, ht with | 0, _ | 1, _ | 2, _ => decide
     exact ⟨t, by omega, by rw [addr_jt ht]; exact inSec_at (by omega) (by omega)⟩
@@ -213,10 +250,16 @@ theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
   · exact ⟨4, by decide, by rw [addr_namesRel]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨5, by decide, by rw [addr_lcpi0]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨6, by decide, by rw [addr_lcpi1]; exact inSec_at (by decide) (by decide)⟩
-  · rcases hq with rfl | rfl | rfl
+  · rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨7, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
     · exact ⟨8, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
     · exact ⟨9, by decide, by rw [addr_zeroWord]; exact inSec_at (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv0]; exact inSec_pv (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv1]; exact inSec_pv (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv2]; exact inSec_pv (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv3]; exact inSec_pv (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv4]; exact inSec_pv (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_pv5]; exact inSec_pv (by decide) (by decide)⟩
 
 /-- The hints' callees' constants in sections `10` to `18`. -/
 theorem constRegs_sec : ∀ r ∈ constRegs, ∃ j, 10 ≤ j ∧ j < 19 ∧ InSec j r := by

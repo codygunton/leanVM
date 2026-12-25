@@ -65,6 +65,11 @@ abbrev roBase : Nat := 0x600000
 /-- Section `j`'s address: `8 KiB` apart. -/
 abbrev roAddr (j : Nat) : Nat := roBase + 0x2000 * j
 
+/-- `place_value`'s pool `k` (`placeValueRoLabels`, the Keccak handler's callee's read-only
+objects): in section `9`'s slot past the absent cell's 24 bytes, `32` bytes apart, each `32`-aligned
+(`tableAlign`'s `.LCPI195_0`). -/
+abbrev pvAddr (k : Nat) : Nat := roAddr 9 + 0x100 + 0x20 * k
+
 /-- `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT`, as in `LibcWitness.spec`. -/
 def staticSecs : List (Label × List UInt8) :=
   [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
@@ -77,17 +82,20 @@ def spec : X64ElfSpec where
     (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code),
     (SegmentsSegment.entryLabel, SegmentsSegment.code),
     (ExecuteRunClosure0.entryLabel, ExecuteRunClosure0.code)]
-  rodataSecs := staticSecs ++ roSecs.map fun s ↦ (s.1, List.replicate s.2 0)
+  rodataSecs := staticSecs ++ roSecs.map (fun s ↦ (s.1, List.replicate s.2 0)) ++
+    placeValueRoLabels.map fun s ↦ (s.1, List.replicate s.2 0)
   gotSyms := []
   hiddenSyms := []
 
 /-- The functions at `0x100000` to `0x400000` (`ExecuteMem.code` the last of these), `walk::<Segment>`
 at `0x480000` and the segment worker at `0x500000`, every instruction,
-alignment and no-op 4 bytes; the sections at `roAddr`; `LibcWitness.lay`'s GOT. -/
+alignment and no-op 4 bytes; the sections at `roAddr`, `place_value`'s pools at `pvAddr`;
+`LibcWitness.lay`'s GOT. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]
   instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
-  rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
+  rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr ++
+    (List.range placeValueRoLabels.length).map pvAddr
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness

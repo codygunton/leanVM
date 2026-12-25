@@ -169,7 +169,7 @@ theorem HeapFullPre.of_mem [Kraken.Labels] {σ : RtState} {pt : VecHdr} {pg : Na
       Away m S (pt.ptr + BitVec.ofNat 64 (8 * (cellOf m / SegRun.pageCells))) 8 ∧
         Away m S (SegRun.cellAddr pg (cellOf m)) 24 ∧ SegRun.cellAddr pg (cellOf m) ≠ 0) :
     HeapFullPre rt S σ pt pg mm h tb m :=
-  { Hc with pages := hm.pages, used := hm.used, usedLe := hm.usedLe, zero := hk.2.2, covered := hcov }
+  { Hc with pages := hm.pages, used := hm.used, usedLe := hm.usedLe, zero := hk.2.2.1, covered := hcov }
 
 /-- **`heap_base::<Mem>` meets `HeapFullSpec`**, given `GPow::log_miss`'s contract. -/
 theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullSpec rt S := by

@@ -96,7 +96,8 @@ structure LanesPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   ro : ∀ b ∈ (la, 24) :: hk.block lanesBytes, ∀ p, InRange b.1 b.2 p → ¬ RoByte p
 
 /-- **The handler's read-only data at the entry** (`WalkMem.KeccakConsts`: `cell_parts`' table,
-the round constants, the absent cell's zero word), each object (`keccakRoLabels`) not wrapping,
+the round constants, the absent cell's zero word, and its callee `place_value`'s pools,
+`PlaceValueSpec`'s `TablesAt`), each object (`keccakRoLabels`) not wrapping,
 apart from the callees' stack, and none of its bytes the runtime's, the handler's (`c.W`), the
 segment's (`SegW`) or `TABLE`'s, so that every step keeps them (as `PieceCore.errConsts`). -/
 def Consts [Kraken.Labels] (c : OpCtx) : Prop :=

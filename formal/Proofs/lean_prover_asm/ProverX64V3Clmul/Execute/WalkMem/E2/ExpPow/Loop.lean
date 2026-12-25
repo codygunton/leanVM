@@ -42,7 +42,7 @@ theorem pow_match {m : MachineData} (hon : On c s L m) {pc steps fp : Nat}
   obtain ⟨hlk, hal, -⟩ := hon.held.wconsts
   refine ⟨hon.env_wf_ro (fun e he ↦ by
       rw [List.mem_singleton] at he; subst he
-      exact hon.roData_ok (by simp [roData, keccakRoLabels]))
+      exact hon.roData_ok (by simp [roData, keccakRoLabels_eq]))
     (fun j hj ↦ by simp at hj; subst hj; simp), ?_⟩
   refine hon.handler_match (regs := []) (al := []) (labs := [(lcpi1Label, 5)])
     (ws := c27Words ++ [⟨5, 0, 8, .lit Field.Inv.spillLo⟩, ⟨5, 8, 8, .lit Field.Inv.spillHi⟩])

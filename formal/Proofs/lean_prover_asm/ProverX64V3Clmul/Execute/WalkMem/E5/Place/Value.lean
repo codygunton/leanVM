@@ -9,9 +9,12 @@ import ProverAsm.Heavy
 
 At `6391` (`PriorAt n`, RDX `n`), the handler calls `place_value(464(%rsp), pw, n, 752(%rsp), pb)`
 (`pvCallOk`, `SegWalk.PlaceValueSpec`): the result's `Vec<[u64; 2]>` of the placed words and the
-fills at `464(%rsp)`, its block `pv` handed out. At `6396` (`pvRetOk`) its capacity and pointer go to
-`968(%rsp)` and `720(%rsp)`, the fills to `2176(%rsp)`, the cells' block to `48(%rsp)`, and the put
-loop starts at `6411` (`PutAt 0`): `pv_run`.
+fills at `464(%rsp)`, its block `pv` handed out. The call reads the prior words (a temporary block),
+the lanes (the frame) and `place_value`'s pools, which the loop's read-only data holds
+(`Held.wconsts`, `roData`: `WalkMem.keccakRoLabels`); it stops only on an allocation failure
+(`SpecOrAlloc`), a stop entry here (`SpecOrAlloc.orStop`). At `6396` (`pvRetOk`) its capacity
+and pointer go to `968(%rsp)` and `720(%rsp)`, the fills to `2176(%rsp)`, the cells' block to
+`48(%rsp)`, and the put loop starts at `6411` (`PutAt 0`): `pv_run`.
 
 - `On.of_callOut`, `Step.of_callOut`: a call that writes a frame range and hands out blocks, from
   the loop, the state exact (`On.of_swap`; `On.of_alloc`'s for a frame result).
@@ -251,7 +254,7 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
     (P : PriorAt c s0 L m0 md sP base n pb n cb pw s st.data)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 n) {ys : KeccakState}
     (hys : ∀ l (hl : l < 25), WordAt md.dmem (c.slot (752 + 8 * l)) 8 (ys[l]'hl).toNat)
-    {x : Fin 8} (hpbx : pb = 2 * x.val)
+    {x : Fin 8} (hpbx : pb = 2 * x.val) (hnx : n = LeanVM.Semantics.placedCells x)
     (hbound : sP.mem.CountsLe ∧ sP.mem.counts ≤ 30 * s0.r.steps + 17 ∧ s0.r.steps < maxSteps)
     (hz : ∀ t < 3, WordAt md.dmem (c.slot (2276 + 4 * t)) 4 0)
     {R : MachineState → Prop}
@@ -339,11 +342,113 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
       rw [hrcx, E5.Pre.slot_off]
       exact hkeep1 _ (keepOffs_lane hl) _ (hys l hl)
   have hso := hon.slotOut hce.1 hk1 (o := 464) (n := 56) (by decide) (by decide)
-  refine E5.Pre.call_leafSOS (env := env) hpc1 (hpv s.σ prior ys x)
+  -- What `place_value` reads: the prior words, the lanes, its pools (`ReadOk`, `TablesAt`).
+  have hscrE : rspOf st1.data - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hce.1, BitVec.ofNat_add]; abel
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ List.mem_cons_self
+  have slotF : ∀ {o n' : Nat}, o + 8 + n' ≤ frameBytes → 0 < n' → ∀ p, InRange (c.slot o) n' p →
+      InRange (c.R - 8#64) frameBytes p := fun hle hn' p hp ↦ by
+    have := slot_range hnw hle hn' hp
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
+    omega
+  have scrN : ∀ p, scratchRet st1.data c.S p →
+      InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p := fun p h ↦ by
+    unfold scratchRet at h
+    rwa [hscrE] at h
+  have hpoolR : ∀ t ∈ SegWalk.placeValueTables, ((addrOf t.1, t.2.length) : Region) ∈ roData :=
+    fun t ht ↦ by
+      simp only [roData, List.mem_append, List.mem_map]
+      exact .inr ⟨_, mem_keccakRo_pv ht, rfl⟩
+  have pool : ∀ t ∈ SegWalk.placeValueTables, ∀ i < t.2.length,
+      st1.data.dmem.get? (addrOf t.1 + BitVec.ofNat 64 i) =
+        st.data.dmem.get? (addrOf t.1 + BitVec.ofNat 64 i) ∧
+      ¬ InRange (c.R - 8#64) frameBytes (addrOf t.1 + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet st1.data c.S (addrOf t.1 + BitVec.ofNat 64 i) := by
+    intro t ht i hi
+    have hq := hpoolR t ht
+    have hnwq : NoWrap (addrOf t.1) t.2.length := (hon.held.roOk _ hq).2.1
+    have hin : InRange (addrOf t.1) t.2.length (addrOf t.1 + BitVec.ofNat 64 i) :=
+      Hints.inRange_off0 hi
+    have hnf : ¬ InRange (c.R - 8#64) frameBytes (addrOf t.1 + BitVec.ofNat 64 i) := fun hf ↦
+      WalkMem.not_inRange_of_apart (hon.held.ro _ hFr _ hq) hnw hnwq hf hin
+    refine ⟨hs1' _ fun hw ↦ hnf (hW1 _ hw).1, hnf, fun h ↦ ?_⟩
+    exact WalkMem.not_inRange_of_apart (hon.held.stack.2.2 _ hq) hnwq hon.stack_noWrap.1 hin
+      (scrN _ h)
+  have hreadP : SegWalk.ReadOk s.σ st1.data c.S (c.slot 464) (pw, 16 * n) := by
+    have hT := hr.temp _ hpwm
+    refine ⟨fun i hi ↦ hk1 _ (hT.2 _ (Hints.inRange_off0 hi)).1, hr.nowrap _ hpwm, fun i hi ↦ ?_⟩
+    have hi' : i < 16 * n := hi
+    obtain ⟨-, hown, -, hreg, -, hstk⟩ := hT.2 _ (Hints.inRange_off0 (b := pw) hi')
+    show ¬ s.σ.own (pw + BitVec.ofNat 64 i) ∧ ¬ scratchRet st1.data c.S (pw + BitVec.ofNat 64 i) ∧
+      ¬ InRange (c.slot 464) 24 (pw + BitVec.ofNat 64 i)
+    exact ⟨hown, fun h ↦ hstk (scrN _ h),
+      fun h ↦ hreg ⟨c.frameReg, hFr, slotF (o := 464) (n' := 24) (by decide) (by decide) _ h⟩⟩
+  have hreads : ∀ r ∈ SegWalk.placeValueReads (c.slot 752),
+      SegWalk.ReadOk s.σ st1.data c.S (c.slot 464) r ∧
+        Apart (c.slot 464) placedBytes r.1 r.2 := by
+    intro r hr'
+    simp only [SegWalk.placeValueReads, List.mem_cons, List.mem_map] at hr'
+    rcases hr' with rfl | ⟨t, ht, rfl⟩
+    · have hL := hon.slotOut hce.1 hk1 (o := 752) (n := 200) (by decide) (by decide)
+      show SegWalk.ReadOk s.σ st1.data c.S (c.slot 464) (c.slot 752, 200) ∧
+        Apart (c.slot 464) 56 (c.slot 752) 200
+      refine ⟨⟨hL.1, hL.2.1, fun i hi ↦ ?_⟩, ?_⟩
+      · have hi' : i < 200 := hi
+        have hin : InRange (c.slot 752) 200 (c.slot 752 + BitVec.ofNat 64 i) :=
+          Hints.inRange_off0 hi'
+        show ¬ s.σ.own (c.slot 752 + BitVec.ofNat 64 i) ∧
+          ¬ scratchRet st1.data c.S (c.slot 752 + BitVec.ofNat 64 i) ∧
+          ¬ InRange (c.slot 464) 24 (c.slot 752 + BitVec.ofNat 64 i)
+        refine ⟨hL.2.2.1 _ ⟨_, List.mem_singleton_self _, hin⟩, fun h ↦ ?_, fun h ↦ ?_⟩
+        · have hap : Apart (c.slot 752) 200 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
+            have := hL.2.2.2.2
+            rwa [hscrE] at this
+          exact WalkMem.not_inRange_of_apart hap hL.2.1 hon.stack_noWrap.1 hin (scrN _ h)
+        · have h1 := slot_range hnw (o := 752) (n := 200) (by decide) (by decide) hin
+          have h2 := slot_range hnw (o := 464) (n := 24) (by decide) (by decide) h
+          omega
+      · unfold Apart
+        rw [slot_toNat hnw (o := 464) (by decide), slot_toNat hnw (o := 752) (by decide)]
+        omega
+    · have hq := hpoolR t ht
+      obtain ⟨hmq, hnwq, hownq⟩ := hon.held.roOk _ hq
+      show SegWalk.ReadOk s.σ st1.data c.S (c.slot 464) (addrOf t.1, t.2.length) ∧
+        Apart (c.slot 464) 56 (addrOf t.1) t.2.length
+      refine ⟨⟨fun i hi ↦ hk1 _ (hmq i hi), hnwq, fun i hi ↦ ?_⟩, ?_⟩
+      · have hi' : i < t.2.length := hi
+        obtain ⟨-, hnf, hscr⟩ := pool t ht i hi'
+        show ¬ s.σ.own (addrOf t.1 + BitVec.ofNat 64 i) ∧
+          ¬ scratchRet st1.data c.S (addrOf t.1 + BitVec.ofNat 64 i) ∧
+          ¬ InRange (c.slot 464) 24 (addrOf t.1 + BitVec.ofNat 64 i)
+        exact ⟨hownq i hi', hscr,
+          fun h ↦ hnf (slotF (o := 464) (n' := 24) (by decide) (by decide) _ h)⟩
+      · exact Hints.apart_of_notIn (by decide) (keccakRoLabels_pos _ (mem_keccakRo_pv ht))
+          hso.2.1 fun i hi h ↦ (pool t ht i hi).2.1 (slotF (o := 464) (n' := 56) (by decide)
+            (by decide) _ h)
+  have htabs : ProverAsm.Statement.TablesAt st1.data c.S SegWalk.placeValueTables := fun t ht ↦ by
+    have hq := hpoolR t ht
+    have hpvT := hon.held.wconsts.2.2.2.2.2.2.2 t ht
+    refine ⟨⟨fun i hi ↦ (pool t ht i hi).1.trans (hpvT.1 i hi), hpvT.2⟩,
+      ⟨fun i hi ↦ hk1 _ ((hon.held.roOk _ hq).1 i hi), (hon.held.roOk _ hq).2.1, ?_⟩⟩
+    show Apart (addrOf t.1) t.2.length (rspOf st1.data - BitVec.ofNat 64 c.S) (c.S + 8)
+    rw [hscrE]
+    exact hon.held.stack.2.2 _ hq
+  refine E5.Pre.call_leafSOS (env := env) hpc1 (hpv s.σ prior ys x).orStop
     ⟨P1.rt, hce.2, P1.align, by rw [hrdi]; exact hso, by rw [hrdxN, hplen], hlimbs, hlanes,
-      hr8N⟩
+      hr8N,
+      by
+        rw [hplen, hnx]
+        unfold LeanVM.Semantics.placedCells LeanVM.Semantics.placedCellsAt
+          LeanVM.Semantics.keccakValueBytes
+        omega,
+      by rw [hrdi, hrsi, hplen]; exact hreadP,
+      by rw [hrdi, hrcx]; exact hreads,
+      htabs⟩
     (fun st4 hpc4 hrsp4 hpost ↦ ?_) hstop
-  obtain ⟨hdf4, σ', hv, hrp, hno, hvec, hlim4, hfills, hls, hhand⟩ := hpost
+  -- `HoleKept`: the loop's states carry no hole (`On`, `Step`, `PutAt` do not ask it).
+  obtain ⟨hdf4, σ', hv, hrp, hno, hvec, hlim4, hfills, hls, hhand, -⟩ := hpost
   rw [hrdi] at hrp hno hvec hfills
   have hrsp4' : rspOf st4.data = c.R := by rw [hrsp4, hce.1]; exact BitVec.sub_add_cancel _ _
   have hout : ∀ p, InRange (c.slot 464) 56 p → OpScratch c s p := fun p hp ↦ by

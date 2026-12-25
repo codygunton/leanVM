@@ -188,7 +188,8 @@ theorem rcAt_of {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
     (M : MidL c la hk ks lanes s m) : RcAt m.dmem := by
   obtain ⟨σ1, h1, tb1, hk', hop, hra, -⟩ := M.step
   have hmem : ((ProverAsm.Statement.Keccak.rcLabel, 192) : Label × Nat) ∈
-      WalkMem.keccakRoLabels := by simp [WalkMem.keccakRoLabels]
+      WalkMem.keccakRoLabels :=
+      WalkMem.mem_keccakRo_own (by simp [WalkMem.keccakOwnRoLabels])
   obtain ⟨hnw, -, hb⟩ := P.consts.2 _ hmem
   have hRc : RcAt c.m0.dmem := P.consts.1.2.1
   intro i hi

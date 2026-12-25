@@ -275,7 +275,7 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       (r14_leaf hm2 hr14M hb15 fun h ↦ hr14.trans (hr14m h)).trans hr14, ?_, ?_⟩
     · rw [hrax2]
       refine wordE_of_lanes fun j hj ↦ ?_
-      have := Hh.wconsts.2.2.2.2.2.2 j hj
+      have := Hh.wconsts.2.2.2.2.2.2.1 j hj
       interval_cases j <;> simpa using this
     · rw [hrax2, ← hd1m]; exact hro
   · -- The cell below `used`: its page's entry, then its address.

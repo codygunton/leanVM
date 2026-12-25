@@ -589,28 +589,14 @@ theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k) (hk : Kept d d')
 /-- **The walk's constants stay** where memory agrees on the read-only data. -/
 theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
     (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : WalkConsts d' := by
-  obtain ⟨h1, a1, h0, a0, ⟨hc, hr, hz⟩⟩ := h
+  obtain ⟨h1, a1, h0, a0, hk⟩ := h
   have hb : ∀ {l : Label} {bs : List UInt8}, (addrOf l, 16) ∈ roData → bs.length = 16 →
       BytesAt d (addrOf l) bs → BytesAt d' (addrOf l) bs := fun hq hl hb ↦
     ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun i hi ↦ hag _ ⟨_, hq, inRange_off0 (by omega)⟩
-  have hw : ∀ {l : Label} {n : Nat}, (l, n) ∈ keccakRoLabels → ∀ {o v : Nat}, o + 8 ≤ n →
-      WordAt d (addrOf l + BitVec.ofNat 64 o) 8 v → WordAt d' (addrOf l + BitVec.ofNat 64 o) 8 v :=
-    by
-      intro l n hl o v hon hv
-      exact roWord_of_agree (q := (addrOf l, n))
-        (by simp only [roData, List.mem_append, List.mem_map]; exact .inr ⟨_, hl, rfl⟩) hon hv hag
-  refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0, fun c hc' ↦ ?_,
-    ?_, fun i hi ↦ ?_⟩
-  · have hlen : ProverAsm.Model.Execute.keccakCells.length = 17 := rfl
-    exact ⟨hw (n := 272) (by simp [keccakRoLabels]) (by omega) (hc c hc').1,
-      hw (n := 272) (by simp [keccakRoLabels]) (by omega) (hc c hc').2⟩
-  · have hq : (addrOf ProverAsm.Statement.Keccak.rcLabel, 192) ∈ roData := by
-      simp [roData, keccakRoLabels]
-    have hr' : BytesAt d (addrOf ProverAsm.Statement.Keccak.rcLabel)
-        ProverAsm.Statement.Keccak.rcBytes := hr
-    exact ProverX64V3Clmul.Hints.BytesAt.of_agree hr' fun i hi ↦
-      hag _ ⟨_, hq, inRange_off0 (by rw [rcBytes_length] at hi; exact hi)⟩
-  · exact hw (n := 24) (by simp [keccakRoLabels]) (by omega) (hz i hi)
+  refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0,
+    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩⟩
+  simp only [roData, List.mem_append, List.mem_map]
+  exact .inr ⟨_, ho, rfl⟩
 
 
 /-- A byte of element `i < cap` of a `Vec`'s elements is in its block. -/

@@ -374,7 +374,7 @@ theorem head_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
     refine toCell st2 hpc2 hI2 hk2 hz11 (hon2.roData_ok zeroWord_mem_roData) ?_
     rw [word_of_ge hge]
     refine wordE_of_lanes fun i hi ↦ ?_
-    have := hon2.held.wconsts.2.2.2.2.2.2 i hi
+    have := hon2.held.wconsts.2.2.2.2.2.2.1 i hi
     interval_cases i <;> simpa using this
   · -- A hit: the page's entry, then the cell's address.
     have hlu : b + j < s1.mem.used := by

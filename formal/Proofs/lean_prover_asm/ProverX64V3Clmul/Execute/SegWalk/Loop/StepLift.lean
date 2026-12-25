@@ -768,9 +768,8 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
   -- `KECCAK`'s tables, as the strings.
   have hkpos : ∀ r ∈ keccakRoRegions, 0 < r.2 := by
     intro r hr
-    simp only [keccakRoRegions, WalkMem.keccakRoLabels, List.map_cons, List.map_nil,
-      List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
+    obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hr
+    exact WalkMem.keccakRoLabels_pos o ho
   have kBytes' : ∀ r ∈ keccakRoRegions, ∀ p, InRange r.1 r.2 p →
       ¬ s.σ.own p ∧ (m.dmem.get? p).isSome := fun r hr p hp ↦
     ⟨(H.kconsts.2 r hr).2.1 p ⟨r, List.mem_cons_self, hp⟩, H.kc_mapped hr hp⟩

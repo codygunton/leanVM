@@ -259,7 +259,8 @@ theorem wf_iter (Pr : Pre c mo tail b8 cap out x flags la hk ks) {lanes' : Kecca
   obtain ⟨σ1, h1, tb1, hk', -, -, -, hF, -⟩ := M.step
   have hRc : RcAt d.dmem := rcAt_of Pr M
   have hmem : ((ProverAsm.Statement.Keccak.rcLabel, 192) : Label × Nat) ∈
-      WalkMem.keccakRoLabels := by simp [WalkMem.keccakRoLabels]
+      WalkMem.keccakRoLabels :=
+      WalkMem.mem_keccakRo_own (by simp [WalkMem.keccakOwnRoLabels])
   obtain ⟨hnw, -, hb⟩ := Pr.consts.2 _ hmem
   have hsub : 16 * j + 16 ≤ 192 := by omega
   obtain ⟨hnw1, e1⟩ := RowKit.nw_sub (o := 16 * j) (len := 16) hnw hsub (by decide)

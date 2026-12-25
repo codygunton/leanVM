@@ -589,7 +589,8 @@ theorem segPool_sec : ∀ r ∈ SegWalk.segPoolRegions, ∃ j < 37, j ≠ 19 ∧
     subst hr
     exact at_ addr_segConst (by decide) (by decide) (by decide)
 
-/-- The sections of `walkConsts` and `segConsts`: `KECCAK`'s tables (`7`–`9`), the lookups
+/-- The sections of `walkConsts` and `segConsts`: `KECCAK`'s tables (`7`–`9`, `place_value`'s pools
+in `9`'s slot), the lookups
 (`10`–`16`), `FROBENIUS` (`17`), the vtable (`18`), the strings (`20`, `21`), the static empty group
 (`25`), the pools (`31`–`36`). -/
 theorem walkConsts_sec : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts,
@@ -604,12 +605,18 @@ theorem walkConsts_sec : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions Se
         · exact segPool_sec r hr
       · rcases List.mem_cons.mp hr with rfl | hr
         · exact ⟨25, by decide, by decide, by rw [addr_emptyGroup]; exact inSec_at (by decide) (by decide)⟩
-        · simp only [SegRun.keccakRoRegions, keccakRoLabels, List.map_cons, List.map_nil,
+        · simp only [SegRun.keccakRoRegions, keccakRoLabels_eq, List.map_cons, List.map_nil,
             List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl
+          rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
           · exact ⟨7, by decide, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
           · exact ⟨8, by decide, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
           · exact ⟨9, by decide, by decide, by rw [addr_zeroWord]; exact inSec_at (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv0]; exact inSec_pv (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv1]; exact inSec_pv (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv2]; exact inSec_pv (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv3]; exact inSec_pv (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv4]; exact inSec_pv (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_pv5]; exact inSec_pv (by decide) (by decide)⟩
     · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
       exact ⟨j, by omega, by omega, hs⟩
   · exact segPool_sec r (List.mem_append_right _ hr)

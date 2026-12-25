@@ -256,7 +256,8 @@ def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
     (n : Nat) (p : BitVec 64) : Prop :=
   WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
 
-/-- `KECCAK`'s read-only tables (`WalkMem.keccakRoLabels`) as regions. -/
+/-- `KECCAK`'s read-only tables (`WalkMem.keccakRoLabels`: the handler's own and its callee
+`place_value`'s pools, `WalkMem.placeValueRoLabels`) as regions. -/
 def keccakRoRegions [Kraken.Labels] : List Region :=
   WalkMem.keccakRoLabels.map fun o ↦ (addrOf o.1, o.2)
 

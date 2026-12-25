@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.Bytes
 |---|---|
 | `[0, 0xA000)` | the statics: `TOPOLOGY`'s `Once` word `1` (not complete) |
 | `[0xA000, 0xA068)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
-| `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`) |
+| `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`), `place_value`'s pools in section `9`'s slot (`pvAddr`) |
 | `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, twelve live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001620` |
 | `[0x20000000, 0x20400000)` | the segment worker's two pages (zeros) |
 | `[0x30000000, 0x30001000)` | the walk's objects and the plan, the segment worker's from `0x800` (`dataByte`) |
@@ -93,9 +93,16 @@ def workerBytes : List (List UInt8) :=
   SegRun.workerConsts.map (·.2) ++ [SegWalk.poolBytes, SegWalk.poolBytes, List.replicate 32 0] ++
     SegWalk.cachePools.map (·.2) ++ SegWalk.segConsts.map (·.2)
 
+/-- Section `9`'s slot past the absent cell's 24 zero bytes: from `0x100`, `place_value`'s pools
+(`SegWalk.placeValueTables`), `32` bytes apart (`pvAddr`). -/
+def pvByte (o : Nat) : UInt8 :=
+  if 0x100 ≤ o then
+    ((SegWalk.placeValueTables.getD ((o - 0x100) / 0x20) ("", [])).2).getD ((o - 0x100) % 0x20) 0
+  else 0
+
 /-- Section `j`'s byte `o`: the jump tables' offsets (`jtVal`), the lookups, the Keccak handler's
 tables, `FROBENIUS`, the vtable's `call_mut` word, `TABLE`'s `Once` word `3` (incomplete), the error
-strings; `0`
+strings, `place_value`'s pools in section `9`'s slot (`pvByte`); `0`
 elsewhere (the hints' names' tables, which the success paths read only for an index). -/
 def roByte (j o : Nat) : UInt8 :=
   if j < 3 then (if o < 4 * jtSize j then wb (jtVal j (o / 4)).toNat (o % 4) else 0)
@@ -114,7 +121,10 @@ def roByte (j o : Nat) : UInt8 :=
   else if j = 23 then (if o < 4 * 6 then wb (segJtVal 1 (o / 4)).toNat (o % 4) else 0)
   else if j = 24 then (if o < 8 then wb (roAddr 25) o else 0)
   else if 25 ≤ j ∧ j < 37 then (workerBytes.getD (j - 25) []).getD o 0
+  else if j = 9 then pvByte o
   else 0
+
+theorem roByte_9 (o : Nat) : roByte 9 o = pvByte o := rfl
 
 /-- The links' table's control bytes (hashbrown's, four buckets): bucket `1` full with the `h2`
 `0x4F` of key `1`, the others `EMPTY`; bytes `4` to `19` the trailing group, which repeats the

@@ -280,7 +280,7 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
         exact hr14.trans ((eval_ptr hb15 0).trans (BitVec.add_zero _)).symm
     have hZ : ∀ j < 3, env1.load 6 (8 * j) 8 = BitVec.ofNat 64 0 := fun j hj ↦
       load_of_wordAt (Env.base_eq hb16) (by
-        show WordAt st1.data.dmem _ _ _; rw [hd1m]; exact Hh.wconsts.2.2.2.2.2.2 j hj)
+        show WordAt st1.data.dmem _ _ _; rw [hd1m]; exact Hh.wconsts.2.2.2.2.2.2.1 j hj)
     obtain ⟨hR15, hR14, hRbp, hRbx, hRsp, h112, hww, hff⟩ := w1752_leaf
     obtain ⟨vs, v14, vc⟩ := runSum (env := env1) (j := 5) (loadFp hd1m)
       (Env.base_eq hb15) hd1m

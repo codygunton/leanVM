@@ -294,7 +294,7 @@ theorem prior_z (hpl : Placed ExecuteMem.code k) {s0 : LS} {m0 md : MachineData}
       · exact M.r13
   have hZ : ∀ j < 3, env3.load 6 (8 * j) 8 = BitVec.ofNat 64 0 := fun j hj ↦
     E1.load_of_wordAt (by
-      rw [Env.base_eq hb6]; show WordAt st1.data.dmem _ _ _; exact H1.wconsts.2.2.2.2.2.2 j hj)
+      rw [Env.base_eq hb6]; show WordAt st1.data.dmem _ _ _; exact H1.wconsts.2.2.2.2.2.2.1 j hj)
   have z0 : ((Sym.load 6 0 8).eval env3).toNat = (0 : LeanVM.Parameters.E).c0.lane.toNat := by
     rw [show (Sym.load 6 0 8).eval env3 = _ from hZ 0 (by decide)]; simp
   have z1 : ((Sym.load 6 8 8).eval env3).toNat = (0 : LeanVM.Parameters.E).c1.lane.toNat := by

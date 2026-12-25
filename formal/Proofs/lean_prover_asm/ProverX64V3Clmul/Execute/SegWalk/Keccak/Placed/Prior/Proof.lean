@@ -150,7 +150,7 @@ theorem prior_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (hPV : PlaceValueSpec c.rt c.S) : PriorSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base s m _ sd _ AC
+  intro mo tail b8 cap out x flags lanes cc base s m P sd _ AC
   obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax⟩ := AC
   have hn2 := (placedCells_le cc).1
   refine (st0_run (s := s) hp M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil⟩ hrbp).bind
@@ -163,7 +163,7 @@ theorem prior_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
   · obtain ⟨dt', pc'⟩ := st
     simp only at hpc
     subst hpc
-    exact pv_run hp hPV hroom hmax LA'
+    exact pv_run hp hPV P hroom hmax LA'
   · exact .done _ (.inr h)
 
 end

@@ -6,6 +6,7 @@ public import Spec.Keccak
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
 public import ProverAsm.Model.Execute.Model
 public import ProverAsm.Runtime.Bytes
+public import ProverX64V3Clmul.Execute.SegWalk.PlaceValueTables
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler: its read-only data and its lanes' push (x86-64)
@@ -19,6 +20,11 @@ The handler (`execute.rs:1411`, `.LBB484_586`) reads three read-only objects bes
   (`keccakRC`), which the inlined `keccak_f` reads round by round;
 - `.Lanon.fa7bb112913a791c48da4d7d7df50f96.58` (24 bytes of zeros): the word of a cell on no page,
   which the place path's `m.get` reads.
+
+Both walks' handlers also call `isa::keccak::place_value`, which loads its six constant pools
+(`SegWalk.placeValueTables`) whatever the cell. The handler's read-only data (`keccakRoLabels`) is
+its own three objects (`keccakOwnRoLabels`), which its code reads, then its callee's pools
+(`placeValueRoLabels`), which `PlaceValueSpec` asks of the call (`TablesAt`).
 
 `KeccakConsts` gives their bytes. `LanesPushed` is a step's push on `keccak_steps`, the
 `Vec<Lanes>` the walk's kit (`MemWalkKit.Held`) holds.
@@ -40,19 +46,53 @@ def cellPartsLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.80"
 /-- The absent cell's word. -/
 def zeroWordLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.58"
 
-/-- The handler's read-only objects and their sizes. -/
-def keccakRoLabels : List (Label × Nat) :=
+/-- The handler's own read-only objects, which its code reads, and their sizes. -/
+def keccakOwnRoLabels : List (Label × Nat) :=
   [(cellPartsLabel, 272), (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24)]
+
+/-- The read-only objects of the handler's callee `place_value`, its constant pools
+(`SegWalk.placeValueTables`), and their sizes. -/
+def placeValueRoLabels : List (Label × Nat) :=
+  SegWalk.placeValueTables.map fun t ↦ (t.1, t.2.length)
+
+/-- **The handler's read-only objects and their sizes**: its own (`keccakOwnRoLabels`), then its
+callee `place_value`'s pools (`placeValueRoLabels`). -/
+def keccakRoLabels : List (Label × Nat) := keccakOwnRoLabels ++ placeValueRoLabels
+
+/-- The handler's read-only objects, written out. -/
+theorem keccakRoLabels_eq : keccakRoLabels =
+    [(cellPartsLabel, 272), (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24),
+      (".LCPI195_0", 32), (".LCPI195_1", 8), (".LCPI195_2", 8), (".LCPI195_3", 8),
+      (".LCPI195_4", 8), (".LCPI195_5", 8)] := rfl
+
+/-- An object of the handler's own is one of its read-only objects. -/
+theorem mem_keccakRo_own {o : Label × Nat} (h : o ∈ keccakOwnRoLabels) : o ∈ keccakRoLabels :=
+  List.mem_append.2 (.inl h)
+
+/-- A pool of `place_value`'s is one of the handler's read-only objects. -/
+theorem mem_keccakRo_pv {t : Label × List UInt8} (h : t ∈ SegWalk.placeValueTables) :
+    (t.1, t.2.length) ∈ keccakRoLabels :=
+  List.mem_append.2 (.inr (List.mem_map.2 ⟨t, h, rfl⟩))
+
+/-- The handler's read-only objects are not empty. -/
+theorem keccakRoLabels_pos : ∀ o ∈ keccakRoLabels, 0 < o.2 := by
+  intro o ho
+  rw [keccakRoLabels_eq] at ho
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- **The handler's read-only data in `d`**: `cell_parts`' 17 entries (`keccakCells`: each its
 operand's index and its step as 8-byte words), the round constants at their label (`RcAt`, the
-bytes of `keccakRC`, which the inlined `keccak_f` reads), the absent cell's 24 zero bytes. -/
+bytes of `keccakRC`, which the inlined `keccak_f` reads), the absent cell's 24 zero bytes; its
+callee `place_value`'s pools, each its bytes at its label, aligned (`TableDataAt`, as
+`PlaceValueSpec`'s `TablesAt` asks). -/
 def KeccakConsts [Kraken.Labels] (d : DataMem) : Prop :=
   (∀ c (hc : c < keccakCells.length),
     WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c)) 8 keccakCells[c].1 ∧
       WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8)) 8 keccakCells[c].2) ∧
     RcAt d ∧
-    ∀ i < 3, WordAt d (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * i)) 8 0
+    (∀ i < 3, WordAt d (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * i)) 8 0) ∧
+    ∀ t ∈ SegWalk.placeValueTables, ProverAsm.Statement.TableDataAt d t
 
 /-! ## The round constants' words -/
 
@@ -103,16 +143,24 @@ theorem rcWords_of_rcAt [Kraken.Labels] {d : DataMem} (h : RcAt d) :
   wordAt_of_bytesAt_words h
 
 /-- **Each byte of the handler's read-only objects is a byte of `KeccakConsts`'**: an offset `i`
-into `cell_parts` (17 entries of two words), the round constants or the absent cell's 3 words. -/
+into `cell_parts` (17 entries of two words), the round constants, the absent cell's 3 words, or
+a byte of one of `place_value`'s pools. -/
 private theorem keccakRo_cases [Kraken.Labels] {P : BitVec 64 → Prop}
     (hcp : ∀ c < keccakCells.length, ∀ j < 8,
       P (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 j) ∧
       P (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8) + BitVec.ofNat 64 j))
     (hrc : ∀ i < 192, P (rcAddr + BitVec.ofNat 64 i))
-    (hz : ∀ c < 3, ∀ j < 8, P (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j)) :
+    (hz : ∀ c < 3, ∀ j < 8, P (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j))
+    (hpv : ∀ t ∈ SegWalk.placeValueTables, ∀ i < t.2.length, P (addrOf t.1 + BitVec.ofNat 64 i)) :
     ∀ o ∈ keccakRoLabels, ∀ i < o.2, P (addrOf o.1 + BitVec.ofNat 64 i) := by
   intro o ho i hi
-  simp only [keccakRoLabels, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rw [keccakRoLabels, List.mem_append] at ho
+  rcases ho with ho | ho
+  swap
+  · rw [placeValueRoLabels, List.mem_map] at ho
+    obtain ⟨t, ht, rfl⟩ := ho
+    exact hpv t ht i hi
+  simp only [keccakOwnRoLabels, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with rfl | rfl | rfl
   · simp only at hi ⊢
     have hc : i / 16 < keccakCells.length := by
@@ -131,10 +179,12 @@ private theorem keccakRo_cases [Kraken.Labels] {P : BitVec 64 → Prop}
 /-- **The handler's read-only objects are mapped** where `KeccakConsts` holds. -/
 theorem keccakRo_mapped [Kraken.Labels] {d : DataMem} (h : KeccakConsts d) :
     ∀ o ∈ keccakRoLabels, ∀ i < o.2, (d.get? (addrOf o.1 + BitVec.ofNat 64 i)).isSome := by
-  obtain ⟨hcp, hrc, hz⟩ := h
+  obtain ⟨hcp, hrc, hz, hpv⟩ := h
   refine keccakRo_cases (P := fun p ↦ (d.get? p).isSome)
     (fun c hc j hj ↦ ⟨(hcp c hc).1.1 j hj, (hcp c hc).2.1 j hj⟩)
-    (fun i hi ↦ ?_) fun c hc j hj ↦ (hz c hc).1 j hj
+    (fun i hi ↦ ?_) (fun c hc j hj ↦ (hz c hc).1 j hj) fun t ht i hi ↦ by
+      rw [show addrOf t.1 = (Kraken.label! t.1).toBitVec from rfl, (hpv t ht).1 i hi]
+      rfl
   rw [hrc i (by rw [rcBytes_length]; exact hi)]
   rfl
 
@@ -152,21 +202,27 @@ theorem keccakConsts_of_agree [Kraken.Labels] {d d' : DataMem} (h : KeccakConsts
     intro c hc j hj
     have hc' : c < 17 := by rwa [show keccakCells.length = 17 from rfl] at hc
     refine ⟨?_, ?_⟩
-    · have := hag _ (List.mem_cons_self ..) (16 * c + j) (by simp only; omega)
+    · have := hag (cellPartsLabel, 272) (mem_keccakRo_own (by simp [keccakOwnRoLabels]))
+        (16 * c + j) (by simp only; omega)
       rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
-    · have := hag _ (List.mem_cons_self ..) (16 * c + 8 + j) (by simp only; omega)
+    · have := hag (cellPartsLabel, 272) (mem_keccakRo_own (by simp [keccakOwnRoLabels]))
+        (16 * c + 8 + j) (by simp only; omega)
       rwa [BitVec.ofNat_add (16 * c + 8), ← BitVec.add_assoc] at this
   have zw : ∀ c < 3, ∀ j < 8,
       d'.get? (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j) =
         d.get? (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j) := by
     intro c hc j hj
-    have := hag (zeroWordLabel, 24) (by simp [keccakRoLabels]) (8 * c + j) (by simp only; omega)
+    have := hag (zeroWordLabel, 24) (mem_keccakRo_own (by simp [keccakOwnRoLabels])) (8 * c + j)
+      (by simp only; omega)
     rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
-  obtain ⟨hcp, hrc, hz⟩ := h
+  obtain ⟨hcp, hrc, hz, hpv⟩ := h
   refine ⟨fun c hc ↦ ⟨(hcp c hc).1.of_agree fun j hj ↦ (cp c hc j hj).1,
       (hcp c hc).2.of_agree fun j hj ↦ (cp c hc j hj).2⟩, fun i hi ↦ ?_,
-    fun c hc ↦ (hz c hc).of_agree fun j hj ↦ zw c hc j hj⟩
-  have := hag (ProverAsm.Statement.Keccak.rcLabel, 192) (by simp [keccakRoLabels]) i
+    fun c hc ↦ (hz c hc).of_agree fun j hj ↦ zw c hc j hj,
+    fun t ht ↦ ⟨fun i hi ↦ (hag _ (mem_keccakRo_pv ht) i hi).trans ((hpv t ht).1 i hi),
+      (hpv t ht).2⟩⟩
+  have := hag (ProverAsm.Statement.Keccak.rcLabel, 192)
+    (mem_keccakRo_own (by simp [keccakOwnRoLabels])) i
     (by rw [rcBytes_length] at hi; exact hi)
   exact this.trans (hrc i hi)
 

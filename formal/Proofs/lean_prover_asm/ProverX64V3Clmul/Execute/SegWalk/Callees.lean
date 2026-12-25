@@ -6,6 +6,7 @@ public import ProverAsm.Model.Execute.Emit
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Execute.SegWalk.PlaceValueTables
 
 /-!
 # `walk::<Segment>`'s callees without a contract elsewhere (x86-64)
@@ -385,13 +386,6 @@ def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `place_value`'s result's bytes (`(Vec<[u64; 2]>, [u64; 4])`). -/
 def placedBytes : Nat := 56
-
-/-- `place_value`'s constant pools (`.LCPI195_0` to `.LCPI195_5`), the lane indices and the
-shifts and masks of its fills' byte masks, which its entry loads whatever the cell. -/
-def placeValueTables : List (Label × List UInt8) :=
-  [(".LCPI195_0", wordsBytes [0, 1, 2, 3]), (".LCPI195_1", wordsBytes [56]),
-    (".LCPI195_2", wordsBytes [32]), (".LCPI195_3", wordsBytes [255]),
-    (".LCPI195_4", wordsBytes [16]), (".LCPI195_5", wordsBytes [4])]
 
 /-- The ranges `place_value` reads besides `prior`: the lanes (`200` bytes) and its pools. -/
 def placeValueReads [Kraken.Labels] (lanes : BitVec 64) : List Region :=

@@ -442,9 +442,8 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
         have hrw : r ∈ walkConsts :=
           List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr))
         have hpos : 0 < r.2 := by
-          simp only [keccakRoRegions, WalkMem.keccakRoLabels, List.map_cons, List.map_nil,
-            List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
+          obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hr
+          exact WalkMem.keccakRoLabels_pos o ho
         refine ⟨hca.1, fun q ⟨r', hr', hq⟩ ↦ ?_, fun q hq ↦ ?_, fun r' hr' ↦ ?_, caC hca hpos⟩
         · rw [List.mem_singleton.1 hr'] at hq
           have := hca.2.2 _ hq

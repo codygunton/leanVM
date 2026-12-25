@@ -170,7 +170,7 @@ abbrev cellEnv (c : Ctx) (m : MachineData) : Env := c.env m [partsReg] [5] 0
 
 omit [Host] in
 theorem partsReg_mem [Kraken.Labels] : partsReg ∈ roData := by
-  simp [roData, keccakRoLabels, partsReg]
+  simp [roData, keccakRoLabels_eq, partsReg]
 
 /-- **The cells' walks' environment is well formed**: the table is read-only data apart from the
 loop's regions. -/

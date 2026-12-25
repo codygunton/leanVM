@@ -81,8 +81,8 @@ theorem apart_of_not_mem {a b : BitVec 64} {n m : Nat} (h0 : 0 < n) (h1 : 0 < m)
   exact h i hi ((ProverX64V3Clmul.Runtime.inRange_iff hb).2 ⟨h2, h3⟩)
 
 omit [Host] in
-theorem parts_mem [Kraken.Labels] : ((cellPartsLabel, 272) : Label × Nat) ∈ keccakRoLabels := by
-  simp [keccakRoLabels]
+theorem parts_mem [Kraken.Labels] : ((cellPartsLabel, 272) : Label × Nat) ∈ keccakRoLabels :=
+  WalkMem.mem_keccakRo_own (by simp [WalkMem.keccakOwnRoLabels])
 
 omit [Host] in
 theorem gK_low [Kraken.Labels] {c : OpCtx} {j : Nat} (hj : j < 18) : gK c j = fixedG c.m0 8 j := by

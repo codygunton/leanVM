@@ -47,15 +47,45 @@ theorem host_ro {j : Nat} (hj : j < roSecs.length) :
   have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 (3 + j) hl
   have e1 : spec.rodataSecs[3 + j].1 = roSecs[j].1 := by
     simp only [spec]
+    rw [List.getElem_append_left (by
+      simp only [staticSecs, List.length_append, List.length_map, List.length_cons,
+        List.length_nil]
+      omega)]
     rw [List.getElem_append_right (by simp [staticSecs])]
     simp [staticSecs]
   have e2 : lay.rodataAddrs.getD (3 + j) 0 = roAddr j := by
     simp only [lay, List.getD_eq_getElem?_getD]
+    rw [List.getElem?_append_left (by
+      simp only [List.length_append, List.length_map, List.length_range, List.length_cons,
+        List.length_nil]
+      omega)]
     rw [List.getElem?_append_right (by simp)]
     simp [hj]
   unfold addrOf
   rw [← e1, h, e2]
   rfl
+
+/-- **A section's label is at its address in the layout.** -/
+theorem host_sec {i : Nat} (hl : i < spec.rodataSecs.length) :
+    addrOf spec.rodataSecs[i].1 = BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) := by
+  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 i hl
+  unfold addrOf
+  rw [h]
+  rfl
+
+/-- `place_value`'s pools (`placeValueRoLabels`), the sections after `roSecs`, at `pvAddr`. -/
+theorem addr_pv0 : addrOf ".LCPI195_0" = BitVec.ofNat 64 (pvAddr 0) :=
+  host_sec (i := 40) (by decide)
+theorem addr_pv1 : addrOf ".LCPI195_1" = BitVec.ofNat 64 (pvAddr 1) :=
+  host_sec (i := 41) (by decide)
+theorem addr_pv2 : addrOf ".LCPI195_2" = BitVec.ofNat 64 (pvAddr 2) :=
+  host_sec (i := 42) (by decide)
+theorem addr_pv3 : addrOf ".LCPI195_3" = BitVec.ofNat 64 (pvAddr 3) :=
+  host_sec (i := 43) (by decide)
+theorem addr_pv4 : addrOf ".LCPI195_4" = BitVec.ofNat 64 (pvAddr 4) :=
+  host_sec (i := 44) (by decide)
+theorem addr_pv5 : addrOf ".LCPI195_5" = BitVec.ofNat 64 (pvAddr 5) :=
+  host_sec (i := 45) (by decide)
 
 theorem addr_jt {t : Nat} (ht : t < 3) : addrOf (jtLabel t) = BitVec.ofNat 64 (roAddr t) := by
   match t, ht with

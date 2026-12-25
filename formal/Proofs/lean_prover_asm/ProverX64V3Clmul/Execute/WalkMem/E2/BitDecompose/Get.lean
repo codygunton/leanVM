@@ -289,7 +289,7 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value : Nat} {bits : Exec.Bit
             (BitVec.add_zero _)).symm
     have hZ : ∀ j < 3, env1.load 6 (8 * j) 8 = BitVec.ofNat 64 0 := fun j hj ↦
       load_of_wordAt (Env.base_eq hb16) (by
-        show WordAt st1.data.dmem _ _ _; rw [hd1m]; exact Hh.wconsts.2.2.2.2.2.2 j hj)
+        show WordAt st1.data.dmem _ _ _; rw [hd1m]; exact Hh.wconsts.2.2.2.2.2.2.1 j hj)
     have z0 : ((Sym.load 6 0 8).eval env1).toNat = (0 : E).c0.lane.toNat := by
       rw [show (Sym.load 6 0 8).eval env1 = _ from hZ 0 (by decide)]; simp
     have z1 : ((Sym.load 6 8 8).eval env1).toNat = (0 : E).c1.lane.toNat := by

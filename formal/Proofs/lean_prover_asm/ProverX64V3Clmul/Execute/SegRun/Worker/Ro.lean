@@ -228,7 +228,7 @@ theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
   intro r hr
   simp only [walkConsts, SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
     SegWalk.cachePools, SegWalk.segConsts, errConstRegions, errConsts, keccakRoRegions,
-    WalkMem.keccakRoLabels, List.map_cons,
+    WalkMem.keccakRoLabels_eq, List.map_cons,
     List.map_nil, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hr
   aesop

@@ -272,7 +272,7 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
   refine prior_run hpl (fun st3 s3 hpc3 hrdx3 P3 ↦ ?_) (LeanVM.Semantics.placedCells x - 1) 0
     (by omega) hpc2 P0
   -- `place_value` (6391 to 6411).
-  refine pv_run hpl C.placeValue h0 hpc3 P3 hrdx3 hD.at752 hpbx hP.bound
+  refine pv_run hpl C.placeValue h0 hpc3 P3 hrdx3 hD.at752 hpbx rfl hP.bound
     (fun t ht ↦ by
       have h := hD.cn (17 + t) (by omega)
       rwa [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),

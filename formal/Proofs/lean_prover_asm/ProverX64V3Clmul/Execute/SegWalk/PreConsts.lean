@@ -109,7 +109,8 @@ theorem segOn_of_segWalkPre (H : SegWalkPre K rt S σ plan x stop pg pgt ga n bl
   have hoff := H.roOff.2 tb ht
   have hsz : ∀ z ∈ (walkConsts : List Region).map Prod.snd, 0 < z := by
     rw [show (walkConsts : List Region).map Prod.snd =
-      [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 272, 192, 24, 12, 13]
+      [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 272, 192, 24, 32, 8, 8, 8, 8, 8,
+        12, 13]
       from rfl]
     decide
   -- a region of the read-only data the walk's callees read is apart from the machine's regions

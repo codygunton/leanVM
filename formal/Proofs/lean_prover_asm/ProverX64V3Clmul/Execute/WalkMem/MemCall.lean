@@ -86,9 +86,9 @@ theorem apart_of_fresh {p : BitVec 64} {n : Nat} {G : BitVec 64 → Prop} {σ : 
 /-- The walk's read-only data are not empty. -/
 theorem roData_pos [Kraken.Labels] : ∀ q ∈ roData, 0 < q.2 := by
   intro q hq
-  simp only [roData, keccakRoLabels, jtSize, List.mem_append, List.mem_map, List.mem_range,
+  simp only [roData, keccakRoLabels_eq, jtSize, List.mem_append, List.mem_map, List.mem_range,
     List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨l, rfl | rfl | rfl, rfl⟩
+  rcases hq with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨l, rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl, rfl⟩
   · interval_cases t <;> simp
   all_goals simp
 

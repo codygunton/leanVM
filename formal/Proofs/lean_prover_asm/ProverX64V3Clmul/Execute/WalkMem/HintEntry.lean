@@ -60,7 +60,7 @@ theorem On.roData_ok (h : On c s L m) {q : Region}
 
 /-- `Cell::UNWRITTEN`'s 24 bytes are read-only data. -/
 theorem zeroWord_mem_roData : (addrOf zeroWordLabel, 24) ∈ roData := by
-  simp [roData, keccakRoLabels]
+  simp [roData, keccakRoLabels_eq]
 
 /-- **A walk's leaf that wrote nothing**, RSP `R`: memory, RSP and the direction flag as at the
 walk's start, the loop's state still held. -/

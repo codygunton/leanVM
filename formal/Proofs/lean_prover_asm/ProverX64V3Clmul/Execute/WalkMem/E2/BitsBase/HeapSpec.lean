@@ -123,7 +123,7 @@ public theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.unwrittenOk {m0 : Mach
   have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
     rw [hrsp, BitVec.ofNat_add]; abel
   have hsl : c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := by simpa using c.slot_add o 0
-  refine ⟨(H.roOk _ hq).2.1, by rw [e8]; exact H.stack.2.2 _ hq, ?_, H1.wconsts.2.2.2.2.2.2⟩
+  refine ⟨(H.roOk _ hq).2.1, by rw [e8]; exact H.stack.2.2 _ hq, ?_, H1.wconsts.2.2.2.2.2.2.1⟩
   rw [hrdi, hsl]
   exact (E3.sub_apart hnw (by omega) (by decide) (H.ro _ hFr _ hq)).symm
 
