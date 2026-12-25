@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverAsm.Runtime.LibcWitness.Confine
+public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.Hole
 
 open Kraken.X64 (Operation)

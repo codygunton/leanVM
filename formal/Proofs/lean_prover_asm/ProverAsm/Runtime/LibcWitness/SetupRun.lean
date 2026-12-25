@@ -92,7 +92,7 @@ theorem rtPreS : RtPre (wrt 64) 64 σ0 mS := by
 theorem statics_eq : spawnStatics (σ0.tls 0) = [(0x9300#64, 8), (0x9308#64, 8), (0x9310#64, 12), (0x300000C8#64, 16), (0x9200#64, 8),
     (0x9208#64, 16), (0x9218#64, 8), (0x9220#64, 8)] := by
   have h5 : σ0.tls 0 + 0xC8#64 = 0x300000C8#64 := by decide
-  rw [spawnStatics, host_starts, host_spawnMin, host_dlsym, host_envLock, host_spawnHooks, h5]
+  rw [spawnStatics, spawnHooksCell, host_starts, host_spawnMin, host_dlsym, host_envLock, host_spawnHooks, h5]
   rfl
 
 /-- A static's byte, by address. -/
@@ -112,16 +112,17 @@ theorem gotApart_of {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → q.to
 
 /-- **The entry meets the setup's precondition** for two threads. -/
 theorem setup_pre : PoolInitPre (wrt 64) 64 σ0 2 mS := by
+  obtain ⟨a, ha1, ha2, ha⟩ := host_threadGot "__errno_location" (by decide)
   unfold PoolInitPre PoolUninit TopologyAt NoPanic
   rw [host_pool, host_topo, host_panic]
   refine ⟨rtPreS, ⟨2, 0, word 0x8000 8 2 (by decide) (by decide) (by decide), word 0x8008 8 0 (by decide) (by decide) (by decide),
     word 0x8010 4 0 (by decide) (by decide) (by decide), rfl, by decide⟩, word 0x8808 4 3 (by decide) (by decide) (by decide),
     word 0x9800 8 0 (by decide) (by decide) (by decide), mapped 0x8800 16 (by decide), by unfold NoWrap; decide, fun p hp => ?_,
-    gotApart_of fun q hq => ?_, fun _ => ⟨?_, fun r hr => ⟨fun i hi => ?_, ?_, ?_⟩, ?_, fun r hr p hp => ?_⟩⟩
+    gotApart_of fun q hq => ?_, fun _ => ⟨?_, fun r hr => ⟨fun i hi => ?_, ?_, ?_⟩, ?_, fun r hr p hp => ?_⟩, ?_, ?_, rfl, by decide⟩
   · have := rgN (A := 0x8800) (n := 16) hp (by decide)
     exact ⟨fun h => by have := scrRet h; omega, fun h => by have := heapInvS.own_heap h; omega⟩
   · have := rgN (A := 0x8800) (n := 16) hq (by decide); omega
-  · unfold StdUsable
+  · unfold StdUsable spawnHooksCell
     rw [host_envLock, host_dlsym, host_spawnHooks, host_device, show σ0.tls 0 + 0xC8#64 = BitVec.ofNat 64 0x300000C8 by decide,
       show BitVec.ofNat 64 0x300000C8 + 8#64 = BitVec.ofNat 64 0x300000D0 by decide]
     exact ⟨word 0x9310 4 0 (by decide) (by decide) (by decide), .inl (word 0x9308 8 1 (by decide) (by decide) (by decide)),
@@ -143,6 +144,18 @@ theorem setup_pre : PoolInitPre (wrt 64) 64 σ0 2 mS := by
     · have := rgN (A := 0x8800) (n := 16) h (by decide); omega
     · have := rgN (A := 0x8000) (n := 24) h (by decide); omega
     · have := rgN (A := 0x9800) (n := 8) h (by decide); omega
+  · unfold OnceErrnoSlot
+    rw [ha]
+    refine ⟨mapped a 8 (by omega), by unfold NoWrap; rw [BitVec.toNat_ofNat]; omega, fun i hi hs => ?_⟩
+    have := scrRet hs
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
+    omega
+  · rw [ha]
+    unfold Apart
+    rw [BitVec.toNat_ofNat]
+    refine .inl ?_
+    show 0x8800 + 16 ≤ _
+    omega
 
 theorem counter_one : WordAt mS.dmem (addrOf threadCounterLabel) 8 1 := by
   rw [host_counter]

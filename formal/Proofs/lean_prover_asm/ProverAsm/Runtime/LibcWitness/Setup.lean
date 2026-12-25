@@ -30,7 +30,7 @@ theorem stdUsable_frame {tb : BitVec 64} {d d' : DataMem} (ht : tb = BitVec.ofNa
     rw [inRange_iff (by decide), BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hr
     simp only [BitVec.toNat_ofNat] at hr
     omega
-  unfold StdUsable at h ⊢
+  unfold StdUsable spawnHooksCell at h ⊢
   rw [host_envLock, host_dlsym, host_spawnHooks, host_device,
     show BitVec.ofNat 64 tlsBase + 0xC8#64 = BitVec.ofNat 64 0x300000C8 by decide,
     show BitVec.ofNat 64 0x300000C8 + 8#64 = BitVec.ofNat 64 0x300000D0 by decide] at h ⊢
@@ -47,7 +47,7 @@ variable {k B S : Nat}
 `topoW`: it writes two performance workers. -/
 theorem topologyInit_spec (hp : Placed libc k) : TopologyInitSpec (wrt B) S := by
   have htopo := host_topo
-  rintro σ m ⟨hpre, hmap, -, hstk, hga, -, -, hstd⟩
+  rintro σ m ⟨hpre, hmap, -, hstk, hga, -, -, hstd, -⟩
   replace hstk := fun p hp => (hstk p hp).1
   rw [htopo] at hmap hstk hga
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
@@ -501,7 +501,7 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     htls0.trans hi.tls0.symm, fun _ h' => .inl (htake _ h'),
     fun b hb => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)), ?_, fun q hq => ?_,
     ⟨by simp [pool2σ, poolBytes], by simp [pool2σ, workerBytes], fun i hi' ho => absurd ho (honce i hi'), fun i h1 h2 => ?_⟩,
-    fun i h1 h2 => ?_, fun q hq w hw hin => ?_, fun q _ hu => by rw [hunm q hu]; exact hu, fun b hb hn q hq => .inl ?_⟩,
+    fun i h1 h2 => ?_, ⟨fun q hq w hw hin => ?_, fun w h1 h2 => ?_⟩, fun q _ hu => by rw [hunm q hu]; exact hu, fun b hb hn q hq => .inl ?_⟩,
     fun q hq ho => ?_⟩
   · -- Memory changed only in the runtime's memory, `POOL` and `COUNTER`.
     refine hout q (fun hr => hq (.inr (.inr (.inl (.inl (by rw [host_pool]; exact hr)))))) (fun hr => ?_) (fun hr => ?_)
@@ -604,6 +604,10 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     rcases this with rfl | rfl
     · have := hid0 q hin; omega
     · have := hid1 q hin; omega
+  · -- The late worker's `WORKER_ID` word does not wrap around.
+    obtain rfl : w = 1 := by omega
+    rw [host_wid, htls, show (0x80#64 : BitVec 64) = BitVec.ofNat 64 0x80 from rfl, ← BitVec.ofNat_add]
+    exact hnw (by omega)
   · simp only [pool2σ, List.mem_cons] at hb
     rcases hb with rfl | rfl | rfl | hb
     · have := rgN hq (by omega); exact (hfree q (by omega) (by omega)).1
@@ -815,7 +819,8 @@ theorem host_startOff : StartOff := fun l hl q h1 h2 => by
     (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
     GotApart (addrOf poolLabel) 16 ∧
     (2 ≤ T → StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
-      InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p) m)
+      InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p) m) ∧
+    OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8
 
 /-- `POOL`'s setup, run from its entry: with one worker it returns with its post or stops; with two performance workers and room in the
 heap it returns, with no stop (`Pool2End`); else it stops. -/
@@ -825,7 +830,7 @@ theorem pool_run (hp : Placed libc k) {σ : RtState} {T : Nat} {m : MachineData}
       (T = 2 ∧ Pool2End B S σ m st) ∨
       (AtStop st ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ ∃ h ≤ 0x1ffffbe0, WordAt m.dmem bumpW 8 h)))
       ⟨m, Kraken.label! poolInitLabel⟩ := by
-  obtain ⟨hpre, htop, -, hnp, hmapP, -, hstkP, hga, h2⟩ := hpre
+  obtain ⟨hpre, htop, -, hnp, hmapP, -, hstkP, hga, h2, -⟩ := hpre
   replace hstkP := fun p hp => (hstkP p hp).1
   rw [host_pool] at hmapP hstkP
   obtain ⟨perf, eff, hperf, heff, -, hT, -⟩ := htop

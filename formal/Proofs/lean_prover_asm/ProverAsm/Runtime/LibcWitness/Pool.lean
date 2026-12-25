@@ -632,7 +632,7 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
     fun _ h' => .inl h'.1.1, fun b hb' => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb'), ?_,
     fun q hq => ?_, ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi' ho => ?_,
       fun _ h1 h2 => absurd h2 (by omega)⟩,
-    fun _ h1 h2 => absurd h2 (by omega), fun q hq w hw => ?_, fun q _ hu => by
+    fun _ h1 h2 => absurd h2 (by omega), ⟨fun q hq w hw => ?_, fun w h1 h2 => absurd h2 (by omega)⟩, fun q _ hu => by
       rw [hout q (not_inRange_of_unm hmapP hu) (not_inRange_of_unm (fun i hi' => (hfree i (by omega)).2) hu)
         (not_inRange_of_unm hi.bump.1 hu)]
       exact hu, fun b hb' hn q hq => .inl ?_⟩
