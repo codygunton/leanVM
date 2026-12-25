@@ -29,7 +29,11 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
   the start's, and (`stage_step`) `StageOk` again for the next stage.
 - `SrcAll`, `srcW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a window
-  of 64 frame words at the start, checked once per stage.
+  of 64 frame words at the start, checked once per stage;
+- `ChunkOk`, `chunks_ok`, `srcAll_of_chunks`, `look_eq`: the same check, by chunks of 8 words, each
+  its own kernel check, which also says that the sources are a table, a literal (`ofParts`, the
+  committed tables `cli/GenerateSrcTables.lean` writes); a check that composes stages reads
+  their tables (`look`), not the leaves.
 -/
 
 namespace ProverAsm.Witness.X64.Transpose
@@ -193,6 +197,86 @@ def srcW (S : SState) (base lo z c : Nat) : Nat × Nat :=
   match srcOf S (base + 8 * z) c with
   | some (_, o', c') => ((o' - lo) / 8, c')
   | none => (0, 0)
+
+/-- `SrcAll`'s test of bit `c` of word `z`. -/
+def srcOk (S : SState) (base lo z c : Nat) : Bool :=
+  match srcOf S (base + 8 * z) c with
+  | some (r, o', c') => r == 0 && decide (lo ≤ o') && decide (o' < lo + 512) &&
+      (o' - lo) % 8 == 0 && decide (c' < 64)
+  | none => false
+
+/-- A source table, one number: the 12 bits from `12·(64·z + c)` are `64·w + b`, the source of bit
+`c` of word `z` bit `b` of word `w`. A literal, which the kernel reads by its native operations. -/
+abbrev SrcTab := Nat
+
+/-- A source table from its 256 parts of 192 bits, least significant first: the form of the
+committed tables (`cli/GenerateSrcTables.lean` writes them), in short literals. -/
+def ofParts (ps : List Nat) : SrcTab := ps.foldr (fun p acc ↦ acc <<< 192 ||| p) 0
+
+/-- The table of the sources `f z c` of 64 words' 64 bits (`cli/GenerateSrcTables.lean` evaluates
+it), each source below `64` in both parts. -/
+def tabOf (f : Nat → Nat → Nat × Nat) : SrcTab :=
+  (List.range 4096).foldl (fun acc i ↦
+    let p := f (i / 64) (i % 64)
+    acc ||| ((64 * p.1 + p.2) <<< (12 * i))) 0
+
+/-- Entry `(z, c)` of a source table, by raw `Nat` operations. -/
+def tabAt (tab : SrcTab) (z c : Nat) : Nat × Nat :=
+  let x := Nat.mod (Nat.shiftRight tab (Nat.mul 12 (Nat.add (Nat.mul 64 z) c))) 4096
+  (Nat.div x 64, Nat.mod x 64)
+
+/-- **The words `8·k` to `8·k + 7`**: each bit `c` passes `ok`, and its source `f` is the table's
+entry. A kernel check per chunk bounds the memory of each (a leaf's word forms are large). -/
+def ChunkOk (ok : Nat → Nat → Bool) (f : Nat → Nat → Nat × Nat) (tab : SrcTab) (k : Nat) : Bool :=
+  (List.range 8).all fun d ↦ (List.range 64).all fun c ↦
+    ok (8 * k + d) c && f (8 * k + d) c == tabAt tab (8 * k + d) c
+
+/-- `f p.1 p.2`, read from the table `tab` where it holds (`look_eq`). -/
+def look (tab : SrcTab) (f : Nat → Nat → Nat × Nat) (p : Nat × Nat) : Nat × Nat :=
+  if p.1 < 64 ∧ p.2 < 64 then tabAt tab p.1 p.2 else f p.1 p.2
+
+end
+
+public section
+
+theorem chunks8 {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3) (h4 : P 4)
+    (h5 : P 5) (h6 : P 6) (h7 : P 7) : ∀ k < 8, P k
+  | 0, _ => h0
+  | 1, _ => h1
+  | 2, _ => h2
+  | 3, _ => h3
+  | 4, _ => h4
+  | 5, _ => h5
+  | 6, _ => h6
+  | 7, _ => h7
+  | _ + 8, hk => absurd hk (by omega)
+
+/-- The chunks' checks: every bit of the 64 words passes `ok`, and its source is the table's. -/
+theorem chunks_ok {ok : Nat → Nat → Bool} {f : Nat → Nat → Nat × Nat} {tab : SrcTab}
+    (h : ∀ k < 8, ChunkOk ok f tab k = true) {z c : Nat} (hz : z < 64) (hc : c < 64) :
+    ok z c = true ∧ f z c = tabAt tab z c := by
+  have hk := List.all_eq_true.mp (h (z / 8) (by omega)) (z % 8) (List.mem_range.mpr (by omega))
+  have hb := List.all_eq_true.mp hk c (List.mem_range.mpr hc)
+  rw [Nat.div_add_mod] at hb
+  simpa only [Bool.and_eq_true, beq_iff_eq] using hb
+
+theorem srcAll_of_chunks {S : SState} {base lo : Nat} {tab : SrcTab}
+    (h : ∀ k < 8, ChunkOk (srcOk S base lo) (srcW S base lo) tab k = true) :
+    SrcAll S base lo = true :=
+  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
+    (chunks_ok h (List.mem_range.mp hz) (List.mem_range.mp hc)).1
+
+theorem look_eq {f : Nat → Nat → Nat × Nat} {tab : SrcTab}
+    (h : ∀ z < 64, ∀ c < 64, f z c = tabAt tab z c) (p : Nat × Nat) : look tab f p = f p.1 p.2 := by
+  unfold look
+  split
+  · next hp => exact (h _ hp.1 _ hp.2).symm
+  · rfl
+
+/-- A stage read from its table, the chunks checked, is the stage. -/
+theorem look_of_chunks {ok : Nat → Nat → Bool} {f : Nat → Nat → Nat × Nat} {tab : SrcTab}
+    (h : ∀ k < 8, ChunkOk ok f tab k = true) (p : Nat × Nat) : look tab f p = f p.1 p.2 :=
+  look_eq (fun _ hz _ hc ↦ (chunks_ok h hz hc).2) p
 
 end
 
