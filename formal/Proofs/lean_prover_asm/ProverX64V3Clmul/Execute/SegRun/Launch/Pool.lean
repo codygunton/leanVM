@@ -196,7 +196,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
   refine .inr ?_
   obtain ⟨m, m', hV, hfin, hE⟩ := hD.eff
   obtain ⟨hl', hlk, hhole, hgift, tb', hstep, htw', htN, bl', hran, hlive, hnew, hfresh⟩ := hV
-  subst hl'
+  subst lines'
   -- the shared bytes and the stack: mapped, none of the runtime's
   have pubM : ∀ q, PubSet segK dc st.data q → (st.data.dmem.get? q).isSome ∧ ¬ σ.own q ∧
       GotApart q 1 := fun q hq ↦ by
@@ -410,8 +410,6 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     · have hbl := (List.mem_filter.mp hb).1
       exact ⟨hbl, (hla'.2.2 b hbl).2.2.2.2.1⟩
 
-end
-
 #guard_axioms launch_pool
 
 open ProverX64V3Clmul.Ntt.Transform (JobVal DrainIn) in
@@ -495,5 +493,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     hpreJ hWpW hEnv hFoot hslotLow hlowNew hK hF
 
 #guard_axioms launch_pool_spec
+
+end
 
 end ProverX64V3Clmul.Execute.SegRun.Launch
