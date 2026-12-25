@@ -31,11 +31,11 @@ theorem inRange_of_add {o q : BitVec 64} {k n m : Nat} (h : InRange (o + BitVec.
   unfold InRange at h ⊢
   bv_omega
 
-/-- A range inside a block that ends at `ctrl`, from a bucket `B` bytes below it. -/
+/-- A range inside a block that ends at `ctrl`, from a bucket `B` bytes below it (`A` below `2 ^ 64`:
+`B ≤ A` and `A - B + n ≤ L` do not bound `A`). -/
 theorem inRange_below {ctrl q : BitVec 64} {A B n L : Nat}
     (h : InRange (ctrl - BitVec.ofNat 64 B) n q) (hBA : B ≤ A) (hn : A - B + n ≤ L)
-    (hL : L < 2 ^ 64) : InRange (ctrl - BitVec.ofNat 64 A) L q := by
-  have hA : A < 2 ^ 64 := by omega
+    (hL : L < 2 ^ 64) (hA : A < 2 ^ 64) : InRange (ctrl - BitVec.ofNat 64 A) L q := by
   have e : ctrl - BitVec.ofNat 64 B = (ctrl - BitVec.ofNat 64 A) + BitVec.ofNat 64 (A - B) := by
     bv_omega
   rw [e] at h
@@ -82,7 +82,12 @@ theorem heapParts_reads [Kraken.Labels] {ro : List Region} {d : DataMem} {o : Bi
       have : x.fixups.cap.toNat = 0 := by rw [h0]; rfl
       omega
     have hmem : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈ heapBlocks hs hc h rs lb := by
-      simp [heapBlocks, SegHdrs.blocks, VecHdr.block, hx, hcap]
+      have hb : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈ x.fixups.block 12 := by
+        rw [VecHdr.block, ite_eq_right hcap]
+        exact List.mem_singleton_self _
+      unfold heapBlocks SegHdrs.blocks
+      rw [hx]
+      simp only [List.mem_append, hb, true_or, or_true]
     have hL : 12 * x.fixups.cap.toNat < 2 ^ 64 := by
       have h' : x.fixups.ptr.toNat + 12 * x.fixups.cap.toNat < 2 ^ 64 := hlow _ hmem
       omega
@@ -108,15 +113,15 @@ theorem heapParts_reads [Kraken.Labels] {ro : List Region} {d : DataMem} {o : Bi
     refine ⟨_, hbOver hm', ?_⟩
     rcases h6 with h6 | h6
     · unfold bucketAt at h6
-      exact inRange_below h6 (by omega) (by omega) hL
+      exact inRange_below h6 (by omega) (by omega) hL (by omega)
     · unfold bucketAt at h6
       have e : x.overCtrl - BitVec.ofNat 64 (48 * (i + 1)) + 44#64 =
           x.overCtrl - BitVec.ofNat 64 (48 * (i + 1) - 44) := by bv_omega
       rw [e] at h6
-      exact inRange_below h6 (by omega) (by omega) hL
+      exact inRange_below h6 (by omega) (by omega) hL (by omega)
   · -- a chunk's entry in the rows' chunk `Vec`
     right; left
-    simp only [rowCp, rowNch, if_pos htb] at h7 hc'
+    simp only [rowCp, rowNch, ite_eq_left htb] at h7 hc'
     have hrt := hP.rows tb htb
     have hlen := hrt.outer.2.2.2
     have hcap : (rs tb).outer.cap ≠ 0 := by
@@ -124,7 +129,11 @@ theorem heapParts_reads [Kraken.Labels] {ro : List Region} {d : DataMem} {o : Bi
       have : (rs tb).outer.cap.toNat = 0 := by rw [h0]; rfl
       omega
     have hmemR : ((rs tb).outer.ptr, 24 * (rs tb).outer.cap.toNat) ∈ rowBlocks rs :=
-      List.mem_flatMap.mpr ⟨tb, List.mem_range.mpr htb, by simp [RowTable.blocks, VecHdr.block, hcap]⟩
+      List.mem_flatMap.mpr ⟨tb, List.mem_range.mpr htb, by
+        have hb : ((rs tb).outer.ptr, 24 * (rs tb).outer.cap.toNat) ∈ (rs tb).outer.block 24 := by
+          rw [VecHdr.block, ite_eq_right hcap]
+          exact List.mem_singleton_self _
+        exact List.mem_append_left _ hb⟩
     have hmem : ((rs tb).outer.ptr, 24 * (rs tb).outer.cap.toNat) ∈ heapBlocks hs hc h rs lb := by
       simp only [heapBlocks, List.mem_append]
       tauto
