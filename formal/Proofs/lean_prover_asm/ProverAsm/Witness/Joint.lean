@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.Ranges
 loaded binary's bytes (`ImageData`), and `EntryPre` with the image premise `EntryImg`, which holds the runtime's
 contracts (`RuntimeContracts`), its precondition (`RtPre`) and the statics (`StaticsOk`). `Premises r S Sw n unit`
 is all of these at one state, with an input of one instruction, a buffer of one unit, `n` bytes of stack and the
-statics' memory `MJ r`, and that `MJ r` is the least memory `StaticsOk` admits there. `WORKER_ID` and `SCRATCH` are
+statics' memory `MJ r`, and what every memory that `StaticsOk` admits there holds. `WORKER_ID` and `SCRATCH` are
 at the linked addresses, as in the end statements (`hostWorkerCell`, `hostScratchOff`), in both modes of a link
 (`modOff`): on `jhost false` the call of `__tls_get_addr` is kept and `SCRATCH`'s offset is `0`; on `jhost true` it is
 relaxed and the offset is `-0xA0`, modulo `2 ^ 64` (`jhost_scratchOff`), the offsets being all that differs.
@@ -21,11 +21,17 @@ On the witness's host `jhost neg`, for both `neg`, for every `S`, `Sw` and `fram
 `prove` (`unit = 1`) and `execute` (`unit = 8`):
 
 - `joint_fresh`: they hold with the pool not initialized (`PoolUninit`), as at the program's first call;
-- `joint_ready`: they hold with the pool ready (`PoolReady`), as after a call that dispatched.
+- `joint_ready`: they hold with the pool ready (`PoolReady`), of one worker, the dispatcher;
+- `joint_two`: they hold with the pool ready, of two workers, as after a call that dispatched. Worker `1` is a started
+  thread with its own thread-local block, scratch line, handle and stack.
 
-**Premises left.** `joint_fresh` and `joint_ready` have none but the bound on the stack: the runtime's contracts are
-proved for the witness's C library (`EntryImg/Host.lean`, `runtimeContracts`). `premises_of` is the same on any host
-whose labels meet `LabelPlan`, with `RuntimeContracts` as its named premise.
+On the first two paths the statics' memory is the least that `StaticsOk` admits, the dispatcher's thread-local cells
+(`mj_iff`, `Premises.needs`). With two workers there is no least one: `StaticsOk` does not say where worker `1`'s block
+is. It does not even keep it off the pool (`sharedApart_not_of_entryImg`, `EntryImg.lean`).
+
+**Premises left.** `joint_fresh`, `joint_ready` and `joint_two` have none but the bound on the stack: the runtime's
+contracts are proved for the witness's C library (`EntryImg/Host.lean`, `runtimeContracts`). `premises_of` is the
+same on any host whose labels meet `LabelPlan`, with `RuntimeContracts` as its named premise.
 
 **What this does not show.**
 - `AllPlaced`, the end statements' premise that the host places the pinned prover's functions, is not among `Premises`:
@@ -38,7 +44,8 @@ whose labels meet `LabelPlan`, with `RuntimeContracts` as its named premise.
 - The offsets of a linked file. `-0xA0` and the thread-locals' places are this witness's choice, not read from one.
 - Anything of a next call. The image's bytes at this call are proved of this memory (`imageData`), not assumed; that a
   return keeps them for the next call is another theorem's (`Returns.imageData` and `imageData_next`,
-  `ProverAsm/EntryChain.lean`). `joint_ready`'s state is built, not reached by a call.
+  `ProverAsm/EntryChain.lean`). The states of `joint_ready` and `joint_two` are built, not reached by a
+  call.
 -/
 
 @[expose] public section
@@ -142,7 +149,7 @@ section Labels
 variable [Kraken.Labels]
 
 /-- The input is at `inpJ`, its bytes in `RJ`. -/
-theorem inputAt {r : Bool} : InputAt RJ (mem r) inpJ xJ := by
+theorem inputAt {r : Path} : InputAt RJ (mem r) inpJ xJ := by
   have h1 : WordsAt RJ (mem r) inpJ inWords :=
     wordsAt_of hold_inp (by decide) (by decide +kernel) fun k hk ↦ Or.inl (inRange_add hk)
   have e : (List.flatten [zeros 12]).flatMap (leBytes 8) = List.replicate 96 0 := by decide +kernel
@@ -153,7 +160,7 @@ theorem inputAt {r : Bool} : InputAt RJ (mem r) inpJ xJ := by
     ⟨by decide, fun h ↦ absurd rfl h⟩, wordArea_nil, wordArea_nil, wordArea_nil, wordArea_nil⟩
 
 /-- The output's struct names the buffer `bufJ` of one unit. -/
-theorem outputAt {r : Bool} {unit : Nat} (hu : unit = 1 ∨ unit = 8) : OutputAt (mem r) outJ bufJ 1 unit := by
+theorem outputAt {r : Path} {unit : Nat} (hu : unit = 1 ∨ unit = 8) : OutputAt (mem r) outJ bufJ 1 unit := by
   have e : [bufJ.toNat, 1].flatMap (leBytes 8) =
       ProverAsm.Witness.Commit.w 0x5200000 ++ ProverAsm.Witness.Commit.w 1 := by decide +kernel
   have h1 : WordsAt (fun _ ↦ True) (mem r) outJ [bufJ.toNat, 1] :=
@@ -167,7 +174,7 @@ theorem outputAt {r : Bool} {unit : Nat} (hu : unit = 1 ∨ unit = 8) : OutputAt
     omega
 
 /-- `n` bytes of stack. -/
-theorem stackOk {r : Bool} {n : Nat} (hn : n ≤ 2 ^ 30) : StackOk (mJ r) n := by
+theorem stackOk {r : Path} {n : Nat} (hn : n ≤ 2 ^ 30) : StackOk (mJ r) n := by
   have hr : rspJ.toNat = 0x80000008 := by decide
   have hs := toNat_rspSub hn
   have hb : (BitVec.ofNat 64 0x40000000).toNat = 0x40000000 := by decide
@@ -175,7 +182,7 @@ theorem stackOk {r : Bool} {n : Nat} (hn : n ≤ 2 ^ 30) : StackOk (mJ r) n := b
   exact ⟨by omega, by omega, mapped_window hold_stk (by omega) (by rw [List.length_replicate]; omega)⟩
 
 /-- The return address, `0`, is at RSP. -/
-theorem retAt {r : Bool} : BytesAt (mem r) rspJ (wordBytes (UInt64.ofBitVec (0 : Int64).toBitVec)) := fun i hi ↦ by
+theorem retAt {r : Path} : BytesAt (mem r) rspJ (wordBytes (UInt64.ofBitVec (0 : Int64).toBitVec)) := fun i hi ↦ by
   have hl : (wordBytes (UInt64.ofBitVec (0 : Int64).toBitVec)).length = 8 := NativeRustc.length_wordBytes _
   have hz : ∀ i (h : i < (wordBytes (UInt64.ofBitVec (0 : Int64).toBitVec)).length),
       (wordBytes (UInt64.ofBitVec (0 : Int64).toBitVec))[i] = 0 := by decide +kernel
@@ -188,86 +195,103 @@ theorem retAt {r : Bool} : BytesAt (mem r) rspJ (wordBytes (UInt64.ofBitVec (0 :
 /-! ## The runtime's precondition -/
 
 omit [Kraken.Labels] in
-/-- The heap's bytes outside the pool's blocks are the runtime's. -/
-theorem own_of {r : Bool} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000)
-    (h3 : p.toNat < 0x10000080 ∨ (0x10000300 ≤ p.toNat ∧ p.toNat < 0x10000320) ∨ 0x10000338 ≤ p.toNat) :
-    (σJ r).own p := by
-  cases r with
-  | false => exact ⟨h1, h2⟩
-  | true =>
-    refine ⟨⟨h1, h2⟩, fun h ↦ ?_, fun h ↦ ?_⟩
-    · have := (inRange_lit_iff (a := 0x10000080) (n := 640) (by decide)).1 h
-      omega
-    · have := (inRange_lit_iff (a := 0x10000320) (n := 24) (by decide)).1 h
-      omega
+/-- The live blocks lie in the pool's and worker `1`'s places. -/
+theorem blocks_win {r : Path} : ∀ b ∈ blocks r, b.1.toNat + b.2 ≤ 2 ^ 62 ∧
+    ((0x10000080 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x10000300) ∨
+      (0x10000320 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x10000350) ∨
+      (0x10000360 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x10000390) ∨
+      (0x100003C0 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x10000440)) ∧ b.1.toNat + b.2 ≤ bump r := by
+  cases r <;> decide
+
+omit [Kraken.Labels] in
+/-- The heap's bytes outside those places, or past the bump value, are the runtime's. -/
+theorem own_of {r : Path} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000)
+    (h3 : p.toNat < 0x10000080 ∨ (0x10000300 ≤ p.toNat ∧ p.toNat < 0x10000320) ∨
+      (0x10000350 ≤ p.toNat ∧ p.toNat < 0x10000360) ∨ (0x10000390 ≤ p.toNat ∧ p.toNat < 0x100003C0) ∨
+      bump r ≤ p.toNat) : (σJ r).own p := by
+  refine ⟨⟨h1, h2⟩, fun b hb h ↦ ?_⟩
+  obtain ⟨h4, h5, h6⟩ := blocks_win b hb
+  have := inRange_win (lo := b.1.toNat) (hi := b.1.toNat + b.2) ⟨le_refl _, le_refl _⟩ h4 h
+  omega
 
 /-- A live block of the witness's allocator: its size's word and that word's bytes. -/
-theorem header {a : Nat} {v : Nat} (h : HoldsAt (mem true) (BitVec.ofNat 64 a) (ProverAsm.Witness.Commit.w v))
-    (hv : v.toUInt64.toNat = v) (ha : a = 0x10000078 ∨ a = 0x10000318) :
-    ProverAsm.Runtime.WordAt (mem true) (BitVec.ofNat 64 a) 8 v ∧
-      ∀ i < 8, (σJ true).own (BitVec.ofNat 64 a + BitVec.ofNat 64 i) := by
+theorem header {r : Path} {a : Nat} {v : Nat}
+    (h : HoldsAt (mem r) (BitVec.ofNat 64 a) (ProverAsm.Witness.Commit.w v)) (hv : v.toUInt64.toNat = v)
+    (ha : a = 0x10000078 ∨ a = 0x10000318 ∨ a = 0x10000358 ∨ a = 0x100003B8) :
+    ProverAsm.Runtime.WordAt (mem r) (BitVec.ofNat 64 a) 8 v ∧
+      ∀ i < 8, (σJ r).own (BitVec.ofNat 64 a + BitVec.ofNat 64 i) := by
   have hw := ProverAsm.Witness.TranscriptTier.wordAt8 h
   rw [hv] at hw
   refine ⟨hw, fun i hi ↦ ?_⟩
   have ea := toNat_lit (n := a) (by omega)
-  have e := toNat_byte (a := BitVec.ofNat 64 a) (i := i) (hi := 0x10000320) (by omega) (by decide)
+  have e := toNat_byte (a := BitVec.ofNat 64 a) (i := i) (hi := 0x100003C0) (by omega) (by decide)
   exact own_of (by omega) (by omega) (by omega)
 
+/-- Each live block's header holds its size, in bytes of the runtime's. -/
+theorem headers {r : Path} : ∀ b ∈ blocks r, ProverAsm.Runtime.WordAt (mem r) (b.1 - 8#64) 8 b.2 ∧
+    ∀ i < 8, (σJ r).own (b.1 - 8#64 + BitVec.ofNat 64 i) := by
+  have h1 : poolJ - 8#64 = BitVec.ofNat 64 0x10000078 := by decide
+  have h2 : wpJ - 8#64 = BitVec.ofNat 64 0x10000318 := by decide
+  have h3 : thJ - 8#64 = BitVec.ofNat 64 0x10000358 := by decide
+  have h4 : lnJ - 8#64 = BitVec.ofNat 64 0x100003B8 := by decide
+  have kp : ProverAsm.Runtime.WordAt (mem r) (poolJ - 8#64) 8 poolBytes ∧
+      ∀ i < 8, (σJ r).own (poolJ - 8#64 + BitVec.ofNat 64 i) := by
+    rw [h1]
+    exact header hold_poolHdr (by decide) (.inl rfl)
+  have kw : ProverAsm.Runtime.WordAt (mem r) (wpJ - 8#64) 8 (workerBytes * workers r) ∧
+      ∀ i < 8, (σJ r).own (wpJ - 8#64 + BitVec.ofNat 64 i) := by
+    rw [h2]
+    exact header hold_wpHdr (by cases r <;> decide) (.inr (.inl rfl))
+  have kt : ProverAsm.Runtime.WordAt (mem r) (thJ - 8#64) 8 threadBytes ∧
+      ∀ i < 8, (σJ r).own (thJ - 8#64 + BitVec.ofNat 64 i) := by
+    rw [h3]
+    exact header hold_thHdr (by decide) (.inr (.inr (.inl rfl)))
+  have kl : ProverAsm.Runtime.WordAt (mem r) (lnJ - 8#64) 8 (lineBytes * 2) ∧
+      ∀ i < 8, (σJ r).own (lnJ - 8#64 + BitVec.ofNat 64 i) := by
+    rw [h4]
+    exact header hold_lnHdr (by decide) (.inr (.inr (.inr rfl)))
+  cases r with
+  | fresh => exact fun _ hb ↦ absurd hb List.not_mem_nil
+  | one => exact List.forall_mem_cons.2 ⟨kp, List.forall_mem_singleton.2 kw⟩
+  | two =>
+    exact List.forall_mem_cons.2 ⟨kp, List.forall_mem_cons.2 ⟨kw, List.forall_mem_cons.2 ⟨kt,
+      List.forall_mem_singleton.2 kl⟩⟩⟩
+
 /-- **The heap's invariant**, its bump value `bump r`. -/
-theorem heapInv {r : Bool} : HeapInv (σJ r) (mem r) (bump r) := by
+theorem heapInv {r : Path} : HeapInv (σJ r) (mem r) (bump r) := by
   have hbv : (bump r).toUInt64.toNat = bump r := by cases r <;> decide
   have hb0 : 0x10000010 ≤ bump r ∧ bump r ≤ 0x20000000 ∧ bump r % 16 = 0 := by cases r <;> decide
   have eb : (BitVec.ofNat 64 0x10000000).toNat = 0x10000000 := by decide
   have hw := ProverAsm.Witness.TranscriptTier.wordAt8 (hold_bump (r := r))
   rw [hbv] at hw
-  refine ⟨hw, hb0.1, hb0.2.1, hb0.2.2, fun i hi ↦ ?_,
-    fun p h1 h2 ↦ ?_, fun b hb ↦ ?_⟩
+  refine ⟨hw, hb0.1, hb0.2.1, hb0.2.2, fun i hi ↦ ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_⟩
   · have e := toNat_byte (a := BitVec.ofNat 64 0x10000000) (i := i) (hi := 0x10000010) (by omega) (by decide)
     exact own_of (by omega) (by omega) (by omega)
   · have h2' : p.toNat < 0x20000000 := h2
-    refine ⟨?_, heap_mapped (by omega) h2'⟩
-    cases r with
-    | false => exact ⟨by omega, h2'⟩
-    | true =>
-      have h1' : 0x10000340 ≤ p.toNat := h1
-      exact own_of (by omega) h2' (by omega)
-  · cases r with
-    | false => exact absurd hb List.not_mem_nil
-    | true =>
-      rcases List.mem_cons.1 hb with rfl | hb
-      · have e : poolJ - 8#64 = BitVec.ofNat 64 0x10000078 := by decide
-        obtain ⟨h1, h2⟩ := header hold_poolHdr (by decide) (.inl rfl)
-        show heapStart + 16 ≤ poolJ.toNat ∧ poolJ.toNat ≤ bump true ∧
-          ProverAsm.Runtime.WordAt (mem true) (poolJ - 8#64) 8 poolBytes ∧
-          ∀ i < 8, (σJ true).own (poolJ - 8#64 + BitVec.ofNat 64 i)
-        rw [e]
-        exact ⟨by decide, by decide, h1, h2⟩
-      · obtain rfl := List.mem_singleton.1 hb
-        have e : wpJ - 8#64 = BitVec.ofNat 64 0x10000318 := by decide
-        obtain ⟨h1, h2⟩ := header hold_wpHdr (by decide) (.inr rfl)
-        show heapStart + 16 ≤ wpJ.toNat ∧ wpJ.toNat ≤ bump true ∧
-          ProverAsm.Runtime.WordAt (mem true) (wpJ - 8#64) 8 (workerBytes * 1) ∧
-          ∀ i < 8, (σJ true).own (wpJ - 8#64 + BitVec.ofNat 64 i)
-        rw [e]
-        exact ⟨by decide, by decide, h1, h2⟩
+    exact ⟨own_of (by omega) h2' (by omega), heap_mapped (by omega) h2'⟩
+  · have h1 := live_reg hb
+    have h2 := (blocks_win b hb).2.2
+    refine ⟨?_, by omega, headers b hb⟩
+    show 0x10000010 + 16 ≤ b.1.toNat
+    omega
 
-theorem liveApart {r : Bool} : LiveApart (σJ r) (mem r) := by
-  refine ⟨fun b hb i hi ↦ live_not_own ⟨b, hb, inRange_add hi⟩, ?_, fun b hb ↦ ?_⟩
-  · cases r with
-    | false => exact List.Pairwise.nil
-    | true =>
-      show [(poolJ, poolBytes), (wpJ, workerBytes * 1)].Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
-      unfold Apart
-      decide
-  · cases r with
-    | false => exact absurd hb List.not_mem_nil
-    | true =>
-      rcases List.mem_cons.1 hb with rfl | hb
-      · exact ⟨mapped_of hold_pool _ (by decide +kernel), by unfold NoWrap; decide, by decide, by decide, by decide,
-          by decide⟩
-      · obtain rfl := List.mem_singleton.1 hb
-        exact ⟨mapped_of hold_wp _ (by decide +kernel), by unfold NoWrap; decide, by decide, by decide, by decide,
-          by decide⟩
+theorem liveApart {r : Path} : LiveApart (σJ r) (mem r) := by
+  have hm : ∀ b ∈ blocks r, Mapped (mem r) b.1 b.2 := by
+    have kp : Mapped (mem r) poolJ poolBytes := mapped_of hold_pool _ (by cases r <;> decide +kernel)
+    have kw : Mapped (mem r) wpJ (workerBytes * workers r) := mapped_of hold_wp _ (by cases r <;> decide +kernel)
+    have kt : Mapped (mem r) thJ threadBytes := mapped_of hold_th _ (by decide +kernel)
+    have kl : Mapped (mem r) lnJ (lineBytes * 2) := mapped_of hold_ln _ (by rw [List.length_replicate]; decide)
+    cases r with
+    | fresh => exact fun _ hb ↦ absurd hb List.not_mem_nil
+    | one => exact List.forall_mem_cons.2 ⟨kp, List.forall_mem_singleton.2 kw⟩
+    | two =>
+      exact List.forall_mem_cons.2 ⟨kp, List.forall_mem_cons.2 ⟨kw, List.forall_mem_cons.2 ⟨kt,
+        List.forall_mem_singleton.2 kl⟩⟩⟩
+  have hp : (blocks r).Pairwise fun b b' ↦ b.1.toNat + b.2 ≤ b'.1.toNat ∨ b'.1.toNat + b'.2 ≤ b.1.toNat := by
+    cases r <;> decide
+  have hn : ∀ b ∈ blocks r, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := by cases r <;> decide
+  refine ⟨fun b hb i hi ↦ live_not_own ⟨b, hb, inRange_add hi⟩, hp, fun b hb ↦ ⟨hm b hb, ?_, hn b hb⟩⟩
+  exact Nat.le_of_lt (hn b hb).2.2.2
 
 /-- Byte `i` of a GOT slot is in `[0xA000, 0xA068)`. -/
 theorem got_win (P : LabelPlan) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
@@ -277,7 +301,7 @@ theorem got_win (P : LabelPlan) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (
   have e := toNat_byte (a := gotAddr l) (i := i) (hi := 0xB000) (by omega) (by decide)
   omega
 
-theorem gotSlots (P : LabelPlan) {r : Bool} : GotSlots (σJ r) (mem r) := by
+theorem gotSlots (P : LabelPlan) {r : Path} : GotSlots (σJ r) (mem r) := by
   refine ⟨fun l hl ↦ ⟨got_word P hl, ?_, fun i hi h ↦ ?_⟩, fun b hb ↦ ?_,
     gotPairwise_of (base := 0xA000) fun l hl ↦ toNat_gotAddr P.got (by decide) hl⟩
   · have h := runtimeSyms_idxOf_lt l hl
@@ -291,7 +315,7 @@ theorem gotSlots (P : LabelPlan) {r : Bool} : GotSlots (σJ r) (mem r) := by
     exact gotApart_win P (by omega) (.inr (by omega))
 
 /-- **The runtime's precondition** at every budget `S ≤ 2 ^ 30`. -/
-theorem rtPre (P : LabelPlan) {r : Bool} {S : Nat} (hS : S ≤ 2 ^ 30) : RtPre wrt S (σJ r) (mJ r) := by
+theorem rtPre (P : LabelPlan) {r : Path} {S : Nat} (hS : S ≤ 2 ^ 30) : RtPre wrt S (σJ r) (mJ r) := by
   refine ⟨stackOk hS, ⟨bump r, heapInv⟩, liveApart, fun p hp h ↦ ?_, gotSlots P, fun l hl i hi h ↦ ?_⟩
   · have h1 := stk_win hS hp
     have h2 := own_win h
@@ -306,8 +330,8 @@ end Labels
 
 /-- **The premises of `ProveCorrectOn` (`unit = 1`) and `ExecuteCorrectOn` (`unit = 8`) on the call**, at the entry
 state `mJ r` with the input `xJ`, the buffer `bufJ` of one unit, `n` bytes of stack, the witness's runtime `wrt` and the
-statics' memory `MJ r`; and `MJ r` is the least memory that `StaticsOk` admits at this state. -/
-structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
+statics' memory `MJ r`; and what every memory that `StaticsOk` admits at this state holds. -/
+structure Premises [Host] (r : Path) (S Sw n unit : Nat) : Prop where
   /-- The input is valid. -/
   valid : ValidInput xJ
   /-- Its rate's word is a `u32`. -/
@@ -317,18 +341,19 @@ structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
   /-- The entry's premise, with the image premise and the runtime's contracts and precondition, `WORKER_ID` and
   `SCRATCH` at the linked addresses. -/
   pre : EntryPre S Sw n unit wrt tb0 (hostWorkerCell tb0) hostScratchOff
-    (ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ r) (LvJ r) n unit
+    (ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (LJ r) (MJ r) (LvJ r) n unit
       RJ bufJ 1) xJ RJ (σJ r).own bufJ 1 (mJ r) 0
-  /-- The statics' memory is the least. -/
-  least : ∀ (L : ScratchList) (M : BitVec 64 → Prop),
-    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff L M (mJ r).dmem → ∀ p, MJ r p → M p
+  /-- What every admissible statics' memory holds: the dispatcher's thread-local cells and the pool's memory. -/
+  needs : ∀ (L : ScratchList) (M : BitVec 64 → Prop),
+    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff L M (mJ r).dmem →
+    ∀ p, TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p ∨ PoolMem poolJ wpJ (workers r) (mJ r).dmem p → M p
 
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
 (`RuntimeContracts`, the one premise on the host's code), on both paths. -/
-theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
+theorem premises_of [Host] (P : LabelPlan) (r : Path) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
     Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun _ _ h ↦ staticsOk_least h⟩
+  refine ⟨validInput, by decide, imageData P rfl, ?_, fun _ _ h ↦ staticsOk_needs P h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,
@@ -364,33 +389,46 @@ alone. What this does not show is in the module's documentation (`AllPlaced`, a 
 call). -/
 theorem joint_fresh (neg : Bool) (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat}
     (hu : unit = 1 ∨ unit = 8) :
-    @Premises (jhost neg) false S Sw (S + frames) unit ∧ @PoolUninit (jlabels neg) (@mJ (jlabels neg) false).dmem ∧
-      ∀ p, @MJ (jlabels neg) false p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
+    @Premises (jhost neg) .fresh S Sw (S + frames) unit ∧
+      @PoolUninit (jlabels neg) (@mJ (jlabels neg) .fresh).dmem ∧
+      ∀ p, @MJ (jlabels neg) .fresh p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
         (@hostScratchOff (jlabels neg)) p :=
-  ⟨@premises_of (jhost neg) (labelPlan neg) false S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
+  ⟨@premises_of (jhost neg) (labelPlan neg) .fresh S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
       (runtimeContracts neg S Sw _ _),
-    @poolUninit (jlabels neg) (labelPlan neg),
-    fun _ ↦ ⟨fun hp ↦ Or.elim hp id fun hp ↦ absurd hp.1 Bool.false_ne_true, Or.inl⟩⟩
+    @poolUninit (jlabels neg) (labelPlan neg), fun p ↦ @mj_iff (jlabels neg) .fresh (by decide) p⟩
 
 /-- **The premises hold together with the pool ready**, of one worker, on `jhost neg`, at every budget `S`, `Sw` and
 `frames` with `S + frames ≤ 2 ^ 30`, for `prove` and `execute`. The statics' memory is the dispatcher's thread-local
-cells and the pool's memory. What this does not show is in the module's documentation (`AllPlaced`, a real C
-library's budget, a next call). -/
+cells alone: a pool of one worker has no memory (`PoolMem`). What this does not show is in the module's
+documentation. -/
 theorem joint_ready (neg : Bool) (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat}
     (hu : unit = 1 ∨ unit = 8) :
-    @Premises (jhost neg) true S Sw (S + frames) unit ∧
-      @ProverAsm.Statement.Commit.X64.PoolReady (jlabels neg) (σJ true) 1 poolJ wpJ (@hostWorkerCell (jlabels neg) tb0)
-        (@scJ (jlabels neg)) (@mJ (jlabels neg) true).dmem ∧
-      ∀ p, @MJ (jlabels neg) true p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
-        (@hostScratchOff (jlabels neg)) p ∨ PoolMem poolJ wpJ 1 (@mJ (jlabels neg) true).dmem p :=
-  ⟨@premises_of (jhost neg) (labelPlan neg) true S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
+    @Premises (jhost neg) .one S Sw (S + frames) unit ∧
+      @ProverAsm.Statement.Commit.X64.PoolReady (jlabels neg) (σJ .one) 1 poolJ wpJ (@hostWorkerCell (jlabels neg) tb0)
+        (@scJ (jlabels neg)) (@mJ (jlabels neg) .one).dmem ∧
+      ∀ p, @MJ (jlabels neg) .one p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
+        (@hostScratchOff (jlabels neg)) p :=
+  ⟨@premises_of (jhost neg) (labelPlan neg) .one S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
       (runtimeContracts neg S Sw _ _),
-    @poolReady (jlabels neg) (labelPlan neg),
-    fun _ ↦ ⟨Or.imp id And.right, Or.imp id fun hp ↦ ⟨rfl, hp⟩⟩⟩
+    @poolReady (jlabels neg) (labelPlan neg) .one (by decide), fun p ↦ @mj_iff (jlabels neg) .one (by decide) p⟩
+
+/-- **The premises hold together with the pool ready and a started worker**, two workers in all, on `jhost neg`, at
+every budget `S`, `Sw` and `frames` with `S + frames ≤ 2 ^ 30`, for `prove` and `execute`. The state holds worker
+`1`'s thread-local block with its scratch of two lines, its thread's block and its stack (`worker_stack`). What this
+does not show is in the module's documentation. -/
+theorem joint_two (neg : Bool) (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat}
+    (hu : unit = 1 ∨ unit = 8) :
+    @Premises (jhost neg) .two S Sw (S + frames) unit ∧
+      @ProverAsm.Statement.Commit.X64.PoolReady (jlabels neg) (σJ .two) 2 poolJ wpJ (@hostWorkerCell (jlabels neg) tb0)
+        (@scJ (jlabels neg)) (@mJ (jlabels neg) .two).dmem :=
+  ⟨@premises_of (jhost neg) (labelPlan neg) .two S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
+      (runtimeContracts neg S Sw _ _),
+    @poolReady (jlabels neg) (labelPlan neg) .two (by decide)⟩
 
 #guard_axioms premises_of
 #guard_axioms joint_fresh
 #guard_axioms joint_ready
+#guard_axioms joint_two
 
 end ProverAsm.Witness.Joint
 

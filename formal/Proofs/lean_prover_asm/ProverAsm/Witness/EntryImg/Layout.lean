@@ -164,13 +164,15 @@ def roLay : List (Nat × Nat) := roSecs.zipIdx.map fun x ↦ (roAddr x.2, x.1.2.
 /-- The relocated tables' regions. -/
 def relLay : List (Nat × Nat) := proverRelro.zipIdx.map fun x ↦ (relAddr x.2, (x.1.2.map RelroItem.size).sum)
 
-/-- The `tls_index`es, the output's struct, the input's struct, its instruction record, the output's buffer, the heap's
-bump word, the `Pool`'s header and block, the workers' array's header and block, the two thread-local blocks, the
-stack. -/
+/-- The `tls_index`es, the output's struct, the input's struct, its instruction record, the output's buffer, the
+heap's bump word, the `Pool`'s header and block, the workers' array's, the started worker's thread's and its scratch
+line's, the dispatcher's two thread-local blocks, the started worker's stack and its two thread-local blocks above
+it, the dispatcher's stack. -/
 def hiLay : List (Nat × Nat) :=
   [(0x2200000, 144), (0x5000000, 32), (0x5100000, 192), (0x5100100, 96), (0x5200000, 8), (0x10000000, 8),
-    (0x10000078, 8), (0x10000080, 640), (0x10000318, 8), (0x10000320, 24), (0x2FFFFF60, 160),
-    (0x30000000, 160), (0x40000000, 0x40000010)]
+    (0x10000078, 8), (0x10000080, 640), (0x10000318, 8), (0x10000320, 48), (0x10000358, 8), (0x10000360, 48),
+    (0x100003B8, 8), (0x100003C0, 128), (0x2FFFFF60, 160), (0x30000000, 160), (0x30100000, 0xFFF60),
+    (0x301FFF60, 160), (0x30200000, 160), (0x40000000, 0x40000010)]
 
 /-- The memory's regions. -/
 def lays : List (Nat × Nat) := lowLay ++ (roLay ++ (relLay ++ hiLay))
@@ -183,14 +185,20 @@ theorem lays_chain : chain 0 lays = true := by decide +kernel
 /-- The dispatcher's block of thread-local storage, as `__tls_get_addr` returns it. -/
 abbrev tb0 : BitVec 64 := BitVec.ofNat 64 0x30000000
 
+/-- The started worker's, as `__tls_get_addr` returns it to that thread. -/
+abbrev tb1 : BitVec 64 := BitVec.ofNat 64 0x30200000
+
 /-- Where the program's thread-locals start against `tb0`, in the two modes of a link:
 - `false`, the call of `__tls_get_addr` kept: at `tb0`, each `@DTPOFF` its place in the program's block;
 - `true`, the call relaxed to a read of the thread pointer, as a linker does for an executable: `tb0` is the thread
   pointer, the block of 160 bytes ends there, and each `@DTPOFF` is negative, here modulo `2 ^ 64`. -/
 def modOff (neg : Bool) : Nat := if neg then 2 ^ 64 - 0xA0 else 0
 
-/-- Where the program's thread-locals start: `SCRATCH` is the first. -/
+/-- Where the program's thread-locals start in the dispatcher's block: `SCRATCH` is the first. -/
 def hostTls [Kraken.Labels] : BitVec 64 := tb0 + addrOf scratchDtpoffLabel
+
+/-- Where they start in the started worker's block. -/
+def hostTls1 [Kraken.Labels] : BitVec 64 := tb1 + addrOf scratchDtpoffLabel
 
 /-- The output's struct (RSI), the input's struct (RDI), its instruction record, the output's buffer, RSP. -/
 abbrev outJ : BitVec 64 := BitVec.ofNat 64 0x5000000
@@ -199,9 +207,27 @@ abbrev insJ : BitVec 64 := BitVec.ofNat 64 0x5100100
 abbrev bufJ : BitVec 64 := BitVec.ofNat 64 0x5200000
 abbrev rspJ : BitVec 64 := BitVec.ofNat 64 0x80000008
 
-/-- The pool's blocks on the ready path: the `Pool` and its workers' array of one worker. -/
+/-- The pool's blocks on the ready paths: the `Pool` and its workers' array. -/
 abbrev poolJ : BitVec 64 := BitVec.ofNat 64 0x10000080
 abbrev wpJ : BitVec 64 := BitVec.ofNat 64 0x10000320
+
+/-- The started worker's: its thread's block, its scratch's line buffer, and the lowest address of its stack. -/
+abbrev thJ : BitVec 64 := BitVec.ofNat 64 0x10000360
+abbrev lnJ : BitVec 64 := BitVec.ofNat 64 0x100003C0
+abbrev stk1 : BitVec 64 := BitVec.ofNat 64 0x30100000
+
+/-- **The paths**: no pool yet, a pool of one worker, a pool of two workers, of which one is a started thread. -/
+inductive Path where
+  | fresh
+  | one
+  | two
+  deriving DecidableEq
+
+/-- The pool's workers on a path (`num_threads()`), `0` before the pool is set up. -/
+def workers : Path → Nat
+  | .fresh => 0
+  | .one => 1
+  | .two => 2
 
 /-! ## The labels -/
 

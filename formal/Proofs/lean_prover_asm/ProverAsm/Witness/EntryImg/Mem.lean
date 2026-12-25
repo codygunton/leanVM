@@ -8,8 +8,9 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 /-!
 # The joint witness: the memory and the image's bytes
 
-`mem r` is the entry's memory, on the fresh path (`r = false`: every static as the image holds it, so the pool is not
-initialized) and on the ready path (`r = true`: `TOPOLOGY` and `POOL` as a first dispatch leaves them). Under any
+`mem r` is the entry's memory on the path `r`: `fresh`, every static as the image holds it, so the pool is not
+initialized; `one` and `two`, `TOPOLOGY` and `POOL` as a first dispatch leaves them, with a pool of one or two workers.
+Under any
 labels, it holds every table's bytes, every relocated word (a label's address, or its distance to its table, whatever
 the labels make it) and every static's, at the addresses of `Layout.lean`. So under a `LabelPlan` the loaded binary's
 bytes are there (`imageData`), with no hypothesis on them.
@@ -70,8 +71,8 @@ theorem mapped_window {d : DataMem} {a r : BitVec 64} {bs : List UInt8} {n : Nat
 
 /-! ## The regions' bytes that no label changes -/
 
-/-- `TOPOLOGY` detected: one performance worker, no efficiency worker, its `Once` word `0`. -/
-def topoReady : List UInt8 := w 1 ++ w 0 ++ List.replicate 8 0
+/-- `TOPOLOGY` detected: `workers r` performance workers, no efficiency worker, its `Once` word `0`. -/
+def topoReady (r : Path) : List UInt8 := w (workers r) ++ w 0 ++ List.replicate 8 0
 
 /-- `POOL` initialized: the `Pool`'s address `poolJ`, its `Once` word `0`. -/
 def poolSet : List UInt8 := w 0x10000080 ++ List.replicate 8 0
@@ -88,11 +89,25 @@ def inWords : List Nat := [0x5100100, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 
 def inBytes : List UInt8 := inWords.flatMap (leBytes 8)
 
-/-- The `Pool` (`poolBytes`): its locks free, no payload, its workers' array `wpJ` of one worker. -/
-def poolBlock : List UInt8 := List.replicate 576 0 ++ w 0x10000320 ++ w 1 ++ List.replicate 48 0
+/-- The `Pool` (`poolBytes`): its locks free, no payload, its workers' array `wpJ` of `workers r` workers. -/
+def poolBlock (r : Path) : List UInt8 := List.replicate 576 0 ++ w 0x10000320 ++ w (workers r) ++ List.replicate 48 0
 
-/-- The workers' array of one worker, the dispatcher: no thread handle, its `Once` word `3` (not started). -/
-def workersBytes : List UInt8 := w 0 ++ [3, 0, 0, 0] ++ List.replicate 12 0
+/-- The workers' array. Worker `0`, the dispatcher: no thread handle, its `Once` word `3` (not started). With two
+workers, worker `1`: its thread's block `thJ`, its `Once` word `0`, its parked flag set. -/
+def workersBytes : Path → List UInt8
+  | .two => w 0 ++ [3, 0, 0, 0] ++ List.replicate 12 0 ++ (w 0x10000360 ++ w 0 ++ w 1)
+  | _ => w 0 ++ [3, 0, 0, 0] ++ List.replicate 36 0
+
+/-- The started worker's thread's block (`threadBytes`): its counts, `Inner`'s fields the premises do not read, and the
+parker word at `threadParker`, of a parked thread. -/
+def threadBlock : List UInt8 := w 2 ++ w 1 ++ List.replicate 24 0 ++ [0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0]
+
+/-- The started worker's thread-locals, in the dispatcher's order (`tlsBlock`): `SCRATCH` with the line buffer `lnJ` of
+two lines, one in use, its state byte `0` (its destructor registered); `IN_TASK` set and `WORKER_ID` `1`, as
+`worker_main` sets them. -/
+def workerTls : List UInt8 :=
+  (w 0 ++ w 2 ++ w 0x100003C0 ++ w 1 ++ w 0) ++ (w 0 ++ w 1) ++ List.replicate 32 0 ++ w 1 ++ w 1 ++
+    List.replicate 56 0
 
 /-- The program's thread-locals at their start values, 160 bytes, in an order and at places this witness chooses (no
 linked file is read): `SCRATCH` empty (borrow flag,
@@ -101,20 +116,25 @@ capacity, the dangling buffer `0x40`, length, state byte `1`), `SPAWN_HOOKS` at 
 def tlsBlock : List UInt8 :=
   (w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ w 1) ++ (w 0 ++ w 1) ++ (w 0 ++ w 0 ++ w 8 ++ w 0) ++ List.replicate 72 0
 
-/-- The heap's bump value: nothing allocated on the fresh path, past the pool's two blocks on the ready path. -/
-def bump : Bool → Nat
-  | false => 0x10000010
-  | true => 0x10000340
+/-- The heap's bump value: nothing allocated on the fresh path, past the live blocks on the others. -/
+def bump : Path → Nat
+  | .fresh => 0x10000010
+  | .one => 0x10000340
+  | .two => 0x10000440
 
 /-- `roLay`'s regions. -/
 def roSegs : List Seg := roSecs.zipIdx.map fun x ↦ (roAddr x.2, x.1.2.length, x.1.2)
 
-/-- `hiLay`'s regions. On the fresh path the pool's blocks and headers are bytes of the runtime's free memory. -/
-def hiSegs (r : Bool) : List Seg :=
+/-- `hiLay`'s regions. The blocks and headers that are not live on a path are bytes of the runtime's free memory there;
+the started worker's stack and thread-locals are memory of no one on the paths that start none. -/
+def hiSegs (r : Path) : List Seg :=
   [(0x2200000, 144, List.replicate 144 0), (0x5000000, 32, outBytes), (0x5100000, 192, inBytes),
     (0x5100100, 96, List.replicate 96 0), (0x5200000, 8, List.replicate 8 0), (0x10000000, 8, w (bump r)),
-    (0x10000078, 8, w 640), (0x10000080, 640, poolBlock), (0x10000318, 8, w 24), (0x10000320, 24, workersBytes),
-    (0x2FFFFF60, 160, tlsBlock), (0x30000000, 160, tlsBlock), (0x40000000, 0x40000010, List.replicate 0x40000010 0)]
+    (0x10000078, 8, w 640), (0x10000080, 640, poolBlock r), (0x10000318, 8, w (24 * workers r)),
+    (0x10000320, 48, workersBytes r), (0x10000358, 8, w 48), (0x10000360, 48, threadBlock), (0x100003B8, 8, w 128),
+    (0x100003C0, 128, List.replicate 128 0), (0x2FFFFF60, 160, tlsBlock), (0x30000000, 160, tlsBlock),
+    (0x30100000, 0xFFF60, List.replicate 0xFFF60 0), (0x301FFF60, 160, workerTls), (0x30200000, 160, workerTls),
+    (0x40000000, 0x40000010, List.replicate 0x40000010 0)]
 
 /-- A region as `storeAll` writes it. -/
 def segEnt (s : Seg) : Ent := (BitVec.ofNat 64 s.1, s.2.1, s.2.2)
@@ -223,23 +243,23 @@ theorem relroAt_of_holds {d : DataMem} {t : Label × List RelroItem}
 
 /-! ## The two states of the statics -/
 
-/-- A static's bytes: on the ready path `TOPOLOGY` and `POOL` as a first dispatch leaves them; every other static, and
+/-- A static's bytes: on the ready paths `TOPOLOGY` and `POOL` as a first dispatch leaves them; every other static, and
 on the fresh path every static, as the image holds it. -/
-def staticBytes (r : Bool) (t : Label × List RelroItem) : List UInt8 :=
-  if r = true ∧ t.1 = topologyLabel then topoReady
-  else if r = true ∧ t.1 = poolLabel then poolSet else relBytes (addrOf t.1) t.2
+def staticBytes (r : Path) (t : Label × List RelroItem) : List UInt8 :=
+  if r ≠ .fresh ∧ t.1 = topologyLabel then topoReady r
+  else if r ≠ .fresh ∧ t.1 = poolLabel then poolSet else relBytes (addrOf t.1) t.2
 
-theorem staticBytes_init {r : Bool} {t : Label × List RelroItem}
-    (h : r = false ∨ (t.1 ≠ topologyLabel ∧ t.1 ≠ poolLabel)) : staticBytes r t = relBytes (addrOf t.1) t.2 := by
-  have h1 : ¬ (r = true ∧ t.1 = topologyLabel) := by
+theorem staticBytes_init {r : Path} {t : Label × List RelroItem}
+    (h : r = .fresh ∨ (t.1 ≠ topologyLabel ∧ t.1 ≠ poolLabel)) : staticBytes r t = relBytes (addrOf t.1) t.2 := by
+  have h1 : ¬ (r ≠ .fresh ∧ t.1 = topologyLabel) := by
     rintro ⟨e, e'⟩
     rcases h with h | h
-    · exact absurd (h.symm.trans e) Bool.false_ne_true
+    · exact e h
     · exact h.1 e'
-  have h2 : ¬ (r = true ∧ t.1 = poolLabel) := by
+  have h2 : ¬ (r ≠ .fresh ∧ t.1 = poolLabel) := by
     rintro ⟨e, e'⟩
     rcases h with h | h
-    · exact absurd (h.symm.trans e) Bool.false_ne_true
+    · exact e h
     · exact h.2 e'
   rw [staticBytes, ite_eq_right h1, ite_eq_right h2]
 
@@ -254,20 +274,21 @@ theorem dat_size_pool : ∀ i < 15, (dat i).1 = poolLabel → datSize i = 16 := 
 section
 variable [Kraken.Labels]
 
-theorem staticBytes_topo : staticBytes true (dat 1) = topoReady := ite_eq_left ⟨rfl, dat1_eq⟩
+theorem staticBytes_topo {r : Path} (hr : r ≠ .fresh) : staticBytes r (dat 1) = topoReady r :=
+  ite_eq_left ⟨hr, dat1_eq⟩
 
-theorem staticBytes_pool : staticBytes true (dat 5) = poolSet := by
-  have h1 : ¬ (true = true ∧ (dat 5).1 = topologyLabel) := fun h ↦
+theorem staticBytes_pool {r : Path} (hr : r ≠ .fresh) : staticBytes r (dat 5) = poolSet := by
+  have h1 : ¬ (r ≠ .fresh ∧ (dat 5).1 = topologyLabel) := fun h ↦
     pool_ne_topo ((congrArg Prod.fst dat5_eq).symm.trans h.2)
-  have h2 : true = true ∧ (dat 5).1 = poolLabel := ⟨rfl, congrArg Prod.fst dat5_eq⟩
+  have h2 : r ≠ .fresh ∧ (dat 5).1 = poolLabel := ⟨hr, congrArg Prod.fst dat5_eq⟩
   rw [staticBytes, ite_eq_right h1, ite_eq_left h2]
 
-theorem length_staticBytes {r : Bool} {i : Nat} (hi : i < 15) : (staticBytes r (dat i)).length = datSize i := by
+theorem length_staticBytes {r : Path} {i : Nat} (hi : i < 15) : (staticBytes r (dat i)).length = datSize i := by
   unfold staticBytes
   split
   · rename_i h
     rw [dat_size_topo i hi h.2]
-    decide +kernel
+    cases r <;> decide +kernel
   · split
     · rename_i h
       rw [dat_size_pool i hi h.2]
@@ -280,10 +301,10 @@ theorem length_staticBytes {r : Bool} {i : Nat} (hi : i < 15) : (staticBytes r (
 def gotBytes : List UInt8 := runtimeSyms.flatMap fun l ↦ wordBytes (Kraken.label! l).toUInt64
 
 /-- Static `i`'s region. -/
-def datSeg (r : Bool) (i : Nat) : Seg := (datAddr i, datSize i, staticBytes r (dat i))
+def datSeg (r : Path) (i : Nat) : Seg := (datAddr i, datSize i, staticBytes r (dat i))
 
 /-- `lowLay`'s regions. -/
-def lowSegs (r : Bool) : List Seg :=
+def lowSegs (r : Path) : List Seg :=
   [datSeg r 1, datSeg r 5, datSeg r 2, (0xA000, 104, gotBytes), datSeg r 0, datSeg r 4, datSeg r 6, datSeg r 7,
     datSeg r 8, datSeg r 10, datSeg r 11, datSeg r 12, datSeg r 13, datSeg r 14, datSeg r 3, datSeg r 9]
 
@@ -292,9 +313,9 @@ def relSegs : List Seg :=
   proverRelro.zipIdx.map fun x ↦ (relAddr x.2, (x.1.2.map RelroItem.size).sum, relBytes (addrOf x.1.1) x.1.2)
 
 /-- The memory's regions. -/
-def segs (r : Bool) : List Seg := lowSegs r ++ (roSegs ++ (relSegs ++ hiSegs r))
+def segs (r : Path) : List Seg := lowSegs r ++ (roSegs ++ (relSegs ++ hiSegs r))
 
-theorem segs_lay (r : Bool) : (segs r).map (fun s ↦ (s.1, s.2.1)) = lays := by
+theorem segs_lay (r : Path) : (segs r).map (fun s ↦ (s.1, s.2.1)) = lays := by
   rw [segs, lays, List.map_append, List.map_append, List.map_append, roSegs, relSegs, List.map_map, List.map_map]
   rfl
 
@@ -309,7 +330,7 @@ theorem length_gotBytes : gotBytes.length = 104 := by
       omega
   exact (key runtimeSyms).trans (by decide)
 
-theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
+theorem segs_len {r : Path} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
   intro s hs
   rcases List.mem_append.1 hs with hs | hs
   · simp only [lowSegs, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -326,7 +347,8 @@ theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
   · obtain ⟨x, -, rfl⟩ := List.mem_map.1 hs
     exact length_relBytes _ _
   · simp only [hiSegs, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact List.length_replicate
     · show outBytes.length = 32
       decide +kernel
@@ -336,24 +358,34 @@ theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
     · exact List.length_replicate
     · exact NativeRustc.length_wordBytes _
     · exact NativeRustc.length_wordBytes _
-    · show poolBlock.length = 640
+    · show (poolBlock r).length = 640
+      cases r <;> decide +kernel
+    · exact NativeRustc.length_wordBytes _
+    · show (workersBytes r).length = 48
+      cases r <;> decide +kernel
+    · exact NativeRustc.length_wordBytes _
+    · show threadBlock.length = 48
       decide +kernel
     · exact NativeRustc.length_wordBytes _
-    · show workersBytes.length = 24
-      decide +kernel
+    · exact List.length_replicate
     · show tlsBlock.length = 160
       decide +kernel
     · show tlsBlock.length = 160
+      decide +kernel
+    · exact List.length_replicate
+    · show workerTls.length = 160
+      decide +kernel
+    · show workerTls.length = 160
       decide +kernel
     · exact List.length_replicate
 
 /-! ## The memory -/
 
 /-- **The entry's memory**: the heap, then `segs r`'s regions. -/
-def mem (r : Bool) : DataMem := storeAll heap0 ((segs r).map segEnt)
+def mem (r : Path) : DataMem := storeAll heap0 ((segs r).map segEnt)
 
 /-- Every region holds its bytes. -/
-theorem hold {r : Bool} {s : Seg} (hs : s ∈ segs r) : HoldsAt (mem r) (BitVec.ofNat 64 s.1) s.2.2 := by
+theorem hold {r : Path} {s : Seg} (hs : s ∈ segs r) : HoldsAt (mem r) (BitVec.ofNat 64 s.1) s.2.2 := by
   have hlen : ∀ e ∈ (segs r).map segEnt, e.2.2.length = e.2.1 := fun e he ↦ by
     obtain ⟨s', hs', rfl⟩ := List.mem_map.1 he
     exact segs_len s' hs'
@@ -364,21 +396,21 @@ theorem hold {r : Bool} {s : Seg} (hs : s ∈ segs r) : HoldsAt (mem r) (BitVec.
     exact h
   exact holdsAt_storeAll _ heap0 hlen hlay (segEnt s) (List.mem_map_of_mem hs)
 
-theorem hold_low {r : Bool} {k : Nat} (s : Seg) (h : (lowSegs r)[k]? = some s) :
+theorem hold_low {r : Path} {k : Nat} (s : Seg) (h : (lowSegs r)[k]? = some s) :
     HoldsAt (mem r) (BitVec.ofNat 64 s.1) s.2.2 :=
   hold (List.mem_append_left _ (List.mem_of_getElem? h))
 
-theorem hold_hi {r : Bool} {k : Nat} (s : Seg) (h : (hiSegs r)[k]? = some s) :
+theorem hold_hi {r : Path} {k : Nat} (s : Seg) (h : (hiSegs r)[k]? = some s) :
     HoldsAt (mem r) (BitVec.ofNat 64 s.1) s.2.2 :=
   hold (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_of_getElem? h))))
 
-theorem hold_ro {r : Bool} {j : Nat} (hj : j < roSecs.length) :
+theorem hold_ro {r : Path} {j : Nat} (hj : j < roSecs.length) :
     HoldsAt (mem r) (BitVec.ofNat 64 (roAddr j)) roSecs[j].2 := by
   have h : ((roAddr j, roSecs[j].2.length, roSecs[j].2) : Seg) ∈ segs r :=
     List.mem_append_right _ (List.mem_append_left _ (List.mem_map.2 ⟨_, mem_zipIdx_getElem hj, rfl⟩))
   exact hold h
 
-theorem hold_rel {r : Bool} {j : Nat} (hj : j < proverRelro.length) :
+theorem hold_rel {r : Path} {j : Nat} (hj : j < proverRelro.length) :
     HoldsAt (mem r) (BitVec.ofNat 64 (relAddr j)) (relBytes (addrOf proverRelro[j].1) proverRelro[j].2) := by
   have h : ((relAddr j, (proverRelro[j].2.map RelroItem.size).sum,
       relBytes (addrOf proverRelro[j].1) proverRelro[j].2) : Seg) ∈ segs r :=
@@ -386,7 +418,7 @@ theorem hold_rel {r : Bool} {j : Nat} (hj : j < proverRelro.length) :
       (List.mem_append_left _ (List.mem_map.2 ⟨_, mem_zipIdx_getElem hj, rfl⟩)))
   exact hold h
 
-theorem hold_dat {r : Bool} {i : Nat} (hi : i < 15) :
+theorem hold_dat {r : Path} {i : Nat} (hi : i < 15) :
     HoldsAt (mem r) (BitVec.ofNat 64 (datAddr i)) (staticBytes r (dat i)) := by
   interval_cases i
   · exact hold_low (k := 4) (datSeg r 0) rfl
@@ -405,32 +437,46 @@ theorem hold_dat {r : Bool} {i : Nat} (hi : i < 15) :
   · exact hold_low (k := 12) (datSeg r 13) rfl
   · exact hold_low (k := 13) (datSeg r 14) rfl
 
-theorem hold_got {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0xA000) gotBytes :=
+theorem hold_got {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0xA000) gotBytes :=
   hold_low (k := 3) (0xA000, 104, gotBytes) rfl
-theorem hold_tls {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x2200000) (List.replicate 144 0) :=
+theorem hold_tls {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x2200000) (List.replicate 144 0) :=
   hold_hi (k := 0) (0x2200000, 144, List.replicate 144 0) rfl
-theorem hold_out {r : Bool} : HoldsAt (mem r) outJ outBytes := hold_hi (k := 1) (0x5000000, 32, outBytes) rfl
-theorem hold_inp {r : Bool} : HoldsAt (mem r) inpJ inBytes := hold_hi (k := 2) (0x5100000, 192, inBytes) rfl
-theorem hold_ins {r : Bool} : HoldsAt (mem r) insJ (List.replicate 96 0) :=
+theorem hold_out {r : Path} : HoldsAt (mem r) outJ outBytes := hold_hi (k := 1) (0x5000000, 32, outBytes) rfl
+theorem hold_inp {r : Path} : HoldsAt (mem r) inpJ inBytes := hold_hi (k := 2) (0x5100000, 192, inBytes) rfl
+theorem hold_ins {r : Path} : HoldsAt (mem r) insJ (List.replicate 96 0) :=
   hold_hi (k := 3) (0x5100100, 96, List.replicate 96 0) rfl
-theorem hold_buf {r : Bool} : HoldsAt (mem r) bufJ (List.replicate 8 0) :=
+theorem hold_buf {r : Path} : HoldsAt (mem r) bufJ (List.replicate 8 0) :=
   hold_hi (k := 4) (0x5200000, 8, List.replicate 8 0) rfl
-theorem hold_bump {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000000) (w (bump r)) :=
+theorem hold_bump {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000000) (w (bump r)) :=
   hold_hi (k := 5) (0x10000000, 8, w (bump r)) rfl
-theorem hold_poolHdr {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000078) (w 640) :=
+theorem hold_poolHdr {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000078) (w 640) :=
   hold_hi (k := 6) (0x10000078, 8, w 640) rfl
-theorem hold_pool {r : Bool} : HoldsAt (mem r) poolJ poolBlock := hold_hi (k := 7) (0x10000080, 640, poolBlock) rfl
-theorem hold_wpHdr {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000318) (w 24) :=
-  hold_hi (k := 8) (0x10000318, 8, w 24) rfl
-theorem hold_wp {r : Bool} : HoldsAt (mem r) wpJ workersBytes := hold_hi (k := 9) (0x10000320, 24, workersBytes) rfl
-theorem hold_tbNeg {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x2FFFFF60) tlsBlock :=
-  hold_hi (k := 10) (0x2FFFFF60, 160, tlsBlock) rfl
-theorem hold_tb {r : Bool} : HoldsAt (mem r) tb0 tlsBlock := hold_hi (k := 11) (0x30000000, 160, tlsBlock) rfl
-theorem hold_stk {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x40000000) (List.replicate 0x40000010 0) :=
-  hold_hi (k := 12) (0x40000000, 0x40000010, List.replicate 0x40000010 0) rfl
+theorem hold_pool {r : Path} : HoldsAt (mem r) poolJ (poolBlock r) :=
+  hold_hi (k := 7) (0x10000080, 640, poolBlock r) rfl
+theorem hold_wpHdr {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000318) (w (24 * workers r)) :=
+  hold_hi (k := 8) (0x10000318, 8, w (24 * workers r)) rfl
+theorem hold_wp {r : Path} : HoldsAt (mem r) wpJ (workersBytes r) :=
+  hold_hi (k := 9) (0x10000320, 48, workersBytes r) rfl
+theorem hold_thHdr {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000358) (w 48) :=
+  hold_hi (k := 10) (0x10000358, 8, w 48) rfl
+theorem hold_th {r : Path} : HoldsAt (mem r) thJ threadBlock := hold_hi (k := 11) (0x10000360, 48, threadBlock) rfl
+theorem hold_lnHdr {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x100003B8) (w 128) :=
+  hold_hi (k := 12) (0x100003B8, 8, w 128) rfl
+theorem hold_ln {r : Path} : HoldsAt (mem r) lnJ (List.replicate 128 0) :=
+  hold_hi (k := 13) (0x100003C0, 128, List.replicate 128 0) rfl
+theorem hold_tbNeg {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x2FFFFF60) tlsBlock :=
+  hold_hi (k := 14) (0x2FFFFF60, 160, tlsBlock) rfl
+theorem hold_tb {r : Path} : HoldsAt (mem r) tb0 tlsBlock := hold_hi (k := 15) (0x30000000, 160, tlsBlock) rfl
+theorem hold_stk1 {r : Path} : HoldsAt (mem r) stk1 (List.replicate 0xFFF60 0) :=
+  hold_hi (k := 16) (0x30100000, 0xFFF60, List.replicate 0xFFF60 0) rfl
+theorem hold_tb1Neg {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x301FFF60) workerTls :=
+  hold_hi (k := 17) (0x301FFF60, 160, workerTls) rfl
+theorem hold_tb1 {r : Path} : HoldsAt (mem r) tb1 workerTls := hold_hi (k := 18) (0x30200000, 160, workerTls) rfl
+theorem hold_stk {r : Path} : HoldsAt (mem r) (BitVec.ofNat 64 0x40000000) (List.replicate 0x40000010 0) :=
+  hold_hi (k := 19) (0x40000000, 0x40000010, List.replicate 0x40000010 0) rfl
 
 /-- The heap is mapped. -/
-theorem heap_mapped {r : Bool} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000) :
+theorem heap_mapped {r : Path} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000) :
     ((mem r).get? p).isSome := by
   refine isSome_storeAll _ _ ?_
   have h : (p - BitVec.ofNat 64 0x10000000).toNat < 0x10000000 :=
@@ -439,7 +485,7 @@ theorem heap_mapped {r : Bool} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2
   rfl
 
 /-- **The hole is unmapped**: every region ends by `2 ^ 62`. -/
-theorem holeUnmapped {r : Bool} : HoleUnmapped (mem r) := fun q hq ↦ by
+theorem holeUnmapped {r : Path} : HoleUnmapped (mem r) := fun q hq ↦ by
   have hq1 : 2 ^ 62 ≤ q.toNat := hq.1
   have hout : ∀ e ∈ (segs r).map segEnt, ∀ i < e.2.2.length, e.1 + BitVec.ofNat 64 i ≠ q := by
     intro e he i hi heq
@@ -466,13 +512,15 @@ theorem holeUnmapped {r : Bool} : HoleUnmapped (mem r) := fun q hq ↦ by
 
 /-- **The loaded binary's bytes** are in the memory: every read-only table's bytes at its label, aligned, and every
 relocated table's words. -/
-theorem imageData (P : LabelPlan) {r : Bool} {m : MachineData} (hm : m.dmem = mem r) : ImageData m := by
+theorem imageData (P : LabelPlan) {r : Path} {m : MachineData} (hm : m.dmem = mem r) : ImageData m := by
   unfold ImageData
   rw [hm]
   refine ⟨fun t ht ↦ ?_, fun t ht ↦ ?_⟩
   · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem (rodata_mem t ht)
     have hj' := roSecs_length
-    show HoldsAt (mem r) (addrOf roSecs[j].1) roSecs[j].2 ∧ (addrOf roSecs[j].1).toNat % tableAlign roSecs[j].1 = 0
+    -- `'hj`: the search for the bound would unify it with `hj'` and unfold the tables.
+    show HoldsAt (mem r) (addrOf (roSecs[j]'hj).1) (roSecs[j]'hj).2 ∧
+      (addrOf (roSecs[j]'hj).1).toNat % tableAlign (roSecs[j]'hj).1 = 0
     rw [P.ro j hj, toNat_lit (n := roAddr j) (by unfold roAddr; omega)]
     refine ⟨hold_ro hj, Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (tableAlign_dvd _) ⟨0x40000 + 0x100 * j, ?_⟩)⟩
     unfold roAddr
@@ -484,8 +532,8 @@ theorem imageData (P : LabelPlan) {r : Bool} {m : MachineData} (hm : m.dmem = me
     exact h
 
 /-- A static that no path changes is as the image holds it; on the fresh path every static is. -/
-theorem fresh_of (P : LabelPlan) {r : Bool} {l : Label}
-    (hr : r = false ∨ (l ≠ topologyLabel ∧ l ≠ poolLabel)) : ProverAsm.Statement.X64.Fresh (mem r) l := by
+theorem fresh_of (P : LabelPlan) {r : Path} {l : Label}
+    (hr : r = .fresh ∨ (l ≠ topologyLabel ∧ l ≠ poolLabel)) : ProverAsm.Statement.X64.Fresh (mem r) l := by
   intro t ht hl
   subst hl
   obtain ⟨i, hi, rfl⟩ := mem_dat ht
@@ -494,27 +542,28 @@ theorem fresh_of (P : LabelPlan) {r : Bool} {l : Label}
   exact relroAt_of_holds h
 
 /-- A static of one run of bytes that no path changes holds them. -/
-theorem hold_static (P : LabelPlan) {r : Bool} {i : Nat} {l : Label} {bs : List UInt8} (hi : i < 15)
-    (he : dat i = (l, [.bytes bs])) (hr : r = false ∨ (l ≠ topologyLabel ∧ l ≠ poolLabel)) :
+theorem hold_static (P : LabelPlan) {r : Path} {i : Nat} {l : Label} {bs : List UInt8} (hi : i < 15)
+    (he : dat i = (l, [.bytes bs])) (hr : r = .fresh ∨ (l ≠ topologyLabel ∧ l ≠ poolLabel)) :
     HoldsAt (mem r) (addrOf l) bs := by
   have h := hold_dat (r := r) hi
   rw [← P.dat i hi, he, staticBytes_init (t := (l, [.bytes bs])) hr] at h
   simp only [relBytes, List.flatMap_cons, List.flatMap_nil, itemBytes, List.append_nil] at h
   exact h
 
-/-- `TOPOLOGY` and `POOL` on the ready path. -/
-theorem hold_topoR (P : LabelPlan) : HoldsAt (mem true) (addrOf topologyLabel) topoReady := by
-  have h := hold_dat (r := true) (i := 1) (by decide)
-  rw [← P.dat 1 (by decide), staticBytes_topo, dat1_eq] at h
+/-- `TOPOLOGY` and `POOL` on the ready paths. -/
+theorem hold_topoR (P : LabelPlan) {r : Path} (hr : r ≠ .fresh) :
+    HoldsAt (mem r) (addrOf topologyLabel) (topoReady r) := by
+  have h := hold_dat (r := r) (i := 1) (by decide)
+  rw [← P.dat 1 (by decide), staticBytes_topo hr, dat1_eq] at h
   exact h
 
-theorem hold_poolR (P : LabelPlan) : HoldsAt (mem true) (addrOf poolLabel) poolSet := by
-  have h := hold_dat (r := true) (i := 5) (by decide)
-  rw [← P.dat 5 (by decide), staticBytes_pool, dat5_eq] at h
+theorem hold_poolR (P : LabelPlan) {r : Path} (hr : r ≠ .fresh) : HoldsAt (mem r) (addrOf poolLabel) poolSet := by
+  have h := hold_dat (r := r) (i := 5) (by decide)
+  rw [← P.dat 5 (by decide), staticBytes_pool hr, dat5_eq] at h
   exact h
 
 /-- Each runtime function's GOT slot holds its address. -/
-theorem got_word (P : LabelPlan) {r : Bool} {l : Label} (hl : l ∈ runtimeSyms) :
+theorem got_word (P : LabelPlan) {r : Path} {l : Label} (hl : l ∈ runtimeSyms) :
     ProverAsm.Runtime.WordAt (mem r) (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := by
   have h := holdsAt_flatMap8 (f := fun l ↦ wordBytes (Kraken.label! l).toUInt64)
     (fun _ ↦ NativeRustc.length_wordBytes _) runtimeSyms _ (hold_got (r := r)) l hl

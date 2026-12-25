@@ -40,21 +40,21 @@ theorem relroNear_j (P : LabelPlan)
 
 theorem tlsOffStatics_j (P : LabelPlan) : TlsOffStatics := by
   intro l hl r hr
-  obtain ⟨⟨t1, -⟩, -⟩ := tls_reg P (r := false) (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
+  obtain ⟨⟨t1, -⟩, -⟩ := tls_reg P (r := .fresh) (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
     (List.mem_map_of_mem (f := addrOf) hl))
-  obtain ⟨⟨-, d2⟩, -⟩ := dat_reg P (r := false) hr
+  obtain ⟨⟨-, d2⟩, -⟩ := dat_reg P (r := .fresh) hr
   unfold Apart
   dsimp only at t1
   omega
 
-theorem tlsWord_j (P : LabelPlan) {r : Bool} : WordAt (mem r) (addrOf inTaskTlsld + 8#64) 8 0 := by
+theorem tlsWord_j (P : LabelPlan) {r : Path} : WordAt (mem r) (addrOf inTaskTlsld + 8#64) 8 0 := by
   have e : addrOf inTaskTlsld = BitVec.ofNat 64 0x2200000 := P.tls 0 (by decide)
   rw [e]
   exact ⟨mapped_at hold_tls 8 8 (by rw [List.length_replicate]; decide),
     (wordOf_at hold_tls 8 8 (by rw [List.length_replicate]; decide)).trans (by decide +kernel)⟩
 
 /-- **`EntryRoOpen` at the joint witness**, its relative words' targets below `2^31`. -/
-theorem entryRoOpen_j (P : LabelPlan) {r : Bool}
+theorem entryRoOpen_j (P : LabelPlan) {r : Path}
     (h : ∀ t ∈ proverRelro, ∀ l, RelroItem.rel32 l ∈ t.2 → (addrOf l).toNat < 2 ^ 31) :
     EntryRoOpen (mem r) :=
   ⟨relroNear_j P h, tlsWord_j P, tlsOffStatics_j P⟩
