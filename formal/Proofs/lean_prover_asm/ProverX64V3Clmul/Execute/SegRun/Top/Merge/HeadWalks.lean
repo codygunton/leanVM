@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
@@ -85,8 +86,8 @@ theorem wHead_covA :
 /-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call, of a stop entry
 (`raw_vec::handle_error`). -/
 theorem wStop4967_ok : ∃ lf l i, run code jumpTargets [] 4967 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `wAllocA`'s leaf at `4967`: RSP `R`. -/
 theorem wAllocA_rsp0 : wAllocA.S0.reg .rsp = some (.ptr 0 8) := by
@@ -233,8 +234,8 @@ theorem wSteps_store :
 /-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, of a stop
 entry. -/
 theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `wAllocB`'s leaf at `5086`: RSP `R`. -/
 theorem wAllocB_rsp0 : wAllocB.S0.reg .rsp = some (.ptr 0 8) := by
@@ -360,17 +361,50 @@ theorem wCmp_cov :
     (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cFailB) = true := by
   decide +kernel
 
-/-- **`wBcmp`'s edges.** -/
+/-- `wCmp`'s dirty ranges lie in `cBcmp`'s, past the call. -/
+theorem wCmp_covB :
+    (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cBcmp) = true := by
+  decide +kernel
+
+/-- **`wBcmp`'s edges**: the seeds stage's window (`cSeeds0`) is not theirs, but `cSeedsIn`'s. -/
 theorem wBcmp_edges :
     edgeOk2 [] cBcmp cFailB 14 wBcmp.S0 Serial.writable = true ∧
-    edgeOk2 [(46, .load 13 376 8)] cBcmp cSeeds0 14 wBcmp.S1 Serial.writable = true ∧
-    callOk2 [(46, .load 13 376 8)] [] [] cBcmp cSeeds0 14 wBcmp.S2 Serial.writable [] [] = true := by
+    edgeOk2 [] cBcmp cSeedsIn 14 wBcmp.S1 Serial.writable = true ∧
+    callOk2 [] [] [] cBcmp cSeedsIn 14 wBcmp.S2 Serial.writable [] [] = true := by
+  decide +kernel
+
+/-- What `wCmp`'s leaves write: the return address's slot (`0`), the frame's words `684` (four
+bytes, region `0`'s `692`) and `944` (region `0`'s `952`). -/
+def limC : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 692, 696), (0, 952, 960)]
+
+/-- **`wCmp`'s leaves write only `limC`.** -/
+theorem wCmp_within : writesWithin wCmp.S0 limC = true ∧ writesWithin wCmp.S1 limC = true ∧
+    writesWithin wCmp.S2 limC = true ∧ writesWithin wCmp.S3 limC = true := by
+  decide +kernel
+
+/-- **`wCmp`'s call of `bcmp`**: RSP `R - 8`, RDI `B` (ghost `73`), RSI `A` (the frame's word
+`128`), RDX `8 len` (`len` ghost `52`). -/
+theorem wCmp_callRegs :
+    wCmp.S3.reg .rsp = some (.ptr 0 0) ∧ wCmp.S3.reg .rdi = some (.var 73) ∧
+      wCmp.S3.reg .rsi = some (.load 0 136 8) ∧
+      wCmp.S3.reg .rdx = some (.bin .mul .W64 (.var 52) (.lit 8)) := by
+  decide +kernel
+
+/-- **`wBcmp`'s leaves at `4332` and `2462` write nothing; its call leaf only the return
+address's slot.** -/
+theorem wBcmp_within : writesWithin wBcmp.S0 [] = true ∧ writesWithin wBcmp.S1 [] = true ∧
+    writesWithin wBcmp.S2 [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- **`wBcmp`'s call of `free`**: RSP `R - 8`, RDI `B` (ghost `73`). -/
+theorem wBcmp_callRegs :
+    wBcmp.S2.reg .rsp = some (.ptr 0 0) ∧ wBcmp.S2.reg .rdi = some (.var 73) := by
   decide +kernel
 
 /-- `wBcmp`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wBcmp_cov :
     (cBcmp.dirty ++ Serial.writable).all (covered [] [] cBcmp cFailB) = true ∧
-    (cBcmp.dirty ++ Serial.writable).all (covered [(46, .load 13 376 8)] [] cBcmp cSeeds0) = true := by
+    (cBcmp.dirty ++ Serial.writable).all (covered [] [] cBcmp cSeedsIn) = true := by
   decide +kernel
 
 /-- **`wSteps`'s leaves at `cCmp` and at the call copy output `j`'s `next_free`** (its word `280`,

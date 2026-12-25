@@ -163,23 +163,32 @@ theorem ne_of_apart {a b : BitVec 64} {n m i j : Nat} (h : Apart a n b m) (ha : 
     (hb : NoWrap b m) (hi : i < n) (hj : j < m) : a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j :=
   fun he ↦ Apart.not_inRange h ha hb hi (by rw [he]; exact inRange_of_lt _ hj)
 
+/-- **A word of a stream's 40 bytes** keeps while they do. -/
+theorem wordAt_keep40 {d d' : DataMem} {a : BitVec 64}
+    (hs : ∀ i < 40, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) {o v : Nat}
+    (ho : o + 8 ≤ 40) (hw : WordAt d (a + BitVec.ofNat 64 o) 8 v) :
+    WordAt d' (a + BitVec.ofNat 64 o) 8 v :=
+  wordAt_of_same hw fun i hi ↦ by rw [addr_add]; exact hs _ (by omega)
+
 /-- **A stream's 40 bytes keep it.** -/
 theorem StreamAt.keep {d d' : DataMem} {a : BitVec 64} {e : BitVec 64 × Nat}
     {s : ProverAsm.Model.Execute.Stream} (h : StreamAt d a e s)
     (hs : ∀ i < 40, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    StreamAt d' a e s := by
-  have w : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 40 → WordAt d (a + BitVec.ofNat 64 o) 8 v →
-      WordAt d' (a + BitVec.ofNat 64 o) 8 v := fun o _ ho hw ↦
-    wordAt_of_same hw fun i hi ↦ by rw [addr_add]; exact hs _ (by omega)
-  exact ⟨w 16 (by decide) h.entries, w 24 (by decide) h.len, h.present, h.size,
-    w 32 (by decide) h.next⟩
+    StreamAt d' a e s :=
+  ⟨wordAt_keep40 hs (o := 16) (by decide) h.entries, wordAt_keep40 hs (o := 24) (by decide) h.len,
+    h.present, h.size, wordAt_keep40 hs (o := 32) (by decide) h.next⟩
 
 /-- **The copy's first `m` streams keep** while their bytes do. -/
 theorem Copied.keep {T : Type} {c : Call T} {d d' : DataMem} {b : BitVec 64} {cc m : Nat}
     (h : Copied c d b cc m)
     (hs : ∀ i < 40 * m, d'.get? (b + BitVec.ofNat 64 i) = d.get? (b + BitVec.ofNat 64 i)) :
     Copied c d' b cc m := fun i hi hsz ↦
-  StreamAt.keep (h i hi hsz) fun j hj ↦ by rw [addr_add, hs _ (by omega), ← addr_add]
+  have hb : ∀ j < 40, d'.get? (b + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) =
+      d.get? (b + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) := fun j hj ↦ by
+    rw [addr_add, hs _ (by omega), ← addr_add]
+  ⟨StreamAt.keep (h i hi hsz).1 hb, fun o ho v hv ↦ wordAt_keep40 hb
+    (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ho; omega)
+    ((h i hi hsz).2 o ho v hv)⟩
 
 /-! ## The windows are fresh -/
 
@@ -404,17 +413,20 @@ section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
 
 /-- **Stream `i`'s copy**: what the copy's leaf wrote at the window of region 17, stream `i` with
-`next` the cursor. -/
+`next` the cursor, its name's words as at the entry (`Copied`'s stream `i`). -/
 theorem copy_stream (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {F : Nat → Cell} {d : MachineData} (hmid : Mid c cc σ' bl xb F d)
     (hhi : cc < c.hi) {g : Nat → BitVec 64} (hw : CopyWin c g) {i : Nat} (hi : i < c.ns)
     (h131 : (g 131).toNat = i) (hfil : Filled c d.dmem (g 41) (c.ka cc) c.nn) {st' : MachineState}
     {S : SState} (hm : Match (copyS.envAt k g d) S st'.data)
-    (hwr : (∀ o ∈ [16, 24], ∀ j < 8, findWrite 17 (o + j) S.mem = some (.load 16 o 8, j)) ∧
+    (hwr : (∀ o ∈ [0, 8, 16, 24], ∀ j < 8, findWrite 17 (o + j) S.mem = some (.load 16 o 8, j)) ∧
       ∀ j < 8, findWrite 17 (32 + j) S.mem = some (.load 18 0 8, j)) :
     ∀ hs : i < c.s.2.1.streams.size,
       StreamAt st'.data.dmem (g 121 + BitVec.ofNat 64 (40 * i)) (c.es i)
-        { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat } := by
+        { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat } ∧
+      ∀ o ∈ [0, 8], ∀ v : Nat,
+        WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v →
+        WordAt st'.data.dmem (g 121 + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v := by
   intro hs
   set E := copyS.envAt k g d with hE
   obtain ⟨hst, -⟩ := he.stream i hs
@@ -432,8 +444,8 @@ theorem copy_stream (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List
     refine load_of b16 ?_
     rw [addr_add] at hv ⊢
     exact hmid.word he hhi Call.hs_mem (by simp only; omega) hv
-  have wr : ∀ o ∈ [16, 24], ∀ {v : Nat}, WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) +
-      BitVec.ofNat 64 o) 8 v →
+  have wr : ∀ o ∈ [0, 8, 16, 24], ∀ {v : Nat},
+      WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v →
       WordAt st'.data.dmem (g 121 + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v :=
     fun o ho v hv ↦ by
       have h := word_of_write hm r17 (o := o) (by simp at ho; omega) (hwr.1 o ho)
@@ -449,7 +461,10 @@ theorem copy_stream (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List
         exact hfil i (Nat.lt_of_lt_of_le hi (ns_le_nn c))
       rw [load_of b18 hf, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rwa [show (Sym.load 18 0 8).eval E = E.load 18 0 8 from rfl, hl] at h
-  exact ⟨wr 16 (by simp) hst.entries, wr 24 (by simp) hst.len, hst.present, hst.size, hnext⟩
+  refine ⟨⟨wr 16 (by simp) hst.entries, wr 24 (by simp) hst.len, hst.present, hst.size, hnext⟩,
+    fun o ho v hv ↦ wr o ?_ hv⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+  omega
 
 end
 
@@ -486,7 +501,7 @@ theorem copyS_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {
   -- a leaf: its memory, its facts
   have leaf : ∀ {S : SState} {st' : MachineState} {σ : List (Nat × Sym)} {B : Cut2},
       Match E S st'.data → edgeOk2 σ copyS B 16 S (limW 40) = true →
-      (∀ o ∈ [16, 24], ∀ j < 8, findWrite 17 (o + j) S.mem = some (.load 16 o 8, j)) →
+      (∀ o ∈ [0, 8, 16, 24], ∀ j < 8, findWrite 17 (o + j) S.mem = some (.load 16 o 8, j)) →
       (∀ j < 8, findWrite 17 (32 + j) S.mem = some (.load 18 0 8, j)) →
       Mid c cc σ' bl ((g 121, 40 * c.ns) :: sb ++ cb) (c.x0 cc).1.1.cells st'.data ∧
       (∀ q ∈ sb ++ cb, ∀ j < q.2, st'.data.dmem.get? (q.1 + BitVec.ofNat 64 j) =
@@ -513,10 +528,16 @@ theorem copyS_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {
       exact Fr.heapish_not_clean (w3 t ht) (he.read_clean Call.group_mem) hj he'.symm
     · intro j hj hsz
       rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
-      · refine StreamAt.keep (hcop j hj hsz) fun t ht ↦ off ?_ fun t' ht' ↦ ?_
-        · rw [addr_add]; exact hmid.blk_off he hq1 (by simp only; omega)
-        · simp only [addr_add]
-          exact blk_ne hnw1 (by omega) (by omega) (by omega)
+      · have hb : ∀ t < 40, st'.data.dmem.get? (g 121 + BitVec.ofNat 64 (40 * j) +
+            BitVec.ofNat 64 t) = st.data.dmem.get? (g 121 + BitVec.ofNat 64 (40 * j) +
+              BitVec.ofNat 64 t) := fun t ht ↦ by
+          refine off ?_ fun t' ht' ↦ ?_
+          · rw [addr_add]; exact hmid.blk_off he hq1 (by simp only; omega)
+          · simp only [addr_add]
+            exact blk_ne hnw1 (by omega) (by omega) (by omega)
+        exact ⟨StreamAt.keep (hcop j hj hsz).1 hb, fun o ho v hv ↦ wordAt_keep40 hb
+          (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ho; omega)
+          ((hcop j hj hsz).2 o ho v hv)⟩
       · exact copy_stream he hmid hhi hw hi rfl hfil hm ⟨w1, w2⟩ hsz
   have h26 : ∀ σ : List (Nat × Sym), KeepsG σ = true → gOf σ E 26 = g 26 := fun σ h ↦
     gOf_keep h E 26 (by decide)

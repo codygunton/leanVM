@@ -66,32 +66,30 @@ theorem FixOuts.of_agree {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 6
 open ProverAsm.Runtime (FixupsLayout FixupsInv FinishFixupsEnvAt JTEntryAt fixupsJT addrOf)
 
 /-- **The fixups' invariant at the dispatch**: from the outputs at the cut (`FixOuts`), the
-environment's chain in place, the jump table in place, and the chain's words and the table not the
-last address and holding no count. -/
+environment's chain in place, the jump table in place, not wrapping around and holding no count, and the
+chain's words not the last address and holding no count. -/
 theorem fixupsInv_of [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout}
     {d : DataMem} (h : FixOuts fx F.base F.L F.segBytes d) (henv : FinishFixupsEnvAt F d)
     (hjt : ∀ i < 6, JTEntryAt d i)
-    (hw : ∀ p, ((∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
-      a = F.v + 16#64) ∧ InRange a 8 p) ∨ InRange (addrOf fixupsJT) 24 p) →
-      p.toNat + 1 < 2 ^ 64 ∧ ∀ k < F.L, ¬ segReg fx k p) :
+    (hjn : NoWrap (addrOf fixupsJT) 24)
+    (hjs : ∀ p, InRange (addrOf fixupsJT) 24 p → ∀ k < F.L, ¬ segReg fx k p)
+    (hw : ∀ p, (∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
+      a = F.v + 16#64) ∧ InRange a 8 p) → p.toNat + 1 < 2 ^ 64 ∧ ∀ k < F.L, ¬ segReg fx k p) :
     FixupsInv fx F d := by
-  refine ⟨henv, fun k hk ↦ ?_, h.mapped, fun p hp k hk ↦ ?_, h.outs, h.outLow, hjt, fun p hp ↦ ?_⟩
-  · obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk
-    exact ⟨s, fp, ctrl, t, cp, nch, addr, hs, fun p hp ↦ .inr (.inr (.inl (hr p hp)))⟩
+  refine ⟨henv, h.segs, h.mapped, fun p hp k hk ↦ ?_, h.outs, h.outLow, hjt, hjn, fun p hp ↦ ?_⟩
   · rcases hp with hp | hp | hp | hp
-    · exact (hw p (.inl hp)).2 k hk
+    · exact (hw p hp).2 k hk
     · exact h.apart p (.inr hp) k hk
     · exact h.apart p (.inl hp) k hk
-    · exact (hw p (.inr hp)).2 k hk
-  · rcases hp with (hp | hp | hp | hp) | hp
-    · exact (hw p (.inl hp)).1
+    · exact hjs p hp k hk
+  · rcases hp with hp | hp | hp | hp
+    · exact (hw p hp).1
     · have he : p = F.base + (p - F.base) := by rw [BitVec.add_comm, BitVec.sub_add_cancel]
       have hp' : (p - F.base).toNat < 584 * F.L := hp
       have := h.outLow
       rw [he, BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
       omega
     · exact h.low p (.inl hp)
-    · exact (hw p (.inr hp)).1
     · exact h.low p (.inr hp)
 
 end

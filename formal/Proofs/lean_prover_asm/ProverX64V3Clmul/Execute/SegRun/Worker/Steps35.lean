@@ -126,7 +126,7 @@ theorem none_dec (he : c.Entry) {A B : Cut2} {j j' : Nat}
     (hok : edgeL [(165, noneTag)] A B 16 S [] = true) (hBrs : B.rs = segRs)
     (hal : B.aliases = segAl) (hbd : B.bounds = segBd) {cc : Nat} {cb : List Region}
     {r : Except ExecError (Bool × (WalkState T × SegOut))}
-    {y : WalkState T × SegOut} {eb : List Region} (hseg : InSeg c g cc cb (cellsOf r y) st.data)
+    {y : WalkState T × SegOut} {eb : List Region} (hseg : InSeg c g cc cb (cellsOf y) st.data)
     (hpost : PostG c g cb) (hgone : Gone c g cc r y eb)
     (hcb : cbOf c.nn (g 41) cb = cb) :
     At2 k c.m0 frameSize c.Out (heap c j') B (Pdec cbOf c)

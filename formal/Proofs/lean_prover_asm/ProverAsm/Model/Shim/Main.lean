@@ -226,7 +226,7 @@ theorem compiled_spec {x : Input} (hv : ValidInput x) {ops : List Op}
   have hmem : ∀ e ∈ hints', ∃ e' ∈ hs, e = (e'.1, e'.2.map RHint.ofExec) := fun e he ↦ by
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp (hp.mem_iff.mp he)
     exact ⟨e', he', rfl⟩
-  refine ⟨⟨fun op hop ↦ hfits op (by simpa using hop), ?_, ?_, ?_, ?_⟩, ⟨by simpa using hlen, ?_⟩⟩
+  refine ⟨⟨fun op hop ↦ hfits op (by simpa using hop), ?_, ?_, ?_, ?_, ?_⟩, ⟨by simpa using hlen, ?_⟩⟩
   · have h : (hs.map (·.1)).Nodup := hpw.imp fun h ↦ ne_of_lt h
     refine (hp.map (·.1)).nodup_iff.mpr ?_
     simpa [List.map_map, Function.comp_def] using h
@@ -238,6 +238,10 @@ theorem compiled_spec {x : Input} (hv : ValidInput x) {ops : List Op}
     obtain ⟨e', he', rfl⟩ := hmem e he
     obtain ⟨h', -, rfl⟩ := List.mem_map.mp hh
     exact RHint.isPrint_ofExec h'
+  · intro e he h hh
+    obtain ⟨e', he', rfl⟩ := hmem e he
+    obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hh
+    exact hintWF_ofExec ((hhint e' (List.mem_filter.mp (hperm.mem_iff.mp he')).1).2 h' hh')
   · have h1 := (hp.flatMap_right (·.2)).length_eq
     have h2 : ((hs.map fun e ↦ (e.1, e.2.map RHint.ofExec)).flatMap (·.2)).length =
         (hintList hs).length := by

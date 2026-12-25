@@ -173,10 +173,10 @@ structure Next [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVe
     ∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2
 
 /-- **At the error exit `e`** after `ExecError::new` or `{closure#20}`: the handler's end; the
-machine, the rows and `keccak_steps` stepped to some `s'`, `ks'`, the rows' tables in place; the
-error at `errOff e` (`ErrAt`) with the fault's tag `tag`, owning the new blocks `eb`, none of them
-the machine's, the rows', `keccak_steps`' or `TABLE`'s new ones; the registers the exit copies
-from (`ErrExitRegs`). -/
+machine, the rows and `keccak_steps` stepped to some `s'` with the entry's own ranges, `ks'`, the
+rows' tables in place; the error at `errOff e` (`ErrAt`) with the fault's tag `tag`, owning the new
+blocks `eb`, none of them the machine's, the rows', `keccak_steps`' or `TABLE`'s new ones; the
+registers the exit copies from (`ErrExitRegs`). -/
 structure ErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (tag e : Nat) (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' hk' ks' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n
@@ -186,7 +186,8 @@ structure ErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : Bit
     (∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2) ∧
     ErrAt m.dmem (c.R + BitVec.ofNat 64 (errOff e)) eb ∧
     WordAt m.dmem (c.R + BitVec.ofNat 64 (errOff e + 24)) 4 tag ∧
-    ∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ hk'.block lanesBytes ++ tableNew c.tb tb'
+    (∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ hk'.block lanesBytes ++ tableNew c.tb tb') ∧
+    s'.seg.own = c.s.seg.own
   regs : ErrExitRegs c e m
 
 /-- The handler's entry, `.LBB520_845`. -/

@@ -142,7 +142,7 @@ theorem popPre_of {m m1 : MachineData} (h : On c s L m) (hrsp : rspOf m1 = c.R -
   have hPF : Pop.popFrame = 296 := rfl
   obtain ⟨hi, hsti⟩ := Array.getElem?_eq_some_iff.mp hst
   obtain ⟨hblk, hcap, hnwB⟩ := H1.streamBlock hi
-  obtain ⟨hSA, hEn⟩ := H1.taken.2.1 sid hi
+  obtain ⟨hSA, hEn, -⟩ := H1.taken.2.1 sid hi
   rw [hsti] at hSA hEn
   obtain ⟨hj, hej⟩ := Array.getElem?_eq_some_iff.mp he
   have hV := c.K.entries_vec _ _ _ _ hEn hes st.next hj
@@ -277,7 +277,7 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
   -- The stream, its block, its cursor; the entry.
   obtain ⟨hi, hsti⟩ := Array.getElem?_eq_some_iff.mp hst
   obtain ⟨hblk, hcap, hnwB⟩ := H1.streamBlock hi
-  obtain ⟨hSA, hEn⟩ := H1.taken.2.1 sid hi
+  obtain ⟨hSA, hEn, -⟩ := H1.taken.2.1 sid hi
   rw [hsti] at hSA hEn
   obtain ⟨hj, hej⟩ := Array.getElem?_eq_some_iff.mp he
   have hV := c.K.entries_vec _ _ _ _ hEn hes st.next hj

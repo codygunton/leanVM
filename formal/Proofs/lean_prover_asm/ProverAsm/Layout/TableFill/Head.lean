@@ -256,14 +256,14 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     (hlt : w0 < c.T) : HeadInv K (kctx O c w0) σc c.sc.lines d := by
   have hpr := ready_head he hd
   have hst : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
-  have harr : ∀ q, InRange c.wp (workerBytes * c.T) q → d.dmem.get? q = c.m0.dmem.get? q :=
-    fun q hq ↦ keep_dr he hd (.inl (.inr (.inl hq)))
+  have harr : 2 ≤ c.T → ∀ q, InRange c.wp (workerBytes * c.T) q → d.dmem.get? q = c.m0.dmem.get? q :=
+    fun hT q hq ↦ keep_dr he hd (.inl ⟨hT, .inr (.inl hq)⟩)
   -- the shared bytes: the dispatch's reads, `IN_TASK`, the lines
   have hsh : ∀ q, (kctx O c w0).X.Shared c.sc.lines d.dmem q →
       DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q ∨
         ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q := by
     rintro q ((⟨-, h⟩ | h | h) | (h | h | h) | h | h)
-    · exact .inl (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp h))
+    · exact .inl (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp h))
     · exact .inr (.inl h)
     · exact .inr (.inr h)
     · exact .inl (.inr (.inl h))
@@ -304,8 +304,8 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
         · exact .inr (.inr (.inr (.inr h)))
       exact (hdr hd').2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
     · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
-  · intro _
-    have := hpr.1.2.1
+  · intro hT
+    have := hpr.1.2.1 hT
     rw [htb] at this
     exact this
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩
@@ -321,7 +321,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     · exact hd.1 _ (line_facts he hi h).2.2.1
   · have hsc : InRegions (c.sc.regions c.T) q := ⟨_, line_mem hi, hq⟩
     rcases hf with ⟨-, h⟩ | h | h
-    · exact (hdr (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp h))).2.2.2.1 hsc
+    · exact (hdr (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp h))).2.2.2.1 hsc
     · exact (sc_off he hsc).2 (itR h)
     · rcases h with (h | h | h) | h | h
       · exact (hdr (.inr (.inl h))).2.2.2.1 hsc

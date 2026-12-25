@@ -157,6 +157,30 @@ theorem Sofar.ret_callStk (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : InRange
   rw [c.callStk_base]
   refine inRange_sub hp ?_ ?_ <;> rw [hsb, hR8] <;> omega
 
+/-- The exits' callee stack (`Ends.CS`, a frame at `R`) is the call's own stack. -/
+theorem Ctx.callStk_of_CS (c : Ctx) {p : BitVec 64} (hp : Ends.CS c.R (c.S + WalkMem.walkFrame) p) :
+    c.callStk p := by
+  have e : c.R - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) =
+      c.R - 8#64 - BitVec.ofNat 64 (c.S + WalkMem.walkFrame) := by
+    rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm 8]
+  unfold Ends.CS at hp
+  rw [e] at hp
+  exact hp
+
+/-- A callee's stack, RSP `R - 8` at its entry, is on the call's own stack. -/
+theorem Ctx.callStk_of_scratch (c : Ctx) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    {p : BitVec 64} (hp : scratch m (c.S + WalkMem.walkFrame) p) : c.callStk p := by
+  unfold scratch at hp
+  rw [hrsp] at hp
+  exact inRange_sub hp (Nat.le_refl _) (Nat.add_le_add_left (Nat.le_add_right _ _) _)
+
+/-- A callee's stack with its return address, at a call from the body, is the call's own stack. -/
+theorem Ctx.callStk_of_scratchRet (c : Ctx) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    {p : BitVec 64} (hp : scratchRet m (c.S + WalkMem.walkFrame) p) : c.callStk p := by
+  unfold scratchRet at hp
+  rw [hrsp] at hp
+  exact hp
+
 omit [Host] in
 /-- The call's stack, as numbers: from `r - (S + F)` (`F = 2448 + W`), `S + W + 8` bytes, below
 `2 ^ 64` (`M`) and ending at `r - 2440`, below any `q` at or above `r - 2440`. -/
@@ -289,7 +313,9 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
       pool := ?_
       rtPre := ?_
       fresh := fun x hx ↦ ?_
-      reads := fun q hq ↦ ?_ }
+      reads := fun q hq ↦ ?_
+      tabReads := fun q hq ↦ h.tabReads q ((c.E.reads_frame _ _ hR q).mp hq)
+      tabSrc := h.tabSrc }
   · -- memory outside the allowed bytes is the entry's
     refine (show d'.get? p = d.get? p from hf.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
     rcases h' with h' | h' | h' | h'
@@ -409,10 +435,8 @@ theorem Sofar.free_call (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (h : S
   rw [hrdi] at hpost hlive
   have F1 : Frame c.rt σ σ (InRange (c.R - 8#64) 8) (fun _ ↦ False) (c.virt d) st.data :=
     Frame.of_writes h.rtPre hk hsame fun p hp ↦ hsr p (hsc p hp)
-  have hS : ∀ p, scratch st.data (c.S + WalkMem.walkFrame) p → c.callStk p := fun p hp ↦ by
-    unfold scratch at hp
-    rw [hrsp] at hp
-    exact inRange_sub hp (Nat.le_refl _) (Nat.add_le_add_left (Nat.le_add_right _ _) _)
+  have hS : ∀ p, scratch st.data (c.S + WalkMem.walkFrame) p → c.callStk p :=
+    fun _ hp ↦ c.callStk_of_scratch hrsp hp
   have F : Frame c.rt σ σ' c.callStk (InRange b.1 b.2) (c.virt d) (c.virt st'.data.dmem) :=
     ((F1.trans (Frame.of_post hpost)).mono (fun p hp ↦ hp.elim (h.ret_callStk ·) (hS p))
       fun p hp ↦ hp.resolve_left id).congr rfl

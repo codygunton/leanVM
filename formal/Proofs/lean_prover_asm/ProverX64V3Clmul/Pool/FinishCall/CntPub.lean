@@ -41,12 +41,12 @@ theorem cnt_pub {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtime
     exact renv_word (by rw [hd]; exact hnW)
   refine Eventually.bind (pub_lock hp cntLock hy hpp hT2 hn hpc hrsp hdf hd hnS)
     fun st2 ⟨hpc2, hl⟩ ↦ ?_
-  obtain ⟨-, hc⟩ := wctx_of (Sw := Sw) cntLock.lo_lt hy hpp hl
+  obtain ⟨-, hc⟩ := wctx_of (Sw := Sw) cntLock.lo_lt hy hpp hT2 hl
   have hpm : Mapped st2.data.dmem p poolBytes ∧ NoWrap p poolBytes :=
     ⟨fun i hi ↦ hl.kept _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
   refine Eventually.bind (wake0 hp cntWake hT2 hpc2 hl hc hpm) fun st3 h3 ↦ ?_
   refine Eventually.bind (wake_loop hp cntWake hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-  exact pub_call hp cntWake cntDrain rfl cntLock.lo_lt hy hpp hl h4
+  exact pub_call hp cntWake cntDrain rfl cntLock.lo_lt hy hpp hT2 hl h4
 
 end
 

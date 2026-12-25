@@ -328,7 +328,7 @@ def PPd (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc 
     (g 222).toNat = (kindOf t).nCommittedColumns
 
 /-- **`padding`'s call** (back at 2076): the row's `Vec` at `320(%rsp)`, its block handed out. -/
-theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sp : Nat}
+theorem pad4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sp : Nat}
     (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -505,7 +505,8 @@ theorem pad4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     exact (fixed_frag h hS8 (slot (by decide) _ hq)).not_src (fun _ h => absurd h List.not_mem_nil) hs
 
 /-- **From after `n_committed_columns`** (`cN t`): `padding`, to `cPd t`. -/
-theorem cN_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cN_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sp : Nat} (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     (hwk : leavesOk (run code jt cuts4 (cN t).i (cN t).S) (leafS4Ok t (cN t)) = true)
@@ -540,7 +541,7 @@ abbrev PFl (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (
 
 /-- **The padding row's `free`** (`free(row.ptr)` at 2124, back at 2125): the runtime takes it back
 (`RunOk.free`), the other blocks stay live. -/
-theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sf : Nat}
+theorem freeRow [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sf : Nat}
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -653,7 +654,8 @@ theorem freeRow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **From after `fill`** (`cFl t`): the padding row freed (`cRf t`), or the free skipped: the next table's head or
 `c5`. -/
-theorem cFl_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cFl_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sf : Nat} (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     (hwk : leavesOk (run code jt cuts4 (cFl t).i (cFl t).S) (leafS4Ok t (cFl t)) = true)

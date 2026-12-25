@@ -216,8 +216,7 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
         rcases List.mem_cons.mp hq with rfl | hq
         · exact List.mem_cons_self
         · exact List.mem_cons_of_mem _ ((s.hm.blocks_perm x).mem_iff.mpr (List.mem_append_left _ hq)))))
-      (fun p hfoot hnp hn7 ↦ hs p fun hw ↦ ?_) (fun kk hkk ↦ ?_) (fun kk hkk ↦ ?_) (fun kk hkk ↦ ?_)
-      hcntW
+      (fun p hfoot hnp hn7 ↦ hs p fun hw ↦ ?_) (fun kk hkk ↦ ?_) (fun kk hkk ↦ ?_) hcntW
     · rcases cls p hw with ⟨hf, -⟩ | h7 | hc
       · rcases hfoot with ⟨q, hq, hpq⟩ | ⟨hm0, hpc⟩
         · rcases List.mem_cons.mp hq with rfl | hqb
@@ -241,9 +240,6 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
             (cells_apart (pages_disjoint hD) hkk hpg hka) hp hc
     · have hka : kk ≠ a := Nat.ne_of_gt (Nat.lt_of_lt_of_le hpg hkk)
       simp only [hka, ↓reduceIte]; exact H.mem.fresh kk hkk
-    · by_cases hka : kk = a
-      · subst hka; simp at hkk
-      · simp only [hka, ↓reduceIte] at hkk; exact H.mem.linkedLt kk hkk
   -- The loop at the new `Mem`, a step to it, the locals kept.
   have hblk : s.hm.blocks (readMid x a) = s.hm.blocks x := by rw [readMid_of_lt h.used]; rfl
   have hrsp' : rspOf m' = c.R := by

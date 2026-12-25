@@ -13,6 +13,7 @@ writes zero slots in a window of the new block keeps `ZI`.
 
 namespace ProverX64V3Clmul.Hints.Insert
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -281,7 +282,7 @@ theorem zi_fresh {B : Cut2} {g' : Nat → BitVec 64} {d' : MachineData} {j w : N
 /-- **From `28`, after `malloc`**: a stop (no block), the unrolled loop, or the remainder loop. -/
 theorem edgeM (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) mC (PM rt S σ hc t m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) l13C (P13 rt S σ hc t m0) g' st') ∨
       ∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) l14C (P14 rt S σ hc t m0) g' st') st := by
   obtain ⟨h21, h58, hdf, hz⟩ := hA.p
@@ -302,7 +303,8 @@ theorem edgeM (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     exact zi_step hA z0 rfl hnone hm hw (by decide) (by decide) hz0 (Nat.le_refl _)
       (fun h ↦ absurd h (Nat.lt_irrefl 0)) rfl e21 e29
   refine At2.walk hp hA wM ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm wM_S0_rsp (by simp) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm wM_S0_rsp s177
+        (L := allocFailureEntries) (by simp [allocFailureEntries]) hpc).mono fun _ h ↦ .inl h,
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have h29 : g 29 ≠ 0 := by
@@ -588,7 +590,7 @@ theorem edge14 (hp : Placed code k) {R : MachineState → Prop} {g : Nat → Bit
     exact (hcal h1' st' hm hpc).mono fun _ h ↦ .inr h
 
 /-- **The zeroing**: from `28`, a stop or `calloc`'s call after the last slot (`hcal`). -/
-theorem zero_run (hp : Placed code k) {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+theorem zero_run (hp : Placed code k) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (hcal : ∀ g st0, At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) l14C (P14 rt S σ hc t m0) g st0 →
       (g 40).toNat = 1 → ∀ st', Match (l14C.envAt k g st0.data) w14.S1 st'.data →
       Stop.Ok (l14C.envAt k g st0.data) k st' (.call "calloc" 78) → Eventually (step1 Host.exe) R st')

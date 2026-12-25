@@ -10,8 +10,8 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.MemSpread
 each call (`SCtx`, its precondition `SCtx.Pre`) the run's pieces: the entry to the pop (`Entry`),
 the head to the pop (`TopStep`), the pop (`Pop`), the stores (`StoreOk`, `StoreErr`), the free
 (`Free`) and the end of an empty stack (`Done`), each reaching the contract's end (`Post`) or a
-stop. The loop is `top_loop` on the model's loop without a bound (`spread_spreadsTo`, every linked
-cell below `used`).
+stop. The loop is `top_loop` on the model's loop without a bound (`spread_spreadsTo`, every link to
+a cell below `used`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
@@ -69,7 +69,7 @@ theorem spread_of_pieces (hp : Placed code k) {rt : Runtime} {S : Nat}
   intro σ hm x tb v m hpre
   let c : SCtx := ⟨rt, S, σ, m, hm, x, tb, v⟩
   have P : Pieces c k := hpieces c rfl rfl hpre
-  have hs := spread_spreadsTo (x := x) hpre.1.held.full.linkedLt (u32Arg m .rdx) v
+  have hs := spread_spreadsTo (x := x) hpre.1.held.full.linksLt (u32Arg m .rdx) v
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
   rw [hp.label entry_at, entry_zero]
   have hstop : ∀ r st, AtStop st → Post c r st := fun _ _ h ↦ .inr h

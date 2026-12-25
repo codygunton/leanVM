@@ -161,7 +161,7 @@ theorem inv_push {t : GPow} (ht : t.Inv) (hn : t.strides.size < 2 ^ 24) :
     have := gpow_inj (by omega) (by omega) he.symm
     omega
   · refine ⟨by simp [withStride], by simp [withStride]; omega, fun j hj ↦ ?_, ht.first_size,
-      ht.first, ht.index_wf, ht.index, ht.coarse_wf, fun y k hk ↦ ?_⟩
+      ht.first, ht.index_wf, ht.index, ht.index_tight, ht.coarse_wf, fun y k hk ↦ ?_, ht.coarse_tight⟩
     · simp only [withStride, Array.size_push] at hj
       simp only [withStride]
       rw [getElem!_eq_getD, Array.getElem?_push]
@@ -177,7 +177,10 @@ theorem inv_index {t : GPow} (ht : t.Inv) (hn : t.strides.size < 2 ^ 24) :
   obtain ⟨hp, hne, hnew, hw⟩ := inv_push ht hn
   obtain ⟨hwf, hmem⟩ := ht.coarse_wf.insert hne hnew (t.strides.size * stride)
   rw [pushStride_eq, hp]
-  refine { hw with coarse_wf := hwf, coarse := fun y k hk ↦ ?_ }
+  refine { hw with
+    coarse_wf := hwf
+    coarse := fun y k hk ↦ ?_
+    coarse_tight := ht.coarse_wf.insert_tight ht.coarse_tight _ _ }
   simp only [withStride, Array.size_push]
   rcases (hmem y k).mp hk with h | ⟨rfl, rfl⟩
   · obtain ⟨h1, h2⟩ := ht.coarse y k h

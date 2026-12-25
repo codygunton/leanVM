@@ -38,7 +38,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPre MleEvalParPost mleRegions mleValue)
 open ProverX64V3Clmul.KeccakGkr (Frame not_isNone_of_isSome toNat_add_of_lt)
-open ProverX64V3Clmul.Runtime (inRange_iff poolMem_congr)
+open ProverX64V3Clmul.Runtime (inRange_iff poolMem_congr_of)
 
 @[expose] public section
 
@@ -168,19 +168,20 @@ namespace DispParts
 variable {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs ts ro : List (BitVec 64 × Nat)} {m : MachineData}
 
-/-- **The pool at the dispatch** (`PoolPre`, `IN_TASK` at `sc.tbs 0 + @DTPOFF`), from `PoolReady`. -/
-theorem poolPre (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
+/-- **The pool at the dispatch** (`PoolPre`, `IN_TASK` at `sc.tbs 0 + @DTPOFF`), with two threads or more, from
+`PoolReady`. -/
+theorem poolPre (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (hT : 2 ≤ T) :
     PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ m.dmem :=
-  h.ready.1.2.1
+  h.ready.1.2.1 hT
 
 /-- **The dispatcher's worker**: `WORKER_ID` at `cell` holds some `w0 < T` (`PoolReady`), the `w0` of `mleDisp`
 (`dispAt`). -/
 theorem worker (h : DispParts rt S σ T pool wp cell sc rs ts ro m) : ∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T :=
   h.ready.1.2.2.1
 
-/-- The pool between two dispatches. -/
-theorem poolAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) : PoolAt pool wp T m.dmem :=
-  h.poolPre.pool
+/-- The pool between two dispatches, with two threads or more. -/
+theorem poolAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (hT : 2 ≤ T) : PoolAt pool wp T m.dmem :=
+  (h.poolPre hT).pool
 
 /-- A byte a dispatch reads is off the stack, none of the runtime's or a GOT slot's, and in no scratch, region
 of `rs` or table of `ts`. -/
@@ -340,9 +341,9 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
             itCell := fun hc ↦ h.reads_not_rs (.inr (.inr (.inr (.inl hc)))) h.itMem hitIn,
             itOwn := (hItR it hitIn).1, itGot := (hItR it hitIn).2 }
   case pool =>
-    intro _
+    intro hT
     rw [hX]
-    exact h.poolPre
+    exact h.poolPre hT
   case own =>
     intro q hq
     unfold Disp.Shared Disp.W PubBytes at hq
@@ -363,14 +364,15 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     intro q hq
     unfold Disp.Shared Disp.W PubBytes at hq
     rw [hX] at hq
-    have hpm : ∀ q, PoolMem pool wp T m.dmem q → (m.dmem.get? q).isSome := h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1
+    have hpm : ∀ q, PoolMem pool wp T m.dmem q → (m.dmem.get? q).isSome := fun q hq ↦
+      (h.poolAt hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq
     rcases hq with (⟨-, hp⟩ | hq | ⟨i, hi, hl⟩) | ((hs | hs | hs) | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq
     · exact hpm q hp
     · exact mapped_at h.inTask.1 hq
     · exact mapped_at (h.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.1 hl
     · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1) hs
-    · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped h.poolAt) hs
-    · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic h.poolAt).1 hs
+    · exact mapped_at h.ready.1.2.2.2.2.2.2.2.1 hs
+    · exact mapped_at h.ready.1.2.2.2.2.2.2.2.2.1 hs
     · exact mapped_at h.inTask.1 hq
     · exact mapped_at hw0.1 hc
     · exact mapped_at h.tlsMapped hq
@@ -382,7 +384,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     unfold Disp.W at hq
     rw [hX] at hq
     rcases hq with ⟨-, hpm⟩ | hq | ⟨i, hi, hl⟩
-    · have hpp' := h.poolPre
+    · have hpp' := h.poolPre hpm.1
       refine ⟨hpp'.not_statics hpm, fun hc ↦ (hpp'.statics q hpm).1 (.inr (.inr hc)),
         fun ht ↦ h.ro_not_pool h.tlsMem.2 ht hpm, fun i hi hc ↦ h.reads_not_sc (.inl hpm) (cell_mem sc hi) hc,
         fun hv ↦ h.ro_not_pool h.vtMem.2 (h.vtSlot_sub hv) hpm, fun hc ↦ h.ro_not_pool h.constMem.2 hc hpm⟩
@@ -528,36 +530,33 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
     · obtain ⟨i, hi, hl⟩ := hG q hc
       exact h.reads_not_sc hq (line_mem sc hi) hl
     · exact not_isNone_of_isSome hm hc
-  have harr' : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := by
-    by_cases hT : 2 ≤ T
-    · exact harr hT
-    · exact fun q hq ↦ hkeep hT q (.inl (.inr (.inl hq))) (mapped_at (ProverX64V3Clmul.Runtime.PoolAt.array h.poolAt).1 hq)
-  have hpool : PoolAt pool wp T m'.dmem := by
+  -- The panic count is `0`: the dispatch's end states it with the pool; without one nothing wrote it.
+  have hnp : NoPanic m'.dmem := by
     by_cases hT : 2 ≤ T
     · have := hD.pool hT
-      exact this.pool
-    · refine ProverAsm.Runtime.PoolAt.of_agree h.poolAt fun q hq hm ↦ hkeep hT q ?_ hm
-      rcases hq with hq | hq | hq
-      · exact .inl hq
-      · exact .inr (.inr (.inl hq))
-      · exact .inr (.inr (.inr (.inr hq)))
+      exact this.pool.2.2.2.2.2.2.2.2.2.2.2.2
+    · have hn := h.ready.1.2.2.2.2.2.2.2.2
+      exact WordAt.of_agree hn fun i hi ↦
+        hkeep hT _ (.inr (.inr (.inr (.inr (inRange_add_of_lt hi))))) (hn.1 i hi)
   -- The runtime takes no byte of the pool's memory.
   have hpown : ∀ q, PoolMem pool wp T m.dmem q → ¬ σ'.own q := fun q hq ho ↦ by
     rcases hown q ho with ho | hu | hg
     · exact (h.reads (.inl hq)).2.1 ho
-    · exact not_isNone_of_isSome (h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
+    · exact not_isNone_of_isSome ((h.poolAt hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
   -- The pool's blocks hold a byte of the pool's memory, so none is a scratch line: they stay live.
-  have hpl : PoolLive σ' pool wp T m'.dmem :=
-    ProverAsm.Runtime.PoolLive.of_agree h.ready.1.2.2.2.2.2.2 (by obtain ⟨_, -, hw⟩ := h.ready.1.2.2.1; omega) harr'
+  have hpl : 2 ≤ T → PoolLive σ' pool wp T m'.dmem := fun hT ↦
+    ProverAsm.Runtime.PoolLive.of_agree (h.ready.1.2.2.2.2.2.2.1 hT) hT (harr hT)
       fun b hb ⟨q, hin, hq⟩ ↦ hlive b hb fun hbs ↦ by
         simp only [Scratches.blocks, List.mem_map, List.mem_range] at hbs
         obtain ⟨i, hi, rfl⟩ := hbs
         exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls,
-        h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl⟩, h.ready.2⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown,
+        ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
+        fun i hi ↦ hsv.2 _ (h.ready.1.2.2.2.2.2.2.2.1 i hi), hnp⟩, h.ready.2⟩,
+      fun q hq ↦ (poolMem_congr_of harr q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)

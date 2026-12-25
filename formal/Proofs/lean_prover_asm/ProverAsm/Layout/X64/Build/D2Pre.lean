@@ -27,8 +27,9 @@ variable [Kraken.Labels]
 
 /-- **What S2 leaves at `c1038`**: `q`'s length (ghost 94) `committed_len`, `carve`'s windows `wins` after `placed`
 slots, `q`'s rest (ghosts 182, 183) its slots past `placed`, the memory `bufs0` and the windows (`S2Bufs`), `q`'s
-block at ghost 95, the placements' count (ghost 41) `210`, S2's three blocks (`Blocks3`), and
-`g_powers`' buffer still holding D1's words (`GBuf`). -/
+block at ghost 95, the placements' count (ghost 41) `210`, S2's three blocks (`Blocks3`),
+`g_powers`' buffer still holding D1's words (`GBuf`) and not the windows' block (`GWin`), and the steps at ghost 96
+(`Steps2`). -/
 def X1038 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
   ∃ wins placed, committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat ∧
@@ -36,7 +37,7 @@ def X1038 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Bui
       (Array.replicate a.stackLayout.placements.length Win.empty) 0 = some (wins, placed) ∧
     g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ (g 183).toNat = (g 94).toNat - placed ∧ g 41 = 210#64 ∧
     S2Bufs σs T sc m0 a (Function.update g 67 (g 95)) (bufs0 (g 94).toNat (stepsOf a)) wins σ d ∧
-    Blocks3 σs T sc m0 g σ d ∧ GBuf g d
+    Blocks3 σs T sc m0 g σ d ∧ GBuf g d ∧ GWin g ∧ Steps2 a g 96
 
 end
 

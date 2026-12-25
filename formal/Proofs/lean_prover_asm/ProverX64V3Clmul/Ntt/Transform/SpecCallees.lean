@@ -1,14 +1,19 @@
 module
 
+public import ProverAsm.Commit.X64.RunLayers.Driver.Spec
+public import ProverAsm.Commit.X64.TwiddleCorrect
 public import ProverX64V3Clmul.Ntt.Transform.ValHoEntry
+public import ProverX64V3Clmul.Ntt.Transform.ValDpEntry
 public import ProverX64V3Clmul.Ntt.HandOver.Spec
 public import ProverX64V3Clmul.Ntt.Transpose.Spec
 public import ProverX64V3Clmul.Ntt.Replicate.Spec
 public import ProverX64V3Clmul.Ntt.ReplicateFn.Proof
 public import ProverX64V3Clmul.Ntt.Transpose.ReserveSym
+public import ProverX64V3Clmul.Ntt.Transform.ValGaEntry
+public import ProverX64V3Clmul.Ntt.Gathered.End
 
 /-!
-# `transform` meets its contract, the transpose's closure and `replicate` from their code
+# `transform` meets its contract, the transpose's and the gathered passes' closures and `replicate` from their code
 
 `transform_spec_ho` takes two contracts of `transform`'s callees as premises: the transpose's task closure's
 (`Transpose.TlmSpec`) and `source::replicate`'s (`ReplicateFnSpec`). Both have machine proofs from their code's
@@ -21,8 +26,13 @@ placement (`Transpose.tlm_spec`, `ReplicateFn.replicateFn_spec`); this module co
   `posix_memalign`, `memcpy` and `free`, each with `Salloc` bytes of stack);
 - `replicateFnSpec_placed`: `ReplicateFnSpec` from `replicate`'s placement and its task closure's
   (`Replicate.repl_spec`), with `__tls_get_addr`, `memcpy`, `drain` (race-free) and the futex wake;
+- `runLayersD_placed`: `run_layers`' contract with the direction flag clear, from its placements and
+  `memcpy`'s contract;
 - `transform_spec_callees`: `transform_spec_ho` with these two premises discharged, and the hand-over's (`Call.HoOpen`)
-  from the entry's facts (`Call.hoOpen_of_entry`) and its closure's placement (`HandOver.handOver_spec`).
+  from the entry's facts (`Call.hoOpen_of_entry`) and its closure's placement (`HandOver.handOver_spec`), and the
+  gathered passes' (`GatheredRunSpec`) from their closure's placement and its callees' contracts
+  (`Gathered.gathered_spec`, `Gathered.GatheredCallees`), under the entry's facts of the closure's jump table
+  (`Call.gaOk_of_entry`) and the linked executable's (`GatheredJtElf`).
 
 The conclusion is `TransformSpecAt` at `TransformEntry`: `transform`'s contract at the entries that meet the facts
 `TransformPre` does not state. The trusted `TransformSpec` is NOT established, and nothing consumes it. Each caller
@@ -78,19 +88,36 @@ theorem replicateFnSpec_placed {kF kQ : Nat} (hpF : Placed SourceReplicate.code 
 
 end
 
+/-- **`run_layers`' contract at the deep pass's budget** `deepSr S0 Ss`, from its code, its closures' and `twiddle`'s,
+and `memcpy`'s contract with `S0` bytes: `run_layers_spec_df`, whose bounds `S0 + 1688` and `1824` the budget covers.
+What its precondition asks of a call (`memcpy`'s GOT slot off the buffer and the source, the stack arguments apart
+from the buffer) the deep pass proves at its calls (`Deep.DCtx.Ok.layersPre`, `layersPreD`). -/
+theorem runLayersD_placed [Host] {kL kL8 kL4 kL2 kW S0 Ss : Nat} (hpL : Placed AdditiveNttF64RunLayers.code kL)
+    (hpL8 : Placed RunLayersClosure2.code kL8) (hpL4 : Placed RunLayersClosure3.code kL4)
+    (hpL2 : Placed RunLayersClosure4.code kL2) (hpW : Placed AdditiveNttF64Twiddle.code kW) (hmc : MemcpySpec S0) :
+    Deep.RunLayersSpecD (Deep.deepSr S0 Ss) :=
+  ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_df hpL hpL8 hpL4 hpL2
+    (ProverAsm.Commit.X64.twiddle_correct hpW) hmc (by unfold Deep.deepSr Deep.deepSd; omega)
+    (by unfold Deep.deepSr Deep.deepSd; omega)
+
 section
 variable [Host] {k : Nat}
 
-/-- **`transform` meets its contract at the entries that meet `TransformEntry`** (`TransformSpecAt`), `jt` the gathered
-passes' jump table: `transform_spec_ho` with the transpose's closure's contract (`tlmSpec_placed`), `replicate`'s
-(`replicateFnSpec_placed`), the hand-over closure's (`handOver_spec`) and the hand-over's entry facts
+/-- **`transform` meets its contract at the entries that meet `TransformEntry`** (`TransformSpecAt`), with the gathered
+passes' jump table (`gatheredJt`): `transform_spec_ho` with the transpose's closure's contract (`tlmSpec_placed`),
+`replicate`'s (`replicateFnSpec_placed`), the hand-over closure's (`handOver_spec`) and the hand-over's entry facts
 (`Call.hoOpen_of_entry`) from their code and the entry. `replicate` runs in `transform`'s `S - fsz` bytes, with
 `__tls_get_addr`'s `Sr` and the futex wake's `Sw`; `pcs`'s `do_reserve_and_handle` in the closures' `St` and
-`deepSc S0 Ss`, above the allocator's `Salloc`; the hand-over's claims in `Ss + 32`.
+`deepSc S0 Ss`, above the allocator's `Salloc`; the hand-over's claims in `Ss + 32`; the deep pass's `run_layers`
+in `deepSr S0 Ss`, above `memcpy`'s `S0` (`runLayersD_placed`).
 
-Open premises, each with its owner: `hgr` (`GatheredRunSpec`, lane A); `hdpF` (the deep pass's segment when the plan
-fuses rows, lane B); `hrl` (`run_layers`, `run_layers_spec_df`); `hT` (the trampoline's part of the linearizable route
-from the sink's realization, lane A). -/
+The gathered passes' closure (`hpGa`) meets `GatheredRunSpec` with `Sg` bytes of stack from its callees' contracts
+(`hga`); `helf`, the offsets of its jump table in the linked executable, is an obligation of the linked-host checks
+(F2).
+
+Open premises, each with its owner: `hTD` (the trampoline's part of the deep
+pass's linearizable route when the plan fuses rows, lane B); `hT` (the trampoline's part of the hand-over's linearizable
+route from the sink's realization, lane A). -/
 theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT kR kF kQ kA kG kD kH : Nat}
     (hpT : Placed TransposeLaneMajorClosure0Closure0.code kT)
     (hpR : Placed ProverX64V3Clmul.Runtime.Register.code kR) (hpF : Placed SourceReplicate.code kF)
@@ -99,6 +126,9 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     (hpQ : Placed ReplicateClosure1Closure0.code kQ)
     (hpD : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code kD)
     (hpH : Placed TwiddlesAdditiveNttF64Closure0.code kH)
+    {kL kL8 kL4 kL2 kW : Nat} (hpL : Placed AdditiveNttF64RunLayers.code kL)
+    (hpL8 : Placed RunLayersClosure2.code kL8) (hpL4 : Placed RunLayersClosure3.code kL4)
+    (hpL2 : Placed RunLayersClosure4.code kL2) (hpW : Placed AdditiveNttF64Twiddle.code kW)
     (hdf : DfKept) {rt : Runtime} {S Ss : Nat}
     {cell tb : BitVec 64} {off : Nat} {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
@@ -109,16 +139,20 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     (hSA : Salloc + ProverAsm.Runtime.X64.ReservePcs.Rf ≤ St)
     (hw : FutexWakeSpec Sw) (hSd : Transpose.tlmStack St + drainFrame + 8 + fsz ≤ S) (hSw : Sw + 8 + fsz ≤ S)
     {Sg : Nat} (hdg : DrainSpecRaceFree rt Sg cell off)
-    (hgr : ∀ tbs : Nat → BitVec 64, tbs 0 = tb → GatheredRunSpec rt Sg cell tbs off)
+    {kGa Scg Srg S0g Swg : Nat} (hpGa : Placed RunClosure0.code kGa)
+    (hga : Gathered.GatheredCallees rt Sg cell tb off Scg Srg S0g Swg) (helf : GatheredJtElf)
     (hSg : Sg + drainFrame + 8 + fsz ≤ S)
-    {S0 : Nat} (htlsD : TlsGetAddrSpec rt (Deep.deepSc S0 Ss) tb) (hsetD : MemsetSpec (Deep.deepSc S0 Ss))
+    {S0 : Nat} (hmcD : MemcpySpec S0)
+    (htlsD : TlsGetAddrSpec rt (Deep.deepSc S0 Ss) tb) (hsetD : MemsetSpec (Deep.deepSc S0 Ss))
     (hcxaD : CxaThreadAtexitSpec rt (Deep.deepSrg S0 Ss))
     (hresD : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
-    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
-    {jt : Label × List UInt8}
-    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets (TransformEntry Host.exe rt S Ss cell jt) →
-      c.plan.fusesRows = true → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
+    (hdlD : DrainSpecLinearizable rt (Deep.deepSd S0 Ss) cell off)
+    (hTD : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true → ∀ x : HoLinW, c.HoLinOk x →
+      c.HoRealIn x → ∀ ev tb g st w0 st', c.DpTab ev tb →
+        At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
+        DispKit.AtDrain dpK k (c.kctx w0) c.dpN (Deep.deepSd S0 Ss) st.data st' →
+        c.DpTramp ev tb (Deep.deepSd S0 Ss) x (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data)
     (hdl : DrainSpecLinearizable rt (Ss + 32) cell off) (hrf : DrainSpecRaceFree rt (Ss + 32) cell off)
     (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → ∀ x : HoLinW, c.HoLinOk x → c.HoRealIn x →
       ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
@@ -128,12 +162,21 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     (hdr : DrainSpecRaceFree rt (Replicate.replStack Smc) cell off)
     (hSdr : Replicate.replStack Smc + drainFrame + 176 ≤ S - fsz) (hSrr : Sr + 176 ≤ S - fsz)
     (hSwr : Sw + 176 ≤ S - fsz) :
-    ProverAsm.Contract.Commit.TransformSpecAt (TransformEntry Host.exe rt S Ss cell jt) rt S Ss cell tb off :=
-  transform_spec_ho hk htls hplt hSr hd
+    ProverAsm.Contract.Commit.TransformSpecAt (TransformEntry Host.exe rt S Ss cell gatheredJt) rt S Ss cell
+      tb off := by
+  have hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss) := runLayersD_placed hpL hpL8 hpL4 hpL2 hpW hmcD
+  have hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets (TransformEntry Host.exe rt S Ss cell gatheredJt) →
+      c.plan.fusesRows = true → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158 :=
+    seg_dpF_of_entry hk hpD htlsD hplt hsetD hpR hdf hcxaD hpA hpG hpm hmcA hfree hresD hrl hw hSdp hSw hdlD hdd hTD
+  exact transform_spec_ho hk htls hplt hSr hd
     (tlmSpec_placed hpT hpR hpA hpG hdf hmcT hmsT htlsT hplt hcxa hpm hmcA hfree hSA) hw hSd hSw
-    hdg hgr hSg hpD htlsD hsetD hpR hdf hcxaD hpA hpG hpm hmcA hfree hresD hrl hdd hSdp hdpF
+    hdg (fun _ htb ↦ Gathered.gathered_spec hpGa (htb ▸ hga) helf) hSg hpD htlsD hsetD hpR hdf hcxaD hpA hpG hpm hmcA
+    hfree hresD hrl hdd hSdp
+    (fun c hp hc ⟨_, _, _, hE⟩ ↦ c.gaOk_of_entry hp (by
+      rw [hc.hexe, hc.hrt, hc.hS, hc.hSs, hc.hcell]
+      exact hE)) hdpF
     (fun c hp hc ⟨ev, tb', _, hE⟩ ↦ by
-      have hE' : c.EntryAt jt ev tb' := by
+      have hE' : c.EntryAt gatheredJt ev tb' := by
         rw [Call.EntryAt, hc.hexe, hc.hrt, hc.hS, hc.hSs, hc.hcell]
         exact hE
       exact c.hoOpen_of_entry hp hc hE' (HandOver.handOver_spec hpH) hw hSw
@@ -144,6 +187,7 @@ end
 
 #guard_axioms tlmSpec_placed
 #guard_axioms replicateFnSpec_placed
+#guard_axioms runLayersD_placed
 #guard_axioms transform_spec_callees
 
 end

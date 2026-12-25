@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.TableFill.CallPre
 public import ProverAsm.Layout.TableFill.End
-public import ProverX64V3Clmul.Ntt.Transform.ValDisp
+public import ProverX64V3Clmul.Runtime.DispKit.DoneRt
 
 /-!
 # `Table::fill`: the dispatch's end
@@ -89,7 +89,7 @@ variable [Host] {O : Offs} {c : Call} (he : Entry c) (hO : FrameNums O c) {K : D
 include he hO hK hd hI hH
 
 /-- **At the dispatch's end**, `DoneP`. -/
-theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {k : Nat}
+theorem doneP_of (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {k : Nat}
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st : MachineState}
     (hA : AtDoneK K k (kctx O c w0) σc c.sc.lines (fillBf c) (FillValN c.kind c.a c.T) d0 σ' lines' st)
     (g : Nat → BitVec 64) : DoneP c g st.data := by
@@ -142,14 +142,13 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
         rintro (hb | ⟨-, h56⟩)
         · exact (sc_off he hsc).2 (win_ws (colWs q hb))
         · exact (rod_off he (.inr (.inl h56))).1.2.2 i hi (.inl h)
-  have hrt2 := ProverX64V3Clmul.Ntt.Transform.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
+  have hrt2 := ProverX64V3Clmul.DispKit.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
     (fun q hq ↦ (hR q (.inl hq)).2)
     (fun i hi q h ↦ by
       have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
       refine ⟨fun he' ↦ (sc_off he hsc).2 ⟨_, it_ws_mem, he' ▸ ProverX64V3Clmul.DispKit.inRange_self _⟩, fun hpm ↦ ?_⟩
       exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
         ⟨_, List.mem_append_left _ (cell_mem hi), h⟩)
-    (by show c.tb + _ = c.sc.tbs 0 + _; rw [htb])
     (fun i hi q h hpm ↦ (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
       ⟨_, List.mem_append_left _ (line_mem hi), h⟩)
   have hrt1 : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d0 :=

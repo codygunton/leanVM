@@ -836,7 +836,7 @@ theorem Step.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtSt
     exact hla'.1 b ((hls b).2 (.inr hb)) i hi
   have htn : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨frame_mono_fresh hF (fun p hp ↦ ?_) fun p hp ↦ ?_, fun b ↦ ?_, fun b hb ↦ ?_,
-    fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩, fun _ hb ↦ absurd hb List.not_mem_nil⟩
   · rcases hW p hp with h1 | h1 | h1 | ⟨b, hb, hpb⟩
     · exact .inr (.inl (.inr (.inr h1)))
     · exact .inr (.inl (.inl ⟨_, hFrF, h1.1⟩))

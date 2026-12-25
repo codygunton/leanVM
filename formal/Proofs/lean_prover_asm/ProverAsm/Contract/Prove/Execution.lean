@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Contracts
+public import ProverAsm.Contract.Prove.Dispatch
 public import ProverAsm.Model.Witness.Tables.Model
 
 /-!
@@ -24,7 +25,11 @@ against the model's `Callees.executeWith` and `Orch.proveExecution`:
 
 How a run and the lanes sit in memory is open (`ExecRepr`), as the program's is (`ProgramRepr`):
 an instance comes with `execute_with`'s proof (ExecOnce2, B2.1). Each callee writes the caller's
-slots it is given and does not keep them (`SlotsKept`). `ProveExecutionSpec` is what B2.7's proof of
+slots it is given and does not keep them (`SlotsKept`). Both dispatch: each takes the thread pool `E`
+(`PoolEnv`: ready, or for `execute_with` perhaps not yet set up), whose bytes are none of the runtime's
+and off the call's stack, objects and blocks (`PoolEnv.Off`), and writes besides its objects only what
+its dispatches write (`PoolEnv.Writes`); `execute_with` leaves it ready or still not set up (`PoolEnv.Next`).
+`ProveExecutionSpec` is what B2.7's proof of
 `prove_execution` (lane A's fragments and lane B's glue) concludes.
 -/
 
@@ -80,32 +85,38 @@ def ExecRepr.vecAt {Trace Block : Type} (XR : ExecRepr Trace Block) (d : DataMem
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
 RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)
 at R9; the slot, the program, the public input and the `Vec` apart from the runtime's memory and
-the call's stack. -/
+the call's stack; the pool `E` ready or not yet set up, its bytes off those objects and the program's
+blocks, the ones its dispatches write off the witness's. -/
 def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
-    (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) :
+    (E : PoolEnv) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) :
     Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) ∧
+        ¬ E.Writes m.dmem (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 0 = 0 ∧ fieldOf m.dmem v 2 = 0 ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)] ∧ E.State σ m ∧
+    E.Off S ([(res, 296), (pa, 216), (pi, 48), (v, 24)] ++ bl) σ m m.dmem
 
 /-- `execute_with`'s postcondition: the runtime from `σ` to some `σ'`, every live block still
-live, memory changed in the slot and the `Vec`; the `Vec` holds the model's lanes; the slot holds
+live, memory changed in the slot, the `Vec` and what the dispatches write (`PoolEnv.Writes`), the
+pool it leaves, ready or still not set up (`PoolEnv.Next`); the `Vec` holds the model's lanes; the slot holds
 the model's run (its first word not the error's niche `-1`) or its error, as `ResultAt` has
 `ProveError::Execution` one word further. The run's and the lanes' blocks are handed out. -/
 def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
-    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
+    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (E : PoolEnv) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
-  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
-    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨ E.Writes m.dmem p) m m' ∧
+    m'.df = false ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧
+    ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
+    (∃ E' : PoolEnv, E.Next E' (fun _ ↦ False) σ σ' m m' (ebl ++ kbl)) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
@@ -113,12 +124,14 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault)
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
-/-- **`execute_with`'s contract** on the input `x`. -/
+/-- **`execute_with`'s contract** on the input `x`, the dispatcher's `WORKER_ID` at `cell` and block of
+thread-local storage at `tb`, the scratches at offset `off`. -/
 def ExecuteWithSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat)
-    (x : Input) : Prop :=
-  ∀ σ program bl, SpecOrAlloc (Kraken.label! executeWithLabel) (ExecuteWithPre PR rt S σ x program bl)
-    (ExecuteWithPostM C XR rt S σ x program)
+    (cell tb : BitVec 64) (off : Nat) (x : Input) : Prop :=
+  ∀ σ (E : PoolEnv) program bl, E.On cell tb off →
+    SpecOrAlloc (Kraken.label! executeWithLabel) (ExecuteWithPre PR rt S σ E x program bl)
+      (ExecuteWithPostM C XR rt S σ E x program)
 
 /-- **The bytes `prove_execution` writes**: the model's `prove_execution`'s transcript run from
 the sponge's seed, `GrindFailed` if a grind finds no nonce (`proveBytes` past the executor). -/
@@ -137,9 +150,9 @@ def proveExecBytes {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
 RCX, R8, R9): the runtime's; the program at RSI; the run `e` at RDX and its lanes `ks` in the `Vec`
 at RCX (both moved in), their blocks live and off the call's stack; the public input; the rate `ρ`, in `1..=4`; the slot,
 the program, the run, the `Vec` and the public input apart from the runtime's memory and the
-call's stack. -/
+call's stack; the pool `E` held (`PoolEnv.Held`: ready, or not yet set up), its bytes off those objects and the blocks. -/
 def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
-    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
+    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (E : PoolEnv) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
@@ -151,36 +164,40 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
     (∀ b ∈ bl ++ ebl ++ kbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     (reg m .r9).toNat = ρ ∧ 1 ≤ ρ ∧ ρ ≤ 4 ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (ea, 296), (v, 24), (pi, 48)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (ea, 296), (v, 24), (pi, 48)] ∧ E.Held σ m.dmem ∧
+    E.Off S ([(res, 296), (pa, 216), (ea, 296), (v, 24), (pi, 48)] ++ (bl ++ ebl ++ kbl)) σ m m.dmem
 
 /-- `prove_execution`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the
-slot, the moved run and `Vec` and their blocks, which go back to the runtime; every other live
-block that is not empty still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out. -/
+slot, the moved run and `Vec` and their blocks, which go back to the runtime, and what the dispatches
+write (`PoolEnv.Writes`); every other live block that is not empty still live; the slot holds
+`proveExecBytes` (`ResultAt`), its blocks handed out. -/
 def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
-    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
-    (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block)) (ks : Blocks)
+    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (σ : RtState) (E : PoolEnv)
+    (x : Input) (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block)) (ks : Blocks)
     (ebl kbl : List HeapBlock) (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (reg m .rdx) 296 p ∨
-      InRange (reg m .rcx) 24 p ∨ ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) m m' ∧ m'.df = false ∧
+      InRange (reg m .rcx) 24 p ∨ (∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) ∨ E.Writes m.dmem p) m m' ∧
+    m'.df = false ∧
     SlotsKept σ' [(res, 296), (reg m .rdx, 296), (reg m .rcx, 24)] ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ ebl ++ kbl → b ∈ σ'.live) ∧
     ∃ rbl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem res) m'.dmem
       (proveExecBytes C x.prog x.input program e ks ρ) rbl ∧ Owned σ m σ' rbl
 
-/-- **`prove_execution`'s contract** on the input `x`, for the run `e` and the lanes `ks` that
+/-- **`prove_execution`'s contract** on the input `x`, the dispatcher's `WORKER_ID` at `cell` and block of
+thread-local storage at `tb`, the scratches at offset `off`, for the run `e` and the lanes `ks` that
 `execute_with` returns on `program` (`cpu::prove` calls it on no other): the model elides the
 Rust's assertions, which only such a run is known to pass, so the contract is not asked of any
 other `Execution`. -/
 def ProveExecutionSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat)
-    (x : Input) : Prop :=
-  ∀ σ program bl e ks ebl kbl ρ,
+    (cell tb : BitVec 64) (off : Nat) (x : Input) : Prop :=
+  ∀ σ (E : PoolEnv) program bl e ks ebl kbl ρ, E.On cell tb off →
     C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
     SpecOrAlloc (Kraken.label! proveExecutionLabel)
-    (ProveExecutionPre PR XR rt S σ x program bl e ks ebl kbl ρ)
-    (ProveExecutionPostM C rt S σ x program e ks ebl kbl ρ)
+    (ProveExecutionPre PR XR rt S σ E x program bl e ks ebl kbl ρ)
+    (ProveExecutionPostM C rt S σ E x program e ks ebl kbl ρ)
 
 end
 

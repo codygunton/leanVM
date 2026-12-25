@@ -32,7 +32,8 @@ theorem j_none (hs : x.sink = none) : x.j = noJob := by
   unfold j; rw [hs]
 
 theorem Ok.ctx (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) :
-    SinkCallCtx x.rt x.Ss s.1 s.2 x.J x.H (x.rs ++ [x.win]) (InRange x.win.1 x.win.2) ∧ s.2.SameWrite x.J x.H :=
+    SinkCallCtx x.rt x.Ss s.1 s.2 x.J x.H (x.rsT ++ [x.win]) (InRange x.win.1 x.win.2) ∧ s.2.SameWrite x.J x.H ∧
+      TablesKept s.2 x.J :=
   hx.sinkCtx s (by rw [hs]; rfl)
 
 /-- **The sink's calls keep the window's words**, off the heap's blocks, and leave them off. -/
@@ -62,6 +63,15 @@ theorem Ok.jtransfer (hx : x.Ok) {G : BitVec 64 → Prop} {m e : DataMem}
     rw [jx_some hs] at hG
     exact (hx.ctx hs).1.seq.transfer G m e hG hr
 
+/-- **The tables' bytes among the sink's** are the same in two memories with the sink's invariant. -/
+theorem Ok.jtab (hx : x.Ok) {d d' : DataMem} (h : x.j.Inv d) (h' : x.j.Inv d') {p : BitVec 64} (ht : Tab p)
+    (hj : x.Jx p) : d.get? p = d'.get? p := by
+  cases hs : x.sink with
+  | none => exact absurd hj.1 (by rw [hs]; decide)
+  | some s =>
+    rw [j_some hs] at h h'
+    exact (hx.ctx hs).2.2 d d' p h h' ht hj.2
+
 /-- **The sink's calls keep the next aligned blocks ready.** -/
 theorem Ok.jsteps (hx : x.Ok) : x.j.Steps := by
   cases hs : x.sink with
@@ -78,6 +88,11 @@ theorem Ok.ready (hx : x.Ok) : x.Ready x.c x.m0.dmem := hx.pre.1.2.2.2.2.2.2.2.2
 
 /-- The window's bytes are among the job's regions. -/
 theorem win_mem {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) : InRegions (x.rs ++ [x.win]) p :=
+  ⟨x.win, List.mem_append_right _ (List.mem_singleton_self _), hp⟩
+
+/-- The window's bytes, over the regions but the tables. -/
+theorem win_memT {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) :
+    InRegions (x.rsT ++ [x.win]) p :=
   ⟨x.win, List.mem_append_right _ (List.mem_singleton_self _), hp⟩
 
 /-- **The claim's blocks are ready at its start.** -/
@@ -183,7 +198,7 @@ theorem Ok.H_W (hx : x.Ok) {d : DataMem} (hmap : Mapped d x.w (8 * x.len))
     rcases hp with ⟨hs, hj⟩ | ⟨bl, hbl, hin⟩
     · cases hss : x.sink with
       | none => rw [hss] at hs; cases hs
-      | some s => exact (hx.ctx hss).1.apart _ (win_mem (inRange_add' hb)) hj
+      | some s => exact (hx.ctx hss).1.apart _ (win_memT (inRange_add' hb)) hj
     · exact hoff b hb bl hbl hin
   exact (hx.heapReads d _ fun p hp ↦ ((hx.W_same hmap t).1 p (hT p hp)).symm).symm
 
@@ -215,7 +230,7 @@ theorem Ok.readyE_succ (hx : x.Ok) {t : Nat} (ht : x.c.start ≤ t) (hts : t < x
     refine ⟨fun ⟨hs, hj⟩ ↦ ?_, fun ⟨bl, hbl, hin⟩ ↦ hoff b hb' bl (hHW ▸ hbl) hin⟩
     cases hss : x.sink with
     | none => rw [hss] at hs; cases hs
-    | some s => exact (hx.ctx hss).1.apart _ (win_mem (inRange_add' hb')) hj
+    | some s => exact (hx.ctx hss).1.apart _ (win_memT (inRange_add' hb')) hj
   have htr := hx.jtransfer hG ⟨e, hx.jrefl e, hsW⟩
   obtain ⟨hd, hf, hpre⟩ := hb t (Nat.le_refl _) hts
   have hst := hx.jsteps x.lt (x.first t) (x.rows x.m0.dmem t) (x.W t e) (first_dvd t) (htr.1 hinv)

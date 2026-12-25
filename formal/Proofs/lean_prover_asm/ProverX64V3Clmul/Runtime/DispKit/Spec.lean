@@ -339,7 +339,7 @@ theorem pool_of_agree (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T)
     PoolAt c.X.p c.X.wp c.X.T d ∧ ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       d.get? q = sh.data.dmem.get? q := by
   have PP := hh.inv.pool hT
-  exact ⟨(PP.of_agree (σ' := σc) hag PP.own).pool, fun q hq ↦ hag q (.inl (.inr (.inl hq)))⟩
+  exact ⟨(PP.of_agree hT (σ' := σc) hag PP.own).pool, fun q hq ↦ hag q (.inl ⟨hT, .inr (.inl hq)⟩)⟩
 
 /-- **A call from the frame keeps the dispatch's fixed bytes** off `X`. -/
 theorem call_keeps_fixed (hh : AtHeadK K k c σc lines n sh) {Bf : BitVec 64 → Prop}
@@ -475,7 +475,7 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
       st'.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 ↦
     e6 q fun hx ↦ hx.elim h1 h2
   have hstk : ∀ q, K.Stk c q → q ≠ c.X.it ∧ ¬ InRange c.X.p poolBytes q := fun q hq ↦
-    ⟨fun e ↦ hS0 q hq (shared_it e), fun hp ↦ hS0 q hq (.inl (.inl ⟨hT, .inl hp⟩))⟩
+    ⟨fun e ↦ hS0 q hq (shared_it e), fun hp ↦ hS0 q hq (.inl (.inl ⟨hT, hT, .inl hp⟩))⟩
   have hdrainK : ∀ {q : BitVec 64},
       (c.X.Fixed sh.data.dmem q ∧ ¬ InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q) ∨
         (K.Stk c q ∧ c.base.toNat + 8 ≤ q.toNat) →
@@ -483,9 +483,9 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
     fun hq ↦ drain_keeps hh hT hSd hd.rsp hd.keep.kept hBf hso hq
   refine done_of (sh := sh) hd.keep.kept hd.keep.same hd.keep.frame hst hsv.2 hso
     (fun q hq ↦ callee_low hf hd.rsp hSd hq) (fun q hq ↦ ⟨hT, counter_pool hq⟩) hval e5 e6
-    (fun q hq ↦ hq.elim (fun e ↦ .inl e) fun hp ↦ .inr (.inr (.inl ⟨hT, .inl hp⟩)))
+    (fun q hq ↦ hq.elim (fun e ↦ .inl e) fun hp ↦ .inr (.inr (.inl ⟨hT, hT, .inl hp⟩)))
     (fun q hq _ ↦ e6 q fun hx ↦ hx.elim (fun e ↦ hq (.inl e))
-      fun hp ↦ hq (.inr (.inr (.inr (.inl ⟨hT, .inl hp⟩))))) (fun s hs ↦ ?_) e7 (fun _ ↦ e8)
+      fun hp ↦ hq (.inr (.inr (.inr (.inl ⟨hT, hT, .inl hp⟩))))) (fun s hs ↦ ?_) e7 (fun _ ↦ e8)
     (fun _ q hq ↦ ?_) e1 e2 e3 e4
   · have hs' := of_decide_eq_true (List.all_eq_true.mp D.okHs s hs)
     have hsl8 := of_decide_eq_true (List.all_eq_true.mp hsl s hs')
@@ -499,8 +499,8 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers
         (ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool).2
         (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hq hin
-    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart (.inr (.inl (he' ▸ hq)))
-    rw [hjoin q hni hnp, hdrainK (.inl ⟨.inl ⟨hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
+    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩
+    rw [hjoin q hni hnp, hdrainK (.inl ⟨.inl ⟨hT, hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
     exact hd.arr q hq
 
 /-- **The inline path**: from its head, under the trampoline's contract with its stops in `Stp`,

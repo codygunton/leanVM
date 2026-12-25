@@ -12,14 +12,11 @@ run stops on a null `B`, else it enters the loop of sixteen (`cVecB16`, `len ≥
 on (`loopB_next`) or, all `len` entries filled, reaches `cCmp` with `CmpBP` (`LoopB.cmp`,
 `out_next`). `vecB16_loop`, `vecB4_loop`, `oneB_loop` and `allocB_toCmp` close the loops by their
 remaining entries; `cmpB_at` gives `CmpBP` at `cCmp` from `steps_walk`'s leaf with no streams.
-
-Open hypothesis: `StreamsOff` at `cAllocB`'s memory (output `j`'s streams' block is not the
-outputs' block), as `MergeHead.pred`'s last conjunct for the prediction's blocks; producer the
-segments' launch through parts (d) and (e).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
@@ -63,16 +60,16 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-! ## Into the loops -/
 
-/-- **`wAllocB`'s leaves into the loops**: from `cAllocB` with `HeadBP` and `StreamsOff`, a null `B`
-stops the run (`hR`); otherwise the machine is at `cVecB16` with `VecB16P` (`k16`), at `cVecB4`
-with `VecB4P` (`k4`) or at `cOneB` with `OneBP` (`k1`), entry `0`: `LoopB` with `cAllocB`'s
-memory as `d0`, the streams' block (`HeadB.strWin`: the streams' pointer and count output `j`'s
-words `8` and `16`, ghosts `51` and `52`). -/
+/-- **`wAllocB`'s leaves into the loops**: from `cAllocB` with `HeadBP`, a null `B` stops the run
+(`hR`); otherwise the machine is at `cVecB16` with `VecB16P` (`k16`), at `cVecB4` with `VecB4P`
+(`k4`) or at `cOneB` with `OneBP` (`k1`), entry `0`: `LoopB` with `cAllocB`'s memory as `d0`, the
+streams' block (`HeadB.strWin`: the streams' pointer and count output `j`'s words `8` and `16`,
+ghosts `51` and `52`). -/
 theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
       (HeadBP c s t yp p n j es' bl own tb lines) g st)
-    (hSO : StreamsOff c j st.data.dmem) {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
     (k16 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB16 (VecB16P c s t yp p n j es' bl own tb lines)
         g' st' → Eventually (step1 Host.exe) R st')
@@ -122,7 +119,7 @@ theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       rw [Nat.pow_mul]
   have hlen0 : 0 < (g 52).toNat :=
     Nat.pos_of_ne_zero fun h ↦ h52 (BitVec.eq_of_toNat_eq (by simp [h]))
-  have hSW := hH.strWin hSO hlen0 h176 h51w h52w
+  have hSW := hH.strWin hlen0 h176 h51w h52w
   have hbbB : g 73 ≠ 0 → bb = [(g 73, 8 * (g 52).toNat)] := fun hnz ↦ by
     rcases hbb with ⟨h0', -⟩ | ⟨-, rfl⟩
     · exact absurd (hrax.symm.trans h0') hnz
@@ -796,18 +793,17 @@ theorem vecB16_rest {g : Nat → BitVec 64} {m : MachineData}
   have := rest16_spec (L := (g 52).toNat) (by omega)
   omega
 
-/-- **From `cAllocB` to `cCmp`**: `start_of(r).cursors` into `B`, or a stop on a null `B` (`hR`).
-`StreamsOff` at `cAllocB`'s memory is the open hypothesis (`LoopB.lean`). -/
+/-- **From `cAllocB` to `cCmp`**: `start_of(r).cursors` into `B`, or a stop on a null `B` (`hR`). -/
 theorem allocB_toCmp (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
       (HeadBP c s t yp p n j es' bl own tb lines) g st)
-    (hSO : StreamsOff c j st.data.dmem) {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
         g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  allocB_loops hp hL hg hA hSO hR
+  allocB_loops hp hL hg hA hR
     (fun g' st' hg' hB ↦ vecB16_loop hp hL kC _ g' st' hg' hB (vecB16_rest hB.p))
     (fun g' st' hg' hB ↦ vecB4_loop hp hL kC _ g' st' hg' hB (vecB4_rest hB.p))
     (fun g' st' hg' hB ↦ oneB_loop hp hL kC _ g' st' hg' hB rfl)

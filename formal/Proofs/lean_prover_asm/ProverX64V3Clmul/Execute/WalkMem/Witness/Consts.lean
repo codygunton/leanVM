@@ -53,12 +53,18 @@ theorem roByte_tbl {o : Nat} (h : 656 ≤ o) : roByte 19 o = wb 3 (o - 656) := b
 /-- Section `21` below `0x100`: the line template. -/
 theorem roByte_21_lo {o : Nat} (h : o < 0x100) :
     roByte 21 o = (ProverX64V3Clmul.Execute.errConsts.getD 1 ("", [])).2.getD o 0 := by
-  simp [roByte, Nat.not_le.mpr h]
+  simp [roByte, Nat.not_le.mpr h, Nat.not_le.mpr (Nat.lt_trans h (by decide) : o < 0x400)]
 
-/-- Section `21` from `0x100`: `Stream::pop`'s templates, `64` bytes apart (`popAddr`). -/
-theorem roByte_21_hi {o : Nat} (h : 0x100 ≤ o) :
+/-- Section `21` from `0x100` to `0x400`: `Stream::pop`'s templates, `64` bytes apart (`popAddr`). -/
+theorem roByte_21_hi {o : Nat} (h : 0x100 ≤ o) (h' : o < 0x400) :
     roByte 21 o = (ProverX64V3Clmul.Execute.errConsts.getD (2 + (o - 0x100) / 0x40) ("", [])).2.getD
       ((o - 0x100) % 0x40) 0 := by
+  simp [roByte, h, Nat.not_le.mpr h']
+
+/-- Section `21` from `0x400`: `format_inner`'s constants, `256` bytes apart (`fmtAddr`). -/
+theorem roByte_21_fmt {o : Nat} (h : 0x400 ≤ o) :
+    roByte 21 o = (ProverX64V3Clmul.Execute.errConsts.getD (5 + (o - 0x400) / 0x100) ("", [])).2.getD
+      ((o - 0x400) % 0x100) 0 := by
   simp [roByte, h]
 
 /-- A section's bytes from `bs`. -/
@@ -89,6 +95,24 @@ theorem tableDataAt_pv {k : Nat} (hk : k < 6) {t : Label × List UInt8}
   refine ⟨bytesAt_wmem (by rw [e]; simp only [pvAddr, roAddr, roBase]; omega) fun i hi ↦ ?_, hal⟩
   rw [e, byteAt_pv hk (by omega), ht, getD_of_lt _ hi]
 
+/-- **`linkSecs`' pool `k`** at `linkAddr k`: its bytes (`linkBytes`), 16-aligned. -/
+theorem linkPool_w {k : Nat} (hk : k < 3) {bs : List UInt8} (hb : linkBytes.getD k [] = bs)
+    (hl : bs.length ≤ 0x40) :
+    BytesAt wmem (BitVec.ofNat 64 (linkAddr k)) bs ∧
+      (BitVec.ofNat 64 (linkAddr k)).toNat % 16 = 0 := by
+  have e : (BitVec.ofNat 64 (linkAddr k)).toNat = linkAddr k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [linkAddr, srAddr, roAddr, roBase]; omega)]
+  refine ⟨bytesAt_wmem (by rw [e]; simp only [linkAddr, srAddr, roAddr, roBase]; omega) fun i hi ↦ ?_,
+    by rw [e]; simp only [linkAddr, srAddr, roAddr, roBase]; omega⟩
+  rw [e, show linkAddr k + i = roAddr 9 + (0x400 + 0x40 * (20 + k) + i) by
+      simp only [linkAddr, srAddr]; omega,
+    byteAt_ro (by decide) (by omega), roByte_9, pvByte, ite_eq_left (by omega),
+    ite_eq_left (by omega), show (0x400 + 0x40 * (20 + k) + i - 0x400) / 0x40 = 20 + k by omega,
+    show (0x400 + 0x40 * (20 + k) + i - 0x400) % 0x40 = i by omega, srByte,
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_left (by omega), Nat.add_sub_cancel_left, hb, getD_of_lt _ hi]
+
 /-! ## The jump tables -/
 
 /-- **The jump tables**, the code placed at `k`. -/
@@ -112,7 +136,7 @@ theorem cells_lt : ∀ c < 17, (keccakCells.getD c (0, 0)).1 < 256 ^ 8 ∧
 
 /-- **The walk's own read-only data.** -/
 theorem walkConsts : WalkConsts wmem := by
-  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_⟩, fun p hp ↦ ?_⟩
   · rw [addr_lcpi1]
     exact bytesAt_sec (by decide) (by decide) fun i _ ↦ roByte_spill (.inl rfl)
   · rw [addr_lcpi1]; decide
@@ -148,6 +172,13 @@ theorem walkConsts : WalkConsts wmem := by
     · exact tableDataAt_pv (k := 3) (by decide) rfl addr_pv3 (by decide) (by decide +kernel)
     · exact tableDataAt_pv (k := 4) (by decide) rfl addr_pv4 (by decide) (by decide +kernel)
     · exact tableDataAt_pv (k := 5) (by decide) rfl addr_pv5 (by decide) (by decide +kernel)
+  · simp only [memLinkPools, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · show BytesAt wmem (addrOf memLinkPoolLabel) _ ∧ (addrOf memLinkPoolLabel).toNat % 16 = 0
+      rw [addr_memLinkPool]; exact linkPool_w (k := 0) (by decide) rfl (by decide)
+    · show BytesAt wmem (addrOf HashTable.linksPoolLabel) _ ∧
+        (addrOf HashTable.linksPoolLabel).toNat % 16 = 0
+      rw [addr_linksRehashPool]; exact linkPool_w (k := 1) (by decide) rfl (by decide)
 
 /-! ## The hints' callees' constants -/
 
@@ -249,6 +280,13 @@ theorem inSec_pop {k n : Nat} (hk : k < 3) (hn : n ≤ 0x40) :
   simp only [popAddr, roAddr, roBase, BitVec.toNat_ofNat]
   omega
 
+/-- `format_inner`'s constant `k` lies in section `21`'s slot. -/
+theorem inSec_fmt {k n : Nat} (hk : k < 2) (hn : n ≤ 0x100) :
+    InSec 21 (BitVec.ofNat 64 (fmtAddr k), n) := by
+  unfold InSec
+  simp only [fmtAddr, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
 /-- `place_value`'s pool `k` lies in section `9`'s slot. -/
 theorem inSec_pv {k n : Nat} (hk : k < 6) (hn : n ≤ 0x20) :
     InSec 9 (BitVec.ofNat 64 (pvAddr k), n) := by
@@ -256,18 +294,27 @@ theorem inSec_pv {k n : Nat} (hk : k < 6) (hn : n ≤ 0x20) :
   simp only [pvAddr, roAddr, roBase, BitVec.toNat_ofNat]
   omega
 
+/-- `linkSecs`' pool `k` lies in section `9`'s slot. -/
+theorem inSec_link {k n : Nat} (hk : k < 3) (hn : n ≤ 0x40) :
+    InSec 9 (BitVec.ofNat 64 (linkAddr k), n) := by
+  unfold InSec
+  simp only [linkAddr, srAddr, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
 /-- The walk's read-only data in sections `0` to `9`. -/
 theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
   intro r hr
   simp only [roData, keccakRoLabels_eq, List.mem_append, List.mem_map, List.mem_range,
     List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
+  rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
   · have : jtSize t ≤ 16 := by match t, ht with | 0, _ | 1, _ | 2, _ => decide
     exact ⟨t, by omega, by rw [addr_jt ht]; exact inSec_at (by omega) (by omega)⟩
   · exact ⟨3, by decide, by rw [addr_names]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨4, by decide, by rw [addr_namesRel]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨5, by decide, by rw [addr_lcpi0]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨6, by decide, by rw [addr_lcpi1]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨9, by decide, by rw [addr_memLinkPool]; exact inSec_link (by decide) (by decide)⟩
+  · exact ⟨9, by decide, by rw [addr_linksRehashPool]; exact inSec_link (by decide) (by decide)⟩
   · rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨7, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
     · exact ⟨8, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
@@ -319,7 +366,7 @@ open ProverX64V3Clmul.Execute (errConsts errConstRegions unknownFnLabel lineTemp
 theorem byteAt_pop {k i : Nat} (hk : k < 3) (hi : i < 0x40) :
     byteAt (popAddr k + i) = (errConsts.getD (2 + k) ("", [])).2.getD i 0 := by
   rw [show popAddr k + i = roAddr 21 + (0x100 + 0x40 * k + i) by simp only [popAddr]; omega,
-    byteAt_ro (by decide) (by omega), roByte_21_hi (by omega),
+    byteAt_ro (by decide) (by omega), roByte_21_hi (by omega) (by omega),
     show (0x100 + 0x40 * k + i - 0x100) / 0x40 = k by omega,
     show (0x100 + 0x40 * k + i - 0x100) % 0x40 = i by omega]
 
@@ -332,23 +379,45 @@ theorem bytesAt_pop {k : Nat} (hk : k < 3) {bs : List UInt8}
   refine bytesAt_wmem (by rw [e]; simp only [popAddr, roAddr, roBase]; omega) fun i hi ↦ ?_
   rw [e, byteAt_pop hk (by omega), hb, getD_of_lt _ hi]
 
-/-- The strings are sections `20` and `21` (`Stream::pop`'s templates in `21`'s slot). -/
+/-- `format_inner`'s constant `k`'s byte `i`, in section `21`'s slot. -/
+theorem byteAt_fmt {k i : Nat} (hk : k < 2) (hi : i < 0x100) :
+    byteAt (fmtAddr k + i) = (errConsts.getD (5 + k) ("", [])).2.getD i 0 := by
+  rw [show fmtAddr k + i = roAddr 21 + (0x400 + 0x100 * k + i) by simp only [fmtAddr]; omega,
+    byteAt_ro (by decide) (by omega), roByte_21_fmt (by omega),
+    show (0x400 + 0x100 * k + i - 0x400) / 0x100 = k by omega,
+    show (0x400 + 0x100 * k + i - 0x400) % 0x100 = i by omega]
+
+/-- **`format_inner`'s constant `k`** at `fmtAddr k`: its bytes. -/
+theorem bytesAt_fmt {k : Nat} (hk : k < 2) {bs : List UInt8}
+    (hb : (errConsts.getD (5 + k) ("", [])).2 = bs) (hl : bs.length ≤ 0x100) :
+    BytesAt wmem (BitVec.ofNat 64 (fmtAddr k)) bs := by
+  have e : (BitVec.ofNat 64 (fmtAddr k)).toNat = fmtAddr k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [fmtAddr, roAddr, roBase]; omega)]
+  refine bytesAt_wmem (by rw [e]; simp only [fmtAddr, roAddr, roBase]; omega) fun i hi ↦ ?_
+  rw [e, byteAt_fmt hk (by omega), hb, getD_of_lt _ hi]
+
+/-- The strings are sections `20` and `21` (`Stream::pop`'s templates and `format_inner`'s constants in
+`21`'s slot). -/
 theorem errConstRegions_sec : ∀ r ∈ errConstRegions, ∃ j, 20 ≤ j ∧ j < 22 ∧ InSec j r := by
   intro r hr
   simp only [errConstRegions, errConsts, List.map_cons, List.map_nil, List.mem_cons,
     List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact ⟨20, by decide, by decide, by rw [addr_unknownFn]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨21, by decide, by decide, by rw [addr_lineTemplate]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨21, by decide, by decide, by rw [addr_popMiss]; exact inSec_pop (by decide) (by decide)⟩
   · exact ⟨21, by decide, by decide, by rw [addr_popExh]; exact inSec_pop (by decide) (by decide)⟩
   · exact ⟨21, by decide, by decide, by rw [addr_popLen]; exact inSec_pop (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by
+      rw [addr_fmtDigits, fmtDigits_length]; exact inSec_fmt (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by
+      rw [addr_strWriteVt, strWriteVtBytes_length]; exact inSec_fmt (by decide) (by decide)⟩
 
 /-- **The strings, for a call with `S` bytes of stack.** -/
 theorem errConstsAt {S : Nat} (hS : S + 8 ≤ 0x40000000) : ErrConstsAt wσ wm S := by
   refine ⟨fun p hp ↦ ?_, fun r hr ↦ ?_⟩
   · simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · rw [addr_unknownFn]
       exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
     · rw [addr_lineTemplate]
@@ -360,6 +429,10 @@ theorem errConstsAt {S : Nat} (hS : S + 8 ≤ 0x40000000) : ErrConstsAt wσ wm S
       exact bytesAt_pop (k := 1) (by decide) rfl (by decide)
     · rw [addr_popLen]
       exact bytesAt_pop (k := 2) (by decide) rfl (by decide)
+    · rw [addr_fmtDigits]
+      exact bytesAt_fmt (k := 0) (by decide) rfl (by rw [fmtDigits_length]; decide)
+    · rw [addr_strWriteVt]
+      exact bytesAt_fmt (k := 1) (by decide) rfl (by rw [strWriteVtBytes_length]; decide)
   · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
     unfold InSec at hs
     exact constArea hS (by simp only [roAddr, roBase] at *; omega)

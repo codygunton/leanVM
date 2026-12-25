@@ -174,7 +174,7 @@ theorem rod_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **A byte of the dispatch's regions** (`rsD`, below `rD`): one of S1's, the pool's or `.LCPI325_0`'s, a
 `StartByte`. -/
-theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsD_start [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -195,9 +195,9 @@ theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83]
-    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
+    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := ⟨twoLe T, .inl (inR _ hi)⟩
     obtain ⟨-, hown, -, hsc⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
+    have hpool := h.2.2.2.2.1.1.2.1 (twoLe T)
     exact ⟨hown, hpool.pool.2.2.1 i hi, fun x hx hxq => taken_shared h hx (.inl hp) hxq,
       fun x hx hxq => hsc ⟨x, List.mem_append_left _ (line_reg hx), hxq⟩⟩
   · rw [show (rsD ++ rest)[20]? = some (87, 16) from rfl, Option.map_some, Option.some.injEq,
@@ -206,28 +206,47 @@ theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     rw [h87]
     exact rod_start h hS8 lcpi0_rod (lcpi0_ok (σ := σs) h hS8).2.1 hi
 
+/-- A region of a cut with S3's regions is one of them. -/
+theorem rs3_lt_of (hAr : A.rs = rs3) {d : MachineData} {r : Nat} {x : BitVec 64 × Nat}
+    (hrb : (A.envAt k g d).regions[r]? = some x) : r < rs3.length := by
+  rw [show (A.envAt k g d).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb
+  by_contra hr
+  rw [List.getElem?_eq_none (by omega)] at hrb
+  cases hrb
+
+/-- **A byte of S3's regions but S2's blocks** (21, 22, 24), at a cut with S3's regions first: one of S1's, the
+pool's or a table's, a `StartByte`. -/
+theorem rs3_startX [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {r : Nat} (hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24) (hr25 : r < rs3.length) {b : BitVec 64} {n : Nat}
+    (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    StartByte σs T sc a m0 (b + BitVec.ofNat 64 i) := by
+  have hrb' := hrb
+  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr,
+    List.getElem?_append_left hr25] at hrb'
+  rcases (show r < rD ∨ r = 23 by unfold rD rLcpi0 rPool; have : rs1.length = 19 := rfl; rw [rs3_len] at hr25; omega)
+    with hrD | rfl
+  · exact rsD_start h hS8 hA (rest := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)] ++ ex)
+      (by rw [hAr, rs3, List.append_assoc]) hAl hg h83 h87 hrD hrb hi
+  · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+    obtain ⟨rfl, rfl⟩ := hrb'
+    rw [h165]
+    exact rod_start h hS8 lcpi1_rod (lcpi1_ok h hS8).2.1 hi
+
 /-- **A byte of S3's regions but S2's blocks** (21, 22, 24): one of S1's, the pool's or a table's, a
 `StartByte`. -/
-theorem rs3_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rs3_start [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
     (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {r : Nat} (hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24) {b : BitVec 64} {n : Nat}
     (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    StartByte σs T sc a m0 (b + BitVec.ofNat 64 i) := by
-  have hrb' := hrb
-  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
-  rcases (show r < rD ∨ r = 23 ∨ 25 ≤ r by unfold rD rLcpi0 rPool; have : rs1.length = 19 := rfl; omega) with
-    hrD | rfl | hr25
-  · exact rsD_start h hS8 hA (rest := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)]) (by rw [hAr]; rfl) hAl hg
-      h83 h87 hrD hrb hi
-  · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-    obtain ⟨rfl, rfl⟩ := hrb'
-    rw [h165]
-    exact rod_start h hS8 lcpi1_rod (lcpi1_ok h hS8).2.1 hi
-  · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
-    cases hrb'
+    StartByte σs T sc a m0 (b + BitVec.ofNat 64 i) :=
+  rs3_startX h hS8 hA (ex := []) (by rw [hAr, List.append_nil]) hAl hg h83 h87 h165 hr (rs3_lt_of hAr hrb) hrb hi
 
 end
 
@@ -239,7 +258,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σs : RtState} {T : Nat}
 
 /-- **A block handed out along the fragment** holds no byte of S3's regions, when its size is none of S2's
 blocks'. -/
-theorem fresh_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh_off3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -275,18 +294,20 @@ theorem fresh_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       obtain ⟨rfl, rfl⟩ := hrb'
       exact live_apart hla hf.1.1 hb3.2.2.1.1.1 (fun he => hn.2.2 (congrArg Prod.snd he)) hq (inR _ hi)
 
-/-- **A block of `a.taken`** holds no byte of S3's regions: S2's blocks were the start runtime's or unmapped. -/
-theorem taken_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
+/-- **A block of `a.taken`** holds no byte of S3's regions, at a cut with S3's regions first: S2's blocks were the
+start runtime's or unmapped. -/
+theorem taken_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
     (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (hb3 : Blocks3 σs T sc m0 g σ d) {b : BitVec 64 × Nat} (hb : b ∈ a.taken)
-    {r : Nat} {bb : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (bb, n)) {i : Nat}
+    {r : Nat} (hr25 : r < rs3.length) {bb : BitVec 64} {n : Nat}
+    (hrb : (A.envAt k g st.data).regions[r]? = some (bb, n)) {i : Nat}
     (hi : i < n) : ¬ InRange b.1 b.2 (bb + BitVec.ofNat 64 i) := by
   intro hq
   by_cases hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
-  · exact (rs3_start h hS8 hA hAr hAl hg h83 h87 h165 hr hrb hi).2.2.1 b hb hq
+  · exact (rs3_startX h hS8 hA hAr hAl hg h83 h87 h165 hr hr25 hrb hi).2.2.1 b hb hq
   · have hs : b ∈ σs.live := h.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
     have hla0 : LiveApart σs m0.dmem := h.rtPre.2.2.1
     have fresh : ∀ {y : BitVec 64 × Nat}, FreshB σs T sc [] σ m0 y d → bb = y.1 → n = y.2 → False := by
@@ -304,7 +325,8 @@ theorem taken_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         exact h.scratchPre _ ⟨x, line_reg hx, hin⟩
           ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb)), hq⟩
     have hrb' := hrb
-    rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
+    rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr,
+      List.getElem?_append_left hr25] at hrb'
     rcases (show r = 21 ∨ r = 22 ∨ r = 24 by omega) with rfl | rfl | rfl
     · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
       exact fresh hb3.1 hrb'.1.symm hrb'.2.symm
@@ -312,6 +334,17 @@ theorem taken_off3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       exact fresh hb3.2.1 hrb'.1.symm hrb'.2.symm
     · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
       exact fresh hb3.2.2.1 hrb'.1.symm hrb'.2.symm
+
+/-- **A block of `a.taken`** holds no byte of S3's regions: S2's blocks were the start runtime's or unmapped. -/
+theorem taken_off3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {σ : RtState} {d : MachineData} (hb3 : Blocks3 σs T sc m0 g σ d) {b : BitVec 64 × Nat} (hb : b ∈ a.taken)
+    {r : Nat} {bb : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (bb, n)) {i : Nat}
+    (hi : i < n) : ¬ InRange b.1 b.2 (bb + BitVec.ofNat 64 i) :=
+  taken_off3X h hS8 hA (ex := []) (by rw [hAr, List.append_nil]) hAl hg h83 h87 h165 hb3 hb (rs3_lt_of hAr hrb) hrb hi
 
 end
 
@@ -337,7 +370,8 @@ abbrev PF1 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc 
 /-- **The padding block's `free`** (`free(R13)` at 2016, back at 2022): its capacity neither `0` nor `-1`
 (`padCond`), the block the padding's (`PadD3`); the runtime takes it back (`RunOk.free`), the other blocks stay
 live. -/
-theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSf : Sf + 8 ≤ S)
+theorem free4 [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSf : Sf + 8 ≤ S)
     (hfree : FreeSpec rt Sf) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
@@ -462,7 +496,8 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
             (fun e => hsz.1 (congrArg Prod.snd e).symm) (fun e => hsz.2.1 (congrArg Prod.snd e).symm))⟩
 
 /-- **From S4's start** (`c4`): `IN_TASK` cleared, the padding block freed or none, to `cF1`. -/
-theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c4_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
@@ -573,7 +608,7 @@ abbrev PF2 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (
   P4X R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M t
 
 /-- **The outer memory widened by the `Blocks`' buffer** at a cut of S3's regions. -/
-theorem widenF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem widenF [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
     {M : Model4} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
@@ -601,7 +636,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σs : RtState} {T : Nat}
 
 /-- **The `Blocks`' buffer's `free`** (`free(blocks.ptr)` at 2025, back at 2027): its capacity not `0`
 (`blocksCond`); the runtime takes it back (`FreesTo`, from `R` to `R₂`). -/
-theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSf : Sf + 8 ≤ S)
+theorem freeF1 [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSf : Sf + 8 ≤ S)
     (hfree : FreeSpec rt Sf) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) {M : Model4} {g : Nat → BitVec 64}
     {st st1 : MachineState}
@@ -696,7 +732,7 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     have hB41 := Bufs4.walk h hS8 hA rfl hg.2.2 (fun _ h => absurd h List.not_mem_nil) (fun _ _ => rfl) hm (writes_callS4 hok4)
       hkb1 hB4 hb3.2.2.1
     have hB42 := hB41.free h hS8 hSf hrsp1 hW hla hbl (fun x hx => fne (hB41.fresh hW hx).1.2.1)
-      (fun h0 => fne (Or.resolve_left hB41.2.2.2.2.2.2 h0).1.1.2.1) hpost hlive hkb
+      (fun h0 => fne (Or.resolve_left hB41.2.2.2.2.2.2.2 h0).1.1.2.1) hpost hlive hkb
       (gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSf hr1 hrsp1 hpost
         fun q hq => .inr (.inr ⟨_, tkB_sub hbt, hq⟩))
     refine ⟨PR.move hPR (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
@@ -720,7 +756,8 @@ theorem freeF1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **From the padding block's `free`** (`cF1`): the `Blocks`' buffer freed or none, to `cF2`; the outer memory
 widened by the buffer, the runtime along the fragment `R₂` from there. -/
-theorem cF1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cF1_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) (hRR : ∀ σ d, R σ d → R₂ σ d)

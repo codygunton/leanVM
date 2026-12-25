@@ -345,7 +345,7 @@ theorem pub_lock {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (L : LockCod
   subst hd
   set d := st.data.dmem with hd
   have hP : ∀ i < poolBytes, PoolMem p wp T d (p + BitVec.ofNat 64 i) := fun i hi ↦
-    .inl (inRange_add (by decide) hi)
+    ⟨hT2, .inl (inRange_add (by decide) hi)⟩
   have hPS : ∀ i < poolStaticBytes, Statics (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inl (inRange_add (by decide) hi))
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
@@ -371,10 +371,10 @@ theorem pub_lock {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (L : LockCod
       hF.apart (by decide) fun i hi ↦ hpp.lowPool _ (hP i hi)
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.not_statics (.inl hin) (hPS i hi)
+        hpp.pre.not_statics ⟨hT2, .inl hin⟩ (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.not_statics (.inl hin) (hGS i hi)
+        hpp.pre.not_statics ⟨hT2, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01

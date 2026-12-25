@@ -15,11 +15,12 @@ indexed in `coarse` (`b28`, `Index::insert`): at `b29`, the local `GPow` holds `
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim run_blk wordAt_write load_word
-  callS_then wordAt_of_copy)
+  callA_then wordAt_of_copy)
 
 @[expose] public section
 
@@ -232,13 +233,13 @@ theorem agree_of_call {B : List Region} {d d' : DataMem} {o : Nat}
 
 /-- **From `b25` to `b29`**, or a stop. -/
 theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
-    (hidx : IndexNewSpec c.rt (c.T + 80)) (hins : InsertSpec c.rt (c.T + 32))
+    (hidx : IndexNewSpec c.rt (c.T + 80)) (hins : InsertAllocSpec c.rt (c.T + 32))
     (hcpy : MemcpySpec c.S) {st : MachineState} (H : AtTail k c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ AtGP k c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ AtGP k c st') st := by
   obtain ⟨hpc, hrsp, hdf, σ, p, cr, rg, hp1, hpows⟩ := H
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
-  have hstop : ∀ st', AtStop st' →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ AtGP k c st') st' :=
+  have hstop : ∀ st', AtAllocFailure st' →
+      Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ AtGP k c st') st' :=
     fun st' h ↦ .done _ (.inl h)
   have hpB : ∀ i < 8, InRegions [(p, 8)] (p + BitVec.ofNat 64 i) :=
     fun i hi ↦ ⟨_, List.mem_cons_self, inRange_off0 hi⟩
@@ -435,7 +436,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
     · exact List.sublist_append_right _ _
     · rw [hkey]; exact one_ne_zero
     · rw [hkey]; exact hm0 1
-  refine callS_then hpc7 (hins σ4 h2 Index.new) hpre (fun st8 hpc8 hrsp8 hpost ↦ ?_) hstop
+  refine callA_then hpc7 (hins σ4 h2 Index.new (by simp [Index.new])) hpre (fun st8 hpc8 hrsp8 hpost ↦ ?_) hstop
   unfold InsertPost at hpost
   rw [e, erdi7] at hpost
   obtain ⟨hdf8, σ8, h2', hrt8, hown8, hix8, hswap8, -, hmv8, hhk8⟩ := hpost

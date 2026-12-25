@@ -236,9 +236,11 @@ theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S')
 theorem EnvVarDbgProfSpec.up (h : EnvVarDbgProfSpec rt S) (hle : S ≤ S') :
     EnvVarDbgProfSpec rt S' := fun σ =>
   Spec.weaken (h σ)
-    (fun _ ⟨a, al, df, dx, k, knw, ks, mp, nw, ga, ns⟩ =>
+    (fun _ ⟨a, al, df, dx, k, knw, ks, mp, nw, ga, ns, lk⟩ =>
       ⟨RtPre.down hle a, al, df, dx, k, knw, fun i hi hs => ks i hi (scratch_mono a.1 hle hs), mp,
-        nw, ga, fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩⟩)
+        nw, ga, fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩,
+        lk.1, lk.2.1, lk.2.2.1, lk.2.2.2.1,
+        fun i hi => ⟨fun hs => (lk.2.2.2.2 i hi).1 (scratch_mono a.1 hle hs), (lk.2.2.2.2 i hi).2⟩⟩)
     fun _ _ hm ⟨⟨σ', p, ng, l, hh, w1, w2⟩, d⟩ => ⟨⟨σ', RtPost.up hm.1.1 hle p, ng, l, hh, w1, w2⟩, d⟩
 
 /-- **The covariant contracts at a larger budget**: every contract of `Contracts` but `drain`'s and

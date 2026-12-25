@@ -444,7 +444,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
     r15 := hr15.trans hO.r15
     keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (hdW p hd)).trans
       (hO.keep p hpF hfw)
-    err := ⟨σ2, h1, s, tb1, rs', eb, hst2, hrows, hst.1, hst.2, hnot⟩
+    err := ⟨σ2, h1, s, tb1, rs', eb, hst2, hrows, hst.1, hst.2, hnot, hown⟩
     regs := hR }
 
 /-- **The handler's `OpErrOut` at an error exit** `x` after a step (`opErrOut_of`): from the state

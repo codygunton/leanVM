@@ -58,6 +58,9 @@ abbrev Entry [Kraken.Labels] : Prop :=
 /-- What the closure's callees read besides the words: the lists, the hints, their names. -/
 abbrev Rd (p : BitVec 64) : Prop := PlanReads c.m0.dmem c.e c.ls c.hp p
 
+/-- The hints' names' bytes, which the parts' names point to. -/
+abbrev Nm (p : BitVec 64) : Prop := HintNames c.m0.dmem c.ls c.hp p
+
 /-- The tasks' slots. -/
 abbrev Slots (p : BitVec 64) : Prop := c.e.Slots c.start c.stop p
 

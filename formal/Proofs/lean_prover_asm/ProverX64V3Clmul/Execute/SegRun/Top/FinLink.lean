@@ -597,7 +597,7 @@ theorem FinEnv.of_pre {c : Ctx} {σ : RtState} {x es bl tb} {d : DataMem}
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d)) :
     FinEnv c σ d where
   ro := h.segRo.1.2.2.2.2.1
-  app := h.segRo.1.2.2.2.2.2
+  app := h.segRo.1.2.2.2.2.2.1
   area r hr := by
     obtain ⟨hm, hn, hg, hx⟩ := h.segRo.2.1 r (finishRoRegions_sub r hr)
     exact ⟨⟨hm, hn, fun i hi ↦ (hx i hi).1, fun i hi ↦ (hx i hi).2.1⟩, hg⟩
@@ -692,7 +692,7 @@ theorem AtFin.finEnv (h : AtFin c s t yp p n es' bl own σ tb st)
       · exact hnone h1
       · exact hww ⟨r', List.mem_append_right _ hr', hq'⟩
   obtain ⟨f40, fnw, c40, cnw, jt, jtl⟩ := h0.segRo.1.2.2.2.2.1
-  obtain ⟨av, tnw, toff⟩ := h0.segRo.1.2.2.2.2.2
+  obtain ⟨av, tnw, toff⟩ := h0.segRo.1.2.2.2.2.2.1
   have hf : ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
     List.mem_append_left _ List.mem_cons_self
   have hc : ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=

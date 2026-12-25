@@ -437,7 +437,7 @@ theorem op_post_fp (P : OpPre c s op m) {fw : BitVec 64 → Prop}
     exact .done _ (.inl ⟨fun p hp ↦ hk p (.inl hp),
       .inl ⟨hpc, _, hon, hstp, hrun, ⟨hrows, hpend, hnb⟩, hN.pc, hpcLt, lt_of_wordAt4 hN.fp⟩⟩)
   · have hk := keepN hE.toOpEnd
-    obtain ⟨σ', h', mem', tb', rs', eb, hstep, hra, herr, -, hfresh⟩ := hE.err
+    obtain ⟨σ', h', mem', tb', rs', eb, hstep, hra, herr, -, hfresh, hownE⟩ := hE.err
     -- `fp`'s bytes stay mapped: the run's `fp` is the word there.
     have hfp : WordAt st.data.dmem (c.slot 124) 4 (wordOf st.data.dmem (c.slot 124) 4) :=
       ⟨fun i hi ↦ hstep.frame.1 _ (h.held.fp.1 i hi), rfl⟩
@@ -449,7 +449,7 @@ theorem op_post_fp (P : OpPre c s op m) {fw : BitVec 64 → Prop}
       exact herr
     refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr0 hE.regs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr⟩ ↦ .inl ⟨fun p hp ↦ ?_,
-        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
+        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun, hownE⟩⟩
     · rw [hfr p (keepB_inFrame hnw (.inl hp)) (keepB_scratch hsc hnw (.inl hp))]
       exact hk p (.inl hp)
     · have h1 := hfresh b hb

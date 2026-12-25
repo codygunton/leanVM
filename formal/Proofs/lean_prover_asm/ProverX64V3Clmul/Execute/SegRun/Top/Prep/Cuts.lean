@@ -118,8 +118,9 @@ def envW : List Write :=
   [⟨0, 536, 8, .var 61⟩, ⟨0, 544, 8, .var 58⟩, ⟨0, 552, 8, .lit 0⟩, ⟨0, 712, 8, .var 58⟩,
     ⟨0, 1712, 8, .ptr 0 712⟩, ⟨0, 1720, 8, .ptr 0 1032⟩, ⟨0, 456, 8, .ptr 0 1712⟩]
 
-/-- `2006` (`Launch`). -/
-def cLaunch : Cut2 := pc 2006 [] (words := parW ++ pagesW ++ capW ++ envW)
+/-- `2006` (`Launch`): RBX the outputs' bytes, which the dispatch keeps for the merge. -/
+def cLaunch : Cut2 :=
+  pc 2006 [(.rbx, .bin .mul .W64 (.var 46) (.lit 584))] (words := parW ++ pagesW ++ capW ++ envW)
 
 /-- The cuts of part (b)'s walks: its own, the stops `4927`, `4929` (the outputs' `handle_error`)
 and `5076` (the pages' copy's). -/

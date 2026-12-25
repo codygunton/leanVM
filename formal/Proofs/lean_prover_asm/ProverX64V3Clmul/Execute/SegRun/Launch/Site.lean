@@ -18,6 +18,9 @@ call (`2063`, returning to `2066`), the join (`CLOSED` in RDX from `2067`, the l
 `2078`, the release from `2083`), the clear (`2128`) and the end (`2131`, `Ran`). The head tests no task
 count and the inline path no `n = 0`: the kit's `HeadCodeT` and `InlCodeT` (`DispKit.Threads`).
 
+RBX, the outputs' bytes (`imulq $584`, directive 1984), is kept from the head to the end (`outRegs`):
+the merge's setup reads it at `2131`.
+
 The kit's frame is `segments::run`'s from `R - 16` (`R` its RSP in the body): `2464` bytes up to and
 with the return address (`R + 2440`), so the code's `o(%rsp)` is the kit's offset `o + 16`.
 -/
@@ -58,10 +61,13 @@ def segK : DispSite where
   tramp := segTramp
   slots := [(32, 8, .lock)]
   hslots := []
-  callRegs := []
-  outRegs := []
+  callRegs := [(.rbx, .kept .rbx)]
+  outRegs := [(.rbx, .kept .rbx)]
   headRegs := []
   itO := 80
+
+/-- The register the dispatch keeps, at the inline path and the pool: RBX, the outputs' bytes. -/
+def kRs : List (Reg64 × Sym) := [(.rbx, .reg .rbx)]
 
 /-- The wake loop's registers: the counter R12, the limit R14, the workers R15 (`syscall` through
 its GOT slot; RBX, unused, as `sys`), RBX and RBP (the `Pool`) kept. -/

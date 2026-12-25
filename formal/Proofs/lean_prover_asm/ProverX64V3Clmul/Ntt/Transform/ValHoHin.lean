@@ -42,15 +42,16 @@ namespace Call
 variable [Host] (c : Call)
 
 /-- **The hand-over's call's run through `drain`**, on either of `drain`'s routes: the claims of a tiling of the
-tasks, in some order, up to `Same`, outside the call's own bytes (`transform`'s stack, the pool's counter), the cells
-and what the runtime could change at the call but for blocks new and kept; the job's heap in place, gaining only blocks
-the call allocated or old lines it gave up (`HeapOld`), all of the one run (`JobValOld`). It does not bound the new live
-blocks: a block leaked outside the heap has no stated contents (`TransformPostAt`). The race-free route's order keeps
-each worker's claims, a permutation. -/
+tasks, in some order, up to `Same`, outside the call's own bytes (`transform`'s stack, with two threads or more the
+pool's counter), the cells and what the runtime could change at the call but for blocks new and kept; the job's heap in
+place, gaining only blocks the call allocated or old lines it gave up (`HeapOld`), all of the one run (`JobValOld`). It
+does not bound the new live blocks: a block leaked outside the heap has no stated contents (`TransformPostAt`). The
+race-free route's order keeps each worker's claims, a permutation. -/
 def HoRun (σc : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   JobValOld c.T c.hoN c.hoEff c.j.Same
-    (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
+    (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨
+      (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF c.sc.tbs
     c.sc.off c.H σc lines σ' lines' m m'
 
 /-- **What the hand-over's dispatch did** (the site's `Val`): `drain`'s facts on either route (`Call.HoRun`, its own
@@ -241,10 +242,11 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
     rintro m ⟨hpre, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hok⟩, hstk, hrdi, hT2⟩
     exact (c.ho_drain h hc hnf hdl hho hSs hslot hx hg hFrs hF hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5, a6, a7, a8,
       a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq),
-      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hok⟩).mono
+      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩,
+      hok⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
         ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
-          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
+          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ ⟨hT2, hrdi ▸ h⟩)⟩)⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
     refine ⟨⟨drainInLin_of_head hI hA' hSd' ((hHead g st hA).pub w0) (c.ho_jobBytes h hS hs4 hdn hI)

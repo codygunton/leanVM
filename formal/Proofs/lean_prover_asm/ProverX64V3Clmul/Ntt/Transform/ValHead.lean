@@ -93,39 +93,8 @@ theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.w
       ¬ InRegions (c.sc.regions c.T) q := by
   obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
-  obtain ⟨htopo, hpool, ⟨w0, hw0, -⟩, -, -⟩ := hPR.1
-  have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped c.m0.dmem a n → InRange a n q → (c.m0.dmem.get? q).isSome :=
-    fun hm hin ↦ by
-      have := hm _ hin
-      rwa [ProverAsm.Runtime.eq_add_off] at this
   obtain ⟨h1, h2, h3, h4⟩ := hSA.2.2.2 q hq
-  refine ⟨?_, h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-  obtain ⟨hp0, hp8, -, -, -, -, -, -, -, -, -, hpm, hnp⟩ := hpool.pool
-  rcases hq with hq | hq | hq | hq | hq
-  · exact hpm q hq
-  · -- `TOPOLOGY`'s 20 bytes: its two words and the `Once` word
-    obtain ⟨perf, eff, ht0, ht8, ht16, -⟩ := htopo
-    obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
-    have e : ∀ o, o ≤ j → addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 (j - o) =
-        addrOf topologyLabel + BitVec.ofNat 64 j := fun o ho ↦ by
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show o + (j - o) = j by omega]
-    unfold topoBytes at hj
-    by_cases h8 : j < 8
-    · exact ht0.1 j h8
-    by_cases h16 : j < 16
-    · have := ht8.1 (j - 8) (by omega)
-      rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, e 8 (by omega)] at this
-    · have := ht16.1 (j - 16) (by omega)
-      rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, e 16 (by omega)] at this
-  · -- `POOL`'s 12 bytes: its word and the `Once` word
-    obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
-    by_cases h8 : j < 8
-    · exact hp0.1 j h8
-    · have := hp8.1 (j - 8) (by unfold poolStaticBytes at hj; omega)
-      rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add,
-        show 8 + (j - 8) = j by omega] at this
-  · exact hm hw0.1 hq
-  · exact hm hnp.1 hq
+  exact ⟨PoolReady.reads_mapped hPR (.inl hq), h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩⟩
 
 /-- **A region of `TransformPre`'s**: its bytes off the stack, none of the runtime's, no GOT slot's, no scratch's, none
 a dispatch reads. -/
@@ -258,7 +227,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   have hvs := hVts _ hvt
   refine ⟨h.kframeOk hS hK w0, fun q hq ↦ ?_, fun q hq hs ↦ ?_,
     fun q hq ↦ ownc q (hRt.2.2.2.1 q (hst hq)) ?_ fun hr ↦ hIDP.2.1 q hr (hst hq),
-    fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hst hq), hD.1, ?_, fun _ ↦ hPR.1.2.1, hTls, fun q hs ↦ ?_,
+    fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hst hq), hD.1, ?_, hPR.1.2.1, hTls, fun q hs ↦ ?_,
     fun q hs ↦ ?_, fun i hi q hq hf ↦ ?_, ?_⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists (hst hq)
     exact hK0 _ (hRt.1.2.2 j hj)

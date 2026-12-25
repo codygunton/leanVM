@@ -14,6 +14,7 @@ result. `mergeHead_toSteps` composes them.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
@@ -67,7 +68,7 @@ theorem mergeHead_toSteps (hp : Placed code c.k) (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
     (kS : ∀ (it : BitVec 64) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
         g' st' → Eventually (step1 Host.exe) R st') :

@@ -153,6 +153,7 @@ theorem tls_step (hp : Placed code k) (he : Entry c) {tb : BitVec 64}
         evTab := hP.evTab
         g49 := hP.g49
         chunks := hP.chunks
+        chTab := hP.chTab
         rt := ⟨σ'', bl, Fr.RtNow.same hrt1 hkm hpost hlive hh, hT⟩
         g51 := by rw [h51, hrax, hrdi1, hw1]; exact BitVec.add_zero _ }
 

@@ -12,9 +12,9 @@ the `n` ops (a `u32` per `pc`, zero for none), and the events' buffer, `malloc(3
 entries of the hint map. Each step goes from a cut of `ExecOnce.Cuts1` to the next, or to a stop.
 
 `Entry1 c nc h`: what these steps read of the program beyond `Entry`: `n` (`nc`) the ops' length at
-`16`, `4 n` without overflow; `h` the hint map's items at `96`, `32 h` without overflow. The glue
-(`ExecOnce.Glue1`) gives both from `ProgramLaws` (`VecIn`'s `NoWrap` of the ops, `HintMapIn`'s
-buckets below the control bytes).
+`16`, `4 n` without overflow; `h` the hint map's items at `96`, `32 h` at most `2^63 - 8`. The glue
+(`ExecOnce.Glue1`) gives both from `ProgramLaws` and the program's live blocks (`VecIn`'s `NoWrap` of
+the ops; the hint map's table, a live block of fewer than `2^63` bytes).
 
 The facts at each cut (`P1Base`: the direction flag, `main_frame` below `MAX_CELLS`, no stream given
 twice, ghost 31 `n`):
@@ -27,13 +27,13 @@ twice, ghost 31 `n`):
 - `PHm` at `hloop`: the events' buffer (ghost 34) and capacity (ghost 35): `h = 0`, the dangling `8`
   and `0`, or the block of `32 h` bytes and `h`.
 
-The steps: `ok_step`, `calRet_step` (null: `handle_error`, a stop), `sz_step` (capacity overflow:
-`handle_error`, a stop; see below), `mal_step`, `malRet_step` (null: `handle_error`, a stop).
+The steps: `ok_step`, `calRet_step` (null: `handle_error`, a stop), `sz_step` (`32 h` fits),
+`mal_step`, `malRet_step` (null: `handle_error`, a stop).
 
-Every stop here is `handle_error`, an allocation failure's entry (`AtAllocFailure`, as
-`SpecOrAlloc` asks; P0's `format_inner` stop stays `AtStop`). The capacity overflow at 119
-(`32 h > isize::MAX - 7`) is taken as that stop (Agent B's decision, 2026-12-25), so no hypothesis is
-needed; showing it dead would need `32 h ≤ 2^63 - 8`, which no fact in memory gives.
+Every stop here is `handle_error` after an allocation returned null, an allocation failure
+(`AtAllocFailure`, as `SpecOrAlloc` asks; P0's `format_inner` stop stays `AtStop`). The capacity
+overflow at 119 (`32 h > isize::MAX - 7`, `handle_error` with RDI zero) is an internal panic, not an
+allocation failure: `sz_step` shows it dead, from `Entry1.hintsFit`.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -48,12 +48,29 @@ open ProverAsm.Statement (AtAllocFailure)
 @[expose] public section
 
 /-- **What P1's first buffers read of the program**: the ops' length `nc` at `16` and the hint map's
-items `h` at `96`, `4 nc` and `32 h` without overflow. -/
+items `h` at `96`, `4 nc` without overflow, `32 h` within `Layout::array`'s bound for an alignment
+of `8`. -/
 structure Entry1 [Kraken.Labels] (c : Call) (nc h : Nat) : Prop where
   code : WordAt c.m0.dmem (c.prog + 16#64) 8 nc
   codeLt : 4 * nc < 2 ^ 64
   hints : WordAt c.m0.dmem (c.prog + 96#64) 8 h
-  hintsLt : 32 * h < 2 ^ 64
+  hintsFit : 32 * h ≤ 2 ^ 63 - 8
+
+theorem Entry1.hintsLt [Kraken.Labels] {c : Call} {nc h : Nat} (he1 : Entry1 c nc h) :
+    32 * h < 2 ^ 64 := by
+  have := he1.hintsFit
+  omega
+
+/-- **The code's test of the events' buffer's size** (104 to 117), `x` the map's items: `x` below
+`2^59` (`setne`) and `32 x` at most `2^63 - 8` (`seta`), the two flags' `or` zero. -/
+def fitS (x : Sym) : SBool :=
+  .cmp .eq .W8 (.bin .or .W8
+    (.bin .merge .W8 (.lit 9223372036854775800)
+      (.ite (.and (.not (.cmp .ult .W64 (.bin .shl .W64 x (.lit 5)) (.lit 9223372036854775800)))
+        (.not (.cmp .eq .W64 (.bin .shl .W64 x (.lit 5)) (.lit 9223372036854775800))))
+        (.lit 1) (.lit 0)))
+    (.bin .merge .W8 (.bin .shr .W64 x (.lit 59))
+      (.ite (.not (.cmp .eq .W64 (.bin .shr .W64 x (.lit 59)) (.lit 0))) (.lit 1) (.lit 0)))) (.lit 0)
 
 /-- `n` zero bytes at `p`. -/
 def Zeros (d : DataMem) (p : BitVec 64) (n : Nat) : Prop := BytesAt d p (List.replicate n 0)
@@ -135,17 +152,54 @@ theorem zE {E : Env} {j : Nat} :
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
 
-/-- `32 h`, as `shl $5` forms it. -/
-theorem eval_h32 {E : Env} (h33 : E.vars 33 = BitVec.ofNat 64 h) (hlt : 32 * h < 2 ^ 64) :
-    h32S.eval E = BitVec.ofNat 64 (32 * h) := by
-  simp only [h32S, Sym.eval, BinOp.apply, low_W64, ext_W64]
-  rw [show shiftCount .W64 (BitVec.ofNat 64 5) = 5 from rfl, h33]
+omit [Host] in
+/-- `shl $5` of `h` is `32 h`. -/
+theorem shl5_apply (hlt : 32 * h < 2 ^ 64) :
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 h) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * h) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 5) = 5 from rfl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     Nat.mod_eq_of_lt (by omega : h < 2 ^ 64),
     Nat.mod_eq_of_lt (by show h * 32 < 2 ^ 64; omega)]
   simp only [Width.bits]
   omega
+
+/-- `32 h`, as `shl $5` forms it. -/
+theorem eval_h32 {E : Env} (h33 : E.vars 33 = BitVec.ofNat 64 h) (hlt : 32 * h < 2 ^ 64) :
+    h32S.eval E = BitVec.ofNat 64 (32 * h) := by
+  simp only [h32S, Sym.eval]
+  rw [h33]
+  exact shl5_apply hlt
+
+/-- **The test passes** for `32 h ≤ 2^63 - 8`. -/
+theorem fitS_true {E : Env} {x : Sym} (hx : x.eval E = BitVec.ofNat 64 h)
+    (hle : 32 * h ≤ 2 ^ 63 - 8) : (fitS x).eval E = true := by
+  have h5 : BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * h) := by
+    rw [hx]
+    exact shl5_apply (by omega)
+  have h59 : BinOp.apply .shr .W64 (x.eval E) (BitVec.ofNat 64 59) = 0#64 := by
+    rw [hx]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [show shiftCount .W64 (BitVec.ofNat 64 59) = 59 from rfl]
+    apply BitVec.eq_of_toNat_eq
+    show (BitVec.ofNat 64 h >>> 59).toNat = 0
+    rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : h < 2 ^ 64),
+      Nat.shiftRight_eq_div_pow]
+    exact Nat.div_eq_of_lt (by omega)
+  have hc : (!(BitVec.ofNat 64 (32 * h)).ult (BitVec.ofNat 64 9223372036854775800) &&
+      !(BitVec.ofNat 64 (32 * h) == BitVec.ofNat 64 9223372036854775800)) = false := by
+    by_cases he : 32 * h = 9223372036854775800
+    · rw [he, beq_self_eq_true, Bool.not_true, Bool.and_false]
+    · have hlt : (BitVec.ofNat 64 (32 * h)).ult (BitVec.ofNat 64 9223372036854775800) = true := by
+        rw [BitVec.ult, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by omega : 32 * h < 2 ^ 64)]
+        show 32 * h < 9223372036854775800
+        omega
+      rw [hlt, Bool.not_true, Bool.false_and]
+  simp only [fitS, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
+  rw [h5, h59, hc]
+  decide +kernel
 
 /-- **A word of the program** at a cut whose dirty range is the frame, as at the entry. -/
 theorem prog_load (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
@@ -386,26 +440,27 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       .inr ⟨hC.nz, rfl, zeros_leaf he (more := []) rfl hA hm hW hrt (List.mem_singleton_self _)
         hzr⟩⟩⟩)
 
-/-- **`sz`'s step**: `32 h` fits, to `mal`; a capacity overflow, `handle_error`'s stop. -/
+/-- **`sz`'s step**: `32 h` fits, to `mal`; the capacity overflow (`handle_error` with RDI zero) is
+dead (`Entry1.hintsFit`). -/
 theorem sz_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtC k c sz (PSz c nc) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c mal (PMal c nc h) g' st') ∨
-      AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c mal (PMal c nc h) g' st') st := by
   have hS : PSz c nc g st.data := hA.p
+  have hh : (sz.envAt k g st.data).load 2 96 8 = BitVec.ofNat 64 h :=
+    h_load he he1 (more := []) rfl rfl hA
+  have hfit := fitS_true (E := sz.envAt k g st.data) (x := .load 2 96 8) hh he1.hintsFit
   refine At2.walk hp hA wSz ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by decide, hpc.1⟩),
+    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => absurd (hfit.symm.trans hc.1) (by decide),
       trivial⟩
   obtain ⟨σ', bl, hrt, hI⟩ := hS.rt
   have hpc' : st'.pc = Host.addrOf (k + mal.i) := hpc
   have hW := edgeOk2_within ok_sz
-  have hh : (sz.envAt k g st.data).load 2 96 8 = BitVec.ofNat 64 h :=
-    h_load he he1 (more := []) rfl rfl hA
-  exact .done _ (.inl ⟨_, At2.next hA hm hpc' ok_sz (fresh2_none (by decide))
+  exact .done _ ⟨_, At2.next hA hm hpc' ok_sz (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := sz) (B := mal) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨⟨⟨hm.df.trans hS.df, hS.mf, hS.none, hS.g31⟩, σ', bl,
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
-      idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI⟩, hh⟩⟩)
+      idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI⟩, hh⟩⟩
 
 /-- **`mal`'s step**: `h = 0`, the dangling buffer `8` of capacity `0`, to `hloop`; or `malloc(32 h)`'s
 return at `malRet`. -/

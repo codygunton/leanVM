@@ -400,9 +400,9 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd =>
     (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
-  rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
-  · exact sh (.inl (.inl h))
-  · exact sh (.inl (.inr (.inl h)))
+  rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
+  · exact sh (.inl ⟨h2, .inl h⟩)
+  · exact sh (.inl ⟨h2, .inr (.inl h)⟩)
   · exact sh (.inr (.inl h))
   · exact sh (.inr (.inr (.inl h)))
   · exact sh (.inr (.inr (.inr (.inr h))))
@@ -418,7 +418,8 @@ theorem PoolNow.keep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtS
     Products.PoolNow σ0 m0 σ T pool wp cell sc taken d' :=
   let ⟨lines, hr, hl, ha⟩ := h
   ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h)
-    (fun _ hb _ => hb) hr.1.2.1.own, hl, fun q hq => (hs q fun hx => hR q hx (.inr (.inl hq))).trans (ha q hq)⟩
+    (fun _ hb _ => hb) (fun q hq => (hr.1.2.1 hq.1).own q hq), hl,
+    fun h2 q hq => (hs q fun hx => hR q hx (.inr (.inl ⟨h2, hq⟩))).trans (ha h2 q hq)⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/

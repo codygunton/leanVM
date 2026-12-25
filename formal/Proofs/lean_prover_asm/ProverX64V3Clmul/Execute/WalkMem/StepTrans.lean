@@ -29,7 +29,7 @@ variable [Host] {c : Ctx} {s s1 s2 s3 : LS} {L L1 L2 : Nat} {eb : List Region}
 /-- **No run** is a step. -/
 theorem Step.refl (h : On c s L m) : Step c s s [] m m := by
   refine ⟨ProverX64V3Clmul.KeccakGkr.Frame.refl h.rt, fun b ↦ ?_, fun b hb ↦ ?_, fun _ ↦ rfl,
-    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩, fun _ hb ↦ absurd hb List.not_mem_nil⟩
   · have ht : tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
     simp only [ht, List.append_nil]
     constructor
@@ -61,26 +61,6 @@ theorem Step.gift_src (h1 : Step c s1 s2 eb m1 m2) {p : BitVec 64}
   · rcases h1.handed b (by simp [hb]) with hb1 | hd
     · exact .inr (.inr ⟨b, hb1, hin⟩)
     · exact (handed_byte hd hin).1
-
-/-- **A block live after a step and none of its state's** is none that a second step hands out
-(those were the runtime's, unmapped or that state's blocks'). -/
-theorem Step.not_handed (hon2 : On c s2 L2 m2) {b : Region} (hbl : b ∈ s2.σ.live)
-    (hb2 : b ∉ s2.blocks) (hpos : 0 < b.2) {σ3 : RtState} {S : Nat}
-    (hd : Handed S s2.σ σ3 (InRegions s2.blocks) m2 m3 b.1 b.2) : False := by
-  have hla := hon2.rt.2.2.1
-  have h0 : InRange b.1 b.2 b.1 := by
-    show (b.1 - b.1).toNat < b.2
-    rw [BitVec.sub_self]; exact hpos
-  rcases (handed_byte hd h0).1 with ho | hu | ⟨c', hc, hin⟩
-  · exact hla.1 b hbl 0 hpos (by
-      rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
-  · have := (hla.2.2 b hbl).1 0 hpos
-    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-    exact not_isNone_of_isSome this hu
-  · have hne : b ≠ c' := fun e ↦ hb2 (e ▸ hc)
-    have hc1 := hon2.held.live c' hc
-    exact not_inRange_of_apart' (hla.2.2 b hbl).2.1 (hla.2.2 c' hc1.1).2.1
-      (apart_of_pairwise hla.2.1 hbl hc1.1 hne) h0 hin
 
 /-- **Two steps in turn**, from loop states the machine holds, the first handing out the blocks
 `eb1` (live after it, none of its state's, not empty), the second `eb2`: one step handing out
@@ -179,7 +159,7 @@ theorem Step.trans_eb {eb1 eb2 : List Region} (hon1 : On c s1 L1 m1) (hon2 : On 
   refine ⟨?_, hlive, fun b hb ↦ ?_, tableStep_trans h1.table h2.table,
     ⟨h2.g.1.trans h1.g.1, h2.g.2.1.trans h1.g.2.1, h2.g.2.2.1.trans h1.g.2.2.1,
     h2.g.2.2.2.trans h1.g.2.2.2⟩, fun h0 ↦ ⟨(h1.mask (h2.mask h0).1).1,
-      (h2.mask h0).2.trans (h1.mask (h2.mask h0).1).2⟩⟩
+      (h2.mask h0).2.trans (h1.mask (h2.mask h0).1).2⟩, fun b hb hbt ↦ ?_⟩
   · -- memory
     refine ProverX64V3Clmul.Execute.WalkMem.frame_absorb (G' := InRegions s2.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h1.frame h2.frame).mono (fun p hp ↦ ?_)
@@ -206,6 +186,19 @@ theorem Step.trans_eb {eb1 eb2 : List Region} (hon1 : On c s1 L1 m1) (hon2 : On 
       · exact .inl hb1
       · exact .inr (hlift1 b hb hd1)
     · exact hstep2 b hb (h2.handed b (by simp [heb]))
+  · -- none of the errors' blocks one of `TABLE`'s new ones: each step's own, or one live between
+    -- the steps and one the second hands out
+    have hpos2 : ∀ b ∈ s2.σ.live, 0 < b.2 := fun b hl ↦ (hon2.rt.2.2.1.2.2 b hl).2.2.2.2.1
+    rcases htn.1 hbt with ht1 | ht2 <;> rcases List.mem_append.1 hb with he1 | he2
+    · exact h1.errNew b he1 ht1
+    · have hl : b ∈ s2.σ.live := (h1.live b).2 (.inr (by simp [ht1]))
+      rcases h2.handed b (by simp [he2]) with hb2 | hd
+      · exact htab2 b ht1 hb2
+      · exact Step.not_handed hon2 hl (htab2 b ht1) (hpos2 b hl) hd
+    · rcases h2.handed b (by simp [ht2]) with hb2 | hd
+      · exact (hf b he1).1 hb2
+      · exact Step.not_handed hon2 (hlive1 b he1) (hf b he1).1 (hf b he1).2 hd
+    · exact h2.errNew b he2 ht2
 
 /-- **Two steps in turn**, from loop states the machine holds, the first without an error
 (`Step.trans_eb` without the first's blocks). -/

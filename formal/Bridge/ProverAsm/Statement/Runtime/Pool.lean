@@ -983,12 +983,14 @@ lines 405704 to 405726) calls `malloc(48)` and writes the counts `1` at `0` and 
 def threadBytes : Nat := 48
 
 /-- The pool's memory: the `Pool` at `p`, its workers' array of `T` workers at `wp`, and the
-parker word of each started worker's thread, which the dispatcher's wake writes. -/
+parker word of each started worker's thread, which the dispatcher's wake writes. With one thread there
+is none: every dispatch tests for two threads before it reads `POOL`, and otherwise runs its closure in
+place, so no code sets the pool up or reads it. -/
 def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨
+  2 ≤ T ∧ (InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨
     ∃ i < T, WordAt d (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
       InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
-        BitVec.ofNat 64 threadParker) 4 q
+        BitVec.ofNat 64 threadParker) 4 q)
 
 /-- `TOPOLOGY`'s bytes a dispatch reads: the two counts and the `Once` word. -/
 def topoBytes : Nat := 20
@@ -1046,6 +1048,87 @@ def topologyInitLabel : Label :=
 /-- The label of `OnceLock<&Pool>::initialize`, which `POOL`'s first reader calls. -/
 def poolInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_"
+
+/-! ## std's private statics
+
+The setups of `TOPOLOGY` and `POOL` run code of std that writes statics of std that the prover's own code never
+names. They are the PROGRAM's memory (`.data`, `.bss`, and `.tdata` in the calling thread's block), placed by
+the loader, so the contracts name them (`StdStatic`) in what they write and ask for them apart from the runtime's
+memory (`StdReady`); they are not the runtime's (`RtState.own`). What std keeps inside the C library (the record of
+a thread-local's destructor, `CxaThreadAtexitSpec`) is the C library's own memory, so the runtime's. -/
+
+/-- `std::thread::spawn_unchecked`'s `MIN`: the default stack size plus one, `0` until the first spawn (8 bytes). -/
+def spawnMinLabel : Label := "_RNvNCNvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_unchecked03MIN.0"
+/-- `ThreadId::new`'s `COUNTER`, the last id given (8 bytes). -/
+def threadIdCounterLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER"
+/-- `min_stack_size`'s `DLSYM`: `1` until `dlsym` is asked for `__pthread_get_minstack`, then its answer
+(8 bytes). -/
+def minStackDlsymLabel : Label :=
+  "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix14min_stack_size5DLSYM.1"
+/-- `ENV_LOCK`, the lock on the environment (12 bytes: the state word, the writers' word, the poison byte). -/
+def envLockLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix8ENV_LOCK"
+/-- `try_statx`'s `STATX_SAVED_STATE` (1 byte). -/
+def statxStateLabel : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx17STATX_SAVED_STATE.0"
+/-- The key of std's thread-local destructors' guard, the first 8 bytes of `enable`'s `DTORS`: `0`, or the key the
+first thread to need it made (`LazyKey::lazy_init`). A new worker sets it before its first wait. -/
+def dtorsKeyLabel : Label :=
+  "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS"
+/-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
+def spawnHooksTlsIndexLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@TLSLD"
+/-- The offset of `SPAWN_HOOKS` in its module's block of thread-local storage: the `…SPAWN_HOOKS…@DTPOFF`
+operand. -/
+def spawnHooksDtpoffLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- `SPAWN_HOOKS` of the thread whose block of thread-local storage is at `tb` (16 bytes): the list of hooks at
+`0`, its state byte at `8` (`1` until its destructor is registered). -/
+def spawnHooksCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 :=
+  tb + (Kraken.label! spawnHooksDtpoffLabel).toBitVec
+
+/-- **std's private statics**, as the thread whose block of thread-local storage is at `tb` sees them. -/
+def stdStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(addrOf spawnMinLabel, 8), (addrOf threadIdCounterLabel, 8), (addrOf minStackDlsymLabel, 8),
+    (addrOf envLockLabel, 12), (addrOf statxStateLabel, 1),
+    (addrOf dtorsKeyLabel, 8), (spawnHooksCell tb, 16)]
+
+/-- **A byte of std's private statics** (`stdStatics`): the bytes the setups of `TOPOLOGY` and `POOL` may write
+besides those each contract names by itself. -/
+def StdStatic [Kraken.Labels] (tb p : BitVec 64) : Prop := ∃ r ∈ stdStatics tb, InRange r.1 r.2 p
+
+/-- **std's private statics at a setup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: data memory
+that does not wrap around, pairwise apart, apart from the runtime's GOT slots, off the stack and the return
+address, none of the runtime's memory, and none of the bytes `R` that the setup reads or writes under another
+name. Facts of the loaded image (the statics' places, `tb`'s block) and of the memory the runtime starts with. -/
+def StdReady [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (R : BitVec 64 → Prop) (m : MachineData) :
+    Prop :=
+  (∀ r ∈ stdStatics tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2) ∧
+    (stdStatics tb).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    ∀ p, StdStatic tb p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ¬ R p
+
+/-- The C library's `__pthread_get_minstack`, the function whose address `dlsym` gives `min_stack_size`. -/
+def minStackFnLabel : Label := "__pthread_get_minstack"
+
+/-- **std's private statics as a setup may find them**: unused, or as an earlier use of std in the process leaves
+them, by the caller's own code too.
+- `ENV_LOCK` is free (its state word `0`): every lookup and every change of the environment gives it back.
+- `min_stack_size`'s `DLSYM` is `1` (the image's: not asked yet), or what `dlsym` answered at an earlier spawn: `0`
+  (no such function; the code then takes 16384), or the address of `__pthread_get_minstack`, which the code calls.
+  That the label's address is what `dlsym` answers is `dlsym`'s contract, a trusted fact about the C library: no GOT
+  slot holds it. On a host that does not place that function, an earlier spawn is covered only if the answer was `0`.
+- `SPAWN_HOOKS` of this thread holds no hook, and its state byte is `1` (unused) or `0` (an earlier spawn registered
+  its destructor). A spawn takes the list and puts it back, so only `std::thread::add_spawn_hook`, which is not in
+  stable Rust, leaves a hook.
+
+The code accepts every value of the others: `MIN` (`0`, or the default stack size plus one, which it then uses),
+`COUNTER` (at the last value a spawn ends at a stop entry) and `STATX_SAVED_STATE`. The destructors' key is `0` or a key
+that std made and nobody deleted: a fact about the C library's state, which no clause here can state (`STD-KEY`,
+`TCB-runtime.md`). -/
+def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d (addrOf envLockLabel) 4 0 ∧
+    (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
+      WordAt d (addrOf minStackDlsymLabel) 8 (addrOf minStackFnLabel).toNat) ∧
+    WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
 
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C

@@ -495,6 +495,10 @@ def eqRodata : List (Label × List UInt8) :=
   [(".LCPI758_0", reduceNibbles ++ reduceNibbles), (".LCPI758_1", reduceNibbles),
     (".LCPI759_0", reduceNibbles ++ reduceNibbles)]
 
+/-- `leaf::BusForm::scaled`'s constant: `.LCPI334_0`, the lookup of `F192`'s reduction (16-byte aligned,
+`tableAlign`). -/
+def scaledTables : List (Label × List UInt8) := [(".LCPI334_0", reduceNibbles)]
+
 /-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, four `F192::ONE`s that
 `QuaternaryLayerState`'s fold reads as a slice (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.153`), its callees'
 (`gkrRodata`, `eqRodata`). -/

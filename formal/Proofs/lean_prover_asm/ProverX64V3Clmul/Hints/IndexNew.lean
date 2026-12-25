@@ -32,6 +32,7 @@ and region 3 `calloc`'s GOT slot.
 
 namespace ProverX64V3Clmul.Hints.IndexNewProof
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.IndexNew
 open ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
@@ -128,7 +129,7 @@ theorem fail2_exit : fail2.exit = .call handleError := by decide +kernel
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_6_eq : label_6Offset = b5Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b6Offset := by decide +kernel
-theorem handleError_stop : handleError ∈ stopEntries := by decide
+theorem handleError_stop : handleError ∈ allocFailureEntries := by decide
 theorem saved_list : ∀ q ∈ Reg64.rbx :: Reg64.r14 :: untouched, calleeSaved q = true := by decide
 theorem mem_saved_list (q : Reg64) (h : calleeSaved q = true) :
     q ∈ Reg64.rbx :: Reg64.r14 :: untouched := by

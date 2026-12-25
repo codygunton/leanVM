@@ -151,7 +151,8 @@ RDX, even (an odd RDX is `format_inner`'s mark of a template without arguments,
 formatter's: the first's value a
 `&str` (its pointer `q` and length `sl < 2^63`), formatted by `strDisplayLabel`, the second's a
 `u32`, formatted by `u32DisplayLabel`; RDI the 24 bytes of the returned `String` (`OutOk`);
-every byte the call reads `ReadOk`. -/
+every byte the call reads `ReadOk`, those of `format_inner`'s two constants (`fmtConstRegions`, whose bytes
+`errConsts` holds) included. -/
 def SiteFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
   ∃ ps pn q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
@@ -161,7 +162,7 @@ def SiteFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : M
     WordAt m.dmem (BitVec.ofNat 64 ps) 8 q ∧ WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl ∧
     sl < 2 ^ 63 ∧ OutOk σ m S (reg m .rdi) 24 ∧
     ∀ r ∈ [(reg m .rsi, 13), (a, 32), (BitVec.ofNat 64 ps, 16), (BitVec.ofNat 64 q, sl),
-      (BitVec.ofNat 64 pn, 4)], ReadOk σ m S (reg m .rdi) r
+      (BitVec.ofNat 64 pn, 4)] ++ fmtConstRegions, ReadOk σ m S (reg m .rdi) r
 
 /-- **A new `String`'s words at `out`**: its capacity below `2^63` at `0` and its pointer at `8`;
 it owns the block `eb`, none for capacity `0`. Its content is not stated. -/
@@ -182,7 +183,7 @@ def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m'
 /-- **`format_inner`'s contract on `format!("{} (line {})", name, line)`**, standard library code
 (`alloc::fmt`) left as a contract, as lane A's `FormatSpec` on `format!("{}_{}", s, n)`: a fresh
 `String`; its content is not assumed. A failed allocation ends at a stop entry. An instance of
-`FormatInnerSpec` (`Execute/FormatOf.lean`), an open hypothesis. -/
+`FormatInnerSpec` (`Execute/FormatOf.lean`). -/
 def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
 

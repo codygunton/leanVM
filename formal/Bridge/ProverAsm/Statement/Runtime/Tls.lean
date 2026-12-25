@@ -98,6 +98,20 @@ def ScratchFree (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) : Prop :=
   (∃ i < T, InScratch (scratchCell (tbs i) off) (lines i) p) ∨ σ.own p ∨ (d.get? p).isNone
 
+/-! ## `RandomState::new`'s thread-local `KEYS` -/
+
+/-- `KEYS`'s offset in its module's block of thread-local storage (a `Cell<(u64, u64)>` with its
+state byte, 24 bytes, in the pinned prover): the `…KEYS…@DTPOFF` operand. -/
+def keysDtpoffLabel : Label :=
+  "_RNvNCNKNvNvMNtNtCs8ZKwes1zzDd_3std4hash6randomNtBa_11RandomState3new4KEYS0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- `KEYS` of the thread whose block of thread-local storage is at `tb`: its two keys at `0` and
+`8`, its state byte at `16` (`1` once the keys are drawn). -/
+def keysCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 := tb + (Kraken.label! keysDtpoffLabel).toBitVec
+
+/-- `KEYS`'s bytes. -/
+def keysBytes : Nat := 24
+
 end
 
 end ProverAsm.Runtime

@@ -45,9 +45,9 @@ def workersOf [Kraken.Labels] (d : DataMem) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (BitVec.ofNat 64 (wordOf d (addrOf poolLabel) 8) + BitVec.ofNat 64 poolWorkers) 8)
 
 /-- **The started workers' parker words** below `T`, as `d` places them: `PoolMem`'s last part,
-which the wake loop of a dispatch writes. -/
+which the wake loop of a dispatch writes (none with one thread, which has no pool). -/
 def ParkerW [Kraken.Labels] (T : Nat) (d : DataMem) (x : BitVec 64) : Prop :=
-  ∃ i < T, WordAt d (workersOf d + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
+  2 ≤ T ∧ ∃ i < T, WordAt d (workersOf d + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
     InRange (BitVec.ofNat 64 (wordOf d (workersOf d + BitVec.ofNat 64 (workerBytes * i)) 8) +
       BitVec.ofNat 64 threadParker) 4 x
 
@@ -72,11 +72,12 @@ theorem workersOf_eq [Kraken.Labels] {pool wp : BitVec 64} {T : Nat} {d : DataMe
   rw [h.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq, h.2.2.2.2.2.2.2.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- A parker word is the pool's memory. -/
-theorem ParkerW.poolMem [Kraken.Labels] {pool wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt pool wp T d)
-    {x : BitVec 64} (hx : ParkerW T d x) : PoolMem pool wp T d x := by
+theorem ParkerW.poolMem [Kraken.Labels] {pool wp : BitVec 64} {T : Nat} {d : DataMem}
+    (h : 2 ≤ T → PoolAt pool wp T d) {x : BitVec 64} (hx : ParkerW T d x) : PoolMem pool wp T d x := by
   unfold ParkerW at hx
-  rw [workersOf_eq h] at hx
-  exact .inr (.inr hx)
+  obtain ⟨h2, hx⟩ := hx
+  rw [workersOf_eq (h h2)] at hx
+  exact ⟨h2, .inr (.inr hx)⟩
 
 /-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
 writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
@@ -194,6 +195,10 @@ theorem pre_rt (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : RtPre rt S
 
 theorem pre_df (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : m0.df = false := hpre.1
 
+/-- With two threads the pool is between two dispatches at the entry. -/
+theorem pre_poolAt (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) : PoolAt pool wp T m0.dmem :=
+  (hpre.2.2.2.1.1.2.1 h2).pool
+
 /-- **A parker word is safe from the call's other writes** (`SharedApart`, the pool's memory): off
 the stack, none of the runtime's or of its GOT slots', in no scratch, argument or constant. -/
 theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
@@ -203,7 +208,7 @@ theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
         ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
         (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) ++
         tableRegions productsRodata)) x :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hx))
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem (pre_poolAt hpre) hx))
 
 theorem pre_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : StackOk m0 S :=
   (pre_rt hpre).1
@@ -487,7 +492,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1.1
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, -, -, -, -, -, -, hpoolm, hnp⟩ := hpre.2.2.2.1.1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hlnw
   have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ a.regions m0 := by simp [ProductsArgs.regions]
@@ -511,13 +516,13 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
       (fun i hi => .inr (.inl (inRange_add_self (by unfold topoBytes; omega)))) (by decide)
-  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.pool.1.1 hpool.pool.2.1.1)
+  · exact static_ok (n := 12) hpre hNP (by decide) hpoolm
       (fun i hi => .inr (.inr (.inl (inRange_add_self (by unfold poolStaticBytes; omega))))) (by decide)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
-    refine ⟨hnw, (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1, hst, ?_,
+    refine ⟨hnw, hnp.1, hst, ?_,
       fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi |>.1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _,
       fun i hi ⟨r, hr, hx⟩ => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
@@ -551,7 +556,7 @@ reads and the panic counter by `SharedApart`. -/
 theorem const_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
     (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬ParkerW T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := by
   intro hp
-  have hm := ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hp
+  have hm := ParkerW.poolMem (pre_poolAt hpre) hp
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
@@ -590,6 +595,8 @@ theorem tableAlign_pow (l : Label) : ∃ n ≤ 5, tableAlign l = 2 ^ n := by
   · exact ⟨5, by decide, rfl⟩
   split
   · exact ⟨4, by decide, rfl⟩
+  split
+  · exact ⟨3, by decide, rfl⟩
   · exact ⟨0, by decide, rfl⟩
 
 omit [Host] in

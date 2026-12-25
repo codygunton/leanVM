@@ -130,9 +130,11 @@ theorem ObjsHeld.setSteps {σ : RtState} {tb : Option GPowHdr}
     refine RunAt.setSteps hR hra0 (fun i hi j hj ↦ ?_) (fun i hi j hj ↦ ?_) hn
     · exact hinR (hs.block 40) (sub _ fun r hr ↦ by simp [hr]) _ (vec_elem_in hR.streams hi hj)
     · exact hinR (hc.block 4) (sub _ fun r hr ↦ by simp [hr]) _ (vec_elem_in hR.counts hi hj)
-  · -- the streams' entries
-    exact fun i hi ↦ c.K.entries_frame d d' _ _ (hE i hi) fun p hp ↦
-      hoff p (.inr (.inr (.inr (.inl hp))))
+  · -- the streams' entries and names
+    exact fun i hi ↦ ⟨c.K.entries_frame d d' _ _ (hE i hi).1 fun p hp ↦
+        hoff p (.inr (.inr (.inr (.inl hp)))),
+      (hE i hi).2.transfer (fun _ h ↦ h) fun j hj ↦ hinR (hs.block 40)
+        (sub _ fun r hr ↦ by simp [hr]) _ (vec_elem_in hR.streams hi (by omega))⟩
   · -- the profile's `None`
     exact WordAt.of_agree h240 fun i hi ↦ hra 240 i (by omega)
   · -- the `RowSet`

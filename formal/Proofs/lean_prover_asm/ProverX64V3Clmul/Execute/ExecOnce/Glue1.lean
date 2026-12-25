@@ -9,10 +9,10 @@ public import ProverX64V3Clmul.Execute.ExecOnce.Statics
 The glue from `ExecuteOncePre` (`ProverAsm/Contract/Prove/ExecuteOnce.lean`) to the facts the walk
 takes (`Entry`, `Entry1`), for the pieces that have a source:
 
-- `Entry1.of_program`: `Entry1` from the program's laws (`ProgramIn`, which `ProgramLaws.program`
-  gives from `PR.programAt`): the ops' length at `16` (`VecIn`'s header) with `4 n` below `2^64`
-  (the ops' buffer does not wrap), and the hint map's items at `96` with `32 h` below `2^64` (the
-  `t`th full bucket ends `32 (j_t + 1)` bytes below the control bytes, `j_t ≥ t`: `fullPos_ge`);
+- `Entry1.of_program`: `Entry1` from the program's laws (`ProgramLaws`, of `PR.programAt`) and its
+  live blocks: the ops' length at `16` (`VecIn`'s header) with `4 n` below `2^64` (the ops' buffer
+  does not wrap), and the hint map's items at `96` with `32 h` at most `2^63 - 8` (the map's table is
+  a live block, of fewer than `2^63` bytes: `LiveMapped`);
 - `Entry.errBytes_of_statics`, `Entry.errAreas_of_statics`: `Entry.errBytes` and `Entry.errAreas`
   from `ExecOnceStatics` at the call's stack (the strings `ExecError::new` reads are among
   `segRunImageRegions`);
@@ -33,40 +33,23 @@ bounds it by `nameBytes`' length, below `2^32`, through `Shim.start_okOr`'s `wit
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Model.End (ProgramIn HintMapIn fullPos)
+open ProverAsm.Model.End (ProgramIn ProgramLaws ProgramRepr HeapBlock)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 
 public section
 
-/-! ## The hint map's size -/
+/-! ## The program's lengths -/
 
-/-- A strictly increasing list of numbers at least `k` has its `t`th at least `k + t`. -/
-theorem pairwise_lt_ge : ∀ (l : List Nat) (k : Nat), l.Pairwise (· < ·) → (∀ x ∈ l, k ≤ x) →
-    ∀ t (ht : t < l.length), k + t ≤ l[t]
-  | [], _, _, _, t, ht => absurd ht (by simp)
-  | x :: l, k, _, hk, 0, _ => by simpa using hk x (by simp)
-  | x :: l, k, hp, hk, t + 1, ht => by
-    rw [List.pairwise_cons] at hp
-    have hx := hk x (by simp)
-    have := pairwise_lt_ge l (k + 1) hp.2 (fun y hy => by have := hp.1 y hy; omega) t
-      (by simpa using ht)
-    simp only [List.getElem_cons_succ]
-    omega
-
-/-- The `t`th full position is at least `t`. -/
-theorem fullPos_ge {d : DataMem} {ctrl : BitVec 64} {n t : Nat} (ht : t < (fullPos d ctrl n).length) :
-    t ≤ (fullPos d ctrl n).getD t 0 := by
-  have hp : (fullPos d ctrl n).Pairwise (· < ·) :=
-    List.Pairwise.filter _ (List.pairwise_lt_range (n := n))
-  have := pairwise_lt_ge _ 0 hp (fun _ _ => Nat.zero_le _) t ht
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht, Option.getD_some]
-  omega
-
-/-- **`Entry1` from the program's laws**. -/
-theorem Entry1.of_program [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop}
-    {p : ProverAsm.Model.Shim.Program} (hP : ProgramIn R c.m0.dmem c.prog p) :
-    Entry1 c p.decoded.prog.length p.decoded.hints.length := by
-  obtain ⟨⟨hv, hhdr, -, hnw, -⟩, ⟨ctrl, n, -, hh, hne⟩, -⟩ := hP
+/-- **`Entry1` from the program's laws**, the program's blocks live: a live block has fewer than
+`2^63` bytes (`LiveMapped`), and the hint map's table has `33 h + 16` at least
+(`ProgramLaws.hints`), so `32 h` passes `Layout::array`'s test. -/
+theorem Entry1.of_program [Kraken.Labels] {PR : ProgramRepr} (L : ProgramLaws PR) {c : Call}
+    {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    (hpa : PR.programAt c.m0.dmem c.prog p bl) (hok : c.fr.Ok) (hbl : ∀ b ∈ bl, b ∈ c.σ.live)
+    (hnwa : NoWrap c.prog 216) : Entry1 c p.decoded.prog.length p.decoded.hints.length := by
+  have hlm : LiveMapped c.σ c.m0.dmem := hok.2.2.1.2.2
+  obtain ⟨⟨hv, hhdr, -, hnw, -⟩, ⟨ctrl, n, -, hh, -⟩, -⟩ :=
+    L.program hpa hnwa fun b hb => (hlm b (hbl b hb)).2.1
   refine ⟨hhdr.2.2.1, ?_, hh, ?_⟩
   · unfold NoWrap at hnw
     rcases Nat.eq_zero_or_pos p.decoded.prog.length with h0 | h0
@@ -74,15 +57,8 @@ theorem Entry1.of_program [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop}
     · omega
   · by_cases h0 : p.decoded.hints = []
     · rw [h0]; simp
-    · obtain ⟨-, -, -, -, -, hlen, hb⟩ := hne h0
-      have hpos : 0 < p.decoded.hints.length := List.length_pos_of_ne_nil h0
-      have h1 := (hb (p.decoded.hints.length - 1) (by omega)).1
-      have h2 := fullPos_ge (d := c.m0.dmem) (ctrl := ctrl) (n := n)
-        (t := p.decoded.hints.length - 1) (by omega)
-      have h3 := ctrl.isLt
-      have h4 : 32 * p.decoded.hints.length ≤
-          32 * ((fullPos c.m0.dmem ctrl n).getD (p.decoded.hints.length - 1) 0 + 1) :=
-        Nat.mul_le_mul_left _ (by omega)
+    · obtain ⟨b, hb, hle⟩ := L.hints hpa h0
+      have hlt := (hlm b (hbl b hb)).2.2.2.1
       omega
 
 /-! ## The strings `ExecError::new` reads, from the image's statics -/

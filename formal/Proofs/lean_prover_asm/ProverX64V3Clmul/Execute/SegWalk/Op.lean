@@ -293,17 +293,17 @@ def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   | _ => True
 
 /-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
-some `s'` (an error ends the walk, which drops the machine but frees its blocks), the rows' tables
-in place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`, owning the new blocks
-`eb`, which the step hands out as it does the rows', none of them the machine's, the rows' or
-`TABLE`'s new blocks; the registers the exit copies from (`ErrExitRegs`). -/
+some `s'` with the entry's own ranges (an error ends the walk, which drops the machine but frees its
+blocks), the rows' tables in place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`,
+owning the new blocks `eb`, which the step hands out as it does the rows', none of them the
+machine's, the rows' or `TABLE`'s new blocks; the registers the exit copies from (`ErrExitRegs`). -/
 structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat) (e : Nat)
     (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs' ++ eb) c.m0 m ∧
     RowsAt σ' m.dmem c.R s'.seg rs' ∧ ErrAt m.dmem (c.R + 192#64) eb ∧
     WordAt m.dmem (c.R + 216#64) 4 tag ∧
-    ∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ tableNew c.tb tb'
+    (∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ tableNew c.tb tb') ∧ s'.seg.own = c.s.seg.own
   regs : ErrExitRegs c e m
 
 end

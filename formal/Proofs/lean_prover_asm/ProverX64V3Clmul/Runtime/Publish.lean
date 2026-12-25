@@ -208,18 +208,18 @@ theorem PoolAt.noPanic {p wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt p 
   h.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- A started worker's parker word is data memory. -/
-theorem PoolAt.parkerMapped {p wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt p wp T d) {i : Nat}
+theorem PoolAt.parkerMapped {p wp : BitVec 64} {T : Nat} {d : DataMem} (hT : 2 ≤ T) (h : PoolAt p wp T d) {i : Nat}
     (hi : i < T) (ho : WordAt d (onceAddr wp i) 4 0) : Mapped d (parkerOf d wp i) 4 := fun j hj ↦
-  h.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (.inr ⟨i, hi, ho, by
+  h.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨hT, .inr (.inr ⟨i, hi, ho, by
     simp only [InRange]
     unfold parkerOf
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-    omega⟩))
+    omega⟩)⟩
 
 omit [Kraken.Labels] in
 /-- The wake loop's bytes are the pool's. -/
-theorem Parkers.poolMem {p wp : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64}
-    (h : Parkers wp T d q) : PoolMem p wp T d q := .inr (.inr h)
+theorem Parkers.poolMem {p wp : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64} (hT : 2 ≤ T)
+    (h : Parkers wp T d q) : PoolMem p wp T d q := ⟨hT, .inr (.inr h)⟩
 
 omit [Kraken.Labels] in
 /-- `PoolMem` reads only the workers' array: it is the same in memory that agrees there. -/
@@ -247,14 +247,22 @@ theorem poolMem_congr {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
      fun h' ↦ h'.of_agree fun j hj ↦ hb i hi _ j (by unfold workerBytes workerOnce; omega)⟩
   unfold PoolMem
   constructor
-  · rintro (h1 | h1 | ⟨i, hi, h2, h3⟩)
-    · exact .inl h1
-    · exact .inr (.inl h1)
-    · exact .inr (.inr ⟨i, hi, (ho i hi).mp h2, by rwa [← hw i hi]⟩)
-  · rintro (h1 | h1 | ⟨i, hi, h2, h3⟩)
-    · exact .inl h1
-    · exact .inr (.inl h1)
-    · exact .inr (.inr ⟨i, hi, (ho i hi).mpr h2, by rwa [hw i hi]⟩)
+  · rintro ⟨hT, h1 | h1 | ⟨i, hi, h2, h3⟩⟩
+    · exact ⟨hT, .inl h1⟩
+    · exact ⟨hT, .inr (.inl h1)⟩
+    · exact ⟨hT, .inr (.inr ⟨i, hi, (ho i hi).mp h2, by rwa [← hw i hi]⟩)⟩
+  · rintro ⟨hT, h1 | h1 | ⟨i, hi, h2, h3⟩⟩
+    · exact ⟨hT, .inl h1⟩
+    · exact ⟨hT, .inr (.inl h1)⟩
+    · exact ⟨hT, .inr (.inr ⟨i, hi, (ho i hi).mpr h2, by rwa [hw i hi]⟩)⟩
+
+omit [Kraken.Labels] in
+/-- `poolMem_congr` where the agreement on the workers' array is known with two threads or more: with one
+there is no pool memory. -/
+theorem poolMem_congr_of {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
+    (h : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) (q : BitVec 64) :
+    PoolMem p wp T d' q ↔ PoolMem p wp T d q :=
+  ⟨fun hq ↦ (poolMem_congr (h hq.1) q).mp hq, fun hq ↦ (poolMem_congr (h hq.1) q).mpr hq⟩
 
 /-- The bytes of a dispatch's thread that the publication reads or writes, besides the pool's: the
 statics, `IN_TASK` at `it`, `WORKER_ID` at `cell`. -/
@@ -417,16 +425,17 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {i
 /-- **The pool's facts survive** a change of memory that keeps the pool's memory and the statics,
 for a runtime that does not own the pool's memory. -/
 theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
-    {d d' : DataMem} (h : PoolPre p wp T it cell σ d)
+    {d d' : DataMem} (hT : 2 ≤ T) (h : PoolPre p wp T it cell σ d)
     (hag : ∀ q, PoolMem p wp T d q ∨ Statics q → d'.get? q = d.get? q)
     (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦ hag q (.inl (.inr (.inl hq)))
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
+    hag q (.inl ⟨hT, .inr (.inl hq)⟩)
   have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h.pool
   have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (p + BitVec.ofNat 64 o) n v →
       WordAt d' (p + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hag _ (.inl (.inl (inRange_add (by unfold poolBytes at *; omega) (by omega))))
+    exact hag _ (.inl ⟨hT, .inl (inRange_add (by unfold poolBytes at *; omega) (by omega))⟩)
   have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, Statics (a + BitVec.ofNat 64 i)) → WordAt d a n v →
       WordAt d' a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ hag _ (.inr (ha i hi))
   have hpool : PoolAt p wp T d' := by
@@ -434,7 +443,7 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {
       hS (fun i hi ↦ .inr (.inl (by
         rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
         exact inRange_add (by decide) (by unfold poolStaticBytes; omega)))) h2,
-      fun i hi ↦ by rw [hag _ (.inl (.inl (inRange_add (by decide) hi)))]; exact h3 i hi, h4,
+      fun i hi ↦ by rw [hag _ (.inl ⟨hT, .inl (inRange_add (by decide) hi)⟩)]; exact h3 i hi, h4,
       hP (by decide) h5, hP (by decide) h6, hP (by decide) h7, hP (by decide) h8, hP (by decide) h9,
       fun i hi ↦ by
         rw [harr _ (by

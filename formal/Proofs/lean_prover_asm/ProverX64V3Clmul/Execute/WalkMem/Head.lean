@@ -149,6 +149,7 @@ structure HeadCore (s : LS) (m : MachineData) : Prop where
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
   rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es
+  streams : c.plan.streams.size ≤ s.r.streams.size
   rbp : reg m .rbp = c.ma
   r14 : reg m .r14 = c.ra
 
@@ -178,7 +179,8 @@ theorem HeadCore.leaf {s : LS} {m m' : MachineData} (H : HeadCore c a L s m) {ex
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hok : headFree ro lim = true) :
     HeadCore c a L s m' := by
   obtain ⟨hon', hstep⟩ := H.on.headLeaf hwf hm hrsp hw hok
-  refine ⟨hon', H.acc.step H.on hstep, H.rel, H.lim, H.pcLt, H.fpLt, H.wf, H.ins, H.cnt, H.rows, ?_, ?_⟩
+  refine ⟨hon', H.acc.step H.on hstep, H.rel, H.lim, H.pcLt, H.fpLt, H.wf, H.ins, H.cnt, H.rows, H.streams,
+    ?_, ?_⟩
   · rw [show reg m' .rbp = _ from hm.regs _ _ hrbp]
     have h := eval_ptr (env := c.env m ex ro ret) (c.env_base_fixed m ex ro ret (j := 2) rfl) 0
     simp only [Nat.cast_zero] at h
@@ -231,9 +233,10 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       retOf st'.data = Host.addrOf (k + 8018) → c.plan.prog.size - 1 < s.r.pc →
       Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
     Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
-  obtain ⟨hon, ⟨hrdi, hrdx, hrcx, hrax, hrbp, hr14⟩, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows⟩ := hI
-  have H : HeadCore c a L s st.data := ⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, hrbp,
-    hr14⟩
+  obtain ⟨hon, ⟨hrdi, hrdx, hrcx, hrax, hrbp, hr14⟩, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows,
+    strs⟩ := hI
+  have H : HeadCore c a L s st.data := ⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, strs,
+    hrbp, hr14⟩
   obtain ⟨hsz0, hsz⟩ := H.size
   set env := hdEnv c st.data k 8018 with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
@@ -305,7 +308,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     have H' := H.leaf hwf hm' r3sp r3bp r314 w3 f3
     have rg : ∀ {r : Reg64} {v : Sym}, wA.S3.reg r = some v → reg st'.data r = v.eval env :=
       fun h ↦ hm'.regs _ _ h
-    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, hw, he, pcLt, fpLt, H.stepsLt,
+    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, fpLt, H.stepsLt,
       by rw [rg r3rcx]; exact hrcx,
       .inl ⟨hpc', by rw [rg r3rdx, e2, hpe], ?_, H'.r14, ?_⟩⟩)
     · rw [rg r3rax, hf0]; rfl

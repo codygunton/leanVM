@@ -45,11 +45,11 @@ def idsBlock (ptr : BitVec 64) (cap : Nat) : List Region := [(ptr, 4 * cap)]
 
 variable [Kraken.Labels]
 
-/-- **A part in its slot**, each name's bytes among what the callees read. -/
+/-- **A part in its slot**, each name's bytes among the hints' names'. -/
 structure PartIn (c : CC) (d : DataMem) (a : BitVec 64) (h : PartHdr)
     (part : List (String × Nat) × List Nat × Bool) : Prop where
   at' : PartAt d a h part
-  names : ∀ i (hi : i < part.1.length), NameIn c.Rd d (h.names.ptr + BitVec.ofNat 64 (24 * i)) part.1[i].1
+  names : ∀ i (hi : i < part.1.length), NameIn c.Nm d (h.names.ptr + BitVec.ofNat 64 (24 * i)) part.1[i].1
 
 /-- **The closure's state across tasks** at `d`, before task `t`'s end: the parts of the tasks
 before in their slots, their blocks and the current ones `cur` live and pairwise apart. -/
@@ -79,7 +79,7 @@ def Prog (c : CC) (t : Nat) (p : IterPos) (names : List (String × Nat)) (ids : 
 /-- **The numbering state in the frame** and the iterator at `it` at `p`. -/
 structure Num (c : CC) (d : MachineData) (σ' : RtState) (h : NumHeap) (names : List (String × Nat))
     (printing : Bool) (it : BitVec 64) (p : IterPos) : Prop where
-  num : NumAt c.Rd σ' d.dmem (hdr c) h names printing
+  num : NumAt c.Nm σ' d.dmem (hdr c) h names printing
   iter : IterAt d.dmem it (hdr c) c.e c.ls c.hp p
 
 /-- **The ids stored** at `ptr` in a block of `cap` `u32`s. -/
@@ -131,7 +131,7 @@ def EndP (c : CC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     let part := numberTask (taskHints c.ls t)
     VecHdrAt d.dmem (c.base + 200#64) hn part.1.length ∧ 24 * hn.cap.toNat < 2 ^ 63 ∧
     (∀ i (hi : i < part.1.length),
-      NameIn c.Rd d.dmem (hn.ptr + BitVec.ofNat 64 (24 * i)) part.1[i].1 ∧
+      NameIn c.Nm d.dmem (hn.ptr + BitVec.ofNat 64 (24 * i)) part.1[i].1 ∧
         WordAt d.dmem (hn.ptr + BitVec.ofNat 64 (24 * i) + 16#64) 8 part.1[i].2) ∧
     g 44 = ih.cap ∧ WordAt d.dmem (c.base + 16#64) 8 ih.ptr.toNat ∧
     WordAt d.dmem (c.base + 24#64) 8 part.2.1.length ∧ part.2.1.length ≤ ih.cap.toNat ∧
@@ -239,7 +239,7 @@ def μ (c : CC) : Nat → (Nat → BitVec 64) → MachineData → Nat
 /-- The return `PlanClaimSpec` asks for, or an allocation failure. -/
 def Q (c : CC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.start c.stop c.m0 st.data) ∨
+    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.hp c.start c.stop c.m0 st.data) ∨
     ProverAsm.Statement.AtAllocFailure st
 
 end

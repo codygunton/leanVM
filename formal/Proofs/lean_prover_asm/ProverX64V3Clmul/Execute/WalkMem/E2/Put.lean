@@ -95,7 +95,6 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
     {cells' : Nat → Cell}
     (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k))
     (hfresh : ∀ k, pageCells * x.pages ≤ k → cells' k = Cell.unwritten)
-    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used)
     {cnt : Nat} (hcnt : WordAt d' (ma + 760#64) 4 cnt) :
     MemFullAt d' ma h { x with cells := cells', counts := cnt } := by
   have hnwM : NoWrap ma memBytes := hD.1 _ List.mem_cons_self
@@ -161,7 +160,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
       usedLe := hM.usedLe
       counts := hcnt }
     fresh := hfresh
-    linkedLt := hlinked
+    linksLt := H.linksLt
     linksGen := SegWalk.GenTableAt.agree H.linksGen
       (fun _ _ ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
       (agM.sub (o := 696) (by decide)) tLinks.1 tLinks.2
@@ -185,7 +184,7 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
     (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     {c : Nat} (hc : c < pageCells * x.pages)
     (hag : ∀ p, ¬ InRange (cellAddr h.pg c) 32 p → d'.get? p = d.get? p)
-    {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) (hyl : y.state = .linked → c < x.used) :
+    {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) :
     MemFullAt d' ma h (x.setCell c y) := by
   have hnwP : ∀ k < pageCells * x.pages, NoWrap (h.pg (k / pageCells)) pageBytes := fun k hk ↦
     hD.1 _ (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
@@ -196,15 +195,11 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
       (pages_apart hD (page_mem hc) List.mem_cons_self) (cell_in_page (hnwP c hc) hc')
       (inRange_of_off (o := 760) (k := 4) hnwM (by decide) hp)) le_rfl
   refine H.agree_cells hD hE hEp (fun p _ hp _ ↦ hag p fun hc' ↦ hp
-    ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_)
-    hcnt
+    ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) hcnt
   rotate_left
   · have hkc : k ≠ c := by omega
     simp only [hkc, ↓reduceIte]
     exact H.fresh k hk
-  · by_cases hkc : k = c
-    · subst hkc; simp only [↓reduceIte] at hk; exact hyl hk
-    · simp only [hkc, ↓reduceIte] at hk; exact H.linkedLt k hk
   by_cases hkc : k = c
   · subst hkc; simpa [ProverAsm.Model.Execute.Mem.setCell] using hy
   · simp only [hkc, ↓reduceIte]

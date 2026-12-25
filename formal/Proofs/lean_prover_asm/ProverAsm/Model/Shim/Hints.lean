@@ -41,6 +41,28 @@ theorem RHint.toExec_ofExec (h : Exec.Hint) : (RHint.ofExec h).toExec = some h :
 theorem RHint.isPrint_ofExec (h : Exec.Hint) : (RHint.ofExec h).isPrint = false := by
   cases h <;> rfl
 
+/-- A hint of a compiled shape is one the code computes as the model does. -/
+theorem hintWF_ofExec {h : Exec.Hint} (hs : ProverAsm.Statement.Hint.Shaped h) :
+    hintWF (RHint.ofExec h) := by
+  cases h with
+  | log2Ceil bits dst nbits floor =>
+    have : nbits ≤ 64 := hs
+    show nbits ≤ 128
+    omega
+  | bitDecomposeExp value bits nbits =>
+    have : nbits ≤ 64 := hs
+    show nbits < 81
+    omega
+  | digitDecomposeExp value dst nbits ndigits digitBits start startCell =>
+    have : nbits ≤ 64 ∧ digitBits ≤ 64 := hs
+    show nbits < 81 ∧ digitBits ≤ 64
+    omega
+  | windowsExp value dest pos start width count =>
+    exact ⟨hs.1, Nat.lt_succ_of_le hs.2⟩
+  | bitDecompose => exact hs
+  | fieldLimbs => exact hs
+  | _ => trivial
+
 /-- The fields of a hint with no wide field are words below `2^32`. -/
 theorem fields_small {p : List Nat} {h : Exec.Hint} (hw : hintWideField h = none)
     (hsmall : ∀ j (hj : j < p.length), hintWideField h = some j ∨ p[j] < 2 ^ 32) :

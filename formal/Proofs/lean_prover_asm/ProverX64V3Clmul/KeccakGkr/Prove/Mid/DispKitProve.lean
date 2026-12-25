@@ -422,7 +422,7 @@ theorem atDone_of (he : Entry c) {st : MachineState}
       · change InRange c.base 16 q at hq
         exact .inl (frame_scratch he (by unfold InRange at hq ⊢; omega))
       · exact .inl (he.out_stack hq).1
-      · exact .inr ⟨hT, .inl hq⟩) hBf E.k3 E.s3 (fun q hq ↦ hW1 q hq)
+      · exact .inr ⟨hT, hT, .inl hq⟩) hBf E.k3 E.s3 (fun q hq ↦ hW1 q hq)
     E.pool (E.it.trans hit0.symm) E.arr hpos hnb
   refine hh.away.step h.same.1 h.same.2 (W' := InRange c.base 2008) (fun q hq ↦ ?_)
     (fun q hq ↦ .inl hq) hrun' h.df

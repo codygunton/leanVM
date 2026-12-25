@@ -50,7 +50,7 @@ def eIdx : List Nat := [0, 201, 207, 213, 219, 225, 231, 237, 243, 249, 255, 261
 
 /-- The read-only data's words (`labWords`), their regions from `4` on. -/
 def labWordsA : List Write :=
-  [⟨4, 16, 4, .lit 0⟩, ⟨5, 8, 4, .lit 0⟩, ⟨6, 0, 8, .lit 0⟩, ⟨7, 0, 8, .label "syscall"⟩, ⟨8, 0, 8, .label "memcpy"⟩]
+  [⟨4, 16, 4, .lit 0⟩, ⟨6, 0, 8, .lit 0⟩, ⟨7, 0, 8, .label "syscall"⟩, ⟨8, 0, 8, .label "memcpy"⟩]
 
 /-- **The entry**: `c0`'s regions with the byte at RDI (region `3`, ghost `5`) before the read-only data's. -/
 def entry (x : Bool) : Cut2 :=

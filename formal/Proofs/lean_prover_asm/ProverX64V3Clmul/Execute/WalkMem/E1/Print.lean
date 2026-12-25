@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 # `walk::<Mem>`'s `Print` handler (x86-64): `HintOk`
 
 `RHint::Print` (`.LBB484_83`, tag `15`) is never run: the plan has no print hint (`PlanWF`'s
-`Plan.NoPrint`, which `Compiled.Good.planNew_noPrint` gives from the statement's input), so a
+`Plan.NoPrint`, which `Compiled.Good.planNew_wf` gives from the statement's input), so a
 handler's entry in `HintPre` is never one of `Print`'s (`HintPre.noPrint`).
 -/
 

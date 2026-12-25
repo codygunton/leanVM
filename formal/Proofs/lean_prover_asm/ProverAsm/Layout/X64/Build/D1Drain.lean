@@ -48,7 +48,7 @@ theorem RunW.word {σ : RtState} {d : MachineData} (hr : RunW rt σs T pool wp c
   hw.of_agree fun i hi => hr.2.2 _ (hk i hi) (hp i hi) (hw.1 i hi)
 
 /-- **`TOPOLOGY` along the dispatch**: its bytes are none of the pool's memory (`SharedApart`). -/
-theorem RunW.topology (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem RunW.topology [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) : TopologyAt T d.dmem := by
   obtain ⟨perf, eff, h0, h8, h16, hT, hT1⟩ := h.2.2.2.2.1.1.1
   have hk : ∀ o n, o + n ≤ topoBytes → ∀ i < n,
@@ -67,19 +67,20 @@ theorem RunW.topology (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
 /-- **The dispatcher's `WORKER_ID` along the dispatch**: some worker `w0 < T` (`PoolReady`). -/
-theorem RunW.workerId (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem RunW.workerId [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) : ∃ w0, WordAt d.dmem cell 8 w0 ∧ w0 < T := by
   obtain ⟨w0, hw, hlt⟩ := h.2.2.2.2.1.1.2.2.1
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   exact ⟨w0, hr.word hw (fun i hi => .inl (.inl (.inr (.inr (.inr (.inl (inR _ hi)))))))
     (fun i hi hp => hpp.cellApart i hi hp.mem), hlt⟩
 
 /-- **The workers' scratches along the dispatch**: their cells kept (`KeptBytes`, none of the pool's memory), their
 lines' blocks still live and mapped, none of the runtime's. -/
-theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.tls [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) :
     TlsScratch σ T sc.tbs sc.off sc.lines d.dmem := by
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   intro i hi
   obtain ⟨hsa, hlive, hdisj, hnown⟩ := h.2.2.2.2.1.1.2.2.2.1 i hi
   have hcell : ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → (m0.dmem.get? q).isSome →
@@ -172,7 +173,8 @@ theorem counter_pool {q : BitVec 64} (hq : InRange (pool + BitVec.ofNat 64 poolC
 only `DrainFrame` and the job's bytes `J` (the runtime's at the start or not data memory then), and gives the runtime's
 next state (`RtStep`). The scratches' cells are none of those, so their lines stay `sc.lines`, which the runtime
 never takes: the runtime after it owns only what it owned. -/
-theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sd : Nat}
+theorem RunW.drain [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sd : Nat}
     (hSd : Sd + drainFrame + 8 ≤ S) {σ σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d1 d2 : MachineData}
     {J : BitVec 64 → Prop} (hr : RunW rt σs T pool wp cell sc m0 σ d1) (hk : Kept m0.dmem d1.dmem)
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hrdi : reg d1 .rdi = pool)
@@ -199,7 +201,7 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact (ready_off h hS8 hKb).2.1
         (Fragment.callee_scratchRet hstk (by omega) hrsp (scratchRet_of_scratch hs))
     · rw [hrdi] at hc
-      exact (h.frame.sharedApart.2.2.2 _ (.inl (.inl (counter_pool hc)))).2.2.2
+      exact (h.frame.sharedApart.2.2.2 _ (.inl ⟨twoLe T, .inl (counter_pool hc)⟩)).2.2.2
         ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hq⟩
     · exact ((hts i hi).2.2.2 _ hq).1 ho
     · rw [Option.isNone_iff_eq_none.mp hn] at hm1
@@ -334,7 +336,8 @@ theorem RunW.offRt {σ : RtState} {d : MachineData} (hr : RunW rt σs T pool wp 
 
 /-- **A byte of a block handed out along the fragment, live at `σ`**, is none of the runtime's memory there
 (`RtMem`: the runtime's, unmapped, a scratch's line) and off the runtime (`OffRt`). -/
-theorem RunW.fresh (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.fresh [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) {b : BitVec 64 × Nat}
     (hf : ProverAsm.Commit.X64.Keep.FreshK σs σ m0 b d) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     ¬ RtMem σ T sc.lines d.dmem q ∧ OffRt σ T sc.tbs sc.off sc.lines q := by
@@ -368,7 +371,7 @@ theorem RunW.fresh (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A byte of the vtables and tables the fragment reads** is kept along the dispatch (`KeptBytes`, none of the
 pool's memory), data memory at the start and none of the runtime's then. -/
-theorem rod_facts (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+theorem rod_facts [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ buildRod) {i : Nat} (hi : i < r.2) :
     KeptBytes pool wp T cell sc m0.dmem (r.1 + BitVec.ofNat 64 i) ∧
       ¬ PoolW pool wp T m0.dmem (r.1 + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome ∧
@@ -377,7 +380,8 @@ theorem rod_facts (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   exact ⟨.inr (.inr (.inl ⟨r, hr, inR _ hi⟩)), fun hp => (hro i hi).2 hp.mem, hmap i hi, (hro i hi).1⟩
 
 /-- **A word of the vtables and tables the fragment reads** holds along the dispatch. -/
-theorem RunW.rod (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.rod [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) {r : BitVec 64 × Nat}
     (hrr : r ∈ vtableRegions buildVtables ++ buildRod) {o n v : Nat} (hon : o + n ≤ r.2)
     (hw : WordAt m0.dmem (r.1 + BitVec.ofNat 64 o) n v) : WordAt d.dmem (r.1 + BitVec.ofNat 64 o) n v :=
@@ -392,7 +396,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **`drain`'s call** (`cS`): `gPowers_site` (`DrainSpecRaceFree`, `g_powers`' trampoline's `JobSpec`, `Sj` bytes of
 stack below `drain`'s frame) to `cJ`, the buffer holding the trampoline's words, the runtime after it (`RunW.drain`). -/
-theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cS_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {Sj : Nat} (hSj : Sj + drainFrame + 8 ≤ S) (hd : DrainSpecRaceFree rt Sj cell sc.off)
     (hgj : GPowersJobSpec rt Sj sc.off cell)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -438,7 +442,8 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have nP : ∀ o, o + 8 ≤ 640 → ∀ i < 8, ¬ InRange (g 17) 8 ((cS.envAt k g st.data).base rPool +
       BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho i hi hin => by
     rw [hbP, h83, add_ofNat_add] at hin
-    have hpm : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 (o + i)) := .inl (inR _ (by unfold poolBytes; omega))
+    have hpm : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 (o + i)) :=
+      ⟨twoLe T, .inl (inR _ (by unfold poolBytes; omega))⟩
     exact (h.frame.sharedApart.2.2.2 _ (.inl hpm)).2.2.2
       ⟨_, List.mem_append_right _ List.mem_cons_self, show InRange (Fragment.fragBase m0) (2888 + 8) _ by
         rw [← hF]; unfold InRange at hin ⊢; omega⟩
@@ -559,7 +564,7 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       have := h.frame.1
       omega
     · rw [hrdi]
-      exact h.2.2.2.2.1.1.2.1.pool.2.2.2.1
+      exact (h.2.2.2.2.1.1.2.1 (twoLe T)).pool.2.2.2.1
     · rw [hrdi]
       exact hctr
     · rw [hrdi]
@@ -664,12 +669,12 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have hgc : ∀ j, gC [] [] [] (cS.envAt k g st.data) st2.data j = g j := fun j =>
     gC_gok [] [] [] _ st2.data j (by simp [exOf])
   have h87' := (hgc 87).trans h87
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have hpnw : NoWrap pool poolBytes := hpp.pool.2.2.2.1
   -- the pool's bytes: data memory, none of the runtime's, of the stack, a scratch or the buffer
   have poolB : ∀ q, InRange pool poolBytes q → (m0.dmem.get? q).isSome ∧ ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧
       ¬ InRegions (sc.regions T) q := fun q hq => by
-    have hpm : PoolMem pool wp T m0.dmem q := .inl hq
+    have hpm : PoolMem pool wp T m0.dmem q := ⟨twoLe T, .inl hq⟩
     obtain ⟨hret, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 q (.inl hpm)
     exact ⟨hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm, hpp.own q hpm, hret,
       fun ⟨r, hr, hin⟩ => hreg ⟨r, List.mem_append_left _ hr, hin⟩⟩
@@ -766,7 +771,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The buffer's words across a walk** that writes only frame bytes, `IN_TASK`, the `Pool` and parker words: the
 buffer, handed out along the fragment, is none of them. -/
-theorem GBuf.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {σ : RtState}
+theorem GBuf.walk [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {σ : RtState}
     {g : Nat → BitVec 64} {d d' : MachineData}
     (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) (hG : GBuf g d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
@@ -782,7 +788,7 @@ theorem GBuf.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     exact inR _ (by omega)
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   rcases hW _ hw with hf' | hi' | hp
   · exact FreshK_byte hf hin (h.frame.isSome h.rtPre.1 hS hf') (h.frame.byte hf').1
   · obtain ⟨l, hl, he⟩ := inRange_eq hi'
@@ -791,7 +797,7 @@ theorem GBuf.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   · exact FreshK_byte hf hin (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ hp.mem) (hpp.own _ hp.mem)
 
 /-- **The join** (`cJ` to `split_stack`'s start `c339`): it writes the frame and the `Pool`. -/
-theorem cJ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cJ_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cJ
       (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :

@@ -14,7 +14,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 # `g_powers`' inline path (D1): its walks and edge checks
 
 - `w377` from the tasks' loop's head: the chunk view's words, then a 64-bit (389) or a 32-bit (453) `div`, each
-  walked on from the state `step_div` leaves (`afterDivI`, ghosts 94 and 95: `wQ`, `wL`);
+  walked on from the state `step_div` leaves (`afterDivI`, ghosts 94 and 95: `wQ_ok`, `w454_ok`);
 - `w436`: one turn of the seed's loop, to the lookup (`c444`), the next turn or the fill;
 - `w444 c`: from the lookup with its index the literal `c < 16` (`ok444`, one kernel check for all `16`);
 - `w466`, `w479`, `w501`: the fill's start, its remainder loop, its unrolled loop.
@@ -67,7 +67,7 @@ theorem c377_free : stFree (some 94) c377.S = true ∧ stFree (some 95) c377.S =
 theorem wQ_ok : ((run code jt cutsI 390 (afterDivI w377.S1)).getD []).all (leafOkI c377) = true := by
   rw [wQ]; decide +kernel
 
-theorem wL_ok : ((run code jt cutsI 454 (afterDivI w377.S0)).getD []).all (leafOkI c377) = true := by
+theorem w454_ok : ((run code jt cutsI 454 (afterDivI w377.S0)).getD []).all (leafOkI c377) = true := by
   rw [wL]; decide +kernel
 
 theorem w436_ok : ((run code jt cutsI c436.i c436.S).getD []).all (leafOkI c436) = true := by

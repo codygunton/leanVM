@@ -46,10 +46,8 @@ theorem stage_mapped : Mapped R.m0.dmem (reg R.m0 .rdi) 48 := by
 
 /-- **The entry's environment is well formed.** -/
 theorem wf0 : R.env0.WF := by
-  have hp := h.2.2.2.2.2.2.2.2.2
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp, List.not_mem_nil] at hp
   exact Env.wf_of ⟨⟨fun t ht ↦ h.1.2.2 t ht, frame_noWrap' h⟩, ⟨stage_mapped h, h.2.2.2.2.2.2.1⟩, trivial⟩
-    (List.pairwise_pair.mpr hp.1.1)
+    (List.pairwise_pair.mpr h.2.2.2.2.2.2.2.2.2.1)
 
 variable [Kraken.Labels]
 

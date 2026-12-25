@@ -51,11 +51,10 @@ def labs : List (Label × Nat) :=
   [(topologyLabel, 20), (poolLabel, 12), (globalPanicCountLabel, 8), (gotLabel "syscall", 8),
     (gotLabel "memcpy", 8)]
 
-/-- The words the entry knows of them: `TOPOLOGY`'s and `POOL`'s `Once` states complete (`0`), no thread
-panicking, the GOT slots. -/
+/-- The words the entry knows of them: `TOPOLOGY`'s `Once` state complete (`0`), no thread panicking, the GOT
+slots. `POOL`'s state is not among them: with one thread the pool is never set up. -/
 def labWords : List Write :=
-  [⟨3, 16, 4, .lit 0⟩, ⟨4, 8, 4, .lit 0⟩, ⟨5, 0, 8, .lit 0⟩, ⟨6, 0, 8, .label "syscall"⟩,
-    ⟨7, 0, 8, .label "memcpy"⟩]
+  [⟨3, 16, 4, .lit 0⟩, ⟨5, 0, 8, .lit 0⟩, ⟨6, 0, 8, .label "syscall"⟩, ⟨7, 0, 8, .label "memcpy"⟩]
 
 /-- The frame words at the offsets `os` (from the frame's bottom) as the memory holds them: a word the entry does not
 know but a later cut names by a ghost (a slot the code writes on some paths only). -/

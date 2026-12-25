@@ -22,20 +22,31 @@ open ProverAsm.Statement
 section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 
-/-- **The entry's objects apart**, and none wrapping around. -/
+/-- **The entry's objects apart**, the buffer where it has a byte, and none wrapping around. -/
 theorem objs_apart (he : EntryHyp c x R) :
     let st := c.base - BitVec.ofNat 64 c.S
     let n := c.S + frameSize + 8
-    (Apart st n c.inp 192 ∧ Apart st n c.outp 32 ∧ Apart st n c.jt 20 ∧ Apart st n c.buf c.cap ∧
-      Apart c.inp 192 c.outp 32 ∧ Apart c.inp 192 c.jt 20 ∧ Apart c.inp 192 c.buf c.cap ∧
-      Apart c.outp 32 c.jt 20 ∧ Apart c.outp 32 c.buf c.cap ∧ Apart c.jt 20 c.buf c.cap) ∧
+    (Apart st n c.inp 192 ∧ Apart st n c.outp 32 ∧ Apart st n c.jt 20 ∧
+      (0 < c.cap → Apart st n c.buf c.cap) ∧
+      Apart c.inp 192 c.outp 32 ∧ Apart c.inp 192 c.jt 20 ∧ (0 < c.cap → Apart c.inp 192 c.buf c.cap) ∧
+      Apart c.outp 32 c.jt 20 ∧ (0 < c.cap → Apart c.outp 32 c.buf c.cap) ∧
+      (0 < c.cap → Apart c.jt 20 c.buf c.cap)) ∧
     (NoWrap st n ∧ NoWrap c.inp 192 ∧ NoWrap c.outp 32 ∧ NoWrap c.jt 20 ∧ NoWrap c.buf c.cap) := by
   have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false,
-    forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true] at hp hnw
-  obtain ⟨⟨h1, h2, h3, h4⟩, ⟨h5, h6, h7⟩, ⟨h8, h9⟩, h10⟩ := hp
-  exact ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10.1⟩, hnw⟩
+  simp only [Ctx.objs] at hp
+  obtain ⟨h1, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h2, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h3, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h4, -⟩ := List.pairwise_cons.mp hp
+  have hnw : ∀ o ∈ c.objs, NoWrap o.1 o.2 := he.noWrap
+  exact ⟨⟨h1 (c.inp, 192) (by simp) (Nat.succ_pos 191), h1 (c.outp, 32) (by simp) (Nat.succ_pos 31),
+      h1 (c.jt, 20) (by simp) (Nat.succ_pos 19), h1 (c.buf, c.cap) (by simp),
+      h2 (c.outp, 32) (by simp) (Nat.succ_pos 31), h2 (c.jt, 20) (by simp) (Nat.succ_pos 19),
+      h2 (c.buf, c.cap) (by simp), h3 (c.jt, 20) (by simp) (Nat.succ_pos 19),
+      h3 (c.buf, c.cap) (by simp), h4 (c.buf, c.cap) (by simp)⟩,
+    hnw (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) (by simp [Ctx.objs]),
+    hnw (c.inp, 192) (by simp [Ctx.objs]), hnw (c.outp, 32) (by simp [Ctx.objs]),
+    hnw (c.jt, 20) (by simp [Ctx.objs]), hnw (c.buf, c.cap) (by simp [Ctx.objs])⟩
 
 /-- **A held byte outside the buffer, the stack and the output's written words is the entry's**
 at a cut past `start`. -/
@@ -53,10 +64,11 @@ theorem kept_of (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     · exact hb (by simpa using h)
     · exact hs h
   · exact h
-  · rcases h with h | h | h
+  · rcases h with h | h | h | h
     · exact hh.2.1 h
-    · exact hh.2.2 h
+    · exact hh.2.2.1 h
     · exact hb h
+    · exact hh.2.2.2 h
   · unfold Unm at h
     have := hh.1
     rw [Option.isNone_iff_eq_none.mp h] at this
@@ -88,6 +100,14 @@ theorem not_inRange_of_apart {o o' : BitVec 64} {n n' : Nat} (hap : Apart o n o'
   rw [inRange_iff hnw', toNat_add_ofNat _ _ (by omega)] at h
   omega
 
+/-- A range apart from another that has a byte shares no byte with it: the buffer's form, whose capacity
+may be `0`. -/
+theorem not_inRange_of_apart_pos {o o' : BitVec 64} {n n' : Nat} (hap : 0 < n' → Apart o n o' n')
+    (hnw : NoWrap o n) (hnw' : NoWrap o' n') {i : Nat} (hi : i < n) :
+    ¬ InRange o' n' (o + BitVec.ofNat 64 i) := fun h ↦
+  not_inRange_of_apart (hap (Nat.zero_lt_of_lt (show (o + BitVec.ofNat 64 i - o').toNat < n' from h)))
+    hnw hnw' hi h
+
 /-- **The jump table's bytes** at a cut past `start` are the entry's. -/
 theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
@@ -95,7 +115,7 @@ theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 20) :
     s.data.dmem.get? (c.jt + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.jt + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, -, hsj, -, -, -, -, hoj, -, hjb⟩, -, -, hnwo, hnwj, hnwb⟩ := objs_apart he
-  refine kept_of he hA0 hA2 hdirty hA (held_jt he hi) (not_inRange_of_apart hjb hnwj hnwb hi)
+  refine kept_of he hA0 hA2 hdirty hA (held_jt he hi) (not_inRange_of_apart_pos hjb hnwj hnwb hi)
     (not_stack he hsj hnwj hi) ?_
   intro h
   have hap : Apart c.jt 20 (at' c.outp 16) 16 := by
@@ -113,7 +133,7 @@ theorem outp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, f
     s.data.dmem.get? (c.outp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.outp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, hso, -, -, -, -, -, -, hob, -⟩, -, -, hnwo, -, hnwb⟩ := objs_apart he
   refine kept_of he hA0 hA2 hdirty hA (held_outp he (by omega))
-    (not_inRange_of_apart hob hnwo hnwb (by omega)) (not_stack he hso hnwo (by omega)) ?_
+    (not_inRange_of_apart_pos hob hnwo hnwb (by omega)) (not_stack he hso hnwo (by omega)) ?_
   unfold NoWrap at hnwo
   rw [at', inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
     toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]

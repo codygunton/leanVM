@@ -3,6 +3,7 @@ module
 
 public import Spec.Keccak
 public meta import Spec.Keccak
+public import ProverAsm.Model.Layout.Verifier.Words
 
 /-!
 # Keccak-f's tables in the prover's crates are the statement's
@@ -12,12 +13,14 @@ verifier crate's `KECCAK_RC`, `KECCAK_RHO`, `KECCAK_PI`, as the crates write the
 equality to `keccakRC`, `keccakRho` and `keccakPi`. `scripts/gen-rust-tables.py --check` fails when
 the sources change. The output and input words' windows (`OUTPUT_WINDOWS`, `INPUT_WINDOWS`) are
 modelled from their `const` loops in `ProverAsm.Model.Layout.Verifier` (`outputWordWindowsRs_eq`,
-`inputWordWindowsRs_eq`, `outputWordsCountRs_eq`, `inputWordsCountRs_eq`).
+`inputWordWindowsRs_eq`, `outputWordsCountRs_eq`, `inputWordsCountRs_eq`); `OUTPUT_WINDOWS`' `const`
+block evaluated here is the model's (`outputWindows_eq`), at most two windows a word, and `VALUE_AT`
+evaluated here is the model's `valueAtRs` (`valueAt_eq`).
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Verifier
 
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Model.Layout.Verifier
 
 @[expose] public section
 
@@ -66,6 +69,59 @@ theorem verifierRC_eq : verifierRC = keccakRC := by decide +kernel
 theorem verifierRHO_eq : verifierRHO = keccakRho := by decide +kernel
 
 theorem verifierPI_eq : ∀ i < 25, verifierPI.getD i 0 = keccakPi i := by decide +kernel
+
+/-- `OUTPUT_WINDOWS` (`crates/verifier/src/keccak.rs`), its `const` block evaluated: per output word its windows
+`(slot, from, len, to)`, at most two (the `[Window; 2]` it fills, which the `KECCAK` padding's loop in
+`layout::tables` checks, `cmpq $3`). -/
+def outputWindows : List (List (Nat × Nat × Nat × Nat)) := [
+  [(0, 0, 64, 0)],
+  [(1, 0, 64, 0)],
+  [(2, 0, 64, 0)],
+  [(3, 0, 64, 0)],
+  [(4, 0, 64, 0)],
+  [(5, 0, 64, 0)],
+  [(6, 0, 64, 0)],
+  [(7, 0, 64, 0)],
+  [(8, 0, 64, 0)],
+  [(9, 0, 64, 0)],
+  [(10, 0, 64, 0)],
+  [(11, 0, 64, 0)],
+  [(12, 0, 64, 0)],
+  [(13, 0, 64, 0)],
+  [(14, 0, 64, 0)],
+  [(15, 0, 64, 0)],
+  [(16, 0, 64, 0)],
+  [(17, 0, 64, 0)],
+  [(18, 0, 64, 0)],
+  [(19, 0, 64, 0)],
+  [(20, 0, 64, 0)],
+  [(21, 0, 64, 0)],
+  [(22, 0, 64, 0)],
+  [(23, 0, 64, 0)],
+  [(24, 0, 64, 0)],
+  [(2, 0, 32, 0)],
+  [(0, 0, 16, 48)],
+  [(0, 0, 32, 32)],
+  [(0, 0, 48, 16)],
+  [(0, 16, 48, 0), (1, 0, 16, 48)],
+  [(0, 32, 32, 0), (1, 0, 32, 32)],
+  [(0, 48, 16, 0), (1, 0, 48, 16)],
+  [(1, 16, 48, 0), (2, 0, 16, 48)],
+  [(1, 32, 32, 0), (2, 0, 32, 32)],
+  [(1, 48, 16, 0), (2, 0, 32, 16)],
+  [(2, 16, 16, 0)]]
+
+theorem outputWindows_eq : outputWordsCountRs = outputWindows.length ∧ ∀ w < outputWordsCountRs,
+    (outputWordWindowsRs w).map (fun x => (x.slot, x.fromBit, x.len, x.toBit)) = outputWindows.getD w [] := by
+  decide +kernel
+
+theorem outputWindows_two : ∀ ws ∈ outputWindows, ws.length ≤ 2 := by decide +kernel
+
+/-- `VALUE_AT` (`crates/verifier/src/keccak.rs`), evaluated: the input bytes the value slots `x0` and `x1`
+start at. -/
+def valueAt : List Nat := [42, 62]
+
+theorem valueAt_eq : valueAt = valueAtRs := by decide +kernel
 
 end
 

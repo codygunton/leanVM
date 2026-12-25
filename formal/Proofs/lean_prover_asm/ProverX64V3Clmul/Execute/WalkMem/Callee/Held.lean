@@ -56,7 +56,7 @@ theorem MemFullAt.agree (H : MemFullAt d ma hm x) (hD : Disjoint ((ma, memBytes)
   have hcnt : WordAt d' (ma + 760#64) 4 x.counts :=
     SegWalk.wAgreeLit 760 H.mem.counts (N := memBytes) (AgreeAt.of_inRange fun p hp ↦
       hag p (.inl ⟨_, List.mem_cons_self, hp⟩)) (by decide)
-  exact MemFullAt.agree_cells H hD hE hEp (fun p hp _ _ ↦ hag p hp) hcells H.fresh H.linkedLt hcnt
+  exact MemFullAt.agree_cells H hD hE hEp (fun p hp _ _ ↦ hag p hp) hcells H.fresh hcnt
 
 omit [Kraken.Labels] in
 /-- The links' header words, at the `Mem`'s `696` and `704`. -/

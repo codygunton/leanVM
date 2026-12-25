@@ -75,7 +75,7 @@ theorem ErrBodyS.of_frameW (H : HFrame c) {s' : SegMem GPow}
     (he : ∀ p, ¬ Y p → m2.dmem.get? p = m1.dmem.get? p)
     (hres : ∀ eb, Res eb m1 → Res' eb m2) : ErrBodyS c s' Res' m2 := by
   obtain ⟨σ', h', tb', eb, hF, hH, hg, hts, hls, hhd, hth, hem, hfr, hhk, hres1⟩ := hb
-  have hop := opStep_of_body hF hH hg hts hls hhd hth hem hfr hhk
+  have hop := opStep_of_body hF hH hg.1 hts hls hhd hth hem hfr hhk
   -- The frame at the body's machine: its footprint is apart from the frame.
   have hFO := (FrameOk.of_opStep H.on H.frame H.lookupsOff hop (fun _ _ h ↦ not_inRegions_nil h)
     fun _ _ h ↦ not_inRegions_nil h).1

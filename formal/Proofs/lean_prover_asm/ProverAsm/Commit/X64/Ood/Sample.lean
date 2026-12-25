@@ -343,8 +343,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     rw [inRange_iff (by rw [hfb]; omega), hfb] at ha
     rw [inRange_iff (by rw [hsub]; omega), hsub]
     omega
-  have harr : ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
-    hs1 q fun hr => (hrdOff q (.inl (.inl (.inr (.inl hq))))).2.1 (hretS q hr)
+  have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun hT q hq =>
+    hs1 q fun hr => (hrdOff q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).2.1 (hretS q hr)
   have hD1 : DispatchRt rt σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
     DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready hk1
       (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h
@@ -387,7 +387,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hD2 : DispatchRt rt σ0 σ' pool wp cell T sc [] sc.lines st1.data st2.data :=
     DispatchRt.of_rtPost (freed := []) hpost hD1.2.2.1
       (fun q hq _ hw => by
-        have ho := hrdOff q (PoolReads.congr harr hq)
+        have ho := hrdOff q (hq.imp_left (Or.imp_left (ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp))
         rcases hw with hw | hw | hw | hw
         · exact ho.1 hw
         · exact ho.2.1 (ProverAsm.Transcript.X64Tier.InRange.mono

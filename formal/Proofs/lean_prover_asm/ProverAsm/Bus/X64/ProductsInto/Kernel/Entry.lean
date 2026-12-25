@@ -123,7 +123,8 @@ theorem kf_of {a b c d : Fin 8 → E} (hpre : ProverAsm.Bus.X64.ProductsInto.KPr
       unfold NoWrap at htw
       unfold Apart at htap
       rw [show (stackOf m0 Sk).toNat = (rspOf m0).toNat - Sk from hs] at htap
-      refine ⟨htw, ?_, htm, by simpa [tableAlign] using hta⟩
+      rw [show tableAlign ".LCPI311_0" = 32 by decide] at hta
+      refine ⟨htw, ?_, htm, hta⟩
       show (Kraken.label! ".LCPI311_0").toBitVec.toNat + 32 ≤ _ ∨ _ ≤ (Kraken.label! ".LCPI311_0").toBitVec.toNat
       omega
   · simp only [kregs, List.drop_succ_cons, List.drop_zero, List.mem_cons, List.not_mem_nil,

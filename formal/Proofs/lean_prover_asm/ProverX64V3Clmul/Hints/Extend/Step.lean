@@ -134,6 +134,22 @@ theorem callS_then {env : Env} {l : Label} {next : Int64} {st : MachineState}
   exact Eventually.bind (hspec m hP) fun st' h ↦
     h.elim (fun h ↦ cont st' (h.1.trans h2) h.2.1 h.2.2) (hstop st')
 
+/-- **A call whose callee may fail an allocation**, from a block's call exit. -/
+theorem callA_then {env : Env} {l : Label} {next : Int64} {st : MachineState}
+    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
+    (hpc : PcOk env (.call l) next st) (hspec : ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! l) P Q)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
+      Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', ProverAsm.Statement.AtAllocFailure st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  obtain ⟨h1, h2⟩ := hpc
+  simp only at h1
+  subst h1
+  exact Eventually.bind (hspec m hP) fun st' h ↦
+    h.elim (fun h ↦ cont st' (h.1.trans h2) h.2.1 h.2.2) (hstop st')
+
 omit [Host] in
 theorem ofNat_lt_inj {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (BitVec.ofNat 64 x == BitVec.ofNat 64 y) = decide (x = y) := by

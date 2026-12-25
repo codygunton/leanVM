@@ -245,7 +245,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
       (fun c hc ↦ hq (.inl (.inl hc))) _ _
   -- The pool is untouched.
   have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree (d' := st2.data.dmem) (σ' := σc) (fun q hq ↦ ?_)
+    refine ((hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (fun q hq ↦ ?_)
       (hdisp.pool hT).own).pool
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)

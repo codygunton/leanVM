@@ -226,8 +226,12 @@ end
 /-- The read-only data's regions are not empty. -/
 theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
   intro r hr
-  simp only [walkConsts, SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
-    SegWalk.cachePools, SegWalk.segConsts, errConstRegions, errConsts, keccakRoRegions,
+  unfold walkConsts at hr
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · exact errConstRegion_pos r hr
+  simp only [SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
+    SegWalk.cachePools, SegWalk.segConsts, keccakRoRegions,
     WalkMem.keccakRoLabels_eq, List.map_cons,
     List.map_nil, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hr

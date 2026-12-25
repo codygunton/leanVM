@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import ProverAsm.Commit.X64.Mem
+public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Commit.X64.StandardWords
 public import ProverAsm.Runtime.Fragment
@@ -12,7 +13,7 @@ public import ProverX64V3Clmul.Runtime.Join
 # `transform`'s call: its arguments, the outer memory, the entry
 
 A call of `transform` (`Call`): the runtime, the pool, the arguments, the sink's job and the entry's
-data `m0`, with `TransformPre` (`Pre`). The cuts' regions are the frame, the stack argument, the window's
+data `m0`, with `TransformPreAt` (`Pre`). The cuts' regions are the frame, the stack argument, the window's
 header, the table's header, the source, the result and `TOPOLOGY`'s 20 bytes (`Call.regs`); every
 other byte is the outer memory (`Call.Out`), which the cuts do not constrain: the facts state what
 memory holds there. The heap part of a cut is the source's bytes the walks write (`Call.heap`): its tag up to the
@@ -83,7 +84,7 @@ end Call
 
 /-- **The precondition**, with the frame's bytes of stack. -/
 structure Pre [Kraken.Labels] (c : Call) : Prop where
-  pre : TransformPre c.exe c.rt c.S c.Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
+  pre : ProverAsm.Contract.Commit.TransformPreAt c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
   stack : fsz ≤ c.S
 
 /-- The regions of `TransformPre`'s list after the tables: those of the dispatches `transform` inlines

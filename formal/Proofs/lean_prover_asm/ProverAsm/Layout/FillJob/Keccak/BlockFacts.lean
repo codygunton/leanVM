@@ -111,27 +111,31 @@ def LAt (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
 def OAt (p : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Base J g m ∧ J.Lanes J.n m ∧ J.Outs p m ∧ p ≤ J.n
 
+/-- **Past the groups' test** (`cR`, and every group's cut): R14's ghost 114 the groups' states, `4 ⌊n/4⌋`. -/
+def R14At (g : Nat → BitVec 64) : Prop := g 114 = BitVec.ofNat 64 (4 * (J.n / 4))
+
 /-- **At group `q`'s head** (and past its `memset`, `z`: the 4-way lanes' 800 bytes at `1760(%rsp)` zero): the
-first `4 q` states permuted, a whole group left (RBX's ghost 101 `4 ⌊n/4⌋ - 4 q`). -/
+first `4 q` states permuted, a whole group left (RBX's ghost 101 `4 ⌊n/4⌋ - 4 q`), `R14At`. -/
 def GrAt (q : Nat) (z : Bool) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧
+  OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧ R14At J g ∧
     (z → BytesAt m.dmem (rspOf J.m0 + BitVec.ofNat 64 1760) (List.replicate 800 0))
 
-/-- The vector registers holding lanes at `cA`, with their numbers (`Keccak.BlockCuts.cA`). -/
-def aRegs : List (RegMm × Nat) := [(.mm12, 12), (.mm6, 6), (.mm5, 5), (.mm7, 7), (.mm8, 8)]
+/-- The word the eight bytes of `m` at `a` hold, little-endian, an unmapped byte `0` (as `Sym.Env.load` reads). -/
+def loadW (m : MachineData) (a : BitVec 64) : BitVec 64 :=
+  BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map fun u => (m.dmem.get? (a + BitVec.ofNat 64 u)).getD 0))
 
-/-- Lane `j` of the 4-way location `L`: its frame slot's word `j` (`o + 8 j` from RSP, `Keccak.PermLayout.inLoc`),
-or vector register `mm i`'s lane `j` (ghost `300 + 4 i + j`). -/
-def LocIs (m : MachineData) (g : Nat → BitVec 64) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : UInt64) : Prop :=
+/-- Lane `j` of the 4-way location `L` holds `v`: the word its frame slot loads (`o + 8 j` from RSP,
+`Keccak.PermLayout.inLoc`), or its vector register's lane `j`. -/
+def LocIs (m : MachineData) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : UInt64) : Prop :=
   match L with
-  | .reg r => ∃ i, (r, i) ∈ aRegs ∧ g (300 + 4 * i + j) = v.toBitVec
-  | .slot o => ∀ u < 8, m.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + 8 * j + u)) = some (Sym.byteOf v.toBitVec u)
+  | .reg r => lane64 (m.zmms.get512 r) j = v.toBitVec
+  | .slot o => loadW m (rspOf J.m0 + BitVec.ofNat 64 (o + 8 * j)) = v.toBitVec
 
 /-- **Past group `q`'s 4-way Keccak-f** (`cA q`): its four states permuted, lane `i` of state `4 q + j` at
 `inLoc[i]`'s lane `j`; the first `4 q` stored back. -/
 def AAt (q : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧
-    ∀ i : Fin 25, ∀ j < 4, LocIs J m g inLoc[i] j (keccakF1600 (J.inp (4 * q + j)))[i]
+  OAt J (4 * q) g m ∧ 4 * (q + 1) ≤ J.n ∧ g 101 = BitVec.ofNat 64 (4 * (J.n / 4) - 4 * q) ∧ R14At J g ∧
+    ∀ i : Fin 25, ∀ j < 4, LocIs J m inLoc[i] j (keccakF1600 (J.inp (4 * q + j)))[i]
 
 /-- **At `keccak_f`'s loop's head** (`cK`, and after its return `cKr`, `r`): `s ≥ 1` states left (RBX's ghost 101
 `200 s`), the ones before permuted, the next one's address in RDI's (R14's after the return) ghost. -/
@@ -165,7 +169,7 @@ def preFact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :
       | 1 => GrAt J ((n - 67) / 4) true
       | 2 => fun _ _ => False
       | _ => AAt J ((n - 67) / 4))
-  else if n = 99 then OAt J (4 * (J.n / 4))
+  else if n = 99 then fun g m => OAt J (4 * (J.n / 4)) g m ∧ R14At J g
   else if n = 100 then KAt J false
   else KAt J true
 

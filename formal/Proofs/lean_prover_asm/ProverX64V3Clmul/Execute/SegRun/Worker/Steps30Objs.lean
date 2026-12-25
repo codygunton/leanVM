@@ -10,6 +10,7 @@ run at frame 496, the segment at 224, the Keccak steps at 96, the stop at 888 (`
 
 - `FW`: the frame's words at the call; `FW.word`, `FW.part`: a word, or part of one;
 - `runAt_of`, `segAt_of`, `freshAt_of`, `stopAt_of`, `caps_of`: the objects;
+- `names_of`: the run's streams' names, on the shared reads;
 - `objsAt_of`: `ObjsAt`, the objects owning the streams', the counts' and the seeds' blocks.
 -/
 
@@ -199,11 +200,11 @@ theorem runAt_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1
   · rw [hsz, nsv]
   · -- stream `i`: the copy's
     have hi' : i < c.ns := hsz ▸ hi
-    obtain ⟨hs, he'⟩ := x0_stream he (Nat.lt_trans (Nat.lt_succ_self _) hlen) hi
+    obtain ⟨hs, he'⟩ := x0_stream hi
     rw [he']
     rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
     · omega
-    · exact hcp i hi' hs
+    · exact (hcp i hi' hs).1
   · rw [fb_add, pcv]
     exact hF.var hv (mem_runW (by simp [runWords])) (by decide) hR.nc (by omega) (by decide)
   · rw [fb_add, fb_add]; exact hF.ptr hv (mem_runW (by simp [runWords])) (by decide) rfl
@@ -217,6 +218,28 @@ theorem runAt_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1
     · refine wordAt_of_digits (by decide) fun j hj ↦ ?_
       rw [BitVec.add_assoc, ← BitVec.ofNat_add, hz (4 * i + j) (by omega)]
       simp
+
+/-- **The run's streams' names** (`SegWalkPre.names`): stream `i` of the copy names what the run's
+stream named at the entry (`WorkerPre.names`), its first two words copied (`Copied`). -/
+theorem names_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell}
+    (hO : Own1 c g cc cb sb t0 d) (hSD : StreamsDone c g cc sx d.dmem)
+    (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc) :
+    ∀ hs es hc pcs, RunAt d.dmem (c.fw 496) hs es hc pcs (c.x0 cc).2.1 →
+      ∀ i < (c.x0 cc).2.1.streams.size,
+        SegWalk.StreamNameIn c.K.reads d.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) := by
+  intro hs es hc pcs hrun i hi
+  have hr0 := runAt_of he hhi hv hF hO hSD hCD hR
+  have hptr : hs.ptr = g 134 :=
+    BitVec.eq_of_toNat_eq (hrun.streams.2.1.2.symm.trans hr0.streams.2.1.2)
+  have hi' : i < c.ns := x0_streams_size (c := c) cc ▸ hi
+  obtain ⟨hsz, -⟩ := x0_stream hi
+  rw [hptr]
+  rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
+  · omega
+  obtain ⟨q, sl, hq, hsl, hlt, hnw, hrd⟩ := he.names i hsz
+  refine ⟨q, sl, ?_, (hcp i hi' hsz).2 8 (by simp) sl hsl, hlt, hnw, hrd⟩
+  have h := (hcp i hi' hsz).2 0 (by simp) q (by rw [BitVec.add_zero]; exact hq)
+  rwa [BitVec.add_zero] at h
 
 omit [GPowTable T] [SharedGPowTable T] he hhi in
 /-- **The seeds' table at the segment's `88`** (frame 312): `Prediction::args`' result, its header
@@ -524,8 +547,6 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
       (sx ++ xc ++ sb) := by
   have hrun := runAt_of he hhi hv hF hO hSD hCD hR
   have hseg := segAt_of he hhi hv hF hmid hO
-  have hlen := cc_len he hhi
-  have hl0 : cc < c.bs.length := Nat.lt_trans (Nat.lt_succ_self _) hlen
   have hns : c.ns < 2 ^ 60 := Nat.lt_of_le_of_lt (Nat.min_le_right _ _) hO.pred.nlt
   have e : ∀ o : Nat, c.fw 224 + BitVec.ofNat 64 o = c.fw (224 + o) := fun o ↦ fb_add c 224 o
   have hn64 : c.n < 2 ^ (8 * 8) := wordAt_lt8 he.pages.2.2.1
@@ -534,7 +555,7 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
   · show (BitVec.ofNat 64 c.ns).toNat < 2 ^ 63
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
-  · obtain ⟨hs, he'⟩ := x0_stream he hl0 hi
+  · obtain ⟨hs, he'⟩ := x0_stream hi
     rw [he']
     exact c.K.entries_next _ _ _ _ (c.K.entries_frame c.m0.dmem d.dmem _ _ (he.stream _ hs).2
       fun p hp ↦ hmid.read he hhi (.inr (.inl hp)))

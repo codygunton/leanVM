@@ -127,12 +127,14 @@ theorem gOk_stable {d : DataMem} {ga : BitVec 64} {g : GPow} {gh : GPowHdr}
     h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩
 
 /-- **The worker's shared data** (`SharedAt`) from `walk::<Mem>`'s kit's `Shared` (the plan, for
-`reads` among which are the kit's) and the g-power table's `GOk`. -/
+`reads` among which are the kit's) and the g-power table's `GOk`, the word of the program's length apart
+from the table. -/
 theorem sharedAt_of_mem (K : MemWalkKit) (hr : ∀ p, K.reads p → reads p) {d : DataMem}
     {pl ga : BitVec 64} {plan : Plan} {prog} {ph : PlanHdr} {g : GPow} {gh : GPowHdr}
-    (h : K.Shared d pl plan prog ph) (hg : GOk reads d ga g gh) :
+    (h : K.Shared d pl plan prog ph) (hg : GOk reads d ga g gh)
+    (hap : Apart (ph.program + 16#64) 8 ga gpowBytes) :
     SharedAt reads d pl ga plan g :=
-  ⟨⟨ph, planOk_stable K hr h⟩, ⟨gh, gOk_stable hg⟩⟩
+  ⟨⟨ph, planOk_stable K hr h, by have := K.shared_size _ _ _ _ _ h; omega, hap⟩, ⟨gh, gOk_stable hg⟩⟩
 
 /-- **An entry's `Vec<F192>`** for more shared reads. -/
 theorem entryVecAt_mono {r1 r2 : BitVec 64 → Prop} (hr : ∀ p, r1 p → r2 p) {d : DataMem}

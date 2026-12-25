@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
@@ -39,12 +38,12 @@ theorem zf_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
   obtain ⟨-, r1, r2, -⟩ := std_regions hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wZf ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have w0 := usize_wrote (o := 0) (v := .lit 0) hm r1 (by decide) (by heavy_decide)
-  have k0 := usize_kept (o := 0) hm r2 (by decide) (by heavy_decide)
+  have w0 := usize_wrote (o := 0) (v := .lit 0) hm r1 (by decide) (by decide +kernel)
+  have k0 := usize_kept (o := 0) hm r2 (by decide) (by decide +kernel)
     (by rw [off, BitVec.add_zero]; exact h0)
-  have k64 := usize_kept (o := 64) hm r2 (by decide) (by heavy_decide) h64
+  have k64 := usize_kept (o := 64) hm r2 (by decide) (by decide +kernel) h64
   rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0 k0
-  refine .done _ (ret_done hpre hS hA hc hm hpc (lim := [(1, 0, 8)]) (by heavy_decide)
+  refine .done _ (ret_done hpre hS hA hc hm hpc (lim := [(1, 0, 8)]) (by decide +kernel)
     (by decide) hM hF ?_ ?_)
   · rw [ht]; exact ⟨k0, k64⟩
   · rw [hn]; exact w0

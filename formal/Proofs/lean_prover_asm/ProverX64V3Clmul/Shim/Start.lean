@@ -28,30 +28,33 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 variable {Trace Block : Type}
 
-/-- **The walk's hypotheses**: the entry state, the code placed, the callees' contracts. -/
+/-- **The walk's hypotheses**: the entry state, the code placed, the callees' contracts, `start`'s and `cpu::prove`'s
+for the dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at `off`. -/
 structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx)
-    (x : Input) (R : BitVec 64 → Prop) : Prop where
+    (x : Input) (R : BitVec 64 → Prop) (cell tb : BitVec 64) (off : Nat) : Prop where
   he : EntryHyp c x R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
-  hstart : StartSpec PR c.rt c.S (fun _ ↦ False)
-  hcpu : CpuProveSpec PR C c.rt c.S x
+  hstart : StartCall PR c x R cell tb off
+  hcpu : CpuProveSpec PR C c.rt c.S cell tb off x
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
   hmemcpy : MemcpySpec c.S
 
 /-- The hypotheses past `start`'s success, its run `r`. -/
 theorem Hyps.hyp [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx}
-    {x : Input} {R : BitVec 64 → Prop} (G : Hyps PR C c x R) {r : Run} (hr : RunOk PR c x r) :
+    {x : Input} {R : BitVec 64 → Prop} {cell tb : BitVec 64} {off : Nat}
+    (G : Hyps PR C c x R cell tb off) {r : Run} (hr : RunOk PR c x r) :
     Hyp PR c x R r :=
   ⟨G.he, hr, G.hp, G.hfree, G.hdrop, G.hmemcpy⟩
 
 /-- **After `start`**: the direction flag clear, the output's `length` and `fault_pc` (ghosts `66`,
 `67`) zero, and `start`'s post-state from the call's state `m1` (the runtime at `σ`, the entry's
-data memory kept) to the runtime at `σ'`. -/
-def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
-    (d : MachineData) : Prop :=
+data memory kept) to the runtime at `σ'`, and at a success the pool it left (`PoolLeft`). -/
+def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (cell tb : BitVec 64) (off : Nat)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow c σ m1.dmem ∧
-    Kept c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
+    Kept c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem ∧
+    (fieldOf d.dmem c.res 0 ≠ 2 ^ 64 - 1 → PoolLeft c cell tb off σ' (startBlocks c d.dmem) d.dmem)
 
 /-- **The slot's words `start` returned** in `r.dh`: the program's bytes, the witness's `Vec`, the
 output's address and the public input. -/
@@ -63,11 +66,11 @@ structure SlotOk (c : Ctx) (x : Input) (r : Run) : Prop where
   outp : fieldOf r.dh c.res 30 = c.outp.toNat
   pub : ∀ j < 6, fieldOf r.dh c.res (31 + j) = (publicInputWords x.input).getD j 0
 
-/-- **Past `start`'s success** (`startOk`): the run, the runtime with its blocks to give back, the
+/-- **Past `start`'s success** (`startOk`): the run, the runtime with its blocks to give back and the pool, the
 memory the one `start` left, the slot's words. -/
-def QStartOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
-    (d : MachineData) : Prop :=
-  ∃ r : Run, RunOk PR c x r ∧ Rt c (r.elems 0 ++ r.wb ++ r.bl) r.dh d.dmem ∧ d.df = false ∧
+def QStartOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (cell tb : BitVec 64) (off : Nat)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ r : Run, RunOk PR c x r ∧ RtPool c cell tb off (r.elems 0 ++ r.wb ++ r.bl) r.dh d.dmem ∧ d.df = false ∧
     g 66 = 0#64 ∧ g 67 = 0#64 ∧ (∀ p, d.dmem.get? p = r.dh.get? p) ∧ SlotOk c x r
 
 /-! ## Words -/
@@ -127,7 +130,7 @@ theorem shr32_eval [Kraken.Labels] (env : Env) (a : Sym) :
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
-  {R : BitVec 64 → Prop} {r : Run}
+  {R : BitVec 64 → Prop} {r : Run} {cell tb : BitVec 64} {off : Nat}
 
 /-! ## A cut's reads -/
 
@@ -150,7 +153,7 @@ theorem inp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 192) :
     s.data.dmem.get? (c.inp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.inp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨hsi, -, -, -, hio, -, hib, -, -, -⟩, -, hnwi, hnwo, -, hnwb⟩ := objs_apart he
-  refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart hib hnwi hnwb hi)
+  refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart_pos hib hnwi hnwb hi)
     (not_stack he hsi hnwi hi) ?_
   have hap : Apart c.inp 192 (at' c.outp 16) 16 := by
     unfold Apart at hio ⊢
@@ -270,7 +273,7 @@ theorem start_ghosts (he : EntryHyp c x R) (hr : RunOk PR c x r) (hso : SlotOk c
     {σ : List (Nat × Sym)} (hσ : ∀ j v, sigStart.lookup j = some v → σ.lookup j = some v)
     (h66 : σ.lookup 66 = none) (h67 : σ.lookup 67 = none)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) (hg66 : g 66 = 0#64)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x cell tb off) g s) (hg66 : g 66 = 0#64)
     (hg67 : g 67 = 0#64) (hd : ∀ p, s.data.dmem.get? p = r.dh.get? p) :
     GW r 0 0 (gOf σ (startOk.envAt c.k g s.data)) ∧
       gOf σ (startOk.envAt c.k g s.data) 22 = c.outp ∧

@@ -160,7 +160,8 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     fun b hb ↦ ?_, fun t ht ↦ ?_, h.hole.trans fun p hp hn ↦ hhole p hp hn, ?_, fun x hx ↦ ?_,
     ⟨StackOk.of_same h.rtPre.1 rfl hk, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
-    fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_⟩
+    fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_,
+    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp

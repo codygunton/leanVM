@@ -368,7 +368,7 @@ theorem SegOn.pool_solid (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {x : Re
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl; simp
+        rcases hq with rfl | rfl | rfl <;> simp
       exact ⟨hca.1, hxpos, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr'⟩
   refine ⟨hnw, hpos, hm, fun p hp ↦ ?_, fun p hp ⟨b, hb, hpb⟩ ↦
     not_inRange_of_apart' hnw (H.disj.1 b (mem_segRegions hb)) (hold b (mem_segRegions hb)) hp hpb⟩
@@ -565,7 +565,7 @@ theorem SegOn.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl; simp
+        rcases hq with rfl | rfl | rfl <;> simp
       exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown
         (fun p hp ↦ hR p (.inr (.inr (.inr (.inr ⟨_, hx, hp⟩))))) hold
   · -- The pools off `TABLE`.

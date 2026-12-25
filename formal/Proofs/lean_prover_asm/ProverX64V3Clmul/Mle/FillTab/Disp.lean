@@ -75,7 +75,7 @@ theorem Disp.shared_iff {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataM
 /-- The workers' array, with two threads, is shared. -/
 theorem Disp.shared_of_array {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (hT : 2 ≤ X.T) {q : BitVec 64} (h : InRange X.wp (workerBytes * X.T) q) : X.Shared lines d q :=
-  .inl (.inl ⟨hT, .inr (.inl h)⟩)
+  .inl (.inl ⟨hT, hT, .inr (.inl h)⟩)
 
 /-- **The dispatch's shared memory survives** a change of memory that keeps mapped memory mapped
 and the shared bytes, to a runtime state that owns none of them and keeps the scratches' lines
@@ -94,7 +94,7 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
   have hpb : ∀ q, PubBytes X.it X.cell q → X.Shared lines d q := fun q hq ↦ .inr (.inl hq)
   refine ⟨h.pub.of_agree (fun q hq ↦ hag q (hpb q hq)) (hown _ (hpb _ (.inr (.inl
       (inRange_add (a := X.it) (n := 1) (i := 0) (by decide) (by decide) |> fun h ↦ by rwa [BitVec.add_zero] at h))))),
-    fun hT ↦ (h.pool hT).of_agree (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl (.inl ⟨hT, h⟩))
+    fun hT ↦ (h.pool hT).of_agree hT (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl (.inl ⟨hT, h⟩))
       fun h ↦ hpb q (.inl h))) fun q hq ↦ hown q (.inl (.inl ⟨hT, hq⟩)),
     fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_, h.cellsGot⟩
   · obtain ⟨hs, hl, hd, hc⟩ := h.tls i hi
@@ -232,8 +232,8 @@ theorem DispAt.of_step {X : Disp} {σ σ' : RtState} {lines lines' : Nat → Bit
     (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ X.T lines d q)
     (hla : LiveApart σ' d') (hgs : GotSlots σ' d') : DispAt X σ' lines' d' :=
-  h.of_step_pool hk (fun q hf _ ↦ hag q hf) (fun hT q hq ↦ hag q (.inl ⟨hT, .inr (.inl hq)⟩))
-    (fun hT ↦ ((h.pool hT).of_agree (σ' := σ) (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
+  h.of_step_pool hk (fun q hf _ ↦ hag q hf) (fun hT q hq ↦ hag q (.inl ⟨hT, hT, .inr (.inl hq)⟩))
+    (fun hT ↦ ((h.pool hT).of_agree hT (σ' := σ) (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
       fun h ↦ .inr (.inr (.inl (.inl h))))) (h.pool hT).own).pool) hown htls hnl hla hgs
 
 end

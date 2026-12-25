@@ -110,7 +110,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- `ArrKept` across writes that miss `PoolReady`'s bytes. -/
 theorem ArrKept.keep {d d' : DataMem} (h : ArrKept m0 wp T d) {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) : ArrKept m0 wp T d' :=
-  fun q hq => (hs q fun hr => hR q hr (.inr (.inl hq))).trans (h q hq)
+  fun h2 q hq => (hs q fun hr => hR q hr (.inr (.inl ⟨h2, hq⟩))).trans (h h2 q hq)
 
 /-- **The pool ready now with the array as at the entry, across writes** that miss `PoolReady`'s
 bytes (`R.PoolNow.keep`, `ArrKept.keep`). -/

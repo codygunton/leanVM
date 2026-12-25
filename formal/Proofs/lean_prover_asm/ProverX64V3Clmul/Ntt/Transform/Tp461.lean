@@ -189,6 +189,24 @@ end
 
 /-! ## The pass's words -/
 
+/-- The stream's test of the window's rows: `num_ntts % 8 ≠ 0`, no stream. -/
+def gaN8B : SBool := .not (.cmp .eq .W8 (.bin .and .W8 (.load 1 16 8) (.lit 7)) (.lit 0))
+
+/-- The test passed: rows of whole cache lines. -/
+theorem gaN8B_dvd [Kraken.Labels] {E : Env} {n : Nat} (hl : E.load 1 16 8 = BitVec.ofNat 64 n)
+    (h : gaN8B.eval E = false) : 8 ∣ n := by
+  have h' : (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.load 1 16 8) (BitVec.ofNat 64 7))
+      (BitVec.ofNat 64 0)) = false := h
+  rw [hl, Bool.not_eq_false'] at h'
+  have h2 := of_decide_eq_true h'
+  have h3 := congrArg BitVec.toNat h2
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat] at h3
+  have h4 : n % 8 = 0 := by
+    have : n % 2 ^ 64 % 2 ^ 8 &&& 7 = n % 2 ^ 64 % 2 ^ 8 % 8 := Nat.and_two_pow_sub_one_eq_mod _ 3
+    rw [show 7 % 2 ^ 64 % 2 ^ 8 = 7 from rfl, this] at h3
+    omega
+  exact Nat.dvd_of_mod_eq_zero h4
+
 section
 variable [Host] {c : Call}
 
@@ -208,7 +226,8 @@ theorem Call.gaAt_T (hp : Pre c) {E : Env} {S : SState} {q L : Nat} {k : GK} {st
     (lsrc : (c.gsrc L).staged = true → E.load 3 8 8 = c.a.msgPtr ∧
       E.load 3 16 8 = BitVec.ofNat 64 c.a.msg.length ∧ E.load 3 24 8 = BitVec.ofNat 64 c.a.nLanes)
     (hk : GK.of (c.gsrc L) = k)
-    (h85 : ((regV S .rbx).eval E).toNat % 256 = if (c.gsrc L).staged then 1 else 0) :
+    (h85 : ((regV S .rbx).eval E).toNat % 256 = if (c.gsrc L).staged then 1 else 0)
+    (h8 : st = true → 8 ∣ c.a.numNtts) :
     c.GaAt (gOf (σT S q k st) E) := by
   subst hk
   obtain ⟨-, -, -, -, -, -, -, hsN, hN63, -, -, -, -, -, hlen, -, hnlN, -⟩ := hp.args
@@ -554,8 +573,8 @@ theorem Call.gaAt_T (hp : Pre c) {E : Env} {S : SState} {q L : Nat} {k : GK} {st
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
         rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only
         exacts [a1, a2, a3, a4, a5, a6]
-  · rw [← l0]
-    exact gaStB_align ((Bool.and_eq_true _ _).mp h).2
+  · obtain ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+    exact ⟨l0 ▸ gaStB_align h2, h8 h1⟩
 end
 
 /-! ## The pass's setup -/
@@ -674,9 +693,9 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
   -- a leaf into `c602`
   have leaf : ∀ {S : SState} {s : MachineState} (q : Nat) (kd : GK) (st' : Bool), LeafT S q kd st' →
       Match E S s.data → s.pc = Host.addrOf (k + c602.i) → edgeOk2 (σ602 S) c461 c602 7 S limS = true →
-      E.vars q = BitVec.ofNat 64 c.a.windowRows → GK.of (c.gsrc (g1 80).toNat) = kd →
+      E.vars q = BitVec.ofNat 64 c.a.windowRows → GK.of (c.gsrc (g1 80).toNat) = kd → (st' = true → 8 ∣ c.a.numNtts) →
       Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ g', c.AtF k PM c602 g' s ∧ g' 80 = g 80) s := by
-    intro S s q kd st' ⟨hT, h15, htag⟩ hm hpc hok hq hkd
+    intro S s q kd st' ⟨hT, h15, htag⟩ hm hpc hok hq hkd h8'
     have h85 : ((regV S .rbx).eval E).toNat % 256 = if (c.gsrc (g1 80).toNat).staged then 1 else 0 := by
       have e15 : (regV S .r15).eval E = if (c.gsrc (g1 80).toNat).staged then 8#64 else 1#64 := by
         rw [h15]
@@ -685,7 +704,7 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
       rcases tag_of_ok htag E with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [e15] at h2 <;> revert h2 <;>
         cases (c.gsrc (g1 80).toNat).staged <;> intro h2 <;> first | exact h1 | exact absurd h2 (by decide)
     have hGa := Call.gaAt_T (S := S) (q := q) (st := st') hp hLay hLd v17 v21 v26 v27 v80 h81 v82 hq b1 b2 l0
-      l16 l24 lsrc hkd h85
+      l16 l24 lsrc hkd h85 h8'
     rw [← hT] at hGa
     refine .done _ (.inr ⟨_, Call.stepL (A := c461) (B := c602) hStk rfl rfl rfl hA1 hm hpc hok
       (fun q hq => by simpa [limS, limF] using hq) (fun _ => by decide) (by rw [hT]; rfl)
@@ -732,15 +751,18 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
       (by rw [vrax hm, vr11 hm]; exact e92) (by rw [vrax hm, vr11 hm]; exact e93)) fun s' ⟨hps, hms⟩ =>
       walk_then hk w491 hA1.wf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
         (by rw [hps]) hms
-        ⟨fun s ⟨hm, ⟨_, h1, h2, _⟩, hpc⟩ => leaf 92 .rep false w491T_0 hm hpc w491_0 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 92 .rep false w491T_0 hm hpc w491_0 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 92 .rep true w491T_1 hm hpc w491_1 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, h1, _, _⟩, hpc⟩ => leaf 92 .lanes false w491T_2 hm hpc w491_2 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 92 .lanes false w491T_2 hm hpc w491_2 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 92 .lanes true w491T_3 hm hpc w491_3 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, h2, _⟩, hpc⟩ => leaf 92 .inPl false w491T_4 hm hpc w491_4 vq (kind_inPl v82 h2),
-          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 92 .inPl false w491T_4 hm hpc w491_4 vq (kind_inPl v82 h2),
-          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 92 .inPl true w491T_5 hm hpc w491_5 vq (kind_inPl v82 h2),
+        ⟨fun s ⟨hm, ⟨_, h1, h2, _⟩, hpc⟩ => leaf 92 .rep false w491T_0 hm hpc w491_0 vq (kind_rep v82 h1 h2) nofun,
+          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 92 .rep false w491T_0 hm hpc w491_0 vq (kind_rep v82 h1 h2) nofun,
+          fun s ⟨hm, ⟨_, h8, h1, h2, _⟩, hpc⟩ => leaf 92 .rep true w491T_1 hm hpc w491_1 vq (kind_rep v82 h1 h2)
+            (fun _ => gaN8B_dvd l16 h8),
+          fun s ⟨hm, ⟨_, h1, _, _⟩, hpc⟩ => leaf 92 .lanes false w491T_2 hm hpc w491_2 vq (kind_lanes v82 h1) nofun,
+          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 92 .lanes false w491T_2 hm hpc w491_2 vq (kind_lanes v82 h1) nofun,
+          fun s ⟨hm, ⟨_, h8, h1, _, _⟩, hpc⟩ => leaf 92 .lanes true w491T_3 hm hpc w491_3 vq (kind_lanes v82 h1)
+            (fun _ => gaN8B_dvd l16 h8),
+          fun s ⟨hm, ⟨_, h2, _⟩, hpc⟩ => leaf 92 .inPl false w491T_4 hm hpc w491_4 vq (kind_inPl v82 h2) nofun,
+          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 92 .inPl false w491T_4 hm hpc w491_4 vq (kind_inPl v82 h2) nofun,
+          fun s ⟨hm, ⟨_, h8, h2, _⟩, hpc⟩ => leaf 92 .inPl true w491T_5 hm hpc w491_5 vq (kind_inPl v82 h2)
+            (fun _ => gaN8B_dvd l16 h8),
           trivial⟩
   · -- 485, `divq`
     have vq : E.vars 90 = BitVec.ofNat 64 c.a.windowRows := e90.trans hq64
@@ -752,15 +774,18 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
       (by rw [vrax hm, vr11 hm]; exact e90) (by rw [vrax hm, vr11 hm]; exact e91)) fun s' ⟨hps, hms⟩ =>
       walk_then hk w486 hA1.wf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
         (by rw [hps]) hms
-        ⟨fun s ⟨hm, ⟨_, h1, h2, _⟩, hpc⟩ => leaf 90 .rep false w486T_0 hm hpc w486_0 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 90 .rep false w486T_0 hm hpc w486_0 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 90 .rep true w486T_1 hm hpc w486_1 vq (kind_rep v82 h1 h2),
-          fun s ⟨hm, ⟨_, h1, _, _⟩, hpc⟩ => leaf 90 .lanes false w486T_2 hm hpc w486_2 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 90 .lanes false w486T_2 hm hpc w486_2 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 90 .lanes true w486T_3 hm hpc w486_3 vq (kind_lanes v82 h1),
-          fun s ⟨hm, ⟨_, h2, _⟩, hpc⟩ => leaf 90 .inPl false w486T_4 hm hpc w486_4 vq (kind_inPl v82 h2),
-          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 90 .inPl false w486T_4 hm hpc w486_4 vq (kind_inPl v82 h2),
-          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 90 .inPl true w486T_5 hm hpc w486_5 vq (kind_inPl v82 h2),
+        ⟨fun s ⟨hm, ⟨_, h1, h2, _⟩, hpc⟩ => leaf 90 .rep false w486T_0 hm hpc w486_0 vq (kind_rep v82 h1 h2) nofun,
+          fun s ⟨hm, ⟨_, _, h1, h2, _⟩, hpc⟩ => leaf 90 .rep false w486T_0 hm hpc w486_0 vq (kind_rep v82 h1 h2) nofun,
+          fun s ⟨hm, ⟨_, h8, h1, h2, _⟩, hpc⟩ => leaf 90 .rep true w486T_1 hm hpc w486_1 vq (kind_rep v82 h1 h2)
+            (fun _ => gaN8B_dvd l16 h8),
+          fun s ⟨hm, ⟨_, h1, _, _⟩, hpc⟩ => leaf 90 .lanes false w486T_2 hm hpc w486_2 vq (kind_lanes v82 h1) nofun,
+          fun s ⟨hm, ⟨_, _, h1, _, _⟩, hpc⟩ => leaf 90 .lanes false w486T_2 hm hpc w486_2 vq (kind_lanes v82 h1) nofun,
+          fun s ⟨hm, ⟨_, h8, h1, _, _⟩, hpc⟩ => leaf 90 .lanes true w486T_3 hm hpc w486_3 vq (kind_lanes v82 h1)
+            (fun _ => gaN8B_dvd l16 h8),
+          fun s ⟨hm, ⟨_, h2, _⟩, hpc⟩ => leaf 90 .inPl false w486T_4 hm hpc w486_4 vq (kind_inPl v82 h2) nofun,
+          fun s ⟨hm, ⟨_, _, h2, _⟩, hpc⟩ => leaf 90 .inPl false w486T_4 hm hpc w486_4 vq (kind_inPl v82 h2) nofun,
+          fun s ⟨hm, ⟨_, h8, h2, _⟩, hpc⟩ => leaf 90 .inPl true w486T_5 hm hpc w486_5 vq (kind_inPl v82 h2)
+            (fun _ => gaN8B_dvd l16 h8),
           trivial⟩
 
 end

@@ -1,6 +1,8 @@
 module
 
 public import Common.FieldLaws
+public import Bridge.ProverAsm.Statement.Hints
+import Mathlib.Data.List.Perm.Subperm
 import Mathlib.Data.Nat.ModEq
 
 /-!
@@ -10,7 +12,7 @@ The model of `Index` in `crates/prover/lean_vm_core/src/cpu/hints.rs`: an open-a
 of `(key, exponent)` slots with linear probing, a key `0` marking an empty slot, and a byte of tag
 bits per home slot that lets most lookups of an absent key stop after one read.
 
-The model follows the Rust step by step: `home` (the multiplicative mix, the slot mask, the tag
+The model (`Bridge.ProverAsm.Statement.Hints`, in the end statements) follows the Rust step by step: `home` (the multiplicative mix, the slot mask, the tag
 bit), `find` (the tag test, then the probe), `insert` (the growth to twice the slots when the
 table would pass half full, re-inserting every key, then the probe to the first empty slot). Two
 departures, neither observable:
@@ -34,62 +36,6 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-! ## The model -/
-
-/-- `Index`: the slots, `(0, 0)` when empty; the tag bits by home slot; the number of keys. -/
-structure Index where
-  slots : Array (K × Nat)
-  tags : Array UInt8
-  len : Nat
-
-/-- `Index::new`: sixteen empty slots. -/
-def Index.new : Index := ⟨Array.replicate 16 (0, 0), Array.replicate 16 0, 0⟩
-
-/-- The mix of `Index::home`: bits `32` to `63` of the lane's wrapping product by
-`0x9E37_79B9_7F4A_7C15`. -/
-def mix (x : K) : Nat := ((x.lane * 0x9E3779B97F4A7C15) >>> 32).toNat
-
-/-- `Index::home` in a table of `n` slots: the home slot of `x` and its tag bit. -/
-def home (n : Nat) (x : K) : Nat × UInt8 :=
-  let m := mix x
-  (m &&& (n - 1), (1 : UInt8) <<< ((m >>> Nat.log2 n) &&& 7).toUInt8)
-
-/-- `Index::find`'s loop from slot `i`, for at most `fuel` slots. -/
-def Index.probe (t : Index) (x : K) : Nat → Nat → Option Nat
-  | 0, _ => none
-  | fuel + 1, i =>
-    let e := t.slots[i]!
-    if e.1 = 0 then none
-    else if e.1 = x then some e.2
-    else t.probe x fuel ((i + 1) &&& (t.slots.size - 1))
-
-/-- `Index::find`: the tag test at the home slot, then the probe from it. -/
-def Index.find (t : Index) (x : K) : Option Nat :=
-  let h := home t.slots.size x
-  if t.tags[h.1]! &&& h.2 = 0 then none else t.probe x t.slots.size h.1
-
-/-- `Index::insert`'s probe from slot `i` for an empty slot, for at most `fuel` slots. -/
-def Index.vacant (slots : Array (K × Nat)) : Nat → Nat → Nat
-  | 0, i => i
-  | fuel + 1, i =>
-    if slots[i]!.1 = 0 then i else Index.vacant slots fuel ((i + 1) &&& (slots.size - 1))
-
-/-- `Index::insert` after its growth check: set the tag bit, store `(x, k)` in the first empty
-slot from the home slot. -/
-def Index.place (t : Index) (x : K) (k : Nat) : Index :=
-  let h := home t.slots.size x
-  let tags := t.tags.modify h.1 (· ||| h.2)
-  ⟨t.slots.set! (Index.vacant t.slots t.slots.size h.1) (x, k), tags, t.len + 1⟩
-
-/-- `Index::insert`: add `x = g^k`, which is not in the index yet; first, if the table would pass
-half full, twice the slots with every key re-inserted. -/
-def Index.insert (t : Index) (x : K) (k : Nat) : Index :=
-  let t := if t.slots.size < 2 * (t.len + 1) then
-      let n := 2 * t.slots.size
-      (t.slots.filter fun e ↦ e.1 != 0).foldl (fun t e ↦ t.place e.1 e.2)
-        ⟨Array.replicate n (0, 0), Array.replicate n 0, 0⟩
-    else t
-  t.place x k
 
 /-! ## The contract -/
 
@@ -623,6 +569,44 @@ theorem Index.WF.regrow {t : Index} (hwf : t.WF) (i : Nat) :
     simp only [List.mem_filter, bne_iff_ne, ne_eq]
     exact ⟨fun h ↦ h.elim (fun h ↦ absurd h (hm0 y j)) fun h ↦ ⟨h.2, h.1⟩,
       fun h ↦ Or.inr ⟨h.2, h.1⟩⟩
+
+/-! ### The number of slots -/
+
+/-- A table that grew only when it had to: sixteen slots, or at most four times its keys. -/
+def Index.Tight (t : Index) : Prop := t.slots.size ≤ 16 ∨ t.slots.size ≤ 4 * t.len
+
+theorem Index.Tight.new : Index.new.Tight := .inl (by simp [Index.new])
+
+/-- **`insert` keeps the table tight.** -/
+theorem Index.WF.insert_tight {t : Index} (hwf : t.WF) (ht : t.Tight) (x : K) (k : Nat) :
+    (t.insert x k).Tight := by
+  have hsz : ∀ u : Index, (u.place x k).slots.size = u.slots.size := fun u ↦ by
+    simp only [Index.place, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
+  have hln : ∀ u : Index, (u.place x k).len = u.len + 1 := fun _ ↦ rfl
+  unfold Index.Tight at ht ⊢
+  rcases Nat.lt_or_ge t.slots.size (2 * (t.len + 1)) with hg | hr
+  · obtain ⟨-, h1, h2, -⟩ := hwf.regrow t.slots.size
+    rw [List.take_of_length_le (by simp), ← List.countP_eq_length_filter, Array.countP_toList,
+      ← hwf.len] at h2
+    rw [Index.insert_of_grow hg, hsz, hln, h1, h2]
+    omega
+  · rw [Index.insert_of_room hr, hsz, hln]
+    omega
+
+/-- A table whose keys are the values of `f` at their exponents, all below `N`, holds at most `N` keys. -/
+theorem Index.WF.len_le {t : Index} (hwf : t.WF) {f : Nat → K} {N : Nat}
+    (h : ∀ y k, t.Mem y k → y = f k ∧ k < N) : t.len ≤ N := by
+  have hlen : (t.slots.filter fun e ↦ e.1 != 0).toList.length = t.len := by
+    rw [Array.toList_filter, ← List.countP_eq_length_filter, Array.countP_toList, hwf.len]
+  have hnd : ((t.slots.filter fun e ↦ e.1 != 0).toList.map Prod.snd).Nodup :=
+    List.pairwise_map.mpr ((pairwise_entries hwf.inj).imp_of_mem fun {a b} ha hb hne he ↦
+      hne (((h _ _ ((mem_entries a.1 a.2).mp ha)).1.trans (congrArg f he)).trans
+        (h _ _ ((mem_entries b.1 b.2).mp hb)).1.symm))
+  have hsub : (t.slots.filter fun e ↦ e.1 != 0).toList.map Prod.snd ⊆ List.range N := fun k hk ↦ by
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hk
+    exact List.mem_range.mpr (h _ _ ((mem_entries e.1 e.2).mp he)).2
+  have := (List.subperm_of_subset hnd hsub).length_le
+  rwa [List.length_map, List.length_range, hlen] at this
 
 end
 

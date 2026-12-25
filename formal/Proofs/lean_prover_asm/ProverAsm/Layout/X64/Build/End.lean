@@ -43,7 +43,7 @@ variable {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp c
   {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The outer memory widened to every block of `a.taken`** at a cut of S3's regions with S4's facts. -/
-theorem widenE (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem widenE [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) {R : RtState → MachineData → Prop}
     {M : Model4} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc pool wp k tb m0 M b g d)
@@ -155,7 +155,7 @@ theorem handed_of_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildL
       exact fun hs => h.frame.stackScratch hs ⟨x, line_reg hx, hin⟩
 
 /-- **The build's result at the stop**: `P8` at `c8` gives `BuildPost`. -/
-theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem atEnd [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) c8
       (P8 rt S σs T pool wp cell tb sc a k m0) g st) :
@@ -269,7 +269,7 @@ theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · obtain ⟨rfl, -⟩ := hreg (r := 4) rfl hb
         exact hp (.inr (.inl (by rw [← hB.2.2.2.1]; exact inRange_of_le (by omega) (by omega))))
       · obtain ⟨rfl, -⟩ := hreg (r := 19) rfl hb
-        refine hp (.inl (.inr (.inr (.inr (.inl (.inl ?_))))))
+        refine hp (.inl (.inr (.inr (.inr (.inl ⟨twoLe T, .inl ?_⟩)))))
         rw [← h83]
         exact inRange_of_le (by omega) (by unfold poolBytes; omega)
       all_goals

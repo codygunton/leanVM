@@ -38,7 +38,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {R : RtState → MachineData → Prop}
 
 /-- **From `do_reserve_and_handle`'s return** (`cRv n`): to the push `cP n`. -/
-theorem cRv_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cRv_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cRv n) (tgtRv n) (fRv n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cRv n) (XRv σs T sc m0 a n) g st) :
@@ -105,7 +106,8 @@ theorem XP_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
   exact inRange_in (by omega) this
 
 /-- **The push** (`cP n`): the pair `(n - 1, p)` written in the next slot, the length one more, on to `cB n`. -/
-theorem cP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cP_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cP n) (tgtP n) (fP n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cP n) (XP σs T sc m0 a n) g st) :
@@ -231,8 +233,8 @@ theorem cP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         omega
       · rw [hpairs]
         simp
-      · show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
-        rw [hLU, hlow 166 (by omega), hlow 167 (by omega)]
+      · show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
+        rw [hLU, hlow 166 (by omega), hlow 167 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]
         exact hpb.1.keep hkb (fun _ h => h) hgp
       · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166) _
         rw [hpairs, hlow 166 (by omega)]

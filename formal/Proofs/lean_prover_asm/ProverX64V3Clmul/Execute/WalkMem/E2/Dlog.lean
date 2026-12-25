@@ -286,7 +286,8 @@ theorem MemCallPost.of_table (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec
     exact .inl hb
   · intro b hb
     obtain ⟨h1, h2, h3⟩ := hhand b hb
-    exact ⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).1.imp_right (Or.imp_right False.elim), (h3 i hi).2⟩⟩
+    exact ⟨⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).1.imp_right (Or.imp_right False.elim), (h3 i hi).2⟩⟩,
+      List.not_mem_nil⟩
 
 #guard_axioms MemCallPost.of_table
 

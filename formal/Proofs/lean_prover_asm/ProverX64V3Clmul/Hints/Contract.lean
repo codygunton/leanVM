@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Model.Hints.Equiv
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Bridge.ProverAsm.Statement.RawVec
@@ -74,6 +75,7 @@ among its atomic words. Recorded in `End/OPEN.md`.
 
 namespace ProverX64V3Clmul.Hints
 
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
 open LeanVM.Parameters
 
@@ -310,8 +312,9 @@ def IndexNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' :
     LiveSwap σ σ' [] (h.blocks 16) ∧
     HandedAll (S + indexNewFrame) σ σ' m m' (h.blocks 16) ∧ HoleKept m m'
 
+/-- `Index::new` stops only on an allocation failure. -/
 def IndexNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! indexNewLabel) (IndexNewPre rt S σ) (IndexNewPost rt S σ)
+  ∀ σ, SpecOrAlloc (Kraken.label! indexNewLabel) (IndexNewPre rt S σ) (IndexNewPost rt S σ)
 
 /-- `Index::insert(self, x, k)` (RDI, RSI, EDX) on a well-formed `t` at `self` in the blocks `h`,
 `x` nonzero and not in `t`. The re-insertion's call needs `insertFrame` bytes of `S`. -/
@@ -339,6 +342,12 @@ def InsertPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : Inde
 def InsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, SpecOrStop (Kraken.label! indexInsertLabel) (InsertPre rt S σ h t) (InsertPost rt S σ h t)
 
+/-- `Index::insert` in a table of fewer than `2 ^ 58` slots stops only on an allocation failure: from there on
+its growth asks for `2 ^ 63` bytes (`capacity_overflow`). -/
+def InsertAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h t, t.slots.size < 2 ^ 58 →
+    SpecOrAlloc (Kraken.label! indexInsertLabel) (InsertPre rt S σ h t) (InsertPost rt S σ h t)
+
 /- `drop_glue::<Index>` is reached only from `GPow::new`'s unwinding (a landing pad after a callee
 unwinds, which the callees' contracts state as a stop), so no contract here takes it; its machine
 proof is `DropIndex.drop_spec`, on the two vectors as `KeccakGkr.DropSkipBlock.VecBuf`s. -/
@@ -361,6 +370,12 @@ def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : 
 
 def GPowNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gpowNewLabel) (GPowNewPre rt S σ) (GPowNewPost rt S σ)
+
+/-- `GPow::new(out, upto)` within the first stride (`upto < 64`, `segments::run`'s `GPow::new(0)`) calls no
+`extend` and stops only on an allocation failure. -/
+def GPowNewAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrAlloc (Kraken.label! gpowNewLabel) (fun m ↦ GPowNewPre rt S σ m ∧ (reg m .rsi).toNat < 64)
+    (GPowNewPost rt S σ)
 
 /-- A sound `GPow` `t` at RDI in the blocks `h`, with a call's stack. -/
 def GPowPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr) (t : GPow)

@@ -690,7 +690,7 @@ the leaf's call ranges `clim`, each the stack's or a `Pool` byte at `Xo` (`hclim
 counter), `B`'s new regions, aliases and bounds and `X'`. The call's effect by `rt_callEffE`, `PQM`
 after it by `PQM.dispatch`; the rest as `q_dispatchS`. -/
 theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T)) {Xo : Nat → Prop}
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) {Xo : Nat → Prop}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
@@ -789,7 +789,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       · exact hx.elim
           (fun hx => regionsRc_not_stack hpre ⟨_, List.mem_append_left _ R.ps_mem, hx⟩ h')
           fun hx => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩ h'
-      · exact (pool_off hpre (inRange_add_self hi)).2.1 (hx.elim
+      · exact (pool_off hpre ⟨hmid.1, inRange_add_self hi⟩).2.1 (hx.elim
           (fun hx => ⟨_, List.mem_append_left _ R.ps_mem, hx⟩)
           fun hx => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩))
     (fun x h hf => by
@@ -801,7 +801,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
         subst e
         exact hlo b hb j hj h'
-      · exact qrd_apart hpre hσ hq1.task hQ (.inr (.inl (inRange_add_self hi))) hin
+      · exact qrd_apart hpre hσ hq1.task hQ (.inr ⟨hmid.1, .inl (inRange_add_self hi)⟩) hin
 end
 
 end

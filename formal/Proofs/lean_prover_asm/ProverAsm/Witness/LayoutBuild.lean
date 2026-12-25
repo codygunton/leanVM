@@ -443,7 +443,7 @@ theorem rtPreB (m : MachineData) (S : Nat) (hd : m.dmem = dmB) (hs : StackOk m S
   ⟨hs, trivial, hd ▸ liveApartB, fun _ _ h ↦ h, hd ▸ gotSlotsB, hg⟩
 
 theorem notPoolB {q : BitVec 64} (h : q.toNat < 0x4000 ∨ 0x5018 ≤ q.toNat) : ¬ PoolMem 0x4000 0x5000 1 dmB q := by
-  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  rintro ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · exact notIn (A := 0x4000) (by decide) (by decide) (by unfold poolBytes; omega) hq
   · exact notIn (A := 0x5000) (by decide) (by decide) (by unfold workerBytes; omega) hq
   · obtain rfl : j = 0 := by omega
@@ -453,7 +453,7 @@ theorem notPoolB {q : BitVec 64} (h : q.toNat < 0x4000 ∨ 0x5018 ≤ q.toNat) :
 /-- The pool's memory is the `Pool` at `0x4000` and its worker at `0x5000`: the worker is not started (no parker
 word). -/
 theorem poolMemB_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmB q) : InRegions poolLay q := by
-  rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
+  rcases h with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
   · obtain rfl : j = 0 := by omega
@@ -514,19 +514,8 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   have honce : ¬ WordAt dmB (onceAddr 0x5000 0) 4 0 := by
     rintro ⟨-, hz⟩
     exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ honce (fun _ h ↦ h)
-    addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
-    ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
-      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
-      obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩, cellsGotB⟩
-  · rw [addr_topology]
-    exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rw [addr_topology]
-    exact ⟨mapped_of (holdB 3 (by decide)) 8 (by decide), (word0B 3 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rw [addr_topology]
-    exact ⟨mapped_of (holdB 4 (by decide)) 4 (by decide), (word0B 4 (by decide) 4 (by decide)).trans (by decide)⟩
-  · unfold PoolAt
+  have hat : PoolAt 0x4000 0x5000 1 dmB := by
+    unfold PoolAt
     rw [addr_pool]
     have hp := mapped_of (holdB 7 (by decide)) 640 (by decide)
     have hw := mapped_of (holdB 8 (by decide)) 24 (by decide)
@@ -539,7 +528,7 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
       ⟨mapped_at (holdB 7 (by decide)) 576 8 (by decide), (wordB 7 (by decide) 576 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (holdB 7 (by decide)) 584 8 (by decide), (wordB 7 (by decide) 584 8 (by decide)).trans (by decide)⟩,
       hw, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
+    · rintro q ⟨-, hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
       · exact mapped_inRange hp hq
       · exact mapped_inRange hw hq
       · obtain rfl : i = 0 := by omega
@@ -547,6 +536,19 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
+  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := id hat
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun _ ↦ ProverAsm.Witness.Commit.poolPre_one hat honce (fun _ h ↦ h)
+    addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
+    ⟨0, ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
+      Nat.one_pos⟩, tlsScratchB, by decide, by unfold NoWrap; decide, fun _ ↦ ⟨by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩, ProverAsm.Witness.TranscriptTier.mapped_pool hw0 hw1, hpan⟩, cellsGotB⟩
+  · rw [addr_topology]
+    exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rw [addr_topology]
+    exact ⟨mapped_of (holdB 3 (by decide)) 8 (by decide), (word0B 3 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rw [addr_topology]
+    exact ⟨mapped_of (holdB 4 (by decide)) 4 (by decide), (word0B 4 (by decide) 4 (by decide)).trans (by decide)⟩
 
 /-- Each read-only region but the tables does not wrap and each of its bytes is in a region of the memory. -/
 theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
@@ -1149,7 +1151,7 @@ theorem build_pre :
   · rw [addr_gpt]
     exact gptApart_rsB
 
-/-- `build_pre`'s stack fits `Layout.X64.Build.build_spec_placed`'s stack hypotheses at `Sj = linearStack`, the
+/-- `build_pre`'s stack fits `Layout.X64.Build.build_spec_placed_two`'s stack hypotheses at `Sj = linearStack`, the
 least `Sj` it allows: `block_lanes_into`'s `Sj + 1400 + 8 ≤ S` and the jobs' `Sj + drainFrame + 8 ≤ S`. -/
 theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stackBytes ∧
     ProverAsm.Statement.Keccak.linearStack + drainFrame + 8 ≤ stackBytes := by

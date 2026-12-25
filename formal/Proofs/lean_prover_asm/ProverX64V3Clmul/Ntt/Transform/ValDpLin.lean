@@ -94,8 +94,8 @@ theorem jobSpec {k : Nat} (hk : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
     (h13 : ∀ q, InRegions x.rs q → ¬ InRange x.win.1 x.win.2 q)
     (h14 : ApartTables x.w (8 * (x.held * x.p.numNtts)) runLayersTables)
     (h15 : HeapReads (fun q ↦ x.sink.isSome ∧ J q) x.H) (h15' : x.sink = none → ∀ d, x.H d = [])
-    (h16 : ∀ s ∈ x.sink, SinkCallCtx rt Ss s.1 s.2 J x.H (x.rs ++ [x.win]) (InRange x.win.1 x.win.2) ∧
-      s.2.SameWrite J x.H) :
+    (h16 : ∀ s ∈ x.sink, SinkCallCtx rt Ss s.1 s.2 J x.H (x.rsT ++ [x.win]) (InRange x.win.1 x.win.2) ∧
+      s.2.SameWrite J x.H ∧ TablesKept s.2 J) :
     JobSpecInLive rt S T tbs off x.job cell x.Inv (x.bytes J) x.ready x.eff (SameAfterCell (tbs 0) off x.base) x.H
       x.fresh (LiveInHeap T x.H) :=
   deepInPlace_of_facts hk

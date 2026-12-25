@@ -11,7 +11,7 @@ From `ErrSt` (`.LBB484_1099`, 7658): the error is in the result; the exit frees,
 frame, each `Rows<_>`' chunks' buffers and its outer buffer (the last `Rows` first), the bytecode
 counts' and the taken streams' buffers (the profile is `None`), and returns. The blocks it frees, in
 order, are `errFree s`; the loop's other blocks are the `Mem`'s and the `Vec<Lanes>`' (`errFree_facts`),
-which `WalkMemPost`'s error branch hands back to the caller.
+which `WalkMemRet`'s error branch hands back to the caller.
 
 - `walk_meets`: a walk whose leaves have shapes (`meets`), run from a machine state;
 - `group_run`: group `g` of the frees, from `Dropping` with `preFree s g` given back to
@@ -503,7 +503,7 @@ end
 public section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
-/-- **`Pieces.err`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemPost`'s error
+/-- **`Pieces.err`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
 branch, given `free`'s contract. -/
 theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
@@ -588,8 +588,13 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   have hfx : ∀ {r : Region}, r ∈ c.fixedRegs.tail → ∀ p, InRange r.1 r.2 p →
       st5.data.dmem.get? p = st.data.dmem.get? p := fun hr p hp ↦ by
     rw [hd5]; exact D4.fixed_eq hon hdA hr hp id
+  have hsub : (s.hm.blocks s.mem ++ s.hk.block lanesBytes).Sublist s.blocks := by
+    unfold LS.blocks
+    exact List.Sublist.append_right ((List.sublist_append_left _ _).trans
+      ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) _
   refine .done _ (.inl ⟨?_, ?_, σ4, _, eb, tableNew a.tb0 s.tb, s.tb, hRt,
-    hm5.df.trans D4.df, hown, hswap, hhand, 
+    hm5.df.trans D4.df, hown, hswap,
+    ends_apart hon hRt.2.2.1 hswap hsub heb (Ends.ErrAt.nodup herr) acc.errNew, hhand,
     table_post hon acc D4 hdA hd5, ?_⟩)
   · rw [his.2.1] at hst5
     rw [hst5]

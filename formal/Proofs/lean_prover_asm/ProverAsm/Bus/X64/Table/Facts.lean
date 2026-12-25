@@ -255,7 +255,7 @@ theorem consts_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ 
   have hPF := pre_panicFree hpre
   have hNT := pre_topoNW hpre
   have hNP := pre_poolNW hpre
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := (pre_pool hpre).1
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, -, -, -, -, -, -, hpoolm, hnp⟩ := (pre_pool hpre).1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := inputs_region hpre
   unfold NoWrap at hlnw
   have hlr : inputsR m0 ∈ a.regions m0 := by simp [TableArgs.regions, TableArgs.written]
@@ -279,14 +279,14 @@ theorem consts_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ 
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
       (fun i hi => .inr (.inl (inRange_add_self hi))) (by decide +kernel)
-  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.pool.1.1 hpool.pool.2.1.1)
+  · exact static_ok (n := 12) hpre hNP (by decide) hpoolm
       (fun i hi => .inr (.inr (.inl (inRange_add_self (by unfold ProverAsm.Runtime.poolStaticBytes; omega)))))
       (by decide +kernel)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
-    refine ⟨hnw, (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1, hst, ?_,
+    refine ⟨hnw, hnp.1, hst, ?_,
       fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi).1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide +kernel]; exact Nat.mod_one _⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 576) hnw (by decide) (by omega)

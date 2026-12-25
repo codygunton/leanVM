@@ -201,10 +201,10 @@ theorem Call.ArgSafe.kit {q : BitVec 64} (hs : c.ArgSafe q) {bs : List Nat}
     · exact nstk (hf.frame_stk h1)
     · exact npm h1
     · exact nstk (hf.out_stack h1).1
-  · rintro (h1 | h1 | ⟨-, h1⟩ | h1)
+  · rintro (h1 | h1 | ⟨h2, h1⟩ | h1)
     · exact nstk (hf.frame_stk (by have := hf.f16; unfold InRange at h1 ⊢; omega))
     · exact nstk (hf.out_stack h1).1
-    · exact npm (.inl h1)
+    · exact npm ⟨h2, .inl h1⟩
     · rw [hT] at h1
       rcases h1 with h1 | h1 | h1
       · exact nrt (.inl h1)

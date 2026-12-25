@@ -66,22 +66,28 @@ theorem cell_sub {c : Nat} (ha : AgreeAt d d' (hm.pg (c / pageCells)) pageBytes)
   simp only [pageBytes, cellBytes, pageCells] at this ⊢
   omega
 
-/-- **The links' part of `MemFullAt` where memory agrees**: the table's header (`696`), its
-block or static group, the links' `Vec`s' blocks. -/
-theorem links_agree (h : MemFullAt d ma hm x)
+/-- **The links `links` in memory, where memory agrees**: the table's header (`696`), its block or
+static group, the links' `Vec`s' blocks. -/
+theorem links_agree_of {links : Nat → List Nat}
+    (hlinks : LinksAt d (ma + 696#64) hm.ctrl hm.t links)
+    (hgen : SegWalk.GenTableAt 32 ProverAsm.Runtime.HashTable.enc32
+      ProverAsm.Runtime.HashTable.foldHash32 UInt32.toNat d (ma + 696#64) hm.ctrl hm.t)
+    (hlvs : ∃ lvh : Nat → VecHdr, hm.lv = linkBlocks hm.t lvh ∧
+      ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 →
+        VecHdrAt d (linkBucket hm.ctrl i + 8#64) (lvh i) (hm.t.val i).length ∧
+          4 * (lvh i).cap.toNat < 2 ^ 63)
     (hE : hm.t.mask = 0 → BytesAt d hm.ctrl (List.replicate 16 0xFF))
     (hH : AgreeAt d d' (ma + 696#64) 32)
     (hT : ∀ r ∈ ProverAsm.Runtime.HashTable.regions 32 hm.ctrl hm.t.mask, AgreeAt d d' r.1 r.2)
     (hL : ∀ r ∈ hm.lv, AgreeAt d d' r.1 r.2) :
-    LinksAt d' (ma + 696#64) hm.ctrl hm.t x.links ∧
+    LinksAt d' (ma + 696#64) hm.ctrl hm.t links ∧
       SegWalk.GenTableAt 32 ProverAsm.Runtime.HashTable.enc32
         ProverAsm.Runtime.HashTable.foldHash32 UInt32.toNat d' (ma + 696#64) hm.ctrl hm.t ∧
       ∃ lvh : Nat → VecHdr, hm.lv = linkBlocks hm.t lvh ∧
         ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 →
           VecHdrAt d' (linkBucket hm.ctrl i + 8#64) (lvh i) (hm.t.val i).length ∧
             4 * (lvh i).cap.toNat < 2 ^ 63 := by
-  obtain ⟨lvh, hlv, hlvv⟩ := h.linkVecs
-  have hlinks := h.mem.links
+  obtain ⟨lvh, hlv, hlvv⟩ := hlvs
   obtain ⟨hc, hb⟩ := table_agree (d := d) (d' := d') (size := 32) (ctrl := hm.ctrl)
     (mask := hm.t.mask) (ctrlB := hm.t.ctrl)
     (fun hm0 ↦ by
@@ -99,13 +105,28 @@ theorem links_agree (h : MemFullAt d ma hm x)
     rw [hlv, linkBlocks]
     exact List.mem_flatMap.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_range.mpr (by omega),
       by simpa using hf⟩, hb⟩)
-  refine ⟨LinksAt.agree hlinks hH hc hb fun i hi hf hv hvh ↦ ?_, GenTableAt.agree h.linksGen
+  refine ⟨LinksAt.agree hlinks hH hc hb fun i hi hf hv hvh ↦ ?_, GenTableAt.agree hgen
     (fun k v ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
     hH hc fun i hi hf ↦ hb i hi hf, lvh, hlv, fun i hi hf ↦ ⟨VecHdrAt.agree (hlvv i hi hf).1
       ((hb i hi hf).sub (o := 8) (by decide)), (hlvv i hi hf).2⟩⟩
   have := vecHdr_unique hvh (hlvv i hi hf).1
   subst this
   exact vec_agree (hvecs i hi hf) hvh.2.2.2
+
+/-- **The links' part of `MemFullAt` where memory agrees** (`links_agree_of`). -/
+theorem links_agree (h : MemFullAt d ma hm x)
+    (hE : hm.t.mask = 0 → BytesAt d hm.ctrl (List.replicate 16 0xFF))
+    (hH : AgreeAt d d' (ma + 696#64) 32)
+    (hT : ∀ r ∈ ProverAsm.Runtime.HashTable.regions 32 hm.ctrl hm.t.mask, AgreeAt d d' r.1 r.2)
+    (hL : ∀ r ∈ hm.lv, AgreeAt d d' r.1 r.2) :
+    LinksAt d' (ma + 696#64) hm.ctrl hm.t x.links ∧
+      SegWalk.GenTableAt 32 ProverAsm.Runtime.HashTable.enc32
+        ProverAsm.Runtime.HashTable.foldHash32 UInt32.toNat d' (ma + 696#64) hm.ctrl hm.t ∧
+      ∃ lvh : Nat → VecHdr, hm.lv = linkBlocks hm.t lvh ∧
+        ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 →
+          VecHdrAt d' (linkBucket hm.ctrl i + 8#64) (lvh i) (hm.t.val i).length ∧
+            4 * (lvh i).cap.toNat < 2 ^ 63 :=
+  links_agree_of h.mem.links h.linksGen h.linkVecs hE hH hT hL
 
 /-- **`MemFullAt` where memory agrees** on the `Mem`'s bytes, its blocks and the links' empty
 table's static group (whose sixteen bytes are `EMPTY`). -/
@@ -121,7 +142,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
       · exact hB r (mem_blocks_table hr))
     fun r hr ↦ hB r (mem_blocks_lv hr)
   obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, hcounts⟩, hgp, hinv,
-    ⟨hrd, hrde⟩, hfresh, hlinked, -, hptc, -⟩ := h
+    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM.sub0 (by decide)), wAgreeLit 16 hlen hM (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_pt hr)) hle hi)
@@ -130,7 +151,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
     GPowAt.of_agree hgp fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.agree hrd (hM.sub (o := 24) (by decide)), fun i hi ↦ wAgree0 (hrde i hi)
       (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_rd hr)) hrd.2.2.2 hi) (by decide)⟩,
-    hfresh, hlinked, hl2, hptc, hl3⟩
+    hfresh, hlinksLt, hl2, hptc, hl3⟩
   · rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hc
   · rcases hp with hp | ⟨r, hr, hp⟩
     · exact (hM.sub (o := 48) (by decide)).get hp
@@ -174,7 +195,7 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
     have h' := hM1.sub (o := 648) (k := 32) (by decide)
     rwa [BitVec.add_assoc] at h'
   have hlk := links_agree h hE hH hT hL
-  obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, -⟩, hgp, hinv, -, hfresh, hlinked, -,
+  obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, -⟩, hgp, hinv, -, hfresh, hlinksLt, -,
     hptc, -⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   have hM : ∀ {o n v : Nat}, 48 ≤ o → o + n ≤ 760 → WordAt d (ma + BitVec.ofNat 64 o) n v →
@@ -189,7 +210,7 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM0.sub0 (by decide)), wAgreeLit 16 hlen hM0 (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree hPT hle hi) (by decide), fun c' hc' ↦ ?_⟩,
       hl1, hM (o := 736) (by decide) (by decide) hused, husedLe, hw3⟩,
-    GPowAt.of_agree hgp fun p hp ↦ ?_, hinv, hrd, fun c' hc' ↦ ?_, fun c' hc' ↦ ?_, hl2, hptc, hl3⟩
+    GPowAt.of_agree hgp fun p hp ↦ ?_, hinv, hrd, fun c' hc' ↦ ?_, hlinksLt, hl2, hptc, hl3⟩
   · -- The cells: `c`'s count and state new, the others kept.
     simp only
     split
@@ -206,10 +227,6 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
     have hne : c' ≠ c := by omega
     simp only [hne, ↓reduceIte]
     exact hfresh c' hc'
-  · simp only at hc' ⊢
-    split at hc'
-    · cases hc'
-    · exact hlinked c' hc'
 
 end
 

@@ -20,6 +20,29 @@ open ProverX64V3Clmul.Execute.SegWalk (u32Arg)
 
 variable [Host] {c : Ctx} {s0 s : LS} {L : Nat} {m0 : MachineData} {o1 a2 a3 : Nat}
 
+omit [Host] in
+/-- `Mem::link`'s pools are among the walk's read-only data. -/
+theorem memLinkPools_mem [Kraken.Labels] :
+    ∀ r ∈ HashTable.poolRegions memLinkPools, r ∈ roData := by
+  intro r hr
+  simp only [HashTable.poolRegions, memLinkPools, List.map_cons, List.map_nil, List.mem_cons,
+    List.not_mem_nil, or_false, SegWalk.poolBytes, List.length_append, List.length_replicate] at hr
+  rcases hr with rfl | rfl
+  · exact List.mem_append_left _ (List.mem_append_right _ (by simp [addrOf]))
+  · exact List.mem_append_left _ (List.mem_append_right _ (by simp [addrOf]))
+
+/-- **`Mem::link`'s constant pools at its call** (RSP `R - 8`): the walk's read-only data. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Held.linkPoolsOk {m : MachineData}
+    (H : Held c s m.dmem) (hrsp : rspOf m = c.R - 8#64) :
+    LinkPoolsOk s.σ m c.S (memRegions c.ma s.hm s.mem) s.tb := by
+  have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  refine ⟨H.wconsts.2.2.2.2.2, fun r hr ↦ H.roTable r (memLinkPools_mem r hr), fun r hr ↦ ?_⟩
+  have hq := memLinkPools_mem r hr
+  refine ⟨⟨(H.roOk r hq).2.1, by rw [e8]; exact H.stack.2.2 r hq, (H.roOk r hq).2.2⟩,
+    fun q hqm ↦ (H.ro q ?_ r hq).symm⟩
+  exact (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hqm)
+
 /-- **`Mem::link(ma, a2, a3)`** at its call (`5259`), the cut's RDI the `Mem`, ESI `a2`, EDX `a3`,
 R13 `a2`, R15 `a3`: the bumps (`5262`) with the `Mem` linked. -/
 theorem link_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
@@ -38,7 +61,8 @@ theorem link_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     unfold u32Arg; rw [hr _ hne]
   refine h.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.link a2 a3) (rt := fun _ _ ↦ True)
     hpl h0 wC5259 (call_leaves _ (by simp)) hpc (hlink s.σ s.hm s.mem s.tb)
-    (fun m1 hr hpre ↦ by rw [hr .rdi (by decide), hrdi]; exact hpre)
+    (fun m1 hr hrsp1 H1 hpre ↦ by
+      rw [hr .rdi (by decide), hrdi]; exact ⟨hpre, H1.linkPoolsOk hrsp1⟩)
     (fun m1 m' hr hq ↦ by
       rw [hr .rdi (by decide), hrdi, hu hr (r := .rsi) (by decide), hu hr (r := .rdx) (by decide),
         h2, h3] at hq

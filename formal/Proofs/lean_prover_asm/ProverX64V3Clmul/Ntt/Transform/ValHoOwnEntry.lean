@@ -69,7 +69,7 @@ theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame 
   have stk : ∀ q, scratch st'.data (Sd + drainFrame) q → hoK.Stk (c.kctx w0) q := fun q hq ↦
     scratchRet_stk hI.fr hA'.rsp hSd' (scratch_ret hq)
   have cnt : ∀ q, Ctr st'.data q → (c.kctx w0).X.Shared (c.hoRt st.data).2 st.data.dmem q := fun q hq ↦
-    .inl (.inl ⟨hA'.T2, .inl (cnt_pool (p := c.pool) (by
+    .inl (.inl ⟨hA'.T2, hA'.T2, .inl (cnt_pool (p := c.pool) (by
       rw [← show reg st'.data .rdi = c.pool from hA'.rdi]; exact hq))⟩)
   have hbf := c.hoBf_kit h hS hdn hJH hH.heapOff w0
   have hag : ∀ q, (¬ hoK.Stk (c.kctx w0) q ∧ ¬ (c.kctx w0).X.Shared (c.hoRt st.data).2 st.data.dmem q) ∨
@@ -107,7 +107,7 @@ theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame 
     · have hsh := cnt q hq
       have hpm : 2 ≤ (c.kctx w0).X.T ∧
           PoolMem (c.kctx w0).X.p (c.kctx w0).X.wp (c.kctx w0).X.T st.data.dmem q :=
-        ⟨hA'.T2, .inl (cnt_pool (p := c.pool) (by
+        ⟨hA'.T2, hA'.T2, .inl (cnt_pool (p := c.pool) (by
           rw [← show reg st'.data .rdi = c.pool from hA'.rdi]; exact hq))⟩
       exact ⟨⟨(hI.own q hsh).1, hI.got (.inr hpm), fun i hi hs ↦ hs.elim (fun h1 ↦ (hcell i hi q h1).2 hsh)
         fun h1 ↦ hI.linesApart i hi q h1 (.inl hpm)⟩, hk.kept q (hI.mapped q hsh)⟩

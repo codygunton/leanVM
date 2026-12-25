@@ -40,9 +40,8 @@ theorem task_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
     have hR : ∀ a, (a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) → ∀ i < 8,
         (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i) :=
       fun a ha i hi ↦ by
-        have hr : F.Reads (a + BitVec.ofNat 64 i) :=
-          .inl ⟨a, .inr ha, inRange_self_add hi (by decide)⟩
-        exact ⟨h.inv.low _ (.inl hr), hC.apart _ (.inl hr)⟩
+        have hr := inRange_self_add (a := a) hi (by decide)
+        exact ⟨h.inv.low _ (.inl ⟨a, .inr ha, hr⟩), hC.apart _ (.inl (.inl ⟨a, .inr ha, hr⟩))⟩
     refine Eventually.bind (task_head hp hpc h.rsp h.frame hC.nf h.inv.env hR h.inv.outLow h.r12
       hrsi ht) fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hpc1, hH⟩
@@ -84,9 +83,8 @@ theorem trampoline_run (hp : Placed code k) {S : Nat} (hS : 208 ≤ S) {F : Fixu
   have hapart : ∀ p, F.J fx p → ¬ InFrame m p := fun p hj hf ↦ hfo.apart p hf hj
   have hreg := region_of (d := m.dmem) hfo.noWrap (a := F.data) (n := 8) (by decide)
     hinv.env.data.1 fun i hi ↦ by
-      have hr : F.Reads (F.data + BitVec.ofNat 64 i) :=
-        .inl ⟨F.data, .inl rfl, inRange_self_add hi (by decide)⟩
-      exact ⟨hinv.low _ (.inl hr), hapart _ (.inl hr)⟩
+      have hr := inRange_self_add (a := F.data) hi (by decide)
+      exact ⟨hinv.low _ (.inl ⟨F.data, .inl rfl, hr⟩), hapart _ (.inl (.inl ⟨F.data, .inl rfl, hr⟩))⟩
   let env := fenv m m [(F.data, 8)] []
   have hwf : env.WFRo := fenv_wf hfo.mapped hfo.noWrap (by simpa using hreg) (.inl (by simp))
   have hb1 : env.base 1 = F.data := fenv_base (r := 0) rfl

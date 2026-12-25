@@ -75,7 +75,7 @@ omit hO hK in
 /-- **The pool's memory at the head is the entry's.** -/
 theorem poolMem_head (q : BitVec 64) :
     PoolMem c.pool c.wp c.T d0.dmem q ↔ PoolMem c.pool c.wp c.T c.m0.dmem q :=
-  ProverX64V3Clmul.Runtime.poolMem_congr (fun _ hq ↦ keep_dr he hd (.inl (.inr (.inl hq)))) q
+  ProverX64V3Clmul.Runtime.poolMem_congr_of (fun hT _ hq ↦ keep_dr he hd (.inl ⟨hT, .inr (.inl hq)⟩)) q
 
 /-- **A byte the publication keeps**: off the call's stack, not `IN_TASK`'s and none of the pool's memory. -/
 theorem pub_keep {sl : List (Nat × Nat × DVal)} {d : DataMem} (hk : PubKeep K (kctx O c w0) sl d0 d)

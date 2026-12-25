@@ -25,9 +25,6 @@ set_option Elab.async false
 
 /-! ## The code's arithmetic -/
 
-theorem ofNat_add1 (i : Nat) : BitVec.ofNat 64 i + BitVec.ofNat 64 1 = BitVec.ofNat 64 (i + 1) :=
-  (BitVec.ofNat_add _ _).symm
-
 theorem ofNat_24add (i : Nat) :
     BitVec.ofNat 64 24 + BitVec.ofNat 64 (24 * i) = BitVec.ofNat 64 (24 * (i + 1)) := by
   rw [← BitVec.ofNat_add]; congr 1; ring
@@ -40,10 +37,6 @@ theorem el_el (b : BitVec 64) (o j : Nat) : el (el b o) j = el b (o + j) := el_a
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
-  show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
 /-- `n - h`. -/
 theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .sub .W64 (.var 4) hS).eval E = BitVec.ofNat 64 (n - n / 2) := by
@@ -52,17 +45,6 @@ theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
     Nat.mod_eq_of_lt (show n / 2 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n - n / 2 < 2 ^ 64 by omega)]
   omega
-
-/-- An unsigned comparison of small numbers. -/
-theorem ev_ultN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
-    (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval E = decide (x < y) := by
-  rw [ev_ult, ha, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
-
-/-- An equality of small numbers. -/
-theorem ev_eqN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
-    (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by
-  rw [ev_eq, ha, hb]
-  exact decide_eq_decide.mpr (ofNat_inj hx hy)
 
 /-- `24 p0`, from the presorted count's low 32 bits. -/
 theorem ev_p24 {p0 : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 p0) (hp : p0 = 1 ∨ p0 = 4) :
@@ -86,12 +68,12 @@ structure LeftDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L (i + 1)
+  ins : InsT (srcL xs) L (i + 1)
   sc : EAt d (el (sp m0) 0) (L.take (i + 1))
   hi : i < hl xs
   hp0 : P0 xs p0
   hp0i : p0 ≤ i + 1
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- The left half's length. -/
@@ -203,51 +185,11 @@ theorem left_to_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
       ⟨L, hLp, hLs, hLsc, f27, f28⟩⟩⟩
 
 omit [Host] in
-/-- Elements at `a` and after them. -/
-theorem eat_append {d : MachineData} {a : BitVec 64} {L R : List T} (h1 : EAt d a L) (h2 : EAt d (el a L.length) R) :
-    EAt d a (L ++ R) := fun j hj => by
-  rcases Nat.lt_or_ge j L.length with h | h
-  · rw [List.getElem_append_left h]; exact h1 j h
-  · rw [List.getElem_append_right h]
-    have hjR : j - L.length < R.length := by simp only [List.length_append] at hj; omega
-    have : TripleAt d.dmem (el (el a L.length) (j - L.length)) R[j - L.length] := h2 (j - L.length) hjR
-    rw [el_el, Nat.add_sub_cancel' h] at this
-    exact this
-
-omit [Host] in
 /-- The element before `j`, from the one past it. -/
 theorem pred_of {x b : BitVec 64} {j : Nat} (hj : 1 ≤ j) (h : x + BitVec.ofNat 64 24 = el b j) : x = el b (j - 1) := by
   have e : el b j = el b (j - 1) + BitVec.ofNat 64 24 := by rw [el_succ, Nat.sub_add_cancel hj]
   rw [e] at h
   simpa using congrArg (· - BitVec.ofNat 64 24) h
-
-omit [Host] in
-/-- **A cut's aliases at its ghosts**: each `(var j, r, 0)`, region `r` at ghost `j`. -/
-theorem al_of [Host] {B : Cut2}
-    (h : B.aliases.all (fun q => match q.1 with
-      | .var j => q.2.2 == 0 && (B.rs[q.2.1]?).map Prod.fst == some j
-      | _ => false) = true) (g' : Nat → BitVec 64) (d : MachineData) :
-    ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  intro q hq
-  have hq' := List.all_eq_true.mp h q hq
-  obtain ⟨x, r, o⟩ := q
-  cases x with
-  | var j =>
-    simp only [Bool.and_eq_true, beq_iff_eq] at hq'
-    obtain ⟨rfl, hr⟩ := hq'
-    cases hp : B.rs[r]? with
-    | none => rw [hp] at hr; cases hr
-    | some p =>
-      rw [hp, Option.map_some, Option.some.injEq] at hr
-      have hreg : (B.envAt k g' d).regions[r]? = some (g' j, p.2) := by
-        show (B.regions g')[r]? = _
-        rw [Cut.regions_get B.toCut g' r]
-        show (B.rs[r]?).map _ = _
-        rw [hp, Option.map_some, ← hr]
-      show g' j = _
-      rw [Env.base_eq hreg]
-      exact (z0 _).symm
-  | _ => simp at hq'
 
 omit [Host] in
 /-- `b + 24 n - 24` and `24` past it. -/
@@ -326,7 +268,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L i
+  ins : InsT (srcL xs) L i
   hi1 : 1 ≤ i
   hi : i < hl xs
   hp1 : 1 ≤ p
@@ -335,7 +277,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
   lt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2
   hp0 : P0 xs p0
   hp0i : p0 ≤ i
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- **Into the left half's inner loop**, the hole at `p - 1 ≥ 1`. -/
@@ -422,7 +364,7 @@ structure RightDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L (i + 1)
+  ins : InsT (srcR xs) L (i + 1)
   sc : EAt d (el (sp m0) (hl xs)) (L.take (i + 1))
   hi : i < xs.length - hl xs
   slp : SL.Perm (srcL xs)
@@ -482,7 +424,7 @@ structure RightHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L i
+  ins : InsT (srcR xs) L i
   hi1 : 1 ≤ i
   hi : i < xs.length - hl xs
   hp1 : 1 ≤ p

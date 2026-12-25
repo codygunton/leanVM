@@ -25,10 +25,12 @@ Named hypotheses of `Call.dp_jobSpec` beyond the callees and the allocator (each
   (the hand-over's `hslot`).
 - `hslotW`: with a sink, its `call` slot off the window. OPEN. Producer: the held draft R1'(a) rev 4, which puts the
   slot among `TransformPre`'s regions (apart from the window's words).
-- `hJro`: with a sink, the table, `twiddle`'s tables and `SCRATCH`'s `tls_index` off the sink's bytes. OPEN.
+- `hJro`: with a sink, the table with its buffers and `SCRATCH`'s `tls_index` off the sink's bytes. OPEN.
   `SinkAdmissible` does not give it: its region list (`a.regions … ++ tableRegions transformTables ++ sc.regions T`)
   bounds only the claims' writes (`W c p → J p ∧ ¬ InRegions rs p`), and of `J` it states only `OffRt`. Producer:
-  a statement change to `TransformPre` (`J` off those regions), or a proof that `J` holds none of them.
+  the proof-side entry contract (`TransformEntryAt`'s `offJ`, lane A).
+- `hJt`: with a sink, its invariant fixes the bytes of `twiddle`'s tables among its own (`TablesKept`). OPEN.
+  Producer: `TransformEntryAt`'s `roJ` (the Merkle sink's `absorb` constants may lie in those tables).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -45,7 +47,7 @@ variable [Host] {c : Call}
 /-- **The deep job's contract at `transform`'s deep site** (`Deep.DArgs.jobSpec` at `Call.dpArgs ev tb`, for
 `TransformPre`'s table buffers `ev`, `tb`): the claims on `deepSd S0 Ss` bytes of stack, the callees' budgets the
 instance's (`Deep.deepSc`, `deepSr`, `deepSrg`), the sink's stack `Ss` the contract's call's (`Call.Of`). With a
-sink and without one. Named: `hslot`, `hslotW`, `hJro` (see the module's docstring). -/
+sink and without one. Named: `hslot`, `hslotW`, `hJro`, `hJt` (see the module's docstring). -/
 theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVec 64} {offk : Nat}
     (hc : c.Of rt St Ss cl tbk offk) {ev tb : BitVec 64} (htab : c.DpTab ev tb) {S0 Salloc k kr ka kf : Nat}
     (hk : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code k)
@@ -59,7 +61,9 @@ theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVe
     (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : c.plan.fusesRows = true → c.a.w ≠ 0)
     (hslot : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.J p)
     (hslotW : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.dpWin p)
-    (hJro : c.plan.fusesRows = true → ∀ p, InRegions (c.dpRo ev tb) p → ¬ c.J p) :
+    (hJro : c.plan.fusesRows = true → ∀ p, InRegions (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]) p → ¬ c.J p)
+    (hJt : c.plan.fusesRows = true → TablesKept c.j c.J) :
     JobSpecInLive rt (Deep.deepSd S0 Ss) c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell (c.dpArgs ev tb).Inv
       ((c.dpArgs ev tb).bytes c.J) (c.dpArgs ev tb).ready c.dpEff (SameAfterCell (c.sc.tbs 0) c.sc.off c.dpBase)
       c.dpH (c.dpArgs ev tb).fresh (LiveInHeap c.T c.dpH) := by
@@ -114,15 +118,16 @@ theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVe
     · exact absurd ((c.dpSink_of_fuses hf).symm.trans hn) (Option.some_ne_none _)
   -- with a sink, its context
   have h16 : ∀ s ∈ (c.dpArgs ev tb).sink,
-      SinkCallCtx rt Ss s.1 s.2 c.J (c.dpArgs ev tb).H ((c.dpArgs ev tb).rs ++ [(c.dpArgs ev tb).win])
-        (InRange (c.dpArgs ev tb).win.1 (c.dpArgs ev tb).win.2) ∧ s.2.SameWrite c.J (c.dpArgs ev tb).H := by
+      SinkCallCtx rt Ss s.1 s.2 c.J (c.dpArgs ev tb).H ((c.dpArgs ev tb).rsT ++ [(c.dpArgs ev tb).win])
+        (InRange (c.dpArgs ev tb).win.1 (c.dpArgs ev tb).win.2) ∧ s.2.SameWrite c.J (c.dpArgs ev tb).H ∧
+        TablesKept s.2 c.J := by
     intro s hs
     obtain ⟨hf, rfl⟩ := c.dpSink_mem hs
     have eH : (c.dpArgs ev tb).H = c.H := c.dpH_of_fuses hf
-    have hap : ∀ p, InRegions ((c.dpArgs ev tb).rs ++ [(c.dpArgs ev tb).win]) p → ¬ c.J p := by
+    have hap : ∀ p, InRegions ((c.dpArgs ev tb).rsT ++ [(c.dpArgs ev tb).win]) p → ¬ c.J p := by
       rintro p ⟨r, hr, hin⟩
       rcases List.mem_append.mp hr with hr | hr
-      · rcases c.dp_rs_cases hr with ⟨o, n, hon, hn, rfl⟩ | hr | ⟨-, rfl⟩
+      · rcases c.dp_rsT_cases hr with ⟨o, n, hon, hn, rfl⟩ | hr | ⟨-, rfl⟩
         · exact ((c.dp_frame h hon hn).2 p hin).1
         · exact hJro hf p ⟨r, hr, hin⟩
         · exact hslot hf p hin
@@ -131,7 +136,7 @@ theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVe
     rw [eH]
     exact ⟨⟨hc.sink, hc.steps,
       SinkSeq.of_composes hc.composes.1 h.heapReads (fun _ hp ↦ h.win_off_J hp) hc.composes.2, hap⟩,
-      hc.composes.1.sameWrite⟩
+      hc.composes.1.sameWrite, hJt hf⟩
   -- the sink's environment is not null
   have hdata : ∀ s ∈ (c.dpArgs ev tb).sink, s.1.data ≠ 0 := fun s hs ↦ by
     obtain ⟨-, rfl⟩ := c.dpSink_mem hs

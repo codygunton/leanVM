@@ -15,17 +15,17 @@ loop's frame than the other hints. Until a second consumer lifts them into `Hand
 - `StreamsAt`: the run's streams in memory at `sp`, their `Vec`'s pointer at `824(%rsp)` and length
   at `480(%rsp)`, each stream's 40 bytes (`StreamAt`, `SegRun/Repr.lean`);
 - `nextBytes`: a stream's cursor, the 8 bytes a pop writes beside the handler's own;
-- `WitnessPre`, `WitnessNext`: a witness hint's precondition, its entries' `Vec<F192>`s on the
-  shared reads `rd` (`EntryVecAt`, the walk's kit's form), and its end at the next hint, the
-  machine stepped writing also the popped stream's cursor;
+- `WitnessPre`, `WitnessNext`: a witness hint's precondition, its entries' `Vec<F192>`s and its
+  streams' names on the shared reads `rd` (`EntryVecAt`, the walk's kit's form; `StreamNameIn`),
+  and its end at the next hint, the machine stepped writing also the popped stream's cursor;
 - `PopFailOk`: **the pop's failure, an open step** (user decision 7). `Stream::pop`'s failing
   paths build a `Fault::Witness` message through `alloc::fmt::format`, whose contract is undecided.
   The witness hints take this one contract of the failing call as a hypothesis: from the call, the
   stream's pop failing in the model, it returns with the fault (`Witness`, tag `5`, its `String` at
   `8`) at RDI, or stops. The handlers prove the rest, from the call's return on. Its precondition
   (`PopFailPre`) holds what the failing paths read: the stream's 40 bytes, the entry at its cursor
-  (`EntryVecAt`: the code compares that `Vec`'s length word, not the model's entry, with `len`)
-  and the three templates (`PopTemplatesAt`).
+  (`EntryVecAt`: the code compares that `Vec`'s length word, not the model's entry, with `len`),
+  the stream's name (`StreamNameIn`) and the three templates (`PopTemplatesAt`).
   `PopFailPre.entryLen`: the length word is the model entry's length.
 -/
 
@@ -98,6 +98,9 @@ structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : R
   entries : ∀ i (hi : i < r.streams.size) ents, r.streams[i].entries = some ents →
     ∀ j (hj : j < ents.size),
       EntryVecAt rd c.m0.dmem ((es i).1 + BitVec.ofNat 64 (24 * j)) ents[j]
+  /-- Each stream's name on the shared reads (`StreamNameIn`), which the pop's failing paths
+  format. -/
+  names : ∀ i < r.streams.size, StreamNameIn rd c.m0.dmem (sp + BitVec.ofNat 64 (40 * i))
   /-- The popped stream's 40 bytes, if its id is within the streams' count (else the hint's
   bounds check panics before the pop). -/
   block : c.sid < r.streams.size → StreamBlockOk c rd (sp + BitVec.ofNat 64 (40 * c.sid))
@@ -124,9 +127,9 @@ structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 slice `e` at RSI, on the reads `rd`: the runtime's precondition, the direction flag clear, RSP `8`
 modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes on `rd`; the
 entry at the stream's cursor, if any, a `Vec<F192>` on `rd` (`EntryVecAt`: its length word, which
-the code compares with `len`, the model entry's length); `Stream::pop`'s three templates
-(`PopTemplatesAt`); every byte of `rd` data memory, none of the runtime's, off the call's stack and
-apart from the result. -/
+the code compares with `len`, the model entry's length); the stream's name on `rd`
+(`StreamNameIn`); `Stream::pop`'s three templates (`PopTemplatesAt`); every byte of `rd` data
+memory, none of the runtime's, off the call's stack and apart from the result. -/
 def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
     (e : BitVec 64 × Nat) (len : Nat) (rd : BitVec 64 → Prop) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -134,7 +137,7 @@ def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Str
     u32Arg m .rdx = len ∧ (∀ q < streamBytes, rd (reg m .rsi + BitVec.ofNat 64 q)) ∧
     (∀ ents, st.entries = some ents → ∀ hn : st.next < ents.size,
       EntryVecAt rd m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next)) ents[st.next]) ∧
-    PopTemplatesAt σ m S ∧
+    StreamNameIn rd m.dmem (reg m .rsi) ∧ PopTemplatesAt σ m S ∧
     ∀ p, rd p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       ¬ InRange (reg m .rdi) faultBytes p
 

@@ -12,7 +12,8 @@ write off `reads` (`Stable.frame`). This is the shared data's frame law, stated 
 frame lemma per layout.
 
 - `SharedAt`: the plan's layout and the g-power table's, the loop's laws' conclusions
-  (`PlanOk`, `GOk`), each stable;
+  (`PlanOk`, `GOk`), each stable; and what `Jump.PlanLenLaw` asks of the program's length, which no
+  layout gives;
 - `gBlocksOf`: the g-power table's blocks of a stable `GOk`'s header, a function of the bytes on
   `reads` only;
 - `EntriesAt`: a stream's entries' predicate `E` of its entries, and each entry a `Vec<F192>` in
@@ -84,9 +85,11 @@ def GOk (d : DataMem) (ga : BitVec 64) (g : GPow) (gh : GPowHdr) : Prop :=
   GPowAt d ga gh g ∧ g.Inv ∧ Disjoint (gpowRegions ga gh g) ∧ (∀ b ∈ gh.blocks g, 0 < b.2) ∧
     ∀ r ∈ gpowRegions ga gh g, ∀ p, InRange r.1 r.2 p → reads p
 
-/-- **The kit's shared data**: the plan and the g-power table, each stable. -/
+/-- **The kit's shared data**: the plan and the g-power table, each stable; the program's length at most
+`MAX_INDEX`, its word apart from the g-power table (`Jump.PlanLenLaw`). -/
 def SharedAt (d : DataMem) (pl ga : BitVec 64) (plan : Plan) (g : GPow) : Prop :=
-  (∃ ph, Stable reads (fun d ↦ PlanOk reads d pl ph plan) d) ∧
+  (∃ ph, Stable reads (fun d ↦ PlanOk reads d pl ph plan) d ∧
+    plan.prog.size ≤ ProverAsm.Model.Hints.maxIndex ∧ Apart (ph.program + 16#64) 8 ga gpowBytes) ∧
     ∃ gh, Stable reads (fun d ↦ GOk reads d ga g gh) d
 
 open Classical in
@@ -113,7 +116,7 @@ variable {reads}
 
 theorem sharedAt_frame {d d' : DataMem} {pl ga : BitVec 64} {plan : Plan} {g : GPow}
     (h : SharedAt reads d pl ga plan g) (hag : Agree reads d' d) : SharedAt reads d' pl ga plan g :=
-  ⟨h.1.imp fun _ h ↦ h.frame hag, h.2.imp fun _ h ↦ h.frame hag⟩
+  ⟨h.1.imp fun _ h ↦ h.imp_left fun h ↦ h.frame hag, h.2.imp fun _ h ↦ h.frame hag⟩
 
 theorem gBlocksOf_frame {d d' : DataMem} {ga : BitVec 64} {g : GPow} (hag : Agree reads d' d) :
     gBlocksOf reads d' ga g = gBlocksOf reads d ga g := by
@@ -140,7 +143,7 @@ theorem sharedLaws (K : WalkKit GPow) (hS : K.Shared = SharedAt K.reads)
   shared_plan d pl ga plan g h := by
     rw [hS] at h
     obtain ⟨ph, hp⟩ := h.1
-    exact ⟨ph, hp.now⟩
+    exact ⟨ph, hp.1.now⟩
   shared_gpow d pl ga plan g h := by
     rw [hS] at h
     have hex := h.2

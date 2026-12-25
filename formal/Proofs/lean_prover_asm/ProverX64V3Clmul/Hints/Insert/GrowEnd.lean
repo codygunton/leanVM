@@ -13,11 +13,13 @@ for the key (`probe_spec`).
 - `PG`: at `112`, the growth at the `Index` in the new blocks, the old ones given back.
 - `kfree_edge`: from `107` to `112`. `to_tC`: a leaf at the probe's start, the table `tc` in blocks
   `hc'`. `grow_probe_edge`: from `112` to `115`. `post_grow`: the probe's return is `InsertPost`.
-- `insert_spec`: **`Index::insert` meets its contract** (`InsertSpec`).
+- `insert_grow`: the run from the entry. `insert_spec`: **`Index::insert` meets its contract**
+  (`InsertSpec`). `insert_alloc_spec`: below `2 ^ 58` slots it stops only on an allocation failure.
 -/
 
 namespace ProverX64V3Clmul.Hints.Insert
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -398,16 +400,14 @@ theorem post_grow (hpre : BasePre rt S σ hc t m0) (hg : t.slots.size < 2 * (t.l
     (h : DoneI rt S σ m0 (hc.blocks t.slots.size)
       (LS σ (hc.blocks t.slots.size) (h'.blocks (2 * t.slots.size))) h' (t.regrow t.slots.size)
       st) :
-    (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data) ∨
-      AtStop st := by
-  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, hQ, hF, hbl, hno, hhk⟩
-  · exact .inr h
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data := by
+  obtain ⟨hpc, hsp, hsv, hdf, hidx, σc, hQ, hF, hbl, hno, hhk⟩ := h
   have hszn := (Index.WF.regrow hpre.2.2.2.1 t.slots.size).2.1
   rw [hszn] at hbl
   have hsz' : (t.insert (xOf m0) (kOf m0)).slots.size = 2 * t.slots.size := by
     rw [Index.insert_of_grow hg, place_size, hszn]
   obtain ⟨hnw, hpw⟩ := hap
-  refine .inl ⟨hpc, hsp, hdf, σc, h', RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_, .inl hg,
+  refine ⟨hpc, hsp, hdf, σc, h', RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_, .inl hg,
     ⟨.inr ?_, hhk⟩⟩
   · show IndexAt _ _ _ (t.insert (xOf m0) (kOf m0))
     rw [Index.insert_of_grow hg]; exact hidx
@@ -426,31 +426,51 @@ theorem post_grow (hpre : BasePre rt S σ hc t m0) (hg : t.slots.size < 2 * (t.l
     · exact .inr (.inl h)
     · exact .inr (.inr h)
 
-/-- **`Index::insert` meets its contract** (`InsertSpec`), using `malloc`'s, `calloc`'s and
-`free`'s: with room for the key, the key placed in the table's blocks; past half full, the table
-regrown in two new blocks (re-inserting each key by `Index::insert` itself, which then has room),
-the old blocks given back, and the key placed. -/
+/-- **`Index::insert` from its entry**, using `malloc`'s, `calloc`'s and `free`'s contracts: with room
+for the key, the key placed in the table's blocks; past half full, the table regrown in two new blocks
+(re-inserting each key by `Index::insert` itself, which then has room), the old blocks given back, and
+the key placed. A run that does not return is at an allocation failure, or at `capacity_overflow` from
+`2 ^ 58` slots on. -/
+theorem insert_grow (hp : Placed code k) (hmal : MallocSpec rt S) (hcal : CallocSpec rt S)
+    (hfree : FreeSpec rt S) (hpre : InsertPre rt S σ hc t m0) {Stp : MachineState → Prop}
+    (hal : ∀ st, AtAllocFailure st → Stp st)
+    (hstop : 2 ^ 58 ≤ t.slots.size → ∀ st, AtStop st → Stp st) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      InsertPost rt S σ hc t m0 st.data) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
+  have hS : insertFrame ≤ S := hpre.2.2.1
+  have hb := basePre_of hpre
+  refine insert_run hp hb (fun _ h ↦ hstop h) fun hg h58 st1 hm hpc ↦ ?_
+  refine Eventually.bind (mal_edge hmal hb hg h58 hm hpc) fun _ ⟨_, hA2⟩ ↦ ?_
+  refine zero_run hp (fun _ h ↦ .inr (hal _ h)) (fun g st0 hA hg1 st' hm' hpc' ↦ ?_) hA2
+  refine Eventually.bind (cal_edge hcal hA hg1 hm' hpc') fun _ ⟨_, hA3⟩ ↦ ?_
+  refine Eventually.bind (tags_edge hp hfree hA3) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr (hal _ h)))
+    fun ⟨_, hA4⟩ ↦ ?_
+  refine Eventually.bind (empty_edge hp hA4) fun _ ⟨g5, hA5⟩ ↦ ?_
+  refine loop_run hp hS (fun _ h ↦ .inr (hal _ h)) (fun g6 st6 hA6 ↦ ?_) g5 _ hA5
+  refine Eventually.bind (kfree_edge hp hfree hA6) fun _ ⟨_, hA7⟩ ↦ ?_
+  obtain ⟨-, -, -, hsrc, hap, -, -⟩ := hA7.p
+  refine Eventually.bind (grow_probe_edge hp hA7) fun _ ⟨_, hA8⟩ ↦ ?_
+  exact (probe_spec hp hb.2.2.2.2.1.2.2.2.2 hA8).mono fun _ h ↦
+    .inl (post_grow hb hg hsrc hap h)
+
+/-- **`Index::insert` meets its contract** (`InsertSpec`), using `malloc`'s, `calloc`'s and `free`'s. -/
 theorem insert_spec (hp : Placed code k) (hmal : MallocSpec rt S) (hcal : CallocSpec rt S)
     (hfree : FreeSpec rt S) : InsertSpec rt S := by
   intro σ hc t m0 hpre
   rw [entry_addr hp]
-  have hS : insertFrame ≤ S := hpre.2.2.1
-  have hb := basePre_of hpre
-  refine insert_run hp hb fun hg h58 st1 hm hpc ↦ ?_
-  refine Eventually.bind (mal_edge hmal hb hg h58 hm hpc) fun _ ⟨_, hA2⟩ ↦ ?_
-  refine zero_run hp (fun _ h ↦ .inr h) (fun g st0 hA hg1 st' hm' hpc' ↦ ?_) hA2
-  refine Eventually.bind (cal_edge hcal hA hg1 hm' hpc') fun _ ⟨_, hA3⟩ ↦ ?_
-  refine Eventually.bind (tags_edge hp hfree hA3) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
-    fun ⟨_, hA4⟩ ↦ ?_
-  refine Eventually.bind (empty_edge hp hA4) fun _ ⟨g5, hA5⟩ ↦ ?_
-  refine loop_run hp hS (fun _ h ↦ .inr h) (fun g6 st6 hA6 ↦ ?_) g5 _ hA5
-  refine Eventually.bind (kfree_edge hp hfree hA6) fun _ ⟨_, hA7⟩ ↦ ?_
-  obtain ⟨-, -, -, hsrc, hap, -, -⟩ := hA7.p
-  refine Eventually.bind (grow_probe_edge hp hA7) fun _ ⟨_, hA8⟩ ↦ ?_
-  exact (probe_spec hp hb.2.2.2.2.1.2.2.2.2 hA8).mono fun _ h ↦ post_grow hb hg hsrc hap h
+  exact insert_grow hp hmal hcal hfree hpre (fun _ ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure)
+    fun _ _ h ↦ h
+
+/-- **`Index::insert` below `2 ^ 58` slots stops only on an allocation failure** (`InsertAllocSpec`). -/
+theorem insert_alloc_spec (hp : Placed code k) (hmal : MallocSpec rt S) (hcal : CallocSpec rt S)
+    (hfree : FreeSpec rt S) : InsertAllocSpec rt S := by
+  intro σ hc t h58 m0 hpre
+  rw [entry_addr hp]
+  exact insert_grow hp hmal hcal hfree hpre (fun _ h ↦ h) fun h ↦ absurd h58 (Nat.not_lt.mpr h)
 
 end
 
 #guard_axioms insert_spec
+#guard_axioms insert_alloc_spec
 
 end ProverX64V3Clmul.Hints.Insert

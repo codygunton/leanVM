@@ -34,7 +34,7 @@ theorem SegRan.keep {K : WalkKit T} {plan : Plan} {s : WalkState T} {p : Predict
     {d d' : DataMem} (h : SegRan K plan s p bs c base pg bl d)
     (hag : ∀ q, SegFoot K p bs c base pg bl q → d'.get? q = d.get? q) :
     SegRan K plan s p bs c base pg bl d' := by
-  obtain ⟨r, hw, hslot, hcell, hheap, hnone, hpos⟩ := h
+  obtain ⟨r, hw, hslot, hcell, hheap, hnone, hpos, hown⟩ := h
   have hout : ∀ q, InRange (slot base c) outBytes q ∨ InRegions bl q ∨ K.reads q ∨
       InRegions K.ro q → d'.get? q = d.get? q := fun q hq ↦ hag q (by
     rcases hq with hq | hq | hq | hq
@@ -42,7 +42,14 @@ theorem SegRan.keep {K : WalkKit T} {plan : Plan} {s : WalkState T} {p : Predict
   have hw8 : ∀ {v : Nat}, WordAt d (slot base c) 8 v → WordAt d' (slot base c) 8 v := fun hv ↦
     hv.of_agree fun i hi ↦ hout _ (.inl (ProverX64V3Clmul.Hints.inRange_off0 (by
       unfold outBytes; omega)))
-  refine ⟨r, hw, ?_, fun x g hxg k hk ↦ ?_, fun g hg ↦ ?_, hnone, hpos⟩
+  have hcellK : ∀ {k : Nat} {y : ProverAsm.Model.Execute.Cell},
+      p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → CellAt d (cellAddr pg k) y →
+      CellAt d' (cellAddr pg k) y := by
+    intro k y hk hy
+    exact SegWalk.CellAt.agree hy fun i hi ↦
+      hag _ (.inr (.inr (.inr (.inr ⟨k, hk, ProverX64V3Clmul.Hints.inRange_off0 hi⟩))))
+  refine ⟨r, hw, ?_, fun x g hxg k hk ↦ hcellK hk (hcell x g hxg k hk), fun g hg ↦ ?_, hnone, hpos,
+    fun k hk ↦ (hown k hk).imp fun _ hy ↦ hcellK hk hy⟩
   · cases hopt : (segOut (segMachine plan) r).map (·.2) with
     | none =>
       rw [hopt] at hslot
@@ -51,8 +58,6 @@ theorem SegRan.keep {K : WalkKit T} {plan : Plan} {s : WalkState T} {p : Predict
       rw [hopt] at hslot
       obtain ⟨x, hO⟩ := hslot
       exact ⟨x, (K.outHeap_agree hO (hheap g hopt).1 hout).1⟩
-  · exact SegWalk.CellAt.agree (hcell x g hxg k hk) fun i hi ↦
-      hag _ (.inr (.inr (.inr (.inr ⟨k, hk, ProverX64V3Clmul.Hints.inRange_off0 hi⟩))))
   · obtain ⟨hH, v, hv, hlt⟩ := hheap g hg
     have hs := hslot
     rw [hg] at hs
@@ -65,8 +70,8 @@ theorem SegRan.of_heap {K K' : WalkKit T} {plan : Plan} {s : WalkState T} {p : P
     {bs : List Nat} {c : Nat} {base : BitVec 64} {pg : Nat → BitVec 64} {bl : List Region}
     {d : DataMem} (h : SegRan K plan s p bs c base pg bl d) (hH : K.Heap = K'.Heap) :
     SegRan K' plan s p bs c base pg bl d := by
-  obtain ⟨r, hw, hslot, hcell, hheap, hnone, hpos⟩ := h
-  exact ⟨r, hw, hslot, hcell, fun g hg ↦ by rw [← hH]; exact hheap g hg, hnone, hpos⟩
+  obtain ⟨r, hw, hslot, hcell, hheap, hrest⟩ := h
+  exact ⟨r, hw, hslot, hcell, fun g hg ↦ by rw [← hH]; exact hheap g hg, hrest⟩
 
 end
 

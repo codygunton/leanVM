@@ -6,6 +6,7 @@ public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Tables
 public import Common.Clmul.Rust
 public import ProverAsm.Model.Layout.Verifier.Tables
+public import ProverAsm.Contract.Runtime.Format
 
 /-!
 # The contracts of `verifier::layout::tables` and its callees
@@ -637,15 +638,20 @@ def FmtShape.ArgsAt (d : DataMem) (a : BitVec 64) (n : Nat) : FmtShape → List 
 
 /-- `format_inner(out, template, args)`'s precondition for the shape `sh` (`FmtShape.Ok`) and the `usize` `n`,
 with `S` bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template `sh.template`; RDX the
-arguments (`FmtShape.ArgsAt`); RDI the 24 bytes of the returned `String`, neither the runtime's nor on the stack,
-apart from the GOT slots and from every byte the call reads, which are off the stack and not the runtime's
-either. -/
+arguments (`FmtShape.ArgsAt`), at an even address (an odd RDX is `format_inner`'s mark of a template without
+arguments, `ProverAsm/Contract/Runtime/Format.lean`); the two constants of the program that `format_inner` reads
+(`FmtConstsAt`), data memory; RDI the 24 bytes of the returned `String`, neither the runtime's nor on the stack,
+apart from the GOT slots and from every byte the call reads, the constants' among them, which are off the stack and
+not the runtime's either. -/
 def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) (m : MachineData) : Prop :=
   ∃ reads, sh.Ok ∧ RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) sh.template ∧
     sh.ArgsAt m.dmem (reg m .rdx) n reads ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧
-    ∀ r ∈ (reg m .rsi, sh.template.length) :: reads,
-      OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ Apart (reg m .rdi) 24 r.1 r.2
+    (∀ r ∈ (reg m .rsi, sh.template.length) :: reads,
+      OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ Apart (reg m .rdi) 24 r.1 r.2) ∧
+    (reg m .rdx).toNat % 2 = 0 ∧ FmtConstsAt m.dmem ∧
+    ∀ r ∈ fmtConstRegions, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2 ∧
+      (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ Apart (reg m .rdi) 24 r.1 r.2
 
 /-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `String` holding `sh.result n`, its buffer the call's new live block, if any; the result's
@@ -657,7 +663,9 @@ def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat)
 
 /-- **`format_inner`'s contract on `format!("{}_{}", s, n)` and `format!("out_{}", n)`** (`FmtShape`), standard
 library code (`alloc::fmt`, the standard I/O and formatting class of `callees.txt`) left as a contract: the proofs
-take it as a hypothesis, as they take the allocator's. A failed allocation ends at a stop entry. -/
+take it as a hypothesis, an instance of the one contract `FormatInnerSpec` (`LayoutTables/FormatOf.lean`), which
+`formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) proves from the pinned code. A failed allocation ends at a
+stop entry. -/
 def FormatSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sh n, SpecOrStop (Kraken.label! formatInnerLabel) (FormatPre rt S σ sh n) (FormatPost rt S σ sh n)
 
@@ -743,7 +751,8 @@ runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns
 `keccak_columns` builds holds its end address); the round constants of `verifier::hash::keccak_f` (`keccakFTables`),
 which KECCAK's padding row calls (directive 1336), as `VerifierKeccakFPre` has them, none of them the runtime's;
 `value_column`'s jump table (`valueColumnRodata`), which the `limb` closure and the output slots read, none of it
-the runtime's. The runtime's GOT slots are `RtPre`'s. -/
+the runtime's; the two constants `format_inner` reads (`FmtConstsAt`), off the stack and none of them the runtime's.
+The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -767,7 +776,8 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     Statement.TablesAt m S Statement.Keccak.keccakFTables ∧
     (∀ t ∈ Statement.Keccak.keccakFTables, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     Statement.TablesAt m S valueColumnRodata ∧
-    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i))
+    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    FmtConstsAt m.dmem ∧ ∀ r ∈ fmtConstRegions, Statement.BufAt m S r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (off r.1 i)
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

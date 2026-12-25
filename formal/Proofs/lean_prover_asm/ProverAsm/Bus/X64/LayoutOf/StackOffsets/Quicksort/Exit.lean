@@ -69,7 +69,7 @@ theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S �
         fun h => (hR _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).2.2 l hl i hi h,
     StackOffsets.UsizesAt.of_eq hv fun i _ => hso _ (hnone _), (Coarsen.df_leaf hm).trans hdf⟩⟩
   have hG : ∀ {a}, VS m0 a → InRange (reg m0 .rdi) (8 * xs.length) a ∨
-      InRange (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) a := fun {a} h => by rwa [VS, hn] at h
+      InRange (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) a := fun {a} h => by rwa [VS, ScratchSort.VS, hn] at h
   rcases h with h | h | h | h
   · rw [List.append_nil] at h
     obtain ⟨q, hq, rest⟩ := h

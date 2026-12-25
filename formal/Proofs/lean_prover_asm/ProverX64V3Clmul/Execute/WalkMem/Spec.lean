@@ -13,7 +13,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Entry
 `Pieces` from its proofs: the prologue (`entry_piece`), the head (`head_piece`), the hint loop's body and next hint (`top_step`,
 `next_step`), the dispatch (`disp_piece`), the back edge (`back_step`), and the ends `EndPieces` (the
 prologue, the write-back, the error exit). `walk_spec_of_ends`: with the handlers' obligations,
-`WalkMemSpec`.
+`WalkMemRetSpec`.
 
 The callees' contracts the loop's own code calls are hypotheses: `ExecError::new`
 (`ExecErrorNewSpec`, the head's errors), `GPow::extend` (`MemExtendSpec`, the dispatch), and
@@ -56,7 +56,7 @@ contracts of `ExecError::new` and `GPow::extend`. -/
 theorem walk_spec_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (hnew : ExecErrorNewSpec rt S) (hext : MemExtendSpec rt S)
     (hbaby : BabyBlocksPos) (E : EndPieces K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
-    WalkMemSpec K rt S :=
+    WalkMemRetSpec K rt S :=
   walk_spec hpl (pieces_of_ends hpl hnew hext hbaby E) hok
 
 /-- **`walk::<Mem>` meets its contract**, its code at `k`, given the handlers (`HandlerOk`) and its
@@ -66,7 +66,7 @@ theorem walk_mem_spec [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (hok : ∀ h, HandlerOk K rt S h)
     (hnew : ExecErrorNewSpec rt S) (hext : MemExtendSpec rt S) (hdrop : Glue.RowSetDropSpec rt S)
     (hfree : FreeSpec rt S) (hbaby : BabyBlocksPos) :
-    WalkMemSpec K rt S :=
+    WalkMemRetSpec K rt S :=
   walk_spec_of_ends hpl hnew hext hbaby
     ⟨entry_piece hpl hbaby, exit_piece hpl hdrop, err_piece hpl hfree⟩ hok
 

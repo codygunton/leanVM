@@ -7,7 +7,7 @@ public import LeanVM.Parameters.Whir
 /-!
 # B2.8: what `lean_vm` gives the prover's end theorem (draft)
 
-B2.8 proves B1.9's statement (`ProverAsm.Statement.ProveCorrect`, `Bridge/ProverAsm/Statement/Prove.lean`)
+B2.8 proves B1.9's statement (`ProverAsm.Statement.X64.ProveCorrect`, `Bridge/ProverAsm/StatementX64/Prove.lean`)
 and joins it with `lean_vm`'s completeness. The statement is a machine-code statement, on Kraken's
 machine, which imports beside `lean_vm` (`KrakenBeside`). This module is the part of
 the composition that reads the specification alone: `specSide` gives, for every execution

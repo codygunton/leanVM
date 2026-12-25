@@ -128,7 +128,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     (hmid.stack hpre (hpre.fb_scratch hq)).2.2.1
   -- The pool's facts in the machine's memory (`dz` but at `IN_TASK`).
   have PP : PoolPre X.p X.wp X.T X.it X.cell σc d :=
-    (hdisp.pool hT).of_agree (fun q hq ↦ h.agree q fun he ↦ by
+    (hdisp.pool hT).of_agree hT (fun q hq ↦ h.agree q fun he ↦ by
       subst he
       exact hq.elim (hdisp.pool hT).itApart hdisp.pub.itStatics) (hdisp.pool hT).own
   have hpa := PP.pool
@@ -140,7 +140,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
   have hPm : ∀ i < poolBytes, InRange X.p poolBytes (X.p + BitVec.ofNat 64 i) := fun i hi ↦
     Runtime.inRange_add (by decide) hi
   have hPsh : ∀ {q : BitVec 64}, InRange X.p poolBytes q → X.Shared linesc dz q := fun hq ↦
-    .inl (.inl ⟨hT, .inl hq⟩)
+    .inl (.inl ⟨hT, hT, .inl hq⟩)
   let env : Env := { Env.ofMachine st.data [(fb m0, 248), (addrOf poolLabel, poolStaticBytes),
     (addrOf globalPanicCountLabel, 8), (X.p, poolBytes)] with roRegions := [1, 2] }
   have hfm : Mapped d (fb m0) 248 := fun i hi ↦ by
@@ -164,9 +164,9 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     have h03 : Apart (fb m0) 248 X.p poolBytes :=
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦ hfr_ns _ hin (hPsh (hPm j hj))
     have h31 : Apart X.p poolBytes (addrOf poolLabel) poolStaticBytes :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hPS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hPS i hi)
     have h32 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -277,7 +277,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
         simp only [List.mem_cons, List.not_mem_nil, or_false]
         unfold PubOff at hn
         rintro ab (rfl | rfl | rfl | rfl | rfl) <;> simp only <;> omega))]
-      exact h.agree _ fun he ↦ PP.itApart (.inl (he ▸ hPm j hj))
+      exact h.agree _ fun he ↦ PP.itApart ⟨hT, .inl (he ▸ hPm j hj)⟩
     have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
       Trace.scratchRet_of_scratch hq
     have hitB : ¬ PB S m0 X dz X.it := fun hq ↦ hq.elim

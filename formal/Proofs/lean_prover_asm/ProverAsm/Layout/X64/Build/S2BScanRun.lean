@@ -54,7 +54,8 @@ theorem atB_X {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData �
   exact ⟨σ, hx⟩
 
 /-- **The scan after the first stacked placement**, from `cB m`. -/
-theorem scanB_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scanB_run [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hW : ScanWalks) :
     ∀ d m, 210 - m = d → 1 ≤ m → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -91,7 +92,8 @@ theorem scanB_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan before the first stacked placement**, from `cA n`. -/
-theorem scanA_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scanA_run [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hW : ScanWalks) :
     ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -120,7 +122,8 @@ theorem scanA_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan** from `c829P`: to the sort or the join, or a stop. -/
-theorem scan_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scan_run [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hW : ScanWalks)
     {g : Nat → BitVec 64} {st : MachineState}

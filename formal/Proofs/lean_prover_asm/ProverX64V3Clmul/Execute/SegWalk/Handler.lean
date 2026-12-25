@@ -247,7 +247,8 @@ structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 
 /-- **At an error exit**: the handler's end; the runtime from `c.σ` to `σ'`, memory changed only
 in what a call on the segment writes, `TABLE`'s memory and `c.W`; the machine `s'` held in the
-tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one
+tables `h'`, its g-power table and own ranges the entry's (the cells it holds are then the entry's
+own ones); the segment's blocks swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one
 handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new tables' static empty
 groups old ones (`SegStep.empty`); the hole left alone (`HoleKept`); the error `Res eb m` (as
 `ErrAt` at `192(%rsp)` with its fault's tag, or partly in registers at an exit that has not stored
@@ -259,7 +260,8 @@ structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : Li
     ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
       (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb' p ∨ c.W p)
       (InRegions c.h.blocks) c.m0 m ∧
-    SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧ s'.mem.g = c.s.mem.g ∧
+    SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧
+    (s'.mem.g = c.s.mem.g ∧ s'.seg.own = c.s.seg.own) ∧
     TableStep c.tb tb' ∧ LiveSwap c.σ σ' c.h.blocks (h'.blocks ++ tableNew c.tb tb' ++ eb) ∧
     (∀ b ∈ h'.blocks ++ eb,
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧

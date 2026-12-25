@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Contract.Commit.SinkRealized
+public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Model.Ntt.Drivers.Plan
 
 /-!
@@ -25,13 +26,13 @@ proofs of `transform`, and nothing consumes it.
 namespace ProverAsm.Contract.Commit.TransformFacts
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.SinkRealized
+open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit ProverAsm.Contract.Commit.SinkRealized
 
 @[expose] public section
 
 /-! ## The sink's facts -/
 
-/-- **The sink's calls are admissible and change only the sink's own memory**: `SinkAdmissible`, and at the same
+/-- **The sink's calls are admissible and change only the sink's own memory**: `SinkAdmissibleAt`, and at the same
 witnesses
 - the blocks the claims allocate are in `j.Fresh`, and the pointer words `P` that `Same` may rename are the job's
   bytes, `j.Fresh` or `Free`;
@@ -41,12 +42,12 @@ witnesses
 - on the linearizable branch each step, as the whole claim (`ConfinedB`), writes only the claim's footprint and the
   blocks of its result, and grows the heap only into `j.Fresh`; the atomic words `L` are
   bytes of `Wj` or the heap's; and the sink's code realizes the steps with the frames a trampoline needs
-  (`SinkStepsRealizedIn`): its writes in `Wj`, bytes of the job's that `transform`'s regions `rs`, its read-only tables
+  (`SinkStepsRealizedIn`, which replaces the trusted `SinkStepsRealized`): its writes in `Wj`, bytes of the job's that `transform`'s regions `rs`, its read-only tables
   among them, do not hold, and the model's new heap blocks in `Place`, bytes of the hole; and at `transform`'s
   entry `d0` the hole is unmapped or the job's heap has a byte (then the model allocates nothing more:
   `SinkCodeStepsIn.placed`).
 So data off `J`, `j.Fresh`, `Free` and the heap is kept at every step of every claim. `SinkFrames.admissible` gives
-back `SinkAdmissible`. Proved for the Merkle sink (`merkle_sinkFrames`) and the writing sink (`sinkFrames`). -/
+back `SinkAdmissibleAt`. Proved for the Merkle sink (`merkle_sinkFrames`) and the writing sink (`sinkFrames`). -/
 def SinkFrames [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
     (first k : Nat) (blk : Nat → List K) (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
@@ -72,20 +73,20 @@ def SinkFrames [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sin
           (∀ p, Place p → InHole p) ∧ (HoleUnmapped d0 ∨ ∃ p, HeapAt H d0 p) ∧
           SinkStepsRealizedIn exe rt Ss sink j J H T n first k blk L O Place Wj steps l0 Pre Same)
 
-/-- The sink's facts give the statement's `SinkAdmissible`. -/
+/-- The sink's facts give `SinkAdmissibleAt`, `TransformPreAt`'s clause. -/
 theorem SinkFrames.admissible [Kraken.Labels] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
     {first k : Nat} {blk : Nat → List K} {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
     {be : Nat → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Pre Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Ready : Claim → DataMem → Prop}
     {Free : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {n : Nat} {d0 : DataMem}
     (h : SinkFrames exe rt Ss sink j first k blk σ T sc cell be Same Pre Inv J H Ready Free rs n d0) :
-    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell be Same Pre Inv J H Ready Free rs n := by
+    SinkAdmissibleAt σ T sc cell be Same Pre Inv J H Ready Free rs n := by
   obtain ⟨B, P, W, R, hu, hc, hB, hif, his, hrs, hff, hJ, hW, -, -, -, hr⟩ := h
   refine ⟨B, P, W, R, hu, hc, fun d p hp ↦ (hB d p hp).1, hif, his, hrs, hff, hJ, hW, hr.imp ?_ ?_⟩
   · rintro ⟨A, h1, h2, h3, h4, h5, -⟩
     exact ⟨A, h1, h2, h3, h4, h5⟩
-  · rintro ⟨Loc, steps, l0, L, O, Place, Wj, h1, h2, h3, -, h4, h5, -, -, -, -, h6⟩
-    exact ⟨Loc, steps, l0, L, O, h1, h2, h3, h4, h5, h6.realized⟩
+  · rintro ⟨Loc, steps, l0, L, O, Place, Wj, h1, h2, h3, -, h4, h5, -⟩
+    exact ⟨Loc, steps, l0, L, O, h1, h2, h3, h4, h5⟩
 
 /-! ## The entry's facts -/
 

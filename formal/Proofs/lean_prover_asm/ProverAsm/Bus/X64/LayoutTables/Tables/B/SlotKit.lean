@@ -114,7 +114,7 @@ theorem f_valColL (hp : Placed code k) (hvc : ValueColumnSpec Sr) (hSr : Sr + 20
   have hrod := rod_leaf hpre hS hA hA0 hd hm (callOk2_within hok) (by simp [LimG])
   have hjt : Statement.TablesAt st1.data Sr valueColumnRodata :=
     tablesAt_below hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (stack_facts hpre).1 hSr hrsp1 fun t ht _ hi =>
-      hrod _ (rod_of_buf hpre (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht).2 (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht) hi)
+      hrod _ (rod_of_buf hpre (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht).2 (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht) hi)
   have hres : ∀ d2, gC [] [(.rax, ja), (.rdx, jd)] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 ja =
         reg d2 .rax ∧
       gC [] [(.rax, ja), (.rdx, jd)] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 jd = reg d2 .rdx :=

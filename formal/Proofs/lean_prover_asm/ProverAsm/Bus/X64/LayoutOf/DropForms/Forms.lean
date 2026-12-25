@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Form
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -97,12 +96,12 @@ theorem entry_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) 
     have h0 : fs.length = 0 := of_decide_eq_true hcd
     have hn : ns = [] := List.length_eq_zero_iff.mp ((pre_parts hpre).2.2.2.1.trans h0)
     subst hn
-    exact .done _ (.inl (ret_done hpre hS hA hc hm hpc (lim := [(0, 0, 80)]) (by heavy_decide) (by decide)
+    exact .done _ (.inl (ret_done hpre hS hA hc hm hpc (lim := [(0, 0, 80)]) (by decide +kernel) (by decide)
       hM))
   · -- the form `0`
     have h0 : 0 < fs.length := Nat.pos_of_ne_zero (of_decide_eq_false hcd)
     exact .done _ (.inr ⟨0, _, to_form hpre hS hA hc hm hpc (x := .lit 0) (lim := [(0, 0, 80)])
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide) rfl h0 hM⟩)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) rfl h0 hM⟩)
 
 /-- **At the forms' loop head**: an empty form skipped, or the form's root. -/
 theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
@@ -132,7 +131,7 @@ theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
   · -- an empty form, the last: the return
     rw [drop_tree hn] at hM
     exact .done _ (.inl (next_or_ret hpre hS hA hc hM hm hcd.1 hpc (lim := [])
-      (by heavy_decide) (by decide)))
+      (by decide +kernel) (by decide)))
   · exfalso
     have := hcd.2
     simp at this
@@ -141,7 +140,7 @@ theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
     rw [drop_tree hn] at hM
     have hne : i + 1 ≠ fs.length := of_decide_eq_false hcd.1
     refine .done _ (.inr ⟨0, _, to_form hpre hS hA hc hm hpc (x := nextI) (lim := [])
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
       (next_toNat hpre (env := f.envAt k g st.data) hi hil) (by omega) hM, ?_⟩)
     have e20 := next_toNat hpre (env := f.envAt k g st.data) hi hil
     unfold μ
@@ -166,9 +165,9 @@ theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
       rw [Cut.regions_get]; simp [fo, mk, rs0, e 21 (by decide), h21]
     refine .done _ (.inr ⟨1, _, at_node rt σ0 m0 fs ns node_fo (fact_fo rt σ0 m0 fs ns) (next_df (B := fo)
       (P' := PFo rt σ0 m0 fs ns) hA hm hpc (σ := [(19, .load 2 0 8)]) (p := 2) (lim := [])
-      (by heavy_decide) rfl (by heavy_decide) ?_ ?_
+      (by decide +kernel) rfl (by decide +kernel) ?_ ?_
       ⟨i, n, by rw [e 20 (by decide)]; exact hi, hil, hn, e19, by rw [e 21 (by decide)]; exact h21,
-        memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM⟩), ?_⟩)
+        memL_leaf hpre hS hA hc hm (lim := []) (by decide +kernel) (by decide) hM⟩), ?_⟩)
     · refine fresh_slice hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) ?_ rfl (by decide) (by decide)
         (by decide) hil (n := 24) (by decide) hmap24 hr2'
       rw [Cut.regions_get]; simp [fo, mk, rs0, e 17 (by decide), (base0 hA hc).1]
@@ -198,10 +197,10 @@ theorem zr_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
   all_goals simp only [CondsOk, AllOf, c_eq, and_true] at hcd
   all_goals rw [next_toNat hpre (env := zr.envAt k g st.data) hi hil] at hcd
   all_goals simp only [Sym.eval, envAt_vars, h4, hlen] at hcd
-  · exact .done _ (.inl (next_or_ret hpre hS hA hc hM hm hcd hpc (lim := []) (by heavy_decide) (by decide)))
+  · exact .done _ (.inl (next_or_ret hpre hS hA hc hM hm hcd hpc (lim := []) (by decide +kernel) (by decide)))
   · have hne : i + 1 ≠ fs.length := of_decide_eq_false hcd
     refine .done _ (.inr ⟨0, _, to_form hpre hS hA hc hm hpc (x := nextI) (lim := [])
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
       (next_toNat hpre (env := zr.envAt k g st.data) hi hil) (by omega) hM, ?_⟩)
     have e20 := next_toNat hpre (env := zr.envAt k g st.data) hi hil
     unfold μ

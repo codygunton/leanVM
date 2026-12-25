@@ -221,7 +221,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.of_tempW (h : Step c s0 s e
   obtain ⟨hk', hinv, hla, hso, ho, hgs⟩ := KeccakGkr.Frame.ext h.frame hk hs (fun p hp ↦ (hoff p hp).1)
     fun l hl i hi hw ↦ (hoff _ hw).2 l hl i hi rfl
   refine ⟨⟨hk', hinv, hla, fun p hp ↦ hso p fun h' ↦ hp ?_, ho, hgs⟩, h.live, fun b hb ↦ ?_,
-    h.table, h.g, h.mask⟩
+    h.table, h.g, h.mask, h.errNew⟩
   · rcases h' with h' | (h' | h') | h' | h'
     · exact .inl h'
     · exact .inr (.inl h')

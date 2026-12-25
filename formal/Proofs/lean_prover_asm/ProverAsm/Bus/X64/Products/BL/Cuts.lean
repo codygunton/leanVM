@@ -318,6 +318,9 @@ def dW : List Write := [⟨8, 336, 8, .var 69⟩, ⟨8, 384, 8, .bin .add .W64 (
 /-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call, R15 on the pool's path). -/
 def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
 
+/-- `num_threads()` (`TOPOLOGY`'s two counts, region 21) not below `2`: `c704`'s test before `POOL` is read. -/
+def thrC : SBool := (SBool.cmp .ult .W64 (.bin .add .W64 (.load 21 8 8) (.load 21 0 8)) (.lit 2)).not
+
 /-- The published job (`Pool::job`): the closure's data (the local area's 992), `next_level`'s
 vtable, the chunks' count. -/
 def jobW : List Write :=

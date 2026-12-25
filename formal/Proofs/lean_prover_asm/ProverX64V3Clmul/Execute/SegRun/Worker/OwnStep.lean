@@ -391,7 +391,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
     rw [hg.b, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hlt8 (cc + 1) hcc)]
   have hpre := ownPre_of he hmid hbase hhi hS hdf hrdi hrsi hrdx hrcx hpg.nlt
   refine (At2.callS (Stp := AtStop) (H' := heap c 25) (P' := PpO0 c) hA hm hpc
-    (hown σ' c.p c.hc c.hd) hpre rfl (σ := σOwn gr it) (res := []) (resM := ownRes) (p := 16)
+    (hown σ' c.p c.hc c.hd).orStop hpre rfl (σ := σOwn gr it) (res := []) (resM := ownRes) (p := 16)
     (lim := limOf A) (clim := ownLim) (cp := [])
     (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) hok1 fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, ppO_of h, (gOwn (by decide) (by decide)).trans rfl⟩) .inr

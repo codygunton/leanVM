@@ -106,10 +106,8 @@ theorem pairwise_pre :
     Apart R.F (fillStack + 8) R.s (8 * R.len) ∧
       Apart R.F (fillStack + 8) R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) ∧
       Apart R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) R.s (8 * R.len) := by
-  have hp := h.2.2.2.2.2.2.2.2.2
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp, List.not_mem_nil,
-    List.Pairwise.nil] at hp
-  exact ⟨hp.1.2.2.1, hp.1.2.1, hp.2.2.1.1⟩
+  have hp := h.2.2.2.2.2.2.2.2.2.2
+  exact ⟨hp.2.1, hp.1, hp.2.2⟩
 
 /-- Lane `k`'s region at row `i` is in the message. -/
 theorem within_lane {i k : Nat} (hi : i < R.rows) (hk : k < 8) :
