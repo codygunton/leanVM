@@ -74,7 +74,7 @@ public section
 theorem shuffle_spill : ∀ c : Fin 16,
     lane64 (@BitVec.shuffleBytes .W128 spillVec (BitVec.ofNat 64 c.val ++ BitVec.ofNat 64 c.val)) 0 =
       BitVec.ofNat 64 (spillByte c.val) := by
-  heavy_decide
+  decide +kernel
 
 variable [Kraken.Labels] (env : Env)
 
