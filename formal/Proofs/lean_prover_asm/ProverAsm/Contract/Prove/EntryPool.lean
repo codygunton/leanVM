@@ -73,7 +73,7 @@ theorem staticsOk_pool (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions := by
   obtain ⟨-, hp, -, -, -, hn, -, -, -, -, -, hM⟩ := h
-  rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp, -⟩
+  rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp, -, -, -⟩
   · obtain ⟨hmap, hnwp, hgot, -⟩ := hi.1 _ pool_mem
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
   · exact .inr ⟨T, pool, wp, sc, h0, ho, ⟨hr, hs.cellsGot fun p hp ↦ hMp p (.inr hp)⟩, hro⟩
@@ -276,10 +276,17 @@ theorem staticsPool_of_ready_one {pool wp : BitVec 64} (hr : PoolReady σ 1 pool
     (hM : ∀ p, InRegions (sc.regions 1) p → M p) :
     ∃ T pool wp sc', sc'.tbs 0 = sc.tbs 0 ∧ sc'.off = sc.off ∧ PoolReadyCore σ T pool wp cell sc' d ∧
       RodataSafe σ pool wp T d imageRegions ∧
-      (∀ p, PoolMem pool wp T d p ∨ InRegions (sc'.regions T) p → M p) ∧ scratchedOf sc 1 = scratchedOf sc' T :=
+      (∀ p, PoolMem pool wp T d p ∨ InRegions (sc'.regions T) p → M p) ∧ scratchedOf sc 1 = scratchedOf sc' T ∧
+      ScratchesOff sc.off (scratchedOf sc 1) (PoolMem pool wp T d) ∧
+      WorkersOffTls (sc.tbs 0) cell sc.off (scratchedOf sc 1) :=
   ⟨1, pool, wp, sc, rfl, rfl, hr.1, fun r hr' ↦ ⟨(hi.1 r hr').1, fun i hlt ↦
       ⟨((hi.1 r hr').2.2.2 i hlt).1, not_poolMem_one _⟩⟩,
-    fun p hp ↦ hp.elim (fun h ↦ absurd h (not_poolMem_one p)) (hM p), rfl⟩
+    fun p hp ↦ hp.elim (fun h ↦ absurd h (not_poolMem_one p)) (hM p), rfl, fun _ _ _ _ h ↦ not_poolMem_one _ h,
+    fun s hs h0 ↦ by
+      unfold scratchedOf at hs
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hs
+      obtain rfl : i = 0 := Nat.lt_one_iff.mp (List.mem_range.mp hi)
+      exact absurd rfl h0⟩
 
 end
 

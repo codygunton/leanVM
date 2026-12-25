@@ -294,7 +294,7 @@ theorem gPowPlaced_of_entryImg [Kraken.Labels] {tb cell : BitVec 64} {off : Nat}
     {L : ScratchList} {M Lv : BitVec 64 → Prop} (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) :
     GPowPlaced σ m stackSize unit R buf cap := by
   obtain ⟨-, hS, hO, hM, -⟩ := hE
-  obtain ⟨-, -, hG, hB, -⟩ := hS
+  obtain ⟨-, -, hG, ⟨hB, -⟩, -⟩ := hS
   exact
     { tables := hG
       got := fun b hb l hl i hi hin ↦ (hM _ (hB _ ⟨b, hb, hin⟩)).2.1 l hl i hi (by

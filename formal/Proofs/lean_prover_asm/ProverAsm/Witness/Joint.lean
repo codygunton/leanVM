@@ -27,7 +27,7 @@ On the witness's host `jhost neg`, for both `neg`, for every `S`, `Sw` and `fram
 
 On the first two paths the statics' memory is the least that `StaticsOk` admits, the dispatcher's thread-local cells
 (`mj_iff`, `Premises.needs`). With two workers there is no least one: `StaticsOk` does not say where worker `1`'s block
-is. It does not even keep it off the pool (`sharedApart_not_of_entryImg`, `EntryImg.lean`).
+is, only that it is off the pool, the tables and the dispatcher's cells (`clause_needed`, `EntryImg.lean`).
 
 **Premises left.** `joint_fresh`, `joint_ready` and `joint_two` have none but the bound on the stack: the runtime's
 contracts are proved for the witness's C library (`EntryImg/Host.lean`, `runtimeContracts`). `premises_of` is the

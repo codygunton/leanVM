@@ -298,7 +298,7 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L :
   obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hlock, hrnd, hin, hkm, hkn, htls⟩ := hS
   have hcell : Agree d d' cell 8 := hMr fun p hp ↦ htls p (.inr (.inl hp))
   refine ⟨?_, ?_, GPowTablesAt.of_agree htab hk (himg tables_mem)
-      (fun r hr ↦ agree_of_mem hM htabM hr), ?_, ?_,
+      (fun r hr ↦ agree_of_mem hM htabM.1 hr), ?_, ?_,
     wordAt_of_agree hpanic (himg panic_mem), wordAt_of_agree hlock ((himg envLock_mem).mono (Nat.le_add_right 4 8)),
     randomStatics_of_agree hrnd hI,
     wordAt_of_agree hin (hMr fun p hp ↦ htls p (.inr (.inr (.inl hp)))), fun i hi ↦ hk _ (hkm i hi), hkn,
@@ -307,7 +307,8 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L :
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦
         himg topo_mem i (by unfold topoBytes at hi; omega)⟩
-  · rcases hpool with ⟨hu, hf, hw, hcn, hstd, hsm, hsn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm, hL⟩
+  · rcases hpool with ⟨hu, hf, hw, hcn, hstd, hsm, hsn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm, hL,
+      hsP, hsW⟩
     · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, hcn,
         hstd.of_agree fun p hp ↦ hag p (stdStatic_held htls hp), fun i hi ↦ hk _ (hsm i hi), hsn, line,
         fun i hi ↦ ?_, hl⟩
@@ -323,7 +324,8 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L :
         hM q (hpm q (.inl ⟨h2, .inr (.inl hq)⟩))
       have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr_of (p := pool) harr
       refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReadyCore.of_agree_lines hpr hk ?_
-        (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_, hL⟩
+        (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_, hL,
+        fun s hs q hq h ↦ hsP s hs q hq ((hpmc q).mp h), hsW⟩
       · intro q hq _
         rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
         · exact hM q (hpm q (.inl h))
@@ -346,9 +348,9 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L :
         · exact hpm q (.inr h)
   · rw [gPowBlocks_congr (himg tables_mem)]
     exact htabM
-  · rcases hdlog with h | ⟨h, hD, hDM⟩
+  · rcases hdlog with h | ⟨h, hD, hDM, hDs⟩
     · exact .inl (h.of_agree hI)
-    · exact .inr ⟨h, hD.of_agree hk (himg dlog_mem) (fun r hr ↦ agree_of_mem hM hDM hr), hDM⟩
+    · exact .inr ⟨h, hD.of_agree hk (himg dlog_mem) (fun r hr ↦ agree_of_mem hM hDM hr), hDM, hDs⟩
 
 /-! ## The linked addresses
 
@@ -398,7 +400,8 @@ theorem line_pos {line : BitVec 64 × Nat} {p : BitVec 64}
 theorem StaticsOk.line {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
     {d : DataMem} (h : StaticsOk σ tb cell off L M d) {s : BitVec 64 × BitVec 64 × Nat} (hs : s ∈ L) :
     (∀ p, InRange (lineBlock s.2).1 (lineBlock s.2).2 p → M p) ∧ (0 < s.2.2 → lineBlock s.2 ∈ σ.live) := by
-  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, hM, rfl⟩ | ⟨T, pool, wp, sc, -, -, hr, -, hM, rfl⟩
+  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, hM, rfl⟩ |
+    ⟨T, pool, wp, sc, -, -, hr, -, hM, rfl, -, -⟩
   · obtain rfl := List.mem_singleton.mp hs
     exact ⟨hM, (htl 0 Nat.zero_lt_one).2.1⟩
   · unfold scratchedOf at hs
@@ -431,14 +434,19 @@ theorem EntryImg.line_off (hE : EntryImg tb cell off L M Lv stackSize unit R buf
   have hv := hLv _ (hl (line_pos hp)) p hp
   exact ⟨(hMS p (hM p hp)).2.2, fun ht ↦ hT p ht hv, hv⟩
 
-/-- **No byte of a scratch line is in another block the statics hold**, for live blocks `bs` none of which is the
-line's own block (`hne`): the `Pool`'s, the workers' array, the tables' buffers. `hne` is open: the entry's premise says
-that the live blocks are pairwise apart, not that a line's block differs from another static's. -/
-theorem EntryImg.line_off_blocks (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
-    (hla : LiveApart σ m.dmem) {bs : List (BitVec 64 × Nat)} (hbs : ∀ b ∈ bs, b ∈ σ.live) (hs : s ∈ L)
-    (hne : ∀ b ∈ bs, lineBlock s.2 ≠ b) (hp : InRange (lineBlock s.2).1 (lineBlock s.2).2 p) : ¬ InRegions bs p :=
-  fun ⟨b, hb, hq⟩ ↦
-    ProverAsm.Runtime.live_not_both hla ((hE.2.1.line hs).2 (line_pos hp)) (hbs b hb) (hne b hb) hp hq
+/-- **No byte of a scratch line is in another block the statics hold**: `TABLES`' buffers, `TABLE`'s blocks, and the
+memory of a pool that is set up (`StaticsOk`'s `ScratchesOff`). -/
+theorem EntryImg.line_off_blocks (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hs : s ∈ L)
+    (hp : InRange (lineBlock s.2).1 (lineBlock s.2).2 p) :
+    ¬ InRegions (Build.X64.gPowBlocks m.dmem) p ∧
+      (Fresh m.dmem Build.X64.dlogTableLabel ∨
+        ∃ h, DlogBuilt σ m.dmem h ∧ ¬ InRegions (h.blocks dlogBaby) p) ∧
+      (PoolUninit m.dmem ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧
+        Commit.X64.PoolReadyCore σ T pool wp cell sc m.dmem ∧ L = scratchedOf sc T ∧ ¬ PoolMem pool wp T m.dmem p) :=
+  have hS := hE.2.1
+  ⟨hS.2.2.2.1.2 s hs p (.inr hp), hS.2.2.2.2.1.imp id fun ⟨h, hD, _, ho⟩ ↦ ⟨h, hD, ho s hs p (.inr hp)⟩,
+    hS.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, h1, hr, _, _, hL, hP, _⟩ ↦
+      ⟨T, pool, wp, sc, h0, h1, hr, hL, hP s hs p (.inr hp)⟩⟩
 
 end
 
@@ -486,7 +494,7 @@ the GOT slots. -/
 theorem StaticsOk.poolReady {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
     {d : DataMem} (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) :
     PoolUninit d ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReady σ T pool wp cell sc d :=
-  h.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, _⟩ ↦
+  h.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, _, _, _⟩ ↦
     ⟨T, pool, wp, sc, h0, ho, hr, hs.cellsGot fun p hp ↦ hM p (.inr hp)⟩
 
 /-- **The workers' `SCRATCH` cells of a pool that the call sets up are apart from the GOT slots**: worker `0`'s is the

@@ -23,8 +23,8 @@ The statics' memory is `MJ r`: the dispatcher's thread-local cells, the pool's m
 the first two paths they are all of `MJ r`, so it is the least; with two workers there is no least one, since
 `StaticsOk` does not say where worker `1`'s block is.
 
-`sharedApart_not_of_entryImg` is a counterexample: with two workers `EntryImg` admits scratches that lie in the `Pool`,
-so it does not give `SharedApart`, which the calls that dispatch ask for.
+`clause_needed` is a counterexample: without `StaticsOk`'s `ScratchesOff`, the premise would admit scratches that lie in
+the `Pool`, and so would not give `SharedApart`, which the calls that dispatch ask for.
 
 The labels are any that meet `LabelPlan`; `EntryImg/Host.lean`'s host has some (`labelPlan`).
 -/
@@ -752,7 +752,8 @@ theorem staticsOk_fresh (P : LabelPlan) :
     .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, (stdIdle P).usable,
       spawnMapped P, spawnNoWrap P, lineJ, tlsScratch_of P rfl rfl (by decide) fun h ↦ absurd h (Nat.lt_irrefl _),
       fun _ h ↦ absurd h (Nat.not_lt_zero _), rfl⟩,
-    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, envLockWord P,
+    gPowTables P, ⟨fun _ h ↦ (noBlocks P h).elim, fun _ _ _ _ h ↦ noBlocks P h⟩, .inl (fresh_of P (.inl rfl)),
+    noPanic P, envLockWord P,
     randomStatics P, inTaskWord P, keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
 /-! ### Ready -/
@@ -942,13 +943,57 @@ theorem staticsOk_of (P : LabelPlan) {r : Path} (hr : r ≠ .fresh)
     (hs : TlsScratch (σJ r) (workers r) sc.tbs sc.off sc.lines (mem r)) {M : BitVec 64 → Prop}
     (hT : ∀ p, TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p → M p)
     (hM : ∀ p, PoolMem poolJ wpJ (workers r) (mem r) p ∨
-      ProverAsm.Statement.Commit.X64.InRegions (sc.regions (workers r)) p → M p) :
+      ProverAsm.Statement.Commit.X64.InRegions (sc.regions (workers r)) p → M p)
+    (hP : ScratchesOff hostScratchOff (scratchedOf sc (workers r)) (PoolMem poolJ wpJ (workers r) (mem r)))
+    (hW : WorkersOffTls tb0 (hostWorkerCell tb0) hostScratchOff (scratchedOf sc (workers r))) :
     StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff (scratchedOf sc (workers r)) M (mem r) := by
   unfold StaticsOk
   exact ⟨.inr ⟨workers r, topologyAt P hr⟩,
-    .inr ⟨workers r, poolJ, wpJ, sc, h0, ho, poolReadyCore_of P hr h0 hs, rodataSafe P, hM, rfl⟩,
-    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, envLockWord P,
+    .inr ⟨workers r, poolJ, wpJ, sc, h0, ho, poolReadyCore_of P hr h0 hs, rodataSafe P, hM, rfl, hP, hW⟩,
+    gPowTables P, ⟨fun _ h ↦ (noBlocks P h).elim, fun _ _ _ _ h ↦ noBlocks P h⟩, .inl (fresh_of P (.inr dlog_ne)),
+    noPanic P, envLockWord P,
     randomStatics P, inTaskWord P, keysMapped P, keysNoWrap P, hT⟩
+
+/-- **The scratches are off the pool's memory, and worker `1`'s cell is off the dispatcher's thread-local cells.** -/
+theorem scratches_off (P : LabelPlan) {r : Path} (hr : r ≠ .fresh) :
+    ScratchesOff hostScratchOff (scratchedOf scJ (workers r)) (PoolMem poolJ wpJ (workers r) (mem r)) ∧
+      WorkersOffTls tb0 (hostWorkerCell tb0) hostScratchOff (scratchedOf scJ (workers r)) := by
+  have two : ScratchesOff hostScratchOff (LJ .two) (PoolMem poolJ wpJ 2 (mem .two)) ∧
+      WorkersOffTls tb0 (hostWorkerCell tb0) hostScratchOff (LJ .two) := by
+    refine ⟨fun s hs p hp hq ↦ ?_, fun s hs h0 p hp hq ↦ ?_⟩
+    · have h1 : 0x10000080 ≤ p.toNat ∧ p.toNat < 0x10000390 := by
+        rcases poolMem_cases hq with h | h | h
+        · have := (inRange_lit_iff (a := 0x10000080) (n := 640) (by decide)).1 h
+          omega
+        · have := (inRange_lit_iff (a := 0x10000320) (n := 48) (by decide)).1 h
+          omega
+        · have := (inRange_lit_iff (a := 0x10000360) (n := 48) (by decide)).1 h
+          omega
+      rcases List.mem_cons.1 hs with rfl | hs
+      · rcases hp with hp | hp
+        · have := inRange_win (scratch_bounds P) (by decide) hp
+          omega
+        · exact Nat.not_lt_zero _ hp
+      · obtain rfl := List.mem_singleton.1 hs
+        rcases hp with hp | hp
+        · have := inRange_win (scratch1_bounds P) (by decide) hp
+          omega
+        · have := (inRange_lit_iff (a := 0x100003C0) (n := 128) (by decide)).1 hp
+          omega
+    · rcases List.mem_cons.1 hs with rfl | hs
+      · exact h0 rfl
+      · obtain rfl := List.mem_singleton.1 hs
+        have h1 := inRange_win (scratch1_bounds P) (by decide) hp
+        have h2 := tlsCells_win P hq
+        omega
+  cases r with
+  | fresh => exact absurd rfl hr
+  | one =>
+    refine ⟨fun _ _ _ _ h ↦ absurd h.1 (by decide), fun s hs h0 ↦ ?_⟩
+    have hs' : s ∈ LJ .one := hs
+    obtain rfl := List.mem_singleton.1 hs'
+    exact absurd rfl h0
+  | two => exact two
 
 theorem staticsOk (P : LabelPlan) (r : Path) :
     StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff (LJ r) (MJ r) (mem r) := by
@@ -957,6 +1002,7 @@ theorem staticsOk (P : LabelPlan) (r : Path) :
     have hs : TlsScratch (σJ r) (workers r) scJ.tbs scJ.off scJ.lines (mem r) :=
       tlsScratch P workers_two.1 workers_two.2
     exact staticsOk_of (sc := scJ) (M := MJ r) P hr rfl rfl hs (fun _ h ↦ Or.inl h) (fun _ h ↦ Or.inr h)
+      (scratches_off P hr).1 (scratches_off P hr).2
   cases r with
   | fresh => exact staticsOk_fresh P
   | one => exact key .one (by decide)
@@ -971,7 +1017,8 @@ theorem staticsOk_needs (P : LabelPlan) {r : Path} {L : ScratchList} {M : BitVec
   rintro p (hp | hp)
   · exact h.2.2.2.2.2.2.2.2.2.2.2 p hp
   obtain rfl : r = .two := workers_two.2 hp.1
-  rcases h.2.1 with ⟨⟨s, hs, hs0⟩, -⟩ | ⟨T, pool, wp, sc, -, -, ⟨⟨perf, eff, h1, h2, -, hT, -⟩, hpp, -⟩, -, hM, -⟩
+  rcases h.2.1 with ⟨⟨s, hs, hs0⟩, -⟩ |
+    ⟨T, pool, wp, sc, -, -, ⟨⟨perf, eff, h1, h2, -, hT, -⟩, hpp, -⟩, -, hM, -, -, -⟩
   · exact absurd (hs.2.symm.trans (pool_once P (by decide)).2) hs0
   · have e1 : perf = 2 := h1.2.symm.trans (topo_perf P (by decide)).2
     have e2 : eff = 0 := h2.2.symm.trans (topo_eff P (by decide)).2
@@ -1082,12 +1129,12 @@ theorem worker_stack (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : un
   · have := callObj_win hn hu h1
     omega
 
-/-! ## A counterexample: the premise does not give `SharedApart`
+/-! ## A counterexample: what `ScratchesOff` excludes
 
 `SharedApart` (`Statement/Commit/X64.lean`), which the calls that dispatch ask for, says that no byte a dispatch reads,
-the pool's memory among them, is in a worker's scratch. `EntryImg` says of worker `1`'s `SCRATCH` cell only that it is
-none of the runtime's, off the dispatcher's scratch and off its own line. So it admits a cell in the `Pool`'s first 40
-bytes: they are zeros, which read as an empty scratch. -/
+the pool's memory among them, is in a worker's scratch. Of worker `1`'s `SCRATCH` cell the rest of `StaticsOk` says only
+that it is none of the runtime's, off the dispatcher's scratch and off its own line. That admits a cell in the `Pool`'s
+first 40 bytes: they are zeros, which read as an empty scratch. -/
 
 /-- Scratches with worker `1`'s cell on the `Pool`'s first bytes. -/
 def scBad : ProverAsm.Statement.Commit.X64.Scratches where
@@ -1125,12 +1172,16 @@ theorem tlsScratch_bad (P : LabelPlan) :
     omega
   · exact absurd hp (Nat.not_lt_zero _)
 
-/-- **`EntryImg` does not give `SharedApart` with two workers**: it holds with the scratches `scBad`, for which
-`SharedApart` fails at every stack budget and whatever regions the call writes. -/
-theorem sharedApart_not_of_entryImg (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
-    ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (scratchedOf scBad 2) (MJ .two)
-        (LvJ .two) n unit RJ bufJ 1 (σJ .two) (mJ .two) ∧
-      ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ .two) 2 poolJ wpJ (hostWorkerCell tb0) scBad (mJ .two).dmem ∧
+/-- **`ScratchesOff` is needed**: the scratches `scBad` meet every other condition of `StaticsOk`'s ready case (the pool
+between two dispatches, the image safe from it, the statics' memory `MJ`, the other workers' cells off the dispatcher's
+thread-local cells), and `SharedApart` fails for them at every stack budget, whatever regions the call writes. -/
+theorem clause_needed (P : LabelPlan) :
+    ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ .two) 2 poolJ wpJ (hostWorkerCell tb0) scBad (mem .two) ∧
+      RodataSafe (σJ .two) poolJ wpJ 2 (mem .two) imageRegions ∧
+      (∀ p, PoolMem poolJ wpJ 2 (mem .two) p ∨
+        ProverAsm.Statement.Commit.X64.InRegions (scBad.regions 2) p → MJ .two p) ∧
+      WorkersOffTls tb0 (hostWorkerCell tb0) hostScratchOff (scratchedOf scBad 2) ∧
+      ¬ ScratchesOff hostScratchOff (scratchedOf scBad 2) (PoolMem poolJ wpJ 2 (mem .two)) ∧
       ∀ S rs, ¬ ProverAsm.Statement.Commit.X64.SharedApart (σJ .two) S poolJ wpJ 2 (hostWorkerCell tb0) scBad rs
         (mJ .two) := by
   have hpool : ∀ p, InRange poolJ scratchCellBytes p → PoolMem poolJ wpJ 2 (mem .two) p := fun p hp ↦
@@ -1152,16 +1203,28 @@ theorem sharedApart_not_of_entryImg (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2
           exact Or.inr (Or.inl (hpool p hp'))
         · obtain rfl := List.mem_singleton.1 ha
           exact absurd hp (Nat.not_lt_zero _)
-  refine ⟨entryImg_of P (staticsOk_of P (r := .two) (by decide) rfl rfl (tlsScratch_bad P) (fun _ h ↦ Or.inl h) hM) hn
-    hu, poolReadyCore_of P (r := .two) (by decide) rfl (tlsScratch_bad P), fun S rs h ↦ ?_⟩
   have hin : InRange poolJ scratchCellBytes poolJ := by
     unfold InRange
     decide
+  have hmem : ((scBad.tbs 1, scBad.lines 1) : BitVec 64 × BitVec 64 × Nat) ∈ scratchedOf scBad 2 :=
+    List.mem_map.2 ⟨1, List.mem_range.2 (by decide), rfl⟩
+  have hcell : InRange (scratchCell (scBad.tbs 1) hostScratchOff) scratchCellBytes poolJ := by
+    rw [scratchCell_bad]
+    exact hin
+  refine ⟨poolReadyCore_of P (r := .two) (by decide) rfl (tlsScratch_bad P), rodataSafe P (r := .two), hM,
+    fun s hs h0 p hp hT ↦ ?_, fun h ↦ h _ hmem poolJ (.inl hcell) (hpool _ hin), fun S rs h ↦ ?_⟩
+  · unfold scratchedOf at hs
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hs
+    have hi := List.mem_range.1 hi
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · exact h0 rfl
+    · have hp' : InRange (scratchCell (scBad.tbs 1) hostScratchOff) scratchCellBytes p := hp
+      rw [scratchCell_bad] at hp'
+      have h1 := live_win (poolMem_live (r := .two) (hpool p hp'))
+      have h2 := tlsCells_win P hT
+      omega
   refine (h.2.2.2 poolJ (.inl (hpool _ hin))).2.2.2 ⟨(scratchCell (scBad.tbs 1) hostScratchOff, scratchCellBytes),
-    List.mem_append_left _ (List.mem_flatMap.2 ⟨1, List.mem_range.2 (by decide), List.mem_cons_self⟩), ?_⟩
-  show InRange (scratchCell (scBad.tbs 1) hostScratchOff) scratchCellBytes poolJ
-  rw [scratchCell_bad]
-  exact hin
+    List.mem_append_left _ (List.mem_flatMap.2 ⟨1, List.mem_range.2 (by decide), List.mem_cons_self⟩), hcell⟩
 
 end
 
@@ -1170,7 +1233,7 @@ end
 #guard_axioms entryImg_two
 #guard_axioms staticsOk_needs
 #guard_axioms worker_stack
-#guard_axioms sharedApart_not_of_entryImg
+#guard_axioms clause_needed
 
 end ProverAsm.Witness.EntryImg
 

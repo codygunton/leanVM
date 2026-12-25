@@ -4,28 +4,22 @@ public import ProverAsm.EntryChain
 public import ProverAsm.Heavy
 
 /-!
-# The workers' scratches off what a dispatch reads: a clause for `StaticsOk`
+# The workers' scratches off what a dispatch reads
 
-HELD: the clause is not part of the trusted statement. This file shows what it gives and what proves it at a return.
+`StaticsOk` keeps the scratches of a pool's workers off the memory the statics hold (`ScratchesOff`, for the pool's
+memory, `TABLES`' buffers and `TABLE`'s blocks) and the other workers' `SCRATCH` cells off the dispatcher's thread-local
+cells (`WorkersOffTls`). Without the two, a state with two workers may have a scratch in the `Pool`
+(`ProverAsm.Witness.EntryImg.clause_needed`). This file shows what they give and what proves them at a return.
 
-`StaticsOk` does not say where the scratches of a pool's workers are. With two workers it admits scratches in the
-`Pool` (`ProverAsm.Witness.EntryImg.sharedApart_not_of_entryImg`), so it does not give `SharedApart`, which the calls
-that dispatch ask for. The clause, for the scratches `L`:
-
-- `ScratchesOff off L H`: no byte of a scratch, its cell or its line, is one of `H`; for `H` the pool's memory
-  (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks (`DlogHdr.blocks`);
-- `WorkersOffTls tb cell off L`: no byte of a worker's `SCRATCH` cell is one of the dispatcher's thread-local cells
-  (`TlsCells`). `StaticsOk` and `EntryImg` give it for the dispatcher's own cell and for every line.
-
-It says nothing of the other live blocks: the pool's setup does not say that a worker's cell is in none
-(`WorkersFresh`), and no user asks for it.
+They say nothing of the other live blocks: the pool's setup does not say that a worker's cell is in none
+(`WorkersFresh`).
 
 - **Users.** `scratch_off_of_entry`: at the entry no byte of a scratch is one of the pool's memory, the image's (every
   static and vtable), `WORKER_ID`'s or a GOT slot's. `sharedApart_of_entry`: hence `SharedApart`, for a call that writes
-  the call's objects.
-- **Producers.** `workersFresh_off` and `workersFresh_offPool`: the pool's setup gives it for the workers it starts.
+  the call's objects; `entry_sharedApart` takes only the entry's premise.
+- **Producers.** `workersFresh_off` and `workersFresh_offPool`: the pool's setup gives them for the workers it starts.
   `scratch_off_new`: memory that the runtime hands out is off the scratches in place (the pool's own blocks, a table
-  built during the call). `scratch_off_of_rtStep`, `scratch_off_of_dispatchRt`: a dispatch keeps it, since a new line
+  built during the call). `scratch_off_of_rtStep`, `scratch_off_of_dispatchRt`: a dispatch keeps them, since a new line
   comes from the runtime's memory, from unmapped memory, from an old line or from a block that the call freed.
 -/
 
@@ -36,15 +30,6 @@ open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Commit.X64 (Scratches SharedApart DispatchRt PoolReadyCore)
 
 public section
-
-/-- **The scratches `L` are off the bytes `H`**: no byte of a scratch's cell or line is one of them. -/
-@[expose] def ScratchesOff (off : Nat) (L : ScratchList) (H : BitVec 64 → Prop) : Prop :=
-  ∀ s ∈ L, ∀ p, InScratch (scratchCell s.1 off) s.2 p → ¬ H p
-
-/-- **The workers' `SCRATCH` cells are off the dispatcher's thread-local cells**, the dispatcher's block being at
-`tb`. -/
-@[expose] def WorkersOffTls [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (L : ScratchList) : Prop :=
-  ∀ s ∈ L, s.1 ≠ tb → ∀ p, InRange (scratchCell s.1 off) scratchCellBytes p → ¬ TlsCells tb cell off p
 
 /-- `ScratchesOff` of `T` workers' scratches, by worker. -/
 theorem scratchesOff_iff {off : Nat} {sc : Scratches} {T : Nat} {H : BitVec 64 → Prop} :
@@ -75,7 +60,7 @@ theorem regions_of_inScratch {sc : Scratches} {T i : Nat} {p : BitVec 64} (hi : 
   · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _
       (List.mem_singleton_self _)⟩, h⟩
 
-/-! ## What the clause gives at the entry -/
+/-! ## What they give at the entry -/
 
 section
 variable [Kraken.Labels]
@@ -113,9 +98,9 @@ variable {σ : RtState} {tb buf : BitVec 64} {stackSize unit cap : Nat} {L : Scr
   {M Lv R : BitVec 64 → Prop} {m : MachineData} {S T : Nat} {pool wp : BitVec 64} {sc : Scratches}
 
 /-- **At the entry no byte of a worker's scratch is one that a dispatch reads**: the pool's memory, the image
-(`TOPOLOGY`, `POOL`, the panic counter, the vtables), `WORKER_ID` and the GOT slots. The clause (`hP`, `hW`) is used
-for the pool's memory and for `WORKER_ID` against the other workers' cells; the rest is `StaticsOk`'s and
-`EntryImg`'s. -/
+(`TOPOLOGY`, `POOL`, the panic counter, the vtables), `WORKER_ID` and the GOT slots. `StaticsOk`'s `ScratchesOff`
+and `WorkersOffTls` (`hP`, `hW`) are used for the pool's memory and for `WORKER_ID` against the other workers'
+cells; the rest is `StaticsOk`'s and `EntryImg`'s. -/
 theorem scratch_off_of_entry
     (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize unit R buf cap σ m)
     (ho : sc.off = hostScratchOff) (hr : PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem)
@@ -139,8 +124,8 @@ theorem scratch_off_of_entry
     · exact hW _ hmem h q hq hT
   · exact hTL q hT (hLv _ ((hr.2.2.2.1 i hi).2.1 (line_pos hq)) q hq)
 
-/-- **`SharedApart` at the entry**, for a call that writes only the call's objects (`hrs`), with the clause (`hP`,
-`hW`). -/
+/-- **`SharedApart` at the entry**, for a call that writes only the call's objects (`hrs`), from `StaticsOk`'s
+`ScratchesOff` and `WorkersOffTls` (`hP`, `hW`). -/
 theorem sharedApart_of_entry
     (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize unit R buf cap σ m)
     (hst : StackOk m stackSize) (hS : S ≤ stackSize) (ho : sc.off = hostScratchOff)
@@ -194,9 +179,19 @@ theorem sharedApart_of_entry
     · exact .inr (.inr h)
     · exact .inr (.inl (himg h panic_mem (le_refl _)))
 
+/-- **At an entry whose pool is set up, `SharedApart` holds** for every call that writes only the call's objects. -/
+theorem entry_sharedApart (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize unit R buf cap σ m)
+    (hst : StackOk m stackSize) (hS : S ≤ stackSize) :
+    PoolUninit m.dmem ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = hostScratchOff ∧ L = scratchedOf sc T ∧
+      PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem ∧
+      ∀ rs, (∀ p, ProverAsm.Statement.Commit.X64.InRegions rs p → CallObjects m stackSize unit R buf cap p) →
+        SharedApart σ S pool wp T (hostWorkerCell tb) sc rs m :=
+  hE.2.1.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, hL, hP, hW⟩ ↦
+    ⟨T, pool, wp, sc, h0, ho, hL, hr, fun _ hrs ↦ sharedApart_of_entry hE hst hS ho hr hL hM hP hW hrs⟩
+
 end
 
-/-! ## What proves the clause at a return -/
+/-! ## What proves them at a return -/
 
 /-- **The workers the setup starts** have their scratches off every byte `H` that was mapped and none of the
 runtime's at the setup's call: the dispatcher's thread-local cells and the tables' blocks. -/
@@ -275,6 +270,7 @@ end
 
 #guard_axioms scratch_off_of_entry
 #guard_axioms sharedApart_of_entry
+#guard_axioms entry_sharedApart
 #guard_axioms workersFresh_off
 #guard_axioms workersFresh_offPool
 #guard_axioms scratch_off_new
