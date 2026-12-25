@@ -257,7 +257,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S cell
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb i hi ↦
         ⟨hfresh b (List.mem_append_left _ hb) i hi, hoff b (List.mem_append_left _ hb) i hi⟩⟩, ?_,
-      fun j hj ↦ ?_, ?_, ?_, ?_, hst s1.data rfl hrsp1, fun p hp ↦ ?_, fun p hp ↦ ?_⟩
+      fun j hj ↦ ?_, ?_, ?_, ?_, hst s1.data rfl, fun p hp ↦ ?_, fun p hp ↦ ?_⟩
     · rw [hrsi]
       refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2.1 i hi
       rw [addr_add, hkeep _ (by omega) (by rw [hr.pbytes] at hi; omega), ← addr_add]
