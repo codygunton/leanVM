@@ -55,7 +55,7 @@ theorem mul_lt_of_lt_div' {i rows k : Nat} (hi : i < rows / 2 ^ k) : i * 2 ^ k <
 the window's tasks) leaving `dd` up to `Same`: `dd` is the sink's calls on the window's blocks from the entry up
 to `Same`, but for bytes `G` where `m` and `e0` differ, off `J` and off `dd`'s heap; and the blocks are the
 window's. -/
-theorem Call.ho_model {x : HoLinW} (hx : c.HoLinOk x) {Out : BitVec 64 → Prop} (hs : SinkSeq c.j c.J c.H Out)
+theorem Call.ho_model {x : HoEffW} (hx : c.HoEffOk x) {Out : BitVec 64 → Prop} (hs : SinkSeq c.j c.J c.H Out)
     (hst : c.j.Steps) {e0 m dd : DataMem} (he0 : c.j.Same e0 c.m0.dmem)
     (hm : ∀ p, c.J p ∨ ProverAsm.Statement.Commit.X64.HeapAt c.H m p → m.get? p = e0.get? p) (hready : c.preS m)
     (hfit : ∀ i < c.a.windowRows / 2 ^ c.kL, c.j.Fits c.kL (c.blkF i) (2 ^ c.kL * c.a.numNtts) m)
@@ -127,7 +127,7 @@ neither the publication nor the join touches it. On `drain`'s path the claims wr
 `J`) and their blocks (in `Fresh`), and `Same` renames only bytes of `J`, `Fresh` and the cells, none of them in
 the window. On the inline path the sink's calls keep the window (`SinkSeq.keep`) while it is off the heap, which
 it is at the call (`hpub`, the publication keeping `HeapOff`). -/
-theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.HoLinOk x)
+theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.HoEffOk x)
     (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     {w0 k : Nat} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData}
@@ -149,10 +149,10 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.
   have hB : ∀ d, ¬ x.B d q := fun d hb ↦ hFrs q hrs (hx.hB d q hb)
   have hPq : ¬ x.P q := fun hp ↦ (hx.hP q hp).elim (hJrs q hrs) fun h' ↦ h'.elim (hFrs q hrs) hcell
   rw [hE.s3 q hP, ← hE.s1 q hP]
-  rcases hv with ⟨⟨cs, π, dd, -, -, hsame, hso⟩, -, -⟩ | ⟨⟨dd, hsame, hso⟩, -, -, -⟩
+  rcases hv with ⟨⟨⟨cs, π, dd, -, -, hsame, hso⟩, -, -⟩, -⟩ | ⟨⟨dd, hsame, hso⟩, -, -, -⟩
   · -- `drain`'s path: the claims write their footprints and blocks
     rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
-    · exact runClaims_get_off hx.hcf.1 (fun cl hw ↦ hJrs q hrs (hx.hWJ cl q hw)) hB π m.dmem
+    · exact runClaims_get_off hx.hw (fun cl hw ↦ hJrs q hrs (hx.hWJ cl q hw)) hB π m.dmem
     · rintro (h1 | h1 | ⟨h1, -⟩)
       · rcases h1 with h1 | h1
         · exact hs.notStk hS rfl 0 h1
@@ -169,7 +169,7 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.
       · exact hK (.inr (.inr (.inr h1)))
 
 /-- **The window holds the same rows after the hand-over** (`Call.ho_winKept`). -/
-theorem Call.ho_winAt (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.HoLinOk x)
+theorem Call.ho_winAt (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.HoEffOk x)
     (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     {w0 k : Nat} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData}
@@ -308,7 +308,8 @@ holds the model's buffer after `transform` (`Call.Mid` at `c1231`), so `Call.fin
 join's); the dispatches' facts with the window's blocks handed to the sink (`hDone`, the sink's part: named here,
 its model part is `Call.ho_model`). Named: `hDone`, `Call.HoHead` at the head (as `Call.seg_hoK`'s), `hfin`'s side
 conditions (`Call.winAt_final_s4`). -/
-theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c.HoLinOk x)
+theorem Call.ho_hout_of {k Sd : Nat} {x : HoEffW} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    (hS : fsz + 8 ≤ c.S) (hx : c.HoEffOk x)
     (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     (hfin : c.plan.fusesRows = false → ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d →
@@ -320,7 +321,7 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
         Blocks c.a.firstRow c.a.windowRows c.kL bs) :
     ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
-      KitDone hoK k c.Out (c.hoBfD st.data) c.hoValK (c.hoPreD Sd x) g (g 8) c.rt c.tpX
+      KitDone hoK k c.Out (c.hoBfD st.data) c.hoValK PreD g (g 8) c.rt c.tpX
         (fun kc σ l d1 ↦ c.HoHd kc σ l d1 ∧ d1 = st.data) d → fact c c.pm 1417 g d := by
   intro g st d hA hKD
   obtain ⟨kc, σc, lines, n, Sd', Sw, d0, σ', lines', hK, ⟨hHd, rfl⟩, hD⟩ := hKD
@@ -344,7 +345,7 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
 `Call.seg_hoK`'s named hypotheses, the sink's calls composing (`hcomp`), and the end's `hDone` and `hfin`. -/
 theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -369,8 +370,8 @@ theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   exact c.seg_hoK hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA hHead hSR
-    (c.ho_hout_of hS hx (c.ho_rsJ h hslot) hFrs (c.ho_seq h hcomp fun p hp ↦ hFrs p ⟨_, Call.win_rs, hp⟩) hfin
-      hHead hDone)
+    (c.ho_hout_of hS hx.eff (c.ho_rsJ h hslot) hFrs (c.ho_seq h hcomp fun p hp ↦ hFrs p ⟨_, Call.win_rs, hp⟩)
+      hfin hHead hDone)
 
 end
 

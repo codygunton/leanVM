@@ -1086,26 +1086,27 @@ theorem claimEff_wr_get (c : Claim) (d : DataMem) (q : BitVec 64) :
   rw [claimEff_wr]
   by_cases hc : c.start < c.stop <;> simp only [hc, true_and, false_and, ↓reduceIte, get?_wr]
 
-/-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
-there; concurrent claims race on it only as an aligned word written with the same byte, so they commute. -/
-theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
-    {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+/-- **The writing sink's calls on `SinkAdmissible`'s race-free branch, with the witnesses explicit**: no block
+allocated (`B`, `P` empty), the footprint `W` the byte `0x61000`, no read `R`, the atomic words `A` the word at
+`0x61000`: `UpToBlocks`, `ConfinedB`, `InvFrame`, `InvSame`, `ReadySame`, `FreeFrame`, `RaceFree`, `AtomicWords`,
+`CommuteUpTo` and `ReadyFrame`, for an invariant and a readiness that a change keeping mapped memory mapped keeps.
+`sinkAdmissible` is its `∃` form; the hand-over's race-free route (`Call.witness_hoRFOk`) applies it directly. -/
+theorem sinkAdmissible_w (cell : BitVec 64) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop)
     (hR : ∀ c d d', Ready c d → Kept d d' → Ready c d') (hI : ∀ d d', Inv d → Kept d d' → Inv d')
-    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
-    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat)
-    (hW : J 0x61000 ∧ ¬ InRegions rs 0x61000 ∧ ¬ Free 0x61000)
-    (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
-    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n := by
-  refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ p ↦ p = 0x61000, fun _ _ ↦ False,
-    ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
+    (Free : BitVec 64 → Prop) (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
+    UpToBlocks (claimEff (fun _ ↦ wr)) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+    ConfinedB (claimEff (fun _ ↦ wr)) (fun _ p ↦ p = 0x61000) (fun _ _ ↦ False) (fun _ _ ↦ False) cell ∧
+    InvFrame Inv (fun _ p ↦ p = 0x61000) ∧ InvSame Eq Inv ∧ ReadySame Eq Ready ∧
+    FreeFrame (claimEff (fun _ ↦ wr)) Inv Ready Free ∧
+    RaceFree (fun _ p ↦ p = 0x61000) (fun _ _ ↦ False) (fun p ↦ InRange 0x61000 8 p) ∧
+    AtomicWords (fun p ↦ InRange 0x61000 8 p) ∧ CommuteUpTo Eq (claimEff (fun _ ↦ wr)) ∧
+    ReadyFrame Ready (fun _ p ↦ p = 0x61000) := by
+  refine ⟨⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p hp ↦ ?_, fun c d d' h p hp ↦ ?_, fun _ i hi ↦ ⟨hcell i hi, id⟩⟩,
-    fun _ _ h ↦ h.elim, fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
+    fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun d d' h hk _ ↦ hI d d' h hk, fun c d d' h hk _ ↦ hR c d d' h hk, fun c d d' hs p hp ↦ ?_⟩,
-    hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
-    Or.inl ⟨fun p ↦ InRange 0x61000 8 p, fun _ _ h ↦ h, fun _ _ _ p hp _ ↦ ?_, fun p hp ↦ ?_, fun c c' _ d ↦ ?_,
-      fun c d d' h hk _ ↦ hR c d d' h hk⟩⟩
+    fun _ _ _ p hp _ ↦ ?_, fun p hp ↦ ?_, fun c c' _ d ↦ ?_, fun c d d' h hk _ ↦ hR c d d' h hk⟩
   · rw [claimEff_wr_get]
     split
     · next h => exact absurd (Or.inl h.2) hp
@@ -1128,6 +1129,22 @@ theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink
       simp only [← Std.ExtHashMap.get?_eq_getElem?, claimEff_wr_get]
       by_cases h1 : c.start < c.stop <;> by_cases h2 : c'.start < c'.stop <;> by_cases h3 : q = 0x61000 <;>
         simp [h1, h2, h3]
+
+/-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
+there; concurrent claims race on it only as an aligned word written with the same byte, so they commute
+(`sinkAdmissible_w`). -/
+theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
+    {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+    (hR : ∀ c d d', Ready c d → Kept d d' → Ready c d') (hI : ∀ d d', Inv d → Kept d d' → Inv d')
+    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
+    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat)
+    (hW : J 0x61000 ∧ ¬ InRegions rs 0x61000 ∧ ¬ Free 0x61000)
+    (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
+    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n :=
+  let ⟨hu, hcf, hif, his, hrs, hff, hrace, hat, hcom, hrf⟩ := sinkAdmissible_w cell Inv Ready hR hI Free hcell
+  ⟨_, _, _, _, hu, hcf, fun _ _ h ↦ h.elim, hif, his, hrs, hff, hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
+    Or.inl ⟨_, fun _ _ h ↦ h, hrace, hat, hcom, hrf⟩⟩
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0x6008`, is zero. -/
 theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hoff : OffStack m S 0x6008 8)

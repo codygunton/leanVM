@@ -72,10 +72,12 @@ abbrev kL : Nat := c.a.blockLog c.T
 /-- **What the dispatches so far did**, at `d`: the runtime at `σ'` with the scratches at `lines'` after code that
 dispatches from the entry (no block freed), memory the sink's calls on the blocks `bs` up to its `Same`, but for
 what code that dispatches may write (outside the blocks handed out and kept) and `transform`'s writes `Wr`; the
-entry's mapped memory kept. -/
+entry's mapped memory kept. With no block handed out, `e` is the entry's memory itself: before the sink's first
+call no `Same` renames it. -/
 def DoneAt (bs : List Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
   ∃ e, DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc [] lines' c.m0 d ∧
-    c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs c.m0.dmem) ∧
+    (c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs c.m0.dmem) ∧
+      (bs = [] → e = c.m0.dmem)) ∧
     SameOutside e d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
       ¬ NewLive c.σ σ' c.T c.sc.lines lines' p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
     Kept c.m0.dmem d.dmem
@@ -200,7 +202,7 @@ theorem Pre.doneAt_start (h : Pre c) : c.DoneAt [] c.σ c.sc.lines c.m0 := by
   exact ⟨c.m0.dmem,
     DispatchRt.of_agree ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ h) (fun _ _ _ ↦ rfl) rfl
       (fun _ h ↦ .inl h),
-    hU.refl _, fun _ _ ↦ rfl, fun _ h ↦ h⟩
+    ⟨hU.refl _, fun _ ↦ rfl⟩, fun _ _ ↦ rfl, fun _ h ↦ h⟩
 
 /-- **At the entry** nothing is done: no dispatch, no sink call. -/
 theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.doneAt_start⟩
@@ -392,7 +394,7 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   obtain ⟨e, hD, hSame, hSO, -⟩ := hd.keep h hk hs hX
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
-  refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame,
+  refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame.1,
     ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
       by rw [he]; unfold InRange; simp⟩⟩, hit, hJH'.1,
