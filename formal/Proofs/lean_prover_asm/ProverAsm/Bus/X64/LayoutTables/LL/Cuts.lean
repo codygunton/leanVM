@@ -186,6 +186,11 @@ def sumW : List Write := [⟨0, 216, 8, .var 71⟩, ⟨0, 224, 8, .var 72⟩, �
 /-- An `add`'s result words, ghosts 71 to 73. -/
 def sumRes : List (Nat × Nat × Nat) := [(0, 216, 71), (0, 224, 72), (0, 232, 73)]
 
+/-- A leaf keeps the frame's 24 bytes at `o`: each word left alone or written with the word the cut knows there. -/
+def keptK (c : Cut2) (S : SState) (o : Nat) : Bool :=
+  (List.range 3).all fun j => untouched S 0 (o + 8 * j) 8 || c.words.any fun w =>
+    w.r == 0 && w.off == o + 8 * j && w.n == 8 && wrote S 0 (o + 8 * j) w.v
+
 /-- After the `add` of element `j - 1`: the sum at the frame's 216. -/
 def cS (j : Nat) (ts : List Bool) (ret : Nat) : Cut2 :=
   mk 255 ret [(.r13, .lit j), (.rbp, .lit 3), (.r15, .ptr 0 (64 + 32 * (j - 1))), (.r14, .ptr 0 184),
