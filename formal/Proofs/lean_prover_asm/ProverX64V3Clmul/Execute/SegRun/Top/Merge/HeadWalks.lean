@@ -30,6 +30,7 @@ sym_walk wOneB := run code jumpTargets headCuts cOneB.i cOneB.S
 sym_walk wCmp := run code jumpTargets headCuts cCmp.i cCmp.S
 sym_walk wBcmp := run code jumpTargets headCuts cBcmp.i cBcmp.S
 sym_walk wStop4967 := run code jumpTargets [] 4967 stopFr
+sym_walk wStop5086 := run code jumpTargets [] 5086 stopFr
 
 /-! ## The edges
 
@@ -198,6 +199,42 @@ theorem wSteps_edges :
 theorem wSteps_cov :
     (cSteps.dirty ++ Serial.writable).all (covered [] [] cSteps cFailA) = true ∧
     (cSteps.dirty ++ Serial.writable).all (covered [(73, .lit 8)] [] cSteps cCmp) = true := by
+  decide +kernel
+
+/-- `wSteps`'s dirty ranges lie in `cAllocB`'s, past the call (its result `73`). -/
+theorem wSteps_covB :
+    (cSteps.dirty ++ Serial.writable).all (covered [] [73] cSteps cAllocB) = true := by
+  decide +kernel
+
+/-- What `wSteps`'s leaves write: the return address's slot (`0`), the run's `fp` (`96`, the
+frame's `88`, four bytes) and `run.steps` (the `Run`, region `4`, at `264`). -/
+def limS : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 96, 100), (4, 264, 272)]
+
+/-- **`wSteps`'s leaves write only `limS`.** -/
+theorem wSteps_within : writesWithin wSteps.S0 limS = true ∧ writesWithin wSteps.S1 limS = true ∧
+    writesWithin wSteps.S2 limS = true := by
+  decide +kernel
+
+/-- **`wSteps`'s call of `__rust_alloc`**: RSP `R - 8`, RDI `8 len` (`len` ghost `52`), RSI `8`. -/
+theorem wSteps_callRegs :
+    wSteps.S2.reg .rsp = some (.ptr 0 0) ∧
+      wSteps.S2.reg .rdi = some (.bin .mul .W64 (.var 52) (.lit 8)) ∧
+      wSteps.S2.reg .rsi = some (.lit 8) := by
+  decide +kernel
+
+/-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, of a stop
+entry. -/
+theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [lf] ∧
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
+  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+
+/-- `wAllocB`'s leaf at `5086`: RSP `R`. -/
+theorem wAllocB_rsp0 : wAllocB.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- **`wAllocB`'s leaves into the loops write nothing.** -/
+theorem wAllocB_within : writesWithin wAllocB.S1 [] = true ∧ writesWithin wAllocB.S2 [] = true ∧
+    writesWithin wAllocB.S3 [] = true := by
   decide +kernel
 
 /-- The ghosts of `wAllocB`'s leaf at `2363` (`cVecB16`). -/
