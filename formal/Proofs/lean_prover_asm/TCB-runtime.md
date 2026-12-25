@@ -104,6 +104,19 @@ What is proved from it (`ProverAsm/Runtime/`):
 - **`tracing`.** The pinned assembly holds no dispatcher code: every span it creates is `Span::none()`, and the drop of such a span calls nothing. A pin built with a subscriber would need a contract on the subscriber's methods: no effect on the prover's memory.
 - **Rust's allocation entries.** `__rust_alloc`, `__rust_alloc_zeroed` and `__rust_realloc` are code in the pinned assembly. Their contracts in the shape of `GlobalAlloc` (`RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`) are not assumed. Two are proved from the C library's contracts: `RustAllocSpec` from `MallocSpec` and `PosixMemalignSpec` (`ProverAsm/Runtime/X64/RustAlloc.lean`, `rust_alloc_spec`); `RustReallocSpec` from `ReallocSpec` with the same stack and `PosixMemalignSpec`, `MemcpySpec` and `FreeSpec` with 48 fewer bytes (`ProverAsm/Runtime/X64/RustRealloc.lean`, `rust_realloc_spec`). `__rust_alloc_zeroed` is ingested; its corrected contract and its proof are pending (held `0469b9a6d2`). `__rust_dealloc` is inlined as a call of `free`, and most calls of `__rust_alloc` as a call of `malloc`.
 
+## Open checks on the linked file
+
+The end statements use the labels' values. On a real program each fact below comes from the linked file, not from a premise about the C library. None is a checked fact yet; each keeps its tag until a check or a proof replaces it. "Kept" and "relaxed" are the two ways a linker leaves an access to a thread-local: the call of `__tls_get_addr` stays, or it becomes a read of the thread pointer and the offsets become negative.
+
+| Tag | What must be shown | Modes | State |
+|---|---|---|---|
+| `ELF-TLS-VALUE` | Each `…@DTPOFF` label has the linker's value: the offset in the program's block (kept), or the offset from the thread pointer, modulo `2^64` (relaxed), from the file's TLS segment and symbols | both | Relaxed: check written (`verifyX64Elf_tls`), held, not run. Kept: no check |
+| `ELF-TLS-USES` | Each instruction that uses such an offset holds that value plus the constant the code adds | both | Relaxed: written for the ingested code, held, not run; 15 uses in std's own code are not covered. Kept: no check |
+| `ELF-TLS-APART` | The thread-locals do not overlap in their block (`tlsCellOffs` in `ImageSectionsApart`). A STRUCTURAL PREMISE until the checker derives it from the segment, the symbols and the uses; then a checked fact | both | Premise |
+| `ELF-TLS-CALL` | At each access the code reaches the block that the proofs use. Kept: the slot and the `tls_index` words are the loader's. Relaxed: the read of the thread pointer gives the same address, and the code uses nothing else that the call changes | both | Kept: contracts (`TlsGetAddrSpec`, `PltJmp`). Relaxed: open, no proof |
+| `ELF-TLS-TP` | The thread pointer is the end of the thread's block | relaxed | Trust in the loader |
+| `ELF-SYMTAB` | The address of a static that no checked instruction names (`ENV_LOCK`, `STATX_SAVED_STATE`) is its symbol's. The check trusts the file's symbol table for it | both | Check written, held, not run |
+
 ## Not yet stated
 
 - **Claims that free or grow a block live before the dispatch.** A claim that frees or reallocates a block of the job's heap `H` (or any block live when it starts) leaves its old bytes to the allocator, which the claim's effect cannot state, yet `RtFrame` states every byte of a block live and off the runtime's state at the claim's entry. Such a claim cannot meet `JobSpec`, so its contract fails closed. A job that needs it would have `RtFrame` and the drain posts also leave unstated the bytes of blocks live in `σ` and not in `σ'`.

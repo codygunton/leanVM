@@ -15,7 +15,8 @@ Where the witness's memory puts each region, as numbers, so that nothing here de
   `0x2000000`, `0x800` bytes apart, the `tls_index`es from `0x2200000`;
 - the output's struct, the input's struct, its one instruction record and the output's buffer from `0x5000000`;
 - the heap `[0x10000000, 0x20000000)` (`LibcWitness.bumpAddr`), the pool's two blocks in it;
-- the dispatcher's block of thread-local storage at `0x30000000` (`LibcWitness.tlsBase`);
+- the thread-locals as an executable's `.tdata` and `.tbss` start them (160 bytes, the pinned prover's), twice: from
+  `0x30000000` (`LibcWitness.tlsBase`, the address `__tls_get_addr` returns) and in the 160 bytes below it;
 - the stack `[0x40000000, 0x80000010)`, RSP at `0x80000008`.
 
 `lays_chain`: these regions are in order and apart. `LabelPlan`: what the proofs ask of the labels, met by the
@@ -158,11 +159,12 @@ def roLay : List (Nat × Nat) := roSecs.zipIdx.map fun x ↦ (roAddr x.2, x.1.2.
 def relLay : List (Nat × Nat) := proverRelro.zipIdx.map fun x ↦ (relAddr x.2, (x.1.2.map RelroItem.size).sum)
 
 /-- The `tls_index`es, the output's struct, the input's struct, its instruction record, the output's buffer, the heap's
-bump word, the `Pool`'s header and block, the workers' array's header and block, the thread-local block, the stack. -/
+bump word, the `Pool`'s header and block, the workers' array's header and block, the two thread-local blocks, the
+stack. -/
 def hiLay : List (Nat × Nat) :=
   [(0x2200000, 144), (0x5000000, 32), (0x5100000, 192), (0x5100100, 96), (0x5200000, 8), (0x10000000, 8),
-    (0x10000078, 8), (0x10000080, 640), (0x10000318, 8), (0x10000320, 24), (0x30000000, 256),
-    (0x40000000, 0x40000010)]
+    (0x10000078, 8), (0x10000080, 640), (0x10000318, 8), (0x10000320, 24), (0x2FFFFF60, 160),
+    (0x30000000, 160), (0x40000000, 0x40000010)]
 
 /-- The memory's regions. -/
 def lays : List (Nat × Nat) := lowLay ++ (roLay ++ (relLay ++ hiLay))
@@ -172,9 +174,17 @@ theorem lays_chain : chain 0 lays = true := by decide +kernel
 
 /-! ## The call's and the pool's addresses -/
 
-/-- The dispatcher's block of thread-local storage and its `WORKER_ID` (`SCRATCH` is at the block's start). -/
+/-- The dispatcher's block of thread-local storage, as `__tls_get_addr` returns it. -/
 abbrev tb0 : BitVec 64 := BitVec.ofNat 64 0x30000000
-abbrev cell0 : BitVec 64 := tb0 + BitVec.ofNat 64 0x40
+
+/-- Where the program's thread-locals start against `tb0`, in the two modes of a link:
+- `false`, the call of `__tls_get_addr` kept: at `tb0`, each `@DTPOFF` its place in the program's block;
+- `true`, the call relaxed to a read of the thread pointer, as a linker does for an executable: `tb0` is the thread
+  pointer, the block of 160 bytes ends there, and each `@DTPOFF` is negative, here modulo `2 ^ 64`. -/
+def modOff (neg : Bool) : Nat := if neg then 2 ^ 64 - 0xA0 else 0
+
+/-- Where the program's thread-locals start: `SCRATCH` is the first. -/
+def hostTls [Kraken.Labels] : BitVec 64 := tb0 + addrOf scratchDtpoffLabel
 
 /-- The output's struct (RSI), the input's struct (RDI), its instruction record, the output's buffer, RSP. -/
 abbrev outJ : BitVec 64 := BitVec.ofNat 64 0x5000000
@@ -189,19 +199,19 @@ abbrev wpJ : BitVec 64 := BitVec.ofNat 64 0x10000320
 
 /-! ## The labels -/
 
-/-- **What the proofs ask of the labels**: each table, static and `tls_index` at its address above, the five
-`@DTPOFF`s of the dispatcher's thread-locals at their places in the block `tb0` (`SCRATCH` at its start), and the
+/-- **What the proofs ask of the labels**: each table, static and `tls_index` at its address above, `SCRATCH`'s
+`@DTPOFF` that of one of the two modes (`modOff`), the four others at the thread-locals' places after `SCRATCH`, and the
 runtime's GOT slots at `0xA000`. -/
 structure LabelPlan [Kraken.Labels] : Prop where
   ro : ∀ j (hj : j < roSecs.length), addrOf roSecs[j].1 = BitVec.ofNat 64 (roAddr j)
   rel : ∀ j (hj : j < proverRelro.length), addrOf proverRelro[j].1 = BitVec.ofNat 64 (relAddr j)
   tls : ∀ j (hj : j < tlsIndexSyms.length), addrOf tlsIndexSyms[j] = BitVec.ofNat 64 (tlsAddr j)
   dat : ∀ i < 15, addrOf (dat i).1 = BitVec.ofNat 64 (datAddr i)
-  scratch : addrOf scratchDtpoffLabel = BitVec.ofNat 64 0
-  workerId : addrOf workerIdDtpoffLabel = BitVec.ofNat 64 0x40
-  inTask : addrOf inTaskDtpoffLabel = BitVec.ofNat 64 0x60
-  keys : (Kraken.label! keysDtpoffLabel).toBitVec = BitVec.ofNat 64 0x80
-  spawnHooks : (Kraken.label! spawnHooksDtpoffLabel).toBitVec = BitVec.ofNat 64 0xA0
+  scratch : ∃ neg, addrOf scratchDtpoffLabel = BitVec.ofNat 64 (modOff neg)
+  spawnHooks : (Kraken.label! spawnHooksDtpoffLabel).toBitVec = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x28
+  inTask : addrOf inTaskDtpoffLabel = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x58
+  workerId : addrOf workerIdDtpoffLabel = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x60
+  keys : (Kraken.label! keysDtpoffLabel).toBitVec = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x78
   got : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0xA000 + 8 * runtimeSyms.idxOf l)
 
 end ProverAsm.Witness.EntryImg

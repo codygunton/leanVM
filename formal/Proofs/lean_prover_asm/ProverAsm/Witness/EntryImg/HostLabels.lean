@@ -37,8 +37,8 @@ private theorem allDistinct_of_buckets {k : Nat} (hk : 0 < k) {l : List Nat}
   simp only [List.filter_cons, beq_self_eq_true, ite_true, List.filter_nil] at hs
   exact List.pairwise_iff_forall_sublist.mp (allDistinct_sound hb) hs rfl
 
-theorem jlay_labels : allDistinct ((progLabels (jlay.flatProg jspec)).map labelKey) = true :=
-  allDistinct_of_buckets (k := 23) (by decide) (by decide +kernel)
+theorem jlay_labels (neg : Bool) : allDistinct ((progLabels ((jlay neg).flatProg jspec)).map labelKey) = true :=
+  allDistinct_of_buckets (k := 23) (by decide) (by cases neg <;> decide +kernel)
 
 end ProverAsm.Witness.EntryImg
 

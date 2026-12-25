@@ -52,11 +52,11 @@ def LvJ (r : Bool) (p : BitVec 64) : Prop := ∃ b ∈ (σJ r).live, InRange b.1
 abbrev lineJ : BitVec 64 × Nat := (BitVec.ofNat 64 0x40, 0)
 
 /-- The one worker's scratch, the dispatcher's. -/
-def scJ : ProverAsm.Statement.Commit.X64.Scratches := ⟨fun _ ↦ tb0, 0, fun _ ↦ lineJ⟩
+def scJ [Kraken.Labels] : ProverAsm.Statement.Commit.X64.Scratches := ⟨fun _ ↦ tb0, hostScratchOff, fun _ ↦ lineJ⟩
 
 /-- **The statics' memory**: the dispatcher's thread-local cells, and on the ready path the pool's memory. -/
 def MJ [Kraken.Labels] (r : Bool) (p : BitVec 64) : Prop :=
-  TlsCells tb0 cell0 0 p ∨ (r = true ∧ PoolMem poolJ wpJ 1 (mem r) p)
+  TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p ∨ (r = true ∧ PoolMem poolJ wpJ 1 (mem r) p)
 
 /-! ## Windows -/
 
@@ -142,10 +142,6 @@ theorem panic_ne : globalPanicCountLabel ≠ topologyLabel ∧ globalPanicCountL
 theorem dlog_ne : Build.X64.dlogTableLabel ≠ topologyLabel ∧ Build.X64.dlogTableLabel ≠ poolLabel := by
   decide +kernel
 
-/-- `SCRATCH`'s cell is the thread-local block's start. -/
-theorem scratch_at (j : Nat) : scratchCell tb0 0 + BitVec.ofNat 64 j = tb0 + BitVec.ofNat 64 j :=
-  congrArg (· + BitVec.ofNat 64 j) (show scratchCell tb0 0 = tb0 by decide)
-
 section
 variable [Kraken.Labels]
 
@@ -153,24 +149,99 @@ theorem gotApart_win (P : LabelPlan) {a : BitVec 64} {n : Nat} (hn : a.toNat + n
     (h : a.toNat + n ≤ 0xA000 ∨ 0xA068 ≤ a.toNat) : GotApart a n :=
   gotApart_at P.got (le_trans hn (by decide)) (by decide) (by omega)
 
-/-- The dispatcher's thread-local cells are in its block. -/
-theorem tlsCells_win (P : LabelPlan) {p : BitVec 64} (h : TlsCells tb0 cell0 0 p) :
-    0x30000000 ≤ p.toNat ∧ p.toNat < 0x30000100 := by
-  unfold TlsCells keysCell spawnHooksCell scratchCell at h
-  rw [P.inTask, P.keys, P.spawnHooks] at h
-  rcases h with h | h | h | h | h
-  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
-  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
-  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
-  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
-  · exact inRange_win (hi := 0x30000100) (by decide) (by decide) h
+/-! ### The thread-locals, in both modes of the link -/
 
-/-- A word of the thread-local block. -/
-theorem tlsWord {r : Bool} (j n v : Nat) (hj : j + n ≤ 256)
+/-- The program's thread-locals start at `tb0`, or 160 bytes below it. -/
+theorem hostTls_cases (P : LabelPlan) : hostTls = tb0 ∨ hostTls = BitVec.ofNat 64 0x2FFFFF60 := by
+  obtain ⟨neg, h⟩ := P.scratch
+  have e : hostTls = BitVec.ofNat 64 (0x30000000 + modOff neg) := by
+    unfold hostTls
+    rw [h, BitVec.ofNat_add]
+  cases neg with
+  | false => exact .inl (e.trans (by decide +kernel))
+  | true =>
+    refine .inr (e.trans (BitVec.eq_of_toNat_eq ?_))
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    decide +kernel
+
+theorem scratchCell_eq : scratchCell tb0 hostScratchOff = hostTls := by
+  unfold scratchCell hostScratchOff hostTls
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+theorem spawnHooks_eq (P : LabelPlan) : spawnHooksCell tb0 = hostTls + BitVec.ofNat 64 0x28 := by
+  unfold spawnHooksCell hostTls
+  rw [P.spawnHooks, BitVec.add_assoc]
+
+theorem inTask_eq (P : LabelPlan) : tb0 + addrOf inTaskDtpoffLabel = hostTls + BitVec.ofNat 64 0x58 := by
+  unfold hostTls
+  rw [P.inTask, BitVec.add_assoc]
+
+theorem workerCell_eq (P : LabelPlan) : hostWorkerCell tb0 = hostTls + BitVec.ofNat 64 0x60 := by
+  unfold hostWorkerCell hostTls
+  rw [P.workerId, BitVec.add_assoc]
+
+theorem keys_eq (P : LabelPlan) : keysCell tb0 = hostTls + BitVec.ofNat 64 0x78 := by
+  unfold keysCell hostTls
+  rw [P.keys, BitVec.add_assoc]
+
+/-- `n` bytes at the place `j` of the thread-locals. -/
+theorem tls_bounds (P : LabelPlan) {j n : Nat} (h : j + n ≤ 160) :
+    0x2FFFFF60 ≤ (hostTls + BitVec.ofNat 64 j).toNat ∧ (hostTls + BitVec.ofNat 64 j).toNat + n ≤ 0x300000A0 := by
+  rcases hostTls_cases P with e | e
+  · have e0 : hostTls.toNat = 0x30000000 := (congrArg BitVec.toNat e).trans (by decide)
+    have e1 := toNat_byte (a := hostTls) (i := j) (hi := 0x300000A0) (by omega) (by decide)
+    omega
+  · have e0 : hostTls.toNat = 0x2FFFFF60 := (congrArg BitVec.toNat e).trans (by decide)
+    have e1 := toNat_byte (a := hostTls) (i := j) (hi := 0x300000A0) (by omega) (by decide)
+    omega
+
+theorem tls_noWrap (P : LabelPlan) {j n : Nat} (h : j + n ≤ 160) : NoWrap (hostTls + BitVec.ofNat 64 j) n := by
+  unfold NoWrap
+  exact le_trans (tls_bounds P h).2 (by decide)
+
+theorem scratch_bounds (P : LabelPlan) : 0x2FFFFF60 ≤ (scratchCell tb0 hostScratchOff).toNat ∧
+    (scratchCell tb0 hostScratchOff).toNat + scratchCellBytes ≤ 0x300000A0 := by
+  have h := tls_bounds P (j := 0) (n := scratchCellBytes) (by decide)
+  rwa [BitVec.add_zero, ← scratchCell_eq] at h
+
+/-- The dispatcher's thread-local cells are in one of the two blocks. -/
+theorem tlsCells_win (P : LabelPlan) {p : BitVec 64} (h : TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p) :
+    0x2FFFFF60 ≤ p.toNat ∧ p.toNat < 0x300000A0 := by
+  have key : ∀ {j n : Nat}, j + n ≤ 160 → InRange (hostTls + BitVec.ofNat 64 j) n p →
+      0x2FFFFF60 ≤ p.toNat ∧ p.toNat < 0x300000A0 := fun hj h ↦ inRange_win (tls_bounds P hj) (by decide) h
+  rcases h with h | h | h | h | h
+  · exact inRange_win (scratch_bounds P) (by decide) h
+  · rw [workerCell_eq P] at h
+    exact key (by decide) h
+  · rw [inTask_eq P] at h
+    exact key (by decide) h
+  · rw [keys_eq P] at h
+    exact key (n := 24) (by decide) h
+  · rw [spawnHooks_eq P] at h
+    exact key (by decide) h
+
+theorem hold_tlsJ (P : LabelPlan) {r : Bool} : HoldsAt (mem r) hostTls tlsBlock := by
+  rcases hostTls_cases P with e | e
+  · rw [e]
+    exact hold_tb
+  · rw [e]
+    exact hold_tbNeg
+
+/-- A word of the thread-locals. -/
+theorem tlsWord (P : LabelPlan) {r : Bool} (j n v : Nat) (hj : j + n ≤ 160)
     (hv : ((List.range n).map fun i ↦ (tlsBlock.getD (j + i) 0).toNat * 256 ^ i).sum = v) :
-    ProverAsm.Runtime.WordAt (mem r) (tb0 + BitVec.ofNat 64 j) n v := by
+    ProverAsm.Runtime.WordAt (mem r) (hostTls + BitVec.ofNat 64 j) n v := by
   have hl : j + n ≤ tlsBlock.length := le_trans hj (by decide +kernel)
-  exact ⟨mapped_at hold_tb j n hl, (wordOf_at hold_tb j n hl).trans hv⟩
+  exact ⟨mapped_at (hold_tlsJ P) j n hl, (wordOf_at (hold_tlsJ P) j n hl).trans hv⟩
+
+/-- `WORKER_ID` holds `0`. -/
+theorem workerWord (P : LabelPlan) {r : Bool} : ProverAsm.Runtime.WordAt (mem r) (hostWorkerCell tb0) 8 0 := by
+  rw [workerCell_eq P]
+  exact tlsWord P 0x60 8 0 (by decide) (by decide +kernel)
+
+theorem workerNoWrap (P : LabelPlan) : NoWrap (hostWorkerCell tb0) 8 := by
+  rw [workerCell_eq P]
+  exact tls_noWrap P (by decide)
 
 /-- The one worker's `Once` word is not `0`: the dispatcher runs its claims itself. -/
 theorem once_ne {r : Bool} : ¬ ProverAsm.Runtime.WordAt (mem r) (onceAddr wpJ 0) 4 0 := by
@@ -195,7 +266,7 @@ theorem poolMem_live {r : Bool} {q : BitVec 64} (h : PoolMem poolJ wpJ 1 (mem r)
 
 /-- The statics' memory is in the thread-local block or, on the ready path, in the pool's blocks. -/
 theorem mj_win (P : LabelPlan) {r : Bool} {p : BitVec 64} (h : MJ r p) :
-    (0x30000000 ≤ p.toNat ∧ p.toNat < 0x30000100) ∨ (0x10000080 ≤ p.toNat ∧ p.toNat < 0x10000338) :=
+    (0x2FFFFF60 ≤ p.toNat ∧ p.toNat < 0x300000A0) ∨ (0x10000080 ≤ p.toNat ∧ p.toNat < 0x10000338) :=
   Or.imp (tlsCells_win P) (fun h ↦ live_win (poolMem_live h.2)) h
 
 /-! ## The image -/
@@ -299,26 +370,30 @@ theorem data_regions (P : LabelPlan) :
     rw [hr, e, P.dat i (hl ▸ h1), List.getElem_map, List.getElem_range]
     rfl
 
-/-- The five thread-locals' offsets and sizes, as numbers. -/
+/-- The five thread-locals' offsets: `SCRATCH`'s plus their places after it. -/
 theorem tlsCellOffs_eq (P : LabelPlan) : tlsCellOffs =
-    ([(0, 40), (0x40, 8), (0x60, 1), (0x80, 24), (0xA0, 16)] : List (Nat × Nat)).map fun r ↦
-      (BitVec.ofNat 64 r.1, r.2) := by
-  have hk : addrOf keysDtpoffLabel = BitVec.ofNat 64 0x80 := P.keys
-  have hs : addrOf spawnHooksDtpoffLabel = BitVec.ofNat 64 0xA0 := P.spawnHooks
-  show [(addrOf scratchDtpoffLabel, 40), (addrOf workerIdDtpoffLabel, 8), (addrOf inTaskDtpoffLabel, 1),
-    (addrOf keysDtpoffLabel, 24), (addrOf spawnHooksDtpoffLabel, 16)] = _
-  rw [P.scratch, P.workerId, P.inTask, hk, hs]
-  rfl
+    ([(0, 40), (0x60, 8), (0x58, 1), (0x78, 24), (0x28, 16)] : List (Nat × Nat)).map fun r ↦
+      (addrOf scratchDtpoffLabel + BitVec.ofNat 64 r.1, r.2) := by
+  have h0 : addrOf scratchDtpoffLabel = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0 := (BitVec.add_zero _).symm
+  have hk : addrOf keysDtpoffLabel = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x78 := P.keys
+  have hs : addrOf spawnHooksDtpoffLabel = addrOf scratchDtpoffLabel + BitVec.ofNat 64 0x28 := P.spawnHooks
+  exact congr (congrArg List.cons (congrArg (·, 40) h0)) (congr (congrArg List.cons (congrArg (·, 8) P.workerId))
+    (congr (congrArg List.cons (congrArg (·, 1) P.inTask)) (congr (congrArg List.cons (congrArg (·, 24) hk))
+      (congr (congrArg List.cons (congrArg (·, 16) hs)) rfl))))
 
-/-- **The thread-locals are apart in their block.** -/
+/-- **The thread-locals are apart in their block**, in both modes. -/
 theorem tlsApart (P : LabelPlan) :
     tlsCellOffs.Pairwise fun a b ↦ ∀ p, InRange a.1 a.2 p → ¬ InRange b.1 b.2 p := by
   rw [tlsCellOffs_eq P, List.pairwise_map]
-  have h : ([(0, 40), (0x40, 8), (0x60, 1), (0x80, 24), (0xA0, 16)] : List (Nat × Nat)).Pairwise fun a b ↦
-      a.1 + a.2 ≤ b.1 ∧ b.1 + b.2 ≤ 2 ^ 62 := by decide
-  refine h.imp fun {a b} ⟨h0, h3⟩ p ha hb ↦ ?_
-  have h1 := (inRange_lit_iff (a := a.1) (n := a.2) (by omega)).1 ha
-  have h2 := (inRange_lit_iff (a := b.1) (n := b.2) h3).1 hb
+  have h : ([(0, 40), (0x60, 8), (0x58, 1), (0x78, 24), (0x28, 16)] : List (Nat × Nat)).Pairwise fun a b ↦
+      (a.1 + a.2 ≤ b.1 ∨ b.1 + b.2 ≤ a.1) ∧ a.1 + a.2 ≤ 2 ^ 62 ∧ b.1 + b.2 ≤ 2 ^ 62 := by decide
+  have shift : ∀ {j n : Nat} {p : BitVec 64}, InRange (addrOf scratchDtpoffLabel + BitVec.ofNat 64 j) n p →
+      InRange (BitVec.ofNat 64 j) n (p - addrOf scratchDtpoffLabel) := fun h ↦ by
+    unfold InRange at h ⊢
+    rwa [BitVec.sub_sub]
+  refine h.imp fun {a b} ⟨h0, h3, h4⟩ p ha hb ↦ ?_
+  have h1 := (inRange_lit_iff (a := a.1) (n := a.2) h3).1 (shift ha)
+  have h2 := (inRange_lit_iff (a := b.1) (n := b.2) h4).1 (shift hb)
   omega
 
 theorem sectionsApart (P : LabelPlan) : ImageSectionsApart := by
@@ -397,28 +472,22 @@ theorem noPanic (P : LabelPlan) {r : Bool} : NoPanic (mem r) := by
   exact ⟨mapped_of h 8 (by decide), (wordOf_base h 8 (by decide)).trans (by decide +kernel)⟩
 
 /-- The empty scratch. -/
-theorem scratchAt {r : Bool} : ScratchAt (mem r) (scratchCell tb0 0) lineJ := by
-  have e0 : scratchCell tb0 0 = tb0 + BitVec.ofNat 64 0 := rfl
-  have h0 : ProverAsm.Runtime.WordAt (mem r) (scratchCell tb0 0) 8 0 := by
-    rw [e0]
-    exact tlsWord 0 8 0 (by decide) (by decide +kernel)
-  have hm : Mapped (mem r) (scratchCell tb0 0) scratchCellBytes := by
-    rw [e0]
-    exact mapped_at hold_tb 0 40 (by decide +kernel)
-  have h8 := tlsWord (r := r) 8 8 0 (by decide) (by decide +kernel)
-  have h16 := tlsWord (r := r) 16 8 0x40 (by decide) (by decide +kernel)
-  have h24 := tlsWord (r := r) 24 8 0 (by decide) (by decide +kernel)
-  have h32 := tlsWord (r := r) 32 1 1 (by decide) (by decide +kernel)
-  rw [← scratch_at] at h8 h16 h24 h32
-  refine ⟨h0, h8, h16, ⟨0, h24, le_refl _⟩, ⟨1, h32, .inr rfl⟩, by decide, by unfold NoWrap; decide,
-    fun i hi ↦ absurd hi (Nat.not_lt_zero _), hm, by unfold NoWrap; decide⟩
+theorem scratchAt (P : LabelPlan) {r : Bool} : ScratchAt (mem r) (scratchCell tb0 hostScratchOff) lineJ := by
+  rw [scratchCell_eq]
+  have h0 := tlsWord P (r := r) 0 8 0 (by decide) (by decide +kernel)
+  have hn := tls_noWrap P (j := 0) (n := scratchCellBytes) (by decide)
+  rw [BitVec.add_zero] at h0 hn
+  exact ⟨h0, tlsWord P 8 8 0 (by decide) (by decide +kernel), tlsWord P 16 8 0x40 (by decide) (by decide +kernel),
+    ⟨0, tlsWord P 24 8 0 (by decide) (by decide +kernel), le_refl _⟩,
+    ⟨1, tlsWord P 32 1 1 (by decide) (by decide +kernel), .inr rfl⟩, by decide, by unfold NoWrap; decide,
+    fun i hi ↦ absurd hi (Nat.not_lt_zero _), mapped_of (hold_tlsJ P) _ (by decide +kernel), hn⟩
 
-theorem tlsScratch {r : Bool} : TlsScratch (σJ r) 1 (fun _ ↦ tb0) 0 (fun _ ↦ lineJ) (mem r) := by
+theorem tlsScratch (P : LabelPlan) {r : Bool} :
+    TlsScratch (σJ r) 1 (fun _ ↦ tb0) hostScratchOff (fun _ ↦ lineJ) (mem r) := by
   intro i hi
-  refine ⟨scratchAt, fun h ↦ (Nat.lt_irrefl 0 h).elim, fun j hj hij ↦ absurd (by omega) hij,
+  refine ⟨scratchAt P, fun h ↦ (Nat.lt_irrefl 0 h).elim, fun j hj hij ↦ absurd (by omega) hij,
     fun p hp ↦ ?_⟩
-  have h1 : 0x30000000 ≤ p.toNat ∧ p.toNat < 0x30000100 :=
-    inRange_win (a := scratchCell tb0 0) (hi := 0x30000100) (by decide) (by decide) hp
+  have h1 : 0x2FFFFF60 ≤ p.toNat ∧ p.toNat < 0x300000A0 := inRange_win (scratch_bounds P) (by decide) hp
   refine ⟨fun h ↦ ?_, fun h ↦ absurd h (Nat.not_lt_zero _)⟩
   have := own_win h
   omega
@@ -426,28 +495,24 @@ theorem tlsScratch {r : Bool} : TlsScratch (σJ r) 1 (fun _ ↦ tb0) 0 (fun _ �
 /-- `IN_TASK` clear. -/
 theorem inTaskWord (P : LabelPlan) {r : Bool} :
     ProverAsm.Runtime.WordAt (mem r) (tb0 + addrOf inTaskDtpoffLabel) 1 0 := by
-  rw [P.inTask]
-  exact tlsWord 0x60 1 0 (by decide) (by decide +kernel)
+  rw [inTask_eq P]
+  exact tlsWord P 0x58 1 0 (by decide) (by decide +kernel)
 
 theorem keysMapped (P : LabelPlan) {r : Bool} : Mapped (mem r) (keysCell tb0) keysBytes := by
-  unfold keysCell
-  rw [P.keys]
-  exact mapped_at hold_tb 0x80 24 (by decide +kernel)
+  rw [keys_eq P]
+  exact mapped_at (hold_tlsJ P) 0x78 24 (by decide +kernel)
 
 theorem keysNoWrap (P : LabelPlan) : NoWrap (keysCell tb0) keysBytes := by
-  unfold keysCell NoWrap
-  rw [P.keys]
-  decide
+  rw [keys_eq P]
+  exact tls_noWrap P (by decide)
 
 theorem spawnMapped (P : LabelPlan) {r : Bool} : Mapped (mem r) (spawnHooksCell tb0) 16 := by
-  unfold spawnHooksCell
-  rw [P.spawnHooks]
-  exact mapped_at hold_tb 0xA0 16 (by decide +kernel)
+  rw [spawnHooks_eq P]
+  exact mapped_at (hold_tlsJ P) 0x28 16 (by decide +kernel)
 
 theorem spawnNoWrap (P : LabelPlan) : NoWrap (spawnHooksCell tb0) 16 := by
-  unfold spawnHooksCell NoWrap
-  rw [P.spawnHooks]
-  decide
+  rw [spawnHooks_eq P]
+  exact tls_noWrap P (by decide)
 
 theorem noBlocks (P : LabelPlan) {r : Bool} {p : BitVec 64}
     (h : InRegions (Build.X64.gPowBlocks (mem r)) p) : False := by
@@ -471,25 +536,20 @@ hook, `SPAWN_HOOKS`' state byte the `1` of `.tdata`. -/
 theorem stdIdle (P : LabelPlan) : StdIdle tb0 (mem false) := by
   have hE := hold_static P (r := false) (i := 3) (by decide) dat3_eq (.inl rfl)
   have hD := hold_static P (r := false) (i := 13) (by decide) dat13_eq (.inl rfl)
-  unfold StdIdle spawnHooksCell
-  rw [P.spawnHooks]
+  unfold StdIdle
+  rw [spawnHooks_eq P]
   refine ⟨⟨mapped_of hE 4 (by decide), (wordOf_base hE 4 (by decide)).trans (by decide +kernel)⟩,
     ⟨mapped_of hD 8 (by decide), (wordOf_base hD 8 (by decide)).trans (by decide +kernel)⟩,
-    tlsWord 0xA0 8 0 (by decide) (by decide +kernel), 1, le_refl _, ?_⟩
-  rw [show tb0 + BitVec.ofNat 64 0xA0 + 8#64 = tb0 + BitVec.ofNat 64 0xA8 by decide]
-  exact tlsWord 0xA8 1 1 (by decide) (by decide +kernel)
+    tlsWord P 0x28 8 0 (by decide) (by decide +kernel), 1, le_refl _, ?_⟩
+  rw [BitVec.add_assoc, show BitVec.ofNat 64 0x28 + 8#64 = BitVec.ofNat 64 0x30 by decide]
+  exact tlsWord P 0x30 1 1 (by decide) (by decide +kernel)
 
-/-- The dispatcher's `WORKER_ID` is at the linked address. -/
-theorem workerCell_eq (P : LabelPlan) : hostWorkerCell tb0 = cell0 := congrArg (tb0 + ·) P.workerId
-
-/-- `SCRATCH` is at the linked offset. -/
-theorem scratchOff_eq (P : LabelPlan) : hostScratchOff = 0 := (congrArg BitVec.toNat P.scratch).trans (by decide)
-
-theorem staticsOk_fresh (P : LabelPlan) : StaticsOk (σJ false) tb0 cell0 0 (MJ false) (mem false) := by
+theorem staticsOk_fresh (P : LabelPlan) :
+    StaticsOk (σJ false) tb0 (hostWorkerCell tb0) hostScratchOff (MJ false) (mem false) := by
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
-    .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel),
-      by unfold NoWrap; decide, stdIdle P, spawnMapped P, spawnNoWrap P, lineJ, tlsScratch,
+    .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, stdIdle P,
+      spawnMapped P, spawnNoWrap P, lineJ, tlsScratch P,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, inTaskWord P, keysMapped P,
     keysNoWrap P, fun _ h ↦ Or.inl h⟩
@@ -539,7 +599,7 @@ theorem poolAt (P : LabelPlan) : PoolAt poolJ wpJ 1 (mem true) := by
   · exact mapped_inRange hw h
 
 theorem poolPre (P : LabelPlan) :
-    PoolPre poolJ wpJ 1 (scJ.tbs 0 + addrOf inTaskDtpoffLabel) cell0 (σJ true) (mem true) := by
+    PoolPre poolJ wpJ 1 (scJ.tbs 0 + addrOf inTaskDtpoffLabel) (hostWorkerCell tb0) (σJ true) (mem true) := by
   have hq : ∀ q, PoolMem poolJ wpJ 1 (mem true) q → 0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000338 := fun q h ↦
     live_win (poolMem_live h)
   have ht : (addrOf topologyLabel).toNat = 0x8000 := static_win P (i := 1) (by decide) dat1_eq
@@ -556,20 +616,22 @@ theorem poolPre (P : LabelPlan) :
         omega
       · have h2 := inRange_win (lo := 0x8800) (hi := 0x8810) (by rw [hp]; decide) (by decide) hs
         omega
-      · have h2 := inRange_win (lo := 0x30000000) (hi := 0x30000100) (by decide) (by decide) hs
+      · rw [workerCell_eq P] at hs
+        have h2 := inRange_win (tls_bounds P (by decide)) (by decide) hs
         omega
     · have h2 := inRange_win (lo := 0x9800) (hi := 0x9808) (by rw [hc]; decide) (by decide) hs
       omega
   · have h1 := hq _ h
-    have e : (scJ.tbs 0 + addrOf inTaskDtpoffLabel).toNat = 0x30000060 := by
-      rw [P.inTask]
-      decide
-    rw [e] at h1
+    have b := tls_bounds P (j := 0x58) (n := 1) (by decide)
+    rw [← inTask_eq P] at b
+    have h1' : 0x10000080 ≤ (tb0 + addrOf inTaskDtpoffLabel).toNat ∧
+      (tb0 + addrOf inTaskDtpoffLabel).toNat < 0x10000338 := h1
     omega
   · have h1 := hq _ h
-    have e0 : cell0.toNat = 0x30000040 := by decide
-    have e := toNat_byte (a := cell0) (i := i) (hi := 0x30000100) (by rw [e0]; omega) (by decide)
-    rw [e, e0] at h1
+    have b := tls_bounds P (j := 0x60) (n := 8) (by decide)
+    rw [← workerCell_eq P] at b
+    have e := toNat_byte (a := hostWorkerCell tb0) (i := i) (hi := 0x300000A0) (by omega) (by decide)
+    rw [e] at h1
     omega
   · have h1 := hq _ h
     have h2 := runtimeSyms_idxOf_lt l hl
@@ -582,19 +644,22 @@ theorem poolPre (P : LabelPlan) :
 
 /-- The ready path: the pool between two dispatches, of one worker. -/
 theorem poolReadyCore (P : LabelPlan) :
-    ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ true) 1 poolJ wpJ cell0 scJ (mem true) :=
-  ⟨topologyAt P, poolPre P, ⟨0, tlsWord 0x40 8 0 (by decide) (by decide +kernel), Nat.one_pos⟩, tlsScratch,
-    (congrArg (tb0 + ·) P.workerId).symm, by unfold NoWrap; decide, List.mem_cons_self,
+    ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ true) 1 poolJ wpJ (hostWorkerCell tb0) scJ (mem true) :=
+  ⟨topologyAt P, poolPre P, ⟨0, workerWord P, Nat.one_pos⟩, tlsScratch P,
+    rfl, workerNoWrap P, List.mem_cons_self,
     List.mem_cons_of_mem _ (List.mem_singleton_self _), fun i hi h0 ↦ by
       obtain rfl : i = 0 := by omega
       exact absurd h0 once_ne⟩
 
 /-- The pool ready for a call that dispatches: the dispatcher's `SCRATCH` cell is apart from the GOT slots too. -/
 theorem poolReady (P : LabelPlan) :
-    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ cell0 scJ (mem true) :=
-  ⟨poolReadyCore P, fun _ _ ↦ gotApart_win (a := scratchCell tb0 0) P (by decide) (.inr (by decide))⟩
+    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ (hostWorkerCell tb0) scJ (mem true) :=
+  ⟨poolReadyCore P, fun _ _ ↦ by
+    have b := scratch_bounds P
+    exact gotApart_win (a := scratchCell tb0 hostScratchOff) P (by omega) (.inr (by omega))⟩
 
-theorem staticsOk_ready (P : LabelPlan) : StaticsOk (σJ true) tb0 cell0 0 (MJ true) (mem true) := by
+theorem staticsOk_ready (P : LabelPlan) :
+    StaticsOk (σJ true) tb0 (hostWorkerCell tb0) hostScratchOff (MJ true) (mem true) := by
   have hro : RodataSafe (σJ true) poolJ wpJ 1 (mem true) imageRegions := fun a ha ↦ by
     obtain ⟨h1, -, hm⟩ := img_reg P (r := true) ha
     refine ⟨hm, fun i hi ↦ ?_⟩
@@ -606,9 +671,9 @@ theorem staticsOk_ready (P : LabelPlan) : StaticsOk (σJ true) tb0 cell0 0 (MJ t
     · have := live_win (poolMem_live h)
       rw [e] at this
       omega
-  have hsc : ∀ p, InRegions (scJ.regions 1) p → InRange (scratchCell tb0 0) scratchCellBytes p := by
+  have hsc : ∀ p, InRegions (scJ.regions 1) p → InRange (scratchCell tb0 hostScratchOff) scratchCellBytes p := by
     rintro p ⟨a, ha, hp⟩
-    rw [show scJ.regions 1 = [(scratchCell tb0 0, scratchCellBytes), lineBlock lineJ] from rfl] at ha
+    rw [show scJ.regions 1 = [(scratchCell tb0 hostScratchOff, scratchCellBytes), lineBlock lineJ] from rfl] at ha
     rcases List.mem_cons.1 ha with rfl | ha
     · exact hp
     · obtain rfl := List.mem_singleton.1 ha
@@ -620,7 +685,8 @@ theorem staticsOk_ready (P : LabelPlan) : StaticsOk (σJ true) tb0 cell0 0 (MJ t
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, inTaskWord P,
     keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
-theorem staticsOk (P : LabelPlan) (r : Bool) : StaticsOk (σJ r) tb0 cell0 0 (MJ r) (mem r) := by
+theorem staticsOk (P : LabelPlan) (r : Bool) :
+    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (mem r) := by
   cases r with
   | false => exact staticsOk_fresh P
   | true => exact staticsOk_ready P
@@ -629,7 +695,7 @@ theorem staticsOk (P : LabelPlan) (r : Bool) : StaticsOk (σJ r) tb0 cell0 0 (MJ
 it. On the fresh path `StaticsOk` always asks for the thread-local cells. On the ready path it also asks for the memory
 of the pool it names, and `POOL`, `TOPOLOGY` and the `Pool` name `poolJ`, `wpJ` and one worker. -/
 theorem staticsOk_least (P : LabelPlan) {r : Bool} {M : BitVec 64 → Prop}
-    (h : StaticsOk (σJ r) tb0 cell0 0 M (mem r)) : ∀ p, MJ r p → M p := by
+    (h : StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mem r)) : ∀ p, MJ r p → M p := by
   obtain ⟨-, hpool, -, -, -, -, -, -, -, htls⟩ := h
   rintro p (hp | ⟨rfl, hp⟩)
   · exact htls p hp
@@ -651,7 +717,8 @@ theorem staticsOk_least (P : LabelPlan) {r : Bool} {M : BitVec 64 → Prop}
 one unit, of one byte (`prove`) or eight (`execute`), with the least statics' memory and the live heap's bytes the live
 blocks'. -/
 theorem entryImg (P : LabelPlan) (r : Bool) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
-    ProverAsm.Statement.X64.EntryImg tb0 cell0 0 (MJ r) (LvJ r) n unit RJ bufJ 1 (σJ r) (mJ r) := by
+    ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (LvJ r) n unit RJ bufJ 1
+      (σJ r) (mJ r) := by
   unfold ProverAsm.Statement.X64.EntryImg ImageApart StaticsMemSafe
   refine ⟨⟨imageSafe P, fun p hp hc ↦ ?_⟩, staticsOk P r, fun p hc hM ↦ ?_, fun p hM ↦ ⟨fun h ↦ ?_, ?_, fun hi ↦ ?_⟩,
     fun b hb p hp ↦ ⟨b, hb, hp⟩, fun p hs hL ↦ ?_, fun p hT hL ↦ ?_⟩
@@ -681,13 +748,15 @@ theorem entryImg (P : LabelPlan) (r : Bool) {n unit : Nat} (hn : n ≤ 2 ^ 30) (
 /-- **`EntryImg` with the pool not initialized** (`PoolUninit`). -/
 theorem entryImg_fresh (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
     PoolUninit (mJ false).dmem ∧
-      ProverAsm.Statement.X64.EntryImg tb0 cell0 0 (MJ false) (LvJ false) n unit RJ bufJ 1 (σJ false) (mJ false) :=
+      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ false) (LvJ false) n unit
+        RJ bufJ 1 (σJ false) (mJ false) :=
   ⟨poolUninit P, entryImg P false hn hu⟩
 
 /-- **`EntryImg` with the pool ready** (`PoolReady`, one worker). -/
 theorem entryImg_ready (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
-    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ cell0 scJ (mJ true).dmem ∧
-      ProverAsm.Statement.X64.EntryImg tb0 cell0 0 (MJ true) (LvJ true) n unit RJ bufJ 1 (σJ true) (mJ true) :=
+    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ (hostWorkerCell tb0) scJ (mJ true).dmem ∧
+      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ true) (LvJ true) n unit
+        RJ bufJ 1 (σJ true) (mJ true) :=
   ⟨poolReady P, entryImg P true hn hu⟩
 
 end

@@ -13,11 +13,12 @@ loaded binary's bytes (`ImageData`), and `EntryPre` with the image premise `Entr
 contracts (`RuntimeContracts`), its precondition (`RtPre`) and the statics (`StaticsOk`). `Premises r S Sw n unit`
 is all of these at one state, with an input of one instruction, a buffer of one unit, `n` bytes of stack and the
 statics' memory `MJ r`, and that `MJ r` is the least memory `StaticsOk` admits there. `WORKER_ID` and `SCRATCH` are
-at the linked addresses, as in the end statements (`hostWorkerCell`, `hostScratchOff`: on `jhost` at `0x40` and `0` in
-the dispatcher's block, so a negative or wrapping offset is not shown).
+at the linked addresses, as in the end statements (`hostWorkerCell`, `hostScratchOff`), in both modes of a link
+(`modOff`): on `jhost false` the call of `__tls_get_addr` is kept and `SCRATCH`'s offset is `0`; on `jhost true` it is
+relaxed and the offset is `-0xA0`, modulo `2 ^ 64` (`jhost_scratchOff`).
 
-On the witness's host `jhost`, for every `S`, `Sw` and `frames` with `S + frames ≤ 2 ^ 30`, for `prove` (`unit = 1`) and
-`execute` (`unit = 8`):
+On the witness's host `jhost neg`, for both `neg`, for every `S`, `Sw` and `frames` with `S + frames ≤ 2 ^ 30`, for
+`prove` (`unit = 1`) and `execute` (`unit = 8`):
 
 - `joint_fresh`: they hold with the pool not initialized (`PoolUninit`), as at the program's first call;
 - `joint_ready`: they hold with the pool ready (`PoolReady`), as after a call that dispatched.
@@ -321,11 +322,9 @@ structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
 (`RuntimeContracts`, the one premise on the host's code), on both paths. -/
 theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
-    (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 cell0 0) : Premises r S Sw n unit := by
-  have ec := workerCell_eq P
-  have eo := scratchOff_eq P
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least P (by rw [ec, eo] at h; exact h)⟩
-  rw [ec, eo]
+    (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
+    Premises r S Sw n unit := by
+  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least P h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,
@@ -355,29 +354,34 @@ theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : 
     · have := own_win h
       omega
 
-/-- **The premises hold together with the pool not initialized**, on `jhost`, at every budget `S`, `Sw` and `frames`
+/-- **The premises hold together with the pool not initialized**, on `jhost neg`, at every budget `S`, `Sw` and `frames`
 with `S + frames ≤ 2 ^ 30`, for `prove` and `execute`. The statics' memory is the dispatcher's thread-local cells
 alone. What this does not show is in the module's documentation (`AllPlaced`, a real C library's budget, a next
 call). -/
-theorem joint_fresh (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat} (hu : unit = 1 ∨ unit = 8) :
-    @Premises jhost false S Sw (S + frames) unit ∧ @PoolUninit jlabels (@mJ jlabels false).dmem ∧
-      ∀ p, @MJ jlabels false p ↔ @TlsCells jlabels tb0 cell0 0 p :=
-  ⟨@premises_of jhost labelPlan false S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
-      (runtimeContracts S Sw cell0 0),
-    @poolUninit jlabels labelPlan,
+theorem joint_fresh (neg : Bool) (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat}
+    (hu : unit = 1 ∨ unit = 8) :
+    @Premises (jhost neg) false S Sw (S + frames) unit ∧ @PoolUninit (jlabels neg) (@mJ (jlabels neg) false).dmem ∧
+      ∀ p, @MJ (jlabels neg) false p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
+        (@hostScratchOff (jlabels neg)) p :=
+  ⟨@premises_of (jhost neg) (labelPlan neg) false S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
+      (runtimeContracts neg S Sw _ _),
+    @poolUninit (jlabels neg) (labelPlan neg),
     fun _ ↦ ⟨fun hp ↦ Or.elim hp id fun hp ↦ absurd hp.1 Bool.false_ne_true, Or.inl⟩⟩
 
-/-- **The premises hold together with the pool ready**, of one worker, on `jhost`, at every budget `S`, `Sw` and
+/-- **The premises hold together with the pool ready**, of one worker, on `jhost neg`, at every budget `S`, `Sw` and
 `frames` with `S + frames ≤ 2 ^ 30`, for `prove` and `execute`. The statics' memory is the dispatcher's thread-local
 cells and the pool's memory. What this does not show is in the module's documentation (`AllPlaced`, a real C
 library's budget, a next call). -/
-theorem joint_ready (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat} (hu : unit = 1 ∨ unit = 8) :
-    @Premises jhost true S Sw (S + frames) unit ∧
-      @ProverAsm.Statement.Commit.X64.PoolReady jlabels (σJ true) 1 poolJ wpJ cell0 scJ (@mJ jlabels true).dmem ∧
-      ∀ p, @MJ jlabels true p ↔ @TlsCells jlabels tb0 cell0 0 p ∨ PoolMem poolJ wpJ 1 (@mJ jlabels true).dmem p :=
-  ⟨@premises_of jhost labelPlan true S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
-      (runtimeContracts S Sw cell0 0),
-    @poolReady jlabels labelPlan,
+theorem joint_ready (neg : Bool) (S Sw frames : Nat) (h : S + frames ≤ 2 ^ 30) {unit : Nat}
+    (hu : unit = 1 ∨ unit = 8) :
+    @Premises (jhost neg) true S Sw (S + frames) unit ∧
+      @ProverAsm.Statement.Commit.X64.PoolReady (jlabels neg) (σJ true) 1 poolJ wpJ (@hostWorkerCell (jlabels neg) tb0)
+        (@scJ (jlabels neg)) (@mJ (jlabels neg) true).dmem ∧
+      ∀ p, @MJ (jlabels neg) true p ↔ @TlsCells (jlabels neg) tb0 (@hostWorkerCell (jlabels neg) tb0)
+        (@hostScratchOff (jlabels neg)) p ∨ PoolMem poolJ wpJ 1 (@mJ (jlabels neg) true).dmem p :=
+  ⟨@premises_of (jhost neg) (labelPlan neg) true S Sw (S + frames) unit (Nat.le_add_right _ _) h hu
+      (runtimeContracts neg S Sw _ _),
+    @poolReady (jlabels neg) (labelPlan neg),
     fun _ ↦ ⟨Or.imp id And.right, Or.imp id fun hp ↦ ⟨rfl, hp⟩⟩⟩
 
 #guard_axioms premises_of

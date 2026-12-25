@@ -7,7 +7,9 @@ public import ProverAsm.Runtime.LibcWitness.Together
 /-!
 # The joint witness: its host
 
-`jhost`: the `Host` of `jspec` at `jlay`. On it the runtime's contracts hold at every budget (`runtimeContracts`, from
+`jhost neg`: the `Host` of `jspec` at `jlay neg`, the thread-locals' offsets those of one of the two modes of a link
+(`modOff`: `__tls_get_addr` called, or relaxed, where the offsets are negative). On it the runtime's contracts hold at
+every budget (`runtimeContracts`, from
 the lemmas of `LibcWitness/Together.lean`'s `contracts_hold`, stated over any host that places the witness's C library,
 as lane A's `EntryJoint.runtimeContracts` takes them on `LibcWitness.host`), and its labels are as `Layout.lean` puts
 them (`labelPlan`).
@@ -29,31 +31,33 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runt
 open ProverAsm.Statement ProverAsm.Statement.X64
 
 /-- The layout passes `mkX64Host`'s checks, each decided by the kernel. -/
-theorem jlay_structuralOk : jlay.structuralOk jspec = true :=
-  structuralOk_of_linear jspec jlay (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) jlay_flatLen jlay_linearSecs jlay_labels
+theorem jlay_structuralOk (neg : Bool) : (jlay neg).structuralOk jspec = true :=
+  structuralOk_of_linear jspec (jlay neg) (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel)
+    (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel)
+    (jlay_flatLen neg) (jlay_linearSecs neg) (jlay_labels neg)
 
-/-- **The joint witness's host.** Not an instance: each use names it. -/
+/-- **The joint witness's host**, in the mode `neg` of the link. Not an instance: each use names it. -/
 @[instance_reducible]
-def jhost : Host := mkX64Host jspec jlay jlay_structuralOk
+def jhost (neg : Bool) : Host := mkX64Host jspec (jlay neg) (jlay_structuralOk neg)
 
 /-- Its labels. -/
-abbrev jlabels : Kraken.Labels := @instLabelsOfHost jhost
+abbrev jlabels (neg : Bool) : Kraken.Labels := @instLabelsOfHost (jhost neg)
 
 /-! ## The runtime's contracts -/
 
-theorem jhost_dfKept : @DfKept jhost :=
-  @dfKept_of_all jhost (mkX64Host_prog_all jspec jlay jlay_structuralOk noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
+theorem jhost_dfKept (neg : Bool) : @DfKept (jhost neg) :=
+  @dfKept_of_all (jhost neg) (mkX64Host_prog_all jspec (jlay neg) (jlay_structuralOk neg) noZmmsDf (by decide +kernel)
+    (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ ↦ rfl))
 
-theorem jhost_libc : ∃ k, @Placed jhost libc k :=
-  (X64ElfLayout.structuralOk_layout jspec jlay jlay_structuralOk).1 0 (by decide)
+theorem jhost_libc (neg : Bool) : ∃ k, @Placed (jhost neg) libc k :=
+  (X64ElfLayout.structuralOk_layout jspec (jlay neg) (jlay_structuralOk neg)).1 0 (by decide)
 
-theorem jhost_memcpy : ∃ k, @Placed jhost Common.Memcpy.code k :=
-  (X64ElfLayout.structuralOk_layout jspec jlay jlay_structuralOk).1 1 (by decide)
+theorem jhost_memcpy (neg : Bool) : ∃ k, @Placed (jhost neg) Common.Memcpy.code k :=
+  (X64ElfLayout.structuralOk_layout jspec (jlay neg) (jlay_structuralOk neg)).1 1 (by decide)
 
-theorem jhost_memset : ∃ k, @Placed jhost Common.Memset.code k :=
-  (X64ElfLayout.structuralOk_layout jspec jlay jlay_structuralOk).1 2 (by decide)
+theorem jhost_memset (neg : Bool) : ∃ k, @Placed (jhost neg) Common.Memset.code k :=
+  (X64ElfLayout.structuralOk_layout jspec (jlay neg) (jlay_structuralOk neg)).1 2 (by decide)
 
 /-! ## The labels -/
 
@@ -104,12 +108,12 @@ theorem labelsAt_of_secs {spec : X64ElfSpec} {lay : X64ElfLayout} (hst : lay.str
   exact congrArg Int64.toBitVec h
 
 /-- The runtime's GOT slots: the `j`-th of `runtimeSyms` at `0xA000 + 8 j`. -/
-theorem jhost_got : ∀ l ∈ runtimeSyms,
-    @gotAddr jlabels l = BitVec.ofNat 64 (0xA000 + 8 * runtimeSyms.idxOf l) := by
-  have h := (X64ElfLayout.structuralOk_layout jspec jlay jlay_structuralOk).2.2
-  have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((jlay.lookupGot l).getD 0)).toBitVec =
-      BitVec.ofNat 64 (0xA000 + 8 * runtimeSyms.idxOf l) := by decide +kernel
-  have hs : ∀ l ∈ runtimeSyms, (jlay.lookupGot l).isSome = true := by decide +kernel
+theorem jhost_got (neg : Bool) : ∀ l ∈ runtimeSyms,
+    @gotAddr (jlabels neg) l = BitVec.ofNat 64 (0xA000 + 8 * runtimeSyms.idxOf l) := by
+  have h := (X64ElfLayout.structuralOk_layout jspec (jlay neg) (jlay_structuralOk neg)).2.2
+  have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat (((jlay neg).lookupGot l).getD 0)).toBitVec =
+      BitVec.ofNat 64 (0xA000 + 8 * runtimeSyms.idxOf l) := by cases neg <;> decide +kernel
+  have hs : ∀ l ∈ runtimeSyms, ((jlay neg).lookupGot l).isSome = true := by cases neg <;> decide +kernel
   intro l hl
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
   have hcl := hc l hl
@@ -117,21 +121,30 @@ theorem jhost_got : ∀ l ∈ runtimeSyms,
   exact (congrArg Int64.toBitVec (h l a ha)).trans hcl
 
 /-- **The host's labels are as the layout puts them.** -/
-theorem labelPlan : @LabelPlan jlabels := by
-  have h0 : @LabelsAt jlabels secLabels secAddrs := labelsAt_of_secs jlay_structuralOk rfl
+theorem labelPlan (neg : Bool) : @LabelPlan (jlabels neg) := by
+  have h0 : @LabelsAt (jlabels neg) secLabels (secAddrs neg) := labelsAt_of_secs (jlay_structuralOk neg) rfl
   unfold secLabels secAddrs at h0
-  have h1 := @LabelsAt.left jlabels _ _ _ _ h0 rfl
-  have h2 := @LabelsAt.right jlabels _ _ _ _ h0 rfl
-  have ht := @LabelsAt.left jlabels _ _ _ _ h2 (by rw [List.length_map, List.length_range, tls_length])
-  have h3 := @LabelsAt.right jlabels _ _ _ _ h2 (by rw [List.length_map, List.length_range, tls_length])
-  have hd := @LabelsAt.left jlabels _ _ _ _ h3 (by rw [List.length_map, List.length_map])
-  have h4 := @LabelsAt.right jlabels _ _ _ _ h3 (by rw [List.length_map, List.length_map])
-  have hr := @LabelsAt.left jlabels _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
-  have hl := @LabelsAt.right jlabels _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
-  refine @LabelPlan.mk jlabels (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hr rfl j hj)
-    (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hl rfl j hj) (fun j hj ↦ ?_) (fun i hi ↦ ?_)
-    (h1 0 (by decide)) (h1 1 (by decide)) (h1 2 (by decide)) (h1 3 (by decide)) (h1 4 (by decide))
-    jhost_got
+  have h1 := @LabelsAt.left (jlabels neg) _ _ _ _ h0 rfl
+  have h2 := @LabelsAt.right (jlabels neg) _ _ _ _ h0 rfl
+  have ht := @LabelsAt.left (jlabels neg) _ _ _ _ h2 (by rw [List.length_map, List.length_range, tls_length])
+  have h3 := @LabelsAt.right (jlabels neg) _ _ _ _ h2 (by rw [List.length_map, List.length_range, tls_length])
+  have hd := @LabelsAt.left (jlabels neg) _ _ _ _ h3 (by rw [List.length_map, List.length_map])
+  have h4 := @LabelsAt.right (jlabels neg) _ _ _ _ h3 (by rw [List.length_map, List.length_map])
+  have hr := @LabelsAt.left (jlabels neg) _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
+  have hl := @LabelsAt.right (jlabels neg) _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
+  have hs : @addrOf (jlabels neg) scratchDtpoffLabel = BitVec.ofNat 64 (modOff neg) := h1 0 (by decide)
+  have hr5 : ∀ j (hj : j < [scratchDtpoffLabel, spawnHooksDtpoffLabel, inTaskDtpoffLabel, workerIdDtpoffLabel,
+      keysDtpoffLabel].length) {o : Nat}, [modOff neg, modOff neg + 0x28, modOff neg + 0x58, modOff neg + 0x60,
+      modOff neg + 0x78].getD j 0 = modOff neg + o → @addrOf (jlabels neg) [scratchDtpoffLabel, spawnHooksDtpoffLabel,
+      inTaskDtpoffLabel, workerIdDtpoffLabel, keysDtpoffLabel][j] =
+        @addrOf (jlabels neg) scratchDtpoffLabel + BitVec.ofNat 64 o := by
+    intro j hj o ho
+    rw [hs, ← BitVec.ofNat_add, ← ho]
+    exact h1 j hj
+  refine @LabelPlan.mk (jlabels neg) (fun j hj ↦ @LabelsAt.map (jlabels neg) _ _ _ _ _ hr rfl j hj)
+    (fun j hj ↦ @LabelsAt.map (jlabels neg) _ _ _ _ _ hl rfl j hj) (fun j hj ↦ ?_) (fun i hi ↦ ?_)
+    ⟨neg, hs⟩ (hr5 1 (by decide) rfl) (hr5 2 (by decide) rfl) (hr5 3 (by decide) rfl) (hr5 4 (by decide) rfl)
+    (jhost_got neg)
   · have hh := ht j hj
     have hj9 : j < 9 := tls_length ▸ hj
     have e : ((List.range 9).map tlsAddr).getD j 0 = tlsAddr j := by
@@ -140,7 +153,7 @@ theorem labelPlan : @LabelPlan jlabels := by
     rw [e] at hh
     exact hh
   · have hi' : i < (List.range 15).length := by rw [List.length_range]; exact hi
-    have hh := @LabelsAt.map jlabels _ _ _ _ _ hd List.length_range i hi'
+    have hh := @LabelsAt.map (jlabels neg) _ _ _ _ _ hd List.length_range i hi'
     rw [List.getElem_range] at hh
     exact hh
 
@@ -163,20 +176,29 @@ theorem contracts_of [Host] {k kc ks : Nat} (hp : Placed libc k) (hmc : Placed C
 /-- **The runtime's contracts hold on `jhost`** at every stack budget `S` and `Sw`, with the dispatcher's block of
 thread-local storage at `tb0`, for every `WORKER_ID` cell and every `@DTPOFF` of `SCRATCH`. The witness's C library
 meets them; that a real C library meets them at a given budget is not claimed. -/
-theorem runtimeContracts (S Sw : Nat) (cell : BitVec 64) (off : Nat) :
-    @RuntimeContracts jhost wrt S Sw tb0 cell off := by
-  obtain ⟨_, hp⟩ := jhost_libc
-  obtain ⟨_, hmc⟩ := jhost_memcpy
-  obtain ⟨_, hms⟩ := jhost_memset
-  have hat : ∀ {i : Nat} {l : Label}, i < 15 → (dat i).1 = l → @addrOf jlabels l = BitVec.ofNat 64 (datAddr i) := by
+theorem runtimeContracts (neg : Bool) (S Sw : Nat) (cell : BitVec 64) (off : Nat) :
+    @RuntimeContracts (jhost neg) wrt S Sw tb0 cell off := by
+  obtain ⟨_, hp⟩ := jhost_libc neg
+  obtain ⟨_, hmc⟩ := jhost_memcpy neg
+  obtain ⟨_, hms⟩ := jhost_memset neg
+  have hat : ∀ {i : Nat} {l : Label}, i < 15 → (dat i).1 = l →
+      @addrOf (jlabels neg) l = BitVec.ofNat 64 (datAddr i) := by
     intro i l hi hl
     rw [← hl]
-    exact labelPlan.dat i hi
-  exact @contracts_of jhost _ _ _ hp hmc hms jhost_dfKept (hat (i := 1) (by decide) dat1_eq)
+    exact (labelPlan neg).dat i hi
+  exact @contracts_of (jhost neg) _ _ _ hp hmc hms (jhost_dfKept neg) (hat (i := 1) (by decide) dat1_eq)
     (hat (i := 5) (by decide) (congrArg Prod.fst dat5_eq)) (hat (i := 2) (by decide) (congrArg Prod.fst dat2_eq))
     S Sw cell off
 
+/-- **`SCRATCH`'s offset is a negative one in the relaxed mode**, `-0xA0` modulo `2 ^ 64`, and `0` in the other. -/
+theorem jhost_scratchOff (neg : Bool) : @hostScratchOff (jlabels neg) = modOff neg := by
+  have h0 : @LabelsAt (jlabels neg) secLabels (secAddrs neg) := labelsAt_of_secs (jlay_structuralOk neg) rfl
+  have hs : @addrOf (jlabels neg) scratchDtpoffLabel = BitVec.ofNat 64 (modOff neg) := h0 0 (Nat.succ_pos _)
+  refine (congrArg BitVec.toNat hs).trans ((BitVec.toNat_ofNat _ _).trans (Nat.mod_eq_of_lt ?_))
+  cases neg <;> decide +kernel
+
 #guard_axioms runtimeContracts
+#guard_axioms jhost_scratchOff
 #guard_axioms labelPlan
 
 end ProverAsm.Witness.EntryImg

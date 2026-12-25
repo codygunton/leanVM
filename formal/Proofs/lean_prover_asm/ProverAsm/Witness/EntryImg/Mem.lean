@@ -93,10 +93,11 @@ def poolBlock : List UInt8 := List.replicate 576 0 ++ w 0x10000320 ++ w 1 ++ Lis
 /-- The workers' array of one worker, the dispatcher: no thread handle, its `Once` word `3` (not started). -/
 def workersBytes : List UInt8 := w 0 ++ [3, 0, 0, 0] ++ List.replicate 12 0
 
-/-- The thread-local block's 256 bytes: `SCRATCH` empty (borrow flag, capacity, the dangling buffer `0x40`, length,
-state byte `1`, as `.tdata` holds it), then zeros (`WORKER_ID` at `0x40`, `IN_TASK` at `0x60`, `KEYS` at `0x80`) but
-`SPAWN_HOOKS`' state byte, `1`, at `0xA8` (`SPAWN_HOOKS` at `0xA0`, as `.tdata` holds it). -/
-def tlsBlock : List UInt8 := w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ [1] ++ List.replicate 135 0 ++ [1] ++ List.replicate 87 0
+/-- The program's thread-locals as its `.tdata` and `.tbss` start them, 160 bytes: `SCRATCH` empty (borrow flag,
+capacity, the dangling buffer `0x40`, length, state byte `1`), `SPAWN_HOOKS` at `0x28` (no hook, state byte `1`),
+`std`'s `DTORS` at `0x38`, then zeros (`IN_TASK` at `0x58`, `WORKER_ID` at `0x60`, `KEYS` at `0x78`). -/
+def tlsBlock : List UInt8 :=
+  (w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ w 1) ++ (w 0 ++ w 1) ++ (w 0 ++ w 0 ++ w 8 ++ w 0) ++ List.replicate 72 0
 
 /-- The heap's bump value: nothing allocated on the fresh path, past the pool's two blocks on the ready path. -/
 def bump : Bool → Nat
@@ -111,7 +112,7 @@ def hiSegs (r : Bool) : List Seg :=
   [(0x2200000, 144, List.replicate 144 0), (0x5000000, 32, outBytes), (0x5100000, 192, inBytes),
     (0x5100100, 96, List.replicate 96 0), (0x5200000, 8, List.replicate 8 0), (0x10000000, 8, w (bump r)),
     (0x10000078, 8, w 640), (0x10000080, 640, poolBlock), (0x10000318, 8, w 24), (0x10000320, 24, workersBytes),
-    (0x30000000, 256, tlsBlock), (0x40000000, 0x40000010, List.replicate 0x40000010 0)]
+    (0x2FFFFF60, 160, tlsBlock), (0x30000000, 160, tlsBlock), (0x40000000, 0x40000010, List.replicate 0x40000010 0)]
 
 /-- A region as `storeAll` writes it. -/
 def segEnt (s : Seg) : Ent := (BitVec.ofNat 64 s.1, s.2.1, s.2.2)
@@ -324,7 +325,7 @@ theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
   · obtain ⟨x, -, rfl⟩ := List.mem_map.1 hs
     exact length_relBytes _ _
   · simp only [hiSegs, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact List.length_replicate
     · show outBytes.length = 32
       decide +kernel
@@ -339,7 +340,9 @@ theorem segs_len {r : Bool} : ∀ s ∈ segs r, s.2.2.length = s.2.1 := by
     · exact NativeRustc.length_wordBytes _
     · show workersBytes.length = 24
       decide +kernel
-    · show tlsBlock.length = 256
+    · show tlsBlock.length = 160
+      decide +kernel
+    · show tlsBlock.length = 160
       decide +kernel
     · exact List.length_replicate
 
@@ -419,9 +422,11 @@ theorem hold_pool {r : Bool} : HoldsAt (mem r) poolJ poolBlock := hold_hi (k := 
 theorem hold_wpHdr {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x10000318) (w 24) :=
   hold_hi (k := 8) (0x10000318, 8, w 24) rfl
 theorem hold_wp {r : Bool} : HoldsAt (mem r) wpJ workersBytes := hold_hi (k := 9) (0x10000320, 24, workersBytes) rfl
-theorem hold_tb {r : Bool} : HoldsAt (mem r) tb0 tlsBlock := hold_hi (k := 10) (0x30000000, 256, tlsBlock) rfl
+theorem hold_tbNeg {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x2FFFFF60) tlsBlock :=
+  hold_hi (k := 10) (0x2FFFFF60, 160, tlsBlock) rfl
+theorem hold_tb {r : Bool} : HoldsAt (mem r) tb0 tlsBlock := hold_hi (k := 11) (0x30000000, 160, tlsBlock) rfl
 theorem hold_stk {r : Bool} : HoldsAt (mem r) (BitVec.ofNat 64 0x40000000) (List.replicate 0x40000010 0) :=
-  hold_hi (k := 11) (0x40000000, 0x40000010, List.replicate 0x40000010 0) rfl
+  hold_hi (k := 12) (0x40000000, 0x40000010, List.replicate 0x40000010 0) rfl
 
 /-- The heap is mapped. -/
 theorem heap_mapped {r : Bool} {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000) :
