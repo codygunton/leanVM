@@ -184,12 +184,12 @@ theorem disp_final (hp : Placed code k) (h : Pre k m0) {g : Nat → BitVec 64} {
       (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) trivial
   generalize hj : w m0 0 = j at hlt hpc'
   match j, hlt, hpc' with
-  | 0, _, hpc' => exact xor_final hp h hj (edge 14 hpc' (by heavy_decide) (by heavy_decide))
-  | 1, _, hpc' => exact mul_final hp h hj (edge 78 hpc' (by heavy_decide) (by heavy_decide))
-  | 2, _, hpc' => exact set_final hp h hj (edge 44 hpc' (by heavy_decide) (by heavy_decide))
-  | 3, _, hpc' => exact deref_final hp h hj (edge 59 hpc' (by heavy_decide) (by heavy_decide))
-  | 4, _, hpc' => exact jump_final hp h hj (edge 30 hpc' (by heavy_decide) (by heavy_decide))
-  | 5, _, hpc' => exact keccak_all hp h hj (edge 102 hpc' (by heavy_decide) (by heavy_decide))
+  | 0, _, hpc' => exact xor_final hp h hj (edge 14 hpc' (by decide +kernel) (by decide +kernel))
+  | 1, _, hpc' => exact mul_final hp h hj (edge 78 hpc' (by decide +kernel) (by decide +kernel))
+  | 2, _, hpc' => exact set_final hp h hj (edge 44 hpc' (by decide +kernel) (by decide +kernel))
+  | 3, _, hpc' => exact deref_final hp h hj (edge 59 hpc' (by decide +kernel) (by decide +kernel))
+  | 4, _, hpc' => exact jump_final hp h hj (edge 30 hpc' (by decide +kernel) (by decide +kernel))
+  | 5, _, hpc' => exact keccak_all hp h hj (edge 102 hpc' (by decide +kernel) (by decide +kernel))
 
 /-- **`decode_op(out, rec)`**: from the entry, the return with `decodeOp` of the record's words at
 `out` (`StatusOpAt`), memory changed only there and in the frame. -/
@@ -207,8 +207,8 @@ theorem decode_op_spec (hp : Placed code k) (h : Pre k m0) :
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- A tag past `5`.
     have h5 := (hc0 hc.1).mp rfl
-    exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
-      (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
+    exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
+      (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_bad _ h5)))
   · -- The dispatch.
     have h5 : ¬ 5 < w m0 0 := fun h' ↦ by simpa using (hc0 hc.1).mpr h'
@@ -226,9 +226,9 @@ theorem decode_op_spec (hp : Placed code k) (h : Pre k m0) :
         (gOf [(20, .load 2 0 8)] (entry.envAt k (gE m0) m0)) s1 := by
       have hpc' : s1.pc = Host.addrOf (k + disp.i) := hpc
       have hcv : (entry.dirty ++ [(0, 0, frameSize)]).all
-          (covered [(20, .load 2 0 8)] [] entry disp) = true := by heavy_decide
+          (covered [(20, .load 2 0 8)] [] entry disp) = true := by decide +kernel
       exact At2.next (B := disp) hA hm hpc' (σ := [(20, .load 2 0 8)]) (p := 4) (lim := [(0, 0, frameSize)])
-        (by heavy_decide) (fresh2_none (Nat.le_refl _)) (fun _ hq ↦ (List.not_mem_nil hq).elim) hbd
+        (by decide +kernel) (fresh2_none (Nat.le_refl _)) (fun _ hq ↦ (List.not_mem_nil hq).elim) hbd
         (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨h20, by omega⟩
     exact disp_final hp h hB
 end

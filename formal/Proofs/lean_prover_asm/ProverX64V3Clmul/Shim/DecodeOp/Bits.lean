@@ -7,7 +7,7 @@ public import Elf.X64.Sym.Basic
 
 The facts `KECCAK`'s walk terms need: a byte merged into a word (`getLsbD_replaceLow8`), a sum or a
 product that is a shift (`add_self_shl`, `mul4`, `mul8`), and the step from a goal over a narrow
-bit-vector to a check over its values (`forall_bv`), which `heavy_decide` closes.
+bit-vector to a check over its values (`forall_bv`), which `decide +kernel` closes.
 -/
 
 namespace ProverX64V3Clmul.Shim.DecodeOp

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.OkPath
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -127,19 +127,19 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   obtain ⟨h3, hle1, -, hbytes, hrb⟩ := ok_res hp hres
   refine At2.walk H.hp hA wFits ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : fits.rs[0]? = some (17, frameSize + 8) := rfl
-  obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
+  obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by decide +kernel) (by rfl)
     hp.rt
   have hrt1' := hrt1
   obtain ⟨σ, hn1, ht1⟩ := hrt1
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
-    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+    exact leaf_ptr0 hA0 hA.fixed hm (by decide +kernel)
   have hrdi : reg s1.data .rdi = c.buf :=
-    (hm.regs .rdi (.load 2 0 8) (by heavy_decide)).trans (out_buf he rfl rfl rfl hA)
+    (hm.regs .rdi (.load 2 0 8) (by decide +kernel)).trans (out_buf he rfl rfl rfl hA)
   have hrsi : reg s1.data .rsi = BitVec.ofNat 64 (resF g 2) :=
-    (hm.regs .rsi (.var 72) (by heavy_decide)).trans (by simp [resF, eval_var])
+    (hm.regs .rsi (.var 72) (by decide +kernel)).trans (by simp [resF, eval_var])
   have hrdx : (reg s1.data .rdx).toNat = bs.length := by
-    rw [show reg s1.data .rdx = g 73 from hm.regs .rdx (.var 73) (by heavy_decide)]
+    rw [show reg s1.data .rdx = g 73 from hm.regs .rdx (.var 73) (by decide +kernel)]
     exact h3 ▸ rfl
   have hdf1 : s1.data.df = false := hm.df.trans hp.df
   have hcapLt := he_cap_lt he
@@ -196,7 +196,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   refine Eventually.bind (At2.call hA hm hpc H.hmemcpy hpre rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a ↦ c.Below a ∨ InRange c.buf c.cap a) (B := afterMemcpy) (P' := QCopied C c x r dp rb)
-    (by heavy_decide) ?_) fun s2 h ↦ KC _ _ (by rwa [hgC] at h)
+    (by decide +kernel) ?_) fun s2 h ↦ KC _ _ (by rwa [hgC] at h)
   intro s2 ⟨⟨⟨d, hpost, hso⟩, hkept⟩, hdf2⟩
   obtain ⟨-, hcopy, hsame2, hsaved⟩ := hpost
   rw [hrdi, hrsi, hrdx] at hcopy
@@ -214,7 +214,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   refine ⟨⟨fun a h ↦ hframe a fun h' ↦ h (.inr (.inl h')), fun a h ↦ ?_, fun r' b n hr' i hi h ↦ ?_,
       hkept, hsaved.1⟩, fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by rfl),
     fun _ hq ↦ (List.not_mem_nil hq).elim, fun _ hq ↦ (List.not_mem_nil hq).elim,
-    fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
+    fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)), ?_⟩
   · rcases h with h | h
     · exact .inl (.inr (.inl h))
@@ -264,8 +264,8 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hrt := hp.rt
     rw [hrb, h1] at hrt
     have h := to_entry H.he (L := L1) (st := false) rfl hA (by simpa [vecBlock] using hrt) hp.agree
-      hp.df hm hpc (σ := []) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) (by rw [gOf_nil]; exact hgw) (by simpa using hst)
+      hp.df hm hpc (σ := []) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) (by rw [gOf_nil]; exact hgw) (by simpa using hst)
       (fun bs' h ↦ by rw [hW] at h; cases h; exact ⟨hle, hbuf⟩)
     rw [gOf_nil] at h
     exact entry1 H.he H.hr H.hp H.hfree H.hdrop h
@@ -280,13 +280,13 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rw [hrb]; simp [vecBlock, h1]
     rw [hrb'] at hrt
     refine (free_call H.he H.hfree (B := lEntry L1 false) (P' := PEntry C c x r false) rfl rfl hA hrt
-      hp.df hm hpc rfl (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide)
-      List.mem_cons_self ?_ (sg := []) (by heavy_decide) (by heavy_decide)
+      hp.df hm hpc rfl (lim := [(0, 0, 8)]) (by decide +kernel) (by rfl) (by decide +kernel)
+      List.mem_cons_self ?_ (sg := []) (by decide +kernel) (by decide +kernel)
       (fun r' bb n h6 hr' ↦ absurd (regions_lt hr') (by simp [afterMemcpy, mk, baseRs]; omega))
       (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       fun s2 hrt2 hdf hb ↦ ?_).bind fun _ h ↦ entry1 H.he H.hr H.hp H.hfree H.hdrop
         (by rwa [gOf_nil] at h)
-    · refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
+    · refine (hm.regs .rdi (.var 72) (by decide +kernel)).trans ?_
       simp [resF, eval_var]
     · rw [gOf_nil]
       rw [List.singleton_append, List.erase_cons_head] at hrt2
