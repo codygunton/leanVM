@@ -706,7 +706,7 @@ theorem poolAt {e : UInt64} (he : e.toNat ≤ 1) :
   swap
   · show WordAt (dmT e) panicCountAddr 8 0
     rw [panic_eq]; exact wordIdx 12 rfl rfl
-  rcases hq with hq | hq | ⟨i, hi, -, hq⟩
+  rcases hq with ⟨-, hq | hq | ⟨i, hi, -, hq⟩⟩
   · exact isSome_of_mapped (mapped_of hp (by rw [hl]; decide)) hq
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega

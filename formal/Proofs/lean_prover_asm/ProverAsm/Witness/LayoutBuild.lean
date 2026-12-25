@@ -527,7 +527,7 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
       ⟨mapped_at (holdB 7 (by decide)) 576 8 (by decide), (wordB 7 (by decide) 576 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (holdB 7 (by decide)) 584 8 (by decide), (wordB 7 (by decide) 584 8 (by decide)).trans (by decide)⟩,
       hw, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
+    · rintro q ⟨-, hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
       · exact mapped_inRange hp hq
       · exact mapped_inRange hw hq
       · obtain rfl : i = 0 := by omega

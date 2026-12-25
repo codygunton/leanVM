@@ -842,7 +842,7 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
       ⟨mapped_at (hold 5 (by decide)) 576 8 (by decide), (word 5 (by decide) 576 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (hold 5 (by decide)) 584 8 (by decide), (word 5 (by decide) 584 8 (by decide)).trans (by decide)⟩,
       hw, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
+    · rintro q ⟨-, hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
       · exact mapped_inRange hp hq
       · exact mapped_inRange hw hq
       · obtain rfl : i = 0 := by omega
@@ -1142,7 +1142,7 @@ theorem rodataSafe (rs : List (BitVec 64 × Nat))
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
-  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  rintro ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega
   · obtain rfl : j = 0 := by omega
