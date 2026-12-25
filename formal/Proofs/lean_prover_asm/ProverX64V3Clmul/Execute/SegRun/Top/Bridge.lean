@@ -100,7 +100,8 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   /-- The `Run`'s bytes are none of the constant reads (`RunOff`), so a write of the `Run`
   (`run.steps += r.steps`) keeps what reads them (`RunEnv`, `ArgsEnv`, `ObjsHeld`, the outputs'
   facts). Producer: `Layout.runOff_of_pre` where `Layout` is built at the entry (`SegRunPre`'s
-  `wOk`, `errConsts`, `runRo`, `segRo`; the kit's part from its two hypotheses). -/
+  `wOk`, `errConsts`, `runRo`, `segRo`, `disj`; the kit's part from `WorkerPre.kitRo`'s bound and
+  the open `hpools`, `hkitReads`). -/
   runOff : ∀ p, InRange c.ra runBytes p → RunOff c p
 
 /-- A byte of a range is its base plus an offset below its length (as
@@ -110,16 +111,41 @@ private theorem inRange_exists {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
   ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
     BitVec.sub_add_cancel]⟩
 
+/-- A byte of `n` bytes from `a` is none of `k` bytes from `b` apart from them. -/
+private theorem inRange_apart_not {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k)
+    (ha : NoWrap a n) (hb : NoWrap b k) (hq : InRange a n q) : ¬ InRange b k q := fun hq' ↦ by
+  unfold NoWrap at ha hb
+  rw [ProverX64V3Clmul.Runtime.inRange_iff ha] at hq
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hb] at hq'
+  clear ha hb
+  unfold Apart at h
+  omega
+
 /-- **`Layout.runOff` at the entry**: the `Run` is written by the call (`WalkW`'s third region),
 so `SegRunPre` keeps it off the shared reads, `roData`, the hints' constants and the vtable's word
 (`wOk`), the error strings (`errConsts`), the constant pools (`runRo`) and `Prediction::args`'
-data (`segRo`: the empty table, the 16-byte constants). The segment workers' kit's read-only data
-and shared reads (`hksRo`, `hksReads`) have no producer in `SegRunPre`: open, for whoever produces
-`RunEnv.kitSafe` (`WorkerPre.kitRo`, ProofSegHole / Agent B). -/
+data (`segRo`: the empty table, the 16-byte constants, the static empty group); the `Mem` and the
+blocks `bl0` apart from it (`disj`).
+
+The segment workers' kit (`c.KS`, a choice of `segments::run`'s proof that `SegRunPre` does not
+name) enters by three hypotheses:
+
+- `hkitRo`: its read-only data is among `walkConsts`. This is `WorkerPre.kitRo`'s statement, about
+  the kit alone: any `WorkerPre c.KS …` gives it (`launch_serial`'s `hpre`), and the worker's kit
+  `SegWalk.Kit.workerKit` (`ro := walkConsts`) by `fun _ h ↦ h`. `SegRunPre` keeps the `Run` off
+  every region of `walkConsts` but the segment's pools.
+- `hpools`: the `Run` off the segment's pools (`SegWalk.segPoolRegions`, six `.rodata` constants
+  `SegRunPre` does not list). OPEN; producer: `SegRunPre.wOk` widened by these regions, as it lists
+  the lookups and `FROBENIUS` (`segments::run`'s caller, `SegRunCaller` / `execute_once`).
+- `hkitReads`: its shared reads among the call's (`c.K.reads`), the `Mem`'s bytes (the g-power
+  table's header at `Mem + 48`) and the call's blocks (the g-power table's, the streams' entries).
+  OPEN; producer: the composition that fixes `c.KS` (`workerKit` of its shared reads), Agent B. -/
 theorem Layout.runOff_of_pre [Host] {c : Ctx}
     (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    (hksRo : ∀ p, InRange c.ra runBytes p → ¬ InRegions c.KS.ro p)
-    (hksReads : ∀ p, InRange c.ra runBytes p → ¬ c.KS.reads p) :
+    (hkitRo : ∀ q, InRegions c.KS.ro q → InRegions SegRun.walkConsts q)
+    (hpools : ∀ p, InRange c.ra runBytes p → ∀ r ∈ SegWalk.segPoolRegions, ¬ InRange r.1 r.2 p)
+    (hkitReads : ∀ q, c.KS.reads q →
+      c.K.reads q ∨ InRegions ((c.ma, WalkMem.memBytes) :: c.bl0) q) :
     ∀ p, InRange c.ra runBytes p → RunOff c p := by
   intro p hp
   have hW : ProverX64V3Clmul.Execute.WalkMem.WalkW c.m0 c.bl0 p :=
@@ -129,11 +155,49 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
     obtain ⟨i, hi, e⟩ := inRange_exists hin
     rw [e] at hW
     exact ((h.segRo.2.1 r hr).2.2.2 i hi).2.2.1 hW
+  have hwc : ∀ r ∈ SegRun.walkConsts, ¬ InRange r.1 r.2 p := by
+    intro r hr hin
+    unfold SegRun.walkConsts at hr
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · rcases List.mem_append.mp hr with hr | hr
+        · rcases List.mem_append.mp hr with hr | hr
+          · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+            exact hlk l hl hin
+          · rcases List.mem_cons.mp hr with rfl | hr
+            · exact hfr hin
+            · rcases List.mem_cons.mp hr with rfl | hr
+              · exact hvt hin
+              · cases hr
+        · exact hpools p hp r hr hin
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · exact hseg (addrOf SegRun.Args.emptyGroupLabel, 16)
+            (List.mem_append_right _ (List.mem_append_right _
+              (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩))) hin
+        · refine hro r ?_ hin
+          unfold roData
+          unfold keccakRoRegions at hr
+          exact List.mem_append_right _ hr
+    · exact (h.errConsts.2.2 p ⟨r, hr, hin⟩).1 hW
+  have hobj : ∀ r ∈ (c.ma, WalkMem.memBytes) :: c.bl0, ¬ InRange r.1 r.2 p := by
+    obtain ⟨hnw, hpw⟩ := h.disj
+    rw [List.pairwise_append] at hpw
+    obtain ⟨hpw4, -, hpwx⟩ := hpw
+    have hnr : NoWrap c.ra runBytes :=
+      hnw (c.ra, runBytes) (List.mem_append_left _ (by simp [Ctx.ra]))
+    intro r hr hin
+    rcases List.mem_cons.mp hr with rfl | hb
+    · have hap : Apart c.ma WalkMem.memBytes c.ra runBytes :=
+        (List.pairwise_cons.mp (List.pairwise_cons.mp hpw4).2).1 _ List.mem_cons_self
+      exact inRange_apart_not hap
+        (hnw (c.ma, WalkMem.memBytes) (List.mem_append_left _ (by simp [Ctx.ma]))) hnr hin hp
+    · exact inRange_apart_not (hpwx (c.ra, runBytes) (by simp [Ctx.ra]) r hb) hnr
+        (hnw r (List.mem_append_right _ hb)) hp hin
   refine ⟨hrd, hro, ?_, hvt, fun he ↦ (h.errConsts.2.2 p he).1 hW,
     fun q hq hin ↦ (h.runRo.2.2 p ⟨_, List.mem_map.mpr ⟨q, hq, rfl⟩, hin⟩).1 hW,
     hseg (addrOf SegRun.Args.emptyTableLabel, 32)
       (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)),
-    fun q hq hin ↦ ?_, hksRo p hp, hksReads p hp⟩
+    fun q hq hin ↦ ?_, fun hk ↦ ?_, fun hk ↦ ?_⟩
   · rintro (⟨l, hl, hin⟩ | hin)
     · exact hlk l hl hin
     · exact hfr hin
@@ -142,6 +206,11 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
     rw [hlen q hq] at hin
     exact hseg (addrOf q.1, 16)
       (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩))) hin
+  · obtain ⟨r, hr, hin⟩ := hkitRo p hk
+    exact hwc r hr hin
+  · rcases hkitReads p hk with hK | ⟨r, hr, hin⟩
+    · exact hrd hK
+    · exact hobj r hr hin
 
 /-- **The `Run`'s steps word is off the constant reads** (`Layout.runOff`). -/
 theorem Layout.stepsWord_off [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
