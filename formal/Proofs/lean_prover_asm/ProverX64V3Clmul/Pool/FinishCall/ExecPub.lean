@@ -67,9 +67,6 @@ thread's parker word, region 3 `syscall`'s GOT slot (read-only). -/
 def parkS : SState := initRo [1, 3] [2456, 24, 4, 8] [(.rsp, .ptr 0 8)] [(gotLabel "syscall", 3)] []
   [(.bin .add .W64 (.reg .r14) (.reg .r15), 1, -24), (.load 1 0 8, 2, -40)]
 
-/-- The vtable of the fixups' job. -/
-def fixVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.21"
-
 end
 
 set_option Elab.async false

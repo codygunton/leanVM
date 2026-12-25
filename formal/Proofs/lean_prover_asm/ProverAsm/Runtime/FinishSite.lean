@@ -53,6 +53,12 @@ def finishFixupsTrampoline : Label :=
 def finishFixupsCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB1d_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB9_10chunks_mutB18_NCINvB9_12for_each_mutB18_NCNvB2a_6finish0E0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1f_"
 
+/-- The vtable of the fixups' job (`.LBB485_567`'s publication writes it to the job). -/
+def fixVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.21"
+
+/-- The vtable of the count pass's job. -/
+def cntVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.22"
+
 /-- The count pass's trampoline. -/
 def finishCountsTrampoline : Label :=
   "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_"

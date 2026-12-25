@@ -1,0 +1,225 @@
+module
+
+public import ProverX64V3Clmul.Pool.FinishCall.App
+public import ProverX64V3Clmul.Runtime.PoolSite
+
+/-!
+# `finish`'s precondition from its call site's facts (x86-64)
+
+`finishPre_of` assembles `FinishPre` (what `finish_spec` takes at `L567`) from what the call site
+holds, sorted by where each fact comes from:
+
+- the cut's facts (`HeadPre`, `FixOuts`: `segments::run`'s `AtCut`);
+- the dispatching thread's pool environment (`PoolSite`);
+- the runtime's state (`RtAt`);
+- the frame's words `finish` reads at `272`, `984` and `992`, and `steps`' header;
+- the rest, by dispatch: `FixRest` (the fixups' dispatch's facts `FixSite` adds to those),
+  `CntRest` (the count pass's, beyond `FixSite`'s), `FinRest` (`FinishPre`'s own).
+
+`L < 2 ^ 55` (`FinishPre.L55`, the pair mask's bound) follows from `FixOuts.outLow`.
+-/
+
+namespace ProverX64V3Clmul.Pool.FinishCall
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+open ProverX64V3Clmul.Execute.SegmentsRun
+open ProverX64V3Clmul.Trace.Append (InLive)
+
+@[expose] public section
+
+section
+variable [Kraken.Labels]
+
+/-- **The fixups' dispatch's facts beyond the cut, the thread and the runtime** (`FixSite` but
+`head`, `pub`, `rt`, `outs`, `tls`, `statOff`; its `pool` the separations of the site's bytes from
+a pool `PoolPre` gives): the frame's place and stacks, the stack's bytes, the statics, the cell and
+`IN_TASK` off the stack, the vtable's `call` slot, the jump table, the job's bytes. -/
+structure FixRest (S Sw Sd : Nat) (R it cell base : BitVec 64) (L T : Nat) (σ : RtState)
+    (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
+    (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (d : DataMem) : Prop where
+  frame : FrameFit S R
+  align : R.toNat % 16 = 0
+  frameLow : R.toNat + 2448 ≤ 2 ^ 63
+  sw : Sw ≤ S
+  sd : Sd + drainFrame ≤ S
+  lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
+  got : GotApart (R - BitVec.ofNat 64 (S + 8)) (S + 2456)
+  statLow : ∀ q, ProverX64V3Clmul.Runtime.Statics q → ¬ stk R S q
+  cellLow : ∀ i < 8, ¬ stk R S (cell + BitVec.ofNat 64 i)
+  itLow : ¬ stk R S it
+  vt : WordAt d (fixVtA + BitVec.ofNat 64 vtableCall) 8
+    (Kraken.label! finishFixupsTrampoline).toBitVec.toNat
+  vtNw : NoWrap fixVtA (vtableCall + 8)
+  vtOff : ∀ i < 8, ¬ stk R S (fixVtA + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
+    ¬ InRange it 1 (fixVtA + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  jt : ∀ i < 6, JTEntryAt d i
+  jtLow : ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63 ∧ ∀ k < L, ¬ segReg fx k q
+  frameSeg : ∀ q, stk R S q → ∀ k < L, ¬ segReg fx k q
+  far : ∀ q, FixFar fx base L sb q → ¬ stk R S q ∧ ¬ InRange it 1 q
+  rtOff : ∀ q, stk R S q ∨ InRange it 1 q ∨ FixFar fx base L sb q → OffRt σ T tbs off lines q
+  statSeg : ∀ q, ProverX64V3Clmul.Runtime.Statics q → ∀ k < L, ¬ segReg fx k q
+  poolSep : 2 ≤ T → ∀ p wp, PoolPre p wp T it cell σ d →
+    (∀ q, PoolMem p wp T d q → ¬ stk R S q) ∧
+    (∀ i < 8, ¬ PoolMem p wp T d (vtA fixVt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)) ∧
+    ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d q
+
+/-- **The count pass's facts beyond the fixups' dispatch's, the cut, the thread and the runtime**
+(`CntSite` but what `FixSite`, `HeadPre`, `FixOuts`, `PoolSite` and `RtAt` give): the allocation's
+stack, the count pass's vtable slot, the outputs' end and the run's state (`rs`: the counts at
+`tot`, `P` of them), the segments' count arrays (`seg`), the counts, the job's bytes; its `pool` the
+separations of the site's bytes from a pool `PoolPre` gives. -/
+structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → BitVec 64) (L P T : Nat)
+    (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (cell : BitVec 64)
+    (d : DataMem) : Prop where
+  sa : Sa ≤ S
+  vt : WordAt d cntVtSlot 8 (Kraken.label! finishCountsTrampoline).toBitVec.toNat
+  vtNw : NoWrap (vtA cntVt) (vtableCall + 8)
+  vtOff : ∀ i < 8, ¬ stk R S (cntVtSlot + BitVec.ofNat 64 i) ∧ ¬ InRange it 1 (cntVtSlot + BitVec.ofNat 64 i) ∧
+    ¬ σ.own (cntVtSlot + BitVec.ofNat 64 i)
+  wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat
+  rsTot : WordAt d (rs + 32#64) 8 tot.toNat
+  rsP : WordAt d (rs + 40#64) 8 P
+  rsNw : NoWrap (rs + 32#64) 16
+  segW : ∀ k < L, WordAt d (outW base k) 8 (seg k).toNat
+  cnt : CountsApart tot seg L P cell
+  cntM : ∀ j < P, ∀ q < L + 1, Mapped d (countAddr tot seg j q) 4
+  cntNw : ∀ j < P, ∀ q < L + 1, (countAddr tot seg j q).toNat + 4 ≤ 2 ^ 64
+  totNw : tot.toNat + 4 * P < 2 ^ 64
+  far : ∀ q, CntFar base rs tot seg L P q → ¬ stk R S q ∧ ¬ InRange it 1 q ∧
+    ¬ ProverX64V3Clmul.Runtime.Statics q
+  frameCnt : ∀ q, stk R S q → ∀ j < P, ¬ slotReg tot seg L j q
+  farCnt : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q → ∀ j < P, ¬ slotReg tot seg L j q
+  rtOff : ∀ q, stk R S q ∨ InRange it 1 q ∨ CntFar base rs tot seg L P q → OffRt σ T tbs off lines q
+  statCnt : ∀ q, ProverX64V3Clmul.Runtime.Statics q → ∀ j < P, ¬ slotReg tot seg L j q
+  poolSep : 2 ≤ T → ∀ p wp, PoolPre p wp T it cell σ d →
+    (∀ q, PoolMem p wp T d q → ¬ stk R S q) ∧
+    (∀ i < 8, ¬ PoolMem p wp T d (vtA cntVt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)) ∧
+    ∀ q, CntFar base rs tot seg L P q → ¬ PoolMem p wp T d q
+
+/-- **`FinishPre`'s own facts beyond the frame's words, `steps`' header, the thread and the cut**
+(`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMask`, `wRows`, `hdr`). -/
+structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
+    (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
+    (len0 : Nat) (B0 : List UInt8) (ln : Nat → BitVec 64) (nl : Nat → Nat) (tbk rows : BitVec 64)
+    (d : DataMem) : Prop where
+  apart : FixupsApart fx L cell
+  cntSeg : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
+    InRange cell 8 q ∨ InRange cntVtSlot 8 q → ∀ k < L, ¬ segReg fx k q
+  vtOff : ∀ i < 8, OffRt σ T tbs off lines (cntVtSlot + BitVec.ofNat 64 i)
+  sr : Sr ≤ S
+  sm : Sm ≤ S
+  sap : Sap + 232 ≤ S
+  sf : Sf + 8 ≤ S
+  cap63 : 200 * h0.cap.toNat < 2 ^ 63
+  bytes : BytesAt d h0.ptr B0
+  B0len : B0.length = 200 * len0
+  blk : BlocksLive σ d (h0.block 200)
+  blkLine : ∀ b ∈ h0.block 200, 0 < b.2 ∧ ∀ i < T, b ≠ lineBlock (lines i)
+  outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
+  outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
+  srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
+  quiet : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
+    Quiet R S it T σ tbs off lines fx L tot seg P d q
+  svNw : NoWrap sv 24
+  svGot : GotApart sv 24
+  svBlk : ∀ q, InRange sv 24 q → ¬ InRegions (h0.block 200) q
+  outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
+  srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
+  stkLive : ∀ q, stk R S q → ¬ InLive σ q
+  app : ∃ A : ASrc, AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
+
+/-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
+theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L : Nat}
+    {sb : BitVec 64 → Prop} {d : DataMem} (h : FixOuts fx base L sb d) : L < 2 ^ 55 := by
+  have := h.outLow
+  omega
+
+/-- **`FinishPre` from its call site's facts**: the cut's (`HeadPre`, `FixOuts`), the thread's
+(`PoolSite`), the runtime's state (`RtAt`), the frame's words `finish` reads (`steps` at `272`, the
+pair mask `2 ^ 55 - 2` at `984`, the `RowSet` at `992`), `steps`' header, and the rest by dispatch
+(`FixRest`, `CntRest`, `FinRest`). -/
+theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base rs tot : BitVec 64}
+    {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
+    {sv : BitVec 64} {h0 : VecHdr} {len0 : Nat} {B0 : List UInt8} {ln : Nat → BitVec 64}
+    {nl : Nat → Nat} {tbk rows : BitVec 64} {d : DataMem}
+    (hh : HeadPre R it base L T d) (ho : FixOuts fx base L sb d)
+    (PS : PoolSite T it cell w0 σ tbs off lines d) (hrt : RtAt rt σ d)
+    (wSv : WordAt d (R + 272#64) 8 sv.toNat) (wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2))
+    (wRs : WordAt d (R + 120#64) 8 rs.toNat)
+    (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
+    (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
+    (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
+    (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 B0
+      ln nl tbk rows d) :
+    FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
+      len0 B0 ln nl tbk rows d where
+  fix :=
+    { head := hh, pub := PS.pub, frame := F.frame, align := F.align, frameLow := F.frameLow
+      sw := F.sw, sd := F.sd, lowOk := F.lowOk, got := F.got, rt := hrt, statLow := F.statLow
+      cellLow := F.cellLow, itLow := F.itLow, vt := F.vt, vtNw := F.vtNw, vtOff := F.vtOff
+      outs := ho, jt := F.jt, jtLow := F.jtLow, frameSeg := F.frameSeg, far := F.far, tls := PS.tls
+      rtOff := F.rtOff, statOff := PS.statOff, statSeg := F.statSeg
+      pool := fun hT ↦ by
+        obtain ⟨p, wp, hpp, hoff⟩ := PS.pool hT
+        obtain ⟨hlow, hvt, hfar⟩ := F.poolSep hT p wp hpp
+        exact ⟨p, wp, ⟨hpp, hlow, hvt⟩, hoff, hfar⟩ }
+  cnt :=
+    { frame := F.frame, align := F.align, sw := F.sw, sd := F.sd, sa := C.sa, lowOk := F.lowOk
+      got := F.got, rt := hrt, topo := PS.pub.topo, topoNw := PS.pub.topoNw, poolNw := PS.pub.poolNw
+      panicNw := PS.pub.panicNw
+      tlt := by have := hh.T32; omega
+      cellW := PS.pub.cellW, w0 := PS.pub.w0, itm := hh.itW.1, itNw := hh.itNw
+      itStatics := PS.pub.itStatics, itCell := PS.pub.itCell, itOwn := PS.pub.itOwn
+      itGot := PS.pub.itGot, statLow := F.statLow, cellLow := F.cellLow
+      cellOwn := fun i hi ↦ (PS.cellOff i hi).1
+      itLow := F.itLow, vt := C.vt, vtNw := C.vtNw, vtOff := C.vtOff, wL := hh.wL, wBase := hh.wBase
+      wEnd := C.wEnd, wIt := hh.wIt, wRs := wRs, rsTot := C.rsTot, rsP := C.rsP, rsNw := C.rsNw
+      outs := ho.outs
+      outNw := by have := ho.outLow; omega
+      o64 := by have := ho.outLow; omega
+      segW := C.segW, cnt := C.cnt, cntM := C.cntM, cntNw := C.cntNw, totNw := C.totNw
+      far := C.far, frameCnt := C.frameCnt, farCnt := C.farCnt, tls := PS.tls, rtOff := C.rtOff
+      statOff := PS.statOff, statCnt := C.statCnt
+      pool := fun hT ↦ by
+        obtain ⟨p, wp, hpp, hoff⟩ := PS.pool hT
+        obtain ⟨hlow, hvt, hfar⟩ := C.poolSep hT p wp hpp
+        exact ⟨p, wp, ⟨hpp, hlow, hvt⟩, hoff, hfar⟩ }
+  apart := N.apart
+  cntSeg := N.cntSeg
+  cellOff := PS.cellOff
+  vtOff := N.vtOff
+  statM := PS.statM
+  sr := N.sr
+  sm := N.sm
+  sap := N.sap
+  sf := N.sf
+  L55 := ho.L55
+  wSv := wSv
+  wMask := wMask
+  wRows := wRows
+  hdr := hdr
+  cap63 := N.cap63
+  bytes := N.bytes
+  B0len := N.B0len
+  blk := N.blk
+  blkLine := N.blkLine
+  outLn := N.outLn
+  outNl := N.outNl
+  srcNw := N.srcNw
+  quiet := N.quiet
+  svNw := N.svNw
+  svGot := N.svGot
+  svBlk := N.svBlk
+  outSteps := N.outSteps
+  srcSteps := N.srcSteps
+  stkLive := N.stkLive
+  app := N.app
+
+end
+
+end
+
+end ProverX64V3Clmul.Pool.FinishCall

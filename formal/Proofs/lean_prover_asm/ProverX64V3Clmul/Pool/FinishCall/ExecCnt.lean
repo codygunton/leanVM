@@ -22,9 +22,6 @@ open ProverX64V3Clmul.Runtime (wroteAt untouched)
 
 @[expose] public section
 
-/-- The count pass's job's vtable. -/
-def cntVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.22"
-
 /-- The jumps of the count pass's dispatch, from `jumpTable code`. -/
 def cjt : List (Nat × Nat) :=
   [(3852, 3924), (3861, 4967), (3863, 3877), (3876, 4249), (3883, 3899), (3898, 3892), (3902, 3920),
@@ -75,7 +72,7 @@ def cntLock : LockCode where
   sW0 := 5119
   sLock := 4495
   lo := 128
-  vt := cntVt
+  vt := ProverAsm.Runtime.cntVt
   nS := .load 0 88 8
   s0 := cL.S0
   s1 := cL.S1
