@@ -501,12 +501,16 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
     if missing:
         sys.exit(f"placement.py: lists of {CONTRACTS} not in DumpTables.lean or DumpProofTables.lean: "
                  + ", ".join(missing))
+    proof_lists = [t for t in lists if t not in names]
     lists = [t for t in lists if t in names]
     tables = set()
     for t in lists:
         tables |= lean.labels(t)
     consts = cfg.get("constants", [])
     bad_consts = check_constants(consts, tables, asm, all_dirs)
+    stated = tables | {c["label"] for c in consts}
+    bad_consts += [f"{lab}: in the proofs' list {t}, and neither a table of the statement's lists nor a constant"
+                   for t in proof_lists for lab in sorted(lean.labels(t) - stated)]
     if bad_consts:
         sys.exit("placement.py: `constants` of rodata-contracts.json:\n  " + "\n  ".join(bad_consts))
     tables |= {c["label"] for c in consts}

@@ -40,7 +40,10 @@ and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.L
 `.LCPI420_5` and `.LCPI426_0` at 16; `layout_of`'s `.LCPI327_2` and `offset_coords`' `.LCPI469_0` at 32 and
 `.LCPI327_5` at 16; `keccak_gkr`'s `prove_layer`'s `.LCPI228_0`, `.LCPI228_22` and `.LCPI228_23` at 32 and
 `.LCPI228_3` at 16; `weights_of`'s `.LCPI1159_8` at 32 and `.LCPI1159_0` to `.LCPI1159_4` at 16;
-`BusForm::scaled`'s `.LCPI334_0` at 16; `cpu::segments::run`'s `.LCPI485_0` to `.LCPI485_2` at 16 and
+`BusForm::scaled`'s `.LCPI334_0` at 16; `cpu::segments::run`'s `.LCPI485_0` to `.LCPI485_2` at 16, the lookups of
+`cpu::hints` and of the two walks (`.LCPI480_0`, `.LCPI484_0`, `.LCPI484_1`, `.LCPI498_0`, `.LCPI520_0`, `.LCPI540_0`,
+`.LCPI546_0`, `.LCPI551_0`), `Prediction::args`' (`.LCPI502_0` to `.LCPI502_2`), a `reserve_rehash`'s `.LCPI276_0` and
+hashbrown's static empty group (`.Lanon.607ba1a7bd7acfc380732952602b524f.14`) at 16, and
 `isa::keccak::place_value`'s `.LCPI195_0` at 32;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
@@ -79,7 +82,9 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0",
       ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0",
       ".LCPI327_5", ".LCPI228_3", ".LCPI1159_0", ".LCPI1159_1", ".LCPI1159_2", ".LCPI1159_3", ".LCPI1159_4",
-      ".LCPI334_0", ".LCPI485_0", ".LCPI485_1", ".LCPI485_2"] then 16 else 1
+      ".LCPI334_0", ".LCPI485_0", ".LCPI485_1", ".LCPI485_2",
+      ".LCPI276_0", ".LCPI480_0", ".LCPI484_0", ".LCPI484_1", ".LCPI498_0", ".LCPI502_0", ".LCPI502_1", ".LCPI502_2",
+      ".LCPI520_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", ".Lanon.607ba1a7bd7acfc380732952602b524f.14"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
