@@ -247,6 +247,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet m (S + segRunFrame) p ∧ ¬ TableMem tb p
+  /-- The shared reads none of a GOT slot's bytes, which the segment workers' precondition asks
+  (`SegRun.WorkerPre.readsOk`, for `SegWalkPre.readsOk`). Producer: `SegRunCaller.readsGot`. -/
+  readsGot : ∀ p, K.reads p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
   counts : CountsOk x.1 x.2.1
   /-- The cells' access counts and the pcs' execution counts are the steps `es`' (`esCnt`,
   `esBc`), as `walk::<Mem>`'s precondition takes them (`WalkMemPre.cnts`). -/

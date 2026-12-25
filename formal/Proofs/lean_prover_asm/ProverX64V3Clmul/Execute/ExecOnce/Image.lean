@@ -202,6 +202,11 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet m (S + segRunFrame) p ∧ ¬ TableMem tb p
+  /-- `SegRunPre.readsGot`. OPEN; producer: the composition that fixes the walk kit's shared reads
+  (`execute_once` at `segments::run`'s call): a live block's bytes by `GotSlots`, the program's, the
+  witness's and the plan's first words by where the caller holds them. `ExecuteOncePre` does not
+  place the GOT slots relative to the program or the witness. -/
+  readsGot : ∀ p, K.reads p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
   counts : CountsOk x.1 x.2.1
   cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
     x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es
@@ -256,6 +261,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   planWF := hC.planWF
   ins := hC.ins
   readsOk := hC.readsOk
+  readsGot := hC.readsGot
   counts := hC.counts
   cnts := hC.cnts
   empty := hC.empty
