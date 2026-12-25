@@ -931,7 +931,8 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (htrC : Placed ProverX64V3Clmul.Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec c.rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true c.rt Sr)
     (hcpy : MemcpySpec Sm) {tbk : BitVec 64}
-    (happ : ProverX64V3Clmul.Trace.Append.RowSetAppendSpec c.rt Sap Sw Sd tbk) (hfree : FreeSpec c.rt Sf)
+    (happ : ProverX64V3Clmul.Trace.Append.RowSetAppendSpec c.rt Sap Sw Sd tbk cell off)
+    (hfree : FreeSpec c.rt Sf)
     {seg : Nat → BitVec 64} {w0 : Nat} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}

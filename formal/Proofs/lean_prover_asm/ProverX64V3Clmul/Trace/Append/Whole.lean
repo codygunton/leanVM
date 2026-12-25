@@ -288,15 +288,18 @@ each dispatch's end to its join's end by `hjoinX_spec` and `hjoin_spec`, then th
 theorem append_spec (hcode : Placed code K0)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
-    {tbk : BitVec 64} (htls : TlsGetAddrSpec rt Sw tbk) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt S)
-    (hdr : ∀ A : AGhost, A.tbk = tbk → DrainSpecRaceFree rt Sd A.cell A.off)
+    {tbk cell : BitVec 64} {off : Nat} (htls : TlsGetAddrSpec rt Sw tbk) (hplt : PltJmp "__tls_get_addr")
+    (hfree : FreeSpec rt S) (hdr : DrainSpecRaceFree rt Sd cell off)
     (hjob : ∀ A : AGhost, A.tbk = tbk → ∀ tb, TblJob rt Sd A tb) :
-    RowSetAppendSpec rt S Sw Sd tbk := by
-  intro A hA m0 hpre
+    RowSetAppendSpec rt S Sw Sd tbk cell off := by
+  intro A hA hcell hoff m0 hpre
+  have hd : DrainSpecRaceFree rt Sd A.cell A.off := by
+    rw [hcell, hoff]
+    exact hdr
   have hentry : Kraken.label! rowSetAppendSym = Host.addrOf (K0 + Tbl.xor.tOff + 0) := hcode.label (j := 0) rfl
   rw [hentry]
-  have hJX : HJoinX K0 rt S Sw Sd A m0 := hjoinX_spec hcode (hdr A hA) (hjob A hA .xor)
-  have hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0 := fun tb _ ↦ hjoin_spec tb hcode (hdr A hA) (hjob A hA tb)
+  have hJX : HJoinX K0 rt S Sw Sd A m0 := hjoinX_spec hcode hd (hjob A hA .xor)
+  have hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0 := fun tb _ ↦ hjoin_spec tb hcode hd (hjob A hA tb)
   refine stop_bind (chain_spec hcode hgrow hmal hres hwake (hA ▸ htls) hplt hfree hpre hJX hJ rfl rfl)
     fun st7 ⟨hpc7, σ7, X7, hH7, hXF, _, hXtls, hb7, hl7, hW7, hWm7, hFr7⟩ ↦ ?_
   obtain ⟨hsv, hup, hFn, hrsp0⟩ := tail_hyps hpre hXF hb7 hl7 fun q h ↦ (hW7 q h).1

@@ -107,8 +107,8 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     (hpool : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m1 ∧
       ∀ q, InRange wp (workerBytes * T) q → m1.get? q = d.get? q)
     (ho : CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 m1 m2 σ2 l2 b) :
-    RestPre rt (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm) it Sa Sap Sw Sd Sf tbk rows b L
-      (8 * L) := by
+    RestPre rt (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm) it Sa Sap Sw Sd Sf tbk cell off
+      rows b L (8 * L) := by
   obtain ⟨rr2, hrt2, htls2, hs2, hfw2, hcap, hbuf, hbl, hpool2, hbline⟩ := ho
   have hf := h.fix
   have hc := h.cnt
@@ -294,7 +294,7 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
     (hcpy : MemcpySpec Sm) {tbk : BitVec 64}
-    (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
+    (happ : RowSetAppendSpec rt Sap Sw Sd tbk cell off)
     (hfree : FreeSpec rt Sf) {R it base rs tot : BitVec 64} {seg : Nat → BitVec 64} {L P T w0 : Nat}
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop} {sv : BitVec 64} {h0 : VecHdr}
@@ -327,10 +327,11 @@ theorem finishSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd S
     {kf kc : Nat} (htrF : Placed Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
-    (hcpy : MemcpySpec Sm) (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk)
+    (hcpy : MemcpySpec Sm)
+    (happ : ∀ tbk cell off, RowSetAppendSpec rt Sap Sw Sd tbk cell off)
     (hfree : FreeSpec rt Sf) : FinishSpec k rt S Sw Sd Sa Sr Sm Sap Sf :=
   fun _ _ cell _ _ _ _ _ _ _ _ _ _ off _ _ _ _ _ _ _ _ _ tbk _ _ h hpc hrsp hdf ↦
-    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy (happ tbk) hfree h hpc hrsp
+    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy (happ tbk cell off) hfree h hpc hrsp
       hdf
 
 end

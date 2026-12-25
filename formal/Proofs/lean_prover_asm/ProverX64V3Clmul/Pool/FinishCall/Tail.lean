@@ -34,23 +34,24 @@ section
 variable [Kraken.Labels]
 
 /-- **`RowSet::append`'s precondition from the call site** `m`: at the call `m1` (the call site with
-the return address, RDI `rows`, RSI the parts, RDX `L`) the caller's values `G` with `AppendCallPre`;
-the append writes neither the stack nor the frame, and keeps the parts' and the buffer's blocks live.
--/
-def AppCall (rt : Runtime) (T Sap Sw Sd : Nat) (tbk R rows pp bp : BitVec 64) (σ : RtState)
-    (L bc nb : Nat) (m : MachineData) : Prop :=
+the return address, RDI `rows`, RSI the parts, RDX `L`) the caller's values `G` with `AppendCallPre`,
+its thread's block `tbk`, `WORKER_ID` at `cell`, `SCRATCH` at the `@DTPOFF` `off`; the
+append writes neither the stack nor the frame, and keeps the parts' and the buffer's blocks live. -/
+def AppCall (rt : Runtime) (T Sap Sw Sd : Nat) (tbk cell : BitVec 64) (off : Nat)
+    (R rows pp bp : BitVec 64) (σ : RtState) (L bc nb : Nat) (m : MachineData) : Prop :=
   ∀ m1 : MachineData, reg m1 .rsp = R - 8#64 → reg m1 .rdi = rows → reg m1 .rsi = pp →
     reg m1 .rdx = BitVec.ofNat 64 L → m1.df = false → Kept m.dmem m1.dmem →
     SameOutside m.dmem m1.dmem (InRange (R - 8#64) 8) →
-    ∃ G : CallG, G.tbk = tbk ∧ G.σ = σ ∧ AppendCallPre rt Sap Sw Sd G m1 ∧
+    ∃ G : CallG, G.tbk = tbk ∧ G.cell = cell ∧ G.off = off ∧ G.σ = σ ∧
+      AppendCallPre rt Sap Sw Sd G m1 ∧
       (∀ q, scratchRet m T q ∨ InRange R 2448 q → ¬ AppW (G.ghost m1.dmem) m1 q) ∧
       (L ≠ 0 → (G.ghost m1.dmem).KeepBlk (pp, 24 * L)) ∧ (bc ≠ 0 → (G.ghost m1.dmem).KeepBlk (bp, nb))
 
 /-- **At `RowSet::append`'s call site** (`4663`), the frame at `R` (RSP), the runtime at `σ`, the
 stack of `T` bytes below RSP; `L` outputs, their base `base`, the parts at `pp` (RBX), the `RowSet`
 `rows`; the buffer at `bp` of `nb` bytes, its capacity `bc`. -/
-structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk R rows base pp bp : BitVec 64)
-    (σ : RtState) (L bc nb : Nat) (m : MachineData) : Prop where
+structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk cell : BitVec 64) (off : Nat)
+    (R rows base pp bp : BitVec 64) (σ : RtState) (L bc nb : Nat) (m : MachineData) : Prop where
   rsp : reg m .rsp = R
   df : m.df = false
   rbx : reg m .rbx = pp
@@ -74,7 +75,7 @@ structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk R rows base pp bp :
   partsLive : L ≠ 0 → (pp, 24 * L) ∈ σ.live
   bufLive : bc ≠ 0 → (bp, nb) ∈ σ.live
   ne : L ≠ 0 → bc ≠ 0 → (pp, 24 * L) ≠ (bp, nb)
-  call : AppCall rt T Sap Sw Sd tbk R rows pp bp σ L bc nb m
+  call : AppCall rt T Sap Sw Sd tbk cell off R rows pp bp σ L bc nb m
 
 /-- What the frees give the runtime back. -/
 def Freed (pp bp : BitVec 64) (L bc nb : Nat) (q : BitVec 64) : Prop :=
@@ -243,9 +244,9 @@ section
 variable [Host] {k : Nat} {rt : Runtime}
 
 omit [Host] in
-theorem tail_frame_mapped [Kraken.Labels] {T Sap Sw Sd Sf : Nat} {tbk R rows base pp bp : BitVec 64}
-    {σ : RtState} {L bc nb : Nat} {m : MachineData}
-    (h : TailPre rt T Sap Sw Sd Sf tbk R rows base pp bp σ L bc nb m) :
+theorem tail_frame_mapped [Kraken.Labels] {T Sap Sw Sd Sf off : Nat}
+    {tbk cell R rows base pp bp : BitVec 64} {σ : RtState} {L bc nb : Nat} {m : MachineData}
+    (h : TailPre rt T Sap Sw Sd Sf tbk cell off R rows base pp bp σ L bc nb m) :
     ∀ i < 2456, (m.dmem.get? (R - 8#64 + BitVec.ofNat 64 i)).isSome := by
   intro i hi
   have hT := h.tLo
@@ -285,9 +286,10 @@ theorem tail_word [Kraken.Labels] {R : BitVec 64} {m mx : MachineData}
 
 /-- **`finish`'s tail** (`4663` to `L752`, `4679`): `RowSet::append` from its caller's
 precondition, then the two `free`s. -/
-theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf : Nat} {tbk R rows base pp bp : BitVec 64}
-    {σ : RtState} {L bc nb : Nat} (happ : RowSetAppendSpec rt Sap Sw Sd tbk) (hfree : FreeSpec rt Sf)
-    {st : MachineState} (h : TailPre rt T Sap Sw Sd Sf tbk R rows base pp bp σ L bc nb st.data)
+theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf off : Nat}
+    {tbk cell R rows base pp bp : BitVec 64} {σ : RtState} {L bc nb : Nat}
+    (happ : RowSetAppendSpec rt Sap Sw Sd tbk cell off) (hfree : FreeSpec rt Sf)
+    {st : MachineState} (h : TailPre rt T Sap Sw Sd Sf tbk cell off R rows base pp bp σ L bc nb st.data)
     (hpc : st.pc = Host.addrOf (k + 4663)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 4679) ∧
       TailPost rt T Sap Sw Sd tbk R pp bp σ L bc nb st.data st'.data)) st := by
@@ -342,9 +344,9 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf : Nat} {tbk R rows base p
     show (Sym.load 0 (16 + 8) 8).eval env = _
     exact renv_word h.wL
   have hdf1 : st1.data.df = false := hm1.df.trans h.df
-  obtain ⟨G, hGt, hGσ, hcp, happW, hkP, hkB⟩ :=
+  obtain ⟨G, hGt, hGc, hGo, hGσ, hcp, happW, hkP, hkB⟩ :=
     h.call st1.data hrsp1 hrdi hrsi hrdx hdf1 hk01 hso1
-  refine call_leafS (env := env) (l := rowSetAppendL) hpc1 (happ (G.ghost st1.data.dmem) hGt)
+  refine call_leafS (env := env) (l := rowSetAppendL) hpc1 (happ (G.ghost st1.data.dmem) hGt hGc hGo)
     (append_call_pre hcp) ?_ fun st' hs' ↦ .done _ (.inl hs')
   rintro st2 hpc2 hrsp2 hpost
   obtain ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep⟩ := hpost
