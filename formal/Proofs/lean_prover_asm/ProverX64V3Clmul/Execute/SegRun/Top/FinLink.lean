@@ -47,7 +47,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
-  StepsSite StepsApart OutsSite stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
+  StepsSite StepsApart OutsSite QuietBase stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
@@ -342,6 +342,82 @@ theorem AtFin.outsSite (h : AtFin c s t yp p n es' bl own σ tb st) {it base : B
   obtain ⟨b, hb, hin⟩ := (hv j hj).2.2.2 q hq
   exact (h.ownSep hhdr hb).2 q hin
 
+/-- The call's stack (`scratchRet` of `segments::run`'s) does not wrap (`Sofar.rtPre`). -/
+theorem AtFin.stackNw (h : AtFin c s t yp p n es' bl own σ tb st) :
+    NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) := by
+  obtain ⟨⟨hS1, hS2, -⟩, -⟩ := h.base.sofar.rtPre
+  have hS1' : c.S + segRunFrame ≤ (rspOf c.m0).toNat := hS1
+  have hS2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := hS2
+  unfold NoWrap
+  rw [sub_ofNat_toNat hS1']
+  exact stack_noWrap hS1' hS2'
+
+omit [Host] in
+/-- A byte none of the GOT slots is apart from them. -/
+private theorem gotApart_one {q : BitVec 64} (h : OffGot q) : GotApart q 1 := by
+  intro l hl i hi hin
+  have hlt : (gotAddr l + BitVec.ofNat 64 i - q).toNat < 1 := hin
+  have h0 : (gotAddr l + BitVec.ofNat 64 i - q).toNat = 0 := Nat.lt_one_iff.mp hlt
+  have h1 : gotAddr l + BitVec.ofNat 64 i - q = 0#64 := BitVec.eq_of_toNat_eq (by simp [h0])
+  have h2 := BitVec.sub_add_cancel (gotAddr l + BitVec.ofNat 64 i) q
+  rw [h1, BitVec.zero_add] at h2
+  exact h l hl i hi h2
+
+/-- **`Quiet`'s part from the call's own state at `AtFin`** (`QuietBase`) for `steps`' header, its
+block and the outputs' sources: each byte is one the call writes itself (an object, a block of
+`bl ++ own`: `Sofar.wOk`, data memory, none of the runtime's or the GOT slots'); in no line
+(the header: apart from every live block, `Sofar.objsLive`; a block: `LinesOffLv.not_inRange`); off
+the stack (`Sofar.objsOff`, `Sofar.stackLive`). -/
+theorem AtFin.quietBase (h : AtFin c s t yp p n es' bl own σ tb st) {L : Nat} {h0 : VecHdr}
+    {len0 : Nat} {lines : Nat → BitVec 64 × Nat} {ln : Nat → BitVec 64} {nl : Nat → Nat}
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0)
+    (hlive : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
+    (hlo : LinesOffLv c.threads lines (bl ++ own)) (hsrc : SrcIn own L ln nl) :
+    ∀ q, InRange c.la 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
+      QuietBase c.R (finS c) c.threads σ lines st.data.dmem q := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hobj, -⟩ := h.model
+  obtain ⟨_, _, _, _, _, _, hk, -, -, -, -, -, hv, -, hbl, -⟩ := hobj
+  have e0 : h0 = hk := vecHdr_eq hhdr hv
+  have so := h.base.sofar
+  have hlv : ∀ b ∈ bl ++ own, b ∈ σ.live := fun b hb ↦ so.live_of_lv hb
+  have hnwS := h.stackNw
+  have hw : ∀ q, Wable c (bl ++ own) q →
+      (st.data.dmem.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 :=
+    fun q hq ↦ ⟨(so.wOk q hq).2.2.2.2, (so.wOk q hq).1, gotApart_one (so.wOk q hq).2.2.2.1⟩
+  have hblk : ∀ b ∈ bl ++ own, ∀ q, InRange b.1 b.2 q →
+      QuietBase c.R (finS c) c.threads σ lines st.data.dmem q := by
+    intro b hb q hq
+    obtain ⟨hm, hno, hg⟩ := hw q (Or.inr ⟨b, List.mem_append_right _ hb, hq⟩)
+    have hbL := hlv b hb
+    exact ⟨hm, hno, hg, fun i hi ↦ hlo.not_inRange so.apart hlv hlive hb hi hq,
+      fun hs ↦ not_inRange_of_apart (so.stackLive b hbL) (so.apart.2.2 b hbL).2.1 hnwS hq
+        ((stk_iff c st.data.dmem q).1 hs)⟩
+  intro q hq
+  rcases hq with hq | ⟨b, hb, hin⟩ | ⟨j, hj, hin⟩
+  · have hobj : (c.la, 24) ∈ objRegions c :=
+      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] from
+        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+        (c.ra, runBytes), (c.la, 24)] :=
+      List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ List.mem_cons_self)))
+    have nla : NoWrap c.la 24 := h.objs.1.1 _ (List.mem_append_left _ (List.mem_append_left _ hla))
+    obtain ⟨hm, hno, hg⟩ := hw q (Or.inr ⟨(c.la, 24), List.mem_append_left _ hobj, hq⟩)
+    refine ⟨hm, hno, hg, fun i hi hl ↦ ?_, fun hs ↦ ?_⟩
+    · rcases Nat.eq_zero_or_pos (lines i).2 with hz | hpos
+      · unfold InRange at hl
+        simp [lineBlock, hz] at hl
+      · have hL := hlive i hi hpos
+        exact not_inRange_of_apart (so.objsLive _ hobj _ hL) nla (so.apart.2.2 _ hL).2.1 hq hl
+    · exact not_inRange_of_apart (so.objsOff _ hobj) nla hnwS hq ((stk_iff c st.data.dmem q).1 hs)
+  · have hb' : b ∈ bl ++ own := List.mem_append_left _ (by
+      rw [hbl]
+      rw [e0] at hb
+      exact List.mem_append_right _ hb)
+    exact hblk b hb' q hin
+  · obtain ⟨b, hb, hin'⟩ := hsrc j hj q hin
+    exact hblk b (List.mem_append_right _ hb) q hin'
+
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
   have hp := h.base.sofar.rtPre
@@ -569,7 +645,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
-    (hlo : LinesOffLv c.threads lines (bl ++ own))
+    (hsrc : SrcIn own L ln nl) (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
@@ -584,7 +660,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
-    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo) N
+    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
+    (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -612,14 +689,14 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
-    (hlo : LinesOffLv c.threads lines (bl ++ own))
+    (hsrc : SrcIn own L ln nl) (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St O hlo N) h.base.at'.1
+    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St O hsrc hlo N) h.base.at'.1
     h.base.at'.2 h.base.df
 
 end
