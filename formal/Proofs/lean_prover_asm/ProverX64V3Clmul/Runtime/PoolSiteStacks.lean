@@ -40,20 +40,24 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 section
 variable [Kraken.Labels] {σ σ' : RtState} {P Q : BitVec 64 → Prop} {d : DataMem}
 
+omit [Kraken.Labels] in
 /-- `OffLiveOn` of fewer bytes. -/
 theorem OffLiveOn.mono (h : OffLiveOn σ P) (hPQ : ∀ q, Q q → P q) : OffLiveOn σ Q :=
   fun q hq ↦ h q (hPQ q hq)
 
+omit [Kraken.Labels] in
 /-- `OffLiveOn` of the bytes of either. -/
 theorem OffLiveOn.union (hP : OffLiveOn σ P) (hQ : OffLiveOn σ Q) : OffLiveOn σ (fun q ↦ P q ∨ Q q) := by
   rintro q (hq | hq)
   exacts [hP q hq, hQ q hq]
 
+omit [Kraken.Labels] in
 /-- **A range off the live blocks has none of its bytes in one.** -/
 theorem OffLiveOn.of_stackOffLive {a : BitVec 64} {n : Nat} (hla : LiveApart σ d) (hnw : NoWrap a n)
     (h : StackOffLive σ a n) : OffLiveOn σ (InRange a n) :=
   fun _ hq b hb hqb ↦ not_both_of_apart (h b hb) (hla.2.2 b hb).2.1 hnw hqb hq
 
+omit [Kraken.Labels] in
 /-- **A range none of whose bytes is in a live block is off the live blocks**, for a range of a byte or
 more that does not wrap around (each live block holds its first byte and does not wrap around). -/
 theorem stackOffLive_of_offLiveOn {a : BitVec 64} {n : Nat} (hla : LiveApart σ d) (hnw : NoWrap a n)
@@ -71,6 +75,7 @@ theorem stackOffLive_of_offLiveOn {a : BitVec 64} {n : Nat} (hla : LiveApart σ 
   · exact h b.1 ((inRange_iff hnw).mpr ⟨hle, by omega⟩) b hb (inRange_self hbpos)
   · exact h a (inRange_self hn) b hb ((inRange_iff hbnw).mpr ⟨by omega, by omega⟩)
 
+omit [Kraken.Labels] in
 /-- The `S` bytes below RSP and the return address do not wrap around. -/
 theorem stack_noWrap {m : MachineData} {S : Nat} (hs : StackOk m S) :
     NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
@@ -86,6 +91,7 @@ theorem stack_noWrap {m : MachineData} {S : Nat} (hs : StackOk m S) :
   generalize (2 : Nat) ^ 64 = N at h2 ⊢
   omega
 
+omit [Kraken.Labels] in
 /-- **The claim's stack off the live blocks** (`StackPre.shim`'s `hsl`), at its entry `mj` with `Sj` bytes
 of stack below RSP, from the invariant `OffLiveOn σ P` on bytes `P` that hold the claim's stack (the
 dispatcher's or the worker's extent). -/
@@ -94,6 +100,7 @@ theorem hsl_of_offLiveOn {mj : MachineData} {Sj : Nat} (hla : LiveApart σ mj.dm
     StackOffLive σ (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8) :=
   stackOffLive_of_offLiveOn hla (stack_noWrap hs) (by omega) (h.mono hin)
 
+omit [Kraken.Labels] in
 /-- **The threads' stacks off the live blocks after the pool's setup**, from `σ` in `d` to `σ'`: the
 dispatcher's stack bytes `D` off the live blocks before it, mapped and none of the runtime's; every block new
 after it `FromRt` (`OffLive.of_init`'s named premise `hnew`, its first half); and the workers' stack extents

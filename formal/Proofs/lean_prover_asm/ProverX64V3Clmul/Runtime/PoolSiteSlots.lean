@@ -77,6 +77,7 @@ theorem OffLiveOn.of_rtStep {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {
     (hs : RtStep rt T tbs off σ lines σ' lines' m m') : OffLiveOn σ' P :=
   h.of_new hfix fun b hb hn q hq ↦ fromRt_of_rtMem htls (hs.2.2.2.2.2 b hb hn q hq)
 
+omit [Kraken.Labels] in
 /-- **`OffLiveOn` across a step that hands out one block** `(p, n)` (`Handed`, from the runtime's
 memory, unmapped bytes or the bytes `G`, each in a block live before), the other live blocks live
 before. -/
@@ -105,6 +106,7 @@ theorem OffLiveOn.of_allocated {rt : Runtime} {S : Nat} {m m' : MachineData} {p 
       rw [hl, List.mem_cons] at hb
       exact hb.symm
 
+omit [Kraken.Labels] in
 /-- **`OffLiveOn` across a moving `realloc`** of the live block `(p0, n0)` to `(q, n)`. -/
 theorem OffLiveOn.of_regrown {S : Nat} {m m' : MachineData} {p0 q : BitVec 64} {n0 n : Nat}
     (h : OffLiveOn σ P) (hfix : ∀ q, P q → (m.dmem.get? q).isSome ∧ ¬ σ.own q)
