@@ -50,7 +50,7 @@ theorem rsB_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (b + BitVec.ofNat 64 j) := by
   have hrb' := hrb
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
-  have fresh : ∀ {x : BitVec 64 × Nat}, Blk σs T sc m0 x σ d → b = x.1 → n = x.2 →
+  have fresh : ∀ {x : BitVec 64 × Nat}, Blk σs T sc m0 (gbOf g) x σ d → b = x.1 → n = x.2 →
       ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (b + BitVec.ofNat 64 j) := by
     rintro x hf rfl rfl
     exact ⟨hla.1 _ hf.1.1.1 j hj, (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) hf.1 (inR _ hj)).1⟩
@@ -106,7 +106,8 @@ theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     (hpre : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pre σ st1.data)
-    {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) {p : Nat} (hp : B.rs.length ≤ p)
+    {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) (hal8 : ∀ p, al st1.data p → Al8 (p, n))
+    {p : Nat} (hp : B.rs.length ≤ p)
     (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)
     (hcov : (covL A p (A.dirty ++ [])).all (covered σl (exOf [(.rax, res)] []) A B) = true)
     (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data →
@@ -116,16 +117,20 @@ theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
-      (reg st2.data .rax = 0 ∨ (Blk σs T sc m0 (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
+      (reg st2.data .rax = 0 ∨
+        (Blk σs T sc m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : A.rs[0]? = some (17, 2896) := by rw [hAr, rsB_lt _ (by decide)]; rfl
   have hstk := h.rtPre.1
   have hw := writes_of_callOk2 hok
   have hbx := hb σ hx
   obtain ⟨hr1, hkb1, hk, hgp1⟩ := runB_walk h hS8 hRO hA hAr hAd hg56 hr hbx.1 hbx.2 hm hw
+  have hG1 := gbuf_walkB h hS8 hA hAr hAd hg56 hbx.1 hbx.2 hG0 hbuf hm hw
+  have hbuf1 : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st1.data :=
+    hbuf.imp id fun hf => hf.keep hf.1 hk
   have hs1 := hm.sameOutside_within hA.wf hw
   have hb1 := hbx.1.keep hkb1 (fun _ h => h) hgp1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
@@ -197,16 +202,19 @@ theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       rw [hpost.2.2.2.1 q fun hw => hq (.inr (hw.imp_right fun hw => hw.imp_right fun hw =>
         hw.elim (fun hg => hg.elim) id)), hs1 q fun hw => hq (.inl hw)]
       rfl
-    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hbuf hR'
+    have hG2 : GBuf g st2.data := gbuf_call h hS8 hSr hG1 hbuf1 hla1 hrsp1 hpost fun _ h => h.elim
+    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
+      ⟨⟨hR', gbuf_congr hG2 (he 22 (by omega)) (he 26 (by omega))⟩, hX σ σ' st2 hx hbuf hR'
       (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hpost.2.2.1 hkl hs2 hla1 hk hrsp1 ?_⟩
       (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) (hk.trans hpost.1.2))
-    rcases hres' with ⟨h0, -⟩ | ⟨-, hH, -, hl⟩
+    rcases hres' with ⟨h0, -⟩ | ⟨-, hH, hal, hl⟩
     · exact .inl h0
     · rw [hrdi'] at hH
       have hmem : (reg st2.data .rax, n) ∈ σ'.live := by rw [hl, hrdi']; exact List.mem_cons_self
       exact .inr ⟨⟨hRO.handed hSr hr1 hk0 hrsp1 hpost hH hmem hn hG,
         handed_notGPow h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hk0 hrsp1 hpost
-          (fun _ h => h.elim) hH hn⟩, handed_new hla1 hH hn⟩
+          (fun _ h => h.elim) hH hn, gb_apart_new hbuf1 hkl hpost.2.2.1 hmem (handed_new hla1 hH hn),
+          hal8 _ hal⟩, handed_new hla1 hH hn⟩
 
 /-- **`free` of a block `y` from a cut of the placements**, returning at `B` (`A.ret`): the runtime takes `y` back,
 the others stay live. -/
@@ -228,7 +236,7 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     {y : BitVec 64 × Nat} (hrdi : reg st1.data .rdi = y.1)
-    (hy : ∀ σ, X g σ st.data → Blk σs T sc m0 y σ st.data ∧ (g 26 = 0 ∨ y ≠ (g 22, 8 * (g 26).toNat)) ∧
+    (hy : ∀ σ, X g σ st.data → Blk σs T sc m0 (gbOf g) y σ st.data ∧ (g 26 = 0 ∨ y ≠ (g 22, 8 * (g 26).toNat)) ∧
       ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
         ¬ InRange y.1 y.2 (b + BitVec.ofNat 64 i))
     {p : Nat} (hp : B.rs.length ≤ p)
@@ -244,7 +252,7 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : A.rs[0]? = some (17, 2896) := by rw [hAr, rsB_lt _ (by decide)]; rfl
   have hstk := h.rtPre.1
@@ -252,6 +260,9 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hbx := hb σ hx
   obtain ⟨hyB, hyg, hyr⟩ := hy σ hx
   obtain ⟨hr1, hkb1, hk, hgp1⟩ := runB_walk h hS8 hRO hA hAr hAd hg56 hr hbx.1 hbx.2 hm hw
+  have hG1 := gbuf_walkB h hS8 hA hAr hAd hg56 hbx.1 hbx.2 hG0 hbuf hm hw
+  have hbuf1 : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st1.data :=
+    hbuf.imp id fun hf => hf.keep hf.1 hk
   have hs1 := hm.sameOutside_within hA.wf hw
   have hb1 := hbx.1.keep hkb1 (fun _ h => h) hgp1
   have hy1 := hyB.keep hkb1 hyB.1.1.1 hgp1
@@ -316,7 +327,7 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · exact .inr (.inl (.inl h1))
       · exact .inr (.inl (.inr h1))
     · exact .inr (.inr hq.elim)
-  · obtain ⟨hR', hkb2⟩ := hRO.free hSr hr1 hk0 hrsp1 hy1.1 hy1.2 hpost hlive
+  · obtain ⟨hR', hkb2⟩ := hRO.free hSr hr1 hk0 hrsp1 hy1.1 hy1.2.1 hpost hlive
     have hgp2 := gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hrsp1 hpost
       fun q hq => .inr (.inl ⟨_, hy1.1, hq⟩)
     have hs2 : SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
@@ -326,7 +337,10 @@ theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     have hkeep : ∀ x ∈ σ.live, x ≠ y → x ∈ σ'.live := fun x hx hne' => by
       rw [hlive]
       exact (List.mem_erase_of_ne hne').mpr hx
-    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', hX σ σ' st2 hx hR'
+    have hG2 : GBuf g st2.data :=
+      gbuf_call h hS8 hSr hG1 hbuf1 hla1 hrsp1 hpost fun q hq => .inr ⟨y, hyB.2.2.1, hq⟩
+    refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
+      ⟨⟨hR', gbuf_congr hG2 (he 22 (by omega)) (he 26 (by omega))⟩, hX σ σ' st2 hx hR'
       (hkb1.trans hkb2 fun _ h => h) (hgp2.trans hgp1) hlive hs2 hpost.2.2.2.1 hla1 hk hrsp1⟩
       (hbuf.elim .inl fun hf => hyg.elim .inl fun hne =>
         .inr (hf.keep (hkeep _ hf.1 (Ne.symm hne)) (hk.trans hpost.1.2)))

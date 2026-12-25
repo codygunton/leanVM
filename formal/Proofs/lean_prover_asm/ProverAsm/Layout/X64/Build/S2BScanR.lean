@@ -219,7 +219,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       (∃ g, AtB (k := k) S σs T pool wp tb sc m0 R (cRv (n + 1)) (XRv σs T sc m0 a (n + 1)) g st2) ∨ AtStop st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hreg0 : env.regions[0]? = some (g 17, 2896) := by
     show ((cB n).regions g)[0]? = _
@@ -230,6 +230,9 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   have hw := writes_of_callOk2 hok
   have hbB : BlksB σs T sc m0 env [] g σ st.data := X829.blks hx.1
   obtain ⟨hr1, hkb1, hk, hgp1⟩ := runB_walk h hS8 hRO hA (cB_rs n) (cB_dirty n) hg56 hr hbB.1 hbB.2 hm hw
+  have hG1 := gbuf_walkB h hS8 hA (cB_rs n) (cB_dirty n) hg56 hbB.1 hbB.2 hG0 hbuf hm hw
+  have hbuf1 : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st1.data :=
+    hbuf.imp id fun hf => hf.keep hf.1 hk
   have hb1 := hbB.1.keep hkb1 (fun _ h => h) hgp1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   have hrsp1 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm hrsp
@@ -264,7 +267,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   have hmem : (g 166, 24 * (g 167).toNat) ∈ LU a g 27 ++ [(g 166, 24 * (g 167).toNat)] := by simp
   have hcapP : 0 < 24 * (g 167).toNat := by omega
   have hblk0 := hpb.1.1 _ hmem hcapP
-  have hblk1 : Blk σs T sc m0 (g 166, 24 * (g 167).toNat) σ st1.data := hblk0.keep hkb1 hblk0.1.1.1 hgp1
+  have hblk1 : Blk σs T sc m0 (gbOf g) (g 166, 24 * (g 167).toNat) σ st1.data := hblk0.keep hkb1 hblk0.1.1.1 hgp1
   have hel1 := pairsB_walk h hS8 hA (cB_rs n) (cB_dirty n) hg56 hx829 hpb hle
     (fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil) hm hw
   have hLUap : ∀ y ∈ LU a g 27, ∀ q, InRange (g 166) (24 * (g 167).toNat) q → ¬ InRange y.1 y.2 q :=
@@ -396,7 +399,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
       (P' := PA R (XRv σs T sc m0 a (n + 1)) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atB_of h2⟩) .inr
-  rintro st2 ⟨σ', h', hpost, hraw, hroom, hcap', -, -, hby, hlive, hmv, hno, -, hdf2⟩
+  rintro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hal', -, hby, hlive, hmv, hno, -, hdf2⟩
   have hG : (fun q => InRange (reg st1.data .rdi) 16 q ∨
       ProverAsm.Statement.TranscriptTier.InRegions (VecHdr.block ⟨g 167, g 166⟩ 24) q) =
       fun q => InRange (g 17 + BitVec.ofNat 64 1352) 16 q ∨ InRange (g 166) (24 * (g 167).toNat) q := by
@@ -432,7 +435,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     fun b hb => by
       rw [List.mem_singleton] at hb
       subst hb
-      exact hblk1
+      exact ⟨hblk1.1, hblk1.2.1⟩
   have hin1 : ∀ {q : BitVec 64}, InRegions [(g 166, 24 * (g 167).toNat)] q ↔
       InRange (g 166) (24 * (g 167).toNat) q := fun {q} =>
     ⟨fun ⟨r, hr, hq⟩ => by rw [List.mem_singleton] at hr; subst hr; exact hq,
@@ -456,6 +459,8 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   have hgp2 : gPowBlocks st2.data.dmem = gPowBlocks st1.data.dmem :=
     gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hrsp1 hpost
       fun q hq => hq.elim (fun h1 => .inl (hR1F q h1)) fun h1 => .inr (.inl ⟨_, hblk1.1, h1⟩)
+  have hG2 : GBuf g st2.data := gbuf_call h hS8 hSr hG1 hbuf1 hla1 hrsp1 hpost
+    fun q hq => hq.elim (fun h1 => .inl (hR1F q h1)) fun h1 => .inr ⟨_, hblk1.2.2.1, h1⟩
   have hkb12 : KeepsB σs T sc m0 σ σ' st.data st2.data := hkb1.trans hkb2 fun _ h => h
   -- the new block
   have hnewL : (h'.ptr, 24 * h'.cap.toNat) ∉ σ.live := fun hl => by
@@ -593,7 +598,16 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         · refine .inr (hf.keep ?_ (hk.trans hpost.1.2))
           rw [hlive']
           exact List.mem_cons_of_mem _ ((List.mem_erase_of_ne fun e => hne e.symm).mpr hf.1)
-    refine PR.move hA.p (fun j hj => he' j (by omega)) (hdf2.2.trans hB.1.symm) ⟨hR', ?_⟩ hbuf'
+    have hgbN : BlockApart (h'.ptr, 24 * h'.cap.toNat) (gbOf g) := by
+      rcases hbuf' with h0 | hf'
+      · exact gbOf_zero h0 _
+      · rcases hbuf with h0 | hf
+        · exact gbOf_zero h0 _
+        · intro q h1 h2
+          exact live_apart hpost.2.2.1 (by rw [hlive']; exact List.mem_cons_self) hf'.1
+            (fun e => hnewL (by rw [e]; exact hf.1)) h1 h2
+    refine PR.move hA.p (fun j hj => he' j (by omega)) (hdf2.2.trans hB.1.symm)
+      ⟨⟨hR', gbuf_congr hG2 (he' 22 (by omega)) (he' 26 (by omega))⟩, ?_⟩ hbuf'
     have hLU : LU a g2 27 = LU a g 27 := LU_congr_lt fun i hi => he' i (by omega)
     refine ⟨X829.congr ⟨hx829.1, hx829.2.1, ⟨fun y hy hp => (hx829.2.2.1 y hy hp).keep hkb12 (hLUlive y hy hp)
         (hgp2.trans hgp1), hx829.2.2.2⟩⟩ he',
@@ -606,15 +620,15 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · show _ < (g2 167).toNat
       rw [hpr, h167n]
       omega
-    · show Blks σs T sc m0 (LU a g2 27 ++ [(g2 166, 24 * (g2 167).toNat)]) σ' st2.data
-      rw [hLU, h166, h167n]
+    · show Blks σs T sc m0 (gbOf g2) (LU a g2 27 ++ [(g2 166, 24 * (g2 167).toNat)]) σ' st2.data
+      rw [hLU, h166, h167n, gbOf_lt he' (by omega)]
       refine ⟨fun y hy hp => ?_, List.pairwise_append.mpr ⟨(List.pairwise_append.mp hpb.1.2).1,
         List.pairwise_singleton _ _, fun y hy z hz q h1 h2 => ?_⟩⟩
       · rcases List.mem_append.mp hy with hy | hy
         · exact (hx829.2.2.1 y hy hp).keep hkb12 (hLUlive y hy hp) (hgp2.trans hgp1)
         · rw [List.mem_singleton] at hy
           subst hy
-          exact ⟨hnewF, hnewG⟩
+          exact ⟨hnewF, hnewG, hgbN, fun _ => hal'⟩
       · rw [List.mem_singleton] at hz
         subst hz
         obtain ⟨j, hj, hqj⟩ := inRange_eq h2

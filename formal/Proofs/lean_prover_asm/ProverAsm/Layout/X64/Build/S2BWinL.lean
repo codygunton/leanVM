@@ -61,7 +61,7 @@ theorem XWin.blks {n : Nat}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} {A : Cut2} {k : Nat} (hAr : A.rs = rsB rsWin)
     (hx : XWin σs T sc m0 a n g σ d) : BlksB σs T sc m0 (A.envAt k g d) [(rD + 3, 0, 3360)] g σ d := by
   refine ⟨(X829.blks (env := A.envAt k g d) hx.1.1.1).1, fun q hq => ?_⟩
-  have hb : Blk σs T sc m0 (g 173, 3360) σ d :=
+  have hb : Blk σs T sc m0 (gbOf g) (g 173, 3360) σ d :=
     hx.1.2.1.1 _ (List.mem_append_right _ (List.mem_singleton_self _)) (by show 0 < 3360; decide)
   refine ⟨_, hb, inRange_of_inLim (b := g 173) (n := 3360) ?_ hb.1.1.2.2.2.1 (Nat.le_refl _) hq⟩
   show (A.regions g)[rD + 3]? = _
@@ -245,10 +245,12 @@ theorem c940_step' (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
   obtain ⟨⟨⟨hB, -⟩, -⟩, -, -, -, h87⟩ := id hA.p
   refine c940_step hp h hA h87 fun st' hm => ?_
   have hw : writesWithin S941 (limS2 c940) = true := by decide +kernel
-  refine PR.step hA.p (fun _ _ => rfl) hm.df (hm.kept_ro hA.wf) fun σ ⟨hr, hx⟩ => ?_
+  refine PR.stepK hA.p (fun _ _ => rfl) hm.df (hm.kept_ro hA.wf) fun σ ⟨⟨hr, hG⟩, hx⟩ hbuf => ?_
   obtain ⟨hr', hkb, -, hgp⟩ := runB_walk h hS8 hRO hA c940_rs c940_dirty hB.2.2.2.1 hr
     (XWin.blks (k := k) c940_rs hx).1 (XWin.blks (k := k) c940_rs hx).2 hm hw
-  exact ⟨hr', X919.walk h hS8 hA c940_rs c940_dirty hB.2.2.2.1 hx.1 hm hw hkb hgp,
+  refine ⟨⟨hr', gbuf_walkB h hS8 hA c940_rs c940_dirty hB.2.2.2.1 (XWin.blks (k := k) c940_rs hx).1
+    (XWin.blks (k := k) c940_rs hx).2 hG hbuf hm hw⟩, ?_⟩
+  exact ⟨X919.walk h hS8 hA c940_rs c940_dirty hB.2.2.2.1 hx.1 hm hw hkb hgp,
     fun c hc => absurd hc (Nat.not_lt_zero _)⟩
 
 /-- **`c941` to the windows' loop** (`cWinV 0`). -/

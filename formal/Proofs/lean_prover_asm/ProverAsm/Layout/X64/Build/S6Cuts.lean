@@ -5,8 +5,8 @@ public import ProverAsm.Layout.X64.Build.D5Cuts
 /-!
 # The build's end (S6): its cuts
 
-S6 runs from `c7` (2581) to `c8` (2656, the call of `drop_glue::<Trace>`, the fragment's stop). It clears
-`IN_TASK`, frees the windows (to `cF7`, 2586), moves the `Witness` into `1824(%rsp)` (the stack `q`, the output
+S6 runs from `c7` (2584, `IN_TASK` clear) to `c8` (2656, the call of `drop_glue::<Trace>`, the fragment's stop). It
+frees the windows (to `cF7`, 2586), moves the `Witness` into `1824(%rsp)` (the stack `q`, the output
 and input words' `Vec`s, the `Layout`, `log_mem`, the reduction's `n_log`, depth and steps), frees `g_powers`'
 buffer if any (to `cG7`, 2624), moves the execution into `480(%rsp)` (`memcpy`, to `cM7`, 2632, `448(%rsp)` its
 `mem_used`), frees its pages one by one (the loop's head `cP7`, 2639, page `i`; after each `free`, `cPf7`, 2643),

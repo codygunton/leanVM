@@ -138,7 +138,7 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB (k := k) S σs T pool wp tb sc m0 R c7873 (X7873 σs T sc m0 a) g st2) ∨ AtStop st2) st1 := by
   set env := cSort.envAt k g st.data with henv
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : cSort.rs[0]? = some (17, 2888 + 8) := rfl
   have hstk := h.rtPre.1
@@ -146,6 +146,9 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   obtain ⟨hx829, h171, h168, hle, h2, hpb⟩ := hx
   have hbB : BlksB σs T sc m0 env [] g σ st.data := X829.blks hx829
   obtain ⟨hr1, hkb1, hk, hgp1⟩ := runB_walk h hS8 hRO hA cSort_rs cSort_dirty hg56 hr hbB.1 hbB.2 hm hw
+  have hG1 := gbuf_walkB h hS8 hA cSort_rs cSort_dirty hg56 hbB.1 hbB.2 hG0 hbuf hm hw
+  have hbuf1 : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st1.data :=
+    hbuf.imp id fun hf => hf.keep hf.1 hk
   have hb1 := hbB.1.keep hkb1 (fun _ h => h) hgp1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   have hrsp1 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm hrsp
@@ -157,7 +160,7 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hmem : (g 166, 24 * (g 167).toNat) ∈ LU a g 27 ++ [(g 166, 24 * (g 167).toNat)] := by simp
   have hcapP : 0 < 24 * (g 167).toNat := by omega
   have hblk0 := hpb.1.1 _ hmem hcapP
-  have hblk1 : Blk σs T sc m0 (g 166, 24 * (g 167).toNat) σ st1.data := hblk0.keep hkb1 hblk0.1.1.1 hgp1
+  have hblk1 : Blk σs T sc m0 (gbOf g) (g 166, 24 * (g 167).toNat) σ st1.data := hblk0.keep hkb1 hblk0.1.1.1 hgp1
   have hel1 := pairsB_walk h hS8 hA cSort_rs cSort_dirty hg56 hx829 hpb hle
     (fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil) hm hw
   have hnwB : NoWrap (g 166) (24 * (g 167).toNat) := hblk1.1.1.2.2.2.1
@@ -249,10 +252,11 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact absurd hq (hno q h1)
   obtain ⟨hR', hkb2⟩ := hRO.callG hSr hr1 hk0 hrsp1 hpost hng hkl
     (fun b hb hnb => absurd (by rw [← hlive]; exact hb) hnb)
-    (fun q hq => .inr ⟨_, hblk1.1, hblk1.2, hsub hq⟩)
+    (fun q hq => .inr ⟨_, hblk1.1, hblk1.2.1, hsub hq⟩)
   have hgp2 : gPowBlocks st2.data.dmem = gPowBlocks st1.data.dmem :=
     gPow_call h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hrsp1 hpost
       fun q hq => .inr (.inl ⟨_, hblk1.1, hsub hq⟩)
+  have hG2 : GBuf g st2.data := gbuf_call h hS8 hSr hG1 hbuf1 hla1 hrsp1 hpost fun q hq => .inr ⟨_, hblk1.2.2.1, hsub hq⟩
   have hkb12 : KeepsB σs T sc m0 σ σ' st.data st2.data := hkb1.trans hkb2 fun _ h => h
   refine ⟨⟨hpost.2.2.2.1.mono fun q hq => ?_, fun q hq => ?_, fun r b nb hrb i hi hq => ?_, hpost.1.2, hpost.1.1⟩,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by rw [hpB, c7873_rs]; decide), ?_, ?_, ?_, ?_⟩
@@ -311,10 +315,10 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     rw [hg2]
     have hbuf' : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) st2.data :=
       hbuf.imp id fun hf => hf.keep (hkl _ hf.1) (hk.trans hpost.1.2)
-    refine PR.move hA.p (fun j _ => rfl) (hdf2.trans hB.1.symm) ⟨hR', ?_⟩ hbuf'
+    refine PR.move hA.p (fun j _ => rfl) (hdf2.trans hB.1.symm) ⟨⟨hR', hG2⟩, ?_⟩ hbuf'
     have hys : ys = (placedOrder a.layout.placements).map tri := sorted_eq_placedOrder h.carveOk hperm hsorted
     have hlenO : (placedOrder a.layout.placements).length = len := (placedOrder_perm _).length_eq
-    have hblks : Blks σs T sc m0 (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ' st2.data :=
+    have hblks : Blks σs T sc m0 (gbOf g) (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ' st2.data :=
       ⟨fun y hy hp => (hpb.1.1 y hy hp).keep hkb12 (hkl _ (hpb.1.1 y hy hp).1.1.1) (hgp2.trans hgp1), hpb.1.2⟩
     refine ⟨⟨hx829.1, hx829.2.1, ⟨fun y hy hp => (hx829.2.2.1 y hy hp).keep hkb12
         (hkl _ (hx829.2.2.1 y hy hp).1.1.1) (hgp2.trans hgp1), hx829.2.2.2⟩⟩, h171, by rw [hlenO]; exact h168,
@@ -367,13 +371,14 @@ theorem c7873_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
         rw [hq]
         decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩
     · rw [hpB]
-      obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+      obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
       obtain ⟨-, hkb, -, hgp⟩ := runB_walk h hS8 hRO hA c7873_rs c7873_dirty hB.2.2.2.1 hr (hb σ hx).1
         (hb σ hx).2 hm (writes_of_edgeOk2' hok)
       have hvb := (hb σ hx).1.keep hkb (fun _ h => h) hgp
       exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
         ((hlow 56 (by omega)).trans hB.2.2.2.1) ((hlow 83 (by omega)).trans h83) h165 (hA.kept.trans hk1)
-        ⟨fun _ => by rw [hlow 98 (by omega)]; exact hvb.1 rfl, fun _ => by rw [hlow 99 (by omega)]; exact hvb.2 rfl⟩
+        ⟨fun _ => by rw [hlow 98 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.1 rfl,
+          fun _ => by rw [hlow 99 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.2 rfl⟩
     · intro q hq
       simp only [alC, List.mem_singleton] at hq
       subst hq
@@ -396,8 +401,8 @@ theorem c7873_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
         rw [he 167 (by omega)]
         exact hle
       · have hLU : LU a g' 27 = LU a g 27 := LU_congr_lt fun i hi => he i (by omega)
-        show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
-        rw [hLU, he 166 (by omega), he 167 (by omega)]
+        show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
+        rw [hLU, he 166 (by omega), he 167 (by omega), gbOf_congr (he 22 (by omega)) (he 26 (by omega))]
         exact hpb.1.keep hkb (fun _ h => h) hgp
       · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166) _
         rw [he 166 (by omega)]

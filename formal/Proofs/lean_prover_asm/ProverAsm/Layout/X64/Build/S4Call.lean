@@ -647,7 +647,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   obtain ⟨hr, hb3, hpr, hB4⟩ := hP
   have hbufB : g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data ∧
       (g 22, 8 * (g 26).toNat) ∉ gPowBlocks st.data.dmem :=
-    Or.imp_right (fun hx => ⟨hx.1.mono fun _ h => absurd h List.not_mem_nil, hx.2⟩) hB4.2.2.2.2.2.2
+    Or.imp_right (fun hx => ⟨hx.1.mono fun _ h => absurd h List.not_mem_nil, hx.2.1⟩) hB4.2.2.2.2.2.2.2
   have hrs0 : (cPd t).rs[0]? = some (17, 2888 + 8) := rfl
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrsp1 : rspOf st1.data = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs0 hm hrsp

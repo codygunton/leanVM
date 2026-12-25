@@ -108,7 +108,7 @@ theorem X829.congr {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData}
     {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h : X829 σs T sc m0 a g σ d)
     (he : ∀ j < 164, g' j = g j) : X829 σs T sc m0 a g' σ d :=
   ⟨h.1.congr fun j hj => he j (by omega), h.2.1.congr fun j hj => he j (by omega), by
-    rw [LU_congr_lt fun i hi => he i (by omega)]
+    rw [LU_congr_lt fun i hi => he i (by omega), gbOf_lt he (by omega)]
     exact h.2.2⟩
 
 end
@@ -189,11 +189,11 @@ theorem fresh2_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · rw [show (rsB rsP)[rD]? = some (98, 864) from rfl, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
-      exact plByte_walk h hS8 hq (σ := σ) (d := d) (.inr (.inr ⟨_, (hb.1 rfl).1, (hb.1 rfl).2, hin⟩))
+      exact plByte_walk h hS8 hq (σ := σ) (d := d) (.inr (.inr ⟨_, (hb.1 rfl).1, (hb.1 rfl).2.1, hin⟩))
     · rw [show (rsB rsP)[rD + 1]? = some (99, 648) from rfl, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
-      exact plByte_walk h hS8 hq (σ := σ) (d := d) (.inr (.inr ⟨_, (hb.2 rfl).1, (hb.2 rfl).2, hin⟩))
+      exact plByte_walk h hS8 hq (σ := σ) (d := d) (.inr (.inr ⟨_, (hb.2 rfl).1, (hb.2 rfl).2.1, hin⟩))
 
 omit [Host] in
 theorem c829P_rs : c829P.rs = rsB [] := rfl
@@ -287,12 +287,13 @@ theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
         hx93 hok hcov ?_ (fun _ h => absurd h List.not_mem_nil)
         (fun _ h => absurd h List.not_mem_nil) ?_⟩)
       · rw [hpB]
-        obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+        obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
         obtain ⟨-, hkb, -, hgp⟩ := runB_walk h hS8 hRO hA c829P_rs c829P_dirty hB.2.2.2.1 hr (hb σ hx).1
           (hb σ hx).2 hm (writes_of_edgeOk2' hok)
         have hv := (hb σ hx).1.keep hkb (fun _ h => h) hgp
         have hv' : VecBlks σs T sc m0 true true g' σ st1.data :=
-          ⟨fun _ => by rw [hlow 98 (by omega)]; exact hv.1 rfl, fun _ => by rw [hlow 99 (by omega)]; exact hv.2 rfl⟩
+          ⟨fun _ => by rw [hlow 98 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hv.1 rfl,
+            fun _ => by rw [hlow 99 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hv.2 rfl⟩
         exact fresh2_pl h hS8 (cA_rs 0) (cA_ro 0) (cA_born 0) ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) ((hlow 83 (by omega)).trans h83) (hA.kept.trans hk1) hv' hpl1
           h.nPlacements

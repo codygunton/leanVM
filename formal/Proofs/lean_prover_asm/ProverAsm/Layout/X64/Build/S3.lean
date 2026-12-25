@@ -15,7 +15,8 @@ writes the frame, `IN_TASK` and blocks handed out along the fragment keeps it, s
 gives it nothing, and the tables keep their bytes.
 
 The facts (`P3`) are `PR`'s, with `R` and the three blocks of S2 (the output and input words' buffers, the windows)
-handed out along the fragment (`Blocks3`), and `.LCPI325_1` at its label (ghost 165). After `block_lanes_into`
+handed out along the fragment (`Blocks3`), `.LCPI325_1` at its label (ghost 165), and more facts `Y` that S3's steps
+keep (`Keeps3`). After `block_lanes_into`
 (`P3B`) and at D3's start (`PD3`) the padding block is the model's (`PadAt`), or there is none (ghost 206 `-1`).
 
 - `c3_step`, `c3L_step`: the walks `wk3`, `wk3L` reach a stop, the loop's cut, `block_lanes_into`'s return
@@ -296,11 +297,11 @@ def P3X (R X : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc :
   PR (fun σ d => R σ d ∧ Blocks3 σs T sc m0 g σ d ∧ X σ d) σs T pool wp k tb it m0 g d ∧
     g 165 = addrOf ".LCPI325_1"
 
-/-- **S3's facts** at `c3` and `c3L`. -/
+/-- **S3's facts** at `c3` and `c3L`, with more facts `Y` of the ghosts and the state. -/
 abbrev P3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
-    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) :
-    (Nat → BitVec 64) → MachineData → Prop :=
-  P3X R (fun _ _ => True) σs T sc pool wp k tb it m0
+    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
+  P3X R (Y g) σs T sc pool wp k tb it m0 g
 
 /-- `block_lanes_into`'s words: the model's padding block's committed lanes, as `BlockLanesIntoPost` states them. -/
 def padCol (i : Nat) : BitVec 64 :=
@@ -325,8 +326,8 @@ def PadG (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat 
 (buffer) and 210 (length). -/
 def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
     (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
-    (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (PadG σs T sc m0 g (g 208) (g 209) (g 210)) σs T sc pool wp k tb it m0 g
+    (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
+  P3X R (fun σ d => PadG σs T sc m0 g (g 208) (g 209) (g 210) σ d ∧ Y g σ d) σs T sc pool wp k tb it m0 g
 
 /-- The padding block at D3's start: none (ghost 206 `-1`), or at ghosts 206 (capacity), 207 (buffer, also R13's
 ghost 211) and 208 (length). -/
@@ -337,8 +338,8 @@ def PadD3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat
 /-- **The facts at D3's start** (`cD3`): `P3`'s and the padding block (`PadD3`). -/
 def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
     (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
-    (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (PadD3 σs T sc m0 g) σs T sc pool wp k tb it m0 g
+    (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
+  P3X R (fun σ d => PadD3 σs T sc m0 g σ d ∧ Y g σ d) σs T sc pool wp k tb it m0 g
 
 end
 
@@ -426,7 +427,8 @@ section
 /-- **A leaf `leaf3Ok` accepts**: a stop call, the loop's cut, D3's start or `block_lanes_into`'s call. -/
 theorem leaf3_cases {A : Cut2} {lf : Leaf} (h : leaf3Ok A lf = true) :
     (∃ j, lf.stop = .at j ∧ j ∈ stopSites ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
-    (lf.stop = .at 1781 ∧ edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S lim3 = true ∧ bound3L lf = true) ∨
+    (lf.stop = .at 1781 ∧ edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S lim3 = true ∧ bound3L lf = true ∧
+      loop3 A lf = true) ∨
     (lf.stop = .at 1856 ∧ edgeOk2 (σ3D lf.S) A cD3 rs3.length lf.S lim3 = true ∧ pad3 A lf.S = true) ∨
     (lf.stop = .call blockLanesIntoLabel 1829 ∧ A.i ≠ 1829 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧
       lf.S.reg .rdi = some (.ptr 0 2200) ∧ lf.S.reg .rsi = some (.lit 12) ∧
@@ -443,7 +445,7 @@ theorem leaf3_cases {A : Cut2} {lf : Leaf} (h : leaf3Ok A lf = true) :
     next h2 =>
       obtain rfl : j = 1781 := by simpa using h2
       simp only [Bool.and_eq_true] at h
-      exact .inr (.inl ⟨rfl, h.1, h.2⟩)
+      exact .inr (.inl ⟨rfl, h.1.1, h.1.2, h.2⟩)
     split at h
     next h3 =>
       obtain rfl : j = 1856 := by simpa using h3
@@ -485,6 +487,43 @@ theorem bound3L_eval [Kraken.Labels] {env : Env} {lf : Leaf} (h : bound3L lf = t
     simp only [SBool.eval, CmpOp.apply, Bool.not_eq_eq_eq_not, Bool.not_false] at this
     rw [BitVec.ult_iff_lt] at this
     exact this
+
+/-- `a ≤ b` from `a < b` or `a = b` as `jbe` tests them. -/
+theorem le_of_ult_or_eq {a b : BitVec 64} (h : (a.ult b || a == b) = true) : a.toNat ≤ b.toNat := by
+  rcases (Bool.or_eq_true _ _).mp h with h | h
+  · exact Nat.le_of_lt (BitVec.lt_def.mp (BitVec.ult_iff_lt.mp h))
+  · exact Nat.le_of_eq (congrArg BitVec.toNat (beq_iff_eq.mp h))
+
+/-- **`steps` at most `x`**, from `le63`. -/
+theorem le63_eval [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} {x : Sym} (h : le63 cs x = true)
+    (hc : CondsOk env cs) : (env.vars 63).toNat ≤ (x.eval env).toNat := by
+  have key : ∀ u e : Bool, (!u && !e) = false → (u || e) = true := by decide
+  unfold le63 at h
+  simp only [Bool.or_eq_true] at h
+  rcases h with (h | h) | h
+  · have := mem_of_allOf hc (List.mem_of_elem_eq_true h)
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at this
+    exact le_of_ult_or_eq this
+  · have := mem_of_allOf hc (List.mem_of_elem_eq_true h)
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at this
+    exact le_of_ult_or_eq (key _ _ this)
+  · have := mem_of_allOf hc (List.mem_of_elem_eq_true h)
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at this
+    have hn : ¬ (x.eval env).toNat < (env.vars 63).toNat := fun hl => by
+      rw [← BitVec.lt_def, ← BitVec.ult_iff_lt, this] at hl
+      cases hl
+    omega
+
+/-- **The loop's measure** at a leaf into `c3L` (`loop3`): what is left (RAX) is at least `steps`, and the walk is
+from `c3`, or from `c3L` with what is left the cut's (ghost 202) less `steps`. -/
+theorem loop3_eval [Kraken.Labels] {env : Env} {A : Cut2} {lf : Leaf} (h : loop3 A lf = true) (hc : CondsOk env lf.conds) :
+    (env.vars 63).toNat ≤ ((regOf lf.S .rax).eval env).toNat ∧
+      (A.i = 1552 ∨ A.i = 1781 ∧ (regOf lf.S .rax).eval env = env.vars 202 - env.vars 63) := by
+  unfold loop3 at h
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  refine ⟨le63_eval h.1 hc, h.2.imp id fun ⟨hi, hx⟩ => ⟨hi, ?_⟩⟩
+  rw [hx]
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 end
 

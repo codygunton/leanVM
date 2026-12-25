@@ -38,17 +38,17 @@ def LO (a : BuildArgs) (g : Nat → BitVec 64) (k : Nat) : List (BitVec 64 × Na
 /-- **At `cL k`**: `q`, the steps' ghosts, the blocks so far. -/
 def XL (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (LO a g k) σ d
+  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (gbOf g) (LO a g k) σ d
 
 /-- **At `cR k`**: `XL`'s, block `k`'s `malloc` returned. -/
 def XR (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XL σs T sc m0 a k g σ d ∧ NewB σs T sc m0 (g (101 + k), 8 * stepsOf a) (LO a g k) σ d ∧ LiveApart σ d.dmem
+  XL σs T sc m0 a k g σ d ∧ NewB σs T sc m0 (gbOf g) (g (101 + k), 8 * stepsOf a) (LO a g k) σ d ∧ LiveApart σ d.dmem
 
 /-- **At `c622`**: every output block, the input words' `Vec` buffer's `malloc` returned. -/
 def X622 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XL σs T sc m0 a 36 g σ d ∧ NewB σs T sc m0 (g 99, 648) (LO a g 36) σ d ∧ LiveApart σ d.dmem
+  XL σs T sc m0 a 36 g σ d ∧ NewB σs T sc m0 (gbOf g) (g 99, 648) (LO a g 36) σ d ∧ LiveApart σ d.dmem
 
 /-- `q`, the output words, the input words' `Vec` buffer and the first `j` input blocks. -/
 def LU (a : BuildArgs) (g : Nat → BitVec 64) (j : Nat) : List (BitVec 64 × Nat) :=
@@ -57,18 +57,18 @@ def LU (a : BuildArgs) (g : Nat → BitVec 64) (j : Nat) : List (BitVec 64 × Na
 /-- **At `c625`**: the input words' `Vec` buffer not null. -/
 def X625 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (LU a g 0) σ d
+  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (gbOf g) (LU a g 0) σ d
 
 /-- **At `cU j`**: the blocks so far, input block `j`'s `malloc` returned. -/
 def XU (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (j : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (LU a g j) σ d ∧
-    NewB σs T sc m0 (g (137 + j), 8 * stepsOf a) (LU a g j) σ d ∧ LiveApart σ d.dmem
+  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (gbOf g) (LU a g j) σ d ∧
+    NewB σs T sc m0 (gbOf g) (g (137 + j), 8 * stepsOf a) (LU a g j) σ d ∧ LiveApart σ d.dmem
 
 /-- **At `c829`**: every block. -/
 def X829 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (LU a g 27) σ d
+  XQ g ∧ StepsG a g ∧ Blks σs T sc m0 (gbOf g) (LU a g 27) σ d
 
 omit [Kraken.Labels] in
 theorem outs_succ (a : BuildArgs) (g : Nat → BitVec 64) (k : Nat) :
@@ -152,7 +152,7 @@ theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       rw [htgt] at hB'
       cases hB'
       rw [hs] at hpc
-      obtain ⟨⟨⟨hB0, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+      obtain ⟨⟨⟨hB0, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
       obtain ⟨hr1, hkb, hk, hgp⟩ :=
         runS2_walk h hS8 hRO hA hAr hAd hB0.2.2.2.1 hr (hb σ hx) hm (writes_of_edgeOk2' hok)
       exact .done _ (.inl ⟨_, edgeS2 h hS8 hRO hAr hAd hAa hBr hBb hBa hA hb hm hpc hok hcov
@@ -179,7 +179,8 @@ theorem mallocStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
       CondsOk (A.envAt k g st.data) lf.conds → ∀ σ σ' (st2 : MachineState), X g σ st.data → R σ' st2.data →
       KeepsB σs T sc m0 σ σ' st.data st2.data → gPowBlocks st2.data.dmem = gPowBlocks st.data.dmem →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨ (Blk σs T sc m0 (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
+      (reg st2.data .rax = 0 ∨
+        (Blk σs T sc m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) B
@@ -232,7 +233,7 @@ theorem fresh2S2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {g' : Nat → BitVec 64}
     (he : ∀ j < 93, g' j = g j) {o' i' : Bool} (hBr : B.rs = rsS2 o' i') {p : Nat} (hlen : B.rs.length = p + 1)
     (hborn : p ∈ B.born) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData}
-    (hf : Blk σs T sc m0 x σ d) (hla : LiveApart σ d.dmem)
+    {gb : BitVec 64 × Nat} (hf : Blk σs T sc m0 gb x σ d) (hla : LiveApart σ d.dmem)
     (hmid : ∀ r2 b2 n2, rD ≤ r2 → r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) → (b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' p := by
   refine fresh2_freshB h hS8 hlen hborn hb hf.1 hla fun r2 b2 n2 hne hb2 => ?_
@@ -290,7 +291,7 @@ theorem c578_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     rw [gOf_eq_of_id hchk.1]
     have h98 := null_ne hc hchk.2
     have hn1 := hn.keep hkb (fun _ h => h) hgp
-    have hb98 : Blk σs T sc m0 (g 98, 864) σ st1.data := hn1.resolve_left h98 |>.1
+    have hb98 : Blk σs T sc m0 (gbOf g) (g 98, 864) σ st1.data := hn1.resolve_left h98 |>.1
     exact fresh2S2 h hS8 hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 (fun _ _ => rfl) rfl rfl (by decide) rfl
       hb98 (LiveApart.keep hla hk) fun r2 _ _ h1 h2 hb2 => by
         rw [Cut.regions_get, List.getElem?_eq_none (by
@@ -331,7 +332,7 @@ theorem c580_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     rw [s49_eval hs64 h49, shl8 _ h61]
     rfl
   · rw [LO_congr (k := 0) rfl rfl rfl fun _ h => absurd h (Nat.not_lt_zero _)]
-    exact (hbs.keep hkb (fun _ h => h) hgp : Blks σs T sc m0 (L1 g ++ []) σ st1.data)
+    exact (hbs.keep hkb (fun _ h => h) hgp : Blks σs T sc m0 (gbOf g) (L1 g ++ []) σ st1.data)
 
 omit [Host] in
 /-- A block's `8 · 2^steps` bytes fit in a word. -/
@@ -378,9 +379,9 @@ theorem cL_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have he : ∀ i < 101 + j, gC [] [(.rax, 101 + j)] [] (cL j |>.envAt k g st.data) st2.data i = g i :=
     fun i hi => gC_ne (by omega)
   refine ⟨⟨hq.congr fun i hi => he i (by omega), hst.congr fun i hi => he i (by omega), ?_⟩, ?_, hla⟩
-  · rw [LO_congr_lt he]
+  · rw [LO_congr_lt he, gbOf_lt he (by omega)]
     exact hbs.keep hkb hkl hgp
-  · rw [LO_congr_lt he, gC_res]
+  · rw [LO_congr_lt he, gC_res, gbOf_lt he (by omega)]
     exact NewB.of_malloc hbs hnew
 
 /-- **After block `k`'s `malloc`** (`cR k`, `k < 35`): block `k` not null, to `cL (k + 1)`. -/
@@ -423,7 +424,7 @@ theorem cR35_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (n := 648) rfl (by decide) ?_
   intro lf hch hc σ σ' st2 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hR' hkb hgp hla' hkl hnew
   simp only [Bool.and_eq_true] at hch
-  have hb36 : Blks σs T sc m0 (LO a g 36) σ st.data := by
+  have hb36 : Blks σs T sc m0 (gbOf g) (LO a g 36) σ st.data := by
     unfold LO
     rw [outs_succ, ← List.append_assoc]
     exact hn.add hbs (null_ne hc hch.1.2) hla
@@ -432,9 +433,9 @@ theorem cR35_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   have hLO : LO a (gC [] [(.rax, 99)] [] ((cR 35).envAt k g st.data) st2.data) 36 = LO a g 36 :=
     LO_congr (he 94 (by decide)) (he 95 (by decide)) (he 98 (by decide)) fun w _ => he _ (by omega)
   refine ⟨⟨hq.congr fun i hi => he i (by omega), hst.congr fun i hi => he i (by omega), ?_⟩, ?_, hla'⟩
-  · rw [hLO]
+  · rw [hLO, gbOf_congr (he 22 (by decide)) (he 26 (by decide))]
     exact hb36.keep hkb hkl hgp
-  · rw [hLO, gC_res]
+  · rw [hLO, gC_res, gbOf_congr (he 22 (by decide)) (he 26 (by decide))]
     exact NewB.of_malloc hb36 hnew
 
 /-- **The input words' `Vec` buffer's null check** (`c622`): a stop, or `c625`. -/
@@ -450,7 +451,7 @@ theorem c622_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   · intro lf st1 σ hchk hc hr1 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hkb hk hgp
     simp only [Bool.and_eq_true] at hchk
     rw [gOf_eq_of_id hchk.1]
-    have hb99 : Blk σs T sc m0 (g 99, 648) σ st1.data :=
+    have hb99 : Blk σs T sc m0 (gbOf g) (g 99, 648) σ st1.data :=
       ((hn.keep hkb (fun _ h => h) hgp).resolve_left (null_ne hc hchk.2)).1
     have hr98 : (c625.regions g)[rD]? = some (g 98, 864) := by rw [Cut.regions_get]; rfl
     exact fresh2S2 h hS8 hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 (fun _ _ => rfl) rfl rfl (by decide)
@@ -490,9 +491,9 @@ theorem c625_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   have he : ∀ i < 137 + 0, gC [] [(.rax, 137)] [] (c625.envAt k g st.data) st2.data i = g i :=
     fun i hi => gC_ne (by omega)
   refine ⟨hq.congr fun i hi => he i (by omega), hst.congr fun i hi => he i (by omega), ?_, ?_, hla⟩
-  · rw [LU_congr_lt he]
+  · rw [LU_congr_lt he, gbOf_lt he (by omega)]
     exact hbs.keep hkb hkl hgp
-  · rw [LU_congr_lt he]
+  · rw [LU_congr_lt he, gbOf_lt he (by omega)]
     exact NewB.of_malloc hbs hnew
 
 omit [Host] in
@@ -524,16 +525,16 @@ theorem cU_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
   intro lf hch hc σ σ' st2 ⟨hq, hst, hbs, hn, hla⟩ hR' hkb hgp hla' hkl hnew
   simp only [Bool.and_eq_true] at hch
-  have hb : Blks σs T sc m0 (LU a g (j + 1)) σ st.data := by
+  have hb : Blks σs T sc m0 (gbOf g) (LU a g (j + 1)) σ st.data := by
     unfold LU
     rw [ins_succ, ← List.append_assoc]
     exact hn.add hbs (null_ne hc hch.1.2) hla
   have he : ∀ i < 137 + (j + 1), gC [] [(.rax, 138 + j)] [] ((cU j).envAt k g st.data) st2.data i = g i :=
     fun i hi => gC_ne (by omega)
   refine ⟨hq.congr fun i hi => he i (by omega), hst.congr fun i hi => he i (by omega), ?_, ?_, hla'⟩
-  · rw [LU_congr_lt he]
+  · rw [LU_congr_lt he, gbOf_lt he (by omega)]
     exact hb.keep hkb hkl hgp
-  · rw [LU_congr_lt he, show 137 + (j + 1) = 138 + j by omega, gC_res]
+  · rw [LU_congr_lt he, show 137 + (j + 1) = 138 + j by omega, gC_res, gbOf_lt he (by omega)]
     exact NewB.of_malloc hb hnew
 
 /-- **After the last input block's `malloc`** (`cU 26`): block `26` not null, to the allocations' end `c829`. -/

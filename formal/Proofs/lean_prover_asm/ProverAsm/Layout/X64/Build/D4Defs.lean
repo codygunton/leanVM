@@ -28,7 +28,7 @@ def P6 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc :
     Prop :=
   (∃ chunk, 0 < chunk ∧
     P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memFillB chunk (fillsTo M.b M.wins M.fill 6) M.wins a) g d) ∧
-    X4 a M g d ∧ TabKeep m0 d ∧ Win5 a M g
+    X4D a M g d ∧ TabKeep m0 d ∧ Win5 a M g
 
 end
 
