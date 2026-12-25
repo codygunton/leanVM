@@ -232,18 +232,21 @@ thread panicked (`PanicFree`); the constants, the counter and the round constant
 entry, which `drain` needs); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its
 `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`),
 which the code reaches through
-`__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
-are apart, off the stack, none of the runtime's; so are the vtables of the jobs it publishes (`vtableRegions`, which
-`drain` reads after the call's allocations), none of the pool's either (`RodataSafe`); the workers' scratches are
-apart from them and from the constants, and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
-writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
-that a dispatch reads do not wrap around).
+`__tls_get_addr` after its allocations. The regions and `IN_TASK`'s byte are apart, off the stack, none of the
+runtime's. What no code writes during the call (the `tls_index`, the round constants and the vtables of the jobs it
+publishes, `vtableRegions`, which `drain` reads after the call's allocations) is off the stack, none of the runtime's or
+the pool's (`RodataSafe`) and apart from the regions and `IN_TASK`'s byte, but two of these may share bytes
+(`RegionsRo`, as in `CommitPre`). The workers' scratches are apart from all of them and from the constants, and none of
+their bytes is on the stack (by byte: a line of capacity `0` has no byte, and its address is not stated). The pool's
+memory and the statics a dispatch reads are safe from the call's other writes, the arguments and `IN_TASK`'s byte among
+them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
-  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+  let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
     (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables)
+  let rs := rw ++ ro
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
@@ -253,8 +256,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ (busShared ++ vtableRegions (dispatchVtables gkrVtables)) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
@@ -346,14 +349,15 @@ its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState
 runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
 (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
 `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
-`__tls_get_addr` before its first dispatch and its claims' dispatch. The regions, the `tls_index` and `IN_TASK`'s byte
-with them, are apart, off the stack, none of the runtime's. The pool's memory and the statics a dispatch reads are
-safe from the call's other writes, the arguments and the constants among them (`SharedApart`, which also says the
-bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around). -/
+`__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
+the stack, none of the runtime's; the `tls_index`, which no code writes, is so too and apart from them (`RegionsRo`).
+The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
+`IN_TASK`'s byte among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do
+not wrap around). -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
-  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -366,8 +370,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧
-    SharedApart σ S pool wp T cell sc (rs ++ tableRegions tableRodata) m ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro) ∧
+    SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
