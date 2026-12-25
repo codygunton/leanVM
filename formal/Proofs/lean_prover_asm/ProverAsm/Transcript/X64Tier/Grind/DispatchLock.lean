@@ -73,7 +73,7 @@ writes in the frame and the `Pool`. -/
 public theorem lockFacts : wLock.S4.reg .rsp = some (.ptr 0 0) ∧ wLock.S4.reg .r12 = some (.load 1 0 8) ∧
     wLock.S4.reg .rbx = some wBytes ∧ keepsAll wLock.S4 [.r15, .rbp] = true ∧
     writesIn [0, 3] wLock.S4 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- What the lock writes, offset by offset: in the frame only the guard's `12` bytes at `12`, in the
 `Pool` only the publication's offsets; the job's words, the counters, the lock, the guard. -/
@@ -87,7 +87,7 @@ public theorem lockWrites :
     wroteAt 3 536 4 (.lit 1) wLock.S4.mem = true ∧ wroteAt 0 12 4 (.lit 0) wLock.S4.mem = true ∧
     wroteAt 0 16 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S4.mem = true ∧
     untouched 3 poolWorkers 8 wLock.S4.mem = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## What the lock leaves -/
 
