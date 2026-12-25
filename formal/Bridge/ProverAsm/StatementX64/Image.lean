@@ -219,6 +219,7 @@ call left it:
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
 - `RandomState`'s thread-local `KEYS` (24 bytes: the keys and the state byte, any value) data memory
   that does not wrap around;
+- `std`'s `ENV_LOCK` free: a lookup of the environment takes and releases it, whether the pool is set up or not;
 - while the pool is not set up, what its setup asks beside: `WORKER_ID` does not wrap around (`PoolReadyCore` states it
   of a pool that is set up; no other premise gives it), and `std`'s private statics are as before the first spawn
   (`StdIdle`: the image's values; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
@@ -240,7 +241,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     Build.X64.GPowTablesAt σ d ∧ (∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
     (Fresh d Build.X64.dlogTableLabel ∨
       ∃ h, DlogBuilt σ d h ∧ ∀ p, InRegions (h.blocks dlogBaby) p → M p) ∧
-    NoPanic d ∧
+    NoPanic d ∧ ProverAsm.Runtime.WordAt d (addrOf envLockLabel) 4 0 ∧
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     Mapped d (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
     ∀ p, TlsCells tb cell off p → M p

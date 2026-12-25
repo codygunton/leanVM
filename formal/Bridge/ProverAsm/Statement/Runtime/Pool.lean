@@ -1068,6 +1068,13 @@ def minStackDlsymLabel : Label :=
 def envLockLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix8ENV_LOCK"
 /-- `try_statx`'s `STATX_SAVED_STATE` (1 byte). -/
 def statxStateLabel : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx17STATX_SAVED_STATE.0"
+/-- The key of std's thread-local destructors' guard, the first 8 bytes of `enable`'s `DTORS`: `0`, or the key the
+first thread to need it made (`LazyKey::lazy_init`). A new worker sets it before its first wait. -/
+def dtorsKeyLabel : Label :=
+  "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS"
+/-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
+def spawnHooksTlsIndexLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@TLSLD"
 /-- The offset of `SPAWN_HOOKS` in its module's block of thread-local storage: the `…SPAWN_HOOKS…@DTPOFF`
 operand. -/
 def spawnHooksDtpoffLabel : Label :=
@@ -1081,7 +1088,8 @@ def spawnHooksCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 :=
 /-- **std's private statics**, as the thread whose block of thread-local storage is at `tb` sees them. -/
 def stdStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(addrOf spawnMinLabel, 8), (addrOf threadIdCounterLabel, 8), (addrOf minStackDlsymLabel, 8),
-    (addrOf envLockLabel, 12), (addrOf statxStateLabel, 1), (spawnHooksCell tb, 16)]
+    (addrOf envLockLabel, 12), (addrOf statxStateLabel, 1),
+    (addrOf dtorsKeyLabel, 8), (spawnHooksCell tb, 16)]
 
 /-- **A byte of std's private statics** (`stdStatics`): the bytes the setups of `TOPOLOGY` and `POOL` may write
 besides those each contract names by itself. -/

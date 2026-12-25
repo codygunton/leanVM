@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
 # The environment: `DBG_PROF` unset
@@ -17,7 +17,8 @@ key, len)` (RDI the 32-byte `Result<String, VarError>`, RSI and RDX the key's by
 count), at every call and every runtime state (`EnvVarDbgProfSpec`):
 
 - **progress**: the call returns (std's `ENV_LOCK` read lock taken and released, libc's `getenv`
-  finds no `DBG_PROF`);
+  finds no `DBG_PROF`), if `ENV_LOCK` is free at the call: a lock held for writing makes it wait for ever. The lock is
+  the program's static, so the runtime's invariant cannot say it, and the precondition does;
 - **result**: `Err(VarError::NotPresent)`, the tag word `1` and the niche word `2 ^ 63` (the first
   `String` capacity above `isize::MAX`, which `NotPresent` takes);
 - **frame**: memory changes in the result's 32 bytes, the scratch stack and the runtime's memory
@@ -46,18 +47,31 @@ def envVarLabel : Label := "_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner"
 /-- The key `DBG_PROF`'s 8 bytes. -/
 def dbgProfKey : List UInt8 := [68, 66, 71, 95, 80, 82, 79, 70]
 
+/-- **std's `ENV_LOCK` at a lookup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: free (its state word
+`0`), its 12 bytes data memory that does not wrap around, apart from the runtime's GOT slots, off the stack and the
+return address, and none of the runtime's memory or of the bytes `R` (the call's arguments). The lookup adds `1` to the
+word, calls `getenv`, reads the poison byte at `8` and takes the `1` back; a lock held for writing would make it wait
+for ever. -/
+def EnvLockAt [Kraken.Labels] (S : Nat) (σ : RtState) (R : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  WordAt m.dmem (addrOf envLockLabel) 4 0 ∧ Mapped m.dmem (addrOf envLockLabel) 12 ∧
+    NoWrap (addrOf envLockLabel) 12 ∧ GotApart (addrOf envLockLabel) 12 ∧
+    ∀ i < 12, ¬ scratchRet m S (addrOf envLockLabel + BitVec.ofNat 64 i) ∧
+      ¬ σ.own (addrOf envLockLabel + BitVec.ofNat 64 i) ∧ ¬ R (addrOf envLockLabel + BitVec.ofNat 64 i)
+
 /-- `var::inner(res, key, len)`'s precondition on the key `DBG_PROF`, with the runtime at `σ` and
 `S` bytes of stack: the runtime's (`RtPre`), RSP `8` modulo `16` (System V), the direction flag
 clear; RDX `8` and the key's 8 bytes at RSI, not wrapping around and off the call's stack; the
 result's 32 bytes at RDI data memory that does not wrap around, apart from the runtime's GOT slots,
-none of them the runtime's or the call's stack. -/
+none of them the runtime's or the call's stack; and std's `ENV_LOCK` free and off the rest
+(`EnvLockAt`). The lookup restores the word it takes, so `EnvVarPost`'s frame keeps it. -/
 def EnvVarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let res := reg m .rdi; let key := reg m .rsi
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rdx).toNat = 8 ∧
     BytesAt m.dmem key dbgProfKey ∧ NoWrap key 8 ∧
     (∀ i < 8, ¬ scratchRet m S (key + BitVec.ofNat 64 i)) ∧
     Mapped m.dmem res 32 ∧ NoWrap res 32 ∧ GotApart res 32 ∧
-    ∀ i < 32, ¬ σ.own (res + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (res + BitVec.ofNat 64 i)
+    (∀ i < 32, ¬ σ.own (res + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (res + BitVec.ofNat 64 i)) ∧
+    EnvLockAt S σ (fun p ↦ InRange res 32 p ∨ InRange key 8 p) m
 
 /-- **`DBG_PROF` unset**: from `m` to `m'`, the runtime from `σ` to some `σ'` (`RtPost` with the
 result as the write set: memory changed in the result, the scratch stack and the runtime's memory),
