@@ -18,9 +18,9 @@ contracts the walk (`Shim/Main.lean`) takes of them:
   failure (`SpecOrAlloc`). It writes the slot and the two words, and gives the runtime nothing
   (`RtPostW`).
 * `CpuProveSpec`: `cpu::prove(res, &program, witness, len, &public, rate)` on a `Program` at RSI
-  (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
-  slot, every live block that is not empty still live (`KeepsLivePos`), or stops on an allocation
-  failure.
+  (`ProgramRepr.programAt`) that `start` returns on the input (`StartProgram`), the witness slice
+  and the public input returns `CpuProvePost` in the slot, every live block that is not empty
+  still live (`KeepsLivePos`), or stops on an allocation failure.
 * `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
   hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
@@ -140,10 +140,31 @@ def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes 
   ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
     CpuProvePost C x program ρ res σ m σ' m'.dmem
 
-/-- **`cpu::prove`'s contract** on the input `x`. -/
+/-- **`program` is a program `start` returns on the input `x`**: for areas `A` that `x` encodes,
+pointers and an allocation oracle `o` as in `StartPost`, the model's `start` returns a program
+`q`, and `program` is `q` with its hint map's entries in another order (`HintPerm`: the order in
+memory). It restricts nothing about `x`: it only names the program `start` gave the entry
+(`RunOk.start`). -/
+def StartProgram (x : Input) (program : ProverAsm.Model.Shim.Program) : Prop :=
+  ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o : List Bool),
+    Encodes x A ∧ x.adv.mainFrame < 2 ^ 32 ∧
+    (ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pH A.hints.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pA A.armSizes.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pNB (nameBytes A.names).length 1 ∧
+      ProverAsm.Model.Shim.AreaOk pNL A.names.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pS A.streams.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pE A.entries.length 8 ∧
+      ProverAsm.Model.Shim.AreaOk pV A.values.length 8) ∧
+    ∃ q, startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
+      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok q ∧ HintPerm q program
+
+/-- **`cpu::prove`'s contract** on the input `x`, for a program `start` returns on `x`
+(`StartProgram`): the entry calls it on no other. -/
 def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl ρ, SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
+  ∀ σ program bl ρ, StartProgram x program →
+    SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
     (CpuProvePostM C rt S σ x program ρ)
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's

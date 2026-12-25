@@ -17,8 +17,9 @@ against the model's `Callees.executeWith` and `Orch.proveExecution`:
   `Vec<[u64; 25]>`, the slot holds the model's run (`ExecRepr.execAt`) or its error, as
   `cpu::prove`'s result holds `ProveError::Execution` one word further (`ResultAt`), and the `Vec`
   the model's Keccak lanes (`ExecRepr.lanesAt`).
-* `ProveExecutionSpec`: on the program, a run, its lanes and the public input, at a rate in
-  `1..=4`, the slot holds `proveExecBytes`, the model's `prove_execution` run from the sponge's
+* `ProveExecutionSpec`: on the program, the run and the lanes `execute_with` returned for it
+  (the model's `Callees.executeWith` on its witness and the public input), the public input, at a
+  rate in `1..=4`, the slot holds `proveExecBytes`, the model's `prove_execution` run from the sponge's
   seed; the run's and the lanes' blocks go back to the runtime.
 
 How a run and the lanes sit in memory is open (`ExecRepr`), as the program's is (`ProgramRepr`):
@@ -175,11 +176,16 @@ def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem res) m'.dmem
       (proveExecBytes C x.prog x.input program e ks ρ) rbl ∧ Owned σ m σ' rbl
 
-/-- **`prove_execution`'s contract** on the input `x`. -/
+/-- **`prove_execution`'s contract** on the input `x`, for the run `e` and the lanes `ks` that
+`execute_with` returns on `program` (`cpu::prove` calls it on no other): the model elides the
+Rust's assertions, which only such a run is known to pass, so the contract is not asked of any
+other `Execution`. -/
 def ProveExecutionSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat)
     (x : Input) : Prop :=
-  ∀ σ program bl e ks ebl kbl ρ, SpecOrAlloc (Kraken.label! proveExecutionLabel)
+  ∀ σ program bl e ks ebl kbl ρ,
+    C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
+    SpecOrAlloc (Kraken.label! proveExecutionLabel)
     (ProveExecutionPre PR XR rt S σ x program bl e ks ebl kbl ρ)
     (ProveExecutionPostM C rt S σ x program e ks ebl kbl ρ)
 

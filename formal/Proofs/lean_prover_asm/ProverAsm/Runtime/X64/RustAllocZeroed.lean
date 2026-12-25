@@ -18,15 +18,16 @@ R14, RBX and a slot (a frame of 32 bytes with the callee's return slot), then:
   that fails or `out` is null it returns `0`, else it calls `memset(out, 0, size)` and returns
   `out`.
 
-`rust_alloc_zeroed_spec`: `RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`)
-from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec` and
-`MemsetSpec` with 32 bytes less (the frame and the return address). `calloc`'s block is aligned to
-each power of two up to `16` and at most the size (`MallocAligned`), so to `align`, which
-`RustAllocZeroedSpec` takes at most `16` when `align ≤ size`: the code tests `align ≤ size` alone
-before the tail call (`entry_step`'s `h16`). The callees take the size unchanged (`calloc` with
-`size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The walks write only
-their frame, data memory at the entry, `memset` writes the block and its scratch stack, and the C
-library's contracts state `HoleKept`, so the function leaves the hole alone.
+`entry_step`: from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec`
+and `MemsetSpec` with 32 bytes less (the frame and the return address), the function returns as
+`RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`) states (`Done`). It takes
+one premise that `RustAllocZeroedSpec` does not have, `h16`: `align` is at most `16` when
+`align ≤ size`. The code tests `align ≤ size` alone before the tail call, and `calloc`'s block is
+aligned only to each power of two up to `16` and at most the size (`MallocAligned`). So this file
+does not prove `RustAllocZeroedSpec` as stated (issue #17). The callees take the size unchanged
+(`calloc` with `size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The
+walks write only their frame, data memory at the entry, `memset` writes the block and its scratch
+stack, and the C library's contracts state `HoleKept`, so the function leaves the hole alone.
 
 The proof follows `RustAlloc.lean`: the cuts `entry` (the frame, the GOT slots of `calloc`,
 `posix_memalign` and `memset`), `post`, after the call of `posix_memalign`, and `post2`, after the
