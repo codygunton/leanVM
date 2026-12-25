@@ -60,16 +60,16 @@ private theorem vtableSlotAt_agree {d d' : DataMem} {vt : BitVec 64} {o : Nat} {
 
 private theorem mem_tables {r : BitVec 64 × Nat} (h : r ∈ tableRegions proveTables) : r ∈ proveRo :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ h))))
+    (List.mem_append_left _ (List.mem_append_left _ h)))))
 
 private theorem mem_vtables {r : BitVec 64 × Nat} (h : r ∈ vtableRegions (dispatchVtables proveVtables)) :
     r ∈ proveRo :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_right _ h))))
+    (List.mem_append_left _ (List.mem_append_right _ h)))))
 
 private theorem mem_tableVtables {v : TableVtable} (hv : v ∈ tableVtables) : (addrOf v.vtable, 56) ∈ proveRo := by
-  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-    (List.mem_map.mpr ⟨(v.vtable, 56), List.mem_map.mpr ⟨v.vtable, ?_, rfl⟩, rfl⟩))))
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map.mpr ⟨(v.vtable, 56), List.mem_map.mpr ⟨v.vtable, ?_, rfl⟩, rfl⟩)))))
   simp only [tableVtables, List.mem_cons, List.not_mem_nil, or_false] at hv
   rcases hv with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [arithVtable, setVtable, derefVtable, jumpVtable,
     keccakVtable]
@@ -79,11 +79,11 @@ private theorem mem_consts {r : BitVec 64 × Nat}
       (addrOf TranscriptTier.grindVtableLabel, 48),
       (TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize),
       (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]) : r ∈ proveRo :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
 
 private theorem mem_tls {r : BitVec 64 × Nat}
     (h : r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) : r ∈ proveRo :=
-  List.mem_append_right _ h
+  List.mem_append_left _ (List.mem_append_right _ h)
 
 omit [Kraken.Labels] in
 private theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
