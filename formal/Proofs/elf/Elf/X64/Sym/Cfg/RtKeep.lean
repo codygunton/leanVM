@@ -59,6 +59,11 @@ theorem _root_.NativeRustcX64.KeptRel.isNoneRt (h : KeptRel (rtRel R) d d') (hn 
       exact .inl hp
   · exact .inr h
 
+/-- The live blocks stay mapped: none of their bytes is the runtime's. -/
+theorem _root_.ProverAsm.Runtime.LiveApart.kept_rt {σ : RtState} (h : LiveApart σ d)
+    (hk : KeptRel (rtRel σ.own) d d') : LiveApart σ d' :=
+  ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => hk.getRt (h.1 b hb i hi) ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
+
 /-- What a call releases, inside the bytes its caller may release. -/
 theorem _root_.NativeRustcX64.KeptRel.map_rt {f : (BitVec 64 → Prop) → BitVec 64 → Prop} (h : KeptRel (rtRel R) d d')
     (hf : ∀ a, R a → f Rel a) : KeptRel ((rtRel Rel).map f) d d' := by
