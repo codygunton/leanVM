@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Whir.X64
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # The opening's entry hypotheses hold together
@@ -208,7 +209,11 @@ def groups : List (List Ent) := [
   -- `ProverState`.
   [(rspO - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspO 8, 16, w 0 ++ w aRing.toNat),
     (rspR - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspR 8, 8, w aPs.toNat),
-    (rspF - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8))],
+    (rspF - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)),
+    -- the ring switch's frame above `rspF`: the claims' buffer at `104`, the `ProverState` at `280`, the
+    -- `RingSwitchOpen` at `18072`.
+    (off rspF 8, 96, z 96), (off rspF 104, 8, w aRingClaim.toNat), (off rspF 112, 168, z 168),
+    (off rspF 280, 8, w aPs.toNat), (off rspF 288, 17784, z 17784), (off rspF 18072, 8, w aRing.toNat)],
   -- 12: the large buffers: the stack's words, the NTT's evaluations and tables, the tree's nodes.
   [(aStackBuf, 8192, stackW.flatMap K.toBytes), (aEv, 528, (nttEvals 11).flatMap K.toBytes),
     (aTb, 67584, (nttTables 11).flatMap K.toBytes),
@@ -261,7 +266,8 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
     emptyLay (off aLanes 184) ++ emptyLay (off aLanes 208) ++
     [(off aLanes 232, 8), (off aLanes 240, 8), (aP, 24), (aW, 24)],
   [(rspO - BitVec.ofNat 64 S0, S0 + 8), (off rspO 8, 16), (rspR - BitVec.ofNat 64 S0, S0 + 8), (off rspR 8, 8),
-    (rspF - BitVec.ofNat 64 S0, S0 + 8)],
+    (rspF - BitVec.ofNat 64 S0, S0 + 8), (off rspF 8, 96), (off rspF 104, 8), (off rspF 112, 168),
+    (off rspF 280, 8), (off rspF 288, 17784), (off rspF 18072, 8)],
   [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)],
   termsLay (off aBasis 24),
   termsLay (off aLanes 24),
@@ -1059,18 +1065,88 @@ theorem basis_pre : BasisPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW basisLoc s
       (by decide),
     by decide, by decide, mapped_of (hold 17 (by decide) 0 (by decide)) basisBytes (by decide)⟩
 
-/-- The ring switch on the `ProverState` and the `RingSwitchOpen`, its results at `aStates` and
-`aWts`. -/
-def ringLoc : RingLoc := ⟨fun _ ↦ aPs, fun _ ↦ aRing, fun _ ↦ aStates, fun _ ↦ aWts, fun _ ↦ [], []⟩
+/-- The ring switch's state at `open_batch_mixed_whir_stacked`'s site (`openRingLoc`): RSP `rspF`, its frame
+holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `280` and the `RingSwitchOpen` at
+`18072`; RBX the claims' count `1`. -/
+def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
 
-/-- **The ring switch's entry hypotheses hold together.** -/
-theorem ring_pre : RingPre rt S0 σ0 ringLoc sponge ⟨aRingClaim, aPoint, aSlices⟩ (ringBlock 16 layout0) []
-    slices0 mF :=
-  ⟨rtPre mF rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkF, by decide, rfl, rcAt,
-    tablesAt_of mF rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht, fun _ _ _ _ h ↦ h, psAt.1, ringAt,
-    by decide, mapped_of (hold 17 (by decide) 2 (by decide)) 24 (by decide),
-    mapped_of (hold 17 (by decide) 1 (by decide)) 4608 (by decide), regions_of mF S0 _ (by decide) (by decide) (by decide),
-    fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil⟩
+theorem stackOkG : StackOk mG S0 :=
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+
+/-- The frame's words at `mG`, from their entries. -/
+theorem frameWord_G (k i v : Nat) (hi : i < groups[11].length) (ha : groups[11][i].1 = off rspF k)
+    (hb : groups[11][i].2.2 = w v) (hv : v < 2 ^ 64) : frameWord mG k = v := by
+  exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 11 (by decide) i hi ha hb hv)).2
+
+theorem ps_G : openRingLoc.ps mG = aPs := by
+  show BitVec.ofNat 64 (frameWord mG 280) = _
+  rw [frameWord_G 280 8 aPs.toNat (by decide) rfl rfl (by decide)]; rfl
+
+theorem ring_G : openRingLoc.ring mG = aRing := by
+  show BitVec.ofNat 64 (frameWord mG 18072) = _
+  rw [frameWord_G 18072 10 aRing.toNat (by decide) rfl rfl (by decide)]; rfl
+
+/-- The frame's `18072` bytes from `rspF`: the stack's last 8, then the six entries above it. -/
+theorem frameMapped : Mapped dm rspF 18072 := by
+  have h0 : Mapped dm rspF 8 := by
+    have h4 : Mapped dm (rspF - BitVec.ofNat 64 S0) (S0 + 8) := mapped_of (hold 11 (by decide) 4 (by decide)) _
+      (by decide)
+    have := h4.shift (o := S0) (n' := 8) (by omega)
+    rwa [show rspF - BitVec.ofNat 64 S0 + BitVec.ofNat 64 S0 = rspF from BitVec.sub_add_cancel _ _] at this
+  have e := fun i (hi : i < groups[11].length) ↦ mapped_ent 11 (by decide) i hi
+  exact mapped_two (n := 8 + 96 + 8 + 168 + 8) (mapped_two (n := 8 + 96 + 8 + 168)
+    (mapped_two (n := 8 + 96 + 8) (mapped_two (n := 8 + 96) (mapped_two h0 (e 5 (by decide))) (e 6 (by decide)))
+      (e 7 (by decide))) (e 8 (by decide))) (e 9 (by decide))
+
+/-- The ring switch's read-only data at their addresses: the open tables, the first of `allTables`, then the round
+constants, table `101`. -/
+theorem ringRodata_eq : ringRodata = (List.range openTables.length).map (fun i ↦ (tableAddr i, (tbl i).2.length)) ++
+    [(tableAddr 101, Statement.TranscriptTier.rcSize)] := by
+  decide +kernel
+
+/-- **The ring switch's entry hypotheses hold together**, at `open_batch_mixed_whir_stacked`'s site: the
+`RingSwitchOpen` of one claim and its 64 zero slices, the frame of `18008` bytes with the live-ins. -/
+theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc sponge
+    ⟨aRingClaim, aPoint, aSlices⟩ (ringBlock 16 layout0) [] slices0 mG := by
+  have hregs : openRingLoc.regions ⟨aRingClaim, aPoint, aSlices⟩ [] slices0 mG =
+      [(aPs, proverStateBytes), (aRing, ringOpenBytes), (aRingClaim, ringClaimBytes), (aPoint, 0),
+        (aSlices, 1536), (off rspF 232, 24), (off rspF 5248, coordinateWeightsBytes)] := by
+    simp only [RingLoc.regions, RingLoc.args, ps_G, ring_G]
+    rfl
+  have hargs : openRingLoc.args ⟨aRingClaim, aPoint, aSlices⟩ [] slices0 mG =
+      [(aPs, proverStateBytes), (aRing, ringOpenBytes), (aRingClaim, ringClaimBytes), (aPoint, 0),
+        (aSlices, 1536)] := by
+    simp only [RingLoc.args, ps_G, ring_G]
+    rfl
+  have hfm : Mapped dm rspF 18008 := fun i hi ↦ frameMapped i (by omega)
+  refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt,
+    tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
+    by rw [ringRodata_eq]; exact rodataSafe_of _ (by decide +kernel), ?_, ?_, rfl,
+    hfm.shift (o := 232) (n' := 24) (by decide), hfm.shift (o := 5248) (n' := 4608) (by decide), ?_, ?_, ?_,
+    ⟨?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
+  · rw [ps_G]; exact psAt.1
+  · rw [ring_G]; exact ringAt
+  · rw [hregs, ringRodata_eq]; exact regions_of mG S0 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · rw [hregs, ringRodata_eq]
+    refine ⟨by decide, (by show rspF.toNat + 18008 ≤ 2 ^ 64; decide), hfm,
+      fun j hj ↦ ⟨fun h ↦ h, regionsApart_of [(rspOf mG - BitVec.ofNat 64 8, 18016)] (scW.regions 1) (by decide) _
+        ⟨_, List.mem_singleton_self _, ?_⟩⟩,
+      sharedApart_w S0 mG rfl _ (by decide +kernel) (by decide +kernel),
+      ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
+        (Or.inl (by decide)),
+      fun p hp ↦ regionsApart_of [(rspOf mG - BitVec.ofNat 64 S0, S0 + 8)] (scW.regions 1) (by decide) p
+        ⟨_, List.mem_singleton_self _, hp⟩, by unfold StackOffLive Apart; decide +kernel⟩
+    have hj' : j < 18016 := hj
+    simp only [InRange, off]
+    bv_omega
+  · rw [hargs, ringRodata_eq]; exact regionsApart_of _ _ (by decide +kernel)
+  · show frameWord mG 104 = wordOf dm (off (BitVec.ofNat 64 (frameWord mG 18072)) 8) 8
+    rw [frameWord_G 104 6 aRingClaim.toNat (by decide) rfl rfl (by decide),
+      frameWord_G 18072 10 aRing.toNat (by decide) rfl rfl (by decide)]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 7 (by decide) 1 (by decide) rfl rfl (by decide))).2.symm
+  · show (1 : BitVec 64).toNat = wordOf dm (off (BitVec.ofNat 64 (frameWord mG 18072)) 16) 8
+    rw [frameWord_G 18072 10 aRing.toNat (by decide) rfl rfl (by decide)]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 7 (by decide) 2 (by decide) rfl rfl (by decide))).2.symm
 
 /-! ## `whir_lanes::fold_rows` -/
 

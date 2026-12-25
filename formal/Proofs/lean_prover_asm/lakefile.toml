@@ -73,6 +73,7 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
+  "ProverAsmWhirRingX64",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
@@ -785,6 +786,13 @@ globs = ["ProverX64V3Clmul.DropGlue.+"]
 name = "ProverAsmContractWhir"
 roots = []
 globs = ["ProverAsm.Contract.Whir.+"]
+
+# The ring switch inlined into `open_batch_mixed_whir_stacked` (`Contract.Whir.RingSpec` at `openRingLoc`), run by the
+# symbolic executor's cut framework.
+[[lean_lib]]
+name = "ProverAsmWhirRingX64"
+roots = []
+globs = ["ProverAsm.Whir.X64.Ring.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractBus"
