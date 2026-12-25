@@ -17,7 +17,6 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir ProverAsm.Field.Lanes
 open ProverAsm.Whir.X64.FoldRows (add64 shr64)
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false

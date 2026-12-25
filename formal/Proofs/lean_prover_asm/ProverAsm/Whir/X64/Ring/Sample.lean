@@ -21,7 +21,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Whir
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 open Statement.TranscriptTier (FsAt RcAt rcSize duplexStack duplexed DuplexSpec DuplexPre)
 
@@ -216,11 +215,11 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
       rw [inRange_iff (x := rspOf m0 - BitVec.ofNat 64 S) (n := S - 8) (by rw [hsub]; omega), hsub, ha] at hb
       omega
   · exact fresh_not_sampleW hRt hoff (copy_fresh hxs hne h27)
-      (inRange_add _ hi (by have := (copy_fresh hxs hne h27).2.2.2.1; unfold NoWrap at this; omega))
+      (inRange_add hi)
   · have hi' : i < 1536 := hlenB ▸ hi
     refine fresh_not_sampleW hRt hoff hfr (show InRange (g 26) 1560 _ from ?_)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_add _ (by omega) (by have := hfr.2.2.2.1; unfold NoWrap at this; omega)
+    exact inRange_add (by omega)
 
 /-- **The sponge's bytes are no frame bytes.** -/
 theorem ps_not_frag (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
@@ -405,7 +404,7 @@ theorem dC_call (hp : Placed code k)
   have hfs1 : FsAt st1.data.dmem (openRingLoc.ps m0) (sampledN sponge j).2 :=
     ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs1 fun i hi hl => hps_nf i hi (hfr1 _ hl)
   have hrcIn : ∀ i < 192, InRange Statement.TranscriptTier.rcAddr 192
-      (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := fun i hi => inRange_add _ hi (by omega)
+      (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := fun i hi => inRange_add hi
   have hrc1 : RcAt st1.data.dmem := fun i hi =>
     (hs1 _ fun hl => (rc_off h hS8 (hrcIn i (hrcl ▸ hi))).1 (hfr1 _ hl)).trans (hrc i hi)
   -- `duplex`'s precondition
@@ -612,8 +611,7 @@ theorem rC_step (hp : Placed code k)
           have := hpsA.1
           omega
       · have hin : InRange Statement.TranscriptTier.rcAddr 192
-            (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := inRange_add _ (hrcl ▸ hi) (by
-          have := (rc_apart h hS8).2.2.1; omega)
+            (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := inRange_add (hrcl ▸ hi)
         obtain ⟨hf, hq, -⟩ := rc_off h hS8 hin
         exact (hs _ fun hl => (hfp _ hl).elim (fun h => hf h.1) hq).trans (hrc i hi)
     exact .done _ ⟨_, hA.next (B := dC (j + 1)) hm hpc (σ := []) (p := 6) (lim := limR j) hok
@@ -648,12 +646,12 @@ theorem entry_mem (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
     rintro (hl | hH | hO | hU)
     · exact hps_nf i hi' (hfr _ hl)
     · exact hH
-    · exact hO.2 (inRegions_out ⟨(openRingLoc.ps m0, 240), by simp [ringRegions], inRange_add _ hi' (by omega)⟩)
+    · exact hO.2 (inRegions_out ⟨(openRingLoc.ps m0, 240), by simp [ringRegions], inRange_add hi'⟩)
     · unfold Unm at hU
       rw [hat i hi] at hU
       simp at hU
   · have hin : InRange Statement.TranscriptTier.rcAddr 192 (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
-      inRange_add _ (hrcl ▸ hi) (by omega)
+      inRange_add (hrcl ▸ hi)
     obtain ⟨hf, -, -⟩ := rc_off h hS8 hin
     rintro (hl | hH | hO | hU)
     · exact hf (hfr _ hl)
@@ -704,7 +702,7 @@ theorem cE_step (hp : Placed code k)
     refine ⟨PC.keep h hS8 hoff hPC (hm.df.trans hdf) (hs.mono fun a ha => (hfp a ha).imp_right .inl)
       fun σ hσ => hσ.frame (hm.kept_ro hA.wf) hs fun a ha =>
         sampleW_rt h hS8 hoff hσ.2.2.2.1 ((hfp a ha).imp_left And.left), fun i hi => ?_⟩
-    obtain ⟨hf, hq, -⟩ := rc_off h hS8 (inRange_add _ (hrcl ▸ hi) (by omega))
+    obtain ⟨hf, hq, -⟩ := rc_off h hS8 (inRange_add (hrcl ▸ hi))
     exact (hs _ fun hl => (hfp _ hl).elim (fun h => hf h.1) hq).trans (hrc i hi)
   -- the sponge's bytes past the tag miss the walk's writes
   have hpast : ∀ {lim : List (Nat × Nat × Nat)}, (∀ q ∈ lim, q = (4, 0, 8) ∨ (q.1 = 0 ∧ q.2.2 ≤ 10288)) →

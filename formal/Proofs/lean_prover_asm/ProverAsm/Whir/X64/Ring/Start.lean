@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Contract.Whir
-open ProverAsm.Commit.X64.Keep (word_frameAt inRange_add word_wordAt byteOf_digit)
+open ProverAsm.Commit.X64.Keep (word_frameAt word_wordAt byteOf_digit)
 
 @[expose] public section
 
@@ -342,7 +342,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · rw [c0_regions] at hr
     have hn : n ≤ 18016 := by
       rcases hreg5 r a n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩ <;> omega
-    exact hOut _ hO ⟨(a, n), List.mem_of_getElem? hr, inRange_add a hi (by omega)⟩
+    exact hOut _ hO ⟨(a, n), List.mem_of_getElem? hr, inRange_add (a := a) hi⟩
 
 
 /-- **The start's regions are off the callees' footprint** (`RegionsOff`): the frame, the GOT slots, the claim

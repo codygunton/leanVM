@@ -1121,7 +1121,14 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
   have hfm : Mapped dm rspF 18008 := fun i hi ↦ frameMapped i (by omega)
   refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt,
     tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
-    by rw [ringRodata_eq]; exact rodataSafe_of _ (by decide +kernel), ?_, ?_, rfl,
+    rodataSafe_of _ (by rw [ringRodata_eq]; decide +kernel)
+      (ProverAsm.Witness.Commit.mapped_regions_append
+        (ProverAsm.Witness.Commit.mapped_tables
+          (tablesAt_of mG rfl (by decide) openTables fun _ ht ↦ List.mem_append_left _ ht))
+        fun r hr ↦ by
+          rw [List.mem_singleton] at hr
+          subst hr
+          exact ProverAsm.Witness.Commit.mapped_rc rcAt), ?_, ?_, rfl,
     hfm.shift (o := 232) (n' := 24) (by decide), hfm.shift (o := 5248) (n' := 4608) (by decide), ?_, ?_, ?_,
     ⟨?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
   · rw [ps_G]; exact psAt.1

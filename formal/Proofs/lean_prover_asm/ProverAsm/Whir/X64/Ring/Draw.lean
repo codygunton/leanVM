@@ -24,7 +24,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Whir
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -130,7 +129,7 @@ theorem word_tag {d : DataMem} {a : BitVec 64} {s : Sponge} (h : Statement.Trans
     (hg : s.ground = none) : word d a = 0 := by
   obtain ⟨B, ⟨-, spare, -, rfl⟩, hat⟩ := h
   rw [hg] at hat
-  refine ProverAsm.Bus.X64.word_of_bytes fun i hi => ?_
+  refine ProverAsm.Commit.X64.word_of_bytes fun i hi => ?_
   have hw : (wordBytes (0 : UInt64)).length = 8 := by simp [wordBytes]
   rw [hat i (by simp [Statement.Transcript.groundBytes, wordBytes]; omega)]
   simp only [Statement.Transcript.groundBytes, List.append_assoc]
@@ -149,7 +148,7 @@ theorem bytes_ground {d : DataMem} {a : BitVec 64} {s : Sponge} {c : E} (h : Sta
       Statement.Transcript.lanesBytes (duplexInput s) ++ wordBytes s.pending.length.toUInt64).length := fun i hi => by
     simp only [Statement.Transcript.groundBytes, List.length_append, hw, hc, Statement.Transcript.scalarSize]
     omega
-  refine ⟨ProverAsm.Bus.X64.word_of_bytes fun i hi => ?_, fun i hi => ?_⟩
+  refine ⟨ProverAsm.Commit.X64.word_of_bytes fun i hi => ?_, fun i hi => ?_⟩
   · rw [hat i (hlen i (by omega))]
     simp only [Statement.Transcript.groundBytes, List.append_assoc]
     rw [List.getElem_append_left (by rw [hw]; exact hi)]
