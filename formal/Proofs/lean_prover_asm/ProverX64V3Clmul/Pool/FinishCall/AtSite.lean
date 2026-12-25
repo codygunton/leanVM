@@ -246,7 +246,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     {nl : Nat → Nat} {tbk rows : BitVec 64} {d : DataMem}
     (hh : HeadPre R it base L T d) (ho : FixOuts fx base L sb d)
     (PS : PoolSite T it cell w0 σ tbs off lines d) (hrt : RtAt rt σ d) (Fr : FrameSite S R σ d)
-    (Ro : FinishRoSite S R σ d) (hL : TlsLayout T it cell tbs off) (hsl : SlotsOffLive σ)
+    (Ro : FinishRoSite S R σ d) (Ar : AppRo d) (hL : TlsLayout T it cell tbs off) (hsl : SlotsOffLive σ)
     (wSv : WordAt d (R + 272#64) 8 sv.toNat) (wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2))
     (wRs : WordAt d (R + 120#64) 8 rs.toNat)
     (wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat)
@@ -334,7 +334,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   app := by
     obtain ⟨A, hB, hA⟩ := N.app
     exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) (hbs A hB hA.words)
-      (hvb A hB hA.owords) (hof A hB hA) hA⟩
+      (hvb A hB hA.owords) (hof A hB hA) Ar hA⟩
 
 end
 

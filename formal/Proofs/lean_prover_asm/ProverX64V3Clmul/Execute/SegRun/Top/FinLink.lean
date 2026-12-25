@@ -47,11 +47,13 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverA
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
-open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
+open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite AppRo FixRest CntRest FinRest
   StepsSite StepsApart OutsSite QuietBase AppBs stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
-open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt AppendRoAt segRunRoRegions
+  appendRoRegions mem_appendRoRegions_vt mem_appendRoRegions_tls segRunRoRegions_of_append)
+open ProverX64V3Clmul.Trace.Append (Tbl)
 
 @[expose] public section
 
@@ -555,15 +557,20 @@ theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
 
 /-! ## `finish`'s read-only objects -/
 
-/-- `finish`'s read-only regions (`FinishRoAt`'s): the `call` words of the fixups' and the count
-pass's jobs' vtables, the fixups' jump table. -/
+/-- `finish`'s read-only regions (`FinishRoAt`'s and `AppendRoAt`'s): the `call` words of the
+fixups' and the count pass's jobs' vtables, the fixups' jump table; `RowSet::append`'s vtables'
+`call` words and `IN_TASK`'s TLS descriptor (`appendRoRegions`). -/
 def finishRoRegions : List Region :=
   [((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
-    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)]
+    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)] ++
+    appendRoRegions
 
 theorem finishRoRegions_sub : ∀ r ∈ finishRoRegions, r ∈ segRunRoRegions := by
   intro r hr
-  simp only [finishRoRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases List.mem_append.1 hr with hr | hr
+  swap
+  · exact segRunRoRegions_of_append hr
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl
   · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ List.mem_cons_self)))
@@ -573,10 +580,12 @@ theorem finishRoRegions_sub : ∀ r ∈ finishRoRegions, r ∈ segRunRoRegions :
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
 
 /-- **`finish`'s read-only objects** in memory `d`, the runtime at `σ`: `FinishRoAt` (the vtables'
-`call` words, the jump table), each region data memory, not wrapping, off the call's stack, none of
-it the runtime's, apart from the GOT slots. -/
+`call` words, the jump table) and `AppendRoAt` (`RowSet::append`'s vtables' `call` words, `IN_TASK`'s
+TLS descriptor), each region data memory, not wrapping, off the call's stack, none of it the
+runtime's, apart from the GOT slots. -/
 structure FinEnv (c : Ctx) (σ : RtState) (d : DataMem) : Prop where
   ro : FinishRoAt d
+  app : AppendRoAt d
   area : ∀ r ∈ finishRoRegions, Area c σ d r.1 r.2 ∧ GotApart r.1 r.2
 
 /-- **`FinEnv` from `segments::run`'s precondition** on the memory `d` (`SegRunPre.segRo`). -/
@@ -584,6 +593,7 @@ theorem FinEnv.of_pre {c : Ctx} {σ : RtState} {x es bl tb} {d : DataMem}
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d)) :
     FinEnv c σ d where
   ro := h.segRo.1.2.2.2.2.1
+  app := h.segRo.1.2.2.2.2.2
   area r hr := by
     obtain ⟨hm, hn, hg, hx⟩ := h.segRo.2.1 r (finishRoRegions_sub r hr)
     exact ⟨⟨hm, hn, fun i hi ↦ (hx i hi).1, fun i hi ↦ (hx i hi).2.1⟩, hg⟩
@@ -603,12 +613,33 @@ private theorem gotApart_byte {b q : BitVec 64} {n : Nat} (hg : GotApart b n) (h
 /-- **`finish`'s read-only objects at the site** (`FinishRoSite` on `finS`) from `FinEnv`. -/
 theorem FinEnv.roSite {c : Ctx} {σ : RtState} {d : DataMem} (E : FinEnv c σ d) :
     FinishRoSite (finS c) c.R σ d := by
-  obtain ⟨⟨f40, fnw, c40, cnw, jt, jtl⟩, area⟩ := E
-  obtain ⟨⟨-, -, fscr, -⟩, -⟩ := area _ List.mem_cons_self
-  obtain ⟨⟨-, -, cscr, cown⟩, cgot⟩ := area _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  obtain ⟨⟨f40, fnw, c40, cnw, jt, jtl⟩, -, area⟩ := E
+  obtain ⟨⟨-, -, fscr, -⟩, -⟩ := area _ (List.mem_append_left _ List.mem_cons_self)
+  obtain ⟨⟨-, -, cscr, cown⟩, cgot⟩ :=
+    area _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   exact ⟨f40, fnw, fun i hi hs ↦ fscr i hi ((stk_iff c d _).1 hs), c40, cnw,
     fun i hi hs ↦ cscr i hi ((stk_iff c d _).1 hs), cown,
     fun i hi ↦ gotApart_byte cgot (ProverX64V3Clmul.Hints.inRange_off0 hi), jt, jtl⟩
+
+/-- Table `tb`'s vtable and row layout are among `appendVts` (`Tbl.vtLabel`, `Tbl.kind`). -/
+theorem vt_mem (tb : Tbl) : (tb.vtLabel, tb.kind) ∈ appendVts := by
+  cases tb
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+
+/-- **`RowSet::append`'s read-only objects at the site** (`AppRo`) from `FinEnv`'s `AppendRoAt`:
+table `tb`'s vtable is `appendVts`' entry `(tb.vtLabel, tb.kind)` (`vt_mem`). -/
+theorem FinEnv.appRo {c : Ctx} {σ : RtState} {d : DataMem} (E : FinEnv c σ d) : AppRo d where
+  vt tb := (E.app.1 _ (vt_mem tb)).1
+  vtNw tb := (E.app.1 _ (vt_mem tb)).2
+  xtlsNw := E.app.2.1
+  xtlsOff := E.app.2.2
 
 /-- **`FinEnv` at `AtFin`**, carried from the entry's precondition: `finish`'s regions are none of
 what the call may change (`Sofar.same`: the runtime's, the stack, the writes `W`, the bytes
@@ -656,15 +687,25 @@ theorem AtFin.finEnv (h : AtFin c s t yp p n es' bl own σ tb st)
       · exact hnone h1
       · exact hww ⟨r', List.mem_append_right _ hr', hq'⟩
   obtain ⟨f40, fnw, c40, cnw, jt, jtl⟩ := h0.segRo.1.2.2.2.2.1
+  obtain ⟨av, tnw, toff⟩ := h0.segRo.1.2.2.2.2.2
   have hf : ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
-    List.mem_cons_self
+    List.mem_append_left _ List.mem_cons_self
   have hc : ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
-    List.mem_cons_of_mem _ List.mem_cons_self
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hj : (addrOf fixupsJT, 24) ∈ finishRoRegions :=
-    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hav : ∀ v ∈ appendVts,
+      ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
+    fun v hv ↦ List.mem_append_right _ (mem_appendRoRegions_vt hv)
+  have htl : (addrOf inTaskTlsld, 16) ∈ finishRoRegions :=
+    List.mem_append_right _ mem_appendRoRegions_tls
   refine ⟨⟨f40.of_agree fun i hi ↦ (key _ hf _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).1, fnw,
     c40.of_agree fun i hi ↦ (key _ hc _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).1, cnw,
-    fun i hi ↦ ?_, jtl⟩, fun r hr ↦ ?_⟩
+    fun i hi ↦ ?_, jtl⟩,
+    ⟨fun v hv ↦ ⟨(av v hv).1.of_agree fun i hi ↦
+        (key _ (hav v hv) _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).1, (av v hv).2⟩, tnw,
+      toff.of_agree fun i hi ↦ (key _ htl _ (ProverX64V3Clmul.Hints.inRange_off (by omega))).1⟩,
+    fun r hr ↦ ?_⟩
   · obtain ⟨v, hv, he⟩ := jt i hi
     exact ⟨v, hv.of_agree fun j hj' ↦
       (key _ hj _ (ProverX64V3Clmul.Hints.inRange_off (by omega))).1, he⟩
@@ -684,8 +725,8 @@ theorem AtFin.slotsOffLive (h : AtFin c s t yp p n es' bl own σ tb st)
   intro q hq b hb hin
   have hr : ∃ r ∈ finishRoRegions, InRange r.1 r.2 q := by
     rcases hq with hq | hq
-    · exact ⟨_, List.mem_cons_self, hq⟩
-    · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hq⟩
+    · exact ⟨_, List.mem_append_left _ List.mem_cons_self, hq⟩
+    · exact ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
   obtain ⟨r, hrm, hqr⟩ := hr
   obtain ⟨hm, hn, -, hx⟩ := h0.segRo.2.1 r (finishRoRegions_sub r hrm)
   have e : r.1 + BitVec.ofNat 64 (q - r.1).toNat = q := by
@@ -754,7 +795,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsTot : WordAt st.data.dmem (c.ra + 32#64) 8 hc.ptr.toNat := by rw [← e32]; exact hcnt.2.1
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
-    (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
+    (h.finEnv hpre htb).roSite (h.finEnv hpre htb).appRo hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
     rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
     (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) (fun _ hw ↦ h.appRowSet hw)
     h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)

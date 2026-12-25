@@ -13,6 +13,8 @@ public import ProverX64V3Clmul.Pool.FinishCall.App
   which the call site derives from `ObjsHeld`'s `RowSetAt` (`AtFin.appRowSet`, Top/FinApp.lean);
 - `AppSfBlks` and `sfNw`: the `RowSet`'s blocks live, none of `steps`' block, in no line; its 192
   bytes not wrapping (`AtFin.appSfBlks`, `AtFin.rowsNw`);
+- `AppRo`: `RowSet::append`'s vtables' `call` words and `IN_TASK`'s TLS descriptor (the entry's
+  `AppendRoAt`, `FinEnv.appRo`, Top/FinLink.lean);
 - `AppRest`: the rest of `AppSite`, still explicit.
 -/
 
@@ -102,8 +104,18 @@ structure AppOffs (A : ASrc) (base : BitVec 64) (L : Nat) : Prop where
 section
 variable [Kraken.Labels]
 
+/-- **`RowSet::append`'s read-only objects** (`AppSite`'s `vt`, `vtNw`, `xtlsNw`, `xtlsOff`): each
+table's vtable's `call` word holding its trampoline, the vtable not wrapping; `IN_TASK`'s TLS
+descriptor not wrapping, its offset word `0`. -/
+structure AppRo (d : DataMem) : Prop where
+  vt : ∀ tb : Tbl, WordAt d (tb.vt + BitVec.ofNat 64 vtableCall) 8
+    (Kraken.label! tb.kind.trampoline).toBitVec.toNat
+  vtNw : ∀ tb : Tbl, NoWrap tb.vt (vtableCall + 8)
+  xtlsNw : NoWrap (addrOf inTaskTlsld) 16
+  xtlsOff : WordAt d (addrOf inTaskTlsld + 8#64) 8 0
+
 /-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
-`OutWords`', `AppVecs`', `AppOffs`' and `sfNw`; and `RsWords`, `OutWords`. -/
+`OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s and `sfNw`; and `RsWords`, `OutWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -128,11 +140,6 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   hdrApart : ∀ (tb : Tbl) q, InRange (rows + BitVec.ofNat 64 tb.H) 32 q →
     ¬ (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∧ ¬ Statics q ∧ ¬ InRange cell 8 q ∧
       ¬ InRange (addrOf inTaskTlsld) 16 q
-  vt : ∀ tb : Tbl, WordAt d (tb.vt + BitVec.ofNat 64 vtableCall) 8
-    (Kraken.label! tb.kind.trampoline).toBitVec.toNat
-  vtNw : ∀ tb : Tbl, NoWrap tb.vt (vtableCall + 8)
-  xtlsNw : NoWrap (addrOf inTaskTlsld) 16
-  xtlsOff : WordAt d (addrOf inTaskTlsld + 8#64) 8 0
 
 /-- **`AppSite` from its parts.** -/
 theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 64} {T : Nat}
@@ -141,7 +148,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
     {d : DataMem} {sv : BitVec 64} {h0 : VecHdr} {rows tbk : BitVec 64} {Sap Sw Sd : Nat}
     (hs : AppRowSet A) (hnw : NoWrap rows 192) (hsf : AppSfBlks A σ h0 T lines)
     (hbs : AppBs A σ h0 T lines base L) (hv : AppVecs A base L) (ho : AppOffs A base L)
-    (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
+    (hro : AppRo d) (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
     AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd where
   itTbk := hr.itTbk
   sw := hr.sw
@@ -180,10 +187,10 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   noLive := hr.noLive
   cellGot := hr.cellGot
   hdrApart := hr.hdrApart
-  vt := hr.vt
-  vtNw := hr.vtNw
-  xtlsNw := hr.xtlsNw
-  xtlsOff := hr.xtlsOff
+  vt := hro.vt
+  vtNw := hro.vtNw
+  xtlsNw := hro.xtlsNw
+  xtlsOff := hro.xtlsOff
 
 end
 
