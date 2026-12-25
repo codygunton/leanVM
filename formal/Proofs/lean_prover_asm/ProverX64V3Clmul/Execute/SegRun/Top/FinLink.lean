@@ -42,10 +42,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverA
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
-open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FixRest CntRest FinRest finishPre_of
-  finish_spec)
+open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
+  finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite)
-open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
 
 @[expose] public section
 
@@ -145,6 +145,118 @@ theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
     rw [← e]
     exact hq'
 
+/-! ## `finish`'s read-only objects -/
+
+/-- `finish`'s read-only regions (`FinishRoAt`'s): the `call` words of the fixups' and the count
+pass's jobs' vtables, the fixups' jump table. -/
+def finishRoRegions : List Region :=
+  [((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
+    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)]
+
+theorem finishRoRegions_sub : ∀ r ∈ finishRoRegions, r ∈ segRunRoRegions := by
+  intro r hr
+  simp only [finishRoRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl
+  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))
+  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+
+/-- **`finish`'s read-only objects** in memory `d`, the runtime at `σ`: `FinishRoAt` (the vtables'
+`call` words, the jump table), each region data memory, not wrapping, off the call's stack, none of
+it the runtime's, apart from the GOT slots. -/
+structure FinEnv (c : Ctx) (σ : RtState) (d : DataMem) : Prop where
+  ro : FinishRoAt d
+  area : ∀ r ∈ finishRoRegions, Area c σ d r.1 r.2 ∧ GotApart r.1 r.2
+
+/-- **`FinEnv` from `segments::run`'s precondition** on the memory `d` (`SegRunPre.segRo`). -/
+theorem FinEnv.of_pre {c : Ctx} {σ : RtState} {x es bl tb} {d : DataMem}
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d)) :
+    FinEnv c σ d where
+  ro := h.segRo.1.2.2.2.2
+  area r hr := by
+    obtain ⟨hm, hn, hg, hx⟩ := h.segRo.2.1 r (finishRoRegions_sub r hr)
+    exact ⟨⟨hm, hn, fun i hi ↦ (hx i hi).1, fun i hi ↦ (hx i hi).2.1⟩, hg⟩
+
+/-- A byte of `n` bytes off the GOT slots is off them. -/
+private theorem gotApart_byte {b q : BitVec 64} {n : Nat} (hg : GotApart b n) (h : InRange b n q) :
+    GotApart q 1 := by
+  intro l hl j hj hq
+  have e : gotAddr l + BitVec.ofNat 64 j = q := by
+    have h0 : (gotAddr l + BitVec.ofNat 64 j - q).toNat = 0 := by unfold InRange at hq; omega
+    have h1 : gotAddr l + BitVec.ofNat 64 j - q = 0#64 := BitVec.eq_of_toNat_eq (by simp [h0])
+    have h2 := BitVec.sub_add_cancel (gotAddr l + BitVec.ofNat 64 j) q
+    rw [h1, BitVec.zero_add] at h2
+    exact h2.symm
+  exact hg l hl j hj (by rw [e]; exact h)
+
+/-- **`finish`'s read-only objects at the site** (`FinishRoSite` on `finS`) from `FinEnv`. -/
+theorem FinEnv.roSite {c : Ctx} {σ : RtState} {d : DataMem} (E : FinEnv c σ d) :
+    FinishRoSite (finS c) c.R σ d := by
+  obtain ⟨⟨f40, fnw, c40, cnw, jt, jtl⟩, area⟩ := E
+  obtain ⟨⟨-, -, fscr, -⟩, -⟩ := area _ List.mem_cons_self
+  obtain ⟨⟨-, -, cscr, cown⟩, cgot⟩ := area _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  exact ⟨f40, fnw, fun i hi hs ↦ fscr i hi ((stk_iff c d _).1 hs), c40, cnw,
+    fun i hi hs ↦ cscr i hi ((stk_iff c d _).1 hs), cown,
+    fun i hi ↦ gotApart_byte cgot (ProverX64V3Clmul.Hints.inRange_off0 hi), jt, jtl⟩
+
+/-- **`FinEnv` at `AtFin`**, carried from the entry's precondition: `finish`'s regions are none of
+what the call may change (`Sofar.same`: the runtime's, the stack, the writes `W`, the bytes
+`segments::run`'s blocks `bl0` hold, unmapped bytes; `SegRunPre.segRo`) but `TABLE`'s memory, which
+`htb` excludes for the table at `AtFin`; the runtime owns none of them (`Sofar.own`). -/
+theorem AtFin.finEnv (h : AtFin c s t yp p n es' bl own σ tb st)
+    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (htb : ∀ r ∈ finishRoRegions, ∀ q, InRange r.1 r.2 q → ¬ TableMem tb q) :
+    FinEnv c σ st.data.dmem := by
+  have so := h.base.sofar
+  have key : ∀ r ∈ finishRoRegions, ∀ q, InRange r.1 r.2 q →
+      st.data.dmem.get? q = c.m0.dmem.get? q ∧ ¬ σ.own q := by
+    intro r hr q hq
+    obtain ⟨hm, -, -, hx⟩ := h0.segRo.2.1 r (finishRoRegions_sub r hr)
+    have e : q = r.1 + BitVec.ofNat 64 (q - r.1).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    have hi : (q - r.1).toNat < r.2 := hq
+    obtain ⟨hscr, hown0, hww, -, hew, -⟩ := hx _ hi
+    have hmq := hm _ hi
+    rw [← e] at hscr hown0 hww hew hmq
+    have hnone : ¬ (c.m0.dmem.get? q).isNone := fun h1 ↦ by
+      rw [Option.isNone_iff_eq_none] at h1
+      rw [h1] at hmq
+      exact absurd hmq (by simp)
+    refine ⟨so.same q ?_, fun ho ↦ ?_⟩
+    · rintro (h1 | h1 | (h1 | h1) | h1 | h1)
+      · exact hown0 h1
+      · refine hscr ?_
+        unfold scratch InRange at h1
+        unfold scratchRet InRange
+        omega
+      · exact hww h1
+      · exact hew h1
+      · exact htb r hr q hq h1
+      · exact hnone h1
+    · rcases so.own q ho with h1 | h1 | ⟨r', hr', hq'⟩
+      · exact hown0 h1
+      · exact hnone h1
+      · exact hww ⟨r', List.mem_append_right _ hr', hq'⟩
+  obtain ⟨f40, fnw, c40, cnw, jt, jtl⟩ := h0.segRo.1.2.2.2.2
+  have hf : ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
+    List.mem_cons_self
+  have hc : ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ finishRoRegions :=
+    List.mem_cons_of_mem _ List.mem_cons_self
+  have hj : (addrOf fixupsJT, 24) ∈ finishRoRegions :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  refine ⟨⟨f40.of_agree fun i hi ↦ (key _ hf _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).1, fnw,
+    c40.of_agree fun i hi ↦ (key _ hc _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).1, cnw,
+    fun i hi ↦ ?_, jtl⟩, fun r hr ↦ ?_⟩
+  · obtain ⟨v, hv, he⟩ := jt i hi
+    exact ⟨v, hv.of_agree fun j hj' ↦
+      (key _ hj _ (ProverX64V3Clmul.Hints.inRange_off (by omega))).1, he⟩
+  · obtain ⟨hm, hn, hg, hx⟩ := h0.segRo.2.1 r (finishRoRegions_sub r hr)
+    exact ⟨⟨fun i hi ↦ so.kept _ (hm i hi), hn, fun i hi ↦ (hx i hi).1,
+      fun i hi ↦ (key r hr _ (ProverX64V3Clmul.Hints.inRange_off0 hi)).2⟩, hg⟩
+
 /-- **`FinishPre` at `AtFin`**: from the cut's facts (`SegRun.AtCut`, as `AtFin.cut` gives them),
 the thread's pool environment (`PoolSite`), `steps`' header (`AtFin.lanesHdr`) and the rest by
 dispatch (`FixRest`, `CntRest`, `FinRest`); the frame's words and the runtime's state from `AtFin`.
@@ -158,7 +270,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     {Sw Sd Sa Sr Sm Sap Sf : Nat} {cell tbk : BitVec 64} {seg : Nat → BitVec 64} {w0 : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat}
     {B0 : List UInt8} {ln : Nat → BitVec 64} {nl : Nat → Nat}
-    (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
+    (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem) (FE : FinEnv c σ st.data.dmem)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -175,8 +287,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have e40 : c.ra + 24#64 + 16#64 = c.ra + 40#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   have rsTot : WordAt st.data.dmem (c.ra + 32#64) 8 hc.ptr.toNat := by rw [← e32]; exact hcnt.2.1
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
-  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) hs.la wMask hs.ra
-    (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C N
+  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) FE.roSite hs.la wMask
+    hs.ra (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -196,7 +308,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     {seg : Nat → BitVec 64} {w0 : Nat} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
-    (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
+    (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem) (FE : FinEnv c σ st.data.dmem)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -207,7 +319,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut halign hchain PS hhdr hcnt F C N) h.base.at'.1 h.base.at'.2 h.base.df
+    (h.finishPre hcut halign hchain PS FE hhdr hcnt F C N) h.base.at'.1 h.base.at'.2 h.base.df
 
 end
 
