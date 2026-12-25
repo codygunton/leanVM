@@ -37,17 +37,50 @@ abbrev Call.HoReal (c : Call) (x : HoLinW) : Prop :=
   SinkStepsRealized Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T (c.a.windowRows / 2 ^ c.kL) c.a.firstRow c.kL
     (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps x.l0 c.preS c.j.Same
 
+/-- **A trampoline's part of `StepsRealized` for a job whose claims call a sink** (generic), with `Sd` bytes of stack
+for the claims, the runtime and the scratches at `σ` and `lines`, `drain` entered from `m`: for each realization `w`
+of the sink's claims' steps (the sink `sink` of job `j` with bytes `Js`, `Ss` bytes of stack, the job's tasks the
+blocks of `2^k` rows from `first`, each handed `blk` of its first row, from `Pre`), the trampoline's own code `o`
+meets `TrampSteps`' fields. -/
+def SinkTramp (rt : Runtime) (Sd T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64)
+    {Loc : Type} (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat))
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
+    (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
+    (σ : RtState) (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData)
+    (Ss : Nat) (sink : Sink) (j : SinkJob) (Js : BitVec 64 → Prop) (first k : Nat) (blk : Nat → List K)
+    (Pre : DataMem → Prop) : Prop :=
+  ∀ w : SinkW Loc, SinkCodeSteps Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same
+      w.Rep w.Bl w.Rd w.Wr w.segs w.At →
+    ∃ o : Own Loc, TrampSteps rt Sd T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m Ss sink j Js
+      first k blk Pre w o
+
+/-- **`StepsRealized` at `drain`'s entry for a job whose claims call a sink** (generic): the sink's realization of
+its claims' steps on the job's `n` tasks (`hR`) and the trampoline's part (`hT`, `SinkTramp`), by
+`TrampSteps.stepsRealized`. -/
+theorem stepsRealized_of_sink {rt : Runtime} {Sd T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
+    {cell : BitVec 64} {Loc : Type} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)}
+    {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Same : DataMem → DataMem → Prop}
+    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop} {Free : BitVec 64 → Prop}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
+    {Ss : Nat} {sink : Sink} {j : SinkJob} {Js : BitVec 64 → Prop} {first k : Nat} {blk : Nat → List K}
+    {Pre : DataMem → Prop} {n : Nat} (hn : job.tasks = n)
+    (hR : SinkStepsRealized Host.exe rt Ss sink j Js H T n first k blk L O steps l0 Pre Same)
+    (hT : SinkTramp rt Sd T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m Ss sink j Js first k blk
+      Pre) :
+    StepsRealized rt Sd T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m := by
+  obtain ⟨bsteps, Rep, Bl, Rd, Wr, segs, At, hsk⟩ := hR
+  rw [← hn] at hsk
+  obtain ⟨o, ho⟩ := hT ⟨bsteps, Rep, Bl, Rd, Wr, segs, At⟩ hsk
+  exact ho.stepsRealized
+
 /-- **The hand-over's trampoline's part of `StepsRealized`** (named), with `Sd` bytes of stack for the claims, the
-runtime and the scratches at `σc` and `lines`, `drain` entered from `m`: for each realization `w` of the sink's
-claims' steps, the closure's own code `o` meets `TrampSteps`' fields. -/
+runtime and the scratches at `σc` and `lines`, `drain` entered from `m`: `SinkTramp` at the hand-over's job and
+the window's blocks. -/
 def Call.HoTramp (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) : Prop :=
-  ∀ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
-      (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
-      w.Bl w.Rd w.Wr w.segs w.At →
-    ∃ o : Own x.Loc, TrampSteps c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
-      c.hoArgs.Jc c.hoReady c.cellsF σc lines c.H m c.Ss c.a.sink c.j c.J c.a.firstRow c.kL
-      (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) c.preS w o
+  SinkTramp c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv c.hoArgs.Jc
+    c.hoReady c.cellsF σc lines c.H m c.Ss c.a.sink c.j c.J c.a.firstRow c.kL
+    (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) c.preS
 
 /-- The hand-over's job's tasks are the window's blocks of `2^kL` rows, rows not fused. -/
 theorem Call.hoJob_tasks (hnf : c.plan.fusesRows = false) : c.hoJob.tasks = c.a.windowRows / 2 ^ c.kL := by
@@ -59,11 +92,8 @@ trampoline's part (`Call.HoTramp`), by `TrampSteps.stepsRealized`. -/
 theorem Call.ho_stepsRealized (hnf : c.plan.fusesRows = false) {Sd : Nat} {x : HoLinW} (hR : c.HoReal x)
     {σc : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} (hT : c.HoTramp Sd x σc lines m) :
     StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
-      c.hoArgs.Jc c.hoReady c.cellsF σc lines c.H m := by
-  obtain ⟨bsteps, Rep, Bl, Rd, Wr, segs, At, hsk⟩ := hR
-  rw [← c.hoJob_tasks hnf] at hsk
-  obtain ⟨o, ho⟩ := hT ⟨bsteps, Rep, Bl, Rd, Wr, segs, At⟩ hsk
-  exact ho.stepsRealized
+      c.hoArgs.Jc c.hoReady c.cellsF σc lines c.H m :=
+  stepsRealized_of_sink (c.hoJob_tasks hnf) hR hT
 
 /-- **The hand-over's segment with `StepsRealized` at `drain`'s entry reduced** (`Call.seg_hoH` with `hSR` from
 `Call.ho_stepsRealized`). Remaining in its place: the sink's realization (`hR`, `SinkAdmissible`'s linearizable

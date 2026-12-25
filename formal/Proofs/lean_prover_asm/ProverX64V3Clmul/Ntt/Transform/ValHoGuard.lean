@@ -37,6 +37,17 @@ theorem Call.envWin_of_agree {d d' : DataMem} (h : c.hoArgs.Env d ∧ c.WinCode 
   ⟨h.1.of_agree hag, fun r hr l hl ↦
     (winBuf_congr (fun p hp ↦ hag p ⟨_, Call.win_rs, hp⟩) hr hl).trans (h.2 r hr l hl)⟩
 
+/-- **`Same` keeps the bytes off the renamed blocks and words**: for a renaming `B`, `P` (`UpToBlocks`) whose blocks
+are in `Fresh` and whose words are in `J`, `Fresh` or `Cells`, memories that `Same` relates agree on every byte of
+`R` that is off `J`, `Fresh` and `Cells`. -/
+theorem agree_of_same_off {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
+    {B : DataMem → BitVec 64 → Prop} {P Fresh J Cells R : BitVec 64 → Prop} (hu : UpToBlocks eff Same B P)
+    (hB : ∀ d p, B d p → Fresh p) (hP : ∀ p, P p → J p ∨ Fresh p ∨ Cells p) (hRJ : ∀ p, R p → ¬ J p)
+    (hRF : ∀ p, R p → ¬ Fresh p) (hRC : ∀ p, R p → ¬ Cells p) {d d' : DataMem} (hs : Same d d') :
+    ∀ p, R p → d'.get? p = d.get? p := fun p hp ↦
+  (hu.agree d d' hs p (fun hb ↦ hRF p hp (hB d p hb)) (fun hb ↦ hRF p hp (hB d' p hb))
+    fun hP' ↦ (hP p hP').elim (hRJ p hp) fun h ↦ h.elim (hRF p hp) (hRC p hp)).symm
+
 /-- **The guard kept by `Same` and by a change of the cells**, from either branch's effect facts with rev 6
 (`HoEffOk`: `B` in `Fresh`, `P` in `J`, `Fresh` or the cells), the job's regions off `J`, `Fresh` and the
 cells, and the heap's two facts (`hHs`, `hHf`: rev 7.1's (D') at the regions). -/
@@ -49,9 +60,8 @@ theorem Call.hoGuard_of {x : HoEffW} (hx : c.HoEffOk x)
   refine ⟨fun d d' hs hg ↦ ?_, fun d d' hg hk hso ↦ ?_⟩
   · unfold Call.hoG at hg ⊢
     obtain ⟨he, hw, ho⟩ := hg
-    have hag : ∀ p, InRegions c.hoArgs.rs p → d'.get? p = d.get? p := fun p hp ↦
-      (hx.hu.agree d d' hs p (fun hb ↦ hFrs p hp (hx.hB d p hb)) (fun hb ↦ hFrs p hp (hx.hB d' p hb))
-        fun hP ↦ (hx.hP p hP).elim (hJrs p hp) fun h ↦ h.elim (hFrs p hp) (hCrs p hp)).symm
+    have hag : ∀ p, InRegions c.hoArgs.rs p → d'.get? p = d.get? p :=
+      agree_of_same_off hx.hu hx.hB hx.hP hJrs hFrs hCrs hs
     obtain ⟨he', hw'⟩ := Call.envWin_of_agree ⟨he, hw⟩ hag
     exact ⟨he', hw', hHs d d' hs ho⟩
   · unfold Call.hoG at hg ⊢
