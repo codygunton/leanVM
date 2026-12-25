@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Fresh
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `Program::new`: the runtime across its writes and calls
