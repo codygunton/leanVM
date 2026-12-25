@@ -8,7 +8,9 @@ import Mathlib.Tactic.IntervalCases
 
 - `ErrBodyS.opStep`: an error exit's body, its error's blocks `E`, is a step handing out `E`;
 - `faultTag_pop`, `popStream_err`: a stream's pop fails with a `Witness` fault (tag `5`);
-- `pop_fail`: over a `PopCode`, the model's pop failing with `f`, the call (`PopFailOk`) returns
+- `EntryVecAt.transfer`: an entry's `Vec<F192>` on more reads, in memory that agrees on the reads;
+- `pop_fail`: over a `PopCode`, the model's pop failing with `f`, the call (`PopFailHoleOk`, on the
+  shared reads and the stream's 40 bytes: the entry at the cursor, the three templates) returns
   at `popRet` with `PFail`: the fault in the result at `ro(%rsp)` (`FaultAt`), the machine stepped
   from the entry handing out the blocks of its message;
 - `fail_err`: from there `ExecError::new` of the fault (`ErrStep.err_callCore`), back at `errP`;
@@ -82,6 +84,19 @@ theorem popStream_err {streams : Array Stream} {sid len : Nat} {f : Fault}
   | error e => rw [hp] at h; cases h; rfl
   | ok p => rw [hp] at h; cases h
 
+omit [Host] in
+/-- **An entry's `Vec<F192>` stays** on more reads, in memory that agrees on the reads. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.EntryVecAt.transfer {R R' : BitVec 64 → Prop}
+    {d d' : DataMem} {a : BitVec 64} {vs : List LeanVM.Parameters.E} (h : EntryVecAt R d a vs)
+    (hR : ∀ p, R p → R' p) (hag : ∀ p, R p → d'.get? p = d.get? p) : EntryVecAt R' d' a vs := by
+  obtain ⟨hd, hhdr, hnw, hrd, hnwP, hvals⟩ := h
+  refine ⟨hd, ProverX64V3Clmul.Hints.VecHdrAt.of_agree hhdr fun p hp ↦ ?_, hnw,
+    fun q hq ↦ hR _ (hrd q hq), hnwP,
+    fun v hv ↦ ⟨wordE_of_agree (hvals v hv).1 fun q hq ↦ hag _ ((hvals v hv).2 q hq),
+      fun q hq ↦ hR _ ((hvals v hv).2 q hq)⟩⟩
+  obtain ⟨i, hi, rfl⟩ := byte_of hp
+  exact hag _ (hrd i hi)
+
 /-! ## A step handing out blocks -/
 
 /-- **An error exit's body is a step** handing out the error's blocks `E`: live after it, apart
@@ -126,7 +141,9 @@ theorem scratchRet_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8
 /-! ## The call, failing -/
 
 /-- **The pop's call, failing**: the model's pop failing with `f`; `Stream::pop`'s failing call
-(`PopFailHoleOk`, on the stream's 40 bytes) returns at `popRet` with `PFail`, or stops. -/
+(`PopFailHoleOk`, on the shared reads and the stream's 40 bytes) returns at `popRet` with `PFail`,
+or stops. Its precondition's entry and templates come from `WitnessPre` (`entries`) and the strings
+`ExecError::new` reads beside them (`PieceCore.errConsts`, `popTemplates`). -/
 theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
     (hl : len < 2 ^ 32) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.chk (PC c r sp b len s0) g st)
@@ -161,13 +178,20 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
   have hagB : ∀ q < 40, st1.data.dmem.get? (blk sp c.sid + BitVec.ofNat 64 q) =
       c.m0.dmem.get? (blk sp c.sid + BitVec.ofNat 64 q) := fun q hq ↦ hag _ (.inr (inRange_off0 hq))
   have hpe := popStream_err hsid hmod
+  -- The step to the call: the base step, then the walk's frame writes.
+  have hop1 := hsB.toOpStep.extend hk1 hw1 (fun _ hp ↦ .inr hp)
+    (fun p hp ↦ frame_not_own0 HF hsB hp) (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hP.held
+    (HoleKept.of_sameOutside hw1 fun p hp ↦ hsB.frame.1 _ (frame_byte HF hp).1)
   have hPre : PopFailPre c.rt c.S σ0 r.streams[c.sid] (es c.sid) len
-      (InRange (blk sp c.sid) 40) st1.data := by
+      (fun p ↦ rd p ∨ InRange (blk sp c.sid) 40 p) st1.data := by
     unfold PopFailPre
     rw [hrdi, hrsi]
     refine ⟨hP.rt, hdf1, hP.align, ⟨fun i hi ↦ hk _ (frame_byte HF (inO _ (inRange_off0 hi))).1,
       hnwO, fun p ⟨x, hx, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ H.frame.got l hl i hi (inO _ hin), ?_⟩,
-      streamAt_of_agree (H.streams.stream c.sid hsid) hagB, ?_, fun q hq ↦ inRange_off0 hq,
+      streamAt_of_agree (H.streams.stream c.sid hsid) hagB, ?_, fun q hq ↦ .inr (inRange_off0 hq),
+      fun ents he hn ↦ (H.entries c.sid hsid ents he _ hn).transfer (fun _ h ↦ .inl h)
+        fun p hp ↦ hag p (.inl hp),
+      (H.toPieceCore.errConstsAt_stepO hop1 hr1 fun _ _ ↦ rfl).popTemplatesAt,
       fun p hp ↦ ?_⟩
     · rw [List.mem_singleton.1 hx] at hin
       exact frame_not_own0 HF hsB (inO p hin) ho
@@ -181,7 +205,11 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
     · show ((reg st1.data .rdx).setWidth 32).toNat = len
       rw [BitVec.toNat_setWidth]
       exact hrdx
-    · obtain ⟨i, hi, rfl⟩ := byte_of hp
+    · rcases hp with hp | hp
+      · obtain ⟨ho, hmp, hseg, -, hW⟩ := H.rdOk p hp
+        exact ⟨hk _ hmp, hsB.not_own_entry hmp ho hseg, fun h ↦ hW (scratchRet_W HF hr1 h),
+          fun h ↦ hW (.inr (inO _ h))⟩
+      obtain ⟨i, hi, rfl⟩ := byte_of hp
       obtain ⟨hmp, ho, hseg, -, hW⟩ := (H.block hsid).keep HF i hi
       exact ⟨hk _ hmp, hsB.not_own_entry hmp ho hseg, fun h ↦ hW (scratchRet_W HF hr1 h),
         fun h ↦ hW (.inr (inO _ h))⟩
@@ -189,7 +217,8 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
     (resM := resPopAt Q.ro) (p := 3) (cp := []) (H' := NoH)
     (P' := PFail c r sp b len Q.ro s0)
     (Rc := RcOut (Q.chk.envAt k g st.data) c) hm hpc
-    (hfail σ0 r.streams[c.sid] (es c.sid) len (InRange (blk sp c.sid) 40) f hpe) hPre rfl
+    (hfail σ0 r.streams[c.sid] (es c.sid) len (fun p ↦ rd p ∨ InRange (blk sp c.sid) 40 p) f
+      hpe) hPre rfl
     hL.1 ?_) fun st2 h2 ↦ .done _ h2
   intro st2 hQ
   obtain ⟨⟨hdf2, σ', eb, hrt, hno, htagW, hstr, hls, hha⟩, hhk⟩ := hQ
@@ -215,10 +244,6 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
         by rw [hreg]; rfl, ?_, ?_⟩ <;> dsimp only <;> rw [hR8] <;> simp only [faultBytes] at h <;>
         omega
     · exact .inr (.inr (.inl (isNone_of_kept hk h)))
-  -- The step to the call: the base step, then the walk's frame writes.
-  have hop1 := hsB.toOpStep.extend hk1 hw1 (fun _ hp ↦ .inr hp)
-    (fun p hp ↦ frame_not_own0 HF hsB hp) (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hP.held
-    (HoleKept.of_sameOutside hw1 fun p hp ↦ hsB.frame.1 _ (frame_byte HF hp).1)
   have hF1 := (FrameOk.of_opStep H.on H.frame H.lookupsOff hop1 (fun _ _ ↦ not_inRegions_nil)
     (fun _ _ ↦ not_inRegions_nil)).1
   -- The call's postcondition for the error's body: the result inside 104 bytes of the frame.

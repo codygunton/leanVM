@@ -10,17 +10,18 @@ import ProverAsm.Heavy
 `errNewPre_witness`: one concrete call meets `ErrNewPre` with `S = 160` (the end theorem's
 `S' + 144` for `S' = 16`): the runtime whose invariant always holds, owning `0xA000` to `0xB000`;
 the runtime's GOT slots from `0` (`ProverAsm.Runtime.Witness.got`), each holding the runtime
-functions' address `0x3000`; `<unknown fn>` at `0x3200` and the line template at `0x3210`, their
-bytes `errConsts`'; `out` at `0x1000` (104 bytes), the fault at `0x1100` (72 bytes), the program
-at `0x1200` (its header at `0x1220`: no functions, no lines), the stack of 160 bytes below RSP
-`0x2008` and the return address.
+functions' address `0x3000`; `<unknown fn>` at `0x3200`, the line template at `0x3210` and
+`Stream::pop`'s three templates at `0x3220`, `0x3240`, `0x3280`, their bytes `errConsts`'; `out`
+at `0x1000` (104 bytes), the fault at `0x1100` (72 bytes), the program at `0x1200` (its header at
+`0x1220`: no functions, no lines), the stack of 160 bytes below RSP `0x2008` and the return
+address.
 -/
 
 namespace ProverX64V3Clmul.Execute.ErrNew.Witness
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Execute.SegWalk
-open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel errConsts errConstRegions
-  ErrBytesAt ErrConstsAt)
+open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel popMissingLabel popExhaustedLabel
+  popLengthLabel errConsts errConstRegions ErrBytesAt ErrConstsAt)
 open ProverX64V3Clmul.Hints (ConstArea)
 open ProverAsm.Runtime.Witness (store get?_store_in get?_store_out isSome_store_iff
   wordAt_store_self wordAt_store_other got got_get trivialRuntime)
@@ -28,10 +29,13 @@ open ProverAsm.Runtime.Witness (store get?_store_in get?_store_out isSome_store_
 @[expose] public section
 
 /-- The runtime's GOT slots: the `j`-th at `8 j`; `<unknown fn>` at `0x3200`, the line template at
-`0x3210`; every other label at `0x3000`. -/
+`0x3210`, `Stream::pop`'s templates at `0x3220`, `0x3240`, `0x3280`; every other label at
+`0x3000`. -/
 def wAddr (l : Label) : Int64 :=
   if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
-  else if l = unknownFnLabel then 0x3200 else if l = lineTemplateLabel then 0x3210 else 0x3000
+  else if l = unknownFnLabel then 0x3200 else if l = lineTemplateLabel then 0x3210
+  else if l = popMissingLabel then 0x3220 else if l = popExhaustedLabel then 0x3240
+  else if l = popLengthLabel then 0x3280 else 0x3000
 
 /-- The labels at `wAddr`. -/
 @[instance_reducible] def wLabels : Kraken.Labels := ⟨fun l ↦ some (wAddr l)⟩
@@ -45,6 +49,15 @@ theorem addr_unknown : addrOf unknownFnLabel = 0x3200#64 := by
   rw [addrOf, wlabel]; decide
 
 theorem addr_tmpl : addrOf lineTemplateLabel = 0x3210#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_miss : addrOf popMissingLabel = 0x3220#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_exh : addrOf popExhaustedLabel = 0x3240#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_len : addrOf popLengthLabel = 0x3280#64 := by
   rw [addrOf, wlabel]; decide
 
 /-- The runtime functions' labels: at `0x3000`. -/
@@ -75,11 +88,21 @@ theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (g
 /-- A list of bytes as a little-endian number. -/
 def leVal (bs : List UInt8) : Nat := bs.foldr (fun b acc ↦ b.toNat + 256 * acc) 0
 
-/-- The bytes of `<unknown fn>` and of the line template. -/
+/-- The bytes of `<unknown fn>`, of the line template and of `Stream::pop`'s three templates. -/
 def unkBytes : List UInt8 := [60, 117, 110, 107, 110, 111, 119, 110, 32, 102, 110, 62]
 def tmplBytes : List UInt8 := [0xc0, 0x07, 32, 40, 108, 105, 110, 101, 32, 0xc0, 0x01, 41, 0]
+def missBytes : List UInt8 := [19, 110, 111, 32, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116,
+  114, 101, 97, 109, 32, 96, 192, 1, 96, 0]
+def exhBytes : List UInt8 := [16, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116, 114, 101, 97,
+  109, 32, 96, 192, 25, 96, 32, 101, 120, 104, 97, 117, 115, 116, 101, 100, 32, 40, 110, 101, 101,
+  100, 115, 32, 101, 110, 116, 114, 121, 32, 192, 6, 44, 32, 104, 97, 115, 32, 192, 1, 41, 0]
+def lenBytes : List UInt8 := [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192, 8, 96, 32, 101,
+  110, 116, 114, 121, 32, 192, 7, 32, 104, 111, 108, 100, 115, 32, 192, 25, 32, 118, 97, 108, 117,
+  101, 115, 44, 32, 116, 104, 101, 32, 100, 101, 115, 116, 105, 110, 97, 116, 105, 111, 110, 32,
+  192, 0]
 
-theorem errConsts_eq : errConsts = [(unknownFnLabel, unkBytes), (lineTemplateLabel, tmplBytes)] :=
+theorem errConsts_eq : errConsts = [(unknownFnLabel, unkBytes), (lineTemplateLabel, tmplBytes),
+    (popMissingLabel, missBytes), (popExhaustedLabel, exhBytes), (popLengthLabel, lenBytes)] :=
   rfl
 
 theorem unk_digits : ∀ i (h : i < unkBytes.length), UInt8.ofNat (leVal unkBytes / 256 ^ i) =
@@ -88,13 +111,23 @@ theorem unk_digits : ∀ i (h : i < unkBytes.length), UInt8.ofNat (leVal unkByte
 theorem tmpl_digits : ∀ i (h : i < tmplBytes.length), UInt8.ofNat (leVal tmplBytes / 256 ^ i) =
     tmplBytes[i] := by decide
 
+theorem miss_digits : ∀ i (h : i < missBytes.length), UInt8.ofNat (leVal missBytes / 256 ^ i) =
+    missBytes[i] := by decide
+
+theorem exh_digits : ∀ i (h : i < exhBytes.length), UInt8.ofNat (leVal exhBytes / 256 ^ i) =
+    exhBytes[i] := by decide
+
+theorem len_digits : ∀ i (h : i < lenBytes.length), UInt8.ofNat (leVal lenBytes / 256 ^ i) =
+    lenBytes[i] := by decide
+
 /-- The memory: the GOT; the program's header (`fn_ranges` at `0x1300`, empty; `src_lines` at
-`0x1300`, empty); `out`; the fault; the stack; the two strings. -/
+`0x1300`, empty); `out`; the fault; the stack; the five strings. -/
 def mem : DataMem :=
-  store (store (store (store (store (store (store (store (store (store got
+  store (store (store (store (store (store (store (store (store (store (store (store (store got
     0x1220#64 0x1300 8) 0x1228#64 0 8) 0x1230#64 0 8) 0x1238#64 0x1300 8) 0x1240#64 0 8)
     0x1000#64 0 104) 0x1100#64 0 72) (0x2008#64 - 160#64) 0 168) 0x3200#64 (leVal unkBytes) 12)
-    0x3210#64 (leVal tmplBytes) 13
+    0x3210#64 (leVal tmplBytes) 13) 0x3220#64 (leVal missBytes) 24) 0x3240#64 (leVal exhBytes) 56)
+    0x3280#64 (leVal lenBytes) 58
 
 /-- `ExecError::new(out = 0x1000, program = 0x1200, pc = 7, &fault = 0x1100)`. -/
 def mW : MachineData where
@@ -204,26 +237,55 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
   refine ⟨fun p hp ↦ ?_, fun r hr ↦ ?_⟩
   · rw [errConsts_eq] at hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · intro i hi
       simp only [unkBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf unknownFnLabel + BitVec.ofNat 64 i) = _
       rw [addr_unknown, mem, get?_store_out (by decide) (by bv_omega),
-        get?_store_in (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega),
         show (0x3200#64 + BitVec.ofNat 64 i - 0x3200#64).toNat = i by bv_omega]
       exact congrArg some (unk_digits i (by rw [show unkBytes.length = 12 from rfl]; exact hi))
     · intro i hi
       simp only [tmplBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf lineTemplateLabel + BitVec.ofNat 64 i) = _
-      rw [addr_tmpl, mem, get?_store_in (by decide) (by bv_omega),
+      rw [addr_tmpl, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
+        get?_store_in (by decide) (by bv_omega),
         show (0x3210#64 + BitVec.ofNat 64 i - 0x3210#64).toNat = i by bv_omega]
       exact congrArg some (tmpl_digits i (by rw [show tmplBytes.length = 13 from rfl]; exact hi))
+    · intro i hi
+      simp only [missBytes, List.length_cons, List.length_nil] at hi
+      show mem.get? (addrOf popMissingLabel + BitVec.ofNat 64 i) = _
+      rw [addr_miss, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega),
+        show (0x3220#64 + BitVec.ofNat 64 i - 0x3220#64).toNat = i by bv_omega]
+      exact congrArg some (miss_digits i (by rw [show missBytes.length = 24 from rfl]; exact hi))
+    · intro i hi
+      simp only [exhBytes, List.length_cons, List.length_nil] at hi
+      show mem.get? (addrOf popExhaustedLabel + BitVec.ofNat 64 i) = _
+      rw [addr_exh, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_in (by decide) (by bv_omega),
+        show (0x3240#64 + BitVec.ofNat 64 i - 0x3240#64).toNat = i by bv_omega]
+      exact congrArg some (exh_digits i (by rw [show exhBytes.length = 56 from rfl]; exact hi))
+    · intro i hi
+      simp only [lenBytes, List.length_cons, List.length_nil] at hi
+      show mem.get? (addrOf popLengthLabel + BitVec.ofNat 64 i) = _
+      rw [addr_len, mem, get?_store_in (by decide) (by bv_omega),
+        show (0x3280#64 + BitVec.ofNat 64 i - 0x3280#64).toNat = i by bv_omega]
+      exact congrArg some (len_digits i (by rw [show lenBytes.length = 58 from rfl]; exact hi))
   · simp only [errConstRegions, errConsts_eq, List.map_cons, List.map_nil, List.mem_cons,
       List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl
     · rw [addr_unknown]
       exact constArea (by decide) (by decide) (by decide)
     · rw [addr_tmpl]
+      exact constArea (by decide) (by decide) (by decide)
+    · rw [addr_miss]
+      exact constArea (by decide) (by decide) (by decide)
+    · rw [addr_exh]
+      exact constArea (by decide) (by decide) (by decide)
+    · rw [addr_len]
       exact constArea (by decide) (by decide) (by decide)
 
 /-- **`ExecError::new`'s precondition holds** on `mW`, with the runtime `trivialRuntime` at `σW`

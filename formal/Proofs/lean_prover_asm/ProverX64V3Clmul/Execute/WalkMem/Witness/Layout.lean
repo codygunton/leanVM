@@ -125,7 +125,8 @@ def pvByte (o : Nat) : UInt8 :=
 
 /-- Section `j`'s byte `o`: the jump tables' offsets (`jtVal`), the lookups, the Keccak handler's
 tables, `FROBENIUS`, the vtable's `call_mut` word, `TABLE`'s `Once` word `3` (incomplete), the error
-strings, `place_value`'s pools in section `9`'s slot (`pvByte`); `0`
+strings (`Stream::pop`'s templates in section `21`'s slot from `0x100`, `popAddr`), `place_value`'s
+pools in section `9`'s slot (`pvByte`); `0`
 elsewhere (the hints' names' tables, which the success paths read only for an index). -/
 def roByte (j o : Nat) : UInt8 :=
   if j < 3 then (if o < 4 * jtSize j then wb (jtVal j (o / 4)).toNat (o % 4) else 0)
@@ -139,7 +140,10 @@ def roByte (j o : Nat) : UInt8 :=
   else if j = 18 then (if 32 ≤ o then wb (Kraken.label! tableClosureLabel).toBitVec.toNat (o - 32) else 0)
   else if j = 19 then (if 656 ≤ o then wb 3 (o - 656) else 0)
   else if j = 20 then (errConsts.getD 0 ("", [])).2.getD o 0
-  else if j = 21 then (errConsts.getD 1 ("", [])).2.getD o 0
+  else if j = 21 then
+    (if 0x100 ≤ o then
+      (errConsts.getD (2 + (o - 0x100) / 0x40) ("", [])).2.getD ((o - 0x100) % 0x40) 0
+    else (errConsts.getD 1 ("", [])).2.getD o 0)
   else if j = 22 then (if o < 4 * 16 then wb (segJtVal 0 (o / 4)).toNat (o % 4) else 0)
   else if j = 23 then (if o < 4 * 6 then wb (segJtVal 1 (o / 4)).toNat (o % 4) else 0)
   else if j = 24 then (if o < 8 then wb (roAddr 25) o else 0)

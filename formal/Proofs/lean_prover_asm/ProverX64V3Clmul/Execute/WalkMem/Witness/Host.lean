@@ -258,6 +258,15 @@ theorem addr_appVt5 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.25" = BitV
 theorem addr_inTaskTlsld : addrOf inTaskTlsld = BitVec.ofNat 64 (srAddr 13) :=
   host_sec (i := 59) (by decide)
 
+/-! ## `Stream::pop`'s templates -/
+
+theorem addr_popMiss : addrOf popMissingLabel = BitVec.ofNat 64 (popAddr 0) :=
+  host_sec (i := 60) (by decide)
+theorem addr_popExh : addrOf popExhaustedLabel = BitVec.ofNat 64 (popAddr 1) :=
+  host_sec (i := 61) (by decide)
+theorem addr_popLen : addrOf popLengthLabel = BitVec.ofNat 64 (popAddr 2) :=
+  host_sec (i := 62) (by decide)
+
 /-- The fixups' trampoline is placed. -/
 theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
