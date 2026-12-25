@@ -470,7 +470,7 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
       ⟨ProverAsm.Witness.Commit.mapped_at hP 584 8 (by decide),
         (ProverAsm.Witness.Commit.wordOf_at hP 584 8 (by decide)).trans (by decide)⟩,
       hq, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q (hq' | hq' | ⟨i, hi, ⟨-, hz⟩, -⟩)
+    · rintro q ⟨-, hq' | hq' | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
       · exact mapped_inRange hp hq'
       · exact mapped_inRange hq hq'
       · obtain rfl : i = 0 := by omega
