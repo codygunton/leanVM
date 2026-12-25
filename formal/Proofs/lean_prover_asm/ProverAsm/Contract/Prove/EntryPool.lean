@@ -70,7 +70,7 @@ theorem staticsOk_pool (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe �
     (∃ line, PoolFresh σ cell ⟨fun _ ↦ tb, off, fun _ ↦ line⟩ d) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions := by
-  obtain ⟨-, hp, -, -, -, hn, -, -, -, hM⟩ := h
+  obtain ⟨-, hp, -, -, -, hn, -, -, -, -, hM⟩ := h
   rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
   · obtain ⟨hmap, hnwp, hgot, -⟩ := hi.1 _ pool_mem
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
@@ -213,7 +213,7 @@ theorem entry_state (h : StaticsOk σ tb cell off M m.dmem) (hs : StaticsMemSafe
     (hro : ProveRoImage) (hb : ∀ T, TopologyAt T m.dmem → T < 2 ^ 64) :
     ∃ E : PoolEnv, E.On cell tb off ∧ E.State σ m := by
   have hp := staticsOk_pool h hs hi hcell
-  obtain ⟨htopo, -, hg, -, -, hnp, hin, -⟩ := h
+  obtain ⟨htopo, -, hg, -, -, hnp, -, hin, -⟩ := h
   obtain ⟨hro1, hro2⟩ := ProveRoImage.safe hro hi hl
   obtain ⟨-, htnw, htgot, -⟩ := hi.1 _ topo_mem
   rcases hp with ⟨line, hf⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hrs⟩
