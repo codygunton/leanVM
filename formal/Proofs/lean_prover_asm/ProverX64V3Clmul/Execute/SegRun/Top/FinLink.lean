@@ -202,7 +202,7 @@ theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base :
   obtain ⟨hnw, hpw⟩ := h.objs.1
   obtain ⟨hp1, -, hxo⟩ := List.pairwise_append.1 hpw
   obtain ⟨-, -, hx⟩ := List.pairwise_append.1 hp1
-  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, WalkMem.memBytes),
       (c.ra, runBytes), (c.la, 24)] :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ List.mem_cons_self)))
@@ -216,7 +216,7 @@ theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base :
     Or.symm (hxo _ (List.mem_append_left _ hla) _ hob)
   refine ⟨nla, fun l hl i hi hin ↦ ?_, fun q hq hin' ↦ ?_, fun q hq ↦ ⟨?_, ?_⟩⟩
   · have hobj : (c.la, 24) ∈ objRegions c :=
-      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] from
+      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, WalkMem.memBytes), (c.ra, runBytes), (c.la, 24)] from
         List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     exact (h.base.sofar.wOk _ (Or.inr ⟨(c.la, 24), List.mem_append_left _ hobj, hin⟩)).2.2.2.1 l hl
       i hi rfl
@@ -259,7 +259,7 @@ theorem AtFin.ownSep (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr} 
   -- `AtFin.objs`' list is `(objs ++ bl) ++ own`.
   obtain ⟨hnw, hpw⟩ := h.objs.1
   obtain ⟨-, -, hxo⟩ := List.pairwise_append.1 hpw
-  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, WalkMem.memBytes),
       (c.ra, runBytes), (c.la, 24)] :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ List.mem_cons_self)))
@@ -268,7 +268,7 @@ theorem AtFin.ownSep (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr} 
   refine ⟨nr, fun q hq ↦ ⟨not_inRange_of_apart (Or.symm (hxo _ (List.mem_append_left _ hla) _ hr))
     nr nla hq, ?_⟩⟩
   rintro ⟨b, hb, hin⟩
-  have hb' := List.mem_append_right [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+  have hb' := List.mem_append_right [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, WalkMem.memBytes),
     (c.ra, runBytes), (c.la, 24)] (hsb b hb)
   exact not_inRange_of_apart (Or.symm (hxo b hb' _ hr)) nr (hnw b (List.mem_append_left _ hb')) hq hin
 
@@ -353,7 +353,6 @@ theorem AtFin.stackNw (h : AtFin c s t yp p n es' bl own σ tb st) :
   rw [sub_ofNat_toNat hS1']
   exact stack_noWrap hS1' hS2'
 
-omit [Host] in
 /-- A byte none of the GOT slots is apart from them. -/
 private theorem gotApart_one {q : BitVec 64} (h : OffGot q) : GotApart q 1 := by
   intro l hl i hi hin
@@ -396,9 +395,9 @@ theorem AtFin.quietBase (h : AtFin c s t yp p n es' bl own σ tb st) {L : Nat} {
   intro q hq
   rcases hq with hq | ⟨b, hb, hin⟩ | ⟨j, hj, hin⟩
   · have hobj : (c.la, 24) ∈ objRegions c :=
-      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] from
+      show (c.la, 24) ∈ [(c.res, walkResBytes), (c.ma, WalkMem.memBytes), (c.ra, runBytes), (c.la, 24)] from
         List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+    have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, WalkMem.memBytes),
         (c.ra, runBytes), (c.la, 24)] :=
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ List.mem_cons_self)))
