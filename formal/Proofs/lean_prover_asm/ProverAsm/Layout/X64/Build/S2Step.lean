@@ -102,6 +102,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64}
 
+omit [Host] in
 /-- `g_powers`' buffer's words in ghosts that keep 22 and 26. -/
 theorem gbuf_congr {g' : Nat → BitVec 64} {d : MachineData} (hG : GBuf g d) (h22 : g' 22 = g 22)
     (h26 : g' 26 = g 26) : GBuf g' d := by
@@ -109,6 +110,7 @@ theorem gbuf_congr {g' : Nat → BitVec 64} {d : MachineData} (hG : GBuf g d) (h
   rw [h22, h26]
   exact hG
 
+omit [Host] in
 /-- **`g_powers`' buffer's words stay** where memory keeps its bytes. -/
 theorem gbuf_agree {d d' : MachineData} (hG : GBuf g d)
     (hs : ∀ q, InRange (g 22) (8 * (g 26).toNat) q → d'.dmem.get? q = d.dmem.get? q) : GBuf g d' := fun j hj =>
@@ -172,6 +174,19 @@ theorem gbuf_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     rw [Option.isNone_iff_eq_none.mp hn] at this
     cases this
 
+omit [Host] in
+/-- **A new block `malloc` hands out** is none of the live blocks before it. -/
+theorem handed_new {Sr : Nat} {σ σ' : RtState} {d d' : MachineData} (hla : LiveApart σ d.dmem)
+    {b : BitVec 64 × Nat} (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hpos : 0 < b.2) : b ∉ σ.live := by
+  intro hb
+  rcases (hH.2.2 0 hpos).1 with ho | hu | hf
+  · exact hla.1 b hb 0 hpos ho
+  · have := (hla.2.2 b hb).1 0 hpos
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+  · exact hf
+
+omit [Host] in
 /-- **A block a call hands out is apart from `g_powers`' buffer**: the buffer was live before the call, the block
 was not, both are live after it. -/
 theorem gb_apart_new {σ σ' : RtState} {d d' : MachineData} {x : BitVec 64 × Nat}

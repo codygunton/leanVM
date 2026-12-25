@@ -217,7 +217,7 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       rw [gOf_of_sv (hg (231, .load 1 8 8) (by simp))]
       show (c5.envAt k g st.data).load 1 8 8 = _
       rw [exec_load hAr h18 hK (by decide) hpb, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hnwb : NoWrap a.pagesBuf (8 * a.pagesCap) := (h.regions.1 _ (taken_readsB (tb := tb) (m0 := m0) hmb')).1.1
+    have hnwb : NoWrap a.pagesBuf (8 * a.pagesCap) := (h.entry (taken_readsB (tb := tb) (m0 := m0) hmb')).1.1
     have hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cP4
         (gOf (σE c5 cP4 lf.S) (c5.envAt k g st.data)) (pGen cP4) := by
       refine fresh_ro1 (p := rN) rfl (by decide) (by decide) (b := a.pagesBuf) (n := 8)

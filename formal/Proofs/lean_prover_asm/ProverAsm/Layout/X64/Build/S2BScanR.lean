@@ -605,7 +605,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         · exact gbOf_zero h0 _
         · intro q h1 h2
           exact live_apart hpost.2.2.1 (by rw [hlive']; exact List.mem_cons_self) hf'.1
-            (fun e => hnewL (e ▸ hf.1)) h1 h2
+            (fun e => hnewL (by rw [e]; exact hf.1)) h1 h2
     refine PR.move hA.p (fun j hj => he' j (by omega)) (hdf2.2.trans hB.1.symm)
       ⟨⟨hR', gbuf_congr hG2 (he' 22 (by omega)) (he' 26 (by omega))⟩, ?_⟩ hbuf'
     have hLU : LU a g2 27 = LU a g 27 := LU_congr_lt fun i hi => he' i (by omega)

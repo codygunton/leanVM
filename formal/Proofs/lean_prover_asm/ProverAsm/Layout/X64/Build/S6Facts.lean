@@ -44,12 +44,9 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {poo
 /-- **Two distinct blocks of `a.taken` are apart.** -/
 theorem taken_apart (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {x y : BitVec 64 × Nat}
     (hx : x ∈ a.taken) (hy : y ∈ a.taken) (hne : x ≠ y) : Apart x.1 x.2 y.1 y.2 := by
-  have hp := h.regions.2
-  have hsub : a.taken.Sublist (buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
-      traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
-      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
-    (List.sublist_append_right _ _).trans (List.sublist_append_left _ _) |>.trans (List.sublist_append_left _ _)
-  exact pairwise_of_ne (fun h => Or.comm.mp h) (hp.sublist hsub) hx hy hne
+  have hp : a.taken.Pairwise fun r r' => Apart r.1 r.2 r'.1 r'.2 :=
+    (List.pairwise_append.mp (List.pairwise_append.mp h.front_pw).1).2.1
+  exact pairwise_of_ne (fun h => Or.comm.mp h) hp hx hy hne
 
 /-- **`free` of a block `b` of `a.taken`** not yet given back takes `RunD tk` to `RunD (b :: tk)`, keeping the
 blocks handed out. -/
@@ -70,9 +67,9 @@ theorem freesTo_taken (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     fun {x q} hx hin hq => by
       have hne : x ≠ b := fun e => hnt (e ▸ hx)
       have hap := taken_apart h (htk x hx) hbt hne
-      have hnwx := (h.regions.1 x (List.mem_append_left _ (List.mem_append_left _
+      have hnwx := (h.entry (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_right _ (htk x hx))))).1.1
-      have hnwb := (h.regions.1 b (List.mem_append_left _ (List.mem_append_left _
+      have hnwb := (h.entry (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_right _ hbt)))).1.1
       rw [inRange_iff hnwx] at hin
       rw [inRange_iff hnwb] at hq
@@ -125,7 +122,6 @@ theorem runD_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hW : ∀ q, W q → WriteD σs T sc m0 tk (tb + addrOf inTaskDtpoffLabel) σ q ∨ scratchRet m0 S q)
     (hgW : ∀ q, W q → T56 q ∨ InRegions (gPowBlocks d.dmem) q → False) :
     RunD rt σs T pool wp cell sc m0 tk σ d' ∧ KeepsB σs T sc m0 σ σ d d' := by
-  have hstk := h.rtPre.1
   have hgk := hr.gpowKeep (fun p hp => hs p fun hw => hgW p hw hp) hr.2.2.1.1
     fun b hb => gPowBlocks_live hr.2.2.1.2 b hb
   obtain ⟨⟨lines, hD⟩, hrod, -⟩ := hr
@@ -136,12 +132,12 @@ theorem runD_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact fragIt_cell h (.inl hw) hi hq
     · exact fragIt_cell h (.inr hw) hi hq
     · exact (fixed_cell h hi hq).not_src htk hsrc
-    · exact h.frame.stackScratch hstk hw
+    · exact h.frame.stackScratch hw
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
   have hreads : ∀ q, W q → ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem q := fun q hw hq => by
     have hd : DispatchReads pool wp T cell m0.dmem q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off)
         scratchCellBytes q := by
-      rcases hq with hq | hq | hq | hq | hq | hq
+      rcases hq with (hq | hq | hq | hq | hq) | hq
       · exact .inl (.inl (hD.2.2.2.1 q hq))
       · exact .inl (.inr (.inl hq))
       · exact .inl (.inr (.inr (.inl hq)))
@@ -158,7 +154,7 @@ theorem runD_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       · exact fragIt_cell h (.inl hw) hi hc
       · exact fragIt_cell h (.inr hw) hi hc
       · exact (fixed_cell h hi hc).not_src htk hsrc
-      · exact h.frame.stackScratch hstk hw
+      · exact h.frame.stackScratch hw
           ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
   have hown : ∀ q, W q → ¬ σ.own q := fun q hw ho => by
     rcases hW q hw with (hw | hw | ⟨-, b, hb, hin⟩) | hw
@@ -250,7 +246,7 @@ theorem taken_notOutB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   rintro ⟨hd, -⟩
   have hxL : x ∈ readsB tb a m0 :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx))
-  obtain ⟨hoff, hno, -⟩ := h.regions.1 x hxL
+  obtain ⟨hoff, hno, -⟩ := h.entry hxL
   have hs : x ∈ σs.live := h.2.2.2.2.2.2.2.2.2.2.2.2.1 x (List.mem_append_left _ hx)
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
   have hm : (m0.dmem.get? (x.1 + BitVec.ofNat 64 j)).isSome := (h.rtPre.2.2.1.2.2 x hs).1 j hj
@@ -280,15 +276,15 @@ theorem pagesB_taken (hc : a.pagesCap ≠ 0) : pagesB a ∈ a.taken := by
 theorem pagesB_tkB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hc : a.pagesCap ≠ 0)
     {y : BitVec 64 × Nat} (hy : y ∈ tkB a) {q : BitVec 64} (h1 : InRange (pagesB a).1 (pagesB a).2 q)
     (h2 : InRange y.1 y.2 q) : False := by
-  have hp := h.regions.2.sublist (show a.taken.Sublist (readsB tb a m0) from
-    (List.sublist_append_right _ _).trans (List.sublist_append_left _ _) |>.trans (List.sublist_append_left _ _))
+  have hp : a.taken.Pairwise fun r r' => Apart r.1 r.2 r'.1 r'.2 :=
+    (List.pairwise_append.mp (List.pairwise_append.mp h.front_pw).1).2.1
   have hap : Apart (pagesB a).1 (pagesB a).2 y.1 y.2 := by
     unfold BuildArgs.taken at hp
     refine (List.pairwise_append.mp hp).2.2 _ ?_ y hy
     refine List.mem_append_left _ (List.mem_append_right _ ?_)
     simp [hc, pagesB]
   have mem : ∀ {z}, z ∈ a.taken → NoWrap z.1 z.2 := fun hz =>
-    (h.regions.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hz)))).1.1
+    (h.entry (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hz)))).1.1
   exact Fragment.not_apart (mem (pagesB_taken hc)) (mem (tkB_sub hy)) h1 h2 hap
 
 /-- **The pages' buffer holds its bytes of the start**: S6 reads each page's address from it. -/

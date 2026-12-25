@@ -362,14 +362,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- **S3's facts across a walk** to ghosts `g'` that keep those below `200`, `X` to `X'`. -/
 theorem p3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
-    {X X' : RtState → MachineData → Prop}
-    (hA : At2 k m0 8 Out H A (P3X R X σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) (hAr : A.rs = rs3)
+    {X X' : RtState → MachineData → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 8 Out H A P g st)
+    (hP : P3X R X σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data) (hAr : A.rs = rs3)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim3 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j)
     (hX : ∀ σ, R σ st.data → Blocks3 σs T sc m0 g σ st.data →
       (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) → X σ st.data → X' σ st1.data) :
     P3X R X' σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data := by
-  obtain ⟨hPR, h165⟩ := hA.p
+  obtain ⟨hPR, h165⟩ := hP
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hPR.1.1.1.2.2.2.1
   obtain ⟨⟨⟨-, σ, ⟨hr, hb, hx⟩, hbuf⟩, -⟩, -⟩ := id hPR
   obtain ⟨hr', hb', -⟩ := run3_walk h hS8 hRO hA hAr h56 hr hb hm hw
@@ -777,7 +777,7 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
     have e202 : gOf (σ3L lf.S) (A.envAt k g st.data) 202 = (regOf lf.S .rax).eval (A.envAt k g st.data) := rfl
     obtain ⟨hle, hcase⟩ := loop3_eval hlp hc
     refine .done _ (.inl ⟨_, edge3 hA hAr hAd hAa (B := c3L) rfl rfl rfl (σ3L_ge _) hm hpc hok h87 h165
-      (fun q hq => ?_) (p3_walk h hS8 hRO hA hAr hm (writes_of_edgeOk2' hok) he
+      (fun q hq => ?_) (p3_walk h hS8 hRO (X := Y g) hA hA.p hAr hm (writes_of_edgeOk2' hok) he
         (keep he (writes_of_edgeOk2' hok))), ?_, ?_⟩)
     · rcases List.mem_append.mp hq with hq | hq
       · exact bounds3 h hA (B := c3L) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _ q hq
@@ -797,7 +797,7 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
     exact .done _ (.inr (.inr (.inl ⟨_, edge3 hA hAr hAd hAa (B := cD3) rfl rfl rfl (σ3D_ge _) hm hpc
       (by simpa using hok) h87 h165
       (bounds3 h hA (B := cD3) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hS8 hRO hA hAr hm (writes_of_edgeOk2' hok) he fun σ hr hb hbuf hy =>
+      (p3_walk h hS8 hRO (X := Y g) hA hA.p hAr hm (writes_of_edgeOk2' hok) he fun σ hr hb hbuf hy =>
         ⟨.inl h206, keep he (writes_of_edgeOk2' hok) σ hr hb hbuf hy⟩)⟩)))
   · -- `block_lanes_into`
     rw [hs] at hpc
@@ -893,7 +893,8 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       Fragment.inFrag_of_inLim (Fragment.region0 hA hrs _) hF.noWrap (by decide) hq
     refine .done _ (.inl ⟨_, edge3 hA rfl rfl rfl (B := cD3) rfl rfl rfl (σ3D_ge _) hm hpc hok h87 h165
       (bounds3 h hA (B := cD3) rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
-      (p3_walk h hS8 hRO hA' rfl hm (writes_of_edgeOk2' hok) he fun σ hr hb hbuf hxy => ⟨.inr ?_,
+      (p3_walk h hS8 hRO hA'
+        hA'.p rfl hm (writes_of_edgeOk2' hok) he fun σ hr hb hbuf hxy => ⟨.inr ?_,
         hY.walk hxy.2 hr hb hbuf (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf (writes_of_edgeOk2' hok))
           (fun q hq => lim3_byte h hA rfl h56 hq)
           (run3_walk h hS8 hRO hA rfl h56 hr hb hm (writes_of_edgeOk2' hok)).2.2.1

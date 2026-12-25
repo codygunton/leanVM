@@ -45,7 +45,7 @@ theorem taken_notOutF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     (hx : x ∈ a.taken) {q : BitVec 64} (hq : InRange x.1 x.2 q) (htk : ¬ InRegions (tkB a) q) :
     ¬ OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a q := by
   have hxL := taken_readsB (tb := tb) (m0 := m0) hx
-  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regions.1 x hxL
+  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.entry hxL
   have hstk := h.rtPre.1
   have hsub := Fragment.sub_toNat hstk.1
   have := hstk.1
@@ -76,14 +76,13 @@ theorem taken_notOutF (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 theorem mem_notTkB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {x : BitVec 64 × Nat}
     (hx : x ∈ memBlocks a) {q : BitVec 64} (hq : InRange x.1 x.2 q) : ¬ InRegions (tkB a) q := by
   rintro ⟨y, hy, hin⟩
-  have hL := h.regions
   have hpt : a.taken.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hL.2).1).1).2.1
+    (List.pairwise_append.mp (List.pairwise_append.mp h.front_pw).1).2.1
   unfold BuildArgs.taken at hpt
   unfold tkB at hy
   have hap := (List.pairwise_append.mp hpt).2.2 x (List.mem_append_left _ hx) y hy
-  exact Fragment.not_apart (hL.1 x (taken_readsB (memBlocks_taken hx))).1.1
-    (hL.1 y (taken_readsB (tkB_sub hy))).1.1 hq hin hap
+  exact Fragment.not_apart (h.entry (taken_readsB (memBlocks_taken hx))).1.1
+    (h.entry (taken_readsB (tkB_sub hy))).1.1 hq hin hap
 
 /-- The execution's 296 bytes are none of outer memory past S4: one of S1's regions, apart from the `Blocks`' buffer
 and `TABLES`. -/

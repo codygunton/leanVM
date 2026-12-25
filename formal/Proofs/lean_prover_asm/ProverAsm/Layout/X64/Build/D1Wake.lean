@@ -161,8 +161,6 @@ theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
 
 end
 
-end
-
 /-- The `Once` test false: the worker is started, its `Once` word (region `rD`, `8`) `0`. -/
 theorem once_zero [Kraken.Labels] {env : Env}
     (h : (SBool.cmp .eq .W32 (.bin .and .W32 (.load rD 8 4) (.load rD 8 4)) (.lit 0)).not.eval env = false) :
@@ -553,6 +551,8 @@ theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := []) rfl rfl hAa hn hP
         (end_false hl.2.1.1 hP.2.2.1 hP.2.2.2 hP.2.1) hl.1 hl.2.2 hok1
         (fun q hq => .inl (covered_all (fun _ _ => rfl) hc1 hq)) (hrun hl.1 (writes_of_edgeOk2 hok1)))), trivial⟩
+
+end
 
 end
 

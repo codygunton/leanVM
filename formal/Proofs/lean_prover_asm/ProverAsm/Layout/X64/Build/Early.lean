@@ -121,13 +121,12 @@ theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
   refine (cT_step hp h hS8 hA).bind fun s1 h1 => ?_
   rcases h1 with ⟨g1, hA1⟩ | hs
   · refine (cD_step hp h hS8 hA1).bind fun s2 h2 => ?_
-    rcases h2 with ⟨g2, hA2⟩ | ⟨g2, hA2⟩ | hS | hs
+    rcases h2 with ⟨g2, hA2⟩ | ⟨g2, hA2⟩ | hS
     · exact (inline_run hp h hS8 hA2).bind fin
     · obtain ⟨t, hP⟩ := hA2.p
       exact (wake_run hp h hS8 hSw hwake (T + 1) 0 s2 (by omega)
         ⟨g2, { hA2 with p := ⟨t, Nat.zero_le _, hP⟩ }⟩).bind drain
     · exact drain s2 hS
-    · exact .done _ (.inr hs)
   · exact .done _ (.inr hs)
 
 /-- **S1 and D1** from the fragment's start to `split_stack`'s start (`c339`), or a stop. -/

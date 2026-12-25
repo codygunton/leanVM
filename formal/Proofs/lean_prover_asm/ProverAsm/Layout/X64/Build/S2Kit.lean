@@ -389,18 +389,6 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       exact ⟨⟨hr', gbuf_congr (gbuf_walkS2 h hS8 hA hAr hAd hg56 (hb σ hx) hG hbuf hm (writes_of_edgeOk2' hok))
         (he 22 (by omega)) (he 26 (by omega))⟩, hX σ hr' hx hkb hk hgp⟩
 
-omit [Host] in
-/-- **A new block `malloc` hands out** is none of the live blocks before it. -/
-theorem handed_new {Sr : Nat} {σ σ' : RtState} {d d' : MachineData} (hla : LiveApart σ d.dmem)
-    {b : BitVec 64 × Nat} (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hpos : 0 < b.2) : b ∉ σ.live := by
-  intro hb
-  rcases (hH.2.2 0 hpos).1 with ho | hu | hf
-  · exact hla.1 b hb 0 hpos ho
-  · have := (hla.2.2 b hb).1 0 hpos
-    rw [Option.isNone_iff_eq_none.mp hu] at this
-    cases this
-  · exact hf
-
 /-- **`malloc`'s call from a cut of S2**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`:
 null, or a block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
 theorem mallocS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)

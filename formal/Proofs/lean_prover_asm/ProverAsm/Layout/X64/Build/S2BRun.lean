@@ -105,7 +105,7 @@ theorem cWinV12_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell 
   refine walkStepB hp hA (wWinV_ok 12 le_rfl) fun lf hl hf st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fWinV at hf
-  rw [if_neg (show ¬ (12 < 12) by decide)] at hf
+  rw [ite_eq_right (show ¬ (12 < 12) by decide)] at hf
   simp only [Bool.and_eq_true, Bool.or_eq_true] at hf
   obtain ⟨⟨hwin, hnw⟩, (⟨hE, hC⟩ | ⟨hE, hC⟩) | ⟨⟨hE, hdi⟩, hC⟩⟩ := hf
   · exact (cWinV12_cL2 h hS8 hRO hA hm hc hl hpc hwin hnw hE hC).mono fun _ h => .inl h

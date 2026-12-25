@@ -211,11 +211,6 @@ theorem Y3.congr {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hy
     rw [he 63 (by omega)]
     exact hS
 
-/-- **`g_powers`' buffer's words stay** where memory keeps its bytes. -/
-theorem GBuf.keepIn {g : Nat → BitVec 64} {d d' : MachineData} (hG : GBuf g d)
-    (hs : ∀ q, InRange (g 22) (8 * (g 26).toNat) q → d'.dmem.get? q = d.dmem.get? q) : GBuf g d' := fun j hj =>
-  (hG j hj).of_agree fun i hi => hs _ (by rw [add_ofNat_add]; exact inR _ (by omega))
-
 /-- **S3's steps keep `Y3`** (`Keeps3`), with `Sb + 8 ≤ S` bytes of stack for `block_lanes_into`, at a runtime
 whose live blocks are apart (`hR`). -/
 theorem keeps3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S)
@@ -228,7 +223,7 @@ theorem keeps3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       (fun x hx q hq => hs q fun hw => ?_) hgp⟩, ?_, hGW, hS⟩
     · obtain ⟨hf, hap⟩ := hB.in3 hb3 hx
       exact fresh_walk h hS8 hf hap hq (hW q hw)
-    · refine hG.keepIn fun q hq => hs q fun hw => ?_
+    · refine gbuf_agree hG fun q hq => hs q fun hw => ?_
       rcases hbuf with h0 | hf
       · rw [h0] at hq
         exact absurd hq (by simp [InRange])
@@ -245,7 +240,7 @@ theorem keeps3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     refine ⟨⟨qLen, b, wins, ba, hcl, h68, hsp, hB.keep (fun x hf => hkb [] x hf (hkl _ hf.1.1))
       (fun x hx q hq => hs q fun hw => ?_) hgp⟩, ?_, hGW, hS⟩
     · exact fresh_call h hS8 hSb hla hrsp hG (hB.in3 hb3 hx).1 hq hw
-    · refine hGB.keepIn fun q hq => hs q fun hw => ?_
+    · refine gbuf_agree hGB fun q hq => hs q fun hw => ?_
       rcases hbuf with h0 | hf
       · rw [h0] at hq
         exact absurd hq (by simp [InRange])

@@ -373,7 +373,7 @@ theorem c7_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           st.data.dmem.get? (a.pagesBuf + BitVec.ofNat 64 i) :=
         hm.sameOutside_within hA.wf hw4 _ fun hl4 => (lim4_byte h hA rfl hg.2.2 hl4).elim hfx.1 hfx.2
       have hns : ∀ q, InRange (pagesB a).1 (pagesB a).2 q → ¬ scratch st1.data Sf q := fun q hq' hs => by
-        obtain ⟨hoff, -⟩ := h.regions.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
+        obtain ⟨hoff, -⟩ := h.entry (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
         exact off_notScratch hstk hoff hq' (inRange_mono (Fragment.callee_scratch hstk hSf hrsp1 hs).1 (by omega))
       have e := hnot hl hne hns i hi
       unfold pagesB at e

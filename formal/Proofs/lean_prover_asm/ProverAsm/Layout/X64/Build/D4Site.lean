@@ -116,7 +116,7 @@ def d4H : HeadCode code d4K d4Rs where
   s3 := kHead.S3
   s4 := kHead.S3
   wH := kHead
-  cN_eval := fun env n hn h ↦ by
+  cN_eval := fun _ env n hn h ↦ by
     have h' : env.load 0 472 8 >>> 10 = BitVec.ofNat 64 n := by
       rw [← Lin.shr_apply _ (show 10 < 64 by decide)]
       exact h
