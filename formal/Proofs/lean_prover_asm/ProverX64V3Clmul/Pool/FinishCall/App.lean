@@ -453,7 +453,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     (hpm : L ≠ 0 → PMem rt ((finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm).at d1) σ' hh pp L m.dmem)
     (hp8 : L = 0 → pp = BitVec.ofNat 64 8) (hrsp : reg m .rsp = R) (_hrbx : reg m .rbx = pp)
     (hsl : ∀ q, stk R S q → ¬ InLive σ' q) :
-    AppCall rt S Sap Sw Sd tbk R rows pp b σ' L L (8 * L) m := by
+    AppCall rt S Sap Sw Sd tbk cell off R rows pp b σ' L L (8 * L) m := by
   obtain ⟨A, ha⟩ := h.app
   have hf := h.fix
   have hc := h.cnt
@@ -693,7 +693,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       WordAt m1.dmem (rows + BitVec.ofNat 64 tb.H + BitVec.ofNat 64 k) 8 v := fun tb k v hk hw ↦ by
     rw [add_ofNat_add_ofNat] at hw ⊢
     exact rowsW (by have := hH tb; omega) hw
-  refine ⟨A.G σ' R rows pp base L tbk cell T w0 p wp tbs off l2, rfl, rfl, ?_, ?_, ?_, ?_⟩
+  refine ⟨A.G σ' R rows pp base L tbk cell T w0 p wp tbs off l2, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · have hpre : RtPre rt (Sap + 224) σ' m1 := SMem.callPre hfix1 hs hrspm1 hkm1 hsom1 (by rw [eS]; omega)
     have hR224 : 224 ≤ R.toNat := by omega
     have eF : (R - 224#64).toNat = R.toNat - 224 := KeccakGkr.toNat_sub_of_le hR224

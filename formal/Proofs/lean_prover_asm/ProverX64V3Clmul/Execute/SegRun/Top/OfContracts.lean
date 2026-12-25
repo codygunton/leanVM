@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinLink
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Pool.FinishCall.OfContracts
+public import ProverX64V3Clmul.Trace.Append.OfContracts
 import ProverAsm.Heavy
 
 /-!
@@ -10,8 +11,8 @@ import ProverAsm.Heavy
 
 - `rustAlloc_run`: the merge's `__rust_alloc` (`Top/Merge/`: `mergeHead_toSteps`, `steps_walk` and
   what they use take it as `hRA`), at its budget `c.S + walkFrame`;
-- `AtFin.finish_of_contracts`: `AtFin.finish` with every callee of the runtime and `drain` from
-  `RuntimeContracts`. `RowSet::append`'s contract, at the runtime's thread pointer, stays.
+- `AtFin.finish_of_contracts`: `AtFin.finish` with every callee discharged: the runtime's functions
+  and `drain` from `RuntimeContracts`, `RowSet::append` by its proof (`append_spec_of_contracts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -45,8 +46,8 @@ theorem rustAlloc_run {S0 ka off : Nat} {tbk cell : BitVec 64}
     omega)
 
 /-- **`finish` from `AtFin`** under the runtime's contracts (`RuntimeContracts`, at `S0` and the
-workers' `SW`) and `RowSet::append`'s: `AtFin.finish` with the futex wake, `drain`,
-`__rust_alloc`, `do_reserve_and_handle`, `memcpy` and `free` from them. -/
+workers' `SW`) and the placed code alone: `AtFin.finish` with the futex wake, `drain`,
+`__rust_alloc`, `do_reserve_and_handle`, `memcpy`, `free` and `RowSet::append` from them. -/
 theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hdk : DfKept)
     (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L : Nat}
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
@@ -56,13 +57,18 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
     (htb : OffTable tb finishRoRegions)
     {S0 SW Sw Sd Sa Sr Sm Sap Sf : Nat} {tbk cell : BitVec 64} {off : Nat}
     (hrt : RuntimeContracts c.rt S0 SW tbk cell off) (hSw : S0 ≤ Sw) (hSd : S0 ≤ Sd) (hSdW : Sd ≤ SW)
-    (hSa : S0 + 16 ≤ Sa) (hSr : S0 + 128 ≤ Sr) (hSm : S0 ≤ Sm) (hSf : S0 ≤ Sf) {ka kr kfg kf kc : Nat}
+    (hSa : S0 + 16 ≤ Sa) (hSr : S0 + 128 ≤ Sr) (hSm : S0 ≤ Sm) (hSf : S0 ≤ Sf) (hSap : S0 + 128 ≤ Sap)
+    {ka kr kfg kf kc kap kg kd ks kk : Nat}
     (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka)
     (hpr : Placed ProverX64V3Clmul.Runtime.ReserveCore.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kfg)
     (htrF : Placed ProverX64V3Clmul.Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed ProverX64V3Clmul.Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
-    (happ : ProverX64V3Clmul.Trace.Append.RowSetAppendSpec c.rt Sap Sw Sd tbk)
+    (hpap : Placed ProverX64V3Clmul.Execute.RowSetAppend.code kap)
+    (hpg : Placed ProverX64V3Clmul.Execute.SegmentsEventGrowOne.code kg)
+    (hpd : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code kd)
+    (hps : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code ks)
+    (hpk : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code kk)
     {seg : Nat → BitVec 64} {w0 : Nat} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
@@ -85,6 +91,8 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
       st.data.dmem st') st :=
   have ⟨hwake, halloc, hres, hcpy, hfree⟩ :=
     ProverX64V3Clmul.Pool.FinishCall.callees_of_contracts hpa hpr hpf hrt.1 hSw hSa hSr hSm hSf
+  have happ := ProverX64V3Clmul.Trace.Append.append_spec_of_contracts hpap hpg hpr hpf hpd hps hpk hrt
+    hSap hSw hSd hSdW (by omega)
   h.finish hp hdk hcut hpre htb hwake (hrt.2.1 Sd hSd hSdW).1 htrF htrC hS halloc hres hcpy happ hfree
     PS hL hol hra hEr hhdr hcnt F C St O hsrc hlo N
 

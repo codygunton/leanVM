@@ -40,11 +40,11 @@ structure RestPre.ItOff (C : SCtx) (it : BitVec 64) : Prop where
   itM : (C.d0.get? it).isSome
   itGot : GotApart it 1
 
-/-- **What `finish` takes at `L731`** (`4567`), memory `C.d0`, `IN_TASK` at `it`; `RowSet::append`
-with stacks `Sap`, `Sw`, `Sd`, `free` with `Sf`; the `RowSet` `rows`; the buffer at `bp` of `nb`
-bytes and capacity `bc`. -/
+/-- **What `finish` takes at `L731`** (`4567`), memory `C.d0`, `IN_TASK` at `it`, `WORKER_ID` at
+`cell`, `SCRATCH` at the `@DTPOFF` `off`; `RowSet::append` with stacks `Sap`, `Sw`, `Sd`, `free`
+with `Sf`; the `RowSet` `rows`; the buffer at `bp` of `nb` bytes and capacity `bc`. -/
 structure RestPre (rt : Runtime) (C : SCtx) (it : BitVec 64) (Sa Sap Sw Sd Sf : Nat)
-    (tbk rows bp : BitVec 64) (bc nb : Nat) : Prop where
+    (tbk cell : BitVec 64) (off : Nat) (rows bp : BitVec 64) (bc nb : Nat) : Prop where
   fix : SFix rt C
   pf : PFix C Sa
   itNe : ∀ q, (stk C.R C.S q ∨ InRange C.base (584 * C.L) q ∨
@@ -69,7 +69,7 @@ structure RestPre (rt : Runtime) (C : SCtx) (it : BitVec 64) (Sa Sap Sw Sd Sf : 
     ∀ σ hh pp (m : MachineData), SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem →
       (C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) → (C.L = 0 → pp = BitVec.ofNat 64 8) →
       reg m .rsp = C.R → reg m .rbx = pp → (∀ q, stk C.R C.S q → ¬ InLive σ q) →
-      AppCall rt C.S Sap Sw Sd tbk C.R rows pp bp σ C.L bc nb m
+      AppCall rt C.S Sap Sw Sd tbk cell off C.R rows pp bp σ C.L bc nb m
 
 end
 
@@ -139,8 +139,8 @@ theorem SFix.at {it : BitVec 64} (hf : SFix rt C) (itNe : ∀ q, (stk C.R C.S q 
     fun j hj i hi ↦ hk _ (hf.srcM j hj i hi),
     fun b hb' ↦ ⟨(hf.blk0 b hb').1, fun i hi ↦ hk _ ((hf.blk0 b hb').2.1 i hi), (hf.blk0 b hb').2.2⟩⟩
 
-theorem RestPre.fixAt {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64} {bc nb : Nat}
-    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem} (hk : Kept C.d0 d1)
+theorem RestPre.fixAt {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat} {tbk cell rows bp : BitVec 64} {bc nb : Nat}
+    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb) {d1 : DataMem} (hk : Kept C.d0 d1)
     (hs : SameOutside C.d0 d1 (InRange it 1)) : SFix rt (C.at d1) :=
   h.fix.at h.itNe h.itM h.itGot hk hs
 
@@ -181,8 +181,8 @@ theorem scr_stk [Kraken.Labels] {S : Nat} {R q : BitVec 64} {m : MachineData} (h
 
 
 /-- **The loop's memory at its start**, after `IN_TASK`'s clearing. -/
-theorem smem_start {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64} {bc nb : Nat}
-    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem} (hk1 : Kept C.d0 d1)
+theorem smem_start {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat} {tbk cell rows bp : BitVec 64} {bc nb : Nat}
+    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb) {d1 : DataMem} (hk1 : Kept C.d0 d1)
     (hs1 : SameOutside C.d0 d1 (InRange it 1)) :
     SMem rt (C.at d1) (C.len0 + lanesLen C.nl 0) (C.B0 ++ lanesBytes d1 C.ln C.nl 0) C.σ0 C.h0 d1 := by
   have hf := h.fix
@@ -221,8 +221,8 @@ theorem smem_start {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVe
 
 /-- **`IN_TASK` cleared** (`L731`, `4567`): with no output at `RowSet::append`'s call site (`L747`),
 else at the steps loop's head (`L735`) for output `0`. -/
-theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
-    {tbk rows bp : BitVec 64} {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb)
+theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat}
+    {tbk cell rows bp : BitVec 64} {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧
@@ -323,8 +323,8 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
 omit [Host] in
 /-- **The stack in no live block of the loop's**: a live block is one of `L731`'s, none of which
 holds a stack byte, or made of `Born` bytes, none of which is the stack's (`SMem.liveIn`). -/
-theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64}
-    {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem}
+theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat} {tbk cell rows bp : BitVec 64}
+    {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb) {d1 : DataMem}
     (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr}
     {len : Nat} {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {q : BitVec 64}
     (hq : stk C.R C.S q) : ¬ InLive σ q := by
@@ -341,13 +341,13 @@ theorem frame_stk' {S : Nat} {R q : BitVec 64} (hF : FrameFit S R) (hq : InRange
   hF.win_stk (lo := 0) (n := 2448) (by decide) (by decide) (by rwa [BitVec.add_zero])
 
 /-- **At `RowSet::append`'s call site** from the loop's (and the parts') memory: `TailPre`. -/
-theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64} {bc nb : Nat}
-    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem} (hk1 : Kept C.d0 d1)
+theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat} {tbk cell rows bp : BitVec 64} {bc nb : Nat}
+    (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb) {d1 : DataMem} (hk1 : Kept C.d0 d1)
     (hs1 : SameOutside C.d0 d1 (InRange it 1)) (hz1 : WordAt d1 it 1 0) {σ : RtState} {hh : VecHdr}
     {pp : BitVec 64} {m : MachineData} (hs : SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem)
     (hpm : C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) (hp8 : C.L = 0 → pp = BitVec.ofNat 64 8)
     (hrsp : reg m .rsp = C.R) (hdf : m.df = false) (hrbx : reg m .rbx = pp) :
-    TailPre rt C.S Sap Sw Sd Sf tbk C.R rows C.base pp bp σ C.L bc nb m := by
+    TailPre rt C.S Sap Sw Sd Sf tbk cell off C.R rows C.base pp bp σ C.L bc nb m := by
   have hf := h.fix
   have hF := hf.frame
   have hlo := hF.lo
@@ -384,10 +384,10 @@ theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 
 /-- **`finish` after the counts** (`L731`, `4567`, to `L752`, `4679`): `IN_TASK` cleared, the steps
 loop, the parts, `RowSet::append` and the frees; or a stop. The loop's memory at the call site `m`
 (`SMem`, `PMem`) and the tail's (`TailPost`) from it. -/
-theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
-    {tbk rows bp : BitVec 64} {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb)
+theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap Sw Sd Sf off : Nat}
+    {tbk cell rows bp : BitVec 64} {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk cell off rows bp bc nb)
     (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm)
-    (halloc : RustAllocSpec rt Sa) (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
+    (halloc : RustAllocSpec rt Sa) (happ : RowSetAppendSpec rt Sap Sw Sd tbk cell off)
     (hfree : FreeSpec rt Sf)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :

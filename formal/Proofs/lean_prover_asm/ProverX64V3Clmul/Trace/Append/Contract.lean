@@ -59,11 +59,13 @@ def AppendPreFrame [Kraken.Labels] (rt : Runtime) (S Sw Sd : Nat) : Prop :=
     (∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live) →
     AppendPre rt S Sw Sd { A with σ0 := σ' } m'
 
-/-- **`RowSet::append`'s contract** for the thread whose block of thread-local storage is at `tbk`:
-for every choice of the ghosts with that block, from an entry satisfying `AppendPre`, the return with
-`RowSetAppendPost`, or a stop. -/
-def RowSetAppendSpec [Host] (rt : Runtime) (S Sw Sd : Nat) (tbk : BitVec 64) : Prop :=
-  ∀ A : AGhost, A.tbk = tbk →
+/-- **`RowSet::append`'s contract** for the thread whose block of thread-local storage is at `tbk`,
+`WORKER_ID` at `cell` and `SCRATCH` at the `@DTPOFF` `off` (the ones the runtime's `drain` contract
+is for): for every choice of the ghosts with these three, from an entry satisfying `AppendPre`, the
+return with `RowSetAppendPost`, or a stop. -/
+def RowSetAppendSpec [Host] (rt : Runtime) (S Sw Sd : Nat) (tbk cell : BitVec 64) (off : Nat) :
+    Prop :=
+  ∀ A : AGhost, A.tbk = tbk → A.cell = cell → A.off = off →
     SpecOrStop (Kraken.label! rowSetAppendSym) (AppendPre rt S Sw Sd A) (RowSetAppendPost rt S A)
 
 end

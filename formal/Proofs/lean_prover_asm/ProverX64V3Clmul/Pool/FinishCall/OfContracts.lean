@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 `callees_of_contracts`: the contracts `finish_spec` and `finishSpec` take of the futex wake,
 `__rust_alloc`, `do_reserve_and_handle` (200-byte elements), `memcpy` and `free`, each at its own
 budget, from `Contracts rt S0 tb cell off`. `finishSpec_of_contracts` is `finishSpec` with them:
-`drain`'s contract at every cell and offset and `RowSet::append`'s at every thread pointer stay.
+`drain`'s contract at every cell and offset and `RowSet::append`'s at every thread pointer,
+cell and offset stay.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -49,7 +50,7 @@ theorem finishSpec_of_contracts (hp : Placed ProverX64V3Clmul.Execute.SegmentsRu
     (hc : Contracts rt S0 tb cell off) (hSw : S0 ≤ Sw) (hSa : S0 + 16 ≤ Sa) (hSr : S0 + 128 ≤ Sr)
     (hSm : S0 ≤ Sm) (hSf : S0 ≤ Sf) (hSd : 208 ≤ Sd)
     (hdr : ∀ cell off, DrainSpecRaceFree rt Sd cell off)
-    (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk) :
+    (happ : ∀ tbk cell off, RowSetAppendSpec rt Sap Sw Sd tbk cell off) :
     FinishSpec k rt S Sw Sd Sa Sr Sm Sap Sf :=
   have ⟨hwake, halloc, hres, hcpy, hfree⟩ :=
     callees_of_contracts hpa hpr hpf hc hSw hSa hSr hSm hSf
