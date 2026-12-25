@@ -17,8 +17,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
   block `B` (none if the result is null) beside `A` (`HeadB.of_step`).
 
 Open (each a hypothesis of `steps_walk`, producer named there): the direction flag at `cSteps`
-(`hdf`), `8 len` below `2 ^ 64` (`hlen`), the links' static empty group apart from the `Run`
-(`hgrp`).
+(`hdf`), `8 len` below `2 ^ 64` (`hlen`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -160,15 +159,12 @@ theorem cSteps_ro (hL : Layout c) {σ : RtState} {lv : List Region} {d : DataMem
 filled: `AEnd`) that stores the steps' sum at the `Run`'s word `264` (`hst`) and writes only
 `limS` (`hsoL`): `HeadB` and `AEnd` at its memory, the runtime and `ab` the same, the `Run`'s
 steps word the sum's value (`HeadA.setSteps`; the sum is the `Run`'s word plus output `j`'s,
-ghost `45` at the frame's word `176`, `hv`). The links' static empty group apart from the `Run`
-(`hgrp`, `steps_walk`'s). -/
+ghost `45` at the frame's word `176`, `hv`). -/
 theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st) {σ : RtState}
     {ab : List Region} (hH : HeadA c s t yp p n j es' bl own ab σ tb st.data.dmem)
     (hAE : AEnd c p (bnd n c.threads j) ab st.data.dmem)
-    (hgrp : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat →
-      WordAt st.data.dmem (c.ma + 704#64) 8 0 → Apart ctrl 16 c.ra runBytes)
     {S : SState} (hst : loadSym S.mem 4 264 8 = mkBytes stepsSum 0 8) {st' : MachineState}
     (hm : Match (cSteps.envAt c.k g st.data) S st'.data)
     (hsoL : SameOutside st.data.dmem st'.data.dmem (InLim (cSteps.envAt c.k g st.data) limS)) :
@@ -243,7 +239,7 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
       · exact notInRange_of_apart (apart_swap (hso.objsLive (c.ra, runBytes)
           (by simp [objRegions]) r hlv)) (hH.objs.1.1 r (by simp [hr])) hnwR hin (stepsWord_in hs)
       · exact (hso.live_safe hlv hin).2 (scratchRet_of_scratch hs)
-  refine ⟨HeadA.setSteps hL hH (hm.kept_ro hA.wf) hsoL hW hfr hgrp hn hv,
+  refine ⟨HeadA.setSteps hL hH (hm.kept_ro hA.wf) hsoL hW hfr hn hv,
     hAE.agree (fun i hi ↦ ?_) hab, hn⟩
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hfr _ (by omega) (by omega)
@@ -259,18 +255,13 @@ Open hypotheses (proof-internal, each with its producer):
   leaves (`Match.df`) through `HeadAP`, `LoopA` and `StepsP` (not yet a field of theirs).
 - `hlen`: `8 len < 2 ^ 64`, `len` output `j`'s run's streams (ghost `52`). Producer: output `j`'s
   streams' `Vec` block (`40 cap` bytes, `len ≤ cap`) among its blocks `obl j` (`KS.Heap`), not
-  wrapping.
-- `hgrp`: the links' static empty group, if the `Mem` uses it, apart from the `Run`. Producer:
-  `SegRunPre.empty` has the objects in its list; `ObjsHeld`'s `EmptyGroupOk` keeps only the stack
-  and the live blocks, so the objects must be added to that list where `ObjsHeld` is built. -/
+  wrapping. -/
 theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
       g st)
     (hdf : st.data.df = false) (hlen : 8 * (g 52).toNat < 2 ^ 64)
-    (hgrp : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat →
-      WordAt st.data.dmem (c.ma + 704#64) 8 0 → Apart ctrl 16 c.ra runBytes)
     {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' →
@@ -335,7 +326,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
   refine steps_step hp hA (fun st' hover hm hsoL hpc ↦ ?_) (fun st' _ h52 hm hsoL hpc ↦ ?_)
     fun st1 _ h52 hm hsoL hpc ↦ ?_
   · -- `4339` (`cFailA`): past `MAX_STEPS`
-    obtain ⟨hB, hAE', hn⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.1 hm hsoL
+    obtain ⟨hB, hAE', hn⟩ := steps_leaf hL hg hA hH hAE wSteps_store.1 hm hsoL
     have hR : cFailA.regions (gOf [] E) = Top.baseRegions c ++ [(g 45, 584)] :=
       (hg.of_gOf (σ := []) (fun q hq ↦ absurd hq List.not_mem_nil) fun _ ↦ rfl).regions 4339 []
         mw [outR] [outAl] [] [] [] 0 [] [] []
@@ -346,7 +337,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         (Env.base_eq (n := 584) (show (cFailA.regions (gOf [] E))[13]? = _ by rw [hR]; rfl))
         (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, _, hn, by rw [hmax]; exact hover⟩)
   · -- `2437` (`cCmp`): no streams
-    obtain ⟨hB, hAE', -⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.2.1 hm hsoL
+    obtain ⟨hB, hAE', -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.1 hm hsoL
     have hσ : ∀ q ∈ ([(73, .lit 8)] : List (Nat × Sym)), 45 ≤ q.1 := fun q hq ↦ by
       rw [List.mem_singleton] at hq
       subst hq
@@ -362,7 +353,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           rw [hR]; rfl))
         (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, h52⟩)
   · -- the call of `__rust_alloc(8 len, 8)`: `HeadB` at the leaf, then the block `B`
-    obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.2.2 hm hsoL
+    obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.2 hm hsoL
     have hso1 := hB1.sofar
     have hrsp1 : rspOf st1.data = c.R - 8#64 := by
       show st1.data.regs.get64 .rsp = _

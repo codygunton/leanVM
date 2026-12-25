@@ -694,7 +694,8 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
       · exact agR x (.inr (.inl hx))
       · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hEG⟩ := hobj
         obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
-        exact ag x (fun hin ↦ not_inRange_of_apart' (a5 _ (List.mem_cons_of_mem _ hAlive)) a1
+        exact ag x (fun hin ↦ not_inRange_of_apart'
+          (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hAlive))) a1
           (hnwO _ (List.mem_append_right _ (List.mem_singleton_self _))) hx hin) hs.2
     refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_, hob,
       hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),

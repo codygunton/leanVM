@@ -140,7 +140,8 @@ theorem ObjsFoot.safe (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c 
     obtain ⟨a1, a2, a3, -, a5⟩ := hEG ctrl h1 h2
     obtain ⟨i, hi, rfl⟩ := InRange.exists hp
     refine ⟨⟨a3 _ ⟨_, List.mem_singleton_self _, hp⟩, ?_⟩,
-      not_inRange_of_apart' (a5 _ List.mem_cons_self) a1 h.stack_noWrap hp⟩
+      not_inRange_of_apart' (a5 _ (List.mem_append_left _ List.mem_cons_self)) a1 h.stack_noWrap
+        hp⟩
     rw [a2 i (by simpa using hi)]
     rfl
 

@@ -490,7 +490,8 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
     bl = hm.blocks (gless w.1) ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++
       hk.block lanesBytes ∧
     EmptyGroupOk σ d c.ma
-      ((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live)
+      (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
+        objRegions c)
 
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to

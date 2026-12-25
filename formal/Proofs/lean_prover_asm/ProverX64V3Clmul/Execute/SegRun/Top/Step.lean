@@ -149,10 +149,13 @@ theorem ObjsHeld.swap {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hin
       subst hr
       obtain ⟨g1, g2⟩ := hgood p hin
       exact (hs.own p ho).elim g1 (isSome_isNone g2)
-    · rcases List.mem_cons.mp hr with rfl | hr
-      · exact a5 _ List.mem_cons_self
+    · rcases List.mem_append.mp hr with hr | hr
+      swap
+      · exact a5 _ (List.mem_append_right _ hr)
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact a5 _ (List.mem_append_left _ List.mem_cons_self)
       · by_cases hx : r ∈ σ.live
-        · exact a5 _ (List.mem_cons_of_mem _ hx)
+        · exact a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hx))
         · obtain ⟨hpos, hbad⟩ := hs.fresh r hr hx
           exact apart_of_inRange (by decide) hpos fun p h1 h2 ↦ by
             obtain ⟨g1, g2⟩ := hgood p h1

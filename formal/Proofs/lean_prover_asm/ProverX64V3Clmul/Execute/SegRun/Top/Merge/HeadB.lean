@@ -140,8 +140,7 @@ theorem stepsWord_in {x : BitVec 64} (hx : InRange (c.ra + 264#64) 8 x) :
 memory kept, changed only at `W`, which is the `Run`'s steps word or the call's stack (`hW`), the
 frame's bytes kept but the word at `88` (`hfr`); the steps word now `v`, the sum of the `Run`'s
 steps and output `j`'s run's modulo `2 ^ 64` (`hv`), which is the model's sum (`Fits`). The
-links' static empty group, if used, apart from the `Run` (`hgrp`: open, see the docstring of
-`steps_toB`). -/
+links' static empty group, if used, is apart from the `Run` (`ObjsHeld`'s `EmptyGroupOk`). -/
 theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d0 d : DataMem} (hH : HeadA c s t yp p n j es' bl own xb σ tb d0)
@@ -149,8 +148,6 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     (hW : ∀ q, W q → InRange (c.ra + 264#64) 8 q ∨ scratch c.m0 (c.S + segRunFrame) q)
     (hfr : ∀ t, t < 2448 → (t < 88 ∨ 92 ≤ t) →
       d.get? (c.R + BitVec.ofNat 64 t) = d0.get? (c.R + BitVec.ofNat 64 t))
-    (hgrp : ∀ ctrl : BitVec 64, WordAt d0 (c.ma + 696#64) 8 ctrl.toNat →
-      WordAt d0 (c.ma + 704#64) 8 0 → Apart ctrl 16 c.ra runBytes)
     {v : Nat} (hn : WordAt d (c.ra + 264#64) 8 v)
     (hv : ∀ (o : BitVec 64) (a b : Nat), WordAt d0 (c.R + 176#64) 8 o.toNat →
       WordAt d0 (c.ra + 264#64) 8 a → WordAt d0 (o + 264#64) 8 b → v = (b + a) % 2 ^ 64) :
@@ -307,7 +304,8 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       · exact (hL.stepsWord_off hs).1 h
       · exact (hso0.wOk x (hwS x hs)).2.1 h
       · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hEG⟩ := hobj
-        exact notRun (hEG ctrl h1 h2).1 (hgrp ctrl h1 h2) x h hs
+        obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
+        exact notRun a1 (a5 _ (List.mem_append_right _ (by simp [objRegions]))) x h hs
     have hobj' := hobj.setSteps hk
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
