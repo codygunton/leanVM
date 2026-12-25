@@ -174,7 +174,7 @@ theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L 
     show st1.data.regs.get64 .rsp = _
     rw [hm1.regs .rsp _ hrsp]
     have := eval_ptr (env := c.env st.data [] [] (Host.addrOf (k + i)).toBitVec) (r := 0)
-      (b := c.R - 8#64) (n := frameBytes) rfl 0
+      (b := c.R - 8#64) (sz := frameBytes) rfl 0
     simpa using this
   have hok0 : frameFree false [] [(0, 0, 8)] = true := by decide
   obtain ⟨hkL, hsL, hWL, -⟩ := h.run.on.leafW hwf hm1 hwr hok0
