@@ -103,6 +103,13 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   `wOk`, `errConsts`, `runRo`, `segRo`; the kit's part from its two hypotheses). -/
   runOff : ∀ p, InRange c.ra runBytes p → RunOff c p
 
+/-- A byte of a range is its base plus an offset below its length (as
+`ProverAsm.Commit.X64.InRange.exists`, whose module this one does not import). -/
+private theorem inRange_exists {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
+    ∃ i < n, p = b + BitVec.ofNat 64 i :=
+  ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
+    BitVec.sub_add_cancel]⟩
+
 /-- **`Layout.runOff` at the entry**: the `Run` is written by the call (`WalkW`'s third region),
 so `SegRunPre` keeps it off the shared reads, `roData`, the hints' constants and the vtable's word
 (`wOk`), the error strings (`errConsts`), the constant pools (`runRo`) and `Prediction::args`'
@@ -119,7 +126,7 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
     ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]), hp⟩
   obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt⟩ := h.wOk p hW
   have hseg : ∀ r ∈ segRunRoRegions, ¬ InRange r.1 r.2 p := fun r hr hin ↦ by
-    obtain ⟨i, hi, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    obtain ⟨i, hi, e⟩ := inRange_exists hin
     rw [e] at hW
     exact ((h.segRo.2.1 r hr).2.2.2 i hi).2.2.1 hW
   refine ⟨hrd, hro, ?_, hvt, fun he ↦ (h.errConsts.2.2 p he).1 hW,
@@ -139,7 +146,7 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
 /-- **The `Run`'s steps word is off the constant reads** (`Layout.runOff`). -/
 theorem Layout.stepsWord_off [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
     (hp : InRange (c.ra + 264#64) 8 p) : RunOff c p := by
-  obtain ⟨k, hk, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
+  obtain ⟨k, hk, rfl⟩ := inRange_exists hp
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hL.runOff _ (inRange_off0 (show 264 + k < 288 by omega))
 
