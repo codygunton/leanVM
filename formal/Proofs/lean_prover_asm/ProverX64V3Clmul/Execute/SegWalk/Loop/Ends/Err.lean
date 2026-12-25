@@ -18,7 +18,7 @@ The objects at the end hold the `Run`'s placeholders (`Held.places`: no streams,
 empty tables, the profile `None`), the segment (its rows `0`, which `SegAt` does not read) and the
 Keccak steps; `HeapLaws.heap_close` closes the heap, owning the segment's blocks and the steps'.
 
-- `group_run`: group `g` of the frees, from `Dropping` with `preFree s g` given back to
+- `group_run`: group `g` of the frees, from `DroppingH` with `preFree s g` given back to
   `preFree s (g + 1)`, by induction on the chunks left;
 - `err_piece`: `Pieces.err`, given the heap's laws and `free`'s contract.
 -/
@@ -121,9 +121,9 @@ address throughout. -/
 theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c.hS)
     (hon : On c s me) {g : Nat} (hg : g < 6) {σ' : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + errH g)) (hr15 : reg st.data .r15 = freeAddr)
-    (D : Dropping c s NoX me (preFree s g) σ' st.data) {Q : MachineState → Prop}
+    (D : DroppingH c s NoX me (preFree s g) σ' st.data) {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + errN g) → reg st'.data .r15 = freeAddr →
-      Dropping c s NoX me (preFree s (g + 1)) σ'' st'.data → Eventually (step1 Host.exe) Q st') :
+      DroppingH c s NoX me (preFree s (g + 1)) σ'' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have GW := groupWalks g hg
@@ -158,7 +158,7 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
   -- **The outer free**, from `errO g`.
   have hout : ∀ (st : MachineState) σ'', st.pc = Host.addrOf (k + errO g) →
       reg st.data .r15 = freeAddr →
-      Dropping c s NoX me (preFree s g ++ x.chunks.flatMap (·.1.block sz)) σ'' st.data →
+      DroppingH c s NoX me (preFree s g ++ x.chunks.flatMap (·.1.block sz)) σ'' st.data →
       reg st.data .rbx = x.outer.ptr → Eventually (step1 Host.exe) Q st := by
     intro st σ'' hpc hr15 D hrbx
     have hd : ∀ y ∈ preFree s g ++ x.chunks.flatMap (·.1.block sz), y ∈ s.blocks :=
@@ -201,10 +201,10 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
   -- **A chunk's free**, from the body at `errB g` to the step at `errI g`.
   have hstep : ∀ i (st : MachineState) σ'', i < x.chunks.length →
       st.pc = Host.addrOf (k + errB g) → reg st.data .r15 = freeAddr →
-      Dropping c s NoX me (preFree s g ++ (x.chunks.take i).flatMap (·.1.block sz)) σ'' st.data →
+      DroppingH c s NoX me (preFree s g ++ (x.chunks.take i).flatMap (·.1.block sz)) σ'' st.data →
       reg st.data .r12 = x.outer.ptr + BitVec.ofNat 64 (24 * i) + 8#64 →
       (∀ st' σ''', st'.pc = Host.addrOf (k + errI g) → reg st'.data .r15 = freeAddr →
-        Dropping c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ'''
+        DroppingH c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ'''
           st'.data →
         reg st'.data .rbx = reg st.data .rbx → reg st'.data .r14 = reg st.data .r14 →
         reg st'.data .r12 = reg st.data .r12 → Eventually (step1 Host.exe) Q st') →
@@ -302,7 +302,7 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
       · exact (his.reg hm' (r := .r15) (v := .reg .r15) (by simp)).trans hr15
       have hr15' : reg st2.data .r15 = freeAddr := (hsv .r15 rfl).trans
         ((his.reg hm' (r := .r15) (v := .reg .r15) (by simp)).trans hr15)
-      have D2' : Dropping c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz))
+      have D2' : DroppingH c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz))
           σ2 st2.data := by
         rw [hsplit, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, hchb,
           ← List.append_assoc]
@@ -338,13 +338,13 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
   -- **The step to the next chunk**, from `errI g`.
   have hinc : ∀ i (st : MachineState) σ'', i < x.chunks.length →
       st.pc = Host.addrOf (k + errI g) → reg st.data .r15 = freeAddr →
-      Dropping c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ''
+      DroppingH c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ''
         st.data →
       reg st.data .rbx = x.outer.ptr → reg st.data .r14 = BitVec.ofNat 64 (x.chunks.length - i) →
       reg st.data .r12 = x.outer.ptr + BitVec.ofNat 64 (24 * i) + 8#64 →
       (i + 1 < x.chunks.length → ∀ st' σ''', st'.pc = Host.addrOf (k + errB g) →
         reg st'.data .r15 = freeAddr →
-        Dropping c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ'''
+        DroppingH c s NoX me (preFree s g ++ (x.chunks.take (i + 1)).flatMap (·.1.block sz)) σ'''
           st'.data →
         reg st'.data .rbx = x.outer.ptr →
         reg st'.data .r14 = BitVec.ofNat 64 (x.chunks.length - (i + 1)) →
@@ -395,7 +395,7 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
   -- **The chunks' loop**, by induction on the chunks left.
   have hloop : ∀ f i (st : MachineState) σ'', i + f + 1 = x.chunks.length →
       st.pc = Host.addrOf (k + errB g) → reg st.data .r15 = freeAddr →
-      Dropping c s NoX me (preFree s g ++ (x.chunks.take i).flatMap (·.1.block sz)) σ'' st.data →
+      DroppingH c s NoX me (preFree s g ++ (x.chunks.take i).flatMap (·.1.block sz)) σ'' st.data →
       reg st.data .rbx = x.outer.ptr → reg st.data .r14 = BitVec.ofNat 64 (x.chunks.length - i) →
       reg st.data .r12 = x.outer.ptr + BitVec.ofNat 64 (24 * i) + 8#64 →
       Eventually (step1 Host.exe) Q st := by
@@ -493,10 +493,10 @@ theorem tail_free (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
     (ho : o + 16 ≤ 2808) (hp : p + 16 ≤ 2808)
     (wo : WordAt me.dmem (c.slot o) 8 v.cap.toNat) (wp : WordAt me.dmem (c.slot p) 8 v.ptr.toNat)
     {d : List Region} (hpre : d ++ v.block size <+: errFree s) {σ' : RtState} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + i)) (D : Dropping c s NoX me d σ' st.data)
+    (hpc : st.pc = Host.addrOf (k + i)) (D : DroppingH c s NoX me d σ' st.data)
     {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + nxt) →
-      Dropping c s NoX me (d ++ v.block size) σ'' st'.data → Eventually (step1 Host.exe) Q st') :
+      DroppingH c s NoX me (d ++ v.block size) σ'' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have B := hon.base
@@ -535,9 +535,9 @@ theorem tail_free (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
 theorem groups_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c.hS)
     (hon : On c s me) {Q : MachineState → Prop} :
     ∀ f g (st : MachineState) σ', g + f = 6 → st.pc = Host.addrOf (k + errH g) →
-      reg st.data .r15 = freeAddr → Dropping c s NoX me (preFree s g) σ' st.data →
+      reg st.data .r15 = freeAddr → DroppingH c s NoX me (preFree s g) σ' st.data →
       (∀ st' σ'', st'.pc = Host.addrOf (k + 10401) →
-        Dropping c s NoX me (preFree s 6) σ'' st'.data → Eventually (step1 Host.exe) Q st') →
+        DroppingH c s NoX me (preFree s 6) σ'' st'.data → Eventually (step1 Host.exe) Q st') →
       Eventually (step1 Host.exe) Q st := by
   intro f
   induction f with
@@ -568,7 +568,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
   have hF8 : frameRegBytes = 2808 := rfl
   have hP6 : preFree s 6 <+: errFree s := (List.prefix_append _ _).trans (List.prefix_append _ _)
   have hss := hon.slots
-  refine groups_run hpl hfree hon 6 0 st s.σ rfl hpc hon.r15 B.dropping fun st1 σ1 hpc1 D1 ↦ ?_
+  refine groups_run hpl hfree hon 6 0 st s.σ rfl hpc hon.r15 B.droppingH fun st1 σ1 hpc1 D1 ↦ ?_
   -- The profile: `None`, nothing freed.
   have hd6 : ∀ x ∈ preFree s 6, x ∈ s.blocks := fun x hx ↦ hFs x (hP6.subset hx)
   have hwf1 := D1.wf B (ex := []) (ret := (Host.addrOf (k + 10409)).toBitVec) (by simp) (by simp)
@@ -612,6 +612,9 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
   simp only [epiSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
   subst hsp
   have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq_ro hwf4 his.2.2.1
+  -- The hole: left alone since the entry (`Acc.hole`), along the frees (`DroppingH.hole`).
+  have hhk5 : HoleKept c.m0 st5.data :=
+    acc.hole.trans fun p hp hn ↦ by rw [hd5]; exact D4.hole p hp hn
   have hsaved : ∀ {o : Nat} {x : BitVec 64} {r : Reg64},
       (r, Sym.load 0 (o + 8) 8) ∈ ([(.rbx, .load 0 2752 8), (.r12, .load 0 2760 8),
         (.r13, .load 0 2768 8), (.r14, .load 0 2776 8), (.r15, .load 0 2784 8),
@@ -652,7 +655,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
     · rintro ⟨hb | hb, hbf⟩
       · exact .inl hb
       · exact .inr ⟨hb, hbf⟩
-  obtain ⟨hRt, hown, hswap, hhand⟩ := hon.ends acc D4 hdA (mf := st5.data) hd5 hsv
+  obtain ⟨hRt, hown, hswap, hhand⟩ := hon.ends acc D4.toDropping hdA (mf := st5.data) hd5 hsv
     (fun b hb hm ↦ heb b hb (List.mem_append_left _ hm)) hmemb
   -- Bytes the exit kept: the fixed regions but the frame.
   have hfx : ∀ {r : Region}, r ∈ c.fixedRegs.tail → ∀ p, InRange r.1 r.2 p →
@@ -691,7 +694,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
     · rw [add_ofNat]; exact hraw (o := 32) (by decide) hp32
     · rw [add_ofNat]; exact hraw (o := 40) (by decide) hp40
   -- **The segment**, its rows `0`.
-  have hseg := D4.segFull hon hdA
+  have hseg := Dropping.segFull D4.toDropping hon hdA
   rw [← hd5] at hseg
   set g' : ProverAsm.Model.Segments.Segment := { s.mem.seg with rows := fun _ ↦ 0 } with hg'
   have hS := hseg.seg
@@ -753,7 +756,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
       fun i hi ↦ absurd hi (by simp [hr0])⟩, ⟨s.h.x, hsegAt⟩, c.LK.lanes_hdr _ _ _ _ hlanes5,
       hheap, hseg.pages, hseg.g⟩,
     hswap, Ends.disjoint_of_live hRt.2.2.1 (fun x hx ↦ (hswap x).mpr (.inr hx)) hndAll,
-    fun b hb ↦ ?_, hhand, fun tb htb ↦ ?_, ?_⟩)
+    fun b hb ↦ ?_, hhand, fun tb htb ↦ ?_, ?_, hhk5⟩)
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval
@@ -774,7 +777,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
     · exact hon.on.held.pos b hb
     · exact hon.held.pos b (LS.lb_blocks hb)
   · obtain rfl := Hints.dlog_unique acc.start.2.2.2.2 htb fun _ _ ↦ rfl
-    have htab := D4.table hon hdA
+    have htab := Dropping.table D4.toDropping hon hdA
     rw [← hd5] at htab
     refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩
     rw [hbt] at htab

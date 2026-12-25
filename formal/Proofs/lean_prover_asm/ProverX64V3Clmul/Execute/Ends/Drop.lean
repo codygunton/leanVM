@@ -18,14 +18,16 @@ callees' stack (`CS R Sc`).
 
 `Dropping rt Sc R σ EW X me d σ' m`: since `me`, the machine at `m` has RSP `R`, and memory changed
 only in the callees' stack, in the exit's own writes `X` (within `EW`) and in the blocks `d` given
-back, the runtime in `σ'` with `d` erased from its live blocks.
+back, the runtime in `σ'` with `d` erased from its live blocks. `DroppingH` adds that the run left
+the hole alone (`HoleKept me m`), as `walk::<Segment>`'s error exit needs.
 
 - `Dropping.get_eq`, `Dropping.slot`, `Dropping.block_eq`: memory the exit has not given back keeps
   its value;
 - `Dropping.rtPre`: the runtime's precondition for a call from `R`;
 - `Dropping.wf`, `Dropping.dmatch`, `Dropping.cmatch`: the environment and a symbolic state at `m`;
 - `Dropping.free_leaf`: a walk's leaf that calls `free` on a live block of the loop's, the next of
-  `d`, returns past the call in `Dropping` with the block given back;
+  `d`, returns past the call in `Dropping` with the block given back, the hole left alone since the
+  leaf; `DroppingH.free_leaf`, `DroppingH.of_leaf`: the same in `DroppingH`;
 - `ends_post`: the walk's `RtPost` and live blocks from its entry, given its run to the exit.
 -/
 
@@ -88,6 +90,13 @@ structure Dropping [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ
   frame : Frame rt σ σ' (fun p ↦ CS R Sc p ∨ X p) (InBlocks d) me m
   live : σ'.live = eraseAll d σ.live
   xw : ∀ p, X p → EW p
+
+/-- **The exit's run that also leaves the hole alone** (`HoleKept`), as `walk::<Segment>`'s error
+exit needs it for `SegWalkPost`: its walks write data memory, `free`'s post states it. -/
+structure DroppingH [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ : RtState)
+    (EW X : BitVec 64 → Prop) (me : MachineData) (d : List Region) (σ' : RtState)
+    (m : MachineData) : Prop extends Dropping rt Sc R σ EW X me d σ' m where
+  hole : HoleKept me m
 
 /-- The exit writes nothing but its calls' return slot. -/
 abbrev NoX : BitVec 64 → Prop := fun _ ↦ False
@@ -198,6 +207,10 @@ variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : R
 theorem Base.dropping (B : Base rt Sc F R σ bl me) : Dropping rt Sc R σ EW NoX me [] σ me :=
   ⟨B.rsp, B.df, ProverX64V3Clmul.KeccakGkr.Frame.refl B.rt, rfl, fun _ h ↦ h.elim⟩
 
+/-- **No run yet**, the hole as at the start. -/
+theorem Base.droppingH (B : Base rt Sc F R σ bl me) : DroppingH rt Sc R σ EW NoX me [] σ me :=
+  ⟨B.dropping, HoleKept.refl me⟩
+
 /-- **Memory not given back keeps its value**: a byte the runtime did not own, off the callees'
 stack, the exit's writes and the blocks given back. -/
 theorem Dropping.get_eq (D : Dropping rt Sc R σ EW X me d σ' m) {p : BitVec 64} (ho : ¬ σ.own p)
@@ -216,6 +229,13 @@ theorem Dropping.congr (D : Dropping rt Sc R σ EW X me d σ' m) {m' : MachineDa
     (hd : m'.dmem = m.dmem) (hr : rspOf m' = rspOf m) (hdf : m'.df = m.df) :
     Dropping rt Sc R σ EW X me d σ' m' :=
   ⟨hr.trans D.rsp, hdf.trans D.df, D.frame.congr hd, D.live, D.xw⟩
+
+/-- **The exit's run at another machine** of the same memory, RSP and direction flag, the hole
+kept. -/
+theorem DroppingH.congr (D : DroppingH rt Sc R σ EW X me d σ' m) {m' : MachineData}
+    (hd : m'.dmem = m.dmem) (hr : rspOf m' = rspOf m) (hdf : m'.df = m.df) :
+    DroppingH rt Sc R σ EW X me d σ' m' :=
+  ⟨D.toDropping.congr hd hr hdf, fun p hp hn ↦ by rw [hd]; exact D.hole p hp hn⟩
 
 /-- `free`'s GOT slot holds its address. -/
 theorem Dropping.got (D : Dropping rt Sc R σ EW X me d σ' m) :
@@ -326,6 +346,14 @@ theorem Dropping.of_leaf (D : Dropping rt Sc R σ EW X me d σ' m) {ex : List Re
   D.congr (hm'.dmem_eq_ro hwf (his.2.2.1.trans hmem))
     ((his.reg hm' hrsp).trans (denv_rsp.trans D.rsp.symm)) hm'.df
 
+/-- **A leaf that wrote nothing**, RSP `R`: the exit's run at it, the hole kept. -/
+theorem DroppingH.of_leaf (D : DroppingH rt Sc R σ EW X me d σ' m) {ex : List Region}
+    {ret : BitVec 64} (hwf : (denv F R m ex ret).WFRo) {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
+    {m' : MachineData} (hm' : Match (denv F R m ex ret) lf.S m') (hmem : sp.mem = [])
+    (hrsp : (.rsp, .ptr 0 8) ∈ sp.regs) : DroppingH rt Sc R σ EW X me d σ' m' :=
+  D.congr (hm'.dmem_eq_ro hwf (his.2.2.1.trans hmem))
+    ((his.reg hm' hrsp).trans (denv_rsp.trans D.rsp.symm)) hm'.df
+
 end
 
 /-! ## A call of `free` -/
@@ -349,7 +377,7 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
     {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) Q st') :
+      HoleKept m st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hstop] at hpc
@@ -386,8 +414,10 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
       omega
   have hpcf : st.pc = Kraken.label! "free" := by rw [hpc.1, ht]; simp
   refine free_call (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
-    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' _ ↦
+    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' hhk ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv.1
+        ((HoleKept.of_sameOutside hso fun q hq ↦ hpre.1.isSome_of_scratch (S' := 8) (by omega)
+          (by unfold scratch; rw [D.rsp]; exact hq)).trans hhk)
   · rw [hrsp', hrsp1]
     exact BitVec.sub_add_cancel _ _
   · refine (D.frame.trans (hf1.trans hf)).mono (fun q hq ↦ ?_) fun q hq ↦ ?_
@@ -403,6 +433,25 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
       · rw [hrdi1] at hq
         exact ProverX64V3Clmul.KeccakGkr.InBlocks.concat (.inr hq)
   · rw [hl', hrdi1, D.live, eraseAll_concat]
+
+/-- **`Dropping.free_leaf`, the hole kept**: the leaf's write is to the stack, `free`'s post leaves
+the hole alone. -/
+theorem DroppingH.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me)
+    (D : DroppingH rt Sc R σ EW X me d σ' m) (hd : ∀ x ∈ d, x ∈ bl) {ex : List Region}
+    {ret : BitVec 64} (hwf : (denv F R m ex ret).WFRo) {lf : Leaf} {k i : Nat} {st : MachineState}
+    (hl : lf.Holds (denv F R m ex ret) k st) {t : Sym} (hstop : lf.stop = .callAt t i)
+    (ht : t.eval (denv F R m ex ret) = (Kraken.label! "free").toBitVec)
+    (hmem : lf.S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
+    {x : Sym} (hrdi : lf.S.reg .rdi = some x) {b : Region}
+    (hx : x.eval (denv F R m ex ret) = b.1) (hlive : b ∈ σ'.live)
+    {Q : MachineState → Prop}
+    (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) →
+      DroppingH rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
+  D.toDropping.free_leaf hfree B hd hwf hl hstop ht hmem hrsp hrdi hx hlive
+    fun st' σ'' hpc' D' hsv hhk ↦ cont st' σ'' hpc' ⟨D', D.hole.trans hhk⟩ hsv
 
 end
 

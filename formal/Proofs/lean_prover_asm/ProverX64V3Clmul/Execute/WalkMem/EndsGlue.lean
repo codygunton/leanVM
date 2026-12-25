@@ -50,6 +50,15 @@ def GlueSpec [Host] (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 →
       GluePre rt S σ [(reg m .rdi, size)] (free m.dmem (reg m .rdi)) (reads m.dmem (reg m .rdi)) bl m)
     (GluePost rt S σ bl)
 
+/-- **The contract of a drop glue at `entry` with the hole left alone** (`DropGlue.GlueSpecH`). -/
+def GlueSpecH [Host] (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 → Prop)
+    (free : DataMem → BitVec 64 → List (BitVec 64)) (reads : DataMem → BitVec 64 → List HeapBlock)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! entry)
+    (fun m ↦ ok m.dmem (reg m .rdi) ∧
+      GluePre rt S σ [(reg m .rdi, size)] (free m.dmem (reg m .rdi)) (reads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
+
 /-- Word `k` of the value at `a`, as an address. -/
 def ptrOf (d : DataMem) (a : BitVec 64) (k : Nat) : BitVec 64 := BitVec.ofNat 64 (fieldOf d a k)
 
@@ -99,6 +108,11 @@ def RowSetOk (d : DataMem) (a : BitVec 64) : Prop := FieldsOk 32 6 d a
 
 /-- **`drop_glue::<RowSet>`'s contract** (`DropGlue.RowSetDropSpec`). -/
 def RowSetDropSpec [Host] := GlueSpec ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184
+  RowSetOk rowSetFree rowSetReads
+
+/-- **`drop_glue::<RowSet>`'s contract with the hole left alone** (`DropGlue.RowSetDropSpecH`), as
+`walk::<Segment>`'s write-back needs it to leave the hole alone. -/
+def RowSetDropSpecH [Host] := GlueSpecH ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184
   RowSetOk rowSetFree rowSetReads
 
 end

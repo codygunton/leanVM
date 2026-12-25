@@ -252,7 +252,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start}
 /-- **The write-back from 9971**: the run's state put back into the `Run`, its placeholder
 `RowSet` dropped and replaced by the frame's, `Ok(b)`, returned in `SegWalkPost`. -/
 theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.LK)
-    (hdrop : WalkMem.Glue.RowSetDropSpec c.rt c.hS) {st : MachineState} (h : ExitSt k c a st) :
+    (hdrop : WalkMem.Glue.RowSetDropSpecH c.rt c.hS) {st : MachineState} (h : ExitSt k c a st) :
     Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
   obtain ⟨hpc, s, b, hon, acc, rel, hown, hw, hpclt, hfplt, hrax, hrcx, hrbx⟩ := h
   obtain ⟨me, pc0⟩ := st
@@ -394,7 +394,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
         (ProverX64V3Clmul.Hints.inRange_sub (o := 48) (by unfold runBytes; omega) hin)
   -- **The drop.**
   refine call_leaf (env := env1) hpc1 (hdrop s.σ []) hP
-    fun st2 hpc2 hrsp2 ⟨σ', hpost, hlive', hdf2⟩ ↦ ?_
+    fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hlive', hdf2⟩, hhk2⟩ ↦ ?_
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp1']; exact BitVec.sub_add_cancel _ _
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   have hsv2 := hpost.1.1
@@ -443,6 +443,10 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
   have hreg3 : ∀ {r : Reg64} {v : Sym}, wEx2.S0.reg r = some v → reg st3.data r = v.eval env2 :=
     fun h ↦ hm3.regs _ _ h
   have hdf3 : st3.data.df = false := hm3.df.trans hdf2
+  -- The hole: the walks write data memory, the drop leaves it alone.
+  have hhk3 : HoleKept c.m0 st3.data := acc.hole.trans
+    ((ProverX64V3Clmul.Hints.holeKept_of_match hwf1 rfl hm1').trans
+      (hhk2.trans (ProverX64V3Clmul.Hints.holeKept_of_match hwf2 rfl hm3)))
   have F3 := Ends.frame_extend (D2.frame.congr (m2 := st2.data) rfl) hk3 hs3
     (fun p hp ↦ by
       obtain ⟨h1, h2, -⟩ := hon.fixed_facts (c.exitW_fixed (hY2 p hp))
@@ -669,7 +673,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     ⟨⟨s.hs, s.ent, s.hc, s.pcs, hrunAt, hT.2.1, hent3⟩, ⟨s.h.x, hseg.seg⟩,
       c.LK.lanes_hdr _ _ _ _ hlanes3, hheap, hseg.pages, hseg.g⟩,
     by simpa using hswap, ?_, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,
-    rfl, rfl, wr0, wr8, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_⟩)
+    ⟨rfl, rfl, wr0, wr8, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_⟩, hhk3⟩)
   · show st3.pc = retOf c.m0
     rw [hpc3]
     show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval env2) = _

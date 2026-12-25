@@ -71,12 +71,13 @@ theorem placeValue_of_contracts {k : Nat}
     omega
   rwa [e] at h
 
-/-- **`SegWalkCallees.rowSetDrop`** (`drop_glue::<RowSet>`) from the allocator's `free` at `S0`, `S0 + 48 ≤ S`. -/
+/-- **`SegWalkCallees.rowSetDrop`** (`drop_glue::<RowSet>`, the hole left alone) from the allocator's
+`free` at `S0`, `S0 + 48 ≤ S`. -/
 theorem rowSetDrop_of_contracts {k : Nat} (hp : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode k)
     (hdk : DfKept) (hc : Contracts rt S0 tb cell off) (hS : S0 + 48 ≤ S) :
-    ProverX64V3Clmul.Execute.WalkMem.Glue.RowSetDropSpec rt S := by
+    ProverX64V3Clmul.Execute.WalkMem.Glue.RowSetDropSpecH rt S := by
   obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
-  exact ProverX64V3Clmul.DropGlue.RowSet.rowSetDrop_spec hp hdk hfree hS
+  exact ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec hp hdk hfree hS
 
 /-- **`SegWalkCallees.free`** at the worker's budget. -/
 theorem free_of_contracts (hc : Contracts rt S0 tb cell off) (hS : S0 ≤ S) : FreeSpec rt S := by

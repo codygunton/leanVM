@@ -22,7 +22,7 @@ public import ProverAsm.Heavy
 | `next` | `next_piece` (`Pieces/Next.lean`) | |
 | `disp` | `disp_piece` (`Pieces/Disp.lean`) | |
 | `back` | `back_piece` (`Pieces/Back.lean`) | |
-| `exit` | `exit_main` (`Ends/Exit.lean`) | `HeapLaws`, `Glue.RowSetDropSpec` |
+| `exit` | `exit_main` (`Ends/Exit.lean`) | `HeapLaws`, `Glue.RowSetDropSpecH` |
 | `err` | `err_piece` (`Ends/Err.lean`) | `HeapLaws`, `FreeSpec` |
 
 The handlers stay `HandlerOk`. The callees run on the stack below the walk's frame and its return
@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : 
 /-- **The loop's pieces**, given the heap's and the shared objects' laws, and the contracts of
 `drop_glue::<RowSet>`, `free` and `ExecError::new`. -/
 theorem pieces_of (hpl : Placed SegmentsSegment.code k) (HL : HeapLaws K LK)
-    (SL : SharedLaws K LK) (hdrop : WalkMem.Glue.RowSetDropSpec rt (S - (walkFrame + 8)))
+    (SL : SharedLaws K LK) (hdrop : WalkMem.Glue.RowSetDropSpecH rt (S - (walkFrame + 8)))
     (hfree : FreeSpec rt (S - (walkFrame + 8))) (hE : ExecErrorNewSpec rt (S - (walkFrame + 8))) :
     Pieces K LK rt S k where
   entry := entry_piece HL SL hpl
@@ -65,7 +65,7 @@ contracts of `drop_glue::<RowSet>` and `free`, and of `malloc`, `memcpy` and `fo
 theorem walk_spec {kE : Nat} (hpl : Placed SegmentsSegment.code k)
     (hpE : Placed ExecErrorNew.code kE) (hS : walkFrame + 8 + 144 ≤ S)
     (HL : HeapLaws K LK) (SL : SharedLaws K LK)
-    (hdrop : WalkMem.Glue.RowSetDropSpec rt (S - (walkFrame + 8)))
+    (hdrop : WalkMem.Glue.RowSetDropSpecH rt (S - (walkFrame + 8)))
     (hfree : FreeSpec rt (S - (walkFrame + 8)))
     (hmal : MallocSpec rt (S - (walkFrame + 8) - 144)) (hmcp : MemcpySpec (S - (walkFrame + 8) - 144))
     (hfmt : SegWalk.SiteFormatSpec rt (S - (walkFrame + 8) - 144))

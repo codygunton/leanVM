@@ -21,6 +21,7 @@ registers, the result, the `Run`), the loop's blocks `s.blocks` the ones they ma
 - `Dropping.seg_eq`, `Dropping.segFull`, `Dropping.cells`: the segment, its blocks, its empty
   tables' static groups and the pages stay along the exit's run (`SegFullAt`, the own cells);
 - `Dropping.ret_bytes`: the entry's return address stays;
+- `DroppingH`: `Dropping` with the hole left alone (`Ends.DroppingH`), the error exit's run;
 - `On.ends`: the walk's `RtPost`, what the runtime owns, the live blocks, each handed out or the
   start's (`Ends.ends_post` at the walk's `Acc`).
 -/
@@ -45,6 +46,12 @@ def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
 abbrev Dropping [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.Dropping c.rt c.hS c.R s.σ c.ExitW X me d σ' m
+
+/-- **The exit's run from the loop's state `s` at `me`, the hole left alone** (`Ends.DroppingH`):
+the error exit's frees. -/
+abbrev DroppingH [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+    (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
+  Ends.DroppingH c.rt c.hS c.R s.σ c.ExitW X me d σ' m
 
 end
 

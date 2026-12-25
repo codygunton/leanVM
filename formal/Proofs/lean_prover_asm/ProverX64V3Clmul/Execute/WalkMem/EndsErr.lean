@@ -192,7 +192,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .reg .rbx) (by simp))
         (x := .reg .rbx) (b := ob) hrbx
         (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live ob hobm).1 hobd)
-        fun st'' σ''' hpc'' D'' _ ↦ cont st'' σ''' hpc'' ?_
+        fun st'' σ''' hpc'' D'' _ _ ↦ cont st'' σ''' hpc'' ?_
       rw [preFree_succ, hgf, hblk, ← List.append_assoc]
       exact D''
   -- **A chunk's free**, from the body at `B g` to its return at `B g + 6`.
@@ -293,7 +293,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .load 2 8 8) (by simp))
         (b := b) hptrE
         (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live b hbm).1 hbnd)
-        fun st'' σ''' hpc'' D'' hsv ↦ k' st'' σ''' hpc'' ?_ ?_ ?_ ?_
+        fun st'' σ''' hpc'' D'' hsv _ ↦ k' st'' σ''' hpc'' ?_ ?_ ?_ ?_
       · rw [hsplit, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, hchb,
           ← List.append_assoc]
         exact D''
@@ -471,7 +471,7 @@ theorem tail_free (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     refine D.free_leaf hfree hon.base hd hwf ⟨hm', hc, hst⟩ his.2.1 D.free_got his.2.2.1
       (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .load 0 (p + 8) 8) (by simp))
       hptr (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live _ hbm).1 hbd)
-      fun st'' σ''' hpc'' D'' _ ↦ cont st'' σ''' hpc'' (by rw [hblk]; exact D'')
+      fun st'' σ''' hpc'' D'' _ _ ↦ cont st'' σ''' hpc'' (by rw [hblk]; exact D'')
 
 /-- **The six groups**, from group `g`'s head. -/
 theorem groups_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)

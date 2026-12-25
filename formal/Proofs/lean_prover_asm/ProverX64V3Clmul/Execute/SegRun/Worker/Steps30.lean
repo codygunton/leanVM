@@ -632,7 +632,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)
   have hhW : HoleKept st1.data st2.data := hwh _ _ _ _ _ _ _ _ _ _ _ hpost
   obtain ⟨σ'', r, y, bl', eb, tn, tb', hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, htab,
-    hres⟩ := hpost
+    hres, -⟩ := hpost
   obtain ⟨htb', hstT, htn, -⟩ := htab tbw h1T
   -- the table's new blocks were the runtime's, unmapped or the walk's blocks
   have htnF : ∀ q, InRegions tn q → σ'.own q ∨ (st1.data.dmem.get? q).isNone ∨ InRegions bw q := by

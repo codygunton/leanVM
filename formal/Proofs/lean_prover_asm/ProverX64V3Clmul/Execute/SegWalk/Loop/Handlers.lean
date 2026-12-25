@@ -94,7 +94,7 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
   dlog : ∃ Sd, Sd + Hints.dlogFrame = S ∧ Hints.DlogSpec rt Sd
   readK : ReadKSpec rt S
   link : LinkSpec rt S
-  rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
+  rowSetDrop : WalkMem.Glue.RowSetDropSpecH rt S
   free : FreeSpec rt S
   pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre
     Pop.PopPost
