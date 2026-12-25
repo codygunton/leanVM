@@ -49,10 +49,11 @@ which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads an
 whole), `assumes` (callees, as `entry_match` keys, whose own contracts the contract's proof
 takes as hypotheses: the closure stops at them, and their read-only data is their contracts'; for a `clean` contract each
 must be the entry of a whole-function contract of the config (else MISSING) that is `clean` (else OUT OF SCOPE) and
-passes, with its own `assumes` (else FAILING); the report lists each), `vtables` (Lean `List (Label × Label)` lists of
-`dyn Fn` vtables, each `(vtable, trampoline)`: the contract states their labels, and `--fail-on-missing` fails when the
-relocation at a vtable's `call` slot, `vtableCall` of `Statement/Runtime/Pool.lean`, is not the trampoline the list
-names), `labels` (Lean `Label`
+passes, with its own `assumes` (else FAILING); the report lists each), `vtables` (each entry the name of a Lean
+`List (Label × Label)` list of `dyn Fn` vtables, `(vtable, trampoline)`, their slot the `call` slot, `vtableCall` of
+`Statement/Runtime/Pool.lean`; or one vtable with another slot, `{"vtable": V, "target": F, "slot": N}`, `V` and `F` Lean
+`Label` definitions and `N` the Lean `Nat` definition of the slot's offset: the contract states their labels, and
+`--fail-on-missing` fails when the relocation at a vtable's slot is not the function the Lean names), `labels` (Lean `Label`
 definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
 `Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
 has a missing label or an alignment mismatch), `direct_reads_required` (`--fail-on-missing` fails when a label the entry
@@ -89,6 +90,15 @@ reordering, a different target). It also fails on a `.LJTI` label that the dump'
 (`@jtlabel`) or a string literal in the Lean sources under `JT_SOURCES` names and no `@jt` line states (the literals are
 a cross-check, not the set of tables). The config's `jump_tables` entries (`label`, `note`) must be exactly the labels the
 Lean states, each once, without `targets`: the targets are the Lean's.
+
+`clean` is about constants read through direct calls. What it does not see is listed under "Not covered by `clean`":
+the functions a contract's entry reaches through a direct call, an address its code takes (`leaq f(%rip)`) or a function
+that read-only data it reads names (a vtable's slot). Of these the report lists each jump table that no `@jt` line states,
+as unstated, and each indirect callee (reached by an address or a vtable) that no whole-function entry of the config has
+as its entry. The config's `unstated_jump_tables` (`note`, `labels`) must be exactly the unstated tables that some
+contract reaches: `--fail-on-missing` fails on one it lacks and on one that is stated or no longer reached. The
+assembly's other unstated tables, which no contract reaches, are listed too. An indirect call whose target is not found
+this way (a function pointer in an argument) is counted, not followed.
 """
 
 import argparse
@@ -102,6 +112,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
 
 LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+|switch\.table\.[A-Za-z0-9_$.]+?))(?:[+-]\d+)?\(%rip\)")
+JT_REF = re.compile(r"(\.LJTI\d+_\d+)(?:[+-]\d+)?\(%rip\)")
 FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
 VEC = re.compile(r"%([xyz])mm\d+")
 ALIGNED_MOVES = {"vmovdqa", "vmovaps", "vmovapd", "vmovdqa32", "vmovdqa64", "vmovntdqa"}
@@ -175,6 +186,9 @@ class Asm:
         # functions whose address a lea takes: function -> function -> lines
         self.fnptrs: dict[str, dict[str, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
         self.stops: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+        # the jump tables each function names: function -> table -> lines; and its indirect calls' lines
+        self.jt_reads: dict[str, dict[str, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
+        self.indirect: dict[str, list[int]] = collections.defaultdict(list)
         # each function's instructions (mnemonic, operands) and its local labels' positions among them
         self.code: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
         self.locals: dict[str, dict[str, int]] = collections.defaultdict(dict)
@@ -304,6 +318,10 @@ class Asm:
             elif op in ("callq", "call", "jmpq", "jmp") and not target.startswith(".L"):
                 self.stops[func][("got" if "@GOT" in target or "@PLT" in target else "indirect")
                                  if target.startswith("*") or "@" in target else "extern"] += 1
+                if op in ("callq", "call") and target.startswith("*") and "@GOT" not in target:
+                    self.indirect[func].append(n)
+        for m in JT_REF.finditer(arg):
+            self.jt_reads[func][m.group(1)].append(n)
         for m in LABEL.finditer(arg):
             kind = "lea" if op.startswith("lea") else "load"
             if kind == "lea":
@@ -408,6 +426,29 @@ class Asm:
                     todo.append(g)
         return sorted(seen, key=lambda s: self.line[s]), met
 
+    def reach(self, entry: str, stops: frozenset[str], lines: list[tuple[int, int]] | None) -> dict[str, str]:
+        """The functions `entry` reaches through direct calls, addresses its code takes and functions that the read-only
+        data it reads names, each with the first way found: "" (direct calls only), "address" or the data's label. With
+        `lines`, only `entry`'s code inside those ranges counts."""
+        def inside(f: str, ls: list[int]) -> bool:
+            return f != entry or lines is None or any(a <= l <= b for l in ls for a, b in lines)
+
+        direct = set(self.closure(entry, False, stops, lines)[0])
+        out = {f: "" for f in direct}
+        todo = sorted(direct)
+        while todo:
+            f = todo.pop()
+            edges = [(g, "") for g, ls in self.calls.get(f, {}).items() if inside(f, ls)]
+            edges += [(g, "address") for g, ls in self.fnptrs.get(f, {}).items() if inside(f, ls)]
+            for lab, (_, _, _, ls) in self.reads[f].items():
+                if inside(f, ls):
+                    edges += [(g, lab) for g in self.data.get(lab, {}).get("relocs", {}).values()]
+            for g, how in edges:
+                if g in self.reads and g not in stops and g not in out:
+                    out[g] = how or out[f] or "address"
+                    todo.append(g)
+        return out
+
     def labels_of(self, funcs: list[str], entry: str | None = None,
                   lines: list[tuple[int, int]] | None = None) -> dict[str, dict]:
         """label -> kinds, the greatest alignment needed, mnemonics, readers; `entry`'s reads only inside `lines`."""
@@ -496,6 +537,17 @@ class Lean:
         if rhs is None or re.sub(r"[\s,\[\]]", "", re.sub(pair, "", rhs)):
             raise SystemExit(f"Lean vtable list {name!r} (a literal `List (Label × Label)`) not found")
         return [(self.label(vt), self.label(tramp)) for vt, tramp in re.findall(pair, rhs)]
+
+    def vtable_entry(self, e: str | dict) -> list[tuple[str, int, str]]:
+        """A config `vtables` entry's `(vtable, slot, function)`s: a list's, at `vtableCall`, or the one it states."""
+        if isinstance(e, str):
+            return [(vt, self.nats["vtableCall"], f) for vt, f in self.vtable_list(e)]
+        if set(e) != {"vtable", "target", "slot"}:
+            raise SystemExit(f"config `vtables` entry {e!r}: not a list's name nor `vtable`, `target` and `slot`")
+        for key, defs in (("vtable", self.consts), ("target", self.consts), ("slot", self.nats)):
+            if e[key] not in defs:
+                raise SystemExit(f"config `vtables` entry {e!r}: no Lean definition {e[key]!r} for its `{key}`")
+        return [(self.consts[e["vtable"]], self.nats[e["slot"]], self.consts[e["target"]])]
 
     def _table_align(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
@@ -632,7 +684,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
-    stated |= {vt for name in c.get("vtables", []) for vt, _ in lean.vtable_list(name)}
+    stated |= {vt for name in c.get("vtables", []) for vt, _, _ in lean.vtable_entry(name)}
     missing, addr_only, mism, underalign, gaps, aligned = classify(asm, lean, labs, stated, stated_align, unstated,
                                                                   panics)
     # `direct_reads_required`: the entry function's own reads alone (reader the entry, not a callee), classified alike
@@ -641,10 +693,16 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
         own = asm.labels_of([entry], entry, frag)
         dmissing, _, dmism, _, _, _ = classify(asm, lean, own, stated, stated_align, unstated, panics)
     unread = sorted(stated - set(labs))
+    reach = asm.reach(entry, lean.stops(), frag)
+    def inside(f: str, ls: list[int]) -> bool:
+        return f != entry or frag is None or any(a <= l <= b for l in ls for a, b in frag)
+    jts = {jt: f for f in reach for jt, ls in asm.jt_reads.get(f, {}).items() if inside(f, ls)}
+    ncalls = sum(inside(f, [l]) for f in reach for l in asm.indirect.get(f, []))
     res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
                under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=c.get("clean") is True,
                stated=stated, assumed=sorted(assumed), whole=frag is None,
-               direct=c.get("direct_reads_required") is True, dmissing=dmissing, dmism=dmism)
+               direct=c.get("direct_reads_required") is True, dmissing=dmissing, dmism=dmism,
+               reach=reach, jts=jts, ncalls=ncalls)
     out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
            f"{len(met)} stop functions met"]
     if frag:
@@ -656,7 +714,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
         out.append(f"- read only through those callees (their entries' scope, not this one's): {len(via_assumed)}")
     out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
                f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
-               f"{''.join(f', `{n}`' for n in c.get('labels', []) + c.get('vtables', []))} ({len(stated)} labels)")
+               f"{''.join(f', `{n}`' for n in c.get('labels', []) + [vtable_name(v) for v in c.get('vtables', [])])} ({len(stated)} labels)")
     if c.get("note"):
         out.append(f"- note: {c['note']}")
     out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
@@ -946,19 +1004,58 @@ def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     return lines, [f"vtable {b}" for b in bad]
 
 
+def vtable_name(e: str | dict) -> str:
+    """A config `vtables` entry's name in the report."""
+    return e if isinstance(e, str) else f"{e['vtable']} at {e['slot']}"
+
+
 def check_vtable_lists(asm: Asm, lean: Lean, contracts: list[dict]) -> tuple[list[str], list[str]]:
-    """Each vtable of the contracts' `vtables` lists: the relocation at its `call` slot (`vtableCall`) in the assembly,
-    against the trampoline the Lean names."""
+    """Each vtable of the contracts' `vtables` entries: the relocation at its slot (a list's the `call` slot, `vtableCall`)
+    in the assembly, against the function the Lean names."""
     lines, bad = [], []
-    for name in sorted({n for c in contracts for n in c.get("vtables", [])}):
-        slot = lean.nats["vtableCall"]
-        for vt, want in lean.vtable_list(name):
+    for name, e in sorted({vtable_name(e): e for c in contracts for e in c.get("vtables", [])}.items()):
+        for vt, slot, want in lean.vtable_entry(e):
             got = asm.data.get(vt, {}).get("relocs", {}).get(slot)
             if got == want:
                 lines.append(f"- `{name}`: `{vt}` + {slot} is `{short(want, 60)}`")
             else:
                 bad.append(f"`{name}`: Lean `{short(want)}`, assembly `{short(str(got))}` at `{vt}` + {slot}")
     return lines, [f"vtable {b}" for b in bad]
+
+
+def check_uncovered(asm: Asm, lean: Lean, results: list[tuple[dict, dict]], cfg: dict) -> tuple[list[str], list[str]]:
+    """What `clean` does not see: the jump tables no `@jt` line states and the indirect callees with no contract entry of
+    their own, that each contract reaches (`Asm.reach`), and the config's `unstated_jump_tables` exactly those tables."""
+    stated = {lab for _, lab, _ in lean.jts}
+    listed = cfg.get("labels", [])
+    entries = {r["entry"] for _, r in results if r["whole"]}
+    readers = {jt: f for f, ts in asm.jt_reads.items() for jt in ts}
+    tables: dict[str, list[str]] = collections.defaultdict(list)
+    callees: dict[str, tuple[str, list[str]]] = {}
+    for c, r in results:
+        for jt in r["jts"]:
+            tables[jt].append(c["name"])
+        for f, how in r["reach"].items():
+            if how and f not in entries:
+                callees.setdefault(f, (how, []))[1].append(c["name"])
+    by_num = lambda jt: [int(x) for x in re.findall(r"\d+", jt)]
+    open_jts = sorted(set(tables) - stated, key=by_num)
+    others = sorted(set(readers) - stated - set(tables), key=by_num)
+    lines = [f"### Jump tables a contract reaches and no hypothesis states: {len(open_jts)} unstated", ""]
+    lines += [f"- `{jt}`: unstated, read in `{short(readers[jt])}`; reached by {', '.join(tables[jt])}" for jt in open_jts]
+    lines += ["", f"### The assembly's other unstated jump tables, reached by no contract: {len(others)}", ""]
+    lines += [f"- `{jt}`: unstated, read in `{short(readers[jt])}`" for jt in others]
+    lines += ["", f"### Indirect callees with no contract entry of their own: {len(callees)} unstated", ""]
+    lines += [f"- `{short(f)}`: unstated, first by {'its address' if how == 'address' else f'`{how}`'}; reached by "
+              + ", ".join(names) for f, (how, names) in sorted(callees.items(), key=lambda kv: asm.line[kv[0]])]
+    lines += ["", "### Indirect calls (`callq *`, not through the GOT) in the code each contract reaches", ""]
+    lines += [f"- {c['name']}: {r['ncalls']}" for c, r in results]
+    bad = [f"`{jt}`: a jump table read in `{short(readers[jt])}`, reached by {tables[jt][0]}, that no hypothesis states "
+           f"and `unstated_jump_tables` does not list" for jt in open_jts if jt not in listed]
+    bad += [f"`unstated_jump_tables` `{jt}`: stated by the Lean, or reached by no contract (drop it)"
+            for jt in sorted(set(listed) - set(open_jts), key=by_num)]
+    bad += [f"`unstated_jump_tables` lists `{jt}` twice" for jt, n in collections.Counter(listed).items() if n > 1]
+    return lines, bad
 
 
 def check_table_align(asm: Asm, align: dict[int, set[str]]) -> tuple[list[str], list[str]]:
@@ -1039,6 +1136,10 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         jt_lines, jt_bad = check_jump_tables(asm, lean, cfg.get("jump_tables", []), fn_numbers, source)
         bodies += ["## Jump tables the Lean states, against the assembly", ""] + jt_lines + [""]
         bad += jt_bad
+        un_lines, un_bad = check_uncovered(asm, lean, results, cfg.get("unstated_jump_tables", {}))
+        bodies += ["## Not covered by `clean`", "", f"{len(un_bad)} mismatches with `unstated_jump_tables`.", ""]
+        bodies += un_lines + [f"- **MISMATCH** {b}" for b in un_bad] + [""]
+        bad += un_bad
         stated_all = set().union(*(r["stated"] for _, r in results))
         cov_lines, cov_bad = check_list_coverage(lean, stated_all)
         bodies += ["## The Lean lists' labels stated by a contract", ""] + cov_lines + [""]
@@ -1051,7 +1152,7 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
                f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
     vl_lines, vl_bad = check_vtable_lists(asm, lean, contracts)
     bad += vl_bad
-    bodies += ["## The vtable lists' `call` slots against the assembly's vtables", "",
+    bodies += ["## The `vtables` entries' slots against the assembly's vtables", "",
                f"{len(vl_bad)} mismatches.", ""] + vl_lines + [f"- **MISMATCH** {b}" for b in vl_bad] + [""]
     al_lines, al_bad = check_table_align(asm, lean.align)
     bad += al_bad
