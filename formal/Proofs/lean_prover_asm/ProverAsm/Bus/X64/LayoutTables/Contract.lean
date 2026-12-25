@@ -645,8 +645,9 @@ def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat)
 
 /-- **`format_inner`'s contract on `format!("{}_{}", s, n)` and `format!("out_{}", n)`** (`FmtShape`), standard
 library code (`alloc::fmt`, the standard I/O and formatting class of `callees.txt`) left as a contract: the proofs
-take it as a hypothesis, an instance of the one contract `FormatInnerSpec` (`LayoutTables/FormatOf.lean`), which is
-to be proved from the pinned code. A failed allocation ends at a stop entry. -/
+take it as a hypothesis, an instance of the one contract `FormatInnerSpec` (`LayoutTables/FormatOf.lean`), which
+`formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) proves from the pinned code. A failed allocation ends at a
+stop entry. -/
 def FormatSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sh n, SpecOrStop (Kraken.label! formatInnerLabel) (FormatPre rt S σ sh n) (FormatPost rt S σ sh n)
 

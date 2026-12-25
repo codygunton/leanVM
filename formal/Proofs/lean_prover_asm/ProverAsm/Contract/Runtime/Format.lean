@@ -13,8 +13,9 @@ import ProverAsm.Heavy
 precision, flag or explicit index) over arguments of the types `&str`, `String`, `u32` and `usize`, which are
 the ones that the prover's proofs meet: the call returns a new `String` holding the text (`fmtText`), or stops.
 
-**To be proved from the pinned code**, not assumed of the runtime: no conjunct of `ProverAsm.Runtime.Contracts`
-states it, and until the proof exists it is an open hypothesis. Its code is ingested
+**Proved from the pinned code**, not assumed of the runtime: no conjunct of `ProverAsm.Runtime.Contracts` states it;
+`formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) gives it from `malloc`'s, `realloc`'s and `memcpy`'s
+contracts and the placed code. The code is ingested
 (`Bridge/ProverX64V3Clmul/Code/Runtime/`: `FormatInner`, `FmtWrite`, `StringWriteStr`, `ReserveAlloc`, `FmtPad`, `FmtStr*`, `FmtString`, `FmtUsize`,
 `FmtU32`, `FmtPadIntegral`, `FmtWritePrefix`; `finish_growB7_` is `Isa/RawVecInnerFinishGrow`). The contracts of
 the call sites follow from it: the executor's in `ProverX64V3Clmul/Execute/FormatOf.lean`.
@@ -242,7 +243,7 @@ def FormatInnerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tex
     σ'.live = eb ++ σ.live ∧ (∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧ HoleKept m m'
 
 /-- **`format_inner`'s contract**: a new `String` holding the text, or a stop (a failed allocation, a text that no
-`String` can hold). To be proved from the pinned code; an open hypothesis until then (module doc). -/
+`String` can hold). Proved from the pinned code (module doc). -/
 def FormatInnerSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ps args ts, SpecOrStop (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
     (FormatInnerPost rt S σ (fmtText ps ts))

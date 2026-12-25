@@ -183,7 +183,7 @@ def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m'
 /-- **`format_inner`'s contract on `format!("{} (line {})", name, line)`**, standard library code
 (`alloc::fmt`) left as a contract, as lane A's `FormatSpec` on `format!("{}_{}", s, n)`: a fresh
 `String`; its content is not assumed. A failed allocation ends at a stop entry. An instance of
-`FormatInnerSpec` (`Execute/FormatOf.lean`), an open hypothesis. -/
+`FormatInnerSpec` (`Execute/FormatOf.lean`). -/
 def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
 
