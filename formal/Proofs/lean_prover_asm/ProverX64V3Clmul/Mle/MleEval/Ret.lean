@@ -35,6 +35,13 @@ theorem areaOf {rs : List (BitVec 64 × Nat)} (hrg : Regions σ m0 S rs) {r : Bi
   obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := hrg.1 r hr
   exact ⟨hm, hnw, by unfold Apart at hap ⊢; omega, hg, ho⟩
 
+/-- **A table of the precondition is an area of the entry**: `RegionsRo` keeps each table off the stack,
+none of the runtime's and apart from its GOT slots. -/
+theorem areaOfRo {rs ts : List (BitVec 64 × Nat)} (hrg : RegionsRo σ m0 S rs ts) {t : BitVec 64 × Nat}
+    (ht : t ∈ ts) (hm : Mapped m0.dmem t.1 t.2) : FoldLadder.Area S σ m0 t.1 t.2 := by
+  obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := hrg.2.1 t ht
+  exact ⟨hm, hnw, by unfold Apart at hap ⊢; omega, hg, ho⟩
+
 /-- **The return without a dispatch**: from the entry `m0`, a run that writes the stack and the
 result, gives the runtime nothing and leaves the live blocks, with the value at the result, meets
 `MleEvalParPost`. -/
@@ -49,7 +56,7 @@ theorem post_plain
   have hD0 := hP.dispAt hw0 hlt
   have hrdi : (reg m0 .rdi, 24) ∈ mleRegions m0 table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) := by
+      vtableRegions (dispatchVtables fillEqVtables) := by
     simp [mleRegions]
   have n1 : (reg m0 .rdi, 24) ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) := fun e ↦ by
     cases congrArg Prod.snd e
@@ -57,10 +64,8 @@ theorem post_plain
   have n3 : (reg m0 .rdi, 24) ≠ (addrOf FillTab.vtLabel, vtableCall + 8) := fun e ↦ by
     have := congrArg Prod.snd e
     simp [vtableCall] at this
-  have n4 : (reg m0 .rdi, 24) ≠ (addrOf ProverAsm.Runtime.fillConst, 32) := fun e ↦ by
-    cases congrArg Prod.snd e
   have hmo : Mapped m0.dmem (reg m0 .rdi) 24 := h.2.2.2.2.2.2.2.2.2.1
-  have hA := hP.area (w0 := w0) hrdi n1 n2 n3 n4 le_rfl hmo
+  have hA := hP.area (w0 := w0) hrdi n1 n2 n3 le_rfl hmo
   -- The result's bytes and the stack hold none of the dispatch's shared bytes.
   have hnotW : ∀ q, (mleDisp T pool wp cell w0 sc).Shared sc.lines m0.dmem q →
       ¬ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) := fun q hq hc ↦ by
@@ -78,12 +83,12 @@ theorem post_plain
   -- `IN_TASK`'s byte: a region apart from the result, off the stack.
   have hitM : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ mleRegions m0 table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) := hP.itMem
+      vtableRegions (dispatchVtables fillEqVtables) := hP.itMem
   have hin : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 :=
     hP.inTask.of_agree fun i hi ↦ ProverX64V3Clmul.KeccakGkr.Frame.get_eq hf
       (hP.region_own hitM (FillTab.inRange_add_of_lt hi)).1 (fun hc ↦ by
         rcases hc with hc | hc
-        · exact Fragment.not_scratchRet_of_offStack hP.rt.1 (hP.regions.1 _ hitM).1
+        · exact Fragment.not_scratchRet_of_offStack hP.rt.1 (hP.regions.1.1 _ hitM).1
             (FillTab.inRange_add_of_lt hi) (FillTab.scratchRet_of_scratch hc)
         · exact hP.region_apart hrdi hitM n1 hc (FillTab.inRange_add_of_lt hi)) id
       (hP.inTask.1 i hi)

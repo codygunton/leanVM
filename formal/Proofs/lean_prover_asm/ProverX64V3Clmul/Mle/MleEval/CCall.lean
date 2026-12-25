@@ -190,7 +190,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   set lv := lowOf n with hlv
   have hlvle : lv ≤ point.length := by rw [hn]; exact Nat.min_le_left _ _
   have hlen : (point.take lv).length = lv := by rw [List.length_take]; exact Nat.min_eq_left hlvle
-  have hptR := hrg.1 (reg m0 .rcx, 24 * point.length) (by simp [mleRegions])
+  have hptR := hrg.1.1 (reg m0 .rcx, 24 * point.length) (by simp [mleRegions])
   have hpt' : BytesAt mc.dmem (reg m0 .rcx) (point.flatMap E.toBytes) := fun i hi ↦ by
     rw [hc.agree hst (Fragment.not_scratchRet_of_offStack hst hptR.1 (FillTab.inRange_add_of_lt
       (by rwa [length_flatMap_E] at hi)))]
@@ -201,14 +201,12 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     rw [hpt i hi']
     rfl
   have hrA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * (point.take lv).length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
+    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
       (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
       (by show 0 < 24 * point.length; omega)
       (by show 24 * (point.take lv).length ≤ 24 * point.length; omega) hmap
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hP htab (by simp) (by simp [tlsIndexRegions])
+    PackedEq.consts_of_parts (w0 := w0) hP htab
   have hrcx1 : reg mc .rsi = reg m0 .rcx :=
     (hreg1 _ _ hsiC).trans (H.regs .rcx (by simp))
   have hlvS : lvS.eval env = BitVec.ofNat 64 lv := by

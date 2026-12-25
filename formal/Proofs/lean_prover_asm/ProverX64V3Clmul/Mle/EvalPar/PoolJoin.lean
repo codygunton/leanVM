@@ -375,7 +375,11 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
       rw [FillDbl.addr_ofNat_add]
       have he'' := fb_off hb0 (o := 72 + j) (by omega)
       exact hfrA _ (FillTab.inRange_add_of_lt (by omega)) (by rw [he'']; omega)
-    · have hn := hareaNS hj.cA hq; exact hagNS q hn.1 hn.2
+    · obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
+      obtain ⟨o1, o2, o3⟩ := FillTab.AreaRo.off hj.cA hj'
+      have hnw := hmid.not_W o1 o2 o3
+      exact hM1.agree _ (fun he ↦ hnw (he ▸ .inr (.inl (FillTab.inRange_self _)))) fun hb ↦ hb.elim
+        (fun ⟨hsc, _⟩ ↦ hj.cA.2.2.1 j hj' (hsr hsc)) fun hpo ↦ hnw (.inl ⟨hT, hpo.poolMem.2⟩)
     · have hn := hareaNS hj.wtA hq; exact hagNS q hn.1 hn.2
   exact ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
     fun q hq ↦ h.offRt he hj hb0 (hq.imp_right hscD), fun q hq ↦ h.stack_not_J he hj hb0 hrspm hTd hq⟩

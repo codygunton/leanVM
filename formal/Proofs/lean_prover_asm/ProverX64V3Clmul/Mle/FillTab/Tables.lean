@@ -149,6 +149,28 @@ theorem Mid.area_word (h : Mid rt S σ X lines r m0 σc linesc m)
     (hw : WordAt m0.dmem a n v) : WordAt m.dmem a n v :=
   hw.of_agree (h.area_keep hpre ha hap)
 
+/-- **A read-only area apart from `out` keeps its bytes**: the run writes none of them. Only `¬ X.W` is needed:
+the run writes the stack, `out`, what the dispatch writes and `Born` bytes (`Wf`). -/
+theorem Mid.areaRo_keep (h : Mid rt S σ X lines r m0 σc linesc m)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {a : BitVec 64} {n : Nat}
+    (ha : AreaRo S σ X lines m0 a n) (hap : Apart (reg m0 .rdx) (24 * 2 ^ r.length) a n) :
+    ∀ i < n, m.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
+  intro i hi
+  obtain ⟨h1, h2, h3⟩ := ha.off hi
+  refine h.keep h1 h2 fun hw ↦ ?_
+  rcases hw with hw | hw | hw | hw
+  · exact (ha.byte hpre hi).2 (by unfold scratch at hw; unfold scratchRet InRange at *; omega)
+  · exact not_inRange_of_apart hap hpre.out.2.1 ha.2.1 (EqTabSer.inRange_add ha.2.1 hi) hw
+  · exact h3 hw
+  · exact hw.elim h2 (KeccakGkr.not_isNone_of_isSome h1)
+
+/-- A read-only area's word, apart from `out`, as at `m0`. -/
+theorem Mid.areaRo_word (h : Mid rt S σ X lines r m0 σc linesc m)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {a : BitVec 64} {n v : Nat}
+    (ha : AreaRo S σ X lines m0 a n) (hap : Apart (reg m0 .rdx) (24 * 2 ^ r.length) a n)
+    (hw : WordAt m0.dmem a n v) : WordAt m.dmem a n v :=
+  hw.of_agree (h.areaRo_keep hpre ha hap)
+
 /-- `r`'s first `j` coordinates, as at `m0`. -/
 theorem Mid.rAt (h : Mid rt S σ X lines r m0 σc linesc m)
     (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < r.length) :
@@ -193,6 +215,36 @@ theorem Mid.area_inner (h : Mid rt S σ X lines r m0 σc lines m)
   · rw [FillDbl.addr_ofNat_add]
     obtain ⟨h1, h2, h3⟩ := Area.off ha (i := o + i) (by omega)
     exact ⟨h.not_own h1 h2 h3, h.not_shared h1 h2 h3⟩
+
+/-- **A read-only area, as the recursive call sees it**: `n'` of its bytes from `o`, from the frame's base with
+`S - 240` bytes of stack. Only `¬ X.W` carries over (`Mid.not_W`, `Mid.not_ownW`). -/
+theorem Mid.areaRo_inner (h : Mid rt S σ X lines r m0 σc lines m)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) (hrsp : rspOf m = fb m0) {a : BitVec 64} {n : Nat}
+    (ha : AreaRo S σ X lines m0 a n) {o n' : Nat} (hon : o + n' ≤ n) (hn' : 0 < n') :
+    AreaRo (S - levelBytes) σc X lines m (a + BitVec.ofNat 64 o) n' := by
+  obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
+  unfold levelBytes at hS ⊢
+  have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  obtain ⟨hmap, hnw, -, hgot, -⟩ := id ha
+  unfold NoWrap at hnw
+  have hao : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add (by omega)
+  refine ⟨fun i hi ↦ h.frame.1 _ (by rw [FillDbl.addr_ofNat_add]; exact hmap _ (by omega)),
+    by unfold NoWrap; omega, ?_, fun l hl i hi hin ↦ hgot l hl i hi ?_, fun i hi ↦ ?_⟩
+  · intro i hi hs
+    have hb := ha.byte hpre (i := o + i) (by omega)
+    rw [FillDbl.addr_ofNat_add] at hs
+    refine hb.2 ?_
+    unfold scratchRet at hs
+    rw [hrsp, Runtime.inRange_iff (by rw [toNat_sub_of (by rw [hfb]; omega), hfb]; omega),
+      toNat_sub_of (by rw [hfb]; omega), hfb, hb.1] at hs
+    rw [hpre.scratchRet_iff, hb.1]
+    omega
+  · rw [Runtime.inRange_iff (by omega), hao] at hin
+    rw [Runtime.inRange_iff (by omega)]
+    omega
+  · rw [FillDbl.addr_ofNat_add]
+    obtain ⟨h1, h2, h3⟩ := AreaRo.off ha (i := o + i) (by omega)
+    exact ⟨h.not_ownW h1 h2 h3, h.not_W h1 h2 h3⟩
 
 omit [Kraken.Labels] in
 /-- **Apart, smaller.** -/
@@ -308,10 +360,10 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       have : scratchRet m0 S (stackBelow st2.data 152 + BitVec.ofNat 64 j) := by
         rw [hpre.scratchRet_iff, hsb2, toNat_add (by omega), h392]; omega
       exact ⟨(hpre.stack_byte this).1, (hpre.stack_byte this).2.1⟩
-    have hareaOff : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ j < n,
+    have hareaOff : ∀ {a : BitVec 64} {n : Nat}, AreaRo S σ X lines m0 a n → ∀ j < n,
         (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j) :=
       fun ha j hj ↦ ⟨(ha.off hj).1, (ha.off hj).2.1⟩
-    have hbelow : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → 0 < n →
+    have hbelow : ∀ {a : BitVec 64} {n : Nat}, AreaRo S σ X lines m0 a n → 0 < n →
         Apart (stackBelow st2.data 152) 160 a n := fun ha hn ↦ by
       have := ha.apart_below hpre hn (j := 392) (by omega)
       rw [hsb2]
@@ -327,12 +379,12 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       rcx := by rw [hlen]; exact hm.regs _ _ hrcx
       out := by rw [hrdx']; exact Mapped.of_kept hha.1 hk12
       nwO := by rw [hrdx']; exact hlo_nw
-      one := hmid2.area_word hpre hpre.oneA hpre.apOConst.1 hpre.one
+      one := hmid2.areaRo_word hpre hpre.oneA hpre.apOConst.1 hpre.one
       nwOne := hpre.oneA.2.1
-      s32 := hmid2.area_word hpre hpre.s32A hpre.apOConst.2.1 hpre.s32
+      s32 := hmid2.areaRo_word hpre hpre.s32A hpre.apOConst.2.1 hpre.s32
       s32A := hpre.s32Al
       nwS32 := hpre.s32A.2.1
-      s16 := hmid2.area_word hpre hpre.s16A hpre.apOConst.2.2 hpre.s16
+      s16 := hmid2.areaRo_word hpre hpre.s16A hpre.apOConst.2.2 hpre.s16
       s16A := hpre.s16Al
       nwS16 := hpre.s16A.2.1
       stack := (hmid2.rtPre hpre hrsp2' (T := 152) (by unfold levelBytes; omega)).1
@@ -340,10 +392,10 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       apOR := fun _ ↦ by
         rw [hrdx', hr12']
         exact born_apart hpos (by rw [hlen]; decide) hlo_nw hborn fun j hj ↦
-          hareaOff hpre.rA j (by rw [hlen] at hj; omega)
+          hareaOff hpre.rA.ro j (by rw [hlen] at hj; omega)
       apFR := fun _ ↦ by
         rw [hr12', hlen]
-        exact Apart.shrink (hbelow hpre.rA (by omega)) le_rfl (by omega)
+        exact Apart.shrink (hbelow hpre.rA.ro (by omega)) le_rfl (by omega)
       apOOne := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.oneA)
       apOS32 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s32A)
       apOS16 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s16A)
@@ -572,12 +624,12 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have hhiOff : ∀ i < 24 * 2 ^ (r.drop 10).length, ¬ σ2.own (hi + BitVec.ofNat 64 i) ∧
           ¬ X.Shared lines st6.data.dmem (hi + BitVec.ofNat 64 i) := fun i hi' ↦
         ⟨(hha.2.2 i hi').2.1, hmid6.born_not_shared hpre (hborn i hi') (hpre.born_not_line (hborn i hi'))⟩
-      have hareaOff : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ j < n,
+      have hareaOff : ∀ {a : BitVec 64} {n : Nat}, AreaRo S σ X lines m0 a n → ∀ j < n,
           (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j) :=
         fun ha j hj ↦ ⟨(ha.off hj).1, (ha.off hj).2.1⟩
-      have harea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → 0 < n →
-          Area (S - levelBytes) σ2 X lines st6.data a n := fun ha hn ↦ by
-        have := hmid6.area_inner hpre hrsp6' ha (o := 0) (n' := _) (by omega) hn
+      have harea : ∀ {a : BitVec 64} {n : Nat}, AreaRo S σ X lines m0 a n → 0 < n →
+          AreaRo (S - levelBytes) σ2 X lines st6.data a n := fun ha hn ↦ by
+        have := hmid6.areaRo_inner hpre hrsp6' ha (o := 0) (n' := _) (by omega) hn
         rwa [BitVec.add_zero] at this
       have hinner : FillTabPre rt (S - levelBytes) Sc σ2 X lines (r.drop 10) st6.data := {
         rt := hmid6.rtPre hpre hrsp6' (by unfold levelBytes; omega)
@@ -606,13 +658,13 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           rw [hrdx6', hrdi6']
           exact born_apart hpos (by rw [hdrop]; omega) hhi_nw hborn fun j hj ↦ by
             rw [hdrop] at hj
-            rw [FillDbl.addr_ofNat_add]; exact hareaOff hpre.rA _ (by omega)
-        one := hmid6.area_word hpre hpre.oneA hpre.apOConst.1 hpre.one
+            rw [FillDbl.addr_ofNat_add]; exact hareaOff hpre.rA.ro _ (by omega)
+        one := hmid6.areaRo_word hpre hpre.oneA hpre.apOConst.1 hpre.one
         oneA := harea hpre.oneA (by decide)
-        s32 := hmid6.area_word hpre hpre.s32A hpre.apOConst.2.1 hpre.s32
+        s32 := hmid6.areaRo_word hpre hpre.s32A hpre.apOConst.2.1 hpre.s32
         s32Al := hpre.s32Al
         s32A := harea hpre.s32A (by decide)
-        s16 := hmid6.area_word hpre hpre.s16A hpre.apOConst.2.2 hpre.s16
+        s16 := hmid6.areaRo_word hpre hpre.s16A hpre.apOConst.2.2 hpre.s16
         s16Al := hpre.s16Al
         s16A := harea hpre.s16A (by decide)
         apOConst := by

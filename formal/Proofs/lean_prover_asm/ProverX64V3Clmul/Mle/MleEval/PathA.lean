@@ -91,11 +91,10 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     rw [hn0, hlen] at this
     simpa using this
   set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbl : (reg m0 .rsi, 8) ∈ rs := by simp [hrs, mleRegions, hl1]
-  have hRg : Regions σ m0 S rs := hrg
+  have hRg : Regions σ m0 S rs := hrg.1
   obtain ⟨⟨hrnw, hrap⟩, hrown, hrgot⟩ := hRg.1 _ hrdi
   obtain ⟨⟨htnw, htap⟩, -, -⟩ := hRg.1 _ htbl
   simp only at hrnw hrap hrown hrgot htnw htap

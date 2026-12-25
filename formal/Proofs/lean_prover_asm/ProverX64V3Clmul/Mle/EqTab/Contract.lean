@@ -33,7 +33,7 @@ namespace ProverX64V3Clmul.Mle.EqTab
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo stackFor)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 
 @[expose] public section
@@ -57,13 +57,13 @@ structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X
   out : Area S σ X lines m (reg m .rdi) 24
   apOut : Apart (reg m .rdi) 24 (reg m .rsi) (24 * r.length) ∨ r.length = 0
   one : WordAt m.dmem (addrOf oneConst) 16 1
-  oneA : Area S σ X lines m (addrOf oneConst) 16
+  oneA : AreaRo S σ X lines m (addrOf oneConst) 16
   s32 : WordAt m.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  s32A : Area S σ X lines m (addrOf spill32) 32
+  s32A : AreaRo S σ X lines m (addrOf spill32) 32
   s16 : WordAt m.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
-  s16A : Area S σ X lines m (addrOf spill16) 16
+  s16A : AreaRo S σ X lines m (addrOf spill16) 16
   disp : DispAt X σ lines m.dmem
   stack : ∀ q, scratchRet m S q → ¬ X.Shared lines m.dmem q
   dW : ∀ q, X.W lines m.dmem q → D q
