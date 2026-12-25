@@ -167,6 +167,12 @@ theorem ok_p525s :
     edgeOk2 [] p525s c612 12 wk525.S0 limP = true := by
   decide +kernel
 
+/-- `ok_p525s`, the frame alone written. -/
+theorem ok_p525sF :
+    edgeOk2 [(97, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))), (98, .lit 0), (99, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))), (123, .load 12 16 8), (121, .bin .add .W64 (.lit 24) (.var 73)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.var 92)) (.bin .mul .W64 (.lit 11400714819323198485) (.var 92))) (.var 63)))] h670 p525s 12 wk670.S0 lim0 = true ∧
+    edgeOk2 [] p525s c612 12 wk525.S0 lim0 = true := by
+  decide +kernel
+
 /-- `b537`'s edges (`wk537`). -/
 theorem ok_b537 :
     edgeOk2 [(127, .bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))), (128, .bin .sub .W64 (.bin .add .W64 (.var 62) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))) (.lit 8))) (.lit 24))] b537 c543 13 wk537.S0 limP = true := by
