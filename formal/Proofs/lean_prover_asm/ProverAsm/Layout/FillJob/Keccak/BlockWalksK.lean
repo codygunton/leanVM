@@ -91,19 +91,25 @@ def postKeep : List Nat := keepL ++ [1006, 1007, 1040, 1043, 1117]
 /-- The groups' count, as `cC1` computes it in RBX: `n & 60`, 32 bits. -/
 def grSym : Sym := .bin .and .W32 (.un .trunc .W32 (.var 1006)) (.lit 60)
 
-/-- `cC1`'s leaves: to `cR` (no group) and to `cG 0`, RBX `grSym`; neither writes. -/
-theorem leaf_cC1 : wC1.S0.mem = [] ∧ svKeep (kσ cC1 cR wC1.S0) postKeep = true ∧ wC1.S1.mem = [] ∧
-    svKeep (kσ cC1 (cGr 0) wC1.S1) postKeep = true ∧ svIs (kσ cC1 (cGr 0) wC1.S1) [(101, grSym)] = true := by
+/-- The ghosts the groups keep: `postKeep` and R14's, the groups' states `4 ⌊n/4⌋`. -/
+def grKeep : List Nat := postKeep ++ [114]
+
+/-- `cC1`'s leaves: to `cR` (no group) and to `cG 0`, R14 (and RBX to `cG 0`) `grSym`; neither writes. -/
+theorem leaf_cC1 : wC1.S0.mem = [] ∧ svKeep (kσ cC1 cR wC1.S0) postKeep = true ∧
+    svIs (kσ cC1 cR wC1.S0) [(114, grSym)] = true ∧ wC1.S1.mem = [] ∧
+    svKeep (kσ cC1 (cGr 0) wC1.S1) postKeep = true ∧
+    svIs (kσ cC1 (cGr 0) wC1.S1) [(101, grSym), (114, grSym)] = true := by
   decide +kernel
 
-/-- **`cGr q`'s leaf**: the call of `memset` on the 4-way lanes (`1760(%rsp)`, 800 bytes) to `cM1 q`, RBX kept. -/
+/-- **`cGr q`'s leaf**: the call of `memset` on the 4-way lanes (`1760(%rsp)`, 800 bytes) to `cM1 q`, RBX and R14
+kept. -/
 def GrOk (q : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
     lf.stop == .callAt (.load 5 0 8) 418 &&
       callOk2 (cσ cRes (cGr q) (cM1 q) lf.S) cRes [] (cGr q) (cM1 q) (pOf edgeCap (cGr q) (cM1 q)) lf.S dirtyAll
         [(0, 1768, 2568)] [] &&
       decide ((cM1 q).rs.length ≤ pOf edgeCap (cGr q) (cM1 q)) &&
-      svKeep (cσ cRes (cGr q) (cM1 q) lf.S) (postKeep ++ [101]) &&
+      svKeep (cσ cRes (cGr q) (cM1 q) lf.S) (grKeep ++ [101]) &&
       lf.S.reg .rdi == some (.ptr 0 1768) && lf.S.reg .rsi == some (.lit 0) && lf.S.reg .rdx == some (.lit 800) &&
       lf.S.reg .rsp == some (.ptr 0 0) && writesWithin lf.S [(0, 0, 8)]
 
@@ -166,33 +172,29 @@ def locHas (S : SState) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : Sym) : Boo
   | .reg r => vlaneAt ((S.vreg r).getD []) j == v
 
 /-- **`cM1 q`'s leaf**: at the 4-way Keccak-f's head (`permOff`), RAX `8`, RCX the round constants, RSP the frame's
-`8`, RBX kept, R12 the group's states; lane `i` of state `j` at `inLoc[i]`, the column parities in `parReg`; the
+`8`, RBX and R14 kept, R12 the group's states; lane `i` of state `j` at `inLoc[i]`, the column parities in `parReg`; the
 gather writes the loop's slots and the 4-way lanes. -/
 def M1Ok (q : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf => lf.stop == .at 502 &&
     lf.S.reg .rax == some (.lit 8) && lf.S.reg .rcx == some (.label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142") &&
-    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rbx == some (.var 101) &&
+    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rbx == some (.var 101) && lf.S.reg .r14 == some (.var 114) &&
     lf.S.reg .r12 == some (.ptr 0 (10000 + 800 * q)) &&
     (List.finRange 25).all (fun i => (List.range 4).all fun j => locHas lf.S inLoc[i] j (grLane q j i)) &&
     (List.finRange 5).all (fun x => (List.range 4).all fun j =>
       vlaneAt ((lf.S.vreg parReg[x]).getD []) j == grPar q j x) &&
-    writesWithin lf.S [(0, 72, 904), (0, 1768, 2568)]
+    writesWithin lf.S [(0, 72, 296), (0, 360, 552), (0, 680, 904), (0, 1768, 2568)]
 
-/-- The ghost number of a vector register that holds lanes at `cA` (`Keccak.BlockFacts.aRegs`). -/
-def mmIx : RegMm → Nat
-  | .mm12 => 12 | .mm6 => 6 | .mm5 => 5 | .mm7 => 7 | .mm8 => 8 | _ => 0
-
-/-- Lane `j` of location `L` at `cA`: its slot's word, or its register's lane's ghost. -/
+/-- Lane `j` of location `L` at `cA`: its slot's word, or its register's lane. -/
 def aSym (L : ProverAsm.Keccak.X64.Loc) (j : Nat) : Sym :=
   match L with
   | .slot o => .load 0 (o + 8 + 8 * j) 8
-  | .reg r => .var (300 + 4 * mmIx r + j)
+  | .reg r => .vreg r j
 
 /-- `cA`'s test: RBX less four is not zero (another group). -/
 def aCond : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551612) (.var 101)) (.lit 0))
 
 /-- **`cA q`'s leaves**: each writes lane `i` of state `4 q + j` back from `inLoc[i]` (and the 4-way lanes), RBX less
-four; to the next group's head (none from group 7) or to `cR`. -/
+four, R14 kept; to the next group's head (none from group 7) or to `cR`. -/
 def AOk (q : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
     (List.finRange 25).all (fun i => (List.range 4).all fun j => (List.range 8).all fun u =>
@@ -201,10 +203,10 @@ def AOk (q : Nat) (lv : List Leaf) : Bool :=
     ((lf.stop == .at 412 && lf.conds == [(aCond, true)] &&
       (decide (q = 7) ||
         edgeOk2 (kσ (cA q) (cGr (q + 1)) lf.S) (cA q) (cGr (q + 1)) (pOf edgeCap (cA q) (cGr (q + 1))) lf.S dirtyAll &&
-        svKeep (kσ (cA q) (cGr (q + 1)) lf.S) postKeep &&
+        svKeep (kσ (cA q) (cGr (q + 1)) lf.S) grKeep &&
         svIs (kσ (cA q) (cGr (q + 1)) lf.S) [(101, .bin .add .W64 (.lit 18446744073709551612) (.var 101))])) ||
      (lf.stop == .at 1003 && lf.conds == [(aCond, false)] &&
-        edgeOk2 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ (cA q) cR lf.S) postKeep))
+        edgeOk2 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ (cA q) cR lf.S) grKeep))
 
 theorem chk_cM10 : ∀ lv, run code jt cuts (cM1 0).i (cM1 0).S = some lv → M1Ok 0 lv = true := by
   intro lv h
@@ -285,6 +287,45 @@ theorem chk_cA7 : ∀ lv, run code jt cuts (cA 7).i (cA 7).S = some lv → AOk 7
   intro lv h
   rw [wA7] at h
   cases h
+  decide +kernel
+
+/-! ## The remaining states: `cR`, `keccak_f`'s loop -/
+
+/-- `h - 32 t` and `nRows - 32 t` as the code sums them (ghost 1039 `-32 t`). -/
+def kHS : Sym := .bin .add .W64 (.var 1039) (.var 1007)
+def kRS : Sym := .bin .add .W64 (.var 1039) (.var 1117)
+/-- The block's rows as `cR` computes them: `min 32 (min (h - 32 t) (nRows - 32 t))`. -/
+def kNS : Sym :=
+  .ite (.not (.cmp .ult .W64 (.ite (.cmp .ult .W64 kHS kRS) kHS kRS) (.lit 32))) (.lit 32) (.ite (.cmp .ult .W64 kHS kRS) kHS kRS)
+/-- `200 (n mod 4)`, RBX at `keccak_f`'s loop's head. -/
+def kRbx : Sym := .bin .mul .W64 (.bin .and .W32 kNS (.lit 3)) (.lit 200)
+/-- The first state left, `9992 + 200 · 4 ⌊n/4⌋` from RSP (R14 `4 ⌊n/4⌋`). -/
+def kRdi : Sym := .bin .add .W64 (.lit 9992) (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 114) (.lit 200)))
+/-- `cR`'s test: `n mod 4` (the low byte of ghost 1006) is zero. -/
+def rCond : SBool := .cmp .eq .W8 (.bin .and .W8 (.un (.bytes 0 1) .W64 (.var 1006)) (.lit 3)) (.lit 0)
+/-- `cKr`'s test: RBX less 200 is not zero (another state). -/
+def krCond : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551416) (.var 101)) (.lit 0))
+
+/-- **`cR`'s leaves**: no state left to the rows' head (row 0), else to `keccak_f`'s loop (`kRbx`, `kRdi`); neither
+writes. -/
+theorem leaf_cR : wR.S0.mem = [] ∧ svKeep (kσ cR cW wR.S0) postKeep = true ∧
+    svIs (kσ cR cW wR.S0) [(50, .lit 0)] = true ∧
+    wR.S1.mem = [] ∧ svKeep (kσ cR cK wR.S1) (postKeep ++ [114]) = true ∧
+    svIs (kσ cR cK wR.S1) [(101, kRbx), (105, kRdi)] = true := by
+  decide +kernel
+
+/-- **`cK`'s leaf**: the call of `keccak_f` on RDI's state, to `cKr`, R14 RDI's plus 200, RBX kept. -/
+theorem leaf_cK : wK.S0.reg .rdi = some (.var 105) ∧ wK.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wK.S0 [(0, 0, 8)] = true ∧ svKeep (cσ cRes cK cKr wK.S0) (postKeep ++ [101]) = true ∧
+    svIs (cσ cRes cK cKr wK.S0) [(114, .bin .add .W64 (.var 105) (.lit 200))] = true := by
+  decide +kernel
+
+/-- **`cKr`'s leaves**: another state to `cK` (RDI R14's, RBX less 200), else to the rows' head (row 0); neither
+writes. -/
+theorem leaf_cKr : wKr.S0.mem = [] ∧ svKeep (kσ cKr cK wKr.S0) postKeep = true ∧
+    svIs (kσ cKr cK wKr.S0) [(101, .bin .add .W64 (.lit 18446744073709551416) (.var 101)), (105, .var 114)] = true ∧
+    wKr.S1.mem = [] ∧ svKeep (kσ cKr cW wKr.S1) postKeep = true ∧
+    svIs (kσ cKr cW wKr.S1) [(50, .lit 0)] = true := by
   decide +kernel
 
 end

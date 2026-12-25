@@ -27,7 +27,7 @@ frame and, past the start, `TABLES`.
 
 Ghosts: 40 to 47 `ctx`'s words (the lanes' buffer and length, the trace, `gpow`'s buffer and length, the
 instructions' buffer and length) and the height; register `r` is ghost `100 + r.idx`, the frame word at `o(%rsp)`
-ghost `1000 + o / 8`, lane `j` of vector register `mm i` ghost `300 + 4 i + j`.
+ghost `1000 + o / 8`.
 -/
 
 namespace ProverAsm.Layout.FillJob.Keccak
@@ -159,13 +159,13 @@ it. -/
 def cP (g : Nat) : Cut2 := { cGr g with i := 502, ret := 0 }
 
 /-- After the 4-way Keccak-f loop, group `g`: the lanes in the frame and five vector registers, stored back, then
-scattered to the four states. -/
+scattered to the four states. The five registers' eight lanes are their atoms (the loop leaves the upper four
+unknown). -/
 def cA (g : Nat) : Cut2 :=
   { cGr g with
     i := 941
     ret := 0
-    vregs := [(RegMm.mm12, 12), (.mm6, 6), (.mm5, 5), (.mm7, 7), (.mm8, 8)].map fun (r, i) =>
-      (r, (List.range 4).map fun j => .var (300 + 4 * i + j)) }
+    vregs := [RegMm.mm12, .mm6, .mm5, .mm7, .mm8].map fun r => (r, mkLanes 8 (.vreg r)) }
 
 /-- After the groups (`.LClosure0Closure2_43`): the remaining `len mod 4` states. -/
 def cR : Cut2 := frameCut 1003 (regsOv []) (keepWs ++ postWs ++ ctxWs)
