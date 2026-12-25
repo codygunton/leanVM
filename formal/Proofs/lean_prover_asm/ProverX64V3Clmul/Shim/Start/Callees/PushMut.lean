@@ -289,12 +289,12 @@ theorem slot_byte (i : Nat) :
   addr_add _ _ _
 
 /-- The facts at `slot`: DF clear; the runtime at `σ`; ghost 20 the slot, 21 the length; the
-`Vec`'s first two words and the element as at the entry. -/
+`Vec`'s first two words and the element as at the entry; the hole as at the entry. -/
 def Ps [Kraken.Labels] (size : Nat) (rt : Runtime) (σ : RtState) (e : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtAt rt σ m0 [] σ d ∧ g 20 = slotB size m0 ∧ g 21 = BitVec.ofNat 64 (lenN m0) ∧
     (∀ i < 16, d.dmem.get? (vecA m0 + BitVec.ofNat 64 i) = m0.dmem.get? (vecA m0 + BitVec.ofNat 64 i)) ∧
-    BytesAt d.dmem (reg m0 .rsi) e
+    BytesAt d.dmem (reg m0 .rsi) e ∧ HoleKept m0 d
 
 omit [Host] in
 theorem slot_regions (off : Sym → Sym) (g : Nat → BitVec 64) :
@@ -406,6 +406,11 @@ theorem to_slot_of {c : Copy} (hc : c.Ok) {σ' : List (Nat × Sym)} {A : Cut2} {
     hrt0.frame hso (hm.kept_ro hA.wf)
       (fun a h => inLim_ent F.fpre (oldOk_nil _ _ _) hS hreg (wr := []) rfl h)
       (inLim_not_got F.fpre hS hreg (wr := []) rfl)
+  -- the hole: the leaf writes only the frame, data memory at the entry
+  have hhole : HoleKept m0 st1.data :=
+    HoleKept.of_sameOutside (R := InLim Ae [(0, 0, 32)])
+      (fun p hp => (hso p hp).trans (congrArg (fun d : DataMem => d.get? p) hmem))
+      fun a h => (inLim_ent F.fpre (oldOk_nil _ _ _) hS hreg (wr := []) rfl h).1
   -- region 3, the slot
   have hlive := F.fpre.2.1.2.2.1
   have hbl := hlive.2.2 _ F.live
@@ -465,7 +470,7 @@ theorem to_slot_of {c : Copy} (hc : c.Ok) {σ' : List (Nat × Sym)} {A : Cut2} {
     | r + 4, _, hb => simp at hb
   refine hA.next hm hpc hf.edge hfr (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) hf.cov (h.elim id False.elim)))
-    ⟨hm.df.trans hA.p, hrt, h20, h21, fun i hi => hvec i (by omega), helt⟩
+    ⟨hm.df.trans hA.p, hrt, h20, h21, fun i hi => hvec i (by omega), helt, hhole⟩
   simp only [slot, List.mem_singleton] at hq
   subst hq
   set B := (slot c.size c.off).envAt k g' st1.data
@@ -559,14 +564,15 @@ theorem exit_len [Kraken.Labels] {B : Env} {SS : SState} {d : MachineData} {v : 
   show wordOf _ (_ + BitVec.ofNat 64 16) 8 = _
   rw [hw.2, hv, ofNat_add_one_toNat hl]
 
-/-- **From `slot`**: the element copied to the slot, the length `len + 1`, the return. -/
+/-- **From `slot`**: the element copied to the slot, the length `len + 1`, the return; the hole
+left alone (the return writes the `Vec` and the slot, data memory at the entry). -/
 theorem slot_exit {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (F : Facts c.size rt S σ e m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ S 32 m0 []) NoH (slot c.size c.off) (Ps c.size rt σ e m0) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        Post c.size rt S σ e m0 st'.data) st := by
-  obtain ⟨hdf, hrt, h20, h21, hv16, hel⟩ := hA.p
+        Post c.size rt S σ e m0 st'.data ∧ HoleKept m0 st'.data) st := by
+  obtain ⟨hdf, hrt, h20, h21, hv16, hel, hhole⟩ := hA.p
   refine At2.walk hp hA hc.wS ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hc.exit
   have hwl : writesWithin c.SS (lim c.size) = true := by
@@ -625,8 +631,16 @@ theorem slot_exit {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (F : Facts c.siz
     unfold memByte
     rw [hc.x1 i hi]
     exact hv16 i hi
-  refine ⟨h1, h2, hm.df.trans hdf, σ, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h ↦ ?_,
-    fun a h ↦ .inl h, hrt'.2.2.1⟩, fun a h ↦ .inl h, rfl, ?_, ?_, ?_, ?_⟩
+  have hhole' : HoleKept m0 st'.data :=
+    hhole.trans (HoleKept.of_sameOutside (m := st.data) (m' := st'.data) hso fun a ha ↦
+      hA.kept _ (by
+        rcases hW a ha with h | h
+        · obtain ⟨i, hi, rfl⟩ := inRange_exists' nwV h
+          exact hob.1 i hi
+        · obtain ⟨i, hi, rfl⟩ := inRange_exists' hsnw h
+          exact (F.slot_ent hi).1))
+  refine ⟨h1, h2, ⟨hm.df.trans hdf, σ, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h ↦ ?_,
+    fun a h ↦ .inl h, hrt'.2.2.1⟩, fun a h ↦ .inl h, rfl, ?_, ?_, ?_, ?_⟩, hhole'⟩
   · -- the frame
     rcases h with ⟨q, hq, b, sz, hb, hlo, hhi⟩ | h | (h | h | h) | h
     · simp only [slot, lim, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -679,13 +693,13 @@ end
 public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **A copy of `push_mut` meets `PushMutSpec`**, given its walks' checks; `grow_one`'s call is
-dead (the length is below the capacity). -/
-theorem push_mut_gen {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ S) :
-    PushMutSpec c.sym c.size rt S := by
-  intro σ e m0 hpre
+/-- **A copy of `push_mut`'s run**, given its walks' checks: `PushMutSpec`'s return, and the hole
+left alone; `grow_one`'s call is dead (the length is below the capacity). -/
+theorem push_mut_run {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ S) {σ : RtState}
+    {e : List UInt8} {m0 : MachineData} (hpre : Pre c.size rt S σ e m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Post c.size rt S σ e m0 st'.data ∧ HoleKept m0 st'.data) ⟨m0, Host.addrOf k⟩ := by
   have F := facts (size := c.size) hpre hS hc.pos
-  rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym]
   have hA := entry_at (k := k) 11 [2] F.fpre (oldOk_nil _ _ _) hS
   refine At2.walk hp hA hc.wE ⟨trivial, rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ slot_exit hc hp F (to_slot_of hc hc.slotFrom F hA rfl (entry_regs m0) (entry_load m0 2) hm hpc),
@@ -704,6 +718,14 @@ theorem push_mut_gen {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ 
     Nat.mod_eq_of_lt (show capN m0 < 2 ^ 64 from wordOf_lt _ _)] at this
   have := F.lt
   omega
+
+/-- **A copy of `push_mut` meets `PushMutSpec`**, given its walks' checks (`push_mut_run`). -/
+theorem push_mut_gen {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ S) :
+    PushMutSpec c.sym c.size rt S := by
+  intro σ e m0 hpre
+  rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym]
+  exact (push_mut_run (σ := σ) (e := e) (m0 := m0) hc hp hS hpre).mono fun _ h ↦
+    ⟨h.1, h.2.1, h.2.2.1⟩
 
 end
 

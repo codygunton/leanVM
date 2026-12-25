@@ -20,12 +20,13 @@ dead. `walk::<Segment>`'s KECCAK row pushes a new chunk onto its table's chunks'
 `PushGrowSpecFor` (`Shim/Callees/PushGrow.lean`) of such a copy from its walks' checks, `grow_one`'s
 contract and its stack:
 
-- the `Vec` with room: `push_mut_gen`'s run (`room_pre`, `room_post`);
+- the `Vec` with room: `push_mut_run`, `push_mut_gen`'s run with the hole left alone (`room_pre`,
+  `room_post`);
 - the `Vec` full: from the entry, the call of `grow_one` (`At2.callS`) to `post` at directive 11,
   the frame, the `Vec` and the element, the `Vec`'s first 16 bytes `grow_one`'s; there the state is
   taken as a new entry memory `m1` (`At2.rebase`), from which `to_slot_of` and `slot_exit` run as
   in `push_mut_gen`, with the runtime `grow_one` left (`full_run`); the two runs' `RtPost`s
-  compose (`rtPost_trans`).
+  compose (`rtPost_trans`), and so do their `HoleKept`s, `grow_one`'s from its `GrowOnePostFor`.
 
 The only panic in `grow_one` is its capacity overflow (and `handle_error`, an allocation failure):
 both are stop entries of `grow_one`'s `SpecOrStop`.
@@ -387,10 +388,11 @@ theorem disjoint_sub {l l' : List Region} (h : Disjoint l) (hs : l'.Sublist l) :
 
 /-! ## The `Vec` with room -/
 
-/-- **`push_mut_gen`'s postcondition gives `PushPost`** for a `Vec` with room: nothing moved. -/
+/-- **`push_mut_run`'s postcondition gives `PushPost`** for a `Vec` with room: nothing moved, the
+hole left alone. -/
 theorem room_post {align : Nat} (hpre : PushPre size rt S σ h len e m0) (hlt : len < h.cap.toNat)
-    (hS : 32 ≤ S) (hpos : 0 < size) {m' : MachineData} (hq : Post size rt S σ e m0 m') :
-    PushPost size align rt S σ h len e m0 m' := by
+    (hS : 32 ≤ S) (hpos : 0 < size) {m' : MachineData} (hq : Post size rt S σ e m0 m')
+    (hhole : HoleKept m0 m') : PushPost size align rt S σ h len e m0 m' := by
   have F := pf_of hpre
   have Fk := facts (room_pre hpre hlt) hS hpos
   obtain ⟨f0, f1, f2⟩ := fields_of F.hdr
@@ -421,7 +423,7 @@ theorem room_post {align : Nat} (hpre : PushPre size rt S σ h len e m0) (hlt : 
     bytesAt_append' (live_kept hrt hbl.1 F.fpre.2.1.2.2.1 F.fpre.2.1.1 aBS
       (Nat.mul_le_mul_left size hlt.le) fun i hi hG ↦ ?_) ?_,
     .inl ⟨rfl, hlive⟩, fun p ⟨q, hq, hin⟩ ho ↦ ?_,
-    disjoint_sub hdj (.cons_cons _ (List.sublist_cons_self _ _))⟩
+    disjoint_sub hdj (.cons_cons _ (List.sublist_cons_self _ _)), hhole⟩
   · rcases hp with hp | hp
     · exact .inl hp
     · rw [show BitVec.ofNat 64 (fieldOf m0.dmem (reg m0 .rdi) 1) = h.ptr from hp0, f2] at hp
@@ -539,6 +541,9 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
     exact BitVec.add_zero _
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf hg.w1
+  -- the hole: the leaf writes only the frame, data memory at the entry
+  have hole1 : HoleKept m0 st1.data := HoleKept.of_sameOutside (R := InLim E [(0, 0, 32)]) hso1
+    fun p hp ↦ (inLim_ent F.fpre F.old hS32 hreg (wr := []) rfl hp).1
   have hrt1 : RtAt rt σ m0 (h.block c.size) σ st1.data :=
     RtAt.frame (S := S) (fsz := 32)
       ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩ hso1 hk1
@@ -816,9 +821,11 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
     exact entry_load m0 2
   -- `slot`, the return
   refine Eventually.mono (slot_exit hc hp F1 (to_slot_of hc hg.slot F1 hR rfl hregP hlenP hR.m hR.pc))
-    fun st' ⟨hpc', hrsp', hq'⟩ ↦ .inl ⟨by rw [hpc']; exact retOf_congr rfl hret2, hrsp', ?_⟩
+    fun st' ⟨hpc', hrsp', hq', hole3⟩ ↦ .inl ⟨by rw [hpc']; exact retOf_congr rfl hret2, hrsp', ?_⟩
   obtain ⟨hdf3, σ2, hR2, hng2, hl2, g0', g1', g2', hel⟩ := hq'
   have hk3 : Kept st2.data.dmem st'.data.dmem := hR2.1.2
+  -- the hole: the entry's leaf, `grow_one` (its `GrowOnePostFor`), the slot and the return
+  have hole' : HoleKept m0 st'.data := fun p hp hn ↦ hole3 p hp (hdf'.1 p hp (hole1 p hp hn))
   -- the two runs' `RtPost`s
   have R1 : RtPost rt S σ σ1 (fun p ↦ InRange (vecA m0) 24 p ∨ InRegions (h.block c.size) p ∨
       InRegions (h'.block c.size) p) m0 m1 := by
@@ -884,7 +891,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
     hdrAt_of (fun i hi ↦ hk3 _ (hk2 _ (mapped24 F.hdr i hi))) (g0'.trans hc1) (g1'.trans hp1)
       (by rw [g2', hl1]) (by rw [hcap', ← hfull]; omega), hlt',
     fun b hb ↦ ⟨hl2 ▸ (hbl' b hb).1, fun i hi ↦ hk3 _ ((hbl' b hb).2.1 i hi), (hbl' b hb).2.2⟩,
-    bytesAt_append' hkeep ?_, .inr ⟨hfull, hcap', hal', hl2.trans hlive', ?_⟩, ?_, ?_⟩
+    bytesAt_append' hkeep ?_, .inr ⟨hfull, hcap', hal', hl2.trans hlive', ?_⟩, ?_, ?_, hole'⟩
   · rw [bytesOf_length]
     change BytesAt _ (slotB c.size m1) e at hel
     rwa [slotB, hP1, hL1] at hel
@@ -923,7 +930,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
 
 
 /-- **A copy of `push_mut` meets `PushGrowSpecFor`**, given its walks' checks, its `grow_one`'s
-contract and `32` bytes of stack above `grow_one`'s: with room, `push_mut_gen`'s run; full,
+contract and `32` bytes of stack above `grow_one`'s: with room, `push_mut_run`; full,
 `full_run`. -/
 theorem push_grow_gen {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {align Sg : Nat}
     (hgrow : GrowOneSpecFor c.grow c.size align rt Sg) (hS : Sg + 32 ≤ S) :
@@ -934,9 +941,8 @@ theorem push_grow_gen {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code
   obtain ⟨f0, -, -⟩ := fields_of (pf_of hpre).hdr
   have hle := hpre.2.2.1.2.2.2
   rcases Nat.lt_or_ge len h.cap.toNat with hlt | hge
-  · have hr := push_mut_gen (rt := rt) hc hp hS32 σ e m0 (room_pre hpre hlt)
-    rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym] at hr
-    exact hr.mono fun st ⟨h1, h2, h3⟩ ↦ .inl ⟨h1, h2, room_post hpre hlt hS32 hc.pos h3⟩
+  · exact (push_mut_run (rt := rt) hc hp hS32 (room_pre hpre hlt)).mono fun st ⟨h1, h2, h3, h4⟩ ↦
+      .inl ⟨h1, h2, room_post hpre hlt hS32 hc.pos h3 h4⟩
   · exact full_run hc hg hp hgrow hS hpre (by omega)
 
 end
