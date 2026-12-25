@@ -31,10 +31,25 @@ namespace ProverAsm.Witness.EntryImg
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverAsm.Statement ProverAsm.Statement.X64
 
+/-! The number of the read-only sections, one lemma for each mode: the kernel builds the whole list each time. -/
+
+private theorem jlay_rodataLen_kept : (jlay false).rodataAddrs.length = jspec.rodataSecs.length := by
+  decide +kernel
+
+private theorem jlay_rodataLen_relaxed : (jlay true).rodataAddrs.length = jspec.rodataSecs.length := by
+  decide +kernel
+
+private theorem jlay_rodataLen (neg : Bool) : (jlay neg).rodataAddrs.length = jspec.rodataSecs.length := by
+  cases neg
+  · exact jlay_rodataLen_kept
+  · exact jlay_rodataLen_relaxed
+
+private theorem jlay_instrLen (neg : Bool) : (jlay neg).instrSizes.length = jspec.codeFns.length :=
+  List.length_map _
+
 /-- The layout passes `mkX64Host`'s checks, each decided by the kernel. -/
 theorem jlay_structuralOk (neg : Bool) : (jlay neg).structuralOk jspec = true :=
-  structuralOk_of_linear jspec (jlay neg) (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel)
-    (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel) (by cases neg <;> decide +kernel)
+  structuralOk_of_linear jspec (jlay neg) rfl (jlay_instrLen neg) (jlay_rodataLen neg) rfl rfl
     (jlay_flatLen neg) (jlay_linearSecs neg) (jlay_labels neg)
 
 /-- **The joint witness's host**, in the mode `neg` of the link. Not an instance: each use names it. -/
@@ -194,7 +209,9 @@ theorem runtimeContracts (neg : Bool) (S Sw : Nat) (cell : BitVec 64) (off : Nat
 /-- **`SCRATCH`'s offset is a negative one in the relaxed mode**, `-0xA0` modulo `2 ^ 64`, and `0` in the other. -/
 theorem jhost_scratchOff (neg : Bool) : @hostScratchOff (jlabels neg) = modOff neg := by
   have h0 : @LabelsAt (jlabels neg) secLabels (secAddrs neg) := labelsAt_of_secs (jlay_structuralOk neg) rfl
-  have hs : @addrOf (jlabels neg) scratchDtpoffLabel = BitVec.ofNat 64 (modOff neg) := h0 0 (Nat.succ_pos _)
+  unfold secLabels secAddrs at h0
+  have h1 := @LabelsAt.left (jlabels neg) _ _ _ _ h0 rfl
+  have hs : @addrOf (jlabels neg) scratchDtpoffLabel = BitVec.ofNat 64 (modOff neg) := h1 0 (by decide)
   refine (congrArg BitVec.toNat hs).trans ((BitVec.toNat_ofNat _ _).trans (Nat.mod_eq_of_lt ?_))
   cases neg <;> decide +kernel
 

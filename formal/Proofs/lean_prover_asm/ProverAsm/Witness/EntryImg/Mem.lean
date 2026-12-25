@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.StdStatics
 public import ProverAsm.Witness.EntryImg.Layout
 public import ProverAsm.Witness.EntryImg.Rodata
 public import ProverAsm.Runtime.LibcWitness.Heap
