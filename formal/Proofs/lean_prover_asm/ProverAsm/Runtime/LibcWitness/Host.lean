@@ -91,7 +91,9 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
 /-- **The witness host.** -/
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
-theorem host_all : host.prog.all noZmmsDf = true := by heavy_decide
+theorem host_all : host.prog.all noZmmsDf = true := by
+  rw [show host.prog = lay.flatProg spec from mkX64Host_prog spec lay lay_structuralOk]
+  heavy_decide
 
 theorem host_dfKept : DfKept := dfKept_of_all host_all
 

@@ -24,36 +24,8 @@ set_option Elab.async false
 
 /-! ## The ends' check, as the code computes it -/
 
-theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  have hi8 : i < 8 := hi
-  simp only [low, BitVec.replaceLow, BitVec.getLsbD_setWidth]
-  change (decide (i < 8) && (decide (i < 64) && ((x.drop 8) ++ y).getLsbD i)) = _
-  rw [BitVec.getLsbD_append]
-  simp [hi8, show i < 64 by omega]
-
 section
 variable [Kraken.Labels] {E : Env}
-
-/-- `setne` into a byte, then `test`: the condition. -/
-theorem ev_testc (x : Sym) (c : SBool) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))
-      (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))) (.lit 0)).eval E = !c.eval E := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E)
-    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BinOp.apply .merge .W8 (x.eval E)
-    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = _
-  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
-  cases c.eval E <;> decide
-
-/-- A byte set to `1`, then `test`: not zero. -/
-theorem ev_test1 (x : Sym) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.lit 1)) (.bin .merge .W8 x (.lit 1))) (.lit 0)).eval E =
-      false := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))
-    (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = _
-  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
-  decide
 
 /-- The length's parity, as `test $1`. -/
 theorem ev_odd {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) :
@@ -80,64 +52,6 @@ end
 
 /-! ## The merge's output -/
 
-/-- **The output is a sorted permutation of the elements**, when the halves are sorted permutations of theirs. -/
-theorem out_sorted_perm {xs W : List T} (hWl : W.length = xs.length) (hWlp : (W.take (hl xs)).Perm (srcL xs))
-    (hWls : (W.take (hl xs)).Pairwise Le) (hWrp : (W.drop (hl xs)).Perm (srcR xs))
-    (hWrs : (W.drop (hl xs)).Pairwise Le) :
-    (out tripleKey.key W (hl xs)).Perm xs ∧ (out tripleKey.key W (hl xs)).Pairwise Le := by
-  have hh : hl xs ≤ W.length := by rw [hWl]; exact Nat.div_le_self _ _
-  refine ⟨(out_perm _ hh).trans ?_, out_sorted _ hh hWls hWrs⟩
-  exact (List.Perm.of_eq (List.take_append_drop (hl xs) W).symm).trans
-    ((hWlp.append hWrp).trans (List.Perm.of_eq (List.take_append_drop (hl xs) xs)))
-
-/-- **The ends after `h` steps**: for an even length they met; for an odd one, one element is left, the left run's
-when it is not spent, and after it they meet. -/
-theorem od_lists {xs W V : List T} {a b p q : Nat} (hWl : W.length = xs.length) (h1 : 1 ≤ hl xs)
-    (hE : a ≤ hl xs ∧ p ≤ hl xs ∧ b ≤ xs.length - hl xs ∧ q ≤ xs.length - hl xs ∧
-      (mT tripleKey.key W (hl xs)).drop (hl xs) =
-        ((lT (hl xs)).drop a).merge ((rT (hl xs) xs.length).drop b) (tle tripleKey.key W) ∧
-      (mT tripleKey.key W (hl xs)).take (xs.length - hl xs) =
-        ((lT (hl xs)).take p).merge ((rT (hl xs) xs.length).take q) (tle tripleKey.key W) ∧
-      V.length = xs.length ∧ V.take (hl xs) = (out tripleKey.key W (hl xs)).take (hl xs) ∧
-      V.drop (xs.length - hl xs) = (out tripleKey.key W (hl xs)).drop (xs.length - hl xs)) :
-    a + b = hl xs ∧ p + q = xs.length - hl xs ∧
-      (xs.length % 2 = 0 → p = a ∧ q = b ∧ V = out tripleKey.key W (hl xs)) ∧
-      (xs.length % 2 = 1 → (if a < p then p = a + 1 ∧ q = b else p = a ∧ q = b + 1) ∧
-        (if a < p then a < hl xs else hl xs + b < xs.length) ∧
-        V.set (hl xs) (W.getD (if a < p then a else hl xs + b) default) = out tripleKey.key W (hl xs)) := by
-  have hh : hl xs = xs.length / 2 := rfl
-  obtain ⟨ha, hp, hb, hq, hD, hT, hVl, hVt, hVd⟩ := hE
-  rw [← hWl] at hD hT hb hq hVd hVl
-  have hmL := mT_length tripleKey.key (L := W) (h := hl xs) (by omega)
-  have hoL : (out tripleKey.key W (hl xs)).length = W.length := by rw [out, List.length_map, hmL]
-  obtain ⟨hab, hpq⟩ := ends_counts _ (by omega) (by omega) ha hb hp hq hD hT
-  refine ⟨hab, by omega, fun he => ?_, fun ho => ?_⟩
-  · rw [show W.length - hl xs = hl xs by omega] at hT hVd
-    have := meet tripleKey.key hD hT ha hp
-    exact ⟨this, by omega, eq_of_ends (k := hl xs) hVt (by rw [hVd])⟩
-  · rw [show W.length - hl xs = hl xs + 1 by omega] at hT hVd
-    have hc := count_between tripleKey.key (i := hl xs) (j := hl xs + 1) (by omega) hD hT ha hp
-    have hle : (((mT tripleKey.key W (hl xs)).drop (hl xs)).take (hl xs + 1 - hl xs)).countP
-        (fun x => decide (x < hl xs)) ≤ 1 :=
-      (List.countP_le_length).trans (by simp only [List.length_take]; omega)
-    obtain ⟨h1', h2'⟩ := odd_next tripleKey.key hD hT ha hp (by omega)
-    have hk : hl xs < (mT tripleKey.key W (hl xs)).length := by omega
-    have hx : (out tripleKey.key W (hl xs)).getD (hl xs) default =
-        W.getD (if a < p then a else hl xs + b) default := by
-      rw [out_getD _ hk]
-      by_cases hap : a < p
-      · rw [(h1' hap).2.1]; simp only [hap, ↓reduceIte]
-      · rw [(h2' hap).2.1]; simp only [hap, ↓reduceIte]
-    refine ⟨?_, ?_, eq_of_ends (k := hl xs + 1)
-      (set_front (by rw [hVl, hoL]) (by omega) hVt hx) ?_⟩
-    · by_cases hap : a < p
-      · simp only [hap, ↓reduceIte]; omega
-      · simp only [hap, ↓reduceIte]; omega
-    · by_cases hap : a < p
-      · simp only [hap, ↓reduceIte]; exact (h1' hap).1
-      · simp only [hap, ↓reduceIte]; have := (h2' hap).1; omega
-    · rw [drop_set_lt (by omega), hVd]
-
 /-! ## The step -/
 
 section
@@ -154,7 +68,7 @@ theorem od_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have hh : hl xs = xs.length / 2 := rfl
   obtain ⟨hS0, -⟩ := stack_bounds hpre.1
   have hV := hE.2.2.2.2.2.2.2.2.2
-  obtain ⟨hab, hpq, hev, hodd⟩ := od_lists hWl h1 (by
+  obtain ⟨hab, hpq, hev, hodd⟩ := od_lists tripleKey.key hWl h1 (by
     obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, -⟩ := hE
     exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩)
   have ha := hE.1
@@ -162,7 +76,7 @@ theorem od_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have hb := hE.2.2.1
   have hq := hE.2.2.2.1
   have hVl := hE.2.2.2.2.2.2.1
-  obtain ⟨hop, hos⟩ := out_sorted_perm hWl hWlp hWls hWrp hWrs
+  obtain ⟨hop, hos⟩ := out_sorted_perm tripleKey.key hWl hWlp hWls hWrp hWrs
   -- the cut's regions and values
   let E := od.envAt k g st.data
   have hR : ∀ r, E.regions[r]? = (od.rs[r]?).map fun (p : Nat × Nat) => (g p.1, p.2) := Cut.regions_get od.toCut g

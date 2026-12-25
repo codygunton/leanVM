@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Steps1
 public import ProverX64V3Clmul.Ntt.Transform.Walks2
+public import ProverAsm.Heavy
 
 /-!
 # `transform`'s returns

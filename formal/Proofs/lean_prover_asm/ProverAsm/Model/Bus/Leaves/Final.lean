@@ -169,6 +169,35 @@ theorem onesOf_spec {blocks : List LeafBlock} {lens : Nat → Nat} {cols : Array
         fun b ↦ (b.offset + b.rows, b.offset + 2 ^ b.kappa))
     exact this.imp fun h ↦ by simpa using h
 
+/-- **A side's runs of padding leaves are nonempty and end inside its leaves**: each run of a chunked
+block `b` is `b.offset + b.rows .. b.offset + 2^b.kappa` with `b.rows < 2^b.kappa`, and the block is
+inside the side's `lens` (`Tiling.inside`, the Rust's `assert!` "the blocks tile the leaves"). -/
+theorem onesOf_bounds {blocks : List LeafBlock} {lens : Nat → Nat} (ht : Tiling blocks lens) (s : Nat) :
+    ∀ r ∈ onesOf (blocks.filter fun b ↦ b.side = s), r.1 < r.2 ∧ r.2 ≤ lens s := by
+  intro r hr
+  unfold onesOf at hr
+  rw [List.mem_mergeSort] at hr
+  obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hr
+  rw [List.mem_filter, List.mem_filter, decide_eq_true_iff, decide_eq_true_iff] at hb
+  obtain ⟨⟨hbm, rfl⟩, -, hrows⟩ := hb
+  have hin := ht.inside b hbm
+  exact ⟨show b.offset + b.rows < b.offset + 2 ^ b.kappa by omega,
+    show b.offset + 2 ^ b.kappa ≤ lens b.side from hin⟩
+
+/-- **Disjoint nonempty runs inside `n` cells number at most `n`**: runs sorted so that each ends
+before the next starts (`LeavesOf`'s order), each nonempty, from `lo` on and ending by `n`. -/
+theorem length_le_of_runs {n : Nat} : ∀ (l : List (Nat × Nat)) (lo : Nat),
+    (∀ r ∈ l, lo ≤ r.1 ∧ r.1 < r.2 ∧ r.2 ≤ n) → l.Pairwise (fun r r' ↦ r.2 ≤ r'.1) → lo ≤ n →
+      l.length + lo ≤ n
+  | [], _, _, _, hlo => by simpa using hlo
+  | r :: t, lo, h, hp, _ => by
+    obtain ⟨h1, h2, h3⟩ := h r List.mem_cons_self
+    rw [List.pairwise_cons] at hp
+    have ih := length_le_of_runs t r.2
+      (fun r' hr' ↦ ⟨hp.1 r' hr', (h r' (List.mem_cons_of_mem _ hr')).2⟩) hp.2 h3
+    simp only [List.length_cons]
+    omega
+
 /-- **`build_leaves`' trees**: on sides laid out by `layout`, side `s`'s leaves are its cells'
 targets, its fours and sixteens the products of four and of sixteen of its cells padded with ones,
 and its runs of ones are cells whose leaf is `1`, sorted. -/
@@ -299,6 +328,21 @@ theorem buildLeaves_target (sides : List Side) (cols pub : Array (Array K))
     · obtain rfl : q = 0 := by omega
       rw [hP, getElem?_writeAt_hi (by omega) (by simp [size_paddedProducts, hf160]) (by omega)
         (v := some 1) (by simp [getElem?_paddedProducts, hf160, prodOpt]), hF16]
+
+/-- **`build_leaves`' runs end inside its leaves**: on sides laid out by `layout`, each run of side
+`s` is nonempty and ends at most at the side's leaf count, `values`' size. With `prove_products_with`'s
+`values.len() ≤ 2^mu` (`LeavesOf`'s `StoresLevel`), each run ends by `2^D`. -/
+theorem buildLeaves_ones_bounds (sides : List Side) (cols pub : Array (Array K))
+    (hlay : ∀ (s : Nat) (hs : s < sides.length), sides[s].2.1.offsets = (stackOffsets (kappas sides[s])).1)
+    (s : Nat) :
+    ∀ r ∈ (buildLeaves sides cols pub s).ones, r.1 < r.2 ∧ r.2 ≤ (buildLeaves sides cols pub s).values.size := by
+  intro r hr
+  have hr' : r ∈ onesOf ((leafBlocks sides cols.size).filter fun b ↦ b.side = s) := hr
+  have hb := onesOf_bounds (tiling_leafBlocks sides cols.size hlay) s r hr'
+  have hsz := (buildLeaves_target sides cols pub hlay s).1
+  refine ⟨hb.1, ?_⟩
+  rw [hsz]
+  exact hb.2
 
 end ProverAsm.Model.Bus.Leaves
 

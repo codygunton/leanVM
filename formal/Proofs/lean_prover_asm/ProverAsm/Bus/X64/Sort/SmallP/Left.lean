@@ -25,22 +25,8 @@ set_option Elab.async false
 
 /-! ## Facts every insertion leaf shares -/
 
-theorem getD_take {L : List T} {n j : Nat} (h : j < n) : (L.take n).getD j default = L.getD j default := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt h, ← List.getD_eq_getElem?_getD]
-
 /-- A key the code reads, as a number. -/
 theorem kb_eq (L : List T) (j : Nat) : kb tripleKey L j = BitVec.ofNat 64 (L.getD j default).2.2 := rfl
-
-theorem toNat_small {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
-
-/-- An insertion's presorted part past its source's end: all of it, sorted. -/
-theorem ins_over {src L : List T} {i : Nat} (hI : Ins src L i) (hi : src.length ≤ i) :
-    L.Perm src ∧ L.Pairwise Le ∧ L.take i = L := by
-  obtain ⟨hl, -, hp, hs⟩ := hI
-  rw [List.take_of_length_le (by omega)] at hp hs ⊢
-  rw [List.take_of_length_le hi] at hp
-  exact ⟨hp, hs, rfl⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
@@ -408,12 +394,12 @@ theorem fillC (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat
     (hn : lo + 24 ≤ n) (hw : writesWithin Sy (frD ++ [(2, lo, lo + 24)]) = true) (hcp : cpW Sy 2 lo tmpW = true)
     (hdf : st.data.df = false) (hinv : rt.Inv σ st.data.dmem) (hv : EAt st.data (reg m0 .rdi) xs)
     (h26 : (A.envAt k g st.data).vars 26 = (A.envAt k g st.data).load 1 16 8)
-    (hI : Ins src L i) (hil : i < src.length) (hoi : o + i < xs.length)
+    (hI : InsT src L i) (hil : i < src.length) (hoi : o + i < xs.length)
     (hsg : src.getD i default = xs.getD (o + i) default) (hM : 24 * (o + i + 1) ≤ 1152) (hp1 : 1 ≤ p) (hpi : p ≤ i)
     (hsc : EAt st.data (el (sp m0) o) ((holeAt L (p - 1) i (L.getD (p - 1) default)).take (i + 1)))
     (hlt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2)
     (hle : 1 < p → (L.getD (p - 2) default).2.2 ≤ (L.getD i default).2.2) :
-    Base rt σ st'.data ∧ EAt st'.data (reg m0 .rdi) xs ∧ Ins src (holeAt L (p - 1) i (L.getD i default)) (i + 1) ∧
+    Base rt σ st'.data ∧ EAt st'.data (reg m0 .rdi) xs ∧ InsT src (holeAt L (p - 1) i (L.getD i default)) (i + 1) ∧
       EAt st'.data (el (sp m0) o) ((holeAt L (p - 1) i (L.getD i default)).take (i + 1)) ∧
       SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) (frD ++ [(2, lo, lo + 24)])) ∧
       ∀ a, InLim (A.envAt k g st.data) [(2, lo, lo + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
@@ -488,7 +474,7 @@ theorem keepR (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E :
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[2]? = some (el (sp m0) t, n))
     (hlo : 24 * t + (lo + 24) ≤ 24 * hl xs) {d d' : DataMem}
     (hso : SameOutside d d' (InLim E (frD ++ [(2, lo, lo + 24)]))) {p0 : Nat} {R : List T}
-    (hIR : Ins (srcR xs) R p0) (hscR : ElemsAt TripleAt 24 d (el (sp m0) (hl xs)) (R.take p0)) :
+    (hIR : InsT (srcR xs) R p0) (hscR : ElemsAt TripleAt 24 d (el (sp m0) (hl xs)) (R.take p0)) :
     ElemsAt TripleAt 24 d' (el (sp m0) (hl xs)) (R.take p0) := by
   have h32 := hpre.2
   have hh : hl xs = xs.length / 2 := rfl

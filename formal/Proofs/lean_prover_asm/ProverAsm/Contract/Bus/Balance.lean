@@ -282,18 +282,27 @@ def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## The theorems -/
 
-/-- The stack each entry point uses, and the runtime's callees' budget. -/
+/-- The stack each entry point uses, the runtime's callees' budget, and the stack a worker thread gives a job. -/
 structure Frames where
   rt : Nat
+  /-- The stack a worker thread gives a job: `drain`'s contract holds at every budget from `rt` up to it
+  (`RuntimeContracts`' `Sw`). -/
+  worker : Nat
   balance : Nat
   coarsen : Nat
   /-- The offset of the dispatcher's `SCRATCH` in its block of thread-local storage (`@DTPOFF`). -/
   scratchOff : Nat
 
 /-- **The x86-64 contracts of the bus balance and its model-shaped callees**, on any host placing the pinned
-functions (`placed`) and under the runtime's contracts. -/
+functions (`placed`) and under the runtime's contracts.
+
+`prove_balance` dispatches on the thread pool (`build_leaves`' job, and its callees'), and each job calls the
+runtime from below its own frame (a `drain_into_slots` trampoline calls `__tls_get_addr`), so it takes `drain`'s
+contract at every budget from `F.rt` to the workers' `F.worker`, as the end statements' `RuntimeContracts` gives
+it. `Contracts` at `F.rt` gives `drain`'s contract at `F.rt` only. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     BalanceSpec rt F.balance cell tb F.scratchOff
   coarsen : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → CoarsenSpec rt F.coarsen
 

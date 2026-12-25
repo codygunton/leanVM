@@ -43,7 +43,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st') ∨ AtStop st') st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, hhk, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, h21, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
@@ -187,7 +187,12 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
       (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))
-    ⟨hPc, by simpa using hreg2, List.nodup_range⟩ rfl
+    ⟨hPc, by simpa using hreg2, List.nodup_range, by
+      -- the ≥ 21 branch: `driftsort_main` sorts a nonempty slice
+      rw [List.length_range]; simp only [decide_eq_false_iff_not] at h21; omega,
+      -- the buffer, a live block, ends below `2^64` (`LiveMapped`)
+      by rw [List.length_range, hrdi]
+         exact (hrt1.2.1.1.2.2 (g 26, 8 * sizes.length) (by rw [hbuf.2.1]; simp)).2.2.2.2.2⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨

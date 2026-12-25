@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Link
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -117,19 +116,19 @@ theorem z_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wZ ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · -- the root
-    obtain ⟨hsame, hB', -, hroot⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by heavy_decide) hcd.1
+    obtain ⟨hsame, hB', -, hroot⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by decide +kernel) hcd.1
     have hB2 := next_std (B := zc) (P' := PZc rt σ0 m0 fr) (σ := [(19, .ptr 4 0)]) (p := 4) (lim := []) hA hm hpc
-      (by heavy_decide) rfl rfl (by heavy_decide) (fresh2_none (by decide))
+      (by decide +kernel) rfl rfl (by decide +kernel) (fresh2_none (by decide))
       ⟨n, h, kk, j, hs, hck, hB', hroot rfl, by rw [gOf_ptr rfl rfl]; exact h19⟩
     refine .done _ (.inr ⟨26, _, hB2, ?_⟩)
     rw [μ_zc, μ_z, gOf_ptr rfl rfl]
     dsimp only
     omega
   · -- below the root
-    obtain ⟨hsame, hB', hpar, -⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by heavy_decide) hcd.1
+    obtain ⟨hsame, hB', hpar, -⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by decide +kernel) hcd.1
     obtain ⟨hj1, hl⟩ := hpar rfl
     have hB2 := next_std (B := zl) (P' := PZl rt σ0 m0 fr) (σ := [(19, .ptr 4 0), (25, .load 4 0 8)]) (p := 4) (lim := []) hA hm
-      hpc (by heavy_decide) rfl rfl (by heavy_decide) (parent_fresh hpre hS hA hc hm hs hj1 (by decide) hl)
+      hpc (by decide +kernel) rfl rfl (by decide +kernel) (parent_fresh hpre hS hA hc hm hs hj1 (by decide) hl)
       ⟨n, h, kk, j, hs, hck, hB', hj1, by rw [gOf_ptr rfl rfl]; exact h19, by rw [gOf_some rfl]; exact hl⟩
     refine .done _ (.inr ⟨24, _, hB2, ?_⟩)
     rw [μ_zl, μ_z, gOf_ptr rfl rfl]
@@ -150,10 +149,10 @@ theorem za_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     have hcd' : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 4 0 8) (.load 4 0 8)) (.lit 0)).eval
         (za.envAt k g st.data) = false := by
       have := hcd.1; simp only [SBool.eval, Bool.not_eq_true'] at this; exact this
-    obtain ⟨hsame, hB', hpar, -⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by heavy_decide) hcd'
+    obtain ⟨hsame, hB', hpar, -⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by decide +kernel) hcd'
     obtain ⟨hj1, hl⟩ := hpar rfl
     have hB2 := next_std (B := zl) (P' := PZl rt σ0 m0 fr) (σ := [(19, .ptr 4 0), (25, .load 4 0 8)])
-      (p := 4) (lim := []) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
+      (p := 4) (lim := []) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
       (parent_fresh hpre hS hA hc hm hs hj1 (by decide) hl)
       ⟨n, h, kk, j + 1, hs, hck, hB', hj1, by rw [gOf_ptr rfl rfl]; exact h25,
         by rw [gOf_some rfl]; exact hl⟩
@@ -165,9 +164,9 @@ theorem za_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     have hcd' : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 4 0 8) (.load 4 0 8)) (.lit 0)).eval
         (za.envAt k g st.data) = true := by
       have := hcd.1; simp only [SBool.eval, Bool.not_eq_false'] at this; exact this
-    obtain ⟨hsame, hB', -, hroot⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by heavy_decide) hcd'
+    obtain ⟨hsame, hB', -, hroot⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by decide +kernel) hcd'
     have hB2 := next_std (B := zc) (P' := PZc rt σ0 m0 fr) (σ := [(19, .ptr 4 0)]) (p := 4) (lim := []) hA hm hpc
-      (by heavy_decide) rfl rfl (by heavy_decide) (fresh2_none (by decide))
+      (by decide +kernel) rfl rfl (by decide +kernel) (fresh2_none (by decide))
       ⟨n, h, kk, j + 1, hs, hck, hB', hroot rfl, by rw [gOf_ptr rfl rfl]; exact h25⟩
     refine .done _ (.inr ⟨26, _, hB2, ?_⟩)
     rw [μ_zc, μ_za, gOf_ptr rfl rfl]
@@ -195,9 +194,9 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
     have := path_inj hpre hs hj1 hj (by simpa [Step.blk] using congrArg Prod.fst he)
     omega
   refine Eventually.mono (free_step (B := za) (P' := PZa rt σ0 m0 fr) (p := 5) (res := [])
-    hfree hSr hpre hA rfl (by decide) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hx hxF
-    hFb h19 hB.1 (fun b n' hb => ⟨_, ⟨hx1, hyF⟩, hyx, ?_⟩) rfl (by simp) (by heavy_decide)
-    (by heavy_decide) rfl rfl (fun _ _ => fresh2_none (by decide))
+    hfree hSr hpre hA rfl (by decide) hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hx hxF
+    hFb h19 hB.1 (fun b n' hb => ⟨_, ⟨hx1, hyF⟩, hyx, ?_⟩) rfl (by simp) (by decide +kernel)
+    (by decide +kernel) rfl rfl (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 hit => ⟨n, h, kk, j, hs, hck, baseB_iter hit (hfx ▸ hM2) hB, hj1, h25⟩)
     fun st2 hA2 => .inr ⟨25, g, hA2, ?_⟩
   · replace hb : some (g 25, 544) = some (b, n') := hb
@@ -221,8 +220,8 @@ theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wZc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := zf) (P' := PZf rt σ0 m0 fr) (p := 4) (res := [])
-    hfree hSr hpre hA rfl (by decide) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hx hxF
-    hFb h19 hB.1 (fun b n' hb => by cases hb) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl (fun _ _ => fresh2_none (by decide))
+    hfree hSr hpre hA rfl (by decide) hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hx hxF
+    hFb h19 hB.1 (fun b n' hb => by cases hb) rfl (by simp) (by decide +kernel) (by decide +kernel) rfl rfl (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 hit => ⟨by rw [hstep]; exact baseB_iter hit (hall ▸ hfx ▸ hM2) hB, ?_, by rw [hstep],
       by rw [hstep]⟩)
     fun st2 hA2 => .inr ⟨27, g, hA2, ?_⟩

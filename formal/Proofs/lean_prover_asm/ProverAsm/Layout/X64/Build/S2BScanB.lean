@@ -425,11 +425,13 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         rw [beq_iff_eq] at hrdi
         rw [show reg st1.data .rdi = st1.data.regs.get64 .rdi from rfl, hm.regs _ _ hrdi]
         rfl
-      refine (mallocB h hS8 hSr hmal hRO (B := cM1 n) (xs := rsP) (ys := rsP) (dx := []) (ax := [])
+      refine (allocB h hS8 hSr (l := "malloc")
+        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+        (al := fun m => MallocAligned (reg m .rdi).toNat) hmal hRO (B := cM1 n) (xs := rsP) (ys := rsP) (dx := []) (ax := [])
         (cA_rs n) (cA_dirty n) (cA_labels n) (cA_alookup n) (cA_dirtyIn n) (cM1_rs n) (cM1_bounds n)
-        (cM1_aliases n) rfl rfl (res := 166) (by decide) (lf := lf)
+        (cM1_aliases n) rfl (res := 166) (by decide) (lf := lf)
         (σB_ge (e := e) fun q hq => by rw [hex] at hq; exact absurd hq List.not_mem_nil)
-        hA hb (fun σ hr _ => extraOff_pl h hRO (fun r hr2 b n' hb' => by
+        (fun _ _ h => absurd h List.not_mem_nil) hA hb (fun σ hr _ => extraOff_pl h hRO (fun r hr2 b n' hb' => by
             rw [show ((cA n).envAt k g st.data).regions = (cA n).regions g from rfl, Cut.regions_get, cA_rs] at hb'
             rcases (show r = rD + 2 ∨ rD + 3 ≤ r by omega) with rfl | h3
             · rw [show (rsB rsP)[rD + 2]? = some (171, 5040) from rfl, Option.map_some, Option.some.injEq,
@@ -437,8 +439,9 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
               exact ⟨hb'.1.symm, hb'.2.symm⟩
             · rw [List.getElem?_eq_none (by show (rsB rsP).length ≤ r; exact h3)] at hb'
               cases hb') hpl hlen hr)
-        hm hpc (by simpa using hrsp) hrdi' (by decide) hP3 hok hcov
-        fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl _ hnew => ?_).mono fun _ h => .inr (.inl h)
+        hm hpc (by simpa using hrsp) (fun _ hpre hdf => ⟨hpre, by rw [hrdi']; decide, hdf⟩) hrdi' (by decide) hP3
+        hok hcov
+        fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl _ _ _ _ hnew => ?_).mono fun _ h => .inr (.inl h)
       set env := (cA n).envAt k g st.data
       set g2 := gC (σB e lf.S) [(.rax, 166)] [] env st2.data
       have hgv := σIs_gOf hσ env
