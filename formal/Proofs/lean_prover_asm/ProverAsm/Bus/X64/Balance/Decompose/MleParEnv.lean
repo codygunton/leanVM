@@ -25,15 +25,16 @@ setup, not `BalancePre`) and its carry through the sides loop (`PSideG`) are not
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Commit.MleEvalPar
-open ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance
+open ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Statement.Bus.X64
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
 /-- `oneLabel`'s table is `F192::ONE`'s 24 bytes. -/
-theorem one_bytes : wordBytes 1 ++ List.replicate 16 0 = wordsLE [1, 0, 0] := by decide +kernel
+theorem one_bytes : LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0 = wordsLE [1, 0, 0] := by decide +kernel
 
 /-- **Each of `mle_eval_par`'s tables is one of `prove_balance`'s.** -/
 theorem oodTables_mem {t : Label × List UInt8} (ht : t ∈ oodTables) : t ∈ balanceRodata := by
@@ -45,7 +46,10 @@ theorem oodTables_mem {t : Label × List UInt8} (ht : t ∈ oodTables) : t ∈ b
   · simp [balanceRodata, productsRodata, eqRodata, reduceShuffleBytes, reduceNibbles]
   · simp [balanceRodata, productsRodata, eqRodata, layersShuffleBytes, reduceShuffleBytes, reduceNibbles]
   · simp [balanceRodata, reduceShuffleBytes, reduceNibbles]
-  · simp [balanceRodata, productsRodata, oneLabel, one_bytes]
+  · have h : (oneLabel, wordsLE [1, 0, 0]) ∈ productsRodata :=
+      List.mem_append_left _ (List.mem_append_left _ (by simp [oneLabel]))
+    rw [one_bytes]
+    exact List.mem_append_right _ h
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -107,6 +111,8 @@ theorem mleEvalParPre_of_env {table : List K} {point : List E} {m : MachineData}
   ⟨hdf, hrsp, hrt, hpool, hks, hlen, hpt, hn, h63, hres, tablesAt_ood htab, vtables_ood hvt, henv.safe,
     henv.regionsRo, henv.scratchPre, henv.panicFree, henv.sharedApart, henv.scratchOff, henv.tlsMapped,
     henv.tlsOffset, henv.inTaskClear, henv.workerTls⟩
+
+end
 
 end
 
