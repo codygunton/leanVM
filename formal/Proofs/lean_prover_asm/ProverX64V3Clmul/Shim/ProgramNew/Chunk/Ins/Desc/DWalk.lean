@@ -17,6 +17,12 @@ From `DC L` (a node of `L` entries, the length a known value, `Match.withKnownBy
 
 `leafOk L` decides that a leaf is one of these (its edge's check among them); `walk_ok` checks it
 for every leaf of every walk. From `DN i`, one walk per `i`, to `DC`.
+
+Each check is one `decide +kernel` that runs the walk and checks its leaves (`dChk`, `dnChk`, as
+`SplitWalk`'s). The leaves are not written down (`sym_walk`): the loop's `seta %dl; sbbb $0, %dl`
+puts RDX's value twice into its next value, so a leaf after `i` rounds has `2^i` copies of it as a
+literal, and the literals, not the checks, took most of the module's time. The kernel reads RDX's
+value only where a check does.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
@@ -128,88 +134,38 @@ def okS (L i : Nat) (lf : Leaf) : Bool :=
 def leafOk (L : Nat) (lf : Leaf) : Bool :=
   okI L lf || (List.range 12).any fun i => okF L i lf || okN L i lf || okM L i lf || okS L i lf
 
-/-! ## The walks -/
+/-! ## The walks and their checks -/
 
-sym_walk wD0 := run code jt dcuts (DC 0).i (SD 0)
-sym_walk wD1 := run code jt dcuts (DC 1).i (SD 1)
-sym_walk wD2 := run code jt dcuts (DC 2).i (SD 2)
-sym_walk wD3 := run code jt dcuts (DC 3).i (SD 3)
-sym_walk wD4 := run code jt dcuts (DC 4).i (SD 4)
-sym_walk wD5 := run code jt dcuts (DC 5).i (SD 5)
-sym_walk wD6 := run code jt dcuts (DC 6).i (SD 6)
-sym_walk wD7 := run code jt dcuts (DC 7).i (SD 7)
-sym_walk wD8 := run code jt dcuts (DC 8).i (SD 8)
-sym_walk wD9 := run code jt dcuts (DC 9).i (SD 9)
-sym_walk wD10 := run code jt dcuts (DC 10).i (SD 10)
-sym_walk wD11 := run code jt dcuts (DC 11).i (SD 11)
+/-- The walk `t` ends, each leaf passing `p`. -/
+def allLeaves (t : Option (List Leaf)) (p : Leaf → Bool) : Bool :=
+  match t with
+  | some lv => lv.all p
+  | none => false
 
+/-- A walk that passes `allLeaves` ends, its leaves passing `p`. -/
+theorem allLeaves_some {t : Option (List Leaf)} {p : Leaf → Bool} (h : allLeaves t p = true) :
+    ∃ lv, t = some lv ∧ lv.all p = true := by
+  match t, h with
+  | some lv, h => exact ⟨lv, rfl, h⟩
 
-sym_walk wDN0 := run code jt dcuts (DN 0).i (DN 0).S
-sym_walk wDN1 := run code jt dcuts (DN 1).i (DN 1).S
-sym_walk wDN2 := run code jt dcuts (DN 2).i (DN 2).S
-sym_walk wDN3 := run code jt dcuts (DN 3).i (DN 3).S
-sym_walk wDN4 := run code jt dcuts (DN 4).i (DN 4).S
-sym_walk wDN5 := run code jt dcuts (DN 5).i (DN 5).S
-sym_walk wDN6 := run code jt dcuts (DN 6).i (DN 6).S
-sym_walk wDN7 := run code jt dcuts (DN 7).i (DN 7).S
-sym_walk wDN8 := run code jt dcuts (DN 8).i (DN 8).S
-sym_walk wDN9 := run code jt dcuts (DN 9).i (DN 9).S
-sym_walk wDN10 := run code jt dcuts (DN 10).i (DN 10).S
-sym_walk wDN11 := run code jt dcuts (DN 11).i (DN 11).S
+/-- The descent's walk at `L` entries, its leaves checked. -/
+def dChk (L : Nat) : Bool := allLeaves (run code jt dcuts (DC L).i (SD L)) (leafOk L)
 
-/-! ## The checks -/
+theorem okD0 : dChk 0 = true := by decide +kernel
+theorem okD1 : dChk 1 = true := by decide +kernel
+theorem okD2 : dChk 2 = true := by decide +kernel
+theorem okD3 : dChk 3 = true := by decide +kernel
+theorem okD4 : dChk 4 = true := by decide +kernel
+theorem okD5 : dChk 5 = true := by decide +kernel
+theorem okD6 : dChk 6 = true := by decide +kernel
+theorem okD7 : dChk 7 = true := by decide +kernel
+theorem okD8 : dChk 8 = true := by decide +kernel
+theorem okD9 : dChk 9 = true := by decide +kernel
+theorem okD10 : dChk 10 = true := by decide +kernel
+theorem okD11 : dChk 11 = true := by decide +kernel
 
-theorem okD0 (lv : List Leaf) (h : run code jt dcuts (DC 0).i (SD 0) = some lv) :
-    lv.all (leafOk 0) = true := by
-  rw [wD0] at h; cases h; decide +kernel
-
-theorem okD1 (lv : List Leaf) (h : run code jt dcuts (DC 1).i (SD 1) = some lv) :
-    lv.all (leafOk 1) = true := by
-  rw [wD1] at h; cases h; decide +kernel
-
-theorem okD2 (lv : List Leaf) (h : run code jt dcuts (DC 2).i (SD 2) = some lv) :
-    lv.all (leafOk 2) = true := by
-  rw [wD2] at h; cases h; decide +kernel
-
-theorem okD3 (lv : List Leaf) (h : run code jt dcuts (DC 3).i (SD 3) = some lv) :
-    lv.all (leafOk 3) = true := by
-  rw [wD3] at h; cases h; decide +kernel
-
-theorem okD4 (lv : List Leaf) (h : run code jt dcuts (DC 4).i (SD 4) = some lv) :
-    lv.all (leafOk 4) = true := by
-  rw [wD4] at h; cases h; decide +kernel
-
-theorem okD5 (lv : List Leaf) (h : run code jt dcuts (DC 5).i (SD 5) = some lv) :
-    lv.all (leafOk 5) = true := by
-  rw [wD5] at h; cases h; decide +kernel
-
-theorem okD6 (lv : List Leaf) (h : run code jt dcuts (DC 6).i (SD 6) = some lv) :
-    lv.all (leafOk 6) = true := by
-  rw [wD6] at h; cases h; decide +kernel
-
-theorem okD7 (lv : List Leaf) (h : run code jt dcuts (DC 7).i (SD 7) = some lv) :
-    lv.all (leafOk 7) = true := by
-  rw [wD7] at h; cases h; decide +kernel
-
-theorem okD8 (lv : List Leaf) (h : run code jt dcuts (DC 8).i (SD 8) = some lv) :
-    lv.all (leafOk 8) = true := by
-  rw [wD8] at h; cases h; decide +kernel
-
-theorem okD9 (lv : List Leaf) (h : run code jt dcuts (DC 9).i (SD 9) = some lv) :
-    lv.all (leafOk 9) = true := by
-  rw [wD9] at h; cases h; decide +kernel
-
-theorem okD10 (lv : List Leaf) (h : run code jt dcuts (DC 10).i (SD 10) = some lv) :
-    lv.all (leafOk 10) = true := by
-  rw [wD10] at h; cases h; decide +kernel
-
-theorem okD11 (lv : List Leaf) (h : run code jt dcuts (DC 11).i (SD 11) = some lv) :
-    lv.all (leafOk 11) = true := by
-  rw [wD11] at h; cases h; decide +kernel
-
-/-- **Every leaf of the descent's walk at `L` entries** is one of the five kinds. -/
-theorem walk_ok : ∀ L, L ≤ 11 → ∀ lv, run code jt dcuts (DC L).i (SD L) = some lv →
-    lv.all (leafOk L) = true
+/-- Each descent's walk passes its check. -/
+theorem walk_chk : ∀ L, L ≤ 11 → dChk L = true
   | 0, _ => okD0
   | 1, _ => okD1
   | 2, _ => okD2
@@ -224,6 +180,17 @@ theorem walk_ok : ∀ L, L ≤ 11 → ∀ lv, run code jt dcuts (DC L).i (SD L) 
   | 11, _ => okD11
   | _ + 12, h => absurd h (by omega)
 
+/-- Each descent's walk runs. -/
+theorem walk_some (L : Nat) (hL : L ≤ 11) : ∃ lv, run code jt dcuts (DC L).i (SD L) = some lv :=
+  (allLeaves_some (walk_chk L hL)).imp fun _ h => h.1
+
+/-- **Every leaf of the descent's walk at `L` entries** is one of the five kinds. -/
+theorem walk_ok (L : Nat) (hL : L ≤ 11) (lv : List Leaf)
+    (h : run code jt dcuts (DC L).i (SD L) = some lv) : lv.all (leafOk L) = true := by
+  obtain ⟨lv', h', hok⟩ := allLeaves_some (walk_chk L hL)
+  obtain rfl := Option.some.inj (h.symm.trans h')
+  exact hok
+
 /-- `DN i → DC`: the child's address, edge `i` of the node. -/
 def σDN (i : Nat) : List (Nat × Sym) := [(80, .load 11 (368 + 8 * i) 8)]
 
@@ -234,57 +201,24 @@ def dnOk (i : Nat) (lf : Leaf) : Bool :=
     (DN i).dirty.all (covered (σDN i) [] (DN i) (DC 0)) &&
     (DN i).dirty.all (covered (σDN i) [] (DN i) (DC 11))
 
-theorem okN0 (lv : List Leaf) (h : run code jt dcuts (DN 0).i (DN 0).S = some lv) :
-    lv.all (dnOk 0) = true := by
-  rw [wDN0] at h; cases h; decide +kernel
+/-- The child's load's walk at `i`, its leaves checked. -/
+def dnChk (i : Nat) : Bool := allLeaves (run code jt dcuts (DN i).i (DN i).S) (dnOk i)
 
-theorem okN1 (lv : List Leaf) (h : run code jt dcuts (DN 1).i (DN 1).S = some lv) :
-    lv.all (dnOk 1) = true := by
-  rw [wDN1] at h; cases h; decide +kernel
+theorem okN0 : dnChk 0 = true := by decide +kernel
+theorem okN1 : dnChk 1 = true := by decide +kernel
+theorem okN2 : dnChk 2 = true := by decide +kernel
+theorem okN3 : dnChk 3 = true := by decide +kernel
+theorem okN4 : dnChk 4 = true := by decide +kernel
+theorem okN5 : dnChk 5 = true := by decide +kernel
+theorem okN6 : dnChk 6 = true := by decide +kernel
+theorem okN7 : dnChk 7 = true := by decide +kernel
+theorem okN8 : dnChk 8 = true := by decide +kernel
+theorem okN9 : dnChk 9 = true := by decide +kernel
+theorem okN10 : dnChk 10 = true := by decide +kernel
+theorem okN11 : dnChk 11 = true := by decide +kernel
 
-theorem okN2 (lv : List Leaf) (h : run code jt dcuts (DN 2).i (DN 2).S = some lv) :
-    lv.all (dnOk 2) = true := by
-  rw [wDN2] at h; cases h; decide +kernel
-
-theorem okN3 (lv : List Leaf) (h : run code jt dcuts (DN 3).i (DN 3).S = some lv) :
-    lv.all (dnOk 3) = true := by
-  rw [wDN3] at h; cases h; decide +kernel
-
-theorem okN4 (lv : List Leaf) (h : run code jt dcuts (DN 4).i (DN 4).S = some lv) :
-    lv.all (dnOk 4) = true := by
-  rw [wDN4] at h; cases h; decide +kernel
-
-theorem okN5 (lv : List Leaf) (h : run code jt dcuts (DN 5).i (DN 5).S = some lv) :
-    lv.all (dnOk 5) = true := by
-  rw [wDN5] at h; cases h; decide +kernel
-
-theorem okN6 (lv : List Leaf) (h : run code jt dcuts (DN 6).i (DN 6).S = some lv) :
-    lv.all (dnOk 6) = true := by
-  rw [wDN6] at h; cases h; decide +kernel
-
-theorem okN7 (lv : List Leaf) (h : run code jt dcuts (DN 7).i (DN 7).S = some lv) :
-    lv.all (dnOk 7) = true := by
-  rw [wDN7] at h; cases h; decide +kernel
-
-theorem okN8 (lv : List Leaf) (h : run code jt dcuts (DN 8).i (DN 8).S = some lv) :
-    lv.all (dnOk 8) = true := by
-  rw [wDN8] at h; cases h; decide +kernel
-
-theorem okN9 (lv : List Leaf) (h : run code jt dcuts (DN 9).i (DN 9).S = some lv) :
-    lv.all (dnOk 9) = true := by
-  rw [wDN9] at h; cases h; decide +kernel
-
-theorem okN10 (lv : List Leaf) (h : run code jt dcuts (DN 10).i (DN 10).S = some lv) :
-    lv.all (dnOk 10) = true := by
-  rw [wDN10] at h; cases h; decide +kernel
-
-theorem okN11 (lv : List Leaf) (h : run code jt dcuts (DN 11).i (DN 11).S = some lv) :
-    lv.all (dnOk 11) = true := by
-  rw [wDN11] at h; cases h; decide +kernel
-
-/-- **The child's load at `i`**: each leaf to the descent at the child. -/
-theorem walkN_ok : ∀ i, i ≤ 11 → ∀ lv, run code jt dcuts (DN i).i (DN i).S = some lv →
-    lv.all (dnOk i) = true
+/-- Each child's load's walk passes its check. -/
+theorem walkN_chk : ∀ i, i ≤ 11 → dnChk i = true
   | 0, _ => okN0
   | 1, _ => okN1
   | 2, _ => okN2
@@ -299,38 +233,17 @@ theorem walkN_ok : ∀ i, i ≤ 11 → ∀ lv, run code jt dcuts (DN i).i (DN i)
   | 11, _ => okN11
   | _ + 12, h => absurd h (by omega)
 
-
-/-- Each descent's walk runs. -/
-theorem walk_some : ∀ L, L ≤ 11 → ∃ lv, run code jt dcuts (DC L).i (SD L) = some lv
-  | 0, _ => ⟨_, wD0⟩
-  | 1, _ => ⟨_, wD1⟩
-  | 2, _ => ⟨_, wD2⟩
-  | 3, _ => ⟨_, wD3⟩
-  | 4, _ => ⟨_, wD4⟩
-  | 5, _ => ⟨_, wD5⟩
-  | 6, _ => ⟨_, wD6⟩
-  | 7, _ => ⟨_, wD7⟩
-  | 8, _ => ⟨_, wD8⟩
-  | 9, _ => ⟨_, wD9⟩
-  | 10, _ => ⟨_, wD10⟩
-  | 11, _ => ⟨_, wD11⟩
-  | _ + 12, h => absurd h (by omega)
-
 /-- Each child's load's walk runs. -/
-theorem walkN_some : ∀ i, i ≤ 11 → ∃ lv, run code jt dcuts (DN i).i (DN i).S = some lv
-  | 0, _ => ⟨_, wDN0⟩
-  | 1, _ => ⟨_, wDN1⟩
-  | 2, _ => ⟨_, wDN2⟩
-  | 3, _ => ⟨_, wDN3⟩
-  | 4, _ => ⟨_, wDN4⟩
-  | 5, _ => ⟨_, wDN5⟩
-  | 6, _ => ⟨_, wDN6⟩
-  | 7, _ => ⟨_, wDN7⟩
-  | 8, _ => ⟨_, wDN8⟩
-  | 9, _ => ⟨_, wDN9⟩
-  | 10, _ => ⟨_, wDN10⟩
-  | 11, _ => ⟨_, wDN11⟩
-  | _ + 12, h => absurd h (by omega)
+theorem walkN_some (i : Nat) (hi : i ≤ 11) :
+    ∃ lv, run code jt dcuts (DN i).i (DN i).S = some lv :=
+  (allLeaves_some (walkN_chk i hi)).imp fun _ h => h.1
+
+/-- **The child's load at `i`**: each leaf to the descent at the child. -/
+theorem walkN_ok (i : Nat) (hi : i ≤ 11) (lv : List Leaf)
+    (h : run code jt dcuts (DN i).i (DN i).S = some lv) : lv.all (dnOk i) = true := by
+  obtain ⟨lv', h', hok⟩ := allLeaves_some (walkN_chk i hi)
+  obtain rfl := Option.some.inj (h.symm.trans h')
+  exact hok
 
 /-- `DC L` is `DC 0` below eleven entries, `DC 11` at eleven: only the calls' return differs. -/
 theorem DC_lt {L : Nat} (h : L < 11) : DC L = DC 0 := by
