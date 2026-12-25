@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Keccak.X64.FirstNonce.Test
 public import NativeRustcX64.KeccakF.Bytes
-public import ProverAsm.Heavy
 
 /-!
 # `first_nonce`'s prologue on the machine
@@ -10,7 +9,7 @@ public import ProverAsm.Heavy
 From the entry (`entry`: the pushes, the template, the tables at their labels, `At2.entry2`) the
 machine reaches the prologue's end (`frameC`) with the aligned frame where `alignedBase` says
 (`entry_step`). The entry's environment is well formed by `FirstNoncePre` (`entry_wf`), and the
-tables' words `lw` are their bytes (`lw_ok`, one `heavy_decide`). From the prologue's end
+tables' words `lw` are their bytes (`lw_ok`, one `decide +kernel`). From the prologue's end
 (`frame_step`) the empty range returns none, `at > 24` cannot be, and otherwise the machine reaches
 the first batch with the template's lanes and the range's start.
 -/
@@ -40,7 +39,7 @@ def FrameF (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :
 end
 
 /-- **The tables' words are their bytes.** -/
-public theorem lw_ok : lw.all wordMatches = true := by heavy_decide
+public theorem lw_ok : lw.all wordMatches = true := by decide +kernel
 
 public section
 
