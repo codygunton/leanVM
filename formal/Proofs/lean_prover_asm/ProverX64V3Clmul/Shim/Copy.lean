@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
+public import ProverX64V3Clmul.Shim.ProofPos
 
 /-!
 # `leanvm_prover_prove`: the proof's bytes copied
@@ -79,35 +80,35 @@ theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseR
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [hA.fixed.regs .rdi]
-    exact not_inRange_of_apart hib hnwi hnwb hi
+    exact not_inRange_of_apart_pos hib hnwi hnwb hi
   | 2, _, hb, _ =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [hA.fixed.regs .rsi]
-    exact not_inRange_of_apart hob hnwo hnwb hi
+    exact not_inRange_of_apart_pos hob hnwo hnwb hi
   | 3, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb "free@GOTPCREL" 3 rfl]
-    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "free" (by decide) i hi
+    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "free" (by decide) i hi
   | 4, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb "memcpy@GOTPCREL" 4 rfl]
-    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "memcpy" (by decide) i hi
+    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "memcpy" (by decide) i hi
   | 5, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb ".LJTI32_0" 5 rfl]
-    exact not_inRange_of_apart hjb hnwj hnwb hi
+    exact not_inRange_of_apart_pos hjb hnwj hnwb hi
 
 /-- A byte of the callees' stack is calm. -/
 theorem below_calm (he : EntryHyp c x R) {a : BitVec 64} (h : c.Below a) : c.Calm a :=
-  ⟨below_not_fresh he h, fun _ hl _ hi he' ↦ (held_got he hl hi).2.2 (he' ▸ h)⟩
+  ⟨below_not_fresh he h, fun _ hl _ hi he' ↦ (held_got he hl hi).2.2.1 (he' ▸ h)⟩
 
 /-- A byte of the buffer is calm. -/
 theorem buf_calm (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) : c.Calm a := by
@@ -151,7 +152,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     simp [vecBlock, show resF g 1 ≠ 0 by omega]
   have hbufMap : Mapped s1.data.dmem c.buf bs.length := fun i hi ↦ by
     have hc0 : c.cap ≠ 0 := by omega
-    obtain ⟨-, -, -, -, hb⟩ := he.output
+    obtain ⟨-, -, -, -, -, hb⟩ := he.output
     exact hk1 _ ((hb hc0).2.2.1 i (by omega))
   have hpre : MemcpyPre s1.data ∧ StackOk s1.data c.S ∧ s1.data.df = false := by
     have hstk := (rtpre_of he hn1 hk1 hrsp1).1
@@ -183,7 +184,11 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
         exact hst.calm.1 hfr
       · unfold Apart
         omega
-    · obtain ⟨⟨-, -, -, hsb, -⟩, hnwS, -⟩ := objs_apart he
+    · -- A proof has a byte, so the buffer that holds it has one too: at capacity `0`, no `memcpy`.
+      obtain ⟨⟨-, -, -, hsb, -⟩, hnwS, -⟩ := objs_apart he
+      have hcap : 0 < c.cap :=
+        Nat.lt_of_lt_of_le (List.length_pos_iff.mpr (proveBytes_ne_nil hres)) hle
+      replace hsb := hsb hcap
       have := he.rsp
       have hs := stack_toNat he
       have hbt := Ctx.base_toNat he
@@ -218,10 +223,10 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       (h.elim id False.elim)), ?_⟩
   · rcases h with h | h
     · exact .inl (.inr (.inl h))
-    · exact .inl (.inr (.inr h))
+    · exact .inl (.inr (.inr (.inl h)))
   · have hr6 : r' < 6 := regions_lt hr'
     rcases h with h | h
-    · exact (held_base he rfl rfl hA hr6 hr' hi).2.2 h
+    · exact (held_base he rfl rfl hA hr6 hr' hi).2.2.1 h
     · exact base_not_buf he rfl rfl hA hr6 hr' hi h
   · rw [hgC]
     have hrt2 : Rt c (rb ++ (r.elems 0 ++ r.wb ++ r.bl)) dp s2.data.dmem :=

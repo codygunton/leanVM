@@ -166,8 +166,8 @@ theorem tlsMapped (h : X.Pre rt) : Mapped X.m0.dmem (addrOf inTaskTlsIndexLabel)
 theorem tlsWord (h : X.Pre rt) : WordAt X.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := h.inline.2.2.2.1
 theorem inTask (h : X.Pre rt) : WordAt X.m0.dmem X.it 1 0 := h.inline.2.2.2.2
 
-theorem poolPre (h : X.Pre rt) : PoolPre X.pool X.wp X.T X.it X.cell X.σ X.m0.dmem := h.ready.1.2.1
-theorem poolAt (h : X.Pre rt) : PoolAt X.pool X.wp X.T X.m0.dmem := h.poolPre.pool
+theorem poolPre (h : X.Pre rt) (hT : 2 ≤ X.T) : PoolPre X.pool X.wp X.T X.it X.cell X.σ X.m0.dmem := h.ready.1.2.1 hT
+theorem poolAt (h : X.Pre rt) (hT : 2 ≤ X.T) : PoolAt X.pool X.wp X.T X.m0.dmem := (h.poolPre hT).pool
 theorem tlsScratch (h : X.Pre rt) : TlsScratch X.σ X.T X.sc.tbs X.sc.off X.sc.lines X.m0.dmem := h.ready.1.2.2.2.1
 theorem stackOk (h : X.Pre rt) : StackOk X.m0 X.S := h.rtPre.1
 
@@ -262,7 +262,7 @@ theorem wr_byte (h : X.Pre rt) {q : BitVec 64} (hq : X.Wr q) :
   · obtain ⟨-, ho, hg⟩ := h.region_byte win_mem hq
     exact ⟨mapped_at h.winMapped hq, ho, hg, fun s hs hqs ↦ h.region_sc win_mem hs hq hqs⟩
   · obtain ⟨-, ho, hg, hn⟩ := h.reads (.inl hq)
-    exact ⟨h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq, ho, hg,
+    exact ⟨(h.poolAt hT).2.2.2.2.2.2.2.2.2.2.2.1 q hq, ho, hg,
       fun s hs hqs ↦ hn ⟨s, List.mem_append_left _ hs, hqs⟩⟩
 
 omit [Kraken.Labels] in

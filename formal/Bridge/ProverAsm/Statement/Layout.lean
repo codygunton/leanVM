@@ -305,13 +305,14 @@ def InputAt (R : BitVec 64 → Prop) (d : DataMem) (inp : BitVec 64) (x : Input)
 
 /-! ## The output -/
 
-/-- **The output's struct at `outp`** (`struct leanvm_prover_output`), nonzero and 8-byte aligned:
-the buffer's address `buf` and its capacity `cap`, in units of `unit` bytes, at words `0` and `1`;
-words `2` and `3` data memory; a buffer of nonzero capacity nonzero, aligned to `unit`, data memory
-that does not wrap around. -/
+/-- **The output's struct at `outp`** (`struct leanvm_prover_output`), nonzero and 8-byte aligned: the buffer's
+address `buf` and its capacity `cap`, in units of `unit` bytes, at words `0` and `1`; words `2` and `3` data memory,
+the struct one object of 32 contiguous bytes, as the System V ABI lays it out, so not wrapping around the end of the
+address space (an assumption on the caller); a buffer of nonzero capacity nonzero, aligned to `unit`, data memory that
+does not wrap around. -/
 def OutputAt (d : DataMem) (outp buf : BitVec 64) (cap unit : Nat) : Prop :=
   outp ≠ 0 ∧ outp.toNat % 8 = 0 ∧ WordsAt (fun _ ↦ True) d outp [buf.toNat, cap] ∧
-    Mapped d (at' outp 16) 16 ∧
+    Mapped d (at' outp 16) 16 ∧ NoWrap outp 32 ∧
     (cap ≠ 0 → buf ≠ 0 ∧ buf.toNat % unit = 0 ∧ Mapped d buf (unit * cap) ∧ NoWrap buf (unit * cap))
 
 /-- The output's words the entries write: the result's length and a fault's pc. -/

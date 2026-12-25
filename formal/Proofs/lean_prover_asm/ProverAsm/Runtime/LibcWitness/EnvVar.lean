@@ -48,7 +48,7 @@ variable [Host] {k S : Nat}
 theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) : EnvVarDbgProfSpec wrt S := by
   intro σ
   refine spec_df' hdf (fun _ h => h.2.2.1) fun m hm => ?_
-  obtain ⟨hpre, -, -, -, -, -, -, hmap, hnw, hga, hres⟩ := hm
+  obtain ⟨hpre, -, -, -, -, -, -, hmap, hnw, hga, hres, -⟩ := hm
   have hstk0 := stackOk_zero hpre.1
   have hno : (reg m .rdi).toNat + 32 ≤ 2 ^ 64 := hnw
   rw [show Kraken.label! envVarLabel = Host.addrOf (k + off 64) from lbl hp rfl]

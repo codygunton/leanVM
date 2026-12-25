@@ -28,8 +28,8 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-theorem errConstRegions_pos' [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 := by
-  simp [errConstRegions, errConsts]
+theorem errConstRegions_pos' [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 :=
+  ProverX64V3Clmul.Execute.errConstRegion_pos
 
 variable [Host] {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {T : List Region} {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow}

@@ -205,8 +205,8 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
     InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
-  /-- The pool between two dispatches. -/
-  pool : ∃ p wp, PoolAt p wp X.T m.dmem
+  /-- With two threads or more, the pool between two dispatches. -/
+  pool : 2 ≤ X.T → ∃ p wp, PoolAt p wp X.T m.dmem
   /-- The dispatch's shared memory, none of it on the stack, in the opening, the round constants,
   the transcript and its blocks, or a read byte; the read bytes no GOT slot's. -/
   disp : DispAt X σ lines m.dmem

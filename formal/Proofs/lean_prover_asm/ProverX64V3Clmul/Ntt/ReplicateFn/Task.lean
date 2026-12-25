@@ -229,7 +229,7 @@ theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : 
       itSlot := hslot
       itSet := hset
       pool := fun q hq ↦ by
-        rw [hagree q (fun he ↦ (h.poolPre.itApart) (he ▸ hq.2)) fun hin ↦
+        rw [hagree q (fun he ↦ (h.poolPre hq.1).itApart (he ▸ hq.2)) fun hin ↦
           (h.reads (.inl hq.2)).1 (h.fb_scratchRet hS (hfr176 q (hslotW q hin)))]
         exact hA.pool q hq
       win := fun q hq ↦ by

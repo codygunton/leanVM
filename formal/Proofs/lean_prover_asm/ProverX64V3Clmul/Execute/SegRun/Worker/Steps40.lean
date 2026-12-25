@@ -215,7 +215,7 @@ theorem dropE_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code 
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `Ok(false)`, `n ≠ 0`: to `fr1`
     have h150 := (cond_ok (E := E) rfl hc.2.1).mpr rfl
-    have hseg' : InSeg c g cc cb (cellsOf r y) st.data := by
+    have hseg' : InSeg c g cc cb (cellsOf y) st.data := by
       rw [res_ok_eb hgone.res h150, List.nil_append] at hseg; exact hseg
     have hnn : 0 < c.nn := Nat.pos_of_ne_zero fun h0 ↦
       absurd ((cond_nn hpost.n hpost.nlt hc.1).mp h0) (by decide)
@@ -224,7 +224,7 @@ theorem dropE_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code 
       μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) hg⟩)
   · -- `Ok(false)`, `n = 0`: to `free2`
     have h150 := (cond_ok (E := E) rfl hc.2.1).mpr rfl
-    have hseg' : InSeg c g cc cb (cellsOf r y) st.data := by
+    have hseg' : InSeg c g cc cb (cellsOf y) st.data := by
       rw [res_ok_eb hgone.res h150, List.nil_append] at hseg; exact hseg
     have hn : c.nn = 0 := (cond_nn hpost.n hpost.nlt hc.1).mpr rfl
     exact .done _ (.inr ⟨45, _, none_dec he hA hm hpc ok15 rfl rfl rfl hseg' hpost hgone
@@ -237,7 +237,7 @@ theorem dropE_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code 
     obtain ⟨⟨e, hr⟩, heb⟩ := resG_err hgone.res h150
     have hs0 : errSite g = [] := by simp only [errSite, hz, ↓reduceIte]
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (mem_nil_of_edgeL ok16)
-    have hseg' : InSeg c g cc (errMsg g ++ cb) (cellsOf r y) st'.data := by
+    have hseg' : InSeg c g cc (errMsg g ++ cb) (cellsOf y) st'.data := by
       rw [heb, hs0, List.nil_append] at hseg
       exact hseg.same he hd (hm.df.trans hseg.df) fun _ _ ↦ rfl
     exact .done _ (.inr ⟨41, _, seg_nextN (B := fE1) (j' := 41) (P' := PfE1 c) hA hm hpc ok16 rfl rfl rfl hseg.gh hpost.n hpost.nlt
@@ -249,7 +249,7 @@ theorem dropE_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code 
     have hz : g 150 ≠ 0 := fun h ↦ absurd ((cond_zero (E := E) rfl hc.1).mp h) (by decide)
     obtain ⟨⟨e, hr⟩, heb⟩ := resG_err hgone.res h150
     have hs1 : errSite g = [(g 151, (g 150).toNat)] := by simp only [errSite, hz, ↓reduceIte]
-    have hseg' : InSeg c g cc ((g 151, (g 150).toNat) :: (errMsg g ++ cb)) (cellsOf r y) st.data := by
+    have hseg' : InSeg c g cc ((g 151, (g 150).toNat) :: (errMsg g ++ cb)) (cellsOf y) st.data := by
       rw [heb, hs1] at hseg; exact hseg
     have hp0 : g 151 ≠ 0 := hseg'.ne_zero (List.mem_cons_self ..)
     exact (free_call (B := fE1) (j' := 41) (P' := PfE1 c) he hfree hA rfl rfl rfl rfl rfl hm hpc
@@ -289,7 +289,7 @@ theorem fE1_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code k)
   set E := fE1.envAt k g st.data with hE
   have h0 := region0 (B := fE1) rfl hA
   have hg : gOf [(165, noneTag)] E 26 = g 26 := by rw [gOf_none (by simp)]; rfl
-  have nomsg : errMsg g = [] → InSeg c g cc cb (cellsOf r y) st.data := fun h ↦ by
+  have nomsg : errMsg g = [] → InSeg c g cc cb (cellsOf y) st.data := fun h ↦ by
     rw [h, List.nil_append] at hseg; exact hseg
   refine At2.walk hp hA wFE1 ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -322,7 +322,7 @@ theorem fE1_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code k)
     have htag : (g 153).toNat % 2 ^ 32 = 5 := (cond_tag (E := E) rfl hc.2.1).mpr rfl
     have h154 : g 154 ≠ 0 := fun h ↦ absurd ((cond_zero' (E := E) rfl hc.1).mp h) (by decide)
     have hm1 : errMsg g = [(g 155, (g 154).toNat)] := msg_some htag h154
-    have hseg' : InSeg c g cc ((g 155, (g 154).toNat) :: cb) (cellsOf r y) st.data := by
+    have hseg' : InSeg c g cc ((g 155, (g 154).toNat) :: cb) (cellsOf y) st.data := by
       rw [hm1] at hseg; exact hseg
     have hp0 : g 155 ≠ 0 := hseg'.ne_zero (List.mem_cons_self ..)
     exact (free_call (B := fE2) (j' := 42) (P' := PfE2 c) he hfree hA rfl rfl rfl rfl rfl hm hpc
@@ -366,8 +366,8 @@ theorem fr1_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code k)
   obtain ⟨⟨cc, cb, r, y, bo, dw, hseg, hpost, hdec⟩, hnn⟩ := hA.p
   obtain ⟨h41, h42, hcb⟩ := hpost.curs.pos hnn
   have h0 := region0 (B := fr1) rfl hA
-  have hseg' : InSeg c g cc ((g 42, c.blk) :: (bo ++ [(g 41, c.blk)])) (cellsOf r y) st.data := by
-    have h : InSeg c g cc (bo ++ cb) (cellsOf r y) st.data := hseg
+  have hseg' : InSeg c g cc ((g 42, c.blk) :: (bo ++ [(g 41, c.blk)])) (cellsOf y) st.data := by
+    have h : InSeg c g cc (bo ++ cb) (cellsOf y) st.data := hseg
     rw [hcb] at h
     exact h.perm List.perm_middle
   obtain ⟨σ', bl, hmid⟩ := hseg'.mid
@@ -394,7 +394,7 @@ theorem fr1_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code k)
         (by decide) (by decide) rfl⟩
   have e : cbA c.nn (g 41) cb = [(g 41, c.blk)] :=
     by simp only [cbA, Nat.pos_iff_ne_zero.mp hnn, ↓reduceIte]
-  change InSeg c g cc (bo ++ cbA c.nn (g 41) cb) (cellsOf r y) st2.data
+  change InSeg c g cc (bo ++ cbA c.nn (g 41) cb) (cellsOf y) st2.data
   rw [e]
   exact hseg2
 
@@ -408,7 +408,7 @@ theorem free1_step (he : c.Entry) (hfree : FreeSpec c.rt c.S) (hp : Placed code 
   obtain ⟨⟨cc, cb, r, y, bo, dw, hseg, hpost, hdec⟩, hnn⟩ := hA.p
   obtain ⟨h41, -, -⟩ := hpost.curs.pos hnn
   have h0 := region0 (B := free1) rfl hA
-  have hseg' : InSeg c g cc ((g 41, c.blk) :: bo) (cellsOf r y) st.data := by
+  have hseg' : InSeg c g cc ((g 41, c.blk) :: bo) (cellsOf y) st.data := by
     rw [show cbA c.nn (g 41) cb = [(g 41, c.blk)] from
       by simp only [cbA, Nat.pos_iff_ne_zero.mp hnn, ↓reduceIte]] at hseg
     exact hseg.perm (List.perm_append_singleton _ _)

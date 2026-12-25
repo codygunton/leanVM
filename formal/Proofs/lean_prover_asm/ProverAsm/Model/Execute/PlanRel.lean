@@ -10,6 +10,7 @@ public import ProverAsm.Model.Execute.GInj
 (`Compiled.Encodes`), with streams of distinct names, `planNew`'s plan and stream names satisfy
 `PlanRel` and `StreamRel` against the statement's tabulated program, and `Ctx.of` succeeds
 (`ctxOf_ok`). `executeOnce_planNew_eq` is then `executeOnce_eq'` on that plan.
+`Compiled.Good.planNew_wf`: the plan is well formed (`PlanWF`).
 
 The proof follows the plan's construction: the numbering of each task names each witness hint's
 stream (`numberTask_inv`), the renumbering keeps that through the table of streams (`renumber_inv`),
@@ -323,6 +324,41 @@ theorem renumber_inv (witness : List (String × List (List E))) (runs : List (Li
     rw [List.map_cons, List.foldl_cons, List.flatten_cons, ← List.append_assoc]
     exact ih _ _ (by simpa using hlen) (rinv_step h c (by simp at hlen; omega))
 
+/-- A fold keeps what each step keeps. -/
+private theorem foldl_keeps {α β : Type} {f : β → α → β} {I : β → Prop}
+    (h : ∀ b a, I b → I (f b a)) : ∀ (l : List α) (b : β), I b → I (l.foldl f b)
+  | [], _, hb => hb
+  | a :: l, b, hb => foldl_keeps h l _ (h b a hb)
+
+private theorem renameStep_pops (witness : List (String × List (List E)))
+    (st : List String × List Stream × List Nat × List Nat) (p : String × Nat)
+    (h : st.2.2.1.length = st.2.1.length) :
+    (renameStep witness st p).2.2.1.length = (renameStep witness st p).2.1.length := by
+  obtain ⟨snames, streams, pops, global⟩ := st
+  obtain ⟨name, n⟩ := p
+  dsimp only at h
+  unfold renameStep
+  dsimp only
+  by_cases hlt : snames.findIdx (· == name) < snames.length
+  · simp only [hlt, ↓reduceIte, List.length_modify, h]
+  · simp only [hlt, ↓reduceIte, List.length_modify, List.length_append, List.length_cons,
+      List.length_nil, h]
+
+/-- The renumbering keeps a pop count for each stream. -/
+private theorem renumberStep_pops (witness : List (String × List (List E))) (st : RenState)
+    (part : List (String × Nat) × List Nat × Bool) (h : st.2.2.1.length = st.2.1.length) :
+    (renumberStep witness st part).2.2.1.length = (renumberStep witness st part).2.1.length := by
+  obtain ⟨snames, streams, pops, hintStreams, printing⟩ := st
+  obtain ⟨names, ids, p⟩ := part
+  dsimp only at h
+  have hr := foldl_keeps (I := fun st ↦ st.2.2.1.length = st.2.1.length) (renameStep_pops witness)
+    names (snames, streams, pops, []) h
+  unfold renumberStep
+  dsimp only
+  generalize names.foldl (renameStep witness) (snames, streams, pops, []) = r at hr ⊢
+  obtain ⟨snames', streams', pops', global⟩ := r
+  exact hr
+
 /-! ## The hint table -/
 
 /-- The index of list `j`'s first hint among all. -/
@@ -565,6 +601,89 @@ theorem ctxOf_ok (hg : GInj) {cp : Compiled} (hcp : cp.Good) {prog : LeanIsaProg
       rfl
   exact ⟨_, by unfold Exec.Ctx.of; simp only [bind, Except.bind, hops]; rfl⟩
 
+/-- The renumbering over the hint table's lists: its hints are the program's in order. -/
+private theorem rinv_lists {cp : Compiled} (hcp : cp.Good) (witness : List (String × List (List E)))
+    {lists : List (List RHint × Nat)}
+    (hlists : ∀ j : Nat, lists[j]? = cp.hints[j]?.map fun e ↦ (e.2, firstOf cp.hints j)) :
+    RInv witness (cp.hints.flatMap (·.2))
+      (((chunks lists).map fun run ↦ numberTask (run.flatMap (·.1))).foldl (renumberStep witness)
+        ([], [], [], [], false)) := by
+  have hfirsts : lists.map (·.1) = cp.hints.map (·.2) := by
+    apply List.ext_getElem?
+    intro j
+    rw [List.getElem?_map, List.getElem?_map, hlists j]
+    cases cp.hints[j]? <;> rfl
+  have hruns : ((chunks lists).map fun run ↦ run.flatMap (·.1)).flatten =
+      cp.hints.flatMap (·.2) := by
+    rw [flatten_map_flatMap, flatten_chunks, List.flatMap_def, hfirsts, ← List.flatMap_def]
+  have := renumber_inv witness ((chunks lists).map fun run ↦ run.flatMap (·.1))
+    (by rw [hruns]; exact hcp.count)
+  rw [hruns, List.map_map] at this
+  exact this
+
+/-- Each list `Plan::new` makes of a good compiled program: its hints the code computes, none a
+print hint, its stream numbers below the streams' count. -/
+private theorem planNew_lists {cp : Compiled} (hcp : cp.Good) (witness : List (String × List (List E)))
+    (pc : Nat) (l : HintList) (hl : (planNew cp witness).1.lists pc = some l) :
+    (∀ x ∈ l.hints, hintWF x.1 ∧ x.1.isPrint = false ∧
+      (x.1.streamName.isSome → x.2 < (planNew cp witness).1.streams.size)) ∧
+      ∀ s, l.mark = some s → s < (planNew cp witness).1.streams.size := by
+  have hL := listStep_inv cp.prog.size cp.hints hcp.pcs hcp.pcLt
+  unfold planNew at hl ⊢
+  generalize cp.hints.foldl listStep (List.replicate cp.prog.size 0, [], 0) = F at hL hl ⊢
+  obtain ⟨atPc, lists, k⟩ := F
+  obtain ⟨-, hlists, -, -, -⟩ := hL
+  dsimp only at hlists hl ⊢
+  have hR := rinv_lists hcp witness hlists
+  have hP := foldl_keeps (I := fun st : RenState ↦ st.2.2.1.length = st.2.1.length)
+    (renumberStep_pops witness) ((chunks lists).map fun run ↦ numberTask (run.flatMap (·.1)))
+    ([], [], [], [], false) rfl
+  generalize ((chunks lists).map fun run ↦ numberTask (run.flatMap (·.1))).foldl
+    (renumberStep witness) ([], [], [], [], false) = R at hR hP hl ⊢
+  obtain ⟨snames, streams, pops, hintStreams, printing⟩ := R
+  obtain ⟨-, rnames, -, rstr⟩ := hR
+  dsimp only at rnames rstr hP hl ⊢
+  split at hl
+  swap
+  · cases hl
+  rename_i j _
+  obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.mp hl
+  rw [hlists] at hy
+  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hy
+  have hmem : e ∈ cp.hints := List.mem_of_getElem? he
+  dsimp only
+  refine ⟨fun x hx ↦ ?_, fun s hs ↦ ?_⟩
+  · have hx1 : x.1 ∈ e.2 := (List.of_mem_zip hx).1
+    refine ⟨hcp.wf e hmem _ hx1, hcp.noPrint e hmem _ hx1, fun hn ↦ ?_⟩
+    obtain ⟨n, hn⟩ := Option.isSome_iff_exists.mp hn
+    obtain ⟨kk, hkk⟩ := List.mem_iff_getElem?.mp hx
+    obtain ⟨h1, h2⟩ := List.getElem?_zip_eq_some.mp hkk
+    have hk : kk < e.2.length := lt_of_getElem?_eq_some h1
+    have hH := getElem?_flatMap_firstOf cp.hints j e he kk
+    rw [ite_eq_left hk, h1] at hH
+    have := rnames (firstOf cp.hints j + kk) n (by rw [hH]; simpa using hn)
+    rw [List.getElem?_take_of_lt hk, List.getElem?_drop] at h2
+    rw [h2, Option.bind_some] at this
+    show x.2 < streams.length
+    rw [rstr.1]
+    exact lt_of_getElem?_eq_some this
+  · have hp := List.find?_some hs
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    show s < streams.length
+    rw [← hP]
+    by_contra hge
+    have h1 := hp.1.2
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h1
+    exact absurd h1 (by simp)
+
+/-- **`Plan::new` of a good compiled program is well formed.** -/
+theorem Compiled.Good.planNew_wf {cp : Compiled} (h : cp.Good)
+    (witness : List (String × List (List E))) : PlanWF (planNew cp witness).1 where
+  hints pc l hl x hx := ((planNew_lists h witness pc l hl).1 x hx).1
+  noPrint pc l hl x hx := ((planNew_lists h witness pc l hl).1 x hx).2.1
+  streams pc l hl := ⟨fun x hx ↦ ((planNew_lists h witness pc l hl).1 x hx).2.2,
+    (planNew_lists h witness pc l hl).2⟩
+
 /-- **`Plan::new` builds a plan of the statement's program**: on a good compiled program the
 statement program encodes, with streams of distinct names, its plan and stream names are related
 to the statement's tabulated program (`PlanRel`), its streams to the statement's before any pop
@@ -589,21 +708,7 @@ theorem planNew_rel (hg : GInj) {cp : Compiled} (hcp : cp.Good) {prog : LeanIsaP
   obtain ⟨-, hlists, -, hsome, hnone⟩ := hL
   dsimp only at hlists hsome hnone ⊢
   -- The renumbering, over the runs' hints, which are all the hints in order.
-  have hfirsts : lists.map (·.1) = cp.hints.map (·.2) := by
-    apply List.ext_getElem?
-    intro j
-    rw [List.getElem?_map, List.getElem?_map, hlists j]
-    cases cp.hints[j]? <;> rfl
-  have hruns : ((chunks lists).map fun run ↦ run.flatMap (·.1)).flatten =
-      cp.hints.flatMap (·.2) := by
-    rw [flatten_map_flatMap, flatten_chunks, List.flatMap_def, hfirsts, ← List.flatMap_def]
-  have hR : RInv witness (cp.hints.flatMap (·.2))
-      (((chunks lists).map fun run ↦ numberTask (run.flatMap (·.1))).foldl (renumberStep witness)
-        ([], [], [], [], false)) := by
-    have := renumber_inv witness ((chunks lists).map fun run ↦ run.flatMap (·.1))
-      (by rw [hruns]; exact hcp.count)
-    rw [hruns, List.map_map] at this
-    exact this
+  have hR := rinv_lists hcp witness hlists
   generalize ((chunks lists).map fun run ↦ numberTask (run.flatMap (·.1))).foldl
     (renumberStep witness) ([], [], [], [], false) = R at hR ⊢
   obtain ⟨snames, streams, pops, hintStreams, printing⟩ := R

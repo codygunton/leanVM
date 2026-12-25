@@ -109,7 +109,7 @@ theorem errOut_of (H : HFrame c) {tag : Nat} {m : MachineData} (hE : HandlerEnd 
     fresh_not_mem H.on.rt.2.2.1 (fun z hz ↦ by
       rw [tableNew_self, List.append_nil] at hz
       exact (H.on.held.live z hz).1) (ErrAt.pos hres.1) fun b hb p hp ↦ (hfresh b hb).fresh hp
-  exact { hE with err := ⟨σ', c.h, c.tb, eb, hfr, hH, rfl, fun _ ↦ rfl, hls,
+  exact { hE with err := ⟨σ', c.h, c.tb, eb, hfr, hH, ⟨rfl, rfl⟩, fun _ ↦ rfl, hls,
     handed_of_fresh hfresh, fun b hb ↦ (by rw [tableNew_self] at hb; cases hb), fun _ h ↦ h,
     hnot, hhk, hres⟩ }
 

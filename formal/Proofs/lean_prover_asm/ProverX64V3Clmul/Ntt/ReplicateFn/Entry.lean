@@ -552,7 +552,7 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
       live := hlive
       frame := hfr2
       inTask := hit2
-      pool := fun q ⟨_, hpm⟩ ↦ hoff2 q (h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (h.reads (.inl hpm)).1
+      pool := fun q ⟨hT, hpm⟩ ↦ hoff2 q ((h.poolAt hT).2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (h.reads (.inl hpm)).1
         (h.reads (.inl hpm)).2.1
       win := fun q hq ↦ hoff2 q (RX.Pre.mapped_at h.winMapped hq) (h.region_byte RX.Pre.win_mem hq).1
         (h.region_byte RX.Pre.win_mem hq).2.1 }

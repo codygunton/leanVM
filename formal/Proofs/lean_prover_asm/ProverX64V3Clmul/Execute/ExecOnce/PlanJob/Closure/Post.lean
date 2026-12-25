@@ -107,9 +107,9 @@ theorem PartIn.of_agree [Kraken.Labels] {c : CC} {d d' : DataMem} {a : BitVec 64
       by rw [e40]; exact hI2.of_agree (sl 40 8 (by omega)), hI.2.2.2⟩, hic,
     fun i hi' => (hiv i hi').of_agree (ib i hi'), hpr.of_agree (sl 48 1 (by omega))⟩,
     fun i hi' => NameIn.of_agree (hnames i hi') (fun j hj => nb i hi' j (by omega))
-      fun q hq => hk q (.inr (.inr hq))⟩
+      fun q hq => hk q (.inr (.inr hq.reads))⟩
   · exact (NameIn.of_agree (hnames i hi') (fun j hj => nb i hi' j (by omega))
-      fun q hq => hk q (.inr (.inr hq))).1
+      fun q hq => hk q (.inr (.inr hq.reads))).1
   · exact (hnm i hi').2.of_agree fun j hj => by rw [addr_add']; exact nb i hi' (16 + j) (by omega)
 
 /-! ## The state across tasks kept -/
@@ -212,7 +212,7 @@ theorem Done.post (he : c.Entry) {d : MachineData} {σ' : RtState} {hs : Nat →
     (hd : Done c d c.stop σ' hs []) (hsv : Saved c.m0 d) (hdf : d.df = false)
     (hso : SameOutside c.m0.dmem d.dmem
       (fun q => scratch c.m0 (c.S + frameSize) q ∨ Heapish c.call q ∨ c.Slots q)) :
-    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.start c.stop c.m0 d := by
+    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.hp c.start c.stop c.m0 d := by
   have hp := CC.pre he
   have hrt := hd.rt
   rw [List.append_nil] at hrt
@@ -222,7 +222,8 @@ theorem Done.post (he : c.Entry) {d : MachineData} {σ' : RtState} {hs : Nat →
     · exact .inr h
     · exact absurd h not_inBlocks_nil
   refine ⟨σ', hs, ⟨hsv, hrt.at'.1, hrt.at'.2.1, ?_, fun q hq => (hown q hq).elim .inl fun h => .inr (.inl h),
-      hrt.at'.2.2⟩, hdf, hd.hole, ?_, fun t h1 h2 => (hd.parts t h1 h2).at', ?_, ?_, ?_⟩
+      hrt.at'.2.2⟩, hdf, hd.hole, ?_, fun t h1 h2 => ⟨(hd.parts t h1 h2).at',
+      fun i hi => ((hd.parts t h1 h2).names i hi).2⟩, ?_, ?_, ?_⟩
   · refine hso.mono fun q h => ?_
     rcases h with h | (h | h | h) | h
     · exact .inr (.inl h)

@@ -235,13 +235,13 @@ def advS (x c cur : Sym) : Sym :=
     (.bin .merge .W8 (orS x c) (.un .not .W8 (orS x c)))) (.lit 1)) (.lit 4)) cur
 
 /-- The run `next()` gives at the runs' head: the peeked one if the peek's flag is set, else the
-cursor's unless it is at the runs' end (`0`). -/
-def peekS : Sym :=
+cursor's unless it is at the runs' end (ghost `e`, `0`). -/
+def peekS (e : Nat) : Sym :=
   .ite (.not (.cmp .eq .W8 (.bin .and .W8 (.var 101) (.lit 1)) (.lit 0))) (.var 103)
-    (.ite (.not (.cmp .eq .W64 (.var 100) (.var 30))) (.var 100) (.lit 0))
+    (.ite (.not (.cmp .eq .W64 (.var 100) (.var e))) (.var 100) (.lit 0))
 
-/-- The cursor at the runs' end. -/
-def doneS : Sym := .ite (.cmp .eq .W64 (.var 100) (.var 30)) (.lit 1) (.lit 0)
+/-- The cursor at the runs' end (ghost `e`). -/
+def doneS (e : Nat) : Sym := .ite (.cmp .eq .W64 (.var 100) (.var e)) (.lit 1) (.lit 0)
 
 /-- The peek's flag set (R8's high bytes arbitrary). -/
 def flag1S : Sym := .un .trunc .W32 (.bin .merge .W8 (.reg .r8) (.lit 1))

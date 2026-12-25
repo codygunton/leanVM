@@ -117,7 +117,7 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -128,6 +128,8 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
+  /-- Output `j`'s streams' block is not the outputs' block (`MergeHead.strOff`). -/
+  strOff : StreamsOff c j d
 
 /-- A byte of the `Run`'s steps word is a byte of the `Run`. -/
 theorem stepsWord_in {x : BitVec 64} (hx : InRange (c.ra + 264#64) 8 x) :
@@ -228,7 +230,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     hso0.live_of_lv (List.mem_append_right _ (List.mem_append_left _ hr))
   refine ⟨hso0.write (W := W) (fun x hx ↦ (hW x hx).elim (hwS x) fun h ↦ .inl h) hso hk, ?_, hH.pass,
     hH.passE, ?_, ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_,
-    hH.ownLive, hH.disj, ?_⟩
+    hH.ownLive, hH.disj, ?_, ?_⟩
   · -- the saved words
     exact saved_of_frame (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide))))
       hH.saved
@@ -263,7 +265,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     -- the sum: the `Run`'s steps and output `j`'s run's (`hv`), below `2 ^ 64` (`Fits`)
@@ -296,7 +298,8 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
     refine ⟨s', gs, w, gs[j], ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_, hob,
-      hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn,
+      fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
@@ -311,28 +314,36 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
         (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hH.model
+    exact StreamsOff.agree hH.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+      (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+      fun x hx ↦ agLive _ (List.mem_append_right _ hob) x hx
 
-/-- **`HeadB` across a step** (memory `d` to `d'`, runtime `σ` to `σ'`) that keeps the frame
-(`hfr`), with `Sofar` at `d'` for the new blocks `nb` too (`hsoX`), live, disjoint and new (their
-bytes were the runtime's or unmapped, `hnbA`): `__rust_alloc`'s. As `HeadA.of_step`. -/
+/-- **`HeadB` across a step** (memory `d` to `d'`, runtime `σ` to `σ'`) that keeps the frame but its
+bytes `1024` to `1055`, where `Prediction::args` returns its map (`hfr`), with `Sofar` at `d'` for the
+new blocks `nb` too (`hsoX`), live, disjoint and new (their bytes were the runtime's or unmapped,
+`hnbA`): `__rust_alloc`'s and `Prediction::args`'. As `HeadA.of_step`. -/
 theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d : DataMem} (hB : HeadB c s t yp p n j es' bl own xb σ tb d)
     {σ' : RtState} {d' : DataMem} (hS : Step c σ d σ' d')
-    (hfr : ∀ x, InRange (c.R - 8#64) 2456 x → d'.get? x = d.get? x) {nb : List Region}
+    (hfr : ∀ u, u < 2448 → (u < 1024 ∨ 1056 ≤ u) →
+      d'.get? (c.R + BitVec.ofNat 64 u) = d.get? (c.R + BitVec.ofNat 64 u)) {nb : List Region}
     (hsoX : Sofar c σ' (nb ++ (xb ++ (bl ++ own))) tb d')
     (hnb : ∀ b ∈ nb, b ∈ σ'.live ∧ 0 < b.2) (hnbD : Disjoint nb)
     (hnbA : ∀ b ∈ nb, 0 < b.2 ∧ ∀ x, InRange b.1 b.2 x → σ.own x ∨ (d.get? x).isNone) :
     HeadB c s t yp p n j es' bl own (xb ++ nb) σ' tb d' := by
   have hso := hB.sofar
   have fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
-      WordAt d' (c.R + BitVec.ofNat 64 o) k v := fun hw hon ↦ WordAt.of_agree hw fun i hi ↦ by
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hfr _ (hso.frame_hi (inRange_off0 (by omega)))
-  have fa : ∀ {o k : Nat}, o + k ≤ 2448 → SegWalk.AgreeAt d d' (c.R + BitVec.ofNat 64 o) k :=
-    fun hon i hi ↦ by
+      (o + k ≤ 1024 ∨ 1056 ≤ o) → WordAt d' (c.R + BitVec.ofNat 64 o) k v :=
+    fun hw hon hav ↦ WordAt.of_agree hw fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact hfr _ (hso.frame_hi (inRange_off0 (by omega)))
+      exact hfr _ (by omega) (by omega)
+  have fa : ∀ {o k : Nat}, o + k ≤ 2448 → (o + k ≤ 1024 ∨ 1056 ≤ o) →
+      SegWalk.AgreeAt d d' (c.R + BitVec.ofNat 64 o) k := fun hon hav i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfr _ (by omega) (by omega)
   have hlive : ∀ x ∈ own, x ∈ σ.live := fun x hx ↦ (hB.ownLive x (List.mem_append_left _ hx)).1
   have inOwn : ∀ L : List Region, L ⊆ own → ∀ x, InRegions L x → d'.get? x = d.get? x :=
     fun L hL x ⟨r, hr, hin⟩ ↦ hS.safe x (hso.live_safe (hlive r (hL hr)) hin)
@@ -374,26 +385,27 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     tauto
   refine ⟨Sofar.congr hsoX fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE,
     ?_,
-    ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_⟩
+    ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_,
+    ?_⟩
   · -- the saved words
-    exact saved_of_frame (fun hw hon _ ↦ fw hw hon) hB.saved
+    exact saved_of_frame (fun hw hon hav ↦ fw hw hon hav.2.2.2.2) hB.saved
   · -- the slots
     obtain ⟨it, h⟩ := hB.slots
-    exact ⟨it, slots_of_frame (fun hw hon _ ↦ fw hw hon) h⟩
+    exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon hav.2.2.2.2) h⟩
   · -- the prediction
     obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hB.pred
-    refine ⟨hc, hd, ha, hP.agree (fa (by omega)) (fun i hi k hk ↦ ?_) (fun i hi k hk ↦ ?_),
-      hA.agree (fa (by omega)) (fun i hi k hk ↦ ?_), hcs, hds, has, fw h480 (by omega),
-      fw h256 (by omega), fun ob L h24 h16 ↦ hpo ob L
-        (WordAt.of_agree h24 fun i hi ↦ (fa (o := 24) (k := 8) (by omega) i hi).symm)
-        (WordAt.of_agree h16 fun i hi ↦ (fa (o := 16) (k := 8) (by omega) i hi).symm)⟩
+    refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_) (fun i hi k hk ↦ ?_),
+      hA.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_), hcs, hds, has, fw h480 (by omega) (by omega),
+      fw h256 (by omega) (by omega), fun ob L h24 h16 ↦ hpo ob L
+        (WordAt.of_agree h24 fun i hi ↦ (fa (o := 24) (k := 8) (by omega) (by omega) i hi).symm)
+        (WordAt.of_agree h16 fun i hi ↦ (fa (o := 16) (k := 8) (by omega) (by omega) i hi).symm)⟩
     · exact inOwn _ hcs _ (vec_elem_in hP.cursors hi hk)
     · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
     · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
   · -- the setup's words
-    exact setup_of_frame (fun hw hon _ ↦ fw hw hon) hB.setup
+    exact setup_of_frame (fun hw hon hav ↦ fw hw hon hav.2.2.2.2) hB.setup
   · -- the bounds
-    exact bounds_of_frame (fun hw hon _ ↦ fw hw hon)
+    exact bounds_of_frame (fun hw hon hav ↦ fw hw hon hav.2.2.2.2)
       (fun _ hbo x hx ↦ hS.safe x (hso.live_safe (hlive _ hbo) hx)) hB.bounds
   · -- the model
     obtain ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
@@ -403,12 +415,13 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
         d'.get? x = d.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact hS.safe x (hso.live_safe (hlive _ hob) hx)
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact hS.safe x (hB.env.1.kit_safe (.inl hx))
       · exact hS.safe x (hB.env.1.kit_safe (.inr hx))
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.step hL hso hB.env.1 hbl hS,
-      fun i g hg ↦ ?_, hob, hobl, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega),
-      fw h240 (by omega), fw h176 (by omega)⟩
+      fun i g hg ↦ ?_, hob,
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega), fw h16 (by omega) (by omega),
+      fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
       rw [List.getElem?_eq_none (by omega)] at hg
@@ -434,6 +447,11 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       fun i hi ↦ hS.kept _ (hm3 i hi)⟩
     rw [← List.append_assoc]
     exact LoopEntry.disjoint_append_iff.mpr ⟨hdj, hnbD, apN⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, _, -, -, hg, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hB.model
+    exact StreamsOff.agree hB.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+      (fa (o := 16) (k := 8) (by omega) (by omega)) h24 (List.getElem?_eq_some_iff.mp hg).1
+      fun x hx ↦ hS.safe x (hso.live_safe (hlive _ hob) hx)
 
 /-- **The merge of `j` fails past `MAX_STEPS`**: with `HeadB` and the `Run`'s steps word `v`
 past `maxSteps` (`2 ^ 27`), the model's run steps `w`'s plus segment `j`'s are `v`, so

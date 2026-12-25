@@ -293,7 +293,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
   have rtPool : ∀ q, PoolMem c.pool c.wp c.T d0.dmem q → ¬ RtMem σc c.T lines m.dmem q := fun q hq ↦ by
     have hq0 := hD0.2.2.2.1 q hq
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
-    exact c.notRtMem_of hd hE.k1 hown (hPR0.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
+    exact c.notRtMem_of hd hE.k1 hown ((hPR0.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
       fun h1 ↦ hsc (h1.elim fun r hr ↦ ⟨r, List.mem_append_left _ hr.1, hr.2⟩)
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
   have rtIt : ¬ RtMem σc c.T lines m.dmem c.itA := by
@@ -302,8 +302,8 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
     have hm := hIDP.2.2.2.2.1 0 (by decide)
     rw [show c.sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _] at hm
     exact c.notRtMem_of hd hE.k1 hown hm hscr
-  have cntPool : ∀ q, InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q → PoolMem c.pool c.wp c.T d0.dmem q :=
-    fun q h1 ↦ .inl (cnt_pool h1)
+  have cntPool : ∀ q, 2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q →
+      PoolMem c.pool c.wp c.T d0.dmem q := fun q h1 ↦ ⟨h1.1, .inl (cnt_pool h1.2)⟩
   -- the heap's blocks at the call are the head's
   have eH : c.H d0.dmem = c.H m.dmem := c.ho_heapHead h hH hD0 hI hStk hE.s1
   -- the heap's blocks after the call: none of the call's own bytes, the cells, IN_TASK, the pool's memory
@@ -413,10 +413,10 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
         have hsafe := h.safe_stack hK0
         have hmq : m.dmem.get? q = d0.dmem.get? q := hE.f1 q hdw hfr
         have hm'm : m'.dmem.get? q = m.dmem.get? q := hE.s2 q fun h1 ↦ by
-          rcases h1 with h1 | h1 | ⟨-, h1⟩ | h1 | h1
+          rcases h1 with h1 | h1 | ⟨h2, h1⟩ | h1 | h1
           · exact hdw (.inr (.inl h1))
           · exact hdw (.inr (.inr (.inr (.inr h1))))
-          · exact hpm (.inl h1)
+          · exact hpm ⟨h2, .inl h1⟩
           · rcases h1 with hJ | hHp | ⟨i, hi, h2⟩ | ⟨-, -, -, h2, -⟩
             · exact hsJ q hK0 hJ
             · exact (hH.heapOff q hHp).1 hK0

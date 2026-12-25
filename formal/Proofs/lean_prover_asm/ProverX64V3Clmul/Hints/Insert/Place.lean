@@ -7,8 +7,8 @@ public import ProverX64V3Clmul.Hints.Insert.Mem
 
 From `115` (`tC`, `TF`): the tag bit set, the home slot `h` read; if empty, the key stored there
 and the return; else the loop (`140`, `pC`, `PF`) reads the next slot until an empty one, stores the
-key there and returns. `probe_spec`: the run reaches a stop or the return with the key placed
-(`DoneI`).
+key there and returns. `probe_spec`: the run reaches the return with the key placed (`DoneI`). The
+two bounds checks at the start never fail (`stepT`).
 -/
 
 namespace ProverX64V3Clmul.Hints.Insert
@@ -184,7 +184,7 @@ theorem done_store (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (aOf
   have hidx : IndexAt st'.data.dmem (aOf m0) hc (tc.place (xOf m0) (kOf m0)) :=
     IndexAt.store hd hs0 htag0 hts hp hpn hhn hA hS hT hAS hAT hST
       (fun q h1 h2 h3 ↦ hso q fun h ↦ h.elim h1 fun h ↦ h.elim h2 h3) hlen hslot htag
-  refine .inr ⟨hexit.1, hexit.2.1, hexit.2.2.1, hexit.2.2.2, hidx,
+  refine ⟨hexit.1, hexit.2.1, hexit.2.2.1, hexit.2.2.2, hidx,
     hctx.run_step hgot hk hso (fun q hq ↦ ?_) hh⟩
   rcases hq with hq | hq | hq
   · exact .inl (inRange_sub (o := 48) (N := 8) (by decide) hq)
@@ -537,7 +537,7 @@ theorem key_word_eq_zero (y : K) : BitVec.ofNat 64 y.lane.toNat = BitVec.ofNat 6
     rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (UInt64.toNat_lt _)] at this
   · intro h; rw [h]
 
-/-- **The probe's start**: a stop, the return with the key in its home slot, or the loop at its
+/-- **The probe's start**: the return with the key in its home slot, or the loop at its
 first slot. -/
 theorem stepT (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : MachineState}
     (hA : At2 k m0 80 (OutI S σ m0 old) (HI S σ m0 old) tC (TF rt S σ m0 old Q hc tc) g st) :
@@ -579,11 +579,23 @@ theorem stepT (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : M
   have hh0 : (hhOf tc m0 + 0) % tc.slots.size = hhOf tc m0 := by
     rw [Nat.add_zero, Nat.mod_eq_of_lt hhn]
   refine At2.walk hp hA wT ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp hA rfl hm wT_S0_rsp (by simp) hpc).mono fun _ h ↦ .inl (.inl h),
-      fun st' ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp hA rfl hm wT_S1_rsp (by simp) hpc).mono fun _ h ↦ .inl (.inl h),
+    ⟨fun _ ⟨_, hcs, _⟩ ↦ ?_, fun _ ⟨_, hcs, _⟩ ↦ ?_,
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
+  · -- The tags' bounds check: the home slot is below the tags' length.
+    have h : (SBool.not (.cmp .ult .W64 homeS (.load 1 40 8))).eval (tC.envAt k g st.data) = true :=
+      hcs.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hF.home, hF.tagsLen, BitVec.ult,
+      BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not, Width.bits] at h
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h
+    exact absurd hhn h
+  · -- The slots' bounds check: there is a slot.
+    have h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
+        (tC.envAt k g st.data) = true := hcs.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+      hF.n, beq_iff_eq] at h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_ofNat] at this
+    omega
   · -- The home slot empty: the key stored there, the return.
     have hc0 : (SBool.cmp .eq .W64 (.load 3 0 8) (.lit 0)).eval (tC.envAt k g st.data) = true :=
       hcs.1
@@ -813,7 +825,7 @@ theorem stepP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {j D : 
       (hso.mono fun q h ↦ (hin q h).elim .inl fun h ↦ .inr (.inl h)) hlen hslot htag
       ⟨h1, h2, h3, hm.df.trans hctx.df⟩ (holeKept_of_match hA.wf rfl hm)))
 
-/-- **The probe's loop** from slot `j < D`: the return with the key placed, or a stop. -/
+/-- **The probe's loop** from slot `j < D`: the return with the key placed. -/
 theorem loopP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {D : Nat} :
     ∀ f j g st, D - j = f →
       At2 k m0 80 (OutI S σ m0 old) (HI S σ m0 old) pC (PF rt S σ m0 old Q hc tc j D) g st →
@@ -823,7 +835,7 @@ theorem loopP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {D : Na
     Eventually.bind (stepP hp hgot hA) fun _ h ↦
       h.elim (fun h ↦ .done _ h) fun ⟨g', h⟩ ↦ loopP hp hgot f (j + 1) g' _ (by omega) h
 
-/-- **The probe**: from `115`, the return with the key placed in the table, or a stop. -/
+/-- **The probe**: from `115`, the return with the key placed in the table. -/
 theorem probe_spec (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : MachineState}
     (hA : At2 k m0 80 (OutI S σ m0 old) (HI S σ m0 old) tC (TF rt S σ m0 old Q hc tc) g st) :
     Eventually (step1 Host.exe) (DoneI rt S σ m0 old Q hc tc) st :=

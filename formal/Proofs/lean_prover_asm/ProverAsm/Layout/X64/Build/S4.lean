@@ -88,7 +88,8 @@ theorem kin_of_link4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
 off the scratches), `M` `build`'s up to `place` (`Link4`: the windows pairwise apart, each empty or of its table's
 height, the `KECCAK` input lanes' empty, the columns `tableFill`'s); what the fill call needs that the cut does not
 carry (`Ctx4`) from `X4` at S4's start kept since and S4's buffers (`ctx4_of`). -/
-theorem fillStep4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fillStep4 [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sl : Nat} (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
@@ -121,7 +122,8 @@ def Done4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (s
 
 /-- **The tables' loop from table `t`'s head** (`cH t`) to D4's start, what `X4` reads kept since `g0` in `d0`
 (`X4` there), the program's instructions' buffer at ghost 221. -/
-theorem loop4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem loop4 [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
@@ -178,7 +180,8 @@ theorem loop4 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
 
 /-- **S4**: from its start (`c4`) to D4's (`c5`), the `Blocks`' buffer freed (`FreesTo`, from `R` to `R₂`), the
 buffers after the six tables' fills, what `X4` reads kept, or a stop. -/
-theorem s4_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem s4_run [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hFT : FreesTo rt S σs T sc m0 (a.blocksBuf, 200 * a.blocksCap) R R₂) (hRR : ∀ σ d, R σ d → R₂ σ d)
@@ -207,7 +210,8 @@ theorem s4_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
 tables' fills, the memory's four windows (`Win5`) and `TABLES` kept, `RunD` with the `Blocks`' buffer given back,
 what `X4` reads kept (`Keep4`); or a stop. The tables' fill calls (`FillStep4`) are along `RunG`, whose `GbOff` they
 need. -/
-theorem s4_runG (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem s4_runG [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] (RunD rt σs T pool wp cell sc m0 []))

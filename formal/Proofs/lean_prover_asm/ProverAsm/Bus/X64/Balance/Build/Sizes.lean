@@ -965,7 +965,7 @@ theorem step_c955 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell s
        (e955_955 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
      fun st' hl => .done _ (.inr (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e955_1052 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2
        m2 hl f2 (wv_keep g2 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g2 (by simp [w955vs1]) (by simp [w955vs1]) (by simp [w955vs1]) hβ)⟩)),
-     fun st' hl => .done _ (.inr (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e955_1026 h hS hs hA0 h3 m3 c3 g3 hl) (fun _ _ _ _ hq => hq.1.1.wts) 
+     fun st' hl => .done _ (.inr (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e955_1026 h hS hs hA0 h3 m3 c3 g3 hl) (fun _ _ _ _ hq => hq.1.1.wts)
        h3 m3 hl f3 (wv_keep g3 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g3 (by simp [w955vs2]) (by simp [w955vs2]) (by simp [w955vs2]) hβ)⟩)), trivial⟩
 
 /-- **The 4-wide loop, one step**: again with fewer blocks left, or out to the scalar loop. -/
@@ -986,7 +986,7 @@ theorem step_c1026 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   obtain ⟨hAw, hβ⟩ := At2.unwqb hA
   have hA0 := (At2.unwq hAw).1
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1026_1026 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts) 
+    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1026_1026 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts)
        h1 m1 hl f1 (wv_keep g1 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g1 (by simp [w1026vs0]) (by simp [w1026vs0]) (by simp [w1026vs0]) hβ),
        (e1026_1026 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
      fun st' hl => .done _ (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e1026_1052 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2
@@ -1010,7 +1010,7 @@ theorem step_c1052 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   obtain ⟨hAw, hβ⟩ := At2.unwqb hA
   have hA0 := (At2.unwq hAw).1
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1052_1052 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts) 
+    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1052_1052 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts)
        h1 m1 hl f1 (wv_keep g1 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g1 (by simp [w1052vs0]) (by simp [w1052vs0]) (by simp [w1052vs0]) hβ),
        (e1052_1052 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
      fun st' hl => .done _ (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e1052_1065 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2

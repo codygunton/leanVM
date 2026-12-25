@@ -16,6 +16,7 @@ From `86` (`FI`) the code writes the new tags' header and the length `0` and ent
 
 namespace ProverX64V3Clmul.Hints.Insert
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -309,7 +310,7 @@ re-inserted by `Index::insert` (back at `106`), or a stop. -/
 theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) rC (PR rt S σ hc t m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) rC (PR rt S σ hc t m0) g' st' ∧
         (g 35).toNat < (g' 35).toNat) ∨
       (∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) jC (PJ rt S σ hc t m0) g' st' ∧
@@ -471,11 +472,13 @@ theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 
   have hlab : Kraken.Labels.label!
       "_RNvMNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB2_5Index6insert" =
       Host.addrOf k := entry_addr hp
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := AtAllocFailure) hA hm hpc
     (Pc := fun m ↦ BasePre rt (S - insertFrame) σc (hN g) (t.regrow i) m ∧
       2 * ((t.regrow i).len + 1) ≤ (t.regrow i).slots.size)
     (Qc := InsertPost rt (S - insertFrame) σc (hN g) (t.regrow i))
-    (fun m ⟨hb, hr⟩ ↦ by rw [hlab]; exact insert_run hp hb fun hg _ ↦ absurd hr (by omega))
+    (fun m ⟨hb, hr⟩ ↦ by
+      rw [hlab]
+      exact insert_run hp hb (fun hg _ ↦ absurd hr (by omega)) fun hg _ ↦ absurd hr (by omega))
     ⟨hbp, hroom⟩ rfl (σ := []) (res := []) (resM := []) (p := 5) (lim := lim0) (clim := climI)
     (cp := []) (H' := HG S σ m0 hc t) (P' := PJ rt S σ hc t m0)
     (Rc := fun a ↦ σc.own a ∨ scratch st'.data S a ∨ InRegions [nblk g t, tblk g t] a ∨
@@ -542,7 +545,7 @@ theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 
 
 /-- **The re-insertion loop**: from `100`, a stop or `107`. -/
 theorem loop_run (hp : Placed code k) (hS : insertFrame ≤ S) {R : MachineState → Prop}
-    (hstop : ∀ st, AtStop st → R st)
+    (hstop : ∀ st, AtAllocFailure st → R st)
     (hk : ∀ g st, At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) kC (PK rt S σ hc t m0) g st →
       Eventually (step1 Host.exe) R st) :
     ∀ g st, At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) rC (PR rt S σ hc t m0) g st →

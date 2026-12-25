@@ -12,6 +12,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.Win
 
 namespace ProverX64V3Clmul.Execute.SegRun.Own
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.PredictionOwn (code)
 
@@ -97,11 +98,11 @@ theorem ofNat_add (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.o
 
 variable [Host] {k : Nat}
 
-/-- **A call of `handle_error`**: a stop. -/
+/-- **A call of `handle_error`**: an allocation failure. -/
 theorem handle_stop {E : Env} {st' : MachineState} {i : Nat}
     (hpc : Stop.Ok E k st' (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i)) :
-    AtStop st' :=
-  ⟨_, by simp [stopEntries], hpc.1⟩
+    AtAllocFailure st' :=
+  ⟨_, by simp [allocFailureEntries], hpc.1⟩
 
 /-- **After the first `malloc`**: a stop on a null pointer; else `A`'s vector loop from its start
 with eight entries or more, its scalar loop with fewer. -/

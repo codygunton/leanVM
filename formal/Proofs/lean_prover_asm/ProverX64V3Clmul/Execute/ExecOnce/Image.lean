@@ -53,13 +53,9 @@ structure SegRunImage [Host] (d : DataMem) : Prop where
   runRo : ∀ t ∈ runRoData, ProverAsm.Statement.TableDataAt d t
   segRo : SegRunRoAt d
   groupPool : Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
-
-/-- The regions of `SegRunImage`'s data, and the segment workers' pools
-(`SegWalk.segPoolRegions`, read-only data their kit's `walkConsts` holds), which `SegRunPre.wOk`
-keeps off what the run writes. -/
-def segRunImageRegions [Kraken.Labels] : List Region :=
-  roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
-    (segRunRoRegions ++ SegWalk.segPoolRegions)
+  /-- The segment workers' constant pools. Producer: the image's read-only data, with the other
+  fields at `execute_once`'s entry (EtKeyStatics). -/
+  segPools : SegWalk.SegPoolsAt d
 
 /-- **The image's data stay** in memory that keeps the mapped bytes and agrees on their regions. -/
 theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : Kept d d')
@@ -109,8 +105,13 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
   have hjt : (addrOf fixupsJT, 24) ∈ segRunRoRegions :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+  have hsj : ∀ t < 2, (addrOf (SegRun.segJtLabel t), 4 * (SegRun.segJtTargets t).length) ∈
+      segRunRoRegions := fun t ht ↦ by
+    rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl
+    · exact segRunRoRegions_of_segJt List.mem_cons_self
+    · exact segRunRoRegions_of_segJt (List.mem_cons_of_mem _ List.mem_cons_self)
   obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, ⟨t0, tz⟩, hc, hl, ⟨f40, fnw, c40, cnw, jt, jtl⟩,
-    ⟨av, tnw, toff⟩⟩ := h.segRo
+    ⟨av, tnw, toff⟩, sjt⟩ := h.segRo
   refine ⟨fun k hk' ↦ jtAt_of_agree (h.jt k hk') hk ro, walkConsts_of_agree h.wconsts ro,
     fun l hl' ↦ ⟨ProverX64V3Clmul.Hints.BytesAt.of_agree (h.lookups l hl').1 fun i hi ↦ cr _
       ⟨(addrOf l, 16), List.mem_append_left _ (List.mem_map_of_mem hl'),
@@ -140,8 +141,13 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
           ⟨v, sw hjt (o := 4 * i) (by show 4 * i + 4 ≤ 24; omega) hv.1, hv.2⟩, jtl⟩,
       ⟨fun v hv ↦ ⟨wordAt_of_agree0 (av v hv).1 (le_refl 8) fun p hp ↦
           sr p ⟨_, segRunRoRegions_of_append (mem_appendRoRegions_vt hv), hp⟩, (av v hv).2⟩,
-      tnw, sw (segRunRoRegions_of_append mem_appendRoRegions_tls) (o := 8) (by simp) toff⟩⟩,
-    h.groupPool⟩
+      tnw, sw (segRunRoRegions_of_append mem_appendRoRegions_tls) (o := 8) (by simp) toff⟩,
+      fun t ht j hj ↦ Exists.elim (sjt t ht j hj) fun v hv ↦
+        ⟨v, sw (hsj t ht) (o := 4 * j)
+          (by show 4 * j + 4 ≤ 4 * (SegRun.segJtTargets t).length; omega) hv.1, hv.2⟩⟩,
+    h.groupPool, h.segPools.of_agree (sub fun r hr ↦ by
+      unfold segRunImageRegions
+      exact List.mem_append_right _ (List.mem_append_right _ hr))⟩
   · exact wordAt_of_agree0 v0 (by simp [vtableCall]) fun p hp ↦ sr p ⟨_, hvt, hp⟩
   · exact wordAt_of_agree0 t0 (by simp) fun p hp ↦ sr p ⟨_, htb, hp⟩
   · simp only [SegRun.Args.argsConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -178,9 +184,11 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
       ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
-  /-- The segment workers' pools (`SegWalk.segPoolRegions`) off what the run writes, for
+  /-- The segment workers' pools (`SegWalk.segPoolRegions`), for `SegRunPre.segPools` and
   `SegRunPre.wOk`'s last conjunct. -/
-  pools : ∀ p, InRegions SegWalk.segPoolRegions p → ¬ WalkW m bl p
+  pools : RoPlaced E S σ bl tb m SegWalk.segPoolRegions
+  /-- The shared reads none of the read-only data, for `SegRunPre.roReads`. -/
+  roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
 
 /-! ## The caller's state -/
 
@@ -199,6 +207,11 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet m (S + segRunFrame) p ∧ ¬ TableMem tb p
+  /-- `SegRunPre.readsGot`. OPEN; producer: the composition that fixes the walk kit's shared reads
+  (`execute_once` at `segments::run`'s call): a live block's bytes by `GotSlots`, the program's, the
+  witness's and the plan's first words by where the caller holds them. `ExecuteOncePre` does not
+  place the GOT slots relative to the program or the witness. -/
+  readsGot : ∀ p, K.reads p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
   counts : CountsOk x.1 x.2.1
   cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
     x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es
@@ -206,6 +219,12 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + segRunFrame),
       S + segRunFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
     WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
+  /-- `SegRunPre.emptyLive`. Producer: `emptyGroupOk_of_statics` (the group is one of the image's regions,
+  apart from every live block), with `LinksStatic` of `execute_once`'s `Mem`. -/
+  emptyLive : EmptyGroupOk σ m.dmem (reg m .rdx) σ.live
+  /-- The objects. Their streams' names (`SegWalk.StreamNameIn`) are bytes of the program's hints'
+  names, which `Plan::new` copied into the streams: producer `execute_once` past `Plan::new`, by
+  `streamNameIn_of_part` (the names' bytes among `K.reads`). -/
   objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
@@ -214,6 +233,9 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
   countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
+  (`PlanWF.streams`) are in range. -/
+  streamsLen : plan.streams.size ≤ x.2.1.streams.size
   pos : ∀ b ∈ bl, 0 < b.2
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + segRunFrame) ∧
     TableBlocksOffStack tb m (S + segRunFrame)
@@ -247,9 +269,11 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   planWF := hC.planWF
   ins := hC.ins
   readsOk := hC.readsOk
+  readsGot := hC.readsGot
   counts := hC.counts
   cnts := hC.cnts
   empty := hC.empty
+  emptyLive := hC.emptyLive
   objs := hC.objs
   live := hC.live
   disj := hC.disj
@@ -261,15 +285,18 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   ro := hP.ro
   objsMapped := hC.objsMapped
   countsLen := hC.countsLen
+  streamsLen := hC.streamsLen
   pos := hC.pos
   consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, hI.frob,
     hP.frob⟩, hI.vtable, hP.vtable, hI.constsOffTable⟩
   table := hC.table
   wOk p hw :=
     let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hC.wOk p hw
-    ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun r hr hin ↦ hP.pools p ⟨r, hr, hin⟩ hw⟩
+    ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun r hr hin ↦
+      (hP.pools.byte ⟨r, hr, hin⟩).2.2.2.1 hw⟩
   wGot := hC.wGot
   errConsts := ⟨⟨hI.errBytes, hP.errArea⟩, hP.errTable, hP.errApart⟩
+  roReads := hP.roReads
   noPrint := hC.noPrint
   marks := hC.marks
   pool := hC.pool
@@ -279,6 +306,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   planHead := hC.planHead
   runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, hP.runRoBuf t ht⟩, hP.runRoOwn, hP.runRoApart⟩
   segRo := ⟨hI.segRo, hP.segRo, hI.groupPool⟩
+  segPools := ⟨hI.segPools, hP.pools⟩
 
 end
 

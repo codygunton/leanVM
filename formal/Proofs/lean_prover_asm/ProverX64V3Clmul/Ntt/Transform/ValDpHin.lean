@@ -273,7 +273,8 @@ theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {r
   have hjs := fun {ev' tb' : BitVec 64} (htab' : c.DpTab ev' tb') ↦
     c.dp_jobSpec_noSink h hnf (c.dp_jobSpec h hc htab' hkd htls hplt hset hpr hdk hcxa hpa hpf hpm hcpy hfree
       hres hrl (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf)
-      (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf))
+      (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf)
+      (fun hf ↦ by rw [hnf] at hf; cases hf))
   refine ⟨c.kctx w0, σc, lines, c.dpN, Deep.deepSd S0 Ss, Deep.deepSd S0 Ss, Sw,
     ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by unfold kbase; rw [h17]; rfl, hI, hb.b0.df, ?_, ?_, hnLt, hSd',
       by rw [hkS]; omega, hw, hbf, ?_,

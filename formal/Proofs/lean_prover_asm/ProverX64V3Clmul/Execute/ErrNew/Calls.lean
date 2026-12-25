@@ -23,7 +23,8 @@ namespace ProverX64V3Clmul.Execute.ErrNew
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Execute.SegWalk
-open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel errConsts errConstRegions)
+open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel errConsts errConstRegions fmtDigits_mem
+  strWriteVt_mem)
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat toNat_off cZero cZero_spec unm_of_kept
   add_ofNat_sub)
 open ProverX64V3Clmul.Hints (HandedAll)
@@ -105,17 +106,22 @@ theorem callEff_rt (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 144 ≤ S) {A : Cut
   kept := hpost.1.2
   saved := hpost.1.1
 
+/-- A string of `errConsts`: not wrapping, its bytes read only. -/
+theorem errConst_facts (hpre : ErrNewPre rt S σ0 m0) {l : Label} {bs : List UInt8}
+    (hmem : (l, bs) ∈ errConsts) : NoWrap (addrOf l) bs.length ∧
+      ∀ i < bs.length, RoByte σ0 S m0 (addrOf l + BitVec.ofNat 64 i) := by
+  obtain ⟨heb, hca⟩ := hpre.2.2.2.2.2.2.2.2.2
+  have hc := hca _ (List.mem_map_of_mem (f := fun p ↦ (addrOf p.1, p.2.length)) hmem)
+  have hmap : Mapped m0.dmem (addrOf l) bs.length := fun j hj ↦ by
+    rw [heb _ hmem j hj]; rfl
+  exact ⟨hc.1, fun i hi ↦ ConstArea.roByte hmap hc hpre.1.1 hi⟩
+
 /-- `format_inner`'s template: not wrapping, its bytes read only. -/
 theorem tmpl_facts (hpre : ErrNewPre rt S σ0 m0) :
     NoWrap (addrOf lineTemplateLabel) 13 ∧
-      ∀ i < 13, RoByte σ0 S m0 (addrOf lineTemplateLabel + BitVec.ofNat 64 i) := by
-  obtain ⟨heb, hca⟩ := hpre.2.2.2.2.2.2.2.2.2
-  have hmem : (lineTemplateLabel, [0xc0, 0x07, 32, 40, 108, 105, 110, 101, 32, 0xc0, 0x01, 41, 0]) ∈
-      errConsts := by simp [errConsts]
-  have hc := hca _ (List.mem_map_of_mem (f := fun p ↦ (addrOf p.1, p.2.length)) hmem)
-  have hmap : Mapped m0.dmem (addrOf lineTemplateLabel) 13 := fun j hj ↦ by
-    rw [heb _ hmem j hj]; rfl
-  exact ⟨hc.1, fun i hi ↦ ConstArea.roByte hmap hc hpre.1.1 hi⟩
+      ∀ i < 13, RoByte σ0 S m0 (addrOf lineTemplateLabel + BitVec.ofNat 64 i) :=
+  errConst_facts hpre (bs := [0xc0, 0x07, 32, 40, 108, 105, 110, 101, 32, 0xc0, 0x01, 41, 0])
+    (by simp [errConsts])
 
 /-! ## `format_inner` -/
 
@@ -184,8 +190,9 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
       omega
     · rw [ofNat_toNat']; exact w48
     · rw [ofNat_toNat', addr_add2]; exact w56
-    · simp only [List.mem_cons, List.not_mem_nil, or_false]
-      rintro r (rfl | rfl | rfl | rfl | rfl)
+    · simp only [fmtConstRegions, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+        or_false]
+      rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl)
       · obtain ⟨hnw, hro⟩ := tmpl_facts hpre
         exact ro_readOk hpre hS hrsp (fun i hi ↦ RoByte.mapped hA hm (hro i hi)) hnw hro
       · exact frame_readOk hpre hS hrsp hk1 (by decide) (by decide) (by decide) (.inr (by decide))
@@ -195,6 +202,12 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
         exact ro_readOk hpre hS hrsp (fun i hi ↦ RoByte.mapped hA hm (hnro i hi)) hnnw hnro
       · rw [ofNat_toNat']
         exact frame_readOk hpre hS hrsp hk1 (by decide) (by decide) (by decide) (.inl (by decide))
+      · obtain ⟨hnw, hro⟩ := errConst_facts hpre fmtDigits_mem
+        rw [fmtDigits_length] at hnw hro
+        exact ro_readOk hpre hS hrsp (fun i hi ↦ RoByte.mapped hA hm (hro i hi)) hnw hro
+      · obtain ⟨hnw, hro⟩ := errConst_facts hpre strWriteVt_mem
+        rw [strWriteVtBytes_length] at hnw hro
+        exact ro_readOk hpre hS hrsp (fun i hi ↦ RoByte.mapped hA hm (hro i hi)) hnw hro
   refine Eventually.bind (At2.callS (Stp := AtStop) hA hm hpc (hfmt σ0) hpre1 rfl (σ := [])
     (res := []) (resM := [(0, 24, 27), (0, 32, 28), (0, 40, 29)]) (p := 4) (lim := [(0, 0, 96)])
     (clim := [(0, 24, 48)]) (cp := [])

@@ -19,18 +19,21 @@ neither does the call.
 takes the trampoline's `JobSpec`. The closure is the prover's code, whose proofs give its contract;
 `Once::call` is std's, so its contract is the runtime's.
 
-**Concurrency.** The calls on one `Once` are linearizable, the initializing call's whole run (the
-closure's run and the store of `0`) one atomic step: a concurrent caller finds the word `1`, waits
-inside `Once::call` (no futex contract of its own is needed), and returns after that step, with the
-word `0` and the value the one initializer wrote; the closure runs exactly once. So in the
-sequential view of a run (as `DrainSpecLinearizable` takes a job's claims), every call starts with
-the word `3` (it initializes) or `0` (it returns at once, changing nothing but its stack). A job
-whose claims may call `Once::call` on a shared `Once` lists the word among its atomic words (an
-aligned 4-byte word: `lock cmpxchgl`, `xchgl`, a plain `movl` acquire load) and takes the call as
-one step. A vector read of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the
-giant step, which covers it) is allowed (`TCB-runtime.md`, the ownership discipline). This holds because no other code reads the `OnceLock`'s value but
-after an acquire load of the word `0`, and the closure's other effects are the allocator's, which
-is thread-safe.
+**Concurrency.** `OnceCallSpec` is the sequential view, of one thread. What it assumes:
+
+- a call starts with the word `3` (it initializes) or `0` (it returns, changing nothing but its stack), not
+  with `1` (another thread's initializer running): a caller that finds `1` waits inside `Once::call` and goes
+  on only once the word is `0`;
+- from the call's start to its return, no other thread writes a byte that the call or its closure reads or
+  writes, but the runtime's memory and the word's bit `QUEUED` (`4`), which a waiting caller sets.
+
+It does not say that the initializing call is one step: the word is `1` while the closure runs, and other
+threads go on, allocate and may find that word. Std's code makes one caller the initializer
+(`lock cmpxchgl` from `3` to `1`) and publishes at the end (`xchgl` of `0`); a caller that reads `0` sees what
+the closure wrote. A job whose claims may call `Once::call` on a shared `Once` lists the word among its atomic
+words, and the pool's contract says which other steps may come between (`Runtime/Pool.lean`). A vector read
+of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the giant step, which covers it) is
+allowed (`TCB-runtime.md`, the ownership discipline).
 -/
 
 namespace ProverAsm.Runtime
@@ -110,13 +113,21 @@ def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- **`Once::call`'s contract**, with the runtime at `σ` and `S` bytes of stack for the closure,
 for a closure at `f` that from each entry `m` meeting `P` returns as `OnceReturn` says, with
-`Q m`, or stops: from an entry `m` meeting `P` and `OncePre`, the call either stops or returns as
-`OncePost` says. -/
+`Q m`, or stops in `Stp`: from an entry `m` meeting `P` and `OncePre`, the call either stops in `Stp`
+or returns as `OncePost` says. So the call stops only where its closure does. Trusted: `Once::call`'s own
+code reaches no stop entry. Its calls are the closure's, the `futex` wait and wake, whose failures it
+ignores, and `__errno_location`; its landing pad (`_Unwind_Resume`) is entered only when the closure
+unwinds, which is past a stop entry.
+
+`OncePre` excludes a word that is poisoned (`2`) at the entry. A closure that calls `Once::call` on the same
+word would wait there for ever; the premise on the closure excludes it, as it says that the closure's run
+ends, in its return or a stop. -/
 def OnceCallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop)
+  ∀ (Stp : MachineState → Prop) (σ : RtState) (f : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    (∀ m, P m → SpecOrStop f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
-    SpecOrStop (Kraken.label! onceCallLabel)
+    (∀ m, P m → SpecOrStopIn Stp f (OnceCallback rt S σ m)
+      (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
+    SpecOrStopIn Stp (Kraken.label! onceCallLabel)
       (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 end

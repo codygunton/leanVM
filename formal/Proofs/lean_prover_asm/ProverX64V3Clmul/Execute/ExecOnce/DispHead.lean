@@ -12,7 +12,9 @@ context (`eoCtx c X`): the call's runtime, the pool's parameters `X`, the kit's 
 `c.fr.base`.
 
 - `eo_headK`: the kit's head (`AtHeadK`) from `tlsC`, `n = ⌈h / 1024⌉` tasks (ghost 49 in RBX), given
-  the kit's context facts there (`HeadInv`) and `TlsIt`;
+  the kit's context facts there (`HeadInv`) and `TlsIt`; `eo_headRegs`, `eo_headK_of`: the same at
+  data with `tlsC`'s registers and frame word but other memory (the head after the pool's setup,
+  `DispInit`);
 - `eoVt_at`: the vtable's `call` slot at `tlsC`, from the image (`EoVt`);
 - `eo_disp`: from `tlsC`, the kit's `disp_specK` at `Disp.eoD`, `Disp.eoI`: a stop or the dispatch's
   end (`AtDoneK`, 381).
@@ -95,17 +97,36 @@ theorem eoVt_at (he : Entry c) (hv : EoVt c) {P : (Nat → BitVec 64) → Machin
     VtableSlotAt st.data.dmem (addrOf eoK.vt) vtableCall (Kraken.label! eoK.tramp) :=
   ⟨hv.1.1.of_agree fun _ hi => area_same he (more := []) rfl rfl hA hv.2 hi, hv.1.2⟩
 
-/-- **The kit's head at `tlsC`**, `⌈h / 1024⌉` tasks, given the kit's context facts there. -/
-theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (hit : TlsIt X tb)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
-    {σc : RtState} {lines : Nat → BitVec 64 × Nat} (hI : HeadInv eoK (eoCtx c X) σc lines st.data) :
-    AtHeadK eoK k (eoCtx c X) σc lines ((hs.length + 1023) / 1024) st := by
+/-- **The kit's head's registers at `tlsC`**, `⌈h / 1024⌉` tasks, for data `d` with `tlsC`'s
+registers and direction flag and its frame word at the kit's `56` (`tlsC`'s own data, or the
+setup's memory after the pool's setup, `DispInit`): RSP, `IN_TASK`'s address, the count, R13, the
+inline path's test, fewer than two tasks (`AtHeadK`'s fields but `HeadInv`). -/
+theorem eo_headRegs (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool}
+    (hit : TlsIt X tb) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) {d : MachineData}
+    (hrg : d.regs = st.data.regs) (hdf : d.df = st.data.df)
+    (hw : ∀ i < 8, d.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)) =
+      st.data.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i))) :
+    rspOf d = (eoCtx c X).base + 16#64 ∧
+      eoK.itS.eval (eoK.headEnv (eoCtx c X) d) = X.it ∧
+      eoK.nS.eval (eoK.headEnv (eoCtx c X) d) = BitVec.ofNat 64 ((hs.length + 1023) / 1024) ∧
+      (hs.length + 1023) / 1024 < 2 ^ 64 ∧ d.df = false ∧
+      (∀ r ∈ eoK.headRegs, reg d r.1 = r.2.eval (eoCtx c X) d) ∧
+      (∀ env : Env, (∀ r ∈ eoK.zR, env.regs r.1 = r.2.eval (eoK.headEnv (eoCtx c X) d)) →
+        eoK.cI.eval env = decide ((hs.length + 1023) / 1024 = 0)) ∧
+      ∀ b, eoK.nt = some b →
+        b.eval (eoK.headEnv (eoCtx c X) d) = decide ((hs.length + 1023) / 1024 < 2) := by
   have hP : PTls c nc hs ctrl N tb g st.data := hA.p
   have hl := he2.hLt
   have hreg : ∀ r v, tlsC.S.reg r = some v →
-      st.data.regs.get64 r = v.eval (tlsC.envAt k g st.data) := hA.m.regs
+      d.regs.get64 r = v.eval (tlsC.envAt k g st.data) := fun r v h => by
+    rw [hrg]
+    exact hA.m.regs r v h
   have hb0 : (tlsC.envAt k g st.data).base 0 = c.fr.base :=
     Env.base_eq (region0 (B := tlsC) (more := []) rfl hA)
+  have hk56 : c.fr.base - 8#64 + BitVec.ofNat 64 56 = c.fr.base + BitVec.ofNat 64 48 := by
+    rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
   -- the frame word at `48` (the kit's `56`): `n`, ghost 31
   have hw48 : WordAt st.data.dmem (c.fr.base + BitVec.ofNat 64 48) 8 (g 31).toNat :=
     wordAt_of_digits (by have := (g 31).isLt; simpa using this) fun i hi => by
@@ -114,39 +135,39 @@ theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (
         some (Sym.byteOf (g 31) i) at h
       rw [hb0, ← addr_add] at h
       rw [h, ProverX64V3Clmul.Hints.byteOf_eq']
-  have hk56 : c.fr.base - 8#64 + BitVec.ofNat 64 56 = c.fr.base + BitVec.ofNat 64 48 := by
-    rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
-    rfl
-  refine ⟨hA.pc, ?_, ?_, ?_, by omega, hI, hP.df, ?_, .inl (by decide), .inr fun env' hz => ?_,
-    fun b h => ?_⟩
+  have hw48d : WordAt d.dmem (c.fr.base + BitVec.ofNat 64 48) 8 (g 31).toNat :=
+    hw48.of_agree fun i hi => by
+      rw [← hk56, add_add_ofNat]
+      exact hw i hi
+  refine ⟨?_, ?_, ?_, by omega, hdf.trans hP.df, ?_, fun env' hz => ?_, fun b h => ?_⟩
   · -- RSP: region `0`'s `8`, the kit's `16`
-    show st.data.regs.get64 .rsp = c.fr.base - 8#64 + 16#64
+    show d.regs.get64 .rsp = c.fr.base - 8#64 + 16#64
     rw [hreg .rsp (.ptr 0 8) rfl]
     show (tlsC.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [hb0, BitVec.sub_eq_add_neg, BitVec.add_assoc]
     rfl
   · -- `IN_TASK`'s address: RAX (ghost 51, `tb`) plus `IN_TASK@DTPOFF`
-    show BinOp.apply .add .W64 (st.data.regs.get64 .rax) (Kraken.label! inTaskDtpoffLabel).toBitVec = X.it
+    show BinOp.apply .add .W64 (d.regs.get64 .rax) (Kraken.label! inTaskDtpoffLabel).toBitVec = X.it
     rw [ProverX64V3Clmul.Trace.add_apply, hreg .rax (.var 51) rfl]
     show g 51 + _ = _
     rw [hP.g51, hit]
     rfl
   · -- the task count: RBX, ghost 49
-    show st.data.regs.get64 .rbx = _
+    show d.regs.get64 .rbx = _
     rw [hreg .rbx (.var 49) rfl]
     exact hP.g49
   · -- R13: the frame word at the kit's `56`, `n`
     intro r hr
     simp only [eoK, List.mem_singleton] at hr
     subst hr
-    show st.data.regs.get64 .r13 =
-      BitVec.ofNat 64 (wordOf st.data.dmem (c.fr.base - 8#64 + BitVec.ofNat 64 56) 8)
-    rw [hreg .r13 nS rfl, hk56, hw48.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    show d.regs.get64 .r13 =
+      BitVec.ofNat 64 (wordOf d.dmem (c.fr.base - 8#64 + BitVec.ofNat 64 56) 8)
+    rw [hreg .r13 nS rfl, hk56, hw48d.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rfl
   · -- the inline path's test: R14's low byte set exactly with no chunk
     have h14 : env'.regs .r14 = g 50 := by
       rw [hz (.r14, .reg .r14) (List.mem_singleton_self _)]
-      show st.data.regs.get64 .r14 = _
+      show d.regs.get64 .r14 = _
       exact hreg .r14 (.var 50) rfl
     show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env'.regs .r14) (env'.regs .r14))
       (BitVec.ofNat 64 0)) = _
@@ -157,11 +178,31 @@ theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (
   · -- fewer than two tasks: `t < 1025` on R15, ghost 45
     simp only [eoK, Option.some.injEq] at h
     subst h
-    show CmpOp.apply .ult .W64 (st.data.regs.get64 .r15) (BitVec.ofNat 64 1025) = _
+    show CmpOp.apply .ult .W64 (d.regs.get64 .r15) (BitVec.ofNat 64 1025) = _
     rw [hreg .r15 (.var 45) rfl]
     show CmpOp.apply .ult .W64 (g 45) (BitVec.ofNat 64 1025) = _
     rw [hP.g45, ProverX64V3Clmul.Trace.ult_apply (a := hs.length) (b := 1025) (by omega) (by decide)]
     exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
+
+/-- **The kit's head from `tlsC`'s registers**, `⌈h / 1024⌉` tasks, at data `d` as `eo_headRegs`
+takes it, given the kit's context facts there. -/
+theorem eo_headK_of (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool}
+    (hit : TlsIt X tb) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) {d : MachineData}
+    (hrg : d.regs = st.data.regs) (hdf : d.df = st.data.df)
+    (hw : ∀ i < 8, d.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)) =
+      st.data.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)))
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} (hI : HeadInv eoK (eoCtx c X) σc lines d) :
+    AtHeadK eoK k (eoCtx c X) σc lines ((hs.length + 1023) / 1024) ⟨d, st.pc⟩ := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := eo_headRegs he2 hit hA hrg hdf hw
+  exact ⟨hA.pc, h1, h2, h3, h4, hI, h5, h6, .inl (by decide), .inr h7, h8⟩
+
+/-- **The kit's head at `tlsC`**, `⌈h / 1024⌉` tasks, given the kit's context facts there. -/
+theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (hit : TlsIt X tb)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} (hI : HeadInv eoK (eoCtx c X) σc lines st.data) :
+    AtHeadK eoK k (eoCtx c X) σc lines ((hs.length + 1023) / 1024) st :=
+  eo_headK_of he2 hit hA rfl rfl (fun _ _ => rfl) hI
 
 /-- **`Plan::new`'s dispatch from `tlsC`**: the kit's `disp_specK` at `Disp.eoD` and `Disp.eoI`,
 under the drain set, to a stop or the dispatch's end (`AtDoneK`, 381). -/

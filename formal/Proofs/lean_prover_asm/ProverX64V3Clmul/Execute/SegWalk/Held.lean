@@ -27,6 +27,21 @@ and write the model's `SegMem GPow` (`ProverAsm.Model.Segments.SegMachine`) as t
 walk's pieces.
 -/
 
+namespace ProverX64V3Clmul.Execute
+
+open ProverAsm.Statement.TranscriptTier
+
+@[expose] public section
+
+/-- The links' `Vec<u32>`s' blocks: one per full bucket, by index, bucket `i`'s of `lvh i`. -/
+def linkBlocks (t : ProverAsm.Model.Segments.RawTable (List Nat)) (lvh : Nat → VecHdr) : List Region :=
+  ((List.range (t.mask + 1)).filter fun i ↦ decide ((t.ctrl i).toNat < 0x80)).flatMap
+    fun i ↦ (lvh i).block 4
+
+end
+
+end ProverX64V3Clmul.Execute
+
 namespace ProverX64V3Clmul.Execute.SegWalk
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
@@ -91,11 +106,12 @@ def PendingAt (d : DataMem) (ptr : BitVec 64) (p : Array (Nat × Nat)) : Prop :=
   ∀ i (hi : i < p.size), WordAt d (ptr + BitVec.ofNat 64 (8 * i)) 1 p[i].1 ∧
     WordAt d (ptr + BitVec.ofNat 64 (8 * i + 4)) 4 p[i].2
 
-/-- The links' `Vec<u32>`s are blocks of `lv`: each full bucket's `Vec` (at the bucket's `8`) owns
-a block of `lv` unless of capacity `0`. -/
+/-- **The links' `Vec<u32>`s' blocks are exactly `lv`**, in the buckets' order (`linkBlocks`): each full
+bucket's `Vec`, at the bucket's `8`, with the header `lvh i`. -/
 def LinkVecsIn (d : DataMem) (x : SegTables) (lv : List Region) : Prop :=
-  ∀ i ≤ x.links.mask, (x.links.ctrl i).toNat < 0x80 → ∃ h : VecHdr,
-    VecHdrAt d (linkBucket x.linkCtrl i + 8#64) h (x.links.val i).length ∧ ∀ b ∈ h.block 4, b ∈ lv
+  ∃ lvh : Nat → VecHdr, lv = linkBlocks x.links lvh ∧
+    ∀ i ≤ x.links.mask, (x.links.ctrl i).toNat < 0x80 →
+      VecHdrAt d (linkBucket x.linkCtrl i + 8#64) (lvh i) (x.links.val i).length
 
 /-- An overlay entry's 44 bytes after its key (`(u32, Over)`, 48 bytes: padding, the cell, `init`,
 `delta`), as `Segment::over`'s insert and the overlay's `reserve_rehash` move them whole. -/

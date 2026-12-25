@@ -30,7 +30,7 @@ theorem counts_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (h : CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines d)
     {b p wp : BitVec 64} {d0 : DataMem} {st : MachineState}
-    (hc : CntDrain k S Sd rt σ' R it cell b tot seg L P T w0 tbs off lines p wp d0 st)
+    (hc : CntDrain k S Sd rt σ' R it cell b tot seg L P T w0 tbs off lines p wp d0 st) (hT : 2 ≤ T)
     {m' : MachineData} (hpost : FinishCountsPost tot seg L P Sd σ' T lines st.data m')
     (hrsp' : rspOf m' = rspOf st.data + 8#64) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = R ∧
@@ -56,7 +56,7 @@ theorem counts_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   -- A pool byte at an offset outside the counter.
   have keepP : ∀ i < poolBytes, (i < 128 ∨ 136 ≤ i) →
       m'.dmem.get? (p + BitVec.ofNat 64 i) = m.dmem.get? (p + BitVec.ofNat 64 i) := fun i hi hic ↦ by
-    have hpm : PoolMem p wp T d0 (p + BitVec.ofNat 64 i) := .inl (inRange_add (by decide) hi)
+    have hpm : PoolMem p wp T d0 (p + BitVec.ofNat 64 i) := ⟨hT, .inl (inRange_add (by decide) hi)⟩
     exact (hbytes _ (not_drainFrame hrspm hc.rdi (hc.ppOff _ hpm) (hk0 _ (hpb.1 i hi))
       (fun hw ↦ hpp.lowPool _ hpm (wakeSt_stk hF hsw hw)) (not_counter hpb.2 hi hic))).2
       (hc.ppCnt _ hpm)
@@ -67,11 +67,11 @@ theorem counts_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       (by have := inRange_add (a := R + BitVec.ofNat 64 o) (n := 1) (i := 0) (by decide) (by decide)
           rwa [BitVec.add_zero] at this)
     refine (hbytes _ (not_drainFrame hrspm hc.rdi (hc.stkOff _ hs).1 (hk0 _ (hc.stkOff _ hs).2)
-      (not_wakeSt_off hF hsw ho) fun hc' ↦ hpp.lowPool _ (.inl (counter_pool hc')) hs)).2
+      (not_wakeSt_off hF hsw ho) fun hc' ↦ hpp.lowPool _ ⟨hT, .inl (counter_pool hc')⟩ hs)).2
       (h.frameCnt _ hs)
   have keepS : ∀ q, Statics q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
     keep q (hc.statOff q hq) (hk0 q (statics_mapped hc.topo hpool hq)) (h.statLow q hq)
-      (fun hp' ↦ hpre.not_statics (.inl hp') hq) (h.statCnt q hq)
+      (fun hp' ↦ hpre.not_statics ⟨hT, .inl hp'⟩ hq) (h.statCnt q hq)
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (inRange_add (by decide) hi))
   -- The join's facts at `drain`'s return.
@@ -84,12 +84,12 @@ theorem counts_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   have hfm : Mapped m'.dmem (R - 8#64) 2456 := fun i hi ↦
     hkm _ (hk0 _ (hc.stkOff _ (hF.frame_stk hi)).2)
   have hPapart : Apart (R - 8#64) 2456 p poolBytes :=
-    hF.apart (by decide) fun i hi ↦ hpp.lowPool _ (.inl (inRange_add (by decide) hi))
+    hF.apart (by decide) fun i hi ↦ hpp.lowPool _ ⟨hT, .inl (inRange_add (by decide) hi)⟩
   have hGapart : Apart (R - 8#64) 2456 (addrOf globalPanicCountLabel) 8 :=
     hF.apart (by decide) fun i hi ↦ h.statLow _ (hGS i hi)
   have hPG : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      hpre.not_statics (.inl hin) (hGS i hi)
+      hpre.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
   have hsave : ∀ r, calleeSaved r = true → reg m' r = reg m r := hsv
   have hrspR : reg m' .rsp = R := by
     show rspOf m' = R
@@ -104,12 +104,12 @@ theorem counts_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   refine PoolAt.of_join hpool (fun q hq ↦ hk' q (hkm q (hk0 q hq)))
     (fun i hi hP hJ ↦ (hj' i hi hJ).trans ((keepP i hi (by unfold PubOff at hP; omega)).trans
       (hc.poolKeep i hi hP))) (fun q hq ↦ ?_) (fun q hq ↦ ?_) hl' hpl' hpay'
-  · have hpm : PoolMem p wp T d0 q := .inr (.inl hq)
+  · have hpm : PoolMem p wp T d0 q := ⟨hT, .inr (.inl hq)⟩
     have hnp : ¬ InRange p poolBytes q := not_inRange_of_apart hpre.workers hpb.2 (PoolAt.array hpool).2 hq
     rw [hnoPool q hnp, keep q (hc.ppOff q hpm) (hk0 q (PoolAt.memMapped hpool hpm)) (hpp.lowPool q hpm)
       hnp (hc.ppCnt q hpm)]
     exact hc.arr q hq
-  · have hnp : ¬ InRange p poolBytes q := fun hp' ↦ hpre.not_statics (.inl hp') hq
+  · have hnp : ¬ InRange p poolBytes q := fun hp' ↦ hpre.not_statics ⟨hT, .inl hp'⟩ hq
     rw [hnoPool q hnp, keepS q hq]
     exact hc.same q fun hc' ↦ hc'.elim (h.statLow q hq) fun hc' ↦ hc'.elim
       (fun hi ↦ h.itStatics (eq_of_inRange_one hi ▸ hq)) fun hc' ↦ hpre.not_statics hc' hq

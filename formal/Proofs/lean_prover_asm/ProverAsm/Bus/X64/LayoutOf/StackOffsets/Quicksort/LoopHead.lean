@@ -185,7 +185,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
   have e17 : gC σ' res [] E st2.data 17 = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [gC_low hres (by decide), fixed_sv hfx (by decide), ← base17 hA]
     rfl
-  refine ⟨call_eff hpre hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
+  refine ⟨ScratchSort.call_eff (pre_base hpre) hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
     (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans hpost.1.2) hreg hba,
     hal, (fun q hq => by rw [hbd] at hq; cases hq), (fun a h => ?_),
     hdf2, hpost.2.1, hreg, hba, hQ'⟩
@@ -252,16 +252,6 @@ theorem LF.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {L' ℓ : Nat
     {g : Nat → BitVec 64} {d d' : MachineData} (h : LF L' ℓ m0 sizes xs A cur B e c g d)
     (hk : ∀ a, VS m0 a → d'.dmem.get? a = d.dmem.get? a) : LF L' ℓ m0 sizes xs A cur B e c g d' :=
   ⟨h.1, h.2.1.keep hpre hk, h.2.2⟩
-
-/-- The frame's base from RSP at a call. -/
-theorem rsp_at {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st)
-    (hc : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (h : Sy.reg .rsp = some (.ptr 0 0)) : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 128 := by
-  rw [show rspOf st'.data = _ from hm.regs .rsp _ h]
-  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
-  rw [base_of (B := A) (j := 17) (n := 136) hc.1, base17 hA]
-  exact BitVec.add_zero _
 
 omit [Host] in
 /-- The frame alone. -/
@@ -473,7 +463,7 @@ theorem lp_m3 (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128)) (hpre : Quicksort
   have hc64 := cond_lt64 (E := E) h23 hn64
   obtain ⟨⟨a1, a2, a3, a4, a5⟩, a8⟩ := argsLpM3
   have hk1 : ∀ a, VS m0 a → st'.data.dmem.get? a = st.data.dmem.get? a := fun a ha => frame_kept hpre hS128 hA frameCut_lp hm wrLp.2.1 (a := a) ha
-  have hrsp1 := rsp_at hA frameCut_lp hm a1
+  have hrsp1 := ScratchSort.rsp_at hA frameCut_lp hm a1
   have hww := (ww_of_callOk2 okLpM3).1
   have hkeep1 := keeps_leaf hpre hS128 hA frameCut_lp hreg.bornVS hm hww
   have hk01 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -625,7 +615,7 @@ theorem lp_md (hS : 200 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0
 /-- **The loop's head**: at the limit `0` to eager `drift::sort`'s call (`dc`); from `64` words
 `median3_rec` picks the pivot (`m3r`); below, the three candidates are indices of `sizes` (their
 bounds checks' panics refuted, `md`). -/
-theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128))
+theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : 0 < L → Median3Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st) :
@@ -636,7 +626,7 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp)) g st) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
-  obtain ⟨-, -, -, -, ⟨⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, -⟩, e45, -⟩⟩ := hA.p
+  obtain ⟨-, -, -, -, ⟨⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, -⟩, e45, -⟩⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
   simp only [List.length_append] at hlen
@@ -678,7 +668,7 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 
       rw [hc25] at this
       simp at this
       omega
-    exact Eventually.mono (lp_m3 hS h3 hpre hA hm hpc h64 hℓ0)
+    exact Eventually.mono (lp_m3 hS (h3 (by omega)) hpre hA hm hpc h64 hℓ0)
       fun st2 h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr h))
   · -- `cur[0]`'s bounds check: refuted
     refine (panic_false hc.1 ?_).elim
@@ -725,7 +715,7 @@ theorem dc_step (hp : Placed code k) (hS : 200 ≤ S) {Sd : Nat} (hSd : Sd + 128
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨⟨a1, a2, a3, a4, a5⟩, a8, a9⟩ := argsDcD0
   have hk1 : ∀ a, VS m0 a → st'.data.dmem.get? a = st.data.dmem.get? a := fun a ha => frame_kept hpre hS128 hA frameCut_dc hm wrDc (a := a) ha
-  have hrsp1 := rsp_at hA frameCut_dc hm a1
+  have hrsp1 := ScratchSort.rsp_at hA frameCut_dc hm a1
   have hww := (ww_of_callOk2 okDcD0).1
   have hkeep1 := keeps_leaf hpre hS128 hA frameCut_dc hreg.bornVS hm hww
   have hk01 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)

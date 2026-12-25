@@ -685,7 +685,7 @@ touches `PoolReady`'s bytes only at the `Pool`'s offsets `Xo` (`PoolW`, `drain`'
 dispatch's footprint misses the workers' `SCRATCH` cells (`TlsScratch`, the callee's stack, data
 memory), the pool between the publication and the join after it by `PoolMid.dispatch`. -/
 theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T)) {Xo : Nat → Prop}
+    (hSr : Sr + 3200 ≤ S) (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) {Xo : Nat → Prop}
     {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d1 d2 : MachineData} (h : PQM Xo rt S σ0 m0 T pool wp cell sc a k sp bytes held X g d1)
@@ -706,7 +706,8 @@ theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
   obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
   refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hts hLi hne
     ⟨σ', L', hs, hsv, hso, PoolMid.dispatch hpre hpw hrt hk0 hmid hLi hsv.2 hso (fun q hq hf => ?pw) hs, hx'⟩ hWa
-    (fun x hx i hi hc => (PoolW.agree hpre hpw hWp (d := d1.dmem) (d' := d1.dmem) fun _ _ => rfl).2.2 i hi x hc hx)
+    (fun x hx i hi hc => (PoolW.agree hpre hmid.1 hpw hWp
+      (d := d1.dmem) (d' := d1.dmem) fun _ _ => rfl).2.2 i hi x hc hx)
     hWF fun i hi q hc hf => ?fc
   case fc =>
     rcases hf with ho | hst | hn

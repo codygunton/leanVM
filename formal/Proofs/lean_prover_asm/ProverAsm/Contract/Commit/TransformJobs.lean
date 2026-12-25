@@ -142,11 +142,14 @@ def gatheredJt [Kraken.Labels] : Label × List UInt8 :=
     ((gatheredJtOff (n / 4)).toNat / 256 ^ (n % 4) % 256).toUInt8)
 
 /-- **The jump table's ELF facts** (labels only): each entry's offset sign-extends to its arm's distance from the
-table (the distance fits an `i32`). An open obligation of the linked-host checks (F2), as `ValueColumnJtElf`. No
-theorem uses it yet: the closure's proof will take it as a hypothesis, and `GatheredRunSpec` does not state it. -/
+table (the distance fits an `i32`). An open obligation of the linked-host checks (F2), as `ValueColumnJtElf`; the
+closure's proof takes it as a hypothesis, `GatheredRunSpec` does not state it. -/
 def GatheredJtElf [Kraken.Labels] : Prop :=
   ∀ i < gatheredArms.length, (Kraken.label! ".LJTI627_0").toBitVec + (gatheredJtOff i).signExtend 64 =
     (Kraken.label! (gatheredArms.getD i "")).toBitVec
+
+/-- The read-only data a gathered pass's claims read: `transform`'s tables and the jump table. -/
+def gatheredTables [Kraken.Labels] : List (Label × List UInt8) := transformTables ++ [gatheredJt]
 
 /-- The kind of a gathered pass's source, and its tag (`Source`'s discriminant): the window's own
 blocks (`0`), the window's first block (`1`), the lane-major message at `msg`, `len` words, `nLanes`
@@ -188,15 +191,16 @@ def gpassWords (gp : Gathered) (src : GSrc) (stream : Bool) : List (Nat × Nat) 
   | .lanes msg len nLanes => [(8, msg.toNat), (16, len), (24, nLanes), (32, msg.toNat), (40, len), (48, nLanes)]
   | _ => [(32, 0)]
 
-/-- **A gathered pass's environment** at `env`: the pass at `pass` (`gpassWords`, the stream byte at
-`192`), the window at `win` (`WindowAt`, its words at `w`), the table at `ntt`, the address `basep`
+/-- **A gathered pass's environment** at `env`: the pass at `pass` (`gpassWords`, the stream byte at `192`; all its
+`193` bytes data memory, those no source of this kind sets included: a fact of `transform`'s frame, proved by its
+caller, `Call.ga_env`), the window at `win` (`WindowAt`, its words at `w`), the table at `ntt`, the address `basep`
 of a word holding `w`. -/
 def GEnvAt (d : DataMem) (env pass win ntt basep w : BitVec 64) (gp : Gathered) (src : GSrc)
     (stream : Bool) : Prop :=
   UsizeAt d env pass.toNat ∧ UsizeAt d (off env 8) win.toNat ∧ UsizeAt d (off env 16) ntt.toNat ∧
     UsizeAt d (off env 24) basep.toNat ∧ UsizeAt d basep w.toNat ∧
     WordsAt d pass (gpassWords gp src stream) ∧ BytesAt d (off pass 192) [if stream then 1 else 0] ∧
-    WindowAt d win w (gp.held * gp.numNtts) gp.numNtts gp.firstRow
+    Mapped d pass 193 ∧ WindowAt d win w (gp.held * gp.numNtts) gp.numNtts gp.firstRow
 
 /-- The model's source of a gathered pass, of the message `msg` (the lanes, `GSrc.lanes`). -/
 def GSrc.model (src : GSrc) (msg : Array K) : Source :=
@@ -219,13 +223,36 @@ def gatheredEff (gp : Gathered) (src : Source) (batch : Nat) (w : BitVec 64) (c 
   writeWin d w gp.numNtts gp.firstRow gp.held
     (loopEff (ownEff (gatheredOwnOf gp batch) (fun f p ↦ gatheredG gp src f p)) c (winBuf d w gp.numNtts gp.firstRow))
 
+/-- **What a gathered pass's claims need of its arguments** beyond `Gathered.Ok`, none of it read from memory: the
+job's regions `rs` but the window's words `win`, each fact one `transform`'s caller has (`TransformPre`):
+- `dim`, `dom`, `held`: a domain of `1` to `63` layers, the window inside it and not empty (`run_layers` takes the
+  table's dimension at most `63`, and a sub-block's index below `2^layer`);
+- `lines`: a pass that streams has rows of whole cache lines (`Window::streams_lines`);
+- `lanes`: `Stage::fill`'s assertions, and the message not at the null address (the code tells `staging`'s `Some` by
+  the message's pointer: `cmpq $0, 32(%r15)`, assembly line 247965);
+- `noWrap`, `apart`: no region wraps around, and the window's words are apart from the others;
+- `align`: `run_layers`' tables at their labels' alignments (`TablesAt`). -/
+structure GRunOk [Kraken.Labels] (gp : Gathered) (src : GSrc) (stream : Bool) (win : BitVec 64 × Nat)
+    (rs : List (BitVec 64 × Nat)) : Prop where
+  dim : 1 ≤ gp.D ∧ gp.D ≤ 63
+  dom : gp.firstRow + gp.held ≤ 2 ^ gp.D
+  held : 0 < gp.held
+  lines : stream = true → 8 ∣ gp.numNtts
+  lanes : match src with
+    | .lanes msg len nLanes => msg ≠ 0 ∧ 0 < nLanes ∧ nLanes ≤ gp.numNtts ∧ nLanes * gp.B ≤ len
+    | _ => True
+  noWrap : ∀ r ∈ win :: rs, NoWrap r.1 r.2
+  apart : ∀ q, InRegions rs q → ¬ InRange win.1 win.2 q
+  align : ∀ t ∈ runLayersTables, (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0
+
 /-- **`GatheredPass::run`'s task closure**, on a pool of `T` threads, `S` bytes of stack, the workers'
 scratches at `tbs` (`SCRATCH` at `@DTPOFF` `off`), the dispatcher's `WORKER_ID` at `cell`: for a pass
 `gp` (`Gathered.Ok`, a table of `standard(D)` at `ntt`) from the source `src` (the lanes `lane` of the
 message at `msg`), its job (the environment `env`, the vtable `gatheredRunVtableLabel`, `step / batch`
 tasks) meets the pool's `JobSpec`, its claims handing out no block they keep but scratch lines
 (`KeepsLiveJob`: a claim may regrow its worker's line, `with_scratch`): memory holds the environment, the
-table, the message and `SCRATCH`'s `tls_index` (`Inv`), its claims read and write the window's words, the
+table, `gatheredTables` (the jump table `.LJTI627_0` among them), the message and `SCRATCH`'s `tls_index` (`Inv`), its
+claims read and write the window's words, the
 environment, the pass, the table, the message and the `tls_index` (`J`), and a claim's effect is its tasks' layers
 on the window (`gatheredEff`), up to worker `0`'s `SCRATCH` cell (`CellSame`: `with_scratch` writes the cell, its
 state byte on the thread's first use and its lines' `Vec` when it regrows them), with no heap. Each claim calls
@@ -233,7 +260,9 @@ state byte on the thread's first use and its lines' `Vec` when it regrows them),
 on the thread's first use, registers its destructor (`CxaThreadAtexitLinked`). A pass from the message's lanes (`src.staged`, the first pass when it reads the lanes)
 takes whole 8-lane batches (`8 ∣ num_ntts`) and at least 8 rows a step (`3 ≤ log_step`, `gatheredPass_eq`'s
 `hlanes`); every pass has `0 < num_ntts`, a step's words below `2^64`, and a streamed pass's
-window 64-byte aligned, as `drain`'s `vmovntdq` stores need. `stream` is the pass's flag (its byte at `192`), the
+window 64-byte aligned, as `drain`'s `vmovntdq` stores need. `GRunOk` lists what else the claims need of the
+arguments: the domain, `Stage::fill`'s assertions, the regions' layout and the tables' alignment. `stream` is the
+pass's flag (its byte at `192`), the
 value `Window::streams_lines` computes (`crates/prover/pcs/src/ntt/window.rs:65`: the window's `stream` byte,
 `num_ntts % 8 = 0` and the words 64-byte aligned; stored by `GatheredPass::new`, `gathered.rs:104`), not the
 window's own `stream` byte, which may be set over unaligned words.
@@ -246,13 +275,16 @@ def GatheredRunSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (tbs : Na
     (stream = true → 64 ∣ w.toNat) → ScratchDtpoff off → CxaThreadAtexitLinked →
     let batch := if src.staged then 8 else 1
     let job : Job := ⟨env, addrOf gatheredRunVtableLabel, gp.step / batch, vtEntry gatheredRunVtableLabel⟩
-    let rs : List (BitVec 64 × Nat) :=
-      [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
-        nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+    let ro : List (BitVec 64 × Nat) :=
+      nttRegions ntt ev tb gp.D ++ tableRegions gatheredTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
         (match src with | .lanes m len _ => [(m, 8 * len)] | _ => [])
+    let rs : List (BitVec 64 × Nat) :=
+      [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++ ro
+    GRunOk gp src stream (winRegion w gp.numNtts gp.held)
+      ([(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8)] ++ ro) →
     KeepsLiveJob rt S T tbs off job cell
       (fun d ↦ GEnvAt d env pass win ntt basep w gp src stream ∧ NttAt d ntt ev tb gp.D ∧
-        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
+        (∀ t ∈ gatheredTables, BytesAt d (addrOf t.1) t.2) ∧ TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
         (match src with | .lanes m len _ => KsAt d m msg.toList ∧ msg.size = len | _ => True))
       (fun p ↦ InRegions rs p) (fun _ _ ↦ True) (gatheredEff gp (src.model msg) batch w) (CellSame (tbs 0) off)
       (fun _ ↦ [])
@@ -326,6 +358,12 @@ def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitV
 
 /-! ## `DeepPass::in_place` -/
 
+/-- **The sink's job keeps the tables' bytes among its own** (`J`): two memories with its invariant agree on
+`transformTables`' bytes in `J`. The Merkle sink's `J` may hold such bytes (its `absorb`'s constants, which the
+linker may merge with the tables), and its invariant fixes their values. -/
+def TablesKept [Kraken.Labels] (j : SinkJob) (J : BitVec 64 → Prop) : Prop :=
+  ∀ d d' p, j.Inv d → j.Inv d' → InRegions (tableRegions transformTables) p → J p → d.get? p = d'.get? p
+
 /-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963), the
 addresses `a0` to `a9` (`a3` the table `ntt`): the addresses of the window's first task, the plan's copy (of which
 the closure reads only the defer byte at `80`), the task's words, the table, `log_d`, `num_ntts`, `deep_start`,
@@ -380,8 +418,9 @@ def deepReady (p : Plan) (lt firstRow : Nat) (w : BitVec 64) (sink : Option Sink
 /-- **`DeepPass::in_place`'s `chunks_mut` closure**, on a pool of `T` threads: for the plan `p` (its
 deep pass `log_task = lt`, at least the deep layers, `log_d ≤ 63`), the window of `held` rows from
 `firstRow` at `w`, inside the domain, a table of `standard(log_d)` at `ntt`, and the sink `sink` (in the
-context of a claim that calls it, `SinkCallCtx`, with the job `j`, its bytes `J` and heap `H`, its `Same`
-surviving the window's write, `SinkJob.SameWrite`) or none, the job (the environment `env`, the vtable
+context of a claim that calls it, `SinkCallCtx`, over the job's regions but `twiddle`'s tables (`rsT`), with the
+job `j`, its bytes `J` and heap `H`, its `Same` surviving the window's write, `SinkJob.SameWrite`, its invariant
+fixing the tables' bytes in `J`, `TablesKept`) or none, the job (the environment `env`, the vtable
 `deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`, the blocks its claims hand out
 and keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the captures (their targets `a0` to `a9`
 named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, `SCRATCH`'s `tls_index`
@@ -423,13 +462,20 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
         tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
         (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
+    let rsT : List (BitVec 64 × Nat) :=
+      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
+        (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
+        nttRegions ntt ev tb p.logD ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
+        (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
     0 < p.numNtts → p.deepStart ≤ p.logD →
     p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
     firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S → ScratchDtpoff off → CxaThreadAtexitLinked →
     (∀ r ∈ rs ++ [win], NoWrap r.1 r.2) → (∀ q, InRegions rs q → ¬ InRange win.1 win.2 q) →
     ApartTables w (8 * (held * p.numNtts)) runLayersTables → HeapReads (fun q ↦ sink.isSome ∧ J q) H →
     (sink = none → ∀ d, H d = []) →
-    (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rs ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H) →
+    (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rsT ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H ∧
+      TablesKept s.2 J) →
     let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
     JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧

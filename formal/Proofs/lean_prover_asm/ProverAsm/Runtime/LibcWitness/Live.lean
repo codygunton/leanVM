@@ -256,7 +256,7 @@ theorem once_live {i : Nat} (hi : i < 2) : WordAt mL.dmem (onceAddr liveW i) 4 1
 
 /-- The pool's memory is the two blocks: no worker's thread started. -/
 theorem poolMem_live {q : BitVec 64} (h : PoolMem liveP liveW 2 mL.dmem q) : InBlk q := by
-  rcases h with h | h | ⟨i, hi, hw, -⟩
+  rcases h with ⟨-, h | h | ⟨i, hi, hw, -⟩⟩
   · exact .inl h
   · exact .inr h
   · exact absurd (WordAt.eq hw (once_live hi)) (by decide)

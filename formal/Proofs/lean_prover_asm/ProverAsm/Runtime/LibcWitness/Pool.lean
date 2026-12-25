@@ -629,7 +629,7 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
     exact absurd (WordAt.eq w680 ho) (by decide)
   have hpm : ∀ q, PoolMem (hb + 16#64) (hb + 672#64) 1 m'.dmem q →
       InRange (hb + 16#64) 640 q ∨ InRange (hb + 672#64) 24 q := fun q hq => by
-    rcases hq with hq | hq | ⟨i, hi', hz, -⟩
+    rcases hq with ⟨-, hq | hq | ⟨i, hi', hz, -⟩⟩
     · exact .inl hq
     · exact .inr hq
     · obtain rfl : i = 0 := by omega

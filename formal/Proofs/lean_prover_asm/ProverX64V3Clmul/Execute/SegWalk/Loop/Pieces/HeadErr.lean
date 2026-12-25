@@ -112,7 +112,7 @@ theorem head_err (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.hS) {s : LS
   obtain ⟨hon3, hlift, herr⟩ := hon2.err_exit hwf2 hm3 hrsp3 hr153 hww3 hcp (by decide)
     (hrdi.trans (c.slot_eq 192).symm) hnew htag2 h5
   exact ⟨hpc3, s.withRt σ', eb, hon3, acc.step h hown (hlift hstep2), herr, hfail,
-    h.not_held hfresh a.tb0⟩
+    h.not_held hfresh a.tb0, hown⟩
 
 end
 

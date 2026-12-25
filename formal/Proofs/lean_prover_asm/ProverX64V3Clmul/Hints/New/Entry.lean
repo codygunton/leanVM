@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Hints.New.Copy
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
@@ -113,7 +114,7 @@ theorem malloc_rt : ("malloc" : Label) ∈ runtimeSyms := by decide
 /-- **From the entry to `b25`**, or a stop. -/
 theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : MallocSpec c.rt c.S)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ AtTail k c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ AtTail k c st') st := by
   obtain ⟨st0, pc0⟩ := st
   simp only at hpc hst
   subst hst hpc

@@ -6,7 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.FinStep
 # `Prediction::own` on x86-64 meets its contract
 
 `own_spec`: placed anywhere, with the runtime's `malloc` and `free` meeting their contracts,
-`Prediction::own` returns as `OwnPost` says or stops (`OwnSpec`). The proof walks the table of cuts
+`Prediction::own` returns as `OwnPost` says or stops on an allocation failure (`OwnSpec`). The proof
+walks the table of cuts
 (`node`, `fact`, `heap`) by `Cfg.spec2`, each step lowering the measure `μ`.
 -/
 

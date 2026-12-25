@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Hand
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Desc
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -138,11 +137,11 @@ theorem nr_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have e27 : (gOf σ (nr.envAt k g st.data) 27).toNat = (g 27).toNat + 1 := by
       rw [gOf_some rfl]; exact add_one (x := g 27) (by have := (g 28).isLt; omega)
     have hB := next_df (B := nr) (P' := PNr rt σ0 m0 fs ns) (σ := σ) (p := 2) (lim := []) hA hm hpc
-      (by heavy_decide) rfl (by heavy_decide)
+      (by decide +kernel) rfl (by decide +kernel)
       (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hBN.1.2.2.1 kk).subset hLc.1) (o := 544) (hnext _ rfl) ⟨by decide, by simp⟩)
       (fun q hq => by cases hq)
-      ⟨i, n, h, kk, pre, s, post, baseN_step hBN (hmem hm (by heavy_decide)) fun j hj => by
+      ⟨i, n, h, kk, pre, s, post, baseN_step hBN (hmem hm (by decide +kernel)) fun j hj => by
           rcases hj with rfl | rfl | rfl | rfl | rfl <;> exact gOf_cut rfl,
         by rw [e27, gOf_cut rfl]; omega, by rw [gOf_cut rfl, gOf_cut rfl]; exact h28,
         by rw [hnext _ rfl, e27, gOf_cut rfl,
@@ -163,7 +162,7 @@ theorem nr_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     let σ : List (Nat × Sym) := [(19, .load 2 0 8),
       (31, .bin .add .W64 (.var 24) (.bin .mul .W64 (.var 24) (.lit 2))), (30, keyNext (.var 25) (.var 24))]
     obtain ⟨e31, e30⟩ := kn_ghosts (A := nr) (k := k) (st := st) (σ := σ) rfl rfl (by rw [h24n]; omega)
-    have hB := to_kn (σ := σ) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    have hB := to_kn (σ := σ) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       hBN (by rw [gOf_some rfl, show (Sym.load 2 0 8).eval (nr.envAt k g st.data) = c.addr from hc0]; exact hND) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl)
       (gOf_cut rfl) e31 e30
     refine .done _ (.inr ⟨5, _, at_node rt σ0 m0 fs ns node_kn (fact_kn rt σ0 m0 fs ns) hB, ?_⟩)
@@ -190,11 +189,11 @@ theorem nr_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
         add_one (by have := (g 28).isLt; omega)]
       omega
     have hB := next_df (B := nx 0) (P' := PNx rt σ0 m0 fs ns 0) (σ := σ) (p := 2) (lim := []) hA hm hpc
-      (by heavy_decide) rfl (by heavy_decide)
+      (by decide +kernel) rfl (by decide +kernel)
       (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hBN.1.2.2.1 kk).subset hLc.1) (o := 544) (hnext _ rfl) ⟨by decide, by simp⟩)
       (fun q hq => by cases hq)
-      ⟨i, n, h, kk, pre, s, post, baseN_step hBN (hmem hm (by heavy_decide)) fun j hj => by
+      ⟨i, n, h, kk, pre, s, post, baseN_step hBN (hmem hm (by decide +kernel)) fun j hj => by
           rcases hj with rfl | rfl | rfl | rfl | rfl <;> exact gOf_cut rfl,
         by rw [e29]; omega, by rw [e29]; omega,
         by simp only [↓reduceIte]; rw [hnext _ rfl, e29,
@@ -222,12 +221,12 @@ theorem nx0_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
   have g19 : gOf [(19, .load 2 0 8)] ((nx 0).envAt k g st.data) 19 = c.addr := by
     rw [gOf_some rfl]; exact hc0
   have hB := next_df (B := nx 1) (P' := PNx rt σ0 m0 fs ns 1) (σ := [(19, .load 2 0 8)]) (p := 2) (lim := [])
-    hA hm hpc (by heavy_decide) rfl (by heavy_decide)
+    hA hm hpc (by decide +kernel) rfl (by decide +kernel)
     (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
       rfl rfl rfl ((rest_tree hBN.1.2.2.1 kk).subset hLc.1) g19 ⟨by decide, by simp⟩)
     (fun q hq => by cases hq)
     ⟨i, n, h, kk, pre, s, post, baseN_step hBN (fun _ hL' => memL_leaf hpre hS hA hc hm (lim := [])
-        (by heavy_decide) (by decide) hL') fun j hj => by
+        (by decide +kernel) (by decide) hL') fun j hj => by
         rcases hj with rfl | rfl | rfl | rfl | rfl <;> exact gOf_cut rfl,
       by rw [gOf_cut rfl]; exact h8d, by rw [gOf_cut rfl]; exact h8le,
       by simp only [Nat.one_ne_zero, ↓reduceIte]; rw [g19, gOf_cut rfl,
@@ -273,32 +272,32 @@ theorem nx_mid (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
 theorem nx1_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 1) (PNx rt σ0 m0 fs ns 1) g st) :
     Next k rt S σ0 fs ns m0 (22 + 1) g st :=
-  nx_mid hp hpre hS (by decide) wNx1 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx1 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem nx2_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 2) (PNx rt σ0 m0 fs ns 2) g st) :
     Next k rt S σ0 fs ns m0 (22 + 2) g st :=
-  nx_mid hp hpre hS (by decide) wNx2 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx2 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem nx3_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 3) (PNx rt σ0 m0 fs ns 3) g st) :
     Next k rt S σ0 fs ns m0 (22 + 3) g st :=
-  nx_mid hp hpre hS (by decide) wNx3 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx3 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem nx4_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 4) (PNx rt σ0 m0 fs ns 4) g st) :
     Next k rt S σ0 fs ns m0 (22 + 4) g st :=
-  nx_mid hp hpre hS (by decide) wNx4 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx4 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem nx5_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 5) (PNx rt σ0 m0 fs ns 5) g st) :
     Next k rt S σ0 fs ns m0 (22 + 5) g st :=
-  nx_mid hp hpre hS (by decide) wNx5 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx5 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem nx6_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (nx 6) (PNx rt σ0 m0 fs ns 6) g st) :
     Next k rt S σ0 fs ns m0 (22 + 6) g st :=
-  nx_mid hp hpre hS (by decide) wNx6 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  nx_mid hp hpre hS (by decide) wNx6 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 /-- **The loop by 8's last load**: 8 more steps from the next edge word, or the leaf. -/
 theorem nx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
@@ -333,12 +332,12 @@ theorem nx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
     have g29 : (gOf σ ((nx 7).envAt k g st.data) 29).toNat = (g 29).toNat - 8 := by
       rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; exact add_neg8 h8le
     have hB := next_df (B := nx 0) (P' := PNx rt σ0 m0 fs ns 0) (σ := σ) (p := 2) (lim := [])
-      hA hm hpc (by heavy_decide) rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl (by decide +kernel)
       (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hBN.1.2.2.1 kk).subset hLa.1) (o := 544) g26 ⟨by decide, by simp⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, baseN_step hBN (fun _ hL' => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) hL') fun j hj => by
+          (by decide +kernel) (by decide) hL') fun j hj => by
           rcases hj with rfl | rfl | rfl | rfl | rfl <;> exact gOf_cut rfl,
         by rw [g29]; omega, by rw [g29]; omega,
         by simp only [↓reduceIte]; rw [g26, g29, show (g 29).toNat - 8 = (g 29).toNat - 9 + 1 by omega]
@@ -356,7 +355,7 @@ theorem nx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
     let σ : List (Nat × Sym) := [(19, .load 2 544 8),
       (31, .bin .add .W64 (.var 24) (.bin .mul .W64 (.var 24) (.lit 2))), (30, keyNext (.var 25) (.var 24))]
     obtain ⟨e31, e30⟩ := kn_ghosts (A := nx 7) (k := k) (st := st) (σ := σ) rfl rfl (by rw [h24n]; omega)
-    have hB := to_kn (σ := σ) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    have hB := to_kn (σ := σ) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       hBN (by rw [gOf_some rfl, show (Sym.load 2 544 8).eval ((nx 7).envAt k g st.data) = a' from hc0]; exact hND') (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl)
       (gOf_cut rfl) e31 e30
     refine .done _ (.inr ⟨5, _, at_node rt σ0 m0 fs ns node_kn (fact_kn rt σ0 m0 fs ns) hB, ?_⟩)

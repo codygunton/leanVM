@@ -73,7 +73,7 @@ theorem call_keeps (hh : AtHeadK K k c σc lines n sh)
   refine hs2 q fun hx ↦ ?_
   rcases hx with hx | hx | hx | hx
   · exact (hS q hx).elim h16 hlo
-  · exact hstS (.inl (.inl ⟨(hX q hx).1, .inl (hX q hx).2⟩))
+  · exact hstS (.inl (.inl ⟨(hX q hx).1, (hX q hx).1, .inl (hX q hx).2⟩))
   · exact (hBf q hx).1 hq
   · rcases hx with hx | hx | ⟨i, hi, hin⟩
     · exact hI.stkOwn q hq hx
@@ -136,7 +136,7 @@ theorem done_of {Bf : BitVec 64 → Prop}
       rcases hx with hx | hx | hx | hx | hx
       · exact hq (.inl (.inr (.inl hx)))
       · exact hq (.inl (.inr (.inr (.inr (.inr hx)))))
-      · exact hq (.inl (.inr (.inr (.inr (.inl ⟨hx.1, .inl hx.2⟩)))))
+      · exact hq (.inl (.inr (.inr (.inr (.inl ⟨hx.1, hx.1, .inl hx.2⟩)))))
       · exact hq (.inr (.inl hx))
       · rcases hx with hx | hx | hx
         · exact hq (.inr (.inr (.inl hx)))

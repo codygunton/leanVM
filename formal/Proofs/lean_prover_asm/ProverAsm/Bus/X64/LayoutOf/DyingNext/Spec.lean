@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Leaf
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Climb
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.End
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Zf
+public import ProverAsm.Heavy
 
 /-!
 # `dying_next`: the contract

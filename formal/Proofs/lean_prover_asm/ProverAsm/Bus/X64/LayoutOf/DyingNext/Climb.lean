@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Leaf
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.End
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -65,14 +64,14 @@ theorem cl_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
   refine ⟨fun st' ⟨hm, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · -- past the root: unreachable
     exact absurd ((zero_cond hcd.1).mp rfl) (by simp only [Sym.eval]; rw [hpl.1]; exact hpl.2)
-  · have hww : writesWithin wCl.S1 [] = true := by heavy_decide
+  · have hww : writesWithin wCl.S1 [] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) hFb hM
     have e21 : (BinOp.apply .add .W64 (g 21) (BitVec.ofNat 64 1)).toNat = j + 1 := by
       rw [add_one (by omega), h21n]
     have hB := next_std (B := cc) (P' := PCc rt σ0 m0 fr)
       (σ := [(19, .ptr 4 0), (25, .load 4 0 8), (21, .bin .add .W64 (.var 21) (.lit 1)),
         (22, .un (.zext .W16) .W32 (.load 4 536 2))]) (p := 4) (lim := []) hA hm hpc
-      (by heavy_decide) rfl rfl (by heavy_decide)
+      (by decide +kernel) rfl rfl (by decide +kernel)
       (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hy (o := 0) (n := 640) (by decide)
         (by simp [Step.blk, h640 hj1])
         (by show some (gOf _ _ 25, 640) = _; rw [gOf_some rfl, BitVec.add_zero]; simp only [Sym.eval]
@@ -109,9 +108,9 @@ theorem cc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wCc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := ca) (P' := PCa rt σ0 m0 fr) (p := 5) (res := [])
-    hfree hSr hpre hA rfl (by decide) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hx hxF
-    hFb h19 hM (fun b n' hb => ⟨_, ⟨hy, hyF⟩, hyx, ?_⟩) rfl (by simp) (by heavy_decide)
-    (by heavy_decide) rfl rfl (fun _ _ => fresh2_none (by decide))
+    hfree hSr hpre hA rfl (by decide) hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hx hxF
+    hFb h19 hM (fun b n' hb => ⟨_, ⟨hy, hyF⟩, hyx, ?_⟩) rfl (by simp) (by decide +kernel)
+    (by decide +kernel) rfl rfl (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 hit => ⟨n, h, kk, pre, s, post, j, ⟨hs, hk, hfx ▸ hM2,
       UsizeAt.of_eq h1 fun i hi => hit i (by omega), h23⟩, hsp, hj, h25, h22, h21⟩)
     fun st2 hA2 => .inr ⟨13, g, hA2, ?_⟩
@@ -219,10 +218,10 @@ theorem ca_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
         have := hsp.2.2.1
         rw [← stepAt_pre hsp.1, hpj] at this
         omega
-    have hww : writesWithin wCa.S0 [] = true := by heavy_decide
+    have hww : writesWithin wCa.S0 [] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) hFb hM
     have hB := next_std (B := cl) (P' := PCl rt σ0 m0 fr) (σ := [(19, .ptr 4 0)]) (p := 4) (lim := [])
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
       (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hy (o := 0) (n := 544) (by decide)
         (by simp [Step.blk, h640 hj1])
         (by show some (gOf _ _ 19, 544) = _; rw [gOf_ptr rfl h4, BitVec.add_zero]))
@@ -249,7 +248,7 @@ theorem ca_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     obtain ⟨hpj, hys⟩ := hs_at hlt
     have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
     obtain ⟨hsb, hsF, hsz, hslt, hsl11, hsd⟩ := slot_start hpre hs hk hsp hne
-    have hww : writesWithin wCa.S2 [] = true := by heavy_decide
+    have hww : writesWithin wCa.S2 [] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) hFb hM
     have hFe : freedTo n kk (j + 1) = pre.map Step.blk := by rw [← hpj]; exact freedTo_pre hsp.1
     have g26 : gOf [(25, .ptr 4 0), (26, .bin .add .W64 (.lit 552) (.bin .add .W64 (.ptr 4 0)
@@ -261,7 +260,7 @@ theorem ca_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
         j + 1 := by rw [gOf_some rfl]; exact h21n
     have hB := next_std (B := nx 0) (P' := PNx rt σ0 m0 fr 0) (σ := [(25, .ptr 4 0), (26, .bin .add .W64
       (.lit 552) (.bin .add .W64 (.ptr 4 0) (.bin .mul .W64 (.var 22) (.lit 8)))), (29, .var 21)]) (p := 4) (lim := [])
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
       (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hsb (o := 544 + 8 * (s.idx + 1)) (n := 8)
         (by decide) (by simp [Step.blk, hsz]; omega) (by show some (gOf _ _ 26, 8) = _; rw [g26]; rfl))
       ⟨n, h, kk, pre, s, post, ⟨⟨hs, hk, hFe ▸ hM', usize_same hA hm hww h1,
@@ -283,7 +282,7 @@ theorem ca_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     obtain ⟨hpj, hys⟩ := hs_at hlt
     have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
     obtain ⟨hsb, hsF, hsz, hslt, hsl11, hsd⟩ := slot_start hpre hs hk hsp hne
-    have hww : writesWithin wCa.S3 [] = true := by heavy_decide
+    have hww : writesWithin wCa.S3 [] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) hFb hM
     have hFe : freedTo n kk (j + 1) = pre.map Step.blk := by rw [← hpj]; exact freedTo_pre hsp.1
     have g26 : gOf [(25, .ptr 4 0), (26, .bin .add .W64 (.lit 552) (.bin .add .W64 (.ptr 4 0)
@@ -300,7 +299,7 @@ theorem ca_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     have hB := next_std (B := nr) (P' := PNr rt σ0 m0 fr) (σ := [(25, .ptr 4 0), (26, .bin .add .W64
       (.lit 552) (.bin .add .W64 (.ptr 4 0) (.bin .mul .W64 (.var 22) (.lit 8)))), (27, .lit 0),
       (28, .bin .and .W64 (.var 21) (.lit 7))]) (p := 4) (lim := [])
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
       (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hsb (o := 544 + 8 * (s.idx + 1)) (n := 8)
         (by decide) (by simp [Step.blk, hsz]; omega) (by show some (gOf _ _ 26, 8) = _; rw [g26]; rfl))
       ⟨n, h, kk, pre, s, post, ⟨⟨hs, hk, hFe ▸ hM', usize_same hA hm hww h1,

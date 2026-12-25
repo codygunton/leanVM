@@ -272,7 +272,7 @@ theorem input_err (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       (mapped_byte hF.mapped hp)).trans (M'.keep p hp hfw)
   · exact ((hrt5.1.1 .r15 rfl).trans (hm4.regs .r15 _ hr15L)).trans M'.r15
   · refine ⟨σ5, h1, s, tb1, c.rs, hk, ks, eb, hst, hrows, .inl ⟨rfl, rfl, fun p hp ↦ ?_⟩,
-      fun b hb r hr ↦ P.rows b (List.mem_cons_of_mem _ hb) r hr, ?_, ?_, hnot⟩
+      fun b hb r hr ↦ P.rows b (List.mem_cons_of_mem _ hb) r hr, ?_, ?_, hnot, M'.own⟩
     · exact (keepByte p (lanes_not_own H P hs0 hp) (fr_lanes H P (by decide) hp)
         (lanes_mapped P M' hp)).trans (M'.lanes p hp)
     · rw [errOff_10485]; exact herrAt

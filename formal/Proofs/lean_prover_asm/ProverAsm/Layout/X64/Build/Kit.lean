@@ -34,6 +34,10 @@ open ProverAsm.Statement.Build.X64
 
 @[expose] public section
 
+/-- The pool's facts hold with two threads or more only (`PoolReady`): the lemmas on the pool's path, and those on a
+cut that holds the `Pool`'s region and words, take `2 ≤ T` as an instance. -/
+theorem twoLe (T : Nat) [h : Fact (2 ≤ T)] : 2 ≤ T := h.out
+
 /-! ## Offsets -/
 
 theorem inR (a : BitVec 64) {j n : Nat} (h : j < n) : InRange a n (a + BitVec.ofNat 64 j) := by
@@ -433,7 +437,7 @@ theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n 
 theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf q.1) q.2.2 := by
-  have hpool := h.2.2.2.2.1.1.2.1.pool
+  obtain ⟨-, -, -, -, -, -, -, hpm, hnp⟩ := h.2.2.2.2.1.1
   have stat : ∀ (b : BitVec 64) (n : Nat),
       (∀ i < n, InRange (addrOf topologyLabel) topoBytes (b + BitVec.ofNat 64 i) ∨
         InRange (addrOf poolLabel) poolStaticBytes (b + BitVec.ofNat 64 i) ∨ InRange cell 8 (b + BitVec.ofNat 64 i) ∨
@@ -453,15 +457,10 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact stat _ 20 (fun i hi => .inl (inR _ hi)) h.frame.sharedApart.2.1
       (ProverAsm.Commit.X64.Keep.TopologyAt.mapped h.2.2.2.2.1.1.1)
-  · refine stat _ 12 (fun i hi => .inr (.inl (inR _ hi))) h.frame.sharedApart.2.2.1 ?_
-    intro j hj
-    by_cases h8 : j < 8
-    · exact hpool.1.1 j h8
-    · have := hpool.2.1.1 (j - 8) (by omega)
-      rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
-  · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word not wrapping, the pool's mapped word, `SharedApart`
+  · exact stat _ 12 (fun i hi => .inr (.inl (inR _ hi))) h.frame.sharedApart.2.2.1 hpm
+  · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word not wrapping, `NoPanic`, `SharedApart`
     obtain ⟨⟨hnw, -⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    exact stat _ 8 (fun i hi => .inr (.inr (.inr (inR _ hi)))) hnw hpool.2.2.2.2.2.2.2.2.2.2.2.2.1
+    exact stat _ 8 (fun i hi => .inr (.inr (.inr (inR _ hi)))) hnw hnp.1
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
     have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
         buildTables :=

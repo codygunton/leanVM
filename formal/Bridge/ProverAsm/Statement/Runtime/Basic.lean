@@ -21,7 +21,8 @@ callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, 
   out, and `Runtime` is an invariant on that memory that every write outside it keeps. `RtPre` and
   `RtPost` frame a call that may write the runtime's memory.
 - The stop entries: `stopEntries` lists the panic and abort entries, from which control never comes
-  back to the caller, and `SpecOrStop` is a contract whose run may end at one of them.
+  back to the caller, and `SpecOrStop` is a contract whose run may end at one of them (`SpecOrStopIn`:
+  only in a given set of the states there).
 -/
 
 namespace ProverAsm.Runtime
@@ -244,6 +245,15 @@ def SpecOrStop [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtStop st)
+    ⟨m, entry⟩
+
+/-- **A contract whose run may stop only in `Stp`**: as `SpecOrStop`, and the state at the stop entry is one
+of `Stp`. A state of `Stp` that is at no stop entry (`AtStop`) does not count as an end of the run. -/
+def SpecOrStopIn [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨
+      (AtStop st ∧ Stp st))
     ⟨m, entry⟩
 
 end

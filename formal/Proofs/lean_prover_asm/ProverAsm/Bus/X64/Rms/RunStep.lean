@@ -34,8 +34,8 @@ set_option Elab.async false
 
 /-- The run the runs' head takes: the peeked one if the peek's flag is set, else the cursor's unless
 at the runs' end (`0`). -/
-def peekV (g : Nat → BitVec 64) : BitVec 64 :=
-  if flag (g 101) % 2 = 0 then (if g 100 = g 30 then 0#64 else g 100) else g 103
+def peekV (e : Nat) (g : Nat → BitVec 64) : BitVec 64 :=
+  if flag (g 101) % 2 = 0 then (if g 100 = g e then 0#64 else g 100) else g 103
 
 /-- The cursor after a run, from its value `cur`, the peek's flag `x` and the done byte `c`. -/
 def advN (x c cur : BitVec 64) : BitVec 64 :=
@@ -64,7 +64,7 @@ structure RunInv (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : 
   pe : p < (g 42).toNat
   eW : (g 42).toNat ≤ hi R fullPairs index
   cont : ∃ j' T S, ((g 42).toNat < hi R fullPairs index →
-      ItR identity m0 (advN (g 43) (g 48) (g 37)) (flag (g 49) % 2) (g 38) j' ∧
+      ItR identity (pA m0) (advN (g 43) (g 48) (g 37)) (flag (g 49) % 2) (g 38) j' ∧
         PastJ identity (g 42).toNat j') ∧
     rmsWindow R fullPairs identity eq values index =
       add4 (add4 T (add4 S (eq.sumFrom (g 42).toNat (termR values) ((g 42).toNat - p) p)))
@@ -98,18 +98,18 @@ theorem flag_ite (c : Bool) : flag (if c then 1#64 else 0#64) % 2 = if c then 1 
 section
 variable [Kraken.Labels] {env : Env}
 
-theorem peekS_eval : peekS.eval env = peekV env.vars := by
+theorem peekS_eval (e : Nat) : (peekS e).eval env = peekV e env.vars := by
   show (if (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 101) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = true
-    then env.vars 103 else if (!CmpOp.apply .eq .W64 (env.vars 100) (env.vars 30)) = true then env.vars 100
+    then env.vars 103 else if (!CmpOp.apply .eq .W64 (env.vars 100) (env.vars e)) = true then env.vars 100
       else BitVec.ofNat 64 0) = _
   rw [and8_one, eq64]
   unfold peekV
-  by_cases h1 : flag (env.vars 101) % 2 = 0 <;> by_cases h2 : env.vars 100 = env.vars 30 <;> simp [h1, h2]
+  by_cases h1 : flag (env.vars 101) % 2 = 0 <;> by_cases h2 : env.vars 100 = env.vars e <;> simp [h1, h2]
 
-theorem doneS_eval : doneS.eval env = if env.vars 100 = env.vars 30 then 1#64 else 0#64 := by
-  show (if CmpOp.apply .eq .W64 (env.vars 100) (env.vars 30) = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+theorem doneS_eval (e : Nat) : (doneS e).eval env = if env.vars 100 = env.vars e then 1#64 else 0#64 := by
+  show (if CmpOp.apply .eq .W64 (env.vars 100) (env.vars e) = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
   rw [eq64]
-  by_cases h : env.vars 100 = env.vars 30 <;> simp [h]
+  by_cases h : env.vars 100 = env.vars e <;> simp [h]
 
 theorem flag1S_eval : flag (flag1S.eval env) = 1 := by
   show flag (UnOp.apply .trunc .W32 (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1))) = 1
@@ -167,62 +167,72 @@ theorem runs_nw (hI : Inp S R fullPairs identity eq values index m0) :
   have := (hI.obj (pA m0, 16 * identity.length) (by simp [objs])).1
   exact this
 
-theorem run_ne (hI : Inp S R fullPairs identity eq values index m0) {j : Nat} (hj : j < identity.length) :
-    pA m0 + BitVec.ofNat 64 (16 * j) ≠ 0#64 := by
+end
+
+section
+variable {ps : List (Nat × Nat)} {P : BitVec 64}
+
+theorem run_ne (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {j : Nat} (hj : j < ps.length) :
+    P + BitVec.ofNat 64 (16 * j) ≠ 0#64 := by
   intro h
   have := congrArg BitVec.toNat h
-  have hn := runs_nw hI
   rw [toNat_add_ofNat _ _ (by omega)] at this
-  have : (pA m0).toNat ≠ 0 := fun h0 => pA_ne hI (BitVec.eq_of_toNat_eq (by simpa using h0))
+  have : P.toNat ≠ 0 := fun h' => h0 (BitVec.eq_of_toNat_eq (by simpa using h'))
   simp at *; omega
 
-theorem run_inj (hI : Inp S R fullPairs identity eq values index m0) {i j : Nat} (hi : i ≤ identity.length)
-    (hj : j ≤ identity.length) (h : pA m0 + BitVec.ofNat 64 (16 * i) = pA m0 + BitVec.ofNat 64 (16 * j)) : i = j := by
+theorem run_inj (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {i j : Nat} (hi : i ≤ ps.length)
+    (hj : j ≤ ps.length) (h : P + BitVec.ofNat 64 (16 * i) = P + BitVec.ofNat 64 (16 * j)) : i = j := by
   have := congrArg BitVec.toNat (add_left_cancel h)
-  have hl := runs_nw hI
-  have hp : (pA m0).toNat ≠ 0 := fun h0 => pA_ne hI (BitVec.eq_of_toNat_eq (by simpa using h0))
+  have hp : P.toNat ≠ 0 := fun h' => h0 (BitVec.eq_of_toNat_eq (by simpa using h'))
   rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)] at this
   omega
 
-/-- **The run the head takes**: run `j`, or none when `j` is past the runs. -/
-theorem peek_run (hI : Inp S R fullPairs identity eq values index m0) {g : Nat → BitVec 64}
-    (g30 : g 30 = pA m0 + BitVec.ofNat 64 (16 * identity.length)) {j : Nat}
-    (hit : ItR identity m0 (g 100) (flag (g 101) % 2) (g 103) j) :
-    (j < identity.length ∧ peekV g = pA m0 + BitVec.ofNat 64 (16 * j)) ∨ (j = identity.length ∧ peekV g = 0#64) := by
-  obtain ⟨hj, hpk, h0, h1⟩ := hit
+/-- **The run the head takes**: run `j` of the runs `ps` at `P` (their end in ghost `e`), or none when
+`j` is past them. -/
+theorem peek_run (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {e : Nat} {g : Nat → BitVec 64}
+    (ge : g e = P + BitVec.ofNat 64 (16 * ps.length)) {j : Nat}
+    (hit : ItR ps P (g 100) (flag (g 101) % 2) (g 103) j) :
+    (j < ps.length ∧ peekV e g = P + BitVec.ofNat 64 (16 * j)) ∨ (j = ps.length ∧ peekV e g = 0#64) := by
+  obtain ⟨hj, hpk, h0', h1⟩ := hit
   unfold peekV
-  rcases Nat.lt_or_ge j identity.length with hl | hl
+  rcases Nat.lt_or_ge j ps.length with hl | hl
   · left
     refine ⟨hl, ?_⟩
     by_cases hp : flag (g 101) % 2 = 0
-    · rw [ite_eq_left_of_eq_true _ _ (eq_true hp), h0 hp, g30, ite_eq_right_of_eq_false _ _ (eq_false (fun h => by have := run_inj hI (by omega) le_rfl h; omega))]
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true hp), h0' hp, ge, ite_eq_right_of_eq_false _ _ (eq_false (fun h => by have := run_inj h0 hn (by omega) le_rfl h; omega))]
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hp)]
       have := (h1 (by omega)).2
       rw [this, ite_eq_left_of_eq_true _ _ (eq_true hl)]
   · right
-    have hjl : j = identity.length := by omega
+    have hjl : j = ps.length := by omega
     refine ⟨hjl, ?_⟩
     by_cases hp : flag (g 101) % 2 = 0
-    · rw [ite_eq_left_of_eq_true _ _ (eq_true hp), ite_eq_left_of_eq_true _ _ (eq_true (by rw [h0 hp, g30, hjl]))]
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true hp), ite_eq_left_of_eq_true _ _ (eq_true (by rw [h0' hp, ge, hjl]))]
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hp)]
       have := (h1 (by omega)).2
       rw [this, ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
 
-/-- **The cursor after run `j`**, from `Q116`'s cursor facts. -/
-theorem adv_run (hI : Inp S R fullPairs identity eq values index m0) {g : Nat → BitVec 64}
-    (g30 : g 30 = pA m0 + BitVec.ofNat 64 (16 * identity.length)) {j : Nat} (hj : j < identity.length)
-    (c0 : flag (g 101) % 2 = 0 → g 100 = pA m0 + BitVec.ofNat 64 (16 * j))
-    (c1 : flag (g 101) % 2 = 1 → g 100 = pA m0 + BitVec.ofNat 64 (16 * (j + 1)))
-    (g48 : g 48 = if g 100 = g 30 then 1#64 else 0#64) :
-    advN (g 101) (g 48) (g 100) = pA m0 + BitVec.ofNat 64 (16 * (j + 1)) := by
+/-- **The cursor after run `j`**, from the peeked run's cursor facts. -/
+theorem adv_run (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {x c cur e : BitVec 64}
+    (ge : e = P + BitVec.ofNat 64 (16 * ps.length)) {j : Nat} (hj : j < ps.length)
+    (c0 : flag x % 2 = 0 → cur = P + BitVec.ofNat 64 (16 * j))
+    (c1 : flag x % 2 = 1 → cur = P + BitVec.ofNat 64 (16 * (j + 1)))
+    (g48 : c = if cur = e then 1#64 else 0#64) :
+    advN x c cur = P + BitVec.ofNat 64 (16 * (j + 1)) := by
   unfold advN
-  rcases Nat.mod_two_eq_zero_or_one (flag (g 101)) with hp | hp
+  rcases Nat.mod_two_eq_zero_or_one (flag x) with hp | hp
   · have hc := c0 hp
-    have hne : g 100 ≠ g 30 := fun h => by
-      rw [hc, g30] at h; have := run_inj hI (by omega) le_rfl h; omega
+    have hne : cur ≠ e := fun h => by
+      rw [hc, ge] at h; have := run_inj h0 hn (by omega) le_rfl h; omega
     rw [g48, ite_eq_right_of_eq_false _ _ (eq_false hne), ite_eq_right_of_eq_false _ _ (eq_false (by rw [hp, flag_lit (by decide)]; decide)), hc, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
   · rw [ite_eq_left_of_eq_true _ _ (eq_true (.inl hp)), c1 hp]; simp
+
+end
+
+section
+variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
+  {values : Array E} {m0 : MachineData}
 
 /-! ## The runs' head -/
 
@@ -281,12 +291,12 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     (hA : AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g st) :
     Eventually (step1 Host.exe) (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
   obtain ⟨hB, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p.2
-  have hpk := peek_run hI hB.fin hit
+  have hpk := peek_run (pA_ne hI) (runs_nw hI) hB.fin hit
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (r103.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   have hpos' : CmpOp.apply .ult .W64 (g 102) (g 35) = true := by rw [ult64, hB.hi]; simpa using hpos
-  have hpkz : (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (peekV g) (peekV g)) (BitVec.ofNat 64 0)) =
-      decide (peekV g = 0#64) := by rw [and64, eq64]; rfl
+  have hpkz : (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (peekV 30 g) (peekV 30 g)) (BitVec.ofNat 64 0)) =
+      decide (peekV 30 g = 0#64) := by rw [and64, eq64]; rfl
   obtain ⟨eQ, eN⟩ := rows_loads hI hS hA rfl hB.rows
   refine At2.walk hp hA (cuts := [r103.i, q116.i, k142.i, f923.i]) (jt := jt) w103
     ⟨trivial, trivial, trivial, trivial, trivial⟩
@@ -306,13 +316,13 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   · -- no run left: one open run to the window's end
     have c3 := hc.2.1
     beta_reduce at c3
-    change SBool.eval _ (.cmp .eq .W64 (.bin .and .W64 peekS peekS) (.lit 0)) = true at c3
+    change SBool.eval _ (.cmp .eq .W64 (.bin .and .W64 (peekS 30) (peekS 30)) (.lit 0)) = true at c3
     simp only [SBool.eval, Sym.eval] at c3
-    rw [show Sym.eval (r103.envAt k g st.data) peekS = peekV g from peekS_eval, hpkz] at c3
-    have hz : peekV g = 0#64 := of_decide_eq_true c3
+    rw [show Sym.eval (r103.envAt k g st.data) (peekS 30) = peekV 30 g from peekS_eval 30, hpkz] at c3
+    have hz : peekV 30 g = 0#64 := of_decide_eq_true c3
     have hjl : j = identity.length := by
       rcases hpk with ⟨hl, hv⟩ | ⟨hl, -⟩
-      · exact absurd (hv.symm.trans hz) (run_ne hI hl)
+      · exact absurd (hv.symm.trans hz) (run_ne (pA_ne hI) (runs_nw hI) hl)
       · exact hl
     have hok := e103_142
     have ht := t103_142
@@ -321,7 +331,7 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have kv : ∀ j ∈ lbG ++ totG, gOf (σE w103.S1 k142 5 37) (r103.envAt k g st.data) j = g j :=
       fun j hj => by rw [keeps_eval hkp hj]; rfl
     have lv : ∀ (j : Nat) (T : Sym), (j, T) ∈ ([(60, .var 102), (42, .var 35), (62, .load 4 16 8),
-        (37, .var 100), (38, peekS), (39, rows184), (43, .var 101), (48, doneS), (49, flag1S)] ++ run0) →
+        (37, .var 100), (38, peekS 30), (39, rows184), (43, .var 101), (48, doneS 30), (49, flag1S)] ++ run0) →
         gOf (σE w103.S1 k142 5 37) (r103.envAt k g st.data) j = T.eval (r103.envAt k g st.data) :=
       fun _ _ h => lkAll_eval hl h
     have g60 : (gOf (σE w103.S1 k142 5 37) (r103.envAt k g st.data) 60).toNat = (g 102).toNat := by
@@ -339,11 +349,11 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   · -- run `j`: peeked
     have c3 := hc.1
     beta_reduce at c3
-    change SBool.eval _ (.cmp .eq .W64 (.bin .and .W64 peekS peekS) (.lit 0)) = false at c3
+    change SBool.eval _ (.cmp .eq .W64 (.bin .and .W64 (peekS 30) (peekS 30)) (.lit 0)) = false at c3
     simp only [SBool.eval, Sym.eval] at c3
-    rw [show Sym.eval (r103.envAt k g st.data) peekS = peekV g from peekS_eval, hpkz] at c3
-    have hnz : peekV g ≠ 0#64 := of_decide_eq_false c3
-    obtain ⟨hjl, hv⟩ : j < identity.length ∧ peekV g = pA m0 + BitVec.ofNat 64 (16 * j) := by
+    rw [show Sym.eval (r103.envAt k g st.data) (peekS 30) = peekV 30 g from peekS_eval 30, hpkz] at c3
+    have hnz : peekV 30 g ≠ 0#64 := of_decide_eq_false c3
+    obtain ⟨hjl, hv⟩ : j < identity.length ∧ peekV 30 g = pA m0 + BitVec.ofNat 64 (16 * j) := by
       rcases hpk with h | ⟨-, h⟩
       · exact h
       · exact absurd h hnz
@@ -354,7 +364,7 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have kv : ∀ j ∈ [100, 101, 102] ++ lbG ++ totG,
         gOf (σE w103.S2 q116 5 37) (r103.envAt k g st.data) j = g j := fun j hj => by rw [keeps_eval hkp hj]; rfl
     have g104 : gOf (σE w103.S2 q116 5 37) (r103.envAt k g st.data) 104 = pA m0 + BitVec.ofNat 64 (16 * j) := by
-      rw [lkAll_eval hl (j := 104) (T := peekS) (by simp), peekS_eval]; exact hv
+      rw [lkAll_eval hl (j := 104) (T := peekS 30) (by simp), peekS_eval]; exact hv
     have hf := fixed_next (env := r103.envAt k g st.data) hA.fixed rfl (edge_low hok)
     have hdrop : q116.rs.drop 5 = [(104, 16)] := rfl
     refine .done _ ⟨_, .inr ⟨rstep (B := q116) hI hS hA rfl rfl (fun q hq => by simpa [r103, mkR, mkL, dirtyB] using hq)
@@ -368,7 +378,7 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     · rw [kv 101 (by decide), kv 100 (by decide)]
       intro h1
       rw [(hit.2.2.2 h1).1, Nat.min_eq_left (by omega)]
-    · rw [lkAll_eval hl (j := 48) (T := doneS) (by simp), doneS_eval, kv 100 (by decide), kv 30 (by decide)]; rfl
+    · rw [lkAll_eval hl (j := 48) (T := doneS 30) (by simp), doneS_eval, kv 100 (by decide), kv 30 (by decide)]; rfl
     · rw [kv 102 (by decide)]; exact hpast
     · rw [kv 102 (by decide)]; exact hmsg
 
@@ -485,7 +495,7 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       rw [lkAll_eval hl (j := 101) (T := .lit 0) (by simp)]; rfl
     have g100 : gOf (σE w116.S0 r103 5 37) (q116.envAt k g st.data) 100 = pA m0 + BitVec.ofNat 64 (16 * (j + 1)) := by
       rw [lkAll_eval hl (j := 100) (T := advS (.var 101) (.var 48) (.var 100)) (by simp), advS_eval]
-      exact adv_run hI hB.fin hj c0 c1 g48
+      exact adv_run (pA_ne hI) (runs_nw hI) hB.fin hj c0 c1 g48
     refine .done _ ⟨_, .inr (.inl ⟨rstep (B := r103) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)
       ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), by rw [g102]; exact hend, T, ⟨hj, by rw [g101]; decide,
@@ -547,7 +557,7 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         (gOf (σE w116.S2 k142 5 37) (q116.envAt k g st.data) 48)
         (gOf (σE w116.S2 k142 5 37) (q116.envAt k g st.data) 37) = pA m0 + BitVec.ofNat 64 (16 * (j + 1)) := by
       rw [lv 43 (.var 101) (by simp), lv 48 (.var 48) (by simp), lv 37 (.var 100) (by simp)]
-      exact adv_run hI hB.fin hj c0 c1 g48
+      exact adv_run (pA_ne hI) (runs_nw hI) hB.fin hj c0 c1 g48
     refine .done _ ⟨_, .inr (.inr ⟨rstep (B := k142) hI hS hA rfl rfl (fun q hq => by simpa [q116, mkR, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)
       ⟨lb_keep hB rfl (keeps_sub hkp (by decide)), ?_, ?_, ?_, ?_, ⟨j, T, 0, ?_, ?_, qf_keep hT rfl (keeps_sub hkp (by decide)),

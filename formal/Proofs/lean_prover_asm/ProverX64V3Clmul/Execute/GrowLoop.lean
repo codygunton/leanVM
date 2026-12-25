@@ -228,7 +228,7 @@ theorem Carry.congr (h : GrowPre rt S σ0 h0 len0 m0) {d d' : MachineData}
   c.extend h (c.fr.congr hd) (by rw [hd]; exact fun _ h ↦ h) (fun q _ ↦ by rw [hd])
     (fun i hi ↦ ⟨hi, rfl⟩) le_rfl (fun i hi hle ↦ absurd hi (by omega)) (fun b hb ↦ hb) c.liveIff
     c.fresh (fun i hi hle ↦ absurd hi (by omega)) (fun i hi hle ↦ absurd hi (by omega)) c.memOwn
-    c.memLive
+    c.memLive c.nodup
 
 /-- **`grow_one`'s precondition** at its call, RSP at the frame's base and RDI the `Mem`. -/
 theorem Carry.growOnePre (h : GrowPre rt S σ0 h0 len0 m0) {d : MachineData}

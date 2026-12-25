@@ -45,8 +45,8 @@ def PA [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
 
 /-- **Back from `heap_base`**: the entry's ghosts, the cell within `MAX_CELLS`; the machine stepped
 from the entry to `s1` (the handler's writes); `heapBaseS`'s `Ok (hb, s1)` with its result
-(`u32::MAX`, `hb`) at `2672(%rsp)`, or a fault, `s1`'s rows the entry's, the fault's tag `2` or `3`
-at `2672(%rsp)`. -/
+(`u32::MAX`, `hb`) at `2672(%rsp)`, or a fault, `s1`'s rows and own ranges the entry's, the fault's
+tag `2` or `3` at `2672(%rsp)`. -/
 def PHb [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhH c r sp ptr lo len g ∧ d.df = false ∧ c.fp + ptr < maxCells ∧
@@ -55,7 +55,7 @@ def PHb [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
       match heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s with
       | .ok (hb, s') => s1 = s' ∧ WordAt d.dmem (c.R + BitVec.ofNat 64 2672) 4 (2 ^ 32 - 1) ∧
           WordAt d.dmem (c.R + BitVec.ofNat 64 2672 + 4#64) 4 hb
-      | .error _ => s1.seg.rows = c.s.seg.rows ∧
+      | .error _ => (s1.seg.rows = c.s.seg.rows ∧ s1.seg.own = c.s.seg.own) ∧
           ∃ t, WordAt d.dmem (c.R + BitVec.ofNat 64 2672) 4 t ∧ (t = 2 ∨ t = 3)
 
 /-- **`HeapBaseSpec`'s postcondition** at a machine on the segment `c.s`, its runtime at `σ2`, its
@@ -467,12 +467,12 @@ theorem hb_call (hHB : HeapBaseSpec c.rt c.S) (H : WitnessPre c rd r sp es)
   | error e =>
     rw [hhb] at hQ
     dsimp only at hQ
-    obtain ⟨s', hrows, -, hQ'⟩ := hQ
+    obtain ⟨s', hrows, hown, hQ'⟩ := hQ
     obtain ⟨ce, hdf2, ⟨σ3, h3, tb3, hs3⟩, hw⟩ := post hQ'
     exact ⟨ce, (fun q hq ↦ by cases hq), fresh2_none (by decide),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resHb _ _) hcov (ha.elim id False.elim)),
-      ⟨hg.hb, hdf2, hcell, σ3, h3, s', tb3, hs3, by rw [hhb]; exact ⟨hrows, hw⟩⟩⟩
+      ⟨hg.hb, hdf2, hcell, σ3, h3, s', tb3, hs3, by rw [hhb]; exact ⟨⟨hrows, hown⟩, hw⟩⟩⟩
 
 /-- **`heap_base`'s tag at `hbRet`**: ghost 48's low half is the `u32` at `2672(%rsp)`. -/
 theorem hb_tag {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -542,7 +542,7 @@ theorem hb_ret (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Witnes
     | error e =>
       rw [hhb] at hres
       dsimp only at hres
-      obtain ⟨hrows, t, ht, ht23⟩ := hres
+      obtain ⟨⟨hrows, hown⟩, t, ht, ht23⟩ := hres
       obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := ok_hbErr
       have hr1 : rspOf st1.data = c.R - 8#64 := by
         show st1.data.regs.get64 .rsp = _
@@ -577,7 +577,7 @@ theorem hb_ret (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Witnes
       refine (err_callCore (eo := 192) (fo := 2672) (gc := 40) (gp := 42) (tag := t)
         (Q := GhH c r sp ptr lo len) hE H.toPieceCore (by decide) (by decide) (.inl (by decide))
         hA rfl (by rw [hreg]; rfl) (rs_mapped H rfl (Or.inl rfl) hg.1.toGhR) hm hpc rfl hok hcov
-        hrsp hrdi hrcx ((hm.regs .rsi _ hrsi).trans hg.1.prog) hs1 hPc
+        hrsp hrdi hrcx ((hm.regs .rsi _ hrsi).trans hg.1.prog) hs1 hown hPc
         (FrameOk.of_opStep H.on H.frame H.lookupsOff hs1 (fun _ _ ↦ not_inRegions_nil)
           (fun _ _ ↦ not_inRegions_nil)).1
         (H.toPieceCore.sitesOff_stepO hs1 hr1 fun _ _ ↦ rfl)

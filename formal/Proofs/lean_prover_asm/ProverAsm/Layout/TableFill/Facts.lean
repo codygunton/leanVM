@@ -327,15 +327,10 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
   have hR := c0_regions O os c.m0
   let env := (c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0
   have hL : env.regions = (c0 O os).regions (entryG c.m0 O.fsz labs) := rfl
-  have hpool := he.ready.1.2.1.pool
+  obtain ⟨-, -, -, -, -, -, -, pool_mapped, hnp⟩ := he.ready.1
   have hgot := he.rtPre.2.2.2.2.1.1
   have hsy : "syscall" ∈ runtimeSyms := by decide
   have hmc : "memcpy" ∈ runtimeSyms := by decide
-  have pool_mapped : Mapped c.m0.dmem (addrOf poolLabel) 12 := fun j hj => by
-    by_cases h8 : j < 8
-    · exact hpool.1.1 j h8
-    · have := hpool.2.1.1 (j - 8) (by omega)
-      rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
   have offR := static_off he hn hn0
   have base : ∀ r b n, ((c0 O os).regions (entryG c.m0 O.fsz labs))[r]? = some (b, n) → env.base r = b :=
     fun r b n h => Env.base_eq (env := env) (r := r) (n := n) (by rw [hL]; exact h)
@@ -346,7 +341,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
       exact ⟨⟨frame_mapped he hS, frame_nw he hS⟩, ⟨ctx_mapped he.ctxAt, he.ctxNw⟩,
         ⟨by rw [hn, ← he.winLen]; exact windows_mapped he.winAt, by rw [hn]; exact he.wslNw⟩,
         ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
-        ⟨hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, he.panic.1.1⟩, ⟨(hgot _ hsy).1.1, (hgot _ hsy).2.1⟩,
+        ⟨hnp.1, he.panic.1.1⟩, ⟨(hgot _ hsy).1.1, (hgot _ hsy).2.1⟩,
         ⟨(hgot _ hmc).1.1, (hgot _ hmc).2.1⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
       have hro' : env.roRegions = [1, 2, 3, 4, 5, 6, 7] := rfl
@@ -369,13 +364,11 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
   · show c.m0.dmem.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval env) i)
     simp only [List.mem_append, labWords, selfWords, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map] at hw
-    rcases hw with (rfl | rfl | rfl | rfl | rfl) | ⟨o, ho, rfl⟩
+    rcases hw with (rfl | rfl | rfl | rfl) | ⟨o, ho, rfl⟩
     · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.1.1
       rw [base 3 _ 20 (by rw [hR]; rfl), ← addr_add, WordAt.byte h16 hi]
       simp [Sym.byteOf, Sym.eval]
-    · rw [base 4 _ 12 (by rw [hR]; rfl), ← addr_add, WordAt.byte hpool.2.1 hi]
-      simp [Sym.byteOf, Sym.eval]
-    · rw [base 5 _ 8 (by rw [hR]; rfl), Nat.zero_add, WordAt.byte hpool.2.2.2.2.2.2.2.2.2.2.2.2 hi]
+    · rw [base 5 _ 8 (by rw [hR]; rfl), Nat.zero_add, WordAt.byte hnp hi]
       simp [Sym.byteOf, Sym.eval]
     · rw [base 6 _ 8 (by rw [hR]; rfl), Nat.zero_add, GotSlots.byte he.rtPre.2.2.2.2.1 hsy hi]
       rfl

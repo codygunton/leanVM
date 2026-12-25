@@ -205,7 +205,7 @@ theorem c10c : (c10.dirty ++ []).all (covered σ11 [] c10 c11) = true := by deci
 
 /-- **What a walk from a cut with `R13`'s regions accesses is within `Rd` and `Wr`**. -/
 theorem in13 {tr : StepRel} [hU : QuadRun tr S a m0]
-    (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} (hrs : A.rs = rs13) 
+    (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} (hrs : A.rs = rs13)
     (hro : A.ro = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12])
     {Out' : BitVec 64 → Prop} {H' : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

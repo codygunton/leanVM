@@ -73,10 +73,10 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
     (h : PoolReady σ T pool wp cell sc d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
-  (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
-    have hm := h.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
+  (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun hT x hx => hs x fun hw => by
+    have hm := (h.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
-    exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
+    exact hP x hw hm (.inl (.inl ⟨hT, .inr (.inl hx)⟩))) q).mp hq
 
 /-- **The runtime along the fragment across memory writes** `W` that miss its memory, its GOT slots and the
 mapped bytes the pool ready for a dispatch reads (`PoolReads`). -/

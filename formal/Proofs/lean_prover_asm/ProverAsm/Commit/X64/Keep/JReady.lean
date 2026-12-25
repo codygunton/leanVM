@@ -286,33 +286,14 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 
 /-! ## The sink's clauses -/
 
-/-- **The Merkle sink's code realizes its claims' steps on the window `w` of `2^pin.b`** (`SinkStepsRealized`, in the
-laid out program, with `Ss` bytes of stack, synchronizing through the aligned words `L` and `O`), for the job `j`,
-its bytes `Jb` and heap `H`, the claims' steps those of the model's machine (`cstep`, the flags at `fa`) from task
-`2^(h - b - pin.b) · (w - 1)`. Decision 10's obligation: the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`. -/
-def WinRealized (rt : Runtime) (Ss T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K) (cx : Ctx)
-    (pin : JPins) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (uptr : Nat → BitVec 64)
-    (N cut : Nat) (Arena : BitVec 64 → Prop) (fa : BitVec 64) (w : Nat) : Prop :=
-  ∃ (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)), (∀ d, AlignedWords (L d)) ∧
-    AlignedWords O ∧
-    SinkStepsRealized Host.exe rt Ss (keepSink m0) j Jb H T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
-      (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
-      L O (Ctx.mStepsL (MerkleInst.cstep cx (frameAt m0 1344) pin.np uptr N cut Arena (fun _ ↦ fa))
-        (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1))) MerkleInst.l0
-      (j.Ready (keepArgs m0 msg pin.b w pin.buf).firstRow (keepArgs m0 msg pin.b w pin.buf).windowRows cx.sh.b
-        (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane))
-      (MerkleSame (frameAt m0 1344) Arena (keepFree T sc))
-
 /-- **`J` at `transform`'s call gives the Merkle sink's clauses** (`SinkReady`), for the Merkle sink's job at the
 builder's slot `1344(%rsp)` with `MerklePre` (windows of `2^(h - b - pin.b)` tasks, the blocks' rows `blk`, as
 `transform` hands them, `hblk`), its nodes at `pin.np` and counters at `uptr` laid out apart (`Layout`), the
 scratch cells the dispatch's (`keepFree`), the model's flags placed at `fa` inside `Arena`, which is of the memory
 the runtime could change at the start (`hA`), holds the flags' bytes `keepArena` (`hAk`) and is off the window's
-buffer (`hAw`), rows of `8 · rwOf m0` bytes (`hrb`), and the sink's code realizing the claims' steps on each window
-(`hSR`); the job's bytes `merkleJ` (the builder's own memory and the header words the claims write), its heap
+buffer (`hAw`), rows of `8 · rwOf m0` bytes (`hrb`); the job's bytes `merkleJ` (the builder's own memory and the header words the claims write), its heap
 `merkleHeap`; `J`'s model part `merkleModelX`. -/
-theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S) {Ss : Nat}
+theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {cx : Ctx} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {Arena : BitVec 64 → Prop}
     {lanes : Nat} {pin : JPins} {X : Nat → Builder → (Nat → Bool) → Prop} {blk : Nat → List K}
     (hL : MerkleInst.Layout (frameAt m0 1344) pin.np uptr N cut Arena (keepFree T sc))
@@ -325,14 +306,8 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hpb : pin.b ≤ 1) (hups : pin.ups.length = Nat.log2 N + 1)
     (huptr : ∀ j (hj : j < pin.ups.length), uptr j = pin.ups[j])
     (hblk : ∀ f, blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b
-      (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0))) f = blk f)
-    (hSR : ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealized rt Ss T sc m0 msg cx pin
-      (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh (keepTabs m0) Arena (keepFree T sc)
-        (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa)
-        (MerklePre cx (frameAt m0 1344) pin.np uptr N cut Arena (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-          blk))
-      (merkleJ (frameAt m0 1344) pin.np pin.up uptr N cut (keepTabs m0)) (merkleHeap (frameAt m0 1344)) uptr N cut Arena fa w) :
-    SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg
+      (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0))) f = blk f) :
+    SinkReady rt Sr σ0 T pool wp cell sc m0 msg
       (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh (keepTabs m0) Arena (keepFree T sc)
         (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa)
         (MerklePre cx (frameAt m0 1344) pin.np uptr N cut Arena (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b))
@@ -574,10 +549,10 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       (fun q ha hf ↦ by obtain ⟨j, hj, hc⟩ := hf; exact cell_not_rtMem h hj hc (hA q ha)) hfa hN rfl hfirst hwt
       htw0 (Nat.dvd_mul_right _ _) (fun q hq ↦ ⟨hJm q hq, by rw [argRegions_eq]; exact (hJb0 q (hJm0 q hq)).2.2.1⟩)
       (fun q hq ↦ (hJb q hq).2.1)
-      (fun e q hB _ ↦ ⟨_, mem_merkleHeap hB.1, hB.2⟩) hcell Host.exe rt Ss
-    obtain ⟨L, O, hLa, hOa, hreal⟩ := hSR w hw0 hwb
+      (fun e q hB _ ↦ ⟨_, mem_merkleHeap hB.1, hB.2⟩) hcell (fun _ ↦ []) []
+      (fun _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     rw [hwt]
-    exact hadm L O hLa hOa hreal
+    exact hadm
   · -- the window's words are off the flags' block
     exact ((hHb b' hb').2 _ hin).2.2.1 ⟨(pin.buf, 8 * winWords m0 pin.b),
       List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),

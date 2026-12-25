@@ -89,6 +89,7 @@ structure Carry (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr) (len0 : N
     (S + growFrame + 8)
   blk : ∀ q, InRegions (h.block 8) q → FreshB σ0 h0 m0 q
   pageNe : ∀ i (hi : i < ps.length), (ps[i], pageBytes) ∉ h.block 8
+  nodup : ps.Nodup
 
 end
 
@@ -360,7 +361,8 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
       memLive := h.memLive
       blockStack := h.blockStack
       blk := fun q hq ↦ .inr (.inr hq)
-      pageNe := fun i hi ↦ absurd hi (Nat.not_lt_zero _) }
+      pageNe := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
+      nodup := List.nodup_nil }
   · rcases hp with hp | hp
     · exact hp
     · rcases ent_written h hmem hp with h1 | h1
@@ -415,7 +417,7 @@ theorem post_of_carry (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtState}
   refine ⟨σ, hv, ps, ⟨⟨hsv, hk⟩, hinv, hla, fun p hp ↦ hso p fun h' ↦ hp ?_, fun p hp ↦ ?_, hgs⟩,
     ?_, c.hdr, by rw [← hL]; exact c.lenW, by rw [← hL]; exact c.le, c.cap, c.live,
     by rw [hn, ← hL]; omega, c.old, fun i hi ↦ ⟨c.ents i hi (by omega), c.pages i hi⟩, c.liveIff,
-    c.fresh, c.memOwn, c.memLive, hdf⟩
+    c.fresh, c.memOwn, c.memLive, hdf, c.nodup, fun p hp ↦ ?_, fun q ⟨b, hb, hq⟩ ↦ ?_⟩
   · rcases h' with h' | (h' | h' | h' | h' | h' | h' | h') | (h' | h' | h' | h') | h'
     · exact .inl h'
     · exact .inr (.inl h')
@@ -439,6 +441,14 @@ theorem post_of_carry (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtState}
     · exact .inr (.inl h')
   · have := c.used
     rwa [toNat_add_of_lt (by have := h.idx; omega)] at this
+  · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    exact c.pageNe i hi
+  · rcases List.mem_append.1 hb with hb | hb
+    · exact c.blk q ⟨b, hb, hq⟩
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+      have := c.pagesFresh i hi _ hq
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
 /-- **The entry**: the walk to the loop's head, or the return when the table covers `idx`. -/
 theorem entry_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) :
@@ -584,7 +594,7 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
       FreshB σ0 h0 m0 (ps'[i] + BitVec.ofNat 64 j))
     (hpne : ∀ i (hi : i < ps'.length), ps.length ≤ i → (ps'[i], pageBytes) ∉ hv.block 8)
     (hown : NotOwned σ' [(reg m0 .rdi, memBytes)])
-    (hmemLive : ∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 (reg m0 .rdi) memBytes) :
+    (hmemLive : ∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 (reg m0 .rdi) memBytes) (hnd : ps'.Nodup) :
     Carry rt S σ0 h0 len0 m0 n σ' hv ps' d2 := by
   have hT := h.T'
   have htop := h.top
@@ -622,7 +632,8 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
       memLive := hmemLive
       blockStack := c.blockStack
       blk := c.blk
-      pageNe := fun i hi' ↦ ?_ }
+      pageNe := fun i hi' ↦ ?_
+      nodup := hnd }
   · have hfr := h.frame
     simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
     rw [inRange_iff (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega),

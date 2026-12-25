@@ -321,16 +321,16 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
     (hX : ∀ q, X q → scratch c.m0 c.S q ∨ c.Wr q) : c.HeapAt σ' lines' d' := by
   have hH := hd.heap_eq h hJH hk hs hX
   -- the workers' array: none of `transform`'s writes, so the pool's memory is the same
-  have harr : ∀ q, InRange c.wp (workerBytes * c.T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ by
+  have harr : 2 ≤ c.T → ∀ q, InRange c.wp (workerBytes * c.T) q → d'.dmem.get? q = d.dmem.get? q := fun hT q hq ↦ by
     by_cases hx : X q
-    · exact absurd (.inl (.inr (.inl hq))) ((hX q hx).elim (fun h1 ↦ (h.safe_stack (scratch_ret h1)).reads)
+    · exact absurd (.inl ⟨hT, .inr (.inl hq)⟩) ((hX q hx).elim (fun h1 ↦ (h.safe_stack (scratch_ret h1)).reads)
         fun h1 ↦ (h.safe_wr h1).reads)
     · exact hs q hx
   refine ⟨fun b hb ↦ ?_, fun b hb q hq hpm ↦ ?_⟩
   · rw [← hH] at hb
     exact hJH.1 b hb
   · rw [← hH] at hb
-    exact hJH.2 b hb q hq ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hpm)
+    exact hJH.2 b hb q hq ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hpm)
 
 end
 

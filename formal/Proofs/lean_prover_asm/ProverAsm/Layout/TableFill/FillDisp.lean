@@ -138,7 +138,7 @@ theorem fillDisp_of {code : List Directive} {K : DispSite} (D : DispCode code K)
   have hg : g 17 = fb O c := eq_sub_of_add_eq hA.fixed.base
   refine At2.toBack hA (X := (rsH O).tail) (by rw [hsh.rs]; rfl) hborn hsv hD.pc
     (by rw [hD.rsp, hg]; show fb O c - 8#64 + BitVec.ofNat 64 (8 + 8) = _; rw [fb_off]) hD.same.1 hD.same.2
-    (fun w hw j hj ↦ ?_) (doneP_of he hO hK hd hI hH htb (fun s hs ↦ by have := hsl s hs; omega) hD g)
+    (fun w hw j hj ↦ ?_) (doneP_of he hO hK hd hI hH (fun s hs ↦ by have := hsl s hs; omega) hD g)
   -- the saved registers' words and the return address: none of the dispatch's writes
   have hoff : w.off + j + 8 < K.fsz ∧ 16 ≤ w.off + j + 8 ∧ K.fsz - 56 ≤ w.off + j + 8 := by
     simp only [savedWords, List.mem_cons, List.not_mem_nil, or_false] at hw

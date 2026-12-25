@@ -11,7 +11,8 @@ at `m`, the error's blocks `eb` handed out: `TABLE` at the entry in the start's 
 (`Ctx.fixedRegs`), `TABLE`'s memory and the callees' stack, besides the start's blocks; the runtime owns only what it
 owned, what was unmapped and the start's blocks; the start's live blocks swapped for the loop's,
 the error's and `TABLE`'s new ones; each block it holds was the start's, or its bytes were the
-runtime's, unmapped or the start's blocks', off the walk's stack (`Origin`).
+runtime's, unmapped or the start's blocks', off the walk's stack (`Origin`); none of the error's
+blocks one of `TABLE`'s new ones.
 
 `Acc.step`: a handler's or a piece's `Step` from a state the loop holds extends it.
 `Acc.handed`: at the end, each block the walk holds is the start's or handed out (`Handed`).
@@ -59,6 +60,32 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   table : TableStep a.tb0 s.tb
   live : LiveSwap a.σ0 s.σ a.bl0 (heldBlocks a s eb)
   src : ∀ b ∈ heldBlocks a s eb, b ∈ a.bl0 ∨ ∀ i < b.2, Origin c a (b.1 + BitVec.ofNat 64 i)
+  errNew : ∀ b ∈ eb, b ∉ tableNew a.tb0 s.tb
+  /-- The links' table empty now was empty at the entry, at the same static group. -/
+  links : s.hm.t.mask = 0 → WordAt c.m0.dmem (c.ma + 696#64) 8 s.hm.ctrl.toNat ∧
+    WordAt c.m0.dmem (c.ma + 704#64) 8 0
+  /-- The `Mem`'s program pointer at the entry. -/
+  prog : WordAt c.m0.dmem (c.ma + 728#64) 8 c.ph.program.toNat
+
+/-- The header's words of an empty links' table. -/
+theorem memFull_emptyWords {d : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
+    (h : MemFullAt d ma hm x) (h0 : hm.t.mask = 0) :
+    WordAt d (ma + 696#64) 8 hm.ctrl.toNat ∧ WordAt d (ma + 704#64) 8 0 := by
+  have e : ma + 696#64 + 8#64 = ma + 704#64 := by rw [BitVec.add_assoc]; rfl
+  have hmask := h.mem.links.hdr.mask
+  rw [e, h0] at hmask
+  exact ⟨h.mem.links.hdr.ptr, hmask⟩
+
+/-- **`LinksKept` at the walk's end**, from the objects held there and `Acc.links`. -/
+theorem memFull_linksKept {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
+    (h : MemFullAt d' ma hm x) (hl : hm.t.mask = 0 → WordAt d (ma + 696#64) 8 hm.ctrl.toNat ∧
+      WordAt d (ma + 704#64) 8 0) : LinksKept ma d d' := by
+  intro ctrl h1 h2
+  have e : ma + 696#64 + 8#64 = ma + 704#64 := by rw [BitVec.add_assoc]; rfl
+  have hmask := h.mem.links.hdr.mask
+  rw [e] at hmask
+  obtain rfl : ctrl = hm.ctrl := BitVec.eq_of_toNat_eq (h1.2.symm.trans h.mem.links.hdr.ptr.2)
+  exact hl (hmask.2.symm.trans h2.2)
 
 variable [Host] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
 
@@ -147,6 +174,26 @@ theorem Held.frame_mapped {d : DataMem} {s : LS} (h : Held c s d) {p : BitVec 64
     exact this)
   rwa [base_off] at this
 
+/-- **A block live at a state of the loop and none of the state's** is none that a step from it hands
+out (those were the runtime's, unmapped or that state's blocks'). -/
+theorem Step.not_handed {s2 : LS} {L2 : Nat} {m2 m3 : MachineData} (hon2 : On c s2 L2 m2)
+    {b : Region} (hbl : b ∈ s2.σ.live) (hb2 : b ∉ s2.blocks) (hpos : 0 < b.2) {σ3 : RtState}
+    {S : Nat} (hd : Handed S s2.σ σ3 (InRegions s2.blocks) m2 m3 b.1 b.2) : False := by
+  have hla := hon2.rt.2.2.1
+  have h0 : InRange b.1 b.2 b.1 := by
+    show (b.1 - b.1).toNat < b.2
+    rw [BitVec.sub_self]; exact hpos
+  rcases (handed_byte hd h0).1 with ho | hu | ⟨c', hc, hin⟩
+  · exact hla.1 b hbl 0 hpos (by
+      rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
+  · have := (hla.2.2 b hbl).1 0 hpos
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact not_isNone_of_isSome this hu
+  · have hne : b ≠ c' := fun e ↦ hb2 (e ▸ hc)
+    have hc1 := hon2.held.live c' hc
+    exact not_inRange_of_apart' (hla.2.2 b hbl).2.1 (hla.2.2 c' hc1.1).2.1
+      (apart_of_pairwise hla.2.1 hbl hc1.1 hne) h0 hin
+
 /-- **A step of the loop extends the run since the entry.** -/
 theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c s s' eb m m') :
     Acc c a s' eb m' := by
@@ -178,7 +225,15 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
     · have hne : b ≠ c' := fun e ↦ hb0 (e ▸ hc)
       exact not_inRange_of_apart' (hla0.2.2 b hbl).2.1 (hbl0 c' hc).2.2
         (apart_of_pairwise hla0.2.1 hbl (hbl0 c' hc).1 hne) h0 hin
-  refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_⟩
+  -- One of `TABLE`'s new blocks before the step is live, and none of the loop's.
+  have hold : ∀ b ∈ tableNew a.tb0 s.tb, b ∈ s.σ.live ∧ b ∉ s.blocks := fun b hbt ↦ by
+    refine ⟨(h.live b).2 (.inr (by simp [heldBlocks, hbt])), fun hb1 ↦ ?_⟩
+    obtain ⟨-, x, hx, hbx⟩ := mem_tableNew hbt
+    have hap := (hon.held.offTable b (List.mem_append_right _ hb1)).2 x hx b hbx
+    have := hon.held.pos b hb1
+    unfold Apart at hap; omega
+  refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_, fun b hb hbt ↦ ?_,
+    fun h0 ↦ by rw [(hst.mask h0).2]; exact h.links (hst.mask h0).1, h.prog⟩
   · -- memory
     refine frame_absorb (G' := InRegions s.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h.frame hst.frame).mono (fun p hp ↦ ?_) (fun _ h ↦ h))
@@ -208,11 +263,7 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
         · exact .inl ⟨.inl ⟨hbl, hb0⟩, hb1⟩
       · exact .inr (.inl (.inl hb2))
       · exact .inr (.inr heb)
-      · refine .inl ⟨.inr (.inr hbt), fun hb1 ↦ ?_⟩
-        obtain ⟨-, x, hx, hbx⟩ := mem_tableNew hbt
-        have hap := (hon.held.offTable b (List.mem_append_right _ hb1)).2 x hx b hbx
-        have := hon.held.pos b hb1
-        unfold Apart at hap; omega
+      · exact .inl ⟨.inr (.inr hbt), (hold b hbt).2⟩
       · exact .inr (.inl (.inr hbt))
   · -- where the blocks came from
     intro b hb
@@ -243,6 +294,13 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
     · exact hstep b (by simp [hb])
     · exact h.src b (by simp [heldBlocks, hb])
     · exact hstep b (by simp [hb])
+  · -- none of the error's blocks one of `TABLE`'s new ones
+    rcases htn.1 hbt with ht | ht
+    · obtain ⟨hl, hn⟩ := hold b ht
+      rcases hst.handed b (by simp [hb]) with hb1 | hd
+      · exact hn hb1
+      · exact Step.not_handed hon hl hn (hon.rt.2.2.1.2.2 b hl).2.2.2.2.1 hd
+    · exact hst.errNew b hb ht
 
 end
 

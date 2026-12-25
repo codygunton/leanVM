@@ -33,6 +33,11 @@ own, its ghost the edge's (`σ` in `ExecOnce.Walks5`). The cuts:
   and its byte `c735`, the insert's probe `c767` (`.LExecuteExecuteOnce_117`), group `0` `c782`
   (`.LExecuteExecuteOnce_119`) and its byte `c786`, the insert's writes `c744`.
 
+The windows of the function's blocks (the parts, the names, the ids, `streams`, `pops`, `stream_of`'s
+table) are born: `malloc` may have handed out bytes the runtime owned at the entry. The witness's entries and
+the names' bytes are the caller's, not born. `stream_of`'s group is a block's once it has an entry (`p525`
+on), the static empty group before (`p525s`).
+
 `reserve_rehash` moves the table, so the insert's cuts drop the caches of its control bytes, mask and
 growth (frame `80`, `184`, `720`), and the saved `pops` length (`728`); the code reloads them first.
 -/
@@ -84,6 +89,7 @@ def c823 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- 831: the global id `rdi` (ghost 114), its slot (region 12, ghost 118). -/
 def c831 : Cut2 where
@@ -96,6 +102,7 @@ def c831 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_126` (817): the id to push (ghost 115), `hint_streams`' slot (region 12,
 ghost 119). -/
@@ -109,6 +116,7 @@ def c817 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_130` (835): the part's ids pushed, R12 `hint_streams`' length (112). -/
 def c835 : Cut2 where
@@ -147,6 +155,7 @@ def c852 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_82` (595): name `r9` (region 12, ghost 73, 24 bytes), the global ids so
 far (74), the names' end (120). -/
@@ -166,6 +175,7 @@ def nm82 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 def w647 : List Write := upd w595 [⟨0, 40, 8, .var 96⟩, ⟨0, 728, 8, .var 61⟩]
 
@@ -181,6 +191,7 @@ def h647 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12, 13]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_89` (662): the last byte (region 13, ghost 95). -/
 def h662 : Cut2 where
@@ -193,6 +204,7 @@ def h662 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12, 13]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_91` (670): the hash's state (92) before the finish. -/
 def h670 : Cut2 where
@@ -205,6 +217,7 @@ def h670 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `h2`, the hash's top seven bits. -/
 def h2S : Sym := .bin .shr .W64 (.var 99) (.lit 57)
@@ -238,6 +251,11 @@ def p525 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
+
+/-- `p525` over the static empty group: `stream_of` empty, no block of its own, so the group is no born
+region. Its first group has a free slot, so the probe ends there (`c612`). -/
+def p525s : Cut2 := { p525 with born := [] }
 
 def w537 : List Write :=
   upd w525 ([⟨0, 184, 8, .var 63⟩, ⟨0, 456, 8, .var 74⟩, ⟨0, 800, 8, .var 98⟩,
@@ -256,6 +274,7 @@ def b537 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 def bktE : Sym := .bin .add .W64 (.var 62) (.bin .mul .W64 (.var 127) (.lit 8))
 
@@ -272,6 +291,7 @@ def c543 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12, 13]
   dirty := lim0
+  born := [12, 13]
 
 /-- After `bcmp` (551): its result (ghost 129). -/
 def c551 : Cut2 where
@@ -287,6 +307,7 @@ def c551 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12, 13]
   dirty := lim0
+  born := [12, 13]
 
 /-- `.LExecuteExecuteOnce_115` (586): the name's stream RDI (ghost 130): its pops' count (region 12,
 ghost 131) and the global id's slot (region 13, ghost 132). -/
@@ -302,6 +323,7 @@ def c586 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12, 13]
 
 /-- `.LExecuteExecuteOnce_120` (789): the part's names done. -/
 def c789 : Cut2 where
@@ -402,6 +424,7 @@ def c697 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_112` (715): the pops' new slot (region 12, ghost 141) and the insert's
 first group (region 13, ghost 142). -/
@@ -426,6 +449,7 @@ def c718 : Cut2 where
   labels := labels2
   ro := ro2 ++ [13]
   dirty := lim0
+  born := [12, 13]
 
 def rIns2 : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r15, .var 94), (.r12, .var 74), (.rbp, .var 61),
   (.rbx, fxK), (.r8, .var 63)]
@@ -454,6 +478,7 @@ def c735 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_117` (767): the insert's probe, R13 the position (150), RCX the stride (151);
 the group (region 12, ghost 157). -/
@@ -467,6 +492,7 @@ def c767 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_119` (782): group `0` (region 12, ghost 62, 16 bytes, aligned). -/
 def c782 : Cut2 where
@@ -479,6 +505,7 @@ def c782 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- 786: group `0`'s slot RCX (153), its control byte (region 12, ghost 146). -/
 def c786 : Cut2 where
@@ -491,6 +518,7 @@ def c786 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 def negR (x : Sym) : Sym :=
   .bin .add .W64 (.un .neg .W64 x) (.bin .mul .W64 (.un .neg .W64 x) (.lit 2))
@@ -509,6 +537,7 @@ def c744 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12, 13, 14]
 
 end
 

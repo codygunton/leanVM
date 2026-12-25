@@ -504,8 +504,8 @@ theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed T
         rcases hq with h | h | h | ⟨i, hi, ho, hin⟩ | h
         · exact ⟨.inl fun hl ↦ (hrs2.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
         · exact hk q (he.pubK q (.inr (.inl h)))
-        · exact hkP q (hpK q (.inl h))
-        · exact hkP q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
+        · exact hkP q (hpK q ⟨h1.2.2.1, .inl h⟩)
+        · exact hkP q (hpK q ⟨h1.2.2.1, .inr (.inr ⟨i, hi, ho, hin⟩)⟩)
         · exact ⟨.inl fun hl ↦ (hrs2.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
       exact Eventually.mono (pub_pool .xor hpp hpw hy' hpp' hwake h1) fun st' h' ↦
         .inl ⟨p', wp, h1.2.2.1, hoff, h'.1, hpp'.pre.pool⟩

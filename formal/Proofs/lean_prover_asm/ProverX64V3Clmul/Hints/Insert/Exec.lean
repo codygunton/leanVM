@@ -256,8 +256,6 @@ sym_walk wG := run code (jumpTable code) cuts gC.i gC.S
 sym_walk wT := run code (jumpTable code) cuts tC.i tC.S
 sym_walk wP := run code (jumpTable code) cuts pC.i pC.S
 sym_walk s18 := run code (jumpTable code) [] 18 stopS
-sym_walk s170 := run code (jumpTable code) [] 170 stopS
-sym_walk s173 := run code (jumpTable code) [] 173 stopS
 sym_walk s177 := run code (jumpTable code) [] 177 stopS
 sym_walk s181 := run code (jumpTable code) [] 181 stopS
 
@@ -442,8 +440,6 @@ theorem wE_S3_rsp : wE.S3.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The entry walk's writes into the frame. -/
 theorem wE_S0_writes : writesWithin wE.S0 lim0 = true := by decide +kernel
-theorem wT_S0_rsp : wT.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
-theorem wT_S1_rsp : wT.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem wP_S0_mem : wP.S0.mem = [] := by decide +kernel
 theorem wP_S1_mem : wP.S1.mem =
     [lenW, ⟨2, 8, 4, .un .trunc .W32 (.var 22)⟩, ⟨2, 0, 8, .var Reg64.rsi.idx⟩] := by

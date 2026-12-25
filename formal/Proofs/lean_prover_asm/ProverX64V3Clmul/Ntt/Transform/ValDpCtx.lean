@@ -171,6 +171,27 @@ theorem Call.dpArgs_rs (ev tb : BitVec 64) :
       (c.dpSink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
       (c.dpSink.map fun _ ↦ (c.tpB + BitVec.ofNat 64 296 + 8#64, 8)).toList := rfl
 
+omit [Host] in
+/-- **A frame word of the job's** (`dpFr`): below `576` of `transform`'s frame. -/
+theorem Call.dpFr_cases {r : BitVec 64 × Nat} (hFr : r ∈ c.dpFr) :
+    ∃ o n, o + n ≤ 576 ∧ 0 < n ∧ r = (c.tpB + BitVec.ofNat 64 o, n) := by
+  simp only [Call.dpFr, List.mem_cons, List.not_mem_nil, or_false] at hFr
+  rcases hFr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨128, 8, by decide, by decide, rfl⟩
+  · exact ⟨176, 16, by decide, by decide, rfl⟩
+  · exact ⟨152, 8, by decide, by decide, rfl⟩
+  · exact ⟨40, 24, by decide, by decide, rfl⟩
+  · exact ⟨216, 80, by decide, by decide, rfl⟩
+  · exact ⟨208, 8, by decide, by decide, rfl⟩
+  · exact ⟨328 + 80, 1, by decide, by decide, by rw [add_add_ofNat]⟩
+  · exact ⟨568, 8, by decide, by decide, rfl⟩
+  · exact ⟨544, 8, by decide, by decide, rfl⟩
+  · exact ⟨552, 8, by decide, by decide, rfl⟩
+  · exact ⟨560, 8, by decide, by decide, rfl⟩
+  · exact ⟨192, 8, by decide, by decide, rfl⟩
+  · exact ⟨296, 8, by decide, by decide, rfl⟩
+  · exact ⟨200, 8, by decide, by decide, rfl⟩
+
 /-- **Each of the job's regions** is a frame word below `576`, a read-only region, or, with a sink, its `call`
 slot. -/
 theorem Call.dp_rs_cases {ev tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ (c.dpArgs ev tb).rs) :
@@ -182,25 +203,31 @@ theorem Call.dp_rs_cases {ev tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ 
     · rcases List.mem_append.mp hr with hr | hTls
       · rcases List.mem_append.mp hr with hr | hTab
         · rcases List.mem_append.mp hr with hFr | hNtt
-          · refine .inl ?_
-            simp only [Call.dpFr, List.mem_cons, List.not_mem_nil, or_false] at hFr
-            rcases hFr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-            · exact ⟨128, 8, by decide, by decide, rfl⟩
-            · exact ⟨176, 16, by decide, by decide, rfl⟩
-            · exact ⟨152, 8, by decide, by decide, rfl⟩
-            · exact ⟨40, 24, by decide, by decide, rfl⟩
-            · exact ⟨216, 80, by decide, by decide, rfl⟩
-            · exact ⟨208, 8, by decide, by decide, rfl⟩
-            · exact ⟨328 + 80, 1, by decide, by decide, by rw [add_add_ofNat]⟩
-            · exact ⟨568, 8, by decide, by decide, rfl⟩
-            · exact ⟨544, 8, by decide, by decide, rfl⟩
-            · exact ⟨552, 8, by decide, by decide, rfl⟩
-            · exact ⟨560, 8, by decide, by decide, rfl⟩
-            · exact ⟨192, 8, by decide, by decide, rfl⟩
-            · exact ⟨296, 8, by decide, by decide, rfl⟩
-            · exact ⟨200, 8, by decide, by decide, rfl⟩
+          · exact .inl (c.dpFr_cases hFr)
           · exact .inr (.inl (List.mem_append_left _ (List.mem_append_left _ hNtt)))
         · exact .inr (.inl (List.mem_append_left _ (List.mem_append_right _ hTab)))
+      · exact .inr (.inl (List.mem_append_right _ hTls))
+    · exact .inr (.inr (c.dpSink_toList hSl))
+  · obtain ⟨-, rfl⟩ := c.dpSink_toList hA8
+    exact .inl ⟨296 + 8, 8, by decide, by decide, by rw [add_add_ofNat]⟩
+
+/-- **Each of the job's regions but `twiddle`'s tables** (`Deep.DArgs.rsT`): a frame word below `576`, the table or
+one of its buffers, `SCRATCH`'s `tls_index`, or, with a sink, its `call` slot. -/
+theorem Call.dp_rsT_cases {ev tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ (c.dpArgs ev tb).rsT) :
+    (∃ o n, o + n ≤ 576 ∧ 0 < n ∧ r = (c.tpB + BitVec.ofNat 64 o, n)) ∨
+      r ∈ nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ∨
+      (c.plan.fusesRows = true ∧ r = (c.slotA, 8)) := by
+  have e : (c.dpArgs ev tb).rsT = c.dpFr ++ nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
+      tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+      (c.dpSink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
+      (c.dpSink.map fun _ ↦ (c.tpB + BitVec.ofNat 64 296 + 8#64, 8)).toList := rfl
+  rw [e] at hr
+  rcases List.mem_append.mp hr with hr | hA8
+  · rcases List.mem_append.mp hr with hr | hSl
+    · rcases List.mem_append.mp hr with hr | hTls
+      · rcases List.mem_append.mp hr with hFr | hNtt
+        · exact .inl (c.dpFr_cases hFr)
+        · exact .inr (.inl (List.mem_append_left _ hNtt))
       · exact .inr (.inl (List.mem_append_right _ hTls))
     · exact .inr (.inr (c.dpSink_toList hSl))
   · obtain ⟨-, rfl⟩ := c.dpSink_toList hA8

@@ -1,12 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Loop
+import ProverX64V3Clmul.Execute.WalkMem.ModelStreams
 
 /-!
 # `walk::<Mem>` meets its contract, from its pieces and its handlers
 
 `walk_spec`: given the loop's own code (`Pieces`) and every handler's obligation (`HandlerOk`),
-`walk::<Mem>` meets `WalkMemSpec`. The chain:
+`walk::<Mem>` meets `WalkMemRetSpec`. The chain:
 
 - `hint_step`: a hint handler, from its entry to the next hint or the error exit (`HintOk`);
 - `hints_run`: the hint loop, by induction on the hints left, to the dispatch or the error exit;
@@ -228,8 +229,9 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
+    have hstr := walk_pass_streams hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows, hstr⟩
     · rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
       rfl
   · -- the head
@@ -238,9 +240,11 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
+    have hstr := walk_pass_streams hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
-      pass.wf, pass.ins, hcnt, hrows.1, by rw [hsr']; exact hrows.2⟩, by rw [hsr']⟩)
+      pass.wf, pass.ins, hcnt, ⟨hrows.1, by rw [hsr']; exact hrows.2⟩,
+      by rw [hsr']; exact Nat.le_trans pass.streams (Nat.le_of_eq hstr.symm)⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl
@@ -311,7 +315,7 @@ end
 handlers. -/
 theorem walk_spec [Host] {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hpl : Placed ExecuteMem.code k) (hP : Pieces K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
-    WalkMemSpec K rt S := by
+    WalkMemRetSpec K rt S := by
   have hh : ∀ t : Fin 16, HintOk K rt S t := fun t ↦ hok (.hint t)
   have ho : ∀ t : Fin 6, OpOk K rt S t := fun t ↦ hok (.op t)
   intro σ plan prog x es stop bl tb m hpre

@@ -122,7 +122,7 @@ theorem not_old_of_ap (ha : Aparts c) {q : Region} (hnw : NoWrap q.1 q.2)
 /-- **The kit's entry**: the runtime's precondition, the state's blocks live and off the stack. -/
 theorem NC.kit (he : c.Entry) : Kit.Entry c.call where
   rt := he.rt
-  old_live b hb := (he.num.2.2.2.2.2.2 b hb).1
+  old_live b hb := (he.num.2.2.2.2.2.2.2 b hb).1
   old_stack b hb i hi := by
     have ha := NC.aparts he
     rcases mem_blocks hb with h | h

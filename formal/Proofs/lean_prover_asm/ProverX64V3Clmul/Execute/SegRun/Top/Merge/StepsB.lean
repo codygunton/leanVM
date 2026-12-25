@@ -20,7 +20,9 @@ The direction flag stays clear: a field of `StepsP`, `StepsB` and `HeadBP`, carr
 (`Match.df`) and `__rust_alloc` (`RustAllocSpec`'s postcondition, `steps_allocB`).
 
 The leaves at `cCmp` and the call copy output `j`'s `next_free` into the frame's word `88`
-(`NF88`, `nf88_leaf`), which `wCmp` compares; `CmpP` and `HeadBP` carry it.
+(`NF88`, `nf88_leaf`), which `wCmp` compares; `CmpP` and `HeadBP` carry it. Past the check the
+merge of `j` keeps the steps within `MAX_STEPS` (`StepsOk`, a fact of the model alone:
+`HeadB.stepsOk`), which `wBcmp`'s exits into the seeds' check need.
 
 `8 len` below `2 ^ 64` (`steps_len`): output `j`'s streams' `Vec` block among its blocks.
 -/
@@ -31,7 +33,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState maxSteps)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg)
+open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs mergeAll segMachine)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off inRange_off0)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
@@ -92,6 +94,32 @@ environment nor the kit. -/
     HeadB c s t yp p n j es' bl own (ab ++ bb) σ' tb m.dmem ∧
     AEnd c p (bnd n c.threads j) ab m.dmem ∧ LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧
     ∀ b ∈ ab ++ bb, ∀ q, InRange b.1 b.2 q → XbOff c tb q
+
+/-- **The merge of `j` keeps the steps within `MAX_STEPS`**: with the segments run (`gs`, the
+shared state `s'`) and the first `j` merged into `w`, `w`'s steps and segment `j`'s (`g`) are at
+most `maxSteps`. The model's fact alone (`HeadOk`'s first half), so no write touches it. -/
+@[expose] def StepsOk (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow) : Prop :=
+  ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut),
+    RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
+    mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
+      (gs.take j) = some w →
+    w.2.1.steps + g.1.steps ≤ maxSteps
+
+/-- **`StepsOk` from `HeadB`** with the `Run`'s steps word `v` at most `maxSteps`: that word is
+`HeadB.model`'s sum, and the segments' runs are unique (`RunSegs.det`). -/
+theorem HeadB.stepsOk {xb : List Region} {σ : RtState} {d : DataMem}
+    (hB : HeadB c s t yp p n j es' bl own xb σ tb d) {v : Nat}
+    (hv : WordAt d (c.ra + 264#64) 8 v) (hle : v ≤ maxSteps) : StepsOk c p n j yp := by
+  obtain ⟨s', gs, w, g, -, -, hrs, -, hg, hmg, -, hobj, -⟩ := hB.model
+  -- `_`, not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it
+  obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := hobj
+  have e : w.2.1.steps + g.1.steps = v := hR.steps.2.symm.trans hv.2
+  intro s2 gs2 w2 g2 hrs2 hg2 hm2
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hrs.det hrs2))
+  obtain rfl := Option.some.inj (hg.symm.trans hg2)
+  obtain rfl := Option.some.inj (hmg.symm.trans hm2)
+  rw [e]
+  exact hle
 
 /-! ## `wSteps`'s leaves -/
 
@@ -347,7 +375,7 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     rw [h0, Nat.mul_zero]
     exact Nat.two_pow_pos 64
   · have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := by
-      refine hobl j hj (hblk _ ?_)
+      refine hobl.sub j hj (hblk _ ?_)
       rw [VecHdr.block, ite_eq_right hcap]
       exact List.mem_singleton_self _
     have hnw : NoWrap x.streams.ptr (40 * x.streams.cap.toNat) :=
@@ -359,8 +387,9 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     omega
 
 /-- **`wSteps` from `cSteps`** (`StepsP`, ghosts `g`, `BaseG`): past `MAX_STEPS` the machine is at
-`cFailA` with `FailAP` (`kF`); with no streams (`len`, ghost `52`, zero) at `cCmp` with `CmpP`
-(`kC`); otherwise `__rust_alloc(8 len, 8)` returns to `cAllocB` with `HeadBP` (`kB`).
+`cFailA` with `FailAP` (`kF`); within it (`StepsOk`), with no streams (`len`, ghost `52`, zero) at
+`cCmp` with `CmpP` (`kC`); otherwise `__rust_alloc(8 len, 8)` returns to `cAllocB` with `HeadBP`
+(`kB`).
 
 `8 len < 2 ^ 64` for the call: `steps_len`. -/
 theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
@@ -372,11 +401,11 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' →
       Eventually (step1 Host.exe) R st')
-    (kC : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp
+    (kC : StepsOk c p n j yp → ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp
       (CmpP c s t yp p n j es' bl own tb lines) (gOf [(73, .lit 8)] (cSteps.envAt c.k g st.data))
       st' → Eventually (step1 Host.exe) R st')
-    (kB : ∀ st2 : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
-      (HeadBP c s t yp p n j es' bl own tb lines)
+    (kB : StepsOk c p n j yp → ∀ st2 : MachineState,
+      At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB (HeadBP c s t yp p n j es' bl own tb lines)
       (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2 →
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
@@ -430,8 +459,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
       rw [frame_load hb0' h176', hb13', ofNat_toNat', show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl,
         BitVec.add_zero]
   have hmax : maxSteps = 134217728 := by decide
-  refine steps_step hp hA (fun st' hover hm hsoL hpc ↦ ?_) (fun st' _ h52 hm hsoL hpc ↦ ?_)
-    fun st1 _ h52 hm hsoL hpc ↦ ?_
+  refine steps_step hp hA (fun st' hover hm hsoL hpc ↦ ?_) (fun st' hle h52 hm hsoL hpc ↦ ?_)
+    fun st1 hle h52 hm hsoL hpc ↦ ?_
   · -- `4339` (`cFailA`): past `MAX_STEPS`
     obtain ⟨hB, hAE', hn⟩ := steps_leaf hL hg hA hH hAE wSteps_store.1 hm hsoL
     have hR : cFailA.regions (gOf [] E) = Top.baseRegions c ++ [(g 45, 584)] :=
@@ -445,7 +474,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, _, hn,
           by rw [hmax]; exact hover⟩)
   · -- `2437` (`cCmp`): no streams
-    obtain ⟨hB, hAE', -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.1 hm hsoL
+    obtain ⟨hB, hAE', hn⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.1 hm hsoL
     have hσ : ∀ q ∈ ([(73, .lit 8)] : List (Nat × Sym)), 45 ≤ q.1 := fun q hq ↦ by
       rw [List.mem_singleton] at hq
       subst hq
@@ -453,8 +482,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     have hR : cCmp.regions (gOf [(73, .lit 8)] E) = Top.baseRegions c ++ [(g 45, 584)] :=
       (hg.of_gOf hσ fun _ ↦ rfl).regions 2437 ((.r12, bS) :: startRegs.filter (·.1 != .rbx)) hw
         [outR] [outAl] [] [] [] 2456 [] [] []
-    refine kC st' (sc_next (B := cCmp) (σ := [(73, .lit 8)]) (p := 14) hL hg hA rfl hm hpc hσ
-      (by decide) wSteps_edges.2.1 wSteps_cov.2
+    refine kC (hB.stepsOk hn (by rw [hmax]; exact hle)) st' (sc_next (B := cCmp)
+      (σ := [(73, .lit 8)]) (p := 14) hL hg hA rfl hm hpc hσ (by decide) wSteps_edges.2.1 wSteps_cov.2
       (hAlias _ _ _ (Env.base_eq (n := 2456)
           (show (cCmp.regions (gOf [(73, .lit 8)] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cCmp.regions (gOf [(73, .lit 8)] E))[13]? = _ by
@@ -462,7 +491,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, h52,
           nf88_leaf hg hA wSteps_store88.1 hm hsoL⟩)
   · -- the call of `__rust_alloc(8 len, 8)`: `HeadB` at the leaf, then the block `B`
-    obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.2 hm hsoL
+    obtain ⟨hB1, hAE1, hn1⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.2 hm hsoL
     have hnf1 := nf88_leaf hg hA wSteps_store88.2 hm hsoL
     have hso1 := hB1.sofar
     have hrsp1 : rspOf st1.data = c.R - 8#64 := by
@@ -473,7 +502,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     refine (steps_allocB hL hRA hg hA hso hH.env.1.table.1 hdf hlen h52 h176
       (cSteps_ro hL hso hH.env.1 hg hw45) hm hsoL hpc
       (P' := HeadBP c s t yp p n j es' bl own tb lines) fun st2 σ2 al hal hcase hdf2 ↦ ?_).bind
-      fun st2 h ↦ kB st2 h
+      fun st2 h ↦ kB (hB1.stepsOk hn1 (by rw [hmax]; exact hle)) st2 h
     have hgl : ∀ i, i ≠ 73 → gC [] [(.rax, 73)] [] E st2.data i = g i := fun i h ↦
       gC_rax (fun _ ↦ rfl) h fun q hq ↦ absurd hq List.not_mem_nil
     have hS : Step c σ st1.data.dmem σ2 st2.data.dmem := Step.alloc hrsp1 hal
@@ -495,7 +524,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         (slot_in hj (show 280 + i < outBytes by unfold outBytes; omega)))).symm
     rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
     · -- a null result: no block
-      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS hfr (nb := []) hs2
+      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
+          (nb := []) hs2
         (fun b hb ↦ absurd hb List.not_mem_nil)
         ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
         (fun b hb ↦ absurd hb List.not_mem_nil), hAE2, hlo, fun b hb ↦ ?_⟩
@@ -514,7 +544,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           exact (List.nodup_cons.mp hnd).1
         have hfr' := hS.fresh _ hmem hnx
         refine ⟨[(reg st2.data .rax, 8 * (g 52).toNat)], .inr ⟨hq, rfl⟩,
-          hB1.of_step hL hS hfr (nb := [(reg st2.data .rax, 8 * (g 52).toNat)]) hs2
+          hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
+          (nb := [(reg st2.data .rax, 8 * (g 52).toNat)]) hs2
             (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩
             (fun b hb ↦ ?_), hAE2, hlo, fun b hb x hx ↦ ?_⟩
         · rw [List.mem_singleton] at hb
@@ -539,17 +570,26 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
 
 /-! ## `cFailA` -/
 
-/-- **At `cFailA` the merge of `j` failed** (`FailA`, `MergeFailed` at `4339`): `FailAP`'s
-`HeadB` gives `MergeFailed`'s facts (`base_of_at2` with `StepsB`'s direction flag, the blocks
-reordered: `Sofar.congr`); output `j` is the model's segment `j` (`HeadB.model` at `i = j`); the
-merge memory at `j` the first `j` merges' (`mergeMems_getD`); the merge `none`, its steps past
-`MAX_STEPS` (`segMerge_eq_none`, as `HeadB.merge_none`); the objects hold the run with the summed
-steps. -/
-theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
-      (FailAP c s t yp p n j es' bl own tb lines) g st) :
-    ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
-  obtain ⟨⟨-, hdf, σ, ab, hB, hAE, -, -⟩, v, hv, hlt⟩ := hA.p
+/-- **At `cFailA` the merge of `j` failed** (`FailA`, `MergeFailed` at `4339`), from `HeadB` with
+`end`'s block (`AEnd`) and a check that fails in the model (`hno`, on the first `j` merges `w` and
+segment `j`, the objects holding the run with the summed steps): `HeadB` gives `MergeFailed`'s facts
+(`base_of_at2`, the blocks reordered: `Sofar.congr`); output `j` is the model's segment `j`
+(`HeadB.model` at `i = j`); the merge memory at `j` the first `j` merges' (`mergeMems_getD`). -/
+theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+    {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA P g st) (hdf : st.data.df = false)
+    {σ : RtState} {ab : List Region} (hB : HeadB c s t yp p n j es' bl own ab σ tb st.data.dmem)
+    (hAE : AEnd c p (bnd n c.threads j) ab st.data.dmem)
+    (hoff : ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → XbOff c tb q)
+    (hno : ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (gj : SegOut),
+      RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
+      gs[j]? = some gj →
+      mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
+        (gs.take j) = some w →
+      ObjsHeld c σ tb st.data.dmem (w.1, { w.2.1 with steps := w.2.1.steps + gj.1.steps }, w.2.2)
+        (c.es0 ++ es') bl →
+      ¬ MergeChecks w gj p (bnd n c.threads j) (lastOf j gs.length)) :
+    FailA c s t yp p n j es' bl own ab σ tb st := by
   obtain ⟨s', gs, w, gj, ob, obl, hrs, hlen, hgj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
     h16, h240, h176⟩ := hB.model
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hgj).1
@@ -558,21 +598,30 @@ theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
   dsimp only at ho
   rw [ite_eq_right (Nat.lt_irrefl j)] at ho
   obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hHp, hF⟩ := ho
-  -- the merge fails its step check: the `Run`'s steps word is `w`'s plus segment `j`'s (`_`,
-  -- not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it)
-  obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := id hobj
-  have e : w.2.1.steps + gj.1.steps = v := hR.steps.2.symm.trans hv.2
   obtain ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7, -⟩ := hB.pred
-  exact ⟨σ, ab,
-    ⟨base_of_at2 hA rfl hL hdf
+  exact ⟨⟨base_of_at2 hA rfl hL hdf
         (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
       hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
-      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩,
-    hAE, s', gs, w, gj, gj, ob, obl,
+      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩, hB.passE,
+    fun b hb q hq ↦ (hoff b hb q hq).2.2, hAE, s', gs, w, gj, gj, ob, obl,
     ⟨hrs, hlen, hgj, hmg, mergeMems_getD j gs 0 s' w s'.1 (Nat.le_of_lt hj) hmg, hfits,
       fun i g' _ hg' ↦ hoth i g' hg', ⟨⟨x, hO, hx1, hx2, hx3 (Nat.le_refl j)⟩, hHp, hF⟩,
       ⟨hob, hobl⟩, ⟨h24, h104, h16, h240, h176⟩⟩,
-    segMerge_eq_none fun hc ↦ hc.1 (Or.inl (by rw [e]; exact hlt)), _, hobj⟩
+    segMerge_eq_none (hno s' gs w gj hrs hgj hmg hobj), _, hobj⟩
+
+/-- **`FailA` past `MAX_STEPS`**: the `Run`'s steps word (`FailAP`) is `w`'s steps plus segment
+`j`'s. -/
+theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
+      (FailAP c s t yp p n j es' bl own tb lines) g st) :
+    ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
+  obtain ⟨⟨-, hdf, σ, ab, hB, hAE, -, hoff⟩, v, hv, hlt⟩ := hA.p
+  refine ⟨σ, ab, failA_of hL hA hdf hB hAE hoff fun _ _ w gj _ _ _ hobj hc ↦ hc.1 (Or.inl ?_)⟩
+  -- (`_`, not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it)
+  obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := hobj
+  have e : w.2.1.steps + gj.1.steps = v := hR.steps.2.symm.trans hv.2
+  rw [e]
+  exact hlt
 
 end
 

@@ -685,13 +685,13 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     rw [q2_exit] at hpc2
     simp only [PcOk] at hpc2
     have a := at_call h hwf hm0 hm2 (by rw [hdf2, hdf1]; exact h.2.1)
-    have hcb : ∀ m, m = st2.data → SpecOrStop (Kraken.label! gPowInitLabel)
+    have hcb : ∀ m, m = st2.data → SpecOrStopIn AtStop (Kraken.label! gPowInitLabel)
         (OnceCallback rt (Sc + gFrame) σ m)
         (fun m1 m2 ↦ OnceReturn m m1 m2 ∧
           GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) := by
       rintro m rfl m1 hcb1
       exact (hcl σ _ _ m1 (closure_pre h a hcb1)).mono fun st h' ↦
-        h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
+        h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) fun h ↦ ⟨h, h⟩
     -- `Once::call`'s precondition
     have hrsp2N : (rspOf st2.data).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, hB]
     have hpreO : RtPre rt (Sc + gFrame + onceFrame) σ st2.data := RtPre.of_push (j := 48) h.1 a.rsp a.kept a.same
@@ -722,7 +722,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
         omega
     have hvnw : NoWrap (reg st2.data .rdx + 32#64) 8 := by rw [a.rdx]; exact h.2.2.2.2.2.2.2.1.1
     -- `Once::call`
-    refine eventually_at hpc2.1 (Eventually.bind (honce σ (Kraken.label! gPowInitLabel)
+    refine eventually_at hpc2.1 (Eventually.bind (honce AtStop σ (Kraken.label! gPowInitLabel)
       (fun m ↦ m = st2.data)
       (fun _ m1 m2 ↦ GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) hcb
       st2.data ⟨rfl, hpreO, a.df, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩) fun st3 h3 ↦ ?_)
@@ -730,7 +730,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     · obtain ⟨m1, m2, hcb1, -, hpost, hk23, hw0, hs23⟩ := hpost3 hw3
       exact back_step hp hdk h a (by rw [hpc3, hpc2.2, Nat.add_assoc, b2_next]) hrsp3 hsv23 hdf3 hcb1 hpost hk23
         hw0 hs23 ((FromIter.hole_walk hm2 hwf.toWFRo rfl).trans hhk3)
-    · exact .done _ (.inr hstop)
+    · exact .done _ (.inr hstop.1)
 
 end Entry
 

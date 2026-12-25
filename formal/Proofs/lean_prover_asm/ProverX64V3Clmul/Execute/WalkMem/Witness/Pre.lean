@@ -268,7 +268,8 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   align := by rw [wm_rsp]; decide
   stop := ⟨dataWord (o := 0x560) (by rw [wm_r9]; addr) (by omega) (by decide) (by decide), wmem_mapped _ _⟩
   shared := ⟨wPh, wKit_shared, dataWord (o := 0x3D8) (by rw [wm_rdx]; addr) (by omega) (lt256 _) (by decide)⟩
-  planWF := ⟨fun _ _ h ↦ absurd h (by simp [wPlan]), fun _ _ h ↦ absurd h (by simp [wPlan])⟩
+  planWF := ⟨fun _ _ h ↦ absurd h (by simp [wPlan]), fun _ _ h ↦ absurd h (by simp [wPlan]),
+    fun _ _ h ↦ absurd h (by simp [wPlan])⟩
   ins i hi := by
     obtain rfl : i = 0 := by simp [wPlan] at hi; omega
     exact trivial
@@ -297,6 +298,7 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   objsMapped := ⟨wmem_mapped _ _, wmem_mapped _ _, wmem_mapped _ _⟩
   countsLen := ⟨1, dataWord (o := 0x428) (by rw [wm_rcx]; addr) (by omega) (by decide) (by decide),
     Nat.le_refl _⟩
+  streamsLen := Nat.zero_le _
   pos b hb := by
     obtain ⟨k, hk, rfl⟩ := mem_wBl hb
     exact (blkSize_le hk).1

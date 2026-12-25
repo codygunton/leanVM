@@ -93,7 +93,8 @@ theorem Sofar.write (h : Sofar c σ lv tb d) {W : BitVec 64 → Prop}
     GotSlots.of_sameOutside h.got hso hgot, h.swap, fun b hb ↦ ?_, fun t ht ↦ ?_,
     h.hole.trans hhole, ?_, h.stackLive,
     RtPre.of_same (m := c.virt d) (m' := c.virt d') h.rtPre rfl hk hso (fun p hp ↦ (hw p hp).1)
-      hgot, fun b hb ↦ ?_, h.objsOff, h.objsLive, fun q hq ↦ ?_, fun p hp ↦ ?_⟩
+      hgot, fun b hb ↦ ?_, h.objsOff, h.objsLive, fun q hq ↦ ?_, fun p hp ↦ ?_,
+    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc⟩
   · by_cases hp' : W p
     · exact absurd (h.wable_same (hW p hp')) hp
     · rw [hso p hp']

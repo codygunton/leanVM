@@ -68,7 +68,8 @@ private theorem labels_unique : allDistinct ((progLabels (lay.flatProg vmX64ElfS
 
 private theorem lay_ok : lay.structuralOk vmX64ElfSpec = true :=
   NativeRustcX64.BinaryBridge.structuralOk_of_linear vmX64ElfSpec lay
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) flat_bound linear_ok labels_unique
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (Nat.le_trans flat_bound (by decide)) linear_ok labels_unique
 
 instance host : Host := mkX64Host vmX64ElfSpec lay lay_ok
 

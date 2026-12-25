@@ -88,7 +88,7 @@ theorem roData_pos [Kraken.Labels] : ∀ q ∈ roData, 0 < q.2 := by
   intro q hq
   simp only [roData, keccakRoLabels_eq, jtSize, List.mem_append, List.mem_map, List.mem_range,
     List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨l, rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl, rfl⟩
+  rcases hq with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨l, rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl, rfl⟩
   · interval_cases t <;> simp
   all_goals simp
 
@@ -507,7 +507,8 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' ∧ ret hm' m' ∧
       ∀ p, InRange c.R walkFrame p → ¬ Wc p → m'.dmem.get? p = m.dmem.get? p := by
   obtain ⟨hdf', σ', hm', tb', ⟨hsv, hinv, hla, hso, -, hgs⟩, hkept, hown, hM, hts, hemp, hls, hhd,
-    hth, hret⟩ := hpost
+    hth0, hret⟩ := hpost
+  have hth := fun b hb ↦ (hth0 b hb).1
   have H := h.held
   have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2.1 hp
   have hk1 : Kept m.dmem m'.dmem := hsv.2
@@ -719,7 +720,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     omega
   -- **The step.**
   have hstep : Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' := by
-    refine ⟨hF, ?_, fun b hb ↦ ?_, hts, ⟨rfl, rfl, rfl, rfl⟩, hemp⟩
+    refine ⟨hF, ?_, fun b hb ↦ ?_, hts, ⟨rfl, rfl, rfl, rfl⟩, hemp, fun b hb hn ↦ (hth0 b hn).2 hb⟩
     · have e2 : ({ s with σ := σ', mem := x', hm := hm', tb := tb' } : LS).blocks =
           hm'.blocks x' ++ s.otherBlocks := LS.blocks_eq _
       rw [LS.blocks_eq s, e2]

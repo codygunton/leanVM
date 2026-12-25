@@ -170,12 +170,14 @@ reads. -/
 theorem TakenAt.agree (h : TakenAt c s d)
     (hag : ∀ p, InRegions (s.hs.block 40) p ∨ InRegions (s.hc.block 4) p ∨ c.K.reads p →
       d'.get? p = d.get? p) : TakenAt c s d' := by
-  obtain ⟨hsz, hcap, hst, hpc, hpl, hcnt⟩ := h
+  obtain ⟨hsz, hcap, hst, hpc, hpl, hcnt, hnm⟩ := h
   refine ⟨hsz, hcap, fun i hi ↦ ⟨LoopEnv.streamAt_of_agree (hst i hi).1 fun p hp ↦
       hag p (.inl (LoopEnv.VecHdr.inBlock_of (by omega) hp)),
     c.K.entries_frame _ _ _ _ (hst i hi).2 fun p hp ↦ hag p (.inr (.inr hp))⟩, hpc, hpl,
     fun i hi ↦ (hcnt i hi).of_agree fun j hj ↦
-      hag _ (.inr (.inl (LoopEnv.VecHdr.inBlock (by omega) hj)))⟩
+      hag _ (.inr (.inl (LoopEnv.VecHdr.inBlock (by omega) hj))),
+    fun i hi ↦ (hnm i hi).agree fun p hp ↦
+      hag p (.inl (LoopEnv.VecHdr.inBlock_of (by omega) hp))⟩
 
 omit [Kraken.Labels] in
 theorem LS.hs_blocks {r : Region} (hr : r ∈ s.hs.block 40) : r ∈ s.blocks := by

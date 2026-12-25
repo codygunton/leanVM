@@ -79,7 +79,8 @@ theorem BStep.of_memPost {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {Wc :
         Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
       (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
       RtPost rt S σ σ' (fun p ↦ MemW ma hm x p ∨ Wc p ∨ TableMem tb' p) m m' := by
-  obtain ⟨hdf, σ', hm', tb', hrp, hkept, hown, hheld, hts, hmask, hls, hhand, hthand, hret⟩ := hp
+  obtain ⟨hdf, σ', hm', tb', hrp, hkept, hown, hheld, hts, hmask, hls, hhand, hthand0, hret⟩ := hp
+  have hthand := fun b hb ↦ (hthand0 b hb).1
   have hB : ∀ {p}, InRegions (hm.blocks x) p → InRegions (hm.blocks x ++ O) p := fun ⟨b, hb, hp⟩ ↦
     ⟨b, List.mem_append_left _ hb, hp⟩
   have hfr : Frame rt σ σ' (scratch m S) _ m m' := Frame.of_post hrp
@@ -230,13 +231,14 @@ theorem BStep.of_moved {a : BitVec 64} {k : Nat} {os : List Region} {b' : Region
     exact absurd hb List.not_mem_nil
 
 /-- **A step from a call on the `Mem` to its return** is the call's `MemCallPost`: its writes on
-the stack, in the `Mem`'s bytes or in `Wo`. -/
+the stack, in the `Mem`'s bytes or in `Wo`; its other blocks `eb` none of `TABLE`'s new ones. -/
 theorem BStep.post {ma : BitVec 64} {hm hm' : MemHdrs} {x x' : Mem GPow} {eb : List Region}
     {Wo : BitVec 64 → Prop} {ret : MemHdrs → MachineData → Prop}
     (hs : BStep rt S σ (hm.blocks x) tb W σ' (hm'.blocks x' ++ eb) tb' m m')
     (hW : ∀ p, W p → scratch m S p ∨ InRange ma memBytes p ∨ Wo p) (hsv : Saved m m')
     (hdf : m'.df = false) (hkept : MemKept ma m m') (hheld : MemHeld σ' m'.dmem ma hm' x' tb')
-    (hmask : hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) (hret : ret hm' m') :
+    (hmask : hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl)
+    (hne : ∀ b ∈ tableNew tb tb', b ∉ eb) (hret : ret hm' m') :
     MemCallPost rt S σ ma hm x tb x' Wo eb ret m m' := by
   have hM : ∀ {p}, InRegions (hm.blocks x) p → MemW ma hm x p := fun ⟨b, hb, hp⟩ ↦
     ⟨b, List.mem_cons_of_mem _ hb, hp⟩
@@ -250,8 +252,8 @@ theorem BStep.post {ma : BitVec 64} {hm hm' : MemHdrs} {x x' : Mem GPow} {eb : L
         · exact .inr (.inl ⟨_, List.mem_cons_self, h⟩)
         · exact .inr (.inr (.inl h))) fun p h ↦ .inl (hM h)
   refine ⟨hdf, σ', hm', tb', ProverX64V3Clmul.KeccakGkr.RtPost.of_frame hsv.1 hfr fun _ h ↦ h,
-    hkept, fun p hp ↦ hs.own hp, hheld, hs.table, hmask, fun b ↦ ?_, hs.handed, hs.tableHanded,
-    hret⟩
+    hkept, fun p hp ↦ hs.own hp, hheld, hs.table, hmask, fun b ↦ ?_, hs.handed,
+    fun b hb ↦ ⟨hs.tableHanded b hb, hne b hb⟩, hret⟩
   rw [hs.live b]
   simp only [List.mem_append]
   tauto

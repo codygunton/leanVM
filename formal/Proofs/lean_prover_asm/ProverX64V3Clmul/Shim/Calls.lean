@@ -34,9 +34,9 @@ variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 /-- A frame byte is steady. -/
 theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
     c.Steady (c.base + BitVec.ofNat 64 i) := by
-  obtain ⟨h1, h2, h3⟩ := held_frame he hi
+  obtain ⟨h1, h2, h3, -⟩ := held_frame he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
-  have hg := he.gotApart _ objs_stack l hl j hj
+  have hg := he.gotApart _ gotObjs_stack l hl j hj
   apply hg
   dsimp only
   rw [← heq]
@@ -49,9 +49,9 @@ theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
 /-- A byte of the output's struct is steady. -/
 theorem steady_outp (he : EntryHyp c x R) {i : Nat} (hi : i < 32) :
     c.Steady (c.outp + BitVec.ofNat 64 i) := by
-  obtain ⟨h1, h2, h3⟩ := held_outp he hi
+  obtain ⟨h1, h2, h3, -⟩ := held_outp he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
-  have hg := he.gotApart (c.outp, 32) (by simp [Ctx.objs]) l hl j hj
+  have hg := he.gotApart (c.outp, 32) (by simp [Ctx.gotObjs]) l hl j hj
   apply hg
   dsimp only
   rw [← heq]
@@ -65,9 +65,9 @@ theorem steady_buf (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.ca
   have hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) c.buf c.cap := by
     have hp := he.apart
     simp only [Ctx.objs] at hp
-    exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp)
+    exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp) (Nat.zero_lt_of_lt hj)
   refine ⟨hmap, he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) j hj, fun hB ↦ ?_,
-    fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) l hl i hi ?_⟩
+    fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) l hl i hi ?_⟩
   · have := he.rsp
     have hs := stack_toNat he
     unfold Ctx.Below at hB
@@ -141,19 +141,19 @@ theorem rtpre_of (he : EntryHyp c x R) {σ : RtState} {d : MachineData} (hn : Rt
     exact Ctx.not_fresh h1 h2 (hn.2.2.2 _ ho)
   · unfold scratchRet at hin
     rw [hlo] at hin
-    apply he.gotApart _ objs_stack l hl i hi
+    apply he.gotApart _ gotObjs_stack l hl i hi
     dsimp only
     rw [inRange_iff (by omega), hs] at hin ⊢
     omega
 
 /-- A callee's footprint: the runtime's memory at `σ`, the callees' stack, the blocks `G` it gives
-back, memory that was not data memory in `d1`. -/
+back or the statics memory `G` it writes, memory that was not data memory in `d1`. -/
 def Rc (c : Ctx) (σ : RtState) (G : BitVec 64 → Prop) (d1 : MachineData) (a : BitVec 64) : Prop :=
   σ.own a ∨ c.Below a ∨ G a ∨ (d1.dmem.get? a).isNone
 
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's base, the runtime's memory fresh, the cut's
 first six regions the entry's and its others (born) clear of the footprint. `W` is the call's
-ranges `clim` or the fresh blocks `G`. -/
+ranges `clim` or `G`: the fresh blocks it gives back, or statics memory (`c.SM`). -/
 theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -161,7 +161,7 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.Fresh a)
+    (hG : ∀ a, G a → c.Fresh a ∨ c.SM a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
@@ -181,7 +181,7 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     rcases h with h | h | h | h
     · exact hf a (hown a h)
     · exact .inl (.inr (.inl h))
-    · exact hf a (hG a h)
+    · exact (hG a h).elim (hf a) fun h ↦ .inl (.inr (.inr (.inr h)))
     · refine .inr ?_
       unfold Unm
       cases h0 : c.m0.dmem.get? a with
@@ -195,8 +195,8 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · have hh := held_base he hrs hlab hA h6 hr hi
       rintro (h | h | h | h)
       · exact hh.not_fresh (hown _ h)
-      · exact hh.2.2 h
-      · exact hh.not_fresh (hG _ h)
+      · exact hh.2.2.1 h
+      · exact (hG _ h).elim hh.not_fresh hh.2.2.2
       · have := hk0 _ hh.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
@@ -312,12 +312,16 @@ theorem lim_cases (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 /-- The buffer's bytes are neither the frame's nor the output's. -/
 theorem buf_apart (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) :
     ¬ InRange c.base (frameSize + 8) a ∧ ¬ InRange c.outp 32 a := by
+  have hpos : 0 < c.cap := Nat.zero_lt_of_lt (show (a - c.buf).toNat < c.cap from h)
   have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false,
-    forall_eq_or_imp, forall_eq] at hp hnw
-  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
-  obtain ⟨-, -, hnO, -, hnB⟩ := hnw
+  simp only [Ctx.objs] at hp
+  have hSB : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) c.buf c.cap :=
+    (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp) hpos
+  have hOB : Apart c.outp 32 c.buf c.cap :=
+    (List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hp).2).2).1
+      (c.buf, c.cap) (by simp) hpos
+  have hnO : NoWrap c.outp 32 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
+  have hnB : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   have := he.rsp
   have hbt := Ctx.base_toNat he
   have hs := stack_toNat he
@@ -348,7 +352,7 @@ theorem steady_post {σ σ' : RtState} {W : BitVec 64 → Prop}
 theorem steady_buf' (he : EntryHyp c x R) {i : Nat} (hi : i < c.cap) :
     c.Steady (c.buf + BitVec.ofNat 64 i) := by
   have hnw : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
-  obtain ⟨-, -, -, -, hb⟩ := he.output
+  obtain ⟨-, -, -, -, -, hb⟩ := he.output
   have hm := (hb (by omega)).2.2.1
   exact steady_buf he (inRange_of hnw hi) (hm i (by omega))
 

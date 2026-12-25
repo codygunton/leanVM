@@ -15,11 +15,12 @@ public import ProverX64V3Clmul.Hints.New.Entry
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
-  run_blk wordAt_write load_word callS_then)
+  run_blk wordAt_write load_word callA_then)
 
 public section
 
@@ -118,7 +119,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
     (cr : NCarry c σ B st.data) (hr : rspOf st.data = c.base)
     (hrdi : reg st.data .rdi = c.base + BitVec.ofNat 64 o) (hdf : st.data.df = false) {env : Env}
     {next : Int64} (hpc : PcOk env (.call indexNewLabel) next st) {R : MachineState → Prop}
-    (hstop : ∀ st', AtStop st' → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', AtAllocFailure st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ' (h : IndexHdr), st'.pc = next → rspOf st'.data = c.base + 8#64 →
       st'.data.df = false → NCarry c σ' (B ++ h.blocks 16) st'.data →
       IndexAt st'.data.dmem (c.base + BitVec.ofNat 64 o) h Index.new →
@@ -133,7 +134,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
     unfold IndexNewPre
     rw [e, hrdi]
     exact ⟨cr.rtPre C hr, hdf, cr.heapOk C hr ho (by omega) (by decide) (List.nil_sublist _)⟩
-  refine callS_then hpc (hidx σ) hpre (fun st' hpc' hrsp' hpost ↦ ?_) hstop
+  refine callA_then hpc (hidx σ) hpre (fun st' hpc' hrsp' hpost ↦ ?_) hstop
   unfold IndexNewPost at hpost
   rw [e, hrdi] at hpost
   obtain ⟨hdf', σ', h, hrt, hown, hix, hswap, hhand, hhk⟩ := hpost

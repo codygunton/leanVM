@@ -108,7 +108,7 @@ theorem MemFullAt.bump (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :
         (cellAddr_noWrap (hnwP c hcp) hcp) hap hp (hcntIn p h1)
   rw [bump_of_lt hc]
   refine H.agree_cells hD hE hEp (fun p hf hp h2 ↦ hag p hf (fun h1 ↦ hp (cell_inPages hD hcp
-    (hcntIn p h1))) h2) (fun k hk ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hmax
+    (hcntIn p h1))) h2) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hmax
   · by_cases he : k = c
     · subst he
       have hy := H.mem.pages.cell k hk
@@ -136,9 +136,6 @@ theorem MemFullAt.bump (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :
   · have := H.fresh k hk
     have hkc : k ≠ c := by omega
     simp only [hkc, ↓reduceIte, this]
-  · by_cases he : k = c
-    · subst he; simp only [↓reduceIte] at hk ⊢; exact hc
-    · simp only [he, ↓reduceIte] at hk; exact H.linkedLt k hk
 
 end
 

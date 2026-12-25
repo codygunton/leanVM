@@ -210,17 +210,18 @@ theorem RtNow.leafN (he : c.Entry) {B : Cut2} {more : List (Nat × Nat)}
     exact (Kit.RtNow.within hrt hp hw i hi).2.1
 
 /-- **A leaf at a cut past the entry**: `At2.next` with the base ghosts, the alignment facts, the
-windows fresh and the writes covered. -/
+windows fresh and the writes covered: `A`'s dirty ranges and the ranges `L` by `B`'s
+(`covered`), the leaf's other writes in the heap. -/
 theorem At2.stepN (he : c.Entry) {A B : Cut2} {mB : List (Nat × Nat)}
     (hrsB : B.rs = baseRs ++ mB)
     (hroB : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo) {ext : List (Sym × Nat)}
     (hbdB : B.bounds = baseBounds ++ ext) {j j' : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k c.m0 frameSize (Kit.Out c.call) (heap c j) A P g st)
-    (hbA : BaseG c g) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 7 S lim = true) (hσ : ∀ q ∈ σ, 25 ≤ q.1)
-    (hcv : (A.dirty ++ dirtyRs).all (covered σ [] A B) = true)
-    (hl : ∀ q ∈ lim, q ∈ dirtyRs ∨ ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) →
+    (hok : edgeOk2 σ A B 7 S lim = true) (hbB : BaseG c (gOf σ (A.envAt k g st.data)))
+    {L : List (Nat × Nat × Nat)} (hcv : (A.dirty ++ L).all (covered σ [] A B) = true)
+    (hl : ∀ q ∈ lim, q ∈ L ∨ ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) →
       q.2.2 ≤ n ∧ ∀ i < n, Heapish c.call (b + BitVec.ofNat 64 i))
     (hW : ∀ r, 7 ≤ r → ∀ b n, (B.regions (gOf σ (A.envAt k g st.data)))[r]? = some (b, n) →
       Mapped st'.data.dmem b n ∧ NoWrap b n ∧ 0 < n ∧ WinKind c B r b n)
@@ -234,7 +235,6 @@ theorem At2.stepN (he : c.Entry) {A B : Cut2} {mB : List (Nat × Nat)}
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 frameSize (Kit.Out c.call) (heap c j') B P' (gOf σ (A.envAt k g st.data)) st' := by
-  have hbB : BaseG c (gOf σ (A.envAt k g st.data)) := hbA.gOf hσ rfl
   have hv : GOk σ [] (A.envAt k g st.data) (gOf σ (A.envAt k g st.data)) := fun _ _ => rfl
   have h0 : (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[0]? =
       some (c.base, frameSize + 8) := by

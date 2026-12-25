@@ -130,7 +130,7 @@ theorem preFact_cA [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
     show (70 + 4 * q - 67) / 4 = q by omega, ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cR [Kraken.Labels] (J : Job) : preFact J 99 = OAt J (4 * (J.n / 4)) := by
+theorem preFact_cR [Kraken.Labels] (J : Job) : preFact J 99 = fun g m => OAt J (4 * (J.n / 4)) g m ∧ R14At J g := by
   simp [preFact]
 
 /-! ## The steps -/
@@ -148,7 +148,7 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
   have h8 : 8 ≤ (rspOf J.m0).toNat := by have := hpre.2.2.2.2.1.1; have := hJ.s8; omega
   have h32 : (rspOf J.m0).toNat % 32 = 0 := hpre.1.1
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
-  obtain ⟨hm0, hk0, hm1, hk1, hs1⟩ := leaf_cC1
+  obtain ⟨hm0, hk0, hs0, hm1, hk1, hs1⟩ := leaf_cC1
   set E := cC1.envAt k g st.data with hE
   have u1006 : E.vars 1006 = BitVec.ofNat 64 J.n := hW.1
   have hsame : ∀ {S : SState} {d : MachineData}, S.mem = [] → Match E S d → ∀ a, d.dmem.get? a = st.data.dmem.get? a :=
@@ -174,7 +174,9 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
         rcases inLim_append.mp (h.resolve_right id) with h | h <;>
           exact inLim_keep (A := cC1) (B := cR) rfl rfl rfl rfl (ek 17 (by decide)) (ek 21 (by decide)) h)) ?_,
       by simp only [μ, preCuts_length, show (99 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]; omega⟩)
-    rw [hf J 99 (by decide), preFact_cR, show 4 * (J.n / 4) = 0 by omega]
+    rw [hf J 99 (by decide), preFact_cR]
+    refine ⟨?_, (gOf_of_sv (sv_of_svIs hs0 (List.mem_singleton_self _))).trans (grSym_eval hn32' u1006)⟩
+    rw [show 4 * (J.n / 4) = 0 by omega]
     exact OAt.keep hA.p (common_leaf hJ hA rfl hC hm (writesWithin_nil hm0 _) fun x hx => ek x (keepG_postKeep hx))
       (hW.keep fun x hx => ek x (mem_postKeep hx)) fun o _ _ => hsame hm0 hm _
   · -- the first group's head
@@ -187,7 +189,9 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
     set σ := kσ cC1 (cGr 0) wC1.S1
     have ek : ∀ x ∈ postKeep, gOf σ E x = g x := fun x hx => gOf_svKeep hk1 (env := E) hx
     have e101 : gOf σ E 101 = BitVec.ofNat 64 (4 * (J.n / 4)) :=
-      (gOf_of_sv (sv_of_svIs hs1 (List.mem_singleton_self _))).trans (grSym_eval hn32' u1006)
+      (gOf_of_sv (sv_of_svIs hs1 (List.mem_cons_self ..))).trans (grSym_eval hn32' u1006)
+    have e114 : gOf σ E 114 = BitVec.ofNat 64 (4 * (J.n / 4)) :=
+      (gOf_of_sv (sv_of_svIs hs1 (List.mem_cons_of_mem _ (List.mem_singleton_self _)))).trans (grSym_eval hn32' u1006)
     have hbase : ((cGr 0).envAt k (gOf σ E) st'.data).base 0 = Fragment.fragBase J.m0 := by
       rw [Env.base_eq (b := gOf σ E 17) (n := frameSize + 8)
         (by show ((cGr 0).regions _)[0]? = _; rw [Cut.regions_get]; rfl), ek 17 (by decide), h17]
@@ -200,7 +204,7 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
       by simp only [μ, preCuts_length, show (67 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]; omega⟩)
     rw [hf J 67 (by decide), show (67 : Nat) = 67 + 4 * 0 from rfl, preFact_cGr J (by decide)]
     refine ⟨OAt.keep hA.p (common_leaf hJ hA rfl hC hm (writesWithin_nil hm1 _) fun x hx => ek x (keepG_postKeep hx))
-      (hW.keep fun x hx => ek x (mem_postKeep hx)) fun o _ _ => hsame hm1 hm _, by omega, ?_, fun h => nomatch h⟩
+      (hW.keep fun x hx => ek x (mem_postKeep hx)) fun o _ _ => hsame hm1 hm _, by omega, ?_, e114, fun h => nomatch h⟩
     rw [e101, Nat.mul_zero, Nat.sub_zero]
 
 /-- **`cGr q`'s step**: `memset` of the 4-way lanes, to `cM1 q`. -/
@@ -208,7 +212,7 @@ theorem step_cGr_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hms : Memset
     {q : Nat} {lv : List Leaf} (hw : run code jt cuts (cGr q).i (cGr q).S = some lv) (hck : GrOk q lv = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 (cGr q) (GrAt J q false) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k J.m0 8 J.Out H0 (cM1 q) (GrAt J q true) g' st') st := by
-  obtain ⟨hO, hq4, h101, -⟩ := hA.p
+  obtain ⟨hO, hq4, h101, h114, -⟩ := hA.p
   obtain ⟨hC, hlt, hW, -⟩ := hO.1
   obtain ⟨Fresh, d0, hpre⟩ := hJ.pre
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -231,8 +235,8 @@ theorem step_cGr_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hms : Memset
   rw [hs] at hpc
   set E := (cGr q).envAt k g st.data with hE
   set σ := cσ cRes (cGr q) (cM1 q) lf.S
-  have hfind : ∀ x ∈ postKeep ++ [101], cRes.find? (fun q => q.2 == x) = none := by decide
-  have ek : ∀ (d : MachineData), ∀ x ∈ postKeep ++ [101], gC σ cRes [] E d x = g x :=
+  have hfind : ∀ x ∈ grKeep ++ [101], cRes.find? (fun q => q.2 == x) = none := by decide
+  have ek : ∀ (d : MachineData), ∀ x ∈ grKeep ++ [101], gC σ cRes [] E d x = g x :=
     fun d x hx => (gC_of_find (hfind x hx)).trans (gOf_svKeep hkp (env := E) hx)
   have hrsp1 : rspOf st1.data = Fragment.fragBase J.m0 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hrsp]
@@ -274,9 +278,9 @@ theorem step_cGr_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hms : Memset
         omega
     refine ⟨OAt.keep hO (common_call hJ hSm hrsp1 hC1 hk2
         (W := fun a => InRange (rspOf J.m0 + BitVec.ofNat 64 1760) 800 a) (fun a ha => ?_) hso2
-        (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (keepG_postKeep hx)))
-      (hW.keep fun x hx => ek _ x (List.mem_append_left _ (mem_postKeep hx))) hs2, hq4,
-      (ek _ 101 (by decide)).trans h101, fun _ => hz⟩
+        (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (List.mem_append_left _ (keepG_postKeep hx))))
+      (hW.keep fun x hx => ek _ x (List.mem_append_left _ (List.mem_append_left _ (mem_postKeep hx)))) hs2, hq4,
+      (ek _ 101 (by decide)).trans h101, (ek _ 114 (by decide)).trans h114, fun _ => hz⟩
     have hfnw := hJ.frame_noWrap
     unfold NoWrap at hfnw hnw
     unfold InFrameB

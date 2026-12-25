@@ -173,7 +173,7 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
   obtain ⟨v, hvd⟩ : ∃ v, s.r.bytecodeCount pc = v := ⟨_, rfl⟩
   have hv1 : v + 1 < 2 ^ 32 := by omega
   -- The counts' block, the pc's count `cw`.
-  obtain ⟨hsz, hcap, hstr, hpcs, hplsz, hcnt⟩ := H.taken
+  obtain ⟨hsz, hcap, hstr, hpcs, hplsz, hcnt, hnm⟩ := H.taken
   have hpcP : pc < s.pcs := by omega
   have hpcC : pc < s.hc.cap.toNat := by omega
   have hcap0 : s.hc.cap ≠ 0 := fun h0 ↦ by simp [h0] at hpcC
@@ -643,10 +643,13 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
   have htk : TakenAt c (s.mod s.r.steps b' f) st'.data.dmem := by
     refine ⟨hsz, hcap, fun i hi ↦ ⟨LoopEnv.streamAt_of_agree (hstr i hi).1 fun p hp ↦ ?_,
       c.K.entries_frame _ _ _ _ (hstr i hi).2 fun p hp ↦ hreadsAg p (.inl hp)⟩, hpcs, hplsz,
-      hcntNew⟩
-    exact hreadsAg p (.inr (.inl (inRegions_mono
-      (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb))
-      (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hsz) hp))))
+      hcntNew, fun i hi ↦ (hnm i hi).agree fun p hp ↦ ?_⟩
+    · exact hreadsAg p (.inr (.inl (inRegions_mono
+        (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb))
+        (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hsz) hp))))
+    · exact hreadsAg p (.inr (.inl (inRegions_mono
+        (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb))
+        (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hsz) hp))))
   have hst' : WordAt st'.data.dmem (c.slot 1384) 8 s.r.steps :=
     wordAt_keep H.steps fun p hp ↦ hkeep p (.inr (.inr ⟨rfl, hp⟩))
   have H' : Held c (s.mod s.r.steps b' f) st'.data.dmem :=

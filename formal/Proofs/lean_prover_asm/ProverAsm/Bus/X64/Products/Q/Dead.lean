@@ -68,19 +68,19 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
-/-- **The words `Q`'s pool keeps in every phase**: `TOPOLOGY` with `T` threads, both locks' poison
+/-- **The words `Q`'s pool keeps in every phase**, with two threads: `TOPOLOGY` with `T` threads, both locks' poison
 bytes `0`, the workers' count `T`, and the workers' array not wrapping (so `24 T ≤ 2^64`). -/
-theorem QPl.words {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
+theorem QPl.words (h2 : 2 ≤ T) {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
     TopologyAt T d ∧ WordAt d (pool + BitVec.ofNat 64 540) 1 0 ∧ WordAt d (pool + BitVec.ofNat 64 548) 1 0 ∧
       WordAt d (pool + BitVec.ofNat 64 poolWorkersLen) 8 T ∧ wp.toNat + workerBytes * T ≤ 2 ^ 64 := by
   obtain ⟨h1, -⟩ := h
   split at h1
   · obtain ⟨_, ⟨⟨htop, hpp, -⟩, -⟩, -⟩ := h1
-    have hpa := hpp.pool
+    have hpa := (hpp h2).pool
     exact ⟨htop, zero_atQ (b := 540) hpa.2.2.2.2.1 (o := 4) rfl (by decide),
       zero_atQ (b := 548) hpa.2.2.2.2.2.1 (o := 4) rfl (by decide), hpa.2.2.2.2.2.2.2.2.1,
       hpa.2.2.2.2.2.2.2.2.2.2.1⟩
-  · obtain ⟨d0, ⟨htop, hpp, -⟩, -, hag, hst, -⟩ := h1
+  · obtain ⟨-, d0, ⟨htop, hpp, -⟩, -, hag, hst, -⟩ := h1
     have hpa := hpp.pool
     have hw : ∀ {o n v : Nat}, o + n ≤ poolBytes → (∀ j, o ≤ j → j < o + n → ¬PhOff (qPhase i) j) →
         WordAt d0 (pool + BitVec.ofNat 64 o) n v → WordAt d (pool + BitVec.ofNat 64 o) n v :=
@@ -97,17 +97,17 @@ theorem QPl.words {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool 
       hpa.2.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- **A leaf of `Q` under a condition on the pool no leaf meets** (`deadP`) is not taken: the
-cut's `Pool` region 26 at ghost 229, the cut's own facts giving `g 229 = pool` (`hpool`), and the
+cut's `Pool` region 26 at ghost 229, the cut's own facts giving `g 229 = pool` and two threads (`hpool`), and the
 pool's words as at a ready pool (`QPl.words`). -/
 theorem q_leafPoolDead {A : Cut2} (hAs : stdB A = true) (hA26 : A.rs[26]? = some (229, poolBytes))
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
-    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hpool : ∀ σr g d, X σr g d → g 229 = pool)
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hpool : ∀ σr g d, X σr g d → g 229 = pool ∧ 2 ≤ T)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X A g st)
     {cs : List (SBool × Bool)} (hc : CondsOk (A.envAt k g st.data) cs) (hd : deadP cs = true) : False := by
   obtain ⟨σ, hσ⟩ := hA.p.2.rt
-  have h229 : g 229 = pool := hpool _ _ _ hσ.2.2.2.2.2.2.2
-  obtain ⟨⟨perf, eff, hpf, hef, -, hTe, hT1⟩, h540, h548, h584, hnw⟩ := QPl.words hσ.2.2.2.1
+  obtain ⟨h229, h2⟩ := hpool _ _ _ hσ.2.2.2.2.2.2.2
+  obtain ⟨⟨perf, eff, hpf, hef, -, hTe, hT1⟩, h540, h548, h584, hnw⟩ := QPl.words h2 hσ.2.2.2.1
   have hb26 : (A.envAt k g st.data).base 26 = pool := by
     rw [Env.base_eq (show (A.envAt k g st.data).regions[26]? = some (g 229, poolBytes) from R.regions_some hA26), h229]
   have hld : ∀ {o n v : Nat}, WordAt st.data.dmem (pool + BitVec.ofNat 64 o) n v →

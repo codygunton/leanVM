@@ -11,8 +11,8 @@ tail's dispatch (D2) zeroes the stack past the placed columns. The model's buffe
 
 `S2Bufs` is the memory S2 leaves at `c1038`, with the model's buffers `bufs0` and windows, and D2 at S3's start
 `c3`, with the zeroed tail: the buffers' addresses (`BufAddrs`) the stack's buffer (ghost 67) and the pointers of the
-output and input words' `Vec`s (ghosts 98, 99), each buffer a block handed out along the fragment and none of
-`TABLES`' buffers, those blocks, the output and input words' `Vec`s' buffers and the windows (ghost 173) pairwise
+output and input words' `Vec`s (ghosts 98, 99), each buffer a block handed out along the fragment, none of
+`TABLES`' buffers and not `g_powers`' buffer (ghosts 22 and 26), those blocks, the output and input words' `Vec`s' buffers and the windows (ghost 173) pairwise
 apart, the windows (`WinsAt`) and the buffers' written slots (`BufsAt`). `WinsS3` is S3's: `split_stack`'s result on `bufs0`.
 -/
 
@@ -36,21 +36,44 @@ def bufs0 (qLen steps : Nat) : Bufs :=
 /-- Two blocks share no byte. -/
 def BlockApart (x y : BitVec 64 × Nat) : Prop := ∀ q, InRange x.1 x.2 q → ¬ InRange y.1 y.2 q
 
+/-- **`build`'s steps at ghost `j`**: `2^{taus[KECCAK]}`, below `2^61` (S2's ghost 96, S3's 63). -/
+def Steps2 (a : BuildArgs) (g : Nat → BitVec 64) (j : Nat) : Prop :=
+  g j = BitVec.ofNat 64 (stepsOf a) ∧ stepsOf a < 2 ^ 61
+
+/-- The steps' word is `stepsOf a`. -/
+theorem Steps2.toNat {a : BuildArgs} {g : Nat → BitVec 64} {j : Nat} (h : Steps2 a g j) :
+    (g j).toNat = stepsOf a := by
+  rw [h.1, BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (Nat.lt_trans h.2 (Nat.pow_lt_pow_right (by decide) (by decide)))
+
+/-- The steps' word is not `0`. -/
+theorem Steps2.ne_zero {a : BuildArgs} {g : Nat → BitVec 64} {j : Nat} (h : Steps2 a g j) : g j ≠ 0 := by
+  intro h0
+  have e := h.toNat
+  have e0 : (g j).toNat = 0 := by rw [h0]; rfl
+  have : 0 < stepsOf a := Nat.two_pow_pos _
+  omega
+
+/-- **`g_powers`' buffer** (ghost 22, `n` words at ghost 26), if not empty, is not the windows' block (ghost 173). -/
+def GWin (g : Nat → BitVec 64) : Prop := g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols)
+
 section
 variable [Kraken.Labels]
 
 /-- **The model's buffers `b` and windows `wins` in memory** at `σ` in `d`, the `build` of `a`: the stack's buffer
 at ghost 67; output word `w`'s buffer the pointer of the `Vec` at `24 w` into the output words' buffer (ghost 98),
 input word `v`'s at `24 v` into the input words' (ghost 99), each of `2^{taus[KECCAK]}` slots; each nonempty buffer
-a block handed out along the fragment and none of `TABLES`' buffers; those blocks, the two `Vec` buffers and the
-windows (ghost 173) pairwise apart; the windows (`WinsAt`) and the written slots (`BufsAt`). -/
+a block handed out along the fragment, none of `TABLES`' buffers and not `g_powers`' buffer (ghost 22, `n` words at
+ghost 26); those blocks, the two `Vec` buffers and the windows (ghost 173) pairwise apart; the windows (`WinsAt`)
+and the written slots (`BufsAt`). -/
 def S2Bufs (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (b : Bufs) (wins : Array Win) (σ : RtState) (d : MachineData) : Prop :=
   ∃ ba : BufAddrs, ba.q = g 67 ∧
     (∀ w < keccakOutputWords, VecAt d.dmem (off (g 98) (24 * w)) (ba.words w) (stepsOf a)) ∧
     (∀ v < keccakInputWords, VecAt d.dmem (off (g 99) (24 * v)) (ba.inputs v) (stepsOf a)) ∧
     (∀ x ∈ ba.blocks b, 0 < x.2 →
-      FreshB σs T sc [] σ m0 x d ∧ x ∉ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem) ∧
+      FreshB σs T sc [] σ m0 x d ∧ x ∉ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem ∧
+        x ≠ (g 22, 8 * (g 26).toNat)) ∧
     ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
     WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b
 
@@ -61,6 +84,33 @@ def WinsS3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Bu
   ∃ qLen b wins, committedLen a.stackLayout.mu a.stackLayout.nLanes = some qLen ∧ (g 68).toNat = qLen ∧
     splitStack (bufs0 qLen (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧
     S2Bufs σs T sc m0 a g b wins σ d
+
+/-- **`S2Bufs` without the windows**: what S3 keeps of it while it writes the windows. -/
+def Bufs3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
+    (ba : BufAddrs) (b : Bufs) (σ : RtState) (d : MachineData) : Prop :=
+  ba.q = g 67 ∧
+    (∀ w < keccakOutputWords, VecAt d.dmem (off (g 98) (24 * w)) (ba.words w) (stepsOf a)) ∧
+    (∀ v < keccakInputWords, VecAt d.dmem (off (g 99) (24 * v)) (ba.inputs v) (stepsOf a)) ∧
+    (∀ x ∈ ba.blocks b, 0 < x.2 →
+      FreshB σs T sc [] σ m0 x d ∧ x ∉ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem ∧
+        x ≠ (g 22, 8 * (g 26).toNat)) ∧
+    ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
+    BufsAt d.dmem ba b
+
+/-- **What S3 keeps of `WinsS3`**: the stack's length (ghost 68) `committed_len` and `split_stack`'s buffers on
+`bufs0` in memory (`Bufs3`). `split_stack`'s windows `wins` stay the model's, but S3 rewrites their memory. -/
+def Keep3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
+    (σ : RtState) (d : MachineData) : Prop :=
+  ∃ qLen b wins ba, committedLen a.stackLayout.mu a.stackLayout.nLanes = some qLen ∧ (g 68).toNat = qLen ∧
+    splitStack (bufs0 qLen (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧
+    Bufs3 σs T sc m0 a g ba b σ d
+
+/-- `WinsS3` gives `Keep3`. -/
+theorem WinsS3.keep3 {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BuildArgs}
+    {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h : WinsS3 σs T sc m0 a g σ d) :
+    Keep3 σs T sc m0 a g σ d := by
+  obtain ⟨qLen, b, wins, hcl, h68, hs, ba, hq, hw, hv, hf, hp, -, hb⟩ := h
+  exact ⟨qLen, b, wins, ba, hcl, h68, hs, hq, hw, hv, hf, hp, hb⟩
 
 end
 

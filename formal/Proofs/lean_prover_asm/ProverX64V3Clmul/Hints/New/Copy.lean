@@ -33,7 +33,8 @@ theorem base_inv : base.Inv := by
   obtain ⟨hwf0, hm0⟩ := Index.WF.new
   obtain ⟨hcw, hcm⟩ := hwf0.insert one_ne_zero (hm0 1) 0
   refine ⟨by simp [base], by simp [base], fun j hj ↦ ?_, by simp [base, stride_eq], fun i hi ↦ ?_,
-    hwf0, fun y k h ↦ absurd h (hm0 y k), hcw, fun y k h ↦ ?_⟩
+    hwf0, fun y k h ↦ absurd h (hm0 y k), Index.Tight.new, hcw, fun y k h ↦ ?_,
+    hwf0.insert_tight Index.Tight.new _ _⟩
   · simp only [base, List.size_toArray, List.length_cons, List.length_nil] at hj
     obtain rfl : j = 0 := by omega
     simp [base]

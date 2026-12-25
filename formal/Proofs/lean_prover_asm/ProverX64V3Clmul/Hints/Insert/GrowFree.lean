@@ -18,6 +18,7 @@ re-insertion loop (`100`, `rC`) at the first old slot, the `Index` the empty tab
 
 namespace ProverX64V3Clmul.Hints.Insert
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -178,7 +179,7 @@ theorem tags_loads {env : Env} (hb : env.base 1 = aOf m0) {c p : BitVec 64} {len
 theorem tags_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) cC (PC rt S σ hc t m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) fC (FI rt S σ hc t m0) g' st') st := by
   obtain ⟨h21, h58, -, h34, h37, -, hci⟩ := hA.p
   have hB := base5_ghosts hA rfl rfl
@@ -192,7 +193,8 @@ theorem tags_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → BitV
       BitVec.and_self, beq_eq_false_iff_ne] at h
     exact h
   refine At2.walk hp hA wC ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm wC_S0_rsp (by simp) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm wC_S0_rsp s181
+        (L := allocFailureEntries) (by simp [allocFailureEntries]) hpc).mono fun _ h ↦ .inl h,
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   · -- The old tags' capacity is `n`, never `0`.
     exfalso

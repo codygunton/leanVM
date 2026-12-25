@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Ntt.Transform.Facts
 /-!
 # The sink's admissibility gives the linearizable route's footprints
 
-`TransformPre`'s `SinkAdmissible` has two branches: race-free (no block allocated, `B` empty) and linearizable
+`TransformPreAt`'s `SinkAdmissibleAt` has two branches: race-free (no block allocated, `B` empty) and linearizable
 (`InvFrameB`). The pool's contract for linearizable jobs (`DrainSpecLinearizable`, and the kit's `kit_drain_lin`)
 takes `ConfinedB` and `InvFrameB` with the renaming's blocks `B`. `sinkAdmissible_frames` gives them, with the
 other side conditions that do not depend on the branch, from either branch: the race-free branch's `InvFrame`
@@ -25,12 +25,11 @@ variable [Kraken.Labels]
 `claimEff be`: there are a renaming's blocks `B` (in the job's heap `H`) and pointer words `P`, and footprints `W`
 and `R`, with `UpToBlocks`, `ConfinedB` and `InvFrameB` on the same `B`, `InvSame`, `ReadySame`, `FreeFrame`, and
 the footprints in the job's bytes `J` off the regions `rs`. -/
-theorem sinkAdmissible_frames {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
-    {first k : Nat} {blk} {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
+theorem sinkAdmissible_frames {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
     {be : Nat → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Pre Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Ready : Claim → DataMem → Prop}
     {Free : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {n : Nat}
-    (h : SinkAdmissible exe rt Ss sink j first k blk σ T sc cell be Same Pre Inv J H Ready Free rs n) :
+    (h : ProverAsm.Contract.Commit.SinkAdmissibleAt σ T sc cell be Same Pre Inv J H Ready Free rs n) :
     ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
       UpToBlocks (claimEff be) Same B P ∧ ConfinedB (claimEff be) W R B cell ∧ InvFrameB Inv W B ∧
         (∀ d p, B d p → ∃ b ∈ H d, InRange b.1 b.2 p) ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧

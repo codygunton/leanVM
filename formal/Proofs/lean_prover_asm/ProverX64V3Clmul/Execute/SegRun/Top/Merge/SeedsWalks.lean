@@ -4,11 +4,12 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.Table
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainSyms
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
-# `merge`'s seeds check` in `segments::run` (x86-64): the walks from its cuts (`Merge.SeedsCuts`)
+# `merge`'s seeds check in `segments::run` (x86-64): the walks from its cuts (`Merge.SeedsCuts`)
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -33,17 +34,39 @@ regions and the windows it writes (`lim`). -/
 
 @[expose] public section
 
+/-- **`cSeedsIn` is at `cSeeds0`**, the window at the seeds' control bytes: no step of the
+machine. -/
+def seedsIn_σ : List (Nat × Sym) := [(46, .load 13 376 8)]
+
+theorem seedsIn_edge :
+    edgeOk2 seedsIn_σ cSeedsIn cSeeds0 14 cSeedsIn.S Serial.writable = true ∧
+    (cSeedsIn.dirty ++ Serial.writable).all (covered seedsIn_σ [] cSeedsIn cSeeds0) = true := by
+  decide +kernel
+
 /-- The ghosts of `wSeeds0`'s leaf at `2476` (`cScan`). -/
 def wSeeds0_σ0 : List (Nat × Sym) :=
   [(83, .bin .add .W64 (.load 13 376 8) (.lit 16)),
    (80, .load 13 400 8),
-   (81, .un .not .W32 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 15)))),
-   (82, .load 13 376 8),
-   (46, .bin .add .W64 (.load 13 376 8) (.lit 16))]
+   (81, Worker.notGrpS 14),
+   (82, .load 13 376 8)]
 
 /-- **`wSeeds0`'s edges.** -/
 theorem wSeeds0_edges :
     edgeOk2 wSeeds0_σ0 cSeeds0 cScan 14 wSeeds0.S0 Serial.writable = true := by
+  decide +kernel
+
+/-- `wSeeds0`'s dirty ranges and writes lie in its target's dirty ranges. -/
+theorem wSeeds0_cov :
+    (cSeeds0.dirty ++ Serial.writable).all (covered wSeeds0_σ0 [] cSeeds0 cScan) = true := by
+  decide +kernel
+
+/-- `wSeeds0`'s one write is the frame's word `936`. -/
+theorem wSeeds0_within : writesWithin wSeeds0.S0 [(0, 944, 952)] = true := by
+  decide +kernel
+
+/-- That write: the next output's address, for the merge's end (`HeadNext.OutDone.next`). -/
+theorem wSeeds0_store : ∀ i < 8, findWrite 0 (944 + i) wSeeds0.S0.mem =
+    some (.bin .add .W64 (.load 0 184 8) (.lit 584), i) := by
   decide +kernel
 
 /-- The ghosts of `wScan`'s leaf at `2488` (`cBucket`). -/
@@ -51,45 +74,54 @@ def wScan_σ1 : List (Nat × Sym) :=
   [(80, .bin .sub .W64 (.var 80) (.lit 1)),
    (46, .bin .sub .W64 (.bin .add .W64 (.var 82) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 (.un .ctz .W32 (.var 81))) (.bin .mul .W64 (.un .neg .W64 (.un .ctz .W32 (.var 81))) (.lit 4))) (.lit 8))) (.lit 40))]
 
+/-- The ghosts of `wScan`'s leaf at `2481` (`cGroup`). -/
+def wScan_σ2 : List (Nat × Sym) := [(80, .bin .sub .W64 (.var 80) (.lit 1)), (46, .var 83)]
+
 /-- **`wScan`'s edges.** -/
 theorem wScan_edges :
     edgeOk2 [] cScan cHeld0 14 wScan.S0 Serial.writable = true ∧
     edgeOk2 wScan_σ1 cScan cBucket 14 wScan.S1 Serial.writable = true ∧
-    edgeOk2 [(80, .bin .sub .W64 (.var 80) (.lit 1)), (46, .var 83)] cScan cGroup 14 wScan.S1
-        Serial.writable = true := by
+    edgeOk2 wScan_σ2 cScan cGroup 14 wScan.S1 Serial.writable = true := by
   decide +kernel
 
 /-- `wScan`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wScan_cov :
     (cScan.dirty ++ Serial.writable).all (covered [] [] cScan cHeld0) = true ∧
     (cScan.dirty ++ Serial.writable).all (covered wScan_σ1 [] cScan cBucket) = true ∧
-    (cScan.dirty ++ Serial.writable).all (covered [(80, .bin .sub .W64 (.var 80) (.lit 1)), (46,
-        .var 83)] [] cScan cGroup) = true := by
+    (cScan.dirty ++ Serial.writable).all (covered wScan_σ2 [] cScan cGroup) = true := by
   decide +kernel
 
-/-- The ghosts of `wGroup`'s leaf at `2481` (`cGroup`). -/
+/-- The ghosts of `wGroup`'s leaf at `2481` (`cGroup`): the next group. -/
 def wGroup_σ0 : List (Nat × Sym) :=
   [(83, .bin .add .W64 (.lit 16) (.var 83)),
-   (81, .bin .merge .W16 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 15))) (.bin .xor .W16 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 14 8 8)) (.lit 7)) (.lit 15))) (.lit 18446744073709551615))),
+   (81, Worker.mergeGrpS 14),
    (82, .bin .add .W64 (.lit 18446744073709550976) (.var 82)),
    (46, .bin .add .W64 (.lit 16) (.var 83))]
+
+/-- The ghosts of `wGroup`'s leaf at `2488` (`cBucket`): the window is the bucket's (`bucketEnd` at
+the new ghosts, less 40). -/
+def wGroup_σ1 : List (Nat × Sym) :=
+  [(83, .bin .add .W64 (.lit 16) (.var 83)),
+   (81, Worker.mergeGrpS 14),
+   (82, .bin .add .W64 (.lit 18446744073709550976) (.var 82)),
+   (46, .bin .sub .W64 (.bin .add .W64 (.bin .add .W64 (.lit 18446744073709550976) (.var 82))
+     (.bin .mul .W64 (Worker.step79S (Worker.mergeGrpS 14)) (.lit 8))) (.lit 40))]
 
 /-- **`wGroup`'s edges.** -/
 theorem wGroup_edges :
     edgeOk2 wGroup_σ0 cGroup cGroup 14 wGroup.S0 Serial.writable = true ∧
-    edgeOk2 wGroup_σ0 cGroup cBucket 14 wGroup.S0 Serial.writable = true := by
+    edgeOk2 wGroup_σ1 cGroup cBucket 14 wGroup.S0 Serial.writable = true := by
   decide +kernel
 
 /-- `wGroup`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wGroup_cov :
     (cGroup.dirty ++ Serial.writable).all (covered wGroup_σ0 [] cGroup cGroup) = true ∧
-    (cGroup.dirty ++ Serial.writable).all (covered wGroup_σ0 [] cGroup cBucket) = true := by
+    (cGroup.dirty ++ Serial.writable).all (covered wGroup_σ1 [] cGroup cBucket) = true := by
   decide +kernel
 
 /-- The ghosts of `wBucket`'s leaf at `2476` (`cScan`). -/
 def wBucket_σ4 : List (Nat × Sym) :=
-  [(81, .bin .and .W32 (.var 81) (.bin .sub .W32 (.var 81) (.lit 1))),
-   (46, .var 83)]
+  [(81, .bin .and .W32 (.var 81) (.bin .sub .W32 (.var 81) (.lit 1)))]
 
 /-- The ghosts of `wBucket`'s leaf at `2499` (`cPage`). -/
 def wBucket_σ5 : List (Nat × Sym) :=
@@ -138,8 +170,7 @@ theorem wPage_cov :
 
 /-- The ghosts of `wCell`'s leaf at `2476` (`cScan`). -/
 def wCell_σ4 : List (Nat × Sym) :=
-  [(81, .bin .and .W32 (.var 81) (.bin .sub .W32 (.var 81) (.lit 1))),
-   (46, .var 83)]
+  [(81, .bin .and .W32 (.var 81) (.bin .sub .W32 (.var 81) (.lit 1)))]
 
 /-- **`wCell`'s edges.** -/
 theorem wCell_edges :
@@ -159,6 +190,39 @@ theorem wCell_cov :
     (cCell.dirty ++ Serial.writable).all (covered [] [] cCell cFailA) = true ∧
     (cCell.dirty ++ Serial.writable).all (covered wCell_σ4 [] cCell cScan) = true ∧
     (cCell.dirty ++ Serial.writable).all (covered [] [] cCell cFailA) = true := by
+  decide +kernel
+
+/-! ## The leaves without writes -/
+
+/-- `wScan`'s leaves write nothing. -/
+theorem wScan_mem :
+    wScan.S0.mem = [] ∧ wScan.S1.mem = [] := by
+  decide +kernel
+
+/-- `wGroup`'s leaves write nothing. -/
+theorem wGroup_mem :
+    wGroup.S0.mem = [] := by
+  decide +kernel
+
+/-- `wBucket`'s leaves write nothing. -/
+theorem wBucket_mem :
+    wBucket.S0.mem = [] ∧ wBucket.S1.mem = [] ∧ wBucket.S2.mem = [] ∧ wBucket.S3.mem = [] ∧
+      wBucket.S4.mem = [] ∧ wBucket.S5.mem = [] := by
+  decide +kernel
+
+/-- `wPage`'s leaves write nothing. -/
+theorem wPage_mem :
+    wPage.S0.mem = [] := by
+  decide +kernel
+
+/-- `wCell`'s leaves write nothing. -/
+theorem wCell_mem :
+    wCell.S0.mem = [] ∧ wCell.S1.mem = [] ∧ wCell.S2.mem = [] ∧ wCell.S3.mem = [] ∧
+      wCell.S4.mem = [] := by
+  decide +kernel
+
+/-- `wBucket`'s leaf at `2499` has the bucket's cell in RBX. -/
+theorem wBucket_rbx : wBucket.S5.reg .rbx = some (.load 14 0 4) := by
   decide +kernel
 
 end

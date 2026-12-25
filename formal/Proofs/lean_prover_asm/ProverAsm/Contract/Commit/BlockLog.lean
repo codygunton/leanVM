@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Model.Ntt.Drivers.Encode
 public import ProverAsm.Model.Merkle.Complete.Plan
 
@@ -23,14 +23,14 @@ fuses rows, else its `log_handover_rows`; `blockLog_eq`: the statement's), for e
 The window's hypothesis `hwin` is what the callers' windows are (`laneMajorPass`, `encodeInterleavedWith`),
 with `start ≥ 1` and `start ≤ N` (`TransformPre`), whatever `N`, `numNtts > 0` and the thread count.
 `TransformPre` states it (`RebuildsFromLanes` is the plan's `rebuildsFromLanes`: `rebuildsFromLanes_iff`), so
-`blockLog_of_pre` gives `BlockLog` of the plan's size from `TransformPre` alone.
+`blockLog_of_pre` gives `BlockLog` of the plan's size from `TransformPreAt` alone.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Contract.Commit.BlockLog
 
-open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Ntt
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit ProverAsm.Model.Ntt
 
 /-- A block size, as a log, fit for the sink: at most `N`, whole blocks of the window, and, on a domain of
 `2^12` rows or more from a layer `start < N` with rows of at most `64` words, at least `2^8` rows. -/
@@ -112,10 +112,10 @@ theorem rebuildsFromLanes_iff (T N numNtts start : Nat) :
   tauto
 
 /-- **`transform`'s precondition gives `BlockLog` of the chosen block size**, on a pool of `T` threads. -/
-theorem blockLog_of_pre [Kraken.Labels] {exe : Executable} {rt : ProverAsm.Runtime.Runtime} {S Ss : Nat} {σ : ProverAsm.Runtime.RtState}
+theorem blockLog_of_pre [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat} {σ : ProverAsm.Runtime.RtState}
     {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob}
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
-    (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J H m) :
+    (h : TransformPreAt rt S σ T pool wp cell sc a j J H m) :
     BlockFits a (a.blockLog T) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
   rw [blockLog_eq]

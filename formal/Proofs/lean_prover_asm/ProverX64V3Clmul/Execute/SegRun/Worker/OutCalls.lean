@@ -55,6 +55,48 @@ theorem Mid.release (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat →
     obtain ⟨i, hi, rfl⟩ := inRange_addr hin
     exact h.xbFoot b (List.mem_append_left _ hb) i hi hf
 
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **The out at frame 888 and its blocks lie where its drop asks** (`OutPlace`), at a call from the
+frame's base: the out in the frame, above the callee's stack, its blocks from the allocator. -/
+theorem outPlace_frame (he : c.Entry) {σ' : RtState} {xb bo : List Region}
+    {d : MachineData} (hrt : c.fr.RtNow σ' xb d) (hd : rspOf d = c.fr.base)
+    (hk : Kept c.m0.dmem d.dmem) (hrdi : reg d .rdi = c.outF) (hbo : ∀ b ∈ bo, b ∈ xb) :
+    OutPlace σ' d c.S bo := by
+  have hfc : c.fr.Clean c.fr.base (2096 + 8) := he.ok.frame_clean
+  have hc : c.fr.Clean c.outF outBytes := hfc.sub (o := 888) (by decide) (by decide)
+  have hnot : ∀ p, InRange c.outF outBytes p → ¬ c.fr.Heapish p := fun p hp hh ↦ by
+    obtain ⟨j, hj, rfl⟩ := inRange_addr hp
+    exact Fr.heapish_not_clean hh hc hj rfl
+  have hbh : ∀ p, InRegions bo p → c.fr.Heapish p := fun p ⟨b, hb, hin⟩ ↦ by
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    exact hrt.heapish (hbo b hb) i hi
+  have hO : c.outF.toNat = c.fr.base.toNat + 888 := by
+    have : c.fr.base.toNat + (2096 + 8) ≤ 2 ^ 64 := hfc.1
+    exact toNat_add_ofNat _ _ (by omega)
+  unfold OutPlace
+  rw [hrdi]
+  refine ⟨fun j hj ↦ hk _ (hc.2.1 j hj), hc.1, fun l hl j hj h ↦ ?_, fun p hp ↦
+    ⟨fun ho ↦ hnot p hp (hrt.own p ho), fun h ↦ ?_, fun h ↦ hnot p hp (hbh p h)⟩,
+    fun p hp h ↦ he.ok.not_scratchRet_of_heapish (hbh p hp) (he.ok.scratch_sub hd h)⟩
+  · obtain ⟨i, hi, e⟩ := inRange_addr h
+    refine he.ok.2.2.2.2.2 l hl j hj ?_
+    rw [e, show c.outF + BitVec.ofNat 64 i = c.fr.base + BitVec.ofNat 64 (888 + i) from addr_add _ _ _]
+    exact he.ok.frame_scratch (inRange_of_lt _ (show 888 + i < 2096 + 8 by unfold outBytes at hi; omega))
+  · obtain ⟨h1, h2, h3, h4⟩ := he.ok.rsp_toNat
+    have h1' : c.S + workerFrame ≤ (rspOf c.m0).toNat := h1
+    have h3' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)).toNat =
+        (rspOf c.m0).toNat - (c.S + workerFrame) := h3
+    have h4' : c.fr.base.toNat = (rspOf c.m0).toNat - workerFrame := h4
+    have hF : workerFrame = 2096 := rfl
+    have h' : InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)) (c.S + 8) p := by
+      unfold scratchRet at h
+      rw [hd, show c.fr.base - BitVec.ofNat 64 c.S =
+        rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame) from he.ok.base_sub] at h
+      exact h
+    rw [inRange_iff hc.1, hO] at hp
+    rw [inRange_iff (by rw [h3']; omega), h3'] at h'
+    omega
+
 end
 
 section
@@ -145,20 +187,23 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
       (∃ x, OutAt st1.data.dmem (reg st1.data .rdi) x og) ∧
       c.K.Heap st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdi + 288#64)
         (reg st1.data .rdi + 560#64) og.1 og.2.1 og.2.2 bo ∧
-      BlocksLive σ' st1.data.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo := by
+      BlocksLive σ' st1.data.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo ∧
+      OutPlace σ' st1.data c.S bo := by
+    have hpl := outPlace_frame he hmid.rt hrsp1 hmid.kept hrdi1 hxbo
     rw [hrdi1]
     refine ⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept, hdf1, hout, hheap, fun b hb ↦
       ⟨(hmid.rt.live b).mpr (.inl (hxbo b hb)), (hmid.rt.handed b (hxbo b hb)).1,
         (hmid.rt.handed b (hxbo b hb)).2.1⟩,
-      fun b hb ↦ hmid.xbDisj.1.1 b (List.mem_append_left _ hb),
-      (List.pairwise_append.mp hmid.xbDisj.1.2).1⟩
+      ⟨fun b hb ↦ hmid.xbDisj.1.1 b (List.mem_append_left _ hb),
+        (List.pairwise_append.mp hmid.xbDisj.1.2).1⟩, hpl⟩
   have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel B.i) := hpc
-  have hspec := hdrop σ' og bo
+  have hspec := (hdrop σ' og bo).orStop
   unfold SpecOrStop at hspec
   refine At2.callS (Stp := AtStop) (B := B) (P' := P') (H' := heap c j') hA hm hpc'
     (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
       c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) og.1 og.2.1
-        og.2.2 bo ∧ BlocksLive σ' m.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo)
+        og.2.2 bo ∧ BlocksLive σ' m.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo ∧
+        OutPlace σ' m c.S bo)
     (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions bo) m m' ∧
       LiveSwap σ' σ'' bo [] ∧ m'.df = false ∧ HoleKept m m') hspec hPc rfl
     (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])

@@ -27,6 +27,7 @@ measure.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Own
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 @[expose] public section
@@ -176,10 +177,10 @@ def μ (_ : Call A) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | 6, g, _ => ph 6 + (2 ^ 64 - (g 37).toNat)
   | j, _, _ => ph j
 
-/-- The return `OwnSpec` asks for, or a stop. -/
+/-- The return `OwnSpec` asks for, or an allocation failure. -/
 def Q (c : Call A) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    OwnPost c.rt c.S c.σ c.p c.m0 st.data) ∨ AtStop st
+    OwnPost c.rt c.S c.σ c.p c.m0 st.data) ∨ AtAllocFailure st
 
 end
 

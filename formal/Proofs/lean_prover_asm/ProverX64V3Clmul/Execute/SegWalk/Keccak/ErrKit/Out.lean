@@ -364,7 +364,7 @@ theorem err_out_core (H : OpPre c) (L : LanesPre c la hk ks)
   obtain ⟨hea, het⟩ := hst
   exact { hOE with
     err := ⟨σ2, h1, s, tb1, rs', hk', ks', eb, hst2, hrows, hlanes, A.lanesRows,
-      by rw [he]; exact hea, by rw [he]; exact het, hnew⟩
+      by rw [he]; exact hea, by rw [he]; exact het, hnew, A.own⟩
     regs := hR }
 
 /-- **The registers an exit's leaf copies the error from**, the error at `eo(%rsp)`: `wr` ghost

@@ -538,7 +538,7 @@ theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 
   · obtain ⟨r, hr, hxr⟩ := h
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
     exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i, List.mem_range.mp hi, .inr hxr⟩)))))
-  · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool h)))))
+  · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem (pre_poolAt hpre) h)))))
   · exact .inl (.inr (.inr (.inl h)))
 
 /-- **`RET`'s return** (`f3`, all clones freed): `ProductsPost`, the result from `PRet`, the frees'

@@ -23,11 +23,11 @@ these states, each a predicate on the machine:
 
 The exits: `ExitSt` at the halt's or the stop's write-back (`.LBB484_1075`, 7396, or
 `.LBB484_1073`, 7390), the model's walk returning; `ErrSt` at the error exit (`.LBB484_1099`, 7658),
-the result an error and the model's walk failing; `Ret`, returned with `WalkMemPost`.
+the result an error and the model's walk failing; `Ret`, returned with `WalkMemRet`.
 
 The loop's own code is the obligations `Pieces` (the prologue, the head, the hint loop's body and
 next hint, the dispatch, the back edge, the write-back, the error exit); the handlers' are `HandlerOk`. `walk_spec` chains
-them into `WalkMemSpec`.
+them into `WalkMemRetSpec`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -72,6 +72,8 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   cnt : CountsOk s.mem s.r
   /-- The cells' and the pcs' counts are the steps handed so far's (the rows' counts). -/
   rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es
+  /-- The run has the plan's streams: with `PlanWF.streams`, a mark and a hint's stream number are in range. -/
+  streams : c.plan.streams.size ≤ s.r.streams.size
 
 /-- **A pass from the head's state `s0`**: the head's tests passed. -/
 structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
@@ -85,6 +87,7 @@ structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s0.mem s0.r
   rows : s0.mem.cnt = esCnt s0.es ∧ s0.r.bytecodeCount = esBc s0.es
+  streams : c.plan.streams.size ≤ s0.r.streams.size
 
 /-- The hint loop's pointers are the pc's list's: its hints at `hp`, its streams' indices from
 `sp`. -/
@@ -162,7 +165,7 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
     s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
     CountsOk s.mem { s.r with steps := s0.r.steps + 1 } ∧
-    s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es
+    (s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es) ∧ s.r.streams.size = s0.r.streams.size
 
 /-- **At the halt's or the stop's write-back**: the model's walk from the loop's state `s` returns
 `b` there, handing nothing more, the step count a `u64`; at `.LBB484_1075` (7396) EDX the pc,
@@ -171,6 +174,7 @@ R14 the `Run`, BL `b`; or at `.LBB484_1073` (7390), the stop `Stop::At` reached,
 count. -/
 def ExitSt (st : MachineState) : Prop :=
   ∃ (s : LS) (b : Bool), On c s L st.data ∧ Acc c a s [] st.data ∧ Rel c a s ∧
+    CountsOk s.mem s.r ∧ (s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es) ∧
     walk c.plan c.stop s.ks s.mem s.r = .ok (b, s.mem, s.r, s.ks) ∧
     walkEmits c.plan c.prog c.stop s.ks s.mem s.r = [] ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
     s.r.steps < 2 ^ 64 ∧ reg st.data .rcx = BitVec.ofNat 64 s.r.steps ∧
@@ -187,10 +191,10 @@ def ErrSt (st : MachineState) : Prop :=
     ErrAt st.data.dmem c.res eb ∧ (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧
     ∀ b ∈ eb, b ∉ s.blocks
 
-/-- **Returned** from the walk, `WalkMemPost` holding. -/
+/-- **Returned** from the walk, `WalkMemRet` holding. -/
 def Ret (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    WalkMemPost c.K c.rt c.S a.σ0 c.plan c.prog a.x0 a.es0 c.stop a.bl0 c.m0 st.data
+    WalkMemRet c.K c.rt c.S a.σ0 c.plan c.prog a.x0 a.es0 c.stop a.bl0 c.m0 st.data
 
 end
 

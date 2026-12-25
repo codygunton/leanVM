@@ -293,7 +293,7 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
       omega
     have hag : ∀ p, ¬ InRange (cellAddr s'.hm.pg a) 32 p → st1.data.dmem.get? p = m.dmem.get? p :=
       fun p hp ↦ hs p fun hw' ↦ hp (hinC p hw')
-    have hM := Held.setCell H hpg hag hy (fun h' ↦ nomatch h')
+    have hM := Held.setCell H hpg hag hy
     have hmemB : ∀ p, InRange (cellAddr s'.hm.pg a) 32 p →
         InRegions ((c.ma, memBytes) :: s'.hm.blocks s'.mem) p := fun p hp ↦
       ⟨_, List.mem_cons_of_mem _ (mem_blocks_page hpgi), cell_in_page hnwPg hp⟩

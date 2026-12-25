@@ -311,7 +311,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   have hPS : ∀ q, PoolMem p wp T d0 q → ¬ Statics q := fun q ↦ h.pool.not_statics (q := q)
   refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS⟩
   · -- `drain`'s precondition.
-    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.1.2.1.pool).2,
+    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.pool.pool).2,
       by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf⟩
     · have e : rspOf m - BitVec.ofNat 64 (S + drainFrame) = F - BitVec.ofNat 64 (dispatchStack S) :=
         BitVec.eq_of_toNat_eq (by rw [toNat_subN (by omega), toNat_subN h1, hrspN]; omega)

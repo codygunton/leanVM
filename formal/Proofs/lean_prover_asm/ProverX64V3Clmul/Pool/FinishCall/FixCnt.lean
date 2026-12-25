@@ -258,18 +258,18 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       (RtReach.of_kept hk2).trans (RtReach.of_rtStep hstep hk23) hLA hlv
     have hr : RtReach T σ lines d σ' lines' s4.data.dmem := r2.trans (RtReach.of_kept hk4) hLA hlv
     have hpoolOff : ∀ q, InRange p poolBytes q → OffRt σ' T tbs off lines' q := fun q hq ↦
-      r2.offRt (hppOff q (.inl hq)) (hpM q (.inl hq))
+      r2.offRt (hppOff q ⟨hT2, .inl hq⟩) (hpM q ⟨hT2, .inl hq⟩)
     refine fin s4 σ' lines' hpc4 hrsp4 hrax4 hdf4 hr
       (RtAt.of_same hstep.1 hk4 hs4 (fun q hq ↦ (hpoolOff q hq).1)
-        fun l hl i hi hq ↦ hpp.pre.got l hl i hi (.inl hq))
+        fun l hl i hi hq ↦ hpp.pre.got l hl i hi ⟨hT2, .inl hq⟩)
       (TlsScratch.of_off hstep.2.1 hk4 hs4 hpoolOff) ?_ ?_ ?_
     · -- The frame's words.
       refine hfw2.trans (FWords.trans (fun o ho i hi ↦ ?_) (FWords.of_same hs4 fun o ho i hi hin ↦
-        hpp.lowPool _ (.inl hin) (hfrS o ho i hi).1))
+        hpp.lowPool _ ⟨hT2, .inl hin⟩ (hfrS o ho i hi).1))
       have hst := (hfrS o ho i hi).1
       exact (hpost.1 _ (not_drainFrame hrspm hrdi2 (hf.rtOff _ (.inl hst)) (hk2 _ (hf.lowOk _ hst).1)
         (not_wakeSt_off hF hf.sd (hfrS o ho i hi).2)
-        fun hc' ↦ hpp.lowPool _ (.inl (counter_pool hc')) hst)).2 (hf.frameSeg _ hst)
+        fun hc' ↦ hpp.lowPool _ ⟨hT2, .inl (counter_pool hc')⟩ hst)).2 (hf.frameSeg _ hst)
     · -- The segments' words.
       refine FixupsBytes.frame hfa hs2 hpost.1 hs4 (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
         fun k hk q hr hw ↦ ?_
@@ -277,11 +277,11 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         · exact .inl hq
         · exact .inr (.inl hq)
         · exact .inr (.inr (.inl ⟨hT2, p, wp, hpp.pre.pool, hq⟩))
-      · exact .inr (.inr (.inl ⟨hT2, p, wp, hpp.pre.pool, .inl hq⟩))
+      · exact .inr (.inr (.inl ⟨hT2, p, wp, hpp.pre.pool, hT2, .inl hq⟩))
       · rcases hq with hq | hq | hq
         · exact .inl (wakeSt_stk hF hf.sd (scratch_wakeSt hrspm hq))
         · rw [hrdi2] at hq
-          exact .inr (.inr (.inl ⟨hT2, p, wp, hpp.pre.pool, .inl (counter_pool hq)⟩))
+          exact .inr (.inr (.inl ⟨hT2, p, wp, hpp.pre.pool, hT2, .inl (counter_pool hq)⟩))
         · exact .inr (.inr (.inr ((RtReach.of_kept hk2).rtMem hq)))
       · rcases hw with hw | hw | hw
         · exact (hsegF k hk q hr).1 hw
@@ -291,7 +291,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       intro _ p' wp' hpp'
       obtain ⟨rfl, rfl⟩ := poolAt_unique hpp.pre.pool hpp'.pre.pool
       refine ⟨hpa4, fun q hq ↦ ?_⟩
-      have hpm : PoolMem p wp T d q := .inr (.inl hq)
+      have hpm : PoolMem p wp T d q := ⟨hT2, .inr (.inl hq)⟩
       have hnp : ¬ InRange p poolBytes q :=
         not_inRange_of_apart hpp.pre.workers (PoolAt.bytes hpp.pre.pool).2 (PoolAt.array hpp.pre.pool).2 hq
       rw [hs4 q hnp, keepD q (hppOff q hpm) (hpM q hpm) (hpp.lowPool q hpm) hnp
@@ -315,8 +315,8 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         (RtAt.of_same hf.rt hk2 hs2 hownC hgotC) (TlsScratch.of_off hf.tls hk2 hs2 hCoff) hfw2
         (fun q hq ↦ ⟨fun k hk ↦ absurd hk (Nat.not_lt_zero _),
           fun _ ↦ hs2 q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inl h))⟩)
-        fun hT p wp hpp ↦ ⟨(hpp.pre.of_agree (σ' := σ) (fun q hq ↦ hs2 q (hpoolS hT p wp hpp q hq))
-          hpp.pre.own).pool, fun q hq ↦ hs2 q (hpoolS hT p wp hpp q (.inl (.inr (.inl hq))))⟩))
+        fun hT p wp hpp ↦ ⟨(hpp.pre.of_agree hT (σ' := σ) (fun q hq ↦ hs2 q (hpoolS hT p wp hpp q hq))
+          hpp.pre.own).pool, fun q hq ↦ hs2 q (hpoolS hT p wp hpp q (.inl ⟨hT, .inr (.inl hq)⟩))⟩))
     · -- The inline call of the trampoline.
       set w := chunkW L T
       set n := nTasksOf L T
@@ -415,8 +415,8 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         · exact .inr (.inr (.inr ((RtReach.of_kept hk2).rtMem hrm)))
       · intro hT p wp hpp
         rw [hd4]
-        exact ⟨(hpp.pre.of_agree (σ' := σ) (hpk hT p wp hpp) hpp.pre.own).pool,
-          fun q hq ↦ hpk hT p wp hpp q (.inl (.inr (.inl hq)))⟩
+        exact ⟨(hpp.pre.of_agree hT (σ' := σ) (hpk hT p wp hpp) hpp.pre.own).pool,
+          fun q hq ↦ hpk hT p wp hpp q (.inl ⟨hT, .inr (.inl hq)⟩)⟩
 
 end
 

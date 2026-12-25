@@ -31,8 +31,8 @@ section
 variable [Host]
 
 /-- **At `IN_TASK`'s clear** (directive 351, `.LBB628_73`): RSP `fb + 8`; the run's invariant, the runtime at
-`σ'` and the scratches holding `lc`; the frame, `IN_TASK`'s address at `fb + 24`; the pool between two
-dispatches with its workers' array unchanged; the window's bytes the tasks'. -/
+`σ'` and the scratches holding `lc`; the frame, `IN_TASK`'s address at `fb + 24`; with two threads or more
+the pool between two dispatches with its workers' array unchanged; the window's bytes the tasks'. -/
 structure AtDone (k : Nat) (rt : Runtime) (X : RX) (σ' : RtState) (lc : Nat → BitVec 64 × Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 351)
@@ -41,8 +41,8 @@ structure AtDone (k : Nat) (rt : Runtime) (X : RX) (σ' : RtState) (lc : Nat →
   inv : RInv rt X σ' lc st.data.dmem
   frame : FrameAt X st.data.dmem
   itSlot : KeccakF.WordAt st.data.dmem (X.fb + BitVec.ofNat 64 24) X.it
-  poolAt : PoolAt X.pool X.wp X.T st.data.dmem
-  arr : ∀ q, InRange X.wp (workerBytes * X.T) q → st.data.dmem.get? q = X.m0.dmem.get? q
+  poolAt : 2 ≤ X.T → PoolAt X.pool X.wp X.T st.data.dmem
+  arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → st.data.dmem.get? q = X.m0.dmem.get? q
   win : ∀ q, InRange X.w X.winB q →
     st.data.dmem.get? q = (tasksRun (task X.cap X.B) (ntask X.cap) X.m0.dmem).get? q
 
@@ -83,7 +83,7 @@ theorem RInv.pool_own (h : X.Pre rt) {σc : RtState} {lc : Nat → BitVec 64 × 
   obtain ⟨-, hown, -, hreg⟩ := h.reads (.inl hq)
   rcases hi.own q ho with ho | hu | hl
   · exact hown ho
-  · have := h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq
+  · have := (h.poolAt hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq
     rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
   · obtain ⟨s, hs, hqs⟩ := RX.Pre.lines_sc hl
     exact hreg ⟨s, List.mem_append_left _ hs, hqs⟩
@@ -105,14 +105,14 @@ theorem win_index {w q : BitVec 64} {held n : Nat} (hn : 0 < n) (hq : InRange w 
 /-- **`replicate`'s return** from the run's invariant at the end. -/
 theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat} {m' : MachineData}
     (hi : RInv rt X σ' lc m'.dmem) (hit : m'.dmem.get? X.it = X.m0.dmem.get? X.it)
-    (hpool : PoolAt X.pool X.wp X.T m'.dmem)
-    (harr : ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = X.m0.dmem.get? q)
+    (hpool : 2 ≤ X.T → PoolAt X.pool X.wp X.T m'.dmem)
+    (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = X.m0.dmem.get? q)
     (hwin : ∀ q, InRange X.w X.winB q →
       m'.dmem.get? q = (tasksRun (task X.cap X.B) (ntask X.cap) X.m0.dmem).get? q)
     (hsv : Saved X.m0 m') (hdf : m'.df = false) (firstRow : Nat) :
     ReplicateFnPost rt X.S X.σ X.T X.pool X.wp X.cell X.sc X.numNtts firstRow X.held X.msgRows X.msgW X.m0 m' := by
   have hpm : ∀ q, PoolMem X.pool X.wp X.T m'.dmem q ↔ PoolMem X.pool X.wp X.T X.m0.dmem q :=
-    poolMem_congr harr
+    poolMem_congr_of harr
   -- The statics and the dispatcher's `WORKER_ID` are the entry's.
   have hst : ∀ q, DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q → ¬ PoolMem X.pool X.wp X.T X.m0.dmem q →
       (X.m0.dmem.get? q).isSome → m'.dmem.get? q = X.m0.dmem.get? q :=
@@ -125,7 +125,12 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
         (inRange_add_lt (N := topoBytes) hi'))
   obtain ⟨w0, hw0, hlt⟩ := h.ready.1.2.2.1
   have hcell : WordAt m'.dmem X.cell 8 w0 := hw0.of_agree fun i hi' ↦
-    hst _ (.inr (.inr (.inr (.inl (inRange_add_lt hi'))))) (h.poolPre.cellApart i hi') (hw0.1 i hi')
+    hst _ (.inr (.inr (.inr (.inl (inRange_add_lt hi'))))) (fun hp ↦ (h.poolPre hp.1).cellApart i hi' hp) (hw0.1 i hi')
+  have hstat : Mapped m'.dmem (addrOf poolLabel) poolStaticBytes := fun i hi' ↦
+    hsv.2 _ (h.ready.1.2.2.2.2.2.2.2.1 i hi')
+  have hnp : NoPanic m'.dmem := WordAt.of_agree h.ready.1.2.2.2.2.2.2.2.2 fun i hi' ↦
+    hst _ (.inr (.inr (.inr (.inr (inRange_add_lt hi')))))
+      (fun hp ↦ ((h.poolPre hp.1).statics _ hp).2 (inRange_add_lt hi')) (h.ready.1.2.2.2.2.2.2.2.2.1 i hi')
   -- The pool's memory is none of the runtime's.
   have hpown : ∀ q, PoolMem X.pool X.wp X.T X.m0.dmem q → ¬ σ'.own q := fun q hq ↦ hi.pool_own h hq
   -- No block newly live but the new lines.
@@ -135,13 +140,14 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
     · cases hx
     · exact hn i hi' rfl
   refine ⟨σ', lc, ⟨⟨hi.rtAt, fun b hb hnb _ ↦ hi.live b hb hnb,
-    ⟨⟨htopo, h.poolPre.of_pool hpool harr hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩, h.ready.2⟩,
+    ⟨⟨htopo, fun hT ↦ (h.poolPre hT).of_pool (hpool hT) (harr hT) hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩, h.ready.2⟩,
     fun q hq ↦ (hpm q).mp hq, fun i hi' q hq ↦ .inl (hi.newLines i hi' q hq),
     fun b hb hnb q hq ↦ .inl (hi.newLive b hb hnb q hq), ?own⟩, hsv, hdf, ?same⟩, hi.newIn⟩
   case offLive =>
     -- the pool's blocks stay live: a block holding a byte of the pool's memory is no scratch line
-    obtain ⟨⟨-, -, -, -, -, -, hT1⟩, -, -, -, hcl, hcnw, hPL⟩ := h.ready.1
-    refine ⟨hcl, hcnw, hPL.of_agree hT1 harr fun b hb ⟨q, hin, hq⟩ ↦ hi.live b hb fun hsc ↦ ?_⟩
+    obtain ⟨-, -, -, -, hcl, hcnw, hPL, -, -⟩ := h.ready.1
+    refine ⟨hcl, hcnw, fun hT ↦ (hPL hT).of_agree hT (harr hT) fun b hb ⟨q, hin, hq⟩ ↦
+      hi.live b hb fun hsc ↦ ?_, hstat, hnp⟩
     obtain ⟨i, hi', rfl⟩ := List.mem_map.mp hsc
     exact (h.reads (.inl hq)).2.2.2 ⟨_, List.mem_append_left _ (RX.Pre.line_mem (List.mem_range.mp hi')), hin⟩
   case own =>
@@ -302,18 +308,19 @@ theorem done_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ' : 
     rw [hm.regs _ _ hsp]
     exact ProverX64V3Clmul.Calib.frame_rsp (m0 := X.m0) 176 8
   · -- The pool between two dispatches: `IN_TASK` is none of its bytes.
+    intro hT
     have hpm : ∀ q, PoolMem X.pool X.wp X.T d q ↔ PoolMem X.pool X.wp X.T X.m0.dmem q :=
-      poolMem_congr hA.arr
-    refine ProverAsm.Runtime.PoolAt.of_agree hA.poolAt fun q hq _ ↦ hag q fun he ↦ ?_
+      poolMem_congr (hA.arr hT)
+    refine ProverAsm.Runtime.PoolAt.of_agree hT (hA.poolAt hT) fun q hq _ ↦ hag q fun he ↦ ?_
     subst he
     rcases hq with hq | hq | hq
-    · exact h.poolPre.itApart ((hpm _).mp hq)
+    · exact (h.poolPre hT).itApart ((hpm _).mp hq)
     · exact (h.reads (.inr (.inr (.inl (by unfold poolStaticBytes; exact hq))))).2.2.2
         ⟨_, List.mem_append_right _ RX.Pre.it_mem, hitIn⟩
     · exact (h.reads (.inr (.inr (.inr (.inr hq))))).2.2.2 ⟨_, List.mem_append_right _ RX.Pre.it_mem, hitIn⟩
-  · intro q hq
-    rw [hag q fun he ↦ h.poolPre.itApart (he ▸ .inr (.inl hq))]
-    exact hA.arr q hq
+  · intro hT q hq
+    rw [hag q fun he ↦ (h.poolPre hT).itApart (he ▸ ⟨hT, .inr (.inl hq)⟩)]
+    exact hA.arr hT q hq
   · intro q hq
     rw [hag q fun he ↦ h.region_apart RX.Pre.win_mem RX.Pre.it_mem (fun e ↦ by
       have := congrArg Prod.snd e; simp only [winRegion] at this; omega) hq (he ▸ hitIn)]

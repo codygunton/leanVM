@@ -28,7 +28,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs mergeAll segmentCount reach
   execDriver segMachine)
-open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt inRange_off inRange_off0)
+open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt gpowBytes inRange_off inRange_off0)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs mergedSeg mergeMems PredAt
   ArgsAt)
@@ -65,7 +65,7 @@ the head and the copy loops change (at `88`, `128`, `168` and `240`) moves from 
 theorem saved_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     (h : Saved c d) : Saved c d' := by
   obtain ⟨hsv, hret⟩ := h
@@ -76,7 +76,7 @@ theorem saved_of_frame {d d' : DataMem}
 theorem slots_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {it : BitVec 64} (h : HeadSlots c it d) : HeadSlots c it d' :=
   ⟨fw h.ma (by decide) (by decide), fw h.ra (by decide) (by decide),
@@ -93,7 +93,7 @@ theorem slots_of_frame {d d' : DataMem}
 theorem setup_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {p : Prediction Arg}
     (h : let nn := min p.at2.cursors.length p.dcur.length
@@ -118,7 +118,7 @@ theorem setup_of_frame {d d' : DataMem}
 theorem bounds_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {n : Nat} {own : List Region}
     (hag : ∀ bp : BitVec 64, (bp, 8 * (segmentCount n c.threads + 1)) ∈ own →
@@ -143,6 +143,59 @@ theorem bounds_of_frame {d d' : DataMem}
   exact ⟨bp, fw h112 (by decide) (by decide), fw h80 (by decide) (by decide),
     fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hag bp hbo _ (inRange_off (by omega)),
     hbo, fw h424 (by decide) (by decide), fw h72 (by decide) (by decide)⟩
+
+/-- **`TabOff` where memory agrees** (`d` to `d'`) on the frame's words `24` and `16` and on the
+outputs' block, the table's header in the slot (`o + 16 ≤ 584`). -/
+theorem TabOff.agree {j o size : Nat} {d d' : DataMem} (h : TabOff c j o size d) (ho : o + 16 ≤ 584)
+    (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
+    {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
+    (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : TabOff c j o size d' := by
+  intro ob' L' ctrl mask h24' h16' hc hm hm0
+  have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
+    WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
+  have e : ob' = ob := BitVec.eq_of_toNat_eq (h24d.2.symm.trans hob.2)
+  subst e
+  have hw : ∀ {u v : Nat}, u + 8 ≤ 584 → WordAt d' (slot ob' j + BitVec.ofNat 64 u) 8 v →
+      WordAt d (slot ob' j + BitVec.ofNat 64 u) 8 v := fun hu h ↦ WordAt.of_agree h fun k hk ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hag _ (slot_in hj (by unfold outBytes; omega))).symm
+  exact h ob' L' ctrl mask h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
+    (hw (by omega) hc) (hw (by omega) hm) hm0
+
+/-- **`StreamsOff` where memory agrees** (`d` to `d'`) on the frame's words `24` and `16` and on
+the outputs' block (base `ob` at the frame's word `24`, `L` outputs, `j < L`): the base in `d'`
+is `ob`, so output `j`'s streams' `Vec` and its tables' headers (in its slot, `slot_in`) are the
+same in `d`. -/
+theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
+    (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
+    {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
+    (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : StreamsOff c j d' := by
+  refine ⟨?_, TabOff.agree h.2.1 (by decide) h24 h16 hob hj hag,
+    TabOff.agree h.2.2 (by decide) h24 h16 hob hj hag⟩
+  intro ob' L' hs len h24' h16' hv
+  have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
+    WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
+  have e : ob' = ob := BitVec.eq_of_toNat_eq (h24d.2.symm.trans hob.2)
+  subst e
+  exact h.1 ob' L' hs len h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
+    (SegWalk.VecHdrAt.agree hv fun k hk ↦
+      (hag _ (slot_in hj (show k < outBytes by unfold outBytes; omega))).symm)
+
+/-- **`OutsHeld` where memory agrees** (`d` to `d'`) on the g-power table's bytes and the capacity
+in the frame and on the function's blocks. -/
+theorem OutsHeld.agree {yp : WalkState GPow} {own : List Region} {ob : BitVec 64}
+    {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsHeld c yp own ob obl L d)
+    (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
+    (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
+    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x) :
+    OutsHeld c yp own ob obl L d' := by
+  obtain ⟨hg, hgA, hgs, hgo⟩ := h.table
+  refine ⟨h.sub, h.fresh, h.apart, h.kitOff, ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs, hgo⟩,
+    h.cap.of_agree hc⟩
+  rcases hq with hq | hq
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+    exact ht i hi
+  · exact ho _ hgs q hq
 
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
@@ -196,7 +249,7 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -207,6 +260,8 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
+  /-- Output `j`'s streams' block is not the outputs' block (`MergeHead.strOff`). -/
+  strOff : StreamsOff c j d
 
 /-- **A byte none of the callees' environment (`RunFoot`), `Prediction::args`' (`ArgsFoot`) and
 the workers' kit read.** `end`'s block is such: before `__rust_alloc` its bytes were the runtime's
@@ -287,12 +342,12 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       rcases List.mem_append.mp hr with h | h <;> simp [h]
     refine ⟨hsoX, ?_, hM.pass, hM.passE, ?_, ⟨hM.env.1.step hL hso hS, hM.env.2.step hS⟩, hM.fit,
       ?_, ?_, ?_, ?_, fun b hb ↦ ?_,
-      LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_⟩
+      LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_, ?_⟩
     · -- the saved words
-      exact saved_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.base.saved
+      exact saved_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) hM.base.saved
     · -- the slots
       obtain ⟨it, h⟩ := hM.slots
-      exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon hav.2) h⟩
+      exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) h⟩
     · -- the prediction
       obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hM.pred
       refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
@@ -305,9 +360,9 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
       · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
     · -- the setup's words
-      exact setup_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.setup
+      exact setup_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) hM.setup
     · -- the bounds
-      exact bounds_of_frame (fun hw hon hav ↦ fw hw hon hav.2)
+      exact bounds_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩)
         (fun _ hbo x hx ↦ hS.safe x (hso.live_safe (hlive _ hbo) hx)) hM.bounds
     · -- the model
       obtain ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
@@ -317,11 +372,12 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
           m2.dmem.get? x = d.get? x := fun i hi x hx ↦ by
         rcases hx with hx | hx | hx | hx
         · exact hS.safe x (hso.live_safe (hlive _ hob) hx)
-        · exact inOwn _ (hobl i hi) x hx
+        · exact inOwn _ (hobl.sub i hi) x hx
         · exact hS.safe x (hM.env.1.kit_safe (.inl hx))
         · exact hS.safe x (hM.env.1.kit_safe (.inr hx))
       refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits,
-        hobj.step hL hso hM.env.1 hbl hS, fun i g hg ↦ ?_, hob, hobl, fw h24 (by omega) (by omega),
+        hobj.step hL hso hM.env.1 hbl hS, fun i g hg ↦ ?_, hob,
+        OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, fw h24 (by omega) (by omega),
         fw h104 (by omega) (by omega), fw h16 (by omega) (by omega), ?_,
         fw h176 (by omega) (by omega)⟩
       · have hi : i < gs.length := by
@@ -346,6 +402,11 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     · obtain ⟨hdj, hm1, hm2, hm3⟩ := hM.objs
       exact ⟨LoopEntry.disjoint_append_iff.mpr ⟨hdj, hxbD, apN⟩, fun i hi ↦ hS.kept _ (hm1 i hi),
         fun i hi ↦ hS.kept _ (hm2 i hi), fun i hi ↦ hS.kept _ (hm3 i hi)⟩
+    · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+      obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hM.model
+      exact StreamsOff.agree hM.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+        (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+        fun x hx ↦ hS.safe x (hso.live_safe (hlive _ hob) hx)
   exact hcore xb hsoX hxb hxbD hxbA
 
 /-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
@@ -621,7 +682,7 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
     hso0.live_of_lv (List.mem_append_right _ (List.mem_append_left _ hr))
   refine ⟨hso0.write (W := AWrites c a nn) (fun x hx ↦ ?_) hso hk, ?_, hH.pass, hH.passE, ?_,
     ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_, hH.ownLive, hH.disj,
-    ?_⟩
+    ?_, ?_⟩
   · -- what the loops write: `A` is the function's, the word `128` the call's stack
     rcases hx with hin | ⟨i, hi, rfl⟩
     · exact .inr ⟨(a, 8 * nn), List.mem_append_right _ (List.mem_append_left _
@@ -661,7 +722,7 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     have agO : ∀ x, ObjsFoot c tb d0 bl x → d.get? x = d0.get? x := fun x hx ↦ by
@@ -679,7 +740,8 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hAlive))) a1
           (hnwO _ (List.mem_append_right _ (List.mem_singleton_self _))) hx hin) hs.2
     refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_, hob,
-      hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn,
+      fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
@@ -694,6 +756,11 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
         (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, -, -, hj, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hH.model
+    exact StreamsOff.agree hH.strOff (fa (o := 24) (k := 8) (by omega) (by omega))
+      (fa (o := 16) (k := 8) (by omega) (by omega)) h24 hj
+      fun x hx ↦ agLive _ (List.mem_append_right _ hob) x hx
 
 end
 

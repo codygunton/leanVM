@@ -35,7 +35,7 @@ def armIdx (tb : Nat) : Nat := [147, 231, 193, 208, 170, 256].getD tb 0
 
 /-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the
 segment's fixups and overlay (`SegFixupsAt`), none of those bytes the last address and all outside
-the frame; the jump table; the counts mapped, not the last address, outside the frame and apart
+the frame; the jump table, not wrapping and outside the frame; the counts mapped, not the last address, outside the frame and apart
 from those reads; the frame's
 words of the chunks' buffers and of the fixups' end. -/
 structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
@@ -45,8 +45,8 @@ structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) 
   reads : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
     p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p
   jt : ∀ i < 6, JTEntryAt d i
-  jtA : ∀ q < 24, (addrOf fixupsJT + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
-    ¬ InFrame m (addrOf fixupsJT + BitVec.ofNat 64 q)
+  jtNw : NoWrap (addrOf fixupsJT) 24
+  jtA : ∀ q < 24, ¬ InFrame m (addrOf fixupsJT + BitVec.ofNat 64 q)
   counts : ∀ i < s.fixups.size, Mapped d (addr i) 4 ∧
     ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
       ¬ InFrame m (addr i + BitVec.ofNat 64 q)
@@ -230,8 +230,8 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
       simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
       exact ⟨⟨hdw.1, noWrap_of_low fun q hq ↦ (h.reads _ (hdr q hq)).1,
         apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.reads _ (hdr q hq)).2⟩,
-        ⟨hpm', hpnw, hpap⟩, ⟨hjm, noWrap_of_low fun q hq ↦ (h.jtA q hq).1,
-        apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.jtA q hq).2⟩⟩)
+        ⟨hpm', hpnw, hpap⟩, ⟨hjm, h.jtNw,
+        apart_of_bytes hnf (by decide) (by decide) h.jtA⟩⟩)
     (.inr fun r h1 h2 ↦ by
       simp only [List.length_cons, List.length_nil] at h2
       simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -483,13 +483,13 @@ theorem SegAt.after_fix [Kraken.Labels] {m st0 st : MachineData} {o : BitVec 64}
     hag p (by
       have := h.jtA (p - addrOf fixupsJT).toNat hp
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
-      exact this.2) (h.apart p (.inr hp) j hj)
+      exact this) (h.apart p (.inr hp) j hj)
   have hfr : ∀ o', 64 ≤ o' → ∀ n v, o' + n ≤ 216 → WordAt st0.dmem (fr m o') n v →
       WordAt st.dmem (fr m o') n v := fun o' ho n v hn hw ↦ hw.of_agree fun q hq ↦ by
     rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
     exact hP.hi _ (by omega) (by omega)
   refine ⟨h.seg.of_agree fun p hp ↦ hag p (h.reads p hp).2 (h.apart p (.inl hp) j hj), h.reads,
-    fun i hi ↦ ?_, h.jtA, fun i hi ↦ ⟨fun q hq ↦ ?_, (h.counts i hi).2⟩, fun tb htb h2 ↦ ?_,
+    fun i hi ↦ ?_, h.jtNw, h.jtA, fun i hi ↦ ⟨fun q hq ↦ ?_, (h.counts i hi).2⟩, fun tb htb h2 ↦ ?_,
     hfr 152 (by decide) 8 _ (by decide) h.fend, h.apart⟩
   · obtain ⟨v, hv, he⟩ := h.jt i hi
     exact ⟨v, hv.of_agree fun q hq ↦ hjt _ (by

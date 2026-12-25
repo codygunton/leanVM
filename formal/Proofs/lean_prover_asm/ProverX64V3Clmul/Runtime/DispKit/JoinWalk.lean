@@ -131,7 +131,7 @@ theorem drain_keeps (hh : AtHeadK K k c σc lines n sh)
       unfold drainFrame at *
       rw [Nat.mod_eq_of_lt (show Sd + 128 < 2 ^ 64 by omega)] at this
       omega
-    · refine hI.stackX q (hst) (.inl (.inl ⟨hT, .inl ?_⟩))
+    · refine hI.stackX q (hst) (.inl (.inl ⟨hT, hT, .inl ?_⟩))
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
       rw [add_add_ofNat]
       exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by unfold poolCounter poolBytes; omega)
@@ -478,12 +478,12 @@ theorem join_step (hp : Placed code k)
     fun i hi ↦ .inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
   have hncS : ∀ {q : BitVec 64}, ProverX64V3Clmul.Runtime.Statics q →
       ¬ InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q := fun hq hc ↦
-    PP.not_statics (.inl (counter_pool hc)) hq
+    PP.not_statics ⟨hT, .inl (counter_pool hc)⟩ hq
   have hstat2 : ∀ {q : BitVec 64}, ProverX64V3Clmul.Runtime.Statics q →
       st.data.dmem.get? q = md.data.dmem.get? q := fun hq ↦
     keep2 (.inl ⟨.inr (.inr (.inl hq)), hncS hq⟩)
   have hJ2 : JoinAt c.X.p st.data.dmem := hd.join.of_agree hsv.2
-    (fun i hi1 hi2 ↦ keep2 (.inl ⟨.inl ⟨hT, .inl (hPm i hi2)⟩, not_counter hpnw hi2 (.inr (by
+    (fun i hi1 hi2 ↦ keep2 (.inl ⟨.inl ⟨hT, hT, .inl (hPm i hi2)⟩, not_counter hpnw hi2 (.inr (by
       unfold ProverX64V3Clmul.Runtime.poolEntry at hi1; omega))⟩))
     fun i hi ↦ hstat2 (hGS i hi)
   have hpRst : reg st.data pR = c.X.p := (hsv.1 pR (hcs' pR (by simp))).trans hpR
@@ -495,7 +495,7 @@ theorem join_step (hp : Placed code k)
   -- Frame bytes from region `0`'s `16`: as at `md`.
   have hfr5 : ∀ {o : Nat}, 16 ≤ o → o < K.fsz →
       st5.data.dmem.get? (c.base + BitVec.ofNat 64 o) = md.data.dmem.get? (c.base + BitVec.ofNat 64 o) :=
-    fun h16 ho ↦ (hoff5 _ fun hin ↦ hS0 _ (inRange_of_lt _ ho) (.inl (.inl ⟨hT, .inl hin⟩))).trans
+    fun h16 ho ↦ (hoff5 _ fun hin ↦ hS0 _ (inRange_of_lt _ ho) (.inl (.inl ⟨hT, hT, .inl hin⟩))).trans
       (keep2 (.inr ⟨hI.fr.frame_stack ho, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩))
   have hsl8 : ∀ s ∈ K.slots, 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ (K.fsz - 8) := fun s hs ↦ by
     have := List.all_eq_true.mp hsl s hs
@@ -533,7 +533,7 @@ theorem join_step (hp : Placed code k)
     rw [add_add_ofNat]
     exact hpool5 _ (by omega) (.inr (by omega))
   have hnp5 : NoPanic st5.data.dmem := hJ2.noPanic.of_agree fun i hi ↦
-    hoff5 _ fun hp' ↦ PP.not_statics (.inl hp') (hGS i hi)
+    hoff5 _ fun hp' ↦ PP.not_statics ⟨hT, .inl hp'⟩ (hGS i hi)
   have hkd5 : ∀ q, (sh.data.dmem.get? q).isSome → (st5.data.dmem.get? q).isSome := fun q hq ↦
     hk25 q (hsv.2 q (hkm q hq))
   have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by omega) (by decide)
@@ -542,17 +542,17 @@ theorem join_step (hp : Placed code k)
       rw [ProverX64V3Clmul.Trace.add_ofNat_zero] at hin
       exact hS0 _ hin (shared_it rfl)
   have h02 : Apart c.base K.fsz c.X.p poolBytes := apart_of_not_inRange (by omega) (by decide)
-    fun i hi hin ↦ hS0 _ hin (.inl (.inl ⟨hT, .inl (hPm i hi)⟩))
+    fun i hi hin ↦ hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
   have h03 : Apart c.base K.fsz (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange (by omega)
     (by decide) fun i hi hin ↦ hS0 _ hin (.inr (.inl (hGS i hi)))
   have h12 : Apart c.X.it 1 c.X.p poolBytes := apart_of_not_inRange (by decide) (by decide)
     fun i hi hin ↦ PP.itApart (by
-      rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact .inl (hPm i hi))
+      rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact ⟨hT, .inl (hPm i hi)⟩)
   have h13 : Apart c.X.it 1 (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange (by decide)
     (by decide) fun i hi hin ↦ hI.pub.itStatics (by
       rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact hGS i hi)
   have h23 : Apart c.X.p poolBytes (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange
-    (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+    (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
   have hwf5 : (unEnv K c c.X.p st5.data).WFRo :=
     (Env.wf_of (env := unEnv K c c.X.p st5.data)
       ⟨⟨fun i hi ↦ hkd5 _ (hI.stkMapped _ (hf.frame_stack hi)), hf.frame_nw⟩,
@@ -615,15 +615,15 @@ theorem join_step (hp : Placed code k)
   · unfold PubOff at hpo
     unfold JoinOff at hjo
     rw [e8 i hi (by unfold JoinOff; omega), hpool5 i hi (by omega),
-      keep2 (.inl ⟨.inl ⟨hT, .inl (hPm i hi)⟩, not_counter hpnw hi (by omega)⟩)]
+      keep2 (.inl ⟨.inl ⟨hT, hT, .inl (hPm i hi)⟩, not_counter hpnw hi (by omega)⟩)]
     exact hd.pool i hi (by unfold PubOff; omega)
   · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers hpnw
         (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2 hq hin
-    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart (.inr (.inl (he' ▸ hq)))
-    rw [e7 q hni hnp, hoff5 q hnp, keep2 (.inl ⟨.inl ⟨hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
+    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩
+    rw [e7 q hni hnp, hoff5 q hnp, keep2 (.inl ⟨.inl ⟨hT, hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
     exact hd.arr q hq
-  · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦ PP.not_statics (.inl hin) hq
+  · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦ PP.not_statics ⟨hT, .inl hin⟩ hq
     have hni : q ≠ c.X.it := fun he' ↦ hI.pub.itStatics (he' ▸ hq)
     rw [e7 q hni hnp, hoff5 q hnp, hstat2 hq]
     obtain ⟨a, b, e⟩ := statics_shared hI hT hq

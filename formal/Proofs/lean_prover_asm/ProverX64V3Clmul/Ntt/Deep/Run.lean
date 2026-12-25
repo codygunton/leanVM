@@ -41,9 +41,9 @@ section
 variable [Kraken.Labels]
 
 /-- **The bytes a claim may change** from its start: `Stk`, the window, the sink's bytes, its heap's blocks at the
-start, and the memory the runtime could change then (`RtMem`). -/
+start, and the memory the runtime could change then (`RtMem`). Of the sink's bytes the tables' stay (`Jw`). -/
 def Wr (p : BitVec 64) : Prop :=
-  x.Stk p ∨ InRange x.w (8 * x.len) p ∨ x.Jx p ∨ HeapAt x.H x.m0.dmem p ∨ RtMem x.σ0 x.T x.lines x.m0.dmem p
+  x.Stk p ∨ InRange x.w (8 * x.len) p ∨ x.Jw p ∨ HeapAt x.H x.m0.dmem p ∨ RtMem x.σ0 x.T x.lines x.m0.dmem p
 
 /-- **The claim with the effects `Em` so far**, the bytes `G` unstated, the runtime at `σ`, worker `0`'s line
 `l`. -/
@@ -244,7 +244,8 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
     · exact h1
     · exact some_none (acc.kept _ (hx.cell_safe hx.T_pos hc).2.2.1) h1
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    rw [rt_keep acc hpost (hx.jb_safe hwin) fun h1 ↦ hx.stackJ _ (hx.scratch_ret (hstk _ h1)) (.inl hwin)]
+    rw [rt_keep acc hpost (hx.win_safe (inRange_add' hi)) fun h1 ↦
+      hx.stackJ _ (hx.scratch_ret (hstk _ h1)) (.inl hwin)]
     exact h.win i hi
   · rcases hp with h1 | h1 | h1 | h1 | h1
     · exact h1
@@ -252,6 +253,23 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
     · exact .inl (.inl (hstk p h1))
     · exact h1.elim
     · exact .inr (.inr (.inr (.inr (.inr (.inl (isNone_of_kept acc.kept h1))))))
+
+omit hx in
+/-- A byte `Safe` up to any bytes `J'` of the sink is not the runtime's now (`Acc.safe_not_own`). -/
+theorem acc_not_own {G : BitVec 64 → Prop} {σ : RtState} {L : Nat → BitVec 64 × Nat} {m E : DataMem}
+    {J' : BitVec 64 → Prop} (h : Acc x.rt x.Stk x.σ0 x.T x.lines L x.m0 x.j x.Jx x.H G σ m E) {p : BitVec 64}
+    (hs : Safe x.σ0 x.T x.lines x.m0 J' x.H p) : ¬ σ.own p :=
+  fun ho ↦ hs.not_rtMem (h.own p ho)
+
+omit hx in
+/-- A byte `Safe` up to any bytes `J'` of the sink is in none of the heap's blocks now (`Acc.safe_not_heap`). -/
+theorem acc_not_heap {G : BitVec 64 → Prop} {σ : RtState} {L : Nat → BitVec 64 × Nat} {m E : DataMem}
+    {J' : BitVec 64 → Prop} (h : Acc x.rt x.Stk x.σ0 x.T x.lines L x.m0 x.j x.Jx x.H G σ m E) {p : BitVec 64}
+    (hs : Safe x.σ0 x.T x.lines x.m0 J' x.H p) : ∀ b ∈ x.H m, ¬ InRange b.1 b.2 p := fun b hb hp ↦ by
+  rcases h.heapOld b hb with h0 | h0 | ⟨i, hi, rfl, -⟩
+  · exact hs.2.2.2.1 b h0 hp
+  · exact hs.not_rtMem (h.newMem b (h.heapLive b hb) h0 p hp)
+  · exact hs.2.2.2.2 i hi hp
 
 /-- **The job's regions hold their entry bytes** along the claim. -/
 theorem Ok.run_rs {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}

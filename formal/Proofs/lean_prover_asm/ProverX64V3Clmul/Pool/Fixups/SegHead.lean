@@ -59,14 +59,16 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 284) ∧ SegOut m st.data (fx j) st'.data)) st := by
   obtain ⟨s, fp, ctrl, t, cp, nch, addr, hseg, hsr⟩ := hinv.segs j hj
-  have hJr : ∀ p, F.Reads p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
-    fun p hp ↦ ⟨hinv.low p (.inl hp), hR p (.inl hp)⟩
+  have hRf : ∀ p, F.Reads p → ¬ InFrame m p := fun p hp ↦ hR p (.inl hp)
+  have hJs : ∀ p, F.segBytes p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
+    fun p hp ↦ ⟨hinv.low p (.inr (.inr (.inl hp))), hRf p (.inr (.inr (.inl hp)))⟩
   -- The output: region 1.
   have hreg := region_of (d := st.data.dmem) hnf (a := F.out j) (n := 584) (by decide)
     (fun i hi ↦ by
       have h := hinv.outs (584 * j + i) (by omega)
       rwa [FixupsLayout.out, BitVec.add_assoc, ← BitVec.ofNat_add])
-    fun i hi ↦ hJr _ (.inr (.inl (out_byte hinv.outLow hj hi)))
+    fun i hi ↦ ⟨hinv.low _ (.inr (.inl (out_byte hinv.outLow hj hi))),
+      hRf _ (.inr (.inl (out_byte hinv.outLow hj hi)))⟩
   let env := fenv m st.data [(F.out j, 584)] [1]
   have hwf : env.WFRo := fenv_wf hf hnf (by simpa using hreg) (.inl (by simp))
   have hb1 : env.base 1 = F.out j := fenv_base (r := 0) rfl
@@ -90,7 +92,7 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     omega
   -- The counts' bytes are outside the frame.
   have hcnt : ∀ x ∈ fx j, ∀ p, InRange x.1 4 p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
-    fun x hx p hp ↦ ⟨hinv.low p (.inr ⟨j, hj, x, hx, hp⟩), hR p (.inr ⟨j, hj, x, hx, hp⟩)⟩
+    fun x hx p hp ↦ ⟨hinv.low p (.inr (.inr (.inr ⟨j, hj, x, hx, hp⟩))), hR p (.inr ⟨j, hj, x, hx, hp⟩)⟩
   refine walk_then hp wSeg_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ (panic_spec hp (by decide) hpc1
       (leaf_rsp hm1 wSeg_S1) (leaf_frame hm1 hwf hf) hnf).mono fun _ h ↦ .inl h,
@@ -134,9 +136,9 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     rw [hld (hseg.chunks tb htb).1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hSeg : SegAt m st1.data.dmem (F.out j) s fp ctrl t cp nch addr (fx j) := by
     have hag : ∀ p, F.Reads p → st1.data.dmem.get? p = st.data.dmem.get? p :=
-      fun p hp ↦ houtA p (hJr p hp).2
-    refine ⟨hseg.of_agree fun p hp ↦ hag p (hsr p hp), fun p hp ↦ hJr p (hsr p hp),
-      fun i hi ↦ ?_, fun q hq ↦ hJr _ (.inr (.inr (.inr (inRange_self_add hq (by decide))))),
+      fun p hp ↦ houtA p (hRf p hp)
+    refine ⟨hseg.of_agree fun p hp ↦ hag p (.inr (.inr (.inl (hsr p hp)))), fun p hp ↦ hJs p (hsr p hp),
+      fun i hi ↦ ?_, hinv.jtNw, fun q hq ↦ hRf _ (.inr (.inr (.inr (inRange_self_add hq (by decide))))),
       fun i hi ↦ ?_, fun tb htb h2 ↦ ?_, ?_, fun p hp i hi hin ↦ ?_⟩
     · obtain ⟨v, hv, he⟩ := hinv.jt i hi
       refine ⟨v, hv.of_agree fun q hq ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
@@ -165,7 +167,7 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
       omega
     · have hr : F.Reads p := by
         rcases hp with hp | hp
-        · exact hsr p hp
+        · exact .inr (.inr (.inl (hsr p hp)))
         · exact .inr (.inr (.inr hp))
       have hx : (addr i, deltaOf s i hi) ∈ fx j := by
         rw [hseg.list, List.mem_ofFn]

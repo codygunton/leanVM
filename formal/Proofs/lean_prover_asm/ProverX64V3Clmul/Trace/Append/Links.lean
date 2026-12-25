@@ -558,8 +558,8 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
           exact ⟨(hown3 q hnf hm0).2.2, fun ⟨b, hb', hin⟩ ↦
             (hl.frame q hq).2 ⟨b, X.mem_of_liveAfter (hlive ▸ hb'), hin⟩⟩
         pool := fun h2 ↦ ProverX64V3Clmul.Trace.Append.PoolAt.of_agree (hl.pool h2) hfr.1
-          (fun q hq ↦ hpoolKeep h2 q (.inl hq)) (fun q hq ↦ hpoolKeep h2 q (.inr (.inl hq))) hstat
-        poolArr := fun h2 q hq ↦ (hpoolKeep h2 q (.inr (.inl hq))).trans (hl.poolArr h2 q hq)
+          (fun q hq ↦ hpoolKeep h2 q ⟨h2, .inl hq⟩) (fun q hq ↦ hpoolKeep h2 q ⟨h2, .inr (.inl hq)⟩) hstat
+        poolArr := fun h2 q hq ↦ (hpoolKeep h2 q ⟨h2, .inr (.inl hq)⟩).trans (hl.poolArr h2 q hq)
         saved := hsv
         wpp := fun h ↦ hfw (by omega) (hl.wpp h)
         wlast := fun h ↦ hfw (by omega) (hl.wlast h)

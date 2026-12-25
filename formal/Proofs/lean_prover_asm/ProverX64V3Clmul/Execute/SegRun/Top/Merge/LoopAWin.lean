@@ -402,9 +402,7 @@ theorem store_entry {E : Env} {xb : List Region} {σ : RtState}
     rw [h14, ed, ea, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
     exact hP.dcur i h2)
   rw [l15, l14, h50] at hw
-  exact entry_word hw h1 h2 (two_le_bnd hjs)
-    (cursor_fit hH.fit.1 (bnd_mem hjs) (by simp only [Prediction.start, List.length_zipWith]; omega))
-    rfl
+  exact entry_word hw h1 h2 (two_le_bnd hjs) rfl
 
 /-! ## A loop's leaf -/
 

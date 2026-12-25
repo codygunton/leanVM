@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Layout.FillJob.Keccak.PermLayout
 public meta import ProverAsm.Layout.FillJob.Keccak.PermLayout
 public import ProverAsm.Keccak.X64.Loop24
@@ -95,13 +94,13 @@ public theorem chainB : ∀ k < 12,
     (outB k).regions[1]? = some 192 ∧
     (∀ i < 24, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
     writesWithin (outB k) permLim = true ∧ keepRegs.all (fun r => (outB k).reg r == some (.reg r)) :=
-  by heavy_decide
+  by decide +kernel
 
 /-- **Each output lane's and parity register's normal form is the model's round.** -/
 public theorem nfB_beq : ∀ k < 12, ∀ j < 4,
     (∀ i (h : i < 25), NF.beq (toNF (outSym (outB k) j inLoc[i])) (Loop24.modelB outLoc k j).1[i]) ∧
     ∀ x (h : x < 5), NF.beq (toNF (vlaneAt (((outB k).vreg parReg[x]).getD []) j))
       (parities (nfOps .zero) (Loop24.modelB outLoc k j).1)[x] :=
-  by heavy_decide
+  by decide +kernel
 
 end ProverAsm.Layout.FillJob.Keccak

@@ -462,7 +462,8 @@ theorem ktbl_parts (hpre : ProductsIntoPre S cur m0) :
       Mapped m0.dmem ktblAddr 32 ∧ ktblAddr.toNat % 32 = 0 := by
   obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := ktbl_facts hpre
   simp only [kernelTable, List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
-  exact ⟨hnw, hap, hm, by simpa [tableAlign, kernelTable, ktblAddr] using hal⟩
+  rw [show tableAlign kernelTable.1 = 32 by decide] at hal
+  exact ⟨hnw, hap, hm, hal⟩
 
 /-- The kernel's table is not memory the function may change. -/
 theorem ktbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :
@@ -559,7 +560,8 @@ theorem tbl_parts (hpre : ProductsIntoPre S cur m0) :
       Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
   obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := tbl_facts hpre
   simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
-  exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
+  rw [show tableAlign ".LCPI308_0" = 32 by decide] at hal
+  exact ⟨hnw, hap, hm, hal⟩
 
 /-- The table is not memory the function may change. -/
 theorem tbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :

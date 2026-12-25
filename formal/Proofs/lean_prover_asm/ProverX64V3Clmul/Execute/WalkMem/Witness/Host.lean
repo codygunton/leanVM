@@ -28,7 +28,8 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
 once, no radix tree): its parts checked by the kernel in `HostSecs` and `HostLabels`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true :=
   structuralOk_of_linear spec lay (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    lay_flatLen lay_linearSecs lay_labels
+    (by decide +kernel) (by decide +kernel)
+    (Nat.le_trans lay_flatLen (by decide)) lay_linearSecs lay_labels
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
@@ -266,6 +267,23 @@ theorem addr_popExh : addrOf popExhaustedLabel = BitVec.ofNat 64 (popAddr 1) :=
   host_sec (i := 61) (by decide)
 theorem addr_popLen : addrOf popLengthLabel = BitVec.ofNat 64 (popAddr 2) :=
   host_sec (i := 62) (by decide)
+
+/-! ## `format_inner`'s constants -/
+
+theorem addr_fmtDigits : addrOf fmtDigitsLabel = BitVec.ofNat 64 (fmtAddr 0) :=
+  host_sec (i := 63) (by decide)
+theorem addr_strWriteVt : addrOf strWriteVtLabel = BitVec.ofNat 64 (fmtAddr 1) :=
+  host_sec (i := 64) (by decide)
+
+/-! ## `Mem::link`'s pool, the links' and the overlay's `reserve_rehash`'s -/
+
+theorem addr_memLinkPool : addrOf memLinkPoolLabel = BitVec.ofNat 64 (linkAddr 0) :=
+  host_sec (i := 65) (by decide)
+theorem addr_linksRehashPool :
+    addrOf HashTable.linksPoolLabel = BitVec.ofNat 64 (linkAddr 1) :=
+  host_sec (i := 66) (by decide)
+theorem addr_overRehashPool : addrOf SegWalk.overRehashPoolLabel = BitVec.ofNat 64 (linkAddr 2) :=
+  host_sec (i := 67) (by decide)
 
 /-- The fixups' trampoline is placed. -/
 theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=

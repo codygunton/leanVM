@@ -191,25 +191,23 @@ theorem x0_streams_size (cc : Nat) : (c.x0 cc).2.1.streams.size = c.ns := by
   simp [Call.x0, ProverAsm.Model.Segments.segMachine, segInit, Prediction.start, Call.ns, Call.nn, Array.size_zipWith,
     List.length_zipWith]
 
+omit [Kraken.Labels] in
 /-- **Stream `i` of segment `cc`'s start**: the run's, its cursor `start(a)`'s. -/
-theorem x0_stream (he : c.Entry) {cc : Nat} (hcc : cc < c.bs.length) {i : Nat}
-    (hi : i < (c.x0 cc).2.1.streams.size) :
+theorem x0_stream {cc i : Nat} (hi : i < (c.x0 cc).2.1.streams.size) :
     ∃ hs : i < c.s.2.1.streams.size, (c.x0 cc).2.1.streams[i] =
       { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat } := by
   have hi' : i < c.ns := by rw [← x0_streams_size cc]; exact hi
   have h1 : i < c.p.at2.cursors.length := by simp only [Call.ns, Call.nn] at hi'; omega
   have h2 : i < c.p.dcur.length := by simp only [Call.ns, Call.nn] at hi'; omega
   refine ⟨by simp only [Call.ns] at hi'; omega, ?_⟩
-  have hx : c.p.at2.cursors[i] + (c.ka cc - 2) * c.p.dcur[i] < 2 ^ 64 :=
-    he.cursorsFit cc hcc _ (by
-      simp only [Prediction.start, List.mem_iff_getElem, List.length_zipWith, List.getElem_zipWith]
-      exact ⟨i, by omega, rfl⟩)
+  have hx : (curAt c (c.ka cc) i).toNat =
+      (c.p.at2.cursors[i] + (c.ka cc - 2) * c.p.dcur[i]) % 2 ^ 64 := by
+    simp only [curAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
+      List.getElem?_eq_getElem h2, Option.getD_some, BitVec.toNat_ofNat]
   simp only [Call.x0, ProverAsm.Model.Segments.segMachine, segInit, Array.getElem_zipWith, List.getElem_toArray, List.getElem_zipWith,
     Prediction.start]
   congr 1
-  simp only [curAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, BitVec.toNat_ofNat]
-  exact (Nat.mod_eq_of_lt hx).symm
+  exact hx.symm
 
 end
 

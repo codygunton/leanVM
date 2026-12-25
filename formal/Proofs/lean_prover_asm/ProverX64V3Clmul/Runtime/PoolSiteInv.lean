@@ -155,7 +155,7 @@ theorem fixed_of_ready {pool wp : BitVec 64} {sc : Scratches} (h : PoolReady σ 
       (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) →
         (d.get? q).isSome ∧ ¬ σ.own q := by
   rintro q (hq | hq | hq | ⟨i, hi, hq⟩)
-  · exact ⟨statM_of_ready h.1.2.1 h.1.1 q hq, hrd q (.inl hq.dispatchReads)⟩
+  · exact ⟨statM_of_ready h q hq, hrd q (.inl hq.dispatchReads)⟩
   · refine ⟨?_, hrd q (.inr hq)⟩
     have := hit.1 _ hq
     rwa [eq_add_off] at this
@@ -225,16 +225,16 @@ variable [Kraken.Labels] {σ : RtState} {T : Nat} {p wp : BitVec 64} {lines : Na
 
 omit [Kraken.Labels] in
 /-- **No worker's lines are one of the pool's blocks** if no line holds a byte of the pool's memory:
-each block holds one (the `Pool` its first byte, the array its first, a started worker's thread
-block its parker word). -/
-theorem LinesOffPool.of_apart
+with two threads or more, each block holds one (the `Pool` its first byte, the array its first, a started
+worker's thread block its parker word). -/
+theorem LinesOffPool.of_apart (hT : 2 ≤ T)
     (h : ∀ i < T, 0 < (lines i).2 → ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
       ¬ PoolMem p wp T d q) : LinesOffPool p wp T lines d := by
   intro i hi hpos
   have hn := h i hi hpos
-  refine ⟨fun e ↦ hn p ?_ (.inl (inRange_self (by decide))),
-    fun e ↦ hn wp ?_ (.inr (.inl (inRange_self ?_))),
-    fun j hj ho e ↦ hn (parkerOf d wp j) ?_ (.inr (.inr ⟨j, hj, ho, inRange_self (by decide)⟩))⟩
+  refine ⟨fun e ↦ hn p ?_ ⟨hT, .inl (inRange_self (by decide))⟩,
+    fun e ↦ hn wp ?_ ⟨hT, .inr (.inl (inRange_self ?_))⟩,
+    fun j hj ho e ↦ hn (parkerOf d wp j) ?_ ⟨hT, .inr (.inr ⟨j, hj, ho, inRange_self (by decide)⟩)⟩⟩
   · rw [e]
     exact inRange_self (show 0 < poolBytes by decide)
   · rw [e]
@@ -248,10 +248,10 @@ omit [Kraken.Labels] in
 leaves: the pool's memory was the runtime's or unmapped, every line of a byte or more a block live
 before (the dispatcher's kept, the workers' new ones empty, `WorkersFresh`), and live blocks hold
 none of the runtime's bytes and are mapped (`LiveApart`). -/
-theorem LinesOffPool.of_init (hla : LiveApart σ d)
+theorem LinesOffPool.of_init (hT : 2 ≤ T) (hla : LiveApart σ d)
     (hfresh : ∀ q, PoolMem p wp T d' q → σ.own q ∨ (d.get? q).isNone)
     (hlive : ∀ i < T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) : LinesOffPool p wp T lines d' :=
-  LinesOffPool.of_apart fun i hi hpos q hq hpm ↦ by
+  LinesOffPool.of_apart hT fun i hi hpos q hq hpm ↦ by
     have hb := hlive i hi hpos
     have hi' : (q - (lineBlock (lines i)).1).toNat < (lineBlock (lines i)).2 := hq
     rcases hfresh q hpm with ho | hn
@@ -266,17 +266,17 @@ theorem LinesOffPool.of_init (hla : LiveApart σ d)
 lines `lines'` was `RtMem` (`RtStep`), and the pool's memory none of it (`poolOff_of_ready`); the
 workers' array kept. -/
 theorem LinesOffPool.of_rtStep {cell it : BitVec 64} {sc : Scratches} {lines' : Nat → BitVec 64 × Nat}
-    (hla : LiveApart σ d) (h : PoolReady σ T p wp cell sc d) (hlv : OffLive σ T it cell sc.tbs sc.off)
+    (hT : 2 ≤ T) (hla : LiveApart σ d) (h : PoolReady σ T p wp cell sc d) (hlv : OffLive σ T it cell sc.tbs sc.off)
     (hlp : LinesOffPool p wp T sc.lines d)
     (hnew : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ T sc.lines d q)
     (harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) : LinesOffPool p wp T lines' d' :=
-  LinesOffPool.of_apart fun i hi _ q hq hpm ↦ by
+  LinesOffPool.of_apart hT fun i hi _ q hq hpm ↦ by
     have hpm0 := (poolMem_congr harr q).mp hpm
     have hoff := poolOff_of_ready hla h hlv hlp q hpm0
     rcases hnew i hi q hq with ho | hn | ⟨k, hk, hl⟩
     · exact hoff.1 ho
-    · have hm := h.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm0
+    · have hm := (h.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm0
       rw [Option.isNone_iff_eq_none.mp hn] at hm
       cases hm
     · exact hoff.2.2 k hk (.inr hl)

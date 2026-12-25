@@ -179,7 +179,7 @@ theorem pow_tail {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     have hbN : (BitVec.ofNat 64 a2).toNat = a2 := E1.toNat_ofNat_lt (by omega)
     refine H1.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.grow a2) (rt := fun _ _ ↦ True)
       hpl h0 hwG hSG hpc1 (hgrow s.σ s.hm s.mem s.tb)
-      (fun m1 hr hpre ↦ ⟨by rw [hr .rdi (by decide), rdi1]; exact hpre,
+      (fun m1 hr _ _ hpre ↦ ⟨by rw [hr .rdi (by decide), rdi1]; exact hpre,
         by rw [hr .rsi (by decide), rsi1, hbN]; exact ha,
         by rw [hr .rsi (by decide), rsi1, hbN]; exact hle'⟩)
       (fun m1 m'' hr hq ↦ by

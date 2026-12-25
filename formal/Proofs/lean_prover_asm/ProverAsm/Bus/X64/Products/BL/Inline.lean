@@ -32,7 +32,7 @@ theorem ok704 : ∀ t < 3, ((run code jumpTargets stops (c704 t).i (c704 t).S).g
       l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
       l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
     (l.stop != .at 748 || (σOf [] (c704 t) (c748 t) l.S == [(69, .load 22 0 8)] &&
-      edgeOk2 [(69, .load 22 0 8)] (c704 t) (c748 t) 25 l.S [(24, 0, 1)]))) &&
+      edgeOk2 [(69, .load 22 0 8)] (c704 t) (c748 t) 25 l.S [(24, 0, 1)] && l.conds.contains (thrC, true)))) &&
     ((run code jumpTargets stops (c704 t).i (c704 t).S).getD []).any (·.stop == .call tramp5 723) = true
   | 0, _ => ok704_0
   | 1, _ => ok704_1
@@ -311,9 +311,9 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) → False := fun hd =>
       (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hd).2.2.2
         ⟨_, List.mem_append_right _ (List.mem_append_left _ hrs), hin⟩
-    rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
-    · exact sh (.inl (.inl h))
-    · exact sh (.inl (.inr (.inl h)))
+    rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
+    · exact sh (.inl ⟨h2, .inl h⟩)
+    · exact sh (.inl ⟨h2, .inr (.inl h)⟩)
     · exact sh (.inr (.inl h))
     · exact sh (.inr (.inr (.inl h)))
     · exact sh (.inr (.inr (.inr (.inr h))))

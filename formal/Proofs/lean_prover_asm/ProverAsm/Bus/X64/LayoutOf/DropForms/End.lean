@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Path
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -92,9 +91,9 @@ theorem z_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
       exact this (of_decide_eq_true hcd)
     refine .done _ (.inr ⟨2, _, at_node rt σ0 m0 fs ns node_zc (fact_zc rt σ0 m0 fs ns)
       (next_df (B := zc) (P' := PZc rt σ0 m0 fs ns) hA hm hpc (σ := [(19, .ptr 2 0)]) (p := 2) (lim := [])
-        (by heavy_decide) rfl (by heavy_decide) (fresh2_none (by decide)) (fun q hq => by cases hq)
+        (by decide +kernel) rfl (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
         ⟨i, n, h, kk, j, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) h, hck, by omega, gOf_ptr rfl hr⟩), ?_⟩)
+          (by decide +kernel) (by decide) h, hck, by omega, gOf_ptr rfl hr⟩), ?_⟩)
     rw [μ_zc, μ_z]
     exact inTree_lt (gOf_cut rfl) (gOf_cut rfl) (by unfold phB; omega)
   · -- below the root
@@ -108,12 +107,12 @@ theorem z_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
       rw [gOf_some rfl]; exact (hpa hj1).1
     refine .done _ (.inr ⟨40, _, at_node rt σ0 m0 fs ns node_zl (fact_zl rt σ0 m0 fs ns)
       (next_df (B := zl) (P' := PZl rt σ0 m0 fs ns) hA hm hpc (σ := [(19, .ptr 2 0), (25, .load 2 0 8)]) (p := 2)
-        (lim := []) (by heavy_decide) rfl (by heavy_decide)
+        (lim := []) (by decide +kernel) rfl (by decide +kernel)
         (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
           rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
         (fun q hq => by cases hq)
         ⟨i, n, h, kk, j, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) h, hck, hj1, gOf_ptr rfl hr, g25⟩), ?_⟩)
+          (by decide +kernel) (by decide) h, hck, hj1, gOf_ptr rfl hr, g25⟩), ?_⟩)
     rw [μ_zl, μ_z]
     exact inTree_lt (gOf_cut rfl) (gOf_cut rfl) (by
       rw [gOf_ptr (j := 19) rfl hr, gOf_cut (j := 20) rfl, h19, hidx]; omega)
@@ -150,12 +149,12 @@ theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; exact (hpa hj2).1
     refine .done _ (.inr ⟨40, _, at_node rt σ0 m0 fs ns node_zl (fact_zl rt σ0 m0 fs ns)
       (next_df (B := zl) (P' := PZl rt σ0 m0 fs ns) hA hm hpc (σ := σ) (p := 2)
-        (lim := []) (by heavy_decide) rfl (by heavy_decide)
+        (lim := []) (by decide +kernel) rfl (by decide +kernel)
         (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
           rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
         (fun q hq => by cases hq)
         ⟨i, n, h, kk, j + 1, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) h, hck, hj2, g19, g25⟩), ?_⟩)
+          (by decide +kernel) (by decide) h, hck, hj2, g19, g25⟩), ?_⟩)
     rw [μ_zl, μ_za, g19]
     exact inTree_lt (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_cut (j := 20) rfl, h25, hidx]; omega)
   · -- the root
@@ -166,9 +165,9 @@ theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have g19 : gOf [(19, .ptr 2 0)] (za.envAt k g st.data) 19 = (stepAt n kk (j + 1)).addr := gOf_ptr rfl hr
     refine .done _ (.inr ⟨2, _, at_node rt σ0 m0 fs ns node_zc (fact_zc rt σ0 m0 fs ns)
       (next_df (B := zc) (P' := PZc rt σ0 m0 fs ns) hA hm hpc (σ := [(19, .ptr 2 0)]) (p := 2) (lim := [])
-        (by heavy_decide) rfl (by heavy_decide) (fresh2_none (by decide)) (fun q hq => by cases hq)
+        (by decide +kernel) rfl (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
         ⟨i, n, h, kk, j + 1, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) h, hck, by omega, g19⟩), ?_⟩)
+          (by decide +kernel) (by decide) h, hck, by omega, g19⟩), ?_⟩)
     rw [μ_zc, μ_za]
     exact inTree_lt (gOf_cut rfl) (gOf_cut rfl) (by unfold phB; omega)
 
@@ -194,9 +193,9 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wZl ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := za) (P' := PZa rt σ0 m0 fs ns) (p := 3) (res := [])
-    hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
+    hfree hSr hpre hA (by decide) hm hpc (by decide +kernel) (by decide +kernel) (v := .var 19) (by decide +kernel)
     (x := (stepAt n kk j).blk) h19 hLx hM
-    (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
+    (fun r b n' hr2 hb => ?_) rfl (by simp) (by decide +kernel) (by decide +kernel) rfl rfl
     (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, j, by rw [hfx]; exact hcont g d2 rfl hM2, hck, hj1, h25⟩)
     fun st2 hA2 => .inr ⟨41, g, at_node rt σ0 m0 fs ns node_za (fact_za rt σ0 m0 fs ns) hA2, ?_⟩
@@ -229,9 +228,9 @@ theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wZc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := zr) (P' := PZr rt σ0 m0 fs ns) (p := 2) (res := [])
-    hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
+    hfree hSr hpre hA (by decide) hm hpc (by decide +kernel) (by decide +kernel) (v := .var 19) (by decide +kernel)
     (x := (stepAt n kk j).blk) h19 hLx hM
-    (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
+    (fun r b n' hr2 hb => ?_) rfl (by simp) (by decide +kernel) (by decide +kernel) rfl rfl
     (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, hi, hil, TreeAt.done (by rw [← hall, hfx]; exact hcont g d2 rfl hM2) hck⟩)
     fun st2 hA2 => .inr ⟨3, g, at_node rt σ0 m0 fs ns node_zr (fact_zr rt σ0 m0 fs ns) hA2, ?_⟩

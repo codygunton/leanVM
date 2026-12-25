@@ -210,7 +210,7 @@ theorem drainInLin_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n
   have cnt : ∀ q, InRange (reg st.data .rdi + BitVec.ofNat 64 poolCounter) 8 q → c.X.Shared lines d0.dmem q := by
     intro q hq
     rw [hA.rdi] at hq
-    refine .inl (.inl ⟨hA.T2, .inl ?_⟩)
+    refine .inl (.inl ⟨hA.T2, hA.T2, .inl ?_⟩)
     unfold InRange at hq ⊢
     unfold poolCounter at hq
     unfold poolBytes
