@@ -159,23 +159,20 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
     have hg : ∀ (l : Label) (j i : Nat), baseLabels.lookup (gotLabel l) = some j →
         (errNew.envAt k g st.data).regions[j]? = some (g i, 8) → g i = gotAddr l :=
       fun l j i hl hj => (Env.base_eq hj).symm.trans (hgot l j hl)
-    match r, hr with
-    | 0, hr => cases hr; rw [h17]; exact he.ok.frame_clean
-    | 1, hr => cases hr; rw [hfx.regs .rdi]; exact he.ok.clean_of_area he.res
-    | 2, hr => cases hr; rw [hfx.regs .rsi]; exact he.ok.clean_of_area he.prog
-    | 3, hr => cases hr; rw [hfx.regs .r8]; exact he.ok.clean_of_area he.pub
-    | 4, hr => cases hr; rw [hfx.regs .r9]; exact he.ok.clean_of_area he.vec
-    | 5, hr =>
-      cases hr; rw [hg "malloc" 5 18 (by decide) rfl]; exact he.ok.got_clean (by decide)
-    | 6, hr =>
-      cases hr; rw [hg "calloc" 6 19 (by decide) rfl]; exact he.ok.got_clean (by decide)
-    | 7, hr =>
-      cases hr; rw [hg "free" 7 20 (by decide) rfl]; exact he.ok.got_clean (by decide)
-    | 8, hr =>
-      cases hr; rw [hg "memcpy" 8 21 (by decide) rfl]; exact he.ok.got_clean (by decide)
-    | 9, hr =>
-      cases hr; rw [hg "bcmp" 9 22 (by decide) rfl]; exact he.ok.got_clean (by decide)
-    | _ + 10, hr => simp at hr
+    have hmem := List.mem_of_getElem? hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
+    rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [h17]; exact he.ok.frame_clean
+    · rw [hfx.regs .rdi]; exact he.ok.clean_of_area he.res
+    · rw [hfx.regs .rsi]; exact he.ok.clean_of_area he.prog
+    · rw [hfx.regs .r8]; exact he.ok.clean_of_area he.pub
+    · rw [hfx.regs .r9]; exact he.ok.clean_of_area he.vec
+    · rw [hg "malloc" 5 18 (by decide) rfl]; exact he.ok.got_clean (by decide)
+    · rw [hg "calloc" 6 19 (by decide) rfl]; exact he.ok.got_clean (by decide)
+    · rw [hg "free" 7 20 (by decide) rfl]; exact he.ok.got_clean (by decide)
+    · rw [hg "memcpy" 8 21 (by decide) rfl]; exact he.ok.got_clean (by decide)
+    · rw [hg "bcmp" 9 22 (by decide) rfl]; exact he.ok.got_clean (by decide)
   -- The call's registers.
   have hrsp1 : rspOf st1.data = c.fr.base := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
