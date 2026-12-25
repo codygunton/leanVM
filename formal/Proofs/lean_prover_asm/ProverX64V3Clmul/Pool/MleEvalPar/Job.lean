@@ -58,7 +58,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
     (fun p hp ↦ ⟨fun h ↦ hJ p hp (by rw [hrel (a := y.data) (p := p)]; exact words_inJ hwd h),
       fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf)
     fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
-      hown'⟩ ↦ ?_
+      hown', hthr⟩ ↦ ?_
   let dT := st1.data.dmem
   -- To the epilogue: the first row by the slot's tag bit, then the loop.
   have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 := by
@@ -134,14 +134,14 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hlive' hkT,
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot' hRdT fun l hl i hi h ↦ ?_⟩,
       fun i hi ↦ ?_, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hkl]; exact hb,
-      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn⟩,
+      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn, hthr⟩,
       fun _ h ↦ (nomatch h), .of_live_eq hkl⟩
     · have hq : InRange (gotAddr l + BitVec.ofNat 64 i) 1 (gotAddr l + BitVec.ofNat 64 i) := by
         simp [InRange]
       rcases h with h | h
       · exact (hoff _ (.inr (hscRet _ (hlowS _ h)))).2.1 l hl i hi hq
       · exact (hoff _ (.inl (hslJ _ h))).2.1 l hl i hi hq
-    · obtain ⟨hsa, hlv, hdis, hcown⟩ := hts i hi
+    · obtain ⟨hsa, hlv, hdis, hcown, htid, hword, hblk⟩ := hts i hi
       have hcm := hsa.2.2.2.2.2.2.2.2.1
       have hin : ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
           InScratch (scratchCell (tbs i) off) (lines i) q := fun q h ↦ .inl h
@@ -151,7 +151,8 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
         (fun p hp ↦ hout p (fun h ↦ hp (.inr (.inr (.inr h)))) (fun h ↦ hp (.inl h))
           (fun h ↦ hp (.inr (.inl h))) (hsome p fun h ↦ hp (.inr (.inr (.inl h)))))
         fun j hj hm h ↦ ?_, fun h ↦ by rw [hkl]; exact hlv h, hdis,
-        fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩⟩
+        fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩, (congrFun hthr.1 i).trans htid,
+        fun q hq ↦ ⟨hk' q (hmidE.2 q (hT.kept q (hword q hq).1)), fun h ↦ ?_, (hword q hq).2.2⟩, by rw [hkl]; exact hblk⟩
       · have hj' := hin _ (inRange_self_add hj (by decide))
         rcases h with h | h | h | h
         · exact (hoff _ (.inr (hscRet _ h))).2.2 i hi hj'
@@ -163,6 +164,11 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
         · have := hcm (q - scratchCell (tbs i) off).toNat hq
           rw [← hrel] at this
           simp_all
+      · obtain ⟨h1, h2, -⟩ := hword q hq
+        rcases hown' q h with h | h
+        · exact h2 h
+        · rw [← Option.not_isSome, h1] at h
+          cases h
 
 /-- **The trampoline's contract** (`JobSpec`): `mle_jobSpec_live` without its live blocks' clause. -/
 theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}

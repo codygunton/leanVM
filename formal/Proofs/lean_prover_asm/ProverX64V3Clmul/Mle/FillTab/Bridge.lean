@@ -598,7 +598,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
         · exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
         · exact threadBlock_ne_line _ _ he.symm
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown, hD.pub.cellW, hD.tls,
+      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown (hD.pool hT).closed, hD.pub.cellW, hD.tls,
         h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
         fun i hi ↦ by
           rw [hkeep _ (.inr (.inl (inRange_add_of_lt hi)))]

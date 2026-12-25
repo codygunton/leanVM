@@ -333,7 +333,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
       reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ st.data.df = false ∧
       ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
-        σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
+        σ'.live = σ.live ∧ (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧ SameThreads σ σ')
       ⟨m, Kraken.label! mleTrampoline⟩ := by
   have hS152 : 152 ≤ S := by omega
   have hr1 := hst.1
@@ -458,6 +458,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
     by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
+  have hthr := hpost.threads
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (fb m + 8#64).toNat ≤ p.toNat → ¬ σ.own p → (st1.data.dmem.get? p).isSome →
@@ -487,7 +488,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     hinv.tls_off.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
   refine .done _ ⟨by rw [hpc2, Nat.add_assoc, b0_next], hrsp2', ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_⟩, hdf2,
-    σ', hinv', hlive', hgot'.1, hkl, fun p hp ↦ ?_⟩
+    σ', hinv', hlive', hgot'.1, hkl, fun p hp ↦ ?_, hthr⟩
   · rw [hreg .rbx rfl]
     show st1.data.regs.get64 .rbx = _
     rw [hm1.regs _ _ hrbx]

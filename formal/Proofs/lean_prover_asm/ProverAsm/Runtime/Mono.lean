@@ -100,6 +100,9 @@ theorem RtPost.up {G : BitVec 64 → Prop} (hs : StackOk m S') (hle : S ≤ S')
   let ⟨hsv, hi, hl, hso, ho, hg⟩ := h
   ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg⟩
 
+/-- The threads' blocks and records that a call into the runtime keeps. -/
+theorem RtPost.threads {G : BitVec 64 → Prop} (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' := h.2.2.2.2.2.2
+
 /-- **A byte the runtime hands out is off the scratch stack**: it was the runtime's or unmapped at
 the call, and the scratch stack and the return address are neither (`RtPre`). -/
 theorem not_scratchRet_of_fresh (hpre : RtPre rt S σ m) {q : BitVec 64}
@@ -223,28 +226,79 @@ theorem StaticsReady.down {σ : RtState} {m : MachineData} {rs : List (BitVec 64
 theorem OnceErrnoSlot.down {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : OnceErrnoSlot S' m) : OnceErrnoSlot S m :=
   ⟨h.1, h.2.1, fun i hi hr => h.2.2 i hi (scratch_mono hs hle hr)⟩
 
-theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
-    TopologyInitSpec rt S' := fun σ =>
+/-- What `Once::call` reads for a setup, with less stack. -/
+theorem OnceVtable.down {σ : RtState} {vt cl : Label} {word : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S')
+    (h : OnceVtable S' σ vt cl word m) : OnceVtable S σ vt cl word m :=
+  ⟨h.1, h.2.1, fun p hp => ⟨fun h' => (h.2.2 p hp).1 (scratch_mono hs hle h'), (h.2.2 p hp).2⟩⟩
+
+/-- `hashmap_random_keys`' entry state, with less stack. -/
+theorem RandomInit.down {σ : RtState} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : RandomInit S' σ m) : RandomInit S σ m :=
+  let ⟨a, b, c, d, e, f, g, i⟩ := h
+  ⟨a, b, c, d, e, f, fun r hr => ⟨(g r hr).1, fun j hj =>
+    ⟨fun h' => ((g r hr).2 j hj).1 (scratch_mono hs hle h'), ((g r hr).2 j hj).2⟩⟩, i⟩
+
+/-- What `TOPOLOGY`'s setup reads of the image, with less stack. -/
+theorem TopoImage.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : TopoImage S' σ tb m) :
+    TopoImage S σ tb m :=
+  ⟨fun r hr => let ⟨a, b, c⟩ := h.1 r hr
+    ⟨a, b, fun p hp => ⟨fun h' => (c p hp).1 (scratch_mono hs hle h'), (c p hp).2⟩⟩, h.2⟩
+
+/-- `POOL`'s setup's statics apart from what it writes first, with less stack. -/
+theorem PoolInitSep.down {σ : RtState} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : PoolInitSep S' σ m) : PoolInitSep S σ m :=
+  let ⟨a, b, c, d⟩ := h
+  ⟨a, fun q hq => ⟨fun h' => (b q hq).1 (scratch_mono hs hle h'), (b q hq).2⟩, c,
+    fun q hq => ⟨fun h' => (d q hq).1 (scratch_mono hs hle h'), (d q hq).2⟩⟩
+
+/-- `SPAWN_HOOKS`' `tls_index`, with less stack. -/
+theorem SpawnHooksIndex.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S')
+    (h : SpawnHooksIndex S' σ tb m) : SpawnHooksIndex S σ tb m :=
+  let ⟨a, b, c, d⟩ := h
+  ⟨a, b, c, fun q hq => ⟨fun h' => (d q hq).1 (scratch_mono hs hle h'), (d q hq).2⟩⟩
+
+/-- The GOT slots of a setup that spawns, with less stack. -/
+theorem PoolSlots.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : PoolSlots S' σ tb m) :
+    PoolSlots S σ tb m := fun l hl =>
+  let ⟨a, b, c⟩ := h l hl
+  ⟨a, b, fun q hq => ⟨fun h' => (c q hq).1 (scratch_mono hs hle h'), (c q hq).2⟩⟩
+
+/-- What a setup that spawns reads of the image, with less stack. -/
+theorem PoolImage.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : PoolImage S' σ tb m) :
+    PoolImage S σ tb m :=
+  ⟨fun r hr => let ⟨a, b, c⟩ := h.1 r hr
+    ⟨a, b, fun p hp => ⟨fun h' => (c p hp).1 (scratch_mono hs hle h'), (c p hp).2⟩⟩, h.2⟩
+
+/-- What a new worker's start reads of the image, with less stack. -/
+theorem WorkerImage.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : WorkerImage S' σ tb m) :
+    WorkerImage S σ tb m :=
+  ⟨fun r hr => let ⟨a, b, c⟩ := h.1 r hr
+    ⟨a, b, fun p hp => ⟨fun h' => (c p hp).1 (scratch_mono hs hle h'), (c p hp).2⟩⟩, h.2⟩
+
+theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle : S ≤ S') :
+    TopologyInitSpec rt S' tb := fun σ =>
   SpecOrStop.weaken (h σ)
-    (fun _ ⟨a, mp, nw, ns, ga, w, sr, u, er, r⟩ =>
-      ⟨RtPre.down hle a, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga, w,
-        StaticsReady.down a.1 hle sr, u, OnceErrnoSlot.down a.1 hle er, r⟩)
+    (fun _ ⟨a, tl, mp, nw, ns, ga, w, sr, sk, u, ov, ri, ti, er, r⟩ =>
+      ⟨RtPre.down hle a, tl, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga, w,
+        StaticsReady.down a.1 hle sr, StaticsReady.down a.1 hle sk, u, OnceVtable.down a.1 hle ov, RandomInit.down a.1 hle ri,
+        TopoImage.down a.1 hle ti, OnceErrnoSlot.down a.1 hle er, r⟩)
     fun _ _ hm ⟨σ', T, a, b⟩ => ⟨σ', T, RtPost.up hm.1.1 hle a, b⟩
 
-theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S') :
-    PoolInitSpec rt S' off := fun σ T =>
+theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb off) (hle : S ≤ S') :
+    PoolInitSpec rt S' tb off := fun σ T =>
   SpecOrStop.weaken (h σ T)
-    (fun _ ⟨a, t, u, np, mp, nw, ns, ga, st, er, r⟩ =>
-      ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
-        fun hT => ⟨(st hT).1, StaticsReady.down a.1 hle (st hT).2⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
-    fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, e, f, g, sp, hk⟩ =>
-      ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d,
+    (fun _ ⟨a, tl, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
+      ⟨RtPre.down hle a, tl, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
+        fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
+        fun hT => let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
+          ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
+            WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
+    fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ =>
+      ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
         fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
         fun i h1 h2 => let ⟨sa, hc, hw, hl⟩ := g i h1 h2
           ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hc q hr
             ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩,
             fun q hr => let ⟨x, mp, y, _, z, w⟩ := hw q hr
-            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, sp, hk⟩
+            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, r⟩
 
 theorem EnvVarDbgProfSpec.up (h : EnvVarDbgProfSpec rt S) (hle : S ≤ S') :
     EnvVarDbgProfSpec rt S' := fun σ =>
@@ -265,7 +319,7 @@ theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb ce
       FreeSpec rt S' ∧
       FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S' ∧
       CxaThreadAtexitSpec rt S' ∧
-      TopologyInitSpec rt S' ∧ PoolInitSpec rt S' off ∧ EnvVarDbgProfSpec rt S' :=
+      TopologyInitSpec rt S' tb ∧ PoolInitSpec rt S' tb off ∧ EnvVarDbgProfSpec rt S' :=
   let ⟨_, _, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _, _, h17⟩ := h
   ⟨MemcpySpec.up h1 hle, MemmoveSpec.up h2 hle, MemsetSpec.up h3 hle, BcmpSpec.up h4 hle, MallocSpec.up h5 hle, CallocSpec.up h6 hle, ReallocSpec.up h7 hle, PosixMemalignSpec.up h8 hle,
     FreeSpec.up h9 hle, FutexWakeSpec.up h10 hle, TlsGetAddrSpec.up h11 hle, h12, Log10Spec.up h13 hle, CxaThreadAtexitSpec.up h14 hle, TopologyInitSpec.up h15 hle, PoolInitSpec.up h16 hle,

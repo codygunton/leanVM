@@ -258,13 +258,11 @@ theorem callee_off (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : S
     rw [Option.isNone_iff_eq_none.mp h'] at hsome
     cases hsome
 
-omit [Kraken.Labels] in
 /-- The runtime's memory at the start is the fragment's outer memory. -/
 theorem outF_own (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64} (hp : σ0.own p) :
     OutF S σ0 pool wp T sc m0 R p :=
   ⟨.inr (.inl hp), fun hk => (hoff p hk).1 hp⟩
 
-omit [Kraken.Labels] in
 /-- The stack below the frame is the fragment's outer memory. -/
 theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutF S σ0 pool wp T sc m0 R p :=
@@ -280,13 +278,13 @@ theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : 
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
   have hdr : ∀ hs : DispatchReads pool wp T cell m0.dmem q,
       ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := fun hs => by
-    obtain ⟨hsr, ho, -, hin⟩ := hF.sharedApart.2.2.2 q hs
+    obtain ⟨hsr, ho, -, hin⟩ := hF.sharedApart.2.2.2.1 q (.inl hs)
     exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
   rcases hq with hs | ⟨i, hi, h⟩
   · exact hdr hs
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
-    exact ⟨((hready.1.2.2.2.1 i hi).2.2.2 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
+    exact ⟨((hready.1.2.2.2.1 i hi).2.2.2.1 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
 
 omit [Kraken.Labels] in
 /-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/
@@ -372,7 +370,6 @@ theorem upTo_effOf (hbel : ∀ {p}, InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 
     fun a ha => ha.elim (hX a) fun ha => .inl (hbel (callee_scratch hstk hSr hrsp ha).1),
     fun r b n hr i hi h => h.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2, hk, hsv⟩
 
-omit [Host] in
 /-- `upTo_effOf` with the outer memory of a fragment that dispatches (`OutF`). -/
 theorem upTo_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData}
     (hrsp : rspOf d1 = fragBase m0) {E : Env} {W X : BitVec 64 → Prop}

@@ -250,7 +250,7 @@ theorem inRange_self (x : BitVec 64) : InRange x 1 x := by
 
 /-- **The dispatch's shared memory after a step of the runtime and a dispatch** that may regrow
 the scratches' lines and rewrite the pool's memory: the threads the same, the fixed shared bytes kept mapped, those but
-the pool's memory kept, the workers' array kept, the pool between two dispatches again, the runtime
+the pool's memory kept, the workers' array kept, the pool between two dispatches again and shut (`hen`), the runtime
 at `σ'` owning none of them, the scratches in place with lines `lines'` made of the memory the
 runtime could change (`RtMem`), live and apart from the runtime's memory and its GOT slots. -/
 theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
@@ -259,6 +259,7 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
     (hag : ∀ q, X.Fixed d q → ¬ (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) → d'.get? q = d.get? q)
     (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     (hpa : 2 ≤ X.T → PoolAt X.p X.wp X.T d')
+    (hen : 2 ≤ X.T → ∃ v, entryClosed ≤ v ∧ WordAt d' (X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (hown : ∀ q, X.Fixed d q → ¬ σ'.own q)
     (htls : TlsScratch σ' X.T X.tbs X.off lines' d')
     (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
@@ -296,7 +297,7 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
       · exact (hap q hm).1 hs
       · exact (h.pool hm.1).itApart (eq_of_inRange_one hi ▸ hm.2)
       · exact (hap q hm).2.1 hc) (hown _ (.inr (.inl (inRange_self _)))),
-    fun hT ↦ (h.pool hT).of_pool (hpa hT) (harr hT) fun q hq ↦ hown q (.inl ⟨hT, hq⟩),
+    fun hT ↦ (h.pool hT).of_pool (hpa hT) (harr hT) (fun q hq ↦ hown q (.inl ⟨hT, hq⟩)) (hen hT),
     htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell, h.cellsGot,
     hthr.2.trans h.thr, h.w0E, h.cellE, fun j hj hw ↦ h.constWork j hj (Disp.work_of harr hw),
     fun i hi q hq ↦ (h.cellsApart i hi q hq).imp_right (And.imp_right fun hn hw ↦ hn (Disp.work_of harr hw)),
@@ -349,10 +350,12 @@ theorem DispAt.of_step {X : Disp} {σ σ' : RtState} {lines lines' : Nat → Bit
     (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ X.T lines d q)
     (hla : LiveApart σ' d') (hgs : GotSlots σ' d') : DispAt X σ' lines' d' :=
+  have hP : ∀ hT : 2 ≤ X.T, PoolPre X.p X.wp X.T X.it X.cell σ d' := fun hT ↦
+    (h.pool hT).of_agree hT (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
+      fun h ↦ .inr (.inr (.inl (.inl h))))) (h.pool hT).own
   h.of_step_pool hthr (fun q hf ↦ by rw [hag q hf]; exact h.mapped q (Disp.shared_iff.mpr (.inl hf)))
     (fun q hf _ ↦ hag q hf) (fun hT q hq ↦ hag q (.inl ⟨hT, hT, .inr (.inl hq)⟩))
-    (fun hT ↦ ((h.pool hT).of_agree hT (σ' := σ) (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
-      fun h ↦ .inr (.inr (.inl (.inl h))))) (h.pool hT).own).pool) hown htls hnl hla hgs
+    (fun hT ↦ (hP hT).pool) (fun hT ↦ (hP hT).closed) hown htls hnl hla hgs
 
 end
 
