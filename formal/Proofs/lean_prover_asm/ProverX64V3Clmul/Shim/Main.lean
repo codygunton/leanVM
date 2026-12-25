@@ -373,7 +373,7 @@ theorem entry_final (G : Hyps PR C c x R cell tb off) :
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
       rcases ho' with rfl | rfl
       · exact .inl (hres p hp)
-      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
+      · exact .inr ⟨(c.outp, 32), by simp [Ctx.callObjs], hp⟩
     · -- The statics memory: apart from the entry's objects, the slot in the stack.
       obtain ⟨h1, h2, h3, h4, h5⟩ := he.sm p hp
       rw [hrdi, hrdx]

@@ -213,6 +213,12 @@ def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.jt, 20),
     (c.buf, c.cap)]
 
+/-- **The entry's objects a run writes or its caller owns**: `objs` but the jump table. What the other
+read-only data are apart from: two tables of the image are not known to be apart from each other
+(`ImageSectionsApart`), and no proof needs it. -/
+def callObjs (c : Ctx) : List (BitVec 64 × Nat) :=
+  [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.buf, c.cap)]
+
 end Ctx
 
 /-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
@@ -237,12 +243,12 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects, none of
   the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.callObjs, Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
-  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
+  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.callObjs
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
   /-- The statics memory: none of the runtime's memory nor of its GOT slots, off the entry's objects,
