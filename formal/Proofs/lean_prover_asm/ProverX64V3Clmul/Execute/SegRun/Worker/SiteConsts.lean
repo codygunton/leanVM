@@ -80,9 +80,10 @@ theorem errConsts_entry {S0 Sw j : Nat} (h : RtPre rt S0 σ m0) (hS : Sw + j ≤
   have h1 : S0 ≤ (rspOf m0).toNat := h.1.1
   have e : (rspOf m).toNat = (rspOf m0).toNat - j := by
     rw [hrsp]; exact rsp_sub (by omega)
-  refine ErrConstsAt.of_agree hc (m' := m) (fun p ⟨r, hr, hin⟩ ↦ ?_) h1 (by omega) (by omega)
-    (by omega)
-  exact agree_of_apart h (by omega) (hc.2 r hr).1 (hc.2 r hr).2.1 hw p hin
+  have hag : ∀ p, InRegions errConstRegions p → m.dmem.get? p = m0.dmem.get? p := by
+    rintro p ⟨r, hr, hin⟩
+    exact agree_of_apart h (by omega) (hc.2 r hr).1 (hc.2 r hr).2.1 hw p hin
+  exact ErrConstsAt.of_agree hc hag h1 (by omega) (by omega) (by omega)
 
 end
 
