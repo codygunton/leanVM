@@ -9,6 +9,7 @@ public meta import ProverX64V3Clmul.Ntt.Transform.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
+import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # `transform`'s plan: the walks between its cuts
@@ -68,11 +69,11 @@ quotient `q` of the message's length by `n_lanes`, `log_d = start + tz(q)`, `num
 def σ66 (q : Nat) : List (Nat × Sym) :=
   [(19, .ptr 0 632), (20, .var q), (21, .bin .add .W64 (.var 2) (.un .ctz .W64 (.var q))), (29, .load 1 16 8)]
 
-theorem w26_0 : edgeOk2 (σ66 40) entry c66 6 w26.S0 limF = true := by
-  decide +kernel
+theorem w26_0 : edgeOk2 (σ66 40) entry c66 6 w26.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w49_1 : edgeOk2 (σ66 42) entry c66 6 w49.S1 limF = true := by
-  decide +kernel
+theorem w49_1 : edgeOk2 (σ66 42) entry c66 6 w49.S1 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The entry walk's leaf at the division at 25: its operands, the message's length (RAX), `0` (RDX) and the
 lane count (RCX). -/
@@ -102,23 +103,23 @@ sym_walk w98b := run code jt cuts 98 (afterDiv 48 49 w83.S2)
 /-- The edge into `c106`: the plan's first bound on a group's layers, R15. -/
 def σ106 (S : SState) : List (Nat × Sym) := [(22, regV S .r15)]
 
-theorem w66_3 : edgeOk2 (σ106 w66.S3) c66 c106 7 w66.S3 limF = true := by
-  decide +kernel
+theorem w66_3 : edgeOk2 (σ106 w66.S3) c66 c106 7 w66.S3 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w66_4 : edgeOk2 (σ106 w66.S4) c66 c106 7 w66.S4 limF = true := by
-  decide +kernel
+theorem w66_4 : edgeOk2 (σ106 w66.S4) c66 c106 7 w66.S4 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w83_0 : edgeOk2 (σ106 w83.S0) c66 c106 7 w83.S0 limF = true := by
-  decide +kernel
+theorem w83_0 : edgeOk2 (σ106 w83.S0) c66 c106 7 w83.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w83_1 : edgeOk2 (σ106 w83.S1) c66 c106 7 w83.S1 limF = true := by
-  decide +kernel
+theorem w83_1 : edgeOk2 (σ106 w83.S1) c66 c106 7 w83.S1 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w98a_0 : edgeOk2 (σ106 w98a.S0) c66 c106 7 w98a.S0 limF = true := by
-  decide +kernel
+theorem w98a_0 : edgeOk2 (σ106 w98a.S0) c66 c106 7 w98a.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w98b_0 : edgeOk2 (σ106 w98b.S0) c66 c106 7 w98b.S0 limF = true := by
-  decide +kernel
+theorem w98b_0 : edgeOk2 (σ106 w98b.S0) c66 c106 7 w98b.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## `.L…_22` to `.L…_27` (`c140`) -/
 
@@ -127,11 +128,11 @@ sym_walk w106 := run code jt cuts c106.i c106.S
 /-- The edge into `c140`: the thread count's bound on the deep pass, RCX. -/
 def σ140 (S : SState) : List (Nat × Sym) := [(23, regV S .rcx)]
 
-theorem w106_0 : edgeOk2 (σ140 w106.S0) c106 c140 7 w106.S0 limF = true := by
-  decide +kernel
+theorem w106_0 : edgeOk2 (σ140 w106.S0) c106 c140 7 w106.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w106_2 : edgeOk2 (σ140 w106.S2) c106 c140 7 w106.S2 limF = true := by
-  decide +kernel
+theorem w106_2 : edgeOk2 (σ140 w106.S2) c106 c140 7 w106.S2 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## `.L…_27` to `.L…_29` (`c157`) -/
 
@@ -141,12 +142,12 @@ sym_walk w140 := run code jt cuts c140.i c140.S
 its start (`56(%rsp)`). -/
 def σ157 (S : SState) : List (Nat × Sym) := [(24, regV S .rax), (25, regV S .rbp), (26, memV S 0 64)]
 
-theorem w140_0 : edgeOk2 (σ157 w140.S0) c140 c157 7 w140.S0 limF = true := by
-  decide +kernel
+theorem w140_0 : edgeOk2 (σ157 w140.S0) c140 c157 7 w140.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The division at 156, continued at the cut `c157`. -/
-theorem w140_1 : edgeOk2 (σ157 (afterDiv 50 51 w140.S1)) c140 c157 7 (afterDiv 50 51 w140.S1) limF = true := by
-  decide +kernel
+theorem w140_1 : edgeOk2 (σ157 (afterDiv 50 51 w140.S1)) c140 c157 7 (afterDiv 50 51 w140.S1) limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## `.L…_29` to `.L…_33` (`c180`) and `.L…_75` (`c430`) -/
 
@@ -155,18 +156,18 @@ sym_walk w157 := run code jt cuts c157.i c157.S
 /-- The edge into `c180` and `c430`: `max_g`'s bound (`160(%rsp)`). -/
 def σ180 (S : SState) : List (Nat × Sym) := [(27, memV S 0 168)]
 
-theorem w157_0 : edgeOk2 (σ180 w157.S0) c157 c180 7 w157.S0 limF = true := by
-  decide +kernel
+theorem w157_0 : edgeOk2 (σ180 w157.S0) c157 c180 7 w157.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w157_1 : edgeOk2 (σ180 w157.S1) c157 c180 7 w157.S1 limF = true := by
-  decide +kernel
+theorem w157_1 : edgeOk2 (σ180 w157.S1) c157 c180 7 w157.S1 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- Into `c430` with the source's tag `3` (`Lanes`). -/
-theorem w157_2 : edgeOk2 (σ180 w157.S2 ++ [(32, .lit 3)]) c157 c430 7 w157.S2 limF = true := by
-  decide +kernel
+theorem w157_2 : edgeOk2 (σ180 w157.S2 ++ [(32, .lit 3)]) c157 c430 7 w157.S2 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem w157_3 : edgeOk2 (σ180 w157.S2) c157 c180 7 w157.S2 limF = true := by
-  decide +kernel
+theorem w157_3 : edgeOk2 (σ180 w157.S2) c157 c180 7 w157.S2 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## `.L…_33` to `.L…_36` (`c196`) -/
 
@@ -174,12 +175,12 @@ sym_walk w180 := run code jt cuts c180.i c180.S
 
 sym_walk w191 := run code jt cuts 191 (afterDiv 52 53 w180.S1)
 
-theorem w191_0 : edgeOk2 [(28, .var 52), (39, .load 1 8 8)] c180 c196 7 w191.S0 limF = true := by
-  decide +kernel
+theorem w191_0 : edgeOk2 [(28, .var 52), (39, .load 1 8 8)] c180 c196 7 w191.S0 limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The division at 195, continued at the cut `c196`. -/
-theorem w180_0 : edgeOk2 [(28, .var 54), (39, .load 1 8 8)] c180 c196 7 (afterDiv 54 55 w180.S0) limF = true := by
-  decide +kernel
+theorem w180_0 : edgeOk2 [(28, .var 54), (39, .load 1 8 8)] c180 c196 7 (afterDiv 54 55 w180.S0) limF = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## The plan's leaves: stops, divisions -/
 

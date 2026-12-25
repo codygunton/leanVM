@@ -166,16 +166,16 @@ theorem wEntry_0 : exitOk 176 entry.toCut wEntry.S0 (.var 16) [(0, 0, 176)] = tr
 
 sym_walk w15 := run code (jumpTable code) cuts c15.i c15.S
 theorem w15_0 :
-    edgeOk2 ([(29, .bin .add .W64 (.var 42) (dtpS))]) c15 c16 4 w15.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([(29, .bin .add .W64 (.var 42) (dtpS))]) c15 c16 4 w15.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w15_cov :
     (c15.dirty ++ []).all (covered [(29, .bin .add .W64 (.var 42) (dtpS))] [] c15 c16) = true := by
   decide +kernel
 
 sym_walk w16 := run code (jumpTable code) cuts c16.i c16.S
 theorem w16_0 :
-    edgeOk2 ([(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)]) c16 c17 5 w16.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)]) c16 c17 5 w16.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w16_cov :
     (c16.dirty ++ []).all
       (covered [(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)] [] c16 c17) = true := by
@@ -183,8 +183,8 @@ theorem w16_cov :
 
 sym_walk w17 := run code (jumpTable code) cuts c17.i c17.S
 theorem w17_0 :
-    edgeOk2 ([(23, .load 5 0 8), (30, .var 4)]) c17 head 7 w17.S0 [(0, 8, 88)] = true := by
-  decide +kernel
+    edgeOk2 ([(23, .load 5 0 8), (30, .var 4)]) c17 head 7 w17.S0 [(0, 8, 88)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w17_cov :
     (c17.dirty ++ [(0, 8, 88)]).all (covered [(23, .load 5 0 8), (30, .var 4)] [] c17 head) = true := by
   decide +kernel
@@ -209,8 +209,8 @@ theorem wD64_5_rsp : wD64.S5.reg .rsp = some (.ptr 0 0) := by
 theorem wD64_7 :
     edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, v43S),
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
-      head c98 9 wD64.S7 [(0, 24, 120)] = true := by
-  decide +kernel
+      head c98 9 wD64.S7 [(0, 24, 120)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 sym_walk wD32 := run code (jumpTable code) cuts 59 (afterDiv wHead.S1)
 theorem wD32_5 :
@@ -230,8 +230,8 @@ theorem headReg_cov :
 theorem wD32_7 :
     edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, v43S),
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
-      head c98 9 wD32.S7 [(0, 24, 120)] = true := by
-  decide +kernel
+      head c98 9 wD32.S7 [(0, 24, 120)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 /-- The head's frame writes, in `.L…_13`'s dirty ranges. -/
 theorem head98_cov :
     (head.dirty ++ [(0, 24, 120)]).all
@@ -242,8 +242,8 @@ theorem head98_cov :
 
 sym_walk w365 := run code (jumpTable code) cuts c365.i c365.S
 theorem w365_0 :
-    edgeOk2 ([]) c365 c98 9 w365.S0 [(8, 32, 33)] = true := by
-  decide +kernel
+    edgeOk2 ([]) c365 c98 9 w365.S0 [(8, 32, 33)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w365_cov : (c365.dirty ++ [(8, 32, 33)]).all (covered [] [] c365 c98) = true := by
   decide +kernel
 /-- The state byte's write: `0`, alive. -/
@@ -254,8 +254,8 @@ sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S
 theorem w98_3 :
     edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
-      c98 c192 14 w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
-  decide +kernel
+      c98 c192 14 w98.S3 [(0, 16, 128), (8, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 /-- The frame's and the borrow flag's writes, in `c192`'s dirty ranges. -/
 theorem w98_3_cov :
     (c98.dirty ++ [(0, 16, 128), (8, 0, 8)]).all
@@ -268,8 +268,8 @@ theorem w98_3_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S3.mem == s
 theorem w98_7 :
     edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
-      c98 c192 14 w98.S7 [(0, 16, 128), (8, 0, 32)] = true := by
-  decide +kernel
+      c98 c192 14 w98.S7 [(0, 16, 128), (8, 0, 32)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w98_8 :
     callOk2 ([(69, .load 8 24 8), (70, v70S)])
       [] [] c98 c379 14 w98.S8 [(0, 0, 104), (8, 0, 8)] [(8, 8, 24)] [] = true := by
@@ -289,8 +289,8 @@ theorem w98_8_cov :
   decide +kernel
 theorem w98_9 :
     edgeOk2 ([(69, .load 8 24 8), (73, .load 8 24 8), (70, v70S)])
-      c98 c117 14 w98.S9 [(0, 16, 104), (8, 0, 8)] = true := by
-  decide +kernel
+      c98 c117 14 w98.S9 [(0, 16, 104), (8, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w98_9_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S9.mem == some (.lit m1, i)) = true := by
   decide +kernel
 /-- The frame's and the borrow flag's writes, in `c117`'s dirty ranges. -/
@@ -301,15 +301,15 @@ theorem w98_9_cov :
 
 sym_walk w379 := run code (jumpTable code) cuts c379.i c379.S
 theorem w379_0 :
-    edgeOk2 ([(73, .load 8 24 8)]) c379 c117 14 w379.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([(73, .load 8 24 8)]) c379 c117 14 w379.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w379_cov : (c379.dirty ++ []).all (covered [(73, .load 8 24 8)] [] c379 c117) = true := by
   decide +kernel
 
 sym_walk w117 := run code (jumpTable code) cuts c117.i c117.S
 theorem w117_0 :
-    edgeOk2 ([(45, v45S), (46, .var 73)]) c117 c138 14 w117.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([(45, v45S), (46, .var 73)]) c117 c138 14 w117.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w117_0_cov : (c117.dirty ++ []).all (covered [(45, v45S), (46, .var 73)] [] c117 c138) = true := by
   decide +kernel
 theorem w117_1 :
@@ -328,8 +328,8 @@ theorem w117_1_cov :
 
 sym_walk w132 := run code (jumpTable code) cuts c132.i c132.S
 theorem w132_0 :
-    edgeOk2 ([(45, v45S2), (46, v46S)]) c132 c138 14 w132.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([(45, v45S2), (46, v46S)]) c132 c138 14 w132.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w132_cov : (c132.dirty ++ []).all (covered [(45, v45S2), (46, v46S)] [] c132 c138) = true := by
   decide +kernel
 
@@ -337,8 +337,8 @@ sym_walk w138 := run code (jumpTable code) cuts c138.i c138.S
 theorem w138_3 :
     edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
-      c138 c192 14 w138.S3 [(0, 16, 128), (8, 24, 32), (14, 0, 64)] = true := by
-  decide +kernel
+      c138 c192 14 w138.S3 [(0, 16, 128), (8, 24, 32), (14, 0, 64)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 /-- The frame's and the length's writes, in `c192`'s dirty ranges (the line's, region `14`, are
 the lines'). -/
 theorem w138_3_cov :
@@ -370,37 +370,37 @@ def σ240n : List (Nat × Sym) := [(58, .ptr 15 8), (56, v56S'), (57, v57S), (59
 
 sym_walk w192 := run code (jumpTable code) cuts c192.i c192.S
 theorem w192_3 :
-    edgeOk2 ([]) c192 c306 14 w192.S3 [] = true := by
-  decide +kernel
+    edgeOk2 ([]) c192 c306 14 w192.S3 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_4 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
-      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S3 [] = true := by
-  decide +kernel
+      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S3 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_5 :
     edgeOk2 ([(58, v58S), (56, .var 48), (57, .var 49), (59, v59S)])
-      c192 c240 14 w192.S4 [] = true := by
-  decide +kernel
+      c192 c240 14 w192.S4 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_6 :
-    edgeOk2 ([]) c192 c306 14 w192.S5 [] = true := by
-  decide +kernel
+    edgeOk2 ([]) c192 c306 14 w192.S5 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_7 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
-      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S5 [] = true := by
-  decide +kernel
+      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S5 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_8 :
-    edgeOk2 ([]) c192 c306 14 w192.S6 [(14, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([]) c192 c306 14 w192.S6 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_9 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c192 c192 14 w192.S6 [(14, 0, 8)] = true := by
-  decide +kernel
+      c192 c192 14 w192.S6 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w192_10 :
-    edgeOk2 ([(56, .var 52), (57, .var 53)]) c192 c210 15 w192.S7 [(14, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([(56, .var 52), (57, .var 53)]) c192 c210 15 w192.S7 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- A padding lane's first word: `0`. -/
 theorem w192_zero : (List.range 8).all (fun i ↦ findWrite 14 i w192.S6.mem == some (.lit 0, i) &&
@@ -409,17 +409,17 @@ theorem w192_zero : (List.range 8).all (fun i ↦ findWrite 14 i w192.S6.mem == 
 
 sym_walk w210 := run code (jumpTable code) cuts c210.i c210.S
 theorem w210_0 :
-    edgeOk2 ([(56, v56S), (57, v57S)]) c210 c210 15 w210.S0 [(15, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([(56, v56S), (57, v57S)]) c210 c210 15 w210.S0 [(15, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w210_1 :
-    edgeOk2 ([]) c210 c306 14 w210.S1 [(15, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([]) c210 c306 14 w210.S1 [(15, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w210_2 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c210 c192 14 w210.S1 [(15, 0, 8)] = true := by
-  decide +kernel
+      c210 c192 14 w210.S1 [(15, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- A padding lane's word: `0`. -/
 theorem w210_zero : (List.range 8).all (fun i ↦ findWrite 15 i w210.S0.mem == some (.lit 0, i) &&
@@ -428,27 +428,27 @@ theorem w210_zero : (List.range 8).all (fun i ↦ findWrite 15 i w210.S0.mem == 
 
 sym_walk w240 := run code (jumpTable code) cuts c240.i c240.S
 theorem w240_0 :
-    edgeOk2 ([]) c240 c306 14 w240.S0 [(14, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([]) c240 c306 14 w240.S0 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w240_1 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c240 c192 14 w240.S0 [(14, 0, 8)] = true := by
-  decide +kernel
+      c240 c192 14 w240.S0 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w240_2 :
     edgeOk2 ([(58, .ptr 15 8), (56, v56S'), (57, v57S), (59, v59S2)])
-      c240 c240 14 w240.S1 [(14, 0, 8)] = true := by
-  decide +kernel
+      c240 c240 14 w240.S1 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w240_3 :
-    edgeOk2 ([]) c240 c306 14 w240.S2 [(14, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([]) c240 c306 14 w240.S2 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w240_4 :
     edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
       (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
       (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c240 c192 14 w240.S2 [(14, 0, 8)] = true := by
-  decide +kernel
+      c240 c192 14 w240.S2 [(14, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- A message lane's word: the message's. -/
 theorem w240_copy : (List.range 8).all (fun i ↦
@@ -459,8 +459,8 @@ theorem w240_copy : (List.range 8).all (fun i ↦
 
 sym_walk w306 := run code (jumpTable code) cuts c306.i c306.S
 theorem w306_0 :
-    edgeOk2 ([]) c306 c23 14 w306.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([]) c306 c23 14 w306.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w306_1 :
     callOk2 ([(60, v60S), (61, v61S)]) [] [] c306 c322 14 w306.S1 [(0, 0, 8)] [] [] = true := by
   decide +kernel
@@ -496,8 +496,8 @@ theorem w322_0 :
 theorem w322_1 :
     edgeOk2 ([(67, .bin .add .W64 (.var 44) (.var 60)), (68, .bin .add .W64 (.var 60) (.var 54)),
       (66, v66S), (62, .bin .add .W64 (.var 44) (.var 60)), (63, v63S), (64, v64S), (65, .lit 0)])
-      c322 c334 14 w322.S1 [] = true := by
-  decide +kernel
+      c322 c334 14 w322.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The stream copy's last `memcpy`: from the bytes the first and the blocks copied, the rest. -/
 def vLastS (v : Sym) (base : Nat) : Sym := .bin .add .W64 (.bin .or .W64 v (.var 60)) (.var base)
@@ -518,8 +518,8 @@ theorem w322_1_cov : (c322.dirty ++ []).all (covered [(67, .bin .add .W64 (.var 
 sym_walk w334 := run code (jumpTable code) cuts c334.i c334.S
 theorem w334_0 :
     edgeOk2 ([(67, .bin .add .W64 (.var 67) (.lit 64)), (68, .bin .add .W64 (.var 68) (.lit 64)),
-      (65, .bin .add .W64 (.lit 64) (.var 65))]) c334 c334 14 w334.S0 [(14, 0, 64)] = true := by
-  decide +kernel
+      (65, .bin .add .W64 (.lit 64) (.var 65))]) c334 c334 14 w334.S0 [(14, 0, 64)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w334_1 :
     callOk2 ([]) [] [] c334 c354 14 w334.S1 [(0, 0, 8), (14, 0, 64)] [] [] = true := by
   decide +kernel
@@ -541,16 +541,16 @@ theorem w334_1_cov : (c334.dirty ++ [(0, 0, 8)]).all
 
 sym_walk w354 := run code (jumpTable code) cuts c354.i c354.S
 theorem w354_0 :
-    edgeOk2 ([]) c354 c30 14 w354.S0 [] = true := by
-  decide +kernel
+    edgeOk2 ([]) c354 c30 14 w354.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 theorem w354_0_cov : (c354.dirty ++ []).all (covered [] [] c354 c30) = true := by
   decide +kernel
 
 sym_walk w30 := run code (jumpTable code) cuts c30.i c30.S
 theorem w30_1 :
-    edgeOk2 ([(30, .bin .add .W64 (.var 30) (.lit 1))]) c30 head 9 w30.S1 [(8, 0, 8)] = true := by
-  decide +kernel
+    edgeOk2 ([(30, .bin .add .W64 (.var 30) (.lit 1))]) c30 head 9 w30.S1 [(8, 0, 8)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem w30_0 : exitOk 176 c30.toCut w30.S0 (.var 16) [(8, 0, 8)] = true := by
   decide +kernel
 theorem w30_cov : (c30.dirty ++ [(8, 0, 8)]).all

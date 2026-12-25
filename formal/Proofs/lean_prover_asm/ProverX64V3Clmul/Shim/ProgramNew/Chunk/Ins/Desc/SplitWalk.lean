@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitEnd
+public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitEnd
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 
@@ -105,7 +106,7 @@ def saChk (i : Nat) : Bool :=
   walkOk (run code jt ecuts (SA' i).i (SA' i).S)
     [([(c81, true)], .at stopAt, fun S0 => decide (S0.reg .rsp = some (.ptr 0 8))),
      ([(c81, false)], .at (SB i).i, fun S1 =>
-       edgeOk2 [] (SA' i) (SB i) 12 S1 [] && writesWithin S1 [])] &&
+       edgeOkF 18 [] (SA' i) (SB i) 12 S1 [] && writesWithin S1 [])] &&
   (SA' i).dirty.all (covered [] [] (SA' i) (SB i))
 
 /-- `SB i`: the new node's `parent` and length, the keys' `memcpy`. -/
@@ -151,7 +152,7 @@ def c2Chk (i : Nat) : Bool :=
       decide (S0.reg .rdx = some (.lit (8 * (sxlen i - sidx i)))) && lenW i S0)]
   else
     walkOk (run code jt ecuts (C2 i).i (C2 i).S) [([], .at (E i).i, fun S0 =>
-      edgeOk2 [] (C2 i) (E i) 13 S0 (wLim S0) && writesWithin S0 (wLim S0) &&
+      edgeOkF 18 [] (C2 i) (E i) 13 S0 (wLim S0) && writesWithin S0 (wLim S0) &&
       LimOk (wLim S0) && ((C2 i).dirty ++ wLim S0).all (covS [] (C2 i) (E i)) && lenW i S0)]
 
 /-- `M1 i`: the values' `memmove` from the key on. -/
@@ -169,7 +170,7 @@ def m1Chk (i : Nat) : Bool :=
 /-- `M2 i`: to `E i`, nothing written. -/
 def m2Chk (i : Nat) : Bool :=
   walkOk (run code jt ecuts (M2 i).i (M2 i).S) [([], .at (E i).i, fun S0 =>
-    edgeOk2 [] (M2 i) (E i) 13 S0 [] && writesWithin S0 [])] &&
+    edgeOkF 18 [] (M2 i) (E i) 13 S0 [] && writesWithin S0 [])] &&
   (M2 i).dirty.all (covS [] (M2 i) (E i))
 
 /-- `E i`: the key's entry, then a new root or the climb; the capacity `2^64 - 1` leaf (through
@@ -178,10 +179,10 @@ def eChk (i : Nat) : Bool :=
   walkOk (run code jt ecuts (E i).i (E i).S)
     [([(c97, true)], .at label_224Offset, fun _ => true),
      ([(cpar, true), (c97, false)], .at NR.i, fun S1 =>
-       edgeOk2 (σNR i) (E i) NR 11 S1 (wLim S1) && decide (EndW i S1 (wLim S1)) &&
+       edgeOkF 18 (σNR i) (E i) NR 11 S1 (wLim S1) && decide (EndW i S1 (wLim S1)) &&
        ((E i).dirty ++ wLim S1).all (covS (σNR i) (E i) NR)),
      ([(cpar, false), (c97, false)], .at Cl.i, fun S2 =>
-       edgeOk2 (σCl i) (E i) Cl 11 S2 (wLim S2) && decide (EndW i S2 (wLim S2)) &&
+       edgeOkF 18 (σCl i) (E i) Cl 11 S2 (wLim S2) && decide (EndW i S2 (wLim S2)) &&
        ((E i).dirty ++ wLim S2).all (covS (σCl i) (E i) Cl))]
 
 theorem sa_ok : ∀ i < 12, saChk i = true := by decide +kernel
@@ -210,7 +211,7 @@ theorem sa_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11
   simp only [saChk, Bool.and_eq_true] at h
   obtain ⟨S0, S1, hw, h0, h1⟩ := walkOk2 h.1
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h0 h1
-  exact sa_step hr hS hw h0 h1.1 h1.2 h.2 hA
+  exact sa_step hr hS hw h0 (edgeOk2_of_edgeOkF h1.1) h1.2 h.2 hA
 
 theorem sb_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
     {cj w i : Nat} (hi : i ≤ 11) :
@@ -243,7 +244,7 @@ theorem m2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11
   simp only [m2Chk, Bool.and_eq_true] at h
   obtain ⟨S0, hw, h0⟩ := walkOk1 h.1
   simp only [Bool.and_eq_true] at h0
-  exact step_m2 hr hS hw h0.1 h0.2 h.2
+  exact step_m2 hr hS hw (edgeOk2_of_edgeOkF h0.1) h0.2 h.2
 
 /-- **`C2 i` to `E i`**, through the `memmove`s when the key is not its half's last. -/
 theorem c2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv : MemmoveSpec Sr)
@@ -266,14 +267,15 @@ theorem c2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv :
     simp only [lenW, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at h
     obtain ⟨ok, ww, hl, cov, l11, l12, wl⟩ := h
     have heq : sidx i = sxlen i := by have := (split_nums hi).2.2.1; omega
-    exact step_c2e hr hS hi heq hw ok ww hl cov l11 l12 wl
+    exact step_c2e hr hS hi heq hw (edgeOk2_of_edgeOkF ok) ww hl cov l11 l12 wl
 
 theorem e_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) :
     r.Reach S (E i) (SP rt r cj w (QM2 i)) fun st ↦
       r.In S Cl (PC rt r cj w) st ∨ r.In S NR (PNR rt r cj w) st := by
   obtain ⟨S0, S1, S2, hw, -, h1, h2⟩ := walkOk3 (e_ok i (by omega))
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h1 h2
-  exact step_e hr hS hi hw h1.1.1 h1.1.2 h1.2 h2.1.1 h2.1.2 h2.2
+  exact step_e hr hS hi hw (edgeOk2_of_edgeOkF h1.1.1) h1.1.2 h1.2 (edgeOk2_of_edgeOkF h2.1.1)
+    h2.1.2 h2.2
 
 /-- **A full leaf's split**, given the copies' contracts: `SA i` to the climb, a new root, or
 `malloc`'s failure. -/

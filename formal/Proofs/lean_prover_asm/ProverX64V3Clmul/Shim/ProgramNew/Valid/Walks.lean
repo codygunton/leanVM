@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Valid.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # `Program::new`'s check: the walks
@@ -74,142 +75,142 @@ sym_walk w121 := run code jumpTargets cutsV (chk label_121Offset).i (chk label_1
 /-! ## The edges (each leaf's state checked here, in the walks' module) -/
 
 /-- `valid0`: `n` fails, to `err`. -/
-theorem eV0e : edgeOk2 [] valid0 err 11 wV0.S0 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eV0e : edgeOk2 [] valid0 err 11 wV0.S0 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- `valid0` to the head. -/
-theorem eV0h : edgeOk2 σV0 valid0 head 11 wV0.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eV0h : edgeOk2 σV0 valid0 head 11 wV0.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to `err`. -/
-theorem eHe1 : edgeOk2 [] head err 11 wHead.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHe1 : edgeOk2 [] head err 11 wHead.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to `err`. -/
-theorem eHe3 : edgeOk2 [] head err 11 wHead.S3 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHe3 : edgeOk2 [] head err 11 wHead.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to `err`. -/
-theorem eHe5 : edgeOk2 [] head err 11 wHead.S5 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHe5 : edgeOk2 [] head err 11 wHead.S5 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to `err`. -/
-theorem eHe7 : edgeOk2 [] head err 11 wHead.S7 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHe7 : edgeOk2 [] head err 11 wHead.S7 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to `err`. -/
-theorem eHe8 : edgeOk2 [] head err 11 wHead.S8 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHe8 : edgeOk2 [] head err 11 wHead.S8 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The head to the jump. -/
-theorem eHj : edgeOk2 σJt head jt 24 wHead.S8 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem eHj : edgeOk2 σJt head jt 24 wHead.S8 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- The jump to the arms. -/
 theorem eJt : ∀ t < 6, edgeOk2 [] jt (chk (armIdx.getD t 0)) 24 wJt.S0 [(0, 0, fsz)] = true := by
   decide +kernel
 
 /-- .LBB188_102 to `err`. -/
-theorem e102e : edgeOk2 [] (chk label_102Offset) err 11 w102.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e102e : edgeOk2 [] (chk label_102Offset) err 11 w102.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_102 to .LBB188_104. -/
 theorem e102n : edgeOk2 [] (chk label_102Offset) (chk label_104Offset) 24 w102.S1
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_104 to `err`. -/
-theorem e104e : edgeOk2 [] (chk label_104Offset) err 11 w104.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e104e : edgeOk2 [] (chk label_104Offset) err 11 w104.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_104 to .LBB188_106. -/
 theorem e104n : edgeOk2 [] (chk label_104Offset) (chk label_106Offset) 24 w104.S1
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e1 : edgeOk2 [] (chk label_106Offset) err 11 w106.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e1 : edgeOk2 [] (chk label_106Offset) err 11 w106.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e3 : edgeOk2 [] (chk label_106Offset) err 11 w106.S3 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e3 : edgeOk2 [] (chk label_106Offset) err 11 w106.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e5 : edgeOk2 [] (chk label_106Offset) err 11 w106.S5 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e5 : edgeOk2 [] (chk label_106Offset) err 11 w106.S5 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e7 : edgeOk2 [] (chk label_106Offset) err 11 w106.S7 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e7 : edgeOk2 [] (chk label_106Offset) err 11 w106.S7 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e9 : edgeOk2 [] (chk label_106Offset) err 11 w106.S9 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e9 : edgeOk2 [] (chk label_106Offset) err 11 w106.S9 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to `err`. -/
-theorem e106e11 : edgeOk2 [] (chk label_106Offset) err 11 w106.S11 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e106e11 : edgeOk2 [] (chk label_106Offset) err 11 w106.S11 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_106 to .LBB188_118. -/
 theorem e106n : edgeOk2 [] (chk label_106Offset) (chk label_118Offset) 24 w106.S11
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_126 to `err`. -/
-theorem e126e2 : edgeOk2 [] (chk label_126Offset) err 11 w126.S2 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e126e2 : edgeOk2 [] (chk label_126Offset) err 11 w126.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_126 to `err`. -/
-theorem e126e3 : edgeOk2 [] (chk label_126Offset) err 11 w126.S3 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e126e3 : edgeOk2 [] (chk label_126Offset) err 11 w126.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_126 to `err`. -/
-theorem e126e4 : edgeOk2 [] (chk label_126Offset) err 11 w126.S4 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e126e4 : edgeOk2 [] (chk label_126Offset) err 11 w126.S4 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_126 to .LBB188_106. -/
 theorem e126n2 : edgeOk2 [] (chk label_126Offset) (chk label_106Offset) 24 w126.S2
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_126 to .LBB188_106. -/
 theorem e126n4 : edgeOk2 [] (chk label_126Offset) (chk label_106Offset) 24 w126.S4
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_121 to `err`. -/
-theorem e121e1 : edgeOk2 [] (chk label_121Offset) err 11 w121.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e121e1 : edgeOk2 [] (chk label_121Offset) err 11 w121.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_121 to `err`. -/
-theorem e121e2 : edgeOk2 [] (chk label_121Offset) err 11 w121.S2 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e121e2 : edgeOk2 [] (chk label_121Offset) err 11 w121.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_121 to `err`. -/
-theorem e121e3 : edgeOk2 [] (chk label_121Offset) err 11 w121.S3 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e121e3 : edgeOk2 [] (chk label_121Offset) err 11 w121.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_121 to `err`. -/
-theorem e121e4 : edgeOk2 [] (chk label_121Offset) err 11 w121.S4 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e121e4 : edgeOk2 [] (chk label_121Offset) err 11 w121.S4 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_121 to .LBB188_118. -/
 theorem e121n : edgeOk2 [] (chk label_121Offset) (chk label_118Offset) 24 w121.S4
-    [(0, 0, fsz)] = true := by
-  decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_118 to `err`. -/
-theorem e118e : edgeOk2 [] (chk label_118Offset) err 11 w118.S1 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e118e : edgeOk2 [] (chk label_118Offset) err 11 w118.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_118 to the head at the next instruction. -/
-theorem e118h : edgeOk2 σNext (chk label_118Offset) head 11 w118.S2 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e118h : edgeOk2 σNext (chk label_118Offset) head 11 w118.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- .LBB188_118 to the IV. -/
-theorem e118i : edgeOk2 [] (chk label_118Offset) iv 11 w118.S2 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e118i : edgeOk2 [] (chk label_118Offset) iv 11 w118.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 end
 

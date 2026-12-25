@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # A new root: the walks
@@ -48,11 +49,14 @@ def σNBG : List (Nat × Sym) :=
 `parent_idx`, the new root. -/
 def limNB : List (Nat × Nat × Nat) := [(0, 0, fsz), (11, 0, 368), (12, 0, 368), (13, 0, 464)]
 
-theorem ok_NRC : edgeOk2 [] NR NC 13 wNR.S0 [(0, 0, fsz)] = true := by decide +kernel
+theorem ok_NRC : edgeOk2 [] NR NC 13 wNR.S0 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem ok_NCM : callOk2 [] [(.rax, 96)] [] NC NM 13 wNC.S0 [(0, 0, fsz)] [] [] = true := by
   decide +kernel
-theorem ok_NMB : edgeOk2 [] NM NB 13 wNM.S0 [] = true := by decide +kernel
-theorem ok_NBG : edgeOk2 σNBG NB PG 11 wNB.S2 limNB = true := by decide +kernel
+theorem ok_NMB : edgeOk2 [] NM NB 13 wNM.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem ok_NBG : edgeOk2 σNBG NB PG 11 wNB.S2 limNB = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 theorem ww_NR : writesWithin wNR.S0 [(0, 0, fsz)] = true := by decide +kernel
 theorem ww_NC : writesWithin wNC.S0 [(0, 0, fsz)] = true := by decide +kernel

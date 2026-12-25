@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Walk
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.Div
+public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.StepCuts
@@ -23,7 +24,7 @@ A leaf's checks:
 
 - `callLeaf`: a call of `l` returning to `B`, its arguments `RDI = q + od`, `RSI = q' + os`,
   `RDX = len`, the frame's writes `lim`, `callOk2` under `σ`.
-- `atLeaf`: at `B`, `edgeOk2` under `σ` with new regions from `p`, the writes `lim`.
+- `atLeaf`: at `B`, `edgeOk2` (by `edgeOkF`) under `σ` with new regions from `p`, the writes `lim`.
 - `wordsAt S r o v n`: the leaf's writes put `v` (`n` bytes) at `o` of region `r`.
 -/
 
@@ -78,9 +79,11 @@ theorem m3_spec {w : Option (List Leaf)} {P : Leaf → Leaf → Leaf → Bool} (
 def wordsAt (S : SState) (r o : Nat) (v : Sym) (n : Nat) : Bool :=
   (List.range n).all fun t ↦ findWrite r (o + t) S.mem == some (v, t)
 
-/-- The leaf's writes in region `r` (of `sz` bytes) are within the ranges `ok`. -/
+/-- The leaf's writes in region `r` (of `sz` bytes) are within the ranges `ok`: each written byte,
+not each of the region's, which would search the writes `sz` times. -/
 def onlyIn (S : SState) (r sz : Nat) (ok : List (Nat × Nat)) : Bool :=
-  (List.range sz).all fun t ↦ ok.any (fun q ↦ decide (q.1 ≤ t ∧ t < q.2)) || findWrite r t S.mem == none
+  S.mem.all fun w ↦ !Nat.beq w.r r || (List.range w.n).all fun i ↦ decide (sz ≤ w.off + i) ||
+    ok.any fun q ↦ decide (q.1 ≤ w.off + i ∧ w.off + i < q.2)
 
 /-- **A call leaf** of `l` returning to `B`: `memmove(q + od, q' + os, len)`, the walk writing `lim`. -/
 def callLeaf (A B : Cut2) (l : Label) (σ : List (Nat × Sym)) (p : Nat)
@@ -100,7 +103,7 @@ def covH (σ : List (Nat × Sym)) (A B : Cut2) (lim : List (Nat × Nat × Nat)) 
 /-- **A leaf at `B`**: under `σ`, new regions from `p`, the writes `lim`. -/
 def atLeaf (A B : Cut2) (σ : List (Nat × Sym)) (p : Nat) (lim : List (Nat × Nat × Nat)) (lf : Leaf) :
     Bool :=
-  decide (lf.stop = .at B.i) && edgeOk2 σ A B p lf.S lim && covH σ A B lim
+  decide (lf.stop = .at B.i) && edgeOkF 18 σ A B p lf.S lim && covH σ A B lim
 
 /-- The ranges of stores `ws` (offset, value, bytes) in region `r`. -/
 def wsLim (r : Nat) (ws : List (Nat × Sym × Nat)) : List (Nat × Nat × Nat) :=
