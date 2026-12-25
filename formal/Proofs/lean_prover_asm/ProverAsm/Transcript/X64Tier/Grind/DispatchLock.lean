@@ -184,7 +184,7 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
   have hPm : ∀ i < poolBytes, PoolMem p wp T d (p + BitVec.ofNat 64 i) := fun i hi ↦
-    .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
+    ⟨h.two, .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)⟩
   let env : Env := { Env.ofMachine st.data [(F, 672), (addrOf poolLabel, poolStaticBytes),
     (addrOf globalPanicCountLabel, 8), (p, poolBytes)] with roRegions := [1, 2] }
   have hwf : env.WFRo := by
@@ -205,9 +205,9 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
     have h03 : Apart F 672 p poolBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (hfr hin).1 (hPm i hi)
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hPS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨h.two, .inl hin⟩ (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨h.two, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01

@@ -81,22 +81,7 @@ include he
 `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes, the `WORKER_ID` word. -/
 theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome := by
-  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0, -⟩, -⟩ := he.ready.1
-  rcases h with h | h | h | h | h
-  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q h
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo i hi
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    unfold poolStaticBytes at hi
-    by_cases h8 : i < 8
-    · exact hpool.1.1 i h8
-    · have := hpool.2.1.1 (i - 8) (by omega)
-      rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add,
-        show 8 + (i - 8) = i by omega] at this
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact hw0.1 i hi
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact hpool.2.2.2.2.2.2.2.2.2.2.2.2.1 i hi
+  exact ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h)
 
 /-- **A byte a dispatch reads, after calls that dispatch**: shared memory at the entry, mapped
 then. -/
