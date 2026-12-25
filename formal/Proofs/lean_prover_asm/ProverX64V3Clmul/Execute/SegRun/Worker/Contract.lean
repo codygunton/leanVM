@@ -208,6 +208,12 @@ structure WalkKit (T : Type) where
   the objects own. -/
   heap_lanes : ∀ d ra sa la r g ks bl h n, Heap d ra sa la r g ks bl → VecHdrAt d la h n →
     ∀ b ∈ h.block 200, b ∈ bl
+  /-- The run's counts' `Vec`'s block (4-byte elements, its header at `ra + 24`) is among `bl`. -/
+  heap_counts : ∀ d ra sa la r g ks bl hc n, Heap d ra sa la r g ks bl → VecHdrAt d (ra + 24#64) hc n →
+    ∀ b ∈ hc.block 4, b ∈ bl
+  /-- The run's `RowSet` at `ra + 48` (`WalkMem.RowSetAt`), its blocks among `bl`. -/
+  heap_rows : ∀ d ra sa la r g ks bl, Heap d ra sa la r g ks bl →
+    ∃ rh, WalkMem.RowSetAt d (ra + 48#64) rh ∧ ∀ b ∈ WalkMem.rowSetBlocks rh, b ∈ bl
 
 /-! ## `walk::<Segment>` -/
 

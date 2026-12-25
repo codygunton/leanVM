@@ -51,6 +51,8 @@ noncomputable def workerKit (reads : BitVec 64 → Prop)
   objs_out _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H _ _ _ hr hs hl hb hro :=
     objs_out_of H hr hs hl (fun p hp ↦ hb p (.inl hp)) hro
   heap_lanes _ _ _ _ _ _ _ _ _ _ H hv := heapAt_lanes H hv
+  heap_counts _ _ _ _ _ _ _ _ _ _ H hv := heapAt_counts H hv
+  heap_rows _ _ _ _ _ _ _ _ H := heapAt_rows H
 
 /-- hashbrown's static empty group is among `walkConsts`. -/
 theorem group_mem_walkConsts : (addrOf emptyGroupLabel, 16) ∈ walkConsts :=

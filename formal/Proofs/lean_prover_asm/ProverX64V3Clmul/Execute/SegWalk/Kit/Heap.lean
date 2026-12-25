@@ -148,6 +148,68 @@ theorem heapAt_lanes {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Se
   intro b hb
   exact List.mem_append_right _ hb
 
+/-- **The counts' `Vec`'s block is among the heap's blocks** (`WalkKit.heap_counts`): `RunAt.counts`'
+header at `ra + 24`, its block `hc.block 4` the second of `heapBlocks`. -/
+theorem heapAt_counts {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Segment}
+    {ks : Array KeccakState} {bl : List Region} (H : HeapAt ro d ra sa la r g ks bl) {hc : VecHdr}
+    {n : Nat} (hv : VecHdrAt d (ra + 24#64) hc n) : ∀ b ∈ hc.block 4, b ∈ bl := by
+  obtain ⟨hs0, es, hc0, pcs, x, hh, rs, lb, hrun, -, -, rfl, -⟩ := H
+  rw [vecHdr_unique hv hrun.counts]
+  intro b hb
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ hb)))
+
+/-- **The run's `RowSet` at `ra + 48`** (`WalkKit.heap_rows`): `HeapParts.rows`' tables (`RowTableAt`,
+table `t` at `48 + 32 t`) as `WalkMem.RowSetAt`, their blocks (`rowBlocks`) among `heapBlocks`. -/
+theorem heapAt_rows {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Segment}
+    {ks : Array KeccakState} {bl : List Region} (H : HeapAt ro d ra sa la r g ks bl) :
+    ∃ rh, WalkMem.RowSetAt d (ra + 48#64) rh ∧ ∀ b ∈ WalkMem.rowSetBlocks rh, b ∈ bl := by
+  obtain ⟨hs0, es, hc0, pcs, x, hh, rs, lb, -, -, hP, rfl, -⟩ := H
+  refine ⟨(List.range 6).map fun t ↦
+    (⟨(rs t).outer, (rs t).chunks.map Prod.fst⟩ : WalkMem.RowsHdr), ⟨by simp, fun j hj ↦ ?_⟩,
+    fun b hb ↦ ?_⟩
+  · have hj6 : j < 6 := by simpa using hj
+    have hT := hP.rows j hj6
+    refine ⟨(rs j).count, ?_⟩
+    have e : ((List.range 6).map fun t ↦
+        (⟨(rs t).outer, (rs t).chunks.map Prod.fst⟩ : WalkMem.RowsHdr))[j]'hj =
+        ⟨(rs j).outer, (rs j).chunks.map Prod.fst⟩ := by simp
+    have ea : ra + 48#64 + BitVec.ofNat 64 (32 * j) = ra + BitVec.ofNat 64 (48 + 32 * j) := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [e, ea]
+    refine ⟨?_, hT.count, ?_, fun i hi ↦ ?_⟩
+    · show VecHdrAt d _ (rs j).outer ((rs j).chunks.map Prod.fst).length
+      rw [List.length_map]
+      exact hT.outer
+    · show ((rs j).chunks.map Prod.fst).length = _
+      rw [List.length_map]
+      exact hT.nChunks
+    · have hi' : i < (rs j).chunks.length := by simpa using hi
+      show ((rs j).chunks.map Prod.fst)[i].cap.toNat = _ ∧
+        VecHdrAt d _ ((rs j).chunks.map Prod.fst)[i] _
+      rw [List.getElem_map]
+      have hc := hT.chunks i hi'
+      rw [hT.lens i hi'] at hc
+      exact ⟨hT.caps i hi', hc⟩
+  · obtain ⟨p, hp, hb⟩ := List.mem_flatMap.1 hb
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    have hi6 : i < 6 := by
+      have := List.lt_length_left_of_zip hi
+      simpa using this
+    rw [List.getElem_zip] at hb
+    simp only [List.getElem_map, List.getElem_range, WalkMem.RowsHdr.blocks] at hb
+    have hrb : WalkMem.rowBytes[i]'(List.lt_length_right_of_zip hi) = SegWalk.rowBytes i := by
+      rcases i with _ | _ | _ | _ | _ | _ | i <;> first | rfl | exact absurd hi6 (by omega)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    refine List.mem_flatMap.2 ⟨i, List.mem_range.2 hi6, ?_⟩
+    rcases List.mem_append.1 hb with h1 | h1
+    · exact List.mem_append_left _ h1
+    · obtain ⟨v, hv, hbv⟩ := List.mem_flatMap.1 h1
+      obtain ⟨ch, hch, rfl⟩ := List.mem_map.1 hv
+      refine List.mem_append_right _ (List.mem_flatMap.2 ⟨ch, hch, ?_⟩)
+      rw [← hrb]
+      exact hbv
+
 /-- **An out where memory agrees** on its bytes, the blocks its objects own and `ro`
 (`WalkKit.out_frame`): its run's and segment's blocks are the heap's. -/
 theorem outAt_frame {ro : List Region} {o : BitVec 64} {x : OutHdrs} {g : SegOut} {bl : List Region}
