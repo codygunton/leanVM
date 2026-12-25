@@ -43,7 +43,7 @@ theorem vec_elem_in {d : DataMem} {a : BitVec 64} {h : VecHdr} {len size i j : N
   have hne : h.cap ≠ 0 := fun e ↦ by rw [e] at hcap; simp at hcap
   have hle : size * (i + 1) ≤ size * h.cap.toNat := Nat.mul_le_mul_left _ hcap
   unfold VecHdr.block
-  rw [if_neg hne]
+  rw [ite_eq_right hne]
   refine ⟨_, List.mem_singleton_self _, ProverX64V3Clmul.Hints.inRange_off ?_⟩
   rw [Nat.mul_add, Nat.mul_one] at hle
   omega

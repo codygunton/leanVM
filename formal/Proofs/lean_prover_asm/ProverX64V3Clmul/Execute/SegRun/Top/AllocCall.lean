@@ -89,7 +89,11 @@ theorem Sofar.out_of_calleeScratch (hL : Layout c) {d : DataMem} (h : Sofar c σ
   have hobj : ∀ r ∈ objRegions c, ¬ InRange r.1 r.2 a := fun r hr hin ↦
     not_inRange_of_apart' (h.objsOff r hr) (hL.objs_noWrap r hr) h.stack_noWrap hin hsr
   unfold NoWrap at h2
-  have e1 : NoWrap c.sb (c.S + WalkMem.walkFrame) := by unfold NoWrap; rw [hsb]; omega
+  have e1 : NoWrap c.sb (c.S + WalkMem.walkFrame) := by
+    have hsw := h.stack_noWrap
+    have hle : c.S + WalkMem.walkFrame ≤ c.S + segRunFrame + 8 := by omega
+    unfold NoWrap at hsw ⊢
+    exact Nat.le_trans (Nat.add_le_add_left hle _) hsw
   have e2 : NoWrap (c.R - 8#64) 2456 := by unfold NoWrap; rw [hR8]; omega
   rw [ProverX64V3Clmul.Runtime.inRange_iff e1, hsb] at hs
   rintro ⟨w, hw, hin⟩

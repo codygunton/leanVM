@@ -26,6 +26,7 @@ ghosts (`BaseG.of_gOf`) and the frame (`covered_cov`) are the templates'.
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
@@ -99,7 +100,9 @@ theorem sc_next {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
   rw [List.append_nil] at hq'
   have h0 : ∀ r, r < 13 → ((Serial.sc i regs words rs al ro born vregs ret labs [] dty).envAt c.k
       (gOf σ (A.envAt c.k g st.data)) st'.data).regions[r]? = (Top.baseRegions c)[r]? :=
-    fun r hr ↦ hg'.region_base hr
+    fun r hr ↦ hg'.region_base (i := i) (regs := regs) (words := words) (rs := rs) (al := al)
+      (ro := ro) (born := born) (vregs := vregs) (ret := ret) (labs := labs) (bnds := [])
+      (dty := dty) hr
   exact spill_ok hg' hL ((h0 0 (by decide)).trans rfl) ((h0 10 (by decide)).trans rfl)
     ((h0 11 (by decide)).trans rfl) q hq'
 
