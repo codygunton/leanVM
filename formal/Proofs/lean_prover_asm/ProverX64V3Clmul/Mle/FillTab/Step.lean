@@ -43,13 +43,15 @@ theorem kept_clearIt {X : Disp} {d : DataMem} : Kept d (clearIt X d) := fun q hq
   rw [clearIt_get?]; split <;> simp_all
 
 /-- **The run's state after the claims**: the claims' step `mM` to `mM'` writes `A` and the
-runtime's memory; before it and after it the machine's memory is `dz` and `dz'` but at `IN_TASK`
-and the bytes `B` (the pool's publication and join, the frame's words, the wake's stack). -/
+runtime's memory and leaves the hole alone; before it and after it the machine's memory is `dz` and
+`dz'` but at `IN_TASK` and the mapped bytes `B` (the pool's publication and join, the frame's words,
+the wake's stack). -/
 theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec 64 → Prop}
     (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
     (hdz : m.dmem = dz) (hag : ∀ q, q ≠ X.it → ¬ B q → mM.dmem.get? q = dz.get? q)
     (hkM : Kept dz mM.dmem) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hst : RtStep rt X.T X.tbs X.off σc linesc σ' lines' mM mM') (hk : Kept mM.dmem mM'.dmem)
+    (hhk : HoleKept mM mM') (hBm : ∀ q, B q → (dz.get? q).isSome)
     {A : BitVec 64 → Prop}
     (hso : SameOutside mM.dmem mM'.dmem (fun q ↦ A q ∨ RtMem σc X.T linesc mM.dmem q))
     (hA : ∀ q, A q → Wf S σ X lines r m0 q ∧ GotApart q 1 ∧ ¬ σc.own q ∧
@@ -93,7 +95,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
   have hlivec : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live :=
     fun b hb hpos hne ↦ hlv b (h.live b hb hpos hne) (h.live_ne_line hpre hb hpos hne)
   refine ⟨(h.frame.trans hf2).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlivec, fun i hi q hq ↦ ?_,
-    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_⟩
+    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_, fun q hq hn ↦ ?_⟩
   · rcases hq with hq | hq | hq | hq
     · exact hq
     · exact (hA q hq).1
@@ -127,6 +129,12 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     · exact hoq h'
     · exact KeccakGkr.not_isNone_of_isSome hmq (KeccakGkr.isNone_of_kept hkM h')
     · exact hsq (.inl (.inr (.inr h')))
+  · -- The hole: `IN_TASK`'s byte and `B`'s are mapped, the rest is the claims'.
+    have hn1 := h.hole q hq hn
+    have hqi : q ≠ X.it := fun he ↦ KeccakGkr.not_isNone_of_isSome hitM (by rw [← he]; exact hn1)
+    have hqB : ¬ B q := fun hb ↦ KeccakGkr.not_isNone_of_isSome (hBm q hb) hn1
+    rw [hag' q hqi hqB]
+    exact hhk q hq (by rw [hag q hqi hqB]; exact hn1)
 
 end
 

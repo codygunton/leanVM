@@ -292,7 +292,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     have := (hpre.disp.tls i hi).2.1 hpos
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hmid1 : Mid rt S σ X lines r m0 σ1 lines st1.data :=
-    hmid0.call hpre h.rsp hal.1 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
+    hmid0.call hpre h.rsp hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
       rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll
   have hrsp1' : rspOf st1.data = fb m0 + 8#64 := by rw [hrsp1, h.rsp]
   have hsv1 := hal.1.1
@@ -411,7 +411,11 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     have hk23 := hsv23.2
     -- The fill writes `low` and the stack below the frame.
     have hmid3 : Mid rt S σ X lines r m0 σ1 lines st3.data := by
-      refine hmid2.writes hk23 hs23 fun q hq ↦ ?_
+      refine hmid2.writes hk23 hs23 (fun q hq ↦ hq.elim (fun h' ↦ hfill.out.isSome_of_inRange h')
+        fun h' ↦ by
+          rw [hsb2] at h'
+          rw [Runtime.inRange_iff (by rw [h392]; omega), h392] at h'
+          exact (hmid2.stack hpre (q := q) (by rw [hpre.scratchRet_iff]; omega)).1) fun q hq ↦ ?_
       rcases hq with hq | hq
       · rw [hrdx'] at hq
         obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
@@ -543,7 +547,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have := (hmid4.disp.tls i hi).2.1 hpos
       rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
     have hmid5 : Mid rt S σ X lines r m0 σ2 lines st5.data :=
-      hmid4.call hpre hrsp4' hal.1 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
+      hmid4.call hpre hrsp4' hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
         have := hmid4.live b hb hpos hne
         rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll
     have hrsp5' : rspOf st5.data = fb m0 + 8#64 := by rw [hrsp5, hrsp4']
@@ -716,7 +720,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop
       swap
       · exact .done _ (.inr hstop)
-      obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
+      obtain ⟨hsv7, hdf7, hhk7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
       have hdisp6 := hmid6.disp
       have hrdx6'' : reg d6 .rdx = hi := hrdx6'
       have hrsp6'' : rspOf d6 = fb m0 := hrsp6'
@@ -819,7 +823,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
             hfb] at hq
           rw [Runtime.inRange_iff (by rw [toNat_add (by omega), hfb]; omega),
             show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, toNat_add (by omega), hfb]
-          omega) }
+          omega)
+        hole := hmid6.hole.trans hhk7 }
       exact cont st7 σ3 lines3 hi {
         pc := by rw [hpc7]; exact hret6
         rsp := by rw [hrsp7, hrsp6'']

@@ -286,7 +286,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
         omega, trivial⟩ trivial
   obtain ⟨hmC3, hspC3, hdiC3, hkC3, hspC3'⟩ := c3_out
   -- The run's state after `malloc`.
-  have C2 : CRun rt S σ X sc.lines m0 σm Lc m3 := C1.step Fm (fun q hq ↦ .inl (.inl (hscc hq)))
+  have C2 : CRun rt S σ X sc.lines m0 σm Lc m3 := C1.step Fm hal3.2.2 (fun q hq ↦ .inl (.inl (hscc hq)))
     (fun _ h ↦ h.elim) (fun q hq ↦ ⟨fun hs ↦ C1.shared_off hrt hshS hq
       (FillTab.scratchRet_of_scratch (hscc hs)), id⟩)
     (fun b hb hpos hl ↦ by
@@ -336,7 +336,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have C4 : CRun rt S σ X sc.lines m0 σm Lc m4 := { C2 with
     frame := C2.frame.congr hd34
     disp := by rw [hd34]; exact C2.disp
-    arr := by rw [hd34]; exact C2.arr }
+    arr := by rw [hd34]; exact C2.arr
+    hole := fun q hq hn ↦ by rw [hd34]; exact C2.hole q hq hn }
   -- The reduction's table.
   set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
@@ -600,7 +601,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have C5 : CRun rt S σ X sc.lines m0 σm Lc m5 := { C4 with
     frame := C4.frame.congr hd45
     disp := by rw [hd45]; exact C4.disp
-    arr := by rw [hd45]; exact C4.arr }
+    arr := by rw [hd45]; exact C4.arr
+    hole := fun q hq hn ↦ by rw [hd45]; exact C4.hole q hq hn }
   have hbLive : (buf, 24 * rOf n) ∈ σm.live := by rw [hl3]; exact List.mem_cons_self
   have hbufOwn : ∀ i < 24 * rOf n, ¬ σm.own (buf + BitVec.ofNat 64 i) := fun i hi ↦ (hh.2.2 i hi).2.1
   have hlineBuf : ∀ i < X.T, ∀ q, InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q →
@@ -615,7 +617,9 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     EqTab.frame_of_rtAt (EqTab.rtAt_of_frame C5.frame) A.base.kept A.base.same
       (fun q hq ↦ by obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq; exact hbufOwn j hj)
       fun l hl i hi hq ↦ (EqTab.rtAt_of_frame C5.frame).2.2.2.1 _ hbLive l hl i hi hq
-  have C6 : CRun rt S σ X sc.lines m0 σm Lc m6 := C5.step F6
+  have hhk56 : HoleKept m5 m6 := HoleKept.of_sameOutside A.base.same fun q hq ↦ by
+    rw [hd45, hd34]; exact hh.1.isSome_of_inRange hq
+  have C6 : CRun rt S σ X sc.lines m0 σm Lc m6 := C5.step F6 hhk56
     (fun q hq ↦ by
       obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq
       exact .inl (wc_of_gf (hbufGf j hj)))

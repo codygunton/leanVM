@@ -431,7 +431,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
-  obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
+  obtain ⟨hsv34, hdf4, -, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
   rw [hrdx3] at hvals4 Ffill
   have hrsp4' : reg m4 .rsp = F + 8#64 := by
     rw [show reg m4 .rsp = rspOf m4 from rfl, hrsp4, hrsp3]

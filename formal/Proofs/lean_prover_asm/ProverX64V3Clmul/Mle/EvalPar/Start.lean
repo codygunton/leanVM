@@ -67,7 +67,8 @@ theorem Mid.start (hb0 : Base rt S Sc σ X lines m0) {st : MachineState} (h : At
     DispAt.of_agree hb0.disp h.kept (fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq)
       (fun q hq ↦ (hb0.disp.own q hq).1) fun i hi ↦ (hb0.disp.tls i hi).2.1,
     fun hT q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 (Disp.shared_of_array hT hq),
-    ⟨fun j hj ↦ hsame _ fun hin ↦ ?_, h.push⟩⟩
+    ⟨fun j hj ↦ hsame _ fun hin ↦ ?_, h.push⟩,
+    HoleKept.of_sameOutside hsame fun q hq ↦ (hb0.stack_byte (hfr q hq)).1⟩
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   rw [Runtime.inRange_iff (by rw [h5]; omega), h5, toNat_add (by omega)] at hin
@@ -89,13 +90,14 @@ theorem Mid.W_wf {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machin
 
 /-- **`Mid` across a callee** from the frame's base, with `T ≤ S - 304` bytes of stack: its effect a
 `Frame` that writes its stack, the frame's first `256` bytes, the dispatch's bytes, `Born` bytes and
-the result, gives the runtime the scratches' lines, keeps the live blocks but the lines, and leaves
-the dispatch's shared memory with new lines made of the memory the runtime could change. -/
+the result, gives the runtime the scratches' lines, keeps the live blocks but the lines, leaves the
+hole alone, and leaves the dispatch's shared memory with new lines made of the memory the runtime
+could change. -/
 theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hrsp : rspOf m = fb m0) {T : Nat} (hT : T + 304 ≤ S) {σc' : RtState}
     {linesc' : Nat → BitVec 64 × Nat} {Wc Gc : BitVec 64 → Prop} {m' : MachineData}
-    (hf : Frame rt σc σc' Wc Gc m m')
+    (hf : Frame rt σc σc' Wc Gc m m') (hhk : HoleKept m m')
     (hW : ∀ q, Wc q → scratch m T q ∨ InRange (fb m0) 256 q ∨ X.W linesc m.dmem q ∨ Gf σ X lines m0 q ∨
       InRange (reg m0 .rdi) 24 q)
     (hG : ∀ q, Gc q → ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q)
@@ -116,7 +118,7 @@ theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Mac
   refine ⟨(h.frame.trans hf).mono (fun q hq ↦ hq.elim id fun hw ↦ ?_) (fun q hq ↦ hq.elim id (hgf q)),
     fun b hb hpos hne ↦ hlive b (h.live b hb hpos hne) hpos (h.live_ne_line hb0 hb hpos hne),
     fun i hi q hq ↦ ?_, hD, fun hT' q hq ↦ (harr hT' q hq).trans (h.arr hT' q hq),
-    h.saves.of_agree fun q hq ↦ ?_⟩
+    h.saves.of_agree fun q hq ↦ ?_, h.hole.trans hhk⟩
   · rcases hW q hw with hw | hw | hw | hw | hw
     · exact .inl (hsc q hw)
     · exact .inl (hb0.fb_scratch' (by unfold InRange at hw ⊢; omega))
@@ -272,8 +274,8 @@ theorem packed_mid (hb0 : Base rt S Sc σ X lines m0) {pt : List E}
   have hW8 : 0 < 2 ^ min (reg m0 .r8).toNat 10 / 8 := by
     have : 2 ^ 3 ≤ 2 ^ min (reg m0 .r8).toNat 10 := Nat.pow_le_pow_right (by decide) (by omega)
     omega
-  obtain ⟨hsv, hdf, σ', p, hfr, hcap, hptr, hlenW, hval, hblk, hlive, lines', hD, hnl, hoff, harr, hnew⟩ :=
-    hpost
+  obtain ⟨hsv, hdf, hhk, σ', p, hfr, hcap, hptr, hlenW, hval, hblk, hlive, lines', hD, hnl, hoff, harr,
+    hnew⟩ := hpost
   rw [hlen] at hcap hlenW hval hblk hnew hoff
   obtain ⟨-, hpal, hplive, hpgf⟩ := hblk hW8
   have hrdi : reg st.data .rdi = fb m0 + BitVec.ofInt 64 160 := h.rdi
@@ -288,7 +290,7 @@ theorem packed_mid (hb0 : Base rt S Sc σ X lines m0) {pt : List E}
       · exact absurd (.inl ⟨hT, (poolMem_congr (harr hT) q).mpr hpm⟩) (hD.linesApart i hi q hq)
       · exact absurd (.inr (.inl hit)) (hD.linesApart i hi q hq)
       · exact .inr (.inr hl)
-  have hmid' := hmid.compose hb0 h.rsp (T := S - 304) (by omega) hfr
+  have hmid' := hmid.compose hb0 h.rsp (T := S - 304) (by omega) hfr hhk
     (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl hq

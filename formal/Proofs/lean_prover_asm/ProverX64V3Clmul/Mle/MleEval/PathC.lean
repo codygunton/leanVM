@@ -157,6 +157,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σf, hfp⟩, hdf3⟩ := hpost3
   rw [hrdic] at hfp
+  have hhk3 := hfp.2
   obtain ⟨-, hfp⟩ := hfp.1.resolve_left fun h ↦ hpM.2.2.1 h.1
   set m3 := st3.data with hm3def
   have Ff : Frame rt σc σf (scratch mc Sc) (InRange p (192 * wOf n)) mc m3 := Frame.of_post hfp.1
@@ -165,7 +166,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     rw [KeccakGkr.scratch_iff hS0]
     omega
   have hdj : σc.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := C1.frame.2.2.1.2.1
-  have C2 : CRun rt S σ X sc.lines m0 σf Lc m3 := C1.step Ff
+  have C2 : CRun rt S σ X sc.lines m0 σf Lc m3 := C1.step Ff hhk3
     (fun q hq ↦ .inl (.inl (hscm hq))) (fun q hq ↦ .inl (hpG hq))
     (fun q hq ↦ ⟨fun hw ↦ C1.shared_off hrt hshS hq (FillTab.scratchRet_of_scratch (hscm hw)),
       fun hb ↦ C1.gf_not_shared hd0 (hpG hb) (fun i hi hl ↦ H.pLines i hi q hl hb) hq⟩)
@@ -272,7 +273,8 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
   have C3 : CRun rt S σ X sc.lines m0 σf Lc mf := { C2 with
     frame := C2.frame.congr hdf7
     disp := by rw [hdf7]; exact C2.disp
-    arr := by rw [hdf7]; exact C2.arr }
+    arr := by rw [hdf7]; exact C2.arr
+    hole := fun q hq hn ↦ by rw [hdf7]; exact C2.hole q hq hn }
   refine .done _ (.inl ⟨?_, ?_, C3.post hP hrdi hpos hnl hsv (hm7.df.trans hdf3)
     (by rw [hdf7]; exact bytes_of_eAt hRA.2.1 hval)⟩)
   · rw [hpc7]

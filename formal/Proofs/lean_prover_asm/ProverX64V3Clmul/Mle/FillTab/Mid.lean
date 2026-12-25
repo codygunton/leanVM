@@ -14,7 +14,8 @@ scratches holding `linesc`, the run keeps `Mid`:
 - the live blocks of `m0` of at least one byte live, but the scratches' lines;
 - the scratches' lines in the memory the runtime could change at `m0` (`RtMem`);
 - the dispatch's shared memory (`DispAt`), its workers' array as at `m0`;
-- the frame's saved words (`Saves`).
+- the frame's saved words (`Saves`);
+- the hole's unmapped bytes unmapped (`HoleKept`).
 
 `Mid.post` turns it into `FillTabPost` at the return (`Frame.drop_born`). `Mid.writes` carries it
 across the function's own writes, `Mid.call` across a runtime call's `RtPost`.
@@ -58,6 +59,7 @@ structure Mid (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat �
   disp : DispAt X σc linesc m.dmem
   arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m.dmem.get? q = m0.dmem.get? q
   saves : Saves m0 m.dmem
+  hole : HoleKept m0 m
 
 omit [Kraken.Labels] in
 theorem gf_iff {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
@@ -319,10 +321,10 @@ theorem Saves.of_agree {d d' : DataMem} (h : Saves m0 d)
     rw [show 192 + 8 * j + i = 192 + (8 * j + i) by omega, BitVec.ofNat_add, ← BitVec.add_assoc]
     exact inRange_add (by decide) (by omega)
 
-/-- **`Mid` across the function's own writes** `A`: bytes the run may write, not the runtime's
+/-- **`Mid` across the function's own writes** `A`: mapped bytes the run may write, not the runtime's
 now, off its GOT and not shared, and none of the saved words. -/
 theorem Mid.writes (h : Mid rt S σ X lines r m0 σc linesc m) (hk : Kept m.dmem m'.dmem)
-    {A : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem A)
+    {A : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem A) (hAm : ∀ q, A q → (m.dmem.get? q).isSome)
     (hA : ∀ q, A q → Wf S σ X lines r m0 q ∧ ¬ σc.own q ∧ GotApart q 1 ∧ ¬ X.Shared linesc m.dmem q ∧
       ¬ InRange (fb m0 + BitVec.ofNat 64 192) 56 q) :
     Mid rt S σ X lines r m0 σc linesc m' := by
@@ -339,7 +341,8 @@ theorem Mid.writes (h : Mid rt S σ X lines r m0 σc linesc m) (hk : Kept m.dmem
       (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
     fun hT q hq ↦ (harr q fun hA' ↦ (hA q hA').2.2.2.1 (Disp.shared_of_array hT hq)).trans
       (h.arr hT q hq),
-    h.saves.of_agree fun q hq ↦ harr q fun hA' ↦ (hA q hA').2.2.2.2 hq⟩
+    h.saves.of_agree fun q hq ↦ harr q fun hA' ↦ (hA q hA').2.2.2.2 hq,
+    h.hole.trans (HoleKept.of_sameOutside hs hAm)⟩
 
 /-- **`Mid` at the start**: memory changed only in the frame's `240` bytes below the entry's RSP,
 the saved words in place. -/
@@ -363,7 +366,7 @@ theorem Mid.start (hpre : FillTabPre rt S Sc σ X lines r m0) (hk : Kept m0.dmem
     DispAt.of_agree hpre.disp hk (fun q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 hq)
       (fun q hq ↦ (hpre.disp.own q hq).1) fun i hi ↦ (hpre.disp.tls i hi).2.1,
     fun hT q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 (Disp.shared_of_array hT hq),
-    hsv⟩
+    hsv, HoleKept.of_sameOutside hs fun q hq ↦ (hpre.stack_byte (hfr' q hq)).1⟩
 
 /-- **`Mid` at the return**, no block newly live but the scratches' lines: `FillTabPost`. -/
 theorem Mid.post (h : Mid rt S σ X lines r m0 σc linesc m) (hsv : Saved m0 m) (hdf : m.df = false)
@@ -371,7 +374,7 @@ theorem Mid.post (h : Mid rt S σ X lines r m0 σc linesc m) (hsv : Saved m0 m) 
     (hval : ∀ x < 2 ^ r.length,
       EAt m.dmem (reg m0 .rdx + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) :
     FillTabPost rt S σ X lines r m0 m :=
-  ⟨hsv, hdf, hval, σc, linesc,
+  ⟨hsv, hdf, h.hole, hval, σc, linesc,
     Frame.drop_born (h.frame.mono (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · exact .inl (.inl hq)
@@ -421,11 +424,11 @@ theorem Mid.rtPre (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre
   exact (h.stack hpre (hst _ (inRange_add (by omega) hi))).1
 
 /-- **`Mid` across a runtime call** from `m` (RSP the frame's base) with `Sc` bytes of stack: its
-`RtPost` to `σc'`, the bytes it is given `Born` and not shared, the live blocks of `m0` and the
-scratches' lines live in `σc'`. -/
+`RtPost` to `σc'`, the hole left alone, the bytes it is given `Born` and not shared, the live blocks
+of `m0` and the scratches' lines live in `σc'`. -/
 theorem Mid.call (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
     (hrsp : rspOf m = fb m0) {σc' : RtState} {G : BitVec 64 → Prop} {m' : MachineData}
-    (hpost : RtPost rt Sc σc σc' G m m')
+    (hpost : RtPost rt Sc σc σc' G m m') (hhk : HoleKept m m')
     (hG : ∀ q, G q → Born σ m0 q ∧ ¬ X.Shared linesc m.dmem q)
     (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σc'.live)
     (hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σc'.live) :
@@ -448,7 +451,7 @@ theorem Mid.call (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre 
       (fun q hq ↦ Frame.not_own hf (h.disp.mapped q hq) (h.disp.own q hq).1 fun hg ↦ (hG q hg).2 hq)
       hll,
     fun hT q hq ↦ (hkeep q (Disp.shared_of_array hT hq)).trans (h.arr hT q hq),
-    h.saves.of_agree fun q hq ↦ ?_⟩
+    h.saves.of_agree fun q hq ↦ ?_, h.hole.trans hhk⟩
   -- The saved words are above the callee's stack.
   have hq0 : scratchRet m0 S q := by
     rw [hpre.scratchRet_iff]
@@ -471,7 +474,8 @@ theorem Mid.frame_writes (h : Mid rt S σ X lines r m0 σc linesc m)
   obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
-  refine h.writes hk hs fun q hq ↦ ?_
+  refine h.writes hk hs (fun q hq ↦ (h.stack hpre (hpre.fb_scratch (q := q)
+    (by unfold InRange at hq ⊢; omega))).1) fun q hq ↦ ?_
   rw [inRange_num hfb (by omega)] at hq
   have hq0 : scratchRet m0 S q := by rw [hpre.scratchRet_iff]; omega
   obtain ⟨-, h2, h3, h4⟩ := h.stack hpre hq0

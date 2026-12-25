@@ -368,6 +368,12 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
         · exact hgoff l hl i hi (hFstk (hF80 h))
         · exact hbufGot l hl i hi h
         · exact hoA.2.2.2.1 l hl i hi h
+    have hhk' : HoleKept m0 m' := HoleKept.of_sameOutside
+      (R := fun q ↦ InRange F 80 q ∨ InRange buf (24 * cap) q ∨ InRange out 24 q) (fun q hq ↦ by
+        rw [c' q fun h ↦ hq (.inr (.inr h))]
+        exact agree0 q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr (.inl h))) fun q hq ↦
+      hq.elim (fun h ↦ hsmap' q (hFstk (hF80 h))) fun h ↦
+        h.elim (fun h ↦ hbm.isSome_of_inRange h) fun h ↦ hoA.1.isSome_of_inRange h
     have hpreF : RtPre rt Sc σ m' :=
       EqTab.RtPre.of_frame_below (d := 0) hpre.rt Fx
         (by rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega)
@@ -376,7 +382,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       show env.load 1 8 8 = buf
       rw [hagH 8 _ (by omega) hpre.bufW, ofNat_toNat_eq])
     refine free_call (n := 24 * cap) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hpre.live)
-      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf _ ↦ ?_
+      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf hhkf ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
     have hscr' : ∀ q, scratch m' Sc q → scratch m0 S q := fun q hq ↦ by
@@ -432,7 +438,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
         omega
     refine .done _ ⟨by rw [hpc'']; exact ProverX64V3Clmul.Runtime.retOf_congr hrsp' hretx,
       by rw [hrsp'', hrsp'], ⟨fun q hq ↦ (hsv''.1 q hq).trans ?_, fun q h ↦ hsv''.2 q (k0' q h)⟩,
-      hdf'', ⟨?_, ?_, ?_⟩, σf, (Fx.trans Ff).mono (fun q hq ↦ ?_) (fun q hq ↦ ?_), hlf⟩
+      hdf'', hhk'.trans hhkf, ⟨?_, ?_, ?_⟩, σf, (Fx.trans Ff).mono (fun q hq ↦ ?_) (fun q hq ↦ ?_), hlf⟩
     · cases q <;> simp [calleeSaved] at hq
       · exact hpopV 0 (by omega)
       · exact hpopV 5 (by omega)

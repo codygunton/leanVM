@@ -53,7 +53,7 @@ theorem Mid.post {w0 : Nat} {rs ts ro : List (BitVec 64 × Nat)} {table : List K
     rwa [FillTab.mleDisp_it] at this
   exact hP.post hrdi hf (fun q hq ↦ hq) (fun q hq ↦ hq) hsv hdf
     (MleEval.live_of_pos hpos C.live) C.disp C.arr (fun i hi q hq ↦ FillTab.gf_iff.mp (C.newLines i hi q hq))
-    (fun b hb hc ↦ (hnl b hb hc).resolve_left (by simp)) hin hval
+    (fun b hb hc ↦ (hnl b hb hc).resolve_left (by simp)) C.hole hin hval
 
 end
 

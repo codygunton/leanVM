@@ -43,12 +43,12 @@ theorem areaOfRo {rs ts : List (BitVec 64 × Nat)} (hrg : RegionsRo σ m0 S rs t
   exact ⟨hm, hnw, by unfold Apart at hap ⊢; omega, hg, ho⟩
 
 /-- **The return without a dispatch**: from the entry `m0`, a run that writes the stack and the
-result, gives the runtime nothing and leaves the live blocks, with the value at the result, meets
-`MleEvalParPost`. -/
+result, gives the runtime nothing and leaves the live blocks and the hole, with the value at the
+result, meets `MleEvalParPost`. -/
 theorem post_plain
     (h : MleEvalPre rt S σ T pool wp cell sc table point m0)
     (hf : Frame rt σ σ' (fun q ↦ scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) (fun _ ↦ False) m0 m')
-    (hlive : σ'.live = σ.live) (hsv : Saved m0 m') (hdf : m'.df = false)
+    (hlive : σ'.live = σ.live) (hsv : Saved m0 m') (hdf : m'.df = false) (hhk : HoleKept m0 m')
     (hval : BytesAt m'.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m' := by
   have hP := h.parts
@@ -94,7 +94,7 @@ theorem post_plain
       (hP.inTask.1 i hi)
   refine hP.post hrdi hf (fun q hq ↦ hq.elim .inl fun h' ↦ .inr (.inl h')) (fun _ h ↦ h.elim) hsv hdf
     (fun b hb _ ↦ by rw [hlive]; exact hb) hD (fun hT q hq ↦ hag q (FillTab.Disp.shared_of_array hT hq))
-    (fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩)) ?_ hin hval
+    (fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩)) ?_ hhk hin hval
   rintro b hb (hn | ⟨i, hi, rfl⟩)
   · rw [hlive] at hb; exact absurd hb hn
   · exact ⟨i, hi, rfl⟩

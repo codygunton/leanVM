@@ -158,7 +158,7 @@ theorem inline_path (hp : Placed code k)
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1,
       fun p hp ↦ hp.elim (fun hJ ↦ h.offRt hpre (.inl hJ))
         fun hs ↦ h.offRt hpre (.inr (hpre.callee_scratchRet hrsp1 hT hs))⟩) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
+  rcases h2 with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   -- After the claims.
@@ -219,7 +219,7 @@ theorem inline_path (hp : Placed code k)
     (hsv2.1 .rbx rfl).trans ((reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep1 (by simp)).trans h.rbx)
   exact claims_tail hp hfree hpre h (B := InRange (fb m0) 8) (d1 := d1) (d2 := st2.data)
     (fun q hq ↦ .inl (hslot q hq)) hag1 hk1
-    (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hnew hsv2.2
+    (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hnew hsv2.2 hhk2
     (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
 
 end

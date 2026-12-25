@@ -222,7 +222,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
   have hmid5 : Mid rt S σ X lines m0 σ2 linesc st5.data :=
-    hmid4.call hb0 hrsp4' hTc hal.1 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
+    hmid4.call hb0 hrsp4' hTc hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
       (hmid4.live b hb hpos hne)) hll
   have hsv5 := hal.1.1
   have hfr5 : Frame rt σc σ2 (scratch st4.data Sc) (fun _ ↦ False) st4.data st5.data :=
@@ -378,8 +378,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop7
   swap
   · exact .done _ (hR _ hstop7)
-  obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
-  have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 (fun q hq ↦ by
+  obtain ⟨hsv7, hdf7, hhk7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
+  have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 hhk7 (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl hq
       · rw [hrdx6', hlen] at hq

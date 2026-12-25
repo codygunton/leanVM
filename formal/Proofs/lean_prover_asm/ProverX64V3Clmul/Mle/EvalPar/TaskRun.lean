@@ -382,7 +382,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc1'
     ⟨hmid1.rtPre hb0 hrsp1 hTc, by rw [hrdi1]; exact hidx.2.1, by rw [hrdi1]; exact hidx.2.2,
       hm1.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
-  have hmid2 := hmid1.call hb0 hrsp1 hTc hpost (fun _ h ↦ h.elim)
+  have hmid2 := hmid1.call hb0 hrsp1 hTc hpost hrax.2 (fun _ h ↦ h.elim)
     (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
     (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
   have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 304 q → st2.data.dmem.get? q = st1.data.dmem.get? q :=

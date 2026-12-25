@@ -576,7 +576,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, -⟩, -⟩ := hpost
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, hhk3⟩, -⟩ := hpost
   have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
     hkeep (ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live (S := Sd) (y := y) (vt := addrOf vtLabel)
       (tbs := X.tbs) (off := X.off) hpT htlsT hpltT hj.cellE hj.cellNW (fun i hi' ↦ (hcell i hi').1) hSt hpE
@@ -813,7 +813,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     hm6.df.trans (hm5.df.trans (hm4.df.trans hdf3))
   have hdone := claims_done hb0 he h (B := PB S m0 X dz)
     (fun q hq ↦ hq.imp_left fun ⟨hsc, hlt⟩ ↦ ⟨hsc, by omega⟩) (d1 := m) (d2 := st3.data)
-    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hnew hsv3.2 (st2 := st6)
+    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hnew hsv3.2 hhk3 (st2 := st6)
     (fun q hqi hb ↦ h26o q fun hin ↦ hb (.inr ⟨hT, .inl hin⟩)) hk26 hpool6 hpc6 hrsp6 hdf6
     ((hm6.regs _ _ h14_6).trans hL16) ((hm6.regs _ _ hbx6).trans hL40) ((hm6.regs _ _ h13_6).trans hL32)
   · exact tail_spec hp hfree hb0 he.rsp16 hdone

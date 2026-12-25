@@ -480,12 +480,15 @@ theorem pathB (hp : Placed code k)
   have hk45 : Kept d4.dmem m4.dmem := hm5.kept_ro hwf4
   have hk05 : Kept m0.dmem m4.dmem := fun q h ↦ hk45 q (hk04 q h)
   -- The run from the entry: the frame and the buffer written, `malloc`'s block handed out.
+  have hs24 : SameOutside m2.dmem m4.dmem (fun q ↦ scratch m0 S q ∨ InRange buf (24 * n) q) := fun q hq ↦ by
+    rw [hs45 q fun h ↦ hq (.inl (by
+      rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN] at h
+      exact hscr.mpr ⟨by omega, by omega⟩)), hs4 q fun h ↦ hq (.inr h), hd12]
+  have hhk24 : HoleKept m2 m4 := HoleKept.of_sameOutside hs24 fun q hq ↦
+    hq.elim (fun h ↦ hk02 q (hsmap' q (FillTab.scratchRet_of_scratch h))) fun h ↦ hh.1.isSome_of_inRange h
   have F24 : Frame rt σ1 σ1 (fun q ↦ scratch m0 S q ∨ InRange buf (24 * n) q) (fun _ ↦ False) m2 m4 := by
     refine EqTab.frame_of_rtAt (EqTab.rtAt_of_frame F02) (fun q h ↦ hk45 q (hk4 q (by rw [hd12]; exact h)))
-      (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun l hl i hi hq ↦ ?_
-    · rw [hs45 q fun h ↦ hq (.inl (by
-          rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN] at h
-          exact hscr.mpr ⟨by omega, by omega⟩)), hs4 q fun h ↦ hq (.inr h), hd12]
+      hs24 (fun q hq ↦ ?_) fun l hl i hi hq ↦ ?_
     · rcases hq with hq | hq
       · exact FillTab.Frame.not_own F02 (hsmap' q (FillTab.scratchRet_of_scratch hq))
           (hsown q (FillTab.scratchRet_of_scratch hq)) id
@@ -654,7 +657,7 @@ theorem pathB (hp : Placed code k)
         (ProverX64V3Clmul.Calib.frame_noWrap hst160) (by omega)) (by omega) le_rfl) }
   refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
     hfpre fun st6 hpc6 hrsp6 hpost6 ↦ ?_
-  obtain ⟨hsv6, hdf6, hval6, σ2, Ffold, hlive2⟩ := hpost6
+  obtain ⟨hsv6, hdf6, hhk6, hval6, σ2, Ffold, hlive2⟩ := hpost6
   rw [hk5 .rdi (by simp), hrdi4] at hval6 Ffold
   set m5 := st6.data with hm5def
   have hrsp6' : reg m5 .rsp = fb m0 + 8#64 := by
@@ -775,7 +778,11 @@ theorem pathB (hp : Placed code k)
   have hval : BytesAt mf.dmem (reg m0 .rdi) (mleValue table (p0 :: rest)).toBytes := by
     rw [mleValue_cons _ _ _ (by omega), ← hnr, hdf7]
     exact bytes_of_eAt hoA.2.1 hval6
-  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hval⟩)
+  have hhk05 : HoleKept m0 m5 :=
+    (((hole_writes (d := 160) (n := 160) ⟨hS0, hR8, hsmap⟩ hsc le_rfl (by omega)).trans hal.2.2).trans
+      hhk24).trans hhk6
+  have hhk : HoleKept m0 mf := fun q hq hn ↦ by rw [hdf7]; exact hhk05 q hq hn
+  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hhk hval⟩)
   · rw [hpc7]
     exact ProverX64V3Clmul.Calib.load_ret (rest := []) hst160 hret
   · show reg mf .rsp = _

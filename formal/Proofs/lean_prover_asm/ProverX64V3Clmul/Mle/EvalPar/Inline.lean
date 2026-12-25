@@ -225,7 +225,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   subst hpc1
   refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1, hoff⟩) fun st2 h2' ↦ ?_
-  rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
+  rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   -- The claims write only the slots, the callee's stack and the runtime's memory.
@@ -274,7 +274,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
         RtMem σc X.T linesc d1.dmem q := fun q hq ↦
     hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')
   have hdone := claims_done hb0 he h (B := InRange (fb m0) 8) hB (d1 := d1) (d2 := st2.data) hag1 hkd1 hK
-    hran hstep hnew hsv2.2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1)
+    hran hstep hnew hsv2.2 hhk2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1)
     (by rw [hrsp2, hrsp1]) hdf2 ((hsv2.1 .r14 rfl).trans hr14) ((hsv2.1 .rbx rfl).trans hrbx)
     ((hsv2.1 .r13 rfl).trans hr13)
   exact tail_spec hp hfree hb0 he.rsp16 hdone
