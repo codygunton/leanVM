@@ -55,7 +55,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) : EnvVarDbgProfSp
   -- `ev0`: the tag word `1`, RAX `2 ^ 63`
   let env0 := Env.ofMachine m [(reg m .rdi, 8)]
   have hwf0 : env0.WF := Env.wf_of ⟨⟨fun i hi => hmap i (by omega),
-    by unfold NoWrap; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
+    by show (reg m .rdi).toNat + 8 ≤ 2 ^ 64; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env0 sRes8 m := match_ofMachine ⟨rfl, trivial⟩
     ⟨by simp [Sym.eval, Env.base_ofMachine_eq], trivial⟩ trivial trivial trivial
   refine exec_at (blk hp rfl (by simp [ev0])) e_ev0 hwf0 (fun _ h => nomatch h) rfl hm0
@@ -88,7 +88,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) : EnvVarDbgProfSp
   -- `ev1`: the niche word `2 ^ 63`
   let env1 := Env.ofMachine st1.data [(reg m .rdi, 16)]
   have hwf1 : env1.WF := Env.wf_of ⟨⟨fun i hi => hs1.2 _ (hmap i (by omega)),
-    by unfold NoWrap; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
+    by show (reg m .rdi).toNat + 16 ≤ 2 ^ 64; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm1' : Match env1 sRes16 st1.data := match_ofMachine ⟨rfl, trivial⟩
     ⟨by simp [Sym.eval, Env.base_ofMachine_eq]; exact hdi1, trivial⟩ trivial trivial trivial
   refine exec_at (blk hp rfl (by simp [ev1])) e_ev1 hwf1 (fun _ h => nomatch h) hpc1 hm1'
