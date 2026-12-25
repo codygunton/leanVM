@@ -81,16 +81,16 @@ theorem e7062_2 : walkOk 2 (cutAt 2 7062) (tgts 2) (run code jumpTargets (stops 
   rw [w7062_2]; decide +kernel
 
 theorem p7025_2 : plainOk 2 (cutAt 2 7025) (tgts 2) [7035] (run code jumpTargets (stops 2) (cutAt 2 7025).i (cutAt 2 7025).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem p7035_2 : plainOk 2 (cutAt 2 7035) (tgts 2) [7050] (run code jumpTargets (stops 2) (cutAt 2 7035).i (cutAt 2 7035).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem p7050_2 : plainOk 2 (cutAt 2 7050) (tgts 2) [7062] (run code jumpTargets (stops 2) (cutAt 2 7050).i (cutAt 2 7050).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem p7062_2 : plainOk 2 (cutAt 2 7062) (tgts 2) [(next 2).i] (run code jumpTargets (stops 2) (cutAt 2 7062).i (cutAt 2 7062).S) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
