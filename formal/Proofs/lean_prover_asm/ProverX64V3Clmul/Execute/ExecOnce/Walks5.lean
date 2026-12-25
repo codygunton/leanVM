@@ -424,6 +424,25 @@ theorem ok_idsF :
 theorem push_memF : ∀ i < 4, findWrite 12 (0 + i) wk817.S0.mem = some (.un .trunc .W32 (.var 115), i) := by
   decide +kernel
 
+/-- The name's load, the frame alone written. -/
+theorem ok_nm82F :
+    edgeOk2 [(92, .lit 255), (94, .load 12 8 8), (96, .load 12 0 8)] nm82 h670 12 wk595.S0 lim0 = true ∧
+    edgeOk2 [(91, .load 12 0 8), (92, .lit 0), (93, .bin .and .W64 (.load 12 8 8) (.lit 18446744073709551614)), (94, .load 12 8 8), (96, .load 12 0 8)] nm82 h647 12 wk595.S1 lim0 = true ∧
+    edgeOk2 [(95, .load 12 0 8), (92, .lit 0), (94, .load 12 8 8), (96, .load 12 0 8)] nm82 h662 12 wk595.S2 lim0 = true := by
+  decide +kernel
+
+/-- The hash's loop, the frame alone written. -/
+theorem ok_h647F :
+    edgeOk2 [(91, .bin .add .W64 (.lit 2) (.var 91)), (92, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92))))) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))))), (93, .bin .add .W64 (.lit 18446744073709551614) (.var 93))] h647 h647 12 wk647.S0 lim0 = true ∧
+    edgeOk2 [(92, .bin .xor .W64 (.bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92))))) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))))) (.lit 255))] h647 h670 12 wk647.S1 lim0 = true ∧
+    edgeOk2 [(95, .bin .add .W64 (.lit 2) (.var 91)), (92, .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92))))) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 1 1)) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92))))))] h647 h662 12 wk647.S2 lim0 = true := by
+  decide +kernel
+
+/-- The hash's last byte, the frame alone written. -/
+theorem ok_h662F :
+    edgeOk2 [(92, .bin .xor .W64 (.bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92))) (.bin .mul .W64 (.lit 11400714819323198485) (.bin .xor .W64 (.un (.zext .W8) .W32 (.load 13 0 1)) (.var 92)))) (.lit 255))] h662 h670 12 wk662.S0 lim0 = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
