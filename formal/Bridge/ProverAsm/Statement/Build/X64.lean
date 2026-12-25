@@ -64,6 +64,13 @@ def runRodata : List (Label × List UInt8) :=
 `usize`s), which the column fill indexes. -/
 def globalColumnBasesLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222"
 
+/-- What `tables::tables()` and its callers read beside the vtables: `GLOBAL_COLUMN_BASES` (`6, 21, 36, 44, 59,
+73`) and the `Arith` tables' `is_xor` bytes, `1` for `XOR` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.255`) and `0`
+for `MUL` (`.Lanon.d74135bdccc798679365a46b1d65ca28.126`), the `&dyn Table` data `tables()` hands out. -/
+def tablesDataTables : List (Label × List UInt8) :=
+  [(globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", [1]), (".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0])]
+
 /-- `Cell::UNWRITTEN`, 32 zero bytes (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.178`, assembly line 102660), whose
 address the memory image and the tables' fills take for a cell of no page. -/
 def unwrittenCellLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
@@ -114,6 +121,7 @@ def buildJobVtables : List (Label × Label) :=
 /-- The offsets of `Table::n_committed_columns`, `Table::padding` and `Table::fill` in a `dyn Table` vtable, after
 the drop, size and alignment words and `count_columns` (`32`), which the build does not call. -/
 def tableNCommitted : Nat := 24
+def tableCountColumns : Nat := 32
 def tablePadding : Nat := 40
 def tableFill : Nat := 48
 
@@ -184,9 +192,61 @@ def TableVtablesAt [Kraken.Labels] (d : DataMem) : Prop :=
     VtableSlotAt d (addrOf v.vtable) tablePadding (Kraken.label! v.padding) ∧
     VtableSlotAt d (addrOf v.vtable) tableFill (Kraken.label! v.fill)
 
+/-- The five distinct `dyn Table` vtables of `tables()` with their sizes, 56 bytes each (the pinned assembly's
+`.size .Lanon.fa7bb112913a791c48da4d7d7df50f96.256, 56`, and the same for `.258` to `.261`). -/
+def tableVtableSizes : List (Label × Nat) :=
+  [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56)
+
+/-- `cpu::layout::layout_of`'s constants (`.LCPI327_*`, assembly lines 110806 to 110954): `table_log_heights`'
+(`_0` to `_5`: the sign bits, the leading-zero nibble table and its mask, `64`, the de Bruijn-like byte table of the
+16-byte `vmovdqa`), `stacked_blocks`' and `column_kappas`' vector lanes (`_6` to `_17`) and `committed_lanes`' (`_18`
+to `_21`). -/
+def layoutOfConsts : List (Label × List UInt8) :=
+  [(".LCPI327_0", wordBytes 0x8000000000000000), (".LCPI327_1", wordBytes 0x8000000000000001),
+    (".LCPI327_2", [4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]),
+    (".LCPI327_3", List.replicate 32 15), (".LCPI327_4", wordBytes 64),
+    (".LCPI327_5", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
+    (".LCPI327_6", [28, 29, 30, 31].flatMap wordBytes), (".LCPI327_7", [24, 25, 26, 27].flatMap wordBytes),
+    (".LCPI327_8", [20, 21, 22, 23].flatMap wordBytes), (".LCPI327_9", [16, 17, 18, 19].flatMap wordBytes),
+    (".LCPI327_10", [12, 13, 14, 15].flatMap wordBytes), (".LCPI327_11", [8, 9, 10, 11].flatMap wordBytes),
+    (".LCPI327_12", [4, 5, 6, 7].flatMap wordBytes), (".LCPI327_13", [0, 1, 2, 3].flatMap wordBytes),
+    (".LCPI327_14", wordBytes 0x8000000000000049), (".LCPI327_15", wordBytes 0x8000000000000056),
+    (".LCPI327_16", wordBytes 0xffffffffffffff4d), (".LCPI327_17", wordBytes 0x7fffffffffffffa8),
+    (".LCPI327_18", (List.range 32).map fun i ↦ (32 - i).toUInt8), (".LCPI327_19", wordBytes 32),
+    (".LCPI327_20", wordBytes 63), (".LCPI327_21", wordBytes 1)]
+
+/-- The slices the tables' `count_columns` return, which `layout_of` reads word by word (assembly line 111528):
+`SetTable`'s `[6, 7]` (`.515`), `Arith`'s and `DerefTable`'s `[11, 12, 13, 14]` (`.517`), `JumpTable`'s
+`[8, 9, 10, 11]` (`.518`), `KeccakTable`'s `106` to `136` (`.519`). -/
+def countColumnsTables : List (Label × List UInt8) :=
+  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.515", [6, 7].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.517", [11, 12, 13, 14].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.518", [8, 9, 10, 11].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.519", (List.range 31).flatMap fun i ↦ wordBytes (106 + i).toUInt64)]
+
+/-- `cpu::layout::offset_coords`' constant (`.LCPI469_0`, assembly line 177969, read by `vmovaps`, 32-byte aligned):
+the words `8, 8, 0, 8`. -/
+def offsetCoordsTables : List (Label × List UInt8) := [(".LCPI469_0", [8, 8, 0, 8].flatMap wordBytes)]
+
+/-- `cpu::layout::offset_coords`' jump table (`.LJTI469_0`, assembly line 178128), its `match` on a coordinate's tag
+less one: six `.long` entries, each its target's offset from the table. -/
+def offsetCoordsJT : Label := ".LJTI469_0"
+
+/-- The jump table's targets, by the tag less one (`Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`): `.LBB469_5`,
+`.LBB469_6`, `.LBB469_7`, `.LBB469_3`, `.LBB469_3`, `.LBB469_8` of the pinned assembly, as the ingested code names
+them. `rodata-closure.py --check` compares them with the table's relocations. -/
+def offsetCoordsArms : List Label :=
+  [".LLayoutOffsetCoords_5", ".LLayoutOffsetCoords_6", ".LLayoutOffsetCoords_7", ".LLayoutOffsetCoords_3",
+    ".LLayoutOffsetCoords_3", ".LLayoutOffsetCoords_8"]
+
+/-- What `layout_of`'s own code and its callees but `verifier::layout::tables` and `stack_offsets` read: its
+constants, `tables::tables()`' data, the `count_columns` slices and `offset_coords`' constant. -/
+def layoutOfTables : List (Label × List UInt8) :=
+  layoutOfConsts ++ tablesDataTables ++ countColumnsTables ++ offsetCoordsTables
+
 /-! ## What the tables' fills and paddings read -/
 
-/-- `verifier::field::clmul`'s constants (`.LCPI1155_*`, assembly lines 455011 to 455082), which the fills' `F64`
+/-- `verifier::field::clmul`'s constants (`.LCPI1155_*`, assembly lines 423612 to 423709), which the fills' `F64`
 products call it for: the byte reversal and nibble masks of its table lookups and the four 2-bit masks of its
 interleaved products. -/
 def clmulTables : List (Label × List UInt8) :=
@@ -240,6 +300,28 @@ def keccakWindowsTables : List (Label × List UInt8) :=
       LeanVM.Protocol.Verifier.outputWordWindows),
     (inputWindowsLabel, wordWindowsBytes LeanVM.Protocol.Verifier.keccakInputWords
       LeanVM.Protocol.Verifier.inputWordWindows)]
+
+/-- `verifier::keccak::weights_of` and the two functions `prove_execution` passes it, `output_word_windows` and
+`input_word_windows`. -/
+def weightsOfLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak10weights_of"
+def outputWordWindowsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak19output_word_windows"
+def inputWordWindowsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak18input_word_windows"
+
+/-- `weights_of`'s constants (`.LCPI1159_*`, assembly lines 424135 to 424210), the inlined `E · K` product's: the masks
+of the four classes of bit positions, the byte reversal and the nibble tables of its bit reversal. -/
+def weightsOfRodata : List (Label × List UInt8) :=
+  let c0 : UInt8 := 0x11; let c1 : UInt8 := 0x22; let c2 : UInt8 := 0x44; let c3 : UInt8 := 0x88
+  [(".LCPI1159_0", [c1, c0].flatMap (List.replicate 8)),
+    (".LCPI1159_1", [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]), (".LCPI1159_2", List.replicate 16 15),
+    (".LCPI1159_3", [0, 128, 64, 192, 32, 160, 96, 224, 16, 144, 80, 208, 48, 176, 112, 240]),
+    (".LCPI1159_4", [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]),
+    (".LCPI1159_5", [c3, c1].flatMap (List.replicate 8)), (".LCPI1159_6", [c0, c2].flatMap (List.replicate 8)),
+    (".LCPI1159_9", List.replicate 16 c3),
+    (".LCPI1159_7", [c2, c3, c1, c0].flatMap (List.replicate 8)),
+    (".LCPI1159_8", [c0, c1, c3, c2].flatMap (List.replicate 8))]
+
+/-- What `weights_of` and the two window functions read: its constants and the word windows. -/
+def weightsOfTables : List (Label × List UInt8) := weightsOfRodata ++ keccakWindowsTables
 
 /-- What the five tables' `fill`s and their callees read: `clmul`'s constants, the `KECCAK` fill's, `JUMP`'s and
 `F64::inv`'s reduction table (`.LCPI426_0`, `.LCPI747_0`), `FROBENIUS` (`F64::inv`), the word windows. The round
