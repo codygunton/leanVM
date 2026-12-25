@@ -1,5 +1,6 @@
 module
 
+public import Bridge.Elf.ElfWitness
 public import Bridge.ProverAsm.StatementX64.Rodata
 public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
@@ -12,14 +13,14 @@ The contracts state each vtable they read by its label and the function a slot h
 `.rel32` words of `proverRelro`). `proverRelro` (generated from the pinned assembly, its bytes
 and words checked against the linked ELF by `check-linked-elf-prover-x64`) holds those words: for each
 stated `(vtable, function)`, the table of `proverRelro` labelled `vtable` has a word naming the
-function at the slot's offset (`RelroWord`). Each case is found by `relro_word`, which walks
-`proverRelro` and compares labels by definitional equality of their literals, not by `String`
-equality in the kernel.
+function at the slot's offset (`RelroWord`). The kernel decides it list by list (`relroCheck`), comparing
+labels by their numbers (`labelKey`), not by `String` equality. The one jump table's entry is found by
+`relro_rel32`, which walks `proverRelro` and compares labels by definitional equality of their literals.
 -/
 
 namespace ProverAsm.Relro
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement ProverAsm.Statement.X64
+open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement ProverAsm.Statement.X64
 
 public section
 
@@ -59,28 +60,34 @@ theorem RelroRel32In.tail {t : Label × List RelroItem} {ts : List (Label × Lis
   obtain ⟨u, hu, h⟩ := h
   exact ⟨u, List.mem_cons_of_mem _ hu, h⟩
 
-theorem RelroWordIn.tail {t : Label × List RelroItem} {ts : List (Label × List RelroItem)} {l s : Label}
-    {off : Nat} (h : RelroWordIn ts l s off) : RelroWordIn (t :: ts) l s off := by
-  obtain ⟨u, hu, h⟩ := h
-  exact ⟨u, List.mem_cons_of_mem _ hu, h⟩
+/-- Whether a table of `ts` whose label's number is `l` has, at byte offset `off`, a word naming the label of
+number `s`. -/
+def relroCheck (l s off : Nat) : List (Label × List RelroItem) → Bool
+  | [] => false
+  | t :: ts => (labelKey t.1 == l && (wordAt t.2 off).map labelKey == some s) || relroCheck l s off ts
 
-/-- Proves `RelroWord l s off` for literal `l`, `s` and `off`: the first table of `proverRelro` whose
-label and word match. -/
-macro "relro_word" : tactic => `(tactic| (
-  unfold RelroWord
-  repeat (first | exact ⟨_, List.mem_cons_self .., rfl, rfl⟩ | refine RelroWordIn.tail ?_)))
+theorem relroWordIn_of_check {l s : Label} {off : Nat} : ∀ {ts : List (Label × List RelroItem)},
+    relroCheck (labelKey l) (labelKey s) off ts = true → RelroWordIn ts l s off
+  | [], h => absurd h Bool.false_ne_true
+  | t :: ts, h => by
+    simp only [relroCheck, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    rcases h with ⟨h1, h2⟩ | h
+    · obtain ⟨u, hu, he⟩ := Option.map_eq_some_iff.1 h2
+      exact ⟨t, List.mem_cons_self, labelKey_inj h1, hu.trans (congrArg some (labelKey_inj he))⟩
+    · obtain ⟨u, hu, hw⟩ := relroWordIn_of_check h
+      exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
-/-- Proves `RelroRel32 l s off` for literal `l`, `s` and `off`, as `relro_word` does. -/
+/-- The slot at `off` of each vtable of `vs`, by the check. -/
+theorem relroWords_of_check {vs : List (Label × Label)} {off : Nat}
+    (h : vs.all (fun v ↦ relroCheck (labelKey v.1) (labelKey v.2) off proverRelro) = true) :
+    ∀ v ∈ vs, RelroWord v.1 v.2 off :=
+  fun v hv ↦ relroWordIn_of_check (List.all_eq_true.1 h v hv)
+
+/-- Proves `RelroRel32 l s off` for literal `l`, `s` and `off`: the first table of `proverRelro` whose
+label and relative word match. -/
 macro "relro_rel32" : tactic => `(tactic| (
   unfold RelroRel32
   repeat (first | exact ⟨_, List.mem_cons_self .., rfl, rfl⟩ | refine RelroRel32In.tail ?_)))
-
-/-- Proves `∀ v ∈ vs, RelroWord v.1 v.2 off` for a vtable list `vs` named by its definitions. -/
-macro "relro_words" defs:ident* : tactic => `(tactic| (
-  simp only [$[$defs:ident],*, List.forall_mem_cons, List.forall_mem_append, List.not_mem_nil,
-    false_implies, implies_true, and_true]
-  and_intros
-  all_goals relro_word))
 
 /-- The vtables of `VtablesAt`, each list's `call` slot. -/
 theorem vtables_relro :
@@ -89,18 +96,23 @@ theorem vtables_relro :
       Bus.X64.balanceVtables ++ Whir.X64.whirVtables ++ Whir.X64.openVtables ++ TranscriptTier.grindVtables ++
       Build.X64.buildJobVtables ++ Build.X64.tableFillVtables,
       RelroWord v.1 v.2 Runtime.vtableCall := by
-  relro_words Commit.X64.transformVtables Commit.X64.rowsVtables Commit.X64.fillEqVtables
-    Commit.X64.mleEvalVtables Commit.X64.commitVtables Bus.X64.gkrVtables Bus.X64.tableVtables
-    Bus.X64.balanceVtables Whir.X64.whirVtables Whir.X64.openVtables TranscriptTier.grindVtables
-    Build.X64.buildJobVtables Build.X64.tableFillVtables Runtime.vtableCall
+  simp only [List.forall_mem_append]
+  and_intros
+  all_goals exact relroWords_of_check (by decide +kernel)
 
 /-- The `dyn Table` vtables of `TableVtablesAt`, at their three slots. -/
 theorem tableVtables_relro : ∀ v ∈ Build.X64.tableVtables,
     RelroWord v.vtable v.nCommitted Build.X64.tableNCommitted ∧
       RelroWord v.vtable v.padding Build.X64.tablePadding ∧ RelroWord v.vtable v.fill Build.X64.tableFill := by
-  relro_words Build.X64.tableVtables Build.X64.arithVtable Build.X64.setVtable Build.X64.derefVtable
-    Build.X64.jumpVtable Build.X64.keccakVtable Build.X64.tableNCommitted Build.X64.tablePadding
-    Build.X64.tableFill
+  have h : Build.X64.tableVtables.all (fun v ↦
+      relroCheck (labelKey v.vtable) (labelKey v.nCommitted) Build.X64.tableNCommitted proverRelro &&
+        (relroCheck (labelKey v.vtable) (labelKey v.padding) Build.X64.tablePadding proverRelro &&
+          relroCheck (labelKey v.vtable) (labelKey v.fill) Build.X64.tableFill proverRelro)) = true := by
+    decide +kernel
+  intro v hv
+  have hv' := List.all_eq_true.1 h v hv
+  simp only [Bool.and_eq_true] at hv'
+  exact ⟨relroWordIn_of_check hv'.1, relroWordIn_of_check hv'.2.1, relroWordIn_of_check hv'.2.2⟩
 
 /-- The jump table of `leanvm_prover_prove`'s dispatch on `cpu::prove`'s error (`Shim.jumpTableLabel`,
 `.LJTI32_0`), its first entry: a relative word of its block. -/
@@ -109,9 +121,8 @@ theorem proveJumpTable_relro : RelroRel32 ".LJTI32_0" ".LLeanvmProverProve_26" 0
 
 /-- The `call_mut` slot of `ClaimOnceVtableAt`. -/
 theorem claimOnce_relro :
-    RelroWord Commit.X64.claimOnceVtableLabel Commit.X64.claimOnceClosureLabel Commit.X64.vtableCallMut := by
-  unfold Commit.X64.claimOnceVtableLabel Commit.X64.claimOnceClosureLabel Commit.X64.vtableCallMut
-  relro_word
+    RelroWord Commit.X64.claimOnceVtableLabel Commit.X64.claimOnceClosureLabel Commit.X64.vtableCallMut :=
+  relroWordIn_of_check (by decide +kernel)
 
 end
 
