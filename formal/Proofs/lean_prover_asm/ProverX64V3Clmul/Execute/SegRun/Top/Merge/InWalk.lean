@@ -15,7 +15,7 @@ public meta import Elf.X64.Sym.WalkCmd
 
 - `wIn` (2131 to 2146): the outputs' `Vec` moved to the frame's words `192` (capacity) and `24`
   (pointer), their end to `104`; to the scan (2147), there being an output;
-- `wScan` (2147 to 2240), at output `i` (R15 its address, RBX the bytes from it on): the output's
+- `wInScan` (2147 to 2240), at output `i` (R15 its address, RBX the bytes from it on): the output's
   first word is not `-1`; back to 2147 for the next output, or past the last one the merge's setup
   (`nn` the lesser of the prediction's cursors' and steps' counts, below `2 ^ 60`), to 2241.
 -/
@@ -106,13 +106,13 @@ section
 set_option Elab.async false
 
 sym_walk wIn := run code jumpTargets [2147, 2158] 2131 inS
-sym_walk wScan := run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS
+sym_walk wInScan := run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS
 
 theorem in_meets : ∃ lv, run code jumpTargets [2147, 2158] 2131 inS = some lv ∧
     meets lv inSp = true := ⟨_, wIn, by decide⟩
 
 public theorem scan_meets : ∃ lv, run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS = some lv ∧
-    meets lv scanSp = true := ⟨_, wScan, by decide⟩
+    meets lv scanSp = true := ⟨_, wInScan, by decide⟩
 
 end
 
@@ -267,7 +267,7 @@ theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
   · exact fw (o := 192) (x := .load 0 536 8) (by decide) (by decide) l528 hLlt hLlt
 
 /-- **The scan from output `i`** to 2241: every output is `Some`. -/
-theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd : st0.data.dmem = d)
+theorem inScan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd : st0.data.dmem = d)
     (h : InPre c L nc nd ob cp dp fp nf sr dn st0)
     (hsome : ∀ j < L, ∃ v, WordAt st0.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = L → 0 < m → ScanAt c L i ob d st →
@@ -535,7 +535,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
 /-- **Directives 2131 to 2240, every output `Some`**: `HeadInWalk`. -/
 theorem headInWalk (hp : Placed code c.k) (hL : Layout c) : HeadInWalk c :=
   fun L _ _ _ _ _ _ _ _ _ _ h hs ↦ (in_scan hp hL h).bind fun st' hA ↦
-    scan_walk hp rfl h hs L 0 st' (Nat.zero_add _) h.pos hA
+    inScan_walk hp rfl h hs L 0 st' (Nat.zero_add _) h.pos hA
 
 end
 
