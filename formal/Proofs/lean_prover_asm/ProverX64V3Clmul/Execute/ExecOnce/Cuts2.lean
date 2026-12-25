@@ -31,7 +31,9 @@ The cuts (each walk's leaves in `ExecOnce.Walks2`):
 - `bkt` (164, `.LExecuteExecuteOnce_26`): the bucket of the mask's lowest slot (region 10, ghost 38,
   32 bytes, read-only, at `R13 - 32 ctz(R12) - 32`) and the event's slot at `buffer + 32 t`
   (region 11, ghost 39, 32 bytes); `t = capacity` calls `RawVec::grow_one` (178), `pc ≥ n` panics
-  (`.LExecuteExecuteOnce_599`, `panic_bounds_check`);
+  (`.LExecuteExecuteOnce_599`, `panic_bounds_check`, a cut of its own at 3377 so that the walk's
+  only call leaf returns to `bkt`'s `ret`: a call's leaf needs the environment's return address,
+  `Stop.RetOk`);
 - `put` (194): the event pushed, `t` the new length (ghost 45, R15), `pc` in RBX (ghost 47), RBP
   still the bucket plus 32; the bucket (region 10) and the index table's slot `at[pc]` (region 11,
   ghost 46, 4 bytes); the next
@@ -157,8 +159,9 @@ def p231 : Cut2 where
   ro := baseRo
   dirty := [(0, 0, frameSize)]
 
-/-- The cuts of P1 up to 231. -/
-def cuts2 : List Nat := cuts1 ++ [146, 152, 157, 164, 194, 213, 231]
+/-- The cuts of P1 up to 231, and the bounds panic's block (3377, `.LExecuteExecuteOnce_599`), a
+dead leaf. -/
+def cuts2 : List Nat := cuts1 ++ [146, 152, 157, 164, 194, 213, 231, 3377]
 
 end
 

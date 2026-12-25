@@ -32,12 +32,17 @@ The loop's state after `t` entries (`LoopAt`): `t` full bytes below `16 G + j0` 
 `j0`); R13 `ctrl - 512 G`, R14 `ctrl + 16 (G + 1)`; `k` (ghost 43) `hmFold`'s; the items left
 (ghost 44) `h - t`; the events' length (ghost 45) `t`, capacity `h` (ghost 35); their first `t`
 slots `planNew`'s lists (`EventsOk`: the bucket's pointer and length, `k`, `NO_MARK`); the table
-`hmFold`'s `at` (`AtOk`); the runtime with the events' and the table's blocks.
+`hmFold`'s `at` (`AtOk`); the runtime with the events' and the table's blocks, the two apart
+(`EvTab`, from `malloc`'s post at `mal`).
 
-The cuts' facts: `PItem` (`item`: R12's low 16 bits group `G`'s full bytes from `j0`), `PGrp`
-(`grp`: group `G` done, the next one inside), `PBkt` (`bkt`: slot `b` the lowest left, the bucket
-at ghost 38, the event's slot at 39), `PPut` (`put`: the event written, `t + 1`, `pc` at 47, `at[pc]`
-at 46), `PEnd` (`mr2`, `p231`: all `h` entries, `planNew`'s `at` and lists).
+The cuts' facts, indexed by the entries done `t`, the group `G` and the slot so that the loop's
+composition (`ExecOnce.Loop3`) can count down: `PItem t G j0` (`item`: R12's low 16 bits group `G`'s
+full bytes from `j0`), `PGrp t G` (`grp`: group `G` done, the next one inside), `PBkt t G b` (`bkt`:
+slot `b` the lowest left, the bucket at ghost 38, the event's slot at 39), `PPut t G b` (`put`: the
+event written, `t + 1`, `pc` at 47, `at[pc]` at 46); past the loop `PEnd` (all `h` entries,
+`planNew`'s `at` and lists, by memory alone), `PMr2` (`mr2`: and the chunks' block when `malloc`
+gave one) and `P231` (`p231`: the function's blocks the chunks', the events' and the table's,
+`chBlk`, `evBlk`, `TabBlk`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -94,6 +99,10 @@ def AtOk (d : DataMem) (tab : BitVec 64) (nc : Nat) (at' : List Nat) : Prop :=
 def TabBlk (nc : Nat) (g : Nat → BitVec 64) (bl : List Region) : Prop :=
   (nc = 0 ∧ bl = []) ∨ (nc ≠ 0 ∧ bl = [(g 32, 4 * nc)])
 
+/-- **The events' block and the table's are apart** (the table a block when `nc ≠ 0`). -/
+def EvTab (nc h : Nat) (g : Nat → BitVec 64) : Prop :=
+  nc ≠ 0 → Apart (g 34) (32 * h) (g 32) (4 * nc)
+
 /-- **The loop after `t` entries**, at group `G`, slot `j0`. -/
 structure LoopAt (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
     (g : Nat → BitVec 64) (d : MachineData) (t G j0 : Nat) : Prop extends P1Base c nc g d where
@@ -109,41 +118,64 @@ structure LoopAt (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : B
   g44 : g 44 = BitVec.ofNat 64 (hs.length - t)
   g45 : g 45 = BitVec.ofNat 64 t
   g35 : g 35 = BitVec.ofNat 64 hs.length
+  evTab : EvTab nc hs.length g
   rt : ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl ∧
     EventsOk c nc hs ctrl N d.dmem (g 34) t ∧ AtOk d.dmem (g 32) nc (hmFold nc hs t).1
 
-/-- **At `item`** (152): R12's low 16 bits group `G`'s full bytes from `j0`. -/
+/-- **At `item`** (152), `t` entries done, group `G`, slot `j0`: R12's low 16 bits group `G`'s full
+bytes from `j0`; an entry left. -/
 def PItem (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t G j0, LoopAt c nc hs ctrl N g d t G j0 ∧
+    (t G j0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LoopAt c nc hs ctrl N g d t G j0 ∧ t < hs.length ∧
     (g 40).toNat % 2 ^ 16 = grpBits c.m0.dmem ctrl G >>> j0 <<< j0
 
-/-- **At `grp`** (157): group `G` done (`j0 = 16`), items left, so the next group is inside. -/
+/-- **At `grp`** (157): group `G` done (`j0 = 16`), an entry left, so the next group is inside. -/
 def PGrp (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t G, LoopAt c nc hs ctrl N g d t G 16 ∧ t < hs.length ∧ 16 * (G + 1) + 16 ≤ N
+    (t G : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LoopAt c nc hs ctrl N g d t G 16 ∧ t < hs.length ∧ 16 * (G + 1) + 16 ≤ N
 
 /-- **At `bkt`** (164): slot `b` the lowest left, `t < h`; the bucket (ghost 38) and the event's
 slot (ghost 39). -/
 def PBkt (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t G b, LoopAt c nc hs ctrl N g d t G b ∧ b < 16 ∧ t < hs.length ∧
+    (t G b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LoopAt c nc hs ctrl N g d t G b ∧ b < 16 ∧ t < hs.length ∧
     (g 40).toNat % 2 ^ 16 = grpBits c.m0.dmem ctrl G >>> b <<< b ∧
     (grpBits c.m0.dmem ctrl G).testBit b = true ∧
     g 38 = bucketAt c ctrl N t ∧ g 39 = g 34 + BitVec.ofNat 64 (32 * t)
 
-/-- **At `put`** (194): entry `t`'s event written (the length `t + 1` at ghost 45), `pc` (ghost 47)
-`hs[t].1`, `at[pc]` (ghost 46) not yet; R12 still with slot `b`. -/
-def PPut (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t G b (ht : t < hs.length), LoopAt c nc hs ctrl N (Function.update g 45 (BitVec.ofNat 64 t)) d
-      t G b ∧ b < 16 ∧
-    (g 40).toNat % 2 ^ 16 = grpBits c.m0.dmem ctrl G >>> b <<< b ∧
-    (grpBits c.m0.dmem ctrl G).testBit b = true ∧
-    g 45 = BitVec.ofNat 64 (t + 1) ∧ g 38 = bucketAt c ctrl N t ∧
-    g 47 = BitVec.ofNat 64 hs[t].1 ∧ g 46 = g 32 + BitVec.ofNat 64 (4 * hs[t].1) ∧
-    (∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl ∧
-      EventsOk c nc hs ctrl N d.dmem (g 34) (t + 1) ∧ AtOk d.dmem (g 32) nc (hmFold nc hs t).1)
+/-- Entry `t`'s key (`pc`), `0` past the end. -/
+def keyAt (hs : List (Nat × List RHint)) (t : Nat) : Nat := (hs.getD t (0, [])).1
+
+/-- **At `put`** (194): entry `t`'s event written (the length `t + 1` at ghost 45), `pc` (ghost
+47) `hs[t].1`, `at[pc]` (ghost 46) not yet; R12 still with slot `b`. -/
+structure PPut (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
+    (t G b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends P1Base c nc g d where
+  ne : hs ≠ []
+  g33 : g 33 = BitVec.ofNat 64 hs.length
+  tLt : t < hs.length
+  bLt : b < 16
+  inN : 16 * G + 16 ≤ N
+  tEq : t = ((fullPos c.m0.dmem ctrl N).filter (· < 16 * G + b)).length
+  mask : (g 40).toNat % 2 ^ 16 = grpBits c.m0.dmem ctrl G >>> b <<< b
+  bit : (grpBits c.m0.dmem ctrl G).testBit b = true
+  g41 : g 41 = ctrl - BitVec.ofNat 64 (512 * G)
+  g42 : g 42 = ctrl + BitVec.ofNat 64 (16 * (G + 1))
+  g43 : g 43 = BitVec.ofNat 64 (hmFold nc hs t).2.2
+  g44 : g 44 = BitVec.ofNat 64 (hs.length - t)
+  g45 : g 45 = BitVec.ofNat 64 (t + 1)
+  g35 : g 35 = BitVec.ofNat 64 hs.length
+  g38 : g 38 = bucketAt c ctrl N t
+  g47 : g 47 = BitVec.ofNat 64 (keyAt hs t)
+  g46 : g 46 = g 32 + BitVec.ofNat 64 (4 * keyAt hs t)
+  evTab : EvTab nc hs.length g
+  rt : ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl ∧
+    EventsOk c nc hs ctrl N d.dmem (g 34) (t + 1) ∧ AtOk d.dmem (g 32) nc (hmFold nc hs t).1
+
+/-- The events' block: none for no entry. -/
+def evBlk (h : Nat) (g : Nat → BitVec 64) : List Region := if h = 0 then [] else [(g 34, 32 * h)]
+
+/-- The chunks' block: none for no chunk. -/
+def chBlk (ch : Nat) (g : Nat → BitVec 64) : List Region := if ch = 0 then [] else [(g 48, 56 * ch)]
 
 /-- **Past the loop** (`mr2`, `p231`): all `h` entries, `planNew`'s `at` and lists; ghost 45 `h`,
 ghost 43 the hints' count. -/
@@ -152,11 +184,10 @@ structure PEnd (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : Bit
   g33 : g 33 = BitVec.ofNat 64 hs.length
   g43 : g 43 = BitVec.ofNat 64 (hmFold nc hs hs.length).2.2
   g45 : g 45 = BitVec.ofNat 64 hs.length
-  rt : ∃ σ' bl eb, c.fr.RtNow σ' (eb ++ bl) d ∧ TabBlk nc g bl ∧
-    EventsOk c nc hs ctrl N d.dmem (g 34) hs.length ∧
-    AtOk d.dmem (g 32) nc (hmFold nc hs hs.length).1 ∧
-    ((hs = [] ∧ g 34 = 8#64 ∧ g 35 = 0#64 ∧ eb = []) ∨
-      (hs ≠ [] ∧ g 35 = BitVec.ofNat 64 hs.length ∧ eb = [(g 34, 32 * hs.length)]))
+  ev : EventsOk c nc hs ctrl N d.dmem (g 34) hs.length
+  at' : AtOk d.dmem (g 32) nc (hmFold nc hs hs.length).1
+  cap : (hs = [] ∧ g 34 = 8#64 ∧ g 35 = 0#64) ∨ (hs ≠ [] ∧ g 35 = BitVec.ofNat 64 hs.length)
+  evTab : hs ≠ [] → EvTab nc hs.length g
 
 /-- **After `malloc(56 ⌈h / 1024⌉)`** (`mr2`): its result (ghost 48), the chunks (ghost 49). -/
 structure PMr2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
@@ -167,14 +198,14 @@ structure PMr2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : Bit
     (g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl
 
 /-- **At `p231`**: the chunks' buffer (ghost 48) and count (49), R14's low byte `1` exactly when
-there is no chunk (ghost 50). -/
+there is no chunk (ghost 50); the function's blocks the chunks', the events' and the table's. -/
 structure P231 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop extends PEnd c nc hs ctrl N g d where
   g49 : g 49 = BitVec.ofNat 64 ((hs.length + 1023) / 1024)
   chunks : ((hs.length + 1023) / 1024 = 0 ∧ g 48 = 8#64 ∧ (g 50).toNat % 256 = 1) ∨
-    ((hs.length + 1023) / 1024 ≠ 0 ∧ (g 50).toNat % 256 = 0 ∧
-      ∃ σ' bl, c.fr.RtNow σ' ((g 48, 56 * ((hs.length + 1023) / 1024)) ::
-        (g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl)
+    ((hs.length + 1023) / 1024 ≠ 0 ∧ (g 50).toNat % 256 = 0)
+  rt : ∃ σ' bl, c.fr.RtNow σ' (chBlk ((hs.length + 1023) / 1024) g ++ evBlk hs.length g ++ bl) d ∧
+    TabBlk nc g bl
 
 end
 

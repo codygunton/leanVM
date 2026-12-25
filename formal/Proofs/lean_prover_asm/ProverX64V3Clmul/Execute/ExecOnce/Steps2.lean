@@ -44,6 +44,7 @@ structure PGrp0 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : Bi
   g33 : g 33 = BitVec.ofNat 64 hs.length
   g35 : g 35 = BitVec.ofNat 64 hs.length
   g42 : g 42 = ctrl
+  evTab : EvTab nc hs.length g
   rt : ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * hs.length) :: bl) d ∧ IdxOk nc g d.dmem bl
 
 end
@@ -215,16 +216,19 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
         g33 := hH.g33
         g43 := rfl
         g45 := rfl
-        rt := ⟨σ', bl, [], hrt1, tabBlk_of_idx hI1 rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
-          atOk_of_idx hI1, .inl ⟨rfl, h34, h35, rfl⟩⟩
+        ev := fun i hi => absurd hi (Nat.not_lt_zero _)
+        at' := atOk_of_idx hI1
+        cap := .inl ⟨rfl, h34, h35⟩
+        evTab := fun h => absurd rfl h
         g49 := rfl
         chunks := .inl ⟨by decide, rfl, by
           show (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1)).toNat % 256 = 1
-          rw [show (256 : Nat) = 2 ^ 8 from rfl, merge8_low]; rfl⟩ }⟩)
+          rw [show (256 : Nat) = 2 ^ 8 from rfl, merge8_low]; rfl⟩
+        rt := ⟨σ', bl, hrt1, tabBlk_of_idx hI1 rfl⟩ }⟩)
   · -- `h ≠ 0`: the first group
     have hne0 : g 33 ≠ 0#64 := of_decide_eq_false (zE.symm.trans hc.1)
     have hne : hs ≠ [] := fun h => hne0 (by rw [hH.g33, h]; rfl)
-    obtain ⟨-, h35, rfl⟩ := heb.resolve_left fun h => hne0 (by rw [hH.g33, h.1]; rfl)
+    obtain ⟨-, h35, rfl, hap⟩ := heb.resolve_left fun h => hne0 (by rw [hH.g33, h.1]; rfl)
     have hpc' : st'.pc = Host.addrOf (k + grp0.i) := hpc
     have hW := edgeOk2_within hk1
     have hkm : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -267,6 +271,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
         g33 := hH.g33
         g35 := h35
         g42 := hctrl
+        evTab := hap
         rt := ⟨σ', bl, rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
           idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => List.mem_cons_of_mem _ h) (by rfl)
             hI⟩ }⟩)
@@ -275,7 +280,8 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
 taken. -/
 theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c grp0 (PGrp0 c nc hs ctrl) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c item (PItem c nc hs ctrl N) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c item (PItem c nc hs ctrl N 0 0 0) g' st')
+      st := by
   have hG : PGrp0 c nc hs ctrl g st.data := hA.p
   obtain ⟨σ', bl, hrt, hI⟩ := hG.rt
   refine At2.walk hp hA wGrp0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -298,8 +304,7 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
   exact .done _ ⟨_, At2.next hA hm hpc' ok_grp0 (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := grp0) (B := item) (mA := [(42, 16)]) (mB := []) rfl rfl rfl rfl (by rfl))
-    ⟨0, 0, 0,
-      { toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31⟩
+    ⟨{ toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31⟩
         ne := hG.ne
         g33 := hG.g33
         tLe := Nat.zero_le _
@@ -318,8 +323,10 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
         g44 := hG.g33.trans (by rw [Nat.sub_zero])
         g45 := rfl
         g35 := hG.g35
+        evTab := hG.evTab
         rt := ⟨σ', bl, rtNow_leaf hA hrt hm hW (frame_writes he (more := [(42, 16)]) rfl hA hrt),
           tabBlk_of_idx hI1 rfl, fun i hi => absurd hi (Nat.not_lt_zero _), atOk_of_idx hI1⟩ },
+      List.length_pos_iff.mpr hG.ne,
       by
         show ((notGrpS 10).eval E).toNat % 2 ^ 16 = _
         rw [Nat.shiftRight_zero, Nat.shiftLeft_zero]

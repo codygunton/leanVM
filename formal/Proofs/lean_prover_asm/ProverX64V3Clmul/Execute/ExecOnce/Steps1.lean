@@ -94,7 +94,8 @@ structure PMalRet (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineDa
     extends P1Base c nc g d where
   g33 : g 33 = BitVec.ofNat 64 h
   hnz : h ≠ 0
-  rt : g 34 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * h) :: bl) d ∧ IdxOk nc g d.dmem bl
+  rt : g 34 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * h) :: bl) d ∧ IdxOk nc g d.dmem bl ∧
+    (nc ≠ 0 → Apart (g 34) (32 * h) (g 32) (4 * nc))
 
 /-- **At the hint map's loop** (`hloop`): the index table, the events' buffer and capacity. -/
 structure PHm (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
@@ -102,7 +103,8 @@ structure PHm (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) 
   g33 : g 33 = BitVec.ofNat 64 h
   rt : ∃ σ' bl eb, c.fr.RtNow σ' (eb ++ bl) d ∧ IdxOk nc g d.dmem bl ∧
     ((h = 0 ∧ g 34 = 8#64 ∧ g 35 = 0#64 ∧ eb = []) ∨
-      (h ≠ 0 ∧ g 35 = BitVec.ofNat 64 h ∧ eb = [(g 34, 32 * h)]))
+      (h ≠ 0 ∧ g 35 = BitVec.ofNat 64 h ∧ eb = [(g 34, 32 * h)] ∧
+        (nc ≠ 0 → Apart (g 34) (32 * h) (g 32) (4 * nc))))
 
 end
 
@@ -248,6 +250,23 @@ theorem zeros_call (he : Entry c) {σ' σ'' : RtState} {bl : List Region} {d1 d2
   · exact h
   · have := hmap i hi'
     rw [Option.isNone_iff_eq_none.mp h] at this
+    exact absurd this (by decide)
+
+/-- **A new block is apart from a live one**: each byte of the first the runtime's or not data
+memory, each of the second data memory and not the runtime's. -/
+theorem apart_fresh {σ' : RtState} {d : DataMem} {p q : BitVec 64} {n m : Nat} (hn : 0 < n)
+    (hm : 0 < m) (hp : ∀ i < n, σ'.own (p + BitVec.ofNat 64 i) ∨
+      (d.get? (p + BitVec.ofNat 64 i)).isNone)
+    (hq : ∀ i < m, ¬σ'.own (q + BitVec.ofNat 64 i) ∧ (d.get? (q + BitVec.ofNat 64 i)).isSome) :
+    Apart p n q m := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hm hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  rcases hp i hi with h | h
+  · exact (hq j hj).1 (by rw [← hj']; exact h)
+  · have := (hq j hj).2
+    rw [← hj', Option.isNone_iff_eq_none.mp h] at this
     exact absurd this (by decide)
 
 /-- **The index table after a leaf** that writes only the frame. -/
@@ -460,7 +479,15 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
       · rw [hdi] at hH hlive
-        exact ⟨σ'', bl, RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hidx⟩
+        have hap : nc ≠ 0 → Apart (reg st2.data .rax) (32 * h) (g 32) (4 * nc) := fun hnc => by
+          rcases hI1 with ⟨h0, -, -⟩ | ⟨-, rfl, -⟩
+          · exact absurd h0 hnc
+          · have hX : (g 32, 4 * nc) ∈ σ'.live := (hrt1.live _).mpr (.inl (List.mem_singleton_self _))
+            exact apart_fresh (by omega) (by omega)
+              (fun i hi => (hH.2.2 i hi).1.imp_right (·.resolve_right id))
+              (fun i hi => ⟨hrt1.at'.2.1.1 _ hX i hi,
+                (hrt1.handed _ (List.mem_singleton_self _)).1 i hi⟩)
+        exact ⟨σ'', bl, RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hidx, hap⟩
 
 /-- **`malRet`'s step**: null, `handle_error`'s stop; a block, to `hloop` with capacity `h`. -/
 theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
@@ -474,7 +501,7 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
   have h34 : g 34 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)
-  obtain ⟨σ', bl, hrt, hI⟩ := hR.rt h34
+  obtain ⟨σ', bl, hrt, hI, hap⟩ := hR.rt h34
   have hpc' : st'.pc = Host.addrOf (k + hloop.i) := hpc
   have hW := edgeOk2_within ok_malRet
   refine .done _ (.inl ⟨_, At2.next hA hm hpc' ok_malRet (fresh2_none (by decide))
@@ -483,7 +510,7 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
     ⟨⟨hm.df.trans hR.df, hR.mf, hR.none, hR.g31⟩, hR.g33, σ', bl, [(g 34, 32 * h)],
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       idx_leaf he (more := []) rfl hA hm hW hrt (fun b hb => List.mem_cons_of_mem _ hb) (by rfl) hI,
-      .inr ⟨hR.hnz, hR.g33, rfl⟩⟩⟩)
+      .inr ⟨hR.hnz, hR.g33, rfl, hap⟩⟩⟩)
 
 end
 

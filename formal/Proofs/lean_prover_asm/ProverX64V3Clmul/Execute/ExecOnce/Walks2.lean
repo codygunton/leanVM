@@ -20,8 +20,9 @@ Each walk's leaves, in the walker's order (run P1e, `explore-execonce-p1e.txt`):
 - `wGrp0` from `grp0`: `S0` to `item`, the mask `NOT` of the first group's top bits;
 - `wItem` from `item`: `S0` a slot left, to `bkt`; `S1` none, to `grp`;
 - `wGrp` from `grp`: `S0` an empty group, to `grp`; `S1` a group with a full slot, to `bkt`;
-- `wBkt` from `bkt`: `S0` `pc ≥ n`, `panic_bounds_check` (dead: `pcLt`); `S1` to `put`; `S2`
-  `t = capacity`, `grow_one` (dead: `t < h = capacity`);
+- `wBkt` from `bkt`: `pc ≥ n`, to the bounds panic's block (3377, dead: `pcLt`), and on to `put`,
+  one state (`S0`: the walk stops at both cuts right after `cmp`/`jbe`); `t = capacity`, `grow_one`
+  (`S1`, dead: `t < h = capacity`);
 - `wPut` from `put`: `S0` an item left, to `item`; `S1` none and no chunk, to `p231` (dead: `t ≥ 1`;
   taken as an edge anyway); `S2` `malloc(56 ⌈t / 1024⌉)`;
 - `wMr2` from `mr2`: `S0` null, `handle_error` (an allocation failure's stop); `S1` to `p231`.
@@ -124,7 +125,7 @@ theorem ok_grp :
     edgeOk2 σGG grp grp 10 wGrp.S0 lim0 = true ∧ edgeOk2 σGB grp bkt 10 wGrp.S0 lim0 = true := by
   decide +kernel
 
-theorem ok_bkt : edgeOk2 σBP bkt put 11 wBkt.S1 (limW 11 32) = true := by
+theorem ok_bkt : edgeOk2 σBP bkt put 11 wBkt.S0 (limW 11 32) = true := by
   decide +kernel
 
 theorem ok_put :
@@ -137,6 +138,22 @@ theorem ok_mr2 : edgeOk2 [(50, .lit 0)] mr2 p231 10 wMr2.S1 lim0 = true := by
   decide +kernel
 
 /-! ## The leaves' conditions and values the steps read -/
+
+/-- **The event `bkt` writes** (region 11, the event's slot): the bucket's `Vec`'s pointer and
+length (its bytes `16` and `24`), `k`, `NO_MARK`. -/
+theorem bkt_mem :
+    (∀ i < 8, findWrite 11 (0 + i) wBkt.S0.mem = some (.load 10 16 8, i)) ∧
+    (∀ i < 8, findWrite 11 (8 + i) wBkt.S0.mem = some (.load 10 24 8, i)) ∧
+    (∀ i < 8, findWrite 11 (16 + i) wBkt.S0.mem = some (.var 43, i)) ∧
+    (∀ i < 4, findWrite 11 (24 + i) wBkt.S0.mem = some (.lit 4294967295, i)) := by
+  decide +kernel
+
+/-- **`at[pc]` as `put` writes it** (region 11, the table's slot): the events' new length, on 32
+bits, on the way back to `item` and to `malloc`. -/
+theorem put_mem :
+    (∀ i < 4, findWrite 11 (0 + i) wPut.S0.mem = some (.un .trunc .W32 (.var 45), i)) ∧
+    (∀ i < 4, findWrite 11 (0 + i) wPut.S2.mem = some (.un .trunc .W32 (.var 45), i)) := by
+  decide +kernel
 
 /-- `malloc(56 ⌈t / 1024⌉)`'s call from `put`. -/
 theorem mr2_call :
