@@ -191,7 +191,7 @@ theorem pre_obj_ok {p : BitVec 64} (hp : objByte m bl p) :
     ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ K.reads p ∧ ¬ pageByte pg pgt n p ∧ ¬ gotByte p ∧
       ∀ tb, (∀ q, TableMem tb q → ¬ WalkT m bl x.2.2.1 pg pgt n q) → ¬ TableMem tb p := by
   have hw : WalkW m bl x.2.2.1 pg n p := .inl hp
-  obtain ⟨hown, hsc, hrd, -, -⟩ := P.wOk p hw
+  obtain ⟨hown, hsc, hrd, -⟩ := P.wOk p hw
   refine ⟨hown, hsc, hrd, fun hpg ↦ (P.pages.2.2.2.2.2 p hpg).2.2.2.2.1 hp, ?_,
     fun tb ht htm ↦ ht p htm (.inl hw)⟩
   rintro ⟨l, hl, i, hi, rfl⟩

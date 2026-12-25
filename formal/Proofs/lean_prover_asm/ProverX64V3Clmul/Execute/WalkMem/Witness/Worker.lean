@@ -824,10 +824,6 @@ theorem wGot_ww {hi : Nat} (hhi : hi ≤ 1) : ∀ l ∈ runtimeSyms, ∀ i < 8,
   have := (runtimeSyms_idx l hl).1
   rcases workerW_loc hhi hw with h | ⟨k, hk, -, h1, h2⟩ <;> waddr
 
-theorem liveOff_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} : ∀ b ∈ wσ.live, ∀ i < b.2,
-    ¬ scratchRet (wwm hi) (S + workerFrame) (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
-  offStk_w hS (by have := inBlk_toNat (inBlk_of_wBl hb hi); waddr)
-
 theorem table_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∃ tb, DlogTableAt wσ (wwm hi).dmem tb ∧ TableOffStack (wwm hi) (S + workerFrame) ∧
     TableBlocksOffStack tb (wwm hi) (S + workerFrame) ∧
     (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
@@ -1065,7 +1061,6 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   wOk := wOk_ww hS hhi
   wGot := wGot_ww hhi
   slotsLow := by decide
-  liveOff := liveOff_w hS
   table := table_w hS hhi
   hints := ⟨hintsConsts (by omega), vtableAt,
     vtableOffStack (by omega)⟩

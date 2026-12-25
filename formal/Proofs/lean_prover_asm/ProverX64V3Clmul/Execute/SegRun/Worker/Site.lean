@@ -12,13 +12,13 @@ public import ProverAsm.Runtime.X64.GrowOneCopies
 # The segment worker's call sites: the stack and allocation conditions (x86-64)
 
 NOT A CLOSED WORKER LINK. Nothing calls these producers yet (the Launch→Ran part and the segment job's
-`JobSpec` are not built), and the pool entry's `liveOff` is an explicit local hypothesis `hsl`:
-no current assumption derives it (a state satisfying `JobPre` can have a live block on the trampoline's
-stack). **`hsl` has no producer at the trampoline's contract** (`JobSpecIn`): that contract quantifies an
-arbitrary runtime state `σ` satisfying `JobPre`, and `DrainSpecRaceFree` consumes the job's proof for every
-such `σ`, so an invariant `drain`'s caller holds about the actual `σ` (`Runtime.PoolSiteStacks`) cannot
-flow into it. `hsl` is a tracked auxiliary hypothesis, not a requirement added to a trusted statement;
-closing it needs the trampoline's contract to state it (owner: Agent B / the reviewer, the pool contract).
+`JobSpec` are not built).
+
+No live block need be off the worker's stack. `JobPre` cannot give that (its runtime state `σ` is any
+state meeting it, and a live block may lie on the trampoline's stack), and the worker does not ask it:
+`walk::<Segment>`'s precondition (`SegWalkPre`) asks what the walk writes to be apart from the stack, the
+runtime's memory, the GOT, the shared reads and the cells it only reads, not from every other live block,
+and so neither `WorkerPre` nor `StackPre` asks the worker's stack off the live blocks.
 
 The worker (`ExecuteRunClosure0`, `WorkerPre`) is entered from two places of the pinned assembly:
 
@@ -31,17 +31,13 @@ The worker (`ExecuteRunClosure0`, `WorkerPre`) is entered from two places of the
   RSP at the worker's entry is `16` below the trampoline's (the pushed word and the return address).
 
 `StackPre rt S σ m` is the part of `WorkerPre` that no later cut can supply: its runtime precondition
-`RtPre rt (S + workerFrame)`, the direction flag, RSP `8` modulo `16`, and no live block on the stack
-(`liveOff`). Both entries produce it:
+`RtPre rt (S + workerFrame)`, the direction flag and RSP `8` modulo `16`. Both entries produce it:
 
-* `StackPre.inline`: from `Top.Sofar` (the runtime's precondition at `c.S + segRunFrame`, kept; the
-  stack off the live blocks, `Sofar.stackLive`). The stack budget is `S + workerFrame + 2448 ≤ c.S +
-  segRunFrame`, that is `S + workerFrame ≤ c.S + walkFrame` (`inline_budget_iff`).
+* `StackPre.inline`: from `Top.Sofar` (the runtime's precondition at `c.S + segRunFrame`, kept). The stack
+  budget is `S + workerFrame + 2448 ≤ c.S + segRunFrame`, that is `S + workerFrame ≤ c.S + walkFrame`
+  (`inline_budget_iff`).
 * `StackPre.shim`: from the trampoline's entry (`JobPre`: `ClaimPre`'s stack, `RtAt`, `OffRt` on the stack)
-  with budget `S + workerFrame + 16 ≤ S_job`. **`JobPre` does not give `liveOff`**: a live block is not tied
-  to a thread's stack by `RtAt`, `HeapPre` (only the job's own heap `H`) or `OffRt` (`¬ σ.own`, GOT). The
-  shim entry takes it as `hsl`, `StackOffLive σ (rspOf mj - S_job) (S_job + 8)`; the pool's contract has
-  to state it (see `JobSpec`).
+  with budget `S + workerFrame + 16 ≤ S_job`.
 
 The other stack facts of `WorkerPre` (`Hints.ConstArea`, `TableOffStack`, `TableBlocksOffStack`,
 `VtableOffStack`, ...) are statements about a region apart from `rspOf m - S .. rspOf m + 8`: `apart_entry`
@@ -127,54 +123,27 @@ theorem vtableOffStack_entry {S Sw j : Nat} (h : RtPre rt S σ m0) (hS : Sw + j 
 
 end Entry
 
-/-! ## No live block on the stack -/
-
-/-- **A stack off the live blocks has no live byte**: `StackOffLive` says each live block is apart from the
-`S` bytes below RSP and the return address. -/
-theorem liveOff_of_stackOffLive [Kraken.Labels] {σ : RtState} {S : Nat} {m : MachineData}
-    (hs : StackOk m S) (hla : LiveApart σ m.dmem)
-    (hsl : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)) :
-    ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) := by
-  intro b hb i hi hsc
-  have hnw : NoWrap b.1 b.2 := (hla.2.2 b hb).2.1
-  have h1 : S ≤ (rspOf m).toNat := hs.1
-  have h2 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := hs.2.1
-  have ha : (rspOf m - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - S := rsp_sub h1
-  unfold NoWrap at hnw
-  have hp : (b.1 + BitVec.ofNat 64 i).toNat = b.1.toNat + i := toNat_add_ofNat _ _ (by omega)
-  unfold scratchRet at hsc
-  rw [inRange_iff (by rw [ha]; omega), ha, hp] at hsc
-  have hap := hsl b hb
-  unfold Apart at hap
-  rw [ha] at hap
-  omega
-
 /-! ## `StackPre` -/
 
 /-- **The stack and allocation facts of `WorkerPre` at an entry**, for `S` bytes below the worker's frame: the
-runtime's precondition for the frame and the callees' stack, the direction flag clear, RSP `8` modulo `16`,
-and no live block on the stack. -/
+runtime's precondition for the frame and the callees' stack, the direction flag clear, RSP `8` modulo `16`. -/
 structure StackPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   rt : RtPre rt (S + workerFrame) σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
-  liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
 
 /-- **`StackPre` at an entry `j` bytes below a caller** whose stack has `S0` bytes below its RSP: the caller's
-runtime precondition, RSP `8` modulo `16`, its stack off every live block; the worker's budget
-`S + workerFrame + j ≤ S0`; the memory changed only in the `j` bytes. -/
+runtime precondition, RSP `8` modulo `16`; the worker's budget `S + workerFrame + j ≤ S0`; the memory changed
+only in the `j` bytes. -/
 theorem StackPre.of_entry [Kraken.Labels] {rt : Runtime} {S0 S j : Nat} {σ : RtState} {m0 m : MachineData}
     (h : RtPre rt S0 σ m0) (hS : S + workerFrame + j ≤ S0) (h16 : j % 16 = 0)
     (halign : (rspOf m0).toNat % 16 = 8)
-    (hsl : StackOffLive σ (rspOf m0 - BitVec.ofNat 64 S0) (S0 + 8))
     (hrsp : rspOf m = rspOf m0 - BitVec.ofNat 64 j) (hk : Kept m0.dmem m.dmem)
     (hw : SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 j) j))
     (hdf : m.df = false) : StackPre rt S σ m where
   rt := rtPre_entry h hS hrsp hk hw
   df := hdf
   align := align_entry h (by omega) h16 halign hrsp
-  liveOff := fun b hb i hi hsc ↦
-    liveOff_of_stackOffLive h.1 h.2.2.1 hsl b hb i hi (scratchRet_entry h hS hrsp hsc)
 
 /-! ## The inline call in `segments::run` -/
 
@@ -187,8 +156,8 @@ theorem inline_budget_iff [Kraken.Labels] {c : Ctx} {S : Nat} :
   omega
 
 /-- **`StackPre` at the inline call** of the worker from `segments::run`, from `Sofar` (the runtime's
-precondition and the stack off the live blocks, kept along the run), the call's RSP `R` (`Ctx.R`) and
-alignment at the entry, and the 8 bytes of the return address as the call's only write. -/
+precondition, kept along the run), the call's RSP `R` (`Ctx.R`) and alignment at the entry, and the 8 bytes
+of the return address as the call's only write. -/
 theorem StackPre.inline [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List (BitVec 64 × Nat)} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {S : Nat} (hS : S + workerFrame + 2448 ≤ c.S + segRunFrame)
     (halign : (rspOf c.m0).toNat % 16 = 8) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
@@ -207,8 +176,7 @@ theorem StackPre.inline [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List (Bit
     rw [← e]
     unfold InRange at hin ⊢
     omega
-  exact StackPre.of_entry (m0 := c.virt d) h.rtPre hS (by decide) halign h.stackLive (hrsp.trans e) hk hw'
-    hdf
+  exact StackPre.of_entry (m0 := c.virt d) h.rtPre hS (by decide) halign (hrsp.trans e) hk hw' hdf
 
 /-! ## The pool's call through the shim `ExecuteRunShim` -/
 
@@ -223,20 +191,15 @@ theorem rtPre_of_jobPre [Kraken.Labels] {rt : Runtime} {S T off : Nat} {tbs : Na
     fun l hl i hi h ↦ (hoff _ h).2.1 l hl i hi (by unfold InRange; simp)⟩
 
 /-- **`StackPre` at the shim's call of the worker**, `16` bytes below the trampoline's entry `mj` (the shim's
-pushed word and the return address), from `JobPre`'s facts, the budget `S + workerFrame + 16 ≤ S_job`, and the
-trampoline's stack off every live block (`hsl`), which `JobPre` does not state. `hsl` is a LOCAL AUXILIARY
-HYPOTHESIS with no producer at the trampoline's contract: `JobSpecIn` quantifies every `σ` meeting `JobPre`,
-so `Runtime.hsl_of_offLiveOn`, which needs an invariant about the actual `σ`, does not apply there; this is
-not a closed worker link. -/
+pushed word and the return address), from `JobPre`'s facts and the budget `S + workerFrame + 16 ≤ S_job`. -/
 theorem StackPre.shim [Kraken.Labels] {rt : Runtime} {Sj S T off : Nat} {tbs : Nat → BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {mj m : MachineData} (hs : StackOk mj Sj)
     (hrt : RtAt rt σ mj.dmem) (hoff : ∀ p, scratchRet mj Sj p → OffRt σ T tbs off lines p)
     (hS : S + workerFrame + 16 ≤ Sj) (halign : (rspOf mj).toNat % 16 = 8)
-    (hsl : StackOffLive σ (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8))
     (hrsp : rspOf m = rspOf mj - BitVec.ofNat 64 16) (hk : Kept mj.dmem m.dmem)
     (hw : SameOutside mj.dmem m.dmem (InRange (rspOf mj - BitVec.ofNat 64 16) 16))
     (hdf : m.df = false) : StackPre rt S σ m :=
-  StackPre.of_entry (rtPre_of_jobPre hs hrt hoff) hS (by decide) halign hsl hrsp hk hw hdf
+  StackPre.of_entry (rtPre_of_jobPre hs hrt hoff) hS (by decide) halign hrsp hk hw hdf
 
 /-! ## The allocator's contracts at the worker's budget -/
 

@@ -5,18 +5,16 @@ public import ProverX64V3Clmul.Runtime.PoolSiteSlots
 /-!
 # The threads' stacks in no live heap block
 
-A claim's code (the segment worker through the shim, `Execute/SegRun/Worker/Site.lean`'s `StackPre.shim`)
-needs its stack off every live heap block at the claim's entry: `StackOffLive σ (rspOf mj - Sj) (Sj + 8)`,
-the `hsl` that `JobPre` does not give. This module carries "every thread's stack in no live block, mapped and
-none of the runtime's" along a run as an invariant about the ACTUAL runtime state (`StacksOff`, built on
-`OffLiveOn`, `PoolSiteSlots`), and turns it into `StackOffLive` at a point of that run (`hsl_of_offLiveOn`).
+This module carries "every thread's stack in no live block, mapped and none of the runtime's" along a run as
+an invariant about the ACTUAL runtime state (`StacksOff`, built on `OffLiveOn`, `PoolSiteSlots`), and turns it
+into `StackOffLive` at a point of that run (`hsl_of_offLiveOn`), for code that runs at a known state of the
+run and asks its stack off the live blocks.
 
-**It does not produce `hsl` at the trampoline's contract.** `JobSpecIn` (and `JobSpec`, `JobSpecInLive`)
+It cannot serve a pool claim's code: the trampoline's contract (`JobSpecIn`, `JobSpec`, `JobSpecInLive`)
 quantifies every runtime state `σ` that meets `JobPre`, and `DrainSpecRaceFree` consumes the job's proof for
-every such `σ`: a proof of the job's contract must handle a `σ` with a live block on the claim's stack, and
-nothing `drain`'s caller knows about the actual `σ` reaches it. The invariant here serves code that runs at
-a known state of the run (a call that is not a pool claim, the inline worker); for the pool's claims, the
-trampoline's contract itself would have to state it.
+every such `σ`, so nothing `drain`'s caller knows about the actual `σ` reaches it. The segment worker no
+longer asks it (`Execute/SegRun/Worker/Site.lean`: neither `StackPre` nor `WorkerPre` asks its stack off
+the live blocks).
 
 - `OffLiveOn.of_stackOffLive`, `stackOffLive_of_offLiveOn`: `StackOffLive` and `OffLiveOn` of the range
   agree for a range that does not wrap around and holds a byte, the live blocks apart (`LiveApart`).
@@ -103,8 +101,7 @@ theorem stack_noWrap {m : MachineData} {S : Nat} (hs : StackOk m S) :
 omit [Kraken.Labels] in
 /-- **A stack off the live blocks**, at a point `mj` of a run with `Sj` bytes of stack below RSP, from the
 invariant `OffLiveOn σ P` on the actual runtime state `σ`, on bytes `P` that hold that stack (the
-dispatcher's or a worker's extent). Not a producer of `StackPre.shim`'s `hsl` at the trampoline's contract,
-which quantifies every `σ` meeting `JobPre` (see the module's docstring). -/
+dispatcher's or a worker's extent); not at a pool claim's entry (see the module's docstring). -/
 theorem hsl_of_offLiveOn {mj : MachineData} {Sj : Nat} (hla : LiveApart σ mj.dmem) (hs : StackOk mj Sj)
     (h : OffLiveOn σ P) (hin : ∀ q, InRange (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8) q → P q) :
     StackOffLive σ (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8) :=

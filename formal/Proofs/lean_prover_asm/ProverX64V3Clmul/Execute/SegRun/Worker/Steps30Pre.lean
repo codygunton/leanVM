@@ -475,36 +475,21 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     · have hs := fw_scratchRet he (o := o) (by simp only [frameSize]; omega)
       refine ⟨fun hown ↦ he.ok.not_scratchRet_of_heapish (hmid.rt.own _ hown) hs,
         fw_not_scratchRet he hrsp (by omega) (by simp only [frameSize]; omega),
-        fun hk ↦ (reads_safe he hk).2.2.1 hs, fun b hb _ ↦ .inr fun hin ↦ ?_,
-        fun k hk hr hof hin ↦ ?_⟩
-      · obtain ⟨j, hj, hje⟩ := inRange_addr hin
-        rw [hje] at hs
-        rcases (hmid.rt.live b).mp hb with hb | hb
-        · exact ((hmid.rt.handed b hb).2.2 j hj).2.2 hs
-        · exact he.liveOff b hb j hj hs
-      · exact (workerR_safe he (.inr (.inr ⟨cc, hlo, hhi, k, hk, hr, hof, hin⟩))).2.2.1 hs
+        fun hk ↦ (reads_safe he hk).2.2.1 hs, fun k hk hr hof hin ↦ ?_⟩
+      exact (workerR_safe he (.inr (.inr ⟨cc, hlo, hhi, k, hk, hr, hof, hin⟩))).2.2.1 hs
     · have hb0' := hbl b0 hb0
       have hH := hmid.rt.heapish (List.mem_append_left _ hb0') i hi
       refine ⟨hmid.rt.at'.2.1.1 b0 (hlive _ hb0') i hi,
         fun hs ↦ ((hhand b0 hb0').2.2 i hi).2.2 (he.ok.scratch_sub hrsp hs),
-        fun hk ↦ (reads_safe he hk).not_heapish hH, fun b hb hnb ↦ .inr fun hin ↦ ?_,
+        fun hk ↦ (reads_safe he hk).not_heapish hH,
         fun k hk hr hof hin ↦
           (workerR_safe he (.inr (.inr ⟨cc, hlo, hhi, k, hk, hr, hof, hin⟩))).not_heapish hH⟩
-      have hne : b ≠ b0 := fun h ↦ hnb (h ▸ hb0)
-      have hap := pw_apart hmid.rt.at'.2.1.2.1 hb (hlive _ hb0') hne
-      exact apart_not_both hap (hmid.rt.at'.2.1.2.2 b hb).2.1
-        (hmid.rt.at'.2.1.2.2 b0 (hlive _ hb0')).2.1 hin (inRange_of_lt _ hi)
     · have hw : c.W p := .inr ⟨cc, hlo, hhi, hc⟩
-      obtain ⟨hnR, hno, hns, hlv⟩ := he.wOk p hw
+      obtain ⟨hnR, hno, hns, -⟩ := he.wOk p hw
       have hnh := nh (he.wMapped p hw) hno
-      refine ⟨fun ho ↦ hnh (hmid.rt.own p ho), fun hs ↦ hns (he.ok.scratch_sub hrsp hs),
-        fun hk ↦ hnR (.inr (.inl hk)), fun b hb _ ↦ ?_,
+      exact ⟨fun ho ↦ hnh (hmid.rt.own p ho), fun hs ↦ hns (he.ok.scratch_sub hrsp hs),
+        fun hk ↦ hnR (.inr (.inl hk)),
         fun k hk hr hof hin ↦ hnR (.inr (.inr ⟨cc, hlo, hhi, k, hk, hr, hof, hin⟩))⟩
-      rcases (hmid.rt.live b).mp hb with hb | hb
-      · refine .inr fun hin ↦ ?_
-        obtain ⟨j, hj, hje⟩ := inRange_addr hin
-        exact hnh (hje ▸ hmid.rt.heapish hb j hj)
-      · exact hlv b hb
   · -- wGot
     intro l hl i hi hw
     rcases walkW_cases hrdi hrdx hrcx hr8 hw with ⟨o, -, ho, he'⟩ | ⟨b0, hb0, j, hj, he'⟩ | hc

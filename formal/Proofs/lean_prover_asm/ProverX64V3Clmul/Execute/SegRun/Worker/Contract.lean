@@ -327,8 +327,8 @@ Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own th
 `bl`; the `n` page pointers `pg` at `pgt`, memory's pages; every cell the segment reads holds
 `x`'s memory's; the segment's `Vec`s below `2^63` bytes; the read-only data its callees read off
 `TABLE` (`roOff`); what it writes (`WalkW`) is data memory
-that does not wrap, apart from the stack, the runtime's memory, its GOT slots, the shared reads,
-the cells it only reads and the other live blocks, and the objects and blocks are pairwise apart. -/
+that does not wrap, apart from the stack, the runtime's memory, its GOT slots, the shared reads and
+the cells it only reads, and the objects and blocks are pairwise apart. -/
 structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop) (pg : Nat → BitVec 64)
     (pgt ga : BitVec 64) (n : Nat) (bl : List Region) (m : MachineData) : Prop where
@@ -353,7 +353,6 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   cells : ∀ k < pageCells * n, segReads x.2.2.1 k = true →
     CellAt m.dmem (cellAddr pg k) (x.1.1.cells k)
   wOk : ∀ p, WalkW m bl x.2.2.1 pg n p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ K.reads p ∧
-    (∀ b ∈ σ.live, b ∉ bl → (∃ i < n, b.1 = pg i) ∨ ¬ InRange b.1 b.2 p) ∧
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
@@ -644,8 +643,7 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
   own cells apart from the slots and from the other segments' own cells; the slots below
-  `2 ^ 63`;
-- the live blocks off its stack. -/
+  `2 ^ 63`. -/
 structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
@@ -733,7 +731,6 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8,
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
-  liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
   /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
   blocks not empty, apart from the static empty group; its bytes and blocks none of what the
   worker writes, the page pointers or the pages (`WorkerT`). -/
