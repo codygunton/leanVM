@@ -255,7 +255,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
   have htls' : TlsScratch σ' c.X.T (initCtx c p wp tbs).X.tbs c.X.off (initLines line) m'.dmem := by
     have hl0 := (hU.tls 0 (by decide)).2.2.2
     refine tlsScratch_of_poolInit hrtp hkl hwk (hscells.of_sameOutside hkm hsm fun i hi _ hx ↦ ?_)
-      (hU.tls 0 (by decide)).2.1 (fun q hq ↦ (hl0 q hq).2) hrtm.2.2 fun q hq ↦ ?_
+      (hU.tls 0 (by decide)).2.1 (fun q hq ↦ (hl0 q hq).2) fun q hq ↦ ?_
     · have := hU.scr _ (inRange_of_lt _ hi)
       exact hx.elim this.1 this.2
     · rcases hq with hq | hq

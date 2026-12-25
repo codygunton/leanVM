@@ -242,22 +242,13 @@ theorem Ok.rl_pre {D : Nat → Nat → Prop} {l : BitVec 64 × Nat} {len f : Nat
     exact (hrsA (htmem tb htb) (htpos tb htb)).symm
   · -- `memcpy`'s GOT slot
     refine (hrt.gotAt (syms := ["memcpy"]) (List.singleton_sublist.mpr (by decide)) (fun r hr ↦ ?_)).1
-    have gen : ∀ {o' : Nat}, o' + x.group ≤ 8 * len → NoWrap (Commit.off l.1 (8 * o')) (8 * x.group) ∧
-        0 < 8 * x.group ∧ GotApart (Commit.off l.1 (8 * o')) (8 * x.group) := fun hle' ↦ by
-      obtain ⟨ha', hn', -, -, hin'⟩ := hx.seg h.rtIn hg0 hle'
-      refine ⟨by unfold NoWrap; omega, by omega, fun lb hl i hi hin2 ↦ ?_⟩
-      obtain ⟨e, hj⟩ := inRange_base hin2
-      exact (hx.line_rt h.rtIn (hin' _ hj)).2.2 lb hl i hi (inRange_one.mpr e.symm)
-    rcases src with _ | os
-    · simp only [Option.map_none, Option.toList_none, List.mem_singleton] at hr
-      subst hr
-      exact gen hle
-    · simp only [Option.map_some, Option.toList_some, List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl
-      · exact gen hle
-      · have := (hsrc os rfl).1
-        simp only [Function.comp, length_wordsKs]
-        exact gen (by omega)
+    rw [List.mem_singleton] at hr
+    subst hr
+    show NoWrap (Commit.off l.1 (8 * o)) (8 * x.group) ∧ 0 < 8 * x.group ∧
+      GotApart (Commit.off l.1 (8 * o)) (8 * x.group)
+    refine ⟨hbnw, by omega, fun lb hl i hi hin2 ↦ ?_⟩
+    obtain ⟨e, hj⟩ := inRange_base hin2
+    exact (hx.line_rt h.rtIn (hin _ hj)).2.2 lb hl i hi (inRange_one.mpr e.symm)
   · -- the table
     rw [hrdi]
     exact ⟨x.ev, x.tb, hntt, fun r hr ↦ offs (hx.rsI_nw (hnmem r hr)) (hnpos r hr) fun i hi ↦
