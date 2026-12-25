@@ -145,8 +145,9 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
       (hkeep .r10 (by simp [fixKeep])).trans hr10, (hm1.regs .rdx _ hrdx).trans hcell,
       h2At_of_lanes hrbx hcell hcellLt (hm1.vregs .mm1 _ hmm1),
       hseg1.table.ctrlBytes, fun j hj ↦ h.reads _ (.inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩))))),
-      hseg1.table.key, fun I hI q hq ↦ h.reads _ (.inr (.inr (.inr (.inr (.inr (.inl ⟨I, hI,
-        .inl (inRange_self_add hq (by decide))⟩)))))),
+      hseg1.table.emptyCtrl, hseg1.table.key, fun j hj hf q hq ↦ h.reads _ (.inr (.inr (.inr (.inr
+        (.inr (.inl ⟨hseg1.table.mask_pos hj hf, _, Nat.and_le_right,
+          .inl (inRange_self_add hq (by decide))⟩)))))),
       by have := wordAt_lt h.seg.table.mask; omega, hcellLt⟩,
     (hm1.regs .rdi _ hrdi).trans (eval_hashS hrbx hcell hcellLt), hm1.regs .r14 _ hr14,
     (hm1.regs .r8 _ hr8').trans (by
@@ -189,7 +190,8 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
     {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64} {nch : Nat → Nat}
     {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
     (h : SegAt m st0.dmem o s fp ctrl t cp nch addr l) (hnf : NoWrap (stackBelow m 208) 216)
-    {i : Nat} (hi : i < s.fixups.size) {I : Nat} (hI : I ≤ t.mask) {st : MachineState}
+    {i : Nat} (hi : i < s.fixups.size) {I : Nat} (hI : I ≤ t.mask)
+    (hj : ∃ j < t.mask + 16, (t.ctrl j).toNat < 0x80 ∧ I = j &&& t.mask) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 133)) (hs : FSame m st0 st.data)
     (hmem : ∀ q, st.data.dmem.get? q = st0.dmem.get? q)
     (hregs : ∀ r ∈ dispKeep, reg st.data r = reg st0 r) (hr9 : reg st.data .r9 = reg st0 .r9)
@@ -206,11 +208,14 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
   obtain ⟨hpm, hpnw, hpap⟩ := fixup_region h hnf hi
   have hpm' : Mapped st.data.dmem p 10 := fun q hq ↦ by rw [hmem]; exact hpm q hq
   -- The delta's word.
-  have hdw : WordAt st.data.dmem (bucketAt ctrl I + 44#64) 4 ((t.val I).delta % 2 ^ 32) :=
-    hseg.table.delta I hI
+  obtain ⟨j, hjl, hjf, hIj⟩ := hj
+  have hmpos : 0 < t.mask := hseg.table.mask_pos hjl hjf
+  have hdw : WordAt st.data.dmem (bucketAt ctrl I + 44#64) 4 ((t.val I).delta % 2 ^ 32) := by
+    rw [hIj]; exact hseg.table.delta j hjl hjf
   have hdr : ∀ q < 4, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch
       (bucketAt ctrl I + 44#64 + BitVec.ofNat 64 q) := fun q hq ↦
-    .inr (.inr (.inr (.inr (.inr (.inl ⟨I, hI, .inr (inRange_self_add hq (by decide))⟩)))))
+    .inr (.inr (.inr (.inr (.inr (.inl ⟨hmpos, I, hI,
+      .inr (inRange_self_add hq (by decide))⟩)))))
   -- The jump table.
   have hjt : ∀ j < 6, JTEntryAt st.data.dmem j := fun j hj ↦ by
     obtain ⟨v, hv, he⟩ := h.jt j hj
@@ -442,7 +447,7 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [probeKept])).trans
       (hk1 r hr)
   have hr82 : reg st2.data .r8 = reg st.data .r8 := (hk2 .r8 (by simp [probeKept])).trans hr81
-  refine Eventually.bind (fix_disp hp h hnf hi hI hpc2 hs2 hmem2
+  refine Eventually.bind (fix_disp hp h hnf hi hI (find_full hfind) hpc2 hs2 hmem2
     (fun r hr ↦ hreg2 r (by
       simp only [dispKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [fixKeep]))

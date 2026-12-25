@@ -38,12 +38,15 @@ structure ProbeAt (m : MachineData) (t : RawTable Over) (ctrl : BitVec 64) (key 
   r10 : reg st .r10 = BitVec.ofNat 64 t.mask
   rdx : reg st .rdx = BitVec.ofNat 64 key
   h2 : H2At (st.zmms.get512 .mm1) (h2 (foldHash key)).toNat
-  ctrlB : ∀ j < t.mask + 1 + 16, st.dmem.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
-  ctrlA : ∀ j < t.mask + 1 + 16,
+  ctrlB : ∀ j < t.mask + 16, st.dmem.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
+  ctrlA : ∀ j < t.mask + 16,
     (ctrl + BitVec.ofNat 64 j).toNat < 2 ^ 63 ∧ ¬ InFrame m (ctrl + BitVec.ofNat 64 j)
-  keyW : ∀ i ≤ t.mask, WordAt st.dmem (bucketAt ctrl i) 4 (t.key i)
-  keyA : ∀ i ≤ t.mask, ∀ q < 4, (bucketAt ctrl i + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧
-    ¬ InFrame m (bucketAt ctrl i + BitVec.ofNat 64 q)
+  emptyCtrl : t.mask = 0 → ∀ j < 16, 0x80 ≤ (t.ctrl j).toNat
+  keyW : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 →
+    WordAt st.dmem (bucketAt ctrl (j &&& t.mask)) 4 (t.key (j &&& t.mask))
+  keyA : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 → ∀ q < 4,
+    (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧
+      ¬ InFrame m (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q)
   maskLt : t.mask < 2 ^ 64
   keyLt : key < 2 ^ 32
 
@@ -75,7 +78,7 @@ theorem ProbeAt.of_same {m : MachineData} {t : RawTable Over} {ctrl : BitVec 64}
   refine ⟨hr.trans h.rsp, hd ▸ h.frame, h.noWrap, (hk .rbp (by simp [probeKept])).trans h.rbp,
     (hk .r10 (by simp [probeKept])).trans h.r10, (hk .rdx (by simp [probeKept])).trans h.rdx,
     fun q hq ↦ ?_,
-    hd ▸ h.ctrlB, h.ctrlA, hd ▸ h.keyW, h.keyA, h.maskLt, h.keyLt⟩
+    hd ▸ h.ctrlB, h.ctrlA, h.emptyCtrl, hd ▸ h.keyW, h.keyA, h.maskLt, h.keyLt⟩
   rw [vbyte, hl _ (by omega)]
   exact h.h2 q hq
 
@@ -125,17 +128,30 @@ theorem group_region {m st : MachineData} {t : RawTable Over} {ctrl : BitVec 64}
   rfl
 
 omit [Host] in
-/-- A bucket's key's region: mapped, not wrapping, apart from the frame. -/
+/-- A full control byte's bucket's key's region: mapped, not wrapping, apart from the frame. -/
 theorem key_region {m st : MachineData} {t : RawTable Over} {ctrl : BitVec 64} {key : Nat}
-    (hA : ProbeAt m t ctrl key st) {I : Nat} (hI : I ≤ t.mask) :
-    Mapped st.dmem (bucketAt ctrl I) 4 ∧ NoWrap (bucketAt ctrl I) 4 ∧
-      Apart (stackBelow m 208) 216 (bucketAt ctrl I) 4 := by
-  refine ⟨(hA.keyW I hI).1, noWrap_of_low (by
-      have := (hA.keyA I hI 0 (by decide)).1
-      rwa [show bucketAt ctrl I + BitVec.ofNat 64 0 = bucketAt ctrl I from BitVec.add_zero _]
-        at this) (by decide),
+    (hA : ProbeAt m t ctrl key st) {j : Nat} (hj : j < t.mask + 16) (hf : (t.ctrl j).toNat < 0x80) :
+    Mapped st.dmem (bucketAt ctrl (j &&& t.mask)) 4 ∧ NoWrap (bucketAt ctrl (j &&& t.mask)) 4 ∧
+      Apart (stackBelow m 208) 216 (bucketAt ctrl (j &&& t.mask)) 4 := by
+  refine ⟨(hA.keyW j hj hf).1, noWrap_of_low (by
+      have := (hA.keyA j hj hf 0 (by decide)).1
+      rwa [show bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 0 = bucketAt ctrl (j &&& t.mask) from
+        BitVec.add_zero _] at this) (by decide),
     apart_of_bytes hA.noWrap (by decide) (by decide) fun i hi hin ↦
-      (hA.keyA I hI i hi).2 hin⟩
+      (hA.keyA j hj hf i hi).2 hin⟩
+
+omit [Host] in
+/-- **A table that holds a key has a full control byte naming its bucket**: the probe's hit. -/
+theorem find_full {t : RawTable Over} {key i : Nat} (hfind : t.find key = some i) :
+    ∃ j < t.mask + 16, (t.ctrl j).toNat < 0x80 ∧ i = j &&& t.mask := by
+  obtain ⟨p, hp, j, hj, hh, hi⟩ := RawTable.probe_some t key (t.mask + 1) (foldHash key &&& t.mask)
+    0 i Nat.and_le_right hfind
+  have hc : t.ctrl (p + j) = h2 (foldHash key) := by
+    simp only [RawTable.hit, Bool.and_eq_true, beq_iff_eq] at hh
+    exact hh.1
+  refine ⟨p + j, by omega, ?_, hi⟩
+  rw [hc]
+  exact RawTable.h2_lt key
 
 /-! ## The scan of a group's matching bytes -/
 
@@ -189,7 +205,11 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
     have hA1 := hA'.of_same hs1
     -- `wCmp`: the bucket's key against the key.
     let env2 := fenv m st1.data [(bucketAt ctrl I, 4)] [1]
-    obtain ⟨hkm, hknw, hkap⟩ := key_region hA1 hIm
+    -- the matching byte is a full one, naming bucket `I`
+    have hjb : pos + b < t.mask + 16 := by have := (hinv.lowest_ge hbit).2.1; omega
+    have hfb : (t.ctrl (pos + b)).toNat < 0x80 := by
+      rw [(hinv.lowest_ge hbit).2.2]; exact RawTable.h2_lt key
+    obtain ⟨hkm, hknw, hkap⟩ := key_region hA1 hjb hfb
     have hwf2 : env2.WFRo := fenv_wf hA1.frame hA1.noWrap (by simpa using ⟨hkm, hknw, hkap⟩)
       (.inl (by simp))
     have hb2 : env2.base 1 = bucketAt ctrl I := fenv_base (r := 0) rfl
@@ -205,9 +225,9 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
       ((hm2a.withVReg .mm0 (vecOk_vreg .mm0)).withVReg .mm1 (vecOk_vreg .mm1)).withVReg .mm2
         (vecOk_vreg .mm2)
     have hkey : env2.load 1 0 4 = BitVec.ofNat 64 (t.key I) :=
-      load0_eval (env := env2) (r := 1) (by rw [hb2]; exact hA1.keyW I hIm)
+      load0_eval (env := env2) (r := 1) (by rw [hb2]; exact hA1.keyW (pos + b) hjb hfb)
     have hzK : zK.eval env2 = decide (key = t.key I) :=
-      eval_zK hA1.rdx hA1.keyLt hkey (by have := wordAt_lt (hA1.keyW I hIm); omega)
+      eval_zK hA1.rdx hA1.keyLt hkey (by have := wordAt_lt (hA1.keyW (pos + b) hjb hfb); omega)
     have hrdi1 : reg st1.data .rdi = BitVec.ofNat 64 pos := (hk1' .rdi (by simp)).trans hrdi
     have hr14' : reg st1.data .r14 = reg st0 .r14 := (hk1' .r14 (by simp)).trans hr14
     have hr151 : reg st1.data .r15 = BitVec.ofNat 64 R := (hk1' .r15 (by simp)).trans hr15
