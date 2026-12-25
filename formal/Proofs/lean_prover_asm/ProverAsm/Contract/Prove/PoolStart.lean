@@ -100,9 +100,10 @@ theorem Next.trans {Fd1 Fd2 : BitVec 64 → Prop} {bl1 bl2 : List (BitVec 64 × 
     (hown : ∀ p, σ1'.own p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p)
     (hfd : ∀ p, Fd2 p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p) :
     E.Next E2 Fd1 σ σ2 m m2 bl2 := by
-  obtain ⟨hT1, ⟨hc1, htb1, ho1⟩, hh1, hby1, hwr1⟩ := h1
-  obtain ⟨hT2, ⟨hc2, htb2, ho2⟩, hh2, hby2, hwr2⟩ := h2
-  refine ⟨fun T hT ↦ ?_, ⟨hc2.trans hc1, htb2.trans htb1, ho2.trans ho1⟩, hh2, fun p hp ↦ ?_, fun p hp ↦ ?_⟩
+  obtain ⟨hT1, ⟨hc1, htb1, ho1⟩, hh1, hby1, hwr1, hle1, hsc1⟩ := h1
+  obtain ⟨hT2, ⟨hc2, htb2, ho2⟩, hh2, hby2, hwr2, hle2, hsc2⟩ := h2
+  refine ⟨fun T hT ↦ ?_, ⟨hc2.trans hc1, htb2.trans htb1, ho2.trans ho1⟩, hh2, fun p hp ↦ ?_, fun p hp ↦ ?_,
+    hle1.trans hle2, fun i hi ↦ (hsc2 i (Nat.lt_of_lt_of_le hi hle1)).trans (hsc1 i hi)⟩
   · rw [hT2 _ (ht _ hh1.1)]
     exact hT1 T hT
   · obtain ⟨hno, hbl, h⟩ := hby2 p hp

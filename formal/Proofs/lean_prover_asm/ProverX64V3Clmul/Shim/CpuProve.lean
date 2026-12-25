@@ -1001,7 +1001,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc E.c
       (B := afterExec) (P' := RunP XR C rt S E bl σ0 m0 x program 384) (by heavy_decide) ?_)
       fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
     intro st2 hq
-    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hvec, hO, ⟨E1, -, hon1, hst1, hby1, hwr1⟩, hrun⟩ := hq
+    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hvec, hO, ⟨E1, -, hon1, hst1, hby1, hwr1, -⟩, hrun⟩ := hq
     -- `execute_with` frees nothing the pool may take: its `Vec` starts empty.
     replace hby1 := fun p hp ↦ (hby1 p hp).imp_right (And.imp_right (Or.imp_right (Or.imp_right
       fun h ↦ h.elim id False.elim)))

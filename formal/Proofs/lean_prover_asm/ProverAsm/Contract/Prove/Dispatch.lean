@@ -96,13 +96,15 @@ up), on the same dispatcher and on `m`'s threads if `TOPOLOGY` was initialized t
 or write none of the runtime's nor of `bl`'s, and each one of `E`'s, the runtime's, unmapped at `m` or in `Fd`, and the
 written ones from the written ones. A setup during the call takes the pool and the workers' blocks from the runtime's,
 unmapped or freed memory, so `E'` may name another pool than `E`. The scratch lines a dispatch frees are among `E`'s
-bytes. -/
+bytes. The workers that existed keep their blocks of thread-local storage: a setup adds workers, and a pool that is
+set up stays. -/
 def Next (E E' : PoolEnv) (Fd : BitVec 64 → Prop) (σ σ' : RtState) (m m' : MachineData)
     (bl : List (BitVec 64 × Nat)) : Prop :=
   (∀ T, TopologyAt T m.dmem → E'.threads = T) ∧ E'.On E.cell E.tb E.sc.off ∧ E'.Held σ' m'.dmem ∧
     (∀ p, E'.Bytes m'.dmem p → ¬ σ'.own p ∧ ¬ InRegions bl p ∧
       (E.Bytes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd p)) ∧
-    ∀ p, E'.Writes m'.dmem p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd p
+    (∀ p, E'.Writes m'.dmem p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd p) ∧
+    E.T ≤ E'.T ∧ ∀ i < E.T, E'.sc.tbs i = E.sc.tbs i
 
 /-- **`DispatchMem` is `Writes` with the frame of any call into the runtime** (`RtPost`'s: the stack, the runtime's
 memory, what was unmapped). -/
