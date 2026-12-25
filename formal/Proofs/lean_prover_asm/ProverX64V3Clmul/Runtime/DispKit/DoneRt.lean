@@ -10,10 +10,9 @@ The kit takes an inline dispatch from its head to its end (`AtDoneK`): memory si
 where the dispatch writes (`DispW`), in the output's bytes `Bf` and where the runtime could change it, and the
 publication, the call (`RtStep`) and the join one after the other (`DispEff`). `atDone_dispatchRt` makes it the
 statement's call that dispatches (`DispatchRt`, no block freed) from the head's data to the end's, given the
-head's facts (`HeadInv`), the pool ready there (`PoolReady`), `IN_TASK` the dispatcher's (in its block of
-thread-local storage), and that the bytes the pool reads are off the dispatch's stack, the bytes a dispatch reads
-(`DispatchReads`) off its output (which may hold the workers' `SCRATCH` cells), the cells off `IN_TASK` and the
-pool's memory.
+head's facts (`HeadInv`), the pool ready there (`PoolReady`), and that the bytes the pool reads are off the
+dispatch's stack, the bytes a dispatch reads (`DispatchReads`) off its output (which may hold the workers' `SCRATCH`
+cells), the cells off `IN_TASK` and the pool's memory.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -40,7 +39,6 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     (hBf : ∀ q, DispatchReads c.X.p c.X.wp c.X.T c.X.cell d0.dmem q → ¬ Bf q)
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       q ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q)
-    (hit : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel)
     (lineOff : ∀ i < c.X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
       ¬ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) :
     DispatchRt c.rt σc σ' c.X.p c.X.wp c.X.cell c.X.T ⟨c.X.tbs, c.X.off, lines⟩ [] lines' d0 st.data := by
@@ -62,7 +60,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     rintro (h | h | ⟨h2', h⟩ | h | h)
     · exact h1 (.inr (.inl (by have := hf.f16; unfold InRange at h ⊢; omega)))
     · exact h1 (.inr (.inr (.inr h)))
-    · exact h1 (.inr (.inr (.inl ⟨h2', .inl h⟩)))
+    · exact h1 (.inr (.inr (.inl ⟨h2', h2', .inl h⟩)))
     · exact h2 h
     · exact h3 (rtm q h)
   -- a byte the publication or the join writes: none of the runtime's after the call, no GOT slot's

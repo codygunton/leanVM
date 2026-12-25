@@ -156,7 +156,6 @@ theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       ¬ K.Stk (bctx rt S T pool wp cell (tb + addrOf inTaskDtpoffLabel) w0 sc m0) q ∧ ¬ Bf q)
     (hcell : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q →
       q ≠ tb + addrOf inTaskDtpoffLabel ∧ ¬ PoolMem pool wp T d0.dmem q)
-    (htb : sc.tbs 0 = tb)
     (hBf : ∀ q, Bf q → (∃ b, FreshB σs T sc tk σc m0 b d0 ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d0.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks st.data.dmem) q)))
     (hnl : ∀ q, NewLive σc σ' T lines lines' q → st.data.dmem.get? q = d0.dmem.get? q ∨ Bf q)
@@ -170,7 +169,6 @@ theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   have hf := bframeOk h hS hK (tb + addrOf inTaskDtpoffLabel) w0
   have hD := ProverX64V3Clmul.DispKit.atDone_dispatchRt hI h0 hA (fun q hq => (hreads q hq).1)
     (fun q hq => (hreads q (.inl hq)).2) hcell
-    (show tb + addrOf inTaskDtpoffLabel = sc.tbs 0 + addrOf inTaskDtpoffLabel by rw [htb])
     fun i hi q hl hpm => (hSA.2.2.2 q (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _
       (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), hl⟩
   -- the head's data with RSP at the fragment's frame's base, the end's with the head's registers

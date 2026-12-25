@@ -293,7 +293,7 @@ theorem Call.kit_dispatchRt (h : Pre c) (hkc : c.KitCtx kc)
   obtain ⟨-, -, -, hPR0, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, hScP, -, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   have hPRc := hD.2.2.1
-  refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun q h1 hb ↦ ?_) (fun i hi q hq ↦ ?_) rfl
+  refine atDone_dispatchRt hI hPRc hA (fun q hq ↦ ?_) (fun q h1 hb ↦ ?_) (fun i hi q hq ↦ ?_)
     (fun i hi q hl hpm ↦ ?_)
   · rcases hq with h1 | ⟨i, hi, h1⟩
     · have h1' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := h1.imp_left (hD.2.2.2.1 q)
