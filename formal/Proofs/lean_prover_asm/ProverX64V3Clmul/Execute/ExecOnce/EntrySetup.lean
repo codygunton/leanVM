@@ -463,7 +463,8 @@ theorem topoMountFn_at : ∀ i (h : i < topoMountFns.length),
 theorem topoVector_at {v : Label × Nat × Nat} (hv : v ∈ topoVectors) :
     WordAt m'.dmem (addrOf v.1) 8 v.2.1 ∧ WordAt m'.dmem (addrOf v.1 + 8#64) 8 v.2.2 := by
   obtain ⟨⟨hx, hy⟩, hd⟩ := vector_digits v hv
-  have hb := (hI.1 _ (bytesOf_mem (beq_iff_eq.mp (setupListed.vectors v hv)))).1
+  have hb : BytesAt m'.dmem (addrOf v.1) (leWord8 v.2.1 ++ leWord8 v.2.2) :=
+    (hI.1 _ (bytesOf_mem (beq_iff_eq.mp (setupListed.vectors v hv)))).1
   have hlen : (leWord8 v.2.1 ++ leWord8 v.2.2).length = 16 := by
     rw [List.length_append, leWord8_length, leWord8_length]
   have h0 := wordAt_of_bytes hb (o := 0) (n := 8) (by omega) hx fun i hi ↦ (hd i hi).1
@@ -474,7 +475,7 @@ theorem topoVector_at {v : Label × Nat × Nat} (hv : v ∈ topoVectors) :
 theorem topoEmpty_at {i : Nat} (hi : i < 3) :
     WordAt m'.dmem (addrOf topoEmptySet + BitVec.ofNat 64 (8 * (i + 1))) 8 0 := by
   obtain ⟨is, hs, h⟩ := (Option.any_eq_true _ _).mp setupListed.empty
-  rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq] at h
+  have h := of_decide_eq_true h
   have hb := relro_bytes (hI.2 _ (itemsOf_mem hs)) h.1 h.2
   have hw := wordAt_of_bytes hb (o := 8 * i) (n := 8) (v := 0)
     (by rw [List.length_replicate]; omega) (by decide) (zeros24_words i hi)

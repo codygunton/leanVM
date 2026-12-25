@@ -176,6 +176,7 @@ theorem commitRo_not_written (hE : EntryImg tb cell off M Lv stackSize unit R bu
       have a1 := (NativeRustcX64.Sym.inRange_iff (hS.1 _ hlI).2.1).mp hlp
       have a2 := (NativeRustcX64.Sym.inRange_iff (hS.1 s (List.mem_append_right _ hs)).2.1).mp h
       unfold Apart at ha
+      dsimp only at a1
       omega
 
 /-- **The runtime never takes one of these bytes**: at a later state of the call its memory is what it was, or memory

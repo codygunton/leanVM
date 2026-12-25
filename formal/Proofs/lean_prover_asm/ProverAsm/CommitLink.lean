@@ -158,9 +158,6 @@ private theorem spec_relro : proverX64ElfSpec.relroSecs = proverRelro := by
 private theorem tables_ne_rc : ∀ t ∈ Commit.X64.commitTables, labelKey t.1 ≠ labelKey Keccak.rcLabel := by
   decide +kernel
 
-private theorem rc_length : Keccak.rcBytes.length = 192 := by
-  decide +kernel
-
 /-- **Two relocated tables of different labels are apart** on the host of a checked layout. -/
 theorem relroApart_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX64ElfSpec = true) :
     @RelroApart (@instLabelsOfHost (mkX64Host proverX64ElfSpec lay hst)) := by
