@@ -182,12 +182,12 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
   -- The callees' stack below the return slot, as numbers.
   have hstk : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16) := by
     unfold NoWrap
-    rw [toNat_sub_of_le (by rw [e8]; omega), e8]
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
     omega
   have hstk8 : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     unfold NoWrap at hstk ⊢; omega
   have eS : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
-    rw [toNat_sub_of_le (by rw [e8]; omega), e8]
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
   have scr : ∀ p, scratchRet st1.data c.S p → c.R.toNat - 8 - c.S ≤ p.toNat ∧ p.toNat < c.R.toNat :=
     fun p h ↦ by
       unfold scratchRet at h
