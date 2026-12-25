@@ -12,6 +12,7 @@ public import ProverAsm.Contract.Prove.EntryPool
 - The tables are lists of `proverRodata` (`tables_mem`), none empty (`tables_pos`).
 - The vtables are entries of `proverRelro` of the stated size (`vts_relro`).
 - The panic counter and `TABLES` are statics; `g_powers`' constant is one of `proverConstants`.
+- `imageRo` is `imageRegions` without the statics (`imageRo_image`).
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -50,6 +51,24 @@ private theorem mem_rodata {i : Nat} {L : List (Label × List UInt8)} {t : Label
     (ht : t ∈ L) : t ∈ proverRodata := by
   rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
   exact ⟨L, List.mem_of_getElem? hL, ht⟩
+
+private theorem rodata_lists : ∃ Ls : List (List (Label × List UInt8)), proverRodata = Ls.flatten.eraseDups ∧
+    ∀ L ∈ Ls, ∀ t ∈ L, t.2.isEmpty = false :=
+  ⟨_, rfl, by decide +kernel⟩
+
+/-- No read-only table of the image is empty. -/
+private theorem rodata_pos {t : Label × List UInt8} (ht : t ∈ proverRodata) : 0 < t.2.length := by
+  obtain ⟨Ls, e, hne⟩ := rodata_lists
+  rw [e, List.mem_eraseDups, List.mem_flatten] at ht
+  obtain ⟨L, hL, ht⟩ := ht
+  have h := hne L hL t ht
+  cases e' : t.2 with
+  | nil => rw [e'] at h; cases h
+  | cons a l => exact Nat.succ_pos _
+
+/-- No relocated table of the image is empty. -/
+private theorem relro_pos : ∀ t ∈ proverRelro, 0 < (t.2.map BinaryBridge.RelroItem.size).sum := by
+  decide +kernel
 
 /-- **A table `prove_execution` reads is one of the image's**, not empty. -/
 private theorem tables_mem [Kraken.Labels] {t : Label × List UInt8} (ht : t ∈ proveTables) :
@@ -130,6 +149,20 @@ private theorem tls_image {l : Label} (h : l ∈ [inTaskTlsIndexLabel, workerIdT
   refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
   exact List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (tlsIndex_mem l h))
 
+/-- Each region of the image's read-only part is one of the image's, of a byte or more. -/
+theorem imageRo_image : ∀ r ∈ imageRo, 0 < r.2 ∧ r ∈ imageRegions := by
+  intro r hr
+  refine ⟨?_, List.mem_append_left _ hr⟩
+  unfold imageRo at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨a, -, rfl⟩ := List.mem_map.mp hr
+      exact Nat.succ_pos _
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      exact rodata_pos ht
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    exact relro_pos t ht
+
 /-- **Each region of `proveRo` is one of the image's**, of a byte or more. -/
 theorem proveRo_image : ∀ r ∈ proveRo, 0 < r.2 ∧ r ∈ imageRegions := by
   intro r hr
@@ -139,6 +172,9 @@ theorem proveRo_image : ∀ r ∈ proveRo, 0 < r.2 ∧ r ∈ imageRegions := by
     rodata_image (t := (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes))
       (mem_rodata (i := 11) rfl (List.mem_singleton_self _))
   unfold proveRo at hr
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · exact imageRo_image r hr
   rcases List.mem_append.mp hr with hr | hr
   swap
   · unfold tlsIndexRegions at hr

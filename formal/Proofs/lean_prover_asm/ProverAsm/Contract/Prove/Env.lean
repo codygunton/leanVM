@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.Whir.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import Bridge.ProverAsm.StatementX64.Image
 public import ProverAsm.Runtime.GPowersSite
 public import ProverAsm.Runtime.PoolFresh
 
@@ -56,9 +57,17 @@ def proveVtables [Kraken.Labels] : List (Label × Label) :=
     ProverAsm.Statement.Bus.X64.balanceVtables ++ ProverAsm.Statement.Bus.X64.gkrVtables ++ ProverAsm.Statement.Bus.X64.tableVtables ++
     ProverAsm.Statement.Whir.X64.openVtables ++ ProverAsm.Statement.Whir.X64.whirVtables ++ rowsVtables
 
+/-- **The loaded image's read-only part**: `imageRegions` without the statics, so the `tls_index`es, the read-only and
+the relocated tables. The jump tables, the slice tables and `SCRATCH`'s `tls_index` are here. No code writes it. -/
+def imageRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tlsIndexRegions (ProverAsm.Statement.X64.tlsIndexSyms.map addrOf) ++
+    tableRegions ProverAsm.Statement.X64.proverRodata ++
+    ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverRelro
+
 /-- The read-only data none of the runtime's or the pool's (`RodataSafe`): the tables, the vtables, the
 dyn `Table` vtables, `TABLES`' initializer's, the Merkle builder's flags' `Once` closure's, the grind's, the panic counter, the round constants,
-`g_powers`' constant, the thread-local indices. -/
+`g_powers`' constant, the thread-local indices, and the image's whole read-only part (`imageRo`), so that a fact about
+any of its bytes holds again after a call that keeps `proveRo`. -/
 def proveRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tableRegions proveTables ++ vtableRegions (dispatchVtables proveVtables) ++
     vtableRegions ([arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map
@@ -66,7 +75,7 @@ def proveRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
     [(addrOf gPowInitVtableLabel, 40), (addrOf claimOnceVtableLabel, 40), (addrOf TranscriptTier.grindVtableLabel, 48),
       (TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize),
       (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)] ++ ProverAsm.Statement.Bus.X64.busShared ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ imageRo
 
 /-- **The read-only part of `prove_execution`'s environment**, at `m` with `S` bytes of stack below RSP:
 RSP `8` modulo `16` (a function's entry); the thread-local indices of `IN_TASK` and `WORKER_ID`; the
