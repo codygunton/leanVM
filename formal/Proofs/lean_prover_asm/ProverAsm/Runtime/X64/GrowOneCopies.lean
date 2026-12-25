@@ -144,7 +144,7 @@ theorem pin_copy :
             ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code)) ∧
       relabelOf ProverX64V3Clmul.Runtime.FinishGrowCore.code
         ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code fgSym = pinFgSym := by
-  heavy_decide
+  decide +kernel
 
 /-- **`leanvm_prover_pin`'s `finish_grow` meets its contract**, given the allocator's. -/
 theorem fg_spec_pin [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code k)

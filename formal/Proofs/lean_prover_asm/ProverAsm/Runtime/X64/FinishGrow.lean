@@ -5,8 +5,6 @@ public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.ReplaceLow
 public import Elf.X64.Sym.Relabel
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverAsm.Statement.RawVec
@@ -120,7 +118,7 @@ sym_walk wPostR := run code (jumpTable code) [] postR.i postR.S
 sym_walk wPostM := run code (jumpTable code) [] postM.i postM.S
 
 /-- The code jumps through no value, so its copies' walks follow its own (`run_relabel`). -/
-theorem noJmpVal_code : noJmpVal code = true := by heavy_decide
+theorem noJmpVal_code : noJmpVal code = true := by decide +kernel
 
 /-! ## The leaves' conditions -/
 
@@ -1503,7 +1501,7 @@ theorem verifier_copy :
     ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code =
         code.map (relabel (relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code)) ∧
       relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code fgSym = verifierFgSym := by
-  heavy_decide
+  decide +kernel
 
 /-- **`finish_grow` of the verifier meets its contract**, given the allocator's. -/
 theorem fg_spec_verifier [Host] {k : Nat}
@@ -1516,7 +1514,7 @@ theorem fg_spec_verifier [Host] {k : Nat}
 /-! ## `isa`'s copy -/
 
 /-- `finish_grow`'s symbol in `isa`. -/
-def isaFgSym : Label :=
+@[expose] def isaFgSym : Label :=
   "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa"
 
 /-- **`isa`'s `finish_grow` is `lean_vm_core`'s**, its labels renamed. -/
@@ -1524,7 +1522,7 @@ theorem isa_copy :
     ProverX64V3Clmul.Runtime.FinishGrowIsa.code =
         code.map (relabel (relabelOf code ProverX64V3Clmul.Runtime.FinishGrowIsa.code)) ∧
       relabelOf code ProverX64V3Clmul.Runtime.FinishGrowIsa.code fgSym = isaFgSym := by
-  heavy_decide
+  decide +kernel
 
 /-- **`finish_grow` of `isa` meets its contract**, given the allocator's. -/
 theorem fg_spec_isa [Host] {k : Nat}
