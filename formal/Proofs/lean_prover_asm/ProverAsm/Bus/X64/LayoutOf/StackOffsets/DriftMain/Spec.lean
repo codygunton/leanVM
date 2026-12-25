@@ -100,7 +100,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
     intro st2 ⟨⟨σ2, hcase⟩, hdf2⟩
     have hrdi0 : reg st1.data .rdi ≠ 0 := by rw [hrdi]; exact h0
-    obtain ⟨-, hpost, hl2⟩ := hcase.resolve_left fun h => hrdi0 h.1
+    obtain ⟨-, hpost, hl2⟩ := hcase.1.resolve_left fun h => hrdi0 h.1
     refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2.2 a h).imp_left .inl)
         (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => (hblk a h).imp_left .inl)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
