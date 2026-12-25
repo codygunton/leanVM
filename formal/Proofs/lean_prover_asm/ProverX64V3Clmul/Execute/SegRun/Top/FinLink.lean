@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Write
+public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
 public import ProverX64V3Clmul.Pool.FinishCall.AtSite
 public import ProverX64V3Clmul.Pool.FinishCall.Finish
 import ProverAsm.Heavy
@@ -223,6 +224,24 @@ theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base :
   · exact not_inRange_of_apart aob nob nla hq
   · rintro ⟨b, hb, hin⟩
     exact not_inRange_of_apart (Or.symm (hbo b (hsb b hb))) nob (nbl b (hsb b hb)) hq hin
+
+/-- **`steps`' block is no worker's line at `AtFin`**: it is one of the call's blocks `bl`
+(`ObjsHeld`, its header the one at `la`), of a byte or more (live, `LiveMapped`), and no block of
+`bl ++ own` is a line (`LinesOffLv`). -/
+theorem AtFin.blkLine (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr} {len0 : Nat}
+    {lines : Nat → BitVec 64 × Nat} (hhdr : VecHdrAt st.data.dmem c.la h0 len0)
+    (hlo : LinesOffLv c.threads lines (bl ++ own)) :
+    ∀ b ∈ h0.block 200, ∀ i < c.threads, b ≠ lineBlock (lines i) := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hobj, -⟩ := h.model
+  obtain ⟨_, _, _, _, _, _, hk, -, -, -, -, -, hv, -, hbl, -⟩ := hobj
+  have e0 : h0 = hk := vecHdr_eq hhdr hv
+  intro b hb
+  have hlv : b ∈ bl ++ own := List.mem_append_left _ (by
+    rw [hbl]
+    rw [e0] at hb
+    exact List.mem_append_right _ hb)
+  have hpos : 0 < b.2 := (h.base.sofar.apart.2.2 b (h.base.sofar.live_of_lv hlv)).2.2.2.2.1
+  exact hlo b hlv hpos
 
 /-- **The outputs' steps' `Vec`s at `AtFin`** (`OutsSite`): output `j` at `slot ob j`, `ob` and the
 count the cut's `base` and `L`, is an `OutAt` (`AtFin.model`), whose steps' `Vec` header at `560`
@@ -482,6 +501,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
+    (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
@@ -496,7 +516,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
-    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O N
+    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -524,14 +544,15 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
+    (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St O N) h.base.at'.1 h.base.at'.2
-    h.base.df
+    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St O hlo N) h.base.at'.1
+    h.base.at'.2 h.base.df
 
 end
 
