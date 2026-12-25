@@ -305,36 +305,6 @@ theorem appendBytes_of_tasksRun {k : RowKind} {chunkPtr : Nat → BitVec 64} {n 
     rw [appendTask, h1 t htn i ht1 ht2 hin hri, get?_rowWrite, ite_eq_left hri]
   · exact h2 fun t htn e he1 he2 hen ↦ hn e (Nat.le_trans (hc.pos_zero_le t) he1) hen
 
-/-- **A table's `Rows::append` dispatch**: under the pool's contract for race-free jobs and the
-trampoline's contract (from the job's invariant `Inv`, which reads none of the rows the claims
-write, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
-published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
-in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves the
-table's rows `pos 0` to `pos n` as their bytes (`AppendPost`), where the tasks' ranges follow each
-other and the rows are apart. `append_site_env` instantiates the invariant. -/
-theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 n : Nat} {k : RowKind} {data vt : BitVec 64} {chunkPtr : Nat → BitVec 64}
-    {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
-    (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
-    (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
-      Eq (fun _ ↦ []))
-    (hcg : CellsGot T tbs off) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (AppendPost k chunkPtr bytes pos n S σ T lines) := by
-  have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
-  intro m hP
-  refine (regions_site hd rfl ht hinv hjob hcg m hP).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost, hsv⟩
-  exact ⟨hpc, hsp, appendBytes_of_tasksRun hc hr hpost, hsv⟩
-
 /-- **The inline path**: with fewer than two tasks or threads, `for_each` runs the closure on all
 the tasks in the dispatcher (`RowSet::append` inlines it); where that run meets the closure's
 contract on the claim `[0, n)` (`ClaimPost`, as `JobSpec`'s), it leaves the table's rows as the
@@ -587,27 +557,6 @@ theorem appendInv_frame {k : RowKind} {L : AppendLayout} (hc : Consecutive L.pos
       fun t ht j hj ↦ hk _ (h.srcMapped t ht j hj), h.srcFit, h.offsFit, h.fits, h.apart⟩
   · rintro ⟨e, he1, he2, hen, hr⟩
     exact h.apart p hp e (Nat.le_trans (hc.pos_zero_le t) he1) hen hr
-
-/-- **A table's `Rows::append` dispatch, from its environment**: `append_site` with the job's
-invariant `AppendInv` (the environment in place, the rows mapped and apart from what the trampoline
-reads) and the job's bytes `AppendLayout.J`. -/
-theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
-    (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
-    (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
-      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []))
-    (hcg : CellsGot T tbs off) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p)
-      (AppendPost k L.chunkPtr L.bytes L.pos L.n S σ T lines) :=
-  append_site hd hc hr (appendInv_frame hc) hjob hcg
-
-
 
 end
 
