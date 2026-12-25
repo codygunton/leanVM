@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.Mle.EqTab.Exec
 public import ProverX64V3Clmul.Mle.FillTab.Mid
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `eq_table`'s contract (x86-64)

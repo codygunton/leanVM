@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Eq
 public import ProverX64V3Clmul.Mle.FillTab.Disp
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `eq_table`'s contract at `slot_weights`' call

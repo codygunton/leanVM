@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Ntt.ReplicateFn.Basic
 public import ProverX64V3Clmul.Ntt.ReplicateFn.Exec
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Fill
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverAsm.Commit.X64.Absorb.Div
 public import NativeRustcX64.KeccakF.Bytes
 

@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Disp
 public import ProverX64V3Clmul.Mle.FillDbl.Proof
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Fill
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec

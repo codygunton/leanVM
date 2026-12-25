@@ -3,7 +3,7 @@ module
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.Exec
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverX64V3Clmul.Calib.Run
 public import ProverAsm.Contract.Commit.MleEvalPar
 
