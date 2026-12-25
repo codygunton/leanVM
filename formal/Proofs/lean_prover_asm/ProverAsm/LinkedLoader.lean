@@ -177,6 +177,33 @@ theorem linkedTlsLayout_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
   refine ⟨v, hv, ?_⟩
   rw [dtpoffLabelOf, dtpoff_label_ext hX hw, int64_ofNat_emod_toNat]
 
+/-- **Every table alignment is positive and divides a page**: `tableAlign` takes the values `32`, `16` and `1`,
+so a page-aligned load bias keeps every table aligned. -/
+theorem tableAlign_pos_dvd (l : Label) : 0 < ProverAsm.Statement.tableAlign l ∧
+    ProverAsm.Statement.tableAlign l ∣ 4096 := by
+  unfold ProverAsm.Statement.tableAlign
+  split
+  · decide
+  · split
+    · decide
+    · decide
+
+/-- **The accepted prover layout aligns every read-only table** at the alignment the statement gives it
+(`tableAlign`, through `proverX64ElfSpec.rodataAlign`), a consequence of the checker (`verifyX64Elf_rodata`):
+the table's address in `lay` is a multiple of it, and the host `mkX64Host` builds puts the table's label there
+(`verifyX64Elf_layout`). On the extension host the label is at the same address (owed with lane A's
+`mem_rawSections_rodata`, private today). -/
+theorem rodata_align_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ()) :
+    ∀ j (hj : j < proverX64ElfSpec.rodataSecs.length),
+      lay.rodataAddrs.getD j 0 % ProverAsm.Statement.tableAlign proverX64ElfSpec.rodataSecs[j].1 = 0 ∧
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)))
+        proverX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0) := by
+  obtain ⟨_, _, hall⟩ := verifyX64Elf_rodata hok
+  intro j hj
+  -- `proverX64ElfSpec.rodataAlign` is `tableAlign` by its definition.
+  exact ⟨(hall j hj).2.2.1, (verifyX64Elf_layout proverX64ElfSpec elfBytes lay hok).2.1 j hj⟩
+
 /-- **The placed stub jumps through `_Unwind_Resume`'s slot** (`PltJmp`), on the host of a
 `LinkedRuntimeInstance`: from the stub's label `_Unwind_Resume@PLT`, one zero-size step past the label,
 then `jmpq *_Unwind_Resume@GOTPCREL(%rip)`, whose effective address is the slot (`gotAddr`) and whose

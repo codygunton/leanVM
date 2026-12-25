@@ -150,7 +150,9 @@ def firstRaxDisp (elf : File) (pc : Nat) : Except String Int := do
   throw s!"no %rax displacement after the site at {hexNat pc}"
 
 def run (bytes : ByteArray) : Except String (List String) := do
-  let lay ← checkLinkedElfX64 tlsSpec bytes []
+  -- The linker folds equal mergeable constants: the prover's tables may share bytes, as in
+  -- `check-linked-elf-prover-x64`.
+  let lay ← checkLinkedElfX64 tlsSpec bytes [] (foldRodata := true)
   let elf ← parse bytes
   let some (va, memsz, al) := x64TlsSegment bytes | throw "no single PT_TLS"
   let seg : Seg := { memsz, al }

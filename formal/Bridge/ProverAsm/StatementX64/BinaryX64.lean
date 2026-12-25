@@ -48,7 +48,9 @@ def proverGotSyms : List Label :=
 /-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
 def tlsSymOf (ld : Label) : Label := String.ofList (ld.toList.take (ld.length - "@TLSLD".length))
 
-/-- Binary ELF64 specification of the x86-64 prover pin. -/
+/-- Binary ELF64 specification of the x86-64 prover pin. Its read-only tables are checked at the alignment the
+statement gives them (`rodataAlign := tableAlign`, `Statement/Tables.lean`), and strictly (`rodataStrict`: not
+executable, apart from `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` and every writable `PT_LOAD`). -/
 def proverX64ElfSpec : X64ElfSpec where
   codeFns := proverFunctions
   rodataSecs := proverRodata
@@ -61,6 +63,8 @@ def proverX64ElfSpec : X64ElfSpec where
   pltSyms := ["_Unwind_Resume"]
   relroSecs := proverRelro
   dataSecs := proverData
+  rodataAlign := ProverAsm.Statement.tableAlign
+  rodataStrict := true
 
 /-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand: lane A's `x64DtpoffLabel` of it. -/
 def dtpoffLabelOf (ld : Label) : Label := x64DtpoffLabel (tlsSymOf ld)
