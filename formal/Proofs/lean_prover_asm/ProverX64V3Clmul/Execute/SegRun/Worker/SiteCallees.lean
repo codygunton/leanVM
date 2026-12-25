@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.ErrNew.Spec
 public import ProverX64V3Clmul.Execute.PlaceValue.Spec
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
+public import ProverX64V3Clmul.Execute.SegDrop.OutDrop
 public import ProverAsm.Runtime.Mono
 
 /-!
@@ -77,6 +78,17 @@ theorem rowSetDrop_of_contracts {k : Nat} (hp : Placed ProverX64V3Clmul.DropGlue
     ProverX64V3Clmul.Execute.WalkMem.Glue.RowSetDropSpecH rt S := by
   obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
   exact ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec hp hdk hfree hS
+
+/-- **`drop_glue::<Out>`** (`OutDropSpec`, the worker's `Callees.drop` and the merge's) at the worker's kit, for
+any shared reads and entries, from the allocator's `free` at `S0`, `S0 + 80 ≤ S`. -/
+theorem outDrop_of_contracts {k ks kr : Nat} (hp : Placed ProverX64V3Clmul.Execute.ExecuteRunVec2.code k)
+    (hps : Placed ProverX64V3Clmul.Execute.SegmentsSegmentSegment.code ks)
+    (hpr : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr) (hdk : DfKept)
+    (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) (reads : BitVec 64 → Prop)
+    (E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) :
+    OutDropSpec (Kit.workerKit reads E) rt S := by
+  obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
+  exact ProverX64V3Clmul.Execute.SegDrop.outDrop_placed hp hps hpr hdk hfree hS reads E
 
 /-- **`SegWalkCallees.free`** at the worker's budget. -/
 theorem free_of_contracts (hc : Contracts rt S0 tb cell off) (hS : S0 ≤ S) : FreeSpec rt S := by
