@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S3
-public import ProverAsm.Layout.TableFill.DispRt
+public import ProverX64V3Clmul.Runtime.DispKit.DoneRt
 public import ProverX64V3Clmul.Runtime.DispKit.Spec
 
 /-!
@@ -19,7 +19,7 @@ fragment, once for every dispatch:
   is the start's stack below the frame or the fragment's frame;
 - `runOk_done`: **the runtime along the fragment after a dispatch**: from the kit's end, the runtime along the
   fragment `R` at the head (any `R` that meets `RunOk`, and reads only memory) holds after the dispatch
-  (`RunOk.dispatch`), the kit's end a call that dispatches (`TableFill.atDone_dispatchRt`) whose writes are the
+  (`RunOk.dispatch`), the kit's end a call that dispatches (`atDone_dispatchRt`) whose writes are the
   fragment's frame, the start's stack, the pool's memory, the runtime's memory and the job's output `Bf`.
 
 A site then states its walks' checks (`DispCode`) and its job's contract in the kit's shape (`DispPost`), and
@@ -141,13 +141,15 @@ stay so, each block the dispatch hands out is the fragment's outer memory, unmap
 and a block live at the head that is none of `TABLES`' buffers and no scratch line is none after it
 (`RunOk.dispatch`). The dispatch's job writes only `Bf`, blocks handed out along the fragment or `TABLES` not yet
 built (`hBf`); a block it hands out and keeps holds its bytes or `Bf`'s (`hnl`); `TABLES`' buffers at the end are
-off the workers' scratches (`hoff`). -/
+off the workers' scratches (`hoff`). The lines at the head hold none of the pool's memory by `SharedApart`, which
+`RunOk.ready` gives with the pool ready. -/
 theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 16 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
     (hRm : ∀ {σ : RtState} {d d' : MachineData}, d'.dmem = d.dmem → R σ d → R σ d')
     (hK : K.fsz = bFsz) (hsl : slotsOk K = true)
     (hI : HeadInv K (bctx rt S T pool wp cell (tb + addrOf inTaskDtpoffLabel) w0 sc m0) σc lines d0)
-    (h0 : PoolReady σc T pool wp cell { sc with lines } d0.dmem) (hr : R σc d0) (hk : Kept m0.dmem d0.dmem)
+    (h0 : PoolReady σc T pool wp cell { sc with lines } d0.dmem) {Sr : Nat} {rs : List (BitVec 64 × Nat)}
+    (hSA : SharedApart σc Sr pool wp T cell { sc with lines } rs d0) (hr : R σc d0) (hk : Kept m0.dmem d0.dmem)
     (hA : AtDoneK K k (bctx rt S T pool wp cell (tb + addrOf inTaskDtpoffLabel) w0 sc m0) σc lines Bf Val d0 σ'
       lines' st)
     (hreads : ∀ q, PoolReads pool wp T cell sc.tbs sc.off d0.dmem q →
@@ -166,8 +168,11 @@ theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       ∀ b ∈ σc.live, b ∉ gPowBlocks d0.dmem → (∀ i < T, b ≠ lineBlock (lines i)) →
         b ∉ gPowBlocks st.data.dmem := by
   have hf := bframeOk h hS hK (tb + addrOf inTaskDtpoffLabel) w0
-  have hD := ProverAsm.Layout.TableFill.atDone_dispatchRt hI h0 hA hreads hcell
+  have hD := ProverX64V3Clmul.DispKit.atDone_dispatchRt hI h0 hA (fun q hq => (hreads q hq).1)
+    (fun q hq => (hreads q (.inl hq)).2) hcell
     (show tb + addrOf inTaskDtpoffLabel = sc.tbs 0 + addrOf inTaskDtpoffLabel by rw [htb])
+    fun i hi q hl hpm => (hSA.2.2.2 q (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _
+      (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), hl⟩
   -- the head's data with RSP at the fragment's frame's base, the end's with the head's registers
   let d0' : MachineData := { d0 with regs := d0.regs.set64 .rsp (Fragment.fragBase m0) }
   let d' : MachineData := { st.data with regs := d0'.regs }
