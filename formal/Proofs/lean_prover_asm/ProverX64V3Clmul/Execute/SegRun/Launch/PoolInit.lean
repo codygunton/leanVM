@@ -60,20 +60,20 @@ end
 public section
 
 /-- `POOL`'s test: the setup's call, or a leaf `PoolUninit` refutes. -/
-theorem ok_segIni : initOk poolInitLabel [] 4382
+theorem ok_segIni : initOk poolInitLabel [.rbx] 4382
     (lvOf (run code jtI iCuts 2024 (onceS 2464))) = true := by
   rw [segIni]; decide +kernel
 
 /-- The setup's return: the jump to the lock. -/
-theorem ok_segIniB : jmpOk 2028 [] (lvOf (run code jtI [2028] 4382 (callS 2464))) = true := by
+theorem ok_segIniB : jmpOk 2028 [.rbx] (lvOf (run code jtI [2028] 4382 (callS 2464))) = true := by
   rw [segIniB]; decide +kernel
 
 /-- The lock from 2028: `segD`'s checks. -/
-theorem ok_segLock2 : leavesOk (lockGood segK [] .rbp .r14 [] 3642 .rdx false) lockBad
+theorem ok_segLock2 : leavesOk (lockGood segK kRs .rbp .r14 [.rbx] 3642 .rdx false) lockBad
     (lvOf (run code jt kCuts 2028 (lockS 2464))) = true := by
   rw [segLock2]; decide +kernel
 
-theorem ok_segKr : setupKrOk segK [] [] = true := by decide
+theorem ok_segKr : setupKrOk segK kRs [.rbx] = true := by decide
 
 variable [Host] {c : Ctx}
 

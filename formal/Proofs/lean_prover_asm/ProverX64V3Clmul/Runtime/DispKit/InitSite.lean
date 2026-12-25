@@ -87,7 +87,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {it cell : BitVec 64} {tbs : Nat →
 /-- Bytes each apart from the GOT slots make a range apart from them. -/
 theorem gotApart_of_bytes {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → GotApart q 1) :
     GotApart a n := fun l hl i hi hr ↦
-  h _ hr l hl i hi (ProverX64V3Clmul.Runtime.inRange_self (by decide))
+  h _ hr l hl i hi (ProverAsm.Runtime.inRange_self (by decide))
 
 /-- The bytes a dispatch's thread reads are among `FixBytes`. -/
 theorem fixBytes_of_pub {q : BitVec 64} (h : PubBytes it cell q) : FixBytes it cell q := by
@@ -113,18 +113,18 @@ theorem mapped (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}
   obtain ⟨-, hnp, hpm, htm, hit, hcw, htls, -, -⟩ := h
   obtain ⟨hsa, -⟩ := htls 0 (by decide)
   rcases hq with (hq | hq | hq | rfl | hq) | hq
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact htm j hj
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact hpm j hj
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact hnp.1 j hj
-    · have := hit.1 0 (by decide)
-      rwa [add_ofNat_zero] at this
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact hcw.1 j hj
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact hsa.2.2.2.2.2.2.2.2.1 j hj
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact htm j hj
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact hpm j hj
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact hnp.1 j hj
+  · have := hit.1 0 (by decide)
+    rwa [add_ofNat_zero] at this
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact hcw.1 j hj
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact hsa.2.2.2.2.2.2.2.2.1 j hj
 
 /-- **The state across a step** that keeps those bytes (`hag`) and the mapped ones, to a runtime `σ'`
 that keeps the dispatcher's line live, owns none of those bytes and has none in a new live block. -/

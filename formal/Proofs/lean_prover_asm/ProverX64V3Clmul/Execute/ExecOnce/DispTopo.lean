@@ -133,12 +133,11 @@ theorem eo_topo56 {X : DispPool} {σc σ1 : RtState} {line : BitVec 64 × Nat} {
     (h : TopoHead eoK (eoCtx c X) σc line G d0 σ1 T d1) {i : Nat} (hi : i < 8) :
     d1.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)) =
       d0.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)) := by
-  have hf := hT.fr
   have hfsz : eoK.fsz = 2912 := rfl
   have ho : 56 + i < eoK.fsz := by omega
   refine h.frame hT (DispKit.inRange_of_lt _ ho) (not_headW h.inv (by omega) ho fun s hs ↦ ?_)
   have hsl : s.1 + s.2.1 ≤ 56 := (by decide : ∀ s ∈ eoK.slots, s.1 + s.2.1 ≤ 56) s hs
-  exact offSlot_of hf ho (by omega) (.inr (by omega))
+  exact offSlot_of h.inv.fr ho (by omega) (.inr (by omega))
 
 /-- **`Plan::new`'s dispatch's head from `tlsC` with `TOPOLOGY` not initialized**: through the
 initializer, to a stop in `Stp` or, against the head's data `d1` after it (`TopoHead`, `T` threads
@@ -168,7 +167,8 @@ theorem eo_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 
     Disp.ok_topoKr eoD.okSl eoD.okHs hSt hinit
     (fun env henv => by
       show CmpOp.apply .ult .W64 (env.regs .r15) (BitVec.ofNat 64 1025) = _
-      rw [henv .r15 (by decide)]
+      rw [henv .r15 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ List.mem_cons_self))))]
       exact r8 Disp.cN rfl)
     hT ⟨hA.pc, r1, r2, r5⟩ hRd
 
