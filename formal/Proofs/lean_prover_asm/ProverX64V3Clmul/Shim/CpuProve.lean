@@ -1863,7 +1863,7 @@ theorem cpu_prove_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k
     {rt : Runtime} {S Sc : Nat} {x : Input} (hex : ExecuteWithSpec PR C XR rt Sc x)
     (hpe : ProveExecutionSpec PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) : CpuProveSpec PR C rt S x := by
-  intro σ0 program bl ρ m0 hpre
+  intro σ0 program bl ρ _ m0 hpre
   have hρ : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst hρ
   have hS' : Sc + frameSize ≤ S := hS
