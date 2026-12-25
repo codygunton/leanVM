@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Fams.Step
 public import ProverAsm.Bus.X64.FoldWindow.Search
-public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
@@ -90,12 +90,20 @@ def σE : List (Nat × Sym) := [(36, finS)]
 /-- The regions' kinds at a probe. -/
 def ksP : List Kd := ksB ++ [.rd]
 
-theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by heavy_decide
-theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by heavy_decide
-theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by heavy_decide
-theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by heavy_decide
-theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by heavy_decide
-theorem eE : edgeOk2 σE f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by heavy_decide
+/-! The edges, each word of the target checked once (`edgeOkF`): the cuts carry the stage's 384 zero words. -/
+
+theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
+theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
+theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
+theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
+theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
+theorem eE : edgeOk2 σE f1 e1 17 wF1.S0 [(7, 0, 3784)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 32) (by decide +kernel)
 
 theorem p1_kinds : kindsOk p1 ksP 17 = true := by decide +kernel
 theorem f1_kinds : kindsOk f1 ksP 17 = true := by decide +kernel
