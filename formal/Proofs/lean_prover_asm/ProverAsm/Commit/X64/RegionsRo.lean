@@ -53,7 +53,7 @@ theorem RegionsRo.cross' (h : RegionsRo σ m S rs ts) {r t : BitVec 64 × Nat} (
 /-- **One table with the writable regions** is `Regions`. -/
 theorem RegionsRo.regions_cons (h : RegionsRo σ m S rs ts) {t : BitVec 64 × Nat} (ht : t ∈ ts) :
     Regions σ m S (t :: rs) := by
-  refine ⟨fun r hr ↦ ?_, List.Pairwise.cons (fun r hr ↦ h.cross ht hr) h.pw⟩
+  refine ⟨fun r hr ↦ ?_, List.Pairwise.cons (fun _ hr ↦ h.cross ht hr) h.pw⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact h.2.1 _ ht
   · exact h.1.1 r hr
