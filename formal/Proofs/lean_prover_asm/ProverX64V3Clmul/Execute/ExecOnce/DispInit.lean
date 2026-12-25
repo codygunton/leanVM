@@ -177,7 +177,7 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
       (fun q hq => ⟨(hBf q hq).1, (hBf q hq).2.1⟩) hSi htr hpreI hempty h1).mono
       fun _ h => h.imp_right .inl
   · -- the setup, then the pool's path from the lock
-    refine Eventually.bind (setup_step hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912)))
+    refine Eventually.bind (poolSetup_step hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912)))
       (lv' := lvOf (run code jt [262] 3131 (callS 2912)))
       (Disp.dIni.trans (by rw [Disp.dIni]; rfl)) Disp.ok_dIni
       (Disp.dIniB.trans (by rw [Disp.dIniB]; rfl)) Disp.ok_dIniB Disp.ok_initKr eoD.okSl eoD.okHs hSp

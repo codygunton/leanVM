@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.DispKit.InitInv
 /-!
 # Inline pool dispatches: from `POOL`'s test through its setup to the lock (x86-64)
 
-`setup_step`: from `POOL`'s test before the setup (`AtPoolU`, two tasks and two threads at least) with
+`poolSetup_step`: from `POOL`'s test before the setup (`AtPoolU`, two tasks and two threads at least) with
 the head's facts before the setup (`HeadInvU`), under the setup's contract with the direction flag
 (`PoolInitSpecDf`), to a stop or the lock's directive: `AtPoolT` there for the context the setup made
 (`initCtx`), from a head's data `d'` (`SetupHead`: the head's registers and flag, the setup's memory
@@ -81,7 +81,7 @@ theorem SetupHead.frame (hU : HeadInvU K c σ line d0) {σ' : RtState} {p wp : B
   · exact not_isNone_of_isSome (hU.stkMapped q hs) hx
 
 /-- **`POOL`'s setup from its test to the lock** (`s` to `s'`, the call returning to `back`). -/
-theorem setup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
     {s back s' : Nat} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS K.fsz) = some lv)
     (hok : initOk poolInitLabel kr back lv = true)
@@ -211,6 +211,6 @@ theorem setup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : L
 
 end
 
-#guard_axioms setup_step
+#guard_axioms poolSetup_step
 
 end ProverX64V3Clmul.DispKit
