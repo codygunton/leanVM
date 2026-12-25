@@ -29,12 +29,12 @@ def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (fr : Front) (m0 : Mach
 /-- The step with an entry left. -/
 theorem step_some {fr : Front} {n : Node} {h k : Nat} (hs : Sit fr n h k) (hk : k < count n) :
     fr.step = (.edge n h (k + 1), some (kvAt n h k), climbed n k) := by
-  rcases hs with rfl | ⟨rfl, rfl⟩ <;> simp [Front.step, hk]
+  rcases hs with rfl | ⟨rfl, rfl⟩ <;> simp [Front.step, BTree.Front.step, hk]
 
 /-- The step with none left. -/
 theorem step_none {fr : Front} {n : Node} {h k : Nat} (hs : Sit fr n h k) (hk : count n ≤ k) :
     fr.step = (.taken, none, pathBlocks n k) := by
-  rcases hs with rfl | ⟨rfl, rfl⟩ <;> simp [Front.step, Nat.not_lt.mpr hk]
+  rcases hs with rfl | ⟨rfl, rfl⟩ <;> simp [Front.step, BTree.Front.step, Nat.not_lt.mpr hk]
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}

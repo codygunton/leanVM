@@ -76,6 +76,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
+  "ProverAsmBusBTree",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
@@ -244,6 +245,13 @@ roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
 [[lean_lib]]
 name = "ProverAsmBusX64"
 roots = ["ProverAsm.Bus.X64.Kit"]
+
+# A `BTreeMap`'s front by its nodes' links, at any node geometry (`ProverAsm/Bus/X64/BTree`): the model
+# of `IntoIter::dying_next` that `layout_of`'s and `Program::new`'s proofs instantiate.
+[[lean_lib]]
+name = "ProverAsmBusBTree"
+roots = []
+globs = ["ProverAsm.Bus.X64.BTree.+"]
 
 # `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
 # symbolic executor's cuts.
