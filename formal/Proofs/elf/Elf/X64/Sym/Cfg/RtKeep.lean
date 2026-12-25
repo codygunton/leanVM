@@ -132,6 +132,12 @@ omit [Kraken.Labels] in
 theorem dispatch_saved {T : Nat} {lines : Nat → BitVec 64 × Nat} {R : BitVec 64 → Prop}
     (h : SavedRel (rtRel R) m m') (_hR : ∀ p, R p → RtMem σ T lines m.dmem p) : Saved m m' := h
 
+omit [Kraken.Labels] in
+/-- The clause of any function's return on what it keeps, from its exit: `K` the bytes that its contract lets it
+release (the runtime's memory, the workers' old lines, the blocks it was given: `FreesPost`). -/
+theorem saved_rt {R : BitVec 64 → Prop} (K : BitVec 64 → Prop) (h : SavedRel (rtRel R) m m')
+    (_hR : ∀ p, R p → K p) : Saved m m' := h
+
 /-- `free`'s precondition for a live block off the callee's stack. -/
 theorem freePre_live {n : Nat} (h : RtPre rt S σ m) (hl : (m.regs.get64 .rdi, n) ∈ σ.live)
     (_hoff : ∀ i < n, ¬scratchRet m S (m.regs.get64 .rdi + BitVec.ofNat 64 i)) : FreePre rt S σ n m :=
