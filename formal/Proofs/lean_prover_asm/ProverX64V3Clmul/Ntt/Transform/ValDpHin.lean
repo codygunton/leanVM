@@ -22,8 +22,9 @@ the fact at `c1022` (`Call.DpAt`'s task count and TLS block, phase `3`'s `Call.T
 - `Call.dp_invMove`: with no sink, the job's invariant moves to memory that agrees on the job's regions and maps
   the window.
 
-Named hypotheses of `Call.dp_hin` beyond the callees and the allocator (`Call.dp_jobSpec`'s): `hw0` (the window's
-address nonzero), the pool's `hd`, the futex wake's `hw`, the stacks `hSd`, `hSw`.
+Named hypotheses of `Call.dp_hin` beyond the callees and the allocator (`Call.dp_jobSpec`'s): the pool's `hd`, the
+futex wake's `hw`, the stacks `hSd`, `hSw`. `Call.dp_jobSpec`'s `hw0` (the window's address nonzero) is asked only
+when the plan fuses rows (the job defers), so here it is vacuous.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -147,7 +148,7 @@ theorem Call.dp_invMove (hnf : c.plan.fusesRows = false) {ev tb : BitVec 64} {d0
     fun s hs ↦ absurd hs (hns s), fun s hs ↦ absurd hs (hns s)⟩
 
 /-- **The deep pass's dispatch's head with no sink**: the kit's facts (`KitIn`) at `c1022`, from the fact there,
-under the deep job's contract's premises (`Call.dp_jobSpec`'s callees and allocator, `hw0`), the pool's for
+under the deep job's contract's premises (`Call.dp_jobSpec`'s callees and allocator), the pool's for
 race-free jobs (`DrainSpecRaceFree`, `Deep.deepSd S0 Ss` bytes of stack for the claims), the futex wake's
 (`FutexWakeSpec`, `Sw` bytes) and the stacks within `transform`'s below its frame. -/
 theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {rt : Runtime} {St Ss : Nat}
@@ -160,7 +161,7 @@ theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {r
     (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc)
     (hres : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
-    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : c.a.w ≠ 0)
+    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) c.cell c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
     (g : Nat → BitVec 64) (st : MachineState)
@@ -271,8 +272,8 @@ theorem Call.dp_hin {k Sw : Nat} (h : Pre c) (hnf : c.plan.fusesRows = false) {r
   -- the deep job's contract with no sink, at the kit's job
   have hjs := fun {ev' tb' : BitVec 64} (htab' : c.DpTab ev' tb') ↦
     c.dp_jobSpec_noSink h hnf (c.dp_jobSpec h hc htab' hkd htls hplt hset hpr hdk hcxa hpa hpf hpm hcpy hfree
-      hres hrl hw0 (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf)
-      (fun hf ↦ by rw [hnf] at hf; cases hf))
+      hres hrl (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf)
+      (fun hf ↦ by rw [hnf] at hf; cases hf) (fun hf ↦ by rw [hnf] at hf; cases hf))
   refine ⟨c.kctx w0, σc, lines, c.dpN, Deep.deepSd S0 Ss, Deep.deepSd S0 Ss, Sw,
     ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by unfold kbase; rw [h17]; rfl, hI, hb.b0.df, ?_, ?_, hnLt, hSd',
       by rw [hkS]; omega, hw, hbf, ?_,

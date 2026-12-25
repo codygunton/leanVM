@@ -17,7 +17,10 @@ public import ProverX64V3Clmul.Ntt.Deep.Budget
 - `Call.dp_jobSpec_noSink`: with no sink (the plan does not fuse rows), the job's `JobSpec`, `JobSpecIn` and
   `KeepsLiveJob` at the claims `Call.dpEffS`, `Same` `CellSame` and the empty heap (the race-free route's).
 
-Named hypotheses of `Call.dp_jobSpec` beyond the callees, the allocator and `hw0` (each with its intended producer):
+Named hypotheses of `Call.dp_jobSpec` beyond the callees and the allocator (each with its intended producer):
+- `hw0`: with a sink (the plan fuses rows, the job defers), the window's address not `0`; only the deferred path
+  consumes it (`run_layers`' source, `Deep.Ok.layersPreD`). OPEN on the sink route. Producer: the held
+  `TransformPre` draft (`a.w ≠ 0`), from `commit_keeping`'s allocation null test. With no sink it is vacuous.
 - `hslot`: with a sink, its `call` slot off the sink's bytes. OPEN. Producer: the held draft R1'(a) rev 3's clause
   (the hand-over's `hslot`).
 - `hslotW`: with a sink, its `call` slot off the window. OPEN. Producer: the held draft R1'(a) rev 4, which puts the
@@ -53,7 +56,7 @@ theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVe
     (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc)
     (hres : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
-    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : c.a.w ≠ 0)
+    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : c.plan.fusesRows = true → c.a.w ≠ 0)
     (hslot : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.J p)
     (hslotW : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.dpWin p)
     (hJro : c.plan.fusesRows = true → ∀ p, InRegions (c.dpRo ev tb) p → ¬ c.J p) :

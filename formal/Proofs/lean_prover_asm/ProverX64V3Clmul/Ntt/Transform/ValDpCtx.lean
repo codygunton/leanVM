@@ -70,10 +70,11 @@ theorem nttAt_unique {d : DataMem} {p ev tb ev' tb' : BitVec 64} {N : Nat} (h : 
 section
 variable [Host] {c : Call}
 
+omit [Host] in
 /-- **The deep job's numbers from `TransformPre`**: `log_d ≤ 63`, `2^log_task` divides the window's first row and
 its rows (the window is the domain, or half of it when the plan rebuilds from the lanes, `logTask_lt_of_rebuilds`;
 the first row a multiple of the window's rows), the window inside the domain. -/
-theorem Pre.dp_rows (h : Pre c) :
+theorem Pre.dp_rows [Kraken.Labels] (h : Pre c) :
     c.plan.logD ≤ 63 ∧ 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows ∧
       c.a.firstRow + c.a.windowRows ≤ 2 ^ c.plan.logD := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, hN63, hrows, hfm, hfl, -⟩ := h.pre

@@ -14,11 +14,11 @@ public import ProverX64V3Clmul.Ntt.Deep.Exit
   - `hdata`: the sink's environment is not null (`sinkData_of_pre` gives it from `TransformPre`);
   - `htal`: `run_layers`' tables are aligned (`tableAlign_of_pre` gives it from `TransformPre`);
   - `hlogD`: `1 ≤ log_d` (`logD_pos_of_pre` gives it from `TransformPre`);
-  - `hw0`: the window's words are not at address `0` (only the deferred path uses it: `run_layers`' source is
-    `Some(words)`, a nonzero pointer, `RunLayersPre`). Open: `commit_keeping` has it at the window buffer's
-    construction (`malloc`'s result tested against null, `Keep.PL`'s `g 42 ≠ 0#64`), and `transform` reads the
-    deep pass's window from the `Window` at RDX (pinned assembly lines 244828, 244928, 245771, 245774, 245800),
-    but `TransformPre` does not carry `a.w ≠ 0` to the deep site.
+  - `hw0`: when the job defers, the window's words are not at address `0` (only the deferred path uses it:
+    `run_layers`' source is `Some(words)`, a nonzero pointer, `RunLayersPre`). Open: `commit_keeping` has it at the
+    window buffer's construction (`malloc`'s result tested against null, `Keep.PL`'s `g 42 ≠ 0#64`), and
+    `transform` reads the deep pass's window from the `Window` at RDX (pinned assembly lines 244828, 244928,
+    245771, 245774, 245800), but `TransformPre` does not carry `a.w ≠ 0` to the deep site.
 
 `DeepCallees`'s `ReserveSpecFor pcsReserveSym lineBytes lineBytes true` (the 64-byte-line reserve) comes from the
 allocator's contracts (`DeepCallees.ofAlloc`, used by `DArgs.jobSpec`). Still open besides: the stack budget at the
@@ -57,18 +57,20 @@ theorem taskRun (hp : Placed code k) (hx : x.Ok) {Srg : Nat}
     (hreg : ProverX64V3Clmul.Runtime.Register.RegisterSpec x.rt Srg) (hrg : Srg + 56 ≤ x.Sc) (hset : MemsetSpec x.Sc)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.Sc) (hrl : RunLayersSpecD x.Sr)
     (htal : ∀ t ∈ runLayersTables, (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0)
-    (hlogD : 1 ≤ x.p.logD) (hw0 : x.w ≠ 0) (hdata : ∀ s ∈ x.sink, s.1.data ≠ 0) : x.TaskRun k := by
+    (hlogD : 1 ≤ x.p.logD) (hw0 : x.defer = true → x.w ≠ 0) (hdata : ∀ s ∈ x.sink, s.1.data ≠ 0) :
+    x.TaskRun k := by
   cases hd : x.defer
   · exact task_nd hp hx hrl htal hlogD hdata hd
-  · exact task_def hp hx hreg hrg hset hres hrl htal hlogD hw0 hdata hd
+  · exact task_def hp hx hreg hrg hset hres hrl htal hlogD (hw0 hd) hdata hd
 
 end DCtx
 
 /-- **`DeepPass::in_place`'s closure meets `DeepInPlaceSpec` at the given arguments**, given its callees' contracts
 (`DeepCallees`, at worker `0`'s thread-local block) and four facts that `DeepInPlaceSpec` does not state: the sink's
 environment not null (`hdata`), `run_layers`' tables aligned (`htal`), `1 ≤ log_d` (`hlogD`), the window's words
-not at address `0` (`hw0`). The conclusion is `DeepInPlaceSpec`'s body at these arguments (checked by the
-`example` below); its `match` on `sink` does not generalize `hdata` (`generalizing := false`), as there. -/
+not at address `0` when the job defers (`hw0`). The conclusion is `DeepInPlaceSpec`'s body at these arguments
+(checked by the `example` below); its `match` on `sink` does not generalize `hdata` (`generalizing := false`), as
+there. -/
 theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64}
     {tbs : Nat → BitVec 64} {off : Nat} (hcal : DeepCallees rt S (tbs 0))
     (T : Nat) (p : Plan) (lt firstRow held : Nat) (defer : Bool)
@@ -76,7 +78,7 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
     (sink : Option (Sink × SinkJob)) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (hdata : ∀ s ∈ sink, s.1.data ≠ 0)
     (htal : ∀ t ∈ runLayersTables, (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0)
-    (hlogD : 1 ≤ p.logD) (hw0 : w ≠ 0) :
+    (hlogD : 1 ≤ p.logD) (hw0 : defer = true → w ≠ 0) :
     let win := winRegion w p.numNtts held
     let rs : List (BitVec 64 × Nat) :=
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
@@ -135,7 +137,7 @@ example (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : BitVec 64} {tbs
     DeepInPlaceSpec rt S Ss cell tbs off :=
   fun T p lt firstRow held defer env e clp cl view w ntt ev tb a0 a1 a2 a4 a5 a6 a7 a8 a9 sink J H ↦
     deepInPlace_of_facts hp hcal T p lt firstRow held defer env e clp cl view w ntt ev tb a0 a1 a2 a4 a5 a6 a7 a8
-      a9 sink J H (hF p w sink).1 htal (hF p w sink).2.1 (hF p w sink).2.2
+      a9 sink J H (hF p w sink).1 htal (hF p w sink).2.1 fun _ ↦ (hF p w sink).2.2
 
 end
 

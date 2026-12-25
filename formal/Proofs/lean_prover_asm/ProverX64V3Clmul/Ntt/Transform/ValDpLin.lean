@@ -71,10 +71,10 @@ callees' contracts (`DeepCallees.ofAlloc`: `__tls_get_addr`, `memset`, `register
 `run_layers`, and the reserve on 64-byte lines from `posix_memalign`, `memcpy`, `free` with `Salloc` bytes, its code
 and its `finish_grow`'s placed, `Sres Salloc Rf ≤ Sc`), the four facts `DeepInPlaceSpec` does not state at this job
 (the sink's environment not null `hdata`, `run_layers`' tables aligned `htal`, `1 ≤ log_d` `hlogD`, the window not
-at `0` `hw0`), and `DeepInPlaceSpec`'s premises (the caller's discharges: the plan's bounds, the stacks,
-`SCRATCH`'s `@DTPOFF`, the destructor's link, the regions not wrapping and apart from the window, the window apart
-from `run_layers`' tables, the heap reading `J` when there is a sink and its blocks alone when there is none, with no
-sink the heap empty, and with a sink its context). -/
+at `0` when the job defers `hw0`), and `DeepInPlaceSpec`'s premises (the caller's discharges: the plan's bounds, the
+stacks, `SCRATCH`'s `@DTPOFF`, the destructor's link, the regions not wrapping and apart from the window, the
+window apart from `run_layers`' tables, the heap reading `J` when there is a sink and its blocks alone when there is
+none, with no sink the heap empty, and with a sink its context). -/
 theorem jobSpec {k : Nat} (hk : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code k) {rt : Runtime}
     {S Ss : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat} {Sc Sr Srg kr ka kf Salloc : Nat}
     (hSc : Sc + 160 ≤ S) (hSr : Sr + 208 ≤ S) (hSrg : Srg + 56 ≤ Sc)
@@ -86,7 +86,7 @@ theorem jobSpec {k : Nat} (hk : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
     (hres : Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Sc) (hrl : RunLayersSpecD Sr)
     (hdata : ∀ s ∈ x.sink, s.1.data ≠ 0)
     (htal : ∀ t ∈ runLayersTables, (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0)
-    (hlogD : 1 ≤ x.p.logD) (hw0 : x.w ≠ 0) (T : Nat) (J : BitVec 64 → Prop)
+    (hlogD : 1 ≤ x.p.logD) (hw0 : x.defer = true → x.w ≠ 0) (T : Nat) (J : BitVec 64 → Prop)
     (h1 : 0 < x.p.numNtts) (h2 : x.p.deepStart ≤ x.p.logD) (h3 : x.p.logD - x.p.deepStart ≤ x.lt)
     (h4 : x.lt ≤ x.p.logD) (h5 : x.p.logD ≤ 63) (h6 : 2 ^ x.lt ∣ x.firstRow) (h7 : 2 ^ x.lt ∣ x.held)
     (h8 : x.firstRow + x.held ≤ 2 ^ x.p.logD) (h9 : Ss + 160 ≤ S) (h10 : ScratchDtpoff off)

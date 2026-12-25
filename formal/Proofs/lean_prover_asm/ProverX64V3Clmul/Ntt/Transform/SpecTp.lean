@@ -23,15 +23,14 @@ Premises of `transform_spec_tp` for the deep pass with no sink (each with its pr
 - `hkd`, `htlsD`, `hset`, `hpr`, `hdk`, `hcxa`, `hpa`, `hpf`, `hpm`, `hcpy`, `hfree`, `hres`, `hrl`: the deep job's
   callees, its allocator and their stacks (`Call.dp_jobSpec`, `Deep.DArgs.jobSpec`). Callee contracts, as
   `transform_spec`'s own `htls`, `hplt`; the allocator's stack bound `hres` from `Deep.deep_budget`'s instance.
-- `hw0`: the window's address is not `0`. OPEN: `TransformPre`'s `WindowAt` does not state it, and `TransformSpec`
-  binds the call's arguments `a` inside its conclusion, so the premise cannot name the call. Discharge route: the
-  held trusted draft `docs/ai/prover-fv/drafts/transformpre-wnz-held.diff` (`TransformPre`'s window clause
-  `∧ a.w ≠ 0`, pending review); with it `hw0` is a projection of `h.pre`, the premise goes, and `transform`'s caller
-  supplies it from `commit_keeping`'s allocation null test.
 - `hdd`: the pool's race-free contract at the deep job's stack `Deep.deepSd S0 Ss`, as `hd` and `hdg`.
 - `hSdp`: that stack within `transform`'s below its frame, as `hSd` and `hSg`.
 - `hdpF`: the deep pass's segment when the plan fuses rows. OPEN: the sink route (`Call.dp_hout`'s fused
-  premises, a fused `KitIn`).
+  premises, a fused `KitIn`). Its producer owes, besides, the window's address not `0` (`Call.dp_jobSpec`'s `hw0`,
+  asked only when the job defers, which is when the plan fuses rows: `run_layers`' source pointer). `TransformPre`
+  does not state it and `TransformSpec` binds the call's arguments inside its conclusion; its discharge route is the
+  held trusted draft `docs/ai/prover-fv/drafts/transformpre-wnz-held.diff` (`TransformPre`'s window clause
+  `∧ a.w ≠ 0`, pending review), which `transform`'s caller supplies from `commit_keeping`'s allocation null test.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -82,7 +81,7 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc)
     (hres : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
-    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : ∀ c : Call, Pre c → c.a.w ≠ 0)
+    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
     (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true →
       SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
@@ -105,8 +104,8 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
       have hS8 : fsz + 8 ≤ c.S := by unfold drainFrame at hSd'; omega
       exact Call.seg_dpE (B := fun _ _ ↦ False) (P := fun _ ↦ False) hk
         (fun g st hA ↦ c.dp_hin hp hf hc hkd (by rw [hc.htb]; exact htlsD) hplt hset hpr hdk hcxa hpa hpf hpm hcpy
-          hfree hres hrl (hw0 c hp) (by rw [hc.hcell, hc.hoff]; exact hdd) hw hSd' hSw' g st hA)
-        hS8 (fun h' ↦ by rw [hf] at h'; cases h') (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
+          hfree hres hrl (by rw [hc.hcell, hc.hoff]; exact hdd) hw hSd' hSw' g st hA)
+        hS8 (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
         (fun h' ↦ by rw [hf] at h'; cases h') (fun _ _ h' ↦ False.elim h') (fun _ h' ↦ False.elim h')
         (fun _ ↦ hc.composes.1) hc.composes.2 (fun _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
         (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
