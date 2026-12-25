@@ -55,11 +55,11 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `RtState`, `Runtime`, `LiveApart`, `RtPre`, `RtPost`, `KeepsLive`: the runtime's ghost state, its invariant, and the frame of a call into it.
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.
-- `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
+- `stopEntries`, `AtStop`, `SpecOrStop`, `SpecOrStopIn`: the panic and abort entries, and a contract whose run may end at one, or only in a given set of the states there.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
 - `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, not assumed: all three are proved from the C library's, `RustAllocZeroedSpec` with a corrected precondition (its status is in `TCB-runtime.md`).
-- `OnceCallSpec`, `OncePre`, `OncePost`, `OnceCallback`, `OnceReturn`: std's `Once::call` for a closure meeting its own contract, linearizable.
+- `OnceCallSpec`, `OncePre`, `OncePost`, `OnceCallback`, `OnceReturn`: std's `Once::call` for a closure meeting its own contract, in the sequential view.
 - `DrainSpec`, `TopologyInitSpec`, `PoolInitSpec` and the pool's layout (`PoolAt`, `PoolMem`, `TopologyAt`, `JobAt`, `VtableSlotAt`, the offsets and labels): the thread pool's contracts.
 - `Claim`, `Tiles`, `Reorder`, `runClaims`, `Job`, `ClaimPre`, `ClaimPost`, `JobSpec`, `Confined`, `Concurrent`, `RaceFree`, `AtomicWords`, `Commute`: a dispatch's claims and the conditions under which its effect is the sequential one.
 
