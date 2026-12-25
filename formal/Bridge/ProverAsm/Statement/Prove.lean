@@ -213,16 +213,17 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 �
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
-memory kept, and memory changed only in the output's written words and buffer, the stack, the
-runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an allocation
-failure. -/
+memory kept, the direction flag clear (at every return, whatever its status, as the System V ABI
+asks at a return), and memory changed only in the output's written words and buffer, the stack,
+the runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an
+allocation failure. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦
       (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data ∧
-        Saved initState st.data ∧
+        Saved initState st.data ∧ st.data.df = false ∧
         SameOutside initState.dmem st.data.dmem (fun p ↦
           OutRegion (reg initState .rsi) buf cap unit p ∨
             InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨
