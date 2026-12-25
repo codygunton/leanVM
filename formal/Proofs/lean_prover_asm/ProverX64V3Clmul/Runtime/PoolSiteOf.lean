@@ -17,7 +17,7 @@ facts that none of these states, each a hypothesis here:
   `IN_TASK` is none of their bytes and none of `WORKER_ID`'s; the statics, `IN_TASK` and `WORKER_ID`
   are no byte of a GOT slot and of no worker's `SCRATCH` cell. These are facts about addresses
   alone (the labels', the blocks of thread-local storage `tbs`, `SCRATCH`'s `@DTPOFF` `off`): one
-  hypothesis holds for the whole run.
+  hypothesis holds for the whole run. Owner: the linked host (F2).
 - `OffLive`: the statics, `IN_TASK`, `WORKER_ID` and the `SCRATCH` cells are in no live heap block
   (they are the image's `.bss` and the threads' static TLS blocks, never blocks the allocator
   hands out). A fact of the state `σ`.
@@ -51,16 +51,51 @@ variable [Kraken.Labels]
 /-- **The dispatcher's static layout**, with `T` threads, `IN_TASK` at `it`, `WORKER_ID` at `cell`,
 the workers' blocks of thread-local storage `tbs` and `SCRATCH`'s `@DTPOFF` `off`: the statics do
 not wrap around; `IN_TASK` is no static's byte and not `WORKER_ID`'s; and no byte of the statics,
-`IN_TASK` or `WORKER_ID` is a GOT slot's or a worker's `SCRATCH` cell's. -/
+`IN_TASK` or `WORKER_ID` is a GOT slot's or a worker's `SCRATCH` cell's.
+
+An explicit premise bundle; owner: the linked host (F2, the held linked-host obligation). No theorem
+on the pinned layout states it, and none is planned before F2. Facts about addresses alone, so one
+bundle holds for a whole run. Several are already hypotheses of existing contracts, in these same
+shapes:
+
+- `topoNw`, `poolNw`, `panicNw`: `GrindPre` (`TranscriptTier/Grind`), `SharedApart`
+  (`Commit/X64`), and `TopologyInitSpec`'s `NoWrap (addrOf topologyLabel) 24`.
+- `topoGot`: `TopologyInitSpec`'s `GotApart (addrOf topologyLabel) 24`. `poolGot`: `PoolInitSpec`'s
+  `GotApart (addrOf poolLabel) 16`. `itGot`: `GrindPre`'s `GotApart (tb + addrOf inTaskDtpoffLabel) 1`.
+- Stated nowhere else: `panicGot`, `cellGot`, `itStatics`, `itCell`, `cells`.
+
+`PoolReady` already gives `cell = sc.tbs 0 + addrOf workerIdDtpoffLabel` and `NoWrap cell 8`. The
+per-byte form the producers use (`TlsLayout.got`) follows from the shape of `Statics`.
+`TlsLayout.of_layout` (`ProverAsm.Witness.PoolSiteLayout`) shows the bundle holds on the synthetic
+labels `labelsB`. -/
 structure TlsLayout (T : Nat) (it cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) : Prop where
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   itStatics : ¬ Statics it
   itCell : ¬ InRange cell 8 it
-  got : ∀ q, Statics q ∨ InRange it 1 q ∨ InRange cell 8 q → GotApart q 1
+  topoGot : GotApart (addrOf topologyLabel) topoBytes
+  poolGot : GotApart (addrOf poolLabel) poolStaticBytes
+  panicGot : GotApart (addrOf globalPanicCountLabel) 8
+  itGot : GotApart it 1
+  cellGot : GotApart cell 8
   cells : ∀ q, Statics q ∨ InRange it 1 q ∨ InRange cell 8 q →
     ∀ i < T, ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
+
+/-- A byte of `n` bytes from `a` that hold no byte of a GOT slot holds none. -/
+theorem gotApart_one {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
+    GotApart q 1 := fun l hl i hi hr ↦ h l hl i hi (by rw [eq_of_inRange_one hr]; exact hq)
+
+/-- **No byte of the statics, `IN_TASK` or `WORKER_ID` is a GOT slot's**: `Statics` is
+`TOPOLOGY`'s, `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes. -/
+theorem TlsLayout.got {T : Nat} {it cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
+    (h : TlsLayout T it cell tbs off) : ∀ q, Statics q ∨ InRange it 1 q ∨ InRange cell 8 q → GotApart q 1 := by
+  rintro q ((hq | hq | hq) | hq | hq)
+  · exact gotApart_one h.topoGot hq
+  · exact gotApart_one h.poolGot hq
+  · exact gotApart_one h.panicGot hq
+  · exact gotApart_one h.itGot hq
+  · exact gotApart_one h.cellGot hq
 
 /-- **The thread's fixed bytes in no live heap block**: the statics, `IN_TASK` at `it`, `WORKER_ID`
 at `cell` and the `T` workers' `SCRATCH` cells. -/
