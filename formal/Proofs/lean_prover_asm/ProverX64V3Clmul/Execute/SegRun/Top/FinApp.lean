@@ -434,7 +434,6 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
       List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem hc', mem_vecBlock _ hc0⟩)
     refine ⟨_, by rw [hB]; exact hb _ hm, ?_, ?_⟩
     · rw [esrc]
-      exact Nat.le_refl _
     · rw [esrc]
       exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _
 
