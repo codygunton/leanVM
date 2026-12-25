@@ -239,6 +239,7 @@ theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
       show (Sym.bin .add .W64 (.var 32) (.bin .mul .W64 (.load 10 0 4) (.lit 4))).eval E = _
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
       rw [hkeyv, ← BitVec.ofNat_mul, show keyAt hs t * 4 = 4 * keyAt hs t from Nat.mul_comm _ _]
+      rfl
     obtain ⟨hanw, hamap, haheap, -⟩ := slot_heap hrt1 hXT (o := 4 * keyAt hs t) (n := 4)
       (by dsimp only; omega) (by decide)
     have hal : put.aliases = [(bktS, 10, 32), (atS, 11, 0)] := rfl
