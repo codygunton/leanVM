@@ -27,9 +27,11 @@ set_option Elab.async false
 def resM7 : List (Nat × Nat × Nat) := [(0, 488, 264), (0, 496, 265), (0, 504, 266), (0, 520, 267), (0, 528, 268)]
 
 /-- S6's calls: the `free`s (RDI the windows, `g_powers`' buffer, a page, the pages' buffer, the reads' buffer) and
-the `memcpy` of the execution's 296 bytes into `480(%rsp)`. -/
+the `memcpy` of the execution's 296 bytes into `480(%rsp)`. The windows' `free` may write their region (`rWin`),
+which the runtime takes back. -/
 def callS6 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
-  if l == "free" && r == 2586 then S.reg .rdi == some (.ptr rWin 0) && callGen [] [] A cF7 S
+  if l == "free" && r == 2586 then
+    S.reg .rdi == some (.ptr rWin 0) && callGen [] [(rWin, 0, 16 * nCols)] A cF7 S
   else if l == "free" && r == 2624 then S.reg .rdi == some (.var 22) && callGen [] [] A cG7 S
   else if l == "memcpy" && r == 2632 then
     S.reg .rdi == some (.ptr 0 488) && S.reg .rsi == some (.ptr 1 0) && S.reg .rdx == some (.lit 296) &&
