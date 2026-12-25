@@ -1592,7 +1592,7 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
     rcases hl.freshT _ hin with h1 | h1
     · exact h00 h1
     · exact isSome_not_isNone hm h1
-  refine ⟨σ', h', ⟨⟨hinv, hla, hgs⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
+  refine ⟨σ', h', ⟨⟨hinv, hla, hgs.1⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_, hl.laL,
     fun b hb ↦ ?_, fun q ho ↦ ?_, fun b hb hbL q hq ↦ ?_, hfresh', fun q hq ↦ (hso q fun hw ↦ ?_).trans
       (hl.same q hq)⟩, hraw, hP, ?_, ?_,

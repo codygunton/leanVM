@@ -516,7 +516,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
     intro i hi
     simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
       List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval, hd3]
-      using got_byte hgs2 calloc_rt hi
+      using got_byte hgs2.1 calloc_rt hi
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine df_then hdk (exec_at (R := fun st ↦ Match env2 fill.out st.data ∧
       PcOk env2 fill.exit (Host.addrOf (k + b2Offset + b2.length)) st) hk2 fill.run hwf2

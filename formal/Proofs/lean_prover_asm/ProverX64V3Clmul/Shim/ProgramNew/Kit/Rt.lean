@@ -174,7 +174,7 @@ theorem rt_after (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
   have hgb := gPowBlocks_frame ht56
-  refine ⟨⟨hinv, ⟨hla, hgot⟩, hown⟩, ?_, hgb⟩
+  refine ⟨⟨hinv, ⟨hla, hgot.1⟩, hown⟩, ?_, hgb⟩
   refine GPowTablesAt.relive (gPowTablesAt_frame htab hsv.2 ht56 hbuf) (fun i hi h => ?_)
     (by rw [hgb]; exact hlb)
   have hm := (tables_safe hpre hi).1

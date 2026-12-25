@@ -487,7 +487,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     hinv.tls_off.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
   refine .done _ ⟨by rw [hpc2, Nat.add_assoc, b0_next], hrsp2', ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_⟩, hdf2,
-    σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
+    σ', hinv', hlive', hgot'.1, hkl, fun p hp ↦ ?_⟩
   · rw [hreg .rbx rfl]
     show st1.data.regs.get64 .rbx = _
     rw [hm1.regs _ _ hrbx]

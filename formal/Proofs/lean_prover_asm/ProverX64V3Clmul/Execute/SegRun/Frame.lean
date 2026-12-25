@@ -395,7 +395,7 @@ theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => (hlive b).trans (hrt.live b),
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩, hown, fun b => (hlive b).trans (hrt.live b),
     fun b hb => ?_, hrt.hole.trans hh⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
@@ -434,7 +434,7 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown,
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩, hown,
     fun b => by rw [hlive, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
     hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb

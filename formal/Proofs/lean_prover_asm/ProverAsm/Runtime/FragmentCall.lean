@@ -182,7 +182,7 @@ theorem RtF.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches
     {Sr : Nat} {G : BitVec 64 → Prop} (h : RtF rt σ0 T sc m0 σ d1) (hk : Kept m0.dmem d1.dmem)
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1) (hkl : KeepsLive σ σ') :
     RtF rt σ0 T sc m0 σ' d2 :=
-  ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
+  ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
 
 omit [Kraken.Labels] in

@@ -63,7 +63,7 @@ theorem RtPre.at_frame {S j : Nat} (h0 : RtPre rt (S + j) σ m0) (hf : Frame rt 
     rw [scratchRet_iff hT htop]
     omega
   refine ⟨⟨by omega, by omega, fun i hi ↦ hf.1 _ ?_⟩, hf.2.1, hf.2.2.1,
-    fun p hp ↦ Frame.not_own h0 hf hG (hin p hp), hf.2.2.2.2.2,
+    fun p hp ↦ Frame.not_own h0 hf hG (hin p hp), hf.2.2.2.2.2.1,
     fun l hl i hi hp ↦ h0.2.2.2.2.2 l hl i hi (hin _ hp)⟩
   have := h0.1.2.2 i (by omega)
   rwa [show rspOf m0 - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =

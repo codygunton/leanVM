@@ -610,7 +610,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         let ⟨h1, h2, h3, h4⟩ := hoff23 p h; hown2 p h1 h2 h3 h4
       refine ⟨hk23, rt.inv_frame σ' _ _ hF12.2.1 fun p hp ↦ hs23 p fun h ↦ hno p h hp,
         LiveApart.of_kept hF12.2.2.1 hk23, fun p hp ↦ hs23 p fun h ↦ hp ?_, fun _ h ↦ .inl h,
-        GotSlots.of_sameOutside hF12.2.2.2.2.2 hs23 fun l hl i hi h ↦ ?_⟩
+        GotSlots.of_sameOutside hF12.2.2.2.2.2.1 hs23 fun l hl i hi h ↦ ?_⟩
       · rcases h with h | h
         · exact .inr (.inr (.inl h))
         · exact .inr (.inl h)

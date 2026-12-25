@@ -205,7 +205,7 @@ theorem rtPost_alloc {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0)
   refine ⟨σ', ⟨hsv, rt.inv_frame σ' _ _ hinv fun p hp ↦ hso2 p fun hw ↦ hWown p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk2, fun p hp ↦ ?_,
     fun p hp ↦ (hown' p hp).elim .inl fun h1 ↦ .inr (.inl h1),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hso2 fun l hl i hi hw ↦ ?_⟩, hown', hlive⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hso2 fun l hl i hi hw ↦ ?_⟩, hown', hlive⟩
   · -- Memory changed only where the runtime's postcondition allows.
     have hW : ¬ W N m0 buf p := fun hw ↦ hp (by
       rcases hw with hw | hw | hw | hw | hw

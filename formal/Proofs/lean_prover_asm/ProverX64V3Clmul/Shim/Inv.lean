@@ -179,7 +179,7 @@ theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : Ma
   obtain ⟨σ', h | ⟨-, ⟨-, hinv, hla, hso, hown, hgot⟩, hlive⟩⟩ := hpost
   · exact absurd (hrdi ▸ h.1) hne0.1
   rw [hrdi] at hso hown hlive
-  refine ⟨σ', ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩, ht.1.erase b, fun b' hb' ↦ ?_⟩
+  refine ⟨σ', ⟨hinv, hla, hgot.1, fun a ha ↦ ?_⟩, ht.1.erase b, fun b' hb' ↦ ?_⟩
   · rcases hown a ha with h | h | h
     · exact hn.2.2.2 a h
     · refine .inr ?_

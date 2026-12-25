@@ -252,7 +252,7 @@ theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
     intro p hin
     obtain ⟨c, hc', j, hj, rfl⟩ := inRegions_cases hin hH.blockNw
     exact hH.origin c hc' j hj
-  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2, fun p ho => ?_, hv, fun b => ?_, ?_⟩
+  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2.1, fun p ho => ?_, hv, fun b => ?_, ?_⟩
   · rcases hR.2.2.2.2.1 p ho with h1 | h1 | h1 | h1
     · exact hH.own p h1
     · exact .inr (.inl (unm_of_kept hk h1))
@@ -300,7 +300,7 @@ theorem HeapAt.free (hH : HeapAt rt σ0 h m0 freed m1.dmem a bytes σ' hp)
     · rw [Option.isNone_iff_eq_none.mp h5] at h4
       cases h4
   have hv := BytesVecAt.transport hH.vec hR.1.2 hsame
-  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2, fun p ho => ?_, ⟨hv.1, fun c hc => ⟨(hmem c).mpr
+  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2.1, fun p ho => ?_, ⟨hv.1, fun c hc => ⟨(hmem c).mpr
       ⟨hH.blockLive c hc, fun he => hnb (he ▸ hc)⟩, hv.2.1 c hc |>.2⟩, hv.2.2⟩, fun b => ?_,
     hH.origin⟩
   · rcases hR.2.2.2.2.1 p ho with h1 | h1 | h1

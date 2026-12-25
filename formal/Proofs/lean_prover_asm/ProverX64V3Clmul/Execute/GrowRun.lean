@@ -214,7 +214,7 @@ theorem Frame.then_writes (hf : Frame rt σ0 σ W G m0 d1) {W' : BitVec 64 → P
   refine Frame.trans hf ⟨hk, rt.inv_frame σ _ _ hf.2.1 fun p hp ↦ hw p fun h ↦ hown p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hf.2.2.1 hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hf.2.2.2.2.2 hw hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hf.2.2.2.2.2.1 hw hgot⟩
 
 end
 
@@ -551,7 +551,7 @@ theorem GrowPre.rtPre (h : GrowPre rt S σ0 h0 len0 m0) {σ : RtState} {W : BitV
   have hfr := h.frame
   have hr' : (rspOf d).toNat = (rspOf m0).toNat - 48 := by rw [hr, hfr]
   refine ⟨⟨by omega, by omega, fun i hi ↦ hf.1 _ ?_⟩, hf.2.1, hf.2.2.1, fun p hp ho ↦ ?_,
-    hf.2.2.2.2.2, fun l hl i hi hp ↦ h.rt.2.2.2.2.2 l hl i hi (h.scratchRet_sub hr hp)⟩
+    hf.2.2.2.2.2.1, fun l hl i hi hp ↦ h.rt.2.2.2.2.2 l hl i hi (h.scratchRet_sub hr hp)⟩
   · have := h.rt.1.2.2 i (by unfold growFrame; omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 (S + growFrame) + BitVec.ofNat 64 i =
       rspOf d - BitVec.ofNat 64 S + BitVec.ofNat 64 i from BitVec.eq_of_toNat_eq (by

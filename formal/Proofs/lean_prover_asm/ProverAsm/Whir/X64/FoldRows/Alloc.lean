@@ -217,7 +217,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       have e25 : gC [(27, c24S)] [(.rax, 25)] [] (c5.envAt k g st.data) st2.data 25 = reg st2.data .rax :=
         rfl
       refine ⟨hdf2, by rw [e24]; exact h24, Nat.pos_of_ne_zero hc0, hlt, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2.1⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk0 h)

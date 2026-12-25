@@ -179,7 +179,7 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     cases h : m0.dmem.get? p
     · rw [h] at hu; exact absurd rfl hu
     · rfl)
-  refine ⟨σ', ⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
+  refine ⟨σ', ⟨hinv, hla, hgot.1⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
     fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn,
     fun q hq hu ↦ hhk q hq (hhole q hq hu)⟩
   · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_

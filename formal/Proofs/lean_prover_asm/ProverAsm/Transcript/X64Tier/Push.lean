@@ -566,7 +566,7 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
       · exact .inr (.inr (.inr (none_of_kept hk h)))
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hgot.1
     vecNO := by rw [← hrdi]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
