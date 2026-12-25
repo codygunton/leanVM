@@ -45,6 +45,7 @@ open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
   finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite)
+open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
 
 @[expose] public section
@@ -65,10 +66,17 @@ theorem AtFin.lanesHdr (h : AtFin c s t yp p n es' bl own σ tb st) :
 below its frame. -/
 abbrev finS (c : Ctx) : Nat := c.S + WalkMem.walkFrame
 
+omit [Host] in
 private theorem sub_ofNat_toNat {x : BitVec 64} {k : Nat} (hk : k ≤ x.toNat) :
     (x - BitVec.ofNat 64 k).toNat = x.toNat - k := by
   have := x.isLt
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega)]
+  omega
+
+omit [Host] in
+/-- The stack below RSP `x`, its `k` bytes and the return address, does not wrap. -/
+private theorem stack_noWrap {x k : Nat} (h1 : k ≤ x) (h2 : x + 8 ≤ 2 ^ 64) :
+    x - k + (k + 8) ≤ 2 ^ 64 := by
   omega
 
 /-- **`finish`'s stack is the call's own** (`scratchRet` of `segments::run`'s stack). -/
@@ -80,9 +88,7 @@ theorem stk_iff (c : Ctx) (d : DataMem) (q : BitVec 64) :
       rspOf (c.virt d) - BitVec.ofNat 64 (c.S + segRunFrame) := by
     show rspOf c.m0 - 2440#64 - BitVec.ofNat 64 (finS c + 8) =
       rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)
-    rw [BitVec.sub_sub, ← BitVec.ofNat_add]
-    congr 2
-    omega
+    rw [BitVec.sub_sub, ← BitVec.ofNat_add, show 2440 + (finS c + 8) = c.S + segRunFrame by omega]
   unfold Pool.FinishCall.stk scratchRet
   rw [e, show finS c + 2456 = c.S + segRunFrame + 8 by omega]
 
@@ -140,7 +146,7 @@ theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
     have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) := by
       unfold NoWrap
       rw [sub_ofNat_toNat hS1']
-      omega
+      exact stack_noWrap hS1' hS2'
     refine NativeRustcX64.Apart.not_inRange (h.base.sofar.stackLive b hb) (hla.2.2 b hb).2.1 hnw hin ?_
     rw [← e]
     exact hq'
