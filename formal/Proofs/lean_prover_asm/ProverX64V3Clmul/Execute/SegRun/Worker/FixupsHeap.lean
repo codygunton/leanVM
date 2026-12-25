@@ -68,9 +68,14 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
     · have h0 : x.fixups.cap.toNat = 0 := by rw [hcap]; rfl
       have := x.fixups.ptr.isLt
       omega
-    · have hmem : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈
+    · have hb : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈ x.fixups.block 12 := by
+        rw [VecHdr.block, if_neg hcap]
+        exact List.mem_singleton_self _
+      have hmem : (x.fixups.ptr, 12 * x.fixups.cap.toNat) ∈
           heapBlocks hs hc h rs lb := by
-        simp [heapBlocks, SegHdrs.blocks, VecHdr.block, hx, hcap]
+        unfold heapBlocks SegHdrs.blocks
+        rw [hx]
+        simp only [List.mem_append, hb, true_or, or_true]
       have h' : x.fixups.ptr.toNat + 12 * x.fixups.cap.toNat < 2 ^ 64 := hlow _ hmem
       omega
   -- the overlay's table
@@ -83,7 +88,7 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
     have hgf : gt.Full j := by
       show (gt.ctrl j).toNat < 0x80
       rw [hgc j]; exact hf
-    have hm := full_and_mask hrepg (by rw [hgm]; exact hj) hgf
+    have hm := Worker.full_and_mask hrepg (by rw [hgm]; exact hj) hgf
     have hm' : (gt.ctrl (j &&& gt.mask)).toNat < 0x80 := hm
     rw [hgm, hgc] at hm'
     exact hm'
@@ -103,12 +108,12 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
         rwa [show (256 : Nat) ^ 4 = 2 ^ 32 by norm_num] at this
       rw [Nat.mod_eq_of_lt h32]
       exact hw
-  -- the rows' chunk tables
+  -- the rows' chunk tables; the list `fx` is `list`'s, so `rfl` fixes it in the same `refine`
   refine ⟨_, fun i ↦ if hi : i < g.fixups.size then BitVec.ofNat 64
       ((((rs g.fixups[i].table).chunks[g.fixups[i].row / 2 ^ 14]?).map (fun c ↦ c.1.ptr.toNat)).getD 0 +
         rowSize g.fixups[i].table * (g.fixups[i].row % 2 ^ 14) +
-        countOff g.fixups[i].table g.fixups[i].field) else 0, ?_⟩
-  refine ⟨hvp, hvl, hfl, fun i hi ↦ hseg.fixup i hi, htab, hrep, fun tb htb ↦ ?_,
+        countOff g.fixups[i].table g.fixups[i].field) else 0,
+    hvp, hvl, hfl, fun i hi ↦ hseg.fixup i hi, htab, hrep, fun tb htb ↦ ?_,
     fun i hi ↦ ?_, fun i hi ↦ (hF i hi).2.2.2, rfl⟩
   · -- the chunks' `Vec`
     have hrt := hP.rows tb htb
@@ -155,7 +160,8 @@ theorem heapAt_fixupsAt [Kraken.Labels] {ro : List Region} {d : DataMem} {o : Bi
     {g : Segment} {ks : Array KeccakState} {bl : List Region}
     (H : HeapAt ro d o (o + 288#64) (o + 560#64) r g ks bl)
     (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) (hF : SegFixOk g) :
-    ∃ hs hc x h rs lb, bl = heapBlocks hs hc h rs lb ∧ ∃ fx addr,
+    ∃ (hs hc : VecHdr) (x : SegTables) (h : SegHdrs) (rs : Nat → RowTable) (lb : List Region),
+      bl = heapBlocks hs hc h rs lb ∧ ∃ fx addr,
       SegFixupsAt d o g x.fixups.ptr x.overCtrl x.over (rowCp rs) (rowNch rs) addr fx := by
   obtain ⟨hs, es, hc, pcs, x, h, rs, lb, hrun, hseg, hP, hbl, -⟩ := H
   have hlow' : ∀ b ∈ heapBlocks hs hc h rs lb, b.1.toNat + b.2 < 2 ^ 64 := by

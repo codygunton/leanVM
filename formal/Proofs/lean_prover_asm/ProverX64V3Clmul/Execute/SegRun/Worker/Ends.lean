@@ -95,6 +95,7 @@ theorem Between.leaf (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ'
       omega))
     (fun a ha ↦ .inr (frame_write he h0 ha).1)
     fun a ha ↦ he.ok.mapped_scratchRet hb.kept (by
+      show scratchRet c.m0 (c.S + workerFrame) a
       have := (frame_write he h0 ha).1
       unfold scratch at this
       unfold scratchRet InRange at *
