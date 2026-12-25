@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Contract
+public import ProverAsm.Bus.X64.LayoutTables.Kit
 
 /-!
 # `clone_subtree`'s model: the trees in memory
@@ -64,15 +65,6 @@ theorem not_inRange_off {a : BitVec 64} {o n x : Nat} (hx : x < 2 ^ 64) (hon : o
   unfold InRange
   have := a.isLt
   rw [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  omega
-
-/-- A byte in two ranges that do not wrap: they are not apart. -/
-theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : InRange b m p)
-    (hna : NoWrap a n) (hnb : NoWrap b m) : ¬Apart a n b m := by
-  unfold InRange at ha hb
-  unfold NoWrap at hna hnb
-  unfold Apart
-  rw [BitVec.toNat_sub] at ha hb
   omega
 
 /-- A byte of the range `[o, o + k)` of `a` is in the range `[0, n)` of `a` when `o + k ≤ n`. -/
@@ -216,9 +208,10 @@ theorem rest_in_blocks {a : BitVec 64} {keys : List (Buf × List Nat × E)} {edg
 theorem size_le (edges : List Node) : 544 ≤ Node.size edges ∧ Node.size edges ≤ 640 := by
   unfold Node.size; split <;> omega
 
-/-- **A root's parent link** `(p, j)` written over a tree whose blocks are apart: it is a child. -/
-theorem nodeAt_relink {d d' : DataMem} {h : Nat} {c : Node} {p : BitVec 64} {j : Nat}
-    (hc : NodeAt d h none c) (hok : BlocksOk c.blocks) (hp : UsizeAt d' c.addr p.toNat)
+/-- **A node's parent link** `(p, j)` written over a tree whose blocks are apart: the child of `p` at `j`,
+whatever its parent was. -/
+theorem nodeAt_relink {d d' : DataMem} {h : Nat} {c : Node} {q : Option (BitVec 64 × Nat)} {p : BitVec 64} {j : Nat}
+    (hc : NodeAt d h q c) (hok : BlocksOk c.blocks) (hp : UsizeAt d' c.addr p.toNat)
     (hj : WordAt d' (off c.addr 536) 2 j)
     (hs : SameOutside d d' (fun q => ¬InRegions c.blocks q ∨ InW c.addr [(0, 8), (536, 2)] q)) :
     NodeAt d' h (some (p, j)) c := by

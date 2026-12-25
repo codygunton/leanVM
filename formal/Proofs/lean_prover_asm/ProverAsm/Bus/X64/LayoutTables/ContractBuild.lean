@@ -56,6 +56,12 @@ def FlushesConstsAt (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (
       (∀ b ∈ areas, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
+/-- `FlushesConstsAt` apart from fewer areas. -/
+theorem FlushesConstsAt.sub {σ : RtState} {S : Nat} {areas areas' : List (BitVec 64 × Nat)} {m : MachineData}
+    (h : FlushesConstsAt σ S areas m) (hs : ∀ r ∈ areas', r ∈ areas) : FlushesConstsAt σ S areas' m :=
+  ⟨fun c hc => ⟨(h.1 c hc).1, (h.1 c hc).2.1, fun r hr => (h.1 c hc).2.2.1 r (hs r hr), (h.1 c hc).2.2.2⟩,
+    fun ts hts => ⟨(h.2 ts hts).1, fun b hb => (h.2 ts hts).2.1 b (hs b hb), (h.2 ts hts).2.2⟩⟩
+
 /-- A `Flushes` at `a`: `push` with buffer `bP` and `lP` rows, `pull` with buffer `bL` and `lL` rows, each
 buffer's block below `2^63` bytes and live. -/
 def SelfAt (σ : RtState) (d : DataMem) (a : BitVec 64) (bP bL : Buf) (lP lL : Nat) : Prop :=
@@ -96,7 +102,7 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Bu
 /-- A function returning a `Form` at `a`: the runtime goes to some `σ'`, memory changes only in the result, the
 runtime's memory, the stack and what was unmapped; the result holds `f`, its tree `n`'s blocks the call's new live
 blocks; its height word at most `1` (the result is insert-built with at most 25 entries, and an insert-built
-`BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 71 entries has height ≤ 1); the result
+`BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 70 entries has height ≤ 1); the result
 not the runtime's; the direction flag clear. -/
 def FormPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (f : FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange a 24) m m' ∧ FormAt m'.dmem a f n ∧ NewBlocks S σ σ' m m' (formBlocks n) ∧
@@ -153,21 +159,21 @@ end
 def memoryIfAnyLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13memory_if_any"
 
 /-- `memory_if_any`'s stack: its 912 bytes (the return address, six pushes, 856 bytes of locals) and its callees',
-the counter, a sum of at most 143 terms, of height at most `1`. -/
+the counter, a sum of at most 69 terms, of height at most `1`. -/
 def memoryIfAnyStack (Sr H : Nat) : Nat := countedClosureStack Sr (H + 1) + 912
 
 section
 variable [Kraken.Labels]
 
 /-- `Flushes::memory_if_any(&mut self, flags, address, count, values)`'s precondition: as `MemoryPre`, with RSI
-and RDX the slice `flags` (`fl`, at most 71 of them, so the counter's `2 · fl.length + 1` terms fit a tree of
-height `1`), RCX the address, R8 `count`, R9 the values. -/
+and RDX the slice `flags` (`fl`, at most 34 of them: the counter's `2 · fl.length + 1 ≤ 69` terms, and an
+insert-built tree of at most 70 entries has height ≤ 1), RCX the address, R8 `count`, R9 the values. -/
 def MemoryIfAnyPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fl : List Nat)
     (fA : FormRs) (tA : Option Node) (vs : Vector FormRs 3) (tv : List (Option Node)) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rsi, 8 * fl.length), (reg m .rcx, 24), (reg m .r9, 72)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ NatsAt m.dmem (reg m .rsi) fl ∧
-    (reg m .rdx).toNat = fl.length ∧ fl.length ≤ 71 ∧ FormAt m.dmem (reg m .rcx) fA tA ∧
+    (reg m .rdx).toNat = fl.length ∧ fl.length ≤ 34 ∧ FormAt m.dmem (reg m .rcx) fA tA ∧
     FormSliceAt m.dmem (reg m .r9) vs.toList tv ∧ HeightsAt m.dmem (reg m .rcx) 1 H ∧
     HeightsAt m.dmem (reg m .r9) 3 H ∧ ArgsOk σ S bP bL rs (formBlocks tA ++ tv.flatMap formBlocks) m ∧
     FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
@@ -202,13 +208,16 @@ section
 variable [Kraken.Labels]
 
 /-- `Flushes::memory_cols(&mut self, address, count, columns)`'s precondition: as `MemoryPre`, with RSI the address,
-RDX `count`, RCX and R8 the slice `columns` (`cs`). -/
+RDX `count`, RCX and R8 the slice `columns` (`cs`), one to three of them. The pinned assembly reads `columns[0]`
+with no test of the length (`movq (%r12), %r14`), builds limb 1 only when the length is at least 2
+(`cmpq $2, %r13; jb .LBB1194_25`) and limb 2 only when it is 3 (`cmpq $3, %r13; jne .LBB1194_35`). -/
 def MemoryColsPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fA : FormRs)
     (tA : Option Node) (cs : List Nat) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rsi, 24), (reg m .rcx, 8 * cs.length)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ FormAt m.dmem (reg m .rsi) fA tA ∧
     HeightsAt m.dmem (reg m .rsi) 1 H ∧ NatsAt m.dmem (reg m .rcx) cs ∧ (reg m .r8).toNat = cs.length ∧
+    0 < cs.length ∧ cs.length ≤ 3 ∧
     ArgsOk σ S bP bL rs (formBlocks tA) m ∧ FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
 
 /-- `memory_cols`' postcondition: `RowsPost` with the row `memory_cols` appends, the address's tree freed. -/
@@ -242,14 +251,18 @@ variable [Kraken.Labels]
 
 /-- `Flushes::bytecode(&mut self, pc, count, opcode, operands)`'s precondition: as `MemoryPre`, with RSI `pc`, RDX
 `count`, RCX `opcode`, R8 the 24 bytes of the `Vec<Form>` `operands` moved in, holding `ops` in the blocks `so`,
-each operand's height at most `H`. -/
+each operand nonempty and of height at most `H`. The code passes `[constant(gpow(opcode))] ++ operands`, cloned by
+`concat`, to `counted` as its suffix, whose heights `counted` reads: `spec_extend` (`.LBB1200_9`/`_10`) gives an
+empty form's clone a stale height word, so only a nonempty operand's height carries. Every caller passes `col` and
+`constant` forms (`Model/Layout/Verifier/Tables.lean`), each one term. The constants (`FlushesConstsAt`) are apart
+from the operands' blocks too: the code reads them after it frees the operands. -/
 def BytecodePre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (ops : List FormRs)
     (so : FormsShape) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .r8, 24)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ FormsAt m.dmem (reg m .r8) ops so ∧
-    HeightsAt m.dmem so.buf.ptr ops.length H ∧ ArgsOk σ S bP bL rs so.blocks m ∧
-    FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
+    (∀ f ∈ ops, f.terms ≠ []) ∧ HeightsAt m.dmem so.buf.ptr ops.length H ∧ ArgsOk σ S bP bL rs so.blocks m ∧
+    FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24 ++ so.blocks) m
 
 /-- `bytecode`'s postcondition: `RowsPost` with the row `bytecode` appends, the operands' vector freed. -/
 def BytecodePost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (ops : List FormRs)
@@ -262,10 +275,11 @@ end
 section
 variable [Host]
 
-/-- **`Flushes::bytecode`'s contract**: a failed allocation ends at a stop entry. -/
+/-- **`Flushes::bytecode`'s contract**, its operands of height `0` (every caller's are `col` and `constant` leaves):
+a failed allocation ends at a stop entry. -/
 def BytecodeSpec (rt : Runtime) (Sr : Nat) : Prop :=
-  ∀ S H σ bP bL lP lL ops so, bytecodeStack Sr H ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
-    (BytecodePre rt S H σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
+  ∀ S σ bP bL lP lL ops so, bytecodeStack Sr 0 ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
+    (BytecodePre rt S 0 σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
 
 end
 
@@ -291,10 +305,11 @@ def LayoutLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (e o : Option Nat) (mi
       OptIs tag v miss) ∧ (∀ i < 16, ¬ σ.own (off sp (8 + i))) ∧ Apart (off sp 8) 16 (reg m .rdi) 24 ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧ FlushesConstsAt σ S [(reg m .rdi, 24)] m
 
-/-- `layout_limb`'s postcondition: `FormPost` with `layoutLimbRs even odd flag missing`. -/
+/-- `layout_limb`'s postcondition: `FormPost` with `layoutLimbRs even odd flag missing`; the result a leaf, its
+height word `0` (a sum of at most three terms). -/
 def LayoutLimbPost (rt : Runtime) (S : Nat) (σ : RtState) (e o : Option Nat) (miss : Option Nat)
     (m m' : MachineData) : Prop :=
-  FormPost rt S σ (reg m .rdi) (layoutLimbRs e o (reg m .r9).toNat miss) m m'
+  FormPost rt S σ (reg m .rdi) (layoutLimbRs e o (reg m .r9).toNat miss) m m' ∧ HeightsAt m'.dmem (reg m .rdi) 1 0
 
 end
 
@@ -305,6 +320,37 @@ variable [Host]
 def LayoutLimbSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ e o miss, layoutLimbStack Sr ≤ S → SpecOrStop (Kraken.label! layoutLimbLabel)
     (LayoutLimbPre rt S σ e o miss) (LayoutLimbPost rt S σ e o miss)
+
+end
+
+/-! ## The drop glue of `array::IntoIter<Option<Form>, 3>`, on an empty range -/
+
+/-- `core::ptr::drop_glue::<core::array::iter::IntoIter<Option<verifier::layout::Form>, 3>>`. -/
+def intoIterDropLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtB4_5array4iter8IntoIterINtNtB4_6option6OptionNtNtCs2L9M1WNSt1a_8verifier6layout4FormEKj3_EEB1v_"
+
+/-- The glue's frame below the return address: six pushes and 24 bytes of locals. -/
+def intoIterDropFrame : Nat := 72
+
+/-- The glue's precondition, with `S` bytes of stack, at least its frame: RDI the iterator, whose alive range
+(its words 0 and 8, `start` and `end`) is empty, the 16 bytes off the stack. Only this case is stated: `layout_limb`
+drops its iterators only after it has taken each element. -/
+def IntoIterDropEmptyPre (S : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ intoIterDropFrame ≤ S ∧ OffStack m S (reg m .rdi) 16 ∧
+    ∃ a : Nat, UsizeAt m.dmem (reg m .rdi) a ∧ UsizeAt m.dmem (off (reg m .rdi) 8) a
+
+/-- The glue's postcondition on an empty range: the callee-saved registers kept, memory changed only on the
+scratch stack, the direction flag kept. -/
+def IntoIterDropEmptyPost (S : Nat) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ SameOutside m.dmem m'.dmem (scratch m S) ∧ m'.df = m.df
+
+section
+variable [Host]
+
+/-- **The glue's contract on an empty range**, a pure leaf. A general contract of the glue (any alive range, each
+`Some` form freed) may replace it later. -/
+def IntoIterDropEmptySpec (S : Nat) : Prop :=
+  Spec (Kraken.label! intoIterDropLabel) (IntoIterDropEmptyPre S) (IntoIterDropEmptyPost S)
 
 end
 
@@ -319,9 +365,10 @@ def ValueColumnArgs (f t a : Nat) : Prop :=
   t ≤ f ∨ (f % 8 = 0 ∧ t = f + 8 ∧ a = 0) ∨ (f, t, a) ∈ valueWordsRs
 
 /-- `value_column`'s precondition, with `S` bytes of stack: RDI, RSI and RDX `from`, `to` and `at`, in
-`ValueColumnArgs`. -/
-def ValueColumnPre (S : Nat) (m : MachineData) : Prop :=
-  StackOk m S ∧ ValueColumnArgs (reg m .rdi).toNat (reg m .rsi).toNat (reg m .rdx).toNat
+`ValueColumnArgs`; its jump table's bytes (`valueColumnRodata`) at its label, apart from the stack. -/
+def ValueColumnPre [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ ValueColumnArgs (reg m .rdi).toNat (reg m .rsi).toNat (reg m .rdx).toNat ∧
+    Statement.TablesAt m S valueColumnRodata
 
 /-- `value_column`'s postcondition: the callee-saved registers kept; RAX the discriminant of
 `valueColumnRs from to at` and, for `Some`, RDX its column; memory changed only on the scratch stack; the direction
@@ -348,6 +395,9 @@ def flushesArithLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout13flushes_
 every form it builds a leaf. -/
 def flushesArithStack (Sr : Nat) : Nat := memoryColsStack Sr 0 + bytecodeStack Sr 0 + 688
 
+/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
+abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
+
 section
 variable [Kraken.Labels]
 
@@ -369,9 +419,8 @@ was unmapped; the result holds `flushesArithRs opcode multiply`, its two buffers
 owns the call's new live blocks; the result not the runtime's; the direction flag clear. -/
 def FlushesArithPost (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m m' : MachineData) : Prop :=
   ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧
-    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧
-    24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63 ∧ NewBlocks S σ σ' m m' s.blocks ∧
-    NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
+    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧ FlCap s ∧
+    NewBlocks S σ σ' m m' s.blocks ∧ NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
 
 end
 
@@ -400,8 +449,10 @@ variable [Kraken.Labels]
 /-- `limb(e, o, high)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`, neither the runtime's
 nor on the stack; RSI the closure, whose words at 8, 16, 24 and 32 point to the captured `cell` (a message cell,
 below 13), `val`, `in_odd` and `fill`; RDX and RCX `e`, R8 and R9 `o`; the byte past the return address `high`; the
-closure, the captures and `high` not the runtime's and apart from the result; `FlushesConstsAt` apart from the
-result. -/
+closure, the captures and `high` off the stack (limb's frame, six pushes and 568 bytes of locals, is below its entry
+RSP, and it reads the captures after its calls), not the runtime's and apart from the result; `FlushesConstsAt` apart
+from the result; `keccakInRs` plus each lane below `2^64`, because the code adds `keccakInRs` to a lane with a 64-bit
+wrap; `value_column`'s jump table (`valueColumnRodata`), not the runtime's. -/
 def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill : Nat) (e o : Option Nat) (high : Bool)
     (m : MachineData) : Prop :=
   let c := reg m .rsi
@@ -411,10 +462,13 @@ def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill :
       UsizeAt m.dmem (off c 24) pi.toNat ∧ UsizeAt m.dmem (off c 32) pf.toNat ∧
       UsizeAt m.dmem pc cell ∧ UsizeAt m.dmem pv val ∧ UsizeAt m.dmem pi inOdd ∧ UsizeAt m.dmem pf fill ∧
       ∀ q ∈ [(off c 8, 32), (pc, 8), (pv, 8), (pi, 8), (pf, 8), (off (rspOf m) 8, 1)],
-        Apart q.1 q.2 r 24 ∧ ∀ i < q.2, ¬ σ.own (off q.1 i)) ∧
+        OffStack m S q.1 q.2 ∧ Apart q.1 q.2 r 24 ∧ ∀ i < q.2, ¬ σ.own (off q.1 i)) ∧
     OptIs (reg m .rdx) (reg m .rcx) e ∧ OptIs (reg m .r8) (reg m .r9) o ∧
+    (∀ n ∈ e, keccakInRs + n < 2 ^ 64) ∧ (∀ n ∈ o, keccakInRs + n < 2 ^ 64) ∧
     WordAt m.dmem (off (rspOf m) 8) 1 high.toNat ∧
-    Mapped m.dmem r 24 ∧ Regions σ m S [(r, 24)] ∧ FlushesConstsAt σ S [(r, 24)] m
+    Mapped m.dmem r 24 ∧ Regions σ m S [(r, 24)] ∧ FlushesConstsAt σ S [(r, 24)] m ∧
+    Statement.TablesAt m S valueColumnRodata ∧
+    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i))
 
 /-- `limb`'s postcondition: `FormPost` with `keccakLimbRs cell in_odd val fill e o high`. -/
 def KeccakLimbPost (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill : Nat) (e o : Option Nat)
@@ -444,24 +498,24 @@ variable [Kraken.Labels]
 
 /-- `placed(base, k)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`, neither the runtime's nor
 on the stack; RSI the captured `place`, its eight columns; RDX the 24 bytes of the form `base` moved in, holding
-`fb`, its tree `tb`, whose blocks are live; RCX `k`, a limb of the thirteen output cells; the result, `place`,
-`base`, the stack and the tree's blocks pairwise apart, the first three not the runtime's; `FlushesConstsAt` apart
-from the result and `base`. -/
+`fb`, its tree `tb`, whose blocks are live, `fb` sorted, `base` a leaf (height `0`); RCX `k`, a limb of the
+thirteen output cells; the result, `place`, `base`, the stack and the tree's blocks pairwise apart, the first three
+not the runtime's; `FlushesConstsAt` apart from the result, `base` and `base`'s tree's blocks. -/
 def KeccakPlacedPre (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m : MachineData) : Prop :=
   let rs := [(reg m .rdi, 24), (reg m .rsi, 64), (reg m .rdx, 24)]
   EntryOk rt S σ m ∧ place.length = 8 ∧ NatsAt m.dmem (reg m .rsi) place ∧ FormAt m.dmem (reg m .rdx) fb tb ∧
-    (reg m .rcx).toNat < 2 * keccakStateCellsRs ∧ BlocksLive σ m.dmem (formBlocks tb) ∧
-    (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
+    fb.Sorted ∧ HeightsAt m.dmem (reg m .rdx) 1 0 ∧ (reg m .rcx).toNat < 2 * keccakStateCellsRs ∧
+    BlocksLive σ m.dmem (formBlocks tb) ∧ (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: formBlocks tb) ∧
-    FlushesConstsAt σ S [(reg m .rdi, 24), (reg m .rdx, 24)] m
+    FlushesConstsAt σ S ([(reg m .rdi, 24), (reg m .rdx, 24)] ++ formBlocks tb) m
 
 /-- `placed`'s postcondition: the runtime goes to some `σ'`, memory changes only in the result, `base`, the
 runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the result holds
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
 tree, pairwise apart, replacing `base`'s tree's among the live blocks; its height word at most `1` (the result is
 insert-built with at most 25 entries, and an insert-built `BTreeMap` (B = 6, nodes split into halves of at least 5
-keys) with at most 71 entries has height ≤ 1); the result not the runtime's; the direction flag clear. -/
+keys) with at most 70 entries has height ≤ 1); the result and `base` not the runtime's; the direction flag clear. -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
@@ -469,7 +523,7 @@ def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) 
     FormAt m'.dmem (reg m .rdi) (keccakPlacedRs place fb (reg m .rcx).toNat) n ∧
     SwapLive σ σ' gone (formBlocks n) ∧ (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
 

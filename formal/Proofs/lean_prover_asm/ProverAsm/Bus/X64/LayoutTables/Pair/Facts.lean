@@ -113,16 +113,6 @@ section
 variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {bP bL : Buf} {m0 : MachineData}
 
 omit [Kraken.Labels] in
-/-- A range's bytes read back. -/
-theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {xs : List UInt8} (h : BytesAt d a xs) :
-    NativeRustcX64.bytesOf d a xs.length = xs := by
-  apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
-  intro i h1 h2
-  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
-  rw [h i h2]
-  rfl
-
-omit [Kraken.Labels] in
 /-- A buffer's block as `RawVec`'s header has it. -/
 theorem hdr_block (b : Buf) (h : b.cap < 2 ^ 64) :
     (⟨BitVec.ofNat 64 b.cap, b.ptr⟩ : Statement.TranscriptTier.VecHdr).block 24 = b.block 24 := by
@@ -243,7 +233,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
       · exact hrt.2 _ h
       · exact .inr (unm_of_kept hk0 h)
       · exact (hblk hcb _ h).1
-  · have hx := bytesOf_of_bytesAt hcx
+  · have hx := NativeRustcX64.Hasher.bytesOf_of_bytesAt hcx
     rw [hfull] at hx
     exact hx ▸ hby
   · exact hperm'.mem_iff.mpr (by simp [hx])

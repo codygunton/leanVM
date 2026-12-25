@@ -77,7 +77,8 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
       ∀ w ∈ [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none, fs := fs0 } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
@@ -155,7 +156,8 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
       cs st1.data
     unfold MemoryColsPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hArgs, hCon⟩
+    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hlen.1, hlen.2, hArgs,
+      hCon.sub fun r hr => List.mem_append_left _ hr⟩
     obtain rfl : i = 0 := by omega
     rw [Term.off_add]
     exact hH

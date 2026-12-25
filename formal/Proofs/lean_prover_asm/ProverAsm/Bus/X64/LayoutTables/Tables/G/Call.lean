@@ -362,18 +362,20 @@ theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cu
     (hXr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬X (b + BitVec.ofNat 64 i))
     {clim : List (Nat × Nat × Nat)} (hGc : ∀ a, G a → InLim (A.envAt k g st.data) clim a ∨ X a)
-    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim : List (Nat × Nat × Nat)}
-    (hcv : (A.dirty ++ lim ++ clim).all (coveredP σs (exOf res []) A B p) = true)
-    (h17 : gC σs res [] (A.envAt k g st.data) d2 17 = g 17) (h46 : gC σs res [] (A.envAt k g st.data) d2 46 = g 46) :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0) m0 B (gC σs res [] (A.envAt k g st.data) d2) p clim
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {lim : List (Nat × Nat × Nat)}
+    (hcv : (A.dirty ++ lim ++ clim).all (coveredP σs (exOf res resM) A B p) = true)
+    (h17 : gC σs res resM (A.envAt k g st.data) d2 17 = g 17)
+    (h46 : gC σs res resM (A.envAt k g st.data) d2 46 = g 46) :
+    CallEff (A.envAt k g st.data) (Out σ0 S m0) m0 B (gC σs res resM (A.envAt k g st.data) d2) p clim
         (fun a => σ.own a ∨ scratch d1 Sr a ∨ (d1.dmem.get? a).isNone ∨ X a) d1 d2 ∧
-      Fresh2 m0 d2 (Out σ0 S m0) B (gC σs res [] (A.envAt k g st.data) d2) p ∧
-      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σs res [] (A.envAt k g st.data) d2) d2) =
-        (B.envAt k (gC σs res [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
-      (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σs res [] (A.envAt k g st.data) d2) d2)).toNat < q.2) ∧
+      Fresh2 m0 d2 (Out σ0 S m0) B (gC σs res resM (A.envAt k g st.data) d2) p ∧
+      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σs res resM (A.envAt k g st.data) d2) d2) =
+        (B.envAt k (gC σs res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σs res resM (A.envAt k g st.data) d2) d2)).toNat < q.2) ∧
       (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ Hp σ0 m0 g a →
-        InLim (B.envAt k (gC σs res [] (A.envAt k g st.data) d2) d2) B.dirty a ∨
-          Hp σ0 m0 (gC σs res [] (A.envAt k g st.data) d2) a ∨ Out σ0 S m0 a ∨ Unm m0 a) := by
+        InLim (B.envAt k (gC σs res resM (A.envAt k g st.data) d2) d2) B.dirty a ∨
+          Hp σ0 m0 (gC σs res resM (A.envAt k g st.data) d2) a ∨ Out σ0 S m0 a ∨ Unm m0 a) := by
   have hS : 2064 ≤ S := by omega
   have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
   have hbd := alignedG_ok (k := k) (d := d2) hpre hS hB0
@@ -428,8 +430,9 @@ frame's ranges `ws` and bytes of `gone`; it owns none of them but `gone`'s, swap
 hands out (`SwapLive`, up to blocks `X` it keeps in both), and leaves the records `r'` (the instance's `hQ` builds
 them from `rk` and the blocks `Y` of the other records, which the call neither takes nor writes). `B` keeps `A`'s
 first `p` regions, the others born in the blocks the code is filling. `GFacts` at `B`, with the ghosts the call
-keeps. -/
-theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
+keeps. The call may name memory words it leaves as ghosts (`resM`), and the ghost facts `Q` may use its
+postcondition. -/
+theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
@@ -440,16 +443,16 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
-    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {ws : List (Nat × Nat)}
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {ws : List (Nat × Nat)}
     (hws : ∀ w ∈ ws, w.1 + w.2 ≤ 2064) {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σs res [] A B p Sy lim (ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
+    (hok : callOk2 σs res resM A B p Sy lim (ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
     (hcv : (A.dirty ++ lim ++ ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (coveredP σs (exOf res []) A B p) = true)
+      (coveredP σs (exOf res resM) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ ws, q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1) (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC σs res [] (A.envAt k g st.data) d2 j = g j)
-    (hpad : ∀ d2, padF (gC σs res [] (A.envAt k g st.data) d2) = padF g)
+      gC σs res resM (A.envAt k g st.data) d2 j = g j)
+    (hpad : ∀ d2, padF (gC σs res resM (A.envAt k g st.data) d2) = padF g)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
       (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
@@ -468,7 +471,8 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         d2.df = false ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
-    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
+    {Q : (Nat → BitVec 64) → Prop}
+    (hQg : ∀ σ s d2, Qc σ s st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
@@ -521,7 +525,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     exact ⟨(0, w.1, w.1 + w.2), List.mem_map.mpr ⟨w, hw, rfl⟩, fr0 m0, 2072, hb0, by simp only; omega,
       by simp only; omega⟩
   refine Eventually.mono (At2.callS hA hm hpc (hspec σ s) (hPc σ s hrt hperm hnb hat hrsp1 hk0 hdf) rfl
-    (σ := σs) (res := res) (resM := [])
+    (σ := σs) (res := res) (resM := resM)
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ InRegions gone a)
     (H' := Hp σ0 m0) (P' := fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
@@ -572,7 +576,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   obtain ⟨s', hat', hs'⟩ := hext (hagK.mono fun _ h => List.mem_append_left _ h) hat2
-  have hg22 : gC σs res [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
+  have hg22 : gC σs res resM (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
   -- the live blocks after: `bs` in `gone`'s place
   obtain ⟨old, new, X, hs0, hgo, hbs⟩ := hsw
   have hsw : SwapLive σ σ' gone bs := SwapLive.of_count (fun b => by
@@ -608,7 +612,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       exact ⟨x, List.mem_append_right _ hx, hxa⟩)
     (X := InRegions gone) (fun a h => (hgoneB h).1) hXr
     (fun a h => (hGw a h).imp (hcl a) id) hcv (hg st2.data 17 (by omega)) (hg st2.data 46 (by omega))
-  refine ⟨hce, (fun c hc => by cases hc), hfr2, hal, hbd, hcov, ?_, hQg st2.data⟩
+  refine ⟨hce, (fun c hc => by cases hc), hfr2, hal, hbd, hcov, ?_, hQg σ s st2.data hq⟩
   show GFacts rt σ0 m0 n r' (padF _) _ st2.data
   rw [hpad st2.data]
   refine ⟨⟨hdf2, by rw [hbG, hcG]; exact hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_,
@@ -639,8 +643,110 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       · exact .inr (unm_of_kept hk0 h)
       · exact (hgoneB h).1
 
+/-- **`g_callGM` with no memory results**, the ghost facts `Q` holding after any call. -/
+theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
+    {Qc : RtState → GShape → MachineData → MachineData → Prop}
+    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
+    (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r rk r' : GRecs}
+    {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {ws : List (Nat × Nat)}
+    (hws : ∀ w ∈ ws, w.1 + w.2 ≤ 2064) {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σs res [] A B p Sy lim (ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
+    (hcv : (A.dirty ++ lim ++ ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
+      (coveredP σs (exOf res []) A B p) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0))
+    (hrec : ∀ q ∈ rk.recs, ∀ w ∈ ws, q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1) (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
+    (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
+      gC σs res [] (A.envAt k g st.data) d2 j = g j)
+    (hpad : ∀ d2, padF (gC σs res [] (A.envAt k g st.data) d2) = padF g)
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
+      (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
+      GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
+      st1.data.df = false → Pc σ s st1.data)
+    (hQ : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∃ sk gone Y, GAt rk st1.data.dmem (fr0 m0) sk ∧
+      (s.blocks r).Perm (gone ++ (Y ++ sk.blocks rk)) ∧
+      (∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+        ∀ i < sz, InRegions (padF g ++ (r.rb g ++ (Y ++ sk.blocks rk))) (b + BitVec.ofNat 64 i)) ∧
+      ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
+        RtPost rt Sr σ σ' G st1.data d2 ∧
+        (∀ a, G a → (∃ w ∈ ws, InRange (fr0 m0 + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
+        (∀ a, G a → ¬InRegions gone a → ¬σ'.own a) ∧
+        (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
+        (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+          (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
+        d2.df = false ∧
+        (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
+          ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
+    (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
+    Eventually (step1 Host.exe)
+      (fun st2 => AtStop st2 ∨
+        ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 :=
+  g_callGM hspec hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF hws hok hcv hrsp hrec hrec2 hg hpad hPc
+    hQ (fun _ _ d2 _ => hQg d2) hcG hbG
+
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
-runtime does not take: `g_callG` taking no record. -/
+runtime does not take: `g_callGM` taking no record, the call's memory words `resM` ghosts. -/
+theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
+    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
+    (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r r' : GRecs}
+    {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
+    (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+      ∀ i < sz, InRegions (padF g ++ (r.rb g ++ s.blocks r)) (b + BitVec.ofNat 64 i))
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {o : Nat}
+    (ho' : o + 24 ≤ 2064)
+    {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B p Sy lim [(0, o, o + 24)] [] = true)
+    (hcv : (A.dirty ++ lim ++ [(0, o, o + 24)]).all (coveredP σs (exOf res resM) A B p) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 o))
+    (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
+      gC σs res resM (A.envAt k g st.data) d2 j = g j)
+    (hpad : ∀ d2, padF (gC σs res resM (A.envAt k g st.data) d2) = padF g)
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
+      (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
+      GAt r st1.data.dmem (fr0 m0) s →
+      rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem → st1.data.df = false →
+      reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
+    (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
+      RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧
+      (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ σ d2, Qc σ st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
+    (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
+    Eventually (step1 Host.exe)
+      (fun st2 => AtStop st2 ∨
+        ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
+  have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
+  have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
+    rw [BitVec.ofInt_natCast, Env.base_eq hb0]
+  refine g_callGM (rk := r) (r' := r') (ws := [(o, 24)]) (Pc := fun σ _ => Pc σ) (Qc := fun σ _ => Qc σ)
+    (fun σ _ => hspec σ) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF (by simpa using ho') hok hcv
+    hrsp
+    (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
+    (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
+      hbl s hat, fun σ d2 hq => ?_⟩) (fun σ _ d2 hq => hQg σ d2 hq) hcG hbG
+  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
+  exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
+    fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
+    ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
+
+/-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
+runtime does not take: `g_callM` with no memory results, the ghost facts `Q` holding after any call. -/
 theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
@@ -674,23 +780,9 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
-        ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
-  have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
-  have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by
-    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
-    rw [BitVec.ofInt_natCast, Env.base_eq hb0]
-  refine g_callG (rk := r) (r' := r') (ws := [(o, 24)]) (Pc := fun σ _ => Pc σ) (Qc := fun σ _ => Qc σ)
-    (fun σ _ => hspec σ) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF (by simpa using ho') hok hcv
-    hrsp
-    (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
-    (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
-      hbl s hat, fun σ d2 hq => ?_⟩) hQg hcG hbG
-  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
-  exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
-    fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
-    ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
+        ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 :=
+  g_callM hspec hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF hbl ho' hok hcv hrsp hrdi hrec hrec2 hg
+    hpad hPc hQ (fun _ d2 _ => hQg d2) hcG hbG
 
 /-! ## `malloc` -/
 

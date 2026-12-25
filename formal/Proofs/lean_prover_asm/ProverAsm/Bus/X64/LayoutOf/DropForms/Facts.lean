@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Keys
 public import ProverAsm.Bus.X64.LayoutTables.Frame
 
@@ -49,12 +50,12 @@ def RtF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : L
 
 /-- **The memory at a cut**: the trees' blocks the live `L` and the freed `F`; the runtime at some
 `σ` after `F`, its live blocks `L` and the others of the entry's; the direction flag clear; the
-live blocks as at the entry. -/
+live blocks as at the entry; the hole as at the entry (`HoleKept`). -/
 def Mem [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ns : List (Option Node))
     (L F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   d.df = false ∧ (L ++ F).Perm (treeBlocks ns) ∧
     (∃ σ σr, RtF rt σ0 m0 F σ d ∧ σ0.live.Perm (treeBlocks ns ++ σr) ∧ σ.live.Perm (L ++ σr)) ∧
-    DyingNext.Keep m0 L [] d
+    DyingNext.Keep m0 L [] d ∧ HoleKept m0 d
 
 /-! ## The entry state -/
 
@@ -204,7 +205,7 @@ theorem mem_entry (hpre : DropFormsPre rt S σ0 fs ns m0) : Mem rt σ0 m0 ns (tr
   obtain ⟨hrt, hdf, -⟩ := pre_parts hpre
   obtain ⟨σr, hσr⟩ := live_split hpre
   refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hσr, hσr⟩,
-    fun _ _ _ _ _ => rfl⟩
+    fun _ _ _ _ _ => rfl, HoleKept.refl m0⟩
 
 end
 

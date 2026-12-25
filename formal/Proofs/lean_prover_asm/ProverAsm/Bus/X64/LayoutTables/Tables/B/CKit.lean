@@ -25,8 +25,8 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **`g_memory`, `B` keeping `A`'s first `p` regions.** -/
-theorem g_memoryL (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
+/-- **`g_memory`, `B` keeping `A`'s first `p` regions**, the address's and the values' heights at most `H`. -/
+theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
@@ -38,7 +38,6 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S
     (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call memoryLabel B.i))
     (hF : GFacts rt σ0 m0 n { r0 with fs := memVals ov vs ++ [(oa, fA)] } [] g st1.data)
-    (hz : ∀ i < 3, ov + 24 * i ∈ r0.hz)
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(r0.fo, 48), (oa, 24), (ov, 72)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(r0.fo, 48), (oa, 24), (ov, 72)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -49,7 +48,8 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S
       (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 r0.fo))
     (hrsi : Sy.reg .rsi = some (.ptr 0 oa)) (hrcx : Sy.reg .rcx = some (.ptr 0 ov))
-    (hrdx : (reg st1.data .rdx).toNat = cnt) (hH : UsizeAt st1.data.dmem (off (fr0 m0) (oa + 8)) 0)
+    (hrdx : (reg st1.data .rdx).toNat = cnt) (hHa : HeightsAt st1.data.dmem (off (fr0 m0) oa) 1 H)
+    (hHv : HeightsAt st1.data.dmem (off (fr0 m0) ov) 3 H)
     (hrec : ∀ q ∈ ({ r0 with fl := none, fs := memVals ov vs } : GRecs).recs,
       ∀ w ∈ [(r0.fo, 48), (oa, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none, fs := memVals ov vs } : GRecs).recs, q.1 + q.2 ≤ 2072)
@@ -82,17 +82,17 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S
   have hkeep : ∀ s, GAt { r0 with fs := memVals ov vs } st1.data.dmem (fr0 m0) s →
       GAt { r0 with fl := none, fs := memVals ov vs } st1.data.dmem (fr0 m0) s := fun s h =>
     ⟨h.1, h.2.1, fun _ h => by simp at h, h.2.2.2⟩
-  refine g_rowsL (S' := memoryStack Sr 0) (l := memoryLabel)
-    (Pc := fun σ s => MemoryPre rt (memoryStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length
+  refine g_rowsL (S' := memoryStack Sr H) (l := memoryLabel)
+    (Pc := fun σ s => MemoryPre rt (memoryStack Sr H) H σ s.fl.push.buf s.fl.pull.buf f.push.length
       f.pull.length fA ((s.forms.drop 3).headD none) vs (s.forms.take 3))
-    (Qc := fun σ s => MemoryPost rt (memoryStack Sr 0) σ s.fl.push.buf s.fl.pull.buf f.push.length
+    (Qc := fun σ s => MemoryPost rt (memoryStack Sr H) σ s.fl.push.buf s.fl.pull.buf f.push.length
       f.pull.length fA ((s.forms.drop 3).headD none) vs)
     (r := { r0 with fs := memVals ov vs ++ [(oa, fA)] })
     (rk := { r0 with fl := none, fs := memVals ov vs }) (push := (rowOf (({} : FlushesRs).memory fA cnt vs)).1)
     (pull := (rowOf (({} : FlushesRs).memory fA cnt vs)).2)
     (X := fun s => formBlocks ((s.forms.drop 3).headD none))
     (sk := fun s => { s with forms := s.forms.take 3 }) (ws := [(oa, 24)])
-    (fun σ s => hmem _ 0 σ _ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
+    (fun σ s => hmem _ H σ _ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm
     hpc hF (fun s hat => ?_) (fun s hat j hj b sz hb i hi => ?_)
     (fun w hw' => (hw w (by simp at hw' ⊢; tauto)).2.1) hok hcv hrsp hrec hrec2
@@ -147,21 +147,11 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S
       rw [memVals_get ov vs i hi] at this
       rw [hoff]
       exact this
-    have hhts : HeightsAt st1.data.dmem (fr0 m0 + BitVec.ofNat 64 ov) 3 0 := fun i hi => by
-      have h' := (h5 i (by simpa [memVals] using hi) (by rw [hl3]; exact hi)).2
-      rw [memVals_get ov vs i hi] at h'
-      obtain ⟨h0, hu, hle⟩ := h' (hz i hi) 0 (by decide)
-      refine ⟨h0, ?_, hle⟩
-      rw [hoff, show ov + (24 * i + 8) = ov + 24 * i + (24 * 0 + 8) by omega, ← hoff, ← off]
-      exact hu
-    show MemoryPre rt (memoryStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length f.pull.length fA tA vs tv
+    show MemoryPre rt (memoryStack Sr H) H σ s.fl.push.buf s.fl.pull.buf f.push.length f.pull.length fA tA vs tv
       st1.data
     unfold MemoryPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, hslice, fun i hi => ⟨0, ?_, le_refl _⟩, hhts, hArgs, hCon⟩
-    obtain rfl : i = 0 := by omega
-    rw [Term.off_add]
-    exact hH
+    exact ⟨hE, hSelf, hfA, hslice, hHa, hHv, hArgs, hCon.sub fun r hr => List.mem_append_left _ hr⟩
   · -- `memory`'s postcondition, its row
     simp only [MemoryPost, hrdx, hrdi1] at hq
     exact hq
@@ -248,7 +238,7 @@ theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre
     obtain ⟨hat0, -, -, hbs⟩ := hsplit s hat
     refine ⟨{ s with forms := [] }, s.forms.flatMap formBlocks, [], hat0, ?_, fun j hj b sz hb i hi => ?_,
       fun σ d2 ⟨σ', hpost, hlv, hdf2⟩ => ⟨σ', [], _, hpost, fun a h => .inr h, fun a h hn => absurd h hn,
-        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2,
+        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1,
         fun _ hsk => ⟨_, hsk, by simp⟩⟩⟩
     · rw [hbs, List.nil_append]
       exact List.perm_append_comm

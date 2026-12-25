@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Layout.X64.Frag.Kit
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Layout.X64.Frag.Walks
 public import ProverAsm.Runtime.LibcWitness.Bcmp
+public import ProverAsm.Bus.X64.LayoutOf.Image
 public meta import ProverAsm.Layout.X64.Frag.Walks
 
 /-!
@@ -38,14 +40,15 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 /-- The facts at `cL`: both lengths powers of two; ghost 21 the program's length's `log2`, 23 the length, 18 to
 20 the regions' bases as at the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning
 only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out
-fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs` (`LayoutIn`). -/
+fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs` (`LayoutIn`); the hole
+left alone since `m0`; the direction flag clear. -/
 def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   proveLayoutOfLoc.progLen m0 = 2 ^ (proveLayoutOfLoc.progLen m0).log2 ∧
     proveLayoutOfLoc.memLen m0 = 2 ^ (proveLayoutOfLoc.memLen m0).log2 ∧
     g 21 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0).log2 ∧
     g 23 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0) ∧
-    g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧
+    g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧ HoleKept m0 d ∧ d.df = false ∧
     ∃ σ' bs, RtAt rt σ' d.dmem ∧ KeepsLive σ0 σ' ∧
       (∀ p, σ'.own p → σ0.own p ∨ Unm m0 p ∨ InRange (proveLayoutOfLoc.layout m0) 208 p) ∧
       (∀ b ∈ bs, Fresh S σ0 σ' m0 d b.1 b.2) ∧
@@ -181,8 +184,8 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hpre : LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
       (proveLayoutOfLoc.rows m0) st1.data := by
     have hrt1 := Fragment.callee_rtPre hRt hSl hrsp hk1 hinv1 hla1 hgot1 fun _ h => .inl h
-    obtain ⟨-, -, -, -, -, -, -, -, hbp, hbm, hbr⟩ := h
-    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr⟩
+    obtain ⟨hdf0, hal0, -, -, -, -, -, -, hbp, hbm, hbr, himg, himgF⟩ := h
+    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr, ?_, ?_, ?_⟩
     · rw [hrdi]
       exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 2432) (n' := 208) (by decide) i hi)
     · rw [show reg st1.data .rsi = _ from hm.regs _ _ rsi]
@@ -206,12 +209,25 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
         unfold Apart
         rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
         omega
+    · exact hm.df.trans hdf0
+    · rw [hrsp, Fragment.fragBase_toNat hF.1]
+      have := hF.1
+      omega
+    · -- the image's bytes are not the frame's, which is all the walk writes
+      rw [hrdi, hrcx]
+      exact ProverAsm.Bus.X64.LayoutOf.LayoutOfImage.callee himg hstk.1 hSl hrsp
+        (fun p hp => hsame p fun hl => himgF p hp ⟨_, List.mem_singleton_self _, hfr p hl⟩)
+        (fun _ h => .inl h) fun r hr => hr
   -- the call
   refine (At2.callS (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin⟩ := hq
+  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin, hhk2, hdf2⟩ := hq
+  -- the walk wrote only frame bytes, mapped at the start: the hole as at the start
+  have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hsame fun a ha => by
+    obtain ⟨i, hi, rfl⟩ := hF.inFrag_off (hfr a ha)
+    exact hF.mapped hstk hS8 i hi
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rtpost_in hpost hk1 (fun a ha => .inl (outL_own h hS8 ha))
       (fun a ha => .inl (outL_below h hS8 (Fragment.callee_scratch hstk hSl hrsp ha).1))
@@ -235,7 +251,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
-    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
+    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
       fun p hp => ?_, fun b hb => ?_, hin⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]

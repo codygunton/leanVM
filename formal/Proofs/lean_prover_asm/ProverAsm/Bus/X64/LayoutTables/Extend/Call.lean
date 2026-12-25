@@ -199,7 +199,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS96 : Clone.cloneStack Sr H + 96 ≤ S := by unfold specExtendStack at hS; unfold Clone.cloneStack; omega
   have hlo := rsp_sub (x := rspOf m0) (n := 96) (by omega)
-  obtain ⟨hdf, hi, h31, h33, h34, b', ts', h32, hH, hsl⟩ := hA.p
+  obtain ⟨hdf, hi, h31, h33, h34, b', ts', h32, hH, hsl, hth⟩ := hA.p
   have hsl0 := h.2.2.2.2.2.2.1
   have hi' : i < ts.length := by rw [hsl0.1]; exact hi
   have e30 : g 30 = off (reg m0 .rsi) (24 * i) := by rw [(loop_bases hA).1, (base0 hA).2.2.1, h31]
@@ -255,6 +255,11 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     rw [e30, off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at h8w
     rw [usizeAt_eq h8w hs8.1]
     exact hs8.2
+  have hsrc : UsizeAt m0.dmem (off (reg m0 .rsi) (24 * i + 8)) hh := by
+    have := h8w
+    rw [e30, off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this
+    rw [off]
+    exact this
   have hcnt : Clone.count n < 2 ^ 64 := by
     unfold Clone.count
     rw [hent]
@@ -281,7 +286,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     nofun, fresh2_none (by decide), loop_aliases (loop_bases hA).1 (loop_bases hA).2, (fun q hq => by cases hq),
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] resW) (gC_gok _ _ _ _ _) hcov ha))
       (fun ha => .inr (.inl ha))),
-    hdf2, hi, h31, h33, h34, b', ts', some n', h32, hH2, ⟨hsl1.1, fun j hj hj' => ?_⟩, ?_⟩
+    hdf2, hi, h31, h33, h34, b', ts', some n', h32, hH2, ⟨hsl1.1, fun j hj hj' => ?_⟩, ?_, ?_⟩
   · -- the callee's footprint
     rcases ha with ha | ha | ha | ha
     · exact .inr (.inl (.inl ha))
@@ -334,6 +339,10 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     refine slice_one ⟨hh, hu0, hu8, ?_, hnode2, hent2.trans hent⟩
     unfold Clone.count at hu16
     rwa [hent] at hu16
+  · -- the copy's height, the source's
+    refine hth.snoc_some fun d hh' par hn => ?_
+    rw [hsl.1, hti, NodeAt.height_eq n' hn hnode2]
+    exact hsrc
 
 end
 

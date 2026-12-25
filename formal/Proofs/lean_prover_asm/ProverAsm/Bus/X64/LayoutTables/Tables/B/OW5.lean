@@ -86,13 +86,13 @@ theorem oL9_within : writesWithin wOL9.S1 [] = true := by decide +kernel
 sym_walk wOLB9 := run code jt cutsBO (oLB 9).i (oLB 9).S
 
 /-- The ranges the leaf from `oLB 9` writes: the frame, the buffer, the last operand's leaf. -/
-def limV : List (Nat × Nat × Nat) := [(0, 0, 2064), (52, 0, 264), (72, 0, 544)]
+def limOV : List (Nat × Nat × Nat) := [(0, 0, 2064), (52, 0, 264), (72, 0, 544)]
 
-theorem oLB9_edge : edgeOk2 [] (oLB 9) bV 50 wOLB9.S0 limV = true := by decide +kernel
+theorem oLB9_edge : edgeOk2 [] (oLB 9) bV 50 wOLB9.S0 limOV = true := by decide +kernel
 
-theorem oLB9_within : writesWithin wOLB9.S0 limV = true := by decide +kernel
+theorem oLB9_within : writesWithin wOLB9.S0 limOV = true := by decide +kernel
 
-theorem oLB9_cov : ((oLB 9).dirty ++ limV).all (coveredP [] [] (oLB 9) bV 50) = true := by decide +kernel
+theorem oLB9_cov : ((oLB 9).dirty ++ limOV).all (coveredP [] [] (oLB 9) bV 50) = true := by decide +kernel
 
 /-- The forms in the buffer's slots 0 to 10: operand `i`'s for `i < 10`, `col(F, 0)` copied into slot 10. -/
 def slotK (i : Nat) : Nat := if i < 10 then 53 + 2 * i else 50
@@ -107,7 +107,7 @@ theorem oLB9_hdr : ([⟨0, 1416, 8, .lit 11⟩, ⟨0, 1416 + 8, 8, .ptr 52 0⟩,
     (hasWord (oLB 9) wOLB9.S0) = true := by
   decide +kernel
 
-theorem oLB9_lim : limG (opBl 10) limV labsB.length = true := by decide +kernel
+theorem oLB9_lim : limG (opBl 10) limOV labsB.length = true := by decide +kernel
 
 theorem oLB9_writes : (recsBL.all fun q => untouched wOLB9.S0 0 q.1 q.2) = true := by decide +kernel
 

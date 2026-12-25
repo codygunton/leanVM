@@ -85,6 +85,25 @@ theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
       simp only at this
       omega
 
+theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
+    InRegions (xs ++ ys) p := by
+  obtain ⟨b, hb, hr⟩ := h
+  exact ⟨b, List.mem_append_right _ hb, hr⟩
+
+theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
+    InRegions (xs ++ ys) p := by
+  obtain ⟨b, hb, hr⟩ := h
+  exact ⟨b, List.mem_append_left _ hb, hr⟩
+
+/-- A byte in two ranges that do not wrap: they are not apart. -/
+theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : InRange b m p)
+    (hna : NoWrap a n) (hnb : NoWrap b m) : ¬Apart a n b m := by
+  unfold InRange at ha hb
+  unfold NoWrap at hna hnb
+  unfold Apart
+  rw [BitVec.toNat_sub] at ha hb
+  omega
+
 /-- What is not data memory after the entry was not then. -/
 theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : Unm m0 a := by
@@ -106,6 +125,17 @@ theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
   simp only [Option.getD_some, this]
   apply BitVec.eq_of_toNat_eq
   simp [Nat.mod_eq_of_lt x.isLt]
+
+/-- A word of two bytes from its bytes. -/
+theorem word16_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 16)
+    (h : ∀ t < 2, d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t)) :
+    WordAt d a 2 v := by
+  refine ⟨fun t ht => by rw [h t ht]; rfl, ?_⟩
+  unfold wordOf
+  rw [show List.range 2 = [0, 1] from rfl]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, h 0 (by decide),
+    h 1 (by decide), Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
+  omega
 
 theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
 
@@ -404,6 +434,12 @@ omit [Kraken.Labels] in
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+omit [Kraken.Labels] in
+/-- A part of a block the runtime handed out. -/
+theorem NewBlk.sub {b : BitVec 64} {n o n' : Nat} (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
+    NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
+  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
 
 omit [Kraken.Labels] in
 /-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
