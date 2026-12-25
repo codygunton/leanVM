@@ -1006,7 +1006,7 @@ def bufsOf (h : GPowHdr) (t : GPow) : Nat → Buf
 theorem done_bufsOf (h : GPowHdr) (t : GPow) : done (bufsOf h t) 5 = h.blocks t := rfl
 
 /-- **`drop_glue::<GPow>` meets `GPowDropSpec`**, using `free`'s contract. -/
-theorem gpow_drop_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed code k) (hdk : DfKept)
+public theorem gpow_drop_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed code k) (hdk : DfKept)
     (hfree : FreeSpec rt S) : GPowDropSpec rt S := by
   rintro σ h t m ⟨hrt, hdf, -, -, hg, hinv, ⟨hlive, hmap, hdis, hown, hga⟩, -⟩
   have entry : Kraken.label! gpowDropLabel = Kraken.label! entryLabel := rfl
