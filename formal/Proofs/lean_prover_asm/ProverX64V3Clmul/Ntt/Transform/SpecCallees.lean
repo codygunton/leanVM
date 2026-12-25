@@ -75,14 +75,17 @@ variable [Host] {k : Nat}
 
 /-- **`transform` meets its contract**, `transform_spec_ho` with the transpose's closure's contract
 (`tlmSpec_placed`) and `replicate`'s (`replicateFnSpec_placed`) from their code. Open: as `transform_spec_ho`
-(`hdp`, `hgr`, `hopen`). `replicate` runs in `transform`'s `S - fsz` bytes, with `__tls_get_addr`'s `Sr` and the
-futex wake's `Sw`; `pcs`'s `do_reserve_and_handle` in the closure's `St`, above the allocator's `Salloc`. -/
-theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT kR kF kQ kA kG : Nat}
+(`hdpF`, `hrl`, `hgr`, `hopen`). `replicate` runs in `transform`'s `S - fsz` bytes, with `__tls_get_addr`'s `Sr` and the
+futex wake's `Sw`; `pcs`'s `do_reserve_and_handle` in the closures' `St` and
+`deepSc S0 Ss`, above the allocator's `Salloc`. -/
+theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT kR kF kQ kA kG kD : Nat}
     (hpT : Placed TransposeLaneMajorClosure0Closure0.code kT)
     (hpR : Placed ProverX64V3Clmul.Runtime.Register.code kR) (hpF : Placed SourceReplicate.code kF)
     (hpA : Placed ProverX64V3Clmul.Std.AllocGlobal2.code kA)
     (hpG : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kG)
-    (hpQ : Placed ReplicateClosure1Closure0.code kQ) (hdf : DfKept) {rt : Runtime} {S Ss : Nat}
+    (hpQ : Placed ReplicateClosure1Closure0.code kQ)
+    (hpD : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code kD)
+    (hdf : DfKept) {rt : Runtime} {S Ss : Nat}
     {cell tb : BitVec 64} {off : Nat} {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hd : DrainSpecRaceFree rt (Transpose.tlmStack St) cell off)
@@ -94,7 +97,13 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     {Sg : Nat} (hdg : DrainSpecRaceFree rt Sg cell off)
     (hgr : ∀ tbs : Nat → BitVec 64, tbs 0 = tb → GatheredRunSpec rt Sg cell tbs off)
     (hSg : Sg + drainFrame + 8 + fsz ≤ S)
-    (hdp : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
+    {S0 : Nat} (htlsD : TlsGetAddrSpec rt (Deep.deepSc S0 Ss) tb) (hsetD : MemsetSpec (Deep.deepSc S0 Ss))
+    (hcxaD : CxaThreadAtexitSpec rt (Deep.deepSrg S0 Ss))
+    (hresD : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
+    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
+    (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
+    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true →
+      SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
     {Sh Swh : Nat} (hopen : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.HoOpen k Sh Swh)
     {Smc : Nat} (hmc : MemcpySpec Smc) (hSmc : Smc + 176 ≤ S - fsz)
     (hdr : DrainSpecRaceFree rt (Replicate.replStack Smc) cell off)
@@ -103,7 +112,8 @@ theorem transform_spec_callees (hk : Placed AdditiveNttF64Transform.code k) {kT 
     TransformSpec rt S Ss cell tb off :=
   transform_spec_ho hk htls hplt hSr hd
     (tlmSpec_placed hpT hpR hpA hpG hdf hmcT hmsT htlsT hplt hcxa hpm hmcA hfree hSA) hw hSd hSw
-    hdg hgr hSg hdp hopen (replicateFnSpec_placed hpF hpQ htls hplt hSrr hmc hSmc hdr hSdr hw hSwr)
+    hdg hgr hSg hpD htlsD hsetD hpR hdf hcxaD hpA hpG hpm hmcA hfree hresD hrl hdd hSdp hdpF hopen
+    (replicateFnSpec_placed hpF hpQ htls hplt hSrr hmc hSmc hdr hSdr hw hSwr)
 
 end
 
