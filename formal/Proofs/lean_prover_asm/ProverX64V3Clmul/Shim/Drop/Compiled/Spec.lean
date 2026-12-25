@@ -218,7 +218,7 @@ theorem Cx.tbl_end (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a (itm m0 a)) st
   obtain ⟨ret, hret⟩ : ∃ ret, ret = (Host.addrOf (k + b24Offset + b24.length)).toBitVec := ⟨_, rfl⟩
   have hwf := wf2 (ret := ret) (a := (a, 128)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
   have hm := m_t T.rsp ret h8 fun _ hi ↦ C.got_byte T hi
-  have h2 := C.table_nat.2
+  obtain ⟨h1, h2⟩ := C.table_nat
   have hpow := (C.tab C.mask).1
   have hmsk : (E m0 st.data [(a, 128), got] ret).load 0 24 8 = BitVec.ofNat 64 (msk m0 a) := load_frameN h24
   have hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.bin .shl .W64 (.load 0 24 8) (.lit 5)) (.load 0 24 8))
@@ -383,7 +383,7 @@ theorem comp_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
   have hst : Kept m0.dmem (⟨m0, 0⟩ : MachineState).data.dmem := fun _ h ↦ h
   have hwf : (E m0 m0 [(a, 128)] 0).WF :=
     wf1 ⟨V.frm_mapped hst, V.frm_noWrap⟩
-      (V.area_obj hst (o := (a, 128)) (by simp [objs]) within_self (by decide))
+      (V.area_obj hst (o := (a, 128)) (by simp [objs]) within_self (Nat.succ_pos 127))
   refine df_then hdk (exec_at (R := fun st ↦ Match (E m0 m0 [(a, 128)] 0) q0.out st.data ∧
       PcOk (E m0 m0 [(a, 128)] 0) q0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) q0.run hwf (fun _ h ↦ by rw [q0_exit] at h; cases h) rfl
@@ -470,7 +470,7 @@ theorem compiledDrop_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec 
       · obtain ⟨hm, hnw, hs⟩ := hco _ List.mem_cons_self
         exact ⟨hm, hnw, fun i hi ↦ ⟨(hs i hi).1, by rw [hS96]; exact (hs i hi).2⟩, hgcp⟩
       · exact ⟨hjm, hjnw, fun i hi ↦ ⟨hjo i hi, by rw [hS96]; exact hjs i hi⟩, hjg⟩
-    · exact apart_symm (apart_of_off hjnw hnwp (by decide) (by decide) fun i hi ↦
+    · exact apart_symm (apart_of_off hjnw hnwp (Nat.succ_pos 63) (Nat.succ_pos 127) fun i hi ↦
         hjobj _ List.mem_cons_self i hi)
     · simp only [objs, List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
