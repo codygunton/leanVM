@@ -155,28 +155,28 @@ theorem fresh_two (he : Entry c) (hl : EoLabs c) {A B : Cut2} {mA : List (Nat ×
 omit [Host] in
 /-- `MatchG` speaks of the ghosts up to 126 and of 133 and 134. -/
 theorem MatchG.of {g' : Nat → BitVec 64} (h : MatchG g1 e p s v ctrl t n m g)
-    (hg : ∀ j, j ≠ 127 → j ≠ 128 → g' j = g j) : MatchG g1 e p s v ctrl t n m g' where
+    (hg : ∀ j, j < 127 ∨ 132 < j → g' j = g j) : MatchG g1 e p s v ctrl t n m g' where
   pr :=
     { gh :=
-        { keep := fun j hj ↦ (hg j (by omega) (by omega)).trans (h.pr.gh.keep j hj)
-          fin := (hg 120 (by decide) (by decide)).trans h.pr.gh.fin
-          ent := (hg 73 (by decide) (by decide)).trans h.pr.gh.ent
-          len := (hg 94 (by decide) (by decide)).trans h.pr.gh.len
-          ptr := (hg 96 (by decide) (by decide)).trans h.pr.gh.ptr }
-      ctrl := (hg 62 (by decide) (by decide)).trans h.pr.ctrl
-      mask := (hg 63 (by decide) (by decide)).trans h.pr.mask
-      hash := (hg 99 (by decide) (by decide)).trans h.pr.hash
+        { keep := fun j hj ↦ (hg j (by omega)).trans (h.pr.gh.keep j hj)
+          fin := (hg 120 (by decide)).trans h.pr.gh.fin
+          ent := (hg 73 (by decide)).trans h.pr.gh.ent
+          len := (hg 94 (by decide)).trans h.pr.gh.len
+          ptr := (hg 96 (by decide)).trans h.pr.gh.ptr }
+      ctrl := (hg 62 (by decide)).trans h.pr.ctrl
+      mask := (hg 63 (by decide)).trans h.pr.mask
+      hash := (hg 99 (by decide)).trans h.pr.hash
       pos := by
-        rw [hg 97 (by decide) (by decide), hg 63 (by decide) (by decide)]
+        rw [hg 97 (by decide), hg 63 (by decide)]
         exact h.pr.pos
-      stride := (hg 98 (by decide) (by decide)).trans h.pr.stride
-      next := (hg 121 (by decide) (by decide)).trans h.pr.next
-      cnt := (hg 123 (by decide) (by decide)).trans h.pr.cnt }
-  base := (hg 124 (by decide) (by decide)).trans h.base
-  bits := (hg 125 (by decide) (by decide)).trans h.bits
-  at_ := (hg 126 (by decide) (by decide)).trans h.at_
+      stride := (hg 98 (by decide)).trans h.pr.stride
+      next := (hg 121 (by decide)).trans h.pr.next
+      cnt := (hg 123 (by decide)).trans h.pr.cnt }
+  base := (hg 124 (by decide)).trans h.base
+  bits := (hg 125 (by decide)).trans h.bits
+  at_ := (hg 126 (by decide)).trans h.at_
   grp := fun j hj ↦ by
-    rw [hg (133 + j / 8) (by omega) (by omega)]
+    rw [hg (133 + j / 8) (by omega)]
     exact h.grp j hj
   lt := h.lt
   ne := h.ne
@@ -214,7 +214,7 @@ theorem b537_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hM : Held
   have hoff : ∀ j, j ≠ 127 → j ≠ 128 → gOf σBk (b537.envAt k g st.data) j = g j := fun j h1 h2 ↦ gOf_off (by
     rw [σBk, List.lookup_cons, beq_eq_false_iff_ne.mpr h1, List.lookup_cons, beq_eq_false_iff_ne.mpr h2]
     rfl)
-  have hG' := hG.of hoff
+  have hG' := hG.of fun j hj ↦ hoff j (by omega) (by omega)
   have hsum : gOf σBk (b537.envAt k g st.data) 62 + gOf σBk (b537.envAt k g st.data) 127 * 8#64 =
       gOf σBk (b537.envAt k g st.data) 128 + 24#64 := by
     rw [h127, h128, hG'.pr.ctrl, bucketAt_eq, ← bkt_calc, BitVec.sub_add_cancel]

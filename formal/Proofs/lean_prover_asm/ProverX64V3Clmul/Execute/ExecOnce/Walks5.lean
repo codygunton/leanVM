@@ -480,6 +480,22 @@ theorem ok_b537F :
     edgeOk2 [(127, .bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))), (128, .bin .sub .W64 (.bin .add .W64 (.var 62) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.bin .mul .W64 (.un .neg .W64 (.bin .and .W64 (.bin .add .W64 (.var 126) (.un .ctz .W32 (.var 125))) (.var 63))) (.lit 2))) (.lit 8))) (.lit 24))] b537 c543 12 wk537.S0 lim0 = true := by
   decide +kernel
 
+/-- `c543`'s edges and call, the frame alone written. -/
+theorem ok_c543F :
+    edgeOk2 [(125, .un .trunc .W32 (.bin .merge .W16 (.un .trunc .W32 (.bin .add .W64 (.var 125) (.lit 18446744073709551615))) (.bin .and .W16 (.un .trunc .W32 (.bin .add .W64 (.var 125) (.lit 18446744073709551615))) (.var 125))))] c543 b537 12 wk543.S0 lim0 = true ∧
+    edgeOk2 [] c543 c612 12 wk543.S1 lim0 = true ∧
+    edgeOk2 [(97, .bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))), (98, .bin .add .W64 (.lit 16) (.var 98)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))) (.var 63)))] c543 p525 12 wk543.S2 lim0 = true ∧
+    callOk2 [] [(.rax, 129)] [] c543 c551 14 wk543.S3 lim0 [] [] = true := by
+  decide +kernel
+
+/-- `c551`'s edges, the frame alone written. -/
+theorem ok_c551F :
+    edgeOk2 [(130, .load 13 16 4), (162, .load 13 16 4), (131, .bin .add .W64 (.var 60) (.bin .mul .W64 (.load 13 16 4) (.lit 8))), (132, .bin .add .W64 (.var 72) (.bin .mul .W64 (.var 74) (.lit 4)))] c551 c586 12 wk551.S0 lim0 = true ∧
+    edgeOk2 [(125, .un .trunc .W32 (.bin .merge .W16 (.un .trunc .W32 (.bin .add .W64 (.var 125) (.lit 18446744073709551615))) (.bin .and .W16 (.un .trunc .W32 (.bin .add .W64 (.var 125) (.lit 18446744073709551615))) (.var 125))))] c551 b537 12 wk551.S1 lim0 = true ∧
+    edgeOk2 [] c551 c612 12 wk551.S2 lim0 = true ∧
+    edgeOk2 [(97, .bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))), (98, .bin .add .W64 (.lit 16) (.var 98)), (124, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .add .W64 (.var 98) (.var 126))) (.var 63)))] c551 p525 12 wk551.S3 lim0 = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
