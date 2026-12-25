@@ -130,7 +130,8 @@ def ElemIn (R : BitVec 64 → Prop) (d : DataMem) (e : BitVec 64) (x : String ×
 /-- **The laws of `PR` that `execute_once` reads by**: a program `PR.programAt` holds is
 `ProgramIn` on its 216 bytes and its blocks; a witness element `PR.witnessElem` holds is `ElemIn`
 on its 48 bytes and its blocks; each when those bytes and blocks do not wrap around (the caller's
-live blocks and objects do not). The instance belongs to the representation's (`Program::new`'s
+live blocks and objects do not); a program with hints owns their map's table, a block of `33` bytes
+(a 32-byte bucket and a control byte) and more for each entry. The instance belongs to the representation's (`Program::new`'s
 integrator). -/
 structure ProgramLaws (PR : ProgramRepr) : Prop where
   program : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
@@ -139,6 +140,9 @@ structure ProgramLaws (PR : ProgramRepr) : Prop where
   elem : ∀ {d : DataMem} {e : BitVec 64} {x : String × List (List E)}, PR.witnessElem d e x →
     NoWrap e 48 → (∀ b ∈ elemBlocks d e, NoWrap b.1 b.2) →
     ElemIn (fun q ↦ InRange e 48 q ∨ InRegions (elemBlocks d e) q) d e x
+  hints : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
+    {bl : List HeapBlock}, PR.programAt d a p bl → p.decoded.hints ≠ [] →
+    ∃ b ∈ bl, 33 * p.decoded.hints.length + 16 ≤ b.2
 
 end
 
