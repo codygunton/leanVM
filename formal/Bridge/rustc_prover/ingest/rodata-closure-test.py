@@ -19,6 +19,8 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
 * `tableAlign`: a label stated above its alignment in the assembly, by its section's alignment and by its offset after
   other constants, and a label with no data; a lower `.p2align` in the assembly, through the whole check;
 * table bytes: a byte changed on either side, a table short or long by a byte, no data under its label;
+* `unstated_jump_tables`: a reached table not listed, one no contract reaches, one the Lean states, a label twice; a
+  stated table whose `@jt` line is gone;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -236,6 +238,26 @@ def main() -> int:
         case("asm: no data under a table's label", check(asm_with(text[:i] + text[end:], d), CFG, dump), 1,
              f"`{lab}`: no data under the label in the assembly")
 
+    # What `clean` does not cover: `unstated_jump_tables`.
+    def with_unstated(f) -> dict:
+        c = copy.deepcopy(CFG)
+        c["unstated_jump_tables"]["labels"] = f(c["unstated_jump_tables"]["labels"])
+        return c
+    for lab in (".LJTI386_0", ".LJTI664_0"):
+        case(f"config: {lab} not in `unstated_jump_tables`",
+             check(asm, with_unstated(lambda ls: [x for x in ls if x != lab]), dump), 1,
+             f"`{lab}`: a jump table read in")
+    for lab, what in ((".LJTI627_0", "a table the Lean states"), (".LJTI484_0", "a table no contract reaches")):
+        case(f"config: `unstated_jump_tables` lists {what}",
+             check(asm, with_unstated(lambda ls: ls + [lab]), dump), 1,
+             f"`unstated_jump_tables` `{lab}`: stated by the Lean, or reached by no contract")
+    case("config: `unstated_jump_tables` lists a table twice",
+         check(asm, with_unstated(lambda ls: ls + ls[:1]), dump), 1, "` twice")
+    gone = [ln for ln in dump if ".LJTI627_0" not in ln]
+    c = no_jt(".LJTI627_0")
+    case("Lean: .LJTI627_0 no longer stated, `transform`'s vtable still reaches it", check(asm, c, gone), 1,
+         "`.LJTI627_0`: a jump table read in")
+
     # The `vtables` slots and `tableAlign`.
     with tempfile.TemporaryDirectory() as d:
         vt = ".Lanon.1c3fde9392cb6b7d548c96c127253740.7"
@@ -318,6 +340,9 @@ def main() -> int:
             e["entry"] = fx["lean_labels"][e.pop("entry_def")]
             e.pop("lean")
             c["contracts"].append(e)
+            if e["name"] == "cpu::segments::run":
+                c["unstated_jump_tables"]["labels"] += [
+                    ".LJTI134_0", ".LJTI484_0", ".LJTI484_1", ".LJTI484_2", ".LJTI520_0", ".LJTI520_1"]
         return c
 
     run_e, pv_e = fx["contracts"]
