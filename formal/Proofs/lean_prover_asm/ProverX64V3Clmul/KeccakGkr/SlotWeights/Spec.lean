@@ -183,7 +183,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm0
         exact not_isNone_of_isSome hm0 h
   refine free_call (n := 24 * nOf sh c) hfree hpc hpre1 hdf1 hlive
-    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
+    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 _ ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
   -- What `free` keeps: memory but the runtime's, its stack and `eq`'s block.
   have hkeep2 : ∀ p, (st1.data.dmem.get? p).isSome → ¬ σc.own p →
       ¬ scratchRet m0 (S + frameBytes) p →

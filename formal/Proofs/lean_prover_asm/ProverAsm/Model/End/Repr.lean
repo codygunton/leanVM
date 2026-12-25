@@ -202,12 +202,19 @@ def fullIdx (d : DataMem) (ctrl mask : Nat) : List Nat :=
 
 /-- **The `HashMap<u32, Vec<RHint>>`** of control bytes `ctrl`, bucket mask `mask` and `items`
 entries holds `hints` in its iteration order: none in the empty singleton (`mask` `0`); else the
-control bytes data memory, `items` buckets full, and the entries of the full buckets by index (each
-its `u32` key and its `Vec<RHint>`) exactly `hints`. -/
+table as hashbrown 0.17.1 (the pinned Rust 1.99.1's `std`) lays it out (`raw.rs`): `mask + 1` buckets,
+a power of two, below the control bytes; the control bytes 16-aligned, the `mask + 16` a group load
+reads (`ProverAsm.Runtime.HashTable.ctrlLen`) data memory, not wrapping; below 16 buckets the bytes
+from `mask + 1` to `16` empty (`0xFF`, the trailing group's `EMPTY`s); `items` buckets full; the
+entries of the full buckets by index (each its `u32` key and its `Vec<RHint>`) exactly `hints`, in
+that order. -/
 def HintsAt (d : DataMem) (ctrl mask items : Nat) (hints : List (Nat × List RHint)) : Prop :=
   (mask = 0 → hints = [] ∧ items = 0) ∧
-  (mask ≠ 0 → Mapped d (BitVec.ofNat 64 ctrl) (mask + 1) ∧ (fullIdx d ctrl mask).length = items ∧
-    hints.length = items ∧ ∀ t (h : t < hints.length),
+  (mask ≠ 0 → (∃ k, mask + 1 = 2 ^ k) ∧ ctrl % 16 = 0 ∧ 32 * (mask + 1) ≤ ctrl ∧
+    Mapped d (BitVec.ofNat 64 ctrl) (mask + 16) ∧ NoWrap (BitVec.ofNat 64 ctrl) (mask + 16) ∧
+    (∀ j, mask + 1 ≤ j → j < 16 → byteAt d (BitVec.ofNat 64 ctrl) j = 0xFF) ∧
+    (fullIdx d ctrl mask).length = items ∧ hints.length = items ∧
+    ∀ t (h : t < hints.length),
       Mapped d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 32 ∧
       u32At d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 0 = hints[t].1 ∧
       VecIn d (bucketAt ctrl ((fullIdx d ctrl mask).getD t 0)) 8 40 8 (RHintAt d) hints[t].2)

@@ -33,20 +33,20 @@ sym_walk mulWRsvPostW := run mulTab.rsv (jumpTable mulTab.rsv) [] 7 (rsvPostS mu
 theorem mulWRsvPost : run mulTab.rsv (jumpTable mulTab.rsv) [] 7 (rsvPostS mulTab.H) = some (rsvPostL mulTab) := mulWRsvPostW.trans rfl
 sym_walk mulWFailW := run mulTab.fail (jumpTable mulTab.fail) [] 0 frS
 theorem mulWFail : run mulTab.fail (jumpTable mulTab.fail) [] 0 frS = some (failL mulTab) := mulWFailW.trans rfl
-sym_walk mulWDstW := run mulTab.seg (jumpTable mulTab.seg) cutsC 55 dstS
-theorem mulWDst : run mulTab.seg (jumpTable mulTab.seg) cutsC 55 dstS = some dstB := mulWDstW.trans rfl
-sym_walk mulWDstPostW := run mulTab.seg (jumpTable mulTab.seg) cutsC 60 frS
-theorem mulWDstPost : run mulTab.seg (jumpTable mulTab.seg) cutsC 60 frS = some (dstPostL mulTab) := mulWDstPostW.trans rfl
-sym_walk mulWV16W := run mulTab.seg (jumpTable mulTab.seg) cutsC 113 v16S
-theorem mulWV16 : run mulTab.seg (jumpTable mulTab.seg) cutsC 113 v16S = some v16B := mulWV16W.trans rfl
-sym_walk mulWV4W := run mulTab.seg (jumpTable mulTab.seg) cutsC 152 v4S
-theorem mulWV4 : run mulTab.seg (jumpTable mulTab.seg) cutsC 152 v4S = some v4B := mulWV4W.trans rfl
-sym_walk mulWRemW := run mulTab.seg (jumpTable mulTab.seg) cutsC 162 frS
-theorem mulWRem : run mulTab.seg (jumpTable mulTab.seg) cutsC 162 frS = some remB := mulWRemW.trans rfl
-sym_walk mulWS1W := run mulTab.seg (jumpTable mulTab.seg) cutsC 175 s1S
-theorem mulWS1 : run mulTab.seg (jumpTable mulTab.seg) cutsC 175 s1S = some s1B := mulWS1W.trans rfl
-sym_walk mulWS4W := run mulTab.seg (jumpTable mulTab.seg) cutsC 190 s4S
-theorem mulWS4 : run mulTab.seg (jumpTable mulTab.seg) cutsC 190 s4S = some s4B := mulWS4W.trans rfl
+sym_walk mulWDstW := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iDst dstS
+theorem mulWDst : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iDst dstS = some (dstL mulTab) := mulWDstW.trans rfl
+sym_walk mulWDstPostW := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRet frS
+theorem mulWDstPost : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRet frS = some (dstPostL mulTab) := mulWDstPostW.trans rfl
+sym_walk mulWV16W := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV16 v16S
+theorem mulWV16 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV16 v16S = some (v16L mulTab) := mulWV16W.trans rfl
+sym_walk mulWV4W := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV4 v4S
+theorem mulWV4 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV4 v4S = some (v4L mulTab) := mulWV4W.trans rfl
+sym_walk mulWRemW := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRem frS
+theorem mulWRem : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRem frS = some (remL mulTab) := mulWRemW.trans rfl
+sym_walk mulWS1W := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS1 s1S
+theorem mulWS1 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS1 s1S = some (s1L mulTab) := mulWS1W.trans rfl
+sym_walk mulWS4W := run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS4 s4S
+theorem mulWS4 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS4 s4S = some (s4L mulTab) := mulWS4W.trans rfl
 sym_walk mulWFail2W := run mulTab.fail2 (jumpTable mulTab.fail2) [] 0 frS
 theorem mulWFail2 : run mulTab.fail2 (jumpTable mulTab.fail2) [] 0 frS = some fail2B := mulWFail2W.trans rfl
 

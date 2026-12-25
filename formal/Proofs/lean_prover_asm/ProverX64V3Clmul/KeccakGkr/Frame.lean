@@ -158,6 +158,17 @@ theorem scratchRet_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat)
   omega
 
 omit [Kraken.Labels] in
+/-- A byte of the stack or the return address is data memory. -/
+theorem stackOk_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) {p : BitVec 64}
+    (h : scratchRet m S p) : (m.dmem.get? p).isSome = true := by
+  have h1 := hstk.1
+  have h2 := hstk.2.1
+  have hp := (scratchRet_iff h1 h2).mp h
+  have := hstk.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by
+    rw [BitVec.toNat_sub, toNat_sub_of_le h1]; have := p.isLt; omega)
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+omit [Kraken.Labels] in
 /-- The `S` bytes below RSP, as numbers. -/
 theorem scratch_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat) {p : BitVec 64} :
     scratch m S p ↔ (rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat := by
@@ -223,14 +234,15 @@ theorem free_call [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       Saved st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
-      σ'.live = σ.live.erase (reg st.data .rdi, n) → Eventually (step1 Host.exe) R st') :
+      σ'.live = σ.live.erase (reg st.data .rdi, n) → HoleKept st.data st'.data →
+      Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hbm, hbw, hb0⟩ := hpre.2.2.1.2.2 _ hlive
   refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
-  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
+  rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 hb0.1
-  · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl
+  · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl hhk
 
 end
 

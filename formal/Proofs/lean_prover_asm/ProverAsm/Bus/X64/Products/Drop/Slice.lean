@@ -487,7 +487,8 @@ theorem pro_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : F
     fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf0 hm1 hfind hwr hrsp1
   have I0 : Inv sh rt S σ bl m0 st1.data 0 0 st1 :=
-    { tail := ⟨P.rsp, hdf1.trans hdf, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩
+    { tail := ⟨P.rsp, hdf1.trans hdf, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _,
+      ProverAsm.Runtime.HoleKept.refl _⟩
       rbx := by rw [hm1.regs .rbx _ hrbx]; rfl
       r15 := by rw [hm1.regs .r15 _ hr15, Nat.mul_zero]; rfl
       r14 := by

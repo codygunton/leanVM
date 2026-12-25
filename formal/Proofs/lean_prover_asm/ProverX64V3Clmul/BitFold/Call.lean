@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.BitFold.Contract
 public import ProverX64V3Clmul.BitFold.Cuts
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `BitFold::new`, x86v3clmul: the call and its entry facts
@@ -89,16 +90,6 @@ theorem Entry.of [Kraken.Labels] {c : Call} (h : NewPre c.rt c.S c.σ c.ws c.m0)
   ⟨hs, hi, hl, hscr, hgot, hgo, hdf, hal, hrdx, hwb, hwo, hom, hoo, hog, how⟩
 
 /-! ## Ranges -/
-
-theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
-  unfold Apart at *
-  omega
-
-/-- The byte at offset `j < n` of `n` bytes is one of them. -/
-theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
-  show (b + BitVec.ofNat 64 j - b).toNat < n
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
 /-- **Apart by ownership**: bytes the allocator may hand out are none of a clean region's. -/
 theorem apart_of_heapish {c : Call} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)

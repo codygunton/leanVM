@@ -412,6 +412,25 @@ example : ((exec [vins (w := .W128) (.vmovmsk .W8 (.low .rax .W32) (.xmm .mm0))]
     (·.1.reg .rax)) = some (some (.lit 0xf00f)) := by
   rfl
 
+/-- `VMOVMSKPD`: the top bit of each qword, xmm and ymm. -/
+example : ((exec [vins (w := .W128) (.vmovmsk .W64 (.low .rbx .W32) (.xmm .mm0))] startLit).map
+    (·.1.reg .rbx)) = some (some (.lit 0b10)) := by
+  rfl
+
+example : ((exec [vins (w := .W256) (.vmovmsk .W64 (.low .rbx .W32) (.ymm .mm0))] startLit).map
+    (·.1.reg .rbx)) = some (some (.lit 0b1010)) := by
+  rfl
+
+/-- `VPTEST %xmm0, %xmm0` of a nonzero register: ZF clear, CF set (`~x & x` is zero). -/
+example : ((exec [vins (.vptest (X .mm0) (X .mm0))] startLit).map
+    (fun r => (r.1.flags.zf, r.1.flags.cf))) = some (some (.lit false), some (.lit true)) := by
+  rfl
+
+/-- `VPTEST %ymm1, %ymm0`: `ymm0 & ymm1` is not zero, nor is `~ymm0 & ymm1`. -/
+example : ((exec [vins (.vptest (Y .mm0) (Y .mm1))] startLit).map
+    (fun r => (r.1.flags.zf, r.1.flags.cf))) = some (some (.lit false), some (.lit false)) := by
+  rfl
+
 /-- `VMOVD %eax, %xmm5` zero-extends; `VMOVD %xmm1, %ecx` takes the low dword. -/
 example : ((exec [vins (w := .W128) (.vmovIn .W32 (.xmm .mm5) (.reg (.low .rax .W32)))]
     (init [] [(.rax, .lit 0x0123456789abcdef)])).map (·.1.vreg .mm5)) = some (some [.lit 0x89abcdef]) := by

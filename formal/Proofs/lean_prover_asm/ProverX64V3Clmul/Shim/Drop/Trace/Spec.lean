@@ -886,7 +886,7 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv B rt S σ m0 st1.data (runRows B m0.dmem (reg m0 .rdi) 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok.1 0 (by decide)).2, sl_len (by omega)] at hpc1
@@ -1000,7 +1000,7 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
   rw [hp.label hC.2.2.1]
   exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
-      obtain ⟨hpc, hrsp, hpost⟩ := h
+      obtain ⟨hpc, hrsp, hpost⟩ := h.spec
       exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost⟩
 
 end

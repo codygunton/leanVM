@@ -346,7 +346,7 @@ theorem dropSplitEq_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec r
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv rt (S - 16) σ bl m0 st1.data 0 st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
   simp only [PcOk] at hpc1
   rw [cz_eval e0 (wordOf_lt8 _ _), sl_len (by decide)] at hpc1

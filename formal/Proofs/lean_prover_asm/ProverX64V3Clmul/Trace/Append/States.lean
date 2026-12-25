@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Trace.Append.Leaves
 # The walks' start states, in `RowSet::append` (x86-64)
 
 The states and cuts the resize's (`Resize.lean`) and the copy's (`Copy.lean`) walks start from, for
-any table. `SetLeaves.lean` holds the `SET` table's walks' leaves from them.
+any table; `scripts/rowset-leaves.lean` runs the `SET` table's walks from them and writes their
+leaves (`SetLeaves.lean`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -40,9 +41,6 @@ def frS : SState := init [176] [(.rsp, .ptr 0 8)]
 
 /-- After `do_reserve_and_handle`: region 1 the chunks' `Vec`'s header (RBX the `RowSet`). -/
 def rsvPostS (H : Nat) : SState := init [176, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, -(H : Int))]
-
-/-- The copy's cuts: the loops' heads, `.LBB507_248`, the job. -/
-def cutsC : List Nat := [113, 152, 162, 175, 190, 203]
 
 /-- `dst`'s allocation: the frame, `malloc`'s GOT slot (region 1). -/
 def dstS : SState := initRo [1] [176, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 1)]

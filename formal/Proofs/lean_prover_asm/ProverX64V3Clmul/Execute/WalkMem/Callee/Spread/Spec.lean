@@ -1,0 +1,85 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Inner
+public import Bridge.ProverX64V3Clmul.Code.Execute.MemSpread
+
+/-!
+# `Mem::spread` (x86-64): the contract from its pieces
+
+`spread_of_pieces`: `Mem::spread` meets `MemSpreadSpec` with `S + 352` bytes of stack, given for
+each call (`SCtx`, its precondition `SCtx.Pre`) the run's pieces: the entry to the pop (`Entry`),
+the head to the pop (`TopStep`), the pop (`Pop`), the stores (`StoreOk`, `StoreErr`), the free
+(`Free`) and the end of an empty stack (`Done`), each reaching the contract's end (`Post`) or a
+stop. The loop is `top_loop` on the model's loop without a bound (`spread_spreadsTo`, every linked
+cell below `used`).
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem.Spread
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegWalk (u32Arg NewErrAt errBytes)
+open ProverAsm.Model.Execute (Mem Fault)
+open ProverAsm.Model.Hints (GPow)
+
+@[expose] public section
+
+variable [Host]
+
+/-- **The contract's end** for the model's result `r`: back at the return address, RSP `8` up, the
+`Mem` the result's (`Ok`, the niche `-1` at `out`) or some `Mem` with the conflict's error at `out`;
+or a stop. -/
+def Post (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    match r with
+    | .ok x' => MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x' (InRange c.out errBytes) []
+        (fun _ m' ↦ WordAt m'.dmem c.out 8 (2 ^ 64 - 1)) c.m0 st.data
+    | .error _ => ∃ x' eb, MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x'
+        (InRange c.out errBytes) eb (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧
+          (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ AtStop st
+
+/-- **The entry**: from `Mem::spread`'s first directive, the pop with the stack `[c]`, or a stop. -/
+def Entry (c : SCtx) (k : Nat) : Prop :=
+  Eventually (step1 Host.exe)
+    (fun st ↦ AtTop c k c.x0 [u32Arg c.m0 .rdx] st ∨ AtStop st) ⟨c.m0, Host.addrOf (k + 0)⟩
+
+/-- **The pieces of a call**. -/
+structure Pieces (c : SCtx) (k : Nat) : Prop where
+  entry : Entry c k
+  top : TopStep c k
+  pop : Pop c k
+  storeOk : StoreOk c k
+  storeErr : StoreErr c k (Post c)
+  free : Free c k
+  done : Done c k (Post c)
+
+end
+
+open ProverX64V3Clmul.Execute.MemSpread in
+theorem entry_zero : entryOffset = 0 := by decide +kernel
+
+public section
+
+variable [Host] {k : Nat}
+
+open ProverX64V3Clmul.Execute.MemSpread in
+/-- **`Mem::spread` meets `MemSpreadSpec`** from the pieces of each call. -/
+theorem spread_of_pieces (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (hpieces : ∀ c : SCtx, c.rt = rt → c.S = S → c.Pre → Pieces c k) :
+    MemSpreadSpec rt (S + 352) := by
+  intro σ hm x tb v m hpre
+  let c : SCtx := ⟨rt, S, σ, m, hm, x, tb, v⟩
+  have P : Pieces c k := hpieces c rfl rfl hpre
+  have hs := spread_spreadsTo (x := x) hpre.1.held.full.linkedLt (u32Arg m .rdx) v
+  change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
+  rw [hp.label entry_at, entry_zero]
+  have hstop : ∀ r st, AtStop st → Post c r st := fun _ _ h ↦ .inr h
+  refine P.entry.bind fun st h ↦ h.elim (fun h ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine (top_loop P.top (pass_ok P.pop P.storeOk P.free)
+    (pass_err P.pop P.storeOk P.storeErr hstop) P.done hstop hs st h).mono fun st' h' ↦ ?_
+  rcases h' with ⟨h1, h2, h3⟩ | h'
+  · exact .inl ⟨h1, h2, h3⟩
+  · exact .inr h'
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem.Spread

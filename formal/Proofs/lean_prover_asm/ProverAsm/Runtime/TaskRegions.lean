@@ -325,7 +325,42 @@ the trampoline's contract (`JobSpec`, from the job's invariant `Inv`, which read
 regions, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
 published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
 in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves
-memory as the tasks run in order leave it (`RegionsPost`). -/
+memory as the tasks run in order leave it (`RegionsPost`), and the runtime steps to some `σ'`
+and `lines'` (`RtStep`). -/
+theorem regions_site_rt [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
+    {T w0 n : Nat} {job : Job} (hn : job.tasks = n) {f : Nat → DataMem → DataMem}
+    {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
+    {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
+    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq
+      (fun _ ↦ [])) :
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
+        TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+      (fun m m' ↦ RegionsPost f n S σ T lines m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
+  have he := regions_commute h
+  intro m hP
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
+    (fun _ _ _ ↦ rfl)
+    (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
+    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
+      fun _ _ ↦ trivial⟩).mono ?_
+  refine fun st hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
+  have hrt : ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m st.data := by
+    obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hst, -⟩, -⟩ := hpost
+    exact ⟨σ', lines', hst⟩
+  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
+  refine ⟨hpc, hsp, ⟨fun p hp ↦ ?_, hsv⟩, hrt⟩
+  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), runClaims_regions (hn ▸ ht)]
+
+/-- `regions_site_rt` without the runtime's step. -/
 theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
@@ -339,22 +374,9 @@ theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (RegionsPost f n S σ T lines) := by
-  have he := regions_commute h
-  intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
-    (fun _ _ _ ↦ rfl)
-    (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
-    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  refine ⟨hpc, hsp, ?_⟩
-  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
-  refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
-      h.imp_right (·.imp_right (·.resolve_left id))), runClaims_regions (hn ▸ ht)]
+      (RegionsPost f n S σ T lines) :=
+  fun m hP ↦ (regions_site_rt hd hn h hinv hjob m hP).mono fun _ hpo ↦
+    hpo.imp_left fun ⟨hpc, hsp, hpost, _⟩ ↦ ⟨hpc, hsp, hpost⟩
 
 end
 

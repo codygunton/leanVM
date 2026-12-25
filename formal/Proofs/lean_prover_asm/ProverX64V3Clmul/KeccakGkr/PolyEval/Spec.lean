@@ -237,7 +237,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     have hlivep := I1.plive hn
     have hlive : (buf, 6144 * nOf m0) ∈ σc.live := by rw [hb.1]; exact List.mem_cons_self
     refine free_call (n := 192 * nOf m0) hfree hpc2 hpre hdf2 (by rw [hrdi2]; exact hlivep)
-      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ (.inl ?_)
+      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ (.inl ?_)
     rw [hrdi2] at hf3 hl3
     -- A byte of `free`'s scratch stack is on the entry's.
     have hscr0 : ∀ {q}, scratch st2.data S q → scratch m0 (Tb S) q := fun h ↦ by

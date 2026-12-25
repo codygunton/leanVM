@@ -34,7 +34,7 @@ open ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 RDI, other than the vectors' buffers. -/
 def BoxPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
     (m : MachineData) : Prop :=
-  DropPre rt S σ v1 v2 v3 m ∧ (reg m .rdi, nBox) ∈ σ.live ∧
+  DropPre 30016 rt S σ v1 v2 v3 m ∧ (reg m .rdi, nBox) ∈ σ.live ∧
     (v1.cap ≠ 0 → v1.buf ≠ reg m .rdi) ∧ (v2.cap ≠ 0 → v2.buf ≠ reg m .rdi) ∧
     (v3.cap ≠ 0 → v3.buf ≠ reg m .rdi)
 
@@ -49,13 +49,13 @@ end
 
 set_option Elab.async false
 
-sym_part p0 := exec b0 entryS
-sym_part p1 := exec b1 midS
-sym_part p2 := exec b2 midS
-sym_part p3 := exec b3 midS
-sym_part p4 := exec b4 midS
-sym_part p5 := exec b5 midS
-sym_part p6 := exec b6 midS
+sym_part p0 := exec b0 (entryS 30016)
+sym_part p1 := exec b1 (midS 30016)
+sym_part p2 := exec b2 (midS 30016)
+sym_part p3 := exec b3 (midS 30016)
+sym_part p4 := exec b4 (midS 30016)
+sym_part p5 := exec b5 (midS 30016)
+sym_part p6 := exec b6 (midS 30016)
 
 public section
 
@@ -68,29 +68,29 @@ theorem p1_exit : p1.exit = .call "free" := by decide +kernel
 theorem p1_mem : p1.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p1_regs : p1.out.reg .rsp = some (.ptr 0 0) ∧ p1.out.reg .rdi = some (.load 1 8 8) :=
   by decide +kernel
-theorem p1_keeps : keeps midS p1.out = true := by decide +kernel
+theorem p1_keeps : keeps (midS 30016) p1.out = true := by decide +kernel
 
 theorem p2_exit : p2.exit = .cond (capZero 24) label_4 := by decide +kernel
 theorem p2_mem : p2.out.mem = [] := by decide +kernel
 theorem p2_rsp : p2.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
-theorem p2_keeps : keeps midS p2.out = true := by decide +kernel
+theorem p2_keeps : keeps (midS 30016) p2.out = true := by decide +kernel
 
 theorem p3_exit : p3.exit = .call "free" := by decide +kernel
 theorem p3_mem : p3.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p3_regs : p3.out.reg .rsp = some (.ptr 0 0) ∧ p3.out.reg .rdi = some (.load 1 32 8) :=
   by decide +kernel
-theorem p3_keeps : keeps midS p3.out = true := by decide +kernel
+theorem p3_keeps : keeps (midS 30016) p3.out = true := by decide +kernel
 
 theorem p4_exit : p4.exit = .cond (capZero 48) label_6 := by decide +kernel
 theorem p4_mem : p4.out.mem = [] := by decide +kernel
 theorem p4_rsp : p4.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
-theorem p4_keeps : keeps midS p4.out = true := by decide +kernel
+theorem p4_keeps : keeps (midS 30016) p4.out = true := by decide +kernel
 
 theorem p5_exit : p5.exit = .call "free" := by decide +kernel
 theorem p5_mem : p5.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p5_regs : p5.out.reg .rsp = some (.ptr 0 0) ∧ p5.out.reg .rdi = some (.load 1 56 8) :=
   by decide +kernel
-theorem p5_keeps : keeps midS p5.out = true := by decide +kernel
+theorem p5_keeps : keeps (midS 30016) p5.out = true := by decide +kernel
 
 theorem p6_exit : p6.exit = .jump "free" := by decide +kernel
 theorem p6_mem : p6.out.mem = [] := by decide +kernel
@@ -117,17 +117,17 @@ abbrev live3 (σ0 : RtState) (v1 v2 v3 : VecBuf) : List (BitVec 64 × Nat) :=
   v3.freed (v2.freed (v1.freed σ0.live))
 
 /-- **The box's `free`**, at `b6`: the tail call of `free` on the box. -/
-theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
+theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx 30016 rt S σ0 m0)
     (P : Pushed rt S σ0 m0 mp) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (live3 σ0 v1 v2 v3) st)
-    (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a) (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3) :
+    (hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a) (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3) :
     Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hm := M.match C P hG 0
   have hwf := Mid.wf C (M.kept P) (st := st) 0
   obtain ⟨σ', hf, hl⟩ := M.frame0 C P
-  refine df_then hdk (exec_at (R := fun st' ↦ Match (midEnv m0 st.data 0) p6.out st'.data ∧
-      PcOk (midEnv m0 st.data 0) p6.exit (Host.addrOf (k + b6Offset + b6.length)) st') hk6 p6.run
+  refine df_then hdk (exec_at (R := fun st' ↦ Match (midEnv 30016 m0 st.data 0) p6.out st'.data ∧
+      PcOk (midEnv 30016 m0 st.data 0) p6.exit (Host.addrOf (k + b6Offset + b6.length)) st') hk6 p6.run
     hwf (fun _ h ↦ by rw [p6_exit] at h; cases h) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st6 ⟨hm6, hpc6⟩ hdf6 ↦ ?_
   rw [p6_exit] at hpc6
@@ -136,7 +136,7 @@ theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
   have ersp : rspOf st6.data = rspOf m0 := by
     show st6.data.regs.get64 .rsp = _
     rw [hm6.regs .rsp _ hrsp6]
-    exact (frame_rsp (rest := [(hdrOf m0, 72), (gotAddr "free", 8)]) 16 0).trans (BitVec.add_zero _)
+    exact (frame_rsp (rest := [(hdrOf 30016 m0, 72), (gotAddr "free", 8)]) 16 0).trans (BitVec.add_zero _)
   have erdi : reg st6.data .rdi = reg m0 .rdi := by
     show st6.data.regs.get64 .rdi = _
     rw [hm6.regs .rdi _ hrdi6]
@@ -157,11 +157,11 @@ theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
 
 /-- **The last test**, at `b4`: the third buffer freed (`b5`) unless its capacity is zero, then
 `phase4`. -/
-theorem phase3 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
-    (P : Pushed rt S σ0 m0 mp) (hv3 : VecOk σ0 m0 S v3 48) {st : MachineState}
+theorem phase3 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx 30016 rt S σ0 m0)
+    (P : Pushed rt S σ0 m0 mp) (hv3 : VecOk 30016 σ0 m0 S v3 48) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b4Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (v2.freed (v1.freed σ0.live)) st)
-    (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a)
+    (hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a)
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3) :
     Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
@@ -180,11 +180,11 @@ theorem phase3 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
       (M5.weaken (fun _ h ↦ h.elim id fun h ↦ .inr (.inr h)) rfl) hG hlb
 
 /-- **The second test**, at `b2`. -/
-theorem phase2 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
-    (P : Pushed rt S σ0 m0 mp) (hv2 : VecOk σ0 m0 S v2 24) (hv3 : VecOk σ0 m0 S v3 48)
+theorem phase2 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx 30016 rt S σ0 m0)
+    (P : Pushed rt S σ0 m0 mp) (hv2 : VecOk 30016 σ0 m0 S v2 24) (hv3 : VecOk 30016 σ0 m0 S v3 48)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (v1.freed σ0.live) st)
-    (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a)
+    (hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a)
     (hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ0.live)
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3) :
@@ -204,11 +204,11 @@ theorem phase2 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
       (M3.weaken (fun _ h ↦ h.elim id fun h ↦ .inr (.inl h)) rfl) hG hl3 hlb
 
 /-- **The first call**, at `b1`. -/
-theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
-    (P : Pushed rt S σ0 m0 mp) (hv1 : VecOk σ0 m0 S v1 0) (hv2 : VecOk σ0 m0 S v2 24)
-    (hv3 : VecOk σ0 m0 S v3 48) (hc : v1.cap ≠ 0) {st : MachineState}
+theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx 30016 rt S σ0 m0)
+    (P : Pushed rt S σ0 m0 mp) (hv1 : VecOk 30016 σ0 m0 S v1 0) (hv2 : VecOk 30016 σ0 m0 S v2 24)
+    (hv3 : VecOk 30016 σ0 m0 S v3 48) (hc : v1.cap ≠ 0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) σ0.live st)
-    (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a)
+    (hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a)
     (hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ0.live)
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3) :
@@ -224,8 +224,8 @@ theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
 theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (BoxPre rt S σ v1 v2 v3 nBox) (BoxPost rt S σ v1 v2 v3 nBox) := by
   intro m0 ⟨⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩, hbox, hb1, hb2, hb3⟩
-  have C : Ctx rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
-  have hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a := fun a h ↦
+  have C : Ctx 30016 rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
+  have hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a := fun a h ↦
     h.elim (vec_off C hv1) fun h ↦ h.elim (vec_off C hv2) (vec_off C hv3)
   have hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ.live := fun hc ↦
     mem_freed (hv2.2.2 hc).1 fun hc1 ↦ pair_ne (h12 hc1 hc).symm
@@ -238,16 +238,16 @@ theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
   rw [hp.label entry_at, entry_eq]
   have hwf := Mid.wf C (st := ⟨m0, Host.addrOf k⟩) (fun _ h ↦ h) 0
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match (midEnv m0 m0 0) p0.out st.data ∧
-      PcOk (midEnv m0 m0 0) p0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 p0.run hwf
+  refine df_then hdk (exec_then (R := fun st ↦ Match (midEnv 30016 m0 m0 0) p0.out st.data ∧
+      PcOk (midEnv 30016 m0 m0 0) p0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 p0.run hwf
     (fun _ h ↦ by rw [p0_exit] at h; cases h) (match_entry C) fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   rw [p0_exit] at hpc1
   obtain ⟨hrsp0, hrbx0, hkr0⟩ := p0_regs
   obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2 v3) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf)
-  have hcap : (capZero 0).eval (midEnv m0 m0 0) = (v1.cap == 0) := by
+  have hcap : (capZero 0).eval (midEnv 30016 m0 m0 0) = (v1.cap == 0) := by
     simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64,
-      KeccakF.load_of_wordAt (env := midEnv m0 m0 0) (r := 1) (off := 0) hv1.1]
+      KeccakF.load_of_wordAt (env := midEnv 30016 m0 m0 0) (r := 1) (off := 0) hv1.1]
     rfl
   simp only [PcOk, hcap] at hpc1
   by_cases hc : v1.cap = 0

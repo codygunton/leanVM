@@ -29,15 +29,6 @@ end
 
 public section
 
-/-- `n2` bytes whose bytes are none of `n` bytes', both not wrapping, are apart from them. -/
-theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
-    (h : ∀ i < n2, ¬InRange b n (b2 + BitVec.ofNat 64 i)) : Apart b n b2 n2 := by
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  exact h j hj (by rw [← hj']; exact inRange_of_lt _ hi)
-
 variable [Kraken.Labels] {c : Call}
 
 theorem entry_regions (c : Call) :

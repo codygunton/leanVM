@@ -36,11 +36,22 @@ def RunAt (sz : Nat) (v : BitVec 64) (len n : Nat) (p : BitVec 64) : Prop := ∃
 /-- An element of the `len` at `v`. -/
 abbrev Elem (sz : Nat) (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt sz v len 1 p
 
-/-- `median3_rec`'s contract for runs shorter than `N`: the induction `median3_spec` makes. -/
+/-- `median3_rec`'s contract for runs shorter than `N`, a run ending at its return or at `Stp`: the induction
+`median3_spec` makes, with `Stp` a stop entry (`AtStop`, `SpecLt`) or nothing (`median3_spec_nostop`). -/
+def SpecLtS [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
+    (At : DataMem → BitVec 64 → α → Prop) (sz N : Nat) : Prop :=
+  ∀ σ xs v m, Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Median3Post rt S σ sz xs.length v m st.data) ∨
+      Stp st) ⟨m, Kraken.label! l⟩
+
+/-- `median3_rec`'s contract for runs shorter than `N`, a run ending at its return or a stop entry. -/
 def SpecLt [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz N : Nat) :
     Prop :=
   ∀ σ xs v, SpecOrStop (Kraken.label! l) (fun m => Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N)
     (Median3Post rt S σ sz xs.length v)
+
+theorem specLt_iff [Host] {α : Type} {l : Label} {rt : Runtime} {S : Nat} {At : DataMem → BitVec 64 → α → Prop}
+    {sz N : Nat} : SpecLt l rt S At sz N ↔ SpecLtS AtStop l rt S At sz N := Iff.rfl
 
 /-- The function's outer memory: the runtime's and the stack below the frame. -/
 def Out (σ : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=

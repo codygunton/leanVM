@@ -378,7 +378,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       show env.load 1 8 8 = buf
       rw [hagH 8 _ (by omega) hpre.bufW, ofNat_toNat_eq])
     refine free_call (n := 24 * cap) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hpre.live)
-      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf ↦ ?_
+      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf _ ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
     have hscr' : ∀ q, scratch m' Sc q → scratch m0 S q := fun q hq ↦ by

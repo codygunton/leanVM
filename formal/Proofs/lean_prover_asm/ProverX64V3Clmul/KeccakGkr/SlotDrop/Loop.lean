@@ -971,7 +971,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     simp only [PcOk] at hpc2
     refine free_call (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
       (by rw [erdi, hl0]; exact mem_eraseAll (V.outLive hc) hOd)
-      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
+      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
         (fun r hr ↦ (hsv3.1 r hr).trans (hsaved hm2 hsC heC r hr))
         ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
     · rw [hpc3]

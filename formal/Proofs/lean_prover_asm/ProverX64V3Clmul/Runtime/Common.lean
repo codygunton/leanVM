@@ -150,7 +150,7 @@ theorem Spec.plt [Host] {l : Label} (hplt : PltJmp l) (hl : l ∈ runtimeSyms) {
   (hplt m ((hP m hm).2.2.2.2.1.1 l hl).1).bind fun _ e ↦ e ▸ h m hm
 
 /-- `__tls_get_addr`'s contract at its procedure linkage table entry, which the prover calls
-(`callq __tls_get_addr@PLT`). -/
+(`callq __tls_get_addr@PLT`), with the hole left alone (`HoleKept`). -/
 theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
     Spec (Kraken.label! "__tls_get_addr@PLT")

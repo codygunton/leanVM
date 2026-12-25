@@ -33,20 +33,20 @@ sym_walk jumpWRsvPostW := run jumpTab.rsv (jumpTable jumpTab.rsv) [] 7 (rsvPostS
 theorem jumpWRsvPost : run jumpTab.rsv (jumpTable jumpTab.rsv) [] 7 (rsvPostS jumpTab.H) = some (rsvPostL jumpTab) := jumpWRsvPostW.trans rfl
 sym_walk jumpWFailW := run jumpTab.fail (jumpTable jumpTab.fail) [] 0 frS
 theorem jumpWFail : run jumpTab.fail (jumpTable jumpTab.fail) [] 0 frS = some (failL jumpTab) := jumpWFailW.trans rfl
-sym_walk jumpWDstW := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 55 dstS
-theorem jumpWDst : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 55 dstS = some dstB := jumpWDstW.trans rfl
-sym_walk jumpWDstPostW := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 60 frS
-theorem jumpWDstPost : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 60 frS = some (dstPostL jumpTab) := jumpWDstPostW.trans rfl
-sym_walk jumpWV16W := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 113 v16S
-theorem jumpWV16 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 113 v16S = some v16B := jumpWV16W.trans rfl
-sym_walk jumpWV4W := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 152 v4S
-theorem jumpWV4 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 152 v4S = some v4B := jumpWV4W.trans rfl
-sym_walk jumpWRemW := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 162 frS
-theorem jumpWRem : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 162 frS = some remB := jumpWRemW.trans rfl
-sym_walk jumpWS1W := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 175 s1S
-theorem jumpWS1 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 175 s1S = some s1B := jumpWS1W.trans rfl
-sym_walk jumpWS4W := run jumpTab.seg (jumpTable jumpTab.seg) cutsC 190 s4S
-theorem jumpWS4 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 190 s4S = some s4B := jumpWS4W.trans rfl
+sym_walk jumpWDstW := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iDst dstS
+theorem jumpWDst : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iDst dstS = some (dstL jumpTab) := jumpWDstW.trans rfl
+sym_walk jumpWDstPostW := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRet frS
+theorem jumpWDstPost : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRet frS = some (dstPostL jumpTab) := jumpWDstPostW.trans rfl
+sym_walk jumpWV16W := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV16 v16S
+theorem jumpWV16 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV16 v16S = some (v16L jumpTab) := jumpWV16W.trans rfl
+sym_walk jumpWV4W := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV4 v4S
+theorem jumpWV4 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV4 v4S = some (v4L jumpTab) := jumpWV4W.trans rfl
+sym_walk jumpWRemW := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRem frS
+theorem jumpWRem : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRem frS = some (remL jumpTab) := jumpWRemW.trans rfl
+sym_walk jumpWS1W := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS1 s1S
+theorem jumpWS1 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS1 s1S = some (s1L jumpTab) := jumpWS1W.trans rfl
+sym_walk jumpWS4W := run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS4 s4S
+theorem jumpWS4 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS4 s4S = some (s4L jumpTab) := jumpWS4W.trans rfl
 sym_walk jumpWFail2W := run jumpTab.fail2 (jumpTable jumpTab.fail2) [] 0 frS
 theorem jumpWFail2 : run jumpTab.fail2 (jumpTable jumpTab.fail2) [] 0 frS = some fail2B := jumpWFail2W.trans rfl
 

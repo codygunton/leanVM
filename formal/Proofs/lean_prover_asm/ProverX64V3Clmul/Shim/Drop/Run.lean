@@ -210,18 +210,19 @@ structure Pushed (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : Machi
   pre : RtPre rt (S + 8) σ mp
 
 /-- The writes a run may make since the prologue: the calls' stacks and the locals. -/
-def Wr [Kraken.Labels] (F : Fr) (S : Nat) (m0 mp : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def Wr [Kraken.Labels] (F : Fr) (S : Nat) (m0 mp : MachineData) (a : BitVec 64) : Prop :=
   scratch mp (S + 8) a ∨ Loc F m0 a
 
 /-- **The run since the prologue**, the blocks `d` given back (a prefix of `all`): RSP `P` below the
-entry's, the direction flag clear, and the effect a `Frame` that writes only `Wr` and gives back
-`d`. -/
+entry's, the direction flag clear, the effect a `Frame` that writes only `Wr` and gives back `d`,
+and the hole left alone (`HoleKept`). -/
 structure Tail (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 mp : MachineData)
     (d : List Blk) (st : MachineState) : Prop where
   rsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 F.P
   df : st.data.df = false
   frame : ∃ σ', Frame rt σ σ' (Wr F S m0 mp) (InBlocks d) mp st.data ∧ σ'.live = eraseAll d σ.live
   pfx : d <+: all
+  hole : HoleKept mp st.data
 
 /-- **Each callee-saved register at the end**: pushed, or untouched since the entry and left as it
 is by the epilogue `Sx`. -/
@@ -235,15 +236,21 @@ theorem Cover.of {F : Fr} {m0 : MachineData} {st : MachineState} {Sx : SState}
     (h : ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ F.saved) ∨
       (st.data.regs.get64 r = m0.regs.get64 r ∧ Sx.reg r = some (.reg r))) : Cover F m0 st Sx := h
 
-/-- The drop's end: back at the entry's return address, RSP 8 above, `Post`. -/
+/-- The drop's end: back at the entry's return address, RSP 8 above, `Post`, the hole left alone. -/
 @[expose] def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data ∧
+    HoleKept m0 st.data
 
 /-- What `Done` says: the return, RSP 8 above the entry's, `Post`. -/
 theorem Done.spec {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {all : List Blk} {m0 : MachineData}
     {st : MachineState} (h : Done F rt S σ all m0 st) :
-    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data := h
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data :=
+  ⟨h.1, h.2.1, h.2.2.1⟩
+
+/-- At `Done`, the hole left alone since the entry. -/
+theorem Done.hole {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {all : List Blk} {m0 : MachineData}
+    {st : MachineState} (h : Done F rt S σ all m0 st) : HoleKept m0 st.data := h.2.2.2
 
 section
 variable {d : List Blk} {st : MachineState}
@@ -253,7 +260,8 @@ theorem Tail.keep (B : Tail F rt S σ all m0 mp d st) {st' : MachineState}
     (hr : rspOf st'.data = rspOf st.data) (hd : st'.data.dmem = st.data.dmem)
     (hdf : st'.data.df = st.data.df) : Tail F rt S σ all m0 mp d st' := by
   obtain ⟨σ', hf, hl⟩ := B.frame
-  exact ⟨hr.trans B.rsp, hdf.trans B.df, ⟨σ', hf.congr hd, hl⟩, B.pfx⟩
+  exact ⟨hr.trans B.rsp, hdf.trans B.df, ⟨σ', hf.congr hd, hl⟩, B.pfx, fun p hp hn ↦ by
+    rw [hd]; exact B.hole p hp hn⟩
 
 variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp)
 include V
@@ -264,6 +272,10 @@ theorem Pre.stk : (rspOf m0 - BitVec.ofNat 64 (S + F.P + 8)).toNat = (rspOf m0).
   KeccakGkr.toNat_sub_of_le V.T
 theorem Pre.base : (stackBelow m0 (F.P + 8)).toNat = (rspOf m0).toNat - (F.P + 8) :=
   stackBelow_toNat (by have := V.T; omega)
+
+/-- A byte of the drop's stack is data memory. -/
+theorem Pre.stk_mapped {a : BitVec 64} (h : scratchRet m0 (S + F.P + 8) a) : (m0.dmem.get? a).isSome = true :=
+  KeccakGkr.stackOk_mapped V.pre.1 h
 
 /-- A block of `all`: live, mapped, not wrapping around, the runtime owning none of it. -/
 theorem Pre.blk {b : Blk} (hb : b ∈ all) : b ∈ σ.live ∧ Mapped m0.dmem b.1 b.2 ∧ NoWrap b.1 b.2 :=
@@ -348,6 +360,10 @@ theorem Pre.wr_in {a : BitVec 64} (h : Wr F S m0 mp a) : scratchRet m0 (S + F.P 
   refine ⟨?_, hb⟩
   rw [scratchRet_iff V.T V.top]
   omega
+
+include P in
+/-- The prologue leaves the hole alone: it writes only the drop's stack. -/
+theorem Pushed.hole0 : HoleKept m0 mp := HoleKept.of_sameOutside P.same fun _ h ↦ V.stk_mapped (V.push_in h)
 
 omit V in
 include P in
@@ -679,8 +695,9 @@ theorem Tail.write (hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env
       LiveApart.of_kept hf.2.2.1 hk', fun p hp ↦ hso p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
       GotSlots.of_sameOutside hf.2.2.2.2.2 hso fun l hl i hi h ↦ (Pre.loc_own P V hf B.pfx h).2 l hl i hi rfl⟩
   refine cont st' ⟨(reg_kept hm hm' hrsp.1 hrsp.2).trans B.rsp, hdf'.trans B.df, ⟨σ',
-    (hf.trans hf').mono (fun q hq ↦ hq.elim id .inr) (fun q hq ↦ hq.elim id False.elim), hl⟩, B.pfx⟩ hm'
-    (fun a ha ↦ (hso a ha)) hpc'
+    (hf.trans hf').mono (fun q hq ↦ hq.elim id .inr) (fun q hq ↦ hq.elim id False.elim), hl⟩, B.pfx,
+    B.hole.trans (HoleKept.of_sameOutside hso fun a ha ↦ B.kept P a (V.stk_mapped (V.wr_in P (.inr ha)).1))⟩
+    hm' (fun a ha ↦ (hso a ha)) hpc'
 
 omit V [Host] in
 /-- The calls' stack with less budget. -/
@@ -726,13 +743,13 @@ theorem Tail.call (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
     rw [B.rsp, KeccakGkr.toNat_sub_of_le (S := 8) (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega)]
     omega
   have hrmp : (rspOf mp).toNat = (rspOf m0).toNat - F.P := by rw [P.rsp]; exact KeccakGkr.toNat_sub_of_le (by omega)
-  refine block_call_free (n := b.2) hdk hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
-    B.df (by rw [hlv]; exact hl) fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3
+  refine block_call_free_hole (n := b.2) hdk hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
+    B.df (by rw [hlv]; exact hl) fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hk3 ↦ cont st3
       ⟨hrsp3.trans B.rsp, hdf3, ⟨σ'', (hf.trans hf3).mono
         (fun q hq ↦ hq.elim id fun h ↦ .inl (by
           rw [scratch_congr hrs] at h
           exact scratch_mono (by omega) (by rw [hrmp]; omega) h))
-        (fun q hq ↦ InBlocks.concat hq), by rw [hl3, hlv, eraseAll_concat]⟩, hp'⟩ hpc3 hsv3
+        (fun q hq ↦ InBlocks.concat hq), by rw [hl3, hlv, eraseAll_concat]⟩, hp', B.hole.trans hk3⟩ hpc3 hsv3
       fun a ha ↦ ?_
   · show env.base 0 + BitVec.ofInt 64 0 = _
     rw [hb0, frm0, B.rsp]
@@ -765,16 +782,17 @@ theorem Tail.call (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
 include P in
 /-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its only write
 the return address in the frame's first 8 bytes: the callee's precondition from the caller's, its
-objects inside the caller's; `Tail` after it, `dsC` given back, the callee-saved registers and the
-locals kept. -/
-theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
+objects inside the caller's or inside a block of `all` given back after `dsC` (an element of a
+buffer); `Tail` after it, `dsC` given back, the callee-saved registers and the locals kept. -/
+theorem Tail.callDropIn (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
     {objsC dsC : List Blk} {l : Label} {X : MachineData → Prop}
     (hcallee : ∀ σc, Spec (Kraken.label! l) (fun m ↦ Pre Fc rt Sc σc objsC dsC m ∧ X m)
-      (Post Fc rt Sc σc dsC))
-    (hobjs : ∀ o ∈ objsC, NoWrap o.1 o.2 ∧ GotApart o.1 o.2 ∧
-      ∀ i < o.2, ∃ o' ∈ objs, InRange o'.1 o'.2 (o.1 + BitVec.ofNat 64 i))
-    (hpw : objsC.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2)
+      (fun m m' ↦ Post Fc rt Sc σc dsC m m' ∧ HoleKept m m'))
     (B : Tail F rt S σ all m0 mp d st)
+    (hobjs : ∀ o ∈ objsC, NoWrap o.1 o.2 ∧ GotApart o.1 o.2 ∧
+      ∀ i < o.2, (∃ o' ∈ objs, InRange o'.1 o'.2 (o.1 + BitVec.ofNat 64 i)) ∨
+        ∃ b ∈ all, b ∉ d ++ dsC ∧ InRange b.1 b.2 (o.1 + BitVec.ofNat 64 i))
+    (hpw : objsC.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2)
     {env : Env} {S0 S' : SState} {bc : List Directive} {kc : Nat} {R : MachineState → Prop}
     (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call l)) (hwf : env.WF)
     (hret : env.ret = (Host.addrOf (kc + bc.length)).toBitVec) (hm : Match env S0 st.data)
@@ -827,6 +845,11 @@ theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 �
     rw [hF] at h1 h2
     omega
   have hpre2 : RtPre rt S σ' st2.data := RtPre.of_push (j := 8) hpre hrsp2 hsv.2 hso
+  have hh2 : HoleKept st.data st2.data := HoleKept.of_sameOutside hso fun q hq ↦
+    KeccakGkr.stackOk_mapped hpre.1 (by
+      rw [inRange_num (KeccakGkr.toNat_sub_of_le (by omega)) (by omega)] at hq
+      rw [scratchRet_iff (by omega) (by omega)]
+      omega)
   have hf1 : Frame rt σ' σ' (InRange (rspOf st.data - 8#64) 8) (fun _ ↦ False) st.data st2.data :=
     Frame.of_writes hpre hsv.2 hso fun q hq ↦ by
       rw [inRange_num (KeccakGkr.toNat_sub_of_le (by omega)) (by omega)] at hq
@@ -840,14 +863,21 @@ theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 �
     rw [scratchRet_iff V.T V.top]
     omega
   -- The callee's objects.
-  have hown : ∀ a, (∃ o' ∈ objs, InRange o'.1 o'.2 a) → ¬ σ'.own a ∧
-      ¬ scratchRet m0 (S + F.P + 8) a ∧ (m0.dmem.get? a).isSome = true := fun a ⟨o', ho', ha⟩ ↦ by
-    obtain ⟨h1, h2, h3⟩ := V.obj_off ho' ha
-    refine ⟨fun ho ↦ ?_, h2, h3⟩
-    rcases hf.2.2.2.2.1 a ho with h | h | h
-    · exact h1 h
-    · exact not_isNone_of_isSome (P.kept a h3) h
-    · exact V.obj_not_blocks B.pfx ho' ha h
+  have hown : ∀ a, ((∃ o' ∈ objs, InRange o'.1 o'.2 a) ∨ ∃ b ∈ all, b ∉ d ++ dsC ∧ InRange b.1 b.2 a) →
+      ¬ σ'.own a ∧ ¬ scratchRet m0 (S + F.P + 8) a ∧ (m0.dmem.get? a).isSome = true := by
+    rintro a (⟨o', ho', ha⟩ | ⟨b, hb, hbn, ha⟩)
+    · obtain ⟨h1, h2, h3⟩ := V.obj_off ho' ha
+      refine ⟨fun ho ↦ ?_, h2, h3⟩
+      rcases hf.2.2.2.2.1 a ho with h | h | h
+      · exact h1 h
+      · exact not_isNone_of_isSome (P.kept a h3) h
+      · exact V.obj_not_blocks B.pfx ho' ha h
+    · have hbd : b ∉ d := fun h ↦ hbn (List.mem_append_left _ h)
+      refine ⟨fun ho ↦ ?_, V.blk_off hb ha, V.blk_mapped hb ha⟩
+      rcases hf.2.2.2.2.1 a ho with h | h | h
+      · exact V.blk_own hb ha h
+      · exact not_isNone_of_isSome (P.kept a (V.blk_mapped hb ha)) h
+      · exact V.blk_not_blocks B.pfx hb hbd ha h
   have hlive : ∀ b ∈ dsC, b ∈ σ'.live := fun b hb ↦ by
     rw [hlv]
     exact mem_eraseAll (V.live b (hp'.subset (List.mem_append_right _ hb)))
@@ -861,15 +891,22 @@ theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 �
         fun h ↦ (hown _ (hsub i hi)).2.1 (hin _ h)⟩, hga⟩
     · exact fun h ↦ (V.blocks b (hp'.subset (List.mem_append_right _ hb)) i hi).1 (hin _ h)
     · obtain ⟨e, hj⟩ := inRange_eq_add h
-      obtain ⟨o', ho', hin'⟩ := (hobjs o ho).2.2 _ hj
-      rw [← e] at hin'
-      exact (V.blocks b (hp'.subset (List.mem_append_right _ hb)) i hi).2 o' ho' hin'
-  refine Eventually.bind (Spec.apply (hcallee σ') hpc2.1 ⟨VC, hX _ hm2 hso⟩) fun st3 ⟨hpc3, hrsp3, ⟨σ'', hpost, hl3, hdf3⟩⟩ ↦ ?_
+      rcases (hobjs o ho).2.2 _ hj with ⟨o', ho', hin'⟩ | ⟨b', hb', hb'n, hin'⟩
+      · rw [← e] at hin'
+        exact (V.blocks b (hp'.subset (List.mem_append_right _ hb)) i hi).2 o' ho' hin'
+      · rw [← e] at hin'
+        have hself : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 i) := by
+          unfold InRange
+          rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+          exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+        exact V.blk_not_blocks hp' hb' hb'n hin' ⟨b, List.mem_append_right _ hb, hself⟩
+  refine Eventually.bind (Spec.apply (hcallee σ') hpc2.1 ⟨VC, hX _ hm2 hso⟩)
+    fun st3 ⟨hpc3, hrsp3, ⟨σ'', hpost, hl3, hdf3⟩, hk3⟩ ↦ ?_
   have hf3 := Frame.of_post hpost
   have hrsp3' : rspOf st3.data = rspOf st.data := by
     rw [hrsp3, hrsp2]; exact BitVec.sub_add_cancel _ _
   refine cont st3 ⟨hrsp3'.trans B.rsp, hdf3, ⟨σ'', ((hf.trans hf1).trans hf3).mono
-      (fun q hq ↦ ?_) (fun q hq ↦ ?_), by rw [hl3, hlv, eraseAll_append]⟩, hp'⟩
+      (fun q hq ↦ ?_) (fun q hq ↦ ?_), by rw [hl3, hlv, eraseAll_append]⟩, hp', B.hole.trans (hh2.trans hk3)⟩
     (by rw [hpc3, hpc2.2]) (hsv.trans hpost.1) fun a ha ↦ ?_
   · rcases hq with (hq | hq) | hq
     · exact hq
@@ -907,6 +944,33 @@ theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 �
     · rcases h with h | ⟨b, hb, h⟩
       · exact h
       · exact V.blk_off (hp'.subset (List.mem_append_right _ hb)) h hw.1
+
+include P in
+/-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its objects
+inside the caller's: `Tail.callDropIn`. -/
+theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
+    {objsC dsC : List Blk} {l : Label} {X : MachineData → Prop}
+    (hcallee : ∀ σc, Spec (Kraken.label! l) (fun m ↦ Pre Fc rt Sc σc objsC dsC m ∧ X m)
+      (fun m m' ↦ Post Fc rt Sc σc dsC m m' ∧ HoleKept m m'))
+    (hobjs : ∀ o ∈ objsC, NoWrap o.1 o.2 ∧ GotApart o.1 o.2 ∧
+      ∀ i < o.2, ∃ o' ∈ objs, InRange o'.1 o'.2 (o.1 + BitVec.ofNat 64 i))
+    (hpw : objsC.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2)
+    (B : Tail F rt S σ all m0 mp d st)
+    {env : Env} {S0 S' : SState} {bc : List Directive} {kc : Nat} {R : MachineState → Prop}
+    (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call l)) (hwf : env.WF)
+    (hret : env.ret = (Host.addrOf (kc + bc.length)).toBitVec) (hm : Match env S0 st.data)
+    (hd : st.data.dmem = env.mem0) (h0 : env.regions[0]? = some (frm F m0))
+    (hmem : S'.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : S'.reg .rsp = some (.ptr 0 0))
+    (hkeep : keeps S0 S' = true) (hpc : st.pc = Host.addrOf kc) {r : List Blk}
+    (hp : d ++ dsC ++ r <+: all)
+    (hX : ∀ m, Match env S' m → SameOutside st.data.dmem m.dmem (InRange (rspOf st.data - 8#64) 8) → X m)
+    (cont : ∀ st3, Tail F rt S σ all m0 mp (d ++ dsC) st3 →
+      st3.pc = Host.addrOf (kc + bc.length) → Saved st.data st3.data →
+      (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
+      Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st :=
+  B.callDropIn V P hdk hSc hokC hcallee (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1,
+    fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp hX cont
 
 include P in
 /-- The run's effect from the entry. -/
@@ -993,8 +1057,8 @@ theorem ret_done (hdk : DfKept) (B : Tail F rt S σ all m0 mp all st) {rest : Li
     hk hx hwf (fun _ h ↦ by cases h) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ .done _ ?_
   have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf hmem
-  refine ⟨?_, ?_, σ', RtPost.of_frame (B.saved_of V P hm2 hsv hcov) (hf0.congr hd2) (fun _ h ↦ h), hl0,
-    hdf2.trans B.df⟩
+  refine ⟨?_, ?_, ⟨σ', RtPost.of_frame (B.saved_of V P hm2 hsv hcov) (hf0.congr hd2) (fun _ h ↦ h), hl0,
+    hdf2.trans B.df⟩, (P.hole0 V).trans (B.hole.trans fun p _ hn ↦ by rw [hd2]; exact hn)⟩
   · simp only [PcOk] at hpc2
     rw [hpc2]
     exact load_ret (F := F.P + 8) (rest := rest) hst hret
@@ -1043,9 +1107,10 @@ theorem free_done_mem (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSp
   simp only [PcOk] at hpc2
   refine free_call (n := b.2) hfree hpc2 hpre (hdf2.trans B.df)
     (by rw [erdi, hl0]; exact mem_eraseAll (V.live b hb) hbd)
-    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
+    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hk3 ↦ .done _ ⟨?_, ?_, ⟨σ'', RtPost.of_frame
       (fun r hr ↦ (hsv3.1 r hr).trans (B.saved_of_mem V P hdx hm2 hsv hcov r hr))
-      ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
+      ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩,
+      (P.hole0 V).trans ((B.hole.trans fun p _ hn ↦ by rw [hd2]; exact hn).trans hk3)⟩
   · rw [hpc3]
     exact retOf_congr ersp fun j hj ↦ by rw [hd2]; exact hret j hj
   · rw [hrsp3, ersp]

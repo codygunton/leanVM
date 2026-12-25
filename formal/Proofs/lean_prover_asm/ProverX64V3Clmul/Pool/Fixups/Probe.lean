@@ -137,17 +137,6 @@ theorem key_region {m st : MachineData} {t : RawTable Over} {ctrl : BitVec 64} {
     apart_of_bytes hA.noWrap (by decide) (by decide) fun i hi hin ↦
       (hA.keyA I hI i hi).2 hin⟩
 
-omit [Host] in
-theorem uint8_beq_toNat (a b : UInt8) : decide (a.toNat = b.toNat) = (a == b) := by
-  by_cases h : a = b
-  · simp [h]
-  · have : a.toNat ≠ b.toNat := fun he ↦ h (UInt8.toNat_inj.mp he)
-    simp [h, this]
-
-omit [Host] in
-theorem toNat_ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-
 /-! ## The scan of a group's matching bytes -/
 
 /-- **A group's matching bytes** (`L14`, directive `109`): from the mask `R` of `BitInv`, the

@@ -28,7 +28,7 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   or stops (`SpecOrStop`, as its initializer's contract).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
-  the slice ends a permutation of itself.
+  the slice ends a permutation of itself, or the run stops on an allocation failure (`SpecOrAlloc`).
 * `CompiledDropSpec`: `drop_glue::<CompiledProgram>` gives the compiled program's blocks back.
 -/
 
@@ -68,6 +68,22 @@ def compiledDropLabel : Label :=
 def programNewE (prog : List Op) : Except Nat (Array Nat) :=
   (ProverAsm.Model.Shim.programNew prog).run' []
 
+/-- **`Program::new` succeeds only on a power of two of at most `2^30` instructions**, the stacked
+bytecode `2^BUS_BITS` words per instruction (`Bytecode::new`'s length check,
+`ProverAsm.Model.Shim.programNew_ok_len`): what refutes `log2_strict_usize`'s panic on the program's
+length downstream. -/
+theorem programNewE_ok_len {prog : List Op} {s : Array Nat} (h : programNewE prog = .ok s) :
+    prog.length.isPowerOfTwo ∧ prog.length ≤ 2 ^ 30 ∧
+      s.size = prog.length <<< ProverAsm.Model.Shim.busBits := by
+  unfold programNewE at h
+  rw [StateT.run'_eq] at h
+  cases hr : (ProverAsm.Model.Shim.programNew prog).run [] with
+  | error e => rw [hr] at h; cases h
+  | ok p =>
+    rw [hr] at h
+    cases h
+    exact ProverAsm.Model.Shim.programNew_ok_len hr
+
 /-- `VerifierError::BytecodeShape`'s discriminant, word `1` of a failed result. -/
 def bytecodeShape : Nat := 24
 
@@ -88,20 +104,26 @@ def ConstsOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
 
 /-- `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the stack, apart from the runtime's GOT
 slots, from the regions `rs` and from every live block (its buffers among them); its initializer's
-vtable holding the closure, its slot off the
-stack. -/
+vtable holding the closure, its slot off the stack, none of the runtime's, apart from `TABLES` and
+from the regions `rs`. -/
 def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
   GPowTablesAt σ m.dmem ∧ OffStack m S tablesRegion.1 56 ∧ GotApart tablesRegion.1 56 ∧
     RegionsApart [tablesRegion] rs ∧ (∀ b ∈ σ.live, Apart b.1 b.2 tablesRegion.1 56) ∧
     GPowInitVtableAt m.dmem ∧
-    OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
+    OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8 ∧
+    (∀ i < 8, ¬ σ.own (addrOf gPowInitVtableLabel + 32#64 + BitVec.ofNat 64 i)) ∧
+    Apart (addrOf gPowInitVtableLabel + 32#64) 8 tablesRegion.1 56 ∧
+    RegionsApart [(addrOf gPowInitVtableLabel + 32#64, 8)] rs
 
 /-- `Program::new`'s jump tables: `.LJTI188_0` on the `Op`'s tag (`encode`'s arms) and `.LJTI188_1`
-on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`. -/
+on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`;
+the targets by the names the ingestion gives the function's local labels (`.LBB188_19` is
+`.LProgramNew_19`). -/
 def jumpTables : List (Label × List Label) :=
-  [(".LJTI188_0", [".LBB188_19", ".LBB188_27", ".LBB188_34", ".LBB188_39", ".LBB188_46", ".LBB188_53"]),
-   (".LJTI188_1", [".LBB188_102", ".LBB188_102", ".LBB188_104", ".LBB188_126", ".LBB188_102",
-     ".LBB188_121"])]
+  [(".LJTI188_0", [".LProgramNew_19", ".LProgramNew_27", ".LProgramNew_34", ".LProgramNew_39",
+      ".LProgramNew_46", ".LProgramNew_53"]),
+   (".LJTI188_1", [".LProgramNew_102", ".LProgramNew_102", ".LProgramNew_104", ".LProgramNew_126",
+      ".LProgramNew_102", ".LProgramNew_121"])]
 
 /-- **The jump tables** in `d`, as the linker writes them: each table's `4 j` bytes data memory, not
 wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of their
@@ -126,7 +148,8 @@ them); RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `h
 (`CompiledAt`, read through the restriction to its blocks `cbl`, `compiledBlocks`), `cbl` live and
 pairwise distinct; the slot, the compiled program and `cbl` data memory, apart from the runtime's
 memory, the call's stack, the GOT slots and each other; `TABLES`, the callees' constants and the
-jump tables. -/
+jump tables; fewer than `2^56` instructions (the caller's bound: the stacked bytecode's `128 n`
+bytes then fit a Rust allocation, and `Program::new`'s capacity check, a panic, is dead). -/
 def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
@@ -136,27 +159,33 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
-    TablesOk σ m S objs ∧ ConstsOk σ m S (tablesRegion :: objs) ∧ JumpTablesOk σ m S (tablesRegion :: objs)
+    TablesOk σ m S objs ∧ (∀ b ∈ cbl, b ∉ gPowBlocks m.dmem) ∧
+    (∀ b ∈ gPowBlocks m.dmem, Apart b.1 b.2 res 216) ∧ ConstsOk σ m S (tablesRegion :: objs) ∧
+    JumpTablesOk σ m S (tablesRegion :: objs) ∧ prog.length < 2 ^ 56
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
 not (`GPowTablesAt`); by `programNewE prog`:
 
 * a failure: the slot's words `0` and `1` the niche `2^64 - 1` and `bytecodeShape`; memory changed
-  only in the slot, the compiled program, `TABLES` and `cbl` (`RtPostW`); `cbl` no longer live, every
-  other live block kept, the newly live ones `TABLES`';
+  only in the slot, the compiled program, `TABLES` and `cbl` (`RtPost`), the runtime owning only what
+  it owned, what was not data memory, or `cbl`'s bytes (the drop gives `cbl` back); `cbl` no longer
+  live, every other live block kept, the newly live ones `TABLES`';
 * the stacked bytecode `stacked`: the slot's 216 bytes `bs`, word `0` not the niche, the first 124 the
   compiled program's, the rest `StackedAt` read through the restriction to `cbl ++ nbl`, `nbl` the
   blocks it adds (`stackedBlocks`), handed out by the call (`Owned`); memory changed only in the
   slot, the compiled program and `TABLES`; every live block kept, the newly live ones `nbl`'s or
-  `TABLES`'. -/
+  `TABLES`'.
+
+Either way the hole is left alone (`HoleKept`). -/
 def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (cbl : List HeapBlock) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
   let W := fun p ↦ InRange res 216 p ∨ InRange cp 128 p ∨ InRange tablesRegion.1 56 p
-  ∃ σ', m'.df = false ∧ GPowTablesAt σ' m'.dmem ∧
+  (∃ σ', m'.df = false ∧ GPowTablesAt σ' m'.dmem ∧
     match programNewE prog with
     | .error _ =>
-      RtPostW rt S σ σ' (fun p ↦ W p ∨ InRegions cbl p) m m' ∧
+      RtPost rt S σ σ' (fun p ↦ W p ∨ InRegions cbl p) m m' ∧
+        (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions cbl p) ∧
         fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ fieldOf m'.dmem res 1 = bytecodeShape ∧
         (∀ b ∈ cbl, b ∉ σ'.live) ∧ (∀ b ∈ σ.live, b ∉ cbl → b ∈ σ'.live) ∧ NewLiveIn σ σ' m'.dmem []
     | .ok stacked =>
@@ -164,7 +193,8 @@ def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (p
         ∃ (bs : List UInt8) (nbl : List HeapBlock), bs.length = 216 ∧ BytesAt m'.dmem res bs ∧
           bs.take 124 = cbs.take 124 ∧ nbl = stackedBlocks bs (restrict m'.dmem (cbl ++ nbl)) ∧
           StackedAt (restrict m'.dmem (cbl ++ nbl)) bs stacked ∧ Owned σ m σ' nbl ∧ KeepsLive σ σ' ∧
-          NewLiveIn σ σ' m'.dmem nbl
+          NewLiveIn σ σ' m'.dmem nbl) ∧
+    HoleKept m m'
 
 end
 
@@ -188,13 +218,20 @@ def GPowPre (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m : MachineData) 
     TablesOk σ m S [] ∧ ConstsOk σ m S [tablesRegion]
 
 /-- `g_pow`'s return: RAX `g^e`'s word; memory changed only in `TABLES` (`RtPostW`), built
-(`GPowTablesAt`, its `Once` word `0`); every live block kept, the newly live ones `TABLES`'; the
-direction flag clear. -/
+(`GPowTablesAt`, its `Once` word `0`); every live block kept, the newly live ones `TABLES`',
+handed out during the call (each byte the runtime's or not data memory at the call); `TABLES`'
+buffers its buffers at the call or blocks not live then; `TABLES`' 56 bytes unchanged when it was
+built at the call; the direction flag clear; the hole left alone (`HoleKept`). -/
 def GPowPost (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m m' : MachineData) : Prop :=
   ∃ σ', m'.df = false ∧ RtPostW rt S σ σ' (InRange tablesRegion.1 56) m m' ∧ KeepsLive σ σ' ∧
-    NewLiveIn σ σ' m'.dmem [] ∧ GPowTablesAt σ' m'.dmem ∧
+    NewLiveIn σ σ' m'.dmem [] ∧ (∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2,
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+    GPowTablesAt σ' m'.dmem ∧
     WordAt m'.dmem (tablesRegion.1 + 48#64) 4 0 ∧
-    (reg m' .rax).toNat = ProverAsm.Model.Shim.gPowWord e
+    (WordAt m.dmem (tablesRegion.1 + 48#64) 4 0 → ∀ i < 56,
+      m'.dmem.get? (tablesRegion.1 + BitVec.ofNat 64 i) = m.dmem.get? (tablesRegion.1 + BitVec.ofNat 64 i)) ∧
+    (reg m' .rax).toNat = ProverAsm.Model.Shim.gPowWord e ∧ HoleKept m m'
 
 end
 
@@ -218,13 +255,15 @@ def KeccakHashPre (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m :
     ConstsOk σ m S [(out, 32), (src, bs.length)]
 
 /-- `keccak_hash`'s return: the 32 bytes at RDI Keccak-256 of `bs`; memory changed only there
-(`RtPostW`), every live block kept, none new; the direction flag clear. -/
+(`RtPostW`), every live block kept, none new; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def KeccakHashPost (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m m' : MachineData) :
     Prop :=
   ∃ σ', m'.df = false ∧ RtPostW rt S σ σ' (InRange (reg m .rdi) 32) m m' ∧ KeepsLive σ σ' ∧
     (∀ b ∈ σ'.live, b ∈ σ.live) ∧
     BytesAt m'.dmem (reg m .rdi)
-      (LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256 bs))
+      (LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256 bs)) ∧
+    HoleKept m m'
 
 end
 
@@ -238,27 +277,40 @@ section
 variable [Kraken.Labels]
 
 /-- `driftsort_main(v, len)`'s precondition (RDI, RSI) on the 32-byte elements `es` (each element's
-bytes): the runtime's, the direction flag clear, the slice's bytes data memory, below `2^64`, none of
-the runtime's nor the call's stack. -/
+bytes): the runtime's, the direction flag clear; between `1` and `2^14` elements (`drift::sort`
+divides by the length; a block of `Bytecode::new` has at most `2^14` positions, which bounds the
+recursion and so the stack); the slice's bytes data memory, ending strictly below `2^64`, none of the runtime's nor
+the call's stack, apart from the runtime's GOT slots (`GotApart`). -/
 def DriftsortBcPre (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UInt8))
     (m : MachineData) : Prop :=
   let v := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ (∀ e ∈ es, e.length = 32) ∧
-    BytesAt m.dmem v es.flatten ∧ CallerObjs σ m S [(v, 32 * es.length)]
+  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
+    es.length ≤ 2 ^ 14 ∧ (∀ e ∈ es, e.length = 32) ∧ BytesAt m.dmem v es.flatten ∧
+    CallerObjs σ m S [(v, 32 * es.length)] ∧ GotApart v (32 * es.length) ∧ v.toNat + 32 * es.length < 2 ^ 64
 
 /-- `driftsort_main`'s return: the slice's bytes a permutation of its elements; memory changed only
-in the slice (`RtPostW`), every live block kept, none new; the direction flag clear. -/
+in the slice (`RtPostW`), every live block kept, none new; the direction flag clear; the hole left
+alone (`HoleKept`). -/
 def DriftsortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UInt8))
     (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (es' : List (List UInt8)), m'.df = false ∧
     RtPostW rt S σ σ' (InRange (reg m .rdi) (32 * es.length)) m m' ∧
-    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧ es'.Perm es ∧ BytesAt m'.dmem (reg m .rdi) es'.flatten
+    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧ es'.Perm es ∧
+    BytesAt m'.dmem (reg m .rdi) es'.flatten ∧ HoleKept m m'
 
 end
 
-/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks. -/
+/-- **`driftsort_main`'s contract** on `Bytecode::new`'s blocks. Above `128` elements its scratch is
+`malloc`'s, so the run may stop at `handle_error` (`SpecOrAlloc`). -/
 def DriftsortBcSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ es, Spec (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es) (DriftsortBcPost rt S σ es)
+  ∀ σ es, SpecOrAlloc (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es)
+    (DriftsortBcPost rt S σ es)
+
+/-- The stack `driftsort_main`'s frames take below its return address on the deepest path, the
+callee's return slots included: its own `4176`; lazy `drift::sort`'s `784`; `quicksort` at each of
+the `29` limits from `2 ilog2 (2^14) = 28` down to `0`, `144` each; eager `drift::sort` from the
+limit `0`, `784`. `memcpy`'s stack comes below it. -/
+def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784
 
 /-! ## `drop_glue::<CompiledProgram>` -/
 
@@ -277,11 +329,11 @@ def CompiledDropPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (
     TranscriptTier.Disjoint ((cp, 128) :: cbl)
 
 /-- The drop glue's return: `cbl` given back, every other live block kept, none new; memory changed
-only in `cbl` (`RtPost`); the direction flag clear. -/
+only in `cbl` (`RtPost`); the direction flag clear; the hole left alone (`HoleKept`). -/
 def CompiledDropPost (rt : Runtime) (S : Nat) (σ : RtState) (cbl : List HeapBlock)
     (m m' : MachineData) : Prop :=
   ∃ σ', m'.df = false ∧ RtPost rt S σ σ' (InRegions cbl) m m' ∧ (∀ b ∈ cbl, b ∉ σ'.live) ∧
-    (∀ b ∈ σ.live, b ∉ cbl → b ∈ σ'.live) ∧ (∀ b ∈ σ'.live, b ∈ σ.live)
+    (∀ b ∈ σ.live, b ∉ cbl → b ∈ σ'.live) ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧ HoleKept m m'
 
 end
 

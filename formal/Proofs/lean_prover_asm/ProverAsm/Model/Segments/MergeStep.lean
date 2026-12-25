@@ -10,6 +10,8 @@ public import ProverAsm.Model.Segments.Sim.Assemble
 public import ProverAsm.Model.Segments.E2Links
 public import ProverAsm.Model.Segments.SerialKeep
 public import ProverAsm.Model.Segments.MergeHypsOf
+public import ProverAsm.Model.Segments.SegAt
+public import ProverAsm.Model.Segments.SegCounts
 
 /-!
 # The merge's step
@@ -119,10 +121,11 @@ variable [LawfulGPowTable T] [LawfulSharedGPowTable T] {names : Array String} {C
   {plan : Plan}
   {threads : Nat}
 
-/-- **The merge's step**, for one merge: from the merge's invariant at segment `c` and the merge
-of segment `c`'s out `g`, the serial run goes through segment `c`'s iterations, in lockstep with
-the segment (`segWalk_sim`), and the invariant holds at `c + 1`. -/
-theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
+/-- **The merge's step, with the segment's rows**, for one merge: from the merge's invariant at
+segment `c` and the merge of segment `c`'s out `g`, the serial run goes through segment `c`'s
+iterations, in lockstep with the segment (`segWalk_sim`), the invariant holds at `c + 1`, and the
+serial passes push the segment's rows' emits (`segRows_sim`). -/
+theorem mergeInv_step_rows (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
     {v : WalkState T} {p : Prediction Arg} {n : Nat} {gs : List SegOut} {c : Nat}
     {m t : WalkState T} {g : SegOut} {m' : WalkState T} {σ : Exec.St}
     (hσ : Execute.StRelG names C v.1 v.2.1 σ) (hvok : v.1.SerialOk)
@@ -131,7 +134,17 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
       (Nat.beq (c + 1) (segmentCount n threads)) = some m') :
     ∃ t', Walk (execDriver (T := T) plan).toInterp
         (p.stop (bound n (segmentCount n threads) (c + 1))) t (.ok (true, t')) ∧
-      MergeInvG plan threads v p n gs (c + 1) m' t' := by
+      MergeInvG plan threads v p n gs (c + 1) m' t' ∧
+      ∀ prog si rs, RunSegsAt (segMachine plan) p (bounds n (segmentCount n threads)) 0
+          (dispatchStart plan v p n) c si →
+        SegRows plan prog (p.stop (bound n (segmentCount n threads) (c + 1)))
+          (segInit si p (bounds n (segmentCount n threads)) c) rs →
+        WalkRows (execInterp plan) (memEmit plan prog)
+          (p.stop (bound n (segmentCount n threads) (c + 1))) t (rs.map (·.emit)) ∧
+        WalkRows (execInterp plan) (serialRow plan prog)
+          (p.stop (bound n (segmentCount n threads) (c + 1))) t
+          (rs.map (fixRow (mergeFix m g (Nat.beq (c + 1) (segmentCount n threads)))
+            t.2.1.bytecodeCount)) := by
   set segs := segmentCount n threads with hsegs
   set bs := bounds n segs with hbs
   set last := Nat.beq (c + 1) segs with hlast
@@ -149,8 +162,7 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
     have := (List.getElem?_eq_some_iff.1 hgc).1
     omega
   have hclen : c + 1 < bs.length := by rw [hbs, bounds_length]; omega
-  obtain ⟨-, -, hget⟩ := runSegs_get hr
-  obtain ⟨si, si', hw, hab, hsi2, hsi, -, hoff', hkeep⟩ := hget c g hgc
+  obtain ⟨si, si', hw, hab, hsi2, hsi, -, hoff', hkeep, hat⟩ := runSegs_getAt hr c g hgc
   simp only [Nat.zero_add] at hw hkeep
   have hoff : MemOff (Later p bs (c + 1)) si'.1 s'.1 :=
     hoff'.mono fun k ⟨j, hj, hj', hk⟩ ↦ ⟨j, by omega, hj', hk⟩
@@ -158,7 +170,7 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
   have hm' : segMerge m g p (bs.getD (c + 1) 0) last = some m' := by rw [hb]; exact hm
   -- The merge's view.
   have hclean := segInit_cleanY Ar hq hvok.1 hc hsi
-  obtain ⟨m1, hrep, hnsteps, -⟩ := segMerge_some hm'
+  obtain ⟨m1, hrep, hnsteps, -, -, -, hinitLe, -⟩ := segMerge_some hm'
   obtain ⟨H, hunX, hlk, hU0, hUput, hz⟩ :=
     mergeHyps_of Ar hq hvok.1 hvok.2.2 hr hrel hσt htc hc hsi hw hab hoff' hm hm'
   let view := mergeView (held := if last then (0, 0) else g.2.1.next)
@@ -194,6 +206,61 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
   obtain ⟨t', hwalk, ⟨hS, hH⟩, hrun, hks⟩ := segWalk_sim (segSimulatesHist ctx) hsz hw hesc hsteps
     (u := t) ⟨hS0, hH0⟩ hrun0 (show t.2.2 = t.2.2 ++ #[] by simp)
   obtain ⟨hok', hcnt', hpc', hent'⟩ := walk_keeps hwalk ⟨htc, htcl, htLL⟩ hcnt hent
+  -- The serial passes push the segment's rows' emits.
+  have hrows : ∀ (prog : LeanIsaProgram) si₂ rs, RunSegsAt (segMachine plan) p bs 0 s0 c si₂ →
+      SegRows plan prog (p.stop (bs.getD (c + 1) 0)) (segInit si₂ p bs c) rs →
+      WalkRows (execInterp plan) (memEmit plan prog) (p.stop (bs.getD (c + 1) 0)) t
+        (rs.map (·.emit)) := by
+    intro prog si₂ rs hat₂ hrs
+    obtain rfl := RunSegsAt.unique (by simpa using hat) hat₂
+    exact segRows_sim (segSimulatesHist ctx) hsz hw hesc hsteps hrs ⟨hS0, hH0⟩ hrun0
+      (show t.2.2 = t.2.2 ++ #[] by simp)
+  -- The serial passes push the segment's rows, their counts made serial by the merge's deltas.
+  have hcounts : ∀ (prog : LeanIsaProgram) si₂ rs, RunSegsAt (segMachine plan) p bs 0 s0 c si₂ →
+      SegRows plan prog (p.stop (bs.getD (c + 1) 0)) (segInit si₂ p bs c) rs →
+      WalkRows (execInterp plan) (serialRow plan prog) (p.stop (bs.getD (c + 1) 0)) t
+        (rs.map (fixRow (mergeFix m g last) t.2.1.bytecodeCount)) := by
+    intro prog si₂ rs hat₂ hrs
+    obtain rfl := RunSegsAt.unique (by simpa using hat) hat₂
+    have hfix : mergeFix m g last = fun k ↦ if ctx.own k then 0 else
+        ((mergeOverlay m.1 g.2.1 (mergeSkip g.2.1 last) k).map (·.delta)).getD 0 := rfl
+    rw [hfix]
+    refine segCountRows_sim hsz hw hesc hsteps _ ?_ hrs ⟨hS0, hH0⟩ hrun0
+      (show t.2.2 = t.2.2 ++ #[] by simp)
+    intro k o ho hown
+    change g.2.1.overlay k = some o at ho
+    have hown' : ownIn (segOwn p bs c) k = false := by
+      have : ownIn g.2.1.own k = false := hown
+      rw [hkeep.1] at this; exact this
+    have hnc : ¬ SegCells p bs c k := fun h ↦ by
+      rw [segCells_ownIn hq hc k h] at hown'; cases hown'
+    simp only [mergeOverlay, ho, Option.map_some, Option.getD_some]
+    show (if mergeSkip g.2.1 last k = true then o else { o with delta := _ }).delta + o.init =
+      (t.1.cells k).count
+    by_cases hsk : mergeSkip g.2.1 last k = true
+    · -- A cell of the next segment's first frame: entered with no count and no shortfall, and
+      -- no count serially at the segment's start.
+      simp only [hsk, ↓reduceIte]
+      have hnew := (segWalk_overFrom hw).new k o ho rfl
+      have hi0 := held_overlay_init hw k o hsk ho
+      have hkL := held_later hc hw k hsk
+      rw [hrel.cellsAfter k hkL hnc, (held_untouched hq hc hw k hsk).2, hnew.2.2, hi0]
+    · simp only [hsk]
+      have hsk' : mergeSkip g.2.1 last k = false := by simpa using hsk
+      have hnL : ¬ Later p bs (c + 1) k := (hovG_of hq hw hab k o ho).resolve_right hsk
+      have hL : ¬ Later p bs c k := by
+        rintro ⟨j, hj, hj', hkj⟩
+        rcases Nat.eq_or_lt_of_le hj with rfl | hj
+        · exact hnc hkj
+        · exact hnL ⟨j, hj, hj', hkj⟩
+      have hmc : (memCell m.1 k).count = (t.1.cells k).count := by
+        rw [memCell_count, hrel.used, hrel.cellsOut k hL]
+        split
+        · rfl
+        · rw [htc k (by omega)]; rfl
+      have hle := hinitLe k (hS.overKeys k o ho) hsk' o ho
+      show (memCell m.1 k).count - o.init + o.init = _
+      omega
   -- The serial record at the segment's end.
   have hspec := segSpec (fun k ↦ ¬ Later p bs (c + 1) k) hS hH hσt rfl hok'.2.2
     (fun x _ hx ↦ by rw [hrec]; exact mergeRecord_touched_t hrel g.2.1 x hx)
@@ -224,11 +291,28 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
       exact ⟨h1, h2⟩
     · simp [Mem.isWritten, Mem.covered, hlt] at h1
   refine ⟨t', by rw [execDriver_toInterp, ← hb]; exact hwalk,
-    ⟨s, s', hq, hr, hrel'⟩, hσ', fun k hk hw0 ↦ ?_, hS.tableU, hok'.1, hok'.2.1, hok'.2.2, hcnt',
-    hpc', hent'⟩
+    ⟨⟨s, s', hq, hr, hrel'⟩, hσ', fun k hk hw0 ↦ ?_, hS.tableU, hok'.1, hok'.2.1, hok'.2.2, hcnt',
+    hpc', hent'⟩, fun prog si₂ rs hat₂ hrs ↦ by
+      rw [← hb] at hrs ⊢; exact ⟨hrows prog si₂ rs hat₂ hrs, hcounts prog si₂ rs hat₂ hrs⟩⟩
   obtain ⟨h1, h2⟩ := hkept k hk hw0
   obtain ⟨h3, h4⟩ := walk_written_kept hwalk k h1
   exact ⟨h3, h4.trans h2⟩
+
+/-- **The merge's step**, for one merge: from the merge's invariant at segment `c` and the merge
+of segment `c`'s out `g`, the serial run goes through segment `c`'s iterations and the invariant
+holds at `c + 1` (`mergeInv_step_rows` without the rows). -/
+theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
+    {v : WalkState T} {p : Prediction Arg} {n : Nat} {gs : List SegOut} {c : Nat}
+    {m t : WalkState T} {g : SegOut} {m' : WalkState T} {σ : Exec.St}
+    (hσ : Execute.StRelG names C v.1 v.2.1 σ) (hvok : v.1.SerialOk)
+    (hinv : MergeInvG plan threads v p n gs c m t) (hgc : gs[c]? = some g)
+    (hm : segMerge m g p (bound n (segmentCount n threads) (c + 1))
+      (Nat.beq (c + 1) (segmentCount n threads)) = some m') :
+    ∃ t', Walk (execDriver (T := T) plan).toInterp
+        (p.stop (bound n (segmentCount n threads) (c + 1))) t (.ok (true, t')) ∧
+      MergeInvG plan threads v p n gs (c + 1) m' t' :=
+  let ⟨t', hw, hi, _⟩ := mergeInv_step_rows Ar hsz hσ hvok hinv hgc hm
+  ⟨t', hw, hi⟩
 
 /-- **The merge's step**, in `dispatchSoundRel_of_step`'s form. -/
 theorem mergeInv_step_all (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex) :
