@@ -22,8 +22,7 @@ named by its producer:
 * `DfKept`: the direction flag kept by every step (`Elf.X64.Frame`).
 
 Fields with NO machine proof in the tree, so no producer here: `cacheInsert`, `link`, `spread`, `readK`,
-`popFail`, `keccakInput`, `pop`, the `over`, `event`/`pend`/`fixup`/`chunks` grow_one copies that
-`GrowOneCopies` proves only for some symbols (`event`, `lanes`: `Site.lean`), `inv` (`Field.Inv`).
+`popFail`, `keccakInput`, `pop`, `over`, `inv` (`Field.Inv`). The growing `Vec`s are `SiteGrow.lean`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker.SiteCallees
