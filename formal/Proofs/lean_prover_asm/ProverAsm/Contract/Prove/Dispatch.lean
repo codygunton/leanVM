@@ -13,6 +13,7 @@ write (`TopologyInitSpec`'s and `PoolInitSpec`'s write sets, on the run that set
 `execute_with`, `prove_execution` and `cpu::prove` let a call write these bytes (`PoolEnv.Writes`) and no other
 static; the entry's proof (`Shim/Prove.lean`) finds them in the end statement's frame (`Shim/Absorb.lean`).
 
+* `SourceOf`, `OwnedFrom`: what a call that may free blocks can make the runtime's memory and new blocks of.
 * `PoolEnv`: the names of a call's pool: the threads, the workers there are, the pool's and its workers' addresses, the
   dispatcher's `WORKER_ID` and block of thread-local storage, the workers' scratches.
 * `PoolEnv.Writes`, `writes_of_dispatchMem`: the dispatch's writes; with what `RtPost`'s frame holds already
@@ -29,6 +30,16 @@ namespace ProverAsm.Contract.Prove
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64
 
 @[expose] public section
+
+/-- **A byte the runtime may come to own or hand out in a call** from `m`, the runtime at `σ`: its own, not data
+memory, or in a block the call may free (`Fd`). -/
+def SourceOf (σ : RtState) (m : MachineData) (Fd : (BitVec 64 × Nat) → Prop) (p : BitVec 64) : Prop :=
+  σ.own p ∨ (m.dmem.get? p).isNone ∨ ∃ b, Fd b ∧ InRange b.1 b.2 p
+
+/-- `Owned`, the blocks also from those the call may have freed (`Fd`): each once, none empty, live at `σ'`. -/
+def OwnedFrom (σ : RtState) (m : MachineData) (Fd : (BitVec 64 × Nat) → Prop) (σ' : RtState)
+    (bl : List (BitVec 64 × Nat)) : Prop :=
+  bl.Nodup ∧ ∀ b ∈ bl, 0 < b.2 ∧ b ∈ σ'.live ∧ ∀ i < b.2, SourceOf σ m Fd (b.1 + BitVec.ofNat 64 i)
 
 /-- **The names of a call's thread pool**: `threads` threads (`num_threads()`), of which `T` workers exist (all
 where the pool is ready, only the dispatcher before its setup), the `Pool` at `pool`, its workers' array at `wp`, the
