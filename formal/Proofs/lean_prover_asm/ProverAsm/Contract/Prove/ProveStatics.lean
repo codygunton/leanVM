@@ -41,6 +41,13 @@ open ProverAsm.Contract.Commit.TransformJobs (GatheredJtElf gatheredArms gathere
 
 variable [Kraken.Labels]
 
+/-- The slice tables `layout_of` reads (`KECCAK_HEAD`, the tables' column names, `TOWER_LANES`), relocated tables that
+the pinned assembly aligns to `8` (`.p2align 3`); `tableAlign` says `1`. -/
+def sliceLabels : List Label :=
+  [ProverAsm.Statement.Bus.keccakHeadLabel, ProverAsm.Statement.Bus.jumpColumnsLabel,
+    ProverAsm.Statement.Bus.derefColumnsLabel, ProverAsm.Statement.Bus.setColumnsLabel,
+    ProverAsm.Statement.Bus.arithColumnsLabel, ProverAsm.Statement.Bus.towerLanesLabel]
+
 /-- **The facts of the link and the loader that the end statements' premises do not give.** OPEN, each with its
 producer:
 - `commit`: `CommitRoOpen` (`ProverAsm/CommitImage.lean` names each field's), its offset words the loader's
@@ -49,6 +56,7 @@ producer:
 - `tlsStatics`: the `tls_index`es are off the statics (`ExecOnce.TlsOffStatics`, whose module is far above this one);
 - `near`, `placed`: `relroNear_of_layout`, `relroPlaced_of_layout`, for a checked layout;
 - `pools`: `stack_offsets`' constants at multiples of `8`, a check of the linked file (`tableAlign` says `1`);
+- `slices`: the slice tables at multiples of `8`, a check of the linked file, as `pools`;
 - `headEnd`: `KECCAK_HEAD`'s slice table ends below `2 ^ 64`, a check of the linked file;
 - `cxa`: a fact of the C library (`cxaLinked_iff_slot`). -/
 structure ImageOpen (d : DataMem) : Prop where
@@ -58,6 +66,7 @@ structure ImageOpen (d : DataMem) : Prop where
   near : RelroNear
   placed : RelroPlaced
   pools : ∀ p ∈ poolWords, (labelAddr p.1).toNat % 8 = 0
+  slices : ∀ l ∈ sliceLabels, (addrOf l).toNat % 8 = 0
   headEnd : (addrOf ProverAsm.Statement.Bus.keccakHeadLabel).toNat +
     16 * (strRefs ProverAsm.Statement.Bus.keccakHeadNames).length < 2 ^ 64
   cxa : CxaThreadAtexitLinked

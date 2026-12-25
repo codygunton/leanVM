@@ -204,6 +204,19 @@ theorem balance_ro_not_written {a : BalanceArgs} (h : BalancePre rt S σ T pool 
       · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ht))
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ ht)
 
+/-- **`prove_products_with`'s tables are apart from `IN_TASK`'s byte at `prove_balance`'s call** (`ProductsPre`'s
+`RodataPre`): they are tables of `prove_balance`, which writes that byte. -/
+theorem products_tables_off_inTask {a : BalanceArgs} (h : BalancePre rt S σ T pool wp cell sc a m) :
+    RegionsApart (tableRegions productsRodata) [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := by
+  intro p ⟨r, hr, hp⟩ ⟨q, hq, hpq⟩
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  have hb : t ∈ balanceRodata := by
+    unfold balanceRodata
+    exact List.mem_append_right _ ht
+  exact balance_ro_not_written h p
+    ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨t, hb, rfl⟩)))), hp⟩ (.inr ⟨q, List.mem_append_right _ hq, hpq⟩)
+
 /-- `prove_balance`'s read-only regions hold the entry's bytes at the return. -/
 theorem balance_ro_kept {a : BalanceArgs} (h : BalancePre rt S σ T pool wp cell sc a m)
     (hq : BalancePost rt S σ T pool wp cell sc a m m') {p : BitVec 64} (hp : InRegions balanceRo p) :
