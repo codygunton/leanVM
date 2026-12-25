@@ -14,6 +14,10 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
+* `tableAlign` against the assembly: a label's `.p2align` lowered, dropped or with a bound on its padding, bytes under
+  another label before it, an unknown directive before it, a smaller entry size in its mergeable section, a label the
+  assembly lacks, an alignment above the assembly's for a label at the start and one in the middle of its section, a
+  dump that differs from the source, and a source that is not lists of literals;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -46,8 +50,9 @@ with open(os.path.join(HERE, "rodata-contracts.json"), encoding="utf-8") as f:
     CFG = json.load(f)
 
 
-def check(asm, cfg: dict, dump: list[str] | None) -> tuple[int, str]:
-    """The check's exit status and report (stdout and stderr) on `asm` (an `Asm`), `cfg` and the dump's lines."""
+def check(asm, cfg: dict, dump: list[str] | None, tables: str | None = None) -> tuple[int, str]:
+    """The check's exit status and report (stdout and stderr) on `asm` (an `Asm`), `cfg` and the dump's lines, with
+    `tables` as the source of `Statement/Tables.lean` when given."""
     with tempfile.TemporaryDirectory() as d:
         cp = os.path.join(d, "contracts.json")
         with open(cp, "w", encoding="utf-8") as f:
@@ -55,6 +60,11 @@ def check(asm, cfg: dict, dump: list[str] | None) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
         try:
             lean = rc.Lean(rc.DEFAULT_LEAN, [os.path.join(HERE, r) for c in cfg["contracts"] for r in c.get("lean", [])])
+            if tables is not None:
+                tp = os.path.join(d, "Tables.lean")
+                with open(tp, "w", encoding="utf-8") as f:
+                    f.write(tables)
+                lean._table_align(tp)
             if dump is not None:
                 dp = os.path.join(d, "tables.tsv")
                 with open(dp, "w", encoding="utf-8") as f:
@@ -113,7 +123,7 @@ def main() -> int:
         c["jump_tables"] = [t for t in c["jump_tables"] if t["label"] != label]
         return c
 
-    rep = case("base", check(asm, CFG, dump), 0)
+    rep = rep_base = case("base", check(asm, CFG, dump), 0)
 
     # The jump tables: exactly the 14 the Lean states (lane A's 9, lane B's walks' 5), each once in the dump, and the
     # 5 of lane B's walks equal to the assembly's entries in order.
@@ -262,6 +272,42 @@ def main() -> int:
     warn = "warning: ProverX64V3Clmul/Execute/WalkMem/Contract.lean:12:4: unused variable `x`"
     case("dump: a stray line (a Lean warning) fails", check(asm, CFG, dump + [warn]), 1,
          f"dump line {len(dump) + 1}: {warn}: not a dump record")
+
+    # `tableAlign` against the assembly: `.LCPI195_0` starts a run of its section, `.LCPI228_22` is in the middle of one.
+    with open(os.path.join(rc.DEFAULT_LEAN, "Tables.lean"), encoding="utf-8") as f:
+        tables = f.read()
+    listed = set().union(*rc.Lean(rc.DEFAULT_LEAN).align.values())
+    results.append(("tableAlign: every listed label is checked",
+                    f"{len(listed)} labels, 0 failures." in rep_base and len(listed) > 0, f"{len(listed)} labels"))
+    with tempfile.TemporaryDirectory() as d:
+        i195, i22 = text.index(".LCPI195_0:"), text.index(".LCPI228_22:")
+        assert text[i195 - 2:i195] == ['\t.section\t.rodata.cst32,"aM",@progbits,32', "\t.p2align\t5, 0x0"]
+        head, tail = text[:i195 - 1], text[i195:]
+        for name, mut, lab, want, got in [
+                (".p2align 4", head + ["\t.p2align\t4, 0x0"] + tail, ".LCPI195_0", 32, 16),
+                ("no .p2align", head + tail, ".LCPI195_0", 32, 1),
+                (".p2align with a bound", head + ["\t.p2align\t5, 0x0, 8"] + tail, ".LCPI195_0", 32, 1),
+                ("16 bytes under another label before it",
+                 text[:i195] + [".Lother:", "\t.quad\t.Lother", "\t.zero\t8"] + tail, ".LCPI195_0", 32, 16),
+                ("an unknown directive before it", text[:i195] + ["\t.uleb128\t300"] + tail, ".LCPI195_0", 32, 1),
+                ("entry size 16", text[:i195 - 2] + ['\t.section\t.rodata.cst32,"aM",@progbits,16'] + text[i195 - 1:],
+                 ".LCPI195_0", 32, 16),
+                ("8 bytes more in the run before it", text[:i22] + ["\t.zero\t8"] + text[i22:], ".LCPI228_22", 32, 8)]:
+            case(f"asm: {lab}, {name}", check(asm_with(mut, d), CFG, dump), 1,
+                 f"`tableAlign` `{lab}`: {want}, the assembly gives {got} (section")
+        case("asm: .LCPI334_0 gone", check(asm_with([".LCPI334_9:" if ln == ".LCPI334_0:" else ln for ln in text], d),
+                                           CFG, dump), 1, "`tableAlign` `.LCPI334_0`: no data under the label")
+    for lab, al in [(".LCPI1155_1", 16), (".LCPI1159_1", 16)]:
+        moved = tables.replace(f'"{lab}", ', "", 1).replace(
+            'if l ∈ [', f'if l ∈ ["{lab}", ', 1)
+        case(f"Lean: {lab} at 32", check(asm, CFG, dump, moved), 1,
+             f"`tableAlign` `{lab}`: 32, the assembly gives {al} (section")
+    case("Lean: the dump's alignment of .LCPI195_0 is not the source's",
+         check(asm, CFG, [ln.replace("\t.LCPI195_0\t32\t", "\t.LCPI195_0\t16\t") for ln in dump]), 1,
+         "`tableAlign` `.LCPI195_0`: 16 in the dump, 32 in the source")
+    case("Lean: a list tableAlign names is not read", check(asm, CFG, dump, tables.replace(
+        "def tableAlign (l : Label) : Nat :=", "def tableAlign (l : Label) : Nat :=\n  if l ∈ more then 32 else", 1)), 1,
+        "`tableAlign` is not a chain of")
 
     # `assumes`, on lane B's fixture.
     with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
@@ -460,7 +506,7 @@ def main() -> int:
              f"cpu::segments::run: `{x}` (load), a direct read of `{seg_sym}`, not stated")
         xd = asm.data[x]
         case(f"direct: that mixed label stated passes", check(masm, direct_cfg({"assumes": callees}), ddump + [
-             f"segRunOwn\t{x}\t{xd['align']}\t{len(xd['bytes'])}\t{bytes(xd['bytes']).hex()}"]), 0)
+             f"segRunOwn\t{x}\t{lean0.table_align(x)}\t{len(xd['bytes'])}\t{bytes(xd['bytes']).hex()}"]), 0)
         mut = text[:i_loc + 1] + ["\tvmovaps\t.LCPI485_0(%rip), %ymm1"] + text[i_loc + 1:]
         case("direct: a direct read needing 32 of .LCPI485_0 (stated 16) fails",
              check(asm_with(mut, d), direct_cfg(), ddump), 1,
