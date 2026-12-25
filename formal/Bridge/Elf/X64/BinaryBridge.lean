@@ -608,13 +608,6 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
 
-/-- `mkX64Host`'s program: its body is not exposed, so a kernel check outside this module reaches
-the program only through this equation. -/
-theorem mkX64Host_prog (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hst : lay.structuralOk spec = true) : (mkX64Host spec lay hst).prog = lay.flatProg spec := by
-  unfold mkX64Host
-  exact rfl
-
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :
     (progLabels (lay.flatProg spec)).Nodup := by
