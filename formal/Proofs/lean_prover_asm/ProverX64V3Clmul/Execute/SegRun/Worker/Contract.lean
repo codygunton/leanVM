@@ -208,6 +208,9 @@ structure WalkKit (T : Type) where
   the objects own. -/
   heap_lanes : ∀ d ra sa la r g ks bl h n, Heap d ra sa la r g ks bl → VecHdrAt d la h n →
     ∀ b ∈ h.block 200, b ∈ bl
+  /-- The run's streams' `Vec`'s block (40-byte elements, its header at `ra`) is among `bl`. -/
+  heap_streams : ∀ d ra sa la r g ks bl hs n, Heap d ra sa la r g ks bl → VecHdrAt d ra hs n →
+    ∀ b ∈ hs.block 40, b ∈ bl
   /-- The run's counts' `Vec`'s block (4-byte elements, its header at `ra + 24`) is among `bl`. -/
   heap_counts : ∀ d ra sa la r g ks bl hc n, Heap d ra sa la r g ks bl → VecHdrAt d (ra + 24#64) hc n →
     ∀ b ∈ hc.block 4, b ∈ bl

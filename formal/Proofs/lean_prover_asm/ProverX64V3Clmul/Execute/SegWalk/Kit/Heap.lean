@@ -148,6 +148,17 @@ theorem heapAt_lanes {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Se
   intro b hb
   exact List.mem_append_right _ hb
 
+/-- **The streams' `Vec`'s block is among the heap's blocks** (`WalkKit.heap_streams`):
+`RunAt.streams`' header at `ra`, its block `hs.block 40` the first of `heapBlocks`. -/
+theorem heapAt_streams {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Segment}
+    {ks : Array KeccakState} {bl : List Region} (H : HeapAt ro d ra sa la r g ks bl) {hs : VecHdr}
+    {n : Nat} (hv : VecHdrAt d ra hs n) : ∀ b ∈ hs.block 40, b ∈ bl := by
+  obtain ⟨hs0, es, hc0, pcs, x, hh, rs, lb, hrun, -, -, rfl, -⟩ := H
+  rw [vecHdr_unique hv hrun.streams]
+  intro b hb
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ hb)))
+
 /-- **The counts' `Vec`'s block is among the heap's blocks** (`WalkKit.heap_counts`): `RunAt.counts`'
 header at `ra + 24`, its block `hc.block 4` the second of `heapBlocks`. -/
 theorem heapAt_counts {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Segment}
