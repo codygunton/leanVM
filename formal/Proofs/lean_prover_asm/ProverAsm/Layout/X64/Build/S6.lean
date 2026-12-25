@@ -129,7 +129,7 @@ variable [Host]
 
 /-- **The facts after the windows' `free`** (`cF7`): `PR`'s with the runtime `R₂`, S2's output and input words'
 buffers (`Blocks6`) and S4's buffers at the build's end without the windows (`Bufs6`) for some positive chunk,
-`.LCPI325_1` at ghost 165; the model's links (`X4`), `TABLES` kept (`TabKeep`) and the pages' buffer as at the start
+`.LCPI325_1` at ghost 165; the model's links (`X4D`), `TABLES` kept (`TabKeep`) and the pages' buffer as at the start
 (`PagesKept`). -/
 def PF7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
@@ -137,7 +137,7 @@ def PF7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc 
   (∃ chunk, 0 < chunk ∧
     PR (fun σ d => R₂ σ d ∧ Blocks6 σs T sc [] m0 g σ d ∧ Bufs6 σs T sc [] m0 M.ba (bufsEnd chunk M a) g σ d)
       σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 165 = addrOf ".LCPI325_1") ∧
-    X4 a M g d ∧ TabKeep m0 d ∧ PagesKept a m0 d
+    X4D a M g d ∧ TabKeep m0 d ∧ PagesKept a m0 d
 
 end
 
@@ -322,12 +322,12 @@ theorem c7_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           rw [h0] at h2
           exact absurd h2 (by decide)
       · exact hne
-    · -- `X4`: `g_powers`' buffer and the words' `Vec`s keep their bytes
+    · -- `X4D`: `g_powers`' buffer and the words' `Vec`s keep their bytes
       have hA' : At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) c7
           (P4B (RunD rt σs T pool wp cell sc m0 (tkB a)) (fun _ _ _ => True) σs T sc pool wp k tb m0 M
             (bufsEnd chunk M a)) g st := { hA with p := ⟨hPR, h165⟩ }
-      have hX1 := X4.walk h hS8 hA' rfl hm hw4 (g' := g) (fun _ _ => rfl) rfl hX4
-      refine X4.keep hX1 (fun j hj => he j (by omega)) (he 214 (by omega)) fun q hq => ?_
+      have hX1 := X4D.walk h hS8 hA' rfl hm hw4 (g' := g) (fun _ _ => rfl) rfl hX4
+      refine X4D.keepMem hX1 (fun j hj => he j (by omega)) (he 214 (by omega)) fun q hq => ?_
       rcases hq with hq | hq | hq
       · rcases hbuf with h0 | hb
         · rw [h0] at hq

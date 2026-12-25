@@ -199,7 +199,7 @@ def Bufs6 (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Na
 theorem Bufs4.bufs6 {tk : List (BitVec 64 × Nat)} {ba : BufAddrs} {b : Bufs} {wins : Array Win}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :
     Bufs6 σs T sc tk m0 ba b g σ d :=
-  ⟨hB.1, hB.2.2.1.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _)))), hB.2.2.2.2.1, hB.2.2.2.2.2⟩
+  ⟨hB.1, hB.2.2.1.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _)))), hB.2.2.2.2.1, hB.2.2.2.2.2.1⟩
 
 /-- **S6's buffers stay** across a step from `σ` in `d` to `σ'` in `d'` that keeps each nonempty buffer handed out
 and each of its bytes. -/
@@ -405,13 +405,13 @@ theorem pagesKept_at {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc prove
     cases this
 
 /-- **The facts at S6's start** (`c7`): S3's facts and S4's buffers at the build's end (`bufsEnd`: after the tables'
-fills, the memory image and the bytecode counters) for some positive chunk, the model's links (`X4`), `TABLES`
+fills, the memory image and the bytecode counters) for some positive chunk, the model's links (`X4D`), `TABLES`
 kept (`TabKeep`), and `g_powers`' buffer, if any, not the windows' block, which S6 frees first. -/
 def P7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat)
     (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   (∃ chunk, 0 < chunk ∧ P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (bufsEnd chunk M a) g d) ∧
-    X4 a M g d ∧ TabKeep m0 d ∧ (g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols))
+    X4D a M g d ∧ TabKeep m0 d ∧ (g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols))
 
 /-- `P7` gives S3's facts and S4's buffers (`P4B`), what `Rest` asks of D5's end. -/
 theorem P7.p4B {k : Nat} {R₂ : RtState → MachineData → Prop} {M : Model4} {g : Nat → BitVec 64} {d : MachineData}
