@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Ood.Start
 public import ProverAsm.Runtime.FragmentCall
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # What `ood_sample`'s cut proofs carry
@@ -91,11 +92,68 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
     rcR ∈ argRegions m0 buf cap0 n it tls :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
+/-- `OodPre`'s writable regions, `RegionsRo`'s first list: `argRegions` but the tables. -/
+abbrev argW (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
+  proveOodLoc.regions m0 buf cap0 n ++ vtR ++ [rcR] ++ [(it, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
+
+/-- A region of `OodPre`'s is a writable one or a table. -/
+theorem arg_mem {m0 : MachineData} {buf : BitVec 64} {cap0 n : Nat} {it tls : BitVec 64} {r : BitVec 64 × Nat}
+    (hr : r ∈ argRegions m0 buf cap0 n it tls) :
+    r ∈ argW m0 buf cap0 n it tls ++ ProverAsm.Statement.tableRegions oodTables := by
+  simp only [argRegions, argW, List.mem_append] at hr ⊢
+  rcases hr with ((((h | h) | h) | h) | h) | h
+  · exact .inl (.inl (.inl (.inl (.inl h))))
+  · exact .inr h
+  · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inl (.inl (.inr h))
+  · exact .inl (.inr h)
+
+/-- **`OodPre`'s regions**: the writable ones (`argW`) and the tables (`RegionsRo`). -/
+theorem ood_ro (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
+    RegionsRo σ0 m0 S (argW m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+      (addrOf inTaskTlsIndexLabel)) (ProverAsm.Statement.tableRegions oodTables) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- **A region of `OodPre`'s** is off the stack, none of the runtime's, apart from the GOT slots. -/
+theorem ood_regs (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
+    ∀ r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel),
+      OffStack m0 S r.1 r.2 ∧ (∀ i < r.2, ¬ σ0.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+  fun _ hr ↦ (ood_ro h).entry (arg_mem hr)
+
+/-- **The `ProverState` is apart from each other region of `OodPre`'s**: a writable one (`RegionsRo`'s pairwise
+part, the `ProverState` first) or a table (its cross part). -/
+theorem ps_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    {r : BitVec 64 × Nat}
+    (hr : r ∈ restRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :
+    Apart (proveOodLoc.ps m0) 288 r.1 r.2 := by
+  have hR := ood_ro h
+  have hps : (proveOodLoc.ps m0, 288) ∈ argW m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+      (addrOf inTaskTlsIndexLabel) :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
+  have hw := (List.pairwise_cons.mp hR.pw).1
+  rcases List.mem_append.mp hr with hr | htl
+  · rcases List.mem_append.mp hr with hr | hit
+    · rcases List.mem_append.mp hr with hr | hrc
+      · rcases List.mem_append.mp hr with hr | hv
+        · rcases List.mem_append.mp hr with hl | ht
+          · -- the proof's block, the stack, the claim
+            exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+              (List.mem_append_left _ hl))))
+          · -- a table
+            exact hR.cross' hps ht
+        · exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_right _ hv))))
+      · exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrc)))
+    · exact hw r (List.mem_append_left _ (List.mem_append_right _ hit))
+  · exact hw r (List.mem_append_right _ htl)
+
 /-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
 theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) {a : BitVec 64}
     (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
-  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
+  have hoff := (ood_regs h r hr).1
   have hstk := h.2.2.2.1.1
   have hsub := Fragment.sub_toNat hstk.1
   have hfb := Fragment.fragBase_toNat h.2.2.1.1

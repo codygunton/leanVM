@@ -44,7 +44,7 @@ theorem Pre.regs_safe {c : Call} (h : Pre c) {q : BitVec 64} (hq : InRegions c.r
   have ofRs : ∀ r ∈ rs, InRange r.1 r.2 q → (c.m0.dmem.get? q).isSome →
       ¬ c.σ.own q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ (c.m0.dmem.get? q).isSome := fun r hr hin hm ↦ by
     obtain ⟨i, hi, rfl⟩ := inRange_off hin
-    exact ⟨(hR.1 r hr).2.1 i hi, fun hs ↦ hSP _ hs ⟨r, hr, hin⟩, hm⟩
+    exact ⟨(hR.entry (mem_rw_tables hr)).2.1 i hi, fun hs ↦ hSP _ hs ⟨r, hr, hin⟩, hm⟩
   -- the entry's regions' bytes are data memory
   have hmap : ∀ x ∈ [(rspOf c.m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg c.m0 .rdx, 33),
       (reg c.m0 .rsi, 48), (reg c.m0 .r8, 32), (reg c.m0 .rdi, 48), (addrOf topologyLabel, 20)],
@@ -58,7 +58,7 @@ theorem Pre.regs_safe {c : Call} (h : Pre c) {q : BitVec 64} (hq : InRegions c.r
     have hS0 := hRt.1.1
     have hS := h.stack
     have hr8 := hRt.1.2.1
-    have hnw := (hR.1 _ List.mem_cons_self).1.1
+    have hnw := (hR.1.1 _ List.mem_cons_self).1.1
     unfold NoWrap at hnw
     simp only [off] at hnw hmap8
     unfold InRange at hin
@@ -121,7 +121,7 @@ theorem Pre.stack_out (hp : Pre c) {a : BitVec 64} (hs : scratchRet c.m0 c.S a)
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have ofRs : ∀ r ∈ rs, InRange r.1 r.2 a → False := fun r hr hin ↦
-    not_both_of_apart (hR.1 r hr).1.2 (hR.1 r hr).1.1 hnwS hin hs
+    not_both_of_apart (hR.entry (mem_rw_tables hr)).1.2 (hR.entry (mem_rw_tables hr)).1.1 hnwS hin hs
   rintro ⟨r, hr, hin⟩
   simp only [Call.regs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
@@ -271,7 +271,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -, -, -, hIDP, -⟩ := hp.pre
   have hnwIT : NoWrap (addrOf inTaskTlsIndexLabel) 16 :=
-    (hR.1 (addrOf inTaskTlsIndexLabel, 16) (by simp [inlineDispatchRegions, tlsIndexRegions])).1.1
+    (hR.1.1 (addrOf inTaskTlsIndexLabel, 16) (by simp [inlineDispatchRegions, tlsIndexRegions])).1.1
   have hS0 := hRt.1.1
   have hS := hp.stack
   have e1 : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz :=

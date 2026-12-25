@@ -70,7 +70,7 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 theorem Env0.entry (c : Env0 rt S σ0 dim m0) : Entry rt S σ0 m0 :=
-  ⟨c.pre.1, c.pre.2.2.2.1.1 _ List.mem_cons_self, c.pre.2.1⟩
+  ⟨c.pre.1, c.pre.2.2.2.1.1.1 _ List.mem_cons_self, c.pre.2.1⟩
 
 theorem Env0.dim_le (c : Env0 rt S σ0 dim m0) : 1 ≤ dim ∧ dim ≤ 63 := ⟨c.pre.2.2.2.2.2.1, c.pre.2.2.2.2.2.2⟩
 
@@ -170,12 +170,12 @@ theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 
         ¬ σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
   obtain ⟨⟨hB, hal⟩, hM, hW, hA⟩ := c.pre.2.2.1 t h
   have hreg := c.pre.2.2.2.1
-  have hmem : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ (reg m0 .rdi, nttBytes) :: tableRegions standardTables :=
-    List.mem_cons_of_mem _ (List.mem_map.mpr ⟨t, h, rfl⟩)
+  have hmem : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions standardTables :=
+    List.mem_map.mpr ⟨t, h, rfl⟩
   have hown : ∀ i < t.2.length, ¬ σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
-    (hreg.1 _ hmem).2.1
+    (hreg.2.1 _ hmem).2.1
   have hout : Apart (reg m0 .rdi) nttBytes (Kraken.label! t.1).toBitVec t.2.length :=
-    List.rel_of_pairwise_cons hreg.2 (List.mem_map.mpr ⟨t, h, rfl⟩)
+    hreg.cross' List.mem_cons_self hmem
   have hr := c.rsp
   have hS := c.hS
   have hlo := c.frameLo_toNat
@@ -184,7 +184,7 @@ theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 
     unfold Apart at hA ⊢
     rw [stackOf, toNat_sub_of_le hr.1] at hA
     omega
-  have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1 _ List.mem_cons_self).1.1
+  have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1.1 _ List.mem_cons_self).1.1
   refine ⟨fun i hi => ?_, fun i hi => ht.kept _ (hM i hi), hW, hA', hal, fun i hi => ⟨hM i hi, hown i hi⟩⟩
   rw [ht.same _ fun hal' => ?_]
   · exact hB i hi

@@ -219,7 +219,7 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! standardLabel⟩ := by
   obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, -, hS⟩ := c
   have he : Entry rt S σ0 m0 :=
-    ⟨hrt, (hreg.1 _ List.mem_cons_self), hout⟩
+    ⟨hrt, (hreg.1.1 _ List.mem_cons_self), hout⟩
   have hstk := hrt.1
   set R0 := rspOf m0 with hR0def
   have hR0 : S ≤ R0.toNat := hstk.1

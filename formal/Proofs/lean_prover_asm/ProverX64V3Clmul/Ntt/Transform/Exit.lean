@@ -101,11 +101,10 @@ theorem Pre.it_apart (hp : Pre c) :
     -, -, -, -, hR, -⟩ := hp.pre
   have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ trInl c.sc :=
     List.mem_append_left _ List.mem_cons_self
-  have mR : (reg c.m0 .rdi, 48) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables := List.mem_append_left _ List.mem_cons_self
-  have hI := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
-  have hres := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mR))).1
-  have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ mR _ mI
+  have mR : (reg c.m0 .rdi, 48) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := List.mem_cons_self
+  have hI := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
+  have hres := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mR))).1
+  have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mR _ mI
   have hin : InRange (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
     unfold InRange
     simp

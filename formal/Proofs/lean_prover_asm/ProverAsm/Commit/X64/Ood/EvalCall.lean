@@ -101,7 +101,8 @@ theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ PoolMem pool wp T m0.dmem q ∧
       ¬ InRegions (sc.regions T) q := by
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp,
+  have hreg := ood_regs h
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp,
     -⟩ := id h
   have hstk := hRt.1
   have hoff := (hreg r hr).1
@@ -120,11 +121,19 @@ theorem it_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     {r : BitVec 64 × Nat} (hr : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++
       ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]) :
     Apart r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := by
-  have hpw : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-      (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :=
-    h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
-  have h1 := (List.pairwise_append.mp hpw).1
-  exact (List.pairwise_append.mp h1).2.2 r hr _ (List.mem_singleton_self _)
+  -- `IN_TASK`'s byte is writable: apart from a table (`RegionsRo.cross`), and from the other writable regions
+  -- before it in `argW`
+  have hR := ood_ro h
+  have h1 := (List.pairwise_append.mp (List.pairwise_append.mp hR.pw).1).2.2
+  have hIT : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈
+      argW m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
+  simp only [List.mem_append] at hr
+  rcases hr with ((hr | hr) | hr) | hr
+  · exact h1 r (List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_singleton_self _)
+  · exact hR.cross hr hIT
+  · exact h1 r (List.mem_append_left _ (List.mem_append_right _ hr)) _ (List.mem_singleton_self _)
+  · exact h1 r (List.mem_append_right _ hr) _ (List.mem_singleton_self _)
 
 end
 
@@ -177,8 +186,9 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
         st2 ∨ AtStop st2) st1 := by
   obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb⟩ := hA.p
+  have hreg := ood_regs h
   obtain ⟨-, -, hF, hRt, hready, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
-    hslen, -, -, hL1, hL63, -, ⟨hreg, -⟩, -, hapF, hsp, -, -⟩ := id h
+    hslen, -, -, hL1, hL63, -, -, -, hapF, hsp, -, -⟩ := id h
   have hro := ood_rodata h
   have hc63' : cap0 < 2 ^ 63 :=
     (Bus.X64.wordAt_of_usizeAt hcapP).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2 ▸ hc63
@@ -409,9 +419,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     refine (hkeep2 q (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩, h'⟩ ⟨r, hrA, hq⟩) (fun h' => ?_)
       (hdm1 q hmq ho hb hp hs)).trans (hsame1 q hmq h1 h2 h3)
     -- `IN_TASK`'s byte is apart from the other regions the fragment keeps
-    have hpw : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-        (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :=
-      h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
+    have hpw := (ood_ro h).pw
     have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ ProverAsm.Statement.tableRegions oodTables ++
         vtR ++ [rcR] ∨ r ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
       rcases List.mem_cons.mp hr with rfl | hr

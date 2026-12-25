@@ -107,7 +107,8 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     SampleVecPre rt Sr σ0 sponge proof [] (heap0 buf cap0 p) d := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive, -, -, -, -, -,
-    -, hL63, -, ⟨hreg, hpw⟩, -, hapF, -, -, -⟩ := id h
+    -, hL63, -, -, -, hapF, -, -, -⟩ := id h
+  have hreg := ood_regs h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc
@@ -133,15 +134,17 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
       toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
     unfold Apart
     omega
-  have hpw1 := List.pairwise_cons.mp hpw
-  have hpw2 := List.pairwise_cons.mp hpw1.2
+  -- the `ProverState` apart from the others (`ps_apart`); the proof's block from the round constants, both
+  -- writable (`OodPre`'s `RegionsRo`, its pairwise part: the `ProverState`, then the proof's block)
   have hrcT : rcR ∈ restRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
-  have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := hpw1.1 _ hrcT
-  have hpsbuf : Apart (proveOodLoc.ps m0) 288 buf cap := hpw1.1 _ (List.mem_append_left _ (List.mem_append_left _
-    List.mem_cons_self))
-  have hbufrc : Apart buf cap rcR.1 rcR.2 :=
-    hpw2.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
+  have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := ps_apart h hrcT
+  have hpsbuf : Apart (proveOodLoc.ps m0) 288 buf cap := ps_apart h (r := (buf, cap))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ List.mem_cons_self)))))
+  have hbufrc : Apart buf cap rcR.1 rcR.2 := by
+    have hw := List.pairwise_cons.mp (List.pairwise_cons.mp (ood_ro h).pw).2
+    exact hw.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
   have hstkNW : NoWrap (rspOf d - BitVec.ofNat 64 Sr) (Sr + 8) := by
     have hs1 := (Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h).1
     unfold NoWrap

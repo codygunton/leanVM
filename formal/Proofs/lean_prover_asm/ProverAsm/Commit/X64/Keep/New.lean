@@ -129,7 +129,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   -- the round constants, as at the start and off the callee's stack
   have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ List.mem_cons_self)
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ (rsK0_mem hrcR)
+  have hrcReg := commit_entry h (rsK0_mem hrcR)
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr

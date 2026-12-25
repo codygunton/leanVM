@@ -154,7 +154,7 @@ theorem Call.kitStkK (h : Pre c) {K : DispSite} (hfsz : K.fsz = 640) (hslot : �
     have mI : (c.itA, 1) ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
         tableRegions transformTables ++ trInl c.sc) :=
       List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-    have hI1 := (hR.1 _ mI).1
+    have hI1 := (hR.entry (mem_rw_tables mI)).1
     exact not_both_of_apart hI1.2 hI1.1 (by unfold NoWrap; omega64) (by rw [h1]; unfold InRange; simp) hret
   · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega64)] at h1
     omega64

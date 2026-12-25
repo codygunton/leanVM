@@ -45,8 +45,9 @@ move). It is an equivalence (`MerkleSame.refl`, `.symm`, `.trans`).
 **The sink's job** (`merkleJob`): `Done d f` that block `f`'s flag is set, `Fits k f words d` the
 checks `absorb` makes before claiming (aligned, inside the tree, of the blocks' size, whole leaf groups
 of a cut tree), `Inv` the builder's layout (`MerkleAt`), its own memory and the tables it reads mapped
-and apart from `Arena`, `Free` and the flags' pointer, the tables' bytes, and the builder's regions
-and the tables pairwise apart: `AbsorbPre`'s memory part but for the `OnceLock` and the flags, which
+and apart from `Arena`, `Free` and the flags' pointer, the tables' bytes, the builder's regions pairwise
+apart and each apart from each table (two tables may share bytes: the linker merges equal constants, and
+each table's bytes are held): `AbsorbPre`'s memory part but for the `OnceLock` and the flags, which
 the claims write (they come from the representation, `MerkleFlagsOk` and `MerkleFlagsAt`).
 `MerkleSame` keeps `Inv` (`merkle_invSame`) and the readiness of the transform's claims
 (`merkle_readySame`); writes off the bytes `Inv` reads keep it (`merkle_invFrame`).
@@ -293,7 +294,9 @@ def merkleRegions (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut :
 
 /-- **The sink's invariant**: the builder's own memory mapped and apart from `Arena`, `Free` and the
 flags' pointer; the builder's layout (`MerkleAt`, the leaf hasher `lh`); the flags' pointer mapped;
-the tables' bytes; the builder's regions and the tables not wrapping around and pairwise apart. -/
+the tables' bytes; the builder's regions and the tables not wrapping around; the builder's regions
+pairwise apart, and each apart from each table. Two tables may share bytes (the linker merges equal
+constants): both hold their bytes in the one memory. -/
 def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (d : DataMem) : Prop :=
   (∀ q, MerkleOwn p base units uptr N cut tabs q →
@@ -302,7 +305,26 @@ def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (∀ i < 8, (d.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome) ∧
     (∀ t ∈ tabs, BytesAt d t.1 t.2) ∧
     (∀ r ∈ merkleRegions p base units uptr N cut tabs, NoWrap r.1 r.2) ∧
-    (merkleRegions p base units uptr N cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+    (merkleRegions p base units uptr N cut []).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    ∀ r ∈ merkleRegions p base units uptr N cut [], ∀ t ∈ tabs, Apart r.1 r.2 t.1 t.2.length
+
+/-- **The header is apart from the builder's other regions and from each table**: the invariant's last two
+clauses. -/
+theorem merkleRegions_hdr_apart {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {tabs : List (BitVec 64 × List UInt8)}
+    (hpw : (merkleRegions p base units uptr N cut []).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hT : ∀ r ∈ merkleRegions p base units uptr N cut [], ∀ t ∈ tabs, Apart r.1 r.2 t.1 t.2.length)
+    {r : BitVec 64 × Nat} (hr : r ∈ (merkleRegions p base units uptr N cut tabs).tail) :
+    Apart p mbBytes r.1 r.2 := by
+  have h0 : ∀ r' ∈ (merkleRegions p base units uptr N cut []).tail, Apart p mbBytes r'.1 r'.2 :=
+    (List.pairwise_cons.mp hpw).1
+  have hr' : r ∈ (merkleRegions p base units uptr N cut []).tail ∨ r ∈ tabs.map fun t ↦ (t.1, t.2.length) := by
+    simpa only [merkleRegions, List.cons_append, List.tail_cons, List.map_nil, List.append_nil, List.mem_cons,
+      List.mem_append, or_assoc] using hr
+  rcases hr' with hr' | hr'
+  · exact h0 r hr'
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
+    exact hT (p, mbBytes) List.mem_cons_self t ht
 
 /-- **The Merkle sink's job**, its effect `eff` the absorb's (the deep pass's machine proof gives
 it), its `Same` the renaming of the flags' block, `Pre` what a call needs beyond `Inv` (its block's

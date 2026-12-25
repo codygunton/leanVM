@@ -153,13 +153,13 @@ theorem Pre.win_out (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.wi
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have mWA : rW ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by simp [TransformArgs.regions, rW]
   have mW : rW ∈ c.rs ev tb := mA _ mWA
-  have hW := (hR.1 _ mW).1.1
+  have hW := (hR.entry (mem_rw_tables mW)).1.1
   have apart : ∀ r ∈ c.rs ev tb, (Apart r.1 r.2 rW.1 rW.2 ∨ Apart rW.1 rW.2 r.1 r.2) →
       ¬ InRange r.1 r.2 q := fun r hr hap hin ↦ by
     rcases hap with hap | hap
-    · exact not_both_of_apart hap (hR.1 r hr).1.1 hW hin hq
-    · exact not_both_of_apart hap hW (hR.1 r hr).1.1 hq hin
-  have hpA := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+    · exact not_both_of_apart hap (hR.entry (mem_rw_tables hr)).1.1 hW hin hq
+    · exact not_both_of_apart hap hW (hR.entry (mem_rw_tables hr)).1.1 hq hin
+  have hpA := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
   have hA5 : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2 := hpA
   simp only [TransformArgs.regions, nttRegions, List.cons_append, List.nil_append, List.pairwise_cons,
     List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hA5
@@ -167,7 +167,7 @@ theorem Pre.win_out (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.wi
   · intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl
-    · exact apart _ List.mem_cons_self (.inl ((List.pairwise_cons.mp hR.2).1 _ (List.mem_append_left _ (List.mem_append_left _ mWA))))
+    · exact apart _ List.mem_cons_self (.inl ((List.pairwise_cons.mp hR.pw).1 _ (List.mem_append_left _ mWA)))
     · exact apart _ (mA _ (by simp [TransformArgs.regions])) (.inl hA5.1.2.1)
     · exact apart _ (mA _ (by simp [TransformArgs.regions])) (.inl hA5.2.1.1)
     · exact apart _ (mA _ (by simp [TransformArgs.regions])) (.inr hA5.2.2.1.1)
@@ -232,7 +232,7 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.rs ev tb :=
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
-  have hwreg := hR.1 _ mW
+  have hwreg := hR.entry (mem_rw_tables mW)
   have hnw : NoWrap c.a.w (8 * (c.a.windowRows * c.a.numNtts)) := hwreg.1.1
   -- a scratch's byte at the call: a scratch's at the entry, or one the runtime could change at the call
   have scr' : ∀ p, InRegions (Scratches.regions ⟨c.sc.tbs, c.sc.off, lines⟩ c.T) p →
@@ -340,19 +340,18 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
   -- the regions: off the stack below the frame, none of the runtime's, apart from the GOT slots, pairwise apart
   have hRL : Regions σc d (c.S - fsz) [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1),
       (addrOf inTaskTlsIndexLabel, 16), (addrOf replicateVtableLabel, vtableCall + 8)] := by
-    refine ⟨fun r hr' ↦ ⟨⟨(hR.1 r (memL r hr').1).1.1, ?_⟩, fun i hi ho ↦
+    refine ⟨fun r hr' ↦ ⟨⟨(hR.entry (mem_rw_tables (memL r hr').1)).1.1, ?_⟩, fun i hi ho ↦
       (safeL r hr' _ (ProverAsm.Commit.X64.inRange_add _ hi)).1 (hd.rtMem (.inl ho)),
-      (hR.1 r (memL r hr').1).2.2⟩, ?_⟩
-    · have := (hR.1 r (memL r hr').1).1.2
+      (hR.entry (mem_rw_tables (memL r hr').1)).2.2⟩, ?_⟩
+    · have := (hR.entry (mem_rw_tables (memL r hr').1)).1.2
       have := h.stack
       rw [hr, h.frame_base]
       unfold Apart at *
       omega
-    · have hAI := List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2
+    · have hAI := List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2
       have hI := List.pairwise_cons.mp hAI.2.1
       have hRo := List.pairwise_append.mp (List.pairwise_append.mp hI.2).1
-      have mWA : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈
-          c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
+      have mWA : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb :=
         List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
       have hTV : Apart (addrOf replicateVtableLabel) (vtableCall + 8) (addrOf inTaskTlsIndexLabel) 16 :=
         hRo.2.2 _ hvr0 _ List.mem_cons_self

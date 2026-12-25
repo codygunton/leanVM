@@ -101,8 +101,8 @@ theorem merkleRead_not_hdrW {d : DataMem} {q : BitVec 64}
       have := p.isLt
       simp only [mbFlagsLen, mbBytes, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h12 hi' ⊢
       omega
-  obtain ⟨-, -, -, -, hnw, hap⟩ := hi
-  unfold merkleRegions at hnw hap
+  obtain ⟨-, -, -, -, hnw, hpw, hT⟩ := hi
+  unfold merkleRegions at hnw hpw
   have hw0 := hnw _ List.mem_cons_self
   have hw2 := hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hmT : ∀ t ∈ tabs, (t.1, t.2.length) ∈ tabs.map fun t ↦ (t.1, t.2.length) :=
@@ -110,7 +110,7 @@ theorem merkleRead_not_hdrW {d : DataMem} {q : BitVec 64}
   have hwt : ∀ t ∈ tabs, NoWrap t.1 t.2.length := fun t ht ↦
     hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (hmT t ht)))))
-  obtain ⟨h0r, -⟩ := List.pairwise_cons.mp hap
+  obtain ⟨h0r, -⟩ := List.pairwise_cons.mp hpw
   have hq0 : InRange p mbBytes q := e ▸ inRange_add hi'
   rcases hq with ⟨i', hi'', hn, rfl⟩ | ⟨j, hj, hr⟩ | ⟨t, ht, hr⟩
   · have := p.isLt
@@ -123,8 +123,7 @@ theorem merkleRead_not_hdrW {d : DataMem} {q : BitVec 64}
     exact hn ⟨by unfold mbFlagsPtr; omega, by unfold mbOnce; omega⟩
   · exact not_inRange_both (h0r _ (List.mem_cons_of_mem _ List.mem_cons_self)) hw0 hw2 hq0
       (InRange.of_off hw2 (by omega) hr)
-  · exact not_inRange_both (h0r _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_append_right _ (hmT t ht))))) hw0 (hwt t ht) hq0 hr
+  · exact not_inRange_both (hT (p, mbBytes) List.mem_cons_self t ht) hw0 (hwt t ht) hq0 hr
 
 /-- **The invariant survives a change that keeps the bytes it reads**, memory kept mapped. -/
 theorem inv_of_read {d d' : DataMem} (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d)

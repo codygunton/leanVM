@@ -60,7 +60,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     trivial⟩
   obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩, h24, h27, h25,
     h26, hlimbs, -⟩ := hA.p
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, -, -⟩ := id h
   obtain ⟨hrbp, hr13, hrsp, hwW⟩ := wW_ok
   obtain ⟨hwV, hwL, hwC⟩ := wW_writes
   have hstk : StackOk m0 S := hRt.1

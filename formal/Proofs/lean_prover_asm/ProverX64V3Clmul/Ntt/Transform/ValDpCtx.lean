@@ -139,10 +139,11 @@ theorem Call.dpSink_toList {β : Type} {f : Sink × SinkJob → β} {r : β} (h 
 
 /-! ## The job's regions -/
 
-/-- `TransformPre`'s table buffers `ev`, `tb`: the table at the entry, and `TransformPre`'s regions (`Call.rs`)
-apart at them. -/
+/-- `TransformPre`'s table buffers `ev`, `tb`: the table at the entry, and `TransformPre`'s writable regions
+(`Call.rw`) and tables (`RegionsRo`) at them. -/
 def Call.DpTab (c : Call) (ev tb : BitVec 64) : Prop :=
-  NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ Regions c.σ c.m0 c.S (c.rs ev tb)
+  NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
+    RegionsRo c.σ c.m0 c.S (c.rw ev tb) (tableRegions transformTables)
 
 /-- `TransformPre` names its table buffers (`Call.DpTab`). -/
 theorem Pre.dpTab (h : Pre c) : ∃ ev tb, c.DpTab ev tb := by
@@ -215,20 +216,23 @@ theorem Call.dpRo_mem {ev tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ c.d
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ hr))
   · exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hr))
 
-/-- **The window is apart from the read-only regions** (`TransformPre`'s `Regions`, in the list's order). -/
-theorem Call.win_apart_ro {ev tb : BitVec 64} (hR : Regions c.σ c.m0 c.S (c.rs ev tb)) {r : BitVec 64 × Nat}
+/-- **The window is apart from the read-only regions**: from the table's buffers and `SCRATCH`'s `tls_index` as
+writable regions are (`Regions`, in the list's order), from `twiddle`'s tables as a table is from a writable
+region (`RegionsRo.cross'`). -/
+theorem Call.win_apart_ro {ev tb : BitVec 64}
+    (hR : RegionsRo c.σ c.m0 c.S (c.rw ev tb) (tableRegions transformTables)) {r : BitVec 64 × Nat}
     (hr : r ∈ c.dpRo ev tb) : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) r.1 r.2 := by
-  have hP := (List.pairwise_cons.mp hR.2).2
+  have hP := (List.pairwise_cons.mp hR.pw).2
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
-    · have hA := (List.pairwise_append.mp (List.pairwise_append.mp hP).1).1
+    · have hA := (List.pairwise_append.mp hP).1
       unfold TransformArgs.regions at hA
       exact (List.pairwise_append.mp hA).2.2 _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) _ hr
-    · exact (List.pairwise_append.mp (List.pairwise_append.mp hP).1).2.2 _ mW _ hr
-  · exact (List.pairwise_append.mp hP).2.2 _ (List.mem_append_left _ mW) _ (List.mem_append_right _ hr)
+    · exact hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ mW)) hr
+  · exact (List.pairwise_append.mp hP).2.2 _ mW _ (List.mem_append_right _ hr)
 
 /-- **A frame word of the job** (below `576`): it does not wrap, and its bytes are none of the sink's and off the
 window (they are of the stack, the window's are not). -/
@@ -239,9 +243,10 @@ theorem Call.dp_frame (h : Pre c) {o n : Nat} (hon : o + n ≤ 576) (hn : 0 < n)
     fun hw ↦ (h.argSafe (.inl hw)).stk (h.frame_sr (by omega) hq)⟩⟩
 
 /-- **A read-only region of the job**: it does not wrap, and its bytes are off the window. -/
-theorem Call.dp_ro (h : Pre c) {ev tb : BitVec 64} (hR : Regions c.σ c.m0 c.S (c.rs ev tb))
+theorem Call.dp_ro (h : Pre c) {ev tb : BitVec 64}
+    (hR : RegionsRo c.σ c.m0 c.S (c.rw ev tb) (tableRegions transformTables))
     {r : BitVec 64 × Nat} (hr : r ∈ c.dpRo ev tb) : NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ c.dpWin q := by
-  have hnw : NoWrap r.1 r.2 := (hR.1 r (c.dpRo_mem hr)).1.1
+  have hnw : NoWrap r.1 r.2 := (hR.entry (mem_rw_tables (c.dpRo_mem hr))).1.1
   exact ⟨hnw, fun q hq hw ↦
     ProverAsm.Runtime.not_both_of_apart (c.win_apart_ro hR hr) h.win_noWrap hnw hw hq⟩
 

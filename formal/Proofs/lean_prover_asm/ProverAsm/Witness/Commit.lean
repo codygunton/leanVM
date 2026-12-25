@@ -10,6 +10,7 @@ public import ProverAsm.Contract.Commit.MleEvalPar
 public import ProverAsm.Contract.Commit.Layout
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # The commitment's preconditions hold together
@@ -1517,7 +1518,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
     by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh, hpool, hfresh,
     by decide⟩
-  · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [aTr_regions]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
@@ -1603,7 +1604,7 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
-  · rw [rowsRegions_ro]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [rowsRegions_ro]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · rw [rowsRegions_ro]; exact scratchPre _ (by decide)
   · rw [rowsRegions_ro]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
@@ -1678,8 +1679,11 @@ def rsC : List (BitVec 64 × Nat) :=
 /-! Each of `CommitPre`'s checks on the long region list `rsC` is its own declaration, so that each
 declaration's elaboration stays within the default heartbeats. -/
 
-theorem regionsC : Regions σ sC 0 rsC :=
-  regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+theorem regionsC : RegionsRo σ sC 0 ((locC.msg sC, 8 * (zs 2).length) :: locC.results sC ++
+    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) (tableRegions commitTables) :=
+  RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
 theorem scratchPreC : ScratchPre 1 scr (rsC ++ locC.frame sC) := scratchPre _ (by decide +kernel)
 
@@ -1795,7 +1799,7 @@ theorem ood_pre :
   · rw [hps]; exact ⟨0, hwd 1232 0 (by decide) (by decide) (by decide)⟩
   · rw [hps]; exact hwd 1240 0 (by decide) (by decide) (by decide)
   · rw [hst]; exact ⟨noWrap_of (by decide), hold 57 (by decide)⟩
-  · rw [hreg]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [hreg]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · intro r hr
     simp only [proveOodLoc, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl <;>
@@ -1871,7 +1875,7 @@ theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sSt 97 (by decide) rfl rfl (by decide) (by decide)),
     mapped_of (hold 98 (by decide)) 48 (by decide),
     tablesAt_append (tablesAt_of sSt rfl _ _ (by decide)) (frobeniusAt sSt rfl _ (by decide)),
-    regions_of _ _ _ (by decide) (by decide) (by decide), rfl, le_refl _, by decide⟩
+    RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide)), rfl, le_refl _, by decide⟩
 
 #guard_axioms poolReady
 #guard_axioms mleEvalPar_pre

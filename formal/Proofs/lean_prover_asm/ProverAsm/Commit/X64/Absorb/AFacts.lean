@@ -2,12 +2,14 @@ module
 
 public import ProverAsm.Commit.X64.Finish.FinFacts
 public import ProverAsm.Commit.X64.Absorb.Cuts
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # `MerkleBuilder::absorb`: what its entry state gives
 
 From `AbsorbPre`: the regions (`aRs`: the rows, the builder, its buffers), apart, off the stack and none of
-the runtime's; the outer memory's part `Xa`, the builder's buffers, which `absorb`'s callees write; the bytes
+the runtime's, each apart from the tables (`RegionsRo`: two tables may share bytes); the outer memory's part
+`Xa`, the builder's buffers, which `absorb`'s callees write; the bytes
 `absorb` only reads (`MineF`): the builder, the rows, the GOT slots.
 -/
 
@@ -72,7 +74,7 @@ def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
+    RegionsRo σ m S rs (ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
 
 theorem AbsorbPre.weak [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
@@ -141,17 +143,16 @@ theorem apre_tables (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
     ProverAsm.Statement.TablesAt m0 S absorbTables := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_vtable (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : ClaimOnceVtableAt m0.dmem :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-/-- The regions, with the `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through. -/
+/-- The regions, with the `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through, on the read-only
+side with the tables. -/
 theorem apre_regionsV (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
-    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
+    RegionsRo σ0 m0 S (aRs m0 st np up ups fp xs)
+      (ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+/-- The regions and the tables. -/
 theorem apre_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
-    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) := by
-  obtain ⟨h1, h2⟩ := apre_regionsV h
-  have hs : (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables).Sublist
-      (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
-    List.sublist_append_left _ _
-  exact ⟨fun r hr => h1 r (hs.subset hr), h2.sublist hs⟩
+    RegionsRo σ0 m0 S (aRs m0 st np up ups fp xs) (ProverAsm.Statement.tableRegions absorbTables) :=
+  (apre_regionsV h).mono (List.Sublist.refl _) fun _ ht => List.mem_append_left _ ht
 
 theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st :=
   h.2.2.2.2.2.2.2.1
@@ -240,11 +241,7 @@ theorem done_of_fits (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
 theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
-    (by decide)
-  refine ⟨hg.areas fun a ha => ?_, ho⟩
-  obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
-  exact List.mem_filter.mpr ⟨List.mem_append_left _ ha, hpos⟩
+  exact ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h).regions (by decide)
 
 end
 
@@ -314,7 +311,7 @@ variable [Kraken.Labels]
 /-- Each region of `aRs` is off the stack and none of the runtime's. -/
 theorem aRs_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs) : OffStack m0 S r.1 r.2 ∧ ∀ i < r.2, ¬ σ0.own (off r.1 i) :=
-  let h' := (apre_regions h).1 r (List.mem_append_left _ hr)
+  let h' := (apre_regions h).entry (List.mem_append_left _ hr)
   ⟨h'.1, h'.2.1⟩
 
 /-- The builder's buffers are off the stack. -/
@@ -328,9 +325,9 @@ none of the runtime's, apart from its GOT slots and from `absorb`'s regions. -/
 theorem slot_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     (OffStack m0 S claimOnceSlot.1 8 ∧ (∀ i < 8, ¬σ0.own (off claimOnceSlot.1 i)) ∧ GotApart claimOnceSlot.1 8) ∧
       ∀ r ∈ aRs m0 st np up ups fp xs, Apart r.1 r.2 claimOnceSlot.1 8 := by
-  obtain ⟨h1, h2⟩ := apre_regionsV h
-  exact ⟨h1 _ (List.mem_append_right _ (List.mem_singleton_self _)), fun r hr =>
-    (List.pairwise_append.mp h2).2.2 r (List.mem_append_left _ hr) _ (List.mem_singleton_self _)⟩
+  have hslot : claimOnceSlot ∈ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] :=
+    List.mem_append_right _ (List.mem_singleton_self _)
+  exact ⟨(apre_regionsV h).entry (List.mem_append_right _ hslot), fun _ hr => (apre_regionsV h).cross' hr hslot⟩
 
 /-- The slot's bytes are the function's to read. -/
 theorem slot_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 8) :
@@ -345,7 +342,7 @@ buffers. -/
 theorem aRs_pw (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     (∀ x ∈ builderRegions (reg m0 .rdi) np up ups fp st, Apart (reg m0 .rdx) (8 * xs.length) x.1 x.2) ∧
       ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart (reg m0 .rdi) builderBytes x.1 x.2 := by
-  have hpw := (List.pairwise_append.mp (apre_regions h).2).1
+  have hpw := (apre_regions h).pw
   simp only [aRs, builderRegions, List.cons_append, List.pairwise_cons] at hpw
   simp only [builderRegions, List.cons_append, List.tail_cons]
   exact ⟨hpw.1, hpw.2.1⟩
@@ -393,7 +390,7 @@ theorem xn_not_own (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
 theorem xn_not_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : ¬Xn m0 st np up ups (gotAddr l + BitVec.ofNat 64 i) := by
   rintro ⟨r, hr, hin⟩
-  exact ((apre_regions h).1 r (List.mem_append_left _
+  exact ((apre_regions h).entry (List.mem_append_left _
     (mem_aRs_of_tail (xs := xs) (mem_tail_of_none (fp := fp) hr)))).2.2 l hl i hi hin
 
 /-- A byte of the flags `fp` is not one of the nodes or the counters. -/
@@ -405,7 +402,7 @@ theorem xn_not_fp (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
       (((reg m0 .rdx, 8 * xs.length) :: (reg m0 .rdi, builderBytes) ::
         (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) :: (up, 16 * ups.length) ::
         (List.range ups.length).map fun j ↦ (ups.getD j 0, 8 * unitCount st j)) ++ [(f, n)]) := by
-    have := (List.pairwise_append.mp (apre_regions h).2).1
+    have := (apre_regions h).pw
     simpa only [aRs, builderRegions, List.cons_append, Option.toList_some] using this
   have hr' := hr
   simp only [builderRegions, List.tail_cons, Option.toList_none, List.append_nil, List.mem_cons] at hr'
@@ -433,13 +430,13 @@ theorem xn_not_flag (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
 theorem got_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
+  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h).regions
     (List.singleton_sublist.mpr hl)
   have hl' : l ∈ [l] := List.mem_singleton_self _
   obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl'
   exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl') ⟨hnw, hap⟩ (hown l hl')
     (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (aRs_off h (mem_aRs_of_tail hx)).1.1
-      (hareas x (List.mem_filter.mpr ⟨List.mem_append_left _ (mem_aRs_of_tail hx),
+      (hareas x (List.mem_filter.mpr ⟨mem_aRs_of_tail hx,
         decide_eq_true (Nat.lt_of_le_of_lt (Nat.zero_le _) hin)⟩)) hj hin) hi
 
 end

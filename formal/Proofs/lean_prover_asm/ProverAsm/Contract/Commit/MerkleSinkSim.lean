@@ -197,9 +197,9 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
     (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) (hq : MerkleRead p units N tabs q) :
     ¬ InBuilder base uptr N cut q := by
   intro hb
-  obtain ⟨-, hat, -, -, hnw, hap⟩ := hi
+  obtain ⟨-, hat, -, -, hnw, hpw, hT⟩ := hi
   obtain ⟨K, hK, -⟩ := hat.pow
-  unfold merkleRegions at hnw hap
+  unfold merkleRegions at hnw hpw
   have hw0 := hnw _ List.mem_cons_self
   have hw1 := hnw _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hw2 := hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -214,10 +214,9 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
   have hwt : ∀ t ∈ tabs, NoWrap t.1 t.2.length := fun t ht ↦
     hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (hmT t ht)))))
-  obtain ⟨h0r, hap⟩ := List.pairwise_cons.mp hap
-  obtain ⟨h1r, hap⟩ := List.pairwise_cons.mp hap
-  obtain ⟨h2r, hap⟩ := List.pairwise_cons.mp hap
-  obtain ⟨-, -, hct⟩ := List.pairwise_append.mp hap
+  obtain ⟨h0r, hpw⟩ := List.pairwise_cons.mp hpw
+  obtain ⟨h1r, hpw⟩ := List.pairwise_cons.mp hpw
+  obtain ⟨h2r, -⟩ := List.pairwise_cons.mp hpw
   have h01 := h0r _ List.mem_cons_self
   have h12 := h1r _ List.mem_cons_self
   have hC0 : ∀ j ≤ Nat.log2 N, Apart p mbBytes (uptr j) (8 * unitsOf N j) := fun j hj ↦
@@ -225,7 +224,10 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
   have hC2 : ∀ j ≤ Nat.log2 N, Apart units (16 * (Nat.log2 N + 1)) (uptr j) (8 * unitsOf N j) := fun j hj ↦
     h2r _ (List.mem_append_left _ (hmC j hj))
   have hT1 : ∀ t ∈ tabs, Apart base (32 * nodesLen N cut) t.1 t.2.length := fun t ht ↦
-    h1r _ (List.mem_cons_of_mem _ (List.mem_append_right _ (hmT t ht)))
+    hT (base, 32 * nodesLen N cut) (List.mem_cons_of_mem _ List.mem_cons_self) t ht
+  have hct : ∀ j ≤ Nat.log2 N, ∀ t ∈ tabs, Apart (uptr j) (8 * unitsOf N j) t.1 t.2.length := fun j hj t ht ↦
+    hT _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_append_left _ (hmC j hj))))) t ht
   rcases inBuilder_regions hK hw1 hwc hb with hn | ⟨j, hj, hc⟩
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both h01 hw0 hw1 (inRange_add hi) hn
@@ -234,7 +236,7 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j', hj', hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both (hC0 j hj) hw0 (hwc j hj) (inRange_add hi) hc
     · exact not_inRange_both (hC2 j hj) hw2 (hwc j hj) (InRange.of_off hw2 (by omega) hr) hc
-    · exact not_inRange_both (hct _ (hmC j hj) _ (hmT t ht)) (hwc j hj) (hwt t ht) hc hr
+    · exact not_inRange_both (hct j hj t ht) (hwc j hj) (hwt t ht) hc hr
 
 /-- **The Merkle sink's calls keep the other blocks, from the site's simulation**: a job as in
 `sinkAbsorbs_sim`, its `Inv` the site's (`MerkleInv`), with `Out` reading the places only at `F`

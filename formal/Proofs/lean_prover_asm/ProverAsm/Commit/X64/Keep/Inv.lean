@@ -6,6 +6,7 @@ public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # What `commit_keeping`'s cut proofs carry
@@ -347,6 +348,86 @@ theorem rsK0_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 
     r ∈ rsK sc m0 msg :=
   (rsK0_sub sc m0 msg).subset hr
 
+/-- `CommitPre`'s writable regions, `RegionsRo`'s first list: `rsK` but the tables. -/
+abbrev rwK (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
+  (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+    ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot] ++
+    [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
+
+/-- `roK` but the tables: the vtables, the round constants and the `call_mut` slot, all writable regions of
+`CommitPre`'s (`rwK`). -/
+abbrev roW : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]
+
+/-- `CommitPre`'s writable regions: the message first, then the result's fields, `roW` and `inK`. -/
+theorem rwK_cons {sc : Scratches} {m0 : MachineData} {msg : List K} :
+    rwK sc m0 msg = (proveCommitLoc.msg m0, 8 * msg.length) :: (proveCommitLoc.results m0 ++ roW ++ inK sc) := by
+  simp only [rwK, roW, inK, List.cons_append, List.nil_append, List.append_assoc]
+
+/-- A result's field, a region of `roW` or of `inK` is one of `CommitPre`'s writable regions. -/
+theorem mem_rwK {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat}
+    (hr : r ∈ proveCommitLoc.results m0 ++ roW ++ inK sc) : r ∈ rwK sc m0 msg := by
+  rw [rwK_cons]
+  exact List.mem_cons_of_mem _ hr
+
+/-- The message is one of `CommitPre`'s writable regions. -/
+theorem msg_rwK {sc : Scratches} {m0 : MachineData} {msg : List K} :
+    (proveCommitLoc.msg m0, 8 * msg.length) ∈ rwK sc m0 msg := by
+  rw [rwK_cons]
+  exact List.mem_cons_self
+
+/-- A region of `CommitPre`'s is a writable one or a table. -/
+theorem rsK_mem {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ rsK sc m0 msg) :
+    r ∈ rwK sc m0 msg ++ ProverAsm.Statement.tableRegions commitTables := by
+  rcases List.mem_append.mp hr with hr | htl
+  · rcases List.mem_append.mp hr with hr | hit
+    · rcases List.mem_append.mp hr with hr | hrs
+      · rcases List.mem_append.mp hr with hr | hv
+        · rcases List.mem_append.mp hr with hmr | ht
+          · -- the message or a result's field
+            exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+              (List.mem_append_left _ (List.mem_append_left _ hmr))))
+          · -- a table
+            exact List.mem_append_right _ ht
+        · -- a vtable
+          exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_left _ (List.mem_append_right _ hv))))
+      · -- the round constants or the `call_mut` slot
+        exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrs)))
+    · -- `IN_TASK`'s byte
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hit))
+  · -- a `tls_index`
+    exact List.mem_append_left _ (List.mem_append_right _ htl)
+
+/-- `roW` is among `CommitPre`'s writable regions. -/
+theorem roW_rw {sc : Scratches} {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roW) :
+    r ∈ rwK sc m0 msg := by
+  rcases List.mem_append.mp hr with hv | hrs
+  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hv)))
+  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrs))
+
+/-- `roW` is part of `roK`. -/
+theorem roW_roK {r : BitVec 64 × Nat} (hr : r ∈ roW) : r ∈ roK := by
+  rcases List.mem_append.mp hr with hv | hrs
+  · exact List.mem_append_left _ (List.mem_append_right _ hv)
+  · exact List.mem_append_right _ hrs
+
+/-- **`CommitPre`'s regions**: the writable ones (`rwK`) and the tables (`RegionsRo`). -/
+theorem commit_ro {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    RegionsRo σ0 m0 S (rwK sc m0 msg) (ProverAsm.Statement.tableRegions commitTables) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- **A region of `CommitPre`'s** is off the stack, none of the runtime's, apart from the GOT slots. -/
+theorem commit_entry {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {r : BitVec 64 × Nat} (hr : r ∈ rsK sc m0 msg) :
+    OffStack m0 S r.1 r.2 ∧ (∀ i < r.2, ¬ σ0.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+  (commit_ro h).entry (rsK_mem hr)
+
 /-- `roK` is part of `CommitPre`'s regions. -/
 theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) : r ∈ rsK0 m0 msg := by
   simp only [rsK0, roK, List.mem_append] at hr ⊢
@@ -383,14 +464,15 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
     (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK ∨ r ∈ inK sc)
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
+  have hR := commit_ro h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hapF, -⟩ := h
   have hrs : r ∈ rsK sc m0 msg := by
     rcases hr with rfl | hr | hr
     · exact rsK0_mem (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
     · exact rsK0_mem (roK_rs hr)
     · exact inK_mem hr
-  have hpw0 := hpw.sublist (rsK0_sub sc m0 msg)
-  have hoff := (hreg r hrs).1
+  have hpw := hR.pw
+  have hoff := (hR.entry (rsK_mem hrs)).1
   rintro (hb | hin)
   · -- the callees' return slot is on the stack
     have hstk := hRt.1
@@ -410,13 +492,22 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
   · -- a result's field, apart from `r`
     have hq' : q ∈ rsK0 m0 msg :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
-    refine Fragment.not_apart hoff.1 (hreg q (rsK0_mem hq')).1.1 ha hqa ?_
+    refine Fragment.not_apart hoff.1 (hR.entry (rsK_mem (rsK0_mem hq'))).1.1 ha hqa ?_
+    -- `q`, a result's field, is writable: apart from the tables (`RegionsRo.cross`) and, in `rwK`'s order, from
+    -- the message, the vtables, the round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es
+    have hqW : q ∈ rwK sc m0 msg := List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_cons_of_mem _ hq))))
+    have hP := List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).1
+    have hA := List.pairwise_append.mp hP.1
     rcases hr with rfl | hr | hr
-    · have hp2 := List.pairwise_cons.mp (List.pairwise_append.mp (List.pairwise_append.mp
-        (List.pairwise_append.mp hpw0).1).1).1
-      exact hp2.1 q hq
-    · exact (pairwise_res hpw0 hq hr).symm
-    · exact (pairwise_tail hpw hq' hr).symm
+    · exact (List.pairwise_cons.mp hA.1).1 q hq
+    · simp only [roK, List.mem_append] at hr
+      rcases hr with (hr | hr) | hr
+      · exact hR.cross hr hqW
+      · exact (hA.2.2 q (List.mem_cons_of_mem _ hq) r hr).symm
+      · exact (hP.2.2 q (List.mem_append_left _ (List.mem_cons_of_mem _ hq)) r hr).symm
+    · exact (pairwise_tail hpw (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
+        hr).symm
 
 /-! ## The bytes the pool reads -/
 

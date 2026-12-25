@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import ProverAsm.Commit.X64.Mem
+public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Commit.X64.StandardWords
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Bus.X64.Kit
@@ -154,8 +155,8 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
     UsizeAt c.m0.dmem (off c.a.src 16) c.a.msg.length ∧ UsizeAt c.m0.dmem (off c.a.src 24) c.a.nLanes ∧
     c.a.msg.length = c.a.nLanes * 2 ^ (c.a.N - c.a.start) ∧ 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts ∧
     Mapped c.m0.dmem (off (rspOf c.m0) 8) 8 ∧ Mapped c.m0.dmem (reg c.m0 .rdi) 48 ∧
-    Regions c.σ c.m0 c.S ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables ++ trInl c.sc)) ∧
+    RegionsRo c.σ c.m0 c.S ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+      trInl c.sc)) (tableRegions transformTables) ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
         trInl c.sc)) c.m0 := by
@@ -185,6 +186,18 @@ theorem apart_of_sub {a b x : BitVec 64} {n m k : Nat} (h : Apart a n b m) (hx :
   unfold Apart at *
   omega
 
+/-- A region of `TransformPre`'s full list (the tables among the others) is a writable region or a table, as
+`RegionsRo` lists them. -/
+theorem mem_rw_tables {x a : BitVec 64 × Nat} {l t i : List (BitVec 64 × Nat)} (h : x ∈ a :: (l ++ t ++ i)) :
+    x ∈ (a :: (l ++ i)) ++ t := by
+  rcases List.mem_cons.mp h with rfl | h
+  · exact List.mem_append_left _ List.mem_cons_self
+  rcases List.mem_append.mp h with h | h
+  · rcases List.mem_append.mp h with h | h
+    · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ h))
+    · exact List.mem_append_right _ h
+  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _ h))
+
 theorem usize_mapped {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) {i : Nat} (hi : i < 8) :
     (d.get? (a + BitVec.ofNat 64 i)).isSome := by
   rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
@@ -209,15 +222,18 @@ theorem Pre.entry_facts (h : Pre c) :
       (reg c.m0 .rsi, 48), (reg c.m0 .r8, 32), (reg c.m0 .rdi, 48), (addrOf topologyLabel, 20)]
     (∀ x ∈ rs, NoWrap x.1 x.2 ∧ Mapped c.m0.dmem x.1 x.2) ∧ rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
-  obtain ⟨ev, tb, hntt, hrdx, hwin, -, -, -, -, hr8, h0, h8, h16, h24, -, -, -, -, hmapres, ⟨hall, hpw⟩, hSA⟩ :=
-    h.args
+  obtain ⟨ev, tb, hntt, hrdx, hwin, -, -, -, -, hr8, h0, h8, h16, h24, -, -, -, -, hmapres, ⟨⟨hall, hpw⟩, -, -⟩,
+    hSA⟩ := h.args
   obtain ⟨hS0, hS1, hSm⟩ := h.stackOk
   have hst := h.stack
   have hf : fsz = 624 := rfl
   have hlo : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - c.S := toNat_sub_ofNat hS0
   have hfr : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz := toNat_sub_ofNat (by omega)
-  -- the arguments' regions among `Regions`'
+  -- the arguments' regions among the writable regions, and among `SharedApart`'s
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ ((off (rspOf c.m0) 8, 8) ::
+      (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ trInl c.sc)) := fun r hr =>
+    List.mem_cons_of_mem _ (List.mem_append_left _ hr)
+  have memS : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
         trInl c.sc)) := fun r hr =>
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
@@ -235,7 +251,7 @@ theorem Pre.entry_facts (h : Pre c) :
   have ontt := hall _ (mem _ mntt)
   -- the four arguments' regions, pairwise apart
   have hA : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 :=
-    ((List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hpw).2).1).1)
+    (List.pairwise_append.mp (List.pairwise_cons.mp hpw).2).1
   have h4 : [(reg c.m0 .rdi, 48), (reg c.m0 .rdx, windowBytes), (reg c.m0 .r8, 32), (reg c.m0 .rsi, nttBytes)].Pairwise
       fun x y => Apart x.1 x.2 y.1 y.2 := by
     refine hA.sublist ?_
@@ -249,7 +265,7 @@ theorem Pre.entry_facts (h : Pre c) :
       ¬ scratchRet c.m0 c.S q ∧ ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, ¬ InRange r.1 r.2 q :=
     fun q hq => by
       obtain ⟨hs, -, -, hn⟩ := hSA.2.2.2 q (.inr (.inl hq))
-      exact ⟨hs, fun r hr hin => hn ⟨r, List.mem_append_right _ (mem r hr), hin⟩⟩
+      exact ⟨hs, fun r hr hin => hn ⟨r, List.mem_append_right _ (memS r hr), hin⟩⟩
   have tnw : NoWrap (addrOf topologyLabel) 20 := hSA.2.1
   have tap : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, 0 < r.2 → NoWrap r.1 r.2 →
       Apart r.1 r.2 (addrOf topologyLabel) 20 := fun r hr hn hnw =>
