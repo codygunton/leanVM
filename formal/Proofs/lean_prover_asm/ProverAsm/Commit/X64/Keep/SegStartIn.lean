@@ -408,7 +408,7 @@ theorem merkleOwn_tabs (h : ∀ t ∈ tabs', t ∈ tabs) {q : BitVec 64} (hq : M
 
 /-- **The sink's invariant holds with some of its tables**: `absorb`'s tables are among the job's, which hold the
 closure's environment too (`keepTabs`). -/
-theorem merkleInv_tabs {lh : LeafHasher} {Arena Free : BitVec 64 → Prop} {d : DataMem}
+theorem merkleInv_subset {lh : LeafHasher} {Arena Free : BitVec 64 → Prop} {d : DataMem}
     (h : ∀ t ∈ tabs', t ∈ tabs) (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
     MerkleInv p base units uptr N cut lh tabs' Arena Free d := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hI
@@ -525,7 +525,7 @@ end
 #guard_axioms Absorb.AbsorbPreW.clear
 #guard_axioms claim_remake
 #guard_axioms backW_anchor
-#guard_axioms merkleInv_tabs
+#guard_axioms merkleInv_subset
 #guard_axioms ClaimRun.stable
 #guard_axioms claimG_of_pxs
 #guard_axioms ClaimB.stable

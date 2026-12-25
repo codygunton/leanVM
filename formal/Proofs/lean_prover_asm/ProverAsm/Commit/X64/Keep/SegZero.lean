@@ -268,7 +268,7 @@ theorem Ok.apre (h : W.Ok) (hE : W.Env sb ups kq Sl Sh Sm Sc S0) {i : Nat} (hN :
   have hRM : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut M W.Arena W.Free W.first0 (M, s.2) x :=
     sinkRep_rep h.layout h.free (fun q hq ↦ hJh q (hq.elim .inl (.inr ∘ .inl))) hH W.heap_hdr hR hR0
   obtain ⟨B0, Cc, Bb, φ, hrun⟩ := hR0.2.2.2.2.2
-  have hI := merkleInv_tabs hE.tabs (sinkRep_merkle h.layout h.free hJh hH W.heap_hdr hR).1
+  have hI := merkleInv_subset hE.tabs (sinkRep_merkle h.layout h.free hJh hH W.heap_hdr hR).1
   have hlen : (W.blkR (W.row i)).length = 2 ^ W.cx.sh.b * W.aT.numNtts := by simp [blockRows]
   have hrdi : reg m0 .rdi = W.sink.data := hc.1.2.1
   exact ⟨d0, x, hR0, hRM, apreW_of_call (sb := sb) (m := { m0 with dmem := M }) hc.1 ht

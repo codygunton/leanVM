@@ -287,7 +287,7 @@ theorem Env.seg {c : Claim} {i : Nat} {m0 : MachineData} {b : Nat} {st : Machine
     fun q hq ↦ h.own q (hq.imp_right (merkleOwn_tabs hE.tabs))
   have htabs : ∀ d, MerkleInv W.p W.np W.units W.uptr W.N W.cut W.lh W.tabs W.Arena W.Free d →
       MerkleInv W.p W.np W.units W.uptr W.N W.cut W.lh (absorbTabs sb) W.Arena W.Free d :=
-    fun _ hd ↦ merkleInv_tabs hE.tabs hd
+    fun _ hd ↦ merkleInv_subset hE.tabs hd
   have hRd : ∀ q, scratchRet m0 W.S q ∨ InRange W.p 328 q ∨ InRange W.units (16 * ups.length) q ∨
       (∃ t ∈ ProverAsm.Statement.tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q →
       W.Rd c i m0 b s q ∧ W.RdD m0 q := fun q hq ↦ ⟨rdD_rd (hE.rdD hq), hE.rdD hq⟩

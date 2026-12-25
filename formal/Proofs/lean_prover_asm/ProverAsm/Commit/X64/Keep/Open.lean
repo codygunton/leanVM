@@ -113,6 +113,60 @@ theorem keepJ_of {pin : JPins} {q : BitVec 64}
     · exact .inl (.inr (.inr (.inr (.inl h))))
     · exact .inl (.inr (.inr (.inr (.inr ⟨t, List.mem_append_left _ ht, hq⟩))))
 
+/-- **The nodes' buffer is below `2^63` bytes.** -/
+theorem nodes_lt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1) < 2 ^ 63 := by
+  obtain ⟨-, h57, -⟩ := plan_vals h
+  have h1 : (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut ≤ 2 ^ 58 :=
+    Nat.le_trans (Nat.shiftRight_le _ _) (by
+      rw [← Nat.pow_succ']; exact Nat.pow_le_pow_right (by decide) (by omega))
+  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 32 (Nat.sub_le_sub_right h1 1)) (by decide)
+
+/-- **A block's rows are below `2^63` bytes**: at most `2^18` rows of at most `64` words. -/
+theorem blockWords_lt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    8 * (2 ^ keepLog T m0 * rwOf m0) < 2 ^ 63 := by
+  obtain ⟨-, -, -, -, h64, -, -⟩ := plan_vals h
+  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8
+    (Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) (keepLog_le_18 h)) h64)) (by decide)
+
+/-- **`absorb`'s tables are aligned** as their sections say, from the start's tables. -/
+theorem absorb_align (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    ∀ t ∈ absorbTables, (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0 := by
+  obtain ⟨-, -, -, -, -, -, hT, -⟩ := id h
+  intro t ht
+  rcases absorb_rc_or ht with rfl | hc
+  · rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
+  · exact (hT t hc).1.2
+
+/-- **The `call_mut` slot holds the flags' closure** in every memory where it has the start's bytes. -/
+theorem vtable_of_slotBytes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {d : DataMem}
+    (hb : BytesAt d claimOnceSlot.1 (slotBytes m0.dmem)) : ClaimOnceVtableAt d := by
+  obtain ⟨-, -, -, -, -, -, -, -, hvt0, -⟩ := id h
+  refine ⟨hvt0.1.of_agree fun i hi ↦ ?_, hvt0.2⟩
+  have e := hb i (by rw [slotBytes_length]; exact hi)
+  simp only [slotBytes, List.getElem_map, List.getElem_range] at e
+  have hs : (m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i)).isSome := hvt0.1.1 i hi
+  cases hx : m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) with
+  | none => rw [hx] at hs; cases hs
+  | some v => rw [hx] at e; exact e.trans hx.symm
+
+/-- **`transform`'s block `β` is the model's**: the codeword's rows `keepRows` are those of the words handed to the
+sink. -/
+theorem keepRows_blockRows (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {β : Nat}
+    (hβ : (β + 1) * 2 ^ keepLog T m0 ≤ 2 ^ codeLogOf m0) :
+    keepRows msg m0 (keepLog T m0) β = rowsOf (8 * rwOf m0) (blockRows (codeLogOf m0) (proveCommitLoc.rate m0)
+      (rwOf m0) (keepLog T m0) (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0)))
+      (β * 2 ^ keepLog T m0)) := by
+  obtain ⟨-, h57, -, h8, -⟩ := plan_vals h
+  have hκ : codeLogOf m0 = (proveCommitLoc.logN m0 - 6) + proveCommitLoc.rate m0 := rfl
+  rw [hκ, Nat.add_sub_cancel]
+  rw [hκ] at hβ
+  have hrw0 : 0 < ProverAsm.Model.Merkle.rowWordsOf (msg.toArray.size >>> (proveCommitLoc.logN m0 - 6)) := by
+    rw [← nLanes_eq h]; exact Nat.lt_of_lt_of_le (by decide) h8
+  unfold keepRows
+  rw [rwOf, nLanes_eq h]
+  exact (rowsOf_blockRows_commit msg _ _ _ _ _ β (by omega) hrw0 hβ).symm
+
 /-- **A call of the Merkle sink runs to its return** in the sink's postcondition of its one-block claim's steps,
 or stops: `closure_run` at the pins `pin` (the builder at `1344(%rsp)`, the model's flags at a gap `a`), its facts
 from `commit_keeping`'s start `h`, the pins' entry `hps`, the Merkle context `hcx` and the call's precondition:
@@ -170,7 +224,6 @@ theorem keepCall_run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     simp [envTab]
   -- the block's rows: `2^b` rows of `rwOf m0` words, aligned
   obtain ⟨-, h57, hρ1, h8, h64, -, -⟩ := plan_vals h
-  have hb18 := keepLog_le_18 h
   have hxs : xs = keepBlk T m0 msg first := hPre.1
   have hlenx : xs.length = 2 ^ keepLog T m0 * rwOf m0 := by rw [hxs]; simp [keepBlk, blockRows]
   have hrowsW : mbRows (frameAt m0 1344) m.dmem = 8 * rwOf m0 := Absorb.usizeAt_wordOf hInv.2.1.leaves.1
@@ -184,32 +237,8 @@ theorem keepCall_run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have hdvd : 2 ^ cx.sh.b ∣ first := hcx.hb ▸ hfit.2.1
   have hfirstN : first + 2 ^ keepLog T m0 ≤ 2 ^ codeLogOf m0 := by
     have := hfit.2.2.1; rwa [Absorb.MerkleInv.leaves hInv] at this
-  have hxs63 : 8 * xs.length < 2 ^ 63 := by
-    rw [hlenx]
-    refine Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) hb18) h64))
-      (by decide)
+  have hxs63 : 8 * xs.length < 2 ^ 63 := by rw [hlenx]; exact blockWords_lt h
   have hxs0 : 0 < xs.length := by rw [hlenx]; exact Nat.mul_pos (Nat.two_pow_pos _) (by omega)
-  -- the nodes' buffer below `2^63` bytes
-  have hNB : 32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1) < 2 ^ 63 := by
-    have h1 : (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut ≤ 2 ^ 58 :=
-      Nat.le_trans (Nat.shiftRight_le _ _) (by
-        rw [← Nat.pow_succ']; exact Nat.pow_le_pow_right (by decide) (by omega))
-    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 32 (Nat.sub_le_sub_right h1 1)) (by decide)
-  -- the tables' alignment and the `call_mut` slot, from the start
-  obtain ⟨-, -, -, -, -, -, hT, -, hvt0, -⟩ := id h
-  have halign : ∀ t ∈ absorbTables,
-      (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0 := fun t ht ↦ by
-    rcases absorb_rc_or ht with rfl | hc
-    · rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
-    · exact (hT t hc).1.2
-  have hvt : BytesAt m.dmem claimOnceSlot.1 (slotBytes m0.dmem) → ClaimOnceVtableAt m.dmem := fun hb ↦
-    ⟨hvt0.1.of_agree fun i hi ↦ by
-      have e := hb i (by rw [slotBytes_length]; exact hi)
-      simp only [slotBytes, List.getElem_map, List.getElem_range] at e
-      have hs : (m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i)).isSome := hvt0.1.1 i hi
-      cases hx : m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) with
-      | none => rw [hx] at hs; cases hs
-      | some v => rw [hx] at e; exact e.trans hx.symm, hvt0.2⟩
   have hInvA := MerkleInv.of_sublist (tabs := keepTabs m0)
     (List.sublist_append_left (absorbTabs (slotBytes m0.dmem)) [envTab m0]) hInv
   refine closure_run hpc hkc hpa rfl ((Nat.le_add_left _ _).trans hSo)
@@ -221,7 +250,8 @@ theorem keepCall_run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   refine ⟨fun m1 ht ↦ ⟨?_, ?_⟩, hL, flags_of_pin hps hg, ?_, hdvd, ?_, hups.2,
     hrun.inv.cut ▸ cx.sh.c_le_b, hrun.inv.cut ▸ cx.sh.c_le⟩
   · exact apreW_of_call hc ht (ht.2.2.1.trans hw) hL hInvA hR hcx.hlh (leafOk_builder0 h) (slotBytes_length _)
-      hvt halign hups.1 hups.2 (fun j u _ ↦ units_lt_of_run hrun j u) (fun q hq ↦ keepJ_of hq) hNB
+      (vtable_of_slotBytes h) (absorb_align h) hups.1 hups.2 (fun j u _ ↦ units_lt_of_run hrun j u)
+      (fun q hq ↦ keepJ_of hq) (nodes_lt h)
       (fun ho ↦ mem_merkleHeap ho) (Nat.le_trans (Nat.le_add_right _ _) hfirstN) hxs0 hxs63
   · have hp1 : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans hw
     rintro q (hq | hq | ⟨r, hr, hin⟩)
@@ -248,19 +278,10 @@ theorem keepCall_run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     have hb : cx.sh.b = keepLog T m0 := hcx.hb
     rw [hcx.hrows, hxl, hxs, hβf, hb, Nat.mul_div_cancel_left _ (Nat.two_pow_pos _)]
     rw [hb] at hβf
-    have hκ : codeLogOf m0 = (proveCommitLoc.logN m0 - 6) + proveCommitLoc.rate m0 := rfl
     have hβ1 : (β + 1) * 2 ^ keepLog T m0 ≤ 2 ^ codeLogOf m0 := by
       rw [Nat.succ_mul, Nat.mul_comm]; rw [hβf] at hfirstN; exact hfirstN
-    show keepRows msg m0 (keepLog T m0) β = rowsOf (8 * rwOf m0) (blockRows (codeLogOf m0) (proveCommitLoc.rate m0)
-      (rwOf m0) (keepLog T m0) (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0)))
-      (2 ^ keepLog T m0 * β))
-    rw [Nat.mul_comm (2 ^ keepLog T m0) β, hκ, Nat.add_sub_cancel]
-    rw [hκ] at hβ1
-    have hrw0 : 0 < ProverAsm.Model.Merkle.rowWordsOf (msg.toArray.size >>> (proveCommitLoc.logN m0 - 6)) := by
-      rw [← nLanes_eq h]; exact Nat.lt_of_lt_of_le (by decide) h8
-    unfold keepRows
-    rw [rwOf, nLanes_eq h]
-    exact (rowsOf_blockRows_commit msg _ _ _ _ _ β (by omega) hrw0 hβ1).symm
+    rw [Nat.mul_comm (2 ^ keepLog T m0) β]
+    exact keepRows_blockRows h hβ1
 
 /-- **What `commit_keeping`'s proof leaves open, but the windows' realization and `transform`'s entry predicate**
 (`KeepOpen`): the Merkle sink's
@@ -299,6 +320,8 @@ end
 
 #guard_axioms keepLog_le_18
 #guard_axioms leafOk_builder0
+#guard_axioms vtable_of_slotBytes
+#guard_axioms keepRows_blockRows
 #guard_axioms keepCall_run
 #guard_axioms keepOpen_of
 
