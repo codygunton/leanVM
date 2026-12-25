@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Kit
 public import ProverX64V3Clmul.Execute.SegRun.Launch.SofarT
+public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Hints.DlogUnique
 public import ProverAsm.Model.Segments.E1
@@ -23,16 +24,18 @@ obligation of part (c), named by its owner:
   `FinishLink-3`), `IN_TASK`'s address the frame's word at `64` (`hitW`), the callees' stack in
   `segments::run`'s (`hstk`, `hSwk`): `DispatchEnv`'s pool field, ProofFinishLink;
 - (two segments at least comes from the cut's `prep`: `prep_segs`, `segments.rs:236`);
-- `TABLE` at the entry (`htb0`, `SegRunPre.table`), `TABLE`'s bytes at `Launch` apart from what the
-  pool reads (`hEtab`) and from `IN_TASK` (`hitT`); the worker may build the table (`tb → tb'`);
+- the entry's address facts and precondition (`hLy`, `hpre0`), and what the dispatch keeps for the
+  merge (`hK`, `LaunchKeep`: part (b)'s producer);
+- `TABLE`'s bytes at `Launch` apart from what the pool reads (`hEtab`) and from `IN_TASK` (`hitT`);
+  the worker may build the table (`tb → tb'`);
 - the worker's contract (`WorkerSpec`), its
   precondition at the call (`hpre`: the `Launch` cut lacks `WorkerPre`'s inputs but the streams'
-  names, `launch_names`), its writes in the
-  call's live blocks off the stack (`hWW`);
-- `IN_TASK` none of what the segments' results read (`SegFoot`): no live block's (`hitLive`), none
-  of the workers' kit's reads or read-only data (`hitKS`, of this pass's worker's kit
-  `workerKit Kr KE`, whose `Heap` is `c.KS`'s by `rfl`), no cell a segment owns (`hitCells`); so
-  `IN_TASK`'s clear keeps them (`SegRan.keep`).
+  names, `launch_names`); it writes in the call's live blocks, off the stack
+  (`LaunchKeep.workerW_in`);
+- `IN_TASK` none of what the segments' results read (`SegFoot`): no live block's (`hitLive`; the
+  segments' own cells lie in them, `Pass.owns_lt`), none of the workers' kit's reads or read-only
+  data (`hitKS`, of this pass's worker's kit `workerKit Kr KE`, whose `Heap` is `c.KS`'s by `rfl`);
+  so `IN_TASK`'s clear keeps them (`SegRan.keep`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
@@ -162,39 +165,38 @@ theorem frame_of_done {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {σ : RtSta
 
 /-- **Part (c), the serial path**: from `Launch` (2006) with fewer than two threads, the machine
 stops or reaches `Ran` (2131), the blocks the worker handed out but its table's added to the call's
-own, `TABLE` the one it leaves. -/
+own, `TABLE` the one it leaves; with what the merge needs (`RanKept`). -/
 theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
     {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}
-    (hL : Launch c s t yp p n es' bl own σ tb st)
+    (hL : Launch c s t yp p n es' bl own σ tb st) (hLy : Layout c)
+    (hpre0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    {ob bp : BitVec 64} {pg : Nat → BitVec 64}
+    (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
     {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT : dc.X.T < 2)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
     (hstk : ∀ q, segK.Stk dc q → scratch c.m0 (c.S + segRunFrame) q)
     {Sw : Nat} (hSwk : Sw + workerFrame + 8 ≤ dc.S)
-    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hEtab : ∀ q, c.E.reads (c.virt st.data.dmem) q → ¬ TableMem tb q)
     (hitT : ¬ TableMem tb dc.X.it)
     {Kr : BitVec 64 → Prop}
     {KE : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
     (hW : WorkerSpec (SegWalk.Kit.workerKit Kr KE) c.rt Sw)
-    {ob bp : BitVec 64} (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
     {hc hd ha hpg hs hcv : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat}
-    {pg : Nat → BitVec 64} {np : Nat}
+    {np : Nat}
     (hpre : ∀ st', AtTramp segK c.k dc (segmentCount n c.threads) st.data st' →
       WorkerPre (SegWalk.Kit.workerKit Kr KE) c.rt Sw σ c.plan yp p (Pass.bs n c.threads)
         (launchEnv c ob bp) hc hd ha hpg hs hcv es pcs pg
         np st'.data ∧ WorkerRoom c.plan yp p (Pass.bs n c.threads) st'.data)
-    (hWW : ∀ q, WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg np q →
-      InRegions (bl ++ own) q ∧ ¬ segK.Stk dc q)
     (hitLive : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 dc.X.it)
-    (hitKS : ¬ Kr dc.X.it ∧ ¬ InRegions (SegWalk.Kit.workerKit Kr KE).ro dc.X.it)
-    (hitCells : ∀ j < segmentCount n c.threads, ∀ k, p.Owns ((Pass.bs n c.threads).getD j 0)
-      ((Pass.bs n c.threads).getD (j + 1) 0) k → ¬ InRange (cellAddr pg k) 32 dc.X.it) :
+    (hitKS : ¬ Kr dc.X.it ∧ ¬ InRegions (SegWalk.Kit.workerKit Kr KE).ro dc.X.it) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
+      ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st := by
   have hb := hL.base
   have hso := hb.sofar
+  have htb0 := hpre0.table.1
+  have hob := hK.keep.out
   have htbAt := (hso.table c.tb0 htb0).1
   have hn2 : 2 ≤ segmentCount n c.threads := by
     obtain ⟨v, hv, -⟩ := hL.pass
@@ -221,6 +223,13 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     segI.okRs segI.wI segI.okI hi) fun s2 h2 ↦ ?_
   obtain ⟨ht, -⟩ := h2
   have hPre := hpre s2 ht
+  obtain rfl : yp.1.pages = np := hPre.1.pageCount
+  -- what the worker writes: the call's blocks, off its stack
+  have hWW : ∀ q, WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q →
+      InRegions (bl ++ own) q ∧ ¬ segK.Stk dc q := fun q hq ↦ by
+    obtain ⟨r, hr, h⟩ := hK.workerW_in hq
+    exact ⟨⟨r, hr, h⟩, fun hs ↦
+      (hso.live_safe (hso.live_of_lv hr) h).2 (scratchRet_of_scratch (hstk q hs))⟩
   obtain ⟨dm, pcm⟩ := s2
   have hpc0 : pcm = Kraken.label! segTramp := ht.pc
   subst hpc0
@@ -237,7 +246,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       · exact absurd hx.1 (by omega)
       · exact h1 (hf.out_stack hx).1
   -- the worker
-  refine Eventually.bind (hW σ c.plan yp p (Pass.bs n c.threads) (launchEnv c ob bp) hc hd ha hpg hs hcv es pcs pg np
+  refine Eventually.bind (hW σ c.plan yp p (Pass.bs n c.threads) (launchEnv c ob bp) hc hd ha hpg hs hcv es pcs
+    pg yp.1.pages
     dm hPre) fun s3 h3 ↦ ?_
   rcases h3 with ⟨hpc3, hrsp3, hpost⟩ | hstop
   swap
@@ -335,21 +345,33 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   let m : MachineData := { s4.data with dmem := st.data.dmem }
   have hitM : (dm.dmem.get? dc.X.it).isSome := hkm _ (by rw [hit0]; rfl)
   have hk4' : Kept st.data.dmem s4.data.dmem := fun q hq ↦ hk4 q (hk3 q (hkm q hq))
-  have hsoC : SameOutside st.data.dmem s4.data.dmem
-      (fun q ↦ σ.own q ∨ scratch m 0 q ∨ G q ∨ (st.data.dmem.get? q).isNone) := by
+  have hsame : SameOutside st.data.dmem s4.data.dmem (fun q ↦ σ.own q ∨
+      scratch c.m0 (c.S + segRunFrame) q ∨
+      WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
+      TableMem tbw' q ∨ False ∨ (st.data.dmem.get? q).isNone) := by
     intro q hq
     by_cases hqi : q = dc.X.it
     · subst hqi; rw [hit4, hit0]
-    have hnst : ¬ segK.Stk dc q := fun h ↦ hq (.inr (.inr (.inl (.inl (hstk q h)))))
+    have hnst : ¬ segK.Stk dc q := fun h ↦ hq (.inr (.inl (hstk q h)))
     rw [hso4 q hqi, hso3 q ?_, hd0 q hnst hqi]
     rintro (hx | hx | hx | hx)
     · exact hq (.inl hx)
     · exact hnst (scrStk q hx)
     · rcases hx with hx | hx
       · rw [hlo, hhi] at hx
-        exact hq (.inr (.inr (.inl (.inr (.inl (hWW q hx).1)))))
-      · exact hq (.inr (.inr (.inl (.inr (.inr hx)))))
-    · exact hq (.inr (.inr (.inr (isNone_of_kept hkm hx))))
+        exact hq (.inr (.inr (.inl hx)))
+      · exact hq (.inr (.inr (.inr (.inl hx))))
+    · exact hq (.inr (.inr (.inr (.inr (.inr (isNone_of_kept hkm hx))))))
+  have hsoC : SameOutside st.data.dmem s4.data.dmem
+      (fun q ↦ σ.own q ∨ scratch m 0 q ∨ G q ∨ (st.data.dmem.get? q).isNone) := fun q hq ↦
+    hsame q fun hx ↦ hq (by
+      rcases hx with h | h | h | h | h | h
+      · exact .inl h
+      · exact .inr (.inr (.inl (.inl h)))
+      · exact .inr (.inr (.inl (.inr (.inl (hWW q h).1))))
+      · exact .inr (.inr (.inl (.inr (.inr h))))
+      · exact h.elim
+      · exact .inr (.inr (.inr h)))
   have hgift' : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone := fun q hq ↦
     (hgift q hq).imp_right (isNone_of_kept hkm)
   have hpostC : RtPost c.rt 0 σ σ' G m s4.data := by
@@ -434,7 +456,9 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       · exact h1
     · exact hitKS.1 h
     · exact hitKS.2 h
-    · exact hitCells j hj k hk hin
+    · obtain ⟨v, hv, hyp⟩ := hL.pass
+      obtain ⟨r, hr, h⟩ := hK.cell_in (hv.owns_lt hyp hj hk) hin
+      exact hitLive r (hso.live_of_lv hr) h
   -- for the call's kit, which has the worker's kit's heap
   have hranK : ∀ j < segs, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (bl' j)
       s4.data.dmem := fun j hj ↦ (hran4 j hj).of_heap rfl
@@ -473,16 +497,33 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       fw (o := 1000) (by decide) (by decide) h.counts, fw (o := 992) (by decide) (by decide) h.rows,
       fw (o := 64) (by decide) (by decide) h.inTask, fw (o := 744) (by decide) (by decide) h.zero,
       fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
-  refine ⟨own ++ nb, σ', tbw', ⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass, hL.passE,
-    hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_, hslot, hblk,
-      fun j hj ↦ ⟨hranK j hj,
-        (hranK j hj).fixups (workerKit_fixups c.KSreads c.KSentries) (hblk j hj)⟩⟩,
-      fun b hb ↦ ?_⟩
-  · rw [← List.append_assoc]; exact hS
-  · intro b hb
+  -- the dispatch's effect, for the merge
+  have E : LaunchEff c yp p n ob pg bl own nb (fun _ ↦ False) σ tb st.data.dmem σ' tbw'
+      s4.data.dmem :=
+    { kept := hk4'
+      same := hsame
+      frame := fk
+      own := hgift'
+      live := fun x hx ↦ (hliveC x).2 (.inr (.inl hx))
+      fresh := fun x hx hn ↦ ⟨(hpostC.2.2.1.2.2 x hx).2.2.2.2.1, fun q hq ↦
+        handed_src (hnewC x hx hn) hq⟩
+      apart := hpostC.2.2.1
+      nb := ⟨fun b hb ↦ ⟨(List.mem_filter.mp hb).1, (hnbN b hb).1⟩,
+        List.Pairwise.filter _ hpostC.2.2.1.2.1⟩
+      step := hstw
+      table := htb4
+      tableNew := htN }
+  have hsegs : RanSegs c yp p n ob pg bl' (own ++ nb) s4.data.dmem := by
+    refine ⟨List.mem_append_left _ hob, fun j hj b hb ↦ ?_, hslot, hblk, fun j hj ↦ ⟨hranK j hj,
+      (hranK j hj).fixups (workerKit_fixups c.KSreads c.KSentries) (hblk j hj)⟩⟩
     have hf := hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) b hb
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩))
     exact List.mem_append_right _ (List.mem_filter.mpr ⟨hbl, decide_eq_true hf⟩)
+  refine ⟨own ++ nb, σ', tbw', ⟨⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass,
+    hL.passE, hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hsegs,
+    hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS fun j hj x hx ↦
+      (hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) x hx).1⟩
+  · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
     · have hbl := (List.mem_filter.mp hb).1
