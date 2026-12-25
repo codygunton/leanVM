@@ -191,7 +191,10 @@ def KeptOff (R : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
 def SavedOff (R : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ KeptOff R m.dmem m'.dmem
 
-/-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
+/-- **WARNING**: `Saved` says that every mapped byte stays mapped. This is false of glibc, which can unmap pages of its own; a separate change repairs it
+(`TCB-runtime.md`).
+
+The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
 `σ'`, the live blocks are apart from the runtime's memory and from each other and mapped, and the

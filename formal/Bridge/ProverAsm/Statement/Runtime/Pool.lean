@@ -1019,15 +1019,12 @@ def StaticsReady [Kraken.Labels] (S : Nat) (σ : RtState) (rs : List (BitVec 64 
 
 /-- **The statics' values that the setups count on**: `ENV_LOCK` is free (else a reader waits); `DLSYM` is the image's `1`, or `0` (no
 such function), or the address of `__pthread_get_minstack` (the code calls any other word); the dispatcher has no spawn hook, and its
-`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.)
-PROPOSED, not decided by the user: std's stored stack size `MIN` is `0` (not read yet) or 2 MiB plus one. It means that the process runs with `RUST_MIN_STACK` unset: with a
-smaller value a worker's stack could be too small for a job (`Sw`). -/
+`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.) -/
 def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
   WordAt d (addrOf envLockLabel) 4 0 ∧
     (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
       WordAt d (addrOf minStackDlsymLabel) 8 (addrOf minStackFnLabel).toNat) ∧
-    WordAt d (spawnHooksCell tb) 8 0 ∧ (∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b) ∧
-    (WordAt d (addrOf spawnMinLabel) 8 0 ∨ WordAt d (addrOf spawnMinLabel) 8 (2097152 + 1))
+    WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
 
 /-- The byte `p` is in one of the regions `rs`. -/
 def InStatics (rs : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop := ∃ r ∈ rs, InRange r.1 r.2 p
@@ -1098,16 +1095,23 @@ def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     ∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ σ.live ∧ (σ.thr i, threadBytes) ≠ (wp, workerBytes * T) ∧
       (WordAt d (onceAddr wp i) 4 0 → threadOf d wp i = σ.thr i)
 
-/-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, and the vtables of the
-two closures that a worker's start calls. -/
+/-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, the vtables of the
+two closures that a worker's start calls, and the `tls_index`es of `CURRENT` and `SPAWN_HOOKS`. -/
 def ThreadGot (q : BitVec 64) : Prop :=
-  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨ InRange (addrOf handleVtableLabel) 40 q
+  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨ InRange (addrOf handleVtableLabel) 40 q ∨
+    InRange (addrOf currentTlsIndexLabel) 16 q ∨ InRange (addrOf spawnHooksTlsIndexLabel) 16 q
 
-/-- **These words' values**: each slot holds its function (the final link binds eagerly, as for `runtimeSyms`), and each vtable the closure's code. -/
+/-- `ThreadGot`, and the `tls_index` of `WORKER_ID`, which a worker's start reads too. It has a name of its own because the prover's code also reads
+that index: contracts list it among their own regions, so `WorkerMem`, which is off these regions, cannot hold it. -/
+def ThreadRo (q : BitVec 64) : Prop := ThreadGot q ∨ InRange (addrOf workerIdTlsIndexLabel) 16 q
+
+/-- **These words' values**: each slot holds its function (the final link binds eagerly, as for `runtimeSyms`), each vtable the closure's code, and
+the offset in each `tls_index` is `0` (a local-dynamic access). -/
 def ThreadImage (d : DataMem) : Prop :=
   (∀ l ∈ threadSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
     WordAt d (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat ∧
-    WordAt d (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat
+    WordAt d (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat ∧
+    ∀ l ∈ [currentTlsIndexLabel, spawnHooksTlsIndexLabel, workerIdTlsIndexLabel], WordAt d (addrOf l + 8#64) 8 0
 
 /-- **What a worker's thread writes at its start and while it waits, started or not**: its record (`RtState.thr`), its
 thread-local words `startLocals`, and the statics `startStatics`. A worker can start at any time after the setup, so also
@@ -1124,9 +1128,9 @@ def StartApart [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64
     ∀ w, 0 < w → w < T → NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8
 
 /-- **The threads' own memory at a dispatch** with two threads or more: what a worker's start writes and the GOT slots of the threads' code are data
-memory, `StartApart`, and these slots' and vtables' words in place (`ThreadImage`). So a claim, which reads its `WORKER_ID` and allocates from unmapped memory, is off them. -/
+memory, `StartApart`, and these slots', vtables' and indexes' words in place (`ThreadImage`). So a claim, which reads its `WORKER_ID` and allocates from unmapped memory, is off them. -/
 def StartReady [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
-  2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadGot q → (d.get? q).isSome) ∧ StartApart σ T tbs ∧ ThreadImage d
+  2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadRo q → (d.get? q).isSome) ∧ StartApart σ T tbs ∧ ThreadImage d
 
 /-- **The memory of the pool's threads**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle; worker `0` is the dispatcher, whose handle is never set);
 each of the `T` workers' `WORKER_ID` word, in its block of thread-local storage at `tbs i`, what a worker's start writes
@@ -1158,6 +1162,8 @@ def Woken (T : Nat) (wp : BitVec 64) (thr : Nat → BitVec 64) (d d' : DataMem) 
 and wake up. They write only `LateFree` (which stays data memory, the array as `Woken` says), the runtime's memory and memory that was
 unmapped. The runtime's memory holds what such a thread uses besides: its stack, its descriptor, and the blocks of its spawn that
 it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped.
+`d'` is the memory of a linearized view (LibraryView, `TCB-runtime.md`): a thread can be inside a call of the C library when the site's wait ends, and then the real bytes
+of the runtime need not meet its invariant. View and real memory agree on every byte that the runtime does not own. Nothing says that the threads are quiet.
 It holds when nothing happens (`Late.refl`), and one such change after another is one (`Late.trans`). -/
 structure Late (rt : Runtime) (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 64) (σ : RtState) (d : DataMem) (σ' : RtState)
     (d' : DataMem) : Prop where

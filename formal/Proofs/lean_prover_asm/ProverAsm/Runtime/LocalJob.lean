@@ -53,7 +53,7 @@ abbrev LocalMid [Kraken.Labels] (D : Disp) :=
 among those that may have changed, and the entries of the workers' array as `Woken` says. -/
 def LocalReal [Kraken.Labels] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (d : DataMem) : Prop :=
-  LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ D.Ctr q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U A W Q γ d ∧
+  LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U A W Q γ d ∧
     Woken D.T D.wp D.σ.thr D.m.dmem d
 
 /-- The footprint of claim `c`. -/

@@ -273,7 +273,7 @@ def InlineDispatchPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool w
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
 dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes); and the memory of the pool's
-threads (`WorkerMem`: their thread blocks, thread-local words, statics and GOT slots), ready for the dispatch (`StartReady`). The pool's memory is none
+threads (`WorkerMem`: their thread blocks, thread-local words, statics and GOT slots), ready for the dispatch (`StartReady`); and the `tls_index` of `WORKER_ID`, which a worker's start reads: it is in none of the regions but, where a contract names it, its own. The pool's memory is none
 of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
 bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
@@ -291,6 +291,8 @@ def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (
     NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
     (∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q) ∧
+    (2 ≤ T → ∀ q, InRange (addrOf workerIdTlsIndexLabel) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf workerIdTlsIndexLabel, 16)) ∧
     StartReady σ T sc.tbs m.dmem
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
@@ -1249,7 +1251,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
-    (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p → ¬ J p) ∧
+    (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p ∨ (2 ≤ T ∧ ThreadRo p) → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)

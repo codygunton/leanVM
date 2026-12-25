@@ -195,10 +195,6 @@ first thread to need it made (`LazyKey::lazy_init`). A new worker sets it before
 def dtorsKeyLabel : Label :=
   "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS"
 
-/-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
-def spawnHooksTlsIndexLabel : Label :=
-  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@TLSLD"
-
 /-- The C library's functions that `TOPOLOGY`'s setup calls through a GOT slot, besides `runtimeSyms`, `hrkLibcSyms`
 and `open64` (`HrkImage`). -/
 def topoLibcSyms : List Label := ["sched_getaffinity", "sysconf", "close", "lseek64", "fstat64", "stat64"]
@@ -448,9 +444,6 @@ def PoolImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : Mac
     WordAt m.dmem (addrOf topoStrWriteTable + 24#64) 8 (addrOf topoWriteStr).toNat ∧
     (addrOf ".LCPI1071_0").toNat % 16 = 0 ∧ (addrOf hrkPathError).toNat % 4 = 0
 
-/-- The `tls_index` of the local-dynamic access to `CURRENT`, the thread's own handle. -/
-def currentTlsIndexLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@TLSLD"
-
 /-- What a new worker's start reads of the loaded image besides `poolConsts`, `SPAWN_HOOKS`' `tls_index` and the slots
 of `PoolSlots`: two `tls_index`es, the
 two vtables, and `__errno_location`'s GOT slot. The sequential view puts the start inside the setup. -/
@@ -476,34 +469,46 @@ def WorkerImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : M
       GotApart r.1 r.2) ∧
     (addrOf dtorsKeyLabel).toNat % 8 = 0
 
+/-- **The statics of std whose values `TOPOLOGY`'s setup keeps** (`StdUsable`) and that it does not write:
+`min_stack_size`'s `DLSYM`, and `SPAWN_HOOKS` in the block of thread-local storage at `tb`. -/
+def topoKeptStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(addrOf minStackDlsymLabel, 8), (spawnHooksCell tb, 16)]
+
 /-! ## The contracts -/
 
-/-- **`TOPOLOGY`'s setup**, on the dispatcher, whose block of thread-local storage is `σ.tls 0`: called with `TOPOLOGY` data memory that
+/-- **`TOPOLOGY`'s setup**, on the dispatcher, whose block of thread-local storage is `σ.tls 0`, the block `tb` that
+`__tls_get_addr` gives it (`TlsGetAddrSpec`): called with `TOPOLOGY` data memory that
 does not wrap around, off the scratch stack and the return address, apart from the runtime's GOT slots, not the runtime's, and either not initialized
-(its `Once` word is the image's `3`) or complete with a valid count, with std's statics in place (`StaticsReady`, `StdUsable`, `RandomStatics` in `RandomInit`), the constants and slots of the image that it reads (`OnceVtable`, `RandomInit`,
+(its `Once` word is the image's `3`) or complete with a valid count, with std's statics in place (`StaticsReady`, `StdUsable`, `RandomStatics` in `RandomInit`), these and `TOPOLOGY`
+off what `hashmap_random_keys` only reads (`hrkReads`: the setup writes them before it reads those), the statics whose values it
+keeps off all that it writes (`topoKeptStatics`), the constants and slots of the image that it reads (`OnceVtable`, `RandomInit`,
 `TopoImage`), with
 `__errno_location`'s GOT slot in place, which `Once::call` loads (`OnceErrnoSlot`), the direction flag clear and RSP `8` modulo `16`. It reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY` and `topoStatics`, statics it does not take (`NoGift`), leaving the hole alone (`HoleKept`), the blocks it leaves live
 taken from the runtime (`NewFromRt`), std's statics usable; then
-`num_threads()` is some `T ≥ 1`, below `2 ^ 32`: the count of the affinity mask (at most 1024), or, if that call fails, the C library's count of online processors, of which
-this is assumed. These facts about the statics are hypotheses: they are the program's
+`num_threads()` is some `T ≥ 1`. **TopoNoWrap**: the sum of the two counts does not wrap, `T < 2 ^ 64`. The setup of the pool needs it: it adds the counts modulo `2 ^ 64`, and stores the
+sum as the array's length. The pinned initializer stores a literal `0` as the second count (234654), so the sum is one word. These facts about the statics are hypotheses: they are the program's
 memory, not the runtime's, so the runtime's invariant cannot state them. Or it stops: it allocates, and can panic. -/
-def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! topologyInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
+    (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
       NoWrap (addrOf topologyLabel) 24 ∧
-      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
+      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ∀ r ∈ hrkReads, ¬ InRange r.1 r.2 p) ∧
       GotApart (addrOf topologyLabel) 24 ∧
-      (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 32, TopologyAt T m.dmem) ∧
-      StaticsReady S σ (topoStatics (σ.tls 0)) (InRange (addrOf topologyLabel) 24) m ∧ StdUsable (σ.tls 0) m.dmem ∧
+      (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem) ∧
+      StaticsReady S σ (topoStatics (σ.tls 0))
+        (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ ∃ r ∈ hrkReads, InRange r.1 r.2 p) m ∧
+      StaticsReady S σ (topoKeptStatics (σ.tls 0))
+        (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics (σ.tls 0)) p) m ∧ StdUsable (σ.tls 0) m.dmem ∧
       OnceVtable S σ topoOnceVtableLabel topoOnceClosureLabel (addrOf topologyLabel + 16#64) m ∧ RandomInit S σ m ∧ TopoImage S σ (σ.tls 0) m ∧
       OnceErrnoSlot S m ∧ Apart (addrOf topologyLabel) 24 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ'
         (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics (σ.tls 0)) p) m m' ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ T < 2 ^ 32 ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧ StdUsable (σ.tls 0) m'.dmem ∧ RandomStatics m'.dmem)
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ T < 2 ^ 64 ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧ StdUsable (σ.tls 0) m'.dmem ∧ RandomStatics m'.dmem)
 
-/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
+/-- **The pool's setup**, on the dispatcher, whose block of thread-local storage `σ.tls 0` is the `tb` that `__tls_get_addr`
+gives it: called while `POOL` is data memory and not initialized, with
 `num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
 runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
 and the return address, and writes the 16 bytes of `POOL` and, with two threads or more, `spawnStatics`, statics it does not take (`NoGift`),
@@ -517,21 +522,24 @@ come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's th
 
 Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
 goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
+memory, a large `T` ends in `capacity_overflow` and nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots; and, with two threads or more, std's statics in place (`StaticsReady`, `StdUsable`), none of them in
+address, apart from the GOT slots; and, with two threads or more, `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`: else std lists
+`SPAWN_HOOKS`' destructor in a thread-local of the dispatcher that is not in `spawnStatics`), `off` the
+`@DTPOFF` of `SCRATCH` (`ScratchDtpoff`), std's statics in place
+(`StaticsReady`, `StdUsable`), none of them in
 `POOL`, `TOPOLOGY` or `GLOBAL_PANIC_COUNT`; and, as the setup calls `Once::call`, `__errno_location`'s GOT slot in place
 (`OnceErrnoSlot`), the image's constants and slots that it, its callees and a worker's start read (`OnceVtable`, `SpawnHooksIndex`, `PoolSlots`, `PoolImage`, `WorkerImage`),
 `TOPOLOGY` and `GLOBAL_PANIC_COUNT` off what it writes (`PoolInitSep`), the direction flag clear and RSP `8` modulo `16`. That the runtime owns none of these statics after the setup, so that a dispatch can ask it
 (`WorkerMem`), follows: `NoGift`. -/
-def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
+def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ T < 2 ^ 32 ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧ PoolInitSep S σ m ∧
+    (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧ TopologyAt T m.dmem ∧ T < 2 ^ 64 ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧ PoolInitSep S σ m ∧
       OnceVtable S σ poolOnceVtableLabel poolOnceClosureLabel (addrOf poolLabel + 8#64) m ∧
       Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
       (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
       GotApart (addrOf poolLabel) 16 ∧
-      (2 ≤ T → StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
+      (2 ≤ T → CxaThreadAtexitLinked ∧ ScratchDtpoff off ∧ StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
         InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p ∨
           InRange (addrOf poolOnceVtableLabel + 32#64) 8 p) m ∧
         SpawnHooksIndex S σ (σ.tls 0) m ∧ PoolSlots S σ (σ.tls 0) m ∧ PoolImage S σ (σ.tls 0) m ∧ WorkerImage S σ (σ.tls 0) m) ∧

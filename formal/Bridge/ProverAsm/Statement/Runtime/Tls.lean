@@ -87,7 +87,8 @@ def startLocals : List (Label × Nat) := [
   ("_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF", 16)]
 
 /-- **The statics that a worker's thread writes when it starts**: `std`'s counter of thread ids, its key for the destructors,
-and the lock (with its spin lock) of the table of the threads' guard pages. -/
+and the lock (with its spin lock) of the table of the threads' guard pages. The code of a worker writes the counter only if its `CURRENT` is
+still `0` at its first wait (`prover-x86v3clmul.s`, 233875), which its start excludes; the key only if it is `0`. No claim may touch them in any case. -/
 def startStatics : List (Label × Nat) := [
   ("_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER", 8),
   ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", 16),
@@ -98,6 +99,13 @@ def startStatics : List (Label × Nat) := [
 def threadSyms : List Label :=
   ["__errno_location", "pthread_setspecific", "pthread_self", "pthread_setname_np", "pthread_key_create",
     "pthread_key_delete"]
+
+/-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
+def spawnHooksTlsIndexLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- The `tls_index` of the local-dynamic access to `CURRENT`, the thread's own handle. -/
+def currentTlsIndexLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@TLSLD"
 
 /-- The vtable of a worker's closure, and the function at `24` that the new thread calls. -/
 def startVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.19"

@@ -61,7 +61,7 @@ waiting caller also sets a bit of the RUNNING word (1 becomes 5, `OnceRunning`),
 the two values from the begin on. The callers in the pinned code ask only whether the word is 0. A caller whose first load reads 0 runs no `cmpxchg`.
 
 The contract also takes for granted what is no move here: the workers' sleep and wake-up, and the pool's own words but the
-counter. Four parts of it are NAMED ASSUMPTIONS of their own, because no clause and no theorem gives them
+counter. Five parts of it are NAMED ASSUMPTIONS of their own, because no clause and no theorem gives them
 (`TCB-runtime.md`):
 
 - **StackViews**: the workers' real stacks, which are data memory, correspond to legal places of the model (`Placed`): they are apart from each other and from all that a
@@ -73,8 +73,11 @@ counter. Four parts of it are NAMED ASSUMPTIONS of their own, because no clause 
   stop (proved: `ProverAsm/Runtime/Progress.lean`). Assumed of the pinned pool: each worker that can go on gets processor time, each
   library call returns or stops, and a caller that waits in `Once::call` is woken after the word is published, whatever
   other wake-ups come before;
-- **WaitEnds**: finitely many workers join, each adds one to `Pool::exited` after its last claim, and none joins after `Pool::entry` is
-  closed. With `QuietWait.ends`, which each site proves, the site's wait then ends.
+- **WaitEnds**: from some moment of the site's wait on, no other thread writes `Pool::entry` or `Pool::exited`, and at that moment `AllLeft` holds: finitely many joins happen (a worker joins a dispatch only when it
+  sees a new generation, and the generation is fixed after the opening), each is followed by one add to `Pool::exited` after the worker's last claim, and none happens after
+  `Pool::entry` is closed. From such a moment on the site's steps are those of `QuietWait.ends`, which each site proves: it reads only the counts and its slots, which nobody writes any more. So the wait ends.
+  (Before the call of `drain` nothing is assumed: `QuietOpen` has a bound on the steps that holds against all writes of the others);
+- **LateStartFails**: the start of a worker, or its wait, can fail and end the process. It is no stop of a claim and is not in `stop`. It is assumed that it does not happen (`TCB-runtime.md`).
 
 That several workers allocate at once is a fact about this abstract machine: their calls are moves in some order. That all contracts
 hold together is shown on one host that runs code one instruction after the other (`contracts_hold`): it shows only that they do not
@@ -120,8 +123,14 @@ namespace Disp
 /-- The stack of worker `w`'s claims: `S` bytes, and the return address. -/
 def Stk (D : Disp) (w : Nat) (q : BitVec 64) : Prop := InRange (D.stk w - BitVec.ofNat 64 D.S) (D.S + 8) q
 
-/-- The pool's counter. -/
-def Ctr (D : Disp) (q : BitVec 64) : Prop := InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q
+/-- The address of the workers' array: the `Pool`'s word at `poolWorkers`. -/
+def wp (D : Disp) : BitVec 64 := BitVec.ofNat 64 (wordOf D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8)
+
+/-- **The pool's words that move while claims run and that the machine does not follow**: the counter, and the parker words of the workers that had
+started, which the site's wake-up and the workers write (so their values at the real call of `drain` are not `m`'s, `QuietOpen`). -/
+def Ctr (D : Disp) (q : BitVec 64) : Prop :=
+  InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
+    ∃ i, 0 < i ∧ i < D.T ∧ WordAt D.m.dmem (onceAddr D.wp i) 4 0 ∧ InRange (parkerOf D.m.dmem D.wp i) 4 q
 
 /-- The bytes that hold a worker's number: the running thread's `WORKER_ID` at `cell`, and, if the entry's facts about them
 hold, each worker's own (`__tls_get_addr` gives a claim its worker's block, so it reads its number there). -/
@@ -131,11 +140,8 @@ def Id (D : Disp) (q : BitVec 64) : Prop :=
 /-- The claims' stacks, and the running thread's stack below `drain`'s frame. -/
 def Stacks (D : Disp) (q : BitVec 64) : Prop := (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q
 
-/-- The address of the workers' array: the `Pool`'s word at `poolWorkers`. -/
-def wp (D : Disp) : BitVec 64 := BitVec.ofNat 64 (wordOf D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8)
-
 /-- **The bytes that each worker has for itself**: the claims' stacks and the workers' numbers; and two parts that no claim may
-touch: the running thread's stack below `drain`'s frame (but for a claim's stack placed there), and the pool's counter. -/
+touch: the running thread's stack below `drain`'s frame (but for a claim's stack placed there), and the pool's counter and parker words (`Ctr`). -/
 def Local (D : Disp) (q : BitVec 64) : Prop :=
   D.Stacks q ∨ D.Id q ∨ D.Ctr q
 
@@ -158,13 +164,14 @@ return address and the slots of the dispatch site's frame that it reads before i
 def Fixed [Kraken.Labels] (D : Disp) (q : BitVec 64) : Prop :=
   DispatchStatics D.cell q ∨ InRange (D.job.vtable + BitVec.ofNat 64 vtableCall) 8 q ∨
     InRange (addrOf globalPanicCountLabel) 8 q ∨ (∃ w < D.T, InRange (D.idAt w) 8 q) ∨ InRange (rspOf D.m) 8 q ∨
-    ¬ GotApart q 1 ∨ (2 ≤ D.T ∧ ThreadGot q) ∨ D.slot q
+    ¬ GotApart q 1 ∨ (2 ≤ D.T ∧ ThreadRo q) ∨ D.slot q
 
 /-- **The site's slots stay as they are during the dispatch**: they are data memory off the memory that `drain`, the pool's threads and
-the runtime use. (That no claim writes a `slot` is in `Disp.Fixed`, and that none touches a `priv` in `Disp.Barred`.) -/
+the runtime use, and off all that the pool's code reads elsewhere: a worker can read it from the opening on, before the site has written a `priv`. (That no claim writes a `slot` is in `Disp.Fixed`, and that none touches a `priv` in `Disp.Barred`.) -/
 def SlotsOk [Kraken.Labels] (D : Disp) : Prop :=
   ∀ q, D.slot q ∨ D.priv q → (D.m.dmem.get? q).isSome ∧ ¬ scratchRet D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.PoolBar q ∧
-    OffRt D.σ D.T D.tbs D.off D.lines q
+    OffRt D.σ D.T D.tbs D.off D.lines q ∧ ¬ DispatchStatics D.cell q ∧ ¬ InRange (D.job.vtable + BitVec.ofNat 64 vtableCall) 8 q ∧
+    ¬ InRange (addrOf globalPanicCountLabel) 8 q ∧ ¬ ThreadRo q
 
 /-- `d'` is another view of the memory `d`: the same shared bytes, any mapped bytes in `Local`. -/
 def View (D : Disp) (d d' : DataMem) : Prop :=
@@ -354,7 +361,7 @@ structure PoolThere [Kraken.Labels] (S T : Nat) (tbs : Nat → BitVec 64) (off :
   start : StartReady σ T tbs m.dmem
   ids : WorkerIdsOk S T tbs off cell σ lines m
   far : ∀ q, PoolMem (reg m .rdi) wp T m.dmem q ∨ DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
-      LateMem σ T tbs q ∨ ThreadGot q →
+      LateMem σ T tbs q ∨ ThreadRo q →
     OffRt σ T tbs off lines q ∧ ¬ scratchRet m (S + drainFrame) q
   apart : ∀ q, PoolMem (reg m .rdi) wp T m.dmem q → ¬ DispatchStatics cell q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q
   late : LateOff σ (reg m .rdi) wp T tbs cell
@@ -398,38 +405,40 @@ state of `J`, until it calls `drain` with RSP and RDI as at `m`. On the way each
 - is an atomic access (`AtomicAt`) to the generation, or to the parker word of a worker that has started; or
 - is a futex wake (`FutexWakePre`), whose stack is in `drain`'s scratch stack.
 
-So the site uses no byte that a claim may touch, but by the pool's own words. And the site does go on (`ends`).
+So the site uses no byte that a claim may touch, but by the pool's own words. And the site reaches the call, WHATEVER the other threads do: `μ` is a bound on the instructions that are left. Each instruction (and each futex wake)
+makes it smaller, and no write of the others makes it larger. The site has no loop here that waits for another thread: the wake loop goes once over the workers' entries.
 
 `m` is a SEQUENTIAL VIEW of the call: the state in which the site would call `drain` if no other thread had done anything. The job is checked from it. It is no fact of the
 real call: there the counter, `Pool::entry` and `Pool::exited` can have moved, and claims can have run. The clauses permit the view: `m`'s memory is `o`'s, but for the site's own slots,
-`drain`'s stack and the pool's words (`same`), and the site's slots hold in it what they hold at the real call (`last`). No footprint holds a byte of `priv` or of `drain`'s
+`drain`'s stack, and the pool's words that the site itself writes in the window: `Pool::entry`, the generation, and the parker words of workers that have started (`same`). All that is data memory in `m` is so
+at `o` (`mapped`). A worker that has started in `m` had started at `o`, with the same handle (`woken`): `m` invents no start, so each end that is reached from `o` is one that `Late` admits from `m`. And the site's slots hold in it what they hold at the real call (`last`). No footprint holds a byte of `priv` or of `drain`'s
 stack, so each input of the job is the same at the opening, at the view and at each moment between. -/
-structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState) (tbs : Nat → BitVec 64)
-    (slot priv : BitVec 64 → Prop) (o : MachineState) (m : MachineData) (J : MachineState → Prop) : Prop where
+structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState)
+    (slot priv : BitVec 64 → Prop) (o : MachineState) (m : MachineData) (J : MachineState → Prop) (μ : MachineState → Nat) : Prop where
   shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 v
   opens : step1In exe (fun _ ↦ False) (InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8) o fun st ↦
     WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 ∧ J st
   same : ∀ q, ¬ priv q → ¬ scratchRet m (S + drainFrame) q → ¬ InRange (reg m .rdi) 8 q →
-    ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → ¬ LateFree σ wp T tbs q → m.dmem.get? q = o.data.dmem.get? q
+    ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → (∀ i, 0 < i → i < T → WordAt o.data.dmem (onceAddr wp i) 4 0 →
+      ¬ InRange (parkerOf o.data.dmem wp i) 4 q) → m.dmem.get? q = o.data.dmem.get? q
+  mapped : ∀ q, (m.dmem.get? q).isSome → (o.data.dmem.get? q).isSome
+  woken : Woken T wp σ.thr m.dmem o.data.dmem
   others : ∀ st d, J st → OthersOpen T (reg m .rdi) wp σ.thr (fun q ↦ slot q ∨ priv q ∨ scratchRet m (S + drainFrame) q ∨
     InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1) st.data.dmem d →
-    J ⟨{ st.data with dmem := d }, st.pc⟩
+    J ⟨{ st.data with dmem := d }, st.pc⟩ ∧ μ ⟨{ st.data with dmem := d }, st.pc⟩ ≤ μ st
   quiet : ∀ st, J st →
     (st.pc = Kraken.label! drainLabel ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rdi) ∨
     (∃ a : BitVec 64 × Nat, (∃ i < T, a = (wp + BitVec.ofNat 64 (workerBytes * i + workerThread), 8) ∨ a = (onceAddr wp i, 4) ∨
         a = (wp + BitVec.ofNat 64 (workerBytes * i + workerParked), 1)) ∧
       step1In exe (fun q ↦ slot q ∨ priv q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1 ∨ InRange a.1 a.2 q)
-        (fun q ↦ priv q ∨ InRange (rspOf m) 8 q) st J) ∨
+        (fun q ↦ priv q ∨ InRange (rspOf m) 8 q) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
     (∃ a : BitVec 64 × Nat, (a = (reg m .rdi, 8) ∨ ∃ i, 0 < i ∧ i < T ∧ WordAt st.data.dmem (onceAddr wp i) 4 0 ∧
         a = (parkerOf st.data.dmem wp i, 4)) ∧
-      AtomicAt exe [a] st ∧ step1In exe (InRange a.1 a.2) (InRange a.1 a.2) st J) ∨
+      AtomicAt exe [a] st ∧ step1In exe (InRange a.1 a.2) (InRange a.1 a.2) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
     ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧ FutexWakePre S' st.data ∧ st.data.df = false ∧
-      ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st'
+      ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st' ∧ μ st' < μ st
   last : ∀ st, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m → st.data.df = false ∧
     ∀ q, priv q ∨ InRange (rspOf m) 8 q ∨ InRange (reg m .rdi) 8 q → st.data.dmem.get? q = m.dmem.get? q
-  ends : ∀ st, J st → Eventually (fun st post ↦ step1 exe st post ∨ st.pc = Kraken.label! "syscall" ∧
-      ∀ st', RetOf (fun m m' ↦ NoEffectPost (S + drainFrame) m m' ∧ m'.df = false) st.data st' → post st')
-    (fun st ↦ st.pc = Kraken.label! drainLabel ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rdi) st
 
 /-- **What a dispatch site does before the workers are gone.** `drain` returns to the dispatcher while claims of other workers may
 still run. From the return of the call on, entered at a state of `J` (`QuietOpen`) with `m`'s stack, whatever the other threads write (`OthersWait`), the site is in a state
@@ -488,8 +497,10 @@ and the workers' scratches in place, apart from the GOT slots (`CellsGot`) and o
 open with nobody joined yet in the sequential view `m` of the call (`QuietOpen`), for a site that leaves the workers' memory alone until they
 are gone (`QuietWait`), and a job that is safe on the machine (`Safe`) for all legal places of the claims' stacks (`Placed`) with an
 end that meets `Post`: the machine either reaches
-a stop that the claims may reach (`stop`: with none, it does not stop), or the END OF THE SITE'S WAIT, at the instruction `out`, in a state of the site's `I`, where `Post`
-holds of the memory for some ghost state.
+a stop that the claims may reach (`stop`: with none, it does not stop; this rests on the named assumptions LateStartFails, "the threads' ghost memory", LibraryView and OneGhost of
+`TCB-runtime.md`), or the END OF THE SITE'S WAIT, at the instruction `out`, in a state of the site's `I`, where `Post`
+holds of the memory for some ghost state. (This memory is a view: it agrees with the real one on every byte that the runtime does not own; workers that did not join can still be
+inside the C library, LibraryView in `TCB-runtime.md`.)
 
 The job's `Post` must hold for every real end, not only for the machine's: the claims' stacks and the counts are others (`EndMem`), and the pool's threads may have
 started late, slept or woken (`Late`). So a `Post` that states a byte of a worker's stack or record, of another worker's thread-local words, of the runtime's memory or
@@ -501,13 +512,13 @@ sites): this run is among those that stop (`StopsOk`), and nothing is said of it
 def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (wp : BitVec 64) (o : MachineState) (m : MachineData),
+    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
     DrainPre S T job cell c 0 m → cell = tbs 0 + addrOf workerIdDtpoffLabel → RtAt rt σ m.dmem →
     TlsScratch σ T tbs off lines m.dmem → CellsGot T tbs off →
     (∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) → PoolThere S T tbs off cell σ lines job wp m →
     CounterRoom T job.tasks c →
     WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 → WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0 →
-    QuietOpen Host.exe rt S T wp σ tbs slot priv o m J → QuietWait Host.exe (reg m .rdi) slot m J out I → StopsOk stop →
+    QuietOpen Host.exe rt S T wp σ slot priv o m J μ → QuietWait Host.exe (reg m .rdi) slot m J out I → StopsOk stop →
     (∀ stk mem, Placed S T stk σ m mem →
       let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,
         WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩

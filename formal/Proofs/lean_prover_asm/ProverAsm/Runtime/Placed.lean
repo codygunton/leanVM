@@ -39,7 +39,7 @@ structure EntryAt [Kraken.Labels] (D : Disp) : Prop where
   idAt : ∀ i, D.idAt i = D.tbs i + addrOf workerIdDtpoffLabel
   rt : RtAt D.rt D.σ D.m.dmem
   tls : TlsScratch D.σ D.T D.tbs D.off D.lines D.m.dmem
-  loc : ∀ q, scratch D.m (D.S + drainFrame) q ∨ D.Id q ∨ D.Ctr q →
+  loc : ∀ q, scratch D.m (D.S + drainFrame) q ∨ D.Id q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q →
     OffRt D.σ D.T D.tbs D.off D.lines q ∧ (D.m.dmem.get? q).isSome
   cell : ∀ q, D.Id q → ¬ scratch D.m (D.S + drainFrame) q
   bar : ∀ q, D.Barred q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧
@@ -94,8 +94,8 @@ theorem counts_pool {p q : BitVec 64} (h : Counts p q) : InRange p poolBytes q :
   unfold InRange at *
   bv_omega
 
-theorem ctr_pool {D : Disp} {q : BitVec 64} (h : D.Ctr q) : InRange (reg D.m .rdi) poolBytes q := by
-  unfold Disp.Ctr poolCounter at h
+theorem ctr_pool {p q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 poolCounter) 8 q) : InRange p poolBytes q := by
+  unfold poolCounter at h
   unfold poolBytes
   unfold InRange at *
   bv_omega
@@ -161,6 +161,31 @@ omit [Host] in
 theorem live_mapped [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     {q : BitVec 64} (hq : InRange b.1 b.2 q) : (d.get? q).isSome := mapped_at (h.2.1.2.2 b hb).1 hq
 
+omit [Host] in
+/-- A parker word is in its worker's record, a live block. -/
+theorem prk_rec {d : DataMem} {wp q : BitVec 64} {i : Nat} (h : InRange (parkerOf d wp i) 4 q) : InRange (threadOf d wp i) threadBytes q := by
+  unfold parkerOf threadParker at h
+  unfold threadOf threadBytes
+  unfold InRange at *
+  bv_omega
+
+/-- The parker words of `Disp.Ctr` are pool's memory, data memory, and among what the threads write (`LateFree`). -/
+theorem EntryAt.prk (E : EntryAt D) {i : Nat} {q : BitVec 64} (h0 : 0 < i) (hi : i < D.T) (hw : WordAt D.m.dmem (onceAddr D.wp i) 4 0)
+    (h : InRange (parkerOf D.m.dmem D.wp i) 4 q) : PoolMem (reg D.m .rdi) D.wp D.T D.m.dmem q ∧ (D.m.dmem.get? q).isSome ∧
+      LateFree D.σ D.wp D.T D.tbs q ∧ ¬ InRange D.wp (workerBytes * D.T) q := by
+  obtain ⟨r1, r2⟩ := E.there.live.2.2.1 i hi hw
+  have h' := prk_rec h
+  refine ⟨⟨E.there.two, .inr (.inr ⟨i, hi, hw, h⟩)⟩, live_mapped E.rt r1 h', .inl (.inl (.inl ⟨i, h0, hi, .inl ?_⟩)),
+    apart_off (live_apart E.rt.2.1.2.1 _ r1 _ E.there.live.2.1 r2) (E.rt.2.1.2.2 _ r1).2.1 (E.rt.2.1.2.2 _ E.there.live.2.1).2.1 h'⟩
+  rw [← (E.there.live.2.2.2 i h0 hi).2.2 hw]
+  exact h'
+
+/-- A byte off the pool's memory (`Disp.Barred`) is none of `Disp.Ctr`: for `LocalJob.bytes`. -/
+theorem EntryAt.not_ctr (E : EntryAt D) {q : BitVec 64} (h : ¬ D.Barred q) : ¬ D.Ctr q := by
+  rintro (h' | ⟨i, h0, hi, hw, h'⟩)
+  · exact h (.inl (.inl (ctr_pool h')))
+  · exact h (.inl (.inr (.inl (E.prk h0 hi hw h').1)))
+
 theorem EntryAt.cell_mapped (E : EntryAt D) {w : Nat} (hw : w < D.T) {q : BitVec 64}
     (h : InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) : (D.m.dmem.get? q).isSome :=
   mapped_at (E.tls w hw).1.2.2.2.2.2.2.2.2.1 h
@@ -195,7 +220,13 @@ theorem EntryAt.ok (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) : E
   case loc =>
     intro q hq
     have key : scratch D.m (D.S + drainFrame) q ∨ D.Id q ∨ D.Ctr q →
-        OffRt D.σ D.T D.tbs D.off D.lines q ∧ (D.mem.get? q).isSome := fun h ↦ ⟨(E.loc q h).1, P.mapped (E.loc q h).2⟩
+        OffRt D.σ D.T D.tbs D.off D.lines q ∧ (D.mem.get? q).isSome := fun h ↦ by
+      rcases h with h | h | h | ⟨i, h0, hi, hw, h⟩
+      · exact ⟨(E.loc q (.inl h)).1, P.mapped (E.loc q (.inl h)).2⟩
+      · exact ⟨(E.loc q (.inr (.inl h))).1, P.mapped (E.loc q (.inr (.inl h))).2⟩
+      · exact ⟨(E.loc q (.inr (.inr h))).1, P.mapped (E.loc q (.inr (.inr h))).2⟩
+      · obtain ⟨h1, h2, -⟩ := E.prk h0 hi hw h
+        exact ⟨(E.there.far q (.inl h1)).1, P.mapped h2⟩
     rcases hq with (h | h) | h
     · obtain ⟨h1, h2 | ⟨h2, h3, -⟩⟩ := P.stk h
       · exact key (.inl h2)
@@ -391,7 +422,9 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     refine h10 q ?_
     rintro ((h' | h' | h') | h' | ⟨w, hw, h'⟩ | ⟨c, hc, h'⟩)
     · exact b1 h'
-    · exact E.arr_pool hq (ctr_pool h')
+    · rcases h' with h' | ⟨i, h0, hi, hw, h'⟩
+      · exact E.arr_pool hq (ctr_pool h')
+      · exact (E.prk h0 hi hw h').2.2.2 hq
     · exact E.arr_pool hq (counts_pool h')
     · exact b3 h'
     · exact b4 w hw h'
@@ -436,11 +469,16 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
   · exact fun ha q hm ↦ hl.kept q (h9 ha q hm)
   · intro q hq
     have hr : ¬ RtMem D.σ D.T D.lines D.m.dmem q := fun h' ↦ hq (.inr (.inl h'))
-    refine (hl.same q ?_).trans (h10 q fun h' ↦ hq (h'.imp (.imp id (.imp id .inl)) id))
+    refine (hl.same q ?_).trans (h10 q fun h' ↦ hq (h'.imp (fun h' ↦ ?_) id))
     rintro (h' | h' | h')
     · exact hq (.inl (.inr (.inr (.inr ((lateFree_congr r7).1 h')))))
     · exact hr (own q h')
     · exact hr (un q h')
+    · rcases h' with h' | (h' | ⟨i, h0, hi, hw, h'⟩) | h'
+      · exact .inl h'
+      · exact .inr (.inl h')
+      · exact .inr (.inr (.inr (E.prk h0 hi hw h').2.2.1))
+      · exact .inr (.inr (.inl h'))
   · refine Woken.congr (fun i hi k hk ↦ ent i hi k (by unfold workerBytes; omega)) ?_
     have := hl.woken
     rw [r7.2] at this
@@ -470,12 +508,12 @@ abbrev dispFor [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 
 machine reaches a stop that the claims may reach, or the end of the site's wait with the job's post in the real memory. The
 place in the post's `Disp` does not matter: `LocalReal` does not read it. -/
 theorem LocalJob.drain [Host] {rt : Runtime} {S T off c : Nat} {cell : BitVec 64} {job : Job} {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} {o : MachineState} {m : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} {μ : MachineState → Nat} {o : MachineState} {m : MachineData}
     {U A : Prop} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
     (hd : DrainSpec rt S cell off) (hgot : CellsGot T tbs off) (hpre : DrainPre S T job cell c 0 m) (hcell : cell = tbs 0 + addrOf workerIdDtpoffLabel)
     (hret : ∀ p, InRange (rspOf m) 8 p → OffRt σ T tbs off lines p) (hroom : CounterRoom T job.tasks c)
     (hen : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0) (hex : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0)
-    (hopen : QuietOpen Host.exe rt S T (dispFor rt S T tbs off job cell σ lines c m slot priv stop (fun _ ↦ 0) m.dmem).wp σ tbs slot priv o m J₀)
+    (hopen : QuietOpen Host.exe rt S T (dispFor rt S T tbs off job cell σ lines c m slot priv stop (fun _ ↦ 0) m.dmem).wp σ slot priv o m J₀ μ)
     (hwait : QuietWait Host.exe (reg m .rdi) slot m J₀ out I) (hstop : StopsOk stop)
     (E : ∀ stk mem, EntryAt (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem))
     (hslot : ∀ stk mem, (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem).SlotsOk)
@@ -493,7 +531,7 @@ theorem LocalJob.drain [Host] {rt : Runtime} {S T off c : Nat} {cell : BitVec 64
     have := (rspOf m).isLt
     bv_omega
   refine hd T job c σ tbs lines
-    (fun γ M ↦ LocalReal (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk₀ mem₀) U A W Q γ M) slot out priv J₀ I stop _ o m hpre hcell
+    (fun γ M ↦ LocalReal (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk₀ mem₀) U A W Q γ M) slot out priv J₀ I stop μ _ o m hpre hcell
     E0.rt E0.tls hgot (fun p hp ↦ ?_) E0.there hroom hen hex hopen hwait hstop fun stk mem hP ↦ ⟨hslot stk mem, ?_⟩
   · exact (split p hp).elim (fun h ↦ (E0.loc p (.inl h)).1) (hret p)
   · obtain ⟨B, hB⟩ := J stk mem hP

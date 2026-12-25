@@ -275,7 +275,7 @@ theorem drainPostAnyOrder_of_end [Kraken.Labels] {D : Disp} {Loc : Type}
     (hsince : Since D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), g⟩ γ K D.m.dmem m'.dmem) (hg : GhostOk D.rt D.T γ m'.dmem)
     (hrest : ∀ w < D.T, AtRest D.tbs D.off γ m'.dmem w) (hran : RanTo D.T steps l0 D.m.dmem cs s)
     (htiles : Tiles D.T D.first D.job.tasks cs)
-    (hsame : ∃ d, Same d s.1 ∧ SameOutside d m'.dmem (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ (D.Ctr q ∨ Counts (reg D.m .rdi) q) ∨ Free q ∨
+    (hsame : ∃ d, Same d s.1 ∧ SameOutside d m'.dmem (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ (InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg D.m .rdi) q) ∨ Free q ∨
       (RtMem D.σ D.T D.lines D.m.dmem q ∧ ¬ InWords K q)))
     (hK : ∀ b ∈ K, b ∈ H m'.dmem)
     (hH : ∀ b ∈ H m'.dmem, b ∈ γ.rt.live ∧ (∀ w < D.T, b ∉ γ.tok w) ∧
