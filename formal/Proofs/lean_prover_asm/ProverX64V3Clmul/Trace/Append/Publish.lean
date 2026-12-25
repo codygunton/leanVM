@@ -1902,7 +1902,7 @@ theorem append_site_rt {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   have he := regions_commute ht
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     (regions_confined ht) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
     (freeFrame_none _ _ _) (regions_raceFree ht) (fun _ hp ↦ hp.elim) he.upTo m
