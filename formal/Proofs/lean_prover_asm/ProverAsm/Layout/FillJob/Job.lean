@@ -13,9 +13,9 @@ import ProverAsm.Heavy
 
 `fillJobSpec_of`: the five `FillCtx::runs` trampolines, each placed in the code, meet the pool's contract on every
 job of their table's fill (`FillJobSpec`), under the block closures' contracts (`ArithBlockSpec`, `SetBlockSpec`,
-`DerefBlockSpec`, `JumpBlockSpec`, `KeccakBlockSpec`) and `memcpy`'s, all with `Sb` bytes of stack, `2 Sb + 51600 ≤ S`
-(`KECCAK`'s frame is the largest). `fillJob_admissible_of`: so each table's fill's job meets the premises of
-`DrainSpecLinearizable` (`fillJob_admissible`).
+`DerefBlockSpec`, `JumpBlockSpec`, `KeccakBlockSpec`) and `memcpy`'s, all with `Sb` bytes of stack: `Sb + 51600 ≤ S` for
+`KECCAK`, whose frame is the largest, and `2 Sb + 4256 ≤ S` for the others. `fillJob_admissible_of`: so each table's
+fill's job meets the premises of `DrainSpecLinearizable` (`fillJob_admissible`).
 -/
 
 namespace ProverAsm.Contract.Layout
@@ -36,7 +36,8 @@ theorem fillJobSpec_of (hpA : Placed ProverX64V3Clmul.Witness.Closure0Closure24.
     (hpK : Placed ProverX64V3Clmul.Witness.Closure0Closure2.code kK) {rt : Runtime} {S Sb off : Nat}
     {cell : BitVec 64} (hA : FillJobArith.ArithBlockSpec rt Sb) (hSt : FillJobSet.SetBlockSpec rt Sb)
     (hD : FillJobDeref.DerefBlockSpec rt Sb) (hJ : FillJobJump.JumpBlockSpec rt Sb)
-    (hK : FillJobKeccak.KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : 2 * Sb + 51600 ≤ S) :
+    (hK : FillJobKeccak.KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : 2 * Sb + 4256 ≤ S)
+    (hSk : Sb + 51600 ≤ S) :
     FillJobSpec rt S off cell := by
   intro v kind hk T tbs y vt a Fresh d0 Ready
   have hkind : kind ∈ ProverAsm.Model.Witness.Tables.tables := (List.of_mem_zip hk).2
@@ -60,7 +61,8 @@ theorem fillJob_admissible_of (hpA : Placed ProverX64V3Clmul.Witness.Closure0Clo
     (hpK : Placed ProverX64V3Clmul.Witness.Closure0Closure2.code kK) {rt : Runtime} {S Sb off : Nat}
     {cell : BitVec 64} (hA : FillJobArith.ArithBlockSpec rt Sb) (hSt : FillJobSet.SetBlockSpec rt Sb)
     (hD : FillJobDeref.DerefBlockSpec rt Sb) (hJ : FillJobJump.JumpBlockSpec rt Sb)
-    (hK : FillJobKeccak.KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : 2 * Sb + 51600 ≤ S)
+    (hK : FillJobKeccak.KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : 2 * Sb + 4256 ≤ S)
+    (hSk : Sb + 51600 ≤ S)
     {v : TableVtable} {kind : TableKind} (hk : (v, kind) ∈ tableKinds) (T : Nat) (tbs : Nat → BitVec 64)
     (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (hl : FillLayout kind a)
     (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)])
@@ -79,8 +81,8 @@ theorem fillJob_admissible_of (hpA : Placed ProverX64V3Clmul.Witness.Closure0Clo
         ReadySteps Inv Inv (fun _ ↦ ()) Ready (fillSteps kind a) job.tasks ∧ InvSame Same Inv ∧
         ReadySame Same Ready ∧ FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ d, AlignedWords (fillWords d)) ∧
         Linearizable Inv Same (fillSteps kind a) (fun _ ↦ ()) (fillEff kind a) T :=
-  fillJob_admissible (fillJobSpec_of hpA hpS hpD hpJ hpK hA hSt hD hJ hK hmc hS) hk T tbs y vt a Fresh d0 hl hT56 hcell
-    halign
+  fillJob_admissible (fillJobSpec_of hpA hpS hpD hpJ hpK hA hSt hD hJ hK hmc hS hSk) hk T tbs y vt a Fresh d0 hl hT56
+    hcell halign
 
 end
 
