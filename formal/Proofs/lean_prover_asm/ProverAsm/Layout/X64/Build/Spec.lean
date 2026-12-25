@@ -144,8 +144,8 @@ the workers' cells are apart from the GOT slots by `PoolReady`'s `TlsScratch` (`
 S4 carrying `X4` and `TabKeep` is `s4X` with `fillStep4`, its `free` the runtime's (`Contracts`). -/
 theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp Sf Ss : Nat}
     {cell tb : BitVec 64} {off : Nat}
-    (hearly : ∀ σs T pool wp sc a m0, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 →
-      Early k rt S σs T pool wp cell tb sc a m0)
+    (hearly : ∀ σs T pool wp (sc : Scratches) a m0, sc.off = off →
+      BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Early k rt S σs T pool wp cell tb sc a m0)
     (hrest : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
       Rest k rt S σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M) :
     BuildSpec rt S Sj Sl Sb Sp Sf Ss cell tb off (Host.addrOf (k + 118)) (Host.addrOf (k + 2656)) proveBuildLoc := by
@@ -154,7 +154,7 @@ theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp 
   have hcg' : ∀ i < T, GotApart (scratchCell (sc.tbs i) sc.off) scratchCellBytes :=
     fun i hi l hl j hj hin =>
       ProverAsm.Runtime.TlsScratch.gotApart h.2.2.2.2.1.2.2.2.1 hi hin l hl j hj (by simp [InRange])
-  refine (hearly σs T pool wp sc a m0 h).bind fun st1 h1 => ?_
+  refine (hearly σs T pool wp sc a m0 hoff h).bind fun st1 h1 => ?_
   rcases h1 with ⟨g, M, hL, hA⟩ | hs
   · exact (s4X hp h hS8 (by omega : Sj + 8 ≤ S) hC.2.2.2.2.2.2.2.2.1 hSp hpad hnc
       (runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg') (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg')

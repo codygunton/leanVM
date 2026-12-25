@@ -11,6 +11,9 @@ to `drain`'s call (`toS`); parked and started, to its thread's parker word (`cWP
 worker's `Once` word `0` at the start and the parker word `parkerOf`, `fresh_parker`). The workers' array is
 kept since the start (`array_kept`): the dispatch writes only the `Pool` and the parker words (`PoolW`).
 
+The facts at the loop's cuts carry a lower bound `n` on `t` (`PWn`, `PWP`): each step from worker `t + 1` to the
+next head raises it, so the loop ends (`T - n`, with `n ≤ t < T - 1`).
+
 - `cWH_step`: worker `t + 1`'s head.
 -/
 
@@ -28,11 +31,16 @@ set_option Elab.async false
 section
 variable [Host]
 
-/-- The facts at a parked started worker `t + 1`: `PWt`'s; its `Once` word `0` at the start, ghost 91 its thread's
-parker word. -/
+/-- The facts at worker `t + 1`'s head, for some `t` at least `n`: `PWt`'s. -/
+def PWn (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, n ≤ t ∧ PWt rt σs T pool wp cell sc k tb it m0 t g d
+
+/-- The facts at a parked started worker `t + 1`, for some `t` at least `n`: `PWt`'s; its `Once` word `0` at the
+start, ghost 91 its thread's parker word. -/
 def PWP (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t, PWt rt σs T pool wp cell sc k tb it m0 t g d ∧ WordAt m0.dmem (onceAddr wp (t + 1)) 4 0 ∧
+    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, n ≤ t ∧ PWt rt σs T pool wp cell sc k tb it m0 t g d ∧ WordAt m0.dmem (onceAddr wp (t + 1)) 4 0 ∧
     g 91 = parkerOf m0.dmem wp (t + 1)
 
 end
@@ -106,7 +114,7 @@ theorem toS (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
 theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
-    (hAa : A.aliases.lookup inTaskS = some (4, 0)) {t : Nat}
+    (hAa : A.aliases.lookup inTaskS = some (4, 0)) {n t : Nat} (hn : n ≤ t)
     (hP : PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g st.data) (ht : t + 2 < T)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + cWH.i))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σWW A cWH rD S' lim = true)
@@ -116,7 +124,7 @@ theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
     (hrun : ∀ σ, RunW rt σs T pool wp cell sc m0 σ st.data →
       RunW rt σs T pool wp cell sc m0 σ st1.data) :
     ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-      (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st1 := by
+      (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st1 := by
   obtain ⟨hPW, -, h89, h90⟩ := hP
   obtain ⟨⟨⟨hB, -⟩, -⟩, h83, h86, -, h87⟩ := id hPW
   set g' := gOf σWW (A.envAt k g st.data) with hg'
@@ -135,12 +143,12 @@ theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS
   have h90' : g' 90 = g 90 := rfl
   have h87' : g' 87 = addrOf ".LCPI325_0" := (hg 87 (by decide)).trans h87
   refine ⟨_, At2.next_out (B := cWH) (σ := σWW) (p := rD) (lim := lim) (H' := fun _ _ => False)
-    (P' := fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) hA hm hpc hok
+    (P' := PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) hA hm hpc hok
     (fresh_worker h hS8 hA hAr hAl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 rfl (by decide) hg (j := t + 2) ht h88
       (hA.kept.trans (hm.kept_ro hA.wf))) ?_
     (boundsD_at h hA (B := cWH) rfl rfl rfl (hg 17 (by decide)) h87' _)
     (fun q hq => hq.elim (fun hq => (hcov q hq).imp_right .inr) False.elim)
-    ⟨t + 1, PR.step hPW hg hm.df (hm.kept_ro hA.wf) hrun, by omega, h89', h90'.trans h90⟩⟩
+    ⟨t + 1, by omega, PR.step hPW hg hm.df (hm.kept_ro hA.wf) hrun, by omega, h89', h90'.trans h90⟩⟩
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
   · exact aliasD_at hA hAr hAa (B := cWH) (rest' := [(88, 24)]) rfl hg h87' _ q hq
@@ -242,20 +250,20 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     · exact absurd hb2 (h22 r2 b2 n2 hr2)
   · exact absurd hb (h22 r b n hr2)
 
-/-- **Worker `t + 1`'s head**: not parked or not started, to the next worker's head or, past the last, to `drain`'s
-call; parked and started, to its thread's parker word (`cWP`). -/
+/-- **Worker `t + 1`'s head**, `n ≤ t`: not parked or not started, to the next worker's head (the bound `n + 1`)
+or, past the last, to `drain`'s call; parked and started, to its thread's parker word (`cWP`). -/
 theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hS8 : 8 ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-      (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st) :
+      (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
+        (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWP
-        (PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+        (PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
         (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
-  obtain ⟨t, hP⟩ := hA.p
+  obtain ⟨t, hn, hP⟩ := hA.p
   have ht : t + 1 < T := hP.2.1
   have hPW := hP.1
   obtain ⟨⟨⟨hB, σ, hrw, -⟩, -⟩, h83, h86, -, h87⟩ := id hPW
@@ -275,8 +283,8 @@ theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       (SBool.cmp .eq .W64 (.var 90) (.bin .add .W64 (.lit 24) (.var 89))).eval (cWH.envAt k g st.data) = false →
       st1.pc = Host.addrOf (k + cWH.i) → edgeOk2 σWW cWH cWH rD S' dirtyD = true →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st1 :=
-    fun st1 hm hc hpc hok => toWH h hS8 hA (rest := [(88, 24)]) rfl rfl hAa hP
+        (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st1 :=
+    fun st1 hm hc hpc hok => toWH h hS8 hA (rest := [(88, 24)]) rfl rfl hAa hn hP
       (end_false hc hP.2.2.1 hP.2.2.2 hP.2.1) hm hpc hok
       (fun q hq => .inl (covered_all (fun _ _ => rfl) wWH_ok.2.2.2.2.2 hq)) (hrun hm (writes_of_edgeOk2 hok))
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWH ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
@@ -329,12 +337,13 @@ theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       rw [Nat.add_zero] at this
       exact hkA this
   refine .done _ (.inr (.inl ⟨_, At2.next (B := cWP) (σ := σWP) (p := rD + 1) (lim := dirtyD)
-    (H' := fun _ _ => False) (P' := PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
+    (H' := fun _ _ => False) (P' := PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) hA hm hpc
+    hok
     (fresh_parker h hS8 hA ⟨hB.2.1, hB.2.2.1, hit⟩ h83 h87 hP.2.1 h88 he ho h91
       (hA.kept.trans (hm.kept_ro hA.wf))) ?_
     (boundsD_at h hA (B := cWP) rfl rfl rfl (he 17 (by decide)) h87' _)
     (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim))
-    ⟨t, ⟨PR.step hPW (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) (hrun hm (writes_of_edgeOk2 hok)),
+    ⟨t, hn, ⟨PR.step hPW (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) (hrun hm (writes_of_edgeOk2 hok)),
       hP.2.1, (he 89 (by decide)).trans hP.2.2.1, (he 90 (by decide)).trans hP.2.2.2⟩, ho, h91⟩⟩))
   intro q hq
   simp only [cWP, aliasW, List.append_assoc, List.mem_append, List.mem_singleton] at hq
@@ -429,17 +438,18 @@ theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyD ++ limP) 
 head or, past the last, to `drain`'s call; else a futex wake (`FutexWakeSpec` with `Sw + 8 ≤ S` bytes of stack),
 to `cWF`. -/
 theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) {g : Nat → BitVec 64} {st : MachineState}
+    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) {n : Nat} {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWP
-      (PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
+        (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWF
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
+        (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
         (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
-  obtain ⟨t, hP, ho, h91⟩ := hA.p
+  obtain ⟨t, hn, hP, ho, h91⟩ := hA.p
   have ht : t + 1 < T := hP.2.1
   have hPW := hP.1
   obtain ⟨⟨⟨hB, σ, hrw, -⟩, -⟩, h83, h86, -, h87⟩ := id hPW
@@ -466,7 +476,7 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWP ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st1 hl => .done _ (.inr (.inr (toS h hA (rest := [(88, 24), (91, 4)]) rfl hAa hPW hl.1 hl.2.2 hok0
         (cov hc0 fun _ _ => rfl) (hrun hl.1 (writes_of_edgeOk2 hok0))))),
-      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := [(88, 24), (91, 4)]) rfl rfl hAa hP
+      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := [(88, 24), (91, 4)]) rfl rfl hAa hn hP
         (end_false hl.2.1.1 hP.2.2.1 hP.2.2.2 ht) hl.1 hl.2.2 hok1 (cov hc1 fun _ _ => rfl)
         (hrun hl.1 (writes_of_edgeOk2 hok1)))),
       fun st1 hl => ?_, trivial⟩
@@ -490,7 +500,7 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rw [← this, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega]
   refine (At2.call (B := cWF) (σ := []) (res := []) (resM := []) (p := rD) (lim := limP) (clim := []) (cp := [])
     (Rc := scratch st1.data Sw) (H' := fun _ _ => False)
-    (P' := fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d)
+    (P' := PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n)
     hA hm ⟨hpc, hret⟩ hwake ⟨⟨hpre.1, by rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]; rfl,
       .inr (by rw [show reg st1.data .rdx = _ from hm.regs _ _ rdx]; rfl)⟩, hm.df.trans hB.1⟩ rfl hok
     fun st2 hq => ?_).mono fun _ h => .inr (.inl ⟨_, h⟩)
@@ -508,7 +518,7 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     fun q hq => aliasD_at hA (rest := [(88, 24), (91, 4)]) rfl hAa (B := cWF) (rest' := []) rfl
       (fun j _ => hgc j) h87' _ q hq,
     boundsD_at h hA (B := cWF) rfl rfl rfl (hgc 17) h87' _, fun q hq => ?_,
-    ⟨t, PR.step hPW (fun j _ => hgc j) (hdf2.trans hB.1.symm) ((hm.kept_ro hA.wf).trans hsv.2)
+    ⟨t, hn, PR.step hPW (fun j _ => hgc j) (hdf2.trans hB.1.symm) ((hm.kept_ro hA.wf).trans hsv.2)
       (fun σ' hr => RunW.futex h hS8 hSw (hrun hm hw σ' hr) hk1 hrsp hso hsv.2),
       ht, (hgc 89).trans hP.2.2.1, (hgc 90).trans hP.2.2.2⟩⟩
   rcases hq with hq | hq
@@ -518,17 +528,17 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     · exact .inr (.inr (.inl (out hq)))
   · exact hq.elim
 
-/-- **After the futex wake**: to the next worker's head or, past the last, to `drain`'s call. -/
+/-- **After the futex wake**: to the next worker's head (the bound `n + 1`) or, past the last, to `drain`'s call. -/
 theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hS8 : 8 ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWF
-      (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st) :
+      (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
+        (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
         (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
-  obtain ⟨t, hP⟩ := hA.p
+  obtain ⟨t, hn, hP⟩ := hA.p
   have hPW := hP.1
   obtain ⟨⟨⟨hB, -⟩, -⟩, h83, -, -, -⟩ := id hPW
   have hrun : ∀ {S' : SState} {st1 : MachineState}, Match (cWF.envAt k g st.data) S' st1.data →
@@ -540,7 +550,7 @@ theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWF ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl => .done _ (.inr (toS h hA (rest := []) rfl hAa hPW hl.1 hl.2.2 hok0
         (fun q hq => .inl (covered_all (fun _ _ => rfl) hc0 hq)) (hrun hl.1 (writes_of_edgeOk2 hok0)))),
-      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := []) rfl rfl hAa hP
+      fun st1 hl => .done _ (.inl (toWH h hS8 hA (rest := []) rfl rfl hAa hn hP
         (end_false hl.2.1.1 hP.2.2.1 hP.2.2.2 hP.2.1) hl.1 hl.2.2 hok1
         (fun q hq => .inl (covered_all (fun _ _ => rfl) hc1 hq)) (hrun hl.1 (writes_of_edgeOk2 hok1)))), trivial⟩
 
