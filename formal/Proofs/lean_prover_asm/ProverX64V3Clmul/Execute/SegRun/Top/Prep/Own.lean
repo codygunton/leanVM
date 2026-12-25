@@ -57,6 +57,12 @@ theorem ownToNat_add {a : BitVec 64} {k : Nat} (h : a.toNat + k < 2 ^ 64) :
   rw [BitVec.toNat_add, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left k _) h), Nat.mod_eq_of_lt h]
 
+/-- The callee's stack and its return address end at the caller's: `F` the caller's frame and the callee's stack `W`
+(`segRunFrame_eq`), below the bound `N`. -/
+theorem calleeRet_le {r s F W N : Nat} (hF : F = 2448 + W) (h1 : s + F ≤ r) (h2 : r + 8 ≤ N) :
+    r - (s + F) + (s + W + 8) ≤ N := by
+  omega
+
 /-- The byte `b + i` is one of the `n` from `b`, `i < n`. -/
 theorem inRange_base_add {b : BitVec 64} {n i : Nat} (h : i < n) :
     InRange b n (b + BitVec.ofNat 64 i) := by
@@ -75,7 +81,8 @@ theorem vec_live {d : DataMem} {a : BitVec 64} {h : VecHdr} {len : Nat}
     simp at hle
     omega
   refine ⟨hl _ ?_, hle⟩
-  simp [VecHdr.block, hcap]
+  simp [VecHdr.block]
+  exact hcap
 
 /-- **The ghosts past `Prediction::own`'s call**: but its result's two words (`50`, `51`), the
 source's. -/
@@ -165,16 +172,22 @@ theorem frame_notCallee {d : DataMem} (h : Sofar c σ lv tb d) {m : MachineData}
     ¬ scratchRet m (c.S + WalkMem.walkFrame) (c.R + BitVec.ofNat 64 o) := fun hs ↦ by
   obtain ⟨hsb, -, hR, h1, h2⟩ := h.toNats
   have hn := segRunFrame_eq
+  unfold NoWrap at h2
+  have hw : c.sb.toNat + (c.S + WalkMem.walkFrame + 8) ≤ 2 ^ 64 := by
+    rw [hsb]
+    exact calleeRet_le (s := c.S) (F := segRunFrame) (W := WalkMem.walkFrame) hn h1 h2
+  have hr : c.R.toNat + o < 2 ^ 64 := by
+    clear hs
+    rw [hR]
+    omega64
   unfold scratchRet at hs
   rw [hrsp, c.callStk_base] at hs
-  unfold NoWrap at h2
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb]; omega64), hsb,
-    ownToNat_add (by rw [hR]; omega64), hR] at hs
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hw, hsb, ownToNat_add hr, hR] at hs
   omega
 
 /-- `Prediction::own`'s stack: `c.S + walkFrame` bytes below RSP `R - 8`, its frame among them. -/
 theorem own_stack : c.S + WalkMem.walkFrame - ownFrame + ownFrame = c.S + WalkMem.walkFrame :=
-  Nat.sub_add_cancel (show 128 ≤ c.S + 2792 by omega)
+  Nat.sub_add_cancel (show 128 ≤ c.S + 2688 by omega)
 
 /-- **A window of the frame from `R` on** is an area `Prediction::own` may read (RSP `R - 8`). -/
 theorem frame_area {m : MachineData} (h : Sofar c σ lv tb m.dmem) (hrsp : rspOf m = c.R - 8#64)
@@ -188,6 +201,10 @@ theorem frame_area {m : MachineData} (h : Sofar c σ lv tb m.dmem) (hrsp : rspOf
   · obtain ⟨-, -, hR, h1, h2⟩ := h.toNats
     have hn := segRunFrame_eq
     unfold NoWrap at h2 ⊢
+    rcases Nat.eq_zero_or_pos n with h0 | hpos
+    · have hlt := (c.R + BitVec.ofNat 64 o).isLt
+      rw [h0]
+      exact Nat.le_of_lt hlt
     rw [ownToNat_add (by rw [hR]; omega64), hR]
     omega64
   · rw [own_stack, e]
@@ -252,9 +269,10 @@ theorem ownPre_ready (hL : Layout c) {m : MachineData} (h : Sofar c σ lv tb m.d
   have hcA := vec_area h hrsp hpr.cursors hcL
   -- the result's bytes are apart from a live block's
   have hliveOut : ∀ {x : Region}, x ∈ σ.live → ∀ {q : BitVec 64}, InRange x.1 x.2 q →
-      ¬ InRange (c.R + 1024#64) 16 q := fun hx hq hin ↦
-    not_inRange_of_apart' (frame_apart_live h hx) hnwF (h.apart.2.2 _ hx).2.1
-      (frame_win_in (o := 1024) (by omega) hin) hq
+      ¬ InRange (c.R + 1024#64) 16 q := by
+    intro x hx q hq hin
+    exact not_inRange_of_apart' (frame_apart_live h hx) hnwF (h.apart.2.2 _ hx).2.1
+      (frame_win_in (o := 1024) (n := 16) (by omega) hin) hq
   refine
     { rt := ?_
       df := hdf
