@@ -170,7 +170,7 @@ theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
       · exact h.keep.same q fun hx ↦ hx.elim hi hin
   · -- the pool's memory
     have hpm := ProverX64V3Clmul.Runtime.poolMem_congr (p := p) (wp := wp) (T := c.X.T) (d := m'.dmem)
-      (d' := dd) (fun q hq ↦ hd1 q (hpool q (.inr (.inl hq)))) q
+      (d' := dd) (fun q hq ↦ hd1 q (hpool q ⟨h.T2, .inr (.inl hq)⟩)) q
     exact (hpost.2.2.2.2.1 q (hpm.mp hq)).1.imp_right (hnoneO q)
   · -- at the lock
     have hregs : ∀ r ∈ kr, reg st1.data r = reg st.data r := fun r hr ↦

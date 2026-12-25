@@ -230,10 +230,10 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       · exact sh sharedU_it
       · exact hgotM l hl i hi
   have hne : ∀ q, PoolMem p wp c.X.T m'.dmem q → q ≠ c.X.it := fun q hq e ↦ hpp'.itApart (e ▸ hq)
-  have hpp : PoolPre p wp c.X.T c.X.it c.X.cell σ' d'.dmem :=
-    hpp'.of_agree (fun q hq ↦ hd q (hq.elim (hne q) fun hs e ↦ hU.pub.itStatics (e ▸ hs))) hpp'.own
+  have hpp : 2 ≤ c.X.T → PoolPre p wp c.X.T c.X.it c.X.cell σ' d'.dmem := fun hT ↦
+    hpp'.of_agree hT (fun q hq ↦ hd q (hq.elim (hne q) fun hs e ↦ hU.pub.itStatics (e ▸ hs))) hpp'.own
   have hpm : ∀ q, PoolMem p wp c.X.T d'.dmem q ↔ PoolMem p wp c.X.T m'.dmem q :=
-    ProverX64V3Clmul.Runtime.poolMem_congr fun q hq ↦ hd q (hne q (.inr (.inl hq)))
+    ProverX64V3Clmul.Runtime.poolMem_congr_of fun hT q hq ↦ hd q (hne q ⟨hT, .inr (.inl hq)⟩)
   have hpf : ∀ q, PoolMem p wp c.X.T d'.dmem q → (d0.dmem.get? q).isSome → σ.own q :=
     fun q hq ↦ off q (hfr q ((hpm q).mp hq)).1
   -- The shared bytes after the setup: the pool's or shared before it.
@@ -272,10 +272,10 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       stkGot := hU.stkGot
       rt := ?_
       pub := ?_
-      pool := fun _ ↦ hpp
+      pool := hpp
       tls := ?_
       own := fun q hq ↦ ?_
-      mapped := fun q hq ↦ (shared q hq).elim (fun h ↦ hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h)
+      mapped := fun q hq ↦ (shared q hq).elim (fun h ↦ (hpp h.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q h)
         fun h ↦ hkd q (hU.mapped q h)
       linesApart := fun i hi q hq hfx ↦ ?_
       vt := ⟨⟨hU.vt.1.1.of_agree fun i hi ↦ ?_, hU.vt.1.2⟩, fun i hi ↦
@@ -333,7 +333,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
           (hU.mapped _ sharedU_it))
   · -- the shared bytes off the runtime's and the GOT
     rcases shared q hq with h | h
-    · exact ⟨hpp.own q h, fun _ ↦ gotApart_of_ownOrNone hrtm.2.2 (hfr q ((hpm q).mp h)).1⟩
+    · exact ⟨(hpp h.1).own q h, fun _ ↦ gotApart_of_ownOrNone hrtm.2.2 (hfr q ((hpm q).mp h)).1⟩
     · refine ⟨ownN q (hU.mapped q h) (hU.own q h).1, fun hn ↦ (hU.own q h).2 (hn 0 ?_)⟩
       exact Nat.lt_of_lt_of_le (Nat.zero_lt_of_lt hU.pub.w0) (Nat.le_refl _)
   · -- the lines apart from the rest

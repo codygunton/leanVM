@@ -230,7 +230,7 @@ end
 end GCtx
 
 /-- **The claim's hypotheses**: `GatheredRunSpec`'s and the trampoline's precondition, the callees' stacks inside
-the claim's. -/
+the claim's, worker `0`'s `SCRATCH` cell apart from the GOT slots (the contract's `CellsGot`). -/
 structure GCtx.Ok [Host] (x : GCtx) : Prop where
   gpOk : x.gp.Ok
   nPos : 0 < x.n
@@ -245,6 +245,7 @@ structure GCtx.Ok [Host] (x : GCtx) : Prop where
   claim : ClaimOf x.T x.job.tasks x.c
   pre : JobPre x.rt x.S x.T x.tbs x.off x.job x.cell x.Inv (fun p ↦ InRegions x.rs p) (fun _ _ ↦ True)
     (fun _ ↦ []) x.c x.σ0 x.lines x.m0
+  cellGot : GotApart x.cell0 scratchCellBytes
 
 end
 
@@ -409,9 +410,9 @@ theorem Ok.scr : x.scr.Ok := by
     fun l hl i hi hp ↦ (hx.offRt _ (.inr hp)).2.1 l hl i hi (inRange_one.mpr rfl)⟩, hx.tls, hx.T_pos,
     fun i hi p hin hp ↦ (hx.offRt p (.inr hp)).2.2 i hi hin, fun p hp ↦ ?_, ?_, ?_, fun p hp ↦ ?_,
     fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩
-  · -- the thread's scratch is apart from the GOT slots: its cell by `TlsScratch`, its lines a live block
+  · -- the thread's scratch is apart from the GOT slots: its cell by `CellsGot`, its lines a live block
     rcases hp with hp | hp
-    · exact ((hx.tls 0 hx.T_pos).2.2.2 p hp).2.1
+    · exact hx.cellGot.at_byte hp
     · obtain ⟨e, hi⟩ := inRange_base hp
       have hpos : 0 < (x.lines 0).2 := by
         rcases Nat.eq_zero_or_pos (x.lines 0).2 with h' | h'

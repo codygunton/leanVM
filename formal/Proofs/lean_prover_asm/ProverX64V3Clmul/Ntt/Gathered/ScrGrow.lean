@@ -369,7 +369,7 @@ theorem c27_reserve (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes tru
       subst hb
       exact fun ho ↦ hx.cell_rtMem (cell8_sub hcnw hp) (hown p ho)
     · rw [hrdi] at hin
-      exact ((hx.tls 0 hx.T_pos).2.2.2 _ (cell8_sub hcnw hin)).2.1 s hs i hi (inRange_one.mpr rfl)
+      exact hx.cellGot s hs i hi (cell8_sub hcnw hin)
   rw [reserveLbl_eq] at hpc
   let clim : List (Nat × Nat × Nat) := [(0, 0, 48), (5, 8, 24)]
   have hcl8 : ∀ a, InRange (x.cell0 + 8#64) 16 a → InLim env clim a := fun a h ↦ by

@@ -122,7 +122,7 @@ theorem Ok.got_byte {s : Label} (hs : s ∈ runtimeSyms) {p : BitVec 64} (hp : I
   have hg := hx.got.1 s hs
   have hm : (x.m0.dmem.get? p).isSome := by rw [← e]; exact hg.1.1 _ hi
   refine ⟨hm, fun h ↦ hx.stack_got h hs hi e, fun h ↦ ?_, ?_⟩
-  · exact ((hx.tls 0 hx.T_pos).2.2.2 p h).2.1 s hs _ hi (inRange_one.mpr e)
+  · exact hx.cellGot s hs _ hi (by rw [e]; exact h)
   · rintro (h | h | ⟨i, hi', h⟩)
     · exact hg.2.2 _ hi (by rw [e]; exact h)
     · exact some_none hm h
