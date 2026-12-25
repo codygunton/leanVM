@@ -20,7 +20,10 @@ precondition `FinishPre` is assembled by `FinishCall.finishPre_of` from:
   fixups' job's chain (the frame's `[704, 1048)`, which the job's walk reads) below `2 ^ 63`
   (`FixupsInv.low`; `hchain`, explicit: no existing fact bounds the stack's addresses);
 - the frame's words (`AtFin.slots`, `HeadSlots`): `steps` at `272` (`la`), the run's state at `120`
-  (`ra`), the `RowSet` at `992` (`ra + 48`) and the pair mask at `984`;
+  (`ra`), the `RowSet` at `992` (`ra + 48`) and the pair mask at `984`; the outputs' end at `104`
+  (`AtFin.wEnd`, `AtFin.model`'s words at `24`, `16` and `104`);
+- the run's counts (`AtFin.runCounts`, `ObjsHeld`'s `RunAt.counts`): the `Vec` at `ra + 24`, its
+  pointer `tot` and length `P`;
 - `steps`' header (`AtFin.lanesHdr`, from `ObjsHeld`);
 - the dispatching thread's pool environment (`PoolSite`) and the rest by dispatch (`FixRest`,
   `CntRest`, `FinRest`): explicit hypotheses.
@@ -83,6 +86,25 @@ theorem stk_iff (c : Ctx) (d : DataMem) (q : BitVec 64) :
   unfold Pool.FinishCall.stk scratchRet
   rw [e, show finS c + 2456 = c.S + segRunFrame + 8 by omega]
 
+/-- **The outputs' end at `AtFin`** (`R + 104`): the outputs' `Vec` (`AtFin.model`: base at `24`,
+length at `16`, end at `104`) is the cut's (`HeadPre`: `base`, `L`). -/
+theorem AtFin.wEnd (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L T : Nat}
+    (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) :
+    WordAt st.data.dmem (c.R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat := by
+  obtain ⟨_, gs, _, ob, _, -, -, -, -, -, -, -, -, h24, h104, h16, -⟩ := h.model
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  rw [eL, eb]
+  exact h104
+
+/-- **The run's counts at `AtFin`**: the `Run`'s `bytecode_count` `Vec` at `ra + 24`
+(`ObjsHeld`'s `RunAt.counts`). -/
+theorem AtFin.runCounts (h : AtFin c s t yp p n es' bl own σ tb st) :
+    ∃ hc P, VecHdrAt st.data.dmem (c.ra + 24#64) hc P := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hobj, -⟩ := h.model
+  obtain ⟨_, _, _, hc, pcs, _, _, -, hr, -⟩ := hobj
+  exact ⟨hc, pcs, hr.counts⟩
+
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
   have hp := h.base.sofar.rtPre
@@ -126,29 +148,35 @@ theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
 /-- **`FinishPre` at `AtFin`**: from the cut's facts (`SegRun.AtCut`, as `AtFin.cut` gives them),
 the thread's pool environment (`PoolSite`), `steps`' header (`AtFin.lanesHdr`) and the rest by
 dispatch (`FixRest`, `CntRest`, `FinRest`); the frame's words and the runtime's state from `AtFin`.
-`finish`'s stack is `finS c`, the run's state `ra`, `steps` `la`, the `RowSet` `ra + 48`. -/
+`finish`'s stack is `finS c`, the run's state `ra`, `steps` `la`, the `RowSet` `ra + 48`, the counts
+the run's (`AtFin.runCounts`: `P` at `hc.ptr`). -/
 theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L : Nat}
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
     (hcut : SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma c.ra L c.threads fx sb
       st.data.dmem)
     (halign : (rspOf c.m0).toNat % 16 = 8) (hchain : c.R.toNat + 1048 ≤ 2 ^ 63)
-    {Sw Sd Sa Sr Sm Sap Sf : Nat} {cell tot tbk : BitVec 64} {seg : Nat → BitVec 64} {P w0 : Nat}
-    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 : VecHdr} {len0 : Nat}
+    {Sw Sd Sa Sr Sm Sap Sf : Nat} {cell tbk : BitVec 64} {seg : Nat → BitVec 64} {w0 : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat}
     {B0 : List UInt8} {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
-    (hhdr : VecHdrAt st.data.dmem c.la h0 len0)
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
-    (C : CntRest (finS c) Sa c.R it base c.ra tot seg L P c.threads σ tbs off lines cell st.data.dmem)
-    (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra tot seg L P c.threads σ tbs off
+    (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
+      st.data.dmem)
+    (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
-    FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra tot seg L P c.threads w0 σ tbs
-      off lines fx sb c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem := by
+    FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
+      tbs off lines fx sb c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem := by
   obtain ⟨_, hs⟩ := h.slots
   have wMask : WordAt st.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) := by
     rw [show (2 ^ 55 - 2 : Nat) = 36028797018963966 by norm_num]
     exact hs.mask
-  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) hs.la wMask hs.ra hs.rows
-    hhdr F C N
+  have e32 : c.ra + 24#64 + 8#64 = c.ra + 32#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  have e40 : c.ra + 24#64 + 16#64 = c.ra + 40#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  have rsTot : WordAt st.data.dmem (c.ra + 32#64) 8 hc.ptr.toNat := by rw [← e32]; exact hcnt.2.1
+  have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
+  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) hs.la wMask hs.ra
+    (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -165,20 +193,21 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (halloc : RustAllocSpec c.rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true c.rt Sr)
     (hcpy : MemcpySpec Sm) {tbk : BitVec 64}
     (happ : ProverX64V3Clmul.Trace.Append.RowSetAppendSpec c.rt Sap Sw Sd tbk) (hfree : FreeSpec c.rt Sf)
-    {tot : BitVec 64} {seg : Nat → BitVec 64} {P w0 : Nat} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat} {h0 : VecHdr} {len0 : Nat} {B0 : List UInt8}
+    {seg : Nat → BitVec 64} {w0 : Nat} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
-    (hhdr : VecHdrAt st.data.dmem c.la h0 len0)
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
-    (C : CntRest (finS c) Sa c.R it base c.ra tot seg L P c.threads σ tbs off lines cell st.data.dmem)
-    (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra tot seg L P c.threads σ tbs off
+    (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
+      st.data.dmem)
+    (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
-      c.R it cell base c.ra tot seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
+      c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut halign hchain PS hhdr F C N) h.base.at'.1 h.base.at'.2 h.base.df
+    (h.finishPre hcut halign hchain PS hhdr hcnt F C N) h.base.at'.1 h.base.at'.2 h.base.df
 
 end
 

@@ -13,7 +13,8 @@ holds, sorted by where each fact comes from:
 - the dispatching thread's pool environment (`PoolSite`);
 - the runtime's state (`RtAt`);
 - the frame's place and the stack's bytes (`FrameSite`);
-- the frame's words `finish` reads at `272`, `984` and `992`, and `steps`' header;
+- the frame's words `finish` reads at `272`, `984`, `104`, `120` and `992`, the run's counts' `Vec`
+  (`rs + 24`), and `steps`' header;
 - the rest, by dispatch: `FixRest` (the fixups' dispatch's facts `FixSite` adds to those),
   `CntRest` (the count pass's, beyond `FixSite`'s), `FinRest` (`FinishPre`'s own).
 
@@ -75,9 +76,9 @@ structure FixRest (S Sw Sd : Nat) (R it cell base : BitVec 64) (L T : Nat) (σ :
 
 /-- **The count pass's facts beyond the fixups' dispatch's, the cut, the thread and the runtime**
 (`CntSite` but what `FixSite`, `HeadPre`, `FixOuts`, `PoolSite` and `RtAt` give): the allocation's
-stack, the count pass's vtable slot, the outputs' end and the run's state (`rs`: the counts at
-`tot`, `P` of them), the segments' count arrays (`seg`), the counts, the job's bytes; its `pool` the
-separations of the site's bytes from a pool `PoolPre` gives. -/
+stack, the count pass's vtable slot, the run's state's counts' words not wrapping, the segments'
+count arrays (`seg`), the counts, the job's bytes; its `pool` the separations of the site's bytes
+from a pool `PoolPre` gives. -/
 structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → BitVec 64) (L P T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (cell : BitVec 64)
     (d : DataMem) : Prop where
@@ -86,9 +87,6 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
   vtNw : NoWrap (vtA cntVt) (vtableCall + 8)
   vtOff : ∀ i < 8, ¬ stk R S (cntVtSlot + BitVec.ofNat 64 i) ∧ ¬ InRange it 1 (cntVtSlot + BitVec.ofNat 64 i) ∧
     ¬ σ.own (cntVtSlot + BitVec.ofNat 64 i)
-  wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat
-  rsTot : WordAt d (rs + 32#64) 8 tot.toNat
-  rsP : WordAt d (rs + 40#64) 8 P
   rsNw : NoWrap (rs + 32#64) 16
   segW : ∀ k < L, WordAt d (outW base k) 8 (seg k).toNat
   cnt : CountsApart tot seg L P cell
@@ -147,8 +145,10 @@ theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L
 
 /-- **`FinishPre` from its call site's facts**: the cut's (`HeadPre`, `FixOuts`), the thread's
 (`PoolSite`), the runtime's state (`RtAt`), the frame (`FrameSite`), the frame's words `finish`
-reads (`steps` at `272`, the pair mask `2 ^ 55 - 2` at `984`, the run's state at `120`, the `RowSet`
-at `992`), `steps`' header, and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`). -/
+reads (`steps` at `272`, the pair mask `2 ^ 55 - 2` at `984`, the outputs' end at `104`, the run's
+state `rs` at `120`, the `RowSet` at `992`), the run's counts (`P` of them at `tot`, the words at
+`rs + 32` and `rs + 40`), `steps`' header, and the rest by dispatch (`FixRest`, `CntRest`,
+`FinRest`). -/
 theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base rs tot : BitVec 64}
     {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
@@ -158,6 +158,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (PS : PoolSite T it cell w0 σ tbs off lines d) (hrt : RtAt rt σ d) (Fr : FrameSite S R σ d)
     (wSv : WordAt d (R + 272#64) 8 sv.toNat) (wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2))
     (wRs : WordAt d (R + 120#64) 8 rs.toNat)
+    (wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat)
+    (rsTot : WordAt d (rs + 32#64) 8 tot.toNat) (rsP : WordAt d (rs + 40#64) 8 P)
     (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
     (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
     (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
@@ -185,7 +187,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
       itGot := PS.pub.itGot, statLow := F.statLow, cellLow := F.cellLow
       cellOwn := fun i hi ↦ (PS.cellOff i hi).1
       itLow := F.itLow, vt := C.vt, vtNw := C.vtNw, vtOff := C.vtOff, wL := hh.wL, wBase := hh.wBase
-      wEnd := C.wEnd, wIt := hh.wIt, wRs := wRs, rsTot := C.rsTot, rsP := C.rsP, rsNw := C.rsNw
+      wEnd := wEnd, wIt := hh.wIt, wRs := wRs, rsTot := rsTot, rsP := rsP, rsNw := C.rsNw
       outs := ho.outs
       outNw := by have := ho.outLow; omega
       o64 := by have := ho.outLow; omega
