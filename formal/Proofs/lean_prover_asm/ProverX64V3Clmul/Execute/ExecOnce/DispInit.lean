@@ -131,7 +131,7 @@ theorem eo_setup56 {X : DispPool} {σc σ1 : RtState} {line : BitVec 64 × Nat} 
   have hf := hU.fr
   have hfsz : eoK.fsz = 2912 := rfl
   have ho : 56 + i < eoK.fsz := by omega
-  refine h.frame hU (inRange_of_lt _ ho) (not_headW hU (by omega) ho fun s hs ↦ ?_)
+  refine h.frame hU (DispKit.inRange_of_lt _ ho) (not_headW hU (by omega) ho fun s hs ↦ ?_)
   have hsl : s.1 + s.2.1 ≤ 56 := (by decide : ∀ s ∈ eoK.slots, s.1 + s.2.1 ≤ 56) s hs
   exact offSlot_of hf ho (by omega) (.inr (by omega))
 
@@ -189,7 +189,9 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
       eo_headK_of (X := (initCtx (eoCtx c X) p wp tbs).X) he2 hit hA (hS.regs.trans hrg)
         (hS.df.trans hdf) (fun i hi => (eo_setup56 hU hS hi).trans (hw i hi)) hS.inv
     obtain ⟨hd, hpreD⟩ := hdrain σ1 p wp tbs d1 hS
-    refine (disp_spec_atK eoD hp (lv := lvOf (run code jt pCuts 262 (lockS 2912)))
+    refine (disp_spec_atK (c := initCtx (eoCtx c X) p wp tbs) (σc := σ1) (lines := initLines line)
+      (n := (hs.length + 1023) / 1024) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) (PreD := PreD) eoD hp
+      (lv := lvOf (run code jt pCuts 262 (lockS 2912)))
       (Disp.dLock2.trans (by rw [Disp.dLock2]; rfl)) Disp.ok_dLock2 hSd hSw hwake
       (fun q hq => ⟨(hBf q hq).1, fun hsh => ?_⟩) hd hpreD ⟨hK, hT⟩).mono
       fun _ h => h.imp_right fun h => .inr ⟨σ1, p, wp, tbs, d1, hS, h⟩
