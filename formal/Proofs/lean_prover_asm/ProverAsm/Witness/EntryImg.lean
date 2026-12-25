@@ -390,13 +390,13 @@ theorem scratchAt {r : Bool} : ScratchAt (mem r) (scratchCell tb0 0) lineJ := by
   refine ⟨h0, h8, h16, ⟨0, h24, le_refl _⟩, ⟨1, h32, .inr rfl⟩, by decide, by unfold NoWrap; decide,
     fun i hi ↦ absurd hi (Nat.not_lt_zero _), hm, by unfold NoWrap; decide⟩
 
-theorem tlsScratch (P : LabelPlan) {r : Bool} : TlsScratch (σJ r) 1 (fun _ ↦ tb0) 0 (fun _ ↦ lineJ) (mem r) := by
+theorem tlsScratch {r : Bool} : TlsScratch (σJ r) 1 (fun _ ↦ tb0) 0 (fun _ ↦ lineJ) (mem r) := by
   intro i hi
   refine ⟨scratchAt, fun h ↦ (Nat.lt_irrefl 0 h).elim, fun j hj hij ↦ absurd (by omega) hij,
     fun p hp ↦ ?_⟩
   have h1 : 0x30000000 ≤ p.toNat ∧ p.toNat < 0x30000100 :=
     inRange_win (a := scratchCell tb0 0) (hi := 0x30000100) (by decide) (by decide) hp
-  refine ⟨fun h ↦ ?_, gotApart_win P (by omega) (.inr (by omega)), fun h ↦ absurd h (Nat.not_lt_zero _)⟩
+  refine ⟨fun h ↦ ?_, fun h ↦ absurd h (Nat.not_lt_zero _)⟩
   have := own_win h
   omega
 
@@ -436,7 +436,7 @@ theorem poolUninit (P : LabelPlan) : PoolUninit (mem false) :=
 theorem staticsOk_fresh (P : LabelPlan) : StaticsOk (σJ false) tb0 cell0 0 (MJ false) (mem false) := by
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
-    .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel), lineJ, tlsScratch P,
+    .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel), lineJ, tlsScratch,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, inTaskWord P, keysMapped P,
     keysNoWrap P, fun _ h ↦ Or.inl h⟩
@@ -528,13 +528,18 @@ theorem poolPre (P : LabelPlan) :
     exact absurd h0 once_ne
 
 /-- The ready path: the pool between two dispatches, of one worker. -/
-theorem poolReady (P : LabelPlan) :
-    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ cell0 scJ (mem true) :=
-  ⟨topologyAt P, poolPre P, ⟨0, tlsWord 0x40 8 0 (by decide) (by decide +kernel), Nat.one_pos⟩, tlsScratch P,
+theorem poolReadyCore (P : LabelPlan) :
+    ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ true) 1 poolJ wpJ cell0 scJ (mem true) :=
+  ⟨topologyAt P, poolPre P, ⟨0, tlsWord 0x40 8 0 (by decide) (by decide +kernel), Nat.one_pos⟩, tlsScratch,
     (congrArg (tb0 + ·) P.workerId).symm, by unfold NoWrap; decide, List.mem_cons_self,
     List.mem_cons_of_mem _ (List.mem_singleton_self _), fun i hi h0 ↦ by
       obtain rfl : i = 0 := by omega
       exact absurd h0 once_ne⟩
+
+/-- The pool ready for a call that dispatches: the dispatcher's `SCRATCH` cell is apart from the GOT slots too. -/
+theorem poolReady (P : LabelPlan) :
+    ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ cell0 scJ (mem true) :=
+  ⟨poolReadyCore P, fun _ _ ↦ gotApart_win (a := scratchCell tb0 0) P (by decide) (.inr (by decide))⟩
 
 theorem staticsOk_ready (P : LabelPlan) : StaticsOk (σJ true) tb0 cell0 0 (MJ true) (mem true) := by
   have hro : RodataSafe (σJ true) poolJ wpJ 1 (mem true) imageRegions := fun a ha ↦ by
@@ -557,7 +562,7 @@ theorem staticsOk_ready (P : LabelPlan) : StaticsOk (σJ true) tb0 cell0 0 (MJ t
       exact absurd hp (Nat.not_lt_zero _)
   unfold StaticsOk
   exact ⟨.inr ⟨1, topologyAt P⟩,
-    .inr ⟨1, poolJ, wpJ, scJ, rfl, rfl, poolReady P, hro, fun p h ↦ h.elim (fun h ↦ Or.inr ⟨rfl, h⟩)
+    .inr ⟨1, poolJ, wpJ, scJ, rfl, rfl, poolReadyCore P, hro, fun p h ↦ h.elim (fun h ↦ Or.inr ⟨rfl, h⟩)
       fun h ↦ Or.inl (Or.inl (hsc p h))⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, inTaskWord P,
     keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
