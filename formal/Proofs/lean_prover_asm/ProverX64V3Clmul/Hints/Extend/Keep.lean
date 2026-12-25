@@ -227,7 +227,7 @@ theorem write (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData} {W : BitVec
     · exact cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1
   have hout : ∀ q, ¬ InRange (stackBelow c.m0 extendFrame) 64 q → ¬ Gg c q →
       d'.dmem.get? q = d.dmem.get? q := fun q hq hg ↦ hso q fun h' ↦ h'.elim hq fun h' ↦ hg (hWg q h')
-  have hfr := (IndexNewProof.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
+  have hfr := (KeccakGkr.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
       (fun hq ↦ cr.stk_not_own C (hin q hq)) (hWown q))
     (fun l hl i hi hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))
       (hWgot l hl i hi))).mono

@@ -203,17 +203,6 @@ theorem Solid.of_handed {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : B
     {G : BitVec 64 → Prop} (hh : Handed S σ σ' G m m' p n) : Solid σ' m' p n :=
   ⟨hh.2.1, fun i hi ↦ ⟨hh.1 i hi, (hh.2.2 i hi).2.1⟩⟩
 
-/-- **The caller's writes to memory the runtime does not own**, none of its GOT slots: a `Frame`
-on. -/
-theorem Frame.ext {rt : Runtime} {σ0 σ : RtState} {W0 W G : BitVec 64 → Prop}
-    {m0 m m' : MachineData} (hf : Frame rt σ0 σ W0 G m0 m) (hk : Kept m.dmem m'.dmem)
-    (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ p, W p → ¬ σ.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
-    Frame rt σ0 σ (fun p ↦ W0 p ∨ W p) G m0 m' :=
-  (hf.trans (G2 := fun _ ↦ False) ⟨hk, rt.inv_frame σ _ _ hf.2.1 fun p hp ↦ hw p fun h ↦ hown p h hp,
-    LiveApart.of_kept hf.2.2.1 hk, fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside hf.2.2.2.2.2 hw hgot⟩).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim
-
 /-- **At the function's return**, its `RtPost`, where each write is on its scratch stack, the
 runtime's, unmapped, or given. -/
 theorem rtPost_of_frame {rt : Runtime} {S : Nat} {σ σ' : RtState} {W G : BitVec 64 → Prop}

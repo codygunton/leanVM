@@ -28,23 +28,6 @@ open ProverX64V3Clmul.Execute.WalkMem.E3.Xor (XRun slot_notLim)
 open ProverX64V3Clmul.Execute.SegWalk (handed_byte handed_later)
 open ProverX64V3Clmul.KeccakGkr (Frame not_isNone_of_isSome)
 
-/-- **Writes at the end of a `Frame`**: bytes the runtime does not own, none of its GOT slots. -/
-private theorem frame_ext [Kraken.Labels] {rt : Runtime} {σ σc : RtState}
-    {W W' G : BitVec 64 → Prop} {m0 d d' : MachineData} (hf : Frame rt σ σc W G m0 d)
-    (hk : Kept d.dmem d'.dmem) (hw : SameOutside d.dmem d'.dmem W') (hown : ∀ p, W' p → ¬ σc.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W' (gotAddr l + BitVec.ofNat 64 i)) :
-    Frame rt σ σc (fun p ↦ W p ∨ W' p) G m0 d' := by
-  obtain ⟨hk0, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σc _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, ho,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
-  refine (hw p fun h ↦ hp (.inr (.inl (.inr h)))).trans (hs p fun h ↦ hp ?_)
-  rcases h with h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl (.inl h))
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr h))
-
 @[expose] public section
 
 /-- **A frame's writes moved to the caller's gift**: what `W` wrote is in `W1` or `G1`. -/
@@ -235,7 +218,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.of_tempW (h : Step c s0 s e
     · have hr' : r ∈ s.regions c := List.mem_append_left _ hr
       exact ⟨H.notOwned p ⟨r, hr', hpr⟩, fun l hl i hi he ↦ H.got r hr' l hl i hi (he ▸ hpr)⟩
     · exact h.frame.live_off (h.eb_live hb) hpb
-  obtain ⟨hk', hinv, hla, hso, ho, hgs⟩ := frame_ext h.frame hk hs (fun p hp ↦ (hoff p hp).1)
+  obtain ⟨hk', hinv, hla, hso, ho, hgs⟩ := KeccakGkr.Frame.ext h.frame hk hs (fun p hp ↦ (hoff p hp).1)
     fun l hl i hi hw ↦ (hoff _ hw).2 l hl i hi rfl
   refine ⟨⟨hk', hinv, hla, fun p hp ↦ hso p fun h' ↦ hp ?_, ho, hgs⟩, h.live, fun b hb ↦ ?_,
     h.table, h.g, h.mask⟩

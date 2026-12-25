@@ -227,7 +227,7 @@ theorem frameWrite (C : Ctx c) (cr : Carry c σ h t tb d) {d' : MachineData} {W 
   have hag : ∀ q, ¬ scratchRet c.m0 c.N q → d'.dmem.get? q = d.dmem.get? q :=
     fun q hq ↦ hso q fun h' ↦ hq (C.frame_stk (hW q h')).1
   refine
-    { fr := (IndexNewProof.Frame.ext cr.fr hk hso
+    { fr := (KeccakGkr.Frame.ext cr.fr hk hso
         (fun q hq ↦ (cr.stk C (C.frame_stk (hW q hq)).1).2.1)
         (fun l hl i hi hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (C.frame_stk (hW _ hq)).1)).mono
         (fun q hq ↦ hq.elim id fun hq ↦ (C.frame_stk (hW q hq)).2) fun _ h ↦ h

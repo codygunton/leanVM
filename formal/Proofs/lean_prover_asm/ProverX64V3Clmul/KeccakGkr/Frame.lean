@@ -16,6 +16,7 @@ runtime is in state `σ'` in `m'`.
 - `Frame.of_post`: a call's `RtPost`.
 - `Frame.of_writes`: the caller's own writes, on the stack its runtime precondition keeps apart.
 - `Frame.trans`, `Frame.mono`, `Frame.congr`: chaining, weakening, and memory equal.
+- `Frame.ext`: the caller's later writes to memory the runtime does not own, none of its GOT slots.
 - `Frame.get_eq`: a byte outside all of it keeps its value.
 - `RtPre.of_frame`: the runtime's precondition at a later state, with RSP lower.
 - `RtPost.of_frame`: at the function's return, its own `RtPost`.
@@ -120,6 +121,17 @@ theorem Frame.trans (h1 : Frame rt σ σ1 W1 G1 m m1) (h2 : Frame rt σ1 σ2 W2 
       · exact .inr (.inr (.inl h))
     · exact .inr (.inl (isNone_of_kept hk1 h))
     · exact .inr (.inr (.inr h))
+
+/-- **The caller's writes after a run**, to memory the runtime does not own in `σ` and none of its
+GOT slots: the `Frame` with those writes added, the runtime still in `σ`. -/
+theorem Frame.ext {rt : Runtime} {σ0 σ : RtState} {W0 W G : BitVec 64 → Prop}
+    {m0 m m' : MachineData} (hf : Frame rt σ0 σ W0 G m0 m) (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ p, W p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
+    Frame rt σ0 σ (fun p ↦ W0 p ∨ W p) G m0 m' :=
+  (hf.trans (G2 := fun _ ↦ False) ⟨hk, rt.inv_frame σ _ _ hf.2.1 fun p hp ↦ hw p fun h ↦ hown p h hp,
+    LiveApart.of_kept hf.2.2.1 hk, fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
+    GotSlots.of_sameOutside hf.2.2.2.2.2 hw hgot⟩).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim
 
 /-- A mapped byte that neither the runtime owned, nor the writes, nor the gifts cover keeps its
 value. -/

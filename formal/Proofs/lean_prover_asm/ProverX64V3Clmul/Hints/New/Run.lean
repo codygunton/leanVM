@@ -283,7 +283,7 @@ theorem write (C : NCtx c) (cr : NCarry c σ B d) {d' : MachineData} (hk : Kept 
   have hb := C.base_toNat; have := C.T; have := C.top; have := c.N_eq; have := c.S_eq
   have hin : ∀ q, InLoc c q → scratchRet c.m0 c.N q := fun q hq ↦
     ExtendProof.scratchRet_of_scratch (C.loc_scratch hq)
-  have hfr := (IndexNewProof.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
+  have hfr := (KeccakGkr.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
       (fun hq ↦ cr.stk_not_own C (hin q hq)) cr.blk_not_own)
     (fun l hl i hi hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))
       fun ⟨b, hb', h1⟩ ↦ cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1)).mono

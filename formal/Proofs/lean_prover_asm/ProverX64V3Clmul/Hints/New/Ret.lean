@@ -140,7 +140,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
   -- The runtime's state.
   have hfr : Frame c.rt c.σ0 σ (fun q ↦ Wn c q ∨ (InRange c.out 648 q ∨ scratch st1.data c.S q))
       (InRange c.out 648) c.m0 st3.data :=
-    ((IndexNewProof.Frame.ext cr1.fr hk2 hfw (fun q hq ↦ hq.elim (cr1.out_not_own C) fun hq ↦
+    ((KeccakGkr.Frame.ext cr1.fr hk2 hfw (fun q hq ↦ hq.elim (cr1.out_not_own C) fun hq ↦
       cr1.stk_not_own C (by
         rw [scratch_iff (by rw [ersp1]; omega), ersp1] at hq
         rw [C.stk_iff]; omega))

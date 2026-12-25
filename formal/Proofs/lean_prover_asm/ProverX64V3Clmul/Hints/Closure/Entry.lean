@@ -174,7 +174,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hbs <;> simp only at h1 h2
     · right; rw [ProverX64V3Clmul.Runtime.inRange_iff hsnw]; omega
     all_goals left; rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e1328]; omega
-  have hfr1 := (IndexNewProof.Frame.ext (Frame.refl C.rtpre (W := fun _ ↦ False) (G := fun _ ↦ False))
+  have hfr1 := (KeccakGkr.Frame.ext (Frame.refl C.rtpre (W := fun _ ↦ False) (G := fun _ ↦ False))
     hk1 hso1 (fun q hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.1 q
         (ExtendProof.scratchRet_of_scratch (hpush q hq)))
       fun hq ↦ C.heap.2.2.2.1 q ⟨_, List.mem_singleton_self _, hq⟩)

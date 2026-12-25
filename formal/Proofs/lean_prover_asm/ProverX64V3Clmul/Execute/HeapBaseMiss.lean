@@ -492,7 +492,7 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
       omega
     obtain ⟨hrsp3, hsv⟩ := ret_saved hm3 rfl hsave ((hrp.1.1 .rbp rfl).trans e_rbp1)
       ((hrp.1.1 .r13 rfl).trans e_r131) hl3
-    have F13 := ProverX64V3Clmul.Hints.IndexNewProof.Frame.ext
+    have F13 := ProverX64V3Clmul.KeccakGkr.Frame.ext
       ((Frame.of_writes H.rt hk01 hs01 hW01).trans (Frame.of_post hrp)) hk23 hs23
       (fun p hp ↦ (hout p hp).1) fun l hl i hi hin ↦ H.outGot l hl i hi hin
     have hrt3 : RtPost rt (budget S) σ0 σ' (fun p ↦ InRange (gpOf m0) gpowBytes p ∨

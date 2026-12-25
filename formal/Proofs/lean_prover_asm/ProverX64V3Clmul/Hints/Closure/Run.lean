@@ -368,7 +368,7 @@ theorem write (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hk : Kept 
     ExtendProof.scratchRet_of_scratch (C.loc_scratch hq)
   have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Gc c (gotAddr l + BitVec.ofNat 64 i) :=
     fun l hl i hi hq ↦ hq.elim (C.heap.2.2.2.2 l hl i hi) (C.tab_got l hl i hi)
-  have hfr := (IndexNewProof.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
+  have hfr := (KeccakGkr.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
       (fun hq ↦ cr.stk_not_own C (hin q hq)) fun hq ↦ hq.elim cr.blk_not_own (cr.g_not_own C))
     (fun l hl i hi hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))
       fun hq ↦ hq.elim (fun ⟨b, hb', h1⟩ ↦ cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1)
