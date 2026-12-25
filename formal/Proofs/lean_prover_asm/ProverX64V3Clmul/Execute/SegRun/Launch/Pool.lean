@@ -10,7 +10,7 @@ With `num_threads() ≥ 2`, `dispatch`'s `map_collect` publishes the segment wor
 the kit's head (`head_stepT`), the lock, the wake loop and `drain`'s call (`pool_drainT`), `drain`, the
 join and the clear (`pool_doneT`), to `Ran`. `launch_pool` proves it from `Launch` and:
 
-- the dispatch's context as for the serial path (`dc`, `HeadInv`, `hitW`, `hstk`), two threads below
+- the dispatch's context as for the serial path (`dc`, `HeadInv`, `hitW`, `hFr`), two threads below
   `2 ^ 64` (`hT2`, `hTlt`), the stacks (`hSd`, `hSw`), the futex wake's contract (`hwake`);
 - `drain`'s contract on the segment worker's job in the kit's shape (`hdrain`, `hpreD`) with the
   site's facts `ValP`: the workers' scratch lines kept, the hole kept, nothing given to the runtime,
@@ -143,11 +143,10 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     {ob : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
-    {dc : DispCtx} (hbase : dc.base = c.R - 16#64) (hrt : dc.rt = c.rt)
+    {dc : DispCtx} (hFr : LaunchFrame c dc) (hrt : dc.rt = c.rt)
     {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
-    (hstk : ∀ q, segK.Stk dc q → scratch c.m0 (c.S + segRunFrame) q)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ dc.S) (hSw : Sw + 8 ≤ dc.S)
     (hwake : FutexWakeSpec Sw)
     (hBf : ∀ q, InRegions (bl ++ own) q ∨ TableMem tb q →
@@ -179,6 +178,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st := by
+  obtain ⟨hbase, hstk⟩ := hFr
   have hb := hL.base
   have hso := hb.sofar
   have htb0 := hpre0.table.1
@@ -246,7 +246,11 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     intro q hq
     by_cases hqi : q = dc.X.it
     · subst hqi; rw [hE.it, hit0]
-    have hnst : ¬ segK.Stk dc q := fun h ↦ hq (.inr (.inl (hstk q h)))
+    by_cases hnst : segK.Stk dc q
+    · -- the return address, which nothing writes
+      obtain ⟨j, hj, e⟩ := LaunchFrame.ret_word ⟨hbase, hstk⟩ hnst fun h ↦ hq (.inr (.inl h))
+      rw [e]
+      exact frame_of_done hbase hI (fun q hq ↦ (hBf' q hq).1) hD.same.2 (by omega) (by omega)
     have hnp : ¬ PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q :=
       fun h ↦ hq (.inr (.inr (.inr (.inr (.inl h)))))
     have hnpub : ¬ PubSet segK dc st.data q := fun h ↦ by
@@ -485,11 +489,10 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     {ob : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
-    {dc : DispCtx} (hbase : dc.base = c.R - 16#64) (hrt : dc.rt = c.rt)
+    {dc : DispCtx} (hFr : LaunchFrame c dc) (hrt : dc.rt = c.rt)
     {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
-    (hstk : ∀ q, segK.Stk dc q → scratch c.m0 (c.S + segRunFrame) q)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ dc.S) (hSw : Sw + 8 ≤ dc.S)
     (hwake : FutexWakeSpec Sw) (hd : DrainSpecRaceFree dc.rt Sd dc.X.cell dc.X.off)
     (hBf : ∀ q, InRegions (bl ++ own) q ∨ TableMem tb q →
@@ -536,7 +539,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st :=
-  launch_pool hp hL hLy hpre0 hK hbx hbase hrt hI hT2 hTlt hitW hstk hSd hSw hwake hBf hPo
+  launch_pool hp hL hLy hpre0 hK hbx hFr hrt hI hT2 hTlt hitW hSd hSw hwake hBf hPo
     (PreD := fun _ _ m ↦ DrainIn dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads))
         Inv J Ready H (fun q ↦ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
           TableMem tb q) σ lines m ∧

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Kit
+public import ProverX64V3Clmul.Execute.SegRun.Launch.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Launch.SofarT
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
@@ -21,8 +22,9 @@ frame's word at `72`), the worker (`WorkerSpec`), the clear (`clear_step`, `IN_T
 obligation of part (c), named by its owner:
 
 - the dispatch's context (`dc`, `HeadInv`; the pool's and the thread's facts are `PoolSite`'s,
-  `FinishLink-3`), `IN_TASK`'s address the frame's word at `64` (`hitW`), the callees' stack in
-  `segments::run`'s (`hstk`, `hSwk`): `DispatchEnv`'s pool field, ProofFinishLink;
+  `FinishLink-3`), `IN_TASK`'s address the frame's word at `64` (`hitW`), the kit's frame and
+  stack in `segments::run`'s (`hFr`, `LaunchFrame`: `segCtx_frame`), the worker's stack in it (`hSwk`):
+  `DispatchEnv`'s pool field, ProofFinishLink;
 - (two segments at least comes from the cut's `prep`: `prep_segs`, `segments.rs:236`);
 - the entry's address facts and precondition (`hLy`, `hpre0`), and what the dispatch keeps for the
   merge (`hK`, `LaunchKeep`: part (b)'s producer);
@@ -174,10 +176,9 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     {ob bp : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
-    {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {lines : Nat → BitVec 64 × Nat}
+    {dc : DispCtx} (hFr : LaunchFrame c dc) {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT : dc.X.T < 2)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
-    (hstk : ∀ q, segK.Stk dc q → scratch c.m0 (c.S + segRunFrame) q)
     {Sw : Nat} (hSwk : Sw + workerFrame + 8 ≤ dc.S)
     (hEtab : ∀ q, c.E.reads (c.virt st.data.dmem) q → ¬ TableMem tb q)
     (hitT : ¬ TableMem tb dc.X.it)
@@ -194,6 +195,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     (hitKS : ¬ Kr dc.X.it ∧ ¬ InRegions (SegWalk.Kit.workerKit Kr KE).ro dc.X.it) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st := by
+  obtain ⟨hbase, hstk⟩ := hFr
   have hb := hL.base
   have hso := hb.sofar
   have htb0 := hpre0.table.1
@@ -229,7 +231,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       InRegions (bl ++ own) q ∧ ¬ segK.Stk dc q := fun q hq ↦ by
     obtain ⟨r, hr, h⟩ := hK.workerW_in hq
     exact ⟨⟨r, hr, h⟩, fun hs ↦
-      (hso.live_safe (hso.live_of_lv hr) h).2 (scratchRet_of_scratch (hstk q hs))⟩
+      (hso.live_safe (hso.live_of_lv hr) h).2 (hstk q hs)⟩
   obtain ⟨dm, pcm⟩ := s2
   have hpc0 : pcm = Kraken.label! segTramp := ht.pc
   subst hpc0
@@ -259,7 +261,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   -- `TABLE`: the worker's entry's is `Launch`'s
   have etb : tb = tbw := dlog_unique htbAt htw fun q hq ↦ by
     have hnT : TableMem tb q := .inl hq
-    refine hd0 q (fun hs ↦ (hso.wOk q (.inl (hstk q hs))).2.1 hnT) fun e ↦ hitT (e ▸ hnT)
+    refine hd0 q (fun hs ↦ hL.env.1.table_off hso hnT (hstk q hs)) fun e ↦ hitT (e ▸ hnT)
   cases etb
   -- `TABLE`'s memory the worker leaves: `Launch`'s, or bytes of blocks it handed out
   have hT' : ∀ q, TableMem tbw' q → TableMem tb q ∨ σ.own q ∨ (dm.dmem.get? q).isNone := by
@@ -293,7 +295,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       · rw [hlo, hhi] at hx
         exact (hWW _ hx).2 f1
       · rcases hT' _ hx with ht | ho | hn
-        · exact (hso.wOk _ (.inl (hstk _ f1))).2.1 ht
+        · exact hL.env.1.table_off hso ht (hstk _ f1)
         · exact hI.stkOwn _ f1 ho
         · exact not_isNone_of_isSome (hkm _ (hI.stkMapped _ f1)) hn
     · exact not_isNone_of_isSome (hkm _ (hI.stkMapped _ f1)) hx
@@ -356,7 +358,12 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     intro q hq
     by_cases hqi : q = dc.X.it
     · subst hqi; rw [hit4, hit0]
-    have hnst : ¬ segK.Stk dc q := fun h ↦ hq (.inr (.inl (hstk q h)))
+    by_cases hnst : segK.Stk dc q
+    · -- the return address, which nothing writes
+      obtain ⟨j, hj, e⟩ := LaunchFrame.ret_word ⟨hbase, hstk⟩ hnst fun h ↦ hq (.inr (.inl h))
+      rw [← hR, add_add_ofNat] at e
+      rw [hso4 q hqi, e]
+      exact fr3 _ (by omega) (by rw [hfsz]; omega) (hoff _ (by rw [hfsz]; omega) (by omega))
     rw [hso4 q hqi, hso3 q ?_, hd0 q hnst hqi]
     rintro (hx | hx | hx | hx)
     · exact hq (.inl hx)
