@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Ood.State
 public import ProverAsm.Commit.X64.Ood.Walks
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Transcript.X64Tier.Common
+public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.TranscriptTier.SampleVec
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
@@ -13,7 +14,7 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 
 At `c0` the state is the start `m0` (`P0`). The walk `w0` writes the callees' return slot and calls
 `ProverState::sample_vec(320(%rsp), 960(%rsp), log_n)` (`c0_step`). Its precondition holds there (`sv_pre`): the
-runtime as at the start, the `ProverState` the transcript tier's (`ps_at`, kept across the walk by
+runtime as at the start, RSP `8` modulo `16`, the `ProverState` the transcript tier's (`ps_at`, kept across the walk by
 `ProverStateAt.keep`), the round constants, the point's `Vec`, the `ProverState`, its proof's block and the round
 constants apart from each other and from the callee's stack, and none of the runtime's. After it the cut is `cS`
 with `PS` (`sv_call`): the runtime along the fragment and since the start as after a call that dispatches
@@ -152,7 +153,12 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     have := hs1.1
     have := hs1.2.1
     omega
-  refine ⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrsp, Fragment.fragBase_toNat hF.1]
+    have := hF.1
+    have := h.2.1
+    omega
   · rw [hrsi]
     refine ProverAsm.Transcript.X64Tier.ProverStateAt.keep (ps_at h hp) hk hs
       (fun q hq => ⟨fun hin => retSlot_not h hS8 hpsM hin hq, fun ⟨b, hb, hin⟩ => ?_⟩)
@@ -164,6 +170,12 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
         (by rw [hrcl] at hi; exact hi)) hq
   · rw [hrdx]
     exact Nat.lt_of_le_of_lt hL63 (by decide)
+  · rw [hrdi]
+    exact Fragment.GotApart.sub hF.gotApart fun q hq => hF.inFrag_slot (o := 320) (n := 24) (by decide) hq
+  · rw [hrdi]
+    exact fun i hi => hk _ (hF.2.2.1.shift (o := 320) (n' := 24) (by decide) i hi)
+  · rw [hrsi]
+    exact (hreg _ hpsM).2.2
   · rw [hrdi, hrsi]
     have hblocks : (heap0 buf cap p).blocks = [] ∨ (heap0 buf cap p).blocks = [(buf, cap)] := by
       by_cases h0 : cap = 0
@@ -349,8 +361,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := [(0, 0, 8)])
     (clim := [(0, 328, 352), (0, 968, 1256)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    hA hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
+    hA hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)).orStop hpre rfl hok fun st2 hq => ?_
+  obtain ⟨σ', hpost, -, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
   rw [hrdi] at hzc hzp
