@@ -205,7 +205,7 @@ theorem rtPost_alloc {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0)
   refine ⟨σ', ⟨hsv, rt.inv_frame σ' _ _ hinv fun p hp ↦ hso2 p fun hw ↦ hWown p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk2, fun p hp ↦ ?_,
     fun p hp ↦ (hown' p hp).elim .inl fun h1 ↦ .inr (.inl h1),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hso2 fun l hl i hi hw ↦ ?_⟩, hown', hlive⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hso2 fun l hl i hi hw ↦ ?_, hgs.2⟩, hown', hlive⟩
   · -- Memory changed only where the runtime's postcondition allows.
     have hW : ¬ W N m0 buf p := fun hw ↦ hp (by
       rcases hw with hw | hw | hw | hw | hw
@@ -532,7 +532,7 @@ theorem post_zero (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N)
       hso.mono fun p hp ↦ hp.elim (fun hf ↦ .inr (.inl (frame_scratch hN (.inl hf))))
         fun ho ↦ .inr (.inr (.inl (.inl ho))),
       fun p hp ↦ .inl hp,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.2.2.1 hso fun l hl i hi hw ↦ ?_⟩,
+      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.2.2.1 hso fun l hl i hi hw ↦ ?_, rfl, rfl⟩,
     hdf, fun p hp ↦ .inl hp,
     ProverStateAt.keep (Pre.ps h) hsv.2 hso (fun q hq ↦ ?_) fun b hb ↦ (blocks_live (Pre.ps h) b hb).1,
     vecEAt_of (xs := []) h0 h8 h16 (by decide) (by decide) (by decide)

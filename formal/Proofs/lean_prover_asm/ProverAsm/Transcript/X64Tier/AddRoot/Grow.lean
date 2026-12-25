@@ -243,6 +243,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       inv := hinv'
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got (hso.mono fun _ h => he.fine_stk h)
+      threads := ⟨rfl, rfl⟩
       vecNO := fun p ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
@@ -524,7 +525,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hgot.1
+    threads := hgot.2
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h

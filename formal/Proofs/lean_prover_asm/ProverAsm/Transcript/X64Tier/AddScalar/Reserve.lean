@@ -274,7 +274,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hgot.1
+    threads := hgot.2
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h

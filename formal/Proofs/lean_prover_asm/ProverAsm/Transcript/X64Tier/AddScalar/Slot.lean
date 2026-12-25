@@ -175,7 +175,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
     mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
   case got =>
-    refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
+    refine ⟨LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_, mid.threads⟩
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
     · exact he.gotPs l hl i hi (he' ▸ inRange_add c.ps (by omega))
     · exact mid.got.2.1 _ hpvLive l hl i hi (by simpa only [Nat.one_mul] using hslot _ h)
@@ -309,6 +309,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got
+  threads := hm.threads
   vecNO := hm.vecNO
   own := hm.own
   swap := hm.swap

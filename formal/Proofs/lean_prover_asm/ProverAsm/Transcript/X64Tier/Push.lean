@@ -231,8 +231,8 @@ abbrev PsX (c : PsCall) (n : Nat) (p : BitVec 64) : Prop :=
 
 /-- **The run with room for `nb` bytes**, with `n` bytes of stack: the runtime at `σ'`, the proof's
 `Vec` (capacity and pointer `pv`) holding the proof with `nb` bytes free, the state of `s'`, the
-rest of the `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header
-none of the runtime's, the proof's block apart from the stack. -/
+rest of the `ProverState` as at the entry; the runtime's GOT slots in place, its threads the
+entry's, the proof's header none of the runtime's, the proof's block apart from the stack. -/
 structure PushMid (c : PsCall) (n : Nat) (s' : Sponge) (nb : Nat) (σ' : RtState) (pv : VecHdr)
     (d : MachineData) : Prop where
   kept : Kept c.m0.dmem d.dmem
@@ -240,6 +240,7 @@ structure PushMid (c : PsCall) (n : Nat) (s' : Sponge) (nb : Nat) (σ' : RtState
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
+  threads : SameThreads c.σ σ'
   vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, 16)]
   own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
     InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p
@@ -263,6 +264,7 @@ theorem PushMid.congr [Kraken.Labels] {c : PsCall} {n : Nat} {s' : Sponge} {nb :
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got
+  threads := hm.threads
   vecNO := hm.vecNO
   own := hm.own
   swap := hm.swap
@@ -366,6 +368,7 @@ theorem push_room (he : PsPre c n extra) {d : MachineData} (hk : Kept c.m0.dmem 
     inv := hinv
     liveApart := hla
     got := hgot
+    threads := ⟨rfl, rfl⟩
     vecNO := he.vecNO
     own := fun p hp => .inl hp
     swap := fun b => ⟨fun h => by
@@ -567,6 +570,7 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
     inv := hinv
     liveApart := hla
     got := hgot.1
+    threads := hgot.2
     vecNO := by rw [← hrdi]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
@@ -758,7 +762,7 @@ theorem PushMid.done (he : PsPre c n extra) {bs : List UInt8} {σ' : RtState} {p
         (Apart.symm (he.psBlocks q (PsCall.oblock_mem hq)).1) (hoB q hq) i hi hp
   refine ⟨σ', pv, ⟨⟨hreg, hm.kept.trans hk⟩, c.rt.inv_frame σ' _ _ hm.inv fun p hp => hso p (nOwn p hp),
     LibcWitness.LiveApart.kept hm.liveApart hk, (hm.frame.trans hso).mono fun p hp => ?_,
-    fun p hp => ?_, LibcWitness.GotSlots.frame hm.got fun l hl i hi => hso _ fun h => ?_⟩,
+    fun p hp => ?_, ⟨LibcWitness.GotSlots.frame hm.got fun l hl i hi => hso _ fun h => ?_, hm.threads⟩⟩,
     ⟨FsAt.keep hm.fs hso fun i hi => nWps (by omega) (.inl (by omega)),
       ⟨⟨WordAt.keep hhdr.1 hso fun i hi => by
           rw [addr_add]; exact nWps (by omega) (.inl (by omega)),

@@ -68,13 +68,14 @@ entry, what was not data memory, the proof's old block, the blocks freed. -/
 def OwnSrc (freed : List Region) (p : BitVec 64) : Prop :=
   σ0.own p ∨ Unm m0 p ∨ InRegions (h.proof.block 1) p ∨ InRegions freed p
 
-/-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, the `Vec<u8>` at `a` holding
-`bytes` in `hp`. -/
+/-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, its threads the entry's, the
+`Vec<u8>` at `a` holding `bytes` in `hp`. -/
 structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec 64)
     (bytes : List UInt8) (σ' : RtState) (hp : VecHdr) : Prop where
   inv : rt.Inv σ' d
   apart : LiveApart σ' d
   got : GotSlots σ' d
+  threads : SameThreads σ0 σ'
   own : ∀ p, σ'.own p → OwnSrc σ0 h m0 freed p
   vec : BytesVecAt σ' d a hp bytes
   swap : LiveSwap σ0 σ' (h.proof.block 1 ++ freed) (hp.block 1)

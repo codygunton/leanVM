@@ -240,7 +240,7 @@ theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp
     apart_of_bytes (block_pos hb) hn (hH.blockNw b hb) hq fun i hi hin =>
       hc.ours_not_src (freed := []) (by simp) (hO _ hin) (hH.origin b hb i hi)
   have hsO := hc.disj
-  refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got⟩, ?_, fun b => ?_,
+  refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got, hH.threads⟩, ?_, fun b => ?_,
     .inr fun b hb => ?_, ?no, ?disj, hdf⟩
   case no =>
     rintro p ⟨r, hr, hin⟩ ho
