@@ -302,6 +302,12 @@ structure X64ElfSpec where
   offset in the ELF's one TLS segment, modulo `2 ^ 64` (`x64TlsLayoutCheck`, `x64DtpoffWindows`), so
   that the decoder compares each `S@DTPOFF+a` displacement with it. Empty by default. -/
   tlsSyms    : List Label := []
+  /-- The alignment each read-only table's address must have (`x64RodataCheck`): positive and a
+  divisor of 4096. `1` by default (no alignment). -/
+  rodataAlign : Label → Nat := fun _ => 1
+  /-- Each read-only table also in a segment that is not `PF_X`, and apart from every `PT_TLS`,
+  `PT_GNU_RELRO`, `PT_DYNAMIC` and writable `PT_LOAD` range (`x64RodataCheck`). Off by default. -/
+  rodataStrict : Bool := false
 
 /-- Concrete virtual-address and instruction-size layout of an x86-64 ELF binary. -/
 structure X64ElfLayout where
@@ -321,6 +327,14 @@ structure X64ElfLayout where
   only directive is the label, at the thread-pointer offset modulo `2 ^ 64` (near `2 ^ 64`: the offsets
   are negative). Model-only: the process maps nothing there. -/
   dtpoffAddrs : List (Label × Nat) := []
+  /-- The read-only tables may share bytes: the linker folds equal mergeable constants, so two labels
+  can be at one address, or one table inside or across another. Set by the prover's check only
+  (`checkLinkedElfX64`'s `foldRodata`). Then each table's section holds only its own bytes up to the
+  next table's address (`x64RodataRun`), so the sections do not overlap, and `x64RodataCheck` checks
+  that every byte of every table lies in some table's section (`x64Tiled`); its other checks of each
+  table, its bytes at its own address against the ELF and against every other table, run on every
+  layout. `false`: every table's section holds all its bytes, as before. -/
+  rodataFold  : Bool := false
   deriving Repr, BEq, DecidableEq
 
 /-- Build a `FlatSec` for one x86-64 code function. -/
@@ -336,6 +350,51 @@ def x64RodataFlatSec (lbl : Label) (bs : List UInt8) (vaddr : Nat) : FlatSec Ins
   prog     := [.label lbl, .byteArray ⟨bs.toArray⟩]
   dirSizes := [1, 1]
   byteLen  := bs.length
+
+/-! ## Folded read-only tables
+
+In a folded layout (`X64ElfLayout.rodataFold`) the tables `ts` (each `((label, bytes), address)`, in
+the order of `spec.rodataSecs`) may overlap. Table `j` keeps its own section, its label at its own
+address, but the section holds only the bytes from that address up to the next table's address, or
+up to the end of the tables that start at or before it (`x64RodataRun`). A table with a later table at
+the same address holds no byte. So no two tables' sections overlap, every label stays at its address,
+and the byte arrays are split at every label. The bytes come from a table that covers them, the
+first in `ts` that starts at or before the address and ends last (`x64RodataCarrier`). Which table
+holds a byte does not matter: `x64RodataCheck` requires every two tables to agree on every byte they
+share. -/
+
+/-- The end of the tables of `ts` that start at or before `a`: the largest `address + length`, at
+least `a + n`. -/
+def x64RodataCover (ts : List ((Label × List UInt8) × Nat)) (a n : Nat) : Nat :=
+  ts.foldl (fun m t => if t.2 ≤ a then max m (t.2 + t.1.2.length) else m) (a + n)
+
+/-- The first address of a table of `ts` after `a`, or `e` if it is less. -/
+def x64RodataNext (ts : List ((Label × List UInt8) × Nat)) (a e : Nat) : Nat :=
+  ts.foldl (fun m t => if a < t.2 then min m t.2 else m) e
+
+/-- The first table of `ts` that starts at or before `a` and ends at `e`. -/
+def x64RodataCarrier (ts : List ((Label × List UInt8) × Nat)) (a e : Nat) :
+    Option ((Label × List UInt8) × Nat) :=
+  ts.find? fun t => decide (t.2 ≤ a) && t.2 + t.1.2.length == e
+
+/-- The bytes that table `j` of `ts` holds in a folded layout: none if a later table starts at its
+address; otherwise those from its address up to the next table's address or the end of the tables
+that start at or before it (`x64RodataCover`), whichever is first. -/
+def x64RodataRun (ts : List ((Label × List UInt8) × Nat)) (j : Nat) : List UInt8 :=
+  match ts[j]? with
+  | none => []
+  | some ((_, bs), a) =>
+    if (ts.drop (j + 1)).any (fun t => t.2 == a) then [] else
+    let cover := x64RodataCover ts a bs.length
+    let e := x64RodataNext ts a cover
+    match x64RodataCarrier ts a cover with
+    | some ((_, cb), ca) => (cb.drop (a - ca)).take (e - a)
+    | none => []
+
+/-- The sections of the tables `ts` in a folded layout: table `j`'s label at its address, then its
+bytes `x64RodataRun ts j`. -/
+def x64RodataFoldSecs (ts : List ((Label × List UInt8) × Nat)) : List (FlatSec Instr ConstExpr) :=
+  ts.mapIdx fun j t => x64RodataFlatSec t.1.1 (x64RodataRun ts j) t.2
 
 /-- Build a `FlatSec` for the GOT slot of symbol `sym`: its label `sym@GOTPCREL` (`gotLabel`), where
 Kraken resolves a `sym@GOTPCREL(%rip)` operand, and the 8-byte word that holds `sym`'s address. -/
@@ -387,13 +446,18 @@ def x64DtpoffFlatSec (lbl : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
   dirSizes := [1]
   byteLen  := 0
 
+/-- The read-only tables' sections: one per table of `spec.rodataSecs`, its label at its address in
+`lay`, then all its bytes, or in a folded layout its bytes `x64RodataRun`. -/
+def X64ElfLayout.rodataSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
+  if lay.rodataFold then x64RodataFoldSecs (spec.rodataSecs.zip lay.rodataAddrs) else
+    (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va)
+
 /-- Unsorted code, `.rodata`, GOT, relocated-table, static and `@DTPOFF` window sections from `spec` and
 `lay`. A static's section is as a relocated table's: its label, then its items. -/
 def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
     (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
-  ((spec.rodataSecs.zip lay.rodataAddrs).map
-    (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va) ++
+  (lay.rodataSections spec ++
   (lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va) ++
   ((spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => x64RelroFlatSec rt.1 rt.2 va) ++
   ((spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => x64RelroFlatSec dt.1 dt.2 va) ++
@@ -440,6 +504,17 @@ def X64ElfLayout.labelTable (spec : X64ElfSpec) (lay : X64ElfLayout) : List (Lab
   (spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => (rt.1, va)) ++
   (spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => (dt.1, va)) ++
   lay.dtpoffAddrs
+
+/-- The sections of `lay` that are not read-only tables: the code, the GOT slots, the relocated
+tables, the statics and the `@DTPOFF` windows (`rawSections` without its `.rodata` part). -/
+def X64ElfLayout.nonRodataSections (spec : X64ElfSpec) (lay : X64ElfLayout) :
+    List (FlatSec Instr ConstExpr) :=
+  ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
+    (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
+  lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va) ++
+  (spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => x64RelroFlatSec rt.1 rt.2 va) ++
+  (spec.dataSecs.zip lay.dataAddrs).map (fun (dt, va) => x64RelroFlatSec dt.1 dt.2 va) ++
+  lay.dtpoffAddrs.map (fun (l, va) => x64DtpoffFlatSec l va)
 
 /-- Lookup a GOT slot virtual address in `lay.gotAddrs`. -/
 def X64ElfLayout.lookupGot (lay : X64ElfLayout) (l : Label) : Option Nat :=
@@ -525,10 +600,16 @@ theorem X64ElfLayout.rawSections_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayou
     ∀ s ∈ lay.rawSections spec, s.dirSizes.length = s.prog.length := by
   intro s hs
   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
-  rcases hs with ⟨⟨⟨_, _⟩, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ |
-      ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ <;>
-    simp [x64CodeFlatSec, x64RodataFlatSec, x64GotFlatSec, x64RelroFlatSec, x64DtpoffFlatSec,
-      instrSizeList_length]
+  rcases hs with ⟨⟨⟨_, _⟩, _⟩, -, rfl⟩ | hro | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ |
+      ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩
+  · simp [x64CodeFlatSec, instrSizeList_length]
+  · unfold X64ElfLayout.rodataSections at hro
+    split at hro
+    · obtain ⟨_, _, rfl⟩ := List.mem_mapIdx.mp hro
+      simp [x64RodataFlatSec]
+    · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hro
+      simp [x64RodataFlatSec]
+  all_goals simp [x64GotFlatSec, x64RelroFlatSec, x64DtpoffFlatSec]
 
 /-- **Acceptance gives one size per directive** in each section of `X` (`structuralOkExt`'s check), so no
 transfer lemma takes it as a hypothesis. -/
@@ -924,12 +1005,108 @@ def x64TlsLayoutCheck (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
     | .error e => .error e
     | .ok ws => if lay.dtpoffAddrs == ws then .ok () else .error "TLS: the layout's @DTPOFF windows are not the ELF's"
 
+/-! ## The read-only tables' check
+
+`x64RodataCheck` runs on every layout, table by table and pair by pair (no merged interval). With
+`spec.rodataAlign` at its default and `spec.rodataStrict` false it accepts what `structuralOk` and
+`verifyX64ElfBytes` accept already: their bytes, permissions and relocations are checked there too, and
+tables whose sections do not overlap agree vacuously. -/
+
+/-- The `n` bytes from `a` and the `n'` bytes from `a'` share no byte. -/
+def x64RangesApart (a n a' n' : Nat) : Bool := decide (a + n ≤ a' ∨ a' + n' ≤ a)
+
+/-- The table `bs` at `a` and the table `bs'` at `a'` hold the same bytes on every address both
+cover. -/
+def x64BytesAgree (a : Nat) (bs : List UInt8) (a' : Nat) (bs' : List UInt8) : Bool :=
+  let lo := max a a'
+  let hi := min (a + bs.length) (a' + bs'.length)
+  (bs.drop (lo - a)).take (hi - lo) == (bs'.drop (lo - a')).take (hi - lo)
+
+/-- The ELF maps the bytes `bs` at `a`. -/
+def x64SliceIs (elf : File) (a : Nat) (bs : List UInt8) : Bool :=
+  match elf.vaddrToSlice a bs.length with
+  | some s => s.data.toList == bs
+  | none => false
+
+/-- The `n` bytes from `a` are in a `PF_R`, not `PF_W` segment, and not `PF_X` if `noExec`. -/
+def x64FlagsRo (elf : File) (a n : Nat) (noExec : Bool) : Bool :=
+  match elf.vaddrFlags a n with
+  | some f => (f &&& PF_R) != 0 && (f &&& PF_W) == 0 && (!noExec || (f &&& PF_X) == 0)
+  | none => false
+
+/-- The program headers no read-only table may touch in a strict spec: the TLS template (`PT_TLS`),
+the range made read-only after relocation (`PT_GNU_RELRO`), the dynamic section (`PT_DYNAMIC`) and
+every writable `PT_LOAD` segment. -/
+def x64RoForbidden (p : Phdr) : Bool :=
+  p.pType == PT_TLS || p.pType == PT_GNU_RELRO || p.pType == PT_DYNAMIC ||
+    (p.pType == PT_LOAD && (p.pFlags &&& PF_W) != 0)
+
+/-- Every byte of the `n` bytes from `a` lies in a section of `secs`. -/
+def x64Tiled (secs : List (FlatSec Instr ConstExpr)) (a n : Nat) : Bool :=
+  (List.range n).all fun i => secs.any fun s => decide (s.vaddr ≤ a + i ∧ a + i < s.vaddr + s.byteLen)
+
+/-- The checks of the table `bs` labelled `l` at `a`, against the ELF `elf`, all the tables `ts` and
+the tables' sections `secs`: its alignment `spec.rodataAlign l` positive, a divisor of 4096 (the page,
+so a page-aligned load bias keeps it) and of `a`; its own bytes at its own address; no dynamic
+relocation over them; the segment `PF_R` and not `PF_W`; no wrap; the same bytes as every table of
+`ts` on every address both cover. With `spec.rodataStrict`: the segment not `PF_X`, and no byte shared
+with a range of `x64RoForbidden`. In a folded layout: every byte in some table's section (`x64Tiled`). -/
+def x64RodataTableOk (spec : X64ElfSpec) (lay : X64ElfLayout) (elf : File)
+    (ts : List ((Label × List UInt8) × Nat)) (secs : List (FlatSec Instr ConstExpr))
+    (l : Label) (bs : List UInt8) (a : Nat) : Bool :=
+  decide (0 < spec.rodataAlign l) && 4096 % spec.rodataAlign l == 0 && a % spec.rodataAlign l == 0 &&
+  x64SliceIs elf a bs && elf.noRelasInRange a bs.length &&
+  x64FlagsRo elf a bs.length spec.rodataStrict &&
+  decide (a + bs.length < 2 ^ 64) &&
+  ts.all (fun t => x64BytesAgree a bs t.2 t.1.2) &&
+  (!spec.rodataStrict ||
+    elf.phdrs.all (fun p => !x64RoForbidden p || x64RangesApart a bs.length p.pVaddr p.pMemsz)) &&
+  (!lay.rodataFold || x64Tiled secs a bs.length)
+
+/-- **The check of the read-only tables**: each table of `spec.rodataSecs` at its address in `lay`
+passes `x64RodataTableOk`. -/
+def x64RodataOk (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) : Bool :=
+  let ts := spec.rodataSecs.zip lay.rodataAddrs
+  let secs := lay.rodataSections spec
+  ts.all fun t => x64RodataTableOk spec lay elf ts secs t.1.1 t.1.2 t.2
+
+/-- `x64RodataOk`; the error names the first table that fails and why. -/
+def x64RodataCheck (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
+    Except String Unit :=
+  match NativeRustc.Binary.Elf64.parse elfBytes with
+  | .error e => .error e
+  | .ok elf =>
+    if x64RodataOk spec elf lay then .ok () else
+    let ts := spec.rodataSecs.zip lay.rodataAddrs
+    let secs := lay.rodataSections spec
+    match ts.find? (fun t => !x64RodataTableOk spec lay elf ts secs t.1.1 t.1.2 t.2) with
+    | some ((l, bs), a) =>
+      let al := spec.rodataAlign l
+      let why :=
+        if !(decide (0 < al) && 4096 % al == 0) then s!"its alignment {al} does not divide 4096"
+        else if a % al != 0 then s!"its address is not {al}-byte aligned"
+        else if !x64SliceIs elf a bs then "its bytes are not at its address"
+        else if !elf.noRelasInRange a bs.length then "a dynamic relocation overlaps it"
+        else if !x64FlagsRo elf a bs.length spec.rodataStrict then
+          (if spec.rodataStrict then "it is not in a PF_R && !PF_W && !PF_X segment"
+           else "it is not in a PF_R && !PF_W segment")
+        else if !decide (a + bs.length < 2 ^ 64) then "it wraps"
+        else if let some ((l', _), a') := ts.find? (fun t => !x64BytesAgree a bs t.2 t.1.2) then
+          s!"its bytes differ from `{l'}` at {hexNat a'} where both cover"
+        else if let some p := elf.phdrs.find? (fun p =>
+            spec.rodataStrict && x64RoForbidden p && !x64RangesApart a bs.length p.pVaddr p.pMemsz) then
+          s!"it overlaps the program header of type {hexNat p.pType.toNat} at {hexNat p.pVaddr}"
+        else "a byte is in no table's section"
+      .error s!"rodata table `{l}` at {hexNat a} ({bs.length} B): {why}"
+    | none => .error "rodata check failed"
+
 /-- Complete pure validator for a linked x86-64 ELF binary against `spec` and `lay`. -/
 def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Except String Unit :=
   if !lay.structuralOk spec then
     .error "x86-64 ELF section bounds or label uniqueness check failed"
   else do
     x64TlsLayoutCheck spec elfBytes lay
+    x64RodataCheck spec elfBytes lay
     verifyX64ElfBytes spec elfBytes lay
 
 /-- Extract a single `(label, addend)` from an x86-64 `ConstExpr` if present. -/
@@ -1227,10 +1404,13 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
   let dtpoffAddrs ← if spec.tlsSyms.isEmpty then pure [] else x64DtpoffWindows elfBytes spec.tlsSyms
   pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs, dataAddrs, dtpoffAddrs }
 
-/-- Discover and certify a linked x86-64 ELF binary against `spec`. -/
+/-- Discover and certify a linked x86-64 ELF binary against `spec`. With `foldRodata` (the prover's
+check only) the layout's read-only tables may share bytes (`X64ElfLayout.rodataFold`). -/
 def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
-    (entryHints : List (String × Nat) := []) : Except String X64ElfLayout := do
+    (entryHints : List (String × Nat) := []) (foldRodata : Bool := false) :
+    Except String X64ElfLayout := do
   let lay ← discoverX64ElfLayout spec elfBytes entryHints
+  let lay := { lay with rodataFold := foldRodata }
   verifyX64Elf spec elfBytes lay
   pure lay
 
@@ -1334,25 +1514,40 @@ theorem verifyX64Elf_structuralOk {spec : X64ElfSpec} {elfBytes : ByteArray} {la
   | true => rfl
   | false => simp [hs] at hok
 
-theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+private theorem except_bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
+    (h : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
+  cases x with
+  | error e => exact absurd h (by simp [bind, Except.bind])
+  | ok a => exact ⟨a, rfl, h⟩
+
+/-- The three checks after `structuralOk` each accept. -/
+private theorem verifyX64Elf_parts {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
-    verifyX64ElfBytes spec elfBytes lay = .ok () := by
+    x64TlsLayoutCheck spec elfBytes lay = .ok () ∧ x64RodataCheck spec elfBytes lay = .ok () ∧
+      verifyX64ElfBytes spec elfBytes lay = .ok () := by
   unfold verifyX64Elf at hok
   rw [verifyX64Elf_structuralOk hok] at hok
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
-  cases ht : x64TlsLayoutCheck spec elfBytes lay with
-  | error e => rw [ht] at hok; exact absurd hok (by simp [bind, Except.bind])
-  | ok u => rw [ht] at hok; exact hok
+  obtain ⟨u, h1, h2⟩ := except_bind_ok hok
+  cases u
+  obtain ⟨v, h3, h4⟩ := except_bind_ok h2
+  cases v
+  exact ⟨h1, h3, h4⟩
+
+theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    verifyX64ElfBytes spec elfBytes lay = .ok () :=
+  (verifyX64Elf_parts hok).2.2
 
 theorem verifyX64Elf_tlsCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
-    x64TlsLayoutCheck spec elfBytes lay = .ok () := by
-  unfold verifyX64Elf at hok
-  rw [verifyX64Elf_structuralOk hok] at hok
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
-  cases ht : x64TlsLayoutCheck spec elfBytes lay with
-  | error e => rw [ht] at hok; exact absurd hok (by simp [bind, Except.bind])
-  | ok u => rfl
+    x64TlsLayoutCheck spec elfBytes lay = .ok () :=
+  (verifyX64Elf_parts hok).1
+
+theorem verifyX64Elf_rodataCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    x64RodataCheck spec elfBytes lay = .ok () :=
+  (verifyX64Elf_parts hok).2.1
 
 /-- **The thread-local layout of an accepted ELF** (lane A's soundness lemma for `x64TlsLayoutCheck`).
 If `verifyX64Elf` accepts `elfBytes` and `lay` against a `spec` with thread-locals, the ELF has one TLS
@@ -1438,16 +1633,40 @@ private theorem mem_rawSections_code (spec : X64ElfSpec) (lay : X64ElfLayout)
   refine List.mem_map.mpr ⟨((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes)[i], List.getElem_mem hi', ?_⟩
   simp [List.getElem_zip]
 
+/-- In a layout that is not folded, table `j`'s section holds all its bytes. -/
+private theorem mem_rodataSections_unfolded (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length) (hf : ¬ lay.rodataFold = true)
+    {j : Nat} (hj : j < spec.rodataSecs.length) :
+    x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈
+      lay.rodataSections spec := by
+  have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
+    simp [List.length_zip, hlenR, hj]
+  unfold X64ElfLayout.rodataSections
+  rw [ite_eq_right_of_eq_false _ _ (eq_false hf)]
+  refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
+  simp [List.getElem_zip]
+
+/-- Table `j`'s section: its label at its address, then its bytes, all of them or, in a folded layout,
+`x64RodataRun`'s. -/
+private theorem mem_rodataSections (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length)
+    {j : Nat} (hj : j < spec.rodataSecs.length) :
+    ∃ bs, x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rodataSections spec := by
+  have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
+    simp [List.length_zip, hlenR, hj]
+  unfold X64ElfLayout.rodataSections
+  by_cases hf : lay.rodataFold = true
+  · refine ⟨x64RodataRun (spec.rodataSecs.zip lay.rodataAddrs) j, ?_⟩
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hf)]
+    exact List.mem_mapIdx.mpr ⟨j, hj', by simp [List.getElem_zip]⟩
+  · exact ⟨_, mem_rodataSections_unfolded spec lay hlenR hf hj⟩
+
 private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length)
     {j : Nat} (hj : j < spec.rodataSecs.length) :
-    x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈ lay.rawSections spec := by
-  apply List.mem_append_right
-  apply List.mem_append_left
-  have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
-    simp [List.length_zip, hlenR, hj]
-  refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
-  simp [List.getElem_zip]
+    ∃ bs, x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rawSections spec := by
+  obtain ⟨bs, h⟩ := mem_rodataSections spec lay hlenR hj
+  exact ⟨bs, List.mem_append_right _ (List.mem_append_left _ h)⟩
 
 private theorem mem_rawSections_got (spec : X64ElfSpec) (lay : X64ElfLayout) {sym : Label}
     {va : Nat} (h : (sym, va) ∈ lay.gotAddrs) : x64GotFlatSec sym va ∈ lay.rawSections spec :=
@@ -1561,8 +1780,8 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
       have hj' : j < lay.rodataAddrs.length := by omega
       simp [List.getD, hj']
     rw [hgetD]
-    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj))
-      (rest := [_]) rfl
+    obtain ⟨bs, hmem⟩ := mem_rawSections_rodata spec lay hlenR hj
+    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr hmem) (rest := [_]) rfl
   · exact label_of_headSec spec lay hst
       ((mem_sortByVaddr _ _).mpr (mem_rawSections_got spec lay (mem_of_lookupGot hl))) (rest := [_]) rfl
 
@@ -1683,21 +1902,286 @@ theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X6
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfX64`. -/
 theorem checkLinkedElfX64_verify {spec : X64ElfSpec} {elfBytes : ByteArray}
-    {entryHints : List (String × Nat)} {lay : X64ElfLayout}
-    (hok : checkLinkedElfX64 spec elfBytes entryHints = .ok lay) :
+    {entryHints : List (String × Nat)} {foldRodata : Bool} {lay : X64ElfLayout}
+    (hok : checkLinkedElfX64 spec elfBytes entryHints foldRodata = .ok lay) :
     verifyX64Elf spec elfBytes lay = .ok () := by
   unfold checkLinkedElfX64 at hok
   cases hd : discoverX64ElfLayout spec elfBytes entryHints with
   | error e => simp [hd, bind, Except.bind] at hok
   | ok lay' =>
     simp only [hd, bind, Except.bind] at hok
-    cases hv : verifyX64Elf spec elfBytes lay' with
+    cases hv : verifyX64Elf spec elfBytes { lay' with rodataFold := foldRodata } with
     | error e => simp [hv] at hok
     | ok u =>
       simp only [hv, pure, Except.pure, Except.ok.injEq] at hok
       subst hok
       cases u
       exact hv
+
+/-! ## The read-only tables of an accepted layout -/
+
+/-- `insertByVaddr` is a permutation. -/
+theorem insertByVaddr_perm {I C : Type} (s : FlatSec I C) :
+    ∀ xs : List (FlatSec I C), (insertByVaddr s xs).Perm (s :: xs)
+  | [] => .refl _
+  | x :: xs => by
+    unfold insertByVaddr
+    split
+    · exact .refl _
+    · exact ((insertByVaddr_perm s xs).cons x).trans (.swap s x xs)
+
+/-- `sortByVaddr` is a permutation. -/
+theorem sortByVaddr_perm {I C : Type} : ∀ xs : List (FlatSec I C), (sortByVaddr xs).Perm xs
+  | [] => .nil
+  | s :: ss => (insertByVaddr_perm s _).trans ((sortByVaddr_perm ss).cons s)
+
+private theorem insertByVaddr_filter {I C : Type} (s : FlatSec I C) (v : Nat) :
+    ∀ xs : List (FlatSec I C),
+      (insertByVaddr s xs).filter (fun t => t.vaddr == v) = (s :: xs).filter (fun t => t.vaddr == v)
+  | [] => rfl
+  | x :: xs => by
+    unfold insertByVaddr
+    split
+    · rfl
+    · rename_i hlt
+      have ih := insertByVaddr_filter s v xs
+      by_cases hs : s.vaddr = v
+      · have hx : ¬ x.vaddr = v := by omega
+        simp only [List.filter_cons, hs, hx, beq_self_eq_true, beq_iff_eq, ↓reduceIte] at ih ⊢
+        exact ih
+      · simp only [List.filter_cons, beq_iff_eq, hs, ↓reduceIte] at ih ⊢
+        rw [ih]
+
+/-- **`sortByVaddr` is stable**: among the sections at one address it keeps their order in the input.
+So in a folded layout, where of the tables at one address every one but the last in `spec.rodataSecs`
+holds no byte (`x64RodataRun_eq_nil`), these empty sections come first in the sorted sections, before
+the one that holds the bytes, and `flatSecsOk` accepts them. -/
+theorem sortByVaddr_filter_vaddr {I C : Type} (v : Nat) :
+    ∀ xs : List (FlatSec I C),
+      (sortByVaddr xs).filter (fun t => t.vaddr == v) = xs.filter (fun t => t.vaddr == v)
+  | [] => rfl
+  | s :: ss => by
+    rw [sortByVaddr, insertByVaddr_filter]
+    simp only [List.filter_cons, sortByVaddr_filter_vaddr v ss]
+
+/-- **A table with a later table at its address holds no byte** in a folded layout. -/
+theorem x64RodataRun_eq_nil (ts : List ((Label × List UInt8) × Nat)) {j k : Nat} (hjk : j < k)
+    (hk : k < ts.length) (ha : ts[k].2 = (ts[j]'(by omega)).2) : x64RodataRun ts j = [] := by
+  have hj : j < ts.length := by omega
+  have hany : (ts.drop (j + 1)).any (fun t => t.2 == (ts[j]'hj).2) = true := by
+    refine List.any_eq_true.mpr ⟨ts[k], List.mem_iff_getElem.mpr ⟨k - (j + 1), by simp; omega, ?_⟩, by simp [ha]⟩
+    simp only [List.getElem_drop]
+    congr 1
+    omega
+  unfold x64RodataRun
+  rw [List.getElem?_eq_getElem hj]
+  generalize ts[j]'hj = t at hany
+  obtain ⟨⟨l, bs⟩, a⟩ := t
+  simp only at hany
+  simp [hany]
+
+/-- `flatSecsOk`'s sections are in order, each ending at or before the start of every later one. -/
+theorem flatSecsOk_pairwise {I C : Type} (l : Sizes) :
+    ∀ (secs : List (FlatSec I C)) (k : Nat), flatSecsOk l secs k = true →
+      secs.Pairwise (fun s t => s.vaddr + s.byteLen ≤ t.vaddr)
+  | [], _, _ => List.Pairwise.nil
+  | [_], _, _ => List.pairwise_singleton _ _
+  | s₁ :: s₂ :: rest, k, h => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨_, hle⟩, hr⟩ := h
+    have ih := flatSecsOk_pairwise l (s₂ :: rest) _ hr
+    refine List.Pairwise.cons (fun t ht => ?_) ih
+    rcases List.mem_cons.mp ht with rfl | ht
+    · exact hle
+    · have := List.rel_of_pairwise_cons ih ht
+      omega
+
+/-- The sections of `rawSectionsExt`, checked by `structuralOkExt`, are pairwise apart. -/
+theorem X64ElfLayout.structuralOkExt_pairwise {spec : X64ElfSpec} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt spec X = true) :
+    (lay.rawSectionsExt spec X).Pairwise
+      (fun s t => s.vaddr + s.byteLen ≤ t.vaddr ∨ t.vaddr + t.byteLen ≤ s.vaddr) := by
+  have hst := hX
+  simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hst
+  obtain ⟨⟨_, hflat⟩, _⟩ := hst
+  exact ((flatSecsOk_pairwise _ _ _ hflat).imp Or.inl).perm (sortByVaddr_perm _) Or.symm
+
+theorem x64SliceIs_sound {elf : File} {a : Nat} {bs : List UInt8} (h : x64SliceIs elf a bs = true) :
+    ∃ s, elf.vaddrToSlice a bs.length = some s ∧ s.data.toList = bs := by
+  unfold x64SliceIs at h
+  cases hs : elf.vaddrToSlice a bs.length with
+  | none => rw [hs] at h; cases h
+  | some s => rw [hs] at h; exact ⟨s, rfl, by simpa using h⟩
+
+theorem x64FlagsRo_sound {elf : File} {a n : Nat} {noExec : Bool} (h : x64FlagsRo elf a n noExec = true) :
+    ∃ f, elf.vaddrFlags a n = some f ∧ f &&& PF_R ≠ 0 ∧ f &&& PF_W = 0 ∧
+      (noExec = true → f &&& PF_X = 0) := by
+  unfold x64FlagsRo at h
+  cases hf : elf.vaddrFlags a n with
+  | none => rw [hf] at h; cases h
+  | some f =>
+    rw [hf] at h
+    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, Bool.or_eq_true] at h
+    obtain ⟨⟨hr, hw⟩, hx⟩ := h
+    refine ⟨f, rfl, hr, hw, fun hne => ?_⟩
+    subst hne
+    simpa using hx
+
+theorem x64BytesAgree_sound {a a' : Nat} {bs bs' : List UInt8} (h : x64BytesAgree a bs a' bs' = true)
+    {x : Nat} (h1 : a ≤ x) (h2 : x < a + bs.length) (h3 : a' ≤ x) (h4 : x < a' + bs'.length) :
+    bs[x - a]? = bs'[x - a']? := by
+  unfold x64BytesAgree at h
+  simp only [beq_iff_eq] at h
+  have hx := congrArg (fun l => l[x - max a a']?) h
+  simp only [List.getElem?_take, List.getElem?_drop] at hx
+  have hlt : x - max a a' < min (a + bs.length) (a' + bs'.length) - max a a' := by omega
+  simp only [hlt, ↓reduceIte] at hx
+  have e1 : max a a' - a + (x - max a a') = x - a := by omega
+  have e2 : max a a' - a' + (x - max a a') = x - a' := by omega
+  rwa [e1, e2] at hx
+
+theorem x64Tiled_sound {secs : List (FlatSec Instr ConstExpr)} {a n : Nat} (h : x64Tiled secs a n = true)
+    {x : Nat} (h1 : a ≤ x) (h2 : x < a + n) : ∃ s ∈ secs, s.vaddr ≤ x ∧ x < s.vaddr + s.byteLen := by
+  unfold x64Tiled at h
+  obtain ⟨s, hs, hd⟩ := List.any_eq_true.mp (List.all_eq_true.mp h (x - a) (List.mem_range.mpr (by omega)))
+  have hx : a + (x - a) = x := by omega
+  rw [hx] at hd
+  exact ⟨s, hs, of_decide_eq_true hd⟩
+
+private theorem mem_zip_getElem {α β : Type} {l : List α} {m : List β} {j : Nat}
+    (hj : j < l.length) (hm : j < m.length) : (l[j], m[j]) ∈ l.zip m := by
+  have h : j < (l.zip m).length := by simp only [List.length_zip]; omega
+  simpa [List.getElem_zip] using List.getElem_mem h
+
+private theorem structuralOk_lenR {spec : X64ElfSpec} {lay : X64ElfLayout} (hst : lay.structuralOk spec = true) :
+    lay.rodataAddrs.length = spec.rodataSecs.length := by
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst
+  exact hst.1.1.1.1.1.2
+
+private theorem x64RodataOk_of_check {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (h : x64RodataCheck spec elfBytes lay = .ok ()) :
+    ∃ elf, NativeRustc.Binary.Elf64.parse elfBytes = .ok elf ∧ x64RodataOk spec elf lay = true := by
+  unfold x64RodataCheck at h
+  cases hp : NativeRustc.Binary.Elf64.parse elfBytes with
+  | error e => rw [hp] at h; cases h
+  | ok elf =>
+    simp only [hp] at h
+    refine ⟨elf, rfl, ?_⟩
+    cases hr : x64RodataOk spec elf lay
+    · simp only [hr, Bool.false_eq_true, ↓reduceIte] at h
+      split at h <;> simp at h
+    · rfl
+
+/-- Table `j`'s checks of `x64RodataTableOk`, from an accepted layout. -/
+private theorem rodataTableOk_of_verify {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    ∃ elf, NativeRustc.Binary.Elf64.parse elfBytes = .ok elf ∧
+      ∀ j (hj : j < spec.rodataSecs.length) (hj' : j < lay.rodataAddrs.length),
+        x64RodataTableOk spec lay elf (spec.rodataSecs.zip lay.rodataAddrs) (lay.rodataSections spec)
+          spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] = true := by
+  obtain ⟨elf, hp, hall⟩ := x64RodataOk_of_check (verifyX64Elf_rodataCheck hok)
+  exact ⟨elf, hp, fun j hj hj' => List.all_eq_true.mp hall _ (mem_zip_getElem hj hj')⟩
+
+/-- **The read-only tables of an accepted layout** (lane A's soundness lemma for `x64RodataCheck`), for
+every layout, folded or not. For each table `t` of `spec.rodataSecs`, at `a`, its address in `lay`:
+- its alignment `spec.rodataAlign t.1` is positive, divides 4096 and divides `a`;
+- the ELF maps its OWN bytes `t.2` at its OWN address `a` (whatever other table shares them), no
+  dynamic relocation touches them, and their segment is `PF_R`, not `PF_W` and, in a strict spec
+  (`spec.rodataStrict`), not `PF_X`;
+- `a + t.2.length < 2 ^ 64`;
+- it holds the same byte as every other table `k` on every address both cover: checked per PAIR OF
+  LABELS, never on merged intervals, so a table inside or across another cannot hide a difference;
+- in a strict spec, it shares no byte with any `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` or writable
+  `PT_LOAD` range (`x64RoForbidden`).
+In a folded layout the check also proves that every byte of every table lies in a table's section (the
+tiling, `x64Tiled`), which `verifyX64Elf_rodata_apart` uses. -/
+theorem verifyX64Elf_rodata {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    ∃ elf, NativeRustc.Binary.Elf64.parse elfBytes = .ok elf ∧
+      ∀ j (hj : j < spec.rodataSecs.length),
+        0 < spec.rodataAlign spec.rodataSecs[j].1 ∧ 4096 % spec.rodataAlign spec.rodataSecs[j].1 = 0 ∧
+        lay.rodataAddrs.getD j 0 % spec.rodataAlign spec.rodataSecs[j].1 = 0 ∧
+        (∃ s, elf.vaddrToSlice (lay.rodataAddrs.getD j 0) spec.rodataSecs[j].2.length = some s ∧
+          s.data.toList = spec.rodataSecs[j].2) ∧
+        elf.noRelasInRange (lay.rodataAddrs.getD j 0) spec.rodataSecs[j].2.length = true ∧
+        (∃ f, elf.vaddrFlags (lay.rodataAddrs.getD j 0) spec.rodataSecs[j].2.length = some f ∧
+          f &&& PF_R ≠ 0 ∧ f &&& PF_W = 0 ∧ (spec.rodataStrict = true → f &&& PF_X = 0)) ∧
+        lay.rodataAddrs.getD j 0 + spec.rodataSecs[j].2.length < 2 ^ 64 ∧
+        (∀ k (hk : k < spec.rodataSecs.length) x, lay.rodataAddrs.getD j 0 ≤ x →
+          x < lay.rodataAddrs.getD j 0 + spec.rodataSecs[j].2.length → lay.rodataAddrs.getD k 0 ≤ x →
+          x < lay.rodataAddrs.getD k 0 + spec.rodataSecs[k].2.length →
+          spec.rodataSecs[j].2[x - lay.rodataAddrs.getD j 0]? =
+            spec.rodataSecs[k].2[x - lay.rodataAddrs.getD k 0]?) ∧
+        (spec.rodataStrict = true → ∀ p ∈ elf.phdrs, x64RoForbidden p = true →
+          lay.rodataAddrs.getD j 0 + spec.rodataSecs[j].2.length ≤ p.pVaddr ∨
+            p.pVaddr + p.pMemsz ≤ lay.rodataAddrs.getD j 0) := by
+  have hlen := structuralOk_lenR (verifyX64Elf_structuralOk hok)
+  obtain ⟨elf, hp, hall⟩ := rodataTableOk_of_verify hok
+  refine ⟨elf, hp, fun j hj => ?_⟩
+  have hj' : j < lay.rodataAddrs.length := hlen ▸ hj
+  have hgetD : ∀ k (hk : k < lay.rodataAddrs.length), lay.rodataAddrs.getD k 0 = lay.rodataAddrs[k] :=
+    fun k hk => by simp [List.getD, hk]
+  have ht := hall j hj hj'
+  simp only [x64RodataTableOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at ht
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hpos, h4096⟩, hal⟩, hsl⟩, hrel⟩, hfl⟩, hwrap⟩, hagree⟩, hstrict⟩, _⟩ := ht
+  rw [hgetD j hj']
+  refine ⟨hpos, h4096, hal, x64SliceIs_sound hsl, hrel, x64FlagsRo_sound hfl, hwrap, ?_, ?_⟩
+  · intro k hk x h1 h2 h3 h4
+    have hk' : k < lay.rodataAddrs.length := hlen ▸ hk
+    rw [hgetD k hk'] at h3 h4 ⊢
+    exact x64BytesAgree_sound (List.all_eq_true.mp hagree _ (mem_zip_getElem hk hk')) h1 h2 h3 h4
+  · intro hs p hp hf
+    rw [hs] at hstrict
+    simp only [Bool.not_true, Bool.false_or, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hstrict
+    rcases hstrict p hp with h | h
+    · rw [hf] at h; cases h
+    · simpa [x64RangesApart] using h
+
+/-- **Every byte of every table lies in a table's section** of an accepted layout: in a folded layout by
+the tiling check (`x64Tiled`), otherwise in the table's own section. -/
+theorem verifyX64Elf_rodata_tiled {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (j : Nat) (hj : j < spec.rodataSecs.length) (x : Nat)
+    (h1 : lay.rodataAddrs.getD j 0 ≤ x) (h2 : x < lay.rodataAddrs.getD j 0 + spec.rodataSecs[j].2.length) :
+    ∃ s ∈ lay.rodataSections spec, s.vaddr ≤ x ∧ x < s.vaddr + s.byteLen := by
+  have hlen := structuralOk_lenR (verifyX64Elf_structuralOk hok)
+  have hj' : j < lay.rodataAddrs.length := hlen ▸ hj
+  have hgetD : lay.rodataAddrs.getD j 0 = lay.rodataAddrs[j] := by simp [List.getD, hj']
+  rw [hgetD] at h1 h2
+  by_cases hf : lay.rodataFold = true
+  · obtain ⟨elf, _, hall⟩ := rodataTableOk_of_verify hok
+    have ht := hall j hj hj'
+    simp only [x64RodataTableOk, Bool.and_eq_true, Bool.or_eq_true, hf, Bool.not_true,
+      Bool.false_or] at ht
+    exact x64Tiled_sound ht.2 h1 h2
+  · exact ⟨_, mem_rodataSections_unfolded spec lay hlen hf hj, h1, by simpa [x64RodataFlatSec] using h2⟩
+
+/-- **The read-only tables are apart from every other section** of an accepted layout, and from every
+further section `X` that `structuralOkExt` accepts beside it (`X = []`: the checked sections alone,
+`structuralOkExt_nil`), folded or not: no byte of a table lies in a code, GOT, relocated-table, static
+or `@DTPOFF` section, or in a section of `X`. Pointwise, as `flatSecsOk` allows an EMPTY section at the
+start of a section inside a table. From the tiling (`verifyX64Elf_rodata_tiled`) and `flatSecsOk` over
+the sorted sections (`X64ElfLayout.structuralOkExt_pairwise`). -/
+theorem verifyX64Elf_rodata_apart {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (X : List (FlatSec Instr ConstExpr))
+    (hX : lay.structuralOkExt spec X = true) :
+    ∀ j (hj : j < spec.rodataSecs.length), ∀ s ∈ lay.nonRodataSections spec ++ X, ∀ x,
+      lay.rodataAddrs.getD j 0 ≤ x → x < lay.rodataAddrs.getD j 0 + spec.rodataSecs[j].2.length →
+      ¬ (s.vaddr ≤ x ∧ x < s.vaddr + s.byteLen) := by
+  intro j hj s hs x h1 h2 ⟨h3, h4⟩
+  obtain ⟨P, hP, h5, h6⟩ := verifyX64Elf_rodata_tiled hok j hj x h1 h2
+  have hpw := X64ElfLayout.structuralOkExt_pairwise hX
+  simp only [X64ElfLayout.rawSectionsExt, X64ElfLayout.rawSections, List.pairwise_append] at hpw
+  obtain ⟨⟨_, ⟨_, _, hRR⟩, hCR⟩, _, hRX⟩ := hpw
+  have key : P.vaddr + P.byteLen ≤ s.vaddr ∨ s.vaddr + s.byteLen ≤ P.vaddr := by
+    simp only [X64ElfLayout.nonRodataSections, List.mem_append] at hs
+    rcases hs with ((((hc | hg) | hr) | hd) | hw) | hx
+    · exact (hCR s hc P (List.mem_append_left _ hP)).symm
+    · exact hRR P hP s (List.mem_append_left _ hg)
+    · exact hRR P hP s (List.mem_append_right _ (List.mem_append_left _ hr))
+    · exact hRR P hP s (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hd)))
+    · exact hRR P hP s (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw)))
+    · exact hRX P (List.mem_append_right _ (List.mem_append_left _ hP)) s hx
+  omega
 
 end
 
