@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Start
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -89,7 +89,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     have h := hc.1
     beta_reduce at h
     rw [eval_not, hrate] at h
-    exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
+    exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)
       (W_rate (by simpa using h))
   · -- No buffer.
     have h1 := hc.1
@@ -97,7 +97,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     beta_reduce at h1 h2
     rw [hcapc] at h1
     rw [eval_not, hrate] at h2
-    exact toCall hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
+    exact toCall hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)
       (by simpa using h2) fun h ↦ h.1 (by simpa using h1)
   · -- A buffer of nonzero capacity at `0`.
     have h1 := hc.1
@@ -108,7 +108,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     rw [hcapc] at h2
     rw [eval_not, hrate] at h3
     have hrho : x.rho < 2 ^ 32 := by simpa using h3
-    exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
+    exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)
       (W_buf hrho ⟨by simpa using h2, by simpa using h1⟩)
   · -- The call.
     have h1 := hc.1
@@ -116,7 +116,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     beta_reduce at h1 h3
     rw [hbufc] at h1
     rw [eval_not, hrate] at h3
-    exact toCall hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
+    exact toCall hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)
       (by simpa using h3) fun h ↦ (by simpa using h1 : ¬ c.buf.toNat = 0) h.2
 
 /-- **The run `start` returned**: its words in the slot of `d`, its blocks handed out since the
@@ -205,11 +205,11 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
         rw [wordOf_four]
         unfold fieldOf Ctx.res
         rw [addr_add]
-      refine .done _ (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
+      refine .done _ (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by decide +kernel)
         (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
           ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout)
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
-      rw [hm.regs .rax (.load 0 56 4) (by heavy_decide), h4]
+      rw [hm.regs .rax (.load 0 56 4) (by decide +kernel), h4]
       show (BitVec.ofNat 64 (fieldOf s.data.dmem c.res 1 % 2 ^ 32)).toNat % 2 ^ 32 = st
       rw [BitVec.toNat_ofNat]
       have := hm0.2
@@ -232,13 +232,13 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     obtain ⟨r, hr, hrt, hdh, hso⟩ := run_of hn1 hk1 hn2 henc hmf
       ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs hperm hbl hbs hprog hpok hpbl hslice hwlen hle hcap hshape h30
       hpub hown
-    obtain ⟨-, -, hsame⟩ := leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hrt
+    obtain ⟨-, -, hsame⟩ := leaf_rt he rfl hA hm (lim := []) (by decide +kernel) rfl hrt
     have hd : ∀ p, s1.data.dmem.get? p = r.dh.get? p := fun p ↦
       (hsame p not_inLim_nil).trans (by rw [hdh])
     have hb2 : (startOk.envAt c.k g s1.data).base 2 = c.outp :=
       Env.base_eq (base2 rfl hA.fixed s1.data _)
     have hstep := next_edge he rfl hA hrt hdf hm hpc (B := startOk) (P' := QStartOk PR c x)
-      (σ := []) (p := 6) (lim := []) (by heavy_decide) rfl (by heavy_decide)
+      (σ := []) (p := 6) (lim := []) (by decide +kernel) rfl (by decide +kernel)
       (fresh2_none (by decide)) (fun q hq ↦ by
         simp only [startOk, mk, List.mem_singleton] at hq
         subst hq

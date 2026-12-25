@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Calls
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 
@@ -56,13 +56,13 @@ theorem dropped_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st) :
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
+  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by decide +kernel) hA.p.len
     hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
   have hs := hA.p.status
   simp only [Bool.false_eq_true, ite_false] at hs
   rw [hs]
   show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = 0
-  rw [hm.regs .rax (.lit 0) (by heavy_decide)]
+  rw [hm.regs .rax (.lit 0) (by decide +kernel)]
   rfl
 
 /-- **After the program's drop, the second loop**: the return, the status at `28(%rsp)`. -/
@@ -72,13 +72,13 @@ theorem dropped_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st) :
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
+  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by decide +kernel) hA.p.len
     hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
   have hs := hA.p.status
   simp only [ite_true] at hs
   rw [← hs]
   show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = _
-  rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
+  rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by decide +kernel)]
   show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
   simp [ext, low, BitVec.toNat_setWidth]
 
@@ -371,8 +371,8 @@ theorem wfreed_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
-    (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
+  exact (wfreed_call he hr hdrop hA hm hpc rfl (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)).bind fun _ ⟨_, h⟩ ↦
       dropped_final1 he hr hp h
 
 /-- **The second loop's program drop**, then the return. -/
@@ -382,8 +382,8 @@ theorem wfreed_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
-    (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
+  exact (wfreed_call he hr hdrop hA hm hpc rfl (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)).bind fun _ ⟨_, h⟩ ↦
       dropped_final2 he hr hp h
 
 end

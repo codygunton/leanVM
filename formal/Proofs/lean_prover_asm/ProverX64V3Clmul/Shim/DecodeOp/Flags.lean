@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Shim.DecodeOp.Spec
-import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Spec
 
 /-!
@@ -54,7 +53,7 @@ theorem forall_lt_8192 {P : Nat → Prop} (h : ∀ hi < 64, ∀ lo < 128, P (128
   have h' := h (n / 128) (by omega) (n % 128) (Nat.mod_lt _ (by decide))
   rwa [Nat.div_add_mod] at h'
 
-theorem flags_small : ∀ w < 8192, flagsSpec w = true := forall_lt_8192 (by heavy_decide)
+theorem flags_small : ∀ w < 8192, flagsSpec w = true := forall_lt_8192 (by decide +kernel)
 
 theorem ite_some {c : Bool} {a v : Nat} (h : (if c = true then some a else none) = some v) :
     c = true ∧ a = v := by

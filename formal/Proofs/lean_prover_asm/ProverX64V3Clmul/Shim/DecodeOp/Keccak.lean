@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Shim.DecodeOp.Arms
 public import ProverX64V3Clmul.Shim.DecodeOp.Bits
 public import ProverX64V3Clmul.Shim.DecodeOp.Flags
-import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Cuts
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Leaf
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Flags
@@ -19,7 +18,7 @@ flag test, which holds exactly when `flagsOkBV` does (`KP218`), else an error. F
 offsets below `2 ^ 32`, then the op's stores.
 
 Each walk condition is a function of a narrow value once its terms are rewritten: the placed byte
-(`zext_pByte`), or the rebuilt word, below `2 ^ 13` (`recon_lt`); `heavy_decide` checks it over
+(`zext_pByte`), or the rebuilt word, below `2 ^ 13` (`recon_lt`); `decide +kernel` checks it over
 every value of that.
 -/
 
@@ -131,14 +130,14 @@ theorem pow2_regs : ∀ n < 256, (BitVec.ofNat 8 n) ≠ 0 →
     (List.range 8).any (fun t ↦ BitVec.ofNat 8 n == 1#8 <<< t &&
       (BinOp.apply .shl .W32 (UnOp.apply .ctz .W64 ((BitVec.ofNat 8 n).setWidth 64))
         (BitVec.ofNat 64 25)).setWidth 32 == BitVec.ofNat 32 t <<< 25) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The placed write's cell from the placed byte: the index of its bit. -/
 def placeB (p : BitVec 8) : Option (Fin 8) := (List.finRange 8).find? fun t ↦ p == 1#8 <<< t.val
 
 theorem placeB_eq : ∀ n < 256,
     (List.finRange 8).find? (fun t ↦ n == 2 ^ t.val) = placeB (BitVec.ofNat 8 n) := by
-  heavy_decide
+  decide +kernel
 
 theorem pByte_ofNat {n : Nat} (hn : n < 2 ^ 64) :
     pByte (BitVec.ofNat 64 n) = BitVec.ofNat 8 (n / 32 % 256) := by
@@ -247,7 +246,7 @@ theorem rcx_recon (x a b : BitVec 64) (hr : Regs136 x a b = true) :
 theorem recon_lt (x : BitVec 64) : (recon x).toNat < 8192 := by
   have h : ∀ n < 2 ^ 5, ∀ m < 2 ^ 8,
       ((BitVec.ofNat 5 n).setWidth 64 ||| (BitVec.ofNat 8 m).setWidth 64 <<< 5).toNat < 8192 := by
-    heavy_decide
+    decide +kernel
   exact forall_bv (P := fun u ↦ ∀ p : BitVec 8, (u.setWidth 64 ||| p.setWidth 64 <<< 5).toNat < 8192)
     (fun n hn ↦ forall_bv (h n hn)) _ _
 
@@ -263,7 +262,7 @@ theorem recon_of_ok {x : BitVec 64} (h : flagsOkBV x = true) : recon x = x := by
   revert hn
   revert n
   refine forall_lt_8192 ?_
-  heavy_decide
+  decide +kernel
 
 theorem cmpEq_of_ne {a b : BitVec 64} (h : a ≠ b) : CmpOp.apply .eq .W64 a b = false := by
   simp [CmpOp.apply, low, Width.bits, h]
@@ -382,9 +381,9 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     simp only [SBool.eval, Sym.eval, hl, zext_pByte] at h1
     have hpc' : s1.pc = Host.addrOf (k + kFlags.i) := hpc
     have hcv : ((arm 102).dirty ++ [(0, 0, frameSize)]).all
-        (covered sigP0 [] (arm 102) kFlags) = true := by heavy_decide
+        (covered sigP0 [] (arm 102) kFlags) = true := by decide +kernel
     refine KF _ _ (At2.next (B := kFlags) hA hm hpc' (σ := sigP0) (p := 4)
-      (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
+      (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
       (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_⟩)
     show Regs136 (((arm 102).envAt k g s.data).load 2 88 8) (BitVec.ofNat 64 0)
@@ -395,7 +394,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     revert h1
     revert p
     refine forall_bv ?_
-    heavy_decide
+    decide +kernel
   · -- The placed byte not a power of two: an error.
     have h1 := hc.1
     have h2 := hc.2.1
@@ -409,9 +408,9 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       revert h1 h2 hq
       revert p
       refine forall_bv ?_
-      heavy_decide
-    exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
-      (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
+      decide +kernel
+    exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
+      (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
   · -- The placed byte a power of two.
     have h1 := hc.1
@@ -420,9 +419,9 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     simp only [SBool.eval, Sym.eval, hl, zext_pByte] at h1 h2
     have hpc' : s1.pc = Host.addrOf (k + kFlags.i) := hpc
     have hcv : ((arm 102).dirty ++ [(0, 0, frameSize)]).all
-        (covered sigP1 [] (arm 102) kFlags) = true := by heavy_decide
+        (covered sigP1 [] (arm 102) kFlags) = true := by decide +kernel
     refine KF _ _ (At2.next (B := kFlags) hA hm hpc' (σ := sigP1) (p := 4)
-      (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
+      (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
       (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_⟩)
     show Regs136 (((arm 102).envAt k g s.data).load 2 88 8)
@@ -439,7 +438,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       revert h1 h2
       revert p
       refine forall_bv ?_
-      heavy_decide
+      decide +kernel
     have hpow := pow2_regs (pByte x).toNat (pByte x).isLt (by simpa using hpw.1)
       (by simpa using hpw.2)
     have e : BitVec.ofNat 8 (pByte x).toNat = pByte x := by
@@ -460,13 +459,13 @@ theorem flags_final (hp : Placed code k)
   refine At2.walk hp hA wFlags ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hpc' : s1.pc = Host.addrOf (k + kMid.i) := hpc
   have hcv : (kFlags.dirty ++ [(0, 0, frameSize)]).all
-      (covered sigMid [] kFlags kMid) = true := by heavy_decide
+      (covered sigMid [] kFlags kMid) = true := by decide +kernel
   have h28 : rcxSym.eval (kFlags.envAt k g s.data) = recon (g 21) := by
     rw [rcx_eval, placeSym_eval]
     simp only [hv]
     exact rcx_recon _ _ _ hr
   exact KM _ _ (At2.next (B := kMid) hA hm hpc' (σ := sigMid) (p := 4)
-    (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
+    (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
     (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h)
     ⟨⟨h21, hr⟩, bitReg_low _ (by decide), bitReg_low _ (by decide), bitReg_low _ (by decide),
@@ -499,10 +498,10 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       revert hn
       revert n
       refine forall_lt_8192 ?_
-      heavy_decide
+      decide +kernel
     rw [h21] at hbad
-    exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
-      (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
+    exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
+      (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
   · -- The test passing: to `kWords`.
     have h1 := hc.1
@@ -517,7 +516,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
         revert hn
         revert n
         refine forall_lt_8192 ?_
-        heavy_decide
+        decide +kernel
       · exfalso
         have hlt := recon_lt (g 21)
         simp only [SBool.eval, Sym.eval, hv, h28, cmpEq_of_ne hx] at h1
@@ -529,12 +528,12 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
         revert hn
         revert n
         refine forall_lt_8192 ?_
-        heavy_decide
+        decide +kernel
     have hpc' : s1.pc = Host.addrOf (k + kWords.i) := hpc
     have hcv : (kMid.dirty ++ [(0, 0, frameSize)]).all
-        (covered [] [] kMid kWords) = true := by heavy_decide
+        (covered [] [] kMid kWords) = true := by decide +kernel
     exact KW _ _ (At2.next (B := kWords) hA hm hpc' (σ := []) (p := 4)
-      (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
+      (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
       (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨⟨h21, hr⟩, hok, h24, h25, h26, h27⟩)
 
@@ -551,12 +550,12 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals
     rintro s1 ⟨hm, hc, hpc⟩
-    refine .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide) ?_)
+    refine .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel) ?_)
     simp (disch := decide) only [CondsOk, AllOf, eval_not, eval_eq0, toNat_shr32,
       toNat_rec h rfl rfl hA, Nat.reduceDiv, Bool.not_eq_eq_eq_not,
       Bool.not_true, Bool.not_false, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hc
     try
-      exact err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
+      exact err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inr (by omega)))
   -- The op.
   rw [decodeOp_keccak_good _ h0 hf (by omega)]
@@ -572,41 +571,41 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     rw [h21, ← placeOf_eq hw11]
     exact congrArg (·.place) hfb
   have hl := fun o (h1 : o % 8 = 0) (h2 : o < 96) ↦ toNat_rec h rfl rfl hA (o := o) h1 h2
-  refine ⟨tag_find hm hb (by decide) (by heavy_decide), ?_, ?_, ?_, ?_, ?_, ?_, fun c hc ↦ ?_,
+  refine ⟨tag_find hm hb (by decide) (by decide +kernel), ?_, ?_, ?_, ?_, ?_, ?_, fun c hc ↦ ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [byteAt_find hm hb (o := 1) (v := vOdd) (t := 0) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 1) (v := vOdd) (t := 0) (by decide) (by decide +kernel),
       byteOf_toNat, hod, hx 0 (by decide)]
     exact congrArg (fun b : Bool ↦ b.toNat) (congrArg (·.odd) hfb).symm
-  · rw [byteAt_find hm hb (o := 2) (v := vOutVal) (t := 0) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 2) (v := vOutVal) (t := 0) (by decide) (by decide +kernel),
       byteOf_toNat, ho1, hx 1 (by decide)]
     exact congrArg (fun b : Bool ↦ b.toNat) (congrArg (·.outOdd) hfb).symm
-  · rw [byteAt_find hm hb (o := 3) (v := vOutVal) (t := 1) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 3) (v := vOutVal) (t := 1) (by decide) (by decide +kernel),
       byteOf_toNat, ho2, hx 2 (by decide)]
     exact congrArg (fun b : Bool ↦ b.toNat) (congrArg (·.val) hfb).symm
-  · rw [byteAt_find hm hb (o := 4) (v := vModes) (t := 0) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 4) (v := vModes) (t := 0) (by decide) (by decide +kernel),
       byteOf_toNat, hm1, hx 3 (by decide)]
     exact congrArg (fun b : Bool ↦ b.toNat) (congrArg (·.state) hfb).symm
-  · rw [byteAt_find hm hb (o := 5) (v := vModes) (t := 1) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 5) (v := vModes) (t := 1) (by decide) (by decide +kernel),
       byteOf_toNat, hm2, hx 4 (by decide)]
     exact congrArg (fun b : Bool ↦ b.toNat) (congrArg (·.two) hfb).symm
-  · rw [byteAt_find hm hb (o := 6) (v := vModes) (t := 2) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 6) (v := vModes) (t := 2) (by decide) (by decide +kernel),
       byteOf_toNat, hm3, ← hplace]
-  · rw [byteAt_find hm hb (o := 7) (v := vModes) (t := 3) (by decide) (by heavy_decide),
+  · rw [byteAt_find hm hb (o := 7) (v := vModes) (t := 3) (by decide) (by decide +kernel),
       byteOf_toNat]
     exact hm4 c (hplace ▸ hc)
   · rw [u32_find hm hb (o := 8) (v := .bin .or .W64 (.un .trunc .W32 (.load 2 8 8))
-      (.bin .shl .W64 (.load 2 16 8) (.lit 32))) (s := 0) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 16 8) (.lit 32))) (s := 0) (by decide) (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, eval_lohi_lo, hl 8 rfl (by decide),
       Nat.reduceDiv]
     show _ = w m0 1
     omega
   · rw [u32_find hm hb (o := 12) (v := .bin .or .W64 (.un .trunc .W32 (.load 2 8 8))
-      (.bin .shl .W64 (.load 2 16 8) (.lit 32))) (s := 4) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 16 8) (.lit 32))) (s := 4) (by decide) (by decide +kernel)]
     simp only [Nat.reduceMul, eval_lohi_hi, hl 16 rfl (by decide), Nat.reduceDiv]
     show _ = w m0 2
     omega
   · rw [u32_find hm hb (o := 16) (v := .bin .add .W64 (.load 2 24 8)
-      (.bin .shl .W64 (.load 2 32 8) (.lit 32))) (s := 0) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 32 8) (.lit 32))) (s := 0) (by decide) (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, eval_add_lo, hl 24 rfl (by decide),
       Nat.reduceDiv]
     show _ = w m0 3
@@ -616,12 +615,12 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       simp only [Nat.reduceDiv]
       omega
     rw [u32_find hm hb (o := 20) (v := .bin .add .W64 (.load 2 24 8)
-      (.bin .shl .W64 (.load 2 32 8) (.lit 32))) (s := 4) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 32 8) (.lit 32))) (s := 4) (by decide) (by decide +kernel)]
     simp only [Nat.reduceMul, eval_add_hi _ _ _ h3, hl 32 rfl (by decide), Nat.reduceDiv]
     show _ = w m0 4
     omega
   · rw [u32_find hm hb (o := 24) (v := .bin .or .W64 (.bin .shl .W64 (.load 2 48 8) (.lit 32))
-      (.load 2 40 8)) (s := 0) (by decide) (by heavy_decide)]
+      (.load 2 40 8)) (s := 0) (by decide) (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, eval_orhl_lo, hl 40 rfl (by decide),
       Nat.reduceDiv]
     omega
@@ -630,21 +629,21 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       simp only [Nat.reduceDiv]
       omega
     rw [u32_find hm hb (o := 28) (v := .bin .or .W64 (.bin .shl .W64 (.load 2 48 8) (.lit 32))
-      (.load 2 40 8)) (s := 4) (by decide) (by heavy_decide)]
+      (.load 2 40 8)) (s := 4) (by decide) (by decide +kernel)]
     simp only [Nat.reduceMul, eval_orhl_hi _ _ _ h5, hl 48 rfl (by decide), Nat.reduceDiv]
     omega
   · rw [u32_find hm hb (o := 32) (v := .un .trunc .W32 (.load 2 56 8)) (s := 0) (by decide)
-      (by heavy_decide)]
+      (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, toNat_trunc32, hl 56 rfl (by decide),
       Nat.reduceDiv]
     omega
   · rw [u32_find hm hb (o := 36) (v := .un .trunc .W32 (.load 2 64 8)) (s := 0) (by decide)
-      (by heavy_decide)]
+      (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, toNat_trunc32, hl 64 rfl (by decide),
       Nat.reduceDiv]
     omega
   · rw [u32_find hm hb (o := 40) (v := .bin .add .W64 (.load 2 72 8)
-      (.bin .shl .W64 (.load 2 80 8) (.lit 32))) (s := 0) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 80 8) (.lit 32))) (s := 0) (by decide) (by decide +kernel)]
     simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, eval_add_lo, hl 72 rfl (by decide),
       Nat.reduceDiv]
     show _ = w m0 9
@@ -654,7 +653,7 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       simp only [Nat.reduceDiv]
       omega
     rw [u32_find hm hb (o := 44) (v := .bin .add .W64 (.load 2 72 8)
-      (.bin .shl .W64 (.load 2 80 8) (.lit 32))) (s := 4) (by decide) (by heavy_decide)]
+      (.bin .shl .W64 (.load 2 80 8) (.lit 32))) (s := 4) (by decide) (by decide +kernel)]
     simp only [Nat.reduceMul, eval_add_hi _ _ _ h9, hl 80 rfl (by decide), Nat.reduceDiv]
     show _ = w m0 10
     omega

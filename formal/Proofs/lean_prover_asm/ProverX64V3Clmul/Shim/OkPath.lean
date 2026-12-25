@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Dispatch
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -139,8 +139,8 @@ theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   simp only [hlt, ↓reduceIte] at hW
   exact At2.walk H.hp hA wAfterFree105 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ PF.toL2 H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
-      (σ := [(29, .lit 3)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
+      (σ := [(29, .lit 3)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
       (by rw [hW]; rfl), trivial⟩
 
 /-- **The proof's length written**: within the buffer to `fits`; else its buffer given back, the
@@ -176,8 +176,8 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hk : Keeps g (gOf [(66, .var 73)] (okPath.envAt c.k g s.data)) := fun j _ _ _ _ h66 _ ↦
       gOf_notin _ (by simpa using fun h ↦ h66 h.symm)
     exact KF _ _ (PF.next H.he (B := fits) rfl rfl rfl hA hp hm hpc (σ := [(66, .var 73)])
-      (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) hk h73 ((gOf_notin _ (by simp)).trans hp.gw.fpc) ⟨hlen, by decide⟩
+      (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) hk h73 ((gOf_notin _ (by simp)).trans hp.gw.fpc) ⟨hlen, by decide⟩
       (fun q hq ↦ by simpa [fits, mk] using hq) (fun _ h ↦ by cases h)
       (P' := QFits C c x r dp rb) fun hp' ↦ ⟨bs, hres, hle, hp'⟩)
   · -- Longer, no buffer.
@@ -194,8 +194,8 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     simp only [hlt, ↓reduceIte] at hW
     have hp' := hp.repend (pend' := []) (by rw [hrb, h1]; rfl)
     refine PF.toL2' H rfl hA hp' (by rw [hW]) hm hpc (σ := [(66, .var 73), (29, .lit 3)])
-      (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) (hp.gw.mono (fun j hj ↦ gOf_notin _ (by simp; omega))
+      (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) (hp.gw.mono (fun j hj ↦ gOf_notin _ (by simp; omega))
         (by rw [hW]; exact h73) (by rw [hW]; exact (gOf_notin _ (by simp)).trans hp.gw.fpc)
         (by rw [hW]; exact ⟨hlen, (by decide : (0 : Nat) < 2 ^ 64)⟩)) (by rw [hW]; rfl)
   · -- Longer: its buffer given back.
@@ -214,11 +214,11 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hk : Keeps g (gOf [(66, .var 73)] (okPath.envAt c.k g s.data)) := fun j _ _ _ _ h66 _ ↦
       gOf_notin _ (by simpa using fun h ↦ h66 h.symm)
     refine (PF.free H.he H.hfree (B := afterFree105) (P' := QLong C c x r dp rb) rfl rfl rfl rfl
-      rfl hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 16, 24)]) (by heavy_decide) (by rfl)
-      (by heavy_decide) ?_ (sg := [(66, .var 73)]) (by heavy_decide) (by heavy_decide) hk h73
+      rfl hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 16, 24)]) (by decide +kernel) (by rfl)
+      (by decide +kernel) ?_ (sg := [(66, .var 73)]) (by decide +kernel) (by decide +kernel) hk h73
       ((gOf_notin _ (by simp)).trans hp.gw.fpc) ⟨hlen, by decide⟩ (fun _ h ↦ by cases h) rfl
       fun _ hp2 ↦ ⟨bs, hres, hlt, hp2⟩).bind fun _ h ↦ long_final H h
-    refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
+    refine (hm.regs .rdi (.var 72) (by decide +kernel)).trans ?_
     simp [resF, eval_var]
 
 end

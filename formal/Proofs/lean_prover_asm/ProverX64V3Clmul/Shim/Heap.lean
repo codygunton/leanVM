@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Post
 public import Elf.X64.Sym.Cfg.EdgeFast
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -193,7 +193,7 @@ theorem afterReads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp (by simp [hres]) (by simp [hres])
   exact At2.walk H.hp hA wAfterReads ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ PF.toL2 H rfl hA hp hL.symm hF.symm hb hm hpc (σ := []) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide) (fun _ _ ↦ rfl) hst,
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel) (fun _ _ ↦ rfl) hst,
       trivial⟩
 
 /-- **The unconstrained reads**: their block's `free`, or none. -/
@@ -219,7 +219,7 @@ theorem reads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rw [← this]
       exact hp
     exact PF.toL2 H rfl hA hp' hL.symm hF.symm hb hm hpc (σ := []) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide) (fun _ _ ↦ rfl) hst
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel) (fun _ _ ↦ rfl) hst
   · have h0 : resF g 1 ≠ 0 := by
       have := hc.1
       beta_reduce at this
@@ -233,10 +233,10 @@ theorem reads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     rw [hrb'] at hp
     refine (PF.free H.he H.hfree (B := afterReads)
       (P' := QAfterReads C c x r dp [(BitVec.ofNat 64 (resF g 2), 4 * resF g 1)]) rfl rfl rfl rfl rfl hA hp hm hpc rfl
-      (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide) ?_ (sg := [])
-      (by heavy_decide) (by heavy_decide) (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt
+      (lim := [(0, 0, 8)]) (by decide +kernel) (by rfl) (by decide +kernel) ?_ (sg := [])
+      (by decide +kernel) (by decide +kernel) (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt
       (fun _ h ↦ by cases h) rfl fun s2 hp2 ↦ ?_).bind fun _ h ↦ afterReads_final H h
-    · refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
+    · refine (hm.regs .rdi (.var 72) (by decide +kernel)).trans ?_
       simp [resF, eval_var]
     · exact ⟨hp2, ⟨cells, hres⟩, hst⟩
 
@@ -262,7 +262,7 @@ theorem errHeap_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       | ok bs => intro h; exact absurd rfl (h bs)
       | error e => cases e <;> simp [errIdx]
     have h := PF.next H.he (B := reads) rfl rfl rfl hA hp hm hpc (σ := []) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide)
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel)
       (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) (P' := QReads C c x r dp rb) fun hp' ↦ ⟨hp', hres, hst⟩
     rw [gOf_nil] at h
@@ -284,7 +284,7 @@ theorem errHeap_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       | error e => cases e <;> simp [errIdx, ResultAt]
     subst hrb
     exact PF.toL2 H rfl hA hp hL.symm hF.symm hb hm hpc (σ := []) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide) (fun _ _ ↦ rfl) hst
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel) (fun _ _ ↦ rfl) hst
   · -- The tag `1` is the execution's, which has none.
     exfalso
     have h1 := hc.1
