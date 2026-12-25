@@ -59,6 +59,15 @@ theorem SegRan.keep {K : WalkKit T} {plan : Plan} {s : WalkState T} {p : Predict
     obtain ⟨x, hO⟩ := hs
     exact ⟨(K.outHeap_agree hO hH hout).2, v, hw8 hv, hlt⟩
 
+/-- **Segment `c`'s result for another kit with the same heap** (`SegRan` reads its kit only through
+`Heap`). -/
+theorem SegRan.of_heap {K K' : WalkKit T} {plan : Plan} {s : WalkState T} {p : Prediction Arg}
+    {bs : List Nat} {c : Nat} {base : BitVec 64} {pg : Nat → BitVec 64} {bl : List Region}
+    {d : DataMem} (h : SegRan K plan s p bs c base pg bl d) (hH : K.Heap = K'.Heap) :
+    SegRan K' plan s p bs c base pg bl d := by
+  obtain ⟨r, hw, hslot, hcell, hheap, hnone, hpos⟩ := h
+  exact ⟨r, hw, hslot, hcell, fun g hg ↦ by rw [← hH]; exact hheap g hg, hnone, hpos⟩
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun

@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Hints.DlogUnique
 public import ProverAsm.Model.Segments.E1
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Done
+public import ProverX64V3Clmul.Execute.SegRun.Worker.KitFixups
 
 /-!
 # `segments::run` part (c), the serial path: `Launch` (2006) to `Ran` (2131) with one thread
@@ -27,7 +28,8 @@ obligation of part (c), named by its owner:
   precondition at the call (`hpre`: the `Launch` cut lacks `WorkerPre`'s inputs), its writes in the
   call's live blocks off the stack (`hWW`);
 - `IN_TASK` none of what the segments' results read (`SegFoot`): no live block's (`hitLive`), none
-  of the workers' kit's reads or read-only data (`hitKS`), no cell a segment owns (`hitCells`); so
+  of the workers' kit's reads or read-only data (`hitKS`, of this pass's worker's kit
+  `workerKit Kr KE`, whose `Heap` is `c.KS`'s by `rfl`), no cell a segment owns (`hitCells`); so
   `IN_TASK`'s clear keeps them (`SegRan.keep`).
 -/
 
@@ -153,20 +155,22 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hEtab : ∀ q, c.E.reads (c.virt st.data.dmem) q → ¬ TableMem tb q)
     (hitT : ¬ TableMem tb dc.X.it)
-    (hW : WorkerSpec c.KS c.rt Sw)
+    {Kr : BitVec 64 → Prop}
+    {KE : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
+    (hW : WorkerSpec (SegWalk.Kit.workerKit Kr KE) c.rt Sw)
     {ob bp : BitVec 64} (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
     {hc hd ha hpg hs hcv : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat}
     {pg : Nat → BitVec 64} {np : Nat}
     (hpre : ∀ st', AtTramp segK c.k dc (segmentCount n c.threads) st.data st' →
-      WorkerPre c.KS c.rt Sw σ c.plan yp p (Pass.bs n c.threads) (launchEnv c ob bp) hc hd ha hpg hs hcv es pcs pg
+      WorkerPre (SegWalk.Kit.workerKit Kr KE) c.rt Sw σ c.plan yp p (Pass.bs n c.threads)
+        (launchEnv c ob bp) hc hd ha hpg hs hcv es pcs pg
         np st'.data ∧ WorkerRoom c.plan yp p (Pass.bs n c.threads) st'.data)
     (hWW : ∀ q, WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg np q →
       InRegions (bl ++ own) q ∧ ¬ segK.Stk dc q)
     (hitLive : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 dc.X.it)
-    (hitKS : ¬ c.KS.reads dc.X.it ∧ ¬ InRegions c.KS.ro dc.X.it)
+    (hitKS : ¬ Kr dc.X.it ∧ ¬ InRegions (SegWalk.Kit.workerKit Kr KE).ro dc.X.it)
     (hitCells : ∀ j < segmentCount n c.threads, ∀ k, p.Owns ((Pass.bs n c.threads).getD j 0)
-      ((Pass.bs n c.threads).getD (j + 1) 0) k → ¬ InRange (cellAddr pg k) 32 dc.X.it)
-    (hK : KitFixups c.KS) :
+      ((Pass.bs n c.threads).getD (j + 1) 0) k → ¬ InRange (cellAddr pg k) 32 dc.X.it) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
   have hb := hL.base
@@ -286,7 +290,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   obtain ⟨hpc4, hrsp4, hdf4, -, hk4, hso4, hit4⟩ := h4
   -- the segments' outputs
   let segs := segmentCount n c.threads
-  have hran' : ∀ j < segs, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (bl' j)
+  have hran' : ∀ j < segs, SegRan (SegWalk.Kit.workerKit Kr KE) c.plan yp p (Pass.bs n c.threads) j
+      ob pg (bl' j)
       s3.data.dmem := fun j hj ↦ hran j (by rw [hlo]; omega) (by rw [hhi]; exact hj)
   -- the blocks the worker handed out but its table's: the call's
   let nb : List Region := σ'.live.filter fun b ↦ decide (b ∉ σ.live ∧ b ∉ tableNew tb tbw')
@@ -389,7 +394,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     (fun q hq ↦ by unfold scratch InRange at hq; omega) hG htb0 hstw htb4 hEtab hpostC hgift' hholeC
     hnewC hnbN htN hliveC
   -- the segments' results, kept by `IN_TASK`'s clear
-  have hran4 : ∀ j < segs, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (bl' j)
+  have hran4 : ∀ j < segs, SegRan (SegWalk.Kit.workerKit Kr KE) c.plan yp p (Pass.bs n c.threads) j
+      ob pg (bl' j)
       s4.data.dmem := fun j hj ↦ (hran' j hj).keep fun q hq ↦ hso4 q fun e ↦ by
     subst e
     unfold SegFoot at hq
@@ -409,6 +415,9 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     · exact hitKS.1 h
     · exact hitKS.2 h
     · exact hitCells j hj k hk hin
+  -- for the call's kit, which has the worker's kit's heap
+  have hranK : ∀ j < segs, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (bl' j)
+      s4.data.dmem := fun j hj ↦ (hran4 j hj).of_heap rfl
   -- the outputs and their blocks end below `2 ^ 64`: live blocks after the call (`LiveMapped`)
   have hslot : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 64 :=
     (hla3.2.2 _ ((hliveC _).2 (.inr (.inl (hL.ownLive _ hob).1)))).2.2.2.2.2
@@ -446,7 +455,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
   refine ⟨own ++ nb, σ', tbw', ⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass, hL.passE,
     hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_, hslot, hblk,
-      fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (hblk j hj)⟩⟩,
+      fun j hj ↦ ⟨hranK j hj,
+        (hranK j hj).fixups (workerKit_fixups c.KSreads c.KSentries) (hblk j hj)⟩⟩,
       fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · intro b hb

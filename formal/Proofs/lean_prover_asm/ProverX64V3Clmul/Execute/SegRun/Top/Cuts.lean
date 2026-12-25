@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Fixups
 public import ProverAsm.Model.Segments.Exec
+public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 
 /-!
 # `segments::run` by its cuts (x86-64): the interfaces between the lane's parts
@@ -69,8 +70,10 @@ open ProverAsm.Statement.RawVec
 entry and the code's place `k`. -/
 structure Ctx [Kraken.Labels] where
   K : MemWalkKit
-  /-- The segment workers' kit (`WorkerSpec`'s): what an output's blocks hold (`Heap`). -/
-  KS : WalkKit GPow
+  /-- The segment workers' kit's shared reads (`Ctx.KS`). -/
+  KSreads : BitVec 64 → Prop
+  /-- The segment workers' kit's streams' entries' predicate (`Ctx.KS`). -/
+  KSentries : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop
   E : DispatchEnv
   rt : Runtime
   S : Nat
@@ -88,6 +91,11 @@ structure Ctx [Kraken.Labels] where
 namespace Ctx
 
 variable [Kraken.Labels] (c : Ctx)
+
+/-- **The segment workers' kit** (`WorkerSpec`'s): the worker's kit (`SegWalk.Kit.workerKit`), so
+what an output's blocks hold is `HeapAt walkConsts` (`Heap`) whatever its shared reads: a pass's
+kit (`workerKit` of other reads) has the same `Heap` by `rfl`. -/
+noncomputable def KS : WalkKit GPow := SegWalk.Kit.workerKit c.KSreads c.KSentries
 
 /-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
 def R : BitVec 64 := rspOf c.m0 - 2440#64
