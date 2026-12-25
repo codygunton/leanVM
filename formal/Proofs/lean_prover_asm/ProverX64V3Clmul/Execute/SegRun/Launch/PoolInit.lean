@@ -165,7 +165,7 @@ theorem seg_disp_uninit (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pr
     hw.of_agree fun i hi ↦ by
       rw [add_add_ofNat]
       have ho' : o + i < segK.fsz := by omega
-      refine hS.frame hU (inRange_of_lt _ ho') (not_headW hU (by omega) ho' fun s hs ↦ ?_)
+      refine hS.frame hU (DispKit.inRange_of_lt _ ho') (not_headW hU (by omega) ho' fun s hs ↦ ?_)
       have es : segK.slots = [(32, 8, .lock)] := rfl
       rw [es, List.mem_singleton] at hs
       subst hs
@@ -189,7 +189,9 @@ theorem seg_disp_uninit (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pr
       itW := .inr (.inr (.inl hitW1))
       zt := .inl rfl }
   obtain ⟨hd, hpreD⟩ := hdrain σ1 pl wp tbs d1 hS
-  refine (disp_spec_atKT segD hp (lv := lvOf (run code jt kCuts 2028 (lockS 2464)))
+  refine (disp_spec_atKT (c := initCtx dc pl wp tbs) (σc := σ1) (lines := initLines line)
+    (n := segmentCount n c.threads) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) (PreD := PreD) segD hp
+    (lv := lvOf (run code jt kCuts 2028 (lockS 2464)))
     (segLock2.trans (by rw [segLock2]; rfl)) ok_segLock2 hSd hSw hwake
     (fun q hq ↦ ⟨(hBf q hq).1, fun hsh ↦ ?_⟩) hd hpreD ⟨hK, hT⟩).mono
     fun _ h ↦ h.imp_right fun h ↦ ⟨σ1, pl, wp, tbs, d1, hS, h⟩
