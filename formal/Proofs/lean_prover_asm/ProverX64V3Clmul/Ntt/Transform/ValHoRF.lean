@@ -174,7 +174,7 @@ theorem Call.ho_hinRF {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {c
       a8⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
         ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
-          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
+          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ ⟨hT2, hrdi ▸ h⟩)⟩)⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
     refine ⟨⟨drainInH_of_head hI hA' hSd' (fun d' hag hk ↦ ((hHead g st hA).pub w0 d' hag hk).2)

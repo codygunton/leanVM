@@ -156,7 +156,7 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.
     · rintro (h1 | h1 | ⟨h1, -⟩)
       · rcases h1 with h1 | h1
         · exact hs.notStk hS rfl 0 h1
-        · exact hs.reads (.inl (.inl (cnt_pool h1)))
+        · exact hs.reads (.inl ⟨h1.1, .inl (cnt_pool h1.2)⟩)
       · exact hcell h1
       · exact hK (.inr (.inr (.inr h1)))
   · -- the inline path: the sink's calls keep the window's words while they are off the heap
@@ -281,7 +281,7 @@ theorem Call.ho_dispatchRt (h : Pre c) (hF : c.FreshOff) {Sd w0 k : Nat} {σc σ
     · exact (hSA.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
     · rcases hr with hpm | h1 | h1 | h1 | h1
-      · exact hF q (hPR0.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
+      · exact hF q ((hPR0.1.2.1 hpm.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
       · exact hsh (.inr (.inl (.inl h1)))
       · exact hsh (.inr (.inl (.inr (.inl h1))))
       · exact hsh (.inr (.inr (.inr h1)))

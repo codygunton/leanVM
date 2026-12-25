@@ -123,7 +123,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
     rcases hr with h1 | h1 | ⟨i, hi, h1⟩
     · exact hown h1
-    · exact not_isNone_of_isSome (hPR.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+    · exact not_isNone_of_isSome ((hPR.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
     · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
   -- a byte the dispatches so far may have written: what code that dispatches may, in no block new at the head

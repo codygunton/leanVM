@@ -137,7 +137,7 @@ theorem Call.DoneAt.step (h : Pre c)
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
     rcases hr with h1 | h1 | ⟨i, hi, h1⟩
     · exact hown h1
-    · exact not_isNone_of_isSome (hPR.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+    · exact not_isNone_of_isSome ((hPR.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
     · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
   -- a byte the dispatch may write: what code that dispatches may, in no block new at the head
@@ -315,7 +315,7 @@ theorem Call.kit_dispatchRt (h : Pre c) (hkc : c.KitCtx kc)
     rcases hD.2.2.2.2.1 i hi q hl with h1 | ⟨_, hr, _⟩
     · rcases h1 with h1 | h1 | ⟨j, hj, h1⟩
       · exact hown h1
-      · exact not_isNone_of_isSome (hPR0.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+      · exact not_isNone_of_isSome ((hPR0.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
       · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
           List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
     · exact absurd hr List.not_mem_nil
@@ -365,7 +365,7 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     rintro (h' | h' | ⟨h2', h'⟩ | h' | h')
     · exact hdw (.inr (.inl h'))
     · exact hdw (.inr (.inr (.inr (.inr h'))))
-    · exact hdw (.inr (.inr (.inr (.inl ⟨h2', .inl h'⟩))))
+    · exact hdw (.inr (.inr (.inr (.inl ⟨h2', h2', .inl h'⟩))))
     · exact h3 h'
     · exact h4 (rtm q h')
   have hP : ¬ PubSet K kc d0 q := by
@@ -375,10 +375,10 @@ theorem Call.DoneAt.kit (h : Pre c) (hkc : c.KitCtx kc)
     · exact h2 h
     · exact h1 (hf.out_stack h).1
   rw [hE.s3 q hP, hE.s2 q ?_, hE.s1 q hP]
-  rintro (h | h | ⟨-, h⟩ | h | h)
+  rintro (h | h | ⟨h2', h⟩ | h | h)
   · exact h1 (hf.frame_stk (by have := hf.f16; unfold InRange at h ⊢; omega))
   · exact h1 (hf.out_stack h).1
-  · exact h2 (.inl h)
+  · exact h2 ⟨h2', .inl h⟩
   · exact h3 h
   · exact h4 (rtm q h)
 
