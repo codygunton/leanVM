@@ -49,7 +49,6 @@ theorem cond_over {E : Env} {x : Sym} {b : Bool}
     134217728 < (x.eval E).toNat ↔ b = true := by
   have e : (BitVec.ofNat 64 134217728).toNat = 134217728 := by
     rw [BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by norm_num)
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at h
   subst h
   generalize x.eval E = v
