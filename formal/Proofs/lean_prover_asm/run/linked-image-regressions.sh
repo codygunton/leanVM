@@ -2,8 +2,9 @@
 # The linked-ELF check of the prover pin on real images: the pin as `link-prover.sh` links it, which must be accepted,
 # and links that break one condition each, which must be refused for that reason.
 #
-# Every image is a real link of the pinned assembly (one of them with a line added to it), but for six copies of the
-# first: two with one byte of a read-only table changed, four with the loader's word of a static or its symbol changed.
+# Every image is a real link of the pinned assembly (one of them with a line added to it), but for eight copies of
+# the first: three with one byte of a read-only table changed, one with the loader's word of a relocated table changed, four
+# with the loader's word of a static or its symbol changed.
 # If the first image is refused, the script stops: no other case means anything then.
 #
 # Usage: formal/Proofs/lean_prover_asm/run/linked-image-regressions.sh BIN [WORK]
@@ -82,6 +83,40 @@ EOF
 refused avxbyte check-linked-elf-prover-x64 "rodata table \`.LCPI615_0\`"
 refused avxbyte check-linked-elf-prover-x64 "its bytes are not at its address"
 refused unreadbyte check-linked-elf-prover-x64 "could not locate x86-64 rodata section \`.LCPI114_0\`"
+
+# The sizes of the opening's rounds, which a relocated table names by an assembler local with two of its words: one byte of
+# them changed, and one of the two words moved to the bytes after them.
+python3 - "$pin" "$work" .Lanon.94652743c5a109e45c8ff487e7f2c5e1.160 <<'EOF'
+import struct, sys
+pin, work, label = sys.argv[1:]
+lines = [l.strip().split(None, 1) for l in open(pin)]
+i = lines.index([label + ':']) + 1
+data = b''
+while lines[i] and lines[i][0] in ('.asciz', '.ascii'):
+    data += eval('b' + lines[i][1]) + (b'\0' if lines[i][0] == '.asciz' else b'')
+    i += 1
+image = open(f'{work}/real.elf', 'rb').read()
+if len(data) < 24 or image.count(data) != 1:
+    sys.exit(f'{label}: {len(data)} bytes, {image.count(data)} times in the image')
+at = image.index(data)
+phoff, = struct.unpack_from('<Q', image, 32)
+size, count = struct.unpack_from('<HH', image, 54)
+loads = [struct.unpack_from('<IIQQQQ', image, phoff + size * k) for k in range(count)]
+[address] = [at - offset + vaddr for kind, _, offset, vaddr, _, filesz in loads
+             if kind == 1 and offset <= at < offset + filesz]
+relocation = struct.pack('<Qq', 8, address)
+if image.count(relocation) != 2:
+    sys.exit(f'{label}: {image.count(relocation)} relocations to it, not two')
+copy = bytearray(image)
+copy[at] ^= 1
+open(f'{work}/roundbyte.elf', 'wb').write(copy)
+copy = bytearray(image)
+struct.pack_into('<q', copy, image.rindex(relocation) + 8, address + len(data))
+open(f'{work}/roundword.elf', 'wb').write(copy)
+print(f'CHANGED roundbyte, roundword: {label} at {address:#x}')
+EOF
+refused roundbyte check-linked-elf-prover-x64 "rodata table \`.Lanon.94652743c5a109e45c8ff487e7f2c5e1.160\`"
+refused roundword check-linked-elf-prover-x64 "expected \`.Lanon.94652743c5a109e45c8ff487e7f2c5e1.160\` at"
 
 # The two words of statics that name a symbol the checker does not place (`proverStaticExtWords`): each word changed, and the
 # symbol of `.symtab` of another type, or in another segment with the word moved along.

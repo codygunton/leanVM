@@ -62,6 +62,8 @@ theorem tableAligned_of_verify [Kraken.Labels] {elfBytes : ByteArray} {lay : X64
   dsimp only [proverX64ElfSpec] at hall
   intro t ht
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 ht
+  have hall := hall j (by rw [List.length_append]; omega)
+  rw [List.getElem_append_left hj] at hall
   have hd : tableAlign proverRodata[j].1 ∣ 2 ^ 64 :=
     Nat.dvd_trans (tableAlign_pos_dvd _).2 (by decide)
   rw [hlab j hj, Int64.toBitVec_ofNat', BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ hd]

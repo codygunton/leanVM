@@ -130,7 +130,7 @@ each static at its alignment (`dataAlign`); a loader-filled, `RELRO` slot under 
 `setupLoaderSyms` are not among them: `LoaderBounds` asks for them, and `got-evidence-prover-x64` checks them. -/
 def proverX64ElfSpec : X64ElfSpec where
   codeFns := proverFunctions
-  rodataSecs := proverRodata
+  rodataSecs := proverRodata ++ proverRelroLocals
   gotSyms := []
   hiddenSyms := []
   allowExt := fun l ↦ proverExtern.contains l
