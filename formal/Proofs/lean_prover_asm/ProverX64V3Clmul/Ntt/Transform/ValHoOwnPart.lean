@@ -53,7 +53,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
-open ProverX64V3Clmul.Runtime.StepsKit
+open ProverX64V3Clmul.Runtime.StepsKit ProverAsm.Contract.Commit.SinkRealized
 open ProverX64V3Clmul.Ntt.HandOver (CallW)
 
 @[expose] public section
@@ -111,7 +111,8 @@ def Call.hoOwn (x : HoLinW) (Q : DataMem × (Claim → x.Loc) → Prop) : Own x.
 
 /-- **The facts at `drain`'s entry the own code reads**: the runtime, the scratches and the job's heap in place,
 the memory the runtime could hand out among the sink's `Fresh`, the job's bytes off `drain`'s scratch stack and the
-counter, both of these off the runtime's state and data memory and apart, the run's precondition. -/
+counter, both of these off the runtime's state and data memory and apart, the scratch stack off `Fresh`, the run's
+precondition. -/
 structure Call.HoDrainAt : Prop where
   rt : RtAt c.rt σc m.dmem
   tls : TlsScratch σc c.T c.sc.tbs c.sc.off lines m.dmem
@@ -121,6 +122,7 @@ structure Call.HoDrainAt : Prop where
   off : ∀ q, scratch m (Sd + drainFrame) q ∨ Ctr m q →
     OffRt σc c.T c.sc.tbs c.sc.off lines q ∧ (m.dmem.get? q).isSome
   ctr : ∀ q, scratch m (Sd + drainFrame) q → ¬ Ctr m q
+  stkFresh : ∀ q, scratch m (Sd + drainFrame) q → ¬ c.j.Fresh q
   pre : c.hoPre m.dmem
 
 /-- **The job's regions at `drain`'s entry**: off the runtime's state and data memory, off `drain`'s scratch stack,
@@ -139,7 +141,7 @@ variable [Host] {c : Call} {Sd : Nat} {σc : RtState} {lines : Nat → BitVec 64
 guard in the model's memory: the sink's `final` gives a memory `Same` as the model's with the same heap
 (`HeapReads`), where the guard holds (`HoGuard`). -/
 theorem Call.heapOff_rep {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hcomp : c.j.Composes c.J c.H) (hreads : HeapReads c.J c.H) (hg : c.HoGuard) {M : DataMem}
@@ -156,7 +158,7 @@ theorem Call.heapOff_rep {w : SinkW x.Loc}
 /-- **The job's regions in memory are the model's**, the envelope holding, memory related to the model's state by
 the sink's representation, the guard in the model's memory. -/
 theorem Call.rs_agree {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hcomp : c.j.Composes c.J c.H) (hreads : HeapReads c.J c.H) (hg : c.HoGuard)
@@ -309,7 +311,7 @@ theorem Call.hoOwn_atomicOwn (hL : ∀ d q, InWords (x.L d) q → JobByte c.J c.
 /-- **`start`**, the claim's stack inside `drain`'s scratch stack (`hpl`), which is off the counter (`hctr`), the
 job's data the job's environment, its entry the closure's. -/
 theorem Call.hoOwn_start {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hcomp : c.j.Composes c.J c.H) (hreads : HeapReads c.J c.H) (hg : c.HoGuard)
@@ -341,7 +343,7 @@ theorem Call.hoOwn_start {w : SinkW x.Loc}
 `Call.hoMid_stable`: the blocks from `i` stay ready (`Call.HoQ`), and the job's regions are kept (each memory's are
 the model's, and a step of another claim writes only its footprint in `J` and blocks in `Fresh`). -/
 theorem Call.hoOwn_stableOwn {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hx : c.HoLinOk x) (hQ : c.HoQ x Q) (hcomp : c.j.Composes c.J c.H) (hreads : HeapReads c.J c.H)
@@ -412,6 +414,19 @@ theorem hoArgs_ksAt_rows {y : HandOver.HoArgs} (hdv : 2 ^ y.lr ∣ y.held)
     rw [Sym.addr_add]
     exact hmap _ (by omega)
 
+/-- **The sink's stack is inside the claim's**: the closure's call leaves the sink `Ss` bytes below its frame. -/
+theorem Call.ho_sinkStack (hSs : c.Ss + 32 ≤ Sd) {cl : Claim} {m0 : MachineData} {i : Nat} {mf : DataMem}
+    {d m1 : MachineData} (hw : (c.hoCC Sd σc lines cl m0).WOk)
+    (hcw : CallW ((c.hoCC Sd σc lines cl m0).loopCtx mf) kH i d m1) {p : BitVec 64} (hp : scratchRet m1 c.Ss p) :
+    scratchRet m0 Sd p := by
+  have hrsp : rspOf m1 = rspOf m0 - 32#64 := hcw.rsp
+  have hF : (rspOf m0 - 32#64).toNat = (rspOf m0).toNat - 32 := hw.F_toNat
+  have hS : Sd ≤ (rspOf m0).toNat := hw.S_le
+  have hrl : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hw.rsp_lt
+  have hr1 : (rspOf m1).toNat = (rspOf m0).toNat - 32 := by rw [hrsp, hF]
+  rw [HandOver.scratchRet_iff' (by rw [hr1]; omega) (by rw [hr1]; omega), hr1] at hp
+  exact hw.scratchRet_iff.mpr (show (rspOf m0).toNat - Sd ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 8 by omega)
+
 /-- **`SinkCallAt` at the sink's entry for block `i`** (`own`'s), from `HandOver.CallW`: the sink's stack inside
 the claim's, the runtime at the envelope's `σ'`, the block's rows the window's words, which hold the codeword's rows
 (`Call.WinCode`), off the stack, `J`, the runtime and the heap (`HoArgs.HeapOff`). -/
@@ -442,9 +457,7 @@ theorem Call.ho_sinkCallAt (hnf : c.plan.fusesRows = false) (hSs : c.Ss + 32 ≤
   have hrl : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hw.rsp_lt
   have hs32 : 32 ≤ Sd := hw.s32
   have hr1 : (rspOf m1).toNat = (rspOf m0).toNat - 32 := by rw [hrsp, hF]
-  have hsub : ∀ p, scratchRet m1 c.Ss p → scratchRet m0 Sd p := fun p hp ↦ by
-    rw [HandOver.scratchRet_iff' (by rw [hr1]; omega) (by rw [hr1]; omega), hr1] at hp
-    exact hw.scratchRet_iff.mpr (show (rspOf m0).toNat - Sd ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 8 by omega)
+  have hsub : ∀ p, scratchRet m1 c.Ss p → scratchRet m0 Sd p := fun _ ↦ c.ho_sinkStack hSs hw hcw
   have hcs := hcl.2.1
   have hmap0 : ∀ p, scratchRet m0 Sd p → (m.dmem.get? p).isSome := fun p hp ↦
     (hD.off p (.inl (hcs p hp).2.1)).2
@@ -507,10 +520,11 @@ theorem Call.ho_sinkCallAt (hnf : c.plan.fusesRows = false) (hSs : c.Ss + 32 ≤
 
 /-- **`own`**: from the start of block `i`'s own code, the own code (`Call.ho_own`) reaches a stop entry, or,
 changing only the frame (no byte off the claim's own stack, no job's byte, the envelope kept), the sink's entry for
-block `i` with `SinkCallAt` (`Call.ho_sinkCallAt`) and the block's model facts (`Call.hoMo`), or the claim's
+block `i` with `SinkCallAt` (`Call.ho_sinkCallAt`), its stack off `Fresh`, and the block's model
+facts (`Call.hoMo`), or the claim's
 return. -/
 theorem Call.hoOwn_own (hp : Placed TwiddlesAdditiveNttF64Closure0.code kH) {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hnf : c.plan.fusesRows = false) (hSs : c.Ss + 32 ≤ Sd) (hQ : c.HoQ x Q) (hcomp : c.j.Composes c.J c.H)
@@ -532,7 +546,7 @@ theorem Call.hoOwn_own (hp : Placed TwiddlesAdditiveNttF64Closure0.code kH) {w :
             (c.hoOwn Sd σc lines m kH x Q).Kf cl m0 i st₁.data st₁.data.dmem s ∧
             SinkCallAt c.rt c.Ss c.a.sink c.J c.H σ' (c.a.firstRow + i * 2 ^ c.kL)
               (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane (c.a.firstRow + i * 2 ^ c.kL)) st₁.data ∧
-            RtFresh c.j σ' st₁.data.dmem ∧ c.j.Inv s.1 ∧
+            RtFresh c.j σ' st₁.data.dmem ∧ (∀ q, scratchRet st₁.data c.Ss q → ¬ c.j.Fresh q) ∧ c.j.Inv s.1 ∧
             c.j.Pre (c.a.firstRow + i * 2 ^ c.kL)
               (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane (c.a.firstRow + i * 2 ^ c.kL)) s.1 ∧
             ¬ c.j.Done s.1 (c.a.firstRow + i * 2 ^ c.kL) ∧
@@ -569,7 +583,8 @@ theorem Call.hoOwn_own (hp : Placed TwiddlesAdditiveNttF64Closure0.code kH) {w :
     obtain ⟨hd0, hf0, hp0⟩ := hmo.2.1 i (Nat.le_refl _) hi
     have hcount : i < c.hoN := Nat.lt_of_lt_of_le hi hwk.stop_le
     have hsc := c.ho_sinkCallAt hnf hSs hD hRs hJoff hJrs hwk hmo.1 hk0 hi hcw he1 hwin hHoff
-    refine .inl ⟨hi, hmo.1.1, hpc, σ', ⟨hc, hmo.1, hsc⟩, ⟨fun _ _ _ ↦ rfl, Call.hoReady_succ hmo.2⟩, hsc, he1.fresh,
+    refine .inl ⟨hi, hmo.1.1, hpc, σ', ⟨hc, hmo.1, hsc⟩, ⟨fun _ _ _ ↦ rfl, Call.hoReady_succ hmo.2⟩, hsc,
+      he1.fresh, fun q hq ↦ hD.stkFresh q (hmo.1.2.1 q (c.ho_sinkStack hSs hwk hcw hq)).2.1,
       hQ.2.1 s hrep.2.2, hp0, hd0, ?_⟩
     rw [← c.handRows_code hnf hwin hcount]
     have hl : (handRows c.a.numNtts c.a.firstRow c.hoArgs.lr i
@@ -582,7 +597,7 @@ theorem Call.hoOwn_own (hp : Placed TwiddlesAdditiveNttF64Closure0.code kH) {w :
 
 /-- **`ret`**: `Call.ho_ret` with the sink's `done`, the claim's blocks from `i + 1` ready by `Kf`. -/
 theorem Call.hoOwn_ret {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hcomp : c.j.Composes c.J c.H) (hreads : HeapReads c.J c.H) (hg : c.HoGuard)

@@ -46,9 +46,9 @@ theorem Call.headInv_drain (h : Pre c) (hS : fsz + 8 ≤ c.S) {k Sd w0 : Nat} {�
 
 /-- **The facts at `drain`'s entry the own code reads** (`Call.HoDrainAt`, `Call.HoRsOff` and the job's bytes off
 the runtime's state and mapped), at the hand-over's dispatch site, from the fact at its head, the head's facts
-(`Call.HoHead`) and the kit's `AtDrain`. -/
+(`Call.HoHead`), the kit's `AtDrain` and `Fresh` off `transform`'s stack (`Call.FreshOff`). -/
 theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hs4 : c.SlotR4)
-    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hF : c.FreshOff) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hH : c.HoHead Sd st.data)
     (hA' : AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st') :
     c.HoDrainAt Sd (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data ∧
@@ -91,7 +91,8 @@ theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame 
   have hjb := c.ho_jobBytes h hS hs4 hdn hI
   have hoff := c.ho_offRt h hs4 hdn
   refine ⟨⟨hrt, htls, hjh, fun q hq ↦ hFr q (hdn.rtMem ?_), fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hs hc ↦ hI.stackX q (stk q hs) (cnt q hc), hpre⟩, fun q hq ↦ ⟨hoff q (.inl hq), ?_, ?_, ?_, ?_⟩,
+    fun q hs hc ↦ hI.stackX q (stk q hs) (cnt q hc), fun q hq ↦ ?_, hpre⟩,
+    fun q hq ↦ ⟨hoff q (.inl hq), ?_, ?_, ?_, ?_⟩,
     fun q hJ ↦ ⟨hoff q (.inr hJ), hk0 q (hJm q hJ)⟩⟩
   · -- the memory the runtime could hand out at `drain`'s entry, at the head
     rcases hq with h1 | h1 | h1
@@ -108,6 +109,9 @@ theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame 
       exact ⟨⟨(hI.own q hsh).1, hI.got hsh, fun i hi hs ↦ hs.elim (fun h1 ↦ (hcell i hi q h1).2 hsh)
         fun h1 ↦ hI.linesApart i hi q h1 (.inl ⟨hA'.T2, .inl (cnt_pool (p := c.pool) (by
           rw [← show reg st'.data .rdi = c.pool from hA'.rdi]; exact hq))⟩)⟩, hk.kept q (hI.mapped q hsh)⟩
+  · -- the scratch stack is `transform`'s own stack, mapped at its entry and off `Fresh`
+    have hq' := (Pre.kstk_iff hS rfl w0).mp (stk q hq)
+    exact hF q (h.entry_frame_mapped hq') (.inl hq')
   · -- the regions mapped: `transform`'s frame, the sink's `call` slot, the window's words
     have frm : ∀ {o n : Nat}, o + n ≤ 624 → InRange (c.tpB + BitVec.ofNat 64 o) n q →
         (st'.data.dmem.get? q).isSome := fun hon hq' ↦ by

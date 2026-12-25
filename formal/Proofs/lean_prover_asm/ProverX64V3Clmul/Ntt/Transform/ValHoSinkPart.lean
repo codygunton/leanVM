@@ -309,7 +309,7 @@ theorem Call.sink_rows (hnf : c.plan.fusesRows = false) {cl : Claim} {m0 m1 : Ma
 model's state by the sink's representation and the guard in the model's memory, the call of block `i` meets its
 precondition at `σ₁`, which could hand out only `Fresh` memory. -/
 theorem Call.hoOwn_callAtM {w : SinkW x.Loc}
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (hnf : c.plan.fusesRows = false) (hSs : c.Ss + 32 ≤ Sd) (hcomp : c.j.Composes c.J c.H)
@@ -412,7 +412,7 @@ theorem Call.hoOwn_rdP
     · exact .inr (.inr (.inr h))
 
 /-- **`exclCall`**: a claim's writes at one of its points are none of a concurrent claim's reads or writes, but for two
-calls on a byte of the job (`SinkCodeSteps.excl`). It takes that the byte is not on both claims' stacks (`hsa`), not
+calls on a byte of the job (`SinkCodeStepsOff.excl`). It takes that the byte is not on both claims' stacks (`hsa`), not
 that the stacks are apart: at every byte off the claim's own stack it holds of any two claims, two placed at one stack
 in `drain`'s scratch stack too, for which `StacksApart` is false. -/
 theorem Call.hoOwn_exclCall
@@ -483,7 +483,7 @@ theorem Call.hoOwn_accCall
 
 /-- A step of a call's segment is a step of its claim. -/
 theorem mem_steps_of_seg
-    (sk : SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+    (sk : SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At) {cl : Claim} {i b : Nat} (hi : cl.start ≤ i) (hi' : i < cl.stop)
     {f : DataMem × x.Loc → DataMem × x.Loc} (hf : f ∈ (w.segs cl i).getD b []) :
@@ -530,9 +530,9 @@ theorem Call.hoOwn_carry
   obtain ⟨⟨σ₀, lines', he⟩, hq⟩ := he
   obtain ⟨hkf, hready⟩ := hkf
   obtain ⟨hw, hF, hcl, -, hrsp, hrdx⟩ := c.hoCall_facts hnf hc
-  have hcall := c.hoOwn_callAtM sk.toSinkCodeSteps hnf hSs hcomp hreads hg hJrs hD hRs hJoff hc he
+  have hcall := c.hoOwn_callAtM sk.toSinkCodeStepsOff hnf hSs hcomp hreads hg hJrs hD hRs hJoff hc he
     (sk.rep _ _ _ _ _ _ _ hat) hready.2
-  have hmem := fun f hf ↦ mem_steps_of_seg sk.toSinkCodeSteps (b := b) hi hi' (f := f) hf
+  have hmem := fun f hf ↦ mem_steps_of_seg sk.toSinkCodeStepsOff (b := b) hi hi' (f := f) hf
   obtain ⟨hp1, hp2, hp3⟩ := placed_run (J := c.J) (Place := Place) (H := c.H) (c := cl) ((w.segs cl i).getD b [])
     (fun f hf ↦ sk.placed cl f (hmem f hf).2) s
   obtain ⟨hq', hready'⟩ := Call.hoReady_runSteps hQ.2.2.1 hQO sk.split hcl.1.2.1 hi hi' ((w.segs cl i).getD b [])
@@ -607,13 +607,13 @@ theorem Call.hoOwn_stableCall
     · exact hx.stepW c' f hf (s.1, s.2 c') q fun h ↦ h.elim (fun hW ↦ hJrs q hq (hx.hWJ c' q hW))
         fun hB ↦ hFrs q hq (hx.hB _ q hB)
   have hrs : ∀ q, InRegions c.hoArgs.rs q → M'.get? q = st.data.dmem.get? q := fun q hq ↦
-    (c.rs_agree sk.toSinkCodeSteps hcomp hreads hg hJrs hRs hR'.2.1 hR'.1 hready'.2 hq).trans
-      ((hstep q hq).trans (c.rs_agree sk.toSinkCodeSteps hcomp hreads hg hJrs hRs he.1
+    (c.rs_agree sk.toSinkCodeStepsOff hcomp hreads hg hJrs hRs hR'.2.1 hR'.1 hready'.2 hq).trans
+      ((hstep q hq).trans (c.rs_agree sk.toSinkCodeStepsOff hcomp hreads hg hJrs hRs he.1
         (sk.rep _ _ _ _ _ _ _ hat) hready.2 hq).symm)
   refine ⟨⟨fun k h8 hk' ↦ (hpv _ (c.frame_priv hw hF (HandOver.inRange_add' hk'))).trans (hkf k h8 hk'), hready'⟩, ?_⟩
   obtain ⟨σ₁, lines', he'⟩ := hR'.2.1
   refine sk.stableAt cl i σ m1 b st s s' M' σ₁ hat hos hR'.1 hk (fun q hq ↦ ?_)
-    (c.hoOwn_callAtM sk.toSinkCodeSteps hnf hSs hcomp hreads hg hJrs hD hRs hJoff hc he' hR'.1 hready'.2)
+    (c.hoOwn_callAtM sk.toSinkCodeStepsOff hnf hSs hcomp hreads hg hJrs hD hRs hJoff hc he' hR'.1 hready'.2)
   rcases hq with h | h
   · have h0 := (c.sink_stack hSs hw hrsp h).1
     have h1 := hcl.2.1 q h0

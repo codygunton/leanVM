@@ -35,7 +35,7 @@ that it is off `j.Fresh`, where the model places the blocks a call allocates. So
 stacks both hold a byte `q` where the model will place a block. Both calls write their stacks, so `q` is in both write
 sets (`grants_once_stack`); `keep` and `stable` keep both boundaries and sets across a third claim's step that puts `q`
 in the model's heap; then `excl` forbids them (`sinkCodeSteps_stack_conflict`). The premise `∀ q, scratchRet m0 S q →
-¬ j.Fresh q` in `start` removes the case.
+¬ j.Fresh q` in `start` removes the case: `SinkCodeStepsIn.start`, the sink condition of `transform`'s proof, has it.
 
 This module is evidence for the two decisions. No other module imports it.
 -/

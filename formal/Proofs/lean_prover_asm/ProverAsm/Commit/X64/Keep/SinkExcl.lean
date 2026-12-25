@@ -305,8 +305,8 @@ each call's precondition at the memory of its boundary (`CallF`, at `M` and `M'`
 `M`. A job's byte that the first call writes in its next segment, none of the `OnceLock`'s words, the second neither
 reads nor writes in its. The first call's stack must hold no byte of the model's heap (`hstk`): `SinkCallAt` keeps it
 off the machine's heap, but the model may keep the flags at another address. Producer of `hstk`: the sink's `At`
-(owner C4Sink), which carries the stack off `Arena`, where the model keeps the flags. At the call's entry that is open:
-`SinkCodeSteps.start` does not give it, so it is a named hypothesis there until a ruling. -/
+(owner C4Sink), which carries the stack off `Arena`, where the model keeps the flags. At the call's entry it is a
+premise of `SinkCodeStepsIn.start`. -/
 theorem merkle_excl (hL : Layout p np uptr N cut Arena Free)
     (hJr : ∀ q, Hdr p q ∨ InBuilder np uptr N cut q ∨ MerkleRead p units N tabs q → J q) (hl : cx.sh.lanes = 4)
     {c c' : Claim} (hcc : Concurrent c c') {f f' : Nat} {xs xs' : List K} {m0 m0' : MachineData}

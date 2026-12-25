@@ -15,9 +15,9 @@ from the Merkle builder's placements (`MerklePlaced`), each callee's stack below
 `keepWin_env0`: `SinkWin.Env0`, what the first segment takes beyond that: the closure and `absorb` placed, the closure's
 environment a table of the window, and the job's bytes mapped wherever memory represents the model (`keepWin_mapped`).
 
-`keepRealizedIn_of_sink`: `KeepRealizedIn`, and with it `commit_keeping`'s contract (`keep_spec_of_sink`), from two
-premises at every window (`AtKeepWins`), both the sink's side's: the first segment where the flags are not allocated yet
-(`SinkWin.Seg0New`), and the calls' stacks off the bytes the flags may take (`SinkWin.StackOffArena`).
+`keepRealizedIn_of_sink`: `KeepRealizedIn`, and with it `commit_keeping`'s contract (`keep_spec_of_sink`), from a
+premise at every window (`AtKeepWins`), the sink's side's: the first segment where the flags are not allocated yet
+(`SinkWin.Seg0New`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -153,31 +153,26 @@ def AtKeepWins (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (P : SinkWin → P
         P (keepWin rt Ss σ0 T sc 4 m0 msg pin cx a w)
 
 /-- **The Merkle sink's code realizes its claims' steps on each window** (`KeepRealizedIn`), given the code placed and
-the stack for `absorb`, from the sink's two open premises: `hnew`, the first segment where the flags are not allocated,
-and `hoff`, the calls' stacks off the flags' bytes. `hoff` does not follow from what a call is given today (see
-`SinkWin.StackOffArena`); it stands for a premise that the sink's `start` clause lacks. -/
+the stack for `absorb`, from the sink's open premise `hnew`, the first segment where the flags are not allocated. -/
 theorem keepRealizedIn_of_sink (hK : KeepPlaced k) (hSs : absorbStack S0 ≤ Ss) (hS : 8 ≤ S)
-    (hnew : AtKeepWins rt S Ss cell fun W ↦ W.Seg0New Host.exe W.Case)
-    (hoff : AtKeepWins rt S Ss cell SinkWin.StackOffArena) : KeepRealizedIn rt S Ss 4 cell :=
+    (hnew : AtKeepWins rt S Ss cell fun W ↦ W.Seg0New Host.exe W.Case) : KeepRealizedIn rt S Ss 4 cell :=
   keepRealizedIn_of_segs hS fun σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hw ↦ by
     have hW := keepWin_ok (Ss := Ss) h hS hps hcx hg w
     obtain ⟨_, hE⟩ := keepWin_env hK.merkle hSs h hS hps hcx hg hw0 hw
     exact ⟨_, hE.segs hW,
       hW.seg0_of_new hE (keepWin_env0 hK h hS hps hcx hg)
-        (hnew σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hw),
-      hoff σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hw⟩
+        (hnew σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hw)⟩
 
 /-- **`commit_keeping`'s contract** (`keep_spec_closed`) from its placements, the runtime's contracts, `transform`'s
-contract at its entry facts, the stacks one inside the other, and the sink's two open premises. -/
+contract at its entry facts, the stacks one inside the other, and the sink's open premise. -/
 theorem keep_spec_of_sink (hK : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt S0 Sw tb cell off)
     {jt : Label × List UInt8} (hjp : 0 < jt.2.length)
     (htr : TransformSpecAt (TransformEntry Host.exe rt Sr Ss cell jt) rt Sr Ss cell tb off)
     (hSs : absorbStack S0 ≤ Ss) (hfit : TransformFits Sr Ss) (hSr : Sr + 8 ≤ S)
-    (hnew : AtKeepWins rt S Ss cell fun W ↦ W.Seg0New Host.exe W.Case)
-    (hoff : AtKeepWins rt S Ss cell SinkWin.StackOffArena) :
+    (hnew : AtKeepWins rt S Ss cell fun W ↦ W.Seg0New Host.exe W.Case) :
     CommitSpecAt (CommitEntry proveCommitLoc jt cell S) rt S cell tb off (Host.addrOf (k + 3267))
       (Host.addrOf (k + 3673)) proveCommitLoc :=
-  keep_spec_closed hK hC hjp htr hSs hfit hSr (keepRealizedIn_of_sink hK hSs (by omega) hnew hoff)
+  keep_spec_closed hK hC hjp htr hSs hfit hSr (keepRealizedIn_of_sink hK hSs (by omega) hnew)
 
 end
 

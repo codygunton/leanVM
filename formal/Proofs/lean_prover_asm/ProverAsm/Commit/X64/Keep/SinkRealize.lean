@@ -19,13 +19,9 @@ task `first0 + i` cut in 66 segments (`mSegs`); the sets `merkleRd` and `merkleW
   predicate `Case`.
 
 `SinkWin.realize` proves every clause of `SinkCodeStepsIn` from `SinkWin.Ok` (the window's layout and arithmetic),
-`Segs` (the segments `1` to `65`, their boundaries kept by the other claims' steps, the return, and `excl`), and two
-named premises:
-
-- `Seg0`: the first segment, from the entry to right after the claim's `xchgb`;
-- `StackOffArena`: a sink call's stack is off `Arena`. `SinkCodeSteps.start` does not say it today
-  (`sinkCodeSteps_stack_conflict`, `Keep/SinkConflict.lean`): the premise stands for the clause that a pending change of
-  the statement adds to `start`. In a run it holds: the stack is mapped before the runtime hands out `Arena`'s bytes.
+`Segs` (the segments `1` to `65`, their boundaries kept by the other claims' steps, the return, and `excl`), and a named
+premise: `Seg0`, the first segment, from the entry to right after the claim's `xchgb`. That a call's stack is off
+`Arena`, the job's `Fresh`, is a premise of `SinkCodeStepsIn.start`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -187,11 +183,6 @@ def Seg0 (exe : Executable) (W : SinkWin) (Case : Claim → Nat → MachineData 
   ∀ c i m0 st s σ₀, W.At Case c i m0 0 st s → W.CallAt i m0 σ₀ st.data.dmem →
     W.SegOk exe Case c i m0 0 st s fun st₂ ↦ ∃ σ₁, RtLink W.rt W.S W.J W.H m0 σ₀ σ₁ st.data.dmem st₂.data.dmem
 
-/-- **A sink call's stack is off `Arena`** (a named premise: see the module doc). -/
-def StackOffArena (W : SinkWin) : Prop :=
-  ∀ i σ m0, SinkCallAt W.rt W.S W.sink W.J W.H σ (W.row i) (W.blkR (W.row i)) m0 → RtFresh W.job σ m0.dmem →
-    ∀ q, scratchRet m0 W.S q → ¬ W.Arena q
-
 /-- **The segments after the claim**, the boundaries `1` to `66` at `Case`: each segment writes only the call's stack
 and the builder's nodes and counters (`seg`); another claim's step keeps a boundary (`stable`); at the last one the call
 has returned (`done`); and two concurrent calls' sets meet no write of a job's byte but in the `OnceLock` (`excl`). -/
@@ -324,8 +315,8 @@ end
 section
 variable [Host] {W : SinkWin} {Case : Claim → Nat → MachineData → Nat → MachineState → St → Prop}
 
-/-- **The Merkle sink's `SinkCodeStepsIn`** on a window, from its layout, its segments, and the two named premises. -/
-theorem realize (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Case) (hoff : W.StackOffArena) :
+/-- **The Merkle sink's `SinkCodeStepsIn`** on a window, from its layout, its segments, and the first segment. -/
+theorem realize (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Case) :
     SinkCodeStepsIn Host.exe W.rt W.S W.sink W.job W.J W.H W.T W.wt W.aT.firstRow W.cx.sh.b W.blkR
       (merkleL W.p W.uptr W.N) (merkleO W.p) (InRange W.a W.cx.G0) W.Wj (Ctx.mStepsL W.step W.first0)
       (mBsteps W.step W.first0) MerkleInst.l0
@@ -338,9 +329,9 @@ theorem realize (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Cas
   split := mSplit W.step W.first0
   bl0 := mBl0 W.first0
   flat := mFlat W.step W.first0
-  start c i σ m0 s hc h1 h2 hcall hf hR hbl hI hpre hnd hfit := by
+  start c i σ m0 s hc h1 h2 hcall hf hoff hR hbl hI hpre hnd hfit := by
     refine ⟨Nat.zero_le _,
-      ⟨⟨hc, h1, h2⟩, ?_, hoff i σ m0 hcall hf, ⟨σ, hcall, hf⟩, hR, fun t ht ↦ hbl t (by omega)⟩, ?_⟩
+      ⟨⟨hc, h1, h2⟩, ?_, hoff, ⟨σ, hcall, hf⟩, hR, fun t ht ↦ hbl t (by omega)⟩, ?_⟩
     · rw [hcall.2.1]; exact h.env _ s hR
     · rw [ite_eq_left rfl]
       exact ⟨rfl, hbl _ (Nat.le_refl _), ⟨hnd, hfit, hpre⟩, ⟨σ, s, ⟨hcall, hf⟩, hR⟩, fun _ hq ↦ hq, fun _ _ ↦ rfl⟩
@@ -390,11 +381,11 @@ theorem realize (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Cas
 
 /-- **The Merkle sink's steps realized with the trampoline's frames**, its synchronizing words aligned where the
 builder's boxes and header are at multiples of `8`. -/
-theorem realizedIn (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Case) (hoff : W.StackOffArena) :
+theorem realizedIn (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Case) :
     SinkStepsRealizedIn Host.exe W.rt W.S W.sink W.job W.J W.H W.T W.wt W.aT.firstRow W.cx.sh.b W.blkR
       (merkleL W.p W.uptr W.N) (merkleO W.p) (InRange W.a W.cx.G0) W.Wj (Ctx.mStepsL W.step W.first0) MerkleInst.l0
       (W.job.Ready W.aT.firstRow W.aT.windowRows W.cx.sh.b W.blkR) (MerkleSame W.p W.Arena W.Free) :=
-  ⟨_, _, _, _, _, _, _, realize h hS h0 hoff⟩
+  ⟨_, _, _, _, _, _, _, realize h hS h0⟩
 
 end
 

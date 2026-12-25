@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Contract.Commit.SinkRealized
 public import ProverX64V3Clmul.Runtime.StepsKit.Layout
 
 /-!
@@ -9,12 +9,12 @@ public import ProverX64V3Clmul.Runtime.StepsKit.Layout
 A trampoline (a closure that `drain` runs on each claim, as `hand_over`'s and the deep pass's) runs a
 claim's blocks `c.start, …, c.stop - 1` in turn. For each block its own code runs up to the sink's call,
 then the call runs; after the last call its own code runs to the claim's return. The sink's code realizes
-its claims' steps call by call (`SinkCodeSteps`). This module builds the pool's `CodeSteps` for the
+its claims' steps call by call (`SinkCodeStepsOff`). This module builds the pool's `CodeSteps` for the
 trampoline from it (`TrampSteps.codeSteps`, `TrampSteps.stepsRealized`).
 
 The claim's segments (`segsFrom`, `Layout`): for each block, a segment of the trampoline's own code with no
 model step, then the call's segments; at the end the own code to the return, with no model step. Run one
-after the other, they are the claim's steps (`SinkCodeSteps.split`, `flat`). A boundary is a point `Pt`:
+after the other, they are the claim's steps (`SinkCodeStepsOff.split`, `flat`). A boundary is a point `Pt`:
 the start of block `i`'s own code (`own i`; `own c.stop` is the start of the code after the last call),
 boundary `b` of block `i`'s call (`call i b`, `b` below the call's segment count), or the claim's return
 (`ret`). `posOf` gives its index; distinct valid points have distinct indices (`posOf_inj`).
@@ -30,7 +30,7 @@ the memory off the job's bytes against the model's), which no sink-level field g
 - `carry`: each sink segment keeps `E` and the trampoline's `Kf`, and changes no private byte of a
   concurrent claim (the sink's `seg`, strengthened);
 - `stableCall`: a call's boundary and `Kf` survive another claim's step under `CodeSteps.stable`'s
-  premises. `SinkCodeSteps.stable` gives the boundary only with `RtFresh` and the heap's growth off the
+  premises. `SinkCodeStepsOff.stable` gives the boundary only with `RtFresh` and the heap's growth off the
   call's stack and rows, which `CodeSteps.stable`'s premises do not give.
 Their owner is the sink's provider (AbsorbSegs for the Merkle sink).
 
@@ -41,7 +41,7 @@ read the call's runtime state (as `absorbWr`'s `σ0.own`, before decision 21's n
 namespace ProverX64V3Clmul.Runtime.StepsKit
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
-  ProverAsm.Statement.Commit.X64
+  ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.SinkRealized
 
 @[expose] public section
 
@@ -289,7 +289,7 @@ steps (`sink`, with the witnesses `w`) and the trampoline's own code `o`:
 - `start`: a claim entered as the pool enters it is at the start of its first block's own code;
 - `own`: from the start of block `i`'s own code, the trampoline's code within its sets reaches a stop
   entry, or, changing no private byte of a concurrent claim, keeping mapped memory mapped and the job's
-  bytes, with `E`: the sink's entry for block `i` (`i < c.stop`) as `SinkCodeSteps.start` takes it, with
+  bytes, with `E`: the sink's entry for block `i` (`i < c.stop`) as `SinkCodeStepsOff.start` takes it, with
   `Call` and `Kf`; or the claim's return (`i = c.stop`);
 - `carry` (PENDING, see the module doc): a sink segment from a boundary of the call keeps `Kf`, `E` and
   the concurrent claims' private bytes;
@@ -299,7 +299,7 @@ steps (`sink`, with the witnesses `w`) and the trampoline's own code `o`:
   pool's write (`CodeSteps.stable`'s premises);
 - `callSets`: the call's access sets are fixed by `Call`;
 - `exclOwn`, `keepOwn`, `atomicOwn`, `accPool`: `CodeSteps`' access facts at the own code's points (and,
-  for `exclOwn`, every pair but two calls on a byte of the sink's job, which `SinkCodeSteps.excl` gives). -/
+  for `exclOwn`, every pair but two calls on a byte of the sink's job, which `SinkCodeStepsOff.excl` gives). -/
 structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
@@ -308,7 +308,7 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData)
     (Ss : Nat) (sink : Sink) (j : SinkJob) (Js : BitVec 64 → Prop) (first k : Nat) (blk : Nat → List K)
     (Pre : DataMem → Prop) (w : SinkW Loc) (o : Own Loc) : Prop where
-  sk : SinkCodeSteps Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
+  sk : SinkCodeStepsOff Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
     w.Bl w.Rd w.Wr w.segs w.At
   init : Pre m.dmem ∧ o.E m.dmem (m.dmem, l0)
   final : ∀ M s, w.Rep M s → o.E M s → ∃ d σ' lines', Same d s.1 ∧
@@ -335,7 +335,8 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
         ((i < c.stop ∧ ClaimOf T job.tasks c ∧ st₁.pc = sink.entry ∧ ∃ σc, o.Call c m0 i σc st₁.data ∧
             o.Kf c m0 i st₁.data st₁.data.dmem s ∧
             SinkCallAt rt Ss sink Js H σc (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) st₁.data ∧
-            RtFresh j σc st₁.data.dmem ∧ j.Inv s.1 ∧ j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
+            RtFresh j σc st₁.data.dmem ∧ (∀ q, scratchRet st₁.data Ss q → ¬ j.Fresh q) ∧ j.Inv s.1 ∧
+            j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
             ¬ j.Done s.1 (first + i * 2 ^ k) ∧
             j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1) ∨
           (i = c.stop ∧ st₁.pc = retOf m0 ∧ rspOf st₁.data = rspOf m0 + 8#64 ∧ Saved m0 st₁.data ∧
@@ -476,12 +477,12 @@ theorem TrampSteps.codeSteps (h : TrampSteps rt S T tbs off job cell L O steps l
       · exact .inl hstop
       refine .inr (.inr ⟨?_, hoth⟩)
       have hR : Rep w o st₁.data.dmem s := ⟨h.sk.reads _ _ s hrep.1 hk hj, he⟩
-      rcases hend with ⟨hi, hc, hpc, σc, hcall, hkf, hsc, hfr, hinv, hpre, hnd, hfits⟩ |
+      rcases hend with ⟨hi, hc, hpc, σc, hcall, hkf, hsc, hfr, hst, hinv, hpre, hnd, hfits⟩ |
         ⟨rfl, hpc, hrsp, hsv, hdf⟩
       · obtain ⟨d, pc⟩ := st₁
         simp only at hpc
         subst hpc
-        have hat := h.sk.start c i σc d s hc hv.1 hi hsc hfr hR.1 hbl hinv hpre hnd hfits
+        have hat := h.sk.start c i σc d s hc hv.1 hi hsc hfr hst hR.1 hbl hinv hpre hnd hfits
         rcases Nat.eq_zero_or_pos (w.segs c i).length with hz | hz
         · have := h.at_next hv.1 hi hcall (hz ▸ hat) hkf he
           rwa [hz] at this

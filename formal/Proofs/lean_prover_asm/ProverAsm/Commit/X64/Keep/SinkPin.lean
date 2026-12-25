@@ -9,8 +9,8 @@ public import ProverAsm.Commit.X64.Keep.SinkRealize
 `keepWin`: the window `w` of `2^pin.b` as a window of the Merkle sink's job (`SinkWin`), at the pins' entry, the model's
 flags at a gap `a` of the hole. `keepWin_ok`: its layout and arithmetic (`SinkWin.Ok`) from `CommitPre`, the pins and
 the Merkle context. `keepRealizedIn_of_segs`: `KeepRealizedIn`, the open premise of `keep_spec_closed`, from
-`KeepSegs`: at each window some boundaries `Case` with the segments after the claim (`Segs`), and the two named premises
-of `SinkWin.realize`, the first segment (`Seg0`) and the calls' stacks off the flags' bytes (`StackOffArena`).
+`KeepSegs`: at each window some boundaries `Case` with the segments after the claim (`Segs`), and the first segment
+(`Seg0`), the named premise of `SinkWin.realize`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -109,15 +109,13 @@ theorem keepWin_ok (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
         simp [envTab] }
 
 /-- **What is open of the Merkle sink's realization**: at each window of each pin, some boundaries `Case` of its calls
-with the segments after the claim (`SinkWin.Segs`), the first segment (`SinkWin.Seg0`), and the calls' stacks off the
-flags' bytes (`SinkWin.StackOffArena`). -/
+with the segments after the claim (`SinkWin.Segs`) and the first segment (`SinkWin.Seg0`). -/
 def KeepSegs (rt : Runtime) (S Ss lanes : Nat) (cell : BitVec 64) : Prop :=
   ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
       ∀ a, FlagsGap cx.G0 d.dmem a → (∀ i < cx.G0, InHole (a + BitVec.ofNat 64 i)) → ∀ w, 0 < w → w ≤ 2 ^ pin.b →
         ∃ Case, (keepWin rt Ss σ0 T sc lanes m0 msg pin cx a w).Segs Host.exe Case ∧
-          (keepWin rt Ss σ0 T sc lanes m0 msg pin cx a w).Seg0 Host.exe Case ∧
-          (keepWin rt Ss σ0 T sc lanes m0 msg pin cx a w).StackOffArena
+          (keepWin rt Ss σ0 T sc lanes m0 msg pin cx a w).Seg0 Host.exe Case
 
 /-- **The Merkle sink's code realizes its claims' steps on each window** (`KeepRealizedIn`), from its segments: the
 atomic words the counters and the flags (`merkleL`), the `OnceLock`'s words (`merkleO`), aligned as `new` allocates the
@@ -125,7 +123,7 @@ boxes and as the frame is, and the model's new heap blocks at the gap `a`, in th
 theorem keepRealizedIn_of_segs (hS : 8 ≤ S) (hseg : KeepSegs rt S Ss lanes cell) :
     KeepRealizedIn rt S Ss lanes cell := by
   intro σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hwb
-  obtain ⟨Case, h1, h2, h3⟩ := hseg σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hwb
+  obtain ⟨Case, h1, h2⟩ := hseg σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hwb
   have hp : (frameAt m0 1344).toNat % 8 = 0 := by
     have h16 : (rspOf m0).toNat % 16 = 0 := h.2.1
     have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
@@ -134,7 +132,7 @@ theorem keepRealizedIn_of_segs (hS : 8 ≤ S) (hseg : KeepSegs rt S Ss lanes cel
   refine ⟨merkleL (frameAt m0 1344) (fun j ↦ pin.ups.getD j 0) (2 ^ codeLogOf m0), merkleO (frameAt m0 1344),
     InRange a cx.G0, merkleL_aligned (ups_aligned_of_pin hps), merkleO_aligned hp,
     fun d q hq ↦ (merkleL_in hq).imp_left .inr, fun q hq ↦ ?_,
-    SinkWin.realizedIn (keepWin_ok h hS hps hcx hg w) h1 h2 h3⟩
+    SinkWin.realizedIn (keepWin_ok h hS hps hcx hg w) h1 h2⟩
   rw [eq_add_of_inRange hq]
   exact hh _ hq
 

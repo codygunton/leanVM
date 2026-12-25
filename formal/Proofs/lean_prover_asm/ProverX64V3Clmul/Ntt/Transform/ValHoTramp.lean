@@ -6,21 +6,21 @@ public import ProverX64V3Clmul.Ntt.Transform.ValHoSteps
 # The hand-over's trampoline: its own code's part and the sink's part
 
 `Call.HoTramp` (`ValHoSteps`) asks for the route's own realization `w` of the sink's claims' steps
-(`SinkCodeSteps`) and a trampoline's own code `o` meeting all of `StepsKit.TrampSteps`' fields. Some of these fields
-constrain the sink's sets and segments (`w.Rd`, `w.Wr`, `w.At`, `w.segs`) beyond what `SinkCodeSteps` states, so the
+(`SinkCodeStepsOff`) and a trampoline's own code `o` meeting all of `StepsKit.TrampSteps`' fields. Some of these fields
+constrain the sink's sets and segments (`w.Rd`, `w.Wr`, `w.At`, `w.segs`) beyond what `SinkCodeStepsOff` states, so the
 trampoline's code gives them for no arbitrary `w`. This module splits `TrampSteps` in two:
 
 - `TrampOwnPart`: the fields that speak only of the trampoline's own code and of the sink's boundaries as
-  `SinkCodeSteps` gives them (`init`, `final`, `poolE`, `poolJ`, `privPool`, `start`, `own`, `ret`,
+  `SinkCodeStepsOff` gives them (`init`, `final`, `poolE`, `poolJ`, `privPool`, `start`, `own`, `ret`,
   `stableOwn`, `exclOwn` on pairs of the own code's points, `keepOwn`, `atomicOwn`, `accPool` at the own code's
   points);
-- `TrampSinkPart`: the fields that need facts of the sink's side which `SinkCodeSteps` does not give:
+- `TrampSinkPart`: the fields that need facts of the sink's side which `SinkCodeStepsOff` does not give:
   - `carry`, `stableCall`: pending the decision on `SinkCodeSteps` (`drafts/sinkcodesteps-segrt.diff`, HELD:
     the carried runtime state `segRt`; owner the sink's provider);
   - `callSets` (the call's sets fixed by the call's context), `exclCall` (`exclOwn` on a pair with a call's
-    point), `accCall` (`accPool` at a call's point): `SinkCodeSteps` bounds the sink's `Wr` (`wrIn`) but not its
+    point), `accCall` (`accPool` at a call's point): `SinkCodeStepsOff` bounds the sink's `Wr` (`wrIn`) but not its
     `Rd`, and lets both depend on the call's entry machine. A sink's sets enlarged by bytes off its job's bytes
-    and off the atomic words still meet `SinkCodeSteps`, and then these fields fail. The draft
+    and off the atomic words still meet `SinkCodeStepsOff`, and then these fields fail. The draft
     `sinkcodesteps-segrt.diff` does not add such a bound either (its `excl`, `keep`, `atomicOnly`, `accPool`
     hunks only add the carried state). They wait on the same decision, extended by a bound of the sink's sets.
 
@@ -47,7 +47,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters ProverX64V3Clmul.DispKit
-open ProverX64V3Clmul.Runtime.StepsKit
+open ProverX64V3Clmul.Runtime.StepsKit ProverAsm.Contract.Commit.SinkRealized
 
 @[expose] public section
 
@@ -106,7 +106,8 @@ structure TrampOwnPart (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
         ((i < c.stop ∧ ClaimOf T job.tasks c ∧ st₁.pc = sink.entry ∧ ∃ σc, o.Call c m0 i σc st₁.data ∧
             o.Kf c m0 i st₁.data st₁.data.dmem s ∧
             SinkCallAt rt Ss sink Js H σc (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) st₁.data ∧
-            RtFresh j σc st₁.data.dmem ∧ j.Inv s.1 ∧ j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
+            RtFresh j σc st₁.data.dmem ∧ (∀ q, scratchRet st₁.data Ss q → ¬ j.Fresh q) ∧ j.Inv s.1 ∧
+            j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
             ¬ j.Done s.1 (first + i * 2 ^ k) ∧
             j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1) ∨
           (i = c.stop ∧ st₁.pc = retOf m0 ∧ rspOf st₁.data = rspOf m0 + 8#64 ∧ Saved m0 st₁.data ∧
@@ -135,7 +136,7 @@ structure TrampOwnPart (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
 
 /-- **The sink's part of `TrampSteps`** (OPEN, see the module doc): `carry` and `stableCall` (pending the
 `SinkCodeSteps` decision, `drafts/sinkcodesteps-segrt.diff`), `callSets`, and `exclOwn` and `accPool` at a call's
-points (`exclCall`, `accCall`: a bound of the sink's sets, which `SinkCodeSteps` does not state). -/
+points (`exclCall`, `accCall`: a bound of the sink's sets, which `SinkCodeStepsOff` does not state). -/
 structure TrampSinkPart (rt : Runtime) (S T : Nat) (job : Job) (L : DataMem → List (BitVec 64 × Nat))
     (O : List (BitVec 64 × Nat)) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
     (J : BitVec 64 → Prop) (Free : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
@@ -181,7 +182,7 @@ variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job :
 
 /-- **`TrampSteps` from its two parts** and the sink's realization, the claims' stacks placed (`ClaimsPlaced`). -/
 theorem TrampSteps.of_parts
-    (sk : SinkCodeSteps Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
+    (sk : SinkCodeStepsOff Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (ho : TrampOwnPart rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m Ss sink j Js first k
       blk Pre w o)
@@ -223,7 +224,7 @@ variable [Host] {c : Call}
 code `own w` of each realization `w` of the sink's claims' steps: `TrampOwnPart` at the hand-over's job. -/
 def Call.HoTrampOwn (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (own : SinkW x.Loc → Own x.Loc) : Prop :=
-  ∀ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+  ∀ w : SinkW x.Loc, SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At →
     TrampOwnPart c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv c.hoArgs.Jc
@@ -235,7 +236,7 @@ def Call.HoTrampOwn (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : 
 sink's claims' steps, with `TrampSinkPart` for the own code `own w`. -/
 def Call.HoTrampSink (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (own : SinkW x.Loc → Own x.Loc) : Prop :=
-  ∃ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+  ∃ w : SinkW x.Loc, SinkCodeStepsOff Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At ∧
     TrampSinkPart c.rt Sd c.T c.hoJob x.L x.O x.steps c.hoArgs.Jc c.cellsF σc lines c.H m c.J w (own w)
