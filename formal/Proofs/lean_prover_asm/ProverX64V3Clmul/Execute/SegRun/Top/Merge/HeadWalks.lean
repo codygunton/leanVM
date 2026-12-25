@@ -59,6 +59,18 @@ def limH : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 136, 144), (0, 176, 184),
 theorem wHead_within : writesWithin wHead.S1 limH = true ∧ writesWithin wHead.S2 limH = true := by
   decide +kernel
 
+/-- **`wHead`'s call of `__rust_alloc`**: RSP `R - 8`, RDI the frame's word `312` (`8 nn`), RSI
+`8`. -/
+theorem wHead_callRegs :
+    wHead.S2.reg .rsp = some (.ptr 0 0) ∧ wHead.S2.reg .rdi = some (.load 0 320 8) ∧
+      wHead.S2.reg .rsi = some (.lit 8) := by
+  decide +kernel
+
+/-- `wHead`'s dirty ranges lie in `cAllocA`'s, past the call (its result `70`). -/
+theorem wHead_covA :
+    (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by
+  decide +kernel
+
 /-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). -/
 def wAllocA_σ1 : List (Nat × Sym) :=
   [(71, .lit 0),
