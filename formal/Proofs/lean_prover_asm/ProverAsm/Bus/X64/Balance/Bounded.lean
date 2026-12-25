@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Model.Bus.Balance.Prods
 import ProverAsm.Model.Layout.LayoutOf
 
 /-!
@@ -107,6 +108,154 @@ theorem buildLayout_shape {bytecode : List K} {logMemory : Nat} {tableRows : Lis
   have hs := busBlocks_shape L.tableLogHeights tableRows
   rw [hB] at hs
   exact ⟨fun b hb => (hs b hb).1, fun b hb => (hs b hb).2⟩
+
+/-! ## The forms' products -/
+
+/-- **A script run on the transcript returns a value it can return.** -/
+theorem scriptReach_of_run {α : Type} {s : LeanVM.Prover.Script α} {sp : LeanVM.Protocol.Compile.Sponge} {v : α × LeanVM.Protocol.Compile.Sponge × List UInt8}
+    (h : ProverAsm.Statement.Bus.transcriptRun s sp = some v) : ScriptReach s v.1 := by
+  induction s generalizing sp v with
+  | ret a =>
+    simp only [ProverAsm.Statement.Bus.transcriptRun, Option.some.injEq] at h
+    subst h
+    exact .ret a
+  | send x k ih =>
+    simp only [ProverAsm.Statement.Bus.transcriptRun] at h
+    obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact .send (ih (v := r) hr)
+  | sample k ih =>
+    simp only [ProverAsm.Statement.Bus.transcriptRun] at h
+    exact .sample _ (ih _ h)
+  | grind k _ => exact absurd h (by simp [ProverAsm.Statement.Bus.transcriptRun])
+  | commit w k _ => exact absurd h (by simp [ProverAsm.Statement.Bus.transcriptRun])
+  | query k _ => exact absurd h (by simp [ProverAsm.Statement.Bus.transcriptRun])
+
+/-- A verifier tuple's `Prod` coordinates, as `table_block` makes it. -/
+def formsProds (c : List LeanVM.Protocol.Verifier.Form) : Nat := blockProds (tableBlock ⟨0, 0, c, 0⟩)
+
+/-- A table block's `Prod` coordinates are its tuple's, whatever its height, rows and owner. -/
+theorem blockProds_tableBlock (b : LeanVM.Protocol.Verifier.BusBlock) :
+    blockProds (tableBlock b) = formsProds b.coordinates := by
+  simp only [formsProds, blockProds, tableBlock, List.map_map, Function.comp_def, coordProds_offset]
+
+/-- **A table's `Prod` coordinates**: of its pushes, its pulls and its count blocks. -/
+def schemaProds (t : LeanVM.Protocol.Verifier.Table) : Nat :=
+  ((t.flushes.push ++ t.flushes.pull).map formsProds).sum +
+    (t.countColumns.map fun l ↦ formsProds [LeanVM.Protocol.Verifier.Form.col l]).sum
+
+theorem sum_map_le {α : Type} {f g : α → Nat} : ∀ {l : List α}, (∀ x ∈ l, f x ≤ g x) →
+    (l.map f).sum ≤ (l.map g).sum
+  | [], _ => Nat.le_refl _
+  | x :: l, h => by
+    simp only [List.map_cons, List.sum_cons]
+    have := h x List.mem_cons_self
+    have := sum_map_le (l := l) fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
+    omega
+
+/-- A tuple's terms. -/
+def formsTerms (c : List LeanVM.Protocol.Verifier.Form) : Nat := (c.map fun f ↦ f.terms.length).sum
+
+/-- **A tuple has at most one `Prod` coordinate a term**: `table_block` keeps each form's terms (`FormRs.ofForm`, a
+permutation) and `tables::coord` makes at most one `Prod` of each. -/
+theorem formsProds_le (c : List LeanVM.Protocol.Verifier.Form) : formsProds c ≤ formsTerms c := by
+  simp only [formsProds, formsTerms, blockProds, tableBlock, List.map_map, Function.comp_def, coordProds_offset]
+  refine sum_map_le fun f _ ↦ (coordProds_coordOfForm_le _).trans (Nat.le_of_eq ?_)
+  exact (ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).length_eq
+
+/-- A table's terms: of its pushes, its pulls and its count blocks. -/
+def schemaTerms (t : LeanVM.Protocol.Verifier.Table) : Nat :=
+  ((t.flushes.push ++ t.flushes.pull).map formsTerms).sum +
+    (t.countColumns.map fun l ↦ formsTerms [LeanVM.Protocol.Verifier.Form.col l]).sum
+
+/-- **The schema's terms are few**, checked by the kernel. -/
+theorem schema_terms_le : (LeanVM.Protocol.Verifier.tables.map schemaTerms).sum ≤ 2 ^ 20 := by
+  decide +kernel
+
+/-- **The schema's `Prod` coordinates are few.** -/
+theorem schema_prods_le : (LeanVM.Protocol.Verifier.tables.map schemaProds).sum ≤ 2 ^ 20 :=
+  (sum_map_le fun _ _ ↦ Nat.add_le_add (sum_map_le fun c _ ↦ formsProds_le c)
+    (sum_map_le fun _ _ ↦ formsProds_le _)).trans schema_terms_le
+
+theorem map_tableBlock_prods {α : Type} (h n op : Nat) (mk : α → List LeanVM.Protocol.Verifier.Form) (cs : List α) :
+    ((cs.map fun c ↦ (⟨h, n, mk c, op⟩ : LeanVM.Protocol.Verifier.BusBlock)).map fun b ↦
+      blockProds (tableBlock b)).sum = (cs.map fun c ↦ formsProds (mk c)).sum := by
+  rw [List.map_map]
+  congr 1
+  exact List.map_congr_left fun c _ ↦ blockProds_tableBlock _
+
+theorem zip_flatMap_prods {Y : Type} (g : LeanVM.Protocol.Verifier.Table × Y → List LeanVM.Protocol.Verifier.BusBlock)
+    (F : LeanVM.Protocol.Verifier.Table → Nat)
+    (hF : ∀ t y, ((g (t, y)).map fun b ↦ blockProds (tableBlock b)).sum ≤ F t) :
+    ∀ (T : List LeanVM.Protocol.Verifier.Table) (Ys : List Y),
+      (((T.zip Ys).flatMap g).map fun b ↦ blockProds (tableBlock b)).sum ≤ (T.map F).sum
+  | [], _ => by simp
+  | _ :: _, [] => by simp
+  | t :: T, y :: Ys => by
+    rw [List.zip_cons_cons, List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons]
+    have := hF t y
+    have := zip_flatMap_prods g F hF T Ys
+    omega
+
+theorem blocksProds_append (A B : List Block) : blocksProds (A ++ B) = blocksProds A + blocksProds B := by
+  simp only [blocksProds, List.map_append, List.sum_append]
+
+theorem blocksProds_tables (bs : List LeanVM.Protocol.Verifier.BusBlock) :
+    blocksProds (bs.map tableBlock) = (bs.map fun b ↦ blockProds (tableBlock b)).sum := by
+  simp only [blocksProds, List.map_map, Function.comp_def]
+
+/-- A table's pushes', pulls' and count blocks' `Prod` coordinates, each at most the table's. -/
+theorem schema_parts (t : LeanVM.Protocol.Verifier.Table) :
+    (t.flushes.push.map formsProds).sum ≤ schemaProds t ∧ (t.flushes.pull.map formsProds).sum ≤ schemaProds t ∧
+      (t.countColumns.map fun l ↦ formsProds [LeanVM.Protocol.Verifier.Form.col l]).sum ≤ schemaProds t := by
+  unfold schemaProds
+  rw [List.map_append, List.sum_append]
+  omega
+
+/-- **Each side of a layout of the schema has at most `2^20` `Prod` coordinates.** -/
+theorem layout_prods_le {heights rows : List Nat} {L : LeanVM.Protocol.Verifier.Layout}
+    (hB : LeanVM.Protocol.Verifier.busBlocks heights rows = (L.push, L.pull, L.count)) :
+    blocksProds (sidesOf L).1 ≤ 2 ^ 20 ∧ blocksProds (sidesOf L).2.1 ≤ 2 ^ 20 ∧
+      blocksProds (sidesOf L).2.2 ≤ 2 ^ 20 := by
+  have hS := schema_prods_le
+  have hp : L.push = (LeanVM.Protocol.Verifier.busBlocks heights rows).1 := by rw [hB]
+  have hq : L.pull = (LeanVM.Protocol.Verifier.busBlocks heights rows).2.1 := by rw [hB]
+  have hc : L.count = (LeanVM.Protocol.Verifier.busBlocks heights rows).2.2 := by rw [hB]
+  have side : ∀ sel : LeanVM.Protocol.Verifier.Table → List (List LeanVM.Protocol.Verifier.Form),
+      (∀ t, ((sel t).map formsProds).sum ≤ schemaProds t) →
+      (((LeanVM.Protocol.Verifier.tables.zip (heights.zip rows)).flatMap fun x ↦
+        (sel x.1).map fun c ↦ (⟨x.2.1, x.2.2, c, x.1.opcode⟩ : LeanVM.Protocol.Verifier.BusBlock)).map
+          fun b ↦ blockProds (tableBlock b)).sum ≤ 2 ^ 20 := fun sel hsel ↦
+    (zip_flatMap_prods _ schemaProds
+      (fun t y ↦ (map_tableBlock_prods y.1 y.2 t.opcode (fun c ↦ c) (sel t)).le.trans (hsel t)) _ _).trans hS
+  have hfw0 : blocksProds (frameworkPush L.logMemory L.logBytecode) = 0 := rfl
+  have hfw1 : blocksProds (frameworkPull L.logMemory L.logBytecode) = 0 := rfl
+  refine ⟨?_, ?_, ?_⟩
+  · show blocksProds (frameworkPush L.logMemory L.logBytecode ++ L.push.map tableBlock) ≤ 2 ^ 20
+    rw [blocksProds_append, hfw0, Nat.zero_add, blocksProds_tables, hp]
+    exact side (fun t ↦ t.flushes.push) fun t ↦ (schema_parts t).1
+  · show blocksProds (frameworkPull L.logMemory L.logBytecode ++ L.pull.map tableBlock) ≤ 2 ^ 20
+    rw [blocksProds_append, hfw1, Nat.zero_add, blocksProds_tables, hq]
+    exact side (fun t ↦ t.flushes.pull) fun t ↦ (schema_parts t).2.1
+  · show blocksProds (L.count.map tableBlock) ≤ 2 ^ 20
+    rw [blocksProds_tables, hc]
+    exact (zip_flatMap_prods _ schemaProds (fun t y ↦
+      (map_tableBlock_prods y.1 y.2 t.opcode (fun l ↦ [LeanVM.Protocol.Verifier.Form.col l]) t.countColumns).le.trans
+        (schema_parts t).2.2) _ _).trans hS
+
+/-- **`prove_balance`'s forms on a layout the verifier builds hold at most `2^20` products each**, whatever the
+challenges: so `table_inputs`' sum of a table's forms over the `nTrees` trees holds fewer than `2^32`. -/
+theorem proveBalance_layout_prods {bytecode : List K} {logMemory : Nat} {tableRows : List Nat}
+    {L : LeanVM.Protocol.Verifier.Layout}
+    (hL : LeanVM.Protocol.Verifier.buildLayout bytecode logMemory tableRows = some L) {cols : Array (Array K)}
+    {stackedBytecode : Array K} {tables : List (Nat × Nat)}
+    {buildLeaves : List E → E → Array E × Array E × Array E} {sp sp' : LeanVM.Protocol.Compile.Sponge} {bus : BusProof}
+    {bytes : List UInt8}
+    (h : ProverAsm.Statement.Bus.transcriptRun (proveBalance (sidesOf L).1 (sidesOf L).2.1 (sidesOf L).2.2 cols
+      stackedBytecode (ownersOfLayout L) tables buildLeaves) sp = some (bus, sp', bytes)) :
+    ∀ (s t : Nat) (f : BusForm), (bus.forms.getD s #[])[t]? = some f → f.prods.length ≤ 2 ^ 20 := by
+  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hL
+  obtain ⟨h1, h2, h3⟩ := layout_prods_le hB
+  exact proveBalance_prods_le h1 h2 h3 (scriptReach_of_run h)
 
 end
 

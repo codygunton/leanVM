@@ -34,7 +34,7 @@ open Lean Meta
 `JumpTableAt`'s directive indices name (`Shim/Contracts.lean` does not import it). -/
 def roots : Array Name :=
   #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
-    `ProverAsm.Bus.X64.LayoutTables.Contract,
+    `ProverAsm.Bus.X64.LayoutTables.Contract, `ProverAsm.Contract.Bus.Callees,
     `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/

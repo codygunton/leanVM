@@ -259,7 +259,8 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
 
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
 fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
-only the old products' buffer may be freed. -/
+only the old products' buffer may be freed. The form's products' buffer `pp'` of `cap'` entries is the old one or
+regrown from it by `grow_one` (`Regrown`), live when not empty; its coefficients' buffer word is unchanged. -/
 def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
@@ -268,7 +269,11 @@ def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : 
     (∀ b ∈ σ.live, b ≠ (pp, 40 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 72),
       (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ∧
-    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f)
+    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f) ∧
+    (∃ (pp' : BitVec 64) (cap' : Nat), UsizeAt m'.dmem (off (reg m .rcx) 32) pp'.toNat ∧
+      UsizeAt m'.dmem (off (reg m .rcx) 24) cap' ∧ (cap' = 0 ∨ (pp', 40 * cap') ∈ σ'.live) ∧
+      Regrown S σ σ' 0 ProverAsm.Statement.Commit.X64.noLines m m' (pp, 40 * cap) (pp', 40 * cap')) ∧
+    wordOf m'.dmem (off (reg m .rcx) 8) 8 = wordOf m.dmem (off (reg m .rcx) 8) 8
 
 /-- **`accumulate_form`'s contract.** -/
 def AccumulateSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
