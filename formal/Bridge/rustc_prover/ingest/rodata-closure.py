@@ -486,10 +486,16 @@ class Lean:
 
     def load_dump(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
-            for line in f:
+            for i, line in enumerate(f, 1):
                 if not line.strip():
                     continue
                 fields = line.rstrip("\n").split("\t")
+                want = {"@jt": 5, "@jtlabel": 3}.get(fields[0], 5)
+                if len(fields) != want or (want == 5 and fields[0] != "@jt" and not (
+                        fields[2].isdigit() and fields[3].isdigit()
+                        and re.fullmatch(r"(?:[0-9a-f]{2})*", fields[4]))) or (
+                        fields[0] == "@jt" and not fields[3].isdigit()):
+                    raise SystemExit(f"dump line {i}: {line.rstrip()}: not a dump record")
                 if fields[0] == "@jt":
                     _, src, label, n, ts = fields
                     targets = ts.split(" ") if ts else []

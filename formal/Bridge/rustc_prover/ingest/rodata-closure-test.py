@@ -259,6 +259,9 @@ def main() -> int:
     case("Lean drift: a list the config names is not in the dump",
          check(asm, CFG, [ln for ln in dump if not ln.startswith("oodTables\t")]), 1, "'oodTables' is not in the dump")
     case("no dump", check(asm, CFG, None), 1, "no dump of the Lean")
+    warn = "warning: ProverX64V3Clmul/Execute/WalkMem/Contract.lean:12:4: unused variable `x`"
+    case("dump: a stray line (a Lean warning) fails", check(asm, CFG, dump + [warn]), 1,
+         f"dump line {len(dump) + 1}: {warn}: not a dump record")
 
     # `assumes`, on lane B's fixture.
     with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
