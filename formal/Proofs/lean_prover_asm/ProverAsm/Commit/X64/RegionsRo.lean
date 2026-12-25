@@ -62,7 +62,7 @@ theorem RegionsRo.regions_cons (h : RegionsRo σ m S rs ts) {t : BitVec 64 × Na
 theorem RegionsRo.mono (h : RegionsRo σ m S rs ts) {rs' ts' : List (BitVec 64 × Nat)} (hrs : rs'.Sublist rs)
     (hts : ∀ t ∈ ts', t ∈ ts) : RegionsRo σ m S rs' ts' :=
   ⟨⟨fun r hr ↦ h.1.1 r (hrs.subset hr), h.pw.sublist hrs⟩, fun t ht ↦ h.2.1 t (hts t ht),
-    fun t ht r hr ↦ h.cross (hts t ht) (hrs.subset hr)⟩
+    fun t ht _ hr ↦ h.cross (hts t ht) (hrs.subset hr)⟩
 
 /-- **All apart is enough**: `Regions` of the writable regions and the tables together gives `RegionsRo`. -/
 theorem RegionsRo.of_regions (h : Regions σ m S (rs ++ ts)) : RegionsRo σ m S rs ts := by

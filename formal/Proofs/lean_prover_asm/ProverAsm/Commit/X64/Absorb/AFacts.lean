@@ -331,7 +331,7 @@ theorem slot_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
       ∀ r ∈ aRs m0 st np up ups fp xs, Apart r.1 r.2 claimOnceSlot.1 8 := by
   have hslot : claimOnceSlot ∈ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  exact ⟨(apre_regionsV h).entry (List.mem_append_right _ hslot), fun r hr => (apre_regionsV h).cross' hr hslot⟩
+  exact ⟨(apre_regionsV h).entry (List.mem_append_right _ hslot), fun _ hr => (apre_regionsV h).cross' hr hslot⟩
 
 /-- The slot's bytes are the function's to read. -/
 theorem slot_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 8) :

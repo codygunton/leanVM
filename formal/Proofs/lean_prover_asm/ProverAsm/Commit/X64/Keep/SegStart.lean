@@ -240,9 +240,9 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
   set fp := (flagsOf p m.dmem).toList
   have hpos := absorbTabs_pos hsb
   -- the builder's and the tables' regions are the sink's
-  have hB0 : ∀ r ∈ B0, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun r hr ↦ by
+  have hB0 : ∀ r ∈ B0, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun _ hr ↦ by
     rw [hMR]; exact List.mem_append_left _ hr
-  have hTm : ∀ r ∈ Tm, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun r hr ↦ by
+  have hTm : ∀ r ∈ Tm, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun _ hr ↦ by
     rw [hMR]; exact List.mem_append_right _ hr
   have hreg : ∀ r ∈ merkleRegions p np up uptr N cut (absorbTabs sb),
       OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 := fun r hr ↦
@@ -262,7 +262,7 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
   -- the rows are apart from the builder's, the tables' and the flags' regions
   have hrowsAp : ∀ r, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) ∨ r ∈ fp →
       Apart (reg m .rdx) (8 * xs.length) r.1 r.2 := by
-    rintro r (hr | hr)
+    rintro _ (hr | hr)
     · exact apart_of_bytes (P := fun q ↦ ¬ (InRange p mbBytes q ∨ MerkleOwn p np up uptr N cut (absorbTabs sb) q))
         (by omega) (merkleRegions_pos hM hpos hr) (fun i hi ↦ (hrb i hi).1)
         fun i hi h ↦ h (merkleRegions_own hr (Runtime.inRange_add hi))
@@ -271,7 +271,7 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
         (by omega) hp (fun i hi ↦ (hrb i hi).2) fun i hi h ↦ h ⟨ho, Runtime.inRange_add hi⟩
   -- the flags are apart from the builder's and the tables' regions
   have hflAp : ∀ f ∈ fp, ∀ r ∈ merkleRegions p np up uptr N cut (absorbTabs sb), Apart f.1 f.2 r.1 r.2 := by
-    intro f hf r hr
+    intro _ hf r hr
     obtain ⟨-, -, hp, -, har⟩ := flags_of_rep hL hR hf
     exact apart_of_bytes (P := Arena) hp (merkleRegions_pos hM hpos hr) har (hnA r hr)
   have hpwB := hI.2.2.2.2.2.1

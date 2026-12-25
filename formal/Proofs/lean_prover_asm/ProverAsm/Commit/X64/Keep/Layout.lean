@@ -347,7 +347,7 @@ theorem merkleInv_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N 
       Apart r.1 r.2 r'.1 r'.2) :
     MerkleInv p base units uptr N cut lh tabs Arena Free d := by
   obtain ⟨hown, hMA, hfl, -, hnw0, hpw0, -⟩ := h0
-  refine ⟨fun q hq' => ?_, hMA, hfl, hb, ?_, hpw0, fun r hr t ht => hap r hr _ (List.mem_map_of_mem ht)⟩
+  refine ⟨fun q hq' => ?_, hMA, hfl, hb, ?_, hpw0, fun r hr _ ht => hap r hr _ (List.mem_map_of_mem ht)⟩
   · rcases hq' with h1 | h1 | h1 | h1 | ⟨t, ht, h1⟩
     · exact hown q (Or.inl h1)
     · exact hown q (Or.inr (Or.inl h1))
