@@ -17,7 +17,8 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
+open ProverAsm.Statement.Build.X64 ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Shim.ProgramNew ProverX64V3Clmul.Isa.ProgramNew
 
 set_option Elab.async false

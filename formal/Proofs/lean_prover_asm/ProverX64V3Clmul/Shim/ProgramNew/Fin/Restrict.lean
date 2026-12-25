@@ -14,7 +14,8 @@ so do words in a block (`wordsAt_restrict`).
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Fin
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At derefIdx OpAt)
 open ProverX64V3Clmul.Shim.ProgramNew
 

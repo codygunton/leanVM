@@ -21,7 +21,8 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
+open ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Shim.ProgramNew.Coll (AgreeOn)
 
 set_option Elab.async false

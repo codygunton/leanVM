@@ -16,7 +16,8 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Coll
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
+open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
+open ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
 open ProverAsm.Bus.X64 (BTree.restBlocks BTree.Live BTree.Agree BTree.nodeBlocks BTree.frontEdge
   BTree.path BTree.stepAt BTree.freedTo BTree.Split BTree.Step BTree.Step.blk)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (c_zero gOf_some gOf_none gOf_ptr sb_not envAt_vars add_eq
