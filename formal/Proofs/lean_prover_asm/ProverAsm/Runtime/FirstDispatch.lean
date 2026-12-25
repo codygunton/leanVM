@@ -88,8 +88,8 @@ theorem gotApart_of_ownOrNone [Kraken.Labels] {σ : RtState} {d : DataMem} {q : 
     cases hm
 
 /-- **The workers' `SCRATCH` cells after the pool's setup are apart from the GOT slots**: worker `0`'s
-is the dispatcher's (`h0`, with its `WORKER_ID` word, `h0w`), and a new worker's lies in bytes that the runtime owned or that were
-unmapped when the setup was called (`WorkersFresh`), where the GOT slots were neither (`GotSlots`). -/
+is the dispatcher's (`h0`, with its `WORKER_ID` word, `h0w`), and a new worker's lies in bytes that the runtime owned or
+that were unmapped when the setup was called (`WorkersFresh`), where the GOT slots were neither (`GotSlots`). -/
 theorem cellsGot_of_poolInit [Kraken.Labels] {S T off : Nat} {σ σ' : RtState}
     {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData}
     (h0 : GotApart (scratchCell tb off) scratchCellBytes)
@@ -218,26 +218,23 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
       · simp only [hj0, ↓reduceIte]
         exact hc j (Nat.pos_of_ne_zero hj0) hj
 
-/-- **The dispatcher's `WORKER_ID` after the pool's setup** (`PoolReady`'s `WORKER_ID` clause): its
-word at `cell` holds `0` when the setup is called (`WORKER_ID`'s const initializer,
-`crates/prover/parallel/src/lib.rs:50`, its `.tbss` word in the pinned asm; only `worker_main` sets
-it, and the dispatcher is no pool worker), the setup changes only `POOL`, the runtime's memory, the
-scratch stack and unmapped memory (`RtPost`), so the word still holds `0`, below the `T ≥ 1` threads
-of `TOPOLOGY` (`TopologyAt`). -/
-theorem workerId_of_poolInit [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' : RtState}
-    {cell : BitVec 64} {m m' : MachineData}
-    (hpost : RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m') (hT : TopologyAt T m.dmem)
-    (hw : WordAt m.dmem cell 8 0)
+/-- **The dispatcher's `WORKER_ID` after the pool's setup** (`PoolReadyCore`'s `WORKER_ID` clause): its word at `cell`
+holds `0` when the setup is called (`WORKER_ID`'s const initializer, `crates/prover/parallel/src/lib.rs:50`, its `.tbss`
+word in the pinned asm; only `worker_main` sets it, and the dispatcher is no pool worker). The setup changes only what it is
+given (`G`: `POOL`'s 16 bytes and std's statics), the runtime's memory, the scratch stack and unmapped memory (`RtPost`, from
+the entry's state with the threads that the setup names, as `PoolInitSpec` states it), so the word still holds `0`. -/
+theorem workerId_of_poolInit [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState}
+    {cell : BitVec 64} {m m' : MachineData} {G : BitVec 64 → Prop}
+    (hpost : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' G m m') (hw : WordAt m.dmem cell 8 0)
     (hapart : ∀ i < 8, ¬ σ.own (cell + BitVec.ofNat 64 i) ∧ ¬ scratch m S (cell + BitVec.ofNat 64 i) ∧
-      ¬ InRange (addrOf poolLabel) 16 (cell + BitVec.ofNat 64 i)) :
-    ∃ w0, WordAt m'.dmem cell 8 w0 ∧ w0 < T := by
-  obtain ⟨-, -, -, -, -, -, hT1⟩ := hT
-  refine ⟨0, hw.of_sameOutside hpost.2.2.2.1 fun i hi hm ↦ ?_, hT1⟩
-  obtain ⟨hown, hsc, hpl⟩ := hapart i hi
+      ¬ G (cell + BitVec.ofNat 64 i)) :
+    WordAt m'.dmem cell 8 0 := by
+  refine hw.of_sameOutside hpost.2.2.2.1 fun i hi hm ↦ ?_
+  obtain ⟨hown, hsc, hG⟩ := hapart i hi
   rintro (h | h | h | h)
   · exact hown h
   · exact hsc h
-  · exact hpl h
+  · exact hG h
   · simp only [Option.isNone_iff_eq_none] at h
     rw [h] at hm
     cases hm
