@@ -4,6 +4,8 @@ public import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.W1
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.G.W1
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.G.Vec
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutLayoutLimb
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutLayoutLimb
 
@@ -216,57 +218,73 @@ def kN1 : Cut2 := mk 157 0 (regsK ++ [(.rax, .ptr 7 0)]) [] [(51, 544)] [] [alig
 /-- `constant(E::ZERO)` a record at the frame's 8 (its leaf at ghost 51), `a` unset: the copy to the result. -/
 def kC : Cut2 := mk 273 0 [(.rbx, .ptr 1 0)] []
 
-/-- `constant(E::ZERO)` a record at the frame's 8, `a` set: `col(a, 0)`; `malloc(8)` returns to 172. -/
-def kQ : Cut2 := mk 169 172 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .var 51)] []
+/-- The constant's words while its leaf is region 7: its form at the frame's 8, the leaf's words and length. -/
+def constK : List Write := Tables.formWr 0 8 7 ++ Tables.constW 7 ++ [⟨7, 538, 2, .lit 1⟩]
+
+/-- The constant's leaf, region 7. -/
+def blK : List (Nat × Nat) := [(51, 544)]
+
+/-- `constant(E::ZERO)` a record at the frame's 8 (its leaf region 7), `a` set: `col(a, 0)`; `malloc(8)` returns
+to 172. -/
+def kQ : Cut2 := mk 169 172 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .ptr 7 0)] constK blK
 
 /-- After `malloc(8)` (ghost 52). -/
-def kM2 : Cut2 := mk 172 327 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .var 51), (.rax, .var 52)] []
+def kM2 : Cut2 := mk 172 327 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .ptr 7 0), (.rax, .var 52)] constK blK
 
-/-- The key's buffer (region 7); `malloc(544)` returns to 178. -/
-def kN2 : Cut2 := mk 174 178 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .var 51), (.rax, .ptr 7 0)] [] [(52, 8)]
+/-- The key's buffer (region 8); `malloc(544)` returns to 178. -/
+def kN2 : Cut2 :=
+  mk 174 178 [(.rbx, .ptr 1 0), (.r12, .var 25), (.r14, .ptr 7 0), (.rax, .ptr 8 0)] constK (blK ++ [(52, 8)])
 
-/-- After `malloc(544)` (ghost 53), the key `[a]` in region 7. -/
+/-- After `malloc(544)` (ghost 53), the key `[a]` in region 8. -/
 def kM3 : Cut2 :=
-  mk 178 332 [(.rbx, .ptr 1 0), (.r14, .var 51), (.r15, .ptr 7 0), (.rax, .var 53)] (keyW 7 [.var 25]) [(52, 8)]
+  mk 178 332 [(.rbx, .ptr 1 0), (.r14, .ptr 7 0), (.r15, .ptr 8 0), (.rax, .var 53)] (constK ++ keyW 8 [.var 25])
+    (blK ++ [(52, 8)])
 
-/-- The leaf (region 8). -/
+/-- The leaf (region 9). -/
 def kN3 : Cut2 :=
-  mk 180 0 [(.rbx, .ptr 1 0), (.r14, .var 51), (.r15, .ptr 7 0), (.rax, .ptr 8 0)] (keyW 7 [.var 25])
-    [(52, 8), (53, 544)]
+  mk 180 0 [(.rbx, .ptr 1 0), (.r14, .ptr 7 0), (.r15, .ptr 8 0), (.rax, .ptr 9 0)] (constK ++ keyW 8 [.var 25])
+    (blK ++ [(52, 8), (53, 544)])
 
-/-- The iterator at the frame's 40 over the constant's tree (its leaf at ghost 51), its front the lazy root: the
-front and back handles, the length `1`. -/
+/-- The iterator at the frame's 40 over the constant's tree (its leaf region 7), its front the lazy root: the front
+and back handles, the length `1`. -/
 def iterW : List Write :=
-  [⟨0, 40, 8, .lit 1⟩, ⟨0, 48, 8, .lit 0⟩, ⟨0, 56, 8, .var 51⟩, ⟨0, 64, 8, .lit 0⟩, ⟨0, 72, 8, .lit 1⟩,
-    ⟨0, 80, 8, .lit 0⟩, ⟨0, 88, 8, .var 51⟩, ⟨0, 96, 8, .lit 0⟩, ⟨0, 104, 8, .lit 1⟩]
+  [⟨0, 40, 8, .lit 1⟩, ⟨0, 48, 8, .lit 0⟩, ⟨0, 56, 8, .ptr 7 0⟩, ⟨0, 64, 8, .lit 0⟩, ⟨0, 72, 8, .lit 1⟩,
+    ⟨0, 80, 8, .lit 0⟩, ⟨0, 88, 8, .ptr 7 0⟩, ⟨0, 96, 8, .lit 0⟩, ⟨0, 104, 8, .lit 1⟩]
 
-/-- `col(a, 0)` in the result (region 1), its leaf region 8 and its key region 7. -/
-def colW : List Write := Tables.formWr 1 0 8 ++ leafW 8 7 1 ++ keyW 7 [.var 25]
+/-- `col(a, 0)` in the result (region 1), its key region `rk` and its leaf region `rl`. -/
+def colWr (rk rl : Nat) : List Write := Tables.formWr 1 0 rl ++ leafW rl rk 1 ++ keyW rk [.var 25]
 
 /-- The registers of the drop loop: the handle's address (RBX, the frame's 160), the iterator's (R14, the frame's
 40), `free` (R15). -/
 def regsD : List (Reg64 × Sym) := [(.rbx, .ptr 0 160), (.r14, .ptr 0 40), (.r15, .label "free")]
 
-/-- `col(a, 0)`'s blocks. -/
-def colB : List (Nat × Nat) := [(52, 8), (53, 544)]
+/-- The constant's leaf and `col(a, 0)`'s blocks. -/
+def blQ : List (Nat × Nat) := blK ++ [(52, 8), (53, 544)]
 
-/-- At the drop loop's head, before the first `dying_next` (`f`, the iterator's words) or the second; it returns
-to 208. -/
-def kD (f : Bool) : Cut2 := mk 204 208 regsD (colW ++ if f then iterW else []) colB
+/-- A cut that has written the result (region 1). -/
+def withRes (c : Cut2) : Cut2 := { c with dirty := (1, 0, 24) :: c.dirty }
 
-/-- After a `dying_next`: the handle's words (ghosts 60 to 62) at the frame's 160. -/
-def kE : Cut2 :=
-  mk 208 0 regsD (colW ++ [⟨0, 160, 8, .var 60⟩, ⟨0, 168, 8, .var 61⟩, ⟨0, 176, 8, .var 62⟩]) colB
+/-- At the drop loop's head before the first `dying_next`: the iterator's words; it returns to 208. -/
+def kD1 : Cut2 := withRes (mk 204 208 regsD (constK ++ colWr 8 9 ++ iterW) blQ)
+
+/-- The handle's words, ghosts 60 to 62, at the frame's 160. -/
+def handleW : List Write := [⟨0, 160, 8, .var 60⟩, ⟨0, 168, 8, .var 61⟩, ⟨0, 176, 8, .var 62⟩]
+
+/-- After the first `dying_next`. -/
+def kE1 : Cut2 := withRes (mk 208 0 regsD (constK ++ colWr 8 9 ++ handleW) blQ)
 
 /-- The handle's key's address less 8, as the code computes it: the node plus `8 · (3 · index)`. -/
 def keyA : Sym :=
   .bin .add .W64 (.var 60) (.bin .mul .W64 (.bin .add .W64 (.var 62) (.bin .mul .W64 (.var 62) (.lit 2))) (.lit 8))
 
-/-- At the handle's key: RAX the handle's node (ghost 60), RCX three times its index (ghost 62); the node region 9,
-at the alias of the key's address; `free` of the key's buffer returns to 219. -/
-def kF : Cut2 :=
-  mk 211 219 (regsD ++ [(.rax, .var 60)])
-    (colW ++ [⟨0, 160, 8, .var 60⟩, ⟨0, 168, 8, .var 61⟩, ⟨0, 176, 8, .var 62⟩]) (colB ++ [(60, 544)]) [(keyA, 9, 0)]
+/-- At the handle's key: RAX the handle's node (ghost 60), the constant's leaf (region 7) at the key's address. -/
+def kF1 : Cut2 := withRes (mk 211 0 (regsD ++ [(.rax, .var 60)]) (constK ++ colWr 8 9 ++ handleW) blQ [(keyA, 7, 0)])
+
+/-- At the drop loop's head before the second `dying_next`: no region past the standard ones. -/
+def kD2 : Cut2 := withRes (mk 204 208 regsD [])
+
+/-- After the second `dying_next`. -/
+def kE2 : Cut2 := withRes (mk 208 0 regsD handleW)
 
 /-- The cut directives: the returns of the calls, the null tests' ends, and the heads the walks meet. -/
 def cuts : List Nat :=
