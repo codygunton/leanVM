@@ -125,16 +125,42 @@ def jumpTables : List (Label × List Label) :=
    (".LJTI188_1", [".LProgramNew_102", ".LProgramNew_102", ".LProgramNew_104", ".LProgramNew_126",
       ".LProgramNew_102", ".LProgramNew_121"])]
 
-/-- **The jump tables** in `d`, as the linker writes them: each table's `4 j` bytes data memory, not
-wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of their
-bytes the runtime's, on the call's stack or in the regions `rs`. -/
-def JumpTablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
-  ∀ t ∈ jumpTables, let a := (Kraken.label! t.1).toBitVec
-    OffStack m S a (4 * t.2.length) ∧ Mapped m.dmem a (4 * t.2.length) ∧
+/-- **The jump table `t`** (its label, its targets) as the linker writes it: its `4 j` bytes data memory,
+not wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of its
+bytes the runtime's, on the call's stack or in the regions `rs`. It may share bytes with other
+read-only data. -/
+def JumpTableOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
+    (t : Label × List Label) : Prop :=
+  let a := (Kraken.label! t.1).toBitVec
+  OffStack m S a (4 * t.2.length) ∧ Mapped m.dmem a (4 * t.2.length) ∧
     RegionsApart [(a, 4 * t.2.length)] rs ∧ (∀ i < 4 * t.2.length, ¬ σ.own (a + BitVec.ofNat 64 i)) ∧
     ∀ j (h : j < t.2.length), ∃ v : BitVec 32,
       BytesAt m.dmem (a + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
       a + v.signExtend 64 = (Kraken.label! t.2[j]).toBitVec
+
+/-- **`Program::new`'s jump tables** (`JumpTableOk`). -/
+def JumpTablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ t ∈ jumpTables, JumpTableOk σ m S rs t
+
+/-- `drop_glue::<CompiledProgram>`'s jump table on an `RHint`'s tag, `.LJTI191_0`: `AllocArm` (4),
+`WitnessStack` and `WitnessHeap` (6, 7) to the free of the `Vec` at byte `16`, `Print` (15) to that of
+the `String` at byte `8`, the rest to the next `RHint`. A literal list: a label built by string
+concatenation does not reduce in the kernel. -/
+def compiledDropJt : Label × List Label :=
+  (".LJTI191_0", [".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_11", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_11", ".LIsaCompiledProgramCompiledProgram_11",
+    ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
+    ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_10"])
+
+/-- **The drop glue's jump table** (`JumpTableOk`), apart from the runtime's GOT slots. Producer, at
+`start`'s call: `StartStatics` (`Shim/Start/Statics.lean`), which holds the table and places it. -/
+def DropJtOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  JumpTableOk σ m S rs compiledDropJt ∧
+    GotApart (Kraken.label! compiledDropJt.1).toBitVec (4 * compiledDropJt.2.length)
 
 /-- The blocks live at `σ'` but not at `σ` are among `bl` or `TABLES`' buffers. -/
 def NewLiveIn (σ σ' : RtState) (d' : DataMem) (bl : List HeapBlock) : Prop :=
@@ -149,7 +175,8 @@ them); RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `h
 pairwise distinct; the slot, the compiled program and `cbl` data memory, apart from the runtime's
 memory, the call's stack, the GOT slots and each other; `TABLES`, the callees' constants and the
 jump tables; fewer than `2^56` instructions (the caller's bound: the stacked bytecode's `128 n`
-bytes then fit a Rust allocation, and `Program::new`'s capacity check, a panic, is dead). -/
+bytes then fit a Rust allocation, and `Program::new`'s capacity check, a panic, is dead); the jump
+table of `drop_glue::<CompiledProgram>`, which a failure calls (`DropJtOk`). -/
 def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
@@ -161,7 +188,8 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
     TablesOk σ m S objs ∧ (∀ b ∈ cbl, b ∉ gPowBlocks m.dmem) ∧
     (∀ b ∈ gPowBlocks m.dmem, Apart b.1 b.2 res 216) ∧ ConstsOk σ m S (tablesRegion :: objs) ∧
-    JumpTablesOk σ m S (tablesRegion :: objs) ∧ prog.length < 2 ^ 56
+    JumpTablesOk σ m S (tablesRegion :: objs) ∧ prog.length < 2 ^ 56 ∧
+    DropJtOk σ m S (tablesRegion :: objs)
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
 not (`GPowTablesAt`); by `programNewE prog`:
@@ -319,14 +347,15 @@ variable [Kraken.Labels]
 
 /-- The drop glue's precondition (RDI): a `CompiledProgram` of bytes `cbs` holding `prog` and
 `hints`, its blocks `cbl` live and pairwise distinct; its 128 bytes and `cbl` apart from the
-runtime's memory, the call's stack and each other. -/
+runtime's memory, the call's stack and each other; the 128 bytes apart from the runtime's GOT slots;
+its jump table (`DropJtOk`), apart from them all. -/
 def CompiledDropPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let cp := reg m .rdi
   RtPre rt S σ m ∧ m.df = false ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧ CallerObjs σ m S ((cp, 128) :: cbl) ∧
-    TranscriptTier.Disjoint ((cp, 128) :: cbl)
+    TranscriptTier.Disjoint ((cp, 128) :: cbl) ∧ GotApart cp 128 ∧ DropJtOk σ m S ((cp, 128) :: cbl)
 
 /-- The drop glue's return: `cbl` given back, every other live block kept, none new; memory changed
 only in `cbl` (`RtPost`); the direction flag clear; the hole left alone (`HoleKept`). -/

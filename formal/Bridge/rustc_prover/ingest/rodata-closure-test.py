@@ -126,7 +126,7 @@ def main() -> int:
 
     rep = rep_base = case("base", check(asm, CFG, dump), 0)
 
-    # The jump tables: exactly the 14 the Lean states (lane A's 9, lane B's walks' 5), each once in the dump, and the
+    # The jump tables: exactly the 15 the Lean states (lane A's 9, lane B's 6), each once in the dump, and the
     # 5 of lane B's walks equal to the assembly's entries in order.
     jts = [ln.split("\t")[2] for ln in dump if ln.startswith("@jt\t")]
     walk_jts = {".LJTI484_0": ("ProverX64V3Clmul.Execute.WalkMem.JtAt", 16),
@@ -135,10 +135,10 @@ def main() -> int:
                 ".LJTI520_0": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 16),
                 ".LJTI520_1": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 6)}
     want_jts = {".LJTI11_0", ".LJTI12_0", ".LJTI18_0", ".LJTI18_1", ".LJTI20_0", ".LJTI32_0", ".LJTI188_0",
-                ".LJTI188_1", ".LJTI506_0"} | set(walk_jts)
-    results.append(("dump: exactly the 14 jump tables, each once", len(jts) == 14 and set(jts) == want_jts,
+                ".LJTI188_1", ".LJTI191_0", ".LJTI506_0"} | set(walk_jts)
+    results.append(("dump: exactly the 15 jump tables, each once", len(jts) == 15 and set(jts) == want_jts,
                     f"{len(jts)} @jt lines, {len(set(jts))} labels"))
-    results.append(("config: exactly the 14 jump tables, each once",
+    results.append(("config: exactly the 15 jump tables, each once",
                     sorted(t["label"] for t in CFG["jump_tables"]) == sorted(want_jts), ""))
     for lab, (src, n) in walk_jts.items():
         results.append((f"base: {lab} ({src}) equal to the assembly's {n} entries",

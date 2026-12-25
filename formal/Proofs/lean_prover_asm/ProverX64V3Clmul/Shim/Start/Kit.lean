@@ -76,7 +76,7 @@ theorem inRange_ofs (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + B
 omit [Host] in
 theorem StaticsContent.emptyTable [Host] {σ : RtState} {d : DataMem} (h : StaticsContent σ d) :
     EmptyTableAt d :=
-  h.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2
 
 theorem SHyp.rsp (h : SHyp c) :
     c.S + fsz ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -232,7 +232,7 @@ theorem held_table (h : SHyp c) {i : Nat} (hi : i < 32) :
   obtain ⟨⟨hw, -⟩, hz, -, -⟩ := StaticsContent.emptyTable hc
   refine held_of h ?_ (hown _ hmem i hi) ((hr _ (List.mem_append_left _ hmem)).2.2 i hi).1
     fun hsm ↦ (h.sm _ hsm).2.2.2.2.2.2 _
-      (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
+      (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))
       (inRange_ofs _ hi)
   by_cases h8 : i < 8
   · exact hw i h8

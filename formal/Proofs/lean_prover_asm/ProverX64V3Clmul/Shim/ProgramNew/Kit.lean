@@ -326,17 +326,28 @@ theorem tables_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : N
   obtain ⟨b, hb, hin⟩ := h
   exact ⟨b, List.mem_append_right _ hb, hin⟩
 
-/-- A jump table's bytes. -/
-theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
-    (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
+/-- The bytes of a jump table placed as `ProgramNewPre` places its tables. -/
+theorem jtOk_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
+    (ht : JumpTableOk σ0 m0 S (tablesRegion :: ([(reg m0 .rdi, 216), (reg m0 .rsi, 128)] ++ cbl)) t)
+    {i : Nat} (hi : i < 4 * t.2.length) :
     Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht
+  obtain ⟨hoff, hmap, hap, hown, -⟩ := ht
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine ⟨⟨hmap i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
   refine not_inRegions_of hap hi ?_
   obtain ⟨b, hb, hin⟩ := h
   exact ⟨b, List.mem_cons_of_mem _ (List.mem_append_right _ hb), hin⟩
 
+/-- A jump table's bytes. -/
+theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
+    (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
+    Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
+  jtOk_safe hpre (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht) hi
+
+/-- `drop_glue::<CompiledProgram>`'s jump table at the entry. -/
+theorem pre_dropJt (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) :
+    DropJtOk σ0 m0 S (tablesRegion :: ([(reg m0 .rdi, 216), (reg m0 .rsi, 128)] ++ cbl)) :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **A block live at `σ` is off the call's stack**: live at the entry (`StackOffLive`) or handed out
 since (`NewFrom`: the runtime's or not data memory at the entry). -/

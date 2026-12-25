@@ -9,8 +9,8 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinDecodeOp
 # The read-only data `start`'s callees read
 
 `leanvm_prover_pin::start` and its callees read data the linker placed: jump tables (`decode_op`'s
-`.LJTI20_0`, `decode_hint`'s `.LJTI18_0`, the drops' of `RHint` `.LJTI12_0` and of the hint map
-`.LJTI11_0`, `Program::new`'s `.LJTI188_0` and `.LJTI188_1`, `ProgramNew.jumpTables`), constant
+`.LJTI20_0`, `decode_hint`'s `.LJTI18_0`, the drops' of `RHint` `.LJTI12_0`, of the hint map
+`.LJTI11_0` and of `CompiledProgram` `.LJTI191_0`, `Program::new`'s `.LJTI188_0` and `.LJTI188_1`, `ProgramNew.jumpTables`), constant
 pools (`reserve_rehash`'s, `insert`'s, `decode_hint`'s), `from_utf8`'s
 width table, the empty hash table `start` copies (`.Lanon….15`, its control bytes the static group
 of sixteen `EMPTY` bytes `.Lanon….14`), and `Program::new`'s `TABLES` and constants
@@ -131,6 +131,7 @@ def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
+    ((Kraken.label! ProgramNew.compiledDropJt.1).toBitVec, 4 * ProgramNew.compiledDropJt.2.length),
     ((Kraken.label! ProverX64V3Clmul.Shim.DecodeOp.tableLabel).toBitVec, 24),
     ((Kraken.label! utf8WidthLabel).toBitVec, 256), ((Kraken.label! emptyTableLabel).toBitVec, 32),
     ((Kraken.label! emptyGroupLabel).toBitVec, 16)] ++
@@ -155,6 +156,7 @@ def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
     (∀ ts ∈ [Bus.clmulRodata, Keccak.keccakFTables], ∀ t ∈ ts, TableDataAt d t) ∧
     HintsJtAt d ∧ RelJtAt d ".LJTI18_0" decodeHintJt ∧ RelJtAt d ".LJTI18_1" decodeHintErrJt ∧
     RelJtAt d ".LJTI12_0" rhintDropJt ∧
+    RelJtAt d ProgramNew.compiledDropJt.1 ProgramNew.compiledDropJt.2 ∧
     (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code k →
       ProverX64V3Clmul.Shim.DecodeOp.TableAt d k) ∧
     (∀ t ∈ ProgramNew.jumpTables, RelJtAt d t.1 t.2) ∧
