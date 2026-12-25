@@ -8,8 +8,8 @@ public import Bridge.ProverAsm.Statement.Prove
 `EntryPre` (`Bridge/ProverAsm/Statement/Prove.lean`) asks of the entry state RSP `8` modulo `16` and
 the direction flag clear (x86-64 psABI 3.2.2 and 3.2.1). `abiState`, RSP `0x6000008` and Kraken's
 default `df`, meets both together (`abiState_abi`), so the two conjuncts are not contradictory.
-This is not a witness of all of `EntryPre`: that needs the owed joint witness of the runtime's
-contracts (`RuntimeOk`), which stays open.
+This is not a witness of all of `EntryPre`. `ProverAsm/Witness/Joint.lean` has one, with the runtime's
+contracts and the image (`joint_fresh`, `joint_ready`, `joint_two`), on a host without the prover's code.
 -/
 
 @[expose] public section
