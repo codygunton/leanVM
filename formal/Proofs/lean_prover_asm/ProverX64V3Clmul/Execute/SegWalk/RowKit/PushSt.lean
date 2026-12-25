@@ -90,6 +90,8 @@ structure Push (b : PB) (σc : RtState) (nb : List Region) (d : MachineData) : P
   handed : ∀ y ∈ nb, y ∈ r.ob ∨ Handed (r.c.S + 8) b.σ1 σc (InRegions r.ob) b.m1 d y.1 y.2
   disj : Disjoint (r.oth ++ nb)
   pos : ∀ y ∈ nb, 0 < y.2
+  /-- The hole left alone: own writes to mapped bytes, each runtime call's post. -/
+  hole : HoleKept b.m1 d
 
 end DC
 
@@ -431,6 +433,7 @@ theorem init (P : r.Loc) (hb : r.BaseOk b) : r.Push b b.σ1 r.ob b.m1 where
   handed _ hy := .inl hy
   disj := oth_disj P
   pos _ hy := rb_pos (mem_ob hy)
+  hole := HoleKept.refl _
 
 /-- The push at a machine of the same memory. -/
 theorem congr (H : r.Push b σc nb d) {d' : MachineData} (he : d'.dmem = d.dmem) :
@@ -440,6 +443,7 @@ theorem congr (H : r.Push b σc nb d) {d' : MachineData} (he : d'.dmem = d.dmem)
   handed y hy := (H.handed y hy).imp_right fun h ↦ ⟨he ▸ h.1, h.2⟩
   disj := H.disj
   pos := H.pos
+  hole p hp hn := by rw [he]; exact H.hole p hp hn
 
 /-- **The push after own writes** `X`: the push's writes or bytes of `nb`'s blocks. -/
 theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : MachineData}
@@ -455,7 +459,7 @@ theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : Machin
       · exact (hb.pw P h).2.2.2 l hl i hi rfl
       · exact H.not_got hy hin l hl i hi rfl
   refine ⟨(KeccakGkr.Frame.ext H.frame hk hw hown hgot).absorb fun p hp ↦ ?_,
-    H.live, fun y hy ↦ ?_, H.disj, H.pos⟩
+    H.live, fun y hy ↦ ?_, H.disj, H.pos, H.hole.trans (HoleKept.of_sameOutside hw fun p hp ↦ ?_)⟩
   · rcases hX p hp with h | ⟨y, hy, hin⟩
     · exact .inl (.inl h)
     · rcases H.handed y hy with h | h
@@ -466,6 +470,9 @@ theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : Machin
         · exact .inr (.inl h)
   · exact (H.handed y hy).imp_right fun hd ↦
       handed_later hd hk fun p hp ↦ (H.blk hy).2.2 p hp
+  · rcases hX p hp with h | ⟨y, hy, hin⟩
+    · exact H.frame.1 _ (hb.pw P h).2.1
+    · exact mapped_byte (H.blk hy).1 hin
 
 end Push
 

@@ -41,6 +41,14 @@ open ProverX64V3Clmul.Shim.Callees.PushGrow (KrowPushMutSpec)
 
 @[expose] public section
 
+/-- **`next`'s contract with the hole left alone**: `ShuntNextSpec` whose post also states
+`HoleKept`. -/
+def ShuntNextHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ (env bp res prog : BitVec 64) (pc base j n : Nat),
+    SpecOrStop (Kraken.label! WalkMem.Callee.shuntNextLabel)
+      (WalkMem.Callee.ShuntNextPre rt S σ env bp res prog pc base j n)
+      (fun m m' ↦ WalkMem.Callee.ShuntNextPost rt S σ res pc base j n m m' ∧ HoleKept m m')
+
 /-- **The `KECCAK` handler's callees' contracts**, with `S` bytes of stack below a call from the
 loop. -/
 structure SegKeccakCallees [Host] (rt : Runtime) (S : Nat) : Prop where
@@ -58,6 +66,10 @@ structure SegKeccakCallees [Host] (rt : Runtime) (S : Nat) : Prop where
   lanesGrowOne : GrowOneSpecFor lanesGrowOneSym 200 8 rt S
   u32Reserve : ReserveSpecFor coreReserveSym 4 4 true rt S
   krowPushMut : KrowPushMutSpec rt S
+  /-- `next`'s contract with the hole left alone (`ShuntNextHoleSpec`). Open: its producer is an
+  extension of `ShuntNext.shuntNext_spec` to `HoleKept` (`next` writes only mapped bytes, and its
+  one runtime call, `ExecError::new`, leaves the hole alone, `ErrNewPost`). -/
+  shuntNextHole : ShuntNextHoleSpec rt S
 
 /-- `GenericShunt<…{closure#22}…>::next`'s contract, from its proof (`ShuntNext.shuntNext_spec`):
 its code placed, `ExecError::new` below its `224` bytes. -/

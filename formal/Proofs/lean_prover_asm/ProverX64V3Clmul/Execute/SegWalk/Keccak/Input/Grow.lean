@@ -149,7 +149,7 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
   refine call_leafSOS hpc4 (hG σ1 hk) hPre (fun st5 hpc5 hrsp5 hQ ↦ ?_)
     fun st' h ↦ .done _ (.inr h)
   -- Back from `grow_one` (5749).
-  obtain ⟨σ2, hk2, hrt, hraw, hcapP, hcap63, -, hlive, hbytes, hl, hmv, hno, -, hdf5⟩ := hQ
+  obtain ⟨σ2, hk2, hrt, hraw, hcapP, hcap63, -, hlive, hbytes, hl, hmv, hno, -, hhk5, hdf5⟩ := hQ
   rw [hrdi4] at hrt hraw hno
   have hcapP' : hk2.cap.toNat = max (2 * hk.cap.toNat) 4 := hcapP
   have hcap4 : 4 ≤ hk2.cap.toNat := hcapP' ▸ Nat.le_max_right _ _
@@ -278,7 +278,9 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       swap := hswap
       handed := .inr hhand
       lanesW := fun i hi ↦ ⟨keepW (by omega) (hav _ (by omega)) (hw i hi).1,
-        keepW (by omega) (hav _ (by omega)) (hw i hi).2⟩ }⟩)
+        keepW (by omega) (hav _ (by omega)) (hw i hi).2⟩
+      hole := A.hole.trans
+        ((HoleKept.of_sameOutside hsF4 fun p hp ↦ mapped_byte hF.mapped hp).trans hhk5) }⟩)
 
 end
 

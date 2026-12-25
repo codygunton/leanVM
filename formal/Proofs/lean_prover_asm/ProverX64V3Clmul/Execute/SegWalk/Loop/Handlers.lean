@@ -78,7 +78,7 @@ call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `m
 `format_inner` with `144` bytes fewer; `KECCAK`'s own (`Keccak.SegKeccakCallees`' beyond these:
 `keccak_input`, `{closure#20}`, `place_value`, `GenericShunt::next`'s code placed with
 `ExecError::new` `224` bytes below, `grow_one<Lanes>`, the placed cells' `do_reserve_and_handle`,
-`Vec<Vec<Krow>>::push_mut`). -/
+`Vec<Vec<Krow>>::push_mut`, `GenericShunt::next`'s contract with the hole left alone). -/
 structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Callees rt S where
   inv : NativeRustcX64.Spec (Kraken.Labels.label! Arith.Back.Inv.invLabel) Field.Inv.InvPre
     Field.Inv.InvPost
@@ -114,6 +114,9 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
   lanesGrowOne : GrowOneSpecFor lanesGrowOneSym 200 8 rt S
   u32Reserve : ReserveSpecFor coreReserveSym 4 4 true rt S
   krowPushMut : KrowPushMutSpec rt S
+  /-- `next`'s contract with the hole left alone (`Keccak.ShuntNextHoleSpec`). Open: its producer is
+  an extension of `ShuntNext.shuntNext_spec` to `HoleKept`. -/
+  shuntNextHole : Keccak.ShuntNextHoleSpec rt S
 
 namespace SegWalkCallees
 
@@ -148,7 +151,8 @@ theorem keccak : Keccak.SegKeccakCallees rt S :=
     shuntNextErrNew := C.shuntNextErrNew
     lanesGrowOne := C.lanesGrowOne
     u32Reserve := C.u32Reserve
-    krowPushMut := C.krowPushMut }
+    krowPushMut := C.krowPushMut
+    shuntNextHole := C.shuntNextHole }
 
 /-- `Xor`/`Mul`'s callees. -/
 theorem arith : Arith.Callees rt S :=

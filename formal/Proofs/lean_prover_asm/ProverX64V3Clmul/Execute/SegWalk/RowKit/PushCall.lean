@@ -87,7 +87,7 @@ theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
     (hA : ∀ y ∈ b.σ1.live, y ∉ r.ob → y ∉ A)
     (hnb : ∀ y, y ∈ nb' ↔ (y ∈ nb ∧ y ∉ A) ∨ y ∈ B)
     (hB : ∀ y ∈ B, y ∈ r.ob ∨ Handed r.c.S σc σ' (InRegions r.ob) dc d' y.1 y.2)
-    (hdisj : Disjoint (r.oth ++ nb')) (hpos : ∀ y ∈ nb', 0 < y.2) :
+    (hdisj : Disjoint (r.oth ++ nb')) (hpos : ∀ y ∈ nb', 0 < y.2) (hhk : HoleKept dc d') :
     r.Push b σ' nb' d' := by
   have hk : Kept dc.dmem d'.dmem := hrt.1.2
   have hla : LiveApart σ' d'.dmem := hrt.2.2.1
@@ -104,7 +104,7 @@ theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
       · exact .inr h4
   refine ⟨((ProverX64V3Clmul.KeccakGkr.Frame.trans H.frame
     (ProverX64V3Clmul.KeccakGkr.Frame.of_post hrt)).mono (fun p hp ↦ ?_) fun _ h ↦ h).giftW
-    (fun p hp ↦ ?_) (fun p ho hp ↦ ?_), hlive, fun y hy ↦ ?_, hdisj, hpos⟩
+    (fun p hp ↦ ?_) (fun p ho hp ↦ ?_), hlive, fun y hy ↦ ?_, hdisj, hpos, H.hole.trans hhk⟩
   · rcases hp with h | h
     · exact h
     · exact .inl (.inl (RC.scratch_ret P hr h))
@@ -138,7 +138,7 @@ theorem malloc (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     (hr : rspOf dc = r.c.R - 8#64) {p : BitVec 64} {n : Nat}
     (hrt : RtPost r.c.rt r.c.S σc σ' (fun _ ↦ False) dc d')
     (hd : Handed r.c.S σc σ' (fun _ ↦ False) dc d' p n) (hl : σ'.live = (p, n) :: σc.live)
-    (hn : 0 < n) : r.Push b σ' (nb ++ [(p, n)]) d' := by
+    (hn : 0 < n) (hhk : HoleKept dc d') : r.Push b σ' (nb ++ [(p, n)]) d' := by
   have hla : LiveApart σ' d'.dmem := hrt.2.2.1
   have hpw : σ'.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hla.2.1
   rw [hl, List.pairwise_cons] at hpw
@@ -147,7 +147,7 @@ theorem malloc (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     (fun y hy ↦ .inr (by
       rw [List.mem_singleton.1 hy]
       exact ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right (·.imp_right False.elim),
-        (hd.2.2 i hi).2⟩⟩)) ⟨fun y hy ↦ ?_, ?_⟩ fun y hy ↦ ?_
+        (hd.2.2 i hi).2⟩⟩)) ⟨fun y hy ↦ ?_, ?_⟩ (fun y hy ↦ ?_) hhk
   · rw [← List.append_assoc] at hy
     rcases List.mem_append.1 hy with hy | hy
     · exact H.disj.1 y hy
@@ -174,7 +174,7 @@ theorem grow (P : r.Loc) (hb : r.BaseOk b) {rest : List Region}
       dc d')
     (hno : NotOwned σ' [(a, n)])
     (hl : σ'.live = h'.block 24 ++ (r.xT.outer.block 24).foldl List.erase σc.live)
-    (hmv : Moved r.c.S σc σ' dc d' (r.xT.outer.block 24) (h'.block 24)) :
+    (hmv : Moved r.c.S σc σ' dc d' (r.xT.outer.block 24) (h'.block 24)) (hhk : HoleKept dc d') :
     r.Push b σ' (h'.block 24 ++ rest) d' := by
   have hla : LiveApart σ' d'.dmem := hrt.2.2.1
   have hob : ∀ y ∈ r.xT.outer.block 24, y ∈ r.ob := fun y hy ↦ List.mem_append_left _ hy
@@ -209,7 +209,7 @@ theorem grow (P : r.Loc) (hb : r.BaseOk b) {rest : List Region}
     · rw [List.mem_singleton.1 hy]; exact hpos
   refine H.call P hb hr hrt (fun q hq ↦ hq.imp (ha q) fun ⟨y, hy, hin⟩ ↦ ⟨y, hob y hy, hin⟩)
     (fun q ho hq htA ↦ ?_) hls (fun y _ hy h ↦ hy (hob y h)) (fun y ↦ ?_) (fun y hy ↦ ?_)
-    ⟨fun y hy ↦ ?_, ?_⟩ fun y hy ↦ ?_
+    ⟨fun y hy ↦ ?_, ?_⟩ (fun y hy ↦ ?_) hhk
   · rcases hq with hq | ⟨y, hy, hin⟩
     · exact hno q ⟨_, List.mem_singleton_self _, hq⟩ ho
     · exact BaseOk.rb_not_frame P (mem_ob (hob y hy)) hin (BaseOk.tA_frame P htA)

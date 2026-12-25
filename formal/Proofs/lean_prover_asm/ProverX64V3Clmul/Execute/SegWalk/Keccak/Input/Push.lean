@@ -56,6 +56,8 @@ structure AtPush [Kraken.Labels] (c : OpCtx) (σ1 : RtState) (m : MachineData) (
   lanesW : ∀ i (hi : i < 25),
     WordAt d.dmem (c.R + BitVec.ofNat 64 (528 + 8 * i)) 8 lanes[i].toNat ∧
       WordAt d.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat
+  /-- The hole left alone since the reads' end (`AfterIn.hole`, `grow_one`'s `GrownPost`). -/
+  hole : HoleKept m d
 
 end
 

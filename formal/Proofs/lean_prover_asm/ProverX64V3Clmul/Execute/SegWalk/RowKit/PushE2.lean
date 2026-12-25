@@ -290,10 +290,10 @@ theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
       have e8 : (r.c.R - 8#64).toNat = r.c.R.toNat - 8 :=
         ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
       dsimp only; rw [e8]; omega
-  · obtain ⟨σ', h', hrt, hraw, hcapP, hcapB, -, -, hbytes, hlive, hmv, hno, -, -⟩ := hq
+  · obtain ⟨σ', h', hrt, hraw, hcapP, hcapB, -, -, hbytes, hlive, hmv, hno, -, hhk2, -⟩ := hq
     have hcapP' : h'.cap.toNat = max (2 * r.xT.outer.cap.toNat) 4 := hcapP
     have H2 := Push.grow P hb H1 hr1 (a := reg st1.data .rdi)
-      (fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq) hrt hno hlive hmv
+      (fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq) hrt hno hlive hmv hhk2
     have h48 : gC (σPushed T) [] [] E st2.data 48 = g 48 :=
       RC.gC_keep rfl rfl
     have h49 : gC (σPushed T) [] [] E st2.data 49 = BitVec.ofNat 64 r.L := by

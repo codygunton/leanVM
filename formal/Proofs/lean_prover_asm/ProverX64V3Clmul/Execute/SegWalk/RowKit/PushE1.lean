@@ -187,7 +187,7 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rcases hal.2.1 with ⟨h0, -⟩ | ⟨-, hd, -, hl⟩
     · exact absurd h0 hp0
     rw [hrdi1] at hd hl
-    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 hal.1 hd hl r.cb_pos, ?_⟩
+    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 hal.1 hd hl r.cb_pos hal.2.2, ?_⟩
     refine rowTableAt_agree (t := r.t) hTa fun p hp ↦ hal.1.2.2.2.1 p fun hc ↦ ?_
     obtain ⟨n1, n2, n3⟩ := H0.stable P hb hr1 hp
     rcases hc with h | h | h | h

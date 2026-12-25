@@ -87,7 +87,8 @@ theorem input_spec (hpl : Placed code k) (hIn : KeccakInputSpec c.rt c.S)
         swap := fun y ↦ ⟨fun h ↦ (em (y ∈ hk.block lanesBytes)).elim .inr fun hn ↦ .inl ⟨h, hn⟩,
           fun h ↦ h.elim And.left fun hy ↦ (hbl y hy).1⟩
         handed := .inl rfl
-        lanesW := hw }
+        lanesW := hw
+        hole := A.hole }
   · -- Full: `grow_one`, then the push.
     exact (input_grow hpl H P M.toMid hS Pr.frameW.laW hGrow hpc A hrbx heq hw).bind fin
 

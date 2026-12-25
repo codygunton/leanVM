@@ -218,7 +218,7 @@ theorem mret_pm (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutSpec r.c.rt 
       rw [hrdi1] at h
       have := (ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap at hnwA; omega)).1 h
       dsimp only; rw [e8]; rw [eA'] at this; omega
-  · obtain ⟨hdf2, σ', h', hrt, hvh, hcap, -, hbytes, hcase, hno, -⟩ := hq
+  · obtain ⟨hdf2, σ', h', hrt, hvh, hcap, -, hbytes, hcase, hno, -, hhk2⟩ := hq
     have hrt' := rtPost_drop hrt (hnbH hcase)
     -- the push after the call
     have H2 : r.Push b σ' (h'.block 24 ++ (r.cBk ++ [(g 48, r.cb)])) st2.data := by
@@ -227,13 +227,13 @@ theorem mret_pm (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutSpec r.c.rt 
           (fun q hq ↦ hq.imp (fun h ↦ by rw [hrdi1] at h; exact inR_mono (by decide) h)
             fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩)
           (fun q ho hq htA ↦ ?_) (A := []) (B := []) (fun y ↦ by rw [hlv]; simp)
-          (fun _ _ _ h ↦ by cases h) (fun y ↦ by simp) (fun y hy ↦ by cases hy) H1.disj H1.pos
+          (fun _ _ _ h ↦ by cases h) (fun y ↦ by simp) (fun y hy ↦ by cases hy) H1.disj H1.pos hhk2
         rcases hq with hq | ⟨y, hy, hin⟩
         · exact hno q ⟨_, List.mem_singleton_self _, hq⟩ ho
         · exact BaseOk.rb_not_frame P (mem_ob (List.mem_append_left _ hy)) hin
             (BaseOk.tA_frame P htA)
       · exact Push.grow P hb H1 hr1 (a := reg st1.data .rdi) (n := 24)
-          (fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq) hrt' hno hl hmv
+          (fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq) hrt' hno hl hmv hhk2
     -- the table before the row's push
     obtain ⟨RA, -⟩ := hb.rows P
     have hcnt0 : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
