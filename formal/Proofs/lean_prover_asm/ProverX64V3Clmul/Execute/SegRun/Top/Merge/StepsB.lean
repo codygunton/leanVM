@@ -1,0 +1,434 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
+
+/-!
+# `merge`'s head in `segments::run` (x86-64): from `cSteps` to `cFailA`, `cCmp` and `cAllocB`
+
+`wSteps` (`steps_step`) from `cSteps` (`StepsP`) writes `run.steps + r.steps` at the `Run`'s word
+`264` (`wSteps_store`: the steps' sum `stepsSum`) and the call's stack (`limS`); its leaf is a
+`HeadB` (`steps_leaf`, `HeadA.setSteps`: the sum is the model's, `steps_sum`). Its three leaves
+(`steps_walk`):
+
+- `4339` (`cFailA`): the sum past `MAX_STEPS`, `FailAP` (the merge of `j` fails:
+  `HeadB.merge_none`);
+- `2437` (`cCmp`): no streams (`len = 0`), `CmpP`;
+- the call of `__rust_alloc(8 len, 8)` returning to `cAllocB` (`steps_allocB`): `HeadBP`, the
+  block `B` (none if the result is null) beside `A` (`HeadB.of_step`).
+
+Open (each a hypothesis of `steps_walk`, producer named there): the direction flag at `cSteps`
+(`hdf`), `8 len` below `2 ^ 64` (`hlen`), the links' static empty group apart from the `Run`
+(`hgrp`).
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Execute (WalkState maxSteps)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Segments (Prediction Arg)
+open ProverX64V3Clmul.Hints (GPowHdr inRange_off inRange_off0)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
+open ProverX64V3Clmul.Execute.SegmentsRun (code)
+open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' add_apply)
+
+public section
+
+variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+  {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {tb : Option GPowHdr}
+  {lines : Nat → BitVec 64 × Nat}
+
+/-! ## The facts at the leaves -/
+
+/-- **Past `run.steps += r.steps`** (`wSteps`'s leaves): `b = bounds[j + 1]` (ghost `50`);
+`HeadB` with `end`'s block `ab` filled (`AEnd`); the workers' lines off the blocks; `ab`'s bytes
+read by neither environment nor the kit. -/
+@[expose] def StepsB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ ∃ (σ' : RtState) (ab : List Region),
+    HeadB c s t yp p n j es' bl own ab σ' tb m.dmem ∧ AEnd c p (bnd n c.threads j) ab m.dmem ∧
+    LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧
+    ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → XbOff c tb q
+
+/-- **At `cFailA`** (`4339`, `Merge.FailA`): `StepsB` with the `Run`'s steps word past
+`MAX_STEPS`, so the model's merge of `j` fails (`HeadB.merge_none`). -/
+@[expose] def FailAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+  StepsB c s t yp p n j es' bl own tb lines g m ∧
+    ∃ v, WordAt m.dmem (c.ra + 264#64) 8 v ∧ maxSteps < v
+
+/-- **At `cCmp`** (`2437`) with no streams: `StepsB`, `len` (ghost `52`) zero. -/
+@[expose] def CmpP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+  StepsB c s t yp p n j es' bl own tb lines g m ∧ g 52 = 0#64
+
+/-- **At `cAllocB`** (`2339`): `b = bounds[j + 1]`; `len` (ghost `52`) not zero; `HeadB` with
+`end`'s block `ab` filled (`AEnd`) and `start_of(r)`'s block `bb` the result's (RAX's) `8 len`
+bytes, none if it is `0`; the workers' lines off `ab` and the function's blocks; `ab`'s and `bb`'s
+bytes read by neither environment nor the kit. -/
+@[expose] def HeadBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧
+    ∃ (σ' : RtState) (ab bb : List Region), (reg m .rax = 0 ∧ bb = [] ∨
+      reg m .rax ≠ 0 ∧ bb = [(reg m .rax, 8 * (g 52).toNat)]) ∧
+    HeadB c s t yp p n j es' bl own (ab ++ bb) σ' tb m.dmem ∧
+    AEnd c p (bnd n c.threads j) ab m.dmem ∧ LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧
+    ∀ b ∈ ab ++ bb, ∀ q, InRange b.1 b.2 q → XbOff c tb q
+
+/-! ## `wSteps`'s leaves -/
+
+/-- A word from `a + 264` to `a + 271` (the `Run` at `a` not wrapping) is its steps word. -/
+theorem inRange_steps {a q : BitVec 64} (hnw : a.toNat + 288 ≤ 2 ^ 64)
+    (h1 : a.toNat + 264 ≤ q.toNat) (h2 : q.toNat < a.toNat + 272) :
+    InRange (a + 264#64) 8 q := by
+  have e1 : (a + 264#64).toNat = a.toNat + 264 := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 264 < 2 ^ 64 by norm_num)]
+    generalize (2 : Nat) ^ 64 = N at hnw ⊢
+    exact Nat.mod_eq_of_lt (by omega)
+  have hnw' : (a + 264#64).toNat + 8 ≤ 2 ^ 64 := by
+    rw [e1]
+    generalize (2 : Nat) ^ 64 = N at hnw ⊢
+    omega
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw', e1]
+  exact ⟨h1, by omega⟩
+
+/-- **`cSteps`'s regions but the writable ones** are neither the runtime's nor on the call's
+stack, output `j`'s window (ghost `45`) in live blocks. As `cHead_ro`. -/
+theorem cSteps_ro (hL : Layout c) {σ : RtState} {lv : List Region} {d : DataMem}
+    (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) {it : BitVec 64}
+    {g : Nat → BitVec 64} (hg : BaseG c it g)
+    (hw45 : ∀ i < 584, ∃ x ∈ σ.live, InRange x.1 x.2 (g 45 + BitVec.ofNat 64 i)) :
+    ∀ r b n, (cSteps.regions g)[r]? = some (b, n) → r ∉ wIdx → ∀ i < n,
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := by
+  have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
+    hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
+  intro r b n hr hw i hi
+  rw [hRS] at hr
+  have hlt : r < 14 := by
+    have := (List.getElem?_eq_some_iff.mp hr).1
+    simpa [Top.baseRegions] using this
+  have hgot : ∀ l ∈ runtimeSyms, (b, n) = (gotAddr l, 8) →
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := fun l hl he ↦ by
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    exact ⟨(h.got.1 l hl).2.2 i hi, h.rtPre.2.2.2.2.2 l hl i hi⟩
+  have hro : ∀ q ∈ ProverX64V3Clmul.Execute.ExecOnce.runRoData, (b, n) = (addrOf q.1, 16) →
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := fun q hq he ↦ by
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    obtain ⟨-, -, hs, ho⟩ := (henv.runRo q hq).1
+    exact ⟨ho i hi, hs i hi⟩
+  have e : ∀ x, (Top.baseRegions c ++ [(g 45, 584)])[r]? = some x → x = (b, n) :=
+    fun x hx ↦ Option.some.inj (hx.symm.trans hr)
+  interval_cases r
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · -- the plan's header
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+    refine ⟨entry0_not_own hL h ⟨_, List.mem_cons_self, inRange_of_lt (by norm_num) hi⟩, ?_⟩
+    by_cases h8 : i < 8
+    · exact hL.planHeadOff i h8
+    · obtain ⟨ph, hsh, -⟩ := henv.shared
+      have hrd := (c.K.shared_hdr _ _ _ _ _ hsh).2 (i - 8) (by omega)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at hrd
+      exact (henv.readsOk _ hrd).2.2.1
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · exact hgot "malloc" (by decide) (e _ rfl).symm
+  · exact hgot "free" (by decide) (e _ rfl).symm
+  · exact hgot "calloc" (by decide) (e _ rfl).symm
+  · exact hgot "bcmp" (by decide) (e _ rfl).symm
+  · exact hro _ List.mem_cons_self (e _ rfl).symm
+  · exact hro _ (List.mem_cons_of_mem _ List.mem_cons_self) (e _ rfl).symm
+  · -- `TOPOLOGY`
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+    obtain ⟨h1, h2, -⟩ := h.reads _ (c.E.topoReads σ (c.virt d) c.threads h.pool i hi)
+    exact ⟨h1, h2⟩
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+    obtain ⟨x, hx, hin⟩ := hw45 i hi
+    exact live_off h hx hin
+
+/-- **A leaf of `wSteps`** from `cSteps` (ghosts `g`, `BaseG`; `HeadA` with `end`'s block `ab`,
+filled: `AEnd`) that stores the steps' sum at the `Run`'s word `264` (`hst`) and writes only
+`limS` (`hsoL`): `HeadB` and `AEnd` at its memory, the runtime and `ab` the same, the `Run`'s
+steps word the sum's value (`HeadA.setSteps`; the sum is the `Run`'s word plus output `j`'s,
+ghost `45` at the frame's word `176`, `hv`). The links' static empty group apart from the `Run`
+(`hgrp`, `steps_walk`'s). -/
+theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st) {σ : RtState}
+    {ab : List Region} (hH : HeadA c s t yp p n j es' bl own ab σ tb st.data.dmem)
+    (hAE : AEnd c p (bnd n c.threads j) ab st.data.dmem)
+    (hgrp : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat →
+      WordAt st.data.dmem (c.ma + 704#64) 8 0 → Apart ctrl 16 c.ra runBytes)
+    {S : SState} (hst : loadSym S.mem 4 264 8 = mkBytes stepsSum 0 8) {st' : MachineState}
+    (hm : Match (cSteps.envAt c.k g st.data) S st'.data)
+    (hsoL : SameOutside st.data.dmem st'.data.dmem (InLim (cSteps.envAt c.k g st.data) limS)) :
+    HeadB c s t yp p n j es' bl own ab σ tb st'.data.dmem ∧
+      AEnd c p (bnd n c.threads j) ab st'.data.dmem ∧
+      WordAt st'.data.dmem (c.ra + 264#64) 8 (stepsSum.eval (cSteps.envAt c.k g st.data)).toNat := by
+  set E := cSteps.envAt c.k g st.data
+  have hso := hH.sofar
+  have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
+    hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
+  have hreg0 : (cSteps.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRS]; rfl
+  have hreg4 : (cSteps.regions g)[4]? = some (c.ra, 288) := by rw [hRS]; rfl
+  have hreg13 : (cSteps.regions g)[13]? = some (g 45, 584) := by rw [hRS]; rfl
+  have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
+  have hb4 : E.base 4 = c.ra := Env.base_eq (n := 288) hreg4
+  have hb13 : E.base 13 = g 45 := Env.base_eq (n := 584) hreg13
+  -- the new word: the sum's bytes
+  obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf (show E.regions[4]? = _ from hreg4) (o := 264) (n := 8)
+    (by omega) (by omega)
+  rw [hst, eval_mkBytes] at hl
+  have hbv : ∀ v : BitVec 64, bytesOf v 0 8 = v := fun v ↦ by
+    unfold bytesOf
+    rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, show (8 * 8 : Nat) = 64 from rfl,
+      Nat.mod_eq_of_lt v.isLt, ofNat_toNat']
+  rw [hbv] at hl
+  have hn : WordAt st'.data.dmem (c.ra + 264#64) 8 (stepsSum.eval E).toNat := wordAt_of_loadInt hl
+  -- the sum is the `Run`'s word plus output `j`'s
+  have hv : ∀ (o : BitVec 64) (a b : Nat), WordAt st.data.dmem (c.R + 176#64) 8 o.toNat →
+      WordAt st.data.dmem (c.ra + 264#64) 8 a → WordAt st.data.dmem (o + 264#64) 8 b →
+      (stepsSum.eval E).toNat = (b + a) % 2 ^ 64 := by
+    intro o a b h176 ha hb
+    have e := hA.m.aliases (fl 176 8) 13 0 rfl
+    have l : E.load 0 (176 + 8) 8 = BitVec.ofNat 64 o.toNat := frame_load hb0 h176
+    have e' : o = g 45 := by
+      rw [← ofNat_toNat' o, ← l, ← hb13]
+      exact e.trans (BitVec.add_zero _)
+    have l4 : E.load 4 264 8 = BitVec.ofNat 64 a := eval_load (by rw [hb4]; exact ha)
+    have l13 : E.load 13 264 8 = BitVec.ofNat 64 b := eval_load (by rw [hb13, ← e']; exact hb)
+    show (BinOp.apply .add .W64 (E.load 13 264 8) (E.load 4 264 8)).toNat = _
+    rw [add_apply, l13, l4, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (wordAt8_lt hb), Nat.mod_eq_of_lt (wordAt8_lt ha)]
+  -- what the leaf writes: the `Run`'s steps word, the call's stack
+  have hW : ∀ q, InLim E limS q → InRange (c.ra + 264#64) 8 q ∨
+      scratch c.m0 (c.S + segRunFrame) q := by
+    intro q ⟨w, hw, b, sz, hb, h1, h2⟩
+    simp only [limS, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl
+    · exact .inr (frameLim_scratch hso (show E.regions[0]? = _ from hreg0)
+        (lim := [(0, 0, 8)]) (by decide) ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
+    · exact .inr (frameLim_scratch hso (show E.regions[0]? = _ from hreg0)
+        (lim := [(0, 96, 100)]) (by decide) ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
+    · obtain ⟨rfl, -⟩ :=
+        Prod.mk.inj (Option.some.inj ((show E.regions[4]? = _ from hreg4).symm.trans hb))
+      exact .inl (inRange_steps (hA.wf.noWrap 4 c.ra 288 (show E.regions[4]? = _ from hreg4))
+        h1 h2)
+  -- the frame's bytes but the word at `88`
+  have hav1 : avoid cSteps.toCut 0 8 96 limS = true := by decide
+  have hav2 : avoid cSteps.toCut 0 100 2456 limS = true := by decide
+  have hfr : ∀ t, t < 2448 → (t < 88 ∨ 92 ≤ t) →
+      st'.data.dmem.get? (c.R + BitVec.ofNat 64 t) = st.data.dmem.get? (c.R + BitVec.ofNat 64 t) :=
+    fun t ht hav ↦ hsoL _ (by
+      rw [← frame_add c t]
+      rcases hav with h | h
+      · exact not_inLim hA.wf hreg0 (by decide) hav1 (by omega) (by omega)
+      · exact not_inLim hA.wf hreg0 (by decide) hav2 (by omega) (by omega))
+  -- `end`'s block: live, apart from the `Run`, off the call's stack
+  have hnwR : NoWrap c.ra runBytes := hH.objs.1.1 _ (by simp)
+  have hab : ∀ x, InRegions ab x → st'.data.dmem.get? x = st.data.dmem.get? x :=
+    fun x ⟨r, hr, hin⟩ ↦ hsoL x fun hlim ↦ by
+      have hlv : r ∈ σ.live := hso.live_of_lv (List.mem_append_left _ hr)
+      rcases hW x hlim with hs | hs
+      · exact notInRange_of_apart (apart_swap (hso.objsLive (c.ra, runBytes)
+          (by simp [objRegions]) r hlv)) (hH.objs.1.1 r (by simp [hr])) hnwR hin (stepsWord_in hs)
+      · exact (hso.live_safe hlv hin).2 (scratchRet_of_scratch hs)
+  refine ⟨HeadA.setSteps hL hH (hm.kept_ro hA.wf) hsoL hW hfr hgrp hn hv,
+    hAE.agree (fun i hi ↦ ?_) hab, hn⟩
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hfr _ (by omega) (by omega)
+
+/-! ## `wSteps`'s three leaves -/
+
+/-- **`wSteps` from `cSteps`** (`StepsP`, ghosts `g`, `BaseG`): past `MAX_STEPS` the machine is at
+`cFailA` with `FailAP` (`kF`); with no streams (`len`, ghost `52`, zero) at `cCmp` with `CmpP`
+(`kC`); otherwise `__rust_alloc(8 len, 8)` returns to `cAllocB` with `HeadBP` (`kB`).
+
+Open hypotheses (proof-internal, each with its producer):
+- `hdf`: the direction flag clear at `cSteps`. Producer: `MergeHead.base.df`, carried by the
+  leaves (`Match.df`) through `HeadAP`, `LoopA` and `StepsP` (not yet a field of theirs).
+- `hlen`: `8 len < 2 ^ 64`, `len` output `j`'s run's streams (ghost `52`). Producer: output `j`'s
+  streams' `Vec` block (`40 cap` bytes, `len ≤ cap`) among its blocks `obl j` (`KS.Heap`), not
+  wrapping.
+- `hgrp`: the links' static empty group, if the `Mem` uses it, apart from the `Run`. Producer:
+  `SegRunPre.empty` has the objects in its list; `ObjsHeld`'s `EmptyGroupOk` keeps only the stack
+  and the live blocks, so the objects must be added to that list where `ObjsHeld` is built. -/
+theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
+    (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
+    (hg : BaseG c it g) {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
+      g st)
+    (hdf : st.data.df = false) (hlen : 8 * (g 52).toNat < 2 ^ 64)
+    (hgrp : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat →
+      WordAt st.data.dmem (c.ma + 704#64) 8 0 → Apart ctrl 16 c.ra runBytes)
+    {R : MachineState → Prop}
+    (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
+      (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' →
+      Eventually (step1 Host.exe) R st')
+    (kC : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp
+      (CmpP c s t yp p n j es' bl own tb lines) (gOf [(73, .lit 8)] (cSteps.envAt c.k g st.data))
+      st' → Eventually (step1 Host.exe) R st')
+    (kB : ∀ st2 : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
+      (HeadBP c s t yp p n j es' bl own tb lines)
+      (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2 →
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st := by
+  set E := cSteps.envAt c.k g st.data
+  obtain ⟨g50, σ, ab, hH, hAE, hlo, hoff⟩ := hA.p
+  have hso := hH.sofar
+  have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
+    hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
+  have hreg0 : (cSteps.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRS]; rfl
+  have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
+  have hb13 : E.base 13 = g 45 :=
+    Env.base_eq (n := 584) (show (cSteps.regions g)[13]? = _ by rw [hRS]; rfl)
+  have havoid : avoid cSteps.toCut 0 184 192 limS = true := by decide
+  -- output `j`'s address at the frame's word `176` (the alias `outAl`): ghost `45`
+  obtain ⟨_, gs, _, ob, _, -, -, hj, -, -, -, -, hob, -, -, -, -, -, h176m⟩ := hH.model
+  have e45 : g 45 = slot ob j := by
+    have e := hA.m.aliases (fl 176 8) 13 0 rfl
+    have l : E.load 0 (176 + 8) 8 = BitVec.ofNat 64 (slot ob j).toNat := frame_load hb0 h176m
+    rw [← ofNat_toNat' (slot ob j), ← l, ← hb13]
+    exact (e.trans (BitVec.add_zero _)).symm
+  have h176 : WordAt st.data.dmem (c.R + 176#64) 8 (g 45).toNat := by
+    rw [e45]
+    exact h176m
+  have hw45 : ∀ i < 584, ∃ x ∈ σ.live, InRange x.1 x.2 (g 45 + BitVec.ofNat 64 i) := by
+    intro i hi
+    refine ⟨_, (hH.ownLive _ (List.mem_append_left _ hob)).1, ?_⟩
+    rw [e45]
+    show InRange ob (outBytes * gs.length)
+      (ob + BitVec.ofNat 64 (outBytes * j) + BitVec.ofNat 64 i)
+    exact inRange_off (by unfold outBytes; omega)
+  -- the frame's word `176` kept by the leaves (`limS`)
+  have k176 : ∀ {st' : MachineState},
+      SameOutside st.data.dmem st'.data.dmem (InLim E limS) →
+      WordAt st'.data.dmem (c.R + 176#64) 8 (g 45).toNat := fun hso' ↦
+    h176.of_agree fun i hi ↦ hso' _ (by
+      rw [show c.R + 176#64 + BitVec.ofNat 64 i = c.R - 8#64 + BitVec.ofNat 64 (176 + i + 8) by
+        rw [frame_add, BitVec.add_assoc, ← BitVec.ofNat_add]]
+      exact not_inLim hA.wf hreg0 (by decide) havoid (by omega) (by omega))
+  -- the alias at a target with output `j` as region `13` (ghost `45`)
+  have alias : ∀ (B : Cut2) (g' : Nat → BitVec 64) (st' : MachineState),
+      (B.envAt c.k g' st'.data).base 0 = c.R - 8#64 → (B.envAt c.k g' st'.data).base 13 = g 45 →
+      WordAt st'.data.dmem (c.R + 176#64) 8 (g 45).toNat →
+      ∀ q ∈ [outAl], q.1.eval (B.envAt c.k g' st'.data) =
+        (B.envAt c.k g' st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2 :=
+    fun B g' st' hb0' hb13' h176' q hq ↦ by
+      rw [List.mem_singleton] at hq
+      subst hq
+      show (B.envAt c.k g' st'.data).load 0 (176 + 8) 8 =
+        (B.envAt c.k g' st'.data).base 13 + BitVec.ofInt 64 0
+      rw [frame_load hb0' h176', hb13', ofNat_toNat', show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl,
+        BitVec.add_zero]
+  have hmax : maxSteps = 134217728 := by decide
+  refine steps_step hp hA (fun st' hover hm hsoL hpc ↦ ?_) (fun st' _ h52 hm hsoL hpc ↦ ?_)
+    fun st1 _ h52 hm hsoL hpc ↦ ?_
+  · -- `4339` (`cFailA`): past `MAX_STEPS`
+    obtain ⟨hB, hAE', hn⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.1 hm hsoL
+    have hR : cFailA.regions (gOf [] E) = Top.baseRegions c ++ [(g 45, 584)] :=
+      (hg.of_gOf (σ := []) (fun q hq ↦ absurd hq List.not_mem_nil) fun _ ↦ rfl).regions 4339 []
+        mw [outR] [outAl] [] [] [] 0 [] [] []
+    refine kF st' (sc_next (B := cFailA) (σ := []) (p := 14) hL hg hA rfl hm hpc
+      (fun q hq ↦ absurd hq List.not_mem_nil) (by decide) wSteps_edges.1 wSteps_cov.1
+      (alias _ _ _
+        (Env.base_eq (n := 2456) (show (cFailA.regions (gOf [] E))[0]? = _ by rw [hR]; rfl))
+        (Env.base_eq (n := 584) (show (cFailA.regions (gOf [] E))[13]? = _ by rw [hR]; rfl))
+        (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, _, hn, by rw [hmax]; exact hover⟩)
+  · -- `2437` (`cCmp`): no streams
+    obtain ⟨hB, hAE', -⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.2.1 hm hsoL
+    have hσ : ∀ q ∈ ([(73, .lit 8)] : List (Nat × Sym)), 45 ≤ q.1 := fun q hq ↦ by
+      rw [List.mem_singleton] at hq
+      subst hq
+      decide
+    have hR : cCmp.regions (gOf [(73, .lit 8)] E) = Top.baseRegions c ++ [(g 45, 584)] :=
+      (hg.of_gOf hσ fun _ ↦ rfl).regions 2437 ((.r12, bS) :: startRegs.filter (·.1 != .rbx)) hw
+        [outR] [outAl] [] [] [] 2456 [] [] []
+    refine kC st' (sc_next (B := cCmp) (σ := [(73, .lit 8)]) (p := 14) hL hg hA rfl hm hpc hσ
+      (by decide) wSteps_edges.2.1 wSteps_cov.2
+      (alias _ _ _ (Env.base_eq (n := 2456)
+          (show (cCmp.regions (gOf [(73, .lit 8)] E))[0]? = _ by rw [hR]; rfl))
+        (Env.base_eq (n := 584) (show (cCmp.regions (gOf [(73, .lit 8)] E))[13]? = _ by
+          rw [hR]; rfl))
+        (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, h52⟩)
+  · -- the call of `__rust_alloc(8 len, 8)`: `HeadB` at the leaf, then the block `B`
+    obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE hgrp wSteps_store.2.2 hm hsoL
+    have hso1 := hB1.sofar
+    have hrsp1 : rspOf st1.data = c.R - 8#64 := by
+      show st1.data.regs.get64 .rsp = _
+      rw [hm.regs .rsp _ wSteps_callRegs.1]
+      show E.base 0 + BitVec.ofInt 64 0 = _
+      rw [hb0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
+    refine (steps_allocB hL hRA hg hA hso hH.env.1.table.1 hdf hlen h52 h176
+      (cSteps_ro hL hso hH.env.1 hg hw45) hm hsoL hpc
+      (P' := HeadBP c s t yp p n j es' bl own tb lines) fun st2 σ2 al hal hcase ↦ ?_).bind
+      fun st2 h ↦ kB st2 h
+    have hgl : ∀ i, i ≠ 73 → gC [] [(.rax, 73)] [] E st2.data i = g i := fun i h ↦
+      gC_rax (fun _ ↦ rfl) h fun q hq ↦ absurd hq List.not_mem_nil
+    have hS : Step c σ st1.data.dmem σ2 st2.data.dmem := Step.alloc hrsp1 hal
+    have hfr : ∀ x, InRange (c.R - 8#64) 2456 x → st2.data.dmem.get? x = st1.data.dmem.get? x :=
+      fun x hx ↦ alloc_frame hL hso1 hrsp1 hal.1 hx
+    have hAE2 : AEnd c p (bnd n c.threads j) ab st2.data.dmem :=
+      hAE1.agree (fun i hi ↦ by
+          rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+          exact hfr _ (hso1.frame_hi (inRange_off0 (by omega))))
+        fun x ⟨r, hr, hin⟩ ↦ hS.safe x (hso1.live_safe (hso1.live_of_lv (List.mem_append_left _ hr))
+          hin)
+    refine ⟨(hgl 50 (by decide)).trans g50, by rw [hgl 52 (by decide)]; exact h52, σ2, ab, ?_⟩
+    rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
+    · -- a null result: no block
+      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS hfr (nb := []) hs2
+        (fun b hb ↦ absurd hb List.not_mem_nil)
+        ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+        (fun b hb ↦ absurd hb List.not_mem_nil), hAE2, hlo, fun b hb ↦ ?_⟩
+      rcases List.mem_append.mp hb with hb | hb
+      · exact hoff b hb
+      · exact absurd hb List.not_mem_nil
+    · -- `B`: the result's `8 len` bytes, new
+      obtain ⟨hpost, hcase', -⟩ := hal
+      rcases hcase' with ⟨hq0, -⟩ | ⟨-, -, -, hl⟩
+      · exact absurd hq0 hq
+      · have hmem : (reg st2.data .rax, 8 * (g 52).toNat) ∈ σ2.live := by
+          rw [hl]; exact List.mem_cons_self
+        have hnx : (reg st2.data .rax, 8 * (g 52).toNat) ∉ σ.live := by
+          have hnd := nodup_live hpost.2.2.1
+          rw [hl] at hnd
+          exact (List.nodup_cons.mp hnd).1
+        have hfr' := hS.fresh _ hmem hnx
+        refine ⟨[(reg st2.data .rax, 8 * (g 52).toNat)], .inr ⟨hq, rfl⟩,
+          hB1.of_step hL hS hfr (nb := [(reg st2.data .rax, 8 * (g 52).toNat)]) hs2
+            (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩
+            (fun b hb ↦ ?_), hAE2, hlo, fun b hb x hx ↦ ?_⟩
+        · rw [List.mem_singleton] at hb
+          subst hb
+          exact ⟨hmem, hfr'.1⟩
+        · rw [List.mem_singleton] at hr
+          subst hr
+          exact (hpost.2.2.1.2.2 _ hmem).2.1
+        · rw [List.mem_singleton] at hb
+          subst hb
+          exact hfr'
+        · rcases List.mem_append.mp hb with hb | hb
+          · exact hoff b hb x hx
+          · -- `B`'s bytes were the runtime's or unmapped: none is safe, so none is read
+            rw [List.mem_singleton] at hb
+            subst hb
+            have bad : Safe c σ st1.data.dmem x → False := fun hs ↦
+              (hfr'.2 x hx).elim hs.1.1 fun hn ↦ isSome_isNone hs.1.2 hn
+            exact ⟨fun h ↦ bad (RunFoot.safe hL hso1 hB1.env.1 h),
+              fun h ↦ bad (ArgsFoot.safe hB1.env.2 h), fun h ↦ bad (hB1.env.1.kit_safe (.inl h)),
+              fun h ↦ bad (hB1.env.1.kit_safe (.inr h))⟩
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Top.Merge

@@ -222,6 +222,14 @@ theorem wSteps_callRegs :
       wSteps.S2.reg .rsi = some (.lit 8) := by
   decide +kernel
 
+/-- **`wSteps`'s leaves store `run.steps + r.steps`** at the `Run`'s word `264` (region `4`): the
+load there is the sum's eight bytes (`Merge.stepsSum`: output `j`'s word `264` plus the `Run`'s). -/
+theorem wSteps_store :
+    loadSym wSteps.S0.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 ∧
+    loadSym wSteps.S1.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 ∧
+    loadSym wSteps.S2.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 := by
+  decide +kernel
+
 /-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, of a stop
 entry. -/
 theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [lf] ∧
