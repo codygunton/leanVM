@@ -568,11 +568,8 @@ theorem errBytesAt_mapped [Kraken.Labels] (h : ErrBytesAt d) {r : Region}
   rw [h pr hpr i hi]; rfl
 
 /-- The strings `ExecError::new` reads are not empty. -/
-theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 := by
-  intro r hr
-  obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
-  simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-  rcases hpr with rfl | rfl | rfl | rfl | rfl <;> simp
+theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 :=
+  errConstRegion_pos
 
 /-- **The jump tables stay** where memory agrees on the read-only data. -/
 theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k) (hk : Kept d d')

@@ -267,6 +267,13 @@ theorem addr_popExh : addrOf popExhaustedLabel = BitVec.ofNat 64 (popAddr 1) :=
 theorem addr_popLen : addrOf popLengthLabel = BitVec.ofNat 64 (popAddr 2) :=
   host_sec (i := 62) (by decide)
 
+/-! ## `format_inner`'s constants -/
+
+theorem addr_fmtDigits : addrOf fmtDigitsLabel = BitVec.ofNat 64 (fmtAddr 0) :=
+  host_sec (i := 63) (by decide)
+theorem addr_strWriteVt : addrOf strWriteVtLabel = BitVec.ofNat 64 (fmtAddr 1) :=
+  host_sec (i := 64) (by decide)
+
 /-- The fixups' trampoline is placed. -/
 theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
