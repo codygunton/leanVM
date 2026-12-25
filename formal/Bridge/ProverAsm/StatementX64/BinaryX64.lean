@@ -178,21 +178,16 @@ label bound against the same ELF and layout by lane A's executable checks) and t
 the trusted assumption about that runtime (`TCB-runtime.md`). With `X = []` the runtime's labels are
 unresolved; that the premises can be met on the linked host is NOT ESTABLISHED (F1 may refute them).
 
-Three conjuncts are about the stops, and only about those whose label an ingested function defines
-(`proverFunctions`): `X` may put any other label at any address where it fits, so for those the claim would be
-false. (S) `raw_vec::handle_error`'s address is no other ingested stop entry's; (S*) no ingested function's
-entry other than a stop entry is at an ingested stop entry's address; (R) each environmental site whose return
-label an ingested function defines is the call directive of the placed code that pushes `label! ret − back`, one
-step from it reaching the site's entry (decision 14 (c)). Of the other stop entries (`abort`, `_Unwind_Resume`
-and most panic entries) this theorem says NOTHING: that no other callable, and no directive of another section,
-is at their addresses is a condition on the runtime, `StopsApart` in `LinkedRuntimeInstance`. The site in
-`std::io::stdio::_eprint` (`.LStdioEprint_15`) has neither: that function is not ingested, and nothing here
-claims that its return address is recognized.
+(S) `raw_vec::handle_error`'s address is no other stop entry's, so `AtAllocFailure`'s RDI guard tells its
+`AllocError` arm from every other listed stop; (S*) no ingested function's entry other than a stop entry is
+at a stop entry's address, so no checked call target is a spurious stop; (R) each environmental site is the
+call directive of the placed code that pushes `label! ret − back`, one step from it reaching the site's
+entry (decision 14 (c)).
 
-Its proof uses only the structural part of acceptance, but for two facts: the thread-locals' layout
-(`verifyX64Elf_tls`) and, in (R), that a `ud2` takes two bytes (`verifyX64Elf_ud2SizeExt`). That the bytes of
-`elfBytes` decode to these programs at these addresses, and the checks of the tables' bytes, are executable
-checks of `verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no other part of it uses. -/
+Its proof uses only the structural part of acceptance (`verifyX64Elf_layout`), as
+`VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined`'s does: that the bytes of `elfBytes` decode to
+these programs at these addresses, and the checks of the tables' bytes, are executable checks of
+`verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no theorem uses. -/
 def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
   ∀ (elfBytes : ByteArray) (lay : X64ElfLayout)
     (_hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
@@ -204,12 +199,10 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
       Kraken.label! proverRelro[j].1 = Int64.ofNat (lay.relroAddrs.getD j 0)) ∧
     (∀ j (hj : j < proverData.length),
       Kraken.label! proverData[j].1 = Int64.ofNat (lay.dataAddrs.getD j 0)) ∧
-    (∀ l ∈ envStopEntries.tail, l ∈ proverFunctions.map (·.1) →
-      Kraken.label! handleErrorLabel ≠ Kraken.label! l) ∧
-    (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, s ∈ proverFunctions.map (·.1) →
-      ∀ f ∈ proverFunctions, f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries →
-        Kraken.label! f.1 ≠ Kraken.label! s) ∧
-    (∀ s ∈ envSites, (∃ f ∈ proverFunctions, (.label s.ret : Directive) ∈ f.2) → ∃ k,
+    (∀ l ∈ envStopEntries.tail, Kraken.label! handleErrorLabel ≠ Kraken.label! l) ∧
+    (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, ∀ f ∈ proverFunctions,
+      f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries → Kraken.label! f.1 ≠ Kraken.label! s) ∧
+    (∀ s ∈ envSites, ∃ k,
       Host.prog[k]? = some (.instr (.regular .W64 .W64
         (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
       Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧
@@ -365,10 +358,9 @@ def InFlatSec (secs : List (FlatSec Instr ConstExpr)) (t k : Nat) : Prop :=
 - every directive at a stop entry's address, other than a stop entry's label, lies in that entry's own
   original section (so no other section's code or label is there, a trailing stop label followed by the
   next section included; the entry's own local labels are allowed).
-`raw_vec::handle_error` stays apart from the other stops, which `AtAllocFailure`'s RDI guard needs: from the
-ingested ones by `LinkedElfTheorems`' (S), from the others by the second clause, whose own section `handle_error`'s
-is not (`stops_of_instance`, `ProverAsm/LinkedX64.lean`). Declarative; its efficient evidence
-(`ProverAsm.Linked.stopsApartB`, untrusted) and that evidence's soundness lemma live outside the statement. -/
+`raw_vec::handle_error` stays apart from the other stops by `LinkedElfTheorems`' (S), which `AtAllocFailure`'s
+RDI guard needs. Declarative; its efficient evidence (`ProverAsm.Linked.stopsApartB`, untrusted) and that
+evidence's soundness lemma live outside the statement. -/
 def StopsApart [Host] (secs : List (FlatSec Instr ConstExpr)) : Prop :=
   (∀ l ∈ proverCallables, l ∉ proverStops → ∀ s ∈ proverStops, Kraken.label! l ≠ Kraken.label! s) ∧
   ∀ s ∈ proverStops, ∀ j, Host.prog[j]? = some (.label s) → ∀ k, Host.addrOf k = Host.addrOf j →
