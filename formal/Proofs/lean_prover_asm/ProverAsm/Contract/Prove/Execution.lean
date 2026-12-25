@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Contracts
 public import ProverAsm.Contract.Prove.Dispatch
+public import ProverAsm.Contract.Prove.ExecArgs
 public import ProverAsm.Model.Witness.Tables.Model
 
 /-!
@@ -60,7 +61,17 @@ the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d 
 lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
 (`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
 argument), so an instance's 296 bytes hold no pointer into themselves. `traceData` is what `build`
-reads of a run's trace: the rows, `bytecode_count` and `counts`. -/
+reads of a run's trace: the rows, `bytecode_count` and `counts`.
+
+What `build` reads of them, which `prove_execution` needs for `build`'s precondition (`BuildPre`):
+
+- `execArgs`: the run's bytes are `build`'s arguments (`ExecAtUr`, lane A's `ExecAt` with the unconstrained reads
+  `e.unconstrainedReads`): the memory image's words and length, the trace (`traceData`), `cycles` and `mem_used` are
+  the run's; every cell's access count and every bytecode count is below `counts` (`execute_once` sets `counts` one
+  past the highest of both), hence below the powers `build` tabulates (`counts_le_span`), whatever the fields that
+  `execArgs` leaves free (the program, the steps, the layout); the run's heap blocks (`execBlocks`) are among `bl`,
+  each once;
+- `lanesArgs`: the `n` lanes are `ks.lanes`, 25 words each, as `build`'s `BlocksAt` has them. -/
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
   execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
@@ -73,6 +84,18 @@ structure ExecRepr (Trace Block : Type) where
     (∀ i < 200 * n, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) →
     lanesAt d' p n ks
   traceData : Trace → ProverAsm.Model.Witness.Tables.Trace × Array Nat × Nat
+  execArgs : ∀ {d : DataMem} {a : BitVec 64} {e : Execution (EntryTypes Trace Block)}
+    {bl : List HeapBlock}, execAt d a e bl →
+    ∃ ba : ProverAsm.Contract.Layout.BuildArgs, ExecAtUr d a ba e.unconstrainedReads ∧
+      ba.mem.len = e.mem.len ∧ (∀ i, (ba.mem.cell i).word = e.mem.word i) ∧
+      (ba.trace, ba.bytecodeCount, ba.counts) = traceData e.trace ∧ ba.cycles = e.cycles ∧
+      ba.memUsed = e.memUsed ∧ (∀ i < ba.mem.len, (ba.mem.cell i).count < ba.counts) ∧
+      (∀ i (h : i < ba.bytecodeCount.size), ba.bytecodeCount[i] < ba.counts) ∧
+      (∀ b ∈ execBlocks d a ba, b ∈ bl) ∧ (execBlocks d a ba).Nodup
+  lanesArgs : ∀ {d : DataMem} {p : BitVec 64} {n : Nat} {ks : Blocks}, lanesAt d p n ks →
+    ks.lanes.toArray.size = n ∧ ∀ x (h : x < ks.lanes.toArray.size), ∀ l (hl : l < 25),
+      ProverAsm.Runtime.WordAt d (ProverAsm.Statement.Commit.off p (200 * x + 8 * l)) 8
+        (ks.lanes.toArray[x][l]).toNat
 
 /-- The `Vec<[u64; 25]>` at `a` (`(cap, ptr, len)`) holds the lanes `ks`, its buffer the blocks
 `bl` (`vecBlock 200`). -/
