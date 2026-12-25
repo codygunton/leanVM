@@ -538,7 +538,7 @@ roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.WriteSafe", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableEraseMem", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.PoolFresh", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleHeader", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
-  "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.StdStatics",
+  "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.StdStatics", "ProverAsm.Runtime.SetupDefs",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
