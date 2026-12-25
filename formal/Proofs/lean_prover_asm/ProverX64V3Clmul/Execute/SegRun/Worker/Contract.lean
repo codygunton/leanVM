@@ -875,8 +875,8 @@ runtime owning no byte it did not own but unmapped ones (the worker frees only b
 each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`, owns the new live
 blocks `bl c`); the other live blocks stay, and the blocks of the table built (`tableNew tb tb'`)
 are live too; the direction flag stays clear; each block live at the end that was not live at the entry
-was handed out by the runtime from the entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is NOT
-stated (`HoleKept`): see `drafts/proof-b/WorkerSite-6-note.md`. -/
+was handed out by the runtime from the entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is
+left alone (`HoleKept m m'`: `Fr.RtNow.hole` at the return). -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
@@ -893,7 +893,7 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
       b ∈ Hints.tableNew tb tb') ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → Handed (S + workerFrame) σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    (∀ b ∈ Hints.tableNew tb tb', b ∉ σ.live)
+    (∀ b ∈ Hints.tableNew tb tb', b ∉ σ.live) ∧ HoleKept m m'
 
 /-- **Room for every segment's walk**, at the worker's entry `m`: each segment `c` of `lo..hi`
 starts (`segMachine`'s `init`) with room for its count bumps (`CountsRoom`), as `walk::<Segment>`
