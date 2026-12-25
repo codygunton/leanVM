@@ -174,7 +174,7 @@ variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {tb cell : BitVec 64} {of
 call started among them. -/
 theorem StaticsOk.workers (h : StaticsOk σ tb cell off L M d) (hp : ¬ PoolUninit d) :
     ∃ T sc, TopologyAt T d ∧ sc.off = off ∧ L = scratchedOf sc T := by
-  rcases h.2.1 with ⟨hu, -⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL⟩
+  rcases h.2.1 with ⟨hu, -⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL, -⟩
   · exact absurd hu hp
   · exact ⟨T, sc, hr.1, hoff, hL⟩
 
@@ -182,7 +182,7 @@ theorem StaticsOk.workers (h : StaticsOk σ tb cell off L M d) (hp : ¬ PoolUnin
 theorem StaticsOk.scratch_free (h : StaticsOk σ tb cell off L M d) (hla : LiveApart σ d)
     {s : BitVec 64 × BitVec 64 × Nat} (hs : s ∈ L) {p : BitVec 64} (ho : σ.own p) :
     ¬ InScratch (scratchCell s.1 off) s.2 p := by
-  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, -, hL⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL⟩
+  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, -, hL⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL, -⟩
   · rw [hL] at hs
     obtain rfl := List.mem_singleton.mp hs
     exact tls_free hla htl Nat.zero_lt_one ho
