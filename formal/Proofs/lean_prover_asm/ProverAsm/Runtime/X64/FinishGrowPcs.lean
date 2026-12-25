@@ -37,9 +37,6 @@ The cuts: the entry (the frame of 80 bytes, `out`, the GOT slots of `posix_memal
 call of `posix_memalign` for a regrown block, `pC` after `memcpy`, `pFr` after `free`. The GOT slots
 of `malloc` and `realloc` are no regions: the walks stop at those calls, on paths whose conditions
 the alignment `64` refutes.
-
-UNBUILT DRAFT: the leaves' order and the shapes of the walker's conditions for the result tests
-(`cEax`, `cPosOk`) are written from the assembly and must be confirmed at the first `--dev` build.
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrowPcs
