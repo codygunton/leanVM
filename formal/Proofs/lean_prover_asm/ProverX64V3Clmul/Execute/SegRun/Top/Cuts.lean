@@ -503,7 +503,10 @@ owning its blocks `obl i` (`KS.Heap`) and holding its fixups (`SegFixupsAt`, of 
 (`RunEnv`, `ArgsEnv`). What each output's fixups read (`SegFixupsReads`) is its slot's bytes, its
 blocks `obl i` or the kit's read-only data (`KS.ro`: the empty overlay's static group): produced
 where `SegFixupsAt` is first established (`SegRanFix`, from the segment worker's postcondition;
-ProofSegC's part (c)) and carried with `SegFixupsAt`. -/
+ProofSegC's part (c)) and carried with `SegFixupsAt`. The prediction's cursors' and steps' blocks
+are not the outputs' block (at the frame's words `24`, `16`; `pred`'s last conjunct): an internal
+fact of the cuts, produced by part (d) (`Ran` to `MergeHead 0`) and part (e) (`MergeHead (j+1)`),
+for the merge's windows over them (`Merge.LoopA`). -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -516,7 +519,9 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
   pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
     ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
     hc.block 8 ⊆ own ∧ hd.block 8 ⊆ own ∧ ha.block 48 ⊆ own ∧
-    WordAt st.data.dmem (c.R + 480#64) 8 hc.ptr.toNat ∧ WordAt st.data.dmem (c.R + 256#64) 8 hd.ptr.toNat
+    WordAt st.data.dmem (c.R + 480#64) 8 hc.ptr.toNat ∧ WordAt st.data.dmem (c.R + 256#64) 8 hd.ptr.toNat ∧
+    ∀ (ob : BitVec 64) (L : Nat), WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat →
+      WordAt st.data.dmem (c.R + 16#64) 8 L → ∀ x ∈ hc.block 8 ++ hd.block 8, x ≠ (ob, outBytes * L)
   setup : let nn := min p.at2.cursors.length p.dcur.length
     nn < 2 ^ 60 ∧ WordAt st.data.dmem (c.R + 224#64) 8 nn ∧
     WordAt st.data.dmem (c.R + 312#64) 8 (8 * nn) ∧

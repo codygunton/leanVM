@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.AllocA
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.Mid
-public import ProverX64V3Clmul.Execute.SegRun.Worker.Win
+public import ProverX64V3Clmul.Execute.SegRun.CursorVal
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `end.cursors`, the values and the invariant
@@ -12,7 +12,7 @@ The copy loops (`wVecA`, eight entries a leaf; `wOneA`, one) write
 (`segments.rs:372`, `pred.start(b)`):
 
 - `laneA_eval`, `oneA_eval`: a store's value (the 32-bit halves' product is the product:
-  `Worker.lane_mul`);
+  `SegRun.lane_mul`);
 - `lane_val`, `start_cursor`, `cursor_fit`, `two_le_bnd`: it is `start(b).cursors[i]`, which fits
   its word (`StartsFit`), `b ≥ 2` (`firstIter = 5`);
 - `AFill`: `A`'s first `m` entries hold `start(b)`'s cursors; `AFill.keep`, `AFill.push`,
@@ -46,7 +46,7 @@ theorem laneA_eval (E : Env) (o : Nat) :
   simp only [laneA, lo32, b2, b2hi, Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount, h32]
   have hs : ∀ x : BitVec 64, x.ushiftRight 32 = x >>> 32 := fun _ ↦ rfl
   simp only [hs]
-  rw [Worker.lane_mul, BitVec.add_comm]
+  rw [lane_mul, BitVec.add_comm]
 
 /-- **`wOneA`'s store.** -/
 theorem oneA_eval (E : Env) :
@@ -59,7 +59,7 @@ end
 theorem lane_val {cur d b : Nat} (hb : 2 ≤ b) :
     BitVec.ofNat 64 cur + BitVec.ofNat 64 d * (BitVec.ofNat 64 b + 18446744073709551614#64) =
       BitVec.ofNat 64 (cur + (b - 2) * d) := by
-  rw [Worker.sub2_val hb, Worker.cur_val]
+  rw [sub2_val hb, cur_val]
 
 /-- `start(b)`'s cursor `i`, below both lengths. -/
 theorem start_cursor {p : Prediction Arg} {b i : Nat} (h1 : i < p.at2.cursors.length)

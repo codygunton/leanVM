@@ -146,7 +146,8 @@ theorem bounds_of_frame {d d' : DataMem}
 
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
-blocks; the frame's saved words. -/
+blocks; the frame's saved words; the prediction's blocks not the outputs' (`MergeHead.pred`'s,
+from parts (d) and (e)). -/
 structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
@@ -159,7 +160,9 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
   pred : ∃ hc hd ha, PredAt d (c.R + 328#64) hc hd p ∧ ArgsAt d (c.R + 384#64) ha p.args ∧
     hc.block 8 ⊆ own ∧ hd.block 8 ⊆ own ∧ ha.block 48 ⊆ own ∧
-    WordAt d (c.R + 480#64) 8 hc.ptr.toNat ∧ WordAt d (c.R + 256#64) 8 hd.ptr.toNat
+    WordAt d (c.R + 480#64) 8 hc.ptr.toNat ∧ WordAt d (c.R + 256#64) 8 hd.ptr.toNat ∧
+    ∀ (ob : BitVec 64) (L : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
+      WordAt d (c.R + 16#64) 8 L → ∀ x ∈ hc.block 8 ++ hd.block 8, x ≠ (ob, outBytes * L)
   setup : let nn := min p.at2.cursors.length p.dcur.length
     nn < 2 ^ 60 ∧ WordAt d (c.R + 224#64) 8 nn ∧ WordAt d (c.R + 312#64) 8 (8 * nn) ∧
     WordAt d (c.R + 952#64) 8 (nn &&& 1152921504606846968) ∧
@@ -304,10 +307,13 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       obtain ⟨it, h⟩ := hM.slots
       exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon hav.2) h⟩
     · -- the prediction
-      obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256⟩ := hM.pred
+      obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hM.pred
       refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
         (fun i hi k hk ↦ ?_), hA.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_), hcs,
-        hds, has, fw h480 (by omega) (by omega), fw h256 (by omega) (by omega)⟩
+        hds, has, fw h480 (by omega) (by omega), fw h256 (by omega) (by omega),
+        fun ob L h24 h16 ↦ hpo ob L
+          (WordAt.of_agree h24 fun i hi ↦ (fa (o := 24) (k := 8) (by omega) (by omega) i hi).symm)
+          (WordAt.of_agree h16 fun i hi ↦ (fa (o := 16) (k := 8) (by omega) (by omega) i hi).symm)⟩
       · exact inOwn _ hcs _ (vec_elem_in hP.cursors hi hk)
       · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
       · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
@@ -568,10 +574,13 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
       fw h.inTask (by omega) (by omega), fw h.zero (by omega) (by omega),
       fw h.mask (by omega) (by omega), fw h.anon (by omega) (by omega)⟩
   · -- the prediction
-    obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256⟩ := hH.pred
+    obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hH.pred
     refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
       (fun i hi k hk ↦ ?_), hA.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_), hcs,
-      hds, has, fw h480 (by omega) (by omega), fw h256 (by omega) (by omega)⟩
+      hds, has, fw h480 (by omega) (by omega), fw h256 (by omega) (by omega),
+      fun ob L h24 h16 ↦ hpo ob L
+        (WordAt.of_agree h24 fun i hi ↦ (fa (o := 24) (k := 8) (by omega) (by omega) i hi).symm)
+        (WordAt.of_agree h16 fun i hi ↦ (fa (o := 16) (k := 8) (by omega) (by omega) i hi).symm)⟩
     · exact inOwn _ hcs _ (vec_elem_in hP.cursors hi hk)
     · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
     · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
