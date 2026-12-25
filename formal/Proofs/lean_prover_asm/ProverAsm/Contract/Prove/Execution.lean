@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Contracts
+public import ProverAsm.Model.Witness.Tables.Model
 
 /-!
 # `cpu::prove`'s callees: `execute_with` and `prove_execution`, as hypotheses
@@ -52,7 +53,8 @@ def proveExecutionLabel : Label :=
 the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d p n ks`, the `n`
 lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
 (`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
-argument), so an instance's 296 bytes hold no pointer into themselves. -/
+argument), so an instance's 296 bytes hold no pointer into themselves. `traceData` is what `build`
+reads of a run's trace: the rows, `bytecode_count` and `counts`. -/
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
   execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
@@ -64,6 +66,7 @@ structure ExecRepr (Trace Block : Type) where
   lanesAt_frame : ∀ {d d' : DataMem} {p : BitVec 64} {n : Nat} {ks : Blocks}, lanesAt d p n ks →
     (∀ i < 200 * n, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) →
     lanesAt d' p n ks
+  traceData : Trace → ProverAsm.Model.Witness.Tables.Trace × Array Nat × Nat
 
 /-- The `Vec<[u64; 25]>` at `a` (`(cap, ptr, len)`) holds the lanes `ks`, its buffer the blocks
 `bl` (`vecBlock 200`). -/
@@ -108,6 +111,13 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
       ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault)
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
+
+/-- **The process's environment `NP` is the runtime's memory**: memory that agrees with `d` on the
+bytes the runtime owns at `σ` keeps it (`getenv` reads `environ` and its strings, libc's). So the
+writes of a call and its caller, none of them the runtime's, keep `NP` (rule 38 kind (c), with `NP`
+itself: the end theorem's assumption that `DBG_PROF` is unset). -/
+def NPFramed (NP : RtState → DataMem → Prop) : Prop :=
+  ∀ σ (d d' : DataMem), NP σ d → (∀ a, σ.own a → d'.get? a = d.get? a) → NP σ d'
 
 /-- **`execute_with`'s contract** on the input `x`. -/
 def ExecuteWithSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
