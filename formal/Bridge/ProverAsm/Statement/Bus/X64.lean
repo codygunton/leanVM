@@ -345,19 +345,23 @@ RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
-`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
-runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
-(the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
-`0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
+`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter, the round constants and
+its jobs' vtables none of the runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag
+clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK`
+(`inTaskTlsIndexLabel`, offset `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
 `__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
-the stack, none of the runtime's; the `tls_index`, which no code writes, is so too and apart from them (`RegionsRo`).
+the stack, none of the runtime's. What no code writes during the call (the `tls_index`, the round constants and the
+vtables `tableVtables`, which the code and its jobs read after the call's allocations and dispatches) is so too and
+apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`); the constants are apart from them
+too. The workers' scratches are apart from all of these, and none of their bytes is on the stack.
 The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
 `IN_TASK`'s byte among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do
 not wrap around). -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
-  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables tableVtables)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -365,12 +369,14 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
-    PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
+    PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata rw m ∧
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
+    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++
+      (busShared ++ vtableRegions (dispatchVtables tableVtables)) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro) ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro ++ tableRegions tableRodata) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
