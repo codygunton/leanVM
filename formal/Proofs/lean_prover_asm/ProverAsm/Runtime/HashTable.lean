@@ -262,8 +262,9 @@ def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V
 entries to grow into: the runtime goes to some `σ'`, memory changes only in the header and the old
 block (`RtPost`), and the runtime owns at most what it owned, what was unmapped and the old
 block; the header's table `t'` holds `mp'`; its block is live, the old one or one handed
-out (`Moved`), and replaces the old one among the live blocks; what a next call on the table needs
-again holds (the header not the runtime's, the header, the stack and the table apart); the
+out (`Moved`), and replaces the old one among the live blocks (up to their order: a table that
+keeps its block keeps the runtime's list, wherever its block is in it); what a next call on the table
+needs again holds (the header not the runtime's, the header, the stack and the table apart); the
 direction flag is clear. -/
 def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
     (add : Nat)
@@ -275,7 +276,7 @@ def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → 
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (block size ctrl t.mask) p) ∧
     RawTableAtBy size E m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
     BlocksLive σ' m'.dmem (block size ctrl' t'.mask) ∧
-    σ'.live = block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live ∧
+    σ'.live.Perm (block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live) ∧
     Moved S σ σ' m m' (block size ctrl t.mask) (block size ctrl' t'.mask) ∧
     NotOwned σ' [(a, 32)] ∧ Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl' t'.mask)
 
