@@ -38,10 +38,10 @@ open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
 
 /-! ## The head, the inline path: their checks -/
 
-/-- **A head leaf without a task test, checked**: at the inline path's head (`leafOk`), or at
-`POOL`'s test (`pool`) under the threads' test `cP` true (`leafOk`, `dataROk`). -/
+/-- **A head leaf without a task test, checked**: at the inline path's head under the threads' test
+`cP` false (`leafOk`), or at `POOL`'s test (`pool`) under `cP` true (`leafOk`, `dataROk`). -/
 def headGoodT (K : DispSite) (rs : List (Reg64 × Sym)) (pool : Nat) (cP : SBool) (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at K.inl) && leafOk K rs lf.S) ||
+  (decide (lf.stop = .at K.inl) && decide ((cP, false) ∈ lf.conds) && leafOk K rs lf.S) ||
     (decide (lf.stop = .at pool) && decide ((cP, true) ∈ lf.conds) && leafOk K rs lf.S &&
       dataROk K lf.S)
 
@@ -199,7 +199,7 @@ variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)
 with `2 ≤ n` (the site's), to the inline path (fewer than two threads) or `POOL`'s test. -/
 theorem head_stepT (H : HeadCodeT code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) (hn2 : 2 ≤ n) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtInl K k c rs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtInl K k c rs st.data st' ∧ c.X.T % 2 ^ 64 < 2) ∨
       AtPoolT K H.pool rs k c n st.data st') st := by
   have hI := h.inv
   have hf := hI.fr
@@ -282,10 +282,15 @@ theorem head_stepT (H : HeadCodeT code K rs) (hp : Placed code k) {st : MachineS
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hg := leaf_good H.ok hbad hlf hcs
   simp only [headGoodT, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hg
-  rcases hg with ⟨hst, hok⟩ | ⟨⟨⟨hst, hc⟩, hok⟩, hokD⟩
+  rcases hg with ⟨⟨hst, hc⟩, hok⟩ | ⟨⟨⟨hst, hc⟩, hok⟩, hokD⟩
   · rw [hst] at hpc'
+    have hz := mem_of_allOf hcs hc
+    rw [c_P] at hz
+    have h1 := of_decide_eq_false hz
     obtain ⟨g1, g2, g3, g4, g5⟩ := leaf_post hI hdf hit hwf hok hm'
-    exact .done _ (.inl ⟨hpc', g1, g2, g3, g4, g5⟩)
+    refine .done _ (.inl ⟨⟨hpc', g1, g2, g3, g4, g5⟩, ?_⟩)
+    rw [hTT, Nat.add_comm perf eff]
+    exact Nat.lt_of_not_le h1
   · rw [hst] at hpc'
     have hz := mem_of_allOf hcs hc
     rw [c_P] at hz
@@ -931,7 +936,7 @@ theorem disp_specT {Stp : MachineState → Prop} (D : DispCodeT code K) (I : Inl
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') st := by
   refine Eventually.bind (head_stepT D.HT hp hh hn2) fun s1 h1 ↦ ?_
-  rcases h1 with hi | hpl
+  rcases h1 with ⟨hi, -⟩ | hpl
   · exact inl_doneT D I hp hh (by omega) hBf hSi htr hpreI hi
   · exact Eventually.bind (pool_drainT D hp hh hSd hSw hwake hpl) fun s2 h2 ↦
       pool_doneT D hp hh hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2
