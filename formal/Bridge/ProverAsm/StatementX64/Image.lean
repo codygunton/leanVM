@@ -77,7 +77,7 @@ def tlsIndexSyms : List Label := [
 
 /-- **The loaded binary's bytes** at the call: the read-only tables hold their bytes and the relocated
 tables their words (`.rodata`, `.data.rel.ro`), as the loader maps them. The local-dynamic `tls_index`
-words' offset word is the loader's (`LoaderTls`, user decision 20 (a)), not part of this. -/
+words' offset word is a premise of its own (`LoaderTls`), not part of this. -/
 def ImageData [Kraken.Labels] (m : MachineData) : Prop :=
   (∀ t ∈ proverRodata, TableDataAt m.dmem t) ∧ ∀ t ∈ proverRelro, RelroAt m.dmem t
 
@@ -87,6 +87,18 @@ read-only tables, the relocated tables and the statics (`proverData`). -/
 def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++ relroRegions proverRelro ++
     relroRegions proverData
+
+/-- **The offset words of the thread-locals**, at the entry state `m`: in each `tls_index` that the pinned assembly
+names (`tlsIndexSyms`), the offset word is `0`, so `__tls_get_addr` returns the thread's block itself. A `tls_index` is
+two words that the linker reserves for the program's accesses. The linker sets the second, the offset, to `0`. The
+dynamic loader fills in only the first, the module id, before the program runs, and nothing is said of it here. No code
+of the program writes the two words. The premise names the labels and not the accesses in the placed code: a new
+worker's thread also reads `CURRENT`'s, in functions of std that the theorem does not place. That the 16 bytes are data
+memory and do not wrap around is `ImageSafe`'s. It is an assumption about the model of these accesses, and no check of a
+linked file gives it: on a linked ELF whose linker replaced the accesses, the file has no such word, and the labels name
+chosen addresses. -/
+def LoaderTls [Kraken.Labels] (m : MachineData) : Prop :=
+  ∀ l ∈ tlsIndexSyms, ProverAsm.Runtime.WordAt m.dmem (addrOf l + 8#64) 8 0
 
 /-! ## The image against the call's objects and the runtime -/
 
