@@ -54,10 +54,12 @@ structure SegRunImage [Host] (d : DataMem) : Prop where
   segRo : SegRunRoAt d
   groupPool : Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
 
-/-- The regions of `SegRunImage`'s data. -/
+/-- The regions of `SegRunImage`'s data, and the segment workers' pools
+(`SegWalk.segPoolRegions`, read-only data their kit's `walkConsts` holds), which `SegRunPre.wOk`
+keeps off what the run writes. -/
 def segRunImageRegions [Kraken.Labels] : List Region :=
   roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
-    segRunRoRegions
+    (segRunRoRegions ++ SegWalk.segPoolRegions)
 
 /-- **The image's data stay** in memory that keeps the mapped bytes and agrees on their regions. -/
 theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : Kept d d')
@@ -81,7 +83,7 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
     exact List.mem_append_left _ (List.mem_append_right _ hr)
   have sr := sub (rs := segRunRoRegions) fun r hr ↦ by
     unfold segRunImageRegions
-    exact List.mem_append_right _ hr
+    exact List.mem_append_right _ (List.mem_append_left _ hr)
   -- A word inside one of `segRunRoRegions`.
   have sw : ∀ {r : Region}, r ∈ segRunRoRegions → ∀ {o n v : Nat}, o + n ≤ r.2 →
       WordAt d (r.1 + BitVec.ofNat 64 o) n v → WordAt d' (r.1 + BitVec.ofNat 64 o) n v :=
@@ -176,6 +178,9 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
       ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
+  /-- The segment workers' pools (`SegWalk.segPoolRegions`) off what the run writes, for
+  `SegRunPre.wOk`'s last conjunct. -/
+  pools : ∀ p, InRegions SegWalk.segPoolRegions p → ¬ WalkW m bl p
 
 /-! ## The caller's state -/
 
@@ -260,7 +265,9 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, hI.frob,
     hP.frob⟩, hI.vtable, hP.vtable, hI.constsOffTable⟩
   table := hC.table
-  wOk := hC.wOk
+  wOk p hw :=
+    let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hC.wOk p hw
+    ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun r hr hin ↦ hP.pools p ⟨r, hr, hin⟩ hw⟩
   wGot := hC.wGot
   errConsts := ⟨⟨hI.errBytes, hP.errArea⟩, hP.errTable, hP.errApart⟩
   noPrint := hC.noPrint

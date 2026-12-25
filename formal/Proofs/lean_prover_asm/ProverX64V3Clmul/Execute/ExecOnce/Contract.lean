@@ -250,10 +250,17 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + segRunFrame) ∧
     TableBlocksOffStack tb m (S + segRunFrame)
+  /-- What the run writes (`WalkW`): none of the runtime's, off the stack, none of the shared
+  reads, of a live block not its own, of `TABLE`'s memory, of the walk's read-only data
+  (`roData`), the lookups, `FROBENIUS`, the vtable's word, or the segment workers' pools
+  (`SegWalk.segPoolRegions`, which their kit's read-only data `walkConsts` holds; the `Run`'s
+  bytes off them for `Layout.runOff`). Producer: `SegRunCaller.wOk` and, for the pools,
+  `SegRunPlaced.pools` (`ExecOnceStatics`' placement of `segRunImageRegions`). -/
   wOk : ∀ p, WalkW m bl p → ¬ σ.own p ∧ ¬ scratchRet m (S + segRunFrame) p ∧ ¬ K.reads p ∧
     (∀ b ∈ σ.live, b ∉ bl → ¬ InRange b.1 b.2 p) ∧ ¬ TableMem tb p ∧
     (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
-    ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p
+    ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p ∧
+    ∀ r ∈ SegWalk.segPoolRegions, ¬ InRange r.1 r.2 p
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
   errConsts : ErrConstsAt σ m (S + segRunFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p

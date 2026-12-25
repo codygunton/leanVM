@@ -101,7 +101,7 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   (`run.steps += r.steps`) keeps what reads them (`RunEnv`, `ArgsEnv`, `ObjsHeld`, the outputs'
   facts). Producer: `Layout.runOff_of_pre` where `Layout` is built at the entry (`SegRunPre`'s
   `wOk`, `errConsts`, `runRo`, `segRo`, `disj`; the kit's part from `WorkerPre.kitRo`'s bound and
-  the open `hpools`, `hkitReads`). -/
+  the open `hkitReads`). -/
   runOff : ∀ p, InRange c.ra runBytes p → RunOff c p
 
 /-- A byte of a range is its base plus an offset below its length (as
@@ -123,34 +123,30 @@ private theorem inRange_apart_not {a b q : BitVec 64} {n k : Nat} (h : Apart a n
 
 /-- **`Layout.runOff` at the entry**: the `Run` is written by the call (`WalkW`'s third region),
 so `SegRunPre` keeps it off the shared reads, `roData`, the hints' constants and the vtable's word
-(`wOk`), the error strings (`errConsts`), the constant pools (`runRo`) and `Prediction::args`'
-data (`segRo`: the empty table, the 16-byte constants, the static empty group); the `Mem` and the
-blocks `bl0` apart from it (`disj`).
+(`wOk`, the segment workers' pools too), the error strings (`errConsts`), the constant pools
+(`runRo`) and `Prediction::args`' data (`segRo`: the empty table, the 16-byte constants, the
+static empty group); the `Mem` and the blocks `bl0` apart from it (`disj`).
 
 The segment workers' kit (`c.KS`, a choice of `segments::run`'s proof that `SegRunPre` does not
-name) enters by three hypotheses:
+name) enters by two hypotheses:
 
 - `hkitRo`: its read-only data is among `walkConsts`. This is `WorkerPre.kitRo`'s statement, about
   the kit alone: any `WorkerPre c.KS …` gives it (`launch_serial`'s `hpre`), and the worker's kit
   `SegWalk.Kit.workerKit` (`ro := walkConsts`) by `fun _ h ↦ h`. `SegRunPre` keeps the `Run` off
-  every region of `walkConsts` but the segment's pools.
-- `hpools`: the `Run` off the segment's pools (`SegWalk.segPoolRegions`, six `.rodata` constants
-  `SegRunPre` does not list). OPEN; producer: `SegRunPre.wOk` widened by these regions, as it lists
-  the lookups and `FROBENIUS` (`segments::run`'s caller, `SegRunCaller` / `execute_once`).
+  every region of `walkConsts`.
 - `hkitReads`: its shared reads among the call's (`c.K.reads`), the `Mem`'s bytes (the g-power
   table's header at `Mem + 48`) and the call's blocks (the g-power table's, the streams' entries).
   OPEN; producer: the composition that fixes `c.KS` (`workerKit` of its shared reads), Agent B. -/
 theorem Layout.runOff_of_pre [Host] {c : Ctx}
     (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (hkitRo : ∀ q, InRegions c.KS.ro q → InRegions SegRun.walkConsts q)
-    (hpools : ∀ p, InRange c.ra runBytes p → ∀ r ∈ SegWalk.segPoolRegions, ¬ InRange r.1 r.2 p)
     (hkitReads : ∀ q, c.KS.reads q →
       c.K.reads q ∨ InRegions ((c.ma, WalkMem.memBytes) :: c.bl0) q) :
     ∀ p, InRange c.ra runBytes p → RunOff c p := by
   intro p hp
   have hW : ProverX64V3Clmul.Execute.WalkMem.WalkW c.m0 c.bl0 p :=
     ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]), hp⟩
-  obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt⟩ := h.wOk p hW
+  obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt, hpl⟩ := h.wOk p hW
   have hseg : ∀ r ∈ segRunRoRegions, ¬ InRange r.1 r.2 p := fun r hr hin ↦ by
     obtain ⟨i, hi, e⟩ := inRange_exists hin
     rw [e] at hW
@@ -169,7 +165,7 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
             · rcases List.mem_cons.mp hr with rfl | hr
               · exact hvt hin
               · cases hr
-        · exact hpools p hp r hr hin
+        · exact hpl r hr hin
       · rcases List.mem_cons.mp hr with rfl | hr
         · exact hseg (addrOf SegRun.Args.emptyGroupLabel, 16)
             (List.mem_append_right _ (List.mem_append_right _
