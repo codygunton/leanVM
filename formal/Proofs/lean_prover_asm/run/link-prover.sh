@@ -6,12 +6,15 @@
 # The file is not run: the check reads its bytes.
 #
 # Needs `clang` (or `CC`) with the C library's development files.
-# Usage: formal/Proofs/lean_prover_asm/run/link-prover.sh OUT
+# Usage: formal/Proofs/lean_prover_asm/run/link-prover.sh OUT [LINKER ARGUMENT OR OBJECT]...
+# ASM names another assembly file, for a test.
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "usage: $0 OUT" >&2; exit 2; }
+[[ $# -ge 1 ]] || { echo "usage: $0 OUT [ARG]..." >&2; exit 2; }
+out=$1
+shift
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-asm=$here/../../../Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
+asm=${ASM:-$here/../../../Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s}
 [[ -f $asm ]] || { echo "link-prover.sh: no pinned assembly at $asm (run Bridge/rustc_prover/build.sh)" >&2; exit 1; }
 cc=${CC:-clang}
 tmp=$(mktemp -d)
@@ -31,5 +34,5 @@ int main(int argc, char **argv) {
 EOF
 "$cc" --target=x86_64-unknown-linux-gnu -Wa,-mrelax-relocations=no -c "$asm" -o "$tmp/prover.o"
 "$cc" --target=x86_64-unknown-linux-gnu -O1 -c "$tmp/driver.c" -o "$tmp/driver.o"
-"$cc" --target=x86_64-unknown-linux-gnu -pie -Wl,-z,relro,-z,now -o "$1" "$tmp/driver.o" "$tmp/prover.o" \
+"$cc" --target=x86_64-unknown-linux-gnu -pie -Wl,-z,relro,-z,now -o "$out" "$tmp/driver.o" "$tmp/prover.o" "$@" \
   -lpthread -lm -ldl

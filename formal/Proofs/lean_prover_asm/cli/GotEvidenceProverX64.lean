@@ -12,8 +12,9 @@ statement. It finds the GOT slot of each `sym@GOTPCREL(%rip)` operand of the ing
 linked ELF (from the decoded displacement, as `scanX64Func` does: an indirect call or jump, a `mov`
 source, or a `cmp` destination), walking each function as `ext-edges-prover-x64` does, and runs `x64GotEvidenceCheck`
 with `proverX64ElfSpec` on a layout of these slots. It prints each slot, the instructions naming a
-GOT label whose slot it does not find, and the check's result. Exit 0 iff the check passes and every
-such instruction is found.
+GOT label whose slot it does not find, and the check's result. It also looks for the loader's slot of each of
+`proverLoaderSyms` (`x64LoaderSlot`), the setups' functions among them, as `LoaderBounds` asks. Exit 0 iff the check
+passes, every such instruction is found and every loader slot is there.
 
 Usage: `got-evidence-prover-x64 ELF`.
 -/
@@ -83,8 +84,12 @@ public def main (args : List String) : IO UInt32 := do
   let gotAddrs := slots.toList.mergeSort (fun a b => a.2 ≤ b.2)
   for (s, slot) in gotAddrs do
     IO.println s!"SLOT\t{s}\t{hexNat slot}\t{(x64LoaderSlot bytes s).map hexNat}"
-  for s in ["abort", "_Unwind_Resume", "__tls_get_addr", "__cxa_thread_atexit_impl"] do
+  let mut missing := 0
+  for s in ProverAsm.Statement.X64.proverLoaderSyms do
     IO.println s!"LOADER\t{s}\t{(x64LoaderSlot bytes s).map hexNat}\t{match elf.loaderSlotCheck s with | .ok _ => "ok" | .error e => e}"
+    if (x64LoaderSlot bytes s).isNone then missing := missing + 1
+  let s := "__tls_get_addr"
+  IO.println s!"MODEL\t{s}\t{(x64LoaderSlot bytes s).map hexNat}"
   let lay : X64ElfLayout :=
     { codeAddrs := [], instrSizes := [], rodataAddrs := [], gotAddrs, relroAddrs := [], dataAddrs := [] }
   let res := x64GotEvidenceCheck spec elf lay
@@ -92,4 +97,5 @@ public def main (args : List String) : IO UInt32 := do
   | .ok () => IO.println s!"CHECK OK ({gotAddrs.length} slots, {spec.extGotSyms.length} extGotSyms)"
   | .error e => IO.println s!"CHECK FAIL {e}"
   IO.println s!"TOTAL slots={gotAddrs.length} unfound={unfound} conflicts={conflicts} ok={x64GotEvidenceOk spec bytes lay}"
-  return if res.toBool && unfound + conflicts == 0 then 0 else 1
+  IO.println s!"LOADER SLOTS {ProverAsm.Statement.X64.proverLoaderSyms.length - missing} of {ProverAsm.Statement.X64.proverLoaderSyms.length}"
+  return if res.toBool && unfound + conflicts + missing == 0 then 0 else 1

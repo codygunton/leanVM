@@ -105,7 +105,15 @@ def proverDataAlign (l : Label) : Nat := if l = dtorsKeyStatic then 8 else 1
 
 /-- Binary ELF64 specification of the x86-64 prover pin. Its read-only tables are checked at the alignment the
 statement gives them (`rodataAlign := tableAlign`, `Statement/Tables.lean`), and strictly (`rodataStrict`: not
-executable, apart from `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` and every writable `PT_LOAD`). -/
+executable, apart from `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` and every writable `PT_LOAD`).
+
+What an accepted file must have beyond the defaults of `X64ElfSpec`, which the other verifiers' specs keep: every
+read-only table strictly placed (`rodataStrict`) and at its alignment, and every relocated table too, off the address
+`0` and not wrapping (`rodataAlign`); the first `PT_LOAD` mapping the ELF header at the address `0` (`headerAtZero`);
+each static at its alignment (`dataAlign`); a loader-filled, `RELRO` slot under immediate binding for each of
+`proverGotSyms` (`extGotSyms`); the stub of `_Unwind_Resume` (`pltSyms`); the thread-locals' segment and offsets
+(`tlsSyms`); and each direct edge to an external label at that symbol's address (`checkExtTargets`). The slots of
+`setupLoaderSyms` are not among them: `LoaderBounds` asks for them, and `got-evidence-prover-x64` checks them. -/
 def proverX64ElfSpec : X64ElfSpec where
   codeFns := proverFunctions
   rodataSecs := proverRodata
