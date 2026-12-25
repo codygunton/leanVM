@@ -51,7 +51,8 @@ theorem PoolReady.of_fresh_one (ht : TopologyAt 1 d) (h : PoolFresh σ cell sc d
     PoolReady σ 1 pool wp cell sc d := by
   obtain ⟨-, hnp, hmap, -, -, hcell, hnw, hw, htls, hgot⟩ := h
   exact ⟨⟨ht, fun h2 ↦ absurd h2 (by decide), hw, htls, hcell, hnw,
-    fun h2 ↦ absurd h2 (by decide), fun i hi ↦ hmap i (Nat.lt_of_lt_of_le hi (by decide)), hnp⟩, hgot⟩
+    fun h2 ↦ absurd h2 (by decide), fun i hi ↦ hmap i (Nat.lt_of_lt_of_le hi (by decide)), hnp⟩, hgot,
+    fun h2 ↦ absurd h2 (by decide), fun h2 ↦ absurd h2 (by decide)⟩
 
 end
 
