@@ -234,8 +234,8 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     simp [Sym.eval, Env.base, regsOf] at this
     exact this
   have hrsi1 : reg st1.data .rsi = reg m0 .rsi := hm1.regs .rsi _ hr_si
-  have hn8 : (reg m0 .rdx).toNat < 2 ^ 61 := P.n
-  have hn8' : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : (reg m0 .rdx).toNat < 2 ^ 55 := P.n
+  have hn8' : nOf m0 < 2 ^ 55 := P.n
   have hrdx1 : reg st1.data .rdx = BitVec.ofNat 64 (8 * nOf m0) := by
     show st1.data.regs.get64 .rdx = _
     rw [hm1.regs .rdx _ hr_dx]
@@ -252,7 +252,8 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
         unfold frameBytes powersFrame; omega]
       exact P.rt
     refine ⟨RtPre.of_push hrt (by rw [hrsp1]; rfl) hk1 hso1, by rw [hdf1]; exact P.df,
-      by rw [hrsp1, hsb]; have := P.rsp16; omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, P.spill16, ?_, ?_, ?_⟩
+      by rw [hrsp1, hsb]; have := P.rsp16; omega, by rw [hdx8]; omega,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, P.spill16, ?_, ?_, ?_⟩
     · rw [hrdi1]
       refine ⟨fun i hi ↦ by rw [fw_add]; exact fw_mapped P hk1 (by omega),
         by unfold NoWrap; rw [fw_toNat P (by omega)]; omega, ?_,

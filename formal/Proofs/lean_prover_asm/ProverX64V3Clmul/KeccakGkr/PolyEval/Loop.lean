@@ -311,7 +311,7 @@ theorem memset_step (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S)
     Eventually (step1 Host.exe) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 55 := P.n
   have hlt := A.lt
   have I := A.I
   have hlivep : (pbuf, 192 * nOf m0) ∈ σc.live := by
@@ -527,7 +527,7 @@ theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
     Eventually (step1 Host.exe) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 55 := P.n
   have I := T.I
   have hlt := T.lt
   have hn : 0 < nOf m0 := by omega
@@ -663,7 +663,7 @@ theorem next_step (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
       Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 55 := P.n
   have hlt := V.lt
   have I := V.I
   have hk18 : b18.IsInfixAt Host.prog (k + b18Offset) := b18_in_code.trans hp.1 (List.cons_ne_nil _ _)

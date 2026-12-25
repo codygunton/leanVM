@@ -107,7 +107,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     Eventually (step1 Host.exe) (Done rt S σ s m0) st := by
   have hT := P.T'
   have htop := P.top
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 55 := P.n
   have I := E.I
   have hk19 : b19.IsInfixAt Host.prog (k + b19Offset) := b19_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := oEnv_wf P I.fr.1
@@ -304,7 +304,7 @@ theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) (hmal : MallocSpec rt S)
     (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
     SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) :=
-  polyEval_spec hp hdk (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
+  polyEval_spec hp hdk (fun σ x ↦ (powers_spec hpp hmal σ x).orStop) hmal hset hmove hfree σ s
 
 end
 

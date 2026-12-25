@@ -411,7 +411,7 @@ theorem from_b1 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
       Ed rt S σ s m0 pbuf σc buf cap st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 55 := P.n
   refine I.run hdk P hpc hk1 p1.run (ret := 0) (fun _ h ↦ by rw [p1_exit] at h; cases h)
     fun st1 hm1 hpc1 hdf1 ↦ ?_
   rw [p1_exit] at hpc1
