@@ -21,16 +21,18 @@ open NativeRustcX64
 @[expose] public section
 
 /-- The state `σ` that also owns the bytes `H`. -/
-def RtState.guard (σ : RtState) (H : BitVec 64 → Prop) : RtState where
-  own p := σ.own p ∨ H p
-  live := σ.live
+def RtState.guard (σ : RtState) (H : BitVec 64 → Prop) : RtState :=
+  { σ with own := fun p => σ.own p ∨ H p }
 
-/-- The runtime `rt` at `σ` whose invariant also says that no byte of `H` is data memory. -/
+/-- The runtime `rt` at `σ` whose invariant also says that no byte of `H` is data memory, and that
+the state names `σ`'s threads. -/
 def Runtime.guard (rt : Runtime) (σ : RtState) (H : BitVec 64 → Prop) : Runtime where
-  Inv σ' d := (∀ p, σ.own p ∨ H p → σ'.own p) ∧ rt.Inv σ d ∧ ∀ p, H p → (d.get? p).isNone
-  inv_frame := fun _ d d' ⟨ho, hi, hh⟩ hs =>
+  budget := rt.budget
+  Inv σ' d := (∀ p, σ.own p ∨ H p → σ'.own p) ∧ rt.Inv σ d ∧ (∀ p, H p → (d.get? p).isNone) ∧ SameThreads σ σ'
+  inv_frame := fun _ d d' ⟨ho, hi, hh, ht⟩ hs =>
     ⟨ho, rt.inv_frame σ d d' hi fun p hp => hs p (ho p (.inl hp)), fun p hp => by
-      rw [hs p (ho p (.inr hp))]; exact hh p hp⟩
+      rw [hs p (ho p (.inr hp))]; exact hh p hp, ht⟩
+  inv_tls := fun _ _ _ ⟨_, _, _, h1, h2⟩ ⟨_, _, _, h3, h4⟩ => ⟨h3.trans h1.symm, h4.trans h2.symm⟩
 
 variable {σ : RtState} {H : BitVec 64 → Prop} {m : MachineData}
 
@@ -46,7 +48,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat}
 theorem RtPre.guard (h : RtPre rt S σ m) (hH : ∀ p, H p → (m.dmem.get? p).isNone) :
     RtPre (rt.guard σ H) S (σ.guard H) m := by
   obtain ⟨hst, hi, ⟨ho, hd, hl⟩, hs, ⟨hg, hgl, hgp⟩, hgs⟩ := h
-  exact ⟨hst, ⟨fun _ h => h, hi, hH⟩,
+  exact ⟨hst, ⟨fun _ h => h, hi, hH, rfl, rfl⟩,
     ⟨fun b hb i hin => RtState.not_guard hH ((hl b hb).1 i hin) (ho b hb i hin), hd, hl⟩,
     fun p hp => RtState.not_guard hH (hst.2.2.isSome_of_inRange hp) (hs p hp),
     ⟨fun l hl => ⟨(hg l hl).1, (hg l hl).2.1, fun i hin =>
@@ -65,10 +67,10 @@ theorem RtPost.of_guard {G : BitVec 64 → Prop} {m' : MachineData}
     (hH : ∀ p, H p → (m.dmem.get? p).isNone)
     (h : RtPost (rt.guard σ H) S (σ.guard H) (σ.guard H) G m m') :
     RtPost rt S σ σ G m m' ∧ ∀ p, H p → (m'.dmem.get? p).isNone := by
-  obtain ⟨hsv, ⟨-, hi, hn⟩, ⟨ho, hd, hl⟩, hso, -, ⟨hg, hgl, hgp⟩⟩ := h
+  obtain ⟨hsv, ⟨-, hi, hn, -⟩, ⟨ho, hd, hl⟩, hso, -, ⟨hg, hgl, hgp⟩, -⟩ := h
   refine ⟨⟨hsv, hi, ⟨fun b hb i hin h => ho b hb i hin (.inl h), hd, hl⟩, fun p hp => hso p fun h => ?_,
     fun _ h => .inl h, ⟨fun l hl => ⟨(hg l hl).1, (hg l hl).2.1, fun i hin h => (hg l hl).2.2 i hin (.inl h)⟩,
-      hgl, hgp⟩⟩, hn⟩
+      hgl, hgp⟩, rfl, rfl⟩, hn⟩
   rcases h with (h | h) | h | h | h
   · exact hp (.inl h)
   · exact hp (.inr (.inr (.inr (hH p h))))

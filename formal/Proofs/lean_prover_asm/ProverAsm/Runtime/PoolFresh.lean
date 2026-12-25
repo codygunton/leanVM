@@ -50,7 +50,7 @@ theorem not_poolMem_one (q : BitVec 64) : ¬ PoolMem pool wp 1 d q := fun h ↦ 
 theorem PoolReady.of_fresh_one (ht : TopologyAt 1 d) (h : PoolFresh σ cell sc d) :
     PoolReady σ 1 pool wp cell sc d := by
   obtain ⟨-, hnp, hmap, -, -, hcell, hnw, hw, htls, hgot⟩ := h
-  exact ⟨⟨ht, fun h2 ↦ absurd h2 (by decide), ⟨0, hw, by decide⟩, htls, hcell, hnw,
+  exact ⟨⟨ht, fun h2 ↦ absurd h2 (by decide), hw, htls, hcell, hnw,
     fun h2 ↦ absurd h2 (by decide), fun i hi ↦ hmap i (Nat.lt_of_lt_of_le hi (by decide)), hnp⟩, hgot⟩
 
 end

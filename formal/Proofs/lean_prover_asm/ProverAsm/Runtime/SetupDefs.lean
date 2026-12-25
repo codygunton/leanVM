@@ -6,8 +6,9 @@ public import Bridge.ProverAsm.Statement.Runtime
 # What the setups of `TOPOLOGY` and `POOL` and `hashmap_random_keys` read of the image
 
 A copy of group F's trusted text (`b-u9b-f1-held` at `fadd246086`:
-`Runtime/Libc.lean`, `Runtime/Tls.lean` and `Runtime/Pool.lean`), byte for byte, so that `ExecOnce/EntrySetup.lean` can prove these facts of an entry before that
-text is here. No statement reads this file. It goes when the text comes.
+`Runtime/Libc.lean`, `Runtime/Tls.lean` and `Runtime/Pool.lean`), so that `ExecOnce/EntrySetup.lean` can prove these facts of an entry before that
+text is here. No statement reads this file. It goes when the text comes. Two clauses differ from the copy: `TopoImage` and
+`SpawnHooksIndex` name std's private statics by the lists of the two setups' contracts, `topoStatics` and `spawnStatics`.
 -/
 
 namespace ProverAsm.Runtime
@@ -273,7 +274,7 @@ def topoMessages : List Label :=
 /-- **What `TOPOLOGY`'s setup reads of the loaded image**, at its entry `m`, with `S` bytes of stack, the runtime at `σ`
 and the thread's block of thread-local storage at `tb`:
 - each region of `topoImageReads` data memory that does not wrap around, off the stack and the return address, none of
-  it the runtime's, and none of it a byte that the setup writes: `TOPOLOGY`, `KEYS`, `hrkWrites`, std's private statics;
+  it the runtime's, and none of it a byte that the setup writes: `TOPOLOGY`, `KEYS`, `hrkWrites`, `topoStatics`;
 - the GOT slots of `topoLibcSyms` holding the functions the loader binds, and `statx`'s holding it or `0`;
 - the offset in `KEYS`' `tls_index` `0` (a local-dynamic access: `__tls_get_addr` gives the module's block);
 - the addresses' alignments;
@@ -286,7 +287,7 @@ All are facts of the image and the loader. -/
 def TopoImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   (∀ r ∈ topoImageReads, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ p, InRange r.1 r.2 p →
     ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ¬ InRange (addrOf topologyLabel) 24 p ∧ ¬ InRange (keysCell tb) keysBytes p ∧
-      ¬ StdStatic tb p ∧ ∀ w ∈ hrkWrites, ¬ InRange w.1 w.2 p) ∧
+      ¬ InStatics (topoStatics tb) p ∧ ∀ w ∈ hrkWrites, ¬ InRange w.1 w.2 p) ∧
     (∀ l ∈ topoLibcSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
     (WordAt m.dmem (gotAddr "statx") 8 (Kraken.label! "statx").toBitVec.toNat ∨ WordAt m.dmem (gotAddr "statx") 8 0) ∧
     WordAt m.dmem ((Kraken.label! keysTlsIndexLabel).toBitVec + 8#64) 8 0 ∧
@@ -312,6 +313,10 @@ def TopoImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : Mac
     JumpTab m.dmem ".LJTI977_0" 6 (fun i ↦ [".LPathComponentEq_3", ".LPathComponentEq_12", ".LPathComponentEq_11",
       ".LPathComponentEq_3", ".LPathComponentEq_12", ".LPathComponentEq_11"].getD i "")
 
+/-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
+def spawnHooksTlsIndexLabel : Label :=
+  "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@TLSLD"
+
 /-- **`SPAWN_HOOKS`' `tls_index` at the entry `m` of a setup that spawns**: 16 bytes of data memory that do not wrap
 around, the offset word `0` (a local-dynamic access: `__tls_get_addr` gives the module's block), off the stack and
 the return address, none of the runtime's, and none of the bytes the setup writes. The loaded image's. -/
@@ -319,7 +324,7 @@ def SpawnHooksIndex [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m
   Mapped m.dmem (addrOf spawnHooksTlsIndexLabel) 16 ∧ NoWrap (addrOf spawnHooksTlsIndexLabel) 16 ∧
     WordAt m.dmem (addrOf spawnHooksTlsIndexLabel + 8#64) 8 0 ∧
     ∀ q, InRange (addrOf spawnHooksTlsIndexLabel) 16 q →
-      ¬ scratchRet m S q ∧ ¬ σ.own q ∧ ¬ StdStatic tb q ∧ ¬ InRange (addrOf poolLabel) 16 q
+      ¬ scratchRet m S q ∧ ¬ σ.own q ∧ ¬ InStatics (spawnStatics tb) q ∧ ¬ InRange (addrOf poolLabel) 16 q
 
 end
 

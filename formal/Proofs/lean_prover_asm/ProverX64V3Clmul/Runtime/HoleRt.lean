@@ -32,16 +32,21 @@ open NativeRustcX64 ProverAsm.Runtime
 def HoleFree (d0 : DataMem) (p : BitVec 64) : Prop := InHole p ∧ (d0.get? p).isNone
 
 /-- The runtime's state `σ`, owning the hole's unmapped bytes too. -/
-def withHole (σ : RtState) (d0 : DataMem) : RtState := ⟨fun p ↦ σ.own p ∨ HoleFree d0 p, σ.live⟩
+def withHole (σ : RtState) (d0 : DataMem) : RtState :=
+  { σ with own := fun p ↦ σ.own p ∨ HoleFree d0 p }
 
 /-- The runtime `rt`, whose invariant also says that the hole's bytes unmapped in `d0` still are. -/
 def holeRt (rt : Runtime) (d0 : DataMem) : Runtime where
+  budget := rt.budget
   Inv σ d := ∃ σ0, σ = withHole σ0 d0 ∧ rt.Inv σ0 d ∧ ∀ p, HoleFree d0 p → (d.get? p).isNone
   inv_frame := by
     rintro _ d d' ⟨σ0, rfl, hi, hn⟩ h
     refine ⟨σ0, rfl, rt.inv_frame σ0 d d' hi fun p hp ↦ h p (Or.inl hp), fun p hp ↦ ?_⟩
     rw [h p (Or.inr hp)]
     exact hn p hp
+  inv_tls := by
+    rintro _ _ d ⟨σ0, rfl, hi, -⟩ ⟨σ1, rfl, hi', -⟩
+    exact rt.inv_tls σ0 σ1 d hi hi'
 
 end
 
@@ -111,10 +116,10 @@ theorem rtPre_withHole (h : RtPre rt S σ m) : RtPre (holeRt rt m.dmem) S (withH
 /-- **A runtime call's `RtPost` that leaves the hole alone**, with the hole owned. -/
 theorem rtPost_hole (h : RtPost rt S σ0 σ1 G m m') (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone)
     (hk : HoleKept m m') : RtPost (holeRt rt d0) S (withHole σ0 d0) (withHole σ1 d0) G m m' := by
-  obtain ⟨hsv, hi, hl, hso, ho, hg⟩ := h
+  obtain ⟨hsv, hi, hl, hso, ho, hg, ht⟩ := h
   have hn' : ∀ q, HoleFree d0 q → (m'.dmem.get? q).isNone := fun q h ↦ hk q h.1 (hn q h)
   have hlg := live_got_hole hl hg hn'
-  refine ⟨hsv, ⟨σ1, rfl, hi, hn'⟩, hlg.1, fun q hq ↦ hso q fun h ↦ hq ?_, fun q hq ↦ ?_, hlg.2⟩
+  refine ⟨hsv, ⟨σ1, rfl, hi, hn'⟩, hlg.1, fun q hq ↦ hso q fun h ↦ hq ?_, fun q hq ↦ ?_, hlg.2, ht⟩
   · rcases h with h | h
     · exact Or.inl (own_withHole.mpr (Or.inl h))
     · exact Or.inr h
@@ -145,10 +150,10 @@ theorem malloc_hole (h : MallocSpec rt S) : MallocSpec (holeRt rt d0) S := by
 /-- **`posix_memalign`'s contract with the hole owned.** -/
 theorem posix_memalign_hole (h : PosixMemalignSpec rt S) : PosixMemalignSpec (holeRt rt d0) S := by
   intro σ m hm
-  obtain ⟨hpre, ha, hm, hnw, hout, hg, hpos, hdf⟩ := hm
+  obtain ⟨⟨hpre, ha, hm, hnw, hout, hg, hpos⟩, hdf⟩ := hm
   obtain ⟨σ0, rfl, hpre0, hn⟩ := rtPre_hole hpre
-  refine (h σ0 m ⟨hpre0, ha, hm, hnw, fun i hi ↦ ⟨fun ho ↦ (hout i hi).1 (own_withHole.mpr (Or.inl ho)),
-    (hout i hi).2⟩, hg, hpos, hdf⟩).mono fun st hst ↦ ?_
+  refine (h σ0 m ⟨⟨hpre0, ha, hm, hnw, fun i hi ↦ ⟨fun ho ↦ (hout i hi).1 (own_withHole.mpr (Or.inl ho)),
+    (hout i hi).2⟩, hg, hpos⟩, hdf⟩).mono fun st hst ↦ ?_
   obtain ⟨hpc, hrsp, ⟨σ1, hres, hk⟩, hdf'⟩ := hst
   refine ⟨hpc, hrsp, ⟨withHole σ1 d0, ?_, hk⟩, hdf'⟩
   rcases hres with ⟨h0, q, hrt, hng, hw, hh, hal, hl⟩ | ⟨h0, hrt, hl⟩
