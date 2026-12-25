@@ -18,8 +18,7 @@ conjunct, copied here) and REJECTED by the new one, so the length conjunct is wh
 - two sections before the checked code, one short (`[2]`) and one long (`[1, 0, 1]`): the flattened total
   is right again at `f`, so `f`'s byte sum holds, while every directive between them reads its
   neighbour's size.
-The valid section before the checked code is accepted by both. NOT COMPILED: no result is claimed until
-the dev build runs these `#guard`s. The lemmas are in Bridge/Elf/X64/BinaryBridge.lean
+The valid section before the checked code is accepted by both. The lemmas are in Bridge/Elf/X64/BinaryBridge.lean
 (`structuralOkExt_dirSizes`, `structuralOkExt_nil`, `sortedSectionsExt_dirSizes`, `flattenDirSizes_getElem?`).
 -/
 
@@ -63,11 +62,14 @@ def manyAfter : List (FlatSec Instr ConstExpr) := [xsec 0x2000 "x" [1, 0, 1]]
 /-- One section short and one long (each sum 2), both before the checked code. -/
 def compensating : List (FlatSec Instr ConstExpr) := [xsec 0x1000 "x" [2], xsec 0x1004 "y" [1, 0, 1]]
 
-#guard oldOk spec lay valid && lay.structuralOkExt spec valid
-#guard oldOk spec lay fewAfter && !lay.structuralOkExt spec fewAfter
-#guard oldOk spec lay manyAfter && !lay.structuralOkExt spec manyAfter
-#guard oldOk spec lay compensating && !lay.structuralOkExt spec compensating
--- No further section: as `structuralOk`.
-#guard lay.structuralOkExt spec [] == lay.structuralOk spec
+theorem valid_accepted : (oldOk spec lay valid && lay.structuralOkExt spec valid) = true := by decide +kernel
+theorem fewAfter_refused : (oldOk spec lay fewAfter && !lay.structuralOkExt spec fewAfter) = true := by
+  decide +kernel
+theorem manyAfter_refused : (oldOk spec lay manyAfter && !lay.structuralOkExt spec manyAfter) = true := by
+  decide +kernel
+theorem compensating_refused : (oldOk spec lay compensating && !lay.structuralOkExt spec compensating) = true := by
+  decide +kernel
+/-- No further section: as `structuralOk`. -/
+theorem nil_eq : (lay.structuralOkExt spec [] == lay.structuralOk spec) = true := by decide +kernel
 
 end ProverAsm.Statement.X64.LayoutTest
