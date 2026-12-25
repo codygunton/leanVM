@@ -54,7 +54,7 @@ def check(asm, cfg: dict, dump: list[str] | None) -> tuple[int, str]:
             json.dump(cfg, f)
         out, err = io.StringIO(), io.StringIO()
         try:
-            lean = rc.Lean(rc.DEFAULT_LEAN)
+            lean = rc.Lean(rc.DEFAULT_LEAN, [os.path.join(HERE, r) for c in cfg["contracts"] for r in c.get("lean", [])])
             if dump is not None:
                 dp = os.path.join(d, "tables.tsv")
                 with open(dp, "w", encoding="utf-8") as f:
@@ -315,6 +315,54 @@ def main() -> int:
     case("direct: the Location not in `unstated` fails", check(asm, direct_cfg(with_loc=False), ddump), 1,
          f"cpu::segments::run: `{loc}` (lea), a direct read of `{seg_sym}`, not stated")
     case("direct: with assumes, its direct reads stated: passes", check(asm, direct_cfg({"assumes": callees}), ddump), 0)
+    # The 4 stated through `labels` and `lean` (Lean `Label` definitions, as lane B states them), not a dump list.
+    with tempfile.TemporaryDirectory() as defs:
+        names = {lab: f"segOwn{i}Label" for i, lab in enumerate(own4)}
+        with open(os.path.join(defs, "Own.lean"), "w", encoding="utf-8") as f:
+            f.write("".join(f'def {n} : Label := "{lab}"\n' for lab, n in names.items()))
+        def by_labels(labs: list[str]) -> dict:
+            c = direct_cfg({"tables": ["runRoData"], "labels": [names[lab] for lab in labs]})
+            next(e for e in c["contracts"] if e["name"] == "cpu::segments::run")["lean"] = [defs]
+            return c
+        case("direct: the 4 stated through labels and lean: passes", check(asm, by_labels(own4), fdump), 0)
+        for dropped in own4:
+            kind = "+".join(sorted(asm.reads[seg][dropped][0]))
+            case(f"direct: {dropped} dropped from labels fails, naming it",
+                 check(asm, by_labels([lab for lab in own4 if lab != dropped]), fdump), 1,
+                 f"cpu::segments::run: `{dropped}` ({kind}), a direct read of `{seg_sym}`, not stated")
+    # Lane B's Part A case 5, literally (FixRunRo-negcases.md, "Fixture inputs"): its own Lean root, definitions,
+    # assembly with LOC_OP = movq and config, clean true. No dump: --fail-on-missing also reports that, and the case
+    # asserts the stale-`unstated` line.
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "root", "Runtime"))
+        os.makedirs(os.path.join(d, "defs"))
+        files = {"root/Tables.lean": 'def tableAlign (l : Label) : Nat :=\n  if l ∈ [".LCPI0_0"] then 16 else 1\n',
+                 "root/Runtime/Basic.lean": 'def stopEntries : List Label := [\n    "abort"]\n',
+                 "defs/Vt.lean": 'def fixtureVt : Label := ".Lanon.aa.1"\n',
+                 "a5.s": "\t.text\n\t.type\t_RNvEntry,@function\n_RNvEntry:\n\tleaq\t.Lanon.aa.1(%rip), %rax\n"
+                         "\tmovq\t%rax, 520(%rsp)\n\tmovq\t.Lanon.aa.2(%rip), %rcx\n\tmovq\t%rcx, 432(%rsp)\n\tretq\n"
+                         "\t.section\t.data.rel.ro..Lanon.aa.1,\"aw\",@progbits\n\t.p2align\t3, 0x0\n.Lanon.aa.1:\n"
+                         "\t.quad\t0\n\t.quad\t8\n\t.quad\t8\n\t.quad\t_RNvShim\n\t.size\t.Lanon.aa.1, 32\n"
+                         "\t.section\t.data.rel.ro..Lanon.aa.2,\"aw\",@progbits\n\t.p2align\t3, 0x0\n.Lanon.aa.2:\n"
+                         "\t.quad\t.Lanon.aa.3\n\t.asciz\t\"T\\000\\000\\000\\000\\000\\000\\000R\\002\\000\\000,\\000\\000\"\n"
+                         "\t.size\t.Lanon.aa.2, 24\n"}
+        for p, body in files.items():
+            with open(os.path.join(d, p), "w", encoding="utf-8") as f:
+                f.write(body)
+        cfg = {"contracts": [{"name": "entry", "entry": "_RNvEntry", "tables": [], "labels": ["fixtureVt"],
+                              "lean": [os.path.join(d, "defs")], "clean": True}],
+               "unstated": [{"class": "panic Location", "note": "spilled, address only", "labels": [".Lanon.aa.2"]}]}
+        cp = os.path.join(d, "a5.json")
+        with open(cp, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = rc.mode_check(rc.Asm(os.path.join(d, "a5.s")),
+                                 rc.Lean(os.path.join(d, "root"), [os.path.join(d, "defs")]), cp, None, False, True)
+        want = ("`unstated` labels no contract reads unstated, address only and not as a panic's operand (drop them): "
+                ".Lanon.aa.2")
+        results.append(("lane B A5: the Location loaded (movq), clean true: exit 1, stale unstated",
+                        code == 1 and want in err.getvalue(), f"rc {code}"))
     i_loc = text.index("\tleaq\t.Lanon.fa7bb112913a791c48da4d7d7df50f96.331(%rip), %rax")
     x = sorted(lab for lab in callee_only if lab in asm.data)[0]
     with tempfile.TemporaryDirectory() as d:
