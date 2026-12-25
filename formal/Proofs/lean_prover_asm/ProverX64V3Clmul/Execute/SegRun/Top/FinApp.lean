@@ -53,7 +53,7 @@ private theorem hdr_eq {d : DataMem} {a : BitVec 64} {h h' : VecHdr}
   rw [e1, e2]
 
 /-- Two blocks of a byte or more apart do not start at one address. -/
-private theorem ne_of_apart {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) (hn : 0 < n)
+theorem start_ne_of_apart {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) (hn : 0 < n)
     (hk : 0 < k) : a ≠ b := by
   intro e
   subst e
@@ -179,7 +179,7 @@ theorem AtFin.appRowSet (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
         rwa [h0] at this
       omega
     have hap := (List.pairwise_append.1 (hpIn _ (hZmem tb))).2.2 _ (hOut0 tb hc) _ (hChunk tb i hi')
-    exact ne_of_apart hap (hpos _ (hZrs tb _ (hOut tb hc))) (hpos _ (hChunkRS tb i hi')) hp.symm
+    exact start_ne_of_apart hap (hpos _ (hZrs tb _ (hOut tb hc))) (hpos _ (hChunkRS tb i hi')) hp.symm
   · -- chunkInj
     have hj : i < (Z tb).1.chunks.length := by rw [← eC]; exact hi
     have hj' : i' < (Z tb).1.chunks.length := by rw [← eC]; exact hi'
@@ -188,7 +188,7 @@ theorem AtFin.appRowSet (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
     have key : ∀ a b (ha : a < (Z tb).1.chunks.length) (hb : b < (Z tb).1.chunks.length), a < b →
         ((Z tb).1.chunks[a]).ptr ≠ ((Z tb).1.chunks[b]).ptr := fun a b ha hb hab ↦ by
       have hap := List.pairwise_iff_getElem.1 hpC a b ha hb hab _ (hBlk tb a ha) _ (hBlk tb b hb)
-      exact ne_of_apart hap (hpos _ (hChunkRS tb a ha)) (hpos _ (hChunkRS tb b hb))
+      exact start_ne_of_apart hap (hpos _ (hChunkRS tb a ha)) (hpos _ (hChunkRS tb b hb))
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact key i i' hj hj' hlt
     · exact fun e ↦ key i' i hj' hj hlt e.symm
@@ -202,8 +202,8 @@ theorem AtFin.appRowSet (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
       exact List.pairwise_iff_getElem.1 hpX _ _ (hl u) (hl v) huv x hx w hw
     have hap : y.1 ≠ z.1 := by
       rcases Nat.lt_or_gt_of_ne hne' with hlt | hlt
-      · exact ne_of_apart (hcross tb t hlt y hy z hz) (hpos _ (hZrs tb _ hy)) (hpos _ (hZrs t _ hz))
-      · exact fun e ↦ ne_of_apart (hcross t tb hlt z hz y hy) (hpos _ (hZrs t _ hz))
+      · exact start_ne_of_apart (hcross tb t hlt y hy z hz) (hpos _ (hZrs tb _ hy)) (hpos _ (hZrs t _ hz))
+      · exact fun e ↦ start_ne_of_apart (hcross t tb hlt z hz y hy) (hpos _ (hZrs t _ hz))
           (hpos _ (hZrs tb _ hy)) e.symm
     exact hap (ey.trans ez.symm)
 
@@ -294,7 +294,7 @@ theorem AtFin.appSfBlks (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
   have hP : ∀ b ∈ A.sfBlks, 0 < b.2 := fun b hb ↦ (so.apart.2.2 b (hL b hb)).2.2.2.2.1
   refine ⟨fun b hb ↦ ⟨hL b hb, hP b hb⟩, fun b hb hs ↦ ?_, fun b hb i hi q hq ↦
     hlo.not_inRange so.apart (fun x hx ↦ so.live_of_lv hx) hlive (hlv b hb) hi hq⟩
-  exact ne_of_apart ((key b hb).2 b hs) (hP b hb) (hP b hb) rfl
+  exact start_ne_of_apart ((key b hb).2 b hs) (hP b hb) (hP b hb) rfl
 
 /-- **The `RowSet`'s 192 bytes at `ra + 48` do not wrap**: inside the run's 288 at `ra`
 (`AtFin.objs`). -/

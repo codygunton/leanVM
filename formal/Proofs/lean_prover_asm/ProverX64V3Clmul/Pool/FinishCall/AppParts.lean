@@ -56,11 +56,25 @@ structure AppSfBlks (A : ASrc) (σ : RtState) (h0 : VecHdr) (T : Nat) (lines : N
   blkLines : ∀ b ∈ A.sfBlks, ∀ i < T, ∀ q, InRange b.1 b.2 q →
     ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
 
+/-- **The outputs' blocks `Bs`** (`AppSite`'s `live`, `blkSteps`, `blkLines` for `A.Bs`, `bsOther`,
+`rsB`, `rsNw`): live, of a byte or more, none of `steps`' block, in no line, none of the `RowSet`'s;
+output `j`'s table `tb` `Rows`' pointer and length (16 bytes at `48 + H + 8`) in one of them, not
+wrapping. -/
+structure AppBs (A : ASrc) (σ : RtState) (h0 : VecHdr) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (base : BitVec 64) (L : Nat) : Prop where
+  liveBs : ∀ b ∈ A.Bs, b ∈ σ.live ∧ 0 < b.2
+  blkStepsBs : ∀ b ∈ A.Bs, b ∉ h0.block 200
+  blkLinesBs : ∀ b ∈ A.Bs, ∀ i < T, ∀ q, InRange b.1 b.2 q →
+    ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
+  bsOther : ∀ b ∈ A.Bs, b ∉ A.sfBlks
+  rsB : ∀ tb : Tbl, ∀ j < L, ∃ b ∈ A.Bs, InBlock b (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
+  rsNw : ∀ tb : Tbl, ∀ j < L, NoWrap (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
+
 section
 variable [Kraken.Labels]
 
-/-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`' and `sfNw`
-(`live`, `blkSteps`, `blkLines` for `A.Bs` only), and `RsWords`. -/
+/-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`'
+and `sfNw`, and `RsWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -74,7 +88,6 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   cp : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 8 (A.cp tb j).toNat
   nc : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 16)) 8 (A.nc tb j)
   cl : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, WordAt d ((A.Q base L 0 tb).vec j c + 16#64) 8 (A.cl tb j c)
-  rsNw : ∀ tb : Tbl, ∀ j < L, NoWrap (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
   vecNw : ∀ tb : Tbl, ∀ j < L, NoWrap (A.cp tb j) (24 * A.nc tb j + 8)
   tasks : ∀ tb : Tbl, 32 * (A.Q base L 0 tb).chunksBefore L < 2 ^ 62
   rowsLt : ∀ tb : Tbl, A.start tb + (A.Q base L 0 tb).rowsBefore L 0 < 2 ^ 62
@@ -82,12 +95,6 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
     WordAt d ((A.Q base L 0 tb).vec j c + 8#64) 8 (A.src tb j c).toNat
   srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
-  liveBs : ∀ b ∈ A.Bs, b ∈ σ.live ∧ 0 < b.2
-  blkStepsBs : ∀ b ∈ A.Bs, b ∉ h0.block 200
-  blkLinesBs : ∀ b ∈ A.Bs, ∀ i < T, ∀ q, InRange b.1 b.2 q →
-    ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
-  bsOther : ∀ b ∈ A.Bs, b ∉ A.sfBlks
-  rsB : ∀ tb : Tbl, ∀ j < L, ∃ b ∈ A.Bs, InBlock b (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
   vecB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b ((A.Q base L 0 tb).vec j c + 8#64) 16
   srcB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs,
     InBlock b (A.src tb j c) (tb.kind.size * A.cl tb j c)
@@ -113,6 +120,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
     {fx : Nat → List (BitVec 64 × Nat)} {L : Nat} {tot : BitVec 64} {seg : Nat → BitVec 64} {P : Nat}
     {d : DataMem} {sv : BitVec 64} {h0 : VecHdr} {rows tbk : BitVec 64} {Sap Sw Sd : Nat}
     (hs : AppRowSet A) (hnw : NoWrap rows 192) (hsf : AppSfBlks A σ h0 T lines)
+    (hbs : AppBs A σ h0 T lines base L)
     (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
     AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd where
   itTbk := hr.itTbk
@@ -131,20 +139,20 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   cp := hr.cp
   nc := hr.nc
   cl := hr.cl
-  rsNw := hr.rsNw
+  rsNw := hbs.rsNw
   vecNw := hr.vecNw
   tasks := hr.tasks
   rowsLt := hr.rowsLt
   srcW := hr.srcW
   srcRows := hr.srcRows
-  live := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.live b) (hr.liveBs b)
-  blkSteps := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkSteps b) (hr.blkStepsBs b)
-  blkLines := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkLines b) (hr.blkLinesBs b)
+  live := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.live b) (hbs.liveBs b)
+  blkSteps := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkSteps b) (hbs.blkStepsBs b)
+  blkLines := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkLines b) (hbs.blkLinesBs b)
   sfApart := hs.sfApart
   chunkNe := hs.chunkNe
   chunkInj := hs.chunkInj
-  bsOther := hr.bsOther
-  rsB := hr.rsB
+  bsOther := hbs.bsOther
+  rsB := hbs.rsB
   vecB := hr.vecB
   srcB := hr.srcB
   offsB := hr.offsB

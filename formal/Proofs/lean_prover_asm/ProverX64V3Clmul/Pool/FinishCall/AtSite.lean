@@ -204,7 +204,7 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
     (len0 : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat) (tbk rows : BitVec 64)
-    (d : DataMem) : Prop where
+    (Bs0 : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   apart : FixupsApart fx L cell
   cntSeg : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
     InRange cell 8 q ∨ InRange cntVtSlot 8 q → ∀ k < L, ¬ segReg fx k q
@@ -214,7 +214,8 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   sf : Sf + 8 ≤ S
   quietRest : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
     QuietRest it T tbs off fx L tot seg P d q
-  app : ∃ A : ASrc, AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
+  app : ∃ A : ASrc, A.Bs = Bs0 ∧
+    AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
 omit [Kraken.Labels] in
 /-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
@@ -252,8 +253,9 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
       QuietBase R S T σ lines d q)
     (hrs : ∀ A : ASrc, RsWords A d rows → AppRowSet A) (hrnw : NoWrap rows 192)
     (hsfb : ∀ A : ASrc, RsWords A d rows → AppSfBlks A σ h0 T lines)
+    {Bs0 : List (BitVec 64 × Nat)} (hbs : ∀ A : ASrc, A.Bs = Bs0 → RsWords A d rows → AppBs A σ h0 T lines base L)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
-      tbk rows d) :
+      tbk rows Bs0 d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
       len0 B0 ln nl tbk rows d where
   fix :=
@@ -320,8 +322,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   srcSteps := O.srcSteps
   stkLive := Fr.stkLive
   app := by
-    obtain ⟨A, hA⟩ := N.app
-    exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) hA⟩
+    obtain ⟨A, hB, hA⟩ := N.app
+    exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) (hbs A hB hA.words) hA⟩
 
 end
 

@@ -48,7 +48,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
-  StepsSite StepsApart OutsSite QuietBase stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
+  StepsSite StepsApart OutsSite QuietBase AppBs stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
@@ -419,6 +419,101 @@ theorem AtFin.quietBase (h : AtFin c s t yp p n es' bl own σ tb st) {L : Nat} {
   · obtain ⟨b, hb, hin'⟩ := hsrc j hj q hin
     exact hblk b (List.mem_append_right _ hb) q hin'
 
+omit [Host] in
+/-- `n` bytes from `x`, `k` of them past `x` below `2 ^ 64`: `x + k`'s number is `x`'s plus `k`. -/
+private theorem toNat_add_of {x : BitVec 64} {k : Nat} (h : x.toNat + k < 2 ^ 64) :
+    (x + BitVec.ofNat 64 k).toNat = x.toNat + k := by
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left k _) h), Nat.mod_eq_of_lt h]
+
+omit [Host] in
+private theorem out_offs {j L H : Nat} (hj : j < L) (hH : H ≤ 160) :
+    584 * j < 584 * L ∧ 584 * j + 48 < 584 * L ∧ 584 * j + (48 + (H + 8)) < 584 * L := by
+  omega
+
+omit [Host] in
+private theorem out_inBlock {x j L H : Nat} (hj : j < L) (hH : H ≤ 160) :
+    x ≤ x + 584 * j + 48 + (H + 8) ∧ x + 584 * j + 48 + (H + 8) + 16 ≤ x + 584 * L := by
+  omega
+
+omit [Host] in
+private theorem tbl_H_le (tb : ProverX64V3Clmul.Trace.Append.Tbl) : tb.H ≤ 160 := by
+  cases tb <;> decide
+
+omit [Host] in
+/-- A block of a byte or more holds its first byte. -/
+private theorem inRange_first' {b : Region} (h : 0 < b.2) : InRange b.1 b.2 b.1 := by
+  show (b.1 - b.1).toNat < b.2
+  rw [BitVec.sub_self]
+  simpa using h
+
+/-- **The outputs' blocks at `AtFin`** (`AppBs`, `Bs` the blocks `own`): live and of a byte or more
+(`AtFin.ownLive`), none of `steps`' block (`AtFin.ownSep`), in no line (`LinesOffLv.not_inRange`),
+none of the `RowSet`'s (those are `bl`'s, `AtFin.sfBlk_sep`, and `bl` and `own` are apart,
+`AtFin.objs`); output `j`'s table `tb` `Rows`' pointer and length in the outputs' block `(base, 584 L)`
+(`AtFin.model`), not wrapping. -/
+theorem AtFin.appBs (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr} {len0 : Nat}
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) {lines : Nat → BitVec 64 × Nat}
+    (hlive : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
+    (hlo : LinesOffLv c.threads lines (bl ++ own)) {it base : BitVec 64} {L T : Nat}
+    (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) {A : Pool.FinishCall.ASrc}
+    (hB : A.Bs = own) (hw : Pool.FinishCall.RsWords A st.data.dmem (c.ra + 48#64)) :
+    AppBs A σ h0 c.threads lines base L := by
+  have so := h.base.sofar
+  obtain ⟨_, gs, _, ob, _, -, -, -, -, -, -, hown, -, h24, -, h16, -⟩ := h.model
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have hob : (base, 584 * L) ∈ own := by
+    rw [eb, eL]
+    exact hown
+  have nob : NoWrap base (584 * L) := (h.ownSep hhdr hob).1
+  obtain ⟨-, hpw⟩ := h.objs.1
+  obtain ⟨-, -, hxo⟩ := List.pairwise_append.1 hpw
+  -- output `j`'s table `tb` `Rows`' pointer: `base + 584 j + 48 + H + 8`
+  have hA : ∀ (tb' : ProverX64V3Clmul.Trace.Append.Tbl) j, j < L →
+      (Pool.FinishCall.outA base j + 48#64 + BitVec.ofNat 64 (tb'.H + 8)).toNat =
+        base.toNat + 584 * j + 48 + (tb'.H + 8) := fun tb' j hj ↦ by
+    obtain ⟨o1, o2, o3⟩ := out_offs hj (tbl_H_le tb')
+    have e1 := toNat_add_of (x := base) (k := 584 * j) (Nat.lt_of_lt_of_le (Nat.add_lt_add_left o1 _) nob)
+    have b2 : (base + BitVec.ofNat 64 (584 * j)).toNat + 48 < 2 ^ 64 := by
+      rw [e1, Nat.add_assoc]
+      exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left o2 _) nob
+    have e2 := toNat_add_of b2
+    have b3 : (base + BitVec.ofNat 64 (584 * j) + BitVec.ofNat 64 48).toNat + (tb'.H + 8) < 2 ^ 64 := by
+      rw [e2, e1, Nat.add_assoc, Nat.add_assoc]
+      exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left o3 _) nob
+    have e3 := toNat_add_of b3
+    show (base + BitVec.ofNat 64 (584 * j) + BitVec.ofNat 64 48 + BitVec.ofNat 64 (tb'.H + 8)).toNat = _
+    rw [e3, e2, e1]
+  refine ⟨?_, ?_, ?_, ?_, fun tb' j hj ↦ ?_, fun tb' j hj ↦ ?_⟩
+  · rw [hB]
+    exact h.ownLive
+  · rw [hB]
+    intro b hb hs
+    have hq := inRange_first' (h.ownLive b hb).2
+    exact ((h.ownSep hhdr hb).2 b.1 hq).2 ⟨b, hs, hq⟩
+  · rw [hB]
+    exact fun b hb i hi q hq ↦
+      hlo.not_inRange so.apart (fun x hx ↦ so.live_of_lv hx) hlive (List.mem_append_right _ hb) hi hq
+  · rw [hB]
+    intro b hb hsf
+    obtain ⟨tb', -, hb'⟩ := List.mem_flatMap.1 hsf
+    have hbl := (h.sfBlk_sep hw hhdr tb' b hb').1
+    exact start_ne_of_apart (hxo b (List.mem_append_right _ hbl) b hb)
+      (h.ownLive b hb).2 (h.ownLive b hb).2 rfl
+  · obtain ⟨i1, i2⟩ := out_inBlock (x := base.toNat) hj (tbl_H_le tb')
+    refine ⟨(base, 584 * L), by rw [hB]; exact hob, ?_, ?_⟩
+    · show base.toNat ≤ _
+      rw [hA tb' j hj]
+      exact i1
+    · show _ ≤ base.toNat + 584 * L
+      rw [hA tb' j hj]
+      exact i2
+  · obtain ⟨-, i2⟩ := out_inBlock (x := base.toNat) hj (tbl_H_le tb')
+    show _ + 16 ≤ 2 ^ 64
+    rw [hA tb' j hj]
+    exact Nat.le_trans i2 nob
+
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
   have hp := h.base.sofar.rtPre
@@ -648,7 +743,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
     (hsrc : SrcIn own L ln nl) (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
-      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
+      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) own st.data.dmem) :
     FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
       tbs off lines fx sb c.la h0 len0 B0 ln nl tbk (c.ra + 48#64) st.data.dmem := by
   obtain ⟨_, hs⟩ := h.slots
@@ -663,7 +758,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
     rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
     (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) (fun _ hw ↦ h.appRowSet hw)
-    h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo) N
+    h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)
+    (fun _ hB hw ↦ h.appBs hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hcut.head hB hw) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -693,7 +789,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
     (hsrc : SrcIn own L ln nl) (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
-      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
+      lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) own st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
