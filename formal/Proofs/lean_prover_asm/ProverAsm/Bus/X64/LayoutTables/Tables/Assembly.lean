@@ -42,8 +42,9 @@ in order: from `bEnd` (KECCAK's columns split, its `Flushes` at the frame's 88) 
 stop entry. `tables_spec` is `TablesSpec` from the two, with `PhaseBRest` from the output loop (`outLoop`). It builds
 the contracts of the callees with a proof from their code placed: `keccak_f`, `flushes_arith`, `named`, `col`,
 `state_derived`, `prod`, `pair`, `<E as Mul>::mul`, `clmul`, `E::square`, `add_scaled`, `<Form as Add>::add`,
-`dying_next`, `drop_glue::<[Form]>`, `clone_subtree`, `concat`, `spec_extend`, the four `cols` and `flushes_keccak`'s
-closure `placed`. The other callees' contracts are hypotheses.
+`dying_next`, `drop_glue::<[Form]>`, `clone_subtree`, `concat`, `spec_extend`, the four `cols`, `flushes_keccak`'s
+closure `placed`, `layout_limb` and the drop glue of `array::IntoIter<Option<Form>, 3>`. The other callees' contracts
+are hypotheses.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -155,11 +156,11 @@ theorem tables_stacks {Sr S : Nat} (h : flushesArithStack Sr + 2064 ≤ S) :
 
 /-- **`tables` meets `TablesSpec`**, given the code of `tables` and of its callees placed, and the contracts not
 proved here: the runtime's (`malloc`, `free`, `memset`, `memcpy`, `memmove`, `reserve` and `grow_one`),
-`format_inner`'s, `columns_hint`'s, `layout_limb`'s (within `So`, `limb`'s stack, `Sr ≤ So + 64`), and the
-`bytecode`, `memory_cols`, `memory` and `memory_if_any` methods'; and `value_column`'s jump table's ELF facts
-(`ValueColumnJtElf`). Every callee with a contract proved here runs
-within `Sr` bytes of stack plus its own frames (`placed` within `Sr + 496`); `flushes_arith`'s stack for `Sr` is
-within `S - 2064`; the four `cols` run within `Sc ≥ 152` (`cols9_spec`'s frame, the largest). -/
+`format_inner`'s, and the `bytecode`, `memory_cols`, `memory` and `memory_if_any` methods'; and `value_column`'s jump
+table's ELF facts (`ValueColumnJtElf`, a named hypothesis that the linked-host checks of the pinned image discharge).
+`limb` and `layout_limb` run within `So` (`add`'s stack for `Sr` within `So`). Every callee with a contract proved
+here runs within `Sr` bytes of stack plus its own frames (`placed` within `Sr + 496`); `flushes_arith`'s stack for
+`Sr` is within `S - 2064`; the four `cols` run within `Sc ≥ 152` (`cols9_spec`'s frame, the largest). -/
 theorem tables_spec (hp : Placed code k)
     (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr)
     (hmm : MemmoveSpec Sr) (hres : VerifierReserveSpec rt Sr 24)
@@ -191,7 +192,9 @@ theorem tables_spec (hp : Placed code k)
     {kl : Nat} (hpl : Placed ProverX64V3Clmul.Verifier.FlushesKeccakClosure6.code kl)
     (hSk' : verifierKeccakFStack + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S)
-    (hSo : keccakLimbStack So + 2064 ≤ S) (hll : LayoutLimbSpec rt So) (hSro : Sr ≤ So + 64)
+    (hSo : keccakLimbStack So + 2064 ≤ S) (hSro : formAddStack Sr ≤ So)
+    {kll kid : Nat} (hpll : Placed ProverX64V3Clmul.Verifier.LayoutLayoutLimb.code kll)
+    (hpid : Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter2.code kid)
     {kv : Nat} (hpv : Placed ProverX64V3Clmul.Verifier.LayoutValueColumn.code kv) (helf : ValueColumnJtElf)
     (hSc9 : 152 ≤ Sc) (hSc : Sc + 2064 ≤ S)
     (hScA : Sc + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
@@ -213,15 +216,19 @@ theorem tables_spec (hp : Placed code k)
   have hcl : Clone.CloneSubtreeSpec rt Sr := Clone.clone_subtree_spec hpcl hmal hcpy
   have hcc : ConcatFormsSpec rt Sr := Concat.concat_spec hpcc hmal (Extend.spec_extend_spec hpx hres hcl)
   have hads : AddScaledSpec rt Sr := AddScaled.add_scaled_spec hps hmal hcpy hmm hfree hmul
-  have hadd : FormAddSpec rt Sr :=
-    FormAdd.formAdd_spec hpfa hads (LayoutOf.DyingNext.dyingNext_spec hpdn hfree le_rfl) hfree
+  have hdn : LayoutOf.DyingNext.DyingNextSpec rt (Sr + 64) := LayoutOf.DyingNext.dyingNext_spec hpdn hfree le_rfl
+  have hadd : FormAddSpec rt Sr := FormAdd.formAdd_spec hpfa hads hdn hfree
   have hdrop : DropFormsSpec rt (Sr + 80) := LayoutOf.DropForms.dropForms_spec hpdf hfree le_rfl
   have hnamed : NamedSpec rt Sr := Named.named_spec hpn (hpn.label (j := 0) rfl) hmal hcpy
   have hfa : FlushesArithSpec rt Sr :=
     Arith.flushesArith_spec hpa hc9 hc3 hScA hcol hlA hmal hsd hdA hbc hmc hadd hads hfree hmem hdrop hxA
   have hSl : layoutLimbStack So + 2064 ≤ S := by unfold keccakLimbStack at hSo; omega
+  have hSro' : Sr + 496 ≤ So := hSro
+  have hll : LayoutLimbSpec rt So :=
+    LL.layoutLimb_spec hpll hmal (by omega) hdn (by omega) hadd hSro
+      (IterDrop.intoIterDropEmpty_spec (S := 72) hpid) (by omega) le_rfl
   have hlimb : KeccakLimbSpec rt So :=
-    Limb.keccakLimb_spec_rt hpl hps hpfa hpdn hpe hpcm hpv helf hmal hfree hcpy hmm hR hSro hll
+    Limb.keccakLimb_spec_rt hpl hps hpfa hpdn hpe hpcm hpv helf hpll hpid hmal hfree hcpy hmm hR hSro
   have hB : PhaseBRest k rt S := fun _ _ _ _ hpre hA =>
     outLoop hp hll hSl hprod hS144 hpq hps hpfa hpdn hpe hpcm hmal hfree hcpy hmm hR hSq hmem hSy1 hmia hSi hdrop
       hS80 hpre hA

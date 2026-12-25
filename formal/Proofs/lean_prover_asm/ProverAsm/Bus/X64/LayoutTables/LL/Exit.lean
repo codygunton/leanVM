@@ -43,7 +43,8 @@ theorem post_of (h : LayoutLimbPre rt S σ0 e o miss m0) (hC : Ctx 544 S [] σ0 
   refine ⟨⟨σ, n, ⟨hsv, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt.1.2.2⟩, hres,
     ⟨fun x hx => ⟨(hnb x hx).1, (hnb x hx).2.1, fun i hi => ⟨?_, ((hnb x hx).2.2 i hi).2,
       newBlk_not_stack hC (hnb x hx) hi⟩⟩, hpw, hlv⟩,
-    fun i hi => by obtain ⟨v, hv, hle⟩ := hht i hi; exact ⟨v, hv, by omega⟩, fun p hp ho => ?_, hdf⟩, hht⟩
+    fun i hi => by obtain ⟨v, hv, hle⟩ := hht i hi; exact ⟨v, hv, by omega⟩, fun p hp ho => ?_, hdf, hrt.hole⟩,
+    hht⟩
   · rcases h with h | h | h | h | h
     · exact .inl h
     · exact .inr (.inl h)
@@ -105,9 +106,10 @@ theorem exit_rec (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : 
     simp only at h1 h2
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := a) (n := 24) (by omega) (by omega)
     exact ⟨i, hi, rfl⟩
-  have hrt' : RtOk rt σ0 m0 σ st'.data := Tables.RtOk.write hrt hs hk fun a ha => by
-    obtain ⟨i, hi, rfl⟩ := hlim a ha
-    exact ⟨mine_not_own hrt (hrm i hi), fun l hl t ht he => hgot l hl t ht (he ▸ inRange_add hi)⟩
+  have hrt' : RtOk rt σ0 m0 σ st'.data :=
+    Tables.RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => by
+      obtain ⟨i, hi, rfl⟩ := hlim a ha
+      exact ⟨mine_not_own hrt (hrm i hi), fun l hl t ht he => hgot l hl t ht (he ▸ inRange_add hi)⟩
   -- the record, its tree's blocks kept
   have hl1 : s.forms.length = 1 := hat.2.2.2.1
   obtain ⟨n, hn⟩ : ∃ n, s.forms = [n] := by

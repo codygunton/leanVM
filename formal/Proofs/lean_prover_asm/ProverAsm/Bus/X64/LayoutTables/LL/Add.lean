@@ -166,10 +166,10 @@ theorem l_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 544 ≤ S)
       blkIn_mono hbl (fun x hx => nomatch hx), fun σ d2 hq => ?_⟩
     beta_reduce at hq
     rw [e0, e1] at hq
-    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hkept, -, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hkept, -, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', formBlocks n', _, hpost, fun x h => ?_, fun x h hg => ?_,
       ⟨_, _, [], hswap, List.Perm.of_eq (List.append_nil _).symm, List.Perm.of_eq (List.append_nil _).symm⟩,
-      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun hag hat2 => ?_⟩
+      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, hhk, fun hag hat2 => ?_⟩
     · rcases h with h | h | h | h
       · exact .inl ⟨(od, 24), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
       · exact .inl ⟨(os, 24), List.mem_cons_of_mem _ List.mem_cons_self, by rw [← hrsi1]; exact h⟩

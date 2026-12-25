@@ -300,10 +300,10 @@ theorem kd1_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 54
       simp only [Front.step, hcount, ↓reduceIte]
       rw [kvAt, LayoutOf.DyingNext.climbed]
       simp [LayoutOf.DyingNext.pick]
-    obtain ⟨σ', hpost, hno, hlive, -, -, hdf2⟩ := hq
+    obtain ⟨σ', hpost, hno, hlive, -, -, hdf2, hhk⟩ := hq
     rw [hstep] at hpost hlive
     refine ⟨σ', [], _, hpost, fun a ha => ?_, fun a ha _ => hno a ?_, ⟨[], [], [],
-      ⟨σ.live, .refl _, by rw [hlive]; rfl⟩, .refl _, .refl _⟩, ⟨fun b hb => by simp at hb, hdf2,
+      ⟨σ.live, .refl _, by rw [hlive]; rfl⟩, .refl _, .refl _⟩, ⟨fun b hb => by simp at hb, hdf2, hhk,
       fun _ hat' => ⟨s, hat', by simp⟩⟩⟩
     · rw [hrsi, hrdi] at ha
       rcases ha with ha | ha | ha | ⟨b, hb, -⟩

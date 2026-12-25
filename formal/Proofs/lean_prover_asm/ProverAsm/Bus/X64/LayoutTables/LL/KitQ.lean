@@ -72,9 +72,7 @@ theorem held_dmem {F : Nat} {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad 
     (hdf : d1.df = d.df) : Held rt σ0 m0 F Q r pad g d1 := by
   obtain ⟨h1, h2, h3, σ, s, h4, h5, h6, h7⟩ := h
   refine ⟨hdf.trans h1, h2, h3, σ, s, ?_, h5, fun x hx => ?_, by rw [hd]; exact h7⟩
-  · unfold RtOk at h4 ⊢
-    rw [hd]
-    exact h4
+  · exact ⟨by rw [hd]; exact h4.1, h4.2, fun p hp hn => by rw [hd]; exact h4.hole p hp hn⟩
   · have := h6 x hx
     unfold NewBlk at this ⊢
     rw [hd]
@@ -140,7 +138,8 @@ theorem held_leafQ (hC : Ctx 544 S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 6
         (hnw y (List.mem_append_right _ hy)) hxa hya
   obtain ⟨s', hat', hp⟩ := hT s hat fun p hp => hs1 p fun h => hmiss h hp
   have hall : (pad' ++ s'.blocks r').Perm (pad ++ s.blocks r) := hp.symm
-  refine ⟨hm.df.trans hdf, hP, hpad, σ, s', Tables.RtOk.write hrt hs1 hk1 fun a ha => ?_,
+  refine ⟨hm.df.trans hdf, hP, hpad, σ, s',
+    Tables.RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩
   rcases hW ha with ⟨j, hj, rfl⟩ | ⟨hmn, hgot⟩ | ⟨x, hx, hxa⟩
   · exact ⟨frame_not_own hC hrt (frame_in hC hj).1 (frame_in hC hj).2, (frame_byte hC hj).2.2.2.2⟩
