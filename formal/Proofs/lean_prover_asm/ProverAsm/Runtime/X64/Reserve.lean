@@ -1201,7 +1201,7 @@ theorem isa_copy :
       relabelOf code ProverX64V3Clmul.Runtime.ReserveIsa.code coreReserveSym = isaReserveSym ∧
       relabelOf code ProverX64V3Clmul.Runtime.ReserveIsa.code FinishGrow.fgSym = FinishGrow.isaFgSym ∧
       relabelOf code ProverX64V3Clmul.Runtime.ReserveIsa.code handleErrorSym = handleErrorSym := by
-  heavy_decide
+  decide +kernel
 
 /-- **`do_reserve_and_handle` of `isa`**, from the allocator's contracts: `finish_grow` takes 80
 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48 more. -/
