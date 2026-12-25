@@ -112,7 +112,7 @@ theorem Ok.liveFacts (_hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : L
       Mapped d (g 22) (8 * x.len) ∧ NoWrap (g 22) (8 * x.len) ∧
       Apart (g 24) stateBytes (g 23) stateBytes ∧ Apart (g 24) stateBytes (g 22) (8 * x.len) ∧
       Apart (g 23) stateBytes (g 22) (8 * x.len) := by
-  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := hrt
+  obtain ⟨⟨σ, hrtσ, -, hlive, -, -, -⟩, -⟩ := hrt
   have hm : ∀ b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)], b ∈ σ.live :=
     fun b hb ↦ by rw [hlive]; exact List.mem_append_left _ hb
   obtain ⟨h1, h2, -⟩ := hrtσ.2.1.2.2 _ (hm (g 24, stateBytes) (by simp))

@@ -74,8 +74,8 @@ theorem segs_map : segsB.map (fun s ↦ (s.1.toNat, s.2.length)) =
     ((BitVec.ofNat 64 (rsp0 - stackBytes)).toNat, stackBytes) :: ((BitVec.ofNat 64 rsp0).toNat, 8) ::
       ((BitVec.ofNat 64 resA).toNat, 24) :: ((BitVec.ofNat 64 slotA).toNat, 24) ::
       ((tabSegs ++ gotSegs).map fun s ↦ (s.1.toNat, s.2.length)) := by
-  simp only [segsB, List.map_append, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
-    List.append_assoc, List.length_replicate, NativeRustc.length_wordBytes]
+  simp only [segsB, List.map_append, List.map_cons, List.cons_append, List.nil_append,
+    List.length_replicate, NativeRustc.length_wordBytes]
 
 theorem segs_ok : segsOk (segsB.map fun s ↦ (s.1.toNat, s.2.length)) = true := by
   rw [segs_map]

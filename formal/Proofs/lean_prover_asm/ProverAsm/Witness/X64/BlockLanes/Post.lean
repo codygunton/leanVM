@@ -92,7 +92,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
     (hcap : WordAt m'.dmem x.res 8 x.len) (hptr : WordAt m'.dmem (off x.res 8) 8 buf.toNat)
     (hlen : WordAt m'.dmem (off x.res 16) 8 x.len) (hseg : SegDone x buf x.q m'.dmem) :
     BlockLanesIntoPost x.rt x.S x.σ0 x.depth x.m0 m' := by
-  obtain ⟨⟨σ', ⟨hinv, hla, hgot⟩, -, hlive, hown, hborn⟩, hhole⟩ := hrt
+  obtain ⟨⟨σ', ⟨hinv, hla, hgot⟩, -, hlive, hown, hborn, -⟩, hhole⟩ := hrt
   have hq := hx.q_pos
   have hn : 0 < 8 * x.len := by unfold Ctx.len; omega
   have hmem : (buf, 8 * x.len) ∈ σ'.live := by rw [hlive]; exact List.mem_cons_self

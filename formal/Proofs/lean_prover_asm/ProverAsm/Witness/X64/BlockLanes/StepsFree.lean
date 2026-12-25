@@ -40,7 +40,7 @@ theorem Ok.freeEff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
     (hborn' : ∀ c ∈ (b, n) :: bs, ∀ i < c.2,
       x.σ0.own (c.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (c.1 + BitVec.ofNat 64 i))
-    (hh : Tramp.HoleNow x.m0 st1.data.dmem)
+    (hh : HoleNow x.m0 st1.data.dmem)
     (hrdi : reg st1.data .rdi = b) (hb0 : b ≠ 0) (hpost : FreePost x.rt x.S' σ n st1.data st2.data)
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
@@ -50,18 +50,18 @@ theorem Ok.freeEff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
       SameOutside st1.data.dmem st2.data.dmem (fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
         InRange b n a ∨ (st1.data.dmem.get? a).isNone) := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨σ', hrp, hrt2⟩ := Tramp.RtNow.free (tls0 _ _) (tls0 _ _) hlive hown hborn' hk1 noCell
+  obtain ⟨σ', hrp, hrt2⟩ := Tramp.RtNow.free (tls0 _ _) (tls0 _ _) hlive hown hborn' hk1 hh noCell
     hrdi hb0 hpost
   have hG : ∀ a, InRange b n a → x.σ0.own a ∨ Unm x.m0 a := fun a h ↦ by
     obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h
     exact hborn' _ List.mem_cons_self _ hj
   exact ⟨hx.callEff hA hrs hborn hB hm hr hrp.2.2.2.1 hrp.1 fun a h ↦ rtFoot hown hG h,
-    ⟨hrt2, hh.call (Tramp.free_holeKept hpost)⟩, hrp.2.2.2.1⟩
+    ⟨hrt2, hh.call (free_holeKept hpost)⟩, hrp.2.2.2.1⟩
 
 /-- Two live blocks of the function: apart, not wrapping. -/
 theorem live2 {b1 b2 : BitVec 64 × Nat} {d : DataMem} (h : RtNow x [b1, b2] d) :
     Apart b1.1 b1.2 b2.1 b2.2 ∧ NoWrap b1.1 b1.2 ∧ NoWrap b2.1 b2.2 := by
-  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := h
+  obtain ⟨⟨σ, hrtσ, -, hlive, -, -, -⟩, -⟩ := h
   have hm1 : b1 ∈ σ.live := by rw [hlive]; simp
   have hm2 : b2 ∈ σ.live := by rw [hlive]; simp
   have hp := hrtσ.2.1.2.1
@@ -87,7 +87,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_618.2.1).trans h21
   have hrdi : reg st1.data .rdi = g 24 := hm.regs .rdi (.var 24) chk_618.2.2.1
   obtain ⟨-, -, -, huW, -, hbW, -, hub, -⟩ := Ok.liveFacts hx hrt1
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -⟩, hh1⟩ := id hrt1
   have hmem : (g 24, stateBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
   refine (At2.call hA hm hpc (B := c624) (hfs σ stateBytes)
@@ -133,7 +133,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_624.2.1).trans h21
   have hrdi : reg st1.data .rdi = g 23 := hm.regs .rdi (.var 23) chk_624.2.2.1
   obtain ⟨hsb, hstW, hbW⟩ := live2 hrt1
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -⟩, hh1⟩ := id hrt1
   have hmem : (g 23, stateBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
   refine (At2.call hA hm hpc (B := c626) (hfs σ stateBytes)

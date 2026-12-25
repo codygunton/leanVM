@@ -73,7 +73,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     (hlive : σ.live = bs ++ x.σ0.live) (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
     (hborn' : ∀ b ∈ bs, ∀ i < b.2,
       x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i))
-    (hh : ProverAsm.Witness.X64.Tramp.HoleNow x.m0 st1.data.dmem)
+    (hh : HoleNow x.m0 st1.data.dmem)
     (hrdi : reg st1.data .rdi = 102400#64) (hrsi : reg st1.data .rsi = 1#64)
     (hpost : CallocPost x.rt x.S' σ st1.data st2.data) {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} :
@@ -86,9 +86,9 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
         (reg st2.data .rax ≠ 0 ∧ RtNow x ((reg st2.data .rax, stateBytes) :: bs) st2.data.dmem ∧
           BytesAt st2.data.dmem (reg st2.data .rax) (List.replicate stateBytes 0))) := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hh2 := hh.call (ProverAsm.Witness.X64.Tramp.calloc_holeKept hpost)
+  have hh2 := hh.call (calloc_holeKept hpost)
   obtain ⟨σ', hrp, hres⟩ := ProverAsm.Witness.X64.Tramp.RtNow.calloc (tls0 _ _) (tls0 _ _) hlive
-    hown hborn' hk1 noCell hpost
+    hown hborn' hk1 hh noCell hpost
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = stateBytes := by
     rw [hrdi, hrsi]; rfl
   refine ⟨hx.callEff hA hrs hborn hB hm hr hrp.2.2.2.1 hrp.1
@@ -112,7 +112,7 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 := rtNow_leaf hx rfl h21 hA hm hW hrt
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_39.2.1).trans h21
-  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, hh1⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn, -⟩, hh1⟩ := hrt1
   refine (At2.call hA hm hpc (B := c49) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown,
     by rw [show reg st1.data .rdi = 102400#64 from hm.regs .rdi _ chk_39.2.2.1,
       show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_39.2.2.2.1]; decide, hm.df.trans hdf⟩
@@ -152,7 +152,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   have hz1 := bytesAt_keep hz hW fun i hi ↦ hx.blockNotLeaf rfl h21 hrt0
     (b := (g 23, stateBytes)) List.mem_cons_self (inRange_add (by simpa using hi))
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_49.2.2.1).trans h21
-  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, hh1⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn, -⟩, hh1⟩ := id hrt1
   refine (At2.call hA hm hpc (B := c56) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown,
     by rw [show reg st1.data .rdi = 102400#64 from hm.regs .rdi _ chk_49.2.2.2.1,
       show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_49.2.2.2.2.1]; decide, hm.df.trans hdf⟩

@@ -21,8 +21,9 @@ callees use, and the memory the runtime owned at the entry, from which it hands 
 state and `u`.
 
 The runtime now (`RtNow`): `Tramp.RtNow` with no workers' scratches, the function's live blocks on
-top of the entry's, and the hole kept since the entry (`Tramp.HoleNow`); a walk keeps both
-(`RtNow.keep`, `RtNow.keepBs`).
+top of the entry's, and the hole kept since the entry (`HoleNow`, which the post's `HoleKept` reads);
+a walk keeps both (`RtNow.keep`, `RtNow.keepBs`), and so do `malloc`, `calloc` and `free`, whose
+posts leave the hole alone (`HoleNow.call`).
 -/
 
 namespace ProverAsm.Witness.X64.BlockLanes.Into
@@ -327,36 +328,85 @@ theorem Ok.gotOffStack (hx : Ok x) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat
 
 /-! ## The runtime -/
 
-/-- **The runtime now**: `Tramp.RtNow` with no workers' scratches, and the hole kept since the
-entry (`Tramp.HoleNow`). -/
-abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  ProverAsm.Witness.X64.Tramp.RtNowH x.rt 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) x.σ0 x.m0 bs d
+omit [Kraken.Labels] in
+/-- **The hole kept since `m0`**: no byte of the hole `[2^62, 2^63)` that was not data memory at
+`m0` is data memory in `d` (at a machine `m`, `HoleKept m0 m`). -/
+def HoleNow (m0 : MachineData) (d : DataMem) : Prop :=
+  ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
 
 omit [Kraken.Labels] in
+theorem holeNow_refl (m0 : MachineData) : HoleNow m0 m0.dmem := fun _ _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **A call that leaves the hole alone keeps it.** -/
+theorem HoleNow.call {m0 m1 m2 : MachineData} (h : HoleNow m0 m1.dmem) (hk : HoleKept m1 m2) :
+    HoleNow m0 m2.dmem :=
+  fun p hp h0 ↦ hk p hp (h p hp h0)
+
+omit [Kraken.Labels] in
+/-- **A write to bytes that were data memory at `m0` or are now keeps it.** -/
+theorem HoleNow.frame {m0 : MachineData} {d d' : DataMem} (h : HoleNow m0 d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ p, W p → ¬ Unm m0 p ∨ (d.get? p).isSome) :
+    HoleNow m0 d' := fun p hp h0 ↦ by
+  have hd := h p hp h0
+  by_cases hw : W p
+  · rcases hW p hw with hu | hm
+    · exact absurd h0 hu
+    · rw [Option.isNone_iff_eq_none.mp hd] at hm; cases hm
+  · rw [hs p hw]; exact hd
+
+omit [Kraken.Labels] in
+/-- At a machine, `HoleNow` is `HoleKept` from `m0`. -/
+theorem HoleNow.holeKept {m0 m : MachineData} (h : HoleNow m0 m.dmem) : HoleKept m0 m := h
+
+/-- `calloc` leaves the hole alone. -/
+theorem calloc_holeKept {rt : Runtime} {S : Nat} {σ : RtState} {m1 m2 : MachineData}
+    (h : CallocPost rt S σ m1 m2) : HoleKept m1 m2 := by
+  obtain ⟨-, ⟨-, -, hk⟩, -⟩ := h
+  exact hk
+
+/-- `free` leaves the hole alone. -/
+theorem free_holeKept {rt : Runtime} {S : Nat} {σ : RtState} {n : Nat} {m1 m2 : MachineData}
+    (h : FreePost rt S σ n m1 m2) : HoleKept m1 m2 := by
+  obtain ⟨-, -, hk⟩ := h
+  exact hk
+
+/-- **The runtime now**: `Tramp.RtNow` with no workers' scratches, and the hole kept since the
+entry (`HoleNow`, also a clause of `Tramp.RtNow`, kept apart for the post). -/
+abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  ProverAsm.Witness.X64.Tramp.RtNow x.rt 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) x.σ0 x.m0 bs d ∧
+    HoleNow x.m0 d
+
 /-- No workers' scratches. -/
 theorem tls0 (σ : RtState) (d : DataMem) : TlsScratch σ 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) d :=
   fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
 
 /-- The runtime at the entry. -/
 theorem Ok.rtNow0 (hx : Ok x) : RtNow x [] x.m0.dmem :=
-  ⟨⟨x.σ0, hx.rtAt, tls0 _ _, by simp, fun p h ↦ .inl h, fun _ hb ↦ by cases hb⟩,
-    ProverAsm.Witness.X64.Tramp.holeNow_refl _⟩
+  ⟨⟨x.σ0, hx.rtAt, tls0 _ _, by simp, fun p h ↦ .inl h, fun _ hb ↦ (nomatch hb), fun _ _ h ↦ h⟩,
+    holeNow_refl _⟩
 
-/-- **The runtime survives a write off it**, and so does the hole (`Tramp.RtNowH.frame`). -/
+/-- **The runtime survives a write off it** (`Tramp.RtNow.frame`), and so does the hole: the
+written bytes were data memory at the entry. -/
 theorem RtNow.keep {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) p) :
     RtNow x bs d' :=
-  ProverAsm.Witness.X64.Tramp.RtNowH.frame h hk hs hW
+  ⟨h.1.frame hk hs hW, h.2.frame hs fun p hp ↦ .inl (hW p hp).2.1⟩
 
-/-- **The runtime survives a write to the function's blocks** and off it, and so does the hole
-(`Tramp.RtNowH.frameBs`). -/
+/-- **The runtime survives a write to the function's blocks** and off it (`Tramp.RtNow.frameBs`),
+and so does the hole: a written byte was data memory at the entry, or is in a live block. -/
 theorem RtNow.keepBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → (¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧
       OffRt x.σ0 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) p) ∨ ∃ b ∈ bs, InRange b.1 b.2 p) :
     RtNow x bs d' :=
-  ProverAsm.Witness.X64.Tramp.RtNowH.frameBs h (tls0 _ _) hk hs hW
+  ⟨h.1.frameBs (tls0 _ _) hk hs hW, h.2.frame hs fun p hp ↦ by
+    rcases hW p hp with hw | ⟨b, hb, hin⟩
+    · exact .inl hw.2.1
+    · obtain ⟨σ, hrt, -, hlive, -, -, -⟩ := h.1
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
+      exact .inr ((hrt.2.1.2.2 b (by rw [hlive]; exact List.mem_append_left _ hb)).1 j hj)⟩
 
 /-- **The runtime's precondition at a call**: from the runtime at `σ` in memory, owning only what
 it owned at the entry or what was not data memory then, with RSP the frame less `8`. -/
@@ -387,7 +437,7 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
     (hlive : σ.live = bs ++ x.σ0.live) (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
     (hborn : ∀ b ∈ bs, ∀ i < b.2,
       x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i))
-    (hk0 : Kept x.m0.dmem m1.dmem) (hh : ProverAsm.Witness.X64.Tramp.HoleNow x.m0 m1.dmem)
+    (hk0 : Kept x.m0.dmem m1.dmem) (hhn : HoleNow x.m0 m1.dmem)
     (h : ∃ σ', Allocated x.rt S σ σ' m1 m2 (reg m2 .rax) (reg m1 .rdi).toNat
       (MallocAligned (reg m1 .rdi).toNat)) :
     let n := (reg m1 .rdi).toNat; let p := reg m2 .rax
@@ -397,16 +447,16 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
           RtNow x ((p, n) :: bs) m2.dmem)) := by
   intro n p
   obtain ⟨σ', hpost, hres, hkh⟩ := h
-  have hh2 := hh.call hkh
+  have hh2 := hhn.call hkh
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → x.σ0.own q ∨ Unm x.m0 q := fun _ h ↦ h.elim
   have hcell : ∀ i < 0, ∀ q, InRange (scratchCell ((fun _ ↦ (0 : BitVec 64)) i) 0) scratchCellBytes q →
       ¬ scratch m1 S q := fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
   · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hk0
-      hpost hG hcell (by rw [hl, hlive]) hborn, hh2⟩
+      hhn hkh hpost hG hcell (by rw [hl, hlive]) hborn, hh2⟩
   · refine .inr ⟨hne, hh, hal, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _)
-      hown hk0 hpost hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_, hh2⟩
+      hown hk0 hhn hkh hpost hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_, hh2⟩
     rcases List.mem_cons.mp hb with rfl | hb
     · rcases (hh.2.2 i hi).1 with h | h | h
       · exact hown _ h
@@ -424,7 +474,7 @@ then; not on the stack. -/
 theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (hrt : RtNow x bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     (x.σ0.own p ∨ Unm x.m0 p) ∧ ¬ scratchRet x.m0 x.S p := by
-  obtain ⟨⟨σ, -, -, -, -, hborn⟩, -⟩ := hrt
+  obtain ⟨⟨σ, -, -, -, -, hborn, -⟩, -⟩ := hrt
   obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hp
   have h := hborn b hb j hj
   refine ⟨h, fun hs ↦ ?_⟩

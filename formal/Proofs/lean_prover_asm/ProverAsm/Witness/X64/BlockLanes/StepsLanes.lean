@@ -114,7 +114,7 @@ theorem Ok.lanesLeaf (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH A P g st) (hrs : 
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) (by omega : mm' < x.q) hl hw hz hi
       rw [e]; exact notL buf_mem ho
   obtain ⟨hstM, hstW, -, -, hbM, hbW, -, -, hsb⟩ := Ok.liveFacts hx hrt1
-  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, -⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn, -⟩, -⟩ := id hrt1
   have hsl := seg_le (x := x) hmm
   -- the buffer's bytes: none of the state's, the tables' or the stack's
   have bufB : ∀ o < 8 * x.len, ¬ InRange (g 23) 102400 (g 22 + BitVec.ofNat 64 o) ∧
