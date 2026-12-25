@@ -25,7 +25,8 @@ of `Contracts`), so `execute_once`'s proof takes no environment parameter.
   with the slot and the `Vec`, `EnvApart`); the read-only data `segments::run` reads and
   `execute_once`'s own (`ExecOnceStatics`, as `StartPre` takes `StartStatics`) apart from the call's
   stack and objects.
-* `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot and the `Vec`,
+* `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot, the `Vec` and the
+  bytes its dispatch writes (`PoolEnv.Writes`: `POOL`, the pool's memory, the scratches, `IN_TASK`),
   the hole left alone, the pool ready, the environment reading only
   what it read or the runtime's (`EnvGrown`); every live block still live but
   the `Vec`'s buffer at the call, which the run may have grown; for a result `o` the model allows,
@@ -91,8 +92,9 @@ def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtSt
     ProverX64V3Clmul.Execute.ExecOnce.ExecOnceStatics σ m.dmem (TranscriptTier.stackRegion m S)
       [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)]
 
-/-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot
-and the `Vec`, the hole left alone, the environment kept, the pool ready (`ProveState`, the
+/-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot,
+the `Vec` and the bytes its dispatch writes (`PoolEnv.Writes`), the hole left
+alone, the environment kept, the pool ready (`ProveState`, the
 scratches' new lines `sc'`); every live block still live but the `Vec`'s buffer at the call
 (`kbl0`); for a result `o` the model allows (`OnceRel`), the `Vec` holds lanes `ks` in the buffer
 `kbl`, the old one, live, or handed out since the call; the slot holds `None` (the niche `-1`, no
@@ -107,7 +109,8 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
     (seg : Bool) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let kbl0 := vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1)
-  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨
+      PoolEnv.Writes ⟨T, pool, wp, cell, tb, sc⟩ m.dmem p) m m' ∧ m'.df = false ∧
     HoleKept m m' ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
     EnvGrown σ σ' T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
     ∃ sc' : Scratches, sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m' ∧
