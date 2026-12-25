@@ -55,7 +55,7 @@ theorem full_and_mask {K V : Type} [DecidableEq K] {hash : K → Nat} {g : RawTa
       have hn4 : n < 4 := by
         by_contra hc
         have h4 : 2 ^ 4 ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) (by omega)
-        have h16' : (2 : Nat) ^ 4 = 16 := by norm_num
+        have h16' : (2 : Nat) ^ 4 = 16 := by decide
         omega
       have hv : g.mask + 1 = 1 ∨ g.mask + 1 = 2 ∨ g.mask + 1 = 4 ∨ g.mask + 1 = 8 := by
         have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega

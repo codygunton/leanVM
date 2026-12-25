@@ -94,7 +94,11 @@ theorem Between.leaf (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ'
       unfold scratchRet InRange at *
       omega))
     (fun a ha ↦ .inr (frame_write he h0 ha).1)
-    fun a ha ↦ he.ok.mapped_scratchRet hb.kept (scratch_ret (frame_write he h0 ha).1)
+    fun a ha ↦ he.ok.mapped_scratchRet hb.kept (by
+      have := (frame_write he h0 ha).1
+      unfold scratch at this
+      unfold scratchRet InRange at *
+      omega)
 
 end
 
@@ -175,7 +179,7 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
     · exact absurd h hn
   · -- the table's new blocks were not live at the entry: handed out from the entry, not live
     -- (a live block's bytes are mapped and none the runtime's, a handed byte is one or the other)
-    have hbk : b ∈ doneBlocks bl c.lo c.hi := by
+    have hbk : b ∈ doneBlocks bl c.lo (max c.lo c.hi) := by
       rw [mem_doneBlocks, hnew]; exact .inr hbt
     have hmem : b ∈ σ'.live := (hb'.rt.live b).mpr (.inl hbk)
     have hpos : 0 < b.2 := (hb'.rt.at'.2.1.2.2 b hmem).2.2.2.2.1
@@ -188,7 +192,7 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
       exact absurd this (by decide)
     · exact h
   · -- an output's blocks are fresh (handed out from the entry) and apart from the table's
-    have hbk : b ∈ doneBlocks bl c.lo c.hi := mem_doneBlocks.mpr (.inl ⟨c', h1, by omega, hbc⟩)
+    have hbk : b ∈ doneBlocks bl c.lo (max c.lo c.hi) := mem_doneBlocks.mpr (.inl ⟨c', h1, by omega, hbc⟩)
     have hmem : b ∈ σ'.live := (hb'.rt.live b).mpr (.inl hbk)
     have hpos : 0 < b.2 := (hb'.rt.at'.2.1.2.2 b hmem).2.2.2.2.1
     have hself : InRange b.1 b.2 b.1 := by unfold InRange; simpa using hpos
