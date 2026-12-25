@@ -63,17 +63,42 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
   ⟨(p - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
     BitVec.sub_add_cancel]⟩
 
-omit [Kraken.Labels] in
 /-- A byte of a worker's `SCRATCH` cell is neither the runtime's at the entry nor unmapped then. -/
 theorem cell_off (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi : i < T)
     {p : BitVec 64} (hp : InRange (scratchCell (tbs i) off) scratchCellBytes p) :
     ¬ σ0.own p ∧ ¬ Unm m0 p := by
-  refine ⟨((htls0 i hi).2.2.2 p hp).1, fun hu ↦ ?_⟩
+  refine ⟨((htls0 i hi).2.2.2.1 p hp).1, fun hu ↦ ?_⟩
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
   have := (htls0 i hi).1.2.2.2.2.2.2.2.2.1 j hj
   unfold Unm at hu
   rw [Option.isNone_iff_eq_none.mp hu] at this
   cases this
+
+/-- A byte of a worker's thread's words is neither the runtime's at the entry nor unmapped then. -/
+theorem word_off (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi : i < T)
+    {p : BitVec 64} (hp : ThreadWord tbs i p) : ¬ σ0.own p ∧ ¬ Unm m0 p := by
+  obtain ⟨hm, ho, -⟩ := (htls0 i hi).2.2.2.2.2.1 p hp
+  refine ⟨ho, fun hu ↦ ?_⟩
+  unfold Unm at hu
+  rw [Option.isNone_iff_eq_none.mp hu] at hm
+  cases hm
+
+/-- The clauses of `TlsScratch` past the cell's contents stay in memory that keeps the mapped bytes. -/
+theorem tls_kept {σ : RtState} {d d' : DataMem} (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') {i : Nat}
+    (hi : i < T) (hs : ScratchAt d' (scratchCell (tbs i) off) (lines i)) :
+    ScratchAt d' (scratchCell (tbs i) off) (lines i) ∧
+      (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
+      (∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
+        ¬ InScratch (scratchCell (tbs j) off) (lines j) p) ∧
+      (∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
+        ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
+      σ.tls i = tbs i ∧
+      (∀ p, ThreadWord tbs i p → (d'.get? p).isSome ∧ ¬ σ.own p ∧
+        ∀ j < T, ¬ InRange (scratchCell (tbs j) off) scratchCellBytes p) ∧
+      ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p ∨ ThreadWord tbs i p →
+        ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p := by
+  obtain ⟨-, h1, h2, h3, h4, h5, h6⟩ := h i hi
+  exact ⟨hs, h1, h2, h3, h4, fun p hp ↦ ⟨hk p (h5 p hp).1, (h5 p hp).2⟩, h6⟩
 
 /-- **The runtime survives a write off it**: a change of memory, keeping mapped memory mapped, in
 bytes that are not the runtime's at the entry, were data memory then, are no GOT slot's and in no
@@ -92,11 +117,11 @@ theorem RtNow.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi h ↦ (hW _ h).2.2.2.1 l hl i hi (inRange_one.mpr rfl)⟩,
-    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ (hW _ h).2.2.2.2 i hi
+    fun i hi ↦ tls_kept htls hk hi ((htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ (hW _ h).2.2.2.2 i hi
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown, hborn,
+        omega))), hlive, hown, hborn,
     fun q hq hu ↦ by rw [hs q fun hw ↦ (hW q hw).2.1 hu]; exact hhole q hq hu⟩
 
 /-- **The runtime survives a write to the trampoline's blocks** and off the runtime: a change of
@@ -127,8 +152,8 @@ theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi h ↦ ?_⟩,
-    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ ?_,
-      (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown, hborn, fun q hq hu ↦ ?_⟩
+    fun i hi ↦ tls_kept htls hk hi ((htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ ?_),
+    hlive, hown, hborn, fun q hq hu ↦ ?_⟩
   · rcases hW _ h with h | h
     · exact h.2.2.2.1 l hl i hi (inRange_one.mpr rfl)
     · exact (inBs _ h).2.1 l hl i hi (inRange_one.mpr rfl)
@@ -179,8 +204,19 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     cases h : m0.dmem.get? p
     · rw [h] at hu; exact absurd rfl hu
     · rfl)
+  -- A byte that was mapped at the entry, neither the runtime's then nor now, does not come to it.
+  have notOwn' : ∀ p, ¬ σ.own p → ¬ σ0.own p ∧ ¬ Unm m0 p → ¬ σ'.own p := fun p hn h0 ho ↦ by
+    rcases hown' p ho with h | h | h
+    · exact hn h
+    · have := mapped1 p h0.2
+      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · exact (hG p h).elim h0.1 h0.2
   refine ⟨σ', ⟨hinv, hla, hgot.1⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
-    fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn,
+    fun p hp ↦ ⟨notOwn' p ((htls i hi).2.2.2.1 p hp).1 (cell_off htls0 hi hp), ((htls i hi).2.2.2.1 p hp).2⟩,
+    (congrFun hgot.2.1 i).trans (htls i hi).2.2.2.2.1,
+    fun p hp ↦
+      let hw := (htls i hi).2.2.2.2.2.1 p hp
+      ⟨hsv.2 p hw.1, notOwn' p hw.2.1 (word_off htls0 hi hp), hw.2.2⟩, fun p hp b hb hin ↦ ?_⟩, hlive, fun p hp ↦ ?_, hborn,
     fun q hq hu ↦ hhk q hq (hhole q hq hu)⟩
   · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin : InRange (scratchCell (tbs i) off) scratchCellBytes
@@ -189,17 +225,19 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
       simp only [scratchCellBytes] at hj ⊢
       omega
     rcases hR with h | h | h | h
-    · exact ((htls i hi).2.2.2 _ hin).1 h
+    · exact ((htls i hi).2.2.2.1 _ hin).1 h
     · exact hcell i hi _ hin h
     · exact notG i hi _ hin h
     · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   · rw [hlive]
     exact List.mem_append_right _ ((htls0 i hi).2.1 hpos)
-  · rcases hown' p ho with h | h | h
-    · exact ((htls i hi).2.2.2 p hp).1 h
-    · have := mapped1 p (cell_off htls0 hi hp).2
-      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
-    · exact notG i hi p hp h
+  · -- A live block is the entry's, or its bytes were the runtime's or unmapped at the entry.
+    rw [hlive] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+      have h0 := hp.elim (cell_off htls0 hi) (word_off htls0 hi)
+      exact (hborn b hb j hj).elim h0.1 h0.2
+    · exact (htls0 i hi).2.2.2.2.2.2 p hp b hb hin
   · rcases hown' p hp with h | h | h
     · exact hown p h
     · refine .inr ?_
