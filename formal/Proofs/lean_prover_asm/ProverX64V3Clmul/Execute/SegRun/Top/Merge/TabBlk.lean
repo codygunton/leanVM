@@ -38,9 +38,9 @@ theorem heap_tabBlk [Host] {c : Ctx} {d : DataMem} {o : BitVec 64} {r : Run} {g 
   · intro ctrl mask h1 h2 h0
     have w1 := hseg.seeds.hdr.ptr
     have w2 := hseg.seeds.hdr.mask
-    rw [BitVec.add_assoc, show (288#64 : BitVec 64) + 88#64 = BitVec.ofNat 64 376 from rfl] at w1 w2
-    rw [BitVec.add_assoc, show (BitVec.ofNat 64 376 : BitVec 64) + 8#64 = BitVec.ofNat 64 384
-      from rfl] at w2
+    rw [BitVec.add_assoc, show (288#64 : BitVec 64) + 88#64 = BitVec.ofNat 64 376 from rfl] at w1
+    rw [BitVec.add_assoc, BitVec.add_assoc,
+      show (288#64 : BitVec 64) + (88#64 + 8#64) = BitVec.ofNat 64 384 from rfl] at w2
     obtain rfl : ctrl = x.seedCtrl := BitVec.eq_of_toNat_eq (h1.2.symm.trans w1.2)
     obtain rfl : mask = x.seeds.mask := h2.2.symm.trans w2.2
     have hb : tabBlk 40 x.seedCtrl x.seeds.mask ∈ seedBlock sh.x := by
@@ -51,9 +51,9 @@ theorem heap_tabBlk [Host] {c : Ctx} {d : DataMem} {o : BitVec 64} {r : Run} {g 
   · intro ctrl mask h1 h2 h0
     have w1 := hseg.overlay.hdr.ptr
     have w2 := hseg.overlay.hdr.mask
-    rw [BitVec.add_assoc, show (288#64 : BitVec 64) + 120#64 = BitVec.ofNat 64 408 from rfl] at w1 w2
-    rw [BitVec.add_assoc, show (BitVec.ofNat 64 408 : BitVec 64) + 8#64 = BitVec.ofNat 64 416
-      from rfl] at w2
+    rw [BitVec.add_assoc, show (288#64 : BitVec 64) + 120#64 = BitVec.ofNat 64 408 from rfl] at w1
+    rw [BitVec.add_assoc, BitVec.add_assoc,
+      show (288#64 : BitVec 64) + (120#64 + 8#64) = BitVec.ofNat 64 416 from rfl] at w2
     obtain rfl : ctrl = x.overCtrl := BitVec.eq_of_toNat_eq (h1.2.symm.trans w1.2)
     obtain rfl : mask = x.over.mask := h2.2.symm.trans w2.2
     have hb : tabBlk 48 x.overCtrl x.over.mask ∈

@@ -170,7 +170,8 @@ theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
     (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
     {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
     (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : StreamsOff c j d' := by
-  refine ⟨?_, h.2.1.agree (by decide) h24 h16 hob hj hag, h.2.2.agree (by decide) h24 h16 hob hj hag⟩
+  refine ⟨?_, TabOff.agree h.2.1 (by decide) h24 h16 hob hj hag,
+    TabOff.agree h.2.2 (by decide) h24 h16 hob hj hag⟩
   intro ob' L' hs len h24' h16' hv
   have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
     WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
