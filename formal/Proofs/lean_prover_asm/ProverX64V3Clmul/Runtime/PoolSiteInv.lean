@@ -242,6 +242,7 @@ theorem LinesOffPool.of_apart
   · rw [e]
     exact inRange_parker (inRange_self (show 0 < 4 by decide))
 
+omit [Kraken.Labels] in
 /-- **`LinesOffPool` at the pool's setup** (`PoolInitSpec`), from `σ` in `d` to the memory `d'` it
 leaves: the pool's memory was the runtime's or unmapped, every line of a byte or more a block live
 before (the dispatcher's kept, the workers' new ones empty, `WorkersFresh`), and live blocks hold
