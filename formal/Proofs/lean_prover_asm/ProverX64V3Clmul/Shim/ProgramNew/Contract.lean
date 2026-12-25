@@ -274,12 +274,14 @@ variable [Kraken.Labels]
 
 /-- `keccak_hash(out, data, len)`'s precondition (RDI, RSI, RDX), the input's bytes `bs`: the
 runtime's, the direction flag clear; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
-memory, apart from the runtime's memory, the call's stack and each other; the round constants. -/
+memory, apart from the runtime's memory, the call's stack and each other; the 32 bytes apart from the
+runtime's GOT slots (`GotApart`: the return's `RtPost` states that the slots still hold their
+functions); the round constants. -/
 def KeccakHashPre (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m : MachineData) :
     Prop :=
   let out := reg m .rdi; let src := reg m .rsi
   RtPre rt S σ m ∧ m.df = false ∧ (reg m .rdx).toNat = bs.length ∧ BytesAt m.dmem src bs ∧
-    CallerObjs σ m S [(out, 32), (src, bs.length)] ∧ Apart out 32 src bs.length ∧
+    CallerObjs σ m S [(out, 32), (src, bs.length)] ∧ Apart out 32 src bs.length ∧ GotApart out 32 ∧
     ConstsOk σ m S [(out, 32), (src, bs.length)]
 
 /-- `keccak_hash`'s return: the 32 bytes at RDI Keccak-256 of `bs`; memory changed only there
