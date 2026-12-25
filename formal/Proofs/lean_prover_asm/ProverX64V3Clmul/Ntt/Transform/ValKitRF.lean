@@ -10,7 +10,8 @@ CONDITIONAL. Lane B's race-free family (`drafts/racefree-family/`, drafts 01 to 
 trusted contracts of `drain` (`Statement/Runtime/Pool.lean`). The drafts are HELD: not approved. This file does
 not change the statement. It restates the drafts proof-side, on lane A's line (no `Stp`, no `CounterSep`), as
 definitions that the hand-over's results take as OPEN premises. No result discharges them by assumption, and they
-get no closure or milestone credit until the actual runtime contract and a witness discharge them.
+get no closure or milestone credit until the actual runtime contract and a witness discharge them. They must not
+become hypotheses of `Statement/Theorems.lean` or of an end theorem.
 
 - `RaceFreeLive01` (draft 01, with draft 02's clause): `DrainSpecRaceFree` with ONE bound `Live` on each claim's
   live blocks, fixed by the caller before `drain` runs (the job's contract `JobSpecInLive … Live`), and the post

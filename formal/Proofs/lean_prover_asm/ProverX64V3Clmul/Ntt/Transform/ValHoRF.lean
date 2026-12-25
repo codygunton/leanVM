@@ -14,7 +14,8 @@ CONDITIONAL: `drain`'s race-free contract on lane A's line asks a job without he
 states no `HeapOld`. The race-free route here takes the OPEN premise `RaceFreeLive01` (lane B's held drafts 01 and
 02, restated proof-side in `ValKitRF`): one bound `Live` fixed before `drain` runs, and `HeapOld02` of the same run.
 No result discharges it by assumption, and the segment gets no milestone credit until the actual runtime contract
-and a witness discharge it. The family's single-witness issue stays open.
+and a witness discharge it. The family's single-witness issue stays open. `RaceFreeLive01` must not become a
+hypothesis of `Statement/Theorems.lean` or of an end theorem.
 
 - `HoRFW`, `Call.HoRFOk`: `SinkAdmissible`'s race-free branch at the witnesses (`B` empty, the race-free and
   commuting claims, `ReadyFrame`), with rev 6's `hP` (held). `Call.HoRFOk.eff` gives the end's facts `HoEffOk`.
