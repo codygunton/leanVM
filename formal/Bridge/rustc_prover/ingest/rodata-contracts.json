@@ -80,10 +80,10 @@
     {"label": ".LJTI627_0", "note": "`GatheredPass::run`'s task closure on its source's tag: `GatheredJtElf` with `gatheredArms` (`Proofs/lean_prover_asm/ProverAsm/Contract/Commit/TransformJobs.lean`), its targets `.LBB627_<k>` renamed `.LRunClosure0_<k>`"},
     {"label": ".LJTI1183_0", "note": "`verifier::layout::value_column` on `from - 42`: `ValueColumnJtElf` with `valueColumnJtLabel` and `valueColumnArms` (`Proofs/lean_prover_asm/ProverAsm/Bus/X64/LayoutTables/Contract.lean`, in `LayoutOfImage`), its targets `.LBB1183_<k>` renamed `.LLayoutValueColumn_<k>`"},
     {"label": ".LJTI469_0", "note": "`cpu::layout::offset_coords` on a coordinate's tag less one: `offsetCoordsJT` and `offsetCoordsArms` (`Bridge/ProverAsm/Statement/Build/X64.lean`), its targets `.LBB469_<k>` renamed `.LLayoutOffsetCoords_<k>`; no contract states it yet"},
-    {"label": ".LJTI977_0", "note": "`<Component as PartialEq>::eq` on the component's kind (6 entries): `JumpTab _ \".LJTI977_0\" 6` in `TopoImage` (`Proofs/lean_prover_asm/ProverAsm/Runtime/SetupDefs.lean`), the topology setup's image reads"},
-    {"label": ".LJTI1108_0", "note": "`std::fs::exists` on the error's tag (4 entries): `JumpTab _ \".LJTI1108_0\" 4` in `TopoImage` (`Proofs/lean_prover_asm/ProverAsm/Runtime/SetupDefs.lean`), the topology setup's image reads"},
-    {"label": ".LJTI1119_0", "note": "`hashmap_random_keys` on `errno - 1` after `getrandom` fails (38 entries): `JumpAt _ \".LJTI1119_0\" hrkJump` in `HrkImage` (`Proofs/lean_prover_asm/ProverAsm/Runtime/SetupDefs.lean`)"},
-    {"label": ".LJTI1119_1", "note": "`hashmap_random_keys` on `errno - 1` after the system call fails (38 entries): `JumpAt _ \".LJTI1119_1\" hrkJumpSys` in `HrkImage` (`Proofs/lean_prover_asm/ProverAsm/Runtime/SetupDefs.lean`)"}
+    {"label": ".LJTI977_0", "note": "`<Component as PartialEq>::eq` on the component's kind (6 entries): `JumpTab _ \".LJTI977_0\" 6` in `TopoImage` (`Bridge/ProverAsm/Statement/Runtime/Setup.lean`), the topology setup's image reads"},
+    {"label": ".LJTI1108_0", "note": "`std::fs::exists` on the error's tag (4 entries): `JumpTab _ \".LJTI1108_0\" 4` in `TopoImage` (`Bridge/ProverAsm/Statement/Runtime/Setup.lean`), the topology setup's image reads"},
+    {"label": ".LJTI1119_0", "note": "`hashmap_random_keys` on `errno - 1` after `getrandom` fails (38 entries): `JumpAt _ \".LJTI1119_0\" hrkJump` in `HrkImage` (`Bridge/ProverAsm/Statement/Runtime/Setup.lean`)"},
+    {"label": ".LJTI1119_1", "note": "`hashmap_random_keys` on `errno - 1` after the system call fails (38 entries): `JumpAt _ \".LJTI1119_1\" hrkJumpSys` in `HrkImage` (`Bridge/ProverAsm/Statement/Runtime/Setup.lean`)"}
   ],
   "unstated_jump_tables": [
     {"label": ".LJTI66_0", "function": "FmtPad", "owner": "lane B, the setups' formatting (F1, `Formatter::pad`)", "named_in": [], "note": "`Formatter::pad` on the alignment; reached from the topology setup"},

@@ -15,7 +15,7 @@ order, space-separated, tab-separated. The tables:
 * every `RelJtAt _ _ jt targets` with closed `jt` and `targets` in the type or the value of a declaration of the
   scanned modules (`relJtSites`);
 * every `JumpTab _ _ jt n target` and `JumpAt _ _ jt target` (38 entries) with closed `jt`, `n` and `target` there
-  (`jumpTabSites`), its targets `target 0` to `target (n - 1)`: the setups' (`Runtime/SetupDefs.lean`);
+  (`jumpTabSites`), its targets `target 0` to `target (n - 1)`: the setups' (`Statement/Runtime/Setup.lean`);
 * `HintsJtAt` (`hintsJtLabel`, `hintsJtTargets`), `ProgramNew.JumpTablesOk` (each of `ProgramNew.jumpTables`) and
   `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label); `ValueColumnJtElf` (`valueColumnJtLabel`,
   `valueColumnArms`, the arms' labels by entry); `GatheredJtElf` (the one `.LJTI…` label it names, `gatheredArms`);
