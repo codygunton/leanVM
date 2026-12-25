@@ -46,7 +46,11 @@ theorem emptyGroup_area {objs : List Region}
     (hr : (c.res, 296) ∈ objs) (hv : (c.vec, 24) ∈ objs) :
     c.fr.Area (addrOf anon14) 16 ∧ Apart (addrOf anon14) 16 c.res 296 ∧ Apart (addrOf anon14) 16 c.vec 24 ∧
       BytesAt c.m0.dmem (addrOf anon14) (List.replicate 16 HashTable.ctrlEmpty) := by
-  have hm : (addrOf anon14, 16) ∈ segRunImageRegions := emptyGroup_mem
+  have hm : (addrOf anon14, 16) ∈ segRunImageRegions := by
+    unfold segRunImageRegions segRunRoRegions
+    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_append_right _ (List.mem_map.mpr
+        ⟨(SegRun.Args.emptyGroupLabel, List.replicate 16 HashTable.ctrlEmpty), List.mem_cons_self, rfl⟩))))
   exact ⟨⟨h.mapped _ hm, h.noWrap _ hm, Apart.symm' (h.offStack _ hm),
       fun i hi ↦ h.notOwned _ ⟨_, hm, inRange_of_lt (h.noWrap _ hm) hi⟩⟩,
     h.offObjs _ hm _ hr, h.offObjs _ hm _ hv, (h.image.segRo.2.2.1 _ List.mem_cons_self).1⟩
