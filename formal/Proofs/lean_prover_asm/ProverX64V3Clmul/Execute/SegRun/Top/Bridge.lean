@@ -57,6 +57,20 @@ def baseRegions [Kraken.Labels] (c : Ctx) : List Region :=
     (gotAddr "malloc", 8), (gotAddr "free", 8), (gotAddr "calloc", 8), (gotAddr "bcmp", 8),
     (addrOf Serial.lcpi0, 16), (addrOf Serial.lcpi1, 16), (addrOf ProverAsm.Runtime.topologyLabel, 20)]
 
+/-- **A byte of the `Run` that no constant read touches**: none of the plan's shared reads
+(`c.K.reads`), the walk's read-only data (`roData`), the hints' constants (`ConstByte`), the
+vtable's word at `32`, the error strings, `segments::run`'s constant pools (`runRoData`),
+`Prediction::args`' (`ArgsFoot`: hashbrown's empty table and its 16-byte constants) and the segment
+workers' kit's (`KS.ro`, `KS.reads`). A write of the `Run` (`run.steps += r.steps`) keeps what
+reads those (`RunEnv`, `ArgsEnv`, the outputs' facts). -/
+def RunOff [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+  ¬ c.K.reads p ∧ (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ ¬ ConstByte p ∧
+    ¬ InRange (addrOf vtableLabel + 32#64) 8 p ∧ ¬ InRegions errConstRegions p ∧
+    (∀ q ∈ runRoData, ¬ InRange (addrOf q.1) q.2.length p) ∧
+    ¬ InRange (addrOf SegRun.Args.emptyTableLabel) 32 p ∧
+    (∀ q ∈ SegRun.Args.argsConsts, ¬ InRange (addrOf q.1) q.2.length p) ∧
+    ¬ InRegions c.KS.ro p ∧ ¬ c.KS.reads p
+
 /-- The writable regions' indices among `baseRegions`. -/
 def wIdx : List Nat := [0, 1, 3, 4, 5]
 
@@ -83,26 +97,50 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   /-- The plan's first word off the call's stack (`SegRunPre.planHead`); its other header bytes
   are shared reads (`K.shared_hdr`, `RunEnv.readsOk`). -/
   planHeadOff : ∀ i < 8, ¬ scratchRet c.m0 (c.S + segRunFrame) (c.pl + BitVec.ofNat 64 i)
-  /-- The `Run`'s bytes are none of the plan's shared reads (`c.K.reads`, a fixed set at a fixed
-  place), so a write of the `Run` (`run.steps += r.steps`) keeps what reads them (`RunEnv`,
-  `ObjsHeld`). Producer: `SegRunPre.wOk` (the `Run` is written by the call: `WalkW`), by
-  `Layout.runReads_of_pre` where `Layout` is built at the entry. -/
-  runReads : ∀ i < runBytes, ¬ c.K.reads (c.ra + BitVec.ofNat 64 i)
+  /-- The `Run`'s bytes are none of the constant reads (`RunOff`), so a write of the `Run`
+  (`run.steps += r.steps`) keeps what reads them (`RunEnv`, `ArgsEnv`, `ObjsHeld`, the outputs'
+  facts). Producer: `Layout.runOff_of_pre` where `Layout` is built at the entry (`SegRunPre`'s
+  `wOk`, `errConsts`, `runRo`, `segRo`; the kit's part from its two hypotheses). -/
+  runOff : ∀ p, InRange c.ra runBytes p → RunOff c p
 
-/-- **`Layout.runReads` at the entry**: `SegRunPre.wOk` for the `Run`'s bytes (`WalkW`'s third
-region). -/
-theorem Layout.runReads_of_pre [Host] {c : Ctx}
-    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) :
-    ∀ i < runBytes, ¬ c.K.reads (c.ra + BitVec.ofNat 64 i) := fun i hi ↦
-  (h.wOk _ ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]),
-    inRange_off0 hi⟩).2.2.1
+/-- **`Layout.runOff` at the entry**: the `Run` is written by the call (`WalkW`'s third region),
+so `SegRunPre` keeps it off the shared reads, `roData`, the hints' constants and the vtable's word
+(`wOk`), the error strings (`errConsts`), the constant pools (`runRo`) and `Prediction::args`'
+data (`segRo`: the empty table, the 16-byte constants). The segment workers' kit's read-only data
+and shared reads (`hksRo`, `hksReads`) have no producer in `SegRunPre`: open, for whoever produces
+`RunEnv.kitSafe` (`WorkerPre.kitRo`, ProofSegHole / Agent B). -/
+theorem Layout.runOff_of_pre [Host] {c : Ctx}
+    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (hksRo : ∀ p, InRange c.ra runBytes p → ¬ InRegions c.KS.ro p)
+    (hksReads : ∀ p, InRange c.ra runBytes p → ¬ c.KS.reads p) :
+    ∀ p, InRange c.ra runBytes p → RunOff c p := by
+  intro p hp
+  have hW : ProverX64V3Clmul.Execute.WalkMem.WalkW c.m0 c.bl0 p :=
+    ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]), hp⟩
+  obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt⟩ := h.wOk p hW
+  have hseg : ∀ r ∈ segRunRoRegions, ¬ InRange r.1 r.2 p := fun r hr hin ↦ by
+    obtain ⟨i, hi, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    rw [e] at hW
+    exact ((h.segRo.2.1 r hr).2.2.2 i hi).2.2.1 hW
+  refine ⟨hrd, hro, ?_, hvt, fun he ↦ (h.errConsts.2.2 p he).1 hW,
+    fun q hq hin ↦ (h.runRo.2.2 p ⟨_, List.mem_map.mpr ⟨q, hq, rfl⟩, hin⟩).1 hW,
+    hseg (addrOf SegRun.Args.emptyTableLabel, 32)
+      (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)),
+    fun q hq hin ↦ ?_, hksRo p hp, hksReads p hp⟩
+  · rintro (⟨l, hl, hin⟩ | hin)
+    · exact hlk l hl hin
+    · exact hfr hin
+  · have hlen : ∀ q ∈ SegRun.Args.argsConsts, q.2.length = 16 := by
+      simp [SegRun.Args.argsConsts]
+    rw [hlen q hq] at hin
+    exact hseg (addrOf q.1, 16) (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩)) hin
 
-/-- **The `Run`'s steps word is none of the shared reads** (`Layout.runReads`). -/
-theorem Layout.stepsWord_not_reads [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
-    (hp : InRange (c.ra + 264#64) 8 p) : ¬ c.K.reads p := by
+/-- **The `Run`'s steps word is off the constant reads** (`Layout.runOff`). -/
+theorem Layout.stepsWord_off [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
+    (hp : InRange (c.ra + 264#64) 8 p) : RunOff c p := by
   obtain ⟨k, hk, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact hL.runReads (264 + k) (show 264 + k < 288 by omega)
+  exact hL.runOff _ (inRange_off0 (show 264 + k < 288 by omega))
 
 /-- **The templates' shared ghosts**: the entry's (`Fixed`), the label regions' bases, the plan's
 words `8`, `16`, `40`, `32` (40 to 43), `IN_TASK`'s address (44). -/
