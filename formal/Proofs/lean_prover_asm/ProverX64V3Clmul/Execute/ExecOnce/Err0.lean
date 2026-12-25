@@ -55,7 +55,7 @@ theorem stack_noWrap (he : Entry c) :
       (rspOf c.m0).toNat - (c.S + frameSize) := he.ok.rsp_toNat.2.2.1
   unfold NoWrap
   rw [h3]
-  omega
+  exact stack_noWrap_nat h1 h2
 
 /-- **A byte of a read-only area** is none of the runtime's and off a callee's stack, from the
 frame's base. -/
@@ -126,7 +126,7 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
   obtain ⟨σ', eb, hrt, hcase⟩ := hP.rt
   obtain ⟨hok, hcov, hrsp⟩ := ok_errNew
   obtain ⟨hrdi, hrcx, hrsi, hrdx, hw8⟩ := errNew_call
-  refine At2.walk hp hA wErrNew ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, -, hpc⟩ => ?_, trivial⟩
+  refine At2.walk hp hA wErrNew ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E := errNew.envAt k g st.data with hE
   have hfx := hA.fixed
   have hrs : errNew.rs = baseRs ++ [] := (List.append_nil _).symm
