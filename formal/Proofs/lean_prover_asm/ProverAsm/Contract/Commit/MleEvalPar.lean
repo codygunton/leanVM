@@ -55,8 +55,10 @@ local-dynamic) and its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` 
 thread-local storage, `sc.tbs 0`), which the dispatch path reaches through `__tls_get_addr` after its allocations
 and sets for the dispatch; the `tls_index` at `workerIdTlsIndexLabel` (offset `0`, local-dynamic, not wrapping
 around), through which each claim's trampoline reads its `WORKER_ID` (at `cell`, `PoolReady`). The arguments,
-`IN_TASK`'s byte, the `tls_index`es, the tables and the vtables are apart, off the stack, none of the runtime's (the
-call writes its frame before a dispatch reads the vtables); no thread has panicked, and the counter is apart from
+`IN_TASK`'s byte, the `tls_index`es and the vtables are apart, off the stack, none of the runtime's (the call writes
+its frame before a dispatch reads the vtables); the tables are off the stack, none of the runtime's and apart from
+them, but two tables may share bytes (`RegionsRo`: the linker merges equal constants, so `.LCPI751_0`, `.LCPI756_0`,
+`.LCPI758_1` and `.LCPI761_0` are one object; each table's bytes are still at its label, `TablesAt`); no thread has panicked, and the counter is apart from
 what the call writes and from the tables and the vtables (`PanicFree`); the tables, the vtables, the `tls_index`es
 and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`); the workers'
@@ -75,7 +77,8 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     RodataSafe σ pool wp T m.dmem
       (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
+    RegionsRo σ m S (rs ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) (tableRegions oodTables) ∧
+    ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
@@ -103,8 +106,9 @@ the table's length with `1` and read past the table); the result's 24 bytes at R
 `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51`, read by `fill_eq_doubling` under `packed_eq`, and `.LCPI761_0`, read
 by `fold_ladder`) and `fill_eq_table`'s job vtable (`fillEqVtables`); the `tls_index` at `inTaskTlsIndexLabel`
 and `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear, which `fill_eq_table`'s dispatch path reaches. The
-arguments, `IN_TASK`'s byte, the
-`tls_index`, the tables and the vtable are apart, off the stack, none of the runtime's; no thread has panicked, and
+arguments, `IN_TASK`'s byte, the `tls_index` and the vtable are apart, off the stack, none of the runtime's; the
+tables are off the stack, none of the runtime's and apart from them, but two tables may share bytes (`RegionsRo`, as
+in `MleEvalParPre`); no thread has panicked, and
 the counter is apart from what the call writes and from the tables and the vtable (`PanicFree`); the tables, the
 vtable, the `tls_index` and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory
 and the statics a dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`);
@@ -121,7 +125,8 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell :
     VtablesAt m.dmem fillEqVtables ∧
     RodataSafe σ pool wp T m.dmem
       (ro ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
+    RegionsRo σ m S (rs ++ vtableRegions (dispatchVtables fillEqVtables)) (tableRegions oodTables) ∧
+    ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
