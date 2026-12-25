@@ -90,6 +90,10 @@ def verifyX64ElfBytesOld (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64El
         | none =>
           if !spec.allowExt sym then
             throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, neither placed nor allowed external"
+          if let some target := elf.definedSymAddr? sym then
+            if resolved != target then
+              throw s!"word {hexNat off} of relocated table `{lbl}` resolves to {hexNat resolved}, but .symtab has the \
+                external `{sym}` at {hexNat target}"
       | .rel32 sym =>
         let some target := lookupLabel sym
           | throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, which is not placed"

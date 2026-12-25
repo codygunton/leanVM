@@ -319,7 +319,9 @@ structure X64ElfSpec where
   it must reach that stub exactly (`x64PltTable`). Empty by default. -/
   pltSyms : List Label := []
   /-- Read-only tables that hold relocated words, such as vtables `(label, items)`: each item bytes
-  the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). -/
+  the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). A label that `allowExt` leaves
+  external must be at the one address `.symtab` gives it, where it gives one; where it gives none (an assembler local),
+  the word is not compared with anything. -/
   relroSecs  : List (Label × List RelroItem) := []
   /-- Writable statics `(label, items)`, such as a `static` or a `.bss` counter: each in a writable
   `PT_LOAD` outside `PT_GNU_RELRO`, its items the bytes it holds when the program starts (a
@@ -990,6 +992,10 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
         | none =>
           if !spec.allowExt sym then
             throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, neither placed nor allowed external"
+          if let some target := elf.definedSymAddr? sym then
+            if resolved != target then
+              throw s!"word {hexNat off} of relocated table `{lbl}` resolves to {hexNat resolved}, but .symtab has the \
+                external `{sym}` at {hexNat target}"
       | .rel32 sym =>
         let some target := lookupLabel sym
           | throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, which is not placed"
