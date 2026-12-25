@@ -251,17 +251,53 @@ private theorem projectClosure0Row_ok : ∀ q ∈ projectClosure0Row, InCode q.1
     (fn_mem (d := whirFns) (List.mem_of_getElem? (i := 14) rfl) (i := 38) (by decide))
     (by decide +kernel)
 
+/-- The labels of `Runtime.FsExists`'s relative words. -/
+def fsExistsRow : List (Label × Nat) := List.map (·, 0)
+  [".LFsExists_2", ".LFsExists_3", ".LFsExists_4", ".LFsExists_5"]
+
+private theorem fsExistsRow_ok : ∀ q ∈ fsExistsRow, InCode q.1 :=
+  inCode_of_row (F := ProverX64V3Clmul.Runtime.FsExists.code) (w := 400)
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 26) (by decide))
+    (by decide +kernel)
+
+/-- The labels of `Runtime.FmtPad`'s relative words. -/
+def fmtPadRow : List (Label × Nat) := List.map (·, 0)
+  [".LFmtPad_30", ".LFmtPad_31", ".LFmtPad_32"]
+
+private theorem fmtPadRow_ok : ∀ q ∈ fmtPadRow, InCode q.1 :=
+  inCode_of_row (F := ProverX64V3Clmul.Runtime.FmtPad.code) (w := 400)
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 16) (by decide))
+    (by decide +kernel)
+
+/-- The labels of `Runtime.FmtPadIntegral`'s relative words. -/
+def fmtPadIntegralRow : List (Label × Nat) := List.map (·, 0)
+  [".LFmtPadIntegral_12", ".LFmtPadIntegral_20", ".LFmtPadIntegral_21"]
+
+private theorem fmtPadIntegralRow_ok : ∀ q ∈ fmtPadIntegralRow, InCode q.1 :=
+  inCode_of_row (F := ProverX64V3Clmul.Runtime.FmtPadIntegral.code) (w := 400)
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 17) (by decide))
+    (by decide +kernel)
+
+/-- The labels of `Runtime.PathComponentEq`'s relative words. -/
+def pathComponentEqRow : List (Label × Nat) := List.map (·, 0)
+  [".LPathComponentEq_3", ".LPathComponentEq_11", ".LPathComponentEq_12"]
+
+private theorem pathComponentEqRow_ok : ∀ q ∈ pathComponentEqRow, InCode q.1 :=
+  inCode_of_row (F := ProverX64V3Clmul.Runtime.PathComponentEq.code) (w := 400)
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 34) (by decide))
+    (by decide +kernel)
+
 /-! ## Every relative word -/
 
-/-- `proverRelro0`'s rows: the labels of its 25 jump tables' functions, none for its other tables. -/
+/-- `proverRelro0`'s rows: the labels of its 29 jump tables' functions, none for its other tables. -/
 def jtRows : List (List (Label × Nat)) :=
-  [linuxHashmapRandomKeysRow, linuxHashmapRandomKeysRow, layoutValueColumnRow, isaRHintHashMapRow,
-    isaRHintRHintRow, programNewRow, programNewRow, leanvmProverPinDecodeHintRow,
+  [fsExistsRow, linuxHashmapRandomKeysRow, linuxHashmapRandomKeysRow, layoutValueColumnRow,
+    isaRHintHashMapRow, isaRHintRHintRow, programNewRow, programNewRow, leanvmProverPinDecodeHintRow,
     leanvmProverPinDecodeHintRow, isaCompiledProgramCompiledProgramRow, leanvmProverPinDecodeOpRow,
     skipClmulSkipBlockClosure1Row, skipClmulSkipBlockClosure1Row, leanvmProverProveRow,
     leafPushTermsRow, leafAccumulateFormRow, layoutOffsetCoordsRow, executeMemRow, executeMemRow,
     executeMemRow, executeRunClosure02Row, segmentsSegmentRow, segmentsSegmentRow, runClosure0Row,
-    projectClosure0Row, [], [], [], [], [], [], []]
+    projectClosure0Row, fmtPadRow, fmtPadIntegralRow, pathComponentEqRow, [], [], []]
 
 private theorem row_cons {r : List (Label × Nat)} {rs : List (List (Label × Nat))}
     (h : ∀ q ∈ r, InCode q.1) (hs : ∀ r ∈ rs, ∀ q ∈ r, InCode q.1) :
@@ -274,6 +310,7 @@ private theorem nil_ok : ∀ q ∈ ([] : List (Label × Nat)), InCode q.1 :=
 private theorem jtRows_ok : ∀ r ∈ jtRows, ∀ q ∈ r, InCode q.1 := by
   unfold jtRows
   exact
+    row_cons fsExistsRow_ok <|
     row_cons linuxHashmapRandomKeysRow_ok <|
     row_cons linuxHashmapRandomKeysRow_ok <|
     row_cons layoutValueColumnRow_ok <|
@@ -299,10 +336,9 @@ private theorem jtRows_ok : ∀ r ∈ jtRows, ∀ q ∈ r, InCode q.1 := by
     row_cons segmentsSegmentRow_ok <|
     row_cons runClosure0Row_ok <|
     row_cons projectClosure0Row_ok <|
-    row_cons nil_ok <|
-    row_cons nil_ok <|
-    row_cons nil_ok <|
-    row_cons nil_ok <|
+    row_cons fmtPadRow_ok <|
+    row_cons fmtPadIntegralRow_ok <|
+    row_cons pathComponentEqRow_ok <|
     row_cons nil_ok <|
     row_cons nil_ok <|
     row_cons nil_ok <|

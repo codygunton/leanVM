@@ -143,7 +143,7 @@ theorem dat12_eq : dat 12 = (hrkDevice, [.bytes [3, 0, 0, 0, 0, 0, 0, 0]]) := by
 theorem dat_bounds : ∀ i < 15, 0x8000 ≤ datAddr i ∧ datAddr i + datSize i ≤ 0xE000 ∧
     (datAddr i + datSize i ≤ 0xA000 ∨ 0xA068 ≤ datAddr i) := by decide +kernel
 
-theorem relro_length : proverRelro.length = 146 := by decide +kernel
+theorem relro_length : proverRelro.length = 155 := by decide +kernel
 
 theorem relro_size : ∀ t ∈ proverRelro, (t.2.map RelroItem.size).sum ≤ 0x800 := by decide +kernel
 

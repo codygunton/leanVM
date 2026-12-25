@@ -38,21 +38,21 @@ theorem hintsJt_relro : (hintsJtLabel, hintsJtTargets.map RelroItem.rel32) ∈ p
   hintsDropJt_relro
 
 theorem rhintDropJt_relro : (".LJTI12_0", rhintDropJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 4) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 5) (L := proverRelro0) rfl rfl
 
 theorem decodeHintJt_relro : (".LJTI18_0", decodeHintJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 7) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 8) (L := proverRelro0) rfl rfl
 
 theorem decodeHintErrJt_relro : (".LJTI18_1", decodeHintErrJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 8) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 9) (L := proverRelro0) rfl rfl
 
 theorem programNewJt_relro :
     ∀ t ∈ ProgramNew.jumpTables, (t.1, t.2.map RelroItem.rel32) ∈ proverRelro := by
   intro t ht
   simp only [ProgramNew.jumpTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl
-  · exact mem_relro (i := 0) (j := 5) (L := proverRelro0) rfl rfl
   · exact mem_relro (i := 0) (j := 6) (L := proverRelro0) rfl rfl
+  · exact mem_relro (i := 0) (j := 7) (L := proverRelro0) rfl rfl
 
 /-- `.LJTI20_0`'s targets, the labels of `DecodeOp.armAt`'s directives. -/
 def decodeOpJt : List Label :=
@@ -60,7 +60,7 @@ def decodeOpJt : List Label :=
     ".LLeanvmProverPinDecodeOp_20", ".LLeanvmProverPinDecodeOp_15", ".LLeanvmProverPinDecodeOp_2"]
 
 theorem decodeOpJt_relro : (DecodeOp.tableLabel, decodeOpJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 10) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 11) (L := proverRelro0) rfl rfl
 
 theorem decodeOpJt_code : ∀ j < 6,
     ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code[DecodeOp.armAt.getD j 0]? =
@@ -73,7 +73,7 @@ def proveJt : List Label :=
     ".LLeanvmProverProve_49", ".LLeanvmProverProve_50"]
 
 theorem proveJt_relro : (jumpTableLabel, proveJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 13) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 14) (L := proverRelro0) rfl rfl
 
 theorem proveJt_code : ∀ j < 5,
     ProverX64V3Clmul.Prove.LeanvmProverProve.code[jumpTargets.getD j 0]? =
@@ -103,7 +103,7 @@ theorem compiledDropJt_of_image [Kraken.Labels] (hI : ImageData m) (hS : ImageSa
         ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
         ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_13",
         ".LIsaCompiledProgramCompiledProgram_13", ".LIsaCompiledProgramCompiledProgram_10"] :=
-  relJtAt_of_image hI hS hN (mem_relro (i := 0) (j := 9) (L := proverRelro0) rfl rfl)
+  relJtAt_of_image hI hS hN (mem_relro (i := 0) (j := 10) (L := proverRelro0) rfl rfl)
 
 /-- **The hint map's drop's jump table.** -/
 theorem hintsJtAt_of_image [Kraken.Labels] (hI : ImageData m) (hS : ImageSafe σ m.dmem)

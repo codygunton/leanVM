@@ -447,6 +447,8 @@ theorem tableAlign_pow (l : Label) : ∃ n ≤ 5, tableAlign l = 2 ^ n := by
   · exact ⟨5, by decide, rfl⟩
   split
   · exact ⟨4, by decide, rfl⟩
+  split
+  · exact ⟨3, by decide, rfl⟩
   · exact ⟨0, by decide, rfl⟩
 
 omit [Host] in

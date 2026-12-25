@@ -151,9 +151,8 @@ theorem isSome_storeAll {p : BitVec 64} : ∀ (l : List Ent) (d : DataMem), (d.g
 
 theorem tableAlign_dvd (l : Label) : tableAlign l ∣ 64 := by
   unfold tableAlign
-  split
-  · decide
-  · split <;> decide
+  repeat' split
+  all_goals decide
 
 /-! ## Relocated tables and statics -/
 

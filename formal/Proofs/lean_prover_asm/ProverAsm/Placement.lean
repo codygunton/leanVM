@@ -858,14 +858,112 @@ end Prove
 
 namespace Runtime
 
-theorem placed_of_FinishGrowCore : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code k :=
+theorem placed_of_BufferCapacity : ∃ k, Placed ProverX64V3Clmul.Runtime.BufferCapacity.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 0) (by decide)
-theorem placed_of_FinishGrowFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code k :=
+theorem placed_of_CStrOpen : ∃ k, Placed ProverX64V3Clmul.Runtime.CStrOpen.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 1) (by decide)
-theorem placed_of_ReserveCore : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveCore.code k :=
+theorem placed_of_CStrStat : ∃ k, Placed ProverX64V3Clmul.Runtime.CStrStat.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 2) (by decide)
-theorem placed_of_ReserveFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code k :=
+theorem placed_of_CStringFromVec : ∃ k, Placed ProverX64V3Clmul.Runtime.CStringFromVec.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 3) (by decide)
+theorem placed_of_CStringNew : ∃ k, Placed ProverX64V3Clmul.Runtime.CStringNew.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 4) (by decide)
+theorem placed_of_CgroupMount0 : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 5) (by decide)
+theorem placed_of_CgroupMount1 : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount1.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 6) (by decide)
+theorem placed_of_CgroupQuotaV1 : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupQuotaV1.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 7) (by decide)
+theorem placed_of_DecodeErrorKind : ∃ k, Placed ProverX64V3Clmul.Runtime.DecodeErrorKind.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 8) (by decide)
+theorem placed_of_DeviceInit : ∃ k, Placed ProverX64V3Clmul.Runtime.DeviceInit.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 9) (by decide)
+theorem placed_of_FileOpenC : ∃ k, Placed ProverX64V3Clmul.Runtime.FileOpenC.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 10) (by decide)
+theorem placed_of_FileReadToString : ∃ k, Placed ProverX64V3Clmul.Runtime.FileReadToString.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 11) (by decide)
+theorem placed_of_FindMountpoint : ∃ k, Placed ProverX64V3Clmul.Runtime.FindMountpoint.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 12) (by decide)
+theorem placed_of_FinishGrowCore : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 13) (by decide)
+theorem placed_of_FinishGrowFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 14) (by decide)
+theorem placed_of_FinishGrowStd : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowStd.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 15) (by decide)
+theorem placed_of_FmtPad : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtPad.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 16) (by decide)
+theorem placed_of_FmtPadIntegral : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 17) (by decide)
+theorem placed_of_FmtStrCore : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 18) (by decide)
+theorem placed_of_FmtStrVerifier : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 19) (by decide)
+theorem placed_of_FmtString : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtString.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 20) (by decide)
+theorem placed_of_FmtU32 : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtU32.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 21) (by decide)
+theorem placed_of_FmtUsize : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtUsize.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 22) (by decide)
+theorem placed_of_FmtWrite : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtWrite.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 23) (by decide)
+theorem placed_of_FmtWritePrefix : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 24) (by decide)
+theorem placed_of_FormatInner : ∃ k, Placed ProverX64V3Clmul.Runtime.FormatInner.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 25) (by decide)
+theorem placed_of_FsExists : ∃ k, Placed ProverX64V3Clmul.Runtime.FsExists.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 26) (by decide)
+theorem placed_of_FsMetadata : ∃ k, Placed ProverX64V3Clmul.Runtime.FsMetadata.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 27) (by decide)
+theorem placed_of_IoErrorNew : ∃ k, Placed ProverX64V3Clmul.Runtime.IoErrorNew.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 28) (by decide)
+theorem placed_of_IsInterrupted : ∃ k, Placed ProverX64V3Clmul.Runtime.IsInterrupted.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 29) (by decide)
+theorem placed_of_MemchrAligned : ∃ k, Placed ProverX64V3Clmul.Runtime.MemchrAligned.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 30) (by decide)
+theorem placed_of_OsStrBoundary : ∃ k, Placed ProverX64V3Clmul.Runtime.OsStrBoundary.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 31) (by decide)
+theorem placed_of_PathAsPath : ∃ k, Placed ProverX64V3Clmul.Runtime.PathAsPath.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 32) (by decide)
+theorem placed_of_PathBufPop : ∃ k, Placed ProverX64V3Clmul.Runtime.PathBufPop.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 33) (by decide)
+theorem placed_of_PathComponentEq : ∃ k, Placed ProverX64V3Clmul.Runtime.PathComponentEq.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 34) (by decide)
+theorem placed_of_PathNext : ∃ k, Placed ProverX64V3Clmul.Runtime.PathNext.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 35) (by decide)
+theorem placed_of_PathNextBack : ∃ k, Placed ProverX64V3Clmul.Runtime.PathNextBack.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 36) (by decide)
+theorem placed_of_PathParseBack : ∃ k, Placed ProverX64V3Clmul.Runtime.PathParseBack.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 37) (by decide)
+theorem placed_of_PathStartsWith : ∃ k, Placed ProverX64V3Clmul.Runtime.PathStartsWith.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 38) (by decide)
+theorem placed_of_PathStripPrefix : ∃ k, Placed ProverX64V3Clmul.Runtime.PathStripPrefix.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 39) (by decide)
+theorem placed_of_ReadToEnd : ∃ k, Placed ProverX64V3Clmul.Runtime.ReadToEnd.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 40) (by decide)
+theorem placed_of_ReadToStringInner : ∃ k, Placed ProverX64V3Clmul.Runtime.ReadToStringInner.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 41) (by decide)
+theorem placed_of_ReserveAlloc : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveAlloc.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 42) (by decide)
+theorem placed_of_ReserveCore : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveCore.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 43) (by decide)
+theorem placed_of_ReserveFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 44) (by decide)
+theorem placed_of_ReserveStd : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveStd.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 45) (by decide)
+theorem placed_of_SmallProbeFile : ∃ k, Placed ProverX64V3Clmul.Runtime.SmallProbeFile.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 46) (by decide)
+theorem placed_of_SmallProbeRef : ∃ k, Placed ProverX64V3Clmul.Runtime.SmallProbeRef.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 47) (by decide)
+theorem placed_of_SplitNextBack : ∃ k, Placed ProverX64V3Clmul.Runtime.SplitNextBack.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 48) (by decide)
+theorem placed_of_StringWriteStr : ∃ k, Placed ProverX64V3Clmul.Runtime.StringWriteStr.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 49) (by decide)
+theorem placed_of_ToVecU8 : ∃ k, Placed ProverX64V3Clmul.Runtime.ToVecU8.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 50) (by decide)
+theorem placed_of_TrimStd : ∃ k, Placed ProverX64V3Clmul.Runtime.TrimStd.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 51) (by decide)
+theorem placed_of_TryStatx : ∃ k, Placed ProverX64V3Clmul.Runtime.TryStatx.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 52) (by decide)
 
 end Runtime
 

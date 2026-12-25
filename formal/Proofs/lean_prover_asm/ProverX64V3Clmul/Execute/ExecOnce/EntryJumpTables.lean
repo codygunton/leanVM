@@ -80,7 +80,7 @@ def gatheredJt : List Label :=
 
 /-- `.LJTI627_0`, 16 bytes. -/
 theorem gatheredJt_relro : (".LJTI627_0", gatheredJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 23) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 24) (L := proverRelro0) rfl rfl
 
 /-- `.LJTI11_0`'s targets, by an `RHint`'s tag (`ProverX64V3Clmul.Shim.hintsJtTargets`). -/
 def hintsDropJt : List Label :=
@@ -91,7 +91,7 @@ def hintsDropJt : List Label :=
 
 /-- `.LJTI11_0`, 64 bytes. -/
 theorem hintsDropJt_relro : (".LJTI11_0", hintsDropJt.map RelroItem.rel32) ∈ proverRelro :=
-  mem_relro (i := 0) (j := 3) (L := proverRelro0) rfl rfl
+  mem_relro (i := 0) (j := 4) (L := proverRelro0) rfl rfl
 
 /-- `.LJTI520_0`'s and `.LJTI520_1`'s targets, literal. -/
 def segJtLit : Nat → List Label
@@ -110,10 +110,10 @@ theorem segJt_relro : ∀ t < 2,
     (SegRun.segJtLabel t, (SegRun.segJtTargets t).map RelroItem.rel32) ∈ proverRelro
   | 0, h => by
     rw [segJtTargets_lit 0 h]
-    exact mem_relro (i := 0) (j := 21) (L := proverRelro0) rfl rfl
+    exact mem_relro (i := 0) (j := 22) (L := proverRelro0) rfl rfl
   | 1, h => by
     rw [segJtTargets_lit 1 h]
-    exact mem_relro (i := 0) (j := 22) (L := proverRelro0) rfl rfl
+    exact mem_relro (i := 0) (j := 23) (L := proverRelro0) rfl rfl
   | _ + 2, h => absurd h (by omega)
 
 /-- **`walk::<Segment>`'s jump tables** (`WorkerPre.jt`'s first half), near the code. -/

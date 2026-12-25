@@ -51,24 +51,21 @@ theorem startTables_mem {ts : List (Label × List UInt8)}
 
 /-- `from_utf8`'s width table. -/
 theorem utf8Width_mem : (utf8WidthLabel, utf8WidthBytes) ∈ proverRodata :=
-  mem_constants (i := 7) rfl (by decide +kernel)
+  mem_constants (by decide +kernel)
 
 private theorem startPools_list : ∀ t ∈ rehashPools ++ insertPools ++ decodeHintPools,
-    t ∈ proverConstants7 ∨ t ∈ proverConstants1 ∨ t ∈ proverConstants0 := by
+    t ∈ proverConstants := by
   decide +kernel
 
 /-- The constant pools of `reserve_rehash`, `insert` and `decode_hint`. -/
 theorem startPools_mem {t : Label × List UInt8}
-    (ht : t ∈ rehashPools ++ insertPools ++ decodeHintPools) : t ∈ proverRodata := by
-  rcases startPools_list t ht with h | h | h
-  · exact mem_constants (i := 7) rfl h
-  · exact mem_constants (i := 1) rfl h
-  · exact mem_constants (i := 0) rfl h
+    (ht : t ∈ rehashPools ++ insertPools ++ decodeHintPools) : t ∈ proverRodata :=
+  mem_constants (startPools_list t ht)
 
 /-- The vtable of `TABLES`' initializer, 40 bytes: its closure at `32`. -/
 theorem gPowInitVt_relro : ∃ once : Label,
     (gPowInitVtableLabel, [RelroItem.bytes vtHead, .sym once, .sym gPowInitLabel]) ∈ proverRelro :=
-  ⟨_, mem_relro (i := 2) (j := 25) (L := proverRelro2) rfl rfl⟩
+  ⟨_, mem_relro (i := 2) (j := 30) (L := proverRelro2) rfl rfl⟩
 
 /-- `TABLES` is one of the program's statics, 56 bytes. -/
 theorem gPowTables_data : ∃ t ∈ proverData, t.1 = gPowTablesLabel ∧

@@ -24,12 +24,11 @@ open ProverAsm.Statement.TranscriptTier
 
 public section
 
-/-- `tableAlign` takes the values `32`, `16` and `1`. -/
+/-- `tableAlign` takes the values `32`, `16`, `8` and `1`. -/
 theorem tableAlign_dvd_word (l : Label) : tableAlign l ∣ 2 ^ 64 := by
   unfold tableAlign
-  split
-  · decide
-  · split <;> decide
+  repeat' split
+  all_goals decide
 
 -- `dsimp` reads the field off the spec: matching it by unfolding could evaluate `proverRodata`'s `eraseDups`.
 private theorem spec_tables : proverX64ElfSpec.rodataSecs = proverRodata := by
