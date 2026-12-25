@@ -6,7 +6,7 @@ public import ProverAsm.Layout.X64.Build.EarlyS2
 /-!
 # The build fragment's contract with `Early` from its segments
 
-`build_spec_early`: `build_spec_placed` with `Early` from `early_of`: S1, D1, S2's allocations and the placements'
+`build_spec_early_two`: `build_spec_placed_two` with `Early` from `early_of`: S1, D1, S2's allocations and the placements'
 scan proved, from the runtime's contracts at the jobs' stack `Sj` (`Contracts`), `g_powers`' trampoline's
 (`GPowersJobSpec`) and `do_reserve_and_handle`'s for the placements' pairs (`ReserveSpecFor`). What is left of
 `Early` are the segments not yet proved: S2 past the scan (`SegS2b`), D2 (`SegD2`) and D3 (`SegD3`); S3 is
@@ -27,8 +27,8 @@ open ProverAsm.Statement.Keccak (LinearSpec linearStack)
 section
 variable [Host]
 
-/-- **The build's contract for two threads or more** at `prove_execution`'s placement, the witness's callees placed and `Early` from its
-segments: as `build_spec_placed_two`, with S2 past the scan, D2 and D3 (at the runtime D1's dispatch leaves)
+/-- **The build's contract for two threads or more** at `prove_execution`'s placement, the witness's callees placed
+and `Early` from its segments: as `build_spec_placed_two`, with S2 past the scan, D2 and D3 (at the runtime D1's dispatch leaves)
 and `do_reserve_and_handle`'s contract at `Sj` in place of `Early`. -/
 theorem build_spec_early_two {T : Nat} [Fact (2 ≤ T)] {k kB kBL kL kLin : Nat} (hp : Placed code k)
     (hpB : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code kB)
