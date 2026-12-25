@@ -75,7 +75,7 @@ theorem spreadLoop_spreadsTo {v : E} {u : Nat} : ∀ (n : Nat) {todo : List Nat}
     · rename_i todo' m' hs
       obtain ⟨hlinks, hcount⟩ := spreadTo_count (hl c) hs
       simp only [List.length_cons] at hn
-      refine .step hs (spreadLoop_spreadsTo n (fun k p hp ↦ ?_) (by
+      refine .step hs (spreadLoop_spreadsTo (u := u) n (fun k p hp ↦ ?_) (by
         rw [Mem.cells_setLinks] at hcount; omega))
       rw [hlinks, Mem.links_setLinks] at hp
       split at hp
