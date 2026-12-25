@@ -16,7 +16,8 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
 * `vtables`: a `call` slot of the assembly's vtable naming another function, a list the Lean lacks;
 * `tableAlign`: a label stated above its alignment in the assembly, by its section's alignment and by its offset after
-  other constants, and a label with no data;
+  other constants, and a label with no data; a lower `.p2align` in the assembly, through the whole check;
+* table bytes: a byte changed on either side, a table short or long by a byte, no data under its label;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -139,6 +140,13 @@ def main() -> int:
     case("Lean drift: .LJTI506_0 no longer stated, the config still lists it", check(asm, CFG, gone), 1,
          "config `jump_tables` `.LJTI506_0`: no jump-table hypothesis")
 
+    for lab, fn in ((".LJTI469_0", "LayoutOffsetCoords"), (".LJTI627_0", "RunClosure0")):
+        case(f"Lean: {lab}'s first target to block 0",
+             check(asm, CFG, set_targets(dump, lab, lambda ts: [f".L{fn}_0"] + ts[1:])), 1,
+             "different targets: Lean [0 ")
+        case(f"Lean: {lab}'s first two targets swapped",
+             check(asm, CFG, set_targets(dump, lab, lambda ts: [ts[1], ts[0]] + ts[2:])), 1, "entries reordered")
+
     # Jump tables: the assembly's side.
     with tempfile.TemporaryDirectory() as d:
         i11 = text.index(".LJTI11_0:")
@@ -154,6 +162,15 @@ def main() -> int:
         mut = list(text)
         mut[i18 + 1], mut[i18 + 2] = mut[i18 + 2], mut[i18 + 1]
         case("asm: two .LJTI18_0 entries swapped", check(asm_with(mut, d), CFG, dump), 1, "entries reordered")
+        for lab in (".LJTI469_0", ".LJTI627_0"):
+            i = text.index(lab + ":")
+            mut = list(text)
+            mut[i + 1] = mut[i + 2]
+            case(f"asm: {lab}'s first entry is its second arm's", check(asm_with(mut, d), CFG, dump), 1,
+                 "different targets")
+            mut = list(text)
+            mut[i + 1], mut[i + 2] = mut[i + 2], mut[i + 1]
+            case(f"asm: {lab}'s first two entries swapped", check(asm_with(mut, d), CFG, dump), 1, "entries reordered")
         mut = text + text[i18:i18 + 17]
         case("asm: .LJTI18_0 twice", check(asm_with(mut, d), CFG, dump), 1, "2 jump tables under the label")
 
@@ -196,6 +213,28 @@ def main() -> int:
          check(asm, CFG, [ln for ln in dump if not ln.startswith("oodTables\t")]), 1, "'oodTables' is not in the dump")
     case("no dump", check(asm, CFG, None), 1, "no dump of the Lean")
 
+    # Table bytes, on `.LCPI1159_0` (16 bytes, `weightsOfTables`).
+    lab = ".LCPI1159_0"
+    row = next(i for i, ln in enumerate(dump) if ln.startswith(f"weightsOfTables\t{lab}\t"))
+    name, _, al, n, hx = dump[row].split("\t")
+
+    def with_bytes(b: bytes) -> list[str]:
+        return dump[:row] + ["\t".join([name, lab, al, str(len(b)), b.hex()])] + dump[row + 1:]
+    data = bytes.fromhex(hx)
+    case("Lean: a table byte changed", check(asm, CFG, with_bytes(data[:-1] + bytes([data[-1] ^ 1]))), 1,
+         "first difference at byte 15")
+    case("Lean: a table one byte short", check(asm, CFG, with_bytes(data[:-1])), 1, "Lean 15 bytes")
+    case("Lean: a table one byte long", check(asm, CFG, with_bytes(data + b"\0")), 1, "Lean 17 bytes")
+    with tempfile.TemporaryDirectory() as d:
+        i = text.index(lab + ":")
+        for what, new in (("changed", ["\t.byte\t" + str(data[0] ^ 1), *(f"\t.byte\t{b}" for b in data[1:])]),
+                          ("missing", [f"\t.byte\t{b}" for b in data[1:]])):
+            end = next(k for k in range(i + 1, len(text)) if not text[k].startswith("\t."))
+            case(f"asm: a table byte {what}", check(asm_with(text[:i + 1] + new + text[end:], d), CFG, dump), 1,
+                 f"`weightsOfTables` `{lab}`: Lean 16 bytes")
+        case("asm: no data under a table's label", check(asm_with(text[:i] + text[end:], d), CFG, dump), 1,
+             f"`{lab}`: no data under the label in the assembly")
+
     # The vtable lists' `call` slots and `tableAlign`.
     with tempfile.TemporaryDirectory() as d:
         vt = ".Lanon.1c3fde9392cb6b7d548c96c127253740.7"
@@ -208,6 +247,12 @@ def main() -> int:
     c = copy.deepcopy(CFG)
     next(e for e in c["contracts"] if e["name"] == "prove_layer")["vtables"] = ["strayVtables"]
     case("config: a vtable list the Lean lacks", check(asm, c, dump), 1, "Lean vtable list 'strayVtables'")
+    with tempfile.TemporaryDirectory() as d:
+        i = text.index(".LCPI228_3:")
+        k = max(k for k in range(i) if text[k].startswith("\t.p2align"))
+        case("asm: .LCPI228_3's `.p2align` 3, not 4, fails the whole check",
+             check(asm_with(text[:k] + ["\t.p2align\t3, 0x0"] + text[k + 1:], d), CFG, dump), 1,
+             "`tableAlign` .LCPI228_3: stated 16, the assembly gives 8")
     for n, lab, want in ((32, ".LCPI228_3", "stated 32, the assembly gives 16"),
                          (64, ".LCPI1159_8", "stated 64, the assembly gives 32"),
                          (16, ".LCPI999_0", "no data under the label")):
@@ -321,8 +366,14 @@ def main() -> int:
     base_rep = check(asm, CFG, dump)[1]
     rows = lambda r: [ln for ln in r.splitlines() if ln.startswith("| ") and not ln.startswith("| cpu::segments::run")
                       and not ln.startswith("| isa::keccak::place_value")]
-    results.append(("direct: the other entries' summary rows are unchanged", rows(base_rep) == rows(rep)
-                    and "## cpu::segments::run\n" not in base_rep, f"{len(rows(base_rep))} rows"))
+    results.append(("direct: the other entries' summary rows are unchanged", rows(base_rep) == rows(rep),
+                    f"{len(rows(base_rep))} rows"))
+    # The report of the direct reads is in the sections of the entries with the field, and in no other.
+    has = {e["name"] for e in CFG["contracts"] if "direct reads required" in section(base_rep, e["name"])}
+    want = {e["name"] for e in CFG["contracts"] if e.get("direct_reads_required")}
+    n_direct = base_rep.count("direct reads required")
+    results.append(("direct: only the entries with the field report direct reads", has == want and n_direct == len(want),
+                    f"{n_direct} reports, in {', '.join(sorted(has)) or 'none'}"))
     for lab in own4:
         kind = "load" if lab == ".Lanon.607ba1a7bd7acfc380732952602b524f.15" else "lea"
         phrase = f"cpu::segments::run: `{lab}` ({kind}), a direct read of `{seg_sym}`, not stated"
