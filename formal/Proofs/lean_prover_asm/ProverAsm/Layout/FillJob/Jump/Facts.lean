@@ -184,6 +184,10 @@ def CAt (k : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
       J.cidx j cx / 2 ^ 16 < J.a.mem.pages.size ∧ Ld 35 (J.a.pages (J.cidx j cx / 2 ^ 16)) g m) ∧
     (k % 2 = 1 → Ld 35 (J.cw j (k / 2)) g m) ∧ (k / 2 = 1 → g 101 = BitVec.ofNat 64 J.a.mem.pages.size)
 
+/-- **The piece's start**: the start's state and ghosts. -/
+def C0At (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+  m = J.m0 ∧ g = startG J.y J.m0
+
 /-- **The loop's head** at row `j`: the running product in RDI. -/
 def RAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ j, RowBase J j g m ∧ g 28 = J.accW j
@@ -242,7 +246,7 @@ variable [Kraken.Labels]
 
 /-- The cuts' facts. -/
 def fact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  if n = 0 then Common J else if n = 1 then RAt J else if n < 8 then CAt J (n - 2)
+  if n = 0 then C0At J else if n = 1 then RAt J else if n < 8 then CAt J (n - 2)
   else if n < 53 then LkAt J ((n - 8) / 5) (lkOf ((n - 8) % 5))
   else if n = 53 then VAt J else if n = 54 then BAt J else if n = 55 then fun _ _ => False else if n = 56 then OAt J
   else EAt J

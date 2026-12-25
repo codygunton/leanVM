@@ -1,6 +1,8 @@
 module
 
-public import ProverAsm.Layout.FillJob.Jump.StepKit
+public import ProverAsm.Layout.FillJob.Jump.StartSteps
+public import ProverAsm.Layout.FillJob.Jump.RowStepsL4
+public import ProverAsm.Layout.FillJob.Jump.RowEnd
 
 /-!
 # `JUMP`'s block closure meets `JumpBlockSpec`, given its cuts' steps
@@ -18,6 +20,9 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Layout.FillJob.Block
 open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff keep regs FrameAt)
+open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
+open ProverAsm.Bus.X64.LayoutTables (ClmulSpec)
+open ProverAsm.Contract.Layout.F64Inv (InvTablesSpec)
 
 @[expose] public section
 
@@ -113,8 +118,7 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
   let J := job rt S T tbs off y a σ lines t m0
   have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t
       J.m0 := hpre
-  have hP : Common J (startG y m0) m0 :=
-    ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
+  have hP : C0At J (startG y m0) m0 := ⟨rfl, rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < 57
@@ -132,6 +136,78 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     rw [hE, hF] at hA
     exact Eventually.done _ (.inl (e_done hJ hS8 hA))
 
+
+/-- **`JUMP`'s block closure meets its contract**, given the contracts of the callees it calls: `OnceLock::initialize`
+(`GPowInitSpec`), `clmul` (`ClmulSpec`) and `F64::inv` (`InvTablesSpec`, at most `invStack` bytes), each with its stack below the
+block's. -/
+theorem jumpBlockSpec {rt : Runtime} {S Sg Sc Si : Nat} (hS8 : 8 ≤ S) (hgi : GPowInitSpec rt Sg) (hSg : Sg + 8 ≤ S)
+    (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ S) (hinv : InvTablesSpec Si) (hSi : Si + 8 ≤ S)
+    (hiS : ProverX64V3Clmul.Field.Inv.invStack ≤ Si) : ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
+  refine jumpBlock_spec_of hS8 fun k hp J hrt hJS hP n hn => ?_
+  subst hrt hJS
+  obtain ⟨d0, hpre⟩ := hP
+  have hJ : Start J := ⟨⟨d0, hpre⟩, hS8⟩
+  interval_cases n
+  · exact c0_step hp hpre hS8
+  · exact step_cR hp hJ
+  · exact step_cC0 hp hJ
+  · exact step_cC1 hp hJ hgi hSg
+  · exact step_cC2 hp hJ
+  · exact step_cC3 hp hJ
+  · exact step_cC4 hp hJ
+  · exact step_cC5 hp hJ hgi hSg
+  · exact step_cG0 hp hJ hgi hSg
+  · exact step_cZ0 hp hJ
+  · exact step_cT0 hp hJ hcl hSc
+  · exact step_cM0 hp hJ hgi hSg
+  · exact step_cI0 hp hJ
+  · exact step_cG1 hp hJ hgi hSg
+  · exact step_cZ1 hp hJ
+  · exact step_cT1 hp hJ hcl hSc
+  · exact step_cM1 hp hJ hgi hSg
+  · exact step_cI1 hp hJ
+  · exact step_cG2 hp hJ hgi hSg
+  · exact step_cZ2 hp hJ
+  · exact step_cT2 hp hJ hcl hSc
+  · exact step_cM2 hp hJ hgi hSg
+  · exact step_cI2 hp hJ
+  · exact step_cG3 hp hJ hgi hSg
+  · exact step_cZ3 hp hJ
+  · exact step_cT3 hp hJ hcl hSc
+  · exact step_cM3 hp hJ hgi hSg
+  · exact step_cI3 hp hJ
+  · exact step_cG4 hp hJ
+  · exact step_cZ4 hp hJ
+  · exact step_cT4 hp hJ hcl hSc
+  · exact step_cM4 hp hJ
+  · exact step_cI4 hp hJ
+  · exact step_cG5 hp hJ hgi hSg
+  · exact step_cZ5 hp hJ
+  · exact step_cT5 hp hJ hcl hSc
+  · exact step_cM5 hp hJ hgi hSg
+  · exact step_cI5 hp hJ
+  · exact step_cG6 hp hJ hgi hSg
+  · exact step_cZ6 hp hJ
+  · exact step_cT6 hp hJ hcl hSc
+  · exact step_cM6 hp hJ hgi hSg
+  · exact step_cI6 hp hJ
+  · exact step_cG7 hp hJ hgi hSg
+  · exact step_cZ7 hp hJ
+  · exact step_cT7 hp hJ hcl hSc
+  · exact step_cM7 hp hJ hgi hSg
+  · exact step_cI7 hp hJ
+  · exact step_cG8 hp hJ hinv hSi hiS
+  · exact step_cZ8 hp hJ hinv hSi hiS
+  · exact step_cT8 hp hJ hcl hSc
+  · exact step_cM8 hp hJ hinv hSi hiS
+  · exact step_cI8 hp hJ
+  · exact cV_step hp hpre hS8
+  · exact cB_step hp hpre hS8
+  · exact cW_step
+  · exact step_cO hp hJ
+
+
+#guard_axioms jumpBlockSpec
 end
 
 end
