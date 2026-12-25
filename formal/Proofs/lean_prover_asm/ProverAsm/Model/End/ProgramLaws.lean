@@ -73,10 +73,11 @@ def OpIn (d : DataMem) (a : BitVec 64) (op : Op) : Prop :=
 
 /-- **The `RHint` at `a` is `h`**: its tag (a `u32`), its fields, its 40 bytes data memory, not
 wrapping around and among `R`; what its fields point to among `R`; a witness hint's name the
-`&str` at `24`. -/
+`&str` at `24`, shorter than `2 ^ 63` bytes (its `String`'s capacity is). -/
 def HintIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (h : RHint) : Prop :=
   WordAt d a 4 (hintTag h) ∧ hintFields d a h ∧ Mapped d a 40 ∧ NoWrap a 40 ∧ ReadsIn R a 40 ∧
-    (∀ p, hintRefs d a h p → R p) ∧ ∀ s, h.streamName = some s → StrRefIn R d (a + 24#64) s
+    (∀ p, hintRefs d a h p → R p) ∧ ∀ s, h.streamName = some s →
+      StrRefIn R d (a + 24#64) s ∧ s.utf8ByteSize < 2 ^ 63
 
 /-- The full positions among the first `n` control bytes from `ctrl`, in order: a byte below
 `0x80`. -/
@@ -90,7 +91,7 @@ def bucketOf (ctrl : BitVec 64) (j : Nat) : BitVec 64 := ctrl - BitVec.ofNat 64 
 address at `72`, its items at `96`; when it has entries, the control bytes 16-aligned, the first `n`
 of them (a multiple of `16`) data memory among `R`, not wrapping, each full bucket above address `0`;
 exactly `hs.length` of them full, the `t`th full bucket (32 bytes among `R`) the `u32` key
-`hs[t].1` and the `Vec<RHint>` of `hs[t].2` at `8`. -/
+`hs[t].1` and the `Vec<RHint>` of `hs[t].2` at `8`, its pointer not null. -/
 def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (hs : List (Nat × List RHint)) : Prop :=
   ∃ (ctrl : BitVec 64) (n : Nat), WordAt d (a + 72#64) 8 ctrl.toNat ∧
@@ -102,7 +103,8 @@ def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
         Mapped d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
           ReadsIn R (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
           WordAt d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 4 hs[t].1 ∧
-          VecIn R d (bucketOf ctrl ((fullPos d ctrl n).getD t 0) + 8#64) 40 (HintIn R d) hs[t].2)
+          VecIn R d (bucketOf ctrl ((fullPos d ctrl n).getD t 0) + 8#64) 40 (HintIn R d) hs[t].2 ∧
+          ∃ v : Nat, WordAt d (bucketOf ctrl ((fullPos d ctrl n).getD t 0) + 16#64) 8 v ∧ v ≠ 0)
 
 /-- **The `Program` at `a` holds `p`**, on the reads `R`: its ops (`VecIn` of `OpIn`, at `0`), its
 hint map iterating `p`'s hints in their order (`HintMapIn`), `main_frame` the `u32` at `120`, its

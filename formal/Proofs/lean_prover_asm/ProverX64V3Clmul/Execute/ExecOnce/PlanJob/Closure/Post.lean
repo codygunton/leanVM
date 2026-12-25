@@ -107,9 +107,9 @@ theorem PartIn.of_agree [Kraken.Labels] {c : CC} {d d' : DataMem} {a : BitVec 64
       by rw [e40]; exact hI2.of_agree (sl 40 8 (by omega)), hI.2.2.2⟩, hic,
     fun i hi' => (hiv i hi').of_agree (ib i hi'), hpr.of_agree (sl 48 1 (by omega))⟩,
     fun i hi' => NameIn.of_agree (hnames i hi') (fun j hj => nb i hi' j (by omega))
-      fun q hq => hk q (.inr (.inr hq))⟩
+      fun q hq => hk q (.inr (.inr hq.reads))⟩
   · exact (NameIn.of_agree (hnames i hi') (fun j hj => nb i hi' j (by omega))
-      fun q hq => hk q (.inr (.inr hq))).1
+      fun q hq => hk q (.inr (.inr hq.reads))).1
   · exact (hnm i hi').2.of_agree fun j hj => by rw [addr_add']; exact nb i hi' (16 + j) (by omega)
 
 /-! ## The state across tasks kept -/

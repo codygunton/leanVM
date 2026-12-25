@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.Callees
 Each stream of the run holds the name of the first hint that pops it, a `&str`
 (`SegWalk.StreamNameIn`: `Stream::pop`'s failing paths format it). `Plan::new` takes it from the program's hints
 (`HintNameAt`): its closure writes a task's names (`PartAt`), whose bytes are the hints' names' it
-read (`PartNamesIn` of `PlanReads`); then `Plan::new` copies a new name's 16 bytes into its
+read (`PartNamesIn` of `HintNames`); then `Plan::new` copies a new name's 16 bytes into its
 `Stream`. `streamNameIn_of_part` is that copy.
 -/
 

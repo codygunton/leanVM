@@ -313,9 +313,12 @@ theorem hintIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
       exact ⟨W o 4 _ (by omega) h0, by rw [add_ofNat_add]; exact W (o + 4) 4 _ (by omega) h1⟩
   -- a `String` at `16` (a witness hint's name): its `&str` at `24`
   have str : ∀ s, StrIn r a 16 s → (u32At r a 0 = 6 ∨ u32At r a 0 = 7) →
-      ProverAsm.Model.End.StrRefIn R d (a + 24#64) s := fun s hs htag ↦
-    strRefIn_of hag hR hs fun b hb' ↦ hnw b (by
-      rcases htag with h67 | h67 <;> simp only [rhintBlocks, h67] <;> exact hb')
+      ProverAsm.Model.End.StrRefIn R d (a + 24#64) s ∧ s.utf8ByteSize < 2 ^ 63 := fun s hs htag ↦ by
+    refine ⟨strRefIn_of hag hR hs fun b hb' ↦ hnw b (by
+      rcases htag with h67 | h67 <;> simp only [rhintBlocks, h67] <;> exact hb'), ?_⟩
+    obtain ⟨-, -, hcap, hlt, -⟩ := hs
+    rw [ProverAsm.Model.Shim.length_toUTF8_toList] at hcap
+    exact Nat.lt_of_le_of_lt hcap hlt
   cases h with
   | frameAddress off =>
     obtain ⟨h0, h4⟩ := hh
@@ -543,7 +546,8 @@ theorem hintMapIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
   rw [hbo]
   generalize bucketAt ctrl ((fullIdx r ctrl mask).getD t 0) = bk at hmb hkey hvec hbk
   refine ⟨by rw [hctrl]; have := Nat.mul_le_mul_left 32 (Nat.succ_le_succ hjle); omega,
-    mapped_of hag hmb, reads_of hR hmb, ?_, ?_⟩
+    mapped_of hag hmb, reads_of hR hmb, ?_, ?_, u64At r bk 16,
+    field_of hag hmb (o := 16) (by omega) rfl, hvec.2.2.2.2.1⟩
   · have := field_of hag hmb (o := 0) (by omega) hkey; rwa [add_zero'] at this
   · refine vecIn_of hag hR (o := 8) hvec
       (fun b hb' ↦ hbk b (List.mem_append_right _ hb')) fun j hj hmj hnwj hrh ↦
