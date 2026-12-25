@@ -108,9 +108,8 @@ end
 
 /-- **The loop's call of `TABLES`' initializer** (`OnceLock::initialize`, `gInitLabel`), with `Sc`
 bytes of stack, for every runtime state: from `CallPre` with `TABLES` not built (its `Once` word
-not `0`), `TABLES` built and memory changed only there (`TabPost`), or a stop entry. Lane A's
-`GPowInitSpec` (`Contract.Layout.GPowInit`, the `TABLES` initializer's contract) gives it at
-integration: its precondition from `CallPre`'s parts, `TabPost` from its return. -/
+not `0`), `TABLES` built and memory changed only there (`TabPost`), or a stop entry.
+`gInitCall_of_gPowInitSpec` gives it from the initializer's contract. -/
 def GInitCall [Host] (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gInitLabel)
     (fun m ↦ CallPre rt Sc σ m ∧ wordOf m.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0)
@@ -128,18 +127,11 @@ theorem ginit_call (hi : GInitCall rt Sc) {d : MachineData}
       ⟨d, Kraken.Labels.label! gInitLabel⟩ :=
   (hi σ d ⟨h, hn⟩).mono fun _ h => h.imp (fun ⟨a, b, c⟩ => ⟨a, b, c, trivial⟩) id
 
-/-- **`TABLES`' initializer's contract with the hole left alone**: lane A's `GPowInitSpec`, its post
-with `HoleKept` (decision 11). Temporary: `GPowInitPost` gains `HoleKept` on lane A's line, and then
-this is `GPowInitSpec`. -/
-def GPowInitSpecH (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! ProverAsm.Contract.Layout.GPowInit.gPowInitializeLabel)
-    (ProverAsm.Contract.Layout.GPowInit.GPowInitPre rt S σ)
-    (fun m m' ↦ ProverAsm.Contract.Layout.GPowInit.GPowInitPost rt S σ m m' ∧ HoleKept m m')
-
 /-- **The loop's call of `TABLES`' initializer from its contract**: `CallPre` holds its
 precondition, and from `TABLES` not built its return is `TabPost` (the newly live blocks its fresh
 buffers, none live at the call, `TABLES`' 56 bytes none of the runtime's). -/
-theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc := by
+theorem gInitCall_of_gPowInitSpec (h : ProverAsm.Contract.Layout.GPowInit.GPowInitSpec rt Sc) :
+    GInitCall rt Sc := by
   rintro σ m ⟨⟨hrt, hdf, h16, -, htok, hcok⟩, hn⟩
   obtain ⟨htab, hoff, hgot, -, -, hvt, hvoff, -, -, -⟩ := htok
   obtain ⟨hta, hra, hsafe⟩ := hcok _ (List.mem_cons_self ..)
@@ -147,8 +139,8 @@ theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc :=
   have h0 : gPowBlocks m.dmem = [] := by simp [gPowBlocks, TablesBuilt, hn]
   rw [hl]
   refine (h σ m ⟨hrt, hdf, h16, htab, hoff, hgot, hvt, hvoff, hta, fun p hp hp' => hra p hp' hp,
-    hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, ⟨σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab',
-      hw, _⟩, hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, (fun p ho => ?_), hkl,
+    hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab',
+      hw, hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, (fun p ho => ?_), hkl,
         (fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩), htab', hw,
         (fun b hb => by rw [h0] at hb; cases hb), (fun b hb => .inr (hfr hn b hb)), hhk⟩) id
   · rcases hpost.2.2.2.2.1 p ho with h | h | h

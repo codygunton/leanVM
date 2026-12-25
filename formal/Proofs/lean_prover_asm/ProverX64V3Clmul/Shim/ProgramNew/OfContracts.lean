@@ -1,30 +1,32 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.All
+public import ProverAsm.Layout.X64.GPowInit.OfContracts
 public import ProverAsm.Runtime.X64.OfContracts
 import ProverAsm.Heavy
 
 /-!
 # `Program::new` from the runtime's contracts
 
-`program_new_spec_of_contracts`: `program_new_spec_all` with the C library's functions and
-`__rust_alloc` from `Contracts rt S0 tb cell off`. The contracts of `keccak_hash`, the compiled
-program's drop glue, `drift::sort` (lazy) and `TABLES`' initializer with the hole left alone
-(`GPowInitSpecH`, at `Program::new`'s and at `g_pow`'s calls) stay.
+`program_new_spec_of_contracts`: `program_new_spec_all` with the C library's functions,
+`__rust_alloc` and `TABLES`' initializer (at `Program::new`'s and at `g_pow`'s calls,
+`gpow_init_of_contracts`) from `RuntimeContracts rt S0 Sw tb cell off`. What stays: the contracts of
+`keccak_hash`, the compiled program's drop glue and `drift::sort` (lazy), none proved yet, and
+`DfKept`, the host's direction flag kept by every step (`dfKept_stripZmmsDf`, `dfKept_of_all`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverX64V3Clmul.Shim.ProgramNew.Enc (GPowInitSpecH)
+open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
 
 public section
 
 /-- **`Program::new` meets its contract**, from the runtime's contracts at `S0` and its other
-callees': the callees' budget `Sc` holds `grow_one`'s and `finish_grow`'s 128 bytes above `S0`,
-`driftsort_main`'s `Sd` its own 4176. -/
-theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 S Sc Sd Sg Ss : Nat}
-    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd ka : Nat}
+callees': `g_pow`'s callees' budget `Sg` holds `TABLES`' initializer's 512 bytes above `S0`, the
+callees' `Sc` those and `g_pow`'s frame, `driftsort_main`'s `Sd` its own 4176. -/
+theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg Ss : Nat}
+    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd ka kI kC kF kr kG : Nat}
     (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k)
     (hpg : Placed ProverX64V3Clmul.Isa.ProgramGPow.code kg)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
@@ -32,20 +34,34 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 S Sc Sd Sg Ss : 
     (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hpd : Placed ProverX64V3Clmul.Isa.FieldKVec2.code kd)
     (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka)
-    (hc : Contracts rt S0 tb cell off)
+    (hpI : Placed ProverX64V3Clmul.Isa.FieldKClosure0.code kI)
+    (hpC : Placed ProverX64V3Clmul.Isa.FieldKClosure05.code kC)
+    (hpF : Placed ProverX64V3Clmul.Isa.FieldKFromIter.code kF)
+    (hpr : Placed ProverX64V3Clmul.Runtime.ReserveIsa.code kr)
+    (hpG : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kG) (hdk : DfKept)
+    (h : RuntimeContracts rt S0 Sw tb cell off)
     (hkh : KeccakHashSpec rt Sc) (hdrop : CompiledDropSpec rt Sc)
     (hsort : Drift.DriftSpec rt Ss false)
-    (hgi : GPowInitSpecH rt Sc) (hgi' : GPowInitSpecH rt Sg)
-    (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSg48 : 48 ≤ Sg)
-    (hSc : S0 + 128 ≤ Sc) (hSm : S0 + 4176 ≤ Sd) (hSs : Ss + 4176 ≤ Sd) :
+    (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSi : S0 + 512 ≤ Sg)
+    (hSm : S0 + 4176 ≤ Sd) (hSs : Ss + 4176 ≤ Sd) :
     ProgramNewSpec rt S := by
   have h0 : S0 ≤ Sc := by omega
+  have hgi : ∀ S', S0 + 512 ≤ S' → GPowInitSpec rt S' := fun S' hS' => by
+    have hi := ProverAsm.Layout.X64.GPowInit.gpow_init_of_contracts (Sc := S' - 384) hpI hpC hpF hpc
+      hpr hpG hdk h (by omega)
+    have he :
+        S' - 384 + 96 + ProverAsm.Layout.X64.GPowInit.Closure.gFrame + onceFrame + 48 = S' := by
+      have hg : ProverAsm.Layout.X64.GPowInit.Closure.gFrame = 128 := rfl
+      have ho : onceFrame = 112 := rfl
+      omega
+    rwa [he] at hi
+  obtain ⟨hc, -⟩ := h
   have hra : RustAllocSpec rt Sc :=
     ProverAsm.Runtime.X64.OfContracts.rustAlloc_of_contracts hpa hc (by omega)
   obtain ⟨hcpy, hmove, -, -, hmal, hcal, hre, -, hfree, -⟩ := hc
   exact program_new_spec_all (Sf := S0 + 80) hp hpg hpc hpu hpf hpd (hcal.up h0) (hmal.up h0) hra
-    (hfree.up h0) (hcpy.up h0) (hmove.up h0) hmal hre hkh hdrop hmal hfree hsort hgi hgi' hS hSd
-    hSg hSg48 (by omega) (Nat.le_refl _) hSm hSs
+    (hfree.up h0) (hcpy.up h0) (hmove.up h0) hmal hre hkh hdrop hmal hfree hsort (hgi Sc (by omega))
+    (hgi Sg hSi) hS hSd hSg (by omega) (by omega) (Nat.le_refl _) hSm hSs
 
 end
 
