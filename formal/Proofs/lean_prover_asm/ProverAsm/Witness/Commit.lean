@@ -8,6 +8,7 @@ public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Commit.MleEvalPar
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.RegionsRo
@@ -53,7 +54,7 @@ namespace ProverAsm.Witness.Commit
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
-open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables TransformPreOf transformPreOf_iff)
 
 set_option maxRecDepth 100000
 
@@ -1510,12 +1511,12 @@ theorem sinkCall_clauses :
 theorem stackOffLive_of {a : BitVec 64} {n : Nat}
     (h : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ a.toNat ∨ a.toNat + n ≤ b.1.toNat) : StackOffLive σ a n := h
 
-/-- **`transform`'s preconditions hold at `sTr`, for a sink's job `j` with bytes `J` and heap `H`**, in the laid out
-program `exe` with `Ss` bytes of stack for the sink, from the clauses that name them: the window's readiness, `J` off
-the stack, what `transform` writes and the dispatch's shared memory, each block's fit, the calls admissible, the
+/-- **`transform`'s preconditions hold at `sTr`, for a sink's job `j` with bytes `J` and heap `H`**
+(`TransformPreOf`), from the clauses that name them: the window's readiness, `J` off the stack, what `transform` writes
+and the dispatch's shared memory, each block's fit, the calls admissible (`Adm`, off the regions at `sTr`), the
 heap (ignoring what `transform` writes), `J` mapped, the window's words off the heap, and the memory the runtime
 could hand out among `j.Fresh`. -/
-theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
+theorem transform_pre_of {Adm : List (BitVec 64 × Nat) → Prop} (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat))
     (hready : j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) dm)
@@ -1523,22 +1524,14 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     (hfits : ∀ i < aTr.windowRows / 2 ^ aTr.blockLog 1,
       j.Fits (aTr.blockLog 1) (aTr.firstRow + i * 2 ^ aTr.blockLog 1) (2 ^ aTr.blockLog 1 * aTr.numNtts) dm)
     (hshared : ∀ p, DispatchReads 0x4000 0x5000 1 0x6000 dm p → ¬ J p)
-    (hadm : SinkAdmissible exe rt Ss aTr.sink j aTr.firstRow (aTr.blockLog 1)
-      (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) σ 1 scr 0x6000
-      (aTr.blockEff j (aTr.blockLog 1)) j.Same
-      (j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
-        (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane)) j.Inv J H
-      (aTr.claimReady j (aTr.blockLog 1))
-      (fun p ↦ ∃ i < 1, InRange (scratchCell (scr.tbs i) scr.off) scratchCellBytes p)
-      ([(0x36000, 48), (0x30000, 40), (0x31000, 16), (0x32000, 32), (0x33000, 8), (nttP, 48), (nttEv, 8),
-        (nttTb, 6144)] ++ tableRegions transformTables ++ scr.regions 1)
-      (aTr.windowRows / 2 ^ aTr.blockLog 1))
+    (hadm : Adm ([(0x36000, 48), (0x30000, 40), (0x31000, 16), (0x32000, 32), (0x33000, 8), (nttP, 48), (nttEv, 8),
+      (nttTb, 6144)] ++ tableRegions transformTables ++ scr.regions 1))
     (hreads : HeapReads J H) (hheap : HeapPre 0 σ 1 scr.tbs scr.off scr.lines H sTr)
     (hign : HeapIgnores H (InRegions (transformWrites sTr aTr scr))) (hjmap : ∀ p, J p → (dm.get? p).isSome)
     (hwh : ∀ i < 8 * (aTr.windowRows * aTr.numNtts), ∀ b ∈ H dm, ¬ InRange b.1 b.2 (off aTr.w i))
     (hpool : ∀ b ∈ H dm, ∀ p, InRange b.1 b.2 p → ¬ PoolMem 0x4000 0x5000 1 dm p)
     (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p) :
-    TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
+    TransformPreOf Adm rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     hready, hstack, hwrites, hfits, ht,
@@ -1574,7 +1567,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
 /-- **`transform`'s preconditions hold, with a sink** whose job bytes are a live block that its heap keeps. -/
 theorem transform_pre :
     TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
-  refine transform_pre_of _ _ sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
+  refine transformPreOf_iff.mp <| transform_pre_of sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
     (fun _ ↦ jobBytes_off_stack)
     (fun _ hp ↦ not_jobBytes (regionsApart_of (transformWrites sTr aTr scr) _ (by decide)) hp)
     (fun _ _ ↦ trivial) (fun p hp ↦ ?_)

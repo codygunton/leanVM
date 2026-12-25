@@ -6,7 +6,7 @@ public import ProverAsm.Contract.Commit.TransformEntry
 /-!
 # `transform`'s entry facts hold together with its precondition
 
-`transform_pre_entry`: at the one state `sTr` of `Witness/Commit.lean`, for the writing sink `sinkJob`, `TransformPre`
+`transform_pre_entry`: at the one state `sTr` of `Witness/Commit.lean`, for the writing sink `sinkJob`, `TransformPreAt`
 and `TransformEntry` hold at once, so the precondition of the proved contract (`TransformSpecAt` at `TransformEntry`) is
 not vacuous. The jump table is the pinned one's shape at `0x80600` (`jtT`).
 
@@ -22,7 +22,7 @@ namespace ProverAsm.Witness.Commit
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.TransformFacts
+open ProverAsm.Contract.Commit ProverAsm.Contract.Commit.TransformFacts
 
 /-- The gathered passes' jump table in the witness: its label and its bytes there. -/
 def jtT : Label × List UInt8 := (".LJTI627_0", jtW)
@@ -120,9 +120,9 @@ theorem transform_entry :
 
 /-- **`transform`'s precondition and its entry facts hold together**, at one state with one sink. -/
 theorem transform_pre_entry :
-    TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr ∧
+    TransformPreAt rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr ∧
       TransformEntry ⟨0, []⟩ rt 0 0 0x6000 jtT σ 1 0x4000 0x5000 scr aTr sinkJob jobBytes jobHeap sTr :=
-  ⟨transform_pre, transform_entry⟩
+  ⟨transform_pre.toAt, transform_entry⟩
 
 #guard_axioms sinkFrames
 #guard_axioms transform_pre_entry

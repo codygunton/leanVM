@@ -10,7 +10,7 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 # `commit_keeping`'s windows: `transform`'s call (`cL` to `cT`)
 
 From the loop's head `cL` the walk `wL` writes the window and the source and calls `transform` once a window
-(`wL_regs`, `wL_words`). At the call `TransformPre` holds (`transform_pre`) for the window `w` of `2^b`
+(`wL_regs`, `wL_words`). At the call `TransformPreAt` holds (`transform_pre`) for the window `w` of `2^b`
 (`keepArgs`): its machine clauses from the cut (`PL`), the words `wL` wrote, the start's read-only data
 (`rodata_same`, `vtablesAt_leaf`, `msg_same`) and the runtime after the dispatches so far (`rtPre_dispatch`);
 its sink clauses from the Merkle builder's state `J` (`SinkReady`). After `transform` the cut is `cT` with `PT`
@@ -26,6 +26,7 @@ start's and protected.
 
 namespace ProverAsm.Commit.X64.Keep
 
+open ProverAsm.Contract.Commit (SinkAdmissibleAt TransformPreAt TransformPreOf)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
@@ -114,9 +115,9 @@ end
 section
 variable [Host]
 
-/-- **The sink's clauses of `TransformPre`** at `transform`'s call `d` (`Sr` bytes of stack, the sink's `Ss`), for
+/-- **The sink's clauses of `TransformPreAt`** at `transform`'s call `d` (`Sr` bytes of stack), for
 the arguments `a`, the table's buffers at `ev` and `tb`, the scratches holding `lines`. -/
-def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)
     (a : TransformArgs) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (ev tb : BitVec 64) (d : MachineData) : Prop :=
@@ -127,7 +128,7 @@ def SinkClauses (rt : Runtime) (Sr Ss : Nat) (σ : RtState) (T : Nat) (pool wp c
     (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d.dmem) ∧
     (∀ p, InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell d.dmem p →
       ¬ Jb p) ∧
-    SinkAdmissible Host.exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
+    SinkAdmissibleAt σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv Jb H (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
@@ -143,7 +144,7 @@ base with the runtime after the dispatches so far, the window's buffer and the t
 fragment and off the scratches' lines, RDI at the result's slot `480(%rsp)`, the read-only data `CommitPre` names
 with its bytes at the start (`RoKept`) and the sink's environment holding the builder's address (`envTab`); and the
 window's buffer off the job's `Fresh`, as `TransformSpec` asks. -/
-def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def SinkReady (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
@@ -152,13 +153,13 @@ def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp ce
     FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
     (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-    SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d ∧
+    SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d ∧
       ∀ p, InRange buf (8 * winWords m0 b) p → ¬ j.Fresh p
 
 /-- **`transform`'s calls meet the entry predicate `E`** (`TransformSpecAt`): at the calls `SinkReady` speaks of, the
 window's buffer 8-byte aligned and not null (`malloc`'s result, tested), what neither the fragment nor a dispatch
-writes as at the start (`FragSame`, `S` the fragment's stack), and `TransformPre` in hand. -/
-def EntryReady (E : ProverAsm.Contract.Commit.TransformEntryPred) (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState)
+writes as at the start (`FragSame`, `S` the fragment's stack), and `TransformPreAt` in hand. -/
+def EntryReady (E : ProverAsm.Contract.Commit.TransformEntryPred) (rt : Runtime) (S Sr : Nat) (σ0 : RtState)
     (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob)
     (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
@@ -168,7 +169,7 @@ def EntryReady (E : ProverAsm.Contract.Commit.TransformEntryPred) (rt : Runtime)
     NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) →
     (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r) →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-    TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d →
+    TransformPreAt rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d →
     E σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d
 
 end
@@ -1069,14 +1070,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Na
 
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
 the dispatches so far, the table, the window's buffer and `J` as at the cut, the window's buffer off the job's
-`Fresh`, and `TransformPre` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
+`Fresh`, and `TransformPreAt` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
 (`SinkReady`), with the entry predicate `E` (`EntryReady`). -/
 theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J)
     {E : ProverAsm.Contract.Commit.TransformEntryPred}
-    (hJE : EntryReady E rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJE : EntryReady E rt S Sr σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
     (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
@@ -1087,7 +1088,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
         st1.data ∧ WordAt st1.data.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
       (∀ p, InRange (g 42) (8 * winWords m0 (g 38).toNat) p → ¬ j.Fresh p) ∧
-      TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines }
+      TransformPreAt rt Sr σ T pool wp cell { sc with lines := lines }
         (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data ∧
       E σ T pool wp { sc with lines := lines } (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H
         st1.data := by
@@ -1181,7 +1182,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [← hpow, Nat.mul_sub_one, Nat.sub_add_cancel (Nat.le_mul_of_pos_right _ hw0)]
     exact Nat.mul_le_mul_left _ hwb
   have hN64 : 2 ^ codeLogOf m0 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
-  dsimp only [TransformPre]
+  dsimp only [TransformPreAt, TransformPreOf]
   rw [hrdi, hrsi]
   refine ⟨?c1, ?c2, ?c3, ?c4, ?c5, ?c6, ?c6w, ?c7, ?c8, ?c9, ev, tb, ?c10, ?c11, ⟨?w1, ?w2, ?w3, ?w4, ?w5, ?w6, ?w7, ?w8⟩,
     ?c13, ?c14, ?c15, ?c16, ?c17, ?c18, ?c19, ?c20, ?c21, ?c22, ?c23, ?c24, ?c25, ?c26, ?c27, ?c28, ?c29, ?c30,

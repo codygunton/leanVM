@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Contract.Commit.TransformJobs
 
 /-!
@@ -16,6 +17,7 @@ each from `TransformPre`, so none is a new hypothesis of the end theorem:
 
 namespace ProverX64V3Clmul.Ntt.Deep
 
+open ProverAsm.Contract.Commit (TransformPreAt TransformPreOf)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 public section
@@ -25,15 +27,15 @@ theorem runLayersTables_sub {t : Label × List UInt8} (ht : t ∈ runLayersTable
   List.mem_append_left _ ht
 
 section
-variable [Kraken.Labels] {exe : Executable} {rt : Runtime} {S Ss : Nat} {σ : RtState} {T : Nat}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob} {J : BitVec 64 → Prop}
   {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- **The sink's environment is not null**, from `transform`'s precondition (`a.sink.data ≠ 0`): the held
 condition of `DeepInPlaceSpec` for the sink `transform` passes. -/
-theorem sinkData_of_pre (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J H m) :
+theorem sinkData_of_pre (h : TransformPreAt rt S σ T pool wp cell sc a j J H m) :
     ∀ s ∈ some (a.sink, j), s.1.data ≠ 0 := by
-  dsimp only [TransformPre] at h
+  dsimp only [TransformPreAt, TransformPreOf] at h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hd, -⟩ := h
   intro s hs
   rw [Option.mem_def, Option.some.injEq] at hs
@@ -42,15 +44,15 @@ theorem sinkData_of_pre (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J
 
 /-- **`run_layers`' tables are aligned**, from `transform`'s precondition (`TablesAt m S transformTables`): the
 held label condition of `DeepInPlaceSpec`. -/
-theorem tableAlign_of_pre (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J H m) :
+theorem tableAlign_of_pre (h : TransformPreAt rt S σ T pool wp cell sc a j J H m) :
     ∀ t ∈ runLayersTables, (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 := by
-  dsimp only [TransformPre] at h
+  dsimp only [TransformPreAt, TransformPreOf] at h
   obtain ⟨-, -, -, -, -, -, -, -, hT, -⟩ := h
   exact fun t ht ↦ (hT t (runLayersTables_sub ht)).1.2
 
 /-- **`log_d` is positive**, from `transform`'s precondition (`1 ≤ start ≤ N`). -/
-theorem logD_pos_of_pre (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J H m) : 1 ≤ a.N := by
-  dsimp only [TransformPre] at h
+theorem logD_pos_of_pre (h : TransformPreAt rt S σ T pool wp cell sc a j J H m) : 1 ≤ a.N := by
+  dsimp only [TransformPreAt, TransformPreOf] at h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h1, h2, -⟩ := h
   omega
 

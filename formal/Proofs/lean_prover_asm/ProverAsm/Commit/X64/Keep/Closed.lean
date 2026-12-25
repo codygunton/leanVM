@@ -31,7 +31,7 @@ theorem keep_spec_closed (h : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt
     (hreal : KeepRealizedIn rt S Ss 4 cell) :
     CommitSpecAt (CommitEntry proveCommitLoc jt cell S) rt S cell tb off (Host.addrOf (k + 3267))
       (Host.addrOf (k + 3673)) proveCommitLoc :=
-  keep_spec_placed h hC htr hSs hfit hSr hreal.realized (keep_entry hjp hSr hreal)
+  keep_spec_placed h hC htr hSs hfit hSr (keep_entry hjp hSr hreal)
 
 end
 

@@ -382,8 +382,7 @@ abbrev KeepWj (lanes : Nat) (m0 : MachineData) (pin : JPins) (q : BitVec 64) : P
 /-- **The Merkle sink's code realizes its claims' steps on each window, with the frames a trampoline needs**
 (`SinkStepsRealizedIn`), at every pin of every start, the model's flags at a gap in the hole: some aligned words `L`
 and `O`, the first among the calls' own bytes (`KeepWj`) and the flags, and some `Place` in the hole for the model's new
-heap blocks. The open part of `keep_entry`; its owner is the sink's side. It gives `KeepRealized`
-(`KeepRealizedIn.realized`). -/
+heap blocks. The open part of `keep_entry`; its owner is the sink's side. -/
 def KeepRealizedIn (rt : Runtime) (S Ss lanes : Nat) (cell : BitVec 64) : Prop :=
   ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
@@ -406,18 +405,12 @@ def KeepRealizedIn (rt : Runtime) (S Ss lanes : Nat) (cell : BitVec 64) : Prop :
                 (keepArgs m0 msg pin.b w pin.buf).lane))
             (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc))
 
-/-- `KeepRealizedIn` gives the statement's form of the realization (`KeepRealized`). -/
-theorem KeepRealizedIn.realized {Ss : Nat} (hr : KeepRealizedIn rt S Ss lanes cell) :
-    KeepRealized rt S Ss lanes cell := fun σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hwb ↦
-  let ⟨L, O, _, hL, hO, _, _, hreal⟩ := hr σ0 T pool wp sc msg m0 h pin σ d hps cx hcx a hg hh w hw0 hwb
-  ⟨L, O, hL, hO, hreal.realized⟩
-
 /-- **`commit_keeping`'s calls of `transform` meet its entry facts** (`KeepEntry` at `CommitEntry` and
 `TransformEntry`), `jt` the gathered passes' jump table, of a byte or more. Open: the realization of the sink's steps
 (`hreal`). -/
 theorem keep_entry {Ss : Nat} {jt : Label × List UInt8} (hjp : 0 < jt.2.length) (hSr : Sr + 8 ≤ S)
     (hreal : KeepRealizedIn rt S Ss lanes cell) :
-    KeepEntry (CommitEntry proveCommitLoc jt cell S) (TransformEntry Host.exe rt Sr Ss cell jt) rt S Sr Ss lanes
+    KeepEntry (CommitEntry proveCommitLoc jt cell S) (TransformEntry Host.exe rt Sr Ss cell jt) rt S Sr lanes
       cell := by
   rintro σ0 T pool wp sc msg m0 h ⟨hmsg, hj⟩ pin σp dp hps cx hcx a hg hgh b w buf ev tb σ lines d hb1 hw0 hwb hd
     hrdi hrsi hro hf hrt hfb hlb ⟨-, hbn⟩ hntt hftL ⟨hJ, hhole⟩ -
