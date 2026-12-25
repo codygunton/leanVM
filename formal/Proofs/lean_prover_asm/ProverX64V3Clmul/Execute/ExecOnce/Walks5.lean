@@ -281,6 +281,17 @@ theorem ok_c744 :
     edgeOk2 [(130, .un .trunc .W32 (.var 155)), (162, .var 155), (64, .bin .sub .W64 (.var 64) (.un (.zext .W8) .W32 (.bin .merge .W8 (.var 154) (.bin .and .W8 (.var 154) (.lit 1))))), (65, .bin .sub .W64 (.var 65) (.lit 18446744073709551615)), (131, .bin .add .W64 (.var 60) (.bin .mul .W64 (.un .trunc .W32 (.var 155)) (.lit 8))), (132, .bin .add .W64 (.var 72) (.bin .mul .W64 (.var 74) (.lit 4)))] c744 c586 12 wk744.S0 limP = true := by
   decide +kernel
 
+/-! ## The new `Stream`'s name -/
+
+/-- **The new `Stream`'s first 16 bytes** (region 12), on either way out of `c697`: the name's pointer
+(ghost 96) and length (ghost 94), which `nm82` loads from the part's entry (`ok_nm82`). -/
+theorem c697_mem :
+    ((∀ i < 8, findWrite 12 (0 + i) wk697.S0.mem = some (.var 96, i)) ∧
+      ∀ i < 8, findWrite 12 (8 + i) wk697.S0.mem = some (.var 94, i)) ∧
+    (∀ i < 8, findWrite 12 (0 + i) wk697.S1.mem = some (.var 96, i)) ∧
+      ∀ i < 8, findWrite 12 (8 + i) wk697.S1.mem = some (.var 94, i) := by
+  decide +kernel
+
 /-! ## The calls' arguments -/
 
 /-- `c861`'s call (leaf 0). -/
