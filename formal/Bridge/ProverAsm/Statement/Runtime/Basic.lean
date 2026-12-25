@@ -60,13 +60,31 @@ blocks that the allocator has handed out and not taken back, each an address and
 structure RtState where
   own : BitVec 64 → Prop
   live : List (BitVec 64 × Nat)
+  /-- The thread-local storage of the prover's module in each thread: the dispatcher's block at `tls 0`, the pool's
+  worker `i`'s at `tls i` (for an `i` with no thread, some fixed address). The runtime's own memory lists its threads, so
+  it determines them (`Runtime.inv_tls`): no proof chooses them. Only the pool's setup, which creates the threads,
+  changes them. -/
+  tls : Nat → BitVec 64
+  /-- The pool's worker `i`'s thread record (`std`'s `Arc` of the thread, `threadBytes`): the spawn allocates it, so it is
+  there before the worker starts and sets its handle. The runtime's invariant names it (`Runtime.inv_tls`); for one process it is
+  fixed when the pool's setup returns, and no later call changes it. -/
+  thr : Nat → BitVec 64
+
+/-- Two runtime states name the same threads: their blocks of thread-local storage and their records. -/
+def SameThreads (σ σ' : RtState) : Prop := σ'.tls = σ.tls ∧ σ'.thr = σ.thr
 
 /-- The runtime: `Inv σ d` says that the runtime's data in `d` matches `σ`. A write outside the
-memory the runtime owns keeps it (`inv_frame`), so the prover writes its own memory freely. The C
+memory the runtime owns keeps it (`inv_frame`), so the prover writes its own memory freely. The invariant names the
+threads' blocks of thread-local storage and their records (`inv_tls`): two states that both match `d` have the same. The C library's
+list of threads gives the blocks; the records are fixed for the process when the pool's setup returns. The C
 library that the prover is linked with is one runtime; the contracts hold for any runtime. -/
 structure Runtime where
+  /-- The stack that the C library's functions may use below their RSP: a call taken as one step in a claim has at
+  least this, and `Contracts` holds only at budgets of at least this. -/
+  budget : Nat
   Inv : RtState → DataMem → Prop
   inv_frame : ∀ σ d d', Inv σ d → (∀ p, σ.own p → d'.get? p = d.get? p) → Inv σ d'
+  inv_tls : ∀ σ σ' d, Inv σ d → Inv σ' d → SameThreads σ σ'
 
 /-- The live heap blocks are pairwise apart: two blocks handed out, in one call or in two, share no
 byte. -/
@@ -164,6 +182,14 @@ no byte of the hole that was unmapped. -/
 def HoleKept (m m' : MachineData) : Prop :=
   ∀ p, InHole p → (m.dmem.get? p).isNone → (m'.dmem.get? p).isNone
 
+/-- Every byte of data memory of `d` outside `R` is still data memory in `d'`. -/
+def KeptOff (R : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
+  ∀ p, ¬ R p → (d.get? p).isSome → (d'.get? p).isSome
+
+/-- `m'` holds the callee-saved registers of `m`, and every byte of data memory of `m` outside `R`. -/
+def SavedOff (R : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+  (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ KeptOff R m.dmem m'.dmem
+
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
@@ -175,7 +201,7 @@ def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitV
   Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
-    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem ∧ SameThreads σ σ'
 
 /-- The call gives the runtime nothing: at its return the runtime owns only what it owned or what
 was unmapped at its entry `m`. A contract whose `RtPost` names bytes `G` that the call only writes
@@ -233,6 +259,17 @@ def stopEntries : List Label := [
     "_RNvNtCs8ZKwes1zzDd_3std9panicking13resume_unwind",
     "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
+
+/-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). -/
+def abortEntries : List Label := [
+    "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
+    "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler", "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom", "_RNvNtCs8ZKwes1zzDd_3std7process5abort"]
+
+/-- `alloc::raw_vec::handle_error`. -/
+def rawVecHandleErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
+
+/-- `std::panic::resume_unwind`, which each dispatch site calls when a claim has panicked. -/
+def resumeUnwindLabel : Label := "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind"
 
 /-- The machine is at a stop entry. -/
 def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = Kraken.label! l
