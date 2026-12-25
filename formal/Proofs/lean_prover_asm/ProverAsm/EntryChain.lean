@@ -151,6 +151,15 @@ theorem statxState_mem : (addrOf statxStateLabel, 1) ∈ imageRegions :=
 theorem dtorsKey_mem : (addrOf dtorsKeyLabel, 16) ∈ imageRegions :=
   static_mem_image (by decide +kernel)
 
+theorem hrkAvail_mem : (addrOf hrkAvail, 1) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem hrkInsecure_mem : (addrOf hrkInsecure, 1) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem hrkDevice_mem : (addrOf hrkDevice, 8) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
 /-- Each of `std`'s private statics starts one of the image's regions, or is `SPAWN_HOOKS`. -/
 theorem stdStatics_cases {tb : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ stdStatics tb) :
     (∃ n, r.2 ≤ n ∧ (r.1, n) ∈ imageRegions) ∨ r = (spawnHooksCell tb, 16) := by
@@ -266,6 +275,16 @@ theorem GPowTablesAt.of_agree {σ : RtState} {d d' : DataMem} (hG : Build.X64.GP
 
 /-! ## The statics -/
 
+/-- `hashmap_random_keys`' statics stay valid under a change of memory that keeps the image's bytes. -/
+theorem randomStatics_of_agree {d d' : DataMem} (h : RandomStatics d)
+    (hag : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p) : RandomStatics d' := by
+  have key : ∀ {l : Label} {n : Nat}, (addrOf l, n) ∈ imageRegions → Agree d d' (addrOf l) n :=
+    fun hr ↦ agree_of_mem hag (fun _ h ↦ h) hr
+  have hD : Agree d d' (addrOf hrkDevice) 4 := (key hrkDevice_mem).mono (Nat.le_add_right 4 4)
+  obtain ⟨⟨a, ha, h1⟩, ⟨b, hb, h2⟩, h3⟩ := h
+  exact ⟨⟨a, ha, wordAt_of_agree h1 (key hrkAvail_mem)⟩, ⟨b, hb, wordAt_of_agree h2 (key hrkInsecure_mem)⟩,
+    h3.imp (fun h ↦ wordAt_of_agree h hD) fun h ↦ wordAt_of_agree h hD⟩
+
 /-- **The statics survive** a change of memory that keeps their memory `M` and the image. -/
 theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
     {d d' : DataMem} (hS : StaticsOk σ tb cell off M d) (hk : Kept d d')
@@ -276,11 +295,12 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
   have himg : ∀ {r}, r ∈ imageRegions → Agree d d' r.1 r.2 := fun hr ↦ agree_of_mem hI (fun _ h ↦ h) hr
   have hMr : ∀ {a n}, (∀ p, InRange a n p → M p) → Agree d d' a n := fun h i hi ↦
     hM _ (h _ (ProverAsm.Runtime.inRange_add hi))
-  obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hlock, hin, hkm, hkn, htls⟩ := hS
+  obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hlock, hrnd, hin, hkm, hkn, htls⟩ := hS
   have hcell : Agree d d' cell 8 := hMr fun p hp ↦ htls p (.inr (.inl hp))
   refine ⟨?_, ?_, GPowTablesAt.of_agree htab hk (himg tables_mem)
       (fun r hr ↦ agree_of_mem hM htabM hr), ?_, ?_,
     wordAt_of_agree hpanic (himg panic_mem), wordAt_of_agree hlock ((himg envLock_mem).mono (Nat.le_add_right 4 8)),
+    randomStatics_of_agree hrnd hI,
     wordAt_of_agree hin (hMr fun p hp ↦ htls p (.inr (.inr (.inl hp)))), fun i hi ↦ hk _ (hkm i hi), hkn,
     htls⟩
   · rcases htopo with h | ⟨T, h⟩
@@ -388,7 +408,7 @@ theorem StaticsMemSafe.cellsGot {σ : RtState} {M : BitVec 64 → Prop} (hs : St
 /-- `StaticsMemSafe.cellGot` at the entry. -/
 theorem StaticsOk.cellGot {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
     {d : DataMem} (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) :
-    GotApart (scratchCell tb off) scratchCellBytes := hs.cellGot h.2.2.2.2.2.2.2.2.2.2
+    GotApart (scratchCell tb off) scratchCellBytes := hs.cellGot h.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **At the entry the pool is not set up, or it is ready for a call that dispatches** (`PoolReady`): the entry's
 premises state its core (`PoolReadyCore`), and the workers' `SCRATCH` cells, in the statics' memory, are apart from

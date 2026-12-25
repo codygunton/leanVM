@@ -104,7 +104,7 @@ theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
     (hS : S ≤ stackSize) (hm : Mapped m.dmem (spawnHooksCell tb) 16) (hn : NoWrap (spawnHooksCell tb) 16)
     (hR : ∀ p, StdStatic tb p → ¬ R' p) : StdReady S σ tb R' m := by
   obtain ⟨⟨hsafe, hcall⟩, hstat, hobj, hMS, -⟩ := hE
-  have hM : ∀ p, TlsCells tb cell off p → M p := hstat.2.2.2.2.2.2.2.2.2.2
+  have hM : ∀ p, TlsCells tb cell off p → M p := hstat.2.2.2.2.2.2.2.2.2.2.2
   have hA := hsafe.2
   have hs : ∀ {r : BitVec 64 × Nat}, r ∈ imageRegions → 0 < r.2 → Apart r.1 r.2 (spawnHooksCell tb) 16 :=
     fun hr h0 ↦ spawnHooks_apart hsafe hMS hM hn hr h0

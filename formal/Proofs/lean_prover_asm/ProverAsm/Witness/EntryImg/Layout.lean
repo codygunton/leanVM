@@ -133,6 +133,12 @@ theorem dat3_eq : dat 3 = (envLockLabel, [.bytes (List.replicate 12 0)]) := by d
 
 theorem dat13_eq : dat 13 = (minStackDlsymLabel, [.bytes [1, 0, 0, 0, 0, 0, 0, 0]]) := by decide +kernel
 
+theorem dat10_eq : dat 10 = (hrkAvail, [.bytes [1]]) := by decide +kernel
+
+theorem dat11_eq : dat 11 = (hrkInsecure, [.bytes [1]]) := by decide +kernel
+
+theorem dat12_eq : dat 12 = (hrkDevice, [.bytes [3, 0, 0, 0, 0, 0, 0, 0]]) := by decide +kernel
+
 /-- The statics are in `[0x8000, 0xE000)`, off the GOT slots `[0xA000, 0xA068)`. -/
 theorem dat_bounds : ∀ i < 15, 0x8000 ≤ datAddr i ∧ datAddr i + datSize i ≤ 0xE000 ∧
     (datAddr i + datSize i ≤ 0xA000 ∨ 0xA068 ≤ datAddr i) := by decide +kernel
