@@ -484,7 +484,7 @@ theorem join_step (hp : Placed code k)
     keep2 (.inl ⟨.inr (.inr (.inl hq)), hncS hq⟩)
   have hJ2 : JoinAt c.X.p st.data.dmem := hd.join.of_agree hsv.2
     (fun i hi1 hi2 ↦ keep2 (.inl ⟨.inl ⟨hT, hT, .inl (hPm i hi2)⟩, not_counter hpnw hi2 (.inr (by
-      unfold ProverX64V3Clmul.Runtime.poolEntry at hi1; omega))⟩))
+      unfold ProverAsm.Runtime.poolEntry at hi1; omega))⟩))
     fun i hi ↦ hstat2 (hGS i hi)
   have hpRst : reg st.data pR = c.X.p := (hsv.1 pR (hcs' pR (by simp))).trans hpR
   have hback : st.pc = Host.addrOf (k + K.back) := hpc.trans hd.retA

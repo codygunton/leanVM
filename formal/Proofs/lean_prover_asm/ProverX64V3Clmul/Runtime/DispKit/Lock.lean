@@ -162,8 +162,8 @@ structure PubMemK (K : DispSite) (c : DispCtx) (n : Nat) (d0 : MachineData) (d :
   vt : WordAt d (c.X.p + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf K.vt).toNat
   tasks : WordAt d (c.X.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
   counter : WordAt d (c.X.p + BitVec.ofNat 64 poolCounter) 8 0
-  entry : WordAt d (c.X.p + BitVec.ofNat 64 ProverX64V3Clmul.Runtime.poolEntry) 8 0
-  exited : WordAt d (c.X.p + BitVec.ofNat 64 ProverX64V3Clmul.Runtime.poolExited) 8 0
+  entry : WordAt d (c.X.p + BitVec.ofNat 64 ProverAsm.Runtime.poolEntry) 8 0
+  exited : WordAt d (c.X.p + BitVec.ofNat 64 ProverAsm.Runtime.poolExited) 8 0
   lock : WordAt d (c.X.p + BitVec.ofNat 64 poolDispatchLock) 4 1
 
 end

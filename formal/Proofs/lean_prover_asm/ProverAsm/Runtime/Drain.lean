@@ -151,7 +151,7 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q)) ∧
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, _σ', _l, ht, hr, hs, hso, -⟩, hsv⟩ := h
@@ -174,7 +174,7 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
   exact ⟨cs, d, ht, habs _ _ hs, hso⟩
@@ -194,7 +194,7 @@ theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, π, d, _σ', _l, ht, hp, hs, hso, -⟩, -⟩ := h
   exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp),

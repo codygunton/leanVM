@@ -40,6 +40,30 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 public section
 
+/-- A byte not mapped any more was not mapped, or was one that may be unmapped. -/
+theorem isNone_of_keptOff {R : BitVec 64 → Prop} {d d' : DataMem} (hk : KeptOff R d d') {p : BitVec 64}
+    (h : (d'.get? p).isNone = true) : R p ∨ (d.get? p).isNone = true := by
+  by_cases hr : R p
+  · exact .inl hr
+  cases hd : d.get? p with
+  | none => exact .inr rfl
+  | some _ => have := hk p hr (by rw [hd]; rfl); revert h this; cases d'.get? p <;> simp
+
+/-- Memory kept is memory kept off any bytes. -/
+theorem _root_.ProverAsm.Runtime.Kept.off {R : BitVec 64 → Prop} {d d' : DataMem} (h : Kept d d') : KeptOff R d d' :=
+  fun p _ ↦ h p
+
+theorem _root_.ProverAsm.Runtime.KeptOff.mono {R R' : BitVec 64 → Prop} {d d' : DataMem} (h : KeptOff R d d')
+    (hR : ∀ p, R p → R' p) : KeptOff R' d d' := fun p hp ↦ h p fun h ↦ hp (hR p h)
+
+/-- Memory kept off `R` across a step that unmaps only bytes `O`, each in `R` or not mapped at the start. -/
+theorem _root_.ProverAsm.Runtime.KeptOff.step {R O : BitVec 64 → Prop} {d0 d d' : DataMem} (h : KeptOff R d0 d)
+    (h' : KeptOff O d d') (hO : ∀ q, O q → R q ∨ (d0.get? q).isNone) : KeptOff R d0 d' := fun q hq hm ↦
+  h' q (fun ho ↦ (hO q ho).elim hq fun hn ↦ by revert hn hm; cases d0.get? q <;> simp) (h q hq hm)
+
+theorem _root_.ProverAsm.Runtime.SameThreads.trans {σ σ' σ'' : RtState} (h : SameThreads σ σ') (h' : SameThreads σ' σ'') :
+    SameThreads σ σ'' := ⟨h'.1.trans h.1, h'.2.trans h.2⟩
+
 theorem StackOk.mono {m : MachineData} {S S' : Nat} (h : StackOk m S) (hle : S' ≤ S) :
     StackOk m S' := by
   refine ⟨by have := h.1; omega, h.2.1, fun i hi ↦ ?_⟩
@@ -215,8 +239,10 @@ theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat 
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2.1, (htls i hi).2.2.2.2.1,
+      fun p hp ↦ ((htls i hi).2.2.2.2.2.1 p hp).imp_left (hk p), (htls i hi).2.2.2.2.2.2⟩,
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp,
+    fun _ hb hn ↦ absurd hb hn, rfl, rfl⟩
 
 /-- A byte in `n` mapped bytes from `a` is data memory. -/
 theorem Mapped.get_of_inRange {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)

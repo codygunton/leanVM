@@ -138,7 +138,7 @@ none of a GOT slot's, in no worker's scratch, and apart from the frame and the r
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.reads
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {q : BitVec 64} (hq : DispatchReads pool wp T cell m.dmem q) :
     ¬ scratchRet m Sf q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ (fragBase m, size + 8) :: rs) q :=
-  h.sharedApart.2.2.2 q hq
+  h.sharedApart.2.2.2.1 q (.inl hq)
 
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff

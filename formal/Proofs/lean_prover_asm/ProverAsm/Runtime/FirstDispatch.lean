@@ -88,33 +88,42 @@ theorem gotApart_of_ownOrNone [Kraken.Labels] {σ : RtState} {d : DataMem} {q : 
     cases hm
 
 /-- **The workers' `SCRATCH` cells after the pool's setup are apart from the GOT slots**: worker `0`'s
-is the dispatcher's (`h0`), and a new worker's lies in bytes that the runtime owned or that were
+is the dispatcher's (`h0`, with its `WORKER_ID` word, `h0w`), and a new worker's lies in bytes that the runtime owned or that were
 unmapped when the setup was called (`WorkersFresh`), where the GOT slots were neither (`GotSlots`). -/
 theorem cellsGot_of_poolInit [Kraken.Labels] {S T off : Nat} {σ σ' : RtState}
     {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData}
-    (h0 : GotApart (scratchCell tb off) scratchCellBytes) (hg : GotSlots σ m.dmem)
+    (h0 : GotApart (scratchCell tb off) scratchCellBytes)
+    (h0w : ∀ q, InRange (tb + addrOf workerIdDtpoffLabel) 8 q → GotApart q 1) (hg : GotSlots σ m.dmem)
     (hw : WorkersFresh S σ σ' p wp T tbs off m m') :
     CellsGot T (fun i ↦ if i = 0 then tb else tbs i) off := fun i hi ↦ by
   by_cases hi0 : i = 0
   · subst hi0
-    exact h0
-  · simp only [hi0, ↓reduceIte]
-    exact GotApart.of_bytes fun q hq ↦
-      gotApart_of_ownOrNone hg ((hw i (Nat.pos_of_ne_zero hi0) hi).2 q hq).1
+    exact ⟨h0, fun q hq ↦ hq.elim (h0w q) fun h ↦ absurd h.1 (Nat.lt_irrefl 0)⟩
+  · have hw := (hw i (Nat.pos_of_ne_zero hi0) hi).2
+    unfold ThreadWord
+    simp only [hi0, ↓reduceIte]
+    exact ⟨GotApart.of_bytes fun q hq ↦ gotApart_of_ownOrNone hg (hw.1 q hq).1,
+      fun q hq ↦ gotApart_of_ownOrNone hg (hw.2.1 q hq).1⟩
 
 /-- **The workers' scratches after the pool's setup**: worker `0` is the dispatcher, with its
 scratch at `tb`'s `SCRATCH` holding `line0`, apart from its cell, and worker `i > 0` has the fresh
-scratch of `WorkersFresh`. -/
+scratch of `WorkersFresh`; the threads are those that the setup's end names (`hthr`). The dispatcher's cell and `WORKER_ID`
+word are none of the runtime's at the call, nor given (`G`), and in no block live after it (`hapart`, `hword`, `hlive`). -/
 theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState}
-    {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData} {line0 : BitVec 64 × Nat}
-    (hpost : RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m') (hkl : KeepsLive σ σ')
+    {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData} {line0 : BitVec 64 × Nat} {G : BitVec 64 → Prop}
+    (hpost : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' G m m')
+    (hthr : ∀ i < T, σ'.tls i = if i = 0 then tb else tbs i) (hkl : KeepsLive σ σ')
     (hw : WorkersFresh S σ σ' p wp T tbs off m m')
     (hs : ScratchAt m.dmem (scratchCell tb off) line0)
     (hl : 0 < line0.2 → lineBlock line0 ∈ σ.live)
     (hcl : ∀ q, InRange (scratchCell tb off) scratchCellBytes q →
       ¬ InRange (lineBlock line0).1 (lineBlock line0).2 q)
     (hapart : ∀ q, InScratch (scratchCell tb off) line0 q →
-      (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratch m S q ∧ ¬ InRange (addrOf poolLabel) 16 q) :
+      (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratch m S q ∧ ¬ G q)
+    (hword : ∀ q, InRange (tb + addrOf workerIdDtpoffLabel) 8 q →
+      (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ G q ∧ ¬ InRange (scratchCell tb off) scratchCellBytes q)
+    (hlive : ∀ q, InRange (scratchCell tb off) scratchCellBytes q ∨ InRange (tb + addrOf workerIdDtpoffLabel) 8 q →
+      ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q) :
     TlsScratch σ' T (fun i ↦ if i = 0 then tb else tbs i) off
       (fun i ↦ if i = 0 then line0 else scratchEmpty) m'.dmem := by
   obtain ⟨⟨_, hk⟩, -, -, hso, hown', -⟩ := hpost
@@ -122,17 +131,20 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
   have h0w : ∀ j, 0 < j → j < T → ∀ q, InScratch (scratchCell tb off) line0 q →
       ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q := fun j hj hjT q hq hc ↦ by
     obtain ⟨hm, hown, -, -⟩ := hapart q hq
-    rcases ((hw j hj hjT).2 q hc).1 with h | h
+    rcases ((hw j hj hjT).2.1 q hc).1 with h | h
     · exact hown h
     · simp only [Option.isNone_iff_eq_none] at h
       rw [h] at hm
       cases hm
   intro i hi
+  have ht := hthr i hi
   by_cases hi0 : i = 0
   · subst hi0
-    simp only [↓reduceIte]
+    unfold ThreadWord
+    simp only [↓reduceIte] at ht ⊢
     refine ⟨hs.of_sameOutside hk hso fun k hk' hm ↦ ?_, fun h ↦ hkl _ (hl h),
-      fun j hj hij q hq ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, hcl q hq⟩⟩
+      fun j hj hij q hq ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, hcl q hq⟩, ht, fun q hq ↦ ?_,
+      fun q hq ↦ hlive q (hq.imp_right fun h ↦ h.resolve_right fun h ↦ absurd h.1 (Nat.lt_irrefl 0))⟩
     · unfold scratchCellBytes at hk'
       obtain ⟨-, hown, hsc, hpl⟩ := hapart (scratchCell tb off + BitVec.ofNat 64 k)
         (.inl (by unfold InRange scratchCellBytes; bv_omega))
@@ -155,21 +167,56 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
         rw [h] at hm
         cases hm
       · exact hpl h
-  · simp only [hi0, ↓reduceIte]
+    · obtain ⟨hm, hown, hG, hc⟩ := hword q (hq.resolve_right fun h ↦ absurd h.1 (Nat.lt_irrefl 0))
+      refine ⟨hk q hm, fun h ↦ ?_, fun j hj ↦ ?_⟩
+      · rcases hown' q h with h | h | h
+        · exact hown h
+        · simp only [Option.isNone_iff_eq_none] at h
+          rw [h] at hm
+          cases hm
+        · exact hG h
+      · by_cases hj0 : j = 0
+        · subst hj0
+          simp only [↓reduceIte]
+          exact hc
+        · simp only [hj0, ↓reduceIte]
+          intro h
+          rcases ((hw j (Nat.pos_of_ne_zero hj0) hj).2.1 q h).1 with h | h
+          · exact hown h
+          · simp only [Option.isNone_iff_eq_none] at h
+            rw [h] at hm
+            cases hm
+  · unfold ThreadWord
+    simp only [hi0, ↓reduceIte] at ht ⊢
     have hpos : 0 < i := Nat.pos_of_ne_zero hi0
     refine ⟨(hw i hpos hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), fun j hj hij q hq ↦ ?_,
-      fun q hq ↦ ⟨((hw i hpos hi).2 q hq).2.1, not_inScratch_empty_lines⟩⟩
-    have hq' : InRange (scratchCell (tbs i) off) scratchCellBytes q :=
-      Or.resolve_right hq not_inScratch_empty_lines
-    by_cases hj0 : j = 0
-    · subst hj0
-      simp only [↓reduceIte]
-      exact fun h ↦ h0w i hpos hi q h hq'
-    · simp only [hj0, ↓reduceIte]
-      intro h
-      rcases h with h | h
-      · exact ((hw i hpos hi).2 q hq').2.2.2.2 j (Nat.pos_of_ne_zero hj0) hj (Ne.symm hij) h
-      · exact not_inScratch_empty_lines h
+      fun q hq ↦ ⟨((hw i hpos hi).2.1 q hq).2.1, not_inScratch_empty_lines⟩, ht, fun q hq ↦ ?_, (hw i hpos hi).2.2.2⟩
+    · have hq' : InRange (scratchCell (tbs i) off) scratchCellBytes q :=
+        Or.resolve_right hq not_inScratch_empty_lines
+      by_cases hj0 : j = 0
+      · subst hj0
+        simp only [↓reduceIte]
+        exact fun h ↦ h0w i hpos hi q h hq'
+      · simp only [hj0, ↓reduceIte]
+        intro h
+        rcases h with h | h
+        · exact ((hw i hpos hi).2.1 q hq').2.2.2.2 j (Nat.pos_of_ne_zero hj0) hj (Ne.symm hij) h
+        · exact not_inScratch_empty_lines h
+    -- A thread's word: the setup's, so not the dispatcher's cell, which was mapped and not the runtime's.
+    · obtain ⟨hf, hm, hown, -, -, hc⟩ := (hw i hpos hi).2.2.1 q hq
+      refine ⟨hm, hown, fun j hj ↦ ?_⟩
+      by_cases hj0 : j = 0
+      · subst hj0
+        simp only [↓reduceIte]
+        intro h
+        obtain ⟨hm0, hown0, -, -⟩ := hapart q (.inl h)
+        rcases hf with h | h
+        · exact hown0 h
+        · simp only [Option.isNone_iff_eq_none] at h
+          rw [h] at hm0
+          cases hm0
+      · simp only [hj0, ↓reduceIte]
+        exact hc j (Nat.pos_of_ne_zero hj0) hj
 
 /-- **The dispatcher's `WORKER_ID` after the pool's setup** (`PoolReady`'s `WORKER_ID` clause): its
 word at `cell` holds `0` when the setup is called (`WORKER_ID`'s const initializer,

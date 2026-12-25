@@ -200,13 +200,13 @@ theorem ReallocSpec.up (h : ReallocSpec rt S) (hle : S ≤ S') : ReallocSpec rt 
 theorem PosixMemalignSpec.up (h : PosixMemalignSpec rt S) (hle : S ≤ S') :
     PosixMemalignSpec rt S' := fun σ =>
   Spec.weaken (h σ)
-    (fun _ ⟨a, k, mp, nw, ns, ga, ps, d⟩ =>
-      ⟨RtPre.down hle a, k, mp, nw,
-        fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩, ga, ps, d⟩)
+    (fun _ ⟨⟨a, k, mp, nw, ns, ga, ps⟩, d⟩ =>
+      ⟨⟨RtPre.down hle a, k, mp, nw,
+        fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩, ga, ps⟩, d⟩)
     fun _ _ hm ⟨⟨σ', hc, hk⟩, d⟩ =>
       ⟨⟨σ', hc.imp (fun ⟨e, q, a, b, c, hh, f, g⟩ =>
-          ⟨e, q, RtPost.up hm.1.1 hle a, b, c, Handed.up hm.1 (fun _ h => h.elim) hh, f, g⟩)
-        fun ⟨e, a, b⟩ => ⟨e, RtPost.up hm.1.1 hle a, b⟩, hk⟩, d⟩
+          ⟨e, q, RtPost.up hm.1.1.1 hle a, b, c, Handed.up hm.1.1 (fun _ h => h.elim) hh, f, g⟩)
+        fun ⟨e, a, b⟩ => ⟨e, RtPost.up hm.1.1.1 hle a, b⟩, hk⟩, d⟩
 
 theorem FreeSpec.up (h : FreeSpec rt S) (hle : S ≤ S') : FreeSpec rt S' := fun σ n =>
   Spec.weaken (h σ n) (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨RtPre.down hle a, r⟩, d⟩)
@@ -214,24 +214,37 @@ theorem FreeSpec.up (h : FreeSpec rt S) (hle : S ≤ S') : FreeSpec rt S' := fun
       ⟨⟨σ', hc.imp (fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1.1 hle b, c⟩)
         fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1.1 hle b, c⟩, hk⟩, d⟩
 
+/-- The statics at a setup's entry, with less stack. -/
+theorem StaticsReady.down {σ : RtState} {m : MachineData} {rs : List (BitVec 64 × Nat)} {R : BitVec 64 → Prop} (hs : StackOk m S') (hle : S ≤ S')
+    (h : StaticsReady S' σ rs R m) : StaticsReady S σ rs R m :=
+  ⟨h.1, h.2.1, fun r hr p hp => ⟨fun h' => (h.2.2 r hr p hp).1 (scratch_mono hs hle h'), (h.2.2 r hr p hp).2⟩⟩
+
+/-- `__errno_location`'s GOT slot at a setup's entry, with less stack. -/
+theorem OnceErrnoSlot.down {m : MachineData} (hs : StackOk m S') (hle : S ≤ S') (h : OnceErrnoSlot S' m) : OnceErrnoSlot S m :=
+  ⟨h.1, h.2.1, fun i hi hr => h.2.2 i hi (scratch_mono hs hle hr)⟩
+
 theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
     TopologyInitSpec rt S' := fun σ =>
-  Spec.weaken (h σ)
-    (fun _ ⟨a, mp, nw, ns, ga⟩ =>
-      ⟨RtPre.down hle a, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga⟩)
+  SpecOrStop.weaken (h σ)
+    (fun _ ⟨a, mp, nw, ns, ga, w, sr, u, er, r⟩ =>
+      ⟨RtPre.down hle a, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga, w,
+        StaticsReady.down a.1 hle sr, u, OnceErrnoSlot.down a.1 hle er, r⟩)
     fun _ _ hm ⟨σ', T, a, b⟩ => ⟨σ', T, RtPost.up hm.1.1 hle a, b⟩
 
 theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S') :
     PoolInitSpec rt S' off := fun σ T =>
   SpecOrStop.weaken (h σ T)
-    (fun _ ⟨a, t, u, np, mp, nw, ns, ga⟩ =>
-      ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga⟩)
-    fun _ _ hm ⟨σ', p, wp, tbs, a, b, c, d, e, f, g, hk⟩ =>
-      ⟨σ', p, wp, tbs, RtPost.up hm.1.1 hle a, b, c, d,
+    (fun _ ⟨a, t, u, np, mp, nw, ns, ga, st, er, r⟩ =>
+      ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
+        fun hT => ⟨(st hT).1, StaticsReady.down a.1 hle (st hT).2⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
+    fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, e, f, g, sp, hk⟩ =>
+      ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d,
         fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
-        fun i h1 h2 => let ⟨sa, hw⟩ := g i h1 h2
-          ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hw q hr
-            ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩⟩, hk⟩
+        fun i h1 h2 => let ⟨sa, hc, hw, hl⟩ := g i h1 h2
+          ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hc q hr
+            ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩,
+            fun q hr => let ⟨x, mp, y, _, z, w⟩ := hw q hr
+            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, sp, hk⟩
 
 theorem EnvVarDbgProfSpec.up (h : EnvVarDbgProfSpec rt S) (hle : S ≤ S') :
     EnvVarDbgProfSpec rt S' := fun σ =>
@@ -253,7 +266,7 @@ theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb ce
       FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S' ∧
       CxaThreadAtexitSpec rt S' ∧
       TopologyInitSpec rt S' ∧ PoolInitSpec rt S' off ∧ EnvVarDbgProfSpec rt S' :=
-  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _, _, h17⟩ := h
+  let ⟨_, _, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _, _, h17⟩ := h
   ⟨MemcpySpec.up h1 hle, MemmoveSpec.up h2 hle, MemsetSpec.up h3 hle, BcmpSpec.up h4 hle, MallocSpec.up h5 hle, CallocSpec.up h6 hle, ReallocSpec.up h7 hle, PosixMemalignSpec.up h8 hle,
     FreeSpec.up h9 hle, FutexWakeSpec.up h10 hle, TlsGetAddrSpec.up h11 hle, h12, Log10Spec.up h13 hle, CxaThreadAtexitSpec.up h14 hle, TopologyInitSpec.up h15 hle, PoolInitSpec.up h16 hle,
     EnvVarDbgProfSpec.up h17 hle⟩
@@ -265,8 +278,8 @@ theorem RuntimeContracts.contracts {Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (h : RuntimeContracts rt S Sw tb cell off) (hle : S ≤ S') (hw : S' ≤ Sw) :
     Contracts rt S' tb cell off :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := contracts_up h.1 hle
-  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h.2.1 S' hle hw, h.2.2 S',
-    h17⟩
+  ⟨Nat.le_trans h.1.1 hle, h.1.2.1, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+    h.2.1 S' hle hw, h.2.2 S', h17⟩
 
 end
 

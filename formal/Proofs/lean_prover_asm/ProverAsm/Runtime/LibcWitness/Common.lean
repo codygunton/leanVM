@@ -68,7 +68,7 @@ theorem rtPost_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre
   refine ⟨hs, by rw [hd]; exact hinv, by rw [hd]; exact hla, fun _ _ => by rw [hd],
-    fun _ h => .inl h, by rw [hd]; exact hg⟩
+    fun _ h => .inl h, by rw [hd]; exact hg, rfl, rfl⟩
 
 /-- The live blocks stay mapped in memory that keeps the mapped bytes mapped. -/
 theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk : Kept d d') :
@@ -105,7 +105,8 @@ theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
     (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
-  refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+  refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (scratch_scratchRet h)

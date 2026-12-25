@@ -1054,8 +1054,8 @@ theorem PoolMid.joinAt [Kraken.Labels] {X : Nat → Prop} {σ0 : RtState} {m0 : 
     {d : DataMem} (h : PoolMid X σ0 m0 σ T pool wp cell sc taken d)
     (hX : ∀ i, X i → ProverX64V3Clmul.Runtime.PubOff i)
     (hpnw : NoWrap (addrOf globalPanicCountLabel) 8)
-    (he : WordAt d (pool + BitVec.ofNat 64 ProverX64V3Clmul.Runtime.poolEntry) 8 0)
-    (hx : WordAt d (pool + BitVec.ofNat 64 ProverX64V3Clmul.Runtime.poolExited) 8 0)
+    (he : WordAt d (pool + BitVec.ofNat 64 ProverAsm.Runtime.poolEntry) 8 0)
+    (hx : WordAt d (pool + BitVec.ofNat 64 ProverAsm.Runtime.poolExited) 8 0)
     (hl : WordAt d (pool + BitVec.ofNat 64 poolDispatchLock) 4 1) : ProverX64V3Clmul.Runtime.JoinAt pool d :=
   let ⟨_, _, ⟨_, hpa, _⟩, hk, hag, hst, _⟩ := h
   ProverX64V3Clmul.Runtime.JoinAt.of_lock hpa.pool hk (fun i hi hp => hag i hi fun h => hp (hX i h))

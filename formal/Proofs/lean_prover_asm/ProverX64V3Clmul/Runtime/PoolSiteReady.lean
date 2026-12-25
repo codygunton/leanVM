@@ -49,19 +49,19 @@ theorem CellsFrom.cellsGot {T off : Nat} {cell : BitVec 64} {tbs : Nat → BitVe
     CellsGot T tbs off := by
   cases h with
   | ready h => exact h.2
-  | setup h0 hg hw => exact cellsGot_of_poolInit (h0 0 Nat.zero_lt_one) hg hw
+  | setup h0 hg hw => exact cellsGot_of_poolInit (h0 0 Nat.zero_lt_one).1 (fun q hq ↦ (h0 0 Nat.zero_lt_one).2 q (.inl hq)) hg hw
 
 end
 
 section
 variable [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
 
-/-- `PoolReady`'s worker index is the word at `cell`, below `T`. -/
+/-- The dispatcher's index, the word at `cell`, is below `T`: `PoolReady` says that it is `0`. -/
 theorem w0_lt_of_ready (h : PoolReady σ T pool wp cell sc d) {w0 : Nat} (hw0 : WordAt d cell 8 w0) :
     w0 < T := by
-  obtain ⟨w1, hw1, hlt⟩ := h.1.2.2.1
-  rw [← hw0.2, hw1.2]
-  exact hlt
+  obtain ⟨_, _, -, -, -, -, h1⟩ := h.1.1
+  rw [← hw0.2, h.1.2.2.1.2]
+  exact h1
 
 /-- **`PoolSite` with one thread**, from the pool's readiness, `IN_TASK` clear, the runtime owning
 none of the bytes a dispatch reads nor `IN_TASK`, the static layout and the fixed bytes in no live

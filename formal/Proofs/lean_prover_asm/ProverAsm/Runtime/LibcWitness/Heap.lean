@@ -6,16 +6,21 @@ public import ProverAsm.Runtime.Bytes
 /-!
 # The witness's runtime
 
-`wrt`: the runtime of the witness's C library. Its invariant (`HeapInv`) says that the bump word
-at `bumpAddr` holds `h`, a multiple of 16 in the heap; the runtime owns the bump word, every heap
-byte from `h` on (all of them mapped), the header of every live block (the 8 bytes below it,
-holding its size; each block lies below `h`). It reads memory only where the runtime owns it, so it
-survives every write elsewhere.
+`wrt S`: the runtime of the witness's C library, with `S` bytes of stack for each call. Its invariant
+(`HeapInv`) says that the bump word at `bumpAddr` holds `h`, a multiple of 16 in the heap; the
+runtime owns the bump word, every heap byte from `h` on (all of them mapped) and the header of every
+block ever handed out (the 8 bytes below it, holding its size; each block lies below `h`), and
+**nothing else**. The headers are found from the heap's start on, each block's size giving the next
+one's place (`Walk`), so memory alone says what the runtime owns (`HeapInv.own_iff`): no two states of
+the runtime fit one memory with different bytes in `own`. The invariant also says where the
+threads' blocks of thread-local storage and their records are (`wtls`, `wthr`). It reads memory only where the runtime owns
+it, so it survives every write elsewhere.
 `TOPOLOGY` and `POOL` are the program's statics, not the runtime's.
 
 An allocation of `n` bytes at `h` hands out `q = h + 16`, its header at `h + 8`, and moves the
 bump word up to `h + 16 + n` rounded up to 16 (`bumpNext`): `grant σ q n` is the state after, the
-block no longer the runtime's and now live.
+block no longer the runtime's and now live, the bytes around it that fill the 16-byte grid
+(`Pad`) nobody's.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -40,6 +45,92 @@ abbrev gotW : BitVec 64 := 0xA000#64
 theorem toNat_rsv {b : BitVec 64} {i : Nat} (hb : b.toNat + i < 2 ^ 64) :
     (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ hb
 
+/-- Byte `i` of the `n` bytes from `a` is one of them. -/
+theorem inRange_ofNat {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
+    InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [show a + BitVec.ofNat 64 i - a = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
+  omega
+
+/-- The bump value after an allocation of `n` bytes at `h`. -/
+def bumpNext (h n : Nat) : Nat := (h + 16 + n + 15) / 16 * 16
+
+/-- **The blocks from `a` to `h`**, in memory `d`: each has its size `n` in the 8 bytes at its start plus 8, and the
+next one starts at `bumpNext`. `hs` lists the headers' addresses. -/
+inductive Walk (d : DataMem) (h : Nat) : Nat → List Nat → Prop
+  | nil : Walk d h h []
+  | cons {a n : Nat} {hs : List Nat} (hw : WordAt d (BitVec.ofNat 64 (a + 8)) 8 n) (hle : bumpNext a n ≤ h)
+      (rest : Walk d h (bumpNext a n) hs) : Walk d h a ((a + 8) :: hs)
+
+/-- A byte of one of the headers `hs`. -/
+def InHdr (hs : List Nat) (p : BitVec 64) : Prop := ∃ a ∈ hs, InRange (BitVec.ofNat 64 a) 8 p
+
+theorem lt_bumpNext (a n : Nat) : a + 16 ≤ bumpNext a n := by unfold bumpNext; omega
+
+/-- Each header is between the walk's ends. -/
+theorem Walk.bounds {d : DataMem} {h a : Nat} {hs : List Nat} (w : Walk d h a hs) :
+    ∀ b ∈ hs, a + 8 ≤ b ∧ b + 8 ≤ h := by
+  induction w with
+  | nil => exact fun _ hb => nomatch hb
+  | @cons a n hs _ hle _ ih =>
+    intro b hb
+    have := lt_bumpNext a n
+    rcases List.mem_cons.mp hb with rfl | hb
+    · omega
+    · have := ih b hb
+      omega
+
+/-- A header's byte is between the bounds of the headers. -/
+theorem InHdr.addr {hs : List Nat} {a h : Nat} (hb : ∀ b ∈ hs, a + 8 ≤ b ∧ b + 8 ≤ h) (hh : h < 2 ^ 64)
+    {p : BitVec 64} (hp : InHdr hs p) : a + 8 ≤ p.toNat ∧ p.toNat < h := by
+  obtain ⟨b, hbs, hp⟩ := hp
+  have := hb b hbs
+  have e : (BitVec.ofNat 64 b).toNat = b := by rw [BitVec.toNat_ofNat]; omega
+  rw [Sym.inRange_iff (by rw [e]; omega), e] at hp
+  omega
+
+/-- The walk's memory is its headers'. -/
+theorem Walk.frame {d d' : DataMem} {h a : Nat} {hs : List Nat} (w : Walk d h a hs)
+    (he : ∀ p, InHdr hs p → d'.get? p = d.get? p) : Walk d' h a hs := by
+  induction w with
+  | nil => exact .nil
+  | @cons a n hs hw hle _ ih =>
+    refine .cons (hw.of_agree fun i hi => he _ ⟨a + 8, List.mem_cons_self, ?_⟩) hle
+      (ih fun p ⟨b, hb, hp⟩ => he p ⟨b, List.mem_cons_of_mem _ hb, hp⟩)
+    exact inRange_ofNat hi (by decide)
+
+/-- One memory has one walk. -/
+theorem Walk.unique {d : DataMem} {h a : Nat} {hs hs' : List Nat} (w : Walk d h a hs) (w' : Walk d h a hs') :
+    hs = hs' := by
+  induction w generalizing hs' with
+  | nil =>
+    cases w' with
+    | nil => rfl
+    | @cons _ n _ _ hle _ => have := lt_bumpNext h n; omega
+  | @cons a n hs hw hle _ ih =>
+    cases w' with
+    | nil => have := lt_bumpNext h n; omega
+    | cons hw' _ rest' =>
+      obtain rfl := hw.2.symm.trans hw'.2
+      rw [ih rest']
+
+/-- One block more at the walk's end. -/
+theorem Walk.snoc {d d' : DataMem} {h a n : Nat} {hs : List Nat} (w : Walk d h a hs)
+    (he : ∀ p, InHdr hs p → d'.get? p = d.get? p)
+    (hw : WordAt d' (BitVec.ofNat 64 (h + 8)) 8 n) : Walk d' (bumpNext h n) a (hs ++ [h + 8]) := by
+  induction w with
+  | nil => exact .cons hw (Nat.le_refl _) .nil
+  | @cons a k hs hwk hle _ ih =>
+    refine .cons (hwk.of_agree fun i hi => he _ ⟨a + 8, List.mem_cons_self, ?_⟩)
+      (by have := lt_bumpNext h n; omega) (ih fun p ⟨b, hb, hp⟩ => he p ⟨b, List.mem_cons_of_mem _ hb, hp⟩)
+    exact inRange_ofNat hi (by decide)
+
+/-- Each thread's block of thread-local storage: the dispatcher's at `tlsBase`. -/
+def wtls (i : Nat) : BitVec 64 := BitVec.ofNat 64 (tlsBase + 0x10000 * i)
+
+/-- Each thread's record. -/
+def wthr (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x100002B0 + 0x40 * i)
+
 /-- The heap's state at bump value `h`. -/
 structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
   bump : WordAt d bumpW 8 h
@@ -50,6 +141,18 @@ structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
   free : ∀ p : BitVec 64, h ≤ p.toNat → p.toNat < heapEnd → σ.own p ∧ (d.get? p).isSome
   live : ∀ b ∈ σ.live, heapStart + 16 ≤ b.1.toNat ∧ b.1.toNat ≤ h ∧
     WordAt d (b.1 - 8#64) 8 b.2 ∧ ∀ i < 8, σ.own (b.1 - 8#64 + BitVec.ofNat 64 i)
+  owns : ∃ hs, Walk d h heapStart hs ∧
+    ∀ p, σ.own p ↔ InRange bumpW 8 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr hs p
+  threads : σ.tls = wtls ∧ σ.thr = wthr
+
+/-- **Memory says what the runtime owns**: two states of the runtime that fit one memory own the same bytes. -/
+theorem HeapInv.own_iff {σ σ' : RtState} {d : DataMem} {h h' : Nat} (hi : HeapInv σ d h) (hi' : HeapInv σ' d h')
+    (p : BitVec 64) : σ.own p ↔ σ'.own p := by
+  obtain rfl : h = h' := hi.bump.2.symm.trans hi'.bump.2
+  obtain ⟨hs, w, ho⟩ := hi.owns
+  obtain ⟨hs', w', ho'⟩ := hi'.owns
+  obtain rfl := w.unique w'
+  rw [ho, ho']
 
 theorem HeapInv.frame {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h)
     (he : ∀ p, σ.own p → d'.get? p = d.get? p) : HeapInv σ d' h where
@@ -64,18 +167,60 @@ theorem HeapInv.frame {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ
   live b hb := by
     obtain ⟨h1, h2, h3, h4⟩ := hi.live b hb
     exact ⟨h1, h2, h3.of_agree fun i hi' => he _ (h4 i hi'), h4⟩
+  owns := by
+    obtain ⟨hs, w, ho⟩ := hi.owns
+    exact ⟨hs, w.frame (fun p hp => he p ((ho p).2 (.inr (.inr hp)))), ho⟩
+  threads := hi.threads
 
-/-- **The witness's runtime.** -/
-def wrt : Runtime where
+/-- **The witness's runtime**, `S` bytes of stack for each call. -/
+def wrt (S : Nat) : Runtime where
+  budget := S
   Inv σ d := ∃ h, HeapInv σ d h
   inv_frame _ _ _ := fun ⟨h, hi⟩ he => ⟨h, hi.frame he⟩
+  inv_tls _ _ _ := fun ⟨_, hi⟩ ⟨_, hi'⟩ =>
+    ⟨hi'.threads.1.trans hi.threads.1.symm, hi'.threads.2.trans hi.threads.2.symm⟩
+
+/-- The bytes that an allocation of `n` bytes at `q` leaves to nobody: the 8 below the block's header, and those from
+the block's end to the next multiple of 16. -/
+def Pad (q : BitVec 64) (n : Nat) (p : BitVec 64) : Prop :=
+  (q.toNat ≤ p.toNat + 16 ∧ p.toNat + 8 < q.toNat) ∨ (q.toNat + n ≤ p.toNat ∧ p.toNat < (q.toNat + n + 15) / 16 * 16)
 
 /-- The state after handing out the `n` bytes at `q`. -/
 def grant (σ : RtState) (q : BitVec 64) (n : Nat) : RtState :=
-  ⟨fun p => σ.own p ∧ ¬ InRange q n p, (q, n) :: σ.live⟩
+  ⟨fun p => σ.own p ∧ ¬ InRange q n p ∧ ¬ Pad q n p, (q, n) :: σ.live, σ.tls, σ.thr⟩
 
-/-- The bump value after an allocation of `n` bytes at `h`. -/
-def bumpNext (h n : Nat) : Nat := (h + 16 + n + 15) / 16 * 16
+/-- What the runtime owns after an allocation of `n` bytes at `h`, by address. -/
+theorem own_grant {o : BitVec 64 → Prop} {h n : Nat} {hs : List Nat} (hlo : heapStart ≤ h) (hal : h % 16 = 0)
+    (hn : bumpNext h n ≤ heapEnd) (hb : ∀ a ∈ hs, heapStart + 8 ≤ a ∧ a + 8 ≤ h)
+    (ho : ∀ p, o p ↔ InRange bumpW 8 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr hs p) (p : BitVec 64) :
+    (o p ∧ ¬ InRange (BitVec.ofNat 64 (h + 16)) n p ∧ ¬ Pad (BitVec.ofNat 64 (h + 16)) n p) ↔
+      InRange bumpW 8 p ∨ (bumpNext h n ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr (hs ++ [h + 8]) p := by
+  have hlt := lt_bumpNext h n
+  unfold bumpNext heapEnd at *
+  unfold heapStart at *
+  have hq : (BitVec.ofNat 64 (h + 16)).toNat = h + 16 := by rw [BitVec.toNat_ofNat]; omega
+  have hq8 : (BitVec.ofNat 64 (h + 8)).toNat = h + 8 := by rw [BitVec.toNat_ofNat]; omega
+  have hbw : bumpW.toNat = 0x10000000 := rfl
+  unfold Pad
+  rw [ho, Sym.inRange_iff (x := bumpW) (by rw [hbw]; omega), Sym.inRange_iff (x := BitVec.ofNat 64 (h + 16)) (by rw [hq]; omega), hq, hbw]
+  have hsn : InHdr (hs ++ [h + 8]) p ↔ InHdr hs p ∨ (h + 8 ≤ p.toNat ∧ p.toNat < h + 16) := by
+    unfold InHdr
+    simp only [List.mem_append, List.mem_singleton]
+    constructor
+    · rintro ⟨a, ha | rfl, hp⟩
+      · exact .inl ⟨a, ha, hp⟩
+      · rw [Sym.inRange_iff (by rw [hq8]; omega), hq8] at hp
+        exact .inr (by omega)
+    · rintro (⟨a, ha, hp⟩ | hp)
+      · exact ⟨a, .inl ha, hp⟩
+      · exact ⟨h + 8, .inr rfl, by rw [Sym.inRange_iff (by rw [hq8]; omega), hq8]; omega⟩
+  rw [hsn]
+  by_cases hh : InHdr hs p
+  · have := hh.addr hb (by omega)
+    simp only [hh, or_true, true_or, true_and, iff_true]
+    omega
+  · simp only [hh, or_false, false_or]
+    omega
 
 /-! ## Bytes and words -/
 

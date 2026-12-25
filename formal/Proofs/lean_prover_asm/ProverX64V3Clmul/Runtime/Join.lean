@@ -47,12 +47,6 @@ open NativeRustcX64 ProverAsm.Runtime
 
 /-! ## The `Pool`'s words the join reads and writes -/
 
-/-- The offset of `Pool::entry`: the joined workers' count, with `CLOSED` its top bit. -/
-def poolEntry : Nat := 256
-
-/-- The offset of `Pool::exited`: the joined workers that finished draining. -/
-def poolExited : Nat := 384
-
 /-- `CLOSED`, the top bit of `Pool::entry`. -/
 def closedBit : Nat := 2 ^ 63
 
