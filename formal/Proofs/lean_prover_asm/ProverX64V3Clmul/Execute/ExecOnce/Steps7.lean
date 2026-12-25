@@ -87,10 +87,10 @@ theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
       gOf_below (n := 53) (by decide) hj
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
       (frameAl_carry (A := p451) (B := c893) (g := g) (d := st.data)
-        (mA := []) (mB := []) rfl rfl rfl rfl
+        (mA := []) (mB := []) rfl rfl (by rfl) (by rfl)
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p451) (B := c893) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
-        rfl rfl rfl rfl rfl)
+        rfl rfl rfl rfl (by rfl))
       ⟨{ toPAft := hP.toPAft.leaf he hrs hA hM' hm (edgeOk2_within hk0) hg
          hsBuf := hP.buf
          hsCap := hP.cap
@@ -125,10 +125,10 @@ theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
         (rs2_gOf (by decide)) (by decide) w1' w2' w3')
       (fun q hq ↦ ?_)
       (frameAl_carry (A := p451) (B := p470) (g := g) (d := st.data)
-        (mA := []) (mB := [(48, 56)]) rfl rfl rfl rfl
+        (mA := []) (mB := [(48, 56)]) rfl rfl (by rfl) (by rfl)
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p451) (B := p470) (mA := [(52, 32), (156, 16)])
-        (mB := [(52, 32), (156, 16), (48, 56)]) rfl rfl rfl rfl rfl)
+        (mB := [(52, 32), (156, 16), (48, 56)]) rfl rfl rfl rfl (by rfl))
       ⟨{ toPAft := hL, buf := hP.buf, cap := hP.cap }, h0⟩⟩)
     obtain rfl : q = (.var 48, 12, 0) := List.mem_singleton.mp hq
     exact (BitVec.add_zero _).symm
@@ -171,10 +171,10 @@ theorem p470_step (hp : Placed code k) (he : Entry c) (hX : T ≠ 0 → (g0 48, 
         ProverX64V3Clmul.Hints.inRange_off0 (by show i < 56 * T; omega)⟩)
     refine .done _ ⟨_, At2.next hA hm hpc' hk1 (fresh2_none (by decide)) (fun q hq ↦ ?_)
       (frameAl_carry (A := p470) (B := lp79) (g := g) (d := st.data)
-        (mA := [(48, 56)]) (mB := [(55, 56)]) rfl rfl rfl rfl
+        (mA := [(48, 56)]) (mB := [(55, 56)]) rfl rfl (by rfl) (by rfl)
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p470) (B := lp79) (mA := [(52, 32), (156, 16), (48, 56)])
-        (mB := [(52, 32), (156, 16), (55, 56)]) rfl rfl rfl rfl rfl)
+        (mB := [(52, 32), (156, 16), (55, 56)]) rfl rfl rfl rfl (by rfl))
       { toPAft := hP.toPAft.leaf he hrs hA hM' hm hW hg
         hsBuf := hP.buf
         hsCap := hP.cap

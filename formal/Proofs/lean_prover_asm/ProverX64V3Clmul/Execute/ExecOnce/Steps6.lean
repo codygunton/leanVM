@@ -140,10 +140,10 @@ theorem post_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNa
       gOf_below (n := 53) (fun q hq ↦ by cases hq) hj
     exact .done _ ⟨_, At2.next hA hm hpc' ok_post (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
       (frameAl_carry (A := post) (B := al4) (g := g) (d := st.data)
-        (mA := []) (mB := []) rfl rfl rfl rfl
+        (mA := []) (mB := []) rfl rfl (by rfl) (by rfl)
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := post) (B := al4) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
-        rfl rfl rfl rfl rfl)
+        rfl rfl rfl rfl (by rfl))
       (hP.leaf he (more := [(52, 32), (156, 16)]) rfl hA hM hm (edgeOk2_within ok_post) hg)⟩
   · have hv : (post.envAt k g st.data).vars 43 = BitVec.ofNat 64 K :=
       (hP.ghosts 43 (by decide)).trans h43
@@ -173,10 +173,10 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
       gOf_below (n := 53) (by simp) hj
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
       (frameAl_carry (A := al4) (B := p451) (g := g) (d := st.data)
-        (mA := []) (mB := []) rfl rfl rfl rfl
+        (mA := []) (mB := []) rfl rfl (by rfl) (by rfl)
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := al4) (B := p451) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
-        rfl rfl rfl rfl rfl)
+        rfl rfl rfl rfl (by rfl))
       { toPAft := hP.leaf he hrs hA hM hm (edgeOk2_within hk0) hg
         buf := fun _ ↦ rfl
         cap := rfl }⟩)
@@ -259,10 +259,10 @@ theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofN
     congrArg (· ++ bl) (hsBlk_pos hP.nz _)
   exact .done _ (.inl ⟨_, At2.next hA hm hpc' ok_hsRet (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
     (frameAl_carry (A := hsRet) (B := p451) (g := g) (d := st.data)
-        (mA := []) (mB := []) rfl rfl rfl rfl
+        (mA := []) (mB := []) rfl rfl (by rfl) (by rfl)
       fun q hq ↦ hA.m.bounds q.1 q.2 hq)
     (frame_covD (A := hsRet) (B := p451) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
-      rfl rfl rfl rfl rfl)
+      rfl rfl rfl rfl (by rfl))
     { toPAft := by
         have h := hL
         rw [← hB] at h

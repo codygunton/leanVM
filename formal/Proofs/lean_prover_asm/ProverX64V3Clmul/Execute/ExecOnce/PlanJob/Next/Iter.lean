@@ -34,7 +34,6 @@ theorem eval_isZero {E : Env} {s : Sym} :
     (SBool.cmp .eq .W64 (.bin .and .W64 s s) (.lit 0)).eval E = decide (s.eval E = 0#64) := by
   rw [eval_cmpEq]
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  rfl
 
 end
 
