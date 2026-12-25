@@ -173,6 +173,12 @@ def balanceBlocks (m : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) 
   [(reg m .rsi, 40 * (sidesOf a.L).1.length), (reg m .rcx, 40 * (sidesOf a.L).2.1.length),
     (reg m .r9, 40 * (sidesOf a.L).2.2.length)]
 
+/-- `stack_offsets`' constant pools, tables of `balanceRodata`: the lanes `0, 1, 2, 3` its vector fill starts from
+and the steps `4`, `8`, `12`, `16`. `stack_offsets`' contract takes them pairwise apart. -/
+def balancePools : List (Label × List UInt8) :=
+  [(".LCPI1167_0", wordsLE [0, 1, 2, 3]), (".LCPI1167_1", wordsLE [4]), (".LCPI1167_2", wordsLE [8]),
+    (".LCPI1167_3", wordsLE [12]), (".LCPI1167_4", wordsLE [16])]
+
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
 in memory, in the bytes `inputs`, apart from the scratches and the pool's memory, which no write of the call may reach (the inputs' predicates
@@ -182,9 +188,12 @@ apart from the regions, its constants, the round constants and the scratches (`P
 constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
-stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the tables
-`balanceRodata` and the round constants, which `duplex` reads, are pairwise apart, off the
-stack, none of the runtime's, and apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and the
+round constants, which `duplex` reads, are pairwise apart, off the stack and none of the runtime's; the tables
+`balanceRodata` are off the stack, none of the runtime's and apart from them, but two tables may share bytes
+(`RegionsRo`: the linker merges equal constants, so `.LCPI332_6` and ten other tables are one object; each table's
+bytes are still at its label, `TablesAt`); `stack_offsets`' pools (`balancePools`) are pairwise apart, as its
+contract takes them. All of them are apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
 (`SharedApart`). The
 inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
 memory by their own clause (`¬ PoolMem`). -/
@@ -199,8 +208,10 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
-    Regions σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+    (RegionsRo σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+        (ProverAsm.Statement.tableRegions balanceRodata) ∧
+      (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
     SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧

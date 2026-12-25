@@ -397,7 +397,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
           exact (p_mine h (show 288 + i < 328 by omega)).2.1
         · dsimp only
           rw [hrdi]
-          exact gotApart_off ((apre_regions h).1 _ (List.mem_append_left _
+          exact gotApart_off ((apre_regions h).entry (List.mem_append_left _
             (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 (by dsimp only [builderBytes]; omega)
             (by dsimp only [builderBytes]; omega)
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr

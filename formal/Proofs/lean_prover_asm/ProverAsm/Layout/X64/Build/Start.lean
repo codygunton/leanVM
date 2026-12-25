@@ -53,7 +53,7 @@ theorem read_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
 pairwise). -/
 theorem inTask_apart (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + addrOf inTaskDtpoffLabel) 1 := by
-  have hpw := h.regions.2
+  have hpw := h.front_pw
   simp only [buildReads, List.cons_append, List.nil_append, List.pairwise_cons] at hpw
   simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl

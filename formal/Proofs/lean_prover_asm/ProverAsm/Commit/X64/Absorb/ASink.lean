@@ -89,15 +89,17 @@ theorem merkleOwn_regions {p base units q : BitVec 64} {uptr : Nat → BitVec 64
       (List.mem_map.mpr ⟨t, ht, rfl⟩))), hr⟩
 
 /-- **`new`'s builder meets the sink's invariant**: the builder at `p` as `BuilderAt` states it, its level `j`'s
-counters at `uptr j = ups[j]`, with its regions and the tables `tabs` mapped, not wrapping and pairwise apart,
-its own memory off `Arena` and `Free`, and the tables' bytes in place. -/
+counters at `uptr j = ups[j]`, with its regions and the tables `tabs` mapped and not wrapping, its regions
+pairwise apart and each apart from each table, its own memory off `Arena` and `Free`, and the tables' bytes in
+place. -/
 theorem merkleInv_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat}
     {st : Builder} {fp : Option (BitVec 64 × Nat)} {uptr : Nat → BitVec 64} {tabs : List (BitVec 64 × List UInt8)}
     {Arena Free : BitVec 64 → Prop} (hB : BuilderAt d p lanes st np up ups fp)
     (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
     (hmap : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, Mapped d r.1 r.2)
     (hnw : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, NoWrap r.1 r.2)
-    (hap : (merkleRegions p np up uptr st.numLeaves st.cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hpw : (merkleRegions p np up uptr st.numLeaves st.cut []).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hT : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut [], ∀ t ∈ tabs, Apart r.1 r.2 t.1 t.2.length)
     (hAF : ∀ q, MerkleOwn p np up uptr st.numLeaves st.cut tabs q → ¬ Arena q ∧ ¬ Free q)
     (htab : ∀ t ∈ tabs, BytesAt d t.1 t.2) :
     MerkleInv p np up uptr st.numLeaves st.cut st.leaves tabs Arena Free d := by
@@ -107,14 +109,12 @@ theorem merkleInv_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (
       (d.get? q).isSome := fun r hr q hq ↦ by
     rw [eq_add_of_inRange hq]; exact hmap r hr _ hq
   refine ⟨fun q hq ↦ ?_, ⟨⟨K, hK, hK62⟩, hcut, hlh, hvec, u248, u256, u264, u312, u320, u272,
-    by rw [← hlen]; exact u280, fun j hj ↦ ?_⟩, fun i hi ↦ ?_, htab, hnw, hap⟩
+    by rw [← hlen]; exact u280, fun j hj ↦ ?_⟩, fun i hi ↦ ?_, htab, hnw, hpw, hT⟩
   · obtain ⟨h1, h2⟩ := hAF q hq
     rcases merkleOwn_regions hK hnw hq with ⟨hin, hp⟩ | ⟨r, hr, hin⟩
     · exact ⟨h1, h2, hp, hmapped _ List.mem_cons_self q hin⟩
     · refine ⟨h1, h2, fun hp ↦ ?_, hmapped r (List.mem_of_mem_tail hr) q hin⟩
-      have hr' : r ∈ (merkleRegions p np up uptr st.numLeaves st.cut tabs).tail := hr
-      unfold merkleRegions at hap hr'
-      exact not_inRange_both ((List.pairwise_cons.mp hap).1 r hr') hw0 (hnw r (List.mem_of_mem_tail hr))
+      exact not_inRange_both (merkleRegions_hdr_apart hpw hT hr) hw0 (hnw r (List.mem_of_mem_tail hr))
         (InRange.of_off hw0 (show mbFlagsPtr + 8 ≤ mbBytes by decide) hp) hin
   · have hj' : j < ups.length := by rw [hlen]; omega
     obtain ⟨c0, c8, -⟩ := hcs j hj'

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Layout.Build
+public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public meta import ProverAsm.Contract.Layout.Build
@@ -983,8 +984,17 @@ def rsB : List (BitVec 64 × Nat) :=
     (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
       ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]))
 
-theorem regions_rsB : Regions σB sB stackBytes rsB :=
-  regionsB sB stackBytes _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+/-- `rsB`'s writable regions and the round constants, which `BuildPre`'s `RegionsRo` keeps pairwise apart. -/
+def rwB : List (BitVec 64 × Nat) :=
+  [(ex, 296), (bk, 24), (pg, 24), (ins, 48)] ++ [(0x37000 + 0x2000, 1)] ++ [] ++ [(bc, 4)] ++
+    (vtB ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+
+/-- `rsB`'s read-only constants, the tables and `g_powers`' constant, which may share bytes (`RegionsRo`). -/
+def rotB : List (BitVec 64 × Nat) := tableRegions allTables ++ [(addrOf gPowersConst, 16)]
+
+/-- The witness places every region apart, the read-only constants among them. -/
+theorem regions_rsB : RegionsRo σB sB stackBytes rwB rotB :=
+  RegionsRo.of_regions (regionsB sB stackBytes _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
 theorem frameApart_rsB : RegionsApart [(rspOf sB, proveBuildLoc.frameBytes)] rsB :=
   regionsApart_of _ _ (by decide +kernel)

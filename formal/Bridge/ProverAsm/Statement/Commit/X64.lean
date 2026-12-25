@@ -124,6 +124,20 @@ def Regions [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : Lis
   (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2) ∧
     rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
+/-- **The regions `rs` and the read-only tables' regions `ts`**: the regions `rs` as `Regions` (pairwise apart,
+off the stack, none of the runtime's, apart from its GOT slots); each table's region off the stack, none of the
+runtime's and apart from the GOT slots, as `Regions` asks of each region; each table's region apart from each
+region of `rs`. Two tables' regions may overlap in any way: the same bytes, one inside the other, or in part.
+The linker merges equal constants and folds a constant into a longer one that holds its bytes (lane A's
+`StatementX64/Image.lean`, `ImageSectionsApart`: "the linker merges equal constants"). The tables are only read,
+so an overlap is safe when the shared bytes agree, and they do: the contract states each table's bytes at its
+own label in the one memory (`TablesAt`), so two overlapping tables whose bytes differ cannot both hold. -/
+def RegionsRo [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs ts : List (BitVec 64 × Nat)) :
+    Prop :=
+  Regions σ m S rs ∧
+    (∀ t ∈ ts, OffStack m S t.1 t.2 ∧ (∀ i < t.2, ¬ σ.own (off t.1 i)) ∧ GotApart t.1 t.2) ∧
+    ∀ t ∈ ts, ∀ r ∈ rs, Apart t.1 t.2 r.1 r.2
+
 /-- The regions `rs` off the stack, those of no byte aside: a region of `0` bytes (an empty slice or line, whose
 address is any) holds no byte the stack could share, while `OffStack` would constrain its address. -/
 def RegionsOffStack (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
@@ -553,11 +567,12 @@ def TwiddleSpec [Host] : Prop :=
 /-- `standard(dim)`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
 System V ABI's entry, which `malloc`, `memcpy` and `F64::inv` need): the runtime at `σ`, the result's 48 bytes at RDI
 mapped, `1 ≤ dim ≤ 63` in RSI; its read-only data at its labels (`standardTables`). The result and the tables are
-apart, off the stack and not the runtime's. -/
+off the stack and not the runtime's, and the result is apart from the tables; two tables may share bytes
+(`RegionsRo`: the linker merges equal constants; each table's bytes are still at its label, `TablesAt`). -/
 def StandardPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ TablesAt m S standardTables ∧
-    Regions σ m S ((reg m .rdi, nttBytes) :: tableRegions standardTables) ∧
+    RegionsRo σ m S [(reg m .rdi, nttBytes)] (tableRegions standardTables) ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
@@ -1141,8 +1156,10 @@ above `624(%rsp)` and takes no address there.
 The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
-reads those bytes. The regions, the tables among them, are apart, off the
-stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
+reads those bytes. The regions, the tables among them, are off the stack and none of the runtime's, and apart,
+but two tables may share bytes (`RegionsRo`: the linker merges equal constants, so `run_layers`' three shuffle
+tables are one object; each table's bytes are still at its label, `TablesAt`). The job's heap `H` (the blocks the
+sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
 pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
 `transformWrites`). The stack's `S` bytes and the return address are off every live heap block
@@ -1181,9 +1198,9 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     stackArg m 1 = a.sink.vtable.toNat ∧
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
+    RegionsRo σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
+      (inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel])))
+      (tableRegions transformTables) ∧
     ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
@@ -1299,7 +1316,9 @@ the regions; the vtables of the jobs it publishes (`rowsVtables`). No thread has
 apart from what the call writes and from the tables, which `run_layers`' closures read during the dispatch
 (`PanicFree`); the tables and the counter are none of the runtime's or the
 pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from what the call writes
-(`SharedApart`). -/
+(`SharedApart`). The regions and the tables are off the stack and none of the runtime's, and apart, but two tables
+may share bytes (`RegionsRo`: the linker merges equal constants; each table's bytes are still at its label,
+`TablesAt`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -1313,7 +1332,7 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S runLayersTables ∧
     VtablesAt m.dmem rowsVtables ∧
     RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
+    RegionsRo σ m S (rowsRegions m msg.length positions.length ev tb N) (tableRegions runLayersTables) ∧
     ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
     PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables ++
       sc.regions T) m ∧
@@ -1432,8 +1451,9 @@ dispatches `transform` inlines need (`InlineDispatchPre` of `transformVtables`: 
 `TransformPre` asks it); `SCRATCH`'s `tls_index` (`TlsIndexAt`, none of the runtime's or the pool's) and `@DTPOFF`
 (`ScratchDtpoff`), which `transform`'s transpose reaches, and
 `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`). The message, the fields, the tables, the vtables, the
-round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es are apart, off the stack, none of the
-runtime's.
+round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es are off the stack, none of the
+runtime's, and apart, but two tables may share bytes (`RegionsRo`: the linker merges equal constants; each table's
+bytes are still at its label, `TablesAt`).
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
 `FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack. No byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the Merkle sink
 keeps its model's flags there, user decision 11).
@@ -1450,13 +1470,17 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
+  let rw := (loc.msg m, 8 * msg.length) :: loc.results m ++
+    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
-    Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
+    RegionsRo σ m S rw (tableRegions commitTables) ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
@@ -1573,12 +1597,17 @@ which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the `tls_
 (`TlsIndexAt`: offset `0`, local-dynamic, not wrapping around), through which `mle_eval_par`'s trampolines read
 `WORKER_ID` (`MleEvalParPre`); the workers' scratches off the stack (the callees write it, and a dispatch reads the
 scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index`es
-are apart, off the stack, none of the runtime's; the `tls_index`es none of the runtime's or the pool's
-(`RodataSafe`). -/
+are off the stack, none of the runtime's, and apart, but two tables may share bytes (`RegionsRo`: the linker merges
+equal constants; each table's bytes are still at its label, `TablesAt`); the `tls_index`es none of the runtime's or
+the pool's (`RodataSafe`). -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
+    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
+  let rw := loc.regions m buf cap0 stack.length ++
     vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
@@ -1592,7 +1621,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ 1 ≤ stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
-    Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
+    RegionsRo σ m S rw (tableRegions oodTables) ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧
+    RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧

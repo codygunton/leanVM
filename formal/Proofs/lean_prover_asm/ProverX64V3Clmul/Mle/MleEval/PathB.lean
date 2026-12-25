@@ -97,18 +97,16 @@ theorem pathB (hp : Placed code k)
   have hrl : rest.length + 1 = (reg m0 .r8).toNat := by simpa using hpl'
   -- The regions: the result, the table, the point, off the stack and apart.
   set rs := mleRegions m0 table.length (p0 :: rest).length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * (p0 :: rest).length) ∈ rs := by simp [hrs, mleRegions]
-  have hcR : (addrOf reduceConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
-  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
-  have hRg : Regions σ m0 S rs := hrg
+  -- The two constants are tables, one object in the linked prover.
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables :=
+    List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
+  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables :=
+    List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
+  have hRg : Regions σ m0 S rs := hrg.1
   have area : ∀ {r : BitVec 64 × Nat}, r ∈ rs → Mapped m0.dmem r.1 r.2 → FoldLadder.Area S σ m0 r.1 r.2 :=
     fun hr hm ↦ areaOf hRg hr hm
   have hptM : Mapped m0.dmem (reg m0 .rcx) (24 * (p0 :: rest).length) := fun i hi ↦ by
@@ -119,8 +117,8 @@ theorem pathB (hp : Placed code k)
   have hcT := tableWord htabs (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   have hfT := tableWord htabs (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hcT hfT
-  have hcA := area hcR hcT.1.1
-  have hfA := area hfR hfT.1.1
+  have hcA := areaOfRo hrg hcR hcT.1.1
+  have hfA := areaOfRo hrg hfR hfT.1.1
   have hoA := area hrdi hmo
   -- An area is apart from the frame.
   have areaF : ∀ {a : BitVec 64} {n' : Nat}, FoldLadder.Area S σ m0 a n' → Apart (fb m0) 168 a n' :=

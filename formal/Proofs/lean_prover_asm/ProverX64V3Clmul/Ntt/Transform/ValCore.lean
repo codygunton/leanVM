@@ -177,9 +177,10 @@ theorem Pre.safe_wr (h : Pre c) {q : BitVec 64} (hq : c.Wr q) : c.Safe q := by
   have hrs : InRegions rs q := ⟨r, hr, hin⟩
   obtain ⟨i, hi, rfl⟩ := inRange_off hin
   have hW := wr_tw hq
-  refine ⟨(hR.1 r hr).2.1 i hi, hmap, fun hs ↦ hSP _ hs hrs,
+  have hE := hR.entry (mem_rw_tables hr)
+  refine ⟨hE.2.1 i hi, hmap, fun hs ↦ hSP _ hs hrs,
     fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩,
-    fun l hl j hj he ↦ (hR.1 r hr).2.2 l hl j hj (he ▸ hin), hwJ _ hW⟩
+    fun l hl j hj he ↦ hE.2.2 l hl j hj (he ▸ hin), hwJ _ hW⟩
 
 
 omit [Kraken.Labels] in
@@ -359,14 +360,14 @@ theorem Pre.win_apart (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.
     ¬ scratch c.m0 c.S q ∧ ¬ InRange (reg c.m0 .rdi) 48 q := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := h.pre
-  have hA := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+  have hA := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
   have h2 : [(reg c.m0 .rdi, 48), (c.a.w, 8 * (c.a.windowRows * c.a.numNtts))].Pairwise
       fun x y ↦ Apart x.1 x.2 y.1 y.2 :=
     hA.sublist (.cons_cons _ (.cons _ (.cons_cons _ (List.nil_sublist _))))
-  have hres := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ List.mem_cons_self))))).1
-  have hwr := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))).1
+  have hres := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _
+    (List.mem_append_left _ List.mem_cons_self)))).1
+  have hwr := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))).1
   have hlo : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - c.S :=
     ProverAsm.Commit.X64.toNat_sub_ofNat hRt.1.1
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by

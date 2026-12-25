@@ -91,6 +91,14 @@ theorem Area.byte {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
   unfold NoWrap at hnw
   exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
 
+/-- **A read-only area's byte** is off the stack. -/
+theorem AreaRo.byte {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (_h : FillTabPre rt S Sc σ X lines r m0) {i : Nat} (hi : i < n) :
+    (a + BitVec.ofNat 64 i).toNat = a.toNat + i ∧ ¬ scratchRet m0 S (a + BitVec.ofNat 64 i) := by
+  have hnw := ha.2.1
+  unfold NoWrap at hnw
+  exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
+
 /-- The frame's region is the stack's. -/
 theorem FillTabPre.fb_scratch (h : FillTabPre rt S Sc σ X lines r m0) {q : BitVec 64}
     (hq : InRange (fb m0) 248 q) : scratchRet m0 S q := by
@@ -232,6 +240,26 @@ theorem Area.keep {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
 /-- An area of positive size is apart from the `j + 8` bytes below the entry's RSP and its return
 address. -/
 theorem Area.apart_below {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < n) {j : Nat} (hj : j ≤ S) :
+    Apart (rspOf m0 - BitVec.ofNat 64 j) (j + 8) a n := by
+  obtain ⟨-, -, h1, h2, -, h6⟩ := hpre.geo
+  have hj' : (rspOf m0 - BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - j := toNat_sub_of (by omega)
+  refine EqTabSer.apart_of_out (by omega) hn (by unfold NoWrap; omega) fun i hi hin ↦
+    (ha.byte hpre hi).2 ?_
+  rw [Runtime.inRange_iff (by omega), hj', (ha.byte hpre hi).1] at hin
+  rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
+  omega
+
+/-- A read-only area's bytes outside the frame are the entry's in a memory that agrees off the frame. -/
+theorem AreaRo.keep {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {d : DataMem}
+    (hs : SameOutside m0.dmem d (InRange (fb m0) 240)) :
+    ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := fun i hi ↦
+  hs _ fun hin ↦ (ha.byte hpre hi).2 (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))
+
+/-- A read-only area of positive size is apart from the `j + 8` bytes below the entry's RSP and its return
+address. -/
+theorem AreaRo.apart_below {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
     (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < n) {j : Nat} (hj : j ≤ S) :
     Apart (rspOf m0 - BitVec.ofNat 64 j) (j + 8) a n := by
   obtain ⟨-, -, h1, h2, -, h6⟩ := hpre.geo

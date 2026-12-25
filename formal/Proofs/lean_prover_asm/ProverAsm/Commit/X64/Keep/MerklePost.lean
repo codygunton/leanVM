@@ -113,8 +113,7 @@ theorem repMem_ret (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
   obtain ⟨-, ⟨K, hK, -⟩, -, -, -, -, -, -, -, -, hnwN, hmN, -, -, -, hlen0, -⟩ := Absorb.apre_b h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnodes, -, -, hlen, hlev, -⟩ := hB
   have hlog : Nat.log2 st.numLeaves = K := by rw [hK, Nat.log2_two_pow]
-  have hpw := List.pairwise_append.mp (Absorb.apre_regions h).2 |>.1
-  have hregs := (Absorb.apre_regions h).1
+  have hpw := (Absorb.apre_regions h).pw
   refine ⟨hN, hc, fun j i hin k hk ↦ ?_, fun j u hin k hk ↦ ?_⟩
   · obtain ⟨hcj, hjl, hiw⟩ := hin
     rw [nodeAddr_eq np hcj]
@@ -167,7 +166,7 @@ theorem repMem_ret (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
           obtain ⟨-, hpw⟩ := List.pairwise_cons.mp hpw
           obtain ⟨-, hpw⟩ := List.pairwise_cons.mp hpw
           exact (List.pairwise_cons.mp hpw).1 r hr2
-        have hnwr : NoWrap r.1 r.2 := (hregs r (List.mem_append_left _ (List.mem_cons_of_mem _
+        have hnwr : NoWrap r.1 r.2 := ((Absorb.apre_regions h).entry (List.mem_append_left _ (List.mem_cons_of_mem _
           (List.mem_of_mem_tail (List.mem_of_mem_tail hr2))))).1.1
         exact not_inRange_of_apart' hap hnwN hnwr hbuf hin
     · -- written: in its slot
@@ -197,7 +196,7 @@ theorem inBuilder_of_level (h : AbsorbPreW rt S lanes σ0 st np up ups fp done f
       List.mem_range]
     exact .inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩))))
   have hnw : NoWrap (ups.getD j 0) (8 * Contract.Commit.Merkle.unitCount st j) :=
-    ((Absorb.apre_regions h).1 _ (List.mem_append_left _ hr)).1.1
+    ((Absorb.apre_regions h).entry (List.mem_append_left _ hr)).1.1
   unfold NoWrap at hnw
   rw [inRange_iff hnw] at hq
   have hg : ups.getD j 0 = ups[j] := by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
@@ -352,7 +351,7 @@ theorem outerBox_eq (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlev, -⟩ := hB
   have hr : (up, 16 * ups.length) ∈ Absorb.aRs m0 st np up ups fp xs := by
     simp [Absorb.aRs, builderRegions]
-  have hnw : NoWrap up (16 * ups.length) := ((Absorb.apre_regions h).1 _ (List.mem_append_left _ hr)).1.1
+  have hnw : NoWrap up (16 * ups.length) := ((Absorb.apre_regions h).entry (List.mem_append_left _ hr)).1.1
   unfold NoWrap at hnw
   obtain ⟨t, ht, rfl⟩ := InRange.exists hq
   have hj : t / 16 < ups.length := by omega

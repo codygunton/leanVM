@@ -54,22 +54,21 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   have hargs : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
   have hlen : reduceNibbles.length = 16 := rfl
   rw [hlen] at hmap hnw hstk
-  have hreg' : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
-      (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++ (tableRegions balanceRodata ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])))) := by
-    simpa [balanceArgs, List.append_assoc] using hreg
-  have hin : (nibAt, 16) ∈ (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++
-      (tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]))) :=
-    List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ nib_region))
+  -- The table and a writable region are apart (`RegionsRo.cross'`); two tables may share bytes.
+  have hro : RegionsRo σ0 m0 S (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
+      balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (tableRegions balanceRodata) := hreg.1
+  have hW : ∀ {x}, x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) →
+      x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
+        balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := fun hx =>
+    List.mem_append_left _ (List.mem_append_left _ hx)
   have hA : Apart (off (rspOf m0) 8) 64 nibAt 16 :=
-    (List.pairwise_cons.mp hreg'.2).1 _ (List.mem_cons_of_mem _ hin)
+    hro.cross' (r := (off (rspOf m0) 8, 64)) (hW (List.mem_append_left _ List.mem_cons_self)) nib_region
   have hR : Apart (reg m0 .rdi) 120 nibAt 16 :=
-    (List.pairwise_cons.mp (List.pairwise_cons.mp hreg'.2).2).1 _ hin
+    hro.cross' (r := (reg m0 .rdi, 120)) (hW (List.mem_append_right _ List.mem_cons_self)) nib_region
   have hP : ∀ x ∈ a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)), Apart x.1 x.2 nibAt 16 := fun x hx =>
-    (List.pairwise_append.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hreg'.2).2).2).2.2 x hx _
-      (List.mem_append_right _ (List.mem_append_left _ nib_region))
+    hro.cross' (hW (List.mem_append_right _ (List.mem_cons_of_mem _ hx))) nib_region
   have hPnw : ∀ x ∈ a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)), NoWrap x.1 x.2 := fun x hx =>
-    (hreg'.1 x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hx)))).1.1
+    (hro.entry (List.mem_append_left _ (hW (List.mem_append_right _ (List.mem_cons_of_mem _ hx))))).1.1
   unfold stackOf Apart at hstk
   unfold Apart at hA
   unfold NoWrap at hnw

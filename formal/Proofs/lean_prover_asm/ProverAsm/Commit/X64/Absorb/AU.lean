@@ -56,7 +56,7 @@ theorem rmine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {
     (hr : r ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables) (hmap : Mapped m0.dmem r.1 r.2)
     (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
     (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hown, -⟩ := (apre_regions h).1 r hr
+  obtain ⟨hoff, hown, -⟩ := (apre_regions h).entry hr
   exact mineF_of_region (apre_rt h) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
@@ -152,7 +152,7 @@ theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables :=
     List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
-    fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
+    fun _ hx => (apre_regions h).cross' hx hBR
   refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩⟩
   rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
     (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
@@ -344,7 +344,7 @@ theorem out_facts (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
     dsimp only at hap
     exact apart_sub (apart_symm hap) (by omega) (by rw [hout]; omega)
   · exact apart_sub hNoff.2 (by omega) (by rw [hout]; omega)
-  · have hpw := (List.pairwise_append.mp (apre_regions h).2).1
+  · have hpw := (apre_regions h).pw
     simp only [aRs, builderRegions, List.cons_append, List.pairwise_cons] at hpw
     simp only [builderRegions, List.tail_cons, Option.toList_none, List.append_nil] at hr
     have hap := hpw.2.2.1 r (by
@@ -471,7 +471,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop} (h : A
       (bufAt_callee hrt (by omega) hk0 hrsp (fun i hi => by
         exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
       (hsubN (apart_symm ((aRs_pw h).1 _ (List.mem_of_mem_tail hNmem))))
-      (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
+      (fun t ht => hsubN ((apre_regions h).cross' (mem_aRs_of_tail hNmem) (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
         (mem_aRsP (mem_aRs_of_tail hNmem) (by dsimp only; rw [hcut, Nat.shiftRight_zero]; omega))))))
   -- the runtime at the call

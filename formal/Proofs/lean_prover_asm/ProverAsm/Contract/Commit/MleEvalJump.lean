@@ -86,8 +86,15 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
-      ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q :=
-    fun r hr q hq ↦ Fragment.not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
+      ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q := fun r hr q hq ↦ by
+    -- A region is writable (`Regions`) or a table (`RegionsRo`'s tables): both off the stack.
+    have hr' : r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ∨ r ∈ tableRegions oodTables := by
+      simp only [List.mem_append] at hr ⊢
+      tauto
+    exact Fragment.not_scratchRet_of_offStack hstk
+      (hr'.elim (fun h ↦ (hrg.1.1 r h).1) fun h ↦ (hrg.2.1 r h).1) hq
   have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
     fun q hq ↦ ag q (hsa.2.2.2 q (.inl (.inr (.inl hq)))).1
   have hroSub : (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)).Sublist
@@ -101,6 +108,13 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     exact List.Sublist.cons_cons _ (List.nil_sublist _)
   have hsub := (htls.append_left
     (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])).append hroSub
+  have hvtSub : (vtableRegions (dispatchVtables fillEqVtables)).Sublist
+      (vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) := by
+    rw [vtableRegions_dispatch_append]
+    exact List.sublist_append_right _ _
+  -- The writable regions of `RegionsRo`: `mle_eval`'s are some of `mle_eval_par`'s.
+  have hsubW := (htls.append_left
+    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])).append hvtSub
   have hmono : ∀ {rs rs' : List (BitVec 64 × Nat)}, rs.Sublist rs' → ∀ p, InRegions rs p → InRegions rs' p :=
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   refine ⟨by rw [hdf]; exact hdf0, by rw [hrsp]; exact hal, ?_, ?_, ?_, by rw [hrdx]; exact hlen, ?_,
@@ -155,11 +169,12 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
     obtain ⟨ho, hp⟩ := hro' i hi
     exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm)⟩
-  · -- `Regions`
+  · -- `RegionsRo`: fewer writable regions, the same tables.
     rw [hmr]
-    unfold Regions
+    unfold RegionsRo Regions
     simp only [hOS]
-    exact ⟨fun r hr ↦ hrg.1 r (hsub.subset hr), List.Pairwise.sublist hsub hrg.2⟩
+    exact ⟨⟨fun r hr ↦ hrg.1.1 r (hsubW.subset hr), List.Pairwise.sublist hsubW hrg.1.2⟩, hrg.2.1,
+      fun t ht r hr ↦ hrg.2.2 t ht r (hsubW.subset hr)⟩
   · -- `ScratchPre`
     rw [hmr]
     exact fun p hp hin ↦ hsp p hp (hmono hsub p hin)

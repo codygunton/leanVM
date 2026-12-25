@@ -230,13 +230,13 @@ theorem Pre.regs_arg (h : Pre c) {q : BitVec 64}
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
     simp [TransformArgs.regions]
-  have nwW := (hR.1 _ (mA _ mW)).1.1
-  have nwI := (hR.1 _ mI).1.1
+  have nwW := (hR.entry (mem_rw_tables (mA _ mW))).1.1
+  have nwI := (hR.entry (mem_rw_tables mI)).1.1
   -- the argument regions' pairs: apart from `IN_TASK`'s byte and the window's words
   have hpA : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
   have apI : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, Apart r.1 r.2 c.itA 1 := fun r hr ↦
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ (List.mem_append_left _ hr) _ List.mem_cons_self
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ hr _ List.mem_cons_self
   simp only [TransformArgs.regions, nttRegions, List.cons_append, List.nil_append] at hpA
   obtain ⟨p1, hpA⟩ := List.pairwise_cons.mp hpA
   obtain ⟨p2, hpA⟩ := List.pairwise_cons.mp hpA
@@ -249,7 +249,7 @@ theorem Pre.regs_arg (h : Pre c) {q : BitVec 64}
       c.ArgSafe q ∧ ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := by
     intro r hr hrI hrW hin hm
     obtain ⟨h1, h2, -, h4, h5⟩ := h.rs_off hR hSP hSA hr hin
-    have nwr := (hR.1 r hr).1.1
+    have nwr := (hR.entry (mem_rw_tables hr)).1.1
     refine ⟨⟨h2, hm, h4, h5, h1, fun he ↦ not_both_of_apart hrI nwr nwI hin (he ▸ ProverX64V3Clmul.DispKit.inRange_self _)⟩, fun hw ↦ ?_⟩
     rcases hrW with hrW | hrW
     · exact not_both_of_apart hrW nwr nwW hin hw
@@ -262,9 +262,9 @@ theorem Pre.regs_arg (h : Pre c) {q : BitVec 64}
       (reg c.m0 .r8, 32), (reg c.m0 .rdi, 48), (addrOf topologyLabel, 20)], Mapped c.m0.dmem x.1 x.2 :=
     fun x hx ↦ (hE x hx).2
   rcases hq with hq | hq | hq | hq | hq
-  · have hp0 := (List.pairwise_cons.mp hR.2).1
+  · have hp0 := (List.pairwise_cons.mp hR.pw).1
     exact safe _ List.mem_cons_self (hp0 _ (List.mem_append_right _ List.mem_cons_self))
-      (.inl (hp0 _ (List.mem_append_left _ (List.mem_append_left _ mW)))) hq (mapped hmap8 hq)
+      (.inl (hp0 _ (List.mem_append_left _ mW))) hq (mapped hmap8 hq)
   · have hq' : InRange c.a.win windowBytes q := by
       rw [← hrdx]; unfold InRange at hq ⊢; simp only [windowBytes]; omega
     exact safe (c.a.win, windowBytes) (mA _ (by simp [TransformArgs.regions]))
@@ -512,7 +512,7 @@ theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.o
   have mT : (addrOf scratchTlsIndexLabel, 16) ∈ trInl c.sc :=
     List.mem_append_right _ (List.mem_singleton_self _)
   have hpA : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
   simp only [TransformArgs.regions, nttRegions, List.cons_append, List.nil_append] at hpA
   obtain ⟨-, hpA⟩ := List.pairwise_cons.mp hpA
   obtain ⟨-, hpA⟩ := List.pairwise_cons.mp hpA
@@ -520,8 +520,8 @@ theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.o
   have apM : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) c.a.msgPtr (8 * c.a.msg.length) :=
     p3 (c.a.msgPtr, _) (by simp)
   have apT : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) (addrOf scratchTlsIndexLabel) 16 :=
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ (List.mem_append_left _ mW) _ mT
-  have offW := (hR.1 _ (mA _ mW)).1.2
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mW _ mT
+  have offW := (hR.entry (mem_rw_tables (mA _ mW))).1.2
   -- the stack's bounds
   have hS0 := hRt.1.1
   have hS1 := hRt.1.2.1

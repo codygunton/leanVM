@@ -42,8 +42,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.base
   refine ⟨hp.rt, hS, hp.dispAt hw0 hlt, fun q hq ↦ hp.stack q hq, ?_⟩
   exact hp.area (r := (reg m .rdi, 24)) (by simp [mleRegions])
     (fun h ↦ by cases congrArg Prod.snd h) (fun h ↦ by cases congrArg Prod.snd h)
-    (fun h ↦ by have := congrArg Prod.snd h; simp [vtableCall] at this)
-    (fun h ↦ by cases congrArg Prod.snd h) le_rfl hmap
+    (fun h ↦ by have := congrArg Prod.snd h; simp [vtableCall] at this) le_rfl hmap
 
 end
 

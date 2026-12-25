@@ -212,7 +212,7 @@ theorem zero_lanes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
       aRs m0 st np up ups fp xs ++ tableRegions absorbTables := List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs,
       Apart x.1 x.2 (Kraken.label! zeroStateTable.1).toBitVec zeroStateTable.2.length :=
-    fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
+    fun _ hx => (apre_regions h).cross' hx hBR
   have hb' : BytesAt d (Kraken.label! zeroStateTable.1).toBitVec zeroStateTable.2 := fun i hi => by
     rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
       (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]

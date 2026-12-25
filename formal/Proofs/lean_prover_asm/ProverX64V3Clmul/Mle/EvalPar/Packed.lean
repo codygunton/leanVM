@@ -64,7 +64,7 @@ theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc)) (h
   set lv := min point.length 10 with hlv
   have hn : (reg m .r8).toNat = point.length := hpl
   -- The point: off the stack, its bytes the entry's at the call.
-  have hptR := hrg.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
+  have hptR := hrg.1.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
   have hpt' : BytesAt st.data.dmem (reg m .rcx) (point.flatMap E.toBytes) := fun i hi ↦ by
     rw [hc.agree hst (Fragment.not_scratchRet_of_offStack hst hptR.1 (inRange_of_lt
       (by rwa [length_flatMap_E] at hi)))]
@@ -78,14 +78,12 @@ theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc)) (h
     rfl
   have hrA : FillTab.Area S σ (mleDisp T pool wp cell w0 sc) sc.lines m (reg m .rcx)
       (24 * (point.take lv).length) :=
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_mleEval)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
+    PackedEq.area_of_arg hp (by simp [tlsIndexRegions]) FillTab.vtMem_mleEval
       (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions])
       (by have := h.n3; rw [hn] at this; show 0 < 24 * point.length; omega)
       (by show 24 * (point.take lv).length ≤ 24 * point.length; omega) hmap
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hp htab (by simp) (by simp [tlsIndexRegions])
+    PackedEq.consts_of_parts (w0 := w0) hp htab
   have hR8 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hS0 : S ≤ (rspOf m).toNat := hst.1
   have hrspN : (rspOf st.data).toNat = (rspOf m).toNat - 304 := hc.rsp_toNat hst

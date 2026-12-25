@@ -52,7 +52,11 @@ structure EntJ [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat 
     (m0 : MachineData) : Prop where
   c16 : WordAt m0.dmem (addrOf mleConst) 16 mleConstWord
   cAl : (addrOf mleConst).toNat % 16 = 0
-  cA : Area S σ X lines m0 (addrOf mleConst) 16
+  /-- `.LCPI756_0` is one object with other tables in the linked prover: only `AreaRo`, and no worker's `SCRATCH`
+  cell holds a byte of it. -/
+  cA : FillTab.AreaRo S σ X lines m0 (addrOf mleConst) 16
+  cCell : ∀ j < 16, ∀ i < X.T,
+    ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf mleConst + BitVec.ofNat 64 j)
   outC : ∀ i < 16, ¬ InRange (reg m0 .rdi) 24 (addrOf mleConst + BitVec.ofNat 64 i)
   vtA : Area S σ X lines m0 (addrOf mleEvalVtableLabel + BitVec.ofNat 64 vtableCall) 8
   vt : VtableSlotAt m0.dmem (addrOf mleEvalVtableLabel) vtableCall (Kraken.label! mleTrampoline)
@@ -125,6 +129,22 @@ theorem Area.not_gf {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n) {j
   · exact h3 (.inl (.inr (.inr hl)))
   · exact hb.elim h2 (KeccakGkr.not_isNone_of_isSome h1)
 
+/-- A read-only area's byte is none of the run's `Gf` bytes. -/
+theorem AreaRo.not_gf {a : BitVec 64} {n : Nat} (ha : FillTab.AreaRo S σ X lines m0 a n) {j : Nat} (hj : j < n) :
+    ¬ Gf σ X lines m0 (a + BitVec.ofNat 64 j) := fun hg ↦ by
+  obtain ⟨h1, h2, h3⟩ := FillTab.AreaRo.off ha hj
+  rcases hg with hl | hb
+  · exact h3 (.inr (.inr hl))
+  · exact hb.elim h2 (KeccakGkr.not_isNone_of_isSome h1)
+
+/-- A block of the run holds none of a read-only area's bytes. -/
+theorem Blk.not_areaRo {a b : BitVec 64} {n n' : Nat} (hb : Blk σ X lines m0 σc linesc a n)
+    (ha : FillTab.AreaRo S σ X lines m0 b n') {q : BitVec 64} (hq : InRange a n q) (hq' : InRange b n' q) :
+    False := by
+  obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+  obtain ⟨j', hj', he⟩ := eq_add_of_inRange hq'
+  exact AreaRo.not_gf ha hj' (he ▸ hb.gf j hj)
+
 /-- A block of the run holds none of an area's bytes. -/
 theorem Blk.not_area {a b : BitVec 64} {n n' : Nat} (hb : Blk σ X lines m0 σc linesc a n)
     (ha : Area S σ X lines m0 b n') {q : BitVec 64} (hq : InRange a n q) (hq' : InRange b n' q) : False := by
@@ -180,8 +200,9 @@ theorem AtGo.mleInv (h : AtGo i k rt S σ X lines m0 σc linesc pt table.length 
   refine ⟨fun w hw ↦ h.words w (mleY_word_go hw), byte0 hlv (by show lvOf pt < 256; unfold lvOf; omega), hok,
     (hla.2.2 _ h.slots.live).1, (hla.2.2 _ h.high.live).1, (hla.2.2 _ h.low.live).1,
     fun t ht ↦ hmid.frame.1 _ (he.tbA.1 t ht), fun t ht ↦ hmid.frame.1 _ (hj.cA.1 t ht),
-    hmid.area_word hj.cA hj.outC hj.c16, hj.cAl, fun w hw ↦ ?_, hfr 72 (by decide),
-    harea hj.cA, fun j hj' ↦ hmid.frame.1 _ (hj.wtA.1 j hj'), hj.wtA.2.1, ?_, harea hj.wtA, ?_⟩
+    hmid.areaRo_word hj.cA hj.outC hj.c16, hj.cAl, fun w hw ↦ ?_, hfr 72 (by decide),
+    fun j hj' hin ↦ h.slots.not_areaRo hj.cA hin (FillTab.inRange_add_of_lt hj'),
+    fun j hj' ↦ hmid.frame.1 _ (hj.wtA.1 j hj'), hj.wtA.2.1, ?_, harea hj.wtA, ?_⟩
   · obtain ⟨o, -, ho, he'⟩ := mleY_word_frame hw
     rw [he']
     refine ⟨by rw [fb_off hb0 (by omega)]; omega, fun j hj' ↦ ?_⟩
@@ -236,7 +257,11 @@ theorem AtGo.offRt (h : AtGo i k rt S σ X lines m0 σc linesc pt table.length p
     exact hstack q (hframe (by omega) q hq)
   · exact hstack q (hframe (o := 72) (by decide) q (by
       unfold InRange at hq ⊢; simp only [mleY] at hq; omega))
-  · exact harea hj.cA q hq
+  · obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
+    obtain ⟨h1, h2, h3⟩ := FillTab.AreaRo.off hj.cA hj'
+    exact ⟨hmid.not_ownW h1 h2 h3, FillTab.gotApart_byte hj.cA.2.2.2.1 hj.cA.2.1 hj',
+      fun i hi hin ↦ hin.elim (fun hc ↦ hj.cCell j hj' i hi hc)
+        fun hl ↦ hmid.not_W h1 h2 h3 (.inr (.inr ⟨i, hi, hl⟩))⟩
   · exact harea hj.wtA q hq
   · -- The dispatcher's `WORKER_ID`: shared, off the scratches.
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq

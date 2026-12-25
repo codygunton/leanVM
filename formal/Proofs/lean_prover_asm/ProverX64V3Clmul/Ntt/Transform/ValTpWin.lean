@@ -279,15 +279,15 @@ theorem Pre.msg_win (h : Pre c) {q : BitVec 64} (hq : InRange c.a.msgPtr (8 * c.
     ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := h.pre
-  have hA := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1).1
+  have hA := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
   have h2 : [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.a.msgPtr, 8 * c.a.msg.length)].Pairwise
       fun x y ↦ Apart x.1 x.2 y.1 y.2 :=
     hA.sublist (.cons _ (.cons _ (.cons_cons _ (.cons _ (.cons_cons _ (List.nil_sublist _))))))
-  have hwr := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))).1
-  have hms := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+  have hwr := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))).1
+  have hms := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ List.mem_cons_self))))))))).1
+      (List.mem_cons_of_mem _ List.mem_cons_self)))))))).1
   have hap := (List.pairwise_cons.mp h2).1 _ List.mem_cons_self
   exact fun hw ↦ not_both_of_apart hap hwr.1 hms.1 hw hq
 

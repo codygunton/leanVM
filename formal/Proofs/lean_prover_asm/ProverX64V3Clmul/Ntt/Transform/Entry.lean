@@ -65,8 +65,8 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
     (hok : edgeOk2 (σ66 q) entry c66 6 S limF = true)
     (hq : g1 c q = BitVec.ofNat 64 (c.a.msg.length / c.a.nLanes)) :
     ∃ g, At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s := by
-  obtain ⟨ev, tb, -, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, -, -, h16, h24, hlen, hnl0, -, hmap8, -, ⟨hall, hpw⟩,
-    -⟩ := h.args
+  obtain ⟨ev, tb, -, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, -, -, h16, h24, hlen, hnl0, -, hmap8, -,
+    ⟨⟨hall, hpw⟩, -, -⟩, -⟩ := h.args
   obtain ⟨hS0, hS1, -⟩ := h.stackOk
   have hst := h.stack
   have hf : fsz = 624 := rfl
@@ -78,7 +78,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
   have hreg := entry_regions (k := k) (m0 := c.m0) (d := c.m0)
   -- the stack argument's word
   have hsk : (off (rspOf c.m0) 8, 8) ∈ ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables ++ trInl c.sc)) := List.mem_cons_self
+      trInl c.sc)) := List.mem_cons_self
   have hnw8 : NoWrap (off (rspOf c.m0) 8) 8 := (hall _ hsk).1.1
   have e8 : (off (rspOf c.m0) 8).toNat = ((rspOf c.m0).toNat + 8) % 2 ^ 64 := by
     simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat]
@@ -139,7 +139,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
           simp only [gOf, sv, σ66, List.lookup]
           exact (g1_low (by decide)).trans (g0_reg .r8)
         rw [e3, hr8]
-        exact hpw' (c.a.src, 32) (List.mem_append_left _ (List.mem_append_left _ (by simp [TransformArgs.regions])))
+        exact hpw' (c.a.src, 32) (List.mem_append_left _ (by simp [TransformArgs.regions]))
       | 4, hb2' =>
         simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
           Prod.mk.injEq] at hb2'
@@ -148,7 +148,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
           simp only [gOf, sv, σ66, List.lookup]
           exact (g1_low (by decide)).trans (g0_reg .rdi)
         rw [e5]
-        exact hpw' (reg c.m0 .rdi, 48) (List.mem_append_left _ (List.mem_append_left _ (by simp [TransformArgs.regions])))
+        exact hpw' (reg c.m0 .rdi, 48) (List.mem_append_left _ (by simp [TransformArgs.regions]))
       | 6, _ => exact absurd rfl hne
       | 1, _ => exact absurd (by simp [c66, base, baseT]) hro'
       | 2, _ => exact absurd (by simp [c66, base, baseT]) hro'
