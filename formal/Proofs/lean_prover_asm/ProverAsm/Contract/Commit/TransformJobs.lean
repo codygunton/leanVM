@@ -142,8 +142,8 @@ def gatheredJt [Kraken.Labels] : Label × List UInt8 :=
     ((gatheredJtOff (n / 4)).toNat / 256 ^ (n % 4) % 256).toUInt8)
 
 /-- **The jump table's ELF facts** (labels only): each entry's offset sign-extends to its arm's distance from the
-table (the distance fits an `i32`). An open obligation of the linked-host checks (F2), as `ValueColumnJtElf`; the
-closure's proof takes it as a hypothesis, `GatheredRunSpec` does not state it. -/
+table (the distance fits an `i32`). An open obligation of the linked-host checks (F2), as `ValueColumnJtElf`. No
+theorem uses it yet: the closure's proof will take it as a hypothesis, and `GatheredRunSpec` does not state it. -/
 def GatheredJtElf [Kraken.Labels] : Prop :=
   ∀ i < gatheredArms.length, (Kraken.label! ".LJTI627_0").toBitVec + (gatheredJtOff i).signExtend 64 =
     (Kraken.label! (gatheredArms.getD i "")).toBitVec
