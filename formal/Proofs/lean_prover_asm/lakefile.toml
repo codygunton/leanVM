@@ -96,6 +96,8 @@ defaultTargets = [
   "ProverAsmWhirRecDrain",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
+  "ProverAsmNttX64",
+  "ProverAsmWhirDropDeferredX64",
 ]
 
 [leanOptions]
@@ -358,12 +360,24 @@ name = "ProverAsmWhirRecDrain"
 roots = []
 globs = ["ProverAsm.Whir.X64.RecDrain.+"]
 
+# The drop of the deferred ring-switch outputs on the x86v3clmul tier, against `Contract.Whir.DropDeferred`
+# (`ProverAsm/Whir/X64/DropDeferred/`).
+[[lean_lib]]
+name = "ProverAsmWhirDropDeferredX64"
+roots = []
+globs = ["ProverAsm.Whir.X64.DropDeferred.+"]
+
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
 [[lean_lib]]
 name = "ProverAsmField"
 roots = []
 globs = ["ProverAsm.Field.+"]
+
+[[lean_lib]]
+name = "ProverAsmNttX64"
+roots = []
+globs = ["ProverAsm.Ntt.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
