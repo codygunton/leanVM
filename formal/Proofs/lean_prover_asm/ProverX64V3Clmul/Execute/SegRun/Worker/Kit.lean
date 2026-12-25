@@ -286,12 +286,12 @@ theorem handed_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' σ'' : Rt
 empty. -/
 theorem xbDisj_alloc {cc : Nat} {σ' σ'' : RtState} {p : BitVec 64} {n : Nat} {bl : Nat → List Region} {xb : List Region}
     {d : MachineData} (hrt : c.fr.RtNow σ'' ((p, n) :: xb ++ doneBlocks bl c.lo cc) d)
-    (hlive : σ''.live = (p, n) :: σ'.live) (hxb : ∀ b ∈ xb, b ∈ σ'.live)
+    (hlive : σ''.live.Perm ((p, n) :: σ'.live)) (hxb : ∀ b ∈ xb, b ∈ σ'.live)
     (h : ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2) (hn : 0 < n) :
     ProverAsm.Statement.TranscriptTier.Disjoint ((p, n) :: xb) ∧ ∀ b ∈ (p, n) :: xb, 0 < b.2 := by
-  have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) σ''.live := hrt.at'.2.1.2.1
-  rw [hlive] at hpw
-  have hnw := (hrt.at'.2.1.2.2 (p, n) (by rw [hlive]; exact List.mem_cons_self ..)).2.1
+  have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ((p, n) :: σ'.live) :=
+    (hlive.pairwise_iff fun h ↦ Or.symm h).1 hrt.at'.2.1.2.1
+  have hnw := (hrt.at'.2.1.2.2 (p, n) (hlive.mem_iff.2 (List.mem_cons_self ..))).2.1
   refine ⟨⟨fun r hr ↦ ?_, List.Pairwise.cons (fun b hb ↦ (List.pairwise_cons.mp hpw).1 b (hxb b hb))
     h.1.2⟩, fun b hb ↦ ?_⟩
   · rcases List.mem_cons.mp hr with rfl | hr

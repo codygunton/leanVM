@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Hints.AllocContract
 public import ProverX64V3Clmul.Hints.Extend.Entry
 
 /-!
@@ -10,7 +11,9 @@ the strides `g^(64 j)` up to `upto / 64`, each the last times the step `g^64` by
 product, and indexes each in `coarse` by `Index::insert`.
 
 **`extend_spec`**: it meets `ExtendSpec`, from `Index::insert`'s contract (`InsertSpec`) and
-`RawVec<F64>::grow_one`'s (`GrowOneSpecFor growOneLabel 8 8`).
+`RawVec<F64>::grow_one`'s (`GrowOneSpecFor growOneLabel 8 8`). **`extend_alloc_spec`**: below `MAX_INDEX` it stops
+only on an allocation failure (`ExtendAllocSpec`), from the two callees' contracts of that form. Both are
+`extend_in`, the run with its stops in any `Stp`.
 
 The proof (`Extend/`):
 
@@ -38,8 +41,8 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **The loop**: from its head, the return (or a stop). -/
-theorem loop (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertSpec c.rt c.Si)
-    (hgrow : GrowOneSpecFor growOneLabel 8 8 c.rt c.S) (hU : c.U < 2 ^ 24) :
+theorem loop (hp : Placed code k) (hdk : DfKept) (C : Ctx c)
+    (hins : InsertIn c.Stp c.rt c.Si) (hgrow : GrowIn c.Stp c.rt c.S) (hU : c.U < 2 ^ 24) :
     ∀ n i st, c.U + 1 - (c.len0 + i) = n → Head k c i st → Eventually (step1 Host.exe) (Fin c) st := by
   intro n
   induction n with
@@ -73,6 +76,25 @@ public section
 
 variable [Host] {k : Nat}
 
+/-- **`GPow::extend`'s run**, given `Index::insert`'s and `grow_one`'s with their stops in `Stp`, `Si` the stack
+`insert` takes below the frame: it returns or stops in `Stp`, at its assertion only from `MAX_INDEX` on. -/
+theorem extend_in (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat} {Stp : MachineState → Prop}
+    (hSi : insertFrame ≤ Si) (hins : InsertIn Stp rt Si) (hgrow : GrowIn Stp rt (Si + insertFrame))
+    {σ : RtState} {h : GPowHdr} {t : ProverAsm.Model.Hints.GPow} {m : MachineData}
+    (hpre : GPowPre rt (Si + insertFrame + extendFrame) σ h t m)
+    (hpan : 2 ^ 30 ≤ (reg m .rsi).toNat → ∀ st, AtStop st → Stp st) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ∃ σ' h', GPowPost rt (Si + insertFrame + extendFrame) σ σ' (reg m .rdi) h h' t
+        (t.extend (reg m .rsi).toNat) (fun _ ↦ False) none none m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! gpowExtendLabel⟩ := by
+  let c : Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m, Stp⟩
+  have C : Ctx c := ⟨hpre, rfl, hSi⟩
+  rw [show gpowExtendLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
+  refine (entry_step hp hdk C (st := ⟨m, _⟩) rfl rfl hpan).bind fun st h' ↦ ?_
+  rcases h' with h' | ⟨hU, H⟩
+  · exact .done _ h'
+  · exact loop hp hdk C hins hgrow hU _ 0 st rfl H
+
 /-- **`GPow::extend` meets its contract**, given `Index::insert`'s and `grow_one`'s, `S` the stack
 `insert` takes below the frame. -/
 theorem extend_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat}
@@ -80,16 +102,27 @@ theorem extend_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat
     (hgrow : GrowOneSpecFor growOneLabel 8 8 rt (Si + insertFrame)) :
     ExtendSpec rt (Si + insertFrame) := by
   intro σ h t m hpre
-  let c : Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m⟩
-  have C : Ctx c := ⟨hpre, rfl, hSi⟩
-  rw [show gpowExtendLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
-  refine (entry_step hp hdk C (st := ⟨m, _⟩) rfl rfl).bind fun st h' ↦ ?_
-  rcases h' with h' | ⟨hU, H⟩
-  · exact .done _ h'
-  · exact loop hp hdk C hins hgrow hU _ 0 st rfl H
+  exact extend_in hp hdk hSi (Stp := AtStop)
+    (fun σ h t _ m hm ↦ (hins σ h t m hm).mono fun _ hs ↦ hs.imp_right fun h ↦ ⟨h, h⟩)
+    (fun σ h m hm ↦ (hgrow σ h m hm.1).mono fun _ hs ↦ hs.imp_right fun h ↦ ⟨h, h⟩) hpre fun _ _ h ↦ h
+
+/-- **`GPow::extend` below `MAX_INDEX` stops only on an allocation failure** (`ExtendAllocSpec`): the strides'
+index has at most `2 ^ 32` slots and their `Vec` fewer than `2 ^ 24` elements when it grows. -/
+theorem extend_alloc_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat}
+    (hSi : insertFrame ≤ Si) (hins : InsertAllocSpec rt Si)
+    (hgrow : F64GrowAllocSpec rt (Si + insertFrame)) :
+    ExtendAllocSpec rt (Si + insertFrame) := by
+  intro σ h t m hpre
+  exact extend_in hp hdk hSi (Stp := ProverAsm.Statement.AtAllocFailure)
+    (fun σ h t h58 m hm ↦ (hins σ h t h58 m hm).mono fun _ hs ↦
+      hs.imp_right fun h ↦ ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h, h⟩)
+    (fun σ h m hm ↦ (hgrow σ h m hm).mono fun _ hs ↦
+      hs.imp_right fun h ↦ ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h, h⟩)
+    hpre.1 fun hge ↦ absurd hpre.2 (Nat.not_lt.mpr hge)
 
 end
 
 #guard_axioms extend_spec
+#guard_axioms extend_alloc_spec
 
 end ProverX64V3Clmul.Hints

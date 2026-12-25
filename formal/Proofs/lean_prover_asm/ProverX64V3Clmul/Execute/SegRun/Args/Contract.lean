@@ -164,7 +164,7 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
 /-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
 `k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out (none of it
 the result's: `reserve_rehash`'s allocation, no gift, of at least four buckets) and live unless it
-is hashbrown's static empty table (`RawTable::NEW`, its control bytes the static empty group); memory changed as `RtPost` allows with the result
+is hashbrown's static empty table (`RawTable::NEW`, its control bytes the static empty group), the live blocks up to their order; memory changed as `RtPost` allows with the result
 given, the runtime owning no byte it did not own but unmapped ones (it frees nothing); the hole
 left alone (`HoleKept`). -/
 def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
@@ -173,8 +173,8 @@ def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Predic
     RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
-    ((t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ σ'.live = σ.live) ∨
-      (3 ≤ t.mask ∧ σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
+    ((t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ σ'.live.Perm σ.live) ∨
+      (3 ≤ t.mask ∧ σ'.live.Perm (cellTableBlock ctrl t.mask :: σ.live) ∧
         Handed (S + argsFrame) σ σ' (fun _ ↦ False) m m' (cellTableBlock ctrl t.mask).1
           (cellTableBlock ctrl t.mask).2))
 

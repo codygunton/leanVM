@@ -245,6 +245,68 @@ theorem call_c1153_0 :
     wk1153.S0.reg .rdx = some (.lit 8) := by
   decide +kernel
 
+/-! ## The marks' loop: what its edges write
+
+A list's mark is bytes 24 to 27 of its record (region 12); nothing else is written but the frame. -/
+
+/-- 931's edges, the frame alone written. -/
+theorem ok_c931F :
+    edgeOk2 [] c931 c993 12 wk931.S0 lim0 = true ∧ edgeOk2 [(101, .var 34)] c931 c954 12 wk931.S1 lim0 = true := by
+  decide +kernel
+
+/-- 954's edges: the list's mark, or the frame alone. -/
+theorem ok_c954F :
+    edgeOk2 [] c954 c993 12 wk954.S2 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(101, .bin .add .W64 (.lit 32) (.var 101))] c954 c954 12 wk954.S2 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(102, .bin .add .W64 (.var 70) (.bin .mul .W64 (.load 12 16 8) (.lit 4))), (103, .lit 0),
+      (104, .bin .shl .W64 (.load 12 8 8) (.lit 2)),
+      (105, .bin .add .W64 (.bin .add .W64 (.var 70) (.bin .mul .W64 (.load 12 16 8) (.lit 4))) (.lit 0))]
+      c954 c974 12 wk954.S3 lim0 = true := by
+  decide +kernel
+
+/-- 974's edges. -/
+theorem ok_c974F :
+    edgeOk2 [] c974 c993 12 wk974.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(101, .bin .add .W64 (.lit 32) (.var 101))] c974 c954 12 wk974.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(103, .bin .add .W64 (.lit 4) (.var 103)),
+      (105, .bin .add .W64 (.var 102) (.bin .add .W64 (.lit 4) (.var 103)))]
+      c974 c974 12 wk974.S1 lim0 = true ∧
+    edgeOk2 [(106, .load 13 0 4), (107, .bin .add .W64 (.var 60) (.bin .mul .W64 (.load 13 0 4) (.lit 8)))]
+      c974 c980 12 wk974.S2 lim0 = true := by
+  decide +kernel
+
+/-- 980's edges. -/
+theorem ok_c980F :
+    edgeOk2 [] c980 c993 12 wk980.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(101, .bin .add .W64 (.lit 32) (.var 101))] c980 c954 12 wk980.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(103, .bin .add .W64 (.lit 4) (.var 103)),
+      (105, .bin .add .W64 (.var 102) (.bin .add .W64 (.lit 4) (.var 103)))]
+      c980 c974 12 wk980.S1 lim0 = true ∧
+    edgeOk2 [(109, .bin .add .W64 (.var 106) (.bin .mul .W64 (.var 106) (.lit 4))),
+      (108, .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 106) (.bin .mul .W64 (.var 106) (.lit 4)))
+        (.lit 8)))] c980 c987 12 wk980.S3 lim0 = true := by
+  decide +kernel
+
+/-- 987's edges: no loop's stream (`S0`, `S1`), or the list's mark (`S2`). -/
+theorem ok_c987F :
+    edgeOk2 [] c987 c993 12 wk987.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(101, .bin .add .W64 (.lit 32) (.var 101))] c987 c954 12 wk987.S0 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(103, .bin .add .W64 (.lit 4) (.var 103)),
+      (105, .bin .add .W64 (.var 102) (.bin .add .W64 (.lit 4) (.var 103)))]
+      c987 c974 12 wk987.S1 lim0 = true ∧
+    edgeOk2 [] c987 c993 12 wk987.S2 (lim0 ++ [(12, 24, 28)]) = true ∧
+    edgeOk2 [(101, .bin .add .W64 (.lit 32) (.var 101))] c987 c954 12 wk987.S2 (lim0 ++ [(12, 24, 28)]) = true := by
+  decide +kernel
+
+/-- The mark written: `u32::MAX`, or the stream's number. -/
+theorem mark_memF :
+    (∀ i < 4, findWrite 12 (24 + i) wk954.S2.mem = some (.lit 4294967295, i)) ∧
+    (∀ i < 4, findWrite 12 (24 + i) wk974.S0.mem = some (.lit 4294967295, i)) ∧
+    (∀ i < 4, findWrite 12 (24 + i) wk980.S0.mem = some (.lit 4294967295, i)) ∧
+    (∀ i < 4, findWrite 12 (24 + i) wk987.S0.mem = some (.lit 4294967295, i)) ∧
+    (∀ i < 4, findWrite 12 (24 + i) wk987.S2.mem = some (.un .trunc .W32 (.var 106), i)) := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

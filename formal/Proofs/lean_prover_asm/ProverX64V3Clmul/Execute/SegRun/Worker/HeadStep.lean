@@ -306,7 +306,7 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
           rw [List.mem_singleton.mp hb]
           exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
         · exact xbDisj_alloc (xb := []) (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive hal.2.2)
-            hlive (fun _ h ↦ nomatch h) hmid1.xbDisj (by simp only [Call.blk]; omega)
+            (.of_eq hlive) (fun _ h ↦ nomatch h) hmid1.xbDisj (by simp only [Call.blk]; omega)
 
 end
 

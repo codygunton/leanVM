@@ -65,7 +65,7 @@ theorem ret_run (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
       (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a s sp bytes g d) g st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      ProductsPost rt S σ0 T pool wp sc a m0 st'.data) st := by
+      ProductsPost rt S σ0 T pool wp cell sc a m0 st'.data) st := by
   obtain ⟨hr0, hr1, hr2, hr3, hr4⟩ := RET.rets
   rw [RET.wkRes] at hr0
   refine hA.walk hp RET.wkRes (BL.retsOk_retOk hr0) ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

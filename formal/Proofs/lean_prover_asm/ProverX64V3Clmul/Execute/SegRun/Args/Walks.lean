@@ -137,15 +137,29 @@ def hashT : Sym := .bin .xor .W64 (.var 75) (.var 74)
 /-- `h2` in each byte. -/
 def bcastT (x : Sym) : Sym := rep8 (.un .trunc .W8 (.un .trunc .W32 x))
 
+/-- The group's address at the position `p` before the mask, a group's window's base. -/
+def groupAt (p : Sym) : Sym := .bin .add .W64 (.var 34) (.bin .and .W64 p (.var 35))
+
 /-- Into the probe: the hash, the scaled lanes, the first group at the hash, no slot found. -/
 def σProbe : List (Nat × Sym) :=
   [(41, hashT), (42, laneT 0), (43, laneT 1), (44, thirdT), (47, hashT), (48, .lit 0), (49, .lit 0),
-    (50, .var 72), (62, bcastT (.bin .shr .W64 hashT (.lit 57)))]
+    (50, .var 72), (62, bcastT (.bin .shr .W64 hashT (.lit 57))), (60, groupAt hashT)]
 
 /-! ### The probe -/
 
-/-- The group's bytes. -/
-def σLoad : List (Nat × Sym) := [(52, .load 7 0 8), (53, .load 7 8 8)]
+/-- The group's bytes and position. -/
+def σLoad : List (Nat × Sym) := [(52, .load 7 0 8), (53, .load 7 8 8), (54, posS)]
+
+/-- The bucket of the lowest bit of the mask `b`, for the group at `p`. -/
+def bucketT (p b : Sym) : Sym := .bin .and .W64 (.bin .add .W64 p (.un .ctz .W32 b)) (.var 35)
+
+/-- The address of its bucket's key. -/
+def keyAt (p b : Sym) : Sym :=
+  .bin .sub .W64 (.bin .add .W64 (.var 34) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 (bucketT p b))
+    (.bin .mul .W64 (.un .neg .W64 (bucketT p b)) (.lit 4))) (.lit 8))) (.lit 40)
+
+/-- A slot's control byte's address. -/
+def ctrlAt (s : Sym) : Sym := .bin .add .W64 (.var 34) s
 
 /-- The group's bytes equal to `h2`: `vpcmpeqb`, `vpmovmskb`. -/
 def hitT : Sym := movmskB 16 (cmpeqBLanes 2 [.var 52, .var 53] [.var 62, .var 62])
@@ -158,7 +172,7 @@ def emptyT : Sym :=
   movmskB 16 (cmpeqBLanes 2 [.var 52, .var 53] [.lit 18446744073709551615, .lit 18446744073709551615])
 
 /-- Into the group's matches. -/
-def σHits : List (Nat × Sym) := [(51, hitT), (54, posS)]
+def σHits : List (Nat × Sym) := [(51, hitT), (54, posS), (61, keyAt posS hitT)]
 
 /-- Past the group's matches. -/
 def σNoHit : List (Nat × Sym) := [(54, posS)]
@@ -169,29 +183,30 @@ def nextHitT : Sym :=
   .un .trunc .W32 (.bin .merge .W16 d (.bin .and .W16 d (.var 51)))
 
 /-- The next match. -/
-def σNextHit : List (Nat × Sym) := [(51, nextHitT)]
+def σNextHit : List (Nat × Sym) := [(51, nextHitT), (61, keyAt (.var 54) nextHitT)]
 
 /-- The group's lowest special byte's bucket: the insert slot. -/
-def slotT : Sym := .bin .and .W64 (.bin .add .W64 (.var 54) (.un .ctz .W32 specT)) (.var 35)
+def slotT : Sym := bucketT (.var 54) specT
 
 /-- The next group's position and stride. -/
 def nextPosT : Sym := .bin .add .W64 (.lit 16) (.bin .add .W64 (.var 48) (.var 54))
 def nextStrideT : Sym := .bin .add .W64 (.lit 16) (.var 48)
 
 /-- The next group, a slot found before. -/
-def σNextFound : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 1)]
+def σNextFound : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 1), (60, groupAt nextPosT)]
 
 /-- The next group, the slot found in this one. -/
-def σNextNew : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 1), (50, slotT)]
+def σNextNew : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 1), (50, slotT),
+  (60, groupAt nextPosT)]
 
 /-- The next group, no slot found yet. -/
-def σNextNone : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 0)]
+def σNextNone : List (Nat × Sym) := [(47, nextPosT), (48, nextStrideT), (49, .lit 0), (60, groupAt nextPosT)]
 
 /-- The insert at the slot found before. -/
-def σSlotFound : List (Nat × Sym) := [(55, .var 50)]
+def σSlotFound : List (Nat × Sym) := [(55, .var 50), (63, ctrlAt (.var 50))]
 
 /-- The insert at the slot found in this group. -/
-def σSlotNew : List (Nat × Sym) := [(55, slotT)]
+def σSlotNew : List (Nat × Sym) := [(55, slotT), (63, ctrlAt slotT)]
 
 /-! ### The insert -/
 
@@ -199,22 +214,23 @@ def σSlotNew : List (Nat × Sym) := [(55, slotT)]
 def fixT : Sym := .un .ctz .W32 (movmskB 16 [.load 8 0 8, .load 8 8 8])
 
 /-- The fix-up. -/
-def σFix : List (Nat × Sym) := [(56, fixT)]
+def σFix : List (Nat × Sym) := [(56, fixT), (64, ctrlAt fixT)]
 
 /-- A slot's control byte. -/
 def byteT : Sym := .un (.zext .W8) .W32 (.load 7 0 1)
 
 /-- The slot as found, its byte not full. -/
-def σInsert : List (Nat × Sym) := [(57, .var 55), (58, byteT)]
+def σInsert : List (Nat × Sym) := [(57, .var 55), (58, byteT), (65, ctrlAt (.var 55))]
 
 /-- The fix-up's slot. -/
-def σInsertFix : List (Nat × Sym) := [(57, .var 56), (58, byteT)]
+def σInsertFix : List (Nat × Sym) := [(57, .var 56), (58, byteT), (65, ctrlAt (.var 56))]
 
 /-- The old byte's low bit. -/
 def lowBitT : Sym := .un (.zext .W8) .W32 (.bin .merge .W8 (.var 58) (.bin .and .W8 (.var 58) (.lit 1)))
 
-/-- To the mirror's store. -/
-def σMirror : List (Nat × Sym) := [(59, lowBitT)]
+/-- To the mirror's store: the mirror's byte and the bucket. -/
+def σMirror : List (Nat × Sym) := [(59, lowBitT),
+  (66, .bin .add .W64 (.bin .add .W64 (.var 34) mirrorS) (.lit 16)), (67, .bin .sub .W64 bucketEndS (.lit 40))]
 
 /-- `growth_left` less one for an `EMPTY` slot, `items` plus one. -/
 def growthT : Sym := .bin .sub .W64 (.var 36) (.var 59)
@@ -248,6 +264,28 @@ sym_walk wInsert := run code (jumpTable code) cuts insert.i insert.S
 sym_walk wMirror := run code (jumpTable code) cuts mirror.i mirror.S
 sym_walk wFinish := run code (jumpTable code) cuts finish.i finish.S
 sym_walk wStop14 := run code (jumpTable code) [] 14 stopS
+
+public section
+
+/-! ## The conditions of the group's leaves, by the masks' names -/
+
+/-- `testl s, s`: `s` is `0`. -/
+@[expose] def z32 (s : Sym) : SBool := .cmp .eq .W32 (.bin .and .W32 s s) (.lit 0)
+
+/-- An insert slot was found before. -/
+@[expose] def foundC : SBool := .cmp .eq .W64 (.var 49) (.lit 1)
+
+theorem c_loaded : run code (jumpTable code) cuts loaded.i loaded.S =
+    some [⟨[(z32 hitT, true)], wLoaded.S0, .at 77⟩, ⟨[(z32 hitT, false)], wLoaded.S0, .at 60⟩] := wLoaded
+
+theorem c_special : run code (jumpTable code) cuts special.i special.S =
+    some [⟨[(.not (z32 emptyT), true), (foundC, true)], wSpecial.S0, .at 226⟩,
+      ⟨[(.not (z32 emptyT), false), (foundC, true)], wSpecial.S1, .at 52⟩,
+      ⟨[(z32 specT, true), (foundC, false)], wSpecial.S2, .at 52⟩,
+      ⟨[(.not (z32 emptyT), true), (z32 specT, false), (foundC, false)], wSpecial.S3, .at 226⟩,
+      ⟨[(.not (z32 emptyT), false), (z32 specT, false), (foundC, false)], wSpecial.S4, .at 52⟩] := wSpecial
+
+end
 
 /-! ## The walks' leaves at the next cut
 
@@ -343,6 +381,28 @@ theorem ok_slot :
 theorem ok_fixup :
     edgeOk2 σInsertFix fixup insert 7 wFixup.S0 lim0 = true ∧
     (fixup.dirty ++ lim0).all (covered σInsertFix [] fixup insert) = true := by
+  decide +kernel
+
+/-- The empty table's words in the frame at `reserve_rehash`'s call. -/
+theorem ent_mem : ∀ q < 4, ∀ i < 8, findWrite 0 (40 + 8 * q + i) wEnt.S0.mem =
+    some (if q = 0 then .label emptyGroupLabel else .lit 0, i) := by
+  decide +kernel
+
+/-- The key's `h2`, as the inserts store it. -/
+@[expose] def h2B : Sym := .un .trunc .W8 h2S
+
+theorem insert_lim : writesWithin wInsert.S0 [(7, 0, 1)] = true ∧ findWrite 7 0 wInsert.S0.mem = some (h2B, 0) := by
+  decide +kernel
+
+/-- The mirror's byte, and the bucket: the key, the cell's lanes, its count and its state. -/
+theorem mirror_mem : findWrite 7 0 wMirror.S0.mem = some (h2B, 0) ∧
+    (∀ i < 4, findWrite 8 (0 + i) wMirror.S0.mem = some (.un .trunc .W32 (.var 40), i)) ∧
+    (∀ i < 8, findWrite 8 (8 + i) wMirror.S0.mem = some (.var 42, i)) ∧
+    (∀ i < 8, findWrite 8 (16 + i) wMirror.S0.mem = some (.var 43, i)) ∧
+    (∀ i < 8, findWrite 8 (24 + i) wMirror.S0.mem = some (.var 44, i)) ∧
+    (∀ i < 4, findWrite 8 (32 + i) wMirror.S0.mem = some (.un (.bytes 0 4) .W64 (.var 45), i)) ∧
+    (∀ i < 1, findWrite 8 (36 + i) wMirror.S0.mem =
+      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 46))), i)) := by
   decide +kernel
 
 theorem ok_insert :

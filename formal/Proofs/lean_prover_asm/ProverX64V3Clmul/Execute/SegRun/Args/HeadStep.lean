@@ -22,8 +22,9 @@ public section
 
 variable {c : Call} [Host] {k : Nat}
 
-/-- **An edge into a cut whose only window is argument `i`'s bytes.** -/
-theorem argEdge (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
+/-- **An edge into a cut whose only window is argument `i`'s bytes**, from a leaf with writes in the frame and in heap
+windows. -/
+theorem argEdgeL (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
     (hrsA : A.rs = baseRs ++ mA) (hrsB : B.rs = baseRs ++ [(26, 48)])
     (hroB : B.ro = baseRo ++ [7]) (hbornB : B.born = []) (hbdB : B.bounds = baseBounds)
     (halB : B.aliases = [(argS, 7, 0)])
@@ -31,8 +32,10 @@ theorem argEdge (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
     {j j' : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) A P g st)
     (hbA : BaseG c g) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
-    (hok : edgeOk2 σ A B 7 S [(0, 0, frameSize)] = true) (hσ : ∀ q ∈ σ, 22 ≤ q.1)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B 7 S lim = true) (hσ : ∀ q ∈ σ, 22 ≤ q.1)
+    (hl : ∀ q ∈ lim, q = (0, 0, frameSize) ∨ ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) →
+      q.2.2 ≤ n ∧ ∀ i < n, Heapish c (b + BitVec.ofNat 64 i))
     {i : Nat} (hi : i < c.nArgs) (h22 : gOf σ (A.envAt k g st.data) 22 = c.ha.ptr)
     (h25 : gOf σ (A.envAt k g st.data) 25 = BitVec.ofNat 64 i)
     (h26 : gOf σ (A.envAt k g st.data) 26 = argAddr c i)
@@ -59,9 +62,9 @@ theorem argEdge (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
   have hro7 : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo := fun r hr => by
     rw [hroB, List.mem_append, List.mem_singleton]
     exact ⟨fun h => h.resolve_right (by omega), .inl⟩
-  refine At2.step7 he hrsA hrsB hro7 hbdB hdA hdB hA hbA hm hpc hok hσ
-    (fun q hq => .inl (List.mem_singleton.mp hq)) (fun r hr b n hb => ?_) (fun r r2 hr hr2 hne b n b2 n2 hb hb2 _ => ?_)
-    (fun q hq => ?_) hP
+  refine At2.step7 he hrsA hrsB hro7 (fun q hq => List.mem_singleton.mp (hdA ▸ hq)) hdB hA hbA hm hpc
+    hok hσ hl (fun r hr b n hb => ?_)
+    (fun r r2 hr hr2 hne b n b2 n2 hb hb2 _ => ?_) (fun q hq => ?_) (fun q hq => .inl (hbdB ▸ hq)) hP
   · obtain ⟨rfl, rfl, rfl⟩ := hreg r hr b n hb
     exact ⟨fun q hq => hk _ (hcl.2.1 q hq), hcl.1, by decide,
       Or.inl ⟨hcl, hf, ho, by rw [hroB]; simp, by rw [hbornB]; simp⟩⟩
@@ -74,6 +77,25 @@ theorem argEdge (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
       simp [h26]
     rw [Env.base_eq hb7, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
     exact eval_argS h22 h25 h48
+
+/-- **An edge into a cut whose only window is argument `i`'s bytes**, from a leaf that writes only the frame. -/
+theorem argEdge (he : Entry c) {A B : Cut2} {mA : List (Nat × Nat)}
+    (hrsA : A.rs = baseRs ++ mA) (hrsB : B.rs = baseRs ++ [(26, 48)])
+    (hroB : B.ro = baseRo ++ [7]) (hbornB : B.born = []) (hbdB : B.bounds = baseBounds)
+    (halB : B.aliases = [(argS, 7, 0)])
+    (hdA : A.dirty = [(0, 0, frameSize)]) (hdB : B.dirty = [(0, 0, frameSize)])
+    {j j' : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) A P g st)
+    (hbA : BaseG c g) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
+    (hok : edgeOk2 σ A B 7 S [(0, 0, frameSize)] = true) (hσ : ∀ q ∈ σ, 22 ≤ q.1)
+    {i : Nat} (hi : i < c.nArgs) (h22 : gOf σ (A.envAt k g st.data) 22 = c.ha.ptr)
+    (h25 : gOf σ (A.envAt k g st.data) 25 = BitVec.ofNat 64 i)
+    (h26 : gOf σ (A.envAt k g st.data) 26 = argAddr c i)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 frameSize (Out c) (heap c j') B P' (gOf σ (A.envAt k g st.data)) st' :=
+  argEdgeL he hrsA hrsB hroB hbornB hbdB halB hdA hdB hA hbA hm hpc hok hσ
+    (fun _ hq => .inl (List.mem_singleton.mp hq)) hi h22 h25 h26 hP
 
 /-! ## The steps -/
 

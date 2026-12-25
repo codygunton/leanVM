@@ -32,6 +32,12 @@ theorem tablesAt_jtC : TablesAt sC 0 [jtT] := tablesAt_jt sC rfl 0 (by decide)
 theorem regions_jtC : RegionsRo σ sC 0 (commitRw locC scr (zs 2) sC) (tableRegions [jtT]) :=
   RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
+/-- The word that holds the sink's `call` is apart from the read-only data `absorb` reads. -/
+theorem sinkSlot_apart : ∀ t ∈ tableRegions absorbTables ++ [claimOnceSlot],
+    Apart (addrOf commitSinkVtableLabel + BitVec.ofNat 64 vtableCall) 8 t.1 t.2 := by
+  unfold Apart
+  decide +kernel
+
 /-- **`commit_keeping`'s entry facts hold at `sC`.** -/
 theorem commit_entry : CommitEntry locC jtT 0x6000 0 σ 1 0x4000 0x5000 scr (zs 2) sC where
   msgNz := by decide
@@ -42,6 +48,7 @@ theorem commit_entry : CommitEntry locC jtT 0x6000 0 σ 1 0x4000 0x5000 scr (zs 
       scratch := scratchPre _ (by decide)
       rodata := rodataSafe _ (by decide) (mapped_tables tablesAt_jtC)
       shared := fun p hp ↦ regionsApart_of (poolLay ++ staticLay) _ (by decide) p (dispatchReads_in hp) }
+  sinkSlot := sinkSlot_apart
 
 /-- **`commit_keeping`'s precondition and its entry facts hold together**, at one state. -/
 theorem commit_pre_entry :
@@ -78,14 +85,15 @@ theorem liveInP : proveCommitLoc.liveIn sP := by
     wordP (o := 2000) (v := 1) (by decide +kernel) (by decide +kernel),
     wordP (o := 1992) (v := 7) (by decide +kernel) (by decide +kernel)]
 
-/-- `CommitPre`'s regions but the tables at `sP`. -/
+/-- `CommitPre`'s writable regions at `sP`. -/
 theorem commitRw_P : commitRw proveCommitLoc scr (zs 2) sP = (0x50000, 8 * (zs 2).length) ::
-    proveCommitLoc.results sP ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel] := by
+    proveCommitLoc.results sP ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := by
   rw [commitRw, msgP]
 
-theorem regionsP : RegionsRo σ sP 0 (commitRw proveCommitLoc scr (zs 2) sP) (tableRegions commitTables) := by
+theorem regionsP : RegionsRo σ sP 0 (commitRw proveCommitLoc scr (zs 2) sP)
+    (tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) := by
   rw [commitRw_P]
   exact RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
@@ -167,6 +175,7 @@ theorem commit_entry_prove : CommitEntry proveCommitLoc jtT 0x6000 0 σ 1 0x4000
       scratch := scratchPre _ (by decide +kernel)
       rodata := rodataSafe _ (by decide +kernel) (mapped_tables tablesAt_jtP)
       shared := fun p hp ↦ regionsApart_of (poolLay ++ staticLay) _ (by decide +kernel) p (dispatchReads_in hp) }
+  sinkSlot := sinkSlot_apart
 
 /-- **`commit_keeping`'s precondition and its entry facts hold together at `prove_execution`'s site**, where
 `keep_spec` proves its contract. -/

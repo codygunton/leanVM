@@ -56,13 +56,12 @@ theorem poolMem_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bi
     ¬scratchRet m0 S x ∧ ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
       ∀ i < T, ¬InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x := by
   obtain ⟨hs, -, -, hr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl hx)
-  refine ⟨hs, fun ⟨r, hr', hxr⟩ => hr ⟨r, ?_, hxr⟩, fun i hi hc => hr ⟨_, List.mem_append_left _
+  refine ⟨hs, fun ⟨r, hr', hxr⟩ => ?_, fun i hi hc => hr ⟨_, List.mem_append_left _
     (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩), hc⟩⟩
   rcases List.mem_append.mp hr' with hr' | hr'
-  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ hr'))))
+  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ hr'), hxr⟩
   · obtain rfl := List.mem_singleton.mp hr'
-    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))
+    exact poolMem_not_rc hpre hx hxr
 
 /-- **`eq_table(out, r)`'s call** from a cut of `Q` (`pcallS`), its contract on the dispatch's
 parameters `Xd` (`hXT` to `hXit`) with the lines `L` that `PQ`'s pool holds and `D` the bytes the
@@ -257,7 +256,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact .inl (hclimW x (.inl h))
       · exact .inl (hclimW x (.inr ⟨h2, h⟩))
       · exact .inr (.inr h))
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) hap
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hs) hap
   /- the pool ready after it: `DispAt`'s, with one thread `PoolAt` kept -/
   have hent := RtStep.entry hrt hLi hk0 hs
   /- the workers' array as at the entry after the call, with two threads: `DispAt` keeps it -/

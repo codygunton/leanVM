@@ -493,7 +493,7 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
   -- `__tls_get_addr` on `IN_TASK`'s `tls_index`.
   refine Eventually.bind (Spec.apply (TlsGetAddrSpec.plt htls hplt X.σ) hpc
     ⟨hinv.rtPre h hSt hrsp, by rw [hrdi]; exact NativeRustcX64.Mapped.of_kept h.tlsMapped hk,
-      by rw [hrdi]; exact (h.regions.1 _ RX.Pre.tls_mem).1.1, hm.df.trans h.df⟩) ?_
+      by rw [hrdi]; exact (h.entry RX.Pre.tls_mem).1.1, hm.df.trans h.df⟩) ?_
   rintro st2 ⟨hpc2, hrsp2, ⟨σ1, hpost, hlive, hrax, -⟩, hdf2⟩
   have hso := hpost.2.2.2.1
   have hkp2 : ∀ a, (st.data.dmem.get? a).isSome → ¬ X.σ.own a → ¬ scratch st.data St a →

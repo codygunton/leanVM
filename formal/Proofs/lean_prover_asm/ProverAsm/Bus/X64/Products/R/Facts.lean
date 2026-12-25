@@ -395,11 +395,9 @@ theorem regions_not_rtMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
 theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {q : BitVec 64} (hx : InRegions (a.regions m0) q) (hf : PoolFoot T pool wp cell sc q) : False := by
   obtain ⟨r, hr, hxr⟩ := hx
-  have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd =>
-    (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
+    (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2
+      ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
   rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
   · exact sh (.inl ⟨h2, .inl h⟩)
   · exact sh (.inl ⟨h2, .inr (.inl h)⟩)
@@ -408,7 +406,8 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0
   · exact sh (.inr (.inr (.inr (.inr h))))
   · exact sh (.inr (.inr (.inr (.inl h))))
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q
-      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ ⟨r, List.mem_append_left _ hrs, hxr⟩
+      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
+      ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)), hxr⟩
 
 omit [Host] in
 /-- **The pool ready now across writes** that keep data memory and miss `PoolReady`'s bytes. -/
@@ -440,8 +439,7 @@ blocks the call may free. -/
 theorem ps_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     Apart (reg m0 .rdx) 288 (reg m0 .rsi) 288 ∧
       ∀ i < 288, ¬InRegions (freedB a) (reg m0 .rdx + BitVec.ofNat 64 i) := by
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hPa := List.pairwise_append.mp hP
   have hPb := List.pairwise_append.mp hPa.1
@@ -554,10 +552,8 @@ theorem PsAt.frameW (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : R
     · exact regionsRc_not_stack hpre hx h
     rotate_left
     · exact hWrc i hi h
-    · have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-        (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] from
-          List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_cons_self ..)
-      obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+    · have hP := ro_apart hpre (List.mem_append_left _ hps) (List.mem_append_right _ (List.mem_cons_self ..))
+      obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1 _
         (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hnw hnwr hP (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) (inRange_add_self hi)
 
@@ -623,10 +619,8 @@ theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : Rt
 theorem rc_not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) : ¬InRegions (a.regions m0) x := by
   rintro ⟨r, hr, hxr⟩
-  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-    (show r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] from
-      List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_cons_self ..)
-  obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+  have hP := ro_apart hpre (List.mem_append_left _ hr) (List.mem_append_right _ (List.mem_cons_self ..))
+  obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1 _
     (List.mem_append_right _ (List.mem_cons_self ..))
   exact not_both (region_ok hpre hr).1 hnwr hP hxr hx
 
@@ -647,7 +641,7 @@ theorem psRc_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions (line_blocks ⟨i, hi, h⟩))
-      ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)), hx⟩
+      ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_self ..))), hx⟩
   · exact rc_not_regions hpre hx (freed_regions h)
 
 /-- **The `ProverState`'s 288 bytes and the round constants' are none of the runtime's** along the

@@ -141,10 +141,10 @@ theorem busLeaves_specLeaves (layout : Layout) (cols : Array (Array K)) (w : Lis
       (ProverAsm.Model.Bus.Balance.specLeaves layout cols w β).2.1,
       (ProverAsm.Model.Bus.Balance.specLeaves layout cols w β).2.2] := rfl
 
-/-- **The sides `prove_balance` hands `build_leaves` are `balanceSides`**: on a layout the verifier builds, the
-Balance model's sides, as this model's blocks, are those of `buildLeaves_busFast_layout`, which so holds of them. -/
-theorem balance_sides_layout {bytecode : List K} {logMemory : Nat} {rows : List Nat} {layout : Layout}
-    (hbl : buildLayout bytecode logMemory rows = some layout) (w : List E) (β : E) :
+/-- **The sides `prove_balance` hands `build_leaves` are `balanceSides`**: on the verifier's table blocks
+(`busBlocks`), the Balance model's sides, as this model's blocks, are those of `buildLeaves_busFast_layout`, which so holds of them. -/
+theorem balance_sides_layout {heights rows : List Nat} {layout : Layout}
+    (hB : busBlocks heights rows = (layout.push, layout.pull, layout.count)) (w : List E) (β : E) :
     busSides
       ((ProverAsm.Model.Bus.Balance.frameworkPush layout.logMemory layout.logBytecode ++
         layout.push.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock)
@@ -153,10 +153,8 @@ theorem balance_sides_layout {bytecode : List K} {logMemory : Nat} {rows : List 
       ((layout.count.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock) w.toArray β =
     balanceSides layout (tableBlocks layout.push) (tableBlocks layout.pull) (tableBlocks layout.count)
       w β := by
-  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
   have hmem : ∀ b ∈ layout.push ++ layout.pull ++ layout.count,
-      b ∈ (busBlocks layout.tableLogHeights rows).1 ++ (busBlocks layout.tableLogHeights rows).2.1 ++
-        (busBlocks layout.tableLogHeights rows).2.2 := by
+      b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2 := by
     rw [hB]; exact fun b hb ↦ hb
   have conv : ∀ l : List BusBlock, (∀ b ∈ l, b ∈ layout.push ++ layout.pull ++ layout.count) →
       (l.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock = tableBlocks l := by
@@ -181,7 +179,7 @@ theorem balance_sides_witness {prog : LeanIsaProgram} {input : PublicInput} {t :
     balanceSides W.layout (tableBlocks W.layout.push) (tableBlocks W.layout.pull) (tableBlocks W.layout.count)
       w β :=
   let ⟨⟨_, hbl⟩, _⟩ := witness_build h
-  balance_sides_layout hbl w β
+  balance_sides_layout (buildLayout_blocks hbl).1 w β
 
 end ProverAsm.Model.Bus.Leaves
 

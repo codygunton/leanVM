@@ -19,11 +19,11 @@ open ProverX64V3Clmul.Execute.GPowExtend
 
 @[expose] public section
 
-/-- **The contract's outcome**: the return, `GPowPost` with `t.extend upto`, or a stop. -/
+/-- **The contract's outcome**: the return, `GPowPost` with `t.extend upto`, or a stop in `c.Stp`. -/
 def Fin [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     ∃ σ' h', GPowPost c.rt c.N c.σ0 σ' c.a c.h0 h' c.t0 (c.t0.extend (reg c.m0 .rsi).toNat)
-      (fun _ ↦ False) none none c.m0 st.data) ∨ AtStop st
+      (fun _ ↦ False) none none c.m0 st.data) ∨ c.Stp st
 
 end
 

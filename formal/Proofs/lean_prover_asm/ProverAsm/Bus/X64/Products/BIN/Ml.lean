@@ -207,7 +207,7 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         exact absurd (regions_lt (B := BIN.chl) hrb) (by decide)
   have hpost := hal.1
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hrt hpost (E := fun _ => False)
-    (fun _ h => h.elim) (clim := []) (fun _ h => h.elim) (fun _ h => h.elim)
+    (fun _ h => h.elim) (clim := []) (fun _ h => h.elim) (fun _ h => h.elim) (.allocated hrt hk0 hal.2.1)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) id) (B := BIN.ml) (p := 26)
     (g' := gC [] [(.rax, 181)] [] env st2.data)
   have hkl : KeepsLive σ σ' := by

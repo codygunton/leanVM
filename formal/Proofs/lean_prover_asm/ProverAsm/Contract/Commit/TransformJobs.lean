@@ -547,12 +547,17 @@ def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Na
 def replicateVtables : List (Label × Label) :=
   [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")]
 
-/-- The regions `replicate` writes: the window's words, `IN_TASK` (set, then cleared); and those it reads:
-the message held apart (none when it is the window's first replica), `IN_TASK`'s `tls_index`. -/
-def replRegions [Kraken.Labels] (m : MachineData) (numNtts held : Nat) (msgW : List K) (tb : BitVec 64) :
+/-- The regions `replicate` writes, and the message, which other code writes: the window's words, the message held
+apart (none when it is the window's first replica), `IN_TASK` (set, then cleared). -/
+def replRw [Kraken.Labels] (m : MachineData) (numNtts held : Nat) (msgW : List K) (tb : BitVec 64) :
     List (BitVec 64 × Nat) :=
   winRegion (reg m .rdi) numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)]) ++
-    [(tb + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    [(tb + addrOf inTaskDtpoffLabel, 1)]
+
+/-- The regions `replicate` writes and reads: `replRw`, and `IN_TASK`'s `tls_index`. -/
+def replRegions [Kraken.Labels] (m : MachineData) (numNtts held : Nat) (msgW : List K) (tb : BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  replRw m numNtts held msgW tb ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
 /-- `replicate`'s entry, with `S` bytes of stack: the runtime at `σ` and the pool set up with the
 workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` rows of `numNtts` words; RCX the
@@ -561,8 +566,8 @@ message's words, `msgRows` rows (a divisor of `held`, `held / msgRows` replicas)
 read-only; what the dispatch it inlines needs (`InlineDispatchPre`: the vtable and `IN_TASK`'s `tls_index`
 none of the runtime's or the pool's, the workers' scratches off the stack, the `tls_index` with offset word
 `0`, `IN_TASK` clear); the regions (`replRegions`, which holds `IN_TASK`'s byte and the `tls_index`, and the
-vtable's) apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`, `PanicFree`,
-`SharedApart`). -/
+vtable's) off the stack and none of the runtime's, and apart, but the `tls_index` and the vtable, which no code
+writes, may share bytes (`RegionsRo`, `ScratchPre`, `PanicFree`, `SharedApart`). -/
 def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts held msgRows : Nat) (msgW : List K) (m : MachineData) : Prop :=
   let w := reg m .rdi
@@ -573,7 +578,8 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     0 < msgRows ∧ msgRows ∣ held ∧ Mapped m.dmem w (8 * (held * numNtts)) ∧ NoWrap w (8 * (held * numNtts)) ∧
     (reg m .rdx ≠ 0 → KsAt m.dmem (reg m .rdx) msgW ∧ msgW.length = msgRows * numNtts) ∧
     VtablesAt m.dmem replicateVtables ∧ InlineDispatchPre S σ T pool wp sc replicateVtables m ∧
-    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
+    RegionsRo σ m S (replRw m numNtts held msgW (sc.tbs 0)) (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ ro) ∧
+    ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m
 
 /-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,

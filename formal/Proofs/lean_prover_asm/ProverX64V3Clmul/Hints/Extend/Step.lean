@@ -113,6 +113,25 @@ structure AtIns (c : Call) (i : Nat) (σ : RtState) (h : GPowHdr) (d : MachineDa
 
 end
 
+/-! ## The callees, their stops in `Stp` -/
+
+@[expose] public section
+
+variable [Host]
+
+/-- `Index::insert` in a table of fewer than `2 ^ 58` slots, its stops in `Stp`. -/
+def InsertIn (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h t, t.slots.size < 2 ^ 58 →
+    SpecOrStopIn Stp (Kraken.label! indexInsertLabel) (InsertPre rt S σ h t) (InsertPost rt S σ h t)
+
+/-- `RawVec<F64>::grow_one` below `2 ^ 58` elements, its stops in `Stp`. -/
+def GrowIn (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h, SpecOrStopIn Stp (Kraken.label! growOneLabel)
+    (fun m ↦ ProverAsm.Statement.RawVec.GrowOnePreFor 8 rt S σ h m ∧ h.cap.toNat < 2 ^ 58)
+    (ProverAsm.Statement.RawVec.GrowOnePostFor 8 8 rt S σ h)
+
+end
+
 /-! ## Helpers -/
 
 public section
@@ -133,6 +152,21 @@ theorem callS_then {env : Env} {l : Label} {next : Int64} {st : MachineState}
   subst h1
   exact Eventually.bind (hspec m hP) fun st' h ↦
     h.elim (fun h ↦ cont st' (h.1.trans h2) h.2.1 h.2.2) (hstop st')
+
+/-- **A call whose callee may stop in `Stp`**, from a block's call exit. -/
+theorem callIn_then {env : Env} {l : Label} {next : Int64} {st : MachineState} {Stp : MachineState → Prop}
+    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
+    (hpc : PcOk env (.call l) next st) (hspec : SpecOrStopIn Stp (Kraken.label! l) P Q) (hP : P st.data)
+    (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
+      Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', Stp st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  obtain ⟨h1, h2⟩ := hpc
+  simp only at h1
+  subst h1
+  exact Eventually.bind (hspec m hP) fun st' h ↦
+    h.elim (fun h ↦ cont st' (h.1.trans h2) h.2.1 h.2.2) fun h ↦ hstop st' h.2
 
 /-- **A call whose callee may fail an allocation**, from a block's call exit. -/
 theorem callA_then {env : Env} {l : Label} {next : Int64} {st : MachineState}

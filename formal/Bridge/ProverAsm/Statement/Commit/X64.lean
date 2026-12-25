@@ -1187,8 +1187,9 @@ The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) ar
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
 reads those bytes. The regions, the tables among them, are off the stack and none of the runtime's, and apart,
-but two tables may share bytes (`RegionsRo`: the linker merges equal constants, so `run_layers`' three shuffle
-tables are one object; each table's bytes are still at its label, `TablesAt`). The job's heap `H` (the blocks the
+but two regions that no code writes in the whole call, a nested worker's writes included (the tables, the vtables, the
+`tls_index`es), may share bytes (`RegionsRo`: the linker merges equal constants, so `run_layers`' three shuffle tables
+are one object; each one's bytes are still at its label, `TablesAt`). The job's heap `H` (the blocks the
 sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
 pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
@@ -1229,8 +1230,9 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
     RegionsRo σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      (inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel])))
-      (tableRegions transformTables) ∧
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]))
+      (tableRegions transformTables ++ vtableRegions (dispatchVtables transformVtables) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
@@ -1487,8 +1489,9 @@ dispatches `transform` inlines need (`InlineDispatchPre` of `transformVtables`: 
 (`ScratchDtpoff`), which `transform`'s transpose reaches, and
 `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`). The message, the fields, the tables, the vtables, the
 round constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es are off the stack, none of the
-runtime's, and apart, but two tables may share bytes (`RegionsRo`: the linker merges equal constants; each table's
-bytes are still at its label, `TablesAt`).
+runtime's, and apart, but two of them that no code writes in the whole call, a nested worker's writes included (the
+tables, the vtables, the round constants, the `call_mut` slot, which the loader fills, the `tls_index`es) may share
+bytes (`RegionsRo`: the linker merges equal constants; each one's bytes are still at its label).
 The stack's `S` bytes below RSP and the return address are off every live heap block (`StackOffLive`, as
 `FragmentFrame` states it of the frame): `transform`, called inline, asks it of its own stack. No byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the Merkle sink
 keeps its model's flags there).
@@ -1505,9 +1508,9 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
-  let rw := (loc.msg m, 8 * msg.length) :: loc.results m ++
-    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+  let rw := (loc.msg m, 8 * msg.length) :: loc.results m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
@@ -1515,7 +1518,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
-    RegionsRo σ m S rw (tableRegions commitTables) ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
+    RegionsRo σ m S rw ro ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++

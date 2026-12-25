@@ -175,28 +175,49 @@ def balanceBlocks (m : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) 
     (reg m .r9, 40 * (sidesOf a.L).2.2.length)]
 
 /-- `stack_offsets`' constant pools, tables of `balanceRodata`: the lanes `0, 1, 2, 3` its vector fill starts from
-and the steps `4`, `8`, `12`, `16`. `stack_offsets`' contract takes them pairwise apart. -/
+and the steps `4`, `8`, `12`, `16`. `stack_offsets`' contract takes them pairwise apart: `pools_pairwise_apart`. -/
 def balancePools : List (Label × List UInt8) :=
   [(".LCPI1167_0", wordsLE [0, 1, 2, 3]), (".LCPI1167_1", wordsLE [4]), (".LCPI1167_2", wordsLE [8]),
     (".LCPI1167_3", wordsLE [12]), (".LCPI1167_4", wordsLE [16])]
+
+/-- **The table blocks are the verifier's** (`busBlocks`, for some log-heights and row counts), and each reads
+columns among the `n` given. `buildLayout` gives the first; the prover's 210 columns give the second. -/
+def LayoutBuilt (L : LeanVM.Protocol.Verifier.Layout) (n : Nat) : Prop :=
+  (∃ heights rows, LeanVM.Protocol.Verifier.busBlocks heights rows = (L.push, L.pull, L.count)) ∧
+    ∀ b ∈ L.push ++ L.pull ++ L.count, LeanVM.Protocol.Verifier.globalColumnBases.getD b.owner 0 +
+      (LeanVM.Protocol.Verifier.tables.getD b.owner default).width ≤ n
+
+/-- The vtables of the jobs that `prove_balance` and its callees publish, as regions. -/
+abbrev balanceVts [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions
+    (ProverAsm.Statement.dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables))
+
+/-- **No code writes the jobs' vtables during the call**: off the stack, none of the runtime's or the pool's, apart from
+the regions `rw` it writes and from the workers' scratches. A dispatch reads one after the call's allocations. -/
+def VtsKept [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+    (rw : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  RegionsRo σ m S rw balanceVts ∧ ProverAsm.Statement.RodataSafe σ pool wp T m.dmem balanceVts ∧
+    ScratchPre T sc balanceVts
 
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
 in memory, in the bytes `inputs`, apart from the scratches and the pool's memory, which no write of the call may reach (the inputs' predicates
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
-framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
+framework's five columns, and the table blocks the verifier's on them (`LayoutBuilt`); the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
 constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants, the jump table and the `tls_index` none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`fillEqVtables`), which no code writes during the call (`VtsKept`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
 `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which `prove_products_with` and
 `mle_eval_par` reach through `__tls_get_addr` (producer: `prove_execution`'s entry, OPEN). The regions, the
-stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the
-round constants, which `duplex` reads, the `tls_index` and `IN_TASK`'s byte are pairwise apart, off the stack and none of the runtime's; the tables
-`balanceRodata` and `push_terms`' jump table are off the stack, none of the runtime's and apart from them, but two of these may share bytes
-(`RegionsRo`: the linker merges equal constants, so `.LCPI332_6` and ten other tables are one object; each table's
-bytes are still at its label, `TablesAt`); `stack_offsets`' pools (`balancePools`) are pairwise apart, as its
-contract takes them. All of them are apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and
+`IN_TASK`'s byte are pairwise apart, off the stack and none of the runtime's. What no code writes during the call
+(the tables `balanceRodata`, `push_terms`' jump table, the round constants, which `duplex` reads, the `tls_index`) is
+off the stack, none of the runtime's and apart from them, but two of these may share bytes (`RegionsRo`, as in
+`CommitPre`: the linker merges equal constants, so `.LCPI332_6` and ten other tables are one object; each one's bytes
+are still at its label). `stack_offsets`' pools (`balancePools`) are at multiples of 8, which with their words gives
+that they are pairwise apart (`pools_pairwise_apart`), as its contract takes them. All of them are apart from the
+scratches; the pool's memory and the statics a dispatch keeps apart from the regions, `IN_TASK`'s byte and the stack arguments
 (`SharedApart`). The
 inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
 memory by their own clause (`¬ PoolMem`). -/
@@ -209,17 +230,22 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (rspOf m).toNat + 72 ≤ 2 ^ 64 ∧ Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     LayoutBounded a.L ∧ a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
-    (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
+    (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧
+    (5 ≤ a.cols.length ∧ LayoutBuilt a.L a.cols.length) ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     (RegionsRo σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ ts)
-        (ProverAsm.Statement.tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms]) ∧
-      (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+        (ProverAsm.Statement.tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms] ++
+          [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+          ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+      (∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0) ∧
+      VtsKept σ S pool wp T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++
+        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       [jumpTableRegion pushTermsJT pushTermsArms] ++ ts) ∧
-    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs ++ ts) m ∧
+    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m ∧
     PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared ++
@@ -236,14 +262,14 @@ specification's leaves, to the `BusProof` the result holds (its moves are `busFa
 `proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
 lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
 write; the direction flag clear. -/
-def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
     transcriptRun (proveBalance (sidesOf a.L).1 (sidesOf a.L).2.1 (sidesOf a.L).2.2 a.colsA
       a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.ps.sponge =
         some (bp, sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
     PsPost S σ σ' (InRegions (a.ps.proofBlock ++ sc.blocks T)) ps a.ps sp' bytes m m' ∧
     BusProofAt m'.dmem (reg m .rdi) bp
 
@@ -251,7 +277,7 @@ def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveBalanceLabel)
-    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
+    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp cell sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
 leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/

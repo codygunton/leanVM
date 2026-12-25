@@ -74,7 +74,8 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **A stride with room for it**: `b7`, `b8`, `b5`, then `insert` and `b6`. -/
-theorem room_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertSpec c.rt c.Si)
+theorem room_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c)
+    (hins : InsertIn c.Stp c.rt c.Si)
     (hU : c.U < 2 ^ 24) {i : Nat} {st : MachineState} (H : Head k c i st) {σ : RtState}
     {h : GPowHdr} (cr : Carry c σ h (c.ext i) st.data) (hroom : c.len0 + i < h.cap.toNat) :
     Eventually (step1 Host.exe) (fun st' ↦ Fin c st' ∨ Head k c (i + 1) st') st := by

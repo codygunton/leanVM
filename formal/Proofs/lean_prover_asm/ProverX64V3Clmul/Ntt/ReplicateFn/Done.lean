@@ -322,7 +322,7 @@ theorem done_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ' : 
     rw [hag q fun he ↦ (h.poolPre hT).itApart (he ▸ ⟨hT, .inr (.inl hq)⟩)]
     exact hA.arr hT q hq
   · intro q hq
-    rw [hag q fun he ↦ h.region_apart RX.Pre.win_mem RX.Pre.it_mem (fun e ↦ by
+    rw [hag q fun he ↦ h.region_apart RX.Pre.win_rw RX.Pre.it_rw (fun e ↦ by
       have := congrArg Prod.snd e; simp only [winRegion] at this; omega) hq (he ▸ hitIn)]
     exact hA.win q hq
 

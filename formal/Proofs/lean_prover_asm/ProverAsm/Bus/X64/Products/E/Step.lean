@@ -242,7 +242,7 @@ theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   exact ⟨Base.next (fun j hj => gOf_base hkeys hj) hpf.base (hm.df.trans hpf.base.df),
     onesG_σL f_std hfx hpf.leaves _, hpf.leaves.stack hpre hso hR, D_σL hpre f_std hfx hpf.leaves rest, σ0,
-    rtAt_stack hpre hpf.rt hso hk hR, psPre_stack hpre hpf.ps hk hso hR, fun b h => h,
+    rtAt_stack hpre hpf.rt hso hk hR, psPre_stack hpre hpf.ps hk hso hR, ⟨fun b h => h, fun b h h0 => absurd h h0⟩,
     fun t ht => absurd ht (Nat.not_lt_zero _)⟩
 
 /-- **`PE` at the leaf of an edge from a join**: its ghosts `D`, the clones' blocks kept, each of the
@@ -484,11 +484,22 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
   have hkl : ∀ b ∈ σ'.live, b ∈ σ''.live := by
     intro b hb
     rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
+  /- the live blocks new since the entry: the earlier clones', and the one `malloc` hands out -/
+  have hnew : LiveNew σ0 m0 σ'' := fun b hb h0 x hx => by
+    rcases hal.2 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
+    · exact hl0.2 b hb h0 x hx
+    rcases List.mem_cons.mp hb with rfl | hb
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
+      rcases (hH.2.2 i hi).1 with h | h | h
+      · exact hrt1.2.2 _ h
+      · exact .inr (unm1 _ h)
+      · exact h.elim
+    · exact hl0.2 b hb h0 x hx
   have hones := hpe.ones
   refine ⟨hce, fresh2_none hBn, (fun q hq => by rw [hBa] at hq; cases hq),
     (fun q hq => by rw [hBb] at hq; cases hq), hdf2, ?_⟩
   refine ⟨Base.next (fun j hj => gC_base hkeys hkey hj) hb hdf2, ⟨fun t' => ?_, ?_⟩, hlv2, ?_, hne, σ'', hrt2,
-    psPre_keep hps1 hkl hpost.1.2 hpost.2.2.2.1 hmiss, fun b h => hkl b (hl0 b h), fun t' ht' => ?_, ?_⟩
+    psPre_keep hps1 hkl hpost.1.2 hpost.2.2.2.1 hmiss, ⟨fun b h => hkl b (hl0.1 b h), hnew⟩, fun t' ht' => ?_, ?_⟩
   · rw [hgC _ (hbt _ (by omega) (.inr (by omega))), hgC _ (hbt _ (by omega) (.inr (by omega)))]
     exact hones.1 t'
   · rw [hgC _ (hbt _ (by omega) (.inr (by omega)))]; exact hones.2

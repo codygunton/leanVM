@@ -158,8 +158,7 @@ may free. -/
 theorem res_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     Apart (reg m0 .rdi) 96 (reg m0 .rsi) 288 ∧
       ∀ i < 96, ¬InRegions (freedB a) (reg m0 .rdi + BitVec.ofNat 64 i) := by
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hPa := List.pairwise_append.mp hP
   have hPb := List.pairwise_append.mp hPa.1

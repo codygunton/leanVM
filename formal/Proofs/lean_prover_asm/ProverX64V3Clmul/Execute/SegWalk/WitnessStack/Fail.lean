@@ -194,7 +194,7 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
         fun p hp ↦ hag p (.inl hp),
       (H.names c.sid hsid).transfer (fun _ h ↦ .inl h)
         fun i hi ↦ hag _ (.inr (inRange_off0 (show i < 40 by omega))),
-      (H.toPieceCore.errConstsAt_stepO hop1 hr1 fun _ _ ↦ rfl).popTemplatesAt,
+      (H.toPieceCore.errConstsAt_stepO hop1 hr1 fun _ _ ↦ rfl).popTemplatesAt, (H.block hsid).noWrap,
       fun p hp ↦ ?_⟩
     · rw [List.mem_singleton.1 hx] at hin
       exact frame_not_own0 HF hsB (inO p hin) ho

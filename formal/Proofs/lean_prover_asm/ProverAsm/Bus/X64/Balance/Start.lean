@@ -105,7 +105,7 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
         (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left (regions_left hreg.1.regions)⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg.1.regions⟩
 
 /-- **An input's byte**: apart from the stack arguments, the result and the `ProverState`'s regions, none of the
 runtime's, the scratches' or the pool's, off the stack, data memory. -/

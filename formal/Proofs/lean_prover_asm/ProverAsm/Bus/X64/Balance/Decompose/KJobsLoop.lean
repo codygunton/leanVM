@@ -210,7 +210,7 @@ theorem cJb_job (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s j : Nat} (hs
   have hx := sideJobs_ok hs (List.getElem_mem hj)
   have h5 : 5 ≤ a.cols.length := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h5, -⟩ := h
-    exact h5
+    exact h5.1
   have hz : zeta.length = (sideLay a s).mu := hmu
   rw [l0, l8, cols_len h hag, h56, hz]
   exact ⟨by omega, hx.2⟩

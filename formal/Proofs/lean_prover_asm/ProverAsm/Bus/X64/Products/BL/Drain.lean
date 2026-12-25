@@ -48,8 +48,9 @@ abbrev nlVt [Kraken.Labels] : BitVec 64 × Nat := (addrOf nextLevelVtableLabel, 
 theorem nlVt_gkr : (nextLevelVtableLabel, tramp5) ∈ gkrVtables :=
   List.mem_iff_getElem.mpr ⟨5, by decide, rfl⟩
 
-theorem nlVt_mem [Kraken.Labels] : nlVt ∈ vtableRegions (dispatchVtables gkrVtables) :=
-  List.mem_map.mpr ⟨(nextLevelVtableLabel, vtableCall + 8), List.mem_map.mpr ⟨_, nlVt_gkr, rfl⟩, rfl⟩
+theorem nlVt_mem [Kraken.Labels] : nlVt ∈ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
+  List.mem_map.mpr ⟨(nextLevelVtableLabel, vtableCall + 8),
+    List.mem_map.mpr ⟨_, List.mem_append_left _ nlVt_gkr, rfl⟩, rfl⟩
 
 /-- A byte `8 ≤ i < 8 + n` past `a + o` is `i` past `a`. -/
 theorem sub_off {a x : BitVec 64} {o n : Nat} (ho : o + n < 2 ^ 64) (h : InRange (a + BitVec.ofNat 64 o) n x) :
@@ -145,29 +146,31 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
       (m0.dmem.get? (nlVt.1 + BitVec.ofNat 64 i)).isSome ∧ ¬PoolMem pool wp T m0.dmem (nlVt.1 + BitVec.ofNat 64 i) ∧
       ¬InRegions (a.regions m0) (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬InRegions (sc.regions T) (nlVt.1 + BitVec.ofNat 64 i) ∧
       nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
-  have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
+  have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) ::
+      vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
     List.mem_cons_of_mem _ nlVt_mem
-  have hrs : nlVt ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
+  have hro : nlVt ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) :=
     List.mem_append_right _ hR
   have hregs := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨⟨hnw, hst⟩, hown, -⟩ := hregs.1 _ hrs
+  obtain ⟨⟨hnw, hst⟩, hown, -⟩ := hregs.2.1 _ hro
   have hsafe := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 nlVt
     (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ nlVt_mem)))
   have hin : InRange nlVt.1 nlVt.2 (nlVt.1 + BitVec.ofNat 64 i) := inRange_add_self hi
-  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel],
+  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)],
       ¬InRange r.1 r.2 (nlVt.1 + BitVec.ofNat 64 i) := fun r hr hx =>
-    not_both (hregs.1 r (List.mem_append_left _ hr)).1.1 hnw ((List.pairwise_append.mp hregs.2).2.2 r hr _ hR) hx hin
+    not_both (hregs.1.1 r hr).1.1 hnw (ro_apart hpre hr hro) hx hin
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
   refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hin h, hown i hi, hsafe.1 i hi,
-    (hsafe.2 i hi).2, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ (List.mem_append_left _ hr)) hx,
-    fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_left _ hrs, hin⟩, fun e => ?_⟩
+    (hsafe.2 i hi).2, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ hr) hx,
+    fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_left _
+      (List.mem_append_right _ hro), hin⟩, fun e => ?_⟩
   · unfold NoWrap
     rw [rsp_sub_toNat hs le_rfl]
     omega
-  · exact hap _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+  · exact hap _ (List.mem_append_right _ (List.mem_singleton_self _))
       (by rw [e]; unfold InRange; simp)
 
 /-- **`next_level`'s vtable's `call` slot holds its trampoline** at a dispatch's cut (`VtablesAt` at
@@ -545,7 +548,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       · exact .inr (.inl h)
       · exact .inl (counter_inLim hpre hT rfl h69 h)
       · exact .inr (.inr h))
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hstep.2.2.2.2.1 x ho))
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hstep.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hstep)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) fun hg => by
       rcases Nat.lt_or_ge r 25 with hr25 | hr25
       · exact R.heap_apart hpre hS hAs hAborn (R.cut3_task g) hA hpb.task hr25 hbr hi (hE _ hg)

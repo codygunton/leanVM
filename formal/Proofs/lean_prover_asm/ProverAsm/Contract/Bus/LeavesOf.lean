@@ -14,11 +14,10 @@ the model's `buildLeaves`, on the specification's leaves (`specLeaves`, which `B
 - `leavesOf_tree`: levels whose slots hold a tree's leaves and their products of four and sixteen, with disjoint runs
   of ones inside them, are the tree's `LeavesOf`. A run ends inside the stored leaves (`buildLeaves_ones_bounds`:
   a padded block's run ends at the block's end), and the stored leaves are at most `2^D`.
-- `leavesOf_build`: on a layout the verifier builds (`buildLayout`), with the pull side's `μ` the push side's and the
+- `leavesOf_build`: on the verifier's table blocks (`busBlocks`), with the pull side's `μ` the push side's and the
   count side's at most it (the Rust's `check_bus_shape`).
-- `leavesOf_of_pre`: from `BalancePre`, which gives the sizes. It does not say that the layout is one that the verifier
-  builds, nor that there are 210 columns, so these two stay hypotheses; `witness_build` gives both of the prover's
-  witness.
+- `leavesOf_of_pre`: from `BalancePre` alone. Its clause about the table blocks (`LayoutBuilt`) holds of a layout that
+  the verifier builds, on the 210 columns (`layoutBuilt_of_build`); `witness_build` gives both of the prover's witness.
 -/
 
 @[expose] public section
@@ -27,7 +26,7 @@ namespace ProverAsm.Contract.Bus
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 open ProverAsm.Statement.Bus ProverAsm.Model.Bus.Leaves ProverAsm.Model.Gkr
-open ProverAsm.Contract.Bus.Balance (sidesOf BalanceArgs BalancePre)
+open ProverAsm.Contract.Bus.Balance (sidesOf BalanceArgs BalancePre LayoutBuilt)
 
 /-! ## Levels as lists -/
 
@@ -145,11 +144,10 @@ theorem kappas_sidesOf (L : Layout) :
       L.pull.map ProverAsm.Model.Bus.Balance.tableBlock).map (·.kappa) = _
     rw [List.map_append, h]; rfl
 
-/-- **`build_leaves` forms the leaves `prove_products_with` takes**: on a layout the verifier builds and the 210
-columns, at any fingerprint, each tree's `Leaves` is `LeavesOf` the specification's `2^D` leaves, its runs of ones
+/-- **`build_leaves` forms the leaves `prove_products_with` takes**: on the verifier's table blocks and columns
+that hold theirs, at any fingerprint, each tree's `Leaves` is `LeavesOf` the specification's `2^D` leaves, its runs of ones
 ending at most at `2^D`, with `D` the push side's `μ`, which the first tree's stored leaves give. -/
-theorem leavesOf_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {L : Layout}
-    (hbl : buildLayout bytecode logMemory rows = some L) {cols : Array (Array K)} (hcols : cols.size = 210)
+theorem leavesOf_build {L : Layout} {cols : Array (Array K)} (h5 : 5 ≤ cols.size) (hbl : LayoutBuilt L cols.size)
     (hlen : L.bytecode.length = 2 ^ L.logBytecode * 2 ^ busBits)
     (hzero : ∀ i < 3 * 2 ^ L.logBytecode, L.bytecode.getD i 0 = 0)
     (hpull : (ProverAsm.Model.Bus.Balance.layout (sidesOf L).2.1).mu =
@@ -160,6 +158,7 @@ theorem leavesOf_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {
       (treeLeaves L cols w β t)) ∧
       (ProverAsm.Model.Bus.Balance.layout (sidesOf L).1).mu =
         LeanVM.log2Ceil (treeLeaves L cols w β 0).values.length := by
+  obtain ⟨⟨heights, rows, hB⟩, hbase⟩ := hbl
   obtain ⟨k0, k1, k2⟩ := kappas_sidesOf L
   have hD : (ProverAsm.Model.Bus.Balance.layout (sidesOf L).1).mu =
       (busLayout (frameworkLogs L) L.push).depth := by
@@ -172,7 +171,7 @@ theorem leavesOf_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {
     exact (total_le _).trans (Nat.pow_le_pow_right (by omega) hcount)
   have hs : leafSides L w β =
       balanceSides L (tableBlocks L.push) (tableBlocks L.pull) (tableBlocks L.count) w β :=
-    balance_sides_layout hbl w β
+    balance_sides_layout hB w β
   have hk : ∀ bs : List BusBlock, (tableBlocks bs).map (·.kappa) = bs.map (·.logRows) := fun bs ↦ by
     rw [List.map_map]; rfl
   rw [hD]
@@ -181,7 +180,7 @@ theorem leavesOf_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {
     show LeavesOf ((busLeaves L cols w β).getD t #[]) _ (leafVecs (buildLeaves (leafSides L w β) cols
       (ProverAsm.Model.Bus.Leaves.publicCols L.bytecode.toArray) t))
     rw [hs]
-    obtain ⟨b1, b2, b3, b4, b5, b6, b7, -⟩ := buildLeaves_busFast_layout hbl hcols hlen hzero w β ht
+    obtain ⟨b1, b2, b3, b4, b5, b6, b7, -⟩ := buildLeaves_busFast_layout hB h5 hbase hlen hzero w β ht
     have hn := size_values w β cols (ProverAsm.Model.Bus.Leaves.publicCols L.bytecode.toArray) (hk _) (hk _) (hk _)
       t1 t2 ht
     exact leavesOf_tree (size_busLeaves L cols w β t1 t2 ht) hn.1 hn.2 b1 b2 b3 b4 b5 b6
@@ -192,20 +191,25 @@ theorem leavesOf_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {
     rw [hs, length_written]
     exact log2Ceil_values w β cols _ (hk _)
 
-/-- **At `prove_balance`'s call of `prove_products_with`**: `BalancePre` on a layout the verifier builds, with the
-prover's 210 columns, gives `ProductsPre`'s clauses about the leaves, for the fingerprint sampled. -/
+/-- **A layout the verifier builds is `LayoutBuilt`** on the prover's 210 columns. -/
+theorem layoutBuilt_of_build {bytecode : List K} {logMemory : Nat} {rows : List Nat} {L : Layout}
+    (h : buildLayout bytecode logMemory rows = some L) {n : Nat} (hn : n = 210) : LayoutBuilt L n :=
+  ⟨⟨_, _, (buildLayout_blocks h).1⟩, fun b hb ↦ by subst hn; exact (buildLayout_blocks h).2 b hb⟩
+
+/-- **At `prove_balance`'s call of `prove_products_with`**: `BalancePre` gives `ProductsPre`'s clauses about
+the leaves, for the fingerprint sampled. -/
 theorem leavesOf_of_pre [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat}
     {σ : ProverAsm.Runtime.RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : ProverAsm.Statement.Commit.X64.Scratches} {a : BalanceArgs} {m : MachineData}
-    (h : BalancePre rt S σ T pool wp cell sc a m) {bytecode : List K} {logMemory : Nat} {rows : List Nat}
-    (hbl : buildLayout bytecode logMemory rows = some a.L) (hcols : a.cols.length = 210) (w : List E) (β : E) :
+    (h : BalancePre rt S σ T pool wp cell sc a m) (w : List E) (β : E) :
     (∀ t, LeavesOf (treeP a.L a.colsA w β t) (ProverAsm.Model.Bus.Balance.layout (sidesOf a.L).1).mu
       (treeLeaves a.L a.colsA w β t)) ∧
       (ProverAsm.Model.Bus.Balance.layout (sidesOf a.L).1).mu =
         LeanVM.log2Ceil (treeLeaves a.L a.colsA w β 0).values.length := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, hL, hlen, hzero, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, hL, hlen, hzero, ⟨h5, hbl⟩, -⟩ := h
   obtain ⟨-, -, -, -, -, -, hpull, hcount, -⟩ := hL
-  exact leavesOf_build hbl (by simp [BalanceArgs.colsA, hcols]) hlen hzero hpull hcount w β
+  have hs : a.colsA.size = a.cols.length := by simp [BalanceArgs.colsA]
+  exact leavesOf_build (by rw [hs]; exact h5) (by rw [hs]; exact hbl) hlen hzero hpull hcount w β
 
 end ProverAsm.Contract.Bus
 

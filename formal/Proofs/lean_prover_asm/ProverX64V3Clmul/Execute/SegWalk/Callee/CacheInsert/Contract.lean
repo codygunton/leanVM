@@ -401,7 +401,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   have hpw := O.rt.2.2.1.2.1
   have hlive' : ∀ b, b ∈ σ'.live ↔ (b ∈ σ.live ∧ b ∉ cacheBlock h) ∨
       b ∈ HashTable.block 16 ctrl' t'.mask := fun b ↦ by
-    rw [hlive, List.mem_append, or_comm]
+    rw [hlive.mem_iff, List.mem_append, or_comm]
     refine or_congr_left ?_
     by_cases hm : h.cx.t.mask = 0
     · simp [cacheBlock, HashTable.block, hm]

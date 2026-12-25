@@ -12,7 +12,8 @@ Merkle sink's job. This discharges `KeepEntry`, the hypothesis of `keep_spec_pla
 and the pins. By field of `TransformEntryAt`:
 
 - `rw`: `callRo`; `scr`, `shared`: `entry_scr`, `entry_shared`; `jtSafe`: `entry_jtSafe`; `jtAt`: `jt_tablesAt`;
-- `offJ`, `roJ`: `entry_offJ`, `entry_roJ`. A byte of the job (`JByte`) is a slot of the frame, a byte of one of the
+- `offJ`, `slotJ`, `roJ`: `entry_offJ`, `entry_slotJ`, `entry_roJ`.
+  A byte of the job (`JByte`) is a slot of the frame, a byte of one of the
   builder's blocks, or a byte of one of `absorb`'s tables;
 - `heap`, `fresh`: what `transform` keeps is protected, read by the pool or of a block of the fragment
   (`held_cases`), and the flags' block and the flags' places are of what the runtime could change at the start;
@@ -36,6 +37,15 @@ open ProverAsm.Contract.Commit.SinkRealized ProverAsm.Model.Merkle LeanVM.Parame
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
+
+/-- **`absorb`'s tables are apart from the regions some code writes**: they are read-only regions of `CommitPre`'s. -/
+theorem absorbTabs_apart_rw (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (dm : DataMem)
+    {t : BitVec 64 × Nat} (ht : t ∈ (absorbTabs (slotBytes dm)).map fun t ↦ (t.1, t.2.length)) :
+    ∀ r ∈ rwK sc m0 msg, Apart t.1 t.2 r.1 r.2 := by
+  have hK : t ∈ roK := absorbTabs_roK dm ht
+  have hT : t ∈ roT := List.mem_append_left _ hK
+  intro r hr
+  exact (commit_ro h).cross hT hr
 
 /-- **A byte of one of the builder's blocks at the call**: of what the runtime could change at the start, off the
 runtime, in none of the call's regions and the scratches, and no byte a dispatch reads. -/
@@ -90,7 +100,7 @@ theorem SlotJ.facts {q : BitVec 64} (hq : SlotJ m0 q) :
 include h hSr hrt hd hfb hft in
 /-- **No byte of the job is one of the call's writable regions** (`TransformEntryAt.offJ`). -/
 theorem entry_offJ {q : BitVec 64} (hj : JByte σ0 σ T pool wp cell sc lines m0 msg buf n ev tb q) :
-    ¬ InRegions (callRwE sc m0 msg buf n ev tb) q := by
+    ¬ InRegions (callRw sc m0 msg buf n ev tb) q := by
   have hS : 8 ≤ S := by omega
   -- an argument's region is one of `argRegions`
   have harg : ∀ {r}, r ∈ argRw m0 msg buf n ev tb → InRange r.1 r.2 q →
@@ -119,26 +129,39 @@ theorem entry_offJ {q : BitVec 64} (hj : JByte σ0 σ T pool wp cell sc lines m0
         rw [inRange_iff (by rw [e1]; omega), e1] at hin
         rw [inRange_iff (by rw [e2]; omega), e2]
         omega
-      · exact not_both_of_apart (absorbTabs_apart_rw h _ htR _ List.mem_cons_self) (absorbTabs_noWrap h htR)
+      · exact not_both_of_apart (absorbTabs_apart_rw h _ htR _ msg_rwK) (absorbTabs_noWrap h htR)
           (commit_entry h (rsK0_mem List.mem_cons_self)).1.1 hq hin
       · exact hP.not_fresh hfb hin
       · exact hP.not_fresh (hft r hr (pos_of_inRange hin)) hin
-  · -- the sink's `call` slot and what the inlined dispatches read
-    have hr' : ∃ r' ∈ sinkVt :: inlR sc, InRange r'.1 r'.2 q := by
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact ⟨_, List.mem_cons_self, slotR_sub h hin⟩
-      · exact ⟨r, List.mem_cons_of_mem _ hr, hin⟩
-    obtain ⟨r', hr', hin'⟩ := hr'
-    have hrs : r' ∈ rsK sc m0 msg := (List.mem_cons.mp hr').elim (fun e ↦ e ▸ sinkVt_rs) inline_rsK
+  · -- `IN_TASK`'s byte
+    obtain rfl := List.mem_singleton.mp hr
+    have hrs : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ rsK sc m0 msg := inline_rsK it_inlR
     rcases hj with hj | hj | ⟨t, ht, hq⟩
-    · exact frame_not_rs h (hj.frame h) hrs hin'
-    · refine rtMem_not_prot hj.1 ?_
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact prot_sinkSlot h hin
-      · exact ((regP_inline (msg := msg) h hSr hrt hd hr).2.2 q hin).1
+    · exact frame_not_rs h (hj.frame h) hrs hin
+    · exact rtMem_not_prot hj.1 ((regP_inline (msg := msg) h hSr hrt hd it_inlR).2.2 q hin).1
     · have htR := List.mem_map_of_mem (f := fun t : BitVec 64 × List UInt8 ↦ (t.1, t.2.length)) ht
-      exact not_both_of_apart (absorbTabs_apart_rw h _ htR _ (List.mem_cons_of_mem _ hr'))
-        (absorbTabs_noWrap h htR) (commit_entry h hrs).1.1 hq hin'
+      exact not_both_of_apart (absorbTabs_apart_rw h _ htR _ it_rwK) (absorbTabs_noWrap h htR)
+        (commit_entry h hrs).1.1 hq hin
+
+include h in
+/-- **No byte of the job is one of the sink's `call` slot's** (`TransformEntryAt.slotJ`): the slot is apart from
+`absorb`'s tables (`CommitEntry.sinkSlot`). -/
+theorem entry_slotJ (hsl : ∀ t ∈ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot],
+      Apart slotR.1 slotR.2 t.1 t.2) {q : BitVec 64}
+    (hj : JByte σ0 σ T pool wp cell sc lines m0 msg buf n ev tb q) : ¬ InRange slotR.1 slotR.2 q := by
+  intro hin
+  rcases hj with hj | hj | ⟨t, ht, hq⟩
+  · exact frame_not_rs h (hj.frame h) sinkVt_rs (slotR_sub h hin)
+  · exact rtMem_not_prot hj.1 (prot_sinkSlot h hin)
+  · have htR := List.mem_map_of_mem (f := fun t : BitVec 64 × List UInt8 ↦ (t.1, t.2.length)) ht
+    have hnw : NoWrap slotR.1 slotR.2 := by
+      have hv := sinkVt_noWrap h
+      have e := slotR_toNat h
+      unfold NoWrap at hv ⊢
+      dsimp only at hv e ⊢
+      omega
+    exact not_both_of_apart (hsl _ (absorbTabs_regions (slotBytes_length m0.dmem) ▸ htR)) hnw
+      (absorbTabs_noWrap h htR) hin hq
 
 /-! ## What `transform` keeps -/
 
@@ -146,28 +169,39 @@ section
 variable (hS : 8 ≤ S) {jt : Label × List UInt8} (hj : TableInPlace proveCommitLoc jt cell S σ0 T pool wp sc msg m0)
 
 include h hS hj in
-/-- **A byte of the call's tables** is protected, and no slot of the frame. -/
-theorem tables_byte {q : BitVec 64}
-    (hq : InRegions (ProverAsm.Statement.tableRegions (transformTables ++ [jt])) q) :
+/-- **A byte of the call's read-only regions** is protected, and no slot of the frame. -/
+theorem ro_regs_byte {q : BitVec 64} (hq : InRegions (roE jt) q) :
     Prot σ0 T sc m0 q ∧ ¬ InRegions (proveCommitLoc.frame m0) q := by
   obtain ⟨r, hr, hin⟩ := hq
-  simp only [ProverAsm.Statement.tableRegions, List.map_append] at hr
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact ⟨prot_sinkSlot h hin, fun hf ↦ frame_not_rs h hf sinkVt_rs (slotR_sub h hin)⟩
   rcases List.mem_append.mp hr with hr | hr
-  · have hc : r ∈ roK := List.mem_append_left _ (List.mem_append_left _ (transform_commit hr))
-    have hrs : r ∈ rsK sc m0 msg := rsK0_mem (roK_rs hc)
-    exact ⟨prot_rs h hrs (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (roK_ro hc)).1 hin,
-      fun hf ↦ frame_not_rs h hf hrs hin⟩
+  · have hrs : r ∈ rsK sc m0 msg := roT_rs (roCall_roT hr)
+    refine ⟨?_, fun hf ↦ frame_not_rs h hf hrs hin⟩
+    refine prot_rs h hrs ?_ hin
+    obtain ⟨hro, -, htls, -, -⟩ := commit_inline h
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · have hc : r ∈ roK := List.mem_append_left _ (List.mem_append_left _ (transform_commit hr))
+        exact (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (roK_ro hc)).1
+      · exact (hro r (List.mem_append_left _ hr)).1
+    · simp only [ProverAsm.Statement.tlsIndexRegions, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hr
+      rcases hr with rfl | rfl
+      · exact htls
+      · exact (commit_scratchTls h).1
   · obtain rfl : r = jtR jt := List.mem_singleton.mp hr
     exact ⟨(jt_byte h hS hj hin).1, fun hf ↦ hj.frame q hf ⟨_, hr, hin⟩⟩
 
 include h hS hj in
-/-- **The bytes of the call's tables that are the job's keep their values in every memory that meets the sink's
+/-- **The bytes of the call's read-only regions that are the job's
+keep their values in every memory that meets the sink's
 invariant** (`TransformEntryAt.roJ`): they are bytes of `absorb`'s tables, whose bytes the invariant states. The job's
-bytes may well meet `transform`'s tables: the linker merges equal constants. -/
+bytes may well meet `transform`'s read-only data: the linker merges equal constants. -/
 theorem entry_roJ (hro : RoKept m0 d) {d' : DataMem} (hI : ∀ t ∈ keepTabs m0, BytesAt d' t.1 t.2) {q : BitVec 64}
-    (hq : InRegions (ProverAsm.Statement.tableRegions (transformTables ++ [jt])) q)
+    (hq : InRegions (roE jt) q)
     (hJ : JByte σ0 σ T pool wp cell sc lines m0 msg buf n ev tb q) : d'.get? q = d.dmem.get? q := by
-  obtain ⟨hP, hF⟩ := tables_byte h hS hj hq
+  obtain ⟨hP, hF⟩ := ro_regs_byte h hS hj hq
   rcases hJ with hJ | hJ | ⟨t, ht, hin⟩
   · exact absurd (hJ.frame h) hF
   · exact absurd hP (rtMem_not_prot hJ.1)
@@ -180,7 +214,7 @@ include h hS hSr hrt hd hj in
 pool reads, and bytes of the window's buffer or the table's. -/
 theorem held_cases {q : BitVec 64}
     (hq : scratchRet d Sr q ∨
-      InRegions (callRwE sc m0 msg buf n ev tb ++ ProverAsm.Statement.tableRegions (transformTables ++ [jt])) q ∨
+      InRegions (callRw sc m0 msg buf n ev tb ++ roE jt) q ∨
         PoolReads pool wp T cell sc.tbs sc.off d.dmem q) :
     Prot σ0 T sc m0 q ∨ PoolReads pool wp T cell sc.tbs sc.off d.dmem q ∨
       ∃ r ∈ (buf, n) :: tableBlocks m0 ev tb, InRange r.1 r.2 q := by
@@ -195,27 +229,25 @@ theorem held_cases {q : BitVec 64}
         · exact .inl ((regP_msg (msg := msg) h hSr hrt hd).2.2 q hin).1
         · exact .inr (.inr ⟨_, List.mem_cons_self, hin⟩)
         · exact .inr (.inr ⟨r, List.mem_cons_of_mem _ hr, hin⟩)
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact .inl (prot_sinkSlot h hin)
-        · exact .inl ((regP_inline (msg := msg) h hSr hrt hd hr).2.2 q hin).1
-    · exact .inl (tables_byte h hS hj ⟨r, hr, hin⟩).1
+      · obtain rfl := List.mem_singleton.mp hr
+        exact .inl ((regP_inline (msg := msg) h hSr hrt hd it_inlR).2.2 q hin).1
+    · exact .inl (ro_regs_byte h hS hj ⟨r, hr, hin⟩).1
   · exact .inr (.inl hp)
 
 include h hS hrt hj in
 /-- **The call's regions are apart from the scratches** (`TransformEntryAt.scr`), from the call's own `ScratchPre`. -/
 theorem entry_scr (hSP : ScratchPre T { sc with lines := lines } (callRegions sc m0 msg buf n ev tb)) :
     ScratchPre T { sc with lines := lines }
-      (callRwE sc m0 msg buf n ev tb ++ ProverAsm.Statement.tableRegions (transformTables ++ [jt])) := by
+      (callRw sc m0 msg buf n ev tb ++ roE jt) := by
   rintro q hs ⟨r, hr, hin⟩
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact hSP q hs ⟨_, List.mem_cons_self, hin⟩
     rcases List.mem_append.mp hr with hr | hr
     · exact hSP q hs ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr)), hin⟩
-    rcases List.mem_cons.mp hr with rfl | hr
-    · exact (prot_sinkSlot h hin).not_scratch hrt hs
-    · exact hSP q hs ⟨r, List.mem_cons_of_mem _ (List.mem_append_right _ hr), hin⟩
-  · exact (tables_byte h hS hj ⟨r, hr, hin⟩).1.not_scratch hrt hs
+    · obtain rfl := List.mem_singleton.mp hr
+      exact hSP q hs ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ it_inlR), hin⟩
+  · exact (ro_regs_byte h hS hj ⟨r, hr, hin⟩).1.not_scratch hrt hs
 
 include h hS hrt hj in
 /-- **The call's regions hold no byte a dispatch reads** (`TransformEntryAt.shared`), from the call's own
@@ -223,7 +255,7 @@ include h hS hrt hj in
 theorem entry_shared
     (hSA : SharedApart σ Sr pool wp T cell { sc with lines := lines } (callRegions sc m0 msg buf n ev tb) d)
     {q : BitVec 64} (hq : DispatchReads pool wp T cell d.dmem q) :
-    ¬ InRegions (callRwE sc m0 msg buf n ev tb ++ ProverAsm.Statement.tableRegions (transformTables ++ [jt])) q := by
+    ¬ InRegions (callRw sc m0 msg buf n ev tb ++ roE jt) q := by
   have hC : ∀ r ∈ callRegions sc m0 msg buf n ev tb, ¬ InRange r.1 r.2 q := fun r hr hin ↦
     (hSA.2.2.2 q hq).2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
   have hR : ∀ r ∈ rsK sc m0 msg, ¬ InRange r.1 r.2 q := fun r hr hin ↦
@@ -235,12 +267,12 @@ theorem entry_shared
     · exact hC _ List.mem_cons_self hin
     rcases List.mem_append.mp hr with hr | hr
     · exact hC r (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))) hin
-    rcases List.mem_cons.mp hr with rfl | hr
+    · obtain rfl := List.mem_singleton.mp hr
+      exact hC _ (List.mem_cons_of_mem _ (List.mem_append_right _ it_inlR)) hin
+  · rcases List.mem_cons.mp hr with rfl | hr
     · exact hR sinkVt sinkVt_rs (slotR_sub h hin)
-    · exact hC r (List.mem_cons_of_mem _ (List.mem_append_right _ hr)) hin
-  · simp only [ProverAsm.Statement.tableRegions, List.map_append] at hr
     rcases List.mem_append.mp hr with hr | hr
-    · exact hR r (rsK0_mem (roK_rs (List.mem_append_left _ (List.mem_append_left _ (transform_commit hr))))) hin
+    · exact hR r (roT_rs (roCall_roT hr)) hin
     · obtain rfl : r = jtR jt := List.mem_singleton.mp hr
       exact (jt_byte h hS hj hin).2.2 (reads_start hrt hq)
 
@@ -412,7 +444,7 @@ theorem keep_entry {Ss : Nat} {jt : Label × List UInt8} (hjp : 0 < jt.2.length)
     (hreal : KeepRealizedIn rt S Ss lanes cell) :
     KeepEntry (CommitEntry proveCommitLoc jt cell S) (TransformEntry Host.exe rt Sr Ss cell jt) rt S Sr lanes
       cell := by
-  rintro σ0 T pool wp sc msg m0 h ⟨hmsg, hj⟩ pin σp dp hps cx hcx a hg hgh b w buf ev tb σ lines d hb1 hw0 hwb hd
+  rintro σ0 T pool wp sc msg m0 h ⟨hmsg, hj, hsl⟩ pin σp dp hps cx hcx a hg hgh b w buf ev tb σ lines d hb1 hw0 hwb hd
     hrdi hrsi hro hf hrt hfb hlb ⟨-, hbn⟩ hntt hftL ⟨hJ, hhole⟩ -
   have hS : 8 ≤ S := by omega
   obtain ⟨hk0, rfl, rfl, htb, hJb, hJm, hHb, hOnce⟩ := j_bytes h hSr hps hcx hb1 hwb hrt hd hJ
@@ -438,7 +470,7 @@ theorem keep_entry {Ss : Nat} {jt : Label × List UInt8} (hjp : 0 < jt.2.length)
     show rspOf d + BitVec.ofNat 64 8 = _
     rw [hd, fragBase_frame m0 (o := 0) rfl]
   have hrwE : entryRw { sc with lines := lines } (keepArgs m0 msg pin.b w pin.buf) ev tb d =
-      callRwE sc m0 msg pin.buf (8 * winWords m0 pin.b) ev tb := by
+      callRw sc m0 msg pin.buf (8 * winWords m0 pin.b) ev tb := by
     unfold entryRw
     rw [hstk, hrdi, hrsi]
     rfl
@@ -461,7 +493,8 @@ theorem keep_entry {Ss : Nat} {jt : Label × List UInt8} (hjp : 0 < jt.2.length)
     rw [hrwE] at hq
     exact held_cases h hSr hrt hd hS hj hq
   refine ⟨ev, tb, hrsi ▸ hntt, ?rw, ?scr, ?shared, entry_jtSafe h hrt hS hj hk0, jt_tablesAt h hSr hj hf hk0 hd,
-    fun q hq hJq ↦ entry_offJ h hSr hrt hd hfb hft (hJb q hJq) (hrwE ▸ hq), fun d' q hI hq hJq ↦ ?roJ,
+    fun q hq hJq ↦ entry_offJ h hSr hrt hd hfb hft (hJb q hJq) (hrwE ▸ hq),
+    fun q hq hJq ↦ entry_slotJ h hsl (hJb q hJq) hq, fun d' q hI hq hJq ↦ ?roJ,
     fun q hq hH ↦ ?heap, fun q _ hq hA ↦ ?fresh, fun _ cl e0 e e' hcl hr hs hsm ↦ ?conv, hbn, hmsg, ?sink⟩
   case rw => rw [hrwE]; exact callRo h hSr hj hjp hrt hd hfb hlb hn0 hftL hpos hR
   case scr => rw [hrwE]; exact entry_scr h hrt hS hj hSP

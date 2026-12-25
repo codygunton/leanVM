@@ -93,22 +93,22 @@ theorem SinkFrames.admissible [Kraken.Labels] {exe : Executable} {rt : Runtime} 
 /-- The sink's `call` slot: the word at `vtableCall` in its vtable, which the jobs that call the sink read. -/
 abbrev sinkSlot (a : TransformArgs) : BitVec 64 × Nat := (a.sink.vtable + BitVec.ofNat 64 vtableCall, 8)
 
-/-- `transform`'s writable regions with the sink's `call` slot: `TransformPre`'s first list, the slot after the
-arguments. -/
+/-- `transform`'s writable regions: `TransformPre`'s first list. -/
 abbrev entryRw [Kraken.Labels] (sc : Scratches) (a : TransformArgs) (ev tb : BitVec 64) (m : MachineData) :
     List (BitVec 64 × Nat) :=
-  (off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sinkSlot a ::
-    (inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]))
+  (off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
 
-/-- `transform`'s tables with the table `jt`, the jump table of its gathered passes' closure. -/
-abbrev entryRo [Kraken.Labels] (jt : Label × List UInt8) : List (BitVec 64 × Nat) :=
-  tableRegions (transformTables ++ [jt])
+/-- The regions that no code writes: the sink's `call` slot, `TransformPre`'s second list, and the table `jt`, the jump
+table of its gathered passes' closure. Two of them may share bytes. -/
+abbrev entryRo [Kraken.Labels] (a : TransformArgs) (jt : Label × List UInt8) : List (BitVec 64 × Nat) :=
+  sinkSlot a :: (tableRegions transformTables ++ vtableRegions (dispatchVtables transformVtables) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel] ++ tableRegions [jt])
 
 /-- **What `transform` and its jobs keep** at the entry `m`: the stack and the return address, the regions, and the
 bytes the pool reads (`PoolReads`: the pool's blocks, the statics, `WORKER_ID` and the `SCRATCH` cells). -/
 def Held [Kraken.Labels] (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs)
     (jt : Label × List UInt8) (ev tb : BitVec 64) (m : MachineData) (p : BitVec 64) : Prop :=
-  scratchRet m S p ∨ InRegions (entryRw sc a ev tb m ++ entryRo jt) p ∨
+  scratchRet m S p ∨ InRegions (entryRw sc a ev tb m ++ entryRo a jt) p ∨
     PoolReads pool wp T cell sc.tbs sc.off m.dmem p
 
 /-- **The entry's facts beyond `TransformPre`**, the table's buffers at `ev` and `tb`, `jt` the gathered passes' jump
@@ -119,9 +119,10 @@ table. `Keep.keep_entry` (`Commit/X64/Keep/Entry.lean`) proves them at `commit_k
   regions, as `TransformPre` states its own. `callRo`, `entry_scr`, `entry_shared`, `entry_jtSafe`, from `CommitPre`'s
   regions and `CommitEntry`;
 - `jtAt`: the jump table's bytes. `jt_tablesAt`, from `CommitEntry`;
-- `offJ` (`hslot`, `hJA`): no byte of a writable region is the sink's. `entry_offJ`;
+- `offJ` (`hJA`): no byte of a writable region is the sink's. `entry_offJ`;
+- `slotJ` (`hslot`): no byte of the sink's `call` slot is the sink's. `entry_slotJ`, from `CommitEntry`;
 - `roJ` (what is true of lane B's `hJro`): `J` may hold read-only tables of the sink's own, which the linker may have
-  merged with `transform`'s, so `J` off the tables is false in general. Their bytes hold in every memory that meets the
+  merged with `transform`'s, so `J` off them is false in general. Their bytes hold in every memory that meets the
   sink's invariant, so a call of the sink keeps them. `entry_roJ`;
 - `heap` (`hE`): no block of the job's heap holds a byte that `transform` keeps. `held_cases` and `j_bytes`: the flags'
   block is of what the runtime could change at the fragment's start, off the window and the table;
@@ -138,13 +139,14 @@ structure TransformEntryAt [Kraken.Labels] (exe : Executable) (rt : Runtime) (S 
     (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (jt : Label × List UInt8) (ev tb : BitVec 64) (m : MachineData) :
     Prop where
-  rw : RegionsRo σ m S (entryRw sc a ev tb m) (entryRo jt)
-  scr : ScratchPre T sc (entryRw sc a ev tb m ++ entryRo jt)
-  shared : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ InRegions (entryRw sc a ev tb m ++ entryRo jt) q
+  rw : RegionsRo σ m S (entryRw sc a ev tb m) (entryRo a jt)
+  scr : ScratchPre T sc (entryRw sc a ev tb m ++ entryRo a jt)
+  shared : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ InRegions (entryRw sc a ev tb m ++ entryRo a jt) q
   jtSafe : RodataSafe σ pool wp T m.dmem (tableRegions [jt])
   jtAt : TablesAt m S [jt]
   offJ : ∀ p, InRegions (entryRw sc a ev tb m) p → ¬ J p
-  roJ : ∀ d p, j.Inv d → InRegions (entryRo jt) p → J p → d.get? p = m.dmem.get? p
+  slotJ : ∀ p, InRange (sinkSlot a).1 (sinkSlot a).2 p → ¬ J p
+  roJ : ∀ d p, j.Inv d → InRegions (entryRo a jt) p → J p → d.get? p = m.dmem.get? p
   heap : ∀ p, Held S T pool wp cell sc a jt ev tb m p → ¬ HeapAt H m.dmem p
   fresh : ∀ p, (m.dmem.get? p).isSome → Held S T pool wp cell sc a jt ev tb m p → ¬ j.Fresh p
   conv : (ProverAsm.Model.Ntt.Plan.new T a.N a.numNtts a.start).fusesRows = true →

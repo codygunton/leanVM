@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.Products.Q.Stops
 public import ProverAsm.Bus.X64.Products.BL.Edge
 public import ProverAsm.Bus.X64.Products.BL.Inline
 public import ProverAsm.Bus.X64.Products.Q.EdgeQ
+public import ProverAsm.Bus.X64.Products.Threads
 public import Elf.X64.Sym.Cfg.Div
 
 /-!
@@ -463,11 +464,6 @@ def panicZ : SBool :=
   .cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 23 0 8) (.lit 1)) (.bin .shl .W64 (.load 23 0 8) (.lit 1)))
     (.lit 0)
 
-/-- Fewer than two threads (`TOPOLOGY`'s two counts, constant region 21): a dispatch's test before `POOL` is read. -/
-def thrQ : SBool :=
-  (SBool.cmp .ult .W64 (.bin .add .W64 (.load 21 8 8) (.load 21 0 8)) (.lit 1)).or
-    (.cmp .eq .W64 (.bin .add .W64 (.load 21 8 8) (.load 21 0 8)) (.lit 1))
-
 /-- **A condition no leaf of `Q` meets**: a `OnceLock` setup's branch (`onceTq`; `oncePq` past the threads'
 test, `thrQ` false) or `panic_count`'s slow path (`panicZ` false, or its negation true). -/
 def deadC (cs : List (SBool × Bool)) : Bool :=
@@ -482,27 +478,6 @@ theorem inRange_offQ {b : BitVec 64} {o i n : Nat} (h : o + i < n) :
   rw [BitVec.add_assoc, BitVec.add_comm b, BitVec.add_sub_cancel, BitVec.toNat_add, BitVec.toNat_ofNat,
     BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.lt_of_le_of_lt (Nat.add_le_add (Nat.mod_le _ _) (Nat.mod_le _ _)) h)
-
-/-- `TOPOLOGY`'s counts at an environment whose region 21 it is: `thrQ` is false only with two threads. -/
-theorem thrQ_two {env : Env} (h21 : env.base 21 = addrOf topologyLabel) {T : Nat}
-    (ht : TopologyAt T env.mem0) (h : thrQ.eval env = false) : 2 ≤ T := by
-  obtain ⟨perf, eff, hp, he, -, hT, -⟩ := ht
-  have hl : ∀ {o v : Nat}, WordAt env.mem0 (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v →
-      env.load 21 o 8 = BitVec.ofNat 64 v := fun {o v} hw => by
-    rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h21, hw.2]
-  have hx : (Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env = BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
-    show BinOp.apply .add .W64 (env.load 21 8 8) (env.load 21 0 8) = _
-    rw [hl he, hl (o := 0) (by rw [BitVec.add_zero]; exact hp), ProverX64V3Clmul.Trace.add_ofNat_apply]
-    apply BitVec.eq_of_toNat_eq
-    simp
-  have hm : (eff + perf) % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
-  have h' : (CmpOp.apply .ult .W64 ((Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env) (BitVec.ofNat 64 1) ||
-      CmpOp.apply .eq .W64 ((Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env) (BitVec.ofNat 64 1)) =
-        false := h
-  rw [hx, ProverX64V3Clmul.Trace.ult_apply hm (by decide), ProverX64V3Clmul.Trace.eq_apply hm (by decide)] at h'
-  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at h'
-  have := Nat.mod_le (eff + perf) (2 ^ 64)
-  omega
 
 /-- **The statics as at a ready pool** in every phase: `TOPOLOGY`'s and, with two threads, `POOL`'s `Once` words
 `0`, no thread panicking. -/

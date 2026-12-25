@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Bridge
+public import ProverX64V3Clmul.Hints.AllocContract
 public import ProverAsm.Heavy
 
 /-!
@@ -10,7 +11,8 @@ public import ProverAsm.Heavy
 `MemExtendSpec`, with `extendFrame` bytes more of stack. `extend` does not touch `bounded_dlog`'s
 table (its contract writes no `TABLE` memory), so `TABLE` stays as it was (`table_kept`).
 `MemExtendSpec` asks no bound on `upto` (the dispatch's `max(pc + 2, fp)` has none): at or past
-`MAX_INDEX`, `extend`'s assertion stops the run (`ExtendStopSpec`).
+`MAX_INDEX`, `extend`'s assertion stops the run (`ExtendStopSpec`). `memExtend_alloc_spec`: with `upto` below
+`MAX_INDEX`, only an allocation failure stops it (`MemExtendAllocSpec`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.Callee
@@ -118,17 +120,25 @@ def ExtendStopSpec (rt : Runtime) (S : Nat) : Prop :=
       ProverAsm.Model.Hints.maxIndex ≤ (reg m .rsi).toNat)
     (fun _ _ ↦ False)
 
-/-- **`GPow::extend` as a call on the `Mem`**: below `MAX_INDEX` its contract, at or past it its
-assertion's stop. -/
-theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
-    MemExtendSpec rt (S + extendFrame) := by
-  intro σ hm x tb ma m ⟨P, hdi, hsz⟩
-  by_cases hlt : (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex
-  swap
-  · exact (hstop σ hm.gh x.g m ⟨P.gpowPre hdi, Nat.le_of_not_lt hlt⟩).mono fun st hs ↦
-      hs.imp_left fun ⟨_, _, h⟩ ↦ h.elim
-  refine (hex σ hm.gh x.g m (P.gpowPre hdi)).mono fun st hs ↦
-    hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
+/-- **`GPow::extend` as a call on the `Mem`, `upto < MAX_INDEX`**: as `MemExtendSpec`, but it stops only on an
+allocation failure. The caller gives the bound. -/
+@[expose] def MemExtendAllocSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ hm (x : Mem GPow) tb ma, Shim.SpecOrAlloc (Kraken.label! gpowExtendLabel)
+    (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 48#64 ∧
+      x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride ∧
+      (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex)
+    (fun m m' ↦ MemCallPost rt S σ ma hm x tb (x.gGrow (reg m .rsi).toNat) (fun _ ↦ False) []
+      (fun _ _ ↦ True) m m')
+
+/-- **`extend`'s return on the `Mem`**: the g-power table grown, the rest of the `Mem` as before. -/
+theorem memExtend_post {σ : RtState} {hm : MemHdrs} {x : Mem GPow} {tb : Option GPowHdr} {ma : BitVec 64}
+    {m m' : MachineData} (P : MemCallPre rt (S + extendFrame) σ ma hm x tb m) (hdi : reg m .rdi = ma + 48#64)
+    (hsz : x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride)
+    (hlt : (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex)
+    (hQ : ∃ σ' h', GPowPost rt (S + extendFrame) σ σ' (reg m .rdi) hm.gh h' x.g
+      (x.g.extend (reg m .rsi).toNat) (fun _ ↦ False) none none m m') :
+    MemCallPost rt (S + extendFrame) σ ma hm x tb (x.gGrow (reg m .rsi).toNat) (fun _ ↦ False) []
+      (fun _ _ ↦ True) m m' := by
   obtain ⟨σ', h', hP⟩ := hQ
   rw [hdi] at hP
   obtain ⟨hdf, hrt, hno, hg, hsw, hmv, hh, hc, hd⟩ := hP
@@ -140,7 +150,7 @@ theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
     simp only [tableNew, List.append_nil]
   obtain ⟨htab, hoff⟩ := table_kept P hrt hno hsw' hmv fun b hb ↦ hg.blocks_pos hinv hb
   have G : GPowStep rt (S + extendFrame) σ σ' ma hm x tb tb h' (x.g.extend k) (fun _ ↦ False) m
-      st.data :=
+      m' :=
     { df := hdf
       rt := rtPost_mono hrt fun p hp ↦ hp.imp_right (Or.imp_right fun h ↦ absurd h id)
       notOwned := hno
@@ -161,7 +171,26 @@ theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
   rw [ex]
   exact MemCallPost.of_gpow P G (fun _ h ↦ h.elim) trivial
 
+/-- **`GPow::extend` as a call on the `Mem`, `upto < MAX_INDEX`**, stops only on an allocation failure. -/
+theorem memExtend_alloc_spec (hex : ExtendAllocSpec rt S) : MemExtendAllocSpec rt (S + extendFrame) := by
+  intro σ hm x tb ma m ⟨P, hdi, hsz, hlt⟩
+  exact (hex σ hm.gh x.g m ⟨P.gpowPre hdi, hlt⟩).mono fun _ hs ↦
+    hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, memExtend_post P hdi hsz hlt hQ⟩
+
+/-- **`GPow::extend` as a call on the `Mem`**: below `MAX_INDEX` its contract, at or past it its
+assertion's stop. -/
+theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
+    MemExtendSpec rt (S + extendFrame) := by
+  intro σ hm x tb ma m ⟨P, hdi, hsz⟩
+  by_cases hlt : (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex
+  swap
+  · exact (hstop σ hm.gh x.g m ⟨P.gpowPre hdi, Nat.le_of_not_lt hlt⟩).mono fun st hs ↦
+      hs.imp_left fun ⟨_, _, h⟩ ↦ h.elim
+  exact (hex σ hm.gh x.g m (P.gpowPre hdi)).mono fun _ hs ↦
+    hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, memExtend_post P hdi hsz hlt hQ⟩
+
 #guard_axioms memExtend_spec
+#guard_axioms memExtend_alloc_spec
 
 end
 

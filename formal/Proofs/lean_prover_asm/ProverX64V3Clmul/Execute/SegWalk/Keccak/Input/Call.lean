@@ -158,9 +158,9 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     rw [ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega),
       ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]
     omega
-  refine call_leafSOS (env := env) hpc1 (hIn σ1 fl reads)
+  refine call_leafSOS (env := env) hpc1 (hIn σ1 fl reads).orStop
     ⟨hCP.rt, hdf1, by rw [hrdi]; exact out_ok H hF hk1 hrspE1 (by decide) (by decide), hflags,
-      M.len, hlimbs, hap⟩ (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
+      M.len, by rw [hrdx]; exact out_ok H hF hk1 hrspE1 (by decide) (by decide), hlimbs, hap⟩ (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
   -- Back from `keccak_input` (5697).
   obtain ⟨hdf2, hrt2, hhkC, hres⟩ := hpost
   rw [hrdi] at hres hrt2

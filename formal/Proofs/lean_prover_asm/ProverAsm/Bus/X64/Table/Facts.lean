@@ -38,9 +38,9 @@ set_option Elab.async false
 
 /-! ## Memory -/
 
-/-- The regions `TablePre` keeps apart: the arguments', `IN_TASK`'s byte and the `tls_index`. -/
+/-- The regions `TablePre` keeps pairwise apart: the arguments' and `IN_TASK`'s byte. -/
 def preRs [Kraken.Labels] (sc : Scratches) (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
-  a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
 
 /-- The function's outer memory: the runtime's at the entry and the stack below the frame of 48 bytes. -/
 def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (x : BitVec 64) : Prop :=
@@ -99,7 +99,7 @@ theorem pre_inputs (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
       (a.ts.getD i default) :=
   hpre.2.2.2.2.2.2.2.1
 
-theorem pre_rodata (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : RodataPre S tableRodata (a.regions m0) m0 :=
+theorem pre_rodata (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : RodataPre S tableRodata (preRs sc a m0) m0 :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_panicFree (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
@@ -107,16 +107,17 @@ theorem pre_panicFree (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_rodataSafe (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
-    RodataSafe σ0 pool wp T m0.dmem (tableRegions tableRodata ++ busShared ++
+    RodataSafe σ0 pool wp T m0.dmem (tableRegions tableRodata ++
+      (busShared ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_regions (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : Regions σ0 m0 S (preRs sc a m0) :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1
 
 theorem pre_shared (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
-    SharedApart σ0 S pool wp T cell sc (preRs sc a m0 ++ tableRegions tableRodata) m0 :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    SharedApart σ0 S pool wp T cell sc (preRs sc a m0) m0 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_topoNW (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
     NoWrap (addrOf topologyLabel) ProverAsm.Runtime.topoBytes :=
@@ -237,8 +238,8 @@ theorem static_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) {l : Label} 
     rw [rsp_sub_toNat hs le_rfl]
     dsimp only
     omega
-  · have hlr : inputsR m0 ∈ sc.regions T ++ (preRs sc a m0 ++ tableRegions tableRodata) :=
-      List.mem_append_right _ (List.mem_append_left _ inputsR_mem)
+  · have hlr : inputsR m0 ∈ sc.regions T ++ preRs sc a m0 :=
+      List.mem_append_right _ inputsR_mem
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 576) hnw hn (by omega)
       fun i hi h => (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by omega)).mpr ⟨h.1, h.2⟩⟩
     unfold Apart addrOf at *
@@ -273,7 +274,7 @@ theorem consts_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ 
       fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2 i hi).1, hal⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 576) hnw hpos (by omega)
       fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
-        ⟨_, hlr, (inRange_iff (by omega)).mpr ⟨h.1, h.2⟩⟩
+        ⟨_, inputsR_mem, (inRange_iff (by omega)).mpr ⟨h.1, h.2⟩⟩
     unfold Apart addrOf at *
     dsimp only at *
     omega
@@ -287,7 +288,8 @@ theorem consts_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ 
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
     refine ⟨hnw, hnp.1, hst, ?_,
-      fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi).1,
+      fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_cons_self ..))))).2 i hi).1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide +kernel]; exact Nat.mod_one _⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 576) hnw (by decide) (by omega)
       fun i hi h => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩

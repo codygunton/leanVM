@@ -39,9 +39,8 @@ abbrev Call.EntryAt [Kraken.Labels] (c : Call) (jt : Label × List UInt8) (ev tb
 section
 variable [Kraken.Labels] {c : Call} {ev tb : BitVec 64}
 
-/-- The sink's `call` slot is one of the entry's writable regions. -/
-theorem Call.slot_mem : (c.slotA, 8) ∈ entryRw c.sc c.a ev tb c.m0 :=
-  List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
+/-- The sink's `call` slot is one of the entry's read-only regions. -/
+theorem Call.slot_mem {jt : Label × List UInt8} : (c.slotA, 8) ∈ entryRo c.a jt := List.mem_cons_self
 
 /-- An argument's region is one of the entry's writable regions. -/
 theorem Call.arg_mem {r : BitVec 64 × Nat} (hr : r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb) :
@@ -50,8 +49,7 @@ theorem Call.arg_mem {r : BitVec 64 × Nat} (hr : r ∈ c.a.regions (reg c.m0 .r
 
 /-- The dispatcher's `IN_TASK` byte is one of the entry's writable regions. -/
 theorem Call.it_mem : (c.itA, 1) ∈ entryRw c.sc c.a ev tb c.m0 :=
-  List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
-    (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))))
+  List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
 
 /-- A byte of the cuts' argument regions is a byte of the entry's writable regions. -/
 theorem Call.argR_rw (h : Pre c) {q : BitVec 64} (hq : c.ArgR q) : InRegions (entryRw c.sc c.a ev tb c.m0) q := by
@@ -83,6 +81,11 @@ theorem Call.held_rw {q : BitVec 64} (hq : InRegions (entryRw c.sc c.a ev tb c.m
   let ⟨r, hr, hin⟩ := hq
   .inr (.inl ⟨r, List.mem_append_left _ hr, hin⟩)
 
+/-- A byte of the sink's `call` slot is one that `transform` keeps. -/
+theorem Call.held_slot {q : BitVec 64} (hq : InRange c.slotA 8 q) :
+    Held c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q :=
+  .inr (.inl ⟨_, List.mem_append_right _ Call.slot_mem, hq⟩)
+
 end
 
 section
@@ -92,25 +95,26 @@ variable [Host] {c : Call} {jt : Label × List UInt8} {ev tb : BitVec 64}
 
 /-- **The sink's `call` slot is none of the sink's bytes** (`hslot`). -/
 theorem Call.ho_slot (hE : c.EntryAt jt ev tb) : ∀ p, InRange c.slotA 8 p → ¬ c.J p :=
-  fun p hp ↦ hE.offJ p ⟨_, Call.slot_mem, hp⟩
+  fun p hp ↦ hE.slotJ p hp
 
 /-- **The slot's facts** (`hs4`): apart from the stack, the runtime, the GOT slots and `IN_TASK`, in no worker's
 scratch, and none of the bytes a dispatch reads. -/
 theorem Call.ho_slotR4 (hE : c.EntryAt jt ev tb) : c.SlotR4 := by
-  have hsub : [(c.slotA, 8), (c.itA, 1)].Sublist (entryRw c.sc c.a ev tb c.m0) :=
-    .cons _ ((List.Sublist.cons_cons _ (List.singleton_sublist.mpr
-      (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))).trans (List.sublist_append_right _ _))
-  refine ⟨⟨fun r hr ↦ hE.rw.1.1 r (hsub.subset hr), hE.rw.1.2.sublist hsub⟩, fun p hp ⟨r, hr, hin⟩ ↦ ?_,
-    fun q hq hin ↦ hE.shared q hq ⟨_, List.mem_append_left _ Call.slot_mem, hin⟩⟩
+  refine ⟨⟨fun r hr ↦ ?_, List.pairwise_pair.mpr (hE.rw.cross Call.slot_mem Call.it_mem)⟩, fun p hp ⟨r, hr, hin⟩ ↦ ?_,
+    fun q hq hin ↦ hE.shared q hq ⟨_, List.mem_append_right _ Call.slot_mem, hin⟩⟩
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact hE.rw.entry (List.mem_append_right _ Call.slot_mem)
+    · obtain rfl := List.mem_singleton.mp hr
+      exact hE.rw.entry (List.mem_append_left _ Call.it_mem)
   rw [List.mem_singleton.mp hr] at hin
-  exact hE.scr p hp ⟨_, List.mem_append_left _ Call.slot_mem, hin⟩
+  exact hE.scr p hp ⟨_, List.mem_append_right _ Call.slot_mem, hin⟩
 
 /-- **`transform` writes none of the slot's bytes** (`hsW`). -/
 theorem Call.ho_slotW (hE : c.EntryAt jt ev tb) : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p := by
   intro p hp hw
   obtain ⟨r, hr, hin⟩ := Call.wr_arg (ev := ev) (tb := tb) hw
-  exact not_both_of_apart ((List.pairwise_append.mp (List.pairwise_cons.mp hE.rw.1.2).2).2.2 r hr _ List.mem_cons_self)
-    (hE.rw.1.1 r (Call.arg_mem hr)).1.1 (hE.rw.1.1 _ Call.slot_mem).1.1 hin hp
+  exact not_both_of_apart (hE.rw.cross' (Call.arg_mem hr) Call.slot_mem) (hE.rw.1.1 r (Call.arg_mem hr)).1.1
+    (hE.rw.entry (List.mem_append_right _ Call.slot_mem)).1.1 hin hp
 
 /-! ## `Fresh`, the sink's bytes and the heap -/
 
@@ -139,7 +143,7 @@ theorem Call.ho_heapOff (h : Pre c) (hE : c.EntryAt jt ev tb) : c.HoEntryHeapOff
   fun q hq ↦ ⟨fun he ↦ hE.heap q (Call.held_rw ⟨_, Call.it_mem, by
       rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩) hq,
     fun hs ↦ hE.heap q (.inr (.inr (.inl (.inr hs)))) hq, fun hA ↦ hE.heap q (Call.held_rw (Call.argR_rw h hA)) hq,
-    fun hs ↦ hE.heap q (Call.held_rw ⟨_, Call.slot_mem, hs⟩) hq⟩
+    fun hs ↦ hE.heap q (Call.held_slot hs) hq⟩
 
 /-- **`Fresh` is off the hand-over's job's regions** (`hFrs`): its frame, the slot, the window's words. -/
 theorem Call.ho_freshRs (h : Pre c) (hE : c.EntryAt jt ev tb)
@@ -157,7 +161,7 @@ theorem Call.ho_freshRs (h : Pre c) (hE : c.EntryAt jt ev tb)
   · exact fr (o := 328) (n := 32) (by decide) hin
   · exact fr (o := 128) (n := 8) (by decide) hin
   · exact fr (o := 152) (n := 1) (by decide) hin
-  · exact hE.fresh p ((Call.ho_slotR4 hE).argSafe h hin).mapped (Call.held_rw ⟨_, Call.slot_mem, hin⟩)
+  · exact hE.fresh p ((Call.ho_slotR4 hE).argSafe h hin).mapped (Call.held_slot hin)
   · exact hw p hin
 
 /-- The hand-over's job's regions hold no byte of a worker's `SCRATCH` cell. -/

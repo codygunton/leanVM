@@ -42,6 +42,8 @@ structure Call where
   h0 : GPowHdr
   t0 : GPow
   m0 : MachineData
+  /-- Where a run that does not return may stop. -/
+  Stp : MachineState → Prop
 
 namespace Call
 

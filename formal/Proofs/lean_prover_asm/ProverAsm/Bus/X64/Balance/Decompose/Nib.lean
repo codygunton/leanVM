@@ -56,12 +56,13 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   rw [hlen] at hmap hnw hstk
   -- The table and a writable region are apart (`RegionsRo.cross'`); two tables may share bytes.
   have hro : RegionsRo σ0 m0 S (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
-      balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (tableRegions balanceRodata) :=
-    hreg.1.mono (List.sublist_append_left _ _) fun _ ht => List.mem_append_left _ ht
+      balanceBlocks m0 a) (tableRegions balanceRodata) :=
+    hreg.1.mono (List.sublist_append_left _ _) fun _ ht =>
+      List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ht))
   have hW : ∀ {x}, x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) →
       x ∈ balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++
-        balanceBlocks m0 a ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := fun hx =>
-    List.mem_append_left _ (List.mem_append_left _ hx)
+        balanceBlocks m0 a := fun hx =>
+    List.mem_append_left _ hx
   have hA : Apart (off (rspOf m0) 8) 64 nibAt 16 :=
     hro.cross' (r := (off (rspOf m0) 8, 64)) (hW (List.mem_append_left _ List.mem_cons_self)) nib_region
   have hR : Apart (reg m0 .rdi) 120 nibAt 16 :=

@@ -85,8 +85,8 @@ theorem callee_below (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
 /-- `IN_TASK`'s byte is off the stack (`Regions`). -/
 theorem task_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬scratchRet m0 S (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
+    (List.mem_append_right _ (List.mem_singleton_self _))
   obtain ⟨⟨hnw, hst⟩, -, -⟩ := hreg
   have hs := pre_stack hpre
   have := hs.1
@@ -289,11 +289,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     OffHeap σ0 m0 T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
   have hmem : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hrs : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-    List.mem_append_left _ (List.mem_append_left _ hmem)
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrs
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 _ hmem
   have hin : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
   have hh := R.task_not_heapy hpre
   refine ⟨fun h => hh (.inl h), fun h => hh (.inr (.inl h)), ?_, fun h => hh (.inr (.inr (.inr h))), ?_,
@@ -302,15 +298,14 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     rcases List.mem_append.mp hr with hr | hr
     · exact hh (.inr (.inr (.inl ⟨r, hr, hxr⟩)))
     · obtain rfl := List.mem_singleton.mp hr
-      have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-        (List.mem_append_left _ hmem) _ (List.mem_cons_self ..)
-      obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+      have hP := ro_apart hpre hmem (List.mem_append_right _ (List.mem_cons_self ..))
+      obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1 _
         (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hreg.1.1 hnwr hP hin hxr
   · intro hf
     have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) → False := fun hd =>
       (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hd).2.2.2
-        ⟨_, List.mem_append_right _ (List.mem_append_left _ hrs), hin⟩
+        ⟨_, List.mem_append_right _ hmem, hin⟩
     rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
     · exact sh (.inl ⟨h2, .inl h⟩)
     · exact sh (.inl ⟨h2, .inr (.inl h)⟩)
@@ -319,7 +314,8 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     · exact sh (.inr (.inr (.inr (.inr h))))
     · exact sh (.inr (.inr (.inr (.inl h))))
     · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _
-        ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ ⟨_, List.mem_append_left _ hrs, hin⟩
+        ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
+        ⟨_, List.mem_append_left _ (List.mem_append_left _ hmem), hin⟩
 
 /-- **A heap byte is none of the `Leaves`'** (their 288 bytes, an argument's region apart from the
 blocks the call may free). -/
@@ -623,7 +619,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       rw [show (c704 t.val).rs.length = 25 from rfl]
       omega))
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hrt hpost hE (clim := [])
-    (fun x h => .inr h) (fun x h _ => hE x h)
+    (fun x h => .inr h) (fun x h _ => hE x h) (RtStep.liveStep hrt hLi hk0 hstep)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) fun hg => by
       have hr25 : r < 25 := (show (c704 t.val).rs.length = 25 from rfl) ▸ R.regions_lt hbr
       exact R.heap_apart hpre hS hAs hAborn (R.cut3_task g) hA hpb.task hr25 hbr hi (hE _ hg))

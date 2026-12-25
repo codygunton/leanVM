@@ -76,11 +76,12 @@ set_option maxRecDepth 100000
 other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
 `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
-`SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); every runtime function (`runtimeSyms`) at `0x401000`. -/
+`SCRATCH`'s `tls_index` at `0x67000` too, `IN_TASK`'s (`tls_folded`; its `@DTPOFF` `0`, the scratches' `off`);
+every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
-    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x69000),
+    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x67000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80070), (".LCPI638_2", 0x80078), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -1045,12 +1046,16 @@ theorem tlsIndex_m :
   exact ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
     mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
 
-/-- `SCRATCH`'s `tls_index` at `0x69000`: mapped, not wrapping, its offset word `0`. -/
+/-- **`IN_TASK`'s and `SCRATCH`'s `tls_index`es are one object here**, as when the linker makes one for the whole
+program: two of `CommitPre`'s and `TransformPre`'s read-only regions share all their bytes. -/
+theorem tls_folded : addrOf scratchTlsIndexLabel = addrOf inTaskTlsIndexLabel := by decide
+
+/-- `SCRATCH`'s `tls_index`, `IN_TASK`'s: mapped, not wrapping, its offset word `0`. -/
 theorem scratchTls_m : TlsIndexAt dm (addrOf scratchTlsIndexLabel) := by
-  rw [show addrOf scratchTlsIndexLabel = (0x69000 : BitVec 64) by decide]
-  exact ⟨mapped_of (hold (ents.length - 1) (by decide)) 16 (by decide), noWrap_of (by decide),
-    mapped_at (hold (ents.length - 1) (by decide)) 8 8 (by decide),
-    (word (ents.length - 1) (by decide) 8 8 (by decide)).trans (by decide)⟩
+  rw [tls_folded]
+  refine ⟨tlsIndex_m.1, ?_, tlsIndex_m.2⟩
+  rw [show addrOf inTaskTlsIndexLabel = (0x67000 : BitVec 64) by decide]
+  exact noWrap_of (by decide)
 
 /-- `SCRATCH`'s `@DTPOFF` is the scratches' `off`, `0`. -/
 theorem scratchDtpoff_scr : ScratchDtpoff scr.off := by unfold ScratchDtpoff; decide
@@ -1478,9 +1483,10 @@ def rsC : List (BitVec 64 × Nat) :=
 declaration's elaboration stays within the default heartbeats. -/
 
 theorem regionsC : RegionsRo σ sC 0 ((locC.msg sC, 8 * (zs 2).length) :: locC.results sC ++
-    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) (tableRegions commitTables) :=
+    [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+    (tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) :=
   regionsRo_of _ _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem scratchPreC : ScratchPre 1 scr (rsC ++ locC.frame sC) := scratchPre _ (by decide +kernel)
@@ -1520,6 +1526,18 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
   · exact mapped_of (hold 53 (by decide)) 72 (by decide)
   · exact mapped_of (hold 54 (by decide)) 8 (by decide)
   · exact mapped_of (hold 55 (by decide)) 40 (by decide)
+
+/-- **`CommitPre` and `TransformPre` hold where two read-only regions share bytes**: the two `tls_index`es are one
+object, and so are three of `run_layers`' tables; the clause before, all these regions pairwise apart, fails. -/
+theorem alias_pre : addrOf scratchTlsIndexLabel = addrOf inTaskTlsIndexLabel ∧
+    CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC ∧
+    TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr ∧
+    ¬ Regions σ sC 0 (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) := by
+  refine ⟨tls_folded, commit_pre, transform_pre, fun h ↦ ?_⟩
+  have hap := (List.pairwise_cons.mp h.2).1 _ List.mem_cons_self
+  revert hap
+  unfold Apart
+  decide
 
 /-! ## `ood_sample` -/
 
@@ -1691,7 +1709,8 @@ theorem transformPre_table_window [Kraken.Labels] {exe : Executable} {rt' : Runt
     -, -, -, -, hR, -⟩ := h
   have mW : (a.w, 8 * (a.windowRows * a.numNtts)) ∈ a.regions (reg m .rdi) (reg m .rsi) ev tb :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hap := hR.cross ht (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
+  have hap := hR.cross (List.mem_append_left _ (List.mem_append_left _ ht))
+    (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
   rw [hw] at hap
   unfold Apart at hap
   dsimp only at hap

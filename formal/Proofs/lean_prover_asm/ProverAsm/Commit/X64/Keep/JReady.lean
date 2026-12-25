@@ -182,18 +182,9 @@ theorem ro_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     have h2 := hstk.2.1
     unfold NoWrap; rw [e]; omega
   have hiT : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ rsK sc m0 msg := inK_mem (by simp [inK])
-  -- `IN_TASK`'s byte is writable: apart from a table (`RegionsRo.cross`), and from the vtables, the round
-  -- constants and the `call_mut` slot in `rwK`'s order
-  have hiW : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ rwK sc m0 msg :=
-    List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
-  have hapT : Apart r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := by
-    simp only [roK, List.mem_append] at hr
-    rcases hr with (hr | hr) | hr
-    · exact hR.cross hr hiW
-    · exact (List.pairwise_append.mp (List.pairwise_append.mp hR.pw).1).2.2 r
-        (List.mem_append_left _ (List.mem_append_right _ hr)) _ List.mem_cons_self
-    · exact (List.pairwise_append.mp (List.pairwise_append.mp hR.pw).1).2.2 r
-        (List.mem_append_right _ hr) _ List.mem_cons_self
+  -- `IN_TASK`'s byte is writable: apart from each read-only region (`RegionsRo.cross`)
+  have hapT : Apart r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 :=
+    hR.cross (List.mem_append_left _ hr) it_rwK
   refine ⟨fun hs ↦ not_both_of_apart (hreg r hrs).1.2 (hreg r hrs).1.1 hsnw hq
       (Fragment.callee_scratchRet hstk hSr hd hs),
     offRt_of (hP.not_own hrt) (GotApart.sub (show GotApart r.1 r.2 from (hreg r hrs).2.2)

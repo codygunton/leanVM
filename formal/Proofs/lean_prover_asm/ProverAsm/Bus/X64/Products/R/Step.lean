@@ -199,8 +199,8 @@ theorem stack_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS
 arguments. -/
 theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬Heapy σ0 m0 T sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
+    (List.mem_append_right _ (List.mem_singleton_self _))
   have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
   rw [BitVec.add_zero] at hmap
   rintro (h | h | ⟨r, hr, hx⟩ | h)
@@ -208,12 +208,11 @@ theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
-  · have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-      (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).2.2
+  · have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).2.2
     exact not_both (region_ok hpre hr).1 hreg.1.1 (hP r hr _ (List.mem_singleton_self _)) hx
       (by unfold InRange; simp)
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (blocks_regions h) ⟨_, List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))),
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))),
       by unfold InRange; simp⟩
 
 /-- **A new region in the heap** of a standard cut whose regions but its read-only ones are the

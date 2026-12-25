@@ -125,7 +125,7 @@ structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 
 /-- **`Stream::pop(out, self, len)`'s failing call** (RDI, RSI, EDX), the stream `st` with entries'
 slice `e` at RSI, on the reads `rd`: the runtime's precondition, the direction flag clear, RSP `8`
-modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes on `rd`; the
+modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes on `rd`, not wrapping; the
 entry at the stream's cursor, if any, a `Vec<F192>` on `rd` (`EntryVecAt`: its length word, which
 the code compares with `len`, the model entry's length); the stream's name on `rd`
 (`StreamNameIn`); `Stream::pop`'s three templates (`PopTemplatesAt`); every byte of `rd` data
@@ -137,7 +137,7 @@ def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Str
     u32Arg m .rdx = len ∧ (∀ q < streamBytes, rd (reg m .rsi + BitVec.ofNat 64 q)) ∧
     (∀ ents, st.entries = some ents → ∀ hn : st.next < ents.size,
       EntryVecAt rd m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next)) ents[st.next]) ∧
-    StreamNameIn rd m.dmem (reg m .rsi) ∧ PopTemplatesAt σ m S ∧
+    StreamNameIn rd m.dmem (reg m .rsi) ∧ PopTemplatesAt σ m S ∧ NoWrap (reg m .rsi) streamBytes ∧
     ∀ p, rd p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       ¬ InRange (reg m .rdi) faultBytes p
 

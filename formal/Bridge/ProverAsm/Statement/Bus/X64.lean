@@ -186,18 +186,13 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
     Prop :=
   TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
-/-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
-some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
-runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
-workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
-memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
-`W`. -/
-def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
-    (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
-  rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
-    (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
-    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
-    Saved m m' ∧ Kept m.dmem m'.dmem ∧
+/-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime and the pool after it as
+`DispatchRt` states, the workers' scratches holding some lines (the pool ready for the caller's next dispatch), the
+callee-saved registers and the mapped memory are kept, and memory changes only where code that dispatches may write
+(`DispatchMem`, the workers' scratches among it) and in `W`. -/
+def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
+  (∃ lines', DispatchRt rt σ σ' pool wp cell T sc taken lines' m m') ∧ Saved m m' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
 /-! ## `gkr::prove_products_with` -/
@@ -237,18 +232,21 @@ thread panicked (`PanicFree`); the constants, the counter and the round constant
 entry, which `drain` needs); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its
 `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`),
 which the code reaches through
-`__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
-are apart, off the stack, none of the runtime's; so are the vtables of the jobs it publishes (`vtableRegions`, which
-`drain` reads after the call's allocations), none of the pool's either (`RodataSafe`); the workers' scratches are
-apart from them and from the constants, and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
-writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
-that a dispatch reads do not wrap around), and so is the vtable of `fill_eq_table`'s job (`DispatchSafe`).
+`__tls_get_addr` after its allocations. The regions and `IN_TASK`'s byte are apart, off the stack, none of the
+runtime's. What no code writes during the call (the `tls_index`, the round constants and the vtables of the jobs it
+publishes, `vtableRegions`, which `drain` reads after the call's allocations) is off the stack, none of the runtime's or
+the pool's (`RodataSafe`) and apart from the regions and `IN_TASK`'s byte, but two of these may share bytes
+(`RegionsRo`, as in `CommitPre`). The workers' scratches are apart from all of them and from the constants, and none of
+their bytes is on the stack (by byte: a line of capacity `0` has no byte, and its address is not stated). The pool's
+memory and the statics a dispatch reads are safe from the call's other writes, the arguments and `IN_TASK`'s byte among
+them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
-  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables)
+  let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
+  let rs := rw ++ ro
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
@@ -256,24 +254,24 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m ∧
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ (busShared ++ vtableRegions (dispatchVtables gkrVtables)) ++
+    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++
+      (busShared ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    DispatchSafe σ S pool wp T sc fillEqVtables (a.regions m) m
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
-def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
     PsPost S σ σ' (a.freed T sc) (reg m .rdx) a.ps sp' bytes m m' ∧
     ProductsAt m'.dmem (reg m .rdi) zp point values ∧ UsizeAt m'.dmem (reg m .rdi) zcap ∧
     Owned S σ σ' (a.freed T sc) m m' zp (24 * zcap)
@@ -282,7 +280,7 @@ def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveProductsLabel)
-    (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp sc a)
+    (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp cell sc a)
 
 /-! ## `gkr::products_into` -/
 
@@ -348,19 +346,24 @@ RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
-`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
-runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
-(the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
-`0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
-`__tls_get_addr` before its first dispatch and its claims' dispatch. The regions, the `tls_index` and `IN_TASK`'s byte
-with them, are apart, off the stack, none of the runtime's. The pool's memory and the statics a dispatch reads are
-safe from the call's other writes, the arguments and the constants among them (`SharedApart`, which also says the
-bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around); the vtables of the jobs are off all of these, and
-no byte of a scratch is on the stack (`DispatchSafe`). -/
+`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter, the round constants and
+its jobs' vtables none of the runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag
+clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK`
+(`inTaskTlsIndexLabel`, offset `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
+`__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
+the stack, none of the runtime's. What no code writes during the call (the `tls_index`, the round constants and the
+vtables `tableVtables` and `fillEqVtables`, which the code and its jobs read after the call's allocations and
+dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`). The
+constants are apart from the regions and `IN_TASK`'s byte (`RodataPre`), but may share bytes with what no code writes.
+The workers' scratches are apart from all of these, and none of their bytes is on the stack.
+The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
+`IN_TASK`'s byte among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do
+not wrap around). -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
-  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -368,27 +371,28 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
-    PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
+    PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata rw m ∧
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
+    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++
+      (busShared ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧
-    SharedApart σ S pool wp T cell sc (rs ++ tableRegions tableRodata) m ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro ++ tableRegions tableRodata) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
+    SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    DispatchSafe σ S pool wp T sc (tableVtables ++ fillEqVtables) rs m
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
-def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
     PsPost S σ σ' (a.freed T sc) (reg m .r8) a.ps sp' bytes m m' ∧
     evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
     VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
@@ -403,7 +407,7 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
-    (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)
+    (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp cell sc a)
 
 /-! ## The theorems -/
 

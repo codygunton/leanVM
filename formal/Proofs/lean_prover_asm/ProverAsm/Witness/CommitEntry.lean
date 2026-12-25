@@ -52,11 +52,10 @@ theorem sinkFrames {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j
     fun _ _ h _ hp ↦ .inl (h ▸ hp), fun d d' _ ↦ hH d d',
     .inl ⟨_, fun _ _ h ↦ h, hrace, hat, hcom, hrf, fun d d' _ ↦ hH d d'⟩⟩
 
-/-- `transform`'s writable regions at `sTr`, with the sink's `call` slot at `0x35028`. -/
+/-- `transform`'s writable regions at `sTr`. -/
 theorem entryRw_tr : entryRw scr aTr nttEv nttTb sTr =
     (off (rspOf sTr) 8, 8) :: ([(0x36000, 48), (0x30000, 40), (0x31000, 16), (0x32000, 32), (0x33000, 8), (nttP, 48),
-      (nttEv, 8), (nttTb, 6144)] ++ sinkSlot aTr ::
-        (inlineDispatchRegions scr transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel])) := by
+      (nttEv, 8), (nttTb, 6144)] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) := by
   rw [entryRw, aTr_regions]
 
 /-- The heap's one block is the job's. -/
@@ -94,7 +93,9 @@ theorem transform_entryAt : TransformEntryAt ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x50
   offJ := fun p hp ↦ by
     rw [entryRw_tr] at hp
     exact not_jobBytes (regionsApart_of _ _ (by decide +kernel)) hp
-  roJ := fun _ p _ hp hJ ↦ absurd hJ (not_jobBytes (regionsApart_of (entryRo jtT) _ (by decide +kernel)) hp)
+  slotJ := fun _ hp ↦
+    not_jobBytes (regionsApart_of [sinkSlot aTr] _ (by decide +kernel)) ⟨_, List.mem_singleton_self _, hp⟩
+  roJ := fun _ p _ hp hJ ↦ absurd hJ (not_jobBytes (regionsApart_of (entryRo aTr jtT) _ (by decide +kernel)) hp)
   heap := fun p hp hH ↦ held_not_job hp (jobBytes_of_heap hH)
   fresh := fun p hm _ hF ↦ by
     rcases hF with ho | hu | ⟨i, -, hl⟩

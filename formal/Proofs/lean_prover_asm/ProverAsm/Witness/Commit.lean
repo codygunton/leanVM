@@ -1715,9 +1715,10 @@ def rsC : List (BitVec 64 × Nat) :=
 declaration's elaboration stays within the default heartbeats. -/
 
 theorem regionsC : RegionsRo σ sC 0 ((locC.msg sC, 8 * (zs 2).length) :: locC.results sC ++
-    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) (tableRegions commitTables) :=
+    [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+    (tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) :=
   RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
 
 theorem scratchPreC : ScratchPre 1 scr (rsC ++ locC.frame sC) := scratchPre _ (by decide +kernel)

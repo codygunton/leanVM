@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Runtime.Join
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # `source::replicate`'s run: its parameters and what holds along it (x86-64)
@@ -122,6 +123,9 @@ def Pre (rt : Runtime) : Prop :=
 /-- The regions `replicate` writes and reads. -/
 def rs : List (BitVec 64 × Nat) := replRegions X.m0 X.numNtts X.held X.msgW (X.sc.tbs 0)
 
+/-- The regions of `rs` that some code writes: all but the `tls_index`. -/
+def rw : List (BitVec 64 × Nat) := replRw X.m0 X.numNtts X.held X.msgW (X.sc.tbs 0)
+
 end
 
 end RX
@@ -153,7 +157,16 @@ theorem msg (h : X.Pre rt) : reg X.m0 .rdx ≠ 0 →
 theorem vt (h : X.Pre rt) : VtablesAt X.m0.dmem replicateVtables := h.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem inline (h : X.Pre rt) : InlineDispatchPre X.S X.σ X.T X.pool X.wp X.sc replicateVtables X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem regions (h : X.Pre rt) : Regions X.σ X.m0 X.S (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem regionsRo (h : X.Pre rt) :
+    RegionsRo X.σ X.m0 X.S X.rw (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ replRo) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+/-- A region of the call's: off the stack, none of the runtime's, apart from the GOT slots. -/
+theorem entry (h : X.Pre rt) {r : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) :
+    OffStack X.m0 X.S r.1 r.2 ∧ (∀ i < r.2, ¬ X.σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+  h.regionsRo.entry (by
+    unfold RX.rs replRegions at hr
+    rw [List.append_assoc] at hr
+    exact hr)
 theorem scratchPre (h : X.Pre rt) : ScratchPre X.T X.sc (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem panicFree (h : X.Pre rt) : PanicFree X.S (X.rs ++ replRo ++ X.sc.regions X.T) X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -174,16 +187,30 @@ theorem stackOk (h : X.Pre rt) : StackOk X.m0 X.S := h.rtPre.1
 /-! ### The regions -/
 
 theorem win_mem : winRegion X.w X.numNtts X.held ∈ X.rs ++ replRo := by
-  simp [RX.rs, replRegions, RX.w]
+  simp [RX.rs, replRegions, replRw, RX.w]
 
 theorem it_mem : (X.it, 1) ∈ X.rs ++ replRo := by
-  simp [RX.rs, replRegions, RX.it]
+  simp [RX.rs, replRegions, replRw, RX.it]
+
+/-- The window's words are a region some code writes. -/
+theorem win_rw : winRegion X.w X.numNtts X.held ∈ X.rw := by
+  simp [RX.rw, replRw, RX.w]
+
+/-- `IN_TASK`'s byte is a region some code writes. -/
+theorem it_rw : (X.it, 1) ∈ X.rw := by
+  simp [RX.rw, replRw, RX.it]
+
+/-- The message held apart is among the regions some code writes. -/
+theorem msg_rw (hd : reg X.m0 .rdx ≠ 0) : (reg X.m0 .rdx, 8 * X.msgW.length) ∈ X.rw := by
+  unfold RX.rw replRw
+  rw [ite_eq_right hd]
+  simp
 
 theorem tls_mem : (addrOf inTaskTlsIndexLabel, 16) ∈ X.rs ++ replRo := by
   simp [RX.rs, replRegions, tlsIndexRegions]
 
 theorem msg_mem (hd : reg X.m0 .rdx ≠ 0) : (reg X.m0 .rdx, 8 * X.msgW.length) ∈ X.rs ++ replRo := by
-  unfold RX.rs replRegions
+  unfold RX.rs replRegions replRw
   rw [ite_eq_right hd]
   simp
 
@@ -208,17 +235,17 @@ theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
 /-- A region's byte: off the stack, not the runtime's, off the GOT. -/
 theorem region_byte (h : X.Pre rt) {r : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ scratchRet X.m0 X.S q ∧ ¬ X.σ.own q ∧ GotApart q 1 := by
-  obtain ⟨ho, hown, hg⟩ := h.regions.1 r hr
+  obtain ⟨ho, hown, hg⟩ := h.entry hr
   refine ⟨Fragment.not_scratchRet_of_offStack h.stackOk ho hq, ?_, GotApart.mono hg fun p hp ↦ by
     rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hp]; exact hq⟩
   rw [← eq_add_off (a := r.1) (q := q)]
   exact hown _ hq
 
-/-- Two distinct regions share no byte. -/
-theorem region_apart (h : X.Pre rt) {r r' : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) (hr' : r' ∈ X.rs ++ replRo)
+/-- Two distinct regions that some code writes share no byte. -/
+theorem region_apart (h : X.Pre rt) {r r' : BitVec 64 × Nat} (hr : r ∈ X.rw) (hr' : r' ∈ X.rw)
     (hne : r ≠ r') {q : BitVec 64} (hq : InRange r.1 r.2 q) (hq' : InRange r'.1 r'.2 q) : False :=
-  not_both_of_apart (pairwise_of_mem (fun _ _ h ↦ by unfold Apart at *; omega) h.regions.2 hr hr' hne)
-    (h.regions.1 r hr).1.1 (h.regions.1 r' hr').1.1 hq hq'
+  not_both_of_apart (pairwise_of_mem (fun _ _ h ↦ by unfold Apart at *; omega) h.regionsRo.pw hr hr' hne)
+    (h.regionsRo.1.1 r hr).1.1 (h.regionsRo.1.1 r' hr').1.1 hq hq'
 
 /-- A region's byte is in no scratch. -/
 theorem region_sc (h : X.Pre rt) {r s : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) (hs : s ∈ X.sc.regions X.T)

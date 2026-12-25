@@ -84,12 +84,12 @@ def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
 abbrev Entry [Kraken.Labels] (c : Call) : Prop := ArgsPre c.rt c.S c.σ c.p c.hc c.hd c.ha c.m0
 
 /-- The runtime at `σ'` in `d`: its state, its memory heapish, the function's live blocks `blocks`
-before the caller's, each handed out from the entry; the hole left alone since the entry. -/
+and the caller's, in some order, each of the function's handed out from the entry; the hole left alone since the entry. -/
 structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
   at' : RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p
-  live : σ'.live = blocks ++ c.σ.live
+  live : σ'.live.Perm (blocks ++ c.σ.live)
   handed : ∀ b ∈ blocks, Handed (c.S + argsFrame) c.σ σ' (fun _ ↦ False) c.m0 d b.1 b.2
   hole : HoleKept c.m0 d
 
@@ -383,7 +383,7 @@ theorem RtNow.heapish {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Machin
 theorem RtNow.safe {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) {i : Nat} (hi : i < b.2) :
     ByteSafe σ' (b.1 + BitVec.ofNat 64 i) :=
-  safe_live hrt.at' (by rw [hrt.live]; exact List.mem_append_left _ hb) hi
+  safe_live hrt.at' (hrt.live.mem_iff.2 (List.mem_append_left _ hb)) hi
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
@@ -397,11 +397,11 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live], fun b hb => ?_,
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive]; exact hrt.live, fun b hb => ?_,
     hrt.hole.trans hh⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
-  have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb
+  have hbl : b ∈ σ''.live := by rw [hlive]; exact hrt.live.mem_iff.2 (List.mem_append_left _ hb)
   exact hpost.2.2.1.1 b hbl i hi
 
 /-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
@@ -418,7 +418,7 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live]; rfl,
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive]; exact hrt.live.cons _,
     fun b hb => ?_, hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb
@@ -433,7 +433,7 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
   · obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
     refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
     have hbl : b ∈ σ''.live := by
-      rw [hlive, hrt.live]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hb)
+      rw [hlive]; exact List.mem_cons_of_mem _ (hrt.live.mem_iff.2 (List.mem_append_left _ hb))
     exact hpost.2.2.1.1 b hbl i hi
 
 /-- The footprint of a call into the runtime at `σ'` from `d1`. -/

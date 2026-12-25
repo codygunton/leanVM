@@ -568,8 +568,14 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr)
         rw [h3] at hx
         exact (hpsN _ (inRange_add_self hi)).2.2.2.2 hx
+  /- the live blocks after it: the proof's block the old one, or handed out -/
+  have hN : LiveStep σ0 m0 T sc.lines (freedB a) σ σ' := fun b hb =>
+    ((hswap b).mp hb).imp And.left fun hnew x hx => by
+      rcases hmoved with heq | hh
+      · exact (hold x ⟨b, heq ▸ hnew, hx⟩).1
+      · exact handed_from hrt hk0 (hh b hnew) (fun y hy => (hold y hy).1) hx
   obtain ⟨hce, hrt2⟩ := rt_callEffE (B := Rv) (p := 26) (g' := g) hpre hSr hA hm hr (List.Subset.refl _) hrt hpost
-    (E := InRegions (pv.block 1)) (fun x hx => (hold x hx).1) hGc hG'c hapc
+    (E := InRegions (pv.block 1)) (fun x hx => (hold x hx).1) hGc hG'c hN hapc
   /- the new block -/
   have hpsAt2 : PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp x) bytes
       st2.data := by

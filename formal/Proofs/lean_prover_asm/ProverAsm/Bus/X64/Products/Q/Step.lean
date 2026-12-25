@@ -16,9 +16,8 @@ Each step takes a cut of `Q` carrying `PQ` to the next, its callee's contract a 
 - `q_rtcall`: a call of the runtime (`posix_memalign`, `malloc`, a `RawVec`'s growth, `coarsen`'s and
   `eq_table`'s allocations) entered from the local area's base, the leaf's writes the stack's, the
   bytes the callee is given (`G`) in the leaf's call ranges in the stack and not the runtime's after
-  it; the call's effect by `rt_callEffE`, `PQ` after it by `PQ.rtCall`;
-- `handed_off`: a block a runtime call hands out holds no byte of the entry's stack, so it keeps
-  `LiveOff`.
+  it, the blocks it hands out memory a call may change (`LiveStep`), so off the stack (`LiveOff`); the
+  call's effect by `rt_callEffE`, `PQ` after it by `PQ.rtCall`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Q
@@ -35,25 +34,6 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-
-/-- **A block a runtime call hands out is off the entry's stack** (`Handed`, the caller giving
-nothing), the call entered at `d1` with the runtime at `σ` along the dispatches and memory kept
-mapped since the entry: each byte was the runtime's (memory a call may change, or a block it may
-free) or not data memory. -/
-theorem handed_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ σ' : RtState}
-    {d1 d2 : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1) (hk : Kept m0.dmem d1.dmem)
-    {Sr : Nat} {q : BitVec 64} {n : Nat} (h : Handed Sr σ σ' (fun _ => False) d1 d2 q n) :
-    ∀ i < n, ¬scratchRet m0 S (q + BitVec.ofNat 64 i) := fun i hi => by
-  rcases (h.2.2 i hi).1 with ho | hn | hf
-  · exact rtMemT_not_stack hpre (hrt.2.2 _ ho)
-  · refine new_not_stack hpre (.inr ?_)
-    unfold Unm
-    cases h0 : m0.dmem.get? (q + BitVec.ofNat 64 i)
-    · rfl
-    · have := hk _ (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp hn] at this
-      cases this
-  · exact hf.elim
 
 /-- `PQP` with a ghost it does not read (`PQG`, `BaseG`) set. -/
 theorem PQP.set (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
@@ -77,13 +57,12 @@ theorem pool_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVe
       ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ x := by
   have hd := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl ⟨hx.1, .inl hx.2⟩))
-  refine ⟨fun h => R.heap_not_pool hpre h (.inl hx), fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩,
+  refine ⟨fun h => R.heap_not_pool hpre h (.inl hx), fun ⟨r, hr, hxr⟩ => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
   rcases List.mem_append.mp hr with hr | hr
-  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ hr))))
+  · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
   · obtain rfl := List.mem_singleton.mp hr
-    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))
+    exact poolMem_not_rc hpre ⟨hx.1, .inl hx.2⟩ hxr
 
 /-- **`PQP` across writes to the stack, off the heap (`BL.OffHeap`: `IN_TASK`'s byte, the wake
 loop's parker words) and to the `Pool`** (a publication's, the join's), under ghosts `g'` that keep
@@ -247,8 +226,8 @@ abbrev PQA [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Machin
 may stop at `Stp`, as `SpecOrStop`), entered from the local area's base, the leaf's writes the stack's (`lim`): the call's
 precondition from the runtime at `σ` along the dispatches (`hPc`); after it (`hQc`) the runtime at
 `σ'` (`RtPost`) keeping the live blocks, the bytes `G` it is given in the leaf's call ranges `clim`,
-which are the stack's (`hclimS`), none of them the runtime's after it, the blocks it hands out off
-the stack, `B`'s new regions, aliases and bounds and `X'`. `A`'s regions from 25 on are off the
+which are the stack's (`hclimS`), none of them the runtime's after it, the blocks it hands out memory
+a call may change (`LiveStep`), `B`'s new regions, aliases and bounds and `X'`. `A`'s regions from 25 on are off the
 call's footprint and the stack (`hown`); its own dirty ranges and the leaf's and the callee's ranges
 as `pcall` has them (`hlim`); the ghosts `PQG` kept (`hg`). The pool ready with the workers' array as
 at the entry (`BL.PoolNowA`) before and after: the leaf writes the stack, the call the runtime's
@@ -284,7 +263,7 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     (hQc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ∀ st2 : MachineState, Qc σr st1.data st2.data → ∃ σ' G, RtPost rt Sr σr σ' G st1.data st2.data ∧
         KeepsLive σr σ' ∧ (∀ x, G x → InLim (A.envAt k g st.data) clim x) ∧ (∀ x, G x → ¬σ'.own x) ∧
-        (∀ b ∈ σ'.live, b ∈ σr.live ∨ ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)) ∧
+        LiveStep σ0 m0 T sc.lines (freedB a) σr σ' ∧
         st2.data.df = false ∧
         Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
         (∀ q ∈ B.aliases.tail,
@@ -337,13 +316,15 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       (h.resolve_right id)
   obtain ⟨hce, hrt2⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
     (List.Subset.refl _) hrt hpost (E := fun _ => False) (fun _ h => h.elim) (fun x h => .inl (hGc x h))
-    (fun x h ho => (hGo x h ho).elim) hap
+    (fun x h ho => (hGo x h ho).elim) hnl hap
   have hGs : ∀ x, G x → scratchRet m0 S x := fun x h => hclimS x (hGc x h)
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact (hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     ⟨σ', hpost, hkl, fun x h ⟨c, hc, hxc⟩ => by
       obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxc
-      exact hlo c hc i hi (hGs _ h), hnl, hrt2, hX' hrt2⟩
+      exact hlo c hc i hi (hGs _ h),
+      fun b hb => (hnl b hb).imp_right fun h i hi => rtMemT_not_stack hpre (h _ (inRange_add_self hi)),
+      hrt2, hX' hrt2⟩
     (fun x h hx => regionsRc_not_stack hpre hx (hGs x h))
     (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)).pl fun _ _ h => ⟨h, hak2⟩
 
@@ -376,7 +357,7 @@ theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     (hQc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ∀ st2 : MachineState, Qc σr st1.data st2.data → ∃ σ' G, RtPost rt Sr σr σ' G st1.data st2.data ∧
         KeepsLive σr σ' ∧ (∀ x, G x → InLim (A.envAt k g st.data) clim x) ∧ (∀ x, G x → ¬σ'.own x) ∧
-        (∀ b ∈ σ'.live, b ∈ σr.live ∨ ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)) ∧
+        LiveStep σ0 m0 T sc.lines (freedB a) σr σ' ∧
         st2.data.df = false ∧
         Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
         (∀ q ∈ B.aliases.tail,
@@ -454,8 +435,7 @@ theorem poolMem_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hs
     cases hs
-  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ hr')))), hxr⟩
+  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ hr'), hxr⟩
   · obtain ⟨r, hr', hxr⟩ := blocks_regions h
     exact hr ⟨r, List.mem_append_left _ hr', hxr⟩
 
