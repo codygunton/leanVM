@@ -205,35 +205,37 @@ theorem QPl.now {i : Nat} (h : qPhase i = 0) {σ : RtState} {d : DataMem} :
 /-- `QPl` is kept across writes to the stack. -/
 theorem qPl_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (i : Nat) :
     PlStack m0 S (QPl σ0 m0 T pool wp cell sc a i) := fun σ d d' R h hk hs hR => by
-  refine ⟨?_, fun q hq => (hs q fun hr => ?_).trans (h.2 q hq)⟩
+  refine ⟨?_, fun h2 q hq => (hs q fun hr => ?_).trans (h.2 h2 q hq)⟩
   · have h1 := h.1
     split at h1
     · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_now hpre σ d d' R h1 hk hs hR
     · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_mid hpre σ d d' R h1 hk hs hR
-  · exact PoolFoot.not_stack hpre (hR q hr) (.inr (.inl hq))
+  · exact PoolFoot.not_stack hpre (hR q hr) (.inr (.inl ⟨h2, hq⟩))
 
 /-- **`QPl`'s pool as `PoolMid`** at a phase `j` after a dispatch's publication, from an earlier
 phase: the pool ready now is between a publication and the join (`PoolMid.of_now`), for more offsets
 written (`PoolMid.mono`). -/
-theorem QPl.toMid {i j : Nat} (h : qPhase i ≤ qPhase j) {σ : RtState} {d : DataMem}
+theorem QPl.toMid (h2 : 2 ≤ T) {i j : Nat} (h : qPhase i ≤ qPhase j) {σ : RtState} {d : DataMem}
     (hp : QPl σ0 m0 T pool wp cell sc a i σ d) :
     PoolMid (PhOff (qPhase j)) σ0 m0 σ T pool wp cell sc (freedB a) d := by
   have h1 := hp.1
   split at h1
-  · exact PoolMid.of_now h1
+  · exact PoolMid.of_now h2 h1
   · exact PoolMid.mono h1 fun _ => PhOff.mono h
 
-/-- **`QPl` at a later phase** at the same memory (`QPl.toMid`). -/
-theorem QPl.mono {i j : Nat} (h : qPhase i ≤ qPhase j) {σ : RtState} {d : DataMem}
+/-- **`QPl` at a later phase** at the same memory (`PoolMid.mono`), no dispatch published between the two. -/
+theorem QPl.mono {i j : Nat} (h : qPhase i ≤ qPhase j ∧ (qPhase i = 0 → qPhase j = 0)) {σ : RtState} {d : DataMem}
     (hp : QPl σ0 m0 T pool wp cell sc a i σ d) : QPl σ0 m0 T pool wp cell sc a j σ d := by
   refine ⟨?_, hp.2⟩
   by_cases hj : qPhase j = 0
   · have h1 := hp.1
-    simp only [show qPhase i = 0 by omega, ↓reduceIte] at h1
+    simp only [show qPhase i = 0 by have := h.1; omega, ↓reduceIte] at h1
     simp only [hj, ↓reduceIte]
     exact h1
   · simp only [hj, ↓reduceIte]
-    exact hp.toMid h
+    have h1 := hp.1
+    simp only [show qPhase i ≠ 0 from fun h0 => hj (h.2 h0), ↓reduceIte] at h1
+    exact PoolMid.mono h1 fun _ => PhOff.mono h.1
 
 /-- **At cut `A` of `Q`** under ghosts `g`: `PQP` with the pool as `A`'s phase states it (`QPl`)
 and the cut's own facts `X`. -/
@@ -285,7 +287,7 @@ def QLeaves (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData
 
 /-- **A leaf at a cut `B` of `Bs`**, its side conditions decided (`edgeQK`), the edge's ghosts none of
 those `A`'s own facts read (`qKc`), which hold at `A` (`hX`: `StableQ`) and give `B`'s (`hsub`), the
-pool's phase no earlier at `B` (`QPl.mono`): `q_nextK`. -/
+pool's phase no earlier at `B`, with no publication in between (`QPl.mono`): `q_nextK`. -/
 theorem q_leafEdge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {Bs : List Cut2} (hB : B ∈ Bs) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
@@ -295,7 +297,8 @@ theorem q_leafEdge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hq : edgeQK σ A B p lim = true)
-    (hK : σ.all (fun q => !qKc A.i q.1) = true) (hph : qPhase A.i ≤ qPhase B.i) :
+    (hK : σ.all (fun q => !qKc A.i q.1) = true)
+    (hph : qPhase A.i ≤ qPhase B.i ∧ (qPhase A.i = 0 → qPhase B.i = 0)) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held Xc Bs) st' :=
   have h := q_next hpre hS (qPl_stack hpre A.i) hA hm hpc hok (Bool.and_eq_true _ _ ▸ hq).1
     fun _ _ hx => hsub _ _ _ (stableQ_next hpre hS hX hA hm hok (Bool.and_eq_true _ _ ▸ hq).1 hK hx)
@@ -307,7 +310,8 @@ def StableW (m0 : MachineData) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell
     (a : ProductsArgs) (K : Nat → Bool) (X : RtState → (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ σr g g' d d' (W : BitVec 64 → Prop), (∀ j, K j = true → g' j = g j) → Kept d.dmem d'.dmem →
     SameOutside d.dmem d'.dmem W →
-    (∀ x, W x → scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨ InRange pool poolBytes x) →
+    (∀ x, W x → scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨
+      2 ≤ T ∧ InRange pool poolBytes x) →
     X σr g d → X σr g' d'
 
 theorem StableW.stableQ {K : Nat → Bool} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
@@ -316,7 +320,7 @@ theorem StableW.stableQ {K : Nat → Bool} {X : RtState → (Nat → BitVec 64) 
 
 /-- **A byte of a `Pool` range a leaf writes in phase `p`** (`limW`'s third case), the `Pool` region
 26's base `pool`: `pool + i` with `i` at the phase's offsets. -/
-theorem poolLim_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
+theorem poolLim_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hT : 2 ≤ T) {A : Cut2}
     {g : Nat → BitVec 64} {d : MachineData} (hA26 : A.rs[26]? = some (229, poolBytes)) (hpool : g 229 = pool)
     {ph lo hi : Nat} (hle : hi ≤ poolBytes)
     (hall : ∀ i ∈ List.range' lo (hi - lo), phOffB ph i = true) {x : BitVec 64}
@@ -327,7 +331,7 @@ theorem poolLim_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : C
   change (A.regions g)[26]? = some (b, sz) at hrb
   rw [R.regions_some hA26, hpool] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
+  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := (pre_poolAt hpre hT).2.2.2.1
   refine ⟨x.toNat - pool.toNat, by omega, phOffB_iff.mp (hall _ (List.mem_range'_1.mpr ⟨by omega, by omega⟩)), ?_⟩
   exact BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
 
@@ -346,7 +350,7 @@ theorem limW_cases {ph : Nat} {q : Nat × Nat × Nat} (hq : limW ph q = true) :
 
 /-- **A byte a leaf writes in phase `p`** (`limW`), the `Pool` region 26's base `pool`: the stack's,
 `IN_TASK`'s byte, or `pool + i` with `i` at the phase's offsets. -/
-theorem limW_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
+theorem limW_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) (hT : 2 ≤ T)
     {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineData} (hfx : Fixed m0 48 g) (hb : Base m0 g d)
     (htask : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) (hA24 : A.rs[24]? = some (taskG, 1))
     (hA26 : A.rs[26]? = some (229, poolBytes)) (hpool : g 229 = pool) {ph : Nat} {q : Nat × Nat × Nat}
@@ -363,17 +367,17 @@ theorem limW_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     obtain rfl : x = g taskG := BitVec.eq_of_toNat_eq (by simp only at h1 h2; omega)
     rw [htask]
     exact .inr (.inl (BL.task_off hpre))
-  · exact .inr (.inr (poolLim_byte hpre hA26 hpool hle hall hx))
+  · exact .inr (.inr (poolLim_byte hpre hT hA26 hpool hle hall hx))
 
-/-- **A leaf writing the `Pool`** at a cut `B` of `Bs` (`edgeW`), the `Pool`'s address ghost 229
+/-- **A leaf writing the `Pool`** at a cut `B` of `Bs` (`edgeW`), the `Pool`'s address ghost 229 and two threads
 by `A`'s own facts (`hpool`), which hold at `A` and are kept by such writes (`hX`: `StableW`) and
 give `B`'s (`hsub`): `q_edgeW`, the pool after the writes by `PoolMid.write`. -/
 theorem q_leafPool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : Apart pool poolBytes wp (workerBytes * T))
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T))
     {A B : Cut2} {Bs : List Cut2} (hB : B ∈ Bs) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hX : StableW m0 S σ0 T pool wp cell sc a (qKc A.i) (Xc A)) (hsub : ∀ σr g d, Xc A σr g d → Xc B σr g d)
-    (hpool : ∀ σr g d, Xc A σr g d → g 229 = pool)
+    (hpool : ∀ σr g d, Xc A σr g d → g 229 = pool ∧ 2 ≤ T)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : QAt k rt S σ0 m0 T pool wp cell sc a kr sp bytes held (Xc A) A g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
@@ -386,19 +390,21 @@ theorem q_leafPool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   have hAs' := std_of hAs
   have hb := hA.p.1
   have hg : ∀ j, PQG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_pqg hpq _ hj
-  have hp229 : g 229 = pool := let ⟨_, hσ⟩ := hA.p.2.rt; hpool _ _ _ hσ.2.2.2.2.2.2.2
+  obtain ⟨hp229, hT⟩ : g 229 = pool ∧ 2 ≤ T := let ⟨_, hσ⟩ := hA.p.2.rt; hpool _ _ _ hσ.2.2.2.2.2.2.2
   have hby : ∀ q ∈ lim, ∀ x, InLim (A.envAt k g st.data) [q] x → scratchRet m0 S x ∨
       BL.OffHeap σ0 m0 T pool wp cell sc a x ∨ ∃ i < poolBytes, PhOff (qPhase B.i) i ∧ x = pool + BitVec.ofNat 64 i :=
-    fun q hq x hx => limW_byte hpre hS hAs' hA.fixed hb hA.p.2.task hA24 hA26 hp229 (List.all_eq_true.mp hlim q hq) hx
+    fun q hq x hx => limW_byte hpre hS hT hAs' hA.fixed hb hA.p.2.task hA24 hA26 hp229
+      (List.all_eq_true.mp hlim q hq) hx
   have hone : ∀ x, InLim (A.envAt k g st.data) lim x → ∃ q ∈ lim, InLim (A.envAt k g st.data) [q] x :=
     fun x ⟨q, hq, h⟩ => ⟨q, hq, q, List.mem_singleton_self _, h⟩
   have hW : ∀ x, InLim (A.envAt k g st.data) lim x →
-      scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨ InRange pool poolBytes x := fun x hx => by
+      scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨
+        2 ≤ T ∧ InRange pool poolBytes x := fun x hx => by
     obtain ⟨q, hq, h⟩ := hone x hx
     rcases hby q hq x h with h | h | ⟨i, hi, -, rfl⟩
     · exact .inl h
     · exact .inr (.inl h)
-    · exact .inr (.inr (inRange_add_self hi))
+    · exact .inr (.inr ⟨hT, inRange_add_self hi⟩)
   have hPW : PoolW (PhOff (qPhase B.i)) T pool wp cell sc (InLim (A.envAt k g st.data) lim) := fun x hx hf => by
     obtain ⟨q, hq, h⟩ := hone x hx
     rcases hby q hq x h with h | h | h
@@ -418,13 +424,13 @@ theorem q_leafPool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
         · exact .inr fun x hx => .inl (R.task_dirty (R.regions_some hA24) (R.regions_some hB24)
             (List.contains_iff_mem.mp hBd) (hg taskG (.inr (.inl rfl))) hx)
         · refine .inr fun x hx => .inr ?_
-          obtain ⟨i, hi, -, rfl⟩ := poolLim_byte hpre hA26 hp229 hle hall hx
-          exact hp_pool (inRange_add_self hi))
+          obtain ⟨i, hi, -, rfl⟩ := poolLim_byte hpre hT hA26 hp229 hle hall hx
+          exact hp_pool ⟨hT, inRange_add_self hi⟩)
     hW (Pl' := QPl σ0 m0 T pool wp cell sc a B.i)
     (fun σr hpl hso => ⟨by
       simp only [hB0, ↓reduceIte]
-      exact PoolMid.write hpre hpw (QPl.toMid hph hpl) (hm.kept_ro hA.wf) hso hPW,
-      fun q hq => ((PoolW.agree hpre hpw hPW hso).2.1 q (.inl hq)).trans (hpl.2 q hq)⟩)
+      exact PoolMid.write hpre hpw (QPl.toMid hT hph hpl) (hm.kept_ro hA.wf) hso hPW,
+      fun h2 q hq => ((PoolW.agree hpre h2 hpw hPW hso).2.1 q (.inl hq)).trans (hpl.2 h2 q hq)⟩)
     (fresh2_none hlen) (aliasOk_spec hal hA.m) (fun q hq => by rw [List.isEmpty_iff.mp hbd] at hq; cases hq) hg
     (fun σr _ hx => hsub _ _ _ (hX σr g _ st.data st'.data _
       (fun j hj => BL.gOf_out (fun q hq e => by
@@ -457,10 +463,16 @@ def panicZ : SBool :=
   .cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 23 0 8) (.lit 1)) (.bin .shl .W64 (.load 23 0 8) (.lit 1)))
     (.lit 0)
 
-/-- **A condition no leaf of `Q` meets**: a `OnceLock` setup's branch (`onceTq`, `oncePq`) or
-`panic_count`'s slow path (`panicZ` false, or its negation true). -/
+/-- Fewer than two threads (`TOPOLOGY`'s two counts, constant region 21): a dispatch's test before `POOL` is read. -/
+def thrQ : SBool :=
+  (SBool.cmp .ult .W64 (.bin .add .W64 (.load 21 8 8) (.load 21 0 8)) (.lit 1)).or
+    (.cmp .eq .W64 (.bin .add .W64 (.load 21 8 8) (.load 21 0 8)) (.lit 1))
+
+/-- **A condition no leaf of `Q` meets**: a `OnceLock` setup's branch (`onceTq`; `oncePq` past the threads'
+test, `thrQ` false) or `panic_count`'s slow path (`panicZ` false, or its negation true). -/
 def deadC (cs : List (SBool × Bool)) : Bool :=
-  cs.contains (onceTq, true) || cs.contains (oncePq, true) || cs.contains (panicZ, false) ||
+  cs.contains (onceTq, true) || (cs.contains (oncePq, true) && cs.contains (thrQ, false)) ||
+    cs.contains (panicZ, false) ||
     cs.contains (.not panicZ, true)
 
 omit [Host] in
@@ -471,18 +483,37 @@ theorem inRange_offQ {b : BitVec 64} {o i n : Nat} (h : o + i < n) :
     BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.lt_of_le_of_lt (Nat.add_le_add (Nat.mod_le _ _) (Nat.mod_le _ _)) h)
 
-/-- **The statics as at a ready pool** in every phase: `TOPOLOGY`'s and `POOL`'s `Once` words `0`,
-no thread panicking. -/
+/-- `TOPOLOGY`'s counts at an environment whose region 21 it is: `thrQ` is false only with two threads. -/
+theorem thrQ_two {env : Env} (h21 : env.base 21 = addrOf topologyLabel) {T : Nat}
+    (ht : TopologyAt T env.mem0) (h : thrQ.eval env = false) : 2 ≤ T := by
+  obtain ⟨perf, eff, hp, he, -, hT, -⟩ := ht
+  have hl : ∀ {o v : Nat}, WordAt env.mem0 (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v →
+      env.load 21 o 8 = BitVec.ofNat 64 v := fun {o v} hw => by
+    rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h21, hw.2]
+  have hx : (Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env = BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
+    show BinOp.apply .add .W64 (env.load 21 8 8) (env.load 21 0 8) = _
+    rw [hl he, hl (o := 0) (by rw [BitVec.add_zero]; exact hp), ProverX64V3Clmul.Trace.add_ofNat_apply]
+    apply BitVec.eq_of_toNat_eq
+    simp
+  have hm : (eff + perf) % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
+  simp only [thrQ, SBool.eval, hx, Sym.eval, ProverX64V3Clmul.Trace.ult_apply hm (by decide : 1 < 2 ^ 64),
+    ProverX64V3Clmul.Trace.eq_apply hm (by decide : 1 < 2 ^ 64), Bool.or_eq_false_iff,
+    decide_eq_false_iff_not] at h
+  have := Nat.mod_le (eff + perf) (2 ^ 64)
+  omega
+
+/-- **The statics as at a ready pool** in every phase: `TOPOLOGY`'s and, with two threads, `POOL`'s `Once` words
+`0`, no thread panicking. -/
 theorem QPl.statics {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
-    WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ NoPanic d := by
+    TopologyAt T d ∧ (2 ≤ T → WordAt d (addrOf poolLabel + 8#64) 4 0) ∧ NoPanic d := by
   obtain ⟨h1, -⟩ := h
   split at h1
-  · obtain ⟨_, ⟨⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -⟩, -⟩ := h1
-    exact ⟨ht, hp8, hnp⟩
-  · obtain ⟨d0, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -, -, hst, -⟩ := h1
-    refine ⟨ht.of_agree fun j hj => hst _ (.inr (.inl (.inl (inRange_offQ (by
-        simp only [ProverAsm.Runtime.topoBytes]; omega))))),
-      hp8.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inl (inRange_offQ (by
+  · obtain ⟨_, ⟨⟨ht, hpp, -, -, -, -, -, -, hnp⟩, -⟩, -⟩ := h1
+    exact ⟨ht, fun h2 => (hpp h2).pool.2.1, hnp⟩
+  · obtain ⟨-, d0, ⟨ht, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -, -, hst, -⟩ := h1
+    refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun j hj =>
+        hst _ (.inr (.inl (.inl (ProverAsm.Commit.X64.inRange_add _ hj)))),
+      fun _ => hp8.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inl (inRange_offQ (by
         simp only [ProverAsm.Runtime.poolStaticBytes]; omega)))))),
       hnp.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inr ?_))))⟩
     rw [show addrOf globalPanicCountLabel + BitVec.ofNat 64 j =
@@ -518,24 +549,26 @@ theorem q_leafDead {A : Cut2} (hAs : stdB A = true) {kr : Script (List E × List
     (hA : QAt k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X A g st)
     {cs : List (SBool × Bool)} (hc : CondsOk (A.envAt k g st.data) cs) (hd : deadC cs = true) : False := by
   obtain ⟨σ, hσ⟩ := hA.p.2.rt
-  obtain ⟨ht, hp8, hnp⟩ := QPl.statics hσ.2.2.2.1
+  obtain ⟨htop, hp8, hnp⟩ := QPl.statics hσ.2.2.2.1
+  obtain ⟨_, _, -, -, ht, -⟩ := id htop
   have hS := std_of hAs
   have hT := hS.const_base rfl hA.m 11 (by decide)
   have hP := hS.const_base rfl hA.m 12 (by decide)
   have hG := hS.const_base rfl hA.m 13 (by decide)
   have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load4_zeroQ (by
     rw [show (21 : Nat) = 10 + 11 from rfl, hT]; exact ht)
-  have e1 : (A.envAt k g st.data).load 22 8 4 = 0 := load4_zeroQ (by
-    rw [show (22 : Nat) = 10 + 12 from rfl, hP]; exact hp8)
+  have e1 : 2 ≤ T → (A.envAt k g st.data).load 22 8 4 = 0 := fun h2 => load4_zeroQ (by
+    rw [show (22 : Nat) = 10 + 12 from rfl, hP]; exact hp8 h2)
   have e2 : (A.envAt k g st.data).load 23 0 8 = 0 := load8_zeroQ (by
     rw [show (23 : Nat) = 10 + 13 from rfl, hG, BitVec.add_zero]; exact hnp)
-  simp only [deadC, Bool.or_eq_true, List.contains_iff_mem] at hd
-  rcases hd with ((h | h) | h) | h
+  simp only [deadC, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem] at hd
+  rcases hd with ((h | ⟨h, ht2⟩) | h) | h
   · have := mem_of_allOf hc h
     simp only [onceTq, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e0] at this
     exact absurd this (by decide)
   · have := mem_of_allOf hc h
-    simp only [oncePq, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e1] at this
+    simp only [oncePq, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply,
+      e1 (thrQ_two hT htop (mem_of_allOf hc ht2))] at this
     exact absurd this (by decide)
   · have := mem_of_allOf hc h
     simp only [panicZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e2] at this

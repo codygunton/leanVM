@@ -204,8 +204,9 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
   obtain ⟨hRo, hRg⟩ := hR σ hrt hx
   have hrt' := hrt.frame hs hk (fun x hx => (hRo x hx).1) hRg
   exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
-    (fun i hi h0 => (hpr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h) (fun _ hb _ => hb) hpr.1.2.1.own,
-    hli.1, fun q hq => (hs q fun hr => (hRo q hr).2 (.inr (.inl hq))).trans (hli.2 q hq)⟩
+    (fun i hi h0 => (hpr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h) (fun _ hb _ => hb)
+    fun q hq => (hpr.1.2.1 hq.1).own q hq,
+    hli.1, fun h2 q hq => (hs q fun hr => (hRo q hr).2 (.inr (.inl ⟨h2, hq⟩))).trans (hli.2 h2 q hq)⟩
     (hX σ hrt' hx)
 
 /-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and live blocks** (`R`):

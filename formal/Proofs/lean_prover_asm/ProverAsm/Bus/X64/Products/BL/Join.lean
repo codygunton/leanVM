@@ -53,7 +53,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- **To the join** (`c787`'s leaf at `c790`): no write; the cut's facts `Y` (giving `XP`) made
 `Y'` (`hY`). -/
 theorem c787_c790 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c787 t.val)
@@ -84,7 +84,7 @@ theorem c787_c790 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
 first word `0` (`wrote`); the pool ready again (`PoolMid.join`), the array as at the entry; the
 cut's facts `Y` (giving `XP`) made `Y'` (`hY`, given the writes' `HeapFree` frame). -/
 theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c790 t.val)
@@ -109,7 +109,7 @@ theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   obtain ⟨⟨⟨hok, w536⟩, w544⟩, w552⟩ := hok
   let env := (c790 t.val).envAt k g st.data
   obtain ⟨σ, -, hy⟩ := hA.p.2.rt
-  have h69 : g 69 = pool := (hYp _ _ _ hy).2
+  obtain ⟨-, h69, h2⟩ := hYp _ _ _ hy
   have hb25 : env.regions[25]? = some (pool, 640) := by
     rw [← h69]; exact pool_region rfl g
   have hw : ∀ {o n : Nat}, o + n ≤ 640 → n ≤ 8 → wrote o0 o n (.lit 0) l.S = true →
@@ -122,12 +122,12 @@ theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hl0 := hw (o := 536) (by decide) (by decide) w536
   have hpl0 := hw (o := 544) (by decide) (by decide) w544
   have hpy0 := hw (o := 552) (by decide) (by decide) w552
-  exact pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl (.inr rfl) (fun g => R.cut3_task g) (fun g => R.cut3_task g)
+  exact pool_edge hpre hS h2 hpw hpk cB_std cB_std rfl rfl (.inr rfl) (fun g => R.cut3_task g) (fun g => R.cut3_task g)
     (X := fun i => PubOff i ∨ JoinOff i) hA h69 hm hpc hok rfl (fun q hq => (joinLim_ok q hq).imp_right .inl)
     (fun _ _ => rfl) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by simp [cB, cut3, cut2] at hq)
     (dispC_noBounds (List.drop_eq_nil_of_le (by simp [cB, cut3, cut2, alignB, constAl, consts_length])))
     fun σr hB hy hW hnarr hRF hso hk => ⟨⟨(PoolMid.write hpre hpw (hB.pool.1.mono fun _ h => .inl h) hk hso hW).join
-      (fun _ h => h) hl0 hpl0 hpy0, fun q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 q hq)⟩,
+      (fun _ h => h) hl0 hpl0 hpy0, fun h2 q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 h2 q hq)⟩,
       hY σr hB hy hso hk hRF⟩
 
 omit [Host] in

@@ -51,15 +51,15 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
-/-- **A `Pool` byte is off the heap but for the pool's** (`HeapFree`): `SharedApart` keeps it from
+/-- **A `Pool` byte is off the heap but for the pool's** (`HeapFree`), with two threads: `SharedApart` keeps it from
 the runtime, its GOT slots, the arguments, the round constants and the entry's lines; it is data
 memory (`PoolAt`). -/
-theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
+theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) {x : BitVec 64}
     (hx : InRange pool poolBytes x) : HeapFree σ0 m0 T sc a x := by
-  have hd := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (.inl hx))
+  have hd := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl ⟨h2, .inl hx⟩)
   refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := poolFoot_mapped hpre.2.2.2.1 (q := x) (.inl hx)
+  · have := poolFoot_mapped hpre.2.2.2.1 (q := x) (.inl ⟨h2, hx⟩)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
@@ -75,7 +75,7 @@ theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bi
   have hd := parker_shared hpre hx
   refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := hpre.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hx)
+  · have := (pre_poolAt hpre hx.1).2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem (pre_poolAt hpre) hx)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
@@ -96,7 +96,7 @@ theorem XP.frameF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 
       unfold XPG; rcases hj with h | h | h | h | h | h | h | h | h <;> tauto)) hs hk hR,
     by rw [hg 62 (by simp [XPG])]; exact h.1.big,
     by rw [hg 85 (by simp [XPG]), hg 62 (by simp [XPG]), hg 84 (by simp [XPG])]; exact h.1.len⟩,
-  by rw [hg 69 (by simp [XPG])]; exact h.2⟩
+  by rw [hg 69 (by simp [XPG])]; exact h.2.1, h.2.2⟩
 
 omit [Host] in
 /-- The pool's region (25, ghost 69) of a dispatch's cut. -/
@@ -119,16 +119,16 @@ theorem pool_dirty {A B : Cut2} (hA : A.rs[25]? = some (69, 640)) (hB : B.rs[25]
     by rw [hg]; simp only at h2 ⊢; omega⟩
 
 /-- **A byte of the pool's region** (25, `pool`) of a cut's environment: the `Pool`'s. -/
-theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
+theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) {A : Cut2}
     (hA : A.rs[25]? = some (69, 640)) {g : Nat → BitVec 64} (h69 : g 69 = pool) {d : MachineData}
     {lo hi : Nat} (hhi : hi ≤ 640) {x : BitVec 64} (h : InLim (A.envAt k g d) [(25, lo, hi)] x) :
     InRange pool poolBytes x ∧ lo ≤ (x - pool).toNat ∧ (x - pool).toNat < hi := by
+  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := (pre_poolAt hpre h2).2.2.2.1
   obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
   obtain rfl := List.mem_singleton.mp hq
   change (A.regions g)[25]? = some (b, sz) at hrb
   rw [pool_region hA, h69] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
   simp only at h1 h2
   have e : (x - pool).toNat = x.toNat - pool.toNat := by rw [BitVec.toNat_sub]; omega
   exact ⟨(inRange_iff hnw).mpr ⟨by omega, by show x.toNat < pool.toNat + 640; omega⟩, by omega, by omega⟩
@@ -139,8 +139,8 @@ without the pool, its only own dirty range `IN_TASK`'s byte (the `Pool`'s bytes 
 stack's or the `Pool`'s at offsets `X`; `Base` and `PBP` carried, the pool's state `Pl'` and the
 cut's facts `Y'` after the writes given by `hY` (which gets them as `PoolW`, off the workers' array,
 `SameOutside` and `Kept`); `B`'s new regions, aliases and bounds given. -/
-theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Nat}
+theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) (hT : 2 ≤ T)
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Nat}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hBp : B.rs[25]? = some (69, 640) ∧ B.dirty.tail = [(24, 0, 1), (25, 0, 640)] ∨ B.dirty.tail = [(24, 0, 1)])
@@ -188,14 +188,14 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · obtain ⟨r, lo, hi⟩ := q
       simp only at h25 hhi hX
       subst h25
-      obtain ⟨hin, hlo, hlt⟩ := pool_inRange hpre hA25 h69 hhi (k := k) (d := st.data)
+      obtain ⟨hin, hlo, hlt⟩ := pool_inRange hpre hT hA25 h69 hhi (k := k) (d := st.data)
         ⟨(25, lo, hi), List.mem_singleton_self _, b, sz, hrb, h1, h2⟩
       exact .inr (.inl ⟨hin, by unfold poolBytes; omega, hX _ hlo hlt⟩)
-  have hpa := hpre.2.2.2.1.1.2.1.pool
+  have hpa := pre_poolAt hpre
   have hRF : ∀ x, InLim env lim x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x := fun x hx => by
     rcases hR x hx with h | h | h
     · exact .inl h
-    · exact .inr (pool_free hpre h.1)
+    · exact .inr (pool_free hpre hT h.1)
     · exact .inr (parker_free hpre h)
   have hW : PoolW X T pool wp cell sc (InLim env lim) := fun q hq hf => by
     rcases hR q hq with hs | ⟨-, hlt, hX⟩ | hP
@@ -205,8 +205,8 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         (hpk.parker hpa hP).2).elim
   have hnarr : ∀ q, InLim env lim q → ¬InRange wp (workerBytes * T) q := fun q hq ha => by
     rcases hR q hq with hs | ⟨hin, -⟩ | hP
-    · exact PoolFoot.not_stack hpre hs (.inr (.inl ha))
-    · exact pool_not_array hpa hpw hin ha
+    · exact PoolFoot.not_stack hpre hs (.inr (.inl ⟨hT, ha⟩))
+    · exact pool_not_array (hpa hT) (hpw hT) hin ha
     · exact (hpk.parker hpa hP).2 ha
   have hb' : Base m0 (gOf σ env) st'.data := Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
   have hBt : (24, 0, 1) ∈ B.dirty := by
@@ -227,7 +227,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         rw [hBd]
         simp
       exact .inl (pool_dirty hA25 hB25 hBd' hg69 hhi h)
-    · exact .inr (.inl (.inr (.inr (.inr (.inl (.inl (pool_inRange hpre hA25 h69 hhi h).1))))))
+    · exact .inr (.inl (.inr (.inr (.inr (.inl ⟨hT, .inl (pool_inRange hpre hT hA25 h69 hhi h).1⟩)))))
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_) hfr hal hbd
     (hpb.frameF hpre hb' (fun j hj => hg j (.inr hj)) hso hk hRF fun σr hB hy => hY σr hB hy hW hnarr hRF hso hk)
   rcases List.mem_append.mp hq with hq | hq
@@ -251,17 +251,6 @@ theorem alias69 {B : Cut2} (hB25 : B.rs[25]? = some (69, 640)) (g : Nat → BitV
   exact (BitVec.add_zero _).symm
 
 /-! ## The publication's refuted slow paths -/
-
-omit [Host] in
-/-- A condition among a leaf's holds. -/
-theorem cond_of_mem [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} {c : SBool × Bool}
-    (h : cs.contains c = true) (hc : CondsOk env cs) : c.1.eval env = c.2 := by
-  induction cs with
-  | nil => cases h
-  | cons c' cs ih =>
-    rcases List.mem_cons.mp (List.contains_iff_mem.mp h) with rfl | hm
-    · exact hc.1
-    · exact ih (List.contains_iff_mem.mpr hm) hc.2
 
 /-- **No thread panicking** at a standard cut (`GLOBAL_PANIC_COUNT`, region 23, `NoPanic`): the
 slow path's test (`panicC`) is false. -/
@@ -326,7 +315,7 @@ theorem dispC_noBounds {c : Cut2} (h : c.bounds.drop 17 = []) {g : Nat → BitVe
 `entry`, `exited` and the dispatch lock written (`pubLim`, `PubOff`); the pool between the
 publication and the join (`PoolMid.of_now`, `PoolMid.write`), the array kept; `XP`. -/
 theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
       (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
@@ -345,12 +334,14 @@ theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   rw [hstop] at hok
   simp only [bne_self_eq_false, Bool.false_or] at hok
   obtain ⟨σ, -, hxp⟩ := hA.p.2.rt
-  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
-    (fun g => R.cut3_task g) (X := PubOff) hA hxp.2 hm hpc hok rfl (fun q hq => (pubLim_ok q hq).imp_right .inl) (fun _ _ => rfl)
+  refine pool_edge hpre hS hxp.2.2 hpw hpk cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
+    (fun g => R.cut3_task g) (X := PubOff) hA hxp.2.1 hm hpc hok rfl
+    (fun q hq => (pubLim_ok q hq).imp_right .inl) (fun _ _ => rfl)
     (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => ?_)
     (dispC_noBounds (List.drop_eq_nil_of_le (by simp [cB, cut3, cut2, alignB, constAl, consts_length])))
-    fun σr hB hy hW hnarr hRF hso hk => ⟨⟨PoolMid.write hpre hpw (PoolMid.of_now hB.pool.1) hk hso hW,
-      fun q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 q hq)⟩, XP.frameF hpre hB hy (fun _ _ => rfl) hso hk hRF⟩
+    fun σr hB hy hW hnarr hRF hso hk => ⟨⟨PoolMid.write hpre hpw (PoolMid.of_now hxp.2.2 hB.pool.1) hk hso hW,
+      fun h2 q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 h2 q hq)⟩,
+      XP.frameF hpre hB hy (fun _ _ => rfl) hso hk hRF⟩
   change q ∈ [((.var 69 : Sym), 25, (0 : Int))] at hq
   rw [List.mem_singleton] at hq
   subst hq
