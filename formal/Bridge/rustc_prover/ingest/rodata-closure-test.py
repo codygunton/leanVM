@@ -392,7 +392,8 @@ def main() -> int:
     case("Lean: .LCPI1159_8 at 16, its reader a ymm vmovdqa", check(asm, CFG, dump, lower), 1,
          "`tableAlign` `.LCPI1159_8`: 16, an instruction that reads it needs 32")
     unlisted = tables.replace('".LCPI1159_8", ', "", 1)
-    case("Lean: .LCPI1159_8 not listed, no constant of the config", check(asm, CFG, dump, unlisted), 0)
+    case("Lean: .LCPI1159_8 not listed, in a dumped list (`weightsOfTables`)", check(asm, CFG, dump, unlisted), 1,
+         "`tableAlign` `.LCPI1159_8`: 32 in the dump, 1 in the source")
     c = copy.deepcopy(CFG)
     c.setdefault("constants", []).append({"label": ".LCPI1159_8"})
     case("Lean: .LCPI1159_8 not listed, a constant of the config", check(asm, c, dump, unlisted), 1,
