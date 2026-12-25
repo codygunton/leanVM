@@ -361,7 +361,8 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       have hfr' := hS.fresh _ hmem hnx
       refine ⟨_, .inr ⟨hq, rfl⟩,
         hcore _ hs2 (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩ (fun b hb ↦ ?_),
-        LinesOffLv.of_handed hlo hso1.apart hlines (fun _ h ↦ False.elim h) fun b hb ↦ ?_⟩
+        LinesOffLv.of_handed (S := c.S + WalkMem.walkFrame) (σ' := σ') (m' := m2)
+          (G := fun _ ↦ False) hlo hso1.apart hlines (fun _ h ↦ False.elim h) fun b hb ↦ ?_⟩
       · rw [List.mem_singleton] at hb
         subst hb
         exact ⟨hmem, hfr'.1⟩
@@ -375,6 +376,7 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
         subst hb
         exact hH
 
+omit [Host] in
 /-- A word of `8` bytes a symbolic load reads. -/
 theorem wordAt_of_loadInt {d : DataMem} {a x : BitVec 64}
     (h : Mem.loadInt d a 8 = some (x.toNat : Int)) : WordAt d a 8 x.toNat := by
