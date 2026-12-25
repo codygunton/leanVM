@@ -556,7 +556,7 @@ theorem staticsOk_fresh (P : LabelPlan) :
     StaticsOk (σJ false) tb0 (hostWorkerCell tb0) hostScratchOff (MJ false) (mem false) := by
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
-    .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, stdIdle P,
+    .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, (stdIdle P).usable,
       spawnMapped P, spawnNoWrap P, lineJ, tlsScratch P,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, envLockWord P,

@@ -8,10 +8,10 @@ public import ProverAsm.Runtime.Ranges
 # std's private statics, from the loaded image to the pool's two setups
 
 `TopologyInitSpec` and `PoolInitSpec` ask for std's private statics (`stdStatics`) off the runtime's memory, the stack
-and what else each setup touches (`StdReady`), and `PoolInitSpec` for their values (`StdIdle`). Neither is a premise
-of an end statement: `StdReady.of_placed` reads the first off the places of the statics in the program's segments
-and the memory the runtime starts with, and `StdReady.frame` carries it: a call takes for the runtime only memory
-that was the runtime's or unmapped (`NoGift`), and these bytes are neither.
+and what else each setup touches (`StdReady`), and `PoolInitSpec` for their values (`StdUsable`; `StdIdle` is the case
+of a fresh process). `StdReady` is derived, not assumed at an end statement: `StdReady.of_placed` reads it off the
+places of the statics in the program's segments and the memory the runtime starts with, and `StdReady.frame` carries it:
+a call takes for the runtime only memory that was the runtime's or unmapped (`NoGift`), and these bytes are neither.
 -/
 
 namespace ProverAsm.Runtime
@@ -65,8 +65,17 @@ theorem StdReady.frame (h : StdReady S σ tb R m) (hk : Kept m.dmem m'.dmem) (hg
     rw [Option.isNone_iff_eq_none] at h'
     exact absurd ((h1 r hr).1 j hj) (by rw [h']; exact Bool.false_ne_true)
 
+/-- **The values std's private statics hold before the first spawn**: `ENV_LOCK` free, `DLSYM` the image's `1`, no spawn
+hook and `SPAWN_HOOKS`' state byte `0` or `1`. The image holds them: a fresh process meets `StdUsable` this way. -/
+def StdIdle (tb : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d (addrOf envLockLabel) 4 0 ∧ WordAt d (addrOf minStackDlsymLabel) 8 1 ∧
+    WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
+
+theorem StdIdle.usable (h : StdIdle tb d) : StdUsable tb d := ⟨h.1, .inl h.2.1, h.2.2⟩
+
 /-- The statics keep their values while none of their bytes changes. -/
-theorem StdIdle.of_agree (h : StdIdle tb d) (he : ∀ p, StdStatic tb p → d'.get? p = d.get? p) : StdIdle tb d' := by
+theorem StdUsable.of_agree (h : StdUsable tb d) (he : ∀ p, StdStatic tb p → d'.get? p = d.get? p) :
+    StdUsable tb d' := by
   obtain ⟨h1, h2, h3, b, hb, h4⟩ := h
   have at' : ∀ r ∈ stdStatics tb, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i) :=
     fun r hr i hi ↦ he _ ⟨r, hr, inRange_add hi⟩
@@ -75,7 +84,8 @@ theorem StdIdle.of_agree (h : StdIdle tb d) (he : ∀ p, StdStatic tb p → d'.g
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have hH := at' (spawnHooksCell tb, 16) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))
-  refine ⟨h1.of_agree fun i hi ↦ hE i (Nat.lt_of_lt_of_le hi (show 4 ≤ 12 by decide)), h2.of_agree hD,
+  refine ⟨h1.of_agree fun i hi ↦ hE i (Nat.lt_of_lt_of_le hi (show 4 ≤ 12 by decide)),
+    h2.imp (·.of_agree hD) (Or.imp (·.of_agree hD) (·.of_agree hD)),
     h3.of_agree fun i hi ↦ hH i (Nat.lt_of_lt_of_le hi (show 8 ≤ 16 by decide)), b, hb, h4.of_agree fun i hi ↦ ?_⟩
   obtain rfl : i = 0 := by omega
   rw [BitVec.add_assoc]

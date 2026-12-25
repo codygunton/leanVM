@@ -8,14 +8,16 @@ public import ProverAsm.Runtime.Mono
 /-!
 # std's private statics at an entry
 
-The pool's two setups ask for std's private statics apart from the rest (`StdReady`) and, before the first spawn, with
-the values the image gives them (`StdIdle`). Both come from the end statements' premises:
+The pool's two setups ask for std's private statics apart from the rest (`StdReady`) and, with values they accept
+(`StdUsable`). Both come from the end statements' premises:
 
 - `stdIdle_of_image`: the statics as the image holds them (`Fresh`) and `SPAWN_HOOKS` as `.tdata` holds it give
-  `StdIdle`: what a fresh process meets of `StaticsOk`'s clause for a pool that is not set up. A call that sets no
-  pool up keeps it (`StdIdle.of_agree`, `StaticsOk.of_agree`, `StdIdle.of_rtpost` across a call into the runtime).
+  `StdIdle`, so `StdUsable`: how a fresh process meets `StaticsOk`'s clause for a pool that is not set up. A call that
+  sets no pool up keeps it (`StdUsable.of_agree`, `StaticsOk.of_agree`, `StdUsable.of_rtpost` across a call into the
+  runtime).
 - `envLock_of_entry`: `ENV_LOCK` is free and off the call's objects, the pool set up or not: what a lookup of the
-  environment asks (`EnvVarPre`).
+  environment asks (`EnvVarPre`). `envLockAt_of_entry` carries it to a lookup in the call, and `EnvLockAt.kept`
+  gives the free lock after a call into the runtime, a lookup too.
 - `stdReady_of_entry`: `EntryImg` gives `StdReady` at every stack budget within the entry's. Six of the statics are
   the image's (`proverData`; of `DTORS` its first 8 bytes), `SPAWN_HOOKS` is one of the dispatcher's thread-local cells.
 - `stdStatic_not_data`, `stdStatic_not_ro`, `stdStatic_not_keys`: they are off the program's other statics, the
@@ -149,8 +151,8 @@ theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
 /-- **`std`'s private statics keep their values across a call into the runtime** that may write `G`, a region off them:
 none of their bytes is the runtime's, on the stack, or unmapped. A lookup of the environment is such a call: it takes
 and releases `ENV_LOCK`, and its contract says that the word is as before. -/
-theorem StdIdle.of_rtpost {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Prop} {m' : MachineData}
-    (h : StdIdle tb m.dmem) (hr : StdReady S σ tb G m) (hp : RtPost rt S σ σ' G m m') : StdIdle tb m'.dmem :=
+theorem StdUsable.of_rtpost {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Prop} {m' : MachineData}
+    (h : StdUsable tb m.dmem) (hr : StdReady S σ tb G m) (hp : RtPost rt S σ σ' G m m') : StdUsable tb m'.dmem :=
   h.of_agree fun p hs ↦ hp.2.2.2.1 p (by
     obtain ⟨h1, h2, h3⟩ := hr.2.2 p hs
     rintro (h | h | h | h)
@@ -165,7 +167,7 @@ theorem StdIdle.of_rtpost {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Prop
       exact Bool.false_ne_true hm)
 
 /-- **`ENV_LOCK` at the entry**: free, and its 12 bytes off the call's objects (its stack among them), none of the
-runtime's and in no live block. At a lookup further on, `EnvLockAt` follows from these and the frames in between. -/
+runtime's and in no live block. -/
 theorem envLock_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) :
     ProverAsm.Runtime.WordAt m.dmem (addrOf envLockLabel) 4 0 ∧
       (Mapped m.dmem (addrOf envLockLabel) 12 ∧ NoWrap (addrOf envLockLabel) 12 ∧
@@ -177,6 +179,43 @@ theorem envLock_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf ca
   obtain ⟨h1, h2, h3, h4⟩ := hsafe.1 _ envLock_mem
   exact ⟨hstat.2.2.2.2.2.2.1, ⟨h1, h2, h3⟩, fun i hi ↦
     ⟨hcall _ ⟨_, envLock_mem, ProverAsm.Runtime.inRange_add hi⟩, h4 i hi⟩⟩
+
+/-- **`ENV_LOCK` at a lookup inside the call**, at `m'` with the runtime at `σ'`: the lock's bytes are as at the entry
+`m`, the lookup's stack is within the call's, and the runtime took only its own or unmapped memory. -/
+theorem envLockAt_of_entry {S' : Nat} {σ' : RtState} {m' : MachineData}
+    (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+    (hd : ∀ i < 12, m'.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i))
+    (hs : ∀ p, scratchRet m' S' p → CallObjects m stackSize unit R buf cap p)
+    (ho : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
+    (hR : ∀ i < 12, ¬ R' (addrOf envLockLabel + BitVec.ofNat 64 i)) : EnvLockAt S' σ' R' m' := by
+  obtain ⟨hw, ⟨hm, hn, hg⟩, hoff⟩ := envLock_of_entry hE
+  refine ⟨hw.of_agree fun i hi ↦ hd i (Nat.lt_of_lt_of_le hi (Nat.le_add_right 4 8)),
+    fun i hi ↦ by rw [hd i hi]; exact hm i hi, hn, hg,
+    fun i hi ↦ ⟨fun h ↦ (hoff i hi).1 (hs _ h), fun h ↦ ?_, hR i hi⟩⟩
+  rcases ho _ h with h | h
+  · exact (hoff i hi).2.1 h
+  · have h1 := hm i hi
+    rw [Option.isNone_iff_eq_none] at h
+    rw [h] at h1
+    exact Bool.false_ne_true h1
+
+/-- **`ENV_LOCK` is free after a call into the runtime** from a state where it is free and off what the call may write:
+a lookup gives the lock back. -/
+theorem EnvLockAt.kept {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Prop} {m' : MachineData}
+    (h : EnvLockAt S σ R' m) (hp : RtPost rt S σ σ' G m m') (hG : ∀ p, G p → R' p) :
+    ProverAsm.Runtime.WordAt m'.dmem (addrOf envLockLabel) 4 0 :=
+  h.1.of_agree fun i hi ↦ hp.2.2.2.1 _ (by
+    have hi' : i < 12 := Nat.lt_of_lt_of_le hi (Nat.le_add_right 4 8)
+    obtain ⟨h1, h2, h3⟩ := h.2.2.2.2 i hi'
+    have hm := h.2.1 i hi'
+    rintro (h' | h' | h' | h')
+    · exact h2 h'
+    · exact h1 (Nat.lt_of_lt_of_le h' (Nat.le_add_right _ _))
+    · exact h3 (hG _ h')
+    · rw [Option.isNone_iff_eq_none] at h'
+      rw [h'] at hm
+      exact Bool.false_ne_true hm)
 
 /-! ## Off the regions a setup names -/
 
@@ -261,8 +300,10 @@ end ProverAsm.Statement.X64
 
 #guard_axioms ProverAsm.Statement.X64.stdIdle_of_image
 #guard_axioms ProverAsm.Statement.X64.stdReady_of_entry
-#guard_axioms ProverAsm.Statement.X64.StdIdle.of_rtpost
+#guard_axioms ProverAsm.Statement.X64.StdUsable.of_rtpost
 #guard_axioms ProverAsm.Statement.X64.envLock_of_entry
+#guard_axioms ProverAsm.Statement.X64.envLockAt_of_entry
+#guard_axioms ProverAsm.Statement.X64.EnvLockAt.kept
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_data
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_ro
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_keys
