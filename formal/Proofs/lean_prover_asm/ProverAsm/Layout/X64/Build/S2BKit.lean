@@ -117,14 +117,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **A byte a walk of the placements writes**: the frame's, `IN_TASK`'s, an allocated `Vec` buffer's or one of a
 block handed out along the fragment that holds the extra dirty ranges. -/
-theorem limB_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st)
+theorem limB_blk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st)
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hb : VecBlks σs T sc m0 true true g σ st.data)
-    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 b σ st.data ∧ InRange b.1 b.2 q)
+    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q)
     {q : BitVec 64} (hq : InLim (A.envAt k g st.data) (limS2 A) q) :
     Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-      ∃ b, FreshB σs T sc [] σ m0 b st.data ∧ b ∉ gPowBlocks st.data.dmem ∧ InRange b.1 b.2 q := by
+      ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q := by
   obtain ⟨t, ht, hrest⟩ := hq
   have hq1 : ∀ {t'}, t' = t → InLim (A.envAt k g st.data) [t'] q := fun e => ⟨_, List.mem_singleton.mpr e.symm, by
     subst e; exact hrest⟩
@@ -132,10 +132,10 @@ theorem limB_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       ((rsS2 true true)[r]?).map fun p : Nat × Nat => (g p.1, p.2) := fun r hr => by
     show (A.regions g)[r]? = _
     rw [Cut.regions_get, hAr, rsB_lt xs hr]
-  have blk : ∀ {r j n}, r < rD + 2 → (rsS2 true true)[r]? = some (j, n) → Blk σs T sc m0 (g j, n) σ st.data →
+  have blk : ∀ {r j n}, r < rD + 2 → (rsS2 true true)[r]? = some (j, n) → Blk σs T sc m0 (gbOf g) (g j, n) σ st.data →
       InLim (A.envAt k g st.data) [(r, 0, n)] q →
-      ∃ b, FreshB σs T sc [] σ m0 b st.data ∧ b ∉ gPowBlocks st.data.dmem ∧ InRange b.1 b.2 q :=
-    fun hr hrs hB hq => ⟨_, hB.1, hB.2, inRange_of_inLim (by rw [hreg _ hr, hrs]; rfl) hB.1.1.2.2.2.1
+      ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q :=
+    fun hr hrs hB hq => ⟨_, hB, inRange_of_inLim (by rw [hreg _ hr, hrs]; rfl) hB.1.1.2.2.2.1
       (Nat.le_refl _) hq⟩
   rcases limB_mem hAd ht with ht | rfl | rfl | rfl | ht
   · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hAr]; rfl) _) h.frame.noWrap (by decide)
@@ -146,7 +146,31 @@ theorem limB_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   · exact .inr (.inr (blk (by omega) rfl (hb.1 rfl) (hq1 rfl)))
   · exact .inr (.inr (blk (by omega) rfl (hb.2 rfl) (hq1 rfl)))
   · obtain ⟨b, hB, hin⟩ := hx q ⟨t, ht, hrest⟩
-    exact .inr (.inr ⟨b, hB.1, hB.2, hin⟩)
+    exact .inr (.inr ⟨b, hB, hin⟩)
+
+/-- **A byte a walk of the placements writes**: the frame's, `IN_TASK`'s, an allocated `Vec` buffer's or one of a
+block handed out along the fragment that holds the extra dirty ranges. -/
+theorem limB_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st)
+    {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
+    (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
+    {σ : RtState} (hb : VecBlks σs T sc m0 true true g σ st.data)
+    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q)
+    {q : BitVec 64} (hq : InLim (A.envAt k g st.data) (limS2 A) q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+      ∃ b, FreshB σs T sc [] σ m0 b st.data ∧ b ∉ gPowBlocks st.data.dmem ∧ InRange b.1 b.2 q :=
+  (limB_blk h hA hAr hAd hg56 hb hx hq).imp_right (Or.imp_right fun ⟨b, hB, hin⟩ => ⟨b, hB.1, hB.2.1, hin⟩)
+
+/-- **`g_powers`' buffer's words stay across a walk of the placements** (its writes in `limS2`). -/
+theorem gbuf_walkB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
+    (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
+    {σ : RtState} (hb : VecBlks σs T sc m0 true true g σ st.data)
+    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q)
+    (hG : GBuf g st.data)
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) : GBuf g st1.data :=
+  gbuf_walk h hS8 hG hbuf (hm.sameOutside_within hA.wf hw) fun _ hq =>
+    (limB_blk h hA hAr hAd hg56 hb hx hq).imp_right (Or.imp_right fun ⟨b, hB, hin⟩ => ⟨b, hB.2.2.1, hin⟩)
 
 /-- **A walk of the placements** (its writes in `limS2`) keeps `R`, the blocks handed out and `TABLES`' buffers. -/
 theorem runB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -154,7 +178,7 @@ theorem runB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hr : R σ st.data) (hb : VecBlks σs T sc m0 true true g σ st.data)
-    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 b σ st.data ∧ InRange b.1 b.2 q)
+    (hx : ∀ q, InLim (A.envAt k g st.data) dx q → ∃ b, Blk σs T sc m0 (gbOf g) b σ st.data ∧ InRange b.1 b.2 q)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) :
     R σ st1.data ∧ KeepsB σs T sc m0 σ σ st.data st1.data ∧ Kept st.data.dmem st1.data.dmem ∧
       gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem := by
@@ -244,7 +268,7 @@ abbrev AtB (S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Sc
 blocks handed out along the fragment. -/
 def BlksB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (env : Env) (dx : List (Nat × Nat × Nat))
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  VecBlks σs T sc m0 true true g σ d ∧ ∀ q, InLim env dx q → ∃ b, Blk σs T sc m0 b σ d ∧ InRange b.1 b.2 q
+  VecBlks σs T sc m0 true true g σ d ∧ ∀ q, InLim env dx q → ∃ b, Blk σs T sc m0 (gbOf g) b σ d ∧ InRange b.1 b.2 q
 
 /-- **An edge between two cuts of the placements**: the target's regions from `pB` on `Fresh2`, its extra aliases and
 bounds, `X` to `X'` across the walk. -/
@@ -305,11 +329,12 @@ theorem edgeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     · exact hq.elim
   have hP : PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 (gOf (σB e S') (A.envAt k g st.data))
       st1.data :=
-    PR.step hA.p (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ ⟨hr, hx⟩ => by
+    PR.stepK hA.p (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ ⟨⟨hr, hG⟩, hx⟩ hbuf => by
       have hbx := hb σ hx
       obtain ⟨hr', hkb, hk, hgp⟩ := runB_walk h hS8 hRO hA hAr hAd hg56 hr hbx.1 hbx.2 hm
         (writes_of_edgeOk2' hok)
-      exact ⟨hr', hX σ hr' hx hkb hk hgp⟩
+      exact ⟨⟨hr', gbuf_congr (gbuf_walkB h hS8 hA hAr hAd hg56 hbx.1 hbx.2 hG hbuf hm (writes_of_edgeOk2' hok))
+        (he 22 (by omega)) (he 26 (by omega))⟩, hX σ hr' hx hkb hk hgp⟩
   have hn := hA.next (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
     hm hpc hok hfr hal hbd hc hP
   refine ⟨hn.pc, hn.fixed, hn.wf, hn.m, hn.kept, hn.frame.mono fun a ha => ?_, hn.outer, hn.born, hn.p⟩

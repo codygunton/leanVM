@@ -51,15 +51,16 @@ def XL2 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Build
 `q`'s rest at ghosts 182 and 183. -/
 def XEnd (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
-  X829 σs T sc m0 a g σ d ∧ Blks σs T sc m0 (LU a g 27 ++ [(g 173, 3360)]) σ d ∧
+  X829 σs T sc m0 a g σ d ∧ Blks σs T sc m0 (gbOf g) (LU a g 27 ++ [(g 173, 3360)]) σ d ∧
     (g 26 = 0 ∨ (g 173, 3360) ≠ (g 22, 8 * (g 26).toNat)) ∧
     ∃ wins placed, carve (g 94).toNat (placedOrder a.layout.placements) initW 0 = some (wins, placed) ∧
       g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ g 183 = BitVec.ofNat 64 ((g 94).toNat - placed) ∧
       WinsAt d.dmem (g 173) (baQ (g 95)) wins
 
 /-- `Blks` of a sublist. -/
-theorem Blks.sub {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {L L' : List (BitVec 64 × Nat)}
-    {σ : RtState} {d : MachineData} (hb : Blks σs T sc m0 L σ d) (hs : L'.Sublist L) : Blks σs T sc m0 L' σ d :=
+theorem Blks.sub {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {gb : BitVec 64 × Nat}
+    {L L' : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData} (hb : Blks σs T sc m0 gb L σ d)
+    (hs : L'.Sublist L) : Blks σs T sc m0 gb L' σ d :=
   ⟨fun x hx hp => hb.1 x (hs.subset hx) hp, hb.2.sublist hs⟩
 
 /-- `X919` reads no ghost from 174 on. -/
@@ -71,7 +72,7 @@ theorem X919.congr {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData}
     unfold blksPairs
     rw [LU_congr_lt fun i hi => he i (by omega), he 166 (by omega), he 167 (by omega)]
   refine ⟨hx907.congr fun j hj => he j (by omega), ?_, ?_⟩
-  · rw [hPL, he 173 (by omega)]
+  · rw [hPL, he 173 (by omega), gbOf_lt he (by omega)]
     exact hbl
   · rw [he 173 (by omega), he 22 (by omega), he 26 (by omega)]
     exact hg22
@@ -215,7 +216,7 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
       ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R cL2 (XL2 σs T sc m0 a 0) g st2) st1 := by
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := cL2 }) rfl hl hE (by decide)
   rw [hs] at hpc
-  obtain ⟨⟨⟨hB, σ0, ⟨hr0, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ0, ⟨⟨hr0, -⟩, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data
   set e : EdgeB := { B := cL2 }
   set g' := gOf (σB e lf.S) env with hg'
@@ -245,7 +246,7 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
   have hbx := XWin.blks (k := k) (cWinV_rs 12) hx0
   obtain ⟨-, hkb, hk1, hgp⟩ := runB_walk h hS8 hRO hA (cWinV_rs 12) (cWinV_dirty 12) hB.2.2.2.1 hr0 hbx.1 hbx.2 hm hw'
   have hbl := hx0.1.2.1
-  have hy : Blk σs T sc m0 (g 166, 24 * (g 167).toNat) σ0 st1.data :=
+  have hy : Blk σs T sc m0 (gbOf g) (g 166, 24 * (g 167).toNat) σ0 st1.data :=
     (hbl.1 _ (by simp [blksPairs]) (by show 0 < 24 * (g 167).toNat; omega)).keep hkb (hbl.1 _ (by simp [blksPairs]) (by show 0 < 24 * (g 167).toNat; omega)).1.1.1 hgp
   have hap := List.pairwise_append.mp hbl.2
   have hap1 := List.pairwise_append.mp (show (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]).Pairwise BlockApart
@@ -295,9 +296,9 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     exact winsAt_init hwins
 
 /-- `Blks` across a step that keeps the blocks handed out and `TABLES`' buffers, each block still live. -/
-theorem Blks.keep' {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (hb : Blks σs T sc m0 L σ d) (hkb : KeepsB σs T sc m0 σ σ' d d') (hl : ∀ x ∈ L, 0 < x.2 → x ∈ σ'.live)
-    (hg : gPowBlocks d'.dmem = gPowBlocks d.dmem) : Blks σs T sc m0 L σ' d' :=
+theorem Blks.keep' {gb : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
+    (hb : Blks σs T sc m0 gb L σ d) (hkb : KeepsB σs T sc m0 σ σ' d d') (hl : ∀ x ∈ L, 0 < x.2 → x ∈ σ'.live)
+    (hg : gPowBlocks d'.dmem = gPowBlocks d.dmem) : Blks σs T sc m0 gb L σ' d' :=
   ⟨fun x hx hp => (hb.1 x hx hp).keep hkb (hl x hx hp) hg, hb.2⟩
 
 omit [Host] in
@@ -321,7 +322,7 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hC : hasC lf.conds [(plCap0, true), (zeroC 168, true)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
       ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R c1038 (XEnd σs T sc m0 a) g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ0, ⟨hr0, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ0, ⟨⟨hr0, -⟩, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := c1038, call := some "free" }) rfl hl hE (by decide)
   have hw' : writesWithin lf.S (limS2 (cWinV 12)) = true := writes_of_edgeOk2' hok
@@ -368,7 +369,7 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     have he : ∀ j < 182, g' j = g j := fun j hj => hlow j (by omega) (by omega)
     refine ⟨hx919.1.1.congr fun j hj => he j (by omega), ?_, ?_, initW, 0, by rw [he 94 (by omega)]; exact hcv,
       by rw [h182, he 95 (by omega)]; simp, by rw [h183, he 94 (by omega)]; simp, ?_⟩
-    · rw [LU_congr_lt fun i hi => he i (by omega), he 173 (by omega)]
+    · rw [LU_congr_lt fun i hi => he i (by omega), he 173 (by omega), gbOf_lt he (by omega)]
       exact hx919.2.1.sub hsub
     · rw [he 173 (by omega), he 22 (by omega), he 26 (by omega)]
       exact hx919.2.2

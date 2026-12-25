@@ -36,7 +36,7 @@ def XM1b (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Buil
   X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ k < 210 ∧ (∀ i < k, a.layout.placements.getD i none = none) ∧
     (∃ p, a.layout.placements.getD k none = some p ∧ g 169 = BitVec.ofNat 64 p.variableCount ∧
       g 170 = BitVec.ofNat 64 p.index) ∧
-    Blks σs T sc m0 (LU a g 27 ++ [(g 166, 96)]) σ d ∧ (g 26 = 0 ∨ (g 166, 96) ≠ (g 22, 8 * (g 26).toNat))
+    Blks σs T sc m0 (gbOf g) (LU a g 27 ++ [(g 166, 96)]) σ d ∧ (g 26 = 0 ∨ (g 166, 96) ≠ (g 22, 8 * (g 26).toNat))
 
 /-- **At the scan's head after the first stacked placement** (`cB k`): the pairs the placed columns among the
 first `k`, at least one, in a block (`PairsB`). -/
@@ -199,10 +199,10 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       simp only [tgtM1, Option.map_some, Option.getD_some] at hσ hpB
       set e : EdgeB := { B := cM1b n }
       have hg' : gOf (σB e lf.S) ((cM1 n).envAt k g st.data) = g := σIs_nil hσ _
-      obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+      obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
       obtain ⟨-, hkb, hk1, hgp⟩ := runB_walk h hS8 hRO hA (cM1_rs n) (cM1_dirty n) hB.2.2.2.1 hr (hb σ hx).1
         (hb σ hx).2 hm (writes_of_edgeOk2' hok)
-      have hblk : Blk σs T sc m0 (g 166, 96) σ st1.data ∧ ∀ y ∈ LU a g 27, 0 < y.2 → y ≠ (g 166, 96) := by
+      have hblk : Blk σs T sc m0 (gbOf g) (g 166, 96) σ st1.data ∧ ∀ y ∈ LU a g 27, 0 < y.2 → y ≠ (g 166, 96) := by
         rcases hx.2.2.2.2.2.1 with h0 | ⟨hb1, hn1⟩
         · exact absurd h0 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1 hgp, hn1⟩
@@ -268,7 +268,7 @@ theorem XM1b_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineD
     (hx : XM1b σs T sc m0 a n g σ d) :
     BlksB σs T sc m0 ((cM1b n).envAt k g d) [(rD + 3, 0, 96)] g σ d := by
   refine ⟨(X829.blks (env := (cM1b n).envAt k g d) hx.1).1, fun q hq => ?_⟩
-  have hb : Blk σs T sc m0 (g 166, 96) σ d := hx.2.2.2.2.2.1.1 _ (by simp) (by simp)
+  have hb : Blk σs T sc m0 (gbOf g) (g 166, 96) σ d := hx.2.2.2.2.2.1.1 _ (by simp) (by simp)
   refine ⟨_, hb, inRange_of_inLim (b := g 166) (n := 96) ?_ hb.1.1.2.2.2.1 (Nat.le_refl _) hq⟩
   show ((cM1b n).regions g)[rD + 3]? = _
   rw [Cut.regions_get, cM1b_rs]
@@ -396,8 +396,8 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         decide
       · rw [hpairs]
         exact Nat.one_pos
-      · show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
-        rw [hLU, h166, h167]
+      · show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
+        rw [hLU, h166, h167, gbOf_lt he (by omega)]
         exact hx.2.2.2.2.2.1.keep hkb (fun _ h => h) hgp
       · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166)
           ((pairsUpTo a.layout.placements (n + 1)).map tri)

@@ -314,13 +314,14 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           rw [hq]
           decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩)))))
       · rw [hpB]
-        obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+        obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
         obtain ⟨-, hkb, -, hgp⟩ := runB_walk h hS8 hRO hA (cB_rs 210) (cB_dirty 210) hB.2.2.2.1 hr (hb σ hx).1
           (hb σ hx).2 hm (writes_of_edgeOk2' hok)
         have hvb := (hb σ hx).1.keep hkb (fun _ h => h) hgp
         exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) ((hlow 83 (by omega)).trans h83) h165 (hA.kept.trans hk1)
-          ⟨fun _ => by rw [hlow 98 (by omega)]; exact hvb.1 rfl, fun _ => by rw [hlow 99 (by omega)]; exact hvb.2 rfl⟩
+          ⟨fun _ => by rw [hlow 98 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.1 rfl,
+            fun _ => by rw [hlow 99 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.2 rfl⟩
       · intro q hq
         simp only [alC, List.mem_singleton] at hq
         subst hq
@@ -349,8 +350,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           rw [he 167 (by omega)]
           exact hle
         · have hLU : LU a g' 27 = LU a g 27 := LU_congr_lt fun i hi => he i (by omega)
-          show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
-          rw [hLU, he 166 (by omega), he 167 (by omega)]
+          show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
+          rw [hLU, he 166 (by omega), he 167 (by omega), gbOf_congr (he 22 (by omega)) (he 26 (by omega))]
           exact hpb.1.keep hkb (fun _ h => h) hgp
         · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166) _
           rw [he 166 (by omega)]

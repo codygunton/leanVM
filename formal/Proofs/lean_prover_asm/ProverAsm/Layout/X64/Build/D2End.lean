@@ -193,10 +193,10 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rfl
     have h68 : (g' 68).toNat = (g 94).toNat := rfl
     have h63 : g' 63 = g 96 := rfl
-    have hX : ∀ σ, R σ st.data ∧ XD2 σs T sc m0 a g σ st.data →
+    have hX : ∀ σ, (R σ st.data ∧ GBuf g st.data) ∧ XD2 σs T sc m0 a g σ st.data →
         R σ st.data ∧ Blocks3 σs T sc m0 g' σ st.data ∧
           (WinsS3 σs T sc m0 a g' σ st.data ∧ GBuf g' st.data ∧ GWin g' ∧ Steps2 a g' 63) := by
-      rintro σ ⟨hr, wins, placed, hcl, hcv, -, hbufs, hb3, hG, hGW, hS⟩
+      rintro σ ⟨⟨hr, -⟩, wins, placed, hcl, hcv, -, hbufs, hb3, hG, hGW, hS⟩
       refine ⟨hr, hb3.congr h98 h99 h173, ⟨(g 94).toNat, _, wins, hcl, h68, splitStack_bufs0 hcv,
         hbufs.congr h67 (h98.trans (Function.update_of_ne (by omega) _ _).symm)
           (h99.trans (Function.update_of_ne (by omega) _ _).symm)

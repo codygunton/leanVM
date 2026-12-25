@@ -82,7 +82,7 @@ theorem toC829 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PR R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtS (k := k) S σs T pool wp tb sc m0 R c829 (X829 σs T sc m0 a) g st2) ∨ AtStop st2) st := by
   have run574 : ∀ s, (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
@@ -104,7 +104,7 @@ theorem toScanEnd (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PR R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (ScanEnd (k := k) S σs T pool wp tb sc m0 R a) st :=
   (toC829 hp h hS8 hSr hmal hRO hA).bind fun _ hs => hs.elim
     (fun ⟨_, hA1⟩ => scan_run hp h hS8 hSr hmal hres hRO scanWalks

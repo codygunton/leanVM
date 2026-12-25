@@ -98,20 +98,23 @@ theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
       (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-        (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+        (fun g d => PR (fun σ d' => RunD rt σs T pool wp cell sc m0 [] σ d' ∧ GBuf g d') σs T pool wp k tb
+          (tb + addrOf inTaskDtpoffLabel) m0 g d) g st2) ∨
       AtStop st2) st := by
   have fin : ∀ s, (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False)
       c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g s) →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-          (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+          (fun g d => PR (fun σ d' => RunD rt σs T pool wp cell sc m0 [] σ d' ∧ GBuf g d') σs T pool wp k tb
+          (tb + addrOf inTaskDtpoffLabel) m0 g d) g st2) ∨
         AtStop st2) s :=
     fun s ⟨g, hA⟩ => .done _ (.inl ⟨g, c339_runD h hA⟩)
   have drain : ∀ s, (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
       (fun _ _ => False) cS (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g s) →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-          (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+          (fun g d => PR (fun σ d' => RunD rt σs T pool wp cell sc m0 [] σ d' ∧ GBuf g d') σs T pool wp k tb
+          (tb + addrOf inTaskDtpoffLabel) m0 g d) g st2) ∨
         AtStop st2) s := fun s ⟨g, hA⟩ =>
     (cS_step hp h hS8 hSj hd hgj hA).bind fun s1 h1 =>
       h1.elim (fun ⟨_, hA1⟩ => (cJ_step hp h hS8 hA1).bind fin) fun hs => .done _ (.inr hs)
@@ -135,7 +138,8 @@ theorem early_c339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
     (hgj : GPowersJobSpec rt Sj sc.off cell) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-        (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+        (fun g d => PR (fun σ d' => RunD rt σs T pool wp cell sc m0 [] σ d' ∧ GBuf g d') σs T pool wp k tb
+          (tb + addrOf inTaskDtpoffLabel) m0 g d) g st2) ∨
       AtStop st2) ⟨m0, Host.addrOf (k + 118)⟩ :=
   (toCT hp h hSr hmal htls hplt).bind fun _ h1 =>
     h1.elim (fun ⟨_, hA⟩ => toC339 hp h (by omega) hSw hwake hSj hd hgj hA) fun hs => .done _ (.inr hs)

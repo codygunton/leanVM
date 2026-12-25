@@ -41,14 +41,14 @@ def blksPairs (a : BuildArgs) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) 
 new, not `g_powers`' buffer. -/
 def X916 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
-  X907 σs T sc m0 a g σ d ∧ NewB σs T sc m0 (g 173, 3360) (blksPairs a g) σ d ∧ LiveApart σ d.dmem ∧
+  X907 σs T sc m0 a g σ d ∧ NewB σs T sc m0 (gbOf g) (g 173, 3360) (blksPairs a g) σ d ∧ LiveApart σ d.dmem ∧
     (g 173 = 0 ∨ g 26 = 0 ∨ (g 173, 3360) ≠ (g 22, 8 * (g 26).toNat))
 
 /-- **The windows not null** (`c919` on): the join's facts, the windows a block apart from the others, not
 `g_powers`' buffer. -/
 def X919 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
-  X907 σs T sc m0 a g σ d ∧ Blks σs T sc m0 (blksPairs a g ++ [(g 173, 3360)]) σ d ∧
+  X907 σs T sc m0 a g σ d ∧ Blks σs T sc m0 (gbOf g) (blksPairs a g ++ [(g 173, 3360)]) σ d ∧
     (g 26 = 0 ∨ (g 173, 3360) ≠ (g 22, 8 * (g 26).toNat))
 
 omit [Kraken.Labels] in
@@ -59,7 +59,7 @@ theorem blockApart_zero (x : BitVec 64 × Nat) (b : BitVec 64) : BlockApart x (b
 /-- **The allocations' blocks and the pairs' block** at the join. -/
 theorem X907.blksPL {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BuildArgs}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X907 σs T sc m0 a g σ d) :
-    Blks σs T sc m0 (blksPairs a g) σ d := by
+    Blks σs T sc m0 (gbOf g) (blksPairs a g) σ d := by
   rcases hx.2.2.2.2 with ⟨h0, -⟩ | hp
   · unfold blksPairs
     rw [h0]
@@ -132,7 +132,7 @@ theorem atB_c907 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R c907b X g st) :
     AtB (k := k) S σs T pool wp tb sc m0 R c907 X g st := by
-  obtain ⟨⟨⟨-, σ, ⟨hr, -⟩, -⟩, -⟩, -⟩ := id hA.p
+  obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, -⟩, -⟩, -⟩, -⟩ := id hA.p
   have hal0 : (Sym.label ".LCPI325_1").eval (c907b.envAt k g st.data) =
       (c907b.envAt k g st.data).base (rD + 2) + BitVec.ofInt 64 0 :=
     hA.m.aliases (.label ".LCPI325_1") (rD + 2) 0 (by decide +kernel)
@@ -191,7 +191,7 @@ theorem PairsAt.congr {ps : List (Nat × Placement)} {g g' : Nat → BitVec 64} 
     (hp : PairsAt σs T sc m0 a ps g σ d) (he : ∀ j < 169, g' j = g j) : PairsAt σs T sc m0 a ps g' σ d := by
   unfold PairsAt PairsB at *
   rw [he 166 (by omega), he 167 (by omega), he 168 (by omega), he 22 (by omega), he 26 (by omega),
-    LU_congr_lt fun i hi => he i (by omega)]
+    LU_congr_lt fun i hi => he i (by omega), gbOf_lt he (by omega)]
   exact hp
 
 /-- `X907` reads no ghost from 172 on. -/
@@ -325,7 +325,8 @@ theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         · rw [List.getElem?_eq_none (by show (rsB rsC).length ≤ r; exact h3)] at hb'
           cases hb')
       hm hpc (by simpa using hrsp) (fun _ hpre hdf => ⟨hpre, by omega, ⟨3, hrsi'.trans rfl⟩, hdf⟩)
-      hrdi' (by decide) (by rw [hpB, c916_rs]; decide) hok hcov
+      hrdi' (by decide) (fun p (hp : p.toNat % (reg st1.data .rsi).toNat = 0) _ => by rw [hrsi'] at hp; exact hp)
+      (by rw [hpB, c916_rs]; decide) hok hcov
       fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl hs2 hla1 hk1 hrsp1 hnew => ?_
     set g2 := gC (σB e lf.S) [(.rax, 173)] [] env st2.data
     have h173 : g2 173 = reg st2.data .rax := by
@@ -339,7 +340,7 @@ theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         unfold blksPairs
         rw [LU_congr_lt fun i hi => hlow (d2 := st2.data) i (by omega)]
         rw [show g2 166 = g 166 from hlow 166 (by decide), show g2 167 = g 167 from hlow 167 (by decide)]
-      rw [hPL, h173]
+      rw [hPL, h173, show gbOf g2 = gbOf g from gbOf_congr (hlow 22 (by decide)) (hlow 26 (by decide))]
       exact NewB.of_malloc (X907.blksPL hx) hnew
     · rw [show g2 22 = g 22 from hlow 22 (by decide), show g2 26 = g 26 from hlow 26 (by decide), h173]
       rcases hnew with h0 | ⟨-, hnl⟩
@@ -398,11 +399,12 @@ theorem c916_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       set e : EdgeB := { B := c919 }
       set env := c916.envAt k g st.data
       have hg' : gOf (σB e lf.S) env = g := σIs_nil hσ _
-      obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+      obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
       have hw' := writes_of_edgeOk2' hok
       obtain ⟨-, hkb, hk1, hgp⟩ := runB_walk h hS8 hRO hA c916_rs c916_dirty hB.2.2.2.1 hr (hb σ hx).1
         (hb σ hx).2 hm hw'
-      have hblk : Blk σs T sc m0 (g 173, 3360) σ st1.data ∧ ∀ y ∈ blksPairs a g, 0 < y.2 → y ≠ (g 173, 3360) := by
+      have hblk : Blk σs T sc m0 (gbOf g) (g 173, 3360) σ st1.data ∧
+          ∀ y ∈ blksPairs a g, 0 < y.2 → y ≠ (g 173, 3360) := by
         rcases hx.2.1 with h0 | ⟨hb1, hn1⟩
         · exact absurd h0 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1 hgp, hn1⟩
