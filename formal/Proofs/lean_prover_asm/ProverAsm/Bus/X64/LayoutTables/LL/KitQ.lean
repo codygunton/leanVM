@@ -29,7 +29,8 @@ abbrev rK : GRecs := rL [(8, constant 0)] [8]
 word is `0`. -/
 theorem rec_tree {d : DataMem} {fr x : BitVec 64} {s : GShape} (hat : GAt rK d fr s)
     (hx : UsizeAt d (fr + BitVec.ofNat 64 8) x.toNat) :
-    ∃ keys, s.forms = [some (.mk x keys [])] ∧ keys.length = 1 ∧ NodeAt d 0 none (.mk x keys []) := by
+    ∃ keys, s.forms = [some (.mk x keys [])] ∧ keys.length = 1 ∧ NodeAt d 0 none (.mk x keys []) ∧
+      (Node.mk x keys []).entries = (constant 0).terms := by
   have hl1 : s.forms.length = 1 := hat.2.2.2.1
   obtain ⟨t, ht⟩ : ∃ t, s.forms = [t] := by
     rcases h' : s.forms with _ | ⟨t, _ | ⟨_, _⟩⟩ <;> rw [h'] at hl1 <;> simp at hl1
@@ -52,14 +53,14 @@ theorem rec_tree {d : DataMem} {fr x : BitVec 64} {s : GShape} (hat : GAt rK d f
   unfold NodeAt at hn'
   obtain ⟨-, -, -, -, hleaf, -⟩ := hn'
   obtain rfl := hleaf rfl
-  refine ⟨keys, ht, ?_, hn⟩
+  refine ⟨keys, ht, ?_, hn, he⟩
   have := congrArg List.length he
   simpa [Node.entries, Node.weave, constant, FormRs.term] using this
 
 /-- **The constant's leaf is the record's block.** -/
 theorem rec_blocks {d : DataMem} {fr x : BitVec 64} {s : GShape} (hat : GAt rK d fr s)
     (hx : UsizeAt d (fr + BitVec.ofNat 64 8) x.toNat) : (x, 544) ∈ s.blocks rK := by
-  obtain ⟨keys, ht, -, -⟩ := rec_tree hat hx
+  obtain ⟨keys, ht, -, -, -⟩ := rec_tree hat hx
   simp [GShape.blocks, ht, formBlocks, Node.blocks, Node.size]
 
 section

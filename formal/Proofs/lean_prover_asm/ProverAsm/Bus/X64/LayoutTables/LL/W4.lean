@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.LL.W3
 public meta import ProverAsm.Bus.X64.LayoutTables.LL.W3
+public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
 
 /-!
 # `layout_limb`'s walks: `a = b`
@@ -96,7 +98,9 @@ theorem kd1_regs : wKD1.S0.reg .rsp = some (.ptr 0 0) ∧ wKD1.S0.reg .rdi = som
     wKD1.S0.reg .rsi = some (.ptr 0 40) := by
   decide +kernel
 theorem kd1_call : callOk2 [] [] dnRes kD1 kE1 10 wKD1.S0 [(0, 0, 544)] dnW [] = true := by decide +kernel
-theorem kd1_un : untouched wKD1.S0 0 8 24 = true := by decide +kernel
+theorem kd1_un : untouched wKD1.S0 0 40 8 = true ∧ untouched wKD1.S0 0 48 8 = true ∧
+    untouched wKD1.S0 0 56 8 = true ∧ untouched wKD1.S0 0 64 8 = true ∧ untouched wKD1.S0 0 104 8 = true := by
+  decide +kernel
 
 sym_walk wKE1 := run code jt cuts kE1.i kE1.S
 
@@ -107,11 +111,17 @@ sym_walk wKF1 := run code jt cuts kF1.i kF1.S
 
 theorem kf1_edge : edgeOk2 [] kF1 kD2 7 wKF1.S0 [] = true := by decide +kernel
 theorem kf1_within : writesWithin wKF1.S0 [] = true := by decide +kernel
+theorem kf1_col : (Tables.formWr 1 0 9 ++ (leafW 9 8 1).take 7 ++ keyW 8 [.var 25]).all (hasWord kF1 wKF1.S0) = true ∧
+    Tables.hasLen kF1 wKF1.S0 9 = true ∧ hasWord kF1 wKF1.S0 ⟨7, 8, 8, .lit 0⟩ = true := by
+  decide +kernel
 
 sym_walk wKD2 := run code jt cuts kD2.i kD2.S
 
 theorem kd2_regs : wKD2.S0.reg .rsp = some (.ptr 0 0) ∧ wKD2.S0.reg .rdi = some (.ptr 0 160) ∧
     wKD2.S0.reg .rsi = some (.ptr 0 40) := by
+  decide +kernel
+theorem kd2_un : untouched wKD2.S0 0 40 8 = true ∧ untouched wKD2.S0 0 48 8 = true ∧
+    untouched wKD2.S0 0 56 8 = true ∧ untouched wKD2.S0 0 64 8 = true ∧ untouched wKD2.S0 0 104 8 = true := by
   decide +kernel
 theorem kd2_call : callOk2 [] [] dnRes kD2 kE2 7 wKD2.S0 [(0, 0, 544)] dnW [] = true := by decide +kernel
 

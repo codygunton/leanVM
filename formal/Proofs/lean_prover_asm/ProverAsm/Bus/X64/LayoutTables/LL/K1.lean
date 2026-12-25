@@ -81,13 +81,23 @@ theorem kp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 �
     (fun d2 q hq => by simp [kM1, mk] at hq) (fun d2 => rfl) (fun d2 => rfl)
     (fun d2 hP' => keep_gC (by simp) (by simp) (by simp) hP hP')
 
+/-- The facts `P` and the constant's leaf (ghost 51) nonzero. -/
+abbrev P51 (P : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) : Prop := P g ∧ g 51 ≠ 0
+
+omit [Host] in
+theorem gC_51 [Kraken.Labels] {j : Nat} (hj : j ≠ 51) {env : Env} {d2 : MachineData} :
+    gC [] [(.rax, j)] [] env d2 51 = env.vars 51 := by
+  have : (j == 51) = false := by simpa using hj
+  simp [gC, List.find?, sv, this]
+  rfl
+
 /-- **After `malloc(544)`**: a null block stops; a block is region 7 at `kN1`. -/
 theorem km1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kM1 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL []) [] 51 544 g d) g st)
     (h22 : MissG m0 g) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kN1
-      (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g' 51, 544)] g' d) g' st') st := by
+      (fun g' d => Held rt σ0 m0 544 (PL m0 (P51 P)) (rL []) [(g' 51, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (kM1.envAt k g st.data), ?_⟩), trivial⟩
@@ -99,7 +109,8 @@ theorem km1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     (lcpi_bound h (c := kN1) (by decide) (by
       show g 21 = _
       exact base_lab hA (by decide) (j := 3) (by decide)))
-  exact hB.withP hB.p
+  obtain ⟨h1, ⟨h2, h3⟩, h4⟩ := hB.p
+  exact hB.withP ⟨h1, ⟨h2, h3, hnz⟩, h4⟩
 
 /-- `a`'s tag word's low bit (ghost 28). -/
 abbrev ASet (g : Nat → BitVec 64) : Prop := (g 28).toNat % 2 = 1
@@ -197,7 +208,7 @@ theorem frame8_leaf (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c
 /-- **A leaf that keeps the constant's record, then `malloc(sz)`**, from a cut `A` whose region 7 is the
 constant's leaf and whose regions `bl` past it are among the blocks `padF g`. -/
 theorem l_malQ (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
-    (hP : PK P) {A B : Cut2} (hAs : Std A = true) {bl : List (Nat × Nat)} (hrs : A.rs = rs0 ++ (51, 544) :: bl)
+    {A B : Cut2} (hAs : Std A = true) {bl : List (Nat × Nat)} (hrs : A.rs = rs0 ++ (51, 544) :: bl)
     (hborn : ∀ q < bl.length + 1, 7 + q ∈ A.born) (hb7 : ∀ j ∈ A.born, 7 ≤ j)
     (h8w : (⟨0, 8, 8, .ptr 7 0⟩ : Write) ∈ A.words) {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
@@ -213,7 +224,8 @@ theorem l_malQ (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbP
     (h8 : 8 ≤ sz) (hun : keptK A Sy 8 = true)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [(.rax, j)] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hj : ∀ d2, gC [] [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
-    (hj50 : 50 ≤ j) (hpad : ∀ d2, padF (gC [] [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g) :
+    (hj50 : 50 ≤ j) (hpad : ∀ d2, padF (gC [] [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
+    (hP : ∀ d2, P g → P (gC [] [(.rax, j)] [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', AtLL k S σ0 m0 B
       (fun g' d => HMal rt σ0 m0 544 (PL m0 P) rK (padF g') j sz g' d) g' st2) st1 := by
   have hS : 544 ≤ S := by omega
@@ -227,7 +239,10 @@ theorem l_malQ (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbP
   exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF1
     (fun s hat => blkQ hrs hborn hb7 hat hx hpadL) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
-    (recsIn_rL (by simp)) hbd hj hpad (fun d2 => keep_gC (by simp) (by simpa using hj50) (by simp) hP hF1.2.1)
+    (recsIn_rL (by simp)) hbd hj hpad (fun d2 => ⟨by
+      unfold MissG
+      rw [gC_low (by simp) (by simpa using hj50) (by simp) (by decide)]
+      exact hF1.2.1.1, hP d2 hF1.2.1.2⟩)
 
 /-- **The null test after `malloc`**, from a cut `A` whose region 7 is the constant's leaf, to `B`: a block is
 `B`'s last region. -/
@@ -256,16 +271,17 @@ theorem l_blkQ (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {A B : 
 /-- **`malloc(8)`** for `col(a, 0)`'s key, from `kQ` to `kM2`. -/
 theorem kq_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtLL k S σ0 m0 kQ (fun g d => Held rt σ0 m0 544 (PL m0 P) rK [] g d) g st) :
+    (hA : AtLL k S σ0 m0 kQ (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [] g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 kM2
-      (fun g d => HMal rt σ0 m0 544 (PL m0 P) rK [] 52 8 g d) g' st') st := by
+      (fun g d => HMal rt σ0 m0 544 (PL m0 (P51 P)) rK [] 52 8 g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKQ ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := kq_regs
-  exact l_malQ (padF := fun _ => []) (bl := []) hmal hSr h hP (A := kQ) (B := kM2) (by decide) rfl (by decide)
+  exact l_malQ (padF := fun _ => []) (bl := []) hmal hSr h (A := kQ) (B := kM2) (by decide) rfl (by decide)
     (by decide) (by decide) (p := 8) (by decide) rfl hA (by simp) hm hpc kq_call (by decide +kernel)
     (fun q hq h7 => absurd h7 (by simp at hq; subst hq; decide)) (by decide +kernel) hr1 hr2 (by decide)
     (by decide) k_kept.1 (fun d2 q hq => by simp [kM2, mk] at hq) (fun d2 => rfl) (by decide)
-    (fun d2 => rfl)
+    (fun d2 => rfl) (fun d2 hq => ⟨hP _ _ (fun _ hj => gC_low (by simp) (by simp) (by simp) hj) hq.1,
+      by rw [gC_51 (by decide)]; exact hq.2⟩)
 
 /-- **After `malloc(8)`**: a null block stops; a block is region 8 at `kN2`. -/
 theorem km2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
@@ -287,12 +303,12 @@ theorem km2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
 /-- **The key `[a]` and `malloc(544)`**, from `kN2` to `kM3`. -/
 theorem kn2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtLL k S σ0 m0 kN2 (fun g d => Held rt σ0 m0 544 (PL m0 P) rK [(g 52, 8)] g d) g st) :
+    (hA : AtLL k S σ0 m0 kN2 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8)] g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 kM3
-      (fun g d => HMal rt σ0 m0 544 (PL m0 P) rK [(g 52, 8)] 53 544 g d) g' st') st := by
+      (fun g d => HMal rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8)] 53 544 g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKN2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := kn2_regs
-  exact l_malQ (padF := fun g => [(g 52, 8)]) (bl := [(52, 8)]) hmal hSr h hP (A := kN2) (B := kM3) (by decide)
+  exact l_malQ (padF := fun g => [(g 52, 8)]) (bl := [(52, 8)]) hmal hSr h (A := kN2) (B := kM3) (by decide)
     rfl (by decide) (by decide) (by decide) (p := 9) (by decide) rfl hA (by simp) hm hpc kn2_call
     (by decide +kernel) (fun q hq h7 b sz hb i hi => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -304,7 +320,8 @@ theorem kn2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 
         obtain ⟨rfl, rfl⟩ : g 52 = b ∧ 8 = sz := by simpa using hb'
         exact ⟨_, List.mem_singleton_self _, inRange_add hi⟩)
     (by decide +kernel) hr1 hr2 (by decide) (by decide) k_kept.2.2.1 (fun d2 q hq => by simp [kM3, mk] at hq)
-    (fun d2 => rfl) (by decide) (fun d2 => rfl)
+    (fun d2 => rfl) (by decide) (fun d2 => rfl) (fun d2 hq => ⟨hP _ _ (fun _ hj => gC_low (by simp) (by simp) (by simp) hj) hq.1,
+      by rw [gC_51 (by decide)]; exact hq.2⟩)
 
 /-- **After `malloc(544)`**: a null block stops; a block is region 9 at `kN3`. -/
 theorem km3_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
