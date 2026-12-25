@@ -77,7 +77,7 @@ theorem toBackD {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ mo
     Cut2.match_of (fun p hp => ?_) (fun w hw j hj => hws w hw j hj) (fun p hp => by cases hp)
       (fun p hp => by cases hp) (fun p hp => by cases hp) (fun p hp => by cases hp),
     hA.kept.trans hkept, (hA.frame.trans hso).mono fun a h => ?_,
-    fun r b n h hb => hA.outer r b n (hR0 r _ h).1 fun h' => by
+    fun r b n h _ => hA.outer r b n (hR0 r _ h).1 fun h' => by
       obtain rfl : r = 0 := by have := (hR0 r _ h).2; omega
       exact hborn h',
     fun r hr => by cases hr, hP⟩

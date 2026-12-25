@@ -152,8 +152,8 @@ theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (
       (BitVec.ofNat 64 0)) = _
     rw [h14, eq8_and_self]
     rcases hP.chunks with ⟨h0, -, h1⟩ | ⟨h0, h1⟩
-    · rw [h1, h0] <;> rfl
-    · rw [h1, decide_eq_false h0] <;> rfl
+    · rw [h1, h0]; rfl
+    · rw [h1, decide_eq_false h0]; rfl
   · -- fewer than two tasks: `t < 1025` on R15, ghost 45
     simp only [eoK, Option.some.injEq] at h
     subst h
