@@ -675,7 +675,7 @@ theorem elemIn_of {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h
 `ProgramIn` on its 216 bytes and its blocks, a witness element `ElemIn` on its 48 bytes and its
 blocks, none of them wrapping. -/
 theorem shimRepr_laws : ProgramLaws shimRepr where
-  program := fun ⟨_, hlen, hbs, hp⟩ hnwa hnw ↦ programIn_of hbs hlen hnwa hnw hp
+  program := fun ⟨⟨_, hlen, hbs, hp⟩, _, _⟩ hnwa hnw ↦ programIn_of hbs hlen hnwa hnw hp
   elem := fun h hnwe hnw ↦ elemIn_of hnwe hnw h
 
 end

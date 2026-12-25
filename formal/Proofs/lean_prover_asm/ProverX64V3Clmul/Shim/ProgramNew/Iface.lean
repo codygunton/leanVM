@@ -43,6 +43,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At derefIdx OpAt)
 open ProverAsm.Model.Shim (encode stackWrites stackBytecode busBits kOf)
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Isa.ProgramNew
