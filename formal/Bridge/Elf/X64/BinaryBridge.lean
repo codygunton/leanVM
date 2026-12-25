@@ -4,6 +4,7 @@ public import Bridge.Elf.X64.Basic
 public import Bridge.Elf.ElfWitness
 public import Bridge.Elf.Binary.Elf64
 public import Bridge.Elf.Binary.DecodeX64
+public import Std.Data.HashSet.Basic
 
 /-!
 # Linked-ELF layout bridge for x86-64
@@ -1398,8 +1399,29 @@ def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
   | [va] => some va
   | _ => none
 
+/-- The labels that an instruction of `spec.codeFns` or a word of a table of `spec.relroSecs` or `spec.dataSecs`
+names. -/
+def x64NamedLabels (spec : X64ElfSpec) : Std.HashSet Label := Id.run do
+  let mut s : Std.HashSet Label := {}
+  for (_, prog) in spec.codeFns do
+    for d in prog do
+      if let .instr i := d then
+        for l in i.usedLabels do s := s.insert l
+  for (_, items) in spec.relroSecs ++ spec.dataSecs do
+    for item in items do
+      match item with
+      | .sym l | .rel32 l => s := s.insert l
+      | .bytes _ => pure ()
+  return s
+
+/-- The read-only tables of `spec` that nothing checked names (`x64NamedLabels`). `discoverX64ElfLayout` places these,
+and no others, by their bytes (`findX64BytesInLoads`). -/
+def x64UnreadTables (spec : X64ElfSpec) : List Label :=
+  let named := x64NamedLabels spec
+  (spec.rodataSecs.map (·.1)).filter (!named.contains ·)
+
 /-- The one address, a multiple of `align`, at which a `PT_LOAD` segment that is neither writable nor executable holds
-`bs`, for a table that no checked code and no checked table names. -/
+`bs`, for a table of `x64UnreadTables`. -/
 def findX64BytesInLoads (elf : File) (bs : List UInt8) (align : Nat) : Option Nat := Id.run do
   if align == 0 then return none
   let mut hit : Option Nat := none
@@ -1490,10 +1512,17 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
           if let .ok target := elf.resolveGotSlot off then
             roMap := (sym, target) :: roMap
       off := off + item.size
+  let unread := x64UnreadTables spec
   let rodataAddrs ← spec.rodataSecs.mapM fun (lbl, bs) =>
-    match (roMap.find? (fun p => p.1 == lbl)).map (·.2) <|> findX64BytesInLoads elf bs (spec.rodataAlign lbl) with
-    | some va => pure va
-    | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
+    match roMap.find? (fun p => p.1 == lbl) with
+    | some (_, va) => pure va
+    | none =>
+      if !unread.contains lbl then
+        throw s!"could not locate x86-64 rodata section `{lbl}`, which checked code or a checked table names"
+      else match findX64BytesInLoads elf bs (spec.rodataAlign lbl) with
+        | some va => pure va
+        | none => throw s!"could not locate x86-64 rodata section `{lbl}`: nothing checked names it, and its bytes are \
+            not at exactly one aligned read-only place"
   let gotAddrs := gotMap.reverse
   let dtpoffAddrs ← if spec.tlsSyms.isEmpty then pure [] else x64DtpoffWindows elfBytes spec.tlsSyms
   pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs, dataAddrs, dtpoffAddrs }

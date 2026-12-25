@@ -14,6 +14,9 @@ merges equal constants), and accepts the layout only if `verifyX64Elf` does. Acc
 places every ingested function, the hypothesis `AllPlaced` of the end statements
 (`ProverAsm.Statement.X64.LinkedElfTheorems`).
 
+For each table that no checked code and no checked table names (`x64UnreadTables`) it prints a line `placed by its
+bytes`: acceptance says that the table's bytes are there, not that the linker meant that place for the label.
+
 It also rejects a binary that holds a second copy of an entry point (`x64DuplicateCopies`) and,
 unless `--no-require-caller`, one in which no call or jump outside the proved code reaches an entry
 (`x64CallersOf`): an accident gate, not a proof.
@@ -72,7 +75,10 @@ def checkBytes (elfBytes : ByteArray) (requireCaller : Bool) : Except String (St
       | callers => callerLines := callerLines ++ [s!"  caller {name}: {callers.map hexNat}"]
   let totalInsns := (lay.instrSizes.map List.length).foldl (· + ·) 0
   let header := s!"OK x86_64 ({spec.codeFns.length} functions, {totalInsns} instructions, {spec.rodataSecs.length} rodata tables, {spec.relroSecs.length} relocated tables, {spec.dataSecs.length} statics, {lay.gotAddrs.length} GOT slots, {proverExtern.length} external labels)"
-  pure (String.intercalate "\n" (header :: callerLines), lay)
+  let unread := x64UnreadTables spec
+  let byBytes := (spec.rodataSecs.zip lay.rodataAddrs).filterMap fun ((l, bs), va) =>
+    if unread.contains l then some s!"  placed by its bytes: `{l}` at {hexNat va} ({bs.length} B)" else none
+  pure (String.intercalate "\n" (header :: callerLines ++ byBytes), lay)
 
 /-- The accepted layout in specification order. -/
 def layoutJson (lay : X64ElfLayout) : Lean.Json :=
