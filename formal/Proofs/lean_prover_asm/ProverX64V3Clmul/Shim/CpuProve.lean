@@ -1617,7 +1617,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       (reg m0 .r9).toNat)
     (Qc := ProveExecutionPostM C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
       (reg m0 .r9).toNat)
-    (hpe σ1 program bl e (runOf C x program).2 ebl kbl (reg m0 .r9).toNat) hPre rfl
+    (hpe σ1 program bl e (runOf C x program).2 ebl kbl (reg m0 .r9).toNat (Prod.ext he rfl)) hPre rfl
     (B := tail 67) (P' := FinP C rt σ0 m0 x program) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
     (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
