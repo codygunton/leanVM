@@ -370,7 +370,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         rw [frame_add, BitVec.add_assoc, ← BitVec.ofNat_add]]
       exact not_inLim hA.wf hreg0 (by decide) havoid (by omega) (by omega))
   -- the alias at a target with output `j` as region `13` (ghost `45`)
-  have alias : ∀ (B : Cut2) (g' : Nat → BitVec 64) (st' : MachineState),
+  have hAlias : ∀ (B : Cut2) (g' : Nat → BitVec 64) (st' : MachineState),
       (B.envAt c.k g' st'.data).base 0 = c.R - 8#64 → (B.envAt c.k g' st'.data).base 13 = g 45 →
       WordAt st'.data.dmem (c.R + 176#64) 8 (g 45).toNat →
       ∀ q ∈ [outAl], q.1.eval (B.envAt c.k g' st'.data) =
@@ -392,7 +392,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         mw [outR] [outAl] [] [] [] 0 [] [] []
     refine kF st' (sc_next (B := cFailA) (σ := []) (p := 14) hL hg hA rfl hm hpc
       (fun q hq ↦ absurd hq List.not_mem_nil) (by decide) wSteps_edges.1 wSteps_cov.1
-      (alias _ _ _
+      (hAlias _ _ _
         (Env.base_eq (n := 2456) (show (cFailA.regions (gOf [] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cFailA.regions (gOf [] E))[13]? = _ by rw [hR]; rfl))
         (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, _, hn,
@@ -408,7 +408,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         [outR] [outAl] [] [] [] 2456 [] [] []
     refine kC st' (sc_next (B := cCmp) (σ := [(73, .lit 8)]) (p := 14) hL hg hA rfl hm hpc hσ
       (by decide) wSteps_edges.2.1 wSteps_cov.2
-      (alias _ _ _ (Env.base_eq (n := 2456)
+      (hAlias _ _ _ (Env.base_eq (n := 2456)
           (show (cCmp.regions (gOf [(73, .lit 8)] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cCmp.regions (gOf [(73, .lit 8)] E))[13]? = _ by
           rw [hR]; rfl))
