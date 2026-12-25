@@ -778,7 +778,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
       rcases ho with ho | ho | ⟨_, ho, _⟩
       · exact entNot _ he (own1 _ ho)
       · exact he.2 (.inr (.inl ho))
-      · cases ho) hdf'
+      · cases ho) hdf'.2
   have F1 : Facts c.size rt S σ1 e m1 := by
     refine ⟨⟨F.fpre.1, ⟨⟨hst.1, hst.2.1, fun i hi ↦ hk2 _ (hst.2.2 i hi)⟩, hrtp.2.1, hrtp.2.2.1,
       fun p hp ho ↦ ?_, hrtp.2.2.2.2.2, F.fpre.2.1.2.2.2.2.2⟩, fun o ho ↦ ?_, F.fpre.2.2.2⟩,
