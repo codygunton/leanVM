@@ -150,28 +150,28 @@ sym_part ent0 := pathPart (entryPath 0 ++ [(b48, none)]) entryS
 
 public section
 
-theorem zero0_exit : zero0.exit = .cond (.cmp .eq .W64 rowsS (.lit 0)) ".LStageFill_45" := by heavy_decide
+theorem zero0_exit : zero0.exit = .cond (.cmp .eq .W64 rowsS (.lit 0)) ".LStageFill_45" := by decide +kernel
 
-theorem zret_exit : zret.exit = .ret (.load 0 184 8) := by heavy_decide
+theorem zret_exit : zret.exit = .ret (.load 0 184 8) := by decide +kernel
 
-theorem zret_rsp : zret.out.reg .rsp = some (.ptr 0 ((184 + 8 : Nat) : Int)) := by heavy_decide
+theorem zret_rsp : zret.out.reg .rsp = some (.ptr 0 ((184 + 8 : Nat) : Int)) := by decide +kernel
 
-theorem zret_keeps : keeps entryS zret.out = true := by heavy_decide
+theorem zret_keeps : keeps entryS zret.out = true := by decide +kernel
 
-theorem zret_mem : ∀ w ∈ zret.out.mem, w.r = 0 ∧ w.off + w.n ≤ 184 := by heavy_decide
+theorem zret_mem : ∀ w ∈ zret.out.mem, w.r = 0 ∧ w.off + w.n ≤ 184 := by decide +kernel
 
-theorem entP_ok : padOk entP.out entP.exit = true := by heavy_decide
+theorem entP_ok : padOk entP.out entP.exit = true := by decide +kernel
 
-theorem ent8_ok : fullOk ent8.out ent8.exit = true := by heavy_decide
+theorem ent8_ok : fullOk ent8.out ent8.exit = true := by decide +kernel
 
-theorem ent0_ok : unpadOk ent0.out ent0.exit = true := by heavy_decide
+theorem ent0_ok : unpadOk ent0.out ent0.exit = true := by decide +kernel
 
 /-- The entry's paths in the code. -/
 theorem entry_paths :
     (pathAt code (entryPath 1) 0).map Prod.snd = some b12Offset ∧
       (pathAt code (entryPath 8) 0).map Prod.snd = some b12Offset ∧
       (pathAt code (entryPath 0 ++ [(b48, none)]) 0).map Prod.snd = some b49Offset := by
-  heavy_decide
+  decide +kernel
 
 end
 
