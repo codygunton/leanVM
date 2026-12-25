@@ -26,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc R_sub_add cT writesWords)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
-open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' ult_apply mul_apply add_ofNat_apply
+open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' ult_apply add_ofNat_apply
   add_ofInt_zero)
 
 @[expose] public section
@@ -111,7 +111,7 @@ sym_walk wScan := run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS
 theorem in_meets : ∃ lv, run code jumpTargets [2147, 2158] 2131 inS = some lv ∧
     meets lv inSp = true := ⟨_, wIn, by decide⟩
 
-theorem scan_meets : ∃ lv, run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS = some lv ∧
+public theorem scan_meets : ∃ lv, run code jumpTargets [2147, 2156, 2241, 3625, 4952] 2147 scanS = some lv ∧
     meets lv scanSp = true := ⟨_, wScan, by decide⟩
 
 end
@@ -175,6 +175,7 @@ theorem and_nat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb,
     Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.and_le_left ha)]
 
+omit [Host] in
 /-- An output's address. -/
 theorem slot_nat {ob : BitVec 64} {L i : Nat} (h : ob.toNat + outBytes * L < 2 ^ 64) (hi : i ≤ L) :
     (slot ob i).toNat = ob.toNat + outBytes * i := by
@@ -245,9 +246,9 @@ theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
       x.eval env = BitVec.ofNat 64 v → v < 2 ^ 64 → v < 256 ^ k →
       WordAt st'.data.dmem (c.R + BitVec.ofNat 64 o) k v :=
     fun hx hok hev hv hvk ↦ frame_written hM hb0 hmS hws hx hok hev hv hvk
-  have hrbx : reg st'.data .rbx = reg st.data .rbx := his.reg hM (r := .rbx) (v := .reg .rbx) (by decide)
-  refine ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by decide)).trans ?_⟩,
-    hM.df.trans h.df, (his.reg hM (r := .r15) (v := .load 0 544 8) (by decide)).trans ?_,
+  have hrbx : reg st'.data .rbx = reg st.data .rbx := his.reg hM (r := .rbx) (v := .reg .rbx) (by simp)
+  refine ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans ?_⟩,
+    hM.df.trans h.df, (his.reg hM (r := .r15) (v := .load 0 544 8) (by simp)).trans ?_,
     hrbx.trans h.rbx, hM.kept_ro hwf,
     within_words hM hwf hb0 hnw (by decide) (by unfold writesWithin; rw [hmS]; decide), ?_, ?_, ?_⟩
   · show env.base 0 + BitVec.ofInt 64 8 = c.R
@@ -333,7 +334,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
     unfold Apart
     omega
   have hwf : env.WFRo := (Env.wf_of (env := env)
-    ⟨⟨fun j hj ↦ hA.kept _ (hmF j hj), hnwF⟩, ⟨hu.1, by unfold NoWrap; omega⟩, trivial⟩
+    ⟨⟨fun j hj ↦ hA.kept _ (hmF j hj), hnwF⟩, ⟨hu.1, show (slot ob i).toNat + 8 ≤ 2 ^ 64 by omega⟩, trivial⟩
     (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.R - 8#64, 2456) := rfl
   have hb1 : env.regions[1]? = some (slot ob i, 8) := rfl
@@ -418,9 +419,9 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
     have kw : ∀ {a : BitVec 64} {k v : Nat}, WordAt st.data.dmem a k v → WordAt st'.data.dmem a k v :=
       fun hw ↦ WordAt.of_agree hw fun j _ ↦ hsameA _
     refine ih (i + 1) st' (by omega) hm
-      ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by decide)).trans ?_⟩,
-        hM.df.trans hA.df, (his.reg hM (r := .r15) (v := .ptr 1 584) (by decide)).trans ?_,
-        (his.reg hM (r := .rbx) (v := rbxS) (by decide)).trans ?_,
+      ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans ?_⟩,
+        hM.df.trans hA.df, (his.reg hM (r := .r15) (v := .ptr 1 584) (by simp)).trans ?_,
+        (his.reg hM (r := .rbx) (v := rbxS) (by simp)).trans ?_,
         fun q hq ↦ by rw [hsameA q]; exact hA.kept q hq,
         fun q hq ↦ (hsameA q).trans (hA.same q hq), kw hA.base, kw hA.stop, kw hA.cap⟩
     · show env.base 0 + BitVec.ofInt 64 8 = c.R
@@ -488,11 +489,11 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
       omega
     have ev8 : (Sym.bin .mul .W64 nnS (.lit 8)).eval env = BitVec.ofNat 64 (8 * min nc nd) := by
       show BinOp.apply .mul .W64 (nnS.eval env) (BitVec.ofNat 64 8) = _
-      rw [evN, mul_apply, Nat.mul_comm]
+      rw [evN, ProverX64V3Clmul.Trace.mul_apply, Nat.mul_comm]
     have h8 : 8 * min nc nd < 2 ^ 64 := by omega
     have and_lt : ∀ {a b : Nat}, a < 2 ^ 64 → a &&& b < 2 ^ 64 := fun ha ↦
       Nat.lt_of_le_of_lt Nat.and_le_left ha
-    refine .done _ ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by decide)).trans ?_⟩,
+    refine .done _ ⟨⟨leaf_pc his rfl hpc, (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans ?_⟩,
       hM.df.trans hA.df, fun q hq ↦ hM.kept_ro hwf q (hA.kept q hq),
       fun q hq ↦ (hs2 q hq).trans (hA.same q hq),
       ⟨kw hA.base (by decide) (by decide), kw hA.stop (by decide) (by decide),
@@ -528,13 +529,12 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
         BinOp.apply .sub .W64 (env.load 0 88 8) (BitVec.ofNat 64 1) else BitVec.ofNat 64 0) = _
       rw [l80, ult_apply hL1 (by decide), ite_eq_left (by simp)]
       simp only [BinOp.apply, low_W64, ext_W64]
-      apply BitVec.eq_of_toNat_eq
-      simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
-      omega
+      rw [BitVec.ofNat_add]
+      exact BitVec.add_sub_cancel _ _
 
 /-- **Directives 2131 to 2240, every output `Some`**: `HeadInWalk`. -/
 theorem headInWalk (hp : Placed code c.k) (hL : Layout c) : HeadInWalk c :=
-  fun L _ _ _ _ _ _ _ _ _ st h hs ↦ (in_scan hp hL h).bind fun st' hA ↦
+  fun L _ _ _ _ _ _ _ _ _ _ h hs ↦ (in_scan hp hL h).bind fun st' hA ↦
     scan_walk hp rfl h hs L 0 st' (Nat.zero_add _) h.pos hA
 
 end

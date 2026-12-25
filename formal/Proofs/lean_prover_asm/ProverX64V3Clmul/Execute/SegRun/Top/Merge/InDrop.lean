@@ -42,8 +42,8 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs OutDropSpec outsBlocks)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_post Frame.ext Frame.refl Frame.get_eq
   apart_of_pairwise)
-open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' add_apply shr_apply add_ofInt_zero)
-open ProverAsm.Commit.X64 (InRange.exists inRange_sub inRange_off not_inRange_of_apart' Apart.symm)
+open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' shr_apply add_ofInt_zero)
+open ProverAsm.Commit.X64 (InRange.exists inRange_off not_inRange_of_apart' Apart.symm)
 
 @[expose] public section
 
@@ -476,10 +476,8 @@ theorem Dropped.drop (hX : DropSite c L ob obl lv σ tb d)
   rcases h2 with ⟨hpc2, hrsp2, σ'', hpost, hsw, hdf2, hh⟩ | h2
   swap
   · exact .inl h2
-  have hS1 : ∀ p, scratch st1.data (c.S + WalkMem.walkFrame) p → c.callStk p := fun p hp ↦ by
-    unfold scratch at hp
-    rw [hrsp1] at hp
-    exact inRange_sub hp (Nat.le_refl _) (Nat.add_le_add_left (Nat.le_add_right _ _) _)
+  have hS1 : ∀ p, scratch st1.data (c.S + WalkMem.walkFrame) p → c.callStk p :=
+    fun _ hp ↦ c.callStk_of_scratch hrsp1 hp
   have F2 : Frame c.rt σ' σ'' (scratch st1.data (c.S + WalkMem.walkFrame)) (InRegions (obl i))
       (c.virt st1.data.dmem) (c.virt st2.data.dmem) := by
     have hF := Frame.of_post hpost
@@ -670,6 +668,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       rw [show env.load 1 0 8 = BitVec.ofNat 64 u from eval_load (by
         rw [Env.base_eq hb1, ProverX64V3Clmul.Trace.add_ofNat_zero]
         exact hu), ProverX64V3Clmul.Trace.eq_apply hu64 (by decide)]
+      rfl
     have ev1 := last_eval (env := env) (r := .rbx) hbx (by omega)
     have hreg : ∀ r, (Sym.reg r).eval env = reg st.data r := fun _ ↦ rfl
     refine walk_meets hp rest_meets hwf (r := 2175) rfl (by decide) hpc
@@ -721,21 +720,21 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       fun b ↦ ⟨fun ⟨t, ht, h, hb⟩ ↦ ⟨t, ht, h.1, hb⟩, fun ⟨t, ht, h, hb⟩ ↦
         ⟨t, ht, ⟨h, by omega⟩, hb⟩⟩
     rcases hsp with rfl | rfl | rfl
-    · have hD1 := hnone rfl (by decide) hc'.2.1
+    · have hD1 := hnone rfl (by simp) hc'.2.1
       exact .done _ (.inr ⟨leaf_pc his rfl hpc1,
-        ((his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans (hreg _)).trans h15,
+        ((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans (hreg _)).trans h15,
         hD1.congr hall rfl hD1.rsp hD1.df⟩)
     · have := hc'.1.symm.trans ev1
       simp at this
-    · refine (hcall his.2.1 rfl (by decide) (by decide) hc'.1).bind fun st2 h2 ↦ ?_
+    · refine (hcall his.2.1 rfl (by simp) (by simp) hc'.1).bind fun st2 h2 ↦ ?_
       rcases h2 with h2 | ⟨hpc2, hsv, hD2⟩
       · exact .done _ (.inl h2)
       have hF2 := hD2.frame_mapped hX
       have hbx2 : reg st2.data .rbx = BitVec.ofNat 64 (0 + 1) :=
-        (hsv .rbx rfl).trans (((his.reg hM (r := .rbx) (v := .reg .rbx) (by decide)).trans
+        (hsv .rbx rfl).trans (((his.reg hM (r := .rbx) (v := .reg .rbx) (by simp)).trans
           (hreg _)).trans hbx)
       have h152 : reg st2.data .r15 = slot ob j0 :=
-        (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans
+        (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans
           (hreg _)).trans h15)
       have ev2 := last_eval (env := frEnv c st2.data 0) (r := .rbx) hbx2 (by decide)
       refine walk_meets hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
@@ -745,9 +744,9 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       simp only [restRetSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
       rcases hsp with rfl | rfl
       · exact ⟨leaf_pc his3 rfl hpc3,
-          (his3.reg hM3 (r := .r15) (v := .reg .r15) (by decide)).trans h152,
+          (his3.reg hM3 (r := .r15) (v := .reg .r15) (by simp)).trans h152,
           hD2.congr (fun b ↦ (hnext b).trans (hall b)) (hM3.dmem_eq_ro (frEnv_wf hF2) his3.2.2.1)
-            ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by decide)).trans (frEnv_rsp _ _))
+            ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _))
             (hM3.df.trans hD2.df)⟩
       · have := hc3'.1.symm.trans ev2
         simp at this
@@ -755,27 +754,27 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     rcases hsp with rfl | rfl | rfl
     · have := hc'.1.symm.trans ev1
       simp at this
-    · have hD1 := hnone rfl (by decide) hc'.2.1
+    · have hD1 := hnone rfl (by simp) hc'.2.1
       refine ih (i + 1) st1 (by omega) (by omega) (leaf_pc his rfl hpc1) ?_ ?_
-        (((his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans (hreg _)).trans h15) hD1
-      · exact ((his.reg hM (r := .r14) (v := .ptr 1 584) (by decide)).trans (eval_ptr hb1 584)).trans
+        (((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans (hreg _)).trans h15) hD1
+      · exact ((his.reg hM (r := .r14) (v := .ptr 1 584) (by simp)).trans (eval_ptr hb1 584)).trans
           (slot_succ ob i)
-      · refine (his.reg hM (r := .rbx) (v := lessS .rbx) (by decide)).trans ?_
+      · refine (his.reg hM (r := .rbx) (v := lessS .rbx) (by simp)).trans ?_
         show BinOp.apply .sub .W64 (reg st.data .rbx) (BitVec.ofNat 64 1) = _
         rw [hbx, less_apply]
-    · refine (hcall his.2.1 rfl (by decide) (by decide) hc'.1).bind fun st2 h2 ↦ ?_
+    · refine (hcall his.2.1 rfl (by simp) (by simp) hc'.1).bind fun st2 h2 ↦ ?_
       rcases h2 with h2 | ⟨hpc2, hsv, hD2⟩
       · exact .done _ (.inl h2)
       have hF2 := hD2.frame_mapped hX
       have hbx2 : reg st2.data .rbx = BitVec.ofNat 64 (n + 1 + 1) :=
-        (hsv .rbx rfl).trans (((his.reg hM (r := .rbx) (v := .reg .rbx) (by decide)).trans
+        (hsv .rbx rfl).trans (((his.reg hM (r := .rbx) (v := .reg .rbx) (by simp)).trans
           (hreg _)).trans hbx)
       have h142 : reg st2.data .r14 = slot ob i := by
-        refine (hsv .r14 rfl).trans ((his.reg hM (r := .r14) (v := .ptr 1 0) (by decide)).trans ?_)
+        refine (hsv .r14 rfl).trans ((his.reg hM (r := .r14) (v := .ptr 1 0) (by simp)).trans ?_)
         show env.base 1 + BitVec.ofInt 64 0 = _
         rw [Env.base_eq hb1, add_ofInt_zero]
       have h152 : reg st2.data .r15 = slot ob j0 :=
-        (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans
+        (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans
           (hreg _)).trans h15)
       have ev2 := last_eval (env := frEnv c st2.data 0) (r := .rbx) hbx2 (by omega)
       refine walk_meets hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
@@ -787,14 +786,14 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       · have := hc3'.1.symm.trans ev2
         simp at this
       · refine ih (i + 1) st3 (by omega) (by omega) (leaf_pc his3 rfl hpc3) ?_ ?_
-          ((his3.reg hM3 (r := .r15) (v := .reg .r15) (by decide)).trans h152)
+          ((his3.reg hM3 (r := .r15) (v := .reg .r15) (by simp)).trans h152)
           (hD2.congr hnext (hM3.dmem_eq_ro (frEnv_wf hF2) his3.2.2.1)
-            ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by decide)).trans (frEnv_rsp _ _))
+            ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _))
             (hM3.df.trans hD2.df))
-        · refine (his3.reg hM3 (r := .r14) (v := nextS .r14) (by decide)).trans ?_
+        · refine (his3.reg hM3 (r := .r14) (v := nextS .r14) (by simp)).trans ?_
           show BinOp.apply .add .W64 (BitVec.ofNat 64 584) (reg st2.data .r14) = _
-          rw [h142, add_apply, BitVec.add_comm, slot_succ]
-        · refine (his3.reg hM3 (r := .rbx) (v := lessS .rbx) (by decide)).trans ?_
+          rw [h142, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, slot_succ]
+        · refine (his3.reg hM3 (r := .rbx) (v := lessS .rbx) (by simp)).trans ?_
           show BinOp.apply .sub .W64 (reg st2.data .rbx) (BitVec.ofNat 64 1) = _
           rw [hbx2, less_apply]
 
@@ -833,19 +832,19 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     obtain ⟨hM, -, hpc1⟩ := hl
     simp only [firstSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
     subst hsp
-    obtain ⟨hr1, hk1, hs1⟩ := call_leaf (m := st.data) hwf rfl rfl hF.2 his hM rfl (by decide)
+    obtain ⟨hr1, hk1, hs1⟩ := call_leaf (m := st.data) hwf rfl rfl hF.2 his hM rfl (by simp)
     rw [his.2.1] at hpc1
     refine (hD.drop hX hdrop hi (by show ¬ (j0 < i ∨ i < i); omega)
       (hsome i (by omega)) hpc1.1 hpc1.2 hr1
-      (hM.df.trans hD.df) ((his.reg hM (r := .rdi) (v := .reg .rbx) (by decide)).trans hbx) hk1
+      (hM.df.trans hD.df) ((his.reg hM (r := .rdi) (v := .reg .rbx) (by simp)).trans hbx) hk1
       hs1).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | ⟨hpc2, hsv, hD2⟩
     · exact .done _ (.inl h2)
     have hF2 := hD2.frame_mapped hX
     have hbx2 : reg st2.data .rbx = slot ob i :=
-      (hsv .rbx rfl).trans ((his.reg hM (r := .rbx) (v := .reg .rbx) (by decide)).trans hbx)
+      (hsv .rbx rfl).trans ((his.reg hM (r := .rbx) (v := .reg .rbx) (by simp)).trans hbx)
     have h142 := (hsv .r14 rfl).trans
-      ((his.reg hM (r := .r14) (v := .reg .r14) (by decide)).trans h14)
+      ((his.reg hM (r := .r14) (v := .reg .r14) (by simp)).trans h14)
     have ev2 := last_eval (env := frEnv c st2.data 0) (r := .r14) h142 (by omega)
     refine walk_meets hp firstRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
       (frEnv_match hD2.rsp) fun sp hsp lf st3 his3 hl3 ↦ ?_
@@ -860,19 +859,19 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       simp at h
     · refine .done _ (.inr ⟨leaf_pc his3 rfl hpc3, hD2.congr (fun b ↦ ?_)
         (hM3.dmem_eq_ro (frEnv_wf hF2) his3.2.2.1)
-        ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by decide)).trans (frEnv_rsp _ _))
+        ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _))
         (hM3.df.trans hD2.df)⟩)
       rw [hnext b, hij]
   · -- more follow
     rcases hsp with rfl | rfl
     · refine ih (i + 1) st3 (by omega) (leaf_pc his3 rfl hpc3) ?_ ?_
         (hD2.congr hnext (hM3.dmem_eq_ro (frEnv_wf hF2) his3.2.2.1)
-          ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by decide)).trans (frEnv_rsp _ _))
+          ((his3.reg hM3 (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _))
           (hM3.df.trans hD2.df))
-      · refine (his3.reg hM3 (r := .rbx) (v := nextS .rbx) (by decide)).trans ?_
+      · refine (his3.reg hM3 (r := .rbx) (v := nextS .rbx) (by simp)).trans ?_
         show BinOp.apply .add .W64 (BitVec.ofNat 64 584) (reg st2.data .rbx) = _
-        rw [hbx2, add_apply, BitVec.add_comm, slot_succ]
-      · refine (his3.reg hM3 (r := .r14) (v := lessS .r14) (by decide)).trans ?_
+        rw [hbx2, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, slot_succ]
+      · refine (his3.reg hM3 (r := .r14) (v := lessS .r14) (by simp)).trans ?_
         show BinOp.apply .sub .W64 (st2.data.regs.get64 .r14) (BitVec.ofNat 64 1) = _
         rw [h142, less_apply]
     · have h : (!(cLast .r14).eval (frEnv c st2.data 0)) = false := hc3'.1
@@ -896,7 +895,7 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     (frame_load (frEnv_base st.data 0) (o := 104) hD.stop).trans (ofNat_toNat' _)
   have enx : nextO.eval env = slot ob (j0 + 1) := by
     show BinOp.apply .add .W64 (reg st.data .r15) (BitVec.ofNat 64 584) = _
-    rw [h15, add_apply, slot_succ]
+    rw [h15, ProverX64V3Clmul.Trace.add_apply, slot_succ]
   have evE : cEnd.eval env = decide (slot ob L = slot ob (j0 + 1)) := by
     show CmpOp.apply .eq .W64 ((Sym.load 0 112 8).eval env) (nextO.eval env) = _
     rw [e104, enx, eq64_apply]
@@ -915,19 +914,19 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     rw [decide_eq_true_iff] at h
     have e := slot_inj hX.low (Nat.le_refl _) (Nat.succ_le_of_lt hj0) h
     exact .done _ (.inr ⟨leaf_pc his rfl hpc1,
-      (his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans h15,
-      hkeep rfl (by decide) fun t ht (h : j0 < t) ↦ by omega⟩)
+      (his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans h15,
+      hkeep rfl (by simp) fun t ht (h : j0 < t) ↦ by omega⟩)
   · have h := evE.symm.trans hc'.1
     rw [decide_eq_false_iff_not] at h
     obtain ⟨n, hn⟩ : ∃ n, j0 + 1 + (n + 1) = L := by
       have : j0 + 1 ≠ L := fun e ↦ h (by rw [e])
       exact ⟨L - j0 - 2, by omega⟩
     refine dropRest hp hX hdrop n (j0 + 1) st1 hn (Nat.lt_succ_self _) (leaf_pc his rfl hpc1)
-      ((his.reg hM (r := .r14) (v := nextO) (by decide)).trans enx) ?_
-      ((his.reg hM (r := .r15) (v := .reg .r15) (by decide)).trans h15)
-      (hkeep rfl (by decide) fun t ht (h : j0 < t ∧ t < j0 + 1) ↦ by omega)
+      ((his.reg hM (r := .r14) (v := nextO) (by simp)).trans enx) ?_
+      ((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans h15)
+      (hkeep rfl (by simp) fun t ht (h : j0 < t ∧ t < j0 + 1) ↦ by omega)
     refine (his.reg hM (r := .rbx) (v := quotS (.bin .sub .W64 (.load 0 112 8) nextO))
-      (by decide)).trans ?_
+      (by simp)).trans ?_
     show BinOp.apply .shr .W64 (BinOp.apply .mulhi .W64 (BitVec.ofNat 64 8086243977516515777)
       (BinOp.apply .sub .W64 ((Sym.load 0 112 8).eval env) (nextO.eval env))) (BitVec.ofNat 64 8) = _
     rw [e104, enx, ← hn, slot_sub_apply]
@@ -997,7 +996,7 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
   · have h := evF.symm.trans hc'.1
     rw [decide_eq_true_iff] at h
     have e := slot_inj hX.low hj0.le (Nat.zero_le _) h
-    have hD1 := hkeep rfl (by decide)
+    have hD1 := hkeep rfl (by simp)
     exact .done _ (.inr ⟨leaf_pc his rfl hpc1, hD1.congr (fun b ↦
       ⟨fun ⟨t, ht, h, hb⟩ ↦ ⟨t, ht, .inl h, hb⟩, fun ⟨t, ht, h, hb⟩ ↦
         ⟨t, ht, Or.resolve_right h fun h' ↦ Nat.not_lt_zero t (e ▸ h'), hb⟩⟩) rfl hD1.rsp hD1.df⟩)
@@ -1006,10 +1005,10 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     obtain ⟨n, rfl⟩ : ∃ n, j0 = 0 + (n + 1) := by
       have : j0 ≠ 0 := fun e ↦ h (by rw [e])
       exact ⟨j0 - 1, by omega⟩
-    have hD1 := hkeep rfl (by decide)
+    have hD1 := hkeep rfl (by simp)
     refine dropFirst hp hX hdrop hj0 hsome n 0 st1 rfl (leaf_pc his rfl hpc1)
-      ((his.reg hM (r := .rbx) (v := .load 0 32 8) (by decide)).trans e24)
-      ((his.reg hM (r := .r14) (v := firstS) (by decide)).trans (eQ.trans (by rw [Nat.zero_add])))
+      ((his.reg hM (r := .rbx) (v := .load 0 32 8) (by simp)).trans e24)
+      ((his.reg hM (r := .r14) (v := firstS) (by simp)).trans (eQ.trans (by rw [Nat.zero_add])))
       (hD1.congr (fun b ↦ ⟨fun ⟨t, ht, h, hb⟩ ↦ ⟨t, ht, .inl h, hb⟩, fun ⟨t, ht, h, hb⟩ ↦
         ⟨t, ht, Or.resolve_right h (Nat.not_lt_zero t), hb⟩⟩) rfl hD1.rsp hD1.df)
 
@@ -1076,6 +1075,7 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
       rw [show env.load 1 0 8 = BitVec.ofNat 64 u from eval_load (by
         rw [Env.base_eq hb1, ProverX64V3Clmul.Trace.add_ofNat_zero]
         exact hu), ProverX64V3Clmul.Trace.eq_apply hu64 (by decide)]
+      rfl
     have hm0 : Match env scanS st.data := match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨by
         show reg st.data .rsp = c.R - 8#64 + BitVec.ofInt 64 8
         exact hD.rsp.trans (R_sub_add c.R).symm, by
@@ -1097,8 +1097,8 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     · obtain rfl : i = j0 := by omega
       refine .done _ ⟨leaf_pc his rfl hpc1, ?_, hD.congr (fun _ ↦ Iff.rfl)
         (hM.dmem_eq_ro hwf his.2.2.1)
-        ((his.reg hM (r := .rsp) (v := .ptr 0 8) (by decide)).trans hrsp) (hM.df.trans hD.df)⟩
-      refine (his.reg hM (r := .r15) (v := .ptr 1 0) (by decide)).trans ?_
+        ((his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans hrsp) (hM.df.trans hD.df)⟩
+      refine (his.reg hM (r := .r15) (v := .ptr 1 0) (by simp)).trans ?_
       show env.base 1 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq hb1, add_ofInt_zero]
     · exact absurd (ev.symm.trans hc'.2.1) (by decide)
@@ -1131,9 +1131,9 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl lv σ tb d)
     · exact absurd (ev.symm.trans hc'.1) (by decide)
     · have hd1 : st1.data.dmem = st.data.dmem := hM.dmem_eq_ro hwf his.2.2.1
       refine ih (i + 1) st1 (by omega) ⟨⟨leaf_pc his rfl hpc1,
-        (his.reg hM (r := .rsp) (v := .ptr 0 8) (by decide)).trans hrsp⟩, hM.df.trans hA.df,
-        ((his.reg hM (r := .r15) (v := .ptr 1 584) (by decide)).trans (eval_ptr hb1 584)).trans
-          (slot_succ ob i), (his.reg hM (r := .rbx) (v := rbxS) (by decide)).trans evR,
+        (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans hrsp⟩, hM.df.trans hA.df,
+        ((his.reg hM (r := .r15) (v := .ptr 1 584) (by simp)).trans (eval_ptr hb1 584)).trans
+          (slot_succ ob i), (his.reg hM (r := .rbx) (v := rbxS) (by simp)).trans evR,
         ?_, ?_, ?_, ?_, ?_⟩ <;> rw [hd1]
       · exact hA.kept
       · exact hA.same
@@ -1208,7 +1208,7 @@ theorem Dropped.fail (hL : Layout c) (hR : Ran c s t yp p n es' bl own σ tb st)
   have hlow : ∀ x ∈ inW, x.1 + x.2 ≤ 2392 := by decide
   obtain ⟨hsv, hret⟩ := hR.base.saved
   have hlen : savedRegs.length = 6 := rfl
-  obtain ⟨hm, -, -, -, -, -, -, hMh, -, -, -, -, -, -, hbl, hEG⟩ := hobj
+  obtain ⟨hm, hs, ent, hc, pcs, rh, hk, hMh, -, -, -, -, -, -, hbl, hEG⟩ := hobj
   obtain ⟨hg, hgA, hgs, hgo⟩ := hK.tableOff
   have hgb : ∀ x ∈ hg.blocks yp.1.g, x ∉ bs := fun x hx hxb ↦ by
     obtain ⟨i, hi, -, hxi⟩ := (hbs x).mp hxb

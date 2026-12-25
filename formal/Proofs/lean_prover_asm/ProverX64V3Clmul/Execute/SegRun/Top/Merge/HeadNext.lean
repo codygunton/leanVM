@@ -173,7 +173,7 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
       lf.Holds env c.k st' → c.At i st' ∧ st'.data.df = false ∧ Kept st.data.dmem st'.data.dmem ∧
         SameOutside st.data.dmem st'.data.dmem (InWords c nextW) ∧
         WordAt st'.data.dmem (c.R + 176#64) 8 x.toNat := by
-    intro i lf sp st' his hstop hmem hrsp ⟨hM, -, hpc⟩
+    intro i lf sp st' his hstop hmem hrsp ⟨hM, _, hpc⟩
     have hmS : lf.S.mem = [⟨0, 184, 8, .load 0 944 8⟩] := his.2.2.1.trans hmem
     refine ⟨⟨leaf_pc his hstop hpc, (his.reg hM hrsp).trans ?_⟩, hM.df.trans hdf, hM.kept_ro hwf,
       fun q hq ↦ ?_, ?_⟩
@@ -212,13 +212,13 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
   · have hc := (cond1 his hl.2.1 rfl).symm.trans hcv
     have hne : x ≠ e := fun h ↦ by simp [h] at hc
     rw [ite_eq_right hne]
-    exact leaf his rfl rfl (by decide) hl
+    exact leaf his rfl rfl (by simp) hl
   · have hc := (cond1 his hl.2.1 rfl).symm.trans hcv
     have he : x = e := by
       by_contra h
       simp [h] at hc
     rw [ite_eq_left he]
-    exact leaf his rfl rfl (by decide) hl
+    exact leaf his rfl rfl (by simp) hl
 
 end
 
@@ -308,7 +308,7 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       frameNw := h.objs.1.1 (c.R - 8#64, 2456) (by simp)
       frameTopo := hF.frameTopo
       frameIt := hF.frameIt
-      topo := c.E.topo _ _ _ hso.pool
+      topo := c.E.topo _ (c.virt st.data.dmem) _ hso.pool
       topoNw := hF.topoNw
       T32 := hF.T32
       itW := hF.itW
