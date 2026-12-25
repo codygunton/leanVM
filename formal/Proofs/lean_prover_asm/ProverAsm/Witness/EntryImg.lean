@@ -566,12 +566,12 @@ theorem stdIdle (P : LabelPlan) : StdIdle tb0 (mem false) := by
   exact tlsWord P 0x30 1 1 (by decide) (by decide +kernel)
 
 theorem staticsOk_fresh (P : LabelPlan) :
-    StaticsOk (σJ false) tb0 (hostWorkerCell tb0) hostScratchOff (MJ false) (mem false) := by
+    StaticsOk (σJ false) tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ false) (mem false) := by
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
     .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, (stdIdle P).usable,
       spawnMapped P, spawnNoWrap P, lineJ, tlsScratch P,
-      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+      fun _ h ↦ absurd h (Nat.not_lt_zero _), rfl⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, envLockWord P,
     randomStatics P, inTaskWord P, keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
@@ -680,7 +680,7 @@ theorem poolReady (P : LabelPlan) :
     exact gotApart_win (a := scratchCell tb0 hostScratchOff) P (by omega) (.inr (by omega))⟩
 
 theorem staticsOk_ready (P : LabelPlan) :
-    StaticsOk (σJ true) tb0 (hostWorkerCell tb0) hostScratchOff (MJ true) (mem true) := by
+    StaticsOk (σJ true) tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ true) (mem true) := by
   have hro : RodataSafe (σJ true) poolJ wpJ 1 (mem true) imageRegions := fun a ha ↦ by
     obtain ⟨h1, -, hm⟩ := img_reg P (r := true) ha
     refine ⟨hm, fun i hi ↦ ?_⟩
@@ -702,20 +702,20 @@ theorem staticsOk_ready (P : LabelPlan) :
   unfold StaticsOk
   exact ⟨.inr ⟨1, topologyAt P⟩,
     .inr ⟨1, poolJ, wpJ, scJ, rfl, rfl, poolReadyCore P, hro, fun p h ↦ h.elim (fun h ↦ Or.inr ⟨rfl, h⟩)
-      fun h ↦ Or.inl (Or.inl (hsc p h))⟩,
+      fun h ↦ Or.inl (Or.inl (hsc p h)), rfl⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, envLockWord P,
     randomStatics P, inTaskWord P, keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
 theorem staticsOk (P : LabelPlan) (r : Bool) :
-    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (mem r) := by
+    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ r) (mem r) := by
   cases r with
   | false => exact staticsOk_fresh P
   | true => exact staticsOk_ready P
 
 /-- **`MJ r` is the least statics' memory** at the state of the path `r`: every `M` that `StaticsOk` admits there holds
 it. `StaticsOk` always asks for the thread-local cells, and a pool of one worker has no memory (`PoolMem`). -/
-theorem staticsOk_least {r : Bool} {M : BitVec 64 → Prop}
-    (h : StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mem r)) : ∀ p, MJ r p → M p := by
+theorem staticsOk_least {r : Bool} {L : ScratchList} {M : BitVec 64 → Prop}
+    (h : StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff L M (mem r)) : ∀ p, MJ r p → M p := by
   rintro p (hp | ⟨-, hp⟩)
   · exact h.2.2.2.2.2.2.2.2.2.2.2 p hp
   · exact absurd hp.1 (by decide)
@@ -726,8 +726,8 @@ theorem staticsOk_least {r : Bool} {M : BitVec 64 → Prop}
 one unit, of one byte (`prove`) or eight (`execute`), with the least statics' memory and the live heap's bytes the live
 blocks'. -/
 theorem entryImg (P : LabelPlan) (r : Bool) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
-    ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (LvJ r) n unit RJ bufJ 1
-      (σJ r) (mJ r) := by
+    ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ r) (LvJ r) n unit RJ
+      bufJ 1 (σJ r) (mJ r) := by
   unfold ProverAsm.Statement.X64.EntryImg ImageApart StaticsMemSafe
   refine ⟨⟨imageSafe P, fun p hp hc ↦ ?_⟩, staticsOk P r, fun p hc hM ↦ ?_, fun p hM ↦ ⟨fun h ↦ ?_, ?_, fun hi ↦ ?_⟩,
     fun b hb p hp ↦ ⟨b, hb, hp⟩, fun p hs hL ↦ ?_, fun p hT hL ↦ ?_⟩
@@ -757,15 +757,15 @@ theorem entryImg (P : LabelPlan) (r : Bool) {n unit : Nat} (hn : n ≤ 2 ^ 30) (
 /-- **`EntryImg` with the pool not initialized** (`PoolUninit`). -/
 theorem entryImg_fresh (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
     PoolUninit (mJ false).dmem ∧
-      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ false) (LvJ false) n unit
-        RJ bufJ 1 (σJ false) (mJ false) :=
+      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ false) (LvJ false) n
+        unit RJ bufJ 1 (σJ false) (mJ false) :=
   ⟨poolUninit P, entryImg P false hn hu⟩
 
 /-- **`EntryImg` with the pool ready** (`PoolReady`, one worker). -/
 theorem entryImg_ready (P : LabelPlan) {n unit : Nat} (hn : n ≤ 2 ^ 30) (hu : unit = 1 ∨ unit = 8) :
     ProverAsm.Statement.Commit.X64.PoolReady (σJ true) 1 poolJ wpJ (hostWorkerCell tb0) scJ (mJ true).dmem ∧
-      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ true) (LvJ true) n unit
-        RJ bufJ 1 (σJ true) (mJ true) :=
+      ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ true) (LvJ true) n
+        unit RJ bufJ 1 (σJ true) (mJ true) :=
   ⟨poolReady P, entryImg P true hn hu⟩
 
 end

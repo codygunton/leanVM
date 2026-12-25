@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.DispatchFrame
 public import ProverAsm.Contract.Prove.PoolStart
+public import ProverAsm.EntryChain.ScratchRelease
 public import ProverAsm.Layout.FillJob.Inv
 public import ProverAsm.Runtime.Bytes
 public import ProverX64V3Clmul.Trace.Common
@@ -34,7 +35,8 @@ open ProverAsm.Statement.X64 ProverAsm.Statement.Build.X64
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
+variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
+  {M : BitVec 64 → Prop}
   {sc : Scratches} {d d' : DataMem} {m m' : MachineData}
 
 omit [Kraken.Labels] in
@@ -65,13 +67,13 @@ theorem topologyFresh_of_fresh (h : Fresh d topologyLabel) : TopologyFresh d := 
 
 /-- **The pool at an entry**: `POOL` not set up, or the pool ready for a call that dispatches. `hcell` is
 open (see the module's text). -/
-theorem staticsOk_pool (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
+theorem staticsOk_pool (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) :
     (∃ line, PoolFresh σ cell ⟨fun _ ↦ tb, off, fun _ ↦ line⟩ d) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions := by
   obtain ⟨-, hp, -, -, -, hn, -, -, -, -, -, hM⟩ := h
-  rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
+  rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp, -⟩
   · obtain ⟨hmap, hnwp, hgot, -⟩ := hi.1 _ pool_mem
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
   · exact .inr ⟨T, pool, wp, sc, h0, ho, ⟨hr, hs.cellsGot fun p hp ↦ hMp p (.inr hp)⟩, hro⟩
@@ -83,7 +85,7 @@ theorem topologyAt_unique {T T' : Nat} (h : TopologyAt T d) (h' : TopologyAt T' 
   rw [hT, hT', hp.2.symm.trans hp'.2, he.2.symm.trans he'.2]
 
 /-- **At an entry where `TOPOLOGY` names one thread the pool is ready**, whether `POOL` was set up or not. -/
-theorem staticsOk_ready_one (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
+theorem staticsOk_ready_one (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (ht : TopologyAt 1 d) :
     ∃ pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ 1 pool wp cell sc d := by
   rcases staticsOk_pool h hs hi hcell with ⟨line, hf⟩ | ⟨T, pool, wp, sc, h0, ho, hr, -⟩
@@ -208,7 +210,7 @@ theorem uninitReads_mapped {T : Nat} (hi : ImageSafe σ d) (hl : LiveApart σ d)
 /-- **The pool's state at an entry is the one `cpu::prove` takes** (`PoolEnv.State`), in a fresh process and after an
 earlier call, on the dispatcher's `WORKER_ID` at `cell` and thread-local block at `tb`. The hypotheses `hcell`,
 `hro` and `hb` are open (see the module's text); `hb` says nothing where `TOPOLOGY` is fresh or names one thread. -/
-theorem entry_state (h : StaticsOk σ tb cell off M m.dmem) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ m.dmem)
+theorem entry_state (h : StaticsOk σ tb cell off L M m.dmem) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ m.dmem)
     (hl : LiveApart σ m.dmem) (hhole : HoleUnmapped m.dmem) (hcell : cell = tb + addrOf workerIdDtpoffLabel)
     (hro : ProveRoImage) (hb : ∀ T, TopologyAt T m.dmem → T < 2 ^ 64) :
     ∃ E : PoolEnv, E.On cell tb off ∧ E.State σ m := by
@@ -243,6 +245,28 @@ theorem entry_state (h : StaticsOk σ tb cell off M m.dmem) (hs : StaticsMemSafe
       · exact hun q (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hq))))))))
       · exact hun q hq
 
+/-! ## The scratch lines a call frees -/
+
+/-- **What a call leaves the runtime of a scratch line was released** (`LeftForNext`'s clause on the runtime's memory):
+the line that a worker's scratch holds after the call is live, so the runtime owns none of its bytes. -/
+theorem PoolEnv.Next.releasedLine {E E' : PoolEnv} {Fd : BitVec 64 → Prop} {σ1 : RtState}
+    {bl : List (BitVec 64 × Nat)} {i : Nat} {p : BitVec 64} (h : E.Next E' Fd σ σ1 m m' bl)
+    (hla : LiveApart σ1 m'.dmem) (hi : i < E.T)
+    (hp : InRange (lineBlock (E.sc.lines i)).1 (lineBlock (E.sc.lines i)).2 p) (ho : σ1.own p) :
+    ReleasedLine E.sc.off (scratchedOf E.sc E.T) m'.dmem p := by
+  obtain ⟨-, ⟨-, -, hoff⟩, ⟨-, hst⟩, -, -, hle, htbs⟩ := h
+  have ht : TlsScratch σ1 E'.T E'.sc.tbs E'.sc.off E'.sc.lines m'.dmem := by
+    rcases hst m' rfl with ⟨-, hr⟩ | ⟨h1, hu⟩
+    · exact hr.2.1.1.2.2.2.1
+    · rw [h1]
+      exact hu.2.2.1.2.2.2.2.2.2.2.2.1
+  refine ⟨⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hp⟩, fun s hs line hh hq ↦ ?_⟩
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hs
+  have hj' : j < E.T := List.mem_range.mp hj
+  have hc := ht j (Nat.lt_of_lt_of_le hj' hle)
+  rw [htbs j hj', hoff] at hc
+  exact not_own_of_holdsLine hla hc.1 hc.2.1 hh hq ho
+
 /-! ## What a call on one thread leaves -/
 
 /-- **The pool a call on one thread leaves is what the next call takes**: a ready pool with one thread, the image safe
@@ -251,10 +275,11 @@ set up. No clause says that `POOL` holds a pool. -/
 theorem staticsPool_of_ready_one {pool wp : BitVec 64} (hr : PoolReady σ 1 pool wp cell sc d) (hi : ImageSafe σ d)
     (hM : ∀ p, InRegions (sc.regions 1) p → M p) :
     ∃ T pool wp sc', sc'.tbs 0 = sc.tbs 0 ∧ sc'.off = sc.off ∧ PoolReadyCore σ T pool wp cell sc' d ∧
-      RodataSafe σ pool wp T d imageRegions ∧ ∀ p, PoolMem pool wp T d p ∨ InRegions (sc'.regions T) p → M p :=
+      RodataSafe σ pool wp T d imageRegions ∧
+      (∀ p, PoolMem pool wp T d p ∨ InRegions (sc'.regions T) p → M p) ∧ scratchedOf sc 1 = scratchedOf sc' T :=
   ⟨1, pool, wp, sc, rfl, rfl, hr.1, fun r hr' ↦ ⟨(hi.1 r hr').1, fun i hlt ↦
       ⟨((hi.1 r hr').2.2.2 i hlt).1, not_poolMem_one _⟩⟩,
-    fun p hp ↦ hp.elim (fun h ↦ absurd h (not_poolMem_one p)) (hM p)⟩
+    fun p hp ↦ hp.elim (fun h ↦ absurd h (not_poolMem_one p)) (hM p), rfl⟩
 
 end
 
@@ -263,5 +288,6 @@ end
 #guard_axioms ready_one_of_topologyInit
 #guard_axioms entry_state
 #guard_axioms staticsPool_of_ready_one
+#guard_axioms PoolEnv.Next.releasedLine
 
 end ProverAsm.Contract.Prove

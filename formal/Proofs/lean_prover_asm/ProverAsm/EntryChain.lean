@@ -286,10 +286,10 @@ theorem randomStatics_of_agree {d d' : DataMem} (h : RandomStatics d)
     h3.imp (fun h ↦ wordAt_of_agree h hD) fun h ↦ wordAt_of_agree h hD⟩
 
 /-- **The statics survive** a change of memory that keeps their memory `M` and the image. -/
-theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
-    {d d' : DataMem} (hS : StaticsOk σ tb cell off M d) (hk : Kept d d')
+theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
+    {d d' : DataMem} (hS : StaticsOk σ tb cell off L M d) (hk : Kept d d')
     (hag : ∀ p, M p ∨ InRegions imageRegions p → d'.get? p = d.get? p) :
-    StaticsOk σ tb cell off M d' := by
+    StaticsOk σ tb cell off L M d' := by
   have hM : ∀ p, M p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
   have hI : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inr hp)
   have himg : ∀ {r}, r ∈ imageRegions → Agree d d' r.1 r.2 := fun hr ↦ agree_of_mem hI (fun _ h ↦ h) hr
@@ -307,7 +307,7 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦
         himg topo_mem i (by unfold topoBytes at hi; omega)⟩
-  · rcases hpool with ⟨hu, hf, hw, hcn, hstd, hsm, hsn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
+  · rcases hpool with ⟨hu, hf, hw, hcn, hstd, hsm, hsn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm, hL⟩
     · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, hcn,
         hstd.of_agree fun p hp ↦ hag p (stdStatic_held htls hp), fun i hi ↦ hk _ (hsm i hi), hsn, line,
         fun i hi ↦ ?_, hl⟩
@@ -323,7 +323,7 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
         hM q (hpm q (.inl ⟨h2, .inr (.inl hq)⟩))
       have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr_of (p := pool) harr
       refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReadyCore.of_agree_lines hpr hk ?_
-        (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_⟩
+        (fun _ _ _ hb ↦ hb) (fun _ hb _ ↦ hb) (fun _ _ hq ↦ .inl hq), ?_, ?_, hL⟩
       · intro q hq _
         rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
         · exact hM q (hpm q (.inl h))
@@ -374,9 +374,79 @@ theorem hostWorkerCell_eq {tb : BitVec 64} {sc : Commit.X64.Scratches} (h : sc.t
   rfl
 
 /-- **`WORKER_ID` does not wrap around**, the pool set up or not. -/
-theorem StaticsOk.cell_noWrap {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
-    (h : StaticsOk σ tb cell off M d) : NoWrap cell 8 :=
+theorem StaticsOk.cell_noWrap {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
+    {M : BitVec 64 → Prop} {d : DataMem} (h : StaticsOk σ tb cell off L M d) : NoWrap cell 8 :=
   h.2.1.elim (fun h ↦ h.2.2.2.1) fun ⟨_, _, _, _, _, _, hr, _⟩ ↦ hr.2.2.2.2.2.1
+
+/-! ## A released scratch line
+
+A pass that needs a longer scratch line gives the old one back to the allocator, so a return may leave the runtime
+bytes of a line that the statics held at the entry (`LeftForNext`, `ReleasedLine`). It may leave it no other byte of
+theirs: `EntryImg.line_off` and `EntryImg.line_off_blocks` show that no byte of such a line is one of the image's
+(every static), of the dispatcher's thread-local cells or of another block the statics hold. -/
+
+omit [Kraken.Labels] in
+/-- A line that holds a byte has a positive capacity. -/
+theorem line_pos {line : BitVec 64 × Nat} {p : BitVec 64}
+    (h : InRange (lineBlock line).1 (lineBlock line).2 p) : 0 < line.2 := by
+  refine Nat.pos_of_ne_zero fun h0 ↦ ?_
+  have h' : (p - line.1).toNat < lineBytes * line.2 := h
+  rw [h0] at h'
+  exact absurd h' (Nat.not_lt_zero _)
+
+/-- **A scratch's line at an entry**: in the statics' memory, and a live block if it holds a line. -/
+theorem StaticsOk.line {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
+    {d : DataMem} (h : StaticsOk σ tb cell off L M d) {s : BitVec 64 × BitVec 64 × Nat} (hs : s ∈ L) :
+    (∀ p, InRange (lineBlock s.2).1 (lineBlock s.2).2 p → M p) ∧ (0 < s.2.2 → lineBlock s.2 ∈ σ.live) := by
+  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, hM, rfl⟩ | ⟨T, pool, wp, sc, -, -, hr, -, hM, rfl⟩
+  · obtain rfl := List.mem_singleton.mp hs
+    exact ⟨hM, (htl 0 Nat.zero_lt_one).2.1⟩
+  · unfold scratchedOf at hs
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hs
+    exact ⟨fun p hp ↦ hM p (.inr ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _
+      (List.mem_singleton_self _)⟩, hp⟩), (hr.2.2.2.1 i (List.mem_range.mp hi)).2.1⟩
+
+omit [Kraken.Labels] in
+/-- **The runtime owns no byte of the line that a scratch holds**, if that line is live or empty (`TlsScratch`). -/
+theorem not_own_of_holdsLine {σ : RtState} {d : DataMem} {cell p : BitVec 64} {line line' : BitVec 64 × Nat}
+    (hla : LiveApart σ d) (hsc : ScratchAt d cell line') (hlive : 0 < line'.2 → lineBlock line' ∈ σ.live)
+    (h : HoldsLine d cell line) (hp : InRange (lineBlock line).1 (lineBlock line).2 p) : ¬ σ.own p := by
+  obtain rfl : line = line' :=
+    Prod.ext (BitVec.eq_of_toNat_eq (h.2.2.symm.trans hsc.2.2.1.2)) (h.1.2.symm.trans hsc.2.1.2)
+  have hn := hla.1 _ (hlive (line_pos hp)) (p - (lineBlock line).1).toNat hp
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hn
+  exact hn
+
+section
+variable {σ : RtState} {tb cell buf : BitVec 64} {off stackSize unit cap : Nat} {L : ScratchList}
+  {M Lv R : BitVec 64 → Prop} {m : MachineData} {s : BitVec 64 × BitVec 64 × Nat} {p : BitVec 64}
+
+/-- **No byte of a scratch line is a static's or a thread-local cell's**: `POOL`, `TOPOLOGY`, `TABLE`, `TABLES` and the
+rest of the image, `WORKER_ID`, `IN_TASK`, `KEYS` and the `SCRATCH` cell itself. It is in a block live at the entry. -/
+theorem EntryImg.line_off (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hs : s ∈ L)
+    (hp : InRange (lineBlock s.2).1 (lineBlock s.2).2 p) :
+    ¬ InRegions imageRegions p ∧ ¬ TlsCells tb cell off p ∧ Lv p := by
+  obtain ⟨-, hS, -, hMS, hLv, -, hT⟩ := hE
+  obtain ⟨hM, hl⟩ := hS.line hs
+  have hv := hLv _ (hl (line_pos hp)) p hp
+  exact ⟨(hMS p (hM p hp)).2.2, fun ht ↦ hT p ht hv, hv⟩
+
+/-- **No byte of a scratch line is in another block the statics hold**, for live blocks `bs` none of which is the
+line's own block (`hne`): the `Pool`'s, the workers' array, the tables' buffers. `hne` is open: the entry's premise says
+that the live blocks are pairwise apart, not that a line's block differs from another static's. -/
+theorem EntryImg.line_off_blocks (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
+    (hla : LiveApart σ m.dmem) {bs : List (BitVec 64 × Nat)} (hbs : ∀ b ∈ bs, b ∈ σ.live) (hs : s ∈ L)
+    (hne : ∀ b ∈ bs, lineBlock s.2 ≠ b) (hp : InRange (lineBlock s.2).1 (lineBlock s.2).2 p) : ¬ InRegions bs p :=
+  fun ⟨b, hb, hq⟩ ↦
+    ProverAsm.Runtime.live_not_both hla ((hE.2.1.line hs).2 (line_pos hp)) (hbs b hb) (hne b hb) hp hq
+
+end
+
+omit [Kraken.Labels] in
+/-- A line's block is no thread's block: `48` is no multiple of `64`. -/
+theorem lineBlock_ne_thread (line : BitVec 64 × Nat) (a : BitVec 64) : lineBlock line ≠ (a, threadBytes) := fun h ↦ by
+  have e : 64 * line.2 = 48 := congrArg Prod.snd h
+  omega
 
 /-! ## The `SCRATCH` cells off the GOT
 
@@ -406,25 +476,25 @@ theorem StaticsMemSafe.cellsGot {σ : RtState} {M : BitVec 64 → Prop} (hs : St
     hM p ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hp⟩
 
 /-- `StaticsMemSafe.cellGot` at the entry. -/
-theorem StaticsOk.cellGot {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
-    {d : DataMem} (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) :
+theorem StaticsOk.cellGot {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
+    {d : DataMem} (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) :
     GotApart (scratchCell tb off) scratchCellBytes := hs.cellGot h.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **At the entry the pool is not set up, or it is ready for a call that dispatches** (`PoolReady`): the entry's
 premises state its core (`PoolReadyCore`), and the workers' `SCRATCH` cells, in the statics' memory, are apart from
 the GOT slots. -/
-theorem StaticsOk.poolReady {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
-    {d : DataMem} (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) :
+theorem StaticsOk.poolReady {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
+    {d : DataMem} (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) :
     PoolUninit d ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReady σ T pool wp cell sc d :=
-  h.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM⟩ ↦
+  h.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, _⟩ ↦
     ⟨T, pool, wp, sc, h0, ho, hr, hs.cellsGot fun p hp ↦ hM p (.inr hp)⟩
 
 /-- **The workers' `SCRATCH` cells of a pool that the call sets up are apart from the GOT slots**: worker `0`'s is the
 dispatcher's at the entry, the new workers' are where `PoolInitSpec`, called from the runtime at `σ1` in `m`, puts
 them (`WorkersFresh`). -/
 theorem StaticsOk.cellsGot_of_poolInit {σ σ1 σ2 : RtState} {tb cell : BitVec 64} {off S T : Nat}
-    {M : BitVec 64 → Prop} {d : DataMem} {p wp : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData}
-    (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe σ M) (hg : GotSlots σ1 m.dmem)
+    {L : ScratchList} {M : BitVec 64 → Prop} {d : DataMem} {p wp : BitVec 64} {tbs : Nat → BitVec 64}
+    {m m' : MachineData} (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) (hg : GotSlots σ1 m.dmem)
     (hw : WorkersFresh S σ1 σ2 p wp T tbs off m m') : CellsGot T (fun i ↦ if i = 0 then tb else tbs i) off :=
   ProverAsm.Runtime.cellsGot_of_poolInit (h.cellGot hs) hg hw
 
@@ -569,14 +639,15 @@ state `m` that keeps `d`'s mapped bytes and the bytes `Held` holds, with the nex
 buffer, stack and return address in place and its objects (`CallObjects`) none of `Held`'s bytes, give the
 entries' premise `EntryPre` with `EntryImg`, for a runtime owning `own'`, statics holding `M'` and live
 blocks within `Lv'` that again come only from what the runtime owned, what the statics held (for `M'`),
-what the live blocks held (for `Lv'`), or unmapped memory at `m0`.
+what the live blocks held (for `Lv'`), or unmapped memory at `m0`; the runtime may also own bytes of a
+scratch line that the call released (`ReleasedLine`), which were the statics'.
 
 Restriction: the next call's objects are memory the caller held at `m0` (none of `Held`'s bytes). A
 caller that allocates new objects between the calls, from memory the runtime owned, is not covered; that
 needs the caller's code between the calls to follow the runtime's contracts. -/
 theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64}
-    {off : Nat} {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
-    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftForNext rt tb cell off own M Lv m0 d)
+    {off : Nat} {L : ScratchList} {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
+    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftForNext rt tb cell off L own M Lv m0 d)
     {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} {retAddr : Int64}
     (hk : Kept d m.dmem) (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = d.get? p)
     (hobj : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ Held own M Lv m0 p) (hS : S ≤ stackSize)
@@ -589,23 +660,23 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
     (hO : ∀ p, InRange (reg m .rsi) 32 p → ¬ InRange buf (unit * cap) p ∧
       ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p)
     (hB : ∀ p, InRange buf (unit * cap) p → ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p) :
-    ∃ own' M' Lv', EntryPre S Sw stackSize unit rt tb cell off
-        (EntryImg tb cell off M' Lv' stackSize unit R buf cap) x R own' buf cap m retAddr ∧
-      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone) ∧
+    ∃ own' L' M' Lv', EntryPre S Sw stackSize unit rt tb cell off
+        (EntryImg tb cell off L' M' Lv' stackSize unit R buf cap) x R own' buf cap m retAddr ∧
+      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ ReleasedLine off L d p)) ∧
       (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
       ∀ p, Lv' p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone := by
-  obtain ⟨σ', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, htlsl, hgap⟩ := hl
+  obtain ⟨σ', L', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, htlsl, hgap⟩ := hl
   have hnown : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ σ'.own p := fun p hp ho ↦
-    hobj p hp (by rcases hown p ho with h | h; exacts [.inl h, .inr (.inl h)])
+    hobj p hp (by rcases hown p ho with h | h | h; exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h.1))])
   have hnM : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ M' p := fun p hp hm ↦
     hobj p hp (by rcases hM p hm with h | h | h; exacts [.inr (.inr (.inl h)), .inl h, .inr (.inl h)])
   have hstk : ∀ p, scratchRet m S p → CallObjects m stackSize unit R buf cap p := fun p hp ↦
     .inr (.inr (.inr (scratchRet_widen hst hS hp)))
   have hrt' : RtAt rt σ' m.dmem := ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk
     (W := fun q ↦ ¬ Held own M Lv m0 q) (fun p hp ↦ hag p (not_not.mp hp))
-    (fun q hq ho ↦ hq (by rcases hown q ho with h | h; exacts [.inl h, .inr (.inl h)]))
+    (fun q hq ho ↦ hq (by rcases hown q ho with h | h | h; exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h.1))]))
     fun l hl' i hi h ↦ h (.inr (.inr (.inr (.inr (.inl ⟨l, hl', ProverAsm.Runtime.inRange_add hi⟩)))))
-  refine ⟨σ'.own, M', fun p ↦ ∃ b ∈ σ'.live, InRange b.1 b.2 p, ?_, hown, hM,
+  refine ⟨σ'.own, L', M', fun p ↦ ∃ b ∈ σ'.live, InRange b.1 b.2 p, ?_, hown, hM,
     fun p ⟨b, hb, hp⟩ ↦ hlive b hb p hp⟩
   unfold EntryPre
   exact ⟨hin, hout, hst, halign, hdf, hret, ⟨hc, σ', ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, hrt'.1, hrt'.2.1,

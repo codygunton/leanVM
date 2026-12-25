@@ -31,7 +31,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Tr
 public section
 
 variable [Kraken.Labels] {σ : RtState} {m : MachineData} {d : DataMem} {tb cell : BitVec 64} {off : Nat}
-  {M Lv R R' : BitVec 64 → Prop} {stackSize unit S : Nat} {buf : BitVec 64} {cap : Nat}
+  {L : ScratchList} {M Lv R R' : BitVec 64 → Prop} {stackSize unit S : Nat} {buf : BitVec 64} {cap : Nat}
 
 /-! ## The values of a fresh process -/
 
@@ -100,7 +100,7 @@ theorem spawnHooks_apart (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (h
       ((NativeRustcX64.Sym.inRange_iff hn).mpr ⟨h, by omega⟩)
 
 /-- **std's private statics are ready for a setup** (`StdReady`), at the entry, off any bytes `R'` they do not meet. -/
-theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) (hst : StackOk m stackSize)
+theorem stdReady_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hst : StackOk m stackSize)
     (hS : S ≤ stackSize) (hm : Mapped m.dmem (spawnHooksCell tb) 16) (hn : NoWrap (spawnHooksCell tb) 16)
     (hR : ∀ p, StdStatic tb p → ¬ R' p) : StdReady S σ tb R' m := by
   obtain ⟨⟨hsafe, hcall⟩, hstat, hobj, hMS, -⟩ := hE
@@ -178,7 +178,7 @@ theorem StdUsable.of_rtpost {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Pr
 
 /-- **`ENV_LOCK` at the entry**: free, and its 12 bytes off the call's objects (its stack among them), none of the
 runtime's and in no live block. -/
-theorem envLock_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) :
+theorem envLock_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) :
     ProverAsm.Runtime.WordAt m.dmem (addrOf envLockLabel) 4 0 ∧
       (Mapped m.dmem (addrOf envLockLabel) 12 ∧ NoWrap (addrOf envLockLabel) 12 ∧
         GotApart (addrOf envLockLabel) 12) ∧
@@ -191,24 +191,26 @@ theorem envLock_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf ca
     ⟨hcall _ ⟨_, envLock_mem, ProverAsm.Runtime.inRange_add hi⟩, h4 i hi⟩⟩
 
 /-- **`ENV_LOCK` at a lookup inside the call**, at `m'` with the runtime at `σ'`: the lock's bytes are as at the entry
-`m`, the lookup's stack is within the call's, and the runtime took only its own or unmapped memory. -/
+`m`, the lookup's stack is within the call's, and the runtime took only its own memory, unmapped memory or a block live
+at the entry that the call freed (a scratch line). -/
 theorem envLockAt_of_entry {S' : Nat} {σ' : RtState} {m' : MachineData}
-    (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+    (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hd : ∀ i < 12, m'.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i))
     (hs : ∀ p, scratchRet m' S' p → CallObjects m stackSize unit R buf cap p)
-    (ho : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
+    (ho : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ ∃ b ∈ σ.live, InRange b.1 b.2 p)
     (hR : ∀ i < 12, ¬ R' (addrOf envLockLabel + BitVec.ofNat 64 i)) : EnvLockAt S' σ' R' m' := by
   obtain ⟨hw, ⟨hm, hn, hg⟩, hoff⟩ := envLock_of_entry hE
   refine ⟨hw.of_agree fun i hi ↦ hd i (Nat.lt_of_lt_of_le hi (Nat.le_add_right 4 8)),
     fun i hi ↦ by rw [hd i hi]; exact hm i hi, hn, hg,
     fun i hi ↦ ⟨fun h ↦ (hoff i hi).1 (hs _ h), fun h ↦ ?_, hR i hi⟩⟩
-  rcases ho _ h with h | h
+  rcases ho _ h with h | h | ⟨b, hb, h⟩
   · exact (hoff i hi).2.1 h
   · have h1 := hm i hi
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at h1
     exact Bool.false_ne_true h1
+  · exact (hoff i hi).2.2 b hb h
 
 /-- **`ENV_LOCK` is free after a call into the runtime** from a state where it is free and off what the call may write:
 a lookup gives the lock back. -/

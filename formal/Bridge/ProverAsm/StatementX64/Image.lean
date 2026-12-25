@@ -204,6 +204,25 @@ relocated words). -/
 def Fresh [Kraken.Labels] (d : DataMem) (l : Label) : Prop :=
   ∀ t ∈ proverData, t.1 = l → RelroAt d t
 
+/-- **The workers' scratches**, one for each of the threads that has run a pass: the thread's block of thread-local
+storage and its scratch's line (`TlsScratch`'s `tbs i` and `lines i`). -/
+abbrev ScratchList := List (BitVec 64 × BitVec 64 × Nat)
+
+/-- The scratches of `T` workers. -/
+def scratchedOf (sc : Commit.X64.Scratches) (T : Nat) : ScratchList := (List.range T).map fun i ↦ (sc.tbs i, sc.lines i)
+
+/-- **The `SCRATCH` at `cell` holds `line`**: its `Vec<Line>`'s capacity and buffer (`ScratchAt`'s words at `8` and
+`16`) are `line`'s. -/
+def HoldsLine (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
+  ProverAsm.Runtime.WordAt d (cell + 8#64) 8 line.2 ∧ ProverAsm.Runtime.WordAt d (cell + 16#64) 8 line.1.toNat
+
+/-- **A byte that `L`'s scratches released**: a byte of a line in `L`, and of no line that one of `L`'s scratches holds
+in `d` (`HoldsLine`). A pass that needs a longer line gives the old block back to the allocator. If the new line is the
+old block grown in place, or takes some of its bytes, those bytes are the new line's: they are not released. -/
+def ReleasedLine (off : Nat) (L : ScratchList) (d : DataMem) (p : BitVec 64) : Prop :=
+  (∃ s ∈ L, InRange (lineBlock s.2).1 (lineBlock s.2).2 p) ∧
+    ∀ s ∈ L, ∀ line, HoldsLine d (scratchCell s.1 off) line → ¬ InRange (lineBlock line).1 (lineBlock line).2 p
+
 /-- **The statics and the dispatcher's thread-locals**, with the runtime at `σ`, the dispatcher's block of
 thread-local storage at `tb`, its `WORKER_ID` at `cell` and `SCRATCH` at `@DTPOFF` `off`, the memory they
 hold outside the image within `M`. Each static is fresh (`Fresh`: as the image holds it) or as an earlier
@@ -229,20 +248,22 @@ call left it:
   of a pool that is set up; no other premise gives it), and `std`'s private statics are unused or as an earlier use of
   `std` leaves them, by the caller too (`StdUsable`; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
 
+`L` lists the scratches of the threads that have one: the dispatcher's, or the pool's workers'.
+
 `M` holds the dispatcher's thread-locals (`TlsCells`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
 the image gives or a state a return of the entries leaves: no call leaves a static mid-initialization (a
 `Once` stores `COMPLETE` last, and a panic ends the run at a stop entry). -/
-def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop)
-    (d : DataMem) : Prop :=
+def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (L : ScratchList)
+    (M : BitVec 64 → Prop) (d : DataMem) : Prop :=
   (Fresh d topologyLabel ∨ ∃ T, TopologyAt T d) ∧
     ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ NoWrap cell 8 ∧
         StdUsable tb d ∧ Mapped d (spawnHooksCell tb) 16 ∧ NoWrap (spawnHooksCell tb) 16 ∧
         ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
-          ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∨
+          (∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∧ L = [(tb, line)]) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions ∧
-        ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧
+        (∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧ L = scratchedOf sc T) ∧
     Build.X64.GPowTablesAt σ d ∧ (∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
     (Fresh d Build.X64.dlogTableLabel ∨
       ∃ h, DlogBuilt σ d h ∧ ∀ p, InRegions (h.blocks dlogBaby) p → M p) ∧
@@ -271,33 +292,35 @@ def StaticsMemSafe [Kraken.Labels] (σ : RtState) (M : BitVec 64 → Prop) : Pro
 /-- **What the entries take of the image, the statics and the heap** with the runtime at `σ`, at the
 entry state `m`, for a call with `stackSize` bytes of stack, the input's areas `R` and a buffer of `cap`
 units of `unit` bytes at `buf`: the image at the call (`ImageApart`), the statics as `StaticsOk` with
-their memory in `M`, `M` apart from the call's objects and the program's (`StaticsMemSafe`), and the live
-heap blocks' bytes within `Lv`, apart from the stack and from the dispatcher's thread-local cells
-(`TlsCells`). The last is an entry-state premise, not a callee's contract: the main thread's static
+their scratches `L` and their memory in `M`, `M` apart from the call's objects and the program's
+(`StaticsMemSafe`), and the live heap blocks' bytes within `Lv`, apart from the stack and from the dispatcher's
+thread-local cells (`TlsCells`). The last is an entry-state premise, not a callee's contract: the main thread's static
 thread-local storage is the dynamic loader's block, set up before the program runs, never a block the
 runtime hands out. -/
-def EntryImg [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (M Lv : BitVec 64 → Prop)
+def EntryImg [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (L : ScratchList) (M Lv : BitVec 64 → Prop)
     (stackSize unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (σ : RtState)
     (m : MachineData) : Prop :=
-  ImageApart σ m stackSize unit R buf cap ∧ StaticsOk σ tb cell off M m.dmem ∧
+  ImageApart σ m stackSize unit R buf cap ∧ StaticsOk σ tb cell off L M m.dmem ∧
     (∀ p, CallObjects m stackSize unit R buf cap p → ¬ M p) ∧ StaticsMemSafe σ M ∧
     (∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p → Lv p) ∧
     (∀ p, InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p → ¬ Lv p) ∧
     ∀ p, TlsCells tb cell off p → ¬ Lv p
 
 /-- **The state a return leaves for the next call**, from the entry state `m0` at which the runtime owned
-`own`, the statics held `M` and the live heap blocks' bytes were within `Lv`: for some runtime state `σ'` and statics' memory `M'`, the runtime's state is
-in memory (`RtAt`), the image safe from it (`ImageSafe`), the statics as `StaticsOk` with their memory in
-`M'`, the program's (`StaticsMemSafe`), and the runtime and the statics hold no byte that the caller held at `m0`: each byte of `σ'.own` and
-of `M'` was the runtime's, the statics' (for `M'`), or unmapped at `m0`; each byte of a live block was
-in `Lv`, the runtime's, or unmapped at `m0`, and none is a thread-local cell (`TlsCells`); and the hole is still unmapped
-(`HoleUnmapped`). A next call whose objects avoid those bytes and the image, and whose state keeps the hole
-as the return left it, meets `EntryImg`, `RuntimeOk` and `EntryPre`'s `HoleUnmapped`
+`own`, the statics held `M`, with the scratches `L`, and the live heap blocks' bytes were within `Lv`: for some
+runtime state `σ'`, scratches `L'` and statics' memory `M'`, the runtime's state is in memory (`RtAt`), the image
+safe from it (`ImageSafe`), the statics as `StaticsOk` with their memory in `M'`, the program's
+(`StaticsMemSafe`), and the runtime and the statics hold no byte that the caller held at `m0`: each byte of `σ'.own` and
+of `M'` was the runtime's, the statics' (for `M'`), or unmapped at `m0`, except that the runtime may own bytes of
+the scratches' lines in `L` that the call released (`ReleasedLine`); each byte of a live
+block was in `Lv`, the runtime's, or unmapped at `m0`, and none is a thread-local cell (`TlsCells`); and the hole is
+still unmapped (`HoleUnmapped`). A next call whose objects avoid those bytes and the image, and whose state keeps
+the hole as the return left it, meets `EntryImg`, `RuntimeOk` and `EntryPre`'s `HoleUnmapped`
 (`ProverAsm.Statement.X64.entryPre_of_left`). -/
-def LeftForNext [Kraken.Labels] (rt : Runtime) (tb cell : BitVec 64) (off : Nat)
+def LeftForNext [Kraken.Labels] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) (L : ScratchList)
     (own M Lv : BitVec 64 → Prop) (m0 : MachineData) (d : DataMem) : Prop :=
-  ∃ σ' M', RtAt rt σ' d ∧ ImageSafe σ' d ∧ StaticsOk σ' tb cell off M' d ∧ StaticsMemSafe σ' M' ∧
-    (∀ p, σ'.own p → own p ∨ (m0.dmem.get? p).isNone) ∧
+  ∃ σ' L' M', RtAt rt σ' d ∧ ImageSafe σ' d ∧ StaticsOk σ' tb cell off L' M' d ∧ StaticsMemSafe σ' M' ∧
+    (∀ p, σ'.own p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ ReleasedLine off L d p)) ∧
     (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → ¬ TlsCells tb cell off p) ∧

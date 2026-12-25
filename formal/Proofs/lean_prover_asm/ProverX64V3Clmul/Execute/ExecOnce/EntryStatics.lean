@@ -398,10 +398,10 @@ theorem execOnceStatics_of_entry [Host] (hI : ImageData m)
 call's objects, `execute_once`'s own read-only data, and with the open facts the whole of
 `ExecOnceStatics`. -/
 theorem execOnceStatics_of_entryPre [Host] {S Sw : Nat} {rt : Runtime} {tb cell : BitVec 64} {off : Nat}
-    {M Lv own : BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {retAddr : Int64} (hI : ImageData m)
+    {L : ScratchList} {M Lv own : BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {retAddr : Int64} (hI : ImageData m)
     (hPre : ProverAsm.Statement.EntryPre S Sw stackSize unit rt tb cell off
-      (EntryImg tb cell off M Lv stackSize unit R buf cap) x R own buf cap m retAddr) :
-    ∃ σ, RtPre rt S σ m ∧ own = σ.own ∧ EntryImg tb cell off M Lv stackSize unit R buf cap σ m ∧
+      (EntryImg tb cell off L M Lv stackSize unit R buf cap) x R own buf cap m retAddr) :
+    ∃ σ, RtPre rt S σ m ∧ own = σ.own ∧ EntryImg tb cell off L M Lv stackSize unit R buf cap σ m ∧
       ∀ objs : List Region, (∀ q ∈ objs, 0 < q.2 ∧ NoWrap q.1 q.2 ∧
           ∀ p, InRange q.1 q.2 p → CallObjects m stackSize unit R buf cap p) →
         ExecOnceRo σ m.dmem (stackRegion m stackSize) objs ∧

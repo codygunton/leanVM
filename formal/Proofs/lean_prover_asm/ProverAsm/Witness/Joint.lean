@@ -317,18 +317,18 @@ structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
   /-- The entry's premise, with the image premise and the runtime's contracts and precondition, `WORKER_ID` and
   `SCRATCH` at the linked addresses. -/
   pre : EntryPre S Sw n unit wrt tb0 (hostWorkerCell tb0) hostScratchOff
-    (ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (LvJ r) n unit RJ bufJ 1)
-    xJ RJ (σJ r).own bufJ 1 (mJ r) 0
+    (ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff [(tb0, lineJ)] (MJ r) (LvJ r) n unit
+      RJ bufJ 1) xJ RJ (σJ r).own bufJ 1 (mJ r) 0
   /-- The statics' memory is the least. -/
-  least : ∀ M : BitVec 64 → Prop, StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mJ r).dmem →
-    ∀ p, MJ r p → M p
+  least : ∀ (L : ScratchList) (M : BitVec 64 → Prop),
+    StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff L M (mJ r).dmem → ∀ p, MJ r p → M p
 
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
 (`RuntimeContracts`, the one premise on the host's code), on both paths. -/
 theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
     Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least h⟩
+  refine ⟨validInput, by decide, imageData P rfl, ?_, fun _ _ h ↦ staticsOk_least h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,

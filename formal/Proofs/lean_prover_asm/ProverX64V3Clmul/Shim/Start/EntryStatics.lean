@@ -291,7 +291,7 @@ structure GPowPlaced [Kraken.Labels] (σ : RtState) (m : MachineData) (stackSize
 /-- **`TABLES` from the end statements' premise**: `StaticsOk` states it, its buffers in the statics' memory
 `M`, which is off the GOT slots (`StaticsMemSafe`) and the call's objects. -/
 theorem gPowPlaced_of_entryImg [Kraken.Labels] {tb cell : BitVec 64} {off : Nat}
-    {M Lv : BitVec 64 → Prop} (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) :
+    {L : ScratchList} {M Lv : BitVec 64 → Prop} (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) :
     GPowPlaced σ m stackSize unit R buf cap := by
   obtain ⟨-, hS, hO, hM, -⟩ := hE
   obtain ⟨-, -, hG, hB, -⟩ := hS
@@ -328,8 +328,8 @@ theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear)
 (`RtPre`'s), the stack and the input, and the relative words near their tables (`RelroNear`, open). The
 buffer's capacity may be `0`. -/
 theorem entryStatics_of_image [Host] {c : Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64}
-    {off : Nat} {M Lv : BitVec 64 → Prop} (hI : ImageData c.m0) (hN : RelroNear)
-    (hE : EntryImg tb cell off M Lv (frameSize + c.S) 1 R c.buf c.cap c.σ₀ c.m0)
+    {off : Nat} {L : ScratchList} {M Lv : BitVec 64 → Prop} (hI : ImageData c.m0) (hN : RelroNear)
+    (hE : EntryImg tb cell off L M Lv (frameSize + c.S) 1 R c.buf c.cap c.σ₀ c.m0)
     (hL : LiveApart c.σ₀ c.m0.dmem) (hs : StackOk c.m0 (frameSize + c.S))
     (hin : ProverAsm.Statement.InputAt R c.m0.dmem c.inp x) :
     StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.callObjs := by
