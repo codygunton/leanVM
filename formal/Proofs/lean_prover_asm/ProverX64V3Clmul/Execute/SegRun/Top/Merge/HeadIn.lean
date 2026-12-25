@@ -651,7 +651,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
   have hso := hR.base.sofar
   have hG := hK.keep
-  obtain ⟨v, hv, hyp⟩ := hR.pass
+  obtain ⟨v, hv, -⟩ := hR.pass
   have h2 : 2 ≤ segmentCount n c.threads := (ProverAsm.Model.Segments.prep_segs hv.prep).1
   obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, hne⟩ := hG.pred
   obtain ⟨bp, h112, h80, hbs, hbo, -⟩ := hG.bounds
