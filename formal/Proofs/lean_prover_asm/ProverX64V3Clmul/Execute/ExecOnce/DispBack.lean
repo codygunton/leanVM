@@ -18,6 +18,17 @@ scratches' lines or none, is the contract's question, so `D` is a parameter).
 - `eo_frame_kept`: at the kit's end, the kit's frame bytes from offset `56` (the code's `40(%rsp)` on,
   past the slots) are as at the head;
 - `eo_back`: `toBackD` at the kit's end.
+- `eo_backW`: `eo_back` with `D` the dispatch's own writes (`eoDispMem`: the pool's memory, with two
+  threads, and the workers' scratch lines, a part of `DispatchMem`); `IN_TASK` back to `0`
+  (`DispEff.it`), the rest of the kit's writes the frame's, heap or outer.
+
+The hypotheses `eo_backW` names, each open:
+
+- `EoRtOwn c σc`: the runtime's memory at the head is heap at the entry. Producer: the cut's
+  runtime at `tlsC` (`Fr.RtNow.own`), the state `EoPoolSite`'s `HeadInv` names.
+- `EoBfHeap c Bf`: the job's output bytes are heap at the entry. A member of the drain set
+  (`eo_disp`'s `Bf`, with `hBf`): `Plan::new`'s output in blocks `execute_once` handed out
+  (`PlanJob` owner).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -36,6 +47,21 @@ def backC (i : Nat) (rg : List (Reg64 × Sym)) (ws : List Write) : Cut2 where
   regs := (.rsp, .ptr 0 8) :: rg
   words := ws
   dirty := lim0
+
+/-- **The dispatch's own writes** past the frame, heap and outer memory, from the head's data `d`:
+the pool's memory (with two threads) and the workers' scratch lines `lines`; a part of
+`DispatchMem`'s (`PoolMem`, and `ScratchFree`'s lines). -/
+def eoDispMem (X : DispPool) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (a : BitVec 64) : Prop :=
+  (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d a) ∨
+    ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 a
+
+/-- **The runtime's memory at the head is heap at the entry.** Producer: the cut's runtime at
+`tlsC` (`Fr.RtNow.own`). -/
+def EoRtOwn (c : Call) (σc : RtState) : Prop := ∀ p, σc.own p → c.fr.Heapish p
+
+/-- **The job's output bytes are heap at the entry** (the drain set's `Bf`). Producer: the drain
+set, `Plan::new`'s output in blocks `execute_once` handed out. -/
+def EoBfHeap (c : Call) (Bf : BitVec 64 → Prop) : Prop := ∀ q, Bf q → c.fr.Heapish q
 
 end
 
@@ -172,6 +198,115 @@ theorem eo_back {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ mo
   show c.fr.base - 8#64 + 16#64 = _
   rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rfl
+
+omit [Host] in
+/-- A byte whose 1-byte word is `0` holds `0`. -/
+theorem byte_zero {d : DataMem} {a : BitVec 64} (h : ProverAsm.Runtime.WordAt d a 1 0) :
+    d.get? a = some 0 := by
+  have h1 := h.1 0 (by decide)
+  rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _] at h1
+  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h1
+  have h2 := h.2
+  rw [Std.ExtHashMap.get?_eq_getElem?] at hx
+  simp [ProverAsm.Runtime.wordOf, hx] at h2
+  rw [Std.ExtHashMap.get?_eq_getElem?, hx]
+  congr 1
+  exact UInt8.toNat_inj.mp h2
+
+/-- **The kit's stack from the callees' bytes up to the slots** is the frame's or outer: below
+`c.fr.base` the callees' `c.S` bytes, from it the frame. -/
+theorem eo_low (he : Entry c) {X : DispPool} (hf : FrameOk eoK (eoCtx c X)) {a : BitVec 64}
+    (h1 : (eoCtx c X).lo.toNat ≤ a.toNat) (h2 : a.toNat < (eoCtx c X).base.toNat + 56) :
+    (c.fr.base.toNat ≤ a.toNat ∧ a.toNat < c.fr.base.toNat + frameSize) ∨ c.fr.Out a := by
+  have hlo : (eoCtx c X).lo.toNat + (c.S - 8) = (eoCtx c X).base.toNat := hf.lo
+  have htop : (eoCtx c X).base.toNat + 2912 ≤ 2 ^ 64 := hf.top
+  have hS8 : 8 ≤ c.S := hf.S8
+  have hF : frameSize = 2896 := rfl
+  have hbn : c.fr.base.toNat = (eoCtx c X).base.toNat + 8 := by
+    rw [show c.fr.base = (eoCtx c X).base + BitVec.ofNat 64 8 from (BitVec.sub_add_cancel _ _).symm]
+    exact hf.base_add (by show 8 < 2912; omega)
+  have r1 : c.S + frameSize ≤ (rspOf c.m0).toNat := he.ok.rsp_toNat.1
+  have r3 : (rspOf c.m0 - BitVec.ofNat 64 (c.S + frameSize)).toNat =
+      (rspOf c.m0).toNat - (c.S + frameSize) := he.ok.rsp_toNat.2.2.1
+  have r4 : c.fr.base.toNat = (rspOf c.m0).toNat - frameSize := he.ok.rsp_toNat.2.2.2
+  by_cases hlt : a.toNat < c.fr.base.toNat
+  · right
+    show c.σ.own a ∨ InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + frameSize)) c.S a
+    right
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [r3]; omega), r3]
+    omega
+  · left
+    omega
+
+/-- **The dispatch's end as a cut, its heap part the dispatch's own writes** (`backC 381`, `D` the
+`eoDispMem` at the head): `IN_TASK` is `0` at the head (`PubPre`) and at the end (`DispEff.it`);
+the kit's frame bytes, slots and callees' stack are the frame's or outer (`eo_low`); the pool's
+memory and the lines are `eoDispMem`; the runtime's memory at the head and the job's output heap
+(`EoRtOwn`, `EoBfHeap`); unmapped bytes at the head unmapped at the entry. -/
+theorem eo_backW (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
+    (hd : A.dirty = lim0) (hborn : 0 ∉ A.born) {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c A P g st) {X : DispPool} {σc : RtState}
+    {lines : Nat → BitVec 64 × Nat} {Bf : BitVec 64 → Prop}
+    {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop}
+    {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st' : MachineState}
+    (hI : HeadInv eoK (eoCtx c X) σc lines st.data)
+    (h : AtDoneK eoK k (eoCtx c X) σc lines Bf Val st.data σ' lines' st')
+    (hown : EoRtOwn c σc) (hBfH : EoBfHeap c Bf)
+    {rg : List (Reg64 × Sym)} {ws : List Write}
+    (hrg : ∀ p ∈ rg, st'.data.regs.get64 p.1 = p.2.eval ((backC eoK.done rg ws).envAt k g st'.data))
+    (hws : ∀ w ∈ ws, ∀ j < w.n,
+      st'.data.dmem.get? (((backC eoK.done rg ws).envAt k g st'.data).base w.r +
+        BitVec.ofNat 64 (w.off + j)) =
+        some (Sym.byteOf (w.v.eval ((backC eoK.done rg ws).envAt k g st'.data)) j))
+    (hP : P' g st'.data) :
+    At2 k c.m0 frameSize c.fr.Out (fun g' a ↦ heap c g' a ∨ eoDispMem X lines st.data.dmem a)
+      (backC eoK.done rg ws) P' g st' := by
+  have hf := hI.fr
+  have hlo : (eoCtx c X).lo.toNat + (c.S - 8) = (eoCtx c X).base.toNat := hf.lo
+  have htop : (eoCtx c X).base.toNat + 2912 ≤ 2 ^ 64 := hf.top
+  have hit0 : st.data.dmem.get? X.it = some 0 := byte_zero hI.pub.inTask
+  obtain ⟨m, m', -, -, heff⟩ := h.eff
+  have hit1 : st'.data.dmem.get? X.it = some 0 := heff.it
+  have hg : g 17 = c.fr.base := hA.fixed.base_eq
+  have hall : ∀ s ∈ eoK.slots, s.1 + s.2.1 ≤ 56 := by decide
+  refine toBackD hrs hd hborn hA h.pc ?_ h.same.1 (D := eoDispMem X lines st.data.dmem)
+    (R := fun a ↦ (DispW eoK (eoCtx c X) st.data a ∨ Bf a ∨ RtMem σc X.T lines st.data.dmem a) ∧
+      a ≠ X.it) (fun a ha ↦ ?_) (fun a ha ↦ ?_) hrg hws hP
+  · rw [h.rsp, hg]
+    show c.fr.base - 8#64 + 16#64 = _
+    rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
+  · by_cases hx : a = X.it
+    · subst hx
+      rw [hit1, hit0]
+    · exact h.same.2 a fun hc ↦ ha ⟨hc, hx⟩
+  · obtain ⟨hc, hx⟩ := ha
+    rw [hg]
+    have hfo : ∀ {a : BitVec 64}, (eoCtx c X).lo.toNat ≤ a.toNat →
+        a.toNat < (eoCtx c X).base.toNat + 56 →
+        ((c.fr.base.toNat ≤ a.toNat ∧ a.toNat < c.fr.base.toNat + frameSize) ∨ heap c g a ∨
+          eoDispMem X lines st.data.dmem a ∨ c.fr.Out a ∨ Unm c.m0 a) := fun h1 h2 ↦ by
+      rcases eo_low he hf h1 h2 with h' | h'
+      · exact .inl h'
+      · exact .inr (.inr (.inr (.inl h')))
+    rcases hc with (hit | h16 | ⟨s, hs, hin⟩ | hpool | hcl) | hb | (ho | hn | hl)
+    · exact absurd hit hx
+    · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h16
+      exact hfo (by omega) (by omega)
+    · have hsl := hall s hs
+      have hb1 : ((eoCtx c X).base + BitVec.ofNat 64 s.1).toNat = (eoCtx c X).base.toNat + s.1 :=
+        hf.base_add (by show s.1 < 2912; omega)
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb1]; omega), hb1] at hin
+      exact hfo (by omega) (by omega)
+    · exact .inr (.inr (.inl (.inl hpool)))
+    · obtain ⟨hs, hlt⟩ := hf.out_stack hcl
+      rw [hf.stk_iff] at hs
+      exact hfo hs.1 (by omega)
+    · exact .inr (.inl (hBfH a hb))
+    · exact .inr (.inl (hown a ho))
+    · exact .inr (.inr (.inr (.inr (isNone_of_kept hA.kept hn))))
+    · exact .inr (.inr (.inl (.inr hl)))
 
 end
 
