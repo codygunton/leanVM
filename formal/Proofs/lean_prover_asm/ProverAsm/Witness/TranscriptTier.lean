@@ -935,6 +935,15 @@ theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
     · exact not_inRegions_of (scratchCell (scW.tbs 0) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
     · exact not_inRegions_of (scratchCell (scW.tbs 1) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
 
+/-- The workers' `SCRATCH` cells lie above the runtime's GOT slots. -/
+theorem cellsGot_w {e : UInt64} (he : e.toNat ≤ 1) : CellsGot (1 + e.toNat) scW.tbs scW.off := by
+  intro i hi
+  obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+  · rw [cell0_eq]
+    exact gotApart_above (by decide) (by decide)
+  · rw [cell1_eq]
+    exact gotApart_above (by decide) (by decide)
+
 /-- `grind`'s precondition on the memory with `1 + e` workers. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
@@ -946,8 +955,8 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
-      by unfold NoWrap; decide, poolLive_w he⟩, fun _ ↦ poolPre_w he,
+    ⟨⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
+      by unfold NoWrap; decide, poolLive_w he⟩, cellsGot_w he⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
