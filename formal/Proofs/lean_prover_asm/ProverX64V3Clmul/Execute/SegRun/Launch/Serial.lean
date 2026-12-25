@@ -56,6 +56,10 @@ end
 
 public section
 
+theorem wordAt8_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
+  rw [← h.2]
+  exact (ProverAsm.Runtime.wordOf_lt_pow d a 8).trans_eq (by norm_num)
+
 theorem get?_of_word1 {d : DataMem} {a : BitVec 64} (h : WordAt d a 1 0) : d.get? a = some 0 := by
   have hs := h.1 0 (by decide)
   have hz := ProverX64V3Clmul.Runtime.wordOf_zero_byte h.2 (i := 0) (by decide)
@@ -94,7 +98,7 @@ theorem launch_head {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
         show (segK.headEnv dc st.data).load 0 88 8 = BitVec.ofNat 64 (segmentCount n c.threads)
         exact ProverX64V3Clmul.Trace.eval_load
           (by show WordAt st.data.dmem (dc.base + BitVec.ofNat 64 88) 8 _; exact hnW)
-      nLt := ProverX64V3Clmul.Execute.SegRun.Own.wordAt_lt hnW
+      nLt := wordAt8_lt hnW
       inv := hI
       df := hb.df
       regs := fun _ hr ↦ by rw [hhr] at hr; cases hr
@@ -183,7 +187,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   have hnW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 88) 8 (segmentCount n c.threads) := by
     have e : dc.base + BitVec.ofNat 64 88 = c.R + 72#64 := by rw [hbase]; bv_omega
     rw [e]; exact hL.segs
-  have hnLt : segmentCount n c.threads < 2 ^ 64 := ProverX64V3Clmul.Execute.SegRun.Own.wordAt_lt hnW
+  have hnLt : segmentCount n c.threads < 2 ^ 64 := wordAt8_lt hnW
   have hhs : segK.hslots = [] := rfl
   have htr : segI.tr = [] := rfl
   -- the head
@@ -195,7 +199,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   swap
   · exact absurd hpl.T2 (by omega)
   -- the inline path
-  refine Eventually.bind (inl_stepT hp hh (by omega) segD.okSl segD.okHs segD.okN (by decide)
+  refine Eventually.bind (inl_stepT hp hh (by omega) segD.okSl segD.okHs segD.okN rfl
     segI.okRs segI.wI segI.okI hi) fun s2 h2 ↦ ?_
   obtain ⟨ht, -⟩ := h2
   have hPre := hpre s2 ht
@@ -357,7 +361,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     have hrm : rspOf m = dc.base + 16#64 := hrsp4
     unfold scratchRet at hq
     rw [hrm, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero,
-      ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [hb16]; rw [hfsz] at *; omega),
+      ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb16]; rw [hfsz] at *; omega),
       hb16] at hq
     rw [hf.stk_iff]
     rw [hfsz] at *
@@ -394,6 +398,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   have hran4 : ∀ j < segs, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (bl' j)
       s4.data.dmem := fun j hj ↦ (hran' j hj).keep fun q hq ↦ hso4 q fun e ↦ by
     subst e
+    unfold SegFoot at hq
     rcases hq with h | ⟨b, hb, hin⟩ | h | h | ⟨k, hk, hin⟩
     · obtain ⟨r, hr, hin⟩ := (hWW _ (.inl ⟨j, Nat.zero_le _, hj, h⟩)).1
       exact hitLive r (hso.live_of_lv hr) hin

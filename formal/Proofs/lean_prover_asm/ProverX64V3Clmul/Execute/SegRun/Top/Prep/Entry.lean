@@ -78,13 +78,13 @@ theorem frame_scratchRet {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
   obtain ⟨hsb, hR8, -, h3, h4⟩ := h.toNats
   have hn := segRunFrame_eq
   unfold NoWrap at h4
-  have hR8' : (c.R - 8#64).toNat + 2456 ≤ 2 ^ 64 := by rw [hR8]; omega
+  have hR8' : (c.R - 8#64).toNat + 2456 ≤ 2 ^ 64 := by rw [hR8]; omega64
   rw [ProverX64V3Clmul.Runtime.inRange_iff hR8', hR8] at hq
   unfold scratchRet
   have hsb' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)).toNat =
       (rspOf c.m0).toNat - (c.S + segRunFrame) := hsb
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb']; omega), hsb']
-  omega
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb']; omega64), hsb']
+  omega64
 
 /-- **A live block is apart from the frame** (`Sofar.stackLive`: off the call's stack). -/
 theorem frame_apart_live {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem}
@@ -97,7 +97,7 @@ theorem frame_apart_live {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
       (rspOf c.m0).toNat - (c.S + segRunFrame) := hsb
   unfold NoWrap at h4
   have hnwS : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) := by
-    unfold NoWrap; rw [hsb']; omega
+    unfold NoWrap; rw [hsb']; omega64
   refine apart_of_not_inRange (by decide) hpos fun i hi hin ↦ ?_
   have hs := frame_scratchRet h hin
   unfold scratchRet at hs

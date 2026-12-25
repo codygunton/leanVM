@@ -277,7 +277,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     have hrm : rspOf M = dc.base + 16#64 := hD.rsp
     unfold scratchRet at hq
     rw [hrm, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero,
-      ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [hb16]; rw [hfsz] at *; omega),
+      ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb16]; rw [hfsz] at *; omega),
       hb16] at hq
     rw [hf.stk_iff]
     rw [hfsz] at *
@@ -357,6 +357,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
   -- the segments' results, kept by the join
   have hran4 : ∀ j < segmentCount n c.threads, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j
       ob pg (bl' j) s4.data.dmem := fun j hj ↦ (hran j hj).keep fun q hq ↦ hE.s3 q fun hpb ↦ by
+    unfold SegFoot at hq
     rcases hq with h | ⟨b, hb, hin⟩ | h | h | ⟨k, hk, hin⟩
     · exact hFoot q (.inr (.inr (.inr (.inl ⟨j, hj, h⟩)))) hpb
     · have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, hj, hb⟩))
