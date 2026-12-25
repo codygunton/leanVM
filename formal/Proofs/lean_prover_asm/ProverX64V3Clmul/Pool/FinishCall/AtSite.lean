@@ -51,18 +51,25 @@ structure FrameSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Pro
 def stepsBytes (d : DataMem) (a : BitVec 64) (n : Nat) : List UInt8 :=
   (List.range n).map fun i ↦ (d.get? (a + BitVec.ofNat 64 i)).getD 0
 
+omit [Kraken.Labels] in
 theorem stepsBytes_length (d : DataMem) (a : BitVec 64) (n : Nat) :
     (stepsBytes d a n).length = n := by
   simp [stepsBytes]
 
+omit [Kraken.Labels] in
+private theorem some_getD {o : Option UInt8} (h : o.isSome) : o = some (o.getD 0) := by
+  cases o with
+  | none => cases h
+  | some v => rfl
+
+omit [Kraken.Labels] in
 /-- Mapped bytes are their list. -/
 theorem bytesAt_stepsBytes {d : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped d a n) :
     BytesAt d a (stepsBytes d a n) := by
   intro i hi
   have hi' : i < n := by rwa [stepsBytes_length] at hi
   simp only [stepsBytes, List.getElem_map, List.getElem_range]
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hm i hi')
-  simp [hv]
+  exact some_getD (hm i hi')
 
 /-- **`steps`' block** (`Vec<Lanes>`, 200-byte elements, header `h0`, length `len0`), the runtime at
 `σ`: below `2 ^ 63` bytes, holding `B0` (`200 len0` bytes), live, mapped, not wrapping, nonempty. -/

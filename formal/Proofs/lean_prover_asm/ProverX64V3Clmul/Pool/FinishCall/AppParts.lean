@@ -26,6 +26,12 @@ open ProverX64V3Clmul.Trace.Append (Tbl CallG AppendCallPre InLive Parts PartsBy
 
 @[expose] public section
 
+/-- A `Vec`'s block, for a capacity of one element or more. -/
+theorem mem_vecBlock {h : VecHdr} (size : Nat) (hc : h.cap ≠ 0) :
+    (h.ptr, size * h.cap.toNat) ∈ h.block size := by
+  rw [VecHdr.block, ite_eq_right_of_eq_false _ _ (eq_false hc)]
+  exact List.mem_singleton_self _
+
 /-- **The caller's values' words in the `RowSet` at `rows`** (`AppSite`'s `vec`, `clen`, `len`,
 `ptrs`): table `tb`'s chunks' `Vec` `hc0 tb` at `H`, its length `c0 tb` at `H + 16`, the table's
 length `start tb` at `H + 24`, chunk `c`'s pointer `cp0 tb c`. -/

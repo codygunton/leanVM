@@ -26,7 +26,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt RowSetAt rowSetBlocks rowBytes)
-open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs outA)
+open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs outA mem_vecBlock)
 open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf)
 open ProverX64V3Clmul.Hints (GPowHdr)
 
@@ -42,6 +42,12 @@ theorem tbl_idx_lt (tb : Tbl) : tb.idx < 6 := by
 theorem tbl_idx_inj {tb t : Tbl} (h : tb ≠ t) : tb.idx ≠ t.idx := by
   cases tb <;> cases t <;> first | exact absurd rfl h | decide
 
+/-- A table's rows' bytes, the `RowSet`'s order (`WalkMem.rowBytes`). -/
+theorem rowBytes_get (tb : Tbl) (h : tb.idx < rowBytes.length) : rowBytes[tb.idx] = tb.kind.size := by
+  have e : rowBytes[tb.idx]? = some tb.kind.size := by cases tb <;> rfl
+  rw [List.getElem?_eq_getElem h] at e
+  exact Option.some.inj e
+
 /-- **Table `tb` of a `RowSet` at `a`** (`RowSetAt`): its `Rows` at `a + H`, its blocks (rows of
 `tb.kind.size` bytes) among the `RowSet`'s. -/
 theorem rowSetAt_tbl {d : DataMem} {a : BitVec 64} {rh : List RowsHdr} (hrs : RowSetAt d a rh)
@@ -56,8 +62,7 @@ theorem rowSetAt_tbl {d : DataMem} {a : BitVec 64} {rh : List RowsHdr} (hrs : Ro
   · rw [List.getElem_zip, tbl_H]
     exact hn
   · have e : ((rh.zip rowBytes)[tb.idx]'hl).2 = tb.kind.size := by
-      rw [List.getElem_zip]
-      cases tb <;> rfl
+      rw [List.getElem_zip, rowBytes_get]
     rw [← e] at hb
     exact hb
 
@@ -144,8 +149,8 @@ theorem AtFin.appRowSet (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
       exact BitVec.eq_of_toNat_eq (h1.2.symm.trans ((hN tb).2.2.2 i hi).2.2.1.2)
   -- the chunks' buffer and the chunks: blocks of `rowSetBlocks`
   have hOut0 : ∀ tb, (Z tb).1.outer.cap ≠ 0 →
-      ((Z tb).1.outer.ptr, 24 * (Z tb).1.outer.cap.toNat) ∈ (Z tb).1.outer.block 24 := fun tb hc ↦ by
-    simp [VecHdr.block, hc]
+      ((Z tb).1.outer.ptr, 24 * (Z tb).1.outer.cap.toNat) ∈ (Z tb).1.outer.block 24 := fun tb hc ↦
+    mem_vecBlock 24 hc
   have hOut : ∀ tb, (Z tb).1.outer.cap ≠ 0 →
       ((Z tb).1.outer.ptr, 24 * (Z tb).1.outer.cap.toNat) ∈ (Z tb).1.blocks (Z tb).2 := fun tb hc ↦
     List.mem_append_left _ (hOut0 tb hc)
@@ -156,8 +161,8 @@ theorem AtFin.appRowSet (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
       simp at this
   have hBlk : ∀ tb, ∀ i (hi : i < (Z tb).1.chunks.length),
       ((Z tb).1.chunks[i].ptr, (Z tb).2 * (Z tb).1.chunks[i].cap.toNat) ∈
-        (Z tb).1.chunks[i].block (Z tb).2 := fun tb i hi ↦ by
-    simp [VecHdr.block, hcap0 tb i hi]
+        (Z tb).1.chunks[i].block (Z tb).2 := fun tb i hi ↦
+    mem_vecBlock _ (hcap0 tb i hi)
   have hChunk : ∀ tb, ∀ i (hi : i < (Z tb).1.chunks.length),
       ((Z tb).1.chunks[i].ptr, (Z tb).2 * (Z tb).1.chunks[i].cap.toNat) ∈
         (Z tb).1.chunks.flatMap (·.block (Z tb).2) := fun tb i hi ↦
@@ -279,10 +284,9 @@ theorem AtFin.sfBlk_sep (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
   have hChunk : ∀ tb, ∀ i (hi : i < (Z tb).1.chunks.length),
       ((Z tb).1.chunks[i].ptr, (Z tb).2 * (Z tb).1.chunks[i].cap.toNat) ∈
         (Z tb).1.chunks.flatMap (·.block (Z tb).2) := fun tb i hi ↦
-    List.mem_flatMap.2 ⟨_, List.getElem_mem hi, by simp [VecHdr.block, hcap0 tb i hi]⟩
+    List.mem_flatMap.2 ⟨_, List.getElem_mem hi, mem_vecBlock _ (hcap0 tb i hi)⟩
   have hcb : ∀ tb, tb.tab.cb = (Z tb).2 * 16384 := fun tb ↦ by
-    rw [hZ, List.getElem_zip]
-    cases tb <;> rfl
+    rw [tb.cb_eq, hZ, List.getElem_zip, rowBytes_get]
   intro tb' b hb
   apply hRS
   rcases List.mem_append.1 hb with hb | hb
@@ -396,7 +400,7 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
       rw [h0] at hcap
       simp at hcap
     have hm : (hr.outer.ptr, 24 * hr.outer.cap.toNat) ∈ hr.blocks tb'.kind.size :=
-      List.mem_append_left _ (by simp [VecHdr.block, hc0])
+      List.mem_append_left _ (mem_vecBlock 24 hc0)
     refine ⟨_, by rw [hB]; exact hb _ hm, ?_⟩
     show InBlock _ (A.cp tb' j + BitVec.ofNat 64 (24 * cc) + 8#64) 16
     rw [ecp]
@@ -427,7 +431,7 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
       simp at hcapc
     have hm : ((hr.chunks[cc]).ptr, tb'.kind.size * (hr.chunks[cc]).cap.toNat) ∈
         hr.blocks tb'.kind.size :=
-      List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem hc', by simp [VecHdr.block, hc0]⟩)
+      List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem hc', mem_vecBlock _ hc0⟩)
     refine ⟨_, by rw [hB]; exact hb _ hm, ?_, ?_⟩
     · rw [esrc]
       exact Nat.le_refl _

@@ -146,7 +146,7 @@ theorem AtFin.steps (h : AtFin c s t yp p n es' bl own σ tb st) :
   have hcases : hk.cap = 0 ∨ (hk.ptr, 200 * hk.cap.toNat) ∈ hk.block 200 := by
     by_cases hc0 : hk.cap = 0
     · exact .inl hc0
-    · exact .inr (by simp [VecHdr.block, hc0])
+    · exact .inr (Pool.FinishCall.mem_vecBlock 200 hc0)
   refine ⟨hk, _, hv, ⟨?_, bytesAt_stepsBytes ?_, stepsBytes_length _ _ _,
     fun b hb ↦ ⟨hlive b hb, (hmap b hb).1, (hmap b hb).2.1⟩, fun b hb ↦ (hmap b hb).2.2.2.2.1⟩⟩
   · rcases hcases with hc0 | hm
@@ -295,7 +295,7 @@ private theorem src_of {d : DataMem} {la : BitVec 64} {hv : VecHdr} {N : Nat}
     · have hq' : (q - hv.ptr).toNat < 200 * 0 := hq
       rw [Nat.mul_zero] at hq'
       exact absurd hq' (Nat.not_lt_zero _)
-  · have hm : (hv.ptr, 200 * hv.cap.toNat) ∈ hv.block 200 := by simp [VecHdr.block, hc0]
+  · have hm : (hv.ptr, 200 * hv.cap.toNat) ∈ hv.block 200 := Pool.FinishCall.mem_vecBlock 200 hc0
     have hown := hsub (hlb _ hm)
     have hnwb : NoWrap hv.ptr (200 * hv.cap.toNat) := hnw _ hown
     have hmul : 200 * N ≤ 200 * hv.cap.toNat := Nat.mul_le_mul_left 200 hle
