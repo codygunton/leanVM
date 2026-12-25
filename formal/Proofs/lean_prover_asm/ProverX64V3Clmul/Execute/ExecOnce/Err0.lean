@@ -147,51 +147,35 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
     rw [Env.base_eq (show E.regions[2]? = some (g Reg64.rsi.idx, 216) from rfl), hfx.regs .rsi]
   -- Each region is clean: the entry's frame and arguments, the GOT slots at their labels. The
   -- runtime at the call is `σ'`, not the entry's, so its bytes are kept off them by `Clean`.
-  have hcl : ∀ r b n, E.regions[r]? = some (b, n) → c.fr.Clean b n := fun r b n hr => by
+  have hcl : ∀ r b n, (errNew.regions g)[r]? = some (b, n) → c.fr.Clean b n := fun r b n hr => by
+    have hreg : errNew.regions g = baseRs.map fun p => (g p.1, p.2) := by
+      rw [Cut.regions]
+      rfl
+    rw [hreg] at hr
+    simp only [baseRs, List.map_cons, List.map_nil] at hr
+    have hgot : ∀ (l : Label) (j : Nat), baseLabels.lookup (gotLabel l) = some j →
+        (errNew.envAt k g st.data).base j = gotAddr l :=
+      fun l j h => hA.m.labels _ _ (by show errNew.labels.lookup _ = _; exact h)
+    have hg : ∀ (l : Label) (j i : Nat), baseLabels.lookup (gotLabel l) = some j →
+        (errNew.envAt k g st.data).regions[j]? = some (g i, 8) → g i = gotAddr l :=
+      fun l j i hl hj => (Env.base_eq hj).symm.trans (hgot l j hl)
     match r, hr with
-    | 0, hr =>
-      rw [hreg0] at hr; cases hr; exact he.ok.frame_clean
-    | 1, hr =>
-      rw [hreg1] at hr; cases hr; exact he.ok.clean_of_area he.res
-    | 2, hr =>
-      rw [show E.regions[2]? = some (g Reg64.rsi.idx, 216) from rfl, hfx.regs .rsi] at hr
-      cases hr; exact he.ok.clean_of_area he.prog
-    | 3, hr =>
-      rw [show E.regions[3]? = some (g Reg64.r8.idx, 48) from rfl, hfx.regs .r8] at hr
-      cases hr; exact he.ok.clean_of_area he.pub
-    | 4, hr =>
-      rw [show E.regions[4]? = some (g Reg64.r9.idx, 24) from rfl, hfx.regs .r9] at hr
-      cases hr; exact he.ok.clean_of_area he.vec
+    | 0, hr => cases hr; rw [h17]; exact he.ok.frame_clean
+    | 1, hr => cases hr; rw [hfx.regs .rdi]; exact he.ok.clean_of_area he.res
+    | 2, hr => cases hr; rw [hfx.regs .rsi]; exact he.ok.clean_of_area he.prog
+    | 3, hr => cases hr; rw [hfx.regs .r8]; exact he.ok.clean_of_area he.pub
+    | 4, hr => cases hr; rw [hfx.regs .r9]; exact he.ok.clean_of_area he.vec
     | 5, hr =>
-      have h5 : E.regions[5]? = some (g 18, 8) := rfl
-      have e : g 18 = gotAddr "malloc" :=
-        (Env.base_eq h5).symm.trans (hA.m.labels (gotLabel "malloc") 5 rfl)
-      rw [h5, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+      cases hr; rw [hg "malloc" 5 18 (by decide) rfl]; exact he.ok.got_clean (by decide)
     | 6, hr =>
-      have h6 : E.regions[6]? = some (g 19, 8) := rfl
-      have e : g 19 = gotAddr "calloc" :=
-        (Env.base_eq h6).symm.trans (hA.m.labels (gotLabel "calloc") 6 rfl)
-      rw [h6, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+      cases hr; rw [hg "calloc" 6 19 (by decide) rfl]; exact he.ok.got_clean (by decide)
     | 7, hr =>
-      have h7 : E.regions[7]? = some (g 20, 8) := rfl
-      have e : g 20 = gotAddr "free" :=
-        (Env.base_eq h7).symm.trans (hA.m.labels (gotLabel "free") 7 rfl)
-      rw [h7, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+      cases hr; rw [hg "free" 7 20 (by decide) rfl]; exact he.ok.got_clean (by decide)
     | 8, hr =>
-      have h8 : E.regions[8]? = some (g 21, 8) := rfl
-      have e : g 21 = gotAddr "memcpy" :=
-        (Env.base_eq h8).symm.trans (hA.m.labels (gotLabel "memcpy") 8 rfl)
-      rw [h8, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+      cases hr; rw [hg "memcpy" 8 21 (by decide) rfl]; exact he.ok.got_clean (by decide)
     | 9, hr =>
-      have h9 : E.regions[9]? = some (g 22, 8) := rfl
-      have e : g 22 = gotAddr "bcmp" :=
-        (Env.base_eq h9).symm.trans (hA.m.labels (gotLabel "bcmp") 9 rfl)
-      rw [h9, e] at hr; cases hr; exact he.ok.got_clean (by decide)
-    | r + 10, hr =>
-      change (errNew.regions g)[r + 10]? = _ at hr
-      rw [Cut.regions_get, List.getElem?_eq_none (show errNew.rs.length ≤ r + 10 from
-        Nat.le_add_left 10 r)] at hr
-      cases hr
+      cases hr; rw [hg "bcmp" 9 22 (by decide) rfl]; exact he.ok.got_clean (by decide)
+    | _ + 10, hr => simp at hr
   -- The call's registers.
   have hrsp1 : rspOf st1.data = c.fr.base := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
