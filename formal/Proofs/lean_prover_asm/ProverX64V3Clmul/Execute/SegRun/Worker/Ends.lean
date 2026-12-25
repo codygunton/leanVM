@@ -141,7 +141,8 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
     · exact .inr ⟨g, hst rfl, hq⟩
   refine .done _ ⟨e1, e2, σ', bl, tb0, tb, ht0, ht1, hst,
     ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
-    hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ hb'.done c' h1 (by omega)), fun b ↦ ?_⟩
+    hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ hb'.done c' h1 (by omega)), fun b ↦ ?_,
+    fun b hb hn ↦ ?_⟩
   · refine hb'.frame.mono fun q h ↦ ?_
     rcases h with (h | h) | h | ⟨c', h1, h2, h⟩ | h
     · exact .inl h
@@ -167,6 +168,9 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
       · exact .inr h
       · exact .inl (.inl ⟨c', h1, by omega, h⟩)
       · exact .inl (.inr h)
+  · rcases (hb'.rt.live b).mp hb with h | h
+    · exact hb'.rt.handed b h
+    · exact absurd h hn
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The writes of a leaf an `edgeOk2` checks. -/
