@@ -200,6 +200,10 @@ theorem ok_c586 :
     edgeOk2 [(73, .var 121), (74, .bin .add .W64 (.var 74) (.lit 1))] c586 nm82 12 wk586.S0 limP = true := by
   decide +kernel
 
+/-- `c789` writes the frame alone. -/
+theorem w789 : writesWithin wk789.S0 lim0 = true ∧ writesWithin wk789.S1 lim0 = true := by
+  decide +kernel
+
 /-- `c789`'s edges (`wk789`). -/
 theorem ok_c789 :
     edgeOk2 [] c789 c800 12 wk789.S0 limP = true ∧
