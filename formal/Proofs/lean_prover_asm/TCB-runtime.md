@@ -106,18 +106,30 @@ What is proved from it (`ProverAsm/Runtime/`):
 
 ## Other threads of the caller's process
 
-The end statements follow the calling thread and the pool's workers. They take the program's statics to change only by their code between the call and the return. The caller's process may have other threads that use the same copy of std. What the caller did with std before the call is in scope (`StdUsable`). What other threads do during the call is not modelled. For std's own statics, each fact below is needed for a real run to be covered. None is proved.
+The end statements follow the calling thread and the pool's workers. They take the program's statics to change only by their code between the call and the return. The caller's process may have other threads that use the same copy of std, and Lean does not model what those do. The table says what they may do and what must still end. Nothing here is proved, and no Lean statement links a run beside such threads to the modeled run. These rows are notes on trust, not guarantees.
 
-| Tag | Assumption, during each lookup of the environment in the call (`DBG_PROF`; `RUST_MIN_STACK` in the pool's setup) | Why |
-|---|---|---|
-| `ENV-NO-WRITER` | No other thread holds `ENV_LOCK` for writing or waits to (`std::env::set_var`, `remove_var`), and none changes the environment without the lock (C's `setenv`, `putenv`) | With a writer the lookup leaves the proved path and waits in `read_contended`. It would return only if the writer gives the lock back, and the values it reads could change |
-| `ENV-READERS` | Other threads may read the environment. A lookup beside them has the result of a lookup alone | The word is then between `0` and `0x3FFFFFFD`, and the lookup takes the same path. If another reader changes the word between the load and the `lock cmpxchg`, the lookup goes through `read_contended`, whose code is not followed |
-| `ENV-PROGRESS` | With no writer, `read_contended` returns after finitely many steps: some `lock cmpxchg` of the lookup succeeds, or a reader's release wakes it | Each failed attempt means that another thread changed the word |
-| `STD-SPAWN` | Other threads may spawn threads during the pool's setup. The setup has the result of a setup alone | They write `MIN`, `COUNTER`, `DLSYM` and the destructors' key only. Every value they leave is one that `StdUsable` accepts or that the code does not depend on; `COUNTER` is taken by a loop on `lock cmpxchg`, which must succeed in the end |
+| Tag | Permitted effects of other threads during the call | Progress assumed | In Lean |
+|---|---|---|---|
+| `ENV-NO-WRITER` | During a lookup of the environment (`DBG_PROF`; `RUST_MIN_STACK` in the pool's setup), none: no other thread holds `ENV_LOCK` for writing or waits to (`std::env::set_var`, `remove_var`), and none changes the environment without the lock (C's `setenv`, `putenv`) | None | Not modeled |
+| `ENV-READERS` | Other lookups add `1` to `ENV_LOCK`'s state word and take it back, so the word may be between `0` and `0x3FFFFFFD` where the model has `0`. They write no other static of std | See `ENV-PROGRESS` | Not modeled: `EnvLockAt` and `StaticsOk` ask for the word `0` |
+| `ENV-PROGRESS` | As `ENV-READERS`. If another reader changes the word between the lookup's load and its `lock cmpxchg`, the lookup goes through `read_contended`, whose code is not followed | `read_contended` returns after finitely many steps | Not modeled |
+| `STD-SPAWN` | Other spawns set `MIN` from `0` to the default stack size plus one, raise `COUNTER`, set `DLSYM` from `1` to `dlsym`'s answer and the destructors' key from `0` to a new key. The thread numbers and the default stack size that the setup gets may differ from those of a serial run | The loop on `COUNTER`'s `lock cmpxchg` succeeds after finitely many steps | Not modeled. The values, at the entry: `StdUsable` |
+| `STD-RANDOM` | Other draws of random keys (`HashMap::new`) change the two flags only from `1` to `0`, and `DEVICE` only from uninitialized to initialized, with the word `1` in between. The keys the call draws need not be those of a serial run; no statement says anything about their values | A wait in `Once::call` for a thread that initializes `DEVICE` ends | Not modeled. The values, at the entry and at a return: `RandomStatics` |
 
-A caller breaks these only by changing the environment while the prover runs. A `SPAWN_HOOKS` list belongs to its thread, so no other thread writes the caller's.
+A `SPAWN_HOOKS` list belongs to its thread, so no other thread writes the caller's.
 
-**`STD-KEY`, an assumption about the entry.** A nonzero key in `DTORS` (`dtorsKeyLabel`) is one that `pthread_key_create` gave to this copy of std and that nobody deleted. Only std's `LazyKey` writes the word. It deletes a key only when another thread stored one first. A new worker hands the key to `pthread_setspecific`, and aborts if that call fails.
+**`STD-KEY`, an assumption about the entry.** A nonzero key in `DTORS` (`dtorsKeyLabel`) is one that `pthread_key_create` gave to this copy of std and that nobody deleted. Only std's `LazyKey` writes the word. It deletes a key only when another thread stored one first. A new worker hands the key to `pthread_setspecific`, and aborts if that call fails. Not modeled: it is a fact about the C library's key table.
+
+**What stays out of scope for the caller's process.** An earlier normal use of std is in scope. These cases are not:
+
+| Case | In Lean |
+|---|---|
+| A spawn hook on the calling thread, while the pool is not set up. Only `std::thread::add_spawn_hook`, which is not in stable Rust, makes one | Excluded by `StdUsable`: `SPAWN_HOOKS`' list is `0` |
+| A first call from the destructor of another thread-local, after the thread's `SPAWN_HOOKS` is destroyed (its state byte `2`) | Excluded by `StdUsable`: the byte is at most `1` |
+| An earlier spawn for which `dlsym` answered something other than `0` or the address of the label `__pthread_get_minstack`. On a host that does not place that function, only the answer `0` is covered | Excluded by `StdUsable`, `DLSYM`'s clause |
+| `ENV_LOCK` held at the entry | Excluded by `StaticsOk`: its state word is `0` |
+| A writer of the environment during a lookup | Not modeled (`ENV-NO-WRITER`) |
+| `DEVICE` poisoned (its `Once` word `2`): an earlier `HashMap::new` could not open `/dev/urandom`, and the caller caught the panic | Excluded by `RandomStatics`: the word is `3` or `0` |
 
 ## Open checks on the linked file
 
@@ -131,6 +143,7 @@ The end statements use the labels' values. On a real program each fact below com
 | `ELF-TLS-CALL` | At each access the code reaches the block that the proofs use. Kept: the slot and the `tls_index` words are the loader's. Relaxed: the read of the thread pointer gives the same address, and the code uses nothing else that the call changes | both | Kept: contracts (`TlsGetAddrSpec`, `PltJmp`). Relaxed: open, no proof |
 | `ELF-TLS-TP` | The thread pointer is the end of the thread's block | relaxed | Trust in the loader |
 | `ELF-SYMTAB` | The address of a static that no checked instruction names (`ENV_LOCK`, `STATX_SAVED_STATE`) is its symbol's. The check trusts the file's symbol table for it | both | Check written, held, not run |
+| `ELF-STATIC-USE` | The code of std that uses `ENV_LOCK` (`getenv`) and `STATX_SAVED_STATE` (`try_statx`) reads and writes at these symbols' addresses. The symbol table does not show it. Closed for a static when the code that uses it is ingested: then each operand is compared with the static's address | both | Open. `check-linked-elf-prover-x64` prints the statics that no checked instruction names |
 
 ## Not yet stated
 

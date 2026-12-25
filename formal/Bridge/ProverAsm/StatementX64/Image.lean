@@ -221,6 +221,10 @@ call left it:
   that does not wrap around;
 - `std`'s `ENV_LOCK` free. This is the state between two uses of the environment, at the entry and at a return; that the
   lock is free at each lookup inside the call (`EnvLockAt`) is proved there, not assumed;
+- the statics of `hashmap_random_keys` unused or as an earlier use of `std` leaves them, by the caller too
+  (`RandomStatics`: `DEVICE` uninitialized or holding an initialized descriptor, the two flags a `bool`; it does not
+  say what the descriptor names or that it is open). Every call may reach it, by `RandomState::new` or by `TOPOLOGY`'s
+  setup. `OS_FUNCTIONS`, which it may write, may hold any value;
 - while the pool is not set up, what its setup asks beside: `WORKER_ID` does not wrap around (`PoolReadyCore` states it
   of a pool that is set up; no other premise gives it), and `std`'s private statics are unused or as an earlier use of
   `std` leaves them, by the caller too (`StdUsable`; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
@@ -242,7 +246,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     Build.X64.GPowTablesAt σ d ∧ (∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
     (Fresh d Build.X64.dlogTableLabel ∨
       ∃ h, DlogBuilt σ d h ∧ ∀ p, InRegions (h.blocks dlogBaby) p → M p) ∧
-    NoPanic d ∧ ProverAsm.Runtime.WordAt d (addrOf envLockLabel) 4 0 ∧
+    NoPanic d ∧ ProverAsm.Runtime.WordAt d (addrOf envLockLabel) 4 0 ∧ RandomStatics d ∧
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     Mapped d (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
     ∀ p, TlsCells tb cell off p → M p
