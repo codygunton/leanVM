@@ -236,43 +236,108 @@ theorem notOwned_of_place [Kraken.Labels] {σ : RtState} {d : DataMem} {stk : Re
 
 /-! ## The contents -/
 
+section Contents
+
+variable {σ : RtState} {d : DataMem} {stk : Region} {objs : List Region}
+
+/-- A placed `dyn Fn` vtable: its `call` word, and its bytes not wrapping. -/
+private theorem vt_placed [Kraken.Labels] (hW : ∀ t ∈ proverRelro, RelroAt d t)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) {l once call : Label}
+    (h : (l, vtItems once call) ∈ proverRelro) :
+    WordAt d (addrOf l + BitVec.ofNat 64 vtableCall) 8 (addrOf call).toNat ∧
+      NoWrap (addrOf l) (vtableCall + 8) :=
+  ⟨vt_call (hW _ h), (hplace (vt_ro h)).noWrap⟩
+
+/-- `finish`'s read-only objects. -/
+private theorem finishRo_of_image [Kraken.Labels] (hW : ∀ t ∈ proverRelro, RelroAt d t) (hN : RelroNear)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) : FinishRoAt d := by
+  have hf := vt_placed hW hplace fixVt_relro
+  have hc := vt_placed hW hplace cntVt_relro
+  exact ⟨hf.1, hf.2, hc.1, hc.2, fixupsJT_of_image hW (hN.jt fixupsJT_relro), (hplace fixupsJT_ro).noWrap⟩
+
+/-- `RowSet::append`'s read-only objects. -/
+private theorem appendRo_of_image [Kraken.Labels] (hW : ∀ t ∈ proverRelro, RelroAt d t)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r)
+    (htls : ImgPlace σ d stk objs (addrOf inTaskTlsld, 16))
+    (hw : WordAt d (addrOf inTaskTlsld + 8#64) 8 0) : AppendRoAt d :=
+  ⟨fun _ hv ↦ vt_placed hW hplace (appendVts_relro hv), htls.noWrap, hw⟩
+
+/-- `walk::<Mem>`'s constants. -/
+private theorem walkConsts_of_image [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) : WalkConsts d := by
+  have h0 := hR _ lcpi0_mem
+  have h1 := hR _ lcpi1_mem
+  exact ⟨h1.1, align16 h1 lcpi_align.2, h0.1, align16 h0 lcpi_align.1, keccakConsts_of_image hR⟩
+
+/-- The hints' callees' lookups. -/
+private theorem lookups_of_image [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) :
+    ∀ l ∈ lookupLabels, BytesAt d (addrOf l) Field.Inv.spillBytes ∧ (addrOf l).toNat % 16 = 0 := by
+  intro l hl
+  have h := hR _ (lookup_mem hl)
+  exact ⟨h.1, align16 h (lookups_align l hl)⟩
+
+/-- `Prediction::args`' and the worker's constants. -/
+private theorem argsConsts_of_image [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) :
+    ∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0 := by
+  intro q hq
+  have h := hR _ (argsConst_mem hq).1
+  exact ⟨h.1, align16 h (argsConsts_align q hq)⟩
+
+/-- `TABLE`'s closure's vtable. -/
+private theorem tableVt_of_image [Kraken.Labels] (hW : ∀ t ∈ proverRelro, RelroAt d t)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) : VtableAt d := by
+  obtain ⟨once, h⟩ := tableVt_relro
+  exact ⟨relro_sym (k := 2) (hW _ h) rfl rfl, (hplace tableVt_ro).noWrap⟩
+
+/-- `ExecError::new`'s strings. -/
+private theorem errBytes_of_image [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) : ErrBytesAt d :=
+  fun _ ht ↦ (hR _ (errConst_mem ht).1).1
+
+/-- `segments::run`'s own read-only objects. -/
+private theorem segRunRo_of_image [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) (hW : ∀ t ∈ proverRelro, RelroAt d t)
+    (hfin : FinishRoAt d) (happ : AppendRoAt d) : SegRunRoAt d :=
+  ⟨segWorkerVt_of_image hW, emptyRawTable_of_image hW, argsConsts_of_image hR, (hR _ ownLow_mem).1, hfin, happ⟩
+
+/-- The static empty group is apart from the seeds' pool. -/
+private theorem groupPool_placed [Kraken.Labels]
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) :
+    Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16 :=
+  groupPool_of_image hR (hplace (inRo_table emptyGroup_mem List.length_replicate (by decide))).noWrap
+    (hplace (inRo_table seedsPool_mem List.length_replicate (by decide))).noWrap
+
+/-- `walk::<Mem>`'s jump tables. -/
+private theorem jt_placed [Host] (hW : ∀ t ∈ proverRelro, RelroAt d t) (hN : RelroNear)
+    (hplace : ∀ {r}, InRo r → ImgPlace σ d stk objs r) : ∀ k, Placed ExecuteMem.code k → JtAt d k :=
+  fun _ hp ↦ jtAt_of_image hW (fun t ht ↦ ⟨(hplace (jt_ro t ht)).mapped, (hplace (jt_ro t ht)).noWrap⟩)
+    (fun t ht ↦ hN.jt (memJt_relro t ht)) hp
+
 /-- **What the image's read-only data hold** (`SegRunImage`), from `ImageData` and the open facts, the regions
 placed (`hplace`, `htab`). -/
-theorem segRunImage_of_image [Host] {σ : RtState} {m : MachineData} {stk : Region} {objs : List Region}
-    (hI : ImageData m) (hO : EntryRoOpen m.dmem)
+theorem segRunImage_of_image [Host] {m : MachineData} (hI : ImageData m) (hO : EntryRoOpen m.dmem)
     (hplace : ∀ {r}, InRo r → ImgPlace σ m.dmem stk objs r)
     (htls : ImgPlace σ m.dmem stk objs (addrOf inTaskTlsld, 16))
     (htab : ∀ {r}, InRo r → Apart r.1 r.2 (addrOf tableLabel) tableBytes) :
     SegRunImage m.dmem := by
   obtain ⟨hR, hW⟩ := hI
-  have hvt : ∀ {l once call : Label}, (l, vtItems once call) ∈ proverRelro →
-      WordAt m.dmem (addrOf l + BitVec.ofNat 64 vtableCall) 8 (addrOf call).toNat ∧
-        NoWrap (addrOf l) (vtableCall + 8) := fun h ↦ ⟨vt_call (hW _ h), (hplace (vt_ro h)).noWrap⟩
-  have hfin : FinishRoAt m.dmem :=
-    ⟨(hvt fixVt_relro).1, (hvt fixVt_relro).2, (hvt cntVt_relro).1, (hvt cntVt_relro).2,
-      fixupsJT_of_image hW (hO.near.jt fixupsJT_relro), (hplace fixupsJT_ro).noWrap⟩
-  have happ : AppendRoAt m.dmem :=
-    ⟨fun v hv ↦ hvt (appendVts_relro hv), htls.noWrap, hO.tlsWord⟩
   exact
-    { jt := fun _ hp ↦ jtAt_of_image hW
-        (fun t ht ↦ ⟨(hplace (jt_ro t ht)).mapped, (hplace (jt_ro t ht)).noWrap⟩)
-        (fun t ht ↦ hO.near.jt (memJt_relro t ht)) hp
-      wconsts := ⟨(hR _ lcpi1_mem).1, align16 (hR _ lcpi1_mem) lcpi_align.2, (hR _ lcpi0_mem).1,
-        align16 (hR _ lcpi0_mem) lcpi_align.1, keccakConsts_of_image hR⟩
-      lookups := fun l hl ↦ ⟨(hR _ (lookup_mem hl)).1, align16 (hR _ (lookup_mem hl)) (lookups_align l hl)⟩
+    { jt := jt_placed hW hO.near hplace
+      wconsts := walkConsts_of_image hR
+      lookups := lookups_of_image hR
       frob := ProverAsm.Commit.X64.Standard.frobeniusAt_of_bytes (hR _ frob_mem).1
-      vtable := by
-        obtain ⟨once, h⟩ := tableVt_relro
-        exact ⟨relro_sym (k := 2) (hW _ h) rfl rfl, (hplace tableVt_ro).noWrap⟩
+      vtable := tableVt_of_image hW hplace
       constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro⟩
-      errBytes := fun t ht ↦ (hR _ (errConst_mem ht).1).1
+      errBytes := errBytes_of_image hR
       runRo := fun t ht ↦ hR _ (runRoData_mem ht).1
-      segRo := ⟨segWorkerVt_of_image hW, emptyRawTable_of_image hW,
-        fun t ht ↦ ⟨(hR _ (argsConst_mem ht).1).1, align16 (hR _ (argsConst_mem ht).1) (argsConsts_align t ht)⟩,
-        (hR _ ownLow_mem).1, hfin, happ⟩
-      groupPool := groupPool_of_image hR
-        (hplace (inRo_table emptyGroup_mem List.length_replicate (by decide))).noWrap
-        (hplace (inRo_table seedsPool_mem List.length_replicate (by decide))).noWrap }
+      segRo := segRunRo_of_image hR hW (finishRo_of_image hW hO.near hplace)
+        (appendRo_of_image hW hplace htls hO.tlsWord)
+      groupPool := groupPool_placed hR hplace }
+
+end Contents
 
 /-! ## The statics at an entry -/
 
