@@ -53,7 +53,8 @@ theorem frame_notLim {d : DataMem} (h : Sofar c σ lv tb d) {E : Env}
     (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {t : Nat} (ht : t < 2448) (hav : AvH t) :
     ¬ InLim E limH (c.R + BitVec.ofNat 64 t) := by
   rintro ⟨q, hq, b, sz, hb, h1, h2⟩
-  obtain ⟨-, hR8, hR, -, h4⟩ := h.toNats
+  obtain ⟨-, hR8, hR, hS, h4⟩ := h.toNats
+  have hn := segRunFrame_eq
   unfold NoWrap at h4
   unfold AvH at hav
   have e : (c.R + BitVec.ofNat 64 t).toNat = c.R.toNat + t := by
@@ -66,6 +67,8 @@ theorem frame_notLim {d : DataMem} (h : Sofar c σ lv tb d) {E : Env}
   rw [hq0, h0] at hb
   cases hb
   rw [hR8, e, hR] at h1 h2
+  -- `2448 ≤ rsp` (`hS`, `hn`); no `2 ^ 64` for `omega`
+  clear h4 e
   omega
 
 /-- **The frame's bytes off `limH`'s words are unchanged** from `d` to `d'`. -/
@@ -106,7 +109,7 @@ call (`RtPost`, the frame kept: `alloc_frame`). -/
 theorem frameKeep_head {d d1 d2 : DataMem} (h : Sofar c σ lv tb d) {E : Env}
     (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) (hsoL : SameOutside d d1 (InLim E limH))
     (hfr : ∀ p, InRange (c.R - 8#64) 2456 p → d2.get? p = d1.get? p) : FrameKeep c d d2 :=
-  fun t ht hav ↦ (hfr _ (h.frame_hi (inRange_off0 ht))).trans (hsoL _ (frame_notLim h h0 ht hav))
+  fun _ ht hav ↦ (hfr _ (h.frame_hi (inRange_off0 ht))).trans (hsoL _ (frame_notLim h h0 ht hav))
 
 /-- **A slot's bytes are the outputs' block's.** -/
 theorem slot_in {ob : BitVec 64} {i L k : Nat} (hi : i < L) (hk : k < outBytes) :
@@ -114,7 +117,6 @@ theorem slot_in {ob : BitVec 64} {i L k : Nat} (hi : i < L) (hk : k < outBytes) 
   have hle : outBytes * (i + 1) ≤ outBytes * L := Nat.mul_le_mul_left _ hi
   rw [Nat.mul_add, Nat.mul_one] at hle
   unfold slot
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact inRange_off (by omega)
 
 /-- A slot's range is the outputs' block's. -/
