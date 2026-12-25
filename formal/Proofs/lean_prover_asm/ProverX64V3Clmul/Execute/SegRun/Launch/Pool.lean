@@ -23,7 +23,8 @@ join and the clear (`pool_doneT`), to `Ran`. `launch_pool` proves it from `Launc
 - `TABLE` at the entry (`htb0`, `SegRunPre.table`);
 - the pool's environment: the pool's memory among what `c.E` may write (`hWpW`), `c.E` after the
   dispatch (`hEnv`): `DispatchEnv`'s pool field, ProofFinishLink;
-- the segments' results kept across the join's writes (`hDoneP`, part of `SegDone`'s invariance).
+- the join's writes (`PubSet`) none of what the segments' results read (`SegFoot`) but the blocks
+  the job handed out (`hFoot`); so the join keeps them (`SegRan.keep`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
@@ -31,7 +32,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Launch
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.DispKit
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
-open ProverX64V3Clmul.Execute.SegRun (WorkerEnv SegRan SegDone WalkKit)
+open ProverX64V3Clmul.Execute.SegRun (WorkerEnv SegRan SegDone WalkKit cellAddr slot outBytes)
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Hints
@@ -157,9 +158,11 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       c.E.Ok σ' (c.virt d') c.threads ∧
         (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
         ∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b)
-    (hDoneP : ∀ d d' : DataMem, Kept d d' → SameOutside d d' (PubSet segK dc st.data) →
-      ∀ j < segmentCount n c.threads, SegDone c.plan yp p (Pass.bs n c.threads) j E.base pg d →
-        SegDone c.plan yp p (Pass.bs n c.threads) j E.base pg d') :
+    (hFoot : ∀ q, InRegions σ.live q ∨ c.KS.reads q ∨ InRegions c.KS.ro q ∨
+      (∃ j < segmentCount n c.threads, InRange (slot E.base j) outBytes q) ∨
+      (∃ j < segmentCount n c.threads, ∃ k, p.Owns ((Pass.bs n c.threads).getD j 0)
+        ((Pass.bs n c.threads).getD (j + 1) 0) k ∧ InRange (cellAddr pg k) 32 q) →
+      ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
   have hb := hL.base
@@ -341,6 +344,24 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       · exact .inr (.inr (.inr (.inr (.inr h)))))
   have hS := hso.callE (S' := 0) (G := G) (m := M) (m' := s4.data) rfl (fun q hq ↦ (hsc0 q hq).elim)
     hG hWpW htb0 hstep htb4 hpool' hreads hneeds hpostC hgift' hholeC hnewC hnbN htN hliveC
+  -- the segments' results, kept by the join
+  have hran4 : ∀ j < segmentCount n c.threads, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j
+      E.base pg (bl' j) s4.data.dmem := fun j hj ↦ (hran j hj).keep fun q hq ↦ hE.s3 q fun hpb ↦ by
+    rcases hq with h | ⟨b, hb, hin⟩ | h | h | ⟨k, hk, hin⟩
+    · exact hFoot q (.inr (.inr (.inr (.inl ⟨j, hj, h⟩)))) hpb
+    · have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, hj, hb⟩))
+      by_cases hbo : b ∈ σ.live
+      · exact hFoot q (.inl ⟨b, hbo, hin⟩) hpb
+      obtain ⟨hi, he⟩ := ProverX64V3Clmul.Execute.SegRun.Top.eq_add_of_inRange hin
+      have h1 := ((hnew b hbl hbo).2.2 _ hi).1
+      rw [he] at h1
+      rcases h1 with h1 | h1 | h1
+      · exact (pubM q hpb).2.1 h1
+      · exact not_isNone_of_isSome (hE.k1 q (pubM q hpb).1) h1
+      · exact h1
+    · exact hFoot q (.inr (.inl h)) hpb
+    · exact hFoot q (.inr (.inr (.inl h))) hpb
+    · exact hFoot q (.inr (.inr (.inr (.inr ⟨j, hj, k, hk, hin⟩)))) hpb
   -- the frame's words, kept from the head
   have fw : ∀ {o v : Nat}, o + 8 ≤ 2448 → (o + 8 ≤ 16 ∨ 24 ≤ o) →
       WordAt st.data.dmem (c.R + BitVec.ofNat 64 o) 8 v →
@@ -364,7 +385,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       fw (o := 64) (by decide) (by decide) h.inTask, fw (o := 744) (by decide) (by decide) h.zero,
       fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
   refine ⟨own ++ nb, σ', tb', ⟨⟨hD.pc, by rw [hD.rsp, hR]⟩, hD.df, hsaved, ?_⟩, hL.pass, hL.passE,
-    hslots, ⟨E.base, pg, fun j hj ↦ hDoneP _ _ hE.k3 hE.s3 j hj (hran j hj).done⟩, fun b hb ↦ ?_⟩
+    hslots, ⟨E.base, pg, fun j hj ↦ (hran4 j hj).done⟩, fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
@@ -430,9 +451,11 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
       c.E.Ok σ' (c.virt d') c.threads ∧
         (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
         ∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b)
-    (hDoneP : ∀ d d' : DataMem, Kept d d' → SameOutside d d' (PubSet segK dc st.data) →
-      ∀ j < segmentCount n c.threads, SegDone c.plan yp p (Pass.bs n c.threads) j E.base pg d →
-        SegDone c.plan yp p (Pass.bs n c.threads) j E.base pg d') :
+    (hFoot : ∀ q, InRegions σ.live q ∨ c.KS.reads q ∨ InRegions c.KS.ro q ∨
+      (∃ j < segmentCount n c.threads, InRange (slot E.base j) outBytes q) ∨
+      (∃ j < segmentCount n c.threads, ∃ k, p.Owns ((Pass.bs n c.threads).getD j 0)
+        ((Pass.bs n c.threads).getD (j + 1) 0) k ∧ InRange (cellAddr pg k) 32 q) →
+      ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st :=
   launch_pool hp hL hbase hrt hI hT2 hTlt hitW hstk hSd hSw hwake htb0 hBf
@@ -443,7 +466,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
         hff hrace hat hcom hBfJ m hm).mono fun _ h ↦ h.imp_left (by
       rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
       exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
-    hpreJ hWpW hEnv hDoneP
+    hpreJ hWpW hEnv hFoot
 
 #guard_axioms launch_pool_spec
 
