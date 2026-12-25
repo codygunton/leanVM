@@ -54,7 +54,7 @@ theorem write_load_byte {E : Env} {S : SState} {d' : MachineData} (hm : Match E 
 theorem write_var_byte {E : Env} {S : SState} {d' : MachineData} (hm : Match E S d') {r : Nat}
     {b : BitVec 64} {sz : Nat} (hb : E.regions[r]? = some (b, sz)) {o n : Nat} (hle : o + n ≤ sz)
     {v : Sym} (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) {j : Nat} (hj : j < n) :
-    d'.dmem.get? (b + BitVec.ofNat 64 (o + j)) = some (byteOf (v.eval E) j) := by
+    d'.dmem.get? (b + BitVec.ofNat 64 (o + j)) = some (Sym.byteOf (v.eval E) j) := by
   have h := hm.bytesAt_write hb hle hw j (by simp [hj])
   rw [addr_add] at h
   rw [h]
@@ -63,10 +63,10 @@ theorem write_var_byte {E : Env} {S : SState} {d' : MachineData} (hm : Match E S
 omit [Host] in
 /-- A word written byte by byte, `n` bytes of `x`'s value below `256 ^ n`. -/
 theorem wordAt_bytes {d : DataMem} {a x : BitVec 64} {n : Nat} (hx : x.toNat < 256 ^ n)
-    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : WordAt d a n x.toNat :=
+    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf x i)) : WordAt d a n x.toNat :=
   wordAt_of_digits hx fun i hi => by
     rw [h i hi]
-    unfold byteOf
+    unfold Sym.byteOf
     rw [Nat.pow_mul]
 
 /-- **The chunks** (`chunksS`): `⌈m / 1024⌉`. -/
@@ -75,6 +75,7 @@ theorem chunks_eval {E : Env} {m : Nat} (h45 : E.vars 45 = BitVec.ofNat 64 m) (h
   simp only [chunksS, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [h45, show shiftCount .W64 (BitVec.ofNat 64 10) = 10 from rfl, ← BitVec.ofNat_add]
   apply BitVec.eq_of_toNat_eq
+  show ((BitVec.ofNat 64 (m + 1023)) >>> 10).toNat = _
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
     Nat.mod_eq_of_lt (by omega : m + 1023 < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega : (m + 1023) / 1024 < 2 ^ 64)]
@@ -217,15 +218,14 @@ theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
         (x := g 43) (n := 8) (by have := (g 43).isLt; simpa using this) fun i hi => by
           have h := write_var_byte hm hreg11 (o := 16) (n := 8) (by decide) bkt_mem.2.2.1 hi
           rw [h39, addr_add] at h
-          rw [addr_add, show 32 * t + 16 + i = 32 * t + (16 + i) by omega, h]
-          rfl
+          rw [addr_add, show 32 * t + 16 + i = 32 * t + (16 + i) by omega, h] <;> rfl
       rwa [hL.g43, BitVec.toNat_ofNat] at hw
     have hslotm : WordAt st'.data.dmem (g 34 + BitVec.ofNat 64 (32 * t + 24)) 4 (2 ^ 32 - 1) := by
       refine wordAt_of_digits (by norm_num) fun i hi => ?_
       have h := write_var_byte hm hreg11 (o := 24) (n := 4) (by decide) bkt_mem.2.2.2 hi
       rw [h39, addr_add] at h
       rw [addr_add, show 32 * t + 24 + i = 32 * t + (24 + i) by omega, h]
-      simp only [Sym.eval, byteOf, BitVec.toNat_ofNat]
+      simp only [Sym.eval, Sym.byteOf, BitVec.toNat_ofNat]
       rw [Nat.pow_mul]
       norm_num
     have hEv1 : EventsOk c nc hs ctrl N st'.data.dmem (g 34) (t + 1) :=
@@ -383,8 +383,7 @@ theorem put_leaf (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {t G b : Nat} {g :
         fun i hi => by
           have h := write_var_byte hm hreg11 (o := 0) (n := 4) (by decide) hS hi
           rw [hP.g46, key_of htl, Nat.zero_add] at h
-          rw [h]
-          rfl
+          rw [h] <;> rfl
       rwa [h45] at hw
     · have hv : ((hmFold nc hs t).1.set hs[t].1 (t + 1)).getD pc 0 = (hmFold nc hs t).1.getD pc 0 := by
         rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
@@ -488,7 +487,10 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
     exfalso
     have h1 := hc.1
     simp only [SBool.eval, CmpOp.apply, low_W64, beq_iff_eq] at h1
-    rw [hch, show (Sym.lit 0).eval E = BitVec.ofNat 64 0 from rfl] at h1
+    rw [show Sym.eval (put.envAt k g st.data)
+        (.bin .shr .W64 (.bin .add .W64 (.var 45) (.lit 1023)) (.lit 10)) =
+        BitVec.ofNat 64 ((t + 1 + 1023) / 1024) from hch,
+      show Sym.eval (put.envAt k g st.data) (.lit 0) = BitVec.ofNat 64 0 from rfl] at h1
     have := congrArg BitVec.toNat h1
     simp only [BitVec.toNat_ofNat] at this
     omega
