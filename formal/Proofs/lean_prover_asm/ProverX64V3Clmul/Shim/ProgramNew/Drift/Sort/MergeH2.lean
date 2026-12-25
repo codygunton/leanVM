@@ -5,9 +5,9 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.QsAt
 /-!
 # `drift::sort`: a merge's head
 
-`mh2_step`: from `mh2`, the top run `X` and the previous one `Y`: `quicksort` of an unsorted one
-(`ql`, `qr`), the physical merge of two sorted ones (`cp`), the top alone when the previous one is the
-empty run (`ps`, `mh`), or the logical merge of two unsorted ones that fit the scratch (`ps`, `mh`).
+`mh2_step`: from `mh2`, the top run `X` and the previous one `Y`: `quicksort` of `X` when it is unsorted
+(`ql`), the test of `Y` when `X` is sorted (`ts`), or the logical merge of two unsorted ones that fit the
+scratch (`ps`, `mh`).
 `merged_next`: the loop's state after a merge, the merged run the previous one.
 -/
 
@@ -26,7 +26,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The facts at `ql`**, after `quicksort` of the left run: the right run's kind, the merge's start. -/
+/-- **The facts at `ql`**, after `quicksort` of the left run, and at `ts`, the left run sorted: the right run's
+kind, the merge's start. -/
 def PQl (m0 : MachineData) (xs : List Ent) (eager : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 xs eager g d.dmem fun W _ Y =>
     RunOk (reg m0 .rcx).toNat eager (g 25).toNat Y ∧ StartAt m0 g W
@@ -83,16 +84,14 @@ theorem merged_next (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {A : Cut2}
   have := Kit.v_leaf hb hS hA hcA hbn hm hww hlen hv
   simpa only [List.append_assoc] using this
 
-/-- **From `mh2`**: `quicksort` of an unsorted run, the physical merge, the top alone, or the logical
-merge. -/
+/-- **From `mh2`**: `quicksort` of the left run, unsorted, the right run's test, or the logical merge. -/
 theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 xs eager)) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 xs eager)) g' st' ∧ KeepM g g') ∨
-      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') ∨
-      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' st' ∧ KeepM g g') ∨
+      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ts (Pq rt σ S m0 ts (PQl m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by
@@ -162,8 +161,8 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
       rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
         ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
       omega)
-  obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13⟩ := wMh2_call
-  obtain ⟨-, -, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, -⟩ := wMerge_stack
+  obtain ⟨c0, c1, c2, c3, c4, c5, c6⟩ := wMh2_call
+  obtain ⟨-, -, s0, s1, s2, s3, s4, -⟩ := wMerge_stack
   -- `quicksort` of the left run, unsorted
   have toQl : ∀ {Sy : SState} {s : MachineState}, Match (mh2.envAt k g st.data) Sy s.data →
       Stop.Ok (mh2.envAt k g st.data) k s (.call qsLabel ql.i) →
@@ -204,64 +203,17 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
       rw [eY, toN (by omega)]
     · show (sumS.eval (mh2.envAt k g st.data)).toNat = _
       rw [esum, toN (by omega), hX'.length_eq]
-  -- `quicksort` of the right run, unsorted, the left one sorted
-  have toQr : ∀ {Sy : SState} {s : MachineState}, Match (mh2.envAt k g st.data) Sy s.data →
-      Stop.Ok (mh2.envAt k g st.data) k s (.call qsLabel qr.i) →
-      CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 25) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true →
-      Sy = wMh2.S1 →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr
-        (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') s := by
-    intro Sy s hm hpc h1 hSy
-    subst hSy
-    rw [and1_eq, decide_eq_true_eq] at h1
-    obtain ⟨hYk, hlazy⟩ := hY.2 h1
-    obtain ⟨hv1, hst1⟩ := hkeep hm (Kit.ww_of_callOk2 okMh2Qr).1 s1
-    have hrdi : reg s.data .rdi = reg m0 .rdi + BitVec.ofNat 64 (32 * (W' ++ X).length) := by
-      rw [show reg s.data .rdi = _ from hm.regs .rdi _ c8]
-      show BinOp.apply .add .W64 (startS.eval (mh2.envAt k g st.data))
-        ((shl5 (shr1 topS)).eval (mh2.envAt k g st.data)) = _
-      rw [estart, shl5_eval (E := mh2.envAt k g st.data) (a := shr1 topS) (i := X.length)
-        (by rw [eX, toN (by omega)]) (by omega)]
-      simp only [BinOp.apply, low_W64, ext_W64, List.length_append]
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
-    refine Eventually.mono (qs_at hb hS h14 (hqs hlazy) hSq hA frameCut_mh2 frameCut_qr (by decide) rfl rfl rfl hm c7
-      hpc rfl okMh2Qr (P := W' ++ X) (M := Y) (R := N ++ R) (by simpa only [List.append_assoc] using hv1)
-      (by simp; omega) hrdi ((hm.regs .rsi _ c9).trans eY)
-      ((hm.regs .rdx _ c10).trans (hA.fixed.regs .rdx)) ((hm.regs .rcx _ c11).trans (hA.fixed.regs .rcx))
-      (by
-        show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ L
-        rw [hm.regs .r8 _ c12]
-        exact le_trans (limOf_le28 (n := shr1 (.var 25)) (by rw [eY, toN (by omega)]) (by omega)) hL)
-      (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ c13]; rfl) hYk
-      (rs0_regsOk hb (B := qr) (g := gOf σM (mh2.envAt k g st.data)) rfl rfl rfl e17 e18).1
-      (rs0_regsOk hb (B := qr) (g := gOf σM (mh2.envAt k g st.data)) rfl rfl rfl e17 e18).2
-      (Q' := fun g' d => PQr m0 xs eager g' d ∧ KeepM g g') ?_)
-      fun _ ⟨g', h⟩ => ⟨g', { h with p := ⟨h.p.1, h.p.2.1, h.p.2.2.1, h.p.2.2.2.1, h.p.2.2.2.2.1,
-        h.p.2.2.2.2.2.1⟩ }, h.p.2.2.2.2.2.2⟩
-    intro d2 Y' hY' hv2 hfr
-    refine ⟨⟨hmg, h49, W', X, Y', N, R, rs.take (g 50).toNat, ds.take (g 50).toNat,
-      by simpa only [List.append_assoc] using hv2, ?_, hW', hhd', hframe hst1 hfr, hds', hN, hNR, hN49,
-      by rw [hY'.length_eq]; exact h23, hrsi.symm, ?_, ?_, ?_, estart⟩, rfl, rfl⟩
-    · exact (by simpa only [List.append_assoc] using
-        ((((hY'.append_right (N ++ R)).append_left (W' ++ X))).trans
-          (by simpa only [List.append_assoc] using hperm) : (W' ++ X ++ (Y' ++ (N ++ R))).Perm xs))
-    · show ((shr1 topS).eval (mh2.envAt k g st.data)).toNat = _
-      rw [eX, toN (by omega)]
-    · show ((shr1 (.var 25)).eval (mh2.envAt k g st.data)).toNat = _
-      rw [eY, toN (by omega), hY'.length_eq]
-    · show (sumS.eval (mh2.envAt k g st.data)).toNat = _
-      rw [esum, toN (by omega), hY'.length_eq]
-  -- the physical merge, the right run not empty
-  have toCp : ∀ {Sy : SState} {s : MachineState}, Match (mh2.envAt k g st.data) Sy s.data →
-      s.pc = Host.addrOf (k + cp.i) → edgeOkF 18 σM mh2 cp 2 Sy (writable mh2) = true →
-      StackKept Sy = true → Y.length ≠ 0 →
-      ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' s ∧ KeepM g g' := by
-    intro Sy s hm hpc hok hs hY0
+  -- the left run sorted: the right run's test
+  have toTs : ∀ {Sy : SState} {s : MachineState}, Match (mh2.envAt k g st.data) Sy s.data →
+      s.pc = Host.addrOf (k + ts.i) → edgeOkF 18 σM mh2 ts 2 Sy (writable mh2) = true →
+      StackKept Sy = true →
+      ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ts (Pq rt σ S m0 ts (PQl m0 xs eager)) g' s ∧ KeepM g g' := by
+    intro Sy s hm hpc hok hs
     obtain ⟨hv1, hst1⟩ := hkeep hm (Kit.ww_of_edgeOkF hok).1 hs
-    refine ⟨_, leaf0 hb hS hA frameCut_mh2 frameCut_cp rfl rfl rfl rfl rfl (by decide) hm hpc hok e17 e18
+    refine ⟨_, leaf0 hb hS hA frameCut_mh2 frameCut_ts rfl rfl rfl rfl rfl (by decide) hm hpc hok e17 e18
       ⟨hmg, h49, W', X, Y, N, R, rs.take (g 50).toNat, ds.take (g 50).toNat, hv1,
         by simpa only [List.append_assoc] using hperm, hW', hhd', hst1, hds', hN, hNR, hN49, h23, hrsi.symm,
-        ?_, ?_, ?_, by omega, estart⟩, rfl, rfl⟩
+        ?_, ?_, ?_, hY, estart⟩, rfl, rfl⟩
     · show ((shr1 topS).eval (mh2.envAt k g st.data)).toNat = _
       rw [eX, toN (by omega)]
     · show ((shr1 (.var 25)).eval (mh2.envAt k g st.data)).toNat = _
@@ -283,28 +235,14 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
       (by simpa only [List.append_assoc] using hv) (by simpa only [List.append_assoc] using hperm) hW' hhd'
       hst' hds' hm hww hs hZ (by rw [e33]; exact hN) hNR (by rw [e23]; simp only [List.length_append]; omega)
       (by rw [h26, hrsi]) hQ
-  have esorted : ((sorted2 sumS).eval (mh2.envAt k g st.data)).toNat = 2 * (X ++ Y).length + 1 := by
-    rw [sorted2_toNat (E := mh2.envAt k g st.data) (x := sumS) (n := X.length + Y.length)
-      (by rw [esum, toN (by omega)]) (by omega), List.length_append]
-  have hempty : RunOk (reg m0 .rcx).toNat eager ((sorted2 sumS).eval (mh2.envAt k g st.data)).toNat (X ++ Y) := by
-    rw [esorted]; exact runOk_sorted _
   have ejoin : ((add64 sumS sumS).eval (mh2.envAt k g st.data)).toNat = 2 * (X.length + Y.length) := by
     show (BinOp.apply .add .W64 (sumS.eval (mh2.envAt k g st.data)) (sumS.eval (mh2.envAt k g st.data))).toNat = _
     rw [esum, add_ofNat, toN (by omega)]
     omega
-  have c50 : ∀ b, (CmpOp.apply .ult .W64 (g 50) (BitVec.ofNat 64 1) ||
-      CmpOp.apply .eq .W64 (g 50) (BitVec.ofNat 64 1)) = b → b = decide ((g 50).toNat ≤ 1) := by
-    intro b h
-    rw [← h, ult_toNat, eq_toNat, BitVec.toNat_ofNat]
-    by_cases h' : (g 50).toNat ≤ 1 <;> simp [h'] <;> omega
-  have c50' : ∀ b, (!(CmpOp.apply .ult .W64 (g 50) (BitVec.ofNat 64 1)) &&
+  have c50 : ∀ b, (!(CmpOp.apply .ult .W64 (g 50) (BitVec.ofNat 64 1)) &&
       !(CmpOp.apply .eq .W64 (g 50) (BitVec.ofNat 64 1))) = b → b = decide (1 < (g 50).toNat) := by
     intro b h
     rw [← h, gt_iff, BitVec.toNat_ofNat]
-  have cR : ∀ b, (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((shr1 (.var 25)).eval (mh2.envAt k g st.data))
-      ((shr1 (.var 25)).eval (mh2.envAt k g st.data))) (BitVec.ofNat 64 0)) = b → b = !decide (Y.length = 0) := by
-    intro b h
-    rw [← h, and_self_eq0, eY, toN (by omega)]
   -- the push or the merge loop with the merged run `X ++ Y` encoded `enc`
   have toPs : ∀ {Sy : SState} {s : MachineState} {σ' : List (Nat × Sym)},
       Match (mh2.envAt k g st.data) Sy s.data → s.pc = Host.addrOf (k + ps.i) →
@@ -345,38 +283,20 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
     show (gOf σ' (mh2.envAt k g st.data) 26).toNat < 67
     rw [e26]; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMh2
-    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨rfl, trivial, rfl, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => (toQl hm hpc hc.1 rfl).mono fun _ h => .inl h,
-      fun s ⟨hm, hc, hpc⟩ => (toQr hm hpc hc.1 rfl).mono fun _ h => .inr (.inl h),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (toCp hm hpc okMh2Cp s2 (by
-        have := cR _ hc.1; simpa using this))))),
-      fun s ⟨hm, hc, hpc⟩ => ?_,
-      fun s ⟨hm, hc, hpc⟩ => ?_,
+      fun s ⟨hm, _, hpc⟩ => .done _ (.inr (.inl (toTs hm hpc okMh2Ts s1))),
       fun s ⟨hm, hc, hpc⟩ => (toQl hm hpc hc.1 rfl).mono fun _ h => .inl h,
-      fun s ⟨hm, hc, hpc⟩ => (toQr hm hpc hc.1 rfl).mono fun _ h => .inr (.inl h),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (toCp hm hpc okMh2Cp2 s5 (by
-        have := cR _ hc.1; simpa using this))))),
-      fun s ⟨hm, hc, hpc⟩ => ?_,
-      fun s ⟨hm, hc, hpc⟩ => ?_,
+      fun s ⟨hm, _, hpc⟩ => .done _ (.inr (.inl (toTs hm hpc okMh2Ts2 s2))),
       fun s ⟨hm, hc, hpc⟩ => ?_,
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · -- the previous run empty, one entry left: the push
-    exact .done _ (.inr (.inr (.inr (.inr (toPs hm hpc okMh2Ps s3 hempty rfl rfl rfl rfl rfl rfl rfl
-      (of_decide_eq_true (c50 _ hc.1).symm))))))
-  · -- the previous run empty, more entries: the merge loop
-    exact .done _ (.inr (.inr (.inr (.inl (toMh hm hpc okMh2Mh s4 hempty rfl rfl rfl rfl rfl rfl rfl
-      (Nat.lt_of_not_le (of_decide_eq_false (c50 _ hc.1).symm)))))))
-  · exact .done _ (.inr (.inr (.inr (.inr (toPs hm hpc okMh2Ps2 s6 hempty rfl rfl rfl rfl rfl rfl rfl
-      (of_decide_eq_true (c50 _ hc.1).symm))))))
-  · exact .done _ (.inr (.inr (.inr (.inl (toMh hm hpc okMh2Mh2 s7 hempty rfl rfl rfl rfl rfl rfl rfl
-      (Nat.lt_of_not_le (of_decide_eq_false (c50 _ hc.1).symm)))))))
   all_goals
     have hc2 : (!(CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .or .W32
         (UnOp.apply .trunc .W32 (topS.eval (mh2.envAt k g st.data))) (g 25)) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 0))) = false := hc.2.1
     have hc3 : (!(CmpOp.apply .ult .W64 (sumS.eval (mh2.envAt k g st.data)) (g 2)) &&
       !(CmpOp.apply .eq .W64 (sumS.eval (mh2.envAt k g st.data)) (g 2))) = false := hc.2.2.1
-    have h1 := c50' _ hc.1
+    have h1 := c50 _ hc.1
     rw [bit0_or_eq, e51, toN (by omega)] at hc2
     rw [gt_iff, esum, toN (by omega), show g 2 = reg m0 .rcx from hA.fixed.regs .rcx] at hc3
     simp only [Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not, Nat.not_lt] at hc2 hc3
@@ -385,11 +305,11 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
     have hZ : RunOk (reg m0 .rcx).toNat eager ((add64 sumS sumS).eval (mh2.envAt k g st.data)).toNat (X ++ Y) := by
       rw [ejoin]; exact hjoin
   · -- two unsorted runs that fit, two entries or more left: the merge loop
-    exact .done _ (.inr (.inr (.inr (.inl (toMh hm hpc okMh2Mh3 s8 hZ rfl rfl rfl rfl rfl rfl rfl
-      (of_decide_eq_true h1.symm))))))
+    exact .done _ (.inr (.inr (.inl (toMh hm hpc okMh2Mh s3 hZ rfl rfl rfl rfl rfl rfl rfl
+      (of_decide_eq_true h1.symm)))))
   · -- one entry left: the push
-    exact .done _ (.inr (.inr (.inr (.inr (toPs hm hpc okMh2Ps3 s9 hZ rfl rfl rfl rfl rfl rfl rfl
-      (Nat.le_of_not_lt (of_decide_eq_false h1.symm)))))))
+    exact .done _ (.inr (.inr (.inr (toPs hm hpc okMh2Ps s4 hZ rfl rfl rfl rfl rfl rfl rfl
+      (Nat.le_of_not_lt (of_decide_eq_false h1.symm))))))
 
 end
 

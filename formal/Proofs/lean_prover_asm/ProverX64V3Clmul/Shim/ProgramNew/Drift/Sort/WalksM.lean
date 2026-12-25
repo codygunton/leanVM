@@ -32,6 +32,8 @@ sym_walk wMh := run code (jumpTable code) cuts mh.i mh.S
 
 sym_walk wMh2 := run code (jumpTable code) cuts mh2.i mh2.S
 
+sym_walk wTs := run code (jumpTable code) cuts ts.i ts.S
+
 sym_walk wQl := run code (jumpTable code) cuts ql.i ql.S
 
 sym_walk wQr := run code (jumpTable code) cuts qr.i qr.S
@@ -73,31 +75,28 @@ def clim3 : List (Nat × Nat × Nat) := [(2, 0, 32), (3, 0, 32), (4, 0, 32)]
 theorem okMh2Ql : callOk2 σM [] [] mh2 ql 2 wMh2.S0 (writable mh2) [] [] = true := by
   decide +kernel
 
-theorem okMh2Qr : callOk2 σM [] [] mh2 qr 2 wMh2.S1 (writable mh2) [] [] = true := by
+theorem okMh2Ts : edgeOkF 18 σM mh2 ts 2 wMh2.S1 (writable mh2) = true := by
   decide +kernel
 
-theorem okMh2Cp : edgeOkF 18 σM mh2 cp 2 wMh2.S2 (writable mh2) = true := by
+theorem okMh2Ts2 : edgeOkF 18 σM mh2 ts 2 wMh2.S2 (writable mh2) = true := by
   decide +kernel
 
-theorem okMh2Ps : edgeOkF 18 (σEmpty (.lit 1)) mh2 ps 2 wMh2.S3 (writable mh2) = true := by
+theorem okMh2Mh : edgeOkF 18 (σJoin (.var 50)) mh2 mh 2 wMh2.S3 (writable mh2) = true := by
   decide +kernel
 
-theorem okMh2Mh : edgeOkF 18 (σEmpty (.var 50)) mh2 mh 2 wMh2.S4 (writable mh2) = true := by
+theorem okMh2Ps : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 2 wMh2.S4 (writable mh2) = true := by
   decide +kernel
 
-theorem okMh2Cp2 : edgeOkF 18 σM mh2 cp 2 wMh2.S5 (writable mh2) = true := by
+theorem okTsQr : callOk2 [] [] [] ts qr 2 wTs.S0 (writable ts) [] [] = true := by
   decide +kernel
 
-theorem okMh2Ps2 : edgeOkF 18 (σEmpty (.lit 1)) mh2 ps 2 wMh2.S6 (writable mh2) = true := by
+theorem okTsCp : edgeOkF 18 [] ts cp 2 wTs.S1 (writable ts) = true := by
   decide +kernel
 
-theorem okMh2Mh2 : edgeOkF 18 (σEmpty (.var 50)) mh2 mh 2 wMh2.S7 (writable mh2) = true := by
+theorem okTsPs : edgeOkF 18 (σMerged (.lit 1)) ts ps 2 wTs.S2 (writable ts) = true := by
   decide +kernel
 
-theorem okMh2Mh3 : edgeOkF 18 (σJoin (.var 50)) mh2 mh 2 wMh2.S8 (writable mh2) = true := by
-  decide +kernel
-
-theorem okMh2Ps3 : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 2 wMh2.S9 (writable mh2) = true := by
+theorem okTsMh : edgeOkF 18 (σMerged (.var 50)) ts mh 2 wTs.S3 (writable ts) = true := by
   decide +kernel
 
 theorem okQlCp : edgeOkF 18 [] ql cp 2 wQl.S0 (writable ql) = true := by
@@ -211,8 +210,8 @@ theorem wPs_out : wPs.S4.reg .rsp = some (.ptr 0 784) ∧
 /-- The merges' walks keep the run stack. -/
 theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ StackKept wMh2.S0 = true ∧
     StackKept wMh2.S1 = true ∧ StackKept wMh2.S2 = true ∧ StackKept wMh2.S3 = true ∧
-    StackKept wMh2.S4 = true ∧ StackKept wMh2.S5 = true ∧ StackKept wMh2.S6 = true ∧
-    StackKept wMh2.S7 = true ∧ StackKept wMh2.S8 = true ∧ StackKept wMh2.S9 = true ∧
+    StackKept wMh2.S4 = true ∧
+    StackKept wTs.S0 = true ∧ StackKept wTs.S1 = true ∧ StackKept wTs.S2 = true ∧ StackKept wTs.S3 = true ∧
     StackKept wQl.S0 = true ∧ StackKept wQl.S1 = true ∧ StackKept wQl.S2 = true ∧ StackKept wQl.S3 = true ∧
     StackKept wQr.S0 = true ∧ StackKept wQr.S1 = true ∧ StackKept wQr.S2 = true ∧
     StackKept wCp.S0 = true ∧ StackKept wCp.S1 = true ∧ StackKept wCp.S2 = true ∧
@@ -223,15 +222,17 @@ theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ S
     StackKept wMu.S4 = true ∧ StackKept wMu.S5 = true ∧ StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
   decide +kernel
 
-/-- `mh2`'s calls of `quicksort`: the left run (`S0`) at the merge's start, the right one (`S1`) after
-it; the whole scratch, the limit of the run's length, no ancestor. -/
+/-- `mh2`'s call of `quicksort`: the left run at the merge's start; the whole scratch, the limit of the
+run's length, no ancestor. -/
 theorem wMh2_call : wMh2.S0.reg .rsp = some (.ptr 0 0) ∧ wMh2.S0.reg .rdi = some startS ∧
     wMh2.S0.reg .rsi = some (shr1 topS) ∧ wMh2.S0.reg .rdx = some (.var 3) ∧ wMh2.S0.reg .rcx = some (.var 2) ∧
-    wMh2.S0.reg .r8 = some (limOf (shr1 topS) (.reg .r8)) ∧ wMh2.S0.reg .r9 = some (.lit 0) ∧
-    wMh2.S1.reg .rsp = some (.ptr 0 0) ∧ wMh2.S1.reg .rdi = some (add64 startS (shl5 (shr1 topS))) ∧
-    wMh2.S1.reg .rsi = some (shr1 (.var 25)) ∧ wMh2.S1.reg .rdx = some (.var 3) ∧
-    wMh2.S1.reg .rcx = some (.var 2) ∧ wMh2.S1.reg .r8 = some (limOf (shr1 (.var 25)) (.reg .r8)) ∧
-    wMh2.S1.reg .r9 = some (.lit 0) := by
+    wMh2.S0.reg .r8 = some (limOf (shr1 topS) (.reg .r8)) ∧ wMh2.S0.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- `ts`'s call of `quicksort`, as `ql`'s. -/
+theorem wTs_call : wTs.S0.reg .rsp = some (.ptr 0 0) ∧ wTs.S0.reg .rdi = some rightS ∧
+    wTs.S0.reg .rsi = some (.var 53) ∧ wTs.S0.reg .rdx = some (.var 3) ∧ wTs.S0.reg .rcx = some (.var 2) ∧
+    wTs.S0.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ wTs.S0.reg .r9 = some (.lit 0) := by
   decide +kernel
 
 /-- `ql`'s call of `quicksort`: the right run, the whole scratch, the limit of the run's length, no

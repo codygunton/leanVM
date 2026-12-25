@@ -27,6 +27,7 @@ theorem frameCut_mh2 : FrameCut mh2 := ⟨rfl, fun q hq => by simpa [mh2, mcut] 
 theorem frameCut_ql : FrameCut ql := ⟨rfl, fun q hq => by simpa [ql, mcut] using hq⟩
 theorem frameCut_qr : FrameCut qr := ⟨rfl, fun q hq => by simpa [qr, mcut] using hq⟩
 theorem frameCut_cp : FrameCut cp := ⟨rfl, fun q hq => by simpa [cp, mcut] using hq⟩
+theorem frameCut_ts : FrameCut ts := ⟨rfl, fun q hq => by simpa [ts, mcut] using hq⟩
 theorem frameCut_mc : FrameCut mc := ⟨rfl, fun q hq => by simpa [mc, mcut] using hq⟩
 theorem frameCut_md : FrameCut md := ⟨rfl, fun q hq => by simpa [md, mcut] using hq⟩
 theorem frameCut_mu : FrameCut mu := ⟨rfl, fun q hq => by simpa [mu, mcut] using hq⟩

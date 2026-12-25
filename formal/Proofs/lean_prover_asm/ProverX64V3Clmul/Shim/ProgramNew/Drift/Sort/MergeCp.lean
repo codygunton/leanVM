@@ -75,7 +75,7 @@ theorem cp_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
   have hfit : CmpOp.apply .ult .W64 (g 2) (shortS.eval (cp.envAt k g st.data)) = true → False := fun h => by
     rw [ult_toNat, eshort, hrcx, decide_eq_true_eq] at h
     omega
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, -⟩ := wMerge_stack
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wCp
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (done_ps hpre hS hA frameCut_cp rfl hr0 e18 hmg h49

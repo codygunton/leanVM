@@ -78,14 +78,17 @@ theorem merge_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ e
     · exact hcp (KeepM.trans e1 e2) h
     · exact .done _ (MergeOut.keep e1 h)
   refine Eventually.bind (mh2_step hp hS hpre hqs hSq hL hA) fun s h => ?_
-  rcases h with ⟨g1, h, e1⟩ | ⟨g1, h, e1⟩ | ⟨g1, h, e1⟩ | h
+  rcases h with ⟨g1, h, e1⟩ | ⟨g1, h, e1⟩ | h
   · refine Eventually.bind (ql_step hp hS hpre hqs hSq hL h) fun s h => ?_
     rcases h with ⟨g2, h, e2⟩ | ⟨g2, h, e2⟩ | h
     · exact hcp (KeepM.trans e1 e2) h
     · exact hqr (KeepM.trans e1 e2) h
     · exact .done _ (MergeOut.keep e1 h)
-  · exact hqr e1 h
-  · exact hcp e1 h
+  · refine Eventually.bind (ts_step hp hS hpre hqs hSq hL h) fun s h => ?_
+    rcases h with ⟨g2, h, e2⟩ | ⟨g2, h, e2⟩ | h
+    · exact hcp (KeepM.trans e1 e2) h
+    · exact hqr (KeepM.trans e1 e2) h
+    · exact .done _ (MergeOut.keep e1 h)
   · exact .done _ h
 
 /-- **The merge loop runs to the push**: by induction on the stack's length, each merge one shorter; the

@@ -200,7 +200,7 @@ theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
   have e18 : g 18 = gotAddr "memcpy" := by
     have := hA.m.labels "memcpy@GOTPCREL" 1 rfl
     rwa [Kit.base_of (B := mu) (r := 1) (j := 18) (n := 8) rfl] at this
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3,
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3,
     s4, s5, -⟩ := wMerge_stack
   obtain ⟨o0, o1, o2, o3, o4, o5, w0, w1, w2, w3, w4, w5⟩ := wMu_out
   obtain ⟨c0, c2, c3, c5⟩ := wMu_call
@@ -322,7 +322,7 @@ theorem mc_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     unfold NoWrap at hnws
     rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
     omega
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, -⟩ := wMerge_stack
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMc ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ?_), fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   · -- the left run not longer: from the start

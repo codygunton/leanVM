@@ -176,7 +176,7 @@ theorem md_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     rwa [Kit.base_of (B := md) (r := 1) (j := 18) (n := 8) rfl] at this
   have hg3 : g 3 = reg m0 .rdx + BitVec.ofNat 64 (32 * 0) :=
     (hA.fixed.regs .rdx).trans (BitVec.add_zero _).symm
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, s4, s5, -⟩ :=
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, s4, s5, -⟩ :=
     wMerge_stack
   obtain ⟨o0, o1, o2, o3, o4, o5, w0, w1, w2, w3, w4, w5⟩ := wMd_out
   obtain ⟨c0, c2, c3, c5⟩ := wMd_call

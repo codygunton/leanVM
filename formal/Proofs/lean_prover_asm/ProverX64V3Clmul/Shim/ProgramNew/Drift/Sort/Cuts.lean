@@ -33,10 +33,11 @@ The cuts, with their directives:
 - `dp` (205): the next run's depth (RSI, 33);
 - `ps` (416): the push, then the next run's creation, the merges, the push again, the return or the
   final `quicksort` (a tail call);
-- `mh` (253): the merge loop's head, `mh2` (257) after the top's index is taken; a logical merge of two unsorted runs that fit the scratch, else
-  `quicksort` of either unsorted run (`ql` 302, `qr` 323 after them) and the physical merge (`cp`
-  329): `memcpy` of the shorter run into the scratch (`mc` 348), then the merge from the end (`md`
-  354) or from the start (`mu` 388), the rest copied back by `memcpy` (`mf` 243).
+- `mh` (253): the merge loop's head, `mh2` (257) after the top's index is taken; a logical merge of two
+  unsorted runs that fit the scratch, else `quicksort` of either unsorted run (`ql` 302, `qr` 323 after
+  them; `ts` 282 the right run's test, the left one sorted) and the physical merge (`cp` 329): `memcpy` of
+  the shorter run into the scratch (`mc` 348), then the merge from the end (`md` 354) or from the start
+  (`mu` 388), the rest copied back by `memcpy` (`mf` 243).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort
@@ -175,7 +176,7 @@ def mh : Cut2 := mcut 253 (loopR ++ [(.rsi, .var 33), (.rdi, .var 49)]) wordsM (
 
 /-- `mh2` (257): the top run's index (50, R9), at most `65`. -/
 def mh2 : Cut2 := mcut 257 [(.r13, .var 23), (.rbp, .var 25), (.r9, .var 50), (.rdx, .var 3), (.r12, .var 2),
-  (.rsi, .var 33), (.rdi, .var 49)] wordsM (bd := [(.var 50, 66)])
+  (.rsi, .var 33), (.rdi, .var 49)] wordsM (bd := [(.var 50, 66)]) (ret := 302)
 
 /-- `ps` (416): the push: RBP the previous run, RDI the depth (49), R9 the stack's length (26), at
 most `65`; RSI the next run. -/
@@ -192,6 +193,10 @@ def mrgR : List (Reg64 × Sym) :=
 /-- The merge's registers after a call's restores: RDI the depth, RSI the next run, R9 the top's
 index, RDX the scratch. -/
 def rstR : List (Reg64 × Sym) := [(.rdi, .var 49), (.rsi, .var 33), (.r9, .var 50), (.rdx, .var 3)]
+
+/-- `ts` (282): the left run sorted: the right run's test. Its own cut, as a cut has one return address: `mh2`
+is the one before the left run's `quicksort`. -/
+def ts : Cut2 := mcut 282 (mrgR ++ rstR) wordsP (ret := 323)
 
 /-- `ql` (302): after `quicksort` of the left run. -/
 def ql : Cut2 := mcut 302 mrgR wordsP (ret := 323)
@@ -226,7 +231,8 @@ def mf : Cut2 := mcut 243 [(.r14, .var 54)] wordsP
 
 /-- The cuts' directives. -/
 def cuts : List Nat :=
-  [hd.i, sh.i, q1r.i, f.i, a0.i, d0.i, rn.i, rv.i, dp.i, mh.i, mh2.i, ql.i, qr.i, cp.i, mc.i, md.i, mu.i, mf.i, ps.i]
+  [hd.i, sh.i, q1r.i, f.i, a0.i, d0.i, rn.i, rv.i, dp.i, mh.i, mh2.i, ts.i, ql.i, qr.i, cp.i, mc.i,
+    md.i, mu.i, mf.i, ps.i]
 
 /-- A walk's state writes no byte of the frame from `142` to `736`: the run stack's depths and
 encodings. -/
@@ -339,9 +345,6 @@ def σJoin (r9 : Sym) : List (Nat × Sym) := [(26, r9), (25, add64 sumS sumS)]
 
 /-- The merge's ghosts: the left and the right runs' lengths, their sum, the merge's start. -/
 def σM : List (Nat × Sym) := [(52, shr1 topS), (53, shr1 (.var 25)), (54, sumS), (55, startS)]
-
-/-- A merge of the top run with an empty one, from `mh2`: the sorted run of the top's entries. -/
-def σEmpty (r9 : Sym) : List (Nat × Sym) := [(26, r9), (25, sorted2 sumS)]
 
 /-- After a merge: the sorted run of the merged entries, the stack's length `r9`. -/
 def σMerged (r9 : Sym) : List (Nat × Sym) := [(26, r9), (25, sorted2 (.var 54))]

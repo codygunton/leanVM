@@ -5,8 +5,9 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.MergeH2
 /-!
 # `drift::sort`'s merges: the runs sorted
 
-`ql_step`: from `ql`, the left run sorted: the right run's `quicksort` when it is unsorted (`qr`, only
-in the lazy mode), the physical merge (`cp`), or, the right run empty, the merge done. `qr_step`: from
+`ql_step`: from `ql`, the left run sorted by `quicksort`: the right run's `quicksort` when it is unsorted
+(`qr`, only in the lazy mode, `to_qr`), the physical merge (`cp`, `to_cp`), or, the right run empty, the
+merge done. `ts_step`: the same from `ts`, the left run sorted as it was. `qr_step`: from
 `qr`, both runs sorted, the physical merge or the merge done. A merge done (`DoneM`) goes on to the push
 (`done_ps`) or the merge loop's head (`done_mh`).
 -/
@@ -19,6 +20,7 @@ open ProverAsm.Contract.Sort ProverAsm.Bus.X64.Sort
 open ProverX64V3Clmul.Isa.FieldKClosure03
 open ProverX64V3Clmul.Shim.ProgramNew.Coll (Ent)
 open ProverAsm.Commit.X64 (ult_toNat eq_toNat)
+open ProverAsm.Model.Sort.Drift (limOf)
 open Kit (Base Hv RegsOk BornApart)
 
 set_option Elab.async false
@@ -102,6 +104,7 @@ theorem done_ps (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
     (h1 : (g 50).toNat ≤ 1) :
     ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' s ∧ g' 23 = g 23 := by
   have hb := pre_base hpre
+  have e17 := Kit.base17 hA
   have h14 : xs.length ≤ 2 ^ 14 := hpre.2.2.2.2.2.1
   have h50' := hD.one_le
   obtain ⟨W, Z, N, R, rs, ds, hv, hp, hW, hhd, hst, hds, hN, hNR, hN49, h23, h50, h54⟩ := hD
@@ -115,7 +118,7 @@ theorem done_ps (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
   have h26 : (gOf (σMerged (.lit 1)) (A.envAt k g st.data) 26).toNat = rs.length := by
     show (BitVec.ofNat 64 1).toNat = _
     omega
-  refine ⟨_, leaf0b hb hS hA hcA frameCut_ps rfl rfl rfl rfl (by decide) hm hpc hok (Kit.base17 hA) e18
+  refine ⟨_, leaf0b hb hS hA hcA frameCut_ps rfl rfl rfl rfl (by decide) hm hpc hok e17 e18
     (fun q hq => ?_) ⟨hmg, h49, merged_next hb hS hA hcA hbn hr0 hv hp hW hhd hst hds hm
       (Kit.ww_of_edgeOkF hok).1 hs (g' := gOf (σMerged (.lit 1)) (A.envAt k g st.data)) hZ hN hNR h23 h26
       ⟨hN49, .inl (by omega)⟩⟩, rfl⟩
@@ -137,6 +140,7 @@ theorem done_mh (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
     (h1 : 1 < (g 50).toNat) :
     ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' s ∧ ToMh g g' := by
   have hb := pre_base hpre
+  have e17 := Kit.base17 hA
   have h14 : xs.length ≤ 2 ^ 14 := hpre.2.2.2.2.2.1
   obtain ⟨W, Z, N, R, rs, ds, hv, hp, hW, hhd, hst, hds, hN, hNR, hN49, h23, h50, h54⟩ := hD
   have hlen := hp.length_eq
@@ -146,7 +150,7 @@ theorem done_mh (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
   have hZ : RunOk (reg m0 .rcx).toNat eager ((sorted2 (.var 54)).eval (A.envAt k g st.data)).toNat Z := by
     rw [sorted2_toNat (E := A.envAt k g st.data) (x := .var 54) (n := Z.length) h54 (by omega)]
     exact runOk_sorted Z
-  refine ⟨_, leaf0b hb hS hA hcA frameCut_mh rfl rfl rfl rfl (by decide) hm hpc hok (Kit.base17 hA) e18
+  refine ⟨_, leaf0b hb hS hA hcA frameCut_mh rfl rfl rfl rfl (by decide) hm hpc hok e17 e18
     (fun q hq => ?_) ⟨hmg, h49, merged_next hb hS hA hcA hbn hr0 hv hp hW hhd hst hds hm
       (Kit.ww_of_edgeOkF hok).1 hs (g' := gOf (σMerged (.var 50)) (A.envAt k g st.data)) hZ hN hNR h23 h50
       ⟨hN49, by omega⟩⟩, rfl, rfl⟩
@@ -155,7 +159,83 @@ theorem done_mh (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
   show (g 50).toNat < 67
   omega
 
-/-- **From `ql`**, the left run sorted: the right run's `quicksort` when it is unsorted; else the
+/-- **To the physical merge**, the right run not empty. -/
+theorem to_cp (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState} {Sy : SState}
+    (hA : At2 k m0 F (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st) (hcA : FrameCut A) (hbn : A.born = [])
+    (hr0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792))
+    (e18 : g 18 = gotAddr "memcpy") (hmg : MgOk m0 g) (h49 : (g 49).toNat ≤ 64)
+    {H : List Ent → List Ent → List Ent → Prop} (hM : Mrg m0 xs eager g st.data.dmem H)
+    (hH : ∀ W X Y, H W X Y → StartAt m0 g W) (hm : Match (A.envAt k g st.data) Sy s.data)
+    (hpc : s.pc = Host.addrOf (k + cp.i)) {p : Nat} (hok : edgeOkF 18 [] A cp p Sy (writable A) = true)
+    (hs : StackKept Sy = true) (h0 : (g 53).toNat ≠ 0) :
+    ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' s ∧ KeepM g g' := by
+  have hb := pre_base hpre
+  have e17 := Kit.base17 hA
+  have hM' : Mrg m0 xs eager g s.data.dmem fun W _ Y => 0 < Y.length ∧ StartAt m0 g W :=
+    (mrg_leaf hb hS hA hcA hbn hr0 hm (Kit.ww_of_edgeOkF hok).1 hs hM).imp
+      fun _ _ _ h h53 => ⟨by omega, hH _ _ _ h⟩
+  exact ⟨_, leaf0 hb hS hA hcA frameCut_cp rfl rfl rfl rfl rfl (by decide) hm hpc hok e17 e18
+    ⟨hmg, h49, hM'⟩, rfl, rfl⟩
+
+/-- **The right run's `quicksort`**, the run unsorted. -/
+theorem to_qr (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
+    {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L) {A : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState} {Sy : SState}
+    (hA : At2 k m0 F (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st) (hcA : FrameCut A) (hbn : A.born = [])
+    (hr0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792))
+    (e18 : g 18 = gotAddr "memcpy") (hmg : MgOk m0 g) (h49 : (g 49).toNat ≤ 64)
+    (hM : Mrg m0 xs eager g st.data.dmem fun W _ Y =>
+      RunOk (reg m0 .rcx).toNat eager (g 25).toNat Y ∧ StartAt m0 g W)
+    (hm : Match (A.envAt k g st.data) Sy s.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k s (.call qsLabel qr.i)) {p : Nat}
+    (hok : callOk2 [] [] [] A qr p Sy (writable A) [] [] = true) (hs : StackKept Sy = true)
+    (hcall : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some rightS ∧ Sy.reg .rsi = some (.var 53) ∧
+      Sy.reg .rdx = some (.var 3) ∧ Sy.reg .rcx = some (.var 2) ∧
+      Sy.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ Sy.reg .r9 = some (.lit 0))
+    (h1 : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 25) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr
+      (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') s := by
+  have hb := pre_base hpre
+  have h14 : xs.length ≤ 2 ^ 14 := hpre.2.2.2.2.2.1
+  have e17 := Kit.base17 hA
+  rw [and1_eq, decide_eq_true_eq] at h1
+  obtain ⟨W, X, Y, N, R, rs, ds, hv, hperm, hW, hhd, hst, hds, hN, hNR, hN49, h23, h50, h52, h53, h54, hY,
+    h55⟩ := hM
+  obtain ⟨hYk, hlazy⟩ := hY.2 h1
+  have hlen := hperm.length_eq
+  have hlen' := hlen
+  simp only [List.length_append] at hlen'
+  obtain ⟨c0, c1, c2, c3, c4, c5, c6⟩ := hcall
+  have hv1 := Kit.v_leaf hb hS hA hcA hbn hm (Kit.ww_of_callOk2 hok).1 hlen hv
+  have hst1 := stackAt_leaf hm hr0 hs hst hds
+  have hp2 : ∀ {Y' : List Ent}, Y'.Perm Y → (W ++ X ++ Y' ++ N ++ R).Perm xs := fun h =>
+    (((h.append_left (W ++ X)).append_right N).append_right R).trans hperm
+  refine Eventually.mono (qs_at (Q' := fun g' d => PQr m0 xs eager g' d ∧ KeepM g g') hb hS h14 (hqs hlazy)
+    hSq hA hcA frameCut_qr (by decide) rfl hbn rfl hm c0 hpc rfl hok (P := W ++ X) (M := Y)
+    (R := N ++ R) (by simpa only [List.append_assoc] using hv1)
+    (by simp only [List.length_append]; omega)
+    (by
+      show s.data.regs.get64 .rdi = _
+      rw [hm.regs .rdi _ c1, List.length_append]
+      exact rightS_eval (E := A.envAt k g st.data) h55 h52 (by omega))
+    (by show s.data.regs.get64 .rsi = _; rw [hm.regs .rsi _ c2]; exact ofNat_of_toNat h53)
+    (by show s.data.regs.get64 .rdx = _; rw [hm.regs .rdx _ c3]; exact hA.fixed.regs .rdx)
+    (by show s.data.regs.get64 .rcx = _; rw [hm.regs .rcx _ c4]; exact hA.fixed.regs .rcx)
+    (by
+      show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ L
+      rw [hm.regs .r8 _ c5]
+      exact le_trans (limOf_le28 (E := A.envAt k g st.data) (n := .var 53) h53 (by omega)) hL)
+    (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ c6]; rfl) hYk
+    (rs0_regsOk hb (B := qr) (g := gOf [] (A.envAt k g st.data)) rfl rfl rfl e17 e18).1
+    (rs0_regsOk hb (B := qr) (g := gOf [] (A.envAt k g st.data)) rfl rfl rfl e17 e18).2 ?_)
+    fun _ ⟨g', h⟩ => ⟨g', at2_and h⟩
+  intro d2 Y' hY' hv2 hfr
+  exact ⟨⟨hmg, h49, W, X, Y', N, R, rs, ds, by simpa only [List.append_assoc] using hv2, hp2 hY', hW, hhd,
+    stackAt_frame hb hS hst1 hds hfr, hds, hN, hNR, hN49, by rw [hY'.length_eq]; exact h23, h50, h52,
+    by rw [hY'.length_eq]; exact h53, by rw [hY'.length_eq]; exact h54, h55⟩, rfl, rfl⟩
+
+/-- **From `ql`**, the left run sorted by its `quicksort`: the right run's when it is unsorted; else the
 physical merge, or, the right run empty, the merge done. -/
 theorem ql_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
@@ -167,8 +247,6 @@ theorem ql_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by
-  have hb := pre_base hpre
-  have h14 : xs.length ≤ 2 ^ 14 := hpre.2.2.2.2.2.1
   obtain ⟨-, -, -, -, -, hmg, h49, hM⟩ := hA.p
   have e17 := Kit.base17 hA
   have e18 : g 18 = gotAddr "memcpy" := by
@@ -176,60 +254,52 @@ theorem ql_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     rwa [Kit.base_of (B := ql) (r := 1) (j := 18) (n := 8) rfl] at this
   have hr0 : (ql.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792) := by
     rw [← e17]; rfl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, -⟩ := wMerge_stack
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQl ⟨trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ?_),
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, -⟩ := wMerge_stack
+  have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = true →
+      (g 53).toNat ≠ 0 := fun h => by
+    rwa [and_self_eq0, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  have h1 : ∀ {b : Bool}, (!b) = false → b = true := fun h => by simpa using h
+  exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQl ⟨trivial, trivial, trivial, rfl, trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl (to_cp hpre hS hA frameCut_ql rfl hr0 e18 hmg h49 hM
+        (fun _ _ _ h => h.2) hm hpc okQlCp s0 (h0 hc.1))),
       fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (done_ps hpre hS hA frameCut_ql rfl hr0 e18 hmg h49
         hM.done hm hpc okQlPs s1 (of_decide_eq_true (le1_eq (x := g 50) hc.1).symm))))),
       fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (done_mh hpre hS hA frameCut_ql rfl hr0 e18 hmg h49
         hM.done hm hpc okQlMh s2 (Nat.lt_of_not_le (of_decide_eq_false (le1_eq (x := g 50) hc.1).symm)))))),
-      fun s ⟨hm, hc, hpc⟩ => Eventually.mono ?_ fun _ h => .inr (.inl h), trivial⟩
-  · -- the right run sorted and not empty: the physical merge
-    have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = true := hc.1
-    rw [and_self_eq0, Bool.not_eq_true', decide_eq_false_iff_not] at h0
-    have hM' : Mrg m0 xs eager g s.data.dmem fun W _ Y => 0 < Y.length ∧ StartAt m0 g W :=
-      (mrg_leaf hb hS hA frameCut_ql rfl hr0 hm (Kit.ww_of_edgeOkF okQlCp).1 s0 hM).imp
-        fun _ _ _ h h53 => ⟨by omega, h.2⟩
-    exact ⟨_, leaf0 hb hS hA frameCut_ql frameCut_cp rfl rfl rfl rfl rfl (by decide) hm hpc okQlCp e17 e18
-      ⟨hmg, h49, hM'⟩, rfl, rfl⟩
-  · -- the right run unsorted: its `quicksort`
-    have h1 : (!(CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 25) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0))) =
-      false := hc.1
-    rw [and1_eq, Bool.not_eq_false', decide_eq_true_eq] at h1
-    obtain ⟨W, X, Y, N, R, rs, ds, hv, hperm, hW, hhd, hst, hds, hN, hNR, hN49, h23, h50, h52, h53, h54, hY,
-      h55⟩ := hM
-    obtain ⟨hYk, hlazy⟩ := hY.2 h1
-    have hlen := hperm.length_eq
-    have hlen' := hlen
-    simp only [List.length_append] at hlen'
-    obtain ⟨c0, c1, c2, c3, c4, c5, c6⟩ := wQl_call
-    have hv1 := Kit.v_leaf hb hS hA frameCut_ql rfl hm (Kit.ww_of_callOk2 okQlQr).1 hlen hv
-    have hst1 := stackAt_leaf hm hr0 s3 hst hds
-    have hp2 : ∀ {Y' : List Ent}, Y'.Perm Y → (W ++ X ++ Y' ++ N ++ R).Perm xs := fun h =>
-      (((h.append_left (W ++ X)).append_right N).append_right R).trans hperm
-    refine Eventually.mono (qs_at (Q' := fun g' d => PQr m0 xs eager g' d ∧ KeepM g g') hb hS h14 (hqs hlazy)
-      hSq hA frameCut_ql frameCut_qr (by decide) rfl rfl rfl hm c0 hpc rfl okQlQr (P := W ++ X) (M := Y)
-      (R := N ++ R) (by simpa only [List.append_assoc] using hv1)
-      (by simp only [List.length_append]; omega)
-      (by
-        show s.data.regs.get64 .rdi = _
-        rw [hm.regs .rdi _ c1, List.length_append]
-        exact rightS_eval (E := ql.envAt k g st.data) h55 h52 (by omega))
-      (by show s.data.regs.get64 .rsi = _; rw [hm.regs .rsi _ c2]; exact ofNat_of_toNat h53)
-      (by show s.data.regs.get64 .rdx = _; rw [hm.regs .rdx _ c3]; exact hA.fixed.regs .rdx)
-      (by show s.data.regs.get64 .rcx = _; rw [hm.regs .rcx _ c4]; exact hA.fixed.regs .rcx)
-      (by
-        show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ L
-        rw [hm.regs .r8 _ c5]
-        exact le_trans (limOf_le28 (E := ql.envAt k g st.data) (n := .var 53) h53 (by omega)) hL)
-      (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ c6]; rfl) hYk
-      (rs0_regsOk hb (B := qr) (g := gOf [] (ql.envAt k g st.data)) rfl rfl rfl e17 e18).1
-      (rs0_regsOk hb (B := qr) (g := gOf [] (ql.envAt k g st.data)) rfl rfl rfl e17 e18).2 ?_)
-      fun _ ⟨g', h⟩ => ⟨g', at2_and h⟩
-    intro d2 Y' hY' hv2 hfr
-    exact ⟨⟨hmg, h49, W, X, Y', N, R, rs, ds, by simpa only [List.append_assoc] using hv2, hp2 hY', hW, hhd,
-      stackAt_frame hb hS hst1 hds hfr, hds, hN, hNR, hN49, by rw [hY'.length_eq]; exact h23, h50, h52,
-      by rw [hY'.length_eq]; exact h53, by rw [hY'.length_eq]; exact h54, h55⟩, rfl, rfl⟩
+      fun s ⟨hm, hc, hpc⟩ => (to_qr hS hpre hqs hSq hL hA frameCut_ql rfl hr0 e18 hmg h49 hM hm hpc okQlQr
+        s3 wQl_call (h1 hc.1)).mono fun _ h => .inr (.inl h), trivial⟩
+
+/-- **From `ts`**, the left run sorted as it was: as from `ql`. -/
+theorem ts_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
+    {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 F (Out σ S m0) (Hv m0) ts (Pq rt σ S m0 ts (PQl m0 xs eager)) g st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' st' ∧ KeepM g g') ∨
+      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') ∨
+      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
+      (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
+        g' 23 = g 23)) st := by
+  obtain ⟨-, -, -, -, -, hmg, h49, hM⟩ := hA.p
+  have e17 := Kit.base17 hA
+  have e18 : g 18 = gotAddr "memcpy" := by
+    have := hA.m.labels "memcpy@GOTPCREL" 1 rfl
+    rwa [Kit.base_of (B := ts) (r := 1) (j := 18) (n := 8) rfl] at this
+  have hr0 : (ts.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792) := by
+    rw [← e17]; rfl
+  obtain ⟨-, -, -, -, -, -, -, s0, s1, s2, s3, -⟩ := wMerge_stack
+  have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = true →
+      (g 53).toNat ≠ 0 := fun h => by
+    rwa [and_self_eq0, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wTs ⟨rfl, trivial, trivial, trivial, trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => (to_qr hS hpre hqs hSq hL hA frameCut_ts rfl hr0 e18 hmg h49 hM hm hpc okTsQr
+        s0 wTs_call hc.1).mono fun _ h => .inr (.inl h),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl (to_cp hpre hS hA frameCut_ts rfl hr0 e18 hmg h49 hM
+        (fun _ _ _ h => h.2) hm hpc okTsCp s1 (h0 hc.1))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (done_ps hpre hS hA frameCut_ts rfl hr0 e18 hmg h49
+        hM.done hm hpc okTsPs s2 (of_decide_eq_true (le1_eq (x := g 50) hc.1).symm))))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (done_mh hpre hS hA frameCut_ts rfl hr0 e18 hmg h49
+        hM.done hm hpc okTsMh s3 (Nat.lt_of_not_le (of_decide_eq_false (le1_eq (x := g 50) hc.1).symm)))))), trivial⟩
 
 /-- **From `qr`**, both runs sorted: the physical merge or, the right run empty, the merge done. -/
 theorem qr_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
@@ -240,7 +310,6 @@ theorem qr_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by
-  have hb := pre_base hpre
   obtain ⟨-, -, -, -, -, hmg, h49, hM⟩ := hA.p
   have e17 := Kit.base17 hA
   have e18 : g 18 = gotAddr "memcpy" := by
@@ -248,21 +317,17 @@ theorem qr_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     rwa [Kit.base_of (B := qr) (r := 1) (j := 18) (n := 8) rfl] at this
   have hr0 : (qr.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792) := by
     rw [← e17]; rfl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, -⟩ := wMerge_stack
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQr ⟨trivial, trivial, trivial, trivial⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, -⟩ := wMerge_stack
+  have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0) = false →
+      (g 53).toNat ≠ 0 := fun h => by
+    rwa [and_self_eq0, decide_eq_false_iff_not] at h
+  exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQr ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (done_ps hpre hS hA frameCut_qr rfl hr0 e18 hmg h49
         hM.done hm hpc okQrPs s0 (of_decide_eq_true (le1_eq (x := g 50) hc.1).symm)))),
       fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl (done_mh hpre hS hA frameCut_qr rfl hr0 e18 hmg h49
         hM.done hm hpc okQrMh s1 (Nat.lt_of_not_le (of_decide_eq_false (le1_eq (x := g 50) hc.1).symm))))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ?_), trivial⟩
-  -- the right run not empty: the physical merge
-  have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0) = false := hc.1
-  rw [and_self_eq0, decide_eq_false_iff_not] at h0
-  have hM' : Mrg m0 xs eager g s.data.dmem fun W _ Y => 0 < Y.length ∧ StartAt m0 g W :=
-    (mrg_leaf hb hS hA frameCut_qr rfl hr0 hm (Kit.ww_of_edgeOkF okQrCp).1 s2 hM).imp
-      fun _ _ _ h h53 => ⟨by omega, h⟩
-  exact ⟨_, leaf0 hb hS hA frameCut_qr frameCut_cp rfl rfl rfl rfl rfl (by decide) hm hpc okQrCp e17 e18
-    ⟨hmg, h49, hM'⟩, rfl, rfl⟩
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl (to_cp hpre hS hA frameCut_qr rfl hr0 e18 hmg h49 hM
+        (fun _ _ _ h => h) hm hpc okQrCp s2 (h0 hc.1))), trivial⟩
 
 end
 

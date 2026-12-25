@@ -521,7 +521,7 @@ theorem mf_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     rwa [Kit.base_of (B := mf) (r := 1) (j := 18) (n := 8) rfl] at this
   have hr0 : (mf.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, 792) := by
     rw [← Kit.base17 hA]; rfl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, s0, s1⟩ := wMerge_stack
   exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMf ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (done_ps hpre hS hA frameCut_mf rfl hr0 e18 hmg h49 hD hm hpc okMfPs s0
