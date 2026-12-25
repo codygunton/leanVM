@@ -244,15 +244,6 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
     (d : DataMem) : Prop :=
   PoolReadyCore σ T pool wp cell sc d ∧ CellsGot T sc.tbs sc.off
 
-/-- **The pool ready for a call that dispatches**: `PoolReadyCore`, and the `T` workers' `SCRATCH` cells apart from
-the runtime's GOT slots (`CellsGot`, a condition on the cells' addresses that `drain`'s contract takes). The end
-theorems' premises state only the core (`StaticsOk`): there the cells lie in the statics' memory, which holds no
-GOT slot (`StaticsMemSafe`), and a worker that the pool's setup starts has its cell where the runtime's memory or
-none was (`WorkersFresh`), so the second part is proved, not asked. -/
-def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (d : DataMem) : Prop :=
-  PoolReadyCore σ T pool wp cell sc d ∧ CellsGot T sc.tbs sc.off
-
 /-- The regions a dispatch inlined in the call's own code reads besides the pool's: the dispatcher's `IN_TASK`
 byte (`sc.tbs 0 + IN_TASK@DTPOFF`), the vtables `vts` of the jobs it publishes and the `tls_index` of
 `IN_TASK@TLSLD` it hands `__tls_get_addr`. A precondition puts them among its regions (`Regions`,
