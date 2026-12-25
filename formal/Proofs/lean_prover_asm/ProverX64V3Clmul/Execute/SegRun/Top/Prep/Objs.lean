@@ -15,10 +15,8 @@ public import ProverAsm.Model.Hints.Equiv
 - `Mid.lvReg`, `Mid.constOff`: the bytes of the `Mem` and of the call's blocks, and the read-only
   data none of them holds;
 - `Mid.group`: the links' static empty group, apart from the stack, the objects and every live
-  block; `hG`, that it is in no block live at `Ready`, is OPEN: `SegRunPre.empty` gives the objects'
-  own blocks only. Producer: `segments::run`'s caller, by `SegRunPre.empty` with the live blocks
-  for `bl` (a call keeps an empty links' table's group, `MemCallPost`, and hands out no byte of
-  it);
+  block: at `Ready` by `SegRunPre.empty` and `SegRunPre.emptyLive`, and no call hands out a byte
+  of it;
 - `Mid.memFull`, `Mid.memHeld`: the `Mem` in memory (`MemFullAt.withG`) and held (`MemHeld`).
 -/
 
@@ -115,9 +113,8 @@ theorem Mid.readsOff (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb �
 /-! ## The links' static empty group -/
 
 /-- **The links' static empty group at the launch**, apart from the stack, the objects and every
-live block. `hG`: from every block live at `Ready` (OPEN, the module doc). -/
-theorem Mid.group (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' g m)
-    (hG : EmptyGroupOk r.σ r.d c.ma r.σ.live) :
+live block. -/
+theorem Mid.group (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' g m) :
     EmptyGroupOk σ' m.dmem c.ma
         (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ'.live) ++
           objRegions c) ∧
@@ -159,7 +156,7 @@ theorem Mid.group (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' 
     have h1' := hw 696 _ (by decide) (by decide) h1
     have h2' := hw 704 _ (by decide) (by decide) h2
     obtain ⟨a1, a2, a4, hstk, hob, hsafe⟩ := key ctrl h1' h2'
-    obtain ⟨-, -, -, -, hlv⟩ := hG ctrl h1' h2'
+    obtain ⟨-, -, -, -, hlv⟩ := hr.pre.emptyLive ctrl h1' h2'
     refine ⟨a1, fun i hi ↦ ?_, ?_, a4, fun x hx ↦ ?_⟩
     · obtain ⟨hs, ht⟩ := hsafe _ (inRange_off0 (show i < 16 by simpa using hi))
       rw [hM.go.safe _ hs ht]
@@ -192,10 +189,10 @@ theorem new0_inv : (GPow.new 0).Inv := (ProverAsm.Model.Hints.GPow.Inv.new (by d
 
 /-- **The `Mem` in memory with the placeholder table.** -/
 theorem Mid.memFull (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' g m)
-    (hG : EmptyGroupOk r.σ r.d c.ma r.σ.live) (hF : MemFullAt r.d c.ma hm yp.1)
+    (hF : MemFullAt r.d c.ma hm yp.1)
     (hb : ∀ b ∈ hm.base yp.1, b ∈ bl) (hg : GPowAt m.dmem (c.ma + 48#64) nh (GPow.new 0)) :
     MemFullAt m.dmem c.ma { hm with gh := nh } (gless yp.1) := by
-  have hgrp := (hM.group hL hr hG).2
+  have hgrp := (hM.group hL hr).2
   obtain ⟨hw1, hw2⟩ := links_words hF
   refine hF.withG (fun h0 ↦ (hgrp _ hw1 (h0 ▸ hw2)).2.1) (fun i hi ho ↦ hM.mem_eq hL hr hi ho)
     (fun x hx ↦ AgreeAt.of_inRange fun p hp ↦ ?_)
@@ -205,14 +202,14 @@ theorem Mid.memFull (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ
 /-- **The `Mem` held with the placeholder table** (`MemHeld`), its blocks `Ready`'s but the table's
 (among `bl`), and the new table's (among those taken since). -/
 theorem Mid.memHeld (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' g m)
-    (hG : EmptyGroupOk r.σ r.d c.ma r.σ.live) (hF : MemFullAt r.d c.ma hm yp.1)
+    (hF : MemFullAt r.d c.ma hm yp.1)
     (hb : (hm.base yp.1).Sublist bl) (hnh : (nh.blocks (GPow.new 0)).Sublist nb)
     (hg : GPowAt m.dmem (c.ma + 48#64) nh (GPow.new 0)) :
     MemHeld σ' m.dmem c.ma { hm with gh := nh } (gless yp.1) r.tb := by
-  have hfull := hM.memFull hL hr hG hF (fun b h ↦ hb.subset h) hg
+  have hfull := hM.memFull hL hr hF (fun b h ↦ hb.subset h) hg
   have hso := hM.sofar
   have henv := hM.env hL hr
-  obtain ⟨hgrp, hgrp0⟩ := hM.group hL hr hG
+  obtain ⟨hgrp, hgrp0⟩ := hM.group hL hr
   -- the blocks: the objects' and those taken
   have hbn : ∀ x ∈ hm.base yp.1 ++ nh.blocks (GPow.new 0), x ∈ bl ∨ x ∈ nb := fun x hx ↦
     (List.mem_append.mp hx).imp (fun h ↦ hb.subset h) fun h ↦ hnh.subset h
@@ -287,7 +284,7 @@ end Mem
 `Ready`'s blocks with the taken table's (`r.gh`'s) replaced by the new one's; the `Mem` at its
 headers there, its page table's pointer `Ready`'s, its pages among the blocks kept. -/
 theorem objsHeld_go (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ' g m)
-    (hG : EmptyGroupOk r.σ r.d c.ma r.σ.live) {nh : GPowHdr}
+    {nh : GPowHdr}
     (hnh : (nh.blocks (GPow.new 0)).Sublist nb)
     (hg : GPowAt m.dmem (c.ma + 48#64) nh (GPow.new 0)) :
     ∃ (hm : MemHdrs) (X T : List Region), bl = X ++ (r.gh.blocks r.t ++ T) ∧
@@ -304,7 +301,7 @@ theorem objsHeld_go (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ
   have hb : (hm.base yp.1).Sublist bl := by
     rw [hbl']
     exact List.sublist_append_left _ _
-  have hfull := hM.memFull hL hr hG hF (fun b h ↦ hb.subset h) hg
+  have hfull := hM.memFull hL hr hF (fun b h ↦ hb.subset h) hg
   refine ⟨hm, _, _, hbl', ?_, hF, ept, hfull, fun i hi ↦
     WalkMem.E2.Callee.mem_base_page hi⟩
   -- the objects' blocks keep their bytes
@@ -324,7 +321,7 @@ theorem objsHeld_go (hL : Layout c) (hr : FxOk c r yp es bl) (hM : Mid c r nb σ
   have hreads : ∀ p, c.K.reads p → m.dmem.get? p = r.d.get? p := fun p hp ↦
     hM.go.safe p (RunFoot.safe hL hr.sofar hr.env (.inl hp)) (runFoot_offTab hr.pre (.inl hp))
   refine ⟨{ hm with gh := nh }, hs, ent, hc, pcs, rh, hk,
-    hM.memHeld hL hr hG hF hb hnh hg, ?_, ?_, ?_, ?_, ?_, ?_, ?_, (hM.group hL hr hG).1⟩
+    hM.memHeld hL hr hF hb hnh hg, ?_, ?_, ?_, ?_, ?_, ?_, ?_, (hM.group hL hr).1⟩
   · -- the `Run`
     refine hR.agree (AgreeAt.of_inRange hraE) (fun i hi j hj ↦ ?_) (fun i hi j hj ↦ ?_)
     · exact hinB (hs.block 40) (sub _ fun x hx ↦ by simp [hx]) _ (vec_elem_in hR.streams hi hj)

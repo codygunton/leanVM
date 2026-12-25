@@ -25,7 +25,7 @@ open ProverAsm.Model.Segments (Prediction Arg segmentCount)
 open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewSpec gpowNewFrame)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun (OwnSpec ownFrame ParLoAt WorkerEnvAt PredAt ArgsAt)
-open ProverX64V3Clmul.Execute.WalkMem (MemHdrs MemFullAt EmptyGroupOk)
+open ProverX64V3Clmul.Execute.WalkMem (MemHdrs MemFullAt)
 
 @[expose] public section
 
@@ -199,14 +199,13 @@ theorem launch_parLo (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cLaunch P g
 /-! ## `Launch` -/
 
 /-- **`Launch` at `cLaunch`**, from `Ready`'s facts and part (b)'s (`PLaunch`), with what it gives
-beside it (`LaunchFacts`). `hG` as `Mid.group`'s (OPEN: `Prep.Objs`'s module doc). -/
+beside it (`LaunchFacts`). -/
 theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st0 : MachineState} (hR : Ready c s t yp p n es' bl own σ tb st0)
     {it bp : BitVec 64} (h112 : WordAt st0.data.dmem (c.R + 112#64) 8 bp.toNat) {hm : MemHdrs}
     (hr : FxOk c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
       (c.es0 ++ es') bl)
-    (hG : EmptyGroupOk σ st0.data.dmem c.ma σ.live)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cLaunch
       (PLaunch c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads)) g st) :
     ∃ (bl' own' : List Region) (σ' : RtState) (pg : Nat → BitVec 64),
@@ -216,7 +215,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
   set r : Fx := fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads
   obtain ⟨σ', nh, hM, hT, h61⟩ := hA.p
   -- the objects
-  obtain ⟨hm1, X, T, hbl, hobj, hF, ept, hfull, hX⟩ := objsHeld_go hL hr hM hG
+  obtain ⟨hm1, X, T, hbl, hobj, hF, ept, hfull, hX⟩ := objsHeld_go hL hr hM
     (nh := nh) ((List.sublist_append_left _ _).trans
       (List.sublist_cons_self (g 58, 584 * r.segs) _)) hT.mem
   -- the blocks regrouped
@@ -339,15 +338,14 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
 
 /-- **Part (b)**: from `Ready` (1873) the machine stops or reaches `Launch` (2006), with what it
 gives beside it (`LaunchFacts`), the function's blocks kept. The callees: `Prediction::own`,
-`__rust_alloc`, `memcpy`, `GPow::new`. `hG` as `Mid.group`'s (OPEN: `Prep.Objs`'s module doc). -/
+`__rust_alloc`, `memcpy`, `GPow::new`. -/
 theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
     (hown : OwnSpec (A := Arg) c.rt (c.S + WalkMem.walkFrame - ownFrame))
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
     (hN : GPowNewSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) {s t : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {own : List Region}
-    {σ : RtState} {tb : Option GPowHdr} (hR : Ready c s t yp p n es' bl own σ tb st)
-    (hG : EmptyGroupOk σ st.data.dmem c.ma σ.live) :
+    {σ : RtState} {tb : Option GPowHdr} (hR : Ready c s t yp p n es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs)
         (pg : Nat → BitVec 64),
@@ -394,7 +392,7 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
     · exact stop h5
     refine (outs_next hp hL hr h5).mono fun s6 h6 ↦ h6.imp id fun h6 ↦ ?_
     obtain ⟨g6, h6⟩ := h6
-    obtain ⟨bl', own', σ', pg, h7, h8, h9⟩ := launch_of hL hR h112 hr hG h6
+    obtain ⟨bl', own', σ', pg, h7, h8, h9⟩ := launch_of hL hR h112 hr h6
     exact ⟨bl', own', σ', it, bp, _, hm, pg, hr, h7, h8, h9⟩
   refine Eventually.bind (own_next hp hL hRA hr h1) fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨g2, h2⟩ | h2
