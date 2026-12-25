@@ -45,6 +45,8 @@ and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.L
 `.LCPI546_0`, `.LCPI551_0`), `Prediction::args`' (`.LCPI502_0` to `.LCPI502_2`), a `reserve_rehash`'s `.LCPI276_0` and
 hashbrown's static empty group (`.Lanon.607ba1a7bd7acfc380732952602b524f.14`) at 16, and
 `isa::keccak::place_value`'s `.LCPI195_0` at 32;
+the constants of `rodata-contracts.json` that an ingested function reads by an aligned move, at that move's width,
+as the assembly places them (`.rodata.cst32`, `.rodata.cst16`);
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -70,7 +72,14 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI1172_7", ".LCPI1172_8", ".LCPI1172_9", ".LCPI1172_10", ".LCPI1172_11", ".LCPI1172_12", ".LCPI1172_13",
       ".LCPI1172_14", ".LCPI1172_15", ".LCPI1172_16", ".LCPI1172_17", ".LCPI1172_18", ".LCPI1172_19",
       ".LCPI1172_20", ".LCPI1172_21", ".LCPI1172_22",
-      ".LCPI327_2", ".LCPI469_0", ".LCPI228_0", ".LCPI228_22", ".LCPI228_23", ".LCPI1159_8", ".LCPI195_0"] then 32
+      ".LCPI327_2", ".LCPI469_0", ".LCPI228_0", ".LCPI228_22", ".LCPI228_23", ".LCPI1159_8", ".LCPI195_0",
+      ".LCPI205_0", ".LCPI206_4", ".LCPI231_2", ".LCPI231_3", ".LCPI231_4", ".LCPI231_5", ".LCPI231_7",
+      ".LCPI231_8", ".LCPI231_9", ".LCPI231_10", ".LCPI231_12", ".LCPI231_13", ".LCPI231_14", ".LCPI231_15",
+      ".LCPI231_18", ".LCPI231_19", ".LCPI231_24", ".LCPI236_1", ".LCPI236_2", ".LCPI236_3", ".LCPI236_4",
+      ".LCPI236_6", ".LCPI236_7", ".LCPI236_8", ".LCPI236_9", ".LCPI236_11", ".LCPI236_12", ".LCPI236_13",
+      ".LCPI236_14", ".LCPI240_0", ".LCPI240_1", ".LCPI240_2", ".LCPI240_3", ".LCPI240_4", ".LCPI240_5",
+      ".LCPI240_6", ".LCPI240_7", ".LCPI240_8", ".LCPI240_9", ".LCPI240_10", ".LCPI240_11", ".LCPI325_5",
+      ".LCPI325_6", ".LCPI325_7", ".LCPI584_9", ".LCPI593_1"] then 32
   else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1161_0", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
@@ -84,7 +93,12 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI327_5", ".LCPI228_3", ".LCPI1159_0", ".LCPI1159_1", ".LCPI1159_2", ".LCPI1159_3", ".LCPI1159_4",
       ".LCPI334_0", ".LCPI485_0", ".LCPI485_1", ".LCPI485_2",
       ".LCPI276_0", ".LCPI480_0", ".LCPI484_0", ".LCPI484_1", ".LCPI498_0", ".LCPI502_0", ".LCPI502_1", ".LCPI502_2",
-      ".LCPI520_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", ".Lanon.607ba1a7bd7acfc380732952602b524f.14"] then 16 else 1
+      ".LCPI520_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", ".Lanon.607ba1a7bd7acfc380732952602b524f.14",
+      ".LCPI5_0", ".LCPI18_0", ".LCPI22_0", ".LCPI220_0", ".LCPI231_17", ".LCPI241_0", ".LCPI273_0",
+      ".LCPI275_0", ".LCPI277_0", ".LCPI278_0", ".LCPI325_2", ".LCPI325_8", ".LCPI475_0", ".LCPI475_6",
+      ".LCPI487_0", ".LCPI505_0", ".LCPI520_1", ".LCPI522_0", ".LCPI530_0", ".LCPI531_0", ".LCPI545_0",
+      ".LCPI557_0", ".LCPI572_0", ".LCPI584_0", ".LCPI584_1", ".LCPI584_3", ".LCPI584_4", ".LCPI584_5",
+      ".LCPI584_17", ".LCPI739_0", ".LCPI740_0", ".LCPI765_0", ".LCPI766_0"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
