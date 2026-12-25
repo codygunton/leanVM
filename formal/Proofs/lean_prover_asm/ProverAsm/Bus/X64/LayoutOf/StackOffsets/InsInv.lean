@@ -25,9 +25,10 @@ set_option Elab.async false
 section
 variable (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (sp : BitVec 64) (m0 : MachineData)
 
-/-- What every cut keeps: the direction flag, the runtime's invariant, the slice's end. -/
+/-- What every cut keeps: the direction flag, the runtime's invariant, the slice's end, the hole as at the entry
+(`HoleKept`). -/
 def Base (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ rt.Inv σ d.dmem ∧ g 18 = reg m0 .rdi + BitVec.ofNat 64 (8 * xs.length)
+  d.df = false ∧ rt.Inv σ d.dmem ∧ g 18 = reg m0 .rdi + BitVec.ofNat 64 (8 * xs.length) ∧ HoleKept m0 d
 
 /-- Step `i` of the outer loop over `L`. -/
 def Outer (i : Nat) (L : List Nat) (g : Nat → BitVec 64) : Prop :=

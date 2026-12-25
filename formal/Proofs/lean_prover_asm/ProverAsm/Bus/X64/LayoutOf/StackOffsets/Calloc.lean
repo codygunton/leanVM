@@ -129,7 +129,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     (h8 : (g' 26).toNat % 8 = 0) (hord : UsizesAt d1.dmem (g' 26) (offsetsOrder sizes))
     (h27 : (g' 27).toNat = 8 * sizes.length) (hn : 0 < sizes.length)
     (hrdi : (reg d1 .rdi).toNat = 8 * sizes.length) (hrsi : (reg d1 .rsi).toNat = 1)
-    (hk0 : Kept m0.dmem d1.dmem)
+    (hk0 : Kept m0.dmem d1.dmem) (hhk1 : HoleKept m0 d1)
     (hscr : ∀ i < 8 * sizes.length, ¬scratch d1 Sr (g' 26 + BitVec.ofNat 64 i))
     (hpost : CallocPost rt Sr σ1 d1 d2) (hdf2 : d2.df = false) (h32 : g' 32 = reg d2 .rax) :
     PPc rt σ0 m0 sizes g' d2 := by
@@ -157,7 +157,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     · exact hscr i hi h
     · exact h
     · have := hnb.1 i hi; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
-  refine ⟨hdf2, h27, hn, hord2, σ2, hrt2,
+  refine ⟨hdf2, hhk1.trans hal.2.2, h27, hn, hord2, σ2, hrt2,
     ⟨fun i hi => hk12 _ (hnb.1 i hi), hnb.2.1, fun i hi => ⟨(hnb.2.2 i hi).1, hnot2 i hi⟩⟩, h0, h8, ?_⟩
   rw [h32]
   rcases hal.2 with ⟨hq, hl⟩ | ⟨hq, hH, hal8, hl⟩

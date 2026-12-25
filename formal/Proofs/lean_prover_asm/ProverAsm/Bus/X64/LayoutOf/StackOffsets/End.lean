@@ -126,7 +126,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g' st') st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, h27, hnpos, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord, hoffs,
+  obtain ⟨hdf, hhk, h27, hnpos, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord, hoffs,
     h34⟩ := hA.p
   obtain ⟨-, -, -, -, -, hsum, -, -⟩ := pre_parts hpre
   have hn8 := len8 hpre
@@ -195,7 +195,8 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
+    hdf2, (hk_leaf hhk hm hA.wf rfl).trans hcase.2,
+    .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := e.toCut) hb) hb)
