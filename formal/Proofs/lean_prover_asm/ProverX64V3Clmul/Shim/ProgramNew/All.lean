@@ -37,7 +37,8 @@ namespace ProverX64V3Clmul.Shim.ProgramNew
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFor)
-open ProverX64V3Clmul.Shim.ProgramNew.Enc (GPowInitSpecH gInitCall_of_gPowInitSpec)
+open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
+open ProverX64V3Clmul.Shim.ProgramNew.Enc (gInitCall_of_gPowInitSpec)
 open ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins (pnGrowOneSym)
 
 set_option Elab.async false
@@ -69,7 +70,7 @@ theorem program_new_spec_all {k kg kc ku kf kd : Nat}
     (hmalR : MallocSpec rt Sr) (hreR : ReallocSpec rt Sr)
     (hkh : KeccakHashSpec rt Sc) (hdrop : CompiledDropSpec rt Sc)
     (hmalD : MallocSpec rt Sm) (hfreeD : FreeSpec rt Sm) (hsort : Drift.DriftSpec rt Ss false)
-    (hgi : GPowInitSpecH rt Sc) (hgi' : GPowInitSpecH rt Sg)
+    (hgi : GPowInitSpec rt Sc) (hgi' : GPowInitSpec rt Sg)
     (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSg48 : 48 ≤ Sg)
     (hSf : Sf + 48 ≤ Sc) (hSr : Sr + 80 ≤ Sf) (hSm : Sm + 4176 ≤ Sd) (hSs : Ss + 4176 ≤ Sd) :
     ProgramNewSpec rt S := by
