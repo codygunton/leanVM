@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRo
 public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
 public import ProverX64V3Clmul.Execute.LoopEntry
+public import Elf.X64.Sym.LoadBytes
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): the facts at `cAllocA`
@@ -55,6 +56,92 @@ theorem Step.trans {σ σ1 σ2 : RtState} {d d1 d2 : DataMem} (h1 : Step c σ d 
   · exact h1.fresh x hx1 hnx
   · obtain ⟨hpos, hb⟩ := h2.fresh x hx hx1
     exact ⟨hpos, fun p hp ↦ own1 p (hb p hp)⟩
+
+/-! The frame's words the merge's head keeps, moved by `fw`: a word of the frame off the words
+the head and the copy loops change (at `88`, `128`, `168` and `240`) moves from `d` to `d'`. -/
+
+/-- **The frame's saved words move** (`fw`). -/
+theorem saved_of_frame {d d' : DataMem}
+    (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
+      (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
+        (o + k ≤ 240 ∨ 248 ≤ o) →
+      WordAt d' (c.R + BitVec.ofNat 64 o) k v)
+    (h : Saved c d) : Saved c d' := by
+  obtain ⟨hsv, hret⟩ := h
+  have hlen : savedRegs.length = 6 := rfl
+  exact ⟨fun i hi ↦ fw (hsv i hi) (by omega) (by omega), fw hret (by decide) (by decide)⟩
+
+/-- **The loop head's frame slots move** (`fw`). -/
+theorem slots_of_frame {d d' : DataMem}
+    (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
+      (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
+        (o + k ≤ 240 ∨ 248 ≤ o) →
+      WordAt d' (c.R + BitVec.ofNat 64 o) k v)
+    {it : BitVec 64} (h : HeadSlots c it d) : HeadSlots c it d' :=
+  ⟨fw h.ma (by decide) (by decide), fw h.ra (by decide) (by decide),
+    fw h.la (by decide) (by decide), fw h.res (by decide) (by decide),
+    fw h.pl (by decide) (by decide), fw h.plan8 (by decide) (by decide),
+    fw h.plan16 (by decide) (by decide), fw h.plan40 (by decide) (by decide),
+    fw h.plan32 (by decide) (by decide), fw h.links (by decide) (by decide),
+    fw h.g (by decide) (by decide), fw h.prog (by decide) (by decide),
+    fw h.counts (by decide) (by decide), fw h.rows (by decide) (by decide),
+    fw h.inTask (by decide) (by decide), fw h.zero (by decide) (by decide),
+    fw h.mask (by decide) (by decide), fw h.anon (by decide) (by decide)⟩
+
+/-- **The merge's setup words move** (the prediction's copies, `nn` and its masks; `fw`). -/
+theorem setup_of_frame {d d' : DataMem}
+    (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
+      (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
+        (o + k ≤ 240 ∨ 248 ≤ o) →
+      WordAt d' (c.R + BitVec.ofNat 64 o) k v)
+    {p : Prediction Arg}
+    (h : let nn := min p.at2.cursors.length p.dcur.length
+      nn < 2 ^ 60 ∧ WordAt d (c.R + 224#64) 8 nn ∧ WordAt d (c.R + 312#64) 8 (8 * nn) ∧
+      WordAt d (c.R + 952#64) 8 (nn &&& 1152921504606846968) ∧
+      WordAt d (c.R + 248#64) 8 ((8 * nn) &&& 9223372036854775744) ∧
+      WordAt d (c.R + 896#64) 4 p.at2.fp ∧ WordAt d (c.R + 696#64) 4 p.at2.nextFree ∧
+      WordAt d (c.R + 700#64) 4 p.stride ∧ WordAt d (c.R + 692#64) 4 p.dnf) :
+    let nn := min p.at2.cursors.length p.dcur.length
+    nn < 2 ^ 60 ∧ WordAt d' (c.R + 224#64) 8 nn ∧ WordAt d' (c.R + 312#64) 8 (8 * nn) ∧
+      WordAt d' (c.R + 952#64) 8 (nn &&& 1152921504606846968) ∧
+      WordAt d' (c.R + 248#64) 8 ((8 * nn) &&& 9223372036854775744) ∧
+      WordAt d' (c.R + 896#64) 4 p.at2.fp ∧ WordAt d' (c.R + 696#64) 4 p.at2.nextFree ∧
+      WordAt d' (c.R + 700#64) 4 p.stride ∧ WordAt d' (c.R + 692#64) 4 p.dnf := by
+  obtain ⟨hnn, h224, h312, h952, h248, h896, h696, h700, h692⟩ := h
+  exact ⟨hnn, fw h224 (by decide) (by decide), fw h312 (by decide) (by decide),
+    fw h952 (by decide) (by decide), fw h248 (by decide) (by decide),
+    fw h896 (by decide) (by decide), fw h696 (by decide) (by decide),
+    fw h700 (by decide) (by decide), fw h692 (by decide) (by decide)⟩
+
+/-- **The bounds' words move** (`fw`), memory agreeing on the bounds' block (`hag`). -/
+theorem bounds_of_frame {d d' : DataMem}
+    (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
+      (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
+        (o + k ≤ 240 ∨ 248 ≤ o) →
+      WordAt d' (c.R + BitVec.ofNat 64 o) k v)
+    {n : Nat} {own : List Region}
+    (hag : ∀ bp : BitVec 64, (bp, 8 * (segmentCount n c.threads + 1)) ∈ own →
+      ∀ x, InRange bp (8 * (segmentCount n c.threads + 1)) x → d'.get? x = d.get? x)
+    (h : ∃ bp : BitVec 64,
+      WordAt d (c.R + 112#64) 8 bp.toNat ∧
+      WordAt d (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
+      (∀ i < segmentCount n c.threads + 1, WordAt d (bp + BitVec.ofNat 64 (8 * i)) 8
+        ((Pass.bs n c.threads).getD i 0)) ∧
+      (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
+      WordAt d (c.R + 424#64) 8 (segmentCount n c.threads) ∧
+      WordAt d (c.R + 72#64) 8 (segmentCount n c.threads)) :
+    ∃ bp : BitVec 64,
+      WordAt d' (c.R + 112#64) 8 bp.toNat ∧
+      WordAt d' (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
+      (∀ i < segmentCount n c.threads + 1, WordAt d' (bp + BitVec.ofNat 64 (8 * i)) 8
+        ((Pass.bs n c.threads).getD i 0)) ∧
+      (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
+      WordAt d' (c.R + 424#64) 8 (segmentCount n c.threads) ∧
+      WordAt d' (c.R + 72#64) 8 (segmentCount n c.threads) := by
+  obtain ⟨bp, h112, h80, hbs, hbo, h424, h72⟩ := h
+  exact ⟨bp, fw h112 (by decide) (by decide), fw h80 (by decide) (by decide),
+    fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hag bp hbo _ (inRange_off (by omega)),
+    hbo, fw h424 (by decide) (by decide), fw h72 (by decide) (by decide)⟩
 
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
@@ -203,20 +290,10 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       ?_, ?_, ?_, ?_, fun b hb ↦ ?_,
       LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_⟩
     · -- the saved words
-      obtain ⟨hsv, hret⟩ := hM.base.saved
-      have hlen : savedRegs.length = 6 := rfl
-      exact ⟨fun i hi ↦ fw (hsv i hi) (by omega) (by omega), fw hret (by omega) (by omega)⟩
+      exact saved_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.base.saved
     · -- the slots
       obtain ⟨it, h⟩ := hM.slots
-      exact ⟨it, fw h.ma (by omega) (by omega), fw h.ra (by omega) (by omega),
-        fw h.la (by omega) (by omega), fw h.res (by omega) (by omega),
-        fw h.pl (by omega) (by omega), fw h.plan8 (by omega) (by omega),
-        fw h.plan16 (by omega) (by omega), fw h.plan40 (by omega) (by omega),
-        fw h.plan32 (by omega) (by omega), fw h.links (by omega) (by omega),
-        fw h.g (by omega) (by omega), fw h.prog (by omega) (by omega),
-        fw h.counts (by omega) (by omega), fw h.rows (by omega) (by omega),
-        fw h.inTask (by omega) (by omega), fw h.zero (by omega) (by omega),
-        fw h.mask (by omega) (by omega), fw h.anon (by omega) (by omega)⟩
+      exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon hav.2) h⟩
     · -- the prediction
       obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256⟩ := hM.pred
       refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
@@ -226,19 +303,10 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
       · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
     · -- the setup's words
-      obtain ⟨hnn, h224, h312, h952, h248, h896, h696, h700, h692⟩ := hM.setup
-      exact ⟨hnn, fw h224 (by omega) (by omega), fw h312 (by omega) (by omega),
-        fw h952 (by omega) (by omega), fw h248 (by omega) (by omega),
-        fw h896 (by omega) (by omega), fw h696 (by omega) (by omega),
-        fw h700 (by omega) (by omega), fw h692 (by omega) (by omega)⟩
+      exact setup_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.setup
     · -- the bounds
-      obtain ⟨bp, h112, h80, hbs, hbo, h424, h72⟩ := hM.bounds
-      refine ⟨bp, fw h112 (by omega) (by omega), fw h80 (by omega) (by omega),
-        fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hS.safe _ (hso.live_safe (hlive _ hbo) ?_),
-        hbo, fw h424 (by omega) (by omega), fw h72 (by omega) (by omega)⟩
-      dsimp only
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact inRange_off (by omega)
+      exact bounds_of_frame (fun hw hon hav ↦ fw hw hon hav.2)
+        (fun _ hbo x hx ↦ hS.safe x (hso.live_safe (hlive _ hbo) hx)) hM.bounds
     · -- the model
       obtain ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
         h16, -, h176⟩ := hM.model
@@ -312,8 +380,8 @@ theorem wordAt_of_loadInt {d : DataMem} {a x : BitVec 64}
     (h : Mem.loadInt d a 8 = some (x.toNat : Int)) : WordAt d a 8 x.toNat := by
   have hb := bytesAt_of_loadInt h
   refine wordAt_of_digits x.isLt fun i hi ↦ ?_
-  have := hb i (by simp; exact hi)
-  rw [this, List.getElem_map, List.getElem_range, byteOf, Nat.pow_mul]
+  have := hb i (by simpa using hi)
+  rw [this, List.getElem_map, List.getElem_range, NativeRustcX64.Sym.byteOf, Nat.pow_mul]
 
 /-- **The call leaf's `j + 1` at the frame's word `240`** (`wHead_load248`), from `j` there at
 `cHead`, `j + 1` below `2 ^ 64`. -/
@@ -326,8 +394,8 @@ theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineDat
   have hb0 : (cHead.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA rfl).2
   obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf h0 (o := 248) (n := 8) (by omega) (by omega)
   rw [wHead_load248, eval_mkBytes] at hl
-  have hv : bytesOf (j1.eval (cHead.envAt c.k g st.data)) 0 8 = BitVec.ofNat 64 (j + 1) := by
-    unfold bytesOf
+  have hv : Sym.bytesOf (j1.eval (cHead.envAt c.k g st.data)) 0 8 = BitVec.ofNat 64 (j + 1) := by
+    unfold Sym.bytesOf
     show BitVec.ofNat 64 ((BinOp.apply .add .W64 ((cHead.envAt c.k g st.data).load 0 (240 + 8) 8)
       (BitVec.ofNat 64 1)).toNat / 2 ^ (8 * 0) % 2 ^ (8 * 8)) = _
     rw [frame_load hb0 h240, add_ofNat_apply, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj,
