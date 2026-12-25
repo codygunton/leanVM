@@ -116,12 +116,12 @@ theorem eval_lenZ (hn : (E.vars 114).toNat < (E.vars 101).toNat) (h204 : E.vars 
 end
 
 section
-variable [Host] {k : Nat} {J : Job} {d0 : DataMem}
+variable [Host] {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
 
 /-- The start's ghosts: RCX the trace's rows, R14 `32 t`, `16(%rsp)` the height, `24(%rsp)` `-32 t`, `32(%rsp)`
 `min 32 (height - 32 t)`. -/
-theorem start_vars (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines
-    J.t J.m0) :
+theorem start_vars (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0
+    J.lines J.t J.m0) :
     (startG J.y J.m0 101).toNat = J.a.trace.jump.size ∧ (startG J.y J.m0 114).toNat = J.t * runRows ∧
       (startG J.y J.m0 202).toNat = J.a.height ∧ startG J.y J.m0 203 = -startG J.y J.m0 114 ∧
       (startG J.y J.m0 204).toNat = min 32 (J.a.height - J.t * runRows) := by
@@ -140,7 +140,7 @@ theorem start_vars (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.
     rfl
 
 /-- **`Common` at the start.** -/
-theorem common_start (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0
+theorem common_start (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0
     J.lines J.t J.m0) : Common J (startG J.y J.m0) J.m0 :=
   ⟨⟨J.σ0, BlockRtAt.of_pre hJ⟩, hJ.2.2.2.2.2.1, fun _ _ => rfl⟩
 
@@ -155,7 +155,7 @@ theorem fwd_zero (a : FillArgs) (t : Nat) : fwd a t 0 = padBuf .jump := by
   rfl
 
 /-- **The padding block in the buffer at the start.** -/
-theorem pad_start (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0
+theorem pad_start (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0
     J.lines J.t J.m0) {g : Nat → BitVec 64} {st : MachineState} (hst : st.data = J.m0) :
     BufB (c0.envAt k g st.data).mem0 (rspOf J.m0 + BitVec.ofNat 64 bufOff) (padBuf .jump) := by
   have hnw : NoWrap (rspOf J.m0) frameSize := hJ.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -172,7 +172,7 @@ theorem pad_start (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T
 /-- **Rows from `32 t`: the loop's head at row `0`**, the running product `1`. The leaf (`Sy`) writes only the
 frame, leaves the buffer untouched, keeps the start's ghosts and gives the head's row, product and row counts. -/
 theorem c0_toR
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 c0 P g st) (hst : st.data = J.m0) (hg : g = startG J.y J.m0)
     {Sy : SState} (hm : Match (c0.envAt k g st.data) Sy st1.data) (hpc : st1.pc = Host.addrOf (k + cR.i))
@@ -184,7 +184,7 @@ theorem c0_toR
   subst hg
   obtain ⟨h101, h114, h202, h203, h204⟩ := start_vars hJ
   have hh : J.t * runRows < J.a.height := hJ.2.2.2.1
-  have hS : Start J := ⟨⟨d0, hJ⟩, hS8⟩
+  have hS : Start J := ⟨⟨Fresh, d0, hJ⟩, hS8⟩
   have hr0 := Fragment.region0 hA (size := frameSize) rfl st.data
   have hfnw := frame_noWrap hJ.2.2.2.2.1 hS8 hJ.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hc : Common J (startG J.y J.m0) st.data := by rw [hst]; exact common_start hJ
@@ -216,7 +216,7 @@ theorem c0_toR
 /-- **No rows from `32 t`: the end**, the padding block in the buffer. The leaf (`Sy`) writes only the frame,
 leaves the buffer untouched and keeps the start's ghosts. -/
 theorem c0_toE
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 c0 P g st) (hst : st.data = J.m0) (hg : g = startG J.y J.m0)
     {Sy : SState} (hm : Match (c0.envAt k g st.data) Sy st1.data) (hpc : st1.pc = Host.addrOf (k + cE.i))
@@ -253,7 +253,7 @@ theorem c0_toE
 
 /-- **The empty block's call is not reached**: with rows from `32 t`, the block has a row. -/
 theorem c0_cW_false
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     {g : Nat → BitVec 64} {d : MachineData} (hg : g = startG J.y J.m0)
     (h1 : (SBool.cmp .eq .W64 (.bin .and .W64 lenS lenS) (.lit 0)).eval (c0.envAt k g d) = true)
     (h2 : ((SBool.cmp .ult .W64 (.var 101) (.var 114)).or (SBool.cmp .eq .W64 (.var 101) (.var 114))).eval
@@ -273,7 +273,7 @@ theorem c0_cW_false
 
 /-- **The piece's start** `c0`: to the end (no row from `32 t`) or to the loop's head at row `0`. -/
 theorem c0_step (hp : Placed code k)
-    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t J.m0)
+    (hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0)
     (hS8 : 8 ≤ J.S) : StepOk k J 0 := by
   intro g st hA
   change At2 k J.m0 8 J.Out H0 c0 (C0At J) g st at hA
