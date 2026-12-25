@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.X64.ReservePcs
 public import ProverX64V3Clmul.Ntt.Deep.Budget
 public import ProverX64V3Clmul.Ntt.Replicate.Contract
 public import ProverX64V3Clmul.Ntt.Transform.Cuts
+public import ProverX64V3Clmul.Ntt.Transform.SpecCallees
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
 
 /-!
@@ -21,8 +22,9 @@ meet some bounds. Here each stack has a value, all from `S0`, the bytes a call i
   `S0 + 37336` from `280` bytes on, below `46824` while `S0` is at most `9487`.
 
 `commit_bounds` proves every bound at these values: those `keep_spec_of_sink` takes, those of `standard` and
-`ood_spec_placed`, those of `transform_spec_callees` at its own budgets, and that every job's claims fit the workers'
-stack `Sw` when the deep pass's do.
+`ood_spec_placed`, those of `transform`'s callees (`transform_spec_ho`), and that every job's claims fit the workers'
+stack `Sw` when the deep pass's do. `transformStacks_at` gives `TransformStacks`, the bounds `transform_spec_callees`
+takes, at the same values.
 -/
 
 namespace ProverAsm.Commit.X64
@@ -43,7 +45,8 @@ abbrev transformStack (S0 : Nat) : Nat := Deep.deepSt S0 (absorbStack S0)
 /-- The fragments' stack below `cpu::prove_execution`'s frame, with `S0` bytes for the runtime. -/
 abbrev commitStack (S0 : Nat) : Nat := transformStack S0 + 8
 
-/-- The stack of the gathered passes' claims, with `S0` bytes for the runtime. -/
+/-- A stack that holds the gathered passes' claims, with `S0` bytes for the runtime: at least their own
+`Gathered.gatheredStack S0`. -/
 abbrev gatheredStack (S0 : Nat) : Nat := S0 + 2384
 
 /-- The larger of the budgets of `transform`'s closures for the runtime: the allocator's with
@@ -60,7 +63,7 @@ theorem commitStack_eq (S0 : Nat) : commitStack S0 = max S0 280 + 37336 := by
 /-- **The stack bounds of `commit_keeping` and `ood_sample` hold together**, at `commitStack S0` for both, for every
 runtime budget `S0`, the workers' stack `Sw` at least the deep pass's claims'. In order: `commitStack S0` below `46824`
 bytes for an `S0` of at most `9487`; `keep_spec_of_sink`'s jump table, sink, `transform` and fragment; `standard`;
-`ood_spec_placed`'s claims, `mle_eval_par`, `duplex` and fragment; `transform_spec_callees`' budgets (`__tls_get_addr`
+`ood_spec_placed`'s claims, `mle_eval_par`, `duplex` and fragment; `transform_spec_ho`'s budgets (`__tls_get_addr`
 and the futex wake with `S0`, the transpose's closure, the gathered passes', the deep pass's and `replicate`'s); and
 each job's claims within `S0` to `Sw`, where `RuntimeContracts` gives `drain`'s contract. -/
 theorem commit_bounds [Kraken.Labels] {S0 Sw : Nat} (hSw : Deep.deepSd S0 (absorbStack S0) ≤ Sw) :
@@ -109,8 +112,18 @@ theorem commit_bounds [Kraken.Labels] {S0 Sw : Nat} (hSw : Deep.deepSd S0 (absor
     drainFrame, gatheredStack, Deep.Sres, Replicate.replStack, Replicate.replFrame]
   refine ⟨fun h0 ↦ ?_, ⟨hj, ?_⟩, ?_⟩ <;> omega
 
+/-- **`transform_spec_callees`' stack bounds hold** at `transformStack S0` and `absorbStack S0`, the workers' stack `Sw`
+at least the deep pass's claims', as in `commit_bounds`. -/
+theorem transformStacks_at [Kraken.Labels] {S0 Sw : Nat} (hSw : Deep.deepSd S0 (absorbStack S0) ≤ Sw) :
+    Transform.TransformStacks S0 (transformStack S0) (absorbStack S0) Sw := by
+  have h1 : absorbStack S0 + 160 ≤ Deep.deepSd S0 (absorbStack S0) := by unfold Deep.deepSd; omega
+  refine .of_fits ?_ ?_ (by omega)
+  · unfold TransformFits transformStack Deep.deepSt drainFrame; omega
+  · unfold absorbStack; omega
+
 end
 
 #guard_axioms commit_bounds
+#guard_axioms transformStacks_at
 
 end ProverAsm.Commit.X64
