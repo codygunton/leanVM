@@ -124,9 +124,7 @@ theorem decodeOpTableAt_of_image [Host] (hI : ImageData m) (hS : ImageSafe σ m.
   obtain ⟨v, hb, hv⟩ := he j h1
   have hl := decodeOpJt_code j hj
   rw [getD_of_lt' h1, getD_of_lt' h2] at hl
-  refine ⟨v, hb, ?_⟩
-  rw [← hp.label hl]
-  exact hv
+  exact ⟨v, hb, hv.trans (congrArg Int64.toBitVec (hp.label hl))⟩
 
 /-- **The entry's jump table**, its code placed at `k`. -/
 theorem jumpTableAt_of_image [Host] (hI : ImageData m) (hS : ImageSafe σ m.dmem)
@@ -140,9 +138,7 @@ theorem jumpTableAt_of_image [Host] (hI : ImageData m) (hS : ImageSafe σ m.dmem
   obtain ⟨v, hb, hv⟩ := he j h1
   have hl := proveJt_code j hj
   rw [getD_of_lt' h1, getD_of_lt' h2] at hl
-  refine ⟨v, hb, ?_⟩
-  rw [← hp.label hl]
-  exact hv
+  exact ⟨v, hb, hv.trans (congrArg Int64.toBitVec (hp.label hl))⟩
 
 /-- **The jump-table conjuncts of `StaticsContent`**, by name. -/
 structure StartJumpTables [Host] (d : DataMem) : Prop where
