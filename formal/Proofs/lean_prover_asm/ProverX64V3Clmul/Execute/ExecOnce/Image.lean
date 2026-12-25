@@ -219,7 +219,10 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
   poolNeeds : ∀ b ∈ bl, ¬ E.needs m b
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
-  planHead : ∀ p, InRange (reg m .rsi) 8 p → ¬ σ.own p ∧ ¬ InRegions bl p ∧ (m.dmem.get? p).isSome
+  /-- `SegRunPre.planHead`: the plan's first word data memory, neither the runtime's nor the
+  objects' blocks', off the call's stack. Producer: `segments::run`'s caller (`execute_once`). -/
+  planHead : ∀ p, InRange (reg m .rsi) 8 p → ¬ σ.own p ∧ ¬ InRegions bl p ∧ (m.dmem.get? p).isSome ∧
+    ¬ scratchRet m (S + segRunFrame) p
 
 /-- **The producer of `segments::run`'s precondition**: the image's data in the call's memory
 (`SegRunImage`), where they lie (`SegRunPlaced`) and the caller's state (`SegRunCaller`). -/
