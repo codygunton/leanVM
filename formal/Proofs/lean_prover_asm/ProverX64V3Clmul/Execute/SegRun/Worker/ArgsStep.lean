@@ -146,7 +146,7 @@ theorem preArgs_step (hp : Placed code k) (he : c.Entry) (hS : argsFrame ≤ c.S
       h.elim (fun h ↦ .inr ⟨9, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gArgs_keep (by decide) (by decide) (by decide) (by decide))⟩)
         fun h ↦ .inl (.inr h)
-  obtain ⟨σ'', ctrl, t, hpost, hdf2, hown, hseed, hblk⟩ := hpost
+  obtain ⟨σ'', ctrl, t, hpost, hdf2, -, hown, hseed, hblk⟩ := hpost
   rw [Nat.sub_add_cancel hS, hrdi] at hpost
   rw [hrdi, hrdx] at hseed
   rw [Nat.sub_add_cancel hS] at hblk

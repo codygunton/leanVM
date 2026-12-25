@@ -116,10 +116,14 @@ def seedsRehashLabel : Label :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4CellEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtBT_4FoldEE0EBX_"
 
 /-- **The seeds' `reserve_rehash` contract**: room for `add` (RSI) more entries, for the 40-byte
-entries of `(u32, Cell)` (`seedEntryAt`) hashed by `Fold`. -/
+entries of `(u32, Cell)` (`seedEntryAt`) hashed by `Fold`; `HashTable.RehashSpecFor`'s pre and
+post, the hole left alone (`HoleKept`, as `ExecOnce.StrRehashSpec`). -/
 def SeedsRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ add, HashTable.RehashSpecFor (K := Nat) (V := Cell) seedsRehashLabel 40 add seedEntryAt
-    foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = add) rt S
+  ∀ add σ ctrl (t : RawTable Nat Cell) mp, SpecOrStop (Kraken.label! seedsRehashLabel)
+    (HashTable.TablePre 40 seedEntryAt foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = add) rt S
+      σ ctrl t mp)
+    (fun m m' ↦ HashTable.TablePost 40 seedEntryAt foldHash add rt S σ ctrl t mp m m' ∧
+      HoleKept m m')
 
 /-- `n` bytes at `a` that `Prediction::args` reads, for a call with `S` bytes of stack below its
 frame: data memory, not wrapping, apart from the stack and none of them the runtime's. -/
@@ -161,11 +165,12 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
 `k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out (none of it
 the result's: `reserve_rehash`'s allocation, no gift, of at least four buckets) and live unless it
 is hashbrown's static empty table (`RawTable::NEW`, its control bytes the static empty group); memory changed as `RtPost` allows with the result
-given, the runtime owning no byte it did not own but unmapped ones (it frees nothing). -/
+given, the runtime owning no byte it did not own but unmapped ones (it frees nothing); the hole
+left alone (`HoleKept`). -/
 def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (ctrl : BitVec 64) (t : RawTable Nat Cell),
-    RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧
+    RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
     ((t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ σ'.live = σ.live) ∨
