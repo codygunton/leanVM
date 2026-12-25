@@ -351,14 +351,15 @@ theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : M
 /-! ## The runtime along a function -/
 
 /-- The runtime at `σ` in `d`: its state (`RtAt`), its memory what it owned at the entry or was not
-data memory then, and the hole left alone since the entry (`HoleKept`: every runtime call the code
-made left it alone). A structure, so that `.1`, `.2` and a pattern of the first two fields read the
+data memory then, the hole left alone since the entry (`HoleKept`: every runtime call the code
+made left it alone), and the threads those of the entry. A structure, so that `.1`, `.2` and a pattern of the first two fields read the
 first two facts. -/
 structure RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) : Prop where
   rtAt : RtAt rt σ d.dmem
   own : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
   hole : HoleKept m0 d
+  threads : SameThreads σ0 σ
 
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
@@ -439,7 +440,8 @@ theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
   ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
     ProverAsm.Runtime.LibcWitness.LiveApart.kept h.1.2.1 hk,
-    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2, h.hole.trans hh⟩
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩,
+    h.2, h.hole.trans hh, h.threads⟩
 
 /-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots' that were data
 memory at the entry (so not the hole's, `HoleKept`). -/
@@ -452,7 +454,7 @@ theorem RtOk.frame0 (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2,
     fun p hp hn => by
       rw [hs p fun hr => by have := hR0 p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
-      exact h.hole p hp hn⟩
+      exact h.hole p hp hn, h.threads⟩
 
 /-- **A walk leaves the hole alone**: it writes only its regions, which are data memory at its start. -/
 theorem holeKept_of_match {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
@@ -482,7 +484,7 @@ theorem holeKept_of_entry_rt {R Rel : BitVec 64 → Prop} (hs : SameOutside d.dm
 
 /-- The runtime at the entry. -/
 theorem rtOk_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtOk rt σ0 m0 σ0 m0 :=
-  ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0⟩
+  ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0, rfl, rfl⟩
 
 omit [Kraken.Labels] in
 /-- `NewBlk` across writes that keep data memory. -/
@@ -673,7 +675,8 @@ theorem rtPre_callee_rtPre_rt (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
 theorem RtOk.of_post_rt {σ' : RtState} (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
     RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt.hole.trans hh⟩
+  refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt.hole.trans hh,
+    hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩
   rcases hpost.owns a h with h | h | h
   · exact hrt.2 a h
   · exact hk0.isNoneRt h
@@ -683,12 +686,8 @@ theorem RtOk.of_post_rt {σ' : RtState} (hk0 : KeptRel (rtRel σ0.own) m0.dmem d
 what was not data memory then. -/
 theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
     (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
-    RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩, fun a h => ?_, hrt.hole.trans hh⟩
-  rcases hpost.2.2.2.2.1 a h with h | h | h
-  · exact hrt.2 a h
-  · exact .inr (unm_of_kept hk0 h)
-  · exact h.elim
+    RtOk rt σ0 m0 σ' d' :=
+  RtOk.of_post_rt (Kept.toRel hk0) hpost hh hrt
 
 end
 

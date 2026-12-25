@@ -525,12 +525,8 @@ theorem callee_rtPre_rt (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : R
 was not data memory then. -/
 theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
     (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
-    RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩
-  rcases hpost.2.2.2.2.1 a h with h | h | h
-  · exact hrt.2 a h
-  · exact .inr (unm_of_kept hk0 h)
-  · exact h.elim
+    RtOk rt σ0 m0 σ' d' :=
+  RtOk.of_post_rt (Kept.toRel hk0) hpost hh hrt
 
 end
 

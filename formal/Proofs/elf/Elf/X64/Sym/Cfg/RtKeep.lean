@@ -155,7 +155,10 @@ theorem _root_.ProverAsm.Runtime.RtPost.owns (h : RtPost rt S σ σ' G m m') :
     ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p := h.2.2.2.2.1
 
 theorem _root_.ProverAsm.Runtime.RtPost.got (h : RtPost rt S σ σ' G m m') : GotSlots σ' m'.dmem :=
-  h.2.2.2.2.2
+  h.2.2.2.2.2.1
+
+theorem _root_.ProverAsm.Runtime.RtPost.threads (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' :=
+  h.2.2.2.2.2.2
 
 end
 
