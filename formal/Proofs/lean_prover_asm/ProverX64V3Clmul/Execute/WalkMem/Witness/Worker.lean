@@ -389,7 +389,7 @@ theorem gOk_w {d : DataMem} (hd : SegWalk.Kit.Agree wwReads d wmem) :
   · rw [gh_blocks]; decide
 
 theorem shared_w : SegWalk.Kit.SharedAt wwReads wmem (A planA) wGa wPlan wGPow :=
-  ⟨⟨wPh, fun _ hd ↦ planOk_w hd⟩, ⟨wGh, fun _ hd ↦ gOk_w hd⟩⟩
+  ⟨⟨wPh, fun _ hd ↦ planOk_w hd, by decide, by unfold Apart; decide⟩, ⟨wGh, fun _ hd ↦ gOk_w hd⟩⟩
 
 /-- **The g-power table's blocks** the kit names: blocks `0` to `4`. -/
 theorem gBlocks_w : wwKit.gBlocks wmem wGa wGPow = wGh.blocks wGPow := by

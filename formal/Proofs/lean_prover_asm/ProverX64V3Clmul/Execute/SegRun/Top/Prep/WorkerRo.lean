@@ -244,8 +244,21 @@ theorem AtWorker.shared (H : AtWorker c σ tb st.data.dmem Ch segs S σ1 m)
   obtain ⟨ph, hK, -⟩ := L.launch.env.1.shared
   have hg := launch_gOk L.layout L.fx L.sofar L.facts m.dmem hag
   rw [L.table] at hg
+  -- The program's words are shared reads, so off the frame, which holds the table.
+  obtain ⟨hnw, hrd⟩ := c.K.shared_prog _ _ _ _ _ hK
+  have e : ph.program + 16#64 = ph.program + 8#64 + 8#64 := by rw [BitVec.add_assoc]; rfl
+  have hnw' : NoWrap (ph.program + 16#64) 8 := by
+    unfold NoWrap at hnw ⊢
+    rw [e, KeccakGkr.toNat_add_of_lt (by omega)]
+    omega
+  have hap : Apart (ph.program + 16#64) 8 (c.R + 1744#64) 648 :=
+    LoopEnv.apart_of_forall hnw' (win_noWrap L.layout (a := 1744) (by decide) (by decide)) (by decide)
+      (by decide) fun j hj hin ↦ by
+        have h := hrd (8 + j) (by omega)
+        rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← e] at h
+        exact (L.launch.env.1.readsOk _ h).2.2.1 (win_stack L.sofar (a := 1744) (by decide) hin)
   exact SegWalk.Kit.sharedAt_of_mem c.K (fun _ h ↦ .inl h)
-    (c.K.shared_frame _ _ _ _ _ _ hK fun q hq ↦ hag q (.inl hq)) hg
+    (c.K.shared_frame _ _ _ _ _ _ hK fun q hq ↦ hag q (.inl hq)) hg hap
 
 /-- The table's blocks as the worker's kit names them. -/
 theorem AtWorker.gBlocks (H : AtWorker c σ tb st.data.dmem Ch segs S σ1 m)
