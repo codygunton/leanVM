@@ -20,7 +20,8 @@ stack and the shared bytes (`hBf`), the futex wake (`hwake`). `eo_disp_plan` dis
 
 The hypotheses `eo_disp_plan` names, each open:
 
-- `PlanDrainSpec`: see `Pool.PlanJob.Val`. Producer: the site lemma for a job whose claims allocate;
+- `PlanDrainSpec`: see `Pool.PlanJob.Val`. Producer: `Pool.PlanJob.plan_drain`, from `PlanClaimSpec` and
+  `Pool.DrainKeepsClaims` (the clause the pool's contract lacks, open);
 - `PlanClaimSpec`: the closure's contract. Producer: `ExecOnce.PlanJob.Closure`;
 - `EoHints`: the hints at the entry. Producer: `ExecuteOncePre`'s program,
   by `ProgramLaws.HintMapIn` (its hint map's `Vec`s; no lemma yet);
@@ -522,7 +523,7 @@ theorem eo_disp_plan (hpl : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
   have hh := planHead_tls he he2 hA hI hrt hH hro hoff
   have henv := eoPlan_env c X g hs.length
   refine eo_disp hpl he2 hit hSd hSi hSw (futexWake_of_contracts hC)
-    (PreD := fun σ lines m ↦ PlanDrainIn c.rt Sd X.T X.tbs X.off (HintNames c.m0.dmem (eoLists nc hs) hp)
+    (PreD := fun σ lines m ↦ PlanDrainIn c.rt Sd X.T X.tbs X.off X.cell (HintNames c.m0.dmem (eoLists nc hs) hp)
       (eoPlan c g hs.length) (eoLists nc hs) hp (eoTasks hs) σ lines m)
     (PreI := fun σ lines m ↦ PlanMem c.rt Si X.T X.tbs X.off (HintNames c.m0.dmem (eoLists nc hs) hp)
       (eoPlan c g hs.length) (eoLists nc hs) hp (eoTasks hs) σ lines m) hA hI

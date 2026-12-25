@@ -274,7 +274,7 @@ variable [Host] {K : DispSite} {k : Nat} {cx : DispCtx} {σc : RtState}
 /-- **What `drain` takes beyond `DrainPre`**, at its entry (`eo_disp`'s `hpreD`). -/
 theorem PlanHead.drainIn (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv K cx σc lines d)
     (hSd : Sd + drainFrame + 8 ≤ cx.S) (hD : AtDrain K k cx n Sd d st) :
-    PlanDrainIn cx.rt Sd cx.X.T cx.X.tbs cx.X.off Nm e ls hp n σc lines st.data := by
+    PlanDrainIn cx.rt Sd cx.X.T cx.X.tbs cx.X.off cx.X.cell Nm e ls hp n σc lines st.data := by
   have hf := hI.fr
   have hrd : ∀ q, PlanReads st.data.dmem e ls hp q → PlanReads d.dmem e ls hp q := fun q hq ↦
     planReads_of_agree (fun q hq ↦ keep_same hf hD.keep (h.off q (.inr (.inl hq))).2.1 fun hx ↦
@@ -288,7 +288,7 @@ theorem PlanHead.drainIn (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : Head
     · exact .inl (.inr (.inr hq))
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact .inr (hf.frame_stk ((h.words w hw).2.2 i hi).1)
-  refine ⟨h.mem hI hD.keep hD.rsp hSd, fun q hq ↦ ?_, fun q hq hb ↦ ?_⟩
+  refine ⟨h.mem hI hD.keep hD.rsp hSd, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hq with hq | hq
     · rcases hcase q hq with hq | hq
       · obtain ⟨h1, -, h3, h4, h5⟩ := h.off q hq
@@ -296,13 +296,20 @@ theorem PlanHead.drainIn (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : Head
           h3 (.inl (.inr (.inr ⟨i, hi, hin⟩)))⟩
       · exact h.stk_offRt hI hq
     · exact h.stk_offRt hI (scratchRet_stk hf hD.rsp hSd hq)
-  · have hs : cx.X.Shared lines d.dmem q := by
-      refine .inl (.inl ⟨hD.T2, .inl ?_⟩)
-      rw [hD.rdi] at hq
-      exact InRange.of_off (hD.rdi ▸ hD.pre.2.2.2.1) (by decide) hq
-    rcases hcase q hb with hq' | hq'
-    · exact (h.off q hq').2.2.1 hs
-    · exact hI.stackX q hq' hs
+  · have hx : cx.X.Fixed d.dmem q := by
+      rcases hq with hq | hq
+      · rw [hD.rdi] at hq
+        exact .inl ⟨hD.T2, .inl hq⟩
+      · exact .inr (.inr (.inr (.inr hq)))
+    have hs : cx.X.Shared lines d.dmem q := DispPool.shared_of_fixed hx
+    refine ⟨⟨(hI.own q hs).1, hI.got hs, fun i hi hin ↦ ?_⟩, fun hb ↦ ?_, fun hb ↦
+      hI.stackX q (scratchRet_stk hf hD.rsp hSd hb) hs⟩
+    · rcases hin with hin | hin
+      · exact (h.cells i hi q hin).2 hx
+      · exact hI.linesApart i hi q hin hx
+    · rcases hcase q hb with hq' | hq'
+      · exact (h.off q hq').2.2.1 hs
+      · exact hI.stackX q hq' hs
 
 end
 

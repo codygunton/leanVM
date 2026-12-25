@@ -21,7 +21,7 @@ public import ProverX64V3Clmul.Runtime.DispKit.Spec
   bytes are the tasks' slots alone: a part's new blocks come from the memory the runtime could
   change at the call (`RtMem`), which `DispPost` lets change besides. The claims allocate, so
   `Ntt.Transform.kit_tramp` (`KeepsLiveJob`: no new live block) does not apply;
-- `PlanDrainSpec`: `drain`'s contract on the job, an open hypothesis.
+- `PlanDrainSpec`: `drain`'s contract on the job (`Pool.PlanJob.Drain`).
 
 `PlanDrainSpec` states no more than what a site lemma for a job whose claims allocate would give.
 What that lemma needs (`KeccakGkr.Prove.FoldsDrainSpec`, the `BitFold`s' job, needs the same):
@@ -104,17 +104,17 @@ structure PlanMem [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitV
     ¬ scratchRet m S q ∧ ¬ e.Slots 0 n q
 
 /-- **What `drain` takes beyond `DrainPre`**, with `Sd` bytes of stack for the claims: `PlanMem` with
-`drain`'s stack; the job's bytes and `drain`'s stack off the runtime's state (`OffRt`); the pool's
-counter none of the job's bytes. -/
+`drain`'s stack; the job's bytes and `drain`'s stack off the runtime's state (`OffRt`); the pool's bytes
+and the thread's `WORKER_ID` (at `cell`) off the runtime's state, `drain`'s stack and the job's bytes. -/
 structure PlanDrainIn [Kraken.Labels] (rt : Runtime) (Sd T : Nat) (tbs : Nat → BitVec 64)
-    (off : Nat) (Nm : BitVec 64 → Prop) (e : PlanEnv) (ls : List (List RHint × Nat))
+    (off : Nat) (cell : BitVec 64) (Nm : BitVec 64 → Prop) (e : PlanEnv) (ls : List (List RHint × Nat))
     (hp : Nat → BitVec 64) (n : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) : Prop where
   mem : PlanMem rt (Sd + drainFrame) T tbs off Nm e ls hp n σ lines m
   offRt : ∀ q, PlanBytes e ls hp n m.dmem q ∨ scratchRet m (Sd + drainFrame) q →
     OffRt σ T tbs off lines q
-  counter : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q →
-    ¬ PlanBytes e ls hp n m.dmem q
+  pool : ∀ q, InRange (reg m .rdi) poolBytes q ∨ InRange cell 8 q →
+    OffRt σ T tbs off lines q ∧ ¬ PlanBytes e ls hp n m.dmem q ∧ ¬ scratchRet m (Sd + drainFrame) q
 
 end
 
@@ -123,15 +123,15 @@ variable [Host]
 
 /-- **`drain(pool)` on `Plan::new`'s published job** (its trampoline the closure's body, `DrainPre`
 from the counter `0`), with `Sd` bytes of stack for the claims and `drainFrame` for itself, in
-`DispPost`'s shape: the output's bytes the slots, the facts `PlanVal`. OPEN hypothesis. Producer: a
-site lemma for a job whose claims allocate, from the pool's `DrainSpec` and `PlanClaimSpec` (the
-module's docstring; shared with `KeccakGkr.Prove.FoldsDrainSpec`). -/
+`DispPost`'s shape: the output's bytes the slots, the facts `PlanVal`. Producer:
+`Pool.PlanJob.plan_drain`, from `PlanClaimSpec` and `Pool.DrainKeepsClaims`, the clause that the pool's
+`DrainSpec` lacks (OPEN; the module's docstring; `KeccakGkr.Prove.FoldsDrainSpec` needs it too). -/
 def PlanDrainSpec (rt : Runtime) (Sd T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
   ∀ σ lines Nm e ls hp n w0 (job : Job), job.data = e.env → job.tasks = n →
     job.entry = Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel →
     SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧ PlanDrainIn rt Sd T tbs off Nm e ls hp n σ lines m)
+      (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧ PlanDrainIn rt Sd T tbs off cell Nm e ls hp n σ lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (e.Slots 0 n) rt σ T tbs off lines (PlanVal Nm e ls n) m m')
 
