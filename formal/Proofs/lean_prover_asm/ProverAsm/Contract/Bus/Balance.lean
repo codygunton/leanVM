@@ -236,14 +236,14 @@ specification's leaves, to the `BusProof` the result holds (its moves are `busFa
 `proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
 lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
 write; the direction flag clear. -/
-def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
     transcriptRun (proveBalance (sidesOf a.L).1 (sidesOf a.L).2.1 (sidesOf a.L).2.2 a.colsA
       a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.ps.sponge =
         some (bp, sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
     PsPost S σ σ' (InRegions (a.ps.proofBlock ++ sc.blocks T)) ps a.ps sp' bytes m m' ∧
     BusProofAt m'.dmem (reg m .rdi) bp
 
@@ -251,7 +251,7 @@ def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveBalanceLabel)
-    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
+    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp cell sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
 leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/

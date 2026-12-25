@@ -541,6 +541,29 @@ theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 
   · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem (pre_poolAt hpre) h)))))
   · exact .inl (.inr (.inr (.inl h)))
 
+omit [Host] in
+/-- **The runtime and the pool after the call** (`DispatchRt`, the blocks `freedB` freed), from the runtime
+along the dispatches (`RtAtM`), the entry's live blocks it keeps, and the pool ready now (`PoolNow`). -/
+theorem dispatchRt_of_now [Kraken.Labels] {σ : RtState} {d : MachineData}
+    (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d)
+    (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live)
+    (hpool : PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem) :
+    ∃ lines, DispatchRt rt σ0 σ pool wp cell T sc (freedB a) lines m0 d := by
+  obtain ⟨lines, hpr, hli, ha⟩ := hpool
+  refine ⟨lines, ⟨hrt.1.1, hrt.2.1⟩, fun b hb h1 h2 => hlive b hb h2 h1, hpr,
+    fun q hq => (ProverX64V3Clmul.Runtime.poolMem_congr_of ha q).mp hq, fun i hi p hp => ?_, hrt.1.2, fun p hp => ?_⟩
+  · rcases hli i hi p hp with h | h | ⟨r, hr, h⟩ | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+      exact .inl (.inr (.inr ⟨j, List.mem_range.mp hj, h⟩))
+    · exact .inr h
+  · rcases hrt.2.2 p hp with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, h⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
+    · exact .inr (.inr ⟨r, List.mem_append_left _ hr, h⟩)
+
 /-- **`RET`'s return** (`f3`, all clones freed): `ProductsPost`, the result from `PRet`, the frees'
 `FreesPost` from the runtime along the call (`RtAtM`), memory the frame's. -/
 theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
@@ -549,7 +572,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes 3 g d) g st)
     (hm : Match (RET.f3.envAt k g st.data) RET.wkF3.S0 st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (RET.f3.envAt k g st.data))) :
-    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ ProductsPost rt S σ0 T pool wp sc a m0 st'.data := by
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ ProductsPost rt S σ0 T pool wp cell sc a m0 st'.data := by
   have hb := hA.p.1
   have hAs : Std RET.f3 := cut2_std
   let env := RET.f3.envAt k g st.data
@@ -560,7 +583,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     E.stackLim_scratch hpre hS hAs hA.fixed hb (by decide) h
   have hb' : Base m0 g st'.data := ⟨hm.df.trans hb.df, hb.loc, hb.ret⟩
   have hp := hA.p.2.stack hpre hb' (fun _ _ => rfl) hso1 hk hR
-  obtain ⟨σ, hrt, hlive, ⟨lines, hpr, -⟩, -, ⟨pv, hP, hprov, -⟩, hpt⟩ := hp.rt
+  obtain ⟨σ, hrt, hlive, hpool, -, ⟨pv, hP, hprov, -⟩, hpt⟩ := hp.rt
   /- `IN_TASK`'s byte: `0`, as at the entry -/
   have htask : m0.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = st'.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
     have h0 := WordAt.get? (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2) (i := 0) (by decide)
@@ -577,7 +600,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     rw [h0, hst']
     exact (hst.trans rfl).symm
   refine ⟨hpc', hrsp, σ, s.point, s.values, sp, bytes, g 151, (g 150).toNat, hp.run, hb'.df,
-    ⟨hrt.1.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.1.2.2.2.1⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
+    ⟨dispatchRt_of_now hrt hlive hpool, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
     ⟨pv, hP, hprov⟩, hp.res.1, hp.res.2, ?_⟩
   · -- memory: the frame's, `IN_TASK`'s byte restored
     by_cases ht : x = sc.tbs 0 + addrOf inTaskDtpoffLabel
