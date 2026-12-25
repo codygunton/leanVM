@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverX64V3Clmul.Runtime.Common
 
 /-!
@@ -23,11 +24,6 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {G W : 
   {m m' : MachineData}
 
 theorem RtPost.tail (h : RtPost rt S σ σ' G m m') : RtTail σ σ' m.dmem m'.dmem := h.2.2.2.2.2
-
-theorem RtPost.got (h : RtPost rt S σ σ' G m m') : GotSlots σ' m'.dmem := h.2.2.2.2.2.1
-
-/-- The threads' places are those of the entry. -/
-theorem RtPost.threads (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' := h.2.2.2.2.2.2
 
 /-- No call yet. -/
 theorem RtTail.refl (h : GotSlots σ d') : RtTail σ σ d d' := ⟨h, rfl, rfl⟩

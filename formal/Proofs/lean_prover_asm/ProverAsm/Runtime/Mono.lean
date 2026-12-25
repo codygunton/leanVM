@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import Bridge.ProverAsm.Statement.Runtime
 public import Elf.X64.Sym.Bytes
 import ProverAsm.Heavy
@@ -99,9 +100,6 @@ theorem RtPost.up {G : BitVec 64 → Prop} (hs : StackOk m S') (hle : S ≤ S')
     (h : RtPost rt S σ σ' G m m') : RtPost rt S' σ σ' G m m' :=
   let ⟨hsv, hi, hl, hso, ho, hg⟩ := h
   ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg⟩
-
-/-- The threads' blocks and records that a call into the runtime keeps. -/
-theorem RtPost.threads {G : BitVec 64 → Prop} (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' := h.2.2.2.2.2.2
 
 /-- **A byte the runtime hands out is off the scratch stack**: it was the runtime's or unmapped at
 the call, and the scratch stack and the return address are neither (`RtPre`). -/
