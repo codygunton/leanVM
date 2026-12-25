@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 `S' + 144` for `S' = 16`): the runtime whose invariant always holds, owning `0xA000` to `0xB000`;
 the runtime's GOT slots from `0` (`ProverAsm.Runtime.Witness.got`), each holding the runtime
 functions' address `0x3000`; `<unknown fn>` at `0x3200`, the line template at `0x3210` and
-`Stream::pop`'s three templates at `0x3220`, `0x3240`, `0x3280`, their bytes `errConsts`'; `out`
+`Stream::pop`'s three templates at `0x3220`, `0x3240`, `0x3280`, `format_inner`'s two constants (the
+decimal digits, `String`'s `fmt::Write` table) at `0x3300` and `0x3400`, their bytes `errConsts`'; `out`
 at `0x1000` (104 bytes), the fault at `0x1100` (72 bytes), the program at `0x1200` (its header at
 `0x1220`: no functions, no lines), the stack of 160 bytes below RSP `0x2008` and the return
 address.
@@ -29,13 +30,15 @@ open ProverAsm.Runtime.Witness (store get?_store_in get?_store_out isSome_store_
 @[expose] public section
 
 /-- The runtime's GOT slots: the `j`-th at `8 j`; `<unknown fn>` at `0x3200`, the line template at
-`0x3210`, `Stream::pop`'s templates at `0x3220`, `0x3240`, `0x3280`; every other label at
+`0x3210`, `Stream::pop`'s templates at `0x3220`, `0x3240`, `0x3280`, the decimal digits at `0x3300`,
+`String`'s `fmt::Write` table at `0x3400`; every other label at
 `0x3000`. -/
 def wAddr (l : Label) : Int64 :=
   if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
   else if l = unknownFnLabel then 0x3200 else if l = lineTemplateLabel then 0x3210
   else if l = popMissingLabel then 0x3220 else if l = popExhaustedLabel then 0x3240
-  else if l = popLengthLabel then 0x3280 else 0x3000
+  else if l = popLengthLabel then 0x3280 else if l = fmtDigitsLabel then 0x3300
+  else if l = strWriteVtLabel then 0x3400 else 0x3000
 
 /-- The labels at `wAddr`. -/
 @[instance_reducible] def wLabels : Kraken.Labels := ⟨fun l ↦ some (wAddr l)⟩
@@ -58,6 +61,18 @@ theorem addr_exh : addrOf popExhaustedLabel = 0x3240#64 := by
   rw [addrOf, wlabel]; decide
 
 theorem addr_len : addrOf popLengthLabel = 0x3280#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_dig : addrOf fmtDigitsLabel = 0x3300#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_vt : addrOf strWriteVtLabel = 0x3400#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_drop : addrOf stringDropLabel = 0x3000#64 := by
+  rw [addrOf, wlabel]; decide
+
+theorem addr_writeStr : addrOf writeStrLabel = 0x3000#64 := by
   rw [addrOf, wlabel]; decide
 
 /-- The runtime functions' labels: at `0x3000`. -/
@@ -102,8 +117,27 @@ def lenBytes : List UInt8 := [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192,
   192, 0]
 
 theorem errConsts_eq : errConsts = [(unknownFnLabel, unkBytes), (lineTemplateLabel, tmplBytes),
-    (popMissingLabel, missBytes), (popExhaustedLabel, exhBytes), (popLengthLabel, lenBytes)] :=
+    (popMissingLabel, missBytes), (popExhaustedLabel, exhBytes), (popLengthLabel, lenBytes),
+    (fmtDigitsLabel, fmtDigits), (strWriteVtLabel, strWriteVtBytes)] :=
   rfl
+
+/-- The first 32 bytes of `String`'s `fmt::Write` table: `0x3000` (its drop glue), its size, its alignment, `0x3000`
+(`write_str`). -/
+def vtBytes : List UInt8 := [0, 0x30, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
+  0, 0x30, 0, 0, 0, 0, 0, 0]
+
+theorem vt_eq : strWriteVtBytes = vtBytes := by
+  unfold strWriteVtBytes labelBytes
+  rw [addr_drop, addr_writeStr]
+  decide +kernel
+
+theorem dig_digits : ∀ i (h : i < fmtDigits.length), UInt8.ofNat (leVal fmtDigits / 256 ^ i) =
+    fmtDigits[i] := by decide +kernel
+
+theorem vt_digits : ∀ i (h : i < strWriteVtBytes.length), UInt8.ofNat (leVal vtBytes / 256 ^ i) =
+    strWriteVtBytes[i] := by
+  rw [vt_eq]
+  decide +kernel
 
 theorem unk_digits : ∀ i (h : i < unkBytes.length), UInt8.ofNat (leVal unkBytes / 256 ^ i) =
     unkBytes[i] := by decide
@@ -121,13 +155,13 @@ theorem len_digits : ∀ i (h : i < lenBytes.length), UInt8.ofNat (leVal lenByte
     lenBytes[i] := by decide +kernel
 
 /-- The memory: the GOT; the program's header (`fn_ranges` at `0x1300`, empty; `src_lines` at
-`0x1300`, empty); `out`; the fault; the stack; the five strings. -/
+`0x1300`, empty); `out`; the fault; the stack; the five strings; `format_inner`'s constants. -/
 def mem : DataMem :=
-  store (store (store (store (store (store (store (store (store (store (store (store (store got
+  store (store (store (store (store (store (store (store (store (store (store (store (store (store (store got
     0x1220#64 0x1300 8) 0x1228#64 0 8) 0x1230#64 0 8) 0x1238#64 0x1300 8) 0x1240#64 0 8)
     0x1000#64 0 104) 0x1100#64 0 72) (0x2008#64 - 160#64) 0 168) 0x3200#64 (leVal unkBytes) 12)
     0x3210#64 (leVal tmplBytes) 13) 0x3220#64 (leVal missBytes) 24) 0x3240#64 (leVal exhBytes) 56)
-    0x3280#64 (leVal lenBytes) 58
+    0x3280#64 (leVal lenBytes) 58) 0x3300#64 (leVal fmtDigits) 200) 0x3400#64 (leVal vtBytes) 32
 
 /-- `ExecError::new(out = 0x1000, program = 0x1200, pc = 7, &fault = 0x1100)`. -/
 def mW : MachineData where
@@ -237,11 +271,12 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
   refine ⟨fun p hp ↦ ?_, fun r hr ↦ ?_⟩
   · rw [errConsts_eq] at hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · intro i hi
       simp only [unkBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf unknownFnLabel + BitVec.ofNat 64 i) = _
       rw [addr_unknown, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
         get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
         get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega),
         show (0x3200#64 + BitVec.ofNat 64 i - 0x3200#64).toNat = i by bv_omega]
@@ -251,6 +286,7 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
       show mem.get? (addrOf lineTemplateLabel + BitVec.ofNat 64 i) = _
       rw [addr_tmpl, mem, get?_store_out (by decide) (by bv_omega),
         get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
         get?_store_in (by decide) (by bv_omega),
         show (0x3210#64 + BitVec.ofNat 64 i - 0x3210#64).toNat = i by bv_omega]
       exact congrArg some (tmpl_digits i (by rw [show tmplBytes.length = 13 from rfl]; exact hi))
@@ -258,6 +294,7 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
       simp only [missBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf popMissingLabel + BitVec.ofNat 64 i) = _
       rw [addr_miss, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
         get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega),
         show (0x3220#64 + BitVec.ofNat 64 i - 0x3220#64).toNat = i by bv_omega]
       exact congrArg some (miss_digits i (by rw [show missBytes.length = 24 from rfl]; exact hi))
@@ -265,18 +302,33 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
       simp only [exhBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf popExhaustedLabel + BitVec.ofNat 64 i) = _
       rw [addr_exh, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_out (by decide) (by bv_omega),
         get?_store_in (by decide) (by bv_omega),
         show (0x3240#64 + BitVec.ofNat 64 i - 0x3240#64).toNat = i by bv_omega]
       exact congrArg some (exh_digits i (by rw [show exhBytes.length = 56 from rfl]; exact hi))
     · intro i hi
       simp only [lenBytes, List.length_cons, List.length_nil] at hi
       show mem.get? (addrOf popLengthLabel + BitVec.ofNat 64 i) = _
-      rw [addr_len, mem, get?_store_in (by decide) (by bv_omega),
+      rw [addr_len, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega),
         show (0x3280#64 + BitVec.ofNat 64 i - 0x3280#64).toNat = i by bv_omega]
       exact congrArg some (len_digits i (by rw [show lenBytes.length = 58 from rfl]; exact hi))
+    · intro i hi
+      have hi' : i < 200 := Nat.lt_of_lt_of_eq hi fmtDigits_length
+      show mem.get? (addrOf fmtDigitsLabel + BitVec.ofNat 64 i) = _
+      rw [addr_dig, mem, get?_store_out (by decide) (by bv_omega),
+        get?_store_in (by decide) (by bv_omega),
+        show (0x3300#64 + BitVec.ofNat 64 i - 0x3300#64).toNat = i by bv_omega]
+      exact congrArg some (dig_digits i hi)
+    · intro i hi
+      have hi' : i < 32 := Nat.lt_of_lt_of_eq hi strWriteVtBytes_length
+      show mem.get? (addrOf strWriteVtLabel + BitVec.ofNat 64 i) = _
+      rw [addr_vt, mem, get?_store_in (by decide) (by bv_omega),
+        show (0x3400#64 + BitVec.ofNat 64 i - 0x3400#64).toNat = i by bv_omega]
+      exact congrArg some (vt_digits i hi)
   · simp only [errConstRegions, errConsts_eq, List.map_cons, List.map_nil, List.mem_cons,
       List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · rw [addr_unknown]
       exact constArea (by decide) (by decide) (by decide)
     · rw [addr_tmpl]
@@ -286,6 +338,10 @@ theorem errConstsW : ErrConstsAt σW mW 160 := by
     · rw [addr_exh]
       exact constArea (by decide) (by decide) (by decide)
     · rw [addr_len]
+      exact constArea (by decide) (by decide) (by decide)
+    · rw [addr_dig, fmtDigits_length]
+      exact constArea (by decide) (by decide) (by decide)
+    · rw [addr_vt, strWriteVtBytes_length]
       exact constArea (by decide) (by decide) (by decide)
 
 /-- **`ExecError::new`'s precondition holds** on `mW`, with the runtime `trivialRuntime` at `σW`
