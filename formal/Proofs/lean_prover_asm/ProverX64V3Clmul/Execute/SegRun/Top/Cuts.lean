@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.Contract
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Fixups
 public import ProverAsm.Model.Segments.Exec
 
 /-!
@@ -54,7 +55,7 @@ open ProverAsm.Model.Trace (CountRow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Execute.SegRun (SegDone slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
+open ProverX64V3Clmul.Execute.SegRun (SegDone SegRan SegRanFix WorkerEnv WorkerEnvAt slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
   RunAt outBytes ErrAt ErrIs WalkKit)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel emptyGroupLabel seedsPoolLabel)
@@ -383,11 +384,34 @@ structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
   ownApart : Disjoint (bl ++ own)
 
+/-- **The segment worker's environment at `Launch`** (the job's closure, directives 1960-2005): the
+closure at `R + 448` points to `R + 1704`, which holds `R + 704` (the outputs' pointer `ob`) and
+`R + 1024`, the captures: the bounds' pointer `bp` and length (`80`), the prediction at `R + 328`, the
+pages' `Vec` at `R + 776`, `par_lo` at `R + 768`, the g-power table at `R + 1744`, the `Run` (`120`),
+its counts at `Run + 24` (`1000`), the plan (`440`). -/
+def launchEnv [Kraken.Labels] (c : Ctx) (ob bp : BitVec 64) : WorkerEnv where
+  env := c.R + 448#64
+  mc := c.R + 1704#64
+  op := c.R + 704#64
+  base := ob
+  dc := c.R + 1024#64
+  bp := bp
+  pr := c.R + 328#64
+  pv := c.R + 776#64
+  plo := c.R + 768#64
+  ga := c.R + 1744#64
+  sv := c.ra
+  cv := c.ra + 24#64
+  pl := c.pl
+
 /-- **`Launch` (2006)**: `Ready`'s facts but the frame's dispatch words, after `par_lo`, the pages'
 pointers (`m.page_ptrs()`, a `Vec<SendPtr<Cell>>` at `776` (capacity) and `784` (pointer), `pg`'s
 pages), the g-power table taken (its 648 bytes at `R + 1744`, `GPow::new(0)` in the `Mem`), the
 outputs' `Vec<Option<Out>>` (`segs` slots of `outBytes` at `ob`), the job's closure environment
-(`R + 1704`, `R + 1712`, `448`). The `Mem` at `ma` holds `yp`'s but its table (`MemAt`). -/
+(`R + 1704`, `R + 1712`, `448`). The `Mem` at `ma` holds `yp`'s but its table (`MemAt`). The
+callees' environment as at `Ready` (`env`; `segments::run`'s precondition no longer holds for `yp`:
+the `Mem` holds `GPow::new(0)`); the job's closure the segment worker's environment (`launchEnv`, `WorkerEnvAt`) over the outputs at `ob`
+and the bounds at `bp`, both the function's own. -/
 structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -407,9 +431,18 @@ structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
   ownApart : Disjoint (bl ++ own)
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
+  wenv : ∃ ob bp : BitVec 64,
+    WorkerEnvAt st.data.dmem (launchEnv c ob bp) (segmentCount n c.threads + 1) ∧
+    (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
+    ∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
+      ((Pass.bs n c.threads).getD j 0)
 
-/-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` holds segment `j`'s
-result (`SegDone`, from `yp` with the pages `pg`); the pool's environment back (`Sofar.pool`). -/
+/-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` (the function's own) holds
+segment `j`'s result (`SegRan`, from `yp` with the pages `pg`), owning the blocks `obl j` (the
+function's own), and its fixups (`SegRanFix`, read in its slot and blocks); the outputs and their
+blocks below `2 ^ 63` (user addresses, as the merge's fixups' reads need); the pool's environment
+back (`Sofar.pool`). -/
 structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -417,8 +450,13 @@ structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
   slots : ∃ it, HeadSlots c it st.data.dmem
-  ran : ∃ (ob : BitVec 64) (pg : Nat → BitVec 64), ∀ j < segmentCount n c.threads,
-    SegDone c.plan yp p (Pass.bs n c.threads) j ob pg st.data.dmem
+  ran : ∃ (ob : BitVec 64) (pg : Nat → BitVec 64) (obl : Nat → List Region),
+    (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (∀ j < segmentCount n c.threads, obl j ⊆ own) ∧
+    ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63 ∧
+    (∀ j < segmentCount n c.threads, ∀ b ∈ obl j, b.1.toNat + b.2 ≤ 2 ^ 63) ∧
+    ∀ j < segmentCount n c.threads,
+      SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (obl j) st.data.dmem ∧
+        SegRanFix c.KS c.plan yp p (Pass.bs n c.threads) j ob (obl j) st.data.dmem
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
 
 /-- **The merge's facts the model does not give** (rule 38, kind (b), discharged from
