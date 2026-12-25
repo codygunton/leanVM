@@ -85,12 +85,12 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
   -- A word inside one of `segRunRoRegions`.
   have sw : ∀ {r : Region}, r ∈ segRunRoRegions → ∀ {o n v : Nat}, o + n ≤ r.2 →
       WordAt d (r.1 + BitVec.ofNat 64 o) n v → WordAt d' (r.1 + BitVec.ofNat 64 o) n v :=
-    fun hr hon hw ↦ ProverX64V3Clmul.Hints.WordAt.of_agreeIn hw hon fun p hp ↦
+    fun {_} hr {_ _ _} hon hw ↦ ProverX64V3Clmul.Hints.WordAt.of_agreeIn hw hon fun p hp ↦
       sr p ⟨_, hr, hp⟩
   -- Bytes at the start of one of `segRunRoRegions`.
   have sb : ∀ {r : Region}, r ∈ segRunRoRegions → ∀ {bs : List UInt8}, bs.length ≤ r.2 →
       BytesAt d r.1 bs → BytesAt d' r.1 bs :=
-    fun hr hl hb ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun _ hi ↦
+    fun {_} hr {_} hl hb ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun _ hi ↦
       sr _ ⟨_, hr, ProverX64V3Clmul.Hints.inRange_off0 (by omega)⟩
   have hvt : (addrOf SegRun.segWorkerVt, vtableCall + 8) ∈ segRunRoRegions :=
     List.mem_append_left _ List.mem_cons_self
