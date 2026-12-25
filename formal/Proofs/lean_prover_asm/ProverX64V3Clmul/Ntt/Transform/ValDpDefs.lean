@@ -30,8 +30,9 @@ fixes what the segment's parts share (`ValDpSeg`'s `Call.seg_dp` and its slices)
   the cells, for `Call.DoneAt.kit`).
 - `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the hand-over's facts (`JobValLinOld`
   of `Call.hoEff`, from either of `drain`'s routes, its own bytes in the kit's call's stack or the pool's
-  counter, `Same` the sink's); with no sink the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell
-  `CellSame`, the claims `Call.dpEffS`: `ValDpRace`, which is `DeepInPlaceSpec`'s claim where the window is mapped,
+  counter, `Same` the sink's); with no sink the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`,
+  the empty heap, `Same` up to worker `0`'s cell `CellSame`, the claims `Call.dpEffS`: `ValDpRace`, which is
+  `DeepInPlaceSpec`'s claim where the window is mapped,
   `Call.dpEff_eq`).
 - `Call.DpHd g`: the caller's facts at the head: `transform`'s precondition, the kit's context `transform`'s, the
   runtime and the scratches chosen at the head (`Call.hoRt`) with `Call.DoneAt` and `Call.HeapAt`, the deep job's

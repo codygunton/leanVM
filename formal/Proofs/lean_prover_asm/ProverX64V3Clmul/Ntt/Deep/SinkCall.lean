@@ -257,7 +257,7 @@ theorem Ok.sink_frame (hx : x.Ok) {t : Nat} (hlo : x.c.start ≤ t) (hhi : t < x
   have hinv2 : x.j.Inv d2.dmem := (hx.jtransfer (fun p hp ↦ ⟨acc'.offJ p hp, fun ⟨b, hb, hin⟩ ↦
     acc'.offH p hp b hb hin⟩) acc'.rel).1 (hx.readyE' (Nat.le_succ_of_le hlo) hhi).1
   intro p hp
-  by_cases ht : x.Tab p
+  by_cases ht : Tab p
   · by_cases hj : x.Jx p
     · exact (hx.jtab hinv1 hinv2 ht hj).symm
     · have hrs : InRegions (x.rs ++ [x.win]) p :=

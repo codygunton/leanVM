@@ -64,7 +64,7 @@ theorem Ok.jtransfer (hx : x.Ok) {G : BitVec 64 → Prop} {m e : DataMem}
     exact (hx.ctx hs).1.seq.transfer G m e hG hr
 
 /-- **The tables' bytes among the sink's** are the same in two memories with the sink's invariant. -/
-theorem Ok.jtab (hx : x.Ok) {d d' : DataMem} (h : x.j.Inv d) (h' : x.j.Inv d') {p : BitVec 64} (ht : x.Tab p)
+theorem Ok.jtab (hx : x.Ok) {d d' : DataMem} (h : x.j.Inv d) (h' : x.j.Inv d') {p : BitVec 64} (ht : Tab p)
     (hj : x.Jx p) : d.get? p = d'.get? p := by
   cases hs : x.sink with
   | none => exact absurd hj.1 (by rw [hs]; decide)

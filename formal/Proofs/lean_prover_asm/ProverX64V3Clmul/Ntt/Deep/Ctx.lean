@@ -99,7 +99,7 @@ def Jb (q : BitVec 64) : Prop := InRegions (x.rs ++ [x.win]) q ∨ (x.sink.isSom
 def Tab (q : BitVec 64) : Prop := InRegions (tableRegions transformTables) q
 
 /-- The sink's bytes but `twiddle`'s tables: what the sink's calls may change of `J` (`Ok.sink_frame`). -/
-def Jw (q : BitVec 64) : Prop := x.Jx q ∧ ¬ x.Tab q
+def Jw (q : BitVec 64) : Prop := x.Jx q ∧ ¬ Tab q
 
 /-- The claims' readiness (`deepReady`). -/
 def Ready : Claim → DataMem → Prop := deepReady x.p x.lt x.firstRow x.w (x.sink.map (·.2))
