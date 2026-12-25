@@ -392,10 +392,59 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecVec
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
+public import Bridge.ProverX64V3Clmul.Code.Runtime.BufferCapacity
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CStrOpen
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CStrStat
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CStringFromVec
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CStringNew
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CgroupMount0
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CgroupMount1
+public import Bridge.ProverX64V3Clmul.Code.Runtime.CgroupQuotaV1
+public import Bridge.ProverX64V3Clmul.Code.Runtime.DecodeErrorKind
+public import Bridge.ProverX64V3Clmul.Code.Runtime.DeviceInit
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FileOpenC
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FileReadToString
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FindMountpoint
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowStd
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPad
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPadIntegral
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtStrCore
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtStrVerifier
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtString
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtU32
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtUsize
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWrite
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWritePrefix
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FsExists
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FsMetadata
+public import Bridge.ProverX64V3Clmul.Code.Runtime.IoErrorNew
+public import Bridge.ProverX64V3Clmul.Code.Runtime.IsInterrupted
+public import Bridge.ProverX64V3Clmul.Code.Runtime.MemchrAligned
+public import Bridge.ProverX64V3Clmul.Code.Runtime.OsStrBoundary
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathAsPath
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathBufPop
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathComponentEq
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathNext
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathNextBack
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathParseBack
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathStartsWith
+public import Bridge.ProverX64V3Clmul.Code.Runtime.PathStripPrefix
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReadToEnd
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReadToStringInner
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveStd
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeFile
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeRef
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SplitNextBack
+public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ToVecU8
+public import Bridge.ProverX64V3Clmul.Code.Runtime.TrimStd
+public import Bridge.ProverX64V3Clmul.Code.Runtime.TryStatx
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal3
@@ -658,7 +707,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 653 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 702 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -1094,10 +1143,59 @@ def proveFns : List (String × Program) := [
 
 /-- The ingested functions of `Runtime`. -/
 def runtimeFns : List (String × Program) := [
+    (ProverX64V3Clmul.Runtime.BufferCapacity.entryLabel, ProverX64V3Clmul.Runtime.BufferCapacity.code),
+    (ProverX64V3Clmul.Runtime.CStrOpen.entryLabel, ProverX64V3Clmul.Runtime.CStrOpen.code),
+    (ProverX64V3Clmul.Runtime.CStrStat.entryLabel, ProverX64V3Clmul.Runtime.CStrStat.code),
+    (ProverX64V3Clmul.Runtime.CStringFromVec.entryLabel, ProverX64V3Clmul.Runtime.CStringFromVec.code),
+    (ProverX64V3Clmul.Runtime.CStringNew.entryLabel, ProverX64V3Clmul.Runtime.CStringNew.code),
+    (ProverX64V3Clmul.Runtime.CgroupMount0.entryLabel, ProverX64V3Clmul.Runtime.CgroupMount0.code),
+    (ProverX64V3Clmul.Runtime.CgroupMount1.entryLabel, ProverX64V3Clmul.Runtime.CgroupMount1.code),
+    (ProverX64V3Clmul.Runtime.CgroupQuotaV1.entryLabel, ProverX64V3Clmul.Runtime.CgroupQuotaV1.code),
+    (ProverX64V3Clmul.Runtime.DecodeErrorKind.entryLabel, ProverX64V3Clmul.Runtime.DecodeErrorKind.code),
+    (ProverX64V3Clmul.Runtime.DeviceInit.entryLabel, ProverX64V3Clmul.Runtime.DeviceInit.code),
+    (ProverX64V3Clmul.Runtime.FileOpenC.entryLabel, ProverX64V3Clmul.Runtime.FileOpenC.code),
+    (ProverX64V3Clmul.Runtime.FileReadToString.entryLabel, ProverX64V3Clmul.Runtime.FileReadToString.code),
+    (ProverX64V3Clmul.Runtime.FindMountpoint.entryLabel, ProverX64V3Clmul.Runtime.FindMountpoint.code),
     (ProverX64V3Clmul.Runtime.FinishGrowCore.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowCore.code),
     (ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code),
+    (ProverX64V3Clmul.Runtime.FinishGrowStd.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowStd.code),
+    (ProverX64V3Clmul.Runtime.FmtPad.entryLabel, ProverX64V3Clmul.Runtime.FmtPad.code),
+    (ProverX64V3Clmul.Runtime.FmtPadIntegral.entryLabel, ProverX64V3Clmul.Runtime.FmtPadIntegral.code),
+    (ProverX64V3Clmul.Runtime.FmtStrCore.entryLabel, ProverX64V3Clmul.Runtime.FmtStrCore.code),
+    (ProverX64V3Clmul.Runtime.FmtStrVerifier.entryLabel, ProverX64V3Clmul.Runtime.FmtStrVerifier.code),
+    (ProverX64V3Clmul.Runtime.FmtString.entryLabel, ProverX64V3Clmul.Runtime.FmtString.code),
+    (ProverX64V3Clmul.Runtime.FmtU32.entryLabel, ProverX64V3Clmul.Runtime.FmtU32.code),
+    (ProverX64V3Clmul.Runtime.FmtUsize.entryLabel, ProverX64V3Clmul.Runtime.FmtUsize.code),
+    (ProverX64V3Clmul.Runtime.FmtWrite.entryLabel, ProverX64V3Clmul.Runtime.FmtWrite.code),
+    (ProverX64V3Clmul.Runtime.FmtWritePrefix.entryLabel, ProverX64V3Clmul.Runtime.FmtWritePrefix.code),
+    (ProverX64V3Clmul.Runtime.FormatInner.entryLabel, ProverX64V3Clmul.Runtime.FormatInner.code),
+    (ProverX64V3Clmul.Runtime.FsExists.entryLabel, ProverX64V3Clmul.Runtime.FsExists.code),
+    (ProverX64V3Clmul.Runtime.FsMetadata.entryLabel, ProverX64V3Clmul.Runtime.FsMetadata.code),
+    (ProverX64V3Clmul.Runtime.IoErrorNew.entryLabel, ProverX64V3Clmul.Runtime.IoErrorNew.code),
+    (ProverX64V3Clmul.Runtime.IsInterrupted.entryLabel, ProverX64V3Clmul.Runtime.IsInterrupted.code),
+    (ProverX64V3Clmul.Runtime.MemchrAligned.entryLabel, ProverX64V3Clmul.Runtime.MemchrAligned.code),
+    (ProverX64V3Clmul.Runtime.OsStrBoundary.entryLabel, ProverX64V3Clmul.Runtime.OsStrBoundary.code),
+    (ProverX64V3Clmul.Runtime.PathAsPath.entryLabel, ProverX64V3Clmul.Runtime.PathAsPath.code),
+    (ProverX64V3Clmul.Runtime.PathBufPop.entryLabel, ProverX64V3Clmul.Runtime.PathBufPop.code),
+    (ProverX64V3Clmul.Runtime.PathComponentEq.entryLabel, ProverX64V3Clmul.Runtime.PathComponentEq.code),
+    (ProverX64V3Clmul.Runtime.PathNext.entryLabel, ProverX64V3Clmul.Runtime.PathNext.code),
+    (ProverX64V3Clmul.Runtime.PathNextBack.entryLabel, ProverX64V3Clmul.Runtime.PathNextBack.code),
+    (ProverX64V3Clmul.Runtime.PathParseBack.entryLabel, ProverX64V3Clmul.Runtime.PathParseBack.code),
+    (ProverX64V3Clmul.Runtime.PathStartsWith.entryLabel, ProverX64V3Clmul.Runtime.PathStartsWith.code),
+    (ProverX64V3Clmul.Runtime.PathStripPrefix.entryLabel, ProverX64V3Clmul.Runtime.PathStripPrefix.code),
+    (ProverX64V3Clmul.Runtime.ReadToEnd.entryLabel, ProverX64V3Clmul.Runtime.ReadToEnd.code),
+    (ProverX64V3Clmul.Runtime.ReadToStringInner.entryLabel, ProverX64V3Clmul.Runtime.ReadToStringInner.code),
+    (ProverX64V3Clmul.Runtime.ReserveAlloc.entryLabel, ProverX64V3Clmul.Runtime.ReserveAlloc.code),
     (ProverX64V3Clmul.Runtime.ReserveCore.entryLabel, ProverX64V3Clmul.Runtime.ReserveCore.code),
-    (ProverX64V3Clmul.Runtime.ReserveFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.ReserveFiatShamir.code) ]
+    (ProverX64V3Clmul.Runtime.ReserveFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),
+    (ProverX64V3Clmul.Runtime.ReserveStd.entryLabel, ProverX64V3Clmul.Runtime.ReserveStd.code),
+    (ProverX64V3Clmul.Runtime.SmallProbeFile.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeFile.code),
+    (ProverX64V3Clmul.Runtime.SmallProbeRef.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeRef.code),
+    (ProverX64V3Clmul.Runtime.SplitNextBack.entryLabel, ProverX64V3Clmul.Runtime.SplitNextBack.code),
+    (ProverX64V3Clmul.Runtime.StringWriteStr.entryLabel, ProverX64V3Clmul.Runtime.StringWriteStr.code),
+    (ProverX64V3Clmul.Runtime.ToVecU8.entryLabel, ProverX64V3Clmul.Runtime.ToVecU8.code),
+    (ProverX64V3Clmul.Runtime.TrimStd.entryLabel, ProverX64V3Clmul.Runtime.TrimStd.code),
+    (ProverX64V3Clmul.Runtime.TryStatx.entryLabel, ProverX64V3Clmul.Runtime.TryStatx.code) ]
 
 /-- The ingested functions of `Std`. -/
 def stdFns : List (String × Program) := [

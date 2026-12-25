@@ -98,7 +98,10 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI275_0", ".LCPI277_0", ".LCPI278_0", ".LCPI325_2", ".LCPI325_8", ".LCPI475_0", ".LCPI475_6",
       ".LCPI487_0", ".LCPI505_0", ".LCPI520_1", ".LCPI522_0", ".LCPI530_0", ".LCPI531_0", ".LCPI545_0",
       ".LCPI557_0", ".LCPI572_0", ".LCPI584_0", ".LCPI584_1", ".LCPI584_3", ".LCPI584_4", ".LCPI584_5",
-      ".LCPI584_17", ".LCPI739_0", ".LCPI740_0", ".LCPI765_0", ".LCPI766_0"] then 16 else 1
+      ".LCPI584_17", ".LCPI739_0", ".LCPI740_0", ".LCPI765_0", ".LCPI766_0",
+      ".LCPI55_0", ".LCPI859_0", ".LCPI1110_0", ".LCPI1117_0", ".LCPI1125_0"] then 16
+  else if l ∈ [".Lanon.d74135bdccc798679365a46b1d65ca28.4", ".Lanon.d74135bdccc798679365a46b1d65ca28.54",
+      ".Lanon.d74135bdccc798679365a46b1d65ca28.74", ".Lanon.d74135bdccc798679365a46b1d65ca28.446"] then 8 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n

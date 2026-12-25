@@ -50,6 +50,77 @@ RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECsd8h9mZOP97a_3isa", "ReserveIsa"),
     ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa", "FinishGrowIsa"),
+    # `alloc::fmt::format::format_inner` and what it reaches on templates without options.
+    ("_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner", "FormatInner"),
+    ("_RNvNtCskADBYZwJmSU_4core3fmt5write", "FmtWrite"),
+    ("_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str", "StringWriteStr"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "EBa_", "ReserveAlloc"),
+    ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter3pad", "FmtPad"),
+    ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier", "FmtStrVerifier"),
+    ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "FmtStrCore"),
+    ("_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294", "FmtString"),
+    ("_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt", "FmtUsize"),
+    ("_RNvXs8_NtNtNtCskADBYZwJmSU_4core3fmt3num3impmNtB9_7Display3fmt", "FmtU32"),
+    ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter12pad_integral", "FmtPadIntegral"),
+    ("_RNvNvMsa_NtCskADBYZwJmSU_4core3fmtNtB7_9Formatter12pad_integral12write_prefix", "FmtWritePrefix"),
+    # What `std::sys::random::linux::hashmap_random_keys` reaches besides `Once::call`: `getrandom::DEVICE`'s
+    # initializer's closure, `File::open_c`, the error it returns, and the OS-error table's `is_interrupted`.
+    ("_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtBc_2fs"
+     "4FileE10initializeNCNvNtNtNtBc_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0Bc_",
+     "DeviceInit"),
+    ("_RNvMsi_NtNtNtCs8ZKwes1zzDd_3std3sys2fs4unixNtB5_4File6open_c", "FileOpenC"),
+    ("_RINvMNtNtCsgFX3jaOk65H_5alloc2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error3newReECs8ZKwes1zzDd_3std", "IoErrorNew"),
+    ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted", "IsInterrupted"),
+    # What `parallel::topology::perf_cores` reaches in the standard library, besides the above: the paths, the C
+    # strings, the reads of a file, its status, and the cgroup quota.
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Glob"
+     "alECs8ZKwes1zzDd_3std", "ReserveStd"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCs8ZKwes1zzDd_3std", "FinishGrowStd"),
+    ("_RNvMsr_NtCs8ZKwes1zzDd_3std4pathNtB5_7PathBuf3pop", "PathBufPop"),
+    ("_RNvNvMs7_NtNtNtCs8ZKwes1zzDd_3std3sys6os_str5bytesNtB7_5Slice25try_check_public_boundary9slow_path"
+     "", "OsStrBoundary"),
+    ("_RNvMs8_NtCs8ZKwes1zzDd_3std4pathNtB5_10Components7as_path", "PathAsPath"),
+    ("_RNvMs8_NtCs8ZKwes1zzDd_3std4pathNtB5_10Components25parse_next_component_back", "PathParseBack"),
+    ("_RNvXsj_NtCs8ZKwes1zzDd_3std4pathNtB5_10ComponentsNtNtNtNtCskADBYZwJmSU_4core4iter6traits12double_ended19Double"
+     "EndedIterator9next_back", "PathNextBack"),
+    ("_RNvXsi_NtCs8ZKwes1zzDd_3std4pathNtB5_10ComponentsNtNtNtNtCskADBYZwJmSU_4core4iter6traits8iterator8Iterator4nex"
+     "t", "PathNext"),
+    ("_RNvMs16_NtCs8ZKwes1zzDd_3std4pathNtB6_4Path12__starts_with", "PathStartsWith"),
+    ("_RNvXs1Y_NtCs8ZKwes1zzDd_3std4pathNtB6_9ComponentNtNtCskADBYZwJmSU_4core3cmp9PartialEq2eq", "PathComponentEq"),
+    ("_RNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v1s0_0Bb_", "CgroupQuotaV1"),
+    ("_RINvNtNtNtCs8ZKwes1zzDd_3std3sys7helpers14small_c_string24run_with_cstr_allocatingNtNtNtB6_2fs4unix4FileEB8_"
+     "", "CStrOpen"),
+    ("_RINvNtNtNtCs8ZKwes1zzDd_3std3sys7helpers14small_c_string24run_with_cstr_allocatingNtNtNtB6_2fs4unix8FileAttrEB"
+     "8_", "CStrStat"),
+    ("_RNvXs_NvMs_NtNtCsgFX3jaOk65H_5alloc3ffi5c_strNtB9_7CString3newRShNtB4_11SpecNewImpl13spec_new_impl"
+     "", "CStringNew"),
+    ("_RNvMs_NtNtCsgFX3jaOk65H_5alloc3ffi5c_strNtB4_7CString19__from_vec_unchecked", "CStringFromVec"),
+    ("_RINvMNtCskADBYZwJmSU_4core3stre12trim_matchesNvMNtNtB5_4char7methodsc13is_whitespaceECs8ZKwes1zzDd_3std"
+     "", "TrimStd"),
+    ("_RNvXs7_NtCs8ZKwes1zzDd_3std2fsRNtB5_4FileNtNtNtCsgFX3jaOk65H_5alloc2io4read4Read14read_to_string"
+     "", "FileReadToString"),
+    ("_RINvNtNtCsgFX3jaOk65H_5alloc2io4read19default_read_to_endRNtNtCs8ZKwes1zzDd_3std2fs4FileEBY_", "ReadToEnd"),
+    ("_RINvNvNtNtCsgFX3jaOk65H_5alloc2io4read19default_read_to_end16small_probe_readRNtNtCs8ZKwes1zzDd_3std2fs4FileEB"
+     "1i_", "SmallProbeRef"),
+    ("_RINvNvNtNtCsgFX3jaOk65H_5alloc2io4read19default_read_to_end16small_probe_readNtNtCs8ZKwes1zzDd_3std2fs4FileEB1"
+     "h_", "SmallProbeFile"),
+    ("_RNvNtCs8ZKwes1zzDd_3std2fs24buffer_capacity_required", "BufferCapacity"),
+    ("_RNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx", "TryStatx"),
+    ("_RNvNtNtCs8ZKwes1zzDd_3std3sys2fs6exists", "FsExists"),
+    ("_RNvNtNtCs8ZKwes1zzDd_3std3sys2fs8metadata", "FsMetadata"),
+    ("_RNvNtNtCskADBYZwJmSU_4core5slice6memchr14memchr_aligned", "MemchrAligned"),
+    ("_RNvNvNtCs8ZKwes1zzDd_3std2fs14read_to_string5inner", "ReadToStringInner"),
+    ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups15find_mountpoint", "FindMountpoint"),
+    ("_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v10INtNtNtCskADBYZwJmSU_4core3ops8function6Fn"
+     "OnceTRNtNtBe_4path4PathEE9call_onceBe_", "CgroupMount0"),
+    ("_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v1s_0INtNtNtCskADBYZwJmSU_4core3ops8function6"
+     "FnOnceTRNtNtBe_4path4PathEE9call_onceBe_", "CgroupMount1"),
+    ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind", "DecodeErrorKind"),
+    ("_RNvMs16_NtCs8ZKwes1zzDd_3std4pathNtB6_4Path13__strip_prefix", "PathStripPrefix"),
+    ("_RNvMsf_NtNtCskADBYZwJmSU_4core3str4iterINtB5_13SplitInternalcE9next_backCs8ZKwes1zzDd_3std", "SplitNextBack"),
+    ("_RINvXs_NvMNtCsgFX3jaOk65H_5alloc5sliceSp9to_vec_inhNtB5_10ConvertVec6to_vecNtNtBa_5alloc6GlobalECs8ZKwes1zzDd_"
+     "3std", "ToVecU8"),
 ]
 
 
