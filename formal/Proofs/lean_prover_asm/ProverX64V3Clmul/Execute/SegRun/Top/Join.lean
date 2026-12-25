@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadNext
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.OfContracts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Keep
+public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.OwnHeld
 public import ProverX64V3Clmul.Execute.SegRun.Top.Progress
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep
 public import ProverX64V3Clmul.Execute.SegRun.Own.Spec
@@ -17,7 +18,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.ToTail
 
 **SKELETON.** `segRun_of_parts` closes `segments::run`'s loop from its cuts (`Top/Cuts.lean`): from
 the entry to the return `SegRunPost` asks, or a stop. The parts proved in this directory are applied
-(part (b) `Prep.ready_launch` with `launch_keep`, part (d) `Merge.ran_merge_of_contracts`, the step
+(part (b) `Prep.ready_launch` with `launch_keep` and
+`launch_ownHeld`, part (d) `Merge.ran_merge_of_contracts`, the step
 between merges `Merge.outDone_next`, the merge's words, the ways to the tail
 `Leave.fail_to_tail` and `Leave.fin_to_tail`, the tail `Leave.tail_of_contracts`, the return
 `Leave.ret_run`, the loop's measure `Progress`). The parts not
@@ -96,16 +98,6 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
       prep (execDriver c.plan) c.threads t (.exit (.cont u)) ∧ AtAgain c u st') ∨ AtRet c st') st
   /-- `continue 'loops` to the loop's head (`frame1`'s buffer freed). Owner: PartB3 (part (a)). -/
   again : ∀ s st, AtAgain c s st → Upto (AtHead c s) st
-  /-- **The function's blocks by name at `Launch`** (`OwnHeld`), from `Ready.blocks` and part (b)'s
-  allocations. Owner: PartB3. -/
-  ownHeld : ∀ s t yp p n es' bl own σ tb st0 it bp ob hm pg bl' own' σ' st,
-    Ready c s t yp p n es' bl own σ tb st0 →
-    FxOk c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl →
-    Launch c s t yp p n es' bl' own' σ' tb st →
-    LaunchFacts c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-      (c.es0 ++ es') ob pg bl' own' σ' st.data →
-    ∃ h buf, OwnHeld c yp own' (fun _ ↦ False) h buf st.data.dmem ∧ h.ob = ob ∧
-      h.cap = segmentCount n c.threads
   /-- **Part (c)**, the dispatch. `Launch.launch_serial` (fewer than two threads) and
   `Launch.launch_pool` prove it from the worker's contract, the pool's and the kit's facts. Owner:
   PartB3 (`WorkerPre` at the two entries), with lane A's pool contract version 3 for the pool. The outputs'
@@ -234,9 +226,9 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
       Ready c s t yp p n es' bl own σ tb st → Upto (AtTail c s t yp p n) st := by
     intro s t yp p n es' bl own σ tb st hs hR
     refine Upto.bind (.ofAlloc (Prep.ready_launch hp hL hown (rustAlloc_run hpa hc hS) hcpy hN hR))
-      fun st1 ⟨bl', own', σ', it, bp, ob, hm, pg, hr, hLa, hF, hsub⟩ ↦ ?_
+      fun st1 ⟨bl', own', σ', it, bp, ob, hm, pg, hr, hLa, hF, hsub, pp, hpp, ho⟩ ↦ ?_
     obtain ⟨hK, hbx⟩ := Prep.launch_keep hL hR hr hLa hF hsub
-      (hP.ownHeld _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hR hr hLa hF)
+      (Prep.launch_ownHeld hL hR hr hLa hF hpp ho)
     have hT := tableOff_of_entry hpre hoff hR.base.sofar
     refine (hP.launch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hR hT hr hLa hF hK hbx).bind
       fun st2 ⟨own'', σ'', tb'', ⟨hRan, ob', pg', obl, hbx', hRS, hRK⟩, hC⟩ ↦ ?_
