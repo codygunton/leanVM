@@ -458,6 +458,41 @@ theorem call_c2998_1 :
     wv2998.S1.reg .rdi = some (.var 227) := by
   decide +kernel
 
+/-- **The drops' leaves write a return address only**, from `c1273` on the error and `Ok(None)` path and from
+`c3005` on every path. -/
+theorem lim_drops :
+    writesWithin wv1273.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv1273.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv1279.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv1283.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv1283.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv1287.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv1290.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv3005.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv3005.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv3011.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv3011.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv3017.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv3017.S1 [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- **The leaves of `streams`' and `GPow`'s buffers' `free`s write a return address only** (the `Execution`'s
+path, 2916, and 2974 to 2998). -/
+theorem lim_gpow :
+    writesWithin wv2916.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2916.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv2974.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2974.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv2980.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2980.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv2986.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2986.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv2992.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2992.S1 [(0, 0, 8)] = true ∧
+    writesWithin wv2998.S0 [(0, 0, 8)] = true ∧
+    writesWithin wv2998.S1 [(0, 0, 8)] = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
