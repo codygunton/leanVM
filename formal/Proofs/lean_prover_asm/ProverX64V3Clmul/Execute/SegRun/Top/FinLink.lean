@@ -211,7 +211,7 @@ theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base :
   have nbl : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦
     hnw b (List.mem_append_left _ (List.mem_append_right _ hb))
   have hbo : ∀ b ∈ bl, Apart b.1 b.2 base (584 * L) := fun b hb ↦
-    hxo b (List.mem_append_left _ (List.mem_append_right _ hb)) _ hob
+    hxo b (List.mem_append_right _ hb) _ hob
   have aob : Apart base (584 * L) c.la 24 :=
     Or.symm (hxo _ (List.mem_append_left _ hla) _ hob)
   refine ⟨nla, fun l hl i hi hin ↦ ?_, fun q hq hin' ↦ ?_, fun q hq ↦ ⟨?_, ?_⟩⟩
