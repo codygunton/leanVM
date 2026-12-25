@@ -42,7 +42,7 @@ public theorem ok_copied :
     wCopied.S0.reg .rbx = some rbxSym ∧
     edgeOkF 18 [] copied tabDone 5 wCopied.S1 [] = true ∧
     (copied.dirty ++ []).all (covered [] [] copied tabDone) = true ∧ wCopied.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 public section
 
