@@ -17,6 +17,8 @@ A call into the C library from the prover's code applies the callee's contract (
 state that the caller's own blocks reach. These lemmas carry the caller's facts there:
 
 - `StackOk.mono`, `StackOk.of_same`: a smaller stack, and the stack after writes elsewhere.
+- `scratch_mono`, `scratchRet_mono`: the scratch stack (and the return address) of a smaller stack
+  is in that of a larger one.
 - `RtPre.of_same`: the runtime's precondition survives the caller's writes outside the runtime's
   memory and the scratch stack, with RSP unchanged.
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
@@ -49,6 +51,34 @@ theorem StackOk.mono {m : MachineData} {S S' : Nat} (h : StackOk m S) (hle : S' 
       simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
       have := (rspOf m).isLt
       omega] at this
+
+/-- `p - (rsp - S)` is `p - (rsp - S')` and `S - S'`. -/
+theorem scratch_off {m : MachineData} {S S' : Nat} {p : BitVec 64} (hs : StackOk m S)
+    (hle : S' ≤ S) :
+    (p - (rspOf m - BitVec.ofNat 64 S)).toNat =
+      ((p - (rspOf m - BitVec.ofNat 64 S')).toNat + (S - S')) % 2 ^ 64 := by
+  have := hs.1
+  have := (rspOf m).isLt
+  have := p.isLt
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
+/-- The scratch stack of `S'` bytes is in that of `S ≥ S'`. -/
+theorem scratch_mono {m : MachineData} {S S' : Nat} {p : BitVec 64} (hs : StackOk m S)
+    (hle : S' ≤ S) (h : scratch m S' p) : scratch m S p := by
+  unfold scratch InRange at h ⊢
+  rw [scratch_off hs hle]
+  have := hs.1
+  omega
+
+/-- The scratch stack and return address of `S'` bytes are in those of `S ≥ S'`. -/
+theorem scratchRet_mono {m : MachineData} {S S' : Nat} {p : BitVec 64} (hs : StackOk m S)
+    (hle : S' ≤ S) (h : scratchRet m S' p) : scratchRet m S p := by
+  unfold scratchRet InRange at h ⊢
+  rw [scratch_off hs hle]
+  have := hs.1
+  have := hs.2.1
+  omega
 
 /-- The stack of a state with the same RSP whose memory keeps the mapped bytes. -/
 theorem StackOk.of_same {m m' : MachineData} {S : Nat} (h : StackOk m S)
