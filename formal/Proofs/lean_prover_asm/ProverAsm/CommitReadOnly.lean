@@ -79,7 +79,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {m : MachineData} {tb cell : BitVec 64} {off : Nat}
+variable [Kraken.Labels] {σ : RtState} {m : MachineData} {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
   {M Lv R : BitVec 64 → Prop} {stackSize unit cap : Nat} {buf : BitVec 64}
 
 /-- **The `call_mut` slot is 8 bytes of a relocated table.** -/
@@ -137,7 +137,7 @@ theorem commitRo_image {r : BitVec 64 × Nat} (hr : r ∈ commitRo) {p : BitVec 
 
 /-- **No code writes `CommitPre`'s read-only regions**, across the whole call: none of their bytes is one that the call
 may write (`CallWrites`). `hT`: the two `tls_index`es are apart from the statics (`TlsOffStatics`, open, lane A). -/
-theorem commitRo_not_written (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem commitRo_not_written (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hT : ∀ l ∈ commitTls, ∀ r ∈ relroRegions proverData, Apart (addrOf l) 16 r.1 r.2)
     {r : BitVec 64 × Nat} (hr : r ∈ commitRo) {p : BitVec 64} (hp : InRange r.1 r.2 p) :
     ¬ CallWrites σ m stackSize unit R buf cap M p := by
@@ -179,13 +179,18 @@ theorem commitRo_not_written (hE : EntryImg tb cell off M Lv stackSize unit R bu
       dsimp only at a1
       omega
 
-/-- **The runtime never takes one of these bytes**: at a later state of the call its memory is what it was, or memory
-that was unmapped at the entry. -/
-theorem commitRo_not_own (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+/-- **The runtime never takes one of these bytes**: at a later state of the call its memory is what it was, memory that
+was unmapped at the entry, or a block live at the entry that the call freed (a scratch line). -/
+theorem commitRo_not_own (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hT : ∀ l ∈ commitTls, ∀ r ∈ relroRegions proverData, Apart (addrOf l) 16 r.1 r.2) {σ' : RtState}
-    (hO : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) {r : BitVec 64 × Nat} (hr : r ∈ commitRo)
+    (hO : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ ∃ b ∈ σ.live, InRange b.1 b.2 p)
+    {r : BitVec 64 × Nat} (hr : r ∈ commitRo)
     {p : BitVec 64} (hp : InRange r.1 r.2 p) : ¬ σ'.own p := fun h ↦
-  commitRo_not_written hE hT hr hp ((hO p h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h)))
+  commitRo_not_written hE hT hr hp (by
+    rcases hO p h with h | h | h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr (.inl h))))
 
 end
 

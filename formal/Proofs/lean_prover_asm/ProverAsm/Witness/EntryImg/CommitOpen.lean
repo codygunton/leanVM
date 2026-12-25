@@ -20,7 +20,7 @@ public section
 
 variable [Kraken.Labels]
 
-private theorem word_at {r : Bool} (o : Nat) (h : o + 8 ≤ 144)
+private theorem word_at {r : Path} (o : Nat) (h : o + 8 ≤ 144)
     (hv : ((List.range 8).map fun i ↦ ((List.replicate 144 (0 : UInt8)).getD (o + i) 0).toNat * 256 ^ i).sum = 0) :
     ProverAsm.Runtime.WordAt (mem r) (BitVec.ofNat 64 0x2200000 + BitVec.ofNat 64 o) 8 0 :=
   ⟨mapped_at hold_tls o 8 (by rw [List.length_replicate]; exact h),
@@ -33,7 +33,7 @@ private theorem scratch_addr (P : LabelPlan) : addrOf scratchTlsIndexLabel = Bit
   P.tls 2 (by decide)
 
 /-- **`CommitRoOpen` at the joint witness.** -/
-theorem commitRoOpen_j (P : LabelPlan) {r : Bool} : CommitRoOpen (mem r) where
+theorem commitRoOpen_j (P : LabelPlan) {r : Path} : CommitRoOpen (mem r) where
   word l hl := by
     simp only [commitTls, List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl

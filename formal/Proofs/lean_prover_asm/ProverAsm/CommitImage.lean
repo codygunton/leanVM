@@ -202,8 +202,8 @@ private theorem slot_apart {x : BitVec 64} {n : Nat}
   omega
 
 /-- **`IN_TASK`'s byte is none of the image's**: it is the statics' memory's. -/
-theorem inTask_not_image {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
-    (hSt : StaticsOk σ tb cell off M d) (hM : StaticsMemSafe σ M) :
+theorem inTask_not_image {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
+    (hSt : StaticsOk σ tb cell off L M d) (hM : StaticsMemSafe σ M) :
     ¬ TranscriptTier.InRegions imageRegions (tb + addrOf inTaskDtpoffLabel) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, htls⟩ := hSt
   refine (hM _ (htls _ (.inr (.inr (.inl ?_))))).2.2
@@ -378,9 +378,9 @@ theorem _root_.ProverAsm.Statement.TlsIndexAt.of_agree {d' : DataMem} {t : BitVe
 /-- **`CommitPre`'s image data at an entry**, from the entries' premise and `CommitRoOpen`: its image regions pairwise
 apart and apart from its tables, and its `tls_index`es in place (`CommitPre`'s `TlsIndexAt` of `SCRATCH`'s, and
 `InlineDispatchPre`'s clauses on `IN_TASK`'s). -/
-theorem commitImage_of_entryImg {tb cell : BitVec 64} {off : Nat} {M Lv R : BitVec 64 → Prop}
-    {stackSize unit cap : Nat} {buf : BitVec 64} {m : MachineData}
-    (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) (hO : CommitRoOpen m.dmem) :
+theorem commitImage_of_entryImg {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
+    {M Lv R : BitVec 64 → Prop} {stackSize unit cap : Nat} {buf : BitVec 64} {m : MachineData}
+    (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hO : CommitRoOpen m.dmem) :
     ((commitImageRegions tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
       (∀ t ∈ tableRegions Commit.X64.commitTables, ∀ r ∈ commitImageRegions tb, Apart t.1 t.2 r.1 r.2) ∧
       ∀ l ∈ commitTls, TlsIndexAt m.dmem (addrOf l) := by

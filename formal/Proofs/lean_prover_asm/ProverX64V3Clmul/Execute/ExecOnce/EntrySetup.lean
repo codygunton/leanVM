@@ -202,13 +202,13 @@ end Words
 def setupGotSyms : List Label := topoLibcSyms ++ ["statx"] ++ hrkLibcSyms ++ ["open64"]
 
 /-- **A region that nothing in the call writes**: at the entry `m` it is data memory that does not wrap around, off the
-call's objects, the runtime's memory, the statics' memory `M` and the statics. -/
+call's objects, the runtime's memory, its live blocks, the statics' memory `M` and the statics. -/
 structure Quiet [Kraken.Labels] (σ : RtState) (m : MachineData) (stackSize unit : Nat) (R : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (M : BitVec 64 → Prop) (r : Region) : Prop where
   mapped : Mapped m.dmem r.1 r.2
   noWrap : NoWrap r.1 r.2
-  off : ∀ p, InRange r.1 r.2 p → ¬ CallObjects m stackSize unit R buf cap p ∧ ¬ σ.own p ∧ ¬ M p ∧
-    ¬ InRegions (relroRegions proverData) p
+  off : ∀ p, InRange r.1 r.2 p → ¬ CallObjects m stackSize unit R buf cap p ∧
+    (¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p) ∧ ¬ M p ∧ ¬ InRegions (relroRegions proverData) p
 
 /-- **A region that the call only reads**, at a state `m'` of it with `S` bytes of stack and the runtime at `σ'`: data
 memory that does not wrap around, off the stack and the return address, the runtime's memory, the statics' memory `M`
@@ -247,15 +247,16 @@ structure SetupOpen [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData)
 section Entry
 
 variable [Kraken.Labels] {σ σ' : RtState} {m m' : MachineData} {stackSize unit S : Nat} {R M Lv : BitVec 64 → Prop}
-  {buf tb cell : BitVec 64} {cap off : Nat}
+  {L : ScratchList} {buf tb cell : BitVec 64} {cap off : Nat}
 
 /-- **A state `m'` inside the call entered at `m`**: mapped memory stays mapped, the stack a callee gets is within the
-call's objects, and the runtime took only its own or unmapped memory. -/
+call's objects, and the runtime took only its own memory, unmapped memory or a block live at the entry that the call
+freed (a scratch line). -/
 structure InCall (σ : RtState) (m : MachineData) (stackSize unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64)
     (cap S : Nat) (σ' : RtState) (m' : MachineData) : Prop where
   kept : Kept m.dmem m'.dmem
   stack : ∀ p, scratchRet m' S p → CallObjects m stackSize unit R buf cap p
-  own : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone
+  own : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ ∃ b ∈ σ.live, InRange b.1 b.2 p
 
 omit [Kraken.Labels] in
 theorem mapped_at_byte {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n) (hp : InRange a n p) :
@@ -264,18 +265,19 @@ theorem mapped_at_byte {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a
   exact h i hi
 
 omit [Kraken.Labels] in
-/-- At `m'` a region that was mapped, off the call's objects and off the runtime's memory at `m` is off the callee's
-stack and the runtime's memory. -/
+/-- At `m'` a region that was mapped, off the call's objects and off the runtime's memory and live blocks at `m` is
+off the callee's stack and the runtime's memory. -/
 theorem InCall.offCall (h : InCall σ m stackSize unit R buf cap S σ' m') {a p : BitVec 64} {n : Nat}
     (hm : Mapped m.dmem a n) (hp : InRange a n p) (hc : ¬ CallObjects m stackSize unit R buf cap p)
-    (ho : ¬ σ.own p) : ¬ scratchRet m' S p ∧ ¬ σ'.own p := by
+    (ho : ¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p) : ¬ scratchRet m' S p ∧ ¬ σ'.own p := by
   refine ⟨fun hs ↦ hc (h.stack p hs), fun h' ↦ ?_⟩
-  rcases h.own p h' with h' | h'
-  · exact ho h'
+  rcases h.own p h' with h' | h' | ⟨b, hb, h'⟩
+  · exact ho.1 h'
   · have h1 := mapped_at_byte hm hp
     rw [Option.isNone_iff_eq_none] at h'
     rw [h'] at h1
     exact Bool.false_ne_true h1
+  · exact ho.2 b hb h'
 
 /-- A `Quiet` region is one that the call only reads. -/
 theorem Quiet.readAt {r : Region} (h : Quiet σ m stackSize unit R buf cap M r)
@@ -309,10 +311,12 @@ theorem setupGot_of_slots (hsub : ∀ l ∈ setupGotSyms, l ∈ runtimeSyms) (hG
   · unfold setupGotSyms
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
-/-- A region of the image at the entry: mapped, not wrapping around, off the call's objects and the runtime's memory. -/
+/-- A region of the image at the entry: mapped, not wrapping around, off the call's objects, the runtime's memory
+and its live blocks. -/
 theorem image_place (hA : ImageApart σ m stackSize unit R buf cap) {r : Region} (hr : InImage r) :
     Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧ ∀ p, InRange r.1 r.2 p →
-      InRegions imageRegions p ∧ ¬ CallObjects m stackSize unit R buf cap p ∧ ¬ σ.own p := by
+      InRegions imageRegions p ∧ ¬ CallObjects m stackSize unit R buf cap p ∧
+        ¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p := by
   obtain ⟨-, r', hr', o, ho, e⟩ := hr
   obtain ⟨hmap, hnw, hgot, hoff⟩ := hA.1.1 r' hr'
   have hb : ∀ i, r.1 + BitVec.ofNat 64 i = r'.1 + BitVec.ofNat 64 (o + i) := fun i ↦ by
@@ -331,10 +335,10 @@ theorem image_place (hA : ImageApart σ m stackSize unit R buf cap) {r : Region}
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hp
     have hI : InRegions imageRegions (r.1 + BitVec.ofNat 64 i) :=
       ⟨r', hr', by rw [hb i]; exact ProverAsm.Runtime.inRange_add (by omega)⟩
-    exact ⟨hI, hA.2 _ hI, by rw [hb i]; exact (hoff (o + i) (by omega)).1⟩
+    exact ⟨hI, hA.2 _ hI, by rw [hb i]; exact hoff (o + i) (by omega)⟩
 
 /-- A region of the read-only or relocated tables is `Quiet`. -/
-theorem quiet_ro (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) {r : Region} (hr : InRo r) :
+theorem quiet_ro (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) {r : Region} (hr : InRo r) :
     Quiet σ m stackSize unit R buf cap M r := by
   obtain ⟨hA, -, -, hMS, -⟩ := hE
   obtain ⟨h1, h2, -, h3⟩ := image_place hA hr.image
@@ -360,7 +364,7 @@ theorem spawnHooksTls_mem : spawnHooksTlsIndexLabel ∈ tlsIndexSyms := by
   decide +kernel
 
 /-- A `tls_index` of the image is `Quiet`. -/
-theorem quiet_tls (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) (hT : TlsOffStatics)
+theorem quiet_tls (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hT : TlsOffStatics)
     {l : Label} (hl : l ∈ tlsIndexSyms) : Quiet σ m stackSize unit R buf cap M (addrOf l, 16) := by
   obtain ⟨hA, -, -, hMS, -⟩ := hE
   have hr : InImage (addrOf l, 16) := by
@@ -414,7 +418,7 @@ theorem hrkWrites_data {r : Region} (h : r ∈ hrkWrites) : r ∈ relroRegions p
   · exact data_region (l := hrkOsFunctions) (n := 8) (by decide +kernel)
 
 /-- The regions of a list of labels that the image's lists hold. -/
-theorem listed_quiet (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem listed_quiet (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     {r : Label × Nat} (hr : r ∈ setupRegions) : Quiet σ m stackSize unit R buf cap M (addrOf r.1, r.2) :=
   quiet_ro hE (inRo_of_listed (setupListed.regions r hr))
 
@@ -491,7 +495,7 @@ theorem topoMessage_at (hP : RelroPlaced) {l : Label} (hl : l ∈ topoMessages) 
     (Nat.dvd_of_mod_eq_zero (hP _ (itemsOf_mem hs)).2))
 
 /-- The bytes that `TOPOLOGY`'s setup only reads are none that it writes. -/
-theorem topoReads_at (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem topoReads_at (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') (hO : SetupOpen S σ' m' M) {r : Region}
     (hr : r ∈ topoImageReads) : Mapped m'.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ p, InRange r.1 r.2 p →
       ¬ scratchRet m' S p ∧ ¬ σ'.own p ∧ ¬ InRange (addrOf topologyLabel) 24 p ∧
@@ -514,7 +518,7 @@ theorem topoReads_at (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ
   exact (stdStatic_data hM h).elim hm hd
 
 /-- **What `TOPOLOGY`'s setup reads of the image**, at a state `m'` of the call. -/
-theorem topoImage_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem topoImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hI : ImageData m') (hC : InCall σ m stackSize unit R buf cap S σ' m')
     (hO : SetupOpen S σ' m' M) : TopoImage S σ' tb m' := by
   have hB : ∀ {t}, t ∈ setupBytes → BytesAt m'.dmem (addrOf t.1) t.2 := fun h ↦ setupBytes_at hI h
@@ -544,10 +548,10 @@ theorem hrkStatics_of_entry (hA : ImageApart σ m stackSize unit R buf cap)
   obtain ⟨h1, h2, -, h3⟩ := hA.1.1 r hI
   exact ⟨fun i hi ↦ hC.kept _ (h1 i hi), h2, fun i hi ↦
     hC.offCall h1 (ProverAsm.Runtime.inRange_add hi)
-      (hA.2 _ ⟨r, hI, ProverAsm.Runtime.inRange_add hi⟩) (h3 i hi).1⟩
+      (hA.2 _ ⟨r, hI, ProverAsm.Runtime.inRange_add hi⟩) (h3 i hi)⟩
 
 /-- The regions `hashmap_random_keys` only reads, none empty. -/
-theorem hrkReads_readAt (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem hrkReads_readAt (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') (hG : SetupGot S σ' m' M) {r : Region} (hr : r ∈ hrkReads) :
     0 < r.2 ∧ ReadAt S σ' m' M r := by
   have hreg : ∀ {l : Label} {n : Nat}, (l, n) ∈ setupRegions → ReadAt S σ' m' M (addrOf l, n) :=
@@ -604,7 +608,7 @@ theorem hrkWrites_pos {w : Region} (hw : w ∈ hrkWrites) : 0 < w.2 := by
   rcases hw with rfl | rfl | rfl | rfl <;> exact Nat.succ_pos _
 
 /-- `hashmap_random_keys`' image facts (`HrkImage`). -/
-theorem hrkImage_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem hrkImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hI : ImageData m') (hC : InCall σ m stackSize unit R buf cap S σ' m')
     (hO : SetupOpen S σ' m' M) (hsp : (rspOf m').toNat % 16 = 8) : HrkImage m' := by
   have hmap : ∀ r ∈ hrkReads, Mapped m'.dmem r.1 r.2 := fun r hr ↦ (hrkReads_readAt hE hC hO.got hr).2.mapped
@@ -624,7 +628,7 @@ theorem hrkImage_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
 
 /-- **`hashmap_random_keys`' entry facts**, at a state `m'` of the call where its statics are valid (`StaticsOk`'s
 clause at the entry, its own post after an earlier call) and RSP is `8` modulo `16`. -/
-theorem randomInit_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem randomInit_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hI : ImageData m') (hC : InCall σ m stackSize unit R buf cap S σ' m')
     (hO : SetupOpen S σ' m' M) (hR : RandomStatics m'.dmem)
     (hsp : (rspOf m').toNat % 16 = 8) : RandomInit S σ' m' := by
@@ -651,7 +655,7 @@ theorem randomInit_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf
 
 /-- **`SPAWN_HOOKS`' `tls_index` at the entry of `POOL`'s setup**, at a state `m'` of the call: its place from the
 image's (`ImageApart`), its offset word (`hw`) from the loader (`LoaderTls.spawnHooks`, held). -/
-theorem spawnHooksIndex_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m)
+theorem spawnHooksIndex_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') (hT : TlsOffStatics)
     (hw : WordAt m'.dmem (addrOf spawnHooksTlsIndexLabel + 8#64) 8 0) : SpawnHooksIndex S σ' tb m' := by
   have hM : ∀ p, TlsCells tb cell off p → M p := hE.2.1.2.2.2.2.2.2.2.2.2.2.2
