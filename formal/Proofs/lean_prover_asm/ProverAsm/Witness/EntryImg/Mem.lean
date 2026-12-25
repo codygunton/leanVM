@@ -93,7 +93,8 @@ def poolBlock : List UInt8 := List.replicate 576 0 ++ w 0x10000320 ++ w 1 ++ Lis
 /-- The workers' array of one worker, the dispatcher: no thread handle, its `Once` word `3` (not started). -/
 def workersBytes : List UInt8 := w 0 ++ [3, 0, 0, 0] ++ List.replicate 12 0
 
-/-- The program's thread-locals as its `.tdata` and `.tbss` start them, 160 bytes: `SCRATCH` empty (borrow flag,
+/-- The program's thread-locals at their start values, 160 bytes, in an order and at places this witness chooses (no
+linked file is read): `SCRATCH` empty (borrow flag,
 capacity, the dangling buffer `0x40`, length, state byte `1`), `SPAWN_HOOKS` at `0x28` (no hook, state byte `1`),
 `std`'s `DTORS` at `0x38`, then zeros (`IN_TASK` at `0x58`, `WORKER_ID` at `0x60`, `KEYS` at `0x78`). -/
 def tlsBlock : List UInt8 :=

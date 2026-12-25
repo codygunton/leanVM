@@ -15,7 +15,7 @@ is all of these at one state, with an input of one instruction, a buffer of one 
 statics' memory `MJ r`, and that `MJ r` is the least memory `StaticsOk` admits there. `WORKER_ID` and `SCRATCH` are
 at the linked addresses, as in the end statements (`hostWorkerCell`, `hostScratchOff`), in both modes of a link
 (`modOff`): on `jhost false` the call of `__tls_get_addr` is kept and `SCRATCH`'s offset is `0`; on `jhost true` it is
-relaxed and the offset is `-0xA0`, modulo `2 ^ 64` (`jhost_scratchOff`).
+relaxed and the offset is `-0xA0`, modulo `2 ^ 64` (`jhost_scratchOff`), the offsets being all that differs.
 
 On the witness's host `jhost neg`, for both `neg`, for every `S`, `Sw` and `frames` with `S + frames ≤ 2 ^ 30`, for
 `prove` (`unit = 1`) and `execute` (`unit = 8`):
@@ -32,6 +32,10 @@ whose labels meet `LabelPlan`, with `RuntimeContracts` as its named premise.
   `jhost` holds no prover code. On a host that places it, four contracts are about pinned code (`drain`, `Once::call`
   and the initializers of `TOPOLOGY` and `POOL`), and no proof gives them there.
 - That a real C library meets the contracts at a given budget.
+- That the pinned code is right after a linker's relaxation. `jhost true` has the relaxed mode's offsets only: its
+  library still has `__tls_get_addr`, whose contract is among `RuntimeContracts`, and returns the thread's block. That
+  the instructions a linker puts in place of the call give the same address is open (`ELF-TLS-CALL`, `TCB-runtime.md`).
+- The offsets of a linked file. `-0xA0` and the thread-locals' places are this witness's choice, not read from one.
 - Anything of a next call. The image's bytes at this call are proved of this memory (`imageData`), not assumed; that a
   return keeps them for the next call is another theorem's (`Returns.imageData` and `imageData_next`,
   `ProverAsm/EntryChain.lean`). `joint_ready`'s state is built, not reached by a call.
