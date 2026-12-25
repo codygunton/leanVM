@@ -37,7 +37,7 @@ dispatching thread (`PubPre`); the frame's place (`R` 16-byte aligned; `FrameFit
 chain, the frame's `[704, 1048)`, off the last address, as `FixupsInv.low` asks), the futex
 wake's and `drain`'s stacks within `S`; the stack data memory the runtime does not own, apart from
 its GOT slots, the statics, the cell, `IN_TASK` and the counts; the runtime's state; the vtable's
-`call` slot holding the trampoline; the outputs (`FixOuts`) and the jump table, the job's bytes off
+`call` slot holding the trampoline; the outputs (`FixOuts`) and the jump table, not wrapping, the job's bytes off
 the frame (`FixFar`) apart from the stack and `IN_TASK`; the workers' scratches (`TlsScratch`), the
 stack, `IN_TASK`, the job's bytes and the statics off the runtime's state, the statics no count; for two threads or more, the pool
 (`PPool`), off the runtime's state and apart from the job's bytes. -/
@@ -63,7 +63,8 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
     ¬ InRange it 1 (fixVtA + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   outs : FixOuts fx base L sb d
   jt : ∀ i < 6, JTEntryAt d i
-  jtLow : ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat + 1 < 2 ^ 64 ∧ ∀ k < L, ¬ segReg fx k q
+  jtNw : NoWrap (addrOf fixupsJT) 24
+  jtSeg : ∀ q, InRange (addrOf fixupsJT) 24 q → ∀ k < L, ¬ segReg fx k q
   frameSeg : ∀ q, stk R S q → ∀ k < L, ¬ segReg fx k q
   far : ∀ q, FixFar fx base L sb q → ¬ stk R S q ∧ ¬ InRange it 1 q
   tls : TlsScratch σ T tbs off lines d
@@ -244,12 +245,10 @@ theorem fixupsInv_at [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {R it cell b
     rw [add_ofNat_ofNat _ rfl]
     exact inRange_add_ofNat _ (by omega) (by decide)
   refine fixupsInv_of (h.outs.of_agree hk fun q hq ↦ hfar q (.inl hq)) (envAt_of_agree hF henv hchain)
-    hjt fun p hp ↦ ?_
-  rcases hp with hp | hp
-  · have hw := chain_win hF hp
-    have := hF.win_ge (lo := 704) (n := 344) (by decide) (by decide) hw
-    exact ⟨by have := hF.hi; omega, h.frameSeg p (hF.win_stk (by decide) (by decide) hw)⟩
-  · exact h.jtLow p hp
+    hjt h.jtNw h.jtSeg fun p hp ↦ ?_
+  have hw := chain_win hF hp
+  have := hF.win_ge (lo := 704) (n := 344) (by decide) (by decide) hw
+  exact ⟨by have := hF.hi; omega, h.frameSeg p (hF.win_stk (by decide) (by decide) hw)⟩
 
 /-- **The job's bytes and `drain`'s stack off the runtime's state, and apart**, RSP the return slot. -/
 theorem fixupsOff [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {R it cell base : BitVec 64}

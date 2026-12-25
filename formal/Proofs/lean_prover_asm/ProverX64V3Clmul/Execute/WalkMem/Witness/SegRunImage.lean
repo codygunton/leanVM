@@ -105,7 +105,7 @@ theorem finishRoAt_w : FinishRoAt wmem := by
     by unfold NoWrap; rw [toNat_sr0 (k := 1) (by decide)]; decide,
     finishCall_w (k := 2) (by decide) (by decide) (lt256 _) fun i hi ↦ ?_,
     by unfold NoWrap; rw [toNat_sr0 (k := 2) (by decide)]; decide,
-    fun i hi ↦ ⟨(fixJtVal i).toNat, ?_, ?_⟩, fun q hq ↦ ?_⟩
+    fun i hi ↦ ⟨(fixJtVal i).toNat, ?_, ?_⟩, ?_⟩
   · rw [srByte, ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega),
       Nat.add_sub_cancel_left]
   · rw [srByte, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
@@ -118,11 +118,10 @@ theorem finishRoAt_w : FinishRoAt wmem := by
       show (4 * i + j) % 4 = j by omega]
   · rw [addr_fixupsJT, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact fixJt_val i hi
-  · rw [addr_fixupsJT] at hq
-    have hnw : (BitVec.ofNat 64 (srAddr 3)).toNat + 24 ≤ 2 ^ 64 := by rw [e3]; decide
-    rw [inRange_iff hnw, e3] at hq
-    simp only [srAddr, roAddr, roBase] at hq
-    omega
+  · rw [addr_fixupsJT]
+    unfold NoWrap
+    rw [e3]
+    decide
 
 /-- A vtable of `RowSet::append`'s (`srSecs`' objects `7` to `12`, `appendVts`' `k - 7`): its
 `call` word its table's trampoline, not wrapping. -/

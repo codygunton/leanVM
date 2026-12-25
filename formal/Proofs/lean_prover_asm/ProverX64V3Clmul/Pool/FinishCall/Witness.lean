@@ -349,7 +349,8 @@ theorem finishPre_inhabited :
           low := fun p h ↦ by rcases h with h | ⟨k, hk, -⟩; exact h.elim; exact absurd hk (Nat.not_lt_zero _) }
       jt := fun i hi ↦ ⟨0, by rw [a_jt]; exact word0 fun j hj ↦ by bv_omega, by
         rw [a_jt, a_arm i hi]; decide⟩
-      jtLow := fun q hq ↦ ⟨by have := hjt q hq; omega, nil0⟩
+      jtNw := by rw [a_jt]; unfold NoWrap; decide
+      jtSeg := fun _ _ ↦ nil0
       frameSeg := fun _ _ ↦ nil0
       far := fun q hq ↦ by have := hfar q hq; exact ⟨not_stk (by omega), not_it (by omega)⟩
       tls := htls

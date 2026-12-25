@@ -142,7 +142,7 @@ def EmptyRawTableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- **`finish`'s read-only objects** in `d`: the `call` words of the jobs' vtables of the fixups'
 pass (`fixVt`, its trampoline `finishFixupsTrampoline`) and of the counts' pass (`cntVt`,
 `finishCountsTrampoline`), which the pool's `drain` calls, each vtable not wrapping; the fixups'
-jump table (`fixupsJT`, six entries, `JTEntryAt`), below `2 ^ 63`. -/
+jump table (`fixupsJT`, six entries, `JTEntryAt`), not wrapping. -/
 def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall) 8
       (Kraken.label! finishFixupsTrampoline).toBitVec.toNat ∧
@@ -150,7 +150,7 @@ def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
     WordAt d ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall) 8
       (Kraken.label! finishCountsTrampoline).toBitVec.toNat ∧
     NoWrap (Kraken.label! cntVt).toBitVec (vtableCall + 8) ∧
-    (∀ i < 6, JTEntryAt d i) ∧ ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63
+    (∀ i < 6, JTEntryAt d i) ∧ NoWrap (addrOf fixupsJT) 24
 
 /-- **`RowSet::append`'s read-only objects, which `finish` calls it on**, in `d`: the `call` word of
 each of its six dispatches' vtables (`appendVts`) holding its table's trampoline
