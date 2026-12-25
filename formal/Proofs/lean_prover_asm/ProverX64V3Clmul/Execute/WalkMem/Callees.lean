@@ -123,8 +123,8 @@ def MemKept (ma : BitVec 64) (m m' : MachineData) : Prop :=
 group; memory changed only in the `Mem` and its blocks (`MemW`),
 in `W` and in `TABLE`'s memory, the `Mem`'s program and conflict site kept (`MemKept`); the runtime
 owns only what it owned, what was unmapped and the `Mem`'s old blocks; the `Mem`'s blocks swapped
-for `hm'`'s, `TABLE`'s if built and the new blocks `eb` (an error's), each new one handed out; the
-direction flag clear; and the call's own result `ret hm' m'`. -/
+for `hm'`'s, `TABLE`'s if built and the new blocks `eb` (an error's), each new one handed out, none of
+`TABLE`'s new ones an error's; the direction flag clear; and the call's own result `ret hm' m'`. -/
 def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (x' : Mem GPow) (W : BitVec 64 → Prop)
     (eb : List Region) (ret : MemHdrs → MachineData → Prop) (m m' : MachineData) : Prop :=
@@ -136,7 +136,8 @@ def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : Bi
     LiveSwap σ σ' (hm.blocks x) (hm'.blocks x' ++ tableNew tb tb' ++ eb) ∧
     (∀ b ∈ hm'.blocks x' ++ eb, b ∈ hm.blocks x ∨
       Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
-    (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧ ret hm' m'
+    (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2 ∧ b ∉ eb) ∧
+    ret hm' m'
 
 /-! ## `Mem::grow` -/
 

@@ -234,7 +234,7 @@ public section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The write-back from 7396**: the run's state put back into the `Run`, its `RowSet` dropped
-and replaced by the loop's, `Ok(b)`, returned in `WalkMemPost`. -/
+and replaced by the loop's, `Ok(b)`, returned in `WalkMemRet`. -/
 theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec c.rt c.S)
     {s : LS} {b : Bool} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 7396))
     (hon : On c s L st.data) (acc : Acc c a s [] st.data) (rel : Rel c a s)
@@ -605,6 +605,8 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
     simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
     congr 1
   refine .done _ (.inl ⟨?_, ?_, σ', s.blocks, [], tableNew a.tb0 s.tb, s.tb, hRt, hdf3, hown, hswap,
+    ends_apart hon hRt.2.2.1 hswap (List.Sublist.refl _) (fun _ hb ↦ absurd hb List.not_mem_nil)
+      List.nodup_nil (fun _ hb ↦ absurd hb List.not_mem_nil),
     hhand, table_post hon acc D3 hnil (mf := st3.data) rfl, ?_⟩)
   · rw [hpc3]
     show Int64.ofBitVec (env2.load 0 (2680 + 8) 8) = _
@@ -621,7 +623,7 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
     rw [rel.2, he, List.append_nil]
     exact hheld3
 
-/-- **`Pieces.exit`**: from `ExitSt`, the return in `WalkMemPost`, given `drop_glue::<RowSet>`'s
+/-- **`Pieces.exit`**: from `ExitSt`, the return in `WalkMemRet`, given `drop_glue::<RowSet>`'s
 contract. -/
 theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hdrop : Glue.RowSetDropSpec rt S) :

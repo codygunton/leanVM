@@ -716,10 +716,13 @@ structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
 
 /-- **`Ret` (4843, `.LBB485_786`)**: the epilogue next; the result written for the model's end `r`
-from the entry, as `ExecOnce.SegRunPost`'s cases say; no block of the function's own live. -/
+from the entry, as `ExecOnce.SegRunPost`'s cases say; no block of the function's own live; the blocks
+returned pairwise apart (`apart`, from the cuts' `ownApart` and, for an error's, `Ends.ErrAt.nodup`
+with `Ends.disjoint_of_live`). -/
 structure Ret [Host] (c : Ctx) (σ : RtState) (bl eb : List Region)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c 4843 σ (bl ++ eb) tb st
+  apart : Disjoint (bl ++ eb)
   run : ∃ r, c.Run' c.x0 r ∧
     match r with
     | .ok (some y) => eb = [] ∧ (∃ rows, LoopsRows c.plan c.prog c.threads c.x0 y rows ∧
@@ -732,6 +735,29 @@ structure Ret [Host] (c : Ctx) (σ : RtState) (bl eb : List Region)
         ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
           WalkMem.MemFullAt st.data.dmem c.ma hm y ∧ VecHdrAt st.data.dmem c.la hk n ∧
           bl = hm.blocks y ++ hk.block lanesBytes
+
+end
+
+public section
+
+/-- **`SegRunPost`'s `Disjoint` at the return** (`Ret`): the objects' blocks, the error's and those
+of the `TABLE` built since the entry are pairwise apart. `ht` is `SegRunPre.table`'s first half. -/
+theorem Ret.disjoint [Host] {c : Ctx} {σ : RtState} {bl eb : List Region} {tb : Option GPowHdr}
+    {st : MachineState} (h : Ret c σ bl eb tb st) (ht : DlogTableAt c.σ0 c.m0.dmem c.tb0) :
+    ProverAsm.Statement.TranscriptTier.Disjoint (bl ++ eb ++ tableNew c.tb0 tb) := by
+  have hT := (h.base.sofar.table _ ht).1
+  have hf := h.base.sofar.fresh
+  have hnew : ProverAsm.Statement.TranscriptTier.Disjoint (tableNew c.tb0 tb) := by
+    rcases h0 : c.tb0 with _ | y <;> rcases tb with _ | x
+    · exact ⟨fun _ hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+    · have hd := hT.2.2.2.2.2.2.2.2.1
+      exact ⟨fun r hr ↦ hd.1 r (List.mem_cons_of_mem _ hr), (List.pairwise_cons.mp hd.2).2⟩
+    · exact ⟨fun _ hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+    · exact ⟨fun _ hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+  refine ⟨fun r hr ↦ (List.mem_append.1 hr).elim (h.apart.1 r) (hnew.1 r),
+    List.pairwise_append.2 ⟨h.apart.2, hnew.2, fun a ha b hb ↦ ?_⟩⟩
+  obtain ⟨-, x, hx, hbx⟩ := ProverX64V3Clmul.Execute.SegWalk.mem_tableNew hb
+  exact ((hf a ha).2.2.1 a (List.mem_singleton_self _)).2 x hx b hbx
 
 end
 

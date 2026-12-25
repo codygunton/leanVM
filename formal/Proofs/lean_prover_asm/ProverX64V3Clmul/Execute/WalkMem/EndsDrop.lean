@@ -211,6 +211,32 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
       · exact .inl (.inr hE)
       · exact .inr hT'
 
+/-- **The blocks the walk returns are pairwise apart**: the loop's kept `bl'`, the error's `eb`
+(none of the loop's or of `TABLE`'s new ones), `TABLE`'s new ones; each live at the end, none twice. -/
+theorem ends_apart (hon : On c s L me) {tb0 : Option GPowHdr} {σ0 : RtState} {d : DataMem}
+    (hla : LiveApart σ' d) {bl0 bl' : List Region}
+    (hsw : LiveSwap σ0 σ' bl0 (bl' ++ eb ++ tableNew tb0 s.tb)) (hsub : bl'.Sublist s.blocks)
+    (heb : ∀ b ∈ eb, b ∉ s.blocks) (hebn : eb.Nodup) (hne : ∀ b ∈ eb, b ∉ tableNew tb0 s.tb) :
+    ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb ++ tableNew tb0 s.tb) := by
+  have hnb : s.blocks.Nodup :=
+    Ends.nodup_of_apart (List.pairwise_append.mp hon.held.disj.2).2.1 hon.held.pos
+  have hnt : (tableNew tb0 s.tb).Nodup := by
+    have ht := hon.held.table
+    cases tb0 <;> cases htb : s.tb <;> simp only [tableNew, List.nodup_nil]
+    rw [htb] at ht
+    have hlt := ht.2.2.2.2.2.2.2.1
+    exact Ends.nodup_of_apart (List.pairwise_cons.mp ht.2.2.2.2.2.2.2.2.1.2).2 fun b hb ↦
+      (hon.rt.2.2.1.2.2 b (hlt b hb).1).2.2.2.2.1
+  refine Ends.disjoint_of_live hla (fun b hb ↦ (hsw b).2 (.inr hb)) (List.nodup_append.2
+    ⟨List.nodup_append.2 ⟨hnb.sublist hsub, hebn, fun x hx y hy e ↦ ?_⟩, hnt,
+      fun x hx y hy e ↦ ?_⟩)
+  · subst e
+    exact heb x hy (hsub.subset hx)
+  · subst e
+    rcases List.mem_append.1 hx with hx | hx
+    · exact hon.tableNew_not_block hy (hsub.subset hx)
+    · exact hne x hx hy
+
 /-- A byte of `TABLE`'s memory is in no region of the loop's. -/
 theorem On.tableMem_not_region (hon : On c s L me) {p : BitVec 64} (ht : TableMem s.tb p)
     (hr : InRegions (s.regions c) p) : False := by

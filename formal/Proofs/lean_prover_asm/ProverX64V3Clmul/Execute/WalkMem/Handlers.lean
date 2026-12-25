@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Spec
+public import ProverX64V3Clmul.Execute.WalkMem.HolePost
 public import ProverX64V3Clmul.Execute.WalkMem.E1.FrameAddress.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E1.CellAddress.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Print
@@ -51,7 +52,12 @@ import ProverAsm.Heavy
   `Inverse` (`14`), `Print` (`15`, vacuous: the plan has no print hint);
   `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of`, with `backOk`), `SET` (`2`), `DEREF` (`3`),
   `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
-- `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
+- `walk_mem_retSpec`: `walk::<Mem>`'s return (`WalkMemRetSpec`) from the callees' list and what is
+  open, at one runtime.
+- `walk_mem_spec'`: `walk::<Mem>` meets its contract from the same at every `rt.holed H`, `H` bytes
+  of the hole (`WalkMemSpec.of_holed`). The proofs of `WalkMemCallees`' fields take any runtime; the
+  runtime's contracts they start from hold at `rt.holed H` if they do at `rt`
+  (`MallocSpec.holed` and the others of `ProverAsm/Runtime/Holed.lean`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -217,17 +223,27 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
         C.keccak
     | _ + 6, h => exact absurd h (by omega)
 
-/-- **`walk::<Mem>` meets its contract**, its code at `k`, from its callees' contracts
+/-- **`walk::<Mem>`'s return** (`WalkMemRet`), its code at `k`, from its callees' contracts
 (`WalkMemCallees`) and what is not proved yet (`OpenHandlers`). -/
-theorem walk_mem_spec' {K : MemWalkKit} {rt : Runtime} {S k : Nat}
+theorem walk_mem_retSpec {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (C : WalkMemCallees rt S) (U : OpenHandlers K rt S) :
-    WalkMemSpec K rt S :=
+    WalkMemRetSpec K rt S :=
   walk_mem_spec hpl (handlersOk C U) C.execErrorNew C.memExtend C.rowSetDrop C.free
     babyBlocksPos
+
+/-- **`walk::<Mem>` meets its contract**, its code at `k`, from its callees' contracts
+(`WalkMemCallees`) and what is not proved yet (`OpenHandlers`), each at the runtimes that also own
+some bytes `H` of the hole. -/
+theorem walk_mem_spec' {K : MemWalkKit} {rt : Runtime} {S k : Nat}
+    (hpl : Placed ExecuteMem.code k)
+    (C : ∀ H, (∀ p, H p → InHole p) → WalkMemCallees (rt.holed H) S)
+    (U : ∀ H, (∀ p, H p → InHole p) → OpenHandlers K (rt.holed H) S) : WalkMemSpec K rt S :=
+  WalkMemSpec.of_holed fun H hH ↦ walk_mem_retSpec hpl (C H hH) (U H hH)
 
 end
 
 #guard_axioms handlersOk
+#guard_axioms walk_mem_retSpec
 #guard_axioms walk_mem_spec'
 
 end ProverX64V3Clmul.Execute.WalkMem

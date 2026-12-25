@@ -76,7 +76,14 @@ own, the callee-saved registers the entry's, the result `ret`. -/
 theorem SInv.post {eb : List Region} (h : SInv c s eb m) {ret : MemHdrs → MachineData → Prop}
     (hsv : ∀ r, calleeSaved r = true → reg m r = reg c.m0 r) (hret : ret s.hm m) :
     MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 s.x (InRange c.out errBytes) eb ret c.m0 m :=
-  BStep.post h.step (fun _ hp ↦ hp) ⟨hsv, h.step.frame.1⟩ h.df h.kept h.held h.mask hret
+  BStep.post h.step (fun _ hp ↦ hp) ⟨hsv, h.step.frame.1⟩ h.df h.kept h.held h.mask
+    (fun b hb hbe ↦ by
+      -- `TABLE`'s blocks are apart from the run's own, which are not empty.
+      obtain ⟨-, x, hx, hbx⟩ := ProverX64V3Clmul.Execute.SegWalk.mem_tableNew hb
+      have hap := (h.tmpTable b hbe).2 x hx b hbx
+      have hpos := (h.tmpLive b hbe).2.1
+      unfold Apart at hap
+      omega) hret
 
 end
 

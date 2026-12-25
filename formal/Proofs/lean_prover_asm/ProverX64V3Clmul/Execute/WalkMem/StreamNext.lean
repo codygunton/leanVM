@@ -260,7 +260,7 @@ theorem Step.of_run {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept m
   have hbl : ({ s with r := r' } : LS).blocks = s.blocks := rfl
   refine ⟨(h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
       (fun p hp ↦ .inl hp) (fun _ h ↦ h), fun x ↦ ?_, fun x hx ↦ ?_, fun _ ↦ rfl,
-    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩, fun _ hb ↦ absurd hb List.not_mem_nil⟩
   · simp only [hbl, ht, List.append_nil]
     constructor
     · intro hx

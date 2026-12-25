@@ -23,11 +23,11 @@ these states, each a predicate on the machine:
 
 The exits: `ExitSt` at the halt's or the stop's write-back (`.LBB484_1075`, 7396, or
 `.LBB484_1073`, 7390), the model's walk returning; `ErrSt` at the error exit (`.LBB484_1099`, 7658),
-the result an error and the model's walk failing; `Ret`, returned with `WalkMemPost`.
+the result an error and the model's walk failing; `Ret`, returned with `WalkMemRet`.
 
 The loop's own code is the obligations `Pieces` (the prologue, the head, the hint loop's body and
 next hint, the dispatch, the back edge, the write-back, the error exit); the handlers' are `HandlerOk`. `walk_spec` chains
-them into `WalkMemSpec`.
+them into `WalkMemRetSpec`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -187,10 +187,10 @@ def ErrSt (st : MachineState) : Prop :=
     ErrAt st.data.dmem c.res eb ∧ (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧
     ∀ b ∈ eb, b ∉ s.blocks
 
-/-- **Returned** from the walk, `WalkMemPost` holding. -/
+/-- **Returned** from the walk, `WalkMemRet` holding. -/
 def Ret (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    WalkMemPost c.K c.rt c.S a.σ0 c.plan c.prog a.x0 a.es0 c.stop a.bl0 c.m0 st.data
+    WalkMemRet c.K c.rt c.S a.σ0 c.plan c.prog a.x0 a.es0 c.stop a.bl0 c.m0 st.data
 
 end
 

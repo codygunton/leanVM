@@ -300,7 +300,8 @@ memory changed only in the frame, the objects, the result, the old blocks, `TABL
 the callees' stack below the frame;
 the runtime owns only what it owned, what was unmapped and the old blocks; the blocks swapped,
 each new one (and `TABLE`'s, if built, and `eb`) handed out; the taken parts' headers kept; the
-links' table back at the static empty group only if it was there. -/
+links' table back at the static empty group only if it was there; none of the error's blocks one of
+`TABLE`'s new ones. -/
 structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
     Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt s.σ s'.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s'.tb p ∨
@@ -312,6 +313,9 @@ structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : 
   g : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs
   /-- The links' table is empty after only if it was before, at the same static group. -/
   mask : s'.hm.t.mask = 0 → s.hm.t.mask = 0 ∧ s'.hm.ctrl = s.hm.ctrl
+  /-- None of `TABLE`'s new blocks is an error's: the returned blocks are pairwise apart
+  (`WalkMemRet`). -/
+  errNew : ∀ b ∈ eb, b ∉ tableNew s.tb s'.tb
 
 /-- A handler leaves the frame's locals: the fixed ones, the iteration's (`hl`: the hint loop's
 too). -/

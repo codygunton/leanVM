@@ -56,7 +56,7 @@ theorem Step.of_tempWrites (h : Step c s0 s eb m0 m) {m' : MachineData} (hk : Ke
   obtain ⟨hk', hinv, hla, hso, ho, hgs⟩ := KeccakGkr.Frame.ext h.frame hk hs (fun p hp ↦ (hoff p hp).1)
     fun l hl i hi hw ↦ (hoff _ hw).2 l hl i hi rfl
   refine ⟨⟨hk', hinv, hla, fun p hp ↦ hso p fun h' ↦ hp ?_, ho, hgs⟩, h.live, fun b hb ↦ ?_,
-    h.table, h.g, h.mask⟩
+    h.table, h.g, h.mask, h.errNew⟩
   · rcases h' with h' | (h' | h') | h' | h'
     · exact .inl h'
     · exact .inr (.inl h')
@@ -111,7 +111,8 @@ theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} 
         rcases h1 with h1 | h1
         · exact .inl h1
         · exact .inr (List.mem_of_mem_erase h1)
-  refine ⟨?_, hlive, fun b' hb' ↦ ?_, h.table, h.g, h.mask⟩
+  refine ⟨?_, hlive, fun b' hb' ↦ ?_, h.table, h.g, h.mask,
+    fun b' hb' ↦ h.errNew b' (List.mem_of_mem_erase hb')⟩
   · -- memory: the callee's stack, and the block, one of the entry's or handed out from it
     refine frame_absorb (G' := InRange b.1 b.2)
       ((Frame.trans h.frame hF).mono (fun p hp ↦ ?_) (fun _ h ↦ h)) fun p hp ↦ ?_
@@ -137,7 +138,7 @@ theorem Step.of_spill {L : Nat} (h0 : Step c s0 s eb m0 m) (h : On c s L m) {m1 
   obtain ⟨W', F, hW'⟩ := h.spill_frame (ProverX64V3Clmul.KeccakGkr.Frame.refl
     (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
   refine ⟨(h0.frame.trans F).mono (fun p hp ↦ ?_) (fun p hp ↦ hp.elim id False.elim), h0.live,
-    fun b hb ↦ ?_, h0.table, h0.g, h0.mask⟩
+    fun b hb ↦ ?_, h0.table, h0.g, h0.mask, h0.errNew⟩
   · rcases hp with hp | hp
     · exact hp
     · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
@@ -383,7 +384,8 @@ theorem Step.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : 
         rw [List.mem_singleton.1 hb]; exact hd
   have htn : tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨F.mono (fun p hp ↦ ?_) (fun p hp ↦ hp.elim False.elim False.elim), fun b ↦ ?_,
-    fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩,
+    fun b _ (hb : b ∈ tableNew s.tb s.tb) ↦ by rw [htn] at hb; exact absurd hb List.not_mem_nil⟩
   · rcases hp with hp | hp
     · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
     · exact .inr (.inr (scratch_callee' hrsp hp))

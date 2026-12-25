@@ -341,8 +341,9 @@ theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
   let ⟨hm, hn, _, hi⟩ := h.segRo.2.1 r hr
   ⟨hm, hn, fun i hi' ↦ (hi i hi').1, fun i hi' ↦ (hi i hi').2.1⟩
 
-/-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
-besides, the pool's environment kept, the hole left alone (`HoleKept`); the model `Loops` from `x`
+/-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemRet`), the pool's writes
+besides, the pool's environment kept, the hole left alone (`HoleKept`); the returned blocks pairwise
+apart (producer: `SegRun.Top.Ret.disjoint`); the model `Loops` from `x`
 ends in `r`: `Ok(true)` with the objects holding `y` and the rows of the run with segments
 (`LoopsRows`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
 with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
@@ -353,7 +354,7 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
     RtPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes m p) m m' ∧
     m'.df = false ∧ HoleKept m m' ∧ E.Ok σ' m' threads ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
-    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧
+    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + segRunFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
     (∀ tb, DlogTableAt σ m.dmem tb → DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       tn = tableNew tb tb' ∧ ∀ hb, tb' = some hb →

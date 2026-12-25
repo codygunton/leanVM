@@ -120,7 +120,9 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.of_callOut {L : Nat} {m m1 
   have hE : ∀ b, b ∈ σ'.live ↔ b ∈ s.σ.live ∨ b ∈ E := fun b ↦ (hls b).trans (by simp)
   have htn : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨F.mono (fun p hp ↦ ?_) (fun _ hp ↦ hp.elim), fun b ↦ ?_,
-    fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩,
+    fun b _ (hb : b ∈ Hints.tableNew s.tb s.tb) ↦ by
+      rw [htn] at hb; exact absurd hb List.not_mem_nil⟩
   · rcases hp with (hp | hp) | hp
     · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
     · exact .inr (.inr (scratch_callee' hrsp hp))
@@ -447,7 +449,8 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
       by rw [hrdi, hrcx]; exact hreads,
       htabs⟩
     (fun st4 hpc4 hrsp4 hpost ↦ ?_) hstop
-  -- `HoleKept`: the loop's states carry no hole (`On`, `Step`, `PutAt` do not ask it).
+  -- `HoleKept`: the loop's states carry no hole (`On`, `Step`, `PutAt` do not ask it); the walk's
+  -- `HoleKept` is its contract at the runtime that owns the hole's unmapped bytes (`HolePost`).
   obtain ⟨hdf4, σ', hv, hrp, hno, hvec, hlim4, hfills, hls, hhand, -⟩ := hpost
   rw [hrdi] at hrp hno hvec hfills
   have hrsp4' : rspOf st4.data = c.R := by rw [hrsp4, hce.1]; exact BitVec.sub_add_cancel _ _

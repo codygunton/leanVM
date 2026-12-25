@@ -457,27 +457,6 @@ public section
 
 theorem errN_succ (g : Nat) : errN g = errH (g + 1) := by unfold errN errH; omega
 
-/-- **An error's blocks have no repeats** (`ErrAt`'s two `String`s at distinct addresses). -/
-theorem ErrAt.nodup {d : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb) : eb.Nodup := by
-  obtain ⟨cap, ptr, tag, cap', ptr', -, -, h8, -, h5, hne, rfl⟩ := h
-  rw [List.nodup_append]
-  refine ⟨by split <;> simp, by split <;> simp, fun x hx y hy e ↦ ?_⟩
-  subst e
-  split at hx
-  · cases hx
-  rename_i hc
-  split at hy
-  · rename_i ht
-    simp only [List.mem_singleton] at hx hy
-    rw [hx, Prod.mk.injEq] at hy
-    have h1 := LoopEnv.lt_of_wordAt h8
-    have h2 := LoopEnv.lt_of_wordAt (h5 ht.1).2
-    have e := congrArg BitVec.toNat hy.1
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simpa using h1),
-      Nat.mod_eq_of_lt (by simpa using h2)] at e
-    exact hne hc ht.1 ht.2 e
-  · cases hy
-
 /-- The `Run`'s placeholder `RowSet` and the steps' blocks: the objects' blocks after the error
 exit. -/
 theorem heapBlocks_empty (h : SegHdrs) (lb : List Region) :
@@ -749,7 +728,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
       (List.Sublist.refl _)
   have hndAll : (bl' ++ eb ++ tableNew a.tb0 s.tb).Nodup := by
     rw [hbl'e, List.nodup_append, List.nodup_append]
-    refine ⟨⟨hnd1, ErrAt.nodup herr, fun x hx y hy e ↦ ?_⟩, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
+    refine ⟨⟨hnd1, Ends.ErrAt.nodup herr, fun x hx y hy e ↦ ?_⟩, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
     · subst e
       rcases List.mem_append.mp hx with hx | hx
       · exact heb x hy (by simp [hx])

@@ -426,23 +426,23 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
 
-/-- **`walk::<Mem>`'s postcondition**: the model's `walk` from `x` to `stop` ends in `r`; the runtime
+/-- **`walk::<Mem>`'s return**, all but the hole: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to
 own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
 error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build: `TABLE` goes from its
 state `tb` at the entry to `tb'`, its new blocks `tn`, none empty, as a next call's precondition
-asks). On `Ok(b)` (`-1`, then
+asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
 `bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
 and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
-def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
     (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
     RtPost rt (S + walkFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p) m m' ∧ m'.df = false ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
-    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧
+    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + walkFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
     (∀ tb, DlogTableAt σ m.dmem tb → DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       tn = tableNew tb tb' ∧ ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
@@ -456,6 +456,21 @@ def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : 
           ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
             MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
             bl' = hm.blocks y ++ hk.block lanesBytes)
+
+/-- **`walk::<Mem>`'s postcondition**: its return (`WalkMemRet`), the hole left alone (`HoleKept`). -/
+def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+    (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
+    (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
+    (m m' : MachineData) : Prop :=
+  WalkMemRet K rt S σ plan prog x es stop bl m m' ∧ HoleKept m m'
+
+/-- **The contract of `walk::<Mem>` without the hole**, at its entry: what the loop's proof gives at
+one runtime `rt`. `HolePost.lean` has `WalkMemSpec` from it at the runtimes `rt.holed H`. -/
+def WalkMemRetSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb,
+    SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+      (WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (WalkMemRet K rt S σ plan prog x es stop bl)
 
 /-- **The contract of `walk::<Mem>`**, at its entry. -/
 def WalkMemSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
