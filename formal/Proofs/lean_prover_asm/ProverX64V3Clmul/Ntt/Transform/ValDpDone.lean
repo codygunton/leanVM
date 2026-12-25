@@ -43,8 +43,6 @@ Named, with their producers:
   `Call.HeapAt`, `Blocks`). OPEN: the deep counterpart of `Call.ho_done` (`ValHoSink`), from `JobValLin`'s
   permutation `π`, a `HeapOld`-type fact from the linearizable drain, the sink's `SinkSeq`/`Steps`, and `hRowsF`
   (`Call.DpRows`, the deep counterpart of `hoEff_eq`'s rows: OPEN, producer slices (i)/(ii)).
-- `hdvdF`: `2^log_task` divides the window's first row and its rows. Producer: slice (ii) (`DeepInPlaceSpec`'s
-  premises at `Call.dpArgs`).
 - `hU`, `hB`, `hP`: `UpToBlocks` of the claims' effect and the job's `Same`, its blocks `B` in `Fresh`, its renamed
   bytes `P` in `J`, `Fresh` or the cells. Producer: slice (ii) (`kit_drain_lin`'s `hu`, as `Call.HoLinOk`).
 - `hcomp`: the sink's calls compose (`SinkJob.Composes`). Producer: `Call.Of` (`hc.composes.1`).
@@ -84,7 +82,7 @@ theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool}
         c.dpFree c.sc.tbs c.sc.off (fun _ ↦ []) True) d0 σ' lines' stt)
     (hStk : c.KitStk K kc d0) : c.Mid (c.s4 pool f z) stt.data := by
   have hN : c.dpNB ≤ 2 ^ 64 := Nat.le_trans (Nat.le_add_left _ _) h.win_noWrap
-  have hdv := h.dp_dvd hnf
+  have hdv := h.dp_rows.2
   obtain ⟨hD', hH'⟩ := Call.DoneAt.kitJob h hkc hd hJH hI hA trivial hStk fun q hq ↦
     hq.elim (fun hw ↦ .inl (.inr (.inl hw))) fun hc ↦ .inr hc
   obtain ⟨m, m', hv, -, hE⟩ := hA.eff
@@ -113,9 +111,9 @@ theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool}
   -- the claims on the window: the window written back with the model's claims, which leave it as the model
   have hwX : c.WinAt (runClaims (loopEff (ownEff (deepOwn c.dpL c.dpK0) c.dpG)) cs
       (winBuf m.dmem c.a.w c.a.numNtts c.a.firstRow)) (runClaims c.dpEffS cs m.dmem) := by
-    rw [c.dp_run_eq hN hdv.1 hdv.2 ht hmap]
+    rw [c.dp_run_eq hN hdv.1 hdv.2.1 ht hmap]
     exact Call.winAt_writeWin h.win_noWrap m.dmem _
-  have heq := (c.dp_runClaims_winEq hdv.1 hdv.2 cs hwm.winEq).trans (c.dp_modelNF h hnf hT f z ht)
+  have heq := (c.dp_runClaims_winEq hdv.1 hdv.2.1 cs hwm.winEq).trans (c.dp_modelNF h hnf hT f z ht)
   -- the window's bytes at the end: the claims'
   have hout : ∀ q, c.dpWin q → stt.data.dmem.get? q = (runClaims c.dpEffS cs m.dmem).get? q := by
     intro q hq
@@ -259,10 +257,9 @@ model deferred), so `Call.final` (`Call.dp_finF`), kept across the dispatch (`Ca
 (the join's); the dispatches' facts with the window's blocks handed to the sink (`hDoneF`); the read-only bytes
 (`hRoF`).
 
-Named: `hS`; fusing rows only: `hdvdF`, `hDoneF`, `hU`, `hB`, `hP`, `hcomp`, `hFw`, `hHw`, `hRoF`. -/
+Named: `hS`; fusing rows only: `hDoneF`, `hU`, `hB`, `hP`, `hcomp`, `hFw`, `hHw`, `hRoF`. -/
 theorem Call.dp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hS : fsz + 8 ≤ c.S)
-    (hdvdF : c.plan.fusesRows = true → 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows)
     (hDoneF : ∀ g w0 σc lines σ' lines' d0 st, c.plan.fusesRows = true →
       c.DpEnd k g w0 σc lines σ' lines' d0 st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
@@ -296,8 +293,8 @@ theorem Call.dp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) �
     · -- the sink's route: the window kept is `Call.final`, the sink's part named
       have hE0 : c.DpEnd k g w0 σc lines σ' lines' st.data _ := ⟨hHd', hK.inv, hStk, hD⟩
       obtain ⟨bs, hDn, hHp, hBl⟩ := hDoneF g w0 σc lines σ' lines' st.data _ hfr hE0
-      have hw4 : c.WinAt (c.s4 pool f z) st.data.dmem := hw.of_eq (c.dp_modelF h hfr (hdvdF hfr) hT f z)
-      have hwF : c.WinAt c.final d.dmem := (c.dp_finF h (hdvdF hfr) hT hw4).congr fun q hq ↦
+      have hw4 : c.WinAt (c.s4 pool f z) st.data.dmem := hw.of_eq (c.dp_modelF h hfr hT f z)
+      have hwF : c.WinAt c.final d.dmem := (c.dp_finF h hT hw4).congr fun q hq ↦
         c.dp_winKeptF h hS hfr (hU hfr) hB hP (hcomp hfr) hFw hd hK.inv hStk hD
           (fun m hs1 ↦ hHw g w0 σc lines st.data m hfr hHd' hs1) hq
       obtain ⟨m, m', -, -, hE⟩ := hD.eff
@@ -315,7 +312,6 @@ theorem Call.seg_dpE {k : Nat} (hk : Placed AdditiveNttF64Transform.code k)
     (hin : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
       KitIn dpK k c.Out (c.dpBfD st.data) c.dpValK PreD PreI g (g 8) c.rt c.tpX (c.DpHd g) st.data)
     (hS : fsz + 8 ≤ c.S)
-    (hdvdF : c.plan.fusesRows = true → 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows)
     (hDoneF : ∀ g w0 σc lines σ' lines' d0 st, c.plan.fusesRows = true →
       c.DpEnd k g w0 σc lines σ' lines' d0 st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
@@ -330,7 +326,7 @@ theorem Call.seg_dpE {k : Nat} (hk : Placed AdditiveNttF64Transform.code k)
     (hRoF : ∀ g w0 σc lines σ' lines' d0 st, c.plan.fusesRows = true →
       c.DpEnd k g w0 σc lines σ' lines' d0 st → c.RoAt st.data.dmem) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158 :=
-  Call.seg_dp hk hin (c.dp_hout hS hdvdF hDoneF hU hB hP hcomp hFw hHw hRoF)
+  Call.seg_dp hk hin (c.dp_hout hS hDoneF hU hB hP hcomp hFw hHw hRoF)
 
 end
 

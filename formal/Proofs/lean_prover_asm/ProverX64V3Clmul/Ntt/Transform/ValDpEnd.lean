@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValDpSeg
 public import ProverX64V3Clmul.Ntt.Transform.ValDpPre
+public import ProverX64V3Clmul.Ntt.Transform.ValDpCtx
 public import ProverX64V3Clmul.Ntt.Transform.ValGaOut
 public import ProverX64V3Clmul.Ntt.Transform.ValGaWin
 public import ProverX64V3Clmul.Ntt.Transform.ValHoJob
@@ -31,8 +32,7 @@ The window:
   (`Call.dp_foldl_winEq`, `ValDpRace`). With `Call.dp_run_eq` (`ValDpRace`: the claims `Call.dpEffS` write the
   window back once with the model's claims on the window read once) this gives the window after the no-sink
   dispatch.
-- `Pre.dp_dvd`: not fusing rows, the window is the domain from row `0` (`Pre.win_dom`), so `2^log_task` divides
-  its first row and its rows.
+- `2^log_task` divides the window's first row and its rows on both routes (`Pre.dp_rows`, `ValDpCtx`).
 
 The return's window, fusing rows:
 
@@ -102,19 +102,6 @@ end
 section
 variable [Kraken.Labels] {c : Call}
 
-/-- **Not fusing rows, `2^log_task` divides the window's first row and its rows**: the window is the domain from
-row `0` (`Pre.win_dom`), and `log_task ≤ log_d`. -/
-theorem Pre.dp_dvd (h : Pre c) (hnf : c.plan.fusesRows = false) :
-    2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -, -, hfl, -⟩ := h.pre
-  have hw := h.win_dom hnf
-  have h0 : c.a.firstRow = 0 := by
-    rw [hw] at hfl
-    generalize 2 ^ c.a.N = P at hfl
-    omega
-  have hlt : c.dpLt ≤ c.a.N := Plan.logTask_le c.T c.plan h.dp_deepStart_le
-  exact ⟨by rw [h0]; exact Nat.dvd_zero _, by rw [hw]; exact Nat.pow_dvd_pow 2 hlt⟩
-
 /-- **Not fusing rows, the deep claims over a tiling, in index order, leave the window as the model's `transform`**
 (`Call.s4`), from `replicate`'s window (`Call.s3`): `deepInPlace_site` with no sink and not deferred, which
 `Call.s4_inPlace` is with a deep pass; with none, the deep layers are none and `Call.s4` is `Call.s3`'s window
@@ -123,13 +110,13 @@ theorem Call.dp_modelNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Poo
     (f z : ProverAsm.Model.Ntt.Buf) {cs : List Claim} (ht : Tiles c.T 0 c.dpN cs) :
     c.WinEq (runClaims (loopEff (ownEff (deepOwn c.dpL c.dpK0) c.dpG)) cs (c.s3 pool f z).2) (c.s4 pool f z) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -⟩ := h.pre
-  have hdv := h.dp_dvd hnf
+  have hdv := h.dp_rows.2
   have hds := h.dp_deepStart_le
   intro r hr l hl
   have hq1 : c.a.firstRow ≤ c.a.firstRow + r := Nat.le_add_right _ _
   have hq2 : c.a.firstRow + r < c.a.firstRow + c.a.windowRows := Nat.add_lt_add_left hr _
   have hsite := deepInPlace_site c.T c.a.N c.a.numNtts c.a.start c.a.firstRow c.a.windowRows hsN false hdv.1
-    hdv.2 ht (Reorder.refl cs) ((c.s3 pool f z).2, (c.s2 pool f z).2.2, []) (c.a.firstRow + r) l hq1 hq2
+    hdv.2.1 ht (Reorder.refl cs) ((c.s3 pool f z).2, (c.s2 pool f z).2.2, []) (c.a.firstRow + r) l hq1 hq2
   refine hsite.trans ?_
   by_cases hd : c.plan.hasDeep = true
   · -- the model runs `in_place` with no sink, not deferred
@@ -142,7 +129,7 @@ theorem Call.dp_modelNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Poo
       simp only [Plan.hasDeep, decide_eq_true_eq] at hd
       omega
     have k1 := (deepInPlace_eq c.plan c.dpLt c.a.firstRow c.a.windowRows false false
-      (Plan.logSub_le_logTask c.T c.plan) (Plan.logTask_le c.T c.plan hds) hds hdv.1 hdv.2
+      (Plan.logSub_le_logTask c.T c.plan) (Plan.logTask_le c.T c.plan hds) hds hdv.1 hdv.2.1
       ((c.s3 pool f z).2, (c.s2 pool f z).2.2, [])).1 (c.a.firstRow + r) l hq1 hq2
     refine k1.trans ?_
     rw [ite_eq_right Bool.false_ne_true, h0]
@@ -150,14 +137,14 @@ theorem Call.dp_modelNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Poo
 
 /-- **Fusing rows, the model defers**: `Call.s4` is `replicate`'s window (`Call.s3`) on the window
 (`Call.s4_inPlace`, `deepInPlace_eq` deferred), for `2^log_task` dividing the window's first row and its rows. -/
-theorem Call.dp_modelF (h : Pre c) (hfr : c.plan.fusesRows = true)
-    (hdv : 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows) {pool : Pool} (hT : pool.threads = c.T)
+theorem Call.dp_modelF (h : Pre c) (hfr : c.plan.fusesRows = true) {pool : Pool} (hT : pool.threads = c.T)
     (f z : ProverAsm.Model.Ntt.Buf) : c.WinEq (c.s3 pool f z).2 (c.s4 pool f z) := by
+  have hdv := h.dp_rows.2
   have hds := h.dp_deepStart_le
   intro r hr l hl
   rw [c.s4_inPlace hT (Call.hasDeep_of_fuses hfr) f z]
   have k1 := (deepInPlace_eq c.plan c.dpLt c.a.firstRow c.a.windowRows c.plan.fusesRows c.plan.fusesRows
-    (Plan.logSub_le_logTask c.T c.plan) (Plan.logTask_le c.T c.plan hds) hds hdv.1 hdv.2
+    (Plan.logSub_le_logTask c.T c.plan) (Plan.logTask_le c.T c.plan hds) hds hdv.1 hdv.2.1
     ((c.s3 pool f z).2, (c.s2 pool f z).2.2, [])).1 (c.a.firstRow + r) l (Nat.le_add_right _ _)
     (Nat.add_lt_add_left hr _)
   refine Eq.symm (k1.trans ?_)
@@ -198,7 +185,7 @@ dividing the window's first row and its rows. The other side conditions are `Tra
 (the lanes), the window the domain from row `0`, or its half (from a multiple of it) when the plan rebuilds from the
 lanes (`rebuildsFromLanes_iff`), so it reads the lanes; `2^(N - start)` divides both as `start ≥ 1`. Fusing rows,
 `Call.final` is the window before the deep layers (`beforeDeepAt`), which the model keeps (it defers). -/
-theorem Call.dp_finF (h : Pre c) (hdv : 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dpLt ∣ c.a.windowRows) {pool : Pool}
+theorem Call.dp_finF (h : Pre c) {pool : Pool}
     (hT : pool.threads = c.T) {f z : ProverAsm.Model.Ntt.Buf} {dm : DataMem} (hw : c.WinAt (c.s4 pool f z) dm) :
     c.WinAt c.final dm := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, hs1, hsN, -, hrows, hmod, hfl, -, -, -, -, -, -, -,
@@ -225,7 +212,7 @@ theorem Call.dp_finF (h : Pre c) (hdv : 2 ^ c.dpLt ∣ c.a.firstRow ∧ 2 ^ c.dp
     · exact .inl h0
     · exact .inr ⟨_, _, rfl, by rw [hT']; exact hr⟩
   · rw [hT']
-    exact hdv
+    exact ⟨h.dp_rows.2.1, h.dp_rows.2.2.1⟩
 
 end
 
