@@ -139,7 +139,7 @@ claims, the GOT slot of `__tls_get_addr`, and what a worker's thread writes when
 def Barred [Kraken.Labels] (D : Disp) (q : BitVec 64) : Prop :=
   let wp := BitVec.ofNat 64 (wordOf D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8)
   InRange (reg D.m .rdi) poolBytes q ∨ PoolMem (reg D.m .rdi) wp D.T D.m.dmem q ∨
-    (∃ i < D.T, WordAt D.m.dmem (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
+    (∃ i < D.T, 0 < i ∧ WordAt D.m.dmem (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
       InRange (BitVec.ofNat 64 (wordOf D.m.dmem (wp + BitVec.ofNat 64 (workerBytes * i)) 8)) threadBytes q) ∨
     InRange (gotAddr "__tls_get_addr") 8 q ∨ (2 ≤ D.T ∧ StartMem D.σ D.T D.tbs q)
 

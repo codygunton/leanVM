@@ -1033,7 +1033,8 @@ def InStatics (rs : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop := ∃ r ∈
 
 /-- **`TOPOLOGY`'s setup**, on the dispatcher, whose block of thread-local storage is `σ.tls 0`: called with `TOPOLOGY` data memory that
 does not wrap around, off the scratch stack and the return address, apart from the runtime's GOT slots, not the runtime's, and either not initialized
-(its `Once` word is the image's `3`) or complete with a valid count, and with std's statics in place (`StaticsReady`, `StdUsable`). It reads the C
+(its `Once` word is the image's `3`) or complete with a valid count, with std's statics in place (`StaticsReady`, `StdUsable`), with
+`__errno_location`'s GOT slot in place, which `Once::call` loads (`OnceErrnoSlot`), the direction flag clear and RSP `8` modulo `16`. It reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY` and `topoStatics`, statics it does not take (`NoGift`), leaving the hole alone (`HoleKept`), the blocks it leaves live
 taken from the runtime (`NewFromRt`), std's statics usable; then
@@ -1046,7 +1047,8 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
       GotApart (addrOf topologyLabel) 24 ∧
       (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T, TopologyAt T m.dmem) ∧
-      StaticsReady S σ (topoStatics (σ.tls 0)) (InRange (addrOf topologyLabel) 24) m ∧ StdUsable (σ.tls 0) m.dmem)
+      StaticsReady S σ (topoStatics (σ.tls 0)) (InRange (addrOf topologyLabel) 24) m ∧ StdUsable (σ.tls 0) m.dmem ∧
+      OnceErrnoSlot S m ∧ Apart (addrOf topologyLabel) 24 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ'
         (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics (σ.tls 0)) p) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧ StdUsable (σ.tls 0) m'.dmem)
@@ -1139,12 +1141,12 @@ memory, and `StartApart`. So a claim, which reads its `WORKER_ID` and allocates 
 def StartReady [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
   2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadGot q → (d.get? q).isSome) ∧ StartApart σ T tbs
 
-/-- **The memory of the pool's threads**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle);
+/-- **The memory of the pool's threads**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle; worker `0` is the dispatcher, whose handle is never set);
 each of the `T` workers' `WORKER_ID` word, in its block of thread-local storage at `tbs i`, what a worker's start writes
 (`StartMem`), and the GOT slots that the threads' code reads (`ThreadGot`). The pool's threads use it at any time, also
 during another thread's claim. -/
 def WorkerMem (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
-  (∃ i < T, (2 ≤ T ∧ WordAt d (onceAddr wp i) 4 0 ∧ InRange (threadOf d wp i) threadBytes q) ∨
+  (∃ i < T, (2 ≤ T ∧ 0 < i ∧ WordAt d (onceAddr wp i) 4 0 ∧ InRange (threadOf d wp i) threadBytes q) ∨
     InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q) ∨ (2 ≤ T ∧ (StartMem σ T tbs q ∨ ThreadGot q))
 
 /-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
@@ -1201,7 +1203,8 @@ goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's
 memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
 address, apart from the GOT slots; and, with two threads or more, std's statics in place (`StaticsReady`, `StdUsable`), none of them in
-`POOL`, `TOPOLOGY` or `GLOBAL_PANIC_COUNT`. That the runtime owns none of these statics after the setup, so that a dispatch can ask it
+`POOL`, `TOPOLOGY` or `GLOBAL_PANIC_COUNT`; and, as the setup calls `Once::call`, `__errno_location`'s GOT slot in place
+(`OnceErrnoSlot`), the direction flag clear and RSP `8` modulo `16`. That the runtime owns none of these statics after the setup, so that a dispatch can ask it
 (`WorkerMem`), follows: `NoGift`. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
   ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
@@ -1210,7 +1213,8 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
       (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
       GotApart (addrOf poolLabel) 16 ∧
       (2 ≤ T → StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
-        InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p) m))
+        InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p) m) ∧
+      OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
     (fun m m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
         (fun p ↦ InRange (addrOf poolLabel) 16 p ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) p)) m m' ∧
       σ'.tls 0 = σ.tls 0 ∧
