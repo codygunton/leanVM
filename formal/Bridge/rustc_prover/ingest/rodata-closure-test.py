@@ -95,7 +95,9 @@ def main() -> int:
     def case(name: str, got: tuple[int, str], rc_want: int, phrase: str | None = None) -> str:
         code, rep = got
         ok = code == rc_want and (phrase is None or phrase in rep)
-        results.append((name, ok, f"rc {code}, want {rc_want}" + (f", phrase {phrase!r}" if phrase else "")))
+        why = "" if ok else " | " + " | ".join(
+            ln.strip() for ln in rep.split("contracts expected clean are not:", 1)[-1].splitlines()[1:7])
+        results.append((name, ok, f"rc {code}, want {rc_want}" + (f", phrase {phrase!r}" if phrase else "") + why))
         return rep
 
     def no_jt(label):
@@ -221,8 +223,10 @@ def main() -> int:
     assumed = dict(clean_run, assumes=callees)
     rep = case("fixture: segments::run assumes its callees, no entries for them",
                check(asm, fixture(assumed, pv_e), fdump), 1, "MISSING: no whole-function contract entry")
+    own = section(rep, "cpu::segments::run")
     results.append(("fixture: segments::run's own labels all stated under assumes",
-                    "**missing from the lists: 0**" in section(rep, "cpu::segments::run"), "its own missing 0"))
+                    "**missing from the lists: 0**" in own, "its own missing 0 | " + " | ".join(
+                        ln.strip() for ln in own.splitlines() if "missing" in ln or ln.startswith("  - `"))[:1500]))
 
     def with_callees(clean: bool) -> dict:
         c = fixture(assumed, pv_e)
