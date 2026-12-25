@@ -237,7 +237,7 @@ theorem foldPre1 : FoldLadder.FoldPre rt SW 160 σF cF [] 0x12000 1 1 sF := by
     bufW := (word_ent 12 (by decide +kernel) _ (by decide +kernel) (by decide +kernel) :
       WordAt dm 0x10020 8 (0x12000 : BitVec 64).toNat)
     lenW := (word_ent 13 (by decide +kernel) 1 (by decide +kernel) (by decide +kernel) : WordAt dm 0x10028 8 1)
-    capPos := by decide +kernel
+    lenPos := by decide +kernel
     lenCap := le_rfl
     live := by simp [σF]
     cur := fun i hi ↦ by

@@ -606,7 +606,7 @@ theorem pathB (hp : Placed code k)
       have := hw32 (o := 48) (by omega) fun t ht ↦ (l41Writes_find t ht).2.2.2
       rwa [show (Sym.reg .r14).eval env4 = BitVec.ofNat 64 n from hr144, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hn64] at this
-    capPos := by omega
+    lenPos := by omega
     lenCap := le_rfl
     live := by rw [hlive1]; exact List.mem_cons_self
     cur := hcur
@@ -652,8 +652,8 @@ theorem pathB (hp : Placed code k)
       rw [hk5 .rdi (by simp), hrdi4, hrsi5]
       exact FoldLadder.Apart.symm' (FoldLadder.Apart.mono' (Apart.sub_left (o := 32) (areaF hoA)
         (ProverX64V3Clmul.Calib.frame_noWrap hst160) (by omega)) (by omega) le_rfl) }
-  refine call_leafS (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
-    hfpre (fun st6 hpc6 hrsp6 hpost6 ↦ ?_) fun st h ↦ .done _ (.inr h)
+  refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
+    hfpre fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   obtain ⟨hsv6, hdf6, hval6, σ2, Ffold, hlive2⟩ := hpost6
   rw [hk5 .rdi (by simp), hrdi4] at hval6 Ffold
   set m5 := st6.data with hm5def

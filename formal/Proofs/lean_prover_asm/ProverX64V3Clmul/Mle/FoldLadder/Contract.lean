@@ -14,9 +14,9 @@ bytes `out` at RDI; `cur` by reference to its 24-byte header `(capacity, pointer
 (the caller's copy, which the function only reads); `point` at RDX with its length in RCX. Per
 coordinate `p` of `point`, the length halves and `cur[i] = interp(cur[2i], cur[2i + 1], p)` for
 `i` below it, in place (`ProverAsm.Mle.foldLadder`); then `cur[0]` is the result, and the buffer
-goes back to the allocator by a tail call of `free` through its GOT slot. Its panic
-(`panic_bounds_check` on an empty `cur`, and the loop's bounds checks, which never fail) is a stop
-entry, so the contract is a `SpecOrStop`.
+goes back to the allocator by a tail call of `free` through its GOT slot. It never reaches its
+panics: `panic_bounds_check` needs an empty `cur` (`lenPos`), and the loop's bounds checks never
+fail. So the contract is a `Spec`.
 
 The layout, from the pinned assembly (`.LBB761`): the header's words at `0(%rsi)` (capacity,
 `cmpq $0, (%rdx)` at the end), `8(%rsi)` (the buffer) and `16(%rsi)` (the length); `cur[i]` the
@@ -27,7 +27,7 @@ the frame six pushes and `subq $24, %rsp`, the header's and the result's pointer
 `8(%rsp)` and `16(%rsp)`.
 
 `FoldPre rt S Sc σ c point buf cap len m`: the runtime's precondition with `S` bytes of stack below
-the entry's RSP, `80` of them for the frame and `Sc` for `free`; the header's words; `0 < cap`,
+the entry's RSP, `80` of them for the frame and `Sc` for `free`; the header's words; `0 < len`,
 `len ≤ cap` and the buffer's block of `24 · cap` bytes live; `cur[i] = c i` for `i < len`; `point`
 at RDX; the table; `out`, the header, `point` and the table data memory apart from the stack, the
 runtime's memory and its GOT (`Area`), and from the buffer's block; `out` apart from the header;
@@ -69,7 +69,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c 
   capW : WordAt m.dmem (reg m .rsi) 8 cap
   bufW : WordAt m.dmem (reg m .rsi + 8#64) 8 buf.toNat
   lenW : WordAt m.dmem (reg m .rsi + 16#64) 8 len
-  capPos : 0 < cap
+  lenPos : 0 < len
   lenCap : len ≤ cap
   live : (buf, 24 * cap) ∈ σ.live
   cur : ∀ i < len, EAt m.dmem (buf + BitVec.ofNat 64 (24 * i)) (c i)
@@ -100,9 +100,9 @@ def FoldPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Prover
       σ'.live = σ.live.erase (buf, 24 * cap)
 
 /-- **`fold_ladder`'s contract** (`FoldLadderSpec`), its callee `free` with `Sc` bytes of stack:
-for every runtime state, `cur`, `point` and header. -/
+for every runtime state, nonempty `cur`, `point` and header, it returns. -/
 def FoldLadderSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ S σ c point buf cap len, SpecOrStop (Kraken.label! Field.MultilinearFoldLadder.entryLabel)
+  ∀ S σ c point buf cap len, Spec (Kraken.label! Field.MultilinearFoldLadder.entryLabel)
     (FoldPre rt S Sc σ c point buf cap len) (FoldPost rt S σ c point buf cap len)
 
 end

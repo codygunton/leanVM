@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Mle.MleEval.CRows
 From `L24` (247, `AtC247`): `wL24` writes the rows' `Vec` `(R, buf, R)` at `24(%rsp)` and calls
 `fold_ladder(out, &vec, point[L..])`, which folds the rows by the remaining coordinates into the
 result and frees `buf`. `fold_c` ends at 261 (`AtC261`) with the value at the result
-(`mleValue_ge3`), or at a stop.
+(`mleValue_ge3`).
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
@@ -56,12 +56,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Na
   {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
   {Lc : Nat → BitVec 64 × Nat} {p buf : BitVec 64}
 
-/-- **`fold_ladder` on the rows**: from `L24`, to 261 (`AtC261`) or a stop. -/
+/-- **`fold_ladder` on the rows**: from `L24`, to 261 (`AtC261`). -/
 theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState}
     (H : AtC247 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc Lc p buf st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
     (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc' Lc
       p st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -276,7 +276,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       have := hw32 (o := 48) (by omega) fun t ht ↦ (l24Writes_find t ht).2.2.2
       rwa [show (Sym.reg .rcx).eval env = BitVec.ofNat 64 (rOf n) from H.rcx, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hRn] at this
-    capPos := by omega
+    lenPos := by omega
     lenCap := le_rfl
     live := H.bufLive
     cur := fun x hx ↦ FillDbl.eAt_of_agree (H.rows x hx) fun t ht ↦ hs1 _ fun hin ↦ by
@@ -330,9 +330,9 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       rw [hk1 .rdi (by simp), H.rdi, hrsi1]
       exact FoldLadder.Apart.symm' (FoldLadder.Apart.mono' (Apart.sub_left (o := 32) (areaF hoA)
         hfnw (by omega)) (by omega) le_rfl) }
-  refine call_leafS (l := Field.MultilinearFoldLadder.entryLabel) hpc1
+  refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc1
     (hfold (S - 160) σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n))
-    hfpre (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
+    hfpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hsv2, hdf2, hval2, σ2, Ff, hl2⟩ := hpost
   set m2 := st2.data with hm2def
   rw [hk1 .rdi (by simp), H.rdi] at hval2 Ff
