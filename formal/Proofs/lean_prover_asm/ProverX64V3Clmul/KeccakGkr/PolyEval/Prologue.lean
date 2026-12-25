@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
+public import ProverX64V3Clmul.Shim.Spec
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 /-!
@@ -8,8 +9,9 @@ public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 **`prologue`**: from the entry, `b0` saves the callee-saved registers in the frame and calls
 `powers(&mut vec, &s, 8 n_bytes)` with the vector at offset 376 of the stack region; `powers` meets
-its contract (`PowersSpec`) or stops. On its return the machine is at `b1`, `In` with the runtime in
-the state `powers` leaves (`LiveP`: `powers`' buffer live for `n_bytes > 0`), RBX `out`.
+its contract (`PowersSpec`) or stops on an allocation failure. On its return the machine is at
+`b1`, `In` with the runtime in the state `powers` leaves (`LiveP`: `powers`' buffer live
+for `n_bytes > 0`), RBX `out`.
 
 `powers`' precondition comes from `PolyEvalPre`'s: its areas are `PolyEvalPre`'s, apart from the
 stack the pushes write (`Area.shift`, `Area.same`).
@@ -19,6 +21,7 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
+open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
@@ -26,7 +29,8 @@ set_option Elab.async false
 
 /-- **`powers`' contract**, for the runtime `rt` with `S` bytes of stack for `malloc`. -/
 def PowersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x, SpecOrStop (Kraken.Labels.label! powersSym) (PowersPre rt S σ x) (PowersPost rt S σ x)
+  ∀ σ x, Shim.SpecOrAlloc (Kraken.Labels.label! powersSym) (PowersPre rt S σ x)
+    (PowersPost rt S σ x)
 
 /-- The live blocks after `powers`: its buffer of `192 n` bytes for `n > 0`. -/
 def LiveP (σ : RtState) (m0 : MachineData) (pbuf : BitVec 64) (σc : RtState) : Prop :=
@@ -200,7 +204,7 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
 
 /-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`. -/
 theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
-    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
       LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
@@ -234,8 +238,8 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     simp [Sym.eval, Env.base, regsOf] at this
     exact this
   have hrsi1 : reg st1.data .rsi = reg m0 .rsi := hm1.regs .rsi _ hr_si
-  have hn8 : (reg m0 .rdx).toNat < 2 ^ 55 := P.n
-  have hn8' : nOf m0 < 2 ^ 55 := P.n
+  have hn8 : (reg m0 .rdx).toNat < 2 ^ 50 := P.n
+  have hn8' : nOf m0 < 2 ^ 50 := P.n
   have hrdx1 : reg st1.data .rdx = BitVec.ofNat 64 (8 * nOf m0) := by
     show st1.data.regs.get64 .rdx = _
     rw [hm1.regs .rdx _ hr_dx]
