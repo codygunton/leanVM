@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRo
 public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
+public import ProverX64V3Clmul.Execute.SegRun.Top.Held
 public import ProverX64V3Clmul.Execute.LoopEntry
 public import Elf.X64.Sym.LoadBytes
 
@@ -181,17 +182,29 @@ theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
     (SegWalk.VecHdrAt.agree hv fun k hk ↦
       (hag _ (slot_in hj (show k < outBytes by unfold outBytes; omega))).symm)
 
-/-- **`OutsHeld` where memory agrees** (`d` to `d'`) on the g-power table's bytes and the capacity
-in the frame and on the function's blocks. -/
+/-- **`OutsHeld` where memory agrees** (`d` to `d'`) on the g-power table's bytes, the capacity and the
+words of `OwnHeld` in the frame, the `Run`'s counts' length and the function's blocks. -/
 theorem OutsHeld.agree {yp : WalkState GPow} {own : List Region} {ob : BitVec 64}
     {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsHeld c yp own ob obl L d)
     (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
     (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
+    (hf : ∀ r ∈ heldW, SegWalk.AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
+    (hr : SegWalk.AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x) :
     OutsHeld c yp own ob obl L d' := by
   obtain ⟨hg, hgA, hgs, hgo⟩ := h.table
   refine ⟨h.sub, h.fresh, h.apart, h.kitOff, ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs, hgo⟩,
-    h.cap.of_agree hc⟩
+    h.cap.of_agree hc, h.held.imp fun _ ⟨buf, hH, e⟩ ↦
+      ⟨buf, hH.agree hf hr (ho _ hH.table_sub), e⟩, ?_⟩
+  swap
+  · obtain ⟨hh, buf, hH, rfl, rfl⟩ := h.held
+    obtain ⟨m, h1, h2⟩ := h.counts
+    have hob : [(hh.ob, outBytes * hh.cap)] ⊆ own := fun b hb ↦
+      (hH.mem b).mpr (.inl (by rw [List.mem_singleton.mp hb]; simp [Hdrs.all, Hdrs.vecs]))
+    refine ⟨m, h1.of_agree hr, fun i hi ↦ (h2 i hi).of_agree fun k hk ↦
+      ho _ hob _ ⟨_, List.mem_singleton_self _, ?_⟩⟩
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact slot_in hi (show 40 + k < 584 by omega)
   rcases hq with hq | hq
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
     exact ht i hi
@@ -377,7 +390,12 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
         · exact hS.safe x (hM.env.1.kit_safe (.inr hx))
       refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits,
         hobj.step hL hso hM.env.1 hbl hS, fun i g hg ↦ ?_, hob,
-        OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, fw h24 (by omega) (by omega),
+        OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+          (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) ∧
+            (r.1 + r.2 ≤ 168 ∨ 176 ≤ r.1) ∧ (r.1 + r.2 ≤ 240 ∨ 248 ≤ r.1)) r hr))
+          (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
+            (by simp [objRegions]) (countsLen_in hi))) inOwn,
+        fw h24 (by omega) (by omega),
         fw h104 (by omega) (by omega), fw h16 (by omega) (by omega), ?_,
         fw h176 (by omega) (by omega)⟩
       · have hi : i < gs.length := by
@@ -740,7 +758,10 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hAlive))) a1
           (hnwO _ (List.mem_append_right _ (List.mem_singleton_self _))) hx hin) hs.2
     refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_, hob,
-      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn,
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+        (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) r hr))
+        (fun i hi ↦ ag _ (notA (c.ra, runBytes) (by simp) _ (countsLen_in hi))
+          (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

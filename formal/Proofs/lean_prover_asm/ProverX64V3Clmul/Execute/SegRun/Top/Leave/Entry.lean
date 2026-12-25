@@ -27,10 +27,12 @@ open ProverAsm.Commit.X64 (InRange.exists)
 @[expose] public section
 
 /-- **The call's entry**: `segments::run`'s precondition, and what the pool's environment reads is not
-`TABLE`'s (the first half of `Join`'s `EnvOff` at the entry, whose producer has both). -/
+`TABLE`'s, nor is the plan's first word, which the call does not write either (`Join`'s `TableOff` at the
+entry, and `planHead_static`). -/
 structure EntryPre [Host] (c : Ctx) : Prop extends
     SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 where
   tabReads : ∀ q, c.E.reads c.m0 q → ¬ TableMem c.tb0 q
+  planOff : ∀ q, InRange c.pl 8 q → ¬ TableMem c.tb0 q ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q
 
 /-- **A byte static at the entry** (`Serial.St`). -/
 abbrev Static [Host] (c : Ctx) (p : BitVec 64) : Prop := St c c.σ0 c.bl0 c.tb0 c.m0.dmem p
@@ -44,6 +46,54 @@ variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr
 
 /-- What the call writes itself at the entry, its stack aside, is what the walk writes. -/
 theorem walkW_of_wable (h : InRegions (objRegions c ++ c.bl0) p) : WalkMem.WalkW c.m0 c.bl0 p := h
+
+/-- The call writes none of the plan's first word itself (`EntryPre.planOff`'s second half). -/
+theorem planHead_static (hL : Layout c)
+    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (hq : InRange c.pl 8 p) : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun ⟨r, hr, hin⟩ ↦ by
+  have h48 : InRange c.pl 48 p := Nat.lt_of_lt_of_le hq (by decide)
+  have hpl : NoWrap c.pl 48 := hL.noWrap (c.pl, 48) (by simp [baseRegions])
+  have off : ∀ {i : Nat} {r' : Region}, i ∈ wIdx → i ≠ 2 → r' ∈ objRegions c →
+      (baseRegions c)[i]? = some r' → ¬ InRange r'.1 r'.2 p := fun hi hne hr' e h' ↦
+    not_inRange_both (hL.apart _ 2 _ (c.pl, 48) hi hne e rfl) (hL.objs_noWrap _ hr') hpl h' h48
+  rcases List.mem_append.mp hr with hr | hr
+  · have hr' : r ∈ objRegions c := hr
+    have hr2 := hr'
+    simp only [objRegions, List.mem_cons, List.not_mem_nil, or_false] at hr2
+    rcases hr2 with rfl | rfl | rfl | rfl
+    · exact off (i := 1) (by decide) (by decide) hr' rfl hin
+    · exact off (i := 3) (by decide) (by decide) hr' rfl hin
+    · exact off (i := 4) (by decide) (by decide) hr' rfl hin
+    · exact off (i := 5) (by decide) (by decide) hr' rfl hin
+  · exact (h.planHead p hq).2.1 ⟨r, hr, hin⟩
+
+/-- The read-only image is static at the entry. -/
+theorem image_static0 (hpre : EntryPre c) (hp : InRegions segRunImageRegions p) : Static c p :=
+  image_static (d := c.m0.dmem) hpre.toSegRunPre hp
+
+/-- The shared reads are static at the entry. -/
+theorem reads_static0 (hpre : EntryPre c) (hp : c.K.reads p) : Static c p :=
+  reads_static (d := c.m0.dmem) hpre.toSegRunPre hp
+
+/-- The read-only bytes are static at the entry. -/
+theorem roByte_static0 (hpre : EntryPre c) (hp : RoByte c p) : Static c p := by
+  rcases hp with hp | hp | hp
+  · exact image_static0 hpre hp
+  · exact reads_static0 hpre hp
+  · obtain ⟨h1, -, h3, h4⟩ := hpre.planHead p hp
+    exact ⟨⟨h1, h3⟩, h4, (hpre.planOff p hp).2, (hpre.planOff p hp).1⟩
+
+/-- **`DispOff` at the entry.** -/
+theorem dispOff_entry (hpre : EntryPre c) : DispOff c c.m0.dmem := by
+  refine ⟨fun q ⟨r, hr, hin⟩ ↦ ?_, fun q ⟨r, hr, hin⟩ ↦ ?_⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact (hpre.runRo.2.2 q ⟨r, hr, hin⟩).2.2
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (ProverX64V3Clmul.Execute.ExecOnce.RoPlaced.byte hpre.segRo.2.1 ⟨r, hr, hin⟩).2.2.2.2.2.1
+      · exact (ProverX64V3Clmul.Execute.ExecOnce.RoPlaced.byte hpre.segPools.2 ⟨r, hr, hin⟩).2.2.2.2.2.1
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact (ProverX64V3Clmul.Execute.ExecOnce.RoPlaced.byte hpre.segRo.2.1 ⟨r, hr, hin⟩).2.2.2.2.2.2.1
+    · exact (ProverX64V3Clmul.Execute.ExecOnce.RoPlaced.byte hpre.segPools.2 ⟨r, hr, hin⟩).2.2.2.2.2.2.1
 
 /-- **`Sofar` at the entry.** -/
 theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := by
@@ -93,7 +143,10 @@ theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem :=
         (c.E.reads_own _ _ _ q hpre.pool hq).2⟩
       wOk := fun q hq ↦ ?_
       tabReads := hpre.tabReads
-      tabSrc := fun b hb ↦ by rw [hn] at hb; cases hb }
+      tabSrc := fun b hb ↦ by rw [hn] at hb; cases hb
+      image := fun q hq ↦ have hs := roByte_static0 hpre hq
+        ⟨⟨hs.1.1, hs.1.2, hs.2.1, hs.2.2.1⟩, hs.2.2.2, rfl⟩
+      dispOff := dispOff_entry hpre }
   · rw [hn, List.append_nil]
     constructor
     · intro h
@@ -130,15 +183,6 @@ theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem :=
       rcases List.mem_append.mp hr with hr | hr
       · exact hmap r hr i hi
       · exact (hpre.live r hr).2.1 i hi
-
-/-- The read-only image is static at the entry. -/
-theorem image_static0 (hpre : EntryPre c) (hp : InRegions segRunImageRegions p) :
-    Static c p :=
-  image_static (own := []) (by rw [List.append_nil]; exact Sofar.entry hpre) hpre.toSegRunPre hp
-
-/-- The shared reads are static at the entry. -/
-theorem reads_static0 (hpre : EntryPre c) (hp : c.K.reads p) : Static c p :=
-  reads_static (d := c.m0.dmem) hpre.toSegRunPre hp
 
 /-- The plan's first word is static at the entry, off `TABLE`. -/
 theorem plan_static0 (hpre : EntryPre c) (hp : InRange c.pl 8 p) (ht : ¬ TableMem c.tb0 p) :

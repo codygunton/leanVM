@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsP
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `free(B)`, from `cBcmp` to the seeds' check
@@ -40,40 +41,6 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {tb : Option GPowHdr} {d d' : DataM
 
 /-! ## The runtime after a free -/
 
-/-- **The callees' environment with the runtime at `σ'`**, memory fixed, when `σ'` owns none of the
-bytes the environment is about (`RunFoot`, the workers' kit's) and `TABLE`'s blocks are live. -/
-theorem RunEnv.swapOn (h : RunEnv c σ tb d)
-    (hno : ∀ q, RunFoot c tb q ∨ InRegions c.KS.ro q ∨ c.KS.reads q → ¬ σ'.own q)
-    (hlt : ∀ g, tb = some g → ∀ x ∈ g.blocks babyTable, x ∈ σ'.live) : RunEnv c σ' tb d := by
-  obtain ⟨hl, hf, hfa⟩ := h.consts.1
-  have f5 : ∀ q, ConstByte q → ¬ σ'.own q := fun q hq ↦
-    hno q (.inl (.inr (.inr (.inr (.inr (.inl hq))))))
-  refine ⟨h.shared, fun q hq ↦ ?_, h.jt, h.wconsts, h.roTable, h.constsTable, fun r hr ↦ ?_,
-    ⟨⟨fun l hlm ↦ ⟨(hl l hlm).1, (hl l hlm).2.1, (hl l hlm).2.2.1, (hl l hlm).2.2.2.1, fun i hi ↦
-        f5 _ (.inl ⟨l, hlm, inRange_off0 hi⟩)⟩,
-      hf, hfa.1, hfa.2.1, fun i hi ↦ f5 _ (.inr (inRange_off0 hi))⟩, h.consts.2.1,
-      ⟨h.consts.2.2.1.1, h.consts.2.2.1.2.1, fun i hi ↦
-        hno _ (.inl (.inr (.inr (.inr (.inr (.inr (.inl (inRange_off0 hi))))))))⟩, h.consts.2.2.2⟩,
-    ⟨DlogTableAt.swap h.table.1 (fun q ⟨r, hr, hin⟩ ↦ ?_) hlt, h.table.2.1, h.table.2.2⟩,
-    ⟨⟨h.errConsts.1.1, fun r hr ↦ ⟨(h.errConsts.1.2 r hr).1, (h.errConsts.1.2 r hr).2.1, fun i hi ↦
-      hno _ (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨r, hr, inRange_off0 hi⟩))))))))⟩⟩,
-      h.errConsts.2⟩, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
-  · obtain ⟨h1, -, h3, h4⟩ := h.readsOk q hq
-    exact ⟨h1, hno q (.inl (.inl hq)), h3, h4⟩
-  · obtain ⟨h1, h2, h3, -⟩ := h.ro r hr
-    exact ⟨h1, h2, h3, fun i hi ↦
-      hno _ (.inl (.inr (.inr (.inr (.inl ⟨r, hr, inRange_off0 hi⟩)))))⟩
-  · rw [List.mem_singleton] at hr
-    subst hr
-    exact hno q (.inl (.inr (.inl (.inl hin))))
-  · obtain ⟨⟨h1, h2, h3, -⟩, h4⟩ := h.runRo q hq
-    refine ⟨⟨h1, h2, h3, fun i hi ↦
-      hno _ (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨q, hq, ?_⟩))))))))⟩, h4⟩
-    rw [runRoData_len q hq]
-    exact inRange_off0 hi
-  · obtain ⟨h1, -, h3⟩ := h.kitSafe q hq
-    exact ⟨h1, hno q (.inr hq), h3⟩
-
 /-- **`Prediction::args`' environment with the runtime at `σ'`**, which owns none of its bytes. -/
 theorem ArgsEnv.swapOn (h : ArgsEnv c σ d) (hno : ∀ q, ArgsFoot q → ¬ σ'.own q) :
     ArgsEnv c σ' d := by
@@ -84,52 +51,21 @@ theorem ArgsEnv.swapOn (h : ArgsEnv c σ d) (hno : ∀ q, ArgsFoot q → ¬ σ'.
   rw [argsConsts_len q hq]
   exact inRange_off0 hi
 
-/-- **The objects with the runtime after a free of `b`**, memory fixed: it owns also `b`'s bytes
-(`hown`), which the objects do not read (`hoff`); the live blocks are the same but `b` (`hl1`,
-`hl2`), none of the objects' or `TABLE`'s. As `ObjsHeld.swap`. -/
+/-- **The objects with the runtime after a free of `b`** (`ObjsHeld.swapOffs`). -/
 theorem ObjsHeld.swapOff {w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {bl : List Region} (ho : ObjsHeld c σ tb d w es bl) {b : Region}
     (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ InRange b.1 b.2 q)
     (hl1 : ∀ x ∈ σ.live, x ≠ b → x ∈ σ'.live) (hl2 : ∀ x ∈ σ'.live, x ∈ σ.live)
     (hbl : ∀ x ∈ bl, x ≠ b) (htb : ∀ g, tb = some g → ∀ x ∈ g.blocks babyTable, x ≠ b)
-    (hoff : ∀ q, ObjsFoot c tb d bl q → ¬ InRange b.1 b.2 q) : ObjsHeld c σ' tb d w es bl := by
-  obtain ⟨hm, hs', ent, hc, pcs, rh, hk, hM, hR, hE, h240, hRS, hV, hH, hbe, hEG⟩ := ho
-  have hmb : ∀ x ∈ hm.blocks (gless w.1), x ∈ bl := fun x hx ↦ by
-    rw [hbe]
-    simp only [List.mem_append]
-    exact .inl (.inl (.inl (.inl hx)))
-  refine ⟨hm, hs', ent, hc, pcs, rh, hk, ?_, hR, hE, h240, hRS, hV, hH, hbe, ?_⟩
-  · refine hM.frame (d' := d) (fun _ h ↦ h) (fun _ _ ↦ rfl)
-      (fun x hx ↦ hl1 x (hM.live x hx).1 (hbl x (hmb x hx)))
-      (fun g hg x hx ↦ hl1 x ?_ (htb g hg x hx)) (fun x hx hnx ↦ absurd (hl2 x hx) hnx) hown
-      fun q hq ↦ ⟨fun hf ↦ ?_, fun ht ↦ hoff q (.inr (.inr (.inr (.inr (.inr (.inl ht)))))) hq⟩
-    · subst hg
-      exact ((tableBlocks_live hM.table) x hx).1
-    · rcases hf with ⟨r, hr, hin⟩ | ⟨hz, hin⟩
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact hoff q (.inl hin) hq
-        · exact hoff q (.inr (.inr (.inr (.inl ⟨r, hmb r hr, hin⟩)))) hq
-      · obtain ⟨h1, h2⟩ := links_words hM.full
-        rw [hz] at h2
-        exact hoff q (.inr (.inr (.inr (.inr (.inr (.inr ⟨hm.ctrl, h1, h2, hin⟩)))))) hq
-  · intro ctrl h1 h2
-    obtain ⟨a1, a2, a3, a4, a5⟩ := hEG ctrl h1 h2
-    refine ⟨a1, a2, fun q hq hoq ↦ ?_, a4, fun r hr ↦ ?_⟩
-    · obtain ⟨r, hr, hin⟩ := id hq
-      rw [List.mem_singleton] at hr
-      subst hr
-      rcases hown q hoq with h | h | h
-      · exact a3 q hq h
-      · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-        refine isSome_isNone ?_ h
-        rw [a2 i (by simpa using hi)]
-        rfl
-      · exact hoff q (.inr (.inr (.inr (.inr (.inr (.inr ⟨ctrl, h1, h2, hin⟩)))))) h
-    · rcases List.mem_append.mp hr with hr | hr
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact a5 _ (List.mem_append_left _ List.mem_cons_self)
-        · exact a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (hl2 r hr)))
-      · exact a5 _ (List.mem_append_right _ hr)
+    (hoff : ∀ q, ObjsFoot c tb d bl q → ¬ InRange b.1 b.2 q) : ObjsHeld c σ' tb d w es bl :=
+  have one : ∀ {q}, InRegions [b] q → InRange b.1 b.2 q := fun ⟨r, hr, hin⟩ ↦ by
+    rw [List.mem_singleton] at hr
+    exact hr ▸ hin
+  ho.swapOffs (bs := [b])
+    (fun q hq ↦ (hown q hq).imp_right (Or.imp_right fun h ↦ ⟨b, List.mem_singleton_self _, h⟩))
+    (fun x hx hn ↦ hl1 x hx fun e ↦ hn (List.mem_singleton.mpr e)) hl2
+    (fun x hx h ↦ hbl x hx (List.mem_singleton.mp h))
+    (fun g hg x hx h ↦ htb g hg x hx (List.mem_singleton.mp h)) fun q hq h ↦ hoff q hq (one h)
 
 /-- **The frame across a free** from RSP `R - 8` of `b`, a block of the call's (`Sofar.frame_word`,
 byte by byte). -/
@@ -291,7 +227,9 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
       hk fun x hx ↦ hfs x (ObjsFoot.safe hL hso hH.env.1 hobj
         (fun r hr ↦ hbl r (List.mem_append_left _ hr)) hx) (nO x hx)
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
-      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) inOwn,
+      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
+        (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
+          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by

@@ -173,9 +173,14 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       Kept st.data.dmem d' → SameOutside st.data.dmem d' (fun q ↦ σ.own q ∨
         scratch c.m0 (c.S + segRunFrame) q ∨ InRegions (bl ++ own) q ∨ TableMem tb' q ∨
         PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q ∨ (st.data.dmem.get? q).isNone) →
+      (∀ q, σ'.own q → σ.own q ∨ (st.data.dmem.get? q).isNone) → (∀ b ∈ σ.live, b ∈ σ'.live) →
+      LiveApart σ' d' → (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+        (st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
+      HoleKept (c.virt st.data.dmem) (c.virt d') →
       c.E.Ok σ' (c.virt d') c.threads ∧
         (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
-        ∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b)
+        (∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b) ∧ DispOff c d')
+    (hWpR : ∀ q, RoByte c q → ¬ PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q)
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st := by
@@ -372,7 +377,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     · exact .inr (.inl h)
     · exact .inr (.inr h)
   have hsc0 : ∀ q, scratch M 0 q → False := fun q hq ↦ by unfold scratch InRange at hq; omega
-  obtain ⟨hpool', hreads, hneeds⟩ := hEnv σ' tb' s4.data.dmem (hE.pool hT2) hk fun q hq ↦
+  obtain ⟨hpool', hreads, hneeds, hdo'⟩ := hEnv σ' tb' s4.data.dmem (hE.pool hT2) hk (fun q hq ↦
     hsoC q fun hx ↦ hq (by
       rcases hx with h | h | h | h
       · exact .inl h
@@ -382,9 +387,11 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
         · exact .inr (.inr (.inl h))
         · exact .inr (.inr (.inr (.inl h)))
         · exact .inr (.inr (.inr (.inr (.inl h))))
-      · exact .inr (.inr (.inr (.inr (.inr h)))))
+      · exact .inr (.inr (.inr (.inr (.inr h))))))
+    hgift' (fun b hb ↦ (hliveC b).2 (.inr (.inl hb))) hpostC.2.2.1
+    (fun b hb hn i hi ↦ ((hnewC b hb hn).2.2 i hi).1.elim .inl fun h ↦ h.elim .inr False.elim) hholeC
   have hS := hso.callE (S' := 0) (G := G) (m := M) (m' := s4.data) rfl (fun q hq ↦ (hsc0 q hq).elim)
-    hG hWpW htb0 hstep htb4 hpool' hreads hneeds hpostC hgift' hholeC hnewC hnbN htN hliveC
+    hG hWpW htb0 hstep htb4 hpool' hreads hneeds hWpR hdo' hpostC hgift' hholeC hnewC hnbN htN hliveC
   -- a byte of the call's blocks is none of the join's writes
   have hpubB : ∀ q, InRegions (bl ++ own) q → ¬ PubSet segK dc st.data q := fun q hq hpb ↦ by
     obtain ⟨h1, h2⟩ := hBf q (.inl hq)
@@ -466,7 +473,9 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
   refine ⟨own ++ nb, σ', tb', ⟨⟨⟨hD.pc, by rw [hD.rsp, hR]⟩, hD.df, hsaved, ?_⟩, hL.pass, hL.passE,
     hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl',
     (hD.regs (.rbx, .kept .rbx) (List.mem_singleton.mpr rfl)).trans hbx, hsegs,
-    hK.ran hLy hpre0 hso E hPo hS hnbm hOd⟩
+    hK.ran hLy hpre0 hso E hPo hS hnbm (fun b hb ↦ ((hlive b).1 (List.mem_filter.mp hb).1).elim
+      (fun h ↦ absurd h (hnbN b hb).1) fun h ↦ h.elim (fun ⟨j, hj, hb'⟩ ↦ ⟨j, hj, hb'⟩) fun h ↦
+        absurd h (hnbN b hb).2) hOd⟩
   · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
@@ -535,9 +544,14 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
       Kept st.data.dmem d' → SameOutside st.data.dmem d' (fun q ↦ σ.own q ∨
         scratch c.m0 (c.S + segRunFrame) q ∨ InRegions (bl ++ own) q ∨ TableMem tb' q ∨
         PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q ∨ (st.data.dmem.get? q).isNone) →
+      (∀ q, σ'.own q → σ.own q ∨ (st.data.dmem.get? q).isNone) → (∀ b ∈ σ.live, b ∈ σ'.live) →
+      LiveApart σ' d' → (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+        (st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
+      HoleKept (c.virt st.data.dmem) (c.virt d') →
       c.E.Ok σ' (c.virt d') c.threads ∧
         (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
-        ∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b)
+        (∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b) ∧ DispOff c d')
+    (hWpR : ∀ q, RoByte c q → ¬ PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q)
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st :=
@@ -550,7 +564,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
         hff hrace hat hcom hBfJ hcg m hm).mono fun _ h ↦ h.imp_left (by
       rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
       exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
-    hpreJ hWpW hEnv hFoot
+    hpreJ hWpW hEnv hWpR hFoot
 
 #guard_axioms launch_pool_spec
 

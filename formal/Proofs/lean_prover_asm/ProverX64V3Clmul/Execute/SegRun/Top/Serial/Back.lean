@@ -111,12 +111,15 @@ theorem offTable_byte (ht : DlogTableAt σ d tb) (hla : LiveApart σ d) {rs : Li
   · exact not_inRange_both ((h r hr).2 g e y hy) hn (hla.2.2 y (table_live ht e hy)).2.1 hp hq
 
 /-- **The image's read-only data is static** at a cut that holds the precondition. -/
-theorem image_static (hso : Sofar c σ (bl ++ own) tb d)
+theorem image_static
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
     (hp : InRegions segRunImageRegions p) : St c σ bl tb d p := by
+  have hla : LiveApart σ d := h.rt.2.2.1
+  have hsw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) :=
+    noWrap_below h.rt.1.1 h.rt.1.2.1
   have tab : ∀ {rs : List Region}, OffTable tb rs → ∀ {r : Region}, r ∈ rs → NoWrap r.1 r.2 →
       InRange r.1 r.2 p → ¬ TableMem tb p := fun ho _ hr hn hq ↦
-    offTable_byte h.table.1 hso.apart ho hr hn hq
+    offTable_byte h.table.1 hla ho hr hn hq
   have placed : ∀ {rs : List Region}, RoPlaced c.E c.S σ bl tb (c.virt d) rs → InRegions rs p →
       St c σ bl tb d p := fun hR hq ↦ by
     obtain ⟨h1, h2, h3, h4, h5, -⟩ := hR.byte hq
@@ -137,26 +140,26 @@ theorem image_static (hso : Sofar c σ (bl ++ own) tb d)
     have hno := h.runRo.2.1 p hq
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨⟨hno, hb.1 i hi⟩,
-      ProverAsm.Commit.X64.not_inRange_of_apart' hb.2.2 hb.2.1 hso.stack_noWrap hin,
+      ProverAsm.Commit.X64.not_inRange_of_apart' hb.2.2 hb.2.1 hsw hin,
       hw.1, hw.2.1⟩
   rcases List.mem_append.mp hr with hr | hr
   swap
   · have hw := h.errConsts.2.2 p ⟨r, hr, hin⟩
     have ht := tab h.errConsts.2.1 hr (h.errConsts.1.2 r hr).1 hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    have hs := constArea_safe hso (h.errConsts.1.2 r hr) hin
+    have hs := constArea_safe0 hsw (h.errConsts.1.2 r hr) hin
       (errBytesAt_mapped h.errConsts.1.1 hr i hi)
     exact ⟨hs.1, hs.2, hw.1, ht⟩
   rcases List.mem_append.mp hr with hr | hr
   · have ht := tab h.roTable hr (h.ro r hr).2.1 hin
     have hw : ¬ WalkMem.WalkW (c.virt d) bl p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.1 r hr hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    have hs := constArea_safe hso ⟨(h.ro r hr).2.1, (h.ro r hr).2.2.1, (h.ro r hr).2.2.2⟩ hin
+    have hs := constArea_safe0 hsw ⟨(h.ro r hr).2.1, (h.ro r hr).2.2.1, (h.ro r hr).2.2.2⟩ hin
       ((h.ro r hr).1 i hi)
     exact ⟨hs.1, hs.2, hw, ht⟩
   have key : ConstArea σ (c.virt d) (c.S + segRunFrame) r.1 r.2 → (d.get? p).isSome →
       ¬ WalkMem.WalkW (c.virt d) bl p → St c σ bl tb d p := fun hA hm hw ↦
-    have hs := constArea_safe hso hA hin hm
+    have hs := constArea_safe0 hsw hA hin hm
     ⟨hs.1, hs.2, hw, tab h.constsTable hr hA.1 hin⟩
   rcases List.mem_append.mp hr with hr' | hr'
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr'
@@ -239,7 +242,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
   have hso := hB.before
   have hso' := hB.after
   have hk := hB.kept
-  have img : ∀ {q}, InRegions segRunImageRegions q → St c σ bl tb d q := image_static hso h
+  have img : ∀ {q}, InRegions segRunImageRegions q → St c σ bl tb d q := image_static h
   -- the pool's environment
   have hEs : ∀ q, c.E.reads (c.virt d) q → (c.virt d').dmem.get? q = (c.virt d).dmem.get? q :=
     fun q hq ↦ (hB.static (pool_static hso h hE hq)).1

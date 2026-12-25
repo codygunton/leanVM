@@ -13,6 +13,9 @@ prediction's, the bounds' and the table's: those are live at `Ready`, and it was
 (`LaunchFacts.outNew`). The constant pools and `Prediction::args`' data are off `TABLE`'s memory by
 `segments::run`'s precondition at `Ready` (`runRo`, `segRo`).
 
+Open hypothesis: the function's blocks by name at `Launch` (`hheld`, `OwnHeld`), which part (b)'s
+allocations give from `Ready.blocks`.
+
 The predicted starts and arguments fit their words by `Pass.fit`.
 -/
 
@@ -94,7 +97,9 @@ theorem launch_keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Ar
       (c.es0 ++ es') bl)
     (hLa : Launch c s t yp p n es' bl' own' σ' tb st)
     (hF : LaunchFacts c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-      (c.es0 ++ es') ob pg bl' own' σ' st.data) (hsub : ∀ b ∈ own, b ∈ own') :
+      (c.es0 ++ es') ob pg bl' own' σ' st.data) (hsub : ∀ b ∈ own, b ∈ own')
+    (hheld : ∃ h buf, OwnHeld c yp own' (fun _ ↦ False) h buf st.data.dmem ∧ h.ob = ob ∧
+      h.cap = segmentCount n c.threads) :
     LaunchKeep c yp p n ob pg (c.es0 ++ es') bl' own' σ' tb st.data.dmem ∧
       reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) := by
   have hso := hLa.base.sofar
@@ -124,7 +129,8 @@ theorem launch_keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Ar
         fun i hi ↦ (hso.obj_safe hL (r := (c.ra, runBytes)) (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)) (inRange_base_add hi)).1.2⟩ }
     objs := hF.objs
-    pages := ?_ }, hF.rbx⟩
+    pages := ?_
+    held := hheld }, hF.rbx⟩
   · obtain ⟨hc, hd, ha, h1, h2, h3, h4, h5⟩ := hR.pred
     obtain ⟨k1, k2⟩ := hF.go.pred hL hr.sofar h1 h2 (fun b hb ↦ howl b (h3 hb))
       (fun b hb ↦ howl b (h4 hb)) fun b hb ↦ howl b (h5 hb)

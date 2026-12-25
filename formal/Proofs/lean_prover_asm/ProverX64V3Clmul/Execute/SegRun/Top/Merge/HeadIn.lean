@@ -204,19 +204,28 @@ def HeadInWalk [Host] (c : Ctx) : Prop :=
       (∀ j < L, ∃ v, WordAt st.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) →
       Eventually (step1 Host.exe) (InPost c L nc nd ob cp dp fp nf sr dn st.data.dmem) st
 
-/-- **What the walk leaves when an output is `None`** (4355, `.LBB485_696`): the other outputs
-dropped (`drop_glue::<Out>`), so their blocks are no longer the function's; the `Mem` as it was; the
-outputs' `Vec` (`192`, `24`) and the g-power table (`1744`), which the tail frees. -/
-structure FailPost [Host] (c : Ctx) (yp : WalkState GPow) (n : Nat) (bl own : List Region)
-    (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
-  base : Base c 4355 σ (bl ++ own) tb st
+/-- **What the outputs' drops leave** at directive `i` (`drop_glue::<Out>`): their blocks are no longer
+the function's; the callees' environment and the objects, which hold `w` and the steps `es`, as they
+were; the function's other blocks by name, the outputs' `Vec` (`192`, `24`) among them, which the
+tail frees. -/
+structure DropPost [Host] (c : Ctx) (yp : WalkState GPow) (n i : Nat) (w : WalkState GPow)
+    (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c i σ (bl ++ own) tb st
   slots : ∃ it, HeadSlots c it st.data.dmem
-  mem : ∃ (h : MemHdrs) (y : Mem GPow), WalkMem.MemHeld σ st.data.dmem c.ma h y tb
+  env : RunEnv c σ tb st.data.dmem
+  objs : ObjsHeld c σ tb st.data.dmem w es bl
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
-  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own
-  outs : ∃ ob : BitVec 64, WordAt st.data.dmem (c.R + 192#64) 8 (segmentCount n c.threads) ∧
-    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
-    (ob, outBytes * segmentCount n c.threads) ∈ own
+  disj : Disjoint (bl ++ own)
+  held : ∃ h buf, OwnHeld c yp own (fun _ ↦ False) h buf st.data.dmem ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 h.ob.toNat ∧
+    WordAt st.data.dmem (c.R + 192#64) 8 h.cap ∧ h.cap = segmentCount n c.threads
+
+/-- **What the walk leaves when an output is `None`** (4355, `.LBB485_696`): the other outputs
+dropped (`DropPost`), the objects holding some state. -/
+def FailPost [Host] (c : Ctx) (yp : WalkState GPow) (n : Nat) (bl own : List Region)
+    (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop :=
+  ∃ w es'', DropPost c yp n 4355 w (c.es0 ++ es'') bl own σ tb st
 
 /-- **The walk from 2131 to 4355, some output `None`**: the scan stops at the first `None`, the
 outputs after it and then those before it are dropped, each by `drop_glue::<Out>` (`OutDropSpec`),
@@ -429,7 +438,8 @@ theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
 /-- **`MergeAt` across a leaf on frame words it does not name.** -/
 theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st)
     {W : List (Nat × Nat)} (hW : Below W) (hsl : ∀ o ∈ slotOffs, OffW W o 8)
-    (hmw : ∀ o ∈ mergeWords, OffW W o.1 o.2) (hat : c.At j st') (hdf : st'.data.df = false)
+    (hmw : ∀ o ∈ mergeWords, OffW W o.1 o.2) (hhw : ∀ o ∈ heldW, OffW W o.1 o.2)
+    (hat : c.At j st') (hdf : st'.data.df = false)
     (hk : Kept st.data.dmem st'.data.dmem)
     (hs : SameOutside st.data.dmem st'.data.dmem (InWords c W)) :
     MergeAt c j s t yp p n k es' bl own σ tb st' := by
@@ -483,7 +493,10 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
     refine ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.le, hM.merged, hM.fits,
       hM.objs.step hL hso h.env.1 (fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)) hS,
       hM.outs_agree fun i hi q hq ↦ ?_,
-      OutsHeld.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, hM.own,
+      OutsHeld.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide))
+        (fun r hr ↦ frameW_agree hso hW hs (heldW_le r hr) (hhw r hr))
+        (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
+          (by simp [objRegions]) (countsLen_in hi))) inOwn, hM.own,
       fw hM.base (by decide) (by decide), fw hM.stop (by decide) (by decide),
       fw hM.num (by decide) (by decide)⟩
     rcases hq with hq | hq | hq | hq
@@ -717,6 +730,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
@@ -773,7 +787,19 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
         obtain ⟨hg, hgA, hgs, hgo⟩ := hK.tableOff
         rw [hlen]
         refine ⟨hS.2.1, hK.fresh, hK.apart, hK.kitOff, ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs, hgo⟩,
-          q192⟩
+          q192, hK.held.imp fun _ ⟨buf, hH, e⟩ ↦ ⟨buf, hH.agree (fun r hr ↦ fa (heldW_le r hr)
+            ((by decide : ∀ r ∈ heldW, OffW inW r.1 r.2) r hr))
+            (fun i hi ↦ hSt.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions])
+              (countsLen_in hi))) (inOwn _ hH.table_sub), e⟩, ?_⟩
+        swap
+        · obtain ⟨m, h1, h2⟩ := hC
+          refine ⟨m, h1.of_agree fun i hi ↦ hSt.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
+            (by simp [objRegions]) (countsLen_in hi)), fun i hi ↦ (h2 i hi (hall i hi)).of_agree fun k hk ↦
+              inOwn [(ob, outBytes * segmentCount n c.threads)]
+                (fun _ hb ↦ List.mem_singleton.mp hb ▸ hS.1) _
+                ⟨_, List.mem_singleton_self _, ?_⟩⟩
+          rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+          exact slot_in hi (show 40 + k < 584 by omega)
         rcases hq with hq | hq
         · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
           exact fa (o := 1744) (m := gpowBytes) (by decide) (by decide) i hi
@@ -813,22 +839,23 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-      Fits s'.1 s'.2.1 gs) :
+      Fits s'.1 s'.2.1 gs)
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
-  · exact (headIn hL hW hR hbx hS hK hF hall).mono fun _ h ↦ .inr (.inl h)
+  · exact (headIn hL hW hR hbx hS hK hF hC hall).mono fun _ h ↦ .inr (.inl h)
   · push Not at hall
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn
     refine (hD hR hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
-    rcases h with h | ⟨own', σ', hsub, h⟩
+    rcases h with h | ⟨own', σ', hsub, w, es'', h⟩
     · exact .inl h
-    · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.mem,
-        h.ownLive, h.table, h.outs⟩)
+    · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.env,
+        ⟨w, es'', h.objs⟩, h.ownLive, h.disj, h.held⟩)
 
 end
 

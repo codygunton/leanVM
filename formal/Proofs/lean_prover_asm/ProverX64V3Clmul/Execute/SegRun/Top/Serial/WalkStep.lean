@@ -106,7 +106,7 @@ theorem serial_static (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
       r = 12 := by decide
   have run : ∀ {a : BitVec 64}, (a, 16) ∈ ProverAsm.Statement.tableRegions runRoData → ∀ i < 16,
       St c σ bl tb d (a + BitVec.ofNat 64 i) := fun ha i hi ↦
-    image_static hso h ⟨_, List.mem_append_left _ (List.mem_append_right _ ha), inRange_off0 hi⟩
+    image_static h ⟨_, List.mem_append_left _ (List.mem_append_right _ ha), inRange_off0 hi⟩
   rcases key r hlt hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
   · exact plan_static hL h hT hi

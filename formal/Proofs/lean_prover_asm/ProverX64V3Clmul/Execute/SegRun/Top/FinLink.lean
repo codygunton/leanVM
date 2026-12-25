@@ -331,7 +331,7 @@ theorem AtFin.outsSite (h : AtFin c s t yp p n es' bl own σ tb st) {it base : B
     · rw [eL] at hj
       obtain ⟨⟨x, hx⟩, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
       have hlb := c.KS.heap_lanes _ _ _ _ _ _ _ _ _ _ hheap hx.lanes
-      have hs := src_of hx.lanes hlb (hobl j hj) hnwo
+      have hs := src_of hx.lanes hlb (hobl.sub j hj) hnwo
       have e8 : SegRun.slot ob j + 560#64 + 8#64 = Pool.FinishCall.outA base j + 568#64 := by
         rw [BitVec.add_assoc (SegRun.slot ob j) 560#64 8#64, ← BitVec.ofNat_add 560 8, eb]
         rfl

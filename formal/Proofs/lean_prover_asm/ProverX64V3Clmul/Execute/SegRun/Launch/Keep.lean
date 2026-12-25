@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Launch.SofarT
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
+public import ProverX64V3Clmul.Execute.SegRun.Top.Held
 public import ProverX64V3Clmul.Execute.SegRun.Top.Step
 public import ProverX64V3Clmul.Execute.LoopEntry
 public import ProverAsm.Model.Execute.Arms
@@ -109,6 +110,9 @@ structure LaunchKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg)
   keep : MergeKeep c yp p n ob bl own σ tb d
   objs : ObjsHeld c σ tb d yp es bl
   pages : PgIs c d yp.1.pages pg
+  /-- The function's blocks by name, no output's yet; the outputs' block `ob`'s. -/
+  held : ∃ h buf, OwnHeld c yp own (fun _ ↦ False) h buf d ∧ h.ob = ob ∧
+    h.cap = segmentCount n c.threads
 
 /-- `y` with the cells `f`. -/
 abbrev withCells (y : WalkState GPow) (f : Nat → Cell) : WalkState GPow :=
@@ -164,6 +168,9 @@ structure RanKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n
   /-- The g-power table's blocks are none of any output's: they were live before the dispatch. -/
   tableOff : ∃ hg, GPowAt d (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own ∧
     ∀ j < segmentCount n c.threads, ∀ x ∈ obl j, x ∉ hg.blocks yp.1.g
+  /-- The function's blocks by name and the outputs' own. -/
+  held : ∃ h buf, OwnHeld c yp own (fun b ↦ ∃ j < segmentCount n c.threads, b ∈ obl j) h buf d ∧
+    h.ob = ob ∧ h.cap = segmentCount n c.threads
 
 /-- **`Ran` with what the merge needs** (`RanKeep`), at the same outputs, pages and blocks, and RBX
 the outputs' bytes, which the merge's setup reads. -/
@@ -1049,13 +1056,14 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
   · exact fun i hi ↦ E.kept _ (hm3 i hi)
 
 /-- **A dispatch keeps the merge's facts**: from `LaunchKeep` at `Launch` and the dispatch's effect,
-`RanKeep` at `Ran` for outputs owning blocks `obl j` among the new ones, pairwise apart. -/
+`RanKeep` at `Ran` for outputs owning blocks `obl j`, which are the new ones, pairwise apart. -/
 theorem LaunchKeep.ran (hL : Layout c)
     (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (hso : Sofar c σ (bl ++ own) tb d) (hK : LaunchKeep c yp p n ob pg es bl own σ tb d)
     (E : LaunchEff c yp p n ob pg bl own nb Wp σ tb d σ' tb' d')
     (hP : PoolOff c (bl ++ own) d Wp) (hso' : Sofar c σ' (bl ++ own ++ nb) tb' d')
     {obl : Nat → List Region} (hobl : ∀ j < segmentCount n c.threads, ∀ x ∈ obl j, x ∈ nb)
+    (hnb : ∀ x ∈ nb, ∃ j < segmentCount n c.threads, x ∈ obl j)
     (hOd : Disjoint (outsBlocks obl (segmentCount n c.threads))) :
     RanKeep c yp p n ob pg obl es bl (own ++ nb) σ' tb' d' := by
   have A := hK.agree hL hpre hso E hP
@@ -1063,8 +1071,8 @@ theorem LaunchKeep.ran (hL : Layout c)
   refine ⟨hK.mergeKeep hL hso E A fun g e b hb ↦ hso'.stackLive b (table_live E.table e hb),
     hK.objsCells hL hso E A, hK.cellsRest hso E hP, ?_,
     fun j hj x hx e ↦ (E.nb.1 x (hobl j hj x hx)).2 ?_, hOd, fun j hj q hq ⟨x, hx, hin⟩ ↦ ?_,
-    hg, hgA, List.Subset.trans hgs fun _ h ↦ List.mem_append_left _ h, fun j hj x hx h ↦
-      (E.nb.1 x (hobl j hj x hx)).2 (hso.live_of_lv (List.mem_append_right _ (hgs h)))⟩
+    ⟨hg, hgA, List.Subset.trans hgs fun _ h ↦ List.mem_append_left _ h, fun j hj x hx h ↦
+      (E.nb.1 x (hobl j hj x hx)).2 (hso.live_of_lv (List.mem_append_right _ (hgs h)))⟩, ?_⟩
   · obtain ⟨hm, -, -, -, -, -, -, hM, -⟩ := hK.objs
     exact hM.full.fresh
   · rw [e]
@@ -1072,6 +1080,19 @@ theorem LaunchKeep.ran (hL : Layout c)
   · obtain ⟨hl, hn⟩ := E.nb.1 x (hobl j hj x hx)
     obtain ⟨h1, h2, -⟩ := hK.keep.env.1.kitSafe q hq
     exact ((E.fresh x hl hn).2 q hin).elim h2 (isSome_isNone h1)
+  · obtain ⟨h, buf, hH, e1, e2⟩ := hK.held
+    refine ⟨h, buf, (hH.agree (fun r hr i hi ↦ ?_) (fun i hi ↦ A.objs (c.ra, runBytes)
+      (by simp [objRegions]) _ (countsLen_in hi)) fun q ⟨r, hr, hin⟩ ↦ ?_).sub (fun b ↦ ?_)
+      fun b ⟨j, hj, hb⟩ hin ↦ (E.nb.1 b (hobl j hj b hb)).2
+        (hso.live_of_lv (List.mem_append_right _ ((hH.mem b).mpr (.inl hin)))), e1, e2⟩
+    · have h1 := heldW_le r hr
+      have h2 := (by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 16 ∨ 24 ≤ r.1) r hr
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact E.frame _ (by omega) (by omega)
+    · refine A.own r (hH.table_sub hr) (fun e ↦ hH.table_ne r hr (e.trans ?_)) q hin
+      rw [e1, e2]
+    · rw [List.mem_append, hH.mem b, or_false]
+      exact or_congr_right ⟨hnb b, fun ⟨j, hj, hb⟩ ↦ hobl j hj b hb⟩
 
 end
 

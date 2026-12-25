@@ -399,7 +399,7 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
     obtain ⟨-, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
     obtain ⟨rh, hrs, hrb⟩ := c.KS.heap_rows _ _ _ _ _ _ _ _ hheap
     obtain ⟨hr, N, hR, hb⟩ := rowSetAt_tbl hrs tb'
-    exact ⟨hr, N, hR, fun b hb' ↦ hobl j hj (hrb b (hb b hb'))⟩
+    exact ⟨hr, N, hR, fun b hb' ↦ hobl.sub j hj (hrb b (hb b hb'))⟩
   have eA : ∀ (tb' : Tbl) j (k : Nat), SegRun.slot ob j + 48#64 + BitVec.ofNat 64 tb'.H +
       BitVec.ofNat 64 k = outA base j + 48#64 + BitVec.ofNat 64 (tb'.H + k) := fun tb' j k ↦ by
     rw [BitVec.add_assoc (SegRun.slot ob j + 48#64), ← BitVec.ofNat_add, eb]
@@ -501,7 +501,7 @@ theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
     have hn := hR.1.2.2.1
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, eA] at hp
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, eA] at hn
-    exact ⟨hr, N, hR, fun b hb' ↦ hobl j hj' (hrb b (hb b hb')),
+    exact ⟨hr, N, hR, fun b hb' ↦ hobl.sub j hj' (hrb b (hb b hb')),
       BitVec.eq_of_toNat_eq ((hw.cp tb' j hj).2.symm.trans hp.2), (hw.nc tb' j hj).2.symm.trans hn.2⟩
   refine ⟨fun tb' j hj hn ↦ ?_, fun tb' j hj cc hc ↦ ?_⟩
   · obtain ⟨hr, N, hR, hb, ecp, enc⟩ := key tb' j hj
@@ -557,7 +557,7 @@ theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
       omega
     have hm : (x.counts.ptr, 4 * x.counts.cap.toNat) ∈ obl j :=
       c.KS.heap_counts _ _ _ _ _ _ _ _ _ _ hheap hcv _ (mem_vecBlock 4 hc0)
-    refine ⟨_, by rw [hB]; exact hobl j hj' hm, ?_, ?_⟩
+    refine ⟨_, by rw [hB]; exact hobl.sub j hj' hm, ?_, ?_⟩
     · rw [eop]
     · rw [eop]
       exact Nat.add_le_add_left (Nat.mul_le_mul_left 4 hle) _

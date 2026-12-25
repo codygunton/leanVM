@@ -24,7 +24,7 @@ public meta import Elf.X64.Sym.WalkCmd
 `DropSite`: what the drops need of memory at `Ran`. `Dropped S m`: since `Ran`, the outputs whose
 index is in `S` were dropped: one run (`Drops`) that wrote the callees' stack and the frame's words
 `W` (here `inW`) and gave the runtime those outputs' blocks. The cut's facts at `Fail` follow once,
-at the end (`Dropped.fail`). A failed merge's drops (`Merge.FailDrop`) use the same statements, with
+at the end (`Dropped.post`). A failed merge's drops (`Merge.FailDrop`) use the same statements, with
 no word written and its own blocks `xb` freed first.
 
 `ran_merge` is part (d) with both walks: from `Ran` to `MergeHead 0` or `Fail`.
@@ -189,6 +189,26 @@ structure DropSite [Host] (c : Ctx) (L : Nat) (ob : BitVec 64) (obl : Nat → Li
   xOff : ∀ b ∈ xb, b ≠ (ob, outBytes * L) ∧ ∀ i < L, b ∉ obl i
   xKit : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → ¬ InRegions xb q
 
+/-- **The drops' site from the outputs held** (`OutsHeld`), the blocks `xb` freed first. -/
+theorem DropSite.of_held [Host] {c : Ctx} {yp : WalkState GPow} {L : Nat} {ob : BitVec 64}
+    {obl : Nat → List Region} {own xb lv : List Region} {σ : RtState} {tb : Option GPowHdr}
+    {d : DataMem} (hs : Sofar c σ lv tb d) (he : RunEnv c σ tb d) (hown : ∀ b ∈ own, b ∈ lv)
+    (hob : (ob, outBytes * L) ∈ own) (hO : OutsHeld c yp own ob obl L d) (hx : ∀ b ∈ xb, b ∈ lv)
+    (hxo : ∀ b ∈ xb, b ∉ own)
+    (hxk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → ¬ InRegions xb q) :
+    DropSite c L ob obl xb lv σ tb d where
+  sofar := hs
+  env := he
+  block := hown _ hob
+  low := (hs.apart.2.2 _ (hs.live_of_lv (hown _ hob))).2.2.2.2.2
+  sub := fun i hi b hb ↦ hown b (hO.sub i hi hb)
+  fresh := hO.fresh
+  apart := hO.apart
+  kitOff := hO.kitOff
+  xSub := hx
+  xOff := fun b hb ↦ ⟨fun e ↦ hxo b hb (e ▸ hob), fun i hi hbi ↦ hxo b hb (hO.sub i hi hbi)⟩
+  xKit := hxk
+
 /-- **Output `i` is `Some`** in memory `d`: it holds an out `g`, whose heap owns `obl i`. -/
 def SomeAt [Host] (c : Ctx) (ob : BitVec 64) (obl : Nat → List Region) (d : DataMem) (i : Nat) :
     Prop :=
@@ -213,7 +233,6 @@ structure Dropped [Host] (c : Ctx) (W : List (Nat × Nat)) (L : Nat) (ob : BitVe
   base : WordAt m.dmem (c.R + 24#64) 8 ob.toNat
   stop : WordAt m.dmem (c.R + 104#64) 8 (slot ob L).toNat
   cap : WordAt m.dmem (c.R + 192#64) 8 L
-  num : WordAt m.dmem (c.R + 72#64) 8 L
 
 /-- The frame's environment at `m`, the calls returning to `r`. -/
 def frEnv [Host] (c : Ctx) (m : MachineData) (r : Nat) : Env :=
@@ -420,13 +439,12 @@ theorem Drops.frame_eq (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W) (
 theorem Dropped.congr {m m' : MachineData} {S' : Nat → Prop} (h : Dropped c W L ob obl xb σ d S m)
     (hS : ∀ b, (∃ i < L, S i ∧ b ∈ obl i) ↔ ∃ i < L, S' i ∧ b ∈ obl i) (hd : m'.dmem = m.dmem)
     (hr : rspOf m' = c.R) (hdf : m'.df = false) : Dropped c W L ob obl xb σ d S' m' := by
-  obtain ⟨-, -, ⟨bs, σ', hbs, D⟩, h1, h2, h3, h4⟩ := h
-  refine ⟨hr, hdf, ⟨bs, σ', fun b ↦ (hbs b).trans (or_congr_right (hS b)), ?_⟩, ?_, ?_, ?_, ?_⟩ <;> rw [hd]
+  obtain ⟨-, -, ⟨bs, σ', hbs, D⟩, h1, h2, h3⟩ := h
+  refine ⟨hr, hdf, ⟨bs, σ', fun b ↦ (hbs b).trans (or_congr_right (hS b)), ?_⟩, ?_, ?_, ?_⟩ <;> rw [hd]
   · exact D
   · exact h1
   · exact h2
   · exact h3
-  · exact h4
 
 /-- **The outputs' block's bytes are as at `Ran`.** -/
 theorem Dropped.word {m : MachineData} (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
@@ -440,8 +458,8 @@ theorem Dropped.word {m : MachineData} (hX : DropSite c L ob obl xb lv σ tb d) 
 
 /-- **`drop_glue::<Out>` of output `i`**, `Some` and not yet dropped, from its call: RSP `R - 8`, RDI
 the output, only the return address written. It returns past the call to RSP `R`, the callee-saved
-registers as at the call, output `i` dropped too; or the machine stops. -/
-theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
+registers as at the call, output `i` dropped too, the frame's words kept; or the machine stops. -/
+theorem Dropped.dropW (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {m : MachineData}
     (h : Dropped c W L ob obl xb σ d S m) {i r : Nat} (hi : i < L) (hS : ¬ S i)
     (hsome : SomeAt c ob obl d i) {st1 : MachineState}
@@ -452,7 +470,9 @@ theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     (hso : SameOutside m.dmem st1.data.dmem (InRange (c.R - 8#64) 8)) :
     Eventually (step1 Host.exe) (fun st2 ↦ AtAllocFailure st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
       (∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q) ∧
-      Dropped c W L ob obl xb σ d (fun t ↦ S t ∨ t = i) st2.data)) st1 := by
+      Dropped c W L ob obl xb σ d (fun t ↦ S t ∨ t = i) st2.data ∧
+      ∀ o v, o + 8 ≤ 2448 → WordAt m.dmem (c.R + BitVec.ofNat 64 o) 8 v →
+        WordAt st2.data.dmem (c.R + BitVec.ofNat 64 o) 8 v)) st1 := by
   have hs := hX.sofar
   have hla := hs.apart
   obtain ⟨bs, σ', hbs, D⟩ := h.run
@@ -560,8 +580,7 @@ theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     exact hs.not_callStk hin (hs.ret_callStk h)
   refine .inr ⟨hpc2.trans hret, hpost.1.1, ⟨by rw [hrsp2, hrsp1]; exact BitVec.sub_add_cancel _ _,
     hdf2, ⟨bs ++ obl i, σ'', fun b ↦ ?_, D2⟩, hw (o := 24) (by decide) h.base,
-    hw (o := 104) (by decide) h.stop, hw (o := 192) (by decide) h.cap,
-    hw (o := 72) (by decide) h.num⟩⟩
+    hw (o := 104) (by decide) h.stop, hw (o := 192) (by decide) h.cap⟩, fun _ _ ho hw' ↦ hw ho hw'⟩
   rw [List.mem_append, hbs b]
   constructor
   · rintro ((h | ⟨j, hj, hSj, hbj⟩) | hbi)
@@ -572,6 +591,22 @@ theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     · exact .inl (.inl h)
     · exact .inl (.inr ⟨j, hj, hSj, hbj⟩)
     · exact .inr hbj
+
+/-- **`Dropped.dropW`** without the frame's other words. -/
+theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
+    (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {m : MachineData}
+    (h : Dropped c W L ob obl xb σ d S m) {i r : Nat} (hi : i < L) (hS : ¬ S i)
+    (hsome : SomeAt c ob obl d i) {st1 : MachineState}
+    (hpc : st1.pc = Kraken.label! ExecuteRunVec2.entryLabel)
+    (hret : retOf st1.data = Host.addrOf (c.k + r)) (hrsp1 : rspOf st1.data = c.R - 8#64)
+    (hdf : st1.data.df = false) (hrdi : reg st1.data .rdi = slot ob i)
+    (hk : Kept m.dmem st1.data.dmem)
+    (hso : SameOutside m.dmem st1.data.dmem (InRange (c.R - 8#64) 8)) :
+    Eventually (step1 Host.exe) (fun st2 ↦ AtAllocFailure st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
+      (∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q) ∧
+      Dropped c W L ob obl xb σ d (fun t ↦ S t ∨ t = i) st2.data)) st1 :=
+  (h.dropW hX hW hdrop hi hS hsome hpc hret hrsp1 hdf hrdi hk hso).mono fun _ h ↦
+    h.imp_right fun ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h2, h3⟩
 
 /-! ## The environments -/
 
@@ -1002,7 +1037,7 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
 /-- **From 2176**, the outputs past the first `None`, `j0`, dropped: to 4355, the others too. -/
 theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {j0 : Nat} (hj0 : j0 < L)
-    (hsome : ∀ j < j0, SomeAt c ob obl d j) {st : MachineState}
+    (hnum : WordAt d (c.R + 72#64) 8 L) (hsome : ∀ j < j0, SomeAt c ob obl d j) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c.k + 2176)) (h15 : reg st.data .r15 = slot ob j0)
     (hD : Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t) st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Host.addrOf (c.k + 4355) ∧
@@ -1016,7 +1051,9 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     ((frame_load (frEnv_base st.data 0) (o := 24) hD.base).trans (ofNat_toNat' _)).trans
       (slot_zero ob).symm
   have e72 : (Sym.load 0 80 8).eval env = BitVec.ofNat 64 L :=
-    frame_load (frEnv_base st.data 0) (o := 72) hD.num
+    have ⟨_, _, hbs, D⟩ := hD.run
+    frame_load (frEnv_base st.data 0) (o := 72) (WordAt.of_agree hnum
+      (D.frame_eq hX (by decide) (hX.bs_lv hbs) (o := 72) (k := 8) (by decide) (by decide)))
   have evZ : (cZ (.load 0 80 8)).eval env = false := by
     rw [Ends.cZ_eval, e72]
     exact decide_eq_false fun h ↦ by have := (Ends.ofNat_eq_zero hL64).mp h; omega
@@ -1050,7 +1087,7 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     refine ⟨(his.reg hM hrsp).trans (frEnv_rsp _ _), hM.df.trans hD.df, ⟨bs, σ', hbs,
       D.write hX (by decide) (hX.bs_lv hbs) hk1 hs1 fun p ⟨w, hw, hin⟩ ↦ .inr ⟨w, ?_, hin⟩⟩,
       kw (o := 24) (by decide) (by decide) hD.base, kw (o := 104) (by decide) (by decide) hD.stop,
-      kw (o := 192) (by decide) (by decide) hD.cap, kw (o := 72) (by decide) (by decide) hD.num⟩
+      kw (o := 192) (by decide) (by decide) hD.cap⟩
     rw [List.mem_singleton] at hw
     subst hw
     decide
@@ -1098,18 +1135,14 @@ theorem first_index {P : Nat → Prop} (j : Nat) (h : P j) : ∃ i ≤ j, P i �
     · exact ⟨j, Nat.le_refl _, h, fun k hkj hP ↦ hk ⟨k, hkj, hP⟩⟩
 
 /-- At the scan, no output is dropped yet. -/
-theorem ScanAt.dropped (hX : DropSite c L ob obl [] lv σ tb d)
-    (hnum : WordAt d (c.R + 72#64) 8 L) {i : Nat} {st : MachineState} (h : ScanAt c L i ob d st) :
-    Dropped c inW L ob obl [] σ d (fun _ ↦ False) st.data := by
-  refine ⟨h.at'.2, h.df, ⟨[], σ, fun b ↦ by simp, (Drops.start hX).write hX (by decide) (by simp) h.kept h.same
-    fun _ hq ↦ .inr hq⟩, h.base, h.stop, h.cap, ?_⟩
-  exact WordAt.of_agree hnum
-    (frameW_agree hX.sofar (by decide) h.same (o := 72) (by decide) (by decide))
+theorem ScanAt.dropped (hX : DropSite c L ob obl [] lv σ tb d) {i : Nat} {st : MachineState}
+    (h : ScanAt c L i ob d st) : Dropped c inW L ob obl [] σ d (fun _ ↦ False) st.data :=
+  ⟨h.at'.2, h.df, ⟨[], σ, fun b ↦ by simp, (Drops.start hX).write hX (by decide) (by simp) h.kept h.same
+    fun _ hq ↦ .inr hq⟩, h.base, h.stop, h.cap⟩
 
 /-- **The scan from output `i`** to 2156, output `j0` the first `None`: R15 its address, no output
 dropped. -/
-theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d)
-    (hnum : WordAt d (c.R + 72#64) 8 L) {j0 : Nat} (hj0 : j0 < L)
+theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d) {j0 : Nat} (hj0 : j0 < L)
     (hnone : WordAt d (slot ob j0) 8 (2 ^ 64 - 1))
     (hsome : ∀ j < j0, ∃ v, WordAt d (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = j0 → ScanAt c L i ob d st →
@@ -1122,7 +1155,7 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d
   all_goals
     intro i st him hA
     have hi : i < L := by omega
-    have hD := hA.dropped hX hnum
+    have hD := hA.dropped hX
     obtain ⟨u, hu0, hcase⟩ : ∃ u, WordAt d (slot ob i) 8 u ∧
         ((i = j0 ∧ u = 2 ^ 64 - 1) ∨ (i < j0 ∧ u < 2 ^ 63)) := by
       rcases Nat.lt_or_ge i j0 with h | h
@@ -1215,20 +1248,6 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
   {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {st : MachineState}
   {pg : Nat → BitVec 64} {w : WalkState GPow}
 
-/-- **What the drops leave of the `Mem`**: it holds some memory, its blocks `bl`, its links' static
-empty group (if used) off the stack and the live blocks. -/
-def MemIn (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) (bl : List Region) :
-    Prop :=
-  ∃ (hm : WalkMem.MemHdrs) (y : ProverAsm.Model.Execute.Mem GPow), WalkMem.MemHeld σ d c.ma hm y tb ∧
-    (∀ b ∈ hm.blocks y, b ∈ bl) ∧ WalkMem.EmptyGroupOk σ d c.ma (c.stk :: σ.live)
-
-theorem ObjsHeld.memIn {es : List ProverAsm.Model.Trace.Emit}
-    (h : ObjsHeld c σ tb d w es bl) : MemIn c σ tb d bl := by
-  obtain ⟨hm, hs, ent, hc, pcs, rh, hk, hMh, -, -, -, -, -, -, hbl, hEG⟩ := h
-  refine ⟨hm, gless w.1, hMh, fun _ hb ↦ by rw [hbl]; simp [hb], fun ctrl h1 h2 ↦ ?_⟩
-  obtain ⟨a1, a2, a3, a4, a5⟩ := hEG ctrl h1 h2
-  exact ⟨a1, a2, a3, a4, fun r hr ↦ a5 r (List.mem_append_left _ hr)⟩
-
 /-- **The drops' site at `Ran`**, no block freed before them. -/
 theorem ran_site (hR : Ran c s t yp p n es' bl own σ tb st)
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
@@ -1252,23 +1271,25 @@ theorem ran_outs {d : DataMem} (hS : RanSegs c yp p n ob pg obl own d) :
     obtain ⟨hH, v, hv, hlt⟩ := hhp g ho
     exact .inr ⟨v, ⟨g, hsl, hH⟩, hv, hlt⟩
 
-/-- **At 4355**, the blocks `xb` freed and outputs dropped, any left owning no block (`hD`, from the
-memory `d` where the function's blocks are `bl`, `own` and `xb`): `FailPost`. The frame's words the
-run wrote (`W`) are none of the loop head's nor the g-power table's. -/
-theorem Dropped.fail (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
-    (hWs : ∀ o ∈ slotOffs, OffW W o 8) (hWt : OffW W 1744 gpowBytes) {xb : List Region}
+/-- **At directive `i0`**, the blocks `xb` freed and outputs dropped, any left owning no block (`hD`, from
+the memory `d` where the function's blocks are `bl`, `own` and `xb`): `DropPost`. The frame's words the
+run wrote (`W`) are none of the loop head's nor of `OwnHeld`'s. -/
+theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
+    (hWs : ∀ o ∈ slotOffs, OffW W o 8) (hWh : ∀ r ∈ heldW, OffW W r.1 r.2) {xb : List Region}
     (hX : DropSite c (segmentCount n c.threads) ob obl xb lv σ tb d)
     (hlv : ∀ x, x ∈ lv ↔ x ∈ bl ∨ x ∈ own ∨ x ∈ xb) (hsv : Saved c d)
-    (hsl : ∃ it, HeadSlots c it d) (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
-    (hsub : ∀ i < segmentCount n c.threads, obl i ⊆ own)
+    (hsl : ∃ it, HeadSlots c it d) (hsub : ∀ i < segmentCount n c.threads, obl i ⊆ own)
     (hbo : ∀ y ∈ bl, ∀ z, z ∈ own ∨ z ∈ xb → Apart y.1 y.2 z.1 z.2) (hox : ∀ z ∈ xb, z ∉ own)
     (hlive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2)
-    (htab : ∃ hg, GPowAt d (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own ∧
-      ∀ i < segmentCount n c.threads, ∀ x ∈ obl i, x ∉ hg.blocks yp.1.g)
-    (hmem : MemIn c σ tb d bl) {S : Nat → Prop} {st' : MachineState}
-    (hpc : st'.pc = Host.addrOf (c.k + 4355))
+    (hdisj : Disjoint (bl ++ own))
+    (hheld : ∃ h buf, OwnHeld c yp own (fun b ↦ ∃ i < segmentCount n c.threads, b ∈ obl i) h buf d ∧
+      h.ob = ob ∧ h.cap = segmentCount n c.threads)
+    {w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} (hobj : ObjsHeld c σ tb d w es bl)
+    {S : Nat → Prop} {st' : MachineState} {i0 : Nat}
+    (hS : ∀ i < segmentCount n c.threads, S i ∨ obl i = [])
+    (hpc : st'.pc = Host.addrOf (c.k + i0))
     (hD : Dropped c W (segmentCount n c.threads) ob obl xb σ d S st'.data) :
-    ∃ own' σ', own' ⊆ own ∧ FailPost c yp n bl own' σ' tb st' := by
+    ∃ own' σ', own' ⊆ own ∧ DropPost c yp n i0 w es bl own' σ' tb st' := by
   have hso := hX.sofar
   have hla := hso.apart
   obtain ⟨bs, σ', hbs, D⟩ := hD.run
@@ -1304,33 +1325,54 @@ theorem Dropped.fail (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
     WordAt.of_agree hw (D.frame_eq hX hW hb hon hav)
   obtain ⟨hsr, hret⟩ := hsv
   have hlen : savedRegs.length = 6 := rfl
-  obtain ⟨hm, y, hMh, hbl, hEG⟩ := hmem
-  obtain ⟨hg, hgA, hgs, hgo⟩ := htab
-  have hgb : ∀ x ∈ hg.blocks yp.1.g, x ∉ bs := fun x hx hxb ↦
-    (hbs' x hxb).2 x (hgs hx) (fun i hi hxi ↦ hgo i hi x hxi hx) rfl
+  obtain ⟨h, buf, hH, eob, ecap⟩ := hheld
+  -- the named blocks are not given back, every output's block is
+  have hall : ∀ x ∈ h.all yp.1.g buf, x ∉ bs := fun x hx hxb ↦ by
+    rcases (hbs x).mp hxb with h' | ⟨i, hi, -, h'⟩
+    · exact hox x h' ((hH.mem x).mpr (.inl hx))
+    · exact hH.off x ⟨i, hi, h'⟩ hx
+  have hbO : ∀ b ∈ bs, ∀ r : Region, r ∈ σ.live → r ∉ bs → ∀ q, InRange r.1 r.2 q →
+      ¬ InRange b.1 b.2 q := fun b hbb r hr hrb q hq hin ↦ by
+    have hbl' := hso.live_of_lv (hb b hbb)
+    exact not_inRange_of_apart' (apart_of_pairwise hla.2.1 hr hbl' fun e ↦ hrb (e ▸ hbb))
+      (hla.2.2 r hr).2.1 (hla.2.2 b hbl').2.1 hq hin
   refine ⟨own.filter fun b ↦ decide (b ∉ bs), σ', fun x hx ↦ ((hfil x).mp hx).1,
     { base := ⟨⟨hpc, hD.rsp⟩, hD.df, ⟨fun i hi ↦ fw (hsr i hi) (by omega) fun x hx ↦
           .inr (by have := (hW x hx).2; omega),
         fw (o := 2440) hret (by decide) fun x hx ↦ .inr (by have := (hW x hx).2; omega)⟩, hso'⟩
       slots := hsl.imp fun _ h ↦ slots_of_words (fun hw ho hon ↦ fw hw hon (hWs _ ho)) h
-      mem := ⟨hm, y, MemHeld.frees hso hX.env hb hF D.live hMh (fun z hz ↦ hblb z (hbl z hz)) hEG⟩
+      env := RunEnv.frees hL hso hX.env hb (fun q hq ⟨b, hbb, hin⟩ ↦ ?kit) hF D.live
+      objs := ObjsHeld.frees hL hso hX.env hb hobj
+        (fun y hy ↦ hso.live_of_lv ((hlv y).mpr (.inl hy))) hblb hF D.live
       ownLive := fun x hx ↦ ?live
-      table := ⟨hg, hgA.of_agree fun q hq ↦ ?tab, fun x hx ↦ (hfil x).mpr ⟨hgs hx, hgb x hx⟩⟩
-      outs := ⟨ob, hD.cap, hD.base, (hfil _).mpr ⟨hob, fun h ↦ (hbs' _ h).2 _ hob
-        (fun i hi hxi ↦ hX.fresh i hi _ hxi rfl) rfl⟩⟩ }⟩
+      disj := ⟨fun x hx ↦ hdisj.1 x (List.mem_append.mpr ((List.mem_append.mp hx).imp_right
+        fun h ↦ ((hfil x).mp h).1)), hdisj.2.sublist (List.filter_sublist.append_left bl)⟩
+      held := ⟨h, buf, (hH.agree (fun r hr ↦ D.frame_eq hX hW hb (heldW_le r hr) (hWh r hr))
+        (fun i hi ↦ ?counts) fun q ⟨x, hx, hin⟩ ↦ ?tab).sub (fun x ↦ ?mem) (fun _ h ↦ h.elim),
+        eob ▸ hD.base, ecap ▸ hD.cap, ecap⟩ }⟩
+  case kit =>
+    rcases (hbs b).mp hbb with h' | ⟨i, hi, -, h'⟩
+    · exact hX.xKit q hq ⟨b, h', hin⟩
+    · exact hX.kitOff i hi q hq ⟨b, h', hin⟩
   case live =>
     obtain ⟨hxo, hxb⟩ := (hfil x).mp hx
     exact ⟨(mem_of_swap D.live x).mpr ⟨(hlive x hxo).1, hxb⟩, (hlive x hxo).2⟩
+  case counts =>
+    have hr : (c.ra, runBytes) ∈ objRegions c := by simp [objRegions]
+    refine D.get_eq hX hW (hso.obj_safe hL hr (countsLen_in hi)) ?_
+    rintro ⟨b, hbb, hin⟩
+    have hbl' := hso.live_of_lv (hb b hbb)
+    exact not_inRange_of_apart' (hso.objsLive _ hr b hbl') (hL.objs_noWrap _ hr)
+      (hla.2.2 b hbl').2.1 (countsLen_in hi) hin
   case tab =>
-    rcases hq with hq | ⟨x, hx, hin⟩
-    · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
-      exact D.frame_eq hX hW hb (o := 1744) (k := gpowBytes) (by decide) hWt i hi
-    · have hxl := (hlive x (hgs hx)).1
-      refine D.get_eq hX hW (hso.live_safe hxl hin) ?_
-      rintro ⟨b, hbb, hin'⟩
-      have hbl' := hso.live_of_lv (hb b hbb)
-      exact not_inRange_of_apart' (apart_of_pairwise hla.2.1 hxl hbl' fun e ↦ hgb x hx (e ▸ hbb))
-        (hla.2.2 x hxl).2.1 (hla.2.2 b hbl').2.1 hin hin'
+    have hxl := (hlive x (hH.table_sub hx)).1
+    refine D.get_eq hX hW (hso.live_safe hxl hin) fun ⟨b, hbb, hin'⟩ ↦ hbO b hbb x hxl
+      (hall x (List.mem_append_right _ (List.mem_append_left _ hx))) q hin hin'
+  case mem =>
+    rw [hfil x, hH.mem x]
+    refine ⟨fun ⟨h1, h2⟩ ↦ h1.imp_right fun ⟨i, hi, hx⟩ ↦ h2 ?_, fun h1 ↦
+      h1.elim (fun h1 ↦ ⟨.inl h1, hall x h1⟩) fun h ↦ h.elim⟩
+    exact (hbs x).mpr (.inr ⟨i, hi, (hS i hi).resolve_right fun e ↦ by simp [e] at hx, hx⟩)
 
 /-! ## The walk -/
 
@@ -1349,20 +1391,26 @@ theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
   obtain ⟨hc, hd, ha, hP, -, hcs, -⟩ := hK.keep.pred
   have hpre := ran_inPre hR hbx hS hK hP hcs
   refine (in_scan hp hL hpre).bind fun st1 h1 ↦ ?_
-  refine (scan_none hp hX hK.keep.segs hj0 hnone (fun j hj ↦
+  refine (scan_none hp hX hj0 hnone (fun j hj ↦
     (ran_first hS (Nat.lt_trans hj hj0)).resolve_left fun h ↦ hbefore j hj h.1) j0 0 st1
     (Nat.zero_add _) h1).bind fun st2 ⟨hpc2, h152, hD2⟩ ↦ ?_
   refine (dropPast hp hX hdrop hj0 houts hpc2 h152 hD2).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | ⟨hpc3, h153, hD3⟩
   · exact .done _ (.inl h3)
-  refine (dropMid hp hX hdrop hj0 (fun j hj ↦ (houts j (Nat.lt_trans hj hj0)).elim
+  refine (dropMid hp hX hdrop hj0 hK.keep.segs (fun j hj ↦ (houts j (Nat.lt_trans hj hj0)).elim
     (fun h ↦ absurd h.1 (hbefore j hj)) fun ⟨_, h, _⟩ ↦ h) hpc3 h153 hD3).mono fun st4 h4 ↦ ?_
   rcases h4 with h4 | ⟨hpc4, hD4⟩
   · exact .inl h4
-  · exact .inr (hD4.fail hL (by decide) (by decide) (by decide) hX (fun x ↦ by simp) hR.base.saved
-      hR.slots hS.1 hS.2.1 (fun y hy z hz ↦ (List.pairwise_append.mp hK.keep.disj.2).2.2 y hy z
+  · refine .inr ((hD4.post hL (by decide) (by decide) (by decide) hX (fun x ↦ by simp) hR.base.saved
+      hR.slots hS.2.1 (fun y hy z hz ↦ (List.pairwise_append.mp hK.keep.disj.2).2.2 y hy z
         (hz.resolve_right List.not_mem_nil)) (fun _ h ↦ (List.not_mem_nil h).elim) hR.ownLive
-      hK.tableOff (ObjsHeld.memIn hobj) hpc4)
+      hK.keep.disj hK.held hobj (fun i hi ↦ by
+        rcases Nat.lt_trichotomy i j0 with h | rfl | h
+        · exact .inl (.inr h)
+        · refine .inr ((houts i hi).elim And.right fun ⟨v, _, hv, hlt⟩ ↦ ?_)
+          have := hv.2.symm.trans hnone.2
+          omega
+        · exact .inl (.inl h)) hpc4).imp fun _ ⟨σ', hsub, h⟩ ↦ ⟨σ', hsub, w, es', h⟩)
 
 /-- **Part (d), with its walks**: from `Ran` (2131), with what the dispatch kept (`RanKeep`) and RBX
 the outputs' bytes, to the merge of output `0` or, a segment having failed, to `Fail`; or a stop.
@@ -1375,12 +1423,13 @@ theorem ran_merge (hp : Placed code c.k) (hL : Layout c)
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-      Fits s'.1 s'.2.1 gs) :
+      Fits s'.1 s'.2.1 gs)
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
-  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF
+  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF hC
 
 end
 

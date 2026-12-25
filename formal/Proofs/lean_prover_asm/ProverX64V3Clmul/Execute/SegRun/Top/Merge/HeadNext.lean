@@ -228,6 +228,36 @@ variable [Host] {c : Ctx} {σ : RtState} {tb : Option GPowHdr} {s t yp : WalkSta
   {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
   {st : MachineState}
 
+omit [Host] in
+/-- The kit's read-only data is of the image `segments::run`'s precondition keeps. -/
+theorem walkConsts_image [Kraken.Labels] : ∀ r ∈ SegRun.walkConsts,
+    r ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun r hr ↦ by
+  have ro : ∀ {x}, x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunRoRegions →
+      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
+    List.mem_append_right _ (List.mem_append_left _ h)
+  have im : ∀ {x}, x ∈ WalkMem.roData ++ WalkMem.constRegs ++ errConstRegions →
+      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
+    List.mem_append_left _ (List.mem_append_left _ h)
+  unfold SegRun.walkConsts at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact im (List.mem_append_left _ (List.mem_append_right _ hr))
+      · exact List.mem_append_right _ (List.mem_append_right _ hr)
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact ro (List.mem_append_right _ (List.mem_append_right _
+          (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩)))
+      · exact im (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)))
+  · exact im (List.mem_append_right _ hr)
+
+/-- **`RoOff` at any cut** (`Sofar.ro_quiet`), given that the kit's data is not the last address. -/
+theorem RoOff.of_sofar {lv : List Region} {d : DataMem} (h : Sofar c σ lv tb d) (hs : ∀ b ∈ own, b ∈ lv)
+    (hlow : ∀ q, InRegions c.KS.ro q → q.toNat + 1 < 2 ^ 64) : RoOff c own := fun q hq ↦
+  ⟨hlow q hq, fun ⟨b, hb, hin⟩ ↦ by
+    obtain ⟨r, hr, hq⟩ := hq
+    exact (h.ro_quiet (.inl ⟨r, walkConsts_image r hr, hq⟩)).2.2.2
+      (.inr ⟨b, List.mem_append_right _ (hs b hb), hin⟩)⟩
+
 /-- **`AtFin` from `MergeAt`** at 3625 with every output merged. -/
 theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
     (hFin : ∀ it, HeadSlots c it st.data.dmem → FinSite c it st.data.dmem) (hCnt : CountsSpec c)
@@ -330,14 +360,13 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       exact ⟨_, _, _, _, ⟨hA.pages, hA.links, hA.used, hA.usedLe, hA.counts⟩⟩
     · obtain ⟨-, hs, ent, hc, pcs, -, -, -, hRn, -⟩ := hM.objs
       exact ⟨hs, ent, hc, pcs, hRn⟩
-  have tab : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g := hM.held.table.imp fun _ hg ↦ hg.1
-  exact ⟨h.base, h.pass, h.passE, h.slots, h.env, tab,
+  exact ⟨h.base, h.pass, h.passE, h.slots, h.env,
     ⟨it, ob, gs.length, fx, _, hcut⟩,
     ⟨s', gs, w, ob, obl, hM.run, hM.len, by rw [hM.len]; omega, hmg, hM.objs,
       fun i g hg ↦ (fun ho ↦ ⟨ho.1, ho.2.1, by
         obtain ⟨fx, fp, ctrl, tt, cp, nch, addr, hA, -⟩ := ho.2.2
         exact ⟨fx, fp, ctrl, tt, cp, nch, addr, hA⟩⟩) (houts i g hg),
-      hM.own, hM.held.sub, hM.base, hM.stop, hM.num, hM.held.cap⟩, h.ownLive, h.disj, h.objs⟩
+      hM.own, hM.held, hM.base, hM.stop, hM.num, hM.held.cap⟩, h.ownLive, h.disj, h.objs⟩
 
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/
@@ -377,11 +406,11 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
   have hWb : Below nextW := by decide
   by_cases hlast : j + 1 = gs.length
   · rw [ite_eq_left (hx.mpr hlast)] at hat
-    have hA := h.leaf hL hWb (by decide) (by decide) hat hdf hk hs
+    have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     rw [hlast, hlen] at hA
     exact .inr ⟨hlast.trans hlen, hA.atFin (fun it hsl ↦ hFin it _ hsl hA.base.sofar) hCnt hRo⟩
   · rw [ite_eq_right (fun e ↦ hlast (hx.mp e))] at hat
-    have hA := h.leaf hL hWb (by decide) (by decide) hat hdf hk hs
+    have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     have hj : j + 1 < segmentCount n c.threads := by omega
     refine .inl ⟨hj, hA, hA.head hj (WordAt.of_agree hO.count (frameW_agree hso hWb hs (o := 240)
       (k := 8) (by decide) (by decide))) fun ob' h24 ↦ ?_⟩

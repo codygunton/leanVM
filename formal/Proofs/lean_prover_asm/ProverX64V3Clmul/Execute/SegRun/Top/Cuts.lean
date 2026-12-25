@@ -150,6 +150,27 @@ def Wable [Kraken.Labels] (c : Ctx) (lv : List Region) (p : BitVec 64) : Prop :=
 def OffGot [Kraken.Labels] (p : BitVec 64) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
 
+/-- The read-only regions whose bytes `segments::run`'s precondition keeps off what a dispatch writes: its
+constant pools, its other read-only objects, the workers' pools. -/
+def statRegions [Kraken.Labels] : List Region :=
+  ProverAsm.Statement.tableRegions runRoData ++ (segRunRoRegions ++ SegWalk.segPoolRegions)
+
+/-- A read-only byte: of the image, of the plan's shared reads or of the plan's first word. -/
+def RoByte [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
+  InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q
+
+/-- **Static at the entry**: data memory, none of the runtime's, off the call's stack, none of what the call
+writes. -/
+def Static0 [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
+  ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
+    ¬ WalkMem.WalkW c.m0 c.bl0 q
+
+/-- **A dispatch and the read-only regions**, memory `d`: it writes none of `statRegions`, and the pool's
+environment reads none of them but the constant pools. -/
+def DispOff [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
+  (∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q) ∧
+    ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads (c.virt d) q
+
 /-- **So far as the postcondition allows**: from `m0` and `σ0` to memory `d` and the runtime at `σ`,
 memory changed only in the runtime's memory, the scratch stack (the frame among it), the writes
 `W`, `TABLE`'s memory and unmapped bytes, and stays mapped; the runtime's invariant, its live
@@ -206,6 +227,14 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   unmapped or one of the objects' old blocks' (`handed` says it for `lv`). -/
   tabSrc : ∀ b ∈ tableNew c.tb0 tb, ∀ i < b.2, c.σ0.own (b.1 + BitVec.ofNat 64 i) ∨
     (c.m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions c.bl0 (b.1 + BitVec.ofNat 64 i)
+  /-- The read-only bytes: static at the entry, not `TABLE`'s, with the value they had at the entry.
+  Producers: at the entry `SegRunPre`; across a dispatch the pool's memory off them
+  (`Sofar.callE`'s `hWpR`). -/
+  image : ∀ q, RoByte c q → Static0 c q ∧ ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
+  /-- What the next dispatch writes and what the pool's environment reads, off the read-only regions.
+  Producers: at the entry `SegRunPre`; across a dispatch the pool's environment
+  (`Sofar.callE`'s `hdo'`). -/
+  dispOff : DispOff c d
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
@@ -227,12 +256,26 @@ def ContE [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.M
   ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ y rs'', LoopsRows c.plan c.prog c.threads s y rs'' →
     LoopsRows c.plan c.prog c.threads c.x0 y (rs ++ rs'')
 
-/-- **A dispatch's rows' continuation**: the dispatch of `p` (stream of `n` entries) from `yp`, the
-steps `es'` pushed since the entry the emits of rows `rs`: a merge into `w` of the segments' runs
-to `s'` and the outputs `gs`, whose rows made serial are `rows` (`SegsCountRows`), then a run with
-segments from `w`, makes the rows of a run from `x0`. -/
+/-- **What the loop keeps of the model's state** `x` with the steps `es`: the counts in range, the
+counts the steps', every marked stream long enough for a loop, the g-power table sound, the plan's
+streams. `SegRunPre`'s `counts`, `cnts`, `marks`, `streamsLen` and its objects' `MemFullAt.inv`. -/
+structure GoOk [Kraken.Labels] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) :
+    Prop where
+  counts : CountsOk x.1 x.2.1
+  cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
+    x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es
+  marks : ∀ pc l st, c.plan.lists pc = some l → l.mark = some st →
+    ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
+  inv : x.1.g.Inv
+  streams : c.plan.streams.size ≤ x.2.1.streams.size
+
+/-- **A dispatch's rows' continuation**, `GoOk` where it starts: the dispatch of `p` (stream of `n`
+entries) from `yp`, the steps `es'` pushed since the entry the emits of rows `rs`: a merge into `w` of
+the segments' runs to `s'` and the outputs `gs`, whose rows made serial are `rows` (`SegsCountRows`),
+then a run with segments from `w`, makes the rows of a run from `x0`. -/
 def PassE [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow)
     (es' : List ProverAsm.Model.Trace.Emit) : Prop :=
+  GoOk c yp (c.es0 ++ es') ∧
   ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ w y s' gs rows rs'',
     ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
       (bounds n (segmentCount n c.threads)) yp (some w) →
@@ -379,7 +422,7 @@ def Pass.bs (n threads : Nat) : List Nat := bounds n (segmentCount n threads)
 `R + 328` (`PredAt`, its cursors' `Vec`s `hc`, `hd`, its arguments `ArgsAt` at `R + 384`); the
 bounds' `Vec<usize>` (pointer at `112`, length at `80`: `bounds n segs`), the segment count at `72`,
 `reach` at `256`; the function's own live blocks `own` (the prediction's three `Vec`s, the bounds',
-`frame1`'s buffer, `at1`'s cursors); `Head`'s slots and precondition for `yp` (`SegRunPre`). -/
+`frame1`'s buffer, and no other: `blocks`); `Head`'s slots and precondition for `yp` (`SegRunPre`). -/
 structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -403,6 +446,17 @@ structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   reach : WordAt st.data.dmem (c.R + 256#64) 8 (reach p n)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
   ownApart : Disjoint (bl ++ own)
+  /-- `own` exactly: the prediction's three `Vec`s, the bounds' and `frame1`'s buffer `fb`, a block
+  exactly when the flag at `R + 7` is `0`, its pointer at `R + 48`. (`predict` takes `at1` by value and
+  frees its cursors.) -/
+  blocks : ∃ (hc hd ha : VecHdr) (bp : BitVec 64) (fb : List Region),
+    PredAt st.data.dmem (c.R + 328#64) hc hd p ∧ ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
+    WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat ∧
+    own.Perm (hc.block 8 ++ hd.block 8 ++ ha.block 48 ++ fb ++
+      [(bp, 8 * (segmentCount n c.threads + 1))]) ∧
+    ∃ f, WordAt st.data.dmem (c.R + 7#64) 1 f ∧
+      (f = 0 → ∃ b : Region, fb = [b] ∧ WordAt st.data.dmem (c.R + 48#64) 8 b.1.toNat) ∧
+      (f ≠ 0 → fb = [])
 
 /-- **The segment worker's environment at `Launch`** (the job's closure, directives 1960-2005): the
 closure at `R + 448` points to `R + 1704`, which holds `R + 704` (the outputs' pointer `ob`) and
@@ -552,11 +606,79 @@ def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
     ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)) ∧
   TabOff c j 376 40 d ∧ TabOff c j 408 48 d
 
+/-- **`frame1`'s buffer**: the byte at `R + 7` is `0` with the block's pointer at `R + 48` (`buf` the
+block), or not `0` and there is none. -/
+def BufAt [Kraken.Labels] (c : Ctx) (buf : List Region) (d : DataMem) : Prop :=
+  ∃ f, WordAt d (c.R + 7#64) 1 f ∧ ((f ≠ 0 ∧ buf = []) ∨
+    (f = 0 ∧ ∃ b : Region, buf = [b] ∧ WordAt d (c.R + 48#64) 8 b.1.toNat))
+
+/-- **The headers and pointers the tail frees by**: the taken g-power table's (at `R + 1744`), the
+pages' `Vec`'s (`776`), the prediction's cursors', steps' and arguments' (`328`, `360`, `384`), the
+outputs' block and count (`24`, `192`), the bounds' block and length (`112`). -/
+structure Hdrs where
+  hg : GPowHdr
+  hp : VecHdr
+  hc : VecHdr
+  hd : VecHdr
+  ha : VecHdr
+  ob : BitVec 64
+  cap : Nat
+  bp : BitVec 64
+  nb : Nat
+
+/-- The blocks of the `Vec`s, which the tail frees in this order: the outputs', the pages', the
+bounds', the prediction's three. -/
+def Hdrs.vecs (h : Hdrs) : List Region :=
+  [(h.ob, outBytes * h.cap)] ++ h.hp.block 8 ++ [(h.bp, 8 * h.nb)] ++ h.hc.block 8 ++ h.hd.block 8 ++
+    h.ha.block 48
+
+/-- The function's own blocks but the outputs' own, `t` the g-power table taken into the frame. -/
+def Hdrs.all (h : Hdrs) (t : GPow) (buf : List Region) : List Region :=
+  h.vecs ++ (h.hg.blocks t ++ buf)
+
+/-- The headers and pointers in memory `d`, the table `t`. -/
+structure Hdrs.At [Kraken.Labels] (h : Hdrs) (c : Ctx) (t : GPow) (d : DataMem) : Prop where
+  table : GPowAt d (c.R + 1744#64) h.hg t
+  pages : ∃ n, VecHdrAt d (c.R + 776#64) h.hp n
+  cursors : ∃ n, VecHdrAt d (c.R + 328#64) h.hc n
+  steps : ∃ n, VecHdrAt d (c.R + 360#64) h.hd n
+  args : ∃ n, VecHdrAt d (c.R + 384#64) h.ha n
+  cap : WordAt d (c.R + 192#64) 8 h.cap ∧ h.cap ≠ 0
+  outs : WordAt d (c.R + 24#64) 8 h.ob.toNat
+  bounds : WordAt d (c.R + 112#64) 8 h.bp.toNat
+
+/-- **The function's own blocks by name**, from `Launch` to the tail (memory `d`, the dispatch from
+`yp`): `own` is the `Vec`s' blocks (`h`), the g-power table's, `frame1`'s buffer `buf` and the blocks
+`outs` the outputs own, no block twice; the headers and pointers in the frame. The outputs' own `Vec`'s
+words are in the frame from the merge on (`OutsHeld.cap`). -/
+structure OwnHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Region)
+    (outs : Region → Prop) (h : Hdrs) (buf : List Region) (d : DataMem) : Prop where
+  table : GPowAt d (c.R + 1744#64) h.hg yp.1.g
+  pages : ∃ n, VecHdrAt d (c.R + 776#64) h.hp n
+  cursors : ∃ n, VecHdrAt d (c.R + 328#64) h.hc n
+  steps : ∃ n, VecHdrAt d (c.R + 360#64) h.hd n
+  args : ∃ n, VecHdrAt d (c.R + 384#64) h.ha n
+  bounds : WordAt d (c.R + 112#64) 8 h.bp.toNat
+  flag : BufAt c buf d
+  /-- The `Run`'s counts are as many as the program's instructions (`SegRunPre.countsLen`). -/
+  len : ∃ n, WordAt d (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n
+  mem : ∀ b, b ∈ own ↔ b ∈ h.all yp.1.g buf ∨ outs b
+  nodup : (h.all yp.1.g buf).Nodup
+  off : ∀ b, outs b → b ∉ h.all yp.1.g buf
+
+/-- **The counts' lengths where the segments ran** (memory `d`, `L` outputs at `ob`): each output that is not
+`None` has as many counts as the `Run`. Producer: the segment worker (`SegRan`), through part (c). -/
+def RanCounts [Kraken.Labels] (c : Ctx) (ob : BitVec 64) (L : Nat) (d : DataMem) : Prop :=
+  ∃ m, WordAt d (c.ra + 40#64) 8 m ∧
+    ∀ i < L, ¬ WordAt d (slot ob i) 8 (2 ^ 64 - 1) → WordAt d (slot ob i + 40#64) 8 m
+
 /-- **What the merge keeps of the outputs for their drop**, at every cut from part (d) to `finish` or
 the failed merge (memory `d`; `L` outputs at `ob`, output `i` owning the blocks `obl i`): the blocks
 are the function's (`own`), none the outputs' block, pairwise apart, none holding the kit's data;
 the g-power table taken into the frame (`R + 1744`), its blocks the function's and none an output's;
-the outputs' `Vec`'s capacity (the frame's word `192`). Producer: part (d), from `Launch.RanKeep`. -/
+the outputs' `Vec`'s capacity (the frame's word `192`); every block of the function's by name (`held`), for the
+tail; the outputs' counts' lengths (`counts`), for `finish`. Producer: part (d), from `Launch.RanKeep` and
+`RanCounts`. -/
 structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Region)
     (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop where
   sub : ∀ i < L, obl i ⊆ own
@@ -566,6 +688,10 @@ structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List R
   table : ∃ hg, GPowAt d (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own ∧
     ∀ i < L, ∀ x ∈ obl i, x ∉ hg.blocks yp.1.g
   cap : WordAt d (c.R + 192#64) 8 L
+  held : ∃ h buf, OwnHeld c yp own (fun b ↦ ∃ i < L, b ∈ obl i) h buf d ∧ h.ob = ob ∧ h.cap = L
+  /-- Every output's counts are as many as the `Run`'s, so at least the program's instructions
+  (`OwnHeld.len`): `finish`'s count pass reads them by the `Run`'s length. -/
+  counts : ∃ m, WordAt d (c.ra + 40#64) 8 m ∧ ∀ i < L, WordAt d (slot ob i + 40#64) 8 m
 
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
@@ -652,8 +778,9 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
 
 /-- **`AtFin` (3625, `.LBB485_567`)**: every output merged (`MergeHead`'s facts at `j = L`):
 `mergeAll` of all of `gs` to `some w`, each output `mergedSeg` with its heap and fixups
-(`SegRun.AtCut`, `finish`'s cut facts, beside); the g-power table taken (at `R + 1744`); the
-outputs' `Vec` (base at `24`, end at `104`, length at `16`, capacity at `192`); `finish` next. -/
+(`SegRun.AtCut`, `finish`'s cut facts, beside); the function's blocks by name, the g-power table taken
+among them (`OutsHeld`); the outputs' `Vec` (base at `24`, end at `104`, length at `16`, capacity at
+`192`); `finish` next. -/
 structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -662,7 +789,6 @@ structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
   passE : PassE c p n yp es'
   slots : ∃ it, HeadSlots c it st.data.dmem
   env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
-  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
   cut : ∃ it base L fx segBytes, SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma
     c.ra L c.threads fx segBytes st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (ob : BitVec 64)
@@ -680,7 +806,7 @@ structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
       c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
         g'.2.2 (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
@@ -698,9 +824,9 @@ def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkSt
     ∃ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = none
 
-/-- **`Fail` (4355, `.LBB485_696`)**: the dispatch failed (`Failed`); the `Mem` holds some state;
-the outputs are dropped, their blocks no longer in `own`; the g-power table (`1744`) and the
-outputs' `Vec` (`192`, `24`) are still the function's, for the tail to put back and free. -/
+/-- **`Fail` (4355, `.LBB485_696`)**: the dispatch failed (`Failed`); the objects hold some state, which
+the caller drops; the outputs are dropped, their blocks no longer in `own`, which is the blocks the tail
+puts back or frees (`OwnHeld`), the outputs' `Vec` (`192`, `24`) among them. -/
 structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
     (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -709,12 +835,13 @@ structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
   passE : PassE c p n yp es'
   slots : ∃ it, HeadSlots c it st.data.dmem
   failed : Failed c p n yp
-  mem : ∃ (h : MemHdrs) (y : Mem GPow), WalkMem.MemHeld σ st.data.dmem c.ma h y tb
+  env : RunEnv c σ tb st.data.dmem
+  objs : ∃ w es'', ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es'') bl
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
-  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own
-  outs : ∃ ob : BitVec 64, WordAt st.data.dmem (c.R + 192#64) 8 (segmentCount n c.threads) ∧
-    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
-    (ob, outBytes * segmentCount n c.threads) ∈ own
+  disj : Disjoint (bl ++ own)
+  held : ∃ h buf, OwnHeld c yp own (fun _ ↦ False) h buf st.data.dmem ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 h.ob.toNat ∧
+    WordAt st.data.dmem (c.R + 192#64) 8 h.cap ∧ h.cap = segmentCount n c.threads
 
 /-- **`Tail` (4693, `.LBB485_756`)**: the dispatch is over, merged (EBP `1`, the objects holding
 the merged and finished state `w` with the placeholder table (`ObjsHeld`), the real one at
@@ -813,7 +940,7 @@ theorem PassE.contE {p : Prediction Arg} {n : Nat} {yp w s' : WalkState GPow} {g
     (hr : SegsCountRows c.plan c.prog p (bounds n (segmentCount n c.threads))
       (segmentCount n c.threads) 0 yp s' (fun _ ↦ 0) rows) :
     ContE c w (es' ++ rows.map (·.emit)) := by
-  obtain ⟨rs, he, hk⟩ := h
+  obtain ⟨-, rs, he, hk⟩ := h
   exact ⟨rs ++ rows, by rw [he, List.map_append], fun y rs'' h' ↦ hk w y s' gs rows rs'' hd hs hr h'⟩
 
 /-- **The run's rows** at its end `y`, from the rows' continuation at `s` and a run with segments

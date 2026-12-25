@@ -54,13 +54,14 @@ theorem ran_merge_of_contracts (hp : Placed code c.k) (hL : Layout c)
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hRS : RanSegs c yp p n ob pg obl own st.data.dmem)
-    (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem) :
+    (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
-  ran_merge hp hL (outDrop_run hpd hps hpr hdk hc hS) hR hbx hRS hK fun _ _ hr ↦
-    fits_of_countsBy (j := 0) (segs := 0) hs hR.pass hr rfl
+  ran_merge hp hL (outDrop_run hpd hps hpr hdk hc hS) hR hbx hRS hK (fun _ _ hr ↦
+    fits_of_countsBy (j := 0) (segs := 0) hs hR.pass hr rfl) hC
 
 /-- **From `FailA`** (4339) to `Fail`, or a stop, from the runtime's contracts. -/
 theorem FailA.next_of_contracts (hp : Placed code c.k) (hL : Layout c)

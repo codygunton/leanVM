@@ -538,7 +538,9 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     exact h
   refine ⟨own ++ nb, σ', tbw', ⟨⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass,
     hL.passE, hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hbx4, hsegs,
-    hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS hnbm hOd⟩
+    hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS hnbm (fun b hb ↦ ((hlive b).1 (List.mem_filter.mp hb).1).elim
+      (fun h ↦ absurd h (hnbN b hb).1) fun h ↦ h.elim (fun ⟨j, _, hj, hb'⟩ ↦ ⟨j, hhi ▸ hj, hb'⟩) fun h ↦
+        absurd h (hnbN b hb).2) hOd⟩
   · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
