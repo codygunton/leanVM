@@ -79,7 +79,6 @@ theorem chunks_eval {E : Env} {m : Nat} (h45 : E.vars 45 = BitVec.ofNat 64 m) (h
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
     Nat.mod_eq_of_lt (by omega : m + 1023 < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega : (m + 1023) / 1024 < 2 ^ 64)]
-  norm_num
 
 /-- **The items left, one fewer** (`decS`). -/
 theorem dec_eval {E : Env} {m : Nat} (h44 : E.vars 44 = BitVec.ofNat 64 m) (hm1 : 1 ≤ m) :
@@ -218,7 +217,7 @@ theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
         (x := g 43) (n := 8) (by have := (g 43).isLt; simpa using this) fun i hi => by
           have h := write_var_byte hm hreg11 (o := 16) (n := 8) (by decide) bkt_mem.2.2.1 hi
           rw [h39, addr_add] at h
-          rw [addr_add, show 32 * t + 16 + i = 32 * t + (16 + i) by omega, h] <;> rfl
+          rw [addr_add, show 32 * t + 16 + i = 32 * t + (16 + i) by omega, h]; rfl
       rwa [hL.g43, BitVec.toNat_ofNat] at hw
     have hslotm : WordAt st'.data.dmem (g 34 + BitVec.ofNat 64 (32 * t + 24)) 4 (2 ^ 32 - 1) := by
       refine wordAt_of_digits (by norm_num) fun i hi => ?_
@@ -240,7 +239,6 @@ theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
       show (Sym.bin .add .W64 (.var 32) (.bin .mul .W64 (.load 10 0 4) (.lit 4))).eval E = _
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
       rw [hkeyv, ← BitVec.ofNat_mul, show keyAt hs t * 4 = 4 * keyAt hs t from Nat.mul_comm _ _]
-      try rfl
     obtain ⟨hanw, hamap, haheap, -⟩ := slot_heap hrt1 hXT (o := 4 * keyAt hs t) (n := 4)
       (by dsimp only; omega) (by decide)
     have hal : put.aliases = [(bktS, 10, 32), (atS, 11, 0)] := rfl
@@ -383,7 +381,7 @@ theorem put_leaf (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {t G b : Nat} {g :
         fun i hi => by
           have h := write_var_byte hm hreg11 (o := 0) (n := 4) (by decide) hS hi
           rw [hP.g46, key_of htl, Nat.zero_add] at h
-          rw [h] <;> rfl
+          rw [h]; rfl
       rwa [h45] at hw
     · have hv : ((hmFold nc hs t).1.set hs[t].1 (t + 1)).getD pc 0 = (hmFold nc hs t).1.getD pc 0 := by
         rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
