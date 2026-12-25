@@ -496,9 +496,11 @@ theorem thrQ_two {env : Env} (h21 : env.base 21 = addrOf topologyLabel) {T : Nat
     apply BitVec.eq_of_toNat_eq
     simp
   have hm : (eff + perf) % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
-  simp only [thrQ, SBool.eval, hx, Sym.eval, ProverX64V3Clmul.Trace.ult_apply hm (by decide : 1 < 2 ^ 64),
-    ProverX64V3Clmul.Trace.eq_apply hm (by decide : 1 < 2 ^ 64), Bool.or_eq_false_iff,
-    decide_eq_false_iff_not] at h
+  have h' : (CmpOp.apply .ult .W64 ((Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env) (BitVec.ofNat 64 1) ||
+      CmpOp.apply .eq .W64 ((Sym.bin .add .W64 (.load 21 8 8) (.load 21 0 8)).eval env) (BitVec.ofNat 64 1)) =
+        false := h
+  rw [hx, ProverX64V3Clmul.Trace.ult_apply hm (by decide), ProverX64V3Clmul.Trace.eq_apply hm (by decide)] at h'
+  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at h'
   have := Nat.mod_le (eff + perf) (2 ^ 64)
   omega
 
