@@ -71,6 +71,7 @@ UNLISTED: dict[str, list[str]] = {}
 # so an entry leaves this set only with the statement change reviewed. The ingested code calls them as external
 # (`externCallee`), and a constant they read is stated all the same. Every run reports them.
 UNPLACED = frozenset({
+    "_RNvNtCsd8h9mZOP97a_3isa6keccak12keccak_input",
     "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value",
     "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed",
     "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc",
