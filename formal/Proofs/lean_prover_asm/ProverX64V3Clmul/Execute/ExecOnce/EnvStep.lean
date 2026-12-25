@@ -40,7 +40,8 @@ The hypotheses these steps name, each open:
 - `SegArg c seg`: the `segments` byte above the return address. Producer: `ExecuteOncePre`'s
   `CallerObjs` and `WordAt (rspOf m + 8)`.
 - The key's area and bytes: `Entry.key_of_statics`.
-- `D` holds neither the key's bytes nor the flag's. Producer: the pool's memory and the scratches'
+- `EnvLock c`: std's `ENV_LOCK` free at the entry (`EnvCall.lean` names its producer).
+- `D` holds neither the key's bytes nor the lock's nor the flag's. Producer: the pool's memory and the scratches'
   lines apart from the statics and the caller's objects (`EnvApart`); trivial for no `D`.
 - The runtime at `c1153` (`Fr.RtNow`) and DF clear: the steps before (`ExecOnce.Cuts4` to `Cuts6`).
 -/
@@ -326,6 +327,7 @@ theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     (hkey : c.fr.Area (addrOf dbgProfKeyLabel) dbgProfKey.length ∧
       BytesAt c.m0.dmem (addrOf dbgProfKeyLabel) dbgProfKey)
     (hkD : ∀ i < 8, ¬D (addrOf dbgProfKeyLabel + BitVec.ofNat 64 i))
+    (hlk : EnvLock c) (hlD : ∀ i < 12, ¬D (addrOf envLockLabel + BitVec.ofNat 64 i))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtD k c D c1153 P g st) (hdf : st.data.df = false) {σ0 : RtState} {bl : List Region}
     (hrt : c.fr.RtNow σ0 bl st.data) :
@@ -387,10 +389,26 @@ theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     unfold scratchRet at hs
     rw [hrsp1, inRange_iff (by rw [hsb]; omega), hsb, hx] at hs
     omega
+  -- std's lock, as at the entry
+  have hkL : ∀ i < 12, st1.data.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (addrOf envLockLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    (hm.sameOutside_within hA.wf hW _ (not_frame he hrs h17 hlk.area hi)).trans
+      (area_sameD he hrs rfl hA hlk.area hi (hlD i hi))
+  have hEL : EnvLockAt c.S σ0
+      (fun p ↦ InRange (reg st1.data .rdi) 32 p ∨ InRange (addrOf dbgProfKeyLabel) 8 p) st1.data := by
+    refine ⟨hlk.word.of_agree fun i hi ↦ hkL i (Nat.lt_of_lt_of_le hi (by decide)),
+      fun i hi ↦ hkm _ (hlk.area.1 i hi), hlk.area.2.1, hlk.got, fun i hi ↦
+        ⟨((readOk_area he hrsp1 hkm hlk.area (Nat.le_refl _)).2.2 i hi).2.1,
+          Fr.not_own_clean hrt1.own (he.ok.clean_of_area hlk.area) hi, ?_⟩⟩
+    rw [hdi]
+    rintro (h | h)
+    · exact Apart.not_inRange (Apart.symm' (he.ok.area_frame hlk.area)) hlk.area.2.1 hfn hi
+        (envRes_frame he h).1
+    · exact hlk.key i hi h
   have hPc : EnvVarPre c.rt c.S σ0 st1.data :=
     envVarPre_of hpre halign hdf1 hdx hsi hk1 hkey.1.2.1 hks
       (by rw [hdi]; exact mapped_kept hkm hc.2.1) (by rw [hdi]; exact hc.1) (by rw [hdi]; exact hga)
-      (by rw [hdi]; exact hres)
+      (by rw [hdi]; exact hres) hEL
   -- the call, then `c1193`
   refine (At2.call (B := c1193) (P' := PEnv c σ0 bl g st.data)
     (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc (henv σ0) hPc rfl (σ := []) (res := [])
@@ -617,14 +635,15 @@ theorem env_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     (henv : EnvVarDbgProfSpec c.rt c.S)
     (hkey : c.fr.Area (addrOf dbgProfKeyLabel) dbgProfKey.length ∧
       BytesAt c.m0.dmem (addrOf dbgProfKeyLabel) dbgProfKey)
-    (hkD : ∀ i < 8, ¬D (addrOf dbgProfKeyLabel + BitVec.ofNat 64 i)) {seg : Bool}
+    (hkD : ∀ i < 8, ¬D (addrOf dbgProfKeyLabel + BitVec.ofNat 64 i))
+    (hlk : EnvLock c) (hlD : ∀ i < 12, ¬D (addrOf envLockLabel + BitVec.ofNat 64 i)) {seg : Bool}
     (hs : SegArg c seg) (hfD : ¬D (rspOf c.m0 + 8#64))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtD k c D c1153 P g st) (hdf : st.data.df = false) {σ0 : RtState} {bl : List Region}
     (hrt : c.fr.RtNow σ0 bl st.data) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', AtD k c D c1216 (PSeg c seg σ0 bl g st.data) g' st') st :=
-  Eventually.bind (env_call hp he hl henv hkey hkD hA hdf hrt) fun _ ⟨_, h1⟩ ↦
+  Eventually.bind (env_call hp he hl henv hkey hkD hlk hlD hA hdf hrt) fun _ ⟨_, h1⟩ ↦
     Eventually.bind (env_tag hp he hs h1) fun _ ⟨_, h2⟩ ↦ env_niche hp he hs hfD h2
 
 end

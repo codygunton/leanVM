@@ -42,7 +42,7 @@ theorem eoDispMem_off {X : DispPool} {lines : Nat → BitVec 64 × Nat} {σc : R
     (ha : ∀ b ∈ σc.live, ¬InRange b.1 b.2 a) : ¬eoDispMem X lines d a := by
   rintro (⟨hT, h⟩ | ⟨i, hi, h⟩)
   · obtain ⟨h1, h2, h3⟩ := hpl hT
-    rcases h with h | h | ⟨i, hi, ho, h⟩
+    obtain ⟨-, h | h | ⟨i, hi, ho, h⟩⟩ := h
     · exact ha _ h1 h
     · exact ha _ h2 h
     · exact ha _ (h3 i hi ho).1 (ProverX64V3Clmul.Hints.inRange_sub (a := threadOf d X.wp i)

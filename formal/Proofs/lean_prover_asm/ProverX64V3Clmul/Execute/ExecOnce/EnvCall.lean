@@ -44,6 +44,15 @@ theorem Entry.key_of_statics [Host] {c : Call} {objs : List Region}
   rw [h.ro.key i hi]
   rfl
 
+/-- **std's `ENV_LOCK` at `execute_once`'s entry**: free, its 12 bytes an area of the entry, apart from the
+GOT slots and from the key's bytes. Open hypothesis; its producer is the entry image, by
+`ProverAsm.Statement.X64.envLock_of_entry` and `statics_apart`, through the callers' frames. -/
+structure EnvLock [Kraken.Labels] (c : Call) : Prop where
+  word : WordAt c.m0.dmem (addrOf envLockLabel) 4 0
+  area : c.fr.Area (addrOf envLockLabel) 12
+  got : GotApart (addrOf envLockLabel) 12
+  key : ∀ i < 12, ¬ InRange (addrOf dbgProfKeyLabel) 8 (addrOf envLockLabel + BitVec.ofNat 64 i)
+
 /-- **`EnvVarPre` at the call** (1192): the runtime's precondition, RSP `8` modulo `16`, the
 direction flag clear, RDX `8`, RSI the key, whose 8 bytes are there, not wrapping around and off the
 call's stack, the result's 32 bytes at RDI, and std's `ENV_LOCK` free (`EnvLockAt`). -/

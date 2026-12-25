@@ -267,7 +267,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     rintro (hx | hx | hx | hx | hx)
     · exact hnst (hf.frame_stk (low_frame hf hx))
     · exact hnst (hf.out_stack hx).1
-    · exact hnp (.inl hx.2)
+    · exact hnp ⟨hx.1, .inl hx.2⟩
     · rcases hx with hx | hx
       · exact hq (.inr (.inr (.inl hx)))
       · exact hq (.inr (.inr (.inr (.inl (tableMem_mono hstep hx)))))

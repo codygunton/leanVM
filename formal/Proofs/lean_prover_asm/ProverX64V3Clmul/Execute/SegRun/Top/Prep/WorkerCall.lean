@@ -419,7 +419,7 @@ theorem serial_atWorker (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st) {
       · exact (hI.own _ hitSh).1
       · exact hI.stkOwn q h
     · rintro l hl i hi (h | h)
-      · have hg := hI.got hitSh l hl i hi
+      · have hg := hI.got (.inl rfl) l hl i hi
         rw [h] at hg
         exact hg (ProverX64V3Clmul.DispKit.inRange_self _)
       · exact hI.stkGot l hl i hi h
