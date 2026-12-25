@@ -66,6 +66,11 @@ theorem wHead_callRegs :
       wHead.S2.reg .rsi = some (.lit 8) := by
   decide +kernel
 
+/-- **`wHead`'s call leaf writes `j + 1` at the frame's word `240`** (region `0`'s `248`): the load
+there is `j1`'s eight bytes. -/
+theorem wHead_load248 : loadSym wHead.S2.mem 0 248 8 = mkBytes j1 0 8 := by
+  decide +kernel
+
 /-- `wHead`'s dirty ranges lie in `cAllocA`'s, past the call (its result `70`). -/
 theorem wHead_covA :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by

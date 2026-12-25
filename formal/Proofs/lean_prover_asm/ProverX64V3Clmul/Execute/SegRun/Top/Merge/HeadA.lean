@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRo
+public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
+public import ProverX64V3Clmul.Execute.LoopEntry
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): the facts at `cAllocA`
@@ -31,6 +33,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs mergedSeg merg
   ArgsAt)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverX64V3Clmul.Execute.WalkMem (memBytes)
+open ProverX64V3Clmul.Trace (add_ofNat_apply)
 
 public section
 
@@ -109,15 +112,17 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
     WordAt d (c.R + 240#64) 8 (j + 1) ∧
     WordAt d (c.R + 176#64) 8 (slot ob j).toNat
   ownLive : ∀ b ∈ own ++ xb, b ∈ σ.live ∧ 0 < b.2
-  disj : Disjoint (bl ++ own)
+  disj : Disjoint (bl ++ own ++ xb)
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
-      (c.la, 24)] ++ bl ++ own) ∧ Mapped d (c.R - 8#64) 2456 ∧
+      (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
 
 /-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
 only in `limH` of the template's environment `E`, region `0` the frame; `j + 1` at `240`,
 `h240`) and `__rust_alloc(8 nn, 8)` from RSP `R - 8` (`hal`): `end`'s block `xb` the result's
-`8 nn` bytes, none if it is `0`. -/
+`8 nn` bytes, none if it is `0`, apart from the frame, the objects and the function's blocks (its
+bytes were the runtime's or unmapped). The workers' lines stay off the blocks
+(`LinesOffLv.of_handed`, the lines live: `hlive`). -/
 theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
@@ -126,9 +131,12 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) (hrsp : rspOf m1 = c.R - 8#64)
     {σ' : RtState} {q : BitVec 64} {al : BitVec 64 → Prop}
     (hal : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m1 m2 q
-      (8 * min p.at2.cursors.length p.dcur.length) al) :
+      (8 * min p.at2.cursors.length p.dcur.length) al)
+    {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
+    (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
     ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
-      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem := by
+      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem ∧
+      LinesOffLv c.threads lines (xb ++ (bl ++ own)) := by
   set d := st.data.dmem
   have hso := hM.base.sofar
   have hW : ∀ x, InLim E limH x → scratch c.m0 (c.S + segRunFrame) x := fun x hx ↦
@@ -153,12 +161,47 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
   have inOwn : ∀ L : List Region, L ⊆ own → ∀ x, InRegions L x → m2.dmem.get? x = d.get? x :=
     fun L hL x ⟨r, hr, hin⟩ ↦ hS.safe x (hso.live_safe (hlive r (hL hr)) hin)
   have hbl : ∀ r ∈ bl, r ∈ σ.live := fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)
+  -- the frame's, the objects' and the function's blocks' bytes: good, none empty
+  have goodL : ∀ r ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+      (c.ra, runBytes), (c.la, 24)] ++ bl ++ own,
+      0 < r.2 ∧ ∀ x, InRange r.1 r.2 x → Good σ d x := by
+    have hobj : ∀ r ∈ objRegions c, ∀ x, InRange r.1 r.2 x → Good σ d x := fun r hr x hx ↦ by
+      have hw := hso.wOk x (.inr ⟨r, List.mem_append_left _ hr, hx⟩)
+      exact ⟨hw.1, hw.2.2.2.2⟩
+    have hlv : ∀ r ∈ bl ++ own, 0 < r.2 ∧ ∀ x, InRange r.1 r.2 x → Good σ d x := fun r hr ↦
+      ⟨(hso.apart.2.2 r (hso.live_of_lv hr)).2.2.2.2.1,
+        fun x hx ↦ live_good hso.apart (hso.live_of_lv hr) hx⟩
+    intro r hr
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl | rfl | rfl
+        · exact ⟨Nat.succ_pos _, fun x hx ↦ hso.stack_good (hso.frame_stack hx)⟩
+        · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
+        · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
+        · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
+        · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
+      · exact hlv r (List.mem_append_left _ hr)
+    · exact hlv r (List.mem_append_right _ hr)
   -- the facts but `Sofar` and `end`'s block
   have hcore : ∀ xb, Sofar c σ' (xb ++ (bl ++ own)) tb m2.dmem →
-      (∀ b ∈ xb, b ∈ σ'.live ∧ 0 < b.2) → HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem := by
-    intro xb hsoX hxb
+      (∀ b ∈ xb, b ∈ σ'.live ∧ 0 < b.2) → Disjoint xb →
+      (∀ b ∈ xb, 0 < b.2 ∧ ∀ x, InRange b.1 b.2 x → σ.own x ∨ (d.get? x).isNone) →
+      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem := by
+    intro xb hsoX hxb hxbD hxbA
+    have apN : ∀ r ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+        (c.ra, runBytes), (c.la, 24)] ++ bl ++ own, ∀ b ∈ xb, Apart r.1 r.2 b.1 b.2 :=
+      fun r hr b hb ↦ apart_of_inRange (goodL r hr).1 (hxbA b hb).1 fun x h1 h2 ↦ by
+        have hg := (goodL r hr).2 x h1
+        rcases (hxbA b hb).2 x h2 with ho | hn
+        · exact hg.1 ho
+        · exact isSome_isNone hg.2 hn
+    have hsubL : ∀ r ∈ bl ++ own, r ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes),
+        (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] ++ bl ++ own := fun r hr ↦ by
+      rcases List.mem_append.mp hr with h | h <;> simp [h]
     refine ⟨hsoX, ?_, hM.pass, hM.passE, ?_, ⟨hM.env.1.step hL hso hS, hM.env.2.step hS⟩, hM.fit,
-      ?_, ?_, ?_, ?_, fun b hb ↦ ?_, hM.disj, ?_⟩
+      ?_, ?_, ?_, ?_, fun b hb ↦ ?_,
+      LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_⟩
     · -- the saved words
       obtain ⟨hsv, hret⟩ := hM.base.saved
       have hlen : savedRegs.length = 6 := rfl
@@ -230,32 +273,84 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact ⟨hS.live b (hlive b hb), (hM.ownLive b hb).2⟩
       · exact hxb b hb
     · obtain ⟨hdj, hm1, hm2, hm3⟩ := hM.objs
-      exact ⟨hdj, fun i hi ↦ hS.kept _ (hm1 i hi), fun i hi ↦ hS.kept _ (hm2 i hi),
-        fun i hi ↦ hS.kept _ (hm3 i hi)⟩
+      exact ⟨LoopEntry.disjoint_append_iff.mpr ⟨hdj, hxbD, apN⟩, fun i hi ↦ hS.kept _ (hm1 i hi),
+        fun i hi ↦ hS.kept _ (hm2 i hi), fun i hi ↦ hS.kept _ (hm3 i hi)⟩
   rcases hso1.alloc hrsp henv1.table.1 hal with ⟨hq, hs2⟩ | ⟨hq, hs2⟩
-  · exact ⟨[], .inl ⟨hq, rfl⟩, hcore [] hs2 fun b hb ↦ absurd hb List.not_mem_nil⟩
-  · refine ⟨_, .inr ⟨hq, rfl⟩, hcore _ hs2 fun b hb ↦ ?_⟩
-    rw [List.mem_singleton] at hb
-    subst hb
-    obtain ⟨hpost, hcase, -⟩ := hal
-    rcases hcase with ⟨hq0, -⟩ | ⟨-, -, -, hl⟩
+  · exact ⟨[], .inl ⟨hq, rfl⟩,
+      hcore [] hs2 (fun b hb ↦ absurd hb List.not_mem_nil)
+        ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+        (fun b hb ↦ absurd hb List.not_mem_nil), hlo⟩
+  · obtain ⟨hpost, hcase, -⟩ := hal
+    rcases hcase with ⟨hq0, -⟩ | ⟨-, hH, -, hl⟩
     · exact absurd hq0 hq
     · have hmem : (q, 8 * min p.at2.cursors.length p.dcur.length) ∈ σ'.live := by
         rw [hl]; exact List.mem_cons_self
-      exact ⟨hmem, (hpost.2.2.1.2.2 _ hmem).2.2.2.2.1⟩
+      have hnx : (q, 8 * min p.at2.cursors.length p.dcur.length) ∉ σ.live := by
+        have hnd := nodup_live hpost.2.2.1
+        rw [hl] at hnd
+        exact (List.nodup_cons.mp hnd).1
+      have hfr' := hS.fresh _ hmem hnx
+      refine ⟨_, .inr ⟨hq, rfl⟩,
+        hcore _ hs2 (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩ (fun b hb ↦ ?_),
+        LinesOffLv.of_handed hlo hso1.apart hlines (fun _ h ↦ False.elim h) fun b hb ↦ ?_⟩
+      · rw [List.mem_singleton] at hb
+        subst hb
+        exact ⟨hmem, hfr'.1⟩
+      · rw [List.mem_singleton] at hr
+        subst hr
+        exact (hpost.2.2.1.2.2 _ hmem).2.1
+      · rw [List.mem_singleton] at hb
+        subst hb
+        exact hfr'
+      · rw [List.mem_singleton] at hb
+        subst hb
+        exact hH
+
+/-- A word of `8` bytes a symbolic load reads. -/
+theorem wordAt_of_loadInt {d : DataMem} {a x : BitVec 64}
+    (h : Mem.loadInt d a 8 = some (x.toNat : Int)) : WordAt d a 8 x.toNat := by
+  have hb := bytesAt_of_loadInt h
+  refine wordAt_of_digits x.isLt fun i hi ↦ ?_
+  have := hb i (by simp; exact hi)
+  rw [this, List.getElem_map, List.getElem_range, byteOf, Nat.pow_mul]
+
+/-- **The call leaf's `j + 1` at the frame's word `240`** (`wHead_load248`), from `j` there at
+`cHead`, `j + 1` below `2 ^ 64`. -/
+theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {st : MachineState} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead P g st) {j : Nat}
+    (h240 : WordAt st.data.dmem (c.R + 240#64) 8 j) (hj : j + 1 < 2 ^ 64)
+    (h0 : (cHead.envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456))
+    {st1 : MachineState} (hm : Match (cHead.envAt c.k g st.data) wHead.S2 st1.data) :
+    WordAt st1.data.dmem (c.R + 240#64) 8 (j + 1) := by
+  have hb0 : (cHead.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA rfl).2
+  obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf h0 (o := 248) (n := 8) (by omega) (by omega)
+  rw [wHead_load248, eval_mkBytes] at hl
+  have hv : bytesOf (j1.eval (cHead.envAt c.k g st.data)) 0 8 = BitVec.ofNat 64 (j + 1) := by
+    unfold bytesOf
+    show BitVec.ofNat 64 ((BinOp.apply .add .W64 ((cHead.envAt c.k g st.data).load 0 (240 + 8) 8)
+      (BitVec.ofNat 64 1)).toNat / 2 ^ (8 * 0) % 2 ^ (8 * 8)) = _
+    rw [frame_load hb0 h240, add_ofNat_apply, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj,
+      Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt (show j + 1 < 2 ^ (8 * 8) from hj)]
+  rw [hv] at hl
+  have hw := wordAt_of_loadInt hl
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj] at hw
+  rw [← frame_add c 240]
+  exact hw
 
 /-- **The facts at `cAllocA`**: `HeadA` for some runtime and `end`'s block the result's (RAX's)
-`8 nn` bytes, none if it is `0`. -/
+`8 nn` bytes, none if it is `0`; the workers' lines off the blocks. -/
 @[expose] def HeadAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
-    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr) :
-    (Nat → BitVec 64) → MachineData → Prop := fun _ m ↦
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun _ m ↦
   ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
       reg m .rax ≠ 0 ∧ xb = [(reg m .rax, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
-    HeadA c s t yp p n j es' bl own xb σ' tb m.dmem
+    HeadA c s t yp p n j es' bl own xb σ' tb m.dmem ∧
+    LinesOffLv c.threads lines (xb ++ (bl ++ own))
 
 /-- **From `MergeHead` to `cAllocA`**: `wHead`'s call leaf (`head_step`'s `k2`, `0 < nn`) calls
-`__rust_alloc(8 nn, 8)` and returns to `cAllocA` with `HeadAP`. `h240`: the leaf writes `j + 1` at
-the frame's word `240` (`wHead.S2`'s store of `j1` at `248`). -/
+`__rust_alloc(8 nn, 8)` and returns to `cAllocA` with `HeadAP`; the leaf writes `j + 1` at the
+frame's word `240` (`head_240`). The workers' lines off the function's blocks (`hlo`) and live
+(`hlines`): from `MergeHead`'s caller. -/
 theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
@@ -265,9 +360,10 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
     {st1 : MachineState} (hm : Match (cHead.envAt c.k g st.data) wHead.S2 st1.data)
     (hsoL : SameOutside st.data.dmem st1.data.dmem (InLim (cHead.envAt c.k g st.data) limH))
     (hpc : Stop.Ok (cHead.envAt c.k g st.data) c.k st1 (.call rustAllocLabel 2259))
-    (h240 : WordAt st1.data.dmem (c.R + 240#64) 8 (j + 1)) :
+    {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
+    (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
-      (HeadAP c s t yp p n j es' bl own tb)
+      (HeadAP c s t yp p n j es' bl own tb lines)
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2) st1 := by
   set E := cHead.envAt c.k g st.data
   obtain ⟨⟨it, hg⟩, -⟩ := hA.p
@@ -282,9 +378,11 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
     show E.base 0 + BitVec.ofInt 64 0 = _
     rw [hb0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  obtain ⟨L, h240, h424, hjL, -⟩ := mergeHead_words hM
+  have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm
   refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ ↦ ?_
-  obtain ⟨xb, hxb, hH⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240 hrsp1 hal
-  exact ⟨σ', xb, hxb, hH⟩
+  obtain ⟨xb, hxb, hH, hlo'⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
+  exact ⟨σ', xb, hxb, hH, hlo'⟩
 
 end
 
