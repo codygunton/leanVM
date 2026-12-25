@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps6
 public import ProverX64V3Clmul.Execute.ExecOnce.HeapWin
+public import ProverX64V3Clmul.Execute.ExecOnce.Steps3
 import ProverAsm.Heavy
 
 /-!
@@ -85,7 +86,8 @@ theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
     have hg : ∀ j < 53, gOf (σ0 ++ [(80, .var 48)]) (p451.envAt k g st.data) j = g j := fun j hj ↦
       gOf_below (n := 53) (by decide) hj
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-      (frameAl_carry (A := p451) (B := c893) (mA := []) (mB := []) rfl rfl rfl rfl
+      (frameAl_carry (A := p451) (B := c893) (g := g) (d := st.data)
+        (mA := []) (mB := []) rfl rfl rfl rfl
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p451) (B := c893) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
         rfl rfl rfl rfl rfl)
@@ -122,7 +124,8 @@ theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
       (fresh_blk he hl (A := p451) (B := p470) (more := []) rfl rfl hA (w := 48) (n := 56) rfl rfl
         (rs2_gOf (by decide)) (by decide) w1' w2' w3')
       (fun q hq ↦ ?_)
-      (frameAl_carry (A := p451) (B := p470) (mA := []) (mB := [(48, 56)]) rfl rfl rfl rfl
+      (frameAl_carry (A := p451) (B := p470) (g := g) (d := st.data)
+        (mA := []) (mB := [(48, 56)]) rfl rfl rfl rfl
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p451) (B := p470) (mA := [(52, 32), (156, 16)])
         (mB := [(52, 32), (156, 16), (48, 56)]) rfl rfl rfl rfl rfl)
@@ -167,7 +170,8 @@ theorem p470_step (hp : Placed code k) (he : Entry c) (hX : T ≠ 0 → (g0 48, 
       held_leaf he hrs hA hm hW hrt (.inl ⟨_, List.mem_append_right _ (hX hT0),
         ProverX64V3Clmul.Hints.inRange_off0 (by show i < 56 * T; omega)⟩)
     refine .done _ ⟨_, At2.next hA hm hpc' hk1 (fresh2_none (by decide)) (fun q hq ↦ ?_)
-      (frameAl_carry (A := p470) (B := lp79) (mA := [(48, 56)]) (mB := [(55, 56)]) rfl rfl rfl rfl
+      (frameAl_carry (A := p470) (B := lp79) (g := g) (d := st.data)
+        (mA := [(48, 56)]) (mB := [(55, 56)]) rfl rfl rfl rfl
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := p470) (B := lp79) (mA := [(52, 32), (156, 16), (48, 56)])
         (mB := [(52, 32), (156, 16), (55, 56)]) rfl rfl rfl rfl rfl)

@@ -87,6 +87,7 @@ theorem capS_eval (h43 : E.vars 43 = BitVec.ofNat 64 K) (hf : 4 * K ≤ 2 ^ 63 -
   simp only [capS, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 62) = 62 from rfl, h43]
   apply BitVec.eq_of_toNat_eq
+  show (BitVec.ofNat 64 K >>> 62).toNat = (0#64).toNat
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
     Nat.mod_eq_of_lt (by omega : K < 2 ^ 64), Nat.div_eq_of_lt (by omega)]
   rfl
@@ -138,7 +139,8 @@ theorem post_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNa
     have hg : ∀ j < 53, gOf [] (post.envAt k g st.data) j = g j := fun j hj ↦
       gOf_below (n := 53) (fun q hq ↦ by cases hq) hj
     exact .done _ ⟨_, At2.next hA hm hpc' ok_post (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-      (frameAl_carry (A := post) (B := al4) (mA := []) (mB := []) rfl rfl rfl rfl
+      (frameAl_carry (A := post) (B := al4) (g := g) (d := st.data)
+        (mA := []) (mB := []) rfl rfl rfl rfl
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := post) (B := al4) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
         rfl rfl rfl rfl rfl)
@@ -170,7 +172,8 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
     have hg : ∀ j < 53, gOf [(53, .lit 4), (54, .lit 0)] (al4.envAt k g st.data) j = g j := fun j hj ↦
       gOf_below (n := 53) (by simp) hj
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-      (frameAl_carry (A := al4) (B := p451) (mA := []) (mB := []) rfl rfl rfl rfl
+      (frameAl_carry (A := al4) (B := p451) (g := g) (d := st.data)
+        (mA := []) (mB := []) rfl rfl rfl rfl
         fun q hq ↦ hA.m.bounds q.1 q.2 hq)
       (frame_covD (A := al4) (B := p451) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
         rfl rfl rfl rfl rfl)
@@ -211,7 +214,8 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
         fun h ↦ (rs2_clean he hl rfl rfl hA hr).2.2 i hi (he.ok.scratch_out hrsp1 h), id⟩)
     refine ⟨hce, fun x hx ↦ (by cases hx), fresh2_none (B := hsRet) (p := 12) (by decide),
       fun q hq ↦ (by cases hq), ?_, fun a ha ↦ ?_, ?_⟩
-    · exact frameAl_carry (A := al4) (B := hsRet) (mA := []) (mB := []) rfl rfl
+    · exact frameAl_carry (A := al4) (B := hsRet) (g := g) (d := st.data)
+        (mA := []) (mB := []) rfl rfl
         (hgk 17 (by decide)) rfl fun q hq ↦ hA.m.bounds q.1 q.2 hq
     · rw [List.append_nil] at ha
       exact (frame_covD (A := al4) (B := hsRet) (mA := [(52, 32), (156, 16)])
@@ -254,7 +258,8 @@ theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofN
   have hB : hsBlk K (gOf [(54, .var 43)] (hsRet.envAt k g st.data) 53) ++ bl = (g 53, 4 * K) :: bl :=
     congrArg (· ++ bl) (hsBlk_pos hP.nz _)
   exact .done _ (.inl ⟨_, At2.next hA hm hpc' ok_hsRet (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-    (frameAl_carry (A := hsRet) (B := p451) (mA := []) (mB := []) rfl rfl rfl rfl
+    (frameAl_carry (A := hsRet) (B := p451) (g := g) (d := st.data)
+        (mA := []) (mB := []) rfl rfl rfl rfl
       fun q hq ↦ hA.m.bounds q.1 q.2 hq)
     (frame_covD (A := hsRet) (B := p451) (mA := [(52, 32), (156, 16)]) (mB := [(52, 32), (156, 16)])
       rfl rfl rfl rfl rfl)

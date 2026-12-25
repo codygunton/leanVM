@@ -86,6 +86,7 @@ theorem postG_ok (g : Nat → BitVec 64) (E : Env) (hE : E.vars = g) (j : Nat) :
   rw [postG_of g h1 h2, sv, hl, ← hE]
   rfl
 
+omit [Kraken.Labels] in
 /-- The byte `i` of a word. -/
 theorem byte_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) {i : Nat} (hi : i < 8) :
     d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf v i) := by
@@ -255,6 +256,19 @@ theorem post_at (he : Entry c) (hl : EoLabRo c) {P P' : (Nat → BitVec 64) → 
     rw [h0, hb0'] at hk
     rw [← hf56, eo_frame_kept hI hBf h (x := 8 + (w.off + j)) (by omega) (by omega), hf56]
     exact hk
+  have hdirty : ∀ a, InLim ((backC eoK.done [] []).envAt k g st'.data) (backC eoK.done [] []).dirty a →
+      InLim (post.envAt k (postG g) st'.data) post.dirty a := fun a ⟨q, hq, b, sz, hb, h1⟩ ↦ by
+    rw [show (backC eoK.done [] []).dirty = lim0 from rfl, lim0, List.mem_singleton] at hq
+    subst hq
+    have hb' : some (g 17, frameSize + 8) = some (b, sz) := hb
+    refine ⟨(0, 0, frameSize), List.mem_singleton_self _, b, sz, ?_, h1⟩
+    rw [← hb', env_region0 (B := post) (more := [(52, 32), (156, 16)]) rfl,
+      postG_of g (j := 17) (by decide) (by decide)]
+  have houter : ∀ r b n, (post.regions (postG g))[r]? = some (b, n) → ∀ i < n,
+      ¬ c.fr.Out (b + BitVec.ofNat 64 i) := fun r b n hr i hi ↦ by
+    rcases hreg r b n hr with ⟨-, h1⟩ | ⟨-, h1⟩
+    · exact hA.outer r b n h1 List.not_mem_nil i hi
+    · exact (he.ok.clean_of_area (harea _ h1)).2.2 i hi
   refine
     { pc := h.pc
       fixed := Fixed.of_low hA.fixed fun j hj ↦ postG_of g (by omega) (by omega)
@@ -262,8 +276,8 @@ theorem post_at (he : Entry c) (hl : EoLabRo c) {P P' : (Nat → BitVec 64) → 
       m := Cut2.match_of (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) (fun p hp ↦ ?_)
         (fun p hp ↦ absurd hp List.not_mem_nil) (fun p hp ↦ absurd hp List.not_mem_nil) (fun q hq ↦ ?_)
       kept := hB.kept
-      frame := hB.frame.mono fun a ha ↦ ha.imp_left fun ⟨q, hq, b, sz, hb, h1⟩ ↦ ?_
-      outer := fun r b n hr _ i hi ↦ ?_
+      frame := hB.frame.mono fun a ha ↦ ha.imp_left (hdirty a)
+      outer := fun r b n hr _ i hi ↦ houter r b n hr i hi
       born := fun r hr ↦ absurd hr List.not_mem_nil
       p := hP }
   · -- no region wraps
@@ -294,8 +308,8 @@ theorem post_at (he : Entry c) (hl : EoLabRo c) {P P' : (Nat → BitVec 64) → 
     · refine absurd (?_ : r ∈ ro2) hro'
       rcases hr1 with rfl | rfl <;> decide
   · -- the registers
-    have hout : ∀ r v, (r, v) ∈ eoK.outRegs → reg st'.data r = v.eval (eoCtx c X) st.data :=
-      fun r v hr ↦ h.regs (r, v) hr
+    have hout : ∀ q ∈ [(Reg64.rbx, DVal.kept .rbx), (.rbp, .kept .rbp), (.r13, .word 56)],
+        reg st'.data q.1 = q.2.eval (eoCtx c X) st.data := h.regs
     have hp' : p = (.rsp, .ptr 0 8) ∨ p = (.rbx, .var 49) ∨ p = (.rbp, .var 43) ∨ p = (.r13, nS) := by
       have hp0 : p ∈ [(Reg64.rsp, Sym.ptr 0 8), (.rbx, .var 49), (.rbp, .var 43), (.r13, nS)] := hp
       simpa only [List.mem_cons, List.not_mem_nil, or_false] using hp0
@@ -303,12 +317,12 @@ theorem post_at (he : Entry c) (hl : EoLabRo c) {P P' : (Nat → BitVec 64) → 
     · show rspOf st'.data = (post.envAt k (postG g) st'.data).base 0 + BitVec.ofInt 64 8
       rw [hb0, hrsp]
       rfl
-    · exact (hout .rbx (.kept .rbx) (by decide)).trans
+    · exact (hout (.rbx, .kept .rbx) List.mem_cons_self).trans
         ((hA.m.regs .rbx (.var 49) rfl).trans (postG_of g (j := 49) (by decide) (by decide)).symm)
-    · exact (hout .rbp (.kept .rbp) (by decide)).trans
+    · exact (hout (.rbp, .kept .rbp) (List.mem_cons_of_mem _ List.mem_cons_self)).trans
         ((hA.m.regs .rbp (.var 43) rfl).trans (postG_of g (j := 43) (by decide) (by decide)).symm)
     · -- R13 is reloaded from the frame's word `48`, `n`
-      refine (hout .r13 (.word 56) (by decide)).trans ?_
+      refine (hout (.r13, .word 56) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))).trans ?_
       have hw48 : WordAt st.data.dmem (c.fr.base + BitVec.ofNat 64 48) 8 (g 31).toNat :=
         wordAt_of_digits (by have := (g 31).isLt; simpa using this) fun i hi ↦ by
           have h1 := hA.m.known ⟨0, 48, 8, nS⟩ (List.mem_append_right idxWords List.mem_cons_self) i hi
@@ -413,17 +427,6 @@ theorem post_at (he : Entry c) (hl : EoLabRo c) {P P' : (Nat → BitVec 64) → 
       refine hmask ((post.envAt k (postG g) st'.data).base 11 + BitVec.ofInt 64 0) ?_
       rw [hb11, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       exact hl.align
-  · -- the frame's dirty range is the same
-    rw [show (backC eoK.done [] []).dirty = lim0 from rfl, lim0, List.mem_singleton] at hq
-    subst hq
-    have hb' : some (g 17, frameSize + 8) = some (b, sz) := hb
-    refine ⟨(0, 0, frameSize), List.mem_singleton_self _, b, sz, ?_, h1⟩
-    rw [← hb', env_region0 (B := post) (more := [(52, 32), (156, 16)]) rfl,
-      postG_of g (j := 17) (by decide) (by decide)]
-  · -- no region holds outer memory
-    rcases hreg r b n hr with ⟨-, h1⟩ | ⟨-, h1⟩
-    · exact hA.outer r b n h1 List.not_mem_nil i hi
-    · exact (he.ok.clean_of_area (harea _ h1)).2.2 i hi
 
 #guard_axioms post_at
 
