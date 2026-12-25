@@ -228,6 +228,43 @@ def segJtAddr (t j : Nat) : Nat :=
 def segJtVal (t j : Nat) : BitVec 32 :=
   (BitVec.ofNat 64 (segJtAddr t j) - BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
 
+/-! ## `segments::run`'s and `finish`'s read-only objects -/
+
+theorem addr_segWorkerVt : addrOf SegRun.segWorkerVt = BitVec.ofNat 64 (srAddr 0) :=
+  host_sec (i := 46) (by decide)
+theorem addr_fixVt : addrOf fixVt = BitVec.ofNat 64 (srAddr 1) := host_sec (i := 47) (by decide)
+theorem addr_cntVt : addrOf cntVt = BitVec.ofNat 64 (srAddr 2) := host_sec (i := 48) (by decide)
+theorem addr_fixupsJT : addrOf fixupsJT = BitVec.ofNat 64 (srAddr 3) :=
+  host_sec (i := 49) (by decide)
+theorem addr_run0 : addrOf ".LCPI485_0" = BitVec.ofNat 64 (srAddr 4) :=
+  host_sec (i := 50) (by decide)
+theorem addr_run1 : addrOf ".LCPI485_1" = BitVec.ofNat 64 (srAddr 5) :=
+  host_sec (i := 51) (by decide)
+theorem addr_run2 : addrOf ".LCPI485_2" = BitVec.ofNat 64 (srAddr 6) :=
+  host_sec (i := 52) (by decide)
+
+/-- The fixups' trampoline is placed. -/
+theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
+
+/-- The fixups' jump table's targets (`fixupsArms`): the indices of their labels' directives in
+`ExecuteRunClosure02.code` (`fixJt_label` checks them), as literals. -/
+def fixJtTargetL : List Nat :=
+  [ExecuteRunClosure02.label_19Offset, ExecuteRunClosure02.label_25Offset,
+    ExecuteRunClosure02.label_29Offset, ExecuteRunClosure02.label_36Offset,
+    ExecuteRunClosure02.label_40Offset, ExecuteRunClosure02.label_44Offset]
+
+/-- Entry `i`'s target: the index of its label's directive in `ExecuteRunClosure02.code`. -/
+def fixJtTarget (i : Nat) : Nat := fixJtTargetL.getD i 0
+
+/-- Entry `i`'s target's address (`codeOffset`, as `structuralOk_addrOf` places it). -/
+def fixJtAddr (i : Nat) : Nat :=
+  lay.codeAddrs.getD 6 0 + codeOffset spec.codeFns[6].2 (lay.instrSizes.getD 6 []) (fixJtTarget i)
+
+/-- The fixups' jump table's entry `i`: its target's offset from the table, as an `i32`. -/
+def fixJtVal (i : Nat) : BitVec 32 :=
+  (BitVec.ofNat 64 (fixJtAddr i) - BitVec.ofNat 64 (srAddr 3)).setWidth 32
+
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 
 end

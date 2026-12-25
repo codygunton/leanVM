@@ -62,7 +62,7 @@ theorem byteAt_pv {k i : Nat} (hk : k < 6) (hi : i < 0x20) :
     byteAt (pvAddr k + i) = ((SegWalk.placeValueTables.getD k ("", [])).2).getD i 0 := by
   rw [show pvAddr k + i = roAddr 9 + (0x100 + 0x20 * k + i) by simp only [pvAddr]; omega,
     byteAt_ro (by decide) (by omega), roByte_9, pvByte, ite_eq_left (by omega),
-    show (0x100 + 0x20 * k + i - 0x100) / 0x20 = k by omega,
+    ite_eq_right (by omega), show (0x100 + 0x20 * k + i - 0x100) / 0x20 = k by omega,
     show (0x100 + 0x20 * k + i - 0x100) % 0x20 = i by omega]
 
 /-- **`place_value`'s pool `t`**, its `k`-th, at `pvAddr k`: its bytes, aligned (`TableDataAt`). -/
