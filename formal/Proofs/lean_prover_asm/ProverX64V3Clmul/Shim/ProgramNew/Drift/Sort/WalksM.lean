@@ -234,6 +234,62 @@ theorem wMh2_call : wMh2.S0.reg .rsp = some (.ptr 0 0) ∧ wMh2.S0.reg .rdi = so
     wMh2.S1.reg .r9 = some (.lit 0) := by
   decide +kernel
 
+/-- `ql`'s call of `quicksort`: the right run, the whole scratch, the limit of the run's length, no
+ancestor. -/
+theorem wQl_call : wQl.S3.reg .rsp = some (.ptr 0 0) ∧ wQl.S3.reg .rdi = some rightS ∧
+    wQl.S3.reg .rsi = some (.var 53) ∧ wQl.S3.reg .rdx = some (.var 3) ∧ wQl.S3.reg .rcx = some (.var 2) ∧
+    wQl.S3.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ wQl.S3.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- `cp`'s call of `memcpy`: the shorter run into the scratch. -/
+theorem wCp_call : wCp.S2.reg .rsp = some (.ptr 0 0) ∧ wCp.S2.reg .rdi = some (.var 3) ∧
+    wCp.S2.reg .rsi = some (.ite (.and (.not (.cmp .ult .W64 (.var 52) (.var 53)))
+      (.not (.cmp .eq .W64 (.var 52) (.var 53)))) rightS (.var 55)) ∧
+    wCp.S2.reg .rdx = some (shl5 shortS) := by
+  decide +kernel
+
+/-- What a merge step writes: the frame and the output entry (region 4). -/
+def limO : List (Nat × Nat × Nat) := [(0, 0, F), (4, 0, 32)]
+
+/-- A merge step's output entry: the 32 bytes of region `r`. -/
+def OutFrom (r : Nat) (Sy : SState) : Bool :=
+  [0, 8, 16, 24].all fun o => (List.range 8).all fun t => findWrite 4 (o + t) Sy.mem == some (.load r o 8, t)
+
+/-- The merge from the end's output: the left run's entry (region 3) when the scratch's key is below
+its, else the scratch's (region 2). -/
+theorem wMd_out : OutFrom 3 wMd.S0 = true ∧ OutFrom 3 wMd.S1 = true ∧ OutFrom 3 wMd.S2 = true ∧
+    OutFrom 2 wMd.S3 = true ∧ OutFrom 2 wMd.S4 = true ∧ OutFrom 2 wMd.S5 = true ∧
+    writesWithin wMd.S0 limO = true ∧ writesWithin wMd.S1 limO = true ∧ writesWithin wMd.S2 limO = true ∧
+    writesWithin wMd.S3 limO = true ∧ writesWithin wMd.S4 limO = true ∧ writesWithin wMd.S5 limO = true := by
+  decide +kernel
+
+/-- The merge from the start's output: the right run's entry (region 2) when its key is below the
+scratch's, else the scratch's (region 3). -/
+theorem wMu_out : OutFrom 2 wMu.S0 = true ∧ OutFrom 2 wMu.S1 = true ∧ OutFrom 2 wMu.S2 = true ∧
+    OutFrom 3 wMu.S3 = true ∧ OutFrom 3 wMu.S4 = true ∧ OutFrom 3 wMu.S5 = true ∧
+    writesWithin wMu.S0 limO = true ∧ writesWithin wMu.S1 limO = true ∧ writesWithin wMu.S2 limO = true ∧
+    writesWithin wMu.S3 limO = true ∧ writesWithin wMu.S4 limO = true ∧ writesWithin wMu.S5 limO = true := by
+  decide +kernel
+
+/-- The last `memcpy`'s arguments after the merge from the end: the scratch's rest to the left run's
+rest's end. -/
+def MdCall (Sy : SState) : Bool :=
+  Sy.reg .rsp == some (.ptr 0 0) && Sy.reg .rdi == some mdR12 && Sy.reg .rsi == some (.var 3) &&
+    Sy.reg .rdx == some (.bin .sub .W64 mdRbp (.var 3))
+
+/-- The last `memcpy`'s arguments after the merge from the start: the scratch's rest to the output. -/
+def MuCall (Sy : SState) : Bool :=
+  Sy.reg .rsp == some (.ptr 0 0) && Sy.reg .rdi == some (add64 (.lit 32) (.var 65)) &&
+    Sy.reg .rsi == some muRsi && Sy.reg .rdx == some (.bin .sub .W64 (.var 66) muRsi)
+
+theorem wMd_call : MdCall wMd.S0 = true ∧ MdCall wMd.S2 = true ∧ MdCall wMd.S3 = true ∧
+    MdCall wMd.S5 = true := by
+  decide +kernel
+
+theorem wMu_call : MuCall wMu.S0 = true ∧ MuCall wMu.S2 = true ∧ MuCall wMu.S3 = true ∧
+    MuCall wMu.S5 = true := by
+  decide +kernel
+
 /-- The depth keeps the run stack. -/
 theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
   decide +kernel
