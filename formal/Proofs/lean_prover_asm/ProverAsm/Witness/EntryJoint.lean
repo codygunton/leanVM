@@ -42,10 +42,12 @@ under `drain`'s contract, which `RuntimeContracts` gives at every `S'` with `S â
 budget `S'` (the job's frames above `S`) below `Sw`, and the entry's frames down to every runtime
 call or dispatch below `frames`.
 
-**Evidence.** The witness host decides its layout with `heavy_decide` (`LibcWitness/Host.lean`). In
-the default build that is `native_decide`: dev evidence (native axioms), which `#guard_axioms`
-below admits. Built with `lake-build.py --kernel-checks`, `heavy_decide` is `decide +kernel` and the
-guards admit only `propext`, `Classical.choice` and `Quot.sound`.
+**Evidence: dev evidence (native axioms).** The witness host decides its layout with
+`heavy_decide` (`LibcWitness/Host.lean`), which the default build runs as `native_decide`, so these
+theorems depend on its auxiliary axioms, which `#guard_axioms` below admits in that mode. The
+kernel-mode build (`lake-build.py --kernel-checks`) does not pass yet: `host_all`
+(`LibcWitness/Host.lean`) does not reduce in the kernel, as `mkX64Host`'s body is not exposed
+outside `Bridge/Elf/X64/BinaryBridge.lean`. Until it does, this witness is not kernel-checked.
 -/
 
 @[expose] public section
