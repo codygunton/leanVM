@@ -601,7 +601,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
       · rw [hdi] at hH hlive
-        exact ⟨σ'', [(g 32, 4 * nc)], RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, .inr ⟨hnc0, rfl⟩⟩
+        exact ⟨σ'', [(g 32, 4 * nc)], Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, .inr ⟨hnc0, rfl⟩⟩
 
 /-! ## The chunks' buffer -/
 

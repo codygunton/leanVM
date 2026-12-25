@@ -251,6 +251,7 @@ theorem zeros_call (he : Entry c) {σ' σ'' : RtState} {bl : List Region} {d1 d2
     rw [Option.isNone_iff_eq_none.mp h] at this
     exact absurd this (by decide)
 
+omit [Host] in
 /-- **A new block is apart from a live one**: each byte of the first the runtime's or not data
 memory, each of the second data memory and not the runtime's. -/
 theorem apart_fresh {σ' : RtState} {d : DataMem} {p q : BitVec 64} {n m : Nat} (hn : 0 < n)
@@ -358,7 +359,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       · rw [hnn] at hH hlive
         have hz' := (hzero hne).2
         rw [hnn] at hz'
-        exact ⟨σ'', RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hz'⟩
+        exact ⟨σ'', Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hz'⟩
 
 /-- **`calRet`'s step**: a block, to `sz`; null, `handle_error`'s stop. -/
 theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
@@ -486,7 +487,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
               (fun i hi => (hH.2.2 i hi).1.imp_right (·.resolve_right id))
               (fun i hi => ⟨hrt1.at'.2.1.1 _ hX i hi,
                 (hrt1.handed _ (List.mem_singleton_self _)).1 i hi⟩)
-        exact ⟨σ'', bl, RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hidx, hap⟩
+        exact ⟨σ'', bl, Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hidx, hap⟩
 
 /-- **`malRet`'s step**: null, `handle_error`'s stop; a block, to `hloop` with capacity `h`. -/
 theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
