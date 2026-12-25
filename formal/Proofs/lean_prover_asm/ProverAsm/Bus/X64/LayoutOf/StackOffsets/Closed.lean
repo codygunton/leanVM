@@ -55,10 +55,11 @@ theorem RtPost.le {G : BitVec 64 → Prop} (hs : StackOk m S) (hle : S' ≤ S)
 /-- An allocation with less stack is one with more, from a state that meets `RtPre`. -/
 theorem Allocated.le {p : BitVec 64} {n : Nat} {align : BitVec 64 → Prop} (hpre : RtPre rt S σ m)
     (hle : S' ≤ S) (h : Allocated rt S' σ σ' m m' p n align) : Allocated rt S σ σ' m m' p n align :=
-  ⟨RtPost.le hpre.1 hle h.1, h.2.imp id fun ⟨hp, ⟨hm, hw, hb⟩, hal, hl⟩ =>
+  ⟨RtPost.le hpre.1 hle h.1, h.2.1.imp id fun ⟨hp, ⟨hm, hw, hb⟩, hal, hl⟩ =>
     ⟨hp, ⟨hm, hw, fun i hi => let ⟨ho, hno, _⟩ := hb i hi
       ⟨ho, hno, fun hsr => ho.elim (hpre.2.2.2.1 _ hsr) fun hu => hu.elim
-        (fun hu => absurd (Option.isNone_iff_eq_none.mp hu ▸ scratchRet_mapped hpre.1 hsr) (by simp)) id⟩⟩, hal, hl⟩⟩
+        (fun hu => absurd (Option.isNone_iff_eq_none.mp hu ▸ scratchRet_mapped hpre.1 hsr) (by simp)) id⟩⟩, hal, hl⟩,
+    h.2.2⟩
 
 end budget
 
@@ -78,9 +79,9 @@ theorem CallocSpec.mono (h : CallocSpec rt S') (hle : S' ≤ S) : CallocSpec rt 
 /-- **`free` with more stack.** -/
 theorem FreeSpec.mono (h : FreeSpec rt S') (hle : S' ≤ S) : FreeSpec rt S :=
   fun σ n m ⟨⟨hpre, hb⟩, hdf⟩ => (h σ n m ⟨⟨RtPre.le hpre hle, hb⟩, hdf⟩).mono
-    fun _ ⟨hpc, hr, ⟨⟨σ', hq⟩, hdf'⟩⟩ => ⟨hpc, hr, ⟨σ', hq.imp
+    fun _ ⟨hpc, hr, ⟨⟨σ', hq, hk⟩, hdf'⟩⟩ => ⟨hpc, hr, ⟨σ', hq.imp
       (fun ⟨h0, hp, hl⟩ => ⟨h0, RtPost.le hpre.1 hle hp, hl⟩)
-      fun ⟨h0, hp, hl⟩ => ⟨h0, RtPost.le hpre.1 hle hp, hl⟩⟩, hdf'⟩
+      (fun ⟨h0, hp, hl⟩ => ⟨h0, RtPost.le hpre.1 hle hp, hl⟩), hk⟩, hdf'⟩
 
 variable {k ki kv kq kd k3 k4 km Sm : Nat}
 
