@@ -79,6 +79,20 @@ private theorem stack_noWrap {x k : Nat} (h1 : k ≤ x) (h2 : x + 8 ≤ 2 ^ 64) 
     x - k + (k + 8) ≤ 2 ^ 64 := by
   omega
 
+omit [Host] in
+/-- The base of `finish`'s stack, `2440 + finS + 8` below the entry's RSP, is `segments::run`'s. -/
+private theorem frame_base {f g S w : Nat} (h1 : f = S + w) (h2 : g = 2448 + w) :
+    2440 + (f + 8) = S + g := by
+  subst h1 h2
+  omega
+
+omit [Host] in
+/-- `finish`'s stack and frame, `finS + 2456` bytes, are `segments::run`'s stack and return address. -/
+private theorem frame_len {f g S w : Nat} (h1 : f = S + w) (h2 : g = 2448 + w) :
+    f + 2456 = S + g + 8 := by
+  subst h1 h2
+  omega
+
 /-- **`finish`'s stack is the call's own** (`scratchRet` of `segments::run`'s stack). -/
 theorem stk_iff (c : Ctx) (d : DataMem) (q : BitVec 64) :
     Pool.FinishCall.stk c.R (finS c) q ↔ scratchRet (c.virt d) (c.S + segRunFrame) q := by
@@ -88,9 +102,9 @@ theorem stk_iff (c : Ctx) (d : DataMem) (q : BitVec 64) :
       rspOf (c.virt d) - BitVec.ofNat 64 (c.S + segRunFrame) := by
     show rspOf c.m0 - 2440#64 - BitVec.ofNat 64 (finS c + 8) =
       rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)
-    rw [BitVec.sub_sub, ← BitVec.ofNat_add, show 2440 + (finS c + 8) = c.S + segRunFrame by omega]
+    rw [BitVec.sub_sub, ← BitVec.ofNat_add, frame_base h1 h2]
   unfold Pool.FinishCall.stk scratchRet
-  rw [e, show finS c + 2456 = c.S + segRunFrame + 8 by omega]
+  rw [e, frame_len h1 h2]
 
 /-- **The outputs' end at `AtFin`** (`R + 104`): the outputs' `Vec` (`AtFin.model`: base at `24`,
 length at `16`, end at `104`) is the cut's (`HeadPre`: `base`, `L`). -/
