@@ -47,7 +47,11 @@ must be the entry of a whole-function contract of the config (else MISSING) that
 passes, with its own `assumes` (else FAILING); the report lists each), `labels` (Lean `Label`
 definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
 `Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
-has a missing label or an alignment mismatch) and `note`. The config's `unstated` groups (`class`, `note`, `labels`) are
+has a missing label or an alignment mismatch), `direct_reads_required` (`--fail-on-missing` fails when a label the entry
+function itself reads, not a callee, is neither stated, nor a panic operand with the entry as its reader, nor an
+`unstated` gap, or has an alignment mismatch: for an entry that is not `clean`, whose callees' reads are not its own;
+`assumes` does not exempt a direct read, and it does not make the entry `clean`) and `note`; `clean` and
+`direct_reads_required` are `true` or `false`, any other value fails. The config's `unstated` groups (`class`, `note`, `labels`) are
 the `str` and `reloc` labels the contracts read, address only and not as a panic's operand, and do not state yet:
 `--fail-on-missing` also fails when one is no longer such a label of any contract.
 
@@ -585,30 +589,18 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
-    missing, addr_only, mism, underalign, gaps, aligned = [], collections.Counter(), [], [], [], []
-    for lab, info in sorted(labs.items(), key=lambda kv: asm.data.get(kv[0], {}).get("line", 0)):
-        d = asm.data.get(lab)
-        cls = d["cls"] if d else "?"
-        if lab in stated:
-            al = max(lean.table_align(lab), stated_align.get(lab, 1))
-            if lab in stated_align:
-                aligned.append(lab)
-            if info["need"] > al:
-                mism.append((lab, info["need"], al))
-            if d and al > d["align"]:
-                underalign.append((lab, al, d["align"]))
-            continue
-        if info["kinds"] == {"lea"} and asm.panic_operand(lab, info["readers"], panics):
-            addr_only[cls] += 1
-            continue
-        if info["kinds"] == {"lea"} and cls in ("str", "reloc") and lab in unstated:
-            gaps.append(lab)
-            continue
-        missing.append(lab)
+    missing, addr_only, mism, underalign, gaps, aligned = classify(asm, lean, labs, stated, stated_align, unstated,
+                                                                  panics)
+    # `direct_reads_required`: the entry function's own reads alone (reader the entry, not a callee), classified alike
+    dmissing, dmism = [], []
+    if c.get("direct_reads_required") is True:
+        own = asm.labels_of([entry], entry, frag)
+        dmissing, _, dmism, _, _, _ = classify(asm, lean, own, stated, stated_align, unstated, panics)
     unread = sorted(stated - set(labs))
     res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
-               under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=bool(c.get("clean")),
-               stated=stated, assumed=sorted(assumed), whole=frag is None)
+               under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=c.get("clean") is True,
+               stated=stated, assumed=sorted(assumed), whole=frag is None,
+               direct=c.get("direct_reads_required") is True, dmissing=dmissing, dmism=dmism)
     out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
            f"{len(met)} stop functions met"]
     if frag:
@@ -626,6 +618,11 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
     for lab in missing:
         out.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
+    if res["direct"]:
+        out.append(f"- **direct reads required** (`direct_reads_required`, not closure: the entry stays "
+                   f"{'clean' if res['clean'] else 'not clean'}): {len(dmissing)} direct reads not stated"
+                   + "".join(f", `{lab}`" for lab in dmissing) + f"; {len(dmism)} alignment mismatches"
+                   + "".join(f", `{lab}` needs {nd}, stated {al}" for lab, nd, al in dmism))
     out.append(f"- not stated yet (`unstated`): {len(gaps)}" + (": " + ", ".join(f"`{g}`" for g in gaps) if gaps else ""))
     if aligned:
         out.append(f"- alignment stated by the contract (`stated_align`): " + ", ".join(
@@ -679,6 +676,33 @@ def check_assumes(results: list[tuple[dict, dict]]) -> tuple[list[str], list[str
             if r["clean"] and not state.startswith("covered"):
                 bad.append(f"{c['name']}: assumed callee {short(a)}: {state}")
     return lines, bad
+
+
+def classify(asm: Asm, lean: Lean, labs: dict[str, dict], stated: set[str], stated_align: dict[str, int],
+             unstated: set[str], panics: frozenset[str]) -> tuple[list, collections.Counter, list, list, list, list]:
+    """The labels `labs` reads, against what the contract states: missing, panic operands (by class), alignment
+    mismatches, stated alignments above the assembly's, `unstated` gaps and labels with a `stated_align`."""
+    missing, addr_only, mism, underalign, gaps, aligned = [], collections.Counter(), [], [], [], []
+    for lab, info in sorted(labs.items(), key=lambda kv: asm.data.get(kv[0], {}).get("line", 0)):
+        d = asm.data.get(lab)
+        cls = d["cls"] if d else "?"
+        if lab in stated:
+            al = max(lean.table_align(lab), stated_align.get(lab, 1))
+            if lab in stated_align:
+                aligned.append(lab)
+            if info["need"] > al:
+                mism.append((lab, info["need"], al))
+            if d and al > d["align"]:
+                underalign.append((lab, al, d["align"]))
+            continue
+        if info["kinds"] == {"lea"} and asm.panic_operand(lab, info["readers"], panics):
+            addr_only[cls] += 1
+            continue
+        if info["kinds"] == {"lea"} and cls in ("str", "reloc") and lab in unstated:
+            gaps.append(lab)
+            continue
+        missing.append(lab)
+    return missing, addr_only, mism, underalign, gaps, aligned
 
 
 def short(sym: str, n: int = 90) -> str:
@@ -864,6 +888,9 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     bodies, bad = [], []
     results = []
     for c in contracts:
+        for key in ("clean", "direct_reads_required"):
+            if key in c and not isinstance(c[key], bool):
+                raise SystemExit(f"{config}: contract {c['name']!r}: `{key}` is {c[key]!r}, not true or false")
         text, r = check_one(asm, lean, c, fnptr, unstated, stated_align)
         results.append((c, r))
         seen_gaps |= set(r["gaps"])
@@ -874,6 +901,11 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         if r["clean"] and (r["missing"] or r["mism"]):
             bad.append(f"{c['name']}: {len(r['missing'])} missing ({', '.join(r['missing'][:6])}), "
                        f"{len(r['mism'])} alignment mismatches")
+        if r["direct"]:
+            bad += [f"{c['name']}: `{lab}` ({'+'.join(sorted(asm.reads[r['entry']][lab][0]))}), a direct read of "
+                    f"`{r['entry']}`, not stated" for lab in r["dmissing"]]
+            bad += [f"{c['name']}: `{lab}`, a direct read of `{r['entry']}`, needs {nd}, stated {al}"
+                    for lab, nd, al in r["dmism"]]
     as_lines, as_bad = check_assumes(results)
     if as_lines:
         bodies += ["## Assumed callees", ""] + as_lines + [""]

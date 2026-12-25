@@ -19,7 +19,13 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
   without `assumes` (85 missing); with its callees assumed but no entries for them (MISSING), exactly the 5 direct
   reads still missing and none of the 80; with entries not clean (OUT OF SCOPE), with clean entries that fail
-  (FAILING); and the rule on synthetic results (covered, a cycle).
+  (FAILING); and the rule on synthetic results (covered, a cycle);
+* `direct_reads_required` on segments::run (lane B's FixRunRo negative cases): passing with its 4 direct reads stated
+  and `.331` unstated, while not clean (its row's clean column empty, the other rows unchanged, OUT OF SCOPE for an
+  entry that assumes it); each direct read dropped in turn failing and naming it, with `assumes` too, and only
+  reported without the field; the Location not unstated, or loaded, failing; a callee-only label also loaded by the
+  entry failing unless stated; a direct read's alignment mismatch failing; `clean: true` still needing the closure;
+  non-boolean `clean` or `direct_reads_required` rejected.
 """
 
 import contextlib
@@ -262,6 +268,89 @@ def main() -> int:
 
     case("fixture: assumed callees' entries not clean", check(asm, with_callees(False), fdump), 1, "OUT OF SCOPE")
     case("fixture: assumed callees' entries clean but failing", check(asm, with_callees(True), fdump), 1, "FAILING")
+
+    # `direct_reads_required` on segments::run (lane B's FixRunRo negative cases, docs/ai/prover-fv/drafts/fix-9a59/
+    # FixRunRo-negcases.md, sha256 3fdb7bcb…): its 4 stated direct reads as a list of the dump (lane B states them
+    # with `labels`, the same stated set), `.331` an `unstated` panic Location, its 80 callee-only labels not required.
+    loc = ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331"
+    own4 = sorted(set(fx["direct_reads"]) - {loc})
+
+    def own_list(labs: list[str]) -> list[str]:
+        return [f"segRunOwn\t{lab}\t1\t{len(asm.data[lab]['bytes'])}\t{bytes(asm.data[lab]['bytes']).hex()}"
+                for lab in labs]
+
+    def direct_cfg(entry_over: dict | None = None, with_loc: bool = True) -> dict:
+        e = dict(run_e, tables=["runRoData", "segRunOwn"], direct_reads_required=True)
+        e.update(entry_over or {})
+        c = fixture(e, pv_e)
+        if with_loc:
+            c["unstated"] = c.get("unstated", []) + [{"class": "panic Location", "note": "segments::run's, fixture",
+                                                      "labels": [loc]}]
+        return c
+
+    ddump = fdump + own_list(own4)
+    seg_sym = fx["lean_labels"]["segRunLabel"]
+    rep = case("direct: segments::run, not clean, its direct reads stated: passes", check(asm, direct_cfg(), ddump), 0,
+               "**direct reads required** (`direct_reads_required`, not closure: the entry stays not clean): "
+               "0 direct reads not stated; 0 alignment mismatches")
+    row = next(ln for ln in rep.splitlines() if ln.startswith("| cpu::segments::run |"))
+    results.append(("direct: segments::run is not counted clean (its summary row's clean column is empty)",
+                    row.endswith("|  |") and "| 80 |" in row, row))
+    results.append(("direct: the `unstated` Location is a gap, not a failure", f"`unstated`): 1: `{loc}`" in rep, ""))
+    base_rep = check(asm, CFG, dump)[1]
+    rows = lambda r: [ln for ln in r.splitlines() if ln.startswith("| ") and not ln.startswith("| cpu::segments::run")
+                      and not ln.startswith("| isa::keccak::place_value")]
+    results.append(("direct: the other entries' summary rows are unchanged", rows(base_rep) == rows(rep)
+                    and "direct reads required" not in base_rep, f"{len(rows(base_rep))} rows"))
+    for lab in own4:
+        kind = "load" if lab == ".Lanon.607ba1a7bd7acfc380732952602b524f.15" else "lea"
+        phrase = f"cpu::segments::run: `{lab}` ({kind}), a direct read of `{seg_sym}`, not stated"
+        case(f"direct: {lab} dropped fails, naming it", check(asm, direct_cfg(), fdump + own_list(
+            [x for x in own4 if x != lab])), 1, phrase)
+        case(f"direct: {lab} dropped fails under assumes too", check(asm, direct_cfg({"assumes": callees}), fdump +
+             own_list([x for x in own4 if x != lab])), 1, phrase)
+        case(f"direct: {lab} dropped without direct_reads_required is only reported",
+             check(asm, fixture(dict(run_e, tables=["runRoData", "segRunOwn"]), pv_e) | {"unstated": direct_cfg()[
+                 "unstated"]}, fdump + own_list([x for x in own4 if x != lab])), 0, "**missing from the lists: 81**")
+    case("direct: the Location not in `unstated` fails", check(asm, direct_cfg(with_loc=False), ddump), 1,
+         f"cpu::segments::run: `{loc}` (lea), a direct read of `{seg_sym}`, not stated")
+    case("direct: with assumes, its direct reads stated: passes", check(asm, direct_cfg({"assumes": callees}), ddump), 0)
+    i_loc = text.index("\tleaq\t.Lanon.fa7bb112913a791c48da4d7d7df50f96.331(%rip), %rax")
+    x = sorted(lab for lab in callee_only if lab in asm.data)[0]
+    with tempfile.TemporaryDirectory() as d:
+        mut = list(text)
+        mut[i_loc] = mut[i_loc].replace("leaq", "movq")
+        masm = asm_with(mut, d)
+        rep = case("direct: the Location loaded (movq at 194644) fails, stale unstated",
+                   check(masm, direct_cfg(), ddump), 1, "`unstated` labels no contract reads unstated, address only and "
+                   f"not as a panic's operand (drop them): {loc}")
+        results.append(("direct: the loaded Location is also a direct read not stated",
+                        f"cpu::segments::run: `{loc}` (lea+load), a direct read of `{seg_sym}`, not stated" in rep, ""))
+        case("direct: the Location loaded fails on a clean-false entry without the field too",
+             check(masm, fixture(dict(run_e, tables=["runRoData", "segRunOwn"]), pv_e) | {"unstated": direct_cfg()[
+                 "unstated"]}, ddump), 1, f"not as a panic's operand (drop them): {loc}")
+        mut = text[:i_loc + 1] + [f"\tmovq\t{x}(%rip), %rcx"] + text[i_loc + 1:]
+        masm = asm_with(mut, d)
+        case(f"direct: a callee-only label {x} also loaded by segments::run fails",
+             check(masm, direct_cfg({"assumes": callees}), ddump), 1,
+             f"cpu::segments::run: `{x}` (load), a direct read of `{seg_sym}`, not stated")
+        xd = asm.data[x]
+        case(f"direct: that mixed label stated passes", check(masm, direct_cfg({"assumes": callees}), ddump + [
+             f"segRunOwn\t{x}\t{xd['align']}\t{len(xd['bytes'])}\t{bytes(xd['bytes']).hex()}"]), 0)
+        mut = text[:i_loc + 1] + ["\tvmovaps\t.LCPI485_0(%rip), %ymm1"] + text[i_loc + 1:]
+        case("direct: a direct read needing 32 of .LCPI485_0 (stated 16) fails",
+             check(asm_with(mut, d), direct_cfg(), ddump), 1,
+             f"cpu::segments::run: `.LCPI485_0`, a direct read of `{seg_sym}`, needs 32, stated 16")
+    case("direct: clean true with direct_reads_required still needs the closure",
+         check(asm, direct_cfg({"clean": True}), ddump), 1, "cpu::segments::run: 80 missing")
+    for key, val in (("clean", "direct"), ("clean", 1), ("direct_reads_required", "yes"), ("direct_reads_required", 1)):
+        case(f"direct: `{key}`: {val!r} is rejected", check(asm, direct_cfg({key: val}), ddump), 1,
+             f"`{key}` is {val!r}, not true or false")
+    c = direct_cfg()
+    c["contracts"].append({"name": "assumer", "entry_match": "13MerkleBuilder3new", "tables": ["keccakFTables"],
+                           "assumes": [seg_sym], "clean": True})
+    case("direct: an entry assuming segments::run finds it OUT OF SCOPE (not clean)", check(asm, c, ddump), 1,
+         "assumed callee _RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run: OUT OF SCOPE")
 
     # The rule on synthetic results.
     def res(entry, clean=True, missing=(), assumed=()):
