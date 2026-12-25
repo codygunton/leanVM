@@ -7,18 +7,20 @@ public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 /-!
 # `segments::run`'s cuts (x86-64): the objects held where memory agrees
 
-`ObjsHeld.agree`: the objects hold `w` in `d'` where `d'` agrees with `d` on what they read (`ObjsFoot`):
-the `Mem`'s, the `Run`'s and the steps' `Vec`'s bytes, the objects' blocks `bl`, the plan's shared
-reads (`K.reads`), `TABLE`'s memory and the links' static empty group (its control bytes, at the
-address the `Mem` holds at `696` when its mask at `704` is `0`). Each part by its own agreement
+`ObjsHeld.agree`: the objects hold `w` in `d'` where `d'` agrees with `d` on what they read
+(`ObjsFoot`): the `Mem`'s, the `Run`'s and the steps' `Vec`'s bytes, the objects' blocks `bl`, the
+plan's shared reads (`K.reads`), `TABLE`'s memory and the links' static empty group (its control
+bytes, at the address the `Mem` holds at `696` when its mask at `704` is `0`). Each part by its own
+agreement
 (`MemHeld.agree`, `RunAt.agree`, `K.entries_frame`, `RowSetAt.agree`, `K.held_move`); an element of
 a `Vec` lies in its block (`vec_elem_in`).
 
 `RunEnv.agree`, `ArgsEnv.agree`: the callees' environment where `d'` keeps `d`'s memory mapped and
-agrees with it on the read-only data the environment reads (`RunFoot`, `ArgsFoot`): the plan's shared
-reads, `TABLE`, the `Mem`'s plan word at `728`, the walk's read-only data (`roData`), the hints'
-constants (`ConstByte`), the vtable's word, the error strings, the constant pools, hashbrown's
-`RawTable::NEW` and the 16-byte constants of `Prediction::args`. The stack's facts do not move:
+agrees with it on the read-only data the environment reads (`RunFoot`, `ArgsFoot`): the plan's
+shared reads, `TABLE`, the `Mem`'s plan word at `728`, the walk's read-only data (`roData`), the
+hints' constants (`ConstByte`), the vtable's word, the error strings, the constant pools,
+hashbrown's `RawTable::NEW` and the 16-byte constants of `Prediction::args`. The stack's facts do
+not move:
 `c.virt d'` has `c.virt d`'s registers.
 -/
 
