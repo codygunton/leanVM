@@ -64,6 +64,11 @@ private theorem sub_nat (x : BitVec 64) {n : Nat} (h : n ≤ x.toNat) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
+/-- `n` bytes below `r` and the `8` from it do not wrap around. -/
+private theorem span_le {r n : Nat} (h : n ≤ r) (h8 : r + 8 ≤ 2 ^ 64) : r - n + (n + 8) ≤ 2 ^ 64 := by
+  rw [← Nat.add_assoc, Nat.sub_add_cancel h]
+  exact h8
+
 /-- The bytes a setup reads or writes are data memory. -/
 theorem setupBytes_mapped [Kraken.Labels] {σ : RtState} {it cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
     {line : BitVec 64 × Nat} {d : DataMem} (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}
@@ -182,8 +187,7 @@ theorem eoSetup_tlsC (he : Entry c) (hv : EoVt c) (hS8 : 8 ≤ c.S) {X : DispPoo
       have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + frameSize)) (c.S + frameSize + 8) := by
         unfold NoWrap
         rw [sub_nat _ hR']
-        show (rspOf c.m0).toNat - (c.S + 2896) + (c.S + 2896 + 8) ≤ 2 ^ 64
-        omega
+        exact span_le hR' hRt
       exact ⟨fun hq ↦ ProverAsm.Runtime.not_both_of_apart hvap hnw hvnw ((hStk _).mp hq) hin, (hE.vtOff i hi).1,
         fun b hb hq ↦ (hlive b hb).elim (fun h ↦ (hE.vtOff i hi).2 b h hq)
           fun h ↦ hheap _ (h _ hq) (hvm i hi) (hvo i hi),
