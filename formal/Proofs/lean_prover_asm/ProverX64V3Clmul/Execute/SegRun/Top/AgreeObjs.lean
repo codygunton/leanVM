@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Agree
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
+public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 
 /-!
 # `segments::run`'s cuts (x86-64): the objects held where memory agrees
@@ -12,6 +13,13 @@ reads (`K.reads`), `TABLE`'s memory and the links' static empty group (its contr
 address the `Mem` holds at `696` when its mask at `704` is `0`). Each part by its own agreement
 (`MemHeld.agree`, `RunAt.agree`, `K.entries_frame`, `RowSetAt.agree`, `K.held_move`); an element of
 a `Vec` lies in its block (`vec_elem_in`).
+
+`RunEnv.agree`, `ArgsEnv.agree`: the callees' environment where `d'` keeps `d`'s memory mapped and
+agrees with it on the read-only data the environment reads (`RunFoot`, `ArgsFoot`): the plan's shared
+reads, `TABLE`, the `Mem`'s plan word at `728`, the walk's read-only data (`roData`), the hints'
+constants (`ConstByte`), the vtable's word, the error strings, the constant pools, hashbrown's
+`RawTable::NEW` and the 16-byte constants of `Prediction::args`. The stack's facts do not move:
+`c.virt d'` has `c.virt d`'s registers.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -20,6 +28,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt AgreeAt.of_inRange)
+open ProverX64V3Clmul.Execute.ExecOnce (runRoData)
+open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel)
 
 public section
 
@@ -118,6 +128,70 @@ theorem ObjsHeld.agree {σ : RtState} {tb : Option GPowHdr} {d d' : DataMem}
     rw [hag _ (.inr (.inr (.inr (.inr (.inr (.inr ⟨ctrl, h1', h2',
       ProverX64V3Clmul.Hints.inRange_off0 hi16⟩))))))]
     exact a2 i hi
+
+/-- An area stays an area where memory stays mapped. -/
+theorem Area.kept {σ : RtState} {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Area c σ d a n)
+    (hk : Kept d d') : Area c σ d' a n :=
+  ⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1, h.2.2.1, h.2.2.2⟩
+
+/-- The hints' constants stay where memory agrees on them (`ConstByte`), at the same registers. -/
+theorem hintsConsts_agree {σ : RtState} {d d' : DataMem} {S : Nat}
+    (h : HintsConsts σ (c.virt d) S) (hag : ∀ p, ConstByte p → d'.get? p = d.get? p) :
+    HintsConsts σ (c.virt d') S := by
+  obtain ⟨hl, hf, hfa⟩ := h
+  refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hfa⟩
+  · obtain ⟨hb, hal, hca⟩ := hl l hlm
+    exact ⟨BytesAt.of_agree hb fun i hi ↦ hag _ (.inl ⟨l, hlm,
+      inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩), hal, hca⟩
+  · refine kword_of_agree (hf j hj i hi) fun t ht ↦ hag _ (.inr ?_)
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_off0 (by omega)
+
+/-- What the callees' environment (`RunEnv`) reads in memory. -/
+def RunFoot (c : Ctx) (tb : Option GPowHdr) (p : BitVec 64) : Prop :=
+  c.K.reads p ∨ TableMem tb p ∨ InRange (c.ma + 728#64) 8 p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨
+    ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions errConstRegions p ∨
+    ∃ q ∈ runRoData, InRange (addrOf q.1) q.2.length p
+
+/-- **The callees' environment stays** where memory stays mapped and agrees on what it reads. -/
+theorem RunEnv.agree {σ : RtState} {tb : Option GPowHdr} {d d' : DataMem} (h : RunEnv c σ tb d)
+    (hk : Kept d d') (hag : ∀ p, RunFoot c tb p → d'.get? p = d.get? p) : RunEnv c σ tb d' := by
+  obtain ⟨ph, hsh, hw⟩ := h.shared
+  refine ⟨⟨ph, c.K.shared_frame _ _ _ _ _ _ hsh fun p hp ↦ hag p (.inl hp),
+      WordAt.of_agree hw fun i hi ↦ hag _ (.inr (.inr (.inl (inRange_off0 hi))))⟩,
+    fun p hp ↦ ?_, fun k hpl ↦ jtAt_of_agree (h.jt k hpl) hk fun p hp ↦
+      hag p (.inr (.inr (.inr (.inl hp)))),
+    walkConsts_of_agree h.wconsts fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp)))),
+    h.roTable, h.constsTable, fun r hr ↦ (h.ro r hr).kept hk,
+    ⟨hintsConsts_agree h.consts.1 fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl hp))))),
+      ⟨WordAt.of_agree h.consts.2.1.1 fun i hi ↦
+        hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_off0 hi))))))), h.consts.2.1.2⟩,
+      h.consts.2.2.1, h.consts.2.2.2⟩,
+    ⟨DlogTableAt.of_agree h.table.1 hk fun p hp ↦ hag p (.inr (.inl hp)), h.table.2.1,
+      h.table.2.2⟩,
+    ⟨⟨errBytesAt_of_agree h.errConsts.1.1 fun p hp ↦
+      hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))), h.errConsts.1.2⟩, h.errConsts.2⟩,
+    fun q hq ↦ ?_⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := h.readsOk p hp
+    exact ⟨hk _ h1, h2, h3, h4⟩
+  · obtain ⟨ha, hb, hal⟩ := h.runRo q hq
+    exact ⟨ha.kept hk, BytesAt.of_agree hb fun i hi ↦
+      hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨q, hq, inRange_off0 hi⟩))))))), hal⟩
+
+/-- What `Prediction::args`' environment (`ArgsEnv`) reads in memory. -/
+def ArgsFoot (p : BitVec 64) : Prop :=
+  InRange (addrOf emptyTableLabel) 32 p ∨ ∃ q ∈ argsConsts, InRange (addrOf q.1) q.2.length p
+
+/-- **`Prediction::args`' environment stays** where memory stays mapped and agrees on what it
+reads. -/
+theorem ArgsEnv.agree {σ : RtState} {d d' : DataMem} (h : ArgsEnv c σ d) (hk : Kept d d')
+    (hag : ∀ p, ArgsFoot p → d'.get? p = d.get? p) : ArgsEnv c σ d' := by
+  refine ⟨h.table.kept hk, ⟨WordAt.of_agree h.tableWords.1 fun i hi ↦
+      hag _ (.inl (inRange_off0 (by omega))), fun i hi ↦ WordAt.of_agree (h.tableWords.2 i hi)
+      fun k hk ↦ hag _ (.inl (ProverX64V3Clmul.Hints.inRange_off (by omega)))⟩,
+    fun q hq ↦ ?_, h.groupPool⟩
+  obtain ⟨ha, hb, hal⟩ := h.consts q hq
+  exact ⟨ha.kept hk, BytesAt.of_agree hb fun i hi ↦ hag _ (.inr ⟨q, hq, inRange_off0 hi⟩), hal⟩
 
 end
 
