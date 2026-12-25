@@ -202,7 +202,12 @@ RSP, RSP `8` modulo `16` and the direction flag clear (the System V ABI at a cal
 contracts the entries call require the flag clear, and nothing in the entries sets it); the runtime
 `rt`'s contracts hold at the stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`,
 the runtime owning `own`, and `Img` holds (`RuntimeOk`); the input, the output's struct, the buffer,
-the stack and `own` are apart; and no byte of the hole `[2^62, 2^63)` is data memory
+the stack and `own` are apart. That no byte of the stack is in `own` is an ownership assumption, on exactly the
+`stackSize` bytes below RSP and the return address (`RtPre` says it of `S` of them). The caller supplies it by the
+System V ABI, which gives a function the stack below RSP, on a stack that the loader or the thread's creator set up
+and that the C library's allocator does not hold; nothing here proves it. Each call asks for it: for a next call on
+the stack of an earlier one it follows from that call's premises and `LeftForNext`
+(`ProverAsm.Statement.X64.stack_not_held`, `entryPre_of_left`). And no byte of the hole `[2^62, 2^63)` is data memory
 (`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its model's flags there; true of
 every x86-64 process, as these addresses are non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
@@ -217,7 +222,7 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime)
     RuntimeOk S Sw rt tb cell off Img initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
-    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
+    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧ (∀ p, stack p → ¬ own p) ∧
     ProverAsm.Runtime.HoleUnmapped initState.dmem
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
