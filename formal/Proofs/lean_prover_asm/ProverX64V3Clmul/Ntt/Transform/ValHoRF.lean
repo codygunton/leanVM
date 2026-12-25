@@ -3,19 +3,16 @@ module
 public import ProverX64V3Clmul.Ntt.Transform.ValHoSteps
 
 /-!
-# The hand-over on `drain`'s race-free route (CONDITIONAL)
+# The hand-over on `drain`'s race-free route
 
 `SinkAdmissible` has two branches, and `TransformSpec` quantifies over every admissible sink, so the hand-over must
 take both. `Call.seg_hoS` takes the linearizable branch (`HoLinOk`); this file takes the race-free one, which the
 witness writing sink takes (its `TransformPre` is at the empty program, so it has no code to realize the
 linearizable branch's steps).
 
-CONDITIONAL: `drain`'s race-free contract on lane A's line asks a job without heap (`kit_drain` takes `H d = []`) and
-states no `HeapOld`. The race-free route here takes the OPEN premise `RaceFreeLive01` (lane B's held drafts 01 and
-02, restated proof-side in `ValKitRF`): one bound `Live` fixed before `drain` runs, and `HeapOld02` of the same run.
-No result discharges it by assumption, and the segment gets no milestone credit until the actual runtime contract
-and a witness discharge it. The family's single-witness issue stays open. `RaceFreeLive01` must not become a
-hypothesis of `Statement/Theorems.lean` or of an end theorem.
+The route takes `drain`'s contract as it is (`DrainSpecRaceFree`). `HeapOld` comes from it by the guarded heap
+(`kit_drain_rf`). It does not bound the new live blocks of a sink's job by its heap, so the end states contents only
+for the final heap's new blocks (`Call.HoRun`, `TransformPostAt`).
 
 - `HoRFW`, `Call.HoRFOk`: `SinkAdmissible`'s race-free branch at the witnesses (`B` empty, the race-free and
   commuting claims, `ReadyFrame`), with rev 6's `hP` (held). `Call.HoRFOk.eff` gives the end's facts `HoEffOk`.
@@ -121,13 +118,13 @@ variable [Host] {c : Call}
 
 /-- **`drain`'s contract for the hand-over's job on the race-free route** (`kit_drain_rf`), with `Sd` bytes of stack
 for the claims, at a dispatch's head after the dispatches so far (`Call.DoneAt`), with `HeapOld` of the same run:
-CONDITIONAL on the OPEN premise `RaceFreeLive01` (held drafts 01 and 02), from it, `HandOverSpec`
+from `DrainSpecRaceFree`, `HandOverSpec`
 (`Call.ho_jobSpec`), `SinkAdmissible`'s race-free branch with rev 6 (`HoRFOk`), the guard's facts (`HoGuardRF`),
 the sink's call slot off `J` (`hslot`, rev 3's (4)) and `Fresh` off the bytes the dispatches keep
 (`Call.FreshOff`), all named. -/
 theorem Call.ho_drainRF (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {off : Nat}
     (hc : c.Of rt S Ss cell tb off) (hnf : c.plan.fusesRows = false) {Sd : Nat}
-    (hd : RaceFreeLive01 c.rt Sd c.cell c.sc.off)
+    (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hSd : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) {x : HoRFW} (hx : c.HoRFOk x) (hg : c.HoGuardRF x)
     (hF : c.FreshOff) {bs : List Nat} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
@@ -138,7 +135,7 @@ theorem Call.ho_drainRF (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVe
           (c.hoBf σc lines d) σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValLinOld c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
+        (JobValOld c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
   kit_drain_rf hd hx.hu (c.ho_jobSpec h hc hnf hho hSd hslot)
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left .inr))
     ⟨fun cl d q hq ↦ hx.hcf.1 cl d q fun h ↦ h.elim hq (hx.hBe _ q), hx.hcf.2.1, hx.hcf.2.2⟩ hx.hif
@@ -150,11 +147,11 @@ theorem Call.ho_drainRF (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVe
     hx.hrace hx.hat hx.hcom (c.hoBf_drain h hF hd0 hx.hWJ (fun d p h ↦ (hx.hBe d p h).elim) hx.hP)
 
 /-- **The hand-over's dispatch's head on the race-free route** (`Call.ho_hinG`): `drain`'s contract from
-`Call.ho_drainRF` (CONDITIONAL on the OPEN premise `RaceFreeLive01`), its precondition at its entry from
+`Call.ho_drainRF`, its precondition at its entry from
 `drainInH_of_head` with the heap's facts of `Call.HoHead.pub`. -/
 theorem Call.ho_hinRF {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {o : Nat}
     (hc : c.Of rt S Ss cell tb o)
-    (hrf : RaceFreeLive01 c.rt Sd c.cell c.sc.off)
+    (hrf : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -177,7 +174,7 @@ theorem Call.ho_hinRF {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {c
       a8⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
         ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
-          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
+          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
     refine ⟨⟨drainInH_of_head hI hA' hSd' (fun d' hag hk ↦ ((hHead g st hA).pub w0 d' hag hk).2)
@@ -194,16 +191,14 @@ theorem Call.ho_hinRF {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {c
 
 /-- **The hand-over's segment on `drain`'s race-free route** (`Call.seg_ho` with the head from `Call.ho_hinRF`, the
 end from `Call.ho_hout_of` and `Call.ho_done`, the head's facts from `Call.ho_head` and `Call.ho_heapHd`).
-CONDITIONAL: its premise `hrf` is the OPEN premise `RaceFreeLive01` (lane B's held drafts 01 and 02: one `Live`
-fixed before `drain` runs, `HeapOld02` of the same run; the family's single-witness issue stays open), and it gets no
-milestone credit until the actual runtime contract and a witness discharge it. Remaining, named: the contracts
+Remaining, named: the contracts `DrainSpecRaceFree`,
 `HandOverSpec`, `FutexWakeSpec` and the stack bounds; the held drafts `hslot`, `hs4`, `hsW` (rev 3's (4), rev 4),
 `hFrs`, `hF` (rev 3's (3), rev 5's (B)), `hJA`, `hFA`, `hE` (`HoEntryHeapOff`), rev 6's `hP` inside `hx`; the race-free
 branch at `x` (`hx`, `TransformPre`'s `SinkAdmissible`) and the guard (`hg`). No `StepsRealized`: the race-free route
 does not ask the trampoline's code to realize the claims' steps. -/
 theorem Call.seg_hoRF {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hrf : RaceFreeLive01 c.rt Sd c.cell c.sc.off)
+    (hrf : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4) (hsW : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p)

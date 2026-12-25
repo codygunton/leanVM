@@ -2,14 +2,14 @@ module
 
 public import ProverAsm.Layout.FillJob.Jump.Cuts
 public import Elf.X64.Sym.WalkCmd
-public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.CallFast
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Jump.Cuts
 public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.Cfg.Rt
-public import ProverAsm.Layout.FillJob.Block.Buf
+public import ProverAsm.Layout.FillJob.Block.BufFast
 public import ProverAsm.Layout.FillJob.Block.Mul
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public meta import Elf.X64.Sym.Cfg.Div
@@ -43,40 +43,40 @@ sym_walk wZ8 := run code jt cuts cZ8.i cZ8.S
 sym_walk wG8 := run code jt cuts cG8.i cG8.S
 sym_walk wM8 := run code jt cuts cM8.i cM8.S
 theorem edge_cZ8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cZ8_cR_1 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cZ8_cR_1 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cZ8_cR_1 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S1) = true := by decide +kernel
 theorem edge_cZ8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cZ8_cR_3 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cZ8_cR_3 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cZ8_cR_3 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S3) = true := by decide +kernel
 theorem edge_cG8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S0) [(.rax, 100)] [] cG8 cV 10 wG8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cG8_cR_1 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S1) cG8 cR 10 wG8.S1 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S0) [(.rax, 100)] [] cG8 cV 10 wG8.S0 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cG8_cR_1 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S1) cG8 cR 10 wG8.S1 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cG8_cR_1 : keysOk (mkσ edgeCap [] cG8 cR wG8.S1) = true := by decide +kernel
 theorem edge_cG8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S2) [(.rax, 100)] [] cG8 cV 10 wG8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cG8_cR_3 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S3) cG8 cR 10 wG8.S3 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S2) [(.rax, 100)] [] cG8 cV 10 wG8.S2 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cG8_cR_3 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S3) cG8 cR 10 wG8.S3 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cG8_cR_3 : keysOk (mkσ edgeCap [] cG8 cR wG8.S3) = true := by decide +kernel
 theorem edge_cM8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cM8_cR_1 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cM8_cR_1 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cM8_cR_1 : keysOk (mkσ edgeCap [] cM8 cR wM8.S1) = true := by decide +kernel
 theorem edge_cM8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cM8_cR_3 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true := by
-  decide +kernel
+    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true :=
+  callOk2_of_callOkX (k0 := 18) (by decide +kernel)
+theorem edge_cM8_cR_3 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem key_cM8_cR_3 : keysOk (mkσ edgeCap [] cM8 cR wM8.S3) = true := by decide +kernel
 theorem end_cG8_0 : svKeep (mkσ edgeCap [100] cG8 cV wG8.S0) (17 :: keepG ++ [220]) = true ∧
     wG8.S0.reg .rdi = some (.var 229) ∧ wG8.S0.reg .rsp = some (.ptr 0 0) ∧
@@ -138,25 +138,31 @@ theorem end_cM8_3 : svKeep (mkσ edgeCap [] cM8 cR wM8.S3) (17 :: keepG ++ [220,
 def colOk (ws : List Write) (v : Sym) (c : Nat) : Bool :=
   (List.range 32).all fun k => Block.slotOk ws 0 (352 + 256 * c) (.var 27) ((rowVals v).getD c (.lit 0)) k
 
+/-- `colOk` by one search a slot (`Block.slotOkF`). -/
+theorem colOk_of_F {ws : List Write} {v : Sym} {c : Nat}
+    (h : ((List.range 32).all fun k => Block.slotOkF ws 0 (352 + 256 * c) (.var 27) ((rowVals v).getD c (.lit 0)) k) =
+      true) : colOk ws v c = true :=
+  Block.slots_of_F h
+
 theorem storesOk_of_cols {ws : List Write} {v : Sym} (h : ∀ c < 14, colOk ws v c = true) :
     Block.storesOk ws 0 352 (.var 27) (rowVals v) = true := by
   unfold Block.storesOk
   exact List.all_eq_true.mpr fun c hc => h c (List.mem_range.mp hc)
 
-theorem col_cG8_0_0 : colOk wG8.S0.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cG8_0_1 : colOk wG8.S0.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cG8_0_2 : colOk wG8.S0.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cG8_0_3 : colOk wG8.S0.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cG8_0_4 : colOk wG8.S0.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cG8_0_5 : colOk wG8.S0.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cG8_0_6 : colOk wG8.S0.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cG8_0_7 : colOk wG8.S0.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cG8_0_8 : colOk wG8.S0.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cG8_0_9 : colOk wG8.S0.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cG8_0_10 : colOk wG8.S0.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cG8_0_11 : colOk wG8.S0.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cG8_0_12 : colOk wG8.S0.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cG8_0_13 : colOk wG8.S0.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cG8_0_0 : colOk wG8.S0.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_1 : colOk wG8.S0.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_2 : colOk wG8.S0.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_3 : colOk wG8.S0.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_4 : colOk wG8.S0.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_5 : colOk wG8.S0.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_6 : colOk wG8.S0.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_7 : colOk wG8.S0.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_8 : colOk wG8.S0.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_9 : colOk wG8.S0.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_10 : colOk wG8.S0.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_11 : colOk wG8.S0.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_12 : colOk wG8.S0.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_0_13 : colOk wG8.S0.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cG8_0 : Block.storesOk wG8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cG8_0_0
@@ -174,20 +180,20 @@ theorem stores_cG8_0 : Block.storesOk wG8.S0.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cG8_0_12
     | 13, _ => col_cG8_0_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cG8_1_0 : colOk wG8.S1.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cG8_1_1 : colOk wG8.S1.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cG8_1_2 : colOk wG8.S1.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cG8_1_3 : colOk wG8.S1.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cG8_1_4 : colOk wG8.S1.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cG8_1_5 : colOk wG8.S1.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cG8_1_6 : colOk wG8.S1.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cG8_1_7 : colOk wG8.S1.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cG8_1_8 : colOk wG8.S1.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cG8_1_9 : colOk wG8.S1.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cG8_1_10 : colOk wG8.S1.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cG8_1_11 : colOk wG8.S1.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cG8_1_12 : colOk wG8.S1.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cG8_1_13 : colOk wG8.S1.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cG8_1_0 : colOk wG8.S1.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_1 : colOk wG8.S1.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_2 : colOk wG8.S1.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_3 : colOk wG8.S1.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_4 : colOk wG8.S1.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_5 : colOk wG8.S1.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_6 : colOk wG8.S1.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_7 : colOk wG8.S1.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_8 : colOk wG8.S1.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_9 : colOk wG8.S1.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_10 : colOk wG8.S1.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_11 : colOk wG8.S1.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_12 : colOk wG8.S1.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_1_13 : colOk wG8.S1.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cG8_1 : Block.storesOk wG8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cG8_1_0
@@ -205,20 +211,20 @@ theorem stores_cG8_1 : Block.storesOk wG8.S1.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cG8_1_12
     | 13, _ => col_cG8_1_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cG8_2_0 : colOk wG8.S2.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cG8_2_1 : colOk wG8.S2.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cG8_2_2 : colOk wG8.S2.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cG8_2_3 : colOk wG8.S2.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cG8_2_4 : colOk wG8.S2.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cG8_2_5 : colOk wG8.S2.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cG8_2_6 : colOk wG8.S2.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cG8_2_7 : colOk wG8.S2.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cG8_2_8 : colOk wG8.S2.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cG8_2_9 : colOk wG8.S2.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cG8_2_10 : colOk wG8.S2.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cG8_2_11 : colOk wG8.S2.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cG8_2_12 : colOk wG8.S2.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cG8_2_13 : colOk wG8.S2.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cG8_2_0 : colOk wG8.S2.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_1 : colOk wG8.S2.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_2 : colOk wG8.S2.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_3 : colOk wG8.S2.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_4 : colOk wG8.S2.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_5 : colOk wG8.S2.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_6 : colOk wG8.S2.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_7 : colOk wG8.S2.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_8 : colOk wG8.S2.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_9 : colOk wG8.S2.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_10 : colOk wG8.S2.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_11 : colOk wG8.S2.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_12 : colOk wG8.S2.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_2_13 : colOk wG8.S2.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cG8_2 : Block.storesOk wG8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cG8_2_0
@@ -236,20 +242,20 @@ theorem stores_cG8_2 : Block.storesOk wG8.S2.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cG8_2_12
     | 13, _ => col_cG8_2_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cG8_3_0 : colOk wG8.S3.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cG8_3_1 : colOk wG8.S3.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cG8_3_2 : colOk wG8.S3.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cG8_3_3 : colOk wG8.S3.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cG8_3_4 : colOk wG8.S3.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cG8_3_5 : colOk wG8.S3.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cG8_3_6 : colOk wG8.S3.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cG8_3_7 : colOk wG8.S3.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cG8_3_8 : colOk wG8.S3.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cG8_3_9 : colOk wG8.S3.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cG8_3_10 : colOk wG8.S3.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cG8_3_11 : colOk wG8.S3.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cG8_3_12 : colOk wG8.S3.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cG8_3_13 : colOk wG8.S3.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cG8_3_0 : colOk wG8.S3.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_1 : colOk wG8.S3.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_2 : colOk wG8.S3.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_3 : colOk wG8.S3.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_4 : colOk wG8.S3.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_5 : colOk wG8.S3.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_6 : colOk wG8.S3.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_7 : colOk wG8.S3.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_8 : colOk wG8.S3.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_9 : colOk wG8.S3.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_10 : colOk wG8.S3.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_11 : colOk wG8.S3.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_12 : colOk wG8.S3.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cG8_3_13 : colOk wG8.S3.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cG8_3 : Block.storesOk wG8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cG8_3_0
@@ -267,20 +273,20 @@ theorem stores_cG8_3 : Block.storesOk wG8.S3.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cG8_3_12
     | 13, _ => col_cG8_3_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cZ8_0_0 : colOk wZ8.S0.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cZ8_0_1 : colOk wZ8.S0.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cZ8_0_2 : colOk wZ8.S0.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cZ8_0_3 : colOk wZ8.S0.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cZ8_0_4 : colOk wZ8.S0.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cZ8_0_5 : colOk wZ8.S0.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cZ8_0_6 : colOk wZ8.S0.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cZ8_0_7 : colOk wZ8.S0.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cZ8_0_8 : colOk wZ8.S0.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cZ8_0_9 : colOk wZ8.S0.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cZ8_0_10 : colOk wZ8.S0.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cZ8_0_11 : colOk wZ8.S0.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cZ8_0_12 : colOk wZ8.S0.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cZ8_0_13 : colOk wZ8.S0.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cZ8_0_0 : colOk wZ8.S0.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_1 : colOk wZ8.S0.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_2 : colOk wZ8.S0.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_3 : colOk wZ8.S0.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_4 : colOk wZ8.S0.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_5 : colOk wZ8.S0.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_6 : colOk wZ8.S0.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_7 : colOk wZ8.S0.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_8 : colOk wZ8.S0.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_9 : colOk wZ8.S0.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_10 : colOk wZ8.S0.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_11 : colOk wZ8.S0.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_12 : colOk wZ8.S0.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_0_13 : colOk wZ8.S0.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cZ8_0 : Block.storesOk wZ8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cZ8_0_0
@@ -298,20 +304,20 @@ theorem stores_cZ8_0 : Block.storesOk wZ8.S0.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cZ8_0_12
     | 13, _ => col_cZ8_0_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cZ8_1_0 : colOk wZ8.S1.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cZ8_1_1 : colOk wZ8.S1.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cZ8_1_2 : colOk wZ8.S1.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cZ8_1_3 : colOk wZ8.S1.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cZ8_1_4 : colOk wZ8.S1.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cZ8_1_5 : colOk wZ8.S1.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cZ8_1_6 : colOk wZ8.S1.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cZ8_1_7 : colOk wZ8.S1.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cZ8_1_8 : colOk wZ8.S1.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cZ8_1_9 : colOk wZ8.S1.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cZ8_1_10 : colOk wZ8.S1.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cZ8_1_11 : colOk wZ8.S1.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cZ8_1_12 : colOk wZ8.S1.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cZ8_1_13 : colOk wZ8.S1.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cZ8_1_0 : colOk wZ8.S1.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_1 : colOk wZ8.S1.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_2 : colOk wZ8.S1.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_3 : colOk wZ8.S1.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_4 : colOk wZ8.S1.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_5 : colOk wZ8.S1.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_6 : colOk wZ8.S1.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_7 : colOk wZ8.S1.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_8 : colOk wZ8.S1.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_9 : colOk wZ8.S1.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_10 : colOk wZ8.S1.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_11 : colOk wZ8.S1.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_12 : colOk wZ8.S1.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_1_13 : colOk wZ8.S1.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cZ8_1 : Block.storesOk wZ8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cZ8_1_0
@@ -329,20 +335,20 @@ theorem stores_cZ8_1 : Block.storesOk wZ8.S1.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cZ8_1_12
     | 13, _ => col_cZ8_1_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cZ8_2_0 : colOk wZ8.S2.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cZ8_2_1 : colOk wZ8.S2.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cZ8_2_2 : colOk wZ8.S2.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cZ8_2_3 : colOk wZ8.S2.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cZ8_2_4 : colOk wZ8.S2.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cZ8_2_5 : colOk wZ8.S2.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cZ8_2_6 : colOk wZ8.S2.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cZ8_2_7 : colOk wZ8.S2.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cZ8_2_8 : colOk wZ8.S2.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cZ8_2_9 : colOk wZ8.S2.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cZ8_2_10 : colOk wZ8.S2.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cZ8_2_11 : colOk wZ8.S2.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cZ8_2_12 : colOk wZ8.S2.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cZ8_2_13 : colOk wZ8.S2.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cZ8_2_0 : colOk wZ8.S2.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_1 : colOk wZ8.S2.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_2 : colOk wZ8.S2.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_3 : colOk wZ8.S2.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_4 : colOk wZ8.S2.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_5 : colOk wZ8.S2.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_6 : colOk wZ8.S2.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_7 : colOk wZ8.S2.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_8 : colOk wZ8.S2.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_9 : colOk wZ8.S2.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_10 : colOk wZ8.S2.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_11 : colOk wZ8.S2.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_12 : colOk wZ8.S2.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_2_13 : colOk wZ8.S2.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cZ8_2 : Block.storesOk wZ8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cZ8_2_0
@@ -360,20 +366,20 @@ theorem stores_cZ8_2 : Block.storesOk wZ8.S2.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cZ8_2_12
     | 13, _ => col_cZ8_2_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cZ8_3_0 : colOk wZ8.S3.mem (.load 13 0 8) 0 = true := by decide +kernel
-theorem col_cZ8_3_1 : colOk wZ8.S3.mem (.load 13 0 8) 1 = true := by decide +kernel
-theorem col_cZ8_3_2 : colOk wZ8.S3.mem (.load 13 0 8) 2 = true := by decide +kernel
-theorem col_cZ8_3_3 : colOk wZ8.S3.mem (.load 13 0 8) 3 = true := by decide +kernel
-theorem col_cZ8_3_4 : colOk wZ8.S3.mem (.load 13 0 8) 4 = true := by decide +kernel
-theorem col_cZ8_3_5 : colOk wZ8.S3.mem (.load 13 0 8) 5 = true := by decide +kernel
-theorem col_cZ8_3_6 : colOk wZ8.S3.mem (.load 13 0 8) 6 = true := by decide +kernel
-theorem col_cZ8_3_7 : colOk wZ8.S3.mem (.load 13 0 8) 7 = true := by decide +kernel
-theorem col_cZ8_3_8 : colOk wZ8.S3.mem (.load 13 0 8) 8 = true := by decide +kernel
-theorem col_cZ8_3_9 : colOk wZ8.S3.mem (.load 13 0 8) 9 = true := by decide +kernel
-theorem col_cZ8_3_10 : colOk wZ8.S3.mem (.load 13 0 8) 10 = true := by decide +kernel
-theorem col_cZ8_3_11 : colOk wZ8.S3.mem (.load 13 0 8) 11 = true := by decide +kernel
-theorem col_cZ8_3_12 : colOk wZ8.S3.mem (.load 13 0 8) 12 = true := by decide +kernel
-theorem col_cZ8_3_13 : colOk wZ8.S3.mem (.load 13 0 8) 13 = true := by decide +kernel
+theorem col_cZ8_3_0 : colOk wZ8.S3.mem (.load 13 0 8) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_1 : colOk wZ8.S3.mem (.load 13 0 8) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_2 : colOk wZ8.S3.mem (.load 13 0 8) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_3 : colOk wZ8.S3.mem (.load 13 0 8) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_4 : colOk wZ8.S3.mem (.load 13 0 8) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_5 : colOk wZ8.S3.mem (.load 13 0 8) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_6 : colOk wZ8.S3.mem (.load 13 0 8) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_7 : colOk wZ8.S3.mem (.load 13 0 8) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_8 : colOk wZ8.S3.mem (.load 13 0 8) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_9 : colOk wZ8.S3.mem (.load 13 0 8) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_10 : colOk wZ8.S3.mem (.load 13 0 8) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_11 : colOk wZ8.S3.mem (.load 13 0 8) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_12 : colOk wZ8.S3.mem (.load 13 0 8) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cZ8_3_13 : colOk wZ8.S3.mem (.load 13 0 8) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cZ8_3 : Block.storesOk wZ8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cZ8_3_0
@@ -391,20 +397,20 @@ theorem stores_cZ8_3 : Block.storesOk wZ8.S3.mem 0 352 (.var 27) (rowVals (.load
     | 12, _ => col_cZ8_3_12
     | 13, _ => col_cZ8_3_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cM8_0_0 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 0 = true := by decide +kernel
-theorem col_cM8_0_1 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 1 = true := by decide +kernel
-theorem col_cM8_0_2 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 2 = true := by decide +kernel
-theorem col_cM8_0_3 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 3 = true := by decide +kernel
-theorem col_cM8_0_4 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 4 = true := by decide +kernel
-theorem col_cM8_0_5 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 5 = true := by decide +kernel
-theorem col_cM8_0_6 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 6 = true := by decide +kernel
-theorem col_cM8_0_7 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 7 = true := by decide +kernel
-theorem col_cM8_0_8 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 8 = true := by decide +kernel
-theorem col_cM8_0_9 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 9 = true := by decide +kernel
-theorem col_cM8_0_10 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 10 = true := by decide +kernel
-theorem col_cM8_0_11 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 11 = true := by decide +kernel
-theorem col_cM8_0_12 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 12 = true := by decide +kernel
-theorem col_cM8_0_13 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 13 = true := by decide +kernel
+theorem col_cM8_0_0 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_1 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_2 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_3 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_4 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_5 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_6 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_7 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_8 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_9 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_10 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_11 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_12 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_0_13 : colOk wM8.S0.mem (redS (.var 100) (.var 102)) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cM8_0 : Block.storesOk wM8.S0.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cM8_0_0
@@ -422,20 +428,20 @@ theorem stores_cM8_0 : Block.storesOk wM8.S0.mem 0 352 (.var 27) (rowVals (redS 
     | 12, _ => col_cM8_0_12
     | 13, _ => col_cM8_0_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cM8_1_0 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 0 = true := by decide +kernel
-theorem col_cM8_1_1 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 1 = true := by decide +kernel
-theorem col_cM8_1_2 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 2 = true := by decide +kernel
-theorem col_cM8_1_3 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 3 = true := by decide +kernel
-theorem col_cM8_1_4 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 4 = true := by decide +kernel
-theorem col_cM8_1_5 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 5 = true := by decide +kernel
-theorem col_cM8_1_6 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 6 = true := by decide +kernel
-theorem col_cM8_1_7 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 7 = true := by decide +kernel
-theorem col_cM8_1_8 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 8 = true := by decide +kernel
-theorem col_cM8_1_9 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 9 = true := by decide +kernel
-theorem col_cM8_1_10 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 10 = true := by decide +kernel
-theorem col_cM8_1_11 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 11 = true := by decide +kernel
-theorem col_cM8_1_12 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 12 = true := by decide +kernel
-theorem col_cM8_1_13 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 13 = true := by decide +kernel
+theorem col_cM8_1_0 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_1 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_2 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_3 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_4 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_5 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_6 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_7 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_8 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_9 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_10 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_11 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_12 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_1_13 : colOk wM8.S1.mem (redS (.var 100) (.var 102)) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cM8_1 : Block.storesOk wM8.S1.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cM8_1_0
@@ -453,20 +459,20 @@ theorem stores_cM8_1 : Block.storesOk wM8.S1.mem 0 352 (.var 27) (rowVals (redS 
     | 12, _ => col_cM8_1_12
     | 13, _ => col_cM8_1_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cM8_2_0 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 0 = true := by decide +kernel
-theorem col_cM8_2_1 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 1 = true := by decide +kernel
-theorem col_cM8_2_2 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 2 = true := by decide +kernel
-theorem col_cM8_2_3 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 3 = true := by decide +kernel
-theorem col_cM8_2_4 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 4 = true := by decide +kernel
-theorem col_cM8_2_5 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 5 = true := by decide +kernel
-theorem col_cM8_2_6 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 6 = true := by decide +kernel
-theorem col_cM8_2_7 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 7 = true := by decide +kernel
-theorem col_cM8_2_8 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 8 = true := by decide +kernel
-theorem col_cM8_2_9 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 9 = true := by decide +kernel
-theorem col_cM8_2_10 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 10 = true := by decide +kernel
-theorem col_cM8_2_11 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 11 = true := by decide +kernel
-theorem col_cM8_2_12 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 12 = true := by decide +kernel
-theorem col_cM8_2_13 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 13 = true := by decide +kernel
+theorem col_cM8_2_0 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_1 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_2 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_3 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_4 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_5 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_6 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_7 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_8 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_9 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_10 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_11 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_12 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_2_13 : colOk wM8.S2.mem (redS (.var 100) (.var 102)) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cM8_2 : Block.storesOk wM8.S2.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cM8_2_0
@@ -484,20 +490,20 @@ theorem stores_cM8_2 : Block.storesOk wM8.S2.mem 0 352 (.var 27) (rowVals (redS 
     | 12, _ => col_cM8_2_12
     | 13, _ => col_cM8_2_13
     | _ + 14, h => absurd h (by omega)
-theorem col_cM8_3_0 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 0 = true := by decide +kernel
-theorem col_cM8_3_1 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 1 = true := by decide +kernel
-theorem col_cM8_3_2 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 2 = true := by decide +kernel
-theorem col_cM8_3_3 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 3 = true := by decide +kernel
-theorem col_cM8_3_4 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 4 = true := by decide +kernel
-theorem col_cM8_3_5 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 5 = true := by decide +kernel
-theorem col_cM8_3_6 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 6 = true := by decide +kernel
-theorem col_cM8_3_7 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 7 = true := by decide +kernel
-theorem col_cM8_3_8 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 8 = true := by decide +kernel
-theorem col_cM8_3_9 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 9 = true := by decide +kernel
-theorem col_cM8_3_10 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 10 = true := by decide +kernel
-theorem col_cM8_3_11 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 11 = true := by decide +kernel
-theorem col_cM8_3_12 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 12 = true := by decide +kernel
-theorem col_cM8_3_13 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 13 = true := by decide +kernel
+theorem col_cM8_3_0 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 0 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_1 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 1 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_2 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 2 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_3 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 3 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_4 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 4 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_5 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 5 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_6 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 6 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_7 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 7 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_8 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 8 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_9 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 9 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_10 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 10 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_11 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 11 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_12 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 12 = true := colOk_of_F (by decide +kernel)
+theorem col_cM8_3_13 : colOk wM8.S3.mem (redS (.var 100) (.var 102)) 13 = true := colOk_of_F (by decide +kernel)
 theorem stores_cM8_3 : Block.storesOk wM8.S3.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true :=
   storesOk_of_cols fun c hc => match c, hc with
     | 0, _ => col_cM8_3_0

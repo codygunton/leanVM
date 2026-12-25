@@ -198,8 +198,8 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 /-! ## The labels, the runtime, the sponge -/
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
-other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
-`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
+other read-only tables from `0x80000` (the jump table of `transform`'s gathered passes at `0x80600`), the vtable of
+`absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
 `SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
@@ -219,7 +219,7 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
     (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000),
     (zeroStateTable.1, 0x80400), (".LCPI203_0", 0x80500), (".LCPI203_1", 0x80520), (".LCPI203_2", 0x80540),
-    (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550)]
+    (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550), (".LJTI627_0", 0x80600)]
 
 /-- The vtables the entry points read. -/
 def vtC : List (Label × Label) :=
@@ -277,21 +277,44 @@ theorem length_spongeBytes : spongeBytes.length = 240 :=
 
 /-! ## The memory -/
 
+/-- `frameO`'s first `960` bytes: the words below the `ProverState`. -/
+def frameLo (r13 : Nat) : List UInt8 :=
+  List.replicate 120 0 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 8 0 ++ wordBytes r13.toUInt64 ++
+    List.replicate 16 0 ++ wordBytes (0x62000 : Nat).toUInt64 ++ List.replicate 752 0 ++
+    wordBytes 0x7FFFFFFFFFFFFFF8 ++ List.replicate 32 0
+
+/-- `frameO`'s bytes from `960` to `1704`: the `ProverState` and RBP's word. -/
+def frameMid (rbp : Nat) : List UInt8 :=
+  spongeBytes ++ wordBytes (8 : Nat).toUInt64 ++ wordBytes (0x61000 : Nat).toUInt64 ++ wordBytes (0 : Nat).toUInt64 ++
+    List.replicate 472 0 ++ wordBytes rbp.toUInt64
+
+/-- `frameO`'s bytes from `1704`: the words `commit_keeping` reads. -/
+def frameHi : List UInt8 :=
+  List.replicate 128 0 ++ wordBytes (0x50000 : Nat).toUInt64 ++ wordBytes (2 : Nat).toUInt64 ++
+    List.replicate 144 0 ++ wordBytes (7 : Nat).toUInt64 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 880 0
+
+theorem length_frameLo (r13 : Nat) : (frameLo r13).length = 960 := by
+  simp only [frameLo, List.length_append, List.length_replicate, NativeRustc.length_wordBytes]
+
+theorem length_frameMid (rbp : Nat) : (frameMid rbp).length = 744 := by
+  simp only [frameMid, List.length_append, List.length_replicate, NativeRustc.length_wordBytes, length_spongeBytes]
+
+theorem length_frameHi : frameHi.length = 1184 := by
+  simp only [frameHi, List.length_append, List.length_replicate, NativeRustc.length_wordBytes]
+
 /-- `prove_execution`'s frame at `ood_sample`'s start, 2888 bytes: `log_n = 1` at `120`, R13's value at `136`, the
 stack's buffer `0x62000` at `160`, the `ProverState` at `960` (the sponge, the proof's `Vec`: capacity 8, buffer
-`0x61000`, length 0; the openings' `Vec` empty, zeros), RBP's value at `1696`, zeros elsewhere. -/
-def frameO (r13 rbp : Nat) : List UInt8 :=
-  List.replicate 120 0 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 8 0 ++ wordBytes r13.toUInt64 ++
-    List.replicate 16 0 ++ wordBytes (0x62000 : Nat).toUInt64 ++ List.replicate 792 0 ++ spongeBytes ++
-    wordBytes (8 : Nat).toUInt64 ++ wordBytes (0x61000 : Nat).toUInt64 ++ wordBytes (0 : Nat).toUInt64 ++
-    List.replicate 472 0 ++ wordBytes rbp.toUInt64 ++ List.replicate 1184 0
+`0x61000`, length 0; the openings' `Vec` empty, zeros), RBP's value at `1696`; and what `commit_keeping` reads of it
+(`proveCommitLoc`, with its rate R13's value): its message at `0x50000`, two words (`1832`, `1840`), `log_n = 7`
+(`1992`), one lane block (`2000`), and `2^63 - 8` at `920`; zeros elsewhere. -/
+def frameO (r13 rbp : Nat) : List UInt8 := frameLo r13 ++ frameMid rbp ++ frameHi
 
 theorem length_frameO (r13 rbp : Nat) : (frameO r13 rbp).length = 2888 := by
-  simp only [frameO, List.length_append, List.length_replicate, NativeRustc.length_wordBytes, length_spongeBytes]
+  rw [frameO, List.length_append, List.length_append, length_frameLo, length_frameMid, length_frameHi]
 
-/-- The live-ins' values: RBP and R13, the frame words `1696` and `136`. -/
+/-- The live-ins' values: RBP and R13, the frame words `1696` and `136` (the latter `commit_keeping`'s rate). -/
 abbrev rbpO : Nat := 0x1696
-abbrev r13O : Nat := 0x136
+abbrev r13O : Nat := 1
 
 
 
@@ -372,6 +395,10 @@ def mHdr : List UInt8 :=
 
 /-- Its units' slices: level `j`'s counters at `2^60 + j 2^45`, one each. -/
 def mUnits : List UInt8 := w (2 ^ 60) ++ w 1 ++ w (2 ^ 60 + 2 ^ 45) ++ w 1
+
+/-- The jump table `.LJTI627_0`'s bytes at `0x80600`: four entries, each its arm's address (`0` under `labels`) less the
+table's, as 32 bits. -/
+def jtW : List UInt8 := (List.replicate 4 [0x00, 0xFA, 0xF7, 0xFF]).flatten
 
 /-- The regions. -/
 def ents : List Ent := [
@@ -461,8 +488,8 @@ def ents : List Ent := [
   (0x80550, 8, w (LeanVM.Parameters.keccakRC.getD 23 0).toNat)] ++
   -- The vtables' `call` slots, and their bytes before.
   vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length ++
-  -- `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
-  [(0x69000, 16, z 16)]
+  -- The gathered passes' jump table, then `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
+  [(0x80600, 16, jtW), (0x69000, 16, z 16)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -492,7 +519,7 @@ def lay : List (BitVec 64 × Nat) := [
   (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 61), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
   (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8),
   (0x80400, 200), (0x80500, 32), (0x80520, 32), (0x80540, 8), (0x80548, 8), (0x80550, 8)] ++
-    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x69000, 16)]
+    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x80600, 16), (0x69000, 16)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, List.map_append, List.map_append, vtEnts_lay, vtHeads_lay]
@@ -504,7 +531,7 @@ theorem length_gotW : ((List.replicate 13 (w 0x401000)).flatten).length = 104 :=
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   rw [ents, List.forall_mem_append, List.forall_mem_append, List.forall_mem_append]
-  refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp⟩
+  refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp [jtW]⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_frameO, length_frobW, length_rcW, length_gotW, mHdr, mUnits, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes,
@@ -573,6 +600,9 @@ theorem hold_mUnits : HoldsAt dm 0xA1000 mUnits := hold 111 (by decide)
 theorem hold_mNodes : HoldsAt dm (BitVec.ofNat 64 (2 ^ 61)) (z 96) := hold 112 (by decide)
 theorem hold_mCnt0 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60)) (z 8) := hold 113 (by decide)
 theorem hold_mCnt1 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45)) (z 8) := hold 114 (by decide)
+
+/-- The gathered passes' jump table (`CommitEntry.lean`). -/
+theorem hold_jt : HoldsAt dm 0x80600 jtW := hold (ents.length - 2) (by decide)
 
 /-- The number in `n` bytes from byte `j` of region `i`. -/
 theorem word (i : Nat) (hi : i < ents.length) (j n : Nat) (hj : j + n ≤ ents[i].2.2.length) :

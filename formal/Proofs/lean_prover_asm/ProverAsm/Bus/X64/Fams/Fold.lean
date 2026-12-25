@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Fams.Search
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Model.Gkr.Products.Rows
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
@@ -107,8 +106,8 @@ def σH0 : List (Nat × Sym) :=
     (45, .bin .add .W64 (.lit 776) (.bin .add .W64 (.ptr 7 0) (.un .neg .W64 m3072))),
     (46, .bin .add .W64 (.var 62) (.bin .shl .W64 (.var 61) (.lit 4))), (63, .load 2 24 8), (64, .load 2 32 8)]
 
-theorem eM0 : edgeOk2 [] e1 ms 17 wE1.S0 limF = true := by heavy_decide
-theorem eH0 : edgeOk2 σH0 e1 h 17 wE1.S1 limF = true := by heavy_decide
+theorem eM0 : edgeOk2 [] e1 ms 17 wE1.S0 limF = true := by decide +kernel
+theorem eH0 : edgeOk2 σH0 e1 h 17 wE1.S1 limF = true := by decide +kernel
 
 theorem h_kinds : kindsOk h ksB 17 = true := by decide +kernel
 theorem ms_kinds : kindsOk ms ksB 17 = true := by decide +kernel
