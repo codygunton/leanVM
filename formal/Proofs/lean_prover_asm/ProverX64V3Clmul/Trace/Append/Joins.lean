@@ -271,8 +271,8 @@ end
 
 /-! ## The join's end, from the dispatch's end -/
 
-theorem TlsScratch.keep {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {W : BitVec 64 → Prop}
+theorem TlsScratch.keep [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {W : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' W)
     (hw : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ W q) :
     TlsScratch σ T tbs off lines d' := fun i hi ↦
@@ -280,8 +280,8 @@ theorem TlsScratch.keep {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off 
     (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
 
 /-- The workers' lines are their cells' words. -/
-theorem TlsScratch.unique {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-    {l1 l2 : Nat → BitVec 64 × Nat} {d : DataMem} (h1 : TlsScratch σ T tbs off l1 d)
+theorem TlsScratch.unique [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {l1 l2 : Nat → BitVec 64 × Nat} {d : DataMem} (h1 : TlsScratch σ T tbs off l1 d)
     (h2 : TlsScratch σ' T tbs off l2 d) {i : Nat} (hi : i < T) : l1 i = l2 i := by
   obtain ⟨-, a8, a16, -⟩ := (h1 i hi).1
   obtain ⟨-, b8, b16, -⟩ := (h2 i hi).1

@@ -152,7 +152,8 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
       scratch := fun h2 ↦ by
         obtain ⟨hts, hoff⟩ := hpre.scratch h2
         refine ⟨fun i hi ↦ ⟨ScratchAt.of_agree_bytes (hts i hi).1 fun q hq ↦ (hag q (.inr (.inr ⟨h2, i, hi, hq⟩))).1,
-          hl h2 i hi, (hts i hi).2.2.1, fun q hq ↦ (hag q (.inr (.inr ⟨h2, i, hi, .inl hq⟩))).2⟩,
+          hl h2 i hi, (hts i hi).2.2.1, fun q hq ↦
+            ⟨(hag q (.inr (.inr ⟨h2, i, hi, .inl hq⟩))).2, ((hts i hi).2.2.2 q hq).2⟩⟩,
           fun i hi q hq ↦ ?_⟩
         obtain ⟨h1, h2', h3, h4, h5⟩ := hoff i hi q hq
         exact ⟨h1, h2', h3, fun hp ↦ h4 ((hpm h2 q).mp hp), h5⟩ }
