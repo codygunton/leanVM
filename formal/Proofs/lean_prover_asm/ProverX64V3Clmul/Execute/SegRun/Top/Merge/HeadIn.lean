@@ -246,6 +246,13 @@ public section
 
 variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d d' : DataMem}
 
+omit [Host] in
+/-- The comparison of two words. -/
+theorem eq64_apply (a b : BitVec 64) :
+    NativeRustcX64.Sym.CmpOp.apply .eq .W64 a b = decide (a = b) := by
+  simp only [NativeRustcX64.Sym.CmpOp.apply, NativeRustcX64.Sym.low_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+
 /-! ## A leaf on frame words -/
 
 /-- The frame's addresses, and that it ends below `2 ^ 64`. -/

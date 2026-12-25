@@ -45,7 +45,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 open NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc cond1 R_sub_add)
-open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' eqv_apply)
+open ProverX64V3Clmul.Trace (ofNat_toNat')
 
 @[expose] public section
 
@@ -166,7 +166,7 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
   have l104 : env.load 0 112 8 = e := (frame_load hbase (o := 104) h104).trans (ofNat_toNat' e)
   have hcv : cNext.eval env = !decide (x = e) := by
     show (!CmpOp.apply .eq .W64 (env.load 0 944 8) (env.load 0 112 8)) = _
-    rw [l936, l104, eqv_apply]
+    rw [l936, l104, eq64_apply]
   -- a leaf with the one write, at `i`
   have leaf : ∀ {i : Nat} {lf : Leaf} {sp : LSpec} {st' : MachineState}, LeafIs lf sp →
       sp.stop = .at i → sp.mem = [⟨0, 184, 8, .load 0 944 8⟩] → (.rsp, .ptr 0 8) ∈ sp.regs →
@@ -212,13 +212,13 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
   · have hc := (cond1 his hl.2.1 rfl).symm.trans hcv
     have hne : x ≠ e := fun h ↦ by simp [h] at hc
     rw [ite_eq_right hne]
-    exact leaf his rfl rfl List.mem_cons_self hl
+    exact leaf his rfl rfl (by decide) hl
   · have hc := (cond1 his hl.2.1 rfl).symm.trans hcv
     have he : x = e := by
       by_contra h
       simp [h] at hc
     rw [ite_eq_left he]
-    exact leaf his rfl rfl List.mem_cons_self hl
+    exact leaf his rfl rfl (by decide) hl
 
 end
 
