@@ -113,13 +113,6 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault)
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
-/-- **The process's environment `NP` is the runtime's memory**: memory that agrees with `d` on the
-bytes the runtime owns at `σ` keeps it (`getenv` reads `environ` and its strings, libc's). So the
-writes of a call and its caller, none of them the runtime's, keep `NP` (rule 38 kind (c), with `NP`
-itself: the end theorem's assumption that `DBG_PROF` is unset). -/
-def NPFramed (NP : RtState → DataMem → Prop) : Prop :=
-  ∀ σ (d d' : DataMem), NP σ d → (∀ a, σ.own a → d'.get? a = d.get? a) → NP σ d'
-
 /-- **`execute_with`'s contract** on the input `x`. -/
 def ExecuteWithSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat)

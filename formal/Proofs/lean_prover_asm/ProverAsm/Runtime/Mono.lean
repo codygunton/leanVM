@@ -14,7 +14,7 @@ postcondition allows more writes below RSP (`RtPost`, `UpToScratch`). A byte the
 its own or unmapped at the call, so it is off the larger scratch stack too, which `RtPre` keeps from the
 runtime's memory and `StackOk` maps (`not_scratchRet_of_fresh`).
 
-`contracts_up` gives the sixteen such contracts of `Contracts` at `S'` from `Contracts` at `S`.
+`contracts_up` gives the seventeen such contracts of `Contracts` at `S'` from `Contracts` at `S`.
 `drain`'s and `Once::call`'s contracts are not of this kind: their budget is also the stack of the job
 or of the closure they run, which their hypotheses quantify over. `RuntimeContracts` states them at
 each budget they hold at, and `RuntimeContracts.contracts` gives the whole of `Contracts` at every
@@ -233,6 +233,14 @@ theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S')
           ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hw q hr
             ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩⟩, hk⟩
 
+theorem EnvVarDbgProfSpec.up (h : EnvVarDbgProfSpec rt S) (hle : S ≤ S') :
+    EnvVarDbgProfSpec rt S' := fun σ =>
+  Spec.weaken (h σ)
+    (fun _ ⟨a, al, df, dx, k, knw, ks, mp, nw, ga, ns⟩ =>
+      ⟨RtPre.down hle a, al, df, dx, k, knw, fun i hi hs => ks i hi (scratch_mono a.1 hle hs), mp,
+        nw, ga, fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩⟩)
+    fun _ _ hm ⟨⟨σ', p, ng, l, hh, w1, w2⟩, d⟩ => ⟨⟨σ', RtPost.up hm.1.1 hle p, ng, l, hh, w1, w2⟩, d⟩
+
 /-- **The covariant contracts at a larger budget**: every contract of `Contracts` but `drain`'s and
 `Once::call`'s holds at each budget above `S` from its instance at `S`. -/
 theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off)
@@ -242,10 +250,11 @@ theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb ce
       FreeSpec rt S' ∧
       FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S' ∧
       CxaThreadAtexitSpec rt S' ∧
-      TopologyInitSpec rt S' ∧ PoolInitSpec rt S' off :=
-  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _, _⟩ := h
+      TopologyInitSpec rt S' ∧ PoolInitSpec rt S' off ∧ EnvVarDbgProfSpec rt S' :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _, _, h17⟩ := h
   ⟨MemcpySpec.up h1 hle, MemmoveSpec.up h2 hle, MemsetSpec.up h3 hle, BcmpSpec.up h4 hle, MallocSpec.up h5 hle, CallocSpec.up h6 hle, ReallocSpec.up h7 hle, PosixMemalignSpec.up h8 hle,
-    FreeSpec.up h9 hle, FutexWakeSpec.up h10 hle, TlsGetAddrSpec.up h11 hle, h12, Log10Spec.up h13 hle, CxaThreadAtexitSpec.up h14 hle, TopologyInitSpec.up h15 hle, PoolInitSpec.up h16 hle⟩
+    FreeSpec.up h9 hle, FutexWakeSpec.up h10 hle, TlsGetAddrSpec.up h11 hle, h12, Log10Spec.up h13 hle, CxaThreadAtexitSpec.up h14 hle, TopologyInitSpec.up h15 hle, PoolInitSpec.up h16 hle,
+    EnvVarDbgProfSpec.up h17 hle⟩
 
 /-- **The runtime's contracts at every budget from `S` to the workers' `Sw`**: the end statements'
 `RuntimeContracts` gives the whole of `Contracts` at each such budget, so every call site takes its
@@ -253,13 +262,15 @@ budget from the one the end statements name. -/
 theorem RuntimeContracts.contracts {Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (h : RuntimeContracts rt S Sw tb cell off) (hle : S ≤ S') (hw : S' ≤ Sw) :
     Contracts rt S' tb cell off :=
-  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := contracts_up h.1 hle
-  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h.2.1 S' hle hw, h.2.2 S'⟩
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := contracts_up h.1 hle
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h.2.1 S' hle hw, h.2.2 S',
+    h17⟩
 
 end
 
 end
 
+#guard_axioms EnvVarDbgProfSpec.up
 #guard_axioms contracts_up
 #guard_axioms RuntimeContracts.contracts
 

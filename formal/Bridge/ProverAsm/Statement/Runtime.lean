@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 public import Bridge.ProverAsm.Statement.Runtime.Once
+public import Bridge.ProverAsm.Statement.Runtime.Env
 
 /-!
 # The runtime's contracts, together
@@ -19,7 +20,10 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - a futex wake by `syscall`, `__tls_get_addr` and its procedure linkage table entry (`PltJmp`),
   `log10`, and the registration of a thread-local's destructor, `__cxa_thread_atexit_impl`;
 - the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`);
-- std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`).
+- std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`);
+- the environment: `DBG_PROF` unset throughout execution, `std::env::var::inner` on that literal
+  key returning `Err(VarError::NotPresent)` (`EnvVarDbgProfSpec`, `Runtime/Env.lean`). No other
+  key is constrained.
 
 `RuntimeContracts rt S Sw tb cell off` is what the end statements take: `Contracts` at the budget
 `S`, `drain`'s contract at every budget from `S` to `Sw`, the stack a worker thread gives a job,
@@ -47,7 +51,8 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧
     CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
+    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S ∧
+    EnvVarDbgProfSpec rt S
 
 /-- **The runtime's contracts at the end statements**: `Contracts` at the budget `S`, `drain`'s at
 every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget. -/

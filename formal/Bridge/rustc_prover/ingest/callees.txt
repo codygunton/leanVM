@@ -94,7 +94,9 @@ _RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint unproved std I/O and formatting
 _RNvNtNtCs8ZKwes1zzDd_3std3sys2fs6exists unproved std I/O and formatting
 _RNvNtNtCs8ZKwes1zzDd_3std3sys2fs8metadata unproved std I/O and formatting
 _RNvNvNtCs8ZKwes1zzDd_3std2fs14read_to_string5inner unproved std I/O and formatting
-_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner unproved std I/O and formatting
+# `var::inner`'s contract covers the literal key DBG_PROF only (`EnvVarDbgProfSpec`, absent: Err(NotPresent));
+# its other call, DBG_PROF_DUMP (execute_once 1514), is reached only with DBG_PROF set, so never under it.
+_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner EnvVarDbgProfSpec
 _RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner unproved std I/O and formatting
 _RNvXs7_NtCs8ZKwes1zzDd_3std2fsRNtB5_4FileNtNtNtCsgFX3jaOk65H_5alloc2io4read4Read14read_to_string unproved std I/O and formatting
 _RNvYNtNtNtNtCs8ZKwes1zzDd_3std3sys5stdio4unix6StderrNtNtNtCskADBYZwJmSU_4core2io5write5Write9write_allBa_ unproved std I/O and formatting

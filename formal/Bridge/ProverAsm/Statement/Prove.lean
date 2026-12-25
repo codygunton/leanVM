@@ -37,7 +37,9 @@ decode, hints at pcs inside the program, one list a pc, of the shapes the compil
 streams of distinct names. An input spells it (`InputAt`) only if each of its fields fits its word.
 
 The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
-`RtPre`, `RuntimeContracts`) at the stack budget `S`, `drain`'s up to the workers' `Sw`. The placement of the pinned functions on
+`RtPre`, `RuntimeContracts`) at the stack budget `S`, `drain`'s up to the workers' `Sw`. Among them is the one
+assumption on the process's environment: `DBG_PROF` unset throughout execution (`EnvVarDbgProfSpec`, its lookup
+returns `Err(NotPresent)`, so the executor's profile is off); no other variable is restricted. The placement of the pinned functions on
 the host (`placed`) is a parameter of this draft, until the ingested code lands. The entries get
 `S + frames` bytes of stack: `frames` above the runtime's budget for their own frames, a parameter
 until a proof bounds them (`Theorems`).
