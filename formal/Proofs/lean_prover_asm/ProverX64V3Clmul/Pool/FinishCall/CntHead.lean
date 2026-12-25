@@ -357,8 +357,9 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
       · unfold scratchRet at hq; rw [hrsp1] at hq; exact (hws q hq).2
       · unfold scratchRet at hq; rw [hrsp1] at hq
         exact h.got l hl i hi (wakeSt_stk hF hsa hq)
-    refine call_leaf (env := env) hpc1 (halloc σ) ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩⟩ ?_
-    rintro st2 hpc2 hrsp2 ⟨σ', hpost, hres, -⟩
+    refine call_leaf (env := env) hpc1 (halloc σ)
+      ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, hm'.df.trans hdf⟩ ?_
+    rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, -⟩
     rw [hdi] at hres
     obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2⟩ := hpost
     have hk12 : Kept st1.data.dmem st2.data.dmem := hsv.2
