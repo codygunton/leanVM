@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Prove.Execution
 public import ProverAsm.Contract.Prove.Env
 public import ProverAsm.Contract.Prove.ExecRel
+public import ProverX64V3Clmul.Execute.ExecOnce.Statics
 
 /-!
 # `execute_with`'s callee: `execute_once`, as a hypothesis
@@ -19,7 +20,8 @@ the serial run `Execute.executeOnce`, which is never `None`.
   the pool ready or not yet set up), the plan well formed (`PW`), the process's environment (`NP`);
   the `Vec` of lanes empty with any capacity (the rerun gets the first run's buffer); the segments
   flag in the byte above the return address (written by none, apart from the environment's reads
-  with the slot and the `Vec`, `EnvApart`).
+  with the slot and the `Vec`, `EnvApart`); the read-only data `segments::run` reads
+  (`ExecOnceStatics`, as `StartPre` takes `StartStatics`) apart from the call's stack and objects.
 * `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot and the `Vec`,
   the hole left alone, the environment `NP` kept, the pool ready, the environment reading only
   what it read or the runtime's (`EnvGrown`); every live block still live but
@@ -59,8 +61,9 @@ def OnceRel (threads : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program)
 environment (`ProveFrame`, `ProveState` or `ProveStateUninit`, `EnvApart`, `PW`, `NP`), the `Vec` at
 R9 of length `0` and any capacity, its buffer (`vecBlock 200`) live, none of the scratches' lines and
 off the call's stack;
-the flag's byte apart from the runtime's memory and the call's stack. -/
-def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+the flag's byte apart from the runtime's memory and the call's stack; the read-only data
+`segments::run` reads (`ExecOnceStatics`) apart from the call's stack and those objects. -/
+def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (seg : Bool)
@@ -80,7 +83,9 @@ def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (∀ b ∈ vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1), b ∈ σ.live ∧ b ∉ sc.blocks T ∧
       ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     WordAt m.dmem (rspOf m + 8#64) 1 seg.toNat ∧ PW (planOf program) ∧ NP σ m.dmem ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)] ∧
+    ProverX64V3Clmul.Execute.ExecOnce.ExecOnceStatics σ m.dmem (TranscriptTier.stackRegion m S)
+      [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)]
 
 /-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot
 and the `Vec`, the hole left alone, the environment kept, the pool ready (`ProveState`, the
