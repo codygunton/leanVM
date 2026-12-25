@@ -242,6 +242,21 @@ theorem addr_run1 : addrOf ".LCPI485_1" = BitVec.ofNat 64 (srAddr 5) :=
   host_sec (i := 51) (by decide)
 theorem addr_run2 : addrOf ".LCPI485_2" = BitVec.ofNat 64 (srAddr 6) :=
   host_sec (i := 52) (by decide)
+/-- `RowSet::append`'s vtables (`appendVts`, in order) and `IN_TASK`'s TLS descriptor. -/
+theorem addr_appVt0 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.27" = BitVec.ofNat 64 (srAddr 7) :=
+  host_sec (i := 53) (by decide)
+theorem addr_appVt1 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.28" = BitVec.ofNat 64 (srAddr 8) :=
+  host_sec (i := 54) (by decide)
+theorem addr_appVt2 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.26" = BitVec.ofNat 64 (srAddr 9) :=
+  host_sec (i := 55) (by decide)
+theorem addr_appVt3 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.23" = BitVec.ofNat 64 (srAddr 10) :=
+  host_sec (i := 56) (by decide)
+theorem addr_appVt4 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.24" = BitVec.ofNat 64 (srAddr 11) :=
+  host_sec (i := 57) (by decide)
+theorem addr_appVt5 : addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.25" = BitVec.ofNat 64 (srAddr 12) :=
+  host_sec (i := 58) (by decide)
+theorem addr_inTaskTlsld : addrOf inTaskTlsld = BitVec.ofNat 64 (srAddr 13) :=
+  host_sec (i := 59) (by decide)
 
 /-- The fixups' trampoline is placed. -/
 theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=

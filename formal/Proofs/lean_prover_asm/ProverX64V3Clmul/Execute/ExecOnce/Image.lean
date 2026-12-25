@@ -107,7 +107,8 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
   have hjt : (addrOf fixupsJT, 24) ∈ segRunRoRegions :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
-  obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, ⟨t0, tz⟩, hc, hl, f40, fnw, c40, cnw, jt, jtl⟩ := h.segRo
+  obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, ⟨t0, tz⟩, hc, hl, ⟨f40, fnw, c40, cnw, jt, jtl⟩,
+    ⟨av, tnw, toff⟩⟩ := h.segRo
   refine ⟨fun k hk' ↦ jtAt_of_agree (h.jt k hk') hk ro, walkConsts_of_agree h.wconsts ro,
     fun l hl' ↦ ⟨ProverX64V3Clmul.Hints.BytesAt.of_agree (h.lookups l hl').1 fun i hi ↦ cr _
       ⟨(addrOf l, 16), List.mem_append_left _ (List.mem_map_of_mem hl'),
@@ -127,13 +128,17 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
       sw hvt (o := 24) (by simp [vtableCall]) v24, sw hvt (o := 32) (by simp [vtableCall]) v32,
       sw hvt (o := vtableCall) (by simp) v40⟩,
       ⟨?_, fun i hi ↦ sw htb (o := 8 * (i + 1)) (by show 8 * (i + 1) + 8 ≤ 32; omega) (tz i hi)⟩,
-      fun q hq ↦ ⟨sb (List.mem_append_right _ (List.mem_map_of_mem hq)) ?_ (hc q hq).1,
+      fun q hq ↦ ⟨sb (List.mem_append_right _ (List.mem_append_right _ (List.mem_map_of_mem hq))) ?_
+        (hc q hq).1,
         (hc q hq).2⟩,
       sb hlow (by simp) hl,
-      wordAt_of_agree0 f40 (le_refl 8) (fun p hp ↦ sr p ⟨_, hfix, hp⟩), fnw,
-      wordAt_of_agree0 c40 (le_refl 8) (fun p hp ↦ sr p ⟨_, hcnt, hp⟩), cnw,
-      fun i hi ↦ Exists.elim (jt i hi) fun v hv ↦
-        ⟨v, sw hjt (o := 4 * i) (by show 4 * i + 4 ≤ 24; omega) hv.1, hv.2⟩, jtl⟩,
+      ⟨wordAt_of_agree0 f40 (le_refl 8) (fun p hp ↦ sr p ⟨_, hfix, hp⟩), fnw,
+        wordAt_of_agree0 c40 (le_refl 8) (fun p hp ↦ sr p ⟨_, hcnt, hp⟩), cnw,
+        fun i hi ↦ Exists.elim (jt i hi) fun v hv ↦
+          ⟨v, sw hjt (o := 4 * i) (by show 4 * i + 4 ≤ 24; omega) hv.1, hv.2⟩, jtl⟩,
+      ⟨fun v hv ↦ ⟨wordAt_of_agree0 (av v hv).1 (le_refl 8) fun p hp ↦
+          sr p ⟨_, segRunRoRegions_of_append (mem_appendRoRegions_vt hv), hp⟩, (av v hv).2⟩,
+      tnw, sw (segRunRoRegions_of_append mem_appendRoRegions_tls) (o := 8) (by simp) toff⟩⟩,
     h.groupPool⟩
   · exact wordAt_of_agree0 v0 (by simp [vtableCall]) fun p hp ↦ sr p ⟨_, hvt, hp⟩
   · exact wordAt_of_agree0 t0 (by simp) fun p hp ↦ sr p ⟨_, htb, hp⟩
@@ -170,7 +175,7 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
     ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ E.reads m (r.1 + BitVec.ofNat 64 i)
+      ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
 
 /-! ## The caller's state -/
 

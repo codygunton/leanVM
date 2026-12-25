@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (SegRunImage SegRunRoAt SegWorkerVtAt Emp
 /-! ## `srSecs`' bytes and words -/
 
 /-- `srSecs`' object `k`'s byte `i`, in section `9`'s slot (`srByte`). -/
-theorem byteAt_sr {k i : Nat} (hk : k < 7) (hi : i < 0x40) :
+theorem byteAt_sr {k i : Nat} (hk : k < 14) (hi : i < 0x40) :
     byteAt (srAddr k + i) = srByte k i := by
   rw [show srAddr k + i = roAddr 9 + (0x400 + 0x40 * k + i) by simp only [srAddr]; omega,
     byteAt_ro (by decide) (by omega), roByte_9, pvByte, ite_eq_left (by omega),
@@ -35,17 +35,17 @@ theorem byteAt_sr {k i : Nat} (hk : k < 7) (hi : i < 0x40) :
     show (0x400 + 0x40 * k + i - 0x400) % 0x40 = i by omega]
 
 /-- `srSecs`' object `k`'s address. -/
-theorem toNat_sr0 {k : Nat} (hk : k < 7) : (BitVec.ofNat 64 (srAddr k)).toNat = srAddr k :=
+theorem toNat_sr0 {k : Nat} (hk : k < 14) : (BitVec.ofNat 64 (srAddr k)).toNat = srAddr k :=
   toNat_A (by simp only [srAddr, roAddr, roBase]; omega)
 
 /-- Byte `o` of `srSecs`' object `k`, by address. -/
-theorem toNat_sr {k o : Nat} (hk : k < 7) (ho : o < 0x40) :
+theorem toNat_sr {k o : Nat} (hk : k < 14) (ho : o < 0x40) :
     (BitVec.ofNat 64 (srAddr k) + BitVec.ofNat 64 o).toNat = srAddr k + o := by
   rw [toNat_add_ofNat _ _ (by rw [toNat_sr0 hk]; simp only [srAddr, roAddr, roBase]; omega),
     toNat_sr0 hk]
 
 /-- A word of `srSecs`' object `k` at offset `o`, from `srByte`. -/
-theorem srWord {a : BitVec 64} {k o n v : Nat} (ha : a.toNat = srAddr k + o) (hk : k < 7)
+theorem srWord {a : BitVec 64} {k o n v : Nat} (ha : a.toNat = srAddr k + o) (hk : k < 14)
     (hon : o + n ≤ 0x40) (hv : v < 256 ^ n) (h : ∀ i < n, srByte k (o + i) = wb v i) :
     WordAt wmem a n v :=
   wordAt_wmem (by rw [ha]; simp only [srAddr, roAddr, roBase]; omega) hv fun i hi ↦ by
@@ -124,12 +124,56 @@ theorem finishRoAt_w : FinishRoAt wmem := by
     simp only [srAddr, roAddr, roBase] at hq
     omega
 
+/-- A vtable of `RowSet::append`'s (`srSecs`' objects `7` to `12`, `appendVts`' `k - 7`): its
+`call` word its table's trampoline, not wrapping. -/
+theorem appVt_w {k : Nat} (hk1 : 7 ≤ k) (hk2 : k < 13) {l : Label} {rk : ProverAsm.Runtime.RowKind}
+    (ha : (Kraken.label! l).toBitVec = BitVec.ofNat 64 (srAddr k))
+    (hrk : (appendVts.getD (k - 7) ("", .drow)).2 = rk) :
+    WordAt wmem ((Kraken.label! l).toBitVec + BitVec.ofNat 64 vtableCall) 8
+        (Kraken.label! rk.trampoline).toBitVec.toNat ∧
+      NoWrap (Kraken.label! l).toBitVec (vtableCall + 8) := by
+  rw [ha]
+  refine ⟨srWord (o := 40) (toNat_sr (k := k) (o := 40) (by omega) (by decide)) (by omega)
+    (by decide) (lt256 _) fun i hi ↦ ?_, ?_⟩
+  · rw [srByte, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hk2, ite_eq_left (by omega),
+      Nat.add_sub_cancel_left, hrk]
+  · unfold NoWrap
+    rw [toNat_sr0 (by omega)]
+    have h : srAddr k + (vtableCall + 8) ≤ 0x700000 := by
+      simp only [srAddr, roAddr, roBase, vtableCall]; omega
+    exact Nat.le_trans h (by decide)
+
+/-- **`RowSet::append`'s read-only objects at `finish`'s call**: its vtables' `call` words,
+`IN_TASK`'s TLS descriptor (zeros, its offset word `0`). -/
+theorem appendRoAt_w : ExecOnce.AppendRoAt wmem := by
+  unfold ExecOnce.AppendRoAt
+  refine ⟨fun v hv ↦ ?_, ?_, ?_⟩
+  · simp only [appendVts, List.mem_cons, List.not_mem_nil, or_false] at hv
+    rcases hv with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact appVt_w (k := 7) (by decide) (by decide) addr_appVt0 rfl
+    · exact appVt_w (k := 8) (by decide) (by decide) addr_appVt1 rfl
+    · exact appVt_w (k := 9) (by decide) (by decide) addr_appVt2 rfl
+    · exact appVt_w (k := 10) (by decide) (by decide) addr_appVt3 rfl
+    · exact appVt_w (k := 11) (by decide) (by decide) addr_appVt4 rfl
+    · exact appVt_w (k := 12) (by decide) (by decide) addr_appVt5 rfl
+  · unfold NoWrap
+    rw [addr_inTaskTlsld, toNat_sr0 (by decide)]
+    have h : srAddr 13 + 16 ≤ 0x700000 := by decide
+    exact Nat.le_trans h (by decide)
+  · rw [addr_inTaskTlsld]
+    refine srWord (k := 13) (o := 8) (toNat_sr (k := 13) (o := 8) (by decide) (by decide))
+      (by decide) (by decide) (by decide) fun i hi ↦ ?_
+    rw [srByte, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+    simp [wb]
+
 /-- **`segments::run`'s other read-only objects.** -/
 theorem segRunRoAt_w : SegRunRoAt wmem :=
   ⟨segWorkerVtAt_w, emptyRawTableAt_w,
     fun q hq ↦ ⟨consts_w (hi := 0) q (List.mem_append_left _ hq), aligned_w q hq⟩,
     consts_w (hi := 0) (SegRun.ownLowLabel, [0, 0, 1, 0])
-      (List.mem_append_right _ List.mem_cons_self), finishRoAt_w⟩
+      (List.mem_append_right _ List.mem_cons_self), finishRoAt_w, appendRoAt_w⟩
 
 /-- A pool of `runRoData`, `srSecs`' object `k`: its bytes, aligned (`TableDataAt`). -/
 theorem tableDataAt_sr {k : Nat} (h1 : 4 ≤ k) (h2 : k < 7) {t : Label × List UInt8}
@@ -139,10 +183,10 @@ theorem tableDataAt_sr {k : Nat} (h1 : 4 ≤ k) (h2 : k < 7) {t : Label × List 
     ProverAsm.Statement.TableDataAt wmem t := by
   show BytesAt wmem (addrOf t.1) t.2 ∧ (addrOf t.1).toNat % ProverAsm.Statement.tableAlign t.1 = 0
   rw [ha]
-  refine ⟨bytesAt_wmem (by rw [toNat_sr0 h2]; simp only [srAddr, roAddr, roBase]; omega)
+  refine ⟨bytesAt_wmem (by rw [toNat_sr0 (by omega)]; simp only [srAddr, roAddr, roBase]; omega)
     fun i hi ↦ ?_, hal⟩
-  rw [toNat_sr0 h2, byteAt_sr h2 (by omega), srByte, ite_eq_right (by omega),
-    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ht,
+  rw [toNat_sr0 (by omega), byteAt_sr (by omega) (by omega), srByte, ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h2, ht,
     getD_of_lt _ hi]
 
 /-- **`segments::run`'s constant pools.** -/

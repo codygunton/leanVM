@@ -106,6 +106,22 @@ def ClosureVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) (callOnce cal
 def AppendVtableAt [Kraken.Labels] (k : RowKind) (d : DataMem) (vt : BitVec 64) : Prop :=
   ClosureVtableAt d vt k.callOnce k.trampoline
 
+/-- `RowSet::append`'s six dispatches' vtables, in its dispatch order (`XOR`, `MUL`, `SET`,
+`DEREF`, `JUMP`, `KECCAK`, `Tbl.vtLabel`), each with its table's row layout (`Tbl.kind`), whose
+trampoline the vtable's `call` word holds. -/
+def appendVts : List (Label × RowKind) :=
+  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.27", .drow),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.28", .drow),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.26", .srow),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", .drow),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.24", .drow),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.25", .krow)]
+
+/-- `IN_TASK`'s `tls_index` (`@TLSLD`: its module's id and offset `0`), which `XOR`'s publication
+gives `__tls_get_addr`. -/
+def inTaskTlsld : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
 /-- The table's rows, `2^14` to a chunk: row `i` of the chunks at `chunkPtr`. -/
 def rowAddr (k : RowKind) (chunkPtr : Nat → BitVec 64) (i : Nat) : BitVec 64 :=
   chunkPtr (i / 16384) + BitVec.ofNat 64 (k.size * (i % 16384))

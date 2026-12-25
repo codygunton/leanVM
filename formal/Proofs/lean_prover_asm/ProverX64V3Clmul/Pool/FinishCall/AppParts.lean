@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Trace.Append (Tbl CallG AppendCallPre InLive Parts PartsBytes SrcBytes SrcRow centry
-  chunksOf inTaskTlsld xorIt AppW)
+  chunksOf xorIt AppW)
 
 @[expose] public section
 

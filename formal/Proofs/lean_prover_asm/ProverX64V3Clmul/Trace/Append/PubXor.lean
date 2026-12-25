@@ -33,11 +33,6 @@ open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Execute.RowSetAppend
 
 public section
 
-/-- `IN_TASK`'s `tls_index` (`@TLSLD`: its module's id and offset `0`), which `XOR`'s publication
-gives `__tls_get_addr`. -/
-def inTaskTlsld : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
 section
 variable [Kraken.Labels]
 

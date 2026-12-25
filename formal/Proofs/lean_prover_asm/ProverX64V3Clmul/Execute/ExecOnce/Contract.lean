@@ -152,23 +152,55 @@ def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
     NoWrap (Kraken.label! cntVt).toBitVec (vtableCall + 8) ∧
     (∀ i < 6, JTEntryAt d i) ∧ ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63
 
+/-- **`RowSet::append`'s read-only objects, which `finish` calls it on**, in `d`: the `call` word of
+each of its six dispatches' vtables (`appendVts`) holding its table's trampoline
+(`RowKind.trampoline`), each vtable not wrapping; `IN_TASK`'s TLS descriptor (`inTaskTlsld`, 16
+bytes, which `XOR`'s publication hands `__tls_get_addr`) not wrapping, its offset word `0`. -/
+def AppendRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+  (∀ v ∈ appendVts, WordAt d ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall) 8
+      (Kraken.label! v.2.trampoline).toBitVec.toNat ∧
+    NoWrap (Kraken.label! v.1).toBitVec (vtableCall + 8)) ∧
+    NoWrap (addrOf inTaskTlsld) 16 ∧ WordAt d (addrOf inTaskTlsld + 8#64) 8 0
+
 /-- **`segments::run`'s own read-only objects besides its pools** in `d`: the segment worker's job
 vtable (`SegWorkerVtAt`), hashbrown's empty `RawTable` (`EmptyRawTableAt`), the 16-aligned
 constants of `Prediction::args` and the worker (`SegRun.Args.argsConsts`: the static empty group, the
-lookups, `.LCPI502_2`, the seeds' pool), `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`) and
-`finish`'s (`FinishRoAt`). -/
+lookups, `.LCPI502_2`, the seeds' pool), `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`),
+`finish`'s (`FinishRoAt`) and `RowSet::append`'s at `finish`'s call (`AppendRoAt`). -/
 def SegRunRoAt [Kraken.Labels] (d : DataMem) : Prop :=
   SegWorkerVtAt d ∧ EmptyRawTableAt d ∧
     (∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0) ∧
-    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d
+    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d ∧ AppendRoAt d
 
-/-- The regions of `SegRunRoAt`'s objects (of `finish`'s vtables, the `call` word). -/
+/-- The regions of `AppendRoAt`'s objects: each vtable's `call` word, the TLS descriptor. -/
+def appendRoRegions [Kraken.Labels] : List Region :=
+  appendVts.map (fun v ↦ ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8)) ++
+    [(addrOf inTaskTlsld, 16)]
+
+/-- The regions of `SegRunRoAt`'s objects (of `finish`'s and `RowSet::append`'s vtables, the `call`
+word). -/
 def segRunRoRegions [Kraken.Labels] : List Region :=
   [(addrOf SegRun.segWorkerVt, vtableCall + 8), (addrOf SegRun.Args.emptyTableLabel, 32),
     (addrOf SegRun.ownLowLabel, 4),
     ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
     ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)] ++
-    SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16)
+    (appendRoRegions ++ SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16))
+
+theorem mem_appendRoRegions_vt [Kraken.Labels] {v : Label × RowKind} (hv : v ∈ appendVts) :
+    ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ appendRoRegions := by
+  unfold appendRoRegions
+  exact List.mem_append_left _
+    (List.mem_map_of_mem (f := fun v : Label × RowKind ↦
+      ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8)) hv)
+
+theorem mem_appendRoRegions_tls [Kraken.Labels] : (addrOf inTaskTlsld, 16) ∈ appendRoRegions := by
+  unfold appendRoRegions
+  exact List.mem_append_right _ List.mem_cons_self
+
+theorem segRunRoRegions_of_append [Kraken.Labels] {r : Region} (hr : r ∈ appendRoRegions) :
+    r ∈ segRunRoRegions := by
+  unfold segRunRoRegions
+  exact List.mem_append_right _ (List.mem_append_left _ hr)
 
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
@@ -243,14 +275,16 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
       ¬ TableMem tb p ∧ ¬ E.writes m p
   /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory,
   not wrapping, apart from the GOT slots, off the stack, none of its bytes the runtime's, written by
-  the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment (`E.reads`), or
-  `TABLE`'s; the static empty group apart from the seeds' pool (`Prediction::args`' `groupPool`). -/
+  the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment (`E.reads`),
+  `TABLE`'s or in a live block; the static empty group apart from the seeds' pool
+  (`Prediction::args`' `groupPool`). -/
   segRo : SegRunRoAt m.dmem ∧
     (∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
         ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
         ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
-        ¬ E.reads m (r.1 + BitVec.ofNat 64 i)) ∧
+        ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧
+        ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)) ∧
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
 
 /-- **A region of `SegRunPre`'s other read-only objects** (`segRunRoRegions`): data memory, not

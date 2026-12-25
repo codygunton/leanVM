@@ -95,7 +95,9 @@ def workerBytes : List (List UInt8) :=
 
 /-- `srSecs`' object `k`'s byte `o` (`srAddr`): the segment worker's job vtable (no drop, size `8`,
 align `8`, `call_once` the shim, `call_mut` and `call` the worker), the `call` words of the fixups'
-and the counts' jobs' vtables, the fixups' jump table's offsets (`fixJtVal`), `runRoData`. -/
+and the counts' jobs' vtables, the fixups' jump table's offsets (`fixJtVal`), `runRoData`, the
+`call` words of `RowSet::append`'s vtables (`appendVts`: their tables' trampolines); `0` for
+`IN_TASK`'s TLS descriptor. -/
 def srByte (k o : Nat) : UInt8 :=
   if k = 0 then
     (if o < 8 then 0 else if o < 24 then wb 8 (o % 8)
@@ -106,7 +108,11 @@ def srByte (k o : Nat) : UInt8 :=
   else if k = 2 then
     (if 40 ≤ o then wb (Kraken.label! finishCountsTrampoline).toBitVec.toNat (o - 40) else 0)
   else if k = 3 then (if o < 24 then wb (fixJtVal (o / 4)).toNat (o % 4) else 0)
-  else (ExecOnce.runRoData.getD (k - 4) ("", [])).2.getD o 0
+  else if k < 7 then (ExecOnce.runRoData.getD (k - 4) ("", [])).2.getD o 0
+  else if k < 13 then
+    (if 40 ≤ o then wb (Kraken.label! (appendVts.getD (k - 7) ("", .drow)).2.trampoline).toBitVec.toNat
+      (o - 40) else 0)
+  else 0
 
 /-- Section `9`'s slot past the absent cell's 24 zero bytes: from `0x100`, `place_value`'s pools
 (`SegWalk.placeValueTables`), `32` bytes apart (`pvAddr`); from `0x400`, `srSecs`' objects, `64`

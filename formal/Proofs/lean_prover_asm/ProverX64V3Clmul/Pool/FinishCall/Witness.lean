@@ -25,7 +25,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall.Witness
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Pool.FinishCall
-open ProverX64V3Clmul.Trace.Append (Tbl inTaskTlsld inTaskDtpoff xorIt InLive)
+open ProverX64V3Clmul.Trace.Append (Tbl inTaskDtpoff xorIt InLive)
 
 @[expose] public section
 

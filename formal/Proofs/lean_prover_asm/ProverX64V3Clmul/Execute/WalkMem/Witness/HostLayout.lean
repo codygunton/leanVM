@@ -76,10 +76,12 @@ abbrev pvAddr (k : Nat) : Nat := roAddr 9 + 0x100 + 0x20 * k
 
 /-- `segments::run`'s own read-only objects (`ExecOnce.SegRunRoAt`, `ExecOnce.runRoData`): the
 segment worker's job vtable, the fixups' and the counts' jobs' vtables (`finish`'s), the fixups'
-jump table, `.LCPI485_0` to `.LCPI485_2`. -/
+jump table, `.LCPI485_0` to `.LCPI485_2`, `RowSet::append`'s six dispatches' vtables (`appendVts`)
+and `IN_TASK`'s TLS descriptor (`inTaskTlsld`). -/
 def srSecs : List (Label × Nat) :=
   [(SegRun.segWorkerVt, 48), (fixVt, 48), (cntVt, 48), (fixupsJT, 24), (".LCPI485_0", 16),
-    (".LCPI485_1", 16), (".LCPI485_2", 16)]
+    (".LCPI485_1", 16), (".LCPI485_2", 16)] ++ appendVts.map (fun v ↦ (v.1, 48)) ++
+    [(inTaskTlsld, 16)]
 
 /-- `srSecs`' object `k`: in section `9`'s slot past `place_value`'s pools, `64` bytes apart, each
 `16`-aligned (`tableAlign`'s `.LCPI485_*`). -/
