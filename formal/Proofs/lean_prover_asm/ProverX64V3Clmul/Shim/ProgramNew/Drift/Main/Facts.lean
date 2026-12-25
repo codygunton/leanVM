@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Main.Size
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Contract
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `driftsort_main`: the memory its cuts share

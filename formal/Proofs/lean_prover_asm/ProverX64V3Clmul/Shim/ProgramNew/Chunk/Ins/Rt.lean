@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Coll.Mem
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The function's runtime across a call into the runtime
