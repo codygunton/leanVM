@@ -4,7 +4,8 @@
 # `rodata-contracts.json` marks `clean` has a label its closure reads missing from its lists or an alignment mismatch.
 # The tables' alignments and bytes are the Lean values `dump-tables` prints (`Proofs/lean_prover_asm/cli/DumpTables.lean`,
 # `lake build dump-tables` in the package first, or `DUMP_TABLES=path`); `--check` also fails when a table's bytes or size
-# differ from the assembly's data under its label, and needs the executable.
+# differ from the assembly's data under its label, when a label of a Lean list has no contract entry, and when a jump
+# table the proofs state differs from the assembly's entries in order; it needs the executable.
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
