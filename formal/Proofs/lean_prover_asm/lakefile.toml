@@ -179,8 +179,8 @@ name = "print-transcript-code-x64"
 root = "PrintTranscriptCodeX64"
 srcDir = "cli"
 
-# The tables of the statement's rodata contracts (`Bridge/ProverAsm/Statement`) and the jump tables the proofs state,
-# printed for `rodata.sh --check`, which compares them with the pinned assembly's data.
+# The tables of the statement's rodata contracts (`Bridge/ProverAsm/Statement`), printed for `rodata.sh --check`, which
+# compares with the pinned assembly's data.
 [[lean_exe]]
 name = "dump-tables"
 root = "DumpTables"

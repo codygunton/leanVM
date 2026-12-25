@@ -60,9 +60,10 @@ and list definitions join the Statement's.
 With `--tables` the check also fails on a label of a list of the dump that no contract states (its `tables`, `rcat` or
 `labels`): a table-specific omission. Without `--tables`, `--fail-on-missing` fails.
 
-Jump tables: the dump's `@jt` lines are the relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) the proofs state as
-hypotheses, each with its targets in order, as the Lean values (`RelJtAt`, `HintsJtAt`, `ProgramNew.JumpTablesOk`,
-`JTEntryAt`, `DecodeOp.TableAt`, `JumpTableAt`; `DumpTables.lean`). A target `.L<Fn>_<k>` (the ingest's renaming) is the
+Jump tables: the dump's `@jt` lines (joined to it from `lake env lean --run cli/DumpJumpTables.lean`, `rodata.sh`) are the
+relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) the proofs state as hypotheses, each with its targets in order,
+as the Lean values (`RelJtAt`, `HintsJtAt`, `ProgramNew.JumpTablesOk`, `JTEntryAt`, `DecodeOp.TableAt`,
+`JumpTableAt`). A target `.L<Fn>_<k>` (the ingest's renaming) is the
 block `.LBB<n>_<k>` of the function `Fn` names in `prover-names.txt`, `n` its `.Lfunc_begin<n>`; a target `.LBB<n>_<k>`
 is itself. `--check` fails when a table is not exactly once in the assembly, when a target is not a block of the table's
 function, and when the assembly's entries are not the Lean's targets in order (an entry missing, an extra one, a
@@ -812,12 +813,12 @@ def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str,
     for lab, where in sorted(source.items()):
         if lab not in stated:
             fail(f"`{lab}`: named at {where}, but no jump-table hypothesis of the dump states its targets "
-                 f"(import its module in DumpTables.lean)")
+                 f"(add its module to DumpJumpTables.lean's roots)")
     seen: set[str] = set()
     for t in config:
         lab = t["label"]
         if "targets" in t:
-            fail(f"config `jump_tables` `{lab}`: has `targets`; the targets are the Lean's (dump-tables)")
+            fail(f"config `jump_tables` `{lab}`: has `targets`; the targets are the Lean's (DumpJumpTables.lean)")
         if lab in seen:
             fail(f"config `jump_tables` lists `{lab}` twice")
         seen.add(lab)

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Mutation tests of `rodata-closure.py --check` on the pinned assembly and the output of `dump-tables`.
+"""Mutation tests of `rodata-closure.py --check` on the pinned assembly and the Lean's dump.
 
 Usage: rodata-closure-test.py ASM DUMP
+  DUMP: the output of `dump-tables` followed by that of `lake env lean --run cli/DumpJumpTables.lean` (as `rodata.sh`
+  joins them)
 
 Each case changes one input (the assembly, the dump or `rodata-contracts.json`), runs the check with
 `--fail-on-missing` and expects its exit status and a phrase of its report. The cases:
