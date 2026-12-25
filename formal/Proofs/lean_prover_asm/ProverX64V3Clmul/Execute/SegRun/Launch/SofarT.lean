@@ -69,13 +69,15 @@ theorem apart_of_ne : ∀ {l : List Region}, l.Pairwise (fun b b' ↦ Apart b.1 
   | [], _, _, _, hx, _, _ => by cases hx
   | z :: t, h, x, y, hx, hy, hne => by
     rw [List.pairwise_cons] at h
-    rcases List.mem_cons.mp hx with rfl | hx <;> rcases List.mem_cons.mp hy with rfl | hy
-    · exact absurd rfl hne
-    · exact h.1 y hy
-    · have := h.1 x hx
+    rcases List.mem_cons.mp hx with ex | hx' <;> rcases List.mem_cons.mp hy with ey | hy'
+    · exact absurd (ex.trans ey.symm) hne
+    · subst ex
+      exact h.1 y hy'
+    · subst ey
+      have := h.1 x hx'
       unfold Apart at this ⊢
       omega
-    · exact apart_of_ne h.2 hx hy hne
+    · exact apart_of_ne h.2 hx' hy' hne
 
 /-- Two apart ranges that do not wrap around share no byte. -/
 theorem not_inRange_both {a b p : BitVec 64} {n k : Nat} (hap : Apart a n b k) (ha : NoWrap a n)
