@@ -41,6 +41,33 @@ theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
   rw [get_low, low_W64]
   exact h
 
+/-- A call site of a contract that may stop only in `Stp`, as `Spec.apply`. -/
+theorem SpecOrStopIn.apply {Stp : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecOrStopIn Stp entry P Q) {s : MachineState}
+    (hpc : s.pc = entry) (hP : P s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
+      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ (AtStop st ∧ Stp st)) s := by
+  obtain ⟨m, pc⟩ := s
+  subst hpc
+  exact h m hP
+
+/-- **From a set of stops to `SpecOrStopIn`**: a run that returns or ends in `stop`, a set of states at stop
+entries, as the pool's contract states its stops. -/
+theorem SpecOrStopIn.of_stop {stop : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (hstop : ∀ st, stop st → AtStop st)
+    (h : ∀ m, P m → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ stop st)
+      ⟨m, entry⟩) : SpecOrStopIn stop entry P Q :=
+  fun m hm ↦ (h m hm).mono fun st h' ↦ h'.imp_right fun hs ↦ ⟨hstop st hs, hs⟩
+
+/-- **From `SpecOrStopIn` to a set of stops** that holds each stop of `Stp`; `fun st ↦ AtStop st ∧ Stp st` is
+the least one. -/
+theorem SpecOrStopIn.to_stop {Stp stop : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecOrStopIn Stp entry P Q)
+    (hstop : ∀ st, AtStop st → Stp st → stop st) : ∀ m, P m → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ stop st) ⟨m, entry⟩ :=
+  fun m hm ↦ (h m hm).mono fun st h' ↦ h'.imp_right fun hs ↦ hstop st hs.1 hs.2
+
 /-- A call site of a contract that may stop, as `Spec.apply`. -/
 theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}

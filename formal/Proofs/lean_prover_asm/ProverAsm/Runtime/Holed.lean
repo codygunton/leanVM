@@ -196,7 +196,7 @@ theorem OnceCallback.unmapped {σ : RtState} {f : Int64} {m m1 : MachineData}
 
 omit hI in
 theorem OnceCallSpec.holed (h : OnceCallSpec rt S) : OnceCallSpec (rt.holed H) S := by
-  rintro σ f P Q hcl m ⟨hP, hpre⟩
+  rintro Stp σ f P Q hcl m ⟨hP, hpre⟩
   obtain ⟨hrt, hdf, hal, hw, hnw, hno, hrest⟩ := hpre
   obtain ⟨hH, σ0, rfl, hrt0⟩ := hrt.unholed
   have hpre0 : OncePre rt S σ0 f m :=
@@ -205,7 +205,7 @@ theorem OnceCallSpec.holed (h : OnceCallSpec rt S) : OnceCallSpec (rt.holed H) S
   have hcb : ∀ m1, OnceCallback rt S σ0 m m1 → OnceCallback (rt.holed H) S (σ0.holed H) m m1 :=
     fun m1 hc => ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1,
       hc.2.2.2.2.2.2.holed (OnceCallback.unmapped hpre0 hH hc)⟩
-  refine (h σ0 f (fun m' => m' = m) Q (fun m' hm' => by
+  refine (h Stp σ0 f (fun m' => m' = m) Q (fun m' hm' => by
     obtain rfl : m' = m := hm'
     exact fun m1 hc => hcl _ hP m1 (hcb m1 hc)) m ⟨rfl, hpre0⟩).mono fun st hst => ?_
   refine hst.imp_left fun ⟨hpc, hsp, hsv, hdf', h3, h0, hk⟩ => ⟨hpc, hsp, hsv, hdf', fun hw3 => ?_, h0, hk⟩
