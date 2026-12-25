@@ -32,6 +32,27 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
     (p - a).toNat < n ∧ a + BitVec.ofNat 64 (p - a).toNat = p :=
   ⟨h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega⟩
 
+omit [Kraken.Labels] in
+/-- A block of the `TABLE` built from `tb0` to `tb` is one of `tb`'s blocks. -/
+theorem mem_tableNew {tb0 tb : Option GPowHdr} {x : Region} (h : x ∈ tableNew tb0 tb) :
+    ∃ hg, tb = some hg ∧ x ∈ hg.blocks ProverAsm.Model.Hints.babyTable := by
+  rcases tb0 with _ | _ <;> rcases tb with _ | hg <;>
+    simp only [tableNew, List.not_mem_nil] at h
+  exact ⟨hg, rfl, h⟩
+
+/-- **A live block of the call's own is live.** -/
+theorem Sofar.live_of_lv (h : Sofar c σ lv tb d) {x : Region} (hx : x ∈ lv) : x ∈ σ.live :=
+  (h.swap x).mpr (.inr (List.mem_append_left _ hx))
+
+/-- **A block of the call's own is none of the `TABLE` built since the entry** (`fresh`: it is
+apart from `TABLE`'s blocks). -/
+theorem Sofar.not_tableNew (h : Sofar c σ lv tb d) {x : Region} (hx : x ∈ lv) (hpos : 0 < x.2) :
+    x ∉ tableNew c.tb0 tb := fun ht ↦ by
+  obtain ⟨hg, rfl, hb⟩ := mem_tableNew ht
+  have := ((h.fresh x hx).2.2.1 x (List.mem_singleton_self _)).2 hg rfl x hb
+  unfold Apart at this
+  omega
+
 /-- **What the call writes itself is what the postcondition allows**: its stack, the objects and
 the caller's blocks (`W`), the blocks handed out since the entry (the runtime's, unmapped or the
 caller's then). -/

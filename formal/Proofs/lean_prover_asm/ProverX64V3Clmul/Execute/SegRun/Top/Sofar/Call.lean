@@ -171,7 +171,8 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · exact h.own p h1
     · exact .inr (.inl (unm0 p h1))
   · -- swap
-    rw [hlive, h.swap, List.mem_append]
+    rw [hlive, h.swap]
+    simp only [List.mem_append]
     tauto
   · -- handed
     rcases List.mem_append.mp hb with hb | hb

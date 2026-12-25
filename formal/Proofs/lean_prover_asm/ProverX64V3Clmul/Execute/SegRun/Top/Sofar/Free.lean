@@ -220,7 +220,7 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
     (hL : Layout c) :
     Sofar c σ' lv' tb d' := by
   have hla := h.apart
-  have hlv0 : ∀ x ∈ lv, x ∈ σ.live := fun x hx ↦ (h.swap x).mpr (.inr hx)
+  have hlv0 : ∀ x ∈ lv, x ∈ σ.live := fun x hx ↦ h.live_of_lv hx
   have hbσ : b ∈ σ.live := hlv0 b hb
   have hbm := hla.2.2 b hbσ
   have hfresh := h.fresh b hb
@@ -303,14 +303,17 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
       · exact .inr (.inr (.inr (.inr h'')))
       · exact .inr (.inr (.inl (hW p h'')))
     · exact .inr (.inr (.inr (.inr (isNone_of_kept h.kept h'))))
-  · rw [hmem' x, h.swap x, hlv x]
+  · rw [hmem' x, h.swap x, List.mem_append, List.mem_append, hlv x]
+    have hbT : b ∉ tableNew c.tb0 tb := h.not_tableNew hb hbm.2.2.2.2.1
     constructor
-    · rintro ⟨h1 | h1, hne⟩
+    · rintro ⟨h1 | h1 | h1, hne⟩
       · exact .inl h1
-      · exact .inr ⟨h1, hne⟩
-    · rintro (h1 | ⟨h1, hne⟩)
+      · exact .inr (.inl ⟨h1, hne⟩)
+      · exact .inr (.inr h1)
+    · rintro (h1 | ⟨h1, hne⟩ | h1)
       · exact ⟨.inl h1, fun e ↦ hfresh.1 (e ▸ h1.2) (e ▸ h1.1)⟩
-      · exact ⟨.inr h1, hne⟩
+      · exact ⟨.inr (.inl h1), hne⟩
+      · exact ⟨.inr (.inr h1), fun e ↦ hbT (e ▸ h1)⟩
   · obtain ⟨hxl, hne⟩ := (hlv x).mp hx
     rcases h.handed x hxl with h1 | ⟨hm, hnw, hi⟩
     · exact .inl h1
@@ -392,7 +395,7 @@ theorem Sofar.free_call (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (h : S
     RtPre.of_push hpre0 (by rw [hrsp, c.R_sub8]; rfl) hk fun p hp ↦ hsame p fun h' ↦ hp
       (show InRange (rspOf c.m0 - BitVec.ofNat 64 2448) 2448 p from
         inRange_sub (c.R_sub8 ▸ h') (Nat.le_refl _) (Nat.add_le_add_left (by decide) _))
-  have hbσ : b ∈ σ.live := (h.swap b).mpr (.inr hb)
+  have hbσ : b ∈ σ.live := h.live_of_lv hb
   have hbm := h.apart.2.2 b hbσ
   have hl : (reg st.data .rdi, b.2) ∈ σ.live := by rw [hrdi]; exact hbσ
   have hmp : Mapped st.data.dmem (reg st.data .rdi) b.2 := by
@@ -430,7 +433,7 @@ theorem Sofar.frame_word (h : Sofar c σ lv tb d) {σ' : RtState} {d' : DataMem}
     WordAt d' (c.R + BitVec.ofNat 64 o) n v := by
   obtain ⟨-, -, hla, hsc, -⟩ := h.rtPre
   obtain ⟨-, -, hR, h1, h2⟩ := h.toNats
-  have hbσ : b ∈ σ.live := (h.swap b).mpr (.inr hb)
+  have hbσ : b ∈ σ.live := h.live_of_lv hb
   refine ProverAsm.Runtime.WordAt.of_agree hw fun i hi ↦ ?_
   have hin : InRange c.R 2448 (c.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     ProverAsm.Commit.X64.inRange_off _ (by omega)
@@ -472,7 +475,7 @@ theorem MemHeld.free_keep (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) {σ
     (hes : WalkMem.EmptyGroupOk σ d c.ma (c.stk :: σ.live)) :
     WalkMem.MemHeld σ' d' c.ma hm x tb := by
   have hla := h.apart
-  have hbσ : b ∈ σ.live := (h.swap b).mpr (.inr hb)
+  have hbσ : b ∈ σ.live := h.live_of_lv hb
   have hbm := hla.2.2 b hbσ
   have hmem' : ∀ y, y ∈ σ'.live ↔ y ∈ σ.live ∧ y ≠ b := fun y ↦ by
     rw [hlive, (nodup_live hla).mem_erase_iff, and_comm]
@@ -542,7 +545,7 @@ theorem EmptyGroupOk.free_keep (h : Sofar c σ lv tb d) {σ' : RtState} {d' : Da
     (hes : WalkMem.EmptyGroupOk σ d c.ma (c.stk :: σ.live)) :
     WalkMem.EmptyGroupOk σ' d' c.ma (c.stk :: σ'.live) := by
   have hla := h.apart
-  have hbσ : b ∈ σ.live := (h.swap b).mpr (.inr hb)
+  have hbσ : b ∈ σ.live := h.live_of_lv hb
   have hbm := hla.2.2 b hbσ
   have hnwS := h.stack_noWrap
   intro ctrl hc h0
@@ -584,7 +587,7 @@ theorem Sofar.toBase (h : Sofar c σ lv tb d) {m : MachineData} (hd : m.dmem = d
   have hn := segRunFrame_eq
   have hCS : c.R - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) = c.sb := by
     rw [← c.callStk_base, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm 8]
-  have hlive : ∀ x ∈ bl, x ∈ σ.live := fun x hx ↦ (h.swap x).mpr (.inr (hbl x hx))
+  have hlive : ∀ x ∈ bl, x ∈ σ.live := fun x hx ↦ h.live_of_lv (hbl x hx)
   have hstk := h.stackLive
   have hpre' : RtPre c.rt (c.S + WalkMem.walkFrame + 8 + 2440) σ (c.virt m.dmem) := by
     rw [show c.S + WalkMem.walkFrame + 8 + 2440 = c.S + segRunFrame by rw [hn]; omega]

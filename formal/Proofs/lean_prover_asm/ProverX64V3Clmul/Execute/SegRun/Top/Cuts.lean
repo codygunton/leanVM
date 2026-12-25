@@ -156,7 +156,10 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   kept : Kept c.m0.dmem d
   own : ∀ p, σ.own p → c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p
   got : GotSlots σ d
-  swap : LiveSwap c.σ0 σ c.bl0 lv
+  /-- The caller's live blocks `bl0` swapped for the call's `lv` and the blocks of the `TABLE` built
+  since the entry (`tableNew c.tb0 tb`), as `SegRunPost`'s swap; `handed` and `fresh` are about
+  `lv` only. -/
+  swap : LiveSwap c.σ0 σ c.bl0 (lv ++ tableNew c.tb0 tb)
   handed : ∀ b ∈ lv, b ∈ c.bl0 ∨
     Handed (c.S + segRunFrame) c.σ0 σ (InRegions c.bl0) c.m0 (c.virt d) b.1 b.2
   table : ∀ t, DlogTableAt c.σ0 c.m0.dmem t → DlogTableAt σ d tb ∧ TableStep t tb ∧
