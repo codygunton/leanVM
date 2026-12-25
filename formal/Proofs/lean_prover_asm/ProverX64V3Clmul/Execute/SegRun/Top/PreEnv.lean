@@ -28,7 +28,8 @@ theorem ArgsEnv.of_pre [Host] {c : Ctx} {σ : RtState} {x es bl tb} {d : DataMem
     (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   tableWords := h.segRo.1.2.1
   consts q hq :=
-    ⟨h.segRoArea (r := (addrOf q.1, 16)) (List.mem_append_right _ (List.mem_map.2 ⟨q, hq, rfl⟩)),
+    ⟨h.segRoArea (r := (addrOf q.1, 16))
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.2 ⟨q, hq, rfl⟩))),
       (h.segRo.1.2.2.1 q hq).1, (h.segRo.1.2.2.1 q hq).2⟩
   groupPool := h.segRo.2.2
 
