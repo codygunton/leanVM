@@ -173,6 +173,16 @@ theorem wOneA_edges :
     edgeOk2 [] cOneA cSteps 14 wOneA.S0 (Serial.writable ++ [(16, 0, 8)]) = true := by
   decide +kernel
 
+/-- **The copy loops' frame ranges lie in their targets' dirty ranges** (`wVecA`'s and `wOneA`'s
+leaves; `A`'s window, region `16`, is outer memory, not a dirty range). -/
+theorem loopA_cov :
+    (cVecA.dirty ++ Serial.writable).all (covered wVecA_σ0 [] cVecA cVecA) = true ∧
+    (cVecA.dirty ++ Serial.writable).all (covered [] [] cVecA cSteps) = true ∧
+    (cVecA.dirty ++ Serial.writable).all (covered wVecA_σ1 [] cVecA cOneA) = true ∧
+    (cOneA.dirty ++ Serial.writable).all (covered wOneA_σ0 [] cOneA cOneA) = true ∧
+    (cOneA.dirty ++ Serial.writable).all (covered [] [] cOneA cSteps) = true := by
+  decide +kernel
+
 /-- **`wSteps`'s edges.** -/
 theorem wSteps_edges :
     edgeOk2 [] cSteps cFailA 14 wSteps.S0 Serial.writable = true ∧

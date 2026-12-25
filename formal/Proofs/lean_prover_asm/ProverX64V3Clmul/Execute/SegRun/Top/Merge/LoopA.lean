@@ -150,8 +150,9 @@ theorem aEnd_of_fill [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {b : Nat} {a
 read by neither environment nor the kit (`XbOff`); memory since kept and changed only in
 `AWrites` (so `HeadA.keep` gives `HeadA` now); `A` at the frame's word `128`; `A`'s first `x / 8` entries
 `start(b)`'s cursors (`b = bounds[j + 1]`, ghost `50`); the windows (ghosts `46`, `47`, `48`) at
-`dcur`, `at2.cursors` (the frame's words `256`, `480`) and `A` plus `x`. -/
-def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+`dcur`, `at2.cursors` (the frame's words `256`, `480`) and `A` plus `x`; output `j`'s address
+(ghost `45`) at the frame's word `176`. -/
+@[expose] def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) (x : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   let nn := min p.at2.cursors.length p.dcur.length
@@ -164,11 +165,12 @@ def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j :
     g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧
     x % 8 = 0 ∧ x ≤ 8 * nn ∧ AFill p (bnd n c.threads j) a m.dmem (x / 8) ∧
     ∃ wd wc : BitVec 64, WordAt d0 (c.R + 256#64) 8 wd.toNat ∧ WordAt d0 (c.R + 480#64) 8 wc.toNat ∧
+      WordAt d0 (c.R + 176#64) 8 (g 45).toNat ∧
       g 46 = wd + BitVec.ofNat 64 x ∧ g 47 = wc + BitVec.ofNat 64 x ∧ g 48 = a + BitVec.ofNat 64 x
 
 /-- **At `cVecA`** (`2275`): `LoopA` at the byte offset (ghost `71`), a multiple of `64` below
 the vector loop's end `64 ⌊nn / 8⌋`, `nn ≥ 8`. -/
-def VecAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def VecAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (g 71).toNat g m ∧
@@ -194,7 +196,7 @@ theorem LoopA.aEnd [Host] {c : Ctx} (hL : Layout c) {s t yp : WalkState GPow} {p
     (fun h0 ↦ absurd h0 (Nat.pos_iff_ne_zero.mp hpos)) (fun _ ↦ rfl) (by rw [← hx]; exact hf), hlo⟩
 
 /-- **At `cOneA`** (`2306`): `LoopA` at entry `i` (ghost `72`), `i < nn`. -/
-def OneAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def OneAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (8 * (g 72).toNat) g m ∧
