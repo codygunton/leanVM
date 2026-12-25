@@ -12,10 +12,13 @@
 # Usage, from anywhere: ingest/rodata.sh [--check [--mutation-tests]]
 set -euo pipefail
 
-case $* in
-  "" | --check | "--check --mutation-tests") ;;
-  *) echo "usage: $0 [--check [--mutation-tests]]" >&2; exit 2 ;;
-esac
+mutation_tests=
+if [[ $# = 2 && $1 = --check && $2 = --mutation-tests ]]; then
+  mutation_tests=1
+elif [[ $# -gt 1 || ( $# = 1 && -n $1 && $1 != --check ) ]]; then
+  echo "usage: $0 [--check [--mutation-tests]]" >&2
+  exit 2
+fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 asm=$here/../shim/asm/prover-x86v3clmul.s
@@ -33,4 +36,4 @@ elif [[ -n ${1:-} ]]; then
   exit 1
 fi
 python3 -B "$here/rodata-closure.py" "$asm" --check "$here/rodata-contracts.json" "${tables[@]}" ${1:+--fail-on-missing}
-if [[ $* == *--mutation-tests ]]; then python3 -B "$here/rodata-closure-test.py" "$asm" "$work/tables.tsv" >&2; fi
+if [[ -n $mutation_tests ]]; then python3 -B "$here/rodata-closure-test.py" "$asm" "$work/tables.tsv" >&2; fi
