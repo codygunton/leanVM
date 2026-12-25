@@ -455,6 +455,10 @@ structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   names : ∀ (hs : VecHdr) (len : Nat), VecHdrAt st.data.dmem c.ra hs len →
     ∀ i < yp.2.1.streams.size,
       SegWalk.StreamNameIn c.K.reads st.data.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
+  /-- `TABLE` and its blocks apart from `walk::<Segment>`'s jump tables, for `WorkerPre.jt`
+  (`Launch.launch_workerJt`). A fact about `tb` alone, so it is `Ready`'s: producer part (b), by
+  `Launch.segJtTable_of_pre` from `Ready.pre`. -/
+  segJtTable : OffTable tb SegRun.segJtRegions
 
 /-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` (the function's own) holds
 segment `j`'s result (`SegRan`, from `yp` with the pages `pg`), owning the blocks `obl j` (the

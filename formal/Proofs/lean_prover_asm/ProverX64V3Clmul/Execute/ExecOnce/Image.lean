@@ -54,13 +54,6 @@ structure SegRunImage [Host] (d : DataMem) : Prop where
   segRo : SegRunRoAt d
   groupPool : Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
 
-/-- The regions of `SegRunImage`'s data, and the segment workers' pools
-(`SegWalk.segPoolRegions`, read-only data their kit's `walkConsts` holds), which `SegRunPre.wOk`
-keeps off what the run writes. -/
-def segRunImageRegions [Kraken.Labels] : List Region :=
-  roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
-    (segRunRoRegions ++ SegWalk.segPoolRegions)
-
 /-- **The image's data stay** in memory that keeps the mapped bytes and agrees on their regions. -/
 theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : Kept d d')
     (hag : ∀ p, InRegions segRunImageRegions p → d'.get? p = d.get? p) : SegRunImage d' := by
@@ -109,8 +102,13 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
   have hjt : (addrOf fixupsJT, 24) ∈ segRunRoRegions :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+  have hsj : ∀ t < 2, (addrOf (SegRun.segJtLabel t), 4 * (SegRun.segJtTargets t).length) ∈
+      segRunRoRegions := fun t ht ↦ by
+    rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl
+    · exact segRunRoRegions_of_segJt List.mem_cons_self
+    · exact segRunRoRegions_of_segJt (List.mem_cons_of_mem _ List.mem_cons_self)
   obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, ⟨t0, tz⟩, hc, hl, ⟨f40, fnw, c40, cnw, jt, jtl⟩,
-    ⟨av, tnw, toff⟩⟩ := h.segRo
+    ⟨av, tnw, toff⟩, sjt⟩ := h.segRo
   refine ⟨fun k hk' ↦ jtAt_of_agree (h.jt k hk') hk ro, walkConsts_of_agree h.wconsts ro,
     fun l hl' ↦ ⟨ProverX64V3Clmul.Hints.BytesAt.of_agree (h.lookups l hl').1 fun i hi ↦ cr _
       ⟨(addrOf l, 16), List.mem_append_left _ (List.mem_map_of_mem hl'),
@@ -140,7 +138,10 @@ theorem SegRunImage.of_agree [Host] {d d' : DataMem} (h : SegRunImage d) (hk : K
           ⟨v, sw hjt (o := 4 * i) (by show 4 * i + 4 ≤ 24; omega) hv.1, hv.2⟩, jtl⟩,
       ⟨fun v hv ↦ ⟨wordAt_of_agree0 (av v hv).1 (le_refl 8) fun p hp ↦
           sr p ⟨_, segRunRoRegions_of_append (mem_appendRoRegions_vt hv), hp⟩, (av v hv).2⟩,
-      tnw, sw (segRunRoRegions_of_append mem_appendRoRegions_tls) (o := 8) (by simp) toff⟩⟩,
+      tnw, sw (segRunRoRegions_of_append mem_appendRoRegions_tls) (o := 8) (by simp) toff⟩,
+      fun t ht j hj ↦ Exists.elim (sjt t ht j hj) fun v hv ↦
+        ⟨v, sw (hsj t ht) (o := 4 * j)
+          (by show 4 * j + 4 ≤ 4 * (SegRun.segJtTargets t).length; omega) hv.1, hv.2⟩⟩,
     h.groupPool⟩
   · exact wordAt_of_agree0 v0 (by simp [vtableCall]) fun p hp ↦ sr p ⟨_, hvt, hp⟩
   · exact wordAt_of_agree0 t0 (by simp) fun p hp ↦ sr p ⟨_, htb, hp⟩
@@ -181,6 +182,8 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
   /-- The segment workers' pools (`SegWalk.segPoolRegions`) off what the run writes, for
   `SegRunPre.wOk`'s last conjunct. -/
   pools : ∀ p, InRegions SegWalk.segPoolRegions p → ¬ WalkW m bl p
+  /-- The shared reads none of the read-only data, for `SegRunPre.roReads`. -/
+  roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
 
 /-! ## The caller's state -/
 
@@ -273,6 +276,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
     ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun r hr hin ↦ hP.pools p ⟨r, hr, hin⟩ hw⟩
   wGot := hC.wGot
   errConsts := ⟨⟨hI.errBytes, hP.errArea⟩, hP.errTable, hP.errApart⟩
+  roReads := hP.roReads
   noPrint := hC.noPrint
   marks := hC.marks
   pool := hC.pool

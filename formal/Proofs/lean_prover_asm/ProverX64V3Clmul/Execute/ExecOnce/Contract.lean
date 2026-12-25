@@ -44,8 +44,8 @@ and the hole left alone (`HoleKept`); on an error, `ErrIs` pins the error's `pc`
 
 The precondition states each read-only object the function reads itself (the rodata closure's
 direct reads, `rodata-contracts.json`): its constant pools (`runRoData`), and the segment worker's
-job vtable, hashbrown's empty `RawTable` and the constants `Prediction::args`, `Prediction::own`
-and the worker read (`SegRunRoAt`).
+job vtable, hashbrown's empty `RawTable`, the constants `Prediction::args`, `Prediction::own` and
+the worker read, and the jump tables of the worker's `walk::<Segment>` (`SegRunRoAt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -166,11 +166,13 @@ def AppendRoAt [Kraken.Labels] (d : DataMem) : Prop :=
 vtable (`SegWorkerVtAt`), hashbrown's empty `RawTable` (`EmptyRawTableAt`), the 16-aligned
 constants of `Prediction::args` and the worker (`SegRun.Args.argsConsts`: the static empty group, the
 lookups, `.LCPI502_2`, the seeds' pool), `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`),
-`finish`'s (`FinishRoAt`) and `RowSet::append`'s at `finish`'s call (`AppendRoAt`). -/
+`finish`'s (`FinishRoAt`), `RowSet::append`'s at `finish`'s call (`AppendRoAt`) and the jump tables
+of the segment worker's `walk::<Segment>` (`SegRun.SegJtAt`, for `SegRun.WorkerPre.jt`). -/
 def SegRunRoAt [Kraken.Labels] (d : DataMem) : Prop :=
   SegWorkerVtAt d ∧ EmptyRawTableAt d ∧
     (∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0) ∧
-    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d ∧ AppendRoAt d
+    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d ∧ AppendRoAt d ∧
+    SegRun.SegJtAt d
 
 /-- The regions of `AppendRoAt`'s objects: each vtable's `call` word, the TLS descriptor. -/
 def appendRoRegions [Kraken.Labels] : List Region :=
@@ -183,7 +185,9 @@ def segRunRoRegions [Kraken.Labels] : List Region :=
   [(addrOf SegRun.segWorkerVt, vtableCall + 8), (addrOf SegRun.Args.emptyTableLabel, 32),
     (addrOf SegRun.ownLowLabel, 4),
     ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
-    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24)] ++
+    ((Kraken.label! cntVt).toBitVec + BitVec.ofNat 64 vtableCall, 8), (addrOf fixupsJT, 24),
+    (addrOf (SegRun.segJtLabel 0), 4 * (SegRun.segJtTargets 0).length),
+    (addrOf (SegRun.segJtLabel 1), 4 * (SegRun.segJtTargets 1).length)] ++
     (appendRoRegions ++ SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16))
 
 theorem mem_appendRoRegions_vt [Kraken.Labels] {v : Label × RowKind} (hv : v ∈ appendVts) :
@@ -201,6 +205,28 @@ theorem segRunRoRegions_of_append [Kraken.Labels] {r : Region} (hr : r ∈ appen
     r ∈ segRunRoRegions := by
   unfold segRunRoRegions
   exact List.mem_append_right _ (List.mem_append_left _ hr)
+
+/-- `walk::<Segment>`'s jump tables are among `segments::run`'s read-only objects. -/
+theorem segRunRoRegions_of_segJt [Kraken.Labels] {r : Region} (hr : r ∈ SegRun.segJtRegions) :
+    r ∈ segRunRoRegions := by
+  unfold SegRun.segJtRegions at hr
+  unfold segRunRoRegions
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ List.mem_cons_self))))))
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
+    · cases hr
+
+/-- The regions of `SegRunImage`'s data, and the segment workers' pools
+(`SegWalk.segPoolRegions`, read-only data their kit's `walkConsts` holds), which `SegRunPre.wOk`
+keeps off what the run writes. -/
+def segRunImageRegions [Kraken.Labels] : List Region :=
+  roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
+    (segRunRoRegions ++ SegWalk.segPoolRegions)
 
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
@@ -264,6 +290,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
   errConsts : ErrConstsAt σ m (S + segRunFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
+  /-- The shared reads are none of the read-only data (`segRunImageRegions`): what
+  `SegRun.WorkerPre.jt` and `roApart` ask of the workers' data. Producer: `SegRunPlaced.roReads`. -/
+  roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
   noPrint : plan.NoPrint
   marks : ∀ pc l st, plan.lists pc = some l → l.mark = some st →
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
