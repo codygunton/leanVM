@@ -306,11 +306,12 @@ instance `j` at `512 s + j`); memory changed only in the result and the runtime'
 live one (`σ'.live = (ptr, 8 cap) :: σ.live`: on the path to `retq`, assembly line 44108, the function allocates
 the result (`malloc`, line 43480) and two 102400-byte buffers (`calloc`, lines 43493 and 43500), which it frees
 before it returns (`free`, lines 44091 and 44093); its callees, the `block` closure and `linear`, call no allocator);
-the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's). -/
+the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's); the hole left alone (`HoleKept`: the
+function writes only mapped bytes, and `malloc`, `calloc` and `free` leave it alone, user decision 11). -/
 def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
     Prop :=
   let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
     σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap) ∧

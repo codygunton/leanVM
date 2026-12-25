@@ -105,7 +105,7 @@ end
 
 /-! ## The round -/
 
-section
+public section
 variable [Host] {k : Nat}
 
 /-- The bytes a round may change: the state, `u`, and the `roundStack` bytes below the frame. -/

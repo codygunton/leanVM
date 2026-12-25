@@ -519,6 +519,9 @@ lean_prover_asm() {
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
+  step "lean_prover_asm: the transposes' source tables, generated (scripts/src-tables.sh --check)"
+  Proofs/lean_prover_asm/scripts/src-tables.sh --check ||
+    fail "lean_prover_asm: a transpose's source table is stale (scripts/src-tables.sh)"
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
   python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
   step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"

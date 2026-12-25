@@ -123,6 +123,11 @@ jobs:
           # (`@lean-prover-asm`, the witnesses among them) and the executables.
           (cd formal/Proofs/lean_prover_asm && lake build @lean-prover-asm \
             print-transcript-code-arm print-transcript-code-x64 check-transcript-kat)
+      # The transposes' committed source tables are the generator's (`scripts/src-tables.sh`).
+      - name: Check the generated source tables
+        if: inputs.targets == ''
+        working-directory: formal/Proofs/lean_prover_asm
+        run: scripts/src-tables.sh --check
       # Only the libraries that a model change reaches (`targets`), and Lake builds what they import.
       - name: Build the changed model libraries
         if: inputs.targets != ''
