@@ -141,7 +141,7 @@ theorem commitRo_not_written (hE : EntryImg tb cell off L M Lv stackSize unit R 
     (hT : ∀ l ∈ commitTls, ∀ r ∈ relroRegions proverData, Apart (addrOf l) 16 r.1 r.2)
     {r : BitVec 64 × Nat} (hr : r ∈ commitRo) {p : BitVec 64} (hp : InRange r.1 r.2 p) :
     ¬ CallWrites σ m stackSize unit R buf cap M p := by
-  obtain ⟨⟨hS, hC⟩, -, -, hM, -⟩ := hE
+  obtain ⟨⟨hS, hC, -⟩, -, -, hM, -⟩ := hE
   have h1 := commitRo_image hr hp
   have hI : TranscriptTier.InRegions imageRegions p := by
     unfold imageRegions

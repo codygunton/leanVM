@@ -92,13 +92,13 @@ theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseR
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb "free@GOTPCREL" 3 rfl]
-    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "free" (by decide) i hi
+    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "free" (by decide) i hi
   | 4, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb "memcpy@GOTPCREL" 4 rfl]
-    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "memcpy" (by decide) i hi
+    exact he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "memcpy" (by decide) i hi
   | 5, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb

@@ -337,7 +337,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       exact apart_nat hb he.rsp.1 hhap
     · rw [hrdi1]
       intro l hl i hi h
-      exact he.gotApart _ objs_stack l hl i hi (hinS _ (.inl h))
+      exact he.gotApart _ gotObjs_stack l hl i hi (hinS _ (.inl h))
     · intro b hb i hi
       have hf : c.Fresh (b.1 + BitVec.ofNat 64 i) := (ht1.2 b (by simpa using hb)).2.1 i hi
       rw [hrdi1]

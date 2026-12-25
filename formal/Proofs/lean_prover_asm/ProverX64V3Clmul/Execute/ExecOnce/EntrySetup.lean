@@ -335,7 +335,7 @@ theorem image_place (hA : ImageApart σ m stackSize unit R buf cap) {r : Region}
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hp
     have hI : InRegions imageRegions (r.1 + BitVec.ofNat 64 i) :=
       ⟨r', hr', by rw [hb i]; exact ProverAsm.Runtime.inRange_add (by omega)⟩
-    exact ⟨hI, hA.2 _ hI, by rw [hb i]; exact hoff (o + i) (by omega)⟩
+    exact ⟨hI, hA.2.1 _ hI, by rw [hb i]; exact hoff (o + i) (by omega)⟩
 
 /-- A region of the read-only or relocated tables is `Quiet`. -/
 theorem quiet_ro (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) {r : Region} (hr : InRo r) :
@@ -548,7 +548,7 @@ theorem hrkStatics_of_entry (hA : ImageApart σ m stackSize unit R buf cap)
   obtain ⟨h1, h2, -, h3⟩ := hA.1.1 r hI
   exact ⟨fun i hi ↦ hC.kept _ (h1 i hi), h2, fun i hi ↦
     hC.offCall h1 (ProverAsm.Runtime.inRange_add hi)
-      (hA.2 _ ⟨r, hI, ProverAsm.Runtime.inRange_add hi⟩) (h3 i hi)⟩
+      (hA.2.1 _ ⟨r, hI, ProverAsm.Runtime.inRange_add hi⟩) (h3 i hi)⟩
 
 /-- The regions `hashmap_random_keys` only reads, none empty. -/
 theorem hrkReads_readAt (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)

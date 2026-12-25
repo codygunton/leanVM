@@ -308,7 +308,7 @@ theorem sm_apart {c : Ctx} {x : Input} {R M : BitVec 64 → Prop} (hSM : ∀ p, 
   have hobj : ¬ CallObjects c.m0 (frameSize + c.S) 1 R c.buf c.cap p := by
     rcases hp with h | ⟨r, hr, h⟩
     · exact fun ho ↦ hO p ho h
-    · exact hI.2 p ⟨r, List.mem_append_right _ hr, h⟩
+    · exact hI.2.1 p ⟨r, List.mem_append_right _ hr, h⟩
   have hro : ∀ r ∈ roRegions, ¬ InRange r.1 r.2 p := by
     intro r hr h
     rcases hp with hM | ⟨r', hr', h'⟩

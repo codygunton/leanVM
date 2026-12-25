@@ -1065,11 +1065,14 @@ theorem entryImg_of (P : LabelPlan) {r : Path} {L : ScratchList}
     ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff L (MJ r) (LvJ r) n unit RJ bufJ 1
       (σJ r) (mJ r) := by
   unfold ProverAsm.Statement.X64.EntryImg ImageApart StaticsMemSafe
-  refine ⟨⟨imageSafe P, fun p hp hc ↦ ?_⟩, hS, fun p hc hM ↦ ?_, fun p hM ↦ ⟨fun h ↦ ?_, ?_, fun hi ↦ ?_⟩,
+  refine ⟨⟨imageSafe P, fun p hp hc ↦ ?_, fun p hp ↦ ?_⟩, hS,
+    fun p hc hM ↦ ?_, fun p hM ↦ ⟨fun h ↦ ?_, ?_, fun hi ↦ ?_⟩,
     fun b hb p hp ↦ ⟨b, hb, hp⟩, fun p hs hL ↦ ?_, fun p hT hL ↦ ?_⟩
   · have h1 := img_win P hp
     have h2 := callObj_win hn hu hc
     omega
+  · have h1 := callObj_win (r := r) hn hu (.inr hp)
+    exact gotApart_win P (by omega) (.inr (by omega))
   · have h1 := mj_win P hM
     have h2 := callObj_win hn hu hc
     omega

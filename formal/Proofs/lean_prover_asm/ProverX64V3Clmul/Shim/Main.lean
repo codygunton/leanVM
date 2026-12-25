@@ -139,7 +139,7 @@ theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b 
 /-- **The entry's regions**: not wrapping, data memory, the writable ones apart from the others. -/
 theorem entry_wf (he : EntryHyp c x R) :
     (entry.envAt c.k (gE c) c.m0).WFRo := by
-  obtain ⟨⟨hsi, hso, hsj, -, hio, hij, -, hoj, -, -⟩, hnwS, hnwi, hnwo, hnwj, -⟩ := objs_apart he
+  obtain ⟨⟨hsi, hso, hsj, -, hio, -, -, hoj, -, -⟩, hnwS, hnwi, hnwo, hnwj, -⟩ := objs_apart he
   obtain ⟨-, -, -, -, ⟨hgs, -⟩, -⟩ := he.rt
   have hfree : "free" ∈ runtimeSyms := by decide
   have hmemcpy : "memcpy" ∈ runtimeSyms := by decide
@@ -150,27 +150,24 @@ theorem entry_wf (he : EntryHyp c x R) :
   have hfs : frameSize = 912 := rfl
   have hnwF : NoWrap c.base (frameSize + 8) := by unfold NoWrap; omega
   have hgS : GotApart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) :=
-    he.gotApart _ objs_stack
-  have hgI : GotApart c.inp 192 := he.gotApart (c.inp, 192) (by simp [Ctx.objs])
-  have hgO : GotApart c.outp 32 := he.gotApart (c.outp, 32) (by simp [Ctx.objs])
+    he.gotApart _ gotObjs_stack
+  have hgO : GotApart c.outp 32 := he.gotApart (c.outp, 32) (by simp [Ctx.gotObjs])
   have hF0 : ∀ {a m}, Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) a m →
       Apart c.base (frameSize + 8) a m := fun h ↦ by
     have := apart_frame he (o := 0) (n := frameSize + 8) (by omega) (by omega) h
     simpa using this
-  -- The writable regions (the frame, the input, the output) apart from every other.
-  have hL : ∀ r r', r < 3 → r ≠ r' → r' < 6 →
+  -- The writable regions (the frame, the output) apart from every other.
+  have hL : ∀ r r', r < 3 → r ≠ 1 → r ≠ r' → r' < 6 →
       Apart ((entry.regions (gE c))[r]?.getD (0, 0)).1 ((entry.regions (gE c))[r]?.getD (0, 0)).2
         ((entry.regions (gE c))[r']?.getD (0, 0)).1 ((entry.regions (gE c))[r']?.getD (0, 0)).2 := by
-    intro r r' hr hne hr'
+    intro r r' hr h1 hne hr'
     rw [entry_regions]
     interval_cases r <;> interval_cases r' <;> simp only [List.getElem?_cons_zero,
       List.getElem?_cons_succ, Option.getD_some] <;> first
-      | exact absurd rfl hne
+      | exact absurd rfl hne | exact absurd rfl h1
       | exact hF0 hsi | exact hF0 hso | exact hF0 hsj
       | exact hF0 (apart_got (by omega) hnwS hgS hfree hnwg1)
       | exact hF0 (apart_got (by omega) hnwS hgS hmemcpy hnwg2)
-      | exact Apart.symm' (hF0 hsi) | exact hio | exact hij
-      | exact apart_got (by omega) hnwi hgI hfree hnwg1 | exact apart_got (by omega) hnwi hgI hmemcpy hnwg2
       | exact Apart.symm' (hF0 hso) | exact Apart.symm' hio | exact hoj
       | exact apart_got (by omega) hnwo hgO hfree hnwg1 | exact apart_got (by omega) hnwo hgO hmemcpy hnwg2
   have hreg : ∀ r b n, (entry.envAt c.k (gE c) c.m0).regions[r]? = some (b, n) →
@@ -205,13 +202,13 @@ theorem entry_wf (he : EntryHyp c x R) :
     · exact (held_jt he hi).1
   · obtain ⟨hr, he1⟩ := hreg r b n h
     obtain ⟨hr', he2⟩ := hreg r' b' n' h'
-    have hr3 : r < 3 := by
+    have hr3 : r < 3 ∧ r ≠ 1 := by
       by_contra h3
       apply hro
-      show r ∈ [3, 4, 5]
+      show r ∈ [1, 3, 4, 5]
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       omega
-    have := hL r r' hr3 hne hr'
+    have := hL r r' hr3.1 hr3.2 hne hr'
     rw [he1, he2] at this
     exact this
 
@@ -236,9 +233,9 @@ theorem entry_out (he : EntryHyp c x R) :
     · exact ⟨held_inp he hi, not_inRange_of_apart_pos hib hnwi hnwb hi⟩
     · exact ⟨held_outp he hi, not_inRange_of_apart_pos hob hnwo hnwb hi⟩
     · exact ⟨held_got he (by decide) hi,
-        he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "free" (by decide) i hi⟩
+        he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "free" (by decide) i hi⟩
     · exact ⟨held_got he (by decide) hi,
-        he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "memcpy" (by decide) i hi⟩
+        he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) "memcpy" (by decide) i hi⟩
     · exact ⟨held_jt he hi, not_inRange_of_apart_pos hjb hnwj hnwb hi⟩
   rcases hout with h1 | h1 | h1 | h1
   · exact hheld.1.2.1 h1
@@ -361,9 +358,9 @@ theorem entry_final (G : Hyps PR C c x R cell tb off) :
       exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
     · -- The slot lies in the stack, apart from the GOT slots.
       rw [hrdi]
-      exact fun l hl i hi h ↦ he.gotApart _ objs_stack l hl i hi (hres _ h)
+      exact fun l hl i hi h ↦ he.gotApart _ gotObjs_stack l hl i hi (hres _ h)
     · rw [hrdx]
-      exact he.gotApart (c.outp, 32) (by simp [Ctx.objs])
+      exact he.gotApart (c.outp, 32) (by simp [Ctx.gotObjs])
     · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
       rw [hrdi, hrdx]
       exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩

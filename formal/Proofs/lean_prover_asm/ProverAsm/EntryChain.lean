@@ -593,7 +593,7 @@ theorem ro_not_frame {σ : RtState} {m0 : MachineData} {stackSize unit : Nat}
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
     · exact List.mem_append_left _ (List.mem_append_right _ h)
   have hI : InRegions imageRegions (r.1 + BitVec.ofNat 64 i) := ⟨r, himg, hpr⟩
-  obtain ⟨hsafe, hobj⟩ := hA
+  obtain ⟨hsafe, hobj, -⟩ := hA
   have hcall := hobj _ hI
   obtain ⟨hmap, -, -, hnot⟩ := hsafe.1 r himg
   rintro (h | h | h | h | h)
@@ -691,7 +691,12 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
       fun p hp ↦ hnown p (hstk p hp), hrt'.2.2, fun l hl' i hi hp ↦ hobj _ (hstk _ hp)
         (.inr (.inr (.inr (.inr (.inl ⟨l, hl', ProverAsm.Runtime.inRange_add hi⟩)))))⟩, rfl,
       ⟨⟨fun r hr ↦ ⟨fun i hi ↦ hk _ ((hsafe.1 r hr).1 i hi), (hsafe.1 r hr).2⟩, hsafe.2⟩,
-        fun p hp hc ↦ hobj p hc (.inr (.inr (.inr (.inl hp))))⟩,
+        fun p hp hc ↦ hobj p hc (.inr (.inr (.inr (.inl hp)))),
+        fun p hp l hl' i hi h ↦ by
+          have e : gotAddr l + BitVec.ofNat 64 i = p := by
+            unfold InRange at h
+            bv_omega
+          exact hobj p (.inr hp) (.inr (.inr (.inr (.inr (.inl ⟨l, hl', e ▸ ProverAsm.Runtime.inRange_add hi⟩)))))⟩,
       hstat.of_agree hk (fun p hp ↦ hag p (by
         rcases hp with hp | hp
         · rcases hM p hp with h | h | h

@@ -36,7 +36,7 @@ theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
     c.Steady (c.base + BitVec.ofNat 64 i) := by
   obtain ⟨h1, h2, h3, -⟩ := held_frame he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
-  have hg := he.gotApart _ objs_stack l hl j hj
+  have hg := he.gotApart _ gotObjs_stack l hl j hj
   apply hg
   dsimp only
   rw [← heq]
@@ -51,7 +51,7 @@ theorem steady_outp (he : EntryHyp c x R) {i : Nat} (hi : i < 32) :
     c.Steady (c.outp + BitVec.ofNat 64 i) := by
   obtain ⟨h1, h2, h3, -⟩ := held_outp he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
-  have hg := he.gotApart (c.outp, 32) (by simp [Ctx.objs]) l hl j hj
+  have hg := he.gotApart (c.outp, 32) (by simp [Ctx.gotObjs]) l hl j hj
   apply hg
   dsimp only
   rw [← heq]
@@ -67,7 +67,7 @@ theorem steady_buf (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.ca
     simp only [Ctx.objs] at hp
     exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp) (Nat.zero_lt_of_lt hj)
   refine ⟨hmap, he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) j hj, fun hB ↦ ?_,
-    fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) l hl i hi ?_⟩
+    fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.gotObjs]) l hl i hi ?_⟩
   · have := he.rsp
     have hs := stack_toNat he
     unfold Ctx.Below at hB
@@ -141,7 +141,7 @@ theorem rtpre_of (he : EntryHyp c x R) {σ : RtState} {d : MachineData} (hn : Rt
     exact Ctx.not_fresh h1 h2 (hn.2.2.2 _ ho)
   · unfold scratchRet at hin
     rw [hlo] at hin
-    apply he.gotApart _ objs_stack l hl i hi
+    apply he.gotApart _ gotObjs_stack l hl i hi
     dsimp only
     rw [inRange_iff (by omega), hs] at hin ⊢
     omega

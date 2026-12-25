@@ -56,7 +56,7 @@ def labs : List (Label × Nat) := [("free@GOTPCREL", 8), ("memcpy@GOTPCREL", 8),
 /-- The entry: the frame, the input at RDI, the output at RSI, the label regions; the call of
 `start` returns to directive 13. -/
 def entry : Cut2 :=
-  Cut2.entry frameSize [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 32)] labs gotW 13 [3, 4, 5]
+  Cut2.entry frameSize [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 32)] labs gotW 13 [1, 3, 4, 5]
 
 /-- The regions past the entry. -/
 def baseRs : List (Nat × Nat) :=
@@ -83,7 +83,7 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write)
   dirty := dirty0
   born := (List.range extra.length).map (6 + ·)
   labels := labsIdx
-  ro := [3, 4, 5]
+  ro := [1, 3, 4, 5]
 
 /-- RSP, past the pushes and the frame. -/
 def rspR : Reg64 × Sym := (.rsp, .ptr 0 8)

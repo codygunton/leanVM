@@ -288,7 +288,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S cell
       have hfs : frameSize = 912 := rfl
       rw [hrdi, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
         toNat_add_ofNat _ _ (by omega)] at hin
-      apply he.gotApart _ objs_stack l hl i hi
+      apply he.gotApart _ gotObjs_stack l hl i hi
       dsimp only
       rw [inRange_iff (by omega), hs]
       omega

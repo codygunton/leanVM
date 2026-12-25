@@ -103,7 +103,7 @@ theorem spawnHooks_apart (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (h
 theorem stdReady_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) (hst : StackOk m stackSize)
     (hS : S ≤ stackSize) (hm : Mapped m.dmem (spawnHooksCell tb) 16) (hn : NoWrap (spawnHooksCell tb) 16)
     (hR : ∀ p, StdStatic tb p → ¬ R' p) : StdReady S σ tb R' m := by
-  obtain ⟨⟨hsafe, hcall⟩, hstat, hobj, hMS, -⟩ := hE
+  obtain ⟨⟨hsafe, hcall, -⟩, hstat, hobj, hMS, -⟩ := hE
   have hM : ∀ p, TlsCells tb cell off p → M p := hstat.2.2.2.2.2.2.2.2.2.2.2
   have hA := hsafe.2
   have hs : ∀ {r : BitVec 64 × Nat}, r ∈ imageRegions → 0 < r.2 → Apart r.1 r.2 (spawnHooksCell tb) 16 :=
@@ -185,7 +185,7 @@ theorem envLock_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf 
       ∀ i < 12, ¬ CallObjects m stackSize unit R buf cap (addrOf envLockLabel + BitVec.ofNat 64 i) ∧
         ¬ σ.own (addrOf envLockLabel + BitVec.ofNat 64 i) ∧
         ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (addrOf envLockLabel + BitVec.ofNat 64 i) := by
-  obtain ⟨⟨hsafe, hcall⟩, hstat, -⟩ := hE
+  obtain ⟨⟨hsafe, hcall, -⟩, hstat, -⟩ := hE
   obtain ⟨h1, h2, h3, h4⟩ := hsafe.1 _ envLock_mem
   exact ⟨hstat.2.2.2.2.2.2.1, ⟨h1, h2, h3⟩, fun i hi ↦
     ⟨hcall _ ⟨_, envLock_mem, ProverAsm.Runtime.inRange_add hi⟩, h4 i hi⟩⟩

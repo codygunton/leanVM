@@ -213,6 +213,11 @@ def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.jt, 20),
     (c.buf, c.cap)]
 
+/-- **The entry's objects apart from the runtime's GOT slots**: `objs` but the input's struct. A run only reads the
+input, and the end statements do not say where the slots are against it (`WrittenObjects`). -/
+def gotObjs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
+  [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.outp, 32), (c.jt, 20), (c.buf, c.cap)]
+
 /-- **The entry's objects a run writes or its caller owns**: `objs` but the jump table. What the other
 read-only data are apart from: two tables of the image are not known to be apart from each other
 (`ImageSectionsApart`), and no proof needs it. -/
@@ -226,7 +231,8 @@ end Ctx
 it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
 tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, those with a
 byte are apart (a buffer of capacity `0` may point anywhere, into the stack or an object too), none of the runtime's
-memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
+memory, and all but the input's struct none of its GOT slots; the input's areas
+`R` apart from the output, the buffer, the stack and
 the runtime's memory; the statics memory `c.SM` apart from all of these and from the read-only data
 (`Shim/Absorb.lean`'s `sm_apart` gives it for `StaticsMem M`, from the end statements' `EntryImg`). -/
 structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
@@ -241,7 +247,7 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- Apart where the second has a byte: the buffer, the one object that may be empty, is the last. -/
   apart : c.objs.Pairwise fun o o' ↦ 0 < o'.2 → Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
-  gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
+  gotApart : ∀ o ∈ c.gotObjs, GotApart o.1 o.2
   /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects that have a
   byte, none of the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem

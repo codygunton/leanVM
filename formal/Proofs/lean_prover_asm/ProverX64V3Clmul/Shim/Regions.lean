@@ -39,6 +39,9 @@ theorem addr_eq {a b : BitVec 64} {i j : Nat} (ha : a.toNat + i < 2 ^ 64) (hb : 
 theorem objs_stack : (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) ∈ c.objs := by
   simp [Ctx.objs]
 
+theorem gotObjs_stack : (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) ∈ c.gotObjs := by
+  simp [Ctx.gotObjs]
+
 /-- The callees' stack's base. -/
 theorem stack_toNat (he : EntryHyp c x R) :
     (c.base - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - frameSize - c.S := by
@@ -149,7 +152,7 @@ theorem held_got (he : EntryHyp c x R) {l : Label} (hl : l ∈ runtimeSyms) {i :
   obtain ⟨-, -, -, -, ⟨hgs, -⟩, hoff⟩ := he.rt
   obtain ⟨⟨hm, -⟩, hnw, hno⟩ := hgs l hl
   refine ⟨hm i hi, hno i hi, fun hB ↦ ?_, fun h ↦ (he.sm _ h).2.1 l hl i hi (by simp [InRange])⟩
-  have hg := he.gotApart _ objs_stack l hl i hi
+  have hg := he.gotApart _ gotObjs_stack l hl i hi
   apply hg
   dsimp only
   have := he.rsp

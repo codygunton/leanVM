@@ -273,7 +273,7 @@ theorem entryJt_of_image [Host] {c : Ctx} {R : BitVec 64 → Prop} (hI : ImageDa
         (hr.offObjs (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self))
     · refine ProverX64V3Clmul.Hints.apart_symm (apart_of_disjoint hr.noWrap (hb hpos)
         (entryJt_ro hm).1 hpos fun i hi hin ↦ ?_)
-      refine h.img.2 _ (inImage_byte (entryJt_ro hm).image hi) (.inr (.inr (.inl ?_)))
+      refine h.img.2.1 _ (inImage_byte (entryJt_ro hm).image hi) (.inr (.inr (.inl ?_)))
       rw [Nat.one_mul]
       exact hin
   exact

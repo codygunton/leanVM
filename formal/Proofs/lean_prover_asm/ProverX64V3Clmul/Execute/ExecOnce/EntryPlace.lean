@@ -155,7 +155,7 @@ theorem EntryCtx.place [Kraken.Labels] {σ : RtState} {m : MachineData} {stackSi
     rw [e, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
     omega
   have hcall : ∀ i < r.2, ¬ CallObjects m stackSize unit R buf cap (r.1 + BitVec.ofNat 64 i) :=
-    fun i hi ↦ h.img.2 _ ⟨r', hr', by
+    fun i hi ↦ h.img.2.1 _ ⟨r', hr', by
       rw [hb i]
       exact ProverAsm.Runtime.inRange_add (by omega)⟩
   have hstk : Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) :=

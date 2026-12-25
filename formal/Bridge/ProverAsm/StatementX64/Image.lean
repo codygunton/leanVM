@@ -122,11 +122,21 @@ def CallObjects (m : MachineData) (stackSize unit : Nat) (R : BitVec 64 → Prop
   R p ∨ InRange (reg m .rsi) 32 p ∨ InRange buf (unit * cap) p ∨
     InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p
 
-/-- **The image at the call**: safe from the runtime (`ImageSafe`) and apart from the call's objects. -/
+/-- **The call's objects that a run writes**: the output's struct at RSI, its buffer and the `stackSize` bytes of stack
+with the return address. The input's areas are only read. -/
+def WrittenObjects (m : MachineData) (stackSize unit : Nat) (buf : BitVec 64) (cap : Nat) (p : BitVec 64) : Prop :=
+  InRange (reg m .rsi) 32 p ∨ InRange buf (unit * cap) p ∨
+    InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p
+
+/-- **The image at the call**: safe from the runtime (`ImageSafe`) and apart from the call's objects. And the objects
+that a run writes are apart from the runtime's GOT slots, which it calls through. The caller gives this: the slots are
+the loaded program's, the objects its own. No check of the linked file gives it, and `GotOffStack` says it only of the
+stack that the runtime's functions use. -/
 def ImageApart [Kraken.Labels] (σ : RtState) (m : MachineData) (stackSize unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) : Prop :=
   ImageSafe σ m.dmem ∧
-    ∀ p, InRegions imageRegions p → ¬ CallObjects m stackSize unit R buf cap p
+    (∀ p, InRegions imageRegions p → ¬ CallObjects m stackSize unit R buf cap p) ∧
+    ∀ p, WrittenObjects m stackSize unit buf cap p → GotApart p 1
 
 /-! ## `bounded_dlog`'s `TABLE` -/
 

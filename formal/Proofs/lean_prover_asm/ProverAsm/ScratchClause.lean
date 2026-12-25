@@ -137,7 +137,7 @@ theorem sharedApart_of_entry
     SharedApart σ S pool wp T (hostWorkerCell tb) sc rs m := by
   have hoff := fun i (hi : i < T) q hq ↦
     scratch_off_of_entry (i := i) (q := q) hE ho hr hL (fun p hp ↦ hM p (.inr hp)) hP hW hi hq
-  obtain ⟨⟨hsafe, hcall⟩, hstat, hobj, hMS, -⟩ := hE
+  obtain ⟨⟨hsafe, hcall, -⟩, hstat, hobj, hMS, -⟩ := hE
   have hMT : ∀ p, TlsCells tb (hostWorkerCell tb) hostScratchOff p → M p := hstat.2.2.2.2.2.2.2.2.2.2.2
   have hstk : ∀ q, scratchRet m S q → CallObjects m stackSize unit R buf cap q := fun q hq ↦
     .inr (.inr (.inr (scratchRet_widen hst hS hq)))

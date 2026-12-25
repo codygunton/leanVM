@@ -319,7 +319,7 @@ theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear)
   rcases List.mem_append.mp hr with hr | hr
   · have hi := staticRegions_image r hr
     have hP := h.place hi
-    exact ⟨hP.noWrap, hP.got, fun i hlt ↦ off (h.img.2 _ (inImage_byte hi hlt))⟩
+    exact ⟨hP.noWrap, hP.got, fun i hlt ↦ off (h.img.2.1 _ (inImage_byte hi hlt))⟩
   · have hl := ProverAsm.Contract.Layout.gPowBlocks_live hG.tables.2 r hr
     exact ⟨(h.live.2.2 r hl).2.1, hG.got r hr, fun i hlt ↦
       off (hG.off r hr _ (ProverAsm.Runtime.inRange_add hlt))⟩
