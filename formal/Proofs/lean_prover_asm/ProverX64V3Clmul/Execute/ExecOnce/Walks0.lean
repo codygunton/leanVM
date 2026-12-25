@@ -145,6 +145,14 @@ theorem fmt_call :
     (cmp.dirty ++ lim0 ++ [(0, 1504, 1528)]).all (covered [] (exOf [] []) cmp fmt) = true := by
   decide +kernel
 
+/-- `ExecError::new`'s call from `errNew`: RDI the error one word into the result, RCX the fault at
+`1496`, RSI the program, EDX `0`; the leaf writes only the return address. -/
+theorem errNew_call :
+    wErrNew.S0.reg .rdi = some (.ptr 1 8) ∧ wErrNew.S0.reg .rcx = some (.ptr 0 1496) ∧
+    wErrNew.S0.reg .rsi = some (.ptr 2 0) ∧ wErrNew.S0.reg .rdx = some (.lit 0) ∧
+    writesWithin wErrNew.S0 [(0, 0, 8)] = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

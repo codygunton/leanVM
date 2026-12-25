@@ -19,8 +19,9 @@ are `SegRun/Frame.lean`'s.
 result and the `Vec` writable (`Clean`, apart from the GOT slots), the program, the public input and
 the witness's entries read-only areas, `main_frame` at the program's `120`, the witness's length,
 each entry's name a `&str` at `8` over a read-only area, of fewer than `2^63` bytes (a Rust string's
-`isize::MAX` bound, which `format_inner`'s contract asks of its argument), the message's template.
-The contract's precondition gives it.
+`isize::MAX` bound, which `format_inner`'s contract asks of its argument), the message's template;
+the program's sites (`SegWalk.SitesAt`) and the strings `ExecError::new` reads (`ErrBytesAt`), each
+byte a read-only area. The contract's precondition gives it.
 
 `Twice c i`: entry `i`'s name is an earlier entry's; `NoTwiceBelow c i`: no entry below `i` repeats
 an earlier one's. `c.GivenTwice`: some entry repeats one (`Execute.givenTwice`'s condition).
@@ -104,6 +105,10 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
     ∀ p : BitVec 64, WordAt c.m0.dmem (c.entryAt i + 8#64) 8 p.toNat →
       c.fr.Area p c.names[i].utf8ByteSize
   nameLen : ∀ i (h : i < c.n), c.names[i].utf8ByteSize < 2 ^ 63
+  sites : SegWalk.SitesAt c.m0.dmem c.prog ∧
+    ∀ q, SegWalk.sitesFoot c.m0.dmem c.prog q → c.fr.Area q 1
+  errBytes : ErrBytesAt c.m0.dmem
+  errAreas : ∀ r ∈ errConstRegions, c.fr.Area r.1 r.2
 
 end
 

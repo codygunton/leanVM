@@ -165,14 +165,14 @@ theorem outOk_frame (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → 
 
 /-! ## The runtime after `format_inner` -/
 
-/-- **The runtime after a call that hands out the blocks `eb`** from `d1` (no block of the
-function's yet): its post (`RtPost`, the bytes `G` it is given none of the runtime's after), the
-live blocks `σ'`'s and `eb`, each of `eb` handed out, the hole left alone. -/
-theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {d1 d2 : MachineData}
-    (hrt : f.RtNow σ' [] d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
-    (hpost : RtPost f.rt S σ' σ'' G d1 d2) (hG : ∀ q, G q → ¬σ''.own q) {eb : List Region}
-    (hls : LiveSwap σ' σ'' [] eb) (hha : HandedAll S σ' σ'' d1 d2 eb) (hh : HoleKept d1 d2) :
-    f.RtNow σ'' eb d2 := by
+/-- **The runtime after a call that hands out the blocks `eb`** from `d1`, the function's blocks
+`bl`: its post (`RtPost`, the bytes `G` it is given none of the runtime's after), the live blocks
+`σ'`'s and `eb`, each of `eb` handed out, the hole left alone. -/
+theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {bl : List Region}
+    {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
+    {G : BitVec 64 → Prop} (hpost : RtPost f.rt S σ' σ'' G d1 d2) (hG : ∀ q, G q → ¬σ''.own q)
+    {eb : List Region} (hls : LiveSwap σ' σ'' [] eb) (hha : HandedAll S σ' σ'' d1 d2 eb)
+    (hh : HoleKept d1 d2) : f.RtNow σ'' (eb ++ bl) d2 := by
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
     rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
@@ -180,16 +180,24 @@ theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {d1 d2 : MachineDa
     · exact absurd hq (hG q h)
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => ?_, fun b hb => ?_,
     hrt.hole.trans hh⟩
-  · rw [hls b, hrt.live b]
+  · rw [hls b, hrt.live b, List.mem_append]
     constructor
     · rintro (⟨h | h, -⟩ | h)
-      · cases h
+      · exact .inl (.inr h)
       · exact .inr h
-      · exact .inl h
-    · rintro (h | h)
+      · exact .inl (.inl h)
+    · rintro ((h | h) | h)
       · exact .inr h
+      · exact .inl ⟨.inl h, fun h => nomatch h⟩
       · exact .inl ⟨.inr h, fun h => nomatch h⟩
-  · obtain ⟨h1, h2, h3⟩ := hha b hb
+  · rw [List.mem_append] at hb
+    rcases hb with hb | hb
+    swap
+    · obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
+      have hbl : b ∈ σ''.live := (hls b).2 (.inl ⟨(hrt.live b).2 (.inl hb), fun h => nomatch h⟩)
+      exact ⟨mapped_kept hpost.1.2 h1, h2, fun i hi =>
+        ⟨(h3 i hi).1, hpost.2.2.1.1 b hbl i hi, (h3 i hi).2.2⟩⟩
+    obtain ⟨h1, h2, h3⟩ := hha b hb
     refine ⟨h1, h2, fun i hi => ?_⟩
     obtain ⟨ho, hno, -⟩ := h3 i hi
     have hh' : f.Heapish (b.1 + BitVec.ofNat 64 i) := by
@@ -331,7 +339,9 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
   rw [hdi] at hpost hno hns
   have hG : ∀ q, InRange (c.fr.base + 1504#64) 24 q → ¬σ''.own q :=
     fun q hq => hno q ⟨_, List.mem_singleton_self _, hq⟩
-  have hrt2 : c.fr.RtNow σ'' eb st2.data := RtNow.fresh he.ok hrt1 hkm hpost hG hls hha hh
+  have hrt2 : c.fr.RtNow σ'' eb st2.data := by
+    have h := RtNow.fresh he.ok hrt1 hkm hpost hG hls hha hh
+    rwa [List.append_nil] at h
   have hce := Fr.callEff_gift he.ok hrt1 hrsp1 hkm hpost (E := E) (B := fmt)
     (g' := gC [] [] [] E st2.data) (p := 10) (clim := [(0, 1504, 1528)])
     (fun a ha => ⟨(0, 1504, 1528), List.mem_singleton_self _, c.fr.base, frameSize + 8, hreg0,
