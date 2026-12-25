@@ -186,7 +186,7 @@ theorem inline_budget_iff [Kraken.Labels] {c : Ctx} {S : Nat} :
 /-- **`StackPre` at the inline call** of the worker from `segments::run`, from `Sofar` (the runtime's
 precondition and the stack off the live blocks, kept along the run), the call's RSP `R` (`Ctx.R`) and
 alignment at the entry, and the 8 bytes of the return address as the call's only write. -/
-theorem StackPre.inline [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+theorem StackPre.inline [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List (BitVec 64 × Nat)} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {S : Nat} (hS : S + workerFrame + 2448 ≤ c.S + segRunFrame)
     (halign : (rspOf c.m0).toNat % 16 = 8) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     (hk : Kept d m.dmem) (hw : SameOutside d m.dmem (InRange (c.R - 8#64) 8)) (hdf : m.df = false) :
