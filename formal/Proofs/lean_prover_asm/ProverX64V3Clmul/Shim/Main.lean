@@ -81,9 +81,9 @@ theorem InputAt.congr {inp : BitVec 64} {x : Input} (h : InputAt R d inp x)
 theorem OutputAt.congr {outp buf : BitVec 64} {cap : Nat} (h : OutputAt d outp buf cap 1)
     (hk : Kept d d') (hd : ∀ i < 16, d'.get? (outp + BitVec.ofNat 64 i) =
       d.get? (outp + BitVec.ofNat 64 i)) : OutputAt d' outp buf cap 1 := by
-  obtain ⟨h1, h2, hw, hm, hb⟩ := h
+  obtain ⟨h1, h2, hw, hm, hnw, hb⟩ := h
   refine ⟨h1, h2, ⟨hw.1, fun i hi ↦ ⟨(hw.2 i hi).1, fun j hj ↦ ?_, (hw.2 i hi).2.2⟩⟩,
-    fun i hi ↦ hk _ (hm i hi), fun hc ↦ ?_⟩
+    fun i hi ↦ hk _ (hm i hi), hnw, fun hc ↦ ?_⟩
   · have hi2 : i < 2 := by simpa using hi
     have hj8 : j < 8 := by simpa [leBytes] using hj
     show d'.get? (outp + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 j) = _

@@ -640,6 +640,41 @@ theorem imageData_next [Kraken.Labels] {own M Lv : BitVec 64 → Prop} {m0 m1 m 
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
     · exact List.mem_append_left _ (List.mem_append_right _ h), ProverAsm.Runtime.inRange_add hi⟩))))
 
+/-- **No byte of a call's stack is one that its return may leave to the runtime or the statics** (`Held`): not the
+runtime's, not unmapped, not the statics', the image's, a GOT slot's, the hole's or a live block's. So the memory that
+the runtime takes during a first call (from `Held`, by `LeftForNext`) is off the first call's stack, and a second call
+whose stack is part of it has `entryPre_of_left`'s `hobj` there. A second call whose stack goes further down needs that
+hypothesis of the further bytes: the first call says nothing of them. -/
+theorem stack_not_held [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64} {off : Nat}
+    {L : ScratchList} {own M Lv : BitVec 64 → Prop} {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
+    {m0 : MachineData} {retAddr : Int64}
+    (hPre : EntryPre S Sw stackSize unit rt tb cell off (EntryImg tb cell off L M Lv stackSize unit R buf cap) x R own
+      buf cap m0 retAddr) {p : BitVec 64}
+    (hp : InRange (rspOf m0 - BitVec.ofNat 64 stackSize) (stackSize + 8) p) : ¬ Held own M Lv m0 p := by
+  unfold EntryPre at hPre
+  obtain ⟨-, -, hst, -, -, -, ⟨-, σ, -, -, hE⟩, -, -, -, hSt, hhole⟩ := hPre
+  obtain ⟨⟨-, hImg, hGot⟩, -, hM, -, -, hLv, -⟩ := hE
+  have back : ∀ a : BitVec 64, a + BitVec.ofNat 64 (p - a).toNat = p := fun a ↦ by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  have hmap : ¬ (m0.dmem.get? p).isNone := fun hn ↦ by
+    have h := hst.2.2 _ hp
+    rw [back] at h
+    rw [Option.isNone_iff_eq_none] at hn
+    rw [hn] at h
+    cases h
+  rintro (h | h | h | h | ⟨l, hl, h⟩ | h | h)
+  · exact hSt p hp h
+  · exact hmap h
+  · exact hM p (.inr (.inr (.inr hp))) h
+  · exact hImg p h (.inr (.inr (.inr hp)))
+  · refine hGot p (.inr (.inr hp)) l hl _ h ?_
+    rw [back]
+    unfold InRange
+    rw [BitVec.sub_self]
+    decide
+  · exact hmap (hhole p h)
+  · exact hLv p hp h
+
 /-- **Two calls in a row.** A return's `LeftForNext` (from the first call's entry `m0`, the runtime
 owning `own`, the statics holding `M` and the live blocks within `Lv`, at the memory `d`), the runtime's
 contracts, and a next entry
@@ -709,6 +744,7 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
       fun p hp ↦ ⟨(hR p hp).1, (hR p hp).2.1, (hR p hp).2.2, hnown p (.inl hp)⟩,
       fun p hp ↦ ⟨(hO p hp).1, (hO p hp).2, hnown p (.inr (.inl hp))⟩,
       fun p hp ↦ ⟨hB p hp, hnown p (.inr (.inr (.inl hp)))⟩,
+      fun p hp ↦ hnown p (.inr (.inr (.inr hp))),
       fun p hp ↦ by rw [hag p (.inr (.inr (.inr (.inr (.inr (.inl hp))))))]; exact hgap p hp⟩
 
 end

@@ -152,7 +152,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     simp [vecBlock, show resF g 1 ≠ 0 by omega]
   have hbufMap : Mapped s1.data.dmem c.buf bs.length := fun i hi ↦ by
     have hc0 : c.cap ≠ 0 := by omega
-    obtain ⟨-, -, -, -, hb⟩ := he.output
+    obtain ⟨-, -, -, -, -, hb⟩ := he.output
     exact hk1 _ ((hb hc0).2.2.1 i (by omega))
   have hpre : MemcpyPre s1.data ∧ StackOk s1.data c.S ∧ s1.data.df = false := by
     have hstk := (rtpre_of he hn1 hk1 hrsp1).1

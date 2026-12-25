@@ -169,8 +169,9 @@ theorem outputAt {r : Path} {unit : Nat} (hu : unit = 1 ∨ unit = 8) : OutputAt
   have h1 : WordsAt (fun _ ↦ True) (mem r) outJ [bufJ.toNat, 1] :=
     wordsAt_of (by rw [e]; exact holdsAt_append_left hold_out) (by decide) (by decide +kernel) fun _ _ ↦ trivial
   have hb : unit * 1 ≤ 8 := by omega
-  refine ⟨by decide, by decide, h1, mapped_at hold_out 16 16 (by decide +kernel), fun _ ↦ ⟨by decide, ?_,
-    mapped_of hold_buf _ (by rw [List.length_replicate]; exact hb), ?_⟩⟩
+  refine ⟨by decide, by decide, h1, mapped_at hold_out 16 16 (by decide +kernel), by
+    unfold NoWrap
+    decide, fun _ ↦ ⟨by decide, ?_, mapped_of hold_buf _ (by rw [List.length_replicate]; exact hb), ?_⟩⟩
   · rcases hu with rfl | rfl <;> decide
   · have h : bufJ.toNat = 0x5200000 := by decide
     show bufJ.toNat + unit * 1 ≤ 2 ^ 64
@@ -362,7 +363,7 @@ theorem premises_of [Host] (P : LabelPlan) (r : Path) {S Sw n unit : Nat} (hS : 
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,
-    holeUnmapped⟩
+    fun p hp h ↦ ?_, holeUnmapped⟩
   · have h0 := rj_win hp
     refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
     · have := out_win h
@@ -387,6 +388,9 @@ theorem premises_of [Host] (P : LabelPlan) (r : Path) {S Sw n unit : Nat} (hS : 
       omega
     · have := own_win h
       omega
+  · have h1 := stk_win hn hp
+    have h2 := own_win h
+    omega
 
 /-- **The premises hold together with the pool not initialized**, on `jhost neg`, at every budget `S`, `Sw` and `frames`
 with `S + frames ≤ 2 ^ 30`, for `prove` and `execute`. The statics' memory is the dispatcher's thread-local cells

@@ -352,7 +352,7 @@ theorem steady_post {σ σ' : RtState} {W : BitVec 64 → Prop}
 theorem steady_buf' (he : EntryHyp c x R) {i : Nat} (hi : i < c.cap) :
     c.Steady (c.buf + BitVec.ofNat 64 i) := by
   have hnw : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
-  obtain ⟨-, -, -, -, hb⟩ := he.output
+  obtain ⟨-, -, -, -, -, hb⟩ := he.output
   have hm := (hb (by omega)).2.2.1
   exact steady_buf he (inRange_of hnw hi) (hm i (by omega))
 
