@@ -14,10 +14,12 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
-* `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`): `place_value` clean,
-  `segments::run` not clean, then clean without `assumes` (its callees' labels missing), with its callees assumed but no
-  entries (MISSING), with entries not clean (OUT OF SCOPE), with clean entries that fail (FAILING); and the rule on
-  synthetic results (covered, a cycle).
+* `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
+  its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
+  at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
+  without `assumes` (85 missing); with its callees assumed but no entries for them (MISSING), exactly the 5 direct
+  reads still missing and none of the 80; with entries not clean (OUT OF SCOPE), with clean entries that fail
+  (FAILING); and the rule on synthetic results (covered, a cycle).
 """
 
 import contextlib
@@ -190,16 +192,21 @@ def main() -> int:
         fx = json.load(f)
     lean0 = rc.Lean(rc.DEFAULT_LEAN)
 
-    def lines_of(name: str) -> list[str]:
+    def lines_of(name: str, align: dict[str, int] = fx["lean_align"]) -> list[str]:
         """The dump's lines of lane B's list `name` as its dump-tables prints them: its Lean alignments, and the
         assembly's bytes (the cases test the closure and `assumes`, not the bytes)."""
         out = []
         for lab in fx["lean_lists"][name]:
             b = bytes(asm.data[lab]["bytes"])
-            out.append(f"{name}\t{lab}\t{fx['lean_align'].get(lab, 1)}\t{len(b)}\t{b.hex()}")
+            out.append(f"{name}\t{lab}\t{align.get(lab, 1)}\t{len(b)}\t{b.hex()}")
         return out
     pv_dump = dump + lines_of("placeValueTables")
     fdump = pv_dump + lines_of("runRoData")
+
+    def missing_of(rep: str, name: str) -> set[str]:
+        """The labels the report lists as missing from contract `name`'s lists."""
+        block = section(rep, name).split("**missing from the lists: ", 1)[1].split("\n- ", 1)[0]
+        return {ln.split("`")[1] for ln in block.splitlines() if ln.startswith("  - `")}
 
     def fixture(*entries) -> dict:
         c = copy.deepcopy(CFG)
@@ -216,8 +223,20 @@ def main() -> int:
         return rep.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0]
 
     case("fixture: place_value clean", check(asm, fixture(pv_e), pv_dump), 0)
+    case("fixture: a lane B list no contract names fails", check(asm, fixture(pv_e), fdump), 1,
+         "Lean list `runRoData`: labels no contract entry states (table-specific omission): "
+         ".LCPI485_0, .LCPI485_1, .LCPI485_2")
+    case("fixture: place_value with .LCPI195_0 at 16, not 32, fails",
+         check(asm, fixture(pv_e), dump + lines_of("placeValueTables", {".LCPI195_0": 16})), 1,
+         "isa::keccak::place_value: 0 missing (), 1 alignment mismatches")
     rep = case("fixture: segments::run not clean", check(asm, fixture(run_e, pv_e), fdump), 0)
     own_missing = section(rep, "cpu::segments::run").split("**missing from the lists: ", 1)[1].split("**")[0]
+    direct = set(fx["direct_reads"])
+    without = missing_of(rep, "cpu::segments::run")
+    callee_only = without - direct
+    results.append(("fixture: without assumes, the 5 direct reads and 80 callee-only labels are missing",
+                    direct <= without and len(without) == int(own_missing) == 85 and len(callee_only) == 80,
+                    f"{len(without)} missing, {len(direct & without)} of the 5 direct, {len(callee_only)} others"))
     seg = asm.resolve(fx["lean_labels"]["segRunLabel"])
     stops = lean0.stops()
     callees = sorted(g for g in asm.calls[seg] if g not in stops and g in asm.reads
@@ -228,12 +247,13 @@ def main() -> int:
     assumed = dict(clean_run, assumes=callees)
     rep = case("fixture: segments::run assumes its callees, no entries for them",
                check(asm, fixture(assumed, pv_e), fdump), 1, "MISSING: no whole-function contract entry")
-    # Under `assumes` the callees' labels leave the contract; what stays missing is read by segments::run itself.
-    block = section(rep, "cpu::segments::run").split("**missing from the lists: ", 1)[1].split("\n- ", 1)[0]
-    still = [ln.split("`")[1] for ln in block.splitlines() if ln.startswith("  - `")]
-    results.append(("fixture: under assumes only segments::run's own reads stay missing",
-                    len(still) < int(own_missing) and all(lab in asm.reads[seg] for lab in still),
-                    f"{len(still)} of {own_missing} stay, all read by segments::run itself: {', '.join(still)}"))
+    # Under `assumes` the callees' labels leave the contract; exactly the 5 direct reads stay missing.
+    still = missing_of(rep, "cpu::segments::run")
+    results.append(("fixture: under assumes exactly the 5 direct reads stay missing",
+                    still == direct and all(lab in asm.reads[seg] for lab in still),
+                    f"stay: {', '.join(sorted(still))}"))
+    results.append(("fixture: under assumes none of the 80 callee-only labels stays missing",
+                    len(callee_only) == 80 and not (callee_only & still), f"{len(callee_only & still)} stay"))
 
     def with_callees(clean: bool) -> dict:
         c = fixture(assumed, pv_e)

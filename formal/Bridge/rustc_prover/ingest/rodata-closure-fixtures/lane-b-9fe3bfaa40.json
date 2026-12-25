@@ -1,5 +1,12 @@
 {
-  "source": "lane B's rodata-contracts.json hunk of 9fe3bfaa40 (docs/ai/prover-fv/drafts/rodata-contracts-9fe3bfaa40.patch, md5 3630862100da709a2b3d87f9638e08c7), and the Lean values its entries name at 9fe3bfaa40 (Execute/ExecOnce/Contract.lean, Execute/SegWalk/Callees.lean), which union 9a does not hold",
+  "source": "lane B's revision 9fe3bfaa4022475cff98b4cf6328f0b328e4e110 (patch docs/ai/prover-fv/drafts/rodata-contracts-9fe3bfaa40.patch, md5 3630862100da709a2b3d87f9638e08c7), which union 9a does not hold. Every value below was read with `git show 9fe3bfaa40:<path>` from the blobs `derivation` names, not from the checker's output.",
+  "derivation": {
+    "contracts": "formal/Bridge/rustc_prover/ingest/rodata-contracts.json blob abf1fc0414d5bcbc5d727ce8dff6825581b45e7a, lines 33-34, verbatim",
+    "lean_labels": "segRunLabel: formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/Contract.lean blob b497ece0fe9c8e3ff8b55155f353913832589735 line 55; placeValueLabel: formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callees.lean blob 4765939654dbb6d5ee237d6b9b6dfceca1fcdfc5 line 81",
+    "lean_lists": "runRoData: Contract.lean (above) lines 107-110; placeValueTables: Callees.lean (above) lines 391-394; the labels only",
+    "lean_align": "tableAlign, formal/Bridge/ProverAsm/Statement/Tables.lean blob 6eac53dce1352291a5bfe0fefe4eda7063910704: .LCPI195_0 in the list `then 32` (line 70), .LCPI485_0 to _2 in the list `then 16` (line 82); the other labels in no list (1). Union 9a's Tables.lean lists none of them.",
+    "direct_reads": "segments::run's own reads of read-only data that its config entry neither states nor marks unstated: found in the pinned assembly (sha256 643eaaae3eec256f1ad25cbf04b6f53c1f5418cd1f4f1f4310b4449fe56f724a), function .Lfunc_begin485 (lines 194587 to 200412), at the lines given"
+  },
   "contracts": [
     {"name": "cpu::segments::run", "entry_def": "segRunLabel", "tables": ["runRoData"], "lean": ["../../../Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce"], "note": "`SegmentsRunPre` states its own constant pools (`runRoData`); the closure's other labels are its callees' (walk, Mem, hints, the pool, RowSet::append), whose contracts the proof takes: not `assumes` yet, so not clean"},
     {"name": "isa::keccak::place_value", "entry_def": "placeValueLabel", "tables": ["placeValueTables"], "lean": ["../../../Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk"], "note": "`PlaceValueSpec` states its constant pools (`placeValueTables`)", "clean": true}
@@ -8,12 +15,16 @@
     "segRunLabel": "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run",
     "placeValueLabel": "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value"
   },
-  "lean_align": {
-    "note": "tableAlign at 9fe3bfaa40 (Bridge/ProverAsm/Statement/Tables.lean), which union 9a's does not list: the alignment its dump-tables prints; a label not here is 1",
-    ".LCPI195_0": 32, ".LCPI485_0": 16, ".LCPI485_1": 16, ".LCPI485_2": 16
-  },
+  "lean_align": {".LCPI195_0": 32, ".LCPI485_0": 16, ".LCPI485_1": 16, ".LCPI485_2": 16},
   "lean_lists": {
     "runRoData": [".LCPI485_0", ".LCPI485_1", ".LCPI485_2"],
     "placeValueTables": [".LCPI195_0", ".LCPI195_1", ".LCPI195_2", ".LCPI195_3", ".LCPI195_4", ".LCPI195_5"]
+  },
+  "direct_reads": {
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.13": "196678 leaq (%rax, stored at 520(%rbp)): the FnOnce vtable of dispatch's map_collect closure (data 449305)",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.21": "198420 leaq (%rax): the FnOnce vtable of segments::finish's for_each_chunks_mut closure on the runs (data 449375)",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.22": "198654 leaq (%rax): the FnOnce vtable of segments::finish's for_each_chunks_mut closure on the counts (data 449385)",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331": "194644 leaq (%rax), 199651, 199692, 199717, 199805 leaq (%rdx): a panic Location passed to a callee (data 451395)",
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.15": "197409 vmovups to %ymm0, a load: hashbrown's empty RawTable (data 453270)"
   }
 }
