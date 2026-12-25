@@ -61,7 +61,7 @@ structure AtLeaf (A B : Cut2) (σ : List (Nat × Sym)) (p : Nat) (lim : List (Na
 theorem atLeaf_sound {A B : Cut2} {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     {lf : Leaf} (h : atLeaf A B σ p lim lf = true) : AtLeaf A B σ p lim lf := by
   simp only [atLeaf, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
+  exact ⟨h.1.1, edgeOk2_of_edgeOkF h.1.2, h.2⟩
 
 theorem writesWithin_of_edgeOk2 {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p S lim = true) : writesWithin S lim = true := by
@@ -74,12 +74,29 @@ theorem wordsAt_spec {S : SState} {r o : Nat} {v : Sym} {n : Nat} (h : wordsAt S
   have := List.all_eq_true.mp h t (List.mem_range.mpr ht)
   simpa using this
 
+/-- A byte no write covers. -/
+theorem findWrite_miss {r t : Nat} {ws : List Write}
+    (h : ∀ w ∈ ws, ¬(w.r = r ∧ w.off ≤ t ∧ t < w.off + w.n)) : findWrite r t ws = none := by
+  induction ws with
+  | nil => rfl
+  | cons w ws ih =>
+    rw [findWrite_cons, ite_eq_right_of_eq_false _ _ (eq_false (h w List.mem_cons_self))]
+    exact ih fun w' hw' => h w' (List.mem_cons_of_mem _ hw')
+
 theorem onlyIn_spec {S : SState} {r sz : Nat} {ok : List (Nat × Nat)} (h : onlyIn S r sz ok = true) :
     ∀ t < sz, (∃ q ∈ ok, q.1 ≤ t ∧ t < q.2) ∨ findWrite r t S.mem = none := by
   intro t ht
-  have := List.all_eq_true.mp h t (List.mem_range.mpr ht)
-  simp only [Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq, beq_iff_eq] at this
-  exact this
+  simp only [onlyIn, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.mem_range,
+    decide_eq_true_eq, List.any_eq_true] at h
+  by_cases hq : ∃ q ∈ ok, q.1 ≤ t ∧ t < q.2
+  · exact .inl hq
+  refine .inr (findWrite_miss fun w hw ⟨hr, h1, h2⟩ => ?_)
+  rcases h w hw with hb | hb
+  · rw [show Nat.beq w.r r = true by simpa using hr] at hb
+    cases hb
+  · have := hb (t - w.off) (by omega)
+    rw [show w.off + (t - w.off) = t by omega] at this
+    exact this.elim (fun h => by omega) hq
 
 /-! ## Bytes at a leaf -/
 
