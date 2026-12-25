@@ -95,12 +95,42 @@ partial def nat (e : Expr) : MetaM Nat := do
 
 def strs (e : Expr) : MetaM (List String) := do (← listElems e).mapM str
 
-/-- A numeral read off the term, else off its `whnf` (an application such as `jtSize 0`). -/
-def natW (e : Expr) : MetaM Nat := do
-  try nat e catch _ => nat (← whnf e)
+/-- One reduction step of `e` for the readers below: `whnfCore` (beta, a matcher on literals, a projection), else
+the head constant's definition unfolded once. `whnf` does not do: it runs a `List.getD` into `Option.rec` over
+`getElem?` and stops there. -/
+def step? (e : Expr) : MetaM (Option Expr) := do
+  let e' ← whnfCore e
+  if e' != e then return some e'
+  unfoldDefinition? e
 
-/-- A string built by `s!` (`++` of literals and `toString` of strings and numerals), else one that `whnf` makes a
-literal: `whnf` does not fold `String.append`. -/
+/-- The elements of a list: a literal (`List.cons`, `List.nil`), `List.map f l` of one (`f` applied to each element),
+or one a step makes so. -/
+partial def listE (e : Expr) : MetaM (List Expr) := do
+  let e := e.headBeta
+  if e.isAppOfArity ``List.cons 3 then return e.appFn!.appArg! :: (← listE e.appArg!)
+  if e.isAppOfArity ``List.nil 1 then return []
+  if e.isAppOfArity ``List.map 4 then
+    let a := e.getAppArgs
+    return (← listE a[3]!).map (mkApp a[2]! ·)
+  match ← step? e with
+  | some e' => listE e'
+  | none => throwError "not a list: {e}"
+
+/-- A numeral: one `nat` reads, `List.getD` of a literal list at a numeral, or one a step makes so (an application
+such as `jtSize 0` or `jtTarget 0 3`). -/
+partial def natW (e : Expr) : MetaM Nat := do
+  let e := e.headBeta
+  let r ← try (some <$> nat e) catch _ => pure none
+  if let some n := r then return n
+  if e.isAppOfArity ``List.getD 4 then
+    let a := e.getAppArgs
+    return ← natW ((← listE a[1]!).getD (← natW a[2]!) a[3]!)
+  match ← step? e with
+  | some e' => natW e'
+  | none => throwError "not a number: {e}"
+
+/-- A string: a literal, one built by `s!` (`++` of strings and `toString` of strings and numerals; `whnf` does not
+fold `String.append`), or one a step makes so (an application such as `jtLabel 0`). -/
 partial def strE (e : Expr) : MetaM String := do
   let e := e.headBeta
   if let .lit (.strVal s) := e then return s
@@ -110,9 +140,9 @@ partial def strE (e : Expr) : MetaM String := do
     let x := e.appArg!
     if (← whnf (← inferType x)).isConstOf ``String then return ← strE x
     return toString (← natW x)
-  let e' ← whnf e
-  if e' == e then throwError "not a string: {e}"
-  strE e'
+  match ← step? e with
+  | some e' => strE e'
+  | none => throwError "not a string: {e}"
 
 /-- The labels of the ingested function `ns`'s `code` by directive index, from the ingest's kernel-checked facts
 `code[o]? = some (.label l)` (one per label, `RustcIngest/Core.lean`). -/
@@ -194,13 +224,13 @@ def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
     let size ← natW (app `ProverX64V3Clmul.Execute.WalkMem.jtSize)
     let targets ← (List.range size).mapM fun j ↦
       natW (mkApp (app `ProverX64V3Clmul.Execute.WalkMem.jtTarget) (mkNatLit j))
-    out := out.push (jtLine `ProverX64V3Clmul.Execute.WalkMem.JtAt (← str (app `ProverX64V3Clmul.Execute.WalkMem.jtLabel))
+    out := out.push (jtLine `ProverX64V3Clmul.Execute.WalkMem.JtAt (← strE (app `ProverX64V3Clmul.Execute.WalkMem.jtLabel))
       (targets.map (labelAt memLabels)))
   -- `walk::<Segment>`'s tables (`SegRun.SegJtAt`: `∀ t < 2`), targets labels
   for t in [0, 1] do
     let app (n : Name) : Expr := mkApp (c n) (mkNatLit t)
-    out := out.push (jtLine `ProverX64V3Clmul.Execute.SegRun.SegJtAt (← str (app `ProverX64V3Clmul.Execute.SegRun.segJtLabel))
-      (← (← listElems (app `ProverX64V3Clmul.Execute.SegRun.segJtTargets)).mapM strE))
+    out := out.push (jtLine `ProverX64V3Clmul.Execute.SegRun.SegJtAt (← strE (app `ProverX64V3Clmul.Execute.SegRun.segJtLabel))
+      (← (← listE (app `ProverX64V3Clmul.Execute.SegRun.segJtTargets)).mapM strE))
   return out ++ jtLabels env
 
 def main : IO UInt32 := do
