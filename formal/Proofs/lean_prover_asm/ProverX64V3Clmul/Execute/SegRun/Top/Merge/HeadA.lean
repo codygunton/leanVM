@@ -431,12 +431,13 @@ theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineDat
   rw [← frame_add c 240]
   exact hw
 
-/-- **The facts at `cAllocA`**: `HeadA` for some runtime and `end`'s block the result's (RAX's)
-`8 nn` bytes, none if it is `0`; the workers' lines off the blocks. -/
+/-- **The facts at `cAllocA`**: `b = bounds[j + 1]` (ghost `50`); `HeadA` for some runtime and
+`end`'s block the result's (RAX's) `8 nn` bytes, none if it is `0`; the workers' lines off the
+blocks; `end`'s bytes read by neither environment nor the kit (`XbOff`). -/
 @[expose] def HeadAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
-    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun _ m ↦
-  ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
+    (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+  g 50 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) ∧ ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
       reg m .rax ≠ 0 ∧ xb = [(reg m .rax, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
     HeadA c s t yp p n j es' bl own xb σ' tb m.dmem ∧
     LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
@@ -461,7 +462,7 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
       (HeadAP c s t yp p n j es' bl own tb lines)
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2) st1 := by
   set E := cHead.envAt c.k g st.data
-  obtain ⟨⟨it, hg⟩, -⟩ := hA.p
+  obtain ⟨⟨it, hg⟩, -, bp, h112, hg46⟩ := hA.p
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   have hRH : cHead.regions g = Top.baseRegions c ++ [(g 45, 584), (g 46, 8)] :=
     hg.regions 2241 [] mw [outR, (46, 8)] [outAl, (boundAddr, 14, 0)] [14] [] [] 2259 [] [] []
@@ -475,9 +476,19 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   obtain ⟨L, h240, h424, hjL, -⟩ := mergeHead_words hM
   have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm
+  -- `b = bounds[j + 1]`, the bounds' window (region `14`) at `bp + 8 (j + 1)`
+  have hb14 : E.base 14 = g 46 :=
+    Env.base_eq (n := 8) (show (cHead.regions g)[14]? = _ by rw [hRH]; rfl)
+  obtain ⟨bp', h112', -, hbs, -, h424', -⟩ := hM.bounds
+  have hbp : bp = bp' := BitVec.eq_of_toNat_eq (h112.2.symm.trans h112'.2)
+  have hLs : L = segmentCount n c.threads := h424.2.symm.trans h424'.2
+  have hb : E.load 14 0 8 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) :=
+    ProverX64V3Clmul.Trace.eval_load (by
+      rw [hb14, hg46, BitVec.add_zero, hbp]
+      exact hbs (j + 1) (by omega))
   refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ ↦ ?_
   obtain ⟨xb, hxb, hH, hlo', hoff⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
-  exact ⟨σ', xb, hxb, hH, hlo', hoff⟩
+  exact ⟨hb, σ', xb, hxb, hH, hlo', hoff⟩
 
 /-- **The bytes the copy loops change** since `cAllocA`: `end`'s block `A` (`8 nn` bytes) and the
 frame's word `128` (which then holds `A`). -/

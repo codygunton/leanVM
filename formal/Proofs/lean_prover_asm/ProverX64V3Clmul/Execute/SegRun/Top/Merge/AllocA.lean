@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadA
+public import ProverAsm.Runtime.LibcWitness.Heap
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `wAllocA`, from `cAllocA` to the copy loops
@@ -144,6 +145,19 @@ end
 section
 variable [Host] {c : Ctx}
 
+/-- **`A` at the frame's word `128`** after a leaf of a walk from `cAllocA` that stores ghost `70`
+there (`wAllocA_store`). -/
+theorem allocA_word128 {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P g st)
+    {S : SState} (hm : Match (cAllocA.envAt c.k g st.data) S st'.data)
+    (hw : ∀ i < 8, findWrite 0 (136 + i) S.mem = some (.var 70, i)) :
+    WordAt st'.data.dmem (c.R + 128#64) 8 (g 70).toNat := by
+  have hr0 : (cAllocA.envAt c.k g st.data).regions[0]? = some (g 17, Serial.frameSize + 8) := rfl
+  have hg17 : g 17 = c.R - 8#64 := (Env.base_eq hr0).symm.trans (sc_at hA rfl).2
+  have h := ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf (hm.bytesAt_write hr0 (by decide) hw)
+  rw [hg17, show BitVec.ofNat 64 136 = BitVec.ofNat 64 (128 + 8) from rfl, frame_add] at h
+  exact h
+
 /-- **`wAllocA`'s step** from `cAllocA` with `HeadAP`: a null `A` (ghost `70`) stops the run
 (`R` holds at a stop: `hR`); otherwise, with `nn` at the frame's word `224`, the machine is at
 `cVecA` for `nn ≥ 8` (`k1`) or `cOneA` for `nn < 8` (`k2`), `A ≠ 0`, memory as at `cAllocA` but
@@ -165,7 +179,7 @@ theorem allocA_step (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       st'.pc = Host.addrOf (c.k + cOneA.i) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cAllocA.envAt c.k g st.data
-  obtain ⟨σ', xb, -, hH, -⟩ := hA.p
+  obtain ⟨-, σ', xb, -, hH, -⟩ := hA.p
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   obtain ⟨hn60, h224, -⟩ := hH.setup
   have l232 : E.load 0 232 8 = BitVec.ofNat 64 (min p.at2.cursors.length p.dcur.length) :=

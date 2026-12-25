@@ -95,6 +95,12 @@ def limA : List (Nat × Nat × Nat) := [(0, 136, 144)]
 theorem wAllocA_within : writesWithin wAllocA.S1 limA = true ∧ writesWithin wAllocA.S2 limA = true := by
   decide +kernel
 
+/-- **`wAllocA`'s leaves into the loops store `A`** (ghost `70`) at the frame's word `128`. -/
+theorem wAllocA_store :
+    (∀ i < 8, findWrite 0 (136 + i) wAllocA.S1.mem = some (.var 70, i)) ∧
+    (∀ i < 8, findWrite 0 (136 + i) wAllocA.S2.mem = some (.var 70, i)) := by
+  decide +kernel
+
 /-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). `A`'s window is from `A` itself (ghost `70`):
 the ghosts are over `cAllocA`'s memory, where the frame's word `128` is not yet `A` (the leaf
 stores it). -/
