@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.StepsKit.Kit
+public import ProverX64V3Clmul.Runtime.StepsKit.Points
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.HeapGhost
 
