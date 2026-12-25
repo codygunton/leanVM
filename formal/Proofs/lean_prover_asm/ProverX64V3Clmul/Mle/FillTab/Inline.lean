@@ -35,7 +35,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Dis
 
 /-- **The inline path**: the trampoline on `[0, n)`, then the tail. -/
 theorem inline_path (hp : Placed code k)
-    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt) (hdk : DfKept)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
     (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
     {st : MachineState} (h : AtDisp 271 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
@@ -143,7 +143,7 @@ theorem inline_path (hp : Placed code k)
     have := hpre.rsp16
     rw [hrsp1, hfb]
     omega
-  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off
+  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT rt X.tbs X.off
     (S := Sc) (T := X.T) (by omega) y (addrOf vtLabel) X.cell (fun _ _ ↦ True)
   have hpreJ : ClaimPre Sc (fillJob y (addrOf vtLabel)) X.cell (FillInv y) (FillJ y) (fun _ _ ↦ True)
       ⟨0, (fillJob y (addrOf vtLabel)).tasks, X.w0⟩ st1.data :=

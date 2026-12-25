@@ -109,6 +109,13 @@ def MemcpyR (S : Nat) : Prop :=
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → C.Wr q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
+/-- `MemsetSpec` under `C.tr`: it writes its destination. -/
+def MemsetR (S : Nat) : Prop :=
+  SpecR C.tr (Kraken.label! "memset")
+    (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → C.Rd q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → C.Wr q)
+    (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
+
 /-- **`finish_grow`'s contract under `C.tr`** (`FinishGrow.FgSpecQ`), at the copy `sym`, which calls through the
 GOT slots `gs`: its blocks are its result's 24 bytes and the old block. -/
 def FgSpecR (gs : List Label) (sym : Label) (rt : Runtime) (S size al : Nat) : Prop :=
@@ -137,6 +144,17 @@ theorem CallAt.run {l : Label} {P : MachineData → Prop} {Q : MachineData → M
   simp only at hpc
   subst hpc
   exact (hl m hP).monoR k
+
+/-- A call that may also reach a stop entry runs by its contract. -/
+theorem CallAt.runS {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    {R Stp : MachineState → Prop} {st : MachineState} (h : CallAt l P Q R st)
+    (hl : ∀ m, P m → Eventually C.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨
+      Stp st) ⟨m, Kraken.label! l⟩) : Eventually C.tr (fun st ↦ R st ∨ Stp st) st := by
+  obtain ⟨m, pc⟩ := st
+  obtain ⟨hpc, hP, k⟩ := h
+  simp only at hpc
+  subst hpc
+  exact (hl m hP).monoR fun st h ↦ h.imp_left (k st)
 
 /-- **`At2.callR` up to the callee's entry**: the machine is at the call, and each return its contract allows
 gives the cut after it. -/
@@ -217,6 +235,12 @@ theorem memcpyR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} :
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
     (.inl (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
 
+/-- `memset` is one step of a segment. -/
+theorem memsetR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} :
+    MemsetR (Conf.seg rt Rd Wr X back) S :=
+  fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
+    (.inl (.inr (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
+
 /-- Each call's bytes are within all bytes. -/
 theorem CallIn.all {gs : List Label} {σ : RtState} {B : List Region} {m : MachineData} :
     CallIn Conf.all gs σ S B m :=
@@ -236,6 +260,9 @@ theorem _root_.ProverAsm.Runtime.TlsGetAddrSpec.toR {tb : BitVec 64} (h : TlsGet
 
 theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec S) :
     MemcpyR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
+
+theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec S) :
+    MemsetR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
 theorem _root_.ProverAsm.Runtime.X64.FinishGrow.FgSpecQ.toR {gs : List Label} {sym : Label} {size al : Nat}
     (h : FinishGrow.FgSpecQ sym rt S size al) : FgSpecR Conf.all gs sym rt S size al :=

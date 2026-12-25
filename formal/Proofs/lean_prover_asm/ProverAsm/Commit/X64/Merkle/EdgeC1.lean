@@ -158,7 +158,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       rw [not_eval, andSelf_eval] at h
       have h' : ¬(Sym.var 43).eval (cC1.envAt k g st.data) = 0 := by simpa using h
       exact h'
-    obtain ⟨hblk43, hz43, hap43, hnp43, hpr43⟩ := hcal0.resolve_left hne
+    obtain ⟨hblk43, hal43, hz43, hap43, hnp43, hpr43⟩ := hcal0.resolve_left hne
     obtain ⟨hr1, hr2, hsaved, hso⟩ := hA.exit hm hpc (lim := limX) (by decide +kernel)
     have hrtf' : RtF rt σ0 m0 σr st'.data.dmem :=
       rtf_walk hbase.cm.rtf hA.wf hm (lim := limX) (by decide +kernel) (fun q hq b sz hbq => by
@@ -171,7 +171,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         fun q hq _ _ hr _ hi => notGot_rsL hpre (by omega) hA.fixed rfl hbase.cm.rtf hbox (j := kOf nl)
           (by omega) (by rw [← h40]; exact h42) (idx_of (P := fun r => r < 2 ∨ r = 6) (by decide) hq) hr hi
     obtain ⟨u, hu, hpw⟩ := Slots.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl
-      (by decide +kernel) (by decide +kernel) hun.1 hblk43 hz43 hap43 hnp43 hpr43
+      (by decide +kernel) (by decide +kernel) hun.1 hblk43 hal43 hz43 hap43 hnp43 hpr43
     have hlh' : LeafHasherAt st'.data.dmem (g 5) (hasher rw dw lw) := lh_move (p := g 17 + BitVec.ofNat 64 336)
       hbase.lh fun i hi => by
         have := copy_get2 hm h1r (o := 0) (n := 224) (by decide) h0 (src := 336) (by decide +kernel) hi
@@ -224,7 +224,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
     refine .done _ (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
       ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got⟩,
       fun p hp => hrtf'.own p hp, hrtf'.keeps, fun b hb hn => fresh_of_blk hpre.1 (hrtf'.blks b hb hn) hrtf',
-      hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun p hp hu => hrtf'.hole p hp hu⟩)
+      hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun v hv => ?_, fun p hp hu => hrtf'.hole p hp hu⟩)
     · rcases h with h | h | h | h
       · rcases hcl a h with h | h | h | h
         · exact .inr (.inl h)
@@ -322,6 +322,8 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         exact apart_comm (hu j hj).apart
       · rw [hslot i (by omega), hslot i' hi']
         exact apart_comm (hpw i' hi' i hii)
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hv
+      exact (hu j (List.mem_range.mp hj)).al
   · rintro st' ⟨-, hc, -⟩
     have h1 : ((SBool.cmp .ult .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1))).or
         (.cmp .eq .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1)))).eval (cC1.envAt k g st.data) = false := hc.2.1

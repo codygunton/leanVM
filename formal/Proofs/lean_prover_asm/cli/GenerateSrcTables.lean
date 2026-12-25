@@ -2,6 +2,7 @@ module
 
 public meta import ProverAsm.Witness.X64.Lanes.WalksDefs
 public meta import ProverAsm.Witness.X64.BlockLanes.LanesWalksDefs
+public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
 public meta import Elf.X64.Sym.Walk
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure1
@@ -10,8 +11,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure1
 # `GenerateSrcTables`
 
 `lake env lean --run cli/GenerateSrcTables.lean ROOT [--check]` (`scripts/src-tables.sh`) writes the
-transpose's source tables, `ProverAsm/Witness/X64/Lanes/WalksTabs.lean` and
-`ProverAsm/Witness/X64/BlockLanes/LanesWalksTabs.lean` under `ROOT`, or with `--check` compares
+transpose's source tables, `Lanes/WalksTabs.lean`, `BlockLanes/LanesWalksTabs.lean` and
+`Tramp/Slice/WalksTabs.lean` in `ProverAsm/Witness/X64` under `ROOT`, or with `--check` compares
 them with the committed ones. It runs each transpose walk as its module's `sym_walk` does (the same
 code, cuts, start and template), takes the leaf's state as `sym_walk` numbers them (`name.S0`,
 `name.S1`, ...: the distinct states, in order), and writes `Transpose.tabOf` of the leaf's sources
@@ -19,8 +20,9 @@ as `Transpose.ofParts` of 256 parts of 192 bits.
 
 The tables are data, trusted for nothing: each walks' module checks every table against its leaf
 (`src_chunks`, by `decide +kernel`), so a table this program got wrong fails that module's build.
-It imports the walks' definitions (`Lanes.WalksDefs`, `BlockLanes.LanesWalksDefs`), not the walks'
-modules, so that it runs when the committed tables are stale.
+It imports no module that checks a table (the walks' definitions `Lanes.WalksDefs` and
+`BlockLanes.LanesWalksDefs`, and `Tramp.Slice.Walks`, whose tables `Tramp.Slice.Transpose` checks),
+so that it runs when the committed tables are stale.
 
 Exit status 0 when written or up to date, 1 when `--check` finds a table stale, 2 when a walk fails.
 -/
@@ -106,10 +108,30 @@ public meta def blockLanesModule : Except String String := do
   return moduleText "ProverAsm.Witness.X64.BlockLanes" "ProverAsm.Witness.X64.BlockLanes.LanesWalks"
     defs
 
+open Tramp.Slice in
+/-- `Tramp.Slice.Transpose`'s tables: the walks `s0` to `s4` of `Tramp.Slice.Walks`. -/
+public meta def sliceModule : Except String String := do
+  let code := runT.code
+  let jt := jumpTable code
+  let start := Transpose.stageS runT
+  let s0 ← stateOf "s0" (run code jt [257] 161 start) 0
+  let s1 ← stateOf "s1" (run code jt [287] 257 start) 0
+  let s2 ← stateOf "s2" (run code jt [318] 287 start) 0
+  let s3 ← stateOf "s3" (run code jt [346] 318 start) 0
+  let s4 ← stateOf "s4" (run code jt [484] 346 start) 0
+  let defs ← [
+    tableDef "s0Tab" "tabOf (srcW s0.S0 768 256)" (Transpose.tabOf (Transpose.srcW s0 768 256)),
+    tableDef "s1Tab" "tabOf (srcW s1.S0 768 768)" (Transpose.tabOf (Transpose.srcW s1 768 768)),
+    tableDef "s2Tab" "tabOf (srcW s2.S0 768 768)" (Transpose.tabOf (Transpose.srcW s2 768 768)),
+    tableDef "s3Tab" "tabOf (srcW s3.S0 768 768)" (Transpose.tabOf (Transpose.srcW s3 768 768)),
+    tableDef "s4Tab" "tabOf (srcW s4.S0 256 768)" (Transpose.tabOf (Transpose.srcW s4 256 768))].mapM id
+  return moduleText "ProverAsm.Witness.X64.Tramp.Slice" "ProverAsm.Witness.X64.Tramp.Slice.Walks" defs
+
 /-- The generated modules, by path under the package. -/
 public meta def modules : List (String × Except String String) :=
   [("ProverAsm/Witness/X64/Lanes/WalksTabs.lean", lanesModule),
-    ("ProverAsm/Witness/X64/BlockLanes/LanesWalksTabs.lean", blockLanesModule)]
+    ("ProverAsm/Witness/X64/BlockLanes/LanesWalksTabs.lean", blockLanesModule),
+    ("ProverAsm/Witness/X64/Tramp/Slice/WalksTabs.lean", sliceModule)]
 
 end GenerateSrcTables
 
