@@ -283,6 +283,7 @@ theorem out_next (hL : Layout c) {it : BitVec 64} {A : Cut2}
     rfl
   have hrs : B.rs.length ≤ 14 := by
     subst hB
+    show (Serial.baseRs ++ [outR]).length ≤ 14
     decide
   refine hA.next_out hm hpc hok (fresh2_none hrs) (fun q hq ↦ ?_) (fun q hq ↦ ?_) hcov hP
   · rw [hal] at hq
