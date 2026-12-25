@@ -421,7 +421,10 @@ theorem PoolReadyCore.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : B
       rcases hq with h | h | h
       · exact .inl (.inl h)
       · exact .inl (.inr (.inr (.inl h)))
-      · exact .inl (.inr (.inr (.inr (.inr h)))))) (harr hT) hpown,
+      · exact .inl (.inr (.inr (.inr (.inr h)))))) (harr hT) hpown
+      ((hpp hT).closed.imp fun _ hv ↦ ⟨hv.1, hv.2.of_agree fun i hi ↦ hag _ (.inl (.inl ⟨hT, .inl (by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact inRange_add (by decide) (by unfold poolEntry poolBytes; omega))⟩)) (hv.2.1 i hi)⟩),
     hw0.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi)))))) (hw0.1 i hi),
     fun i hi ↦ ?_, hcell, hcnw, fun hT ↦ (hpl hT).of_agree hT hthr (harr hT) hpool,
     fun i hi ↦ by rw [hag _ (.inl (.inr (.inr (.inl (inRange_add (by decide) hi))))) (hpm i hi)]; exact hpm i hi,

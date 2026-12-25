@@ -410,13 +410,14 @@ theorem PubPre.of_agree {T : Nat} {it cell : BitVec 64} {w0 : Nat} {σ σ' : RtS
     itOwn := hown }
 
 /-- **The pool's facts in new memory** where the pool is between two dispatches (`PoolAt`) with the
-same workers' array, for a runtime that does not own the pool's memory. -/
+same workers' array and `Pool::entry` closed (`hen`: after a dispatch, by the end of its wait), for a runtime that does not own the pool's memory. -/
 theorem _root_.ProverAsm.Runtime.PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
     {d d' : DataMem} (h : PoolPre p wp T it cell σ d) (hpool : PoolAt p wp T d')
     (harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q)
-    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
+    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q)
+    (hen : ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v) : PoolPre p wp T it cell σ' d' := by
   have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
-  exact ⟨hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
+  exact ⟨h.align, hen, hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
     fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
     fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
       rw [parkerOf_congr hi harr]
@@ -454,7 +455,7 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {
         exact h10 i hi,
       h11, fun q hq ↦ by rw [hag q (.inl ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
       hS (fun i hi ↦ .inr (.inr (inRange_add (by decide) hi))) h13⟩
-  exact h.of_pool hpool harr hown
+  exact h.of_pool hpool harr hown (h.closed.imp fun _ hv ↦ ⟨hv.1, hP (by decide) hv.2⟩)
 
 /-- **The runtime's state survives a dispatch's writes**: memory kept mapped, and changed only at
 bytes `W` that are neither the runtime's nor a GOT slot's. -/
