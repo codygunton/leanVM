@@ -270,9 +270,10 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     have hsum : v = w.2.1.steps + gs[j].1.steps := by
       have ho := hoth j gs[j] hg
       dsimp only at ho
-      rw [if_neg (Nat.lt_irrefl j)] at ho
+      rw [ite_eq_right (Nat.lt_irrefl j)] at ho
       obtain ⟨⟨x, hO, -⟩, -⟩ := ho
-      obtain ⟨-, -, -, -, -, -, -, -, hR, -⟩ := hobj
+      -- `_`, not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it
+      obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := hobj
       have hfit : w.2.1.steps + gs[j].1.steps < 2 ^ 64 :=
         (hfits gs[j] (List.mem_of_getElem? (show (gs.drop j)[0]? = some gs[j] by
           rw [List.getElem?_drop, Nat.add_zero]; exact hg))).2.2.1
@@ -289,7 +290,8 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       · exact (hso0.wOk x (hwS x hs)).2.1 h
       · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hEG⟩ := hobj
         obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
-        exact notRun a1 (a5 _ (List.mem_append_right _ (by simp [objRegions]))) x h hs
+        exact notRun a1 (a5 (c.ra, runBytes) (List.mem_append_right _ (by simp [objRegions])))
+          x h hs
     have hobj' := ObjsHeld.setSteps hobj hk
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
@@ -352,10 +354,10 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl
       · exact ⟨Nat.succ_pos _, fun x hx ↦ hso.stack_good (hso.frame_stack hx)⟩
-      · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
-      · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
-      · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
-      · exact ⟨Nat.succ_pos _, hobj _ (by simp [objRegions])⟩
+      · exact ⟨Nat.succ_pos _, hobj (c.res, walkResBytes) (by simp [objRegions])⟩
+      · exact ⟨Nat.succ_pos _, hobj (c.ma, memBytes) (by simp [objRegions])⟩
+      · exact ⟨Nat.succ_pos _, hobj (c.ra, runBytes) (by simp [objRegions])⟩
+      · exact ⟨Nat.succ_pos _, hobj (c.la, 24) (by simp [objRegions])⟩
     · exact hlv r (List.mem_append_right _ (List.mem_append_left _ hr))
     · exact hlv r (List.mem_append_right _ (List.mem_append_right _ hr))
     · exact hlv r (List.mem_append_left _ hr)

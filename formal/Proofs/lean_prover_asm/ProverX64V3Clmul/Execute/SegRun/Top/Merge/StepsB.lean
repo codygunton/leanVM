@@ -235,7 +235,7 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
       · exact not_inLim hA.wf hreg0 (by decide) hav1 (by omega) (by omega)
       · exact not_inLim hA.wf hreg0 (by decide) hav2 (by omega) (by omega))
   -- `end`'s block: live, apart from the `Run`, off the call's stack
-  have hnwR : NoWrap c.ra runBytes := hH.objs.1.1 _ (by simp)
+  have hnwR : NoWrap c.ra runBytes := hH.objs.1.1 (c.ra, runBytes) (by simp)
   have hab : ∀ x, InRegions ab x → st'.data.dmem.get? x = st.data.dmem.get? x :=
     fun x ⟨r, hr, hin⟩ ↦ hsoL x fun hlim ↦ by
       have hlv : r ∈ σ.live := hso.live_of_lv (List.mem_append_left _ hr)
@@ -277,7 +277,7 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
   have hgj : gs[j]? = some gs[j] := List.getElem?_eq_getElem hj
   have ho := hoth j gs[j] hgj
   dsimp only at ho
-  rw [if_neg (Nat.lt_irrefl j)] at ho
+  rw [ite_eq_right (Nat.lt_irrefl j)] at ho
   obtain ⟨⟨x, hO, -⟩, hHp, -⟩ := ho
   have hv := hO.run.streams
   have hblk := c.KS.heap_streams _ _ _ _ _ _ _ _ _ _ hHp hv
@@ -301,7 +301,7 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     exact Nat.two_pow_pos 64
   · have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := by
       refine hobl j hj (hblk _ ?_)
-      rw [VecHdr.block, if_neg hcap]
+      rw [VecHdr.block, ite_eq_right hcap]
       exact List.mem_singleton_self _
     have hnw : NoWrap x.streams.ptr (40 * x.streams.cap.toNat) :=
       hH.objs.1.1 _ (List.mem_append_left _ (List.mem_append_right _ hmem))
@@ -501,10 +501,11 @@ theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
   -- output `j`: the model's segment `j`
   have ho := hoth j gj hgj
   dsimp only at ho
-  rw [if_neg (Nat.lt_irrefl j)] at ho
+  rw [ite_eq_right (Nat.lt_irrefl j)] at ho
   obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hHp, hF⟩ := ho
-  -- the merge fails its step check: the `Run`'s steps word is `w`'s plus segment `j`'s
-  obtain ⟨-, -, -, -, -, -, -, -, hR, -⟩ := id hobj
+  -- the merge fails its step check: the `Run`'s steps word is `w`'s plus segment `j`'s (`_`,
+  -- not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it)
+  obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := id hobj
   have e : w.2.1.steps + gj.1.steps = v := hR.steps.2.symm.trans hv.2
   obtain ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7, -⟩ := hB.pred
   exact ⟨σ, ab,
