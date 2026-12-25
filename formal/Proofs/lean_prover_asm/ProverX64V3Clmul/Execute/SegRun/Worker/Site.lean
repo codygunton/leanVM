@@ -5,8 +5,6 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Call
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Bus.X64.LayoutTables.Kit
-public import ProverAsm.Runtime.X64.Reserve
-public import ProverAsm.Runtime.X64.GrowOneCopies
 
 /-!
 # The segment worker's call sites: the stack and allocation conditions (x86-64)
@@ -43,10 +41,9 @@ The other stack facts of `WorkerPre` (`Hints.ConstArea`, `TableOffStack`, `Table
 `VtableOffStack`, ...) are statements about a region apart from `rspOf m - S .. rspOf m + 8`: `apart_entry`
 moves each from the caller's stack budget to the worker's.
 
-The allocation conditions the worker's callees ask (`Worker.Callees`'s `malloc`, `calloc`, `free`,
-`memcpy`; `SegWalkCallees`'s `u32Reserve`, `lanesGrowOne`) come from the runtime's `Contracts rt S0 ..`
-at any budget `S ≥ S0` (`MallocSpec.up`, ...): `alloc_fields`, `u32Reserve_of_contracts`,
-`lanesGrowOne_of_contracts`, `eventGrowOne_of_contracts`.
+The allocation conditions the worker asks (`Worker.Callees`'s `malloc`, `calloc`, `free`, `memcpy`)
+come from the runtime's `Contracts rt S0 ..` at any budget `S ≥ S0` (`MallocSpec.up`, ...):
+`alloc_fields`. `SegWalkCallees`' growing `Vec`s are `SiteGrow.lean`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker.Site
@@ -213,38 +210,6 @@ theorem alloc_fields (hc : Contracts rt S0 tb cell off) (hS : S0 ≤ S) :
     MallocSpec rt S ∧ CallocSpec rt S ∧ FreeSpec rt S ∧ MemcpySpec S := by
   obtain ⟨hcpy, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hc
   exact ⟨hmal.up hS, hcal.up hS, hfree.up hS, hcpy.up hS⟩
-
-/-- **`SegWalkCallees.u32Reserve`** (`Vec<u32>`'s `do_reserve_and_handle`, the links' and the counts') from
-the allocator's `malloc` and `realloc` at `S0`, `S0 + 128 ≤ S`. -/
-theorem u32Reserve_of_contracts {k kf : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ReserveCore.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hc : Contracts rt S0 tb cell off)
-    (hS : S0 + 128 ≤ S) :
-    ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 4 4 true rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
-  exact ProverAsm.Runtime.X64.Reserve.reserve_core_spec hp hpf hmal hre hS (by decide) (by decide)
-    (by decide)
-
-/-- **`SegWalkCallees.lanesGrowOne`** (`RawVec<[u64; 25]>::grow_one`, the KECCAK handler's lanes) from the
-allocator's `malloc` and `realloc` at `S0`: `finish_grow` takes `80` bytes more, `grow_one` `48`. -/
-theorem lanesGrowOne_of_contracts {k kf : Nat}
-    (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne2.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hc : Contracts rt S0 tb cell off)
-    (hS : S0 + 80 + 48 ≤ S) :
-    ProverAsm.Statement.RawVec.GrowOneSpecFor ProverX64V3Clmul.Execute.SegWalk.lanesGrowOneSym 200 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
-  exact ProverAsm.Runtime.X64.GrowOneCopies.lanes_spec hp
-    (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre (Nat.le_refl _)) hS
-
-/-- **`SegWalkCallees.event`** (`RawVec<Event>::grow_one`) from the allocator's `malloc` and `realloc` at
-`S0`. -/
-theorem eventGrowOne_of_contracts {k kf : Nat}
-    (hp : Placed ProverX64V3Clmul.Execute.SegmentsEventGrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hc : Contracts rt S0 tb cell off)
-    (hS : S0 + 80 + 48 ≤ S) :
-    ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
-  exact ProverAsm.Runtime.X64.GrowOneCopies.event_spec hp
-    (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre (Nat.le_refl _)) hS
 
 end Alloc
 
