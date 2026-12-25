@@ -6,10 +6,11 @@ public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Fragment
 
 /-!
-# Where `commit_keeping`'s two entry facts come from
+# Where `commit_keeping`'s entry facts come from
 
 `CommitEntry` holds what `commit_keeping`'s proof needs of `cpu::prove_execution`'s state at directive `3267` beyond
-`CommitPre`. This file proves both fields from facts that the caller has.
+`CommitPre`. This file proves two of its three fields from facts that the caller has; the third, `sinkSlot`, is a fact
+of the image alone, and stays a hypothesis (`CommitEntry` names its producer).
 
 **The message is not at address `0`** (`msgNz`). The message is the stacked witness, whose `Vec` is at `1824(%rsp)`:
 its capacity, its buffer at `1832(%rsp)`, its length. The code sets the buffer to `malloc`'s result, which it tests, or
@@ -102,17 +103,13 @@ theorem gatheredJt_data {d : DataMem} (h : ∀ i < 4, ProverAsm.Runtime.WordAt d
 def staticRegions (cell : BitVec 64) : List (BitVec 64 × Nat) :=
   [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), (cell, 8), (addrOf globalPanicCountLabel, 8)]
 
-/-- `CommitPre`'s regions of the image and of thread-local storage, besides the tables: the vtables, the round
-constants, the claims' `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es. -/
-def imageRw (sc : Scratches) : List (BitVec 64 × Nat) :=
-  vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
+/-- `CommitPre`'s writable region outside the frame and the message: `IN_TASK`'s byte. -/
+def imageRw (sc : Scratches) : List (BitVec 64 × Nat) := [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
 
 /-- **What `commit_keeping`'s caller has of the table `jt`** at the fragment's start `m`, a table of the program's
 image: its bytes (`data`), in an address range that does not wrap; off the live heap blocks and the GOT slots; off
 `prove_execution`'s frame and the `S` bytes below it; data no call writes (`rodata`: mapped, none of the runtime's or
-the pool's); in no worker's scratch; and apart from the statics a dispatch reads and from the image's other regions
+the pool's); in no worker's scratch; and apart from the statics a dispatch reads and from `IN_TASK`'s byte
 (`image`). -/
 structure TableSource (jt : Label × List UInt8) (cell : BitVec 64) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp : BitVec 64) (sc : Scratches) (m : MachineData) : Prop where
@@ -171,14 +168,13 @@ theorem tableInPlace (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg
     obtain rfl := List.mem_singleton.mp ht
     exact ⟨hj.data, (hj.rodata _ (List.mem_singleton_self _)).1, hoff⟩
   · unfold commitRw at hr
-    simp only [List.append_assoc] at hr
     rcases List.mem_append.mp hr with hr | hr
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact hmsg
       simp only [CommitLoc.results, proveCommitLoc, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;>
         exact hj.slot hst hnw (by dsimp only; decide) (by dsimp only; decide)
-    · exact hj.image r (by simpa only [imageRw, List.append_assoc] using hr)
+    · exact hj.image r hr
   · rintro p ⟨r, hr, hp⟩ ⟨t, ht, hq⟩
     obtain rfl := List.mem_singleton.mp ht
     simp only [proveCommitLoc, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -205,12 +201,15 @@ theorem tableInPlace (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg
       · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), hp⟩
 
 /-- **`commit_keeping`'s entry facts** (`CommitEntry`) at `prove_execution`'s site, with the gathered passes' jump
-table, from their sources: the message in a live block, and what the caller has of the table. -/
+table, from their sources: the message in a live block, what the caller has of the table, and the sink's
+`call` slot apart from the read-only data `absorb` reads (`hsl`). -/
 theorem commitEntry_of_sources (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m) {n : Nat}
     (hb : (proveCommitLoc.msg m, n) ∈ σ.live) (hn : 8 * msg.length ≤ n)
-    (hj : TableSource gatheredJt cell S σ T pool wp sc m) :
+    (hj : TableSource gatheredJt cell S σ T pool wp sc m)
+    (hsl : ∀ t ∈ tableRegions absorbTables ++ [claimOnceSlot],
+      Apart (addrOf commitSinkVtableLabel + BitVec.ofNat 64 vtableCall) 8 t.1 t.2) :
     CommitEntry proveCommitLoc gatheredJt cell S σ T pool wp sc msg m :=
-  ⟨msgNz_of_live h hb, tableInPlace h (by rw [gatheredJt_length]; decide) hj hb hn⟩
+  ⟨msgNz_of_live h hb, tableInPlace h (by rw [gatheredJt_length]; decide) hj hb hn, hsl⟩
 
 end
 

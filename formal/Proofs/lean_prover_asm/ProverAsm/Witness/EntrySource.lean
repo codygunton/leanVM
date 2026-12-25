@@ -31,7 +31,6 @@ theorem tableSource_prove : TableSource jtT 0x6000 0 σ 1 0x4000 0x5000 scr sP w
   statics := regionsApart_of _ _ (by decide +kernel)
   image := fun r hr ↦ (commit_entry_prove.table.regions).2.2 _ (List.mem_singleton_self _) r (by
     unfold ProverAsm.Contract.Commit.commitRw
-    simp only [imageRw, List.append_assoc] at hr ⊢
     exact List.mem_append_right _ hr)
 
 end

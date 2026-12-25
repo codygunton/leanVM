@@ -41,13 +41,14 @@ theorem Num.sub {A B A' B' : List (BitVec 64 × Nat)} (h : Num A B) (ha : ∀ r 
     RegionsApart A' B' :=
   regionsApart_of _ _ fun r hr r' hr' ↦ h r (ha r hr) r' (hb r' hr')
 
-theorem mem_with {α : Type} {r x : α} {A B C D E F : List α} (h : r ∈ x :: A ++ C ++ D ++ E ++ F) :
+theorem mem_with {α : Type} {r x : α} {A B C D E F : List α} (h : r ∈ x :: A ++ E) :
     r ∈ x :: A ++ B ++ C ++ D ++ E ++ F := by
   simp only [List.mem_append, List.mem_cons] at h ⊢
   tauto
 
-theorem mem_tables {α : Type} {r x : α} {A B C D E F : List α} (h : r ∈ B) : r ∈ x :: A ++ B ++ C ++ D ++ E ++ F := by
-  simp only [List.mem_append, List.mem_cons]
+theorem mem_tables {α : Type} {r x : α} {A B C D E F : List α} (h : r ∈ B ++ C ++ D ++ F) :
+    r ∈ x :: A ++ B ++ C ++ D ++ E ++ F := by
+  simp only [List.mem_append, List.mem_cons] at h ⊢
   tauto
 
 theorem mem_ro {α : Type} {r x p a b i t : α} {A B C E : List α} (h : r ∈ B ++ C ++ [p, a, b] ++ [t]) :
@@ -424,7 +425,7 @@ theorem commitSat_grown (h : Grown ov d) (hK : Num readR ov) (e : Env d σ' T po
   obtain ⟨h1, ⟨-, -, h2, h3⟩, -⟩ := commit_bounds (S0 := 4832) (le_refl _)
   rw [← commitStack_SJ] at hC hS
   rw [← gatheredJt_eq] at hS
-  exact ⟨hC, hm, hS, commitEntry_of_sources hC hm (le_refl _) hS, h2, h3, h1 (by decide +kernel)⟩
+  exact ⟨hC, hm, hS, commitEntry_of_sources hC hm (le_refl _) hS sinkSlot_apart, h2, h3, h1 (by decide +kernel)⟩
 
 end
 
