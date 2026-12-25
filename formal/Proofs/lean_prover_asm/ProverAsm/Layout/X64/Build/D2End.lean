@@ -27,14 +27,14 @@ open ProverAsm.Model.Witness.Columns (Win committedLen carve placedOrder zeroTai
 section
 variable [Kraken.Labels]
 
-/-- **What D2 leaves at `c1552`**: `X1038`'s but `q`'s rest, zeroed (`zeroTail`). -/
+/-- **What D2 leaves at `c1552`**: `X1038`'s, but `q`'s rest zeroed (`zeroTail`). -/
 def XD2 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) : Prop :=
   ∃ wins placed, committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat ∧
     carve (g 94).toNat (placedOrder a.stackLayout.placements)
       (Array.replicate a.stackLayout.placements.length Win.empty) 0 = some (wins, placed) ∧ g 41 = 210#64 ∧
     S2Bufs σs T sc m0 a (Function.update g 67 (g 95)) (zeroTail (bufs0 (g 94).toNat (stepsOf a)) placed) wins σ d ∧
-    Blocks3 σs T sc m0 g σ d ∧ GBuf g d
+    Blocks3 σs T sc m0 g σ d ∧ GBuf g d ∧ GWin g ∧ Steps2 a g 96
 
 /-- `S2Bufs` reads ghosts 22, 26, 67, 98, 99 and 173 alone. -/
 theorem S2Bufs.congr {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BuildArgs}
@@ -59,10 +59,11 @@ end
 section
 variable [Host]
 
-/-- **S3's facts at its start with `split_stack`'s result** (`WinsS3`) and `g_powers`' buffer (`GBuf`). -/
+/-- **S3's facts at its start with `split_stack`'s result** (`WinsS3`), `g_powers`' buffer (`GBuf`), not the
+windows' block (`GWin`), and the steps at ghost 63 (`Steps2`). -/
 abbrev P3W (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
     (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  P3X R (fun σ d => WinsS3 σs T sc m0 a g σ d ∧ GBuf g d) σs T sc pool wp k tb it m0 g d
+  P3X R (fun σ d => WinsS3 σs T sc m0 a g σ d ∧ GBuf g d ∧ GWin g ∧ Steps2 a g 63) σs T sc pool wp k tb it m0 g d
 
 variable {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d : MachineData}
@@ -191,9 +192,11 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rw [Function.update_self]
       rfl
     have h68 : (g' 68).toNat = (g 94).toNat := rfl
+    have h63 : g' 63 = g 96 := rfl
     have hX : ∀ σ, R σ st.data ∧ XD2 σs T sc m0 a g σ st.data →
-        R σ st.data ∧ Blocks3 σs T sc m0 g' σ st.data ∧ (WinsS3 σs T sc m0 a g' σ st.data ∧ GBuf g' st.data) := by
-      rintro σ ⟨hr, wins, placed, hcl, hcv, -, hbufs, hb3, hG⟩
+        R σ st.data ∧ Blocks3 σs T sc m0 g' σ st.data ∧
+          (WinsS3 σs T sc m0 a g' σ st.data ∧ GBuf g' st.data ∧ GWin g' ∧ Steps2 a g' 63) := by
+      rintro σ ⟨hr, wins, placed, hcl, hcv, -, hbufs, hb3, hG, hGW, hS⟩
       refine ⟨hr, hb3.congr h98 h99 h173, ⟨(g 94).toNat, _, wins, hcl, h68, splitStack_bufs0 hcv,
         hbufs.congr h67 (h98.trans (Function.update_of_ne (by omega) _ _).symm)
           (h99.trans (Function.update_of_ne (by omega) _ _).symm)
@@ -201,11 +204,18 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
           ((he 22 (by omega) (by omega) (by omega) (by omega) (by omega)).trans
             (Function.update_of_ne (by omega) _ _).symm)
           ((he 26 (by omega) (by omega) (by omega) (by omega) (by omega)).trans
-            (Function.update_of_ne (by omega) _ _).symm)⟩, ?_⟩
-      unfold GBuf
-      rw [he 22 (by omega) (by omega) (by omega) (by omega) (by omega),
-        he 26 (by omega) (by omega) (by omega) (by omega) (by omega)]
-      exact hG
+            (Function.update_of_ne (by omega) _ _).symm)⟩, ?_, ?_, ?_⟩
+      · unfold GBuf
+        rw [he 22 (by omega) (by omega) (by omega) (by omega) (by omega),
+          he 26 (by omega) (by omega) (by omega) (by omega) (by omega)]
+        exact hG
+      · unfold GWin
+        rw [he 22 (by omega) (by omega) (by omega) (by omega) (by omega),
+          he 26 (by omega) (by omega) (by omega) (by omega) (by omega), h173]
+        exact hGW
+      · unfold Steps2
+        rw [h63]
+        exact hS
     exact ⟨PR.congrLow hA.p (fun j hj => he j (by omega) (by omega) (by omega) (by omega) (by omega))
       (fun j h1 h2 => he j (by omega) (by omega) (by omega) (by omega) (by omega)) hX,
       (he 165 (by omega) (by omega) (by omega) (by omega) (by omega)).trans h165⟩

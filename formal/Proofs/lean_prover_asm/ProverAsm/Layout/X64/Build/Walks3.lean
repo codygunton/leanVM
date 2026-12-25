@@ -68,6 +68,20 @@ def bound3L (lf : Leaf) : Bool :=
   | .lit n => decide (n < nCols)
   | x => lf.conds.contains ((SBool.cmp .ult .W64 x (.lit nCols)).not, false)
 
+/-- `steps` (R13, ghost 63) is at most `x` by one of the conditions `cs`: `r13 - x` borrows or is `0` (as `jbe`
+taken or `ja` not taken leaves it), or `x < r13` is false. -/
+def le63 (cs : List (SBool × Bool)) (x : Sym) : Bool :=
+  cs.contains (.or (.cmp .ult .W64 (.var 63) x) (.cmp .eq .W64 (.var 63) x), true) ||
+    cs.contains (.and (.not (.cmp .ult .W64 (.var 63) x)) (.not (.cmp .eq .W64 (.var 63) x)), false) ||
+    cs.contains (.cmp .ult .W64 x (.var 63), false)
+
+/-- **The spare slots' loop's measure** at a leaf into `c3L`: what is left of `q_keccak`'s window (RAX, ghost 202 at
+`c3L`) is at least `steps` (`le63`), and from `c3L` it is the cut's less `steps`; no leaf from `c3B` reaches
+`c3L`. -/
+def loop3 (A : Cut2) (lf : Leaf) : Bool :=
+  le63 lf.conds (regOf lf.S .rax) &&
+    (A.i == 1552 || (A.i == 1781 && regOf lf.S .rax == .bin .sub .W64 (.var 202) (.var 63)))
+
 /-- D3's padding `Vec` at a leaf into `cD3`: none (`160(%rsp)` `-1`) from `c3` and `c3L`; from `c3B`
 `block_lanes_into`'s, its capacity (ghost 208), its buffer (209, as the capacity is not `-1`) and its length
 (210), its writes the frame's. -/
@@ -81,14 +95,15 @@ def pad3 (A : Cut2) (S : SState) : Bool :=
 /-- `block_lanes_into`'s slot at a call leaf, `1344(%rsp)`, is `None` (zero). -/
 def slot3 (S : SState) : Bool := (List.range 8).all fun i => findWrite 0 (1352 + i) S.mem == some (.lit 0, i)
 
-/-- A leaf of a walk of S3 from `A`: a stop call (RSP 8 into the frame), the loop's cut (its index bounded),
+/-- A leaf of a walk of S3 from `A`: a stop call (RSP 8 into the frame), the loop's cut (its index bounded, its
+measure down, `loop3`),
 `block_lanes_into`'s call returning to `c3B` (its slot `None`, not from `c3B`), or D3's start (its padding `Vec`,
 `pad3`); its writes in `lim3`. -/
 def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>
     if stopSites.contains j then lf.S.reg .rsp == some (.ptr 0 8)
-    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S lim3 && bound3L lf
+    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S lim3 && bound3L lf && loop3 A lf
     else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 rs3.length lf.S lim3 && pad3 A lf.S
     else false
   | .call l r =>

@@ -14,6 +14,7 @@ public import ProverAsm.Layout.X64.Build.S2BWalksP
 public import ProverAsm.Layout.X64.Build.S2BWalksRv
 public import ProverAsm.Layout.X64.Build.D2Run
 public import ProverAsm.Layout.X64.Build.Spec
+public import ProverAsm.Layout.X64.Build.S3Keep
 
 /-!
 # The segments before S4 (`Early`), from the segments not yet proved
@@ -25,8 +26,10 @@ public import ProverAsm.Layout.X64.Build.Spec
   (`c574_run`), to `c829`;
 - **the placements' scan** (`scan_run` with its walk checks `scanWalks`, proved): from `c829P` (`c829` with ghost 41
   `210`, `start_g41`) to the sort or the join;
-- the scan's end to S2's end `c1038` (`SegS2b`), D2 (`SegD2`), and S3 with D3 (`SegS3D3`): hypotheses; the
-  hand-off from D2 to S3 is `c1552_c3` (proved, in `toC4`).
+- the scan's end to S2's end `c1038` (`SegS2b`) and D2 (`SegD2`): hypotheses; the hand-off from D2 to S3 is
+  `c1552_c3` (proved, in `toC4`);
+- S3 (`s3_runW`, proved, with `block_lanes_into`'s contract at `Sb`) and D3 (`SegD3`, a hypothesis):
+  `segS3D3_of`.
 
 The runtime along S2 to D3 is the one D1's dispatch leaves (`RunD` with no block given back, `runD_ok`).
 -/
@@ -116,16 +119,17 @@ def SegS2b (k S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : 
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c1038
         (PA R (X1038 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st
 
-/-- **The segments before S4** (`Early`), from S2 past the scan (`SegS2b`), D2 (`SegD2`) and S3 with D3
-(`SegS3D3`), at the runtime D1's dispatch leaves; the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`,
-the futex wake, `drain`), `g_powers`' trampoline's (`GPowersJobSpec`) and `do_reserve_and_handle`'s for the
-placements' pairs. -/
+/-- **The segments before S4** (`Early`), from S2 past the scan (`SegS2b`), D2 (`SegD2`) and D3 (`SegD3`), at the
+runtime D1's dispatch leaves; the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`, the futex wake, `drain`),
+`g_powers`' trampoline's (`GPowersJobSpec`), `do_reserve_and_handle`'s for the placements' pairs and
+`block_lanes_into`'s with `Sb + 8 ≤ S` bytes of stack. -/
 theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {off : Nat} (hoff : sc.off = off) (hC : Contracts rt Sj tb cell off) (hSj : Sj + drainFrame + 8 ≤ S)
     (hgj : GPowersJobSpec rt Sj off cell) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sj)
     (hS2b : SegS2b k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
     (hD2 : SegD2 k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
-    (hS3 : SegS3D3 k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 [])) :
+    (hD3 : SegD3 k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
+    {Sb : Nat} (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb) :
     Early k rt S σs T pool wp cell tb sc a m0 := by
   subst hoff
   obtain ⟨-, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, hdr, -⟩ := hC
@@ -139,7 +143,7 @@ theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   rcases h1 with ⟨_, hA1⟩ | hs
   · refine (toScanEnd hp h hS8 hSr hmal hres hRO hA1).bind fun s2 h2 => (hS2b s2 h2).bind fun s3 h3 => ?_
     rcases h3 with ⟨_, hA3⟩ | hs
-    · refine (toC4 h hD2 hS3 hA3).mono fun _ h4 => ?_
+    · refine (toC4 h hD2 (segS3D3_of hp h hS8 hSb hbl hRO (fun _ _ hr => hr.1.elim fun _ hd => hd.1.2.1) hD3) hA3).mono fun _ h4 => ?_
       rcases h4 with ⟨g, M, hL, hA4⟩ | hs
       · exact .inl ⟨g, M, hL, hA4⟩
       · exact .inr hs
