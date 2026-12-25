@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.Fams.Step
 public import ProverAsm.Bus.X64.FoldWindow.Search
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
@@ -43,9 +42,10 @@ sym_walk wF1 := run code jumpTargets cuts f1.i f1.S
 
 /-! ## The edges' values -/
 
-/-- The identity's runs' buffer and count. -/
-def ptrS : Sym := .load 11 8 8
-def lenS : Sym := .load 11 16 8
+/-- The runs' buffer and count, their `Vec`'s header the region `hr` (the identity's 11, the identity
+pairs' 14). -/
+def ptrS (hr : Nat) : Sym := .load hr 8 8
+def lenS (hr : Nat) : Sym := .load hr 16 8
 
 /-- `first + 16`. -/
 def f16 : Sym := .bin .add .W64 (.bin .shl .W64 (.var 3) (.lit 4)) (.lit 16)
@@ -60,42 +60,48 @@ def endS : Sym :=
 def shl4S (x : Sym) : Sym := .bin .shl .W64 x (.lit 4)
 def halfS (x : Sym) : Sym := .bin .shr .W64 x (.lit 1)
 
-/-- A step's test: the run probed ends past `2 first`, the base kept. -/
-def keepS : SBool :=
-  .and (.not (.cmp .ult .W64 (.load 17 8 8) row0)) (.not (.cmp .eq .W64 (.load 17 8 8) row0))
+/-- A step's test: the run probed ends past the key (`2 first` for the identity's runs, `first` for
+the identity pairs'), the base kept. -/
+def keepS (key : Sym) : SBool :=
+  .and (.not (.cmp .ult .W64 (.load 17 8 8) key)) (.not (.cmp .eq .W64 (.load 17 8 8) key))
 
 /-- A step's new base, size, half and middle. -/
-def baseS : Sym := .ite keepS (.var 34) (.var 36)
+def baseS (key : Sym) : Sym := .ite (keepS key) (.var 34) (.var 36)
 def szS : Sym := .bin .sub .W64 (.var 37) (.var 35)
-def midS : Sym := .bin .add .W64 (halfS szS) baseS
+def midS (key : Sym) : Sym := .bin .add .W64 (halfS szS) (baseS key)
 
-/-- The last step's result: the base, plus one when its run ends at or before `2 first`. -/
-def finS : Sym := .bin .sub .W64 (.bin .sub .W64 (.var 36) (.lit 18446744073709551615))
-  (.ite (.cmp .ult .W64 row0 (.load 17 8 8)) (.lit 1) (.lit 0))
+/-- A step's size test: more than one run left. -/
+def moreS : SBool := .and (.not (.cmp .ult .W64 szS (.lit 1))) (.not (.cmp .eq .W64 szS (.lit 1)))
+
+/-- The last step's result: the base, plus one when its run ends at or before the key. -/
+def finS (key : Sym) : Sym := .bin .sub .W64 (.bin .sub .W64 (.var 36) (.lit 18446744073709551615))
+  (.ite (.cmp .ult .W64 key (.load 17 8 8)) (.lit 1) (.lit 0))
 
 /-- The task's ghosts, set at `f`'s edges: the last pair, the rows' end, the address of the rows'
 word, the runs' count and buffer. -/
-def σT : List (Nat × Sym) := [(32, stopS), (33, endS), (60, .load 2 8 8), (61, lenS), (62, ptrS)]
+def σT : List (Nat × Sym) := [(32, stopS), (33, endS), (60, .load 2 8 8), (61, lenS 11), (62, ptrS 11)]
 
-def σF0 : List (Nat × Sym) := (36, lenS) :: σT
-def σF1 : List (Nat × Sym) := [(36, .lit 0), (38, .lit 0), (39, .bin .add .W64 ptrS (.lit 0))] ++ σT
+def σF0 : List (Nat × Sym) := (36, lenS 11) :: σT
+def σF1 : List (Nat × Sym) := [(36, .lit 0), (38, .lit 0), (39, .bin .add .W64 (ptrS 11) (.lit 0))] ++ σT
 def σF2 : List (Nat × Sym) :=
-  [(34, .lit 0), (35, halfS lenS), (36, halfS lenS), (37, lenS), (38, shl4S (halfS lenS)),
-    (39, .bin .add .W64 ptrS (shl4S (halfS lenS)))] ++ σT
+  [(34, .lit 0), (35, halfS (lenS 11)), (36, halfS (lenS 11)), (37, lenS 11), (38, shl4S (halfS (lenS 11))),
+    (39, .bin .add .W64 (ptrS 11) (shl4S (halfS (lenS 11))))] ++ σT
 def σP0 : List (Nat × Sym) :=
-  [(34, baseS), (35, halfS szS), (36, midS), (37, szS), (38, shl4S midS), (39, .bin .add .W64 (.var 62) (shl4S midS))]
-def σP1 : List (Nat × Sym) := [(36, baseS), (38, shl4S baseS), (39, .bin .add .W64 (.var 62) (shl4S baseS))]
-def σE : List (Nat × Sym) := [(36, finS)]
+  [(34, baseS row0), (35, halfS szS), (36, midS row0), (37, szS), (38, shl4S (midS row0)),
+    (39, .bin .add .W64 (.var 62) (shl4S (midS row0)))]
+def σP1 : List (Nat × Sym) :=
+  [(36, baseS row0), (38, shl4S (baseS row0)), (39, .bin .add .W64 (.var 62) (shl4S (baseS row0)))]
+def σFin : List (Nat × Sym) := [(36, finS row0)]
 
 /-- The regions' kinds at a probe. -/
 def ksP : List Kd := ksB ++ [.rd]
 
-theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by heavy_decide
-theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by heavy_decide
-theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by heavy_decide
-theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by heavy_decide
-theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by heavy_decide
-theorem eE : edgeOk2 σE f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by heavy_decide
+theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by decide +kernel
+theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by decide +kernel
+theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by decide +kernel
+theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by decide +kernel
+theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by decide +kernel
+theorem eE : edgeOk2 σFin f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by decide +kernel
 
 theorem p1_kinds : kindsOk p1 ksP 17 = true := by decide +kernel
 theorem f1_kinds : kindsOk f1 ksP 17 = true := by decide +kernel
@@ -112,25 +118,32 @@ def TQ (pairs rows index : Nat) (m0 : MachineData) (g : Nat → BitVec 64) : Pro
     (g 33).toNat = min (2 * min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs) rows ∧
     g 60 = objA m0 1
 
-/-- The first search's runs: their count (ghost 61), their buffer (62). -/
-def SQ (identity : List (Nat × Nat)) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
-  (g 61).toNat = identity.length ∧ g 62 = runsP m0
+/-- The identity pairs' runs' buffer, as the entry's memory holds it. -/
+def pairsP (m0 : MachineData) : BitVec 64 := word m0.dmem (off (objA m0 5) 8)
 
-/-- At a step: the invariant at the base and size (ghosts 34, 37), more than one run left, the half
-(35), the middle (36) and its offset (38). -/
-def Q70 (identity : List (Nat × Nat)) (index : Nat) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
-  BsInv (endsL identity) (32 * index) (g 34).toNat (g 37).toNat ∧ 1 < (g 37).toNat ∧
+/-- A search's runs `ps` at `P`: their count (ghost 61), their buffer (62). -/
+def SQ (ps : List (Nat × Nat)) (P : BitVec 64) (g : Nat → BitVec 64) : Prop :=
+  (g 61).toNat = ps.length ∧ g 62 = P
+
+/-- At a step of the search for the first run of `ps` (at `P`) that ends past `key`: the invariant at
+the base and size (ghosts 34, 37), more than one run left, the half (35), the middle (36) and its
+offset (38). -/
+def Q70 (ps : List (Nat × Nat)) (key : Nat) (P : BitVec 64) (g : Nat → BitVec 64) : Prop :=
+  BsInv (endsL ps) key (g 34).toNat (g 37).toNat ∧ 1 < (g 37).toNat ∧
     (g 35).toNat = (g 37).toNat / 2 ∧ (g 36).toNat = (g 34).toNat + (g 37).toNat / 2 ∧
-    g 38 = BitVec.ofNat 64 (16 * (g 36).toNat) ∧ g 39 = runsP m0 + g 38
+    g 38 = BitVec.ofNat 64 (16 * (g 36).toNat) ∧ g 39 = P + g 38
 
 /-- At the last step: one run left, at the base (ghost 36), its offset (38), the run (39). -/
-def Q78 (identity : List (Nat × Nat)) (index : Nat) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
-  BsInv (endsL identity) (32 * index) (g 36).toNat 1 ∧ g 38 = BitVec.ofNat 64 (16 * (g 36).toNat) ∧
-    g 39 = runsP m0 + g 38
+def Q78 (ps : List (Nat × Nat)) (key : Nat) (P : BitVec 64) (g : Nat → BitVec 64) : Prop :=
+  BsInv (endsL ps) key (g 36).toNat 1 ∧ g 38 = BitVec.ofNat 64 (16 * (g 36).toNat) ∧ g 39 = P + g 38
 
-/-- The search done: ghost 36 counts the runs that end at or before `2 first`. -/
-def Q80 (identity : List (Nat × Nat)) (index : Nat) (g : Nat → BitVec 64) : Prop :=
-  (g 36).toNat = (identity.takeWhile fun r => decide (r.2 ≤ 32 * index)).length
+/-- The search done: ghost 36 counts the runs that end at or before `key`. -/
+def Q80 (ps : List (Nat × Nat)) (key : Nat) (g : Nat → BitVec 64) : Prop :=
+  (g 36).toNat = (ps.takeWhile fun r => decide (r.2 ≤ key)).length
+
+/-- Runs at `P`: their pairs in memory, within the bytes the task reads. -/
+def RunsOk (inp : BitVec 64 → Prop) (m0 : MachineData) (P : BitVec 64) (ps : List (Nat × Nat)) : Prop :=
+  RangesAt m0.dmem P ps ∧ Within inp P (16 * ps.length)
 
 
 end
@@ -199,24 +212,55 @@ theorem env_loads (hpre : FamsPre S pairs rows identity values r identityPairs e
   rw [load_inp hpre hS hB rfl (by rw [b11]) (within_sub hwv (by omega)) h8, BitVec.ofNat_toNat,
     BitVec.setWidth_eq]
 
+/-- The identity's runs at the entry. -/
+theorem env_runs (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+    RunsOk inp m0 (runsP m0) identity := by
+  obtain ⟨-, -, -, -, -, hr, -, hwp⟩ := env_parts hpre
+  exact ⟨hr, hwp⟩
+
+/-- The identity pairs' runs' `Vec` at the entry. -/
+theorem env_pairs (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+    VecAt m0.dmem (objA m0 5) (pairsP m0) identityPairs.length ∧ RunsOk inp m0 (pairsP m0) identityPairs ∧
+      Within inp (objA m0 5) 24 := by
+  obtain ⟨a, b, c, v, x, ip, e, o, -, -, -, -, -, h5, -, -, -, -, -, -, -, ⟨pc, hc, hr, hcw, hpw⟩, -⟩ :=
+    env_m0 hpre
+  have e5 : objA m0 5 = ip := ptr_word h5
+  have ep : pairsP m0 = pc := by
+    obtain ⟨_, -, h8, -⟩ := hc; rw [pairsP, e5]; exact ptr_word h8
+  rw [e5, ep]
+  exact ⟨hc, ⟨hr, hpw⟩, hcw⟩
+
+omit [Host] in
+theorem RunsOk.len {P : BitVec 64} {ps : List (Nat × Nat)} (hR : RunsOk inp m0 P ps) : 16 * ps.length ≤ 2 ^ 64 := by
+  have := hR.1.1; unfold NoWrap at this; omega
+
+/-- **The loads of the identity pairs' runs' `Vec`** (region 14) at a cut from `f` on. -/
+theorem pairs_loads (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+    (hS : 48 ≤ S) {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64}
+    {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) :
+    (A.envAt k g d).load 14 8 8 = pairsP m0 ∧
+      (A.envAt k g d).load 14 16 8 = BitVec.ofNat 64 identityPairs.length := by
+  obtain ⟨⟨cap, -, h8, h16, -⟩, -, hw⟩ := env_pairs hpre
+  have b14 : (A.envAt k g d).base 14 = objA m0 5 := by rw [base_of hA (by decide)]; exact hB.obj 5 (by decide)
+  refine ⟨?_, load_inp hpre hS hB rfl (by rw [b14]) (within_sub hw (by omega)) h16⟩
+  rw [load_inp hpre hS hB rfl (by rw [b14]) (within_sub hw (by omega)) h8, BitVec.ofNat_toNat,
+    BitVec.setWidth_eq]
+
 /-- Run `j`'s end, loaded at offset 8 of a region at run `j`. -/
 theorem end_load (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {env : Env}
-    (h0 : env.mem0 = d.dmem) {rr j : Nat} (hj : j < identity.length)
-    (hb : env.base rr = runsP m0 + BitVec.ofNat 64 (16 * j)) :
-    env.load rr 8 8 = BitVec.ofNat 64 identity[j].2 := by
-  obtain ⟨-, -, -, -, -, hr, -, hwp⟩ := env_parts hpre
-  refine load_inp hpre hS hB h0 (a := off (runsP m0) (16 * j + 8)) ?_ (within_sub hwp (by omega))
-    (hr.2 j hj).2
+    (h0 : env.mem0 = d.dmem) {P : BitVec 64} {ps : List (Nat × Nat)} (hR : RunsOk inp m0 P ps) {rr j : Nat}
+    (hj : j < ps.length) (hb : env.base rr = P + BitVec.ofNat 64 (16 * j)) :
+    env.load rr 8 8 = BitVec.ofNat 64 ps[j].2 := by
+  refine load_inp hpre hS hB h0 (a := off P (16 * j + 8)) ?_ (within_sub hR.2 (by omega)) (hR.1.2 j hj).2
   rw [hb, off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-/-- Run `j` of the identity's: read-only data. -/
-theorem run_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) {j : Nat}
-    (hj : j < identity.length) :
+/-- Run `j`: read-only data. -/
+theorem run_inK {P : BitVec 64} {ps : List (Nat × Nat)} (hR : RunsOk inp m0 P ps) {j : Nat} (hj : j < ps.length) :
     InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 .rd
-      (runsP m0 + BitVec.ofNat 64 (16 * j)) 16 := by
-  obtain ⟨-, -, -, -, -, hr, -, hwp⟩ := env_parts hpre
+      (P + BitVec.ofNat 64 (16 * j)) 16 := by
+  obtain ⟨hr, hwp⟩ := hR
   have hnw := hr.1
   unfold NoWrap at hnw
   have hm := ProverAsm.Bus.X64.Coarsen.ranges_mapped hr
@@ -292,10 +336,10 @@ theorem task_alias {B : Cut2} {loc : Nat} (hBr : B.rs.take 17 = baseRs loc) {g :
   exact (hB.obj 1 (by decide)).symm
 
 /-- A probe's aliases: the rows' word's, and the run probed at the runs' buffer plus `g 38`. -/
-theorem probe_alias {B : Cut2} (hBr : B.rs.take 17 = baseRs 3784) (hB17 : B.rs[17]? = some (39, 16))
+theorem probe_alias {B : Cut2} {loc : Nat} (hBr : B.rs.take 17 = baseRs loc) (hB17 : B.rs[17]? = some (39, 16))
     {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (h60 : g 60 = objA m0 1)
-    (h62 : g 62 = runsP m0) (h39 : g 39 = runsP m0 + g 38) :
+    {P : BitVec 64} (h62 : g 62 = P) (h39 : g 39 = P + g 38) :
     ∀ q ∈ taskAl ++ [((Sym.bin .add .W64 (.var 62) (.var 38)), 17, (0 : Int))],
       q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -314,7 +358,7 @@ theorem tq_f (hpre : FamsPre S pairs rows identity values r identityPairs eq dst
     {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {σ : List (Nat × Sym)} (hl : ∀ j ∈ [32, 33, 60, 61, 62], σ.lookup j = σT.lookup j) :
-    TQ pairs rows index m0 (gOf σ (f.envAt k g d)) ∧ SQ identity m0 (gOf σ (f.envAt k g d)) := by
+    TQ pairs rows index m0 (gOf σ (f.envAt k g d)) ∧ SQ identity (runsP m0) (gOf σ (f.envAt k g d)) := by
   obtain ⟨e9, e10, eP, eL⟩ := env_loads (k := k) (A := f) (loc := 3784) hpre hS rfl hB (d := d)
   obtain ⟨-, -, -, hl'⟩ := sizes hpre
   obtain ⟨hs32, hs33⟩ := stop_end_eval hpre (env := f.envAt k g d) e9 e10 (g3_index hpre hf)
@@ -323,9 +367,9 @@ theorem tq_f (hpre : FamsPre S pairs rows identity values r identityPairs eq dst
   · rw [gOf_lookup (T := stopS) (by rw [hl 32 (by simp)]; rfl)]; exact hs32
   · rw [gOf_lookup (T := endS) (by rw [hl 33 (by simp)]; rfl)]; exact hs33
   · rw [gOf_lookup (T := .load 2 8 8) (by rw [hl 60 (by simp)]; rfl)]; exact hw
-  · rw [gOf_lookup (T := lenS) (by rw [hl 61 (by simp)]; rfl), show lenS.eval (f.envAt k g d) = _ from eL]
+  · rw [gOf_lookup (T := (lenS 11)) (by rw [hl 61 (by simp)]; rfl), show (lenS 11).eval (f.envAt k g d) = _ from eL]
     exact ofNat_toNat_of (by omega)
-  · rw [gOf_lookup (T := ptrS) (by rw [hl 62 (by simp)]; rfl)]; exact eP
+  · rw [gOf_lookup (T := (ptrS 11)) (by rw [hl 62 (by simp)]; rfl)]; exact eP
 
 /-- **From `f` to the search**: done at once with no run, the last step with one, a step with
 more. -/
@@ -336,13 +380,13 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g' st' ∨
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st' ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q78 identity index m0 g) g' st' ∨
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g' st' ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q70 identity index m0 g) g' st') st := by
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g' st') st := by
   have hB := hA.p
   have hf := hA.fixed
   obtain ⟨-, -, eP, eL⟩ := env_loads (k := k) (A := f) (loc := 3784) hpre (by omega) rfl hB (d := st.data)
@@ -361,7 +405,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksB e1_kinds rfl
       (fun j b len hj h => absurd (no_new (B := e1) rfl hj h) id) (fun hB' => task_alias rfl hB' tq.2.2)
       (fun q hq => by cases hq) ⟨tq, sq, ?_⟩)⟩
-    rw [Q80, gOf_lookup (T := lenS) rfl, show lenS.eval (f.envAt k g st.data) = _ from eL, hL, h0,
+    rw [Q80, gOf_lookup (T := (lenS 11)) rfl, show (lenS 11).eval (f.envAt k g st.data) = _ from eL, hL, h0,
       List.length_eq_zero_iff.mp h0]
     rfl
   · -- one run: the last step
@@ -372,7 +416,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       exact ofNat_beq (by omega) (by decide) this
     obtain ⟨tq, sq⟩ := tq_f (σ := σF1) (k := k) hpre (by omega) hB hf (by decide)
     have g39 : gOf σF1 (f.envAt k g st.data) 39 = runsP m0 + BitVec.ofNat 64 (16 * 0) := by
-      rw [gOf_lookup (T := .bin .add .W64 ptrS (.lit 0)) rfl]
+      rw [gOf_lookup (T := .bin .add .W64 (ptrS 11) (.lit 0)) rfl]
       show BinOp.apply .add .W64 ((f.envAt k g st.data).load 11 8 8) (BitVec.ofNat 64 0) = _
       rw [add64, eP]
     have g38 : gOf σF1 (f.envAt k g st.data) 38 = 0#64 := rfl
@@ -384,7 +428,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       (fun q hq => by cases hq) ⟨tq, sq, ?_, by rw [g38, g36], by rw [g39, g38]⟩))⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := f1) rfl hj h
       rw [g39]
-      exact ⟨run_inK hpre (by omega), by decide⟩
+      exact ⟨run_inK (env_runs hpre) (by omega), by decide⟩
     · rw [g36]
       have := bs_init (l := endsL identity) (32 * index) (by simp [endsL, h1])
       simpa [endsL, h1] using this
@@ -398,25 +442,25 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       have n0 : identity.length ≠ 0 := fun h => by rw [h] at c2; exact absurd c2 (by decide)
       omega
     obtain ⟨tq, sq⟩ := tq_f (σ := σF2) (k := k) hpre (by omega) hB hf (by decide)
-    have eh : ((halfS lenS).eval (f.envAt k g st.data)).toNat = identity.length / 2 := by
+    have eh : ((halfS (lenS 11)).eval (f.envAt k g st.data)).toNat = identity.length / 2 := by
       show (BinOp.apply .shr .W64 ((f.envAt k g st.data).load 11 16 8) 1#64).toNat = _
       rw [shr1, shr1_toNat, eL, hL]
-    have e38 : (shl4S (halfS lenS)).eval (f.envAt k g st.data) = BitVec.ofNat 64 (16 * (identity.length / 2)) := by
+    have e38 : (shl4S (halfS (lenS 11))).eval (f.envAt k g st.data) = BitVec.ofNat 64 (16 * (identity.length / 2)) := by
       apply BitVec.eq_of_toNat_eq
-      show (BinOp.apply .shl .W64 ((halfS lenS).eval (f.envAt k g st.data)) 4#64).toNat = _
+      show (BinOp.apply .shl .W64 ((halfS (lenS 11)).eval (f.envAt k g st.data)) 4#64).toNat = _
       rw [shl4, shl4_toNat _ (by rw [eh]; omega), eh, ofNat_toNat_of (by omega)]
     have g38 : gOf σF2 (f.envAt k g st.data) 38 = BitVec.ofNat 64 (16 * (identity.length / 2)) := by
-      rw [gOf_lookup (T := shl4S (halfS lenS)) rfl, e38]
+      rw [gOf_lookup (T := shl4S (halfS (lenS 11))) rfl, e38]
     have g39 : gOf σF2 (f.envAt k g st.data) 39 = runsP m0 + BitVec.ofNat 64 (16 * (identity.length / 2)) := by
-      rw [gOf_lookup (T := .bin .add .W64 ptrS (shl4S (halfS lenS))) rfl]
-      show BinOp.apply .add .W64 ((f.envAt k g st.data).load 11 8 8) ((shl4S (halfS lenS)).eval _) = _
+      rw [gOf_lookup (T := .bin .add .W64 (ptrS 11) (shl4S (halfS (lenS 11)))) rfl]
+      show BinOp.apply .add .W64 ((f.envAt k g st.data).load 11 8 8) ((shl4S (halfS (lenS 11))).eval _) = _
       rw [add64, eP, e38]
     have g37 : (gOf σF2 (f.envAt k g st.data) 37).toNat = identity.length := by
-      rw [gOf_lookup (T := lenS) rfl, show lenS.eval (f.envAt k g st.data) = _ from eL, hL]
+      rw [gOf_lookup (T := (lenS 11)) rfl, show (lenS 11).eval (f.envAt k g st.data) = _ from eL, hL]
     have g36 : (gOf σF2 (f.envAt k g st.data) 36).toNat = identity.length / 2 := by
-      rw [gOf_lookup (T := halfS lenS) rfl, eh]
+      rw [gOf_lookup (T := halfS (lenS 11)) rfl, eh]
     have g35 : (gOf σF2 (f.envAt k g st.data) 35).toNat = identity.length / 2 := by
-      rw [gOf_lookup (T := halfS lenS) rfl, eh]
+      rw [gOf_lookup (T := halfS (lenS 11)) rfl, eh]
     have g34 : (gOf σF2 (f.envAt k g st.data) 34).toNat = 0 := rfl
     refine .done _ ⟨_, .inr (.inr (fstep hpre hS hA id (A := f) (B := p1) (locA := 3784) (locB := 3784) rfl rfl
       ⟨by decide, le_rfl⟩ rfl rfl hm hpc eF2 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP p1_kinds rfl
@@ -424,7 +468,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       (fun q hq => by cases hq) ⟨tq, sq, ?_, by omega, by omega, by omega, by rw [g38, g36], by rw [g39, g38]⟩))⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := p1) rfl hj h
       rw [g39]
-      exact ⟨run_inK hpre (by omega), by decide⟩
+      exact ⟨run_inK (env_runs hpre) (by omega), by decide⟩
     · rw [g34, g37]
       have := bs_init (l := endsL identity) (32 * index) (by simp [endsL]; omega)
       simpa [endsL] using this
@@ -433,8 +477,8 @@ omit [Host] in
 /-- The task's ghosts, kept by an edge that sets none of them. -/
 theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat → BitVec 64} (hv : env.vars = g)
     (h : [32, 33, 60, 61, 62].all (fun j => σ.lookup j == none) = true)
-    (tq : TQ pairs rows index m0 g) (sq : SQ identity m0 g) :
-    TQ pairs rows index m0 (gOf σ env) ∧ SQ identity m0 (gOf σ env) := by
+    (tq : TQ pairs rows index m0 g) {ps : List (Nat × Nat)} {P : BitVec 64} (sq : SQ ps P g) :
+    TQ pairs rows index m0 (gOf σ env) ∧ SQ ps P (gOf σ env) := by
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨k32, k33, k60, k61, k62⟩ := h
   rw [TQ, SQ, gOf_keep k32, gOf_keep k33, gOf_keep k60, gOf_keep k61, gOf_keep k62, hv]
@@ -469,123 +513,151 @@ theorem fin_toNat (x s e : BitVec 64) (hx : x.toNat + 1 < 2 ^ 64) :
 /-- The probe's end, at a cut whose region 17 is run `j`. -/
 theorem probe_end (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {B : Cut2} (hB17 : B.rs[17]? = some (39, 16)) {g : Nat → BitVec 64} {d : MachineData}
-    (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {j : Nat}
-    (hj : j < identity.length) (h39 : g 39 = runsP m0 + BitVec.ofNat 64 (16 * j)) :
-    (B.envAt k g d).load 17 8 8 = BitVec.ofNat 64 identity[j].2 ∧ identity[j].2 < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, hr, -, -⟩ := env_parts hpre
-  refine ⟨end_load hpre hS hB rfl hj ?_, (hr.2 j hj).2.1⟩
+    (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {P : BitVec 64}
+    {ps : List (Nat × Nat)} (hR : RunsOk inp m0 P ps) {j : Nat} (hj : j < ps.length)
+    (h39 : g 39 = P + BitVec.ofNat 64 (16 * j)) :
+    (B.envAt k g d).load 17 8 8 = BitVec.ofNat 64 ps[j].2 ∧ ps[j].2 < 2 ^ 64 := by
+  refine ⟨end_load hpre hS hB rfl hR hj ?_, (hR.1.2 j hj).2.1⟩
   have : (B.regions g)[17]? = some (g 39, 16) := by rw [Cut.regions_get, hB17]; rfl
   rw [Env.base_eq (env := B.envAt k g d) this, h39]
+
+omit [Host] in
+/-- **A probe's arithmetic**: the run probed, `ps[base + size / 2]`, against the key; with more than
+one run left the invariant at the new base and size, else at the last step. -/
+theorem probe_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+    {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
+    (hq : Q70 ps kN P g) (h62 : g 62 = P) (hk : (key.eval env).toNat = kN)
+    (hE : ∀ j (hj : j < ps.length), j = (g 34).toNat + (g 37).toNat / 2 →
+      env.load 17 8 8 = BitVec.ofNat 64 ps[j].2 ∧ ps[j].2 < 2 ^ 64) :
+    (moreS.eval env = true → ∀ g' : Nat → BitVec 64, g' 34 = (baseS key).eval env →
+      g' 35 = (halfS szS).eval env → g' 36 = (midS key).eval env → g' 37 = szS.eval env →
+      g' 38 = (shl4S (midS key)).eval env → g' 39 = (Sym.bin .add .W64 (.var 62) (shl4S (midS key))).eval env →
+      Q70 ps kN P g' ∧ (g' 37).toNat < (g 37).toNat ∧ ∃ j < ps.length, g' 39 = P + BitVec.ofNat 64 (16 * j)) ∧
+    (moreS.eval env = false → ∀ g' : Nat → BitVec 64, g' 36 = (baseS key).eval env →
+      g' 38 = (shl4S (baseS key)).eval env →
+      g' 39 = (Sym.bin .add .W64 (.var 62) (shl4S (baseS key))).eval env →
+      Q78 ps kN P g' ∧ ∃ j < ps.length, g' 39 = P + BitVec.ofNat 64 (16 * j)) := by
+  obtain ⟨hinv, hsz, h35, h36, -, -⟩ := hq
+  obtain ⟨hmid, hinv'⟩ := bs_step (sorted_endsL hs) hinv hsz
+  have hml : (g 34).toNat + (g 37).toNat / 2 < ps.length := by simpa [endsL] using hmid
+  obtain ⟨hE, he64⟩ := hE _ hml rfl
+  have hkeep : (keepS key).eval env = decide (kN < ps[(g 34).toNat + (g 37).toNat / 2].2) := by
+    show (!CmpOp.apply .ult .W64 (env.load 17 8 8) (key.eval env) &&
+      !CmpOp.apply .eq .W64 (env.load 17 8 8) (key.eval env)) = _
+    rw [ult64, eq64, keep_iff, hE, hk, ofNat_toNat_of he64]
+  have ebase : ((baseS key).eval env).toNat = if kN < ps[(g 34).toNat + (g 37).toNat / 2].2 then
+      (g 34).toNat else (g 34).toNat + (g 37).toNat / 2 := by
+    show (if (keepS key).eval env = true then env.vars 34 else env.vars 36).toNat = _
+    rw [hkeep, hv]
+    by_cases h : kN < ps[(g 34).toNat + (g 37).toNat / 2].2 <;> simp [h, h36]
+  have esz : (szS.eval env).toNat = (g 37).toNat - (g 37).toNat / 2 := by
+    show (BinOp.apply .sub .W64 (env.vars 37) (env.vars 35)).toNat = _
+    rw [hv, sub64, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, h35]; omega), h35]
+  have ehalf : ((halfS szS).eval env).toNat = ((g 37).toNat - (g 37).toNat / 2) / 2 := by
+    show (BinOp.apply .shr .W64 (szS.eval env) 1#64).toNat = _
+    rw [shr1, shr1_toNat, esz]
+  rw [endsL_getD hml, ← ebase, ← esz] at hinv'
+  have hlo : ((baseS key).eval env).toNat + (szS.eval env).toNat ≤ ps.length := by
+    have := hinv'.2.1; simpa only [endsL, List.length_map] using this
+  have emid : ((midS key).eval env).toNat = ((baseS key).eval env).toNat + (szS.eval env).toNat / 2 := by
+    show (BinOp.apply .add .W64 ((halfS szS).eval env) ((baseS key).eval env)).toNat = _
+    rw [add64, add_toNat (by rw [ehalf]; omega), ehalf, esz]; omega
+  have e38 : ∀ T : Sym, (T.eval env).toNat < ps.length →
+      (shl4S T).eval env = BitVec.ofNat 64 (16 * (T.eval env).toNat) := fun T hT => by
+    apply BitVec.eq_of_toNat_eq
+    show (BinOp.apply .shl .W64 (T.eval env) 4#64).toNat = _
+    rw [shl4, shl4_toNat _ (by omega), ofNat_toNat_of (by omega)]
+  have e39 : ∀ T : Sym, (T.eval env).toNat < ps.length →
+      (Sym.bin .add .W64 (.var 62) (shl4S T)).eval env = P + BitVec.ofNat 64 (16 * (T.eval env).toNat) :=
+    fun T hT => by
+      show BinOp.apply .add .W64 (env.vars 62) ((shl4S T).eval env) = _
+      rw [hv, add64, h62, e38 T hT]
+  refine ⟨fun hc g' e34 e35 e36 e37 e38' e39' => ?_, fun hc g' e36 e38' e39' => ?_⟩
+  · have hsz' : 1 < (szS.eval env).toNat := by
+      change (!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 1) &&
+        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 1)) = true at hc
+      rw [ult64, eq64, keep_iff] at hc
+      simpa using hc
+    have hmid' : ((midS key).eval env).toNat < ps.length := by rw [emid]; omega
+    have g38 : g' 38 = BitVec.ofNat 64 (16 * ((midS key).eval env).toNat) := by rw [e38', e38 _ hmid']
+    have g39 : g' 39 = P + BitVec.ofNat 64 (16 * ((midS key).eval env).toNat) := by rw [e39', e39 _ hmid']
+    refine ⟨⟨by rw [e34, e37]; exact hinv', by rw [e37]; exact hsz', by rw [e35, e37, ehalf, esz],
+      by rw [e36, e34, e37, emid], by rw [g38, e36], by rw [g39, g38]⟩, by rw [e37, esz]; omega, _, hmid', g39⟩
+  · have hsz1 : (szS.eval env).toNat = 1 := by
+      change (!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 1) &&
+        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 1)) = false at hc
+      rw [ult64, eq64, keep_iff] at hc
+      have h1 := hinv'.1
+      simp only [decide_eq_false_iff_not] at hc
+      simp only [BitVec.toNat_ofNat] at hc
+      omega
+    have hb' : ((baseS key).eval env).toNat < ps.length := by omega
+    rw [hsz1] at hinv'
+    have g38 : g' 38 = BitVec.ofNat 64 (16 * ((baseS key).eval env).toNat) := by rw [e38', e38 _ hb']
+    have g39 : g' 39 = P + BitVec.ofNat 64 (16 * ((baseS key).eval env).toNat) := by rw [e39', e39 _ hb']
+    exact ⟨⟨by rw [e36]; exact hinv', by rw [g38, e36], by rw [g39, g38]⟩, _, hb', g39⟩
+
+omit [Host] in
+/-- **The last step's arithmetic**: the count of the runs that end at or before the key. -/
+theorem last_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+    {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
+    (hq : Q78 ps kN P g) (hk : (key.eval env).toNat = kN)
+    (hE : ∀ j (hj : j < ps.length), j = (g 36).toNat →
+      env.load 17 8 8 = BitVec.ofNat 64 ps[j].2 ∧ ps[j].2 < 2 ^ 64) :
+    ((finS key).eval env).toNat = (ps.takeWhile fun r => decide (r.2 ≤ kN)).length := by
+  have hfin := bs_final (sorted_endsL hs) hq.1
+  have hlo : (g 36).toNat < ps.length := by have := hq.1.2.1; simp [endsL] at this; omega
+  rw [endsL_getD hlo, pp_endsL] at hfin
+  obtain ⟨hE, he64⟩ := hE _ hlo rfl
+  rw [hfin]
+  show (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 36) (BitVec.ofNat 64 18446744073709551615))
+    (if CmpOp.apply .ult .W64 (key.eval env) (env.load 17 8 8) = true then BitVec.ofNat 64 1
+      else BitVec.ofNat 64 0)).toNat = _
+  rw [hv, fin_toNat _ _ _ (by omega), hE, hk, ofNat_toNat_of he64]
 
 /-- **A step of the search**: another step, its size smaller, or the last step. -/
 theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-        TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q70 identity index m0 g) g st) :
+        TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q70 identity index m0 g) g' st' ∧
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g' st' ∧
         (g' 37).toNat < (g 37).toNat) ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q78 identity index m0 g) g' st') st := by
-  obtain ⟨hB, tq, sq, hinv, hsz, h35, h36, h38, h39⟩ := hA.p
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g' st') st := by
+  obtain ⟨hB, tq, sq, hq⟩ := hA.p
   have hf := hA.fixed
-  have hs := sorted_endsL hpre.2.2.2.2.1
-  obtain ⟨hmid, hinv'⟩ := bs_step hs hinv hsz
-  have hml : (g 34).toNat + (g 37).toNat / 2 < identity.length := by simpa [endsL] using hmid
   obtain ⟨h16, hp59, -, hl⟩ := sizes hpre
   let env := p1.envAt k g st.data
-  obtain ⟨hE, he64⟩ := probe_end (k := k) (B := p1) hpre (by omega) rfl hB hml
-    (by rw [h39, h38, h36])
-  have e0 := row0_toNat (env := env) (g3_index hpre hf) (by omega)
-  have hkeep : keepS.eval env = decide (32 * index < identity[(g 34).toNat + (g 37).toNat / 2].2) := by
-    show (!CmpOp.apply .ult .W64 (env.load 17 8 8) (row0.eval env) && !CmpOp.apply .eq .W64 (env.load 17 8 8)
-      (row0.eval env)) = _
-    rw [ult64, eq64, keep_iff, hE, e0, ofNat_toNat_of he64]
-  have ebase : (baseS.eval env).toNat = if 32 * index < identity[(g 34).toNat + (g 37).toNat / 2].2 then
-      (g 34).toNat else (g 34).toNat + (g 37).toNat / 2 := by
-    show (if keepS.eval env = true then g 34 else g 36).toNat = _
-    rw [hkeep]
-    by_cases h : 32 * index < identity[(g 34).toNat + (g 37).toNat / 2].2 <;> simp [h, h36]
-  have esz : (szS.eval env).toNat = (g 37).toNat - (g 37).toNat / 2 := by
-    show (BinOp.apply .sub .W64 (g 37) (g 35)).toNat = _
-    rw [sub64, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, h35]; omega), h35]
-  have ehalf : ((halfS szS).eval env).toNat = ((g 37).toNat - (g 37).toNat / 2) / 2 := by
-    show (BinOp.apply .shr .W64 (szS.eval env) 1#64).toNat = _
-    rw [shr1, shr1_toNat, esz]
-  rw [endsL_getD hml, ← ebase, ← esz] at hinv'
-  have hlo : (baseS.eval env).toNat + (szS.eval env).toNat ≤ identity.length := by
-    have := hinv'.2.1; simpa only [endsL, List.length_map] using this
-  have emid : (midS.eval env).toNat = (baseS.eval env).toNat + (szS.eval env).toNat / 2 := by
-    show (BinOp.apply .add .W64 ((halfS szS).eval env) (baseS.eval env)).toNat = _
-    rw [add64, add_toNat (by rw [ehalf]; omega), ehalf, esz]; omega
-  have e38 : ∀ T : Sym, (T.eval env).toNat < identity.length →
-      (shl4S T).eval env = BitVec.ofNat 64 (16 * (T.eval env).toNat) := fun T hT => by
-    apply BitVec.eq_of_toNat_eq
-    show (BinOp.apply .shl .W64 (T.eval env) 4#64).toNat = _
-    rw [shl4, shl4_toNat _ (by omega), ofNat_toNat_of (by omega)]
-  have e39 : ∀ T : Sym, (T.eval env).toNat < identity.length →
-      (Sym.bin .add .W64 (.var 62) (shl4S T)).eval env = runsP m0 + BitVec.ofNat 64 (16 * (T.eval env).toNat) :=
-    fun T hT => by
-      show BinOp.apply .add .W64 (g 62) ((shl4S T).eval env) = _
-      rw [add64, sq.2, e38 T hT]
+  obtain ⟨more, last⟩ := probe_vals (env := env) (g := g) (key := row0) rfl hpre.2.2.2.2.1 hl hq sq.2
+    (row0_toNat (g3_index hpre hf) (by omega))
+    (fun j hj e => probe_end (k := k) (B := p1) hpre (by omega) rfl hB (env_runs hpre) hj
+      (by rw [hq.2.2.2.2.2, hq.2.2.2.2.1, hq.2.2.2.1, ← e]))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · -- more than one run left
-    have hsz' : 1 < (szS.eval env).toNat := by
-      have := hc.1
-      change (!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 1) &&
-        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 1)) = true at this
-      rw [ult64, eq64, keep_iff] at this
-      simpa using this
-    have hmid' : (midS.eval env).toNat < identity.length := by rw [emid]; omega
+  · obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP0 env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
+      (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
     obtain ⟨tq', sq'⟩ := tq_keep (σ := σP0) (env := env) rfl (by decide) tq sq
-    have g38 : gOf σP0 env 38 = BitVec.ofNat 64 (16 * (midS.eval env).toNat) := by
-      rw [gOf_lookup (T := shl4S midS) rfl, e38 _ hmid']
-    have g39 : gOf σP0 env 39 = runsP m0 + BitVec.ofNat 64 (16 * (midS.eval env).toNat) := by
-      rw [gOf_lookup (T := .bin .add .W64 (.var 62) (shl4S midS)) rfl, e39 _ hmid']
     refine .done _ ⟨_, .inl ⟨fstep hpre hS hA (fun h => h.1) (A := p1) (B := p1) (locA := 3784) (locB := 3784)
       rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP p1_kinds rfl
-      (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 (by rw [g39, g38]))
-      (fun q hq => by cases hq) ⟨tq', sq', ?_, ?_, ?_, ?_, g38.trans (by rw [gOf_lookup (T := midS) rfl]),
-        by rw [g39, g38]⟩, ?_⟩⟩
-    · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := p1) rfl hj h
-      rw [g39]
-      exact ⟨run_inK hpre hmid', by decide⟩
-    · rw [gOf_lookup (T := baseS) rfl, gOf_lookup (T := szS) rfl]; exact hinv'
-    · rw [gOf_lookup (T := szS) rfl]; exact hsz'
-    · rw [gOf_lookup (T := halfS szS) rfl, gOf_lookup (T := szS) rfl, ehalf, esz]
-    · rw [gOf_lookup (T := midS) rfl, gOf_lookup (T := baseS) rfl, gOf_lookup (T := szS) rfl, emid]
-    · rw [gOf_lookup (T := szS) rfl, esz]; omega
-  · -- one run left: the last step
-    have hsz1 : (szS.eval env).toNat = 1 := by
-      have := hc.1
-      change (!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 1) &&
-        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 1)) = false at this
-      rw [ult64, eq64, keep_iff] at this
-      have h1 := hinv'.1
-      simp only [decide_eq_false_iff_not] at this
-      simp only [BitVec.toNat_ofNat] at this
-      omega
-    have hb' : (baseS.eval env).toNat < identity.length := by omega
-    rw [hsz1] at hinv'
+      (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 hq'.2.2.2.2.2)
+      (fun q hq => by cases hq) ⟨tq', sq', hq'⟩, hlt⟩⟩
+    obtain ⟨rfl, rfl, rfl⟩ := one_new (B := p1) rfl hj h
+    rw [e39]
+    exact ⟨run_inK (env_runs hpre) hjm, by decide⟩
+  · obtain ⟨hq', jm, hjm, e39⟩ := last hc.1 (gOf σP1 env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
     obtain ⟨tq', sq'⟩ := tq_keep (σ := σP1) (env := env) rfl (by decide) tq sq
-    have g38 : gOf σP1 env 38 = BitVec.ofNat 64 (16 * (baseS.eval env).toNat) := by
-      rw [gOf_lookup (T := shl4S baseS) rfl, e38 _ hb']
-    have g39 : gOf σP1 env 39 = runsP m0 + BitVec.ofNat 64 (16 * (baseS.eval env).toNat) := by
-      rw [gOf_lookup (T := .bin .add .W64 (.var 62) (shl4S baseS)) rfl, e39 _ hb']
     refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := p1) (B := f1) (locA := 3784) (locB := 3784)
       rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eP1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksP f1_kinds rfl
-      (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 (by rw [g39, g38]))
-      (fun q hq => by cases hq) ⟨tq', sq', ?_, g38.trans (by rw [gOf_lookup (T := baseS) rfl]),
-        by rw [g39, g38]⟩)⟩
-    · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := f1) rfl hj h
-      rw [g39]
-      exact ⟨run_inK hpre hb', by decide⟩
-    · rw [gOf_lookup (T := baseS) rfl]; exact hinv'
+      (fun j b len hj h => ?_) (fun hB' => probe_alias rfl rfl hB' tq'.2.2 sq'.2 hq'.2.2)
+      (fun q hq => by cases hq) ⟨tq', sq', hq'⟩)⟩
+    obtain ⟨rfl, rfl, rfl⟩ := one_new (B := f1) rfl hj h
+    rw [e39]
+    exact ⟨run_inK (env_runs hpre) hjm, by decide⟩
 
 /-- **The search's last step**: done, ghost 36 the count of the runs that end at or before
 `2 first`. -/
@@ -593,33 +665,27 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-        TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q78 identity index m0 g) g st) :
+        TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-          TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g' st') st := by
-  obtain ⟨hB, tq, sq, hinv, h38, h39⟩ := hA.p
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st') st := by
+  obtain ⟨hB, tq, sq, hq⟩ := hA.p
   have hf := hA.fixed
-  have hs := sorted_endsL hpre.2.2.2.2.1
-  have hfin := bs_final hs hinv
-  have hlo : (g 36).toNat < identity.length := by have := hinv.2.1; simp [endsL] at this; omega
-  rw [endsL_getD hlo, pp_endsL] at hfin
   obtain ⟨h16, hp59, -, hl⟩ := sizes hpre
   let env := f1.envAt k g st.data
-  obtain ⟨hE, he64⟩ := probe_end (k := k) (B := f1) hpre (by omega) rfl hB hlo (by rw [h39, h38])
-  have e0 := row0_toNat (env := env) (g3_index hpre hf) (by omega)
+  have hfin := last_vals (env := env) (g := g) (key := row0) rfl hpre.2.2.2.2.1 hl hq
+    (row0_toNat (g3_index hpre hf) (by omega))
+    (fun j hj e => probe_end (k := k) (B := f1) hpre (by omega) rfl hB (env_runs hpre) hj (by rw [hq.2.2, hq.2.1, ← e]))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  obtain ⟨tq', sq'⟩ := tq_keep (σ := σE) (env := env) rfl (by decide) tq sq
+  obtain ⟨tq', sq'⟩ := tq_keep (σ := σFin) (env := env) rfl (by decide) tq sq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f1) (B := e1) (locA := 3784) (locB := 3784)
     rfl rfl ⟨by decide, le_rfl⟩ rfl rfl hm hpc eE (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq) (by decide) (by decide) (by decide) ksB e1_kinds rfl
     (fun j b len hj h => absurd (no_new (B := e1) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
     (fun q hq => by cases hq) ⟨tq', sq', ?_⟩⟩
-  rw [Q80, gOf_lookup (T := finS) rfl, hfin]
-  show (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (g 36) (BitVec.ofNat 64 18446744073709551615))
-    (if CmpOp.apply .ult .W64 (row0.eval env) (env.load 17 8 8) = true then BitVec.ofNat 64 1
-      else BitVec.ofNat 64 0)).toNat = _
-  rw [fin_toNat _ _ _ (by omega), hE, e0, ofNat_toNat_of he64]
+  rw [Q80, gOf_lookup (T := finS row0) rfl]
+  exact hfin
 
 end
 

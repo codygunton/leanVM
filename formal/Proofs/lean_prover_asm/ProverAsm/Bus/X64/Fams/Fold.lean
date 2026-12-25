@@ -1,9 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Fams.Search
+public import ProverAsm.Bus.X64.FoldWindow.Iter
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Model.Gkr.Products.Rows
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
@@ -70,13 +70,15 @@ structure FA (identity : List (Nat × Nat)) (index : Nat) (m0 : MachineData) (g 
   g63 : g 63 = objA m0 3
   g64 : g 64 = objA m0 4
 
-/-- The runs read: `j` of them (RDI, ghost 43, at run `j`), the last one kept when `keep` (R13,
-ghost 42, at run `j - 1`); the runs before the kept one end at or before `pos`. -/
+/-- The runs read, from `pos`: the next run `κ` (`Ahead`), RDI (ghost 43) at it; or, when the run
+is kept, R13 (ghost 42) at it, RDI past it, the run from `pos` on; or none left, R13 zero. -/
 def RunsAt (identity : List (Nat × Nat)) (m0 : MachineData) (g : Nat → BitVec 64) (pos : Nat)
     (keep : Bool) : Prop :=
-  ∃ j ≤ identity.length, g 43 = runsP m0 + BitVec.ofNat 64 (16 * j) ∧
-    (keep = true → 1 ≤ j ∧ g 42 = runsP m0 + BitVec.ofNat 64 (16 * (j - 1))) ∧
-    ∀ i < (if keep then j - 1 else j), (identity.getD i (0, 0)).2 ≤ pos
+  ∃ κ, ProverAsm.Bus.X64.FoldWindow.Ahead identity pos κ ∧
+    (keep = false → g 43 = runsP m0 + BitVec.ofNat 64 (16 * κ)) ∧
+    (keep = true → (∃ hκ : κ < identity.length, g 42 = runsP m0 + BitVec.ofNat 64 (16 * κ) ∧
+        g 43 = runsP m0 + BitVec.ofNat 64 (16 * (κ + 1)) ∧ pos ≤ identity[κ].1) ∨
+      (κ = identity.length ∧ g 42 = 0#64 ∧ g 43 = runsP m0 + BitVec.ofNat 64 (16 * κ)))
 
 /-- The fold's head: the row `pos` (ghost 40) from `2 first`, below the rows' end; the runs read,
 kept by RDX's bit 0 (ghost 41); the stage written up to `pos`. -/
@@ -107,11 +109,11 @@ def σH0 : List (Nat × Sym) :=
     (45, .bin .add .W64 (.lit 776) (.bin .add .W64 (.ptr 7 0) (.un .neg .W64 m3072))),
     (46, .bin .add .W64 (.var 62) (.bin .shl .W64 (.var 61) (.lit 4))), (63, .load 2 24 8), (64, .load 2 32 8)]
 
-theorem eM0 : edgeOk2 [] e1 ms 17 wE1.S0 limF = true := by heavy_decide
-theorem eH0 : edgeOk2 σH0 e1 h 17 wE1.S1 limF = true := by heavy_decide
+theorem eM0 : edgeOk2 [] e1 ms 17 wE1.S0 limF = true := by decide +kernel
+theorem eH0 : edgeOk2 σH0 e1 h 17 wE1.S1 limF = true := by decide +kernel
 
-theorem h_kinds : kindsOk h ksB 17 = true := by decide +kernel
-theorem ms_kinds : kindsOk ms ksB 17 = true := by decide +kernel
+theorem h_kinds : kindsOk h (ksL 712) 17 = true := by decide +kernel
+theorem ms_kinds : kindsOk ms (ksL 712) 17 = true := by decide +kernel
 
 end
 
@@ -127,7 +129,7 @@ theorem writesWithin_of {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SS
 
 end
 
-section
+public section
 variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
@@ -222,21 +224,9 @@ theorem m3072_eval [Kraken.Labels] {env : Env} : m3072.eval env = BitVec.ofNat 6
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
   omega
 
-/-- The runs before the search's count end at or before `s`. -/
-theorem takeWhile_end {l : List (Nat × Nat)} {s i : Nat}
-    (hi : i < (l.takeWhile fun r => decide (r.2 ≤ s)).length) : (l.getD i (0, 0)).2 ≤ s := by
-  have hp := List.takeWhile_prefix (p := fun r : Nat × Nat => decide (r.2 ≤ s)) (l := l)
-  have hl : i < l.length := lt_of_lt_of_le hi hp.length_le
-  have he := hp.getElem hi
-  have hm := List.all_eq_true.mp (List.all_takeWhile (l := l) (p := fun r : Nat × Nat => decide (r.2 ≤ s))) _
-    (List.getElem_mem hi)
-  rw [he] at hm
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some]
-  simpa using hm
-
 end
 
-section
+public section
 variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
@@ -263,7 +253,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-        TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g st) :
+        TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
@@ -292,7 +282,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     obtain ⟨tq', -⟩ := tq_keep (σ := []) (env := env) rfl (by decide) tq sq
     refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := e1) (B := ms) (locA := 3784) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eM0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-      (by decide) (by decide) (by decide) ksB ms_kinds rfl
+      (by decide) (by decide) (by decide) (ksL 712) ms_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := ms) rfl hj hh) id) (fun hB' => task_alias rfl hB' tq'.2.2)
       (fun q hq => by cases hq) ⟨tq', ?_⟩)⟩
     have hle : (g 33).toNat ≤ 32 * index := by
@@ -324,7 +314,6 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     have g40 : (gOf σH0 env 40).toNat = 32 * index := by rw [gOf_lookup (T := row0) rfl]; exact e0
     have g41 : gOf σH0 env 41 = 0#64 := rfl
     have hj := q80
-    have hjl : (g 36).toNat ≤ identity.length := by rw [hj]; exact (List.takeWhile_sublist _).length_le
     have g43 : gOf σH0 env 43 = runsP m0 + BitVec.ofNat 64 (16 * (g 36).toNat) := by
       rw [gOf_lookup (T := .bin .add .W64 (.var 62) (.bin .shl .W64 (.var 36) (.lit 4))) rfl]
       show BinOp.apply .add .W64 (g 62) (BinOp.apply .shl .W64 (g 36) 4#64) = _
@@ -360,14 +349,13 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
         exact env_word (k := k) (A := e1) (loc := 3784) hpre (by omega) rfl hB hf (j := 4) (by decide)
     refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := e1) (B := h) (locA := 3784) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eH0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-      (by decide) (by decide) (by decide) ksB h_kinds rfl
+      (by decide) (by decide) (by decide) (ksL 712) h_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := h) rfl hj hh) id)
       (fun hB' => fold_alias rfl hB' tq'.2.2 fa.g63 fa.g64)
       (fun q hq => by cases hq) ⟨tq', fa, by rw [g40], by rw [g40]; exact tq'.2.1 ▸ hlt, ?_, ?_⟩)⟩
-    · refine ⟨(g 36).toNat, hjl, g43, by rw [g41]; exact nofun, fun i hi => ?_⟩
-      rw [g41] at hi
-      rw [g40]
-      exact takeWhile_end (by rw [← hj]; simpa using hi)
+    · refine ⟨(g 36).toNat, ?_, fun _ => g43, by rw [g41]; exact nofun⟩
+      rw [g40, hj]
+      exact ProverAsm.Bus.X64.FoldWindow.ahead_init _ identity
     · rw [g40, Nat.sub_self, Nat.mul_zero]
       exact keep hm eH0 rfl
 
