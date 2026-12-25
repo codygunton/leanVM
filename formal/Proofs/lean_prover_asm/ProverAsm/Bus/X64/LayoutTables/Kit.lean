@@ -1,7 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtKeep
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
@@ -403,10 +403,10 @@ theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st : MachineState}
+  {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
 
 /-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+theorem known_byte (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
     (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
     (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
@@ -420,7 +420,7 @@ theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : Machin
   rwa [Env.base_eq hb] at this
 
 /-- **A `usize` the cut knows** at offset `o` of region `r`, which the leaf did not write. -/
-theorem known_usize (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+theorem known_usize (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
     {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) (hn : o + 8 ≤ n)
     (hnone : ∀ i < 8, findWrite r (o + i) Sy.mem = none) :
@@ -474,6 +474,17 @@ theorem holeKept_of_entry {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.d
   HoleKept.of_sameOutside hs fun a h => hk0 a (hR a h)
 
 omit [Kraken.Labels] in
+/-- `holeKept_of_entry` in a function that has called the runtime: the bytes are not the runtime's. -/
+theorem holeKept_of_entry_rt {R Rel : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hk0 : KeptRel (rtRel Rel) m0.dmem d.dmem) (hR : ∀ a, R a → (m0.dmem.get? a).isSome ∧ ¬Rel a) :
+    HoleKept d d' :=
+  HoleKept.of_sameOutside hs fun a h => hk0.getRt (hR a h).2 (hR a h).1
+
+/-- The runtime at the entry. -/
+theorem rtOk_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtOk rt σ0 m0 σ0 m0 :=
+  ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0⟩
+
+omit [Kraken.Labels] in
 /-- `NewBlk` across writes that keep data memory. -/
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
@@ -496,6 +507,32 @@ theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0
     · have := h.1 i hi
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this⟩⟩
+
+omit [Kraken.Labels] in
+/-- `NewBlk` across a call that releases at most the runtime's memory and bytes `Gr` off the block
+(`RtPost.keep`, `.keepFree`), and owns only what its caller's runtime owned and what was not data memory. -/
+theorem NewBlk.step_rt {σ' : RtState} {Rel : BitVec 64 → Prop} {b : BitVec 64} {n : Nat}
+    (h : NewBlk σ0 m0 σ d b n) (hk : KeptRel (rtRel Rel) d.dmem d'.dmem)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
+    (hRel : ∀ i < n, ¬Rel (b + BitVec.ofNat 64 i)) : NewBlk σ0 m0 σ' d' b n :=
+  ⟨fun i hi => hk.getRt (hRel i hi) (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
+    rcases hown _ ho with h' | h'
+    · exact (h.2.2 i hi).2 h'
+    · have := h.1 i hi
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this⟩⟩
+
+omit [Kraken.Labels] in
+/-- `newBlk_of_handed` in a function that states what it keeps with `rtRel`. -/
+theorem newBlk_of_handed_rt {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData}
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+    (hown : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {b : BitVec 64} {n : Nat}
+    (hH : Handed Sr σ1 σ2 (fun _ => False) d1 d2 b n) : NewBlk σ0 m0 σ2 d2 b n :=
+  ⟨hH.1, hH.2.1, fun i hi => ⟨by
+    rcases (hH.2.2 i hi).1 with h | h | h
+    · exact hown _ h
+    · exact hk0.isNoneRt h
+    · exact h.elim, (hH.2.2 i hi).2.1⟩⟩
 
 omit [Kraken.Labels] in
 /-- **A block a call handed out** (`Handed`, nothing given) is one the function allocated. -/
@@ -587,6 +624,60 @@ theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
   rcases hrt.2 a ho with h' | h'
   · exact hn h'
   · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
+omit [Kraken.Labels] in
+/-- The bytes `StackOk` maps are the stack's. -/
+theorem scratchRet_add {i : Nat} (hS0 : S ≤ (rspOf m0).toNat) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
+    (hi : i < S + 8) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := by
+  have hlo := rsp_sub (x := rspOf m0) hS0
+  unfold scratchRet
+  rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
+omit [Kraken.Labels] in
+/-- **A callee's stack is there**, entered `fsz` bytes below the entry's RSP, when the function's own stack
+still is (`hm`). -/
+theorem callee_stackOk_of (hS0 : S ≤ (rspOf m0).toNat) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
+    (hm : ∀ a, scratchRet m0 S a → (d.dmem.get? a).isSome) : StackOk d Sr := by
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  refine ⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩
+  have := hm _ (scratchRet_add (i := S - fsz - Sr + i) hS0 hS1 (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+      toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hf]; omega), rsp_sub (by omega), hf]
+    omega
+  rwa [he] at this
+
+/-- `rtPre_callee_stackOk` in a function that states what it keeps with `rtRel`: the stack is not the
+runtime's. -/
+theorem rtPre_callee_stackOk_rt (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) :
+    StackOk d Sr :=
+  callee_stackOk_of h.1.1 h.1.2.1 hSr hd fun _ ha => hk.getRt (rtPre_stack_ok h ha).2 (rtPre_stack_ok h ha).1
+
+/-- `rtPre_callee_rtPre` in a function that states what it keeps with `rtRel`. -/
+theorem rtPre_callee_rtPre_rt (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  refine ⟨rtPre_callee_stackOk_rt h hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (rtPre_callee_stack h hSr hd hs).1⟩
+  obtain ⟨hm, hn⟩ := rtPre_stack_ok h (rtPre_callee_stack h hSr hd ha).1
+  rcases hrt.2 a ho with h' | h'
+  · exact hn h'
+  · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
+/-- `RtOk.of_post` in a function that states what it keeps with `rtRel`. -/
+theorem RtOk.of_post_rt {σ' : RtState} (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
+    RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt.hole.trans hh⟩
+  rcases hpost.owns a h with h | h | h
+  · exact hrt.2 a h
+  · exact hk0.isNoneRt h
+  · exact h.elim
 
 /-- The runtime after an allocator's call that the caller gives nothing: what it owns, the entry's or
 what was not data memory then. -/
