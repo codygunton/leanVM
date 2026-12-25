@@ -72,21 +72,24 @@ abbrev out (m : MachineData) : BitVec 64 := reg m .rdi
 
 /-- **`from_utf8(out, ptr, len)`'s precondition** (RDI, RSI, RDX), on the bytes `bs` at RSI: three
 pushes on a stack of `S` bytes; `out` data memory, not wrapping, apart from the stack; the bytes
-and the width table data memory, off the stack. -/
+and the width table data memory, the bytes off the stack when there are any (an empty slice's
+pointer is any dangling address, which `from_utf8` never reads); fewer than `2 ^ 63` bytes, a
+Rust slice's bound, on which the compiled check's unchecked `i + 2` and `i + 3` rely. -/
 def FromUtf8Pre [Kraken.Labels] (S : Nat) (bs : List UInt8) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ 24 ≤ S ∧ Mapped m.dmem (out m) 24 ∧ NoWrap (out m) 24 ∧
     Apart (out m) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
-    BytesAt m.dmem (reg m .rsi) bs ∧ bs.length = (reg m .rdx).toNat ∧ NoWrap (reg m .rsi) bs.length ∧
-    Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    BytesAt m.dmem (reg m .rsi) bs ∧ bs.length = (reg m .rdx).toNat ∧ bs.length < 2 ^ 63 ∧
+    NoWrap (reg m .rsi) bs.length ∧
+    (bs ≠ [] → Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8)) ∧
     ProverAsm.Statement.TablesAt m S [(utf8WidthLabel, utf8WidthBytes)]
 
 /-- **`from_utf8`'s postcondition**: the callee-saved registers kept, memory changed only in `out`
-and the stack; `out`'s word `0` is `0` exactly when `bs` is UTF-8, and then the `&str` `(ptr, len)`
-follows it. -/
+and the stack (the hole left alone, `HoleKept`); `out`'s word `0` is `0` exactly when `bs` is
+UTF-8, and then the `&str` `(ptr, len)` follows it. -/
 def FromUtf8Post (S : Nat) (bs : List UInt8) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = false ∧
     SameOutside m.dmem m'.dmem
-      (fun a ↦ InRange (out m) 24 a ∨ InRange (rspOf m - BitVec.ofNat 64 S) S a) ∧
+      (fun a ↦ InRange (out m) 24 a ∨ InRange (rspOf m - BitVec.ofNat 64 S) S a) ∧ HoleKept m m' ∧
     (fieldOf m'.dmem (out m) 0 = 0 ↔ (String.fromUTF8? ⟨bs.toArray⟩).isSome) ∧
     (fieldOf m'.dmem (out m) 0 = 0 →
       fieldOf m'.dmem (out m) 1 = (reg m .rsi).toNat ∧ fieldOf m'.dmem (out m) 2 = bs.length)
