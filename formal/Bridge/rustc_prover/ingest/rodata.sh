@@ -11,7 +11,8 @@
 # statement (`runRoData`, `placeValueTables`) are `cli/DumpProofTables.lean`'s, joined the same way. `--check` also
 # fails when an alignment `tableAlign` lists does not follow from the assembly's sections, `.p2align`s and data, and when
 # an instruction needs more than `tableAlign` gives a label it lists or a label of `constants`. A failing program fails
-# the script (`set -e`).
+# the script (`set -e`). Every jump table of the image's list `proverRelro` is compared with the assembly too, and
+# `--check` fails when no proof states one's targets and `unstated_jump_tables` does not list it with its owner.
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
