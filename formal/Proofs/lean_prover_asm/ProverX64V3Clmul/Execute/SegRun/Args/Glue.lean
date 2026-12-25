@@ -183,7 +183,7 @@ variable [Kraken.Labels]
 theorem RtNow.within {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' bl d) {q : BitVec 64 × Nat} (hq : q ∈ bl) {b : BitVec 64} {n : Nat}
     (hw : Within b n q) :
-    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ Safe σ' (b + BitVec.ofNat 64 i) ∧
+    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ ByteSafe σ' (b + BitVec.ofNat 64 i) ∧
       (d.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   intro i hi
   have hH := hrt.handed q hq
@@ -227,7 +227,7 @@ theorem RtNow.leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hm : Match (B.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)}
     (hW : writesWithin S lim = true)
     (hs : ∀ q ∈ lim, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
   refine hrt.keep (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
     (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) (ProverX64V3Clmul.Hints.holeKept_of_match hA.wf rfl hm)
   obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
@@ -242,7 +242,7 @@ theorem writes_safe (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     {d : MachineData} (hrt : RtNow c σ' bl d) {r : Nat}
     (hr : r = 0 ∨ r = 1 ∨ ∀ b n, (B.envAt k g st.data).regions[r]? = some (b, n) →
       ∃ q ∈ bl, Within b n q) {b : BitVec 64} {n : Nat}
-    (hb : (B.envAt k g st.data).regions[r]? = some (b, n)) : ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := by
+    (hb : (B.envAt k g st.data).regions[r]? = some (b, n)) : ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := by
   intro i hi
   rcases hr with rfl | rfl | hr
   · rw [region0 hrs hA, Option.some.injEq, Prod.mk.injEq] at hb

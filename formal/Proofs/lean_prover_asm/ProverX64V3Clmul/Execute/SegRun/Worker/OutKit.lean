@@ -249,7 +249,7 @@ theorem FrameW.scratchRet (he : c.Entry) {d : MachineData} {q : BitVec 64} (h : 
   h.elim (fun h ↦ scratch_ret (he.frame_scratch' h)) fun ⟨hd, h⟩ ↦ he.ok.scratch_sub hd (scratch_ret h)
 
 theorem FrameW.safe (he : c.Entry) {σ' : RtState} (hown : ∀ p, σ'.own p → c.fr.Heapish p)
-    {d : MachineData} {q : BitVec 64} (h : FrameW c d q) : Safe σ' q := by
+    {d : MachineData} {q : BitVec 64} (h : FrameW c d q) : ByteSafe σ' q := by
   rcases h with h | ⟨hd, h⟩
   · obtain ⟨i, hi, rfl⟩ := inRange_addr h
     exact he.ok.safe_frame hown (by simp only [frameSize] at hi; simp only [workerFrame]; omega)

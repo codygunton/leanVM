@@ -262,7 +262,7 @@ variable [Kraken.Labels] {c : Call A}
 theorem RtNow.within {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' bl d) {q : BitVec 64 × Nat} (hq : q ∈ bl) {b : BitVec 64} {n : Nat}
     (hw : Within b n q) :
-    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ Safe σ' (b + BitVec.ofNat 64 i) ∧
+    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ ByteSafe σ' (b + BitVec.ofNat 64 i) ∧
       (d.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   intro i hi
   have hH := hrt.handed q hq

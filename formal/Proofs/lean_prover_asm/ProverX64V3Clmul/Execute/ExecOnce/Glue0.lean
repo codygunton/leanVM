@@ -183,7 +183,7 @@ theorem rtNow_leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hm : Match (B.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)}
     (hW : writesWithin S lim = true)
     (hs : ∀ q ∈ lim, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i)) : c.fr.RtNow σ' bl d' := by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i)) : c.fr.RtNow σ' bl d' := by
   refine hrt.keep (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
     (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
   · obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
@@ -200,7 +200,7 @@ theorem frame_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     (hA : At2 k c.m0 frameSize c.fr.Out H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d : MachineData} (hrt : c.fr.RtNow σ' bl d) :
     ∀ q ∈ lim0, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
   simp only [lim0, List.mem_singleton] at hq
   subst hq
   have h0 := hb

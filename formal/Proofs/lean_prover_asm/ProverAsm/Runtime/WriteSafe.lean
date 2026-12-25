@@ -13,7 +13,7 @@ symmetric (`Apart.symm'`), a byte below `n` of a range is in it (`inRange_of_lt`
 common byte are apart (`apart_of_bytes`), `Kept` keeps data memory (`mapped_kept`, `unm_of_kept`),
 and an 8-byte `WordAt` holds the word's bytes (`bytes_of_wordAt`).
 
-`Safe σ' a`: a byte a function may write with the runtime at `σ'`, none of the runtime's and no
+`ByteSafe σ' a`: a byte a function may write with the runtime at `σ'`, none of the runtime's and no
 GOT slot's (`GotByte`). A live block's bytes are safe (`safe_live`).
 -/
 
@@ -28,7 +28,7 @@ def GotByte [Kraken.Labels] (a : BitVec 64) : Prop :=
   ∃ l ∈ runtimeSyms, ∃ i < 8, a = gotAddr l + BitVec.ofNat 64 i
 
 /-- A byte a function may write with the runtime at `σ'`: none of the runtime's, no GOT slot's. -/
-def Safe [Kraken.Labels] (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ ¬GotByte a
+def ByteSafe [Kraken.Labels] (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ ¬GotByte a
 
 end
 
@@ -115,7 +115,7 @@ theorem bytes_of_wordAt {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNa
 /-- A byte of a live block is safe. -/
 theorem safe_live [Kraken.Labels] {rt : Runtime} {σ' : RtState} {d : DataMem} (hat : RtAt rt σ' d)
     {b : BitVec 64 × Nat} (hb : b ∈ σ'.live) {i : Nat} (hi : i < b.2) :
-    Safe σ' (b.1 + BitVec.ofNat 64 i) := by
+    ByteSafe σ' (b.1 + BitVec.ofNat 64 i) := by
   refine ⟨hat.2.1.1 b hb i hi, fun ⟨l, hl, j, hj, he⟩ => ?_⟩
   have hga := hat.2.2.2.1 b hb l hl j hj
   rw [← he] at hga

@@ -73,7 +73,7 @@ theorem scratch_sub {d : MachineData} (hd : rspOf d = c.base) {a : BitVec 64}
 
 /-- The callee's stack is safe. -/
 theorem safe_scratch {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {d : MachineData}
-    (hd : rspOf d = c.base) {a : BitVec 64} (h : scratchRet d c.S a) : Safe σ' a := by
+    (hd : rspOf d = c.base) {a : BitVec 64} (h : scratchRet d c.S a) : ByteSafe σ' a := by
   refine ⟨fun ho => he.not_scratchRet_of_heapish (hown a ho) (he.scratch_sub hd h),
     fun ⟨l, hl, i, hi, he'⟩ => he.gotOff l hl i hi ?_⟩
   rw [← he']

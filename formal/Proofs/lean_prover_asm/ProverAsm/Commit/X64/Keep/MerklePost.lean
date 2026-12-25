@@ -292,7 +292,7 @@ end
 
 section
 variable {cx : Ctx} {p np up : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
-  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {x : MerkleConf}
 
 /-- **A block of a represented configuration is done exactly when its task is past its first step**, read from
 the flags (`flagsDone`). -/
@@ -373,7 +373,7 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {sink : Sink} {cx : Ctx} {p np up
   {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)}
   {Arena Free : BitVec 64 → Prop} {a : BitVec 64} {wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop}
   {σ : RtState} {k first : Nat} {xs : List K} {m m1 : MachineData} {s : MachineState} {ups : List (BitVec 64)}
-  {d0 : DataMem} {x : Conf}
+  {d0 : DataMem} {x : MerkleConf}
 
 omit [Host] in
 /-- **The Merkle heap after the flags are allocated**: with the `Once` word complete and the header's flags'

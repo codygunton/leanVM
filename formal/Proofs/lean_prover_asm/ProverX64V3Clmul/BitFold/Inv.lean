@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.BitFold.Call
 - `Rows c`: `n_chunks` is one of `chunkCounts`, eight weights to a byte.
 
 A leaf or a call writes some bytes `R` (`SameOutside`); if none of them is the runtime's or a GOT
-slot's (`Safe`), `RtNow` holds after it (`RtNow.keep`), and bytes outside `R` keep their values
+slot's (`ByteSafe`), `RtNow` holds after it (`RtNow.keep`), and bytes outside `R` keep their values
 (`bytesAt_keep`). The frame, the result and the live blocks are such bytes (`safe_frame`,
 `safe_out`, `safe_live`).
 -/
@@ -62,7 +62,7 @@ variable [Kraken.Labels]
 slot's. -/
 theorem RtNow.keep {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : RtNow c σ' bl d' := by
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ByteSafe σ' a) : RtNow c σ' bl d' := by
   obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand⟩ := h
   refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
@@ -88,7 +88,7 @@ theorem not_own_clean {c : Call} {σ' : RtState} (hown : ∀ p, σ'.own p → He
 
 /-- The frame's bytes are safe. -/
 theorem safe_frame {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p)
-    {i : Nat} (hi : i < frameSize + 8) : Safe σ' (c.base + BitVec.ofNat 64 i) := by
+    {i : Nat} (hi : i < frameSize + 8) : ByteSafe σ' (c.base + BitVec.ofNat 64 i) := by
   refine ⟨not_own_clean hown he.frame_clean hi, fun ⟨l, hl, j, hj, he'⟩ => ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF := frameSize_eq
@@ -103,7 +103,7 @@ theorem safe_frame {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.
 
 /-- The result's bytes are safe. -/
 theorem safe_out {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p)
-    {i : Nat} (hi : i < outBytes) : Safe σ' (c.out + BitVec.ofNat 64 i) := by
+    {i : Nat} (hi : i < outBytes) : ByteSafe σ' (c.out + BitVec.ofNat 64 i) := by
   refine ⟨not_own_clean hown he.out_clean hi, fun ⟨l, hl, j, hj, he'⟩ => ?_⟩
   refine he.outGot l hl j hj ?_
   rw [← he']

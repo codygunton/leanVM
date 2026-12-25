@@ -39,7 +39,7 @@ theorem res_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     (hA : At2 k c.m0 frameSize (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d : MachineData} (hrt : RtNow c σ' bl d) :
     ∀ q ∈ limF, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
   simp only [limF, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
   · have h0 := hb

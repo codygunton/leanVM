@@ -90,7 +90,7 @@ theorem sinkRep_rep (hL : Layout p base uptr N cut Arena Free)
     (hH : ∀ d, OnceDone p d → (flagsPtr p d, flagsLen p d) ∈ H d)
     (hHr : ∀ d d', (∀ q, Hdr p q → d'.get? q = d.get? q) → H d' = H d) {M : DataMem}
     {s : DataMem × (Claim → MLoc)} (h : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M s)
-    {d0 : DataMem} {x : Conf} (hR0 : Rep cx p base uptr N cut d0 Arena Free first0 s x) :
+    {d0 : DataMem} {x : MerkleConf} (hR0 : Rep cx p base uptr N cut d0 Arena Free first0 s x) :
     Rep cx p base uptr N cut M Arena Free first0 (M, s.2) x := by
   obtain ⟨e, ls⟩ := s
   obtain ⟨-, d, hd, -, ha⟩ := h

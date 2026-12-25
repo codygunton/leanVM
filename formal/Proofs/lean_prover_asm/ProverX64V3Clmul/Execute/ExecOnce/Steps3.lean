@@ -161,9 +161,9 @@ theorem limW_safe (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.
     (hA : AtC k c B P g st) {σ' : RtState} {bl : List Region} {d : MachineData}
     (hrt : c.fr.RtNow σ' bl d) {r n : Nat}
     (hr : ∀ b sz, (B.envAt k g st.data).regions[r]? = some (b, sz) →
-      n ≤ sz ∧ ∀ i < sz, Safe σ' (b + BitVec.ofNat 64 i)) :
+      n ≤ sz ∧ ∀ i < sz, ByteSafe σ' (b + BitVec.ofNat 64 i)) :
     ∀ q ∈ limW r n, ∀ b sz, (B.envAt k g st.data).regions[q.1]? = some (b, sz) →
-      q.2.2 ≤ sz ∧ ∀ i < sz, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b sz hb => by
+      q.2.2 ≤ sz ∧ ∀ i < sz, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b sz hb => by
   rcases limW_cases hq with rfl | rfl
   · exact frame_writes he hrs hA hrt _ (List.mem_singleton_self _) b sz hb
   · exact hr b sz hb
@@ -195,7 +195,7 @@ theorem slot_heap {σ' : RtState} {bl : List Region} {d : MachineData} (hrt : c.
     {X : Region} (hX : X ∈ bl) {o n : Nat} (hon : o + n ≤ X.2) (hn : 0 < n) :
     NoWrap (X.1 + BitVec.ofNat 64 o) n ∧ Mapped d.dmem (X.1 + BitVec.ofNat 64 o) n ∧
       (∀ i < n, c.fr.Heapish (X.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) ∧
-      ∀ i < n, Safe σ' (X.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+      ∀ i < n, ByteSafe σ' (X.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   obtain ⟨hmap, hnw, -⟩ := hrt.handed X hX
   unfold NoWrap at hnw
   refine ⟨?_, fun i hi => ?_, fun i hi => ?_, fun i hi => ?_⟩

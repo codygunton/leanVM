@@ -39,7 +39,7 @@ the flags `flagsOf`; every task is at its first step or done, the tree's tasks f
 the others at their first step, the flags `done` the tasks past their first step. -/
 def merkleModel (cx : Ctx) (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (tw nw : Nat) : JModel :=
-  fun i st fp done d ↦ ∃ x : Conf, MerkleInst.Rep cx p base uptr N cut d Arena Free 0 (d, canonLs x.2) x ∧
+  fun i st fp done d ↦ ∃ x : MerkleConf, MerkleInst.Rep cx p base uptr N cut d Arena Free 0 (d, canonLs x.2) x ∧
     MerkleInv p base units uptr N cut lh tabs Arena Free d ∧ x.1 = st ∧ fp = flagsOf p d ∧
     (∀ t, MerkleInst.AtStart (x.2 t) ∨ x.2 t = .done) ∧
     (∀ t < cx.G0, MerkleInst.AtStart (x.2 t) ↔ t < tw * (nw - i)) ∧

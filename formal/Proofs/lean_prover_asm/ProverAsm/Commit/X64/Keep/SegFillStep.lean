@@ -170,7 +170,7 @@ section
 variable {cx : Ctx}
 
 /-- **Two of the run's steps of task `t` are the absorb's two steps alone** (`runAbsorb`), from its place. -/
-theorem adv2 (hπ : cx.π = keccakF1600) {x : Conf} {t : Nat} {pc : AbsorbPc} (hx : x.2 t = pc) :
+theorem adv2 (hπ : cx.π = keccakF1600) {x : MerkleConf} {t : Nat} {pc : AbsorbPc} (hx : x.2 t = pc) :
     (cx.advStep t (cx.advStep t x)).1 = (runAbsorb keccakF1600 2 pc x.1).1 ∧
       (cx.advStep t (cx.advStep t x)).2 t = (runAbsorb keccakF1600 2 pc x.1).2 := by
   simp [Ctx.advStep, upd, runAbsorb, hx, hπ]

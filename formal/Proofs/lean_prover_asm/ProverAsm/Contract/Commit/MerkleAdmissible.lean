@@ -149,7 +149,7 @@ theorem cstep_snd_ne (c : Claim) {t t' : Nat} (h : t' ≠ t) (s : DataMem × MLo
 or represents the model's step, no other claim holding the task, each task held by one claim at most. -/
 theorem step_cases (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 : Nat} {c : Claim} {t : Nat}
-    (ht : t ∈ Ctx.claimBlocks first0 c) {d d0 : DataMem} {ls : Claim → MLoc} {x : Conf}
+    (ht : t ∈ Ctx.claimBlocks first0 c) {d d0 : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first0 (d, ls) x) (h1 : HoldOne ls) :
     liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) (d, ls) = (d, ls) ∨
       (Rep cx p base uptr N cut d0 Arena Free first0
@@ -260,7 +260,7 @@ theorem quiet_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat �
 /-! ## The run invariant -/
 
 /-- A byte of the flags' block of memory a run represents is one of `Arena`. -/
-theorem arena_of_flagsBlk {first : Nat} {d0 d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem arena_of_flagsBlk {first : Nat} {d0 d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) {q : BitVec 64} (hB : FlagsBlk p d q) :
     Arena q := by
   rw [eq_add_of_inRange hB.2]
@@ -284,7 +284,7 @@ theorem mq_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat → L
 model's step of its task; the other tasks keep their places, each task held by one claim at most. -/
 theorem step_rep (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 : Nat} {c : Claim} {t : Nat}
-    (ht : t ∈ Ctx.claimBlocks first0 c) {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    (ht : t ∈ Ctx.claimBlocks first0 c) {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) (h1 : HoldOne s.2) :
     ∃ x', Rep cx p base uptr N cut d0 Arena Free first0
         (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s) x' ∧
@@ -299,7 +299,7 @@ theorem step_rep (hL : Layout p base uptr N cut Arena Free)
 nodes and counters and the flags' block, which is the one before (in `Arena`) or the `G0` bytes at `a`
 (in `Arena`); the invariant reads none of them. -/
 theorem inv_step (hL : Layout p base uptr N cut Arena Free) (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    {first : Nat} {c : Claim} {t : Nat} {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    {first : Nat} {c : Claim} {t : Nat} {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : MerkleConf}
     (hi : MerkleInv p base units uptr N cut lh tabs Arena Free s.1)
     (hR : Rep cx p base uptr N cut d0 Arena Free first s x) :
     MerkleInv p base units uptr N cut lh tabs Arena Free

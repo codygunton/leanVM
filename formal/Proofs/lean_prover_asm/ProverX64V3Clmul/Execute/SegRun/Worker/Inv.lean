@@ -442,11 +442,11 @@ theorem Between.stack_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi
   · exact (he.tabW hk).2.2.1 hq
   · exact (kitRo_safe he hk).2.2.1 hq
 
-/-- **Between, after writes** the runtime allows (`Safe`), off the done segments' footprint, into
+/-- **Between, after writes** the runtime allows (`ByteSafe`), off the done segments' footprint, into
 what the runtime may hand out or the stack below the entry's RSP. -/
 theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
     (hb : Between c cc σ' bl d) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hsafe : ∀ q, R q → Safe σ' q)
+    (hs : SameOutside d.dmem d'.dmem R) (hsafe : ∀ q, R q → ByteSafe σ' q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
     (hRm : ∀ q, R q → (d.dmem.get? q).isSome) :

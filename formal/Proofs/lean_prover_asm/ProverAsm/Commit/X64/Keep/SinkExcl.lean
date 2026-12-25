@@ -69,7 +69,7 @@ variable {cx : Ctx} {B0 : Nat → Bool}
 
 /-- **A task takes its group**: from a run with task `t` at a claimed block or a group, a run with `t` at its group and
 every other task where it was. -/
-theorem run_toGroup {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
+theorem run_toGroup {x : MerkleConf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
     {t : Nat} (h : AtGroup (x.2 t)) :
     ∃ x' C' B' φ', cx.Run x' B0 C' B' φ' ∧ x'.2 t = toGroup cx.sh.c (x.2 t) ∧ ∀ u, u ≠ t → x'.2 u = x.2 u := by
   cases hx : x.2 t with
@@ -83,7 +83,7 @@ theorem run_toGroup {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat �
   | _ => rw [hx] at h; exact h.elim
 
 /-- A task at its group's place holds it. -/
-theorem place_of_run {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
+theorem place_of_run {x : MerkleConf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
     {t : Nat} {pc : AbsorbPc} (hpc : AtGroup pc) (h : x.2 t = toGroup cx.sh.c pc) :
     ∃ s g, φ s g = .held t ∧ PlaceAt cx s g pc := by
   cases pc with
@@ -97,9 +97,9 @@ theorem place_of_run {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat �
   | _ => exact hpc.elim
 
 /-- **Two tasks at claimed blocks or groups hold two groups of one run**, each its place's. -/
-theorem run_two_groups {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
+theorem run_two_groups {x : MerkleConf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ)
     {t t' : Nat} (hne : t ≠ t') (h : AtGroup (x.2 t)) (h' : AtGroup (x.2 t')) :
-    ∃ (x' : Conf) (B' : Nat → Bool) (φ' : Nat → Nat → GS) (J : Nat → Bool) (s g s' g' : Nat), cx.Inv x' B' φ' J ∧
+    ∃ (x' : MerkleConf) (B' : Nat → Bool) (φ' : Nat → Nat → GS) (J : Nat → Bool) (s g s' g' : Nat), cx.Inv x' B' φ' J ∧
       φ' s g = .held t ∧ φ' s' g' = .held t' ∧ PlaceAt cx s g (x.2 t) ∧ PlaceAt cx s' g' (x.2 t') := by
   obtain ⟨x1, C1, B1, φ1, hR1, h1, h1'⟩ := run_toGroup hR h
   have e : x1.2 t' = x.2 t' := h1' t' (Ne.symm hne)
@@ -110,7 +110,7 @@ theorem run_two_groups {x : Conf} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat
 
 /-- **The nodes of a held group of stage `0` are no other group's**: a group of the same level, of stage `1` when stage
 `0` climbs nothing, is a unit of arrived groups, so none of them is held. -/
-theorem group_zero_apart {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J)
+theorem group_zero_apart {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J)
     {g t s' g' : Nat} (hh : φ 0 g = .held t) (hne : φ s' g' ≠ .pend) (hsg : ¬ (0 = s' ∧ g = g')) {j i : Nat}
     (hG : InGroup cx 0 g j i) : ¬ InGroup cx s' g' j i := by
   rintro ⟨hj', i1', i2'⟩
@@ -149,7 +149,7 @@ theorem group_zero_apart {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS}
 
 /-- **What a task's next segment writes, no other task's writes or reads**: of two groups held by two tasks, a node of
 the first's band, or of the first group when it is of stage `0`, is in neither the second's band nor its nodes. -/
-theorem held_two_apart {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J)
+theorem held_two_apart {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J)
     {t t' s g s' g' : Nat} (hne : t ≠ t') (hh : φ s g = .held t) (hh' : φ s' g' = .held t') {j i : Nat}
     (h : cx.inBand s g j i ∨ (s = 0 ∧ InGroup cx s g j i)) : ¬ cx.inBand s' g' j i ∧ ¬ InGroup cx s' g' j i := by
   have hsg : ¬ (s = s' ∧ g = g') := by

@@ -27,7 +27,7 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 
 /-- **A step of a task the claim holds**: the run's configuration steps (`sim_some`), the claim's place is the
 absorb's step on memory, memory changes only in the builder's nodes and counters (`memStep_get`). -/
-theorem held_step (hL : Layout p base uptr N cut Arena Free) {s : DataMem × (Claim → MLoc)} {x : Conf}
+theorem held_step (hL : Layout p base uptr N cut Arena Free) {s : DataMem × (Claim → MLoc)} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) (h1 : HoldOne s.2) {c : Claim} {t : Nat}
     {pc : AbsorbPc} (hx : s.2 c t = some pc) :
     Rep cx p base uptr N cut d0 Arena Free first0
@@ -62,7 +62,7 @@ theorem held_rep2 (hL : Layout p base uptr N cut Arena Free)
     {c : Claim} (hc : c.stop ≤ wt) {t : Nat} (ht : t ∈ Ctx.claimBlocks first0 c) (hJ : ∀ q, Hdr p q → J q)
     (hHr : ∀ d d', (∀ q, Hdr p q → d'.get? q = d.get? q) → H d' = H d) {M M'' : DataMem}
     {s : DataMem × (Claim → MLoc)} (h : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M s)
-    {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) {pc : AbsorbPc} (hx : s.2 c t = some pc)
+    {x : MerkleConf} (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) {pc : AbsorbPc} (hx : s.2 c t = some pc)
     (hM : RepMem base uptr N cut d0 M'' (cx.advStep t (cx.advStep t x)).1) (hk : Kept M M'')
     (hout : ∀ q, JobByte J H M q → ¬ InBuilder base uptr N cut q → M''.get? q = M.get? q) :
     let f := liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t)

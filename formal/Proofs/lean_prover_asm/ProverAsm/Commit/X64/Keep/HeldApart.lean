@@ -61,7 +61,7 @@ theorem inBand_inj {s g g' j i : Nat} (h : cx.inBand s g j i) (h' : cx.inBand s 
 
 /-- **A held group's band is apart from every other group's band and nodes**, any stage: a group held by a task
 (`hh`) and another that is not pending (`hne`). -/
-theorem inv_held_apart {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem inv_held_apart {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {s g t s' g' : Nat} (hh : φ s g = .held t) (hne : φ s' g' ≠ .pend)
     (hsg : ¬ (s = s' ∧ g = g')) {j i : Nat} (hb : cx.inBand s g j i) :
     ¬ cx.inBand s' g' j i ∧ ¬ InGroup cx s' g' j i := by
@@ -120,7 +120,7 @@ theorem inv_held_apart {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {
 
 /-- **A task that stands at a group holds it**: in a run of the absorbs, a task at `.node` holds a group `g` of
 a stage `s` (`φ s g = .held t`), which fixes its place. -/
-theorem run_held_of_node {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem run_held_of_node {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (h : x.2 t = .node fuel L F n) :
     ∃ s g, φ s g = .held t ∧ fuel = 64 - s ∧ L = cx.sh.L s ∧ F = g * 2 ^ cx.sh.K s ∧
       n = 2 ^ cx.sh.K s := by
@@ -195,7 +195,7 @@ theorem band_node_stage {c : Call} (hN : c.N = 2 ^ cx.sh.h) (hcut : c.cut = cx.s
 concurrent absorbs' invariant, of a group held by a task and another not pending, `complete`'s band of the
 first (`climbBand`) holds no byte of the second's band or nodes. -/
 theorem band_held_apart {c : Call} (hN : c.N = 2 ^ cx.sh.h) (hcut : c.cut = cx.sh.c)
-    (hnw : NoWrap c.np (32 * c.len)) (hl : cx.sh.lanes = 4) {x : Conf} {B : Nat → Bool}
+    (hnw : NoWrap c.np (32 * c.len)) (hl : cx.sh.lanes = 4) {x : MerkleConf} {B : Nat → Bool}
     {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J) {s g t s' g' : Nat} (hh : φ s g = .held t)
     (hne : φ s' g' ≠ .pend) (hsg : ¬ (s = s' ∧ g = g')) {q : BitVec 64}
     (hq : climbBand c (cx.sh.L s) (g * 2 ^ cx.sh.K s) (2 ^ cx.sh.K s) q) :
@@ -225,7 +225,7 @@ neither written nor read by the second during its group's climb (`completeWrG`, 
 `complete`'s own code's reads in `c'` hold no byte of the nodes' buffer (`hRd`). -/
 theorem completeG_held_apart [Kraken.Labels] {c c' : Call} (hN : c.N = 2 ^ cx.sh.h) (hcut : c.cut = cx.sh.c)
     (hnw : NoWrap c.np (32 * c.len)) (hl : cx.sh.lanes = 4) (hnp : c'.np = c.np) (hN' : c'.N = c.N)
-    (hcut' : c'.cut = c.cut) (hRd : ∀ q, InRange c.np (32 * c.len) q → ¬ completeRd c' q) {x : Conf}
+    (hcut' : c'.cut = c.cut) (hRd : ∀ q, InRange c.np (32 * c.len) q → ¬ completeRd c' q) {x : MerkleConf}
     {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool} (hI : cx.Inv x B φ J) {s g t s' g' : Nat}
     (hh : φ s g = .held t) (hne : φ s' g' ≠ .pend) (hsg : ¬ (s = s' ∧ g = g')) {q : BitVec 64}
     (hq : climbBand c (cx.sh.L s) (g * 2 ^ cx.sh.K s) (2 ^ cx.sh.K s) q) :

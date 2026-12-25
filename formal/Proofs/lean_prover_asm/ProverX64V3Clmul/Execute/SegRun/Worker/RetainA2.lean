@@ -186,7 +186,7 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     · exact (he.wOk _ (hW i hi)).1 (.inr (.inl hK))
     · exact (he.tabW hT).2.2.2 (hW i hi)
     · exact (kitRo_safe he hR).2.2.2.1 (hW i hi)
-  have hsafe : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) → Safe σ' a := by
+  have hsafe : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) → ByteSafe σ' a := by
     intro a ha
     rcases ha with ha | ha
     · obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2

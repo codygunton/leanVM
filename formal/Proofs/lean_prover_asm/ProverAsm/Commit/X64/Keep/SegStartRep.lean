@@ -40,7 +40,7 @@ theorem held_rep1 (hL : Layout p base uptr N cut Arena Free)
     {c : Claim} (hc : c.stop ≤ wt) {t : Nat} (ht : t ∈ Ctx.claimBlocks first0 c) (hJ : ∀ q, Hdr p q → J q)
     (hHr : ∀ d d', (∀ q, Hdr p q → d'.get? q = d.get? q) → H d' = H d) {M M' : DataMem}
     {s : DataMem × (Claim → MLoc)} (h : sinkRep cx p base units uptr N cut lh tabs Arena Free first0 wt J H M s)
-    {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) {pc : AbsorbPc} (hx : s.2 c t = some pc)
+    {x : MerkleConf} (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) {pc : AbsorbPc} (hx : s.2 c t = some pc)
     (hM : RepMem base uptr N cut d0 M' (cx.advStep t x).1) (hk : Kept M M')
     (hout : ∀ q, JobByte J H M q → ¬ InBuilder base uptr N cut q → M'.get? q = M.get? q) :
     let f := liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t)
@@ -104,7 +104,7 @@ variable [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob} {J : BitVec
 
 omit [Host] in
 /-- The blocks' index is below the flags' count only when its flag is set, once its task is claimed. -/
-theorem flagsDone_held {M : DataMem} {ls : Claim → MLoc} {d0 : DataMem} {x : Conf}
+theorem flagsDone_held {M : DataMem} {ls : Claim → MLoc} {d0 : DataMem} {x : MerkleConf}
     (hRM : Rep cx p np uptr N cut d0 Arena Free first0 (M, ls) x) (hon : OnceDone p M) (hfl : flagsLen p M = cx.G0)
     {t : Nat} (htG : t < cx.G0) (hns : ¬ AtStart (x.2 t)) : flagsDone p M t = true := by
   have hb := (hRM.2.2.2.1 hon).2.2 t (by rw [show flagsLen p (M, ls).1 = cx.G0 from hfl]; exact htG)

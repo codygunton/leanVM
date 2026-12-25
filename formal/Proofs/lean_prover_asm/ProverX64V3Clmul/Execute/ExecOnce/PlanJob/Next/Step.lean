@@ -90,7 +90,7 @@ theorem baseList_clean (he : c.Entry) {q : Region} (hq : q ∈ baseList c) :
 
 /-- **The base regions a leaf writes are safe** while the runtime's memory is heapish. -/
 theorem baseW_safe (he : c.Entry) {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c.call p)
-    {q : Region} (hq : q ∈ baseW c) {i : Nat} (hi : i < q.2) : Safe σ' (q.1 + BitVec.ofNat 64 i) := by
+    {q : Region} (hq : q ∈ baseW c) {i : Nat} (hi : i < q.2) : ByteSafe σ' (q.1 + BitVec.ofNat 64 i) := by
   simp only [baseW, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | h
   · exact (NC.kit he).safe_frame hown hi

@@ -282,7 +282,7 @@ omit [Host] in
 /-- **A block that is ready in the model's state is ready in memory** that represents it: it fits, and it is not done;
 and the model's claim does not skip it. -/
 theorem Ok.ready_mem (h : W.Ok) {i : Nat} {M : DataMem} {s : St} (hR : W.Rep M s)
-    (hI : MerkleInv W.p W.np W.units W.uptr W.N W.cut W.lh W.tabs W.Arena W.Free M) {d0 : DataMem} {x : Conf}
+    (hI : MerkleInv W.p W.np W.units W.uptr W.N W.cut W.lh W.tabs W.Arena W.Free M) {d0 : DataMem} {x : MerkleConf}
     (hR0 : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut d0 W.Arena W.Free W.first0 s x)
     (hRM : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut M W.Arena W.Free W.first0 (M, s.2) x)
     (hG : W.first0 + i < W.cx.G0)
@@ -329,7 +329,7 @@ owning nothing new but unmapped memory: the call's precondition and the represen
 theorem Ok.claimed_call (h : W.Ok) (hmap : ∀ M s, W.Rep M s → ∀ q, W.J q → (M.get? q).isSome) {c : Claim} {i : Nat}
     {m0 : MachineData} {M M' : DataMem} {s : St} {σ₀ σ : RtState} (hG : W.first0 + i < W.cx.G0)
     (hcl : ClaimOf W.T W.wt c) (hi1 : c.start ≤ i) (hi2 : i < c.stop) (hc : W.CallAt i m0 σ₀ M) (hR : W.Rep M s)
-    (hn : s.2 c (W.first0 + i) = none) (ho : OnceDone W.p M) {x : Conf}
+    (hn : s.2 c (W.first0 + i) = none) (ho : OnceDone W.p M) {x : MerkleConf}
     (hRM : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut M W.Arena W.Free W.first0 (M, s.2) x)
     (hns : ¬ Skip W.cx W.p W.Arena s.1 (W.first0 + i)) (hrt : RtAt W.rt σ M') (hkl : KeepsLive σ₀ σ)
     (hnl : ∀ b ∈ σ.live, b ∈ σ₀.live) (hown : ∀ q, σ.own q → σ₀.own q ∨ (M.get? q).isNone) (hk : Kept M M')
@@ -423,7 +423,7 @@ theorem Ok.claimed (h : W.Ok) (hE : W.Env sb ups kq Sl Sh Sm Sc S0) (hZ : W.Env0
     (hlater : ∀ t, W.first0 + i < t → s.2 c t = none) (hn : s.2 c (W.first0 + i) = none)
     (hp : word m0.dmem (reg m0 .rdi) = W.p) {σe : RtState} {se : St} (hcE : W.CallAt i m0 σe m0.dmem)
     (hRE : W.Rep m0.dmem se) (hkE : Kept m0.dmem M) (hsame : ∀ q, W.EntryB m0 q → M.get? q = m0.dmem.get? q)
-    (ho : OnceDone W.p M) (ht' : Sink.Tail { m0 with dmem := M } m1) {d0 : DataMem} {x : Conf}
+    (ho : OnceDone W.p M) (ht' : Sink.Tail { m0 with dmem := M } m1) {d0 : DataMem} {x : MerkleConf}
     (hR0 : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut d0 W.Arena W.Free W.first0 s x)
     (hRM : MerkleInst.Rep W.cx W.p W.np W.uptr W.N W.cut M W.Arena W.Free W.first0 (M, s.2) x)
     (hpre : AbsorbPreW W.rt W.S W.cx.sh.lanes σ₀ x.1 W.np W.units ups (some (flagsPtr W.p M, flagsLen W.p M))

@@ -266,7 +266,7 @@ theorem scratch_sub {d : MachineData} (hd : rspOf d = c.base) {a : BitVec 64}
 
 /-- The callee's stack is safe. -/
 theorem safe_scratch {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {d : MachineData}
-    (hd : rspOf d = c.base) {a : BitVec 64} (h : scratchRet d c.S a) : Safe σ' a := by
+    (hd : rspOf d = c.base) {a : BitVec 64} (h : scratchRet d c.S a) : ByteSafe σ' a := by
   refine ⟨fun ho => he.not_scratchRet_of_heapish (hown a ho) (he.scratch_sub hd h),
     fun ⟨l, hl, i, hi, he'⟩ => he.rt.2.2.2.2.2 l hl i hi ?_⟩
   rw [← he']
@@ -292,7 +292,7 @@ theorem not_scratch_clean {d : MachineData} (hd : rspOf d = c.base) {b : BitVec 
 
 /-- The frame's bytes are safe. -/
 theorem safe_frame {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {i : Nat}
-    (hi : i < c.F + 8) : Safe σ' (c.base + BitVec.ofNat 64 i) := by
+    (hi : i < c.F + 8) : ByteSafe σ' (c.base + BitVec.ofNat 64 i) := by
   refine ⟨not_own_clean hown he.frame_clean hi, fun ⟨l, hl, j, hj, he'⟩ => ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hnw := (he.rt.2.2.2.2.1.1 l hl).2.1
@@ -307,7 +307,7 @@ omit he in
 /-- A clean region apart from the GOT slots is safe. -/
 theorem safe_clean_got {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {b : BitVec 64}
     {n : Nat} (hc : Clean c b n) (hg : GotApart b n) {i : Nat} (hi : i < n) :
-    Safe σ' (b + BitVec.ofNat 64 i) := by
+    ByteSafe σ' (b + BitVec.ofNat 64 i) := by
   refine ⟨not_own_clean hown hc hi, fun ⟨l, hl, j, hj, he'⟩ => hg l hl j hj ?_⟩
   rw [← he']
   exact inRange_of_lt _ hi
@@ -330,7 +330,7 @@ variable [Kraken.Labels] {c : Call}
 slot's. -/
 theorem RtNow.keepW {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' cur d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : RtNow c σ' cur d' := by
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ByteSafe σ' a) : RtNow c σ' cur d' := by
   obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hcur⟩ := h
   refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
@@ -359,20 +359,20 @@ theorem RtNow.mem_live {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d : Mach
 /-- The bytes of a live block are safe. -/
 theorem RtNow.safe_live {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' cur d) {b : BitVec 64 × Nat} (hb : b ∈ σ'.live) {i : Nat}
-    (hi : i < b.2) : Safe σ' (b.1 + BitVec.ofNat 64 i) :=
+    (hi : i < b.2) : ByteSafe σ' (b.1 + BitVec.ofNat 64 i) :=
   ProverAsm.Runtime.safe_live hrt.at' hb hi
 
 /-- The bytes of a current block are safe. -/
 theorem RtNow.safe {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' cur d) {b : BitVec 64 × Nat} (hb : b ∈ cur) {i : Nat} (hi : i < b.2) :
-    Safe σ' (b.1 + BitVec.ofNat 64 i) :=
+    ByteSafe σ' (b.1 + BitVec.ofNat 64 i) :=
   hrt.safe_live (hrt.mem_live hb) hi
 
 /-- A current block's window: its bytes heapish, safe, mapped. -/
 theorem RtNow.within {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : RtNow c σ' cur d) {q : BitVec 64 × Nat} (hq : q ∈ cur) {b : BitVec 64} {n : Nat}
     (hw : Within b n q) :
-    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ Safe σ' (b + BitVec.ofNat 64 i) ∧
+    ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) ∧ ByteSafe σ' (b + BitVec.ofNat 64 i) ∧
       (d.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   intro i hi
   have hl := hrt.at'.2.1.2.2 q (hrt.mem_live hq)

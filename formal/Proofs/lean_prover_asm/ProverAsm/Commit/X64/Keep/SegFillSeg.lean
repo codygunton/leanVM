@@ -101,7 +101,7 @@ omit [Host] in
 model's memory on the builder's nodes and counters, which the renaming of the flags keeps. -/
 theorem repMem_here (hL : Layout p np uptr N cut Arena Free) (hFb : ∀ q, InBuilder np uptr N cut q → ¬ Free q)
     (hJB : ∀ q, InBuilder np uptr N cut q → J q) {M : DataMem} {s : DataMem × (Claim → MLoc)}
-    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : Conf}
+    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : MerkleConf}
     (hR0 : Rep cx p np uptr N cut d0 Arena Free first0 s x) : RepMem np uptr N cut d0 M x.1 := by
   obtain ⟨-, d, hd, -, ha⟩ := id hrep
   refine repMem_of_agree hR0.1 fun q hq => ?_
@@ -149,7 +149,7 @@ theorem xat_next {a : BitVec 64} {ups : List (BitVec 64)}
     (hWr' : ∀ q, scratchRet m0 S q → Wr' q)
     {M : DataMem} {σ₀ : RtState} (hcall : SinkCallAt rt S sink J H σ₀ f xs { m0 with dmem := M })
     (hfresh : RtFresh j σ₀ M) {s : DataMem × (Claim → MLoc)}
-    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : Conf}
+    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : MerkleConf}
     (hR0 : Rep cx p np uptr N cut d0 Arena Free first0 s x) {fu L F n : Nat}
     (hQ : s.2 c t = some (.node (fu + 1) L F n)) (hlater : ∀ t', t < t' → s.2 c t' = none)
     {m1 : MachineData} {ka kq lanes : Nat} {σA : RtState} {st0 : Builder} {np' up' : BitVec 64}
@@ -358,7 +358,7 @@ theorem fill_ret {a : BitVec 64} {ups : List (BitVec 64)} (hL : Layout p np uptr
     (ht : first0 + i ∈ Ctx.claimBlocks first0 c) (hups : ∀ j' < ups.length, ups.getD j' 0 = uptr j')
     {m0 : MachineData} {M : DataMem} {σ₀ : RtState} (hcall : SinkCallAt rt S sink J H σ₀ f xs { m0 with dmem := M })
     (hfresh : RtFresh j σ₀ M) {s : DataMem × (Claim → MLoc)}
-    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : Conf}
+    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : MerkleConf}
     (hR0 : Rep cx p np uptr N cut d0 Arena Free first0 s x) {fu L F n : Nat}
     (hQ : s.2 c (first0 + i) = some (.node (fu + 1) L F n)) (hlater : ∀ t', first0 + i < t' → s.2 c t' = none)
     (hwl : n = x.1.width L)
@@ -473,7 +473,7 @@ theorem apreW_held {sb : List UInt8} {ups : List (BitVec 64)}
     {m0 m1 : MachineData} (hp0 : word m0.dmem (reg m0 .rdi) = p) {M : DataMem}
     (henv : word M (reg m0 .rdi) = p) (ht1 : Sink.Tail m0 m1) {σ₀ : RtState}
     (hcall : SinkCallAt rt S sink J H σ₀ f xs { m0 with dmem := M }) {s : DataMem × (Claim → MLoc)}
-    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : Conf}
+    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : MerkleConf}
     (hR0 : Rep cx p np uptr N cut d0 Arena Free first0 s x) {c : Claim} {pc : AbsorbPc} (hQ : s.2 c t = some pc) :
     OnceDone p M ∧ flagsLen p M = cx.G0 ∧ Rep cx p np uptr N cut M Arena Free first0 (M, s.2) x ∧
       Absorb.AbsorbPreW rt S 4 σ₀ x.1 np up ups (some (flagsPtr p M, flagsLen p M)) (flagsDone p M) f xs

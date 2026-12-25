@@ -103,7 +103,7 @@ theorem nib_leaf (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
       exact ⟨by decide, .inr ⟨by decide, by rw [hN.h5]; exact he.out_clean⟩⟩
     · rw [hN.h6] at hb; cases hb; exact ⟨by decide, .inl rfl⟩
   have hsafe : ∀ q ∈ lim, ∀ b n, (nib.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
     have hq' := hlim hq
     simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hq'
     rcases hq' with rfl | rfl | rfl

@@ -44,7 +44,7 @@ theorem repin {kq : Nat} {m1 : MachineData} {dn : Nat → Bool} {first : Nat} {x
     (hA : At2 kq C.m0 Complete.fsz Out Hc Complete.cXa (fun _ d => d.df = false) g st)
     (hret : word st.data.dmem (rspOf C.m0) = g 16)
     (hrsp : rspOf C.m0 = rspOf m1 - BitVec.ofNat 64 Absorb.fsz) (hrdi : reg C.m0 .rdi = reg m1 .rdi)
-    (hSc : C.S + Absorb.fsz ≤ S) {x : Conf} {fl : BitVec 64 × Nat}
+    (hSc : C.S + Absorb.fsz ≤ S) {x : MerkleConf} {fl : BitVec 64 × Nat}
     (hpre : Absorb.AbsorbPreW rt S 4 σ x.1 np up ups (some fl) dn first xs { m1 with dmem := st.data.dmem })
     (hpos : 0 < fl.2) {e : DataMem} {ls : Claim → MLoc}
     (hR : Rep cx p np uptr N cut d0 Arena Free first0 (e, ls) x) (hπ : cx.π = keccakF1600)

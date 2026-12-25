@@ -38,7 +38,7 @@ noncomputable def flagsDone (p : BitVec 64) (d : DataMem) (g : Nat) : Bool :=
 
 section
 variable {cx : Ctx} {p np up : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
-  {Arena Free : BitVec 64 → Prop} {d0 d : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {d0 d : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : MerkleConf}
 
 open Classical in
 /-- **The flags of a represented configuration**: memory that represents `x` holds its flags as
@@ -190,7 +190,7 @@ end
 section
 variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
   {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)}
-  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : MerkleConf}
   {ups : List (BitVec 64)} {xs : List K} {sb : List UInt8}
 
 omit [Kraken.Labels] in

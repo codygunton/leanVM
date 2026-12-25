@@ -295,7 +295,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
     cases hbn
     exact ⟨by decide, he.frame_clean⟩
   have hfsafe : ∀ q ∈ lim0, ∀ b n, (tab.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hbn => by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hbn => by
     obtain ⟨hle, -⟩ := hframe q hq b n hbn
     simp only [lim0, List.mem_singleton] at hq
     subst hq

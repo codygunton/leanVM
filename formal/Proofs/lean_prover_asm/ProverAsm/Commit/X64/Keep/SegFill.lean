@@ -28,7 +28,7 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Runtime.Merkle
 /-! ## A filled unit -/
 
 section
-variable {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
+variable {cx : Ctx} {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
 
 /-- **A task about to climb with less than the first stage's fuel stands at a filled unit**: in a run, a task
 at `.node fuel L F n`, `fuel < 64`, holds a group of a stage after the first (`held_of_node`: the fuel is `64`

@@ -72,7 +72,7 @@ theorem RtNow.leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     (hm : Match (A.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)}
     (hW : writesWithin S lim = true)
     (hs : ∀ q ∈ lim, ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
+      q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
   refine hrt.keep (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf) fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
   obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
@@ -84,7 +84,7 @@ theorem frame_safe (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pro
     (hA : At2 k c.m0 frameSize (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 6568))
     {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[0]? = some (b, n)) :
-    n = frameSize + 8 ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := by
+    n = frameSize + 8 ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := by
   have hb' : (A.regions g)[0]? = some (b, n) := hb
   rw [Cut.regions_get, h0] at hb'
   cases hb'

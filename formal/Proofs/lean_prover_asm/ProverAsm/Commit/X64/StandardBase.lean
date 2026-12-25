@@ -181,7 +181,7 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
     Traj rt S σ0 m0 σ' d'.dmem where
   inv := hp.2.1
   live := hp.2.2.1
-  got := hp.2.2.2.2.2
+  got := hp.2.2.2.2.2.1
   kept := kept_trans ht.kept hp.1.2
   same := by
     intro p hp'
