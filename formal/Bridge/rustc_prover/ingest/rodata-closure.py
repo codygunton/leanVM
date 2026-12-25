@@ -49,7 +49,10 @@ which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads an
 whole), `assumes` (callees, as `entry_match` keys, whose own contracts the contract's proof
 takes as hypotheses: the closure stops at them, and their read-only data is their contracts'; for a `clean` contract each
 must be the entry of a whole-function contract of the config (else MISSING) that is `clean` (else OUT OF SCOPE) and
-passes, with its own `assumes` (else FAILING); the report lists each), `labels` (Lean `Label`
+passes, with its own `assumes` (else FAILING); the report lists each), `vtables` (Lean `List (Label × Label)` lists of
+`dyn Fn` vtables, each `(vtable, trampoline)`: the contract states their labels, and `--fail-on-missing` fails when the
+relocation at a vtable's `call` slot, `vtableCall` of `Statement/Runtime/Pool.lean`, is not the trampoline the list
+names), `labels` (Lean `Label`
 definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
 `Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
 has a missing label or an alignment mismatch), `direct_reads_required` (`--fail-on-missing` fails when a label the entry
@@ -70,6 +73,8 @@ then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it 
 label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
 assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
 and list definitions join the Statement's.
+Every label of `tableAlign` is checked against the assembly in the same way: `--fail-on-missing` fails when it has no
+data there or a smaller alignment (of a run of constants after one `.p2align`, by its offset in the run).
 With `--tables` the check also fails on a label of a list of the dump that no contract states (its `tables`, `rcat` or
 `labels`): a table-specific omission. Without `--tables`, `--fail-on-missing` fails.
 
@@ -431,6 +436,7 @@ class Lean:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
         self.nats: dict[str, int] = {}  # `def n : Nat := <literal>`
         self.vtables: dict[str, dict[str, str]] = {}  # `def n : TableVtable where f := …`: field -> literal or name
+        self.pairs: dict[str, str] = {}  # `def n : List (Label × Label) := …`: its right-hand side
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
@@ -474,12 +480,22 @@ class Lean:
                     self.consts[name] = lit.group(1)
             elif "List (Label × List UInt8)" in sig_flat and "(" not in sig_flat.split(name, 1)[1].split(":")[0]:
                 self.lists[name] = dict(rhs=rhs, file=rel)
+            elif re.search(r":\s*List \(Label × Label\)\s*$", sig_flat):
+                self.pairs[name] = rhs
         for m in re.finditer(r"^def\s+(\w+)\s*:\s*TableVtable\s+where(.*?)(?=^\S)", code + "\n.", re.M | re.S):
             self.vtables[m.group(1)] = dict(re.findall(r'(\w+)\s*:=\s*("[^"]*"|\w+)', m.group(2)))
 
     def label(self, v: str) -> str:
         """A field's label: a string literal's text, or the `Label` constant it names."""
         return v[1:-1] if v.startswith('"') else self.consts.get(v, v)
+
+    def vtable_list(self, name: str) -> list[tuple[str, str]]:
+        """The `(vtable, trampoline)` pairs of the Lean list `name`, a literal list of pairs."""
+        pair = r'\(\s*("[^"]*"|\w+)\s*,\s*("[^"]*"|\w+)\s*\)'
+        rhs = self.pairs.get(name)
+        if rhs is None or re.sub(r"[\s,\[\]]", "", re.sub(pair, "", rhs)):
+            raise SystemExit(f"Lean vtable list {name!r} (a literal `List (Label × Label)`) not found")
+        return [(self.label(vt), self.label(tramp)) for vt, tramp in re.findall(pair, rhs)]
 
     def _table_align(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
@@ -616,6 +632,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
+    stated |= {vt for name in c.get("vtables", []) for vt, _ in lean.vtable_list(name)}
     missing, addr_only, mism, underalign, gaps, aligned = classify(asm, lean, labs, stated, stated_align, unstated,
                                                                   panics)
     # `direct_reads_required`: the entry function's own reads alone (reader the entry, not a callee), classified alike
@@ -639,7 +656,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
         out.append(f"- read only through those callees (their entries' scope, not this one's): {len(via_assumed)}")
     out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
                f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
-               f"{''.join(f', `{n}`' for n in c.get('labels', []))} ({len(stated)} labels)")
+               f"{''.join(f', `{n}`' for n in c.get('labels', []) + c.get('vtables', []))} ({len(stated)} labels)")
     if c.get("note"):
         out.append(f"- note: {c['note']}")
     out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
@@ -929,6 +946,36 @@ def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     return lines, [f"vtable {b}" for b in bad]
 
 
+def check_vtable_lists(asm: Asm, lean: Lean, contracts: list[dict]) -> tuple[list[str], list[str]]:
+    """Each vtable of the contracts' `vtables` lists: the relocation at its `call` slot (`vtableCall`) in the assembly,
+    against the trampoline the Lean names."""
+    lines, bad = [], []
+    for name in sorted({n for c in contracts for n in c.get("vtables", [])}):
+        slot = lean.nats["vtableCall"]
+        for vt, want in lean.vtable_list(name):
+            got = asm.data.get(vt, {}).get("relocs", {}).get(slot)
+            if got == want:
+                lines.append(f"- `{name}`: `{vt}` + {slot} is `{short(want, 60)}`")
+            else:
+                bad.append(f"`{name}`: Lean `{short(want)}`, assembly `{short(str(got))}` at `{vt}` + {slot}")
+    return lines, [f"vtable {b}" for b in bad]
+
+
+def check_table_align(asm: Asm, align: dict[int, set[str]]) -> tuple[list[str], list[str]]:
+    """Each label of `tableAlign`'s lists (`align`: alignment -> labels) against its alignment in the assembly."""
+    bad = []
+    for n, labs in sorted(align.items()):
+        for lab in sorted(labs):
+            d = asm.data.get(lab)
+            if d is None:
+                bad.append(f"`tableAlign` {lab}: no data under the label in the assembly")
+            elif n > d["align"]:
+                bad.append(f"`tableAlign` {lab}: stated {n}, the assembly gives {d['align']} "
+                           f"(section `{d['section']}`, line {d['line']})")
+    counts = ", ".join(f"{len(labs)} at {n}" for n, labs in sorted(align.items()))
+    return [f"- {counts}; {len(bad)} mismatches"] + [f"- **MISMATCH** {b}" for b in bad], bad
+
+
 def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         cfg = json.load(f)
@@ -1002,6 +1049,13 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     bad += vt_bad
     bodies += ["## `TableVtable` slots against the assembly's vtables", "",
                f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
+    vl_lines, vl_bad = check_vtable_lists(asm, lean, contracts)
+    bad += vl_bad
+    bodies += ["## The vtable lists' `call` slots against the assembly's vtables", "",
+               f"{len(vl_bad)} mismatches.", ""] + vl_lines + [f"- **MISMATCH** {b}" for b in vl_bad] + [""]
+    al_lines, al_bad = check_table_align(asm, lean.align)
+    bad += al_bad
+    bodies += ["## `tableAlign` against the assembly's alignments", ""] + al_lines + [""]
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them

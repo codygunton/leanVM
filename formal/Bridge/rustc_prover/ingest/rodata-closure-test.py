@@ -14,6 +14,9 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
+* `vtables`: a `call` slot of the assembly's vtable naming another function, a list the Lean lacks;
+* `tableAlign`: a label stated above its alignment in the assembly, by its section's alignment and by its offset after
+  other constants, and a label with no data;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -193,6 +196,24 @@ def main() -> int:
          check(asm, CFG, [ln for ln in dump if not ln.startswith("oodTables\t")]), 1, "'oodTables' is not in the dump")
     case("no dump", check(asm, CFG, None), 1, "no dump of the Lean")
 
+    # The vtable lists' `call` slots and `tableAlign`.
+    with tempfile.TemporaryDirectory() as d:
+        vt = ".Lanon.1c3fde9392cb6b7d548c96c127253740.7"
+        i = text.index(vt + ":")
+        i += [k for k, ln in enumerate(text[i:i + 6]) if ln.startswith("\t.quad\t")][2]  # the words at 24, 32 and 40
+        mut = list(text)
+        mut[i] = "\t.quad\t" + rc.Lean(rc.DEFAULT_LEAN).vtable_list("proveLayerVtables")[1][1]
+        case("asm: a dispatch vtable's call slot holds another trampoline", check(asm_with(mut, d), CFG, dump), 1,
+             "vtable `proveLayerVtables`: Lean `")
+    c = copy.deepcopy(CFG)
+    next(e for e in c["contracts"] if e["name"] == "prove_layer")["vtables"] = ["strayVtables"]
+    case("config: a vtable list the Lean lacks", check(asm, c, dump), 1, "Lean vtable list 'strayVtables'")
+    for n, lab, want in ((32, ".LCPI228_3", "stated 32, the assembly gives 16"),
+                         (64, ".LCPI1159_8", "stated 64, the assembly gives 32"),
+                         (16, ".LCPI999_0", "no data under the label")):
+        _, bad = rc.check_table_align(asm, {n: {lab}})
+        results.append((f"tableAlign: {lab} at {n} fails", len(bad) == 1 and want in bad[0], f"{bad}"))
+
     # `assumes`, on lane B's fixture.
     with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
         fx = json.load(f)
@@ -301,7 +322,7 @@ def main() -> int:
     rows = lambda r: [ln for ln in r.splitlines() if ln.startswith("| ") and not ln.startswith("| cpu::segments::run")
                       and not ln.startswith("| isa::keccak::place_value")]
     results.append(("direct: the other entries' summary rows are unchanged", rows(base_rep) == rows(rep)
-                    and "direct reads required" not in base_rep, f"{len(rows(base_rep))} rows"))
+                    and "## cpu::segments::run\n" not in base_rep, f"{len(rows(base_rep))} rows"))
     for lab in own4:
         kind = "load" if lab == ".Lanon.607ba1a7bd7acfc380732952602b524f.15" else "lea"
         phrase = f"cpu::segments::run: `{lab}` ({kind}), a direct read of `{seg_sym}`, not stated"
