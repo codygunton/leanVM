@@ -252,7 +252,7 @@ theorem fold_task (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : task
   refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc1
     (hfold (S - 160) σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n))
     hfpre fun st2 hpc2 hrsp2 hpost ↦ ?_
-  obtain ⟨-, hdf2, hval2, σ2, Ff, hl2⟩ := hpost
+  obtain ⟨-, hdf2, -, hval2, σ2, Ff, hl2⟩ := hpost
   set m2 := st2.data with hm2def
   rw [hk1 .rdi (by simp), H.rdi] at hval2 Ff
   have hscm : ∀ {q : BitVec 64}, scratch m1 (S - 160) q → scratch m0 S q := fun {q} hq ↦ by

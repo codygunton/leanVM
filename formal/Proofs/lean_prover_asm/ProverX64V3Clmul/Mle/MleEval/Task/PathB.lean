@@ -616,7 +616,7 @@ theorem pathB_task (hp : Placed code k)
         (ProverX64V3Clmul.Calib.frame_noWrap hst160) (by omega)) (by omega) le_rfl) }
   refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
     hfpre fun st6 hpc6 hrsp6 hpost6 ↦ ?_
-  obtain ⟨hsv6, hdf6, hval6, σ2, Ffold, hlive2⟩ := hpost6
+  obtain ⟨hsv6, hdf6, -, hval6, σ2, Ffold, hlive2⟩ := hpost6
   rw [hk5 .rdi (by simp), hrdi4] at hval6 Ffold
   set m5 := st6.data with hm5def
   have hrsp6' : reg m5 .rsp = fb m0 + 8#64 := by

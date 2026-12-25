@@ -25,8 +25,8 @@ theorem mleEval_spec_of_task [Host] {k : Nat} (hp : Placed Field.MultilinearMleE
   intro σ T pool wp sc table point _ _ m0 hpre
   by_cases hlen : table.length = 2 ^ point.length
   · refine (h σ table point m0 (hpre.task hlen)).mono fun st hst ↦ ?_
-    rcases hst with ⟨hpc, hrsp, σ', hrt, hng, hlive, hdf, -, hval⟩ | hst
-    · exact .inl ⟨hpc, hrsp, post_plain hpre (PackedEq.Frame.of_noGift hrt hng) hlive hrt.1 hdf hval⟩
+    rcases hst with ⟨hpc, hrsp, σ', hrt, hng, hlive, hdf, hhk, hval⟩ | hst
+    · exact .inl ⟨hpc, hrsp, post_plain hpre (PackedEq.Frame.of_noGift hrt hng) hlive hrt.1 hdf hhk hval⟩
     · exact .inr (Shim.atStop_of_atAllocFailure hst)
   · obtain ⟨-, hal, hrt, -, -, hdx, -, hr8, hle, -⟩ := hpre
     have hne : (reg m0 .rdx).toNat ≠ 2 ^ (reg m0 .r8).toNat := by rw [hdx, hr8]; exact hlen
