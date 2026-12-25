@@ -137,6 +137,17 @@ theorem heapAt_move {ro : List Region} {ra sa la ra' sa' la' : BitVec 64} {r : R
     prof := wordMv 240 hP.prof hr (by decide)
     lanes := lanesAt_mv hP.lanes hl fun b hb' ↦ hB b (by simp [heapBlocks, hb']) }
 
+/-- **The steps' `Vec`'s block is among the heap's blocks** (`WalkKit.heap_lanes`): `HeapParts.lanes`
+(`LanesAt`: the header at `la`, its block the lanes' blocks `lb`), `lb` the last of `heapBlocks`. -/
+theorem heapAt_lanes {ro : List Region} {ra sa la : BitVec 64} {r : Run} {g : Segment}
+    {ks : Array KeccakState} {bl : List Region} (H : HeapAt ro d ra sa la r g ks bl) {h : VecHdr}
+    {n : Nat} (hv : VecHdrAt d la h n) : ∀ b ∈ h.block 200, b ∈ bl := by
+  obtain ⟨hs0, es, hc, pcs, x, hh, rs, lb, -, -, hP, rfl, -⟩ := H
+  obtain ⟨hk, hkv, rfl, -, -⟩ := hP.lanes
+  rw [vecHdr_unique hv hkv]
+  intro b hb
+  exact List.mem_append_right _ hb
+
 /-- **An out where memory agrees** on its bytes, the blocks its objects own and `ro`
 (`WalkKit.out_frame`): its run's and segment's blocks are the heap's. -/
 theorem outAt_frame {ro : List Region} {o : BitVec 64} {x : OutHdrs} {g : SegOut} {bl : List Region}

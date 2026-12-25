@@ -204,6 +204,10 @@ structure WalkKit (T : Type) where
     (∀ i < 24, d'.get? (o + 560#64 + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
     (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
     (∀ p, InRegions ro p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
+  /-- The steps' `Vec`'s block (200-byte elements, its header at `la`) is among the blocks `bl`
+  the objects own. -/
+  heap_lanes : ∀ d ra sa la r g ks bl h n, Heap d ra sa la r g ks bl → VecHdrAt d la h n →
+    ∀ b ∈ h.block 200, b ∈ bl
 
 /-! ## `walk::<Segment>` -/
 

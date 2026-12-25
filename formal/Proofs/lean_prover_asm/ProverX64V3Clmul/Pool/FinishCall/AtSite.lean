@@ -84,11 +84,14 @@ structure StepsApart (sv : BitVec 64) (h0 : VecHdr) (base : BitVec 64) (L : Nat)
   outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
 
 /-- **The outputs' steps' `Vec`s** (output `j < L` at `outA base j`): its pointer `ln j` at `568`,
-its length `nl j` at `576` (`OutAt.lanes`). -/
+its length `nl j` at `576` (`OutAt.lanes`); the `200 (nl j)` bytes from `ln j` (the sources) not
+wrapping, off `steps`' header (24 bytes at `sv`) and block. -/
 structure OutsSite (base : BitVec 64) (L : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat)
-    (d : DataMem) : Prop where
+    (sv : BitVec 64) (h0 : VecHdr) (d : DataMem) : Prop where
   outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
   outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
+  srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
+  srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
 
 /-- **`finish`'s read-only objects at the site**, the frame at `R` with `S` bytes of stack: the
 `call` words of the fixups' and the count pass's jobs' vtables (holding their trampolines, not
@@ -172,10 +175,8 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   sm : Sm ≤ S
   sap : Sap + 232 ≤ S
   sf : Sf + 8 ≤ S
-  srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
   quiet : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
     Quiet R S it T σ tbs off lines fx L tot seg P d q
-  srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
   app : ∃ A : ASrc, AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
 omit [Kraken.Labels] in
@@ -208,7 +209,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
     (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
     (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
-    (St : StepsSite σ d h0 len0 B0) (Ap : StepsApart sv h0 base L) (O : OutsSite base L ln nl d)
+    (St : StepsSite σ d h0 len0 B0) (Ap : StepsApart sv h0 base L) (O : OutsSite base L ln nl sv h0 d)
     (hblk : ∀ b ∈ h0.block 200, ∀ i < T, b ≠ lineBlock (lines i))
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows d) :
@@ -269,13 +270,13 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   blkLine := fun b hb ↦ ⟨St.blkPos b hb, hblk b hb⟩
   outLn := O.outLn
   outNl := O.outNl
-  srcNw := N.srcNw
+  srcNw := O.srcNw
   quiet := N.quiet
   svNw := Ap.svNw
   svGot := Ap.svGot
   svBlk := Ap.svBlk
   outSteps := Ap.outSteps
-  srcSteps := N.srcSteps
+  srcSteps := O.srcSteps
   stkLive := Fr.stkLive
   app := N.app
 

@@ -243,22 +243,87 @@ theorem AtFin.blkLine (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr}
   have hpos : 0 < b.2 := (h.base.sofar.apart.2.2 b (h.base.sofar.live_of_lv hlv)).2.2.2.2.1
   exact hlo b hlv hpos
 
-/-- **The outputs' steps' `Vec`s at `AtFin`** (`OutsSite`): output `j` at `slot ob j`, `ob` and the
-count the cut's `base` and `L`, is an `OutAt` (`AtFin.model`), whose steps' `Vec` header at `560`
-(`OutAt.lanes`) gives its pointer at `568` and its length at `576`. -/
+/-- **A block of `own` at `AtFin`**: not wrapping, apart from `steps`' header (`la`) and block
+(`AtFin.objs`: the objects, `bl` and `own` pairwise apart; `steps`' block one of `bl`, `ObjsHeld`). -/
+theorem AtFin.ownSep (h : AtFin c s t yp p n es' bl own σ tb st) {h0 : VecHdr} {len0 : Nat}
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) {r : Region} (hr : r ∈ own) :
+    NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ InRange c.la 24 q ∧ ¬ InRegions (h0.block 200) q := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hobj, -⟩ := h.model
+  obtain ⟨_, _, _, _, _, _, hk, -, -, -, -, -, hv, -, hbl, -⟩ := hobj
+  have e0 : h0 = hk := vecHdr_eq hhdr hv
+  have hsb : ∀ b ∈ h0.block 200, b ∈ bl := fun b hb ↦ by
+    rw [hbl]
+    rw [e0] at hb
+    exact List.mem_append_right _ hb
+  -- `AtFin.objs`' list is `(objs ++ bl) ++ own`.
+  obtain ⟨hnw, hpw⟩ := h.objs.1
+  obtain ⟨-, -, hxo⟩ := List.pairwise_append.1 hpw
+  have hla : (c.la, 24) ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+      (c.ra, runBytes), (c.la, 24)] :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))
+  have nr : NoWrap r.1 r.2 := hnw _ (List.mem_append_right _ hr)
+  have nla : NoWrap c.la 24 := hnw _ (List.mem_append_left _ (List.mem_append_left _ hla))
+  refine ⟨nr, fun q hq ↦ ⟨not_inRange_of_apart (Or.symm (hxo _ (List.mem_append_left _ hla) _ hr))
+    nr nla hq, ?_⟩⟩
+  rintro ⟨b, hb, hin⟩
+  have hb' := List.mem_append_right [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+    (c.ra, runBytes), (c.la, 24)] (hsb b hb)
+  exact not_inRange_of_apart (Or.symm (hxo b hb' _ hr)) nr (hnw b (List.mem_append_left _ hb')) hq hin
+
+/-- **The outputs' sources lie in blocks of `own`**: the `200 (nl j)` bytes from `ln j`, `j < L`. -/
+def SrcIn (own : List Region) (L : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat) : Prop :=
+  ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ∃ b ∈ own, InRange b.1 b.2 q
+
+omit [Host] in
+/-- **A steps' `Vec` whose block is among `own`'s**: its `200 N` bytes from its pointer do not wrap
+and lie in a block of `own` (none for capacity `0`). -/
+private theorem src_of {d : DataMem} {la : BitVec 64} {hv : VecHdr} {N : Nat}
+    {own bo : List Region} (hvec : VecHdrAt d la hv N) (hlb : ∀ b ∈ hv.block 200, b ∈ bo)
+    (hsub : bo ⊆ own) (hnw : ∀ r ∈ own, NoWrap r.1 r.2) :
+    NoWrap hv.ptr (200 * N) ∧ ∀ q, InRange hv.ptr (200 * N) q → ∃ b ∈ own, InRange b.1 b.2 q := by
+  have hle : N ≤ hv.cap.toNat := hvec.2.2.2
+  by_cases hc0 : hv.cap = 0
+  · have hz : hv.cap.toNat = 0 := by simp [hc0]
+    have h0 : N = 0 := Nat.eq_zero_of_le_zero (by rw [hz] at hle; exact hle)
+    subst h0
+    refine ⟨?_, fun q hq ↦ ?_⟩
+    · show hv.ptr.toNat + 200 * 0 ≤ 2 ^ 64
+      rw [Nat.mul_zero, Nat.add_zero]
+      exact Nat.le_of_lt hv.ptr.isLt
+    · have hq' : (q - hv.ptr).toNat < 200 * 0 := hq
+      rw [Nat.mul_zero] at hq'
+      exact absurd hq' (Nat.not_lt_zero _)
+  · have hm : (hv.ptr, 200 * hv.cap.toNat) ∈ hv.block 200 := by simp [VecHdr.block, hc0]
+    have hown := hsub (hlb _ hm)
+    have hnwb : NoWrap hv.ptr (200 * hv.cap.toNat) := hnw _ hown
+    have hmul : 200 * N ≤ 200 * hv.cap.toNat := Nat.mul_le_mul_left 200 hle
+    exact ⟨Nat.le_trans (Nat.add_le_add_left hmul _) hnwb,
+      fun q hq ↦ ⟨_, hown, Nat.lt_of_lt_of_le hq hmul⟩⟩
+
+/-- **The outputs' steps' `Vec`s at `AtFin`** (`OutsSite`, `SrcIn`): output `j` at `slot ob j`, `ob`
+and the count the cut's `base` and `L`, is an `OutAt` (`AtFin.model`), whose steps' `Vec` header at
+`560` (`OutAt.lanes`) gives its pointer at `568` and its length at `576`; its block is among the
+output's blocks `obl j` (`WalkKit.heap_lanes` of its `KS.Heap`), which are `own`'s, so the sources
+do not wrap and are off `steps`' header and block (`AtFin.ownSep`). -/
 theorem AtFin.outsSite (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64}
-    {L T : Nat} (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) :
-    ∃ ln nl, OutsSite base L ln nl st.data.dmem := by
-  obtain ⟨_, gs, _, ob, _, -, -, -, -, -, hout, -, -, h24, -, h16, -⟩ := h.model
+    {L T : Nat} {h0 : VecHdr} {len0 : Nat} (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem)
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) :
+    ∃ ln nl, OutsSite base L ln nl c.la h0 st.data.dmem ∧ SrcIn own L ln nl := by
+  obtain ⟨_, gs, _, ob, obl, -, -, -, -, -, hout, -, hobl, h24, -, h16, -⟩ := h.model
   have eL : L = gs.length := hh.wL.2.symm.trans h16.2
   have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have hnwo : ∀ r ∈ own, NoWrap r.1 r.2 := fun r hr ↦ (h.ownSep hhdr hr).1
   have key : ∀ j, ∃ v : BitVec 64 × Nat, j < L →
       WordAt st.data.dmem (Pool.FinishCall.outA base j + 568#64) 8 v.1.toNat ∧
-      WordAt st.data.dmem (Pool.FinishCall.outA base j + 576#64) 8 v.2 := by
+      WordAt st.data.dmem (Pool.FinishCall.outA base j + 576#64) 8 v.2 ∧
+      NoWrap v.1 (200 * v.2) ∧ ∀ q, InRange v.1 (200 * v.2) q → ∃ b ∈ own, InRange b.1 b.2 q := by
     intro j
     by_cases hj : j < L
     · rw [eL] at hj
-      obtain ⟨⟨x, hx⟩, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
+      obtain ⟨⟨x, hx⟩, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
+      have hlb := c.KS.heap_lanes _ _ _ _ _ _ _ _ _ _ hheap hx.lanes
+      have hs := src_of hx.lanes hlb (hobl j hj) hnwo
       have e8 : SegRun.slot ob j + 560#64 + 8#64 = Pool.FinishCall.outA base j + 568#64 := by
         rw [BitVec.add_assoc (SegRun.slot ob j) 560#64 8#64, ← BitVec.ofNat_add 560 8, eb]
         rfl
@@ -269,10 +334,13 @@ theorem AtFin.outsSite (h : AtFin c s t yp p n es' bl own σ tb st) {it base : B
       have hn := hx.lanes.2.2.1
       rw [e8] at hp
       rw [e16] at hn
-      exact ⟨(x.lanes.ptr, _), fun _ ↦ ⟨hp, hn⟩⟩
+      exact ⟨(x.lanes.ptr, _), fun _ ↦ ⟨hp, hn, hs.1, hs.2⟩⟩
     · exact ⟨(0, 0), fun h' ↦ absurd h' hj⟩
   choose v hv using key
-  exact ⟨fun j ↦ (v j).1, fun j ↦ (v j).2, fun j hj ↦ (hv j hj).1, fun j hj ↦ (hv j hj).2⟩
+  refine ⟨fun j ↦ (v j).1, fun j ↦ (v j).2, ⟨fun j hj ↦ (hv j hj).1, fun j hj ↦ (hv j hj).2.1,
+    fun j hj ↦ (hv j hj).2.2.1, fun j hj q hq ↦ ?_⟩, fun j hj ↦ (hv j hj).2.2.2⟩
+  obtain ⟨b, hb, hin⟩ := (hv j hj).2.2.2 q hq
+  exact (h.ownSep hhdr hb).2 q hin
 
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
@@ -500,7 +568,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
-    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
+    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
@@ -543,7 +611,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
-    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
+    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl c.la h0 st.data.dmem)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
