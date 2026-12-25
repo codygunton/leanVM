@@ -4,7 +4,7 @@ public import Bridge.ProverAsm.Statement.Prove
 public import Spec.Guest.Prover
 import all Spec.Data.AdviceHints
 import LeanVM.Guest.ListK
-import LeanVM.Guest.Mode.Hints
+public import LeanVM.Guest.Mode.Hints
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.EndExecY
 import LeanVM.Guest.Bytecode
@@ -126,8 +126,8 @@ theorem group_names_nodup (ps : List (String × List E)) :
     ((LeanVM.Guest.Prover.group ps).map (·.1)).Nodup := by
   have e : (LeanVM.Guest.Prover.group ps).map (·.1) =
       ps.foldl (fun ns p ↦ if ns.contains p.1 then ns else ns ++ [p.1]) [] := by
-    unfold LeanVM.Guest.Prover.group
-    simp
+    simp only [LeanVM.Guest.Prover.group, List.map_map]
+    exact (List.map_congr_left (g := id) fun _ _ ↦ rfl).trans (List.map_id _)
   rw [e]
   exact (Guest.EndExec.names_spec ps [] List.nodup_nil).1
 

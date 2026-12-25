@@ -75,7 +75,7 @@ theorem valid_of_proof {x : ProverAsm.Statement.Input} {t : Execution x.prog}
     simp at hp
   | some W =>
     by_cases hρ : 1 ≤ x.rho ∧ x.rho ≤ 4
-    · obtain ⟨hv, hcap⟩ := (isSome_witness?_iff _ _ _).1 (by simp [hW])
+    · obtain ⟨hv, hcap⟩ := (isSome_witness?_iff x.prog x.input t).1 (by rw [hW]; rfl)
       exact ⟨hv, hcap, hρ⟩
     · rw [hW] at hp
       dsimp only at hp

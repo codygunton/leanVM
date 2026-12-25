@@ -6,6 +6,8 @@ defaultTargets = ["ProverEnd"]
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
+# `Host` (a program and its layout) has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
 
 # B2.8, the prover's end package: the hypotheses that `lean_prover_asm`'s end theorems name and
 # `lean_vm` proves, discharged where both are in scope. Neither project requires the other.
