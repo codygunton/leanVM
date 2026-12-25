@@ -414,10 +414,7 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
       fun r hr ↦ by
         have hca := P.errConsts.1.2 r hr
         have hrw : r ∈ walkConsts := List.mem_append_right _ hr
-        have hpos : 0 < r.2 := by
-          obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
-          simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-          rcases hpr with rfl | rfl | rfl | rfl | rfl <;> simp
+        have hpos : 0 < r.2 := ProverX64V3Clmul.Execute.errConstRegion_pos r hr
         refine ⟨hca.1, fun q ⟨r', hr', hq⟩ ↦ ?_, fun q hq ↦ ?_, fun r' hr' ↦ ?_, caC hca hpos⟩
         · rw [List.mem_singleton.1 hr'] at hq
           have := hca.2.2 _ hq

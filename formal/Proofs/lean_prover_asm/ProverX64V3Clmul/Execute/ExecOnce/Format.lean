@@ -37,16 +37,16 @@ clear, RSP `8` modulo `16`; RSI the template, its bytes; RDX, even as in `SiteFo
 of 16 bytes, the value's
 address `ps` and its formatter's: the value a `String` (its pointer `q` at `8`, its length `sl` at
 `16`, below `2^63`), formatted by `stringDisplayLabel`; RDI the 24 bytes of the returned `String`
-(`OutOk`); every byte the call reads `ReadOk`. -/
+(`OutOk`); `format_inner`'s two constants (`FmtConstsAt`); every byte the call reads `ReadOk`. -/
 def TwiceFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
   ∃ ps q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
     reg m .rsi = addrOf twiceTemplateLabel ∧ BytesAt m.dmem (reg m .rsi) twiceTemplateBytes ∧
     WordAt m.dmem a 8 ps ∧ WordAt m.dmem (a + 8#64) 8 (addrOf stringDisplayLabel).toNat ∧
     WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 q ∧ WordAt m.dmem (BitVec.ofNat 64 ps + 16#64) 8 sl ∧
-    sl < 2 ^ 63 ∧ OutOk σ m S (reg m .rdi) 24 ∧
+    sl < 2 ^ 63 ∧ OutOk σ m S (reg m .rdi) 24 ∧ FmtConstsAt m.dmem ∧
     ∀ r ∈ [(reg m .rsi, twiceTemplateBytes.length), (a, 16), (BitVec.ofNat 64 ps, 24),
-      (BitVec.ofNat 64 q, sl)], ReadOk σ m S (reg m .rdi) r
+      (BitVec.ofNat 64 q, sl)] ++ fmtConstRegions, ReadOk σ m S (reg m .rdi) r
 
 /-- **`format_inner`'s contract on `format!("witness stream `{}` given twice", name)`**: as
 `SiteFormatSpec`'s, a fresh `String`, the hole left alone (`SiteFormatPost`). A failed allocation

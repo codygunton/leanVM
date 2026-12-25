@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Contract
+public import ProverAsm.Contract.Runtime.Format
 
 /-!
 # The read-only strings the walks' error paths read (x86-64)
@@ -11,7 +12,8 @@ public import ProverX64V3Clmul.Hints.Contract
 `Stream::pop` (`.Lfunc_begin539`) builds a `Fault::Witness` message on each of its three failing
 paths from a `format_args!` template of its own (`popTemplates`). Both walks call them on an error,
 so both preconditions (`SegWalkPre`, `WorkerPre`, `WalkMemPre`) state the same fact, `ErrConstsAt`:
-the strings' bytes, and read-only data off the stack and not the runtime's (`ConstArea`). No string
+the strings' bytes, and read-only data off the stack and not the runtime's (`ConstArea`). `format_inner`, which
+formats all four templates, reads two more constants of the program (`FmtConstsAt`): `errConsts` holds them too. No string
 is 16-aligned (`.rodata.str1.1` is a 1-aligned merge-strings section), so this is not a
 `HashTable.PoolsAt`.
 -/
@@ -52,8 +54,9 @@ def popLengthLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.326"
 `<unknown fn>` (ASCII) and template (`0xc0 0x07`, ` (line `, `0xc0 0x01`, `)`, the terminating
 zero); then `Stream::pop`'s three templates (`popTemplates`) as the pinned standard library encodes
 them (each piece's length and each argument's spec `0xc0 n` inline, the terminating zero), in the
-order of its failing paths: no entries, exhausted, wrong length. -/
-def errConsts : List (Label × List UInt8) :=
+order of its failing paths: no entries, exhausted, wrong length; then the two constants `format_inner`
+reads: the decimal digits and the start of `String`'s `fmt::Write` table, whose words are labels' addresses. -/
+def errConsts [Kraken.Labels] : List (Label × List UInt8) :=
   [(unknownFnLabel, [60, 117, 110, 107, 110, 111, 119, 110, 32, 102, 110, 62]),
     (lineTemplateLabel, [0xc0, 0x07, 32, 40, 108, 105, 110, 101, 32, 0xc0, 0x01, 41, 0]),
     (popMissingLabel, [19, 110, 111, 32, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116, 114, 101,
@@ -64,18 +67,49 @@ def errConsts : List (Label × List UInt8) :=
     (popLengthLabel, [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192, 8, 96, 32, 101, 110, 116,
       114, 121, 32, 192, 7, 32, 104, 111, 108, 100, 115, 32, 192, 25, 32, 118, 97, 108, 117, 101,
       115, 44, 32, 116, 104, 101, 32, 100, 101, 115, 116, 105, 110, 97, 116, 105, 111, 110, 32, 192,
-      0])]
+      0]),
+    (fmtDigitsLabel, fmtDigits), (strWriteVtLabel, strWriteVtBytes)]
 
-/-- **`Stream::pop`'s three templates**: the strings past `ExecError::new`'s two. -/
-def popTemplates : List (Label × List UInt8) := errConsts.drop 2
+/-- No constant is empty. -/
+theorem errConsts_pos [Kraken.Labels] : ∀ p ∈ errConsts, 0 < p.2.length := by
+  intro p hp
+  simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact Nat.zero_lt_succ _
+  · exact Nat.zero_lt_succ _
+  · exact Nat.zero_lt_succ _
+  · exact Nat.zero_lt_succ _
+  · exact Nat.zero_lt_succ _
+  · exact Nat.lt_of_lt_of_eq (by decide) fmtDigits_length.symm
+  · exact Nat.lt_of_lt_of_eq (by decide) strWriteVtBytes_length.symm
+
+/-- **`Stream::pop`'s three templates**, and `format_inner`'s constants: `errConsts` past `ExecError::new`'s two
+strings. -/
+def popTemplates [Kraken.Labels] : List (Label × List UInt8) := errConsts.drop 2
 
 /-- The strings' regions. -/
 def errConstRegions [Kraken.Labels] : List Region :=
   errConsts.map fun p ↦ (addrOf p.1, p.2.length)
 
+/-- No region is empty. -/
+theorem errConstRegion_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 := by
+  intro r hr
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
+  exact errConsts_pos p hp
+
+theorem fmtDigits_mem [Kraken.Labels] : (fmtDigitsLabel, fmtDigits) ∈ errConsts := by
+  simp [errConsts]
+
+theorem strWriteVt_mem [Kraken.Labels] : (strWriteVtLabel, strWriteVtBytes) ∈ errConsts := by
+  simp [errConsts]
+
 /-- **The strings in memory `d`.** -/
 def ErrBytesAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ p ∈ errConsts, BytesAt d (addrOf p.1) p.2
+
+/-- **`format_inner`'s constants** are among them. -/
+theorem ErrBytesAt.fmtConsts [Kraken.Labels] {d : DataMem} (h : ErrBytesAt d) : FmtConstsAt d :=
+  .of_bytes (h _ fmtDigits_mem) (h _ strWriteVt_mem)
 
 /-- **The strings at `m`, for a call with `S` bytes of stack**: their bytes (`ErrBytesAt`), and
 read-only data that does not wrap around, apart from the stack and its return address, none the

@@ -715,11 +715,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
     rcases hr with rfl | rfl
     · show 0 < 4 * (segJtTargets 0).length; decide
     · show 0 < 4 * (segJtTargets 1).length; decide
-  have herrpos : ∀ r ∈ errConstRegions, 0 < r.2 := by
-    intro r hr
-    obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
-    simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-    rcases hpr with rfl | rfl | rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
+  have herrpos : ∀ r ∈ errConstRegions, 0 < r.2 := ProverX64V3Clmul.Execute.errConstRegion_pos
   have jtBytes : ∀ r ∈ segJtRegions, ∀ p, InRange r.1 r.2 p →
       ¬ s.σ.own p ∧ (m.dmem.get? p).isSome := fun r hr p hp ↦
     ⟨(H.jt.2 r hr).2.1 p ⟨r, List.mem_cons_self, hp⟩, segJt_mapped H.jt.1 hr hp⟩

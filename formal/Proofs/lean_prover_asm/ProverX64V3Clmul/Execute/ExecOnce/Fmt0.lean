@@ -311,6 +311,18 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
   -- The precondition.
   have hrt1 : c.fr.RtNow c.σ [] st1.data := rtNow_leaf hA hC.rt hm hW (frame_writes he rfl hA hC.rt)
   have hpre := he.ok.rtPre_call hrt1 hrsp1 hkm
+  -- `format_inner`'s constants, as at the entry.
+  have hdg : c.fr.Area (addrOf fmtDigitsLabel) fmtDigits.length :=
+    he.errAreas _ (List.mem_map_of_mem fmtDigits_mem)
+  have hvt : c.fr.Area (addrOf strWriteVtLabel) strWriteVtBytes.length :=
+    he.errAreas _ (List.mem_map_of_mem strWriteVt_mem)
+  have hfc : FmtConstsAt st1.data.dmem := .of_bytes
+    (fun t ht => by
+      rw [area_leaf he hrs rfl hA hm hW hdg ht]
+      exact he.errBytes _ fmtDigits_mem t ht)
+    (fun t ht => by
+      rw [area_leaf he hrs rfl hA hm hW hvt ht]
+      exact he.errBytes _ strWriteVt_mem t ht)
   have hdf1 : st1.data.df = false := hm.df.trans hC.df
   have halign : (rspOf st1.data).toNat % 16 = 8 := by
     obtain ⟨h1, -, h4, -⟩ := stack_facts he
@@ -329,12 +341,13 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
     rw [hdi, hsi, hdx]
     refine ⟨(c.entryAt (g 23).toNat).toNat, p.toNat, c.names[(g 23).toNat].utf8ByteSize, hpre,
       hdf1, halign, heven, rfl, htm, h808, h816, ?_, ?_, he.nameLen _ hi,
-      outOk_frame he hrt1.own hrsp1 hkm, ?_⟩
+      outOk_frame he hrt1.own hrsp1 hkm, hfc, ?_⟩
     · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hq
     · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hl
     · intro r hr
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl
+      simp only [fmtConstRegions, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+        or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
       · exact readOk_area he hrsp1 hkm he.tmpl.1 le_rfl
       · exact readOk_frame he hrt1.own hrsp1 hkm (o := 808) (n := 16) (by decide) (by decide)
           (by decide)
@@ -342,6 +355,8 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
         exact readOk_area he hrsp1 hkm hia (by decide)
       · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
         exact readOk_area he hrsp1 hkm (harea p hwp) le_rfl
+      · exact readOk_area he hrsp1 hkm hdg (Nat.le_of_eq fmtDigits_length.symm)
+      · exact readOk_area he hrsp1 hkm hvt (Nat.le_of_eq strWriteVtBytes_length.symm)
   -- The call, then `fmt`.
   refine (At2.callS (Stp := AtStop) (B := fmt) (P' := PF c) (H' := heap c) hA hm hpc (hfmt c.σ) hPc
     rfl (σ := []) (res := []) (resM := []) (p := 10) (lim := lim0) (clim := [(0, 1504, 1528)])
