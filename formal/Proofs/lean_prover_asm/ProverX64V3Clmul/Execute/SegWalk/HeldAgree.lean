@@ -274,7 +274,7 @@ theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
     (fun hm ↦ by dsimp only at hm; simp [emptyCtrls, hm]) hcg.ctrlBytes
   -- The links' `Vec`s.
   have hvecs : VecsAgree d d' h.x.linkCtrl h.x.links := fun i hi hf v hv ↦ by
-    obtain ⟨v', hv', hin⟩ := hF.linkVecs i hi hf
+    obtain ⟨v', hv', hin⟩ := hF.linkVecs.mem i hi hf
     rw [vecHdr_unique hv' hv] at hin
     exact vec_agree (fun b hb ↦ agB b (by simp [SegHdrs.blocks, hin b hb])) hv.2.2.2
   have agS0 : ∀ k, k ≤ 248 → AgreeAt d d' sa k := fun k hk' ↦ by

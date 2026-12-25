@@ -302,8 +302,10 @@ theorem heapAt_init {ro : List Region} {ra sa la e : BitVec 64} {r : Run} {g : S
         fun k ↦ by simp [hcache]⟩
       pending := fun i hi ↦ absurd hi (by simp [hpend])
       nbump := by rw [hnb]; exact hF.nbump
-      linkVecs := fun i _ hf ↦ absurd (show ctrlEmpty.toNat < 0x80 by rw [← hlc i]; exact hf)
-        (by decide)
+      linkVecs := by
+        have hnf : ∀ i, ¬ (x.links.ctrl i).toNat < 0x80 := fun i ↦ by rw [hlc i]; decide
+        refine ⟨fun _ ↦ ⟨0#64, 8#64⟩, ?_, fun i _ hf ↦ absurd hf (hnf i)⟩
+        simp [linkBlocks, hnf]
       rows := rowsAt
       counts := fun t _ ↦ by simp [hrows]
       prof := hF.prof

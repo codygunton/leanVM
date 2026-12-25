@@ -188,9 +188,18 @@ theorem PendingAt.agree {ptr : BitVec 64} {p : Array (Nat × Nat)} (h : PendingA
 
 theorem LinkVecsIn.agree {x : SegTables} {lv : List Region} (h : LinkVecsIn d x lv)
     (hb : FullAgree d d' x.links (fun i ↦ linkBucket x.linkCtrl i + 8#64) 24) :
-    LinkVecsIn d' x lv := fun i hi hf ↦ by
-  obtain ⟨v, hv, hin⟩ := h i hi hf
-  exact ⟨v, VecHdrAt.agree hv (hb i hi hf), hin⟩
+    LinkVecsIn d' x lv := by
+  obtain ⟨lvh, hlv, hv⟩ := h
+  exact ⟨lvh, hlv, fun i hi hf ↦ VecHdrAt.agree (hv i hi hf) (hb i hi hf)⟩
+
+/-- Each full bucket's `Vec`: its header, its block among `lv`. -/
+theorem LinkVecsIn.mem {x : SegTables} {lv : List Region} (h : LinkVecsIn d x lv) :
+    ∀ i ≤ x.links.mask, (x.links.ctrl i).toNat < 0x80 → ∃ h : VecHdr,
+      VecHdrAt d (linkBucket x.linkCtrl i + 8#64) h (x.links.val i).length ∧
+        ∀ b ∈ h.block 4, b ∈ lv := by
+  obtain ⟨lvh, rfl, hv⟩ := h
+  exact fun i hi hf ↦ ⟨lvh i, hv i hi hf, fun b hb ↦ List.mem_flatMap.mpr
+    ⟨i, List.mem_filter.mpr ⟨List.mem_range.mpr (Nat.lt_succ_of_le hi), decide_eq_true hf⟩, hb⟩⟩
 
 end
 

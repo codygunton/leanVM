@@ -90,7 +90,7 @@ theorem tabsAgree_of {LK : LoopKit} {ra sa la : BitVec 64} {g : Segment} {ks : A
   refine ⟨⟨fun b hb' ↦ hb b (by simp [SegHdrs.blocks, hb']),
     fun b hb' ↦ hb b (by simp [SegHdrs.blocks, hb']), tSeeds.1, tSeeds.2, tOver.1, tOver.2,
     tLinks.1, tLinks.2, fun i hi hf v hv ↦ ?_⟩, tCache.1, tCache.2⟩
-  obtain ⟨v', hv', hin⟩ := hP.linkVecs i hi hf
+  obtain ⟨v', hv', hin⟩ := hP.linkVecs.mem i hi hf
   rw [vecHdr_unique hv' hv] at hin
   exact vec_agree (fun b hb' ↦ hb b (by simp [SegHdrs.blocks, hin b hb'])) hv.2.2.2
 

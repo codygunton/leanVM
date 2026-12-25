@@ -104,11 +104,6 @@ def MemHdrs.blocks (h : MemHdrs) (x : Mem GPow) : List Region :=
   h.pt.block 8 ++ pageRegs h.pg x.pages ++ ProverAsm.Runtime.HashTable.block 32 h.ctrl h.t.mask ++
     h.lv ++ h.rd.block 4 ++ h.gh.blocks x.g
 
-/-- The blocks of the links' `Vec<u32>`s, bucket `i`'s header `lvh i`, in bucket order. -/
-def linkBlocks (t : RawTable (List Nat)) (lvh : Nat → VecHdr) : List Region :=
-  ((List.range (t.mask + 1)).filter fun i ↦ decide ((t.ctrl i).toNat < 0x80)).flatMap
-    fun i ↦ (lvh i).block 4
-
 /-- **The `Mem` at `a` holds `x`, in the blocks `h`**: `MemAt` (pages, links, `used`, `counts`),
 the g-power table at `48` (`GPowAt`, its invariant), the unwritten reads at `24`; and what the
 callees need of it: the cells past the pages unwritten (a new page is zeroed); every link to a cell
