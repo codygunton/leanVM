@@ -17,7 +17,8 @@ none of them the callees' stack, all off the runtime's state (`OffRt`).
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf)
@@ -224,7 +225,7 @@ theorem AtGo.offRt (h : AtGo i k rt S σ X lines m0 σc linesc pt table.length p
     OffRt σc X.T X.tbs X.off linesc q := by
   have hmid := h.mid
   have hla := hmid.frame.2.2.1
-  have hgs := hmid.frame.2.2.2.2.2
+  have hgs := hmid.frame.2.2.2.2.2.1
   have hstack : ∀ q, scratchRet m0 S q → OffRt σc X.T X.tbs X.off linesc q := fun q hq ↦ by
     obtain ⟨-, h2, h3, h4⟩ := hmid.stack hb0 hq
     exact ⟨h2, h4, FillTab.not_inScratch h3⟩

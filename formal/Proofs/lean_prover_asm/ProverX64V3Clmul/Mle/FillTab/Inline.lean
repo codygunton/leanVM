@@ -132,7 +132,7 @@ theorem inline_path (hp : Placed code k)
       rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hfr
       rw [Runtime.inRange_iff (by rw [hfb]; omega)] at hin
       omega
-    · exact hagS q (.inr (.inr (.inr (.inr (.inr hq))))) (hconst_it q hq)
+    · exact hagS q (.inr (.inr (.inr (.inr (.inr (.inl hq)))))) (hconst_it q hq)
   have hcell : WordAt M1 X.cell 8 X.w0 := hdisp.pub.cellW.of_agree fun i hi ↦
     hagS _ (.inr (.inl (.inr (.inr (Runtime.inRange_add (by decide) hi))))) fun he ↦
       hdisp.pub.itCell (by rw [← he]; exact Runtime.inRange_add (by decide) hi)

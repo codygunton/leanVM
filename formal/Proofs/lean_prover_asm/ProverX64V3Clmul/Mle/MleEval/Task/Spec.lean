@@ -66,14 +66,14 @@ theorem pre_withHole (h : MleEvalTaskPre rt S σ table point m0) :
 /-- **The return with the hole owned is `mle_eval`'s**, the hole left alone. -/
 theorem post_of_hole (h : TRet (holeRt rt m0.dmem) S (withHole σ m0.dmem) table point m0 m) :
     MleEvalTaskPost rt S σ table point m0 m := by
-  obtain ⟨_, ⟨-, ⟨σ1, rfl, hi, hn⟩, hl, hso, ho, hg⟩, hlive, hsv, hdf, hval⟩ := h
+  obtain ⟨_, ⟨-, ⟨σ1, rfl, hi, hn⟩, hl, hso, ho, hg, ht⟩, hlive, hsv, hdf, hval⟩ := h
   have hlg := live_got_unhole hl hg
   have hown : ∀ q, σ1.own q → σ.own q ∨ (m0.dmem.get? q).isNone := fun q hq ↦ by
     rcases ho q (own_withHole.mpr (.inl hq)) with h | h | h
     · exact (own_withHole.mp h).imp_right fun h ↦ h.2
     · exact .inr h
     · exact h.elim
-  refine ⟨σ1, ⟨hsv, hi, hlg.1, fun q hq ↦ hso q fun h ↦ hq ?_, fun q hq ↦ (hown q hq).imp_right .inl, hlg.2⟩,
+  refine ⟨σ1, ⟨hsv, hi, hlg.1, fun q hq ↦ hso q fun h ↦ hq ?_, fun q hq ↦ (hown q hq).imp_right .inl, hlg.2, ht⟩,
     hown, hlive, hdf, fun q h1 h2 ↦ hn q ⟨h1, h2⟩, hval⟩
   rcases h with h | (h | h) | h | h
   · exact (own_withHole.mp h).imp_right fun h ↦ .inr (.inr h.2)

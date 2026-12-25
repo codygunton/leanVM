@@ -143,6 +143,7 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
     (fun i hi hpos ↦ by
       rw [hlive]
       exact List.mem_erase_of_ne (hb.ne_line hi) |>.mpr ((hmid.disp.tls i hi).2.1 hpos))
+    (fun b hbl ↦ .inl (List.mem_of_mem_erase (hlive ▸ hbl)))
   refine cont st' σ' hpc' (by rw [hrsp', hrsp]) hdf' hpost.1 hlive hmid'
     (fun q hq ↦ hmid.frame_keep hpre hrsp hT hpost (fun q hg ↦ (hG q hg).1) hq) fun q hq hm ho hs ↦ ?_
   refine KeccakGkr.Frame.get_eq (KeccakGkr.Frame.of_post hpost) ho (fun hsc ↦ hs ?_) hq hm
@@ -201,7 +202,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     · exact KeccakGkr.not_isNone_of_isSome (hout i hi).1 (he ▸ h')
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   -- `IN_TASK` cleared and `free(high)`'s call.
-  obtain ⟨hgw, hgnw, -⟩ := (hmidz.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmidz.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have hgit : ∀ i < 8, gotAddr "free" + BitVec.ofNat 64 i ≠ X.it := fun i hi he ↦
     hdisp.pub.itGot "free" (by simp [runtimeSyms]) i hi (by rw [he]; exact inRange_self _)
   have hgw' : WordAt st.data.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat :=
@@ -307,7 +308,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     fun st2 σ1 hpc2 hrsp2 hdf2 hsv2 hlive1 hmid2 hframe2 hkeep2 ↦ ?_
   -- `free(low)`'s call.
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := hrsp2
-  obtain ⟨hgw2, hgnw2, -⟩ := (hmid2.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw2, hgnw2, -⟩ := (hmid2.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have hw2 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 240 → WordAt dz (fb m0 + BitVec.ofNat 64 o) 8 v →
       WordAt st2.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v := fun {o v} h1 h2 hw ↦
     hw.of_agree fun i hi ↦ by

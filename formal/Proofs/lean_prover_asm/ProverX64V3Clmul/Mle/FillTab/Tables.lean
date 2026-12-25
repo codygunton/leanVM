@@ -293,7 +293,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hmid1 : Mid rt S σ X lines r m0 σ1 lines st1.data :=
     hmid0.call hpre h.rsp hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
-      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll
+      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
   have hrsp1' : rspOf st1.data = fb m0 + 8#64 := by rw [hrsp1, h.rsp]
   have hsv1 := hal.1.1
   -- The walk to `fill_eq_doubling`.
@@ -423,7 +423,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         have hlive : (lo, 24 * 2 ^ (r.take 10).length) ∈ σ1.live := by
           rw [hlive1, hrdi, hlen]; exact List.mem_cons_self
         exact ⟨.inr (.inr (.inr hb)), (hha.2.2 i hi).2.1,
-          gotApart_byte ((hmid2.frame.2.2.2.2.2).2.1 _ hlive) hlo_nw hi,
+          gotApart_byte ((hmid2.frame.2.2.2.2.2.1).2.1 _ hlive) hlo_nw hi,
           hmid2.born_not_shared hpre hb (hpre.born_not_line hb),
           fun hin ↦ hpre.born_not_stack hb (by
             rw [Runtime.inRange_iff (by rw [toNat_add (by omega), hfb]; omega), toNat_add (by omega),
@@ -500,7 +500,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have hn16 := h.n16
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   have hmid := h.mid
-  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2).1 "malloc" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2.1).1 "malloc" (by simp [runtimeSyms])
   have hgap : Apart (fb m0) 248 (gotAddr "malloc") 8 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       hpre.rt.2.2.2.2.2 "malloc" (by simp [runtimeSyms]) j hj (hpre.fb_scratch hin)
@@ -549,7 +549,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     have hmid5 : Mid rt S σ X lines r m0 σ2 lines st5.data :=
       hmid4.call hpre hrsp4' hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
         have := hmid4.live b hb hpos hne
-        rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll
+        rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
     have hrsp5' : rspOf st5.data = fb m0 + 8#64 := by rw [hrsp5, hrsp4']
     have hsv5 := hal.1.1
     -- The frame's words above the return slot, kept by `malloc`.
@@ -657,7 +657,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           exact ⟨Mapped.of_kept hha.1 (fun q hq ↦ hk56 q hq), hhi_nw,
             fun i hi' hs ↦ hpre.born_not_stack (hborn i hi')
               (hpre.callee_scratchRet hrsp6' (by unfold levelBytes; omega) hs),
-            (hmid6.frame.2.2.2.2.2).2.1 _ hhiLive, fun i hi' ↦ hhiOff i hi'⟩
+            (hmid6.frame.2.2.2.2.2.1).2.1 _ hhiLive, fun i hi' ↦ hhiOff i hi'⟩
         apOR := fun _ ↦ by
           rw [hrdx6', hrdi6']
           exact born_apart hpos (by rw [hdrop]; omega) hhi_nw hborn fun j hj ↦ by

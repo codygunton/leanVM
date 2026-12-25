@@ -20,7 +20,8 @@ publication's offsets; the job's words; the frame's words for the join.
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt PoolOwn region_byte wordAt_of_bytesAt_n)
 open ProverX64V3Clmul.Mle.EqTabSer (eq_add_of_inRange)
 open ProverX64V3Clmul.Trace (eval_load add_ofNat_apply shl_apply eq_apply

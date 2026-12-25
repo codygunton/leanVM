@@ -200,7 +200,7 @@ theorem env_call (g : Geo S m0) (hal : (rspOf m0).toNat % 16 = 8) (hk : Kept m0.
 theorem env_got (g : Geo S m0) (hal : (rspOf m0).toNat % 16 = 8) (hrt : RtPre rt S σ m0)
     (C : Run rt S σ m0 σc m) (hr : reg m .rsp = fb m0 + 8#64) (ret : BitVec 64) {l : Label}
     (hl : l ∈ runtimeSyms) : (gotEnv m0 m l ret).WFRo ∧ Match (gotEnv m0 m l ret) (gotS l) m := by
-  obtain ⟨hGw, hGnw, -⟩ := C.2.2.2.2.2.1 l hl
+  obtain ⟨hGw, hGnw, -⟩ := C.2.2.2.2.2.1.1 l hl
   have hGoff : ∀ i < 8, ¬ scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) := hrt.2.2.2.2.2 l hl
   refine ⟨?_, ?_⟩
   · refine Env.wf_of_ro ⟨⟨fun i hi ↦ C.1 _ (g.st.2.2 i (by omega)), g.fnw⟩, ⟨hGw.1, hGnw⟩, trivial⟩

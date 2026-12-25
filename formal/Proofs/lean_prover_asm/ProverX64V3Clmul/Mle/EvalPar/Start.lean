@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.Live
 /-!
 # `mle_eval_par`'s run from the entry to `high` (x86-64)
 
-- `MleEvalParPre.base`: the entry's `Base`, for the dispatch `mleDisp` of the worker `w0`.
+- `MleEvalParPre.base`: the entry's `Base`, for the dispatch `mleDisp`.
 - `Mid.start`: `Mid` at the call of `packed_eq` (`AtPacked`), the frame's `304` bytes written.
 - `Mid.compose`: `Mid` across a callee whose effect is a `Frame` from the frame's base that writes
   its stack, the frame's locals, the dispatch's bytes, `Born` bytes and the result, gives the runtime
@@ -17,7 +17,8 @@ public import ProverX64V3Clmul.Runtime.Live
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf gf_iff mleDisp DispParts)
@@ -32,14 +33,13 @@ public section
 variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
-/-- **The entry's `Base`**, for the dispatch `mleDisp` of the worker `w0` at `cell`. -/
+/-- **The entry's `Base`**, for the dispatch `mleDisp`. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.base
-    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) (hS : stackNeed Sc ≤ S) {w0 : Nat}
-    (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T) :
-    Base rt S Sc σ (mleDisp T pool wp cell w0 sc) sc.lines m := by
+    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) (hS : stackNeed Sc ≤ S) :
+    Base rt S Sc σ (mleDisp T pool wp cell sc σ.thr) sc.lines m := by
   have hp := hpre.parts
   have hmap : Mapped m.dmem (reg m .rdi) 24 := hpre.2.2.2.2.2.2.2.2.2.1
-  refine ⟨hp.rt, hS, hp.dispAt hw0 hlt, fun q hq ↦ hp.stack q hq, ?_⟩
+  refine ⟨hp.rt, hS, hp.dispAt, fun q hq ↦ hp.stack q hq, ?_⟩
   exact hp.area (r := (reg m .rdi, 24)) (by simp [mleRegions])
     (fun h ↦ by cases congrArg Prod.snd h) (fun h ↦ by cases congrArg Prod.snd h)
     (fun h ↦ by have := congrArg Prod.snd h; simp [vtableCall] at this) le_rfl hmap
@@ -64,8 +64,7 @@ theorem Mid.start (hb0 : Base rt S Sc σ X lines m0) {st : MachineState} (h : At
       (fun l hl i hi hq ↦ hb0.rt.2.2.2.2.2 l hl i hi (hfr _ hq))).mono
       (fun q hq ↦ .inl (hb0.fb_scratch' hq)) fun _ h ↦ False.elim h,
     fun b hb _ _ ↦ hb, fun i hi q hq ↦ .inl ⟨i, hi, hq⟩,
-    DispAt.of_agree hb0.disp h.kept (fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq)
-      (fun q hq ↦ (hb0.disp.own q hq).1) fun i hi ↦ (hb0.disp.tls i hi).2.1,
+    hb0.disp.of_kept h.kept fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq,
     fun hT q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 (Disp.shared_of_array hT hq),
     ⟨fun j hj ↦ hsame _ fun hin ↦ ?_, h.push⟩,
     HoleKept.of_sameOutside hsame fun q hq ↦ (hb0.stack_byte (hfr q hq)).1⟩

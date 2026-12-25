@@ -23,7 +23,8 @@ memory) with the runtime stepped, and the dispatch writes `B` again before the c
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar (mleValue)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf PoolOwn clearIt)
@@ -104,7 +105,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz'.get? q = m0.dmem.get? q) :
     Mid rt S σ X lines m0 σ' lines' m' := by
   subst hdz hdz'
-  obtain ⟨hrt', -, hnl, hlv, hown, -⟩ := hst
+  obtain ⟨hrt', -, hnl, hlv, hown, -, hthr⟩ := hst
   have hitS : ∀ {d : DataMem} {ls : Nat → BitVec 64 × Nat}, X.Shared ls d X.it := fun {d ls} ↦
     .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
   have hitW : Wf S σ X lines m0 X.it := .inr (.inr (.inl (.inr (.inl (FillTab.inRange_self _)))))
@@ -118,7 +119,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
       fun q hq ↦ ?_, fun q hq ↦ ?_, GotSlots.of_sameOutside hrt'.2.2 (W := fun q ↦ B q ∨ q = X.it)
         (fun q hq ↦ hag' q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)) fun l hl i hi he ↦
           he.elim (fun hb ↦ (hB _ hb).2.1 l hl i hi (FillTab.inRange_self _))
-            fun he ↦ hitGot l hl i hi (by rw [he]; exact FillTab.inRange_self _)⟩
+            fun he ↦ hitGot l hl i hi (by rw [he]; exact FillTab.inRange_self _), hthr⟩
     · exact hag' q (fun he ↦ (hdisp.own q (he ▸ hitS)).1 hq) fun hb ↦ (hB q hb).2.2.1 hq
     · by_cases hqi : q = X.it
       · exact absurd (.inr (.inl (.inr (.inr hqi))) : _) hq
@@ -268,6 +269,9 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       · exact ho h'
       · exact KeccakGkr.not_isNone_of_isSome (hk1 _ hm) h'
       · exact hl h'
+  -- A fixed shared byte stays mapped across the claims.
+  have hkF : ∀ q, X.Fixed dz q → (d2.dmem.get? q).isSome := fun q hf ↦
+    hk12 q (hk1 q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf))))
   -- A fixed shared byte, but the pool's own, is kept by everything before `st2`.
   have hfix : ∀ q, X.Fixed dz q → ¬ PoolOwn X dz q → q ≠ X.it → M2.get? q = dz.get? q :=
     fun q hf hpo hqi ↦ by
@@ -315,7 +319,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       (harrM2 hT q hq)
   have hpa2 : 2 ≤ X.T → PoolAt X.p X.wp X.T dz2 := fun hT ↦ by
     have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own
-    exact (P2.of_agree (d' := dz2) (σ' := σc) hT (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
+    exact (P2.of_agree hT (d' := dz2) (σ' := σc) (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
       subst he'
       exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own).pool
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ FillTab.kept_clearIt q (hk2 q hq)
@@ -330,7 +334,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       · exact (hdisp.apart q (.inl hpo.poolMem)).2.2.2.1 j hj hq
     · exact (hdisp.apart _ (.inr (.inl (FillTab.inRange_self _)))).2.2.2.1 j hj (he' ▸ hq)
   have hdisp2 : DispAt X σ' lines' dz2 := by
-    refine hdisp.of_step_pool (fun q hq ↦ hk2z q (hk12 q (hk1 q hq))) (fun q hf hnp ↦ ?_) harr2 hpa2
+    refine hdisp.of_step_pool hstep.2.2.2.2.2.2 (fun q hf ↦ hk2z q (hkF q hf)) (fun q hf hnp ↦ ?_) harr2 hpa2
       (fun q hf ↦ hown' q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf)))
         (hdisp.own q (Disp.shared_iff.mpr (.inl hf))).1 fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl hf)
       (FillTab.TlsScratch.of_sameOutside hstep.2.1 hk2z hso2z hcellB)
@@ -363,7 +367,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q := fun q hq ↦ by
     obtain ⟨hg, hns, -⟩ := hblkG h.slots hq
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-    refine ⟨?_, FillTab.gotApart_byte ((hmid.frame.2.2.2.2.2).2.1 _ h.slots.live)
+    refine ⟨?_, FillTab.gotApart_byte ((hmid.frame.2.2.2.2.2.1).2.1 _ h.slots.live)
         (hla.2.2 _ h.slots.live).2.1 hj, hla.1 _ h.slots.live j hj,
       fun hin ↦ hns (hb0.fb_scratch (hsave312 _ hin))⟩
     rcases hg with hl | hb
@@ -472,7 +476,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     rbx := hrbx
     r13 := hr13
     agree := fun q hq ↦ (FillTab.clearIt_ne hq).symm
-    itMapped := hk2 _ (hk12 _ (hk1 _ (hdisp.mapped _ hitS)))
+    itMapped := hk2 _ (hkF _ (.inr (.inl (FillTab.inRange_self _))))
     T57 := h.T57
     mid := hmid2
     words := hwords

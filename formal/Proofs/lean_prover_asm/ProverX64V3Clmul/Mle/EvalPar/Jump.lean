@@ -54,7 +54,7 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
     (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S))
     (h : DispatchPost rt S σ σ' pool wp cell T sc W m'.dmem m' m'') :
     DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m'' := by
-  obtain ⟨lines', ⟨hrt, hlive, hready, hpm, hnl, hnew, hown⟩, ⟨hsv', hk'⟩, hdf, hso⟩ := h
+  obtain ⟨lines', ⟨hrt, hlive, hready, hpm, hnl, hnew, hown, hthr⟩, ⟨hsv', hk'⟩, hdf, hso⟩ := h
   have hpmq : ∀ q, PoolMem pool wp T m'.dmem q ↔ PoolMem pool wp T m.dmem q :=
     poolMem_congr_of fun hT q hq ↦ hd q (harr hT q hq)
   have hrtm : ∀ p, RtMem σ T sc.lines m'.dmem p → RtMem σ T sc.lines m.dmem p :=
@@ -68,8 +68,8 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
     rwa [addr_of_sub'] at hi
   refine ⟨lines', ⟨hrt, hlive, hready, fun q hq ↦ (hpmq q).1 (hpm q hq),
     fun i hi p hp ↦ (hnl i hi p hp).imp_left (hrtm p), fun b hb hn p hp ↦ (hnew b hb hn p hp).imp_left (hrtm p),
-    fun p hp ↦ (hown p hp).imp_right (·.imp_left (isNone_of_kept hk))⟩,
-    ⟨fun r hr ↦ (hsv' r hr).trans (hsv r hr), fun p hp ↦ hk' p (hk p hp)⟩, hdf, fun p hp ↦ ?_⟩
+    fun p hp ↦ (hown p hp).imp_right (·.imp_left (isNone_of_kept hk)), hthr⟩,
+    ⟨fun r hr ↦ (hsv' r hr).trans (hsv r hr), fun p hn hp ↦ hk' p (fun h ↦ hn (hrtm p h)) (hk p hp)⟩, hdf, fun p hp ↦ ?_⟩
   by_cases hs : scratch m S p
   · -- A stack byte is in no new live block, so it is in the stack's clause.
     refine absurd (.inl ⟨.inl hs, fun ⟨b, hb, hnb, _, hin⟩ ↦ ?_⟩) hp
@@ -109,7 +109,7 @@ theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   refine ⟨⟨σ', DispatchPost.of_stack hrt.1 (fun p hp ↦ hrt.2.2.2.1 p (scratchRet_of_scratch hp))
     (fun i hi p hp hs ↦ hss p ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
       List.mem_cons_of_mem _ List.mem_cons_self⟩, hp⟩ (scratchRet_of_scratch hs))
-    (fun hT q hq hs ↦ (hsa.2.2.2 q (.inl ⟨hT, .inr (.inl hq)⟩)).1 (scratchRet_of_scratch hs))
+    (fun hT q hq hs ↦ (hsa.2.2.2.1 q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).1 (scratchRet_of_scratch hs))
     hrsp hsv hk hd hdp, hit, hval⟩,
     (HoleKept.of_sameOutside hd fun _ hp ↦ hrt.1.isSome_of_scratch le_rfl hp).trans hhk⟩
 

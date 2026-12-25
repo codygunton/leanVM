@@ -23,8 +23,9 @@ unmapped at the entry (`Frame.drop_born`).
 
 namespace ProverX64V3Clmul.Mle.EqTab
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
   ProverX64V3Clmul.Field.MultilinearEqTable
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 eAt_of_agree wordAt_of_find)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec Born
@@ -52,11 +53,11 @@ theorem frame_of_rtAt (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
     Frame rt σ σ W G m m' :=
   ⟨hk, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside h.2.2 hw hgot⟩
+    GotSlots.of_sameOutside h.2.2 hw hgot, rfl, rfl⟩
 
 /-- The runtime's state at a `Frame`'s end. -/
 theorem rtAt_of_frame (h : Frame rt σ σ' W G m m') : RtAt rt σ' m'.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2⟩
+  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.1⟩
 
 /-- **The runtime's precondition below the entry**: at a state `d` bytes below the entry's RSP,
 with `T + d` of the entry's `S` bytes of stack, after a run from the entry whose gifts are off the
@@ -65,7 +66,7 @@ theorem RtPre.of_frame_below {S T d : Nat} (h : RtPre rt S σ m0) (hf : Frame rt
     (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 d) (hT : T + d ≤ S)
     (hG : ∀ p, G p → ¬ scratchRet m0 S p) : RtPre rt T σ' m := by
   obtain ⟨⟨hS, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hrd : (rspOf m).toNat = (rspOf m0).toNat - d := by rw [hr, toNat_sub_of (by omega)]
   have h1 : T ≤ (rspOf m).toNat := by rw [hrd]; omega
   have h2 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := by rw [hrd]; omega
@@ -342,8 +343,9 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hnownS : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ¬ σ1.own q := fun q hm ho ↦
     ProverX64V3Clmul.Mle.FillTab.Frame.not_own F03 hm ho id
   have hdisp3 : DispAt X σ1 lines m3.dmem :=
-    FillTab.DispAt.of_agree hdisp0 k03 hagS (fun q hq ↦ hnownS q (hdisp0.mapped q hq) (hdisp0.own q hq).1)
-      fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos)
+    hdisp0.of_frame F03 hagS (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h)
+      (fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos))
+      fun b hb ↦ (FillTab.allocated_fresh hal b hb).imp_right fun h q hq ↦ (h q hq).imp_right (isNone_of_kept k01)
   -- The stack below `m3`'s RSP is the entry's.
   have hstk3 : ∀ q, scratchRet m3 S' q → scratchRet m0 S q := fun q hq ↦ by
     rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp3, hF]; omega) (by rw [hrsp3, hF]; omega),
@@ -624,8 +626,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       · exact not_isNone_of_isSome (k03 q hm) h'
       · exact hns (.inl (.inr (.inr ⟨j, hj, hl'⟩)))
   have hdisp5 : DispAt X σ2 lines' m5.dmem :=
-    FillTab.DispAt.of_agree hdisp4 k45 (fun q hq ↦ c45 q (hnoutS q hq))
-      (fun q hq ↦ (hdisp4.own q hq).1) fun i hi hpos ↦ (hdisp4.tls i hi).2.1 hpos
+    FillTab.DispAt.of_kept hdisp4 k45 fun q hq ↦ c45 q (hnoutS q hq)
   have hsv05 : Saved m0 m5 := by
     refine ⟨fun q hq ↦ ?_, k05⟩
     cases q <;> simp [calleeSaved] at hq

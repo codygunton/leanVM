@@ -18,7 +18,8 @@ public import ProverX64V3Clmul.Mle.MleEval.Kit
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.MleEval (LivePos livePos_of_liveMapped)
 open ProverAsm.Contract.Commit.MleEvalPar
@@ -33,15 +34,15 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
-theorem Mid.post {w0 : Nat} {rs ts ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
+theorem Mid.post {rs ts ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
     (hP : DispParts rt S σ T pool wp cell sc rs ts ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
-    (C : Mid rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
+    (C : Mid rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 σc Lc m) (hpos : LivePos σ)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m := by
   have hf := FillTab.Frame.drop_born (C.frame.mono
     (W' := fun q ↦ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨
-      (mleDisp T pool wp cell w0 sc).W sc.lines m0.dmem q) ∨ Born σ m0 q)
+      (mleDisp T pool wp cell sc σ.thr).W sc.lines m0.dmem q) ∨ Born σ m0 q)
     (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · exact .inl (.inl hq)
@@ -70,10 +71,10 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
     {cell tb : BitVec 64} {off : Nat} (hEval : MleEvalSpec rt S cell tb off)
-    (hPE : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
-      PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
-    (hFill : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
-      FillTabSpec rt Sc (mleDisp T pool wp cell w0 sc))
+    (hPE : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
+      PackedEqSpec rt Sc (mleDisp T pool wp cell sc thr))
+    (hFill : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
+      FillTabSpec rt Sc (mleDisp T pool wp cell sc thr))
     (hmal : MallocSpec rt Sc) (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
     {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb)
@@ -83,28 +84,27 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     MleEvalParSpec rt S cell tb off := by
   intro σ T pool wp sc table point htb hoff m hpre
   subst htb hoff
-  obtain ⟨w0, hw0, hlt⟩ := hpre.parts.worker
-  have hb0 := hpre.base hS hw0 hlt
+  have hb0 := hpre.base hS
   have hpos : LivePos σ := livePos_of_liveMapped hb0.rt.2.2.1.2.2
   have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
   -- The tail's end is the contract's.
-  have hgoal : ∀ st, TailGoal rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m st →
+  have hgoal : ∀ st, TailGoal rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m st →
       Goal rt S σ T pool wp cell sc table point m st := fun st h ↦ by
     rcases h with ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ | hstop
     · exact .inl ⟨hpc, hrsp, Mid.post hpre.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
     · exact .inr hstop
   refine entry hp hEval hS304 rfl rfl hpre fun st hA ↦ ?_
-  refine packed_call (hPE T pool wp w0 sc rfl rfl) hS hSc hpre hw0 hlt hA (fun _ h ↦ .inr h)
+  refine packed_call (hPE T pool wp sc σ.thr rfl rfl) hS hSc hpre hA (fun _ h ↦ .inr h)
     fun st' hpc hrsp hpost ↦ ?_
-  have he := hpre.ent hS hSc hw0 hlt hA.len_ne hA.len_le hA.n3 hA.dvd hA.big
+  have he := hpre.ent hS hSc hA.len_ne hA.len_le hA.n3 hA.dvd hA.big
   obtain ⟨σc, linesc, p, hH⟩ := packed_mid hb0 he.n hA hpc hrsp hpost
-  refine high_spec hp hmal (hFill T pool wp w0 sc rfl rfl) he hH (fun _ h ↦ .inr h)
+  refine high_spec hp hmal (hFill T pool wp sc σ.thr rfl rfl) he hH (fun _ h ↦ .inr h)
     fun st2 σ2 l2 hi hS2 ↦ ?_
   refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr h) fun st3 σ3 l3 sl hT3 ↦ ?_
-  have hj := hpre.entJ (w0 := w0)
+  have hj := hpre.entJ
   refine task_spec hp htls hplt he hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
   · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he hj h4).mono hgoal
-  · exact (pool_path (X := mleDisp T pool wp cell w0 sc) (Sd := Sd) (Sw := Sw) hp hpT hpE htlsT hplt h24
+  · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) (Sw := Sw) hp hpT hpE htlsT hplt h24
       hfree hd hSd hSt hwake hSw hb0 he hj hT h4).mono hgoal
 
 end

@@ -30,7 +30,8 @@ again; no block newly live but `buf`'s and the scratches' new lines (`NewLiveIn`
 
 namespace ProverX64V3Clmul.Mle.EqTab
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo stackFor)

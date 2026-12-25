@@ -63,7 +63,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz'.get? q = m0.dmem.get? q) :
     Mid rt S σ X lines r m0 σ' lines' m' := by
   subst hdz hdz'
-  obtain ⟨hrt', -, hnl, hlv, hown, -⟩ := hst
+  obtain ⟨hrt', -, hnl, hlv, hown, -, hthr⟩ := hst
   have hitS : ∀ {d : DataMem} {ls : Nat → BitVec 64 × Nat}, X.Shared ls d X.it := fun {d ls} ↦
     .inr (.inl (.inr (.inl (inRange_self _))))
   have hitW : Wf S σ X lines r m0 X.it := .inr (.inr (.inl (.inr (.inl (inRange_self _)))))
@@ -77,7 +77,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
       fun q hq ↦ ?_, fun q hq ↦ ?_, GotSlots.of_sameOutside hrt'.2.2 (W := fun q ↦ B q ∨ q = X.it)
         (fun q hq ↦ hag' q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)) fun l hl i hi he ↦
           he.elim (fun hb ↦ (hB _ hb).2.1 l hl i hi (inRange_self _))
-            fun he ↦ hitGot l hl i hi (by rw [he]; exact inRange_self _)⟩
+            fun he ↦ hitGot l hl i hi (by rw [he]; exact inRange_self _), hthr⟩
     · exact hag' q (fun he ↦ (hdisp.own q (he ▸ hitS)).1 hq) fun hb ↦ (hB q hb).2.2.1 hq
     · by_cases hqi : q = X.it
       · exact absurd (.inr (.inl (.inr (.inr hqi))) : _) hq

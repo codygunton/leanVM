@@ -24,8 +24,9 @@ runtime owned or that were unmapped at the entry (`Frame.drop_born`).
 
 namespace ProverX64V3Clmul.Mle.PackedEq
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
   ProverX64V3Clmul.Field.MultilinearPackedEq
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt load_eq_wordOf' load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree wordAt_of_find addr_ofNat_add)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec Born
@@ -330,8 +331,9 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have hnownS : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ¬ σ1.own q := fun q hm ho ↦
     ProverX64V3Clmul.Mle.FillTab.Frame.not_own F03 hm ho id
   have hdisp3 : DispAt X σ1 lines m3.dmem :=
-    FillTab.DispAt.of_agree hdisp0 k03 hagS (fun q hq ↦ hnownS q (hdisp0.mapped q hq) (hdisp0.own q hq).1)
-      fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos)
+    hdisp0.of_frame F03 hagS (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h)
+      (fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos))
+      fun b hb ↦ (FillTab.allocated_fresh hal b hb).imp_right fun h q hq ↦ (h q hq).imp_right (isNone_of_kept k01)
   -- The stack below `m3`'s RSP is the entry's.
   have hstk3 : ∀ q, scratchRet m3 S' q → scratchRet m0 S q := fun q hq ↦ by
     rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp3, hF]; omega) (by rw [hrsp3, hF]; omega),
@@ -826,17 +828,12 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       rw [hlf]
       exact (List.mem_erase_of_ne (hbufNotLive b hb)).mpr (hlivex b hb hpos hne)
     · -- The dispatch's shared memory.
-      refine FillTab.DispAt.of_agree hdispx (fun q h ↦ hsv''.2 q (k' q h)) (fun q hq ↦ ?_)
-        (fun q hq ↦ ?_) fun i hi hpos ↦ ?_
+      refine hdispx.of_frame (Fw.trans Ff) (fun q hq ↦ ?_)
+        (fun q hg hs ↦ (hshx q hs).2.2 (hg.elim False.elim id))
+        (fun i hi q hq hg ↦ hdispx.thread_not_live hi hq hbufx (hg.elim False.elim id)) (fun i hi hpos ↦ ?_)
+        fun b hb ↦ .inl (by rw [hlf] at hb; exact List.mem_of_mem_erase hb)
       · obtain ⟨hs, ho, hb⟩ := hshx q hq
         exact keepLast q ho (hdispx.own q hq).1 hs hb (hdispx.mapped q hq)
-      · obtain ⟨hs, ho, hb⟩ := hshx q hq
-        exact ProverX64V3Clmul.Mle.FillTab.Frame.not_own Ff (k' q (hdispx.mapped q hq))
-          (fun h ↦ (hdispx.own q hq).1 (by
-            rcases Fw.2.2.2.2.1 q h with h' | h' | h'
-            · exact h'
-            · exact absurd h' (not_isNone_of_isSome (hdispx.mapped q hq))
-            · exact h'.elim)) hb
       · rw [hlf]
         refine (List.mem_erase_of_ne fun he ↦ ?_).mpr ((hdispx.tls i hi).2.1 hpos)
         have hl : InRange (lineBlock (lc i)).1 (lineBlock (lc i)).2 buf := by
@@ -1009,8 +1006,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     refine hFstk (n := 72) le_rfl ?_
     rw [addr_ofNat_add]
     exact inRange_add hFnw (by omega)
-  refine call_leaf hpc5 (hpm σ2) ⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
-    by rw [hrdx5]; omega, hm5.df.trans hdf4⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+  refine call_leaf hpc5 (hpm σ2) ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
+    by rw [hrdx5]; omega⟩, hm5.df.trans hdf4⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   · rw [hrdi5]
     intro i hi
     rw [addr_ofNat_add]
@@ -1210,10 +1207,6 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       (hstkOut x (hshared4 x hx).1).2
   have harr84 : 2 ≤ X.T → ∀ x, InRange X.wp (workerBytes * X.T) x → m8.dmem.get? x = m4.dmem.get? x :=
     fun hT x hx ↦ hsh84 x (FillTab.Disp.shared_of_array hT hx)
-  have hσ3 : ∀ x, (m4.dmem.get? x).isSome → ¬ σ2.own x → ¬ σ3.own x := fun x hm ho h3 ↦ by
-    rcases hng3 x h3 with h' | h'
-    · exact ho h'
-    · exact not_isNone_of_isSome (k45 x hm) h'
   have hlive3' : ∀ b ∈ σ2.live, b ∈ σ3.live := fun b hb ↦ by rw [hlive3]; exact List.mem_cons_of_mem _ hb
   have F68 : Frame rt σ3 σ3 (InRange q (192 * Wn)) (fun _ ↦ False) m6 m8 := by
     refine frame_of_rtAt (rtAt_of_frame F56) (fun x h ↦ L8.kept x (by rw [hd7]; exact h))
@@ -1272,9 +1265,16 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     rw [hN8]
     unfold Apart at this ⊢
     omega
-  · exact FillTab.DispAt.of_agree hdisp4 (fun x h ↦ L8.kept x (by rw [hd7]; exact k56 x (k45 x h)))
-      hsh84 (fun x hx ↦ hσ3 x (hdisp4.mapped x hx) (hdisp4.own x hx).1)
-      fun i hi hpos ↦ hlive3' _ ((hdisp4.tls i hi).2.1 hpos)
+  · refine hdisp4.of_frame ((F45.trans F56).trans F68) hsh84 (fun _ h ↦ ?_) (fun _ _ _ _ h ↦ ?_)
+      (fun i hi hpos ↦ hlive3' _ ((hdisp4.tls i hi).2.1 hpos)) fun b hb ↦ ?_
+    · rcases h with (h | h) | h <;> exact False.elim h
+    · rcases h with (h | h) | h <;> exact False.elim h
+    · rw [hlive3] at hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · refine .inr fun x hx ↦ ?_
+        obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
+        exact (hqb j hj).imp_right (isNone_of_kept k45)
+      · exact .inl hb
   · intro x hx
     exact hshared4 x ((FillTab.Disp.shared_congr harr84 x).mp hx)
   · intro i hi x hx hq

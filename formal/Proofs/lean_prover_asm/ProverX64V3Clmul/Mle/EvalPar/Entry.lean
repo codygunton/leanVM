@@ -206,7 +206,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
   have hag : ∀ q, PoolReads pool wp T cell sc.tbs sc.off m.dmem q → (m.dmem.get? q).isSome →
       m'.dmem.get? q = m.dmem.get? q := fun q hq _ ↦ hso q fun h ↦ by
     rcases hq with hq | ⟨i, hi, hq⟩
-    · obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2 q hq
+    · obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2.1 q (.inl hq)
       rcases h with hs | hr
       · exact h1 (hscr q hs)
       · exact h4 (by
@@ -228,7 +228,8 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     rcases h with hs | hr
     · exact Fragment.not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
     · exact ProverAsm.Runtime.not_both_of_apart hap hrdiR.1.1 hitR.1.1 hr hq
-  refine ⟨⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr hsv.2 hag rfl fun q h ↦ .inl h, hsv, hdf,
+  refine ⟨⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr ⟨rfl, rfl⟩ (Kept.off hsv.2) hag rfl fun q h ↦ .inl h,
+    hsv, hdf,
     fun q hq ↦ hso q fun h ↦ hq ?_⟩, hit, ?_⟩, HoleKept.of_sameOutside hso fun q hq ↦
       hq.elim (fun h ↦ hstk.isSome_of_scratch le_rfl h) fun h ↦ hmo.isSome_of_inRange h⟩
   · rcases h with hs | hr

@@ -17,8 +17,8 @@ stack and the frame's locals, gives the runtime nothing and keeps the live block
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp)
@@ -125,13 +125,15 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 
 /-- **`Mid` across a callee** from the frame's base, with `T ≤ S - 304` bytes of stack: its effect a
 `Frame` that writes its stack and the frame's first `256` bytes, gives nothing, keeps the live
-blocks and leaves the hole alone. -/
+blocks, takes each new block from the runtime's memory or from unmapped memory, and leaves the hole alone. -/
 theorem Mid.step {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hrsp : rspOf m = fb m0) {T : Nat} (hT : T + 304 ≤ S) {σc' : RtState} {Wc : BitVec 64 → Prop}
     {m' : MachineData} (hf : Frame rt σc σc' Wc (fun _ ↦ False) m m') (hhk : HoleKept m m')
     (hW : ∀ q, Wc q → scratch m T q ∨ InRange (fb m0) 256 q)
-    (hsub : ∀ b ∈ σc.live, b ∈ σc'.live) : Mid rt S σ X lines m0 σc' linesc m' := by
+    (hsub : ∀ b ∈ σc.live, b ∈ σc'.live)
+    (hnew : ∀ b ∈ σc'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → σc.own q ∨ (m.dmem.get? q).isNone) :
+    Mid rt S σ X lines m0 σc' linesc m' := by
   have hWst : ∀ q, Wc q → scratchRet m0 S q := fun q hq ↦ by
     rcases hW q hq with hs | hs
     · exact (hb0.callee_scratchRet hrsp hT (FillTab.scratchRet_of_scratch hs)).1
@@ -141,9 +143,8 @@ theorem Mid.step {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machin
       (fun h ↦ h) (h.disp.mapped q hq)
   exact h.compose hb0 hrsp hT hf hhk (fun q hq ↦ (hW q hq).imp_right .inl) (fun _ h ↦ h.elim)
     (fun b hb _ _ ↦ hsub b hb) (fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩))
-    (DispAt.of_agree h.disp hf.1 hag
-      (fun q hq ↦ FillTab.Frame.not_own hf (h.disp.mapped q hq) (h.disp.own q hq).1 fun g ↦ g)
-      fun i hi hpos ↦ hsub _ ((h.disp.tls i hi).2.1 hpos))
+    (h.disp.of_frame hf hag (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h)
+      (fun i hi hpos ↦ hsub _ ((h.disp.tls i hi).2.1 hpos)) hnew)
     fun hT' q hq ↦ hag q (Disp.shared_of_array hT' hq)
 
 omit [Host] in

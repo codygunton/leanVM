@@ -17,7 +17,8 @@ plus `WORKER_ID`'s `@DTPOFF`, its word not wrapping around (`PoolReady`), off th
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo mleDisp DispParts mleDisp_it)
@@ -31,12 +32,12 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool
 /-- **A region of `rs` other than the three shared ones is an `Area`** at any offset `o`, from its
 `n` mapped bytes there. -/
 theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispParts.area_at
-    (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {r : BitVec 64 × Nat} (hr : r ∈ rs)
+    (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : BitVec 64 × Nat} (hr : r ∈ rs)
     (hit : r ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (htl : r ≠ (addrOf inTaskTlsIndexLabel, 16))
     (hvt : r ≠ (addrOf FillTab.vtLabel, vtableCall + 8)) {o n : Nat}
     (hpos : 0 < n) (hn : o + n ≤ r.2) (hm : Mapped m.dmem (r.1 + BitVec.ofNat 64 o) n) :
-    Area S σ (mleDisp T pool wp cell w0 sc) sc.lines m (r.1 + BitVec.ofNat 64 o) n := by
-  have hX := mleDisp_it T pool wp cell w0 sc
+    Area S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m (r.1 + BitVec.ofNat 64 o) n := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
   obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regions.1.1 r hr
   have hnw' := hnw
   unfold NoWrap at hnw'
@@ -53,7 +54,7 @@ theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispParts.area_at
     set q := r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i
     unfold Disp.Shared Disp.W PubBytes at hq
     rw [hX] at hq
-    rcases hq with (⟨-, hpm⟩ | hq | ⟨j, hj, hl⟩) | (hs | hq | hcl) | hq | ⟨j, hj, hcl⟩ | hq | hq
+    rcases hq with (⟨-, hpm⟩ | hq | ⟨j, hj, hl⟩) | (hs | hq | hcl) | hq | ⟨j, hj, hcl⟩ | hq | hq | hq
     · exact h.reads_not_rs (.inl hpm) hr hq'
     · exact h.region_apart hr h.itMem hit hq' hq
     · exact h.sc_not_rs (FillTab.line_mem sc hj) hr hl hq'
@@ -64,6 +65,7 @@ theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispParts.area_at
     · exact h.sc_not_rs (FillTab.cell_mem sc hj) hr hcl hq'
     · exact h.region_apart hr h.vtMem.1 hvt hq' (h.vtSlot_sub hq)
     · exact h.region_table_apart hr h.constMem.1 hq' hq
+    · exact h.work_not hq (.inr (.inl hr)) hq'
 
 end
 
@@ -73,10 +75,10 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- **What the job reads of the entry**, from the precondition, for the dispatch `mleDisp` of the
-worker `w0`, with `WORKER_ID`'s word not wrapping around. -/
+worker `0`, with `WORKER_ID`'s word not wrapping around. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
-    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) {w0 : Nat} :
-    EntJ S σ (mleDisp T pool wp cell w0 sc) sc.lines m := by
+    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) :
+    EntJ S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m := by
   have hp := hpre.parts
   obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, -, hrg, -, -, -, -, -, -, -, hwm, -, hwo⟩ := id hpre
   set rsL := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++

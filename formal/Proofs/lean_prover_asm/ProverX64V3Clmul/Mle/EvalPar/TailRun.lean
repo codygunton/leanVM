@@ -14,7 +14,8 @@ the frame (447), reloaded (453); the value written to the result and `free(high)
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (mleValue)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
@@ -305,7 +306,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       · rw [Runtime.inRange_iff (by omega), hfbo (by omega)] at hq; omega
       · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hq
         exact hout.2.2.1 j hj (by rw [← he]; exact hb0.fb_scratch (FillTab.inRange_add_of_lt (by omega))))
-  obtain ⟨hgw7, hgnw7, -⟩ := (hmid7.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw7, hgnw7, -⟩ := (hmid7.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have A02 : Apart (fb m0) 312 (gotAddr "free") 8 := EqTabSer.apart_of_out (by decide) (by decide) hFnw
     fun j hj hin ↦ hb0.rt.2.2.2.2.2 "free" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
   obtain ⟨hdi8, hsp8, hmem8⟩ := free3Facts

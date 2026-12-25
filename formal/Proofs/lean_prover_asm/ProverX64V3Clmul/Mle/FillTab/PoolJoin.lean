@@ -177,7 +177,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
         fun hpo ↦ hns (hPMs hpo.poolMem.2)
       rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hfr
       omega
-    · have hs : X.Shared linesc dz q := .inr (.inr (.inr (.inr (.inr hq))))
+    · have hs : X.Shared linesc dz q := .inr (.inr (.inr (.inr (.inr (.inl hq)))))
       exact hag1 q hs (fun hm ↦ (hdisp.apart q (.inl ⟨hT, hm⟩)).2.2.2.2.2 hq)
         fun he ↦ hitA.2.2.2.2.2 (he ▸ hq)
   have hP : DrainPre Sd X.T (fillJob y (addrOf vtLabel)) X.cell 0 X.w0 m ∧ FillInv y m.dmem ∧

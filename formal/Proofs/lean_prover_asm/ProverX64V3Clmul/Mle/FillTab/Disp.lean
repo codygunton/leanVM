@@ -9,8 +9,10 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 # The dispatch's shared memory across a change of memory
 
 `DispAt X σ lines d` survives a change of memory that keeps the dispatch's shared bytes
-(`Disp.Shared`) and mapped memory, to a runtime state `σ'` that owns none of them and keeps the
-scratches' lines live (`DispAt.of_agree`). `Disp.W` and `Disp.Shared` read only the workers'
+(`Disp.Shared`), to a runtime state `σ'` with the same threads that owns none of them and none of
+the threads' words, keeps the scratches' lines live and takes its new blocks from its own memory
+(`DispAt.of_agree`). `DispAt.of_kept` is that for the program's own writes, `DispAt.of_frame` for a
+`Frame`, whose C library may unmap its own pages. `Disp.W` and `Disp.Shared` read only the workers'
 array: they are the same in memory that agrees there (`Disp.W_congr`, `Disp.shared_congr`).
 -/
 
@@ -20,7 +22,64 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 
 public section
 
+/-- `Work` reads only the workers' array. -/
+theorem Disp.work_of {X : Disp} {d d' : DataMem}
+    (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
+    {q : BitVec 64} (hq : X.Work d' q) : X.Work d q := by
+  rcases hq with ⟨i, hi, ⟨hT, h0, ho, hin⟩ | hin⟩ | hq
+  · refine .inl ⟨i, hi, .inl ⟨hT, h0, once_congr hi (fun q hq ↦ (h hT q hq).symm) ho, ?_⟩⟩
+    rwa [threadOf_congr hi (h hT)] at hin
+  · exact .inl ⟨i, hi, .inr hin⟩
+  · exact .inr hq
+
+theorem Disp.work_congr {X : Disp} {d d' : DataMem}
+    (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q) (q : BitVec 64) :
+    X.Work d' q ↔ X.Work d q :=
+  ⟨Disp.work_of h, Disp.work_of fun hT q hq ↦ (h hT q hq).symm⟩
+
+/-- `Bar` reads only the workers' array. -/
+theorem Disp.bar_of {X : Disp} {d d' : DataMem}
+    (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
+    {q : BitVec 64} (hq : X.Bar d' q) : X.Bar d q := by
+  rcases hq with hq | ⟨i, hi, hT, h0, ho, hin⟩ | hq
+  · exact .inl ((poolMem_congr (h hq.1) q).mp hq)
+  · refine .inr (.inl ⟨i, hi, hT, h0, once_congr hi (fun q hq ↦ (h hT q hq).symm) ho, ?_⟩)
+    rwa [threadOf_congr hi (h hT)] at hin
+  · exact .inr (.inr hq)
+
+/-- **A scratch survives** a change of memory that keeps its cell's bytes and its lines mapped. -/
+theorem scratchAt_of_agree {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat}
+    (h : ScratchAt d cell line)
+    (hc : ∀ i < scratchCellBytes, d'.get? (cell + BitVec.ofNat 64 i) = d.get? (cell + BitVec.ofNat 64 i))
+    (hl : Mapped d' line.1 (lineBytes * line.2)) : ScratchAt d' cell line := by
+  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs32⟩, hal, hnw, -, hcm, hcnw⟩ := h
+  have off : ∀ k n, k + n ≤ scratchCellBytes → ∀ i < n,
+      d'.get? (cell + BitVec.ofNat 64 k + BitVec.ofNat 64 i) =
+        d.get? (cell + BitVec.ofNat 64 k + BitVec.ofNat 64 i) := fun k n hkn i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hc _ (by omega)
+  exact ⟨h0.of_agree fun i hi ↦ hc i (by unfold scratchCellBytes; omega),
+    h8.of_agree (off 8 8 (by decide)), h16.of_agree (off 16 8 (by decide)),
+    ⟨len, h24.of_agree (off 24 8 (by decide)), hlen⟩, ⟨s, h32.of_agree (off 32 1 (by decide)), hs32⟩,
+    hal, hnw, hl, fun i hi ↦ by rw [hc i hi]; exact hcm i hi, hcnw⟩
+
 variable [Kraken.Labels]
+
+/-- **The blocks an allocation adds to the live ones come from the runtime**: its own bytes or
+unmapped ones. -/
+theorem allocated_fresh {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData}
+    {p : BitVec 64} {al : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n al) :
+    ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone := by
+  obtain ⟨-, h, -⟩ := h
+  intro b hb
+  rcases h with ⟨-, he⟩ | ⟨-, hh, -, he⟩
+  · exact .inl (he ▸ hb)
+  · rw [he] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · refine .inr fun q hq ↦ ?_
+      obtain ⟨i, hi, rfl⟩ := EqTabSer.eq_add_of_inRange hq
+      exact (hh.2.2 i hi).1.imp_right fun h ↦ h.resolve_right fun h ↦ h
+    · exact .inl hb
 
 /-- `W` reads only the workers' array. -/
 theorem Disp.W_congr {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
@@ -36,13 +95,14 @@ theorem Disp.shared_congr {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : 
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     (q : BitVec 64) : X.Shared lines d' q ↔ X.Shared lines d q := by
   unfold Disp.Shared
-  rw [Disp.W_congr h q]
+  rw [Disp.W_congr h q, Disp.work_congr h q]
 
 /-- `Fixed` reads only the workers' array. -/
 theorem Disp.fixed_congr {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     (q : BitVec 64) : X.Fixed d' q ↔ X.Fixed d q := by
   unfold Disp.Fixed
+  rw [Disp.work_congr h q]
   by_cases hT : 2 ≤ X.T
   · rw [poolMem_congr (h hT) q]
   · simp only [hT, false_and, false_or]
@@ -77,15 +137,20 @@ theorem Disp.shared_of_array {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : 
     (hT : 2 ≤ X.T) {q : BitVec 64} (h : InRange X.wp (workerBytes * X.T) q) : X.Shared lines d q :=
   .inl (.inl ⟨hT, hT, .inr (.inl h)⟩)
 
-/-- **The dispatch's shared memory survives** a change of memory that keeps mapped memory mapped
-and the shared bytes, to a runtime state that owns none of them and keeps the scratches' lines
-live. -/
+/-- **The dispatch's shared memory survives** a change of memory that keeps the shared bytes, to a
+runtime state with the same threads that owns none of them, keeps the threads' words mapped and
+none of its own (`hth`), keeps the scratches' lines live, and takes each new block from its own
+memory or from unmapped memory. -/
 theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
-    {d d' : DataMem} (h : DispAt X σ lines d) (hk : Kept d d')
+    {d d' : DataMem} (h : DispAt X σ lines d)
     (hag : ∀ q, X.Shared lines d q → d'.get? q = d.get? q)
     (hown : ∀ q, X.Shared lines d q → ¬ σ'.own q)
-    (hlive : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ'.live) :
+    (hlive : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ'.live) (hthr : SameThreads σ σ')
+    (hth : ∀ i < X.T, ∀ q, ThreadWord X.tbs i q → (d'.get? q).isSome ∧ ¬ σ'.own q)
+    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone) :
     DispAt X σ' lines d' := by
+  have hmp : ∀ q, X.Shared lines d q → (d'.get? q).isSome := fun q hq ↦ by
+    rw [hag q hq]; exact h.mapped q hq
   -- The workers' array agrees, with two threads; with fewer it is empty or not read.
   have harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q :=
     fun hT q hq ↦ hag q (Disp.shared_of_array hT hq)
@@ -96,35 +161,82 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
       (inRange_add (a := X.it) (n := 1) (i := 0) (by decide) (by decide) |> fun h ↦ by rwa [BitVec.add_zero] at h))))),
     fun hT ↦ (h.pool hT).of_agree hT (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl (.inl ⟨hT, h⟩))
       fun h ↦ hpb q (.inl h))) fun q hq ↦ hown q (.inl (.inl ⟨hT, hq⟩)),
-    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_, h.cellsGot⟩
-  · obtain ⟨hs, hl, hd, hc⟩ := h.tls i hi
+    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_, h.cellsGot, hthr.2.trans h.thr, h.w0E, h.cellE,
+    fun j hj hw ↦ h.constWork j hj (Disp.work_of harr hw),
+    fun i hi q hq ↦ (h.cellsApart i hi q hq).imp_right (And.imp_right fun hn hw ↦ hn (Disp.work_of harr hw)),
+    fun q hq ↦ h.ids q (Disp.bar_of harr hq)⟩
+  · obtain ⟨hs, -, hd, hc, htb, hw', hlv⟩ := h.tls i hi
     have hcell : ∀ q, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q → X.Shared lines d q :=
       fun q hq ↦ .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
-    refine ⟨hs.of_sameOutside hk (R := fun q ↦ ¬ X.Shared lines d q)
-        (fun q hq ↦ hag q (Classical.not_not.mp hq)) fun j hj _ hR ↦
-        hR (hcell _ (inRange_add (by decide) hj)),
-      hlive i hi, hd, fun q hq ↦ ⟨hown q (hcell q hq), (hc q hq).2⟩⟩
+    refine ⟨scratchAt_of_agree hs (fun j hj ↦ hag _ (hcell _ (inRange_add (by decide) hj)))
+        (fun j hj ↦ hmp _ (.inl (.inr (.inr ⟨i, hi, ?_⟩)))),
+      hlive i hi, hd, fun q hq ↦ ⟨hown q (hcell q hq), (hc q hq).2⟩, by rw [hthr.1]; exact htb,
+      fun q hq ↦ ⟨(hth i hi q hq).1, (hth i hi q hq).2, (hw' q hq).2.2⟩, fun q hq b hb hin ↦ ?_⟩
+    · have hnw : NoWrap (lines i).1 (lineBytes * (lines i).2) := hs.2.2.2.2.2.2.1
+      exact EqTabSer.inRange_add hnw hj
+    · rcases hnew b hb with hb | hb
+      · exact hlv q hq b hb hin
+      · rcases hq with hq | hq
+        · exact (hb q hin).elim (h.own q (hcell q hq)).1
+            (KeccakGkr.not_isNone_of_isSome (h.mapped q (hcell q hq)))
+        · exact (hb q hin).elim (hw' q hq).2.1 (KeccakGkr.not_isNone_of_isSome (hw' q hq).1)
   · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
     have hti : ∀ j < 16, X.Shared lines d (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 j) :=
       fun j hj ↦ .inr (.inr (.inl (inRange_add (by decide) hj)))
-    refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
+    refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ by rw [hag _ (hti j hj)]; exact h2 j hj, h3⟩
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     exact hag _ (hti _ (by omega))
   · obtain ⟨h40, hnw⟩ := h.vt
     exact ⟨h40.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) hj)))))),
       hnw⟩
   · obtain ⟨h1, h2, h3⟩ := h.const
-    exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr
-      (inRange_add (by decide) hj)))))), h2, h3⟩
+    exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inl
+      (inRange_add (by decide) hj))))))), h2, h3⟩
   · rw [hsh] at hq
     exact ⟨hown q hq, (h.own q hq).2⟩
   · rw [hsh] at hq
-    exact hk q (h.mapped q hq)
+    exact hmp q hq
   · rw [hw] at hq
     exact h.apart q hq
   · intro i hi q hq hf
     exact h.linesApart i hi q hq ((Disp.fixed_congr harr q).mp hf)
   · exact h.constCell
+
+/-- **The dispatch's shared memory survives the program's own writes**, which keep mapped memory
+mapped and the shared bytes. -/
+theorem DispAt.of_kept {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
+    (h : DispAt X σ lines d) (hk : Kept d d') (hag : ∀ q, X.Shared lines d q → d'.get? q = d.get? q) :
+    DispAt X σ lines d' :=
+  h.of_agree hag (fun q hq ↦ (h.own q hq).1) (fun i hi ↦ (h.tls i hi).2.1) ⟨rfl, rfl⟩
+    (fun i hi q hq ↦ ((h.tls i hi).2.2.2.2.2.1 q hq).elim fun hm ho ↦ ⟨hk q hm, ho.1⟩) fun _ hb ↦ .inl hb
+
+/-- **The dispatch's shared memory survives a run of the runtime** (a `Frame`) that keeps the shared
+bytes and is given none of them and none of the threads' words. -/
+theorem DispAt.of_frame {X : Disp} {rt : Runtime} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
+    {W G : BitVec 64 → Prop} {m m' : MachineData} (h : DispAt X σ lines m.dmem)
+    (hf : KeccakGkr.Frame rt σ σ' W G m m')
+    (hag : ∀ q, X.Shared lines m.dmem q → m'.dmem.get? q = m.dmem.get? q)
+    (hGS : ∀ q, G q → ¬ X.Shared lines m.dmem q)
+    (hGT : ∀ i < X.T, ∀ q, ThreadWord X.tbs i q → ¬ G q)
+    (hlive : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone) :
+    DispAt X σ' lines m'.dmem := by
+  have hno : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → ¬ G q → ¬ σ'.own q := fun q hm ho hg h' ↦ by
+    rcases hf.2.2.2.2.1 q h' with h' | h' | h'
+    · exact ho h'
+    · exact KeccakGkr.not_isNone_of_isSome hm h'
+    · exact hg h'
+  refine h.of_agree hag (fun q hq ↦ hno q (h.mapped q hq) (h.own q hq).1 fun hg ↦ hGS q hg hq) hlive
+    hf.2.2.2.2.2.2 (fun i hi q hq ↦ ?_) hnew
+  obtain ⟨hm, ho, -⟩ := (h.tls i hi).2.2.2.2.2.1 q hq
+  have hg := hGT i hi q hq
+  exact ⟨hf.1 q (fun h' ↦ h'.elim ho hg) hm, hno q hm ho hg⟩
+
+/-- A byte of a live block is none of the threads' words. -/
+theorem DispAt.thread_not_live {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+    (h : DispAt X σ lines d) {i : Nat} (hi : i < X.T) {q : BitVec 64} (hq : ThreadWord X.tbs i q)
+    {b : BitVec 64 × Nat} (hb : b ∈ σ.live) : ¬ InRange b.1 b.2 q :=
+  (h.tls i hi).2.2.2.2.2.2 q (.inr hq) b hb
 
 /-- A byte of a run apart from the GOT is apart from it. -/
 theorem gotApart_byte {a : BitVec 64} {n j : Nat} (h : GotApart a n) (hnw : NoWrap a n)
@@ -137,12 +249,13 @@ theorem inRange_self (x : BitVec 64) : InRange x 1 x := by
   simp
 
 /-- **The dispatch's shared memory after a step of the runtime and a dispatch** that may regrow
-the scratches' lines and rewrite the pool's memory: memory kept mapped, the fixed shared bytes but
+the scratches' lines and rewrite the pool's memory: the threads the same, the fixed shared bytes kept mapped, those but
 the pool's memory kept, the workers' array kept, the pool between two dispatches again, the runtime
 at `σ'` owning none of them, the scratches in place with lines `lines'` made of the memory the
 runtime could change (`RtMem`), live and apart from the runtime's memory and its GOT slots. -/
 theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
-    {d d' : DataMem} (h : DispAt X σ lines d) (hk : Kept d d')
+    {d d' : DataMem} (h : DispAt X σ lines d) (hthr : SameThreads σ σ')
+    (hk : ∀ q, X.Fixed d q → (d'.get? q).isSome)
     (hag : ∀ q, X.Fixed d q → ¬ (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) → d'.get? q = d.get? q)
     (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     (hpa : 2 ≤ X.T → PoolAt X.p X.wp X.T d')
@@ -184,9 +297,13 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
       · exact (h.pool hm.1).itApart (eq_of_inRange_one hi ▸ hm.2)
       · exact (hap q hm).2.1 hc) (hown _ (.inr (.inl (inRange_self _)))),
     fun hT ↦ (h.pool hT).of_pool (hpa hT) (harr hT) fun q hq ↦ hown q (.inl ⟨hT, hq⟩),
-    htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell, h.cellsGot⟩
-  · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
-    refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
+    htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell, h.cellsGot,
+    hthr.2.trans h.thr, h.w0E, h.cellE, fun j hj hw ↦ h.constWork j hj (Disp.work_of harr hw),
+    fun i hi q hq ↦ (h.cellsApart i hi q hq).imp_right (And.imp_right fun hn hw ↦ hn (Disp.work_of harr hw)),
+    fun q hq ↦ h.ids q (Disp.bar_of harr hq)⟩
+  · obtain ⟨h1, -, h3⟩ := h.tlsIdx
+    refine ⟨h1.of_agree fun j hj ↦ ?_,
+      fun j hj ↦ hk _ (.inr (.inr (.inr (.inl (inRange_add (by decide) hj))))), h3⟩
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     exact hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega)))))) fun hm ↦
       (hap _ hm).2.2.1 (inRange_add (by decide) (by omega))
@@ -194,15 +311,15 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
     exact ⟨h40.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) hj)))))))
       fun hm ↦ (hap _ hm).2.2.2.1 (inRange_add (by decide) hj), hnw⟩
   · obtain ⟨h1, h2, h3⟩ := h.const
-    exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inr
-      (inRange_add (by decide) hj))))))) fun hm ↦ (hap _ hm).2.2.2.2 (inRange_add (by decide) hj), h2, h3⟩
+    exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl
+      (inRange_add (by decide) hj)))))))) fun hm ↦ (hap _ hm).2.2.2.2 (inRange_add (by decide) hj), h2, h3⟩
   · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
     · rw [hfc] at hf
       exact ⟨hown q hf, (h.own q (hfix q hf)).2⟩
     · exact ⟨(hlive i hi q hl).1, fun _ ↦ (hlive i hi q hl).2.1⟩
   · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
     · rw [hfc] at hf
-      exact hk q (h.mapped q (hfix q hf))
+      exact hk q hf
     · exact (hlive i hi q hl).2.2
   · -- What the dispatch writes is apart from the static bytes.
     have hW : X.W lines' d' q → X.W lines d q ∨ ∃ i < X.T,
@@ -217,22 +334,23 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
       unfold Disp.Fixed at hnf
       simp only [not_or] at hnf
       exact ⟨fun hs ↦ hnf.2.2.1 (.inl hs), fun hc ↦ hnf.2.2.1 (.inr (.inr hc)), hnf.2.2.2.1,
-        fun j hj hc ↦ hnf.2.2.2.2.1 ⟨j, hj, hc⟩, hnf.2.2.2.2.2.1, hnf.2.2.2.2.2.2⟩
+        fun j hj hc ↦ hnf.2.2.2.2.1 ⟨j, hj, hc⟩, hnf.2.2.2.2.2.1, hnf.2.2.2.2.2.2.1⟩
   · exact hnew i hi q hq ((hfc q).mp hf)
 
 /-- **The dispatch's shared memory after a step of the runtime** that may regrow the scratches'
-lines: memory kept mapped and the fixed shared bytes kept, the runtime at `σ'` owning none of
+lines: the fixed shared bytes kept, the runtime at `σ'` owning none of
 them, the scratches in place with lines `lines'` made of the memory the runtime could change
 (`RtMem`), live and apart from the runtime's memory and its GOT slots. -/
 theorem DispAt.of_step {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
-    {d d' : DataMem} (h : DispAt X σ lines d) (hk : Kept d d')
+    {d d' : DataMem} (h : DispAt X σ lines d) (hthr : SameThreads σ σ')
     (hag : ∀ q, X.Fixed d q → d'.get? q = d.get? q)
     (hown : ∀ q, X.Fixed d q → ¬ σ'.own q)
     (htls : TlsScratch σ' X.T X.tbs X.off lines' d')
     (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ X.T lines d q)
     (hla : LiveApart σ' d') (hgs : GotSlots σ' d') : DispAt X σ' lines' d' :=
-  h.of_step_pool hk (fun q hf _ ↦ hag q hf) (fun hT q hq ↦ hag q (.inl ⟨hT, hT, .inr (.inl hq)⟩))
+  h.of_step_pool hthr (fun q hf ↦ by rw [hag q hf]; exact h.mapped q (Disp.shared_iff.mpr (.inl hf)))
+    (fun q hf _ ↦ hag q hf) (fun hT q hq ↦ hag q (.inl ⟨hT, hT, .inr (.inl hq)⟩))
     (fun hT ↦ ((h.pool hT).of_agree hT (σ' := σ) (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
       fun h ↦ .inr (.inr (.inl (.inl h))))) (h.pool hT).own).pool) hown htls hnl hla hgs
 

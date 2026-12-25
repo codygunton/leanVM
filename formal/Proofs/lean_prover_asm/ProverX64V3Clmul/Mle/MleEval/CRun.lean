@@ -25,8 +25,9 @@ lines; the new lines made of the memory the runtime could change; the dispatch's
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement
-  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Statement ProverAsm.Statement.Commit
+  ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -76,21 +77,23 @@ theorem wc_of_gf {q : BitVec 64} (h : Gf σ X L0 m0 q) : WC S σ X L0 m0 q := by
   · exact .inr (.inr (.inr h))
 
 /-- **A later step**: a run from `m` whose writes are the run's, the runtime's or unmapped bytes,
-and whose gifts are such bytes, missing the dispatch's shared bytes, which leaves the hole alone and
-keeps the scratches' lines live. -/
+and whose gifts are such bytes, missing the dispatch's shared bytes and the threads' words, which leaves
+the hole alone, keeps the scratches' lines live, and takes each new block from the runtime's memory or
+unmapped memory. -/
 theorem CRun.step (C : CRun rt S σ X L0 m0 σc Lc m) {W G : BitVec 64 → Prop}
     (F : Frame rt σc σc' W G m m') (hhk : HoleKept m m')
     (hW : ∀ q, W q → WC S σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
     (hG : ∀ q, G q → Gf σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
     (hsh : ∀ q, X.Shared Lc m.dmem q → ¬ W q ∧ ¬ G q)
     (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (L0 i)) → b ∈ σc'.live)
-    (hlines : ∀ i < X.T, 0 < (Lc i).2 → lineBlock (Lc i) ∈ σc'.live) :
+    (hlines : ∀ i < X.T, 0 < (Lc i).2 → lineBlock (Lc i) ∈ σc'.live)
+    (hth : ∀ i < X.T, ∀ q, ThreadWord X.tbs i q → ¬ G q)
+    (hnew : ∀ b ∈ σc'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → σc.own q ∨ (m.dmem.get? q).isNone) :
     CRun rt S σ X L0 m0 σc' Lc m' := by
   have hag : ∀ q, X.Shared Lc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
     KeccakGkr.Frame.get_eq F (C.disp.own q hq).1 (hsh q hq).1 (hsh q hq).2 (C.disp.mapped q hq)
   refine ⟨(C.frame.trans F).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlive, C.newLines,
-    DispAt.of_agree C.disp F.1 hag (fun q hq ↦ FillTab.Frame.not_own F (C.disp.mapped q hq)
-      (C.disp.own q hq).1 (hsh q hq).2) hlines, fun hT q hq ↦ ?_, C.hole.trans hhk⟩
+    C.disp.of_frame F hag (fun q hg hs ↦ (hsh q hs).2 hg) hth hlines hnew, fun hT q hq ↦ ?_, C.hole.trans hhk⟩
   · rcases hq with hq | hq
     · exact hq
     · rcases hW q hq with h | h
@@ -210,7 +213,7 @@ theorem CRun.walk (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
       C.frame.1 q (stack_mapped hrt (FillTab.scratchRet_of_scratch (hWr q hq))))
     (fun q hq ↦ .inl (.inl (hWr q hq))) (fun _ h ↦ h.elim)
     (fun q hq ↦ ⟨fun hw ↦ C.shared_off hrt hsh0 hq (FillTab.scratchRet_of_scratch (hWr q hw)), id⟩)
-    C.live fun i hi hpos ↦ (C.disp.tls i hi).2.1 hpos
+    C.live (fun i hi hpos ↦ (C.disp.tls i hi).2.1 hpos) (fun _ _ _ _ h ↦ h) fun _ hb ↦ .inl hb
 
 omit [Kraken.Labels] in
 /-- The weights read only their block. -/
@@ -301,16 +304,16 @@ theorem live_not_gf (hrt : RtPre rt S σ m0) (hd : DispAt X σ L0 m0.dmem) {b : 
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
-theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
+theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {rs ts ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
     (hP : DispParts rt S σ T pool wp cell sc rs ts ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
-    (C : CRun rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
+    (C : CRun rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 σc Lc m) (hpos : LivePos σ)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m := by
   have hf := FillTab.Frame.drop_born (C.frame.mono
     (W' := fun q ↦ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨
-      (mleDisp T pool wp cell w0 sc).W sc.lines m0.dmem q) ∨ Born σ m0 q)
+      (mleDisp T pool wp cell sc σ.thr).W sc.lines m0.dmem q) ∨ Born σ m0 q)
     (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · exact .inl (.inl hq)

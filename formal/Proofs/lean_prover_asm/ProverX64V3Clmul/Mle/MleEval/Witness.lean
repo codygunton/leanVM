@@ -149,20 +149,19 @@ theorem spec_applies : evalStack 160 ≤ SW ∧ 3 ≤ (reg sW .r8).toNat ∧ Liv
 /-! ## `packed_eq`'s call -/
 
 /-- **`packed_eq`'s precondition** at its call from `sW`, for the dispatcher's worker. -/
-theorem packedEqPre3 : ∃ w0, PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 w0 scr)
-    scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 w0 scr).W scr.lines dm) [0, 0, 0] sP := by
+theorem packedEqPre3 : PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr)
+    scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr).W scr.lines dm) [0, 0, 0] sP := by
   have hP := mleEval_pre3.parts
-  obtain ⟨w0, hw0, hlt⟩ := hP.worker
   have hc : PackedEq.CallAt sW sP SW (SW - 160) 160 :=
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
   have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
-  refine ⟨w0, PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w (hP.dispAt hw0 hlt)
+    PackedEq.consts_of_parts hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
+  refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w hP.dispAt
     (fun q hq ↦ hP.stack q hq) rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
     (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))
-    ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A⟩
+    ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A
   exact PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
     (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp) (by decide +kernel) le_rfl
     (mapped_of hpt 72 (by decide +kernel))

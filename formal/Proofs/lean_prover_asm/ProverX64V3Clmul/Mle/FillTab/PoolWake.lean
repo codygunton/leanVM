@@ -129,7 +129,7 @@ theorem pool_wake (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
   have hpk : ∀ q, Parkers X.wp X.T d q → Parkers X.wp X.T dz q := fun q ⟨i, hi, ho, hin⟩ ↦
     ⟨i, hi, once_congr hi (fun q hq ↦ (harr q hq).symm) ho, by rwa [parkerOf_congr hi harr] at hin⟩
   -- The GOT slot of `syscall`, as in `dz`.
-  have hgs := hmid.frame.2.2.2.2.2
+  have hgs := hmid.frame.2.2.2.2.2.1
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
   have hgot : WordAt d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
     (hgs.1 _ hsys).1.of_agree fun i hi ↦ hM.agree _

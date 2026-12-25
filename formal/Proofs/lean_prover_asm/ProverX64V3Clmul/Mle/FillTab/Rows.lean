@@ -308,6 +308,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     have hmid2 := hmid1.call hpre hrsp1 hpost hhk (fun _ h ↦ h.elim)
       (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
       (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
+      (fun b hb ↦ .inl (hlive ▸ hb))
     have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 232 q → st2.data.dmem.get? q = st'.data.dmem.get? q :=
       fun q hq ↦ hmid1.frame_keep hpre hrsp1 hT hpost (fun _ h ↦ h.elim) hq
     have hw1 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 240 → WordAt st'.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →

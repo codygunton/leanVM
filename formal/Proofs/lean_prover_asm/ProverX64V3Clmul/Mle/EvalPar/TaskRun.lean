@@ -15,8 +15,8 @@ split (`task_spec`): fewer than two rows or threads to the inline path (333), el
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp)
@@ -384,7 +384,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       hm1.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
   have hmid2 := hmid1.call hb0 hrsp1 hTc hpost hrax.2 (fun _ h ↦ h.elim)
     (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
-    (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
+    (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos) (fun b hb ↦ .inl (hlive ▸ hb))
   have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 304 q → st2.data.dmem.get? q = st1.data.dmem.get? q :=
     fun q hq ↦ hmid1.frame_keep hb0 hrsp1 hTc hpost (fun _ h ↦ h.elim) hq
   have hW2 : ∀ w ∈ goWords m0 pt p hi sl X.T table.length, WordAt st2.data.dmem w.1 8 w.2 := by

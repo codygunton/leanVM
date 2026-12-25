@@ -15,7 +15,8 @@ entry's asserts established. `MleEvalParPre.ent` gives it at the call of `packed
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp DispParts)
@@ -96,13 +97,13 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
   have h0 := (hrg.1.1 _ List.mem_cons_self).1.1
   exact fun hq ↦ not_both_of_apart hap h0 h1 hq (FillTab.inRange_add_of_lt hi)
 
-/-- **The entry's facts** at the call of `packed_eq`, for the dispatch `mleDisp` of the worker `w0`. -/
+/-- **The entry's facts** at the call of `packed_eq`, for the dispatch `mleDisp`. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
-    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) {w0 : Nat} (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T)
+    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
     (hne : (reg m .rdx).toNat ≠ 0) (hle : (reg m .rdx).toNat ≤ 2 ^ (reg m .r8).toNat)
     (hn3 : 3 ≤ (reg m .r8).toNat) (hdvd : (reg m .rdx).toNat % 2 ^ min (reg m .r8).toNat 10 = 0)
     (hbig : ¬ ((reg m .rdx).toNat < 4096 ∧ (reg m .rdx).toNat = 2 ^ (reg m .r8).toNat)) :
-    Ent rt S Sc σ (mleDisp T pool wp cell w0 sc) sc.lines m table point := by
+    Ent rt S Sc σ (mleDisp T pool wp cell sc σ.thr) sc.lines m table point := by
   have hp := hpre.parts
   obtain ⟨-, hal16, -, -, htb, hlen, hpt, hpl, hle63, -, htab, -, -, hrg, -, -, -, -, -, -, -⟩ := id hpre
   have hptR := hrg.1.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
@@ -118,13 +119,13 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
     rw [htb.2 i hi']
     rfl
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hp htab
+    PackedEq.consts_of_parts hp htab
   have hcm : ∀ {l : Label} {bs : List UInt8}, (l, bs) ∈ oodTables →
       ((Kraken.label! l).toBitVec, bs.length) ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
         (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) :=
     fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩))
-  refine ⟨hpre.base hS hw0 hlt, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
+  refine ⟨hpre.base hS, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
     PackedEq.area_of_arg hp (by simp [tlsIndexRegions]) FillTab.vtMem_mleEval
       (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
       le_rfl hptMap,

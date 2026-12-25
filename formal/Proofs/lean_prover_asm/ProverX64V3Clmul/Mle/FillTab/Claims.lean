@@ -42,7 +42,8 @@ theorem TlsScratch.of_sameOutside {σ : RtState} {T : Nat} {tbs : Nat → BitVec
     (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) :
     TlsScratch σ T tbs off lines d' := fun i hi ↦
   ⟨(h i hi).1.of_sameOutside hk hs fun j hj _ ↦ hr i hi _ (Runtime.inRange_add (by decide) hj),
-    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
+    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2.1, (h i hi).2.2.2.2.1,
+    fun p hp ↦ ((h i hi).2.2.2.2.2.1 p hp).imp_left (hk p), (h i hi).2.2.2.2.2.2⟩
 
 end
 
@@ -152,6 +153,9 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
       · exact ho h'
       · exact KeccakGkr.not_isNone_of_isSome (hk1 _ hm) h'
       · exact hl h'
+  -- A fixed shared byte stays mapped across the claims.
+  have hkF : ∀ q, X.Fixed dz q → (d2.dmem.get? q).isSome := fun q hf ↦
+    hk12 q (hk1 q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf))))
   -- A fixed shared byte, but the pool's own, is kept by everything before `st2`.
   have hfix : ∀ q, X.Fixed dz q → ¬ PoolOwn X dz q → q ≠ X.it → M2.get? q = dz.get? q :=
     fun q hf hpo hqi ↦ by
@@ -204,7 +208,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
       (harrM2 hT q hq)
   have hpa2 : 2 ≤ X.T → PoolAt X.p X.wp X.T dz2 := fun hT ↦ by
     have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own
-    exact (P2.of_agree (d' := dz2) (σ' := σc) hT (fun q hq ↦ clearIt_ne fun he ↦ by
+    exact (P2.of_agree hT (d' := dz2) (σ' := σc) (fun q hq ↦ clearIt_ne fun he ↦ by
       subst he
       exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own).pool
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ kept_clearIt q (hk2 q hq)
@@ -219,7 +223,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
       · exact (hdisp.apart q (.inl hpo.poolMem)).2.2.2.1 j hj hq
     · exact (hdisp.apart _ (.inr (.inl (inRange_self _)))).2.2.2.1 j hj (he ▸ hq)
   have hdisp2 : DispAt X σ' lines' dz2 := by
-    refine hdisp.of_step_pool (fun q hq ↦ hk2z q (hk12 q (hk1 q hq))) (fun q hf hnp ↦ ?_) harr2 hpa2
+    refine hdisp.of_step_pool hstep.2.2.2.2.2.2 (fun q hf ↦ hk2z q (hkF q hf)) (fun q hf hnp ↦ ?_) harr2 hpa2
       (fun q hf ↦ hown' q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf)))
         (hdisp.own q (Disp.shared_iff.mpr (.inl hf))).1 fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl hf)
       (TlsScratch.of_sameOutside hstep.2.1 hk2z hso2z hcellB)
@@ -352,7 +356,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     df := hdf
     rbx := hrbx
     agree := fun q hq ↦ (clearIt_ne hq).symm
-    itMapped := hk2 _ (hk12 _ (hk1 _ (hdisp.mapped _ hitS)))
+    itMapped := hk2 _ (hkF _ (.inr (.inl (inRange_self _))))
     n16 := h.n16
     mid := hmid2
     val := hval

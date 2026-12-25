@@ -25,7 +25,8 @@ below its claim's entry (`claimStack`); `drain` needs `drainFrame` more, and the
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.Commit
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp FillTabSpec mleDisp fill_spec)
@@ -98,7 +99,7 @@ theorem mleEval_spec_placed {ke kp kl kf kd kj : Nat}
   obtain ⟨-, -, -, h0c, -, h160, -⟩ := closed_budget S0
   obtain ⟨-, -, -, -, hmal, -, -, -, hfree, -⟩ := contracts_up hrt.1 h0c
   exact mleEval_spec hpe
-    (fun T pool wp w0 sc htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell w0 sc) hpp hpf hpd hpj
+    (fun T pool wp sc thr htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell sc thr) hpp hpf hpd hpj
       hrt hSw htb rfl hoff)
     hmal (fold_ladder_spec hpl hfree) hfree hS h160
 
@@ -122,9 +123,9 @@ theorem mleEvalPar_spec_placed {km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨-, -, -, -, -, -, -, -, -, -, htlsT, -⟩ := contracts_up hrt.1 h0t
   exact mleEvalPar_spec (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr
     (mleEval_spec_placed hpe hpp hpl hpf hpd hpj hrt hSw (Nat.le_trans hev hS))
-    (fun T pool wp w0 sc htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell w0 sc) hpp hpf hpd hpj
+    (fun T pool wp sc thr htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell sc thr) hpp hpf hpd hpj
       hrt hSw htb rfl hoff)
-    (fun T pool wp w0 sc htb hoff ↦ fillTab_spec_placed (X := mleDisp T pool wp cell w0 sc) hpf hpd hpj
+    (fun T pool wp sc thr htb hoff ↦ fillTab_spec_placed (X := mleDisp T pool wp cell sc thr) hpf hpd hpj
       hrt hSw htb rfl hoff)
     hmal hpma hfree htls hplt htlsT h24 (Nat.le_refl _) (hrt.2.1 _ h0d hSw).1 (Nat.le_refl _) hwake
     (Nat.le_refl _) hS h160

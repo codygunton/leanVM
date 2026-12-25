@@ -32,7 +32,8 @@ is freed); the hole left alone (`HoleKept`).
 
 namespace ProverX64V3Clmul.Mle.PackedEq
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 

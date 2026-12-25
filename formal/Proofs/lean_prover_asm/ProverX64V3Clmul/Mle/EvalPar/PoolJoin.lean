@@ -21,7 +21,8 @@ the dispatch's end (340), and the combine and the tail (`claims_done`, `tail_spe
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt PoolOwn region_byte wordAt_of_bytesAt_n
   unlockBad gpcU ppU plU l2U npU retOk_of_isAt cCas)
@@ -144,7 +145,7 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
   have hpk : ∀ q, Parkers X.wp X.T d q → Parkers X.wp X.T dz q := fun q ⟨i, hi, ho, hin⟩ ↦
     ⟨i, hi, once_congr hi (fun q hq ↦ (harr q hq).symm) ho, by rwa [parkerOf_congr hi harr] at hin⟩
   -- The GOT slot of `syscall`, as in `dz`.
-  have hgs := hmid.frame.2.2.2.2.2
+  have hgs := hmid.frame.2.2.2.2.2.1
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
   have hgot : WordAt d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
     (hgs.1 _ hsys).1.of_agree fun i hi ↦ hM.agree _
@@ -336,7 +337,7 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
     (fun ⟨hsc, _⟩ ↦ ⟨(hmid.stack hb0 (hsr hsc)).2.1, (hmid.stack hb0 (hsr hsc)).2.2.2⟩)
     fun hpo ↦ hdisp.own_W (.inl ⟨hT, hpo.poolMem.2⟩)
   have hrt1 : RtAt rt σc M1 :=
-    RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2⟩ hkd1 hsoz
+    RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2.1⟩ hkd1 hsoz
       (fun q hq ↦ hq.elim (fun hb ↦ (hPBown q hb).1) fun he ↦ he ▸ (hdisp.own _ hitS).1)
       fun l hl i hi hq ↦ hq.elim (fun hb ↦ (hPBown _ hb).2 l hl i hi (FillTab.inRange_self _))
         fun he ↦ hdisp.pub.itGot l hl i hi (by rw [← he]; exact FillTab.inRange_self _)

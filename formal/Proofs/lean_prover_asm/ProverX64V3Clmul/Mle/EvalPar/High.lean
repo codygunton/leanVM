@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Ent
-public import ProverX64V3Clmul.Mle.FillTab.Proof
+public import ProverX64V3Clmul.Mle.FillTab.Inline
+public import ProverX64V3Clmul.Mle.FillTab.PoolWake
 public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 
 /-!
@@ -15,8 +16,8 @@ its contract (`FillTabSpec`), to directive 83 (`AtSlots`): `high` holds `eq(poin
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp FillTabSpec FillTabPre FillTabPost
@@ -153,7 +154,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       rw [hm.regs _ _ hs]
       show env.base 0 + BitVec.ofInt 64 8 - 8#64 = fb m0
       rw [hb, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2).1 "malloc" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2.1).1 "malloc" (by simp [runtimeSyms])
   have hgap : Apart (fb m0) 312 (gotAddr "malloc") 8 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       hb0.rt.2.2.2.2.2 "malloc" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
@@ -223,7 +224,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
   have hmid5 : Mid rt S σ X lines m0 σ2 linesc st5.data :=
     hmid4.call hb0 hrsp4' hTc hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
-      (hmid4.live b hb hpos hne)) hll
+      (hmid4.live b hb hpos hne)) hll (FillTab.allocated_fresh hal)
   have hsv5 := hal.1.1
   have hfr5 : Frame rt σc σ2 (scratch st4.data Sc) (fun _ ↦ False) st4.data st5.data :=
     KeccakGkr.Frame.of_post hal.1
@@ -347,7 +348,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     out := by
       rw [hrdx6', hlen]
       refine ⟨fun i hi' ↦ hk56 _ (hha.1 i hi'), hha.2.1, fun i hi' hs ↦ hb0.gf_not_stack (hhiGf i hi')
-        (hb0.callee_scratchRet hrsp6 hT304 hs).1, (hmid6.frame.2.2.2.2.2).2.1 _ hhiLive,
+        (hb0.callee_scratchRet hrsp6 hT304 hs).1, (hmid6.frame.2.2.2.2.2.1).2.1 _ hhiLive,
         fun i hi' ↦ ⟨(hha.2.2 i hi').2.1, hmid6.gf_not_shared hb0 (hhiGf i hi')
           fun ⟨j, hj, hl⟩ ↦ hhiOff j hj i hi' hl⟩⟩
     apOR := fun hpos ↦ by
@@ -355,7 +356,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       rw [hlen] at hpos
       exact gf_apart hHpos (by omega) hha.2.1 hhiGf fun j hj ↦ by
         rw [FillDbl.addr_ofNat_add]
-        exact he.ptA.ro.off (by omega)
+        exact he.ptA.ro.off (i := 24 * lvOf pt + j) (by omega)
     one := hmid6.areaRo_word he.oneA he.outOne he.one
     oneA := by simpa using hmid6.areaRo_call hb0 hrsp6 he.oneA (o := 0) (by omega) (by decide)
     s32 := hmid6.areaRo_word he.s32A he.outS32 he.s32

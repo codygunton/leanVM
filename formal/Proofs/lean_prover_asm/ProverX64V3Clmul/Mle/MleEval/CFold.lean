@@ -14,9 +14,9 @@ result and frees `buf`. `fold_c` ends at 261 (`AtC261`) with the value at the re
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-  ProverX64V3Clmul.Field.MultilinearMleEval
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -53,25 +53,25 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
+  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
   {Lc : Nat → BitVec 64 × Nat} {p buf : BitVec 64}
 
 /-- **`fold_ladder` on the rows**: from `L24`, to 261 (`AtC261`). -/
 theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
-    (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState}
-    (H : AtC247 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc Lc p buf st)
+    {st : MachineState}
+    (H : AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc Lc p buf st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
-    (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc' Lc
+    (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
-  have hd0 := hP.dispAt hw0 hlt
+  have hd0 := hP.dispAt
   have hpre0 := hpre
   obtain ⟨hdf0, hal, hrt, -, htab, hlen, hpt, hpl, hle, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre0
   unfold evalStack at hS
   obtain ⟨⟨hS0, hR8, hsmap⟩, -, -, hsown, hgot, hgoff⟩ := id hrt
-  set X := mleDisp T pool wp cell w0 sc with hX
+  set X := mleDisp T pool wp cell sc σ.thr with hX
   set Rs := (rspOf m0).toNat with hRs
   have hst160 : StackOk m0 160 := ⟨by omega, hR8, fun i hi ↦ by
     have := hsmap (S - 160 + i) (by omega)
@@ -378,6 +378,8 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       rw [e]
       have := FillTab.inRange_add_of_lt (a := buf) (n := 24 * rOf n) (i := 0) hN
       rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this)
+    (fun i hi q hq hb ↦ C1.disp.thread_not_live hi hq H.bufLive hb)
+    fun b hb ↦ .inl (by rw [hl2] at hb; exact List.mem_of_mem_erase hb)
   -- The frame above offset `56`, as at `L24`.
   have keep2 : ∀ {q : BitVec 64}, Rs - 104 ≤ q.toNat → q.toNat < Rs + 8 → m2.dmem.get? q = d.dmem.get? q :=
     fun {q} h1 h2 ↦ by

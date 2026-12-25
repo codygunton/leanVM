@@ -14,7 +14,8 @@ rows `[0, rows)` (`inline_spec` under `mle_jobSpec_live`), then the combine and 
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf clearIt)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff)

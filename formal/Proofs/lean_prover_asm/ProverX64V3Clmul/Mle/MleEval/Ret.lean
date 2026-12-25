@@ -52,8 +52,7 @@ theorem post_plain
     (hval : BytesAt m'.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m' := by
   have hP := h.parts
-  obtain ⟨w0, hw0, hlt⟩ := hP.worker
-  have hD0 := hP.dispAt hw0 hlt
+  have hD0 := hP.dispAt
   have hrdi : (reg m0 .rdi, 24) ∈ mleRegions m0 table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       vtableRegions (dispatchVtables fillEqVtables) := by
@@ -65,21 +64,20 @@ theorem post_plain
     have := congrArg Prod.snd e
     simp [vtableCall] at this
   have hmo : Mapped m0.dmem (reg m0 .rdi) 24 := h.2.2.2.2.2.2.2.2.2.1
-  have hA := hP.area (w0 := w0) hrdi n1 n2 n3 le_rfl hmo
+  have hA := hP.area hrdi n1 n2 n3 le_rfl hmo
   -- The result's bytes and the stack hold none of the dispatch's shared bytes.
-  have hnotW : ∀ q, (mleDisp T pool wp cell w0 sc).Shared sc.lines m0.dmem q →
+  have hnotW : ∀ q, (mleDisp T pool wp cell sc σ.thr).Shared sc.lines m0.dmem q →
       ¬ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) := fun q hq hc ↦ by
     rcases hc with hc | hc
     · exact hP.stack q (FillTab.scratchRet_of_scratch hc) hq
     · obtain ⟨i, hi, rfl⟩ := EqTabSer.eq_add_of_inRange hc
       exact (hA.2.2.2.2 i hi).2 hq
-  have hag : ∀ q, (mleDisp T pool wp cell w0 sc).Shared sc.lines m0.dmem q →
+  have hag : ∀ q, (mleDisp T pool wp cell sc σ.thr).Shared sc.lines m0.dmem q →
       m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
     ProverX64V3Clmul.KeccakGkr.Frame.get_eq hf (hD0.own q hq).1 (hnotW q hq) id (hD0.mapped q hq)
-  have hD : FillTab.DispAt (mleDisp T pool wp cell w0 sc) σ' sc.lines m'.dmem :=
-    FillTab.DispAt.of_agree hD0 hf.1 hag
-      (fun q hq ↦ FillTab.Frame.not_own hf (hD0.mapped q hq) (hD0.own q hq).1 id)
-      fun i hi hpos ↦ by rw [hlive]; exact (hD0.tls i hi).2.1 hpos
+  have hD : FillTab.DispAt (mleDisp T pool wp cell sc σ.thr) σ' sc.lines m'.dmem :=
+    hD0.of_frame hf hag (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h)
+      (fun i hi hpos ↦ by rw [hlive]; exact (hD0.tls i hi).2.1 hpos) fun _ hb ↦ .inl (hlive ▸ hb)
   -- `IN_TASK`'s byte: a region apart from the result, off the stack.
   have hitM : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ mleRegions m0 table.length point.length ++
       [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++

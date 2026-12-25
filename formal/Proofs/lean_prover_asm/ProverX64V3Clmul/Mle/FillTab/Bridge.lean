@@ -22,8 +22,8 @@ dispatch's effect back into the statement's return (`DispatchPost`).
   (`RodataSafe`) with the shared regions among them;
   `MleEvalPre.parts` and `MleEvalParPre.parts` give them, `IN_TASK`'s `tls_index` and `@DTPOFF` at their labels
   (`inTaskTlsIndexLabel`, `inTaskDtpoffLabel`).
-- `DispParts.dispAt`: `DispAt` at the entry, the pool's `PoolPre` from `PoolReady` (`DispParts.poolPre`) and the
-  worker `w0 < T` from it too (`DispParts.worker`).
+- `DispParts.dispAt`: `DispAt` at the entry, the pool's `PoolPre` from `PoolReady` (`DispParts.poolPre`, with two
+  threads or more).
 - `DispParts.stack`, `DispParts.area`: the stack and a region of `rs` hold none of the dispatch's shared
   bytes (`FillTabPre.stack`, `Area`); `DispParts.areaRo`: a table holds none of the bytes the dispatch writes
   (`AreaRo`).
@@ -44,17 +44,17 @@ open ProverX64V3Clmul.Runtime (inRange_iff poolMem_congr_of)
 
 /-- **The dispatch's parameters** under `mle_eval` and `mle_eval_par`: `T` threads, the pool at `pool` with its
 workers at `wp`, the dispatcher's block of thread-local storage `sc.tbs 0` with the `tls_index`'s offset word
-`0` (the loader's for the executable's module), `WORKER_ID` at `cell` holding `w0`, the scratches' blocks and
+`0` (the loader's for the executable's module), `WORKER_ID` at `cell` holding `0`, the scratches' blocks and
 `SCRATCH`'s `@DTPOFF`. -/
-def mleDisp (T : Nat) (pool wp cell : BitVec 64) (w0 : Nat) (sc : Scratches) : Disp :=
-  { T, p := pool, wp, tb := sc.tbs 0, dtp := 0, cell, w0, tbs := sc.tbs, off := sc.off }
+def mleDisp (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat → BitVec 64) : Disp :=
+  { T, p := pool, wp, tb := sc.tbs 0, dtp := 0, cell, w0 := 0, tbs := sc.tbs, off := sc.off, thr }
 
 section
 variable [Kraken.Labels]
 
 /-- `IN_TASK` is at the dispatcher's block plus its `@DTPOFF`. -/
-theorem mleDisp_it (T : Nat) (pool wp cell : BitVec 64) (w0 : Nat) (sc : Scratches) :
-    (mleDisp T pool wp cell w0 sc).it = sc.tbs 0 + addrOf inTaskDtpoffLabel := by
+theorem mleDisp_it (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat → BitVec 64) :
+    (mleDisp T pool wp cell sc thr).it = sc.tbs 0 + addrOf inTaskDtpoffLabel := by
   show sc.tbs 0 + BitVec.ofNat 64 0 + addrOf inTaskDtpoffLabel = _
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
@@ -141,8 +141,8 @@ regions `rs` apart and the read-only tables `ts` apart from them (`RegionsRo`: t
 apart from the scratches (`ScratchPre`) and from what a dispatch reads (`SharedApart`); the regions `ro` none of
 the runtime's or the pool's (`RodataSafe`); the scratches off the stack; `IN_TASK` clear; the `tls_index`; and
 `fill_eq_table`'s vtable slot and its trampoline's constant. `IN_TASK`'s byte, the `tls_index` and the vtable are
-regions of `rs`, the constant a table of `ts`; the last three are also regions of `ro`. The dispatcher's worker
-`w0 < T` is `PoolReady`'s (`DispParts.worker`). -/
+regions of `rs`, the constant a table of `ts`; the last three are also regions of `ro`. The dispatcher's `WORKER_ID`
+is `0` (`PoolReady`). -/
 structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (rs ts ro : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -168,16 +168,11 @@ namespace DispParts
 variable {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs ts ro : List (BitVec 64 × Nat)} {m : MachineData}
 
-/-- **The pool at the dispatch** (`PoolPre`, `IN_TASK` at `sc.tbs 0 + @DTPOFF`), with two threads or more, from
-`PoolReady`. -/
+/-- **The pool at the dispatch** (`PoolPre`, `IN_TASK` at `sc.tbs 0 + @DTPOFF`), from `PoolReady`, with two threads
+or more. -/
 theorem poolPre (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (hT : 2 ≤ T) :
     PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ m.dmem :=
   h.ready.1.2.1 hT
-
-/-- **The dispatcher's worker**: `WORKER_ID` at `cell` holds some `w0 < T` (`PoolReady`), the `w0` of `mleDisp`
-(`dispAt`). -/
-theorem worker (h : DispParts rt S σ T pool wp cell sc rs ts ro m) : ∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T :=
-  h.ready.1.2.2.1
 
 /-- The pool between two dispatches, with two threads or more. -/
 theorem poolAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (hT : 2 ≤ T) : PoolAt pool wp T m.dmem :=
@@ -188,7 +183,47 @@ of `rs` or table of `ts`. -/
 theorem reads (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
     (hq : DispatchReads pool wp T cell m.dmem q) :
     ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ (rs ++ ts)) q :=
-  h.shared.2.2.2 q hq
+  h.shared.2.2.2.1 q (.inl hq)
+
+/-- The threads' own bytes are data memory, off the stack, none of the runtime's or a GOT slot's, and in no scratch,
+region of `rs` or table of `ts`. -/
+theorem work (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
+    (hq : WorkerMem σ wp T sc.tbs m.dmem q) :
+    (m.dmem.get? q).isSome ∧ ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (sc.regions T ++ (rs ++ ts)) q := by
+  refine ⟨?_, h.shared.2.2.2.1 q (.inr hq)⟩
+  rcases hq with ⟨i, hi, ⟨hT, -, ho, hin⟩ | hin⟩ | ⟨hT, hq⟩
+  · exact mapped_at
+      (h.rt.2.2.1.2.2 _ ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho).1).1 hin
+  · exact ((h.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hin)).1
+  · exact (h.shared.2.2.2.2 hT).1 q hq
+
+/-- The threads' own bytes are in no region of `rs`, no table of `ts` and no scratch. -/
+theorem work_not (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
+    (hq : WorkerMem σ wp T sc.tbs m.dmem q) {r : BitVec 64 × Nat} (hr : r ∈ sc.regions T ∨ r ∈ rs ∨ r ∈ ts)
+    (hin : InRange r.1 r.2 q) : False :=
+  (h.work hq).2.2.2.2 ⟨r, List.mem_append.mpr (hr.imp_right List.mem_append.mpr), hin⟩
+
+/-- No worker's `WORKER_ID` is where the pool's threads write: the pool's blocks and the threads' records are live
+blocks, which hold no thread-local word, and `StartApart` says it of what a worker's start writes. -/
+theorem ids (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
+    (hq : (mleDisp T pool wp cell sc σ.thr).Bar m.dmem q) {i : Nat} (hi : i < T)
+    (hid : InRange (sc.tbs i + addrOf workerIdDtpoffLabel) 8 q) : False := by
+  have hno := (h.ready.1.2.2.2.1 i hi).2.2.2.2.2.2 q (.inr (.inl hid))
+  have hrec : ∀ j < T, 2 ≤ T → WordAt m.dmem (onceAddr wp j) 4 0 → ¬ InRange (threadOf m.dmem wp j) threadBytes q :=
+    fun j hj hT ho hin ↦ hno _ ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.1 j hj ho).1 hin
+  rcases hq with ⟨hT, hq | hq | ⟨j, hj, ho, hq⟩⟩ | ⟨j, hj, hT, -, ho, hq⟩ | ⟨hT, hq⟩
+  · exact hno _ (h.ready.1.2.2.2.2.2.2.1 hT).1 hq
+  · exact hno _ (h.ready.1.2.2.2.2.2.2.1 hT).2.1 hq
+  · refine hrec j hj hT ho ?_
+    have hq' : InRange (threadOf m.dmem wp j + BitVec.ofNat 64 threadParker) 4 q := hq
+    generalize threadOf m.dmem wp j = a at hq' ⊢
+    have h1 : threadParker + 4 ≤ threadBytes := by decide
+    have h2 : threadBytes ≤ 2 ^ 32 := by decide
+    unfold InRange at hq' ⊢
+    bv_omega
+  · exact hrec j hj hT ho hq
+  · exact (h.shared.2.2.2.2 hT).2.1 q hq i hi hid
 
 theorem statics_reads {pool wp cell : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64} (hq : Statics q) :
     DispatchReads pool wp T cell d q := by
@@ -294,11 +329,12 @@ theorem constAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
       NoWrap (addrOf fillConst) 32 :=
   ⟨h.const.1, h.const.2, (h.regions.2.1 _ h.constMem.1).1.1⟩
 
-/-- **`DispAt` at the entry**, for the worker `w0` at `cell`. -/
-theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (hw0 : WordAt m.dmem cell 8 w0)
-    (hlt : w0 < T) :
-    DispAt (mleDisp T pool wp cell w0 sc) σ sc.lines m.dmem := by
-  have hX := mleDisp_it T pool wp cell w0 sc
+/-- **`DispAt` at the entry.** -/
+theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
+    DispAt (mleDisp T pool wp cell sc σ.thr) σ sc.lines m.dmem := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
+  have hw0 := h.ready.1.2.2.1
+  have hlt : 0 < T := by obtain ⟨_, _, -, -, -, -, h1, -⟩ := h.ready.1.1; omega
   set it := sc.tbs 0 + addrOf inTaskDtpoffLabel
   have hitIn : InRange it 1 it := inRange_one_self it
   -- The bytes of the three shared regions of `rs` and of the constant's table.
@@ -323,7 +359,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
       ∀ r ∈ rs, ¬ InRange r.1 r.2 q := fun i hi q hq r hr hr' ↦ h.sc_not_rs (line_mem sc hi) hr hq hr'
   have hLCell : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
       ∀ j < T, ¬ InRange (scratchCell (sc.tbs j) sc.off) scratchCellBytes q := fun i hi q hq j hj hc ↦ by
-    obtain ⟨-, -, hdj, hno⟩ := h.ready.1.2.2.2.1 i hi
+    obtain ⟨-, -, hdj, hno, -⟩ := h.ready.1.2.2.2.1 i hi
     by_cases e : i = j
     · subst e
       exact (hno q hc).2 hq
@@ -332,7 +368,9 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
   have hRd : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ σ.own q ∧ GotApart q 1 :=
     fun q hq ↦ ⟨(h.reads hq).2.1, (h.reads hq).2.2.1⟩
   refine ⟨?pub, ?pool, h.ready.1.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.1.1 _ h.tlsMem.1).1.1⟩, h.vt,
-    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2⟩
+    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2, rfl, rfl, h.ready.1.2.2.2.2.1,
+    fun j hj hw ↦ h.work_not hw (.inr (.inr h.constMem.1)) (inRange_add_of_lt hj), ?cellsApart,
+    fun q hq i hi ↦ h.ids hq hi⟩
   case pub =>
     rw [hX]
     exact { topo := h.ready.1.1, inTask := h.inTask, cellW := hw0, w0 := hlt, topoNw := h.shared.2.1,
@@ -348,7 +386,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     intro q hq
     unfold Disp.Shared Disp.W PubBytes at hq
     rw [hX] at hq
-    rcases hq with (⟨-, hpm⟩ | hq | ⟨i, hi, hl⟩) | (hs | hq | hc) | hq | hq | hq | hq
+    rcases hq with (⟨-, hpm⟩ | hq | ⟨i, hi, hl⟩) | (hs | hq | hc) | hq | hq | hq | hq | hq
     · exact ⟨(hRd q (.inl hpm)).1, fun _ ↦ (hRd q (.inl hpm)).2⟩
     · exact ⟨(hItR q hq).1, fun _ ↦ (hItR q hq).2⟩
     · exact ⟨(h.line_own hi hl).1, fun _ ↦ (h.line_own hi hl).2⟩
@@ -357,16 +395,17 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     · exact ⟨(hRd q (.inr (.inr (.inr (.inl hc))))).1, fun _ ↦ (hRd q (.inr (.inr (.inr (.inl hc))))).2⟩
     · exact ⟨(hTlsR q hq).1, fun _ ↦ (hTlsR q hq).2⟩
     · obtain ⟨i, hi, hc⟩ := hq
-      exact ⟨((h.ready.1.2.2.2.1 i hi).2.2.2 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
+      exact ⟨((h.ready.1.2.2.2.1 i hi).2.2.2.1 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
     · exact ⟨(hVtR q hq).1, fun _ ↦ (hVtR q hq).2⟩
     · exact ⟨(hCR q hq).1, fun _ ↦ (hCR q hq).2⟩
+    · exact ⟨(h.work hq).2.2.1, fun _ ↦ (h.work hq).2.2.2.1⟩
   case mapped =>
     intro q hq
     unfold Disp.Shared Disp.W PubBytes at hq
     rw [hX] at hq
     have hpm : ∀ q, PoolMem pool wp T m.dmem q → (m.dmem.get? q).isSome := fun q hq ↦
       (h.poolAt hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq
-    rcases hq with (⟨-, hp⟩ | hq | ⟨i, hi, hl⟩) | ((hs | hs | hs) | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq
+    rcases hq with (⟨-, hp⟩ | hq | ⟨i, hi, hl⟩) | ((hs | hs | hs) | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq | hq
     · exact hpm q hp
     · exact mapped_at h.inTask.1 hq
     · exact mapped_at (h.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.1 hl
@@ -379,6 +418,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     · exact mapped_at (h.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 hc
     · exact mapped_at h.vt.1.1 hq
     · exact mapped_at h.const.1.1 hq
+    · exact (h.work hq).1
   case apart =>
     intro q hq
     unfold Disp.W at hq
@@ -399,7 +439,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     intro i hi q hl hq
     unfold Disp.Fixed PubBytes at hq
     rw [hX] at hq
-    rcases hq with ⟨-, hpm⟩ | hq | (hs | hq | hc) | hq | ⟨j, hj, hc⟩ | hq | hq
+    rcases hq with ⟨-, hpm⟩ | hq | (hs | hq | hc) | hq | ⟨j, hj, hc⟩ | hq | hq | hq
     · exact h.reads_not_sc (.inl hpm) (line_mem sc hi) hl
     · exact hLR i hi q hl _ h.itMem hq
     · exact h.reads_not_sc (statics_reads hs) (line_mem sc hi) hl
@@ -409,14 +449,24 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     · exact hLCell i hi q hl j hj hc
     · exact hLR i hi q hl _ h.vtMem.1 (h.vtSlot_sub hq)
     · exact h.sc_not_ts (line_mem sc hi) h.constMem.1 hl hq
+    · exact h.work_not hq (.inl (line_mem sc hi)) hl
+  case cellsApart =>
+    intro i hi q hq
+    rw [hX]
+    refine ⟨fun hb ↦ ?_, fun hv ↦ h.sc_not_rs (cell_mem sc hi) h.vtMem.1 hq (h.vtSlot_sub hv),
+      fun hw ↦ h.work_not hw (.inl (cell_mem sc hi)) hq⟩
+    rcases hb with hs | hin | hc
+    · exact h.reads_not_sc (statics_reads hs) (cell_mem sc hi) hq
+    · exact h.sc_not_rs (cell_mem sc hi) h.itMem hq hin
+    · exact h.reads_not_sc (.inr (.inr (.inr (.inl hc)))) (cell_mem sc hi) hq
   case constCell =>
     intro i hi j hj hc
     exact h.sc_not_ts (cell_mem sc hi) h.constMem.1 hc (inRange_add_of_lt hj)
 
 /-- **The stack holds none of the dispatch's shared bytes** (`FillTabPre.stack`). -/
-theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (q : BitVec 64)
-    (hs : scratchRet m S q) : ¬ (mleDisp T pool wp cell w0 sc).Shared sc.lines m.dmem q := by
-  have hX := mleDisp_it T pool wp cell w0 sc
+theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (q : BitVec 64)
+    (hs : scratchRet m S q) : ¬ (mleDisp T pool wp cell sc σ.thr).Shared sc.lines m.dmem q := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
   have hst : StackOk m S := h.rt.1
   have hR : ∀ {r}, r ∈ rs → ¬ InRange r.1 r.2 q := fun hr hq ↦
     Fragment.not_scratchRet_of_offStack hst (h.regions.1.1 _ hr).1 hq hs
@@ -426,7 +476,7 @@ theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (q
   intro hq
   unfold Disp.Shared Disp.W PubBytes at hq
   rw [hX] at hq
-  rcases hq with (⟨-, hpm⟩ | hq | ⟨i, hi, hl⟩) | (hst' | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq
+  rcases hq with (⟨-, hpm⟩ | hq | ⟨i, hi, hl⟩) | (hst' | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq | hq
   · exact hRd (.inl hpm)
   · exact hR h.itMem hq
   · exact hSc (line_mem sc hi) hl
@@ -437,13 +487,14 @@ theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (q
   · exact hSc (cell_mem sc hi) hc
   · exact hR h.vtMem.1 (h.vtSlot_sub hq)
   · exact Fragment.not_scratchRet_of_offStack hst (h.regions.2.1 _ h.constMem.1).1 hq hs
+  · exact (h.work hq).2.1 hs
 
 /-- **A region of `rs` other than the three shared ones is an `Area`**, from its first `n` mapped bytes. -/
-theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {r : BitVec 64 × Nat} (hr : r ∈ rs)
+theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : BitVec 64 × Nat} (hr : r ∈ rs)
     (hit : r ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (htl : r ≠ (addrOf inTaskTlsIndexLabel, 16))
     (hvt : r ≠ (addrOf vtLabel, vtableCall + 8)) {n : Nat} (hn : n ≤ r.2)
-    (hm : Mapped m.dmem r.1 n) : Area S σ (mleDisp T pool wp cell w0 sc) sc.lines m r.1 n := by
-  have hX := mleDisp_it T pool wp cell w0 sc
+    (hm : Mapped m.dmem r.1 n) : Area S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m r.1 n := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
   obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regions.1.1 r hr
   have hin : ∀ i < n, InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := fun i hi ↦ inRange_add_of_lt (by omega)
   refine ⟨hm, by unfold NoWrap at *; omega, fun i hi ↦
@@ -455,7 +506,7 @@ theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {r 
     set q := r.1 + BitVec.ofNat 64 i
     unfold Disp.Shared Disp.W PubBytes at hq
     rw [hX] at hq
-    rcases hq with (⟨-, hpm⟩ | hq | ⟨j, hj, hl⟩) | (hs | hq | hcl) | hq | ⟨j, hj, hcl⟩ | hq | hq
+    rcases hq with (⟨-, hpm⟩ | hq | ⟨j, hj, hl⟩) | (hs | hq | hcl) | hq | ⟨j, hj, hcl⟩ | hq | hq | hq
     · exact h.reads_not_rs (.inl hpm) hr hq'
     · exact h.region_apart hr h.itMem hit hq' hq
     · exact h.sc_not_rs (line_mem sc hj) hr hl hq'
@@ -466,13 +517,14 @@ theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {r 
     · exact h.sc_not_rs (cell_mem sc hj) hr hcl hq'
     · exact h.region_apart hr h.vtMem.1 hvt hq' (h.vtSlot_sub hq)
     · exact h.region_table_apart hr h.constMem.1 hq' hq
+    · exact h.work_not hq (.inr (.inl hr)) hq'
 
 /-- **A table of `ts` is an `AreaRo`**, from its first `n` mapped bytes: it holds no byte the dispatch writes
 (`Disp.W`), though it may share bytes with another table, the trampoline's constant among them. -/
-theorem areaRo (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {t : BitVec 64 × Nat}
+theorem areaRo (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {t : BitVec 64 × Nat}
     (ht : t ∈ ts) {n : Nat} (hn : n ≤ t.2) (hm : Mapped m.dmem t.1 n) :
-    AreaRo S σ (mleDisp T pool wp cell w0 sc) sc.lines m t.1 n := by
-  have hX := mleDisp_it T pool wp cell w0 sc
+    AreaRo S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m t.1 n := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
   obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regions.2.1 t ht
   have hin : ∀ i < n, InRange t.1 t.2 (t.1 + BitVec.ofNat 64 i) := fun i hi ↦ inRange_add_of_lt (by omega)
   refine ⟨hm, by unfold NoWrap at *; omega, fun i hi ↦
@@ -495,25 +547,26 @@ of `rs` (with `IN_TASK`'s) and what the dispatch may write (`Disp.W`), and gives
 scratch lines; it keeps the live blocks but the old lines; the dispatch's state holds at the return with the new
 lines `lines'` (`DispAt`), the workers' array unchanged, the new lines in the memory the runtime could change,
 and no block left live unaccounted for (`LinesKept`). -/
-theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {σ' : RtState}
+theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {W Wf G : BitVec 64 → Prop} {m' : MachineData}
     (hW : ∀ q, W q → InRegions rs q) (hit : ∀ q, InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q → W q)
     (hf : Frame rt σ σ' Wf G m m')
-    (hWf : ∀ q, Wf q → scratch m S q ∨ W q ∨ (mleDisp T pool wp cell w0 sc).W sc.lines m.dmem q)
+    (hWf : ∀ q, Wf q → scratch m S q ∨ W q ∨ (mleDisp T pool wp cell sc σ.thr).W sc.lines m.dmem q)
     (hG : ∀ q, G q → ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q)
     (hsv : Saved m m') (hdf : m'.df = false) (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live)
-    (hD : DispAt (mleDisp T pool wp cell w0 sc) σ' lines' m'.dmem)
+    (hD : DispAt (mleDisp T pool wp cell sc σ.thr) σ' lines' m'.dmem)
     (harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q)
     (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ T sc.lines m.dmem q)
     (hkept : LinesKept σ σ' T sc.lines lines') :
     DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m' := by
-  have hX := mleDisp_it T pool wp cell w0 sc
-  obtain ⟨-, hinv, hla, hso, hown, hgot⟩ := hf
+  have hX := mleDisp_it T pool wp cell sc σ.thr
+  obtain ⟨-, hinv, hla, hso, hown, hgot, hthr⟩ := hf
+  have hD0 := h.dispAt
   have hnl := hkept.not_newLive
-  -- With fewer than two threads the dispatch writes none of the bytes a dispatch reads.
-  have hkeep : ¬ 2 ≤ T → ∀ q, DispatchReads pool wp T cell m.dmem q → (m.dmem.get? q).isSome →
-      m'.dmem.get? q = m.dmem.get? q := fun hT q hq hm ↦ hso q fun hc ↦ by
+  -- The statics are kept: the call writes none of them.
+  have hkeep : ∀ q, Statics q → m'.dmem.get? q = m.dmem.get? q := fun q hs ↦ hso q fun hc ↦ by
+    have hq := statics_reads (pool := pool) (wp := wp) (cell := cell) (T := T) (d := m.dmem) hs
     have hr := h.reads hq
     rcases hc with hc | hc | hc | hc
     · exact hr.2.1 hc
@@ -521,23 +574,10 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
       · exact hr.1 (scratchRet_of_scratch hc)
       · obtain ⟨r, hrm, hin⟩ := hW q hc
         exact h.reads_not_rs hq hrm hin
-      · unfold Disp.W at hc
-        rw [hX] at hc
-        rcases hc with ⟨hT', -⟩ | hc | ⟨i, hi, hl⟩
-        · exact hT hT'
-        · exact h.reads_not_rs hq h.itMem hc
-        · exact h.reads_not_sc hq (line_mem sc hi) hl
+      · exact (hD0.apart q hc).1 hs
     · obtain ⟨i, hi, hl⟩ := hG q hc
       exact h.reads_not_sc hq (line_mem sc hi) hl
-    · exact not_isNone_of_isSome hm hc
-  -- The panic count is `0`: the dispatch's end states it with the pool; without one nothing wrote it.
-  have hnp : NoPanic m'.dmem := by
-    by_cases hT : 2 ≤ T
-    · have := hD.pool hT
-      exact this.pool.2.2.2.2.2.2.2.2.2.2.2.2
-    · have hn := h.ready.1.2.2.2.2.2.2.2.2
-      exact WordAt.of_agree hn fun i hi ↦
-        hkeep hT _ (.inr (.inr (.inr (.inr (inRange_add_of_lt hi))))) (hn.1 i hi)
+    · exact not_isNone_of_isSome (hD0.mapped q (.inr (.inl (.inl hs)))) hc
   -- The runtime takes no byte of the pool's memory.
   have hpown : ∀ q, PoolMem pool wp T m.dmem q → ¬ σ'.own q := fun q hq ho ↦ by
     rcases hown q ho with ho | hu | hg
@@ -545,19 +585,25 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
     · exact not_isNone_of_isSome ((h.poolAt hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
-  -- The pool's blocks hold a byte of the pool's memory, so none is a scratch line: they stay live.
+  -- The pool's blocks hold a byte of the pool's memory, or are a thread's record, so none is a scratch line: they
+  -- stay live.
   have hpl : 2 ≤ T → PoolLive σ' pool wp T m'.dmem := fun hT ↦
-    ProverAsm.Runtime.PoolLive.of_agree (h.ready.1.2.2.2.2.2.2.1 hT) hT (harr hT)
-      fun b hb ⟨q, hin, hq⟩ ↦ hlive b hb fun hbs ↦ by
+    ProverAsm.Runtime.PoolLive.of_agree (h.ready.1.2.2.2.2.2.2.1 hT) hT hthr (harr hT)
+      fun b hb hpb ↦ hlive b hb fun hbs ↦ by
         simp only [Scratches.blocks, List.mem_map, List.mem_range] at hbs
         obtain ⟨i, hi, rfl⟩ := hbs
-        exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
+        rcases hpb with ⟨q, hin, hq⟩ | ⟨j, -, -, he⟩
+        · exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
+        · exact threadBlock_ne_line _ _ he.symm
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown,
-        ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
-        fun i hi ↦ hsv.2 _ (h.ready.1.2.2.2.2.2.2.2.1 i hi), hnp⟩, h.ready.2⟩,
-      fun q hq ↦ (poolMem_congr_of harr q).mp hq,
-      fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
+      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown, hD.pub.cellW, hD.tls,
+        h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
+        fun i hi ↦ by
+          rw [hkeep _ (.inr (.inl (inRange_add_of_lt hi)))]
+          exact h.ready.1.2.2.2.2.2.2.2.1 i hi,
+        h.ready.1.2.2.2.2.2.2.2.2.of_agree fun i hi ↦ hkeep _ (.inr (.inr (inRange_add_of_lt hi)))⟩, h.ready.2⟩,
+      fun q hq ↦ (poolMem_congr (harr hq.1) q).mp hq,
+      fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
     exact .inl (hlines i hi q hq)
@@ -583,14 +629,14 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
 
 /-- **`mle_eval_par`'s return** (`MleEvalParPost`) from the composed effect, as `dispatchPost`, the result's 24
 bytes a region of `rs`, with the hole left alone, `IN_TASK` clear again and the value at the result. -/
-theorem post (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {σ' : RtState}
+theorem post (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {Wf G : BitVec 64 → Prop} {m' : MachineData} {table : List K}
     {point : List E} (hrdi : (reg m .rdi, 24) ∈ rs) (hf : Frame rt σ σ' Wf G m m')
     (hWf : ∀ q, Wf q → scratch m S q ∨ InRange (reg m .rdi) 24 q ∨
-      (mleDisp T pool wp cell w0 sc).W sc.lines m.dmem q)
+      (mleDisp T pool wp cell sc σ.thr).W sc.lines m.dmem q)
     (hG : ∀ q, G q → ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q)
     (hsv : Saved m m') (hdf : m'.df = false) (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live)
-    (hD : DispAt (mleDisp T pool wp cell w0 sc) σ' lines' m'.dmem)
+    (hD : DispAt (mleDisp T pool wp cell sc σ.thr) σ' lines' m'.dmem)
     (harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q)
     (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ T sc.lines m.dmem q)
@@ -649,8 +695,9 @@ theorem scratchShared_swap {σ : RtState} {S T : Nat} {pool wp cell : BitVec 64}
     {A B C : List (BitVec 64 × Nat)} {m : MachineData} (hsp : ScratchPre T sc (A ++ (B ++ C)))
     (hsa : SharedApart σ S pool wp T cell sc (A ++ (B ++ C)) m) :
     ScratchPre T sc (A ++ C ++ B) ∧ SharedApart σ S pool wp T cell sc (A ++ C ++ B) m := by
-  refine ⟨fun p hp hin ↦ hsp p hp (inRegions_swap hin), hsa.1, hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_⟩
-  obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2 q hq
+  refine ⟨fun p hp hin ↦ hsp p hp (inRegions_swap hin), hsa.1, hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_,
+    hsa.2.2.2.2⟩
+  obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2.1 q hq
   refine ⟨h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, ?_, hin⟩⟩
   simp only [List.mem_append] at hr ⊢
   tauto
@@ -709,7 +756,6 @@ end
 end
 
 #guard_axioms DispParts.dispAt
-#guard_axioms DispParts.worker
 #guard_axioms DispParts.stack
 #guard_axioms DispParts.area
 #guard_axioms DispParts.dispatchPost

@@ -234,7 +234,7 @@ theorem penv_got (g : PGeo S m0) (hrt : RtPre rt S σ m0) (C : Run rt S σ m0 σ
     (pgotEnv m0 m l ret).WFRo ∧ Match (pgotEnv m0 m l ret)
       ((initRo [1] [72, 8] [(.rsp, .ptr 0 o)] (aliases := [(.label s, 1, 0)])).withKnownBytes 1 0 8 (.label l)) m := by
   subst hs
-  obtain ⟨hGw, hGnw, -⟩ := C.2.2.2.2.2.1 l hl
+  obtain ⟨hGw, hGnw, -⟩ := C.2.2.2.2.2.1.1 l hl
   have hGoff : ∀ i < 8, ¬ scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) := hrt.2.2.2.2.2 l hl
   refine ⟨?_, ?_⟩
   · refine Env.wf_of_ro ⟨⟨Mapped.of_kept g.map C.1, g.fnw⟩, ⟨hGw.1, hGnw⟩, trivial⟩
@@ -454,7 +454,7 @@ theorem ser_fill (hp : Placed code k) {kt kf : Nat} (hpT : Placed Field.Multilin
     rw [hr12, FillDbl.shl_ofNat (by omega) (by omega), Nat.one_mul]
   have hrdi3 : reg m3 .rdi = reg m0 .rsi := (hm3.regs _ _ hdi3).trans hr13
   have hrdx3 : reg m3 .rdx = buf := hm3.regs _ _ hdx3
-  have hgot3 := C3.2.2.2.2.2.1 "malloc" (by simp [runtimeSyms])
+  have hgot3 := C3.2.2.2.2.2.1.1 "malloc" (by simp [runtimeSyms])
   have hFP : FillSerPre r m3 := {
     len16 := hn16
     rAt := fun i hi ↦ by
@@ -509,7 +509,7 @@ theorem ser_fill (hp : Placed code k) {kt kf : Nat} (hpT : Placed Field.Multilin
     · rcases hq with hq | hq
       · have := hsc3 _ hq
         exact hrt.2.2.2.2.2 l hl i hi (g.sr.mpr ⟨by omega, by omega⟩)
-      · exact C3.2.2.2.2.2.2.1 _ hbL l hl i hi hq
+      · exact C3.2.2.2.2.2.1.2.1 _ hbL l hl i hi hq
   have C4 : Run rt S σ m0 σ1 m4 := Run.step C3 F34 (fun q hq ↦ by
       rcases hq with hq | hq
       · have := hsc3 q hq
@@ -629,9 +629,9 @@ theorem ser_memalign (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc) (hpre 
     have := hslotF q hq
     exact g.sr.mpr ⟨by omega, by omega⟩
   have hslotNW : NoWrap slot 8 := by unfold NoWrap; omega
-  refine call_leaf hpc5 (hpm σ1) ⟨Run.rtPre C5 hrt (d := 64) hrsp5 (by omega),
+  refine call_leaf hpc5 (hpm σ1) ⟨⟨Run.rtPre C5 hrt (d := 64) hrsp5 (by omega),
     ⟨6, by omega, by rw [hrsi5]⟩, ?_, by rw [hrdi5]; exact hslotNW, ?_, ?_,
-    by rw [hrdx5]; omega, hm5.df.trans H.df⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+    by rw [hrdx5]; omega⟩, hm5.df.trans H.df⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   · rw [hrdi5]
     exact fun i hi ↦ C5.1 _ (mapped_of_scratchRet hrt.1 (hslotS _ (inRange_add hslotNW hi)))
   · rw [hrdi5]
@@ -804,7 +804,7 @@ theorem ser_vec (hp : Placed code k) (hpre : PackSerPre rt S Sc σ r m0) {σ3 : 
     exact FillTab.Frame.not_own H.run (hout.1 j hj) (hout.2.2.2.2 j hj) id
   set m8 := st.data with hm8def
   have hfl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
-  obtain ⟨hFw, hFgnw, -⟩ := H.run.2.2.2.2.2.1 "free" hfl
+  obtain ⟨hFw, hFgnw, -⟩ := H.run.2.2.2.2.2.1.1 "free" hfl
   have hFgout : ∀ i < 8, ¬ scratchRet m0 S (gotAddr "free" + BitVec.ofNat 64 i) := hrt.2.2.2.2.2 "free" hfl
   let envx : Env := { Env.ofMachine m8 [(pb m0, 72), (out, 24), (gotAddr "free", 8)] (fun _ ↦ 0) 0 with
     roRegions := [2] }
@@ -1015,7 +1015,7 @@ theorem packed_serial_spec (hp : Placed code k) {kt kf : Nat}
   have F34 : Frame rt σ3 σ3 (InRange p (192 * (2 ^ r.length / 8))) (fun _ ↦ False) st3.data st4.data :=
     frame_of_rtAt (rtAt_of_frame H3.run) L4.kept L4.same (fun q hq ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact H3.run.2.2.1.1 _ hpL j hj) fun l hl i hi hq ↦ H3.run.2.2.2.2.2.2.1 _ hpL l hl i hi hq
+      exact H3.run.2.2.1.1 _ hpL j hj) fun l hl i hi hq ↦ H3.run.2.2.2.2.2.1.2.1 _ hpL l hl i hi hq
   have hpB : ∀ q, InRange p (192 * (2 ^ r.length / 8)) q → Born σ m0 q := fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     exact hpb j hj

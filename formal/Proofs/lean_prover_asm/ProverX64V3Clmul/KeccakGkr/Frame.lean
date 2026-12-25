@@ -17,7 +17,8 @@ runtime is in state `σ'` in `m'`.
 - `Frame.of_writes`: the caller's own writes, on the stack its runtime precondition keeps apart.
 - `Frame.trans`, `Frame.mono`, `Frame.congr`: chaining, weakening, and memory equal.
 - `Frame.ext`: the caller's later writes to memory the runtime does not own, none of its GOT slots.
-- `Frame.get_eq`: a byte outside all of it keeps its value.
+- `Frame.get_eq`: a byte outside all of it keeps its value; `Frame.kept_at`: a byte that is neither the runtime's nor
+  given stays data memory.
 - `RtPre.of_frame`: the runtime's precondition at a later state, with RSP lower.
 - `RtPost.of_frame`: at the function's return, its own `RtPost`.
 - `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry.
@@ -30,14 +31,14 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 @[expose] public section
 
 /-- **A run's effect on the runtime**, from `m` in the runtime's state `σ` to `m'` in `σ'`: the
-mapped bytes kept; the runtime's invariant, live blocks and GOT slots for `σ'` in `m'`; memory
+mapped bytes kept; the threads the same (`SameThreads`); the runtime's invariant, live blocks and GOT slots for `σ'` in `m'`; memory
 changed only where `σ` owned it, in `W`, in `G` and where it was unmapped; and the runtime owns
 only what it owned, what was unmapped, and `G`. -/
 def Frame [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (W G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   Kept m.dmem m'.dmem ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ W p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
-    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem ∧ SameThreads σ σ'
 
 end
 
@@ -69,11 +70,11 @@ theorem Frame.of_writes {T : Nat} (h : RtPre rt T σ m) (hk : Kept m.dmem m'.dme
   obtain ⟨-, hinv, hla, hsc, hgs, hgo⟩ := h
   exact ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hsc p (hW p h) hp,
     LiveApart.of_kept hla hk, fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    GotSlots.of_sameOutside hgs hw fun l hl i hi h ↦ hgo l hl i hi (hW _ h)⟩
+    GotSlots.of_sameOutside hgs hw fun l hl i hi h ↦ hgo l hl i hi (hW _ h), rfl, rfl⟩
 
 /-- No run: the runtime's state as the precondition has it. -/
 theorem Frame.refl {T : Nat} (h : RtPre rt T σ m) : Frame rt σ σ W G m m :=
-  ⟨fun _ h ↦ h, h.2.1, h.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, h.2.2.2.2.1⟩
+  ⟨fun _ h ↦ h, h.2.1, h.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, h.2.2.2.2.1, rfl, rfl⟩
 
 theorem Frame.congr (h : Frame rt σ σ' W G m m1) (hd : m2.dmem = m1.dmem) : Frame rt σ σ' W G m m2 := by
   unfold Frame at *
@@ -97,9 +98,9 @@ theorem Frame.mono (h : Frame rt σ σ' W G m m') (hW : ∀ p, W p → W' p) (hG
 /-- **Two runs in turn.** -/
 theorem Frame.trans (h1 : Frame rt σ σ1 W1 G1 m m1) (h2 : Frame rt σ1 σ2 W2 G2 m1 m2) :
     Frame rt σ σ2 (fun p ↦ W1 p ∨ W2 p) (fun p ↦ G1 p ∨ G2 p) m m2 := by
-  obtain ⟨hk1, -, -, hs1, ho1, -⟩ := h1
-  obtain ⟨hk2, hinv, hla, hs2, ho2, hgs⟩ := h2
-  refine ⟨fun p hp ↦ hk2 p (hk1 p hp), hinv, hla, fun p hp ↦ ?_, fun p hp ↦ ?_, hgs⟩
+  obtain ⟨hk1, -, -, hs1, ho1, -, ht1⟩ := h1
+  obtain ⟨hk2, hinv, hla, hs2, ho2, hgs, ht2⟩ := h2
+  refine ⟨fun p hp ↦ hk2 p (hk1 p hp), hinv, hla, fun p hp ↦ ?_, fun p hp ↦ ?_, hgs, ht1.trans ht2⟩
   · refine (hs2 p fun h ↦ hp ?_).trans (hs1 p fun h ↦ hp ?_)
     · rcases h with h | h | h | h
       · rcases ho1 p h with h | h | h
@@ -131,7 +132,7 @@ theorem Frame.ext {rt : Runtime} {σ0 σ : RtState} {W0 W G : BitVec 64 → Prop
     Frame rt σ0 σ (fun p ↦ W0 p ∨ W p) G m0 m' :=
   (hf.trans (G2 := fun _ ↦ False) ⟨hk, rt.inv_frame σ _ _ hf.2.1 fun p hp ↦ hw p fun h ↦ hown p h hp,
     LiveApart.of_kept hf.2.2.1 hk, fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside hf.2.2.2.2.2 hw hgot⟩).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim
+    GotSlots.of_sameOutside hf.2.2.2.2.2.1 hw hgot, rfl, rfl⟩).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim
 
 /-- A mapped byte that neither the runtime owned, nor the writes, nor the gifts cover keeps its
 value. -/
@@ -143,6 +144,10 @@ theorem Frame.get_eq (h : Frame rt σ σ' W G m m') {a : BitVec 64} (ho : ¬ σ.
     · exact hw h'
     · exact hg h'
     · exact not_isNone_of_isSome hm h'
+
+/-- A mapped byte that is neither the runtime's nor given stays mapped. -/
+theorem Frame.kept_at (h : Frame rt σ σ' W G m m') {a : BitVec 64} (hm : (m.dmem.get? a).isSome = true)
+    (_ho : ¬ σ.own a) (_hg : ¬ G a) : (m'.dmem.get? a).isSome = true := h.1 a hm
 
 /-! ## Addresses as numbers -/
 
@@ -200,7 +205,7 @@ theorem RtPre.of_frame {T S : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' 
     (hr : rspOf m = rspOf m0) (hS : S ≤ T) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
     RtPre rt S σ' m := by
   obtain ⟨⟨hT, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hin : ∀ p, scratchRet m S p → scratchRet m0 T p := fun p hp ↦ by
     rw [scratchRet_iff (by rw [hr]; omega) (by rw [hr]; omega), hr] at hp
     rw [scratchRet_iff hT htop]

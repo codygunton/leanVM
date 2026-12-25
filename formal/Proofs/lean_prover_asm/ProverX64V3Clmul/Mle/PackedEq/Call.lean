@@ -21,7 +21,8 @@ its stack, and the point's and the constants' areas (`Area`) at its entry; the r
 
 namespace ProverX64V3Clmul.Mle.PackedEq
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo stackFor DispParts mleDisp vtLabel)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.EqEval (EsAt spillWord)
@@ -156,8 +157,7 @@ theorem CallAt.wordAt (hc : CallAt m0 m S0 S Fr) (hst : StackOk m0 S0) {a : BitV
 /-- **`DispAt` at the call**, its shared bytes off the caller's stack. -/
 theorem CallAt.dispAt (hc : CallAt m0 m S0 S Fr) (hst : StackOk m0 S0) (hd : DispAt X σ lines m0.dmem)
     (hsh : ∀ q, scratchRet m0 S0 q → ¬ X.Shared lines m0.dmem q) : DispAt X σ lines m.dmem :=
-  DispAt.of_agree hd hc.kept (fun q hq ↦ hc.agree hst fun hs ↦ hsh q hs hq) (fun q hq ↦ (hd.own q hq).1)
-    fun i hi ↦ (hd.tls i hi).2.1
+  hd.of_kept hc.kept fun q hq ↦ hc.agree hst fun hs ↦ hsh q hs hq
 
 /-- **An area in the frame**: the `n` bytes at offset `o` of the frame, above the call's return
 slot. -/
@@ -283,15 +283,15 @@ theorem one_bytes : ∀ i (h : i < 16),
 values, alignments and read-only areas. `.LCPI758_0` (`spill32`) is one object with `.LCPI759_0`, the
 trampoline's constant, in the linked prover, so the constants are only `AreaRo`. -/
 theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {A ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
+    {sc : Scratches} {A ro : List (BitVec 64 × Nat)} {m0 : MachineData}
     (h : DispParts rt S0 σ T pool wp cell sc A (tableRegions oodTables) ro m0)
     (ht : TablesAt m0 S0 oodTables) :
     WordAt m0.dmem (addrOf oneConst) 16 1 ∧
-      AreaRo S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf oneConst) 16 ∧
+      AreaRo S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 (addrOf oneConst) 16 ∧
       WordAt m0.dmem (addrOf spill32) 32 spill32Word ∧ (addrOf spill32).toNat % 32 = 0 ∧
-      AreaRo S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf spill32) 32 ∧
+      AreaRo S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 (addrOf spill32) 32 ∧
       WordAt m0.dmem (addrOf spill16) 16 spillWord ∧ (addrOf spill16).toNat % 16 = 0 ∧
-      AreaRo S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf spill16) 16 := by
+      AreaRo S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 (addrOf spill16) 16 := by
   have hT1 := ht _ (show (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51",
     LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0) ∈ oodTables by simp [oodTables])
   have hT32 := ht _ (show (".LCPI758_0", layersShuffleBytes) ∈ oodTables by simp [oodTables])
@@ -316,12 +316,12 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
 /-- **An argument's region is an area**: a region of the caller's `rs` before `IN_TASK`'s byte, the
 `tls_index` and the regions `R` that hold the vtable's slot, its first `n` bytes mapped. -/
 theorem area_of_arg {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {A Tl R ts ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
+    {sc : Scratches} {A Tl R ts ro : List (BitVec 64 × Nat)} {m0 : MachineData}
     (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Tl ++ R) ts ro m0)
     (htl : (addrOf inTaskTlsIndexLabel, 16) ∈ Tl) (hvt : (addrOf vtLabel, vtableCall + 8) ∈ R)
     {r : BitVec 64 × Nat} (hr : r ∈ A) (hpos : 0 < r.2) {n : Nat}
     (hn : n ≤ r.2) (hm : Mapped m0.dmem r.1 n) :
-    Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 r.1 n := by
+    Area S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 r.1 n := by
   have hp := List.pairwise_append.mp h.regions.1.2
   have hp1 := List.pairwise_append.mp hp.1
   have hp2 := List.pairwise_append.mp hp1.1

@@ -17,9 +17,9 @@ at `L24` (247, `AtC247`).
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-  ProverX64V3Clmul.Field.MultilinearMleEval
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -98,16 +98,16 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
+  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
   {Lc : Nat → BitVec 64 × Nat} {p : BitVec 64}
 
 /-- **The rows**: from 35, `malloc(24 R)` and the row loop, to `L24` (`AtC247`) or a stop. -/
 theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState}
-    (H : AtC35 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines point m0 σc Lc p st)
+    (H : AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc' Lc
+    (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p buf st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
@@ -115,7 +115,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   obtain ⟨hdf0, hal, hrt, -, htab, hlen, hpt, hpl, hle, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre0
   unfold evalStack at hS
   obtain ⟨⟨hS0, hR8, hsmap⟩, -, -, hsown, hgot, hgoff⟩ := id hrt
-  set X := mleDisp T pool wp cell w0 sc with hX
+  set X := mleDisp T pool wp cell sc σ.thr with hX
   set Rs := (rspOf m0).toNat with hRs
   have hst160 : StackOk m0 160 := ⟨by omega, hR8, fun i hi ↦ by
     have := hsmap (S - 160 + i) (by omega)
@@ -165,7 +165,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   -- The walk from 35: `R`, `malloc(24 R)`.
   set d := st.data with hd
   have hmIn : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
-  have hGd := H.run.frame.2.2.2.2.2
+  have hGd := H.run.frame.2.2.2.2.2.1
   obtain ⟨hGw, hGnw, -⟩ := hGd.1 "malloc" hmIn
   have hGoff : ∀ i < 8, ¬ scratchRet m0 S (gotAddr "malloc" + BitVec.ofNat 64 i) := hgoff "malloc" hmIn
   have hFm : Mapped d.dmem (fb m0) 168 := fun i hi ↦ H.run.frame.1 _ (hst160.2.2 i (by omega))
@@ -292,9 +292,10 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     (fun b hb hpos hl ↦ by
       have := C1.live b hb hpos hl
       rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
-    fun i hi hpos ↦ by
+    (fun i hi hpos ↦ by
       have := (C1.disp.tls i hi).2.1 hpos
-      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this]
+      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
+    (fun _ _ _ _ h ↦ h) (FillTab.allocated_fresh hal3)
   have hk03 : Kept m0.dmem m3.dmem := C2.frame.1
   have hr14 : reg m3 .r14 = BitVec.ofNat 64 (2 ^ L) := by
     rw [hreg3 .r14 (by simp), hreg2 _ _ h14C2]
@@ -634,7 +635,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
         · exact KeccakGkr.not_isNone_of_isSome (C1.disp.mapped _ hsh) h
         · exact h
       · exact hlineBuf i hi _ hl (FillTab.inRange_add_of_lt hj), id⟩)
-    C5.live fun i hi hpos ↦ (C5.disp.tls i hi).2.1 hpos
+    C5.live (fun i hi hpos ↦ (C5.disp.tls i hi).2.1 hpos) (fun _ _ _ _ h ↦ h) fun _ hb ↦ .inl hb
   -- The weights and the table at the loop's entry.
   have hpw : ∀ i < 192 * wOf n, m5.dmem.get? (p + BitVec.ofNat 64 i) = d.dmem.get? (p + BitVec.ofNat 64 i) :=
     fun i hi ↦ by

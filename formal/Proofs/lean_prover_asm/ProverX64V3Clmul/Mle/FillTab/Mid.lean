@@ -328,17 +328,16 @@ theorem Mid.writes (h : Mid rt S σ X lines r m0 σc linesc m) (hk : Kept m.dmem
     (hA : ∀ q, A q → Wf S σ X lines r m0 q ∧ ¬ σc.own q ∧ GotApart q 1 ∧ ¬ X.Shared linesc m.dmem q ∧
       ¬ InRange (fb m0 + BitVec.ofNat 64 192) 56 q) :
     Mid rt S σ X lines r m0 σc linesc m' := by
-  have hrt : RtAt rt σc m.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt rt σc m.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2.1⟩
   have hf : Frame rt σc σc A (fun _ ↦ False) m m' :=
     ⟨hk, rt.inv_frame σc _ _ hrt.1 fun q hq ↦ hs q fun hA' ↦ (hA q hA').2.1 hq,
       LiveApart.of_kept hrt.2.1 hk, fun q hq ↦ hs q fun h' ↦ hq (.inr (.inl h')), fun q hq ↦ .inl hq,
       GotSlots.of_sameOutside hrt.2.2 hs fun l hl i hi hq ↦
-        (hA _ hq).2.2.1 l hl i hi (inRange_self _)⟩
+        (hA _ hq).2.2.1 l hl i hi (inRange_self _), rfl, rfl⟩
   have harr : ∀ q, ¬ A q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ hs q hq
   refine ⟨(h.frame.trans hf).mono (fun q hq ↦ hq.elim id fun hA' ↦ (hA q hA').1) fun q hq ↦
       hq.elim id False.elim, h.live, h.newLines,
-    DispAt.of_agree h.disp hk (fun q hq ↦ harr q fun hA' ↦ (hA q hA').2.2.2.1 hq)
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ harr q fun hA' ↦ (hA q hA').2.2.2.1 hq,
     fun hT q hq ↦ (harr q fun hA' ↦ (hA q hA').2.2.2.1 (Disp.shared_of_array hT hq)).trans
       (h.arr hT q hq),
     h.saves.of_agree fun q hq ↦ harr q fun hA' ↦ (hA q hA').2.2.2.2 hq,
@@ -363,8 +362,7 @@ theorem Mid.start (hpre : FillTabPre rt S Sc σ X lines r m0) (hk : Kept m0.dmem
       (fun l hl i hi hq ↦ hpre.rt.2.2.2.2.2 l hl i hi (hfr' _ hq)) |>.mono (fun q hq ↦ .inl (hfr q hq))
       fun _ h ↦ False.elim h,
     fun b hb _ _ ↦ hb, fun i hi q hq ↦ .inl ⟨i, hi, hq⟩,
-    DispAt.of_agree hpre.disp hk (fun q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 hq)
-      (fun q hq ↦ (hpre.disp.own q hq).1) fun i hi ↦ (hpre.disp.tls i hi).2.1,
+    hpre.disp.of_kept hk fun q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 hq,
     fun hT q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 (Disp.shared_of_array hT hq),
     hsv, HoleKept.of_sameOutside hs fun q hq ↦ (hpre.stack_byte (hfr' q hq)).1⟩
 
@@ -419,7 +417,7 @@ theorem Mid.rtPre (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre
   have hst : ∀ q, scratchRet m T q → scratchRet m0 S q := fun q hq ↦
     hpre.callee_scratchRet hrsp hT hq
   refine ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, h.frame.2.1,
-    h.frame.2.2.1, fun q hq ↦ (h.stack hpre (hst q hq)).2.1, h.frame.2.2.2.2.2,
+    h.frame.2.2.1, fun q hq ↦ (h.stack hpre (hst q hq)).2.1, h.frame.2.2.2.2.2.1,
     fun l hl i hi hq ↦ hpre.rt.2.2.2.2.2 l hl i hi (hst _ hq)⟩
   exact (h.stack hpre (hst _ (inRange_add (by omega) hi))).1
 
@@ -431,7 +429,8 @@ theorem Mid.call (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre 
     (hpost : RtPost rt Sc σc σc' G m m') (hhk : HoleKept m m')
     (hG : ∀ q, G q → Born σ m0 q ∧ ¬ X.Shared linesc m.dmem q)
     (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σc'.live)
-    (hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σc'.live) :
+    (hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σc'.live)
+    (hnew : ∀ b ∈ σc'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → σc.own q ∨ (m.dmem.get? q).isNone) :
     Mid rt S σ X lines r m0 σc' linesc m' := by
   have hf := KeccakGkr.Frame.of_post hpost
   obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
@@ -447,9 +446,9 @@ theorem Mid.call (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre 
       (fun hg ↦ (hG q hg).2 hq) (h.disp.mapped q hq)
   refine ⟨(h.frame.trans hf).mono (fun q hq ↦ hq.elim id fun hs ↦ .inl (hsc q hs).2)
       fun q hq ↦ hq.elim id fun hg ↦ .inr (hG q hg).1, hlive, h.newLines,
-    DispAt.of_agree h.disp hpost.1.2 hkeep
-      (fun q hq ↦ Frame.not_own hf (h.disp.mapped q hq) (h.disp.own q hq).1 fun hg ↦ (hG q hg).2 hq)
-      hll,
+    h.disp.of_frame hf hkeep (fun q hg ↦ (hG q hg).2) (fun i hi q hq hg ↦ by
+        obtain ⟨hm, ho, -⟩ := (hpre.disp.tls i hi).2.2.2.2.2.1 q hq
+        exact (hG q hg).1.elim ho (KeccakGkr.not_isNone_of_isSome hm)) hll hnew,
     fun hT q hq ↦ (hkeep q (Disp.shared_of_array hT hq)).trans (h.arr hT q hq),
     h.saves.of_agree fun q hq ↦ ?_, h.hole.trans hhk⟩
   -- The saved words are above the callee's stack.

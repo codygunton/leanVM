@@ -125,7 +125,7 @@ theorem frame_of_same {T : Nat} {m m' : MachineData} {W G : BitVec 64 → Prop} 
   obtain ⟨-, hinv, hla, -, hgs, -⟩ := h
   exact ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    GotSlots.of_sameOutside hgs hw hgot⟩
+    GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩
 
 /-- **The end without a runtime call**: from the entry to `m'`, the callee-saved registers and
 mapped memory kept, the direction flag clear, `out[x] = eq(r, x)`, memory changed only on the stack
@@ -161,8 +161,7 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     · exact (h.disp.own_W hq).2 l hl i hi (inRange_self _)
   · have hag : ∀ q, X.Shared lines m0.dmem q → m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
       hs q fun h' ↦ h'.elim (fun hs' ↦ h.stack q (hscr q hs') hq) fun ho ↦ (hout q ho).2.1 hq
-    exact ⟨DispAt.of_agree h.disp hsv.2 hag (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq),
+    exact ⟨h.disp.of_kept hsv.2 hag, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq),
       .of_live_eq rfl⟩
 
 end
