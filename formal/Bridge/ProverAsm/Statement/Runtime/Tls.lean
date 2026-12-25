@@ -95,25 +95,10 @@ def ScratchFree (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) : Prop :=
   (∃ i < T, InScratch (scratchCell (tbs i) off) (lines i) p) ∨ σ.own p ∨ (d.get? p).isNone
 
+/-! ## `RandomState::new`'s thread-local `KEYS` -/
 
-/-! ## A thread-local reached by a local-dynamic access -/
-
-/-- **A thread-local's slot reached through `__tls_get_addr`**: the `tls_index` at `idx` (a module
-id and an offset, 16 bytes, the GOT pair the linker makes for a `…@TLSLD` operand) is data memory
-with the offset `0` (local-dynamic: the code adds the variable's `@DTPOFF` to the module's block,
-`TlsGetAddrSpec`), and the `n` bytes of the variable at `slot` (the thread's block plus its
-`@DTPOFF`) are data memory not wrapping around. `IN_TASK`'s facts in `ProductsPre`
-(`Statement/Bus/X64.lean`) are this form for its one byte, with its value. -/
-def TlsSlotAt (d : DataMem) (idx slot : BitVec 64) (n : Nat) : Prop :=
-  Mapped d idx 16 ∧ WordAt d (idx + 8#64) 8 0 ∧ Mapped d slot n ∧ NoWrap slot n
-
-/-- The `tls_index` of the local-dynamic access to `RandomState::new`'s thread-local `KEYS` (a
-`Cell<(u64, u64)>` with its state byte, 24 bytes) in the pinned prover: the `…KEYS…@TLSLD`
-operand, RDI at `LocalKey::with`'s `callq __tls_get_addr@PLT`. -/
-def keysTlsIndexLabel : Label :=
-  "_RNvNCNKNvNvMNtNtCs8ZKwes1zzDd_3std4hash6randomNtBa_11RandomState3new4KEYS0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
-/-- `KEYS`'s offset in its module's block of thread-local storage: the `…KEYS…@DTPOFF` operand. -/
+/-- `KEYS`'s offset in its module's block of thread-local storage (a `Cell<(u64, u64)>` with its
+state byte, 24 bytes, in the pinned prover): the `…KEYS…@DTPOFF` operand. -/
 def keysDtpoffLabel : Label :=
   "_RNvNCNKNvNvMNtNtCs8ZKwes1zzDd_3std4hash6randomNtBa_11RandomState3new4KEYS0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
