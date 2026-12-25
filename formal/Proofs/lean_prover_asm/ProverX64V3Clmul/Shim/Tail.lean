@@ -56,8 +56,8 @@ theorem dropped_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st) :
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hpc (by heavy_decide) hA.p.len hA.p.fpc
-    hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
+  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
+    hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
   have hs := hA.p.status
   simp only [Bool.false_eq_true, ite_false] at hs
   rw [hs]
@@ -72,8 +72,8 @@ theorem dropped_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st) :
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hpc (by heavy_decide) hA.p.len hA.p.fpc
-    hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
+  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
+    hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
   have hs := hA.p.status
   simp only [ite_true] at hs
   rw [← hs]

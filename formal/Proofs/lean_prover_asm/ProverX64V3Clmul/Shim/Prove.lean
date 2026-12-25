@@ -294,7 +294,9 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     rwa [hrsp1] at h
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
     (Pc := CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho)
-    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho) (hcpu σ r.program r.bl x.rho) hpre rfl
+    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
+    (hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
+      hr.encodes, hr.mainFrame, hr.areas, hr.start⟩) hpre rfl
     (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
     (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
     (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_

@@ -42,10 +42,16 @@ suffix or substring), `tables` (list names), and optionally `rcat` (the contract
 which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, a
 `[first, last]` pair or a list of them for a fragment whose blocks are not contiguous, the closure of its callees
 whole), `assumes` (callees, as `entry_match` keys, whose own contracts the contract's proof
-takes as hypotheses: the closure stops at them, and their read-only data is their contracts'), `labels` (Lean `Label`
+takes as hypotheses: the closure stops at them, and their read-only data is their contracts'; for a `clean` contract each
+must be the entry of a whole-function contract of the config (else MISSING) that is `clean` (else OUT OF SCOPE) and
+passes, with its own `assumes` (else FAILING); the report lists each), `labels` (Lean `Label`
 definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
 `Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
-has a missing label or an alignment mismatch) and `note`. The config's `unstated` groups (`class`, `note`, `labels`) are
+has a missing label or an alignment mismatch), `direct_reads_required` (`--fail-on-missing` fails when a label the entry
+function itself reads, not a callee, is neither stated, nor a panic operand with the entry as its reader, nor an
+`unstated` gap, or has an alignment mismatch: for an entry that is not `clean`, whose callees' reads are not its own;
+`assumes` does not exempt a direct read, and it does not make the entry `clean`) and `note`; `clean` and
+`direct_reads_required` are `true` or `false`, any other value fails. The config's `unstated` groups (`class`, `note`, `labels`) are
 the `str` and `reloc` labels the contracts read, address only and not as a panic's operand, and do not state yet:
 `--fail-on-missing` also fails when one is no longer such a label of any contract.
 
@@ -59,8 +65,20 @@ then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it 
 label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
 assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
 and list definitions join the Statement's.
-The config's `jump_tables` entries (`label`, `note`, `targets`) are relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) a
-contract states as hypotheses: `--check` fails when the table's entries are not `targets`, the `k` of each in order.
+With `--tables` the check also fails on a label of a list of the dump that no contract states (its `tables`, `rcat` or
+`labels`): a table-specific omission. Without `--tables`, `--fail-on-missing` fails.
+
+Jump tables: the dump's `@jt` lines (joined to it from `lake env lean --run cli/DumpJumpTables.lean`, `rodata.sh`) are the
+relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) the proofs state as hypotheses, each with its targets in order,
+as the Lean values (`RelJtAt`, `HintsJtAt`, `ProgramNew.JumpTablesOk`, `JTEntryAt`, `DecodeOp.TableAt`,
+`JumpTableAt`). A target `.L<Fn>_<k>` (the ingest's renaming) is the
+block `.LBB<n>_<k>` of the function `Fn` names in `prover-names.txt`, `n` its `.Lfunc_begin<n>`; a target `.LBB<n>_<k>`
+is itself. `--check` fails when a table is not exactly once in the assembly, when a target is not a block of the table's
+function, and when the assembly's entries are not the Lean's targets in order (an entry missing, an extra one, a
+reordering, a different target). It also fails on a `.LJTI` label that the dump's scan of the elaborated declarations
+(`@jtlabel`) or a string literal in the Lean sources under `JT_SOURCES` names and no `@jt` line states (the literals are
+a cross-check, not the set of tables). The config's `jump_tables` entries (`label`, `note`) must be exactly the labels the
+Lean states, each once, without `targets`: the targets are the Lean's.
 """
 
 import argparse
@@ -402,6 +420,9 @@ class Lean:
         self.align: dict[int, set[str]] = {}
         self.root = root
         self.dump: dict[str, list[tuple[str, int, bytes]]] = {}
+        # the dump's jump tables: (hypothesis, table label, targets in order), and its `.LJTI` literals: label -> decl
+        self.jts: list[tuple[str, str, list[str]]] = []
+        self.jt_labels: dict[str, str] = {}
         self._stops: frozenset[str] | None = None
         for r in [root, *extra]:
             files = []
@@ -471,7 +492,19 @@ class Lean:
             for line in f:
                 if not line.strip():
                     continue
-                name, label, align, size, hx = line.rstrip("\n").split("\t")
+                fields = line.rstrip("\n").split("\t")
+                if fields[0] == "@jt":
+                    _, src, label, n, ts = fields
+                    targets = ts.split(" ") if ts else []
+                    if len(targets) != int(n):
+                        raise SystemExit(f"{path}: jump table {label} ({src}): {n} targets but {len(targets)} listed")
+                    self.jts.append((src, label, targets))
+                    continue
+                if fields[0] == "@jtlabel":
+                    _, label, src = fields
+                    self.jt_labels.setdefault(label, src)
+                    continue
+                name, label, align, size, hx = fields
                 data = bytes.fromhex(hx)
                 if len(data) != int(size):
                     raise SystemExit(f"{path}: {name} {label}: {size} bytes but {len(data)} in hex")
@@ -552,11 +585,107 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     assumed = frozenset(asm.resolve(a) for a in c.get("assumes", []))
     fs, met = asm.closure(entry, fnptr, lean.stops() | assumed, frag)
     labs = asm.labels_of(fs, entry, frag)
+    # the labels read only through the assumed callees: their entries', out of this contract's scope
+    via_assumed = sorted(set(asm.labels_of(asm.closure(entry, fnptr, lean.stops(), frag)[0], entry, frag)) - set(labs)
+                         ) if assumed else []
     panics = lean.stop_entries()
     stated: set[str] = lean.labels("keccakFTables") if c.get("rcat") else set()
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
+    missing, addr_only, mism, underalign, gaps, aligned = classify(asm, lean, labs, stated, stated_align, unstated,
+                                                                  panics)
+    # `direct_reads_required`: the entry function's own reads alone (reader the entry, not a callee), classified alike
+    dmissing, dmism = [], []
+    if c.get("direct_reads_required") is True:
+        own = asm.labels_of([entry], entry, frag)
+        dmissing, _, dmism, _, _, _ = classify(asm, lean, own, stated, stated_align, unstated, panics)
+    unread = sorted(stated - set(labs))
+    res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
+               under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=c.get("clean") is True,
+               stated=stated, assumed=sorted(assumed), whole=frag is None,
+               direct=c.get("direct_reads_required") is True, dmissing=dmissing, dmism=dmism)
+    out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
+           f"{len(met)} stop functions met"]
+    if frag:
+        out.append("- fragment: the entry's reads and calls at assembly lines "
+                   f"{', '.join(f'{a} to {b}' for a, b in frag)} only")
+    if assumed:
+        out.append(f"- callees whose own contracts it assumes (not entered): "
+                   + ", ".join(f"`{short(a)}`" for a in sorted(assumed)))
+        out.append(f"- read only through those callees (their entries' scope, not this one's): {len(via_assumed)}")
+    out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
+               f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
+               f"{''.join(f', `{n}`' for n in c.get('labels', []))} ({len(stated)} labels)")
+    if c.get("note"):
+        out.append(f"- note: {c['note']}")
+    out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
+    for lab in missing:
+        out.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
+    if res["direct"]:
+        out.append(f"- **direct reads required** (`direct_reads_required`, not closure: the entry stays "
+                   f"{'clean' if res['clean'] else 'not clean'}): {len(dmissing)} direct reads not stated"
+                   + "".join(f", `{lab}`" for lab in dmissing) + f"; {len(dmism)} alignment mismatches"
+                   + "".join(f", `{lab}` needs {nd}, stated {al}" for lab, nd, al in dmism))
+    out.append(f"- not stated yet (`unstated`): {len(gaps)}" + (": " + ", ".join(f"`{g}`" for g in gaps) if gaps else ""))
+    if aligned:
+        out.append(f"- alignment stated by the contract (`stated_align`): " + ", ".join(
+            f"`{lab}` {stated_align[lab]}" for lab in aligned))
+    out.append(f"- **alignment mismatches (needed > stated alignment): {len(mism)}**")
+    for lab, nd, ta in mism:
+        out.append(f"  - `{lab}` needs {nd}, stated {ta}; {label_row(asm, lab, labs[lab])}")
+    out.append(f"- stated alignment above the assembly's `.p2align`: {len(underalign)}")
+    for lab, ta, pa in underalign:
+        out.append(f"  - `{lab}` stated {ta}, `.p2align` {pa}")
+    out.append(f"- listed but not read in the closure: {len(unread)}"
+               + (": " + ", ".join(f"`{u}`" for u in unread) if unread else ""))
+    out.append("")
+    return "\n".join(out), res
+
+
+def check_assumes(results: list[tuple[dict, dict]]) -> tuple[list[str], list[str]]:
+    """Each `assumes` callee of a clean contract has a whole-function entry of its own (else it is MISSING), marked
+    clean (else it is OUT OF SCOPE) and passing, its own assumed callees included (else it FAILS)."""
+    by_entry: dict[str, list[tuple[dict, dict]]] = collections.defaultdict(list)
+    for c, r in results:
+        if r["whole"]:
+            by_entry[r["entry"]].append((c, r))
+    passing: dict[str, bool] = {}
+
+    def passes(sym: str, stack: tuple[str, ...]) -> bool:
+        if sym in passing:
+            return passing[sym]
+        if sym in stack:
+            return False  # a cycle of assumptions proves nothing
+        ok = bool(by_entry.get(sym)) and all(
+            r["clean"] and not r["missing"] and not r["mism"] and all(passes(a, stack + (sym,)) for a in r["assumed"])
+            for _, r in by_entry[sym])
+        passing[sym] = ok
+        return ok
+
+    lines, bad = [], []
+    for c, r in results:
+        for a in r["assumed"]:
+            entries = by_entry.get(a, [])
+            if not entries:
+                state = "MISSING: no whole-function contract entry of its own"
+            elif not all(e[1]["clean"] for e in entries):
+                state = ("OUT OF SCOPE: its entry " + ", ".join(f"`{e[0]['name']}`" for e in entries if not e[1]["clean"])
+                         + " is deliberately not clean")
+            elif not passes(a, ()):
+                state = "FAILING: its entry, or a callee it assumes, does not pass"
+            else:
+                state = "covered: its entry " + ", ".join(f"`{e[0]['name']}`" for e in entries) + " passes"
+            lines.append(f"- `{c['name']}` assumes `{short(a)}`: {state}")
+            if r["clean"] and not state.startswith("covered"):
+                bad.append(f"{c['name']}: assumed callee {short(a)}: {state}")
+    return lines, bad
+
+
+def classify(asm: Asm, lean: Lean, labs: dict[str, dict], stated: set[str], stated_align: dict[str, int],
+             unstated: set[str], panics: frozenset[str]) -> tuple[list, collections.Counter, list, list, list, list]:
+    """The labels `labs` reads, against what the contract states: missing, panic operands (by class), alignment
+    mismatches, stated alignments above the assembly's, `unstated` gaps and labels with a `stated_align`."""
     missing, addr_only, mism, underalign, gaps, aligned = [], collections.Counter(), [], [], [], []
     for lab, info in sorted(labs.items(), key=lambda kv: asm.data.get(kv[0], {}).get("line", 0)):
         d = asm.data.get(lab)
@@ -577,39 +706,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
             gaps.append(lab)
             continue
         missing.append(lab)
-    unread = sorted(stated - set(labs))
-    res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
-               under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=bool(c.get("clean")))
-    out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
-           f"{len(met)} stop functions met"]
-    if frag:
-        out.append("- fragment: the entry's reads and calls at assembly lines "
-                   f"{', '.join(f'{a} to {b}' for a, b in frag)} only")
-    if assumed:
-        out.append(f"- callees whose own contracts it assumes (not entered): "
-                   + ", ".join(f"`{short(a)}`" for a in sorted(assumed)))
-    out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
-               f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
-               f"{''.join(f', `{n}`' for n in c.get('labels', []))} ({len(stated)} labels)")
-    if c.get("note"):
-        out.append(f"- note: {c['note']}")
-    out.append(f"- **missing from the lists: {len(missing)}**; panic operands (not listed): {dict(addr_only)}")
-    for lab in missing:
-        out.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
-    out.append(f"- not stated yet (`unstated`): {len(gaps)}" + (": " + ", ".join(f"`{g}`" for g in gaps) if gaps else ""))
-    if aligned:
-        out.append(f"- alignment stated by the contract (`stated_align`): " + ", ".join(
-            f"`{lab}` {stated_align[lab]}" for lab in aligned))
-    out.append(f"- **alignment mismatches (needed > stated alignment): {len(mism)}**")
-    for lab, nd, ta in mism:
-        out.append(f"  - `{lab}` needs {nd}, stated {ta}; {label_row(asm, lab, labs[lab])}")
-    out.append(f"- stated alignment above the assembly's `.p2align`: {len(underalign)}")
-    for lab, ta, pa in underalign:
-        out.append(f"  - `{lab}` stated {ta}, `.p2align` {pa}")
-    out.append(f"- listed but not read in the closure: {len(unread)}"
-               + (": " + ", ".join(f"`{u}`" for u in unread) if unread else ""))
-    out.append("")
-    return "\n".join(out), res
+    return missing, addr_only, mism, underalign, gaps, aligned
 
 
 def short(sym: str, n: int = 90) -> str:
@@ -643,31 +740,134 @@ def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list
     return lines, bad
 
 
-def check_jump_tables(asm: Asm, tables: list[dict]) -> tuple[list[str], list[str]]:
-    """Each jump table's entries in the assembly against the config's `targets`."""
-    with open(asm.path, encoding="utf-8") as f:
+JT_LITERAL = re.compile(r'"(\.LJTI\d+_\d+)"')
+# The Lean sources whose `.LJTI` literals `source_jt_labels` cross-checks against the dump, relative to this script.
+JT_SOURCES = ["../../ProverAsm", "../../../Proofs/lean_prover_asm"]
+
+
+def function_numbers(asm_path: str, names_path: str) -> dict[str, int]:
+    """The ingest's name of each function (`prover-names.txt`: symbol, name) -> its number `n` in the assembly (the
+    `.Lfunc_begin<n>` after its `symbol:`), so that `.L<Name>_<k>` names the block `.LBB<n>_<k>`."""
+    sym_n: dict[str, int] = {}
+    prev = None
+    with open(asm_path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            ln = raw.strip()
+            if not ln:
+                continue
+            m = re.fullmatch(r"\.Lfunc_begin(\d+):", ln)
+            if m and prev is not None and prev.endswith(":"):
+                sym_n[prev[:-1]] = int(m.group(1))
+            prev = ln
+    out: dict[str, int] = {}
+    with open(names_path, encoding="utf-8") as f:
+        for ln in f:
+            parts = ln.split()
+            if len(parts) >= 2 and not ln.startswith("#") and parts[0] in sym_n:
+                out[parts[1]] = sym_n[parts[0]]
+    return out
+
+
+def source_jt_labels(dirs: list[str]) -> dict[str, str]:
+    """Each string literal `".LJTI<n>_<m>"` in the `.lean` files under `dirs` -> its first `file:line`. Not the set of
+    jump tables the Lean states (the dump's is): only a cross-check that no module the dump does not import names one."""
+    out: dict[str, str] = {}
+    for d in dirs:
+        for dp, dns, fs in os.walk(d):
+            dns[:] = sorted(x for x in dns if x != ".lake")
+            for fn in sorted(fs):
+                if not fn.endswith(".lean"):
+                    continue
+                p = os.path.join(dp, fn)
+                with open(p, encoding="utf-8") as f:
+                    for i, ln in enumerate(f, 1):
+                        for m in JT_LITERAL.finditer(ln):
+                            out.setdefault(m.group(1), f"{os.path.relpath(p, HERE)}:{i}")
+    return out
+
+
+def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str, int],
+                      source: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Each jump table the Lean states (the dump's `@jt` lines) against the assembly's entries, in order; every `.LJTI`
+    label the Lean names (the dump's `@jtlabel` lines, and the sources' literals) stated by a `@jt` line; and the
+    config's `jump_tables` labels exactly the Lean's."""
+    with open(asm.path, encoding="utf-8", errors="replace") as f:
         text = [ln.strip() for ln in f]
+    starts = collections.defaultdict(list)
+    for i, ln in enumerate(text):
+        if ln.startswith(".LJTI") and ln.endswith(":"):
+            starts[ln[:-1]].append(i)
     lines, bad = [], []
-    for t in tables:
-        lab = t["label"]
+
+    def fail(msg: str) -> None:
+        lines.append(f"- **MISMATCH** {msg}")
+        bad.append(msg)
+
+    def block(label: str) -> tuple[int, int] | None:
+        m = re.fullmatch(r"\.LBB(\d+)_(\d+)", label)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+        fn, _, k = label[2:].rpartition("_") if label.startswith(".L") else ("", "", "")
+        return (names[fn], int(k)) if fn in names and k.isdigit() else None
+
+    stated = {lab for _, lab, _ in lean.jts}
+    for src, lab, targets in lean.jts:
         m = re.fullmatch(r"\.LJTI(\d+)_\d+", lab)
-        if m is None or f"{lab}:" not in text:
-            msg = f"`{lab}`: no jump table under the label in the assembly"
-            lines.append(f"- **MISMATCH** {msg}")
-            bad.append(msg)
+        if m is None or len(starts.get(lab, [])) != 1:
+            fail(f"`{lab}` ({src}): {len(starts.get(lab, []))} jump tables under the label in the assembly, not one")
+            continue
+        n = int(m.group(1))
+        want = [block(t) for t in targets]
+        unknown = [t for t, b in zip(targets, want) if b is None or b[0] != n]
+        if unknown:
+            fail(f"`{lab}` ({src}): Lean targets not blocks of function {n}: {', '.join(unknown)}")
             continue
         got = []
-        for ln in text[text.index(f"{lab}:") + 1:]:
-            e = re.fullmatch(r"\.long\s+\.LBB" + m.group(1) + r"_(\d+)-" + re.escape(lab), ln)
+        for ln in text[starts[lab][0] + 1:]:
+            e = re.fullmatch(r"\.long\s+\.LBB(\d+)_(\d+)-" + re.escape(lab), ln)
             if e is None:
                 break
-            got.append(int(e.group(1)))
-        if got == t["targets"]:
-            lines.append(f"- `{lab}`: {len(got)} targets equal")
-        else:
-            msg = f"`{lab}`: config targets {t['targets']}, assembly {got}"
-            lines.append(f"- **MISMATCH** {msg}")
+            got.append((int(e.group(1)), int(e.group(2))))
+        if got == want:
+            lines.append(f"- `{lab}` ({src}): {len(got)} targets equal")
+            continue
+        show = lambda bs: " ".join(f"{a}_{b}" if a != n else str(b) for a, b in bs)
+        kind = ("entries missing" if len(got) < len(want) else "extra entries" if len(got) > len(want)
+                else "entries reordered" if sorted(got) == sorted(want) else "different targets")
+        fail(f"`{lab}` ({src}): {kind}: Lean [{show(want)}], assembly [{show(got)}]")
+    for lab, src in sorted(lean.jt_labels.items()):
+        if lab not in stated:
+            fail(f"`{lab}`: named by `{src}`, but no jump-table hypothesis of the dump states its targets")
+    for lab, where in sorted(source.items()):
+        if lab not in stated:
+            fail(f"`{lab}`: named at {where}, but no jump-table hypothesis of the dump states its targets "
+                 f"(add its module to DumpJumpTables.lean's roots)")
+    seen: set[str] = set()
+    for t in config:
+        lab = t["label"]
+        if "targets" in t:
+            fail(f"config `jump_tables` `{lab}`: has `targets`; the targets are the Lean's (DumpJumpTables.lean)")
+        if lab in seen:
+            fail(f"config `jump_tables` lists `{lab}` twice")
+        seen.add(lab)
+        if lab not in stated:
+            fail(f"config `jump_tables` `{lab}`: no jump-table hypothesis of the Lean states it (drop it)")
+    for lab in sorted(stated - seen):
+        fail(f"`{lab}`: a jump table the Lean states, with no config `jump_tables` entry")
+    return lines, bad
+
+
+def check_list_coverage(lean: Lean, stated: set[str]) -> tuple[list[str], list[str]]:
+    """Every label of every list the dump holds stated by some contract (its lists, `rcat`, `labels`)."""
+    lines, bad = [], []
+    for name in sorted(lean.dump):
+        miss = sorted({lab for lab, _, _ in lean.dump[name]} - stated)
+        if miss:
+            msg = f"Lean list `{name}`: labels no contract entry states (table-specific omission): {', '.join(miss)}"
+            lines.append(f"- **OMISSION** {msg}")
             bad.append(msg)
+        else:
+            lines.append(f"- `{name}`: every label stated by a contract")
     return lines, bad
 
 
@@ -690,8 +890,13 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
              "| contract | functions | labels read | stops met | missing | unstated | align mismatches | clean |",
              "|---|---|---|---|---|---|---|---|"]
     bodies, bad = [], []
+    results = []
     for c in contracts:
+        for key in ("clean", "direct_reads_required"):
+            if key in c and not isinstance(c[key], bool):
+                raise SystemExit(f"{config}: contract {c['name']!r}: `{key}` is {c[key]!r}, not true or false")
         text, r = check_one(asm, lean, c, fnptr, unstated, stated_align)
+        results.append((c, r))
         seen_gaps |= set(r["gaps"])
         seen_aligned |= set(r["aligned"])
         parts.append(f"| {c['name']} | {r['funcs']} | {r['labels']} | {r['met']} | {len(r['missing'])} | "
@@ -700,6 +905,15 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         if r["clean"] and (r["missing"] or r["mism"]):
             bad.append(f"{c['name']}: {len(r['missing'])} missing ({', '.join(r['missing'][:6])}), "
                        f"{len(r['mism'])} alignment mismatches")
+        if r["direct"]:
+            bad += [f"{c['name']}: `{lab}` ({'+'.join(sorted(asm.reads[r['entry']][lab][0]))}), a direct read of "
+                    f"`{r['entry']}`, not stated" for lab in r["dmissing"]]
+            bad += [f"{c['name']}: `{lab}`, a direct read of `{r['entry']}`, needs {nd}, stated {al}"
+                    for lab, nd, al in r["dmism"]]
+    as_lines, as_bad = check_assumes(results)
+    if as_lines:
+        bodies += ["## Assumed callees", ""] + as_lines + [""]
+    bad += as_bad
     stale = sorted(unstated - seen_gaps)
     if stale:
         bad.append(f"`unstated` labels no contract reads unstated, address only and not as a panic's operand "
@@ -714,10 +928,18 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         elif al > d["align"]:
             bad.append(f"`stated_align` {lab}: stated {al}, the assembly gives {d['align']} "
                        f"(section `{d['section']}`, line {d['line']})")
-    jt_lines, jt_bad = check_jump_tables(asm, cfg.get("jump_tables", []))
-    if jt_lines:
-        bodies += ["## Jump tables against the assembly", ""] + jt_lines + [""]
-    bad += jt_bad
+    if lean.dump:
+        fn_numbers = function_numbers(asm.path, os.path.join(HERE, "prover-names.txt"))
+        source = source_jt_labels([os.path.join(HERE, d) for d in JT_SOURCES])
+        jt_lines, jt_bad = check_jump_tables(asm, lean, cfg.get("jump_tables", []), fn_numbers, source)
+        bodies += ["## Jump tables the Lean states, against the assembly", ""] + jt_lines + [""]
+        bad += jt_bad
+        stated_all = set().union(*(r["stated"] for _, r in results))
+        cov_lines, cov_bad = check_list_coverage(lean, stated_all)
+        bodies += ["## The Lean lists' labels stated by a contract", ""] + cov_lines + [""]
+        bad += cov_bad
+    else:
+        bad.append("jump tables and list coverage: no dump of the Lean (`--tables`, the output of dump-tables)")
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them

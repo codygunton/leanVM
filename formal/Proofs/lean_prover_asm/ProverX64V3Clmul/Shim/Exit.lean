@@ -132,14 +132,14 @@ theorem dirty0_final (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17
     omega
 
 /-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
-given `EntryPost` from the output's words `L` and `F` (ghosts `66` and `67`) and the memory the
-cut's. -/
+given the direction flag clear at the cut, and `EntryPost` from the output's words `L` and `F`
+(ghosts `66` and `67`) and the memory the cut's. -/
 theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
-    (hm : Match (A.envAt c.k g st.data) S st'.data)
+    (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
     (hok : exitOk frameSize A.toCut S a [] = true) {L F : Nat}
     (h66 : g 66 = BitVec.ofNat 64 L) (h67 : g 67 = BitVec.ofNat 64 F)
@@ -172,7 +172,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
-  refine .inl ⟨h1, h2, h3, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
+  refine .inl ⟨h1, h2, h3, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · rw [hdirty, List.append_nil] at hq
     rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
@@ -192,7 +192,7 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
-    (hm : Match (A.envAt c.k g st.data) S st'.data)
+    (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
     (hok : exitOk frameSize A.toCut S a [] = true)
     (h66 : g 66 = BitVec.ofNat 64 (r.W C c x).length)
@@ -201,7 +201,7 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
     (hst : status st'.data = (r.W C c x).status)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
     Final C c x st' :=
-  exit_with he hA hA0 hA2 hdirty hw hm hpc hok h66 h67 hlt fun hout hsame ↦
+  exit_with he hA hA0 hA2 hdirty hw hm hdf hpc hok h66 h67 hlt fun hout hsame ↦
     entryPost_of hr hst hout fun bs hbs i hi ↦ by
       rw [hsame]
       exact hbytes bs hbs i hi
