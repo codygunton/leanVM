@@ -61,26 +61,26 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`mle_eval_par`'s contract**, under the callees' contracts (`mle_eval`; `packed_eq` and
-`fill_eq_table` for every dispatch; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc`
-bytes of stack; the trampoline's `__tls_get_addr` with `St`; the pool's `drain` with `Sd`; the futex
-wake with `Sw`), the trampoline and the row evaluation placed. -/
+/-- **`mle_eval_par`'s contract** (`MleEvalParSpec`), under the callees' contracts (`mle_eval`;
+`packed_eq` and `fill_eq_table` for every dispatch of the thread whose block is `tb`, `SCRATCH` at
+`off`; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc` bytes of stack; the
+trampoline's `__tls_get_addr` with `St`; its procedure linkage table entry; the pool's `drain` with
+`Sd`; the futex wake with `Sw`), the trampoline and the row evaluation placed. -/
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
     {cell tb : BitVec 64} {off : Nat} (hEval : MleEvalSpec rt S cell tb off)
-    (hPE : ∀ T pool wp w0 (sc : Scratches), PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
-    (hFill : ∀ T pool wp w0 (sc : Scratches), FillTabSpec rt Sc (mleDisp T pool wp cell w0 sc))
+    (hPE : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
+      PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
+    (hFill : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
+      FillTabSpec rt Sc (mleDisp T pool wp cell w0 sc))
     (hmal : MallocSpec rt Sc) (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
-    {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb) (hpltT : PltJmp "__tls_get_addr")
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
+    {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb)
     (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-      SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
-        (MleEvalParPost rt S σ T pool wp cell sc table point) := by
+    MleEvalParSpec rt S cell tb off := by
   intro σ T pool wp sc table point htb hoff m hpre
   subst htb hoff
   obtain ⟨w0, hw0, hlt⟩ := hpre.parts.worker
@@ -94,17 +94,17 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     · exact .inl ⟨hpc, hrsp, Mid.post hpre.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
     · exact .inr hstop
   refine entry hp hEval hS304 rfl rfl hpre fun st hA ↦ ?_
-  refine packed_call (hPE T pool wp w0 sc) hS hSc hpre hw0 hlt hA (fun _ h ↦ .inr h)
+  refine packed_call (hPE T pool wp w0 sc rfl rfl) hS hSc hpre hw0 hlt hA (fun _ h ↦ .inr h)
     fun st' hpc hrsp hpost ↦ ?_
   have he := hpre.ent hS hSc hw0 hlt hA.len_ne hA.len_le hA.n3 hA.dvd hA.big
   obtain ⟨σc, linesc, p, hH⟩ := packed_mid hb0 he.n hA hpc hrsp hpost
-  refine high_spec hp hmal (hFill T pool wp w0 sc) he hH (fun _ h ↦ .inr h)
+  refine high_spec hp hmal (hFill T pool wp w0 sc rfl rfl) he hH (fun _ h ↦ .inr h)
     fun st2 σ2 l2 hi hS2 ↦ ?_
   refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr h) fun st3 σ3 l3 sl hT3 ↦ ?_
   have hj := hpre.entJ (w0 := w0)
   refine task_spec hp htls hplt he hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
-  · exact (inline_path hp hpT hpE htlsT hpltT (by omega) h24 hfree hb0 he hj h4).mono hgoal
-  · exact (pool_path (X := mleDisp T pool wp cell w0 sc) (Sd := Sd) (Sw := Sw) hp hpT hpE htlsT hpltT h24
+  · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he hj h4).mono hgoal
+  · exact (pool_path (X := mleDisp T pool wp cell w0 sc) (Sd := Sd) (Sw := Sw) hp hpT hpE htlsT hplt h24
       hfree hd hSd hSt hwake hSw hb0 he hj hT h4).mono hgoal
 
 end

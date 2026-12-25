@@ -22,13 +22,13 @@ public section
 variable [Host] {k kf kt : Nat} {rt : Runtime} {Sc : Nat} {X : Disp}
 
 /-- **`fill_eq_table`'s contract**, under the callees' contracts: `malloc`, `free`,
-`__tls_get_addr`, the futex wake (`Sw` bytes of stack), the pool's `drain` (`Sd` bytes) and the
-dispatch's trampoline. -/
+`__tls_get_addr` and its procedure linkage table entry (`PltJmp`), the futex wake (`Sw` bytes of
+stack), the pool's `drain` (`Sd` bytes) and the dispatch's trampoline. -/
 theorem fill_spec (hp : Placed code k)
     (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt) (hdk : DfKept)
     (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc X.tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     {Sd Sw : Nat} (hd : DrainSpecRaceFree rt Sd X.cell X.off) (hSd : Sd + drainFrame ≤ Sc)
     (h24 : 24 ≤ Sd) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc) : FillTabSpec rt Sc X := by
   intro S σ lines r

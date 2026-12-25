@@ -286,7 +286,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
 /-- **`IN_TASK` tested and set, and the split**: from `AtTls`, the closure's words, the call of
 `__tls_get_addr`, then `task_split`. -/
 theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (he : Ent rt S Sc σ X lines m0 table pt) (hb0 : Base rt S Sc σ X lines m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat}
     {p hi sl : BitVec 64} {st : MachineState}
@@ -379,7 +379,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hpc1' : st1.pc = Kraken.label! "__tls_get_addr@PLT" := hpc1
   have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm1.regs _ _ hdi1
   have hidx := hmid1.disp.tlsIdx
-  refine Eventually.bind (Spec.apply (htls σc) (hpc1'.trans hplt)
+  refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc1'
     ⟨hmid1.rtPre hb0 hrsp1 hTc, by rw [hrdi1]; exact hidx.2.1, by rw [hrdi1]; exact hidx.2.2,
       hm1.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
   have hmid2 := hmid1.call hb0 hrsp1 hTc hpost (fun _ h ↦ h.elim)
