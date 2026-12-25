@@ -67,10 +67,12 @@ theorem Call.ho_stepsRealized (hnf : c.plan.fusesRows = false) {Sd : Nat} {x : H
 
 /-- **The hand-over's segment with `StepsRealized` at `drain`'s entry reduced** (`Call.seg_hoH` with `hSR` from
 `Call.ho_stepsRealized`). Remaining in its place: the sink's realization (`hR`, `SinkAdmissible`'s linearizable
-branch at `x`) and the trampoline's part at `drain`'s entry (`hT`, `Call.HoTramp`). -/
+branch at `x`) and the trampoline's part at `drain`'s entry (`hT`, `Call.HoTramp`). CONDITIONAL on the OPEN premise
+`DrainSpecLinearizable03` (held draft 03, `HeapOldAny03` of `drain`'s one run; the family's single-witness issue
+stays open), which replaces the former `hOld` (`HoHeapOld`). -/
 theorem Call.seg_hoS {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4) (hsW : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p)
@@ -82,16 +84,13 @@ theorem Call.seg_hoS {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hE : c.HoEntryHeapOff)
     (hT : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      c.HoTramp Sd x (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data)
-    (hOld : ∀ σc lines σ' lines' (m m' : MachineData), JobValLin c.T c.hoN c.hoEff c.j.Same
-      (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
-      c.sc.off c.H σc lines σ' lines' m m' → HeapOld c.H σc c.T lines lines' m m') :
+      c.HoTramp Sd x (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 :=
   c.seg_hoH hk h hc hdl hho hw hSd hSw hSs hslot hs4 hsW hx hg hFrs hF hJA hFA hE
     (fun g st w0 st' hA hA' ↦ by
       obtain ⟨⟨-, hb⟩, -⟩ := hA.p
       have hnf : c.plan.fusesRows = false := (hb.seg.2.2.2.1 rfl : c.HoAt g).2.2.2.2.2.2.2.1
-      exact c.ho_stepsRealized hnf hR (hT g st w0 st' hA hA')) hOld
+      exact c.ho_stepsRealized hnf hR (hT g st w0 st' hA hA'))
 
 end
 

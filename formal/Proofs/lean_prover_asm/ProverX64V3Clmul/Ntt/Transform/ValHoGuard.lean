@@ -72,10 +72,10 @@ theorem Call.envWin_of_agree {d d' : DataMem} (h : c.hoArgs.Env d ∧ c.WinCode 
   ⟨h.1.of_agree hag, fun r hr l hl ↦
     (winBuf_congr (fun p hp ↦ hag p ⟨_, Call.win_rs, hp⟩) hr hl).trans (h.2 r hr l hl)⟩
 
-/-- **The guard kept by `Same` and by a change of the cells**, from `SinkAdmissible`'s linearizable branch with
-rev 6 (`HoLinOk`: `B` in `Fresh`, `P` in `J`, `Fresh` or the cells), the job's regions off `J`, `Fresh` and the
+/-- **The guard kept by `Same` and by a change of the cells**, from either branch's effect facts with rev 6
+(`HoEffOk`: `B` in `Fresh`, `P` in `J`, `Fresh` or the cells), the job's regions off `J`, `Fresh` and the
 cells, and the heap's two facts (`hHs`, `hHf`: rev 7.1's (D') at the regions). -/
-theorem Call.hoGuard_of {x : HoLinW} (hx : c.HoLinOk x)
+theorem Call.hoGuard_of {x : HoEffW} (hx : c.HoEffOk x)
     (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     (hCrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.cellsF p)
     (hHs : ∀ d d', c.j.Same d d' → c.hoArgs.HeapOff d → c.hoArgs.HeapOff d')
@@ -106,7 +106,7 @@ theorem Call.hoGuard_merkle {x : HoLinW} (hx : c.HoLinOk x)
     c.HoGuard := by
   have hArs : ∀ q, Arena q → ¬ InRegions c.hoArgs.rs q := fun q hA hq ↦ hFrs q hq (by rw [hj]; exact hA)
   obtain ⟨hD1, hD2⟩ := merkle_D hL hC hArs
-  refine Call.hoGuard_of hx hJrs hFrs hCrs (fun d d' hs ho ↦ ?_) fun d d' ho hk hso ↦ ?_
+  refine Call.hoGuard_of hx.eff hJrs hFrs hCrs (fun d d' hs ho ↦ ?_) fun d d' ho hk hso ↦ ?_
   · have hs' : MerkleSame p Arena Free d d' := by rw [hj] at hs; exact hs
     have h := hD1 d d' hs' (by rw [← hH]; exact ho)
     rw [← hH] at h
