@@ -353,8 +353,9 @@ clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); t
 `__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
 the stack, none of the runtime's. What no code writes during the call (the `tls_index`, the round constants and the
 vtables `tableVtables` and `fillEqVtables`, which the code and its jobs read after the call's allocations and
-dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`); the constants are apart from them
-too. The workers' scratches are apart from all of these, and none of their bytes is on the stack.
+dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`). The
+constants are apart from the regions and `IN_TASK`'s byte (`RodataPre`), but may share bytes with what no code writes.
+The workers' scratches are apart from all of these, and none of their bytes is on the stack.
 The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
 `IN_TASK`'s byte among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do
 not wrap around). -/
