@@ -27,7 +27,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan ExecError PlanWF WalkState)
-open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Hints (GPow babyTable)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegRun (runBytes walkResBytes)
@@ -44,8 +44,8 @@ private theorem notIn_of_apart {a b q : BitVec 64} {n n' : Nat} (ha : NoWrap a n
   omega
 
 /-- A region of a sublist of `segRunImageRegions` is one of them. -/
-private theorem inRegions_sub {rs : List Region} (hs : ∀ r ∈ rs, r ∈ segRunImageRegions)
-    {p : BitVec 64} (hp : InRegions rs p) : InRegions segRunImageRegions p := by
+private theorem inRegions_sub [Kraken.Labels] {rs : List Region}
+    (hs : ∀ r ∈ rs, r ∈ segRunImageRegions) {p : BitVec 64} (hp : InRegions rs p) : InRegions segRunImageRegions p := by
   obtain ⟨r, hr, hq⟩ := hp
   exact ⟨r, hs r hr, hq⟩
 
