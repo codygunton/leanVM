@@ -22,9 +22,11 @@ tables not apart from each other). Here, in `Witness/Commit.lean`'s memory `dm`:
 
 namespace ProverAsm.Witness.MerkleTabs
 
-open NativeRustcX64 XmssAsm.Witness ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
-  ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.Commit
-  ProverAsm.Witness.CommitMerkle
+open NativeRustcX64 XmssAsm.Witness ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
+  ProverAsm.Witness.Commit ProverAsm.Witness.CommitMerkle
+
+set_option maxRecDepth 100000
 
 /-- Tables of `dm` that share bytes: `.LCPI615_0`'s words `1, 2` and `2, 4` (a partial overlap), its word `4`
 (inside both), `run_layers`' shuffle table twice at `0x80260` (one object). -/
