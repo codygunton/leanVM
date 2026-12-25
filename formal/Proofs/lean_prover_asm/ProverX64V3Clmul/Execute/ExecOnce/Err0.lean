@@ -145,6 +145,53 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
   have hb1 : E.base 1 = c.res := Env.base_eq hreg1
   have hb2 : E.base 2 = c.prog := by
     rw [Env.base_eq (show E.regions[2]? = some (g Reg64.rsi.idx, 216) from rfl), hfx.regs .rsi]
+  -- Each region is clean: the entry's frame and arguments, the GOT slots at their labels. The
+  -- runtime at the call is `σ'`, not the entry's, so its bytes are kept off them by `Clean`.
+  have hcl : ∀ r b n, E.regions[r]? = some (b, n) → c.fr.Clean b n := fun r b n hr => by
+    match r, hr with
+    | 0, hr =>
+      rw [hreg0] at hr; cases hr; exact he.ok.frame_clean
+    | 1, hr =>
+      rw [hreg1] at hr; cases hr; exact he.ok.clean_of_area he.res
+    | 2, hr =>
+      rw [show E.regions[2]? = some (g Reg64.rsi.idx, 216) from rfl, hfx.regs .rsi] at hr
+      cases hr; exact he.ok.clean_of_area he.prog
+    | 3, hr =>
+      rw [show E.regions[3]? = some (g Reg64.r8.idx, 48) from rfl, hfx.regs .r8] at hr
+      cases hr; exact he.ok.clean_of_area he.pub
+    | 4, hr =>
+      rw [show E.regions[4]? = some (g Reg64.r9.idx, 24) from rfl, hfx.regs .r9] at hr
+      cases hr; exact he.ok.clean_of_area he.vec
+    | 5, hr =>
+      have h5 : E.regions[5]? = some (g 18, 8) := rfl
+      have e : g 18 = gotAddr "malloc" :=
+        (Env.base_eq h5).symm.trans (hA.m.labels (gotLabel "malloc") 5 rfl)
+      rw [h5, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+    | 6, hr =>
+      have h6 : E.regions[6]? = some (g 19, 8) := rfl
+      have e : g 19 = gotAddr "calloc" :=
+        (Env.base_eq h6).symm.trans (hA.m.labels (gotLabel "calloc") 6 rfl)
+      rw [h6, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+    | 7, hr =>
+      have h7 : E.regions[7]? = some (g 20, 8) := rfl
+      have e : g 20 = gotAddr "free" :=
+        (Env.base_eq h7).symm.trans (hA.m.labels (gotLabel "free") 7 rfl)
+      rw [h7, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+    | 8, hr =>
+      have h8 : E.regions[8]? = some (g 21, 8) := rfl
+      have e : g 21 = gotAddr "memcpy" :=
+        (Env.base_eq h8).symm.trans (hA.m.labels (gotLabel "memcpy") 8 rfl)
+      rw [h8, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+    | 9, hr =>
+      have h9 : E.regions[9]? = some (g 22, 8) := rfl
+      have e : g 22 = gotAddr "bcmp" :=
+        (Env.base_eq h9).symm.trans (hA.m.labels (gotLabel "bcmp") 9 rfl)
+      rw [h9, e] at hr; cases hr; exact he.ok.got_clean (by decide)
+    | r + 10, hr =>
+      change (errNew.regions g)[r + 10]? = _ at hr
+      rw [Cut.regions_get, List.getElem?_eq_none (show errNew.rs.length ≤ r + 10 from
+        Nat.le_add_left 10 r)] at hr
+      cases hr
   -- The call's registers.
   have hrsp1 : rspOf st1.data = c.fr.base := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
@@ -174,7 +221,7 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
     fun {o n v} ho h8 hw => frame_word he hrs h17 hs8 ho (.inr h8) hw
   -- The fault's tag at `1496`, ghost 29.
   have htag : ∀ i < 4, st1.data.dmem.get? (c.fr.base + 1496#64 + BitVec.ofNat 64 i) =
-      some (byteOf (g 29) i) := by
+      some (Sym.byteOf (g 29) i) := by
     intro i hi
     have hw : (⟨0, 1496, 4, .var 29⟩ : Write) ∈ errNew.S.known :=
       List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
@@ -263,7 +310,7 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
       exact ⟨(1, 8, 112), List.mem_singleton_self _, c.res, 296, hreg1, by dsimp only; omega,
         by dsimp only; omega⟩)
     (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi))
-    (fun r b n hr i hi => ⟨fun h => hA.outer r b n hr (by simp [errNew]) i hi (.inl h),
+    (fun r b n hr i hi => ⟨Fr.not_own_clean hrt1.own (hcl r b n hr) hi,
       fun h => hA.outer r b n hr (by simp [errNew]) i hi (he.ok.scratch_out hrsp1 h)⟩)
   -- The error's tag, and its message.
   obtain ⟨cap, ptr, hw1, hcap, hw2, heb', hcopy, hwpc⟩ := hnewe'
