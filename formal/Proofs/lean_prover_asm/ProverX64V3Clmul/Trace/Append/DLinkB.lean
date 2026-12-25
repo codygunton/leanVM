@@ -667,7 +667,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
       have := hjb o ho
       exact hslotNe (by omega) (by omega) (by omega) e
   · -- The `Pool`: none of what the join keeps.
-    obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hpre.pool_off_keep tb h2 rfl rfl rfl rfl
+    obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hpre.pool_off_keep tb h2 (X := X) rfl rfl rfl rfl
       (fun q' hq' hp ↦ (hpre.pool_ds tb h2 hl h.ds hp).2.2.2.2.1 (hcpq q' hq')) hq
     rcases hk with h1 | ⟨t, -, h1⟩ | h1 | h1 | h1 | ⟨-, h1⟩ | h1
     · exact a1 h1
