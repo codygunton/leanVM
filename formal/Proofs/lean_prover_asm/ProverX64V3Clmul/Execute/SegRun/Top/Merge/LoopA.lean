@@ -145,13 +145,10 @@ theorem aEnd_of_fill [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {b : Nat} {a
 
 /-! ## The loops' invariant -/
 
-/-- The bytes the copy loops may change since `cAllocA`: `A`'s and the frame's word `128`. -/
-def AWrites [Kraken.Labels] (c : Ctx) (a : BitVec 64) (nn : Nat) (q : BitVec 64) : Prop :=
-  InRange a (8 * nn) q ∨ InRange (c.R + 128#64) 8 q
-
 /-- **The copy loops' invariant** at byte offset `x` of the windows: `HeadA` at `cAllocA`'s memory
-`d0` with `end`'s block `[(A, 8 nn)]`, `A ≠ 0`, the workers' lines off the blocks; memory since
-kept and changed only in `AWrites`; `A` at the frame's word `128`; `A`'s first `x / 8` entries
+`d0` with `end`'s block `[(A, 8 nn)]`, `A ≠ 0`, the workers' lines off the blocks, `A`'s bytes
+read by neither environment nor the kit (`XbOff`); memory since kept and changed only in
+`AWrites` (so `HeadA.keep` gives `HeadA` now); `A` at the frame's word `128`; `A`'s first `x / 8` entries
 `start(b)`'s cursors (`b = bounds[j + 1]`, ghost `50`); the windows (ghosts `46`, `47`, `48`) at
 `dcur`, `at2.cursors` (the frame's words `256`, `480`) and `A` plus `x`. -/
 def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
@@ -161,6 +158,7 @@ def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j :
   ∃ (σ' : RtState) (a : BitVec 64) (d0 : DataMem), a ≠ 0 ∧
     HeadA c s t yp p n j es' bl own [(a, 8 * nn)] σ' tb d0 ∧
     LinesOffLv c.threads lines ([(a, 8 * nn)] ++ (bl ++ own)) ∧
+    (∀ q, InRange a (8 * nn) q → XbOff c tb q) ∧
     Kept d0 m.dmem ∧ SameOutside d0 m.dmem (AWrites c a nn) ∧
     WordAt m.dmem (c.R + 128#64) 8 a.toNat ∧
     g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧
@@ -176,6 +174,24 @@ def VecAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j :
   LoopA c s t yp p n j es' bl own tb lines (g 71).toNat g m ∧
     8 ≤ min p.at2.cursors.length p.dcur.length ∧ (g 71).toNat % 64 = 0 ∧
     (g 71).toNat + 64 ≤ 64 * (min p.at2.cursors.length p.dcur.length / 8)
+
+/-- **The loops' end** (`x / 8 = nn`, `0 < nn`): `HeadA` at the machine's memory (`HeadA.keep`),
+`end`'s block `[(A, 8 nn)]` holding `start(b)`'s cursors with `A` at the frame's word `128`
+(`AEnd`), the workers' lines off the blocks. -/
+theorem LoopA.aEnd [Host] {c : Ctx} (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg}
+    {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
+    {tb : Option GPowHdr} {lines : Nat → BitVec 64 × Nat} {x : Nat} {g : Nat → BitVec 64}
+    {m : MachineData} (h : LoopA c s t yp p n j es' bl own tb lines x g m)
+    (hx : x / 8 = min p.at2.cursors.length p.dcur.length)
+    (hpos : 0 < min p.at2.cursors.length p.dcur.length) :
+    ∃ (σ' : RtState) (a : BitVec 64),
+      HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ' tb
+        m.dmem ∧
+      AEnd c p (bnd n c.threads j) [(a, 8 * min p.at2.cursors.length p.dcur.length)] m.dmem ∧
+      LinesOffLv c.threads lines ([(a, 8 * min p.at2.cursors.length p.dcur.length)] ++ (bl ++ own)) := by
+  obtain ⟨σ', a, d0, -, hH, hlo, hoff, hk, hso, h128, -, -, -, hf, -⟩ := h
+  exact ⟨σ', a, hH.keep hL hoff hk hso, aEnd_of_fill h128
+    (fun h0 ↦ absurd h0 (Nat.pos_iff_ne_zero.mp hpos)) (fun _ ↦ rfl) (by rw [← hx]; exact hf), hlo⟩
 
 /-- **At `cOneA`** (`2306`): `LoopA` at entry `i` (ghost `72`), `i < nn`. -/
 def OneAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)

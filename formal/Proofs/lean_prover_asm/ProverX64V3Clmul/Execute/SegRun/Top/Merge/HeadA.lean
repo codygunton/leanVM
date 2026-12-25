@@ -35,6 +35,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs mergedSeg merg
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverX64V3Clmul.Execute.WalkMem (memBytes)
 open ProverX64V3Clmul.Trace (add_ofNat_apply)
+open ProverAsm.Commit.X64 (inRange_sub not_inRange_of_apart')
 
 public section
 
@@ -204,12 +205,19 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       (c.la, 24)] ++ bl ++ own ++ xb) ∧ Mapped d (c.R - 8#64) 2456 ∧
     Mapped d c.ma memBytes ∧ Mapped d c.ra runBytes
 
+/-- **A byte none of the callees' environment (`RunFoot`), `Prediction::args`' (`ArgsFoot`) and
+the workers' kit read.** `end`'s block is such: before `__rust_alloc` its bytes were the runtime's
+or unmapped, and what those read is safe (`HeadA.of_head`). -/
+@[expose] def XbOff (c : Ctx) (tb : Option GPowHdr) (q : BitVec 64) : Prop :=
+  ¬ RunFoot c tb q ∧ ¬ ArgsFoot q ∧ ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
+
 /-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
 only in `limH` of the template's environment `E`, region `0` the frame; `j + 1` at `240`,
 `h240`) and `__rust_alloc(8 nn, 8)` from RSP `R - 8` (`hal`): `end`'s block `xb` the result's
 `8 nn` bytes, none if it is `0`, apart from the frame, the objects and the function's blocks (its
-bytes were the runtime's or unmapped). The workers' lines stay off the blocks
-(`LinesOffLv.of_handed`, the lines live: `hlive`). -/
+bytes were the runtime's or unmapped), none of its bytes read by the environments or the kit
+(`XbOff`). The workers' lines stay off the blocks (`LinesOffLv.of_handed`, the lines live:
+`hlive`). -/
 theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
@@ -223,7 +231,8 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
     ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
       HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem ∧
-      LinesOffLv c.threads lines (xb ++ (bl ++ own)) := by
+      LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
+      (∀ b ∈ xb, ∀ x, InRange b.1 b.2 x → XbOff c tb x) := by
   set d := st.data.dmem
   have hso := hM.base.sofar
   have hW : ∀ x, InLim E limH x → scratch c.m0 (c.S + segRunFrame) x := fun x hx ↦
@@ -348,7 +357,7 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
   · exact ⟨[], .inl ⟨hq, rfl⟩,
       hcore [] hs2 (fun b hb ↦ absurd hb List.not_mem_nil)
         ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
-        (fun b hb ↦ absurd hb List.not_mem_nil), hlo⟩
+        (fun b hb ↦ absurd hb List.not_mem_nil), hlo, fun b hb ↦ absurd hb List.not_mem_nil⟩
   · obtain ⟨hpost, hcase, -⟩ := hal
     rcases hcase with ⟨hq0, -⟩ | ⟨-, hH, -, hl⟩
     · exact absurd hq0 hq
@@ -362,7 +371,8 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       refine ⟨_, .inr ⟨hq, rfl⟩,
         hcore _ hs2 (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩ (fun b hb ↦ ?_),
         LinesOffLv.of_handed (S := c.S + WalkMem.walkFrame) (σ' := σ') (m' := m2)
-          (G := fun _ ↦ False) hlo hso1.apart hlines (fun _ h ↦ False.elim h) fun b hb ↦ ?_⟩
+          (G := fun _ ↦ False) hlo hso1.apart hlines (fun _ h ↦ False.elim h) fun b hb ↦ ?_,
+        fun b hb x hx ↦ ?_⟩
       · rw [List.mem_singleton] at hb
         subst hb
         exact ⟨hmem, hfr'.1⟩
@@ -375,6 +385,13 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · rw [List.mem_singleton] at hb
         subst hb
         exact hH
+      · -- `end`'s bytes were the runtime's or unmapped: none is safe, so none is read
+        rw [List.mem_singleton] at hb
+        subst hb
+        have bad : Safe c σ d x → False := fun hs ↦
+          (hfr'.2 x hx).elim hs.1.1 fun hn ↦ isSome_isNone hs.1.2 hn
+        exact ⟨fun h ↦ bad (RunFoot.safe hL hso hM.env.1 h), fun h ↦ bad (ArgsFoot.safe hM.env.2 h),
+          fun h ↦ bad (hM.env.1.kit_safe (.inl h)), fun h ↦ bad (hM.env.1.kit_safe (.inr h))⟩
 
 omit [Host] in
 /-- A word of `8` bytes a symbolic load reads. -/
@@ -416,7 +433,8 @@ theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineDat
   ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
       reg m .rax ≠ 0 ∧ xb = [(reg m .rax, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
     HeadA c s t yp p n j es' bl own xb σ' tb m.dmem ∧
-    LinesOffLv c.threads lines (xb ++ (bl ++ own))
+    LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
+    (∀ b ∈ xb, ∀ x, InRange b.1 b.2 x → XbOff c tb x)
 
 /-- **From `MergeHead` to `cAllocA`**: `wHead`'s call leaf (`head_step`'s `k2`, `0 < nn`) calls
 `__rust_alloc(8 nn, 8)` and returns to `cAllocA` with `HeadAP`; the leaf writes `j + 1` at the
@@ -452,8 +470,166 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
   obtain ⟨L, h240, h424, hjL, -⟩ := mergeHead_words hM
   have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm
   refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ ↦ ?_
-  obtain ⟨xb, hxb, hH, hlo'⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
-  exact ⟨σ', xb, hxb, hH, hlo'⟩
+  obtain ⟨xb, hxb, hH, hlo', hoff⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
+  exact ⟨σ', xb, hxb, hH, hlo', hoff⟩
+
+/-- **The bytes the copy loops change** since `cAllocA`: `end`'s block `A` (`8 nn` bytes) and the
+frame's word `128` (which then holds `A`). -/
+@[expose] def AWrites (c : Ctx) (a : BitVec 64) (nn : Nat) (q : BitVec 64) : Prop :=
+  InRange a (8 * nn) q ∨ ∃ i < 8, q = c.R + BitVec.ofNat 64 (128 + i)
+
+/-- **`HeadA` across writes to `end`'s block and the frame's word `128`** (`AWrites`), the runtime
+unchanged: `Sofar` by `Sofar.write` (`A` is the function's, the word the call's stack); the frame's
+other words; the function's blocks, the objects and the environments' and the kit's bytes, which
+are off `A` (apart from it, or `XbOff`) and off the call's stack (safe). -/
+theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+    {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
+    {tb : Option GPowHdr} {a : BitVec 64} {d0 d : DataMem}
+    (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb
+      d0)
+    (hoff : ∀ x, InRange a (8 * min p.at2.cursors.length p.dcur.length) x → XbOff c tb x)
+    (hk : Kept d0 d) (hso : SameOutside d0 d (AWrites c a (min p.at2.cursors.length p.dcur.length))) :
+    HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb d := by
+  set nn := min p.at2.cursors.length p.dcur.length
+  have hso0 := hH.sofar
+  -- `A` is apart from the frame, the objects and the function's blocks
+  have hpwO := (List.pairwise_append.mp hH.objs.1.2).2.2
+  have hnwO := hH.objs.1.1
+  have notA : ∀ r ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
+      (c.ra, runBytes), (c.la, 24)] ++ bl ++ own, ∀ x, InRange r.1 r.2 x →
+      ¬ InRange a (8 * nn) x := fun r hr x hx ↦
+    not_inRange_of_apart' (hpwO r hr _ (List.mem_singleton_self _))
+      (hnwO r (List.mem_append_left _ hr)) (hnwO _ (List.mem_append_right _
+        (List.mem_singleton_self _))) hx
+  -- memory agrees off `A` and the call's stack
+  have ag : ∀ x, ¬ InRange a (8 * nn) x → ¬ scratchRet c.m0 (c.S + segRunFrame) x →
+      d.get? x = d0.get? x := fun x h1 h2 ↦ hso x fun h ↦ h.elim h1 fun ⟨i, hi, he⟩ ↦ h2 (by
+        rw [he]
+        exact hso0.frame_stack (hso0.frame_hi (inRange_off0 (by omega))))
+  -- the frame's bytes but the word `128`
+  have agFr : ∀ t, t < 2448 → (t < 128 ∨ 136 ≤ t) →
+      d.get? (c.R + BitVec.ofNat 64 t) = d0.get? (c.R + BitVec.ofNat 64 t) := fun t ht hav ↦
+    hso _ fun h ↦ h.elim
+      (notA (c.R - 8#64, 2456) (by simp) _ (hso0.frame_hi (inRange_off0 ht))) fun ⟨i, hi, he⟩ ↦ by
+        have e := ofNat_inj64 (Nat.lt_trans ht (by norm_num))
+          (Nat.lt_trans (show 128 + i < 2448 by omega) (by norm_num)) (add_left_cancel he)
+        omega
+  have fw : ∀ {o k v : Nat}, WordAt d0 (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
+      (o + k ≤ 128 ∨ 136 ≤ o) → WordAt d (c.R + BitVec.ofNat 64 o) k v := fun hw hon hav ↦
+    WordAt.of_agree hw fun i hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact agFr _ (by omega) (by omega)
+  have fa : ∀ {o k : Nat}, o + k ≤ 2448 → (o + k ≤ 128 ∨ 136 ≤ o) →
+      SegWalk.AgreeAt d0 d (c.R + BitVec.ofNat 64 o) k := fun hon hav i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact agFr _ (by omega) (by omega)
+  -- the function's blocks, the objects, the environments' and the kit's bytes
+  have agLive : ∀ r ∈ bl ++ own, ∀ x, InRange r.1 r.2 x → d.get? x = d0.get? x := fun r hr x hx ↦
+    ag x (notA r (by rcases List.mem_append.mp hr with h | h <;> simp [h]) x hx)
+      (hso0.live_safe (hso0.live_of_lv (List.mem_append_right _ hr)) hx).2
+  have inOwn : ∀ L : List Region, L ⊆ own → ∀ x, InRegions L x → d.get? x = d0.get? x :=
+    fun L hL x ⟨r, hr, hin⟩ ↦ agLive r (List.mem_append_right _ (hL hr)) x hin
+  have agR : ∀ x, RunFoot c tb x → d.get? x = d0.get? x := fun x hx ↦
+    ag x (fun hin ↦ (hoff x hin).1 hx) (RunFoot.safe hL hso0 hH.env.1 hx).2
+  have agA : ∀ x, ArgsFoot x → d.get? x = d0.get? x := fun x hx ↦
+    ag x (fun hin ↦ (hoff x hin).2.1 hx) (ArgsFoot.safe hH.env.2 hx).2
+  have agK : ∀ x, InRegions c.KS.ro x ∨ c.KS.reads x → d.get? x = d0.get? x := fun x hx ↦
+    ag x (fun hin ↦ hx.elim (hoff x hin).2.2.1 (hoff x hin).2.2.2) (hH.env.1.kit_safe hx).2
+  have hAlive : (a, 8 * nn) ∈ σ.live :=
+    (hH.ownLive _ (List.mem_append_right _ (List.mem_singleton_self _))).1
+  have hbl : ∀ r ∈ bl, r ∈ σ.live := fun r hr ↦
+    hso0.live_of_lv (List.mem_append_right _ (List.mem_append_left _ hr))
+  refine ⟨hso0.write (W := AWrites c a nn) (fun x hx ↦ ?_) hso hk, ?_, hH.pass, hH.passE, ?_,
+    ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_, hH.ownLive, hH.disj,
+    ?_⟩
+  · -- what the loops write: `A` is the function's, the word `128` the call's stack
+    rcases hx with hin | ⟨i, hi, rfl⟩
+    · exact .inr ⟨(a, 8 * nn), List.mem_append_right _ (List.mem_append_left _
+        (List.mem_singleton_self _)), hin⟩
+    · refine .inl ?_
+      show InRange c.sb (c.S + segRunFrame) _
+      obtain ⟨hsb, -, hR, h1, -⟩ := hso0.toNats
+      have hn := segRunFrame_eq
+      exact inRange_sub (b := c.sb) (inRange_off0 (show 128 + i < 2440 by omega) :
+        InRange c.R 2440 _) (by rw [hsb, hR]; omega) (by rw [hsb, hR]; omega)
+  · -- the saved words
+    obtain ⟨hsv, hret⟩ := hH.saved
+    have hlen : savedRegs.length = 6 := rfl
+    exact ⟨fun i hi ↦ fw (hsv i hi) (by omega) (by omega), fw hret (by omega) (by omega)⟩
+  · -- the slots
+    obtain ⟨it, h⟩ := hH.slots
+    exact ⟨it, fw h.ma (by omega) (by omega), fw h.ra (by omega) (by omega),
+      fw h.la (by omega) (by omega), fw h.res (by omega) (by omega),
+      fw h.pl (by omega) (by omega), fw h.plan8 (by omega) (by omega),
+      fw h.plan16 (by omega) (by omega), fw h.plan40 (by omega) (by omega),
+      fw h.plan32 (by omega) (by omega), fw h.links (by omega) (by omega),
+      fw h.g (by omega) (by omega), fw h.prog (by omega) (by omega),
+      fw h.counts (by omega) (by omega), fw h.rows (by omega) (by omega),
+      fw h.inTask (by omega) (by omega), fw h.zero (by omega) (by omega),
+      fw h.mask (by omega) (by omega), fw h.anon (by omega) (by omega)⟩
+  · -- the prediction
+    obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256⟩ := hH.pred
+    refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
+      (fun i hi k hk ↦ ?_), hA.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_), hcs,
+      hds, has, fw h480 (by omega) (by omega), fw h256 (by omega) (by omega)⟩
+    · exact inOwn _ hcs _ (vec_elem_in hP.cursors hi hk)
+    · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
+    · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
+  · -- the setup's words
+    obtain ⟨hnn, h224, h312, h952, h248, h896, h696, h700, h692⟩ := hH.setup
+    exact ⟨hnn, fw h224 (by omega) (by omega), fw h312 (by omega) (by omega),
+      fw h952 (by omega) (by omega), fw h248 (by omega) (by omega),
+      fw h896 (by omega) (by omega), fw h696 (by omega) (by omega),
+      fw h700 (by omega) (by omega), fw h692 (by omega) (by omega)⟩
+  · -- the bounds
+    obtain ⟨bp, h112, h80, hbs, hbo, h424, h72⟩ := hH.bounds
+    refine ⟨bp, fw h112 (by omega) (by omega), fw h80 (by omega) (by omega),
+      fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦
+        agLive _ (List.mem_append_right _ hbo) _ ?_,
+      hbo, fw h424 (by omega) (by omega), fw h72 (by omega) (by omega)⟩
+    dsimp only
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_off (by omega)
+  · -- the model
+    obtain ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
+      h16, h240, h176⟩ := hH.model
+    have hagO : ∀ i < gs.length, ∀ x, InRange ob (outBytes * gs.length) x ∨
+        InRegions (obl i) x ∨ InRegions c.KS.ro x ∨ c.KS.reads x →
+        d.get? x = d0.get? x := fun i hi x hx ↦ by
+      rcases hx with hx | hx | hx | hx
+      · exact agLive _ (List.mem_append_right _ hob) x hx
+      · exact inOwn _ (hobl i hi) x hx
+      · exact agK x (.inl hx)
+      · exact agK x (.inr hx)
+    have agO : ∀ x, ObjsFoot c tb d0 bl x → d.get? x = d0.get? x := fun x hx ↦ by
+      have hs := ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx
+      rcases hx with hx | hx | hx | ⟨r, hr, hx⟩ | hx | hx | ⟨ctrl, h1, h2, hx⟩
+      · exact ag x (notA (c.ma, memBytes) (by simp) x hx) hs.2
+      · exact ag x (notA (c.ra, runBytes) (by simp) x hx) hs.2
+      · exact ag x (notA (c.la, 24) (by simp) x hx) hs.2
+      · exact agLive r (List.mem_append_left _ hr) x hx
+      · exact agR x (.inl hx)
+      · exact agR x (.inr (.inl hx))
+      · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hEG⟩ := hobj
+        obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
+        exact ag x (fun hin ↦ not_inRange_of_apart' (a5 _ (List.mem_cons_of_mem _ hAlive)) a1
+          (hnwO _ (List.mem_append_right _ (List.mem_singleton_self _))) hx hin) hs.2
+    refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_, hob,
+      hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
+    have hi : i < gs.length := by
+      by_contra hn
+      rw [List.getElem?_eq_none (by omega)] at hg
+      cases hg
+    have ho := hoth i g hg
+    dsimp only at ho ⊢
+    obtain ⟨⟨x, hO, hx⟩, hHp, fx, fp, ctrl, tt, cp, nch, addr, hF, hin⟩ := ho
+    exact ⟨⟨x, outAt_keep hi hHp hO (hagO i hi), hx⟩, heap_keep hi hHp (hagO i hi), fx, fp,
+      ctrl, tt, cp, nch, addr,
+      fixups_keep hi hF hin fun x hx ↦ hagO i hi x
+        (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+  · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
+    exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
 
 end
 
