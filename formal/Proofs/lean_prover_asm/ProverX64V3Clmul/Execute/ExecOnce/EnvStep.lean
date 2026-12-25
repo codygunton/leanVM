@@ -35,9 +35,8 @@ changed (`ExecOnce.DispBack`'s `eoDispMem`, or none).
 The hypotheses these steps name, each open:
 
 - `EnvVarDbgProfSpec`: a conjunct of the runtime's `Contracts` (the user's `DBG_PROF` premise).
-- `EoLabs c`: the areas of `RawTable::NEW`'s template and of `.LCPI475_0`. Producer of the first:
-  `ExecOnceStatics` (`EoLabs.table_of_statics`); of the second: the image, by a region `ExecOnceRo`
-  does not hold yet (open).
+- `EoLabs c`: the areas of `RawTable::NEW`'s template and of `.LCPI475_0`. Producer: `ExecOnceStatics`
+  (`EoLabs.of_statics`, `ExecOnceRo.pool` for the second).
 - `SegArg c seg`: the `segments` byte above the return address. Producer: `ExecuteOncePre`'s
   `CallerObjs` and `WordAt (rspOf m + 8)`.
 - The key's area and bytes: `Entry.key_of_statics`.
@@ -107,7 +106,7 @@ public section
 /-! ## The dead leaves -/
 
 /-- The profile's leaves (1291, 1305) are dead: the lookup's tag is `1`. -/
-theorem dead_tag [Kraken.Labels] {E : Env} (h : (E.vars 171).toNat = 1) (hc : tagZero.eval E = true) :
+theorem dead_tag [Host] {E : Env} (h : (E.vars 171).toNat = 1) (hc : tagZero.eval E = true) :
     False := by
   rw [show tagZero.eval E = decide (E.vars 171 = 0#64) from zE, decide_eq_true_eq] at hc
   rw [hc] at h
@@ -287,18 +286,24 @@ theorem rs2_clean (he : Entry c) (hl : EoLabs c) {B : Cut2} (hrs : B.rs = rs2)
   | 11, hr, hb => cases hr; rw [← hb, hlab lcpi0 11 (by decide)]; exact he.ok.clean_of_area hl.lcpi
   | _ + 12, hr, _ => simp at hr
 
-/-- `EoLabs.table`, from the statics at the contract's stack. -/
-theorem EoLabs.table_of_statics {objs : List Region}
+/-- `EoLabs`, from the statics at the contract's stack. -/
+theorem EoLabs.of_statics {objs : List Region}
     (h : ExecOnceStatics c.σ c.m0.dmem
-      (ProverAsm.Statement.TranscriptTier.stackRegion c.m0 (c.S + frameSize)) objs) :
-    c.fr.Area (addrOf anon15) 32 := by
+      (ProverAsm.Statement.TranscriptTier.stackRegion c.m0 (c.S + frameSize)) objs) : EoLabs c := by
   have hr : (addrOf anon15, 32) ∈ segRunRoRegions := by
     unfold segRunRoRegions
     exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hs : (addrOf anon15, 32) ∈ segRunImageRegions := by
     simp only [segRunImageRegions, List.mem_append, hr, true_or, or_true]
-  exact ⟨h.mapped _ hs, h.noWrap _ hs, Apart.symm' (h.offStack _ hs),
-    fun i hi ↦ h.notOwned _ ⟨_, hs, inRange_of_lt (h.noWrap _ hs) hi⟩⟩
+  have hp : (addrOf lcpi0, 16) ∈ execOnceRoRegions :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hnw := h.ro.noWrap _ hp
+  refine ⟨⟨h.mapped _ hs, h.noWrap _ hs, Apart.symm' (h.offStack _ hs),
+      fun i hi ↦ h.notOwned _ ⟨_, hs, inRange_of_lt (h.noWrap _ hs) hi⟩⟩,
+    ⟨fun i hi ↦ ?_, hnw, Apart.symm' (h.ro.offStack _ hp),
+      fun i hi ↦ h.ro.notOwned _ ⟨_, hp, inRange_of_lt hnw hi⟩⟩⟩
+  rw [show addrOf lcpi0 = addrOf insertPoolLabel from rfl, h.ro.pool.1 i hi]
+  rfl
 
 /-! ## The call -/
 
