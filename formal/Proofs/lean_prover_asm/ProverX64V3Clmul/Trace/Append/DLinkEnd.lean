@@ -56,8 +56,8 @@ theorem pool_ne_it (h2 : 2 ≤ A.T) {q : BitVec 64}
     (hq : InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q) : q ≠ A.it := by
   rintro rfl
   rcases hq with h | h | h
-  · exact (hpre.pool h2).itApart (.inl h)
-  · exact (hpre.pool h2).itApart (.inr (.inl h))
+  · exact (hpre.pool h2).itApart ⟨h2, .inl h⟩
+  · exact (hpre.pool h2).itApart ⟨h2, .inr (.inl h)⟩
   · exact (hpre.pub .xor).pub.itStatics h
 
 /-- A byte table `tb`'s resize keeps, not `IN_TASK`, is none of the inline path's writes. -/
@@ -122,7 +122,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
   · -- `drain`'s call: the publication's pool is the run's.
     have ha := hds.ast
     obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq tb (hl.pool h2) (fun q hq ↦ (ha.rs.keep q hq).1)
-      (fun q hq ↦ have hp := hpre.pool_ds tb h2 hl hds (.inl hq); hp.2.2.2.2.2.trans hp.2.2.1) hpool
+      (fun q hq ↦ have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inl hq⟩; hp.2.2.2.2.2.trans hp.2.2.1) hpool
     have hc1' := hc1
     obtain ⟨-, -, -, -, -, hrt, hfr, hit, hk, hso, -, -, -, -, harr, -⟩ := hc1'
     have hfin : DFin rt S Sw A m0 tb st0.data st0.data.dmem σ A.it σT hv dT σ1 hc cp dp dC
@@ -141,8 +141,8 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
           rcases hq with h | h | h | h | h
           · exact .inl (frameW_low hF h)
           · exact .inr (.inl h)
-          · exact .inr (.inr (.inl ⟨h2, .inl h⟩))
-          · exact .inr (.inr (.inl ⟨h2, h.poolMem⟩))
+          · exact .inr (.inr (.inl ⟨h2, h2, .inl h⟩))
+          · exact .inr (.inr (.inl ⟨h2, (h.poolMem h2)⟩))
           · exact .inl (wakeSt_low hF hsw h)
         wLow := hpw
         arr := fun _ q hq ↦ harr q hq
@@ -185,9 +185,9 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
     refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl⟩)
     refine poolAt_pat (A := A) (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
-    · have hp := hpre.pool_ds tb h2 hl hds (.inl hq)
+    · have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inl hq⟩
       exact (hso q (hpre.pool_not_pat tb h2 (.inl hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
-    · have hp := hpre.pool_ds tb h2 hl hds (.inr (.inl hq))
+    · have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inr (.inl hq)⟩
       exact (hso q (hpre.pool_not_pat tb h2 (.inr hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
     · exact (hKd q (hpre.stat_krd tb hq) (hpre.pool_ne_it h2 (.inr (.inr hq)))).trans
         (ha.rs.keep q (hpre.stat_krd tb hq)).1
@@ -243,11 +243,11 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         have hp := hpre.pool_ds .xor h2 hl hds hq
         ⟨(XCall.keepLive ha.rs hF hsw hx hp.2.2.2.1 (hpre.pool_not_low h2 hq)).1, hp.2.2.2.2.2.trans hp.2.2.1⟩
     obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq .xor (hpre.pool h2).pool (fun q hq ↦ (hrs.keep q hq).1)
-      (fun q hq ↦ (hP2 q (.inl hq)).1.trans (hP2 q (.inl hq)).2) hpool
+      (fun q hq ↦ (hP2 q ⟨h2, .inl hq⟩).1.trans (hP2 q ⟨h2, .inl hq⟩).2) hpool
     have hc1' := hc1
     obtain ⟨-, -, -, -, -, hrt, hfr, hit, hk, hso, -, -, -, -, harr, -⟩ := hc1'
     have hArr : ∀ q, InRange A.wp (workerBytes * A.T) q → d2.get? q = dC.get? q := fun q hq ↦
-      (hP2 q (.inr (.inl hq))).1
+      (hP2 q ⟨h2, .inr (.inl hq)⟩).1
     have hfin : DFin rt S Sw A m0 .xor m0 dS A.σ0 (ProHyp.tls0 A.F m0) σT hv dT σ1 hc cp dp dC
         (fun q ↦ (frameW .xor A.F q ∨ wakeSt A.F Sw q ∨ σ1.own q ∨ (dC.get? q).isNone) ∨
           pubW .xor A.F Sw A.it A.p A.wp A.T d2 q) σ' st.data.dmem :=
@@ -266,8 +266,8 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
           · exact hxw hw
           · exact .inl (frameW_low hF h)
           · exact .inr (.inl h)
-          · exact .inr (.inr (.inl ⟨h2, .inl h⟩))
-          · exact .inr (.inr (.inl ⟨h2, (poolMem_congr hArr q).mp h.poolMem⟩))
+          · exact .inr (.inr (.inl ⟨h2, h2, .inl h⟩))
+          · exact .inr (.inr (.inl ⟨h2, (poolMem_congr hArr q).mp (h.poolMem h2)⟩))
           · exact .inl (wakeSt_low hF hsw h)
         wLow := fun q hq hlq ↦ by
           rcases hq with hw | hw
@@ -315,7 +315,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
           · exact .inl h
           · rw [eq_of_inRange_one h] at hlq; exact absurd hlq (hpre.krd_not_low .xor (hpre.it_krd .xor))
           · exact h.elim
-        arr := fun h2 q hq ↦ (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans (hP2 h2 q (.inr (.inl hq))).1
+        arr := fun h2 q hq ↦ (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans (hP2 h2 q ⟨h2, .inr (.inl hq)⟩).1
         pfr := hfr
         it := hit }
     refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, hinv,
@@ -323,9 +323,9 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
     refine poolAt_pat (A := A) (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
     · exact (hso q (hpre.pool_not_pat .xor h2 (.inl hq))).trans
-        ((hP2 h2 q (.inl hq)).1.trans (hP2 h2 q (.inl hq)).2)
+        ((hP2 h2 q ⟨h2, .inl hq⟩).1.trans (hP2 h2 q ⟨h2, .inl hq⟩).2)
     · exact (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans
-        ((hP2 h2 q (.inr (.inl hq))).1.trans (hP2 h2 q (.inr (.inl hq))).2)
+        ((hP2 h2 q ⟨h2, .inr (.inl hq)⟩).1.trans (hP2 h2 q ⟨h2, .inr (.inl hq)⟩).2)
     · exact (hKd q (hpre.stat_krd .xor hq) (hpre.pool_ne_it h2 (.inr (.inr hq)))).trans
         (hrs.keep q (hpre.stat_krd .xor hq)).1
   · exact .inr (.inr hs)

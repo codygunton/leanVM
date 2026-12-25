@@ -133,8 +133,8 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
     .inl (.inl ⟨hT, hq⟩)
   -- The workers' array, as in `dz`.
   have harr : ∀ q, InRange X.wp (workerBytes * X.T) q → d.get? q = dz.get? q := fun q hq ↦
-    hM.agree q (fun he ↦ hpp.itApart (.inr (.inl (he ▸ hq)))) fun hb ↦ hb.elim
-      (fun ⟨hsc, _⟩ ↦ (hmid.stack hb0 (hsr hsc)).2.2.1 (hPMs (.inr (.inl hq))))
+    hM.agree q (fun he ↦ hpp.itApart ⟨hT, .inr (.inl (he ▸ hq))⟩) fun hb ↦ hb.elim
+      (fun ⟨hsc, _⟩ ↦ (hmid.stack hb0 (hsr hsc)).2.2.1 (hPMs ⟨hT, .inr (.inl hq)⟩))
       fun hpo ↦ by
         rcases hpo.2 with hin | ⟨j, hj, ho, hin⟩
         · exact not_inRange_of_apart hpp.workers (PoolAt.bytes hpz).2 (PoolAt.array hpz).2 hq hin
@@ -169,7 +169,7 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
     obtain ⟨rfl, rfl⟩ := h1
     obtain ⟨rfl, rfl⟩ := h2
     exact Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      hpp.got _ hsys i hi (.inl hin)
+      hpp.got _ hsys i hi ⟨hT, .inl hin⟩
   have hm0 : Match env wake0S st.data := by
     have h0 := match_ofMachine_ro (m := st.data) (regions := [(X.p, poolBytes), (gotAddr "syscall", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (ro := [1]) (sregions := [640, 8]) (known := [(.r13, .ptr 0 0)])
@@ -187,15 +187,15 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
     refine ⟨by rw [EqTabSer.toNat_add (by omega)]; omega,
       hpp.wakeOk.of_agree harr, fun i hi ↦ hM.kept _ ((PoolAt.array hpz).1 i hi),
       fun q hq ↦ hM.kept _ (hmid.stack hb0 (hsr (wakeSt_pb hb0 hSw hq).1)).1,
-      fun q hq hw ↦ (hmid.stack hb0 (hsr (wakeSt_pb hb0 hSw hw).1)).2.2.1 (hPMs (.inr (.inl hq))),
+      fun q hq hw ↦ (hmid.stack hb0 (hsr (wakeSt_pb hb0 hSw hw).1)).2.2.1 (hPMs ⟨hT, .inr (.inl hq)⟩),
       fun i hi ho j hj hw ↦ ?_, fun i hi ho j hj ↦ ?_, h24⟩
     · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
       rw [parkerOf_congr hi harr] at hw
       exact (hmid.stack hb0 (hsr (wakeSt_pb hb0 hSw hw).1)).2.2.1
-        (hPMs (.inr (.inr ⟨i, hi, ho0, FillTab.inRange_add_of_lt hj⟩)))
+        (hPMs ⟨hT, .inr (.inr ⟨i, hi, ho0, FillTab.inRange_add_of_lt hj⟩)⟩)
     · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
       rw [parkerOf_congr hi harr]
-      exact hM.kept _ (PoolAt.parkerMapped hpz hi ho0 j hj)
+      exact hM.kept _ (PoolAt.parkerMapped hT hpz hi ho0 j hj)
   obtain ⟨h12, h15, h14, hbx, h13, hmem, hk⟩ := wake0Facts
   refine walk_then hp wWake0 hwf ⟨trivial, trivial⟩ hL.pc hm0 ⟨?_, trivial⟩
   rintro ⟨d1, pc1⟩ ⟨hm1, -, hpc1⟩
@@ -231,7 +231,7 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
   rcases hq with hpq | hw
   · have hpz' := hpk q hpq
     obtain ⟨i, hi, ho, hin⟩ := hpz'
-    have hpm : PoolMem X.p X.wp X.T dz q := .inr (.inr ⟨i, hi, ho, hin⟩)
+    have hpm : PoolMem X.p X.wp X.T dz q := ⟨hT, .inr (.inr ⟨i, hi, ho, hin⟩)⟩
     have hpa := (hpp.parker i hi ho).2 (q - parkerOf dz X.wp i).toNat hin
     rw [addr_of_sub'] at hpa
     have hnf : ∀ {a b : Nat}, 8 ≤ a → b ≤ 312 → ¬ ((fb m0).toNat + a ≤ q.toNat ∧ q.toNat < (fb m0).toNat + b) :=
@@ -241,7 +241,7 @@ theorem pool_wake (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0) {σc :
       hnf (by decide) (by decide), hnf (by decide) (by decide)⟩
   · obtain ⟨hsc, hlt⟩ := wakeSt_pb hb0 hSw hw
     have hns := (hmid.stack hb0 (hsr hsc)).2.2.1
-    exact ⟨.inl ⟨hsc, .inl (by omega)⟩, fun hin ↦ hns (hPMs (.inl hin)), fun he ↦ hns (he ▸ hitS),
+    exact ⟨.inl ⟨hsc, .inl (by omega)⟩, fun hin ↦ hns (hPMs ⟨hT, .inl hin⟩), fun he ↦ hns (he ▸ hitS),
       by omega, by omega⟩
 
 /-- **`drain`'s precondition**, at its call from the frame's base with RDI the `Pool`: the job
@@ -469,7 +469,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     have hsc := hslot q hq
     have hns := (hmid.stack hb0 (hsr hsc.1)).2.2.1
     rw [Runtime.inRange_iff (by omega)] at hq
-    exact ⟨.inl ⟨hsc.1, .inl hsc.2⟩, fun hin ↦ hns (hPMs (.inl hin)), fun he ↦ hns (he ▸ hitS),
+    exact ⟨.inl ⟨hsc.1, .inl hsc.2⟩, fun hin ↦ hns (hPMs ⟨hT, .inl hin⟩), fun he ↦ hns (he ▸ hitS),
       by omega, by omega⟩
   -- A shared byte off the pool's memory and `IN_TASK` is `dz`'s at `M1`.
   have hag1 : ∀ q, X.Shared linesc dz q → ¬ PoolMem X.p X.wp X.T dz q → q ≠ X.it →
@@ -557,7 +557,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     fun q hq hle ↦ by
       obtain ⟨hmq, hoq, hsq, -⟩ := hmid.stack hb0 hq
       refine hkD q (hkd1 _ hmq) hoq (fun hl ↦ hsq (Disp.shared_iff.mpr (.inr hl))) (fun hsc ↦ ?_)
-        (fun hc ↦ hsq (hPMs (.inl (hcsub q hc)))) fun hsl ↦ (hblkNS h.slots hsl).2 hq
+        (fun hc ↦ hsq (hPMs ⟨hT, .inl (hcsub q hc)⟩)) fun hsl ↦ (hblkNS h.slots hsl).2 hq
       rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by rw [hrspm, h5]; omega), hrspm] at hsc
       omega
   have hgpcF : ∀ i < 8, X.Fixed dz (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) ∧
@@ -565,14 +565,14 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     fun i hi ↦
       have hst : Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
         .inr (.inr (FillTab.inRange_add_of_lt hi))
-      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.not_statics (.inl (hcsub _ hc)) hst⟩
+      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.not_statics ⟨hT, .inl (hcsub _ hc)⟩ hst⟩
   have hJ1 : JoinAt X.p M1 := JoinAt.of_lock hpz hkd1 (fun i hi hn ↦ hM1.pool i hi hn)
     (fun i hi ↦ by
       obtain ⟨a, b, c⟩ := hStat (.inr (.inr (FillTab.inRange_add_of_lt hi)))
       exact hag1 _ a b c) hdisp.pub.panicNw hM1.entry hM1.exited hM1.lock
   obtain ⟨hran, hsv3, hdf3⟩ := DrainPost.ranInOrder (upToBlocks_eq _) hcm.upTo hpost
   have hJ2 : JoinAt X.p M2 := hJ1.of_agree hsv3.2
-    (fun i h1' h2' ↦ hkDs _ (.inl ⟨hT, .inl (FillTab.inRange_add_of_lt h2')⟩)
+    (fun i h1' h2' ↦ hkDs _ (.inl ⟨hT, hT, .inl (FillTab.inRange_add_of_lt h2')⟩)
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
@@ -662,7 +662,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     rw [FillDbl.addr_ofNat_add]
     have hin : InRange (fb m0) 312 (fb m0 + BitVec.ofNat 64 (o + j)) := FillTab.inRange_add_of_lt (by omega)
     have hq0 := hb0.fb_scratch hin
-    rw [hd5o _ fun hp' ↦ hnscD _ hq0 (hPMs (.inl hp')), hkDf _ hq0 (by rw [fb_off hb0 (by omega)]; omega)]
+    rw [hd5o _ fun hp' ↦ hnscD _ hq0 (hPMs ⟨hT, .inl hp'⟩), hkDf _ hq0 (by rw [fb_off hb0 (by omega)]; omega)]
   have hPW : ∀ {o n v : Nat}, 264 ≤ o → o + n ≤ poolBytes → WordAt M2 (X.p + BitVec.ofNat 64 o) n v →
       WordAt M5 (X.p + BitVec.ofNat 64 o) n v := fun {o n v} h1' h2' hw ↦ hw.of_agree fun j hj ↦ by
     rw [FillDbl.addr_ofNat_add]
@@ -670,7 +670,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
   have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (FillTab.inRange_add_of_lt hi))
   have hgpcM5 : NoPanic M5 := hJ2.noPanic.of_agree fun i hi ↦
-    hd5o _ fun hp' ↦ hpp.not_statics (.inl hp') (hgpcS i hi)
+    hd5o _ fun hp' ↦ hpp.not_statics ⟨hT, .inl hp'⟩ (hgpcS i hi)
   -- The release's walk (280).
   let env5 : Env := { Env.ofMachine st5.data [(fb m0, 312), (X.p, poolBytes),
     (addrOf globalPanicCountLabel, 8)] with roRegions := [2] }
@@ -687,12 +687,12 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       omega
     have h01 : Apart (fb m0) 312 X.p poolBytes :=
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
-        hnscD _ (hb0.fb_scratch hin) (hPMs (.inl (FillTab.inRange_add_of_lt hj)))
+        hnscD _ (hb0.fb_scratch hin) (hPMs ⟨hT, .inl (FillTab.inRange_add_of_lt hj)⟩)
     have h02 : Apart (fb m0) 312 (addrOf globalPanicCountLabel) 8 :=
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
         hnscD _ (hb0.fb_scratch hin) (hStat (hgpcS j hj)).1
     have h12 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.not_statics (.inl hin) (hgpcS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.not_statics ⟨hT, .inl hin⟩ (hgpcS i hi)
     rcases hr01 with rfl | rfl <;> cases h1'
     · rcases (show r' = 1 ∨ r' = 2 by omega) with rfl | rfl <;> cases h2'
       · exact h01
@@ -789,20 +789,20 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     · unfold PubOff at hp'
       unfold JoinOff at hj
       rw [hd6p i hi (by unfold JoinOff; omega), hd5p i hi (by omega),
-        hkDs _ (.inl ⟨hT, .inl (FillTab.inRange_add_of_lt hi)⟩) (hncnt i hi (by omega))]
+        hkDs _ (.inl ⟨hT, hT, .inl (FillTab.inRange_add_of_lt hi)⟩) (hncnt i hi (by omega))]
       exact hM1.pool i hi (by unfold PubOff; omega)
     · have hnp : ¬ InRange X.p poolBytes q := fun hin ↦
         not_inRange_of_apart hpp.workers (PoolAt.bytes hpz).2 (PoolAt.array hpz).2 hq hin
-      rw [h26o q hnp, hkDs q (.inl ⟨hT, .inr (.inl hq)⟩) fun hc ↦ hnp (hcsub q hc)]
-      refine hM1.agree q (fun he ↦ hpp.itApart (.inr (.inl (he ▸ hq)))) fun hb ↦ hb.elim
-        (fun ⟨hsc, _⟩ ↦ hnscD q (hsr hsc) (hPMs (.inr (.inl hq)))) fun hpo ↦ ?_
+      rw [h26o q hnp, hkDs q (.inl ⟨hT, hT, .inr (.inl hq)⟩) fun hc ↦ hnp (hcsub q hc)]
+      refine hM1.agree q (fun he ↦ hpp.itApart ⟨hT, .inr (.inl (he ▸ hq))⟩) fun hb ↦ hb.elim
+        (fun ⟨hsc, _⟩ ↦ hnscD q (hsr hsc) (hPMs ⟨hT, .inr (.inl hq)⟩)) fun hpo ↦ ?_
       rcases hpo.2 with hin | ⟨j, hj, ho, hin⟩
       · exact hnp hin
       · have := (hpp.parker j hj ho).2 (q - parkerOf dz X.wp j).toNat hin
         rw [addr_of_sub'] at this
         exact this.2 hq
     · obtain ⟨a, b, c⟩ := hStat hq
-      have hnp : ¬ InRange X.p poolBytes q := fun hin ↦ b (.inl hin)
+      have hnp : ¬ InRange X.p poolBytes q := fun hin ↦ b ⟨hT, .inl hin⟩
       rw [h26o q hnp, hkDs q (.inr (.inr (.inl (.inl hq)))) fun hc ↦ hnp (hcsub q hc)]
       exact hag1 q a b c
   have hrsp6 : rspOf st6.data = fb m0 + 8#64 := by

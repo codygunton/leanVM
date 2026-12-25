@@ -197,7 +197,7 @@ theorem inline_path (hp : Placed code k)
       omega
   -- The pool is untouched.
   have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T M2 := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own).pool
+    refine ((hdisp.pool hT).of_agree hT (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own).pool
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
     have hqi : q ≠ X.it := fun he ↦ by

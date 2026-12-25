@@ -332,7 +332,8 @@ theorem fwords_head {S : Nat} {R it : BitVec 64} (hF : FrameFit S R) (hit : ¬ s
 
 /-- **The publication keeps the frame's words `os`**, apart from the lock's word at `lo`. -/
 theorem fwords_pub {S Sw lo : Nat} {R p wp : BitVec 64} {T : Nat} {d d' : DataMem} {os : List Nat}
-    (hF : FrameFit S R) (hsw : Sw ≤ S) (hl : lo + 8 ≤ 2448) (hlow : ∀ q, PoolMem p wp T d q → ¬ stk R S q)
+    (hF : FrameFit S R) (hsw : Sw ≤ S) (hl : lo + 8 ≤ 2448) (hT : 2 ≤ T)
+    (hlow : ∀ q, PoolMem p wp T d q → ¬ stk R S q)
     (hs : SameOutside d d' (pubW lo R Sw p wp T d))
     (hos : ∀ o ∈ os, ∀ i < 8, o + i < 2448 ∧ (o + i < lo ∨ lo + 8 ≤ o + i)) : FWords os R d d' := by
   refine FWords.of_same hs fun o ho i hi hw ↦ ?_
@@ -342,8 +343,8 @@ theorem fwords_pub {S Sw lo : Nat} {R p wp : BitVec 64} {T : Nat} {d d' : DataMe
   · rcases hlo with h | h
     · exact hF.not_win_lt (lo := lo) (n := 8) (by omega) h hw
     · exact hF.not_win (lo := lo) (n := 8) h hlt hw
-  · exact hlow _ (.inl hw) hst
-  · exact hlow _ hw.poolMem hst
+  · exact hlow _ ⟨hT, .inl hw⟩ hst
+  · exact hlow _ (hw.poolMem hT) hst
   · exact not_wakeSt_off hF hsw hlt hw
 
 /-! ## From the cut -/
@@ -404,15 +405,15 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       vt := h.vt.of_agree fun i hi ↦ hag _ (h.vtOff i hi).1 (h.vtOff i hi).2
       vtNw := h.vtNw, vtOff := h.vtOff }
   -- The pool at the publication.
-  have hpoolH : ∀ p wp, PPool fixVt S R it cell p wp T σ d0 →
+  have hpoolH : 2 ≤ T → ∀ p wp, PPool fixVt S R it cell p wp T σ d0 →
       (∀ q, PoolMem p wp T d0 q → dH.get? q = d0.get? q) ∧
       (∀ q, PoolMem p wp T dH q ↔ PoolMem p wp T d0 q) ∧ PPool fixVt S R it cell p wp T σ dH := by
-    intro p wp hpp
+    intro hT2 p wp hpp
     have hagP : ∀ q, PoolMem p wp T d0 q → dH.get? q = d0.get? q := fun q hq ↦
       hag q (hpp.lowPool q hq) fun hi ↦ hpp.pre.itApart (hit hi ▸ hq)
     have hiff : ∀ q, PoolMem p wp T dH q ↔ PoolMem p wp T d0 q :=
-      poolMem_congr fun q hq ↦ hagP q (.inr (.inl hq))
-    exact ⟨hagP, hiff, ⟨hpp.pre.of_agree (fun q hq ↦ hq.elim (hagP q) (hstat q)) hpp.pre.own,
+      poolMem_congr fun q hq ↦ hagP q ⟨hT2, .inr (.inl hq)⟩
+    exact ⟨hagP, hiff, ⟨hpp.pre.of_agree hT2 (fun q hq ↦ hq.elim (hagP q) (hstat q)) hpp.pre.own,
       fun q hq ↦ hpp.lowPool q ((hiff q).mp hq), fun i hi hq ↦ hpp.vtPool i hi ((hiff _).mp hq)⟩⟩
   have hFar : ∀ q, FixFar fx base L sb q → dH.get? q = d0.get? q := fun q hq ↦
     hag q (h.far q hq).1 (h.far q hq).2
@@ -429,18 +430,18 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q) (fun hT2 ↦ ?_) hwake hw0 (by omega) hLw
     hpc1 ho.rsp (ho.df.trans hdf) rfl ho.rbx ho.r14 ho.r15) fun st2 h2 ↦ ?_
   · obtain ⟨p, wp, hpp, hQ⟩ := h.pool hT2
-    exact ⟨p, wp, (hpoolH p wp hpp).2.2, hT2, hpp, hQ⟩
+    exact ⟨p, wp, (hpoolH hT2 p wp hpp).2.2, hT2, hpp, hQ⟩
   set m := st2.data.dmem with hm
   rcases h2 with ⟨p, wp, ⟨hT2, hpp, hppOff, hppFar⟩, hc⟩ | ⟨hlt, hi⟩
   · -- `drain`'s call.
     obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2, hpre2, hrt2, hla2, hk2, hs2, hpk2, harr2⟩ := hc
-    obtain ⟨hagP, hiff, hppH⟩ := hpoolH p wp hpp
+    obtain ⟨hagP, hiff, hppH⟩ := hpoolH hT2 p wp hpp
     have hW : ∀ q, pubW 80 R Sw p wp T dH q → stk R S q ∨ PoolMem p wp T d0 q := by
       intro q hq
       rcases hq with hq | hq | hq | hq
       · exact .inl (hF.win_stk (lo := 80) (by decide) (by decide) hq)
-      · exact .inr (.inl hq)
-      · exact .inr ((hiff q).mp hq.poolMem)
+      · exact .inr ⟨hT2, .inl hq⟩
+      · exact .inr ((hiff q).mp (hq.poolMem hT2))
       · exact .inl (wakeSt_stk hF h.sw hq)
     have hsm : SameOutside d0 m (fun q ↦ stk R S q ∨ InRange it 1 q ∨ PoolMem p wp T d0 q) :=
       fun q hq ↦ by
@@ -454,8 +455,8 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       rcases hw with hw | hw | hw | hw
       · have := (hF.win_ge (lo := 80) (n := 8) (by decide) (by decide) hw).2
         omega
-      · exact hpp.lowPool q (.inl hw) (hchainS q hq)
-      · exact hpp.lowPool q ((hiff q).mp hw.poolMem) (hchainS q hq)
+      · exact hpp.lowPool q ⟨hT2, .inl hw⟩ (hchainS q hq)
+      · exact hpp.lowPool q ((hiff q).mp (hw.poolMem hT2)) (hchainS q hq)
       · have := wakeSt_lt hF h.sw hw
         omega
     refine .done _ (.inr (.inl ⟨p, wp, hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2,
@@ -463,9 +464,9 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
         TlsScratch.of_off h.tls hkm hsm fun q hq ↦
           hq.elim (fun hs ↦ hCoff q (.inl hs)) fun hq ↦ hq.elim (fun hi ↦ hCoff q (.inr hi)) (hppOff q),
         fixupsOff h hrsp2⟩, hla2, ?_, hkm, hsm,
-      fun i hi hP ↦ (hpk2 i hi hP).trans (hagP _ (.inl (inRange_add (by decide) hi))),
-      fun q hq ↦ (harr2 q hq).trans (hagP q (.inr (.inl hq))), hT2, hpp, hppOff, hppFar,
-      hfwH.trans (fwords_pub hF h.sw (by decide) (fun q hq ↦ hpp.lowPool q ((hiff q).mp hq)) hs2 (by decide))⟩))
+      fun i hi hP ↦ (hpk2 i hi hP).trans (hagP _ ⟨hT2, .inl (inRange_add (by decide) hi)⟩),
+      fun q hq ↦ (harr2 q hq).trans (hagP q ⟨hT2, .inr (.inl hq)⟩), hT2, hpp, hppOff, hppFar,
+      hfwH.trans (fwords_pub hF h.sw (by decide) hT2 (fun q hq ↦ hpp.lowPool q ((hiff q).mp hq)) hs2 (by decide))⟩))
     · rcases hc with hc | hc | hc
       · exact (h.far q hq).1 hc
       · exact (h.far q hq).2 hc
@@ -480,8 +481,8 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
         rw [e]; exact hF.not_win_lt (lo := 448) (n := 600) (by omega) (by omega)
       · rcases hw with hw | hw | hw | hw
         · rw [e] at hw; exact hF.not_win_lt (lo := 80) (n := 8) (by omega) (by omega) hw
-        · exact hpp.lowPool _ (.inl hw) hs
-        · exact hpp.lowPool _ ((hiff _).mp hw.poolMem) hs
+        · exact hpp.lowPool _ ⟨hT2, .inl hw⟩ hs
+        · exact hpp.lowPool _ ((hiff _).mp (hw.poolMem hT2)) hs
         · rw [e] at hw; exact not_wakeSt_off hF h.sw (by omega) hw
   · -- The inline path.
     have hret : ∀ q, InRange (R - 8#64) 8 q → stk R S q ∧ q.toNat < R.toNat := fun q hq ↦ by

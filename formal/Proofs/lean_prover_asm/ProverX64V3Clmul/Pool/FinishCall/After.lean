@@ -84,7 +84,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       reg st'.data .rax = it ∧ st'.data.df = false ∧ Kept m'.dmem st'.data.dmem ∧
       SameOutside m'.dmem st'.data.dmem (InRange p poolBytes) ∧ PoolAt p wp T st'.data.dmem)
       ⟨m', Host.addrOf (k + 3776)⟩ := by
-  obtain ⟨-, -, hrsp, hrdi, hr13, hrbp, hjoin, -, hla, hit, hk0, hs0, hpk0, harr0, -, hpp, hppOff, hppFar,
+  obtain ⟨-, -, hrsp, hrdi, hr13, hrbp, hjoin, -, hla, hit, hk0, hs0, hpk0, harr0, hT, hpp, hppOff, hppFar,
     -⟩ := hc
   obtain ⟨hbytes, ⟨hsv, hkm⟩, hdf'⟩ := hpost
   have hF := h.frame
@@ -103,7 +103,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   have keepP : ∀ i < poolBytes, (i < 128 ∨ 136 ≤ i) →
       m'.dmem.get? (p + BitVec.ofNat 64 i) = m.dmem.get? (p + BitVec.ofNat 64 i) := fun i hi hic ↦ by
     have hq : InRange p poolBytes (p + BitVec.ofNat 64 i) := inRange_add (by decide) hi
-    have hpm : PoolMem p wp T d0 (p + BitVec.ofNat 64 i) := .inl hq
+    have hpm : PoolMem p wp T d0 (p + BitVec.ofNat 64 i) := ⟨hT, .inl hq⟩
     refine (hbytes _ (not_drainFrame hrspm hrdi (hppOff _ hpm) (hk0 _ (hpb.1 i hi))
       (fun hw ↦ hpp.lowPool _ hpm (wakeSt_stk hF hsw hw)) (not_counter hpb.2 hi hic))).2 fun k hk hr ↦
       hppFar _ (.inr (.inr (.inr ⟨k, hk, hr⟩))) hpm
@@ -114,7 +114,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       (by have := inRange_add (a := R + BitVec.ofNat 64 o) (n := 1) (i := 0) (by decide) (by decide)
           rwa [BitVec.add_zero] at this)
     refine (hbytes _ (not_drainFrame hrspm hrdi (h.rtOff _ (.inl hs)) (hk0 _ (h.lowOk _ hs).1)
-      (not_wakeSt_off hF hsw ho) fun hc ↦ hpp.lowPool _ (.inl (counter_pool hc)) hs)).2
+      (not_wakeSt_off hF hsw ho) fun hc ↦ hpp.lowPool _ ⟨hT, .inl (counter_pool hc)⟩ hs)).2
       (h.frameSeg _ hs)
   have keepS : ∀ q, Statics q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
     keep q (h.statOff q hq) (hk0 q (by
@@ -128,7 +128,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
         · obtain ⟨i, hi, rfl⟩ : ∃ i < 8, q = addrOf globalPanicCountLabel + BitVec.ofNat 64 i :=
             ⟨_, hq, (addr_of_sub' _ _).symm⟩
           exact (PoolAt.noPanic hpool).1 i hi))
-      (h.statLow q hq) (fun hp' ↦ hpre.not_statics (.inl hp') hq) (h.statSeg q hq)
+      (h.statLow q hq) (fun hp' ↦ hpre.not_statics ⟨hT, .inl hp'⟩ hq) (h.statSeg q hq)
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (inRange_add (by decide) hi))
   -- The join's facts at `drain`'s return.
@@ -140,12 +140,12 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
     rw [add_ofNat_add_ofNat]; exact keepF (by omega)
   have hfm : Mapped m'.dmem (R - 8#64) 2456 := fun i hi ↦ hkm _ (hk0 _ (h.lowOk _ (hF.frame_stk hi)).1)
   have hPapart : Apart (R - 8#64) 2456 p poolBytes :=
-    hF.apart (by decide) fun i hi ↦ hpp.lowPool _ (.inl (inRange_add (by decide) hi))
+    hF.apart (by decide) fun i hi ↦ hpp.lowPool _ ⟨hT, .inl (inRange_add (by decide) hi)⟩
   have hGapart : Apart (R - 8#64) 2456 (addrOf globalPanicCountLabel) 8 :=
     hF.apart (by decide) fun i hi ↦ h.statLow _ (hGS i hi)
   have hPG : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      hpre.not_statics (.inl hin) (hGS i hi)
+      hpre.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
   have hsave : ∀ r, calleeSaved r = true → reg m' r = reg m r := hsv
   have hrspR : reg m' .rsp = R := by
     show rspOf m' = R
@@ -160,7 +160,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   refine PoolAt.of_join hpool (fun q hq ↦ hk' q (hkm q (hk0 q hq)))
     (fun i hi hP hJ ↦ (hj' i hi hJ).trans ((keepP i hi (by unfold PubOff at hP; omega)).trans
       (hpk0 i hi hP))) (fun q hq ↦ ?_) (fun q hq ↦ ?_) hl' hpl' hpay'
-  · have hpm : PoolMem p wp T d0 q := .inr (.inl hq)
+  · have hpm : PoolMem p wp T d0 q := ⟨hT, .inr (.inl hq)⟩
     have hnp : ¬ InRange p poolBytes q := not_inRange_of_apart hpre.workers hpb.2 (PoolAt.array hpool).2 hq
     rw [hnoPool q hnp, keep q (hppOff q hpm) (hk0 q ((PoolAt.array hpool).1 |> fun hmap ↦ by
         obtain ⟨i, hi, rfl⟩ : ∃ i < workerBytes * T, q = wp + BitVec.ofNat 64 i :=
@@ -168,7 +168,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
         exact hmap i hi)) (hpp.lowPool q hpm) hnp
       (fun k hk hr ↦ hppFar q (.inr (.inr (.inr ⟨k, hk, hr⟩))) hpm)]
     exact harr0 q hq
-  · have hnp : ¬ InRange p poolBytes q := fun hp' ↦ hpre.not_statics (.inl hp') hq
+  · have hnp : ¬ InRange p poolBytes q := fun hp' ↦ hpre.not_statics ⟨hT, .inl hp'⟩ hq
     rw [hnoPool q hnp, keepS q hq]
     exact hs0 q fun hc ↦ hc.elim (h.statLow q hq) fun hc ↦ hc.elim
       (fun hi ↦ h.pub.itStatics (eq_of_inRange_one hi ▸ hq)) fun hc ↦ hpre.not_statics hc hq

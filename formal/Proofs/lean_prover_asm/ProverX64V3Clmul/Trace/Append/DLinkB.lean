@@ -572,7 +572,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · have := low_nums hF hq; have := upper_nums hF224 h1; omega
     · exact hno 128 (by simp) h1
     · exact hno 152 (by simp) h1
-    · exact hpre.pool_not_low h2 (.inr (.inl h1)) hq
+    · exact hpre.pool_not_low h2 ⟨h2, .inr (.inl h1)⟩ hq
     · exact hpre.krd_not_low tb ((hpre.pub tb).pubK q (.inl h1)) hq
   -- Two frame bytes at different offsets differ.
   have hslotNe : ∀ {o i o' i' : Nat}, o + i < 168 → o' + i' < 168 → o + i ≠ o' + i' →

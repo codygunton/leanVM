@@ -857,11 +857,11 @@ theorem dat_of_dataROk {st : MachineState} (h : AtHeadK K k c σc lines n st) {S
     rw [h.regs q hq, hq2]
     rfl
 
-/-- **The head**: from `AtHeadK`, `IN_TASK` clear and `TOPOLOGY` initialized, to the inline path
-(fewer than two tasks or threads) or `POOL`'s test. -/
-theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
+/-- **The head's ends**: from `AtHeadK`, `IN_TASK` clear and `TOPOLOGY` initialized, to the inline path only with
+fewer than two tasks or threads (the code adds `TOPOLOGY`'s counts modulo `2^64`), else to `POOL`'s test. -/
+theorem head_ends (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtInl K k c rs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtInl K k c rs st.data st' ∧ (n < 2 ∨ c.X.T % 2 ^ 64 < 2)) ∨
       AtPool H k c n st.data st') st := by
   have hI := h.inv
   have hf := hI.fr
@@ -949,10 +949,14 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     rw [c_it] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_topo] at hc1; cases hc1
-  · rintro st' ⟨hm', -, hpc'⟩
-    exact .done _ (.inl (inl ok2 hm' hpc'))
-  · rintro st' ⟨hm', -, hpc'⟩
-    exact .done _ (.inl (inl ok3 hm' hpc'))
+  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rw [c_n] at hc1
+    exact .done _ (.inl ⟨inl ok2 hm' hpc', .inl (of_decide_eq_true hc1)⟩)
+  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
+    rw [c_T] at hc1
+    refine .done _ (.inl ⟨inl ok3 hm' hpc', .inr ?_⟩)
+    rw [hTT, Nat.add_comm perf eff]
+    exact of_decide_eq_true hc1
   · rintro st' ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
     rw [c_T] at hc1
     rw [c_n] at hc2
@@ -961,6 +965,22 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     obtain ⟨g1, g2, g3, g4, g5⟩ := leaf_post hI hdf hit hwf ok4 hm'
     have hle : (eff + perf) % 2 ^ 64 ≤ eff + perf := Nat.mod_le _ _
     exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, g5, dat_of_dataROk h H.okD hm'⟩)
+
+/-- **The head**: `head_ends` without the inline path's reason. -/
+theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
+    (h : AtHeadK K k c σc lines n st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtInl K k c rs st.data st' ∨
+      AtPool H k c n st.data st') st :=
+  (head_ends H hp h).mono fun _ h' ↦ h'.imp_left And.left
+
+/-- **Two tasks and two threads take the pool's path**: the head ends at `POOL`'s test. -/
+theorem head_pool (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
+    (h : AtHeadK K k c σc lines n st) (hn : 2 ≤ n) (hT : 2 ≤ c.X.T) (hTlt : c.X.T < 2 ^ 64) :
+    Eventually (step1 Host.exe) (AtPool H k c n st.data) st :=
+  (head_ends H hp h).mono fun _ h' ↦ h'.elim (fun ⟨_, hx⟩ ↦ by
+    rw [Nat.mod_eq_of_lt hTlt] at hx
+    omega) id
+
 
 end
 

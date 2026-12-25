@@ -670,7 +670,7 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0) (hpp : PPool t S F it cell p wp T σ d0)
     {st : MachineState} (h : P25 t k F it n C dp T d0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ PWake0 t F it n C dp p wp T d0 st') st := by
-  obtain ⟨hpc, hn2, hT2, ⟨hrsp, hdf, hfr, hit1, hk0, hs0⟩, hN⟩ := h
+  obtain ⟨hpc, hn2, hT, ⟨hrsp, hdf, hfr, hit1, hk0, hs0⟩, hN⟩ := h
   obtain ⟨l0c, l0r, l1c, l1r, l2c, l2r, l3c, l3r, ⟨l4s, l4p⟩, l5c, l5r, l6c, l6r⟩ := Tbl.lock_ok t
   have hF := hy.frame
   have hpub := hy.pub
@@ -688,7 +688,7 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
   have hpool : ∀ q, PoolMem p wp T d0 q → d.get? q = d0.get? q := fun q hq ↦
     hag q (hpp.lowPool q hq) fun hi ↦ hpp.pre.itApart (eq_of_inRange_one hi ▸ hq)
   have hP : ∀ i < poolBytes, PoolMem p wp T d0 (p + BitVec.ofNat 64 i) := fun i hi ↦
-    .inl (inRange_off0 hi (by decide))
+    ⟨hT, .inl (inRange_off0 hi (by decide))⟩
   have hPS : ∀ i < poolStaticBytes, Statics (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inl (inRange_off0 hi (by decide)))
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
@@ -719,10 +719,10 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
       hF.apart (by decide) fun i hi hl ↦ hpp.lowPool _ (hP i hi) hl
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.not_statics (.inl hin) (hPS i hi)
+        hpp.pre.not_statics ⟨hT, .inl hin⟩ (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.not_statics (.inl hin) (hGS i hi)
+        hpp.pre.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -829,7 +829,7 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     have hframe : ∀ o i, 96 ≤ o → o + i < 152 →
         d'.dmem.get? (slot F o + BitVec.ofNat 64 i) = d.get? (slot F o + BitVec.ofNat 64 i) := by
       intro o i ho hoi
-      refine hsame _ (fun _ hin ↦ ?_) fun hin ↦ hpp.lowPool _ (.inl hin) (hF.slot_low (by omega))
+      refine hsame _ (fun _ hin ↦ ?_) fun hin ↦ hpp.lowPool _ ⟨hT, .inl hin⟩ (hF.slot_low (by omega))
       rw [off_slot F (by omega)] at hin
       have := t.lockRange_out
       omega
@@ -838,14 +838,14 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
       have hii : InRange it 1 it := inRange_off0 (a := it) (n := 1) (i := 0) (by decide) (by decide) |> fun h ↦ by
         rwa [add_ofNat_zero] at h
       refine hsame _ (fun hin _ ↦ hy.lowPub it (hF.low_of_frame hin) (.inr (.inl hii)))
-        fun hin ↦ hpp.pre.itApart (.inl hin)
+        fun hin ↦ hpp.pre.itApart ⟨hT, .inl hin⟩
     have h8 : ∀ i < 8, d'.dmem.get? (slot F 8 + BitVec.ofNat 64 i) = d.get? (slot F 8 + BitVec.ofNat 64 i) := by
       intro i hi
-      refine hsame _ (fun _ hin ↦ ?_) fun hin ↦ hpp.lowPool _ (.inl hin) (hF.slot_low (by omega))
+      refine hsame _ (fun _ hin ↦ ?_) fun hin ↦ hpp.lowPool _ ⟨hT, .inl hin⟩ (hF.slot_low (by omega))
       rw [off_slot F (by omega)] at hin
       have := t.lockRange_out8
       omega
-    refine .done _ ⟨hpc', hT2, ⟨(hm'.regs .rsp _ l4sp).trans (fb_add8 F), hm'.df.trans hdf,
+    refine .done _ ⟨hpc', hT, ⟨(hm'.regs .rsp _ l4sp).trans (fb_add8 F), hm'.df.trans hdf,
       hfr.of_agree hframe, ⟨hit1.1.of_agree fun i hi ↦ hd'it _ (inRange_off0 hi (by decide)),
         fun hx ↦ (hit1.2 hx).of_agree h8⟩,
       fun q hq ↦ hm'.kept_ro hwf q (hk0 q hq), fun q hq ↦ ?_⟩, (hm'.regs t.rPool _ l4r13).trans hLp,
@@ -1472,7 +1472,7 @@ def PCall (t : Tbl) (k Sd : Nat) (rt : Runtime) (σ : RtState) (F it cell : BitV
 /-- The wake loop's context from the job's hypotheses, at the wake loop's start `m1`. -/
 theorem wctx_of {t : Tbl} {rt : Runtime} {S Sw Sd : Nat} {F it cell : BitVec 64} {T w0 : Nat} {σ : RtState}
     {C : Nat} {dp p wp : BitVec 64} {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0)
-    (hpp : PPool t S F it cell p wp T σ d0) {m1 : MachineData}
+    (hpp : PPool t S F it cell p wp T σ d0) (hT : 2 ≤ T) {m1 : MachineData}
     (hpa : PAt t F it C dp d0 (InRange p poolBytes) m1) :
     (∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d0.get? q) ∧ WCtx S Sw F p wp T m1.dmem := by
   have hF := hy.frame
@@ -1481,32 +1481,33 @@ theorem wctx_of {t : Tbl} {rt : Runtime} {S Sw Sd : Nat} {F it cell : BitVec 64}
   have hpb := PoolAt.bytes hpool
   have harr : ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d0.get? q := fun q hq ↦
     hpa.2.2.2.2.2 q fun h ↦ by
-      have hpm : PoolMem p wp T d0 q := .inr (.inl hq)
+      have hpm : PoolMem p wp T d0 q := ⟨hT, .inr (.inl hq)⟩
       rcases h with h | h | h
       · exact hpp.lowPool q hpm (frameW_low hF h)
       · exact hpp.pre.itApart (eq_of_inRange_one h ▸ hpm)
       · exact not_inRange_of_apart hpp.pre.workers hpb.2 harrM.2 hq h
   have hwake := hpp.pre.wakeOk.of_agree harr
   refine ⟨harr, hF, hy.sw, hwake, fun i hi ↦ hpa.2.2.2.2.1 _ (harrM.1 i hi),
-    fun q hq ↦ hpa.2.2.2.2.1 _ (hy.lowOk q hq).1, fun q hq hl ↦ hpp.lowPool q (.inr (.inl hq)) hl,
+    fun q hq ↦ hpa.2.2.2.2.1 _ (hy.lowOk q hq).1, fun q hq hl ↦ hpp.lowPool q ⟨hT, .inr (.inl hq)⟩ hl,
     fun i hi ho j hj hl ↦ ?_, fun i hi ho j hj ↦ ?_, mul24_lt (by have := harrM.2; unfold NoWrap workerBytes at this; omega)⟩
   · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
     rw [parkerOf_congr hi harr] at hl
-    exact hpp.lowPool _ (.inr (.inr ⟨i, hi, ho0, inRange_off0 hj (by decide)⟩)) hl
+    exact hpp.lowPool _ ⟨hT, .inr (.inr ⟨i, hi, ho0, inRange_off0 hj (by decide)⟩)⟩ hl
   · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
     rw [parkerOf_congr hi harr]
-    exact hpa.2.2.2.2.1 _ (PoolAt.parkerMapped hpool hi ho0 j hj)
+    exact hpa.2.2.2.2.1 _ (PoolAt.parkerMapped hT hpool hi ho0 j hj)
 
 /-- **`drain`'s call** (`.LBB507_264`): after the wake loop, `drain(p)`, its precondition met. -/
 theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw Sd : Nat}
     {F it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {n C : Nat} {dp p wp : BitVec 64}
     {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0) (hpp : PPool t S F it cell p wp T σ d0)
-    {m1 : MachineData} (hpa : PAt t F it C dp d0 (InRange p poolBytes) m1) (hj : PJob t p (slot F 96) n m1.dmem)
+    (hT : 2 ≤ T) {m1 : MachineData} (hpa : PAt t F it C dp d0 (InRange p poolBytes) m1)
+    (hj : PJob t p (slot F 96) n m1.dmem)
     (hlk : LockAt t F p m1) (hpp0 : PoolPub p d0 m1.dmem)
     {st : MachineState} (h : WDone t F p wp (p + BitVec.ofNat 64 poolDispatchLock) T Sw m1.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
       (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) st := by
-  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hpa
+  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hT hpa
   obtain ⟨hpc, hrsp, hdf, hwr, hwk⟩ := h
   have hr13 := hwr.1
   obtain ⟨c0w, c0o, c0sp, c0di, c0k, c0b, c0c⟩ := Tbl.call_ok t
@@ -1517,7 +1518,7 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
   have hpool := hpre.pool
   have hpb := PoolAt.bytes hpool
   have hst : ∀ q, wakeSt F Sw q → low F S q := fun q hq ↦ wakeSt_low hF hy.sw hq
-  have hPlow : ∀ q, InRange p poolBytes q → ¬ low F S q := fun q hq ↦ hpp.lowPool q (.inl hq)
+  have hPlow : ∀ q, InRange p poolBytes q → ¬ low F S q := fun q hq ↦ hpp.lowPool q ⟨hT, .inl hq⟩
   -- A started worker's parker word in `m1` is one in `d0`.
   have hpk : ∀ q, Parkers wp T m1.dmem q → Parkers wp T d0 q := fun q ⟨i, hi, ho, hin⟩ ↦
     ⟨i, hi, once_congr hi (fun q hq ↦ (harr q hq).symm) ho, by rwa [parkerOf_congr hi harr] at hin⟩
@@ -1552,8 +1553,8 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     rcases hq with h | h | h | h | h
     · exact .inl (frameW_low hF h)
     · exact .inr (.inl h)
-    · exact .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr (.inr h)))
+    · exact .inr (.inr ⟨hT, .inl h⟩)
+    · exact .inr (.inr ⟨hT, .inr (.inr h)⟩)
     · exact .inl (hst q h)
   have nW : ∀ q, ¬ low F S q → ¬ InRange it 1 q → ¬ PoolMem p wp T d0 q → ¬ pubW t F Sw it p wp T d0 q :=
     fun q h1 h2 h3 hq ↦ (hWlow q hq).elim h1 fun h ↦ h.elim h2 h3
@@ -1621,16 +1622,16 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
   · refine hfr.of_agree fun o i _ hoi ↦ ?_
     have hnl : ¬ wakeSt F Sw (slot F o + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
     rw [h23 _ hnl]
-    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem (hF.slot_low (by omega))) hnl
+    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ ((hpk _ h).poolMem hT) (hF.slot_low (by omega))) hnl
   · refine ⟨hit1.1.of_agree fun i hi ↦ ?_, fun hx ↦ (hit1.2 hx).of_agree fun i hi ↦ ?_⟩
     swap
     · have hnl : ¬ wakeSt F Sw (slot F 8 + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
       rw [h23 _ hnl]
-      exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem (hF.slot_low (by omega))) hnl
+      exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ ((hpk _ h).poolMem hT) (hF.slot_low (by omega))) hnl
     have hit : InRange it 1 (it + BitVec.ofNat 64 i) := inRange_off0 hi (by decide)
     have hnl : ¬ low F S (it + BitVec.ofNat 64 i) := fun hl ↦ hy.lowPub _ hl (.inr (.inl hit))
     rw [h23 _ fun h ↦ hnl (hst _ h)]
-    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpre.itApart (eq_of_inRange_one hit ▸ (hpk _ h).poolMem))
+    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpre.itApart (eq_of_inRange_one hit ▸ ((hpk _ h).poolMem hT)))
       fun h ↦ hnl (hst _ h)
   · unfold LockAt at hlk ⊢
     split at hlk
@@ -1643,9 +1644,9 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     refine hlk.of_agree fun i hi ↦ ?_
     have hnl : ¬ wakeSt F Sw (slot F t.lockSlot + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
     rw [h23 _ hnl]
-    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem (hF.slot_low (by omega))) hnl
+    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ ((hpk _ h).poolMem hT) (hF.slot_low (by omega))) hnl
   · -- The workers' array: neither the wake's stack nor a parker word, so as `m1`, as `d0`.
-    have hnl : ¬ wakeSt F Sw q := fun h ↦ hpp.lowPool q (.inr (.inl hq)) (hst q h)
+    have hnl : ¬ wakeSt F Sw q := fun h ↦ hpp.lowPool q ⟨hT, .inr (.inl hq)⟩ (hst q h)
     rw [h23 q hnl, hwk.2 q fun h ↦ h.elim (fun h ↦ by
         obtain ⟨i, hi, ho, hin⟩ := hpk q h
         have := ((hpre.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin).2
@@ -1663,7 +1664,7 @@ theorem pub_pool (t : Tbl) {k kw : Nat} (hp : Placed t.pseg k) (hpw : Placed t.w
     Eventually (step1 Host.exe) (fun st' ↦ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
       (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) st := by
   refine Eventually.bind (pub_lock t hp hy hpp h) fun st2 h2 ↦ ?_
-  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h2.2.2.1
+  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h.2.2.1 h2.2.2.1
   have hpa := h2.2.2.1
   have hgot := hy.rt.2.2.1 "syscall" (by simp [runtimeSyms])
   have hgotW : WordAt st2.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
@@ -1673,12 +1674,12 @@ theorem pub_pool (t : Tbl) {k kw : Nat} (hp : Placed t.pseg k) (hpw : Placed t.w
       · exact hy.pub.itGot "syscall" (by simp [runtimeSyms]) i hi (by
           rw [eq_of_inRange_one h]; exact inRange_off0 (n := 1) (i := 0) (by decide) (by decide) |>
             fun h ↦ by rwa [add_ofNat_zero] at h)
-      · exact hpp.pre.got "syscall" (by simp [runtimeSyms]) i hi (.inl h)
+      · exact hpp.pre.got "syscall" (by simp [runtimeSyms]) i hi ⟨hT, .inl h⟩
   have hpm : Mapped st2.data.dmem p poolBytes ∧ NoWrap p poolBytes :=
     ⟨fun i hi ↦ hpa.2.2.2.2.1 _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
   refine Eventually.bind (wake0 t hpw h2 hc hpm ⟨hgotW, hgot.2.1⟩) fun st3 h3 ↦ ?_
   refine Eventually.bind (wake_loop t hpw hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-  exact pub_call t hp hy hpp hpa h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.2 h4
+  exact pub_call t hp hy hpp h.2.2.1 hpa h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.2 h4
 
 /-- **The job published** (the `SET` dispatch's, from `.LBB507_254`): with two tasks and two threads or
 more, the job is in the pool, the workers woken, and `drain(p)` called with its precondition
@@ -1746,9 +1747,9 @@ theorem PubEntry.ppool {t : Tbl} {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineDat
     ∃ p wp, PPool t S F it cell p wp T σ d ∧ ∀ q, PoolMem p wp T d q → Kp q := by
   obtain ⟨p, wp, hpre, hpK, hvt⟩ := he.pool hT
   have harr : ∀ q, InRange wp (workerBytes * T) q → d.get? q = m0.dmem.get? q := fun q hq ↦
-    (hkp q (hpK q (.inr (.inl hq)))).1
+    (hkp q (hpK q ⟨hT, .inr (.inl hq)⟩)).1
   have hpm : ∀ q, PoolMem p wp T d q ↔ PoolMem p wp T m0.dmem q := poolMem_congr harr
-  refine ⟨p, wp, ⟨hpre.of_agree (fun q hq ↦ hq.elim (fun h ↦ (hkp q (hpK q h)).1)
+  refine ⟨p, wp, ⟨hpre.of_agree hT (fun q hq ↦ hq.elim (fun h ↦ (hkp q (hpK q h)).1)
       fun hs ↦ (hr.keep q (he.pubK q (.inl hs))).1)
     (fun q hq ↦ (hkp q (hpK q hq)).2.1.not_own hr.rt.2.1),
     fun q hq hl ↦ (hkp q (hpK q ((hpm q).mp hq))).2.2 hl,
@@ -1831,8 +1832,8 @@ theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pse
       rcases hq with h | h | h | ⟨i, hi, ho, hin⟩ | h
       · exact ⟨.inl fun hl ↦ (hrs.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
       · exact hk q (he.pubK q (.inr (.inl h)))
-      · exact hkP q (hpK q (.inl h))
-      · exact hkP q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
+      · exact hkP q (hpK q ⟨hT, .inl h⟩)
+      · exact hkP q (hpK q ⟨hT, .inr (.inr ⟨i, hi, ho, hin⟩)⟩)
       · exact ⟨.inl fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
     exact Eventually.mono (pub_spec t ht hpp hpw hy' (fun _ ↦ hpp') hwake hst)
       fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hT, hoff, h''.2.1, hpp'.pre.pool, h''.2.2⟩

@@ -613,7 +613,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       fun hb ↦ (svQ hb).pool hT p wp (hpp hT).1.pre.pool hq, (hpp hT).1.lowPool q hq,
       fun hi ↦ (hpp hT).1.pre.itApart (by rw [← eq_of_inRange_one hi]; exact hq)⟩
   have poolArr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d.get? q := fun hT q hq ↦ by
-    obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q (.inr (.inl hq))
+    obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q ⟨hT, .inr (.inl hq)⟩
     rw [unch hm (not_rtMem ho hm) hst hsv hstk, hs1 _ hi]
     exact (hpool2 hT p wp (hpp hT).1).2 q hq
   have poolIff : 2 ≤ T → ∀ q, PoolMem p wp T m1.dmem q ↔ PoolMem p wp T d q := fun hT ↦
@@ -624,7 +624,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
   have poolAt1 : 2 ≤ T → PoolAt p wp T m1.dmem := fun hT ↦ by
     obtain ⟨hpa2, harr2⟩ := hpool2 hT p wp (hpp hT).1
     refine Trace.Append.PoolAt.of_agree hpa2 hk21 (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun q hq ↦ statM1 hq
-    · obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q (.inl hq)
+    · obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q ⟨hT, .inl hq⟩
       rw [unch hm (not_rtMem ho hm) hst hsv hstk, hs1 _ hi]
     · rw [poolArr hT q hq, harr2 q hq]
   -- The workers' cells.

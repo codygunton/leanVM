@@ -252,9 +252,9 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     keep q (PoolAt.memMapped hpool hq) (hppOff q hq).1 (hpp.lowPool q hq)
       fun hi ↦ hpp.pre.itApart (eq_of_inRange_one hi ▸ hq)
   have hiff : ∀ q, PoolMem p wp T dm q ↔ PoolMem p wp T d q :=
-    poolMem_congr fun q hq ↦ hagP q (.inr (.inl hq))
+    poolMem_congr fun q hq ↦ hagP q ⟨hT, .inr (.inl hq)⟩
   have hppm : PPool cntVt S R it cell p wp T σ' dm :=
-    ⟨hpp.pre.of_agree (fun q hq ↦ hq.elim (hagP q) (hstat q))
+    ⟨hpp.pre.of_agree hT (fun q hq ↦ hq.elim (hagP q) (hstat q))
         (fun q hq ↦ ha.notOwn (PoolAt.memMapped hpool hq) (hpp.pre.own q hq)),
       fun q hq ↦ hpp.lowPool q ((hiff q).mp hq), fun i hi hq ↦ hpp.vtPool i hi ((hiff _).mp hq)⟩
   -- The publication's hypotheses at the chain's end.
@@ -281,8 +281,8 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     intro q hq
     rcases hq with hq | hq | hq | hq
     · exact .inl (hF.win_stk (lo := 128) (by decide) (by decide) hq)
-    · exact .inr (.inl hq)
-    · exact .inr hq.poolMem
+    · exact .inr ⟨hT, .inl hq⟩
+    · exact .inr (hq.poolMem hT)
     · exact .inl (wakeSt_stk hF h.sw hq)
   have hsm : SameOutside dm m2 (fun q ↦ stk R S q ∨ InRange it 1 q ∨ PoolMem p wp T dm q) :=
     fun q hq ↦ hs2 q fun hw ↦ (hW q hw).elim (fun h' ↦ hq (.inl h')) fun h' ↦ hq (.inr (.inr h'))
@@ -311,8 +311,8 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       rcases hw with hw | hw | hw | hw
       · have := hF.win_ge (lo := 128) (n := 8) (by decide) (by decide) hw
         omega
-      · exact hpp.lowPool q ((hiff q).mp (.inl hw)) hs
-      · exact hpp.lowPool q ((hiff q).mp hw.poolMem) hs
+      · exact hpp.lowPool q ((hiff q).mp ⟨hT, .inl hw⟩) hs
+      · exact hpp.lowPool q ((hiff q).mp (hw.poolMem hT)) hs
       · have := wakeSt_lt hF h.sw hw
         omega
     · rcases hW q hw with hs | hpm
@@ -356,8 +356,8 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     refine hs2 _ fun hw ↦ ?_
     rcases hw with hw | hw | hw | hw
     · rw [e] at hw; exact hF.not_win_lt (lo := 128) (n := 8) (by omega) (by omega) hw
-    · exact hpp.lowPool _ ((hiff _).mp (.inl hw)) hs
-    · exact hpp.lowPool _ ((hiff _).mp hw.poolMem) hs
+    · exact hpp.lowPool _ ((hiff _).mp ⟨hT, .inl hw⟩) hs
+    · exact hpp.lowPool _ ((hiff _).mp (hw.poolMem hT)) hs
     · rw [e] at hw; exact not_wakeSt_off hF h.sw (by omega) hw
   exact ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2,
     ⟨hpre2, hsh.inv.of_reads hk2 hreads, hrt2, htls, hcntOff, hnotJ⟩, hla2, hitW, hk2, hsm,
@@ -366,7 +366,7 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     fun q hq j hj hr ↦ hppFar q (.inr (.inr ⟨j, hj, hr⟩)) ((hiff q).mp hq),
     fun q hq ↦ ⟨ha.offRt (h.rtOff q (.inl hq)) (h.lowOk q hq).1, hkm q (h.lowOk q hq).1⟩,
     fun q hq ↦ ha.offRt (h.statOff q hq) (hstatM q hq), htopo,
-    fwords_pub hF h.sw (by decide) (fun q hq ↦ hppm.lowPool q hq) hs2 (by decide)⟩
+    fwords_pub hF h.sw (by decide) hT (fun q hq ↦ hppm.lowPool q hq) hs2 (by decide)⟩
 
 end
 
