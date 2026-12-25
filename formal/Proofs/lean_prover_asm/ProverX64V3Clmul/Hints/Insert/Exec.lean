@@ -1,8 +1,6 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
@@ -299,17 +297,17 @@ public section
 
 theorem ok_wE_T : edgeOkF 18 (σT (.var Reg64.rdx.idx)) entryC tC 2 wE.S0 lim0 = true ∧
     (entryC.dirty ++ lim0).all (covered (σT (.var Reg64.rdx.idx)) [] entryC tC) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_wT_P : edgeOkF 18 σTP tC pC 2 wT.S3 [(2, 0, 1)] = true ∧
-    tC.dirty.all (covered σTP [] tC pC) = true := by heavy_decide
+    tC.dirty.all (covered σTP [] tC pC) = true := by decide +kernel
 
-theorem ok_wT_ret : exitOk 80 tC.toCut wT.S2 (.var 16) limT = true := by heavy_decide
+theorem ok_wT_ret : exitOk 80 tC.toCut wT.S2 (.var 16) limT = true := by decide +kernel
 
 theorem ok_wP_P : edgeOkF 18 σPP pC pC 2 wP.S0 [] = true ∧
-    pC.dirty.all (covered σPP [] pC pC) = true := by heavy_decide
+    pC.dirty.all (covered σPP [] pC pC) = true := by decide +kernel
 
-theorem ok_wP_ret : exitOk 80 pC.toCut wP.S1 (.var 16) limP = true := by heavy_decide
+theorem ok_wP_ret : exitOk 80 pC.toCut wP.S1 (.var 16) limP = true := by decide +kernel
 
 end
 
@@ -337,119 +335,119 @@ end
 
 public section
 
-theorem ok_wE_M : callOk2 σM [(.rax, 29)] [] entryC mC 5 wE.S2 lim0 [] [] = true := by heavy_decide
-theorem ok_wM_14 : edgeOkF 18 σ14 mC l14C 5 wM.S1 [] = true := by heavy_decide
-theorem ok_wM_13 : edgeOkF 18 σ13 mC l13C 5 wM.S2 [] = true := by heavy_decide
-theorem ok_w13_13 : edgeOkF 18 σ13s l13C l13C 5 w13.S0 lim13 = true := by heavy_decide
-theorem ok_w13_14 : edgeOkF 18 σ13e l13C l14C 5 w13.S0 lim13 = true := by heavy_decide
-theorem ok_w14_14 : edgeOkF 18 σ14s l14C l14C 5 w14.S0 lim14 = true := by heavy_decide
+theorem ok_wE_M : callOk2 σM [(.rax, 29)] [] entryC mC 5 wE.S2 lim0 [] [] = true := by decide +kernel
+theorem ok_wM_14 : edgeOkF 18 σ14 mC l14C 5 wM.S1 [] = true := by decide +kernel
+theorem ok_wM_13 : edgeOkF 18 σ13 mC l13C 5 wM.S2 [] = true := by decide +kernel
+theorem ok_w13_13 : edgeOkF 18 σ13s l13C l13C 5 w13.S0 lim13 = true := by decide +kernel
+theorem ok_w13_14 : edgeOkF 18 σ13e l13C l14C 5 w13.S0 lim13 = true := by decide +kernel
+theorem ok_w14_14 : edgeOkF 18 σ14s l14C l14C 5 w14.S0 lim14 = true := by decide +kernel
 theorem ok_w14_C : callOk2 σC [(.rax, 33)] [] l14C cC 5 w14.S1 limCal [] [] = true := by
-  heavy_decide
-theorem ok_wC_F : callOk2 [] [] [] cC fC 5 wC.S2 lim0 [] [] = true := by heavy_decide
-theorem ok_wF_R : edgeOkF 18 σR0 fC rC 5 wF.S0 limF = true := by heavy_decide
-theorem ok_wR_R : edgeOkF 18 σRs rC rC 5 wR.S0 [] = true := by heavy_decide
-theorem ok_wR_K : edgeOkF 18 [] rC kC 5 wR.S0 [] = true := by heavy_decide
-theorem ok_wR_J : callOk2 [] [] [] rC jC 5 wR.S1 lim0 climI [] = true := by heavy_decide
-theorem ok_wJ_R : edgeOkF 18 σRs jC rC 5 wJ.S0 [] = true := by heavy_decide
-theorem ok_wJ_K : edgeOkF 18 [] jC kC 5 wJ.S0 [] = true := by heavy_decide
-theorem ok_wK_G : callOk2 [] [] [] kC gC 5 wK.S1 lim0 [] [] = true := by heavy_decide
+  decide +kernel
+theorem ok_wC_F : callOk2 [] [] [] cC fC 5 wC.S2 lim0 [] [] = true := by decide +kernel
+theorem ok_wF_R : edgeOkF 18 σR0 fC rC 5 wF.S0 limF = true := by decide +kernel
+theorem ok_wR_R : edgeOkF 18 σRs rC rC 5 wR.S0 [] = true := by decide +kernel
+theorem ok_wR_K : edgeOkF 18 [] rC kC 5 wR.S0 [] = true := by decide +kernel
+theorem ok_wR_J : callOk2 [] [] [] rC jC 5 wR.S1 lim0 climI [] = true := by decide +kernel
+theorem ok_wJ_R : edgeOkF 18 σRs jC rC 5 wJ.S0 [] = true := by decide +kernel
+theorem ok_wJ_K : edgeOkF 18 [] jC kC 5 wJ.S0 [] = true := by decide +kernel
+theorem ok_wK_G : callOk2 [] [] [] kC gC 5 wK.S1 lim0 [] [] = true := by decide +kernel
 theorem ok_wG_T : edgeOkF 18 (σT (.un .trunc .W32 (.var Reg64.rdx.idx))) gC tC 2 wG.S0 [] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The frame's growth at each edge: the source's dirty ranges and the leaf's writes in the frame
 and the `Index` are the target's dirty ranges. -/
-theorem cov_M : (entryC.dirty ++ lim0).all (covered σM [29] entryC mC) = true := by heavy_decide
-theorem cov_M14 : dirty2.all (covered σ14 [] mC l14C) = true := by heavy_decide
-theorem cov_M13 : dirty2.all (covered σ13 [] mC l13C) = true := by heavy_decide
-theorem cov_13 : dirty2.all (covered σ13s [] l13C l13C) = true := by heavy_decide
-theorem cov_1314 : dirty2.all (covered σ13e [] l13C l14C) = true := by heavy_decide
-theorem cov_14 : dirty2.all (covered σ14s [] l14C l14C) = true := by heavy_decide
+theorem cov_M : (entryC.dirty ++ lim0).all (covered σM [29] entryC mC) = true := by decide +kernel
+theorem cov_M14 : dirty2.all (covered σ14 [] mC l14C) = true := by decide +kernel
+theorem cov_M13 : dirty2.all (covered σ13 [] mC l13C) = true := by decide +kernel
+theorem cov_13 : dirty2.all (covered σ13s [] l13C l13C) = true := by decide +kernel
+theorem cov_1314 : dirty2.all (covered σ13e [] l13C l14C) = true := by decide +kernel
+theorem cov_14 : dirty2.all (covered σ14s [] l14C l14C) = true := by decide +kernel
 theorem cov_14C : (dirty2 ++ [(0, 0, 80), (1, 0, 24)]).all (covered σC [33] l14C cC) = true := by
-  heavy_decide
-theorem cov_CF : (dirty2 ++ lim0).all (covered [] [] cC fC) = true := by heavy_decide
-theorem cov_FR : (dirty2 ++ limF).all (covered σR0 [] fC rC) = true := by heavy_decide
-theorem cov_RR : dirty2.all (covered σRs [] rC rC) = true := by heavy_decide
-theorem cov_RK : dirty2.all (covered [] [] rC kC) = true := by heavy_decide
-theorem cov_RJ : (dirty2 ++ lim0 ++ climI).all (covered [] [] rC jC) = true := by heavy_decide
-theorem cov_JR : dirty2.all (covered σRs [] jC rC) = true := by heavy_decide
-theorem cov_JK : dirty2.all (covered [] [] jC kC) = true := by heavy_decide
-theorem cov_KG : (dirty2 ++ lim0).all (covered [] [] kC gC) = true := by heavy_decide
+  decide +kernel
+theorem cov_CF : (dirty2 ++ lim0).all (covered [] [] cC fC) = true := by decide +kernel
+theorem cov_FR : (dirty2 ++ limF).all (covered σR0 [] fC rC) = true := by decide +kernel
+theorem cov_RR : dirty2.all (covered σRs [] rC rC) = true := by decide +kernel
+theorem cov_RK : dirty2.all (covered [] [] rC kC) = true := by decide +kernel
+theorem cov_RJ : (dirty2 ++ lim0 ++ climI).all (covered [] [] rC jC) = true := by decide +kernel
+theorem cov_JR : dirty2.all (covered σRs [] jC rC) = true := by decide +kernel
+theorem cov_JK : dirty2.all (covered [] [] jC kC) = true := by decide +kernel
+theorem cov_KG : (dirty2 ++ lim0).all (covered [] [] kC gC) = true := by decide +kernel
 theorem cov_GT : dirty2.all (covered (σT (.un .trunc .W32 (.var Reg64.rdx.idx))) [] gC tC) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The calls' leaves: RSP at the return slot, the writes in the frame and the `Index`. -/
-theorem wE_S2_rsp : wE.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wE_S2_rsp : wE.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem wE_S2_rdi : wE.S2.reg .rdi = some (.bin .shl .W64 (.load 1 16 8) (.lit 5)) := by
-  heavy_decide
-theorem w14_S1_rsp : w14.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
-theorem wC_S2_rsp : wC.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
-theorem wR_S1_rsp : wR.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
-theorem wK_S1_rsp : wK.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
-theorem wE_S2_writes : writesWithin wE.S2 lim0 = true := by heavy_decide
-theorem w14_S1_writes : writesWithin w14.S1 limCal = true := by heavy_decide
-theorem wC_S2_writes : writesWithin wC.S2 lim0 = true := by heavy_decide
-theorem wR_S1_writes : writesWithin wR.S1 lim0 = true := by heavy_decide
-theorem wK_S1_writes : writesWithin wK.S1 lim0 = true := by heavy_decide
+  decide +kernel
+theorem w14_S1_rsp : w14.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem wC_S2_rsp : wC.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem wR_S1_rsp : wR.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem wK_S1_rsp : wK.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem wE_S2_writes : writesWithin wE.S2 lim0 = true := by decide +kernel
+theorem w14_S1_writes : writesWithin w14.S1 limCal = true := by decide +kernel
+theorem wC_S2_writes : writesWithin wC.S2 lim0 = true := by decide +kernel
+theorem wR_S1_writes : writesWithin wR.S1 lim0 = true := by decide +kernel
+theorem wK_S1_writes : writesWithin wK.S1 lim0 = true := by decide +kernel
 
 /-- The zeroing loops' stores: zero keys and exponents. -/
 @[expose] def ZW (S : SState) (r ns : Nat) : Bool :=
   (List.range ns).all fun s ↦ (List.range 8).all (fun i ↦ findWrite r (16 * s + i) S.mem == some (.lit 0, i)) &&
     (List.range 4).all fun i ↦ findWrite r (16 * s + 8 + i) S.mem == some (.lit 0, i)
 
-theorem w13_S0_zero : ZW w13.S0 5 8 = true := by heavy_decide
-theorem w14_S0_zero : ZW w14.S0 5 1 = true := by heavy_decide
-theorem w14_S1_zero : ZW w14.S1 5 2 = true := by heavy_decide
-theorem w13_S0_writes : writesWithin w13.S0 lim13 = true := by heavy_decide
-theorem w14_S0_writes : writesWithin w14.S0 lim14 = true := by heavy_decide
-theorem wM_writes : wM.S1.mem = [] ∧ wM.S2.mem = [] := by heavy_decide
-theorem wM_S1_writes : writesWithin wM.S1 [] = true := by heavy_decide
-theorem wM_S2_writes : writesWithin wM.S2 [] = true := by heavy_decide
+theorem w13_S0_zero : ZW w13.S0 5 8 = true := by decide +kernel
+theorem w14_S0_zero : ZW w14.S0 5 1 = true := by decide +kernel
+theorem w14_S1_zero : ZW w14.S1 5 2 = true := by decide +kernel
+theorem w13_S0_writes : writesWithin w13.S0 lim13 = true := by decide +kernel
+theorem w14_S0_writes : writesWithin w14.S0 lim14 = true := by decide +kernel
+theorem wM_writes : wM.S1.mem = [] ∧ wM.S2.mem = [] := by decide +kernel
+theorem wM_S1_writes : writesWithin wM.S1 [] = true := by decide +kernel
+theorem wM_S2_writes : writesWithin wM.S2 [] = true := by decide +kernel
 
 /-- `calloc`'s arguments. -/
-theorem w14_S1_args : w14.S1.reg .rdi = some n2S ∧ w14.S1.reg .rsi = some (.lit 1) := by heavy_decide
+theorem w14_S1_args : w14.S1.reg .rdi = some n2S ∧ w14.S1.reg .rsi = some (.lit 1) := by decide +kernel
 theorem w14_S1_hdr : (∀ i < 8, findWrite 1 (0 + i) w14.S1.mem = some (n2S, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) w14.S1.mem = some (.var 29, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) w14.S1.mem = some (n2S, i)) := by heavy_decide
+    (∀ i < 8, findWrite 1 (16 + i) w14.S1.mem = some (n2S, i)) := by decide +kernel
 
 /-- The old tags' `free`, the old slots' `free`. -/
-theorem wC_S2_rdi : wC.S2.reg .rdi = some (.load 1 32 8) := by heavy_decide
-theorem wK_S1_rdi : wK.S1.reg .rdi = some (.var 34) := by heavy_decide
+theorem wC_S2_rdi : wC.S2.reg .rdi = some (.load 1 32 8) := by decide +kernel
+theorem wK_S1_rdi : wK.S1.reg .rdi = some (.var 34) := by decide +kernel
 
 /-- The tags' new header and the length `0`. -/
 theorem wF_S0_hdr : (∀ i < 8, findWrite 1 (24 + i) wF.S0.mem = some (n2S, i)) ∧
     (∀ i < 8, findWrite 1 (32 + i) wF.S0.mem = some (.var 33, i)) ∧
     (∀ i < 8, findWrite 1 (40 + i) wF.S0.mem = some (n2S, i)) ∧
-    (∀ i < 8, findWrite 1 (48 + i) wF.S0.mem = some (.lit 0, i)) := by heavy_decide
-theorem wF_S0_writes : writesWithin wF.S0 limF = true := by heavy_decide
+    (∀ i < 8, findWrite 1 (48 + i) wF.S0.mem = some (.lit 0, i)) := by decide +kernel
+theorem wF_S0_writes : writesWithin wF.S0 limF = true := by decide +kernel
 
 /-- The re-insertion loop: no stores but the call's; the call's arguments, the old slot. -/
-theorem wR_S0_mem : wR.S0.mem = [] := by heavy_decide
-theorem wJ_S0_mem : wJ.S0.mem = [] := by heavy_decide
-theorem wG_S0_mem : wG.S0.mem = [] := by heavy_decide
+theorem wR_S0_mem : wR.S0.mem = [] := by decide +kernel
+theorem wJ_S0_mem : wJ.S0.mem = [] := by decide +kernel
+theorem wG_S0_mem : wG.S0.mem = [] := by decide +kernel
 theorem wR_S1_args : wR.S1.reg .rdi = some (.ptr 1 0) ∧ wR.S1.reg .rsi = some (.load 5 0 8) ∧
-    wR.S1.reg .rdx = some (.load 5 8 4) := by heavy_decide
+    wR.S1.reg .rdx = some (.load 5 8 4) := by decide +kernel
 
 /-- RSP at the growth's stop leaves. -/
-theorem wM_S0_rsp : wM.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
-theorem wC_S0_rsp : wC.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wM_S0_rsp : wM.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem wC_S0_rsp : wC.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The probe's stores, by leaf. -/
 theorem wT_S2_mem : wT.S2.mem =
     [lenW, ⟨3, 8, 4, .un .trunc .W32 (.var 22)⟩, ⟨3, 0, 8, .var Reg64.rsi.idx⟩, tagW] := by
-  heavy_decide
-theorem wT_S3_mem : wT.S3.mem = [tagW] := by heavy_decide
+  decide +kernel
+theorem wT_S3_mem : wT.S3.mem = [tagW] := by decide +kernel
 
 /-- RSP at the stop leaves: above the return slot of the call. -/
-theorem wE_S3_rsp : wE.S3.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wE_S3_rsp : wE.S3.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The entry walk's writes into the frame. -/
-theorem wE_S0_writes : writesWithin wE.S0 lim0 = true := by heavy_decide
-theorem wT_S0_rsp : wT.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
-theorem wT_S1_rsp : wT.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
-theorem wP_S0_mem : wP.S0.mem = [] := by heavy_decide
+theorem wE_S0_writes : writesWithin wE.S0 lim0 = true := by decide +kernel
+theorem wT_S0_rsp : wT.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem wT_S1_rsp : wT.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem wP_S0_mem : wP.S0.mem = [] := by decide +kernel
 theorem wP_S1_mem : wP.S1.mem =
     [lenW, ⟨2, 8, 4, .un .trunc .W32 (.var 22)⟩, ⟨2, 0, 8, .var Reg64.rsi.idx⟩] := by
-  heavy_decide
+  decide +kernel
 
 end
 

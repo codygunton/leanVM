@@ -2,9 +2,8 @@ module
 
 public import ProverX64V3Clmul.Hints.Extend.Blocks
 public import ProverX64V3Clmul.Hints.Contract
-public import ProverAsm.Heavy
 public import ProverAsm.Model.Hints.Equiv
-public meta import ProverAsm.Heavy
+import Common.Generator.PowN
 
 /-!
 # `GPow::extend`'s product and model step
@@ -108,7 +107,11 @@ public section
 /-- The step as the prologue computes it. -/
 abbrev stepV : BitVec 64 := mul64 1#64 27#64
 
-theorem g_pow_64 : (g ^ 64 : K) = K.ofBits 27 := by heavy_decide
+/-- By `powLoopN`, the kernel's native operations on words. -/
+theorem g_pow_64 : (g ^ 64 : K) = K.ofBits 27 := by
+  rw [show (g ^ 64 : K) = K.ofBits (powLoopN 64 1 2 64) from
+    K.pow_eq_ofBits_powLoopN 2 64 (by decide)]
+  exact congrArg K.ofBits (by decide +kernel)
 
 /-- **The step is `g^64`.** -/
 theorem kOf_step : kOf stepV = g ^ 64 := by

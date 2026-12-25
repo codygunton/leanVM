@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.New.Blocks
+import Common.Generator.PowN
 
 /-!
 # `GPow::new`: the powers' loop
@@ -28,7 +29,13 @@ public section
 theorem kOf_pows : kOf (BitVec.ofNat 64 2) = g ∧ kOf (BitVec.ofNat 64 4) = g ^ 2 ∧
     kOf (BitVec.ofNat 64 16) = g ^ 4 ∧ kOf (BitVec.ofNat 64 256) = g ^ 8 ∧
     kOf (BitVec.ofNat 64 65536) = g ^ 16 ∧ kOf (BitVec.ofNat 64 4294967296) = g ^ 32 := by
-  heavy_decide
+  have pow (e w : Nat) (he : e < 2 ^ 64) (hw : powLoopN 64 1 2 e = w) :
+      kOf (BitVec.ofNat 64 w) = g ^ e := by
+    subst hw
+    exact (K.pow_eq_ofBits_powLoopN 2 e he).symm
+  exact ⟨rfl, pow 2 4 (by decide) (by decide +kernel), pow 4 16 (by decide) (by decide +kernel),
+    pow 8 256 (by decide) (by decide +kernel), pow 16 65536 (by decide) (by decide +kernel),
+    pow 32 4294967296 (by decide) (by decide +kernel)⟩
 
 theorem kOf_one : kOf (BitVec.ofNat 64 1) = 1 := rfl
 

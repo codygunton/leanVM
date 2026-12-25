@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.GrowLoop
+import ProverAsm.Heavy
 
 /-!
 # `Index::insert` past half full, and `Index::insert` (x86-64)
