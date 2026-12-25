@@ -382,6 +382,48 @@ theorem call_c697_1 :
     wk697.S1.reg .rcx = some (.bin .add .W64 (.var 58) (.lit 1)) := by
   decide +kernel
 
+/-! ## The leaves of the parts' loop that write the frame alone
+
+The bodies of the walks are seen here only, so these checks stand here (`ExecOnce.LoopName0`, `LoopNext`, `LoopIds`). -/
+
+/-- `c514`'s leaf to 595 writes only the frame. -/
+theorem w514 : writesWithin wk514.S1 lim0 = true := by decide +kernel
+
+/-- The leaves at the end of a part write only the frame. -/
+theorem w835 : writesWithin wk835.S0 lim0 = true ∧ writesWithin wk835.S1 lim0 = true ∧
+    writesWithin wk841.S0 lim0 = true ∧ writesWithin wk841.S1 lim0 = true ∧ writesWithin wk849.S0 lim0 = true := by
+  decide +kernel
+
+/-- `c852`'s edge to the next part, the frame alone written. -/
+theorem ok_c852F : edgeOk2 [(55, .var 117), (68, .bin .add .W64 (.lit 56) (.var 117)), (71, .load 12 0 8)] c852 lp79 13
+    wk852.S0 lim0 = true := by
+  decide +kernel
+
+/-- `c800`'s edges without `reserve`, the frame alone written. -/
+theorem ok_c800F : edgeOk2 [(112, .var 66)] c800 c835 12 wk800.S1 lim0 = true ∧
+    edgeOk2 [(110, .lit 0), (111, .bin .shl .W64 (.var 89) (.lit 2)), (112, .var 66),
+      (113, .bin .add .W64 (.var 88) (.lit 0))] c800 c823 12 wk800.S2 lim0 = true := by
+  decide +kernel
+
+/-- The ids' loop's edges: its reads write the frame alone, its push also four bytes of region 12. -/
+theorem ok_idsF :
+    edgeOk2 [(115, .lit 4294967295), (119, .bin .add .W64 (.var 70) (.bin .mul .W64 (.var 112) (.lit 4)))]
+      c823 c817 12 wk823.S0 lim0 = true ∧
+    edgeOk2 [(114, .load 12 0 4), (118, .bin .add .W64 (.var 72) (.bin .mul .W64 (.load 12 0 4) (.lit 4)))]
+      c823 c831 12 wk823.S1 lim0 = true ∧
+    edgeOk2 [(115, .load 12 0 4), (119, .bin .add .W64 (.var 70) (.bin .mul .W64 (.var 112) (.lit 4)))]
+      c831 c817 12 wk831.S0 lim0 = true ∧
+    edgeOk2 [(112, .bin .add .W64 (.var 112) (.lit 1))] c817 c835 12 wk817.S0
+      [(0, 0, frameSize), (12, 0, 4)] = true ∧
+    edgeOk2 [(110, .bin .add .W64 (.lit 4) (.var 110)), (112, .bin .add .W64 (.var 112) (.lit 1)),
+      (113, .bin .add .W64 (.var 88) (.bin .add .W64 (.lit 4) (.var 110)))] c817 c823 12 wk817.S0
+      [(0, 0, frameSize), (12, 0, 4)] = true := by
+  decide +kernel
+
+/-- What 817 writes to `hint_streams`' slot. -/
+theorem push_memF : ∀ i < 4, findWrite 12 (0 + i) wk817.S0.mem = some (.un .trunc .W32 (.var 115), i) := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

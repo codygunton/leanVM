@@ -37,12 +37,7 @@ end
 
 public section
 
-/-- The leaves at the end of a part write only the frame. -/
-theorem w835 : writesWithin wk835.S0 lim0 = true ∧ writesWithin wk835.S1 lim0 = true ∧
-    writesWithin wk841.S0 lim0 = true ∧ writesWithin wk841.S1 lim0 = true ∧ writesWithin wk849.S0 lim0 = true := by
-  decide +kernel
-
-theorem ok_c852' : edgeOk2 σ492 c852 lp79 13 wk852.S0 lim0 = true := by decide +kernel
+theorem ok_c852' : edgeOk2 σ492 c852 lp79 13 wk852.S0 lim0 = true := ok_c852F
 
 section
 variable [Kraken.Labels] {E : Env}

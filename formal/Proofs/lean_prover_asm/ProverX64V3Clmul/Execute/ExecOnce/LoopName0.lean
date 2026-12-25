@@ -42,9 +42,6 @@ end
 
 public section
 
-/-- `c514`'s leaf to 595 writes only the frame. -/
-theorem w514 : writesWithin wk514.S1 lim0 = true := by decide +kernel
-
 theorem mul24 (n : Nat) : (BitVec.ofNat 64 n + BitVec.ofNat 64 n * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 =
     BitVec.ofNat 64 (24 * n) := by
   rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
