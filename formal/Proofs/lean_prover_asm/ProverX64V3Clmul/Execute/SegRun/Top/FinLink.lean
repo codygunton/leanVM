@@ -46,7 +46,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
-  StepsSite StepsApart stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
+  StepsSite StepsApart OutsSite stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
 open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
@@ -223,6 +223,37 @@ theorem AtFin.stepsApart (h : AtFin c s t yp p n es' bl own σ tb st) {it base :
   · exact not_inRange_of_apart aob nob nla hq
   · rintro ⟨b, hb, hin⟩
     exact not_inRange_of_apart (Or.symm (hbo b (hsb b hb))) nob (nbl b (hsb b hb)) hq hin
+
+/-- **The outputs' steps' `Vec`s at `AtFin`** (`OutsSite`): output `j` at `slot ob j`, `ob` and the
+count the cut's `base` and `L`, is an `OutAt` (`AtFin.model`), whose steps' `Vec` header at `560`
+(`OutAt.lanes`) gives its pointer at `568` and its length at `576`. -/
+theorem AtFin.outsSite (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64}
+    {L T : Nat} (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) :
+    ∃ ln nl, OutsSite base L ln nl st.data.dmem := by
+  obtain ⟨_, gs, _, ob, _, -, -, -, -, -, hout, -, -, h24, -, h16, -⟩ := h.model
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have key : ∀ j, ∃ v : BitVec 64 × Nat, j < L →
+      WordAt st.data.dmem (Pool.FinishCall.outA base j + 568#64) 8 v.1.toNat ∧
+      WordAt st.data.dmem (Pool.FinishCall.outA base j + 576#64) 8 v.2 := by
+    intro j
+    by_cases hj : j < L
+    · rw [eL] at hj
+      obtain ⟨⟨x, hx⟩, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
+      have e8 : SegRun.slot ob j + 560#64 + 8#64 = Pool.FinishCall.outA base j + 568#64 := by
+        rw [BitVec.add_assoc (SegRun.slot ob j) 560#64 8#64, ← BitVec.ofNat_add 560 8, eb]
+        rfl
+      have e16 : SegRun.slot ob j + 560#64 + 16#64 = Pool.FinishCall.outA base j + 576#64 := by
+        rw [BitVec.add_assoc (SegRun.slot ob j) 560#64 16#64, ← BitVec.ofNat_add 560 16, eb]
+        rfl
+      have hp := hx.lanes.2.1
+      have hn := hx.lanes.2.2.1
+      rw [e8] at hp
+      rw [e16] at hn
+      exact ⟨(x.lanes.ptr, _), fun _ ↦ ⟨hp, hn⟩⟩
+    · exact ⟨(0, 0), fun h' ↦ absurd h' hj⟩
+  choose v hv using key
+  exact ⟨fun j ↦ (v j).1, fun j ↦ (v j).2, fun j hj ↦ (hv j hj).1, fun j hj ↦ (hv j hj).2⟩
 
 /-- **The runtime's state at `AtFin`**, from `Sofar.rtPre`. -/
 theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ st.data.dmem := by
@@ -450,7 +481,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
-    (St : StepsSite σ st.data.dmem h0 len0 B0)
+    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     FinishPre c.rt (finS c) Sw Sd Sa Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ
@@ -465,7 +496,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
-    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) N
+    rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -492,14 +523,14 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
       st.data.dmem)
-    (St : StepsSite σ st.data.dmem h0 len0 B0)
+    (St : StepsSite σ st.data.dmem h0 len0 B0) (O : OutsSite base L ln nl st.data.dmem)
     (N : FinRest (finS c) Sw Sd Sr Sm Sap Sf c.R it cell base c.ra hc.ptr seg L P c.threads σ tbs off
       lines fx c.la h0 len0 ln nl tbk (c.ra + 48#64) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ FinishPost c.k c.rt (finS c) Sw Sd Sa Sr Sm Sap
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St N) h.base.at'.1 h.base.at'.2
+    (h.finishPre hcut hpre htb hs0 hchain PS hL hhdr hcnt F C St O N) h.base.at'.1 h.base.at'.2
     h.base.df
 
 end

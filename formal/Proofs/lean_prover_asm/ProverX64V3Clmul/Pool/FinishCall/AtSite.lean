@@ -83,6 +83,13 @@ structure StepsApart (sv : BitVec 64) (h0 : VecHdr) (base : BitVec 64) (L : Nat)
   svBlk : ∀ q, InRange sv 24 q → ¬ InRegions (h0.block 200) q
   outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
 
+/-- **The outputs' steps' `Vec`s** (output `j < L` at `outA base j`): its pointer `ln j` at `568`,
+its length `nl j` at `576` (`OutAt.lanes`). -/
+structure OutsSite (base : BitVec 64) (L : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat)
+    (d : DataMem) : Prop where
+  outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
+  outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
+
 /-- **`finish`'s read-only objects at the site**, the frame at `R` with `S` bytes of stack: the
 `call` words of the fixups' and the count pass's jobs' vtables (holding their trampolines, not
 wrapping, off the stack; the count pass's none of the runtime's and off its GOT slots) and the
@@ -152,7 +159,7 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
 /-- **`FinishPre`'s own facts beyond the frame's words, `steps`' header, the thread, the frame and
 the cut** (`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMask`, `wRows`, `hdr`,
 `stkLive`, `vtOff`'s scratch part (`cntVtScr` from `TlsLayout`, `TlsScratch` and `SlotsOffLive`),
-`StepsSite`'s and `StepsApart`'s). -/
+`StepsSite`'s, `StepsApart`'s and `OutsSite`'s). -/
 structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
@@ -166,8 +173,6 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   sap : Sap + 232 ≤ S
   sf : Sf + 8 ≤ S
   blkLine : ∀ b ∈ h0.block 200, ∀ i < T, b ≠ lineBlock (lines i)
-  outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
-  outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
   srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
   quiet : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
     Quiet R S it T σ tbs off lines fx L tot seg P d q
@@ -186,8 +191,8 @@ theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L
 reads (`steps` at `272`, the pair mask `2 ^ 55 - 2` at `984`, the outputs' end at `104`, the run's
 state `rs` at `120`, the `RowSet` at `992`), the run's counts (`P` of them at `tot`, the words at
 `rs + 32` and `rs + 40`), `steps`' header, block (`StepsSite`) and their place (`StepsApart`), the
-vtables' slots (`TlsLayout`; in no live block, `SlotsOffLive`), and the rest by dispatch
-(`FixRest`, `CntRest`, `FinRest`). -/
+outputs' steps' `Vec`s (`OutsSite`), the vtables' slots (`TlsLayout`; in no live block,
+`SlotsOffLive`), and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`). -/
 theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base rs tot : BitVec 64}
     {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
@@ -203,7 +208,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat) (hdr : VecHdrAt d sv h0 len0)
     (F : FixRest S Sw Sd R it cell base L T σ tbs off lines fx sb d)
     (C : CntRest S Sa R it base rs tot seg L P T σ tbs off lines cell d)
-    (St : StepsSite σ d h0 len0 B0) (Ap : StepsApart sv h0 base L)
+    (St : StepsSite σ d h0 len0 B0) (Ap : StepsApart sv h0 base L) (O : OutsSite base L ln nl d)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -261,8 +266,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   B0len := St.B0len
   blk := St.blk
   blkLine := fun b hb ↦ ⟨St.blkPos b hb, N.blkLine b hb⟩
-  outLn := N.outLn
-  outNl := N.outNl
+  outLn := O.outLn
+  outNl := O.outNl
   srcNw := N.srcNw
   quiet := N.quiet
   svNw := Ap.svNw
