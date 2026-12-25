@@ -44,6 +44,8 @@ structure LaunchFacts [Host] (c : Ctx) (r : Fx) (yp : WalkState GPow)
   /-- The pages' copy is apart from the outputs. -/
   outCopy : ∀ pp : BitVec 64, WordAt m.dmem (c.R + 784#64) 8 pp.toNat → ∀ b ∈ pagesBlk r.pages pp,
     Apart ob (584 * r.segs) b.1 b.2
+  /-- The segment workers' pools off `TABLE`, from `Ready`'s precondition. -/
+  poolsTable : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ ProverX64V3Clmul.Hints.TableMem r.tb q
   outVec : WordAt m.dmem (c.R + 528#64) 8 r.segs ∧ WordAt m.dmem (c.R + 536#64) 8 ob.toNat
   rbx : reg m .rbx = BitVec.ofNat 64 (584 * r.segs)
   parLo : ParLoAt m.dmem (c.R + 768#64) (parLo32 r.ow)
@@ -326,6 +328,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
         rw [e] at hb
         exact (List.pairwise_append.mp (List.pairwise_append.mp hdisj.2).2.1).2.2 _
           (List.mem_singleton_self _) b (List.mem_append_left _ hb)
+      poolsTable := fun q hq ↦ (hR.pre.segPools.2.byte hq).2.2.2.2.1
       outVec := ⟨h528, h536⟩
       rbx := (hA.m.regs .rbx _ rfl).trans (outsSize_eval hM.ghosts.segs)
       parLo := launch_parLo hA hT.par

@@ -100,6 +100,51 @@ theorem segJtTable_of_pre {x : WalkState GPow} {es : List ProverAsm.Model.Trace.
   exact Ends.apart_of_forall hn hbm.2.1 (segJt_pos hr) hbm.2.2.2.2.1 fun i hi hin ↦
     (hx i hi).2.2.2.1 (.inr ⟨g, rfl, b, hb, hin⟩)
 
+/-- **A read-only byte of the entry at a cut** (`Sofar`): data memory at the entry, off the call's
+stack, none of the runtime's, of what the run or a dispatch writes or of a live block, and off `TABLE`'s
+memory at the cut: it holds what it held, the runtime has not taken it and no live block holds it. -/
+theorem ro_of_sofar {lv : List Region}
+    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (so : Sofar c σ lv tb d) {q : BitVec 64}
+    (key : (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ ¬ c.σ0.own q ∧
+      ¬ WalkMem.WalkW c.m0 c.bl0 q ∧ ¬ c.E.writes c.m0 q ∧ ∀ b ∈ c.σ0.live, ¬ InRange b.1 b.2 q)
+    (htm : ¬ TableMem tb q) :
+    d.get? q = c.m0.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InRegions σ.live q := by
+  obtain ⟨hm, hs, ho, hw, he, hlv0⟩ := key
+  have hmapped : ¬ (c.m0.dmem.get? q).isNone := fun hn ↦ by
+    rw [Option.isNone_iff_eq_none.mp hn] at hm
+    exact absurd hm (by simp)
+  refine ⟨so.same q ?_, fun h ↦ ?_, ?_⟩
+  · rintro (h1 | h1 | (h1 | h1) | h1 | h1)
+    · exact ho h1
+    · refine hs ?_
+      unfold scratch InRange at h1
+      unfold scratchRet InRange
+      omega
+    · exact hw h1
+    · exact he h1
+    · exact htm h1
+    · exact hmapped h1
+  · rcases so.own q h with h1 | h1 | ⟨b, hb, hin⟩
+    · exact ho h1
+    · exact hmapped h1
+    · exact hw ⟨b, List.mem_append_right _ hb, hin⟩
+  · rintro ⟨b, hb, hin⟩
+    rcases (so.swap b).1 hb with ⟨hb0, -⟩ | hb'
+    · exact hlv0 b hb0 hin
+    rcases List.mem_append.1 hb' with hlv | htn
+    · rcases so.handed b hlv with hbl | hd
+      · exact hlv0 b (h0.live b hbl).1 hin
+      · obtain ⟨j, hj, e⟩ := ProverAsm.Runtime.InRange.offset hin
+        have hy := (hd.2.2 j hj).1
+        rw [e] at hy
+        rcases hy with hy | hy | ⟨b', hb0', hin'⟩
+        · exact ho hy
+        · exact hmapped hy
+        · exact hlv0 b' (h0.live b' hb0').1 hin'
+    · obtain ⟨g, e, hbt⟩ := Top.mem_tableNew htn
+      exact htm (.inr ⟨g, e, b, hbt, hin⟩)
+
 /-- **The jump tables at a cut of `segments::run`**, carried from the entry's precondition
 (`SegRunPre.segRo`, `roReads`) by `Sofar`: none of their bytes is one the call may change
 (`Sofar.same`), the runtime takes none (`Sofar.own`), and no block handed out since holds one
@@ -127,60 +172,22 @@ theorem segJt_of_sofar {lv : List Region}
     · exact NativeRustcX64.Apart.not_inRange (htb r hr).1 (hnw r hr) hd.2.1 hi h1
     · exact NativeRustcX64.Apart.not_inRange ((htb r hr).2 g rfl b hb) (hnw r hr)
         (hd.2.2.2.2.2.2.2.1 b hb).2.2 hi hin
-  have hmapped : ∀ q, InRegions segJtRegions q → ¬ (c.m0.dmem.get? q).isNone := fun q hq hn ↦ by
-    have h1 := (key0 q hq).1
-    rw [Option.isNone_iff_eq_none.mp hn] at h1
-    exact absurd h1 (by simp)
-  have hsame : ∀ q, InRegions segJtRegions q → d.get? q = c.m0.dmem.get? q := by
-    intro q hq
-    obtain ⟨-, hs, ho, hw, he, -⟩ := key0 q hq
-    refine so.same q ?_
-    rintro (h1 | h1 | (h1 | h1) | h1 | h1)
-    · exact ho h1
-    · refine hs ?_
-      unfold scratch InRange at h1
-      unfold scratchRet InRange
-      omega
-    · exact hw h1
-    · exact he h1
-    · exact htm q hq h1
-    · exact hmapped q hq h1
+  have ro := fun q hq ↦ ro_of_sofar h0 so (key0 q hq) (htm q hq)
   refine
     { entries := SegWalk.Loop.segJtAt_agree h0.segRo.1.2.2.2.2.2.2 fun r hr q hq ↦
-        hsame q ⟨r, hr, hq⟩
+        (ro q ⟨r, hr, hq⟩).1
       noWrap := hnw
       got := fun r hr ↦ (h0.segRo.2.1 r (segRunRoRegions_of_segJt hr)).2.2.1
       offTable := fun r hr ↦ (htb r hr).1
-      own := fun q hq ho ↦ ?_
-      offLive := ?_
+      own := fun q hq ↦ (ro q hq).2.1
+      offLive := fun q hq ↦ (ro q hq).2.2
       off := fun q hq hA ↦ ?_ }
-  · obtain ⟨-, -, ho0, hw, -, -⟩ := key0 q hq
-    rcases so.own q ho with h1 | h1 | ⟨b, hb, hin⟩
-    · exact ho0 h1
-    · exact hmapped q hq h1
-    · exact hw ⟨b, List.mem_append_right _ hb, hin⟩
-  · rintro q hq ⟨b, hb, hin⟩
-    obtain ⟨-, -, ho0, -, -, hlv0⟩ := key0 q hq
-    rcases (so.swap b).1 hb with ⟨hb0, -⟩ | hb'
-    · exact hlv0 b hb0 hin
-    rcases List.mem_append.1 hb' with hlv | htn
-    · rcases so.handed b hlv with hbl | hd
-      · exact hlv0 b (h0.live b hbl).1 hin
-      · obtain ⟨j, hj, e⟩ := ProverAsm.Runtime.InRange.offset hin
-        have hy := (hd.2.2 j hj).1
-        rw [e] at hy
-        rcases hy with hy | hy | ⟨b', hb0', hin'⟩
-        · exact ho0 hy
-        · exact hmapped q hq hy
-        · exact hlv0 b' (h0.live b' hb0').1 hin'
-    · obtain ⟨g, e, hbt⟩ := Top.mem_tableNew htn
-      exact htm q hq (.inr ⟨g, e, b, hbt, hin⟩)
-  · rcases hA with hk | hs
-    · obtain ⟨r, hr, hin⟩ := hq
-      refine h0.roReads q ⟨r, ?_, hin⟩ hk
-      unfold segRunImageRegions
-      exact List.mem_append_right _ (List.mem_append_left _ (segRunRoRegions_of_segJt hr))
-    · exact (key0 q hq).2.1 hs
+  rcases hA with hk | hs
+  · obtain ⟨r, hr, hin⟩ := hq
+    refine h0.roReads q ⟨r, ?_, hin⟩ hk
+    unfold segRunImageRegions
+    exact List.mem_append_right _ (List.mem_append_left _ (segRunRoRegions_of_segJt hr))
+  · exact (key0 q hq).2.1 hs
 
 section Cut
 

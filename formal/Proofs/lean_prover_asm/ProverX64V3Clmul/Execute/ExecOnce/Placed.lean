@@ -130,6 +130,15 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     mCr _ (List.mem_append_right _ List.mem_cons_self)
   have hvt : (addrOf vtableLabel + 32#64, 8) ∈ segRunImageRegions :=
     mCr _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  -- A list of the regions, placed.
+  have placed : ∀ {rs : List Region}, (∀ r ∈ rs, r ∈ segRunImageRegions) →
+      RoPlaced E S σ bl tb m rs := fun hs r hr ↦
+    have hr' := hs r hr
+    ⟨hS.mapped r hr', hS.noWrap r hr', hS.got r hr', fun i hi ↦
+      ⟨offS r hr' i hi, hS.notOwned _ (inR r hr' i hi), offW _ (inR r hr' i hi),
+        offTM _ (inR r hr' i hi), (hE _ (inR r hr' i hi)).1, (hE _ (inR r hr' i hi)).2,
+        fun b hb hin ↦ notIn_of_apart (hS.noWrap r hr') (hLM b hb).2.1 (hS.offLive r hr' b hb)
+          (inRange_off0 hi) hin⟩⟩
   exact {
     roTable := offT mRo
     constsTable := offT mCr
@@ -148,14 +157,8 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     runRoApart := fun p hp ↦
       have hp' := inRegions_sub mRr hp
       ⟨offW p hp', offTM p hp', (hE p hp').1⟩
-    segRo := fun r hr ↦
-      have hr' := mSr r hr
-      ⟨hS.mapped r hr', hS.noWrap r hr', hS.got r hr', fun i hi ↦
-        ⟨offS r hr' i hi, hS.notOwned _ (inR r hr' i hi), offW _ (inR r hr' i hi),
-          offTM _ (inR r hr' i hi), (hE _ (inR r hr' i hi)).1, (hE _ (inR r hr' i hi)).2,
-          fun b hb hin ↦ notIn_of_apart (hS.noWrap r hr') (hLM b hb).2.1 (hS.offLive r hr' b hb)
-            (inRange_off0 hi) hin⟩⟩
-    pools := fun p hp ↦ offW p (inRegions_sub mPl hp)
+    segRo := placed mSr
+    pools := placed mPl
     roReads := hK }
 
 /-- **The links' table, where empty, is at the static group**: the `Mem` at `ma`'s control pointer (`696`), with

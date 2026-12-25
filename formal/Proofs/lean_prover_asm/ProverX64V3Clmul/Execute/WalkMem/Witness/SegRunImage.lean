@@ -217,6 +217,9 @@ theorem segRunImage_w : SegRunImage wmem where
   runRo := runRo_w
   segRo := segRunRoAt_w
   groupPool := groupPool_w
+  segPools :=
+    have h := pools_w (S := 0) (by decide) (hi := 0) (by decide)
+    ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, (segConsts_w (S := 0) (by decide) (hi := 0) (by decide)).1⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

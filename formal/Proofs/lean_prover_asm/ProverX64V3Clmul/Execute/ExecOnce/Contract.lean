@@ -8,6 +8,7 @@ public import ProverAsm.Model.Segments.LoopsCounts
 public import ProverAsm.Model.Segments.Exec
 public import ProverAsm.Model.Segments.SegMachine
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Worker.PoolsAt
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunShim
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
@@ -228,6 +229,33 @@ def segRunImageRegions [Kraken.Labels] : List Region :=
   roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
     (segRunRoRegions ++ SegWalk.segPoolRegions)
 
+/-- **The read-only regions `rs` at `segments::run`'s call**, as `SegRunPre.segRo` places its own:
+each data memory, not wrapping, apart from the GOT slots, off the stack, none of its bytes the
+runtime's, written by the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment
+(`E.reads`), `TABLE`'s or in a live block. -/
+def RoPlaced [Host] (E : DispatchEnv) (S : Nat) (σ : RtState) (bl : List Region)
+    (tb : Option GPowHdr) (m : MachineData) (rs : List Region) : Prop :=
+  ∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+    ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
+
+/-- A byte of such regions. -/
+theorem RoPlaced.byte [Host] {E : DispatchEnv} {S : Nat} {σ : RtState} {bl : List Region}
+    {tb : Option GPowHdr} {m : MachineData} {rs : List Region} (h : RoPlaced E S σ bl tb m rs)
+    {q : BitVec 64} (hq : InRegions rs q) :
+    (m.dmem.get? q).isSome ∧ ¬ scratchRet m (S + segRunFrame) q ∧ ¬ σ.own q ∧ ¬ WalkW m bl q ∧
+      ¬ TableMem tb q ∧ ¬ E.writes m q ∧ ¬ E.reads m q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
+  obtain ⟨r, hr, hin⟩ := hq
+  obtain ⟨hm, -, -, hx⟩ := h r hr
+  have hi : (q - r.1).toNat < r.2 := hin
+  have e : r.1 + BitVec.ofNat 64 (q - r.1).toNat = q := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  rw [← e]
+  exact ⟨hm _ hi, hx _ hi⟩
+
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
 builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
@@ -329,6 +357,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
         ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧
         ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)) ∧
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
+  /-- The segment workers' constant pools: their bytes and where they lie, for
+  `SegRun.WorkerPre.pools` and `segConsts`. Producer: `SegRunImage.segPools`, `SegRunPlaced.pools`. -/
+  segPools : SegWalk.SegPoolsAt m.dmem ∧ RoPlaced E S σ bl tb m SegWalk.segPoolRegions
 
 /-- **A region of `SegRunPre`'s other read-only objects** (`segRunRoRegions`): data memory, not
 wrapping, off the stack and none of it the runtime's (the callees' `Area` form). -/

@@ -14,9 +14,8 @@ what both entries give: from the launch's memory `d` and the runtime `σ` there,
 changed since the launch; the bytes the launch leaves (`AtLaunch`) are data memory, not the
 runtime's and off the worker's stack. It says nothing of how the dispatch was made.
 
-- `PoolsRo`: the segment workers' constant pools (`SegWalk.segPoolRegions`) at the launch. OPEN:
-  `segments::run`'s precondition places them (`wOk`) but does not give their bytes. Producer: the
-  image's read-only data, `ExecOnceStatics` (`segRunImageRegions` has their regions);
+- `PoolsRo`: the segment workers' constant pools (`SegWalk.segPoolRegions`) at the launch;
+  `poolsRo_of`: from the entry's precondition (`SegRunPre.segPools`), carried by `Sofar`;
 - `roAt_walk`: the workers' read-only data (`walkConsts`, `segConsts`) at the launch: safe, off
   `TABLE`, the call's blocks, the plan's shared reads and `Ch`;
 - `AtWorker.area`, `AtWorker.offTable`: such a region at the worker's entry.
@@ -38,17 +37,10 @@ open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 @[expose] public section
 
 /-- **The segment workers' constant pools at the launch**: their bytes; safe, off `TABLE`, the
-call's blocks `lv` and the bytes `Ch`. OPEN (the module doc). -/
+call's blocks `lv` and the bytes `Ch`. -/
 structure PoolsRo [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
     (lv : List Region) (Ch : BitVec 64 → Prop) : Prop where
-  over : ∀ l ∈ [SegWalk.overPoolLabel, SegWalk.linkPoolLabel],
-    BytesAt d (addrOf l) SegWalk.poolBytes ∧ (addrOf l).toNat % 16 = 0
-  unwritten : BytesAt d (addrOf SegWalk.unwrittenLabel) (List.replicate 32 0)
-  cache : HashTable.PoolsAt d SegWalk.cachePools
-  cacheDisj : ProverAsm.Statement.TranscriptTier.Disjoint
-    (HashTable.poolRegions SegWalk.cachePools)
-  seg : HashTable.PoolsAt d SegWalk.segConsts
-  pos : ∀ r ∈ SegWalk.segPoolRegions, 0 < r.2
+  bytes : SegWalk.SegPoolsAt d
   noWrap : ∀ r ∈ SegWalk.segPoolRegions, NoWrap r.1 r.2
   at' : ∀ q, InRegions SegWalk.segPoolRegions q → Safe c σ d q ∧ ¬ TableMem tb q ∧
     ¬ InRegions lv q ∧ ¬ Ch q
@@ -90,6 +82,22 @@ variable [Host] {c : Ctx} {σ σ1 : RtState} {tb : Option GPowHdr} {d : DataMem}
 
 /-! ## The read-only data at the launch -/
 
+/-- **The segment workers' constant pools at the launch** (`PoolsRo`), from the entry's precondition,
+carried by `Sofar`; `htm`: `LaunchFacts.poolsTable`. -/
+theorem poolsRo_of
+    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (hso : Sofar c σ lv tb d) (htm : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ TableMem tb q)
+    (hch : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ Ch q) : PoolsRo c σ tb d lv Ch := by
+  have key := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦ h0.segPools.2.byte hq
+  have ro := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦
+    have ⟨k1, k2, k3, k4, _, k6, _, k8⟩ := key q hq
+    SegRun.Launch.ro_of_sofar h0 hso ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
+  refine ⟨h0.segPools.1.of_agree fun q hq ↦ (ro q hq).1,
+    fun r hr ↦ (h0.segPools.2 r hr).2.1, fun q hq ↦ ⟨⟨⟨(ro q hq).2.1, ?_⟩, (key q hq).2.1⟩,
+      htm q hq, fun ⟨b, hb, hin⟩ ↦ (ro q hq).2.2 ⟨b, hso.live_of_lv hb, hin⟩, hch q hq⟩⟩
+  rw [(ro q hq).1]
+  exact (key q hq).1
+
 omit [Host] in
 /-- The segment workers' pools among `walkConsts` and `segConsts`: the rest is constant data the
 call's callees read. -/
@@ -115,7 +123,7 @@ theorem roAt_walk (hL : Layout c)
       fun ⟨b, hb, hin⟩ ↦ hso.lv_not_constRead h0 hb (hc q hq) hin,
       h0.roReads q ⟨r, hi, hq⟩, hch q (hc q hq)⟩⟩
   have pool : ∀ r ∈ SegWalk.segPoolRegions, RoAt c σ tb d lv Ch r := fun r hr ↦
-    ⟨hP.pos r hr, hP.noWrap r hr, fun q hq ↦ by
+    ⟨SegWalk.segPoolRegions_pos r hr, hP.noWrap r hr, fun q hq ↦ by
       obtain ⟨h1, h2, h3, h4⟩ := hP.at' q ⟨r, hr, hq⟩
       refine ⟨h1, h2, h3, h0.roReads q ⟨r, ?_, hq⟩, h4⟩
       unfold segRunImageRegions

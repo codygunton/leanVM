@@ -55,7 +55,7 @@ structure ChOff [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n :
     (lo hi : Nat) : Prop where
   const : ∀ q, ConstRead c q → ¬ Ch q
   jt : ∀ q, InRegions SegRun.segJtRegions q → ¬ Ch q
-  low : ∀ q, InRange (addrOf SegRun.ownLowLabel) 4 q → ¬ Ch q
+  pools : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ Ch q
   run : ∀ q, InRange c.ra 288 q → ¬ Ch q
   blk : ∀ b ∈ lv, b ≠ outBlock c n ob → (∀ i < yp.1.pages, b ≠ (pg i, pageBytes)) →
     ∀ q, InRange b.1 b.2 q → ¬ Ch q
@@ -109,6 +109,12 @@ theorem AtWorker.env (H : AtWorker c σ tb d Ch segs S σ1 m) {bp : BitVec 64} {
   sv := H.fw h.sv 1072 (add2 rfl) (by decide) (by decide)
   cv := H.fw h.cv 1080 (add2 rfl) (by decide) (by decide)
   pl := H.fw h.pl 1088 (add2 rfl) (by decide) (by decide)
+
+/-- **The segment workers' constant pools at the launch.** -/
+theorem LIn.poolsRo (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
+    (hch : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ Ch q) :
+    PoolsRo c σ tb st.data.dmem (bl ++ own) Ch :=
+  poolsRo_of L.pre0 L.launch.base.sofar (fun q hq ↦ L.tb ▸ L.facts.poolsTable q hq) hch
 
 /-! ## The call's blocks -/
 
