@@ -74,30 +74,16 @@ theorem frame_word_byte {d : DataMem} {o o8 v i : Nat} (ho : o8 = o + 8)
 /-- **The frame is the call's stack with its return address** (`scratchRet` of the entry). -/
 theorem frame_scratchRet {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem}
     (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : InRange (c.R - 8#64) 2456 q) :
-    scratchRet c.m0 (c.S + segRunFrame) q := by
-  obtain ⟨hsb, hR8, -, h3, h4⟩ := h.toNats
-  have hn := segRunFrame_eq
-  unfold NoWrap at h4
-  have hR8' : (c.R - 8#64).toNat + 2456 ≤ 2 ^ 64 := by rw [hR8]; omega64
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hR8', hR8] at hq
-  unfold scratchRet
-  have hsb' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)).toNat =
-      (rspOf c.m0).toNat - (c.S + segRunFrame) := hsb
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb']; omega64), hsb']
-  omega64
+    scratchRet c.m0 (c.S + segRunFrame) q :=
+  h.frame_stack hq
 
 /-- **A live block is apart from the frame** (`Sofar.stackLive`: off the call's stack). -/
 theorem frame_apart_live {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem}
     (h : Sofar c σ lv tb d) {x : Region} (hx : x ∈ σ.live) :
     Apart (c.R - 8#64) 2456 x.1 x.2 := by
   obtain ⟨-, hnw, -, hlt, hpos, -⟩ := h.apart.2.2 x hx
-  obtain ⟨hsb, -, -, h3, h4⟩ := h.toNats
   have hsl := h.stackLive x hx
-  have hsb' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)).toNat =
-      (rspOf c.m0).toNat - (c.S + segRunFrame) := hsb
-  unfold NoWrap at h4
-  have hnwS : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) := by
-    unfold NoWrap; rw [hsb']; omega64
+  have hnwS := h.stack_noWrap
   refine apart_of_not_inRange (by decide) hpos fun i hi hin ↦ ?_
   have hs := frame_scratchRet h hin
   unfold scratchRet at hs

@@ -23,7 +23,7 @@ variable {T : Type} [GPowTable T] [SharedGPowTable T]
 
 /-- **What segment `c`'s facts read** (`SegRan`): output `c`'s bytes at `slot base c`, its blocks
 `bl`, the kit's reads and read-only data, the `32` bytes of each cell the segment owns. -/
-def SegFoot (K : WalkKit T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
+@[expose] def SegFoot (K : WalkKit T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
     (pg : Nat → BitVec 64) (bl : List Region) (q : BitVec 64) : Prop :=
   InRange (slot base c) outBytes q ∨ InRegions bl q ∨ K.reads q ∨ InRegions K.ro q ∨
     ∃ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k ∧ InRange (cellAddr pg k) 32 q
