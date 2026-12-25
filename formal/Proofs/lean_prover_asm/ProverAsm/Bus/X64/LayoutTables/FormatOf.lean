@@ -102,7 +102,11 @@ private theorem read_ok {S : Nat} {σ : RtState} {m : MachineData} {out a : BitV
   have hap' : Apart a n out 24 := by
     unfold Apart at hap ⊢
     omega
-  exact ⟨hm, ho.1, fun i hi ↦ ⟨hown i hi, not_scratchRet_of_offStack hst ho (inRange_add hi),
+  have hin : ∀ i < n, InRange a n (a + BitVec.ofNat 64 i) := fun i hi ↦ by
+    unfold InRange
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+  exact ⟨hm, ho.1, fun i hi ↦ ⟨hown i hi, not_scratchRet_of_offStack hst ho (hin i hi),
     Apart.not_inRange hap' ho.1 hout hi⟩⟩
 
 /-! ## The contract -/
@@ -192,8 +196,8 @@ theorem formatPost_of {m m' : MachineData}
   have u := @ProverAsm.Bus.X64.usizeAt_of_wordAt
   have hb : (Buf.mk cap ptr).block 1 = eb := by
     rcases heb with ⟨h0, he⟩ | ⟨h0, he⟩ <;> simp [Buf.block, h0, he]
-  refine ⟨σ', ⟨cap, ptr⟩, hpost, ⟨u c0 (by omega), u c8 ptr.isLt, u c16 (by omega), hle, hcap, hptr, hby⟩, ?_,
-    ?_, hdf⟩
+  refine ⟨σ', ⟨cap, ptr⟩, hpost, ⟨u c0 (Nat.lt_trans hcap (by decide)), u c8 ptr.isLt, u c16 (by omega), hle, hcap,
+    hptr, hby⟩, ?_, ?_, hdf⟩
   · rw [hb]
     refine ⟨hhand, ?_, List.Perm.of_eq hlive⟩
     rcases heb with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp
