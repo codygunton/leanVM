@@ -373,6 +373,48 @@ theorem wBcmp_cov :
     (cBcmp.dirty ++ Serial.writable).all (covered [(46, .load 13 376 8)] [] cBcmp cSeeds0) = true := by
   decide +kernel
 
+/-- **`wSteps`'s leaves at `cCmp` and at the call copy output `j`'s `next_free`** (its word `280`,
+four bytes) into the frame's word `88` (region `0`'s `96`), which `wCmp` compares. -/
+theorem wSteps_store88 :
+    (∀ i < 4, findWrite 0 (96 + i) wSteps.S1.mem = some (.load 13 280 4, i)) ∧
+    (∀ i < 4, findWrite 0 (96 + i) wSteps.S2.mem = some (.load 13 280 4, i)) := by
+  decide +kernel
+
+/-- **`wVecB16`'s stores** into `B`'s window (region `15`): entry `u` the word at `40 u + 32` of
+the streams' window (region `14`, stream `u`'s `next`), sixteen at each leaf; nothing else. -/
+theorem wVecB16_stores :
+    (∀ u < 16, ∀ i < 8, findWrite 15 (8 * u + i) wVecB16.S0.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    (∀ u < 16, ∀ i < 8, findWrite 15 (8 * u + i) wVecB16.S1.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    (∀ u < 16, ∀ i < 8, findWrite 15 (8 * u + i) wVecB16.S2.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    writesWithin wVecB16.S0 [(15, 0, 128)] = true ∧ writesWithin wVecB16.S1 [(15, 0, 128)] = true ∧
+    writesWithin wVecB16.S2 [(15, 0, 128)] = true := by
+  decide +kernel
+
+/-- **`wVecB4`'s stores**: four entries at each leaf, as `wVecB16_stores`. -/
+theorem wVecB4_stores :
+    (∀ u < 4, ∀ i < 8, findWrite 15 (8 * u + i) wVecB4.S0.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    (∀ u < 4, ∀ i < 8, findWrite 15 (8 * u + i) wVecB4.S1.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    writesWithin wVecB4.S0 [(15, 0, 32)] = true ∧ writesWithin wVecB4.S1 [(15, 0, 32)] = true := by
+  decide +kernel
+
+/-- **`wOneB`'s store**: one entry (both leaves share their state `wOneB.S0`). -/
+theorem wOneB_stores :
+    (∀ u < 1, ∀ i < 8, findWrite 15 (8 * u + i) wOneB.S0.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
+    writesWithin wOneB.S0 [(15, 0, 8)] = true := by
+  decide +kernel
+
+/-- **The copy loops' frame ranges lie in their targets' dirty ranges** (`B`'s window, region
+`15`, is outer memory, not a dirty range). -/
+theorem loopB_cov :
+    (cVecB16.dirty ++ Serial.writable).all (covered wVecB16_σ0 [] cVecB16 cVecB16) = true ∧
+    (cVecB16.dirty ++ Serial.writable).all (covered wVecB16_σ1 [] cVecB16 cOneB) = true ∧
+    (cVecB16.dirty ++ Serial.writable).all (covered wVecB16_σ2 [] cVecB16 cVecB4) = true ∧
+    (cVecB4.dirty ++ Serial.writable).all (covered wVecB4_σ0 [] cVecB4 cVecB4) = true ∧
+    (cVecB4.dirty ++ Serial.writable).all (covered wVecB4_σ1 [] cVecB4 cOneB) = true ∧
+    (cOneB.dirty ++ Serial.writable).all (covered wOneB_σ0 [] cOneB cOneB) = true ∧
+    (cOneB.dirty ++ Serial.writable).all (covered [] [] cOneB cCmp) = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Merge
