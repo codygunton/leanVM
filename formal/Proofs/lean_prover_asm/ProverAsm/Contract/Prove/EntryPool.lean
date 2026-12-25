@@ -71,7 +71,7 @@ theorem staticsOk_pool (h : StaticsOk σ tb cell off M d) (hs : StaticsMemSafe �
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions := by
   obtain ⟨-, hp, -, -, -, hn, -, -, -, hM⟩ := h
-  rcases hp with ⟨hu, -, hw, hnw, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
+  rcases hp with ⟨hu, -, hw, hnw, -, -, -, line, htl, -⟩ | ⟨T, pool, wp, sc, h0, ho, hr, hro, hMp⟩
   · obtain ⟨hmap, hnwp, hgot, -⟩ := hi.1 _ pool_mem
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
   · exact .inr ⟨T, pool, wp, sc, h0, ho, ⟨hr, hs.cellsGot fun p hp ↦ hMp p (.inr hp)⟩, hro⟩
