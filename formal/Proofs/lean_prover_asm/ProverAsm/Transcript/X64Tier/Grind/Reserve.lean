@@ -81,7 +81,7 @@ include he
 `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes, the `WORKER_ID` word. -/
 theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome := by
-  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0, -⟩, -⟩ := he.ready
+  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0, -⟩, -⟩ := he.ready.1
   rcases h with h | h | h | h | h
   · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q h
   · obtain ⟨i, hi, rfl⟩ := InRange.exists h
@@ -124,7 +124,7 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
   · obtain ⟨hg, hmap⟩ := reads_shared he hrt h
     exact ⟨shared_rt he hg hmap hrt hf,
       fun ⟨r, hr, hin⟩ => (he.shared q hg).1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-  · exact ⟨((hrt.2.2.1.2.2.2.1 i hi).2.2.2 q h).1, fun hr => he.scratch q
+  · exact ⟨((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2 q h).1, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
 
 end
@@ -489,8 +489,8 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
           exact absurd this (by decide)
         · exact (he.shared q hg).1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
       · rcases hby with h' | h' | h'
-        · exact ((hrt1.2.2.1.2.2.2.1 i hi).2.2.2 q h).1 h'
-        · have hm0 := (he.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
+        · exact ((hrt1.2.2.1.1.2.2.2.1 i hi).2.2.2 q h).1 h'
+        · have hm0 := (he.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
           rw [eq_add_off] at hm0
           have := hk01 _ hm0
           rw [Option.isNone_iff_eq_none] at h'

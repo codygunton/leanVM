@@ -327,7 +327,7 @@ theorem poolLim_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : C
   change (A.regions g)[26]? = some (b, sz) at hrb
   rw [R.regions_some hA26, hpool] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
+  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
   refine ⟨x.toNat - pool.toNat, by omega, phOffB_iff.mp (hall _ (List.mem_range'_1.mpr ⟨by omega, by omega⟩)), ?_⟩
   exact BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
 
@@ -477,7 +477,7 @@ theorem QPl.statics {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T poo
     WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ NoPanic d := by
   obtain ⟨h1, -⟩ := h
   split at h1
-  · obtain ⟨_, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -⟩ := h1
+  · obtain ⟨_, ⟨⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -⟩, -⟩ := h1
     exact ⟨ht, hp8, hnp⟩
   · obtain ⟨d0, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -, -, hst, -⟩ := h1
     refine ⟨ht.of_agree fun j hj => hst _ (.inr (.inl (.inl (inRange_offQ (by

@@ -459,8 +459,8 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2) fun e => ?_,
     fun b hb => (hnl b hb).elim (hlo b) id,
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun b => b ≠ mb) (fun b hb hF => hkl b hb hF)
-      (fun lines hpr i hi h0 => hne _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr.2.2.2.1 i hi).1.2.1,
-        (hpr.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
+      (fun lines hpr i hi h0 => hne _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr.1.2.2.2.1 i hi).1.2.1,
+        (hpr.1.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
       (fun x hx hf => (hG x hx).elim (fun h => PoolFoot.not_stack hpre h hf)
         fun h => R.heap_not_pool hpre (hmH _ h) hf)
       (fun _ _ ⟨q, hq, hm⟩ e => by

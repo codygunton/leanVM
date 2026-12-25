@@ -329,7 +329,7 @@ theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.KeepsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hv : VecSpecs k := ⟨const_spec hp, row_spec hp, group_spec hp, vz_spec hp⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
@@ -354,8 +354,8 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
-      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
-  (fillTrampoline_live hp rt tbs off hS y vt cell Ready c hc σ lines m hm).mono
+      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun hcg c hc σ lines m hm ↦
+  (fillTrampoline_live hp rt tbs off hS y vt cell Ready hcg c hc σ lines m hm).mono
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end

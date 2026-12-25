@@ -86,13 +86,13 @@ theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : 
     · exact hreg ⟨_, List.mem_append_right _ RX.Pre.win_mem, hw⟩
     · exact (h.shared.1 _ hpm) (.inl (inRange_add_lt hi))
     · exact ho ho'
-    · have := RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1)
+    · have := RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1)
         (inRange_add_lt (N := topoBytes) hi)
       rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
     · obtain ⟨s, hs, hqs⟩ := RX.Pre.lines_sc hl
       exact hreg ⟨s, List.mem_append_left _ hs, hqs⟩
   have htopo : TopologyAt X.T d :=
-    ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1 fun i hi ↦ hinv.same _ (htopoC i hi)
+    ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1.1 fun i hi ↦ hinv.same _ (htopoC i hi)
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := ProverX64V3Clmul.Runtime.TopologyAt.counts htopo
   have hitIn : InRange X.it 1 X.it := by simp [InRange]
   obtain ⟨hitR, hitO, hitG⟩ := h.region_byte RX.Pre.it_mem hitIn

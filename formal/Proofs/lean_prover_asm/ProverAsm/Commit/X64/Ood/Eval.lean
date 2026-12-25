@@ -346,7 +346,7 @@ theorem scratch_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
   rintro q ⟨r, hr, hin⟩
   obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
   rw [List.mem_range] at hi
-  have hts := hready.2.2.2.1 i hi
+  have hts := hready.1.2.2.2.1 i hi
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
   · have hm := hts.1.2.2.2.2.2.2.2.2.1 _ hin

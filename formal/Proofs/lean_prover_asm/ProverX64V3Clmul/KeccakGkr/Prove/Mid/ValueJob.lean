@@ -288,7 +288,7 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
     (ht : ValueTrampSpec rt S tbs off cell dtp) {E : VEnv} {M : VModel}
     (hnw : NoWrap E.slots (128 * M.T)) (hap : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p)
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) (c w0 : Nat) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) :
+    (lines : Nat → BitVec 64 × Nat) (hcg : CellsGot M.T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S M.T (vJob E M) cell c w0 m ∧ VInv dtp E M m.dmem ∧
         AllReady M.T (vJob E M) c (fun _ _ ↦ True) m.dmem ∧
@@ -304,7 +304,7 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
     hd M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
       (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True) h.1
       ((ht E M _ hcell).in (fun _ ↦ rfl) _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
-      h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 m
+      h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 hcg m
       ⟨a1, a2, a3, a4, a5, a6, a7, a8, fun _ _ ↦ trivial⟩
 
 end

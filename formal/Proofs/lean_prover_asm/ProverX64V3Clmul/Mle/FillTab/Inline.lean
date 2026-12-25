@@ -154,7 +154,7 @@ theorem inline_path (hp : Placed code k)
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 htpos σc linesc d1
+  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 htpos σc linesc hdisp.cellsGot d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1,
       fun p hp ↦ hp.elim (fun hJ ↦ h.offRt hpre (.inl hJ))
         fun hs ↦ h.offRt hpre (.inr (hpre.callee_scratchRet hrsp1 hT hs))⟩) fun st2 h2 ↦ ?_

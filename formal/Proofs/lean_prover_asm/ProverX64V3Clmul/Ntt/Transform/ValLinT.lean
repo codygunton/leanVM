@@ -38,9 +38,9 @@ theorem JobSpecInLive.weaken [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → Bi
     (hI : ∀ d, Inv' d → Inv d) (hR : ∀ c d, Inv' d → Ready' c d → Ready c d)
     (he : ∀ c d, ClaimOf T job.tasks c → Inv' d → Ready' c d → eff c d = eff' c d) :
     JobSpecInLive rt S T tbs off job cell Inv' J Ready' eff' Same H Fresh Live := by
-  intro c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hinv, hrdy, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩
+  intro hcg c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hinv, hrdy, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩
   have heq := he c m.dmem hc hinv hrdy
-  refine (h c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hI _ hinv, hR c _ hinv hrdy, hdf⟩, hhp, hrt, htls,
+  refine (h hcg c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hI _ hinv, hR c _ hinv hrdy, hdf⟩, hhp, hrt, htls,
     hoff⟩, hfr⟩).mono fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, heq ▸ hs, hso⟩, hrest⟩, hpost⟩
@@ -57,10 +57,10 @@ theorem JobSpecInLive.weaken2 [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → B
     (hIR : ∀ c d, ClaimOf T job.tasks c → Inv' d → Ready' c d → Inv d ∧ Ready c d)
     (he : ∀ c d, ClaimOf T job.tasks c → Inv' d → Ready' c d → eff c d = eff' c d) :
     JobSpecInLive rt S T tbs off job cell Inv' J Ready' eff' Same H Fresh Live := by
-  intro c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hinv, hrdy, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩
+  intro hcg c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hinv, hrdy, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩
   have heq := he c m.dmem hc hinv hrdy
   obtain ⟨hI, hR⟩ := hIR c m.dmem hc hinv hrdy
-  refine (h c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hI, hR, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩).mono
+  refine (h hcg c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hI, hR, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩).mono
     fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, heq ▸ hs, hso⟩, hrest⟩, hpost⟩
@@ -79,10 +79,10 @@ theorem JobSpecInLive.of_outside [Host] {rt : Runtime} {S T : Nat} {tbs : Nat �
     (hconv : ∀ c d0, ClaimOf T job.tasks c → Inv d0 → Ready c d0 → ∀ d d', SameOutside d d' C →
       base d' (eff c d0) → base d (eff c d0)) :
     JobSpecInLive rt S T tbs off job cell Inv J Ready eff base H Fresh Live := by
-  intro c hc σ lines m hpre
+  intro hcg c hc σ lines m hpre
   have hinv := hpre.1.1.2.2.2.2.2.2.2.1
   have hrdy := hpre.1.1.2.2.2.2.2.2.2.2.1
-  refine (h c hc σ lines m hpre).mono fun _ hpo ↦ hpo.imp_left ?_
+  refine (h hcg c hc σ lines m hpre).mono fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, ⟨d', hdd, hb⟩, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, hconv c m.dmem hc hinv hrdy d d' hdd hb, hso⟩, hrest⟩, hpost⟩
 

@@ -117,12 +117,13 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
   have hst : ∀ q, DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q → ¬ PoolMem X.pool X.wp X.T X.m0.dmem q →
       (X.m0.dmem.get? q).isSome → m'.dmem.get? q = X.m0.dmem.get? q :=
     fun q hq hnp hmq ↦ hi.same q (h.reads_not_chg hq hnp hmq)
-  have htopo : TopologyAt X.T m'.dmem := ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1 fun i hi' ↦ by
+  have htopo : TopologyAt X.T m'.dmem := ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1.1 fun i hi' ↦ by
     have hq : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
       .inr (.inl (inRange_add_lt hi'))
     exact hst _ hq (fun hp ↦ (h.shared.1 _ hp) (.inl (inRange_add_lt hi')))
-      (RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1) (inRange_add_lt (N := topoBytes) hi'))
-  obtain ⟨w0, hw0, hlt⟩ := h.ready.2.2.1
+      (RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1)
+        (inRange_add_lt (N := topoBytes) hi'))
+  obtain ⟨w0, hw0, hlt⟩ := h.ready.1.2.2.1
   have hcell : WordAt m'.dmem X.cell 8 w0 := hw0.of_agree fun i hi' ↦
     hst _ (.inr (.inr (.inr (.inl (inRange_add_lt hi'))))) (h.poolPre.cellApart i hi') (hw0.1 i hi')
   -- The pool's memory is none of the runtime's.
@@ -134,12 +135,12 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
     · cases hx
     · exact hn i hi' rfl
   refine ⟨σ', lc, ⟨⟨hi.rtAt, fun b hb hnb _ ↦ hi.live b hb hnb,
-    ⟨htopo, h.poolPre.of_pool hpool harr hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩,
+    ⟨⟨htopo, h.poolPre.of_pool hpool harr hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩, h.ready.2⟩,
     fun q hq ↦ (hpm q).mp hq, fun i hi' q hq ↦ .inl (hi.newLines i hi' q hq),
     fun b hb hnb q hq ↦ .inl (hi.newLive b hb hnb q hq), ?own⟩, hsv, hdf, ?same⟩, hi.newIn⟩
   case offLive =>
     -- the pool's blocks stay live: a block holding a byte of the pool's memory is no scratch line
-    obtain ⟨⟨-, -, -, -, -, -, hT1⟩, -, -, -, hcl, hcnw, hPL⟩ := h.ready
+    obtain ⟨⟨-, -, -, -, -, -, hT1⟩, -, -, -, hcl, hcnw, hPL⟩ := h.ready.1
     refine ⟨hcl, hcnw, hPL.of_agree hT1 harr fun b hb ⟨q, hin, hq⟩ ↦ hi.live b hb fun hsc ↦ ?_⟩
     obtain ⟨i, hi', rfl⟩ := List.mem_map.mp hsc
     exact (h.reads (.inl hq)).2.2.2 ⟨_, List.mem_append_left _ (RX.Pre.line_mem (List.mem_range.mp hi')), hin⟩

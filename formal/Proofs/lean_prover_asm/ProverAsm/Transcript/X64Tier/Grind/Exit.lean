@@ -396,7 +396,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
     · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
+      exact shared_rt he (.inl (.inl h0)) (he.ready.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
@@ -557,7 +557,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
     · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
+      exact shared_rt he (.inl (.inl h0)) (he.ready.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]

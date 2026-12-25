@@ -334,7 +334,8 @@ theorem regions_site_rt [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
@@ -347,7 +348,7 @@ theorem regions_site_rt [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
-    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
+    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
       fun _ _ ↦ trivial⟩).mono ?_
   refine fun st hpo ↦ hpo.imp_left ?_
@@ -368,14 +369,15 @@ theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (RegionsPost f n S σ T lines) :=
-  fun m hP ↦ (regions_site_rt hd hn h hinv hjob m hP).mono fun _ hpo ↦
+  fun m hP ↦ (regions_site_rt hd hn h hinv hjob hcg m hP).mono fun _ hpo ↦
     hpo.imp_left fun ⟨hpc, hsp, hpost, _⟩ ↦ ⟨hpc, hsp, hpost⟩
 
 end

@@ -87,7 +87,8 @@ theorem drain_in {Sd : Nat} {A Fresh : BitVec 64 → Prop} (hd : DrainSpecRaceFr
     (hHR : HeapReads J H) (hcf : Confined eff W R cell) (hif : InvFrame Inv W) (hrf : ReadyFrame Ready W)
     (his : InvSame Same Inv) (hrs : ReadySame Same Ready) (hff : FreeFrame eff Inv Ready Free)
     (hrace : RaceFree W R A) (hat : AtomicWords A) (hcom : CommuteUpTo Same eff)
-    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
+    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧ (DrainIn rt Sd T tbs off job Inv J Ready H Bf σ lines m ∧
         ∀ p, RtMem σ T lines m.dmem p → Fresh p))
@@ -97,7 +98,7 @@ theorem drain_in {Sd : Nat} {A Fresh : BitVec 64 → Prop} (hd : DrainSpecRaceFr
         m m') := by
   rintro m ⟨hpre, ⟨hinv, hall, hhp, hrt, htls, hoff, hsJ, hstk, hcnt⟩, hfr⟩
   refine (hd T job 0 w0 eff Same B P W R A Inv J Ready Free σ tbs lines H Fresh hu hjob hHR hcf
-    hif hrf his hrs hff hrace hat hcom m ⟨hpre, hinv, hall, hhp, hrt, htls, hoff, hsJ, hfr⟩).mono
+    hif hrf his hrs hff hrace hat hcom hcg m ⟨hpre, hinv, hall, hhp, hrt, htls, hoff, hsJ, hfr⟩).mono
     fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   have hran := (ProverX64V3Clmul.Runtime.DrainPost.ranInOrder hu hcom hpost).1
@@ -202,7 +203,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       have e : gotAddr l + BitVec.ofNat 64 i = q := by unfold InRange at hin; bv_omega
       rw [e]; exact hs
     · have hs : dc.X.Shared lines st.data.dmem q := .inl (.inl hq)
-      exact ⟨hI.mapped q hs, (hI.own q hs).1, hI.got hs⟩
+      exact ⟨hI.mapped q hs, (hI.own q hs).1, hI.got (.inr hq)⟩
     · have hs := (hf.out_stack hq).1
       refine ⟨hI.stkMapped _ hs, hI.stkOwn _ hs, fun l hl i hi hin ↦ hI.stkGot l hl i hi ?_⟩
       have e : gotAddr l + BitVec.ofNat 64 i = q := by unfold InRange at hin; bv_omega
@@ -430,6 +431,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     (hstk : ∀ q, segK.Stk dc q → scratch c.m0 (c.S + segRunFrame) q)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ dc.S) (hSw : Sw + 8 ≤ dc.S)
     (hwake : FutexWakeSpec Sw) (hd : DrainSpecRaceFree dc.rt Sd dc.X.cell dc.X.off)
+    (hcg : CellsGot dc.X.T dc.X.tbs dc.X.off)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hBf : ∀ q, InRegions (bl ++ own) q ∨ TableMem tb q →
       ¬ segK.Stk dc q ∧ ¬ dc.X.Shared lines st.data.dmem q)
@@ -481,7 +483,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
         Inv J Ready H (fun q ↦ InRegions (bl ++ own) q ∨ TableMem tb q) σ lines m ∧
       ∀ q, RtMem σ dc.X.T lines m.dmem q → Fresh q)
     (fun m hm ↦ (drain_in (w0 := dc.X.w0) (σ := σ) (lines := lines) hd hu hjob hHR hcf hif hrf his hrs
-        hff hrace hat hcom hBfJ m hm).mono fun _ h ↦ h.imp_left (by
+        hff hrace hat hcom hBfJ hcg m hm).mono fun _ h ↦ h.imp_left (by
       rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
       exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
     hpreJ hWpW hEnv hFoot

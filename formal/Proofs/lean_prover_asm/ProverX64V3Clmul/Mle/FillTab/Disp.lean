@@ -96,7 +96,7 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
       (inRange_add (a := X.it) (n := 1) (i := 0) (by decide) (by decide) |> fun h ↦ by rwa [BitVec.add_zero] at h))))),
     fun hT ↦ (h.pool hT).of_agree (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl (.inl ⟨hT, h⟩))
       fun h ↦ hpb q (.inl h))) fun q hq ↦ hown q (.inl (.inl ⟨hT, hq⟩)),
-    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_⟩
+    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_, h.cellsGot⟩
   · obtain ⟨hs, hl, hd, hc⟩ := h.tls i hi
     have hcell : ∀ q, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q → X.Shared lines d q :=
       fun q hq ↦ .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
@@ -184,7 +184,7 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
       · exact (h.pool hm.1).itApart (eq_of_inRange_one hi ▸ hm.2)
       · exact (hap q hm).2.1 hc) (hown _ (.inr (.inl (inRange_self _)))),
     fun hT ↦ (h.pool hT).of_pool (hpa hT) (harr hT) fun q hq ↦ hown q (.inl ⟨hT, hq⟩),
-    htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell⟩
+    htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell, h.cellsGot⟩
   · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
     refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]

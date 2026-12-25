@@ -404,7 +404,8 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hok : FillOk y)
     (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -416,7 +417,7 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl) (fill_confined mul hok hcell)
     (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
+    (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
       fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

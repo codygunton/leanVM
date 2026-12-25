@@ -151,7 +151,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   have hl := hb.loc
   obtain ⟨σr, hσ⟩ := hq1.rt
   obtain ⟨hrt, -, hlo, ⟨L, hpr, hLi, -⟩, -, -, -, hx1⟩ := id hσ
-  have hPA : PoolAt pool wp T m0.dmem := hpre.2.2.2.1.2.1.pool
+  have hPA : PoolAt pool wp T m0.dmem := hpre.2.2.2.1.1.2.1.pool
   have hT1 : ∀ x, InRange (g taskG) 1 x → x = g taskG := fun x hx => by
     obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     obtain rfl : j = 0 := by omega
@@ -277,15 +277,15 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   have hPl : PlNow σ0 m0 T pool wp cell sc a σ' st2.data.dmem := by
     have hw0 := hdisp.pub.w0
     rw [hXT] at hw0
-    refine ⟨L', ⟨?_, ?_, ⟨Xd.w0, by rw [← hXcell]; exact hdisp.pub.cellW, hw0⟩, hent.2.1, hpr.2.2.2.2.1,
-      hpr.2.2.2.2.2.1, ProverAsm.Runtime.PoolLive.of_agree hpr.2.2.2.2.2.2 (by omega)
-        (fun q hq => (hak2 q hq).trans (hak q hq).symm) hpl⟩, hent.2.2, hak2⟩
+    refine ⟨L', ⟨⟨?_, ?_, ⟨Xd.w0, by rw [← hXcell]; exact hdisp.pub.cellW, hw0⟩, hent.2.1, hpr.1.2.2.2.2.1,
+      hpr.1.2.2.2.2.2.1, ProverAsm.Runtime.PoolLive.of_agree hpr.1.2.2.2.2.2.2 (by omega)
+        (fun q hq => (hak2 q hq).trans (hak q hq).symm) hpl⟩, hpr.2⟩, hent.2.2, hak2⟩
     · rw [← hXT]; exact hdisp.pub.topo
     · by_cases h2 : 2 ≤ T
       · have := hdisp.pool (hXT ▸ h2)
         rwa [hXp, hXwp, hXT, hXit, hXcell, hA.p.2.task] at this
       · refine (PoolReady.keepL hpr hsv.2 hso (fun q hq hfp => ?_) hent.2.1 hpl
-          fun q hq => PoolLive.notOwn hpr.2.2.2.2.2.2 hpl hs.1.2.1.1 hq).2.1
+          fun q hq => PoolLive.notOwn hpr.1.2.2.2.2.2.2 hpl hs.1.2.1.1 hq).1.2.1
         rcases hq with hq | hq | hq | ⟨h2', -⟩
         · exact foot_not_pool hpre hSr hl hr hrt hpr hfp (.inr (.inl hq))
         · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hfp
@@ -318,7 +318,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact hDq (.inr (ParkerW.poolMem hPA h')) hin
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQP.dispatch hpre hSr hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
-    hpr.2.2.2.1 hLi hne ⟨σ', L', hs, hsv, hso, ⟨hPl, hak2⟩, hX' σ' hent.1⟩ hWa hWc hWF
+    hpr.1.2.2.2.1 hLi hne ⟨σ', L', hs, hsv, hso, ⟨hPl, hak2⟩, hX' σ' hent.1⟩ hWa hWc hWF
     fun i hi q hc => foot_not_pool hpre hSr hl hr hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
 
 /-- **`q_eqTableS`'s `hout` and `hclimW` at a call site** from the leaf's call ranges `clim`: `out`
@@ -349,7 +349,7 @@ theorem eqTable_ranges (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS 
     rw [hle]
     refine ⟨qo, hqo, g 24, 3072, h8 ▸ e8, ?_, ?_⟩ <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
   · obtain ⟨r, hr, hrc⟩ := hpl hT
-    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
+    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
     obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     refine ⟨(r, 0, poolBytes), hrc, pool, poolBytes, hr, ?_, ?_⟩ <;> dsimp only <;>
       rw [toNat_add_ofNat _ _ (by omega)] <;> omega
@@ -380,7 +380,7 @@ theorem poolLim_in (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut
   change (A.regions g)[26]? = some (b, sz) at hrb
   rw [R.regions_some hA26, hpool] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
+  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
   have e : x = pool + BitVec.ofNat 64 (x.toNat - pool.toNat) :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   rw [e]

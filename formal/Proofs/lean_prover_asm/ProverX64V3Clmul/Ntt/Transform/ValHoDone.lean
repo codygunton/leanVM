@@ -81,14 +81,14 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
   have cellRt : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
       ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
     intro i hi q hq
-    have ht := hPR.2.2.2.1
+    have ht := hPR.1.2.2.2.1
     rintro (h1 | h1 | ⟨j, hj, h1⟩)
     · exact ((ht i hi).2.2.2 q hq).1 h1
     · obtain ⟨k, hk, rfl⟩ := eq_add_of_inRange hq
       exact not_isNone_of_isSome ((ht i hi).1.2.2.2.2.2.2.2.2.1 k hk) h1
     · by_cases hij : i = j
       · subst hij
-        exact ((ht i hi).2.2.2 q hq).2.2 h1
+        exact ((ht i hi).2.2.2 q hq).2 h1
       · exact (ht i hi).2.2.1 j hj hij q (.inl hq) (.inr h1)
   have cellNL : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
       ¬ NewLive c.σ σc c.T c.sc.lines lines q := by
@@ -123,7 +123,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
     rcases hr with h1 | h1 | ⟨i, hi, h1⟩
     · exact hown h1
-    · exact not_isNone_of_isSome (hPR.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
+    · exact not_isNone_of_isSome (hPR.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
     · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
   -- a byte the dispatches so far may have written: what code that dispatches may, in no block new at the head
@@ -151,7 +151,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
           have : 0 < (lineBlock (lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
           unfold lineBlock at this
           exact Nat.pos_of_mul_pos_left this
-        exact live_not_both hl0 hb ((hD.2.2.1.2.2.2.1 i hi).2.1 hpos) (hnl i hi) hin hl
+        exact live_not_both hl0 hb ((hD.2.2.1.1.2.2.2.1 i hi).2.1 hpos) (hnl i hi) hin hl
   -- a byte off `transform`'s writes, off what code that dispatches may write or in a block new and kept: `e`'s
   have agree : ∀ q, q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel → ¬ c.Wr q → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
       (NewLive c.σ σ' c.T c.sc.lines lines' q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d1.dmem q)) → d1.dmem.get? q = e.get? q := by

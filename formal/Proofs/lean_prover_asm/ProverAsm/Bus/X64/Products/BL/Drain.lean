@@ -131,7 +131,7 @@ theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
-    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1.pool h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
@@ -229,7 +229,7 @@ theorem counter_inLim (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : 
     {x : BitVec 64} (hx : InRange (pool + BitVec.ofNat 64 poolCounter) 8 x) :
     InLim (A.envAt k g d) [(o0, 128, 136)] x := by
   obtain ⟨h1, h2⟩ := sub_off (o := 128) (by decide) hx
-  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
+  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
   have e := ProverX64V3Clmul.Runtime.addr_of_sub' pool x
   have hx' : x.toNat = pool.toNat + (x - pool).toNat := by
     conv_lhs => rw [← e]
@@ -279,7 +279,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hBs : Std (c787 t.val) := cB_std
   let env := (c782 t.val).envAt k g st.data
   have hlo := hb.loc
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hall := okPool t.val t.isLt
   simp only [Bool.and_eq_true] at hall
   have hok' := List.all_eq_true.mp hall.1.1.2 l hl
@@ -461,7 +461,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     refine ⟨callee_stackOk hpre hSd hlo hr hk0, ?_,
       ProverX64V3Clmul.Runtime.TopologyAt.of_agree htop fun _ hi =>
         hstat _ (.inr (.inl (.inl (ProverAsm.Commit.X64.inRange_add _ hi)))),
-      hpre.2.2.2.1.2.1.pool.2.2.2.1, hcnt, ⟨hd0, hdata, hvt, htasks, hslot⟩, hw, hwT, hm.df.trans hb.df⟩
+      hpre.2.2.2.1.1.2.1.pool.2.2.2.1, hcnt, ⟨hd0, hdata, hvt, htasks, hslot⟩, hw, hwT, hm.df.trans hb.df⟩
     rw [hr, toNat_sub_ofNat (by omega)]
     have := hl.1
     omega
@@ -472,7 +472,8 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     exact inRange_add_self (by unfold poolBytes poolCounter; omega)
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
     (Qc := fun m d => NextPost y cur (DrainFrame Sr σ T L) m d ∧ ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' m d)
-    (fun m hm' => next_site hdr hjob hnok hcell (vt := nlVt.1) m hm') ⟨hdpre, hinv, RtAtM.rtAt hrt, hts, hoff, hsep⟩
+    (fun m hm' => next_site hdr hjob hnok hcell (vt := nlVt.1) hpre.2.2.2.1.2 m hm')
+    ⟨hdpre, hinv, RtAtM.rtAt hrt, hts, hoff, hsep⟩
     (σ := []) (res := []) (p := 26) (lim := [(9, 0, 8)]) (clim := [(o0, 128, 136)]) hok (by decide) (by decide)
     (fun q hq => ?_)
     (Rc := fun x => RtFoot σ (Sr + drainFrame) st1.data x ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) ∨

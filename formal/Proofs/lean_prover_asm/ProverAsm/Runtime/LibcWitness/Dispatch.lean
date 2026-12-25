@@ -313,14 +313,15 @@ theorem claimLive_keep {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {dtp
     {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {Fresh : BitVec 64 → Prop}
-    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh) :
+    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
+    (hcg : CellsGot T tbs dtpoff) :
     ClaimLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh fun σ lines σ' lines' _ ↦
       KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H → NewLiveIn σ σ' T lines lines' [] := by
   by_cases hK : KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H
-  · exact fun cl hc σ lines m hm => (hK cl hc σ lines m hm.1).mono fun _ h =>
+  · exact fun cl hc σ lines m hm => (hK hcg cl hc σ lines m hm.1).mono fun _ h =>
       h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
         ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6⟩
-  · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
+  · exact fun cl hc σ lines m hm => (hJob hcg cl hc σ lines m hm).mono fun _ h =>
       h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _⟩ =>
         ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
 
@@ -330,10 +331,11 @@ theorem claimLive_heap {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {dtp
     {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {Fresh : BitVec 64 → Prop}
-    (hJob : JobSpecInLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh (LiveInHeap T H)) :
+    (hJob : JobSpecInLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh (LiveInHeap T H))
+    (hcg : CellsGot T tbs dtpoff) :
     ClaimLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh fun σ lines σ' lines' d ↦
       NewLiveIn σ σ' T lines lines' (H d) :=
-  fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
+  fun cl hc σ lines m hm => (hJob hcg cl hc σ lines m hm).mono fun _ h =>
     h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _, g6⟩ => ⟨g1, g2, σ', lines', g3, g4, g5, g6.1⟩
 
 /-- **`drain` meets its contract**, both routes: its one claim (or none) is a tiling in every
@@ -343,17 +345,17 @@ them and its scratch lines (`NewLiveIn`); for a linearizable job, the claim's `L
 blocks live after it by the job's heap and the scratch lines (`NewLiveIn`). -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
-  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ hcg _
       ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl (claimLive_keep hJob)
+    Eventually.mono (drain_run hp hdf hU.refl (claimLive_keep hJob hcg)
         (fun _ _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left fun h' =>
         let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩ :=
           drainDone_post h' _ (O := Reorder) Reorder.refl
         ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩,
-   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ hcg _
       ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl (claimLive_heap hJob)
+    Eventually.mono (drain_run hp hdf hU.refl (claimLive_heap hJob hcg)
         (fun _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left fun h' =>
         let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩ :=

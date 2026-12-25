@@ -808,14 +808,14 @@ theorem AtFin.hdr_run (h : AtFin c s t yp p n es' bl own σ tb st) (tb' : Tbl) {
   (`Sofar.objsLive`); the vtables' slots and the TLS descriptor, regions of `finishRoRegions`
   (`AtFin.roOffLive`); the statics, `IN_TASK`, `WORKER_ID` and the workers' cells by the pool's
   invariant (`OffLive`, `hol`);
-- the cells off the GOT slots: `TlsScratch` (`PoolSite.tls`);
+- the cells off the GOT slots: `hcg`, a fact about their addresses alone, which the caller has from where
+  the run got its workers (`CellsFrom.cellsGot`: a pool that was ready, or the pool's setup);
 - the `RowSet`'s words none of the vtables' slots or the TLS descriptor (`ro_notRun`), nor of the
   statics or `WORKER_ID` (`hra`: the `Run` apart from them). -/
 theorem AtFin.appFixed (h : AtFin c s t yp p n es' bl own σ tb st)
     (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    (htb : OffTable tb finishRoRegions) {it cell : BitVec 64} {w0 : Nat} {tbs : Nat → BitVec 64}
-    {off : Nat} {lines : Nat → BitVec 64 × Nat}
-    (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
+    (htb : OffTable tb finishRoRegions) {it cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
+    (hcg : CellsGot c.threads tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q) :
     Pool.FinishCall.AppFixed σ it cell c.threads tbs off (c.ra + 48#64) := by
@@ -829,7 +829,7 @@ theorem AtFin.appFixed (h : AtFin c s t yp p n es' bl own σ tb st)
       (List.mem_cons_of_mem _ List.mem_cons_self)))))
   have hrO : (c.ra, SegRun.runBytes) ∈ objRegions c :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  refine ⟨fun q hq hl ↦ ?_, fun i hi q hq ↦ ((PS.tls i hi).2.2.2 q hq).2.1, fun tb' q hq ↦ ?_⟩
+  refine ⟨fun q hq hl ↦ ?_, fun i hi q hq ↦ (hcg i hi).at_byte hq, fun tb' q hq ↦ ?_⟩
   · obtain ⟨b, hb, hin⟩ := hl
     rcases hq with ⟨t, hh | hv⟩ | hs | hi | hc | hx | hsc
     · exact not_inRange_of_apart (h.base.sofar.objsLive _ hrO b hb) hnwR
@@ -882,7 +882,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat}
     {B0 : List UInt8} {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
-    (hL : TlsLayout c.threads it cell tbs off)
+    (hL : TlsLayout c.threads it cell tbs off) (hcg : CellsGot c.threads tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
     (hEr : 2 ≤ c.threads → ∀ pp wq, PoolAt pp wq c.threads st.data.dmem →
@@ -907,7 +907,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align)
     (h.finEnv hpre htb).roSite (h.finEnv hpre htb).appRo
-    (h.appFixed hpre htb PS hol hra) hL (h.slotsOffLive hpre htb) hs.la wMask hs.ra (h.wEnd hcut.head)
+    (h.appFixed hpre htb hcg hol hra) hL (h.slotsOffLive hpre htb) hs.la wMask hs.ra (h.wEnd hcut.head)
     rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
     (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) (fun _ hw ↦ h.appRowSet hw)
     h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)
@@ -937,7 +937,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
-    (hL : TlsLayout c.threads it cell tbs off)
+    (hL : TlsLayout c.threads it cell tbs off) (hcg : CellsGot c.threads tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
     (hEr : 2 ≤ c.threads → ∀ pp wq, PoolAt pp wq c.threads st.data.dmem →
@@ -954,7 +954,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut hpre htb PS hL hol hra hEr hhdr hcnt F C St O hsrc hlo N) h.base.at'.1
+    (h.finishPre hcut hpre htb PS hL hcg hol hra hEr hhdr hcnt F C St O hsrc hlo N) h.base.at'.1
     h.base.at'.2 h.base.df
 
 end

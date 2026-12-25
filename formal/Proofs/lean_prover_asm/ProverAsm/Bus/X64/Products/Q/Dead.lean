@@ -75,7 +75,7 @@ theorem QPl.words {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool 
       WordAt d (pool + BitVec.ofNat 64 poolWorkersLen) 8 T ∧ wp.toNat + workerBytes * T ≤ 2 ^ 64 := by
   obtain ⟨h1, -⟩ := h
   split at h1
-  · obtain ⟨_, ⟨htop, hpp, -⟩, -⟩ := h1
+  · obtain ⟨_, ⟨⟨htop, hpp, -⟩, -⟩, -⟩ := h1
     have hpa := hpp.pool
     exact ⟨htop, zero_atQ (b := 540) hpa.2.2.2.2.1 (o := 4) rfl (by decide),
       zero_atQ (b := 548) hpa.2.2.2.2.2.1 (o := 4) rfl (by decide), hpa.2.2.2.2.2.2.2.2.1,

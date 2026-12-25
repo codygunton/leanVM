@@ -417,8 +417,8 @@ theorem PoolNow.keep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtS
     (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) :
     Products.PoolNow σ0 m0 σ T pool wp cell sc taken d' :=
   let ⟨lines, hr, hl, ha⟩ := h
-  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h)
-    (fun _ hb _ => hb) hr.2.1.own, hl, fun q hq => (hs q fun hx => hR q hx (.inr (.inl hq))).trans (ha q hq)⟩
+  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h)
+    (fun _ hb _ => hb) hr.1.2.1.own, hl, fun q hq => (hs q fun hx => hR q hx (.inr (.inl hq))).trans (ha q hq)⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
@@ -941,13 +941,13 @@ theorem heap_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
     · exact unm h
     · exact hnr ⟨lineBlock (sc.lines j), List.mem_append_left _ (List.mem_flatMap.mpr
         ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
-  · have htls := hpre.2.2.2.1.2.2.2.1 i hi
+  · have htls := hpre.2.2.2.1.1.2.2.2.1 i hi
     rcases hx with h | h | ⟨j, hj, h⟩
     · exact (htls.2.2.2 x hc).1 h
     · exact unm h
     · by_cases hij : i = j
       · subst hij
-        exact (htls.2.2.2 x hc).2.2 h
+        exact (htls.2.2.2 x hc).2 h
       · exact htls.2.2.1 j hj hij x (.inl hc) (.inr h)
 
 /-- **A block of the call's** (`CallBlk`) of positive size **is live**: a tree's layers' `Vec`'s
@@ -975,7 +975,7 @@ theorem CallBlk.live {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} {t
     · exact absurd h1 hne
     · exact hlv
   · obtain ⟨lines, hpr, -⟩ := hpool
-    obtain ⟨⟨-, w8, w16, -⟩, hlv, -⟩ := hpr.2.2.2.1 i hi
+    obtain ⟨⟨-, w8, w16, -⟩, hlv, -⟩ := hpr.1.2.2.2.1 i hi
     obtain rfl : cap = (lines i).2 := h8.2.symm.trans w8.2
     obtain rfl : q = (lines i).1 := BitVec.eq_of_toNat_eq (h16.2.symm.trans w16.2)
     exact hlv hcap

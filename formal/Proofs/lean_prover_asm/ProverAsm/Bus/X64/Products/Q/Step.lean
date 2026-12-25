@@ -448,7 +448,7 @@ theorem poolMem_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
   obtain ⟨-, hno, -, hr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl hx)
   rintro (h | h | ⟨r, hr', hxr⟩ | h)
   · exact hno h
-  · have hs := hpre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x hx
+  · have hs := hpre.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x hx
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hs
     cases hs

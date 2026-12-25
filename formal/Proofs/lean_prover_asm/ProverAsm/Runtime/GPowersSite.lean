@@ -297,7 +297,8 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ [])) :
+      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧ RtAt rt σ m.dmem ∧
@@ -313,7 +314,7 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (gPowers_raceFree base n)
-    (fun _ h ↦ h.elim) he.upTo m
+    (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
       hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

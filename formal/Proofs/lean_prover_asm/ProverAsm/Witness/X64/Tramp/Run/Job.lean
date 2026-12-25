@@ -244,7 +244,7 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     {vt cell : BitVec 64} {H : BitVec 64 → Prop} :
     JobSpec rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell e.Inv e.J
       (fun _ _ ↦ True) e.eff (sameOff H) (fun _ ↦ []) := by
-  rintro cl hcl σ lines m ⟨hpre, -, hrt, hts, hoff⟩
+  rintro - cl hcl σ lines m ⟨hpre, -, hrt, hts, hoff⟩
   let x := e.ctx m rt S S' T tbs off σ lines cl
   have hx : Ok x := RunEnv.ok he hcl hpre hrt hts hoff
   have hentry : (forEachJob runTrampoline e.data vt e.nBlocks).entry = Host.addrOf (k + 0) :=
@@ -323,7 +323,8 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
     {H : BitVec 64 → Prop} (hH : ∀ p, inputsBytes e.inp e.nInputs p → ¬ H p)
     (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
     (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
-    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i)) :
+    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -373,7 +374,7 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
         rw [← hsame _ (hHr _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)) i
           (by simpa using hi))]
         exact (htab t ht).1 i hi, (htab t ht).2⟩⟩)
-    (run_jobSpec hp he hcs hfs hmc hls hlin)
+    (run_jobSpec hp he hcs hfs hmc hls hlin) hcg
   · simp only [RunEnv.bufs, List.mem_singleton] at hb'
     subst hb'
     rw [hsize] at h
@@ -399,7 +400,8 @@ theorem run_site_placed (hp : Placed code k) {kL kLin S'' : Nat}
     {H : BitVec 64 → Prop} (hH : ∀ p, inputsBytes e.inp e.nInputs p → ¬ H p)
     (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
     (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
-    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i)) :
+    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -408,7 +410,7 @@ theorem run_site_placed (hp : Placed code k) {kL kLin S'' : Nat}
       (BufsPost e.bufs (decodeInputs e.inp e.nInputs) (runVal e.shape e.col) S H σ T lines) :=
   run_site_ok (vt := vt) (w0 := w0) hp he hd hcs hfs hmc
     (ProverAsm.Witness.X64.Lanes.lanes_spec hpL hmcL) (ProverAsm.Witness.X64.Linear.linear_spec hpLin)
-    hcell hcellR hH hHw hHr hHb
+    hcell hcellR hH hHw hHr hHb hcg
 
 end
 

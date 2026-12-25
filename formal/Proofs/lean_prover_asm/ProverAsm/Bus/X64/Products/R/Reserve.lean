@@ -128,7 +128,7 @@ theorem live0_not_freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     · exact ⟨hpre.2.2.2.2.2.2.1 r hr, fun e => hf (e ▸ List.mem_append_left _ hr)⟩
     · exact ⟨(hpre.2.2.2.2.2.2.2.2.1.1.2.1.2.1 r hr).1, fun e => hf (e ▸ List.mem_append_right _ hr)⟩
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-      refine ⟨(hpre.2.2.2.1.2.2.2.1 j (List.mem_range.mp hj)).2.1 ?_,
+      refine ⟨(hpre.2.2.2.1.1.2.2.2.1 j (List.mem_range.mp hj)).2.1 ?_,
         fun e => hl (e ▸ List.mem_map.mpr ⟨j, hj, rfl⟩)⟩
       unfold InRange lineBlock at hx
       dsimp only at hx
@@ -600,7 +600,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
       .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
     obtain ⟨lines, hpr0, -⟩ := hpool
-    exact hWn _ (((hpr0.2.2.2.1 i hi).2.2.2 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
+    exact hWn _ (((hpr0.1.2.2.2.1 i hi).2.2.2 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
       (fun h => PoolFoot.not_stack hpre h hf) (fun hy => PoolFoot.not_regions hpre ⟨_, hps, hhdr _ hy⟩ hf)
       (fun hy => heap_not_pool hpre (hold _ hy).1 hf) (hk0 _ (poolFoot_mapped hpre.2.2.2.1 hf))
   have hcb21 : ∀ b, CallBlk T sc a g st2.data b → CallBlk T sc a g st1.data b :=
@@ -651,8 +651,8 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
   · -- the pool
     exact PoolNow.rtCall hpre hSr hb.loc hr hrt hpool hpost (F := fun b => b ∉ pv.block 1)
       (fun b hb hn => hkeep b hb hn)
-      (fun lines hpr0 i hi h0 => hcbNot _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr0.2.2.2.1 i hi).1.2.1,
-        (hpr0.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
+      (fun lines hpr0 i hi h0 => hcbNot _ (.inr ⟨i, hi, (lines i).2, (lines i).1, (hpr0.1.2.2.2.1 i hi).1.2.1,
+        (hpr0.1.2.2.2.1 i hi).1.2.2.1, h0, rfl⟩))
       (fun x hx hf => by
         rcases hx with hx | hx
         · rw [hrdi] at hx

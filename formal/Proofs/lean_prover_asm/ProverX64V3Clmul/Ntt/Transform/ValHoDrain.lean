@@ -177,7 +177,7 @@ theorem Call.ho_drain (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hgd⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso, hg.free d d' hgd hk hso⟩,
       hx.hff.eff⟩
     hx.hL hx.hO ⟨hx.hlin.1, fun cl n cs ht ι hι d hp ↦ hx.hlin.2 cl n cs ht ι hι d hp.1⟩
-    (c.hoBf_drain h hF hd0 hx.hWJ hx.hB hx.hP)
+    (c.hoBf_drain h hF hd0 hx.hWJ hx.hB hx.hP) h.cellsGot
 
 end
 

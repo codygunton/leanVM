@@ -324,7 +324,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
       show r.1.toNat + r.2 ≤ X.w.toNat ∨ X.w.toNat + X.winB ≤ r.1.toNat
       omega
   -- `drain`'s precondition.
-  obtain ⟨w0, hw0, hw0lt⟩ := h.ready.2.2.1
+  obtain ⟨w0, hw0, hw0lt⟩ := h.ready.1.2.2.1
   have hcell1 : WordAt M1 X.cell 8 w0 :=
     inv1.readsW h (fun i hi ↦ ⟨.inr (.inr (.inr (.inl (inRange_add_lt hi)))), PP.cellApart i hi⟩) hw0
   have hrr := (List.pairwise_append.mp h.regions.2).2.2
@@ -365,9 +365,10 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     · rw [hrspm]
       refine Mapped.of_kept (Mapped.of_kept (Mapped.sub hst0.2.2 (by rw [hfsd, hsb]; omega)
         (by rw [hfsd, hsb]; omega) (by rw [hsb]; omega)) hk0) hk1
-    · exact ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1 fun i hi ↦
+    · exact ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.ready.1.1 fun i hi ↦
         inv1.reads h (.inr (.inl (inRange_add_lt hi))) (fun hp' ↦ (h.shared.1 _ hp') (.inl (inRange_add_lt hi)))
-          (RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1) (inRange_add_lt (N := topoBytes) hi))
+          (RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1)
+            (inRange_add_lt (N := topoBytes) hi))
     · rw [hrdi]
       refine ⟨fun he' ↦ ?_, hPW1 (by decide) hA.data, hPW1 (by decide) hA.vt, hPW1 (by decide) hA.tasks, hvt1⟩
       have h48 : (X.fb + BitVec.ofNat 64 48).toNat = X.fb.toNat + 48 := toNat_add (by omega)
@@ -379,7 +380,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
     (fun _ ↦ True) (upToBlocks_eq _) ((KeepsLiveJob.jobSpec hjobK).in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
     (regions_confined hTR)
     (replInv_frame X.env X.cap X.B X.cell) (readyFrame_true _) (invSame_eq _) (readySame_eq _)
-    (freeFrame_none _ _ _) (regions_raceFree hTR) (fun _ hp' ↦ hp'.elim) he.upTo m
+    (freeFrame_none _ _ _) (regions_raceFree hTR) (fun _ hp' ↦ hp'.elim) he.upTo h.ready.2 m
     ⟨hDP, hinv, allReady_true _ _ _ _, heapPre_nil, inv1.rtAt, inv1.tls, hJoff, hnJ, fun _ _ ↦ trivial⟩
   refine Eventually.bind hspec fun st3 h3 ↦ ?_
   rcases h3 with ⟨hpc3, hrsp3, hpost⟩ | hstop
@@ -664,7 +665,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
       have hnp : ¬ PoolMem X.pool X.wp X.T X.m0.dmem q := fun hp' ↦ PP.not_statics hp' hq
       have hm' : (X.m0.dmem.get? q).isSome := by
         rcases hq with hq | hq | hq
-        · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1) hq
+        · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1) hq
         · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpa0) hq
         · exact RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa0).1 hq
       rw [h26o q fun hin ↦ hnp (.inl hin), hkDr q hr hm' fun hc ↦ hnp (.inl (counter_pool hc))]

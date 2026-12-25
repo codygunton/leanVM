@@ -64,7 +64,7 @@ theorem claim_run (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : Memcp
 theorem nextLevelJob_of (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec Sm)
     (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
     NextLevelJobSpec rt S dtp cell := by
-  intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs cl hcl σ lines m hpre
+  intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs _ cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre
   have hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m :=

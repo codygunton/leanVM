@@ -191,7 +191,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
     (hjob.in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl) (fill_confined fieldMul hok hcell) (fill_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (fill_raceFree hok) (fun _ h ↦ h.elim)
-    he.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,
+    he.upTo hdisp.cellsGot m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,
       hP.2.2.2.2.2.2.2, fun _ _ ↦ trivial⟩
   obtain ⟨dm, pcm⟩ := st2
   simp only at hpc2 hmd

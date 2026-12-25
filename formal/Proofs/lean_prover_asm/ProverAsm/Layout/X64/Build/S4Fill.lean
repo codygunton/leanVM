@@ -202,7 +202,7 @@ theorem fresh_not_line {tk : List (BitVec 64 × Nat)} {σ : RtState} {b : BitVec
     {lines : Nat → BitVec 64 × Nat} (hf : FreshB σs T sc tk σ m0 b d)
     (hready : PoolReady σ T pool wp cell { sc with lines } d.dmem) : ∀ i < T, b ≠ lineBlock (lines i) := by
   intro i hi he
-  have hsa := (hready.2.2.2.1 i hi).1
+  have hsa := (hready.1.2.2.2.1 i hi).1
   have hpos := hf.2.1
   rw [he] at hf hpos
   have hin : InRange (lines i).1 (lineBytes * (lines i).2) (lines i).1 := by
@@ -426,7 +426,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       have hbl : b ∈ σ'.live := gPowBlocks_live hgt2.2 b hb
       rcases hgf hnb b hb with hbn | ⟨i, hi, rfl⟩
       · exact live_apart hrt.1.2.1 (hfr tk x hx).1.1 hbl (fun e => hbn (e ▸ hx.1.1)) (inR _ hj) hin
-      · have hsa := (hready.2.2.2.1 i hi).1
+      · have hsa := (hready.1.2.2.2.1 i hi).1
         exact hx.2.2 i hi _ _ hsa.2.1 hsa.2.2.1 _ (inR _ hj) hin
   -- what `X4` reads: the walk writes the frame and `IN_TASK`; the call's windows lie in S4's buffers, apart from S2's
   -- blocks (`Bufs4`) and, live and none of them (`hgnb`), from `g_powers`' buffer
@@ -457,7 +457,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   refine ⟨⟨hframe, hrc, hap, hk12, hsv.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cFlP t) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
     bounds3 h hA (B := cFlP t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_,
-    ⟨⟨?_, hrt.2.2.1.2.1.pool⟩, hk4, fun j hj => he j (by omega)⟩⟩
+    ⟨⟨?_, hrt.2.2.1.1.2.1.pool⟩, hk4, fun j hj => he j (by omega)⟩⟩
   · rcases hq with hq | hq
     · exact .inl (inLim_sub (regions3 rfl rfl fun j hj => he j (by omega)) (fun q hq => climF_sub q hq) hq)
     · exact hq.elim

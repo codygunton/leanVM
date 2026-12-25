@@ -75,7 +75,7 @@ theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bi
   have hd := parker_shared hpre hx
   refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := hpre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem hpre.2.2.2.1.2.1.pool hx)
+  · have := hpre.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hx)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
@@ -128,7 +128,7 @@ theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : C
   change (A.regions g)[25]? = some (b, sz) at hrb
   rw [pool_region hA, h69] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
+  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.1.2.1.pool.2.2.2.1
   simp only at h1 h2
   have e : (x - pool).toNat = x.toNat - pool.toNat := by rw [BitVec.toNat_sub]; omega
   exact ⟨(inRange_iff hnw).mpr ⟨by omega, by show x.toNat < pool.toNat + 640; omega⟩, by omega, by omega⟩
@@ -191,7 +191,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       obtain ⟨hin, hlo, hlt⟩ := pool_inRange hpre hA25 h69 hhi (k := k) (d := st.data)
         ⟨(25, lo, hi), List.mem_singleton_self _, b, sz, hrb, h1, h2⟩
       exact .inr (.inl ⟨hin, by unfold poolBytes; omega, hX _ hlo hlt⟩)
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hRF : ∀ x, InLim env lim x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x := fun x hx => by
     rcases hR x hx with h | h | h
     · exact .inl h

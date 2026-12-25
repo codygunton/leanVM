@@ -306,7 +306,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cD
         (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, hpool, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, hpool, -, -⟩ := h.2.2.2.2.1.1
   obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, hnp⟩ := hpool.pool
   have hperf : (BitVec.ofNat 64 perf).toNat = perf := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht0.2 ▸ wordOf_lt _ _ 8)]
@@ -735,7 +735,7 @@ theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
   obtain ⟨-, hno, hga, -⟩ := h.read hIt
-  have hpp := h.2.2.2.2.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1
   refine ⟨hr.1.frame (hm.kept_ro hA.wf) hs fun p hp => ?_, hr.2.1, fun q hq hnp hsm => ?_⟩
   · rcases hW p hp with hf | hi | hpl
     · exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ => False) (fun _ h => h.elim)
@@ -821,7 +821,7 @@ theorem fresh_worker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (hBb : rD ∈ B.born) {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {j : Nat} (hj : j < T)
     (h88 : g' 88 = wp + BitVec.ofNat 64 (24 * j)) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' rD := by
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
   obtain ⟨-, -, -, -, -, -, -, -, -, hmw, hnww, -, -⟩ := hpp.pool
   have hpw := hpp.workers
   have hnw' : wp.toNat + 24 * T ≤ 2 ^ 64 := hnww
@@ -981,7 +981,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
       ⟨0, PR.step hA.p hg hm.df (hm.kept_ro hA.wf) (hRunW hm (wr hok)), by omega, h89, ?_⟩⟩
     -- the limit `24 (T - 1)`
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
     have hTl : T < 2 ^ 64 := hpool.pool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
     have h24 : 24 * T ≤ 2 ^ 64 := by
       have := hpool.pool.2.2.2.2.2.2.2.2.2.2.1
@@ -1000,7 +1000,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   obtain ⟨hm, ⟨-, -, hc, -, -⟩, hpc⟩ := hl
   refine .done _ (.inr (.inl (wake st1 hm ?_ hpc)))
   have hTl : T < 2 ^ 64 := by
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
     exact hpool.pool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
   revert hc
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]

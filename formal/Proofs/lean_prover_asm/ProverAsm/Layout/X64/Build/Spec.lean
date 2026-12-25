@@ -19,7 +19,7 @@ public import ProverAsm.Heavy
 - **S4** (`S4X`): from `c4` with those facts, D4's start `c5` with the buffers after the six tables' fills, `X4`
   and `TABLES` kept (`TabKeep`), or a stop: `s4X`, from `s4_runG` (proved) whose steps keep what `X4` reads
   (`Keep4`), its tables' fill calls `fillStep4`, what they need that S4's cuts do not carry from `X4` (`ctx4_of`);
-  the workers' cells apart from the GOT slots (`RunD`'s `RunOk`) is a hypothesis;
+  the workers' cells apart from the GOT slots (`RunD`'s `RunOk`) are `PoolReady`'s `CellsGot`;
 - **D4 to S6** (`Rest`): from `c5`, the steps of D4 (`c5` to S5's start `c6`, a `SegF`: outer memory S4's, widened at `c6`), S5 (to the counters' dispatch
   `cT5`), D5 (to S6's start `c7`) and S6 (to the stop `c8`), each a `Seg` between facts `P6`, `PT5`, `P7` and
   `P8`, whose state at `c8` is the build's result (`atEnd`, proved);
@@ -140,7 +140,7 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {p
   · exact .done _ (.inr hs)
 
 /-- **The build's contract** at `prove_execution`'s placement, from the segments not yet proved (`Early`, `Rest`);
-the workers' cells are apart from the GOT slots by `PoolReady`'s `TlsScratch` (`TlsScratch.gotApart`);
+the workers' cells are apart from the GOT slots by `PoolReady` (`CellsGot`);
 S4 carrying `X4` and `TabKeep` is `s4X` with `fillStep4`, its `free` the runtime's (`Contracts`). -/
 theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp Sf Ss : Nat}
     {cell tb : BitVec 64} {off : Nat}
@@ -151,14 +151,12 @@ theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp 
     BuildSpec rt S Sj Sl Sb Sp Sf Ss cell tb off (Host.addrOf (k + 118)) (Host.addrOf (k + 2656)) proveBuildLoc := by
   intro hSb hSj hSp hSf _ hC _ _ _ _ _ _ _ hnc hpad hTF _ σs T pool wp sc a htb hoff m0 h
   have hS8 : 8 ≤ S := by omega
-  have hcg' : ∀ i < T, GotApart (scratchCell (sc.tbs i) sc.off) scratchCellBytes :=
-    fun i hi l hl j hj hin =>
-      ProverAsm.Runtime.TlsScratch.gotApart h.2.2.2.2.1.2.2.2.1 hi hin l hl j hj (by simp [InRange])
+  have hcg : CellsGot T sc.tbs sc.off := h.2.2.2.2.1.2
   refine (hearly σs T pool wp sc a m0 h).bind fun st1 h1 => ?_
   rcases h1 with ⟨g, M, hL, hA⟩ | hs
   · exact (s4X hp h hS8 (by omega : Sj + 8 ≤ S) hC.2.2.2.2.2.2.2.2.1 hSp hpad hnc
-      (runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg') (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg')
-      (fillStep4 hp h hS8 hSf (hoff ▸ hTF) htb (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg') hL) g st1 hA).bind
+      (runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg) (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg)
+      (fillStep4 hp h hS8 hSf (hoff ▸ hTF) htb (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg) hL) g st1 hA).bind
       fun st2 h2 =>
       rest_run h hS8 (hrest σs T pool wp sc a m0 M h hL) h2
   · exact .done _ (.inr hs)

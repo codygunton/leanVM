@@ -156,7 +156,7 @@ theorem Call.stk_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64)
 
 /-- The thread count is below `2^60`: the pool's workers' array, `24` bytes a worker, does not wrap around. -/
 theorem Pre.T_lt (hp : Pre c) : c.T < 2 ^ 60 := by
-  have hnw := hp.pre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
+  have hnw := hp.pre.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
   unfold NoWrap workerBytes at hnw
   omega
 

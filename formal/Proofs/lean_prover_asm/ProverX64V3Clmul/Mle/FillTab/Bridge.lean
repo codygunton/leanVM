@@ -171,12 +171,12 @@ variable {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVe
 /-- **The pool at the dispatch** (`PoolPre`, `IN_TASK` at `sc.tbs 0 + @DTPOFF`), from `PoolReady`. -/
 theorem poolPre (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
     PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ m.dmem :=
-  h.ready.2.1
+  h.ready.1.2.1
 
 /-- **The dispatcher's worker**: `WORKER_ID` at `cell` holds some `w0 < T` (`PoolReady`), the `w0` of `mleDisp`
 (`dispAt`). -/
 theorem worker (h : DispParts rt S σ T pool wp cell sc rs ts ro m) : ∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T :=
-  h.ready.2.2.1
+  h.ready.1.2.2.1
 
 /-- The pool between two dispatches. -/
 theorem poolAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) : PoolAt pool wp T m.dmem :=
@@ -265,7 +265,7 @@ theorem ro_not_pool (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : Bi
 /-- A byte of a worker's scratch lines is none of the runtime's or a GOT slot's: the lines are a live block. -/
 theorem line_own (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {i : Nat} (hi : i < T) {q : BitVec 64}
     (hq : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) : ¬ σ.own q ∧ GotApart q 1 := by
-  have hb := (h.ready.2.2.2.1 i hi).2.1 (lines_pos hq)
+  have hb := (h.ready.1.2.2.2.1 i hi).2.1 (lines_pos hq)
   refine ⟨?_, GotApart.mono (h.rt.2.2.2.2.1.2.1 _ hb) fun p hp ↦ by rw [eq_of_inRange_one hp]; exact hq⟩
   rw [← eq_add_off (a := (lineBlock (sc.lines i)).1) (q := q)]
   exact h.rt.2.2.1.1 _ hb _ hq
@@ -322,19 +322,19 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
       ∀ r ∈ rs, ¬ InRange r.1 r.2 q := fun i hi q hq r hr hr' ↦ h.sc_not_rs (line_mem sc hi) hr hq hr'
   have hLCell : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
       ∀ j < T, ¬ InRange (scratchCell (sc.tbs j) sc.off) scratchCellBytes q := fun i hi q hq j hj hc ↦ by
-    obtain ⟨-, -, hdj, hno⟩ := h.ready.2.2.2.1 i hi
+    obtain ⟨-, -, hdj, hno⟩ := h.ready.1.2.2.2.1 i hi
     by_cases e : i = j
     · subst e
-      exact (hno q hc).2.2 hq
+      exact (hno q hc).2 hq
     · exact hdj j hj e q (.inr hq) (.inl hc)
   -- A byte a dispatch reads.
   have hRd : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ σ.own q ∧ GotApart q 1 :=
     fun q hq ↦ ⟨(h.reads hq).2.1, (h.reads hq).2.2.1⟩
-  refine ⟨?pub, ?pool, h.ready.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.1.1 _ h.tlsMem.1).1.1⟩, h.vt,
-    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell⟩
+  refine ⟨?pub, ?pool, h.ready.1.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.1.1 _ h.tlsMem.1).1.1⟩, h.vt,
+    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2⟩
   case pub =>
     rw [hX]
-    exact { topo := h.ready.1, inTask := h.inTask, cellW := hw0, w0 := hlt, topoNw := h.shared.2.1,
+    exact { topo := h.ready.1.1, inTask := h.inTask, cellW := hw0, w0 := hlt, topoNw := h.shared.2.1,
             poolNw := h.shared.2.2.1, panicNw := h.panicNw,
             itStatics := fun hs ↦ h.reads_not_rs (statics_reads hs) h.itMem hitIn,
             itCell := fun hc ↦ h.reads_not_rs (.inr (.inr (.inr (.inl hc)))) h.itMem hitIn,
@@ -356,7 +356,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     · exact ⟨(hRd q (.inr (.inr (.inr (.inl hc))))).1, fun _ ↦ (hRd q (.inr (.inr (.inr (.inl hc))))).2⟩
     · exact ⟨(hTlsR q hq).1, fun _ ↦ (hTlsR q hq).2⟩
     · obtain ⟨i, hi, hc⟩ := hq
-      exact ⟨((h.ready.2.2.2.1 i hi).2.2.2 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
+      exact ⟨((h.ready.1.2.2.2.1 i hi).2.2.2 q hc).1, fun hn ↦ absurd hc (hn i hi)⟩
     · exact ⟨(hVtR q hq).1, fun _ ↦ (hVtR q hq).2⟩
     · exact ⟨(hCR q hq).1, fun _ ↦ (hCR q hq).2⟩
   case mapped =>
@@ -367,14 +367,14 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} (
     rcases hq with (⟨-, hp⟩ | hq | ⟨i, hi, hl⟩) | ((hs | hs | hs) | hq | hc) | hq | ⟨i, hi, hc⟩ | hq | hq
     · exact hpm q hp
     · exact mapped_at h.inTask.1 hq
-    · exact mapped_at (h.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.1 hl
-    · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1) hs
+    · exact mapped_at (h.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.1 hl
+    · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1) hs
     · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped h.poolAt) hs
     · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic h.poolAt).1 hs
     · exact mapped_at h.inTask.1 hq
     · exact mapped_at hw0.1 hc
     · exact mapped_at h.tlsMapped hq
-    · exact mapped_at (h.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 hc
+    · exact mapped_at (h.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 hc
     · exact mapped_at h.vt.1.1 hq
     · exact mapped_at h.const.1.1 hq
   case apart =>
@@ -550,14 +550,14 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
   -- The pool's blocks hold a byte of the pool's memory, so none is a scratch line: they stay live.
   have hpl : PoolLive σ' pool wp T m'.dmem :=
-    ProverAsm.Runtime.PoolLive.of_agree h.ready.2.2.2.2.2.2 (by obtain ⟨_, -, hw⟩ := h.ready.2.2.1; omega) harr'
+    ProverAsm.Runtime.PoolLive.of_agree h.ready.1.2.2.2.2.2.2 (by obtain ⟨_, -, hw⟩ := h.ready.1.2.2.1; omega) harr'
       fun b hb ⟨q, hin, hq⟩ ↦ hlive b hb fun hbs ↦ by
         simp only [Scratches.blocks, List.mem_map, List.mem_range] at hbs
         obtain ⟨i, hi, rfl⟩ := hbs
         exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls,
-        h.ready.2.2.2.2.1, h.ready.2.2.2.2.2.1, hpl⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls,
+        h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl⟩, h.ready.2⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)

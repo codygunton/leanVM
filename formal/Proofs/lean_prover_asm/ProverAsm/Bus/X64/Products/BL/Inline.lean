@@ -538,7 +538,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   /- the blocks `BL` tracks and `next`'s are no worker's current lines -/
   have hne : ∀ b, (OldBlk σ0 T sc.lines a t.val g st1.data b ∨ b = nextB g) → ∀ i < T, b ≠ lineBlock (L i) := by
     intro b hb' i hi e
-    obtain ⟨-, w8, w16, -⟩ := (hpr.2.2.2.1 i hi).1
+    obtain ⟨-, w8, w16, -⟩ := (hpr.1.2.2.2.1 i hi).1
     subst e
     by_cases h0 : (L i).2 = 0
     · have eL : L i = ((L i).1, 0) := Prod.ext rfl h0
@@ -555,7 +555,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hoff : ∀ p, NextJ (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length)
       (InRange (g 61) (24 * cur.length)) p ∨ scratchRet st1.data Sr p → OffRt σ T sc.tbs sc.off L p := by
     rintro p (((hd | ⟨wd, hwd, hin⟩) | hro | hin) | hsr)
-    · exact offRt_live hpre hrt hpr.2.2.2.1 hnb.1 (hne' _ (.inr rfl))
+    · exact offRt_live hpre hrt hpr.1.2.2.2.1 hnb.1 (hne' _ (.inr rfl))
         (inRange_mono (b := g 60) (n := 24 * (cur.length / 4)) hd (by omega)) (hheap p (.inr hd))
     · exact offRt_stack hpre hrt hLi ((scratchRet_iff (pre_stack hpre)).mpr (by
         have := view_word hlo hwd hin
@@ -564,7 +564,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         have := (pre_stack hpre).1
         omega))
     · exact offRt_rodata hpre hrt hLi hgot hro
-    · exact offRt_live hpre hrt hpr.2.2.2.1 hlvc (hne' _ (.inl hOc))
+    · exact offRt_live hpre hrt hpr.1.2.2.2.1 hlvc (hne' _ (.inl hOc))
         (inRange_mono (b := g 61) (n := 24 * cur.length) hin (by omega)) (hheap p (.inl hin))
     · exact offRt_stack hpre hrt hLi (callee_stack hpre hSr hlo hr hsr).1
   have e5 : tramp5 = trampoline 5 := rfl
@@ -583,10 +583,10 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
           ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m st.data)) ∨ AtStop st)
         ⟨m, Kraken.Labels.label! tramp5⟩ := fun m hm' => by
     rw [e5]
-    exact next_inline hjob hnok hpos hwT m hm'
+    exact next_inline hjob hnok hpos hwT hpre.2.2.2.1.2 m hm'
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
     (Qc := fun m d => NextPost (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length) cur (InlineFrame Sr σ T L) m d ∧
-      ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m d) hspec ⟨hcp, RtAtM.rtAt hrt, hpr.2.2.2.1, hoff⟩
+      ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m d) hspec ⟨hcp, RtAtM.rtAt hrt, hpr.1.2.2.2.1, hoff⟩
     (σ := []) (res := []) (p := 25) (lim := [(9, 0, 8), (24, 0, 1)]) (clim := []) hok (by decide) (by decide)
     (fun q hq => ?_)
     (Rc := fun x => RtFoot σ Sr st1.data x ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) ∨
@@ -639,7 +639,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       · unfold InRange lineBlock at hx
         simp only [h0, Nat.mul_zero] at hx
         exact Nat.not_lt_zero _ hx
-      · exact apart_live hla hb' ((hpr.2.2.2.1 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne b (.inl hO) i hi) hin hx
+      · exact apart_live hla hb' ((hpr.1.2.2.2.1 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne b (.inl hO) i hi) hin hx
     · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact hnb.2.2.2.2 b hO j (by omega) hin
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
@@ -681,7 +681,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       · unfold InRange lineBlock at hx
         simp only [h0, Nat.mul_zero] at hx
         exact Nat.not_lt_zero _ hx
-      · exact apart_live hla hnb.1 ((hpr.2.2.2.1 j hj).2.1 (Nat.pos_of_ne_zero h0)) (hne _ (.inr rfl) j hj)
+      · exact apart_live hla hnb.1 ((hpr.1.2.2.2.1 j hj).2.1 (Nat.pos_of_ne_zero h0)) (hne _ (.inr rfl) j hj)
           (inRange_add_self hi') hx
   have e : gC [] [] [] ((c704 t.val).envAt k g st.data) st2.data = g := funext fun _ => rfl
   refine ⟨hce, fresh2_none (Nat.le_of_eq (rfl : (c723 t.val).rs.length = 25)), fun q hq => ?_, fun q hq => ?_,

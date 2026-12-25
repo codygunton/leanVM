@@ -11,6 +11,8 @@ public import ProverX64V3Clmul.Runtime.PoolSiteOf
 hypotheses `PoolSiteOf` names (`TlsLayout`, `OffLive`, `LinesOffPool`):
 
 - `poolSite_one`: one thread; the pool's clause is vacuous, `LinesOffPool` and `LiveApart` unused.
+- `CellsFrom`, `CellsFrom.cellsGot`: the workers' `SCRATCH` cells apart from the GOT slots (`CellsGot`) for a whole run,
+  from where the run got its workers: a pool that was ready, or the setup.
 - `poolSite_of_ready`: any number of threads; with two or more, the pool's clause from `PoolReady`'s
   `PoolPre`, `LiveApart` and `LinesOffPool`, and the pool's blocks live (`PoolReady`'s `PoolLive`).
 
@@ -26,12 +28,38 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 section
+variable [Kraken.Labels]
+
+/-- **Where a run's `T` workers come from**, their blocks of thread-local storage at `tbs`, `SCRATCH` at `off`:
+- the pool was ready for a dispatch in some state on these cells (`PoolReady`), as at the entry of a call that finds
+  it set up; or
+- the pool's setup (`PoolInitSpec`, from the runtime at `σ` in `m`) started the workers `i > 0` (`WorkersFresh`), and
+  the dispatcher's cell, at `tb`, was apart from the GOT slots before it.
+
+No dispatch moves a cell, so one of these serves every dispatch of the run, its first one included. -/
+inductive CellsFrom (T : Nat) (cell : BitVec 64) : (Nat → BitVec 64) → Nat → Prop
+  | ready {σ : RtState} {pool wp : BitVec 64} {sc : Scratches} {d : DataMem}
+      (h : PoolReady σ T pool wp cell sc d) : CellsFrom T cell sc.tbs sc.off
+  | setup {S off : Nat} {σ σ' : RtState} {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData}
+      (h0 : CellsGot 1 (fun _ ↦ tb) off) (hg : GotSlots σ m.dmem) (hw : WorkersFresh S σ σ' p wp T tbs off m m') :
+      CellsFrom T cell (fun i ↦ if i = 0 then tb else tbs i) off
+
+/-- **The workers' `SCRATCH` cells are apart from the GOT slots** at every dispatch of the run. -/
+theorem CellsFrom.cellsGot {T off : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} (h : CellsFrom T cell tbs off) :
+    CellsGot T tbs off := by
+  cases h with
+  | ready h => exact h.2
+  | setup h0 hg hw => exact cellsGot_of_poolInit (h0 0 Nat.zero_lt_one) hg hw
+
+end
+
+section
 variable [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
 
 /-- `PoolReady`'s worker index is the word at `cell`, below `T`. -/
 theorem w0_lt_of_ready (h : PoolReady σ T pool wp cell sc d) {w0 : Nat} (hw0 : WordAt d cell 8 w0) :
     w0 < T := by
-  obtain ⟨w1, hw1, hlt⟩ := h.2.2.1
+  obtain ⟨w1, hw1, hlt⟩ := h.1.2.2.1
   rw [← hw0.2, hw1.2]
   exact hlt
 
@@ -47,11 +75,11 @@ theorem poolSite_one (hT : T = 1) (h : PoolReady σ T pool wp cell sc d)
     (hw0 : WordAt d cell 8 w0) :
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
-  tls := h.2.2.2.1
-  statM := statM_of_ready h.2.1 h.1
-  statOff := statOff_of_ready h.2.2.2.1 hrd hL hlv
-  itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
-  cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
+  tls := h.1.2.2.2.1
+  statM := statM_of_ready h.1.2.1 h.1.1
+  statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
   pool := fun h2 ↦ absurd h2 (by omega)
   poolLive := fun h2 ↦ absurd h2 (by omega)
 
@@ -67,13 +95,13 @@ theorem poolSite_of_ready (hla : LiveApart σ d) (h : PoolReady σ T pool wp cel
     (hlp : 2 ≤ T → LinesOffPool pool wp T sc.lines d) {w0 : Nat} (hw0 : WordAt d cell 8 w0) :
     PoolSite T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell w0 σ sc.tbs sc.off sc.lines d where
   pub := pubPre_of_ready h hw0 (w0_lt_of_ready h hw0) hit (hrd _ (.inr (inRange_self (by decide)))) hL
-  tls := h.2.2.2.1
-  statM := statM_of_ready h.2.1 h.1
-  statOff := statOff_of_ready h.2.2.2.1 hrd hL hlv
-  itOff := itOff_of_ready h.2.2.2.1 hrd hL hlv
-  cellOff := cellOff_of_ready h.2.2.2.1 hrd hL hlv
-  pool := fun h2 ↦ ⟨pool, wp, h.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
-  poolLive := fun _ ↦ ⟨pool, wp, h.2.1.pool, h.2.2.2.2.2.2⟩
+  tls := h.1.2.2.2.1
+  statM := statM_of_ready h.1.2.1 h.1.1
+  statOff := statOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  itOff := itOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  cellOff := cellOff_of_ready h.1.2.2.2.1 hrd hL hlv
+  pool := fun h2 ↦ ⟨pool, wp, h.1.2.1, poolOff_of_ready hla h hlv (hlp h2)⟩
+  poolLive := fun _ ↦ ⟨pool, wp, h.1.2.1.pool, h.1.2.2.2.2.2.2⟩
 
 end
 

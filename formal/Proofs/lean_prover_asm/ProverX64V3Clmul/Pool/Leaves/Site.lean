@@ -225,7 +225,8 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {T w0 : Nat} {vt : BitVec 64}
     (ha : LeavesTasksApart y) (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) (fun _ _ ↦ True)
-      (leavesEff y) Eq (fun _ ↦ [])) :
+      (leavesEff y) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (leavesJob y vt) cell 0 w0 m ∧ LeavesInv y m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
@@ -241,7 +242,7 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (leaves_confined hf hcell) leaves_invFrame (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (leaves_raceFree hf ha hap)
-    (fun _ h ↦ h.elim) he.upTo m
+    (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
       hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

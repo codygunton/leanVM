@@ -779,19 +779,9 @@ theorem tlsScratch_w {e : UInt64} {l : List (BitVec 64 × Nat)} (he : e.toNat �
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hp⟩
   intro i hi
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_,
-    fun p hp ↦ ⟨fun h ↦ h, ?_, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
   · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
-  rotate_left
-  · -- The cells lie above the runtime's GOT slots.
-    rw [show p = BitVec.ofNat 64 p.toNat by simp]
-    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
-    · rw [cell0_eq] at hp
-      unfold InRange at hp; simp only [scratchCellBytes, cell0A] at hp
-      exact gotApart_above (by bv_omega) (by bv_omega)
-    · rw [cell1_eq] at hp
-      unfold InRange at hp; simp only [scratchCellBytes, cell1A] at hp
-      exact gotApart_above (by bv_omega) (by bv_omega)
   · have cell : ∀ k < 2, InScratch (scratchCell (scW.tbs k) scW.off) (scW.lines k) p →
         InRange (scratchCell (scW.tbs k) scW.off) scratchCellBytes p := fun k _ h ↦ h.elim id fun h ↦ by
       change InRange 0x40#64 (lineBytes * 0) p at h
@@ -945,6 +935,15 @@ theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
     · exact not_inRegions_of (scratchCell (scW.tbs 0) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
     · exact not_inRegions_of (scratchCell (scW.tbs 1) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
 
+/-- The workers' `SCRATCH` cells lie above the runtime's GOT slots. -/
+theorem cellsGot_w {e : UInt64} (he : e.toNat ≤ 1) : CellsGot (1 + e.toNat) scW.tbs scW.off := by
+  intro i hi
+  obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+  · rw [cell0_eq]
+    exact gotApart_above (by decide) (by decide)
+  · rw [cell1_eq]
+    exact gotApart_above (by decide) (by decide)
+
 /-- `grind`'s precondition on the memory with `1 + e` workers. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
@@ -956,8 +955,8 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
-      by unfold NoWrap; decide, poolLive_w he⟩, fun _ ↦ poolPre_w he,
+    ⟨⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
+      by unfold NoWrap; decide, poolLive_w he⟩, cellsGot_w he⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),

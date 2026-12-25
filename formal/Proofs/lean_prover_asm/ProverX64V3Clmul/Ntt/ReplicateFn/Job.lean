@@ -110,7 +110,7 @@ theorem replJob_keepsLive {Smc : Nat} (hrepl : ReplSpec Smc) (rt : Runtime) (T :
     (Ready : Claim → DataMem → Prop) :
     KeepsLiveJob rt (replStack Smc) T tbs off (replJob env c) cell (ReplInv env c B cell) (replJ env c) Ready
       (regionsEff (task c B) (ntask c)) Eq (fun _ ↦ []) := by
-  intro cl ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ cl ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   obtain ⟨hL, hR⟩ := tasks_pos hc hcn
   have hwb : 0 < c.winBytes := by unfold Capture.winBytes; have := Nat.mul_pos hR hL; omega
   have hst' : StackOk m (replStack Smc) := hst
@@ -306,8 +306,8 @@ theorem KeepsLiveJob.jobSpec {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64
     {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     (h : KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) :
-    JobSpec rt S T tbs off job cell Inv J Ready eff Same H := fun c hc σ lines m hP ↦
-  (h c hc σ lines m hP).mono fun _ hpo ↦ hpo.imp_left fun ⟨hpc, hsp, σ', lines', a, b, c', _⟩ ↦
+    JobSpec rt S T tbs off job cell Inv J Ready eff Same H := fun hcg c hc σ lines m hP ↦
+  (h hcg c hc σ lines m hP).mono fun _ hpo ↦ hpo.imp_left fun ⟨hpc, hsp, σ', lines', a, b, c', _⟩ ↦
     ⟨hpc, hsp, σ', lines', a, b, c'⟩
 
 end

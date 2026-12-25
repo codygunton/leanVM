@@ -58,7 +58,7 @@ theorem Call.heapHead_offZ (h : Pre c) {σc : RtState} {lines : Nat → BitVec 6
     have hpos : 0 < (lineBlock (c.sc.lines j)).2 := by
       have := h1; unfold InRange at this; omega
     have hlb : lineBlock (c.sc.lines j) ∈ c.σ.live :=
-      ((hPR.2.2.2.1 j hj).2.1) (Nat.pos_of_ne_zero fun h0 ↦ by
+      ((hPR.1.2.2.2.1 j hj).2.1) (Nat.pos_of_ne_zero fun h0 ↦ by
         rw [show (lineBlock (c.sc.lines j)).2 = lineBytes * (c.sc.lines j).2 from rfl, h0, Nat.mul_zero] at hpos
         exact absurd hpos (Nat.lt_irrefl 0))
     have : Std.Symm (fun b b' : BitVec 64 × Nat ↦ Apart b.1 b.2 b'.1 b'.2) :=
@@ -293,7 +293,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
   have rtPool : ∀ q, PoolMem c.pool c.wp c.T d0.dmem q → ¬ RtMem σc c.T lines m.dmem q := fun q hq ↦ by
     have hq0 := hD0.2.2.2.1 q hq
     obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
-    exact c.notRtMem_of hd hE.k1 hown (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
+    exact c.notRtMem_of hd hE.k1 hown (hPR0.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0)
       fun h1 ↦ hsc (h1.elim fun r hr ↦ ⟨r, List.mem_append_left _ hr.1, hr.2⟩)
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
   have rtIt : ¬ RtMem σc c.T lines m.dmem c.itA := by

@@ -144,7 +144,7 @@ theorem Call.ho_drainRF (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVe
     (fun cl d d' hs ⟨hr, hgd⟩ ↦ ⟨hx.hrsm cl d d' hs hr, hg.g.same d d' hs hgd⟩)
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hgd⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso, hg.g.free d d' hgd hk hso⟩,
       hx.hff.eff⟩
-    hx.hrace hx.hat hx.hcom (c.hoBf_drain h hF hd0 hx.hWJ (fun d p h ↦ (hx.hBe d p h).elim) hx.hP)
+    hx.hrace hx.hat hx.hcom (c.hoBf_drain h hF hd0 hx.hWJ (fun d p h ↦ (hx.hBe d p h).elim) hx.hP) h.cellsGot
 
 /-- **The hand-over's dispatch's head on the race-free route** (`Call.ho_hinG`): `drain`'s contract from
 `Call.ho_drainRF`, its precondition at its entry from

@@ -67,7 +67,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 
 /-- The workers' array's `24 T` bytes fit (`NoWrap`). -/
 theorem t24 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : 24 * T < 2 ^ 64 := by
-  have := (ProverX64V3Clmul.Runtime.PoolAt.array hpre.2.2.2.1.2.1.pool).2
+  have := (ProverX64V3Clmul.Runtime.PoolAt.array hpre.2.2.2.1.1.2.1.pool).2
   unfold NoWrap workerBytes at this
   exact mul24_lt (by omega)
 
@@ -131,7 +131,7 @@ theorem blk_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     (h26 : B.rs[26]? = some (82, 17)) (hb26 : 26 ∉ B.born) (h69 : g' 69 = pool) {j : Nat} (hj : j < T)
     (h82 : g' 82 = wAddr wp j) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (Out σ0 S m0 T sc a) B g' 26 := by
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hin : ∀ i < 17, InRange wp (workerBytes * T) (g' 82 + BitVec.ofNat 64 i) := fun i hi => by
     rw [h82]; exact wAddr_inRange hj (by omega)
   refine foot_fresh hpre hS hpk hAs hBs hA hgg htask hgt hlen (R.regions_some h26) (by decide) hb26
@@ -220,8 +220,8 @@ theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   let env := (c748 t.val).envAt k g st.data
   obtain ⟨σ, hB, hxp⟩ := hA.p.2.rt
   obtain ⟨⟨L, hpr, -⟩, -⟩ := hB.pool
-  have hpa := hpr.2.1.pool
-  obtain ⟨-, -, -, -, -, -, hT1⟩ := hpr.1
+  have hpa := hpr.1.2.1.pool
+  obtain ⟨-, -, -, -, -, -, hT1⟩ := hpr.1.1
   have h24 := t24 hpre
   /- the `Pool`'s words the edge reads -/
   have hb25 : env.base 25 = pool := by rw [Env.base_eq (pool_region rfl g)]; exact hxp.2
@@ -355,7 +355,7 @@ theorem wake_end (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
 theorem pAt.parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64}
     {kk : Nat} (hkk : kk + 1 < T) (hp : pAt m0 wp kk g) {i : Nat} (hi : i < 4) :
     ParkerW T m0.dmem (g 83 + BitVec.ofNat 64 i) := by
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hin : InRange (parkerOf m0.dmem wp (kk + 1)) 4 (g 83 + BitVec.ofNat 64 i) := by
     rw [hp.2]; exact inRange_add_self hi
   refine ⟨kk + 1, hkk, ?_, ?_⟩
@@ -369,7 +369,7 @@ theorem PoolPub.write (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {σ : RtState} {d d' : DataMem} (h : PoolPub σ0 m0 T pool wp cell sc a X σ d) (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hR : ∀ x, W x → scratchRet m0 S x ∨ ParkerW T m0.dmem x) :
     PoolPub σ0 m0 T pool wp cell sc a X σ d' := by
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hW : PoolW X T pool wp cell sc W := fun q hq hf => by
     rcases hR q hq with h | hP
     · exact (PoolFoot.not_stack hpre h hf).elim
@@ -433,7 +433,7 @@ theorem c1013_c1021 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
   let env := (c1013 t.val).envAt k g st.data
   obtain ⟨σ, hB, hxp, h70, h71, kk, hkk, h81, h82⟩ := hA.p.2.rt
   have harr : ArrKept m0 wp T st.data.dmem := hB.pool.2
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   have hb26 : env.base 26 = wAddr wp (kk + 1) := by
     rw [Env.base_eq (R.regions_some (rfl : (c1013 t.val).rs[26]? = some (82, 17)))]; exact h82
   have hmw : ∀ i < 24, (st.data.dmem.get? (wAddr wp (kk + 1) + BitVec.ofNat 64 i)).isSome := fun i hi =>
@@ -530,7 +530,7 @@ theorem c1021_c1032 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
   obtain ⟨⟨⟨hok, hrsp⟩, hrdi⟩, hrdx⟩ := hok
   let env := (c1021 t.val).envAt k g st.data
   have hb := hA.p.1
-  have hpa := hpre.2.2.2.1.2.1.pool
+  have hpa := hpre.2.2.2.1.1.2.1.pool
   obtain ⟨σ, -, hxp, h70, h71, kk, hkk, h81, hp⟩ := hA.p.2.rt
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call cB_std hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf

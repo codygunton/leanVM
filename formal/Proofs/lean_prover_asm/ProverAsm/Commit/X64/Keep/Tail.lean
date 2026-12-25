@@ -237,7 +237,7 @@ theorem dispatch_not_own (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
         · exact .inr h2
       obtain ⟨r, hr, hin⟩ := blocks_regions h1
       exact (h.2.2.1.reads hq0).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
-  · exact ((hrt.2.2.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
+  · exact ((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
 
 end
 

@@ -69,7 +69,7 @@ the parker words, apart from it (`PoolPre`). -/
 theorem array_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) {q : BitVec 64}
     (hq : InRange wp (workerBytes * T) q) : d.dmem.get? q = m0.dmem.get? q := by
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
   have hnwp : NoWrap pool poolBytes := hpp.pool.2.2.2.1
   have hnww : NoWrap wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -185,7 +185,7 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (he : ∀ j < 91, g' j = g j) (ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0)
     (h91 : g' 91 = parkerOf m0.dmem wp (t + 1)) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) cWP g' (rD + 1) := by
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
   obtain ⟨hpkNw, hpkA⟩ := hpp.parker (t + 1) ht ho
   set pk := parkerOf m0.dmem wp (t + 1) with hpk
   have hpm : ∀ j < 4, PoolMem pool wp T m0.dmem (pk + BitVec.ofNat 64 j) := fun j hj =>
@@ -298,7 +298,7 @@ theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rw [← this, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega]
   have hkA : ∀ {q}, InRange wp (workerBytes * T) q → st.data.dmem.get? q = m0.dmem.get? q :=
     fun hq => array_kept h hrw hq
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
   have hmw : Mapped m0.dmem wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.1
   have hw0 : wordOf st.data.dmem (g 88 + BitVec.ofNat 64 8) 4 = 0 := once_zero hc1
   have ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0 := by

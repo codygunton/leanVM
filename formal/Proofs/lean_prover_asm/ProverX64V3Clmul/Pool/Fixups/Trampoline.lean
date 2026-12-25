@@ -147,7 +147,7 @@ theorem fixupsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime.Runti
     ProverAsm.Runtime.JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell
       (FixupsInv fx F) (F.J fx) (fun _ _ ↦ True)
       (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq (fun _ ↦ []) := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   refine (trampoline_run hp hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono fun st h ↦ ?_
   rcases h with h | ⟨hpc, hrsp, hso, hsv, hdf'⟩
   · exact .inr h

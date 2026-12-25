@@ -136,7 +136,8 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     (hcell : ∀ i < 8, OffRt σ T tbs off lines (cell + BitVec.ofNat 64 i))
     (hvt : ∀ i < 8, OffRt σ T tbs off lines (cntVtSlot + BitVec.ofNat 64 i))
     (hstatM : ∀ q, Statics q → (d.get? q).isSome)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : rspOf st.data = R)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hcg : CellsGot T tbs off)
+    (hrsp : rspOf st.data = R)
     (hdf : st.data.df = false) (hd : st.data.dmem = d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       FixEnd k rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines fx d st') st := by
@@ -235,7 +236,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     have hjob := ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec (T := T) htr rt tbs off hS
       (fixLayout R base L T sb) fixVtA fx cell
     have hdrain := finishFixups_site_env (F := fixLayout R base L T sb) (T := T) (w0 := w0) (σ := σ)
-      (lines := lines) hdr (chunkW_pos L T) hfa hjob st2.data hpre2
+      (lines := lines) hdr (chunkW_pos L T) hfa hjob hcg st2.data hpre2
     have e2 : st2 = ⟨st2.data, Kraken.label! drainLabel⟩ := by rw [← hpc2]
     rw [← e2] at hdrain
     refine Eventually.bind hdrain fun s3 h3 ↦ ?_
@@ -347,7 +348,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         · rintro (hs | hin)
           · exact hf.cellLow i hi hs
           · exact hf.pub.itCell (eq_of_inRange_one hin ▸ inRange_add (by decide) hi)
-      have hj := hjob c ⟨hn0, Nat.le_refl _, hf.pub.w0⟩ σ lines st2.data
+      have hj := hjob hcg c ⟨hn0, Nat.le_refl _, hf.pub.w0⟩ σ lines st2.data
         ⟨hpre, ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩, hrt2, htls2, (fixupsOff hf hrspm).1⟩
       have e2 : st2 = ⟨st2.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc2]
       dsimp only [finishFixupsJob] at hj

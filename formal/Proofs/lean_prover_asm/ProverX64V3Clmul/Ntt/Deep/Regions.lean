@@ -260,7 +260,7 @@ theorem Ok.frs {p : BitVec 64} (h1 : InRange x.fb 216 p) (h2 : InRegions x.rs p)
 theorem Ok.cg {p : BitVec 64} (h1 : InRange x.cell0 scratchCellBytes p) (h2 : InRange (gotAddr "memset") 8 p) :
     False := by
   obtain ⟨e, hl⟩ := inRange_base h2
-  exact ((hx.tls 0 hx.T_pos).2.2.2 p h1).2.1 "memset" memset_mem _ hl (by rw [e]; exact inRange_one.mpr rfl)
+  exact hx.cellGot "memset" memset_mem _ hl (by rw [e]; exact h1)
 
 theorem Ok.cr {p : BitVec 64} (h1 : InRange x.cell0 scratchCellBytes p) (h2 : InRegions x.rs p) : False :=
   (hx.offRt p (.inl (.inl (let ⟨r, hr, hin⟩ := h2; ⟨r, List.mem_append_left _ hr, hin⟩)))).2.2 0 hx.T_pos

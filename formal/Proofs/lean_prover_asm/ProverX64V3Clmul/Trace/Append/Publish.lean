@@ -1859,12 +1859,13 @@ theorem table_drain (t : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : B
     (h : PCall t kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hinv : AppendInv t.kind L st.data.dmem)
     (htls : TlsScratch σ T tbs off lines st.data.dmem)
     (hoff : ∀ q, L.J t.kind q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
-    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J t.kind q) :
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J t.kind q)
+    (hcg : CellsGot T tbs off) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + t.pRet) ∧ reg st'.data .rsp = F ∧
       AppendPost t.kind L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data) ∨ AtStop st') st := by
   obtain ⟨hpc, hret, hrsp, -, hpre, hrt, -⟩ := h
   rw [← hL, ← hLn] at hpre
-  have hs := append_site_env hd (σ := σ) (lines := lines) (w0 := w0) hc hr hjob st.data
+  have hs := append_site_env hd (σ := σ) (lines := lines) (w0 := w0) hc hr hjob hcg st.data
     ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
   obtain ⟨d, pc⟩ := st
   simp only at hpc
@@ -1886,7 +1887,8 @@ theorem append_site_rt {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True)
-      (appendEff k chunkPtr bytes pos len n) Eq (fun _ ↦ [])) :
+      (appendEff k chunkPtr bytes pos len n) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -1899,7 +1901,7 @@ theorem append_site_rt {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     (regions_confined ht) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
-    (freeFrame_none _ _ _) (regions_raceFree ht) (fun _ hp ↦ hp.elim) he.upTo m
+    (freeFrame_none _ _ _) (regions_raceFree ht) (fun _ hp ↦ hp.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
       fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
@@ -1925,13 +1927,14 @@ theorem table_drain_rt (t : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell 
     (h : PCall t kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hinv : AppendInv t.kind L st.data.dmem)
     (htls : TlsScratch σ T tbs off lines st.data.dmem)
     (hoff : ∀ q, L.J t.kind q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
-    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J t.kind q) :
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J t.kind q)
+    (hcg : CellsGot T tbs off) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + t.pRet) ∧ reg st'.data .rsp = F ∧
       AppendPost t.kind L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data ∧
       DrainRt rt T tbs off σ lines st.data st'.data) ∨ AtStop st') st := by
   obtain ⟨hpc, hret, hrsp, -, hpre, hrt, -⟩ := h
   rw [← hL, ← hLn] at hpre
-  have hs := append_site_rt hd (σ := σ) (lines := lines) (w0 := w0) hc hr (appendInv_frame hc) hjob st.data
+  have hs := append_site_rt hd (σ := σ) (lines := lines) (w0 := w0) hc hr (appendInv_frame hc) hjob hcg st.data
     ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
   obtain ⟨d, pc⟩ := st
   simp only at hpc

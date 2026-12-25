@@ -147,7 +147,7 @@ theorem Call.DoneAt.tls (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.Heap
       · exact not_isNone_of_isSome hm hw
     · have hsc : InRegions (c.sc.regions c.T) q :=
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hin⟩
-      have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hD.2.2.1.2.2.2.1
+      have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hD.2.2.1.1.2.2.2.1
       rcases hw with hw | hw | hw | hw
       · exact ((hTls i hi).2.2.2 q hin).1 hw
       · exact hIDP.2.1 q hsc (h.below_frame hr (scratch_ret hw))

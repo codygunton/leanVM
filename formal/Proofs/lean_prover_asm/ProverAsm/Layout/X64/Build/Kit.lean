@@ -433,7 +433,7 @@ theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n 
 theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf q.1) q.2.2 := by
-  have hpool := h.2.2.2.2.1.2.1.pool
+  have hpool := h.2.2.2.2.1.1.2.1.pool
   have stat : ∀ (b : BitVec 64) (n : Nat),
       (∀ i < n, InRange (addrOf topologyLabel) topoBytes (b + BitVec.ofNat 64 i) ∨
         InRange (addrOf poolLabel) poolStaticBytes (b + BitVec.ofNat 64 i) ∨ InRange cell 8 (b + BitVec.ofNat 64 i) ∨
@@ -452,7 +452,7 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS
   simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact stat _ 20 (fun i hi => .inl (inR _ hi)) h.frame.sharedApart.2.1
-      (ProverAsm.Commit.X64.Keep.TopologyAt.mapped h.2.2.2.2.1.1)
+      (ProverAsm.Commit.X64.Keep.TopologyAt.mapped h.2.2.2.2.1.1.1)
   · refine stat _ 12 (fun i hi => .inr (.inl (inR _ hi))) h.frame.sharedApart.2.2.1 ?_
     intro j hj
     by_cases h8 : j < 8

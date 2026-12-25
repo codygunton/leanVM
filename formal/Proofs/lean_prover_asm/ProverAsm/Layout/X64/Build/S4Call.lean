@@ -121,7 +121,7 @@ theorem fixed_call (hrD : RunD rt σs T pool wp cell sc m0 (tkB a) σ d)
       (InRegions (gPowBlocks d.dmem) q → InRegions (gPowBlocks m0.dmem) q) := by
   obtain ⟨⟨lines0, hD⟩, -, -, hgs⟩ := hrD
   have htk : ∀ x ∈ tkB a, x ∈ tkB a := fun _ h => h
-  have he := lines_eq hready.2.2.2.1 hD.2.2.1.2.2.2.1
+  have he := lines_eq hready.1.2.2.2.1 hD.2.2.1.1.2.2.2.1
   refine ⟨fun ho => hfx.not_src htk (src_own hD ho), fun i hi hl => ?_, fun x hf hin => hfx.not_src htk (src_fresh hf hin),
     fun ⟨b, hb, hin⟩ => ?_⟩
   · rw [show lines i = lines0 i from he i hi] at hl
@@ -947,7 +947,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rcases hin with hin | hin
       · exact hreg0 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hin⟩
       · exact (fixed_call hr1 hready hfx).2.1 i hi hin
-    · have hsa := (hready.2.2.2.1 i hi).1
+    · have hsa := (hready.1.2.2.2.1 i hi).1
       rcases hin with hin | hin
       · exact hc i hi q hq hin
       · have hck : ∀ o j, o + j < scratchCellBytes →
@@ -1293,10 +1293,10 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     have hi := List.mem_range.mp hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · exact hoff _ _ (hready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.2 hpos fun q hq hs => h.frame.stackScratch hs
+    · exact hoff _ _ (hready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.2 hpos fun q hq hs => h.frame.stackScratch hs
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    · have he := lines_eq hready.2.2.2.1 hD1.2.2.1.2.2.2.1
-      refine hoff _ _ (hready.2.2.2.1 i hi).1.2.2.2.2.2.2.1 hpos fun q hq hs => (fixed_stack h hs).not_src htkB ?_
+    · have he := lines_eq hready.1.2.2.2.1 hD1.2.2.1.1.2.2.2.1
+      refine hoff _ _ (hready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.1 hpos fun q hq hs => (fixed_stack h hs).not_src htkB ?_
       rw [show lines i = lines0 i from he i hi] at hq
       exact src_line hD1 hi hq
   · refine (tablesOf h hRO₂ hSl hr1 hk0 hrsp1 fun x hx => ?_).1

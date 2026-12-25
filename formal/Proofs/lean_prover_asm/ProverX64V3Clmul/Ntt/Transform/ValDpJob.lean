@@ -154,8 +154,8 @@ theorem JobSpecInLive.same_imp [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → 
     (h : JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same H Fresh Live)
     (hS : ∀ d e, Same d e → Same' d e) :
     JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same' H Fresh Live := by
-  intro c hc σ lines m hpre
-  refine (h c hc σ lines m hpre).mono fun _ hpo ↦ hpo.imp_left ?_
+  intro hcg c hc σ lines m hpre
+  refine (h hcg c hc σ lines m hpre).mono fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, hS _ _ hs, hso⟩, hrest⟩, hpost⟩
 
@@ -172,16 +172,16 @@ theorem JobSpecInLive.nil_proj [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → 
       JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H (fun _ ↦ True) ∧
       KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H := by
   refine ⟨?_, ?_, ?_⟩
-  · intro c hc σ lines m hm
-    refine (h c hc σ lines m ⟨hm, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
+  · intro hcg c hc σ lines m hm
+    refine (h hcg c hc σ lines m ⟨hm, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
     rintro ⟨hpc, hsp, σ', lines', hp, hr, hj, -, -⟩
     exact ⟨hpc, hsp, σ', lines', hp, hr, hj⟩
-  · intro c hc σ lines m hm
-    refine (h c hc σ lines m ⟨hm.1, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
+  · intro hcg c hc σ lines m hm
+    refine (h hcg c hc σ lines m ⟨hm.1, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
     rintro ⟨hpc, hsp, σ', lines', hp, hr, hj, ho, -⟩
     exact ⟨hpc, hsp, σ', lines', hp, hr, hj, ho⟩
-  · intro c hc σ lines m hm
-    refine (h c hc σ lines m ⟨hm, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
+  · intro hcg c hc σ lines m hm
+    refine (h hcg c hc σ lines m ⟨hm, fun p _ ↦ hF p⟩).mono fun _ hpo ↦ hpo.imp_left ?_
     rintro ⟨hpc, hsp, σ', lines', hp, hr, hj, -, hl, -⟩
     rw [hH] at hl
     exact ⟨hpc, hsp, σ', lines', hp, hr, hj, hl⟩

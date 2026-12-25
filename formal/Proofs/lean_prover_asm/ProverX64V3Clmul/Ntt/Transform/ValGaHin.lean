@@ -282,7 +282,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
   obtain ⟨i81, stream, hm, h84, htag, -, -, -, -, -, hws, h131, hal⟩ := ha
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   have hD := hdn.choose_spec.1
-  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.2.2.1
+  obtain ⟨w0, hw0, hlt⟩ := hD.2.2.1.1.2.2.1
   have hI : HeadInv gaK (c.kctx w0) σc lines st.data := h.headInv hS rfl gaK_vt hdn hit hro hw0 hlt
   have hkS : (c.kctx w0).S = c.S - fsz := rfl
   have hok := h.gpOk hm
@@ -494,7 +494,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
       (ntt := reg c.m0 .rsi) (basep := c.tpB + BitVec.ofNat 64 88) (ev := ev') (tb := tb') (msg := c.a.msg.toArray)
       hs hok hn0 hsg hstep hal' hN hDt hCxa
     refine (ga_drain (w0 := (c.kctx w0).X.w0) (σ := σc) (lines := lines) hd hs hok hn0 hsg hstep hal' hN hDt hCxa
-      (hap ev' tb' hok2) hwc hwcell (hicell ev' tb' hok2) m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
+      (hap ev' tb' hok2) hwc hwcell (hicell ev' tb' hok2) h.cellsGot m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
       fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_mono (fun _ _ _ _ hv ↦ jobVal_keep hkl hv) hq⟩
   · -- the trampoline's contract
     intro m ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, stream', ev', tb', hok2, hal', hin⟩
@@ -502,7 +502,8 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
       (ntt := reg c.m0 .rsi) (basep := c.tpB + BitVec.ofNat 64 88) (ev := ev') (tb := tb') (msg := c.a.msg.toArray)
       (stream := stream') hs hok hn0 hsg hstep hal' hN hDt hCxa
     exact kit_tramp (Keep := True) (Free := fun _ ↦ False) (w0 := w0) hkl hu hcf.1 hnLt
-      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) m ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, hin⟩
+      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) h.cellsGot m
+      ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, hin⟩
   · -- no task: no claim
     refine ⟨⟨[], st.data.dmem, by rw [hn0']; exact Nat.le_refl 0, fun _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩,
       ProverAsm.Runtime.jobHeap_nil, fun _ b hb' hnew ↦ ?_⟩

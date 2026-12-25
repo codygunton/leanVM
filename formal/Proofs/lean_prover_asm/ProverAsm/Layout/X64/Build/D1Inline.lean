@@ -503,7 +503,7 @@ theorem fresh_buf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         have hb2'' : some (g 83, 640) = some (b2, n2) := hb2'
         rw [h83] at hb2''
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2'')
-        have hpp := h.2.2.2.2.1.2.1
+        have hpp := h.2.2.2.2.1.1.2.1
         exact Fragment.apart_of_disjoint hsz (by decide) hnwW (hA.wf.noWrap 19 _ _ (by
           show (A.regions g)[19]? = _; rw [Cut.regions_get, hAr]; show some (g 83, 640) = _; rw [h83]))
           fun p h1 h2 => off p h1 (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ (PoolW.mem (.inl h2)))

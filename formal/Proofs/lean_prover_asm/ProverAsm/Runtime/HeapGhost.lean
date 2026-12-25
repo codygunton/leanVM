@@ -67,6 +67,7 @@ section
 variable [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {d : DataMem}
 
+omit [Kraken.Labels] in
 /-- **A block whose first byte the runtime could hand out was not live, or was a scratch line.** -/
 theorem not_live_or_line_of_first (hla : LiveApart σ d) (htls : TlsScratch σ T tbs off lines d)
     {b : BitVec 64 × Nat} (h : RtMem σ T lines d b.1) : b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i) := by
@@ -130,10 +131,10 @@ theorem JobSpecInLive.guardHeap {Fresh : BitVec 64 → Prop} {σ0 : RtState} {li
     (hFr : ∀ p, RtMem σ0 T lines0 d0 p → Fresh p) :
     JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same (guardHeap H (HeapOk G σ0 T lines0))
       (RtMem σ0 T lines0 d0) (LiveInHeap T (Runtime.guardHeap H (HeapOk G σ0 T lines0))) := by
-  rintro cl hcl σ lines m ⟨⟨hcp, ⟨hjh, hos⟩, hrt, hts, hoff⟩, hfr⟩
+  rintro hcg cl hcl σ lines m ⟨⟨hcp, ⟨hjh, hos⟩, hrt, hts, hoff⟩, hfr⟩
   have hok := ok_of_live hrt.2.1 fun b hb ↦ (hjh b hb).1
   have e := guardHeap_eq hok
-  refine (h cl hcl σ lines m ⟨⟨hcp, ⟨fun b hb ↦ hjh b (mem_guardHeap hb), fun b hb ↦ hos b (mem_guardHeap hb)⟩, hrt,
+  refine (h hcg cl hcl σ lines m ⟨⟨hcp, ⟨fun b hb ↦ hjh b (mem_guardHeap hb), fun b hb ↦ hos b (mem_guardHeap hb)⟩, hrt,
     hts, hoff⟩, fun p hp ↦ hFr p (hfr p hp)⟩).mono fun st hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', hpost, hst, hjh', hold, hnl, hmono⟩
   have hok' : HeapOk G σ0 T lines0 (H st.data.dmem) := by
@@ -158,7 +159,7 @@ theorem JobSpecInLive.guardHeap {Fresh : BitVec 64 → Prop} {σ0 : RtState} {li
 theorem JobSpecInLive.jobSpecIn {Fresh : BitVec 64 → Prop} {Live : LiveBound}
     (h : JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same H Fresh Live) :
     JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
-  fun cl hcl σ lines m hm ↦ (h cl hcl σ lines m hm).mono fun _ hpo ↦
+  fun hcg cl hcl σ lines m hm ↦ (h hcg cl hcl σ lines m hm).mono fun _ hpo ↦
     hpo.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, h6, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5, h6⟩
 
 /-- **A linearizable job's code realizes its steps, its heap gaining only allowed blocks**: `StepsRealized`, by a

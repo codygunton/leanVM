@@ -185,7 +185,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))))), hin⟩⟩
   · have hreg : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    exact ⟨((h.2.2.2.2.1).2.2.2.1 i hi).2.2.2 q hq |>.1, fun hs => hF.stackScratch hs hreg,
+    exact ⟨(h.2.2.2.2.1.1.2.2.2.1 i hi).2.2.2 q hq |>.1, fun hs => hF.stackScratch hs hreg,
       fun hfr => (hF.byte hfr).2 hreg, fun hin => h.scratchPre q hreg
         ⟨_, List.mem_append_left _ hIt, hin⟩⟩
   · -- the `tls_index`, one of `BuildPre`'s regions

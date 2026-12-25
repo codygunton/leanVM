@@ -112,7 +112,7 @@ theorem keep_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · rw [Option.isNone_iff_eq_none.mp hn] at hm
       cases hm
   · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    exact (hD.2.2.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 j hj
+    exact (hD.2.2.1.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 j hj
 
 /-- **A call that dispatches keeps a built `TABLES`**: built at the start, `TABLES` is built at the call
 (`TabKeep.built`), so the call's writes miss it (as `runD_dispatch`'s). -/
@@ -129,7 +129,7 @@ theorem tabKeep_dispatch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildL
   have hb := hkp.built hb0
   obtain ⟨⟨lines, hD⟩, -, hgp0, -⟩ := hr
   obtain ⟨_, _, _, _, hso⟩ := hpost
-  have he := lines_eq hready.2.2.2.1 hD.2.2.1.2.2.2.1
+  have he := lines_eq hready.1.2.2.2.1 hD.2.2.1.1.2.2.2.1
   have hp : T56 (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := inR _ hi
   rw [hso _ fun hw => ?_]
   · exact hkp hb0 i hi

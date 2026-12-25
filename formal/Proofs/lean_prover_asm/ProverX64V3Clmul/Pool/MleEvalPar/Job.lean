@@ -44,7 +44,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
       (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
-  rintro c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
+  rintro - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
   have hx : Ctx S S' y cell σ m c :=
     ⟨hS, hst, hal, hinv, hc, hcw, hcellNW, hcell, hJ, fun p hp ↦ (hoff p (.inl hp)).1, hrsi, hrdx, hdf⟩
   have hrel : ∀ {a p : BitVec 64}, p = a + BitVec.ofNat 64 (p - a).toNat := fun {a p} ↦ by
@@ -173,8 +173,8 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
     (hTT : T = y.T) :
     JobSpec rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
-      (mleEff (mleEv y) y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
-  (mle_jobSpec_live hp htls hplt hcellE hcellNW hcell hS hpE hS' hTT c hc σ lines m hm).mono
+      (mleEff (mleEv y) y) Eq (fun _ ↦ []) := fun hcg c hc σ lines m hm ↦
+  (mle_jobSpec_live hp htls hplt hcellE hcellNW hcell hS hpE hS' hTT hcg c hc σ lines m hm).mono
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end

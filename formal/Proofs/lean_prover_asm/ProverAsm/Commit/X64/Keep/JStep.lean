@@ -299,14 +299,14 @@ data memory, and off every start line. -/
 theorem cell_not_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {i : Nat} (hi : i < T)
     {q : BitVec 64} (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
     ¬ RtMem σ0 T sc.lines m0.dmem q := by
-  have htls := h.2.2.2.2.1.2.2.2.1 i hi
+  have htls := h.2.2.2.2.1.1.2.2.2.1 i hi
   rintro (ho | hu | ⟨j, hj, hl⟩)
   · exact (htls.2.2.2 q hq).1 ho
   · have := mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
   · by_cases e : i = j
-    · subst e; exact (htls.2.2.2 q hq).2.2 hl
+    · subst e; exact (htls.2.2.2 q hq).2 hl
     · exact htls.2.2.1 j hj e q (.inl hq) (.inr hl)
 
 /-- **A byte of a live block off the scratches' lines, made of what the runtime could change at the start, is
@@ -361,12 +361,13 @@ theorem fresh_of_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     · have := live_mapped hla hr hself
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
-    · have hL := (h.2.2.2.2.1.2.2.2.1 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
+    · have hL := (h.2.2.2.2.1.1.2.2.2.1 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
       by_cases e : r = lineBlock (sc.lines i)
       · exact .inr (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩)
       · exact absurd (live_not_both hla hr hL e hself hl) id
   · exact .inl hr
 
+omit [Kraken.Labels] in
 /-- A block apart from each line of the scratches, live with them. -/
 theorem offLines_of_live {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     (htls : TlsScratch σ T sc.tbs sc.off lines d) {r : BitVec 64 × Nat} (hr : r ∈ σ.live)
@@ -504,7 +505,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       · exact hnl ⟨⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩,
           _, hH _ (hOd.mpr ho), by rw [hPd, hNd]; exact hq⟩
       · simp only [not_or, not_not, not_exists, not_and] at hnew
-        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.2.2.2.1 hnew.1 hnew.2)
+        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.1.2.2.2.1 hnew.1 hnew.2)
           hq hrm hdm
     · exact rtMem_not_prot hrm (prot_frame h hS (h.2.2.1.inFrag_slot (show 480 + 48 ≤ 2888 by decide) h4))
     · refine live_not_both hlive' hfbl hbufl (fun e ↦ ?_) hq hbf

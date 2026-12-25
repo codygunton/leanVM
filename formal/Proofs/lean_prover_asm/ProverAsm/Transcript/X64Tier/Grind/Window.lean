@@ -212,7 +212,7 @@ theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code 
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hl, hit⟩ := hA.p
   obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, -, σ', lines', hrt⟩ := hl
-  obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1
+  obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1.1
   have hb2 : (win.envAt k g st.data).base 2 = addrOf topologyLabel := hA.m.labels topologyLabel 2 rfl
   have hb3 : (win.envAt k g st.data).base 3 = c.it :=
     (Env.base_eq (env := win.envAt k g st.data) (r := 3) (b := g 34) (n := 1) rfl).trans h34
@@ -239,7 +239,7 @@ theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code 
     exact absurd hc.1 (by decide)
   · -- Two threads or more: the dispatch.
     have h2 : 2 ≤ c.T := by
-      have hpe := hrt.2.2.1.1
+      have hpe := hrt.2.2.1.1.1
       by_contra hlt
       have hs : eff + perf < 2 := by omega
       simp only [CondsOk, AllOf, SBool.eval, Sym.eval, hl0, hl8] at hc

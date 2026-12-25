@@ -221,7 +221,9 @@ abbrev JobPre [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 6
 /-- **The trampoline's contract**, on every claim that a dispatch among `T` workers makes, from a
 memory that meets `Inv` and the claim's `Ready` and a stack apart from `J`, with the effect `eff`
 up to `Same`; from any runtime state `σ` and workers' scratches `lines` in place, with the job's
-bytes, the job's heap `H` (`HeapPre`) and the stack off them (`OffRt`) (`JobPre`), it either reaches
+bytes, the job's heap `H` (`HeapPre`) and the stack off them (`OffRt`) (`JobPre`), the workers'
+`SCRATCH` cells apart from the GOT slots (`CellsGot`, a condition on the cells' addresses that every
+form of the contract takes, so none speaks of a cell that overlaps a slot), it either reaches
 a stop entry (a failed allocation's `handle_error`) or returns keeping them, to some `σ'` and
 `lines'` (`RtStep`), with the job's heap in place there (`JobHeap`), its effect outside
 `RtFrame` of those and the hole left alone (`ClaimPost`). -/
@@ -229,7 +231,7 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+  CellsGot T tbs off → ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
@@ -265,7 +267,7 @@ def JobSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop) :
     Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+  CellsGot T tbs off → ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ JobPre rt S T tbs off job cell Inv J Ready H c σ lines m ∧
       ∀ p, RtMem σ T lines m.dmem p → Fresh p)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
@@ -286,7 +288,7 @@ def JobSpecInLive [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (o
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop)
     (Live : LiveBound) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+  CellsGot T tbs off → ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ JobPre rt S T tbs off job cell Inv J Ready H c σ lines m ∧
       ∀ p, RtMem σ T lines m.dmem p → Fresh p)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
@@ -306,7 +308,7 @@ def JobSpecLive [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Live : LiveBound) :
     Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+  CellsGot T tbs off → ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
@@ -586,7 +588,9 @@ own stack and return address apart from the job's bytes, meets `DrainPre` and ei
 live after it that was not live before or was a scratch line is a worker's scratch line. With the
 memory the runtime could hand out at `drain`'s entry among `Fresh`, the trampoline's contract need
 hold only on claims from runtime states with the same property (`JobSpecIn`): the claim runs from
-`drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
+`drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. The contract is conditional on the
+workers' `SCRATCH` cells being apart from the GOT slots (`CellsGot`, a condition on the cells'
+addresses): it says nothing of a dispatch whose claims could write a slot through a cell. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -598,7 +602,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
       HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
-      CommuteUpTo Same eff →
+      CommuteUpTo Same eff → CellsGot T tbs off →
       SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           HeapPre (S + drainFrame) σ T tbs off lines H m ∧
@@ -902,7 +906,8 @@ it left, and each of their posts (`RtStep`) hands out only what the runtime owne
 or an old scratch line, so only memory the runtime could hand out at `drain`'s entry. Each claim leaves
 live, of the blocks new to it, only blocks of the job's heap and scratch lines, and drops no block from the
 heap (`JobSpecInLive` at `LiveInHeap`), so the dispatch does too (`DrainPostAnyOrder`'s
-`NewLiveIn`; `TCB-runtime.md`).
+`NewLiveIn`; `TCB-runtime.md`). As `DrainSpecRaceFree`, the contract is conditional on the workers'
+`SCRATCH` cells being apart from the GOT slots (`CellsGot`).
 
 `StepsRealized` ties the trampoline's code to `steps`: run from any boundary of a claim, on memory
 that the job's representation relates to the model's state, the code runs the claim's next segment of
@@ -932,7 +937,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
       HeapReads J H →
       ConfinedB eff W R B cell → InvFrameB Inv W B → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
-      (∀ d, AlignedWords (L d)) → AlignedWords O → Linearizable Pre Same steps l0 eff T →
+      (∀ d, AlignedWords (L d)) → AlignedWords O → Linearizable Pre Same steps l0 eff T → CellsGot T tbs off →
       SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ HeapPre (S + drainFrame) σ T tbs off lines H m ∧

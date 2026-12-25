@@ -197,7 +197,7 @@ theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     rw [h83]
     have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
     obtain ⟨-, hown, -, hsc⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
+    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
     exact ⟨hown, hpool.pool.2.2.1 i hi, fun x hx hxq => taken_shared h hx (.inl hp) hxq,
       fun x hx hxq => hsc ⟨x, List.mem_append_left _ (line_reg hx), hxq⟩⟩
   · rw [show (rsD ++ rest)[20]? = some (87, 16) from rfl, Option.map_some, Option.some.injEq,

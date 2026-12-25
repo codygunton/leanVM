@@ -689,7 +689,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     · exact .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
     · exact .inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hx⟩)
   · -- a worker's lines: none of the glue's
-    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2.1 j hj
+    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.1.2.2.2.1 j hj
     obtain ⟨⟨k, hk, hkb⟩, -⟩ := hgood _ hbk
     have := hpr1.callApart (.line j) k _ ⟨hj, _, _, w8, w16, hpos', rfl⟩ hkb (by
       simp only [lineBlock, lineBytes]; omega)

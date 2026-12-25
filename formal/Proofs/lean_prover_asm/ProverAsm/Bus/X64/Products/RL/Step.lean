@@ -539,7 +539,7 @@ theorem onceOff_dead {A : Cut2} (hAs : Std A)
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {cs : List (SBool × Bool)} (hc : onceOff cs = true) : ¬CondsOk (A.envAt k g st.data) cs := by
   intro hok
-  obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -⟩, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
+  obtain ⟨σ, -, -, ⟨lines, ⟨⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
   have hT := hAs.const_base rfl hA.m 11 (by decide)
   have hP := hAs.const_base rfl hA.m 12 (by decide)
   have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load4_zero (by

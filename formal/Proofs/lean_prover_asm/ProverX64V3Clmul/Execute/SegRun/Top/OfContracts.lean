@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinLink
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Runtime.PoolSiteReady
 public import ProverX64V3Clmul.Pool.FinishCall.OfContracts
 public import ProverX64V3Clmul.Trace.Append.OfContracts
 import ProverAsm.Heavy
@@ -12,7 +13,8 @@ import ProverAsm.Heavy
 - `rustAlloc_run`: the merge's `__rust_alloc` (`Top/Merge/`: `mergeHead_toSteps`, `steps_walk` and
   what they use take it as `hRA`), at its budget `c.S + walkFrame`;
 - `AtFin.finish_of_contracts`: `AtFin.finish` with every callee discharged: the runtime's functions
-  and `drain` from `RuntimeContracts`, `RowSet::append` by its proof (`append_spec_of_contracts`).
+  and `drain` from `RuntimeContracts`, `RowSet::append` by its proof (`append_spec_of_contracts`),
+  and the workers' `SCRATCH` cells off the GOT slots from where the run got its workers (`CellsFrom`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -23,7 +25,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite AppRo FixRest CntRest FinRest
   StepsSite StepsApart OutsSite QuietBase AppBs stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
-open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive)
+open ProverX64V3Clmul.Runtime (PoolSite TlsLayout SlotsOffLive CellsFrom)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt AppendRoAt segRunRoRegions
   appendRoRegions mem_appendRoRegions_vt mem_appendRoRegions_tls segRunRoRegions_of_append)
@@ -73,7 +75,7 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem)
-    (hL : TlsLayout c.threads it cell tbs off)
+    (hL : TlsLayout c.threads it cell tbs off) (hcf : CellsFrom c.threads cell tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
     (hEr : 2 ≤ c.threads → ∀ pp wq, PoolAt pp wq c.threads st.data.dmem →
@@ -94,7 +96,7 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
   have happ := ProverX64V3Clmul.Trace.Append.append_spec_of_contracts hpap hpg hpr hpf hpd hps hpk hrt
     hSap hSw hSd hSdW (by omega)
   h.finish hp hdk hcut hpre htb hwake (hrt.2.1 Sd hSd hSdW).1 htrF htrC hS halloc hres hcpy happ hfree
-    PS hL hol hra hEr hhdr hcnt F C St O hsrc hlo N
+    PS hL hcf.cellsGot hol hra hEr hhdr hcnt F C St O hsrc hlo N
 
 end
 

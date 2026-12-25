@@ -74,7 +74,7 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
     (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
-    have hm := h.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
+    have hm := h.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
     exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
 
@@ -207,7 +207,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     have hsh := hF.sharedApart.2.2.2 p (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.sharedApart.2.1 hin'
-    exact TopologyAt.mapped hPool.1 i hi
+    exact TopologyAt.mapped hPool.1.1 i hi
   · exact got_off (l := "malloc") h (by simp [runtimeSyms]) hin
   · exact got_off (l := "free") h (by simp [runtimeSyms]) hin
   · exact got_off (l := "memcpy") h (by simp [runtimeSyms]) hin
@@ -581,7 +581,7 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   · rcases ho with ho | hu
     · rcases hq0 with hc | ⟨i, hi, hc⟩
       · exact (hF.reads hc).2.1 ho
-      · exact ((hPR.2.2.2.1 i hi).2.2.2 a hc).1 ho
+      · exact ((hPR.1.2.2.2.1 i hi).2.2.2 a hc).1 ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this

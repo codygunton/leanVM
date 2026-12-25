@@ -286,7 +286,7 @@ theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : 
   · exact hdr hs
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
-    exact ⟨((hready.2.2.2.1 i hi).2.2.2 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
+    exact ⟨((hready.1.2.2.2.1 i hi).2.2.2 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
 
 omit [Kraken.Labels] in
 /-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/

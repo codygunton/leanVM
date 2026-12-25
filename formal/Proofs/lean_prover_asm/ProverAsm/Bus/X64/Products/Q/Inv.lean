@@ -671,7 +671,7 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
   have hl := h.base.loc
   have hrt := hσ.1
   obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
-  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.2.2.2.1 hLi hne
+  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.1.2.2.2.1 hLi hne
     ⟨σ', L', hs, hsv, hso, PoolNow.dispatch hpre hrt hk0 hpr hLi hσ.2.2.2.1.choose_spec.2.2 hsv.2 hso (fun q hq hf => ?_) hs, hx'⟩ hWa
     (fun x h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))) hWF
     fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))

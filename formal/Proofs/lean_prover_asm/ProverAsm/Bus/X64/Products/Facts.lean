@@ -203,7 +203,7 @@ theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
         ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
         (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) ++
         tableRegions productsRodata)) x :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem hpre.2.2.2.1.2.1.pool hx))
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hx))
 
 theorem pre_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : StackOk m0 S :=
   (pre_rt hpre).1
@@ -324,7 +324,7 @@ theorem line_live (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitV
     (h : InRegions (sc.blocks T) x) : ∃ b ∈ σ0.live, InRange b.1 b.2 x := by
   obtain ⟨r, hr, hx⟩ := h
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
-  refine ⟨_, (hpre.2.2.2.1.2.2.2.1 i (List.mem_range.mp hi)).2.1 ?_, hx⟩
+  refine ⟨_, (hpre.2.2.2.1.1.2.2.2.1 i (List.mem_range.mp hi)).2.1 ?_, hx⟩
   unfold InRange lineBlock at hx
   dsimp only at hx
   exact Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hx; omega
@@ -487,7 +487,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1.1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hlnw
   have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ a.regions m0 := by simp [ProductsArgs.regions]
@@ -551,7 +551,7 @@ reads and the panic counter by `SharedApart`. -/
 theorem const_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
     (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬ParkerW T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := by
   intro hp
-  have hm := ParkerW.poolMem hpre.2.2.2.1.2.1.pool hp
+  have hm := ParkerW.poolMem hpre.2.2.2.1.1.2.1.pool hp
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl

@@ -319,7 +319,8 @@ variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
 
 /-- **`drain` on the published sums job**: `SumsDrainSpec` from `drain`'s contract for race-free
 jobs and the trampoline's. -/
-theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec rt S T tbs off cell) :
+theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec rt S T tbs off cell)
+    (hcg : CellsGot T tbs off) :
     SumsDrainSpec rt S T tbs off cell := by
   intro σ lines y w0 m ⟨hdp, ⟨hm, hrt, htls, hoff, hstk, hbuf⟩, hap⟩
   have hT := y.taskRegions hm.buf.2 (fun i hi h ↦ (hap _ h).1 (inRange_of_lt _ hi)) y.tasks
@@ -330,7 +331,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
     (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl) (regions_confined hT)
     (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo m
+    (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo hcg m
     ⟨hdp, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, allReady_true _ _ _ _, heapPre_nil,
       hrt, htls, hoff, hstk, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
@@ -357,7 +358,8 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
 
 /-- **The trampoline on all the tasks**: `SumsInlineSpec` from the trampoline's contract on the one
 claim `[0, ⌈n / w⌉)`. -/
-theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
+theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell)
+    (hcg : CellsGot T tbs off) :
     SumsInlineSpec rt S T tbs off cell := by
   intro σ lines y w0 m ⟨hdi, hsi, hdx, hstk, h16, hdf, hcw, hw0, hm, hrt, htls, hoff, hsj, hbuf⟩
   have htn := y.tasks_eq hm.nLog9 hm.n_pos
@@ -373,7 +375,7 @@ theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
   have hcell : ∀ i < 8, ¬ InRange y.buf (48 * y.n) (rspOf m + BitVec.ofNat 64 i) := fun i hi h ↦
     hsj _ (LibcWitness.slot_scratchRet hstk hi) (.inr h)
   have hT := y.taskRegions hm.buf.2 hcell y.tasks
-  refine (ht y ⟨0, y.tasks, w0⟩ hc σ lines m
+  refine (ht y hcg ⟨0, y.tasks, w0⟩ hc σ lines m
     ⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt], hstk, h16,
       hsj, hcw, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, trivial, hdf⟩,
       heapPre_nil, hrt, htls, hoff⟩).mono ?_

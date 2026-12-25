@@ -98,7 +98,7 @@ theorem leaf748 (t : Fin 3)
   obtain ⟨⟨⟨⟨⟨h1045, h1052⟩, h8704⟩, h8712⟩, -⟩, -⟩ := h
   obtain ⟨σ, hB, hxp⟩ := hA.p.2.rt
   have h69 : g 69 = pool := hxp.2
-  obtain ⟨L, ⟨htop, ⟨hpa, -⟩, -⟩, -⟩ := hB.pool.1
+  obtain ⟨L, ⟨⟨htop, ⟨hpa, -⟩, -⟩, -⟩, -⟩ := hB.pool.1
   have hAs : Std (c748 t.val) := cB_std
   rcases hs with e | e | e | e
   · rw [e] at h1045

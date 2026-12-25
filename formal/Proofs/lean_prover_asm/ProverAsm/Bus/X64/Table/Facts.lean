@@ -255,7 +255,7 @@ theorem consts_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ 
   have hPF := pre_panicFree hpre
   have hNT := pre_topoNW hpre
   have hNP := pre_poolNW hpre
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := pre_pool hpre
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := (pre_pool hpre).1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := inputs_region hpre
   unfold NoWrap at hlnw
   have hlr : inputsR m0 ∈ a.regions m0 := by simp [TableArgs.regions, TableArgs.written]
