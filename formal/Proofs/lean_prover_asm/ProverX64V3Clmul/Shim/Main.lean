@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Started
 import all ProverX64V3Clmul.Shim.Cuts
+import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -452,6 +453,8 @@ contracts, the entry returns with `EntryPost` (`Final`) or reaches an allocation
 theorem entry_spec (G : Hyps PR C c x R) :
     Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
   entry_final G
+
+#guard_axioms entry_spec
 
 end
 
