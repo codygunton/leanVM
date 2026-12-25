@@ -1075,8 +1075,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       Width.bits, BitVec.and_self, beq_iff_eq] at hceax
     rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq] at hceax
     exact hceax.trans (by decide)
-  have hhk56 := hpost.2
-  rcases hpost.1 with ⟨-, q, hrt3, hng3, hwq, hhq, hal3, hlive3⟩ | ⟨hne, -⟩
+  obtain ⟨hpost, hhk56⟩ := hpost
+  rcases hpost with ⟨-, q, hrt3, hng3, hwq, hhq, hal3, hlive3⟩ | ⟨hne, -⟩
   swap
   · exact absurd heax hne
   have hl6 : env6.load 0 16 8 = q := by
