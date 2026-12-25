@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostSegJt
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Pre
+public import ProverAsm.Runtime.DispatchRt
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 
 /-!
@@ -1067,7 +1068,13 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   cells _ _ _ _ hk _ := cellAt_page hk
   rOk := rOk_w hS hhi
   rNoWrap := rNoWrap_w
-  readsTable := readsTable_w
+  readsTable tb htb q hq ht := by
+    obtain ⟨r, hr, hin⟩ := hq
+    obtain rfl := dlog_none htb
+    rcases ht with ht | ⟨_, h, -⟩
+    · exact ProverAsm.Runtime.not_both_of_apart (readsTable_w none htb r hr).1
+        (rNoWrap_w r hr) htb.2.1 hin ht
+    · cases h
   empty := empty_w'
   consts := consts_w
   aligned := aligned_w

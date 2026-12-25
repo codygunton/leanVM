@@ -761,10 +761,10 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   rOk : ∀ q, WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
   rNoWrap : ∀ r ∈ workerReads s p bs E hc hd ha hp hs n, NoWrap r.1 r.2
-  /-- Its regions (`workerReads`) apart from `TABLE` and the table built in it (`OffTable`): the
-  walk may write `TABLE`, and the worker reads these again after it. -/
+  /-- No byte of its regions (`workerReads`) is `TABLE`'s or the table's built in it (`TableMem`):
+  the walk may write `TABLE`, and the worker reads these again after it. -/
   readsTable : ∀ tb, Hints.DlogTableAt σ m.dmem tb →
-    Hints.OffTable tb (workerReads s p bs E hc hd ha hp hs n)
+    ∀ q, InRegions (workerReads s p bs E hc hd ha hp hs n) q → ¬ Hints.TableMem tb q
   empty : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
     WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
