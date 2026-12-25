@@ -10,7 +10,7 @@ From `e0` (`.LBB336_183`, directive 1180, `F`'s exit) the code moves the tables'
 pointer from `1064(%rsp)`, length 6) to `1344(%rsp)`, computes `n - 1` saturating, checks it against
 `zeta`'s length (else `.LBB336_633`, `slice_end_index_len_fail`), and calls `eq_table(zeta[..n - 1])`
 (directive 1194) into `1280(%rsp)`. Then `chi = vec![F192::ZERO; n]`: the capacity check (else
-`handle_error` at 1203 with EDI `0`, refuted: `n ≤ maxTableTau`), `malloc(24 n)` (directive 1211,
+`handle_error` at 1203 with EDI `0`, refuted: `n ≤ 61`, `TablePre`'s `τ ≤ 61`), `malloc(24 n)` (directive 1211,
 its failure `.LBB336_666`; `n = 0` keeps the dangling `8` and goes to `.LBB336_539`, the claims), the
 `n - 1` clones in a loop of eight elements a turn (`.LBB336_193`) and one a turn (`.LBB336_196`), the
 last element (`.LBB336_199`). Then `__tls_get_addr` for `IN_TASK` (directive 1280) and the
@@ -94,7 +94,7 @@ def zl : Cut2 := cut2 1275 [(.rbx, nS), (.r14, .var 8), (.rcx, .ptr 22 0)] wZ (r
 def e3 : Cut2 := cut2 1281 [(.rax, .var 34), (.rbx, nS), (.r14, .var 8)] wZ
 
 /-- `E`'s walks' stops: its cuts, the call of `handle_error` at 1203 (an allocation's failure, EDI
-its alignment, or the capacity check, EDI `0`, which `n ≤ maxTableTau` refutes), the call of
+its alignment, or the capacity check, EDI `0`, which `n ≤ 61` refutes), the call of
 `slice_index_fail` at 5601 (`zeta[..n - 1]` past `zeta`'s end, which `TablePre` refutes), the
 rounds' loop's head and the claims' `.LBB336_539` (5066, `n = 0`). -/
 def stops : List Nat := [1195, 1203, 1212, 1232, 1256, 1275, 1281, 1303, 5066, 5601]
@@ -155,7 +155,7 @@ namespace E
 def tgts : List Cut2 := [e1, e2, z8, z1, zl, e3, M.rh0]
 
 /-- The leaves of `e1`'s walk at the clones' loops when `malloc` was skipped: `24 n = 0` and `n ≥ 1`,
-which `n ≤ maxTableTau` refutes. -/
+which `n ≤ 61` refutes. -/
 def refutedE1 : List Nat := refuted ++ [1232, 1256, 1275]
 
 end E

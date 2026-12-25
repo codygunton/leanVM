@@ -96,7 +96,7 @@ end EvalsView
 
 /-- **The claims job's contract**, on `T` workers: each claim writes its columns' evaluations at the
 table's point, the model's `evalsOf` (`Sites/BusTable.evals_site`), and keeps the job's other
-bytes. `tau ≤ 63`, as `mle_eval` needs (`TablePre`'s `maxTableTau` gives it). -/
+bytes. `tau ≤ 63`, as `mle_eval` needs (`TablePre`'s `τ ≤ 61` gives it). -/
 def EvalsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : EvalsView) vt (cols : List (List K)) (chi : List E), y.tau ≤ 63 →
     ∀ T tbs, JobSpec rt S T tbs dtp ⟨y.data, vt, cols.length, Kraken.label! collectLabel⟩ cell
