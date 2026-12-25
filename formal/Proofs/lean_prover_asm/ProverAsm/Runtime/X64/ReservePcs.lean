@@ -58,7 +58,7 @@ theorem pcs_copy :
         FinishGrow.fgSym = FinishGrowPcs.fgSym ∧
       relabelOf ProverX64V3Clmul.Runtime.ReserveCore.code ProverX64V3Clmul.Std.AllocGlobal2.code
         handleErrorSym = handleErrorSym := by
-  heavy_decide
+  decide +kernel
 
 /-- **`pcs`'s `do_reserve_and_handle` on `Vec<Line>` returns grown or stops at `handle_error`**,
 from the allocator's contracts with `Salloc` bytes of stack each, for a budget `Sres` of at least

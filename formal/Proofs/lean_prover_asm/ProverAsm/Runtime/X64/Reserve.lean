@@ -80,7 +80,7 @@ sym_walk wOvf := run code (jumpTable code) [] ovf.i ovf.S
 sym_walk wPost := run code (jumpTable code) [] post.i post.S
 
 /-- The code jumps through no value, so its copies' walks follow its own (`run_relabel_calls`). -/
-theorem noJmpVal_reserve : noJmpVal code = true := by heavy_decide
+theorem noJmpVal_reserve : noJmpVal code = true := by decide +kernel
 
 /-- `raw_vec::handle_error`, which every copy calls. -/
 def handleErrorSym : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
