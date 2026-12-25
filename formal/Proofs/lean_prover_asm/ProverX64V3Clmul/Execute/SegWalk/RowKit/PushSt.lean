@@ -95,6 +95,23 @@ end DC
 
 end
 
+/-- **Writes at the end of a `Frame`**: bytes the runtime does not own, none of its GOT slots. -/
+private theorem frame_ext [Kraken.Labels] {rt : Runtime} {σ σc : RtState}
+    {W W' G : BitVec 64 → Prop} {m0 d d' : MachineData} (hf : Frame rt σ σc W G m0 d)
+    (hk : Kept d.dmem d'.dmem) (hw : SameOutside d.dmem d'.dmem W') (hown : ∀ p, W' p → ¬ σc.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W' (gotAddr l + BitVec.ofNat 64 i)) :
+    Frame rt σ σc (fun p ↦ W p ∨ W' p) G m0 d' := by
+  obtain ⟨hk0, hinv, hla, hs, ho, hgs⟩ := hf
+  refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σc _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, ho,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
+  refine (hw p fun h ↦ hp (.inr (.inl (.inr h)))).trans (hs p fun h ↦ hp ?_)
+  rcases h with h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl (.inl h))
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr h))
+
 /-! ## Lists of blocks -/
 
 public section
@@ -454,7 +471,7 @@ theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : Machin
       rcases hX _ hx with h | ⟨y, hy, hin⟩
       · exact (hb.pw P h).2.2.2 l hl i hi rfl
       · exact H.not_got hy hin l hl i hi rfl
-  refine ⟨(ProverX64V3Clmul.KeccakGkr.Frame.ext H.frame hk hw hown hgot).absorb fun p hp ↦ ?_,
+  refine ⟨(frame_ext H.frame hk hw hown hgot).absorb fun p hp ↦ ?_,
     H.live, fun y hy ↦ ?_, H.disj, H.pos⟩
   · rcases hX p hp with h | ⟨y, hy, hin⟩
     · exact .inl (.inl h)

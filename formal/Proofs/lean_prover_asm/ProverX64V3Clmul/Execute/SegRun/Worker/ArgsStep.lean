@@ -174,7 +174,7 @@ theorem preArgs_step (hp : Placed code k) (he : c.Entry) (hS : argsFrame ≤ c.S
       WordAt st2.data.dmem (c.seedsA + BitVec.ofNat 64 o) 8 v → g2 j = BitVec.ofNat 64 v :=
     fun o j v hq hv ↦ by
       rw [hw _ _ hq, ← hsA]
-      exact ProverAsm.Witness.X64.Lanes.Call.word_of_wordAt hv
+      exact ProverAsm.Runtime.word_of_wordAt hv
   have g61 : g2 61 = ctrl := by
     rw [hwd 0 61 ctrl.toNat (by simp [argsRes]) (by
       simpa using hseed.1.ptr)]
