@@ -320,8 +320,10 @@ def ringRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
 (its aligned moves to the frame), the direction flag clear; the round constants for `duplex`
 (`RcAt`) and the tables at their labels, read-only data (`ringRodata`) none of the runtime's and
 off the pool's memory (`RodataSafe`); the `ProverState`'s sponge a state of `sponge`; the `RingSwitchOpen` of one claim at
-the point `point` with the 64 slices `sHat`; the results' bytes mapped. The regions and the
-read-only data are apart, off the stack, none of the runtime's. The enclosing frame
+the point `point` with the 64 slices `sHat`; the results' bytes mapped. The regions are apart, off the
+stack, none of the runtime's; the read-only data is off the stack and apart from the regions. The tables need
+not be apart from one another: the linker merges equal constants of a mergeable section (`.rodata.cst16`,
+`"aM"`), and `.LCPI648_0`, `.LCPI656_0` and `.LCPI660_0` hold the same bytes. The enclosing frame
 (`FragmentFrame`, of `loc.frameBytes` bytes, with the pool's memory and the statics a dispatch
 reads apart from it, the regions and the read-only data) is apart from the arguments and the
 read-only data; the live-ins hold; the `tls_index` at `tlsIndex` of the fragment's local-dynamic access
@@ -335,7 +337,8 @@ def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Statement.Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧
     RingOpenAt m.dmem (loc.ring m) b offset point sHat ∧ sHat.length = 64 ∧
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
-    Regions σ m S (loc.regions b point sHat m ++ ringRodata) ∧
+    (Regions σ m S (loc.regions b point sHat m) ∧
+      ∀ r ∈ ringRodata, OffStack m S r.1 r.2 ∧ ∀ r' ∈ loc.regions b point sHat m, Apart r.1 r.2 r'.1 r'.2) ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ∧
     RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16

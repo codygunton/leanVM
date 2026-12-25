@@ -117,9 +117,9 @@ theorem ps_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
   have hx : (openRingLoc.ps m0, proverStateBytes) ∈ openRingLoc.args b point sHat m0 ++ ringRodata :=
     List.mem_append_left _ (by simp [RingLoc.args])
   have h1 := arg_apart h hS hx (show 0 < proverStateBytes by decide)
-  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  obtain ⟨⟨h2, h3⟩, -, h4⟩ := hreg.1 _ ((List.mem_append.mp hx).elim
-    (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _))
+  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := h
+  obtain ⟨⟨h2, h3⟩, -, h4⟩ := hreg.1 (openRingLoc.ps m0, proverStateBytes)
+    (List.mem_append_left _ (by simp [RingLoc.args]))
   unfold NoWrap at h2
   unfold Apart at h3
   rw [Fragment.sub_toNat hRt.1.1] at h3
@@ -136,11 +136,11 @@ theorem rc_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
       (Statement.TranscriptTier.rcAddr.toNat + 192 ≤ (rspOf m0).toNat - S ∨ (rspOf m0).toNat + 8 ≤ Statement.TranscriptTier.rcAddr.toNat) := by
   have hro : ((Statement.TranscriptTier.rcAddr, rcSize) : BitVec 64 × Nat) ∈ ringRodata := List.mem_append_right _ (List.mem_singleton_self _)
   have h1 := arg_apart h hS (List.mem_append_right _ hro) (show 0 < rcSize by decide)
-  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -⟩ := h
+  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, ⟨-, hro'⟩, -⟩ := h
   have hps : (openRingLoc.ps m0, proverStateBytes) ∈ openRingLoc.regions b point sHat m0 :=
     by simp [RingLoc.regions, RingLoc.args]
-  have h2 := (hreg _ (List.mem_append_right _ hro)).1
-  have h3 := (List.pairwise_append.mp hpw).2.2 _ hps _ hro
+  have h2 := (hro' _ hro).1
+  have h3 := (hro' _ hro).2 _ hps
   obtain ⟨hnw, hap⟩ := h2
   unfold NoWrap at hnw
   unfold Apart at hap h3

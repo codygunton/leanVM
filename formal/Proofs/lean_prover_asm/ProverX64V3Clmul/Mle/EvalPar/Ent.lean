@@ -91,8 +91,8 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
   obtain ⟨hap, h1⟩ : Apart (reg m .rdi) 24 r.1 r.2 ∧ NoWrap r.1 r.2 := by
     rcases hr' with hr' | hr'
     · exact ⟨(List.pairwise_cons.mp hrg.1.2).1 r hr', (hrg.1.1 r (List.mem_cons_of_mem _ hr')).1.1⟩
-    · have := hrg.2.2 r hr' _ List.mem_cons_self
-      exact ⟨by unfold Apart at *; omega, (hrg.2.1 r hr').1.1⟩
+    · have : Apart r.1 r.2 (reg m .rdi) 24 := hrg.2.2 r hr' _ List.mem_cons_self
+      exact ⟨by unfold Apart at this ⊢; omega, (hrg.2.1 r hr').1.1⟩
   have h0 := (hrg.1.1 _ List.mem_cons_self).1.1
   exact fun hq ↦ not_both_of_apart hap h0 h1 hq (FillTab.inRange_add_of_lt hi)
 

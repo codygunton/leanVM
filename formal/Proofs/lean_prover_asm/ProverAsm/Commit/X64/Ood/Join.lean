@@ -125,7 +125,7 @@ theorem cM_step (hp : Placed code k)
   · -- four scalars waiting: `duplex`, its challenge at `480`
     obtain ⟨hm, hc, hpc⟩ := hlf
     obtain ⟨hMid, hlimbs, hdf⟩ := hA.p
-    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
+    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hapF, -, -,
       -⟩ := id h
     have hstk : StackOk m0 S := hRt.1
     have h8 := hF.1
@@ -199,11 +199,9 @@ theorem cM_step (hp : Placed code k)
     have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
+    have hreg := ood_regs h
     have hrcOff := (hreg _ hrcM).1
-    have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := by
-      have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := hpw
-      exact (List.pairwise_cons.mp hpw').1 _ (by simp)
+    have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := ps_apart h (r := rcR) (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=
       Fragment.apart_of_disjoint (show 0 < 24 by decide) (show 0 < 192 by decide)
         (by unfold NoWrap; rw [h480N]; unfold NoWrap at hnwF; omega)

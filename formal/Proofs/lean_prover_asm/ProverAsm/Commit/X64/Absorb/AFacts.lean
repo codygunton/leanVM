@@ -241,11 +241,7 @@ theorem done_of_fits (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
 theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
-    (by decide)
-  refine ⟨hg.areas fun a ha => ?_, ho⟩
-  obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
-  exact List.mem_filter.mpr ⟨List.mem_append_left _ ha, hpos⟩
+  exact ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h).regions (by decide)
 
 end
 
@@ -434,13 +430,13 @@ theorem xn_not_flag (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
 theorem got_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
+  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h).regions
     (List.singleton_sublist.mpr hl)
   have hl' : l ∈ [l] := List.mem_singleton_self _
   obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl'
   exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl') ⟨hnw, hap⟩ (hown l hl')
     (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (aRs_off h (mem_aRs_of_tail hx)).1.1
-      (hareas x (List.mem_filter.mpr ⟨List.mem_append_left _ (mem_aRs_of_tail hx),
+      (hareas x (List.mem_filter.mpr ⟨mem_aRs_of_tail hx,
         decide_eq_true (Nat.lt_of_le_of_lt (Nat.zero_le _) hin)⟩)) hj hin) hi
 
 end
