@@ -72,18 +72,9 @@ UNLISTED: dict[str, list[str]] = {}
 # (`externCallee`), and a constant they read is stated all the same. Every run reports them.
 UNPLACED = frozenset({
     "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value",
-    "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockAINtNtC"
-    "sgFX3jaOk65H_5alloc3vec3VecNtNtCs2L9M1WNSt1a_8verifier5field1KEj2_E10initializeNCINvB1a_11get_or_initNCNvNtCsd8h9mZ"
-    "OP97a_3isa7program5g_pow0E0zE0E0B3w_",
-    "_RNvXNtNtCsgFX3jaOk65H_5alloc3vec21spec_from_iter_nestedINtB4_3VecNtNtCs2L9M1WNSt1a_8verifier5field1KEINtB2_18Spec"
-    "FromIterNestedB11_INtNtNtNtCskADBYZwJmSU_4core4iter8adapters4take4TakeINtNtNtB2c_7sources10successors10SuccessorsB1"
-    "1_NCNCNCNvNtCsd8h9mZOP97a_3isa7program5g_pow000EEE9from_iterB3Q_",
     "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed",
     "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc",
     "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register",
-    "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa",
-    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECs"
-    "d8h9mZOP97a_3isa",
 })
 # The functions ingested up to a label (`prover-names.txt`'s fifth column): symbol -> the cut label.
 CUTS: dict[str, str] = {}

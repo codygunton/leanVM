@@ -227,6 +227,8 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure0
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure02
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure03
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure04
+public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure05
+public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKFromIter
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKVec
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKVec2
 public import Bridge.ProverX64V3Clmul.Code.Isa.HashKeccakHash
@@ -407,6 +409,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FileReadToString
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FindMountpoint
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowStd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPad
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtPadIntegral
@@ -438,6 +441,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.ReadToStringInner
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveIsa
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveStd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeFile
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeRef
@@ -710,7 +714,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 705 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 709 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -963,6 +967,8 @@ def isaFns : List (String × Program) := [
     (ProverX64V3Clmul.Isa.FieldKClosure02.entryLabel, ProverX64V3Clmul.Isa.FieldKClosure02.code),
     (ProverX64V3Clmul.Isa.FieldKClosure03.entryLabel, ProverX64V3Clmul.Isa.FieldKClosure03.code),
     (ProverX64V3Clmul.Isa.FieldKClosure04.entryLabel, ProverX64V3Clmul.Isa.FieldKClosure04.code),
+    (ProverX64V3Clmul.Isa.FieldKClosure05.entryLabel, ProverX64V3Clmul.Isa.FieldKClosure05.code),
+    (ProverX64V3Clmul.Isa.FieldKFromIter.entryLabel, ProverX64V3Clmul.Isa.FieldKFromIter.code),
     (ProverX64V3Clmul.Isa.FieldKVec.entryLabel, ProverX64V3Clmul.Isa.FieldKVec.code),
     (ProverX64V3Clmul.Isa.FieldKVec2.entryLabel, ProverX64V3Clmul.Isa.FieldKVec2.code),
     (ProverX64V3Clmul.Isa.HashKeccakHash.entryLabel, ProverX64V3Clmul.Isa.HashKeccakHash.code),
@@ -1161,6 +1167,7 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.FindMountpoint.entryLabel, ProverX64V3Clmul.Runtime.FindMountpoint.code),
     (ProverX64V3Clmul.Runtime.FinishGrowCore.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowCore.code),
     (ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code),
+    (ProverX64V3Clmul.Runtime.FinishGrowIsa.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowIsa.code),
     (ProverX64V3Clmul.Runtime.FinishGrowStd.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowStd.code),
     (ProverX64V3Clmul.Runtime.FmtPad.entryLabel, ProverX64V3Clmul.Runtime.FmtPad.code),
     (ProverX64V3Clmul.Runtime.FmtPadIntegral.entryLabel, ProverX64V3Clmul.Runtime.FmtPadIntegral.code),
@@ -1192,6 +1199,7 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.ReserveAlloc.entryLabel, ProverX64V3Clmul.Runtime.ReserveAlloc.code),
     (ProverX64V3Clmul.Runtime.ReserveCore.entryLabel, ProverX64V3Clmul.Runtime.ReserveCore.code),
     (ProverX64V3Clmul.Runtime.ReserveFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),
+    (ProverX64V3Clmul.Runtime.ReserveIsa.entryLabel, ProverX64V3Clmul.Runtime.ReserveIsa.code),
     (ProverX64V3Clmul.Runtime.ReserveStd.entryLabel, ProverX64V3Clmul.Runtime.ReserveStd.code),
     (ProverX64V3Clmul.Runtime.SmallProbeFile.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeFile.code),
     (ProverX64V3Clmul.Runtime.SmallProbeRef.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeRef.code),
