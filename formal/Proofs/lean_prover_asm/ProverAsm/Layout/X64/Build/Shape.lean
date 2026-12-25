@@ -168,6 +168,34 @@ theorem tableVars_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
           · cases h; rfl
     rw [hv, ← hkc, hks, layoutKappas, hc, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi]
 
+/-- **Each table's height is at most the stack's log-size**: a table's first column but `KECCAK`'s has a block of
+its own of `2^τ` words (`columnKappas`), and `KECCAK`'s height is at most `q_keccak`'s log-size (column `5`), so
+`τ ≤ mu` (`kappa_le_stackLog`). With `prove_execution`'s guard `mu ≤ MAX_STACKED_LOG` (`cpu/mod.rs:223`), each
+`τ ≤ 30` when `table_sumcheck::prove` runs; `τ = 0` is allowed. -/
+theorem tau_le_mu (logBc logMem : Nat) (rows : Vector Nat 6) {t : Nat} (ht : t < 6) :
+    (ProverAsm.Model.Layout.layoutOf logBc logMem rows).taus.toList.getD t 0 ≤
+      (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.mu := by
+  obtain ⟨-, hm⟩ := layoutOf_placements logBc logMem rows
+  rw [hm]
+  set ks := layoutKappas logBc logMem rows with hks
+  have hlen : ks.length = 210 := ProverAsm.Model.Orch.columnKappas_length _ _ _
+  have hmem : ∀ c, c < 210 → (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns → c ∈ blockColsOf ks :=
+    fun c hc h => List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true h⟩
+  by_cases h5 : t = 5
+  · subst h5
+    have h1 := kappa_le_stackLog (hmem 5 (by omega) (by decide))
+    have hq : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).taus.toList.getD opKeccak 0 ≤ ks.getD 5 0 :=
+      Nat.le_add_right _ _
+    exact hq.trans h1
+  · have ht5 : t < 5 := by omega
+    have hi : 0 < tableWidths.getD t 0 := by interval_cases t <;> decide
+    have hc : globalColumnBases.getD t 0 + 0 < 210 ∧ (keccakSlot (globalColumnBases.getD t 0 + 0)).isNone ∧
+        globalColumnBases.getD t 0 + 0 ∉ keccakVirtualColumns := by
+      interval_cases t <;> decide
+    have h1 := kappa_le_stackLog (hmem _ hc.1 hc.2)
+    rw [hks, layoutKappas, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi] at h1
+    exact h1
+
 /-- **`layoutOf`'s stack's lanes** over its columns' log-sizes (`layoutKappas`): `placementsOf`'s. -/
 theorem layoutOf_lanes (logBc logMem : Nat) (rows : Vector Nat 6) :
     (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.nLanes =
