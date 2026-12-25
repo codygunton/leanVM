@@ -204,7 +204,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
     fun r hr ↦ hg'.region_base (i := 2259) (regs := (.rax, .var 70) :: (.r14, .lit 8) :: headRegs)
       (words := hw) (rs := [outR]) (al := [outAl]) (ro := []) (born := []) (vregs := []) (ret := 0)
       (labs := []) (bnds := []) (dty := []) hr
-  refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, fun q hq ↦ by cases hq,
+  refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, (fun q hq ↦ by cases hq),
     fresh2_none (by decide), fun q hq ↦ ?_, fun q hq ↦ ?_, fun a h ↦ ?_,
     hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal)⟩
   · -- the alias: output `j` at the frame's word `176`
