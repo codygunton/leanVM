@@ -19,6 +19,7 @@ order, space-separated, tab-separated. The tables:
 * `HintsJtAt` (`hintsJtLabel`, `hintsJtTargets`), `ProgramNew.JumpTablesOk` (each of `ProgramNew.jumpTables`) and
   `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label); `ValueColumnJtElf` (`valueColumnJtLabel`,
   `valueColumnArms`, the arms' labels by entry); `GatheredJtElf` (the one `.LJTI…` label it names, `gatheredArms`);
+  `offsetCoordsJT` with `offsetCoordsArms`, the statement's table of `offset_coords`, which no contract states yet;
 * `DecodeOp.TableAt` and `JumpTableAt`, which state their targets as directive indices of the function's code
   (`armAt`, `jumpTargets`): each target is the label of that directive of the ingested `code`, else
   `?directive<i>`, which the check rejects;
@@ -48,6 +49,7 @@ def roots : Array Name :=
     `ProverAsm.Runtime.SetupDefs, `ProverX64V3Clmul.Shim.Start.EntryJumpTables, `Bridge.ProverAsm.StatementX64.Rodata,
     `ProverAsm.Bus.X64.LayoutTables.Contract, `ProverAsm.Contract.Bus.Callees,
     `ProverAsm.Contract.Commit.TransformJobs,
+    `Bridge.ProverAsm.Statement.Build.X64,
     `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve, `ProverX64V3Clmul.Execute.WalkMem.Contract,
     `ProverX64V3Clmul.Execute.SegRun.Worker.Contract, `Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem]
 
@@ -300,6 +302,9 @@ def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
     let app (n : Name) : Expr := mkApp (c n) (mkNatLit t)
     out := out.push (jtLine `ProverX64V3Clmul.Execute.SegRun.SegJtAt (← strE (app `ProverX64V3Clmul.Execute.SegRun.segJtLabel))
       (← (← listE (app `ProverX64V3Clmul.Execute.SegRun.segJtTargets)).mapM strE))
+  out := out.push (jtLine `ProverAsm.Statement.Build.X64.offsetCoordsArms
+    (← str (c `ProverAsm.Statement.Build.X64.offsetCoordsJT))
+    (← strs (c `ProverAsm.Statement.Build.X64.offsetCoordsArms)))
   -- `GatheredJtElf` names its table by a literal: read off its definition
   let gElf := `ProverAsm.Contract.Commit.TransformJobs.GatheredJtElf
   let some (.defnInfo g) := env.find? gElf | throwError "no GatheredJtElf"

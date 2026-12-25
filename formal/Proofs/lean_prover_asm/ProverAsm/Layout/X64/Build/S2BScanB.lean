@@ -74,7 +74,7 @@ variable [Kraken.Labels]
 fragment, apart from the allocations' blocks, below `2^63` bytes, not `g_powers`' buffer (ghosts 22, 26). -/
 def PairsB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (ps : List (Nat × Placement))
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  Blks σs T sc m0 (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧
+  Blks σs T sc m0 (gbOf g) (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧
     ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 d.dmem (g 166) (ps.map tri) ∧
     24 * (g 167).toNat < 2 ^ 63 ∧ (g 26 = 0 ∨ (g 166, 24 * (g 167).toNat) ≠ (g 22, 8 * (g 26).toNat))
 
@@ -98,7 +98,7 @@ def XM1 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : Build
   X829 σs T sc m0 a g σ d ∧ g 171 = g 40 ∧ k < 210 ∧ (∀ i < k, a.layout.placements.getD i none = none) ∧
     (∃ p, a.layout.placements.getD k none = some p ∧ g 169 = BitVec.ofNat 64 p.variableCount ∧
       g 170 = BitVec.ofNat 64 p.index) ∧
-    NewB σs T sc m0 (g 166, 96) (LU a g 27) σ d ∧ LiveApart σ d.dmem ∧
+    NewB σs T sc m0 (gbOf g) (g 166, 96) (LU a g 27) σ d ∧ LiveApart σ d.dmem ∧
     (g 166 = 0 ∨ g 26 = 0 ∨ (g 166, 96) ≠ (g 22, 8 * (g 26).toNat))
 
 end
@@ -197,7 +197,8 @@ theorem fresh2_lcpi1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   have hin : InRange b2 n2 (addrOf ".LCPI325_1" + BitVec.ofNat 64 i) := by rw [hj']; exact inR _ hj
-  have hblk : ∀ {x : BitVec 64 × Nat}, Blk σs T sc m0 x σ d → InRange x.1 x.2 (addrOf ".LCPI325_1" + BitVec.ofNat 64 i) →
+  have hblk : ∀ {x : BitVec 64 × Nat}, Blk σs T sc m0 (gbOf g') x σ d →
+      InRange x.1 x.2 (addrOf ".LCPI325_1" + BitVec.ofNat 64 i) →
       False := fun hx hq => (hfix i hi).not_src (fun _ h => absurd h List.not_mem_nil) (src_fresh hx.1 hq)
   rw [hreg] at hb2
   rcases hcase r2 hlt hr2 with rfl | rfl | rfl | rfl | rfl
@@ -425,11 +426,13 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         rw [beq_iff_eq] at hrdi
         rw [show reg st1.data .rdi = st1.data.regs.get64 .rdi from rfl, hm.regs _ _ hrdi]
         rfl
-      refine (mallocB h hS8 hSr hmal hRO (B := cM1 n) (xs := rsP) (ys := rsP) (dx := []) (ax := [])
+      refine (allocB h hS8 hSr (l := "malloc")
+        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+        (al := fun m => MallocAligned (reg m .rdi).toNat) hmal hRO (B := cM1 n) (xs := rsP) (ys := rsP) (dx := []) (ax := [])
         (cA_rs n) (cA_dirty n) (cA_labels n) (cA_alookup n) (cA_dirtyIn n) (cM1_rs n) (cM1_bounds n)
-        (cM1_aliases n) rfl rfl (res := 166) (by decide) (lf := lf)
+        (cM1_aliases n) rfl (res := 166) (by decide) (lf := lf)
         (σB_ge (e := e) fun q hq => by rw [hex] at hq; exact absurd hq List.not_mem_nil)
-        hA hb (fun σ hr _ => extraOff_pl h hRO (fun r hr2 b n' hb' => by
+        (fun _ _ h => absurd h List.not_mem_nil) hA hb (fun σ hr _ => extraOff_pl h hRO (fun r hr2 b n' hb' => by
             rw [show ((cA n).envAt k g st.data).regions = (cA n).regions g from rfl, Cut.regions_get, cA_rs] at hb'
             rcases (show r = rD + 2 ∨ rD + 3 ≤ r by omega) with rfl | h3
             · rw [show (rsB rsP)[rD + 2]? = some (171, 5040) from rfl, Option.map_some, Option.some.injEq,
@@ -437,8 +440,10 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
               exact ⟨hb'.1.symm, hb'.2.symm⟩
             · rw [List.getElem?_eq_none (by show (rsB rsP).length ≤ r; exact h3)] at hb'
               cases hb') hpl hlen hr)
-        hm hpc (by simpa using hrsp) hrdi' (by decide) hP3 hok hcov
-        fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl _ hnew => ?_).mono fun _ h => .inr (.inl h)
+        hm hpc (by simpa using hrsp) (fun _ hpre hdf => ⟨hpre, by rw [hrdi']; decide, hdf⟩) hrdi' (by decide)
+        (fun p (hp : MallocAligned (reg st1.data .rdi).toNat p) => by rw [hrdi'] at hp; exact al8_malloc hp) hP3
+        hok hcov
+        fun σ σ' st2 hx hbuf hR' hkb hgp hla hkl _ _ _ _ hnew => ?_).mono fun _ h => .inr (.inl h)
       set env := (cA n).envAt k g st.data
       set g2 := gC (σB e lf.S) [(.rax, 166)] [] env st2.data
       have hgv := σIs_gOf hσ env
@@ -464,7 +469,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         exact hw169.1
       · rw [hgo 170 (by decide)]
         exact hw169.2
-      · rw [hLU, h166]
+      · rw [hLU, h166, gbOf_lt he (by omega)]
         exact NewB.of_malloc hx.1.2.2 hnew
       · rw [he 22 (by omega), he 26 (by omega), h166]
         rcases hnew with h0 | ⟨-, hnl⟩
@@ -521,13 +526,14 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           rw [hq]
           decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩)))
       · rw [hpB]
-        obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, -⟩, -⟩, -⟩ := id hA.p
+        obtain ⟨⟨⟨-, σ, ⟨⟨hr, -⟩, hx⟩, -⟩, -⟩, -⟩ := id hA.p
         obtain ⟨-, hkb, -, hgp⟩ := runB_walk h hS8 hRO hA (cA_rs 210) (cA_dirty 210) hB.2.2.2.1 hr (hb σ hx).1
           (hb σ hx).2 hm (writes_of_edgeOk2' hok)
         have hvb := (hb σ hx).1.keep hkb (fun _ h => h) hgp
         exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) ((hlow 83 (by omega)).trans h83) h165 (hA.kept.trans hk1)
-          ⟨fun _ => by rw [hlow 98 (by omega)]; exact hvb.1 rfl, fun _ => by rw [hlow 99 (by omega)]; exact hvb.2 rfl⟩
+          ⟨fun _ => by rw [hlow 98 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.1 rfl,
+            fun _ => by rw [hlow 99 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]; exact hvb.2 rfl⟩
       · intro q hq
         simp only [alC, List.mem_singleton] at hq
         subst hq

@@ -60,7 +60,7 @@ theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       g 166 + BitVec.ofNat 64 (24 * (pairsUpTo a.layout.placements (n - 1)).length)) :
     AtB (k := k) S σs T pool wp tb sc m0 R (cP n) (XP σs T sc m0 a n) (gOf (σB (eP n) lf.S) (A.envAt k g st.data))
       st1 := by
-  obtain ⟨⟨⟨hB, σ0, ⟨hr0, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ0, ⟨⟨hr0, -⟩, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
   obtain ⟨hx829, h171, h168, hlt, hpb⟩ := hX σ0 hx0
   set len := (pairsUpTo a.layout.placements (n - 1)).length
   set env := A.envAt k g st.data
@@ -166,8 +166,8 @@ theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       rw [he 167 (by omega)]
       exact hlt'
     · have hLU : LU a g' 27 = LU a g 27 := LU_congr_lt fun i hi => he i (by omega)
-      show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ' st1.data
-      rw [hLU, he 166 (by omega), he 167 (by omega)]
+      show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ' st1.data
+      rw [hLU, he 166 (by omega), he 167 (by omega), gbOf_congr (he 22 (by omega)) (he 26 (by omega))]
       exact hpb'.1.keep hkb' (fun _ h => h) hgp'
     · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166) _
       rw [he 166 (by omega)]

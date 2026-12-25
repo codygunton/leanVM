@@ -35,24 +35,24 @@ public section
 
 /-! ## The blocks in the code -/
 
-theorem code_len : code.length = 242 := by heavy_decide
-theorem lProg_eq : slice code 0 13 = lProg := by heavy_decide
-theorem zProg_eq : slice code 13 13 = zProg := by heavy_decide
-theorem sProg_eq : slice code 26 7 = sProg := by heavy_decide
-theorem rProg_eq : slice code 33 95 = rProg := by heavy_decide
-theorem hProg_eq : slice code 128 106 = hProg := by heavy_decide
-theorem tProg_eq : slice code 234 2 = tProg := by heavy_decide
+theorem code_len : code.length = 242 := by decide +kernel
+theorem lProg_eq : slice code 0 13 = lProg := by decide +kernel
+theorem zProg_eq : slice code 13 13 = zProg := by decide +kernel
+theorem sProg_eq : slice code 26 7 = sProg := by decide +kernel
+theorem rProg_eq : slice code 33 95 = rProg := by decide +kernel
+theorem hProg_eq : slice code 128 106 = hProg := by decide +kernel
+theorem tProg_eq : slice code 234 2 = tProg := by decide +kernel
 
-theorem lProg_length : lProg.length = 13 := by heavy_decide
-theorem zProg_length : zProg.length = 13 := by heavy_decide
-theorem sProg_length : sProg.length = 7 := by heavy_decide
-theorem rProg_length : rProg.length = 95 := by heavy_decide
-theorem hProg_length : hProg.length = 106 := by heavy_decide
-theorem tProg_length : tProg.length = 2 := by heavy_decide
+theorem lProg_length : lProg.length = 13 := by decide +kernel
+theorem zProg_length : zProg.length = 13 := by decide +kernel
+theorem sProg_length : sProg.length = 7 := by decide +kernel
+theorem rProg_length : rProg.length = 95 := by decide +kernel
+theorem hProg_length : hProg.length = 106 := by decide +kernel
+theorem tProg_length : tProg.length = 2 := by decide +kernel
 
 theorem table_val : Int.ofBytes ((reduceNibbles ++ reduceNibbles).drop 0 |>.take 32) =
     ((gSpillTable .W256).toNat : Int) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host]

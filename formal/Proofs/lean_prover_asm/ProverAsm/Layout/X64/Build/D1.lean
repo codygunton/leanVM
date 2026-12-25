@@ -4,6 +4,8 @@ public import ProverAsm.Layout.X64.Build.S1
 public import ProverAsm.Layout.X64.Build.D1Walks
 public import ProverAsm.Layout.X64.Build.WalkOk
 public import Elf.X64.Sym.Cfg.Div
+public import ProverAsm.Layout.X64.Build.D4Panic
+public import ProverX64V3Clmul.Runtime.Join
 
 /-!
 # `g_powers`' dispatch (D1): its steps
@@ -15,9 +17,9 @@ so the pool is ready there again (`poolReady_at`).
 
 - `pool_off`, `lcpi_off`: the `Pool`'s 640 bytes and `.LCPI325_0`'s 16 are none of S1's regions at the start, and
   `.LCPI325_0` is not outer memory;
-- `cT_step`: `wT` panics (`panic_fmt`, 1296) or sets `IN_TASK`, to `cDb`, the `Pool` and the constant new; the
+- `cT_step`: `wT` sets `IN_TASK` (its `panic_fmt`, 1296, unreachable: `IN_TASK` is `0`, `it_notFrag`), to `cDb`, the `Pool` and the constant new; the
   statics' and the `Pool`'s words, kept since the start, take it to `cD` (`At2.withWords`);
-- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`, task `0`), stops (`slice_index_fail`, 1347) or publishes the
+- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`, task `0`) or publishes the
   job, to the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`).
   Past the publication the `Pool` and the parker words are written, so the facts there (`PW`) keep `KeptBytes`
   but those (`PoolW`, `RunW`).
@@ -297,7 +299,29 @@ theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 i hi).2
 
-/-- **`IN_TASK` set, to `cD`**: `wT` panics (`panic_fmt`, 1296) or reaches `cD`, the `Pool` and `.LCPI325_0` new;
+/-- **`IN_TASK` is off the fragment's frame**: apart from it above RSP, off the stack below. -/
+theorem it_notFrag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+    ¬ Fragment.InFrag m0 2888 (tb + addrOf inTaskDtpoffLabel) := fun hf => by
+  have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
+    List.mem_append_right _ List.mem_cons_self
+  obtain ⟨hoff, -, -, hap⟩ := h.read hIt
+  have hq : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by
+    unfold InRange; simp
+  have hstk := h.rtPre.1
+  rw [h.frame.inFrag_iff] at hf
+  by_cases hlo : (rspOf m0).toNat ≤ (tb + addrOf inTaskDtpoffLabel).toNat
+  · exact hap _ ⟨_, List.mem_singleton_self _, (ProverX64V3Clmul.Runtime.inRange_iff h.frame.2.1).mpr ⟨hlo, hf.2⟩⟩
+      ⟨_, List.mem_singleton_self _, hq⟩
+  · refine Fragment.not_scratchRet_of_offStack hstk hoff hq ?_
+    have hs := Fragment.sub_toNat (x := rspOf m0) hstk.1
+    have := hstk.1
+    have := hstk.2.1
+    unfold scratchRet
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hs]; omega), hs]
+    omega
+
+/-- **`IN_TASK` set, to `cD`**: `wT` reaches `cD` (its `panic_fmt`, 1296, `IN_TASK` set, is unreachable: `IN_TASK`
+is kept since the start, `0`), the `Pool` and `.LCPI325_0` new;
 the statics' and the `Pool`'s words, kept since the start, are its words. -/
 theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
@@ -321,8 +345,33 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   obtain ⟨⟨hB, σ, hrb, hbuf⟩, h23⟩ := hA'.p
   have hit : g' 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA' wT ⟨trivial, trivial, trivial⟩
-    ⟨fun s hl => (stop_leaf hp hA' hrs hl.1 stopsD_rsp.1 (by decide) hl.2.2).mono fun _ h => .inr h,
-      fun st1 hl => ?_, trivial⟩
+    ⟨fun s hl => ?_, fun st1 hl => ?_, trivial⟩
+  · -- `panic_fmt` (1296): `IN_TASK` set at `cT`
+    obtain ⟨-, hc, -⟩ := hl
+    have h1 := mem_of_allOf hc List.mem_cons_self
+    have hm0 : m0.dmem.get? (tb + addrOf inTaskDtpoffLabel) = some 0 := by
+      have := ProverX64V3Clmul.Runtime.wordAt_zero_iff.mp h.2.2.2.2.2.2.2.2.1 0 (by decide)
+      rwa [BitVec.add_zero] at this
+    have hst : st.data.dmem.get? (tb + addrOf inTaskDtpoffLabel) = some 0 := by
+      rw [hA'.frame _ ?_, hm0]
+      rintro (hd | hf | ho | hu)
+      · exact it_notFrag h hS8 (Fragment.inFrag_of_inLim (Fragment.region0 hA' hrs _) h.frame.noWrap (by decide) hd)
+      · exact hf
+      · have e : (cT.regions g')[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
+          rw [← hit]; rfl
+        have := hA'.outer 4 _ _ e (by decide) 0 (by decide)
+        rw [BitVec.add_zero] at this
+        exact this ho
+      · unfold Unm at hu
+        rw [hm0] at hu
+        cases hu
+    have hl0 : (cT.envAt k g' st.data).load 4 0 1 = 0#64 := by
+      rw [ProverX64V3Clmul.Trace.load_eq_wordOf']
+      show BitVec.ofNat 64 (wordOf st.data.dmem (g' 56 + BitVec.ofNat 64 0) 1) = _
+      rw [hit, BitVec.add_zero, (ProverX64V3Clmul.Runtime.wordAt_zero_iff.mpr fun i hi => by
+        obtain rfl : i = 0 := by omega
+        rw [BitVec.add_zero]; exact hst).2]
+    exact absurd h1 (by simp [SBool.eval, Sym.eval, hl0, CmpOp.apply])
   obtain ⟨hm, -, hpc⟩ := hl
   have hok := wT_d_ok.1
   have hw : writesWithin wT.S1 limT = true := by
@@ -890,9 +939,9 @@ theorem limS_eval [Kraken.Labels] {env : Env} {T : Nat} (hT : (nThreads.eval env
     Nat.shiftLeft_eq]
   omega
 
-/-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), stops (`slice_index_fail`, 1347), or
-publishes the job and reaches the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by
-`PoolPre.workers`) or `drain`'s call (`cS`), `PW`. -/
+/-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), or publishes the job and reaches the wake
+loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`), `PW`. Its
+`slice_index_fail` (1347), an empty workers' array on the pool's path, is unreachable (`workers_false`). -/
 theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cD
@@ -903,7 +952,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
         (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
-        (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
   have hrs : cD.rs[0]? = some (17, 2888 + 8) := rfl
   have hP := hA.p
   obtain ⟨⟨⟨hB, -, -, -⟩, -⟩, h83, h86, hT, h87⟩ := hP
@@ -995,8 +1044,14 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)),
-      fun s hl => (stop_leaf hp hA hrs hl.1 stopsD_rsp.2 (by decide) hl.2.2).mono fun _ h => .inr (.inr (.inr h)),
-      fun st1 hl => ?_, fun st1 hl => .done _ (.inr (.inr (.inl (drn st1 hl.1 hl.2.2)))), trivial⟩
+      fun s hl => ?_, fun st1 hl => ?_, fun st1 hl => .done _ (.inr (.inr (drn st1 hl.1 hl.2.2))), trivial⟩
+  · -- `slice_index_fail` (1347): the workers' array empty on the pool's path
+    obtain ⟨-, ⟨h1, h2, -⟩, -⟩ := hl
+    refine (workers_false (env := cD.envAt k g st.data) fun c hc => ?_).elim
+    simp only [pWorkers, List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · exact h1
+    · exact h2
   obtain ⟨hm, ⟨-, -, hc, -, -⟩, hpc⟩ := hl
   refine .done _ (.inr (.inl (wake st1 hm ?_ hpc)))
   have hTl : T < 2 ^ 64 := by

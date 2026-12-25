@@ -168,14 +168,17 @@ theorem pool_c339 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     fun i hi => hk _ (p10 i hi), p11, fun q hq => hk _ (p12 q ((hpm q).mp hq)), gpc⟩
 
 /-- **D1's hand-off at `split_stack`'s start** (`c339`): the dispatch's facts after `drain` (`PJ`), on either path,
-give `PR` with the runtime a dispatch leaves (`RunD`, no block given back), the facts S2 starts from. -/
+give `PR` with the runtime a dispatch leaves (`RunD`, no block given back) and `g_powers`' buffer's words (`GBuf`),
+the facts S2 starts from (`PG`). -/
 theorem c339_runD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     At2 k m0 8 Out H c339
-      (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st := by
-  obtain ⟨⟨⟨⟨hB, σ, hr, hb⟩, h23⟩, h83, h86, hT, h87⟩, -⟩ := hA.p
-  exact { hA with p := ⟨⟨⟨hB, σ, hr.toD h hA.kept (pool_c339 h hA hr h83 h86 hT), hb⟩, h23⟩, h83, h86, hT, h87⟩ }
+      (fun g d => PR (fun σ d' => RunD rt σs T pool wp cell sc m0 [] σ d' ∧ GBuf g d') σs T pool wp k tb
+        (tb + addrOf inTaskDtpoffLabel) m0 g d) g st := by
+  obtain ⟨⟨⟨⟨hB, σ, hr, hb⟩, h23⟩, h83, h86, hT, h87⟩, hG⟩ := hA.p
+  exact { hA with
+    p := ⟨⟨⟨hB, σ, ⟨hr.toD h hA.kept (pool_c339 h hA hr h83 h86 hT), hG⟩, hb⟩, h23⟩, h83, h86, hT, h87⟩ }
 
 end
 

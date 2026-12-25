@@ -16,10 +16,8 @@ runtime's contracts (`RuntimeContracts`), at the tier's batch width `4`:
 - the sink's calls matching their steps by `keepOpen_of`, the sink's closure placed (`KeepPlaced`).
 
 `transform`'s contract is taken at the entries that meet a predicate `E` (`TransformSpecAt E`), and the conclusion is
-`commit_keeping`'s at the starts that meet `CommitEntry` (`CommitSpecAt`). Two hypotheses stay open:
-
-- `KeepRealized`: the sink's code realizes its claims' steps on each window (`WinRealized`, `SinkCodeSteps`);
-- `KeepEntry E`: `transform`'s calls meet `E` (`EntryReady`), from `CommitPre`, `CommitEntry` and the pins.
+`commit_keeping`'s at the starts that meet `CommitEntry` (`CommitSpecAt`). One hypothesis stays open:
+`KeepEntry E`: `transform`'s calls meet `E` (`EntryReady`), from `CommitPre`, `CommitEntry` and the pins.
 
 The sink's stack `Ss` holds `absorb`'s (`absorbStack S0`), `transform`'s `Sr` the sink's (`TransformFits`), and the
 fragment's `S` is `transform`'s with the return address: every other callee's stack is below `transform`'s
@@ -77,32 +75,22 @@ theorem standard_placed (h : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt 
   exact Standard.standard_spec hp le_rfl (Nat.le_max_right _ _) hmal hmc hms
     (ProverX64V3Clmul.Field.Inv.inv_spec hpi hpf) hfree
 
-/-- **The sink's code realizes its claims' steps on each window** (`WinRealized`) at every pin of every start: the
-open part of `commit_keeping`'s proof on the sink's side. Its producer is the Merkle sink's `SinkCodeSteps`. -/
-def KeepRealized (rt : Runtime) (S Ss lanes : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
-    ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
-      ∀ a, FlagsGap cx.G0 d.dmem a → (∀ i < cx.G0, InHole (a + BitVec.ofNat 64 i)) → ∀ w, 0 < w → w ≤ 2 ^ pin.b →
-        WinRealized rt Ss T sc m0 msg cx pin (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
-          (merkleHeap (frameAt m0 1344)) (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-          (keepArena σ0 T sc lanes m0 pin) a w
-
 /-- **`transform`'s calls meet the entry predicate `E`** (`EntryReady`) at every pin of every start that meets `C`. -/
-def KeepEntry (C : CommitEntryPred) (E : TransformEntryPred) (rt : Runtime) (S Sr Ss lanes : Nat)
+def KeepEntry (C : CommitEntryPred) (E : TransformEntryPred) (rt : Runtime) (S Sr lanes : Nat)
     (cell : BitVec 64) : Prop :=
   ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 → C σ0 T pool wp sc msg m0 →
     ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
       ∀ a, FlagsGap cx.G0 d.dmem a → (∀ i < cx.G0, InHole (a + BitVec.ofNat 64 i)) →
-        EntryReady E rt S Sr Ss σ0 T pool wp cell sc m0 msg (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
+        EntryReady E rt S Sr σ0 T pool wp cell sc m0 msg (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
           (merkleHeap (frameAt m0 1344)) (holeJ (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin))
 
 /-- **`commit_keeping`'s contract from its placements**, at the starts that meet `C`: given the runtime's contracts
 with `S0` bytes of stack, `transform`'s contract at the entries that meet `E`, and the stacks one inside the other.
-Open: `hreal` (`KeepRealized`) and `hentry` (`KeepEntry`). -/
+Open: `hentry` (`KeepEntry`). -/
 theorem keep_spec_placed (h : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt S0 Sw tb cell off)
     {C : CommitEntryPred} {E : TransformEntryPred} (htr : TransformSpecAt E rt Sr Ss cell tb off)
     (hSs : absorbStack S0 ≤ Ss) (hfit : TransformFits Sr Ss) (hSr : Sr + 8 ≤ S)
-    (hreal : KeepRealized rt S Ss 4 cell) (hentry : KeepEntry C E rt S Sr Ss 4 cell) :
+    (hentry : KeepEntry C E rt S Sr 4 cell) :
     CommitSpecAt C rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
   have hM := merkleSpecs_placed h.merkle hC
   have hStd := standard_placed h hC
@@ -117,7 +105,7 @@ theorem keep_spec_placed (h : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt
     (by decide) fun σ0 T pool wp sc msg m0 hpre hCm ↦
       keepOpen_of hpre (by omega) hpc (hpc.label (j := 0) rfl) hpa hpi hpq (honce _) hcal (fO.trans hSs) hM.leafHash hSs
         hM.hashMany (fH.trans hSs) hmc (fM.trans hSs) hM.complete (fC.trans hSs)
-        (hreal σ0 T pool wp sc msg m0 hpre) (hentry σ0 T pool wp sc msg m0 hpre hCm)
+        (hentry σ0 T pool wp sc msg m0 hpre hCm)
 
 end
 

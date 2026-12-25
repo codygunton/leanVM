@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AFacts
 public import ProverAsm.Commit.X64.LeafHash.Basic
+public import ProverAsm.Commit.X64.Within
 public import ProverAsm.Keccak.X64.HashManyIn
 public import Elf.X64.Sym.Cfg.AccRo
 public import ProverAsm.Heavy
@@ -30,8 +31,7 @@ lemmas, under `SegStepIn` within larger sets (`lift_segIn`, `liftC_segIn`) the c
 - `cut_inRo`, `cut_in`, `cut_inC`, `cut_inL`: every cut's regions are within the sets (coverage), the builder
   read-only. The cuts
   up to the claim's initialization (`entry`, `c4`, `c8`) hold the builder writable for `OnceLock::initialize`;
-  their walks are re-run with it read-only (`runRo`, `At2.walkRo`), so they write none of it;
-- `At2.callSR`: `At2.callS` under any step relation.
+  their walks are re-run with it read-only (`runRo`, `At2.walkRo`), so they write none of it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -361,53 +361,6 @@ theorem cut_in (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) 
   intro r b n hb i hi
   rw [hro]
   exact cut_inRo h hS hA hrs hl r b n hb i hi
-
-end
-
-/-! ## A call that may stop, under any step relation -/
-
-section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
-  {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
-  {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
-
-/-- **`At2.callS` under any step relation `tr`**: the callee's run under `tr` returns in its contract or
-reaches `Stp`. -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.callSR {tr : MachineState → (MachineState → Prop) → Prop}
-    {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
-    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
-    {Qc : MachineData → MachineData → Prop}
-    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually tr (fun st ↦
-      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
-      ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
-    (hi : B.i = i) {σ : List (Nat × Sym)}
-    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
-    (hok : callOk2 σ res resM A B p S lim clim cp = true)
-    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
-        Rc st1.data st2.data ∧
-      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
-        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
-          BitVec.ofNat 64 j) =
-        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
-      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
-      (∀ q ∈ B.aliases,
-        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
-        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
-          BitVec.ofInt 64 q.2.2) ∧
-      (∀ q ∈ B.bounds,
-        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
-          q.2) ∧
-      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
-        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
-          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
-      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually tr (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨
-      Stp st2) st1 :=
-  call_leafSR hpc hspec hPc (fun _ hpc2 hsp2 hq =>
-    .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
 
 end
 

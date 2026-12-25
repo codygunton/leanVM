@@ -27,9 +27,11 @@ set_option Elab.async false
 def resM7 : List (Nat × Nat × Nat) := [(0, 488, 264), (0, 496, 265), (0, 504, 266), (0, 520, 267), (0, 528, 268)]
 
 /-- S6's calls: the `free`s (RDI the windows, `g_powers`' buffer, a page, the pages' buffer, the reads' buffer) and
-the `memcpy` of the execution's 296 bytes into `480(%rsp)`. -/
+the `memcpy` of the execution's 296 bytes into `480(%rsp)`. The windows' `free` may write their region (`rWin`),
+which the runtime takes back. -/
 def callS6 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
-  if l == "free" && r == 2586 then S.reg .rdi == some (.ptr rWin 0) && callGen [] [] A cF7 S
+  if l == "free" && r == 2586 then
+    S.reg .rdi == some (.ptr rWin 0) && callGen [] [(rWin, 0, 16 * nCols)] A cF7 S
   else if l == "free" && r == 2624 then S.reg .rdi == some (.var 22) && callGen [] [] A cG7 S
   else if l == "memcpy" && r == 2632 then
     S.reg .rdi == some (.ptr 0 488) && S.reg .rsi == some (.ptr 1 0) && S.reg .rdx == some (.lit 296) &&
@@ -39,8 +41,20 @@ def callS6 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
   else if l == "free" && r == 2655 then S.reg .rdi == some (.var 268) && callGen [] [] A cU7 S
   else false
 
-/-- **A leaf of a walk of S6 from `A`.** -/
-def leafS6Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cut6 callS6 [] A lf
+/-- The frame and `IN_TASK` but the moved execution's bytes `480(%rsp)` to `776(%rsp)` (region `0`'s `488` to
+`784`): what a walk of S6 writes from the `memcpy` on. -/
+def limM7 : List (Nat × Nat × Nat) := [(0, 0, 488), (0, 784, 2112), (4, 0, 1)]
+
+/-- The cuts of S6 from the `memcpy` on (`cM7`, `cP7`, `cPf7`, `cV7`, `cU7`). -/
+def cutsM7 : List Nat := [2632, 2639, 2643, 2650, 2655]
+
+/-- **A walk from the `memcpy` on leaves the moved execution alone**: from a cut of `cutsM7` its writes are within
+`limM7`. -/
+def keepsM7 (A : Cut2) (lf : Leaf) : Bool := !cutsM7.contains A.i || writesWithin lf.S limM7
+
+/-- **A leaf of a walk of S6 from `A`**: `leafGen`'s check, and from the `memcpy` on its writes off the moved
+execution (`keepsM7`). -/
+def leafS6Ok (A : Cut2) (lf : Leaf) : Bool := leafGen cut6 callS6 [] A lf && keepsM7 A lf
 
 sym_walk_shared wk7 := run code jt cuts6 c7.i c7.S
 sym_walk_shared wkF7 := run code jt cuts6 cF7.i cF7.S

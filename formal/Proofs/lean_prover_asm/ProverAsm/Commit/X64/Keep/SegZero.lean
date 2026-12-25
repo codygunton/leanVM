@@ -523,7 +523,7 @@ theorem Ok.claimed (h : W.Ok) (hE : W.Env sb ups kq Sl Sh Sm Sc S0) (hZ : W.Env0
 /-- **The first segment, the flags allocated**: from the sink's entry with their `Once` complete, a call of block `i`
 runs within its sets to the claim's `lock xchg`, writing only its stack, and after it stands at `ClaimB`, with the
 runtime and memory as `RtLink` allows. `Case` is any family of boundaries that `ClaimB` gives at `1`. -/
-theorem Ok.seg0_done (h : W.Ok) (hE : W.Env sb ups kq Sl Sh Sm Sc S0) (hZ : W.Env0) 
+theorem Ok.seg0_done (h : W.Ok) (hE : W.Env sb ups kq Sl Sh Sm Sc S0) (hZ : W.Env0)
     {Case : Claim → Nat → MachineData → Nat → MachineState → St → Prop}
     (hCase : ∀ c i m0 st s, ClaimB W.rt W.S W.sink W.J W.H W.job (W.row i) (W.blkR (W.row i)) W.Rep W.cx W.N W.cut W.lh
       c (W.first0 + i) m0 st s → Case c i m0 1 st s)

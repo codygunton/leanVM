@@ -103,6 +103,15 @@ def X4 (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : 
   GPowAt a g d ∧ HdrAt a M g d ∧ (g 69).toNat = a.mem.len.log2 ∧
     (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows ∧ WinsH a M ∧ Kin4 a M g
 
+/-- **What D4 to S6 hold of `X4`**: `X4` but the ghosts the tables' fill calls read (`Kin4`), which S4 alone needs
+and whose ghosts from `200` D4's edges set. -/
+def X4D (a : BuildArgs) (M : Model4) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  GPowAt a g d ∧ HdrAt a M g d ∧ (g 69).toNat = a.mem.len.log2 ∧
+    (g 214).toNat = ProverAsm.Model.Witness.Columns.nStepsLog a.run.keccakRows ∧ WinsH a M
+
+theorem X4.toD {a : BuildArgs} {M : Model4} {g : Nat → BitVec 64} {d : MachineData} (h : X4 a M g d) : X4D a M g d :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
+
 end
 
 end ProverAsm.Layout.X64.Build

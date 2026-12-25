@@ -4,7 +4,6 @@ public import ProverAsm.FieldLanes64.SeqVec2
 public import ProverAsm.FieldLanes64.SeqE
 public import ProverAsm.FieldLanes64.Tactic
 public import ProverAsm.FieldE.Lanes
-import ProverAsm.Heavy
 public meta import Kraken.X64.SIMD
 public meta import ProverAsm.FieldLanes64.Mul
 public meta import ProverAsm.FieldE.Model
@@ -131,7 +130,7 @@ def rProg : Program := ⸨prog|
 
 /-- The low 128 bits of the 256-bit table register: `G_SPILL_256`'s first block. -/
 theorem take_gSpillTable : (BitVec.zeroExtend 512 (gSpillTable .W256)).take 128 = ProverAsm.FieldE.gSpill := by
-  heavy_decide
+  decide +kernel
 
 /-- A reduced coefficient: the fold of `q k`'s two blocks, `gf2_64::reduce`d. -/
 def red (q : Fin 12 → Fin 4 → BitVec 64) (k : Fin 12) : BitVec 64 :=

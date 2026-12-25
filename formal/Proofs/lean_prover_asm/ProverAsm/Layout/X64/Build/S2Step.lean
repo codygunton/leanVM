@@ -33,14 +33,170 @@ set_option Elab.async false
 
 /-! ## The facts -/
 
+/-- **`g_powers`' buffer**: its `n` words (ghost 26) at ghost 22. -/
+def gbOf (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 22, 8 * (g 26).toNat)
+
+/-- `gbOf` reads ghosts 22 and 26 alone. -/
+theorem gbOf_congr {g g' : Nat → BitVec 64} (h22 : g' 22 = g 22) (h26 : g' 26 = g 26) : gbOf g' = gbOf g := by
+  unfold gbOf
+  rw [h22, h26]
+
+/-- `gbOf` in ghosts that agree below `n`, `26 < n`. -/
+theorem gbOf_lt {g g' : Nat → BitVec 64} {n : Nat} (he : ∀ j < n, g' j = g j) (hn : 26 < n) : gbOf g' = gbOf g :=
+  gbOf_congr (he 22 (by omega)) (he 26 (by omega))
+
+/-- An empty `g_powers`' buffer is apart from every block. -/
+theorem gbOf_zero {g : Nat → BitVec 64} (h0 : g 26 = 0) (x : BitVec 64 × Nat) : BlockApart x (gbOf g) := by
+  intro q _ hq
+  unfold gbOf at hq
+  rw [h0] at hq
+  exact absurd hq (by simp [InRange])
+
+/-- **A block's address 8-aligned** when it has 8 bytes or more, as the allocators hand them out. -/
+abbrev Al8 (x : BitVec 64 × Nat) : Prop := 8 ≤ x.2 → x.1.toNat % 8 = 0
+
+/-- `malloc`'s alignment gives `Al8`. -/
+theorem al8_malloc {p : BitVec 64} {n : Nat} (h : MallocAligned n p) : Al8 (p, n) := fun h8 => h 3 (by decide) h8
+
+/-- A nonempty block apart from `g_powers`' buffer is not it, unless the buffer is empty. -/
+theorem gbOf_ne {g : Nat → BitVec 64} {x : BitVec 64 × Nat} (h : BlockApart x (gbOf g)) (hx : 0 < x.2) :
+    g 26 = 0 ∨ x ≠ (g 22, 8 * (g 26).toNat) := by
+  by_cases h0 : g 26 = 0
+  · exact .inl h0
+  · refine .inr fun he => ?_
+    rw [he] at h hx
+    exact h _ (inR _ hx) (inR _ hx)
+
 section
 variable [Host]
 
-/-- **S2's facts**: `PR`'s, with `X` of the ghosts at the runtime state `R` holds at. -/
+/-- **S2's facts**: `PR`'s, with `g_powers`' buffer's words (`GBuf`) and `X` of the ghosts at the runtime state `R`
+holds at. -/
 def PA (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
     (T : Nat) (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PR (fun σ d => R σ d ∧ X g σ d) σs T pool wp k tb it m0 g d
+  PR (fun σ d => (R σ d ∧ GBuf g d) ∧ X g σ d) σs T pool wp k tb it m0 g d
+
+/-- **S2's facts at its start** (`c339`): `PR`'s with `g_powers`' buffer's words (`GBuf`). -/
+def PG (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64)
+    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PR (fun σ d => R σ d ∧ GBuf g d) σs T pool wp k tb it m0 g d
+
+variable {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
+  {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
+
+/-- **`PR` across a step** that keeps the ghosts below `88` and data memory, from `R` to `R'` given `g_powers`'
+buffer handed out (`FreshK`) when not empty. -/
+theorem PR.stepK (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+    (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem)
+    (hr : ∀ σ, R σ d → (g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) → R' σ d') :
+    PR R' σs T pool wp k tb it m0 g' d' := by
+  obtain ⟨⟨⟨-, σ, hrb, hbuf⟩, -⟩, -⟩ := id hP
+  exact hP.move he hdf (hr σ hrb hbuf) (hbuf.imp id fun hf => hf.keep hf.1 hk)
+
+end
+
+/-! ## `g_powers`' buffer across S2's steps -/
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+  {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64}
+
+omit [Host] in
+/-- `g_powers`' buffer's words in ghosts that keep 22 and 26. -/
+theorem gbuf_congr {g' : Nat → BitVec 64} {d : MachineData} (hG : GBuf g d) (h22 : g' 22 = g 22)
+    (h26 : g' 26 = g 26) : GBuf g' d := by
+  unfold GBuf
+  rw [h22, h26]
+  exact hG
+
+omit [Host] in
+/-- **`g_powers`' buffer's words stay** where memory keeps its bytes. -/
+theorem gbuf_agree {d d' : MachineData} (hG : GBuf g d)
+    (hs : ∀ q, InRange (g 22) (8 * (g 26).toNat) q → d'.dmem.get? q = d.dmem.get? q) : GBuf g d' := fun j hj =>
+  (hG j hj).of_agree fun i hi => hs _ (by rw [add_ofNat_add]; exact inR _ (by omega))
+
+/-- **A byte of `g_powers`' buffer** (handed out, `FreshK`) is none of the frame's or `IN_TASK`'s. -/
+theorem freshK_notFI (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {σ : RtState} {d : MachineData} {x : BitVec 64 × Nat} (hf : ProverAsm.Commit.X64.Keep.FreshK σs σ m0 x d)
+    {q : BitVec 64} (hq : InRange x.1 x.2 q)
+    (hw : Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) : False := by
+  have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
+    List.mem_append_right _ List.mem_cons_self
+  rcases hw with hw | hw
+  · exact FreshK_byte hf hq (h.frame.isSome h.rtPre.1 hS8 hw) (h.frame.byte hw).1
+  · obtain ⟨l, hl, he⟩ := inRange_eq hw
+    rw [he] at hq
+    exact FreshK_byte hf hq (h.read_mapped hIt l hl) ((h.read hIt).2.1 l hl)
+
+/-- **`g_powers`' buffer's words stay across a walk** whose writes are the frame's, `IN_TASK`'s or those of blocks
+apart from the buffer. -/
+theorem gbuf_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {σ : RtState}
+    {d d' : MachineData} {W : BitVec 64 → Prop} (hG : GBuf g d)
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+      ∃ b : BitVec 64 × Nat, BlockApart b (gbOf g) ∧ InRange b.1 b.2 q) : GBuf g d' := by
+  refine gbuf_agree hG fun q hq => hs q fun hw => ?_
+  rcases hbuf with h0 | hf
+  · rw [h0] at hq
+    exact absurd hq (by simp [InRange])
+  rcases hW q hw with hw | hw | ⟨b, hb, hin⟩
+  · exact freshK_notFI h hS8 hf hq (.inl hw)
+  · exact freshK_notFI h hS8 hf hq (.inr hw)
+  · exact hb q hin hq
+
+/-- **`g_powers`' buffer's words stay across a call** from the frame's base, with `Sr + 8 ≤ S` bytes of stack, that
+writes the frame and blocks apart from the buffer. -/
+theorem gbuf_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sr : Nat}
+    (hSr : Sr + 8 ≤ S) {σ σ' : RtState} {d d' : MachineData} {G : BitVec 64 → Prop} (hG0 : GBuf g d)
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    (hla : LiveApart σ d.dmem) (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b : BitVec 64 × Nat, BlockApart b (gbOf g) ∧ InRange b.1 b.2 q) : GBuf g d' := by
+  refine gbuf_agree hG0 fun q hq => hpost.2.2.2.1 q fun hw => ?_
+  rcases hbuf with h0 | hf
+  · rw [h0] at hq
+    exact absurd hq (by simp [InRange])
+  have hstk := h.rtPre.1
+  rcases hw with ho | hs | hg | hn
+  · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+    exact hla.1 _ hf.1 j hj ho
+  · have hb := (Fragment.callee_scratch hstk hSr hrsp hs).1
+    obtain ⟨i, hi, he⟩ := inRange_eq (inRange_mono hb (by omega) : scratchRet m0 S q)
+    exact FreshK_byte hf hq (by rw [he]; exact hstk.2.2 i hi) fun ho =>
+      h.rtPre.2.2.2.1 _ (inRange_mono hb (by omega)) ho
+  · rcases hG q hg with hg | ⟨b, hb, hin⟩
+    · exact FreshK_byte hf hq (h.frame.isSome hstk hS8 hg) (h.frame.byte hg).1
+    · exact hb q hin hq
+  · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+    have := hf.2.2.1 j hj
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this
+
+omit [Host] in
+/-- **A new block `malloc` hands out** is none of the live blocks before it. -/
+theorem handed_new {Sr : Nat} {σ σ' : RtState} {d d' : MachineData} (hla : LiveApart σ d.dmem)
+    {b : BitVec 64 × Nat} (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hpos : 0 < b.2) : b ∉ σ.live := by
+  intro hb
+  rcases (hH.2.2 0 hpos).1 with ho | hu | hf
+  · exact hla.1 b hb 0 hpos ho
+  · have := (hla.2.2 b hb).1 0 hpos
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+  · exact hf
+
+omit [Host] in
+/-- **A block a call hands out is apart from `g_powers`' buffer**: the buffer was live before the call, the block
+was not, both are live after it. -/
+theorem gb_apart_new {σ σ' : RtState} {d d' : MachineData} {x : BitVec 64 × Nat}
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    (hkl : ∀ y ∈ σ.live, y ∈ σ'.live) (hla : LiveApart σ' d'.dmem) (hx : x ∈ σ'.live) (hnx : x ∉ σ.live) :
+    BlockApart x (gbOf g) := by
+  rcases hbuf with h0 | hf
+  · exact gbOf_zero h0 x
+  · intro q h1 h2
+    exact live_apart hla hx (hkl _ hf.1) (fun he => hnx (he ▸ hf.1)) h1 h2
 
 end
 
@@ -124,18 +280,20 @@ section
 variable [Kraken.Labels]
 
 /-- **After `q`'s `malloc`** (`c534`): `q`'s length positive, the result (ghost 95) null or a block of its
-`8 · qLen` bytes handed out along the fragment, none of `TABLES`' buffers. -/
+`8 · qLen` bytes handed out along the fragment, none of `TABLES`' buffers, apart from `g_powers`' buffer. -/
 def X534 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
   QLen g ∧ 0 < (g 94).toNat ∧
-    (g 95 = 0 ∨ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d ∧ (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem)
+    (g 95 = 0 ∨ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d ∧ (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem ∧
+      BlockApart (g 95, 8 * (g 94).toNat) (gbOf g) ∧ Al8 (g 95, 8 * (g 94).toNat))
 
 /-- **`q` allocated** (`c574` on): no slot and the dangling `8`, or a block of `8 · qLen` bytes handed out along the
-fragment, none of `TABLES`' buffers. -/
+fragment, none of `TABLES`' buffers, apart from `g_powers`' buffer. -/
 def QAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
   QLen g ∧ ((g 94 = 0 ∧ g 95 = 8) ∨ (0 < (g 94).toNat ∧ FreshB σs T sc [] σ m0 (g 95, 8 * (g 94).toNat) d ∧
-    (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem))
+    (g 95, 8 * (g 94).toNat) ∉ gPowBlocks d.dmem ∧ BlockApart (g 95, 8 * (g 94).toNat) (gbOf g) ∧
+    Al8 (g 95, 8 * (g 94).toNat)))
 
 end
 
@@ -146,6 +304,27 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
+
+/-- **A byte a walk of `limA` writes**: the frame's or `IN_TASK`'s. -/
+theorem limA_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st)
+    (hrs0 : A.rs[0]? = some (17, 2888 + 8)) (hrs4 : A.rs[4]? = some (56, 1))
+    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) limA q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
+  rcases inLim_append.mp hq with hq | hq
+  · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs0 _) h.frame.noWrap (by decide) hq)
+  · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
+      show (A.regions g)[4]? = _
+      rw [Cut.regions_get, hrs4, Option.map_some, hg56]
+    exact .inr (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq)
+
+/-- **`g_powers`' buffer's words stay across a walk of `limA`.** -/
+theorem gbuf_walkA (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) (hrs0 : A.rs[0]? = some (17, 2888 + 8)) (hrs4 : A.rs[4]? = some (56, 1))
+    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hG : GBuf g st.data)
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' limA = true) : GBuf g st1.data :=
+  gbuf_walk h hS8 hG hbuf (hm.sameOutside_within hA.wf hw) fun _ hq =>
+    (limA_byte h hA hrs0 hrs4 hg56 hq).imp_right .inl
 
 /-- **A walk of S2** that writes the frame and `IN_TASK` (`limA`) keeps `R`, the blocks handed out and `TABLES`'
 buffers. -/
@@ -158,14 +337,7 @@ theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem := by
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hw
-  have hW : ∀ q, InLim (A.envAt k g st.data) limA q → Fragment.InFrag m0 2888 q ∨
-      InRange (tb + addrOf inTaskDtpoffLabel) 1 q := fun q hq => by
-    rcases inLim_append.mp hq with hq | hq
-    · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs0 _) h.frame.noWrap (by decide) hq)
-    · have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
-        show (A.regions g)[4]? = _
-        rw [Cut.regions_get, hrs4, Option.map_some, hg56]
-      exact .inr (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq)
+  have hW := fun q (hq : InLim (A.envAt k g st.data) limA q) => limA_byte h hA hrs0 hrs4 hg56 hq
   obtain ⟨hr', hkb⟩ := hRO.walk hr hk hs fun q hq => (hW q hq).imp_right .inl
   exact ⟨hr', hkb, hk, gPow_walk (tk := []) (σ := σ) h hS8 (fun _ h => absurd h List.not_mem_nil) hs
     fun q hq => (hW q hq).imp_right .inl⟩
@@ -296,13 +468,13 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PR R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c534
         (PA R (X534 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c574
         (PA R (QAt σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
-  obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hG0⟩, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : c339.rs[0]? = some (17, 2896) := rfl
   have hstk := h.rtPre.1
@@ -336,8 +508,10 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         ((he 87 (by omega)).trans h87) _ q hq)
       (boundsD_at h hA (B := c574) rfl rfl rfl (he 17 (by omega)) ((he 87 (by omega)).trans h87) _)
       (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim))
-      (PR.step hA.p (fun j hj => he j (by omega)) hm.df hk fun σ' hr' =>
-        ⟨(runA_walk h hS8 hRO hA rfl rfl hg56 hr' hm hw).1, ⟨?_, ?_, ?_⟩, .inl ⟨?_, e95⟩⟩)⟩))
+      (PR.stepK hA.p (fun j hj => he j (by omega)) hm.df hk fun σ' ⟨hr', hG'⟩ hbuf' =>
+        ⟨⟨(runA_walk h hS8 hRO hA rfl rfl hg56 hr' hm hw).1,
+          gbuf_congr (gbuf_walkA h hS8 hA rfl rfl hg56 hG' hbuf' hm hw) (he 22 (by omega)) (he 26 (by omega))⟩,
+          ⟨?_, ?_, ?_⟩, .inl ⟨?_, e95⟩⟩)⟩))
     · rw [e94]
       unfold qLenV
       rw [he 42 (by omega), he 43 (by omega)]
@@ -356,6 +530,9 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     obtain ⟨hok, hcov⟩ := w339_malloc_ok
     have hw := writes_of_callOk2 hok
     obtain ⟨hr1, -, hk, -⟩ := runA_walk h hS8 hRO hA rfl rfl hg56 hr hm hw
+    have hG1 := gbuf_walkA h hS8 hA rfl rfl hg56 hG0 hbuf hm hw
+    have hbuf1 : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st1.data :=
+      hbuf.imp id fun hf => hf.keep hf.1 hk
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
     have hrsp1 := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
     have hrdi : (reg st1.data .rdi).toNat = 8 * (qLenS.eval (c339.envAt k g st.data)).toNat := by
@@ -409,7 +586,9 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
           rcases List.mem_cons.mp hb with rfl | hb
           · exact hH
           · exact absurd hb hnb) hG
-      refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+      have hG2 : GBuf g st2.data := gbuf_call h hS8 hSr hG1 hbuf1 hpre.2.2.1 hrsp1 hpost fun _ h => h.elim
+      refine PR.move hA.p (fun j hj => he j (by omega)) (hdf2.trans hB.1.symm)
+        ⟨⟨hR', gbuf_congr hG2 (he 22 (by omega)) (he 26 (by omega))⟩, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
         (hbuf.imp id fun hf => hf.keep (hkl _ hf.1) (hk.trans hpost.1.2))
       · rw [e94]
         unfold qLenV
@@ -421,13 +600,16 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         exact mu_gt h5
       · rw [e94]
         exact hnp
-      · rcases hres with ⟨h0, -⟩ | ⟨-, hH, -, hl⟩
+      · rcases hres with ⟨h0, -⟩ | ⟨-, hH, hal, hl⟩
         · exact .inl (e95.trans h0)
         · refine .inr ?_
           rw [e95, e94, ← hrdi]
-          exact ⟨hRO.handed hSr hr1 hk0 hrsp1 hpost hH (by rw [hl]; exact List.mem_cons_self) (by omega) hG,
+          refine ⟨hRO.handed hSr hr1 hk0 hrsp1 hpost hH (by rw [hl]; exact List.mem_cons_self) (by omega) hG,
             handed_notGPow h hS8 hRO (fun _ h => absurd h List.not_mem_nil) hSr hr1 hk0 hrsp1 hpost (fun _ h => h.elim)
-              hH (by omega)⟩
+              hH (by omega), ?_, al8_malloc hal⟩
+          rw [gbOf_lt he (by omega)]
+          exact gb_apart_new hbuf1 hkl hpost.2.2.1 (by rw [hl]; exact List.mem_cons_self)
+            (handed_new hpre.2.2.1 hH (by omega))
 
 /-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
 theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -457,12 +639,12 @@ theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (boundsD_at h hA (B := c574) rfl rfl rfl rfl h87 _)
     (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim)) ?_⟩)
   rw [hg]
-  refine PR.step hA.p (fun _ _ => rfl) hm.df hk fun σ ⟨hr, hq, hpos, hx⟩ => ?_
+  refine PR.stepK hA.p (fun _ _ => rfl) hm.df hk fun σ ⟨⟨hr, hG⟩, hq, hpos, hx⟩ hbuf => ?_
   obtain ⟨hr', hkb, -, hgp⟩ := runA_walk h hS8 hRO hA rfl rfl hg56 hr hm hw
-  refine ⟨hr', hq, .inr ⟨hpos, ?_⟩⟩
-  rcases hx with h0 | ⟨hf, hng⟩
+  refine ⟨⟨hr', gbuf_walkA h hS8 hA rfl rfl hg56 hG hbuf hm hw⟩, hq, .inr ⟨hpos, ?_⟩⟩
+  rcases hx with h0 | ⟨hf, hng, hga, hal⟩
   · exact absurd h0 h95
-  · exact ⟨hkb _ _ hf hf.1.1, by rw [hgp]; exact hng⟩
+  · exact ⟨hkb _ _ hf hf.1.1, by rw [hgp]; exact hng, hga, hal⟩
 
 end
 

@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Sort.SmallP.Entry
 # `small_sort_general<(usize, Placement)>`: the presort's `sort4_stable`s
 
 What the picks evaluate to (`ev_minS` and the others): over a region at element `o` of the slice, `sort4_stable`'s
-choices `s4 (ltI xs) o`. `s8_step`: from `s8` to `q1`, the first group's picks the ghosts `21` to `24`.
+choices `s4 (ltT xs) o`. `s8_step`: from `s8` to `q1`, the first group's picks the ghosts `21` to `24`.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.SmallP
@@ -24,7 +24,7 @@ set_option Elab.async false
 /-! ## The picks' values -/
 
 /-- `is_less` on indices is the keys' order. -/
-theorem ltI_eq (xs : List T) (i j : Nat) : ltI xs i j = decide (kw tripleKey xs i < kw tripleKey xs j) := rfl
+theorem ltI_eq (xs : List T) (i j : Nat) : ltT xs i j = decide (kw tripleKey xs i < kw tripleKey xs j) := rfl
 
 /-- An element `j` past `o`. -/
 theorem el_add (v : BitVec 64) (o j : Nat) : el v o + BitVec.ofNat 64 (24 * j) = el v (o + j) := by
@@ -44,7 +44,7 @@ theorem ev_x8t3 (c : SBool) : (x8 (t3 c)).eval E = if c.eval E then BitVec.ofNat
 /-- A comparison of two keys. -/
 theorem ev_cmpk (hv : ElemsAt TripleAt 24 E.mem0 v xs) {x y : Sym} {i j : Nat} (hi : i < xs.length)
     (hj : j < xs.length) (hx : x.eval E = kb tripleKey xs i) (hy : y.eval E = kb tripleKey xs j) :
-    (SBool.cmp .ult .W64 x y).eval E = ltI xs i j := by
+    (SBool.cmp .ult .W64 x y).eval E = ltT xs i j := by
   rw [ev_ult, hx, hy, kb_toNat hv hi, kb_toNat hv hj, ltI_eq]
 
 variable (hb : E.regions[r]? = some (el v o, nr)) (hv : ElemsAt TripleAt 24 E.mem0 v xs)
@@ -55,26 +55,26 @@ include hb hv ho
 theorem key_at {j : Nat} (hj : j < 4) : E.load r (24 * j + 16) 8 = kb tripleKey xs (o + j) :=
   load_key hb hv (by omega) (by rw [addr_add]; congr 2; ring)
 
-theorem ev_c1 : (c1 r).eval E = ltI xs (o + 1) o :=
+theorem ev_c1 : (c1 r).eval E = ltT xs (o + 1) o :=
   ev_cmpk hv (by omega) (by omega) (key_at hb hv ho (j := 1) (by omega)) (key_at hb hv ho (j := 0) (by omega))
 
-theorem ev_c2 : (c2 r).eval E = ltI xs (o + 3) (o + 2) :=
+theorem ev_c2 : (c2 r).eval E = ltT xs (o + 3) (o + 2) :=
   ev_cmpk hv (by omega) (by omega) (key_at hb hv ho (j := 3) (by omega)) (key_at hb hv ho (j := 2) (by omega))
 
 /-- `a`'s index. -/
-abbrev iA (xs : List T) (o : Nat) : Nat := if ltI xs (o + 1) o then o + 1 else o
+abbrev iA (xs : List T) (o : Nat) : Nat := if ltT xs (o + 1) o then o + 1 else o
 
-abbrev iB (xs : List T) (o : Nat) : Nat := if ltI xs (o + 1) o then o else o + 1
+abbrev iB (xs : List T) (o : Nat) : Nat := if ltT xs (o + 1) o then o else o + 1
 
-abbrev iC (xs : List T) (o : Nat) : Nat := if ltI xs (o + 3) (o + 2) then o + 3 else o + 2
+abbrev iC (xs : List T) (o : Nat) : Nat := if ltT xs (o + 3) (o + 2) then o + 3 else o + 2
 
-abbrev iD (xs : List T) (o : Nat) : Nat := if ltI xs (o + 3) (o + 2) then o + 2 else o + 3
+abbrev iD (xs : List T) (o : Nat) : Nat := if ltT xs (o + 3) (o + 2) then o + 2 else o + 3
 
 theorem ev_kA : (kA r).eval E = kb tripleKey xs (iA xs o) := by
   show E.load r (16 + ((x8 (t3 (c1 r))).eval E).toNat) 8 = _
   rw [ev_x8t3, ev_c1 hb hv ho]
   unfold iA
-  cases ltI xs (o + 1) o
+  cases ltT xs (o + 1) o
   · simpa using key_at hb hv ho (j := 0) (by omega)
   · simpa using key_at hb hv ho (j := 1) (by omega)
 
@@ -82,7 +82,7 @@ theorem ev_kB : (kB r).eval E = kb tripleKey xs (iB xs o) := by
   show E.load r (16 + ((x8 (t3 (.not (c1 r)))).eval E).toNat) 8 = _
   rw [ev_x8t3, ev_not, ev_c1 hb hv ho]
   unfold iB
-  cases ltI xs (o + 1) o
+  cases ltT xs (o + 1) o
   · simpa using key_at hb hv ho (j := 1) (by omega)
   · simpa using key_at hb hv ho (j := 0) (by omega)
 
@@ -90,7 +90,7 @@ theorem ev_kC : (kC r).eval E = kb tripleKey xs (iC xs o) := by
   show (if (c2 r).eval E then E.load r 88 8 else E.load r 64 8) = _
   rw [ev_c2 hb hv ho]
   unfold iC
-  cases ltI xs (o + 3) (o + 2)
+  cases ltT xs (o + 3) (o + 2)
   · simpa using key_at hb hv ho (j := 2) (by omega)
   · simpa using key_at hb hv ho (j := 3) (by omega)
 
@@ -98,14 +98,14 @@ theorem ev_kD : (kD r).eval E = kb tripleKey xs (iD xs o) := by
   show (if (c2 r).eval E then E.load r 64 8 else E.load r 88 8) = _
   rw [ev_c2 hb hv ho]
   unfold iD
-  cases ltI xs (o + 3) (o + 2)
+  cases ltT xs (o + 3) (o + 2)
   · simpa using key_at hb hv ho (j := 3) (by omega)
   · simpa using key_at hb hv ho (j := 2) (by omega)
 
-theorem ev_c3 : (c3 r).eval E = ltI xs (iC xs o) (iA xs o) :=
+theorem ev_c3 : (c3 r).eval E = ltT xs (iC xs o) (iA xs o) :=
   ev_cmpk hv (by unfold iC; split <;> omega) (by unfold iA; split <;> omega) (ev_kC hb hv ho) (ev_kA hb hv ho)
 
-theorem ev_c4 : (c4 r).eval E = ltI xs (iD xs o) (iB xs o) :=
+theorem ev_c4 : (c4 r).eval E = ltT xs (iD xs o) (iB xs o) :=
   ev_cmpk hv (by unfold iD; split <;> omega) (by unfold iB; split <;> omega) (ev_kD hb hv ho) (ev_kB hb hv ho)
 
 variable {b : Sym} (hbs : b.eval E = el v o)
@@ -115,7 +115,7 @@ theorem ev_pA : (pA r b).eval E = el v (iA xs o) := by
   show b.eval E + (x8 (t3 (c1 r))).eval E = _
   rw [ev_x8t3, ev_c1 hb hv ho, hbs]
   unfold iA
-  cases ltI xs (o + 1) o
+  cases ltT xs (o + 1) o
   · exact BitVec.add_zero _
   · exact el_add v o 1
 
@@ -123,7 +123,7 @@ theorem ev_pB : (pB r b).eval E = el v (iB xs o) := by
   show b.eval E + (x8 (t3 (.not (c1 r)))).eval E = _
   rw [ev_x8t3, ev_not, ev_c1 hb hv ho, hbs]
   unfold iB
-  cases ltI xs (o + 1) o
+  cases ltT xs (o + 1) o
   · exact el_add v o 1
   · exact BitVec.add_zero _
 
@@ -131,7 +131,7 @@ theorem ev_pC : (pC r b).eval E = el v (iC xs o) := by
   show (if (c2 r).eval E then b.eval E + BitVec.ofNat 64 72 else b.eval E + BitVec.ofNat 64 48) = _
   rw [ev_c2 hb hv ho, hbs]
   unfold iC
-  cases ltI xs (o + 3) (o + 2)
+  cases ltT xs (o + 3) (o + 2)
   · exact el_add v o 2
   · exact el_add v o 3
 
@@ -139,13 +139,13 @@ theorem ev_pD : (pD r b).eval E = el v (iD xs o) := by
   show (if (c2 r).eval E then b.eval E + BitVec.ofNat 64 48 else b.eval E + BitVec.ofNat 64 72) = _
   rw [ev_c2 hb hv ho, hbs]
   unfold iD
-  cases ltI xs (o + 3) (o + 2)
+  cases ltT xs (o + 3) (o + 2)
   · exact el_add v o 3
   · exact el_add v o 2
 
 /-- **The picks** are `s4`'s. -/
-theorem ev_picks : (minS r b).eval E = el v (s4 (ltI xs) o).1 ∧ (ulS r b).eval E = el v (s4 (ltI xs) o).2.1 ∧
-    (urS r b).eval E = el v (s4 (ltI xs) o).2.2.1 ∧ (maxS r b).eval E = el v (s4 (ltI xs) o).2.2.2 := by
+theorem ev_picks : (minS r b).eval E = el v (s4 (ltT xs) o).1 ∧ (ulS r b).eval E = el v (s4 (ltT xs) o).2.1 ∧
+    (urS r b).eval E = el v (s4 (ltT xs) o).2.2.1 ∧ (maxS r b).eval E = el v (s4 (ltT xs) o).2.2.2 := by
   have e3 := ev_c3 hb hv ho
   have e4 := ev_c4 hb hv ho
   have pa := ev_pA hb hv ho hbs
@@ -163,53 +163,9 @@ theorem ev_picks : (minS r b).eval E = el v (s4 (ltI xs) o).1 ∧ (ulS r b).eval
     rw [e3, e4, pb, pc, pd]; simp only [s4]; split_ifs <;> rfl
   · show (if (!(c4 r).eval E) = true then (pD r b).eval E else (pB r b).eval E) = _
     rw [e4, pb, pd]
-    cases h : ltI xs (iD xs o) (iB xs o) <;> simp [s4, h]
+    cases h : ltT xs (iD xs o) (iB xs o) <;> simp [s4, h]
 
 end
-
-/-- `s4`'s picks are indices of the group. -/
-theorem s4_lt (lt : Nat → Nat → Bool) (o : Nat) :
-    (s4 lt o).1 < o + 4 ∧ (s4 lt o).2.1 < o + 4 ∧ (s4 lt o).2.2.1 < o + 4 ∧ (s4 lt o).2.2.2 < o + 4 := by
-  simp only [s4]; refine ⟨?_, ?_, ?_, ?_⟩ <;> split_ifs <;> omega
-
-/-! ## Elements a leaf copies -/
-
-/-- **An element by its bytes**: each byte at `a` that of the element at byte `o'` of region `r'`, word by word. -/
-theorem copy_bytes [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat} (hmv : Moves At sz)
-    (hmap : ElemMapped At sz) {E : Env} {d : DataMem} {a : BitVec 64} {r' o' : Nat}
-    (hb : ∀ i < sz, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (E.load r' (o' + 8 * (i / 8)) 8) (i % 8)))
-    {x : β} (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) : At d a x := by
-  have hmp := hmap _ _ _ hx
-  refine hmv _ _ _ _ _ hx fun i hi => ?_
-  rw [hb i hi, byteOf_load (Nat.mod_lt _ (by decide)) (by decide), addr_add,
-    show o' + 8 * (i / 8) + i % 8 = o' + i by omega]
-  have := hmp i hi
-  rw [addr_add] at this
-  revert this
-  cases E.mem0.get? (E.base r' + BitVec.ofNat 64 (o' + i)) <;> simp
-
-/-- **An element copied word by word**: region `r`'s bytes `[o, o + sz)` after a leaf are the words its writes give,
-each word `w` the load of word `w` of an element at byte `o'` of region `r'`. -/
-theorem copy_elem [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat} (hmv : Moves At sz)
-    (hmap : ElemMapped At sz) (h8 : sz % 8 = 0) {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
-    {r r' o o' n : Nat} {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) (ho : o + sz ≤ n)
-    (hw : ∀ w < sz / 8, ∃ v : Sym, (∀ t < 8, findWrite r (o + 8 * w + t) Sy.mem = some (v, t)) ∧
-      v.eval E = E.load r' (o' + 8 * w) 8)
-    {x : β} (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) :
-    At d.dmem (b + BitVec.ofNat 64 o) x :=
-  copy_bytes hmv hmap (fun i hi => by
-    obtain ⟨v, hf, hv⟩ := hw (i / 8) (by omega)
-    rw [addr_add, hm.mem _ _ _ hr (o + i) (by omega)]
-    unfold memByte
-    rw [show o + i = o + 8 * (i / 8) + i % 8 by omega, hf _ (Nat.mod_lt _ (by decide))]
-    dsimp only
-    rw [hv]) hx
-
-/-- A word copied by `ite`: the word of `r1` or `r2` by the condition. -/
-theorem ev_iteLoad [Kraken.Labels] {E : Env} (c : SBool) (r1 r2 o : Nat) :
-    (Sym.ite c (.load r1 o 8) (.load r2 o 8)).eval E = E.load (if c.eval E then r1 else r2) o 8 := by
-  show (if c.eval E then _ else _) = _
-  split <;> rfl
 
 /-! ## The presort's cuts -/
 
@@ -260,12 +216,6 @@ theorem al_G [Kraken.Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h4 : E.vars 
     simp only [alG, s8, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hq ⊢
     rcases hq with (h | h | h | h | h) | h <;> simp only [h, true_or, or_true])
 
-omit [Host] in
-/-- An alias of an element's region at its ghost. -/
-theorem al_var [Kraken.Labels] {E : Env} {j r : Nat} (h : E.regions[r]? = some (E.vars j, 24)) :
-    (Sym.var j).eval E = E.base r + BitVec.ofInt 64 0 := by
-  rw [Env.base_eq h]; exact (BitVec.add_zero _).symm
-
 /-- **The first `sort4_stable`'s comparisons**: from `s8` to `q1`, its picks the ghosts `21` to `24`. -/
 theorem s8_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 s8 (PS8 rt σ xs m0) g st) :
@@ -284,17 +234,17 @@ theorem s8_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     env_s (k := k) (d := st.data) (rest := []) (B := s8) rfl e4 e5 e17 e18 e19 e20
   obtain ⟨p1, p2, p3, p4⟩ := ev_picks (b := .var 5) hE1 hv (by omega)
     (by show g 5 = _; rw [e5]; exact (BitVec.add_zero _).symm)
-  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltI xs) 0
+  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltT xs) 0
   obtain ⟨w1, w2, w3, w4⟩ := wS8_picks
   -- the ghosts at `q1`
   let g' := gOf (σQ1 wS8.S0) (s8.envAt k g st.data)
-  have f21 : g' 21 = el (reg m0 .rdi) (s4 (ltI xs) 0).1 := by
+  have f21 : g' 21 = el (reg m0 .rdi) (s4 (ltT xs) 0).1 := by
     show (rg wS8.S0 .rsi).eval _ = _; rw [w1]; exact p1
-  have f22 : g' 22 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.1 := by
+  have f22 : g' 22 = el (reg m0 .rdi) (s4 (ltT xs) 0).2.1 := by
     show (rg wS8.S0 .r15).eval _ = _; rw [w2]; exact p2
-  have f23 : g' 23 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.1 := by
+  have f23 : g' 23 = el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.1 := by
     show (rg wS8.S0 .rdx).eval _ = _; rw [w3]; exact p3
-  have f24 : g' 24 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2 := by
+  have f24 : g' 24 = el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.2 := by
     show (rg wS8.S0 .rcx).eval _ = _; rw [w4]; exact p4
   have f4 : g' 4 = _ := e4
   have f5 : g' 5 = _ := e5
@@ -416,10 +366,10 @@ theorem elem_at {d : MachineData} (hv : EAt d (reg m0 .rdi) xs) {i : Nat} (hi : 
 
 omit [Host] in
 /-- The first group's three below its maximum, as `sort4_stable` stores them. -/
-theorem grp_take3 (xs : List T) : (grp xs 0).take 3 =
-    let s := s4 (ltI xs) 0
-    [xs.getD s.1 default, xs.getD (if ltI xs s.2.2.1 s.2.1 then s.2.2.1 else s.2.1) default,
-      xs.getD (if ltI xs s.2.2.1 s.2.1 then s.2.1 else s.2.2.1) default] := rfl
+theorem grp_take3 (xs : List T) : (grpT xs 0).take 3 =
+    let s := s4 (ltT xs) 0
+    [xs.getD s.1 default, xs.getD (if ltT xs s.2.2.1 s.2.1 then s.2.2.1 else s.2.1) default,
+      xs.getD (if ltT xs s.2.2.1 s.2.1 then s.2.1 else s.2.2.1) default] := rfl
 
 /-- **The first `sort4_stable`'s stores, the second's comparisons**: from `q1` to `q2`, the first group's three
 below its maximum in the scratch, the second group's picks the ghosts `25` to `28`. -/
@@ -450,16 +400,16 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   obtain ⟨hinv', hv'⟩ := leaf_stack hpre hA hm (ww_edge okQ1Q2) hst hinv hv
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   -- the first group's picks and the fifth comparison
-  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltI xs) 0
-  have hr5 : E.regions[5]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).1, 24) := by
+  obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltT xs) 0
+  have hr5 : E.regions[5]? = some (el (reg m0 .rdi) (s4 (ltT xs) 0).1, 24) := by
     rw [hrA]; show some (g 21, 24) = _; rw [h21]
-  have hr6 : E.regions[6]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).2.1, 24) := by
+  have hr6 : E.regions[6]? = some (el (reg m0 .rdi) (s4 (ltT xs) 0).2.1, 24) := by
     rw [hrA]; show some (g 22, 24) = _; rw [h22]
-  have hr7 : E.regions[7]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.1, 24) := by
+  have hr7 : E.regions[7]? = some (el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.1, 24) := by
     rw [hrA]; show some (g 23, 24) = _; rw [h23]
   have key : ∀ {r i : Nat}, E.regions[r]? = some (el (reg m0 .rdi) i, 24) → i < xs.length →
       E.load r 16 8 = kb tripleKey xs i := fun hr hi => load_key hr hv hi (by rw [addr_add])
-  have hc5 : c5q.eval E = ltI xs (s4 (ltI xs) 0).2.2.1 (s4 (ltI xs) 0).2.1 :=
+  have hc5 : c5q.eval E = ltT xs (s4 (ltT xs) 0).2.2.1 (s4 (ltT xs) 0).2.1 :=
     ev_cmpk hv (by omega) (by omega) (key hr7 (by omega))
     (key hr6 (by omega))
   have hb5 := Env.base_eq hr5
@@ -486,7 +436,7 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     have := hcw i (List.mem_range.2 hi)
     simp only [Bool.and_eq_true, beq_iff_eq] at this
     exact ⟨this.1.1, this.1.2, this.2⟩
-  have c0 : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 (24 * 0)) (xs.getD (s4 (ltI xs) 0).1 default) := by
+  have c0 : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 (24 * 0)) (xs.getD (s4 (ltT xs) 0).1 default) := by
     refine copy_elem tripleAt_moves tripleAt_mapped (by decide) (r' := 5) (o' := 0) hm hE3 (by omega)
       (fun w hw => ⟨.load 5 (8 * w) 8, fun t ht => ?_, ?_⟩) ?_
     · obtain ⟨a, b, c⟩ := word w hw t ht
@@ -496,28 +446,28 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     · rw [Nat.zero_add]; rfl
     · rw [hb5]; exact elem_at hv (by omega)
   have c1 : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 (24 * 1))
-      (xs.getD (if ltI xs (s4 (ltI xs) 0).2.2.1 (s4 (ltI xs) 0).2.1 then (s4 (ltI xs) 0).2.2.1
-        else (s4 (ltI xs) 0).2.1) default) := by
+      (xs.getD (if ltT xs (s4 (ltT xs) 0).2.2.1 (s4 (ltT xs) 0).2.1 then (s4 (ltT xs) 0).2.2.1
+        else (s4 (ltT xs) 0).2.1) default) := by
     refine cp 1 (fun b => if b then 7 else 6) (by omega) (fun w hw t ht => ?_) _ ?_
     · obtain ⟨a, b, c⟩ := word w hw t ht
       have := (hf _ a).2.1
       rwa [b, c, ← Nat.add_assoc] at this
     · rw [hc5]
-      cases ltI xs (s4 (ltI xs) 0).2.2.1 (s4 (ltI xs) 0).2.1
+      cases ltT xs (s4 (ltT xs) 0).2.2.1 (s4 (ltT xs) 0).2.1
       · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hb6]; exact elem_at hv (by omega)
       · simp only [↓reduceIte]; rw [hb7]; exact elem_at hv (by omega)
   have c2 : TripleAt st'.data.dmem (sp m0 + BitVec.ofNat 64 (24 * 2))
-      (xs.getD (if ltI xs (s4 (ltI xs) 0).2.2.1 (s4 (ltI xs) 0).2.1 then (s4 (ltI xs) 0).2.1
-        else (s4 (ltI xs) 0).2.2.1) default) := by
+      (xs.getD (if ltT xs (s4 (ltT xs) 0).2.2.1 (s4 (ltT xs) 0).2.1 then (s4 (ltT xs) 0).2.1
+        else (s4 (ltT xs) 0).2.2.1) default) := by
     refine cp 2 (fun b => if b then 6 else 7) (by omega) (fun w hw t ht => ?_) _ ?_
     · obtain ⟨a, b, c⟩ := word w hw t ht
       have := (hf _ a).2.2
       rwa [b, c, ← Nat.add_assoc] at this
     · rw [hc5]
-      cases ltI xs (s4 (ltI xs) 0).2.2.1 (s4 (ltI xs) 0).2.1
+      cases ltT xs (s4 (ltT xs) 0).2.2.1 (s4 (ltT xs) 0).2.1
       · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hb7]; exact elem_at hv (by omega)
       · simp only [↓reduceIte]; rw [hb6]; exact elem_at hv (by omega)
-  have hsc : EAt st'.data (sp m0) ((grp xs 0).take 3) := by
+  have hsc : EAt st'.data (sp m0) ((grpT xs 0).take 3) := by
     rw [grp_take3]
     intro i hi
     simp only [List.length_cons, List.length_nil] at hi
@@ -528,21 +478,21 @@ theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   -- the second group's picks
   have hvH : vH.eval E = el (reg m0 .rdi) (hl xs) := ev_vH e5 e4 (by omega)
   obtain ⟨p1, p2, p3, p4⟩ := ev_picks (r := 2) hE2 hv (o := hl xs) (by omega) hvH
-  obtain ⟨m1, m2, m3, m4⟩ := s4_lt (ltI xs) (hl xs)
+  obtain ⟨m1, m2, m3, m4⟩ := s4_lt (ltT xs) (hl xs)
   obtain ⟨w1, w2, w3, w4⟩ := wQ1_picks
   let g' := gOf (σQ2 wQ1.S0) E
-  have f25 : g' 25 = el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.2.1 := by
+  have f25 : g' 25 = el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.2.1 := by
     show (rg wQ1.S0 .rdi).eval _ = _; rw [w1]; exact p3
-  have f26 : g' 26 = el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.1 := by
+  have f26 : g' 26 = el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.1 := by
     show (rg wQ1.S0 .r12).eval _ = _; rw [w2]; exact p2
-  have f27 : g' 27 = el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).1 := by
+  have f27 : g' 27 = el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).1 := by
     show (rg wQ1.S0 .r8).eval _ = _; rw [w3]; exact p1
-  have f28 : g' 28 = el (reg m0 .rdi) (s4 (ltI xs) (hl xs)).2.2.2 := by
+  have f28 : g' 28 = el (reg m0 .rdi) (s4 (ltT xs) (hl xs)).2.2.2 := by
     show (rg wQ1.S0 .rsi).eval _ = _; rw [w4]; exact p4
-  have f24 : g' 24 = el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2 := h24
-  have hr8 : E.regions[8]? = some (el (reg m0 .rdi) (s4 (ltI xs) 0).2.2.2, 24) := by
+  have f24 : g' 24 = el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.2 := h24
+  have hr8 : E.regions[8]? = some (el (reg m0 .rdi) (s4 (ltT xs) 0).2.2.2, 24) := by
     rw [hrA]; show some (g 24, 24) = _; rw [h24]
-  have f29 : g' 29 = kb tripleKey xs (s4 (ltI xs) 0).2.2.2 := by
+  have f29 : g' 29 = kb tripleKey xs (s4 (ltT xs) 0).2.2.2 := by
     show (Sym.load 8 16 8).eval E = _; exact key hr8 (by omega)
   have f4 : g' 4 = _ := e4
   have f5 : g' 5 = _ := e5

@@ -220,19 +220,19 @@ def ins (a : BuildArgs) (g : Nat → BitVec 64) (j : Nat) : List (BitVec 64 × N
   (List.range j).map fun v => (g (137 + v), 8 * stepsOf a)
 
 /-- **A block `malloc` returned**, null or handed out along the fragment, none of `TABLES`' buffers, none of `L`. -/
-def NewB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (x : BitVec 64 × Nat)
+def NewB (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (gb : BitVec 64 × Nat) (x : BitVec 64 × Nat)
     (L : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) : Prop :=
-  x.1 = 0 ∨ Blk σs T sc m0 x σ d ∧ ∀ y ∈ L, 0 < y.2 → y ≠ x
+  x.1 = 0 ∨ Blk σs T sc m0 gb x σ d ∧ ∀ y ∈ L, 0 < y.2 → y ≠ x
 
 /-- **At `c574`**: `q` allocated. -/
 def X574 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  XQ g ∧ Blks σs T sc m0 [qB g] σ d
+  XQ g ∧ Blks σs T sc m0 (gbOf g) [qB g] σ d
 
 /-- **At `c578`**: the output words' `Vec` buffer's `malloc` returned. -/
 def X578 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  XQ g ∧ Blks σs T sc m0 [qB g] σ d ∧ NewB σs T sc m0 (g 98, 864) [qB g] σ d ∧ LiveApart σ d.dmem
+  XQ g ∧ Blks σs T sc m0 (gbOf g) [qB g] σ d ∧ NewB σs T sc m0 (gbOf g) (g 98, 864) [qB g] σ d ∧ LiveApart σ d.dmem
 
 /-- `q` and the output words' `Vec` buffer. -/
 def L1 (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [qB g, (g 98, 864)]
@@ -240,38 +240,38 @@ def L1 (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [qB g, (g 98, 864)]
 /-- **At `c580`**: the output words' `Vec` buffer not null. -/
 def X580 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
-  XQ g ∧ Blks σs T sc m0 (L1 g) σ d
+  XQ g ∧ Blks σs T sc m0 (gbOf g) (L1 g) σ d
 
-variable {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData}
+variable {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {gb : BitVec 64 × Nat}
 
 /-- `QAt` is `c574`'s facts. -/
 theorem X574.of_qAt {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h : QAt σs T sc m0 g σ d) :
     X574 σs T sc m0 g σ d := by
-  obtain ⟨hq, h0 | ⟨hpos, hf, hng⟩⟩ := h
+  obtain ⟨hq, h0 | ⟨hpos, hf, hng, hga, hal⟩⟩ := h
   · refine ⟨⟨hq, fun _ => h0.2⟩, fun x hx hp => ?_, List.pairwise_singleton _ _⟩
     rw [List.mem_singleton.mp hx] at hp
     simp [qB, h0.1] at hp
   · refine ⟨⟨hq, fun h0 => by rw [h0] at hpos; exact absurd hpos (by decide)⟩, fun x hx _ => ?_,
       List.pairwise_singleton _ _⟩
     rw [List.mem_singleton.mp hx]
-    exact ⟨hf, hng⟩
+    exact ⟨hf, hng, hga, hal⟩
 
 /-- **`malloc`'s result** is `NewB` of the blocks before it. -/
 theorem NewB.of_malloc {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (hL : Blks σs T sc m0 L σ d) {x : BitVec 64 × Nat}
-    (h : x.1 = 0 ∨ (Blk σs T sc m0 x σ' d' ∧ x ∉ σ.live)) : NewB σs T sc m0 x L σ' d' :=
+    (hL : Blks σs T sc m0 gb L σ d) {x : BitVec 64 × Nat}
+    (h : x.1 = 0 ∨ (Blk σs T sc m0 gb x σ' d' ∧ x ∉ σ.live)) : NewB σs T sc m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb, fun y hy hp hxy => hn (hxy ▸ (hL.1 y hy hp).1.1.1)⟩
 
 /-- `NewB` across a step that keeps the live blocks, the blocks handed out and `TABLES`' buffers. -/
 theorem NewB.keep {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (h : NewB σs T sc m0 x L σ d) (hkb : KeepsB σs T sc m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live)
-    (hg : gPowBlocks d'.dmem = gPowBlocks d.dmem) : NewB σs T sc m0 x L σ' d' :=
+    (h : NewB σs T sc m0 gb x L σ d) (hkb : KeepsB σs T sc m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live)
+    (hg : gPowBlocks d'.dmem = gPowBlocks d.dmem) : NewB σs T sc m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb.keep hkb (hl _ hb.1.1.1) hg, hn⟩
 
 /-- **A block not null** joins the blocks before it. -/
 theorem NewB.add {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData}
-    (h : NewB σs T sc m0 x L σ d) (hL : Blks σs T sc m0 L σ d) (hx : x.1 ≠ 0) (hla : LiveApart σ d.dmem) :
-    Blks σs T sc m0 (L ++ [x]) σ d := by
+    (h : NewB σs T sc m0 gb x L σ d) (hL : Blks σs T sc m0 gb L σ d) (hx : x.1 ≠ 0) (hla : LiveApart σ d.dmem) :
+    Blks σs T sc m0 gb (L ++ [x]) σ d := by
   rcases h with h | ⟨hb, hn⟩
   · exact absurd h hx
   · exact hL.snoc hla hb hn
@@ -368,9 +368,9 @@ theorem c574_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     have e98 : gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data 98 = reg st2.data .rax := by
       rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)]
     refine ⟨hq.congr he, ?_, ?_, hla⟩
-    · rw [qB_congr he]
+    · rw [qB_congr he, gbOf_lt he (by omega)]
       exact hb.keep hkb hkl hgp
-    · rw [qB_congr he, e98]
+    · rw [qB_congr he, e98, gbOf_lt he (by omega)]
       exact NewB.of_malloc hb hnew
 
 end

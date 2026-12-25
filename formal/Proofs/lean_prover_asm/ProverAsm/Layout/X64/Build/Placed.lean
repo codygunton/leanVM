@@ -60,8 +60,8 @@ theorem build_spec_placed {k kB kBL kL kLin : Nat} (hp : Placed code k)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     {rt : Runtime} {S Sj Sp Sf Ss : Nat} {cell tb : BitVec 64} {off : Nat}
-    (hearly : ∀ σs T pool wp sc a m0, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 →
-      Early k rt S σs T pool wp cell tb sc a m0)
+    (hearly : ∀ σs T pool wp (sc : Scratches) a m0, sc.off = off →
+      BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Early k rt S σs T pool wp cell tb sc a m0)
     (hrest : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
       Rest k rt S σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M)
     (hl : linearStack ≤ Sj) (hSb : Sj + 1400 + 8 ≤ S) (hSj : Sj + drainFrame + 8 ≤ S) (hSp : Sp + 8 ≤ S)

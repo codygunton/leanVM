@@ -231,8 +231,8 @@ theorem cP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         omega
       · rw [hpairs]
         simp
-      · show Blks σs T sc m0 (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
-        rw [hLU, hlow 166 (by omega), hlow 167 (by omega)]
+      · show Blks σs T sc m0 (gbOf g') (LU a g' 27 ++ [(g' 166, 24 * (g' 167).toNat)]) σ st1.data
+        rw [hLU, hlow 166 (by omega), hlow 167 (by omega), gbOf_congr (hlow 22 (by omega)) (hlow 26 (by omega))]
         exact hpb.1.keep hkb (fun _ h => h) hgp
       · show ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 st1.data.dmem (g' 166) _
         rw [hpairs, hlow 166 (by omega)]

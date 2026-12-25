@@ -141,7 +141,7 @@ theorem plByte_notDirty (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
       rcases this t ht (by simpa using hp) with h1 | h1
       · exact h1
       · obtain ⟨b, hB', hin⟩ := (hb σ hx).2 q ⟨t, h1, hrest⟩
-        exact (plByte_walk h hS8 hq (.inr (.inr ⟨b, hB'.1, hB'.2, hin⟩))).elim
+        exact (plByte_walk h hS8 hq (.inr (.inr ⟨b, hB'.1, hB'.2.1, hin⟩))).elim
     rcases dirtyD_in h hA (rest := (rsB xs).drop rD) (by rw [hAr]; exact rsB_eq xs) hg56 h83 ⟨t, htD, hrest⟩ with
       hf | hi | hpw
     · exact plByte_notFrag h hS8 hq hf

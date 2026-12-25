@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.TableFill.CallPre
 public import ProverAsm.Layout.TableFill.End
-public import ProverX64V3Clmul.Ntt.Transform.ValDisp
+public import ProverX64V3Clmul.Runtime.DispKit.DoneRt
 
 /-!
 # `Table::fill`: the dispatch's end
@@ -142,7 +142,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
         rintro (hb | ⟨-, h56⟩)
         · exact (sc_off he hsc).2 (win_ws (colWs q hb))
         · exact (rod_off he (.inr (.inl h56))).1.2.2 i hi (.inl h)
-  have hrt2 := ProverX64V3Clmul.Ntt.Transform.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
+  have hrt2 := ProverX64V3Clmul.DispKit.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
     (fun q hq ↦ (hR q (.inl hq)).2)
     (fun i hi q h ↦ by
       have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩

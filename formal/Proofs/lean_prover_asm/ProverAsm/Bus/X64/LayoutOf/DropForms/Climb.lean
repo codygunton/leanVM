@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.End
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Advance
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -104,12 +103,12 @@ theorem cl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have g25 : gOf σ (cl.envAt k g st.data) 25 = (stepAt n kk (j + 1)).addr := by
       rw [gOf_some rfl]; exact hpl
     have hB := next_df (B := cc) (P' := PCc rt σ0 m0 fs ns) (σ := σ) (p := 2) (lim := []) hA hm hpc
-      (by heavy_decide) rfl (by heavy_decide)
+      (by decide +kernel) rfl (by decide +kernel)
       (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simp [Step.blk, h640]⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, j, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
-          (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hj,
+          (lim := []) (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hj,
         gOf_ptr rfl hr, g25,
         by rw [gOf_some rfl]; show UnOp.apply (.zext .W16) .W32 ((cl.envAt k g st.data).load 2 536 2) = _
            rw [hpidx, zext16 (by omega)], g22⟩
@@ -138,9 +137,9 @@ theorem cc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wCc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := ca) (P' := PCa rt σ0 m0 fs ns) (p := 3) (res := [])
-    hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
+    hfree hSr hpre hA (by decide) hm hpc (by decide +kernel) (by decide +kernel) (v := .var 19) (by decide +kernel)
     (x := (stepAt n kk j).blk) h19 hLx hM
-    (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
+    (fun r b n' hr2 hb => ?_) rfl (by simp) (by decide +kernel) (by decide +kernel) rfl rfl
     (fun _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, pre, s, post, j, by rw [hfx]; exact hcont g d2 rfl hM2, hl, hsp, hj, h25,
       h24, h22⟩)
@@ -231,12 +230,12 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
         rw [← stepAt_pre hsp.1, hpj] at this
         omega
     have hB := next_df (B := cl) (P' := PCl rt σ0 m0 fs ns) (σ := [(19, .ptr 2 0)]) (p := 2) (lim := [])
-      hA hm hpc (by heavy_decide) rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl (by decide +kernel)
       (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) (gOf_ptr rfl hr) ⟨by decide, by simp [Step.blk, h640]⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, j + 1, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
-          (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hlt,
+          (lim := []) (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hlt,
         gOf_ptr rfl hr, by rw [gOf_cut rfl]; exact h22⟩
     refine .done _ (.inr ⟨18, _, at_node rt σ0 m0 fs ns node_cl (fact_cl rt σ0 m0 fs ns) hB, ?_⟩)
     rw [μ_cl, μ_ca, gOf_cut (j := 23) rfl, gOf_cut (j := 22) rfl]
@@ -266,13 +265,13 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; exact hslot
     have g29 : (gOf σ (ca.envAt k g st.data) 29).toNat = j + 1 := by rw [gOf_some rfl]; exact h22n
     have hB := next_df (B := nx 0) (P' := PNx rt σ0 m0 fs ns 0) (σ := σ) (p := 2) (lim := [])
-      hA hm hpc (by heavy_decide) rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl (by decide +kernel)
       (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hsb) (o := 544 + 8 * (s.idx + 1)) g26
         ⟨by decide, by simp only [Step.blk, hsz]; have := hsp.2.2.1; have := hlen11; rw [hys] at this; omega⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, ⟨hT'.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
-          (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hne,
+          (lim := []) (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hne,
         by rw [gOf_ptr rfl hr]; simp only [Step.blk]; rw [hys],
         by rw [gOf_cut rfl, h22, hpj], by rw [gOf_cut rfl, h24, hys]⟩,
         by rw [g29]; omega, by rw [g29]; omega, by simp only [↓reduceIte]; rw [g26, g29, ← hpj]; exact hsd⟩
@@ -308,13 +307,13 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have g28 : (gOf σ (ca.envAt k g st.data) 28).toNat = (j + 1) % 8 := by
       rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, h22n]
     have hB := next_df (B := nr) (P' := PNr rt σ0 m0 fs ns) (σ := σ) (p := 2) (lim := [])
-      hA hm hpc (by heavy_decide) rfl (by heavy_decide)
+      hA hm hpc (by decide +kernel) rfl (by decide +kernel)
       (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
         rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hsb) (o := 544 + 8 * (s.idx + 1)) g26
         ⟨by decide, by simp only [Step.blk, hsz]; have := hsp.2.2.1; have := hlen11; rw [hys] at this; omega⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, ⟨hT'.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
-          (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hne,
+          (lim := []) (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hne,
         by rw [gOf_ptr rfl hr]; simp only [Step.blk]; rw [hys],
         by rw [gOf_cut rfl, h22, hpj], by rw [gOf_cut rfl, h24, hys]⟩,
         by rw [g27, g28]; omega, by rw [g28, gOf_cut rfl, h22n],

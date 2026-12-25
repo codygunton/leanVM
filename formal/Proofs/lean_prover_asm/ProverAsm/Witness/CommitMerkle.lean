@@ -7,14 +7,13 @@ public import ProverAsm.Runtime.MerkleInst.WitnessLayout
 /-!
 # `transform`'s preconditions hold with the Merkle sink
 
-`transform_pre_merkle`: `TransformPre` of `Witness/Commit.lean`'s window of two rows (`aTr`, blocks of one row:
+`transform_pre_merkle`: `TransformPreAt` of `Witness/Commit.lean`'s window of two rows (`aTr`, blocks of one row:
 `blockLog_aTr`), with the real Merkle sink's job (`jM`: `merkleJob` with the claims' effect `merkleEff`, the flags
 placed at `aM`, and `MerklePre`), its bytes `JM` the builder's header words and its nodes and counters, its
-heap `HM` the flags' block once allocated. So `TransformPre` with the Merkle job is satisfiable, its `Arena` (the
+heap `HM` the flags' block once allocated. So `TransformPreAt` with the Merkle job is satisfiable, its `Arena` (the
 job's `Fresh`) the memory the runtime could hand out at the entry, the unmapped memory (`ArenaM`), as
 `TransformPre` asks; the flags placed in an unmapped gap (`gap_none`), apart from the window's words, which are
-mapped. The claims' steps realized by the sink's code in a program `exe` (`SinkStepsRealized`) stay a hypothesis:
-decision 10's open obligation.
+mapped.
 
 The builder (`Witness/Commit.lean`'s `mHdr` at `0xA0000`, `mUnits` at `0xA1000`): a tree of `2` leaves of one
 `8`-byte row each, cut at `0`, a `Direct` leaf hasher, its nodes and counters at `MerkleInst/Witness.lean`'s
@@ -29,7 +28,7 @@ namespace ProverAsm.Witness.CommitMerkle
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash XmssAsm.Witness
   ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement ProverAsm.Statement.Commit
-  ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.Commit
+  ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.Commit
 
 set_option maxRecDepth 100000
 
@@ -421,16 +420,10 @@ theorem jM_offRt {q : BitVec 64} (h : JM q) : OffRt σ 1 scr.tbs scr.off scr.lin
   · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hs⟩
 
 /-- **The real Merkle sink's job meets `transform`'s preconditions**, the flags placed in an unmapped gap
-(`aM`), `Arena` (the job's `Fresh`) the memory the runtime could hand out, `J` off the window's words; in a
-program `exe` whose sink code realizes the claims' steps, call by call (`hreal`, with the aligned words `L` and
-`O`). That realization is decision 10's open obligation (the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`):
-the witness's window has two tasks, so `stepsRealized_noTasks` does not discharge it. -/
-theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
-    (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
-    (hreal : SinkStepsRealized exe rt Ss aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
-      (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
-      (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM)) :
-    TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
+(`aM`), `Arena` (the job's `Fresh`) the memory the runtime could hand out, `J` off the window's words
+(`TransformPreAt`: `TransformPre` without the clause that the sink's code realizes the claims' steps). -/
+theorem transform_pre_merkle :
+    TransformPreAt rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hk := blockLog_aTr
   have hHM : HM dm = [] := by
     unfold HM merkleHeap
@@ -440,7 +433,8 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
   have hn : aTr.windowRows / 2 ^ aTr.blockLog 1 = 2 := by rw [hk]; rfl
   have hrows : ∀ i, aTr.firstRow + i * 2 ^ aTr.blockLog 1 = i := fun i ↦ by
     rw [hk]; show 0 + i * 1 = i; omega
-  refine transform_pre_of exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
+  unfold TransformPreAt
+  refine transform_pre_of jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
     (fun p hs hj ↦ apart (regionsApart_of ownLay [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel))
       (jM_in hj) (inRegions_head hs))
     (fun p hs hj ↦ apart (regionsApart_of ownLay (transformWrites sTr aTr scr) (by decide +kernel)) (jM_in hj) hs)
@@ -466,7 +460,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
       ⟨by unfold NoWrap; decide, fun i hi ↦ gap_arena (inRange_add (by rw [G0_W] at hi; omega))⟩ rfl hk rfl rfl
       (by decide) (Nat.dvd_zero _) (fun q hq ↦ ⟨hq, fun hr ↦ apart (regionsApart_of ownLay _ (by decide +kernel))
         (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
-      exe rt Ss L O hLa hOa hreal
+      (fun _ ↦ []) [] (fun _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     · unfold HM merkleHeap
       split
       · exact List.mem_singleton_self _

@@ -23,6 +23,7 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   assembly lacks, an alignment above the assembly's for a label at the start and one in the middle of its section, a
   dump that differs from the source, and a source that is not lists of literals; and its readers: a listed label and a
   constant of the config whose reader needs more than `tableAlign` gives, and a listed label no reader needs, reported;
+* `vtables`: a `call` slot of the assembly's vtable naming another function, a list the Lean lacks;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
@@ -130,7 +131,7 @@ def main() -> int:
 
     rep = rep_base = case("base", check(asm, CFG, dump), 0)
 
-    # The jump tables: exactly the 22 the Lean states (lane A's 13, lane B's walks' 5, the setups' 4), each once in the
+    # The jump tables: exactly the 23 the Lean states (lane A's 14, lane B's walks' 5, the setups' 4), each once in the
     # dump, and the 5 of lane B's walks equal to the assembly's entries in order; the image's list is those and
     # the unstated.
     jts = [ln.split("\t")[2] for ln in dump if ln.startswith("@jt\t")]
@@ -140,11 +141,11 @@ def main() -> int:
                 ".LJTI520_0": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 16),
                 ".LJTI520_1": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 6)}
     want_jts = {".LJTI11_0", ".LJTI12_0", ".LJTI18_0", ".LJTI18_1", ".LJTI20_0", ".LJTI32_0", ".LJTI188_0",
-                ".LJTI188_1", ".LJTI506_0", ".LJTI1183_0", ".LJTI191_0", ".LJTI383_0", ".LJTI627_0", ".LJTI977_0",
-                ".LJTI1108_0", ".LJTI1119_0", ".LJTI1119_1"} | set(walk_jts)
-    results.append(("dump: exactly the 22 jump tables, each once", len(jts) == 22 and set(jts) == want_jts,
+                ".LJTI188_1", ".LJTI506_0", ".LJTI1183_0", ".LJTI191_0", ".LJTI383_0", ".LJTI469_0", ".LJTI627_0",
+                ".LJTI977_0", ".LJTI1108_0", ".LJTI1119_0", ".LJTI1119_1"} | set(walk_jts)
+    results.append(("dump: exactly the 23 jump tables, each once", len(jts) == 23 and set(jts) == want_jts,
                     f"{len(jts)} @jt lines, {len(set(jts))} labels"))
-    results.append(("config: exactly the 22 jump tables, each once",
+    results.append(("config: exactly the 23 jump tables, each once",
                     sorted(t["label"] for t in CFG["jump_tables"]) == sorted(want_jts), ""))
     relro_jts = [ln.split("\t")[2] for ln in dump if ln.startswith("@jtrelro\t")]
     unstated_jts = [t["label"] for t in CFG["unstated_jump_tables"]]
@@ -395,6 +396,19 @@ def main() -> int:
         "def tableAlign (l : Label) : Nat :=", "def tableAlign (l : Label) : Nat :=\n  if l ∈ more then 32 else", 1)), 1,
         "`tableAlign` is not a chain of")
 
+    # The vtable lists' `call` slots.
+    with tempfile.TemporaryDirectory() as d:
+        vt = ".Lanon.1c3fde9392cb6b7d548c96c127253740.7"
+        i = text.index(vt + ":")
+        i += [k for k, ln in enumerate(text[i:i + 6]) if ln.startswith("\t.quad\t")][2]  # the words at 24, 32 and 40
+        mut = list(text)
+        mut[i] = "\t.quad\t" + rc.Lean(rc.DEFAULT_LEAN).vtable_list("proveLayerVtables")[1][1]
+        case("asm: a dispatch vtable's call slot holds another trampoline", check(asm_with(mut, d), CFG, dump), 1,
+             "vtable `proveLayerVtables`: Lean `")
+    c = copy.deepcopy(CFG)
+    next(e for e in c["contracts"] if e["name"] == "prove_layer")["vtables"] = ["strayVtables"]
+    case("config: a vtable list the Lean lacks", check(asm, c, dump), 1, "Lean vtable list 'strayVtables'")
+
     # `assumes`, on lane B's fixture.
     with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
         fx = json.load(f)
@@ -509,7 +523,7 @@ def main() -> int:
     rows = lambda r: [ln for ln in r.splitlines() if ln.startswith("| ") and not ln.startswith("| cpu::segments::run")
                       and not ln.startswith("| isa::keccak::place_value")]
     results.append(("direct: the other entries' summary rows are unchanged", rows(base_rep) == rows(rep)
-                    and "direct reads required" not in base_rep, f"{len(rows(base_rep))} rows"))
+                    and "## cpu::segments::run\n" not in base_rep, f"{len(rows(base_rep))} rows"))
     for lab in own4:
         kind = "load" if lab == ".Lanon.607ba1a7bd7acfc380732952602b524f.15" else "lea"
         phrase = f"cpu::segments::run: `{lab}` ({kind}), a direct read of `{seg_sym}`, not stated"

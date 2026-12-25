@@ -256,7 +256,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, hpr, hB4⟩, hbuf⟩, -⟩, h83, h86, hT, h87⟩ := id hPR
   have hbufB : g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data :=
-    Or.imp_right (fun hx => hx.1.mono fun _ h => absurd h List.not_mem_nil) hB4.2.2.2.2.2.2
+    Or.imp_right (fun hx => hx.1.mono fun _ h => absurd h List.not_mem_nil) hB4.2.2.2.2.2.2.2
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hstk := h.rtPre.1
   have hrs0 : (cPd t).rs[0]? = some (17, 2888 + 8) := rfl

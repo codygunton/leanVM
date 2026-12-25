@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.ScratchSort.Call
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Head
 
 /-!
@@ -55,18 +56,6 @@ theorem mem_of_keySort_W {sizes xs : List Nat} {o m x : Nat} (h : x ∈ keySort 
 theorem length_keySort_W (sizes xs : List Nat) {o m : Nat} (h : o + m ≤ xs.length) :
     (keySort sizes (W xs o m)).length = m := by
   rw [(keySort_perm sizes _).length_eq]; simp; omega
-
-/-- `usize`s side by side. -/
-theorem UsizesAt.append {d : DataMem} {b : BitVec 64} {l r : List Nat} (hl : UsizesAt d b l)
-    (hr : UsizesAt d (b + BitVec.ofNat 64 (8 * l.length)) r) (hnw : NoWrap b (8 * (l ++ r).length)) :
-    UsizesAt d b (l ++ r) := by
-  refine ⟨hnw, fun i hi => ?_⟩
-  rw [List.length_append] at hi
-  by_cases h : i < l.length
-  · rw [List.getElem_append_left h]; exact hl.2 i h
-  · rw [List.getElem_append_right (by omega)]
-    have := hr.2 (i - l.length) (by omega)
-    rwa [off, addr_add, show 8 * l.length + 8 * (i - l.length) = 8 * i by omega] at this
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}

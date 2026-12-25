@@ -1609,7 +1609,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   rw [wQ] at hok
   simp only [Option.getD_some, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hok
   obtain ⟨q0, q1, q2, q3⟩ := hok
-  have hokL := wL_ok
+  have hokL := w454_ok
   rw [wL] at hokL
   simp only [Option.getD_some, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hokL
   obtain ⟨l0, l1, l2, l3⟩ := hokL

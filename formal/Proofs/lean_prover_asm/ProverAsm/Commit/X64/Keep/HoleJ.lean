@@ -64,11 +64,11 @@ theorem SinkStep.hole (h : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J) :
 
 end
 
-theorem SinkReady.hole [Host] {rt : Runtime} {Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem SinkReady.hole [Host] {rt : Runtime} {Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {msg : List K} {m0 : MachineData} {j : SinkJob} {Jb : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
-    (h : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
-    SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (holeJ J) :=
+    (h : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) :
+    SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H (holeJ J) :=
   fun b w buf ev tb σ lines d hb hw hwb hsp hdi hro henv hrt hfb hlb hft hJ =>
     h b w buf ev tb σ lines d hb hw hwb hsp hdi hro henv hrt hfb hlb hft hJ.1
 
