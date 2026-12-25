@@ -64,7 +64,7 @@ theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc)) (h
   set lv := min point.length 10 with hlv
   have hn : (reg m .r8).toNat = point.length := hpl
   -- The point: off the stack, its bytes the entry's at the call.
-  have hptR := hrg.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
+  have hptR := hrg.1.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
   have hpt' : BytesAt st.data.dmem (reg m .rcx) (point.flatMap E.toBytes) := fun i hi ↦ by
     rw [hc.agree hst (Fragment.not_scratchRet_of_offStack hst hptR.1 (inRange_of_lt
       (by rwa [length_flatMap_E] at hi)))]
