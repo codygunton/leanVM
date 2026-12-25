@@ -167,8 +167,8 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     · rw [hle]; exact loc_not_callee hpre hSr hb.loc hr (by omega)
     · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
       exact (pre_rt hpre).2.2.2.2.2 l hl i hi (by rw [e, hle]; exact hoS j hj)
-  · obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 σ' hpp hdf2
-    rcases hpp with ⟨-, q, hpost', hng, -, hH, -, hlv⟩ | ⟨-, hpost', hlv⟩
+  · obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 σ' hpp.1 hdf2
+    rcases hpp.1 with ⟨-, q, hpost', hng, -, hH, -, hlv⟩ | ⟨-, hpost', hlv⟩
     · refine ⟨σ', InRange (reg st1.data .rdi) 8, hpost', fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb,
         fun x hx => ?_, fun x hx ho => ?_, fun b hb => ?_, hdf2, hfr, hal, hbd, hX'⟩
       · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx

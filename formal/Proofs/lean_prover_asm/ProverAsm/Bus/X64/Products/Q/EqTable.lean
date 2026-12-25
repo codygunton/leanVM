@@ -170,7 +170,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       ((∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x) ∨ ParkerW T m0.dmem x))
     fun st2 hq => ?_
   obtain ⟨hne, hreg, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hpr hx1 st2 hq
-  obtain ⟨hsv, hdf2, σ', buf, hf, -, -, -, -, -, -, hbl, hbuf, hkp, L', hdisp, hnew, -, hwp⟩ := hq
+  obtain ⟨hsv, hdf2, σ', buf, hf, -, -, -, -, -, -, hbl, hbuf, hkp, L', hdisp, hnew, -, hwp, -⟩ := hq
   have hnl := hlv σr L st2.data σ' buf L' hf hbl hdisp
   have hkeep : ∀ b ∈ σr.live, (∀ i < Xd.T, b ≠ lineBlock (L i)) → b ∈ σ'.live := fun b hb hn =>
     hkp b hb (hlv0 σr hrt b hb) hn
