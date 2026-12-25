@@ -212,7 +212,7 @@ theorem RtIn.linesOff {d : MachineData} {l : BitVec 64 × Nat} {σ : RtState}
     exact hp
   · by_cases hi0 : i = x.w
     · subst hi0
-      have := ((h.1 x.w h0).2.2 _ hc).2.2
+      have := ((h.1 x.w h0).2.2 _ hc).2
       rw [ScrCtx.linesW_self] at this
       exact this hp
     · have := (h.1 x.w h0).2.1 i hi (Ne.symm hi0) _ (.inr (by rw [ScrCtx.linesW_self]; exact hp))

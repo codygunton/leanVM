@@ -289,7 +289,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
           rw [e] at h
           exact not_isNone_of_isSome (hmc u hu) h
         · by_cases hii : i = i'
-          · subst hii; exact h0.2.2 hl
+          · subst hii; exact h0.2 hl
           · exact (he.ready.1.2.2.2.1 i hi).2.2.1 i' hi' hii _ (.inl hc) (.inr hl)
   · -- `filled`
     refine usizeAt_agree hH.filled fun i hi ↦ hs0 _ ?_

@@ -135,7 +135,7 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
     · cases hx
     · exact hn i hi' rfl
   refine ⟨σ', lc, ⟨⟨hi.rtAt, fun b hb hnb _ ↦ hi.live b hb hnb,
-    ⟨htopo, h.poolPre.of_pool hpool harr hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩,
+    ⟨⟨htopo, h.poolPre.of_pool hpool harr hpown, ⟨w0, hcell, hlt⟩, hi.tls, ?offLive⟩, h.ready.2⟩,
     fun q hq ↦ (hpm q).mp hq, fun i hi' q hq ↦ .inl (hi.newLines i hi' q hq),
     fun b hb hnb q hq ↦ .inl (hi.newLive b hb hnb q hq), ?own⟩, hsv, hdf, ?same⟩, hi.newIn⟩
   case offLive =>
