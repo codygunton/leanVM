@@ -87,7 +87,7 @@ private theorem put_cellOf_ne {m m' : Exec.Mem} {c : ℕ} {v : E} (hc : m.cellOf
       subst hfree
       exact (Exec.pure_ok.1 e).symm
   subst hset
-  exact (Exec.Mem.cellOf_setCell _ _ _ _).trans (if_neg hne)
+  exact (Exec.Mem.cellOf_setCell _ _ _ _).trans (ite_eq_right hne)
 
 /-- **Every execution `Exec.execute` gives `onePc` holds `0` in cell `2`**, if it has one: the run
 stops at once (`pc = 0` is the last slot, `fp = 0`), the only writes are the public input's, to
@@ -131,7 +131,8 @@ differs in its size. So `ValidExecution onePc input (padded input)` (`validExecu
 theorem execute_ne_padded (input : PublicInput) (adv : Exec.Advice) :
     Exec.execute onePc input adv ≠ .ok (padded input) := by
   intro h
-  have h0 : (padded input).memory ⟨2, by decide⟩ = 0 := cell2_of_execute h _
+  have h2 : 2 < 2 ^ (padded input).logMemorySize := show 2 < 2 ^ 2 by decide
+  have h0 : (padded input).memory ⟨2, h2⟩ = 0 := cell2_of_execute h h2
   exact one_ne_zero h0
 
 end

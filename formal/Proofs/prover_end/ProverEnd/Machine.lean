@@ -79,7 +79,7 @@ theorem valid_of_proof {x : ProverAsm.Statement.Input} {t : Execution x.prog}
       exact ⟨hv, hcap, hρ⟩
     · rw [hW] at hp
       dsimp only at hp
-      rw [if_neg hρ] at hp
+      rw [ite_eq_right hρ] at hp
       simp at hp
 
 /-- **`Input.proof` is the run of the statement's honest script** on a valid choice of the

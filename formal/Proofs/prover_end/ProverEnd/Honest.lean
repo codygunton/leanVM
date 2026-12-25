@@ -50,7 +50,7 @@ theorem prove_eq_runModel_honest {c : CompletenessChoice} (hc : c.Valid) {m : Ty
   unfold Prover.prove honestScriptOf
   rw [hW]
   dsimp only
-  exact if_pos hρ
+  exact ite_eq_left hρ
 
 /-- **`ModelComputesProve` holds of the statement's honest script.** -/
 theorem modelComputesProve_honest : ModelComputesProve honestScriptOf :=
