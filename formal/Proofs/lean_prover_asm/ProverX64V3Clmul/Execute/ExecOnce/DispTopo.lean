@@ -136,7 +136,7 @@ theorem eo_topo56 {X : DispPool} {σc σ1 : RtState} {line : BitVec 64 × Nat} {
   have hf := hT.fr
   have hfsz : eoK.fsz = 2912 := rfl
   have ho : 56 + i < eoK.fsz := by omega
-  refine h.frame hT (inRange_of_lt _ ho) (not_headW h.inv (by omega) ho fun s hs ↦ ?_)
+  refine h.frame hT (DispKit.inRange_of_lt _ ho) (not_headW h.inv (by omega) ho fun s hs ↦ ?_)
   have hsl : s.1 + s.2.1 ≤ 56 := (by decide : ∀ s ∈ eoK.slots, s.1 + s.2.1 ≤ 56) s hs
   exact offSlot_of hf ho (by omega) (.inr (by omega))
 
