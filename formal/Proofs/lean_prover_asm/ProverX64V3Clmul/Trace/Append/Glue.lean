@@ -396,7 +396,11 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
     (hs : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp
       (chunksOf (start + Q.rowsBefore Q.P 0)) (chunksOf (start + Q.rowsBefore Q.P 0)) dC)
     (hd : DstAt tb σ dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp dC)
-    {W : BitVec 64 → Prop} (hW : ∀ q, W q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q))
+    (hdO : ∀ q, InRange dp (8 * chunksOf (start + Q.rowsBefore Q.P 0)) q →
+      ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q))
+    {W : BitVec 64 → Prop}
+    (hW : ∀ q, W q → (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+      (low F S q → frameW tb F q ∨ wakeSt F Sw q))
     (hsw : Sw ≤ S) {dP : DataMem} (hso : SameOutside dC dP W) (hlaP : LiveApart σ dP)
     (hpf : PFrame F (chunksOf (start + Q.rowsBefore Q.P 0)) dp dP) :
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) dP := by
@@ -408,11 +412,21 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
   have hcap := hl.cap
   have hEn : E < 2 ^ 64 := hy.fit.rows
   have hC64 : C < 2 ^ 64 := by unfold chunksOf at hC; omega
-  -- What `drain`'s call keeps of the copy's memory: the live blocks' bytes.
-  have hP : ∀ q, InLive σ q → dP.get? q = dC.get? q := fun q h ↦ hso q fun hw ↦ (hW q hw).1 h
+  -- What `drain`'s call keeps of the copy's memory: the live blocks' bytes but those in a block live at
+  -- the dispatch's start and none of `B`'s (the pool's).
+  have hP : ∀ q, InLive σ q → ¬ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) → dP.get? q = dC.get? q :=
+    fun q h hn ↦ hso q fun hw ↦ (hW q hw).1.elim (fun h' ↦ h' h) hn
   -- What the resize and the copy keep of the tasks' end: the blocks live then, but the chunks' buffer.
-  have hfix : ∀ q, InLive σT q → ¬ InRegions (hc0.block 24) q → InLive σ q ∧ dP.get? q = dT.get? q :=
-    fun q h1 h2 ↦ have h := hs.fixed q h1 h2; ⟨h.1, (hP q h.1).trans h.2.2⟩
+  have hfix : ∀ q, InLive σT q → ¬ InRegions (hc0.block 24) q →
+      ¬ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) → InLive σ q ∧ dP.get? q = dT.get? q :=
+    fun q h1 h2 h3 ↦ have h := hs.fixed q h1 h2; ⟨h.1, (hP q h.1 h3).trans h.2.2⟩
+  -- A byte of a block of `B`, the tasks' block's and `dst`'s are none of the pool's.
+  have hnB : ∀ q, (∃ b ∈ B, InRange b.1 b.2 q) → ¬ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) :=
+    fun q ⟨b, hb, hin⟩ ⟨_, hn⟩ ↦ hn b hb hin
+  have hnT : ∀ q, InRegions (hv.block 32) q → ¬ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) :=
+    fun q hq ⟨hL, _⟩ ↦ (hl.freshT q hq).elim (hL.not_own hl.laL) (isSome_not_isNone (hL.mapped hl.laL))
+  have hnD : ∀ q, InRange dp (8 * C) q → ¬ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) :=
+    fun q hq ⟨hL, hn⟩ ↦ hdO q hq ⟨hL.mono hl.liveL, fun ⟨b, hb, hin⟩ ↦ hn b (ht.bBuf b hb) hin⟩
   -- A block of `B`: kept bytes, live at the tasks' end.
   have hlaT : LiveApart σT dT := hl.rt.2.1
   -- A source block's byte: kept, live at the tasks' end, neither the chunks' buffer's nor an old
@@ -439,9 +453,18 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
     · exact hBin (hj.vecB p hp c hc) h
     · exact hBin (hj.srcB p hp c hc) h
     · exact hBin (hj.offsB p hp c hc) h
+  have hsrcIn : ∀ q, SrcBytes tb.kind Q src q → ∃ b ∈ B, InRange b.1 b.2 q := by
+    have hin : ∀ {a : BitVec 64} {n : Nat} {q : BitVec 64},
+        (∃ b ∈ B, InBlock b a n ∧ OtherBlk tb hc0 c0 cp0 b) → InRange a n q → ∃ b ∈ B, InRange b.1 b.2 q :=
+      fun ⟨b, hb, hi, _⟩ hq ↦ ⟨b, hb, inBlock_inRange hi (hlmT b (hl.bLive b hb)).2.1 hq⟩
+    intro q hq
+    obtain ⟨p, hp, c, hc, h | h | h⟩ := hq
+    · exact hin (hj.vecB p hp c hc) h
+    · exact hin (hj.srcB p hp c hc) h
+    · exact hin (hj.offsB p hp c hc) h
   have hsrc : ∀ q, SrcBytes tb.kind Q src q → dP.get? q = m0.dmem.get? q ∧ InLive σT q := fun q hq ↦
     have hK := hsrcB q hq
-    ⟨(hfix q hK.2.1 hK.2.2.1).2.trans (hl.keep q hK.1).1, hK.2.1⟩
+    ⟨(hfix q hK.2.1 hK.2.2.1 (hnB q (hsrcIn q hq))).2.trans (hl.keep q hK.1).1, hK.2.1⟩
   have hsw' : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, SrcBytes tb.kind Q src (a + BitVec.ofNat 64 i)) →
       WordAt m0.dmem a n v → WordAt dP a n v := fun ha hv ↦ hv.of_agree fun i hi ↦ (hsrc _ (ha i hi)).1
   -- The tasks' block: live at the tasks' end, not the chunks' buffer nor an old chunk.
@@ -460,7 +483,7 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
     hw.of_agree fun i hi ↦ by
       have hq := htask ht (inRange_shift (o := 32 * t + o) (n := 8) (inRange_off0 hi (by decide))
         (by omega) (by omega))
-      exact (hfix _ (htb _ hq).1 (htb _ hq).2.1).2
+      exact (hfix _ (htb _ hq).1 (htb _ hq).2.1 (hnT _ hq)).2
   -- The tasks' `Vec`'s words: as at the tasks' end.
   have hfw : ∀ {o v : Nat}, 56 ≤ o → o + 8 ≤ 88 → WordAt dT (slot F o) 8 v → WordAt dP (slot F o) 8 v :=
     fun {o v} ho1 ho2 hw ↦ (hs.word hF (by omega) hw).of_agree fun i hi ↦ hso _ fun hw' ↦ by
@@ -539,8 +562,10 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
           rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, slot_add_eq]
           exact hpf.dlen
         chunk := fun c hc ↦ (hd.copied c hc).of_agree fun i hi ↦
-          hP _ (hd.live _ (inRange_shift (o := 8 * c) (n := 8) (inRange_off0 hi (by decide))
-            (by have hc' : c < C := hc; omega) hdlt))
+          have hin : InRange dp (8 * C) (dp + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 i) :=
+            inRange_shift (o := 8 * c) (n := 8) (inRange_off0 hi (by decide))
+              (by have hc' : c < C := hc; omega) hdlt
+          hP _ (hd.live _ hin) (hnD _ hin)
         taskChunk := fun t ht ↦ by
           obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
           obtain ⟨e0, -, -, -⟩ := hdone p c hc (.inl hp)
@@ -589,7 +614,8 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
       have hq := hsrw hp hc hj' (o := b) (i := 0) (by have : b < tb.kind.size := hb'; omega)
       rw [add_ofNat_zero] at hq
       rw [(hsrc _ hq).1]
-  have hS : ∀ q, SrcBytes tb.kind Q src q → InLive σ q := fun q hq ↦ (hfix q (hsrc q hq).2 (hsrcB q hq).2.2.1).1
+  have hS : ∀ q, SrcBytes tb.kind Q src q → InLive σ q := fun q hq ↦
+    (hfix q (hsrc q hq).2 (hsrcB q hq).2.2.1 (hnB q (hsrcIn q hq))).1
   have hfit : ∀ {o n : Nat}, o + n ≤ 176 → o < 176 → NoWrap (slot F o) n := fun {o n} h h' ↦ by
     unfold NoWrap
     rw [hF.slot_toNat (by omega)]
@@ -722,6 +748,8 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
     (hs : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp
       (chunksOf (start + Q.rowsBefore Q.P 0)) (chunksOf (start + Q.rowsBefore Q.P 0)) dC)
     (hdst : DstAt tb σ dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp dC)
+    (hdO : ∀ q, InRange dp (8 * chunksOf (start + Q.rowsBefore Q.P 0)) q →
+      ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q))
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {p wp : BitVec 64} {T w0 : Nat}
     (hr : RowsApart tb.kind cp (Q.tpos start (Q.idx Q.P 0)) cell)
     (hjob : JobSpec rt Sd T tbs off (appendJob tb.kind (slot F 96) tb.vt (Q.idx Q.P 0)) cell
@@ -729,7 +757,8 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
       ((tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J tb.kind)
       (fun _ _ ↦ True) (appendEff tb.kind cp bytes (Q.tpos start) Q.tlen (Q.idx Q.P 0)) Eq (fun _ ↦ []))
     (hsw : Sw ≤ S)
-    (hoff : ∀ q, pubW tb F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q))
+    (hoff : ∀ q, pubW tb F Sw tls p wp T dC q → (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+      (low F S q → frameW tb F q ∨ wakeSt F Sw q))
     {st : MachineState}
     (h : PCall tb kp Sd rt σ F tls cell (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st)
     (htls : TlsScratch σ T tbs off lines st.data.dmem)
@@ -742,7 +771,7 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
       AtStop st') st :=
   table_drain tb hd (L := tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
     (Q.tpos_consecutive start) hr hjob rfl rfl h
-    (table_appendInv tb hy ht hj hl hfr hdone hs hdst hoff hsw h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.1.2.1
+    (table_appendInv tb hy ht hj hl hfr hdone hs hdst hdO hoff hsw h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.1.2.1
       h.2.2.2.2.2.2.1)
     htls hoffRt hJ
 
@@ -806,10 +835,9 @@ structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : R
 
 /-- **Where table `tb`'s dispatch ends**, from the entry `m0`: `drain`'s call (`PCall`), the pool
 between two dispatches at the publication's entry (`PoolAt`), `KECCAK`'s R13 `CLOSED`, the job's
-invariant (`AppendInv`) for its layout `tblLayout`, the publication's writes (`pubW`) in no live
-block and, below `F + 168`, in its frame words and the futex wake's stack only, what the dispatch
-leaves (`DState`); or the inline path (`PInline`) with the job's invariant and what the dispatch
-leaves; or a stop. -/
+invariant (`AppendInv`) for its layout `tblLayout`, the publication's writes (`pubW`) below
+`F + 168` in its frame words and the futex wake's stack only, what the dispatch leaves (`DState`); or
+the inline path (`PInline`) with the job's invariant and what the dispatch leaves; or a stop. -/
 def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
@@ -819,7 +847,7 @@ def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData)
     (tb = .kec → reg st.data .r13 = BitVec.ofNat 64 closedBit) ∧
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
       st.data.dmem ∧
-    (∀ q, pubW tb F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q)) ∧
+    (∀ q, pubW tb F Sw tls p wp T dC q → low F S q → frameW tb F q ∨ wakeSt F Sw q) ∧
     DState tb rt S m0 σL dS F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC, PInline tb F tls (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp T dC st ∧
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
@@ -845,7 +873,9 @@ entry (`TEntry`), under `grow_one`'s, `malloc`'s, `do_reserve_and_handle`'s and 
 contracts, the tasks (`tasks_spec`), the resize (`tend_rstart`, `resize_spec`; `kresize_spec`), the
 chunks' pointers (`copy_spec`, `kcopy_spec`, or none with no rows) and the
 publication (`publish_at`) reach `drain`'s call with the job's invariant (`table_appendInv`), or the
-inline path, or a stop (`DEnd`). -/
+inline path, or a stop (`DEnd`). The pool's memory `Kp` is kept by the dispatch, live at its start
+`σL` and in none of the blocks `B`: the tasks keep it, and the resize and the copy keep every block
+live at the tasks' end but the old buffer (`AState.fixed`). -/
 theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime}
     {S Sw Sd : Nat}
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
@@ -855,7 +885,9 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
     {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8} {cell : BitVec 64} {T w0 : Nat}
     {σE σL : RtState} (hy : THyp tb.H S m0 F K Z B Q start)
     (ht : RTab tb m0 Kr Z B start (sf + BitVec.ofNat 64 tb.H) c0 cp0 hc0)
-    (hj : JobSrc tb m0 B Q start hc0 c0 cp0 src bytes) (he : PubEntry tb S Sw Sd F tls cell T w0 σE Kr m0.dmem)
+    (hj : JobSrc tb m0 B Q start hc0 c0 cp0 src bytes) {Kp : BitVec 64 → Prop}
+    (he : PubEntry tb S Sw Sd F tls cell T w0 σE Kr Kp m0.dmem)
+    (hKp : ∀ q, Kp q → K q ∧ InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)
     {st : MachineState} (h : TEntry tb (K0 + tb.tOff) rt S m0 σL F K Z B Q start tls sf st) :
     Eventually (step1 Host.exe)
       (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st := by
@@ -888,23 +920,35 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
     have ht3 : TasksAt F hv (Q.idx Q.P 0) st3.data.dmem :=
       ⟨hs.word hy.frame (by omega) hfr.cap, hs.word hy.frame (by omega) hfr.ptr,
         hs.word hy.frame (by omega) hfr.wn⟩
-    refine Eventually.mono (publish_at tb htb hpp hpw hry he hwake hs.rs hst) fun st' h' ↦ ?_
+    have hdO' : ∀ q, InRange dp (8 * C) q → ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q) :=
+      fun q hq ↦ (hdO q hq).2
+    -- The pool's memory at the copy's end: as at the entry, live.
+    have hkp3 : ∀ q, Kp q → st3.data.dmem.get? q = m0.dmem.get? q ∧ InLive σ q ∧ ¬ low F S q := fun q hq ↦ by
+      obtain ⟨hK, hL, hn⟩ := hKp q hq
+      obtain ⟨h1, -, h3⟩ := hs.fixed q (hL.mono hl.liveL) fun ⟨b, hb, hin⟩ ↦ hn b (ht.bBuf b hb) hin
+      exact ⟨h3.trans (hl.keep q hK).1, h1, hy.keepLow q hK⟩
+    refine Eventually.mono (publish_at tb htb hpp hpw hry he hwake hs.rs hkp3 hst) fun st' h' ↦ ?_
     rcases h' with ⟨p, wp, hT2, hoff, hpc, hpA, hk13⟩ | hin
-    · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc, hT2, hpA, hk13,
-        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
-          hpc.2.2.2.2.2.2.1, hoff,
+    · have hW : ∀ q, pubW tb F Sw tls p wp T st3.data.dmem q →
+          (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+            (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦
+        ⟨(hoff q hq).1.imp_right fun h ↦ (hKp q h).2, (hoff q hq).2⟩
+      exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc, hT2, hpA, hk13,
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hdO' hW he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
+          hpc.2.2.2.2.2.2.1, fun q hq ↦ (hoff q hq).2,
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd,
           ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1, hfr.le, hdF, hdO, hdL⟩⟩
     · -- The inline path: the publication wrote only its frame words and `IN_TASK`.
       have hW : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) →
-          ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
+          (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+            (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
         rcases hq with hq | hq | hq
-        · exact ⟨(hs.rs.lowOk q (frameW_low hy.frame hq)).2.2, fun _ ↦ .inl hq⟩
-        · exact ⟨(hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
+        · exact ⟨.inl (hs.rs.lowOk q (frameW_low hy.frame hq)).2.2, fun _ ↦ .inl hq⟩
+        · exact ⟨.inl (hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
             fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
         · exact hq.elim
       refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
-        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hdO' hW he.sw hin.2.2.1.2.2.2.2.2
           (LiveApart.of_kept hs.rs.rt.2.1 hin.2.2.1.2.2.2.2.1) hin.2.2.1.2.2.1,
         hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ?_, hfr.le, hdF, hdO, hdL⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
@@ -989,7 +1033,9 @@ def TableDispatch (tb : Tbl) : Prop :=
       {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8} {cell : BitVec 64} {T w0 : Nat}
       {σE σL : RtState}, THyp tb.H S m0 F K Z B Q start →
       RTab tb m0 Kr Z B start (sf + BitVec.ofNat 64 tb.H) c0 cp0 hc0 →
-      JobSrc tb m0 B Q start hc0 c0 cp0 src bytes → PubEntry tb S Sw Sd F tls cell T w0 σE Kr m0.dmem →
+      JobSrc tb m0 B Q start hc0 c0 cp0 src bytes → ∀ {Kp : BitVec 64 → Prop},
+      PubEntry tb S Sw Sd F tls cell T w0 σE Kr Kp m0.dmem →
+      (∀ q, Kp q → K q ∧ InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) →
       ∀ {st : MachineState}, TEntry tb (K0 + tb.tOff) rt S m0 σL F K Z B Q start tls sf st →
         Eventually (step1 Host.exe)
           (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st

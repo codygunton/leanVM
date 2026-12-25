@@ -106,7 +106,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
     DLink tb K0 rt S Sw Sd A m0 st := by
   have hF : FrameFit S A.F := (hpre.thyp tb).frame
   have hsw : Sw ≤ S := (hpre.pub tb).sw
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hlr⟩ := he.2.2.2.2
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hlr⟩ := he.2.2.2.2.2
   have gsL : GotSlots σ st0.data.dmem := hlr.rt.2.2
   rcases h with ⟨σT, hv, dT, σ1, hc, cp, dp, p, wp, dC, hc1, h2, hpool, h13, hinv, hpw, hds⟩ |
     ⟨σT, hv, dT, σ1, hc, cp, dp, dC, hin, hinv, hds⟩ | hs
@@ -134,7 +134,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
           · exact .inr (.inr (.inl ⟨h2, .inl h⟩))
           · exact .inr (.inr (.inl ⟨h2, h.poolMem⟩))
           · exact .inl (wakeSt_low hF hsw h)
-        wLow := fun q hq ↦ (hpw q hq).2
+        wLow := hpw
         arr := fun _ q hq ↦ harr q hq
         pfr := hfr
         it := hit }
@@ -250,7 +250,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         wLow := fun q hq hlq ↦ by
           rcases hq with hw | hw
           · exact hxl q hw hlq
-          · exact (hpw q hw).2 hlq
+          · exact hpw q hw hlq
         arr := fun _ q hq ↦ (harr q hq).trans (hArr q hq)
         pfr := hfr
         it := hit }

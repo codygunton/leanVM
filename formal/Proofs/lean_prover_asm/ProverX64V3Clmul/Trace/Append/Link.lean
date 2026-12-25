@@ -79,6 +79,7 @@ structure DGhost where
   T : Nat
   w0 : Nat
   σE : RtState
+  Kp : BitVec 64 → Prop
 
 /-- A table's place in the order `RowSet::append` dispatches them. -/
 def Tbl.idx : Tbl → Nat
@@ -155,6 +156,9 @@ def Krd (tb : Tbl) (q : BitVec 64) : Prop := ∃ t, tb.idx ≤ t.idx ∧ (A.g t)
 def Bd (tb : Tbl) : List (BitVec 64 × Nat) :=
   (Tbl.all.filter fun t ↦ tb.idx ≤ t.idx).flatMap fun t ↦ (A.g t).B
 
+/-- With two threads or more, the pool's memory in memory `d`. -/
+def PoolQ (d : DataMem) (q : BitVec 64) : Prop := 2 ≤ A.T ∧ PoolMem A.p A.wp A.T d q
+
 /-- **Table `tb`'s dispatch's ghosts**, its entry `m`. -/
 def dg [Kraken.Labels] (tb : Tbl) (m : MachineData) : DGhost where
   m0 := m
@@ -176,6 +180,7 @@ def dg [Kraken.Labels] (tb : Tbl) (m : MachineData) : DGhost where
   T := A.T
   w0 := A.w0
   σE := A.σ0
+  Kp := A.PoolQ m.dmem
 
 end AGhost
 
@@ -252,7 +257,7 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
     (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0
   job : ∀ tb, JobSrc tb m0 (A.Bd tb) (A.g tb).Q (A.g tb).start (A.g tb).hc0 (A.g tb).c0 (A.g tb).cp0
     (A.g tb).src (A.g tb).bytes
-  pub : ∀ tb, PubEntry tb S Sw Sd A.F A.it A.cell A.T A.w0 A.σ0 (A.Krd tb) m0.dmem
+  pub : ∀ tb, PubEntry tb S Sw Sd A.F A.it A.cell A.T A.w0 A.σ0 (A.Krd tb) (A.PoolQ m0.dmem) m0.dmem
   xtls : XTls (A.Krd .xor) m0.dmem
   pp : ∀ tb, (A.g tb).Q.pp = A.Q0.pp
   P : ∀ tb, (A.g tb).Q.P = A.Q0.P
@@ -335,13 +340,15 @@ def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : Mach
     (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q
 
 /-- **At a table's dispatch's entry** (`TEntry`, the runtime at `σL`), with `TableDispatch`'s
-hypotheses about the entry `g.m0`. -/
+hypotheses about the entry `g.m0`: the pool's memory `g.Kp` kept by the dispatch, live at `σL` and in
+none of its blocks. -/
 def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (σL : RtState)
     (st : MachineState) : Prop :=
   THyp tb.H S g.m0 g.F g.K g.Z g.B g.Q g.start ∧
     RTab tb g.m0 g.Kr g.Z g.B g.start (g.sf + BitVec.ofNat 64 tb.H) g.c0 g.cp0 g.hc0 ∧
     JobSrc tb g.m0 g.B g.Q g.start g.hc0 g.c0 g.cp0 g.src g.bytes ∧
-    PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.m0.dmem ∧
+    PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.Kp g.m0.dmem ∧
+    (∀ q, g.Kp q → g.K q ∧ InLive σL q ∧ ∀ b ∈ g.B, ¬ InRange b.1 b.2 q) ∧
     TEntry tb (K0 + tb.tOff) rt S g.m0 σL g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
 
 /-- **The `XOR` table's dispatch's end to its join's end**, under `RowSet::append`'s precondition,

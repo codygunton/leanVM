@@ -138,7 +138,7 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
         exact { he with
           pub := he.pub.of_agree (fun q hq ↦ (hKr (he.pubK q hq)).1) (hKr (he.pubK A.it (.inr (.inl hit)))).2
           vt := he.vt.of_agree fun i hi ↦ hFP tb _ (hpre.fpVt tb i hi)
-          pool := fun h2 ↦ ⟨A.p, A.wp, hpool h2, hpoolK h2 tb, fun i hi ↦ hpoolVt h2 tb i hi⟩ }
+          pool := fun h2 ↦ ⟨A.p, A.wp, hpool h2, fun _ hq ↦ ⟨h2, hq⟩, fun i hi ↦ hpoolVt h2 tb i hi⟩ }
       xtls :=
         { hpre.xtls with
           mapped := fun i hi ↦ by rw [(hKr (hpre.xtls.keep i hi)).1]; exact hpre.xtls.mapped i hi

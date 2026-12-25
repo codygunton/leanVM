@@ -280,6 +280,16 @@ theorem pool_kd (hT : 2 ≤ A.T) (tb : Tbl) {q : BitVec 64} (hq : PoolMem A.p A.
     A.Kd tb q :=
   hpre.kd_of_krd (hpre.poolK hT tb q hq)
 
+/-- **The pool's memory at the entry**, for table `tb`'s dispatch: kept by it, live at the entry's
+runtime and in none of its blocks. -/
+theorem kp0 (tb : Tbl) {q : BitVec 64} (hq : A.PoolQ m0.dmem q) :
+    A.Kd tb q ∧ InLive A.σ0 q ∧ ∀ b ∈ A.Bd tb, ¬ InRange b.1 b.2 q := by
+  obtain ⟨h2, hq⟩ := hq
+  obtain ⟨b, hb, hin, -, hn⟩ := hpre.poolLive h2 q hq
+  refine ⟨hpre.pool_kd h2 tb hq, ⟨b, hb, hin⟩, fun b' hb' ↦ ?_⟩
+  obtain ⟨t, -, hbt⟩ := A.of_mem_Bd hb'
+  exact notB_of_pool hpre.pro.pre.2.2.1 hb hin hn hb' (hpre.pro.bLive b' (A.mem_Bd (Nat.zero_le _) hbt))
+
 end AppendPre
 
 end
@@ -569,7 +579,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
   have hy := hpre.thyp tb.next
   refine ⟨{ hy with
       parts := hy.parts.of_agree fun q hq ↦ hfp' q (hpre.fpParts _ q hq)
-      keepMapped := fun q hq ↦ hkd q (hy.keepMapped q hq) }, ?_, ?_, ?_, ?_⟩
+      keepMapped := fun q hq ↦ hkd q (hy.keepMapped q hq) }, ?_, ?_, ?_, ?_, ?_⟩
   · -- The table's chunks.
     have ht := hpre.rtab tb.next
     have hhdr : ∀ i < 32, d.dmem.get? (A.sf + BitVec.ofNat 64 tb.next.H + BitVec.ofNat 64 i) =
@@ -620,7 +630,14 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
           fun i hi ho ↦ by
             rw [parkerOf_congr hi harr]
             exact hpp.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩,
-          fun q hq ↦ hpre.poolK h2 _ q ((hpm q).mp hq), fun i hi hq ↦ hpre.poolVt h2 _ i hi ((hpm _).mp hq)⟩ }
+          fun q hq ↦ ⟨h2, hq⟩, fun i hi hq ↦ hpre.poolVt h2 _ i hi ((hpm _).mp hq)⟩ }
+  · -- The pool's memory: kept by the dispatch, live, in none of its blocks.
+    rintro q ⟨h2, hq⟩
+    have hq0 : PoolMem A.p A.wp A.T m0.dmem q := (poolMem_congr (hL.poolArr h2) q).mp hq
+    obtain ⟨b, hb, hin, hn⟩ := hpre.pool_live h2 hL hq0
+    refine ⟨hpre.pool_kd h2 _ hq0, ⟨b, hb, hin⟩, fun b' hb' ↦ ?_⟩
+    obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd hb'
+    exact notB_of_pool hfr.2.2.1 hb hin hn hb' (hL.bLive t (by omega) b' hbt)
   · -- The dispatch's entry.
     have hpp' : X.pp = (A.g tb.next).Q.pp := by
       rw [hpre.pp]

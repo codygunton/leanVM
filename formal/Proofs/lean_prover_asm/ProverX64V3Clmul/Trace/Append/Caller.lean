@@ -662,8 +662,7 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           vtNw := h.vtNw tb
           vtK := fun i hi ↦ hKrd (.inl ⟨tb, hvt tb hi⟩)
           vtIt := h.vtIt tb
-          pool := fun h2 ↦ ⟨C.p, C.wp, h.pool h2,
-            fun q hq ↦ hKrd (.inr (.inr (.inr (.inr (.inr ⟨h2, hq⟩))))), h.poolVt h2 tb⟩ }
+          pool := fun h2 ↦ ⟨C.p, C.wp, h.pool h2, fun _ hq ↦ ⟨h2, hq⟩, h.poolVt h2 tb⟩ }
       xtls :=
         { mapped := fun i hi ↦ (h.fixed _ (.inl (CallG.fixed_of (.inr (.inr (.inr (.inr (.inl
             (inRange_self_add hi))))))))).1

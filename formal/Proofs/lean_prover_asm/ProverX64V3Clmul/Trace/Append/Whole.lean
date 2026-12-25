@@ -242,9 +242,9 @@ theorem join_next (hcode : Placed code K0) (hfree : FreeSpec rt S)
     {tb : Tbl} (hk : tb ≠ .kec) (hdisp : TableDispatch tb.next)
     (hjoin : HJoin tb.next K0 rt S Sw Sd A m0) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ BJoin tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
-  Eventually.bind (link_next hcode hfree hpre hk h) fun st1 ⟨σ, hl, hy, ht, hj, he, hen⟩ ↦
-    Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hen) fun st2 h2 ↦
-      hjoin hpre σ st1 st2 hl ⟨hy, ht, hj, he, hen⟩ h2
+  Eventually.bind (link_next hcode hfree hpre hk h) fun st1 ⟨σ, hl, hy, ht, hj, he, hkp, hen⟩ ↦
+    Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hkp hen) fun st2 h2 ↦
+      hjoin hpre σ st1 st2 hl ⟨hy, ht, hj, he, hkp, hen⟩ h2
 
 /-- **`RowSet::append` to its last table's join**: from the function's entry `m0` with its
 precondition, the prologue (`prologue_spec`), the `XOR` table's dispatch (`xor_dispatch`) and its
@@ -271,7 +271,7 @@ theorem chain_spec (hcode : Placed code K0)
   have hl0 := hpre.link0 hk hso hsv hw hlast
   obtain ⟨hmap0, hgs0⟩ := hpre.pro_end hk hso
   refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
-    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls hcut) fun st2 h2 ↦
+    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) (fun _ hq ↦ hpre.kp0 .xor hq) hpre.xtls hcut) fun st2 h2 ↦
       hJoinX hpre _ st2 hl0 hmap0 hgs0 h2)
     fun st2 h2 ↦ ?_
   refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_

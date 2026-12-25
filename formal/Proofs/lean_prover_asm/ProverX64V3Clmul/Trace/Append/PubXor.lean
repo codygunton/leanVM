@@ -75,6 +75,20 @@ theorem XCall.w_ok [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : MachineData
   · exact ⟨fun hl ↦ isSome_not_isNone (hl.mapped hr.rt.2.1) h,
       fun hl ↦ absurd h (isSome_not_isNone (hr.lowOk q hl).1)⟩
 
+/-- **A live byte off the frame and the stack below it survives `XCall`**: as before the call, and
+still live. -/
+theorem XCall.keepLive [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : MachineData} {F : BitVec 64}
+    {K : BitVec 64 → Prop} {hb : BitVec 64} {σ σ' : RtState} {d0 d2 : DataMem}
+    (hr : RsRt rt S m0 F K hb σ d0) (hF : FrameFit S F) (hsw : Sw ≤ S) (hx : XCall F Sw σ σ' d0 d2)
+    {q : BitVec 64} (hl : InLive σ q) (hnl : ¬ low F S q) : d2.get? q = d0.get? q ∧ InLive σ' q :=
+  ⟨hx.2.2.2 q fun h ↦ by
+    rcases h with h | h | h | h
+    · exact hnl (frameW_low hF h)
+    · exact hnl (wakeSt_low hF hsw h)
+    · exact hl.not_own hr.rt.2.1 h
+    · exact isSome_not_isNone (hl.mapped hr.rt.2.1) h,
+    (inLive_congr hx.1).mpr hl⟩
+
 /-! ## The runtime across the call -/
 
 /-- **A call's runtime precondition on the futex wake's stack** (`Sw ≤ S` bytes below the return
@@ -189,8 +203,8 @@ keeps it), the job's words written and `__tls_get_addr` called on `IN_TASK`'s `t
 the runtime's state `σ'` after the call (`XCall`, `RsRt`). -/
 theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt Sw tb) (hplt : PltJmp "__tls_get_addr") {m0 : MachineData}
-    {K : BitVec 64 → Prop} {F hb cell : BitVec 64} {T w0 : Nat} {σ0 σ : RtState} (hy : RHyp S F K hb)
-    (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σ0 K m0.dmem) (hx : XTls K m0.dmem) {n C : Nat}
+    {K Kp : BitVec 64 → Prop} {F hb cell : BitVec 64} {T w0 : Nat} {σ0 σ : RtState} (hy : RHyp S F K hb)
+    (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σ0 K Kp m0.dmem) (hx : XTls K m0.dmem) {n C : Nat}
     {dp : BitVec 64} {st : MachineState} (hrs : RsRt rt S m0 F K hb σ st.data.dmem)
     (h : PStart .xor k F (xorIt tb) n C dp st.data.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' d2, XCall F Sw σ σ' st.data.dmem d2 ∧
@@ -303,7 +317,7 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
     · exact slot_not_wakeSt hF hsw (by omega) h
     · exact isSome_not_isNone hs h
   -- The publication's hypotheses after the call.
-  obtain ⟨hy', -⟩ := he.phyp hy hrs2
+  have hy' := he.phyp hy hrs2
   have hpub := hy'.pub
   set it := xorIt tb
   obtain ⟨perf, eff, hperf, heff, hT, hT1⟩ := TopologyAt.counts hpub.topo
@@ -447,42 +461,52 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
       by have := of_decide_eq_false hc1; omega, ⟨g0, g1, g2, g3, g4, g5⟩, g6⟩⟩
 
 /-- **`XOR`'s job published, from the job's start** (`PStart`, memory `d` where the resize's `RsRt`
-holds at `σ`): `__tls_get_addr` called (`XCall`, to the memory `d2` and the runtime's state `σ'`),
-then `drain(p')` called with its precondition (`PCall`) or the inline path (`PInline`), from `d2`;
-the publication after the call changes `d2` only in `pubW`: in no live block, and below `F + 168`
-only in the frame's words it writes and the futex wake's stack. -/
+holds at `σ`, the pool's memory `Kp` as at the entry and live): `__tls_get_addr` called (`XCall`, to
+the memory `d2` and the runtime's state `σ'`), then `drain(p')` called with its precondition (`PCall`)
+or the inline path (`PInline`), from `d2`; the publication after the call changes `d2` only in
+`pubW`: in no live block but the pool's memory, and below `F + 168` only in the frame's words it
+writes and the futex wake's stack. -/
 theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed Tbl.xor.wseg kw)
     {rt : Runtime} {S Sw Sd : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt Sw tb)
-    (hplt : PltJmp "__tls_get_addr") {m0 : MachineData} {K : BitVec 64 → Prop} {F hb cell : BitVec 64}
+    (hplt : PltJmp "__tls_get_addr") {m0 : MachineData} {K Kp : BitVec 64 → Prop} {F hb cell : BitVec 64}
     {T w0 n C : Nat} {σ0 σ : RtState} (hy : RHyp S F K hb)
-    (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σ0 K m0.dmem) (hx : XTls K m0.dmem)
+    (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σ0 K Kp m0.dmem) (hx : XTls K m0.dmem)
     (hwake : FutexWakeSpec Sw) {dp : BitVec 64} {st : MachineState}
-    (hrs : RsRt rt S m0 F K hb σ st.data.dmem) (hst : PStart .xor kp F (xorIt tb) n C dp st.data.dmem st) :
+    (hrs : RsRt rt S m0 F K hb σ st.data.dmem)
+    (hkp : ∀ q, Kp q → st.data.dmem.get? q = m0.dmem.get? q ∧ InLive σ q ∧ ¬ low F S q)
+    (hst : PStart .xor kp F (xorIt tb) n C dp st.data.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' d2, XCall F Sw σ σ' st.data.dmem d2 ∧
       RsRt rt S m0 F K hb σ' d2 ∧
-      ((∃ p' wp, 2 ≤ T ∧ (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → ¬ InLive σ' q ∧
+      ((∃ p' wp, 2 ≤ T ∧ (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → (¬ InLive σ' q ∨ Kp q) ∧
           (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
         PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
         PInline .xor F (xorIt tb) n C dp T d2 st')) st := by
   refine Eventually.bind (xpub_head hpp htls hplt hy he hx hrs hst) fun st1 ⟨σ', d2, hxc, hrs2, h1⟩ ↦ ?_
   have main : Eventually (step1 Host.exe) (fun st' ↦ (∃ p' wp, 2 ≤ T ∧ (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q →
-      ¬ InLive σ' q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
+      (¬ InLive σ' q ∨ Kp q) ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
       PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
       PInline .xor F (xorIt tb) n C dp T d2 st') st1 := by
     rcases h1 with h1 | h1
-    · obtain ⟨hy', hpool⟩ := he.phyp hy hrs2
-      obtain ⟨p', wp, hpp', hpK⟩ := hpool h1.2.2.1
-      have hk : ∀ q, K q → ¬ InLive σ' q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
-        ⟨(hrs2.keep q hq).2.2.2, fun hl ↦ absurd hl (hy.keepLow q hq)⟩
-      have hoff : ∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → ¬ InLive σ' q ∧
+    · have hy' := he.phyp hy hrs2
+      -- The pool's memory after the call: as at the entry, live.
+      have hkp2 : ∀ q, Kp q → d2.get? q = m0.dmem.get? q ∧ InLive σ' q ∧ ¬ low F S q := fun q hq ↦ by
+        obtain ⟨h1', h2', h3'⟩ := hkp q hq
+        obtain ⟨e, hl'⟩ := XCall.keepLive hrs hy.frame he.sw hxc h2' h3'
+        exact ⟨e.trans h1', hl', h3'⟩
+      obtain ⟨p', wp, hpp', hpK⟩ := he.ppool hrs2 hkp2 h1.2.2.1
+      have hk : ∀ q, K q → (¬ InLive σ' q ∨ Kp q) ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) :=
+        fun q hq ↦ ⟨.inl (hrs2.keep q hq).2.2.2, fun hl ↦ absurd hl (hy.keepLow q hq)⟩
+      have hkP : ∀ q, Kp q → (¬ InLive σ' q ∨ Kp q) ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) :=
+        fun q hq ↦ ⟨.inr hq, fun hl ↦ absurd hl (hkp q hq).2.2⟩
+      have hoff : ∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → (¬ InLive σ' q ∨ Kp q) ∧
           (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := by
         intro q hq
         rcases hq with h | h | h | ⟨i, hi, ho, hin⟩ | h
-        · exact ⟨fun hl ↦ (hrs2.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
+        · exact ⟨.inl fun hl ↦ (hrs2.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
         · exact hk q (he.pubK q (.inr (.inl h)))
-        · exact hk q (hpK q (.inl h))
-        · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
-        · exact ⟨fun hl ↦ (hrs2.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
+        · exact hkP q (hpK q (.inl h))
+        · exact hkP q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
+        · exact ⟨.inl fun hl ↦ (hrs2.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
       exact Eventually.mono (pub_pool .xor hpp hpw hy' hpp' hwake h1) fun st' h' ↦
         .inl ⟨p', wp, h1.2.2.1, hoff, h'.1, hpp'.pre.pool⟩
     · exact .done _ (.inr h1)

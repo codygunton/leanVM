@@ -1702,12 +1702,14 @@ end
 section
 variable [Kraken.Labels]
 
-/-- What the publication takes at the dispatch's entry `m0`, with the bytes `K` that the dispatch
-keeps: `F` 16-byte aligned, the futex wake's and `drain`'s stacks within `S`, `num_threads()` a word;
-the dispatching thread (`PubPre`) and, for two threads or more, the pool (`PoolPre`), their bytes
-kept; the vtable's `call` slot holding the trampoline, kept, apart from `IN_TASK` and the pool. -/
+/-- What the publication takes at the dispatch's entry `m0`, with the bytes `K` that the resize
+keeps and the pool's bytes `Kp`: `F` 16-byte aligned, the futex wake's and `drain`'s stacks within
+`S`, `num_threads()` a word; the dispatching thread (`PubPre`), its bytes in `K`, and for two threads
+or more the pool (`PoolPre`), its memory in `Kp`; the vtable's `call` slot holding the trampoline, in
+`K`, apart from `IN_TASK` and the pool. The pool's memory is in live blocks (its own), so the resize
+does not keep it as it keeps `K` (in no live block); the dispatch keeps it (`PubEntry.ppool`). -/
 structure PubEntry (t : Tbl) (S Sw Sd : Nat) (F it cell : BitVec 64) (T w0 : Nat) (σ0 : RtState)
-    (K : BitVec 64 → Prop) (d : DataMem) : Prop where
+    (K Kp : BitVec 64 → Prop) (d : DataMem) : Prop where
   align : F.toNat % 16 = 0
   sw : Sw ≤ S
   sd : Sd + drainFrame ≤ S
@@ -1718,28 +1720,38 @@ structure PubEntry (t : Tbl) (S Sw Sd : Nat) (F it cell : BitVec 64) (T w0 : Nat
   vtNw : NoWrap t.vt (vtableCall + 8)
   vtK : ∀ i < 8, K (t.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   vtIt : ∀ i < 8, ¬ InRange it 1 (t.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
-  pool : 2 ≤ T → ∃ p wp, PoolPre p wp T it cell σ0 d ∧ (∀ q, PoolMem p wp T d q → K q) ∧
+  pool : 2 ≤ T → ∃ p wp, PoolPre p wp T it cell σ0 d ∧ (∀ q, PoolMem p wp T d q → Kp q) ∧
     ∀ i < 8, ¬ PoolMem p wp T d (t.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
 
 /-- **The publication's hypotheses at the copy's end**, from the entry's and what the resize kept. -/
 theorem PubEntry.phyp {t : Tbl} {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {F it cell hb : BitVec 64}
-    {T w0 : Nat} {σ0 σ : RtState} {K : BitVec 64 → Prop} {d : DataMem}
-    (he : PubEntry t S Sw Sd F it cell T w0 σ0 K m0.dmem) (hy : RHyp S F K hb) (hr : RsRt rt S m0 F K hb σ d) :
-    PHyp t rt S Sw Sd F it cell T w0 σ d ∧
-      (2 ≤ T → ∃ p wp, PPool t S F it cell p wp T σ d ∧ ∀ q, PoolMem p wp T d q → K q) := by
+    {T w0 : Nat} {σ0 σ : RtState} {K Kp : BitVec 64 → Prop} {d : DataMem}
+    (he : PubEntry t S Sw Sd F it cell T w0 σ0 K Kp m0.dmem) (hy : RHyp S F K hb)
+    (hr : RsRt rt S m0 F K hb σ d) : PHyp t rt S Sw Sd F it cell T w0 σ d := by
   have hit : InRange it 1 it := by simp [InRange]
-  refine ⟨⟨hy.frame, he.align, he.sw, he.sd, fun q hq ↦ ⟨(hr.lowOk q hq).1, (hr.lowOk q hq).2.1⟩, hy.got,
+  exact ⟨hy.frame, he.align, he.sw, he.sd, fun q hq ↦ ⟨(hr.lowOk q hq).1, (hr.lowOk q hq).2.1⟩, hy.got,
     hr.rt, he.pub.of_agree (fun q hq ↦ (hr.keep q (he.pubK q hq)).1)
       (hr.keep it (he.pubK it (.inr (.inl hit)))).2.2.1, he.tlt,
     fun q hl hq ↦ hy.keepLow q (he.pubK q hq) hl,
     he.vt.of_agree fun i hi ↦ (hr.keep _ (he.vtK i hi)).1, he.vtNw,
-    fun i hi ↦ ⟨fun hl ↦ hy.keepLow _ (he.vtK i hi) hl, he.vtIt i hi⟩⟩, fun hT ↦ ?_⟩
+    fun i hi ↦ ⟨fun hl ↦ hy.keepLow _ (he.vtK i hi) hl, he.vtIt i hi⟩⟩
+
+/-- **The pool at the copy's end**, two threads at least: from the entry's, the statics as the resize
+kept them and the pool's memory `Kp` as at the entry, live at `σ` and off the frame and the stack
+below it. -/
+theorem PubEntry.ppool {t : Tbl} {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {F it cell hb : BitVec 64}
+    {T w0 : Nat} {σ0 σ : RtState} {K Kp : BitVec 64 → Prop} {d : DataMem}
+    (he : PubEntry t S Sw Sd F it cell T w0 σ0 K Kp m0.dmem) (hr : RsRt rt S m0 F K hb σ d)
+    (hkp : ∀ q, Kp q → d.get? q = m0.dmem.get? q ∧ InLive σ q ∧ ¬ low F S q) (hT : 2 ≤ T) :
+    ∃ p wp, PPool t S F it cell p wp T σ d ∧ ∀ q, PoolMem p wp T d q → Kp q := by
   obtain ⟨p, wp, hpre, hpK, hvt⟩ := he.pool hT
   have harr : ∀ q, InRange wp (workerBytes * T) q → d.get? q = m0.dmem.get? q := fun q hq ↦
-    (hr.keep q (hpK q (.inr (.inl hq)))).1
+    (hkp q (hpK q (.inr (.inl hq)))).1
   have hpm : ∀ q, PoolMem p wp T d q ↔ PoolMem p wp T m0.dmem q := poolMem_congr harr
-  refine ⟨p, wp, ⟨hpre.of_agree (fun q hq ↦ (hr.keep q (hq.elim (hpK q) fun hs ↦ he.pubK q (.inl hs))).1)
-    (fun q hq ↦ (hr.keep q (hpK q hq)).2.2.1), fun q hq hl ↦ hy.keepLow q (hpK q ((hpm q).mp hq)) hl,
+  refine ⟨p, wp, ⟨hpre.of_agree (fun q hq ↦ hq.elim (fun h ↦ (hkp q (hpK q h)).1)
+      fun hs ↦ (hr.keep q (he.pubK q (.inl hs))).1)
+    (fun q hq ↦ (hkp q (hpK q hq)).2.1.not_own hr.rt.2.1),
+    fun q hq hl ↦ (hkp q (hpK q ((hpm q).mp hq))).2.2 hl,
     fun i hi hq ↦ hvt i hi ((hpm _).mp hq)⟩, fun q hq ↦ hpK q ((hpm q).mp hq)⟩
 
 end
@@ -1788,62 +1800,44 @@ theorem Tbl.Std.itAt {t : Tbl} (h : t.Std) {F it : BitVec 64} {m : MachineData} 
   unfold ItAt; simp only [h.ne_kec, h.ne_xor, ↓reduceIte]; exact hr
 
 /-- **Table `t`'s job published, from the job's start** (`PStart`, memory `d` where the resize's
-`RsRt` holds at `σ`): `drain(p')` called with its precondition (`PCall`) or the inline path
-(`PInline`); the publication changes `d` only in `pubW`: in no live block, and below `F + 168`
-only in the frame's words it writes and the futex wake's stack. -/
+`RsRt` holds at `σ`, the pool's memory `Kp` as at the entry and live): `drain(p')` called with its
+precondition (`PCall`) or the inline path (`PInline`); the publication changes `d` only in `pubW`: in
+no live block but the pool's memory, and below `F + 168` only in the frame's words it writes and the
+futex wake's stack. -/
 theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pseg kp)
-    (hpw : Placed t.wseg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hpw : Placed t.wseg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K Kp : BitVec 64 → Prop}
     {F tls hb cell : BitVec 64} {T w0 n C : Nat} {σ0 σ : RtState} (hy : RHyp S F K hb)
-    (he : PubEntry t S Sw Sd F tls cell T w0 σ0 K m0.dmem) (hwake : FutexWakeSpec Sw) {dp : BitVec 64}
+    (he : PubEntry t S Sw Sd F tls cell T w0 σ0 K Kp m0.dmem) (hwake : FutexWakeSpec Sw) {dp : BitVec 64}
     {st : MachineState} (hrs : RsRt rt S m0 F K hb σ st.data.dmem)
+    (hkp : ∀ q, Kp q → st.data.dmem.get? q = m0.dmem.get? q ∧ InLive σ q ∧ ¬ low F S q)
     (hst : PStart t kp F tls n C dp st.data.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ p' wp, 2 ≤ T ∧ (∀ q, pubW t F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+      (∃ p' wp, 2 ≤ T ∧ (∀ q, pubW t F Sw tls p' wp T st.data.dmem q → (¬ InLive σ q ∨ Kp q) ∧
           (low F S q → frameW t F q ∨ wakeSt F Sw q)) ∧
         PCall t kp Sd rt σ F tls cell n C dp p' wp T w0 Sw st.data.dmem st' ∧
         PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨
         PInline t F tls n C dp T st.data.dmem st') st := by
-  obtain ⟨hy', hpool⟩ := he.phyp hy hrs
-  -- A kept byte is in no live block and not the frame's.
-  have hk : ∀ q, K q → ¬ InLive σ q ∧ (low F S q → frameW t F q ∨ wakeSt F Sw q) := fun q hq ↦
-    ⟨(hrs.keep q hq).2.2.2, fun hl ↦ absurd hl (hy.keepLow q hq)⟩
+  have hy' := he.phyp hy hrs
+  -- A byte the resize keeps is in no live block and not the frame's; nor is the pool's memory.
+  have hk : ∀ q, K q → (¬ InLive σ q ∨ Kp q) ∧ (low F S q → frameW t F q ∨ wakeSt F Sw q) := fun q hq ↦
+    ⟨.inl (hrs.keep q hq).2.2.2, fun hl ↦ absurd hl (hy.keepLow q hq)⟩
+  have hkP : ∀ q, Kp q → (¬ InLive σ q ∨ Kp q) ∧ (low F S q → frameW t F q ∨ wakeSt F Sw q) :=
+    fun q hq ↦ ⟨.inr hq, fun hl ↦ absurd hl (hkp q hq).2.2⟩
   by_cases hT : 2 ≤ T
-  · obtain ⟨p', wp, hpp', hpK⟩ := hpool hT
-    have hoff : ∀ q, pubW t F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+  · obtain ⟨p', wp, hpp', hpK⟩ := he.ppool hrs hkp hT
+    have hoff : ∀ q, pubW t F Sw tls p' wp T st.data.dmem q → (¬ InLive σ q ∨ Kp q) ∧
         (low F S q → frameW t F q ∨ wakeSt F Sw q) := by
       intro q hq
       rcases hq with h | h | h | ⟨i, hi, ho, hin⟩ | h
-      · exact ⟨fun hl ↦ (hrs.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
+      · exact ⟨.inl fun hl ↦ (hrs.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
       · exact hk q (he.pubK q (.inr (.inl h)))
-      · exact hk q (hpK q (.inl h))
-      · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
-      · exact ⟨fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
+      · exact hkP q (hpK q (.inl h))
+      · exact hkP q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
+      · exact ⟨.inl fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
     exact Eventually.mono (pub_spec t ht hpp hpw hy' (fun _ ↦ hpp') hwake hst)
       fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hT, hoff, h''.2.1, hpp'.pre.pool, h''.2.2⟩
   · exact Eventually.mono (pub_spec t ht (p := 0) (wp := 0) hpp hpw hy' (fun h ↦ absurd h hT) hwake hst)
       fun st' h' ↦ h'.imp_left fun h'' ↦ absurd h''.1 hT
-
-/-- **Table `t`'s job published, from the chunks' pointers** (`CDone`, `dst` at `p`): `publish_at`
-from the copy's state `CState`. -/
-theorem publish (t : Tbl) (ht : t.Std) {k kp kw : Nat} (hps : Placed t.tab.seg k)
-    (hpp : Placed t.pseg kp) (hpw : Placed t.wseg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
-    {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} {σ0 : RtState} (hy : RHyp S X.F K X.hb)
-    (he : PubEntry t S Sw Sd X.F X.tls cell T w0 σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
-    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone t.tab k rt S m0 K X p st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
-      ((∃ p' wp, 2 ≤ T ∧ (∀ q, pubW t X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
-          (low X.F S q → frameW t X.F q ∨ wakeSt X.F Sw q)) ∧
-        PCall t kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st' ∧
-        PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨
-        PInline t X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
-  obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
-  have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega
-  obtain ⟨l, hl1, hl2⟩ := Tbl.job_at t
-  have hpc' : st.pc = Host.addrOf (kp + 0) :=
-    hpc.trans ((hps.label hl1).symm.trans (hpp.label hl2))
-  exact Eventually.mono (publish_at t ht.ne_xor hpp hpw hy he hwake hcs.ast.rs
-    ⟨hpc', hrsp, hdf, ht.itAt hr12, ht.rC ▸ hr13, hC, hrax, rfl, hcs.ast.word hy.frame (by omega) hn⟩)
-    fun st' h' ↦ ⟨σ, hc, cp, hcs, h'⟩
 
 end
 

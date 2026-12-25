@@ -35,8 +35,8 @@ variable [Host]
 `__tls_get_addr`'s call (`XCall`, from the copy's memory `dC` and runtime state `σ` to `d2` and `σ'`,
 what the resize keeps still kept, `RsRt`),
 `drain`'s call (`PCall` at `σ'`, from `d2`), the job's invariant (`AppendInv`) for its layout
-`tblLayout`, the publication's writes after the call (`pubW`) in no live block and, below `F + 168`,
-in its frame words and the futex wake's stack, what the dispatch leaves (`DState`); or the inline
+`tblLayout`, the publication's writes after the call (`pubW`) below `F + 168` in its frame words and
+the futex wake's stack, what the dispatch leaves (`DState`); or the inline
 path (`PInline`, from `d2`) with the job's invariant and what the dispatch leaves; or a stop. -/
 def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf tb : BitVec 64)
@@ -48,8 +48,7 @@ def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtS
       (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw d2 st ∧ 2 ≤ T ∧ PoolAt p wp T d2 ∧
     AppendInv Tbl.xor.kind
       (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem ∧
-    (∀ q, pubW .xor F Sw (xorIt tb) p wp T d2 q → ¬ InLive σ' q ∧
-      (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
+    (∀ q, pubW .xor F Sw (xorIt tb) p wp T d2 q → low F S q → frameW .xor F q ∨ wakeSt F Sw q) ∧
     DState .xor rt S m0 σL dS F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC σ' d2, XCall F Sw σ σ' dC d2 ∧
     RsRt rt S m0 F Kr (sf + BitVec.ofNat 64 Tbl.xor.H) σ' d2 ∧
@@ -63,7 +62,9 @@ def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtS
 `grow_one`'s, `malloc`'s, `do_reserve_and_handle`'s, `__tls_get_addr`'s (through its PLT entry) and
 the futex wake's contracts, the tasks (`part_loop`), the resize (`tend_rstart`, `xresize_spec`), the
 chunks' pointers (`copy_spec`, or none with no rows) and the publication (`xpublish_at`) reach
-`drain`'s call with the job's invariant (`table_appendInv`), or the inline path, or a stop (`XEnd`). -/
+`drain`'s call with the job's invariant (`table_appendInv`), or the inline path, or a stop (`XEnd`).
+The pool's memory `Kp` is kept by the dispatch, live at its start `σL` and in none of the blocks `B`,
+as in `table_dispatch`. -/
 theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat} {tb : BitVec 64}
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
@@ -74,7 +75,8 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     {σE : RtState} (hy : THyp Tbl.xor.H S m0 F K Z B Q start)
     (ht : RTab .xor m0 Kr Z B start (sf + BitVec.ofNat 64 Tbl.xor.H) c0 cp0 hc0)
     (hj : JobSrc .xor m0 B Q start hc0 c0 cp0 src bytes)
-    (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σE Kr m0.dmem) (hx : XTls Kr m0.dmem)
+    {Kp : BitVec 64 → Prop} (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σE Kr Kp m0.dmem)
+    (hKp : ∀ q, Kp q → K q ∧ InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q) (hx : XTls Kr m0.dmem)
     {st : MachineState}
     (h : TOut .xor (K0 + Tbl.xor.tOff) rt S m0 σL dS F K Z B Q start tls sf 0 st ∨
       TEnd .xor (K0 + Tbl.xor.tOff) rt S m0 σL dS F K Z B Q start tls sf st) :
@@ -113,7 +115,14 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     set dC := st3.data.dmem
     have ht3 : TasksAt F hv (Q.idx Q.P 0) dC :=
       ⟨hs.word hF (by omega) hfr.cap, hs.word hF (by omega) hfr.ptr, hs.word hF (by omega) hfr.wn⟩
-    refine Eventually.mono (xpublish_at hpp hpw htls hplt hry he hx hwake hs.rs hst) fun st' h' ↦ ?_
+    have hdO' : ∀ q, InRange dp (8 * C) q → ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q) :=
+      fun q hq ↦ (hdO q hq).2
+    -- The pool's memory at the copy's end: as at the entry, live.
+    have hkp3 : ∀ q, Kp q → dC.get? q = m0.dmem.get? q ∧ InLive σ q ∧ ¬ low F S q := fun q hq ↦ by
+      obtain ⟨hK, hL, hn⟩ := hKp q hq
+      obtain ⟨h1, -, h3⟩ := hs.fixed q (hL.mono hl.liveL) fun ⟨b, hb, hin⟩ ↦ hn b (ht.bBuf b hb) hin
+      exact ⟨h3.trans (hl.keep q hK).1, h1, hy.keepLow q hK⟩
+    refine Eventually.mono (xpublish_at hpp hpw htls hplt hry he hx hwake hs.rs hkp3 hst) fun st' h' ↦ ?_
     obtain ⟨σ', d2, hxc, hrs2, h'⟩ := h'
     -- The call's writes: in no live block, below `F + 168` the frame's words or the wake's stack.
     have hxw : ∀ q, (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) →
@@ -122,8 +131,11 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     rcases h' with ⟨p, wp, hT2, hoff, hpc, hpA⟩ | hin
     · have hW : ∀ q, ((frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) ∨
           pubW .xor F Sw (xorIt tb) p wp T d2 q) →
-          ¬ InLive σ q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
-        hq.elim (hxw q) fun hq ↦ ⟨fun hl ↦ (hoff q hq).1 ((inLive_congr hxc.1).mpr hl), (hoff q hq).2⟩
+          (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+            (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
+        hq.elim (fun hq ↦ ⟨.inl (hxw q hq).1, (hxw q hq).2⟩) fun hq ↦
+          ⟨(hoff q hq).1.imp (fun h hl ↦ h ((inLive_congr hxc.1).mpr hl)) fun h ↦ (hKp q h).2,
+            (hoff q hq).2⟩
       have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ pubW .xor F Sw (xorIt tb) p wp T d2 q) := fun q hq ↦
         (hpc.2.2.2.2.2.2.2.2.2.1 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2 q fun h ↦ hq (.inl h))
@@ -131,7 +143,8 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       have hla : LiveApart σ st'.data.dmem :=
         ⟨hs.rs.rt.2.1.1, hs.rs.rt.2.1.2.1, fun b hb ↦ hrt'.2.1.2.2 b (by rw [hxc.1]; exact hb)⟩
       exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, p, wp, hxc, hrs2, hpc, hT2, hpA,
-        table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso hla hpc.2.2.2.2.2.2.1, hoff,
+        table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hdO' hW hsw hso hla hpc.2.2.2.2.2.2.1,
+        fun q hq ↦ (hoff q hq).2,
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le, hdF, hdO, hdL⟩⟩
     · have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) := fun q hq ↦
@@ -139,16 +152,17 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       -- The call's and the publication's writes: in no live block, below `F + 168` the frame's.
       have hW : ∀ q, ((frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) ∨
           (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) →
-          ¬ InLive σ q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦ by
+          (¬ InLive σ q ∨ (InLive σL q ∧ ∀ b ∈ B, ¬ InRange b.1 b.2 q)) ∧
+            (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦ by
         rcases hq with hq | hq | hq | hq
-        · exact hxw q hq
-        · exact ⟨(hs.rs.lowOk q (frameW_low hF hq)).2.2, fun _ ↦ .inl hq⟩
-        · exact ⟨(hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
+        · exact ⟨.inl (hxw q hq).1, (hxw q hq).2⟩
+        · exact ⟨.inl (hs.rs.lowOk q (frameW_low hF hq)).2.2, fun _ ↦ .inl hq⟩
+        · exact ⟨.inl (hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
             fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
         · exact hq.elim
       have hk : Kept dC st'.data.dmem := fun q hq ↦ hin.2.2.1.2.2.2.2.1 q (hxc.2.2.1 q hq)
       exact .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, hxc, hrs2, hin,
-        table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso (LiveApart.of_kept hs.rs.rt.2.1 hk)
+        table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hdO' hW hsw hso (LiveApart.of_kept hs.rs.rt.2.1 hk)
           hin.2.2.1.2.2.1,
         hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le, hdF, hdO, hdL⟩)
   have hpcJ : ∀ {st3 : MachineState}, st3.pc = Host.addrOf (ks + Tbl.xor.tab.iJob) →
