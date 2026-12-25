@@ -94,7 +94,7 @@ theorem ps_mapped (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 6
   have hps := (pre_ps h).1
   obtain ⟨r, hr, hq⟩ := hp
   simp only [PsArgs.regions, List.mem_cons] at hr
-  have hreg := (pre_regs h).entry r (List.mem_append_left _ (List.mem_append_left _
+  have hreg := (pre_regs h).entry (r := r) (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ (List.mem_cons_of_mem _ (by simp only [PsArgs.regions, List.mem_cons]; exact hr)))))
   have hnw := hreg.1.1
   unfold NoWrap at hnw
@@ -109,7 +109,7 @@ theorem ps_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64
     (hp : InRegions (psRegs m0 a) p) : ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := by
   have hm := ps_mapped h hp
   obtain ⟨r, hr, hq⟩ := hp
-  have hreg := (pre_regs h).entry r (List.mem_append_left _ (List.mem_append_left _
+  have hreg := (pre_regs h).entry (r := r) (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ (List.mem_cons_of_mem _ hr))))
   have hnw := hreg.1.1
   unfold NoWrap at hnw

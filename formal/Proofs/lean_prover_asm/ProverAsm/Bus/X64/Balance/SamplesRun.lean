@@ -165,8 +165,8 @@ theorem rc_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsc0, -⟩ := id h
   have hsc : ¬InRegions (sc.regions T) (rcAddr + BitVec.ofNat 64 i) := fun hs =>
     hsc0 _ hs ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)), hin⟩
-  have hpool := ((pre_safe h) (rcAddr, rcSize)
-    (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) i hi').2
+  have hpool := ((pre_safe h (rcAddr, rcSize)
+    (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))).2 i hi').2
   rw [← hm0]
   refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => hapx x ?_ hq) (hown i hi') hret
     (not_out_of (hown i hi') hsc hpool (fun ⟨x, hx, hq⟩ => hapx x

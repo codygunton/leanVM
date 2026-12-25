@@ -372,7 +372,7 @@ theorem table_apart_start (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS :
     Apart (Kraken.Labels.label! t.1).toBitVec n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
       Apart (Kraken.Labels.label! t.1).toBitVec n (reg m0 .rdi) 120 := by
   have hy := table_mem ht
-  obtain ⟨⟨hnw, hst⟩, -, -⟩ := (pre_regs h).entry _ (List.mem_append_right _ hy)
+  obtain ⟨⟨hnw, hst⟩, -, -⟩ := (pre_regs h).entry (List.mem_append_right _ hy)
   have hargs := tables_apart h (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))) hy
   have hres := tables_apart h (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)) hy
   obtain ⟨hS0, -⟩ := stack_facts h
@@ -494,7 +494,7 @@ theorem e779_781 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     rw [hreg8, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     have hy := table_mem one_mem
-    obtain ⟨⟨hnw, -⟩, -, -⟩ := (pre_regs h).entry _ (List.mem_append_right _ hy)
+    obtain ⟨⟨hnw, -⟩, -, -⟩ := (pre_regs h).entry (List.mem_append_right _ hy)
     refine ⟨fun i hi => hs'.2.1 _ (table_byte h one_mem (by rw [one_len]; omega)).1, ?_, fun i hi =>
       (table_byte h one_mem (by rw [one_len]; omega)).2.2.2.2⟩
     unfold NoWrap at hnw ⊢
@@ -631,7 +631,7 @@ theorem table_load (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hlt : ∀ w ∈ ws, w < 2 ^ 64) {r n : Nat} (hr : (A.regions g)[r]? = some ((Kraken.Labels.label! t.1).toBitVec, n))
     {i : Nat} (hi : i < ws.length) :
     (A.envAt k g st.data).load r (8 * i) 8 = BitVec.ofNat 64 ws[i] := by
-  obtain ⟨hb, hbuf, -⟩ := pre_tables h t ht
+  obtain ⟨⟨hb, -⟩, hbuf⟩ := pre_tables h t ht
   have hb' : BytesAt st.data.dmem (Kraken.Labels.label! t.1).toBitVec (wordsLE ws) := fun j hj => by
     have hj' : j < t.2.length := by rw [hws]; exact hj
     rw [table_kept h hS hA hrs hlab hd ht hj', hb j hj']

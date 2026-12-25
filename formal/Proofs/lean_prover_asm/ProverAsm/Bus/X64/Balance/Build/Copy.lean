@@ -431,7 +431,7 @@ theorem table_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) {d : Machi
     Mapped d.dmem (Kraken.Labels.label! t.1).toBitVec n ∧ NoWrap (Kraken.Labels.label! t.1).toBitVec n ∧
       ∀ i < n, ¬Out σ0 S pool wp T sc a m0 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
   have hy := table_mem ht
-  obtain ⟨⟨hnw, -⟩, -, -⟩ := (pre_regs h).entry _ (List.mem_append_right _ hy)
+  obtain ⟨⟨hnw, -⟩, -, -⟩ := (pre_regs h).entry (List.mem_append_right _ hy)
   refine ⟨fun i hi => hk _ (table_byte h ht (by omega)).1, ?_, fun i hi => (table_byte h ht (by omega)).2.2.2.2⟩
   unfold NoWrap at hnw ⊢
   dsimp only at hnw

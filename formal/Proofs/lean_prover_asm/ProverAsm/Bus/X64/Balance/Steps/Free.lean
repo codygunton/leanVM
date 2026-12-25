@@ -149,7 +149,7 @@ theorem free_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRegions [x] q ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => ⟨_, h.resolve_right id⟩
-  obtain ⟨⟨σ', hpost'⟩, hdf2⟩ := hq2
+  obtain ⟨⟨σ', hpost', -⟩, hdf2⟩ := hq2
   rw [hrdi] at hpost'
   obtain ⟨-, hpost', hlive⟩ := hpost'.resolve_left fun h0 => hx0 h0.1
   have hcall := rt_call_eff_mix (B := c.B)

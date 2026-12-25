@@ -1089,15 +1089,15 @@ theorem jumpTableE : ProverX64V3Clmul.Shim.RelJtAt dmE ProverAsm.Contract.Bus.pu
     ProverAsm.Contract.Bus.pushTermsArms := by
   have hh : HoldsAt dmE 0x87000 jtBytes := holdM' (0x87000, 28, jtBytes) (by decide +kernel)
   have ha : (Kraken.label! ProverAsm.Contract.Bus.pushTermsJT).toBitVec = (0x87000 : BitVec 64) := by decide
-  have hlen : ProverAsm.Contract.Bus.pushTermsArms.length = 7 := rfl
   have hjl : jtBytes.length = 28 := by decide
   unfold ProverX64V3Clmul.Shim.RelJtAt
   dsimp only
-  rw [ha, hlen]
+  rw [ha]
+  change Mapped dmE 0x87000 28 ∧ NoWrap 0x87000 28 ∧ _
   refine ⟨mapped_of hh 28 (by rw [hjl]), noWrap_of (by decide), fun j hj ↦ ⟨0x9000#32, fun i hi ↦ ?_, ?_⟩⟩
   · have hj7 : j < 7 := hj
     have hi4 : i < 4 := by simpa using hi
-    rw [add_ofNat_add, hh (4 * j + i) (by rw [hjl]; omega)]
+    rw [add_ofNat_add, hh (4 * j + i) (by rw [hjl]; omega), ← List.getElem?_eq_getElem, ← List.getElem?_eq_getElem]
     interval_cases j <;> interval_cases i <;> decide
   · have hj7 : j < 7 := hj
     interval_cases j <;> simp only [ProverAsm.Contract.Bus.pushTermsArms, List.getElem_cons_zero,

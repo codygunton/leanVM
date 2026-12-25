@@ -459,7 +459,7 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     simp only [List.mem_singleton] at hq
     subst hq
     show ((Sym.bin .and .W64 (.ptr 8 0) (.lit 15)).eval _).toNat < 1
-    have hal := (pre_tables h _ (show (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63]) ∈ balanceRodata by decide)).2.2
+    have hal := (pre_tables h _ (show (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63]) ∈ balanceRodata by decide)).1.2
     rw [show ProverAsm.Statement.tableAlign ".LCPI332_1" = 16 by decide] at hal
     simp only [Sym.eval, BinOp.apply]
     rw [e8, g132, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]

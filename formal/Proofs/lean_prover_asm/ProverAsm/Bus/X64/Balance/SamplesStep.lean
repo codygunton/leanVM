@@ -104,7 +104,7 @@ theorem newBlk_not_sampW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {σ : 
 /-- The `ProverState`'s region: off the stack, none of the runtime's at the entry, apart from the GOT slots. -/
 theorem ps_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     OffStack m0 S (psOf m0) 288 ∧ (∀ i < 288, ¬σ0.own (off (psOf m0) i)) ∧ GotApart (psOf m0) 288 :=
-  (pre_regs h).entry _ (List.mem_append_left _ (List.mem_append_left _
+  (pre_regs h).entry (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))))
 
 /-- The round constants' region: off the stack, none of the runtime's at the entry, apart from the

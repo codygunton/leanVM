@@ -162,10 +162,26 @@ theorem formsProds_le (c : List LeanVM.Protocol.Verifier.Form) : formsProds c �
   refine sum_map_le fun f _ ↦ (coordProds_coordOfForm_le _).trans (Nat.le_of_eq ?_)
   exact (ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).length_eq
 
-/-- A table's terms: of its pushes, its pulls and its count blocks. -/
+/-- **A table's count blocks** have at most one `Prod` coordinate a column. -/
+theorem countProds_le (t : LeanVM.Protocol.Verifier.Table) :
+    (t.countColumns.map fun l ↦ formsProds [LeanVM.Protocol.Verifier.Form.col l]).sum ≤ t.columns.length := by
+  have hsum : ∀ ls : List Nat, (ls.map fun l ↦ formsProds [LeanVM.Protocol.Verifier.Form.col l]).sum ≤ ls.length := by
+    intro ls
+    induction ls with
+    | nil => exact Nat.le_refl _
+    | cons l ls ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons]
+      have h1 : formsProds [LeanVM.Protocol.Verifier.Form.col l] ≤ 1 := formsProds_le _
+      omega
+  refine (hsum _).trans ?_
+  unfold LeanVM.Protocol.Verifier.Table.countColumns
+  rw [List.length_map]
+  exact (List.length_filter_le _ _).trans (Nat.le_of_eq List.length_zipIdx)
+
+/-- A bound on a table's `Prod` coordinates that the kernel computes: the terms of its pushes and its pulls, and its
+columns for its count blocks (`Table.countColumns` tests names with `String.startsWith`, which the kernel cannot run). -/
 def schemaTerms (t : LeanVM.Protocol.Verifier.Table) : Nat :=
-  ((t.flushes.push ++ t.flushes.pull).map formsTerms).sum +
-    (t.countColumns.map fun l ↦ formsTerms [LeanVM.Protocol.Verifier.Form.col l]).sum
+  ((t.flushes.push ++ t.flushes.pull).map formsTerms).sum + t.columns.length
 
 /-- **The schema's terms are few**, checked by the kernel. -/
 theorem schema_terms_le : (LeanVM.Protocol.Verifier.tables.map schemaTerms).sum ≤ 2 ^ 20 := by
@@ -173,8 +189,7 @@ theorem schema_terms_le : (LeanVM.Protocol.Verifier.tables.map schemaTerms).sum 
 
 /-- **The schema's `Prod` coordinates are few.** -/
 theorem schema_prods_le : (LeanVM.Protocol.Verifier.tables.map schemaProds).sum ≤ 2 ^ 20 :=
-  (sum_map_le fun _ _ ↦ Nat.add_le_add (sum_map_le fun c _ ↦ formsProds_le c)
-    (sum_map_le fun _ _ ↦ formsProds_le _)).trans schema_terms_le
+  (sum_map_le fun t _ ↦ Nat.add_le_add (sum_map_le fun c _ ↦ formsProds_le c) (countProds_le t)).trans schema_terms_le
 
 theorem map_tableBlock_prods {α : Type} (h n op : Nat) (mk : α → List LeanVM.Protocol.Verifier.Form) (cs : List α) :
     ((cs.map fun c ↦ (⟨h, n, mk c, op⟩ : LeanVM.Protocol.Verifier.BusBlock)).map fun b ↦

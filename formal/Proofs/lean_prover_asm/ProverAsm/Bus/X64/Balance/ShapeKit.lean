@@ -173,7 +173,7 @@ theorem table_safe (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hy := table_mem ht
   have hyL : ((Kraken.Labels.label! t.1).toBitVec, t.2.length) ∈
       preRs m0 a ++ balanceBlocks m0 a ++ tableRegions balanceRodata := List.mem_append_right _ hy
-  obtain ⟨hoff, -, -⟩ := (pre_regs h).entry _ hyL
+  obtain ⟨hoff, -, -⟩ := (pre_regs h).entry hyL
   have hap : ∀ x ∈ preRs m0 a, Apart (Kraken.Labels.label! t.1).toBitVec t.2.length x.1 x.2 := fun x hx =>
     apart_flip (tables_apart h (List.mem_append_left _ hx) hy)
   have hA : (off (rspOf m0) 8, 64) ∈ preRs m0 a := List.mem_append_left _ (List.mem_singleton_self _)

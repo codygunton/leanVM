@@ -187,7 +187,7 @@ theorem lcpi_load (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (ht : t ∈ balanceRodata) {ws : List Nat} (hws : t.2 = wordsLE ws) (hlt : ∀ w ∈ ws, w < 2 ^ 64) {r m : Nat}
     (hr : (A.regions g)[r]? = some ((Kraken.Labels.label! t.1).toBitVec, m)) {i : Nat} (hi : i < ws.length) :
     (A.envAt k g st.data).load r (8 * i) 8 = BitVec.ofNat 64 ws[i] := by
-  obtain ⟨hb, hbuf, -⟩ := pre_tables h t ht
+  obtain ⟨⟨hb, -⟩, hbuf⟩ := pre_tables h t ht
   have hb' : BytesAt st.data.dmem (Kraken.Labels.label! t.1).toBitVec (wordsLE ws) := fun j hj => by
     have hj' : j < t.2.length := by rw [hws]; exact hj
     rw [table_kept h hS hA hrs hlab (by rw [hd]; exact dirtyF_ok) ht hj', hb j hj']
