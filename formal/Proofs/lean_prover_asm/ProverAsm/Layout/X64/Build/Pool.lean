@@ -194,12 +194,12 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
         buildRod) :=
       List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-    obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regions.1 _ hr
+    obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.entry hr
     have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    have hIN : Apart (tb + addrOf inTaskDtpoffLabel) 1 (addrOf inTaskTlsIndexLabel) 16 := (List.pairwise_append.mp h.regions.2).2.2 _ hIt _
+    have hIN : Apart (tb + addrOf inTaskDtpoffLabel) 1 (addrOf inTaskTlsIndexLabel) 16 := h.front_apart hIt
       (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-    have hnwI : NoWrap (tb + addrOf inTaskDtpoffLabel) 1 := (h.regions.1 _ (List.mem_append_left _ hIt)).1.1
+    have hnwI : NoWrap (tb + addrOf inTaskDtpoffLabel) 1 := (h.entry (List.mem_append_left _ hIt)).1.1
     refine ⟨hno j hj, fun hs => Fragment.not_apart hnw hnwS hq hs hap, fun hfr => ?_,
       fun hin => Fragment.not_apart hnwI hnw hin hq hIN⟩
     rw [hF.inFrag_iff] at hfr

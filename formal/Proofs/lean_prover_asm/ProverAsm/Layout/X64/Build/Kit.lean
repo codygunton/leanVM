@@ -4,6 +4,7 @@ public import ProverAsm.Layout.X64.Build.Cuts
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Commit.X64.Keep.Start
 public import ProverAsm.Commit.X64.Finish.DropFacts
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # What the build fragment's cut proofs share
@@ -96,6 +97,23 @@ def buildRod [Kraken.Labels] : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Build.X64.tableFillTables ++
     ProverAsm.Statement.Build.X64.keccakPaddingTables) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
+
+/-- The read-only constants of `buildRod` that may share bytes (`RegionsRo`): the tables and `g_powers`' constant,
+all but the round constants. -/
+def buildTabs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.tableRegions (ProverAsm.Statement.Build.X64.buildTables ++
+    ProverAsm.Statement.Build.X64.blockLanesTables ++ ProverAsm.Statement.Build.X64.runRodata ++
+    ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Build.X64.tableFillTables ++
+    ProverAsm.Statement.Build.X64.keccakPaddingTables) ++ [(addrOf gPowersConst, 16)]
+
+/-- A region of `buildRod` is the round constants' or one of `buildTabs`. -/
+theorem mem_buildRod [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ buildRod) :
+    r = (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∨ r ∈ buildTabs := by
+  simp only [buildRod, buildTabs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+  rcases hr with hr | hr | hr
+  · exact .inr (.inl hr)
+  · exact .inl hr
+  · exact .inr (.inr hr)
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
@@ -214,15 +232,63 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.args
     a.At proveBuildLoc m m.dmem :=
   h.2.2.2.2.2.2.2.2.2.1
 
-/-- The execution, the `Blocks`, the blocks and the vtables: off the stack, none of the runtime's, pairwise
-apart. -/
+/-- The execution, the `Blocks`, the blocks, the vtables and the round constants: off the stack, none of the
+runtime's, pairwise apart; the tables and `g_powers`' constant (`buildTabs`) off the stack, none of the runtime's,
+apart from them, but they may share bytes with each other (`RegionsRo`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.regions
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
-    Regions σ m S
+    RegionsRo σ m S
       (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+          [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]))
+      buildTabs :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- **A region of `BuildPre`'s**, the read-only ones among them: off the stack, none of the runtime's, apart from
+the GOT slots. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.entry
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+    (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :
+    OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 := by
+  refine h.regions.entry ?_
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_left _ (List.mem_append_left _ hr)
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr))
+  rcases mem_buildRod hr with rfl | hr
+  · exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self))
+  · exact List.mem_append_right _ hr
+
+/-- `buildReads`, `IN_TASK`, the blocks the fragment frees and the trace's blocks: pairwise apart. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.front_pw
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 :=
+  (List.pairwise_append.mp h.regions.pw).1
+
+/-- The vtables and the `tls_index`: pairwise apart. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.back_pw
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]).Pairwise
+      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 :=
+  (List.pairwise_append.mp h.regions.pw).2.1.sublist (List.sublist_append_left _ _)
+
+/-- **A region of `buildReads`, `IN_TASK`, the blocks the fragment frees or the trace's blocks and a read-only one**
+(a vtable, the `tls_index`, a table or a constant) are apart. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.front_apart
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {x r : BitVec 64 × Nat}
+    (hx : x ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
+    (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :
+    Apart x.1 x.2 r.1 r.2 := by
+  rcases List.mem_append.mp hr with hr | hr
+  · exact (List.pairwise_append.mp h.regions.pw).2.2 x hx r (List.mem_append_left _ hr)
+  rcases mem_buildRod hr with rfl | hr
+  · exact (List.pairwise_append.mp h.regions.pw).2.2 x hx _ (List.mem_append_right _ List.mem_cons_self)
+  · exact h.regions.cross' (List.mem_append_left _ hx) hr
 
 /-- The execution, the `Blocks`, the blocks and the vtables are apart from the frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.apartFrame
@@ -244,7 +310,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
         (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  obtain ⟨h1, h2, h3⟩ := h.regions.1 r hr'
+  obtain ⟨h1, h2, h3⟩ := h.entry hr'
   exact ⟨h1, h2, h3, fun p hp hq => h.apartFrame p hp (by
     obtain ⟨q, hq, hin⟩ := hq
     exact ⟨q, by rw [List.mem_singleton.mp hq]; exact hr', hin⟩)⟩
@@ -298,12 +364,12 @@ theorem lab_rod (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (h
   have hr' : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) := List.mem_append_right _ hr
-  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regions.1 r hr'
+  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.entry hr'
   have hnwS : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
   have hIN : Apart (tb + addrOf inTaskDtpoffLabel) 1 r.1 r.2 :=
-    (List.pairwise_append.mp h.regions.2).2.2 _
-      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))) _ hr
-  obtain ⟨⟨hnwI, -⟩, -⟩ := h.regions.1 _
+    h.front_apart
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))) hr
+  obtain ⟨⟨hnwI, -⟩, -⟩ := h.entry
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       List.mem_cons_self))) : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++

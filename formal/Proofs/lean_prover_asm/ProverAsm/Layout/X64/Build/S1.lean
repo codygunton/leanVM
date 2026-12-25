@@ -338,7 +338,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
         buildRod) :=
     List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-  have hnw : NoWrap (addrOf inTaskTlsIndexLabel) 16 := (h.regions.1 _ hr).1.1
+  have hnw : NoWrap (addrOf inTaskTlsIndexLabel) 16 := (h.entry hr).1.1
   have hmap : Mapped st1.data.dmem (addrOf inTaskTlsIndexLabel) 16 := fun i hi => hk1 _ (h.2.2.2.2.2.2.1 i hi)
   have h8 : wordOf st1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 = 0 := by
     have hw0 : ProverAsm.Runtime.WordAt m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := h.2.2.2.2.2.2.2.1

@@ -49,7 +49,7 @@ theorem rs_fixed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hnt : ∀ x ∈ tkB a, ¬ InRange x.1 x.2 (r.1 + BitVec.ofNat 64 i))
     (hmap : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     Fixed σs T sc m0 (tkB a) (r.1 + BitVec.ofNat 64 i) :=
-  ⟨hmap, (h.regions.1 r hr).2.1 i hi, fun hb => h.scratchPre _ (inRegions_blocks hb) ⟨r, hr, inR _ hi⟩,
+  ⟨hmap, (h.entry hr).2.1 i hi, fun hb => h.scratchPre _ (inRegions_blocks hb) ⟨r, hr, inR _ hi⟩,
     fun ⟨x, hx, hin⟩ => hnt x hx hin⟩
 
 /-- **`rsPre`'s chunks apart**: `buildReads` from `IN_TASK` and the blocks the fragment frees, `IN_TASK` from them
@@ -61,7 +61,7 @@ theorem rsPre_chunks (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (∀ x ∈ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56), Apart (tb + addrOf inTaskDtpoffLabel) 1 x.1 x.2 ∧
       ∀ y ∈ a.taken, Apart y.1 y.2 x.1 x.2) ∧
     a.taken.Pairwise fun r r' => Apart r.1 r.2 r'.1 r'.2 := by
-  obtain ⟨h1, -, -⟩ := List.pairwise_append.mp h.regions.2
+  have h1 := h.front_pw
   obtain ⟨h2, -, c3⟩ := List.pairwise_append.mp h1
   obtain ⟨h3, htk, c2⟩ := List.pairwise_append.mp h2
   obtain ⟨-, -, c1⟩ := List.pairwise_append.mp h3
@@ -147,9 +147,9 @@ theorem rs_read (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   have hfx := rs_fixed h hr hi hnt hmap
   obtain ⟨ho, hl, hf, hg⟩ := fixed_call hrD hready hfx
   have hin : InRegions (rsPre tb a m0) (r.1 + BitVec.ofNat 64 i) := ⟨r, hr, inR _ hi⟩
-  refine ⟨ho, fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.regions.1 r hr).1 (inR _ hi)
+  refine ⟨ho, fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.entry hr).1 (inR _ hi)
       (Fragment.callee_scratchRet h.rtPre.1 hSl hrsp hs), fun hq => ?_,
-    ProverAsm.Commit.X64.Keep.GotApart.sub (h.regions.1 r hr).2.2 fun x hx => inRange_one hx ▸ inR _ hi,
+    ProverAsm.Commit.X64.Keep.GotApart.sub (h.entry hr).2.2 fun x hx => inRange_one hx ▸ inR _ hi,
     fun ht => tables_apart h ht (.inr hin), fun hb => gpow0_apart h (hg hb) (.inr hin), hf,
     fun hfr => h.apartFrame _ ⟨_, List.mem_singleton_self _, hfr⟩ hin⟩
   obtain ⟨j, hj, hc | hc⟩ := regions_cases hq
@@ -331,7 +331,7 @@ theorem rs_notFrag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   rw [h.frame.inFrag_iff] at hf
   by_cases hlo : (rspOf m0).toNat ≤ q.toNat
   · exact h.apartFrame q ⟨_, List.mem_singleton_self _, (inRange_iff h.frame.2.1).mpr ⟨hlo, hf.2⟩⟩ ⟨r, hr, hq⟩
-  · refine Fragment.not_scratchRet_of_offStack hstk (h.regions.1 r hr).1 hq ?_
+  · refine Fragment.not_scratchRet_of_offStack hstk (h.entry hr).1 hq ?_
     have hs := Fragment.sub_toNat (x := rspOf m0) hstk.1
     have := hstk.1
     have := hstk.2.1
@@ -353,7 +353,7 @@ theorem rs_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   have hnf := rs_notFrag h hS8 hr hq
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
   exact fixed_kept hA hm hok (rs_fixed h hr hi hnt hmap) hnf hit hpm
-    (fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.regions.1 r hr).1 (inR _ hi)
+    (fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.entry hr).1 (inR _ hi)
       (scratchRet_of_scratch hs))
     (fun j hj hc => h.scratchPre _ ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, hc⟩
       ⟨r, hr, inR _ hi⟩)
@@ -369,7 +369,7 @@ theorem reads_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   have rsTK : ∀ {r}, r ∈ a.taken → r ∈ rsPre tb a m0 := fun hr =>
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr))
-  have nw : ∀ {r}, r ∈ rsPre tb a m0 → NoWrap r.1 r.2 := fun hr => (h.regions.1 _ hr).1.1
+  have nw : ∀ {r}, r ∈ rsPre tb a m0 → NoWrap r.1 r.2 := fun hr => (h.entry hr).1.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
   refine ⟨h.read_mapped (List.mem_append_left _ hr) j hj,
     (fun x hx hin => apart_bytes ((hbr _ hr).2 x (tkB_sub hx)) (nw (rsBR hr)) (nw (rsTK (tkB_sub hx))) hq hin),
@@ -392,7 +392,7 @@ theorem args_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr))
   have rsTB : ∀ {r}, r ∈ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) → r ∈ rsPre tb a m0 := fun hr =>
     List.mem_append_left _ (List.mem_append_right _ hr)
-  have nw : ∀ {r}, r ∈ rsPre tb a m0 → NoWrap r.1 r.2 := fun hr => (h.regions.1 _ hr).1.1
+  have nw : ∀ {r}, r ∈ rsPre tb a m0 → NoWrap r.1 r.2 := fun hr => (h.entry hr).1.1
   have itR : ∀ {r}, r ∈ rsPre tb a m0 → InRange r.1 r.2 q → Apart (tb + addrOf inTaskDtpoffLabel) 1 r.1 r.2 →
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := fun hr hq hap hi =>
     apart_bytes (r := (_, 1)) hap (h.read (List.mem_append_right _ List.mem_cons_self)).1.1 (nw hr) hi hq
@@ -462,7 +462,7 @@ theorem rs_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hnf := rs_notFrag h hS8 hr hq
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
   exact (fixed_at hAr hAd hA (rs_fixed h hr hi hnt hmap) hnf hit hpm
-    (fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.regions.1 r hr).1 (inR _ hi)
+    (fun hs => Fragment.not_scratchRet_of_offStack h.rtPre.1 (h.entry hr).1 (inR _ hi)
       (scratchRet_of_scratch hs))
     (fun j hj hc => h.scratchPre _ ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, hc⟩
       ⟨r, hr, inR _ hi⟩)
@@ -1196,7 +1196,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
           refine ⟨OffStack.callee h.rtPre.1 hSl hrsp1 hos, fun j hj ho => ?_, hgo⟩
           exact (hdm _ (.inr (.inl ho))).2.1 ⟨(tb + addrOf inTaskDtpoffLabel, 1), by simp [buildRegions], inR _ hj⟩
       · have hr' := hBm hr
-        obtain ⟨hos, -, hgo⟩ := h.regions.1 r (hBrs hr')
+        obtain ⟨hos, -, hgo⟩ := h.entry (hBrs hr')
         exact ⟨OffStack.callee h.rtPre.1 hSl hrsp1 hos,
           fun j hj => (fixed_call hr1 hready (hfixT (fixed_rod h ⟨r, hBrod hr', inR _ hj⟩))).1, hgo⟩
     · have hInw : NoWrap (tb + addrOf inTaskDtpoffLabel) 1 := (h.read hITm).1.1
@@ -1224,7 +1224,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       have hWB : ∀ w ∈ (fa4 a M t m0 g st1.data.dmem).regions ++ [(off (Fragment.fragBase m0 + BitVec.ofNat 64 1352) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)], ∀ b ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel],
           decide (0 < w.2) = true → decide (0 < b.2) = true → Apart w.1 w.2 b.1 b.2 := by
         intro w hw b hb h1 h2
-        have hbnw := (h.regions.1 b (hBrs hb)).1.1
+        have hbnw := (h.entry (hBrs hb)).1.1
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
         rcases hw with hw | rfl | rfl
         · obtain ⟨i, hi, rfl⟩ := hwr w hw
@@ -1235,12 +1235,12 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
         · refine key _ _ hFnw hbnw (fun q hq hq' => ?_) h1 h2
           obtain ⟨j, hj1, hj2, rfl⟩ := hfl q hq
           exact h.apartFrame _ ⟨_, List.mem_singleton_self _, (hfr j (by omega) (by omega)).2⟩ ⟨b, hBrs hb, hq'⟩
-        · exact (List.pairwise_append.mp h.regions.2).2.2 _ (List.mem_append_left _ (List.mem_append_left _
-            (List.mem_append_right _ List.mem_cons_self))) _ (List.mem_append_left _ hb)
+        · exact h.front_apart (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_right _ List.mem_cons_self))) (List.mem_append_left _ hb)
       have hB : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
           (vtableRegions (ProverAsm.Statement.dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)]) ++
             tlsIndexRegions [addrOf inTaskTlsIndexLabel]) := by
-        have h1 := ((List.pairwise_append.mp h.regions.2).2.1).sublist (List.sublist_append_left _ buildRod)
+        have h1 := h.back_pw
         refine h1.sublist (List.Sublist.append (List.Sublist.map _ ?_) (List.Sublist.refl _))
         unfold buildVtables ProverAsm.Statement.dispatchVtables
         rw [List.map_append]
