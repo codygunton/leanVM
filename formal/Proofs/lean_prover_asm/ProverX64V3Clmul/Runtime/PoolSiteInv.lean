@@ -222,6 +222,7 @@ section
 variable [Kraken.Labels] {σ : RtState} {T : Nat} {p wp : BitVec 64} {lines : Nat → BitVec 64 × Nat}
   {d d' : DataMem}
 
+omit [Kraken.Labels] in
 /-- **No worker's lines are one of the pool's blocks** if no line holds a byte of the pool's memory:
 each block holds one (the `Pool` its first byte, the array its first, a started worker's thread
 block its parker word). -/
@@ -278,6 +279,7 @@ theorem LinesOffPool.of_rtStep {cell it : BitVec 64} {sc : Scratches} {lines' : 
       cases hm
     · exact hoff.2.2 k hk (.inr hl)
 
+omit [Kraken.Labels] in
 /-- **`LinesOffPool` across a step that keeps the lines and the workers' array** (an allocation, a
 call that does not dispatch). -/
 theorem LinesOffPool.of_agree (h : LinesOffPool p wp T lines d)

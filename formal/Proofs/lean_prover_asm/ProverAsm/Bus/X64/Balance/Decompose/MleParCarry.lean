@@ -35,6 +35,7 @@ data memory and the runtime, not the pool's. -/
 def RoOwn (σ : RtState) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
   ∀ r ∈ rs, Mapped d r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
 
+omit [Kraken.Labels] in
 /-- `RodataSafe`'s runtime clauses. -/
 theorem RodataSafe.roOwn {σ : RtState} {pool wp : BitVec 64} {T : Nat} {d : DataMem}
     {rs : List (BitVec 64 × Nat)} (h : RodataSafe σ pool wp T d rs) : RoOwn σ d rs :=

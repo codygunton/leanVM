@@ -147,6 +147,7 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
   app : ∃ A : ASrc, AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
+omit [Kraken.Labels] in
 /-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
 theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L : Nat}
     {sb : BitVec 64 → Prop} {d : DataMem} (h : FixOuts fx base L sb d) : L < 2 ^ 55 := by

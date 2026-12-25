@@ -197,7 +197,7 @@ theorem StackPre.inline [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List (Bit
     rw [hv]
     unfold Ctx.R
     rw [BitVec.sub_sub]
-    first | rfl | decide | bv_omega
+    rfl
   have hw' : SameOutside (c.virt d).dmem m.dmem
       (InRange (rspOf (c.virt d) - BitVec.ofNat 64 2448) 2448) := by
     intro p hp
