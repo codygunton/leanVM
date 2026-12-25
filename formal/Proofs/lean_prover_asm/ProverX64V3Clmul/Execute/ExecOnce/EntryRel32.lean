@@ -29,11 +29,15 @@ theorem fn_mem {d : List (String × Program)} (hd : d ∈ proverDirs) {i : Nat} 
     ∃ f ∈ proverFunctions, f.2 = d[i].2 :=
   ⟨d[i], List.mem_flatten.2 ⟨d, hd, List.getElem_mem hi⟩, rfl⟩
 
+/-- By `isLabel`: `∈` on directives has no `Decidable` instance, their derived `BEq` having no `LawfulBEq`. -/
 theorem inCode_of_row {F : Program} {w : Nat} {row : List (Label × Nat)}
     (hF : ∃ f ∈ proverFunctions, f.2 = F)
-    (h : ∀ q ∈ row, Kraken.Directive.label q.1 ∈ (F.drop q.2).take w) : ∀ q ∈ row, InCode q.1 := by
+    (h : row.all (fun q ↦ ((F.drop q.2).take w).any (·.isLabel q.1)) = true) : ∀ q ∈ row, InCode q.1 := by
   obtain ⟨f, hf, rfl⟩ := hF
-  exact fun q hq ↦ ⟨f, hf, List.mem_of_mem_drop (List.mem_of_mem_take (h q hq))⟩
+  intro q hq
+  obtain ⟨d, hd, hl⟩ := List.any_eq_true.1 (List.all_eq_true.1 h q hq)
+  obtain rfl := Kraken.Directive.isLabel_iff.1 hl
+  exact ⟨f, hf, List.mem_of_mem_drop (List.mem_of_mem_take hd)⟩
 
 /-! ## The jump tables' labels, by function -/
 

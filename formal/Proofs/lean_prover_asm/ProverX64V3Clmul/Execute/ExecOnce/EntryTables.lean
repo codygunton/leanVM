@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.StatementX64.Rodata
+public import Bridge.ProverAsm.StatementX64.Image
 public import ProverX64V3Clmul.Execute.ExecOnce.Statics
 
 /-!
