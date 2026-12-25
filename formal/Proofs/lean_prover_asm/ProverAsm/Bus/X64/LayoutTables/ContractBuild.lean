@@ -323,6 +323,37 @@ def LayoutLimbSpec (rt : Runtime) (Sr : Nat) : Prop :=
 
 end
 
+/-! ## The drop glue of `array::IntoIter<Option<Form>, 3>`, on an empty range -/
+
+/-- `core::ptr::drop_glue::<core::array::iter::IntoIter<Option<verifier::layout::Form>, 3>>`. -/
+def intoIterDropLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtB4_5array4iter8IntoIterINtNtB4_6option6OptionNtNtCs2L9M1WNSt1a_8verifier6layout4FormEKj3_EEB1v_"
+
+/-- The glue's frame below the return address: six pushes and 24 bytes of locals. -/
+def intoIterDropFrame : Nat := 72
+
+/-- The glue's precondition, with `S` bytes of stack, at least its frame: RDI the iterator, whose alive range
+(its words 0 and 8, `start` and `end`) is empty, the 16 bytes off the stack. Only this case is stated: `layout_limb`
+drops its iterators only after it has taken each element. -/
+def IntoIterDropEmptyPre (S : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ intoIterDropFrame ≤ S ∧ OffStack m S (reg m .rdi) 16 ∧
+    ∃ a : Nat, UsizeAt m.dmem (reg m .rdi) a ∧ UsizeAt m.dmem (off (reg m .rdi) 8) a
+
+/-- The glue's postcondition on an empty range: the callee-saved registers kept, memory changed only on the
+scratch stack, the direction flag kept. -/
+def IntoIterDropEmptyPost (S : Nat) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ SameOutside m.dmem m'.dmem (scratch m S) ∧ m'.df = m.df
+
+section
+variable [Host]
+
+/-- **The glue's contract on an empty range**, a pure leaf. A general contract of the glue (any alive range, each
+`Some` form freed) may replace it later. -/
+def IntoIterDropEmptySpec (S : Nat) : Prop :=
+  Spec (Kraken.label! intoIterDropLabel) (IntoIterDropEmptyPre S) (IntoIterDropEmptyPost S)
+
+end
+
 /-! ## `value_column` -/
 
 /-- `verifier::layout::value_column`. -/
