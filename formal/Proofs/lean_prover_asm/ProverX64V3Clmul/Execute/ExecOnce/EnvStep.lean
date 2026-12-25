@@ -435,7 +435,7 @@ theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
       (hgk 17 (by decide)) (hgk 156 (by decide)) fun q hq ↦ hA.m.bounds q.1 q.2 hq
   · exact ha.elim (fun h ↦ .inl (covered_all (gC_gok [] [] envRes _ st2.data) hcov h))
       fun h ↦ .inr (.inl h)
-  · refine ⟨hdf2, ⟨σ', hrt1.same_of hkm hpost hng hlive hh, hlive⟩, ?_, ?_, hgk,
+  · refine ⟨hdf2, ⟨σ', hrt1.same_of hkm hpost hng (.of_eq hlive) hh, hlive⟩, ?_, ?_, hgk,
       fun a ⟨hmap, hown, hst, hoff⟩ ↦ ?_⟩
     · show (word st2.data.dmem ((c1153.envAt k g st.data).base 0 + BitVec.ofNat 64 216)).toNat = 1
       rw [hb0]

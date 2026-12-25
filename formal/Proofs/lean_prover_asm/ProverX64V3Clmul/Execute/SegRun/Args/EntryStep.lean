@@ -31,7 +31,7 @@ include he
 
 /-- The runtime at the entry. -/
 theorem Entry.rtNow : RtNow c c.σ [] c.m0 :=
-  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, (fun _ h => nomatch h), HoleKept.refl _⟩
+  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, .refl _, (fun _ h => nomatch h), HoleKept.refl _⟩
 
 /-- **The empty table in the frame**, as `reserve_rehash` takes it. -/
 theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c.base) (hk : Kept c.m0.dmem d.dmem)
