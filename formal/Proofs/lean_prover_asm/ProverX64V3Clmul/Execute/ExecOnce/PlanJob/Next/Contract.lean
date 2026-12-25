@@ -54,7 +54,7 @@ def GrowOnePreForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Na
 -- TEMPORARY: AllocForms' GrowOne SpecOrAlloc.
 /-- **`grow_one`'s contract whose only stops are allocation failures.** -/
 def GrowOneSpecForAlloc [Host] (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! sym)
+  ∀ σ h, ProverAsm.Statement.SpecOrAlloc (Kraken.label! sym)
     (GrowOnePreForAlloc size align rt S σ h)
     (fun m m' ↦ GrowOnePostFor size align rt S σ h m m' ∧ HoleKept m m')
 
@@ -213,7 +213,7 @@ def NextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R : BitVec
 
 /-- **`next`'s contract.** -/
 def NextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ R rd e ls hp a p h names printing, ProverX64V3Clmul.Shim.SpecOrAlloc
+  ∀ σ R rd e ls hp a p h names printing, ProverAsm.Statement.SpecOrAlloc
     (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanNext.entryLabel)
     (NextPre rt S σ R rd e ls hp a p h names printing)
     (NextPost rt S σ R e ls hp a p h names printing)

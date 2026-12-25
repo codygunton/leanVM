@@ -30,7 +30,7 @@ A function on the segment is a call on its machine (`SegCallPre`, `SegCallPost`,
 `Execute/SegWalk/Held.lean`) that steps the model's `SegMem GPow`. Each contract is a
 `SpecOrStop` over the stack `S` its proof needs; a panic or an allocation failure ends the run at a
 stop entry (`PlaceValueSpec`, which stops only on an allocation failure, is a `SpecOrAlloc`,
-`Shim/Spec.lean`'s, whose `SpecOrAlloc.orStop` makes it a `SpecOrStop`). The faults' bytes
+which `Shim/Spec.lean`'s `SpecOrAlloc.orStop` makes a `SpecOrStop`). The faults' bytes
 (`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3` `NotAGPower`, `5` `Witness`,
 `9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s `Ok` is the tag's niche
 `u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the fault at `24`, the pc
@@ -45,10 +45,9 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute (lineTemplateLabel ErrBytesAt ErrConstsAt)
 open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue keccakFill placeFillsOf)
 open ProverAsm.Statement.Keccak (wordsBytes)
-open ProverAsm.Statement (TablesAt)
+open ProverAsm.Statement (SpecOrAlloc TablesAt)
 open ProverAsm.Model.Segments (Segment SegMem)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Shim (SpecOrAlloc)
 
 @[expose] public section
 

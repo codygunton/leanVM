@@ -54,7 +54,7 @@ def jumpTableLabel : Label := ".LJTI32_0"
 
 /-! ## Contracts
 
-`SpecOrAlloc`, `RtPostW` and `CallerObjs` are `Shim/Spec.lean`'s. -/
+`SpecOrAlloc` is `Statement/Prove.lean`'s, `RtPostW` and `CallerObjs` are `Shim/Spec.lean`'s. -/
 
 /-- **The statics memory `SM` apart from `start`'s objects**: the bytes of the program's writable
 statics `start`'s callees may write (`RandomState::new`'s `KEYS`, `getrandom`'s statics; the end

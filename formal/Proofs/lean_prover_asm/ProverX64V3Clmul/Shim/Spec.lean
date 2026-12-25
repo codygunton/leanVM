@@ -5,9 +5,10 @@ public import Bridge.ProverAsm.Statement.Prove
 /-!
 # The shim's contract vocabulary
 
-What the contracts of the shim's callees (`Shim/Contracts.lean`, `Program::new`'s) are stated with:
-a contract whose run may stop on an allocation failure (`SpecOrAlloc`), a runtime call that writes
-the caller's memory and gives the runtime nothing (`RtPostW`), the caller's objects (`CallerObjs`).
+What the contracts of the shim's callees (`Shim/Contracts.lean`, `Program::new`'s) are stated with
+besides `Statement/Prove.lean`'s `SpecOrAlloc`: a runtime call that writes the caller's memory and
+gives the runtime nothing (`RtPostW`), the caller's objects (`CallerObjs`). A `SpecOrAlloc` is a
+`SpecOrStop` (`SpecOrAlloc.orStop`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -15,15 +16,6 @@ namespace ProverX64V3Clmul.Shim
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 
 @[expose] public section
-
-/-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
-satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
-entry (`AtAllocFailure`). -/
-def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
-    (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
-    ⟨m, entry⟩
 
 /-- An allocation failure's entry is a stop entry. `AtAllocFailure` says only that the program
 counter is one of `allocFailureEntries`: neither this nor `SpecOrAlloc` proves that an allocation
@@ -36,9 +28,9 @@ theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState} (h : AtAllo
   rcases hl with rfl | rfl | rfl | rfl <;> simp [stopEntries]
 
 /-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
-theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
+theorem _root_.ProverAsm.Statement.SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrAlloc entry P Q) : SpecOrStop entry P Q :=
-  fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right atStop_of_atAllocFailure
+  fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right ProverX64V3Clmul.Shim.atStop_of_atAllocFailure
 
 /-- The return of a call into the runtime that writes the caller's memory `W`: `RtPost` with `W`,
 the runtime owning afterwards only what it owned or what was not data memory (none of `W`). -/

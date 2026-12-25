@@ -29,13 +29,13 @@ other module states:
   (`Vec<(&str, usize)>`), each hint's stream (`Vec<u32>`, `u32::MAX` for none), whether one prints.
   Its two `Vec`s are blocks it hands out; its `FastMap<&str, u32>` it frees. A name is a `&str` into
   the hint that first pops it; the slot states its bytes (`Model.End.StrRefAt`). Its only stops are
-  allocation failures (`Shim.SpecOrAlloc`): a failed growth of its `Vec`s or of the `FastMap`
+  allocation failures (`SpecOrAlloc`): a failed growth of its `Vec`s or of the `FastMap`
   reaches `raw_vec::handle_error`; its slice index check (`slice_index_fail`) is dead.
 
 `StrRehashSpec` is the contract of the `FastMap<&str, u32>`'s `reserve_rehash` copy
 (`ProverX64V3Clmul.Execute.ExecuteFoldClosure0`): `HashTable.RehashSpecFor`'s pre and post for
 24-byte entries hashed by `Fold` over the name's bytes (`strFoldHash`), its only stops allocation
-failures (`Shim.SpecOrAlloc`, as the closure's own contract); `Plan::new::{closure#0}`'s proof takes
+failures (`SpecOrAlloc`, as the closure's own contract); `Plan::new::{closure#0}`'s proof takes
 it as a hypothesis.
 -/
 
@@ -107,7 +107,7 @@ the keys still name their bytes in `R`; `HashTable.RehashSpecFor`'s pre and post
 allocation failure's entry its only stop, the hole left alone (`HoleKept`). -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
-    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
+    ProverAsm.Statement.SpecOrAlloc (Kraken.label! strRehashLabel)
       (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
         (strRehashExtra R σ S ctrl t.mask) rt S σ ctrl t mp)
       (fun m m' ↦ HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp m m' ∧
@@ -267,7 +267,7 @@ def PlanClaimPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : P
 /-- **`Plan::new::{closure#0}`'s contract** on a claim of the tasks `[start, stop)`; an allocation
 that fails reaches an allocation failure's entry. -/
 def PlanClaimSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ e ls hp start stop, ProverX64V3Clmul.Shim.SpecOrAlloc
+  ∀ σ e ls hp start stop, ProverAsm.Statement.SpecOrAlloc
     (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel)
     (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls start stop)
 
