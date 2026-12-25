@@ -53,13 +53,20 @@ theorem Area.safe {a : BitVec 64} {n : Nat} (h : Area c σ d a n) {p : BitVec 64
   obtain ⟨i, hi, rfl⟩ := InRange.exists hp
   exact ⟨⟨h.2.2.2 i hi, h.1 i hi⟩, h.2.2.1 i hi⟩
 
+/-- A constant's bytes (`ConstArea`, mapped) are safe, the call's stack not wrapping. -/
+theorem constArea_safe0
+    (hs : NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8))
+    {a : BitVec 64} {n : Nat} (hA : ConstArea σ (c.virt d) (c.S + segRunFrame) a n) {p : BitVec 64}
+    (hp : InRange a n p) (hm : (d.get? p).isSome) : Safe c σ d p := by
+  obtain ⟨hnw, hap, hno⟩ := hA
+  obtain ⟨i, hi, rfl⟩ := InRange.exists hp
+  exact ⟨⟨hno i hi, hm⟩, not_inRange_of_apart' hap hnw hs (inRange_off0 hi)⟩
+
 /-- A constant's bytes (`ConstArea`, mapped) are safe. -/
 theorem constArea_safe (h : Sofar c σ lv tb d) {a : BitVec 64} {n : Nat}
     (hA : ConstArea σ (c.virt d) (c.S + segRunFrame) a n) {p : BitVec 64} (hp : InRange a n p)
-    (hm : (d.get? p).isSome) : Safe c σ d p := by
-  obtain ⟨hnw, hap, hno⟩ := hA
-  obtain ⟨i, hi, rfl⟩ := InRange.exists hp
-  exact ⟨⟨hno i hi, hm⟩, not_inRange_of_apart' hap hnw h.stack_noWrap (inRange_off0 hi)⟩
+    (hm : (d.get? p).isSome) : Safe c σ d p :=
+  constArea_safe0 h.stack_noWrap hA hp hm
 
 omit [Host] in
 /-- The 16-byte constants of `Prediction::args` are 16 bytes. -/

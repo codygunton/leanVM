@@ -161,7 +161,9 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     ⟨StackOk.of_same h.rtPre.1 rfl hk, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
     fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_,
-    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc⟩
+    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc,
+    h.image_agree fun q hq ↦ hagree q ⟨(h.ro_quiet hq).1, (h.ro_quiet hq).2.1⟩ (h.ro_quiet hq).2.2.2,
+    h.dispOff.agree hrd⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp

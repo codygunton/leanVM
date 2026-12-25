@@ -73,6 +73,43 @@ theorem Sofar.wable_same (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : Wable c 
   · exact .inr (.inr (.inr (.inr h1)))
   · exact .inr (.inr (.inl (.inl ⟨r', List.mem_append_right _ hr', hin'⟩)))
 
+/-- **A read-only byte is quiet**: data memory the runtime does not own, off the call's stack, none the call
+writes itself. -/
+theorem Sofar.ro_quiet (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c q) :
+    ¬ σ.own q ∧ (d.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ ¬ Wable c lv q := by
+  obtain ⟨⟨h1, h2, h3, h4⟩, -, -⟩ := h.image q hq
+  have hn : ¬ (c.m0.dmem.get? q).isNone := fun hn ↦ by
+    rw [Option.isNone_iff_eq_none.mp hn] at h2
+    exact absurd h2 (by simp)
+  have src : ¬ (c.σ0.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.bl0 q) := fun hs ↦
+    hs.elim h1 fun hs ↦ hs.elim hn fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hin⟩
+  refine ⟨fun ho ↦ src (h.own q ho), h.kept q h2, h3, ?_⟩
+  rintro (hs | ⟨r, hr, hin⟩)
+  · refine h3 ?_
+    unfold scratch InRange at hs
+    unfold scratchRet InRange
+    omega
+  rcases List.mem_append.mp hr with hr | hr
+  · exact h4 ⟨r, List.mem_append_left _ hr, hin⟩
+  rcases h.handed r hr with hb | hb
+  · exact src (.inr (.inr ⟨r, hb, hin⟩))
+  · obtain ⟨hi, he⟩ := eq_add_of_inRange hin
+    have h5 := (hb.2.2 _ hi).1
+    rw [he] at h5
+    exact src h5
+
+/-- `DispOff` where memory agrees on what the pool's environment reads. -/
+theorem DispOff.agree (h : DispOff c d) (hrd : ∀ q, c.E.reads (c.virt d) q → d'.get? q = d.get? q) :
+    DispOff c d' :=
+  ⟨fun q hq hw ↦ h.1 q hq (c.E.writes_frame (c.virt d) (c.virt d') hrd q hw),
+    fun q hq hr ↦ h.2 q hq ((c.E.reads_frame (c.virt d) (c.virt d') hrd q).mp hr)⟩
+
+/-- `Sofar.image` where memory agrees on the read-only bytes. -/
+theorem Sofar.image_agree (h : Sofar c σ lv tb d) (hag : ∀ q, RoByte c q → d'.get? q = d.get? q) :
+    ∀ q, RoByte c q → Static0 c q ∧ ¬ TableMem tb q ∧ d'.get? q = c.m0.dmem.get? q := fun q hq ↦
+  have ⟨h1, h2, h3⟩ := h.image q hq
+  ⟨h1, h2, (hag q hq).trans h3⟩
+
 /-- **`Sofar` across the call's own writes**: memory `d'` agrees with `d` but at bytes `W` the call
 writes itself (`Wable`) and keeps `d`'s mapped bytes. -/
 theorem Sofar.write (h : Sofar c σ lv tb d) {W : BitVec 64 → Prop}
@@ -94,7 +131,8 @@ theorem Sofar.write (h : Sofar c σ lv tb d) {W : BitVec 64 → Prop}
     h.hole.trans hhole, ?_, h.stackLive,
     RtPre.of_same (m := c.virt d) (m' := c.virt d') h.rtPre rfl hk hso (fun p hp ↦ (hw p hp).1)
       hgot, fun b hb ↦ ?_, h.objsOff, h.objsLive, fun q hq ↦ ?_, fun p hp ↦ ?_,
-    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc⟩
+    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc,
+    h.image_agree fun q hq ↦ hso q fun hp ↦ (h.ro_quiet hq).2.2.2 (hW q hp), h.dispOff.agree hrd⟩
   · by_cases hp' : W p
     · exact absurd (h.wable_same (hW p hp')) hp
     · rw [hso p hp']

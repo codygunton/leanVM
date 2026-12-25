@@ -7,13 +7,13 @@ public import ProverX64V3Clmul.Execute.SegRun.Launch.Serial
 # `segments::run`'s dispatch (x86-64): `WorkerPre` at a segment worker's entry
 
 - `workerPre_of`: `WorkerPre` at an entry `m` (`AtWorker`) for the segments of its RSI and RDX, from
-  the launch's facts (`LIn`) and the bytes left unchanged (`ChOff`). It names no dispatch, so the
-  serial call and the pool's jobs both use it;
+  the launch's facts (`LIn`) and the bytes left unchanged (`ChOff`). It names no dispatch; the
+  pool's jobs use it;
 - `workerRoom_of`: `WorkerRoom`, from `RoomIn`: the counts of memory and of the predicted
   arguments at most `cellBumps * maxSteps`. OPEN here; producer: part (a), which carries the counts'
-  bound from the entry's count-free memory along the serial walks and the merges;
-- `serial_atWorker`, `serial_pre`: the serial call (`launch_serial`'s `hpre`), from the dispatch kit's
-  trampoline entry (`AtTramp`), where only `IN_TASK` and the call's stack have changed.
+  bound from the entry's count-free memory along the serial walks and the merges.
+
+`AtWorker` and `ChOff` at a pool job's entry are OPEN; producer: `drain`'s contract on the job.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
@@ -24,15 +24,13 @@ open ProverAsm.Model.Execute (WalkState cellBumps maxSteps)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg segmentCount CountsAtMost prep_args)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem inRange_off0)
-open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame segRunRoRegions_of_segJt)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunRoRegions_of_segJt)
 open ProverX64V3Clmul.Execute.SegRun (WorkerPre WorkerRoom workerRoom_of_le workerFrame workerReads
   workerConsts WorkerR WorkerW outBytes cellBytes pageCells cellAddr ownLowLabel)
 open ProverX64V3Clmul.Execute.SegRun.Args (emptyTableLabel emptyGroupLabel)
-open ProverX64V3Clmul.Execute.SegRun.Launch (segK LaunchFrame)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt AgreeAt.of_inRange)
 open ProverX64V3Clmul.Execute.SegWalk.Kit (workerKit memEntries)
 open ProverX64V3Clmul.Execute.WalkMem (pageBytes)
-open ProverX64V3Clmul.DispKit
 
 @[expose] public section
 
@@ -346,124 +344,6 @@ theorem chOff_of_reads (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
     cell := fun _ _ _ k hk _ q h ↦ by
       obtain ⟨i, -, hb, hin⟩ := L.cell_page hk h
       exact obj q ⟨_, List.mem_append_right _ (List.mem_append_left _ hb), hin⟩ }
-
-/-- **The serial call's entry** (`AtTramp`), with fewer than two threads: only `IN_TASK` and the
-call's stack have changed since the launch. -/
-theorem serial_atWorker (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st) {dc : DispCtx}
-    (hFr : LaunchFrame c dc) {lines : Nat → BitVec 64 × Nat} (hI : HeadInv segK dc σ lines st.data)
-    (hT : dc.X.T < 2) (hitT : ¬ TableMem tb dc.X.it)
-    (hS : S + workerFrame ≤ c.S + WalkMem.walkFrame) {st' : MachineState}
-    (ht : AtTramp segK c.k dc (segmentCount n c.threads) st.data st') :
-    AtWorker c σ tb st.data.dmem (fun q ↦ q = dc.X.it) (segmentCount n c.threads) S σ
-      st'.data := by
-  obtain ⟨hbase, hstk⟩ := hFr
-  have hf := hI.fr
-  have hfsz : segK.fsz = 2464 := rfl
-  have hso := L.sofar
-  have hk := ht.keep.kept
-  have hR : ∀ o, c.R + BitVec.ofNat 64 o = dc.base + BitVec.ofNat 64 (o + 16) := fun o ↦ by
-    rw [hbase, Nat.add_comm, BitVec.ofNat_add, ← BitVec.add_assoc]
-    congr 1
-    exact (BitVec.sub_add_cancel _ _).symm
-  have hrsp : rspOf st'.data = c.R - 8#64 := by
-    rw [ht.rsp, hbase]
-    bv_omega
-  have hitSh : dc.X.Shared lines st.data.dmem dc.X.it :=
-    ProverX64V3Clmul.DispKit.shared_it rfl
-  -- memory off `IN_TASK` and the call's stack
-  have same : ∀ q, ¬ segK.Stk dc q → q ≠ dc.X.it →
-      st'.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 ↦ ht.keep.same q fun hx ↦ by
-    rcases hx with hx | hx | hx | hx
-    · exact h2 hx
-    · exact h1 (hf.frame_stk hx)
-    · exact absurd hx.1 (by omega)
-    · exact h1 (hf.out_stack hx).1
-  -- the worker's stack, below the frame
-  have low : ∀ q, scratchRet st'.data (S + workerFrame) q → c.callStk q := fun q hq ↦ by
-    by_cases hr : InRange (c.R - 8#64) 8 q
-    · exact hso.ret_callStk hr
-    obtain ⟨-, n2, -, n4, -⟩ := hso.toNats
-    have hn := segRunFrame_eq
-    have hlt := (rspOf c.m0).isLt
-    have e : (c.R - 8#64 - BitVec.ofNat 64 (S + workerFrame)).toNat =
-        (c.R - 8#64).toNat - (S + workerFrame) := toNat_sub_ofNat_le (by omega)
-    have e' : (c.R - 8#64 - BitVec.ofNat 64 (c.S + WalkMem.walkFrame)).toNat =
-        (c.R - 8#64).toNat - (c.S + WalkMem.walkFrame) := toNat_sub_ofNat_le (by omega)
-    have hK : c.S + WalkMem.walkFrame ≤ (c.R - 8#64).toNat := by omega
-    unfold scratchRet at hq
-    rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hq
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hr
-    refine c.callStk_of_scratch hrsp ?_
-    unfold scratch
-    rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by
-      rw [e', Nat.sub_add_cancel hK]
-      exact Nat.le_of_lt (c.R - 8#64).isLt)]
-    omega
-  have hrt : RtPre c.rt (S + workerFrame + 2448) σ (c.virt st.data.dmem) :=
-    hso.rtPre.down (by rw [segRunFrame_eq]; omega)
-  refine {
-    stack := ⟨?_, ht.df, ?_⟩
-    rdi := ?_
-    hi := ?_
-    good := fun q hq ↦ ⟨hk q hq.1, hq.2.1, fun hs ↦ hq.off_callStk hso (low q hs)⟩
-    frame := fun o h1 h2 ↦ ?_
-    same := fun q hq hne ↦ same q (fun hs ↦ hq.2 (hstk q hs)) hne
-    live := fun _ hb ↦ hb
-    table := ⟨tb, ?_, ?_, fun q hq ↦ ⟨fun hs ↦ ?_, fun _ ↦ hq⟩⟩ }
-  · refine ProverX64V3Clmul.Runtime.RtPre.of_pushW (j := 2448)
-      (W := fun q ↦ q = dc.X.it ∨ segK.Stk dc q) hrt ?_ hk (fun q hq ↦ ?_) ?_ ?_
-    · rw [hrsp, c.R_sub8]
-      rfl
-    · exact same q (fun h ↦ hq (.inr (.inr h))) fun h ↦ hq (.inr (.inl h))
-    · rintro q (rfl | h)
-      · exact (hI.own _ hitSh).1
-      · exact hI.stkOwn q h
-    · rintro l hl i hi (h | h)
-      · have hg := hI.got (.inl rfl) l hl i hi
-        rw [h] at hg
-        exact hg (ProverX64V3Clmul.DispKit.inRange_self _)
-      · exact hI.stkGot l hl i hi h
-  · have hal : (rspOf c.m0).toNat % 16 = 8 := L.pre0.align
-    obtain ⟨-, n2, -, n4, -⟩ := hso.toNats
-    have hn := segRunFrame_eq
-    rw [hrsp, n2]
-    omega
-  · rw [ht.rdi]
-    exact (hR 448).symm
-  · rw [ht.rdx, BitVec.toNat_ofNat]
-    exact Nat.mod_le _ _
-  · have ho : o + 16 < segK.fsz := by rw [hfsz]; omega
-    rw [hR o]
-    refine frame_same hI ht.keep (by omega) ho fun x hx ↦ ?_
-    have e : segK.slots = [(32, 8, .lock)] := rfl
-    rw [e, List.mem_singleton] at hx
-    subst hx
-    exact offSlot_of hf ho (by rw [hfsz]; decide) (.inr (show 32 + 8 ≤ o + 16 by omega))
-  · have htb := (hso.table c.tb0 L.pre0.table.1).1
-    refine ProverX64V3Clmul.Hints.DlogTableAt.of_agree htb hk fun q hq ↦
-      same q (fun hs ↦ L.launch.env.1.table_off hso hq (hstk q hs)) fun e ↦ hitT (e ▸ hq)
-  · exact (hso.table c.tb0 L.pre0.table.1).2.2
-  · exact L.launch.env.1.table_off hso hq (scratchRet_of_scratch (c.call_scratch (low q hs)))
-
-/-- **`launch_serial`'s `hpre`**: `WorkerPre` and `WorkerRoom` at the serial call, for the headers of
-`LIn.hdrs`. `hitE`: `IN_TASK` is a byte the pool's environment reads; `hitRo`: it is none of the
-read-only data. -/
-theorem serial_pre (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st) {dc : DispCtx}
-    (hFr : LaunchFrame c dc) {lines : Nat → BitVec 64 × Nat} (hI : HeadInv segK dc σ lines st.data)
-    (hT : dc.X.T < 2) (hitT : ¬ TableMem tb dc.X.it)
-    (hS : S + workerFrame ≤ c.S + WalkMem.walkFrame)
-    (hitE : c.E.reads (c.virt st.data.dmem) dc.X.it)
-    (hitRo : ¬ (ConstRead c dc.X.it ∨ InRegions SegRun.segJtRegions dc.X.it ∨
-      InRegions SegWalk.segPoolRegions dc.X.it ∨ InRange (addrOf ownLowLabel) 4 dc.X.it))
-    (hroom : RoomIn yp p)
-    (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) :
-    ∀ st', AtTramp segK c.k dc (segmentCount n c.threads) st.data st' →
-      WorkerPre (workerKit (launchReads c r) (memEntries c.K)) c.rt S σ c.plan yp p
-        (Pass.bs n c.threads) (launchEnv c ob r.bp) hc hd ha hpv hs hcv ent pcs pg yp.1.pages
-        st'.data ∧ WorkerRoom c.plan yp p (Pass.bs n c.threads) st'.data := fun _ ht ↦
-  ⟨workerPre_of (serial_atWorker L hFr hI hT hitT hS ht) L
-    (chOff_of_reads L (fun _ e ↦ e ▸ hitE) fun _ hq e ↦ hitRo (e ▸ hq)) hH,
-    workerRoom_of hroom _ _⟩
 
 end
 

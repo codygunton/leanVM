@@ -66,6 +66,12 @@ structure LaunchFacts [Host] (c : Ctx) (r : Fx) (yp : WalkState GPow)
   mem : ∃ (h : VecHdr) (ctrl : BitVec 64) (tt : ProverAsm.Model.Segments.RawTable (List Nat)),
     MemAt m.dmem c.ma h pg ctrl tt yp.1
 
+/-- **The function's own blocks at the launch**, from `Ready`'s `own`: the outputs' block at `ob`, the
+pages' copy at `pp`, the taken g-power table's (the `Mem`'s headers `hm` at `Ready`), then `own`. -/
+def launchOwn (hm : MemHdrs) (yp : WalkState GPow) (n threads : Nat) (ob pp : BitVec 64)
+    (own : List Region) : List Region :=
+  [(ob, 584 * segmentCount n threads)] ++ (pagesBlk yp.1.pages pp ++ (hm.gh.blocks yp.1.g ++ own))
+
 end
 
 public section
@@ -217,7 +223,9 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
     ∃ (bl' own' : List Region) (σ' : RtState) (pg : Nat → BitVec 64),
       Launch c s t yp p n es' bl' own' σ' tb st ∧
       LaunchFacts c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-        (c.es0 ++ es') (g 58) pg bl' own' σ' st.data ∧ ∀ b ∈ own, b ∈ own' := by
+        (c.es0 ++ es') (g 58) pg bl' own' σ' st.data ∧ (∀ b ∈ own, b ∈ own') ∧
+      ∃ pp : BitVec 64, WordAt st.data.dmem (c.R + 784#64) 8 pp.toNat ∧
+        own' = launchOwn hm yp n c.threads (g 58) pp own := by
   set r : Fx := fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads
   obtain ⟨σ', nh, hM, hT, h61⟩ := hA.p
   -- the objects
@@ -293,7 +301,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
       exact hM.go.live_eq hL hr.sofar (hR.ownLive _ h4).1
         (ProverX64V3Clmul.Hints.inRange_off0
           (show 8 * j + i < 8 * (segmentCount n c.threads + 1) by omega))
-  refine ⟨bl', own', σ', hm1.pg, ?_, ?_, hin0⟩
+  refine ⟨bl', own', σ', hm1.pg, ?_, ?_, hin0, g 57, h784, rfl⟩
   · exact {
       base := base_of_at2 hA (pc_sc _ _ _ _) hL hM.df hso
       pass := hR.pass
@@ -349,7 +357,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
 /-! ## Part (b) -/
 
 /-- **Part (b)**: from `Ready` (1873) the machine stops or reaches `Launch` (2006), with what it
-gives beside it (`LaunchFacts`), the function's blocks kept. The callees: `Prediction::own`,
+gives beside it (`LaunchFacts`), the function's blocks (`launchOwn`). The callees: `Prediction::own`,
 `__rust_alloc`, `memcpy`, `GPow::new`. -/
 theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
     (hown : OwnSpec (A := Arg) c.rt (c.S + WalkMem.walkFrame - ownFrame))
@@ -364,7 +372,9 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
         FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl ∧
         Launch c s t yp p n es' bl' own' σ' tb st' ∧
         LaunchFacts c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-          (c.es0 ++ es') ob pg bl' own' σ' st'.data ∧ ∀ b ∈ own, b ∈ own') st := by
+          (c.es0 ++ es') ob pg bl' own' σ' st'.data ∧ (∀ b ∈ own, b ∈ own') ∧
+        ∃ pp : BitVec 64, WordAt st'.data.dmem (c.R + 784#64) 8 pp.toNat ∧
+          own' = launchOwn hm yp n c.threads ob pp own) st := by
   obtain ⟨it, hs⟩ := hR.slots
   obtain ⟨bp, h112, -⟩ := id hR.bounds
   have hObj : WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la yp (c.es0 ++ es') bl := hR.pre.objs
@@ -388,7 +398,9 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
           FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es')
             bl ∧ Launch c s t yp p n es' bl' own' σ' tb st' ∧
           LaunchFacts c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-            (c.es0 ++ es') ob pg bl' own' σ' st'.data ∧ ∀ b ∈ own, b ∈ own') s' := by
+            (c.es0 ++ es') ob pg bl' own' σ' st'.data ∧ (∀ b ∈ own, b ∈ own') ∧
+          ∃ pp : BitVec 64, WordAt st'.data.dmem (c.R + 784#64) 8 pp.toNat ∧
+            own' = launchOwn hm yp n c.threads ob pp own) s' := by
     rintro s' ⟨g', h⟩
     refine Eventually.bind (vec_next hp hL hN hr h) fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g2, h2⟩

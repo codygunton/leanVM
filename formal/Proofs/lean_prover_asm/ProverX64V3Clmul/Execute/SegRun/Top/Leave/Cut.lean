@@ -37,11 +37,6 @@ open ProverX64V3Clmul.Execute.SegRun (outBytes)
 
 @[expose] public section
 
-/-- The read-only regions whose bytes `segments::run`'s precondition keeps off `TABLE` and off what
-a dispatch writes: its constant pools, its other read-only objects, the workers' pools. -/
-def statRegions [Kraken.Labels] : List Region :=
-  ProverAsm.Statement.tableRegions runRoData ++ (segRunRoRegions ++ SegWalk.segPoolRegions)
-
 /-- **What a pass keeps off `TABLE` and off the pool's memory** beside `Sofar`, `TABLE` at `tb`, memory
 `d`:
 
@@ -50,27 +45,13 @@ def statRegions [Kraken.Labels] : List Region :=
 - `writes`: no dispatch writes the read-only regions `statRegions`;
 - `noRead`: the pool's environment reads none of them but the constant pools.
 
-Producer: at a loop's head, `image`'s first half and the rest from `SegRunPre` and `Join`'s `EnvOff`; a
-step that writes none of the bytes named and builds no `TABLE` keeps it; a dispatch: its contract. -/
+Producer: `Sofar` (`image`, `dispOff`), `StatOff.of_sofar`. -/
 structure StatOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop where
   image : ∀ q, InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q →
     ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
   writes : ∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q
   noRead : ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q →
     ¬ c.E.reads (c.virt d) q
-
-/-- **What the loop keeps of the model's state** `x` with the steps `es`: the counts in range, the
-counts the steps', every marked stream long enough for a loop, the g-power table sound, the plan's
-streams. `SegRunPre`'s `counts`, `cnts`, `marks`, `streamsLen` and its objects' `MemFullAt.inv`. -/
-structure GoOk [Kraken.Labels] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) :
-    Prop where
-  counts : CountsOk x.1 x.2.1
-  cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
-    x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es
-  marks : ∀ pc l st, c.plan.lists pc = some l → l.mark = some st →
-    ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
-  inv : x.1.g.Inv
-  streams : c.plan.streams.size ≤ x.2.1.streams.size
 
 /-- **A pass's merged dispatch keeps the counts' facts** (the model): from the pass's dispatch start
 `yp` with the steps `es` to `w`, the counts in range and the steps' with the segments' rows appended
@@ -88,43 +69,6 @@ def DispatchCounts [Kraken.Labels] (c : Ctx) : Prop :=
       (fun _ ↦ 0) rows → CountsOk w.1 w.2.1 ∧
         w.1.cnt = ProverAsm.Model.Trace.esCnt (es ++ rows.map (·.emit)) ∧
         w.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc (es ++ rows.map (·.emit))
-
-/-- **`frame1`'s buffer**: the byte at `R + 7` is `0` with the block's pointer at `R + 48` (`buf` the
-block), or not `0` and there is none. -/
-def BufAt [Kraken.Labels] (c : Ctx) (buf : List Region) (d : DataMem) : Prop :=
-  ∃ f, WordAt d (c.R + 7#64) 1 f ∧ ((f ≠ 0 ∧ buf = []) ∨
-    (f = 0 ∧ ∃ b : Region, buf = [b] ∧ WordAt d (c.R + 48#64) 8 b.1.toNat))
-
-/-- **The headers and pointers the tail frees by**: the taken g-power table's (at `R + 1744`), the
-pages' `Vec`'s (`776`), the prediction's cursors', steps' and arguments' (`328`, `360`, `384`), the
-outputs' block and count (`24`, `192`), the bounds' block and length (`112`). -/
-structure Hdrs where
-  hg : GPowHdr
-  hp : VecHdr
-  hc : VecHdr
-  hd : VecHdr
-  ha : VecHdr
-  ob : BitVec 64
-  cap : Nat
-  bp : BitVec 64
-  nb : Nat
-
-/-- The blocks of the `Vec`s, which the tail frees in this order: the outputs', the pages', the
-bounds', the prediction's three. -/
-def Hdrs.vecs (h : Hdrs) : List Region :=
-  [(h.ob, outBytes * h.cap)] ++ h.hp.block 8 ++ [(h.bp, 8 * h.nb)] ++ h.hc.block 8 ++ h.hd.block 8 ++
-    h.ha.block 48
-
-/-- The headers and pointers in memory `d`, the table `t`. -/
-structure Hdrs.At [Kraken.Labels] (h : Hdrs) (c : Ctx) (t : GPow) (d : DataMem) : Prop where
-  table : GPowAt d (c.R + 1744#64) h.hg t
-  pages : ∃ n, VecHdrAt d (c.R + 776#64) h.hp n
-  cursors : ∃ n, VecHdrAt d (c.R + 328#64) h.hc n
-  steps : ∃ n, VecHdrAt d (c.R + 360#64) h.hd n
-  args : ∃ n, VecHdrAt d (c.R + 384#64) h.ha n
-  cap : WordAt d (c.R + 192#64) 8 h.cap ∧ h.cap ≠ 0
-  outs : WordAt d (c.R + 24#64) 8 h.ob.toNat
-  bounds : WordAt d (c.R + 112#64) 8 h.bp.toNat
 
 /-- **What a dispatch carries for the tail**, from the outputs' `Vec`'s allocation on, beside the cuts,
 memory `d`, the runtime at `σ`: the callees' environment; the model's facts at the dispatch's start

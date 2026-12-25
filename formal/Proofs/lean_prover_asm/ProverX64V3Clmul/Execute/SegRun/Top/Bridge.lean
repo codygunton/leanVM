@@ -166,7 +166,7 @@ The segment workers' kit (`c.KS`, a choice of `segments::run`'s proof that `SegR
 name) enters by two hypotheses:
 
 - `hkitRo`: its read-only data is among `walkConsts`. This is `WorkerPre.kitRo`'s statement, about
-  the kit alone: any `WorkerPre c.KS …` gives it (`launch_serial`'s `hpre`), and the worker's kit
+  the kit alone: any `WorkerPre c.KS …` gives it, and the worker's kit
   `SegWalk.Kit.workerKit` (`ro := walkConsts`) by `fun _ h ↦ h`. `SegRunPre` keeps the `Run` off
   every region of `walkConsts`.
 - `hkitReads`: its shared reads among the call's (`c.K.reads`), the `Mem`'s bytes (the g-power

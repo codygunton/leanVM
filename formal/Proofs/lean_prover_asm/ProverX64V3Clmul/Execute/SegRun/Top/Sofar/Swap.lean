@@ -92,7 +92,7 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
     fun b hb ↦ h.fresh b (List.mem_append_right _ hb), h.objsOff,
     fun r hr x hx ↦ h.objsLive r hr x (mem_freedOf.mp hx).1,
     fun q hq ↦ ⟨fun ho ↦ ho.elim (h.reads q hq).1 (rdo q hq), (h.reads q hq).2⟩, fun p hp ↦ ?_,
-    h.tabReads, h.tabSrc⟩
+    h.tabReads, h.tabSrc, h.image, h.dispOff⟩
   · -- own
     rcases hp with hp | ⟨b, hb, hin⟩
     · exact h.own p hp
@@ -235,7 +235,7 @@ theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
       tauto
   exact ⟨hinv, r.apart, r.same, r.kept, r.own, r.got, r.swap, r.handed, r.table, r.hole, r.pool,
     r.stackLive, ⟨r.rtPre.1, hinv, r.rtPre.2.2⟩, r.fresh, r.objsOff, r.objsLive, r.reads, r.wOk,
-    r.tabReads, r.tabSrc⟩
+    r.tabReads, r.tabSrc, r.image, r.dispOff⟩
 
 end
 

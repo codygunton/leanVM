@@ -20,7 +20,7 @@ every output is dropped, to `Fail` (4355):
 `MergeFail`: what this needs of memory where the merge failed, the outputs' facts among it
 (`OutsHeld`, `SomeAt`); `MergeFailed.toFail` gives it. The frees and the drops are one run from that
 memory (`Dropped`, the freed blocks its `xb`), so the cut's facts at `Fail` follow once
-(`Dropped.fail`).
+(`Dropped.post`).
 
 Open hypothesis: `drop_glue::<Out>`'s contract (`OutDropSpec`).
 -/
@@ -48,8 +48,8 @@ def enterSp : List LSpec :=
 
 /-- **What a failed merge's frees and drops need of memory `d`** (the runtime at `σ`): the call so
 far, the function's blocks `bl` (the objects'), `own` and `xb` (the merge's, to free), the dispatch
-failed, the `Mem` holding some memory, and the outputs, every one `Some`, their base at the frame's
-word `24`, their end at `104`, their count at `16` and `72`. -/
+failed, the objects holding some state, and the outputs, every one `Some`, their base at the frame's
+word `24`, their end at `104`, their count at `16`. -/
 structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
@@ -61,7 +61,7 @@ structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction A
   passE : PassE c p n yp es'
   slots : ∃ it, HeadSlots c it d
   failed : Failed c p n yp
-  mem : MemIn c σ tb d bl
+  objs : ∃ w es'', ObjsHeld c σ tb d w (c.es0 ++ es'') bl
   live : ∀ b ∈ own ++ xb, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own ++ xb)
   kitOff : ∀ b ∈ xb, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
@@ -71,8 +71,7 @@ structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction A
     (∀ i < segmentCount n c.threads, SomeAt c ob obl d i) ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (slot ob (segmentCount n c.threads)).toNat ∧
-    WordAt d (c.R + 16#64) 8 (segmentCount n c.threads) ∧
-    WordAt d (c.R + 72#64) 8 (segmentCount n c.threads)
+    WordAt d (c.R + 16#64) 8 (segmentCount n c.threads)
 
 end
 
@@ -106,7 +105,6 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl own ab xb σ tb st) :
     MergeFail c s t yp p n es' bl own xb σ tb st.data.dmem := by
   obtain ⟨s', gs, w, g, gj, ob, obl, hO, hno, r, hobj⟩ := h.model
-  obtain ⟨_, -, -, -, -, -, h72⟩ := h.env.bounds
   have hlen := hO.len
   have hbs : (Pass.bs n c.threads).length - 1 = gs.length := by
     unfold Pass.bs
@@ -123,10 +121,9 @@ theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl ow
       obtain ⟨⟨x, hx, -⟩, hH, -⟩ := ho
       exact ⟨_, ⟨x, hx⟩, hH⟩
   refine ⟨h.env.base.sofar, h.env.env.1, h.env.base.saved, h.env.pass, h.passE, h.env.slots, hfail,
-    ObjsHeld.memIn hobj, h.env.ownLive, h.env.disj, h.kitOff, ob, obl, ?_⟩
+    ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, ob, obl, ?_⟩
   rw [← hlen]
-  exact ⟨hO.blocks.1, hO.blocks.2, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1,
-    by rw [hlen]; exact h72⟩
+  exact ⟨hO.blocks.1, hO.blocks.2, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1⟩
 
 /-- A block to free is none of the function's others. -/
 theorem MergeFail.not_own (h : MergeFail c s t yp p n es' bl own xb σ tb d) {z : Region}
@@ -145,21 +142,9 @@ theorem MergeFail.site (h : MergeFail c s t yp p n es' bl own xb σ tb d) {ob : 
     {obl : Nat → List Region} (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
     (hO : OutsHeld c yp own ob obl (segmentCount n c.threads) d) :
     DropSite c (segmentCount n c.threads) ob obl xb (bl ++ own ++ xb) σ tb d := by
-  have hown : ∀ b ∈ own, b ∈ bl ++ own ++ xb := fun b hb ↦ by simp [hb]
-  exact
-    { sofar := h.sofar
-      env := h.env
-      block := hown _ hob
-      low := (h.sofar.apart.2.2 _ (h.live _ (List.mem_append_left _ hob)).1).2.2.2.2.2
-      sub := fun i hi b hb ↦ hown b (hO.sub i hi hb)
-      fresh := hO.fresh
-      apart := hO.apart
-      kitOff := hO.kitOff
-      xSub := fun b hb ↦ List.mem_append_right _ hb
-      xOff := fun b hb ↦ ⟨fun e ↦ h.not_own hb (e ▸ hob), fun i hi hbi ↦
-        h.not_own hb (hO.sub i hi hbi)⟩
-      xKit := fun q hq ⟨b, hb, hin⟩ ↦
-        hq.elim (h.kitOff b hb q hin).1 (h.kitOff b hb q hin).2 }
+  exact .of_held h.sofar h.env (fun b hb ↦ by simp [hb]) hob hO
+    (fun b hb ↦ List.mem_append_right _ hb) (fun b hb ↦ h.not_own hb) fun q hq ⟨b, hb, hin⟩ ↦
+      hq.elim (h.kitOff b hb q hin).1 (h.kitOff b hb q hin).2
 
 /-! ## The outputs' drops -/
 
@@ -172,7 +157,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
     (hrun : ∃ bs σ1, (∀ b, b ∈ bs ↔ b ∈ xb) ∧ Drops c [] σ d bs σ1 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
-  obtain ⟨ob, obl, hob, hO, hs, h24, h104, h16, h72⟩ := h.outs
+  obtain ⟨ob, obl, hob, hO, hs, h24, h104, h16⟩ := h.outs
   have hX := h.site hob hO
   obtain ⟨bs, σ1, hbs, D⟩ := hrun
   have hW : Below [] := fun _ h ↦ (List.not_mem_nil h).elim
@@ -184,7 +169,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
       (fun t ↦ segmentCount n c.threads < t ∨ t < 0) st.data := by
     refine ⟨hrsp, hdf, ⟨bs, σ1, fun b ↦ (hbs b).trans ⟨.inl, fun h ↦ h.elim id ?_⟩, D⟩,
       fw (o := 24) h24 (by decide), fw (o := 104) h104 (by decide),
-      fw (o := 192) hO.cap (by decide), fw (o := 72) h72 (by decide)⟩
+      fw (o := 192) hO.cap (by decide)⟩
     rintro ⟨i, hi, hS | hS, -⟩
     · exact absurd hS (Nat.lt_asymm hi)
     · exact absurd hS (Nat.not_lt_zero i)
@@ -213,17 +198,20 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
       (hM.df.trans hdf))).mono fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hD2⟩
   · exact .inl h2
-  obtain ⟨own', σ', hsub, hF⟩ := hD2.fail hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
-    (fun _ h ↦ (List.not_mem_nil h).elim) hX
-    (fun x ↦ by simp only [List.mem_append, or_assoc]) h.saved h.slots hob hO.sub
+  obtain ⟨w, es'', hw⟩ := h.objs
+  obtain ⟨own', σ', hsub, hF⟩ := hD2.post hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
+    (fun _ _ _ h ↦ (List.not_mem_nil h).elim) hX
+    (fun x ↦ by simp only [List.mem_append, or_assoc]) h.saved h.slots hO.sub
     (fun y hy z hz ↦ by
       have hdj := List.pairwise_append.mp h.disj.2
       rcases hz with hz | hz
       · exact (List.pairwise_append.mp hdj.1).2.2 y hy z hz
       · exact hdj.2.2 y (List.mem_append_left _ hy) z hz)
-    (fun _ hz ↦ h.not_own hz) (fun b hb ↦ h.live b (List.mem_append_left _ hb)) hO.table h.mem hpc2
-  exact .inr ⟨own', σ', hsub, hF.base, h.pass, h.passE, hF.slots, h.failed, hF.mem, hF.ownLive,
-    hF.table, hF.outs⟩
+    (fun _ hz ↦ h.not_own hz) (fun b hb ↦ h.live b (List.mem_append_left _ hb))
+    (LoopEntry.disjoint_append_iff.mp h.disj).1 hO.held hw
+    (fun i hi ↦ .inl (.inr hi)) hpc2
+  exact .inr ⟨own', σ', hsub, hF.base, h.pass, h.passE, hF.slots, h.failed, hF.env,
+    ⟨w, es'', hF.objs⟩, hF.ownLive, hF.disj, hF.held⟩
 
 /-! ## The frees -/
 

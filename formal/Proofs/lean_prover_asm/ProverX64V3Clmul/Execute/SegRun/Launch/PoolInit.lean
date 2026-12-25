@@ -13,8 +13,7 @@ public meta import ProverX64V3Clmul.Runtime.DispKit.InitCall
 `segments::run` can be its first dispatch: at `POOL`'s test (2024) the code then calls
 `OnceLock<&Pool>::initialize` (4380 to 4381, back at 4382) and jumps to the lock (2028).
 
-- One thread: the path never reads `POOL`, and `HeadInv` asks no pool, so `launch_serial` covers it as it
-  is, its `HeadInv` from `HeadInvU.headInv_one`.
+- One thread: no launch has it (`threads_two_of_launch`).
 - Two threads or more: `seg_disp_uninit`, from `Launch` through the setup to a stop or the dispatch's end
   (`AtDoneK`), against the head's data after the setup (`SetupHead`).
 

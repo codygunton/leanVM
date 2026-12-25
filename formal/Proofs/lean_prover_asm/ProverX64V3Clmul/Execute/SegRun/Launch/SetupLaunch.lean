@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.DispatchRt
 /-!
 # `segments::run` part (c): the head's facts at `Launch` with the pool not set up (x86-64)
 
-`seg_disp_uninit` (`Launch/PoolInit`) and, with one thread, `launch_serial` (by `HeadInvU.headInv_one`) take the kit's
+`seg_disp_uninit` (`Launch/PoolInit`) takes the kit's
 facts at the segments' dispatch before the pool's setup, `HeadInvU`. `headInvU_launch` gives them from the cut
 `Launch`, the entry's precondition and the state before the setups there, for the kit's context `segCtx`
 (`Launch/Frame`):
@@ -130,8 +130,7 @@ theorem setupOk_of_env (so : Sofar c σ lv tb d) {X : DispPool} (hE : c.E = setu
   have h := so.pool
   rwa [hE] at h
 
-/-- **The kit's facts at `Launch` before the pool's setup**, for `seg_disp_uninit`, and with one thread for
-`launch_serial` (`HeadInvU.headInv_one`). -/
+/-- **The kit's facts at `Launch` before the pool's setup**, for `seg_disp_uninit`. -/
 theorem headInvU_launch {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {st : MachineState}
     (hLa : Launch c s t yp p n es' bl own σ tb st)

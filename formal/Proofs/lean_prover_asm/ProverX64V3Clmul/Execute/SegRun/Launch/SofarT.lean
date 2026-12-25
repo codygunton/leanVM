@@ -95,6 +95,7 @@ variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb'
 (`Wable`), `TABLE`'s memory of the table it leaves (`tb'`, a `TableStep` from the `tb` at the
 call, in place after it: `htb'`) and bytes `Wp` the pool's environment may write (`hWpW`); the pool's
 environment holds after it (`hpool'`), reads no new byte (`hreads`), needs no new block (`hneeds`);
+`Wp` is no read-only byte (`hWpR`), and what a dispatch then writes is off the read-only regions (`hdo'`);
 each block live after it and not before was handed out (`hnew`); the live blocks after it are the
 call's `nb` (none live before nor the table's: `hnbN`), the ones live before and the blocks of the
 table it built (none live before: `htN`). `TABLE` at the entry (`htb0`, `SegRunPre.table`). -/
@@ -107,6 +108,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hpool' : c.E.Ok σ' (c.virt m'.dmem) c.threads)
     (hreads : ∀ q, c.E.reads (c.virt m'.dmem) q → c.E.reads (c.virt d) q)
     (hneeds : ∀ b, c.E.needs (c.virt m'.dmem) b → c.E.needs (c.virt d) b)
+    (hWpR : ∀ q, RoByte c q → ¬ Wp q) (hdo' : DispOff c m'.dmem)
     (hpost : RtPost c.rt S' σ σ' G m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hhole : HoleKept m m')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
@@ -180,7 +182,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     ⟨StackOk.of_same h.rtPre.1 rfl hk, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
     fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_, fun q hq ht ↦ ?_,
-    fun b hb i hi ↦ ?_⟩
+    fun b hb i hi ↦ ?_, fun q hq ↦ ?_, hdo'⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp
@@ -316,6 +318,26 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · rcases hbadb b ((hlive b).2 (.inr (.inr hb))) (htN b hb) i hi with h1 | h1
       · exact h.own _ h1
       · exact .inr (.inl (unm0 _ h1))
+  · -- image
+    obtain ⟨h1, h2, h3⟩ := h.image q hq
+    obtain ⟨k1, k2, k3, k4⟩ := h.ro_quiet hq
+    have ht : ¬ TableMem tb' q := by
+      rintro (ht | ⟨g, e, x, hx, hin⟩)
+      · exact h2 (.inl ht)
+      by_cases hxo : x ∈ σ.live
+      · by_cases hs : tb.isSome
+        · exact h2 (.inr ⟨g, (hstep hs).symm.trans e, x, hx, hin⟩)
+        · exact htN x (by rw [Option.not_isSome_iff_eq_none.mp hs, e]; exact hx) hxo
+      · exact (hbad x (table_live htb' e hx) hxo q hin).1 ⟨k1, k2⟩
+    refine ⟨h1, ht, (hso q fun hR' ↦ ?_).trans h3⟩
+    rcases hR' with hR' | hR' | hR' | hR'
+    · exact k1 hR'
+    · exact k4 (.inl (hsc q hR'))
+    · rcases hG q hR' with hw | hw | hw
+      · exact k4 hw
+      · exact ht hw
+      · exact hWpR q hq hw
+    · exact isSome_isNone k2 hR'
 
 /-- **`Sofar` across a call that may build `TABLE`** (`Sofar.callE` with no `Wp`): the pool's
 environment kept, as the callee writes none of what the pool reads (the pool reads good bytes, off
@@ -367,7 +389,8 @@ theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       · exact isSome_isNone (hrg q hq).1.2 hR
   refine h.callE rfl hsc (Wp := fun _ ↦ False) (fun p hp ↦ (hG p hp).imp_right .inl)
     (fun _ h ↦ h.elim) htb0 hstep htb' ?_ (fun q hq ↦ (c.E.reads_frame _ _ hrd q).mp hq)
-    (fun b hb ↦ c.E.needs_frame _ _ b hrd hb) hpost' hgift hhole hnew hnbN htN hlive
+    (fun b hb ↦ c.E.needs_frame _ _ b hrd hb)
+      (fun _ _ h ↦ h) (h.dispOff.agree hrd) hpost' hgift hhole hnew hnbN htN hlive
   refine c.E.keep σ σ' (c.virt m.dmem) (c.virt m'.dmem) c.threads h.pool hk hrd
     (fun b hb _ ↦ (hlive b).2 (.inr (.inl hb))) (fun b hb hn ↦ ?_) (fun q _ ho ↦ hgift q ho)
     (fun p hp hn ↦ hhole p hp hn)

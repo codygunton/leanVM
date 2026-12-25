@@ -104,7 +104,12 @@ theorem Sofar.freesW (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : �
       fresh := fun x hx ↦ ?_
       reads := fun q hq ↦ ?_
       tabReads := fun q hq ↦ h.tabReads q ((c.E.reads_frame _ _ hR q).mp hq)
-      tabSrc := h.tabSrc }
+      tabSrc := h.tabSrc
+      image := h.image_agree fun q hq ↦ by
+        obtain ⟨h1, h2, -, h4⟩ := h.ro_quiet hq
+        exact hf.get_eq h1 (fun hs ↦ h4 (hWl q hs))
+          (fun ⟨b, hbs, hin⟩ ↦ h4 (.inr ⟨b, List.mem_append_right _ (hb b hbs), hin⟩)) h2
+      dispOff := h.dispOff.agree hR }
   · -- memory outside the allowed bytes is the entry's
     refine (show d'.get? p = d.get? p from hf.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
     have key : c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p →

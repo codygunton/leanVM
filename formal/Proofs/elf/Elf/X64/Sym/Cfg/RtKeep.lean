@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtPost
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
@@ -19,7 +20,7 @@ with the contracts is `rtRel`, `rtRel_cases`, `RtPostFree` and the lemmas from `
 
 - `KeptRel.getRt`, `KeptRel.isNoneRt`: a byte outside `R` is still data memory; a byte that is none was
   none before or lies in `R`.
-- `RtPost.regs`, `.keep`, `.keepFree`: what a call keeps; `RtPost.inv`, `.apart`, `.frame`, `.owns`, `.got`
+- `RtPost.regs`, `.keep`, `.keepFree`: what a call keeps; `RtPost.inv`, `.apart`, `.frame`, `.owns`, `.got` (`RtPost.lean`)
   its other clauses. `rtPost_saved`, `rtPostFree_saved`, `dispatch_saved`: the first clause of the
   function's own postcondition. `freePre_live`: what `free` asks.
 - `CallEff.of_rt`, `.of_rt_free`, `.of_rt_in`, `.of_rt_mix`, `fresh2_rt`: `CallEff.of_rtpost` and its
@@ -147,23 +148,6 @@ theorem saved_rt {R : BitVec 64 → Prop} (K : BitVec 64 → Prop) (h : SavedRel
 theorem freePre_live {n : Nat} (h : RtPre rt S σ m) (hl : (m.regs.get64 .rdi, n) ∈ σ.live)
     (_hoff : ∀ i < n, ¬scratchRet m S (m.regs.get64 .rdi + BitVec.ofNat 64 i)) : FreePre rt S σ n m :=
   ⟨h, .inr ⟨hl, (h.2.2.1.2.2 _ hl).1, (h.2.2.1.2.2 _ hl).2.1⟩⟩
-
-theorem _root_.ProverAsm.Runtime.RtPost.inv (h : RtPost rt S σ σ' G m m') : rt.Inv σ' m'.dmem := h.2.1
-
-theorem _root_.ProverAsm.Runtime.RtPost.apart (h : RtPost rt S σ σ' G m m') : LiveApart σ' m'.dmem := h.2.2.1
-
-theorem _root_.ProverAsm.Runtime.RtPost.frame (h : RtPost rt S σ σ' G m m') :
-    SameOutside m.dmem m'.dmem (fun p => σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) :=
-  h.2.2.2.1
-
-theorem _root_.ProverAsm.Runtime.RtPost.owns (h : RtPost rt S σ σ' G m m') :
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p := h.2.2.2.2.1
-
-theorem _root_.ProverAsm.Runtime.RtPost.got (h : RtPost rt S σ σ' G m m') : GotSlots σ' m'.dmem :=
-  h.2.2.2.2.2.1
-
-theorem _root_.ProverAsm.Runtime.RtPost.threads (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' :=
-  h.2.2.2.2.2.2
 
 end
 
