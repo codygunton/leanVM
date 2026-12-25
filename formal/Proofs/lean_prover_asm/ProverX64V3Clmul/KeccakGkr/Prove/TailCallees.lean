@@ -10,7 +10,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the C library:
 
 - the allocator's Rust entries `__rust_alloc` and `__rust_alloc_zeroed` (`Scratch::new`):
-  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), stated there and not proved yet;
+  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), proved in
+  `ProverAsm/Runtime/X64/RustAlloc.lean` and `RustAllocZeroed.lean`;
 - `FiatShamirState::duplex` and the transcript's `do_reserve_and_handle` (the inlined
   `add_scalar`): `TranscriptTier.DuplexSpec`, `TranscriptTier.ReserveSpec`;
 - `eq_table` (the segment's): `Mle.EqTab.EqTableSpec`;

@@ -18,16 +18,15 @@ R14, RBX and a slot (a frame of 32 bytes with the callee's return slot), then:
   that fails or `out` is null it returns `0`, else it calls `memset(out, 0, size)` and returns
   `out`.
 
-`entry_step`: from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec`
-and `MemsetSpec` with 32 bytes less (the frame and the return address), the function returns as
-`RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`) states (`Done`). It takes
-one premise that `RustAllocZeroedSpec` does not have, `h16`: `align` is at most `16` when
-`align ≤ size`. The code tests `align ≤ size` alone before the tail call, and `calloc`'s block is
-aligned only to each power of two up to `16` and at most the size (`MallocAligned`). So this file
-does not prove `RustAllocZeroedSpec` as stated (issue #17). The callees take the size unchanged
-(`calloc` with `size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The
-walks write only their frame, data memory at the entry, `memset` writes the block and its scratch
-stack, and the C library's contracts state `HoleKept`, so the function leaves the hole alone.
+`rust_alloc_zeroed_spec`: `RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`)
+from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec` and
+`MemsetSpec` with 32 bytes less (the frame and the return address). The code tests `align ≤ size`
+alone before the tail call, and `calloc`'s block is aligned only to each power of two up to `16` and
+at most the size (`MallocAligned`), so `RustAllocZeroedSpec` takes `align` at most `16` when
+`align ≤ size` (`entry_step`'s `h16`, issue #17). The callees take the size unchanged (`calloc` with
+`size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The walks write only
+their frame, data memory at the entry, `memset` writes the block and its scratch stack, and the C
+library's contracts state `HoleKept`, so the function leaves the hole alone.
 
 The proof follows `RustAlloc.lean`: the cuts `entry` (the frame, the GOT slots of `calloc`,
 `posix_memalign` and `memset`), `post`, after the call of `posix_memalign`, and `post2`, after the
@@ -952,8 +951,18 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
 
 end
 
+/-- **`__rust_alloc_zeroed` meets `RustAllocZeroedSpec`**, from `calloc`'s contract with the same
+stack, and `posix_memalign`'s and `memset`'s with 32 bytes less. -/
+theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+    (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec Sp)
+    (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
+  rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩
+  rw [show Kraken.label! rustAllocZeroedLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  exact Eventually.mono (entry_step hp hcal hpm hms hS hpre hn hdf hj h16) fun _ h => h
+
 end
 
 #guard_axioms entry_step
+#guard_axioms rust_alloc_zeroed_spec
 
 end ProverAsm.Runtime.X64.RustAllocZeroed
