@@ -426,6 +426,12 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
 
+/-- **An empty links' table was empty before, at the same static group**: the `Mem` at `ma`, from memory
+`d` to `d'`; so what the caller knows of the group (`EmptyGroupOk`) still concerns it after. -/
+def LinksKept (ma : BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ ctrl : BitVec 64, WordAt d' (ma + 696#64) 8 ctrl.toNat → WordAt d' (ma + 704#64) 8 0 →
+    WordAt d (ma + 696#64) 8 ctrl.toNat ∧ WordAt d (ma + 704#64) 8 0
+
 /-- **`walk::<Mem>`'s return**, all but the hole: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to
 own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
@@ -433,7 +439,7 @@ error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build: `TA
 state `tb` at the entry to `tb'`, its new blocks `tn`, none empty, as a next call's precondition
 asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
-`bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
+`bl'`, the links' table empty only if it was, at the same group (`LinksKept`); on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
 and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
 def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
@@ -451,7 +457,8 @@ def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : R
           ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) (m1, r1, ks1)
             (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) bl' ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
-          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
+          LinksKept (reg m .rdx) m.dmem m'.dmem
       | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ RunTaken m'.dmem (reg m .rcx) ∧
           ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
             MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧

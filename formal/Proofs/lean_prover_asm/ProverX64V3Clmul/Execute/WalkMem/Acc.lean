@@ -61,6 +61,29 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   live : LiveSwap a.σ0 s.σ a.bl0 (heldBlocks a s eb)
   src : ∀ b ∈ heldBlocks a s eb, b ∈ a.bl0 ∨ ∀ i < b.2, Origin c a (b.1 + BitVec.ofNat 64 i)
   errNew : ∀ b ∈ eb, b ∉ tableNew a.tb0 s.tb
+  /-- The links' table empty now was empty at the entry, at the same static group. -/
+  links : s.hm.t.mask = 0 → WordAt c.m0.dmem (c.ma + 696#64) 8 s.hm.ctrl.toNat ∧
+    WordAt c.m0.dmem (c.ma + 704#64) 8 0
+
+/-- The header's words of an empty links' table. -/
+theorem memFull_emptyWords {d : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
+    (h : MemFullAt d ma hm x) (h0 : hm.t.mask = 0) :
+    WordAt d (ma + 696#64) 8 hm.ctrl.toNat ∧ WordAt d (ma + 704#64) 8 0 := by
+  have e : ma + 696#64 + 8#64 = ma + 704#64 := by rw [BitVec.add_assoc]; rfl
+  have hmask := h.mem.links.hdr.mask
+  rw [e, h0] at hmask
+  exact ⟨h.mem.links.hdr.ptr, hmask⟩
+
+/-- **`LinksKept` at the walk's end**, from the objects held there and `Acc.links`. -/
+theorem memFull_linksKept {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
+    (h : MemFullAt d' ma hm x) (hl : hm.t.mask = 0 → WordAt d (ma + 696#64) 8 hm.ctrl.toNat ∧
+      WordAt d (ma + 704#64) 8 0) : LinksKept ma d d' := by
+  intro ctrl h1 h2
+  have e : ma + 696#64 + 8#64 = ma + 704#64 := by rw [BitVec.add_assoc]; rfl
+  have hmask := h.mem.links.hdr.mask
+  rw [e] at hmask
+  obtain rfl : ctrl = hm.ctrl := BitVec.eq_of_toNat_eq (h1.2.symm.trans h.mem.links.hdr.ptr.2)
+  exact hl (hmask.2.symm.trans h2.2)
 
 variable [Host] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
 
@@ -207,7 +230,8 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
     have hap := (hon.held.offTable b (List.mem_append_right _ hb1)).2 x hx b hbx
     have := hon.held.pos b hb1
     unfold Apart at hap; omega
-  refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_, fun b hb hbt ↦ ?_⟩
+  refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_, fun b hb hbt ↦ ?_,
+    fun h0 ↦ by rw [(hst.mask h0).2]; exact h.links (hst.mask h0).1⟩
   · -- memory
     refine frame_absorb (G' := InRegions s.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h.frame hst.frame).mono (fun p hp ↦ ?_) (fun _ h ↦ h))

@@ -39,7 +39,7 @@ theorem On.congr (h : On c s L m) (hd : m'.dmem = m.dmem) (hr : rspOf m' = rspOf
 
 /-- **The run since the entry at another machine** of the same memory. -/
 theorem Acc.congr (h : Acc c a s eb m) (hd : m'.dmem = m.dmem) : Acc c a s eb m' :=
-  ⟨h.start, h.frame.congr hd, h.table, h.live, h.src, h.errNew⟩
+  ⟨h.start, h.frame.congr hd, h.table, h.live, h.src, h.errNew, h.links⟩
 
 /-- `Held` does not read the step count. -/
 theorem Held.withSteps {d : DataMem} (h : Held c s d) (n : Nat) :
@@ -54,7 +54,7 @@ theorem On.withSteps (h : On c s L m) (n : Nat) : On c { s with r := { s.r with 
 /-- `Acc` does not read the step count. -/
 theorem Acc.withSteps (h : Acc c a s eb m) (n : Nat) :
     Acc c a { s with r := { s.r with steps := n } } eb m :=
-  ⟨h.start, h.frame, h.table, h.live, h.src, h.errNew⟩
+  ⟨h.start, h.frame, h.table, h.live, h.src, h.errNew, h.links⟩
 
 end
 
