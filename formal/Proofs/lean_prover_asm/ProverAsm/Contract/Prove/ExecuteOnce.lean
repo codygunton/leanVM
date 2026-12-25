@@ -20,8 +20,9 @@ the serial run `Execute.executeOnce`, which is never `None`.
   the pool ready or not yet set up), the plan well formed (`PW`), the process's environment (`NP`);
   the `Vec` of lanes empty with any capacity (the rerun gets the first run's buffer); the segments
   flag in the byte above the return address (written by none, apart from the environment's reads
-  with the slot and the `Vec`, `EnvApart`); the read-only data `segments::run` reads
-  (`ExecOnceStatics`, as `StartPre` takes `StartStatics`) apart from the call's stack and objects.
+  with the slot and the `Vec`, `EnvApart`); the read-only data `segments::run` reads and
+  `execute_once`'s own (`ExecOnceStatics`, as `StartPre` takes `StartStatics`) apart from the call's
+  stack and objects.
 * `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot and the `Vec`,
   the hole left alone, the environment `NP` kept, the pool ready, the environment reading only
   what it read or the runtime's (`EnvGrown`); every live block still live but
@@ -62,7 +63,8 @@ environment (`ProveFrame`, `ProveState` or `ProveStateUninit`, `EnvApart`, `PW`,
 R9 of length `0` and any capacity, its buffer (`vecBlock 200`) live, none of the scratches' lines and
 off the call's stack;
 the flag's byte apart from the runtime's memory and the call's stack; the read-only data
-`segments::run` reads (`ExecOnceStatics`) apart from the call's stack and those objects. -/
+`segments::run` reads and `execute_once`'s own (`ExecOnceStatics`) apart from the call's stack and
+those objects. -/
 def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)

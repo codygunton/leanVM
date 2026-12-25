@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Image
+public import ProverX64V3Clmul.Execute.ExecOnce.Format
 
 /-!
 # The read-only data `segments::run` reads, as `execute_once` carries them
@@ -9,7 +10,9 @@ public import ProverX64V3Clmul.Execute.ExecOnce.Image
 read-only data that `segments::run` and its callees read (`SegRunImage`), and where they lie. Each
 region of `segRunImageRegions` is data memory, does not wrap around, is apart from the GOT slots,
 is none of the runtime's, and is `Apart` from the stack `stk`, the caller's objects `objs`, every
-live block and `TABLE`. `execute_once`'s contract is to take it the way `StartPre` takes
+live block and `TABLE`. It also holds `execute_once`'s own read-only data (`ExecOnceRo`, the regions
+`execOnceRoRegions`: the "given twice" template), with the same placement facts. `execute_once`'s
+contract is to take it the way `StartPre` takes
 `StartStatics`. Its proof carries the data to `segments::run`'s call by `ExecOnceStatics.frame`,
 and `SegRunPlaced.of_statics` (`ExecOnce/Placed.lean`) turns them into `segments::run`'s
 `SegRunImage` and `SegRunPlaced` there.
@@ -17,9 +20,9 @@ and `SegRunPlaced.of_statics` (`ExecOnce/Placed.lean`) turns them into `segments
 - `RegionIn r r'`: the range `r` lies inside `r'`; `apart_regionIn`: apart from `r'`, apart from
   `r`.
 - `ExecOnceStatics.frame`: kept in memory that keeps the mapped bytes mapped and agrees on the
-  regions, the runtime owning nothing new there, every new live block apart from the regions, a
-  smaller stack, and each new object inside the old stack, an old object, or apart from the
-  regions.
+  regions (`staticRegions`: the image's and `execute_once`'s own), the runtime owning nothing new
+  there, every new live block apart from the regions, a smaller stack, and each new object inside
+  the old stack, an old object, or apart from the regions.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -45,6 +48,25 @@ theorem apart_regionIn {a : BitVec 64} {n : Nat} {r r' : Region} (h : Apart a n 
   unfold RegionIn at hw
   omega
 
+/-- `execute_once`'s own read-only data: the "given twice" template (`format_inner`'s, `Fmt0`). -/
+def execOnceRoRegions [Kraken.Labels] : List Region :=
+  [(addrOf twiceTemplateLabel, twiceTemplateBytes.length)]
+
+/-- Every region the statics place: the image's and `execute_once`'s own. -/
+def staticRegions [Kraken.Labels] : List Region := segRunImageRegions ++ execOnceRoRegions
+
+/-- **`execute_once`'s own read-only data, where they lie**: the template's bytes, each region of
+`execOnceRoRegions` not wrapping around, none of the runtime's, apart from the stack, the objects and
+every live block. -/
+structure ExecOnceRo [Kraken.Labels] (σ : RtState) (d : DataMem) (stk : Region) (objs : List Region) :
+    Prop where
+  tmpl : BytesAt d (addrOf twiceTemplateLabel) twiceTemplateBytes
+  noWrap : ∀ r ∈ execOnceRoRegions, NoWrap r.1 r.2
+  notOwned : NotOwned σ execOnceRoRegions
+  offStack : ∀ r ∈ execOnceRoRegions, Apart r.1 r.2 stk.1 stk.2
+  offObjs : ∀ r ∈ execOnceRoRegions, ∀ o ∈ objs, Apart r.1 r.2 o.1 o.2
+  offLive : ∀ r ∈ execOnceRoRegions, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2
+
 /-- **The read-only data `segments::run` reads, where they lie**, the runtime at `σ`, the stack
 `stk`, the caller's objects `objs`: what they hold (`SegRunImage`), and each region of
 `segRunImageRegions` data memory, not wrapping around, apart from the GOT slots, none of the
@@ -60,6 +82,14 @@ structure ExecOnceStatics [Host] (σ : RtState) (d : DataMem) (stk : Region) (ob
   offObjs : ∀ r ∈ segRunImageRegions, ∀ o ∈ objs, Apart r.1 r.2 o.1 o.2
   offLive : ∀ r ∈ segRunImageRegions, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2
   offTable : ∀ r ∈ segRunImageRegions, Apart r.1 r.2 (addrOf tableLabel) tableBytes
+  ro : ExecOnceRo σ d stk objs
+
+/-- The `i`th byte of a range that does not wrap around is in it. -/
+theorem inRange_of_lt {a : BitVec 64} {n i : Nat} (_ : NoWrap a n) (hi : i < n) :
+    InRange a n (a + BitVec.ofNat 64 i) := by
+  show ((a + BitVec.ofNat 64 i) - a).toNat < n
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
 /-- **The data kept**: from `d` to memory `d'` that keeps the mapped bytes mapped and agrees on
 the regions; from the runtime at `σ` to `σ'`, owning nothing new in the regions, each new live
@@ -67,26 +97,48 @@ block apart from them; to a stack `stk'` inside `stk` and objects `objs'`, each 
 `objs`, or apart from the regions. -/
 theorem ExecOnceStatics.frame [Host] {σ σ' : RtState} {d d' : DataMem} {stk stk' : Region}
     {objs objs' : List Region} (h : ExecOnceStatics σ d stk objs) (hk : Kept d d')
-    (hd : ∀ p, InRegions segRunImageRegions p → d'.get? p = d.get? p)
-    (hown : ∀ p, σ'.own p → σ.own p ∨ ¬ InRegions segRunImageRegions p)
-    (hlive : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ r ∈ segRunImageRegions, Apart r.1 r.2 b.1 b.2)
+    (hd : ∀ p, InRegions staticRegions p → d'.get? p = d.get? p)
+    (hown : ∀ p, σ'.own p → σ.own p ∨ ¬ InRegions staticRegions p)
+    (hlive : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ r ∈ staticRegions, Apart r.1 r.2 b.1 b.2)
     (hstk : RegionIn stk' stk)
     (hobj : ∀ o ∈ objs', RegionIn o stk ∨ o ∈ objs ∨
-      ∀ r ∈ segRunImageRegions, Apart r.1 r.2 o.1 o.2) :
-    ExecOnceStatics σ' d' stk' objs' where
-  image := h.image.of_agree hk hd
-  mapped := fun r hr i hi ↦ hk _ (h.mapped r hr i hi)
-  noWrap := h.noWrap
-  got := h.got
-  notOwned := fun p hp ho ↦ (hown p ho).elim (h.notOwned p hp) fun hn ↦ hn hp
-  offStack := fun r hr ↦ apart_regionIn (h.offStack r hr) hstk
-  offObjs := fun r hr o ho ↦ by
-    rcases hobj o ho with hw | ho' | hap
-    · exact apart_regionIn (h.offStack r hr) hw
-    · exact h.offObjs r hr o ho'
-    · exact hap r hr
-  offLive := fun r hr b hb ↦ (hlive b hb).elim (h.offLive r hr b) fun hap ↦ hap r hr
-  offTable := h.offTable
+      ∀ r ∈ staticRegions, Apart r.1 r.2 o.1 o.2) :
+    ExecOnceStatics σ' d' stk' objs' := by
+  have mI : ∀ {r}, r ∈ segRunImageRegions → r ∈ staticRegions := List.mem_append_left _
+  have mR : ∀ {r}, r ∈ execOnceRoRegions → r ∈ staticRegions := List.mem_append_right _
+  have iI : ∀ {p}, InRegions segRunImageRegions p → InRegions staticRegions p :=
+    fun ⟨r, hr, hq⟩ ↦ ⟨r, mI hr, hq⟩
+  have iR : ∀ {p}, InRegions execOnceRoRegions p → InRegions staticRegions p :=
+    fun ⟨r, hr, hq⟩ ↦ ⟨r, mR hr, hq⟩
+  have tnw := h.ro.noWrap _ (List.mem_singleton_self _)
+  refine
+    { image := h.image.of_agree hk fun p hp ↦ hd p (iI hp)
+      mapped := fun r hr i hi ↦ hk _ (h.mapped r hr i hi)
+      noWrap := h.noWrap
+      got := h.got
+      notOwned := fun p hp ho ↦ (hown p ho).elim (h.notOwned p hp) fun hn ↦ hn (iI hp)
+      offStack := fun r hr ↦ apart_regionIn (h.offStack r hr) hstk
+      offObjs := fun r hr o ho ↦ by
+        rcases hobj o ho with hw | ho' | hap
+        · exact apart_regionIn (h.offStack r hr) hw
+        · exact h.offObjs r hr o ho'
+        · exact hap r (mI hr)
+      offLive := fun r hr b hb ↦ (hlive b hb).elim (h.offLive r hr b) fun hap ↦ hap r (mI hr)
+      offTable := h.offTable
+      ro :=
+        { tmpl := fun i hi ↦ by
+            rw [hd _ (iR ⟨_, List.mem_singleton_self _, inRange_of_lt tnw hi⟩)]
+            exact h.ro.tmpl i hi
+          noWrap := h.ro.noWrap
+          notOwned := fun p hp ho ↦ (hown p ho).elim (h.ro.notOwned p hp) fun hn ↦ hn (iR hp)
+          offStack := fun r hr ↦ apart_regionIn (h.ro.offStack r hr) hstk
+          offObjs := fun r hr o ho ↦ by
+            rcases hobj o ho with hw | ho' | hap
+            · exact apart_regionIn (h.ro.offStack r hr) hw
+            · exact h.ro.offObjs r hr o ho'
+            · exact hap r (mR hr)
+          offLive := fun r hr b hb ↦
+            (hlive b hb).elim (h.ro.offLive r hr b) fun hap ↦ hap r (mR hr) } }
 
 end
 
