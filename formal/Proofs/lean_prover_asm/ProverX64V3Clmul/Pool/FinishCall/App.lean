@@ -155,7 +155,7 @@ values `A`:
   too for a table of a chunk or more (`offsB`; an empty `Vec`'s pointer is in no block), a table's
   chunks' `Vec`s ending below `2 ^ 64` for one of a chunk or more (`vecNw`);
 - `Reads` `Calm`; the `RowSet`'s words, the vtables' slots, the statics, `IN_TASK`, `WORKER_ID`,
-  `IN_TASK`'s TLS descriptor, the pool's memory and the workers' cells in no live block; the cells
+  `IN_TASK`'s TLS descriptor and the workers' cells in no live block; the cells
   no GOT slot's; the `RowSet`'s words apart from the other fixed bytes; the vtables' slots and the
   TLS descriptor's offset word; each byte of the pool's memory in a live block none of the
   `RowSet`'s or `Bs` (`poolBlk`: the pool's own heap blocks). -/
@@ -207,7 +207,7 @@ structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
   noLive : ∀ q, (∃ tb : Tbl, InRange (rows + BitVec.ofNat 64 tb.H) 32 q ∨
       InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange it 1 q ∨ InRange cell 8 q ∨
-    InRange (addrOf inTaskTlsld) 16 q ∨ (2 ≤ T ∧ ∃ p wp, PoolAt p wp T d ∧ PoolMem p wp T d q) ∨
+    InRange (addrOf inTaskTlsld) 16 q ∨
     (∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q) → ¬ InLive σ q
   poolBlk : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
     ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs
@@ -647,7 +647,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
           rcases Nat.eq_zero_or_pos (lines i).2 with h0' | h0'
           · simp [InRange, lineBlock, h0'] at hline
           · exact h0'
-        exact ha.noLive q (.inr (.inr (.inr (.inr (.inr (.inr ⟨i, hi, hq⟩)))))) ⟨_, hl0 hpos, hline⟩
+        exact ha.noLive q (.inr (.inr (.inr (.inr (.inr ⟨i, hi, hq⟩))))) ⟨_, hl0 hpos, hline⟩
       · exact hdis j hj e q (.inl hq) (.inr hline)
   have cellM1 : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
       m1.dmem.get? q = m2.get? q := fun i hi q hq ↦ by
@@ -667,8 +667,8 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       hc.itLow⟩
   -- The fixed bytes.
   have fixD : ∀ q, (A.G σ' R rows pp base L tbk cell T w0 p wp tbs off l2).Fixed m1.dmem q →
-      (A.Reads rows base L cell q ∨ InRange it 1 q ∨ (2 ≤ T ∧ PoolMem p wp T d q)) ∧ ¬ InLive σ q := by
-    rintro q (⟨tb, hq | hq⟩ | hq | hq | hq | hq | ⟨hT, hq⟩)
+      (A.Reads rows base L cell q ∨ InRange it 1 q) ∧ ¬ InLive σ q := by
+    rintro q (⟨tb, hq | hq⟩ | hq | hq | hq | hq)
     · exact ⟨.inl (.inl (hdr_rows ha.sfNw tb hq)), ha.noLive q (.inl ⟨tb, .inl hq⟩)⟩
     · exact ⟨.inl (.inr (.inr (.inl ⟨tb, hq⟩))), ha.noLive q (.inl ⟨tb, .inr hq⟩)⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inr (.inl hq))))), ha.noLive q (.inr (.inl hq))⟩
@@ -676,17 +676,12 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       exact ⟨.inr (.inl hq'), ha.noLive q (.inr (.inr (.inl hq')))⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inr (.inr (.inl hq)))))), ha.noLive q (.inr (.inr (.inr (.inl hq))))⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inl hq)))), ha.noLive q (.inr (.inr (.inr (.inr (.inl hq)))))⟩
-    · have hq' := (poolIff hT q).mp hq
-      exact ⟨.inr (.inr ⟨hT, hq'⟩), ha.noLive q (.inr (.inr (.inr (.inr (.inr (.inl
-        ⟨hT, p, wp, (hpp hT).1.pre.pool, hq'⟩))))))⟩
-  have fixSt : ∀ q, (A.Reads rows base L cell q ∨ InRange it 1 q ∨ (2 ≤ T ∧ PoolMem p wp T d q)) →
+  have fixSt : ∀ q, (A.Reads rows base L cell q ∨ InRange it 1 q) →
       (d.get? q).isSome ∧ OffRt σ T tbs off lines q ∧ ¬ InRegions (h0.block 200) q ∧ ¬ stk R S q := by
-    rintro q (hq | hq | ⟨hT, hq⟩)
+    rintro q (hq | hq)
     · have hq' := rd hq
       exact ⟨hq'.1.m, hq'.1.off, hq'.2.1, hq'.1.stk⟩
     · rw [eq_of_inRange_one hq]; exact ⟨itm, itOff, itSt.2.1, itSt.2.2.2⟩
-    · obtain ⟨hm, ho, hst, -, hstk, -⟩ := poolSt hT q hq
-      exact ⟨hm, ho, hst, hstk⟩
   have fixOut : ∀ q, (d.get? q).isSome → ¬ RtMem σ T lines d q → ¬ InRegions (h0.block 200) q →
       ¬ stk R S q → ¬ InLive σ q → GotApart q 1 →
       (m1.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InLive σ' q ∧ ¬ scratchRet m1 (Sap + 224) q ∧
@@ -820,7 +815,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
           obtain ⟨hm, ho, hst, hstk⟩ := fixSt q hcls
           exact fixOut q hm (not_rtMem ho hm) hst hstk hl ho.2.1
         · obtain ⟨hm, hr, hst, -, hstk, -⟩ := cellSt i hi q hcell
-          exact fixOut q hm hr hst hstk (ha.noLive q (.inr (.inr (.inr (.inr (.inr (.inr ⟨i, hi, hcell⟩)))))))
+          exact fixOut q hm hr hst hstk (ha.noLive q (.inr (.inr (.inr (.inr (.inr ⟨i, hi, hcell⟩))))))
             (ha.cellGot i hi q hcell)
       hdrApart := fun tb q hq ↦ by
         obtain ⟨h1, h2, h3, h4⟩ := ha.hdrApart tb q hq
@@ -829,6 +824,11 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
         exact hcq.1.pool hT p wp (hpp hT).1.pre.pool ((poolIff hT q).mp hpm1)
       scrApart := fun q ⟨hT, i, hi, hsc⟩ hfx ↦ by
         obtain ⟨hm, ho, -, -⟩ := fixSt q (fixD q hfx).1
+        rcases hsc with hsc | hsc
+        · exact ho.2.2 i hi (.inl hsc)
+        · exact not_rtMem ho hm (R2.newLines i hi q hsc)
+      scrPool := fun q ⟨hT, i, hi, hsc⟩ ⟨_, hpm1⟩ ↦ by
+        obtain ⟨hm, ho, -, -, -, -⟩ := poolSt hT q ((poolIff hT q).mp hpm1)
         rcases hsc with hsc | hsc
         · exact ho.2.2 i hi (.inl hsc)
         · exact not_rtMem ho hm (R2.newLines i hi q hsc)

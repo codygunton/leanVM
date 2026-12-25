@@ -117,8 +117,8 @@ structure AppRo (d : DataMem) : Prop where
   xtlsNw : NoWrap (addrOf inTaskTlsld) 16
   xtlsOff : WordAt d (addrOf inTaskTlsld + 8#64) 8 0
 
-/-- **The fixed bytes `RowSet::append` keeps** (`AppSite`'s `noLive` but for the pool's memory,
-`cellGot`, `hdrApart`): the `RowSet`'s words, the vtables' `call` slots, the statics, `IN_TASK`,
+/-- **The fixed bytes `RowSet::append` keeps** (`AppSite`'s `noLive`, `cellGot`, `hdrApart`): the
+`RowSet`'s words, the vtables' `call` slots, the statics, `IN_TASK`,
 `WORKER_ID`, `IN_TASK`'s TLS descriptor and the workers' `SCRATCH` cells in no live block; the cells
 off the GOT slots; the `RowSet`'s words none of the vtables' slots, the statics, `WORKER_ID` or the
 TLS descriptor. -/
@@ -134,9 +134,8 @@ structure AppFixed (σ : RtState) (it cell : BitVec 64) (T : Nat) (tbs : Nat →
       ¬ InRange (addrOf inTaskTlsld) 16 q
 
 /-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
-`OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s and `sfNw`; the pool's memory in no live
-block (`noLivePool`); each byte of the pool's memory in a live block none of the `RowSet`'s or `Bs`
-(`poolBlk`); and `RsWords`, `OutWords`. -/
+`OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s and `sfNw`; each byte of the pool's
+memory in a live block none of the `RowSet`'s or `Bs` (`poolBlk`); and `RsWords`, `OutWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -153,7 +152,6 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
-  noLivePool : ∀ q, (2 ≤ T ∧ ∃ p wp, PoolAt p wp T d ∧ PoolMem p wp T d q) → ¬ InLive σ q
   poolBlk : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
     ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs
 
@@ -200,15 +198,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   srcB := hv.srcB
   offsB := ho.offsB
   calm := hr.calm
-  noLive q hq := by
-    rcases hq with h1 | h2 | h3 | h4 | h5 | h6 | h7
-    · exact hfx.noLive q (.inl h1)
-    · exact hfx.noLive q (.inr (.inl h2))
-    · exact hfx.noLive q (.inr (.inr (.inl h3)))
-    · exact hfx.noLive q (.inr (.inr (.inr (.inl h4))))
-    · exact hfx.noLive q (.inr (.inr (.inr (.inr (.inl h5)))))
-    · exact hr.noLivePool q h6
-    · exact hfx.noLive q (.inr (.inr (.inr (.inr (.inr h7)))))
+  noLive := hfx.noLive
   poolBlk := hr.poolBlk
   cellGot := hfx.cellGot
   hdrApart := hfx.hdrApart
