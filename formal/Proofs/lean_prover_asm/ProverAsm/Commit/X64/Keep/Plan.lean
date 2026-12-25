@@ -444,7 +444,9 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hnz' : npoS.eval (cR.envAt k g1 st.data) ≠ 0#64 := fun h0 => hnz (by rw [h0])
     obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1.1
     have hTlt : T < 2 ^ 64 := by
-      have hnw := h.2.2.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
+      by_cases h2 : T < 2
+      · omega
+      have hnw := (h.2.2.2.2.1.1.2.1 (by omega)).pool.2.2.2.2.2.2.2.2.2.2.1
       unfold NoWrap workerBytes at hnw
       omega
     have h0 := topo_load h hS hA1 rfl rfl (by decide) (o := 0) (by decide)
