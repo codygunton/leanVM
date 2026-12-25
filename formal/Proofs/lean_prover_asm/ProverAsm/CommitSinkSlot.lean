@@ -89,7 +89,8 @@ theorem commitEntry_of_image {rt : Runtime} {S T : Nat} {pool wp cell : BitVec 6
     {msg : List LeanVM.Parameters.K} {m : MachineData}
     (h : Commit.X64.CommitPre rt S σ T pool wp cell sc Commit.X64.proveCommitLoc msg m) {n : Nat}
     (hb : (Commit.X64.proveCommitLoc.msg m, n) ∈ σ.live) (hn : 8 * msg.length ≤ n)
-    (hj : ProverAsm.Commit.X64.Keep.TableSource ProverAsm.Contract.Commit.TransformJobs.gatheredJt cell S σ T pool wp sc m)
+    (hj : ProverAsm.Commit.X64.Keep.TableSource ProverAsm.Contract.Commit.TransformJobs.gatheredJt
+      cell S σ T pool wp sc m)
     (hS : ImageSafe σ d) (hR : RelroApart) :
     ProverAsm.Contract.Commit.CommitEntry Commit.X64.proveCommitLoc ProverAsm.Contract.Commit.TransformJobs.gatheredJt
       cell S σ T pool wp sc msg m :=
