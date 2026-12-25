@@ -491,7 +491,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       have hm' : (dS.get? q).isSome := mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq
       rcases hw with h | h | h | h | h | h | ⟨-, h⟩
       · exact a1 h
-      · exact (hts0 j hj).2.2.2 q hq h
+      · exact ((hts0 j hj).2.2.2 q hq).1 h
       · exact hnone hm' h
       · obtain ⟨t, htt, hK⟩ := hpre.hdr_kd tb h; exact a3 t htt hK
       · obtain ⟨t, htt, hK⟩ := hpre.hc0_kd tb h; exact a3 t htt hK
@@ -505,7 +505,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       have hlo := hlo0 i hi q hq
       refine ⟨?_, ?_, fun ⟨t, htt, hK⟩ ↦ hlo.2.2.1 t htt hK, hlo⟩
       · rcases hq with hq | hq
-        · exact (hts0 i hi).2.2.2 q hq
+        · exact ((hts0 i hi).2.2.2 q hq).1
         · have hpos : 0 < (l0 i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
             simp only [lineBlock, InRange, h0, Nat.mul_zero] at hq
             exact absurd hq (Nat.not_lt_zero _)

@@ -202,7 +202,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
       obtain ⟨a1, a2, a3, a4, a5⟩ := hsc i hi _ hin
       rintro (h | h | h | h | h | h | ⟨-, h⟩)
       · exact a1 h
-      · exact (hts i hi).2.2.2 _ (inRange_off0 hj (by simp only [scratchCellBytes]; omega)) h
+      · exact ((hts i hi).2.2.2 _ (inRange_off0 hj (by simp only [scratchCellBytes]; omega))).1 h
       · exact hnone hmj h
       · exact a4 h
       · exact a5 h
@@ -213,13 +213,14 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
         simp only [InRange, BitVec.sub_self, BitVec.toNat_ofNat, lineBlock, lineBytes]
         omega
       exact (hsc i hi _ (.inr hin)).2.2.2.2 ⟨_, hb0, hin⟩
-    · intro ho
+    · -- Not the runtime's; apart from the GOT and off the lines, as at `d` (`lines` unchanged).
+      refine ⟨fun ho ↦ ?_, ((hts i hi).2.2.2 q hq).2⟩
       obtain ⟨-, -, -, -, a5⟩ := hsc i hi q (.inl hq)
       have hcm : (dE.get? q).isSome := by
         have := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ hq
         rwa [addr_of_sub' _ q] at this
       rcases hm.own q ho with h | h | h
-      · exact (hts i hi).2.2.2 q hq h
+      · exact ((hts i hi).2.2.2 q hq).1 h
       · exact hnone hcm h
       · exact a5 h
   · -- same
