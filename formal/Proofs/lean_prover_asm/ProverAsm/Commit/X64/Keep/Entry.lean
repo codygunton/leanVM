@@ -443,7 +443,7 @@ theorem keep_entry {Ss : Nat} {jt : Label × List UInt8} (hjp : 0 < jt.2.length)
     rw [hstk, hrdi, hrsi]
     rfl
   have hT0 : 0 < T := by
-    obtain ⟨-, -, ⟨w0, -, hw⟩, -⟩ := hrt.2.2.1
+    obtain ⟨⟨-, -, ⟨w0, -, hw⟩, -⟩, -⟩ := hrt.2.2.1
     omega
   have hArt : ∀ q, keepArena σ0 T sc lanes m0 pin q → RtMem σ0 T sc.lines m0.dmem q := fun _ hq ↦ hq.1
   have hAF : ∀ q, keepArena σ0 T sc lanes m0 pin q → ¬ keepFree T sc q := fun q ha ⟨i, hi, hc⟩ ↦
