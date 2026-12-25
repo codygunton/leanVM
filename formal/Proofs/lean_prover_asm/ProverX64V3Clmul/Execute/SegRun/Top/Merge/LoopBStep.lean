@@ -35,9 +35,6 @@ public section
 
 /-! ## The ghosts' values -/
 
-section
-variable [Kraken.Labels]
-
 /-- Stream `v`'s offset, `(v + 4 v) 8 = 40 v` (`lea (%rax,%rax,4)`, `shl $3`). -/
 theorem stride40_eval (v : Nat) :
     BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 v)
@@ -58,8 +55,6 @@ theorem sub_ofNat_toNat {x : BitVec 64} {r : Nat} (hr : r ≤ x.toNat) :
   have hr64 : r < 2 ^ 64 := Nat.lt_of_le_of_lt hr x.isLt
   rw [sub_apply64, toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64]; exact hr),
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64]
-
-end
 
 section
 variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}

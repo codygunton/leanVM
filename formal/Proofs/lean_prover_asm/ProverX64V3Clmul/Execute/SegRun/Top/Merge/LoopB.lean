@@ -53,9 +53,6 @@ theorem rest4_spec {L : Nat} (hL : 1 ≤ L) :
   unfold rest
   split <;> omega
 
-section
-variable [Kraken.Labels]
-
 /-- A subtraction at 64 bits. -/
 theorem sub_apply64 (a b : BitVec 64) : BinOp.apply .sub .W64 a b = a - b := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -94,6 +91,9 @@ theorem eq32_apply {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
       Nat.mod_eq_of_lt hb] at e
   · rintro rfl
     rfl
+
+section
+variable [Kraken.Labels]
 
 /-- **`wAllocB`'s and `wVecB16`'s rest after sixteen at a time**: `rest 16 len`. -/
 theorem rest16_eval (E : Env) :
