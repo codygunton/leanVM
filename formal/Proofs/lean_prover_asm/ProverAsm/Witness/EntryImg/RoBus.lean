@@ -1,41 +1,44 @@
 module
 
-public import ProverAsm.Witness.EntryImg.Labels
+public import ProverAsm.Witness.EntryImg.Secs
 
 /-!
-# `EntryImg`'s witness: the bus and layout tables (`Bus.*`) at the read-only window
+# The joint witness: the bus and layout tables (`Bus.*`)
 
-One `decide +kernel` per named list (`RoAt`), so that each kernel check stays small.
+One `decide +kernel` per named list (`RoIn`), so that each kernel check stays small; a list that holds `FROBENIUS`'s
+table is checked by its parts (`ro_frobeniusTables` evaluates no byte of it).
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Witness.EntryImg
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge XmssAsm.Witness ProverAsm.Runtime ProverAsm.Statement
-open ProverAsm.Statement.X64 ProverAsm.Statement.TranscriptTier ProverAsm.Witness.Commit
+open ProverAsm.Statement ProverAsm.Statement.X64
 
-theorem ro_balanceRodata : ∀ t ∈ Bus.balanceRodata, RoAt t := by decide +kernel
+theorem ro_balanceRodata : ∀ t ∈ Bus.balanceRodata, RoIn t := by decide +kernel
 
-theorem ro_clmulRodata : ∀ t ∈ Bus.clmulRodata, RoAt t := by decide +kernel
+theorem ro_clmulRodata : ∀ t ∈ Bus.clmulRodata, RoIn t := by decide +kernel
 
-theorem ro_flushesArithRodata : ∀ t ∈ Bus.flushesArithRodata, RoAt t := by decide +kernel
+theorem ro_flushesArithRodata : ∀ t ∈ Bus.flushesArithRodata, RoIn t := by decide +kernel
 
-theorem ro_flushesRodata : ∀ t ∈ Bus.flushesRodata, RoAt t := by decide +kernel
+theorem ro_flushesRodata : ∀ t ∈ Bus.flushesRodata, RoIn t := by decide +kernel
 
-theorem ro_layoutConsts : ∀ t ∈ Bus.layoutConsts, RoAt t := by decide +kernel
+theorem ro_layoutConsts : ∀ t ∈ Bus.layoutConsts, RoIn t := by decide +kernel
 
-theorem ro_productsIntoRodata : ∀ t ∈ Bus.productsIntoRodata, RoAt t := by decide +kernel
+theorem ro_productsIntoRodata : ∀ t ∈ Bus.productsIntoRodata, RoIn t := by decide +kernel
 
-theorem ro_productsRodata : ∀ t ∈ Bus.productsRodata, RoAt t := by decide +kernel
+theorem ro_productsRodata : ∀ t ∈ Bus.productsRodata, RoIn t := by decide +kernel
 
-theorem ro_squareRodata : ∀ t ∈ Bus.squareRodata, RoAt t := by decide +kernel
+theorem ro_squareRodata : ∀ t ∈ Bus.squareRodata, RoIn t := by decide +kernel
 
-theorem ro_stateDerivedRodata : ∀ t ∈ Bus.stateDerivedRodata, RoAt t := by decide +kernel
+theorem ro_stateDerivedRodata : ∀ t ∈ Bus.stateDerivedRodata, RoIn t := by decide +kernel
 
-theorem ro_tableRodata : ∀ t ∈ Bus.tableRodata, RoAt t := by decide +kernel
+theorem ro_tableRodata : ∀ t ∈ Bus.tableRodata, RoIn t := by
+  unfold Bus.tableRodata
+  rw [List.forall_mem_append]
+  exact ⟨by decide +kernel, ro_frobeniusTables⟩
 
-theorem ro_tablesRodata : ∀ t ∈ Bus.tablesRodata, RoAt t := by decide +kernel
+theorem ro_tablesRodata : ∀ t ∈ Bus.tablesRodata, RoIn t := by decide +kernel
 
 end ProverAsm.Witness.EntryImg
 

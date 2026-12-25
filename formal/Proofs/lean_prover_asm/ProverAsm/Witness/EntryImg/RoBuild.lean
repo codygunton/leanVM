@@ -1,33 +1,36 @@
 module
 
-public import ProverAsm.Witness.EntryImg.Labels
+public import ProverAsm.Witness.EntryImg.Secs
 
 /-!
-# `EntryImg`'s witness: the build tables (`Build.X64.*`) at the read-only window
+# The joint witness: the build tables (`Build.X64.*`)
 
-One `decide +kernel` per named list (`RoAt`), so that each kernel check stays small.
+One `decide +kernel` per named list (`RoIn`), so that each kernel check stays small; a list that holds `FROBENIUS`'s
+table is checked by its parts (`ro_frobeniusTables` evaluates no byte of it).
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Witness.EntryImg
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge XmssAsm.Witness ProverAsm.Runtime ProverAsm.Statement
-open ProverAsm.Statement.X64 ProverAsm.Statement.TranscriptTier ProverAsm.Witness.Commit
+open ProverAsm.Statement ProverAsm.Statement.X64
 
-theorem ro_blockLanesTables : ∀ t ∈ Build.X64.blockLanesTables, RoAt t := by decide +kernel
+theorem ro_blockLanesTables : ∀ t ∈ Build.X64.blockLanesTables, RoIn t := by decide +kernel
 
-theorem ro_buildTables : ∀ t ∈ Build.X64.buildTables, RoAt t := by decide +kernel
+theorem ro_buildTables : ∀ t ∈ Build.X64.buildTables, RoIn t := by decide +kernel
 
-theorem ro_keccakPaddingTables : ∀ t ∈ Build.X64.keccakPaddingTables, RoAt t := by decide +kernel
+theorem ro_keccakPaddingTables : ∀ t ∈ Build.X64.keccakPaddingTables, RoIn t := by decide +kernel
 
-theorem ro_keccakWindowsTables : ∀ t ∈ Build.X64.keccakWindowsTables, RoAt t := by decide +kernel
+theorem ro_keccakWindowsTables : ∀ t ∈ Build.X64.keccakWindowsTables, RoIn t := by decide +kernel
 
-theorem ro_runRodata : ∀ t ∈ Build.X64.runRodata, RoAt t := by decide +kernel
+theorem ro_runRodata : ∀ t ∈ Build.X64.runRodata, RoIn t := by decide +kernel
 
-theorem ro_tableFillTables : ∀ t ∈ Build.X64.tableFillTables, RoAt t := by decide +kernel
+theorem ro_tableFillTables : ∀ t ∈ Build.X64.tableFillTables, RoIn t := by
+  unfold Build.X64.tableFillTables
+  rw [List.forall_mem_append, List.forall_mem_append, List.forall_mem_append, List.forall_mem_append]
+  exact ⟨⟨⟨⟨by decide +kernel, by decide +kernel⟩, by decide +kernel⟩, ro_frobeniusTables⟩, ro_keccakWindowsTables⟩
 
-theorem ro_unwrittenCellTables : ∀ t ∈ Build.X64.unwrittenCellTables, RoAt t := by decide +kernel
+theorem ro_unwrittenCellTables : ∀ t ∈ Build.X64.unwrittenCellTables, RoIn t := by decide +kernel
 
 end ProverAsm.Witness.EntryImg
 

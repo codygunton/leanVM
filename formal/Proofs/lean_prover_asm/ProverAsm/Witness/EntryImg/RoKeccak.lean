@@ -1,27 +1,26 @@
 module
 
-public import ProverAsm.Witness.EntryImg.Labels
+public import ProverAsm.Witness.EntryImg.Secs
 
 /-!
-# `EntryImg`'s witness: the Keccak tables (`Keccak.*`) at the read-only window
+# The joint witness: the Keccak tables (`Keccak.*`)
 
-One `decide +kernel` per named list (`RoAt`), so that each kernel check stays small.
+One `decide +kernel` per named list (`RoIn`), so that each kernel check stays small.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Witness.EntryImg
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge XmssAsm.Witness ProverAsm.Runtime ProverAsm.Statement
-open ProverAsm.Statement.X64 ProverAsm.Statement.TranscriptTier ProverAsm.Witness.Commit
+open ProverAsm.Statement ProverAsm.Statement.X64
 
-theorem ro_firstNonceTables : ∀ t ∈ Keccak.firstNonceTables, RoAt t := by decide +kernel
+theorem ro_firstNonceTables : ∀ t ∈ Keccak.firstNonceTables, RoIn t := by decide +kernel
 
-theorem ro_hashManyTables : ∀ t ∈ Keccak.hashManyTables, RoAt t := by decide +kernel
+theorem ro_hashManyTables : ∀ t ∈ Keccak.hashManyTables, RoIn t := by decide +kernel
 
-theorem ro_keccakFTables : ∀ t ∈ Keccak.keccakFTables, RoAt t := by decide +kernel
+theorem ro_keccakFTables : ∀ t ∈ Keccak.keccakFTables, RoIn t := by decide +kernel
 
-theorem ro_linearTables : ∀ t ∈ Keccak.linearTables, RoAt t := by decide +kernel
+theorem ro_linearTables : ∀ t ∈ Keccak.linearTables, RoIn t := by decide +kernel
 
 end ProverAsm.Witness.EntryImg
 
