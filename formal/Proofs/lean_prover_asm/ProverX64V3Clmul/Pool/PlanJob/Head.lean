@@ -193,6 +193,11 @@ theorem keep_same (hf : FrameOk K cx) (hk : PubKeep K cx sl d m.dmem) {q : BitVe
   · exact hx (.inl h)
   · exact hs (hf.out_stack h).1
 
+/-- **A byte the dispatch may write is no GOT slot's**: it is in no scratch's cell. -/
+theorem PlanHead.gotFixed (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv K cx σc lines d)
+    {q : BitVec 64} (hx : cx.X.Fixed d.dmem q) : GotApart q 1 :=
+  (hI.own q (DispPool.shared_of_fixed hx)).2 fun i hi hin ↦ (h.cells i hi q hin).2 hx
+
 /-- **What either call takes of memory and the runtime**, after the publication: `PlanMem` with `S`
 bytes of stack at a call from region `0`'s `8`. -/
 theorem PlanHead.mem (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv K cx σc lines d)
@@ -224,11 +229,11 @@ theorem PlanHead.mem (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv 
   · exact cx.rt.inv_frame σc _ _ hI.rt.1 fun q hq ↦
       hsame q (fun hs ↦ hI.stkOwn q hs hq) fun hs ↦ (hI.own q hs).1 hq
   · exact LiveApart.of_kept hI.rt.2.1 hk.kept
-  · refine GotSlots.of_sameOutside (W := fun q ↦ K.Stk cx q ∨ cx.X.Shared lines d.dmem q) hI.rt.2.2
-      (fun q hq ↦ hsame q (fun hs ↦ hq (.inl hs)) fun hs ↦ hq (.inr hs)) ?_
+  · refine GotSlots.of_sameOutside (W := fun q ↦ K.Stk cx q ∨ cx.X.Fixed d.dmem q) hI.rt.2.2
+      (fun q hq ↦ keep_same hf hk (fun hs ↦ hq (.inl hs)) fun hs ↦ hq (.inr hs)) ?_
     rintro l hl i hi (hs | hs)
     · exact hI.stkGot l hl i hi hs
-    · exact hI.got hs l hl i hi (inRange_self _)
+    · exact h.gotFixed hI hs l hl i hi (inRange_self _)
   · exact (h.words w hw).1.of_agree fun i hi ↦
       hk.frame _ ((h.words w hw).2.2 i hi).2 ((h.words w hw).2.2 i hi).1
   · have hall : ∀ q, e.Slots 0 n q ∨ PlanReads d.dmem e ls hp q ∨ InRegions planConstRegions q →
@@ -303,7 +308,7 @@ theorem PlanHead.drainIn (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : Head
         exact .inl ⟨hD.T2, hD.T2, .inl hq⟩
       · exact .inr (.inr (.inr (.inr hq)))
     have hs : cx.X.Shared lines d.dmem q := DispPool.shared_of_fixed hx
-    refine ⟨⟨(hI.own q hs).1, hI.got hs, fun i hi hin ↦ ?_⟩, fun hb ↦ ?_, fun hb ↦
+    refine ⟨⟨(hI.own q hs).1, h.gotFixed hI hx, fun i hi hin ↦ ?_⟩, fun hb ↦ ?_, fun hb ↦
       hI.stackX q (scratchRet_stk hf hD.rsp hSd hb) hs⟩
     · rcases hin with hin | hin
       · exact (h.cells i hi q hin).2 hx

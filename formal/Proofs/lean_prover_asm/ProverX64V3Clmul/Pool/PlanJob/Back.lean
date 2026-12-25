@@ -135,10 +135,13 @@ theorem pub_off (hI : HeadInv eoK (eoCtx c X) σc lines d0) (hq : PubSet eoK (eo
       ∀ m : MachineData, Kept d0.dmem m.dmem →
         (∀ p, σ'.own p → σc.own p ∨ (m.dmem.get? p).isNone ∨
           ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) → ¬ σ'.own q := by
-  have hsh : X.Fixed d0.dmem q → X.Shared lines d0.dmem q ∧ ¬ σc.own q ∧ GotApart q 1 ∧ (d0.dmem.get? q).isSome ∧
-      ∀ i < X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun hfx ↦
+  have hsh : (q = X.it ∨ (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d0.dmem q)) →
+      X.Shared lines d0.dmem q ∧ ¬ σc.own q ∧ GotApart q 1 ∧ (d0.dmem.get? q).isSome ∧
+      ∀ i < X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun h0 ↦
+    have hfx : X.Fixed d0.dmem q :=
+      h0.elim (fun h ↦ .inr (.inl (by rw [h]; exact DispKit.inRange_self _))) .inl
     have hs := DispPool.shared_of_fixed (lines := lines) hfx
-    ⟨hs, (hI.own q hs).1, hI.got hs, hI.mapped q hs, fun i hi hl ↦ hI.linesApart i hi q hl hfx⟩
+    ⟨hs, (hI.own q hs).1, hI.got h0, hI.mapped q hs, fun i hi hl ↦ hI.linesApart i hi q hl hfx⟩
   have hst : eoK.Stk (eoCtx c X) q → ¬ σc.own q ∧ GotApart q 1 ∧ (d0.dmem.get? q).isSome ∧
       ∀ i < X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun h ↦
     ⟨hI.stkOwn q h, fun l hl i hi hin ↦ by
@@ -150,11 +153,11 @@ theorem pub_off (hI : HeadInv eoK (eoCtx c X) σc lines d0) (hq : PubSet eoK (eo
   have key : (eoK.Stk (eoCtx c X) q ∨ X.Shared lines d0.dmem q) ∧ ¬ σc.own q ∧ GotApart q 1 ∧
       (d0.dmem.get? q).isSome ∧ ∀ i < X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := by
     rcases hq with rfl | h | h | h
-    · have h := hsh (.inr (.inl (DispKit.inRange_self _)))
+    · have h := hsh (.inl rfl)
       exact ⟨.inr h.1, h.2⟩
     · have h := hI.fr.frame_stk h
       exact ⟨.inl h, hst h⟩
-    · have h := hsh (.inl h)
+    · have h := hsh (.inr h)
       exact ⟨.inr h.1, h.2⟩
     · have h := (hI.fr.out_stack h).1
       exact ⟨.inl h, hst h⟩
