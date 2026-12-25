@@ -77,13 +77,25 @@ theorem frob_mem :
   unfold ProverAsm.Statement.Commit.X64.standardTables ProverAsm.Statement.Commit.X64.frobeniusTables
   exact List.mem_append_right _ List.mem_cons_self
 
-private theorem errConsts_list : ∀ t ∈ errConsts, t ∈ proverConstants ∧ 0 < t.2.length := by
-  decide +kernel
+/-- `String`'s `fmt::Write` table, whole: `strWriteVtBytes` are its first 32 bytes. -/
+def strWriteVtItems : List RelroItem :=
+  [.sym stringDropLabel, .bytes [24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym writeStrLabel,
+    .sym "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char",
+    .sym "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtB6_"]
 
-/-- The strings `ExecError::new` reads. -/
-theorem errConst_mem {t : Label × List UInt8} (ht : t ∈ errConsts) :
-    t ∈ proverRodata ∧ 0 < t.2.length :=
-  ⟨mem_constants (errConsts_list t ht).1, (errConsts_list t ht).2⟩
+/-- **The constants the error paths read** (`errConsts`) are tables of the image, not empty, but for `String`'s
+`fmt::Write` table: that one is relocated (`strWriteVt_relro`). -/
+theorem errConst_cases [Kraken.Labels] {t : Label × List UInt8} (ht : t ∈ errConsts) :
+    (t ∈ proverRodata ∧ 0 < t.2.length) ∨ t = (strWriteVtLabel, strWriteVtBytes) := by
+  simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.zero_lt_succ _⟩
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.zero_lt_succ _⟩
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.zero_lt_succ _⟩
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.zero_lt_succ _⟩
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.zero_lt_succ _⟩
+  · exact .inl ⟨mem_constants (by decide +kernel), Nat.lt_of_lt_of_eq (by decide) fmtDigits_length.symm⟩
+  · exact .inr rfl
 
 private theorem runRoData_list : ∀ t ∈ runRoData, t ∈ proverConstants ∧ 0 < t.2.length := by
   decide +kernel
@@ -180,6 +192,10 @@ theorem mem_relro {i j : Nat} {L : List (Label × List RelroItem)} {t : Label ×
     (ht : L[j]? = some t) : t ∈ proverRelro := by
   rw [proverRelro, List.mem_flatten]
   exact ⟨L, List.mem_of_getElem? hL, List.mem_of_getElem? ht⟩
+
+/-- `String`'s `fmt::Write` table is a relocated table of the image. -/
+theorem strWriteVt_relro : (strWriteVtLabel, strWriteVtItems) ∈ proverRelro :=
+  mem_relro (i := 1) (j := 21) (L := proverRelro1) rfl rfl
 
 /-- A closure's vtable's first 24 bytes: no drop, size `8`, alignment `8`. -/
 def vtHead : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0]

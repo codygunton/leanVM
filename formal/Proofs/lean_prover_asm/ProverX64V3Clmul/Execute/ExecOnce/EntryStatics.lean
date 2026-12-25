@@ -149,7 +149,10 @@ theorem constRegs_ro {r : Region} (hr : r ∈ constRegs) : InRo r := by
 theorem errConstRegions_ro {r : Region} (hr : r ∈ errConstRegions) : InRo r := by
   unfold errConstRegions at hr
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact inRo_table (errConst_mem ht).1 rfl (errConst_mem ht).2
+  rcases errConst_cases ht with h | rfl
+  · exact inRo_table h.1 rfl h.2
+  · rw [strWriteVtBytes_length]
+    exact inRo_relro (N := 48) strWriteVt_relro rfl (by decide) (by decide)
 
 theorem runRoData_ro {r : Region} (hr : r ∈ ProverAsm.Statement.tableRegions runRoData) : InRo r := by
   unfold ProverAsm.Statement.tableRegions at hr
@@ -291,10 +294,52 @@ private theorem tableVt_of_image [Kraken.Labels] (hW : ∀ t ∈ proverRelro, Re
   obtain ⟨once, h⟩ := tableVt_relro
   exact ⟨relro_sym (k := 2) (hW _ h) rfl rfl, (hplace tableVt_ro).noWrap⟩
 
-/-- `ExecError::new`'s strings. -/
+/-- A label's word, by its bytes (`labelBytes`). -/
+private theorem labelBytes_at [Kraken.Labels] {a : BitVec 64} {l : Label} (h : WordAt d a 8 (addrOf l).toNat) :
+    BytesAt d a (labelBytes l) := by
+  intro i hi
+  have hi8 : i < 8 := by simpa [labelBytes] using hi
+  simp only [labelBytes, List.getElem_map, List.getElem_range]
+  exact ProverAsm.Runtime.WordAt.byte h hi8
+
+private theorem bytes_append {a : BitVec 64} {xs ys : List UInt8} (h₁ : BytesAt d a xs)
+    (h₂ : BytesAt d (a + BitVec.ofNat 64 xs.length) ys) : BytesAt d a (xs ++ ys) := by
+  intro j hj
+  rw [List.length_append] at hj
+  by_cases hx : j < xs.length
+  · rw [List.getElem_append_left hx]
+    exact h₁ j hx
+  · have h := h₂ (j - xs.length) (by omega)
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_sub_cancel' (Nat.le_of_not_lt hx)] at h
+    rw [List.getElem_append_right (Nat.le_of_not_lt hx)]
+    exact h
+
+/-- The first 32 bytes of `String`'s `fmt::Write` table: two label words and the 16 bytes between them. -/
+private theorem strWriteVt_of_image [Kraken.Labels] (hW : ∀ t ∈ proverRelro, RelroAt d t) :
+    BytesAt d (addrOf strWriteVtLabel) strWriteVtBytes := by
+  have h := hW _ strWriteVt_relro
+  have h0 := labelBytes_at (relro_sym (k := 0) (o := 0) h rfl rfl)
+  have h1 := relro_bytes (k := 1) (o := 8) h rfl rfl
+  have h2 := labelBytes_at (relro_sym (k := 2) (o := 24) h rfl rfl)
+  rw [BitVec.add_zero] at h0
+  have hl : (labelBytes stringDropLabel).length = 8 := by simp [labelBytes]
+  have e : strWriteVtBytes = labelBytes stringDropLabel ++
+      ([24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0] ++ labelBytes writeStrLabel) := by
+    simp only [strWriteVtBytes, List.append_assoc, List.cons_append, List.nil_append]
+  rw [e]
+  refine bytes_append h0 ?_
+  rw [hl]
+  refine bytes_append h1 ?_
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h2
+
+/-- `ExecError::new`'s strings and `format_inner`'s constants. -/
 private theorem errBytes_of_image [Kraken.Labels]
-    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) : ErrBytesAt d :=
-  fun _ ht ↦ (hR _ (errConst_mem ht).1).1
+    (hR : ∀ t ∈ proverRodata, ProverAsm.Statement.TableDataAt d t) (hW : ∀ t ∈ proverRelro, RelroAt d t) :
+    ErrBytesAt d := fun _ ht ↦ by
+  rcases errConst_cases ht with h | rfl
+  · exact (hR _ h.1).1
+  · exact strWriteVt_of_image hW
 
 /-- `segments::run`'s own read-only objects. -/
 private theorem segRunRo_of_image [Kraken.Labels]
@@ -331,7 +376,7 @@ theorem segRunImage_of_image [Host] {m : MachineData} (hI : ImageData m) (hO : E
       frob := ProverAsm.Commit.X64.Standard.frobeniusAt_of_bytes (hR _ frob_mem).1
       vtable := tableVt_of_image hW hplace
       constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro⟩
-      errBytes := errBytes_of_image hR
+      errBytes := errBytes_of_image hR hW
       runRo := fun t ht ↦ hR _ (runRoData_mem ht).1
       segRo := segRunRo_of_image hR hW (finishRo_of_image hW hO.near hplace)
         (appendRo_of_image hW hplace htls hO.tlsWord)
