@@ -39,7 +39,7 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧
-    E.State S σ m ∧ E.Off S ([(res, 296), (pa, 216), (pi, 48)] ++ bl) σ m m.dmem
+    E.State σ m ∧ E.Off S ([(res, 296), (pa, 216), (pi, 48)] ++ bl) σ m m.dmem
 
 /-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block that is not
 empty still live, memory changed in the slot and what the dispatches write (`PoolEnv.Writes`),

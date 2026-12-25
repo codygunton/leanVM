@@ -33,7 +33,7 @@ open ProverAsm.Contract.Prove (PoolEnv)
 
 /-- **The thread pool `start` left** in the memory `d`, the runtime at `σ`, the blocks `todo` to give back: a pool `E`
 of the dispatcher (its `WORKER_ID` at `cell`, its block of thread-local storage at `tb`, `SCRATCH` at `off`) in the state
-`cpu::prove` takes at its call, RSP the frame's base; the pool's memory, the scratches and `IN_TASK` in the memory `M` the
+`cpu::prove` takes at its call; the pool's memory, the scratches and `IN_TASK` in the memory `M` the
 program's statics hold (within `c.SM`), the runtime's or unmapped at the entry (`writes_absorbed`'s premises); the bytes a
 dispatch reads or writes none of the runtime's, of the entry's objects or of `todo`. -/
 def PoolLeft [Kraken.Labels] (c : Ctx) (cell tb : BitVec 64) (off : Nat) (σ : RtState) (todo : List HeapBlock)
@@ -42,7 +42,7 @@ def PoolLeft [Kraken.Labels] (c : Ctx) (cell tb : BitVec 64) (off : Nat) (σ : R
     (∀ p, PoolMem E.pool E.wp E.T d p → M p ∨ c.Fresh p) ∧
     (∀ p, InRegions (E.sc.regions E.T) p → M p ∨ c.Fresh p) ∧
     (∀ p, InRange (E.tb + addrOf inTaskDtpoffLabel) 1 p → M p) ∧
-    (∀ m : MachineData, m.dmem = d → rspOf m = c.base → E.State c.S σ m) ∧
+    (∀ m : MachineData, m.dmem = d → E.State σ m) ∧
     ∀ p, E.Bytes d p → ¬ σ.own p ∧ (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) ∧ ∀ b ∈ todo, ¬ InRange b.1 b.2 p
 
 /-- **The runtime along the entry until `cpu::prove`**: `Rt` with the pool `start` left (`PoolLeft`). -/
@@ -94,9 +94,9 @@ theorem PoolLeft.keep (h : PoolLeft c cell tb off σ todo d) (hk : Kept d d')
   obtain ⟨E, M, hon, hM, hpm, hsc, hin, hst, hby⟩ := h
   have hs : E.Same d d' := fun q hq ↦ hag q (hby q (.inl hq)).2.1
   refine ⟨E, M, hon, hM, fun p hp ↦ hpm p ((ProverX64V3Clmul.Runtime.poolMem_congr hs.array p).mp hp), hsc, hin,
-    fun m hm hr ↦ ?_, fun p hp ↦ hby p ((PoolEnv.bytes_congr hs p).mp hp)⟩
+    fun m hm ↦ ?_, fun p hp ↦ hby p ((PoolEnv.bytes_congr hs p).mp hp)⟩
   subst hm
-  exact PoolEnv.State.keep (hst { m with dmem := d } rfl hr) hs hk (fun p _ hn ↦ hu p hn) fun _ h ↦ h
+  exact PoolEnv.State.keep (hst { m with dmem := d } rfl) hs hk fun p _ hn ↦ hu p hn
 
 end
 

@@ -22,13 +22,13 @@ of `Contracts`), so `execute_once`'s proof takes no environment parameter.
   the pool ready or not yet set up), the plan well formed (`PW`);
   the `Vec` of lanes empty with any capacity (the rerun gets the first run's buffer); the segments
   flag in the byte above the return address (written by none, apart from the environment's reads
-  with the slot and the `Vec`, `EnvApart`); the read-only data `segments::run` reads and
+  with the slot and the `Vec`, `PoolEnv.Off`); the read-only data `segments::run` reads and
   `execute_once`'s own (`ExecOnceStatics`, as `StartPre` takes `StartStatics`) apart from the call's
   stack and objects.
 * `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot, the `Vec` and the
-  bytes its dispatch writes (`PoolEnv.Writes`: `POOL`, the pool's memory, the scratches, `IN_TASK`),
-  the hole left alone, the pool ready, the environment reading only
-  what it read or the runtime's (`EnvGrown`); every live block still live but
+  bytes its dispatches write (`PoolEnv.Writes`: `TOPOLOGY`, `POOL`, the pool's memory, the scratches, `IN_TASK`),
+  the hole left alone, the pool it leaves, ready or still not set up, reading only
+  what it read or the runtime's (`PoolEnv.Next`); every live block still live but
   the `Vec`'s buffer at the call, which the run may have grown; for a result `o` the model allows,
   the slot (`Option<Result<Execution, ExecError>>`) holds `None` (the niche `-1`), the error (the
   niche `-2`, `ExecError` at word `1`) or the execution, with some trace, and the `Vec` its lanes.
@@ -62,21 +62,19 @@ def OnceRel (threads : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program)
 
 /-- `execute_once(slot, &program, witness, len, &public, &mut lanes, segments)`'s precondition
 (RDI, RSI, RDX, RCX, R8, R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s arguments, the
-environment (`ProveFrame`, `ProveState` or `ProveStateUninit`, `EnvApart`, `PW`), the `Vec` at
+environment (`ProveFrame`, `PW`) and the pool `E` (`PoolEnv.State`, `PoolEnv.Off`), the `Vec` at
 R9 of length `0` and any capacity, its buffer (`vecBlock 200`) live, none of the scratches' lines and
 off the call's stack;
 the flag's byte apart from the runtime's memory and the call's stack; the read-only data
 `segments::run` reads and `execute_once`'s own (`ExecOnceStatics`) apart from the call's stack and
 those objects. -/
 def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
-    (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop)
+    (E : PoolEnv) (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (seg : Bool)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ ProveFrame S m ∧
-    (ProveState σ T pool wp cell tb sc m ∨ ProveStateUninit S σ T pool wp tb sc m) ∧
-    EnvApart S [(res, 296), (v, 24), (rspOf m + 8#64, 1)] σ T pool wp cell tb sc m m.dmem ∧
+    E.State σ m ∧ E.Off S [(res, 296), (v, 24), (rspOf m + 8#64, 1)] σ m m.dmem ∧
     PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
@@ -85,7 +83,7 @@ def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtSt
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 2 = 0 ∧ 200 * fieldOf m.dmem v 0 < 2 ^ 63 ∧
-    (∀ b ∈ vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1), b ∈ σ.live ∧ b ∉ sc.blocks T ∧
+    (∀ b ∈ vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1), b ∈ σ.live ∧ b ∉ E.sc.blocks E.T ∧
       ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     WordAt m.dmem (rspOf m + 8#64) 1 seg.toNat ∧ PW (planOf program) ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)] ∧
@@ -93,31 +91,26 @@ def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtSt
       [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)]
 
 /-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot,
-the `Vec` and the bytes its dispatch writes (`PoolEnv.Writes`), the hole left
-alone, the environment kept, the pool ready (`ProveState`, the
-scratches' new lines `sc'`); every live block still live but the `Vec`'s buffer at the call
-(`kbl0`); for a result `o` the model allows (`OnceRel`), the `Vec` holds lanes `ks` in the buffer
-`kbl`, the old one, live, or handed out since the call; the slot holds `None` (the niche `-1`, no
+the `Vec` and the bytes its dispatches write (`PoolEnv.Writes`), the hole left
+alone, the pool `E'` it leaves, ready or still not set up (`PoolEnv.Next`); every live block still live but the `Vec`'s
+buffer at the call (`kbl0`); for a result `o` the model allows on `E'`'s threads (`OnceRel`), the `Vec` holds lanes `ks`
+in the buffer `kbl`, the old one, live, or handed out since the call; the slot holds `None` (the niche `-1`, no
 block), the error (the niche `-2`, `ResultAt`'s `ProveError::Execution` one word further) or the
 execution `r` with some trace (`execAt`, its first word neither niche, its trace's `bytecode_count`
 one count per instruction) and `ks` its lanes; the slot's blocks `ebl` handed out since the call;
-no block of the slot's or the `Vec`'s holding a byte the environment reads or one of the scratches'
-lines `sc'`. -/
+no block of the slot's or the `Vec`'s holding a byte a dispatch reads or writes (`Next`), nor one of `E'`'s scratches'
+lines. -/
 def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace Block)
-    (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (x : Input) (program : ProverAsm.Model.Shim.Program)
+    (rt : Runtime) (S : Nat) (σ : RtState) (E : PoolEnv) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (seg : Bool) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let kbl0 := vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1)
-  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨
-      PoolEnv.Writes ⟨T, pool, wp, cell, tb, sc⟩ m.dmem p) m m' ∧ m'.df = false ∧
-    HoleKept m m' ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
-    EnvGrown σ σ' T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
-    ∃ sc' : Scratches, sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m' ∧
-    ∃ o, OnceRel T x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨ E.Writes m.dmem p) m m' ∧
+    m'.df = false ∧ HoleKept m m' ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
+    (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
+    ∃ E' : PoolEnv, ∃ o, OnceRel E'.threads x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       Owned σ m σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
-      (∀ q, EnvReads T pool wp cell tb sc m'.dmem q → ¬ InRegions (ebl ++ kbl) q) ∧
-      (∀ b ∈ ebl ++ kbl, b ∉ sc'.blocks T) ∧
+      E.Next E' σ σ' m m' (ebl ++ kbl) ∧ (∀ b ∈ ebl ++ kbl, b ∉ E'.sc.blocks E'.T) ∧
       match o with
       | .ok none => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ ebl = []
       | .ok (some r) => ks = blocksOf r ∧ fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧
@@ -135,10 +128,10 @@ scratches at offset `off`. -/
 def ExecuteOnceSpec [Host] {Trace Block : Type} (PR : ProgramRepr) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (x : Input)
     (PW : ProverAsm.Model.Execute.Plan → Prop) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) program bl seg, sc.off = off →
+  ∀ σ (E : PoolEnv) program bl seg, E.On cell tb off →
     SpecOrAlloc (Kraken.label! executeOnceLabel)
-      (ExecuteOncePre PR rt S σ T pool wp cell tb sc x PW program bl seg)
-      (ExecuteOncePostM XR rt S σ T pool wp cell tb sc x program seg)
+      (ExecuteOncePre PR rt S σ E x PW program bl seg)
+      (ExecuteOncePostM XR rt S σ E x program seg)
 
 end
 

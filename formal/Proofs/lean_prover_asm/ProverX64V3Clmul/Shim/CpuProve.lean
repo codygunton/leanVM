@@ -107,19 +107,19 @@ def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
     Except (EntryTypes Trace Block).ExecError (Execution (EntryTypes Trace Block)) × Blocks :=
   C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
 
-/-- **The pool past `execute_with`**: a pool `E1` of the entry's dispatcher, ready in `d`, the runtime at `σ1`; the
-bytes its dispatches read or write none of the runtime's, off the function's stack and objects, the program's blocks
+/-- **The pool past `execute_with`**: a pool `E1` of the entry's dispatcher, held in `d` (`PoolEnv.Held`: ready, or not
+yet set up), the runtime at `σ1`; the bytes its dispatches read or write none of the runtime's, off the function's stack and objects, the program's blocks
 `bl` and the run's `blk`; the ones they write a dispatch's at the entry, the runtime's or unmapped then. -/
 def EnvP [Kraken.Labels] (E : PoolEnv) (S : Nat) (bl : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
     (σ1 : RtState) (d : DataMem) (blk : List HeapBlock) : Prop :=
-  ∃ E1 : PoolEnv, E1.On E.cell E.tb E.sc.off ∧ E1.Ready σ1 d ∧
+  ∃ E1 : PoolEnv, E1.On E.cell E.tb E.sc.off ∧ E1.Held σ1 d ∧
     (∀ p, E1.Bytes d p →
       ¬σ1.own p ∧ ¬scratchRet m0 S p ∧ ¬InRegions (objs m0 ++ bl) p ∧ ¬InRegions blk p) ∧
     ∀ p, E1.Writes d p → E.Writes m0.dmem p ∨ σ0.own p ∨ Unm m0 p
 
 /-- **The run's facts**, `execute_with`'s result at the frame's region offset `off`: DF clear, the
 rate in `1..=4`, the runtime at some `σ1`, every block live at the entry live, the run's and the
-lanes' blocks handed out since the entry, the pool ready (`EnvP`); the lanes' `Vec` the ghosts `20` to `22` (capacity,
+lanes' blocks handed out since the entry, the pool held (`EnvP`); the lanes' `Vec` the ghosts `20` to `22` (capacity,
 buffer, length), its lanes the model's; the run or its error at `off`. -/
 def RunP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (S : Nat) (E : PoolEnv) (bl : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (x : Input)
@@ -215,7 +215,7 @@ theorem scratchRet_of_frame (hpre : RtPre rt S σ0 m0) (hS : frameSize ≤ S) {o
   exact scratchRet_frame hpre hS hi
 
 /-- The pool's state at the entry. -/
-theorem pre_state (hpre : CpuProvePre PR rt S σ0 E x program bl ρ m0) : E.State S σ0 m0 :=
+theorem pre_state (hpre : CpuProvePre PR rt S σ0 E x program bl ρ m0) : E.State σ0 m0 :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The bytes a dispatch reads or writes are off the function's stack, objects and the program's blocks. -/
@@ -557,7 +557,7 @@ theorem EnvP.keep (hrt : RtPre rt S σ0 m0) {σ1 : RtState} {d d' : MachineData}
     EnvP E S bl σ0 m0 σ1 d'.dmem blk := by
   obtain ⟨E1, hon, hst, hby, hwr⟩ := h
   have hs : E1.Same d.dmem d'.dmem := fun q hq ↦ hag q (hby q (.inl hq)).2.1
-  refine ⟨E1, hon, PoolEnv.Ready.keep hst hs hk fun p _ hn ↦ ?_,
+  refine ⟨E1, hon, PoolEnv.Held.keep hst hs hk fun p _ hn ↦ ?_,
     fun p hp ↦ hby p ((PoolEnv.bytes_congr hs p).mp hp), fun p hp ↦ hwr p ((PoolEnv.writes_congr hs p).mp hp)⟩
   rw [hag p fun h ↦ stack_not_fr hrt h (.inr (unm_of_kept hkd hn))]
   exact hn
@@ -939,8 +939,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc E.c
           ⟨fun h ↦ (hwoff b hb i hi).1 (scratchRet_callee hpre.1 hS hrsp h),
             fun h ↦ (hwoff b hb i hi).2 ((PoolEnv.writes_congr hsame1 _).mp h)⟩⟩,
         by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, fun q hq ↦ ?_,
-        PoolEnv.State.keep (pre_state hpre) hsame1 hk1 (fun p _ hn ↦ ?_)
-          (fun p hp ↦ scratchRet_callee hpre.1 hS hrsp hp),
+        PoolEnv.State.keep (pre_state hpre) hsame1 hk1 (fun p _ hn ↦ ?_),
         PoolEnv.Off.keep (pre_off hpre) hsame1 (fun p hp ↦ scratchRet_callee hpre.1 hS hrsp hp) ?_⟩
       · rw [hrsi]
         exact ProgramRepr.programAt_copy hprog

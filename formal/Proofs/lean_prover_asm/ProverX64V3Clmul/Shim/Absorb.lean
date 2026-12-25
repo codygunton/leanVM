@@ -25,7 +25,7 @@ shows that each of these bytes is in the end frame (`EndFrame`):
   gives them: the pool's new memory and the workers' cells from `PoolInitSpec`'s post (the runtime's or
   unmapped at the setup), the dispatcher's cell from `TlsCells` and its line from `StaticsOk`;
 - `writes_absorbed`: each byte a dispatch writes besides its stack and the runtime's memory
-  (`PoolEnv.Writes`: `POOL`, the pool's memory, the scratches, `IN_TASK`) is in the statics' memory, the runtime's or
+  (`PoolEnv.Writes`: `TOPOLOGY`, `POOL`, the pool's memory, the scratches, `IN_TASK`) is in the statics' memory, the runtime's or
   unmapped at the entry; `prove_final` (`Shim/Prove.lean`) puts `cpu::prove`'s writes in its frame with it;
 - `sm_apart`: the statics' memory `StaticsMem M` is apart from the entry's objects, the runtime's memory and the
   read-only data, as `EntryHyp.sm` asks, from what the end statements take of the image (`EntryImg`).
@@ -191,15 +191,16 @@ theorem init_absorbed {S stackSize : Nat} {σ0 σ1 σ1' : RtState} {m0 m1 m1' m 
     · exact .inr (.inr h)
 
 /-- **A dispatch's writes are the end frame's**: a byte a dispatch writes in `d` besides its stack, the runtime's
-memory and what was unmapped (`PoolEnv.Writes`) is the statics' (`StaticsMem M`: `POOL`'s 16 bytes by
-`pool_static_absorbed`, `IN_TASK`), or, the pool's memory and the scratches as `ready_absorbed` and `init_absorbed`
+memory and what was unmapped (`PoolEnv.Writes`) is the statics' (`StaticsMem M`: `TOPOLOGY`'s 24 bytes and
+`POOL`'s 16 by `topology_static_absorbed` and `pool_static_absorbed`, `IN_TASK`), or, the pool's memory and the scratches as `ready_absorbed` and `init_absorbed`
 give them, the statics', the runtime's or unmapped at the entry `m0`. -/
 theorem writes_absorbed {E : PoolEnv} {M own : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
     (hPool : ∀ q, PoolMem E.pool E.wp E.T d q → M q ∨ own q ∨ (m0.dmem.get? q).isNone)
     (hSc : ∀ q, InRegions (E.sc.regions E.T) q → M q ∨ own q ∨ (m0.dmem.get? q).isNone)
     (hIn : ∀ q, InRange (E.tb + addrOf inTaskDtpoffLabel) 1 q → M q) {p : BitVec 64} (hp : E.Writes d p) :
     StaticsMem M p ∨ own p ∨ (m0.dmem.get? p).isNone := by
-  rcases hp with h | h | h | h
+  rcases hp with h | h | h | h | h
+  · exact .inl (topology_static_absorbed M h)
   · exact .inl (pool_static_absorbed M h)
   · exact (hPool p h).imp_left fun h ↦ Or.inl h
   · exact (hSc p h).imp_left fun h ↦ Or.inl h

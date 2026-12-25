@@ -8,17 +8,18 @@ public import ProverAsm.Contract.Prove.Env
 `cpu::prove` dispatches jobs to the thread pool, through `execute_once` and `prove_execution`. A dispatch
 writes memory that is neither the call's objects, nor its stack, nor the runtime's: the pool's memory and
 the workers' scratches (`DispatchMem`, `Statement/Commit/X64.lean`), the dispatcher's `IN_TASK` byte, which
-a dispatch inlined in its caller sets and clears, and `POOL`'s 16 bytes, which the pool's setup writes
-(`PoolInitSpec`'s write set, on the run that sets the pool up). The contracts of `execute_once`,
+a dispatch inlined in its caller sets and clears, and `TOPOLOGY`'s 24 bytes and `POOL`'s 16, which their setups
+write (`TopologyInitSpec`'s and `PoolInitSpec`'s write sets, on the run that sets them up). The contracts of `execute_once`,
 `execute_with`, `prove_execution` and `cpu::prove` let a call write these bytes (`PoolEnv.Writes`) and no other
 static; the entry's proof (`Shim/Prove.lean`) finds them in the end statement's frame (`Shim/Absorb.lean`).
 
-* `PoolEnv`: the names of a call's pool: the thread count, the pool's and its workers' addresses, the
+* `PoolEnv`: the names of a call's pool: the threads, the workers there are, the pool's and its workers' addresses, the
   dispatcher's `WORKER_ID` and block of thread-local storage, the workers' scratches.
 * `PoolEnv.Writes`, `writes_of_dispatchMem`: the dispatch's writes; with what `RtPost`'s frame holds already
-  (the stack, the runtime's memory, what was unmapped) they are `DispatchMem`, `POOL` and `IN_TASK`.
+  (the stack, the runtime's memory, what was unmapped) they are `DispatchMem`, `TOPOLOGY`, `POOL` and `IN_TASK`.
 * `PoolEnv.Bytes`: the bytes a dispatch reads (`EnvReads`) or writes.
 * `PoolEnv.State`: the pool ready (`ProveState`) or not yet set up (`ProveStateUninit`).
+* `PoolEnv.Held`: that state in a memory, `TOPOLOGY` initialized.
 * `PoolEnv.Off`: those bytes none of the runtime's, off the call's stack and objects.
 * `PoolEnv.Next`: the pool a call leaves, from the one it was given.
 -/
@@ -29,10 +30,13 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
-/-- **The names of a call's thread pool**: `T` threads, the `Pool` at `pool`, its workers' array at `wp`, the
+/-- **The names of a call's thread pool**: `threads` threads (`num_threads()`), of which `T` workers exist (all
+where the pool is ready, only the dispatcher before its setup), the `Pool` at `pool`, its workers' array at `wp`, the
 dispatcher's `WORKER_ID` at `cell` and its block of thread-local storage at `tb`, the workers' scratches. Before
-the pool's setup (`ProveStateUninit`) `pool`, `wp` and the other workers' scratches name nothing yet. -/
+the pool's setup (`ProveStateUninit`) `T` is `1`, so `PoolMem` is empty and `pool`, `wp` and the other workers'
+scratches are read by no clause. -/
 structure PoolEnv where
+  threads : Nat
   T : Nat
   pool : BitVec 64
   wp : BitVec 64
@@ -45,23 +49,26 @@ namespace PoolEnv
 variable [Kraken.Labels]
 
 /-- **The bytes a dispatch writes** in `d`, besides its stack, the runtime's memory and what was unmapped:
-`POOL`'s 16 bytes, the pool's memory, the workers' scratches (cells and lines), the dispatcher's `IN_TASK`. -/
+`TOPOLOGY`'s 24 bytes and `POOL`'s 16, the pool's memory, the workers' scratches (cells and lines), the dispatcher's
+`IN_TASK`. -/
 def Writes (E : PoolEnv) (d : DataMem) (p : BitVec 64) : Prop :=
-  InRange (addrOf poolLabel) 16 p ∨ PoolMem E.pool E.wp E.T d p ∨ InRegions (E.sc.regions E.T) p ∨
-    InRange (E.tb + addrOf inTaskDtpoffLabel) 1 p
+  InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf poolLabel) 16 p ∨ PoolMem E.pool E.wp E.T d p ∨
+    InRegions (E.sc.regions E.T) p ∨ InRange (E.tb + addrOf inTaskDtpoffLabel) 1 p
 
 /-- **The bytes a dispatch reads or writes** in `d`: the environment's (`EnvReads`) and `Writes`. -/
 def Bytes (E : PoolEnv) (d : DataMem) (p : BitVec 64) : Prop :=
   EnvReads E.T E.pool E.wp E.cell E.tb E.sc d p ∨ E.Writes d p
 
-/-- **The pool's state at a call** `m` with `S` bytes of stack, the runtime at `σ`: ready (`ProveState`) or not yet
-set up (`ProveStateUninit`). -/
-def State (E : PoolEnv) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  ProveState σ E.T E.pool E.wp E.cell E.tb E.sc m ∨ ProveStateUninit S σ E.T E.pool E.wp E.tb E.sc m
+/-- **The pool's state at a call** `m`, the runtime at `σ`: ready with all its workers (`ProveState`), or not yet set
+up, with the dispatcher alone (`ProveStateUninit`). It reads a state's memory only. -/
+def State (E : PoolEnv) (σ : RtState) (m : MachineData) : Prop :=
+  (E.T = E.threads ∧ ProveState σ E.T E.pool E.wp E.cell E.tb E.sc m) ∨
+    (E.T = 1 ∧ ProveStateUninit σ E.threads E.cell E.tb E.sc m)
 
-/-- **The pool ready in the memory `d`**, the runtime at `σ`. `ProveState` reads a state's memory only. -/
-def Ready (E : PoolEnv) (σ : RtState) (d : DataMem) : Prop :=
-  ∀ m : MachineData, m.dmem = d → ProveState σ E.T E.pool E.wp E.cell E.tb E.sc m
+/-- **The pool held in the memory `d`** after the first dispatch, the runtime at `σ`: `TOPOLOGY` initialized with
+`E`'s threads, the pool ready or not yet set up. -/
+def Held (E : PoolEnv) (σ : RtState) (d : DataMem) : Prop :=
+  TopologyAt E.threads d ∧ ∀ m : MachineData, m.dmem = d → E.State σ m
 
 /-- **The dispatch's bytes in `d` off a call's memory**: none of the runtime's at `σ`, off the `S` bytes of stack
 below `m`'s RSP and the return address, off the call's objects `rs`; those it writes off the GOT slots. -/
@@ -72,13 +79,13 @@ def Off (E : PoolEnv) (S : Nat) (rs : List (BitVec 64 × Nat)) (σ : RtState) (m
 /-- The dispatcher's thread-local words at `cell` and `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def On (E : PoolEnv) (cell tb : BitVec 64) (off : Nat) : Prop := E.cell = cell ∧ E.tb = tb ∧ E.sc.off = off
 
-/-- **The pool `E'` a call leaves**, given `E`, from `m` (the runtime at `σ`) to `m'` (at `σ'`), the call handing out the
-blocks `bl`: ready, on the same dispatcher and as many threads; the bytes its dispatches will read or write none of the
-runtime's nor of `bl`'s, and each one of `E`'s, the runtime's or unmapped at `m`, and the written ones from the written
-ones. A setup during the call takes the pool and the workers' blocks from the runtime's or unmapped memory, so `E'`
-may name another pool than `E`. -/
+/-- **The pool `E'` a call leaves**, given `E`, from `m` (the runtime `σ`) to `m'` (at `σ'`), the call handing out the
+blocks `bl`: held (`Held`: ready, or still not set up), on the same dispatcher and on `m`'s threads if `TOPOLOGY` was
+initialized there; the bytes its dispatches will read or write none of the runtime's nor of `bl`'s, and each one of
+`E`'s, the runtime's or unmapped at `m`, and the written ones from the written ones. A setup during the call takes the
+pool and the workers' blocks from the runtime's or unmapped memory, so `E'` may name another pool than `E`. -/
 def Next (E E' : PoolEnv) (σ σ' : RtState) (m m' : MachineData) (bl : List (BitVec 64 × Nat)) : Prop :=
-  E'.T = E.T ∧ E'.On E.cell E.tb E.sc.off ∧ E'.Ready σ' m'.dmem ∧
+  (∀ T, TopologyAt T m.dmem → E'.threads = T) ∧ E'.On E.cell E.tb E.sc.off ∧ E'.Held σ' m'.dmem ∧
     (∀ p, E'.Bytes m'.dmem p → ¬ σ'.own p ∧ ¬ InRegions bl p ∧
       (E.Bytes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone)) ∧
     ∀ p, E'.Writes m'.dmem p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone
@@ -92,9 +99,9 @@ theorem writes_of_dispatchMem {E : PoolEnv} {S : Nat} {σ : RtState} {m : Machin
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inr (.inl h))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
   · rcases h with ⟨i, hi, h⟩ | h | h
-    · refine .inr (.inr (.inr (.inr (.inr (.inl ?_)))))
+    · refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ?_))))))
       rcases h with h | h
       · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
       · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
