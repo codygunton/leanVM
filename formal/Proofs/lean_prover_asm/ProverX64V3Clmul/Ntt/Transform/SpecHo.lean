@@ -93,7 +93,8 @@ variable [Host] {k : Nat}
 
 /-- **`transform` meets its contract at the entries that meet `E`** (`TransformSpecAt`), `transform_spec_tp` with the
 hand-over's segment from `Call.seg_hoAll`. Open: the deep pass's segment when the plan fuses rows (`hdpF`, lane B) and,
-for each call, the hand-over's open premises (`hopen`, `Call.HoOpen`). -/
+for each call, the hand-over's open premises (`hopen`, `Call.HoOpen`) and the gathered passes' entry facts (`hga`,
+`Call.GaOk`), each from `TransformEntry`. -/
 theorem transform_spec_ho (hk : Placed AdditiveNttF64Transform.code k) {rt : Runtime} {S Ss : Nat}
     {cell tb : BitVec 64} {off : Nat} {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
@@ -113,13 +114,14 @@ theorem transform_spec_ho (hk : Placed AdditiveNttF64Transform.code k) {rt : Run
     (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
     {E : ProverAsm.Contract.Commit.TransformEntryPred}
+    (hga : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.GaOk)
     (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.plan.fusesRows = true →
       SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
     {Sh Swh : Nat} (hopen : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.HoOpen k Sh Swh)
     (hrep : ReplicateFnSpec rt (S - fsz) cell tb off) :
     ProverAsm.Contract.Commit.TransformSpecAt E rt S Ss cell tb off :=
   transform_spec_tp hk htls hplt hSr hd hs hw hSd hSw hdg hgr hSg hkd htlsD hset hpr hdk hcxa hpa hpf hpm hcpy hfree
-    hres hrl hdd hSdp hdpF (fun c hp hc hE ↦ c.seg_hoAll hk hp hc (hopen c hp hc hE)) hrep
+    hres hrl hdd hSdp hga hdpF (fun c hp hc hE ↦ c.seg_hoAll hk hp hc (hopen c hp hc hE)) hrep
 
 end
 

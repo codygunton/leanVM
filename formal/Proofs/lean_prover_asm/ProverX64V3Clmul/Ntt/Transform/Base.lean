@@ -127,7 +127,8 @@ layer `L` (ghost `80`) of `g` layers (ghost `83`), one of the plan's, from `Call
 batch's shift `step` (R14, ghost `84`), the batch's bit and the batch (RBX's low byte and R15, ghosts `85`, `86`);
 the job's environment's four words (ghosts `102` to `105`: the pass at `320(%rsp)`, the window, the table, the
 window's words' address at `80(%rsp)`), the window's words (ghost `100`), the pass's words (ghosts `106` on,
-`gpassWords`) and its stream byte (ghost `131`), 64-byte aligned words when it streams. -/
+`gpassWords`) and its stream byte (ghost `131`); when it streams, 64-byte aligned words and rows of whole cache
+lines. -/
 def Call.GaAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
   g 81 = c.sc.tbs 0 + addrOf inTaskDtpoffLabel ∧ ∃ stream : Bool,
     ((g 80).toNat, (g 83).toNat) ∈ c.plan.gathered ∧
@@ -137,7 +138,7 @@ def Call.GaAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
     g 100 = c.a.w ∧ g 102 = g 17 + 328#64 ∧ g 103 = c.a.win ∧ g 104 = reg c.m0 .rsi ∧ g 105 = g 17 + 88#64 ∧
     (∀ w ∈ gpassWords (c.gpOf (g 80).toNat (g 83).toNat) (c.gsrc (g 80).toNat) stream,
       (g (106 + w.1 / 8)).toNat = w.2) ∧
-    (g 131).toNat % 256 = (if stream then 1 else 0) ∧ (stream = true → 64 ∣ c.a.w.toNat)
+    (g 131).toNat % 256 = (if stream then 1 else 0) ∧ (stream = true → 64 ∣ c.a.w.toNat ∧ 8 ∣ c.a.numNtts)
 
 /-- The bytes of a gathered pass's words: its first `192`. -/
 theorem gpassWords_off (gp : Gathered) (src : GSrc) (stream : Bool) :

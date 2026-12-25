@@ -19,6 +19,10 @@ stacks within `transform`'s below its frame. Worker `0`'s `SCRATCH` cell is apar
 the plan does not fuse rows (`Call.seg_dpE` from `Call.dp_hin` and `Call.dp_hout`'s no-sink branch); when it fuses
 rows it stays a hypothesis (`hdpF`), as the hand-over's segment (`hho`).
 
+Premise of `transform_spec_tp` for the gathered passes: `hga`, the entry's facts that `TransformPre` does not state
+(`Call.GaOk`: the closure's jump table, the message not at address `0`), from `TransformEntry` by
+`Call.gaOk_of_entry` (`ValGaEntry`).
+
 Premises of `transform_spec_tp` for the deep pass with no sink (each with its producer):
 - `hkd`, `htlsD`, `hset`, `hpr`, `hdk`, `hcxa`, `hpa`, `hpf`, `hpm`, `hcpy`, `hfree`, `hres`, `hrl`: the deep job's
   callees, its allocator and their stacks (`Call.dp_jobSpec`, `Deep.DArgs.jobSpec`). Callee contracts, as
@@ -84,6 +88,7 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
     {E : ProverAsm.Contract.Commit.TransformEntryPred}
+    (hga : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.GaOk)
     (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.plan.fusesRows = true →
       SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
     (hho : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E →
@@ -95,8 +100,9 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
   · obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
     exact Call.seg_tp hk hp (by rw [hrt, hcell, hoff]; exact hd) (by rw [hrt, htb, hoff]; exact hs) hw
       (by rw [hS]; exact hSd) (by rw [hS]; exact hSw)
-  · obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
-    exact Call.seg_ga hk hp (by rw [hrt, hcell, hoff]; exact hdg) (by rw [hrt, hcell, hoff]; exact hgr _ htb) hw
+  · have hG := hga c hp hc hE
+    obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
+    exact Call.seg_ga hk hp hG (by rw [hrt, hcell, hoff]; exact hdg) (by rw [hrt, hcell, hoff]; exact hgr _ htb) hw
       (by rw [hS]; exact hSg) (by rw [hS]; exact hSw)
   · cases hf : c.plan.fusesRows
     · -- no sink: the race-free route

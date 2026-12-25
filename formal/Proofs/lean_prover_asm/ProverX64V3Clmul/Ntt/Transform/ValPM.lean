@@ -97,17 +97,19 @@ table with its buffers at `ev` and `tb`, `transform`'s tables. -/
 abbrev tabRs (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   (c.a.win, windowHdrBytes) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)
 
-/-- **`TransformPre`'s table**, its buffers at `ev` and `tb`: the table in memory at the entry, and each byte of the
-regions `tabRs` safe, apart from the GOT slots, off the window's words and the source. -/
+/-- **`TransformPre`'s table**, its buffers at `ev` and `tb`: the table in memory at the entry, no region of `tabRs`
+wrapping around, and each byte of them safe, apart from the GOT slots, off the window's words and the source. -/
 structure TabOk (ev tb : BitVec 64) : Prop where
   ntt : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N
+  nw : ∀ r ∈ c.tabRs ev tb, NoWrap r.1 r.2
   safe : ∀ q, InRegions (c.tabRs ev tb) q → c.ArgSafe q ∧ GotApart q 1 ∧
     ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRange c.a.src 32 q
 
-/-- **The window's header and the tables as at the entry**: the bytes of `tabRs`, for `TransformPre`'s table's
-buffers. -/
+/-- **The safe bytes as at the entry** but the window's words and the source: the regions `tabRs` for `TransformPre`'s
+table's buffers (`TabOk`) among them, and the gathered passes' jump table (`Call.GaOk`). -/
 def TabAt (d : DataMem) : Prop :=
-  ∃ ev tb, c.TabOk ev tb ∧ ∀ q, InRegions (c.tabRs ev tb) q → d.get? q = c.m0.dmem.get? q
+  ∃ ev tb, c.TabOk ev tb ∧ ∀ q, c.ArgSafe q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
+    ¬ InRange c.a.src 32 q → d.get? q = c.m0.dmem.get? q
 
 /-- **The message's words** in memory, and the window's header and the tables as at the entry (`TabAt`). -/
 def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg ∧ c.TabAt d
@@ -168,9 +170,7 @@ theorem Call.TabAt.congr [Kraken.Labels] {c : Call} {d d' : DataMem} (ht : c.Tab
     (hag : ∀ q, c.ArgSafe q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ InRange c.a.src 32 q →
       d'.get? q = d.get? q) : c.TabAt d' :=
   let ⟨ev, tb, hok, he⟩ := ht
-  ⟨ev, tb, hok, fun q hq ↦
-    let s := hok.safe q hq
-    (hag q s.1 s.2.2.1 s.2.2.2).trans (he q hq)⟩
+  ⟨ev, tb, hok, fun q h1 h2 h3 ↦ (hag q h1 h2 h3).trans (he q h1 h2 h3)⟩
 
 /-- A byte of a region apart from the GOT slots is apart from them. -/
 theorem gotApart_one [Kraken.Labels] {a p : BitVec 64} {n : Nat} (h : GotApart a n) (hp : InRange a n p) : GotApart p 1 := by
@@ -338,7 +338,18 @@ the entry, apart from the window's words and the source (`TabOk`). -/
 theorem Pre.tabOk (h : Pre c) : ∃ ev tb, c.TabOk ev tb := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, hntt, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, hR, hSP, -, hRS, -, -, -, -, hSA, -⟩ := h.pre
-  refine ⟨ev, tb, hntt, ?_⟩
+  refine ⟨ev, tb, hntt, ?_, ?_⟩
+  · intro r hr
+    have hreg : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
+        NoWrap r.1 r.2 := fun r hr ↦
+      (hR.entry (mem_rw_tables (List.mem_cons_of_mem _ (List.mem_append_left _ hr)))).1.1
+    rcases List.mem_cons.mp hr with rfl | hr
+    · have := hreg (c.a.win, windowBytes) (List.mem_append_left _ (by simp [TransformArgs.regions]))
+      unfold NoWrap windowHdrBytes windowBytes at *
+      dsimp only at this ⊢
+      omega
+    · exact hreg r ((List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (List.mem_append_right _ h))
+        (List.mem_append_right _))
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
     have := hRt.1.1
@@ -642,7 +653,7 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
 theorem Pre.msgAt (h : Pre c) : c.MsgAt c.m0.dmem := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _ev, _tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hk, -⟩ := h.pre
   obtain ⟨ev, tb, ht⟩ := h.tabOk
-  exact ⟨hk, ev, tb, ht, fun _ _ ↦ rfl⟩
+  exact ⟨hk, ev, tb, ht, fun _ _ _ _ ↦ rfl⟩
 
 /-- **At `c66`** the message and the read-only regions are as at the entry. -/
 theorem Pre.msgAt_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) :

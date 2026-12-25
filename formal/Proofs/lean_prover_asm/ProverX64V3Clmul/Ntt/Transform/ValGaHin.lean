@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Transform.ValTpHin
 public import ProverX64V3Clmul.Ntt.Transform.ValTpSeg
 public import ProverX64V3Clmul.Ntt.Transform.ValGaOut
 public import ProverX64V3Clmul.Ntt.Transform.Tp1160
+public import ProverX64V3Clmul.Ntt.Transform.ValLinMap
 
 /-!
 # A gathered pass's dispatch: its head and its end
@@ -17,7 +18,8 @@ The pass is the one from layer `L` (ghost `80`) of `g` layers (ghost `83`), from
 job's environment is the kit's frame's `224` (`208(%rsp)`), the pass's words at region `0`'s `328`, the window's
 words' address at region `0`'s `88`. The job's invariant (`GaInv`) reads those frame bytes, which the dispatch
 does not write, the window's header, the NTT's table and `transform`'s tables (`Call.TabAt`) and the message:
-the safe bytes, which the dispatch does not write either.
+the safe bytes, which the dispatch does not write either. The passes' jump table (`Call.GaOk`), of which `TransformPre`
+states nothing, is one of them; the entry's facts give it (`Call.gaOk_of_entry`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -74,6 +76,40 @@ theorem Pre.win_got (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.wi
     (show (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb by
       simp [TransformArgs.regions])))) hq).2.2.1
 
+/-- **The entry's facts of the gathered passes that `TransformPre` does not state**: the jump table of their closure
+(`gatheredJt`) in memory at the entry, its region without a wrap, its bytes safe, apart from the GOT slots, off the
+window's words and the source; the message not at address `0` (the closure tells a staged pass by its pointer). `Call.gaOk_of_entry`
+proves them from `TransformEntry`. -/
+structure Call.GaOk (c : Call) : Prop where
+  jt : BytesAt c.m0.dmem (addrOf gatheredJt.1) gatheredJt.2
+  nw : NoWrap (addrOf gatheredJt.1) gatheredJt.2.length
+  safe : ∀ q, InRange (addrOf gatheredJt.1) gatheredJt.2.length q → c.ArgSafe q ∧ GotApart q 1 ∧
+    ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRange c.a.src 32 q
+  msgNz : c.a.msgPtr ≠ 0
+
+/-- A byte of the tables a gathered pass reads is safe, apart from the GOT slots, off the window's words and the
+source. -/
+theorem Call.GaOk.tables (hG : c.GaOk) {ev tb : BitVec 64} (hok : c.TabOk ev tb) {r : BitVec 64 × Nat}
+    (hr : r ∈ tableRegions gatheredTables) {q : BitVec 64} (hin : InRange r.1 r.2 q) : c.ArgSafe q ∧ GotApart q 1 ∧
+      ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRange c.a.src 32 q := by
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  rcases List.mem_append.mp ht with ht | ht
+  · exact hok.safe q ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)), hin⟩
+  · obtain rfl := List.mem_singleton.mp ht
+    exact hG.safe q hin
+
+/-- The tables a gathered pass reads, where the safe bytes are as at the entry. -/
+theorem Call.GaOk.tablesAt (hG : c.GaOk) {d : DataMem} (ht : c.TabAt d)
+    (hT : ∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) : ∀ t ∈ gatheredTables, BytesAt d (addrOf t.1) t.2 := by
+  intro t h
+  rcases List.mem_append.mp h with h | h
+  · exact hT t h
+  · obtain rfl := List.mem_singleton.mp h
+    obtain ⟨-, -, -, he⟩ := ht
+    exact Agree.bytesAt hG.jt (Agree.of_region fun q hq ↦
+      let s := hG.safe q hq
+      he q s.1 s.2.2.1 s.2.2.2)
+
 /-- A byte of the message's words is apart from the GOT slots. -/
 theorem Pre.msg_got (h : Pre c) {q : BitVec 64} (hq : InRange c.a.msgPtr (8 * c.a.msg.length) q) :
     GotApart q 1 :=
@@ -122,15 +158,15 @@ abbrev gaVal (g : Nat → BitVec 64) : RtState → (Nat → BitVec 64 × Nat) �
 
 /-- **`drain`'s precondition beyond `DrainPre`** at a gathered pass's site, with `Sd` bytes of stack for the claims:
 the pool's race-free contract's on the job, for `TransformPre`'s table and a stream byte that streams only over
-64-byte aligned words. -/
+64-byte aligned words, in rows of whole cache lines. -/
 def gaPreD (Sd : Nat) (g : Nat → BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat) ∧
+  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat ∧ 8 ∣ c.a.numNtts) ∧
     DrainIn c.rt Sd c.T c.sc.tbs c.sc.off (gaK.job (c.kctx 0) (c.gaN' g)) (c.gaInv g stream ev tb)
       (InRegions (c.gaRs g ev tb)) (fun _ _ ↦ True) (fun _ ↦ []) c.gaBf σ lines m
 
 /-- **The trampoline's precondition beyond its registers and stack** at a gathered pass's site, as `gaPreD`. -/
 def gaPreI (Sd : Nat) (g : Nat → BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat) ∧
+  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat ∧ 8 ∣ c.a.numNtts) ∧
     TrampIn c.rt Sd c.T c.sc.tbs c.sc.off (gaK.job (c.kctx 0) (c.gaN' g)) c.cell (c.gaInv g stream ev tb)
       (InRegions (c.gaRs g ev tb)) (fun _ _ ↦ True) (fun _ ↦ []) c.gaBf σ lines m
 
@@ -176,7 +212,9 @@ theorem Call.TabAt.parts (h : Pre c) {d : DataMem} (ht : c.TabAt d) (hk : Kept c
   obtain ⟨-, -, -, -, -, -, -, -, hTab, -, -, -, -, -, hwin, -⟩ := h.pre
   obtain ⟨ev, tb, hok, he⟩ := ht
   have R : ∀ r ∈ c.tabRs ev tb, Agree c.m0.dmem d r.1 r.2 :=
-    fun r hr ↦ Agree.of_region fun p hp ↦ he p ⟨r, hr, hp⟩
+    fun r hr ↦ Agree.of_region fun p hp ↦
+      let s := hok.safe p ⟨r, hr, hp⟩
+      he p s.1 s.2.2.1 s.2.2.2
   have aW := R (c.a.win, windowHdrBytes) List.mem_cons_self
   have aN := R (reg c.m0 .rsi, nttBytes) (by simp [nttRegions])
   have aV := R (ev, 8 * (nttEvals c.a.N).length) (by simp [nttRegions])
@@ -197,7 +235,7 @@ theorem Call.TabAt.parts (h : Pre c) {d : DataMem} (ht : c.TabAt d) (hk : Kept c
     wnw, wal, fun i hi ↦ hk _ (wm i hi)⟩
 
 /-- **The pass's frame words at the head**, `c602`'s: the job's environment, the pass's words and its stream byte,
-the window's words' address, read by the job's invariant. -/
+the window's words' address, read by the job's invariant; the pass's `193` bytes are data memory, as all the frame's. -/
 theorem Call.ga_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out (c.heap 602) c602 (fact c c.pm 602) g st) (h17 : g 17 = c.tpB)
     (ha : c.GaAt g) {stream : Bool} (hs : (g 131).toNat % 256 = if stream then 1 else 0)
@@ -207,6 +245,7 @@ theorem Call.ga_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     GEnvAt d c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi) (c.tpB + BitVec.ofNat 64 88) c.a.w
       (c.gaGp g) (c.gaSrc g) stream := by
   obtain ⟨-, -, -, -, -, w100, w102, w103, w104, w105, -⟩ := ha
+  have h : Pre c := hA.p.2.1
   -- a frame word of `c602` at region `0`'s `o`
   have hword : ∀ {o j : Nat}, (⟨0, o, 8, .var j⟩ : Write) ∈ c602.words → o + 8 ≤ 632 →
       WordAt d (c.tpB + BitVec.ofNat 64 o) 8 (g j).toNat := fun hw ho ↦
@@ -225,7 +264,7 @@ theorem Call.ga_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     eo 8 ▸ usz (o := 224) (j := 103) (by decide) (by decide) w103,
     eo 16 ▸ usz (o := 232) (j := 104) (by decide) (by decide) w104,
     eo 24 ▸ usz (o := 240) (j := 105) (by decide) (by decide) (by rw [w105, h17]),
-    usz (o := 88) (j := 100) (by decide) (by decide) w100, fun x hx ↦ ?_, fun i hi ↦ ?_, hw⟩
+    usz (o := 88) (j := 100) (by decide) (by decide) w100, fun x hx ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_, hw⟩
   · -- the pass's words, at region `0`'s `328` on
     have h8 : x.1 % 8 = 0 := by
       have e : ∀ o ∈ (gpassWords (c.gaGp g) (c.gaSrc g) stream).map Prod.fst, o % 8 = 0 := by
@@ -256,6 +295,11 @@ theorem Call.ga_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     rw [show 8 * 0 = 0 from rfl, Nat.pow_zero, Nat.div_one, ← UInt8.ofNat_mod_size,
       show (2 : Nat) ^ 8 = 256 from rfl, hs]
     cases stream <;> rfl
+  · -- the pass's bytes, in the frame
+    have hin : InRange (c.tpB + BitVec.ofNat 64 328) 193 (c.tpB + BitVec.ofNat 64 328 + BitVec.ofNat 64 i) :=
+      ProverAsm.Commit.X64.inRange_add _ hi
+    rw [add_add_ofNat, hag _ (ProverAsm.Commit.X64.inRange_add _ (by omega)), ← add_add_ofNat]
+    exact hA.kept _ (h.entry_frame_mapped (h.frame_sr (by decide) hin))
 
 end
 
@@ -264,11 +308,80 @@ end
 section
 variable [Host] {c : Call}
 
+/-- **What the closure needs of a pass's arguments** (`GRunOk`), for `TransformPre`'s table and a stream byte over
+rows of whole cache lines, the invariant's regions off the window's words. -/
+theorem Pre.ga_run (h : Pre c) (hG : c.GaOk) {L n : Nat} {ev tb : BitVec 64}
+    (hok : c.TabOk ev tb) {stream : Bool} (h8 : stream = true → 8 ∣ c.a.numNtts)
+    (hap : ∀ p, InRegions (gaInvR (c.gpOf L n) (c.gsrc L) c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi)
+      (c.tpB + BitVec.ofNat 64 88) ev tb) p → ¬ InRange c.a.w (gaN (c.gpOf L n)) p) :
+    GRunOk (c.gpOf L n) (c.gsrc L) stream (winRegion c.a.w (c.gpOf L n).numNtts (c.gpOf L n).held)
+      (gaInvR (c.gpOf L n) (c.gsrc L) c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi)
+        (c.tpB + BitVec.ofNat 64 88) ev tb) := by
+  obtain ⟨-, -, -, -, -, -, -, -, hTab, -, ev', tb', -, -, -, -, h1N, hsN, hN63, hwr, -, hdom, -, -, -, -, -, -,
+    hlen, hnl0, hnlN, -, -, -, -, -, -, hR, -⟩ := h.pre
+  -- a region of `TransformPre`'s does not wrap around
+  have hreg : ∀ r ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev' tb' ++
+      tableRegions transformTables ++ trInl c.sc), NoWrap r.1 r.2 := fun r hr ↦ (hR.entry (mem_rw_tables hr)).1.1
+  -- nor does a region of the frame's
+  have hfrm : ∀ {o n : Nat}, o + n ≤ 632 → NoWrap (c.tpB + BitVec.ofNat 64 o) n := fun {o n} hon ↦ by
+    obtain ⟨-, -, hRt, -⟩ := h.pre
+    have hS0 := hRt.1.1
+    have hS1 := hRt.1.2.1
+    have hst := h.stack
+    have hf : fsz = 624 := rfl
+    have e1 : c.tpB.toNat = (rspOf c.m0).toNat - 624 :=
+      ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [hf] at hst; omega)
+    rw [hf] at hst
+    unfold NoWrap
+    have := (c.tpB + BitVec.ofNat 64 o).isLt
+    rcases Nat.lt_or_ge (c.tpB.toNat + o) (2 ^ 64) with hlt | hge
+    · rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ hlt]
+      omega
+    · obtain rfl : n = 0 := by omega
+      omega
+  refine ⟨⟨Nat.le_trans h1N hsN, hN63⟩, hdom, ?_, h8, ?_, ?_, hap, fun t ht ↦ (hTab t (List.mem_append_left _ ht)).1.2⟩
+  · show 0 < c.a.windowRows
+    rcases hwr with hw | ⟨hw, -⟩ <;> rw [hw] <;> exact Nat.two_pow_pos _
+  · show match c.gsrc L with
+      | .lanes msg len nLanes => msg ≠ 0 ∧ 0 < nLanes ∧ nLanes ≤ c.a.numNtts ∧ nLanes * 2 ^ (c.a.N - L) ≤ len
+      | _ => True
+    unfold Call.gsrc
+    split_ifs with hL hr
+    · exact ⟨hG.msgNz, hnl0, hnlN, by rw [hL, hlen]⟩
+    · trivial
+    · trivial
+  · intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact h.win_noWrap
+    simp only [gaInvR, tlsIndexRegions, List.map_cons, List.map_nil, List.mem_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hr
+    rcases hr with ((((rfl | rfl | rfl | rfl) | hr) | hr) | rfl) | hr
+    · rw [show c.gaEnv = c.tpB + BitVec.ofNat 64 216 from kbase_off (fun _ ↦ c.tpB) 216]
+      exact hfrm (o := 216) (n := 32) (by decide)
+    · exact hfrm (o := 328) (n := 193) (by decide)
+    · exact hok.nw _ List.mem_cons_self
+    · exact hfrm (o := 88) (n := 8) (by decide)
+    · exact hok.nw r (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      rcases List.mem_append.mp ht with ht | ht
+      · exact hok.nw _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
+      · obtain rfl := List.mem_singleton.mp ht
+        exact hG.nw
+    · exact hreg _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ (by
+        simp [tlsIndexRegions]))))
+    · revert hr
+      unfold Call.gsrc gaMsgR
+      split_ifs <;> simp only [List.mem_singleton, List.not_mem_nil, IsEmpty.forall_iff]
+      rintro rfl
+      exact hreg _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (by
+        simp [TransformArgs.regions]))))
+
 /-- **A gathered pass's dispatch's head**: the kit's facts (`KitIn`) at `c602`, from the fact there, under the
 pass's closure's contract (`GatheredRunSpec`, `Sd` bytes of stack for the claims), the pool's for race-free jobs
-(`DrainSpecRaceFree`), the futex wake's (`FutexWakeSpec`, `Sw` bytes) and the stacks within `transform`'s below its
+(`DrainSpecRaceFree`), the futex wake's (`FutexWakeSpec`, `Sw` bytes), the entry's facts (`Call.GaOk`) and the
+stacks within `transform`'s below its
 frame. -/
-theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
+theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hG : c.GaOk) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hs : GatheredRunSpec c.rt Sd c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
     (g : Nat → BitVec 64) (st : MachineState)
@@ -330,7 +443,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
     have := hro' (8 + i) (by omega)
     rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
   have hInv0 : c.gaInv g stream ev tb st.data.dmem := by
-    refine ⟨c.ga_env hA h17 (hb.seg.2.1 rfl) hstr hws hwinA hfr, hntt, htabs, tlsSt, ?_⟩
+    refine ⟨c.ga_env hA h17 (hb.seg.2.1 rfl) hstr hws hwinA hfr, hntt, hG.tablesAt hmsg.2 htabs, tlsSt, ?_⟩
     show match c.gaSrc g with | .lanes m len _ => KsAt st.data.dmem m c.a.msg.toArray.toList ∧
           c.a.msg.toArray.size = len | _ => True
     unfold Call.gaSrc Call.gsrc
@@ -360,7 +473,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
     · exact .inr ⟨h.argSafe (.inl hin), h.win_got hin, .inr (.inl hin)⟩
     · obtain ⟨s1, s2, s3, -⟩ := hok'.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ hr), hin⟩
       exact .inr ⟨s1, s2, .inl s3⟩
-    · obtain ⟨s1, s2, s3, -⟩ := hok'.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_right _ hr), hin⟩
+    · obtain ⟨s1, s2, s3, -⟩ := hG.tables hok' hr hin
       exact .inr ⟨s1, s2, .inl s3⟩
     · obtain ⟨s1, s2, s3⟩ := tlsRo p hin
       exact .inr ⟨s1, s2, .inl s3⟩
@@ -415,7 +528,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
     · exact (hok''.safe p ⟨_, List.mem_cons_self, hin⟩).2.2.1 hw'
     · exact frameNo (o := 88) (n := 8) (by omega) (by omega) hin
     · exact (hok''.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ hr), hin⟩).2.2.1 hw'
-    · exact (hok''.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_right _ hr), hin⟩).2.2.1 hw'
+    · exact (hG.tables hok'' hr hin).2.2.1 hw'
     · simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
       subst hr
       exact (tlsRo p hin).2.2 hw'
@@ -438,7 +551,7 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
     · exact (hok''.safe p ⟨_, List.mem_cons_self, hin⟩).1.scr (hsc p hc)
     · exact frameNo (o := 88) (n := 8) (by omega) hin
     · exact (hok''.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ hr), hin⟩).1.scr (hsc p hc)
-    · exact (hok''.safe p ⟨r, List.mem_cons_of_mem _ (List.mem_append_right _ hr), hin⟩).1.scr (hsc p hc)
+    · exact (hG.tables hok'' hr hin).1.scr (hsc p hc)
     · simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
       subst hr
       exact (tlsRo p hin).1.scr (hsc p hc)
@@ -447,6 +560,12 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
       split_ifs <;> simp only [List.mem_singleton, List.not_mem_nil, IsEmpty.forall_iff]
       rintro rfl
       exact (h.argSafe (.inr hin)).scr (hsc p hc)
+  -- what the closure needs of the pass (`GRunOk`)
+  have hrun : ∀ (stream' : Bool) ev' tb', c.TabOk ev' tb' → (stream' = true → 8 ∣ c.a.numNtts) →
+      GRunOk (c.gaGp g) (c.gaSrc g) stream' (winRegion c.a.w (c.gaGp g).numNtts (c.gaGp g).held)
+        (gaInvR (c.gaGp g) (c.gaSrc g) c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi)
+          (c.tpB + BitVec.ofNat 64 88) ev' tb') :=
+    fun _ ev' tb' hok2 h8 ↦ h.ga_run hG hok2 h8 (hap ev' tb' hok2)
   -- the pass's numbers
   have hn : (c.gaN' g) ≤ (g 84).toNat := by rw [h84]; exact Nat.div_le_self _ _
   have hnLt : c.gaN' g < 2 ^ 64 := Nat.lt_of_le_of_lt hn (g 84).isLt
@@ -492,17 +611,20 @@ theorem Call.ga_hin {k Sd Sw : Nat} (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd 
     intro m ⟨hpre, stream', ev', tb', hok2, hal', hin⟩
     have hkl := ga_keepsLive (T := c.T) (env := c.gaEnv) (pass := c.tpB + BitVec.ofNat 64 328) (win := c.a.win)
       (ntt := reg c.m0 .rsi) (basep := c.tpB + BitVec.ofNat 64 88) (ev := ev') (tb := tb') (msg := c.a.msg.toArray)
-      hs hok hn0 hsg hstep hal' hN hDt hCxa
-    refine (ga_drain (w0 := (c.kctx w0).X.w0) (σ := σc) (lines := lines) hd hs hok hn0 hsg hstep hal' hN hDt hCxa
-      (hap ev' tb' hok2) hwc hwcell (hicell ev' tb' hok2) m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
+      hs hok hn0 hsg hstep (fun h ↦ (hal' h).1) hN hDt hCxa (hrun stream' ev' tb' hok2 fun h ↦ (hal' h).2)
+    refine (ga_drain (w0 := (c.kctx w0).X.w0) (σ := σc) (lines := lines) hd hs hok hn0 hsg hstep (fun h ↦ (hal' h).1) hN
+      hDt hCxa (hrun stream' ev' tb' hok2 fun h ↦ (hal' h).2) (hap ev' tb' hok2) hwc hwcell
+      (hicell ev' tb' hok2) m ⟨hpre, hin⟩).mono fun _ hpo ↦ hpo.imp_left
       fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, dispPost_mono (fun _ _ _ _ hv ↦ jobVal_keep hkl hv) hq⟩
   · -- the trampoline's contract
     intro m ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, stream', ev', tb', hok2, hal', hin⟩
     have hkl := ga_keepsLive (T := c.T) (env := c.gaEnv) (pass := c.tpB + BitVec.ofNat 64 328) (win := c.a.win)
       (ntt := reg c.m0 .rsi) (basep := c.tpB + BitVec.ofNat 64 88) (ev := ev') (tb := tb') (msg := c.a.msg.toArray)
-      (stream := stream') hs hok hn0 hsg hstep hal' hN hDt hCxa
+      (stream := stream') hs hok hn0 hsg hstep (fun h ↦ (hal' h).1) hN hDt hCxa
+      (hrun stream' ev' tb' hok2 fun h ↦ (hal' h).2)
     exact kit_tramp (Keep := True) (Free := fun _ ↦ False) (w0 := w0) hkl hu hcf.1 hnLt
-      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) m ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, hin⟩
+      (fun q hq ↦ ⟨fun _ hw' ↦ hq (.inl hw'.1), fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) m
+      ⟨h1, h2, h3, h4, h5, h6, h7, h8', h9, hin⟩
   · -- no task: no claim
     refine ⟨⟨[], st.data.dmem, by rw [hn0']; exact Nat.le_refl 0, fun _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩,
       ProverAsm.Runtime.jobHeap_nil, fun _ b hb' hnew ↦ ?_⟩
@@ -556,11 +678,12 @@ theorem Call.ga_hout {k : Nat} {PreD : (Nat → BitVec 64) → RtState → (Nat 
   exact ⟨⟨pool, f, z, hT, hmid⟩, hmsg'⟩
 
 /-- **A gathered pass's segment** (`c602` to `c457`), from its head (`Call.ga_hin`) and its end (`Call.ga_hout`). -/
-theorem Call.seg_ga {k Sd Sw : Nat} (hk : Placed code k) (h : Pre c) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
+theorem Call.seg_ga {k Sd Sw : Nat} (hk : Placed code k) (h : Pre c) (hG : c.GaOk)
+    (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hs : GatheredRunSpec c.rt Sd c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) :
     SegSpecSame k c.m0 c.Out c.heap (fact c c.pm) AtStop c602 c457 :=
-  ga_seg gaD gaI hk (fun g st hA ↦ c.ga_hin h hd hs hw hSd hSw g st hA)
+  ga_seg gaD gaI hk (fun g st hA ↦ c.ga_hin h hG hd hs hw hSd hSw g st hA)
     (fun g d hf ↦ by
       obtain ⟨-, -, -, -, htag, -⟩ := hf.1.2.seg.2.1 rfl
       split at htag

@@ -468,13 +468,13 @@ abbrev gaMsgR (src : GSrc) : List (BitVec 64 × Nat) :=
 abbrev gaInvR (gp : Gathered) (src : GSrc) (env pass win ntt basep ev tb : BitVec 64) :
     List (BitVec 64 × Nat) :=
   [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8)] ++ nttRegions ntt ev tb gp.D ++
-    tableRegions transformTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++ gaMsgR src
+    tableRegions gatheredTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++ gaMsgR src
 
 /-- **A gathered pass's job's invariant** (`GatheredRunSpec`'s). -/
 def GaInv (gp : Gathered) (src : GSrc) (stream : Bool) (msg : Array K) (env pass win ntt basep w ev tb : BitVec 64)
     (d : DataMem) : Prop :=
   GEnvAt d env pass win ntt basep w gp src stream ∧ NttAt d ntt ev tb gp.D ∧
-    (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
+    (∀ t ∈ gatheredTables, BytesAt d (addrOf t.1) t.2) ∧ TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
     (match src with | .lanes m len _ => KsAt d m msg.toList ∧ msg.size = len | _ => True)
 
 variable {gp : Gathered} {src : GSrc} {stream : Bool} {msg : Array K}
@@ -483,7 +483,8 @@ variable {gp : Gathered} {src : GSrc} {stream : Bool} {msg : Array K}
 /-- **The invariant reads only its regions**, and the window's words mapped. -/
 theorem GaInv.congr {d d' : DataMem} (h : GaInv gp src stream msg env pass win ntt basep w ev tb d)
     (hag : ∀ p, InRegions (gaInvR gp src env pass win ntt basep ev tb) p → d'.get? p = d.get? p)
-    (hk : ∀ i < gaN gp, (d.get? (w + BitVec.ofNat 64 i)).isSome → (d'.get? (w + BitVec.ofNat 64 i)).isSome) : GaInv gp src stream msg env pass win ntt basep w ev tb d' := by
+    (hk : ∀ i < gaN gp, (d.get? (w + BitVec.ofNat 64 i)).isSome → (d'.get? (w + BitVec.ofNat 64 i)).isSome) :
+    GaInv gp src stream msg env pass win ntt basep w ev tb d' := by
   have R : ∀ r ∈ gaInvR gp src env pass win ntt basep ev tb, Agree d d' r.1 r.2 :=
     fun r hr ↦ Agree.of_region fun p hp ↦ hag p ⟨r, hr, hp⟩
   have aE := R (env, 32) (by simp [gaInvR])
@@ -493,16 +494,18 @@ theorem GaInv.congr {d d' : DataMem} (h : GaInv gp src stream msg env pass win n
   have aN := R (ntt, nttBytes) (by simp [gaInvR, nttRegions])
   have aV := R (ev, 8 * (nttEvals gp.D).length) (by simp [gaInvR, nttRegions])
   have aT := R (tb, tableBytes * gp.D) (by simp [gaInvR, nttRegions])
-  have mT : ∀ t ∈ transformTables, (addrOf t.1, t.2.length) ∈ gaInvR gp src env pass win ntt basep ev tb :=
+  have mT : ∀ t ∈ gatheredTables, (addrOf t.1, t.2.length) ∈ gaInvR gp src env pass win ntt basep ev tb :=
     fun t ht ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
   have aI := R (addrOf scratchTlsIndexLabel, 16) (by simp [gaInvR, tlsIndexRegions])
-  obtain ⟨⟨e0, e8, e16, e24, eb, hws, hs, ⟨w0, w8, w16, w24, w32, wnw, wal, wm⟩⟩,
+  obtain ⟨⟨e0, e8, e16, e24, eb, hws, hs, hpm, ⟨w0, w8, w16, w24, w32, wnw, wal, wm⟩⟩,
     ⟨⟨hv, hk1⟩, hv2, hk2⟩, htab, htls, hmsg⟩ := h
   refine ⟨⟨(aE.sub (o := 0) (m := 8) (by omega)).usizeAt (by rwa [show off env 0 = env from BitVec.add_zero _]) |>
       fun h ↦ by rwa [show off env 0 = env from BitVec.add_zero _] at h,
     (aE.sub (by omega)).usizeAt e8, (aE.sub (by omega)).usizeAt e16, (aE.sub (by omega)).usizeAt e24,
-    (Agree.usizeAt eb fun i hi ↦ aB i hi), fun x hx ↦ (aP.sub (by have := gpassWords_off gp src stream x hx; omega)).usizeAt (hws x hx),
+    (Agree.usizeAt eb fun i hi ↦ aB i hi), fun x hx ↦
+      (aP.sub (by have := gpassWords_off gp src stream x hx; omega)).usizeAt (hws x hx),
     (aP.sub (o := 192) (m := 1) (by omega)).bytesAt hs,
+    fun i hi ↦ by rw [aP i hi]; exact hpm i hi,
     ⟨Agree.usizeAt w0 fun i hi ↦ aW i (by unfold windowHdrBytes; omega),
       (aW.sub (by unfold windowHdrBytes; omega)).usizeAt w8,
       (aW.sub (by unfold windowHdrBytes; omega)).usizeAt w16, (aW.sub (by unfold windowHdrBytes; omega)).usizeAt w24,
@@ -523,7 +526,7 @@ theorem GaInv.congr {d d' : DataMem} (h : GaInv gp src stream msg env pass win n
 /-- The job's regions (`GatheredRunSpec`'s). -/
 abbrev gaJobRs (gp : Gathered) (src : GSrc) (env pass win ntt basep w ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
-    nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+    nttRegions ntt ev tb gp.D ++ tableRegions gatheredTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
     gaMsgR src
 
 /-- **The job's invariant survives the claims' writes**, its regions apart from the window's words. -/
@@ -543,14 +546,19 @@ where its invariant holds. -/
 theorem ga_keepsLive (hs : GatheredRunSpec rt S cell tbs off) (hok : gp.Ok) (hn0 : 0 < gp.numNtts)
     (hsg : src.staged → 8 ∣ gp.numNtts ∧ 3 ≤ gp.logStep) (hstep : gp.step * gp.numNtts < 2 ^ 64)
     (hal : stream = true → 64 ∣ w.toNat) (hN : gaN gp ≤ 2 ^ 64) (hdt : ScratchDtpoff off)
-    (hcxa : CxaThreadAtexitLinked) :
+    (hcxa : CxaThreadAtexitLinked) (hgr : GRunOk gp src stream (winRegion w gp.numNtts gp.held)
+      (gaInvR gp src env pass win ntt basep ev tb)) :
     KeepsLiveJob rt S T tbs off (gaJob gp src env) cell (GaInv gp src stream msg env pass win ntt basep w ev tb)
       (fun p ↦ InRegions (gaJobRs gp src env pass win ntt basep w ev tb) p) (fun _ _ ↦ True)
       (gaEff gp (src.model msg) (gaBatch src) w) (CellSame (tbs 0) off) (fun _ ↦ []) := by
   intro cl hcl σ lines m hm
-  have hmap : Mapped m.dmem w (gaN gp) := hm.1.2.2.2.2.2.2.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  refine (hs T gp src stream msg env pass win ntt basep w ev tb hok hn0 hsg hstep hal hdt hcxa cl hcl σ lines m
-    hm).mono
+  have hgr' : GRunOk gp src stream (winRegion w gp.numNtts gp.held)
+      ([(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8)] ++ (nttRegions ntt ev tb gp.D ++
+        tableRegions gatheredTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++ gaMsgR src)) := by
+    simpa only [gaInvR, List.append_assoc] using hgr
+  have hmap : Mapped m.dmem w (gaN gp) := hm.1.2.2.2.2.2.2.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  refine (hs T gp src stream msg env pass win ntt basep w ev tb hok hn0 hsg hstep hal hdt hcxa hgr' cl hcl σ lines
+    m hm).mono
     fun st hpo ↦ hpo.imp_left fun hq ↦ ?_
   obtain ⟨hpc, hsp, σ', l', ⟨⟨d, hd, hso⟩, hsv, hdf⟩, hst, hjh, hlive⟩ := hq
   exact ⟨hpc, hsp, σ', l', ⟨⟨d, by rw [← gatheredEff_eq _ hok hN hmap cl]; exact hd, hso⟩, hsv, hdf⟩, hst, hjh,
@@ -564,6 +572,7 @@ theorem ga_drain {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (hn0 : 0 < gp.numNtts) (hsg : src.staged → 8 ∣ gp.numNtts ∧ 3 ≤ gp.logStep)
     (hstep : gp.step * gp.numNtts < 2 ^ 64) (hal : stream = true → 64 ∣ w.toNat) (hN : gaN gp ≤ 2 ^ 64)
     (hdt : ScratchDtpoff off) (hcxa : CxaThreadAtexitLinked)
+    (hgr : GRunOk gp src stream (winRegion w gp.numNtts gp.held) (gaInvR gp src env pass win ntt basep ev tb))
     (hap : ∀ p, InRegions (gaInvR gp src env pass win ntt basep ev tb) p → ¬ InRange w (gaN gp) p)
     (hwc : ∀ i < 8, ¬ InRange w (gaN gp) (cell + BitVec.ofNat 64 i))
     (hwcell : ∀ p, InRange w (gaN gp) p → ¬ ScratchCellByte (tbs 0) off p)
@@ -582,7 +591,7 @@ theorem ga_drain {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
             (gaEff gp (src.model msg) (gaBatch src) w) (CellSame (tbs 0) off) (fun _ ↦ [])))
         m m') := by
   have hkl := ga_keepsLive (T := T) (env := env) (pass := pass) (win := win) (ntt := ntt) (basep := basep) (ev := ev)
-    (tb := tb) (msg := msg) hs hok hn0 hsg hstep hal hN hdt hcxa
+    (tb := tb) (msg := msg) hs hok hn0 hsg hstep hal hN hdt hcxa hgr
   obtain ⟨hcf, hrace, hcom⟩ := ga_race (src := src.model msg) (batch := gaBatch src) hok hN hwc
   exact kit_drain hd (ga_upTo hok hN hwcell)
     (fun cl hcl σ lines m hm ↦ (hkl cl hcl σ lines m hm).mono fun _ h ↦
