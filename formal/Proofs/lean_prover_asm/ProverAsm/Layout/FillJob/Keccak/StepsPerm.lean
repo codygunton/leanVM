@@ -109,7 +109,7 @@ theorem common_frame (hJ : Start J) {d1 d2 : MachineData} {g : Nat → BitVec 64
   have hF : InFrameB J.m0 frameSize p := hW p hp
   obtain ⟨hoff, hsome⟩ := hfr p hF
   refine ⟨hrt.offRt hoff hsome, fun hT => not_fillJ_of_frame hpre hJ.s8 hF (fillJ_of_reads (.inr (.inr hT))),
-    hrt.not_blocks hoff hsome ?_⟩
+    hrt.not_blocks hoff hsome ?_, hsome⟩
   rintro ⟨b, hb, hin⟩
   obtain ⟨-, -, -, -, -, -, -, -, ⟨-, hheap⟩, -, -, -, -, -, hblk⟩ := hpre
   rcases inFrameB_cases hJ.s8 hS hnw hF with h | h
