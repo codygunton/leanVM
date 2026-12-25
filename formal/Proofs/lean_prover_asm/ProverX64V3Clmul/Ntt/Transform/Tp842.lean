@@ -54,14 +54,6 @@ theorem logTask_lt_of_rebuilds {T N numNtts start : Nat} (h : RebuildsFromLanes 
   dsimp only at hsd ⊢
   split_ifs at hsd ⊢ <;> omega
 
-/-- R14 at the calls into `c1022`: the task count from the division's quotient and remainder (`r14S`), as at the
-calls into `c1231` (`r14_1231`). -/
-theorem r14_1022 : regV w1010a.S0 .r14 = r14S (.un .trunc .W32 (.var 70)) (.var 71) ∧
-    regV w975a.S0 .r14 = r14S (.var 72) (.var 73) ∧
-    regV w1010b.S0 .r14 = r14S (.un .trunc .W32 (.var 74)) (.var 75) ∧
-    regV w975b.S0 .r14 = r14S (.var 76) (.var 77) := by
-  decide +kernel
-
 /-! ## The chunk's shift -/
 
 /-- `a + (2^64 - 8)`, from `a ≥ 8`, is `a - 8`. -/
