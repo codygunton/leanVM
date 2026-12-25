@@ -77,7 +77,7 @@ theorem slots_num (hnw : NoWrap (e.slot 0) (56 * n)) (hab : a < b) (hb : b ≤ n
     (e.slot 0).toNat + 56 * a ≤ q.toNat ∧ q.toNat < (e.slot 0).toNat + 56 * b := by
   obtain ⟨i, hi, rfl⟩ := DispKit.eq_add_of_inRange h
   unfold NoWrap at hnw
-  rw [slot_add (Nat.zero_le a), toNat_add_ofNat _ _ (by omega)]
+  rw [slot_add (Nat.zero_le a), NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
 end
@@ -289,7 +289,7 @@ theorem plan_keepSpec (hcl : PlanClaimSpec rt Sd) {job : Job}
         rw [BitVec.add_zero] at this
         exact this
       unfold NoWrap at hnw ⊢
-      rw [e1, toNat_add_ofNat _ _ (by omega)]
+      rw [e1, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
       omega
     · have hj : KeepJ T job.tasks (planRd e ls hp m.dmem) (planW e) q := by
         rcases hq with hq | hq | hq

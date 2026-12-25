@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.DispBack
 public import ProverX64V3Clmul.Pool.PlanJob.Head
+import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `execute_once` (x86-64): `Plan::new`'s dispatch, its drain set discharged
@@ -140,6 +141,11 @@ theorem wordAt_move {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt 
   congr 1
   exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
 
+/-- The entry's stack ends below `2^64`: `s` bytes for the callees and a frame of `f` below RSP `r`. -/
+private theorem stk_fits {r s f : Nat} (h1 : s + f ≤ r) (h2 : r + 8 ≤ 2 ^ 64) :
+    r - (s + f) + (s + f + 8) ≤ 2 ^ 64 := by
+  omega
+
 section
 variable [Kraken.Labels] {c : Call} {X : DispPool} {q : BitVec 64}
 
@@ -162,9 +168,7 @@ theorem area_stk (he : Entry c) {a : BitVec 64} {n : Nat} (ha : c.fr.Area a n) (
   refine not_inRange_both ha.2.2.1 ?_ ha.2.1 hs hq
   unfold NoWrap
   rw [h3]
-  change (rspOf c.m0).toNat - (c.S + frameSize) + (c.S + frameSize + 8) ≤ _
-  change c.S + frameSize ≤ _ at h1
-  omega
+  exact stk_fits h1 h2
 
 /-- A byte of an area is not heap at the entry. -/
 theorem area_heapish (he : Entry c) {a : BitVec 64} {n : Nat} (ha : c.fr.Area a n)
@@ -278,19 +282,23 @@ theorem eoPlan_words (he2 : Entry2 c nc hs ctrl N)
 
 /-! ## The function's blocks -/
 
+omit [Host] in
 theorem eo_slot0 (c : Call) (g : Nat → BitVec 64) (h : Nat) : (eoPlan c g h).slot 0 = g 48 :=
   BitVec.add_zero (g 48)
 
+omit [Host] in
 /-- The chunks' block, with a task. -/
 theorem mem_chBlk {n : Nat} (hn : n ≠ 0) {L L' : List Region} :
     (g 48, 56 * n) ∈ chBlk n g ++ L ++ L' := by
   simp [chBlk, hn]
 
+omit [Host] in
 /-- The events' block, with an event. -/
 theorem mem_evBlk {h : Nat} (hh : h ≠ 0) {L L' : List Region} :
     (g 34, 32 * h) ∈ L ++ evBlk h g ++ L' := by
   simp [evBlk, hh]
 
+omit [Host] in
 /-- **A slot's byte** is one of the chunks' block. -/
 theorem eo_slot_block (h : (eoPlan c g hs.length).Slots 0 (eoTasks hs) q) {L L' : List Region} :
     (g 48, 56 * eoTasks hs) ∈ chBlk (eoTasks hs) g ++ L ++ L' ∧ InRange (g 48) (56 * eoTasks hs) q := by
@@ -395,9 +403,9 @@ theorem planHead_tls (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
       rw [h3, toNat_add_ofNat _ _ (by omega)]
       omega
     · have e1 : w.1 + BitVec.ofNat 64 i = (eoCtx c X).base + BitVec.ofNat 64 (8 + o + i) := by
-        rw [h3, hbn, add_add_ofNat, add_add_ofNat]
+        rw [h3, hbn, add_add_ofNat, add_add_ofNat, Nat.add_assoc 8 o i]
       rw [e1]
-      exact ⟨inRange_of_lt _ (by show 8 + o + i < 2912; omega),
+      exact ⟨DispKit.inRange_of_lt _ (by show 8 + o + i < 2912; omega),
         eo_frame_free hI (by omega) (by omega)⟩
   · -- the lists do not wrap around
     by_cases h0 : hs.length = 0
@@ -498,6 +506,7 @@ theorem planHead_tls (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
 
 /-! ## The dispatch -/
 
+omit [Host] in
 /-- The closure's environment is the kit's job's. -/
 theorem eoPlan_env (c : Call) (X : DispPool) (g : Nat → BitVec 64) (h : Nat) :
     eoK.e (eoCtx c X) = (eoPlan c g h).env := by
