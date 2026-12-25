@@ -142,16 +142,16 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             hd.ptr + BitVec.ofNat 64 (8 * 0)
         rw [frame_load hb0 h256, ofNat_toNat' hd.ptr, Trace.mul_apply, Trace.add_apply,
-          Nat.zero_mul, Nat.mul_zero]
+          Nat.zero_mul]
       · show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8)
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             hc.ptr + BitVec.ofNat 64 (8 * 0)
         rw [frame_load hb0 h480, ofNat_toNat' hc.ptr, Trace.mul_apply, Trace.add_apply,
-          Nat.zero_mul, Nat.mul_zero]
+          Nat.zero_mul]
       · show BinOp.apply .add .W64 (g 70)
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             g 70 + BitVec.ofNat 64 (8 * 0)
-        rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul, Nat.mul_zero]
+        rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul]
     refine kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wAllocA_edges.2 (fun a h ↦ (covered_cov
         (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) wAllocA_cov.2 (fun _ h ↦ h) a
