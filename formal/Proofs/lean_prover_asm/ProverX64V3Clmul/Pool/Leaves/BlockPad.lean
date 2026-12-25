@@ -203,7 +203,7 @@ theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw
       SameOutside st.data.dmem st'.data.dmem (InRange (off x.fb (so + o)) (E - o)) →
       Kept st.data.dmem st'.data.dmem → (∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r) →
       st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st') :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g) st := by
+    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g ·) st := by
   have hf : fsz = 64752 := rfl
   have hnw := hx.frameNoWrap
   unfold NoWrap at hnw
