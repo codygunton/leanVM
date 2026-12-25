@@ -314,7 +314,106 @@ theorem scratchRet_widen {m : MachineData} {S S' : Nat} (hst : StackOk m S) (hle
   have := q.isLt
   omega
 
+/-! ## The image's bytes at a return
+
+`ImageData` at a return comes from `ImageData` at the entry and `Returns`' frame alone (`SameOutside`),
+not from `LeftForNext`: the read-only and relocated tables are none of the frame's bytes. The output's
+words, the buffer and the stack are the call's objects, apart from the image (`ImageApart`); the runtime's
+memory is not the image's (`ImageSafe`); the statics' memory `M` is not the image's (`StaticsMemSafe`); the
+statics' own regions (`proverData`) are apart from the read-only and relocated tables
+(`ImageSectionsApart`, whose allowed overlap, two read-only tables sharing bytes, stays inside the
+read-only tables and is not in the frame either); the image is mapped at the entry, so none of it was
+unmapped. -/
+
+/-- `ImageData` survives a change of memory that keeps the read-only and relocated tables' bytes. -/
+theorem imageData_of_agree {m m' : MachineData} (h : ImageData m)
+    (hag : ∀ r ∈ tableRegions proverRodata ++ relroRegions proverRelro, Agree m.dmem m'.dmem r.1 r.2) :
+    ImageData m' :=
+  ⟨fun t ht ↦ ⟨BytesAt.of_agree' (h.1 t ht).1 (hag _ (List.mem_append_left _
+      (List.mem_map_of_mem (f := fun t : Label × List UInt8 ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) ht))),
+    (h.1 t ht).2⟩,
+   fun t ht ↦ RelroAt.of_agree (h.2 t ht) (hag _ (List.mem_append_right _
+      (List.mem_map_of_mem (f := fun t : Label × List BinaryBridge.RelroItem ↦
+        ((Kraken.label! t.1).toBitVec, (t.2.map BinaryBridge.RelroItem.size).sum)) ht)))⟩
+
+omit [Kraken.Labels] in
+/-- The output's words `2` and `3` (`OutRegion`'s first part, from `outp + 16`) are in its 32 bytes. -/
+theorem inRange_at16 {o b : BitVec 64} (h : InRange (o + BitVec.ofNat 64 16) 16 b) : InRange o 32 b := by
+  unfold InRange at h ⊢
+  have e : b - o = b - (o + BitVec.ofNat 64 16) + BitVec.ofNat 64 16 := by
+    rw [← BitVec.sub_sub, BitVec.sub_add_cancel]
+  rw [e, BitVec.toNat_add, BitVec.toNat_ofNat]
+  generalize (b - (o + BitVec.ofNat 64 16)).toNat = y at h ⊢
+  have h16 : 16 % 2 ^ 64 = 16 := Nat.mod_eq_of_lt (by norm_num)
+  have hy : y + 16 < 2 ^ 64 := Nat.lt_of_lt_of_le (Nat.add_lt_add_right h 16) (by norm_num)
+  rw [h16, Nat.mod_eq_of_lt hy]
+  omega
+
+/-- **No byte of the read-only or relocated tables is in `Returns`' frame** (with the statics' write set
+`StaticsMem M`), for a call whose entry `m0` meets `EntryImg`'s `ImageApart` and `StaticsMemSafe` at the
+runtime state `σ` owning `own`. -/
+theorem ro_not_frame {σ : RtState} {m0 : MachineData} {stackSize unit : Nat}
+    {R own M : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
+    (hA : ImageApart σ m0 stackSize unit R buf cap) (hMS : StaticsMemSafe σ M) (hown : own = σ.own)
+    {r : BitVec 64 × Nat} (hr : r ∈ tableRegions proverRodata ++ relroRegions proverRelro) {i : Nat}
+    (hi : i < r.2) :
+    ¬ (OutRegion (reg m0 .rsi) buf cap unit (r.1 + BitVec.ofNat 64 i) ∨
+      InRange (rspOf m0 - BitVec.ofNat 64 stackSize) stackSize (r.1 + BitVec.ofNat 64 i) ∨
+      own (r.1 + BitVec.ofNat 64 i) ∨ StaticsMem M (r.1 + BitVec.ofNat 64 i) ∨
+      (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isNone) := by
+  subst hown
+  have hpr : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
+  have himg : r ∈ imageRegions := by
+    rcases List.mem_append.mp hr with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
+    · exact List.mem_append_left _ (List.mem_append_right _ h)
+  have hI : InRegions imageRegions (r.1 + BitVec.ofNat 64 i) := ⟨r, himg, hpr⟩
+  obtain ⟨hsafe, hobj⟩ := hA
+  have hcall := hobj _ hI
+  obtain ⟨hmap, -, -, hnot⟩ := hsafe.1 r himg
+  rintro (h | h | h | h | h)
+  · rcases h with h | h
+    · exact hcall (.inr (.inl (inRange_at16 h)))
+    · exact hcall (.inr (.inr (.inl h)))
+  · exact hcall (.inr (.inr (.inr (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)))))
+  · exact (hnot i hi).1 h
+  · rcases h with h | ⟨r', hr', h'⟩
+    · exact (hMS _ h).2.2 hI
+    · rcases List.mem_append.mp hr with h0 | h0
+      · exact hsafe.2.1 _ ⟨r, h0, hpr⟩ ⟨r', List.mem_append_right _ hr', h'⟩
+      · exact hsafe.2.2.1 _ ⟨r, h0, hpr⟩ ⟨r', hr', h'⟩
+  · have hm := hmap i hi
+    revert h hm
+    cases m0.dmem.get? (r.1 + BitVec.ofNat 64 i) <;> simp
+
 end Labels
+
+/-- **The image's bytes at a return**: `Returns` with the statics' write set `StaticsMem M`, from an entry
+meeting `ImageData` and `EntryImg`'s `ImageApart` and `StaticsMemSafe` (the runtime state `σ` owning
+`own`), returns with `ImageData` too. It uses `Returns`' frame only (`ro_not_frame`), not `LeftForNext`, so
+the next call's `ImageData` (`imageData_of_agree` on the bytes `Held` keeps) is derived, not assumed. -/
+theorem Returns.imageData [Host] {entry : Label} {stackSize unit : Nat} {own M : BitVec 64 → Prop}
+    {buf : BitVec 64} {cap : Nat} {m0 : MachineData} {retAddr : Int64} {post : MachineData → Prop}
+    {σ : RtState} {R : BitVec 64 → Prop}
+    (h : Returns entry stackSize unit own (StaticsMem M) buf cap m0 retAddr post) (hI : ImageData m0)
+    (hA : ImageApart σ m0 stackSize unit R buf cap) (hMS : StaticsMemSafe σ M) (hown : own = σ.own) :
+    Returns entry stackSize unit own (StaticsMem M) buf cap m0 retAddr fun m ↦ post m ∧ ImageData m := by
+  unfold Returns at h ⊢
+  refine Eventually.mono h fun st hs ↦ ?_
+  rcases hs with ⟨h1, h2, h3, h4, h5, h6⟩ | h7
+  · exact .inl ⟨h1, h2, ⟨h3, imageData_of_agree hI fun r hr i hi ↦ h6 _ (ro_not_frame hA hMS hown hr hi)⟩,
+      h4, h5, h6⟩
+  · exact .inr h7
+
+/-- **The next call's image bytes**: a return's memory `d` with `ImageData` (`Returns.imageData`) and a
+next entry state `m` that keeps `Held`'s bytes (the image's among them) meets `ImageData`. -/
+theorem imageData_next [Kraken.Labels] {own M Lv : BitVec 64 → Prop} {m0 m1 m : MachineData}
+    (hI : ImageData m1)
+    (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = m1.dmem.get? p) : ImageData m :=
+  imageData_of_agree hI fun r hr _ hi ↦ hag _ (.inr (.inr (.inr (.inl ⟨r, by
+    rcases List.mem_append.mp hr with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
+    · exact List.mem_append_left _ (List.mem_append_right _ h), ProverAsm.Runtime.inRange_add hi⟩))))
 
 /-- **Two calls in a row.** A return's `LeftForNext` (from the first call's entry `m0`, the runtime
 owning `own`, the statics holding `M` and the live blocks within `Lv`, at the memory `d`), the runtime's
