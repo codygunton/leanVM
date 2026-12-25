@@ -34,10 +34,9 @@ variable [Kraken.Labels] {c : Call T}
 /-- Segment `cc`'s slot's address. -/
 theorem slot_toNat (he : c.Entry) {cc : Nat} (h2 : cc < c.hi) :
     (SegRun.slot c.E.base cc).toNat = c.E.base.toNat + outBytes * cc ∧
-      c.E.base.toNat + outBytes * (cc + 1) < 2 ^ 63 := by
-  have hlen : c.hi < c.bs.length := he.hi
-  have hlow : c.E.base.toNat + outBytes * c.bs.length < 2 ^ 63 := he.slotsLow
-  have hle : outBytes * (cc + 1) ≤ outBytes * c.bs.length := Nat.mul_le_mul_left _ (by omega)
+      c.E.base.toNat + outBytes * (cc + 1) < 2 ^ 64 := by
+  have hlow : c.E.base.toNat + outBytes * c.hi < 2 ^ 64 := he.slotsLow
+  have hle : outBytes * (cc + 1) ≤ outBytes * c.hi := Nat.mul_le_mul_left _ (by omega)
   refine ⟨?_, by omega⟩
   unfold SegRun.slot
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold outBytes at *; omega),

@@ -131,10 +131,15 @@ theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hn : 0 <
     rw [show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b, inRange_iff ha]
     omega
 
-/-- A byte below `2 ^ 63` starts a range of at most `2 ^ 63` bytes that does not wrap. -/
-theorem noWrap_of_low {a : BitVec 64} {n : Nat} (ha : a.toNat < 2 ^ 63) (hn : n ≤ 2 ^ 63) :
-    NoWrap a n := by
+/-- A range none of whose bytes is the last address `2 ^ 64 - 1` does not wrap: a wrapping range
+holds the byte `2 ^ 64 - 1 - a` past its start. -/
+theorem noWrap_of_low {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64) : NoWrap a n := by
   unfold NoWrap
+  refine Nat.le_of_not_lt fun hc ↦ ?_
+  have ha := a.isLt
+  have hi := h (2 ^ 64 - 1 - a.toNat) (by omega)
+  rw [toNat_add_ofNat _ _ (by omega)] at hi
   omega
 
 theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :

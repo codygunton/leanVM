@@ -441,8 +441,8 @@ structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
 /-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` (the function's own) holds
 segment `j`'s result (`SegRan`, from `yp` with the pages `pg`), owning the blocks `obl j` (the
 function's own), and its fixups (`SegRanFix`, read in its slot and blocks); the outputs and their
-blocks below `2 ^ 63` (user addresses, as the merge's fixups' reads need); the pool's environment
-back (`Sofar.pool`). -/
+blocks ending below `2 ^ 64` (live blocks, `LiveMapped`: no byte the merge's fixups read is the last
+address); the pool's environment back (`Sofar.pool`). -/
 structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -452,8 +452,8 @@ structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   slots : ∃ it, HeadSlots c it st.data.dmem
   ran : ∃ (ob : BitVec 64) (pg : Nat → BitVec 64) (obl : Nat → List Region),
     (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (∀ j < segmentCount n c.threads, obl j ⊆ own) ∧
-    ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63 ∧
-    (∀ j < segmentCount n c.threads, ∀ b ∈ obl j, b.1.toNat + b.2 ≤ 2 ^ 63) ∧
+    ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 64 ∧
+    (∀ j < segmentCount n c.threads, ∀ b ∈ obl j, b.1.toNat + b.2 < 2 ^ 64) ∧
     ∀ j < segmentCount n c.threads,
       SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (obl j) st.data.dmem ∧
         SegRanFix c.KS c.plan yp p (Pass.bs n c.threads) j ob (obl j) st.data.dmem

@@ -43,7 +43,7 @@ variable [Host] {k : Nat}
 
 omit [Host] in
 /-- A byte of output `j` is one of the outputs'. -/
-theorem out_byte {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {j i : Nat}
+theorem out_byte {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 64) {j i : Nat}
     (hj : j < F.L) (hi : i < 584) :
     InRange F.base (584 * F.L) (F.out j + BitVec.ofNat 64 i) := by
   rw [FixupsLayout.out, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -59,10 +59,10 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 284) ∧ SegOut m st.data (fx j) st'.data)) st := by
   obtain ⟨s, fp, ctrl, t, cp, nch, addr, hseg, hsr⟩ := hinv.segs j hj
-  have hJr : ∀ p, F.Reads p → p.toNat < 2 ^ 63 ∧ ¬ InFrame m p :=
+  have hJr : ∀ p, F.Reads p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
     fun p hp ↦ ⟨hinv.low p (.inl hp), hR p (.inl hp)⟩
   -- The output: region 1.
-  have hreg := region_of (d := st.data.dmem) hnf (a := F.out j) (n := 584) (by decide) (by decide)
+  have hreg := region_of (d := st.data.dmem) hnf (a := F.out j) (n := 584) (by decide)
     (fun i hi ↦ by
       have h := hinv.outs (584 * j + i) (by omega)
       rwa [FixupsLayout.out, BitVec.add_assoc, ← BitVec.ofNat_add])
@@ -89,7 +89,7 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     simp only [BitVec.toNat_ofNat]
     omega
   -- The counts' bytes are outside the frame.
-  have hcnt : ∀ x ∈ fx j, ∀ p, InRange x.1 4 p → p.toNat < 2 ^ 63 ∧ ¬ InFrame m p :=
+  have hcnt : ∀ x ∈ fx j, ∀ p, InRange x.1 4 p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
     fun x hx p hp ↦ ⟨hinv.low p (.inr ⟨j, hj, x, hx, hp⟩), hR p (.inr ⟨j, hj, x, hx, hp⟩)⟩
   refine walk_then hp wSeg_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ (panic_spec hp (by decide) hpc1

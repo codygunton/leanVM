@@ -22,9 +22,9 @@ producer, instead of guessing them:
 count's place within the row's bound, `FieldOk`, the Rust's `nth(i).unwrap()`, and a cell the overlay holds) is
 the model's `segOut_fixOk` (`Model.Segments.FixupsOk`).
 
-The consumer (`FixupsInv.reads`, `FixOuts.low`) needs every byte these reads touch below `2 ^ 63`: the
-output's slot (`WorkerPre.slotsLow`), its blocks (a runtime fact: user addresses) and `K.ro`'s bytes (the
-module's constants: a static image fact, named at the consumer).
+The consumer (`FixupsInv.low`, `FixOuts.low`) needs no byte these reads touch to be the last address
+`2 ^ 64 - 1`: the output's slot (`Ran`'s, from the outputs' live block, `LiveMapped`), its blocks (live,
+`LiveMapped`) and `K.ro`'s bytes (the module's constants: a static image fact, named at the consumer).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun

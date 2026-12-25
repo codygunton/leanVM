@@ -166,8 +166,6 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     (hitKS : ¬ c.KS.reads dc.X.it ∧ ¬ InRegions c.KS.ro dc.X.it)
     (hitCells : ∀ j < segmentCount n c.threads, ∀ k, p.Owns ((Pass.bs n c.threads).getD j 0)
       ((Pass.bs n c.threads).getD (j + 1) 0) k → ¬ InRange (cellAddr pg k) 32 dc.X.it)
-    (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
-      b.1.toNat + b.2 ≤ 2 ^ 63)
     (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
@@ -411,16 +409,12 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     · exact hitKS.1 h
     · exact hitKS.2 h
     · exact hitCells j hj k hk hin
-  -- the outputs and their blocks below `2 ^ 63`
-  have hslot : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63 := by
-    have h1 : ob.toNat + outBytes * (Pass.bs n c.threads).length < 2 ^ 63 := hPre.1.slotsLow
-    have h2 : segmentCount n c.threads < (Pass.bs n c.threads).length := hhi ▸ hPre.1.hi
-    have h3 := Nat.mul_le_mul_left outBytes h2.le
-    omega
-  have hblk : ∀ j < segmentCount n c.threads, ∀ b ∈ bl' j, b.1.toNat + b.2 ≤ 2 ^ 63 :=
-    fun j hj b hb ↦ hlowNew σ' s4.data.dmem hpostC.2.1 b
-      ((hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩)))
-      (hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) b hb).1
+  -- the outputs and their blocks end below `2 ^ 64`: live blocks after the call (`LiveMapped`)
+  have hslot : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 64 :=
+    (hla3.2.2 _ ((hliveC _).2 (.inr (.inl (hL.ownLive _ hob).1)))).2.2.2.2.2
+  have hblk : ∀ j < segmentCount n c.threads, ∀ b ∈ bl' j, b.1.toNat + b.2 < 2 ^ 64 :=
+    fun j hj b hb ↦ (hla3.2.2 b
+      ((hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩)))).2.2.2.2.2
   -- the frame's words, kept from the head
   have fk : ∀ o, o < 2448 → (o < 16 ∨ 24 ≤ o) →
       s4.data.dmem.get? (c.R + BitVec.ofNat 64 o) = st.data.dmem.get? (c.R + BitVec.ofNat 64 o) := by
@@ -452,8 +446,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
   refine ⟨own ++ nb, σ', tbw', ⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass, hL.passE,
     hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_, hslot, hblk,
-      fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (fun b hb ↦ (hla3.2.2 b
-        ((hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩)))).2.2.2.2.2)⟩⟩,
+      fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (hblk j hj)⟩⟩,
       fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · intro b hb
