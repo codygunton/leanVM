@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Heavy
 public import ProverAsm.Model.End.WitnessFits
 
@@ -1054,7 +1055,8 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_, by decide,
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
-    vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    vtablesAtE_balance,
+    ⟨RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), by unfold Apart; decide⟩, scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE), ?_⟩

@@ -243,11 +243,10 @@ theorem pools_at (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hrow : ∀ q ∈ poolWords, (q.1, wordsLE q.2) ∈ balanceRodata := fun q hq =>
     poolRows_infix.subset (List.mem_map.mpr ⟨q, hq, rfl⟩)
   have hfz : fsz = 2464 := rfl
-  have hpw : (tableRegions poolRows).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (pre_regs h).2).2.1.sublist (poolRows_infix.sublist.map _)
+  have hpw : (tableRegions poolRows).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := pre_pools h
   unfold PoolsAt labelAddr
   refine ⟨fun q hq => ?_, ?_, ?_⟩
-  · have hpre := (pre_regs h).1 _ (List.mem_append_right _ (table_mem (hrow q hq)))
+  · have hpre := (pre_regs h).entry (List.mem_append_right _ (table_mem (hrow q hq)))
     simp only [length_wordsLE] at hpre
     obtain ⟨hoff, hown, hgot⟩ := hpre
     have hb := (pre_tables h _ (hrow q hq)).1.1
@@ -297,7 +296,7 @@ theorem layout_pre (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hfz : fsz = 2464 := rfl
   have hbs0 := side_blocks (pre_inputs h (d := m0.dmem) fun _ _ => rfl) hl
   have hkap0 := kappas_of_blocks hbs0
-  have hreg := (pre_regs h).1 _ (List.mem_append_left _ (List.mem_append_right _ (side_mem (a := a) (m0 := m0) hl)))
+  have hreg := (pre_regs h).entry (List.mem_append_left _ (List.mem_append_right _ (side_mem (a := a) (m0 := m0) hl)))
   have hst := slot_toNat h hS hl
   unfold LeafLayoutPre
   dsimp only
@@ -341,7 +340,7 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hy := table_mem ht
   have hyL : ((Kraken.Labels.label! t.1).toBitVec, t.2.length) ∈
       preRs m0 a ++ balanceBlocks m0 a ++ tableRegions balanceRodata := List.mem_append_right _ hy
-  obtain ⟨hoff, hown, -⟩ := (pre_regs h).1 _ hyL
+  obtain ⟨hoff, hown, -⟩ := (pre_regs h).entry hyL
   have hnw := hoff.1
   unfold NoWrap at hnw
   dsimp only at hnw hown
@@ -356,7 +355,7 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hpool := (((pre_safe h) _ (List.mem_append_left _ hy)).2 i hi).2
   have hap : ∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun x hx hq => not_inRange_of_apart (tables_apart h (List.mem_append_left _ hx) hy)
-      ((pre_regs h).1 x (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq
+      ((pre_regs h).entry (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq
   refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => ?_) (hown i hi) hret
     (not_out_of (hown i hi) hsc hpool (fun ⟨x, hx, hq⟩ =>
       hap x (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap) hmap
@@ -366,7 +365,7 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rcases hx with rfl | rfl
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ List.mem_cons_self
-  exact not_inRange_of_apart (tables_apart h hx' hy) ((pre_regs h).1 x (List.mem_append_left _ hx')).1.1 hoff.1 hin hq
+  exact not_inRange_of_apart (tables_apart h hx' hy) ((pre_regs h).entry (List.mem_append_left _ hx')).1.1 hoff.1 hin hq
 
 /-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
 theorem leaf_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Kit
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # `leaf::prove_balance`'s start: `BalancePre` is at the cut `c0`
@@ -102,10 +103,9 @@ theorem regions_left {σ : RtState} {m : MachineData} {S : Nat} {l1 l2 : List (B
 theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
-        (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
-          ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
+        (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg.1.regions⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
 theorem args_facts {rs : List (BitVec 64 × Nat)} (h : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: rs)) :

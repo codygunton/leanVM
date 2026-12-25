@@ -138,8 +138,8 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
       ∀ i < rcSize, ¬Out σ0 S pool wp T sc a m0 (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := by
   have hr := pre_regs' h
   have hin : (ProverAsm.Statement.TranscriptTier.rcAddr, rcSize) ∈ a.ps.regions (psOf m0) ++
-      (balanceBlocks m0 a ++ (ProverAsm.Statement.tableRegions balanceRodata ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)])) :=
-    List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self))
+      (balanceBlocks m0 a ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)]) :=
+    List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
   obtain ⟨h1, h2, -⟩ := hr.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hin))
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hps, -, -, -, hscp, -, -, hsafe, -⟩ := id h
   have hrc : RcAt m0.dmem := hps.2.2
@@ -152,7 +152,7 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
   rw [toNat_sub_ofNat hS0] at hstk
   have hP : ∀ x ∈ a.ps.regions (psOf m0), Apart x.1 x.2 ProverAsm.Statement.TranscriptTier.rcAddr rcSize := fun x hx =>
     (List.pairwise_append.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).2).2.2 x hx _
-      (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self))
+      (List.mem_append_right _ List.mem_cons_self)
   have hPnw : ∀ x ∈ a.ps.regions (psOf m0), NoWrap x.1 x.2 := fun x hx =>
     (hr.1 x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hx)))).1.1
   refine ⟨hrc, h1, h2, (List.pairwise_cons.mp hr.2).1 _ (List.mem_cons_of_mem _ hin),

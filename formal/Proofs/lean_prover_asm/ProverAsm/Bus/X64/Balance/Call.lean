@@ -436,31 +436,37 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **The entry's regions**, the sides' blocks and the tables among them. -/
-theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
-      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact regions_left hreg
-
-/-- **The entry's regions with the round constants**, which `duplex` reads. -/
+/-- **The entry's regions with the round constants**, which `duplex` reads, and the tables, which may share bytes
+(`RegionsRo`). -/
 theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
-      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
+    RegionsRo σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+      (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg
+  exact hreg.1
+
+/-- **The entry's regions**, the sides' blocks among them, and the tables, which may share bytes (`RegionsRo`). -/
+theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    RegionsRo σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a)
+      (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) :=
+  (pre_regsRc h).mono (List.sublist_append_left _ _) fun _ ht => ht
+
+/-- **`stack_offsets`' pools are pairwise apart.** -/
+theorem pre_pools (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact hreg.2
 
 /-- The tables' regions are apart from the regions before them. -/
 theorem tables_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}
     (hx : x ∈ preRs m0 a ++ balanceBlocks m0 a)
     (hy : y ∈ ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) : Apart x.1 x.2 y.1 y.2 :=
-  (List.pairwise_append.mp (pre_regs h).2).2.2 x hx y hy
+  (pre_regs h).cross' hx hy
 
 /-- The sides' blocks are apart from the regions before them. -/
 theorem blocks_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}
     (hx : x ∈ preRs m0 a) (hy : y ∈ balanceBlocks m0 a) : Apart x.1 x.2 y.1 y.2 :=
-  (List.pairwise_append.mp (List.pairwise_append.mp (pre_regs h).2).1).2.2 x hx y hy
+  (List.pairwise_append.mp (pre_regs h).pw).2.2 x hx y hy
 
 /-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
 theorem offStack_callee (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
