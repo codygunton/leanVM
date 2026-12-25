@@ -115,6 +115,11 @@ theorem RunFoot.safe (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c �
   · rw [runRoData_len q hq] at hp
     exact (henv.runRo q hq).1.safe hp
 
+/-- **What the segment workers' kit reads is safe** (`RunEnv.kitSafe`). -/
+theorem RunEnv.kit_safe (henv : RunEnv c σ tb d) {p : BitVec 64}
+    (hp : InRegions c.KS.ro p ∨ c.KS.reads p) : Safe c σ d p :=
+  ⟨⟨(henv.kitSafe p hp).2.1, (henv.kitSafe p hp).1⟩, (henv.kitSafe p hp).2.2⟩
+
 /-- **What the objects read is safe**, their blocks `bl` live. -/
 theorem ObjsFoot.safe (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
     {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow}

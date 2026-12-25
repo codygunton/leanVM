@@ -171,12 +171,14 @@ theorem RunEnv.agree {σ : RtState} {tb : Option GPowHdr} {d d' : DataMem} (h : 
       h.table.2.2⟩,
     ⟨⟨errBytesAt_of_agree h.errConsts.1.1 fun p hp ↦
       hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))), h.errConsts.1.2⟩, h.errConsts.2⟩,
-    fun q hq ↦ ?_⟩
+    fun q hq ↦ ?_, fun p hp ↦ ?_⟩
   · obtain ⟨h1, h2, h3, h4⟩ := h.readsOk p hp
     exact ⟨hk _ h1, h2, h3, h4⟩
   · obtain ⟨ha, hb, hal⟩ := h.runRo q hq
     exact ⟨ha.kept hk, BytesAt.of_agree hb fun i hi ↦
       hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨q, hq, inRange_off0 hi⟩))))))), hal⟩
+  · obtain ⟨h1, h2, h3⟩ := h.kitSafe p hp
+    exact ⟨hk _ h1, h2, h3⟩
 
 /-- What `Prediction::args`' environment (`ArgsEnv`) reads in memory. -/
 def ArgsFoot (p : BitVec 64) : Prop :=

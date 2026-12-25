@@ -56,7 +56,7 @@ open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.SegRun (SegDone slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
   RunAt outBytes ErrAt ErrIs WalkKit)
-open ProverAsm.Runtime (SegFixupsAt)
+open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel emptyGroupLabel seedsPoolLabel)
 open ProverAsm.Statement.RawVec
 
@@ -289,6 +289,12 @@ structure RunEnv [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : Data
   16-aligned, off the stack, none of them the runtime's. -/
   runRo : ∀ q ∈ runRoData, Area c σ d (addrOf q.1) 16 ∧ BytesAt d (addrOf q.1) q.2 ∧
     (addrOf q.1).toNat % 16 = 0
+  /-- The segment workers' kit's read-only data (`KS.ro`) and shared reads (`KS.reads`), which an
+  output's facts (`KS.Heap`, `OutAt`) read: data memory, neither the runtime's nor on the call's
+  stack. Produced at the entry from `WorkerPre.kitRo` (ProofSegHole / Agent B); its bytes are
+  constant, so a callee keeps them. -/
+  kitSafe : ∀ p, InRegions c.KS.ro p ∨ c.KS.reads p → (d.get? p).isSome ∧ ¬ σ.own p ∧
+    ¬ scratchRet (c.virt d) (c.S + segRunFrame) p
 
 /-- **What `Prediction::args`' calls need beyond their registers** (`ArgsPre`'s `table`,
 `tableWords`, `consts`, `groupPool`): hashbrown's `RawTable::NEW` and the 16-byte constants, in
@@ -456,7 +462,9 @@ owning its blocks `obl i` (`KS.Heap`) and holding its fixups (`SegFixupsAt`, of 
 `OutAt`); the merge's frame words (`24` the outputs' base, `104` their end, `16`, `72`, `424` `L`,
 `240` `j`, `176` output `j`; the prediction at `328`, its copies at `480`, `256`, `224`, `312`,
 `952`, `248`, `896`, `696`, `700`, `692`; the bounds at `112`, `80`); the callees' environment
-(`RunEnv`, `ArgsEnv`). -/
+(`RunEnv`, `ArgsEnv`). What each output's fixups read (`SegFixupsReads`) is its slot's bytes or
+its blocks `obl i`: produced where `SegFixupsAt` is first established (`SegDone`, from the segment
+worker's postcondition; ProofSegC's part (c)) and carried with `SegFixupsAt`. -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -501,7 +509,9 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
         x.seg.overCtrl.toNat % 16 = 0 ∧ (j ≤ i → x.seg.linkCtrl.toNat % 16 = 0)) ∧
       c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
         g'.2.2 (obl i) ∧
-      ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
+      ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
+        ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
     (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
