@@ -145,8 +145,8 @@ theorem jumpBlockSpec {rt : Runtime} {S Sg Sc Si : Nat} (hS8 : 8 ≤ S) (hgi : G
     (hiS : ProverX64V3Clmul.Field.Inv.invStack ≤ Si) : ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
   refine jumpBlock_spec_of hS8 fun k hp J hrt hJS hP n hn => ?_
   subst hrt hJS
-  obtain ⟨d0, hpre⟩ := hP
-  have hJ : Start J := ⟨⟨d0, hpre⟩, hS8⟩
+  obtain ⟨Fresh, d0, hpre⟩ := hP
+  have hJ : Start J := ⟨⟨Fresh, d0, hpre⟩, hS8⟩
   interval_cases n
   · exact c0_step hp hpre hS8
   · exact step_cR hp hJ
