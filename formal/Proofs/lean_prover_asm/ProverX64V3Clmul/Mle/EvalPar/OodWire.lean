@@ -67,13 +67,13 @@ theorem ood_spec_closed {ke kp kl kf kd kj : Nat}
     (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) (hdk : DfKept) {rt : Runtime}
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) {rt : Runtime}
     {S0 Sw S Sr : Nat} {tb cell : BitVec 64} {off : Nat} (hrt : RuntimeContracts rt S0 Sw tb cell off)
     (hSw : claimStack S0 ≤ Sw) (hcl : closedStack S0 ≤ Sr) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : SampleVecSpec rt Sr) (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr) :
     OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc :=
   ProverAsm.Commit.X64.Ood.ood_spec hp (by omega) hSr hDS hsv
-    (mleEvalPar_spec_placed hpm hpt hpr hpe hpp hpl hpf hpd hpj hdk hrt hSw hcl) hDup hRS
+    (mleEvalPar_spec_placed hpm hpt hpr hpe hpp hpl hpf hpd hpj hrt hSw hcl) hDup hRS
 
 end
 

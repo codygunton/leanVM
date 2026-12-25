@@ -316,21 +316,21 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
 
 /-! ## The job's contract -/
 
-/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k` in a host whose every
-step keeps the direction flag, so that its vector code meets `VecSpecs` (`const_spec`,
-`row_spec`, `group_spec`, `vz_spec`), with a stack of `S ≥ 24` bytes (its three pushes), on every
+/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k` (its vector code meets
+`VecSpecs` by `const_spec`, `row_spec`, `group_spec`, `vz_spec`), with a stack of `S ≥ 24` bytes (its
+three pushes), on every
 claim of the job its effect is the claim's tasks, the entries `fillByte fieldMul`
 (`fillEff fieldMul`). It needs no readiness of the claims: it holds for every `Ready`. It writes
 only the output and its stack, off the runtime's state (`OffRt`), so the runtime's state and the
 workers' scratches stay as they were (`RtStep` to `σ` and `lines`); the live blocks are kept
 (`KeepsLiveJob`). -/
-theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.KeepsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
   intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
-  have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
+  have hv : VecSpecs k := ⟨const_spec hp, row_spec hp, group_spec hp, vz_spec hp⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
       ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
@@ -350,12 +350,12 @@ theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept
 
 /-- **`fill_eq_table`'s trampoline meets the job's contract** (`JobSpec`): `fillTrampoline_live`
 without its live blocks' clause. -/
-theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
-  (fillTrampoline_live hp hdk rt tbs off hS y vt cell Ready c hc σ lines m hm).mono
+  (fillTrampoline_live hp rt tbs off hS y vt cell Ready c hc σ lines m hm).mono
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end

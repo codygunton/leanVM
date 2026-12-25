@@ -6,8 +6,8 @@ public import ProverX64V3Clmul.Pool.FillEq.Vec
 /-!
 # A block's four products (x86-64)
 
-`group_spec`: `b21` meets `GroupSpec`, on the trampoline placed in a host whose every step keeps
-the direction flag (`DfKept`).
+`group_spec`: `b21` meets `GroupSpec`, on the placed trampoline; the executor's match keeps the
+direction flag (`Match.df`).
 
 The run: the executor's slices `ga` to `ge` (`GroupExec.lean`), each lookup's lanes then taken as
 environment variables (`Match.lookupVars`): `G_SPILL_256`'s byte at the top nibble of a high word
@@ -118,16 +118,10 @@ theorem byte192_toBV (x : ProverAsm.FieldE.F192) {i : Nat} (hi : i < 24) :
 variable [Host] {k : Nat}
 
 /-- **`b21`'s four products.** -/
-theorem group_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : GroupSpec k := by
+theorem group_spec (hp : Placed Closure0Closure02.code k) : GroupSpec k := by
   intro st h l hpc hz0 hrr hwl hmo hnwA hnwB hap
   set A := reg st.data .r8 + reg st.data .r15 - 64#64 with hA
   set B := reg st.data .r10 + reg st.data .r15 - 64#64 with hB
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b21Offset + 87) ∧
-    (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.zmms.get (.ymm .mm0) = gSpill ∧
-    RowRegs h st'.data.zmms ∧
-    st'.data.dmem = writeBytes st.data.dmem B
-      (fun b ↦ byte192 (fieldMul h (l (b / 24))) (b % 24)) 96) ?_).mono
-    fun st' ⟨⟨h1, h2, h3, h4, h5⟩, hdf⟩ ↦ ⟨h1, h2, hdf, h3, h4, h5⟩
   let H := F192.ofBV h
   let L : Nat → ProverAsm.FieldE.F192 := fun e ↦ F192.ofBV (l e)
   let env : Env :=
@@ -249,7 +243,7 @@ theorem group_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : Group
   refine exec_at_ro (hk 69 18 (by decide) (by decide)) ge.run hwf
     (fun _ h ↦ by rw [xe] at h; cases h) hp4
     (Match.lookupVars hm4 ld (mask4_eval ha) fun j hj ↦ ha.vars (12 + j) (by omega))
-    fun st5 hm5 hp5 ↦ .done _ ⟨?_, fun r ↦ ?_, ?_, ?_, ?_⟩
+    fun st5 hm5 hp5 ↦ .done _ ⟨?_, fun r ↦ ?_, hm5.df, ?_, ?_, ?_⟩
   · rw [xe] at hp5
     exact hp5
   · exact reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hkeep (mem_allRegs r)

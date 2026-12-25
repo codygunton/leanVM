@@ -31,7 +31,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Dis
 
 /-- **The pool's path**: from `POOL`'s test with two tasks and two threads, to `Goal`. -/
 theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
-    (hdk : DfKept) (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainSpecRaceFree rt Sd X.cell X.off)
+    (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainSpecRaceFree rt Sd X.cell X.off)
     (hSd : Sd + drainFrame ≤ Sc) (h24 : 24 ≤ Sd) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {R : Nat} {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
@@ -122,7 +122,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       M1.get? q = dz.get? q := fun q hs hnp hqi ↦ hM1.agree q hqi (hnPB q hs hnp)
   have hkd1 : Kept dz M1 := hM1.kept
   -- `drain`'s precondition.
-  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_spec hpT hdk rt X.tbs X.off
+  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_spec hpT rt X.tbs X.off
     (S := Sd) (T := X.T) h24 y (addrOf vtLabel) X.cell (fun _ _ ↦ True)
   have he := fill_commute fieldMul hok hcell
   have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := fun hq ↦
@@ -270,7 +270,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
   obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, -⟩, -⟩ := hpost
   have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
-    hkeep (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off h24 y
+    hkeep (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT rt X.tbs X.off h24 y
       (addrOf vtLabel) X.cell (fun _ _ ↦ True))
   -- The callee-saved registers.
   have hkm : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m r = reg st1.data r :=

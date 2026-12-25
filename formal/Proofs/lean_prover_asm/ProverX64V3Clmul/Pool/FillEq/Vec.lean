@@ -8,9 +8,9 @@ public import ProverAsm.Lanes.Basic
 # The trampoline's vector moves (x86-64)
 
 `const_spec`, `row_spec` and `vz_spec`: `b1`'s load of the constant, `b20`'s row registers and
-`b24`'s `vzeroupper` meet `ConstSpec`, `RowSpec` and `VzSpec`, on the trampoline placed in a host
-whose every step keeps the direction flag (`DfKept`). Each runs its block in the symbolic executor
-(`VecExec.lean`); a vector register's YMM value is fixed by its four low lanes (`ymm_of_lanes`),
+`b24`'s `vzeroupper` meet `ConstSpec`, `RowSpec` and `VzSpec`, on the placed trampoline. Each runs its
+block in the symbolic executor (`VecExec.lean`), whose match keeps the direction flag (`Match.df`); a
+vector register's YMM value is fixed by its four low lanes (`ymm_of_lanes`),
 and a word's qwords are its 64-bit digits (`wordOf_qword`).
 -/
 
@@ -91,12 +91,8 @@ theorem infix_code (hp : Placed Closure0Closure02.code k) {b : List Directive} {
 /-! ## `b1`'s load of the constant -/
 
 /-- **`b1`'s load of the constant.** -/
-theorem const_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : ConstSpec k := by
+theorem const_spec (hp : Placed Closure0Closure02.code k) : ConstSpec k := by
   intro st hpc hw hca
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 3) ∧
-    (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-    st'.data.zmms.get (.ymm .mm0) = gSpill) ?_).mono fun st' ⟨⟨h1, h2, h3, h4⟩, hdf⟩ ↦
-      ⟨h1, h2, h3, hdf, h4⟩
   let env : Env := { Env.ofMachine st.data [(addrOf fillConst, 32)] with roRegions := [0] }
   have hb0 : env.base 0 = addrOf fillConst := rfl
   have hnw : (addrOf fillConst).toNat + 32 ≤ 2 ^ 64 := by
@@ -119,7 +115,7 @@ theorem const_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : Const
     rw [Nat.add_assoc]
     exact infix_code hp (b1_in_code.slice' 2 1 (by decide)) (by decide)
   refine exec_at_ro hk c1.run hwf (fun _ h ↦ by rw [c1_out.1] at h; cases h) hpc hm
-    fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.dmem_eq_ro hwf c1_out.2.2.2, ?_⟩
+    fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.dmem_eq_ro hwf c1_out.2.2.2, hm'.df, ?_⟩
   · rw [c1_out.1] at hp'
     exact hp'
   · intro r
@@ -137,13 +133,8 @@ theorem const_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : Const
 /-! ## `b20`'s row registers -/
 
 /-- **`b20`'s row registers.** -/
-theorem row_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : RowSpec k := by
+theorem row_spec (hp : Placed Closure0Closure02.code k) : RowSpec k := by
   intro st h hpc hw hnw
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 11) ∧
-    (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-    st'.data.zmms.get (.ymm .mm0) = st.data.zmms.get (.ymm .mm0) ∧
-    RowRegs h st'.data.zmms) ?_).mono fun st' ⟨⟨h1, h2, h3, h4, h5⟩, hdf⟩ ↦
-      ⟨h1, h2, h3, hdf, h4, h5⟩
   let a := reg st.data .rdi + reg st.data .r14 * 8#64
   let env : Env := { Env.ofMachine st.data [(a, 24)] with roRegions := [0] }
   have hwf : env.WFRo := by
@@ -174,7 +165,7 @@ theorem row_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : RowSpec
     exact infix_code hp (b20_in_code.slice' 2 9 (by decide)) (by decide)
   obtain ⟨hx, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hkeep, hmem⟩ := row_out
   refine exec_at_ro hk row.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
-    fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf hmem, ?_, ?_⟩
+    fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf hmem, hm'.df, ?_, ?_⟩
   · rw [hx] at hp'
     exact hp'
   · exact reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep (mem_allRegs r)
@@ -199,11 +190,8 @@ theorem row_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : RowSpec
 /-! ## `b24`'s `vzeroupper` -/
 
 /-- **`b24`'s `vzeroupper`.** -/
-theorem vz_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : VzSpec k := by
+theorem vz_spec (hp : Placed Closure0Closure02.code k) : VzSpec k := by
   intro st hpc
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b24Offset + 5) ∧
-    (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) ?_).mono
-      fun st' ⟨⟨h1, h2, h3⟩, hdf⟩ ↦ ⟨h1, h2, h3, hdf⟩
   let env : Env := Env.ofMachine st.data []
   have hwf : env.WFRo := (Env.wf_of (env := env) trivial List.Pairwise.nil).toWFRo
   have hm : Match env GPowers.noneS st.data := match_ofMachine trivial trivial trivial trivial trivial
@@ -211,7 +199,7 @@ theorem vz_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : VzSpec k
     rw [Nat.add_assoc]
     exact infix_code hp (b24_in_code.slice' 4 1 (by decide)) (by decide)
   refine exec_at_ro hk vz.run hwf (fun _ h ↦ by rw [vz_out.1] at h; cases h) hpc hm
-    fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf vz_out.2.2⟩
+    fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf vz_out.2.2, hm'.df⟩
   · rw [vz_out.1] at hp'
     exact hp'
   · exact reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) vz_out.2.1 (mem_allRegs r)

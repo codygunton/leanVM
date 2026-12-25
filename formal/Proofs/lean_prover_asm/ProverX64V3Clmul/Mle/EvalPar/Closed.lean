@@ -16,7 +16,6 @@ every callee's contract discharged: `mle_eval` (`mleEval_spec`), `packed_eq` (`p
 `fill_eq_table` (`fill_spec`) and `fold_ladder` (`fold_ladder_spec`). What stays a hypothesis:
 
 - the placements (the ELF's functions);
-- `DfKept`, that no step of the host changes the direction flag;
 - `claimStack S0 ≤ Sw`, that a worker's stack holds a claim of the rows' job: the instance's constants.
 
 The stacks, from the contracts' budget `S0`: the trampoline calls `__tls_get_addr` with `max S0 24` bytes, `152`
@@ -62,14 +61,14 @@ variable [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat}
 theorem fillTab_spec_placed {kf kd kj : Nat}
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) (hdk : DfKept)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
     (hrt : RuntimeContracts rt S0 Sw tb cell off) (hSw : claimStack S0 ≤ Sw) {X : Disp}
     (htb : X.tb = tb) (hcell : X.cell = cell) (hoff : X.off = off) :
     FillTabSpec rt (calleeStack S0) X := by
   subst htb hcell hoff
   obtain ⟨-, -, h0d, h0c, h24, -⟩ := closed_budget S0
   obtain ⟨-, -, -, -, hmal, -, -, -, hfree, hwake, htls, hplt, -⟩ := contracts_up hrt.1 h0c
-  exact fill_spec hpf hpd hpj hdk hmal hfree htls hplt (hrt.2.1 _ h0d hSw).1 (Nat.le_refl _) h24 hwake
+  exact fill_spec hpf hpd hpj hmal hfree htls hplt (hrt.2.1 _ h0d hSw).1 (Nat.le_refl _) h24 hwake
     (Nat.le_refl _)
 
 /-- **`packed_eq`'s contract**, for a dispatch of the thread that the runtime's contracts name. -/
@@ -77,13 +76,13 @@ theorem packedEq_spec_placed {kp kf kd kj : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) (hdk : DfKept)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
     (hrt : RuntimeContracts rt S0 Sw tb cell off) (hSw : claimStack S0 ≤ Sw) {X : Disp}
     (htb : X.tb = tb) (hcell : X.cell = cell) (hoff : X.off = off) :
     PackedEqSpec rt (calleeStack S0) X := by
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   obtain ⟨-, -, -, -, hmal, -, -, hpm, hfree, -⟩ := contracts_up hrt.1 h0c
-  exact packed_eq_spec hpp hmal hpm hfree (fillTab_spec_placed hpf hpd hpj hdk hrt hSw htb hcell hoff)
+  exact packed_eq_spec hpp hmal hpm hfree (fillTab_spec_placed hpf hpd hpj hrt hSw htb hcell hoff)
 
 /-- **`mle_eval`'s contract** (`MleEvalSpec`), from the placed code of the functions it runs and the runtime's
 contracts. -/
@@ -93,14 +92,14 @@ theorem mleEval_spec_placed {ke kp kl kf kd kj : Nat}
     (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) (hdk : DfKept)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
     (hrt : RuntimeContracts rt S0 Sw tb cell off) (hSw : claimStack S0 ≤ Sw) {S : Nat}
     (hS : evalStack (calleeStack S0) ≤ S) : MleEvalSpec rt S cell tb off := by
   obtain ⟨-, -, -, h0c, -, h160, -⟩ := closed_budget S0
   obtain ⟨-, -, -, -, hmal, -, -, -, hfree, -⟩ := contracts_up hrt.1 h0c
   exact mleEval_spec hpe
     (fun T pool wp w0 sc htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell w0 sc) hpp hpf hpd hpj
-      hdk hrt hSw htb rfl hoff)
+      hrt hSw htb rfl hoff)
     hmal (fold_ladder_spec hpl hfree) hfree hS h160
 
 /-- **`mle_eval_par`'s contract** (`MleEvalParSpec`), from the placed code of the functions it runs (itself, the
@@ -115,18 +114,18 @@ theorem mleEvalPar_spec_placed {km kt kr ke kp kl kf kd kj : Nat}
     (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj) (hdk : DfKept)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
     (hrt : RuntimeContracts rt S0 Sw tb cell off) (hSw : claimStack S0 ≤ Sw) {S : Nat}
     (hS : closedStack S0 ≤ S) : MleEvalParSpec rt S cell tb off := by
   obtain ⟨h24, h0t, h0d, h0c, -, h160, hev, -⟩ := closed_budget S0
   obtain ⟨-, -, -, -, hmal, -, -, hpma, hfree, hwake, htls, hplt, -⟩ := contracts_up hrt.1 h0c
   obtain ⟨-, -, -, -, -, -, -, -, -, -, htlsT, -⟩ := contracts_up hrt.1 h0t
   exact mleEvalPar_spec (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr
-    (mleEval_spec_placed hpe hpp hpl hpf hpd hpj hdk hrt hSw (Nat.le_trans hev hS))
+    (mleEval_spec_placed hpe hpp hpl hpf hpd hpj hrt hSw (Nat.le_trans hev hS))
     (fun T pool wp w0 sc htb hoff ↦ packedEq_spec_placed (X := mleDisp T pool wp cell w0 sc) hpp hpf hpd hpj
-      hdk hrt hSw htb rfl hoff)
+      hrt hSw htb rfl hoff)
     (fun T pool wp w0 sc htb hoff ↦ fillTab_spec_placed (X := mleDisp T pool wp cell w0 sc) hpf hpd hpj
-      hdk hrt hSw htb rfl hoff)
+      hrt hSw htb rfl hoff)
     hmal hpma hfree htls hplt htlsT h24 (Nat.le_refl _) (hrt.2.1 _ h0d hSw).1 (Nat.le_refl _) hwake
     (Nat.le_refl _) hS h160
 
