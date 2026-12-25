@@ -1,16 +1,16 @@
 module
 
+import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTabSer.Contract
-public import ProverX64V3Clmul.Mle.EqTabSer.Exec
-public import ProverX64V3Clmul.Mle.FillDbl.Proof
-public import ProverX64V3Clmul.Field.Powers.Facts
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `eq_table_serial` on x86-64
 
 **`eq_table_serial_spec`**: rustc's `primitives::multilinear::eq_table_serial`, placed anywhere in
-the program, with `malloc`'s and `fill_eq_doubling`'s contracts, meets its contract (`TabPre`,
-`TabPost`) or stops.
+the program, with `malloc`'s contract and `fill_eq_doubling`'s code, meets its contract
+(`EqTableSerialSpec`): it returns as `TabPost`, or stops at `handle_error` when `malloc` fails.
+`capacity_overflow` is dead: `n < 59` (`TabPre.len`).
 
 The run: `wEntry` (the pushes, then `malloc(24 · 2^n)` from `m1`, RSP the frame's base `F`, 64
 below the entry's), `malloc` (`MallocSpec`) to `m2`, `wAlloc` (`fill_eq_doubling(r, n, buf, 2^n)`
@@ -30,29 +30,6 @@ open ProverX64V3Clmul.Mle.FillDbl (FillDblPre FillDblPost oneConst spill32 spill
 open ProverX64V3Clmul.Calib (frameEnv frame_noWrap load_ret stackBelow_toNat)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 open ProverX64V3Clmul.Field.Powers (apart_of_ne handed_ne)
-
-public section
-
-/-! ## Addresses -/
-
-/-- The address `i` bytes above `a`, in a range that does not wrap. -/
-theorem toNat_add {a : BitVec 64} {i : Nat} (h : a.toNat + i < 2 ^ 64) :
-    (a + BitVec.ofNat 64 i).toNat = a.toNat + i :=
-  toNat_add_ofNat a i h
-
-/-- Byte `i` of the `n` bytes from `a` is in them. -/
-theorem inRange_add {a : BitVec 64} {n i : Nat} (hnw : NoWrap a n) (hi : i < n) :
-    InRange a n (a + BitVec.ofNat 64 i) := by
-  unfold NoWrap at hnw
-  rw [inRange_iff hnw, toNat_add (by omega)]
-  omega
-
-/-- **Ranges apart byte by byte**: the `n'` bytes from `b`, none in the `n` bytes from `a`. -/
-theorem apart_of_out {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (ha : NoWrap a n)
-    (h : ∀ j < n', ¬ InRange a n (b + BitVec.ofNat 64 j)) : Apart a n b n' :=
-  apart_of_ne hn hn' ha fun _ hi j hj he ↦ h j hj (he ▸ inRange_add ha hi)
-
-end
 
 /-! ## The entry's geometry -/
 
@@ -113,66 +90,19 @@ theorem Area.not_stack {a : BitVec 64} {n : Nat} (ha : Area S σ m0 a n) (h : Ta
 
 end
 
-public section
-
-/-! ## Addresses by `toNat` -/
-
-theorem toNat_sub_of {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) :
-    (a - BitVec.ofNat 64 n).toNat = a.toNat - n := by
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-  have := a.isLt
-  rw [Nat.mod_eq_of_lt (by omega : n < 2 ^ 64)]
-  omega
-
-/-- Two addresses with the same `toNat`. -/
-theorem addr_eq {a b : BitVec 64} {i j : Nat} (h : a.toNat + i = b.toNat + j)
-    (ha : a.toNat + i < 2 ^ 64) (hb : b.toNat + j < 2 ^ 64) :
-    a + BitVec.ofNat 64 i = b + BitVec.ofNat 64 j := by
-  apply BitVec.eq_of_toNat_eq
-  rw [toNat_add ha, toNat_add hb, h]
-
-/-- Bytes inside mapped bytes are mapped. -/
-theorem Mapped.sub {d : DataMem} {a b : BitVec 64} {n m : Nat} (h : Mapped d a n)
-    (hab : a.toNat ≤ b.toNat) (hbn : b.toNat + m ≤ a.toNat + n) (hnw : a.toNat + n ≤ 2 ^ 64) :
-    Mapped d b m := fun i hi ↦ by
-  rw [addr_eq (a := b) (b := a) (i := i) (j := b.toNat - a.toNat + i) (by omega) (by omega)
-    (by omega)]
-  exact h _ (by omega)
-
-theorem Mapped.of_kept {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n)
-    (hk : Kept d d') : Mapped d' a n := fun i hi ↦ hk _ (h i hi)
-
-/-- An address in a range is one of its bytes. -/
-theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
-    ∃ j < n, p = a + BitVec.ofNat 64 j :=
-  ⟨(p - a).toNat, h, by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-
-/-! ## Values -/
-
-theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
-    (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [nS, Sym.eval, BinOp.apply, UnOp.apply, ext, low, h, Width.bits, BitVec.toNat_setWidth,
-    BitVec.toNat_and, BitVec.toNat_ofNat]
-  rw [show (63 : Nat) % 2 ^ 64 % 2 ^ 32 = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  omega
-
-end
-
-/-! ## A call of a stop entry -/
+/-! ## A call that ends the run -/
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **A walk to a call of a stop entry** ends at the stop. -/
+/-- **A walk to a call of `l`** ends at `l`'s entry. -/
 theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
-    (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -189,7 +119,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
         rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel], trivial⟩
       trivial trivial trivial
   exact walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
-    ⟨fun st' h ↦ .done _ (hR _ (h.2.2.call_stop fun st hpc ↦ ⟨l, hl, hpc⟩)), trivial⟩
+    ⟨fun st' h ↦ .done _ (h.2.2.call_stop hR), trivial⟩
 
 end
 
@@ -197,14 +127,13 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`eq_table_serial` meets its contract**, or stops. -/
+/-- **`eq_table_serial` meets its contract**, or stops on an allocation failure. -/
 theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     (hpF : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kf)
-    (hmal : MallocSpec rt S) (r : List E) :
-    SpecOrStop (Kraken.label! entryLabel) (TabPre rt S σ r) (TabPost rt S σ r) := by
-  intro m0 hpre
+    (hmal : MallocSpec rt S) : EqTableSerialSpec rt S := by
+  intro σ r m0 hpre
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   obtain ⟨hR, hR8, hF, hB⟩ := hpre.geo
   obtain ⟨-, hinv, hlive, -, hgot, hgoff⟩ := hpre.rt
@@ -261,28 +190,23 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     rw [show env0.mem0 = m0.dmem from rfl, show env0.base 1 = gotAddr "malloc" from rfl,
       Nat.zero_add, hGw.byte hi]
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
+  have hnS : nS.eval env0 = BitVec.ofNat 64 r.length := nS_eval hpre.rdx (by omega)
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
-    ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
+    ⟨fun st1 h ↦ ?_, fun _ h ↦ ?_, trivial⟩
   rotate_left
-  · -- `n & 63 ≥ 59`: `capacity_overflow`.
-    obtain ⟨hm1, -, hpc1⟩ := h
-    have hsp : reg st1.data .rsp = F + 8#64 := hm1.regs _ _ entryCap
-    refine stop_of_walk hp wCap (by simp [stopEntries]) hpc1 ?_ ?_ fun st h ↦ .inr h
-    · rw [hsp, BitVec.add_sub_cancel]
-      exact Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) (hm1.kept_ro hwf0)
-    · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
+  · -- `n & 63 ≥ 59`'s `capacity_overflow`: dead, as `n < 59`.
+    exfalso
+    obtain ⟨-, hc, -⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
+    change (SBool.cmp .ult .W64 nS (.lit 59)).eval env0 = false at hc
+    simp only [SBool.eval, CmpOp.apply, low_W64, hnS, Sym.eval, BitVec.ult, BitVec.toNat_ofNat,
+      decide_eq_false_iff_not, Width.bits] at hc
+    omega
   -- `malloc(24 · 2^n)` from `m1`, RSP the frame's base.
-  obtain ⟨hm1, hc1, hpc1⟩ := h
+  obtain ⟨hm1, -, hpc1⟩ := h
   obtain ⟨hmem1, hsp1, hdi1, hbx1, hbp1, h141, h151⟩ := entryMalloc
   set m1 := st1.data with hm1def
-  have hnS : nS.eval env0 = BitVec.ofNat 64 r.length := nS_eval hpre.rdx hn
-  have hn59 : r.length < 59 := by
-    simp only [CondsOk, AllOf, and_true] at hc1
-    change (SBool.cmp .ult .W64 nS (.lit 59)).eval env0 = true at hc1
-    simp only [SBool.eval, CmpOp.apply, low_W64, hnS, Sym.eval, BitVec.ult, BitVec.toNat_ofNat,
-      decide_eq_true_eq, Width.bits] at hc1
-    omega
-  have hpow : 2 ^ r.length < 2 ^ 59 := Nat.pow_lt_pow_right (by omega) hn59
+  have hpow : 2 ^ r.length < 2 ^ 59 := Nat.pow_lt_pow_right (by omega) hn
   have hrsp1 : rspOf m1 = F := (hm1.regs _ _ hsp1).trans (BitVec.add_zero _)
   have hrdi1 : reg m1 .rdi = BitVec.ofNat 64 (24 * 2 ^ r.length) := by
     refine (hm1.regs _ _ hdi1).trans ?_
@@ -372,7 +296,8 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm3, -, hpc3⟩ := h
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine stop_of_walk hp wErr (by simp [stopEntries]) hpc3 ?_ ?_ fun st h ↦ .inr h
+    refine stop_of_walk hp wErr hpc3 ?_ ?_
+      fun st h ↦ .inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) k02)
         (hm3.kept_ro hwf2)
@@ -638,5 +563,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
       (by have := hFin (by omega) h; omega)))
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.EqTabSer.eq_table_serial_spec
 
 end ProverX64V3Clmul.Mle.EqTabSer

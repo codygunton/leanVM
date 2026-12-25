@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Mle.EvalPar.Exec
 public import ProverX64V3Clmul.Mle.EvalPar.Jump
 public import ProverX64V3Clmul.Calib.Run
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Model.Bus.Balance.ShareEquiv

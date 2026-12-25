@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Mle.FillTab.Contract
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.KeccakGkr.Frame
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # The dispatch's shared memory across a change of memory

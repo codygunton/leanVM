@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Contract
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Call
 public import ProverX64V3Clmul.Mle.FillTab.Disp
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `slot_weights`' effect on the runtime, from its entry
