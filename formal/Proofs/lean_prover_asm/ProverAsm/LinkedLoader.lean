@@ -116,6 +116,20 @@ theorem label_ne_zero_of_present [Kraken.Labels] {elfBytes : ByteArray} {lay : X
   unfold modelAddr
   omega
 
+/-- The loader's functions with a slot on the F2 line: `proverGotSyms ++ setupLoaderSyms` before the union's ingested code
+read seven of the setups' slots. -/
+private def f2SlotSyms : List Label :=
+  ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp", "syscall",
+    "log10", "__cxa_thread_atexit_impl", "__errno_location", "close", "dlsym", "getpid", "getrandom",
+    "pthread_attr_destroy", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_create", "pthread_detach",
+    "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write", "open64", "lseek64", "fstat64",
+    "stat64", "statx", "getenv", "strlen", "pthread_self", "pthread_setname_np", "pthread_key_create",
+    "pthread_key_delete"]
+
+/-- Seven names moved from `setupLoaderSyms` to `proverGotSyms`; the two lists together have the same members, each once,
+so the conditions on the loader (`proverLoaderSyms`) are the same. -/
+example : (proverGotSyms ++ setupLoaderSyms).Perm f2SlotSyms ∧ f2SlotSyms.Nodup := by decide +kernel
+
 /-- `SCRATCH`'s `…@TLSLD` operand is one of the thread-locals the code reaches. -/
 theorem scratchTlsIndexLabel_mem : ProverAsm.Runtime.scratchTlsIndexLabel ∈ tlsIndexSyms := by
   decide
