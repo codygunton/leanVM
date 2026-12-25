@@ -673,7 +673,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     · exact ⟨.inl (.inr (.inr (.inl ⟨tb, hq⟩))), ha.noLive q (.inl ⟨tb, .inr hq⟩)⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inr (.inl hq))))), ha.noLive q (.inr (.inl hq))⟩
     · have hq' : InRange it 1 q := by rw [ha.itTbk]; exact hq
-      exact ⟨.inr (.inl hq'), ha.noLive q (.inr (.inr (.inl hq')))⟩
+      exact ⟨.inr hq', ha.noLive q (.inr (.inr (.inl hq')))⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inr (.inr (.inl hq)))))), ha.noLive q (.inr (.inr (.inr (.inl hq))))⟩
     · exact ⟨.inl (.inr (.inr (.inr (.inl hq)))), ha.noLive q (.inr (.inr (.inr (.inr (.inl hq)))))⟩
   have fixSt : ∀ q, (A.Reads rows base L cell q ∨ InRange it 1 q) →

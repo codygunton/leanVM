@@ -159,6 +159,8 @@ end
 section
 variable [Host]
 
+open ProverAsm.Statement.TranscriptTier (VecHdr InRegions)
+
 namespace AppendPre
 
 variable {rt : Runtime} {S Sw Sd : Nat} {A : AGhost} {m0 : MachineData}
