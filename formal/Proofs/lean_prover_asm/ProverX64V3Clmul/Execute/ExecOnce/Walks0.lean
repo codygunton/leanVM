@@ -126,6 +126,25 @@ theorem bcmp_rdi : wHeadJ.S2.reg .rdi = some (.load 11 8 8) := by decide +kernel
 theorem bcmp_rsi : wHeadJ.S2.reg .rsi = some (.load 10 8 8) := by decide +kernel
 theorem bcmp_rdx : wHeadJ.S2.reg .rdx = some (.var 28) := by decide +kernel
 
+/-- Entry `i`'s address as the walk forms it before `format_inner` (directive 72): `48 i` past the
+witness, `(i + 2 i) << 4`. -/
+@[expose] def entI : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.bin .add .W64 (.var 23) (.bin .mul .W64 (.var 23) (.lit 2))) (.lit 4))
+    (.var Reg64.rdx.idx)
+
+/-- `format_inner`'s call from `cmp`: RDI the `String` at `1504`, RSI the template, RDX the one
+argument at `808` (entry `i`'s address, then `<String as Display>::fmt`), the leaf's writes covered. -/
+theorem fmt_call :
+    wCmp.S2.reg .rsp = some (.ptr 0 0) ∧ wCmp.S2.reg .rdi = some (.ptr 0 1504) ∧
+    wCmp.S2.reg .rsi = some (.label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.467") ∧
+    wCmp.S2.reg .rdx = some (.ptr 0 808) ∧
+    (∀ i < 8, findWrite 0 (808 + i) wCmp.S2.mem = some (entI, i)) ∧
+    (∀ i < 8, findWrite 0 (816 + i) wCmp.S2.mem = some (.label
+      "_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294",
+      i)) ∧
+    (cmp.dirty ++ lim0 ++ [(0, 1504, 1528)]).all (covered [] (exOf [] []) cmp fmt) = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

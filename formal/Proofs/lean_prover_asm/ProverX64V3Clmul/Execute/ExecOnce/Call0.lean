@@ -18,7 +18,9 @@ are `SegRun/Frame.lean`'s.
 `Entry c`: what part P0 (the entry's tests) reads of the entry: the frame's runtime facts, the
 result and the `Vec` writable (`Clean`, apart from the GOT slots), the program, the public input and
 the witness's entries read-only areas, `main_frame` at the program's `120`, the witness's length,
-each entry's name a `&str` at `8` over a read-only area, the message's template. The contract's precondition gives it.
+each entry's name a `&str` at `8` over a read-only area, of fewer than `2^63` bytes (a Rust string's
+`isize::MAX` bound, which `format_inner`'s contract asks of its argument), the message's template.
+The contract's precondition gives it.
 
 `Twice c i`: entry `i`'s name is an earlier entry's; `NoTwiceBelow c i`: no entry below `i` repeats
 an earlier one's. `c.GivenTwice`: some entry repeats one (`Execute.givenTwice`'s condition).
@@ -101,6 +103,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   names : ∀ i (h : i < c.n), StrRefAt c.m0.dmem (c.entryAt i + 8#64) c.names[i] ∧
     ∀ p : BitVec 64, WordAt c.m0.dmem (c.entryAt i + 8#64) 8 p.toNat →
       c.fr.Area p c.names[i].utf8ByteSize
+  nameLen : ∀ i (h : i < c.n), c.names[i].utf8ByteSize < 2 ^ 63
 
 end
 
