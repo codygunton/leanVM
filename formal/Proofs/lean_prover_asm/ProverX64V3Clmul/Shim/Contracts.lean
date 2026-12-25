@@ -205,7 +205,8 @@ def JumpTableAt [Host] (d : DataMem) (k : Nat) : Prop :=
 abbrev frameSize : Nat := 912
 
 /-- **A call of the entry**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, the
-callees' stack `S`, the output's buffer `buf` of `cap` bytes. -/
+callees' stack `S`, the output's buffer `buf` of `cap` bytes, and the statics memory `SM` the end
+statements let the run write (decision 13 (a): `Returns`' write set `StaticsMem M`). -/
 structure Ctx where
   k : Nat
   m0 : MachineData
@@ -214,6 +215,7 @@ structure Ctx where
   σ₀ : RtState
   buf : BitVec 64
   cap : Nat
+  SM : BitVec 64 → Prop
 
 namespace Ctx
 
