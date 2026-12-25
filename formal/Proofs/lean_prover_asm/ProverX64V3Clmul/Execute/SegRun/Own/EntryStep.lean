@@ -68,7 +68,7 @@ theorem eval_nzero {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c.nn) (hlt : c.
 
 /-- The runtime at the entry. -/
 theorem Entry.rtNow (he : Entry c) : RtNow c c.σ [] c.m0 :=
-  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, fun _ h => nomatch h,
+  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, (fun _ h => nomatch h),
     HoleKept.refl _⟩
 
 end

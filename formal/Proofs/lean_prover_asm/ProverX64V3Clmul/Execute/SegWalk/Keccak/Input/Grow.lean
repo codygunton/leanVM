@@ -267,7 +267,7 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
   exact .done _ (.inl ⟨hpc5, σ2, hk2,
     { frame := hfin
       rsp := hrsp5'
-      df := hdf5.2
+      df := hdf5
       r15 := (hrt.1.1 .r15 rfl).trans hr154
       rbx := (hrt.1.1 .rbx rfl).trans hrbx4
       hdr := ⟨hraw.1, hraw.2, hlenW, hroom.le⟩

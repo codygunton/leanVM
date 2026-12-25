@@ -690,7 +690,7 @@ theorem pop_ok (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execu
       (fun p hp ↦ by
         rcases hp with h | h | h
         · exact mapped_byte F.mapped h
-        · exact mapped_byte O.rt.1.2.2 (by rw [hscr]; exact h)
+        · exact mapped_byte O.rt.1.2.2 (show scratchRet st.data (c.S + 8) p by rw [hscr]; exact h)
         · obtain ⟨i, hi, rfl⟩ := byte_of (next_blk H hsid h)
           obtain ⟨hmp, -, -, -, -⟩ := hB.keep H.toHFrame i hi
           exact hsB.frame.1 _ hmp)

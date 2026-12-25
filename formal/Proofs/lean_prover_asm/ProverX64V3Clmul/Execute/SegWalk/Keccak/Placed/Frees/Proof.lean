@@ -295,8 +295,7 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
     refine callAt_leaf hpc ht (hF σ1 sz) ⟨⟨SC.rt, .inr ⟨by rw [hrdiv]; exact hlive,
       by rw [hrdiv]; exact fun x hx ↦ hk1 _ (hmap x hx), by rw [hrdiv]; exact hnwb⟩⟩, hdf1⟩
       fun st2 hpc2 hrsp2 hq ↦ .done _ ⟨hpc2.trans rfl, ?_⟩
-    have hhkF := by obtain ⟨⟨_, -, h⟩, -⟩ := hq; exact h
-    obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
+    obtain ⟨⟨σ2, hcase, hhkF⟩, hdf2⟩ := hq
     rw [hrdiv] at hcase
     rcases hcase with ⟨h0, -⟩ | ⟨-, hrt, hlv⟩
     · exact absurd h0 ((M.on.rt.2.2.1).2.2 _ hlive).2.2.1

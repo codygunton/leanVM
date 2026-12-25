@@ -325,7 +325,7 @@ theorem safe_frame {σ' : RtState} (hown : ∀ p, σ'.own p → f.Heapish p) {i 
 
 /-- The runtime at the entry. -/
 theorem rtNow : f.RtNow f.σ [] f.m0 :=
-  ⟨⟨he.2.1, he.2.2.1, he.2.2.2.2.1⟩, fun _ h => .inl h, fun _ => by simp, fun _ h => nomatch h,
+  ⟨⟨he.2.1, he.2.2.1, he.2.2.2.2.1⟩, fun _ h => .inl h, fun _ => by simp, (fun _ h => nomatch h),
     HoleKept.refl _⟩
 
 /-- A byte of the entry's stack (the callees', the frame's and the return address) is data memory

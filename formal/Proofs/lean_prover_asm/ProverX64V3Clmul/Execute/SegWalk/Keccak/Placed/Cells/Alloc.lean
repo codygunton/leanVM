@@ -160,8 +160,7 @@ theorem free_call (H : OpPre q.r.c) (hF : FreeSpec q.r.c.rt q.r.c.S) (P : q.r.Lo
     · exact (h47 h0).elim
     · exact ⟨hdf2, hrt.1, chg_rt M hown hA.kept hk1 hr1 hrt hreg' hmore' hG4⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
-  have hhkF := by obtain ⟨⟨⟨_, -, h⟩, -⟩, -⟩ := hq; exact h
-  obtain ⟨⟨⟨σ2, hcase⟩, hdf2⟩, hrsp2⟩ := hq
+  obtain ⟨⟨⟨σ2, hcase, hhkF⟩, hdf2⟩, hrsp2⟩ := hq
   rw [hrdi] at hcase
   rcases hcase with ⟨h0, -⟩ | ⟨-, hrt, hlv⟩
   · exact (h47 h0).elim
