@@ -77,7 +77,8 @@ block `Ok` needs kept (one holding bytes it reads, a worker's scratch line), `fr
 asks of a block that becomes live (apart from the read-only data it reads). `keep`: memory that
 keeps the mapped bytes mapped and the bytes `Ok` reads, the blocks it needs live, new blocks
 `fresh_ok`, the runtime owning none of what it reads that it did not own or was unmapped, the hole
-left alone, keeps `Ok`; `reads_frame`: what `Ok` reads is fixed by those bytes. -/
+left alone, keeps `Ok`; `reads_frame`, `writes_frame`: what `Ok` reads and what a dispatch writes are fixed by
+those bytes. -/
 structure DispatchEnv [Kraken.Labels] where
   Ok : RtState → MachineData → Nat → Prop
   writes : MachineData → BitVec 64 → Prop
@@ -93,6 +94,9 @@ structure DispatchEnv [Kraken.Labels] where
     HoleKept m m' → Ok σ' m' T
   reads_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
     ∀ q, reads m' q ↔ reads m q
+  /-- What a dispatch writes is fixed by the bytes `Ok` reads. -/
+  writes_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
+    ∀ q, writes m' q → writes m q
   /-- A block the allocator hands out (each byte the runtime's or not data memory), not empty and
   not wrapping, is `fresh_ok`. -/
   fresh_ok_of : ∀ σ m T b, Ok σ m T → 0 < b.2 → NoWrap b.1 b.2 →

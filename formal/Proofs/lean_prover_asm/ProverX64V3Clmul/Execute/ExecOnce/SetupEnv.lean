@@ -39,6 +39,19 @@ theorem line_unique {sc : BitVec 64} {d : DataMem} {l l' : BitVec 64 × Nat} (h1
 
 variable [Kraken.Labels] {it cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
 
+/-- The scratch's block is fixed by the scratch's bytes. -/
+theorem lineNeeds_frame {d d' : DataMem} {b : BitVec 64 × Nat}
+    (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
+    (h : LineNeeds (scratchCell (tbs 0) off) d' b) : LineNeeds (scratchCell (tbs 0) off) d b := by
+  obtain ⟨line, h1, h2, hp, e⟩ := h
+  have key : ∀ {o v : Nat}, o + 8 ≤ scratchCellBytes →
+      WordAt d' (scratchCell (tbs 0) off + BitVec.ofNat 64 o) 8 v →
+      WordAt d (scratchCell (tbs 0) off + BitVec.ofNat 64 o) 8 v := fun ho hw ↦
+    hw.of_agree fun i hi ↦ by
+      rw [add_add_ofNat]
+      exact (hag _ (.inr (inRange_of_lt _ (by omega)))).symm
+  exact ⟨line, key (o := 8) (by decide) h1, key (o := 16) (by decide) h2, hp, e⟩
+
 /-- The state's scratch line, if it holds one, is the block the scratch's words name. -/
 theorem lineNeeds_of_setup {σ : RtState} {line : BitVec 64 × Nat} {d : DataMem}
     (h : SetupAt σ it cell tbs off line d) (hp : 0 < line.2) :
@@ -78,14 +91,9 @@ def setupEnv (it cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) : Dispa
   fresh_ok_of := fun _ _ _ _ ⟨_, _, hs⟩ _ _ hb q hq hin ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
     exact setup_not_fresh hs hq (hb j hj)
-  needs_frame := fun _ _ _ hag ⟨line, h1, h2, hp, e⟩ ↦ by
-    have key : ∀ {o v : Nat} {d d' : DataMem}, o + 8 ≤ scratchCellBytes →
-        (∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q) →
-        WordAt d' (scratchCell (tbs 0) off + BitVec.ofNat 64 o) 8 v →
-        WordAt d (scratchCell (tbs 0) off + BitVec.ofNat 64 o) 8 v := fun ho hd hw ↦ hw.of_agree fun i hi ↦ by
-      rw [add_add_ofNat]
-      exact (hd _ (.inr (inRange_of_lt _ (by omega)))).symm
-    exact ⟨line, key (o := 8) (by decide) hag h1, key (o := 16) (by decide) hag h2, hp, e⟩
+  writes_frame := fun _ _ hag _ hq ↦ hq.imp id fun h ↦ h.imp id fun ⟨b, hb, hin⟩ ↦
+    ⟨b, lineNeeds_frame hag hb, hin⟩
+  needs_frame := fun _ _ _ hag h ↦ lineNeeds_frame hag h
   not_needs := fun _ _ _ _ ⟨_, line, hs⟩ hla hb hby ⟨line', h1, h2, hp, e⟩ ↦ by
     obtain ⟨⟨-, g1, g2, -⟩, hll, -⟩ := hs.tls 0 Nat.zero_lt_one
     obtain rfl : line = line' := line_unique g1 g2 h1 h2
