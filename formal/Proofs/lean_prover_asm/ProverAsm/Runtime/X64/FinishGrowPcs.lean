@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.CallR
@@ -176,7 +177,7 @@ its GOT slots, its memory what it owned at the entry, was not data memory then o
 block. -/
 @[expose] def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a
 
 /-- The ranges a cut's walk may write: in the frame and the return address, or in `out`. -/
@@ -486,7 +487,7 @@ theorem rtpre_callee (hpre : FgPreQ 64 rt S size σ0 m0) (hS : Sr + 80 ≤ S) {�
     rw [inRange_iff (by rw [h3]; omega), h3] at ha
     omega
   refine ⟨⟨by rw [hd, hF]; omega, by rw [hd, hF]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => not_stack hpre (hrt.2.2.2 a ho) (hin a ha).1 (hin a ha).2, hrt.2.2.1,
+    fun a ha ho => not_stack hpre (hrt.2.2.2 a ho) (hin a ha).1 (hin a ha).2, hrt.2.2.1.1,
     fun l hl i hi h => hoff l hl i hi ?_⟩
   · have := hk _ (hmap (S - 80 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
@@ -632,7 +633,7 @@ theorem rtAt_walk (hpre : FgPreQ 64 rt S size σ0 m0) (hS : 80 ≤ S) {env : Env
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw =>
       not_ent (hrt.2.2.2 a ha) (inLim_ent hpre hS he hL hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (inLim_not_got hpre hS he hL),
+    RtTail.frame hrt.2.2.1 hso (inLim_not_got hpre hS he hL),
     hrt.2.2.2⟩
 
 /-- The function's return, its contract's. -/
@@ -1136,7 +1137,7 @@ def pFregs : List (Reg64 × Sym) :=
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `fm`;
 else the call of `posix_memalign` for a regrown block, at `pR`. The paths through `malloc`,
 `realloc` and the dangling block need an alignment below `17` or a size `0`. -/
-theorem entry_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hpm : PosixMemalignR C rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) :
     Eventually C.tr (fun st' => Done rt S size σ0 m0 st' ∨
@@ -1156,7 +1157,7 @@ theorem entry_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks s
       b = decide (reg m0 .rsi = 0) := fun h => by rw [cZero_spec h, ← hg4]; rfl
   have h8n := hpre.2.2.2.2.1.1
   have hrt0 : RtAt rt σ0 size m0 σ0 m0 :=
-    ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+    ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, .refl hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
   refine At2.walkR C.lift hp hA (cut_in hpre hS80 hin hreg rfl) (cuts := [89]) (jt := jumpTable code) wEntry
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
@@ -1249,7 +1250,7 @@ theorem entry_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks s
     exact absurd (hok.symm.trans hc.1) (by decide)
 
 /-- **The call of `posix_memalign` for a new block**, capacity `0`, at `pF`. -/
-theorem fm_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem fm_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hpm : PosixMemalignR C rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH fm (FmP rt σ0 size m0) g st) :
@@ -1290,7 +1291,7 @@ theorem fm_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
   have hrt : RtAt rt σ0 size m0 σ0 st1.data :=
     ⟨rt.inv_frame σ0 _ _ hinv0 fun a ha => hso1 a fun h => (hW1 a h).2 (.inl ha),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk1,
-      gotSlots_write hpre hS80 hreg (by decide) hgs0 hso1, fun a h => .inl h⟩
+      .refl (gotSlots_write hpre hS80 hreg (by decide) hgs0 hso1), fun a h => .inl h⟩
   exact posix_call (iB := 98) (rB := 0) (regsB := pFregs) (wordsB := [slotW]) (lim := [(0, 0, 80)])
     hin hpm hS hpre hA hreg
     hm hpc hrsp hrdi hrsi hrdx (hm.df.trans hdf) hk1 hrt (holeKept_ent hh0 hso1 hW1) hb
@@ -1298,7 +1299,7 @@ theorem fm_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
 
 /-- **After `posix_memalign` for a new block** (capacity `0`): on success `0`, `tmp` and the
 size at `out`; on a nonzero result, or a null `tmp` (which a success cannot give), the error. -/
-theorem pF_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem pF_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
     (hc0 : reg m0 .rsi = 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pF (PosP rt σ0 S size m0) g st) :
@@ -1357,7 +1358,7 @@ theorem pF_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
 neither copied nor freed); on success the call of `memcpy(tmp, ptr, size · cap)`, at `pC`. The
 copy fits: `size · cap ≤ n` (`FgPreQ`'s `cap ≤ new_cap`), and the new block is apart from the old
 one (`new_old_apart`) and from the return address. The walk writes the new block (`hWn`). -/
-theorem pR_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem pR_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hcpy : MemcpyR C Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) (hc0 : reg m0 .rsi ≠ 0) {g : Nat → BitVec 64}
     (hWn : (g 30).setWidth 32 = 0#32 → ∀ q, InRange (g 31) (nbOf size m0) q → C.Wr q) {st : MachineState}
@@ -1544,12 +1545,12 @@ theorem pR_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
       refine ⟨rt.inv_frame σ1 _ _ hrt1.1 fun a ha => hso2 a fun h => h.elim
           (fun h => hPc.2.2.2.1 a (scratch_ret h) ha) fun h => ?_,
         ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt1.2.1 hk2,
-        ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt1.2.2.1 hso2 fun l hl i hi h => h.elim
+        RtTail.frame hrt1.2.2.1 hso2 fun l hl i hi h => h.elim
           (fun h => hPc.2.2.2.2.2 l hl i hi (scratch_ret h)) fun h => ?_, hrt1.2.2.2⟩
       · obtain ⟨i, hi, rfl⟩ := hqout a h
         exact (hnew i hi).2.1 ha
       · -- the live new block holds no byte of a GOT slot
-        have hg := hrt1.2.2.1.2.1 _ (by rw [hlv1]; exact List.mem_cons_self ..) l hl i hi
+        have hg := hrt1.2.2.1.1.2.1 _ (by rw [hlv1]; exact List.mem_cons_self ..) l hl i hi
         refine hg ?_
         show InRange (g 31) (nbOf size m0) _
         rw [inRange_nat hH.2.1]
@@ -1568,7 +1569,7 @@ theorem pR_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
 
 /-- **The walk to the call of `free(ptr)`** of the old block, the runtime at some `σ1`: from its return the
 function is at `pFr`, where the new block, kept, replaces the old one among the live blocks. -/
-theorem pC_walk (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) (hS : Sr + 80 ≤ S)
+theorem pC_walk (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pC (CpyP rt σ0 S size m0) g st) :
     Eventually C.tr (fun st' => ∃ σ1, CallAt "free"
@@ -1662,7 +1663,7 @@ theorem pC_walk (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)),
-    hdf2, hb, (holeKept_ent hh hso1 hW1).trans hhk, σ2, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+    hdf2, hb, (holeKept_ent hh hso1 hW1).trans hhk, σ2, ⟨hpost.2.1, hpost.2.2.1, hrt1.2.2.1.trans hpost.2.2.2.2.2, fun a ha => ?_⟩,
     ⟨hq0, hal, ⟨fun j hj => hpost.1.2 _ (hm.kept_ro hA.wf _ (hH.1 j hj)), hH.2.1, fun j hj =>
       ⟨(hH.2.2 j hj).1, fun ho => ?_, (hH.2.2 j hj).2.2⟩⟩, ?_⟩, fun j hj => ?_⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
@@ -1691,7 +1692,7 @@ theorem pC_walk (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
     exact hby j hj
 
 /-- **The call of `free(ptr)`** (`pC_walk`), at `pFr`. -/
-theorem pC_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem pC_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hfree : FreeR C rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pC (CpyP rt σ0 S size m0) g st) :
@@ -1700,7 +1701,7 @@ theorem pC_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
   (pC_walk hp hin hS hpre hA).bindR fun _ ⟨σ1, h⟩ => h.run (hfree σ1 _)
 
 /-- **After `free`**: `0`, the new block and the size at `out`. -/
-theorem pFr_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+theorem pFr_step (hp : NativeRustcX64.Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
     (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pFr (FreeP rt σ0 S size m0) g st) :
@@ -1722,7 +1723,7 @@ end
 /-- **`finish_grow` of `pcs` meets its contract for the alignment `64` under any step relation** whose calls
 count all of the runtime's bytes (`hX`, for the new block's writes), given the callees' contracts under it:
 `posix_memalign`, `memcpy` and `free`, each with `Salloc` bytes of stack. -/
-theorem fg_specR_pcs [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {Salloc size : Nat} {C : Conf}
+theorem fg_specR_pcs [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {Salloc size : Nat} {C : Conf}
     (hX : ∀ σ d q, rtBytes σ d q → C.X σ d q) (hpm : PosixMemalignR C rt Salloc)
     (hcpy : MemcpyR C Salloc) (hfree : FreeR C rt Salloc) :
     FgSpecR C fgSyms fgSym rt (Salloc + 80) size 64 := by
@@ -1743,7 +1744,7 @@ theorem fg_specR_pcs [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {Sallo
 
 /-- **`finish_grow` of `pcs` meets its contract for the alignment `64`**, given the allocator's:
 `posix_memalign`, `memcpy` and `free`, each with `Salloc` bytes of stack. -/
-theorem fg_spec_pcs [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {Salloc size : Nat}
+theorem fg_spec_pcs [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {Salloc size : Nat}
     (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc) :
     FgSpecQ fgSym rt (Salloc + 80) size 64 := fun σ m hpre =>
   fg_specR_pcs hp (C := Conf.all) (fun _ _ _ h => h) hpm.toR hcpy.toCallR hfree.toR σ m ⟨hpre, .all⟩

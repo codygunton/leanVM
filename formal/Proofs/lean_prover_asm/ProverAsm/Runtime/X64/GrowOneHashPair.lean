@@ -40,7 +40,7 @@ sym_walk hashPairWP := run ProverX64V3Clmul.Std.RawVecGrowOne.code
 
 /-- **`RawVec<[[u8; 32]; 2]>` (`primitives`)'s `grow_one` meets `GrowOneSpecFor`**, given the
 contract of the `finish_grow` it calls with 48 bytes less of stack. -/
-theorem hashPair_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne.code k)
+theorem hashPair_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec primFgSym rt Sf 64) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor hashPairGrowOneSym 64 1 rt S :=
   grow_one_fg hp rfl (hashPairWE.trans (rfl : _ = some [callLeaf primFgSym 1 (some 64) 16]))

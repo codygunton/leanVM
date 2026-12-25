@@ -64,7 +64,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHdr} {m0 : MachineData}
 
-theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 24 rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g' st')
@@ -282,7 +282,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
 new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
@@ -315,7 +315,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
   have hrt' : RtAtR rt σ0 24 h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_gotG hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_gotG hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -397,7 +397,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
 
 /-- **`RawVec<Box<[Cell; PAGE]>>::grow_one` meets `GrowOneSpecFor`**, given `finish_grow`'s
 contract with 48 bytes less of stack. -/
-theorem grow_one_spec (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
+theorem grow_one_spec (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor growOneSym 24 8 rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! growOneSym = Host.addrOf k from hp.label (j := 0) rfl]
@@ -408,8 +408,8 @@ end
 
 /-- **`grow_one` of `keccak_gkr`, from the allocator's contracts**: `finish_grow` takes 48 bytes of
 stack and the allocator `Sr`, `grow_one` 48 more. -/
-theorem grow_one_kg_spec [Host] {k kf : Nat} (hp : Placed code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat}
+theorem grow_one_kg_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 96 ≤ S) :
     GrowOneSpecFor growOneSym 24 8 rt S :=
   grow_one_spec hp (FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega)

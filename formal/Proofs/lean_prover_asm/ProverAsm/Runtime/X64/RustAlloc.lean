@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
@@ -432,7 +433,7 @@ theorem scratch_out (hpre : RtPre rt S σ0 m0) (hS : Sp + 16 ≤ S) {d : Machine
 its GOT slots, its memory what it owned at the entry or what was not data memory then. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
 /-- After `posix_memalign`: DF clear, the hole as at the entry, the runtime at some `σ1`; RAX's low
 half (ghost 20) is `0` and `out` (ghost 21) a block of `size` bytes handed out, aligned to `align`
@@ -472,7 +473,7 @@ theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 
 /-! ## The walks -/
 
 /-- **After `posix_memalign`**: the return, with its block or `0`. -/
-theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -543,7 +544,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
 
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
 return after it. -/
-theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
     (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
@@ -731,7 +732,7 @@ end
 
 /-- **`__rust_alloc` meets `RustAllocSpec`**, from `malloc`'s contract with the same stack and
 `posix_memalign`'s with 16 bytes less. -/
-theorem rust_alloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+theorem rust_alloc_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
     (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hS : Sp + 16 ≤ S) :
     RustAllocSpec rt S := by
   rintro σ0 m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩

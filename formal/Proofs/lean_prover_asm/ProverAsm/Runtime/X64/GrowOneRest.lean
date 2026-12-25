@@ -57,7 +57,7 @@ sym_walk blockWP := run ProverX64V3Clmul.Bus.LeafBlockGrowOne.code
 
 /-- **`RawVec<leaf::Block>` (`lean_vm_core`)'s `grow_one` meets `GrowOneSpecFor`**, given the
 contract of the `finish_grow` it calls with 48 bytes less of stack. -/
-theorem block_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code k)
+theorem block_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec fgSym rt Sf 40) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor blockGrowOneSym 40 8 rt S :=
   grow_one_fg hp rfl (blockWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 40) 16]))
@@ -75,7 +75,7 @@ sym_walk formsWP := run ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code
 /-- **`RawVec<Vec<layout::Form>>` (`verifier`)'s `grow_one` meets `GrowOneSpecFor`**, given the
 contract of the verifier's `finish_grow` with 48 bytes less of stack. -/
 theorem forms_spec [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec verifierFgSym rt Sf 24) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor formsGrowOneSym 24 8 rt S :=
   grow_one_fg hp rfl (formsWE.trans (rfl : _ = some [callLeaf verifierFgSym 8 (some 24) 16]))

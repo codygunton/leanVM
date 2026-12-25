@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.RustAlloc
 public meta import ProverAsm.Runtime.X64.RustAlloc
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
@@ -448,7 +449,7 @@ theorem byte_of_inRange {p a : BitVec 64} {n : Nat} (hnw : NoWrap p n) (h : InRa
 its GOT slots, its memory what it owned at the entry or what was not data memory then. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
 /-- The runtime at `σ1` survives a change of memory outside its memory and its GOT slots. -/
 theorem rtAt_of_same {σ1 : RtState} {d d' : MachineData} {W : BitVec 64 → Prop}
@@ -458,7 +459,7 @@ theorem rtAt_of_same {σ1 : RtState} {d d' : MachineData} {W : BitVec 64 → Pro
     RtAt rt σ0 m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ h.1 fun a ha => hw a fun hW => hown a hW ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hw hgot, h.2.2.2⟩
+    RtTail.frame h.2.2.1 hw hgot, h.2.2.2⟩
 
 /-- After `posix_memalign`: DF clear, the hole as at the entry, the runtime at some `σ1`; RAX's low
 half (ghost 21) is `0` and `out` (ghost 22) a block of `size` bytes handed out, aligned to `align`
@@ -525,7 +526,7 @@ theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitV
 /-! ## The walks -/
 
 /-- **After `memset`**: the return, with the zeroed block. -/
-theorem post2_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S)
+theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -560,7 +561,7 @@ theorem post2_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ 
     exact ⟨by rw [hd]; exact hH.1, hH.2⟩
 
 /-- **After `posix_memalign`**: the return of `0`, or `memset` of the block and the return. -/
-theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hn : 0 < (reg m0 .rdi).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -690,7 +691,7 @@ theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S
           · exact ho0 h
           · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
       · rintro l hl i hi (ha | ha)
-        · exact hgs1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ha
+        · exact hgs1.1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ha
         · obtain ⟨hlo1, hlo2⟩ := scratch_low hpre hS hrsp ha
           refine hpre.2.2.2.2.2 l hl i hi ?_
           have hS1 := hpre.1.2.1
@@ -745,7 +746,7 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 
 /-- **The entry's walk**: the tail call of `calloc`, or the call of `posix_memalign` and what
 follows it. -/
-theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hn : 0 < (reg m0 .rdi).toNat) (hdf : m0.df = false) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
     (h16 : (reg m0 .rsi).toNat ≤ (reg m0 .rdi).toNat → (reg m0 .rsi).toNat ≤ 16) :
@@ -953,7 +954,7 @@ end
 
 /-- **`__rust_alloc_zeroed` meets `RustAllocZeroedSpec`**, from `calloc`'s contract with the same
 stack, and `posix_memalign`'s and `memset`'s with 32 bytes less. -/
-theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
     (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec Sp)
     (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
   rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩

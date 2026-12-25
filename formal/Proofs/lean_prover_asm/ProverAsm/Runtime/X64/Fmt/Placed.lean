@@ -30,19 +30,19 @@ open NativeRustcX64
 
 /-- **The code of `format!`** is in the program. -/
 structure FmtPlaced [Host] : Prop where
-  inner : ∃ k, Placed ProverX64V3Clmul.Runtime.FormatInner.code k
-  write : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtWrite.code k
-  writeStr : ∃ k, Placed ProverX64V3Clmul.Runtime.StringWriteStr.code k
-  reserve : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveAlloc.code k
-  grow : ∃ k, Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow.code k
-  pad : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtPad.code k
-  padIntegral : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k
-  writePrefix : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k
-  strVerifier : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k
-  strCore : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k
-  string : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtString.code k
-  usize : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtUsize.code k
-  u32 : ∃ k, Placed ProverX64V3Clmul.Runtime.FmtU32.code k
+  inner : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FormatInner.code k
+  write : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtWrite.code k
+  writeStr : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.StringWriteStr.code k
+  reserve : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.ReserveAlloc.code k
+  grow : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow.code k
+  pad : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPad.code k
+  padIntegral : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k
+  writePrefix : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k
+  strVerifier : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k
+  strCore : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k
+  string : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code k
+  usize : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtUsize.code k
+  u32 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtU32.code k
 
 end
 

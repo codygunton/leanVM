@@ -40,7 +40,7 @@ sym_walk strWP := run ProverX64V3Clmul.Isa.RawVecGrowOne.code
 
 /-- **`RawVec<&str>` (`leanvm_prover_pin`)'s `grow_one` meets `GrowOneSpecFor`**, given the contract
 of the `finish_grow` it calls with 48 bytes less of stack. -/
-theorem str_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowOne.code k)
+theorem str_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecGrowOne.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec pinFgSym rt Sf 16) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor strGrowOneSym 16 8 rt S :=
   grow_one_fg hp rfl (strWE.trans (rfl : _ = some [callLeaf pinFgSym 8 (some 16) 16]))

@@ -604,7 +604,7 @@ private theorem pair_own (hw : WPre rt S σ0 L p b0 m0) (hF : 48 ≤ S)
 /-- What a cut's step needs of the function and its entry. -/
 private structure Env0 (f : Fn) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (L : List (BitVec 64 × Nat))
     (p : BitVec 64) (b0 : SBuf) (m0 : MachineData) : Prop where
-  hp : Placed f.code k
+  hp : NativeRustcX64.Placed f.code k
   ok : f.Ok
   sem : f.Sem
   w : WPre rt S σ0 L p b0 m0
@@ -1110,7 +1110,7 @@ private theorem stepE (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum :
 /-! ## The contract -/
 
 /-- **A number's `Display::fmt` appends its decimal text**, given `pad_integral`'s contract. -/
-public theorem num_spec {Sf : Nat} (hp : Placed f.code k) (hl : Kraken.label! f.label = Host.addrOf k) (ok : f.Ok)
+public theorem num_spec {Sf : Nat} (hp : NativeRustcX64.Placed f.code k) (hl : Kraken.label! f.label = Host.addrOf k) (ok : f.Ok)
     (sem : f.Sem) (hS : Sf + 48 ≤ S)
     (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n))) :
     WSpec f.label rt S σ0 L p b0 (text n) (NumPre f rt S σ0 L p b0 n) := by
@@ -1151,7 +1151,7 @@ public theorem num_spec {Sf : Nat} (hp : Placed f.code k) (hl : Kraken.label! f.
   · exact Eventually.bind (loop e 20 (by decide) h) fun _ ⟨_, _, h1, h2, h⟩ ↦ tail h1 h2 h
 
 /-- **`<usize as Display>::fmt`.** -/
-public theorem usize_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtUsize.code k)
+public theorem usize_spec {Sf q : Nat} {bs : List UInt8} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtUsize.code k)
     (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
     WSpec fUsize.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.usize q) bs) := by
   intro m0 hpre
@@ -1161,7 +1161,7 @@ public theorem usize_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V
     ⟨hpre.c, by rw [hdi]; exact hv, by rw [hdi]; exact hpre.rd (BitVec.ofNat 64 q, 8) List.mem_cons_self⟩
 
 /-- **`<u32 as Display>::fmt`.** -/
-public theorem u32_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtU32.code k)
+public theorem u32_spec {Sf q : Nat} {bs : List UInt8} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtU32.code k)
     (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
     WSpec fU32.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.u32 q) bs) := by
   intro m0 hpre

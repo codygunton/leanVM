@@ -174,7 +174,7 @@ theorem ja_spec [Kraken.Labels] {env : Env} {c l n : Nat} (hc : (env.load 1 0 8)
   omega
 
 /-- **The entry's walk.** -/
-theorem entry_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) :
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grow (PP rt σ0 L a b0 bs m0 true false true false) g' st') ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g' st') ∨
@@ -214,7 +214,7 @@ theorem entry_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0
         fun _ ↦ l16, fun _ ↦ by omega, fun _ ↦ hpos, fun h ↦ (by cases h)⟩⟩))
 
 /-- **The buffer grows**: `do_reserve_and_handle`. -/
-theorem grow_step (hp : Placed code k) (hS : Sf + 48 ≤ S)
+theorem grow_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 48 ≤ S)
     (hrsv : ∀ σ b, SpecOrStop (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
     (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grow (PP rt σ0 L a b0 bs m0 true false true false) g st) :
@@ -262,7 +262,7 @@ theorem grow_step (hp : Placed code k) (hS : Sf + 48 ≤ S)
       fun _ ↦ by rw [← htx, ← hdx]; exact hcap, hpos, fun h ↦ (by cases h)⟩
 
 /-- **After the growth.** -/
-theorem grown_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
+theorem grown_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grown (PP rt σ0 L a b0 bs m0 false true true false) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -276,7 +276,7 @@ theorem grown_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0
       fun _ ↦ l16.trans (by rw [htx]), hroom, hpos, fun h ↦ (by cases h)⟩⟩
 
 /-- **The copy**: `memcpy`. -/
-theorem copy_step (hp : Placed code k) (hS : Sm + 48 ≤ S) (hmc : MemcpySpec Sm)
+theorem copy_step (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc : MemcpySpec Sm)
     (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH copy (PP rt σ0 L a b0 bs m0 true true true false) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -419,7 +419,7 @@ theorem copy_step (hp : Placed code k) (hS : Sm + 48 ≤ S) (hmc : MemcpySpec Sm
     · exact hWp.off _ (.inr (inRange_add (Nat.lt_of_lt_of_le hi hr1.str.le))) (scratch_ret hWp.rt.1 h)
 
 /-- **The end**: the new length. -/
-theorem fin_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
+theorem fin_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
@@ -483,7 +483,7 @@ theorem fin_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L
     rfl⟩
 
 /-- **`write_str` meets its contract**, given `do_reserve_and_handle`'s and `memcpy`'s with 48 bytes less of stack. -/
-theorem wstr_spec_of (hp : Placed code k) (hSf : Sf + 48 ≤ S) (hSm : Sm + 48 ≤ S)
+theorem wstr_spec_of (hp : NativeRustcX64.Placed code k) (hSf : Sf + 48 ≤ S) (hSm : Sm + 48 ≤ S)
     (hrsv : ∀ σ b, SpecOrStop (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
     (hmc : MemcpySpec Sm) : SpecOrStop (Kraken.label! writeStrLabel) (WStrPre rt S σ0 L a b0 bs)
       fun m m' ↦ WPost rt S σ0 L a b0 bs m m' ∧ OkRet m' := by

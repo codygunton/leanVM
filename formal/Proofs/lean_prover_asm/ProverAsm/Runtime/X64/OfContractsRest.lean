@@ -23,31 +23,31 @@ public section
 variable [Host] {k kf : Nat} {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {off : Nat}
 
 /-- **`RawVec<u32>::grow_one`** from the runtime's contracts. -/
-theorem u32GrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
+theorem u32GrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneU32.u32GrowOneSym 4 4 rt S :=
   GrowOneU32.u32_spec hp (fgCore_of_contracts hpf hc (Nat.le_refl _)) (by omega)
 
 /-- **`RawVec<(u8, u32)>::grow_one`**, a segment's pending counts, from the runtime's
 contracts. -/
-theorem u8u32GrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
+theorem u8u32GrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneU32.u8u32GrowOneSym 8 4 rt S :=
   GrowOneU32.u8u32_spec hp (fgCore_of_contracts hpf hc (Nat.le_refl _)) (by omega)
 
 /-- **`RawVec<leaf::Block>::grow_one`** from the runtime's contracts. -/
-theorem blockGrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
+theorem blockGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneRest.blockGrowOneSym 40 8 rt S :=
   GrowOneRest.block_spec hp (fgCore_of_contracts hpf hc (Nat.le_refl _)) (by omega)
 
 /-- **`RawVec<Vec<layout::Form>>::grow_one`** (`verifier`) from the runtime's contracts. -/
 theorem formsGrowOne_of_contracts
-    (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneRest.formsGrowOneSym 24 8 rt S := by
   obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
@@ -55,8 +55,8 @@ theorem formsGrowOne_of_contracts
     (by omega)
 
 /-- **`RawVec<[F192; 4]>::grow_one`** (`keccak_gkr`) from the runtime's contracts. -/
-theorem f192x4GrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192GrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf)
+theorem f192x4GrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264x3F192GrowOne.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneCopies.f192x4GrowOneSym 96 8 rt S := by
   obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc

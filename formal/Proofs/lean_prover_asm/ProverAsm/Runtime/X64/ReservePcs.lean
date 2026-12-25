@@ -63,8 +63,8 @@ theorem pcs_copy :
 /-- **`pcs`'s `do_reserve_and_handle` on `Vec<Line>` returns grown or stops at `handle_error`**,
 from the allocator's contracts with `Salloc` bytes of stack each, for a budget `Sres` of at least
 `Salloc + Rf`; RDI at the stop as `Reserve.ResStop` says. -/
-theorem reserve_pcs_he [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
+theorem reserve_pcs_he [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
     {Salloc Sres : Nat} (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc)
     (hfree : FreeSpec rt Salloc) (hS : Salloc + Rf ≤ Sres) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor lineBytes lineBytes true rt Sres σ0 h m0) :
@@ -83,8 +83,8 @@ capacity of 64-byte lines plus the alignment fits in `2^63` (no `CapacityOverflo
 layout), with `newCap` the largest of `len + additional`, twice the capacity (`0` for an empty
 `Vec`) and 4. -/
 theorem reserve_pcs_alloc [Host] {k kf : Nat}
-    (hp : Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
     {Salloc Sres : Nat} (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc)
     (hfree : FreeSpec rt Salloc) (hS : Salloc + Rf ≤ Sres) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor lineBytes lineBytes true rt Sres σ0 h m0)
@@ -100,8 +100,8 @@ theorem reserve_pcs_alloc [Host] {k kf : Nat}
 /-- **When `len + additional` overflows, `pcs`'s `do_reserve_and_handle` stops at `handle_error`
 with RDI zero** (`CapacityOverflow`): not an allocation failure. -/
 theorem reserve_pcs_ovf [Host] {k kf : Nat}
-    (hp : Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
     {Salloc Sres : Nat} (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc)
     (hfree : FreeSpec rt Salloc) (hS : Salloc + Rf ≤ Sres) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor lineBytes lineBytes true rt Sres σ0 h m0)
@@ -114,8 +114,8 @@ theorem reserve_pcs_ovf [Host] {k kf : Nat}
 
 /-- **The contract of `pcs`'s `do_reserve_and_handle` on `Vec<Line>`** (64-byte elements aligned to
 64), from the allocator's contracts: `reserve_pcs_he`, `handle_error` a stop entry. -/
-theorem reserve_pcs_spec [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
+theorem reserve_pcs_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {rt : Runtime}
     {Salloc Sres : Nat} (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc)
     (hfree : FreeSpec rt Salloc) (hS : Salloc + Rf ≤ Sres) :
     ReserveSpecFor reserveSym lineBytes lineBytes true rt Sres := fun σ0 h m0 hpre =>

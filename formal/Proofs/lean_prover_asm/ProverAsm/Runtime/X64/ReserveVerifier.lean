@@ -134,7 +134,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf size : Nat} {σ0 : RtState} {h : 
   {m0 : MachineData}
 
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
-theorem entry_step (hp : Placed code k) (hfg : FgSpec verifierFgSym rt Sf size) (hS : Sf + 48 ≤ S)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FgSpec verifierFgSym rt Sf size) (hS : Sf + 48 ≤ S)
     (hsize : 2 ≤ size) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
     (hrcx : (reg m0 .rcx).toNat = size) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -394,7 +394,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec verifierFgSym rt Sf size) 
 
 /-- **After `finish_grow`**: its error stops at `handle_error` with its first word in RDI; else the
 `RawVecInner` takes the new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) (hsize : 2 ≤ size) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX 8 rt σ0 S size h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
@@ -443,7 +443,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 8 false rt S �
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_got hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_got hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -526,7 +526,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 8 false rt S �
         · exact hx.2.2 hb'
 
 /-- `len + additional` overflowed: `handle_error`, with RDI zero (`CapacityOverflow`). -/
-theorem ovf_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => Q st' ∨ (AtHandleError st' ∧ reg st'.data .rdi = 0))
@@ -544,7 +544,7 @@ end
 of at least `2` bytes aligned to `8` (RCX the size), given the contract of the verifier's
 `finish_grow` with 48 bytes less of stack. The new capacity is at least `len + additional` and at most
 `newCap`; the stop's RDI is as `ResStop` says. -/
-theorem reserve_he [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf size : Nat}
+theorem reserve_he [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf size : Nat}
     (hfg : FgSpec verifierFgSym rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 2 ≤ size) (σ0 : RtState)
     (h : VecHdr) (m0 : MachineData) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
     (hrcx : (reg m0 .rcx).toNat = size) :
@@ -567,8 +567,8 @@ theorem reserve_he [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf si
 /-- **`do_reserve_and_handle` of `verifier`** (`reserve_he`), from the allocator's contracts: the
 verifier's `finish_grow` takes 80 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48
 more. -/
-theorem reserve_verifier_he [Host] {k kf : Nat} (hp : Placed code k)
-    (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf) {rt : Runtime}
+theorem reserve_verifier_he [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf) {rt : Runtime}
     {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S)
     (hsize : 2 ≤ size) (σ0 : RtState) (h : VecHdr) (m0 : MachineData)
     (hpre : ReservePreFor size 8 false rt S σ0 h m0) (hrcx : (reg m0 .rcx).toNat = size) :

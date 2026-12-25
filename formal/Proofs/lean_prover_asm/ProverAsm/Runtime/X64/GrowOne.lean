@@ -384,7 +384,7 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
 
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
-theorem entry_step {al : Nat} (hp : Placed code k)
+theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ)) (hfa : 0 < al ∧ al ≤ 8)
     (hbr : ∀ σ m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
@@ -612,7 +612,7 @@ theorem entry_step {al : Nat} (hp : Placed code k)
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
 new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k)
+theorem post_step (hp : NativeRustcX64.Placed code k)
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -647,7 +647,7 @@ theorem post_step (hp : Placed code k)
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_gotG hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_gotG hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -734,7 +734,7 @@ theorem post_step (hp : Placed code k)
 bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contract `Pre` of the
 `finish_grow` it calls (`fgL`) with 48 bytes less of stack, for an alignment `al` from `1` to `8`
 (`hfa`), and that the state at the call meets `Pre` (`hbr`). -/
-theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
+theorem grow_one_gen {sym : Label} {al : Nat} (hp : NativeRustcX64.Placed code k)
     (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
@@ -750,7 +750,7 @@ theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
 lane A's contract of the `finish_grow` it calls, for an alignment that divides `8`. -/
-theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+theorem grow_one_fg {sym : Label} (hp : NativeRustcX64.Placed code k) (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)

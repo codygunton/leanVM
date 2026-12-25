@@ -24,8 +24,8 @@ public section
 variable [Host] {k kf : Nat} {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {off : Nat}
 
 /-- **`RawVec<usize>::grow_one`** (`verifier`) from the runtime's contracts. -/
-theorem usizeGrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Runtime.GrowOneVerifier.code k)
-    (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
+theorem usizeGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.GrowOneVerifier.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneUsize.usizeGrowOneSym 8 8 rt S := by
   obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
@@ -33,15 +33,15 @@ theorem usizeGrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Runtime.GrowOneV
     (by omega)
 
 /-- **`RawVec<&str>::grow_one`** (`leanvm_prover_pin`) from the runtime's contracts. -/
-theorem strGrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code kf)
+theorem strGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecGrowOne.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneStr.strGrowOneSym 16 8 rt S :=
   GrowOneStr.str_spec hp (fgPin_of_contracts hpf hc (Nat.le_refl _)) (by omega)
 
 /-- **`RawVec<[[u8; 32]; 2]>::grow_one`** (`primitives`) from the runtime's contracts. -/
-theorem hashPairGrowOne_of_contracts (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne.code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow2.code kf)
+theorem hashPairGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneHashPair.hashPairGrowOneSym 64 1 rt S := by
   obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc

@@ -369,7 +369,7 @@ private theorem byteN (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hA : AtI k m0 �
   exact (same1 hrt hF hA rfl rfl hA.m rfl hr).trans h1
 
 /-- **Before a piece**: the scan's end, or its first byte. -/
-private theorem stepN (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepN (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', AtI k m0 σ0 S cZ (Sc rt σ0 m0) g' st') ∨
@@ -396,7 +396,7 @@ private theorem stepN (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **A literal**: the pointer moves over its bytes. -/
-private theorem stepBL (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {bs : List UInt8}
+private theorem stepBL (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {bs : List UInt8}
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (.lit bs :: ps) (g 21) ∧
       (g 23).toNat = (fst (.lit bs :: ps)).toNat) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -447,7 +447,7 @@ private theorem stepBL (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **An argument**: the pointer moves over its byte. -/
-private theorem stepBA (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepBA (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (.arg :: ps) (g 21) ∧
       (g 23).toNat = (fst (.arg :: ps)).toNat) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -496,7 +496,7 @@ private theorem stepBA (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
       (by decide +kernel)
 
 /-- **A piece**: the pointer moves to the next one. -/
-private theorem stepB (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {p : FmtPiece}
+private theorem stepB (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {p : FmtPiece}
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (p :: ps) (g 21) ∧
       (g 23).toNat = (fst (p :: ps)).toNat) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -506,7 +506,7 @@ private theorem stepB (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
   | arg => exact stepBA hp hrt hF hA
 
 /-- **The scan**, by induction on the pieces. -/
-private theorem scan (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (ps : List FmtPiece) :
+private theorem scan (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (ps : List FmtPiece) :
     ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g st →
       Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtI k m0 σ0 S cZ (Sc rt σ0 m0) g' st') st := by
@@ -525,7 +525,7 @@ private theorem scan (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤
     · exact Eventually.bind (stepB hp hrt hF h) fun _ ⟨_, h⟩ ↦ ih h
 
 /-- **The capacity**: twice the sum, or none; a sum whose double has its sign bit set stops. -/
-private theorem stepZ (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepZ (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cZ (Sc rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', AtI k m0 σ0 S cM (fun g d ↦ Sc rt σ0 m0 g d ∧ (g 22).toNat < 2 ^ 63) g' st') ∨ AtStop st') st := by
@@ -551,7 +551,7 @@ private def WQ (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → Bi
   g 29 = reg m0 .rsi ∧ ∃ σ, Bf rt σ0 m0 σ ⟨(g 22).toNat, g 24, []⟩ d
 
 /-- No buffer: capacity `0`, the pointer `1`. -/
-private theorem stepK (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepK (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cK (Sc rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') st := by
   have hs := hA.p
@@ -575,7 +575,7 @@ private theorem stepK (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **The buffer**: `malloc`, unless the capacity is `0`. -/
-private theorem stepM (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
+private theorem stepM (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
     (hA : AtI k m0 σ0 S cM (fun g d ↦ Sc rt σ0 m0 g d ∧ (g 22).toNat < 2 ^ 63) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') ∨ AtStop st') st := by
   have hF : 80 ≤ S := by omega
@@ -665,7 +665,7 @@ private structure Rds (S : Nat) (σ0 : RtState) (m0 : MachineData) (ps : List Fm
 
 set_option maxHeartbeats 1000000 in
 /-- **The call of `write`** on the `String` on the frame. -/
-private theorem stepW (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 ps xs ts)
+private theorem stepW (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 ps xs ts)
     (hwr : ∀ σ L a b, WSpec writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts))
     (hA : AtI k m0 σ0 S cW (WQ rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtI k m0 σ0 S cC (fun g d ↦ (g 25).setWidth 8 = 0#8 ∧
@@ -796,7 +796,7 @@ private theorem stepW (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 
     · rw [g28, word_of_wordAt hrun.str.lenW]
 
 /-- **The return**: the `String` moves to the result. -/
-private theorem stepC (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hgot : GotApart (reg m0 .rdi) 24)
+private theorem stepC (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hgot : GotApart (reg m0 .rdi) 24)
     (hres : ∀ p, InRange (reg m0 .rdi) 24 p → (m0.dmem.get? p).isSome ∧ ¬σ0.own p) {tx : List UInt8}
     (hA : AtI k m0 σ0 S cC (fun g d ↦ (g 25).setWidth 8 = 0#8 ∧
       ∃ σ b, b.text = tx ∧ Bf rt σ0 m0 σ b d ∧ g 26 = BitVec.ofNat 64 b.cap ∧ g 27 = b.ptr ∧
@@ -858,7 +858,7 @@ private theorem stepC (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **`format_inner` meets its contract**, given `write`'s and `malloc`'s with 80 bytes less of stack. -/
-public theorem inner_spec (hp : Placed code k) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
+public theorem inner_spec (hp : NativeRustcX64.Placed code k) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
     (hwr : ∀ σ L a b ps xs ts, WSpec writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts)) :
     FormatInnerSpec rt S := by
   intro σ0 ps xs ts m0 hpre

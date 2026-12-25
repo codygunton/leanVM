@@ -66,7 +66,7 @@ end
 /-- **The verifier's `finish_grow` meets its contract for every alignment**, given the
 allocator's. -/
 theorem fg_specAl_verifier [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
     {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     FgSpecAl verifierFgSym rt S size := by
   rw [← verifier_copy.2]
@@ -75,7 +75,7 @@ theorem fg_specAl_verifier [Host] {k : Nat}
 /-- **The verifier's `RawVec<u16>::grow_one` meets its contract for a capacity of at most
 `2^15`**, given the contract of the verifier's `finish_grow` for every alignment with 48 bytes less
 of stack. -/
-theorem u16_small [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowOne2.code k)
+theorem u16_small [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecGrowOne2.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpecAl verifierFgSym rt Sf 2) (hS : Sf + 48 ≤ S) :
     GrowOneSmallFor u16GrowOneSym 2 2 rt S := by
   intro σ0 h hcap m0 hpre

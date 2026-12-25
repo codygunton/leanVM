@@ -162,7 +162,7 @@ theorem entry_at (hpre : RsvPre rt S σ0 L a b m0) (hF : 64 ≤ S) :
     omega
 
 /-- **The entry's walk**: an overflow, or the call of `finish_grow`. -/
-theorem entry_step (hp : Placed code k) (hS : Sf + 64 ≤ S)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
     (hfg : ∀ σ L b, SpecOrStop (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b))
     (hpre : RsvPre rt S σ0 L a b m0) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -277,14 +277,14 @@ theorem entry_step (hp : Placed code k) (hS : Sf + 64 ≤ S)
           fun p hp ↦ (hbuf p hp).imp_right fun h ↦ h.imp_left (unm_of_kept hk1)⟩
 
 /-- `len + additional` overflowed: `handle_error`. -/
-theorem ovf_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ0 S 64 b.In m0) NoH ovf (fun _ _ ↦ True) g st) :
     Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ ⟨_, by decide +kernel, hpc.1⟩, trivial⟩
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the header takes the new block. -/
-theorem post_step (hp : Placed code k) (hF : 64 ≤ S) (hpre : RsvPre rt S σ0 L a b m0) {g : Nat → BitVec 64}
+theorem post_step (hp : NativeRustcX64.Placed code k) (hF : 64 ≤ S) (hpre : RsvPre rt S σ0 L a b m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ0 S 64 b.In m0) NoH post (PostP rt σ0 L b m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       RsvPost rt S σ0 L a b m0 st'.data) ∨ AtStop st') st := by
@@ -362,7 +362,7 @@ theorem post_step (hp : Placed code k) (hF : 64 ≤ S) (hpre : RsvPre rt S σ0 L
         sep := fun p hp h ↦ hx p hp (hG'.2.2.2 p h) }
 
 /-- **`do_reserve_and_handle` of `alloc` meets its contract**, given `finish_grow`'s with 64 bytes less of stack. -/
-theorem rsv_spec (hp : Placed code k) (hS : Sf + 64 ≤ S)
+theorem rsv_spec (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
     (hfg : ∀ σ L b, SpecOrStop (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b)) :
     SpecOrStop (Kraken.label! rsvSym) (RsvPre rt S σ0 L a b) (RsvPost rt S σ0 L a b) := by
   intro m0 hpre

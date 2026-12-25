@@ -79,7 +79,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 :
 
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
 the call of `realloc`. The `posix_memalign` path and the dangling block need a size below `8`. -/
-theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 48 (Out 48 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
@@ -106,7 +106,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 
       (by decide +kernel)))
 
 /-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S)
+theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
     Eventually (step1 Host.exe)
@@ -117,7 +117,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     (by decide +kernel) (by decide +kernel), trivial⟩
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
@@ -128,7 +128,7 @@ theorem postR_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S siz
       (by decide +kernel) (by decide +kernel)), trivial⟩
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
@@ -142,7 +142,7 @@ end
 
 /-- **`finish_grow` of `primitives` meets its contract for every alignment its code serves**,
 given the allocator's. -/
-theorem fg_specAl [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+theorem fg_specAl [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
     FgSpecAl primFgSym rt S size := by
   intro σ0 m0 hpre
@@ -155,7 +155,7 @@ theorem fg_specAl [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr siz
   · exact postR_step hp (by omega) hpre h
 
 /-- **`finish_grow` of `primitives` meets its contract**, given the allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+theorem fg_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
     FgSpec primFgSym rt S size :=
   fgSpec_of_al (fg_specAl hp hmal hre hS)
@@ -163,7 +163,7 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
 /-- **`RawVec<F192>::grow_one` of `primitives` meets `GrowOneSpecFor`**, given the allocator's
 contracts with `96` bytes less of stack. -/
 theorem growOne_spec [Host] {k kf : Nat}
-    (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192GrowOne3.code k) (hpf : Placed code kf)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264x3F192GrowOne3.code k) (hpf : NativeRustcX64.Placed code kf)
     {rt : Runtime} {S Sr : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
     (hS : Sr + 96 ≤ S) : GrowOneSpecFor f192GrowOneSym 24 8 rt S :=
   f192_spec hp (fg_spec hpf hmal hre (Nat.le_refl _)) (by omega)

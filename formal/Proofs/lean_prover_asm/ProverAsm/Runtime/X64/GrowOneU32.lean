@@ -51,7 +51,7 @@ sym_walk u32WP := run ProverX64V3Clmul.Std.RawVecGrowOne7.code
 
 /-- **`RawVec<u32>` (`lean_vm_core`)'s `grow_one` meets `GrowOneSpecFor`**, given the contract of
 the `finish_grow` it calls with 48 bytes less of stack. -/
-theorem u32_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
+theorem u32_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec fgSym rt Sf 4) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor u32GrowOneSym 4 4 rt S :=
   grow_one_fg hp rfl (u32WE.trans (rfl : _ = some [callLeaf fgSym 4 (some 4) 16]))
@@ -68,7 +68,7 @@ sym_walk u8u32WP := run ProverX64V3Clmul.Std.RawVecGrowOne4.code
 
 /-- **`RawVec<(u8, u32)>` (`lean_vm_core`)'s `grow_one` meets `GrowOneSpecFor`**, given the
 contract of the `finish_grow` it calls with 48 bytes less of stack. -/
-theorem u8u32_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
+theorem u8u32_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor u8u32GrowOneSym 8 4 rt S :=
   grow_one_fg hp rfl (u8u32WE.trans (rfl : _ = some [callLeaf fgSym 4 (some 8) 16]))

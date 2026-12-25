@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.CallR
 public import ProverAsm.Runtime.Bytes
@@ -460,7 +461,7 @@ theorem not_entR {a : BitVec 64} (hb : σ0.own a ∨ Unm m0 a ∨ InRegions (h.b
 slots, its memory what it owned at the entry, was not data memory then or is the old block. -/
 @[expose] def RtAtR (rt : Runtime) (σ0 : RtState) (size : Nat) (h : VecHdr) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (h.block size) a
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
@@ -685,7 +686,7 @@ theorem fg_in (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : Sf + 48 �
 
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow` for the
 alignment `align` the caller passes, from whose return the function is at `post`. -/
-theorem entry_walkR (hp : Placed (code.map (relabel ρ)) k)
+theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align)
     (hpre : ReservePreFor size align true rt S σ0 h m0) :
@@ -980,7 +981,7 @@ theorem entry_walkR (hp : Placed (code.map (relabel ρ)) k)
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
 /-- **The entry to `post`** (`entry_walkR`), under `finish_grow`'s contract. -/
-theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
+theorem entry_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hfg : FgSpecR C gs (callName ρ code 24 FinishGrow.fgSym) rt Sf size align)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align)
@@ -1021,7 +1022,7 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
 new capacity and block, and the function returns. -/
-theorem post_stepR (hp : Placed (code.map (relabel ρ)) k)
+theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hhe : ρ handleErrorSym = handleErrorSym)
     (hpre : ReservePreFor size align true rt S σ0 h m0)
@@ -1072,7 +1073,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k)
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_got hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_got hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by (try dsimp only); decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by (try dsimp only); decide +kernel)
@@ -1155,7 +1156,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k)
         · exact hx.2.2 hb'
 
 /-- `len + additional` overflowed: `handle_error`. -/
-theorem ovf_step (hp : Placed (code.map (relabel ρ)) k)
+theorem ovf_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hhe : ρ handleErrorSym = handleErrorSym) (hpre : ReservePreFor size align la rt S σ0 h m0)
     (hS48 : 48 ≤ S)
@@ -1180,7 +1181,7 @@ end
 /-- **`reserve_he_relabel` under any step relation with its bytes** (`Conf`), for a call whose bytes are within
 them, given `finish_grow`'s contract under it (`FgSpecR`). -/
 theorem reserve_heR [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat} {gs : List Label} {C : Conf}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat} {gs : List Label} {C : Conf}
     (hfg : FgSpecR C gs (ρ FinishGrow.fgSym) rt Sf size align)
     (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
@@ -1206,7 +1207,7 @@ elements of any positive size and a positive alignment `align`, given the contra
 calls the same `handle_error`. Every stop is at `handle_error`, with RDI as `ResStop` says: zero
 after `len + additional` overflowed, else not zero when the layout of `newCap` elements is valid. -/
 theorem reserve_he_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0) :
@@ -1220,7 +1221,7 @@ stops at an allocation failure**: `handle_error` with RDI not zero (its `AllocEr
 caller's bounds: `len + additional` fits in 64 bits, and the layout of `newCap` elements (the
 largest of `len + additional`, twice the capacity and the least capacity) is valid. -/
 theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
@@ -1236,7 +1237,7 @@ theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
 /-- **After `len + additional` overflowed, a copy of `do_reserve_and_handle` stops at
 `handle_error` with RDI zero** (`CapacityOverflow`, not an allocation failure). -/
 theorem reserve_ovf_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
@@ -1250,7 +1251,7 @@ theorem reserve_ovf_relabel [Host] (ρ : Label → Label) {k : Nat}
 /-- **A copy of `do_reserve_and_handle` meets `ReserveSpecFor`** for the alignment its
 `finish_grow`'s contract serves (`FgSpecQ`): `reserve_he_relabel`, `handle_error` a stop entry. -/
 theorem reserve_specQ_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) :
     ReserveSpecFor (ρ coreReserveSym) size align true rt S := fun σ0 h m0 hpre =>
@@ -1262,7 +1263,7 @@ labels renamed by `ρ`, at the symbol `ρ coreReserveSym`, for elements of any p
 a divisor of `8`, given the contract of `finish_grow`'s copy `ρ fgSym` with 48 bytes less of stack;
 the copy calls the same `handle_error`. -/
 theorem reserve_spec_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpec (ρ FinishGrow.fgSym) rt Sf size) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor (ρ coreReserveSym) size align true rt S :=
@@ -1271,7 +1272,7 @@ theorem reserve_spec_relabel [Host] (ρ : Label → Label) {k : Nat}
 /-- **`do_reserve_and_handle` of `lean_vm_core` meets `ReserveSpecFor`** for elements of any
 positive size aligned to a divisor of `8`, given `finish_grow`'s contract with 48 bytes less of
 stack. -/
-theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf size align : Nat}
+theorem reserve_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpec FinishGrow.fgSym rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 0 < size)
     (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor coreReserveSym size align true rt S :=
@@ -1279,8 +1280,8 @@ theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf 
 
 /-- **`do_reserve_and_handle` of `lean_vm_core`**, from the allocator's contracts: `finish_grow`
 takes 80 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48 more. -/
-theorem reserve_core_spec [Host] {k kf : Nat} (hp : Placed code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) {rt : Runtime} {S Sr size : Nat}
+theorem reserve_core_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor coreReserveSym size align true rt S :=
@@ -1304,8 +1305,8 @@ theorem isa_copy :
 
 /-- **`do_reserve_and_handle` of `isa`**, from the allocator's contracts: `finish_grow` takes 80
 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48 more. -/
-theorem reserve_isa_spec [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ReserveIsa.code k)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kf) {rt : Runtime} {S Sr size : Nat}
+theorem reserve_isa_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.ReserveIsa.code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kf) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor isaReserveSym size align true rt S := by

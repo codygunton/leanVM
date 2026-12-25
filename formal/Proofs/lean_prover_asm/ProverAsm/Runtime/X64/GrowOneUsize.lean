@@ -40,7 +40,7 @@ sym_walk usizeWP := run ProverX64V3Clmul.Runtime.GrowOneVerifier.code
 /-- **`RawVec<usize>` (`verifier`)'s `grow_one` meets `GrowOneSpecFor`**, given the contract of the
 verifier's `finish_grow` with 48 bytes less of stack. -/
 theorem usize_spec [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Runtime.GrowOneVerifier.code k)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.GrowOneVerifier.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpec verifierFgSym rt Sf 8) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor usizeGrowOneSym 8 8 rt S :=
   grow_one_fg hp rfl (usizeWE.trans (rfl : _ = some [callLeaf verifierFgSym 8 (some 8) 16]))

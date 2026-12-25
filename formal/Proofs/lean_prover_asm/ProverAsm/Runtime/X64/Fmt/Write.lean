@@ -300,7 +300,7 @@ private theorem first_byte (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S) {A : 
   exact (rd_leaf hw hF hA h0 hd hA.m rfl h2).trans h1
 
 /-- **Before a piece**: the end, or its first byte. -/
-private theorem stepT (hp : Placed code k) (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S)
+private theorem stepT (hp : NativeRustcX64.Placed code k) (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S)
     (hA : AtW k m0 σ0 S a b0 cT (fun g d ↦ WP rt S σ0 L a b0 m0 tot ps ps xs ts (g 21) (g 22) (g 23) d) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (ps = [] ∧ ∃ g', AtW k m0 σ0 S a b0 cD (fun g d ↦ WP rt S σ0 L a b0 m0 tot ps ps xs ts (g 21) (g 22) (g 23) d)
@@ -328,7 +328,7 @@ private theorem stepT (hp : Placed code k) (hw : WPre rt S σ0 L a b0 m0) (hF : 
     exact hP.leaf hw hF hA rfl hm (by decide +kernel)
 
 /-- **The return.** -/
-private theorem stepD (hp : Placed code k) (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S)
+private theorem stepD (hp : NativeRustcX64.Placed code k) (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S)
     (hA : AtW k m0 σ0 S a b0 cD (fun g d ↦ WP rt S σ0 L a b0 m0 tot [] [] xs ts (g 21) (g 22) (g 23) d) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       WPost rt S σ0 L a b0 tot m0 st'.data ∧ OkRet st'.data) st := by
@@ -373,7 +373,7 @@ private theorem toT (hw : WPre rt S σ0 L a b0 m0) (hF : 112 ≤ S) {A : Cut2}
 
 set_option maxHeartbeats 1000000 in
 /-- **A literal**: `write_str` on its bytes. -/
-private theorem stepLit (hp : Placed code k) (hS : Sf + 112 ≤ S) (hpre : WPre rt S σ0 L a b0 m0)
+private theorem stepLit (hp : NativeRustcX64.Placed code k) (hS : Sf + 112 ≤ S) (hpre : WPre rt S σ0 L a b0 m0)
     (hdi : reg m0 .rdi = a) (hws : ∀ σ b bs, WSpec writeStrLabel rt Sf σ L a b bs (WStrPre rt Sf σ L a b bs))
     {bs : List UInt8}
     (hA : AtW k m0 σ0 S a b0 cL (fun g d ↦ (g 20).toNat = (fst (.lit bs :: ps)).toNat ∧
@@ -467,7 +467,7 @@ private theorem stepLit (hp : Placed code k) (hS : Sf + 112 ≤ S) (hpre : WPre 
 
 set_option maxHeartbeats 1000000 in
 /-- **An argument**: its first byte's tests lead to its call's cut. -/
-private theorem stepArg (hp : Placed code k) (hF : 112 ≤ S) (hpre : WPre rt S σ0 L a b0 m0) {x : FmtArg}
+private theorem stepArg (hp : NativeRustcX64.Placed code k) (hF : 112 ≤ S) (hpre : WPre rt S σ0 L a b0 m0) {x : FmtArg}
     {t : List UInt8}
     (hA : AtW k m0 σ0 S a b0 cL (fun g d ↦ (g 20).toNat = (fst (.arg :: ps)).toNat ∧
       WP rt S σ0 L a b0 m0 tot (.arg :: ps) (.arg :: ps) (x :: xs) (t :: ts) (g 21) (g 22) (g 23) d) g st) :
@@ -522,7 +522,7 @@ private theorem stepArg (hp : Placed code k) (hF : 112 ≤ S) (hpre : WPre rt S 
 
 set_option maxHeartbeats 1000000 in
 /-- **An argument's call**: its `Display::fmt` on a `Formatter` on the frame. -/
-private theorem stepCall (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
+private theorem stepCall (hp : NativeRustcX64.Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
     (hdi : reg m0 .rdi = a) (hcst : FmtConstsAt m0.dmem) (hv : RdN S σ0 a b0 m0 (addrOf strWriteVtLabel) 32)
     (hdr : RdN S σ0 a b0 m0 (addrOf fmtDigitsLabel) 200)
     (hds : ∀ σ b x t, ∀ l ∈ FmtArg.fmts x, WSpec l rt Sf σ L a b t (DispPre rt Sf σ L a b x t)) {x : FmtArg}
@@ -660,7 +660,7 @@ private theorem stepCall (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre r
           exact rdN_sub hard (by rw [List.length_cons]; omega) }
 
 /-- **From a piece's first byte to the next piece.** -/
-private theorem stepL (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
+private theorem stepL (hp : NativeRustcX64.Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
     (hdi : reg m0 .rdi = a) (hcst : FmtConstsAt m0.dmem) (hv : RdN S σ0 a b0 m0 (addrOf strWriteVtLabel) 32)
     (hdr : RdN S σ0 a b0 m0 (addrOf fmtDigitsLabel) 200)
     (hws : ∀ σ b bs, WSpec writeStrLabel rt Sf σ L a b bs (WStrPre rt Sf σ L a b bs))
@@ -684,7 +684,7 @@ private theorem stepL (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S
       Eventually.mono (stepCall hp hS hW hdi hcst hv hdr hds h) fun _ h ↦ h.imp_left fun h ↦ ⟨_, _, h⟩
 
 /-- **From a piece to the return**, by induction on the pieces. -/
-private theorem fromT (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
+private theorem fromT (hp : NativeRustcX64.Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S σ0 L a b0 m0)
     (hdi : reg m0 .rdi = a) (hcst : FmtConstsAt m0.dmem) (hv : RdN S σ0 a b0 m0 (addrOf strWriteVtLabel) 32)
     (hdr : RdN S σ0 a b0 m0 (addrOf fmtDigitsLabel) 200)
     (hws : ∀ σ b bs, WSpec writeStrLabel rt Sf σ L a b bs (WStrPre rt Sf σ L a b bs))
@@ -712,7 +712,7 @@ private theorem fromT (hp : Placed code k) (hS : Sf + 112 ≤ S) (hW : WPre rt S
 
 set_option maxHeartbeats 1000000 in
 /-- **`core::fmt::write` meets its contract**, given `write_str`'s and the arguments' `Display::fmt`s'. -/
-theorem write_spec (hp : Placed code k) (hS : Sf + 112 ≤ S)
+theorem write_spec (hp : NativeRustcX64.Placed code k) (hS : Sf + 112 ≤ S)
     (hws : ∀ σ b bs, WSpec writeStrLabel rt Sf σ L a b bs (WStrPre rt Sf σ L a b bs))
     (hds : ∀ σ b x t, ∀ l ∈ FmtArg.fmts x, WSpec l rt Sf σ L a b t (DispPre rt Sf σ L a b x t)) :
     WSpec writeSym rt S σ0 L a b0 (fmtText ps ts) (WritePre rt S σ0 L a b0 ps xs ts) := by

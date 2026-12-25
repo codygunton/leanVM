@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
@@ -600,7 +601,7 @@ theorem handed_not_stack (hpre : RtPre rt S σ0 m0) {σ1 : RtState} {d : Machine
 its GOT slots, its memory what it owned at the entry, what was not data memory then, or `G`. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (G : BitVec 64 → Prop) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ G a
 
 /-- The runtime at `σ1` survives a change of memory outside its memory and its GOT slots. -/
@@ -611,7 +612,7 @@ theorem rtAt_of_same {G : BitVec 64 → Prop} {σ1 : RtState} {d d' : MachineDat
     RtAt rt σ0 m0 G σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ h.1 fun a ha => hw a fun hW => hown a hW ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hw hgot, h.2.2.2⟩
+    RtTail.frame h.2.2.1 hw hgot, h.2.2.2⟩
 
 /-- After `posix_memalign`: DF clear, the hole as at the entry, the old block's bytes as at the
 entry, the runtime at some `σ1`; RAX's low half (ghost 22) is `0` and `out` (ghost 23) a block of
@@ -700,7 +701,7 @@ theorem handed_of_scratch {G : BitVec 64 → Prop} {d m m' : MachineData} {σ σ
 /-! ## The walks -/
 
 /-- **After `free`**: the return of the new block. -/
-theorem post3_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ S)
+theorem post3_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post3 (Post3P rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -737,7 +738,7 @@ theorem post3_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ 
     exact ⟨by rw [hd]; exact hH.1, hH.2⟩
 
 /-- **After `memcpy`**: `free` of the old block, then the return. -/
-theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S)
+theorem post2_step (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hold : Old σ0 S m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -792,7 +793,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
     · exact h
   obtain ⟨hinv1', hla1', hgs1', hown1'⟩ := hrt1
   have hPc : (fun m ↦ FreePre rt Sp σ1 (reg m0 .rsi).toNat m ∧ m.df = false) st1.data := by
-    refine ⟨⟨rtpre_callee hpre hS hrsp hkm hinv1' hla1' (fun a ha => ?_) hgs1', .inr ?_⟩,
+    refine ⟨⟨rtpre_callee hpre hS hrsp hkm hinv1' hla1' (fun a ha => ?_) hgs1'.1, .inr ?_⟩,
       hm.df.trans hdf⟩
     · rcases hown1' a ha with h | h | h
       · exact .inl h
@@ -845,7 +846,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
   · -- `Post3P`
     refine ⟨hdf2, (hhk.trans hhk1).trans hhk2, ?_⟩
     rw [hg23]
-    refine ⟨hne, fun i hi => ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+    refine ⟨hne, fun i hi => ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hgs1'.trans hpost.2.2.2.2.2, fun a ha => ?_⟩,
       ⟨fun i hi => hk2 _ (hk1 _ (hH.1 i hi)), hqnw, fun i hi => ?_⟩, hal, hlv'⟩
     · -- the new block's bytes: `free` does not write them
       have hi' : i < (reg m0 .rcx).toNat := by
@@ -883,7 +884,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
 
 /-- **After `posix_memalign`**: the return of `0`, or `memcpy` of the old block's bytes into the
 new block, then `free`. -/
-theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt Sp)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt Sp)
     (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0) (hold : Old σ0 S m0)
     (hn : 0 < (reg m0 .rcx).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
@@ -1043,7 +1044,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
           · exact not_stack hpre (.inr h) (by omega) (by omega)
           · exact h
       · rintro l hl i hi (ha | ha)
-        · refine hgs1.2.1 _ hqlive l hl i hi ?_
+        · refine hgs1.1.2.1 _ hqlive l hl i hi ?_
           show InRange (g 23) (reg m0 .rcx).toNat _
           unfold InRange at ha ⊢
           omega
@@ -1105,7 +1106,7 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 
 /-- **The entry's walk**: the tail call of `realloc`, or the call of `posix_memalign` and what
 follows it. -/
-theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hmc : MemcpySpec Sp) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hold : Old σ0 S m0) (hn : 0 < (reg m0 .rcx).toNat) (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rdx).toNat = 2 ^ j) :
@@ -1341,7 +1342,7 @@ end
 
 /-- **`__rust_realloc` meets `RustReallocSpec`**, from `realloc`'s contract with the same stack,
 and `posix_memalign`'s, `memcpy`'s and `free`'s with 48 bytes less. -/
-theorem rust_realloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+theorem rust_realloc_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
     (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hmc : MemcpySpec Sp)
     (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) : RustReallocSpec rt S := by
   rintro σ0 m0 ⟨hpre, hlive, -, hnw, hscr, hn, ⟨j, hj⟩, hdf⟩

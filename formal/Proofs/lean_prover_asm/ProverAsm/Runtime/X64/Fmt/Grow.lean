@@ -285,7 +285,7 @@ theorem post_done (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {i : Nat} {g 
 
 /-- **The entry's walk**: a size with its sign bit set returns the error; with no current buffer, `.LBB43_4`; else the
 call of `realloc`. -/
-theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) :
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 L b m0 st' ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b.In m0) NoH mal (MalP rt σ0 b m0) g' st') ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postR (PostP rt σ0 L b m0) g' st') ∨ AtStop st')
@@ -390,7 +390,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 
         exact (hH.2.2 i hi).1.imp_right fun h ↦ h.imp_left (unm_of_kept hk1)
 
 /-- **`.LBB43_4`**: the call of `malloc`; the size is not `0`. -/
-theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0)
+theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b.In m0) NoH mal (MalP rt σ0 b m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -451,7 +451,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
         · exact h.elim
 
 /-- The two leaves after the allocator. -/
-theorem post_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {g : Nat → BitVec 64}
+theorem post_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postR (PostP rt σ0 L b m0) g st ∨
       At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postM (PostP rt σ0 L b m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 L b m0) st := by
@@ -473,7 +473,7 @@ theorem post_step (hp : Placed code k) (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl (by decide +kernel)))
 
 /-- **`finish_growB7_` meets its contract**, given the allocator's with 48 bytes less of stack. -/
-theorem grow_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
+theorem grow_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
     SpecOrStop (Kraken.label! growSym) (GrowPre rt S σ0 L b) (GrowPost rt S σ0 L b) := by
   intro m0 hpre
   have hF : 48 ≤ S := by omega

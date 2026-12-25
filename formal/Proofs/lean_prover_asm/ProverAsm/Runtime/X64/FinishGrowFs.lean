@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
@@ -295,7 +296,7 @@ theorem entry_at (hpre : FgPreFs rt S size σ0 m0) (hS : 32 ≤ S) :
 what it owned at the entry, was not data memory then or is the old block. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a
 
 /-- Before `malloc`: the capacity is `0`, the size below `2^63`, the runtime's memory and the hole
@@ -515,7 +516,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 size 
     RtAt rt σ0 size m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
+    RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- The function's return, its contract's. -/
 def Done (rt : Runtime) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
@@ -598,7 +599,7 @@ theorem nb_eq {g : Nat → BitVec 64} (hf : Fixed m0 32 g) : nbOf 1 m0 = (g 2).t
 
 /-- **The entry's walk**: a capacity of `2^63` or more returns the error; capacity `0` goes to
 `mal`; else the call of `realloc`. -/
-theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 ≤ S)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S 1 σ0 m0 st' ∨
       (∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g' st') ∨
@@ -710,7 +711,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
       .inl ⟨hw, rfl, HoleKept.of_sameOutside hso fun _ h => h.1⟩⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 ≤ S)
+theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g st) :
     Eventually (step1 Host.exe)
@@ -836,7 +837,7 @@ theorem post_leaf_ok {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {
     word_at hm (r := 1) (off := 8) (v := .var 20) hb1 (by decide) hw8⟩
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
+theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postR (PostP rt σ0 S 1 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S 1 σ0 m0) st := by
@@ -852,7 +853,7 @@ theorem postR_step (hp : Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 �
       (by decide +kernel) (.inr (post_leaf_ok hm hb1 hc.1 (by decide +kernel) (by decide +kernel))))
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
+theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postM (PostP rt σ0 S 1 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S 1 σ0 m0) st := by
@@ -875,7 +876,7 @@ end
 
 /-- **`finish_grow` of `fiat_shamir_prover` meets its contract** for bytes, given the
 allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat}
+theorem fg_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sr : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 32 ≤ S) : FgSpecFs rt S 1 := by
   intro σ0 m0 hpre
   rw [show Kraken.label! fgSym = Host.addrOf k from hp.label (j := 0) rfl]

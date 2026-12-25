@@ -281,7 +281,7 @@ theorem ent_fmt (hc : FCtx rt S σ0 L a b0 (reg m0 .rdi) m0) (hF : F ≤ S) (ret
 /-! ## `pad` -/
 
 /-- **`pad` meets its contract**, given `write_str`'s. -/
-theorem pad_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtPad.code k) (hF : 88 ≤ S)
+theorem pad_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPad.code k) (hF : 88 ≤ S)
     (hws : ∀ σ b, WSpec writeStrLabel rt S σ L a b bs (WStrPre rt S σ L a b bs)) :
     WSpec padSym rt S σ0 L a b0 bs (PadPre rt S σ0 L a b0 bs) := by
   intro m0 hpre
@@ -339,7 +339,7 @@ theorem to_pad (hw : WPre rt S σ0 L a b0 m0) {x : FmtArg} (hpre : DispPre rt S 
       rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hrd } rfl
 
 /-- **`<&str as Display>::fmt`**, both copies: the same code, so the same walk. -/
-private theorem str_spec {code : List Directive} {l : Label} (hp : Placed code k) (hl : Kraken.label! l = Host.addrOf k)
+private theorem str_spec {code : List Directive} {l : Label} (hp : NativeRustcX64.Placed code k) (hl : Kraken.label! l = Host.addrOf k)
     (hwalk : run code (jumpTable code) [] strEnt.i strEnt.S = some [⟨[], wStrV.S0, .out padSym⟩])
     (hpad : ∀ σ b, WSpec padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec l rt S σ0 L a b0 bs (DispPre rt S σ0 L a b0 (.str p q n) bs) := by
@@ -369,14 +369,14 @@ private theorem str_spec {code : List Directive} {l : Label} (hp : Placed code k
     exact load_word (hb1 ▸ h8) hv
 
 /-- `<&str as Display>::fmt`, `verifier`'s copy. -/
-theorem strVerifier_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k)
+theorem strVerifier_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k)
     (hpad : ∀ σ b, WSpec padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier" rt S σ0 L a b0 bs
       (DispPre rt S σ0 L a b0 (.str p q n) bs) :=
   str_spec hp (hp.label (j := 0) rfl) (by decide +kernel) hpad
 
 /-- `<&str as Display>::fmt`, `lean_vm_core`'s copy. -/
-theorem strCore_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k)
+theorem strCore_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k)
     (hpad : ∀ σ b, WSpec padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" rt S σ0 L a
       b0 bs (DispPre rt S σ0 L a b0 (.str p q n) bs) :=
@@ -387,7 +387,7 @@ theorem strCore_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k)
   "_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294"
 
 /-- **`<String as Display>::fmt`.** -/
-theorem string_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtString.code k)
+theorem string_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code k)
     (hpad : ∀ σ b, WSpec padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec stringSym rt S σ0 L a b0 bs (DispPre rt S σ0 L a b0 (.string p q n) bs) := by
   intro m0 hpre
@@ -419,7 +419,7 @@ theorem string_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtString.code k)
 /-! ## `write_prefix` and `pad_integral` -/
 
 /-- **`write_prefix` without a sign and a prefix** writes nothing. -/
-theorem prefix_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k) (hF : 48 ≤ S) :
+theorem prefix_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k) (hF : 48 ≤ S) :
     WSpec prefixSym rt S σ0 L a b0 [] (PrefixPre rt S σ0 L a b0) := by
   intro m0 ⟨hw, hdx, hcx⟩
   rw [show Kraken.label! prefixSym = Host.addrOf k from hp.label (j := 0) rfl]
@@ -463,7 +463,7 @@ theorem al_test {env : Env} {j : Nat} (h : (env.vars j).setWidth 8 = 0#8) :
   decide
 
 /-- **`pad_integral` meets its contract**: the digits, no sign and no prefix. -/
-theorem padInt_spec (hp : Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k) (hS : Sf + 128 ≤ S)
+theorem padInt_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k) (hS : Sf + 128 ≤ S)
     (hpx : ∀ σ b, WSpec prefixSym rt Sf σ L a b [] (PrefixPre rt Sf σ L a b))
     (hws : ∀ σ b, WSpec writeStrLabel rt S σ L a b bs (WStrPre rt S σ L a b bs)) :
     WSpec padIntSym rt S σ0 L a b0 bs (PadIntPre rt S σ0 L a b0 bs) := by

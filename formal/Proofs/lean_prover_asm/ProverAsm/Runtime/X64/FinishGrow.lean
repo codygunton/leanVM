@@ -10,6 +10,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.RtTail
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
@@ -658,7 +659,7 @@ its GOT slots, its memory what it owned at the entry, was not data memory then o
 block. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a
 
 /-- Before `malloc`: the capacity is `0`, the size passed its test, the runtime's memory and GOT
@@ -897,7 +898,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 size 
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬W (gotAddr l + BitVec.ofNat 64 i)) :
     RtAt rt σ0 size m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk, RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- The function's return, its contract's. -/
 @[expose] def Done (rt : Runtime) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
@@ -986,7 +987,7 @@ theorem post_of_alloc (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
       σ1.live = (g 20, nbOf size m0) :: (old size m0).foldl List.erase σ0.live)) :
     PostP rt σ0 S size m0 g d2 := by
-  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1, fun a ha => ?_⟩, ?_⟩
+  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
     · exact .inr (.inl (unm_of_kept hk1 h))
@@ -1395,7 +1396,7 @@ theorem post_err (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List (
 
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
 the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
-theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
+theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
     (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
@@ -1425,7 +1426,7 @@ theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt
       (by decide +kernel)))
 
 /-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
+theorem mal_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
     (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
     Eventually (step1 Host.exe)
@@ -1437,7 +1438,7 @@ theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt S
     (by decide +kernel) (by decide +kernel), trivial⟩
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+theorem postR_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
@@ -1449,7 +1450,7 @@ theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
       (by decide +kernel) (by decide +kernel)), trivial⟩
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+theorem postM_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
@@ -1466,7 +1467,7 @@ end
 the allocator's: a copy is `lean_vm_core`'s code with its labels renamed by `ρ`, at the symbol
 `ρ fgSym`. -/
 theorem fg_specAl_relabel [Host] (ρ : Label → Label) {k : Nat}
-    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sr size : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     FgSpecAl (ρ fgSym) rt S size := by
   intro σ0 m0 hpre
@@ -1479,13 +1480,13 @@ theorem fg_specAl_relabel [Host] (ρ : Label → Label) {k : Nat}
   · exact postR_step hp (by omega) hpre h
 
 /-- **Every copy of `finish_grow` meets its contract**, given the allocator's. -/
-theorem fg_spec_relabel [Host] (ρ : Label → Label) {k : Nat} (hp : Placed (code.map (relabel ρ)) k)
+theorem fg_spec_relabel [Host] (ρ : Label → Label) {k : Nat} (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     {rt : Runtime} {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
     (hS : Sr + 80 ≤ S) : FgSpec (ρ fgSym) rt S size :=
   fgSpec_of_al (fg_specAl_relabel ρ hp hmal hre hS)
 
 /-- **`finish_grow` of `lean_vm_core` meets its contract**, given the allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+theorem fg_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     FgSpec fgSym rt S size :=
   fg_spec_relabel id (by rwa [map_relabel_id]) hmal hre hS
@@ -1505,7 +1506,7 @@ theorem verifier_copy :
 
 /-- **`finish_grow` of the verifier meets its contract**, given the allocator's. -/
 theorem fg_spec_verifier [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
     {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     FgSpec verifierFgSym rt S size := by
   rw [← verifier_copy.2]
@@ -1526,7 +1527,7 @@ theorem isa_copy :
 
 /-- **`finish_grow` of `isa` meets its contract**, given the allocator's. -/
 theorem fg_spec_isa [Host] {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code k) {rt : Runtime}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code k) {rt : Runtime}
     {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     FgSpec isaFgSym rt S size := by
   rw [← isa_copy.2]
