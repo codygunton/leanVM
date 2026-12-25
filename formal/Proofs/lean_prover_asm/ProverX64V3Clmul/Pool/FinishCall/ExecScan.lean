@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.ExecCnt
 public meta import ProverX64V3Clmul.Pool.FinishCall.ExecCnt
-import ProverAsm.Heavy
 
 /-!
 # The count pass's inline scan in `segments::run`, run by the symbolic executor (x86-64)
@@ -123,11 +122,11 @@ theorem sP_S : (sP.S0.reg .rax = some (.ptr 1 0) ∧ sP.S0.reg .rcx = some (.ptr
       sP.S2.reg .r14 = some (.load 0 544 8) ∧ sP.S2.reg .r15 = some lastK ∧
       sP.S2.reg .r12 = some (.bin .shl .W32 remK (.lit 3)) ∧ sP.S2.mem = [] ∧
       keepsAll sP.S2 (.r10 :: scanKeep) = true) := by
-  heavy_decide
+  decide +kernel
 
 /-- RSP kept by a pc's head. -/
 theorem sP_rsp : sP.S1.reg .rsp = some (.ptr 0 8) ∧ sP.S2.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## A segment's step -/
 
@@ -160,7 +159,7 @@ theorem sR_S : (sR.S0.reg .rbp = some (.bin .add .W32 (.un .trunc .W32 (.reg .rb
       sR.S2.reg .r11 = some (.ptr 0 8) ∧
       sR.S2.reg .r10 = some (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r10) (.lit 8))) ∧
       sR.S2.mem = [⟨1, 0, 4, .un .trunc .W32 (.reg .rbp)⟩] ∧ keepsAll sR.S2 segKeep = true) := by
-  heavy_decide
+  decide +kernel
 
 /-- The unrolled loop's end. -/
 def cU : SBool := (SBool.cmp .eq .W64 (.ptr 0 32) (.reg .r10)).not
@@ -179,7 +178,7 @@ theorem sU_S : sU.S0.reg .rbp = some (sumU 4) ∧ sU.S0.reg .r11 = some (.ptr 0 
     sU.S0.mem = [⟨4, 0, 4, sumU 3⟩, ⟨3, 0, 4, sumU 2⟩, ⟨2, 0, 4, sumU 1⟩,
       ⟨1, 0, 4, .un .trunc .W32 (.reg .rbp)⟩] ∧
     keepsAll sU.S0 (.r10 :: .r12 :: segKeepU) = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The total and the next pc -/
 
@@ -192,7 +191,7 @@ theorem sW_eq : run code cjt scanCuts 4184 scanW = some
 
 theorem sW_S : sW.S0.reg .rax = some (.ptr 0 4) ∧ sW.S0.mem = [⟨0, 0, 4, .un .trunc .W32 (.reg .rbp)⟩] ∧
     keepsAll sW.S0 [.rcx, .rdx, .rsi, .rdi, .rsp, .r8, .r9] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- No segment, `K` from the `Vec`. -/
 def cK0 : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 0 552 8) (.load 0 552 8)) (.lit 0)
@@ -210,7 +209,7 @@ theorem sX_S : sX.S1.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) ∧
     sX.S1.reg .r10 = some (.load 0 552 8) ∧ sX.S1.mem = [] ∧ sX.S1.reg .rcx = some (.ptr 0 536) ∧
     sX.S1.reg .rsp = some (.ptr 0 8) ∧
     keepsAll sX.S1 [.rax, .rdx, .rsi, .rdi, .r8] = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
@@ -230,7 +229,7 @@ address (the frame's word at `704`), RDI `0`. -/
 theorem sI_S : sI.S0.reg .rsp = some (.ptr 0 8) ∧ sI.S0.reg .rax = some (.load 0 72 8) ∧ sI.S0.mem = [] ∧
     sI.S1.reg .rsp = some (.ptr 0 8) ∧ sI.S1.reg .rsi = some (.load 0 712 8) ∧
     sI.S1.reg .rdi = some (.lit 0) ∧ sI.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 /-- Past the last task (the task count the frame's word at `80`). -/
 def cLast : SBool := .cmp .eq .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.load 0 88 8)
@@ -242,7 +241,7 @@ theorem sN_eq : run code cjt scanCuts 4076 scanFr = some
 theorem sN_S : sN.S0.reg .rsp = some (.ptr 0 8) ∧ sN.S0.reg .rax = some (.load 0 72 8) ∧ sN.S0.mem = [] ∧
     sN.S1.reg .rsp = some (.ptr 0 8) ∧ sN.S1.reg .rdi = some (.bin .add .W64 (.reg .rdi) (.lit 1)) ∧
     sN.S1.mem = [] ∧ keepsAll sN.S1 [.rsi] = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## A task's head -/
 
@@ -263,11 +262,11 @@ theorem sT_S : sT.S1.reg .rax = some (.un .trunc .W32 (.load 0 1048 8)) ∧ sT.S
     sT.S1.reg .r10 = some (.load 0 1040 8) ∧
     sT.S2.reg .rax = some (.load 0 1048 8) ∧ sT.S2.reg .rdx = some (.lit 0) ∧
     sT.S2.reg .r10 = some (.load 0 1040 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem sT_div : Execute.SegmentsRun.code[4098]? = some (divDir .W32 .r10) ∧
     Execute.SegmentsRun.code[4093]? = some (divDir .W64 .r10) := by
-  heavy_decide
+  decide +kernel
 
 /-- The task count `q + 1 - [r = 0]`. -/
 def nTS : Sym :=
@@ -304,12 +303,12 @@ def TaskWalk (W : Option (List Leaf)) (S0 S1 S2 S3 S4 : SState) : Prop :=
 theorem sT64_walk : TaskWalk (run code cjt scanCuts 4094 (afterDiv sT.S2)) sT64.S0 sT64.S1 sT64.S2 sT64.S3
     sT64.S4 := by
   refine ⟨by rw [sT64]; rfl, ?_⟩
-  heavy_decide
+  decide +kernel
 
 theorem sT32_walk : TaskWalk (run code cjt scanCuts 4099 (afterDiv sT.S1)) sT32.S0 sT32.S1 sT32.S2 sT32.S3
     sT32.S4 := by
   refine ⟨by rw [sT32]; rfl, ?_⟩
-  heavy_decide
+  decide +kernel
 
 end
 

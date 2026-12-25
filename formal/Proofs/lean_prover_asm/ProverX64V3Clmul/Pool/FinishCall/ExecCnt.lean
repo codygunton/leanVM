@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.ExecJoin
 public meta import ProverX64V3Clmul.Pool.FinishCall.ExecJoin
-import ProverAsm.Heavy
 
 /-!
 # The count pass's publication and join in `segments::run`, run by the symbolic executor (x86-64)
@@ -81,13 +80,13 @@ def cntLock : LockCode where
   s4 := cL.S4
   s5 := cL.S5
   eq := by rw [cL]; rfl
-  regs := by heavy_decide
-  writes := by heavy_decide
+  regs := by decide +kernel
+  writes := by decide +kernel
   lo_lt := by decide
-  win := by heavy_decide
-  pool := by heavy_decide
-  wrote := by heavy_decide
-  workers := by heavy_decide
+  win := by decide +kernel
+  pool := by decide +kernel
+  wrote := by decide +kernel
+  workers := by decide +kernel
 
 /-- The count pass's call of `drain`. -/
 def cntDrain : DrainCode where
@@ -97,8 +96,8 @@ def cntDrain : DrainCode where
   ret := 4007
   s0 := cE.S0
   eq := by rw [cE]; rfl
-  s0_S := by heavy_decide
-  writes := by heavy_decide
+  s0_S := by decide +kernel
+  writes := by decide +kernel
 
 /-- The count pass's wake loop. -/
 def cntWake : WakeCode where
@@ -111,20 +110,20 @@ def cntWake : WakeCode where
   done := 4003
   w0 := c0.S0
   w0_eq := by rw [c0]
-  w0_S := by heavy_decide
+  w0_S := by decide +kernel
   h0 := cH.S0
   h1 := cH.S1
   h2 := cH.S2
   wH_eq := by rw [cH]; rfl
-  wH_S := by heavy_decide
+  wH_S := by decide +kernel
   p0 := cP.S0
   p1 := cP.S1
   wP_eq := by rw [cP]; rfl
-  wP_S := by heavy_decide
-  wP_W := by heavy_decide
+  wP_S := by decide +kernel
+  wP_W := by decide +kernel
   o0 := cO.S0
   wO_eq := by rw [cO]; rfl
-  wO_S := by heavy_decide
+  wO_S := by decide +kernel
 
 /-- The count pass's join: the lock's address at `128`, to `L731`. -/
 def cntJoin : JoinCode where
@@ -145,7 +144,7 @@ def cntJoin : JoinCode where
   sLock := 4532
   a0 := cjA.S0
   jA_eq := by rw [cjA]
-  jA_S := by heavy_decide
+  jA_S := by decide +kernel
   b0 := cjB.S0
   b1 := cjB.S1
   b2 := cjB.S2
@@ -156,9 +155,9 @@ def cntJoin : JoinCode where
   b7 := cjB.S7
   b8 := cjB.S8
   jB_eq := by rw [cjB]; rfl
-  b5_S := by heavy_decide
-  win := by heavy_decide
-  zero := by heavy_decide
+  b5_S := by decide +kernel
+  win := by decide +kernel
+  zero := by decide +kernel
 
 end
 

@@ -7,7 +7,6 @@ public import ProverAsm.Runtime.FinishSite
 public import ProverX64V3Clmul.Trace.Common
 public import ProverX64V3Clmul.Runtime.Publish
 public meta import ProverX64V3Clmul.Trace.Common
-import ProverAsm.Heavy
 
 /-!
 # The fixups' job's publication in `segments::run`, run by the symbolic executor (x86-64)
@@ -105,7 +104,7 @@ theorem pA_eq : run code jt pubCuts 3728 pubS = some
 
 theorem pA_S : pA.S0.reg .rsp = some (.ptr 0 8) ∧ pA.S0.mem = [] ∧ keepsAll pA.S0 pubKeep = true ∧
     pA.S1.reg .rsp = some (.ptr 0 8) ∧ pA.S1.mem = [] ∧ keepsAll pA.S1 pubKeep = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The lock and the job's words -/
 
@@ -159,15 +158,15 @@ theorem pL_eq : run code jt pubCuts 3735 lockS = some
 theorem pL_S4 : pL.S4.reg .rsp = some (.ptr 0 8) ∧ pL.S4.reg .rbp = some (.load 1 0 8) ∧
     pL.S4.reg .rbx = some wBytes ∧ pL.S4.mem = jobMem ∧
     keepsAll pL.S4 [.rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- R13 the dispatch lock's "was panicking" flag, `0`. -/
 theorem pL_r13 : pL.S4.reg .r13 = some (.lit 0) := by
-  heavy_decide
+  decide +kernel
 
 /-- The job's writes: the frame (its word at `80`) and the pool. -/
 theorem pL_W : ProverX64V3Clmul.Trace.writesIn [0, 3] pL.S4 = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## `drain`'s call and the inline path -/
 
@@ -178,11 +177,11 @@ theorem pE_eq : run code jt pubCuts 3772 frS = some
 /-- At `drain`: RDI the pool (RBP), the return address pushed. -/
 theorem pE_S0 : pE.S0.reg .rsp = some (.ptr 0 0) ∧ pE.S0.reg .rdi = some (.reg .rbp) ∧
     pE.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll pE.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The call's push: the frame's return slot. -/
 theorem pE_W : ProverX64V3Clmul.Trace.writesIn [0] pE.S0 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The chunks empty: the width above the last index. -/
 def cEmpty : SBool := .and (.not (.cmp .ult .W64 (.reg .r15) (.reg .r14)))
@@ -198,7 +197,7 @@ theorem pI_S : pI.S0.reg .rsp = some (.ptr 0 8) ∧ pI.S0.reg .rax = some (.load
     pI.S1.reg .rsp = some (.ptr 0 0) ∧ pI.S1.reg .rdi = some (.ptr 0 712) ∧
     pI.S1.reg .rsi = some (.lit 0) ∧ pI.S1.reg .rdx = some (.reg .rbx) ∧
     pI.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll pI.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- After the inline call (`3847`): `IN_TASK`'s address (the frame's word at `64`) loaded, to `L608`
 (`3849`). -/
@@ -207,11 +206,11 @@ theorem pJ_eq : run code jt pubCuts 3847 frS = some [⟨[], pJ.S0, .at 3849⟩] 
 
 theorem pJ_S : pJ.S0.reg .rsp = some (.ptr 0 8) ∧ pJ.S0.reg .rax = some (.load 0 72 8) ∧
     pJ.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 /-- The inline call's push: the frame's return slot. -/
 theorem pI_W : ProverX64V3Clmul.Trace.writesIn [0] pI.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The wake loop -/
 
@@ -222,7 +221,7 @@ theorem w0_eq : run code jt pubCuts 4191 wake0S = some [⟨[], w0.S0, .at 4200�
 theorem w0_S0 : w0.S0.reg .rbx = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .rbx)) ∧
     w0.S0.reg .r14 = some (.load 0 576 8) ∧ w0.S0.reg .r15 = some (.lit 0) ∧ w0.S0.mem = [] ∧
     w0.S0.reg .rbp = some (.ptr 0 0) ∧ keepsAll w0.S0 [.rsp, .r12, .r13] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- Past the last worker. -/
 def cEnd : SBool := .cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 24) (.reg .r15))
@@ -250,7 +249,7 @@ theorem wH_S : wH.S0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ 
     keepsAll wH.S0 wakeKeep = true ∧
     wH.S1.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ wH.S1.mem = [] ∧
     keepsAll wH.S1 wakeKeep = true ∧ wH.S2.mem = [] ∧ keepsAll wH.S2 (.r15 :: wakeKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The parker word was not `-1`: no futex wake. -/
 def cOld : SBool := (SBool.cmp .eq .W32 (.load 2 0 4) (.lit 18446744073709551615)).not
@@ -267,12 +266,12 @@ theorem wP_S : wP.S0.reg .rsp = some (.ptr 0 8) ∧
     wP.S1.reg .rsp = some (.ptr 0 0) ∧ wP.S1.reg .rdi = some (.lit 202) ∧
     wP.S1.reg .rdx = some (.lit 129) ∧ wP.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨2, 0, 4, .lit 1⟩] ∧
     keepsAll wP.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The exchange writes the parker word; the futex wake's call, the return slot too. -/
 theorem wP_W : ProverX64V3Clmul.Trace.writesIn [2] wP.S0 = true ∧
     ProverX64V3Clmul.Trace.writesIn [0, 2] wP.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wO_eq : run code jt pubCuts 4219 (init []) = some
     [⟨[(cEnd, true)], wO.S0, .at 3772⟩, ⟨[(cEnd, false)], wO.S0, .at 4200⟩] := by
@@ -280,7 +279,7 @@ theorem wO_eq : run code jt pubCuts 4219 (init []) = some
 
 theorem wO_S : wO.S0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ wO.S0.mem = [] ∧
     keepsAll wO.S0 wakeKeep = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The walks' facts, for either dispatch
 

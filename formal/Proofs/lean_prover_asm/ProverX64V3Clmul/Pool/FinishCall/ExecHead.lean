@@ -4,7 +4,6 @@ public import ProverX64V3Clmul.Pool.FinishCall.States
 public meta import ProverX64V3Clmul.Pool.FinishCall.States
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.FinishSite
-import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
@@ -33,23 +32,23 @@ theorem hA_eq : run code jt headCuts 3625 headS = some
 
 theorem hA_S2 : hA.S2.reg .rax = some LS ∧ hA.S2.reg .rcx = some tS ∧
     hA.S2.reg .rdx = some (.lit 0) ∧ hA.S2.reg .rsp = some (.ptr 0 8) ∧ hA.S2.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem aD1 : (afterDiv hA.S2).reg .rsp = some (.ptr 0 8) ∧ (afterDiv hA.S2).mem = [] ∧
     keepsAll (afterDiv hA.S2) headKeep = true ∧ (afterDiv hA.S2).reg .rax = some (.var 0) ∧
     (afterDiv hA.S2).reg .rdx = some (.var 1) := by
-  heavy_decide
+  decide +kernel
 
 theorem hA64_eq : run code jt headCuts 3641 (afterDiv hA.S2) = some
     [⟨[], hA64.S0, .at 3674⟩] := by
   rw [hA64]
 
-theorem hA_keep : keepsAll hA.S2 headKeep = true := by heavy_decide
+theorem hA_keep : keepsAll hA.S2 headKeep = true := by decide +kernel
 
 theorem hA64_S0 : hA64.S0.reg .rsp = some (.ptr 0 8) ∧ hA64.S0.mem = [] ∧
     hA64.S0.reg .rax = some (.var 0) ∧ hA64.S0.reg .rdx = some (.var 1) ∧
     keepsAll hA64.S0 headKeep = true := by
-  heavy_decide
+  decide +kernel
 
 theorem hB_eq : run code jt headCuts 3674 headS = some
     [⟨[(cSmall2, true)], hB.S0, .stuck 3711⟩, ⟨[(cSmall2, false)], hB.S1, .stuck 3705⟩] := by
@@ -57,11 +56,11 @@ theorem hB_eq : run code jt headCuts 3674 headS = some
 
 theorem hB_S0 : hB.S0.reg .rax = some (.un .trunc .W32 mS) ∧ hB.S0.reg .rdx = some (.lit 0) ∧
     hB.S0.reg .r15 = some wS ∧ hB.S0.reg .rsp = some (.ptr 0 8) ∧ hB.S0.mem = chainA := by
-  heavy_decide
+  decide +kernel
 
 theorem hB_S1 : hB.S1.reg .rax = some mS ∧ hB.S1.reg .rdx = some (.lit 0) ∧
     hB.S1.reg .r15 = some wS ∧ hB.S1.reg .rsp = some (.ptr 0 8) ∧ hB.S1.mem = chainA := by
-  heavy_decide
+  decide +kernel
 
 theorem hB32_eq : run code jt headCuts 3712 (afterDiv hB.S0) = some
     [⟨[], hB32.S0, .at 3713⟩] := by
@@ -75,22 +74,22 @@ theorem hB64_eq : run code jt headCuts 3706 (afterDiv hB.S1) = some
 theorem hB32_S0 : hB32.S0.reg .rbx = some (.un .trunc .W32 (.var 0)) ∧
     hB32.S0.reg .r15 = some wS ∧ hB32.S0.reg .r14 = some mS ∧ hB32.S0.reg .rsp = some (.ptr 0 8) ∧ hB32.S0.mem = chainA ∧
     keepsAll hB32.S0 headKeep = true := by
-  heavy_decide
+  decide +kernel
 
 theorem hB64_S0 : hB64.S0.reg .rbx = some (.var 0) ∧
     hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .r14 = some mS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA ∧
     keepsAll hB64.S0 headKeep = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The `div`s. -/
 theorem div1_32 : Execute.SegmentsRun.code[3673]? = some (divDir .W32 .rcx) := by
-  heavy_decide
+  decide +kernel
 theorem div1_64 : Execute.SegmentsRun.code[3640]? = some (divDir .W64 .rcx) := by
-  heavy_decide
+  decide +kernel
 theorem div2_32 : Execute.SegmentsRun.code[3711]? = some (divDir .W32 .r15) := by
-  heavy_decide
+  decide +kernel
 theorem div2_64 : Execute.SegmentsRun.code[3705]? = some (divDir .W64 .r15) := by
-  heavy_decide
+  decide +kernel
 
 theorem hC_eq : run code jt headCuts 3713 headS = some
     [⟨[(cIn, true)], hC.S0, .at 5184⟩, ⟨[(cTopo, true), (cIn, false)], hC.S1, .at 4448⟩,
@@ -100,7 +99,7 @@ theorem hC_eq : run code jt headCuts 3713 headS = some
 /-- At `L583`: the chain's last words, `IN_TASK` set, the registers but RAX kept. -/
 theorem hC_S2 : hC.S1.reg .rsp = some (.ptr 0 8) ∧ hC.S1.mem = chainB ∧
     keepsAll hC.S1 (.rbx :: .r14 :: .r15 :: headKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

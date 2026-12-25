@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Pool.FinishCall.ExecScan
 public meta import ProverX64V3Clmul.Pool.FinishCall.ExecScan
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
-import ProverAsm.Heavy
 
 /-!
 # The count pass's head in `segments::run`, run by the symbolic executor (x86-64)
@@ -115,7 +114,7 @@ theorem kH_S : kH.S0.reg .rsp = some (.ptr 0 8) ∧ kH.S0.reg .rax = some (.lit 
     kH.S1.reg .rsi = some (.lit 8) ∧ kH.S1.reg .r14 = some (.lit 8) ∧
     kH.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 320, 8, .bin .mul .W64 LS' (.lit 8)⟩, ⟨1, 0, 1, .lit 0⟩] ∧
     keepsAll kH.S1 copyKeep = true := by
-  heavy_decide
+  decide +kernel
 
 /-- A null block. -/
 def cNull : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)
@@ -156,7 +155,7 @@ theorem kA_S : kA.S0.reg .rsp = some (.ptr 0 8) ∧ kA.S0.mem = [] ∧
       keepsAll kA.S3 (.rax :: copyKeep) = true ∧
     kA.S4.reg .rsp = some (.ptr 0 8) ∧ kA.S4.reg .rcx = some (.lit 0) ∧ kA.S4.mem = [] ∧
       keepsAll kA.S4 (.rax :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem kE_eq : run code cjt copyCuts 4967 scanFr = some
     [⟨[], kE.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4971⟩] := by
@@ -192,7 +191,7 @@ theorem kR_S : kR.S1.reg .rsp = some (.ptr 0 8) ∧ kR.S1.reg .rcx = some (r4S (
         (.bin .add .W64 (.bin .and .W64 LS' (.lit 3)) (.bin .mul .W64 (.bin .and .W64 LS' (.lit 3)) (.lit 8)))
         (.lit 8))) ∧
       kR.S2.reg .r8 = some (.lit 0) ∧ kR.S2.mem = [] ∧ keepsAll kR.S2 (.rax :: .rcx :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `n` outputs' words copied: the writes in region 3, its word `i` output `i`'s word (`584 i` into
 region 2). -/
@@ -218,7 +217,7 @@ theorem kR1_S : kR1.S0.reg .rsp = some (.ptr 0 8) ∧
       kR1.S2.reg .rcx = some (r4S (.bin .add .W64 (.reg .rdx) (.lit 1))) ∧
       kR1.S2.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧ copyOk 1 kR1.S2 = true ∧
       keepsAll kR1.S2 (.rax :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The four-at-a-time loop's end. -/
 def cR4End : SBool := .not (.cmp .eq .W64 LS' (.bin .add .W64 (.lit 4) (.reg .rdx)))
@@ -232,7 +231,7 @@ theorem kR4_S : kR4.S0.reg .rsp = some (.ptr 0 8) ∧ kR4.S0.reg .rcx = some (.p
       keepsAll kR4.S0 (.rax :: copyKeep) = true ∧
     kR4.S1.reg .rsp = some (.ptr 0 8) ∧ kR4.S1.reg .rcx = some itByte ∧ copyOk 4 kR4.S1 = true ∧
       keepsAll kR4.S1 (.rax :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The vector copy -/
 
@@ -261,7 +260,7 @@ theorem kV16_S : kV16.S0.reg .rsp = some (.ptr 0 8) ∧ kV16.S0.reg .rsi = some 
     kV16.S3.reg .rsp = some (.ptr 0 8) ∧ kV16.S3.reg .rcx = some mask4 ∧
       kV16.S3.reg .rdx = some (.reg .rcx) ∧ kV16.S3.reg .rsi = some (r4S (.reg .rcx)) ∧
       copyOk 16 kV16.S3 = true ∧ keepsAll kV16.S3 (.rax :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The four-at-a-time vector loop's end. -/
 def cV4End : SBool := .not (.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.lit 4) (.reg .rdx)))
@@ -278,7 +277,7 @@ theorem kV4_S : kV4.S0.reg .rsp = some (.ptr 0 8) ∧ kV4.S0.reg .rsi = some (.p
       keepsAll kV4.S1 (.rax :: copyKeep) = true ∧
     kV4.S2.reg .rsp = some (.ptr 0 8) ∧ copyOk 4 kV4.S2 = true ∧
       keepsAll kV4.S2 (.rax :: .rcx :: copyKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
@@ -324,7 +323,7 @@ theorem kC_S : kC.S2.reg .rsp = some (.ptr 0 8) ∧ kC.S2.reg .r14 = some (.load
     kC.S2.mem = chainMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 1] kC.S2 = true ∧
     kC.S3.reg .rsp = some (.ptr 0 8) ∧ kC.S3.reg .r14 = some (.load 3 8 8) ∧
     kC.S3.mem = chainMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 1] kC.S3 = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

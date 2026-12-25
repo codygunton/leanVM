@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
-import ProverAsm.Heavy
 
 /-!
 # `finish`'s parts in `segments::run` (x86-64)
@@ -466,7 +465,7 @@ theorem and_mask55 {L : Nat} (h : L < 2 ^ 55) :
 
 theorem even_apply : ∀ x < 256, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 x)
     (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (x % 2 = 0) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}

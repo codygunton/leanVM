@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.ExecPub
 public meta import ProverX64V3Clmul.Pool.FinishCall.ExecPub
-import ProverAsm.Heavy
 
 /-!
 # The fixups' job's join in `segments::run`, run by the symbolic executor (x86-64)
@@ -59,7 +58,7 @@ theorem jA_eq : run code jt joinCuts 3776 (joinS 80) = some [⟨[], jA.S0, .at 3
 theorem jA_S : jA.S0.reg .rsp = some (.ptr 0 8) ∧ jA.S0.reg .rbp = some (.ptr 1 0) ∧
     jA.S0.reg .r13 = some (.lit 0) ∧ jA.S0.reg .rax = some (.load 1 256 8) ∧ jA.S0.mem = [] ∧
     keepsAll jA.S0 [.rbx, .r12, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `exited` is the joined count (`entry` without `CLOSED`). -/
 def cExit : SBool := .cmp .eq .W64 (.load 1 384 8)
@@ -111,7 +110,7 @@ def joinMem : List Write :=
 /-- At `L608`: RAX the frame's word at `64` (`IN_TASK`'s address). -/
 theorem jB_S5 : jB.S5.reg .rsp = some (.ptr 0 8) ∧ jB.S5.reg .rax = some (.load 0 72 8) ∧
     jB.S5.mem = joinMem ∧ ProverX64V3Clmul.Trace.writesIn [1] jB.S5 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **A dispatch's join**, from `drain`'s return (`ret`), the dispatch lock's address the frame's
 word at `lo`: `entry`'s read, to the `CLOSED` loop (`loop`); `CLOSED` set, the spin on `exited`
