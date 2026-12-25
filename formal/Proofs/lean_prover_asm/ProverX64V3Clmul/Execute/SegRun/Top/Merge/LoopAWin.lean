@@ -450,7 +450,7 @@ theorem LoopA.write {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
     (hso.trans hso').mono fun q hq ↦ hq.elim id fun h ↦ .inl (hwA q h)
   -- the frame: apart from `A`
   have fr : ∀ {o v : Nat}, WordAt m.dmem (c.R + BitVec.ofNat 64 o) 8 v → o + 8 ≤ 2448 →
-      WordAt m'.dmem (c.R + BitVec.ofNat 64 o) 8 v := fun hw ho ↦
+      WordAt m'.dmem (c.R + BitVec.ofNat 64 o) 8 v := fun {o _} hw ho ↦
     WordAt.of_agree hw fun i hi ↦ hso' _ fun hq ↦ hH.frameA (u := o + i) (by omega)
       (by rw [← addr_add]; exact hwA _ hq)
   -- the entries filled before, which the window does not hold, and the new ones
