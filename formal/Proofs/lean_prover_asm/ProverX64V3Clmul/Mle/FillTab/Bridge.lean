@@ -334,7 +334,9 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
     DispAt (mleDisp T pool wp cell sc σ.thr) σ sc.lines m.dmem := by
   have hX := mleDisp_it T pool wp cell sc σ.thr
   have hw0 := h.ready.1.2.2.1
-  have hlt : 0 < T := by obtain ⟨_, _, -, -, -, -, h1, -⟩ := h.ready.1.1; omega
+  have hlt : 0 < T := by
+    obtain ⟨_, _, -, -, -, -, h1⟩ := h.ready.1.1
+    exact h1
   set it := sc.tbs 0 + addrOf inTaskDtpoffLabel
   have hitIn : InRange it 1 it := inRange_one_self it
   -- The bytes of the three shared regions of `rs` and of the constant's table.

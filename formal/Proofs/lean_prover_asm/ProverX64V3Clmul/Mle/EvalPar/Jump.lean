@@ -69,7 +69,7 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
   refine ⟨lines', ⟨hrt, hlive, hready, fun q hq ↦ (hpmq q).1 (hpm q hq),
     fun i hi p hp ↦ (hnl i hi p hp).imp_left (hrtm p), fun b hb hn p hp ↦ (hnew b hb hn p hp).imp_left (hrtm p),
     fun p hp ↦ (hown p hp).imp_right (·.imp_left (isNone_of_kept hk)), hthr⟩,
-    ⟨fun r hr ↦ (hsv' r hr).trans (hsv r hr), fun p hn hp ↦ hk' p (fun h ↦ hn (hrtm p h)) (hk p hp)⟩, hdf, fun p hp ↦ ?_⟩
+    ⟨fun r hr ↦ (hsv' r hr).trans (hsv r hr), fun p hp ↦ hk' p (hk p hp)⟩, hdf, fun p hp ↦ ?_⟩
   by_cases hs : scratch m S p
   · -- A stack byte is in no new live block, so it is in the stack's clause.
     refine absurd (.inl ⟨.inl hs, fun ⟨b, hb, hnb, _, hin⟩ ↦ ?_⟩) hp

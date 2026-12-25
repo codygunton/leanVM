@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 public section
 
 /-- `Work` reads only the workers' array. -/
-theorem Disp.work_of {X : Disp} {d d' : DataMem}
+theorem Disp.work_of [Kraken.Labels] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     {q : BitVec 64} (hq : X.Work d' q) : X.Work d q := by
   rcases hq with ⟨i, hi, ⟨hT, h0, ho, hin⟩ | hin⟩ | hq
@@ -32,13 +32,13 @@ theorem Disp.work_of {X : Disp} {d d' : DataMem}
   · exact .inl ⟨i, hi, .inr hin⟩
   · exact .inr hq
 
-theorem Disp.work_congr {X : Disp} {d d' : DataMem}
+theorem Disp.work_congr [Kraken.Labels] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q) (q : BitVec 64) :
     X.Work d' q ↔ X.Work d q :=
   ⟨Disp.work_of h, Disp.work_of fun hT q hq ↦ (h hT q hq).symm⟩
 
 /-- `Bar` reads only the workers' array. -/
-theorem Disp.bar_of {X : Disp} {d d' : DataMem}
+theorem Disp.bar_of [Kraken.Labels] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     {q : BitVec 64} (hq : X.Bar d' q) : X.Bar d q := by
   rcases hq with hq | ⟨i, hi, hT, h0, ho, hin⟩ | hq
@@ -230,7 +230,7 @@ theorem DispAt.of_frame {X : Disp} {rt : Runtime} {σ σ' : RtState} {lines : Na
     hf.2.2.2.2.2.2 (fun i hi q hq ↦ ?_) hnew
   obtain ⟨hm, ho, -⟩ := (h.tls i hi).2.2.2.2.2.1 q hq
   have hg := hGT i hi q hq
-  exact ⟨hf.1 q (fun h' ↦ h'.elim ho hg) hm, hno q hm ho hg⟩
+  exact ⟨KeccakGkr.Frame.kept_at hf hm ho hg, hno q hm ho hg⟩
 
 /-- A byte of a live block is none of the threads' words. -/
 theorem DispAt.thread_not_live {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
