@@ -307,6 +307,15 @@ theorem mark_memF :
     (∀ i < 4, findWrite 12 (24 + i) wk987.S2.mem = some (.un .trunc .W32 (.var 106), i)) := by
   decide +kernel
 
+/-- 993's and 1009's leaves write the frame alone. -/
+theorem w993 : writesWithin wk993.S0 lim0 = true ∧ writesWithin wk993.S1 lim0 = true ∧
+    writesWithin wk1009.S2 lim0 = true := by
+  decide +kernel
+
+/-- 1009's edge without a table, the frame alone written. -/
+theorem ok_c1009F : edgeOk2 [] c1009 c1026 12 wk1009.S0 lim0 = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

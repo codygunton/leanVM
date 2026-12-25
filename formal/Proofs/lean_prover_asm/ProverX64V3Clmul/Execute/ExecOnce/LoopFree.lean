@@ -97,8 +97,9 @@ theorem free_ret (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) {A B
     (hbA : A.bounds = frameAl) (hbB : B.bounds = frameAl) (haB : B.aliases = []) {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 53 ≤ q.1) (h156 : σ.lookup 156 = none) {S : SState} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ [] [] A B 12 S lim [] [] = true) (hW : writesWithin S lim0 = true)
-    (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InLim (A.envAt k g st.data) lim0 a) {q : Nat}
-    (hr : S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.var q)) {X : Region} (hq : g q = X.1) (hnd : X ∉ bl)
+    (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InLim (A.envAt k g st.data) lim0 a) {e : Sym}
+    (hr : S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some e) {X : Region} (hq : e.eval (A.envAt k g st.data) = X.1)
+    (hnd : X ∉ bl)
     (hM : HeldM c (X :: bl) M) (hM' : HeldM c bl M') (hMM : ∀ d, M d → M' d)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtD k c D A P g st) (hP : PAft c g0 (X :: bl) M g st.data)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
