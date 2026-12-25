@@ -111,26 +111,31 @@ public section
 
 variable [Host] {c : Ctx}
 
-/-- **The head's facts at its template**: the shared ghosts (`BaseG`) and output `j`'s address
-(ghost `45`) at the frame's word `176`. -/
-@[expose] def headP (c : Ctx) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d ↦ (∃ it, BaseG c it g) ∧ WordAt d.dmem (c.R + 176#64) 8 (g 45).toNat
+/-- **The head's facts at its template**: the shared ghosts (`BaseG`), output `j`'s address
+(ghost `45`) at the frame's word `176`, `bounds[j + 1]`'s (ghost `46`) from the bounds' at `112`. -/
+@[expose] def headP (c : Ctx) (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d ↦ (∃ it, BaseG c it g) ∧ WordAt d.dmem (c.R + 176#64) 8 (g 45).toNat ∧
+    ∃ bp : BitVec 64, WordAt d.dmem (c.R + 112#64) 8 bp.toNat ∧
+      g 46 = bp + BitVec.ofNat 64 (8 * (j + 1))
 
 /-- **From `MergeHead j` to `cHead`** (`at2_head`), with `headP`. -/
 theorem mergeHead_at2 {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st) :
-    ∃ g, At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead (headP c) g st :=
-  at2_head hL hM fun it ob bp _ h176 _ ↦ ⟨⟨it, baseG_baseGhosts c it _⟩, by
-    have e : baseGhosts c it (headOwn st.data.dmem (slot ob j) c.ma
+    ∃ g, At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead (headP c j) g st :=
+  at2_head hL hM fun it ob bp _ h176 h112 ↦ by
+    have e45 : baseGhosts c it (headOwn st.data.dmem (slot ob j) c.ma
         (bp + BitVec.ofNat 64 (8 * (j + 1)))) 45 = slot ob j := by
       rw [baseGhosts_own (j := 45) (by decide)]
       simp [headOwn]
-    show WordAt st.data.dmem (c.R + 176#64) 8 (baseGhosts c it (headOwn st.data.dmem (slot ob j) c.ma
-      (bp + BitVec.ofNat 64 (8 * (j + 1)))) 45).toNat
-    rw [e]
-    exact h176⟩
+    have e46 : baseGhosts c it (headOwn st.data.dmem (slot ob j) c.ma
+        (bp + BitVec.ofNat 64 (8 * (j + 1)))) 46 = bp + BitVec.ofNat 64 (8 * (j + 1)) := by
+      rw [baseGhosts_own (j := 46) (by decide)]
+      simp [headOwn]
+    refine ⟨⟨it, baseG_baseGhosts c it _⟩, ?_, bp, h112, e46⟩
+    rw [e45]
+    exact h176
 
 /-- **The frame's words `wHead` tests at `MergeHead j`**: `j` at `240`, `L` at `424` with
 `j < L`, `nn = min (at2.cursors.len(), dcur.len())` at `224`. -/

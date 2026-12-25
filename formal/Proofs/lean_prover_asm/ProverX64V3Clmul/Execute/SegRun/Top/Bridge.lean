@@ -80,6 +80,9 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   (`Sofar.lv_not_entry`). -/
   entry0 : ∀ p, InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p →
     ¬ c.σ0.own p ∧ ¬ InRegions c.bl0 p ∧ (c.m0.dmem.get? p).isSome
+  /-- The plan's first word off the call's stack (`SegRunPre.planHead`); its other header bytes
+  are shared reads (`K.shared_hdr`, `RunEnv.readsOk`). -/
+  planHeadOff : ∀ i < 8, ¬ scratchRet c.m0 (c.S + segRunFrame) (c.pl + BitVec.ofNat 64 i)
 
 /-- **The templates' shared ghosts**: the entry's (`Fixed`), the label regions' bases, the plan's
 words `8`, `16`, `40`, `32` (40 to 43), `IN_TASK`'s address (44). -/
