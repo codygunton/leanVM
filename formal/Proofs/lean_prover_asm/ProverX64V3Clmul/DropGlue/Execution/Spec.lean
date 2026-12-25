@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.DropGlue.Execution.Exec
 public import ProverX64V3Clmul.DropGlue.Run.Glue
+public import ProverX64V3Clmul.Shim.Drop.Trace.Glue
 public import ProverAsm.Heavy
 
 /-!
@@ -692,10 +693,20 @@ theorem executionDrop_spec (hp : Placed xCode k) (hdk : DfKept) (hfree : FreeSpe
     rw [hcf, vecFree_congr (hagW.sub (o := 192) (m := 16) (by decide)) (Nat.le_refl _)]
     exact hdsmap
 
+/-- **`drop_glue::<Execution>` meets `ExecutionDropSpec`**, placed at `k`, with `drop_glue::<Trace>`'s
+second copy placed at `kt` (its contract with the hole left alone, `traceDropH_spec`, on the same
+`S` bytes of stack: the tail call), using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
+theorem executionDrop_placed (hp : Placed xCode k) {kt : Nat}
+    (htr : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code kt) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : ExecutionDropSpec rt S :=
+  executionDrop_spec hp hdk hfree hS (ProverX64V3Clmul.Shim.Drop.Trace.traceDropH_spec htr hdk hfree hS)
+    (Nat.le_refl S)
+
 end
 
 end
 
 #guard_axioms executionDrop_spec
+#guard_axioms executionDrop_placed
 
 end ProverX64V3Clmul.DropGlue.Execution

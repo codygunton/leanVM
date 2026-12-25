@@ -490,10 +490,20 @@ theorem runDrop_spec (hp : Placed rCode k) (hdk : DfKept) (hfree : FreeSpec rt S
   rw [hpc1]
   simp only [decide_eq_true_eq, Nat.add_zero]
 
+/-- **`drop_glue::<Run>` meets `RunDropSpec`**, placed at `k`, with `drop_glue::<RowSet>` placed at
+`kr` (its contract with the hole left alone, `rowSetDropH_spec`, on `S - 16` bytes of stack), using
+`free`'s contract with `Sf ≤ S - 64` bytes of stack. -/
+theorem runDrop_placed (hp : Placed rCode k) {kr : Nat}
+    (hrs : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 64 ≤ S) : RunDropSpec rt S :=
+  runDrop_spec hp hdk hfree (by omega) (Sc := S - 24)
+    (ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec hrs hdk hfree (by omega)) (by omega)
+
 end
 
 end
 
 #guard_axioms runDrop_spec
+#guard_axioms runDrop_placed
 
 end ProverX64V3Clmul.DropGlue.Run
