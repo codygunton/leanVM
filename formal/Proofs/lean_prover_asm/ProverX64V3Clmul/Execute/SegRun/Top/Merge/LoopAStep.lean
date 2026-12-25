@@ -21,7 +21,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg segmentCount)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
-open ProverX64V3Clmul.Trace (eval_load ofNat_toNat' add_apply mul_apply)
+open ProverX64V3Clmul.Trace (eval_load ofNat_toNat')
 open ProverAsm.Commit.X64 (InRange.exists)
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
@@ -116,15 +116,16 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
         Nat.zero_le _, AFill.zero, hd.ptr, hc.ptr, h256, h480, h176, ?_, ?_, ?_⟩
       · show BinOp.apply .add .W64 (E.load 0 (256 + 8) 8) (BitVec.ofNat 64 0) =
           hd.ptr + BitVec.ofNat 64 0
-        rw [frame_load hb0 h256, ofNat_toNat' hd.ptr, add_apply]
+        rw [frame_load hb0 h256, ofNat_toNat' hd.ptr, Trace.add_apply]
       · show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8) (BitVec.ofNat 64 0) =
           hc.ptr + BitVec.ofNat 64 0
-        rw [frame_load hb0 h480, ofNat_toNat' hc.ptr, add_apply]
-      · exact add_apply _ _
+        rw [frame_load hb0 h480, ofNat_toNat' hc.ptr, Trace.add_apply]
+      · exact Trace.add_apply _ _
     refine kV _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cVecA) (X := .var 71) (sz := 64)
       hL hg hA hm rfl hpc hσ wAllocA_edges.1 (fun a h ↦ (covered_cov (H := fun _ ↦ False)
         (H' := fun _ ↦ False) (fun _ _ ↦ rfl) wAllocA_cov.1 (fun _ h ↦ h) a h).elim .inl
-        fun h ↦ .inr (.inl h)) (by decide) (by rw [g71]; omega) (ofNat_toNat' _).symm hLA
+        fun h ↦ .inr (.inl h)) (by decide)
+        (by show (gOf wAllocA_σ1 E 71).toNat + 64 ≤ _; rw [g71]; omega) (ofNat_toNat' _).symm hLA
       ⟨hLA, h8, by rw [g71], by rw [g71]; omega, hm.df.trans hdf⟩)
   · -- `cOneA`, entry `0`
     obtain rfl := xbA hnz
@@ -140,21 +141,22 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       · show BinOp.apply .add .W64 (E.load 0 (256 + 8) 8)
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             hd.ptr + BitVec.ofNat 64 (8 * 0)
-        rw [frame_load hb0 h256, ofNat_toNat' hd.ptr, mul_apply, add_apply, Nat.zero_mul,
-          Nat.mul_zero]
+        rw [frame_load hb0 h256, ofNat_toNat' hd.ptr, Trace.mul_apply, Trace.add_apply,
+          Nat.zero_mul, Nat.mul_zero]
       · show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8)
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             hc.ptr + BitVec.ofNat 64 (8 * 0)
-        rw [frame_load hb0 h480, ofNat_toNat' hc.ptr, mul_apply, add_apply, Nat.zero_mul,
-          Nat.mul_zero]
+        rw [frame_load hb0 h480, ofNat_toNat' hc.ptr, Trace.mul_apply, Trace.add_apply,
+          Nat.zero_mul, Nat.mul_zero]
       · show BinOp.apply .add .W64 (g 70)
           (BinOp.apply .mul .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 8)) =
             g 70 + BitVec.ofNat 64 (8 * 0)
-        rw [mul_apply, add_apply, Nat.zero_mul, Nat.mul_zero]
+        rw [Trace.mul_apply, Trace.add_apply, Nat.zero_mul, Nat.mul_zero]
     refine kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wAllocA_edges.2 (fun a h ↦ (covered_cov
         (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) wAllocA_cov.2 (fun _ h ↦ h) a
-        h).elim .inl fun h ↦ .inr (.inl h)) (by decide) (by rw [g72]; omega) (mul8_eval _) hLA
+        h).elim .inl fun h ↦ .inr (.inl h)) (by decide)
+        (by show 8 * (gOf wAllocA_σ2 E 72).toNat + 8 ≤ _; rw [g72]; omega) (mul8_eval _) hLA
       ⟨hLA, by rw [g72]; exact hpos, hm.df.trans hdf⟩)
 
 /-! ## The vector loop -/
@@ -220,7 +222,7 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
     (frame_load hb0 h952).trans (by rw [oneEnd_eq hn60])
   have e71 : (Sym.bin .add .W64 (.lit 64) (.var 71)).eval E = BitVec.ofNat 64 (x + 64) := by
     show BinOp.apply .add .W64 (BitVec.ofNat 64 64) (E.vars 71) = _
-    rw [add_apply, show E.vars 71 = g 71 from rfl, g71x, ← BitVec.ofNat_add, Nat.add_comm]
+    rw [Trace.add_apply, show E.vars 71 = g 71 from rfl, g71x, ← BitVec.ofNat_add, Nat.add_comm]
   -- a leaf's eight stores
   have hleaf : ∀ (S : SState) (st' : MachineState), Match E S st'.data →
       (∀ u < 8, ∀ i < 8, findWrite 16 (8 * u + i) S.mem = some (laneA (8 * u), i)) →
@@ -255,20 +257,27 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
     have hσ : ∀ q ∈ wVecA_σ0, 45 ≤ q.1 := by decide
     have g71' : (gOf wVecA_σ0 E 71).toNat = x + 64 := by
       show (BinOp.apply .add .W64 (BitVec.ofNat 64 64) (E.vars 71)).toNat = _
-      rw [add_apply, show E.vars 71 = g 71 from rfl, g71x, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (by omega), Nat.add_comm]
+      rw [Trace.add_apply, show E.vars 71 = g 71 from rfl, g71x, ← BitVec.ofNat_add,
+        BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.add_comm]
     have hLA' : LoopA c s t yp p n j es' bl own tb lines (gOf wVecA_σ0 E 71).toNat
         (gOf wVecA_σ0 E) st'.data :=
       LoopA.next hLA hxs hk' hso' hnew (by omega) (by omega) rfl rfl
         fun wd' wc' a' w1 w2 w3 ↦ ⟨by
           show BinOp.apply .add .W64 (E.load 0 (256 + 8) 8) (gOf wVecA_σ0 E 71) = _
-          rw [frame_load hb0 w1, ofNat_toNat' wd', add_apply, ofNat_toNat' (gOf wVecA_σ0 E 71)],
+          rw [frame_load hb0 w1, ofNat_toNat' wd', Trace.add_apply,
+            ofNat_toNat' (gOf wVecA_σ0 E 71)],
         by
           show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8) (gOf wVecA_σ0 E 71) = _
-          rw [frame_load hb0 w2, ofNat_toNat' wc', add_apply, ofNat_toNat' (gOf wVecA_σ0 E 71)],
+          rw [frame_load hb0 w2, ofNat_toNat' wc', Trace.add_apply,
+            ofNat_toNat' (gOf wVecA_σ0 E 71)],
         by
           show BinOp.apply .add .W64 (E.load 0 (128 + 8) 8) (gOf wVecA_σ0 E 71) = _
-          rw [frame_load hb0 w3, ofNat_toNat' a', add_apply, ofNat_toNat' (gOf wVecA_σ0 E 71)]⟩
+          rw [frame_load hb0 w3, ofNat_toNat' a', Trace.add_apply,
+            ofNat_toNat' (gOf wVecA_σ0 E 71)]⟩
+    -- `omega` sees `E` and its unfolding, and `Sym.eval` of a ghost, as different atoms
+    have _g71a : (gOf wVecA_σ0 (cVecA.envAt c.k g st.data) 71).toNat = x + 64 := g71'
+    have _g71b : ((Sym.var 71).eval (cVecA.envAt c.k (gOf wVecA_σ0 (cVecA.envAt c.k g st.data))
+        st'.data)).toNat = x + 64 := g71'
     exact kV _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cVecA) (X := .var 71) (sz := 64)
       hL hg hA hm rfl hpc hσ wVecA_edges.1 (hcv loopA_cov.1) (by decide) (by omega)
       (ofNat_toNat' _).symm hLA' ⟨hLA', h8, by omega, by omega, hm.df.trans hdf⟩)
@@ -303,15 +312,20 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
         fun wd' wc' a' w1 w2 w3 ↦ ⟨by
           show BinOp.apply .add .W64 (E.load 0 (256 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wVecA_σ1 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w1, ofNat_toNat' wd', mul8_eval, add_apply],
+          rw [frame_load hb0 w1, ofNat_toNat' wd', mul8_eval, Trace.add_apply],
         by
           show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wVecA_σ1 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w2, ofNat_toNat' wc', mul8_eval, add_apply],
+          rw [frame_load hb0 w2, ofNat_toNat' wc', mul8_eval, Trace.add_apply],
         by
           show BinOp.apply .add .W64 (E.load 0 (128 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wVecA_σ1 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, add_apply]⟩
+          rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, Trace.add_apply]⟩
+    -- `omega` sees `E` and its unfolding, and `Sym.eval` of a ghost, as different atoms
+    have _g72a : (gOf wVecA_σ1 (cVecA.envAt c.k g st.data) 72).toNat =
+        8 * (min p.at2.cursors.length p.dcur.length / 8) := g72'
+    have _g72b : ((Sym.var 72).eval (cOneA.envAt c.k (gOf wVecA_σ1 (cVecA.envAt c.k g st.data))
+        st'.data)).toNat = 8 * (min p.at2.cursors.length p.dcur.length / 8) := g72'
     exact kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wVecA_edges.2.2 (hcv loopA_cov.2.2.1) (by decide)
       (by omega) (mul8_eval _) hLA' ⟨hLA', by omega, hm.df.trans hdf⟩)
@@ -365,7 +379,7 @@ theorem oneA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
     frame_load hb0 h224
   have e72 : (Sym.bin .add .W64 (.var 72) (.lit 1)).eval E = BitVec.ofNat 64 (i + 1) := by
     show BinOp.apply .add .W64 (E.vars 72) (BitVec.ofNat 64 1) = _
-    rw [add_apply, show E.vars 72 = g 72 from rfl, g72i, ← BitVec.ofNat_add]
+    rw [Trace.add_apply, show E.vars 72 = g 72 from rfl, g72i, ← BitVec.ofNat_add]
   -- the leaf's store (both leaves share their state `wOneA.S0`)
   have hleaf : ∀ st' : MachineState, Match E wOneA.S0 st'.data →
       Kept st.data.dmem st'.data.dmem ∧
@@ -407,15 +421,19 @@ theorem oneA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
         fun wd' wc' a' w1 w2 w3 ↦ ⟨by
           show BinOp.apply .add .W64 (E.load 0 (256 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wOneA_σ0 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w1, ofNat_toNat' wd', mul8_eval, add_apply],
+          rw [frame_load hb0 w1, ofNat_toNat' wd', mul8_eval, Trace.add_apply],
         by
           show BinOp.apply .add .W64 (E.load 0 (480 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wOneA_σ0 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w2, ofNat_toNat' wc', mul8_eval, add_apply],
+          rw [frame_load hb0 w2, ofNat_toNat' wc', mul8_eval, Trace.add_apply],
         by
           show BinOp.apply .add .W64 (E.load 0 (128 + 8) 8)
             (BinOp.apply .mul .W64 (gOf wOneA_σ0 E 72) (BitVec.ofNat 64 8)) = _
-          rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, add_apply]⟩
+          rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, Trace.add_apply]⟩
+    -- `omega` sees `E` and its unfolding, and `Sym.eval` of a ghost, as different atoms
+    have _g72a : (gOf wOneA_σ0 (cOneA.envAt c.k g st.data) 72).toNat = i + 1 := g72'
+    have _g72b : ((Sym.var 72).eval (cOneA.envAt c.k (gOf wOneA_σ0 (cOneA.envAt c.k g st.data))
+        st'.data)).toNat = i + 1 := g72'
     exact kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wOneA_edges.1 (hcv loopA_cov.2.2.2.1) (by decide)
       (by omega) (mul8_eval _) hLA' ⟨hLA', by omega, hm.df.trans hdf⟩) (by rw [g72', hi])
