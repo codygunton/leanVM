@@ -99,8 +99,9 @@ def TransformPreOf [Kraken.Labels] (Adm : List (BitVec 64 × Nat) → Prop) (rt 
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
     RegionsRo σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      (inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel])))
-      (tableRegions transformTables) ∧
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]))
+      (tableRegions transformTables ++ vtableRegions (dispatchVtables transformVtables) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧

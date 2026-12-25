@@ -271,7 +271,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -, -, -, hIDP, -⟩ := hp.pre
   have hnwIT : NoWrap (addrOf inTaskTlsIndexLabel) 16 :=
-    (hR.1.1 (addrOf inTaskTlsIndexLabel, 16) (by simp [inlineDispatchRegions, tlsIndexRegions])).1.1
+    (hR.entry (r := (addrOf inTaskTlsIndexLabel, 16)) (by simp [tlsIndexRegions])).1.1
   have hS0 := hRt.1.1
   have hS := hp.stack
   have e1 : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz :=

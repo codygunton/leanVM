@@ -520,7 +520,8 @@ theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.o
   have apM : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) c.a.msgPtr (8 * c.a.msg.length) :=
     p3 (c.a.msgPtr, _) (by simp)
   have apT : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) (addrOf scratchTlsIndexLabel) 16 :=
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mW _ mT
+    hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
+      (mem_trRo (List.mem_append_right _ (List.mem_singleton_self _)))
   have offW := (hR.entry (mem_rw_tables (mA _ mW))).1.2
   -- the stack's bounds
   have hS0 := hRt.1.1

@@ -110,12 +110,12 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · rw [hrdi]
       exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 1712) (n' := 48) (by decide) i hi)
     · rw [hrdi]
-      refine regionsRo_slot (rs := []) h hSr hσ hrsp (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide)
-        (by decide) (List.nil_sublist _) (fun r hr => ?_) (fun r hr => ?_)
-        fun r hr => standardTables_pos r ((List.mem_append.mp hr).resolve_left List.not_mem_nil)
+      refine regionsRo_slot h hSr hσ hrsp (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide)
+        (by decide) (fun r hr => ?_) (fun r hr => ?_) standardTables_pos
       · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        exact List.mem_map_of_mem (List.mem_append_left _ (List.mem_append_left _ ht))
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ((List.mem_append.mp hr).resolve_left List.not_mem_nil)
+        exact List.mem_append_left _ (List.mem_append_left _
+          (List.mem_map_of_mem (List.mem_append_left _ (List.mem_append_left _ ht))))
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
         exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ (List.mem_append_left _ ht))).2.1
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)

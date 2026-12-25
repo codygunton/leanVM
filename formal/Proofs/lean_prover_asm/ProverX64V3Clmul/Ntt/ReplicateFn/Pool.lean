@@ -304,7 +304,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
         have hm' : X.cap.msg = reg X.m0 .rdx := by show X.msgA = _; unfold RX.msgA; rw [ite_eq_right hz]
         have hL : X.msgW.length = X.L := (h.msg hz).2
         have ha := h.msg_apart hz
-        have hnw := (h.regions.1 _ (RX.Pre.msg_mem hz)).1.1
+        have hnw := (h.entry (RX.Pre.msg_mem hz)).1.1
         rw [hL] at ha hnw
         refine ⟨decide_eq_false hz, by rw [hm']; exact hnw, ?_⟩
         rw [hm', h.capWin]
@@ -327,7 +327,6 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
   obtain ⟨w0, hw0, hw0lt⟩ := h.ready.1.2.2.1
   have hcell1 : WordAt M1 X.cell 8 w0 :=
     inv1.readsW h (fun i hi ↦ ⟨.inr (.inr (.inr (.inl (inRange_add_lt hi)))), PP.cellApart i hi⟩) hw0
-  have hrr := (List.pairwise_append.mp h.regions.2).2.2
   have hvtM : (addrOf replicateVtableLabel, vtableCall + 8) ∈ replRo := by
     simp [replRo, vtableRegions, dispatchVtables, replicateVtables]
   have hvtC : ∀ i < vtableCall + 8, ¬ X.Chg (addrOf replicateVtableLabel + BitVec.ofNat 64 i) := fun i hi hc ↦ by
@@ -335,16 +334,14 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
       inRange_add_lt hi
     obtain ⟨hsr, ho, -⟩ := h.region_byte RX.Pre.vt_mem hq
     obtain ⟨hmap, hro⟩ := h.rodata _ RX.Pre.vt_mem_ro
-    have hnw := (h.regions.1 _ RX.Pre.vt_mem).1.1
+    have hnw := (h.entry RX.Pre.vt_mem).1.1
     rcases hc with ((hs | he' | hwn | ⟨-, hpm⟩) | ho' | hu | hl)
     · exact hsr (Trace.scratchRet_of_scratch hs)
-    · have hitRs : (X.it, 1) ∈ X.rs := by simp [RX.rs, replRegions, RX.it]
-      have hqi : InRange X.it 1 (addrOf replicateVtableLabel + BitVec.ofNat 64 i) := by
+    · have hqi : InRange X.it 1 (addrOf replicateVtableLabel + BitVec.ofNat 64 i) := by
         rw [he']; simp [InRange]
-      have hitnw : NoWrap X.it 1 := (h.regions.1 _ RX.Pre.it_mem).1.1
-      exact not_both_of_apart (hrr (X.it, 1) hitRs _ hvtM) hitnw hnw hqi hq
-    · have hwRs : winRegion X.w X.numNtts X.held ∈ X.rs := by simp [RX.rs, replRegions, RX.w]
-      exact not_both_of_apart (hrr _ hwRs _ hvtM) h.winNw hnw hwn hq
+      have hitnw : NoWrap X.it 1 := (h.entry RX.Pre.it_mem).1.1
+      exact not_both_of_apart (h.regionsRo.cross' RX.Pre.it_rw (List.mem_append_right _ hvtM)) hitnw hnw hqi hq
+    · exact not_both_of_apart (h.regionsRo.cross' RX.Pre.win_rw (List.mem_append_right _ hvtM)) h.winNw hnw hwn hq
     · exact (hro i hi).2 hpm
     · exact ho ho'
     · have := hmap i hi

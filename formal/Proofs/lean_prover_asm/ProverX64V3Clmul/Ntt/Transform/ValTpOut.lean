@@ -80,8 +80,7 @@ theorem Pre.argSafe_ro (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
   have mI : r ∈ trInl c.sc := mem_ro hr
   have hrs : r ∈ rs := List.mem_cons_of_mem _ (List.mem_append_right _ mI)
   have hreg := hR.entry (mem_rw_tables hrs)
-  have hIDr : (c.itA, 1) ∈ trInl c.sc :=
-    List.mem_append_left _ List.mem_cons_self
+  have hIDr : (c.itA, 1) ∈ trIt c.sc := List.mem_cons_self
   have hIt := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hIDr))).1
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
@@ -92,10 +91,9 @@ theorem Pre.argSafe_ro (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hW := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mW))).1
-  have hapW := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mW _ mI
-  have hpI : (trInl c.sc).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.1
-  have hapI : Apart c.itA 1 r.1 r.2 := (List.pairwise_cons.mp hpI).1 r hr
+  have hapW := hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ mW)) (mem_trRo hr)
+  have hapI : Apart c.itA 1 r.1 r.2 :=
+    hR.cross' (List.mem_cons_of_mem _ (List.mem_append_right _ hIDr)) (mem_trRo hr)
   have hmap : (c.m0.dmem.get? q).isSome := by
     have hmr : Mapped c.m0.dmem r.1 r.2 := by
       rcases List.mem_append.mp hr with hr | hr

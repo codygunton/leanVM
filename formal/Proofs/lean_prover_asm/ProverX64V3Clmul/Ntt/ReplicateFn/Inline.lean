@@ -119,8 +119,8 @@ theorem R_pos {t : Nat} (ht : t < ntask X.cap) : 0 < X.R := Nat.pos_of_ne_zero f
 /-- The window and the message held apart. -/
 theorem RX.Pre.msg_apart (h : X.Pre rt) (hd : reg X.m0 .rdx ≠ 0) :
     Apart X.w X.winB (reg X.m0 .rdx) (8 * X.msgW.length) := by
-  have hp := h.regions.2
-  unfold RX.rs replRegions at hp
+  have hp := h.regionsRo.pw
+  unfold RX.rw replRw at hp
   rw [ite_eq_right hd] at hp
   simp only [List.cons_append, List.pairwise_cons] at hp
   exact hp.1 _ List.mem_cons_self
@@ -150,11 +150,12 @@ theorem RX.Pre.msg_geo (h : X.Pre rt) (hR : 0 < X.R) :
       inRange_add_lt (by omega)
     obtain ⟨hsr, ho, -⟩ := h.region_byte hr hq
     have hapw := h.msg_apart hz
-    have hnw1 := (h.regions.1 _ hr).1.1
-    have hnw2 := (h.regions.1 _ RX.Pre.win_mem).1.1
+    have hnw1 := (h.entry hr).1.1
+    have hnw2 := (h.entry RX.Pre.win_mem).1.1
     rintro ((hs | he | hw | ⟨-, hpm⟩) | ho' | hu | hl)
     · exact hsr (Trace.scratchRet_of_scratch hs)
-    · exact h.region_apart hr RX.Pre.it_mem (fun e ↦ by have := congrArg Prod.snd e; simp only at this; omega)
+    · exact h.region_apart (RX.Pre.msg_rw (X := X) hz) RX.Pre.it_rw
+        (fun e ↦ by have := congrArg Prod.snd e; simp only at this; omega)
         hq (by rw [he]; simp [InRange])
     · exact not_both_of_apart hapw hnw2 hnw1 hw hq
     · exact (h.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩
@@ -278,7 +279,7 @@ theorem win_fb (h : X.Pre rt) (hS : 176 ≤ X.S) :
   obtain ⟨hfb, h1, h2, -, -⟩ := h.geo hS
   have hst := h.stackOk
   have hsb : (rspOf X.m0 - BitVec.ofNat 64 X.S).toNat = (rspOf X.m0).toNat - X.S := toNat_sub_of hst.1
-  have ho : Apart X.w X.winB (rspOf X.m0 - BitVec.ofNat 64 X.S) (X.S + 8) := (h.regions.1 _ RX.Pre.win_mem).1.2
+  have ho : Apart X.w X.winB (rspOf X.m0 - BitVec.ofNat 64 X.S) (X.S + 8) := (h.entry RX.Pre.win_mem).1.2
   unfold Apart at ho
   rw [hsb] at ho
   have : X.S ≤ (rspOf X.m0).toNat := hst.1
@@ -503,7 +504,7 @@ theorem call_leaf (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpe
           have hr0 := RX.Pre.msg_mem (X := X) hz
           have hL : X.msgW.length = X.L := (h.msg hz).2
           have ho : Apart (reg X.m0 .rdx) (8 * X.msgW.length) (rspOf X.m0 - BitVec.ofNat 64 X.S) (X.S + 8) :=
-            (h.regions.1 _ hr0).1.2
+            (h.entry hr0).1.2
           unfold Apart at ho
           rw [hsb, ← hm', hL] at ho
           omega,

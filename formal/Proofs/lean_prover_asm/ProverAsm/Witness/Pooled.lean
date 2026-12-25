@@ -1478,9 +1478,10 @@ def rsC : List (BitVec 64 × Nat) :=
 declaration's elaboration stays within the default heartbeats. -/
 
 theorem regionsC : RegionsRo σ sC 0 ((locC.msg sC, 8 * (zs 2).length) :: locC.results sC ++
-    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) (tableRegions commitTables) :=
+    [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+    (tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) :=
   regionsRo_of _ _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 theorem scratchPreC : ScratchPre 1 scr (rsC ++ locC.frame sC) := scratchPre _ (by decide +kernel)
@@ -1691,7 +1692,8 @@ theorem transformPre_table_window [Kraken.Labels] {exe : Executable} {rt' : Runt
     -, -, -, -, hR, -⟩ := h
   have mW : (a.w, 8 * (a.windowRows * a.numNtts)) ∈ a.regions (reg m .rdi) (reg m .rsi) ev tb :=
     List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hap := hR.cross ht (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
+  have hap := hR.cross (List.mem_append_left _ (List.mem_append_left _ ht))
+    (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
   rw [hw] at hap
   unfold Apart at hap
   dsimp only at hap

@@ -233,7 +233,7 @@ theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : 
           (h.reads (.inl hq.2)).1 (h.fb_scratchRet hS (hfr176 q (hslotW q hin)))]
         exact hA.pool q hq
       win := fun q hq ↦ by
-        rw [hagree q (fun he ↦ h.region_apart RX.Pre.win_mem RX.Pre.it_mem (fun e ↦ by
+        rw [hagree q (fun he ↦ h.region_apart RX.Pre.win_rw RX.Pre.it_rw (fun e ↦ by
             have := congrArg Prod.snd e; simp only [winRegion] at this; omega) hq (he ▸ hitIn)) fun hin ↦
           (h.region_byte RX.Pre.win_mem hq).1 (h.fb_scratchRet hS (hfr176 q (hslotW q hin)))]
         exact hA.win q hq }

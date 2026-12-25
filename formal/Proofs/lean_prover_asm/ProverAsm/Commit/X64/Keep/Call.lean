@@ -194,71 +194,52 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
-/-- **A frame slot and read-only regions are a callee's `RegionsRo`**: the slot `o` of `n` bytes of the frame
-with regions `rs` of the start's writable read-only data (`roW`: the vtables, the round constants, the `call_mut`
-slot), and some of the start's tables `ts` (`RegionsRo`: they may share bytes), each mapped at the start and of
-some bytes, for a callee entered at the frame's base with `Sr + 8 ≤ S` bytes, at a runtime state `σ` that owns only
-what the start's owned or what was not data memory then. -/
+/-- **A frame slot and read-only regions are a callee's `RegionsRo`**: the slot `o` of `n` bytes of the frame, which
+the callee writes, with some of the start's read-only regions `ts` (`roK`; `RegionsRo`: they may share bytes), each
+mapped at the start and of some bytes, for a callee entered at the frame's base with `Sr + 8 ≤ S` bytes, at a runtime
+state `σ` that owns only what the start's owned or what was not data memory then. -/
 theorem regionsRo_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
-    (hn : 0 < n) (hon : o + n ≤ 2888) {rs ts : List (BitVec 64 × Nat)}
-    (hrs : rs.Sublist roW) (hts : ∀ t ∈ ts, t ∈ ProverAsm.Statement.tableRegions commitTables)
-    (hmap : ∀ r ∈ rs ++ ts, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs ++ ts, 0 < r.2) :
-    RegionsRo σ d Sr ((frameAt m0 o, n) :: rs) ts := by
+    (hn : 0 < n) (hon : o + n ≤ 2888) {ts : List (BitVec 64 × Nat)} (hts : ∀ t ∈ ts, t ∈ roK)
+    (hmap : ∀ t ∈ ts, Mapped m0.dmem t.1 t.2) (hpos : ∀ t ∈ ts, 0 < t.2) :
+    RegionsRo σ d Sr [(frameAt m0 o, n)] ts := by
   have hF := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
-  have hR := commit_ro h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
-  -- `roW` in `CommitPre`'s writable regions, in their order
-  have hsubW : rs.Sublist (rwK sc m0 msg) := by
-    have h1 : roW.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-        ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), claimOnceSlot]) :=
-      (List.sublist_append_right _ _).append (List.Sublist.refl _)
-    exact hrs.trans ((h1.trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _))
-  have hmemK : ∀ r ∈ rs ++ ts, r ∈ rsK sc m0 msg := fun r hr => by
-    rcases List.mem_append.mp hr with hr | hr
-    · exact rsK0_mem (roK_rs (roW_roK (hrs.subset hr)))
-    · exact rsK0_mem (roK_rs (List.mem_append_left _ (List.mem_append_left _ (hts r hr))))
+  have hmemK : ∀ t ∈ ts, t ∈ rsK sc m0 msg := fun t ht => rsK0_mem (roK_rs (hts t ht))
   have hslot : ∀ x, InRange (frameAt m0 o) n x → Fragment.InFrag m0 2888 x := fun x hx => hF.inFrag_slot hon hx
   have hoff := hF.offStack hstk hSr hd hn hon
-  -- a region of the start's, at the callee
-  have item : ∀ r ∈ rs ++ ts, OffStack d Sr r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
-    fun r hr => by
-      obtain ⟨hos, hno, hgot⟩ := commit_entry h (hmemK r hr)
-      refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩
-      have := hmap r hr i hi
-      unfold Unm at u
-      rw [Option.isNone_iff_eq_none.mp u] at this
-      cases this
-  -- the slot is apart from a region of the start's
-  have slotAp : ∀ r ∈ rs ++ ts, Apart (frameAt m0 o) n r.1 r.2 := fun r hr => by
-    obtain ⟨hos, -, -⟩ := commit_entry h (hmemK r hr)
-    exact Fragment.apart_of_disjoint hn (hpos r hr) hoff.1 hos.1 fun p h1 h2 =>
-      hap p ⟨_, hfr, h1⟩ ⟨_, hmemK r hr, h2⟩
-  refine ⟨⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => slotAp r (List.mem_append_left _ hr),
-    hR.pw.sublist hsubW⟩⟩, fun t ht => item t (List.mem_append_right _ ht), fun t ht r hr => ?_⟩
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
-        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
-        GotApart.sub hF.gotApart hslot⟩
-    · exact item r (List.mem_append_left _ hr)
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact (slotAp t (List.mem_append_right _ ht)).symm
-    · exact hR.cross (hts t ht) (hsubW.subset hr)
+  refine ⟨⟨fun r hr => ?_, List.pairwise_singleton _ _⟩, fun t ht => ?_, fun t ht r hr => ?_⟩
+  · -- the slot
+    obtain rfl := List.mem_singleton.mp hr
+    exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+      (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
+      GotApart.sub hF.gotApart hslot⟩
+  · -- a region of the start's, at the callee
+    obtain ⟨hos, hno, hgot⟩ := commit_entry h (hmemK t ht)
+    refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩
+    have := hmap t ht i hi
+    unfold Unm at u
+    rw [Option.isNone_iff_eq_none.mp u] at this
+    cases this
+  · -- the slot is apart from a region of the start's
+    obtain rfl := List.mem_singleton.mp hr
+    have hA : Apart (frameAt m0 o) n t.1 t.2 :=
+      Fragment.apart_of_disjoint hn (hpos t ht) hoff.1 (commit_entry h (hmemK t ht)).1.1 fun p h1 h2 =>
+        hap p ⟨_, hfr, h1⟩ ⟨_, hmemK t ht, h2⟩
+    exact hA.symm
 
-/-- **A frame slot and writable read-only regions are a callee's `Regions`**: `regionsRo_slot` without tables. -/
+/-- **A frame slot and one read-only region are a callee's `Regions`** (`regionsRo_slot`). -/
 theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
-    (hn : 0 < n) (hon : o + n ≤ 2888) {rs : List (BitVec 64 × Nat)}
-    (hrs : rs.Sublist roW)
-    (hmap : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs, 0 < r.2) :
-    Regions σ d Sr ((frameAt m0 o, n) :: rs) :=
-  (regionsRo_slot (ts := []) h hSr hσ hd hfr hn hon hrs (fun _ h => absurd h List.not_mem_nil)
-    (fun r hr => hmap r (List.append_nil rs ▸ hr)) fun r hr => hpos r (List.append_nil rs ▸ hr)).regions
+    (hn : 0 < n) (hon : o + n ≤ 2888) {t : BitVec 64 × Nat} (ht : t ∈ roK) (hmap : Mapped m0.dmem t.1 t.2)
+    (hpos : 0 < t.2) : Regions σ d Sr [(frameAt m0 o, n), t] := by
+  have hR := regionsRo_slot (ts := [t]) h hSr hσ hd hfr hn hon (fun r hr => List.mem_singleton.mp hr ▸ ht)
+    (fun r hr => List.mem_singleton.mp hr ▸ hmap) fun r hr => List.mem_singleton.mp hr ▸ hpos
+  exact ⟨fun r hr => hR.entry hr, List.pairwise_pair.mpr (hR.cross' List.mem_cons_self List.mem_cons_self)⟩
 
 omit [Host] in
 /-- A region's base is the environment's `base`. -/

@@ -51,6 +51,14 @@ theorem mem_ro {sc : Scratches} {r : BitVec 64 × Nat} (hr : r ∈ roRs) :
     r ∈ trInl sc :=
   List.mem_cons_of_mem _ hr
 
+/-- A read-only region the dispatches read is on `TransformPre`'s read-only list. -/
+theorem mem_trRo {r : BitVec 64 × Nat} (hr : r ∈ roRs) : r ∈ trRo := by
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact List.mem_append_left _ (List.mem_append_right _ hr)
+    · exact List.mem_append_right _ (List.mem_cons.mpr (.inl (List.mem_singleton.mp hr)))
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ hr)
+
 end
 
 namespace Call
@@ -307,8 +315,7 @@ theorem Pre.walkW {g : Nat → BitVec 64} (h : Pre c) (h17 : g 17 = rspOf c.m0 -
 theorem Pre.it_src (h : Pre c) : ¬ InRange c.a.src 32 c.itA := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := h.pre
-  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ trInl c.sc :=
-    List.mem_append_left _ List.mem_cons_self
+  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ trIt c.sc := List.mem_cons_self
   have mR : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
     simp [TransformArgs.regions]
   have hI := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
@@ -360,17 +367,18 @@ theorem Pre.tabOk (h : Pre c) : ∃ ev tb, c.TabOk ev tb := by
   have hW := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2)
   have hX : ∀ a ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, ∀ b ∈ tableRegions transformTables,
       Apart a.1 a.2 b.1 b.2 := fun a ha b hb ↦
-    hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ ha)) hb
+    hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ ha)) (List.mem_append_left _ (List.mem_append_left _ hb))
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
       r ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
         tableRegions transformTables ++ trInl c.sc) := fun r hr ↦
     List.mem_cons_of_mem _ (List.mem_append_left _ hr)
-  have mI : (c.itA, 1) ∈ trInl c.sc := List.mem_append_left _ List.mem_cons_self
+  have mI : (c.itA, 1) ∈ trIt c.sc := List.mem_cons_self
   have apI : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
       Apart r.1 r.2 c.itA 1 := fun r hr ↦ by
     rcases List.mem_append.mp hr with hr | hr
     · exact hW.2.2 _ hr _ mI
-    · exact hR.cross hr (List.mem_cons_of_mem _ (List.mem_append_right _ mI))
+    · exact hR.cross (List.mem_append_left _ (List.mem_append_left _ hr))
+        (List.mem_cons_of_mem _ (List.mem_append_right _ mI))
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
       tableRegions transformTables := List.mem_append_left _ (by simp [TransformArgs.regions])
   have mS : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
@@ -520,12 +528,11 @@ theorem Pre.ro_apart (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
   obtain ⟨r, hr, hin⟩ := hq
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := h.pre
-  have mI : r ∈ trInl c.sc := mem_ro hr
   have mR : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
     simp [TransformArgs.regions]
-  have hI := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
+  have hI := (hR.entry (List.mem_append_right _ (mem_trRo hr))).1
   have hsrc := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mR))).1
-  have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mR _ mI
+  have hap := hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ mR)) (mem_trRo hr)
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
     have := hRt.1.1

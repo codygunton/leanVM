@@ -92,6 +92,16 @@ structure Pre [Kraken.Labels] (c : Call) : Prop where
 abbrev trInl [Kraken.Labels] (sc : Scratches) : List (BitVec 64 × Nat) :=
   inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]
 
+/-- The one region that `TransformPre`'s writable list has after the arguments': the dispatcher's `IN_TASK` byte. -/
+abbrev trIt [Kraken.Labels] (sc : Scratches) : List (BitVec 64 × Nat) :=
+  [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+
+/-- `TransformPre`'s read-only list: the tables, the jobs' vtables, `IN_TASK`'s and `SCRATCH`'s `tls_index`es. No
+code writes them, and two of them may share bytes (`RegionsRo`). -/
+abbrev trRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions transformTables ++ vtableRegions (dispatchVtables transformVtables) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
+
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 fsz labs0
 
@@ -160,7 +170,7 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
     c.a.msg.length = c.a.nLanes * 2 ^ (c.a.N - c.a.start) ∧ 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts ∧
     Mapped c.m0.dmem (off (rspOf c.m0) 8) 8 ∧ Mapped c.m0.dmem (reg c.m0 .rdi) 48 ∧
     RegionsRo c.σ c.m0 c.S ((off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      trInl c.sc)) (tableRegions transformTables) ∧
+      trIt c.sc)) trRo ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
         trInl c.sc)) c.m0 := by
@@ -190,17 +200,22 @@ theorem apart_of_sub {a b x : BitVec 64} {n m k : Nat} (h : Apart a n b m) (hx :
   unfold Apart at *
   omega
 
-/-- A region of `TransformPre`'s full list (the tables among the others) is a writable region or a table, as
-`RegionsRo` lists them. -/
-theorem mem_rw_tables {x a : BitVec 64 × Nat} {l t i : List (BitVec 64 × Nat)} (h : x ∈ a :: (l ++ t ++ i)) :
-    x ∈ (a :: (l ++ i)) ++ t := by
+/-- A region of `TransformPre`'s full list is a writable region or a read-only one, as `RegionsRo` lists them. -/
+theorem mem_rw_tables [Kraken.Labels] {sc : Scratches} {x a : BitVec 64 × Nat} {l : List (BitVec 64 × Nat)}
+    (h : x ∈ a :: (l ++ tableRegions transformTables ++ trInl sc)) : x ∈ (a :: (l ++ trIt sc)) ++ trRo := by
   rcases List.mem_cons.mp h with rfl | h
   · exact List.mem_append_left _ List.mem_cons_self
   rcases List.mem_append.mp h with h | h
   · rcases List.mem_append.mp h with h | h
     · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ h))
-    · exact List.mem_append_right _ h
-  · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _ h))
+    · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ h))
+  rcases List.mem_append.mp h with h | h
+  · rcases List.mem_append.mp h with h | h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))
+      · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ h))
+    · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_cons.mpr (.inl (List.mem_singleton.mp h))))
+  · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ h))
 
 theorem usize_mapped {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) {i : Nat} (hi : i < 8) :
     (d.get? (a + BitVec.ofNat 64 i)).isSome := by
@@ -235,7 +250,7 @@ theorem Pre.entry_facts (h : Pre c) :
   have hfr : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz := toNat_sub_ofNat (by omega)
   -- the arguments' regions among the writable regions, and among `SharedApart`'s
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ ((off (rspOf c.m0) 8, 8) ::
-      (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ trInl c.sc)) := fun r hr =>
+      (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ trIt c.sc)) := fun r hr =>
     List.mem_cons_of_mem _ (List.mem_append_left _ hr)
   have memS : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
