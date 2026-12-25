@@ -908,10 +908,10 @@ theorem loop_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.
         c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64)
           og.1 og.2.1 og.2.2 (c.bl i) ∧ BlocksLive σ' m.dmem (c.bl i) ∧ Disjoint (c.bl i))
       (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions (c.bl i)) m m' ∧
-        LiveSwap σ' σ'' (c.bl i) [] ∧ m'.df = false)
+        LiveSwap σ' σ'' (c.bl i) [] ∧ m'.df = false ∧ HoleKept m m')
       hspec hPc rfl (σ := []) (res := []) (resM := []) (p := 3)
       (lim := [(0, 0, 8), (0, 0, frameSize)]) (clim := []) (cp := [])
-      (Rc := foot c i σ' st1.data) hokC fun st2 ⟨σ'', hpost, hsw, hdf2⟩ ↦ ?_).mono
+      (Rc := foot c i σ' st1.data) hokC fun st2 ⟨σ'', hpost, hsw, hdf2, -⟩ ↦ ?_).mono
       fun st2 h ↦ h.elim (fun h ↦ .inr ⟨2, _, h, ?_⟩) fun h ↦ .inl (.inr h)
     · have hgg : ∀ j, gC [] [] [] E st2.data j = g j := fun _ ↦ rfl
       refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ .inr (.inl h), fun a h ↦ foot_out he hi hI1 hd1 h,

@@ -160,9 +160,9 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
       c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) og.1 og.2.1
         og.2.2 bo ∧ BlocksLive σ' m.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo)
     (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions bo) m m' ∧
-      LiveSwap σ' σ'' bo [] ∧ m'.df = false) hspec hPc rfl
+      LiveSwap σ' σ'' bo [] ∧ m'.df = false ∧ HoleKept m m') hspec hPc rfl
     (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])
-    (Rc := c.fr.rtFoot σ' st1.data (InRegions bo)) hok fun st2 ⟨σ'', hpost, hsw, hdf2⟩ ↦ ?_
+    (Rc := c.fr.rtFoot σ' st1.data (InRegions bo)) hok fun st2 ⟨σ'', hpost, hsw, hdf2, -⟩ ↦ ?_
   have hgg : gC σ [] [] E st2.data = gC σ [] [] E st.data := rfl
   refine ⟨seg_callEff he hA hArs hAlab hg1 h2 hxbo hmid.rt hrsp1 hmid.kept hk1 (fun q h ↦ h) hpost,
     (fun x hx ↦ by cases hx), fresh2_none (by rw [hBrs]; decide), ?_, ?_, fun a h ↦ ?_, ?_⟩

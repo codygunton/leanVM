@@ -520,13 +520,16 @@ def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit
 
 /-- **The contract of `drop_glue::<(Run, Segment, Vec<Lanes>)>`** (an `Out`, `segments.rs:278`):
 from an out at RDI holding `g` and owning the live blocks `bl` (`OutAt`, `Heap`), the runtime
-takes the blocks back, memory changing only in its memory, the stack and the blocks. -/
+takes the blocks back, memory changing only in its memory, the stack and the blocks, the hole left
+alone (`HoleKept`: its only calls are `free`'s, whose post states it, and its own writes are to
+data memory). -/
 def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (g : SegOut) bl, SpecOrStop (Kraken.label! ExecuteRunVec2.entryLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl)
-    (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false)
+    (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false ∧
+      HoleKept m m')
 
 /-! ## The worker -/
 
