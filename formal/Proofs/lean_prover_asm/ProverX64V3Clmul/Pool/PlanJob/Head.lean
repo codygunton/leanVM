@@ -300,7 +300,7 @@ theorem PlanHead.drainIn (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : Head
   · have hx : cx.X.Fixed d.dmem q := by
       rcases hq with hq | hq
       · rw [hD.rdi] at hq
-        exact .inl ⟨hD.T2, .inl hq⟩
+        exact .inl ⟨hD.T2, hD.T2, .inl hq⟩
       · exact .inr (.inr (.inr (.inr hq)))
     have hs : cx.X.Shared lines d.dmem q := DispPool.shared_of_fixed hx
     refine ⟨⟨(hI.own q hs).1, hI.got hs, fun i hi hin ↦ ?_⟩, fun hb ↦ ?_, fun hb ↦

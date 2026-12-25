@@ -241,7 +241,7 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
     rintro m ⟨hpre, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hok⟩, hstk, hrdi, hT2⟩
     exact (c.ho_drain h hc hnf hdl hho hSs hslot hx hg hFrs hF hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5, a6, a7, a8,
       a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq),
-      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hok⟩).mono
+      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hok⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
         ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
           ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩

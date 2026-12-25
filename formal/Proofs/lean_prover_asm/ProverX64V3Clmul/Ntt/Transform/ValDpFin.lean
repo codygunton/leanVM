@@ -200,7 +200,7 @@ theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = tru
     rw [c.dp_jobEq w0 ev tb] at hpre
     refine (c.dp_drainLin h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hdn w0 m ⟨hpre, a1, a2, a3, a4, a5, a6,
       a7, a8, a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
-        (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩).mono
+        (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
     rw [c.dpValK_f hfr]
     exact JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h
@@ -236,7 +236,7 @@ theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true
     rw [c.dp_jobEq w0 ev tb] at hpre
     refine (c.dp_drainRF h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hHw hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
       a6, a7, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
-        (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, a8⟩).mono
+        (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, a8⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
     rw [c.dpValK_f hfr]
     exact JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h
