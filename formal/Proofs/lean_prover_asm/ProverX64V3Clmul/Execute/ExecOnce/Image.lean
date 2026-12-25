@@ -209,6 +209,9 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + segRunFrame),
       S + segRunFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
     WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
+  /-- `SegRunPre.emptyLive`. Producer: `emptyGroupOk_of_statics` (the group is one of the image's regions,
+  apart from every live block), with `LinksStatic` of `execute_once`'s `Mem`. -/
+  emptyLive : EmptyGroupOk σ m.dmem (reg m .rdx) σ.live
   /-- The objects. Their streams' names (`SegWalk.StreamNameIn`) are bytes of the program's hints'
   names, which `Plan::new` copied into the streams: producer `execute_once` past `Plan::new`, by
   `streamNameIn_of_part` (the names' bytes among `K.reads`). -/
@@ -256,6 +259,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   counts := hC.counts
   cnts := hC.cnts
   empty := hC.empty
+  emptyLive := hC.emptyLive
   objs := hC.objs
   live := hC.live
   disj := hC.disj

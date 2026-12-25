@@ -256,6 +256,10 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + segRunFrame),
       S + segRunFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
     WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
+  /-- The links' static empty group is in no live block, the caller's and the function's others included
+  (`empty` has the objects' `bl` only): `mem::take` leaves the workers' `Mem`s pointing at it while blocks
+  are freed and handed out. Producer: `emptyGroupOk_of_statics`. -/
+  emptyLive : EmptyGroupOk σ m.dmem (reg m .rdx) σ.live
   objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),

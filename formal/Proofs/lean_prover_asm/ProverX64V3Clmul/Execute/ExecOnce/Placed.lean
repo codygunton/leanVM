@@ -158,6 +158,42 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     pools := fun p hp ↦ offW p (inRegions_sub mPl hp)
     roReads := hK }
 
+/-- **The links' table, where empty, is at the static group**: the `Mem` at `ma`'s control pointer (`696`), with
+no bucket mask (`704`), is `emptyGroupLabel`'s address. Producer: `execute_once`'s steps, which store that
+label's address there (`Cuts6`: the frame's `2192`, the `Mem` at `1496`). -/
+def LinksStatic [Kraken.Labels] (d : DataMem) (ma : BitVec 64) : Prop :=
+  ∀ ctrl : BitVec 64, WordAt d (ma + 696#64) 8 ctrl.toNat → WordAt d (ma + 704#64) 8 0 →
+    ctrl = addrOf SegRun.Args.emptyGroupLabel
+
+/-- The static empty group is one of the image's regions. -/
+theorem emptyGroup_mem [Kraken.Labels] :
+    (addrOf SegRun.Args.emptyGroupLabel, 16) ∈ segRunImageRegions := by
+  unfold segRunImageRegions segRunRoRegions
+  exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_append_right _ (List.mem_map.mpr
+      ⟨(SegRun.Args.emptyGroupLabel, List.replicate 16 HashTable.ctrlEmpty), List.mem_cons_self, rfl⟩))))
+
+/-- **The links' static empty group is apart from every live block**, the objects and the stack: it is one of
+the image's regions, which the statics lie apart from all of them (as `eoReads_off_ro`'s program blocks). With
+`rs := σ.live` it is `SegRunPre.emptyLive`. -/
+theorem emptyGroupOk_of_statics [Host] {σ : RtState} {d : DataMem} {stk : Region} {objs : List Region}
+    (hS : ExecOnceStatics σ d stk objs) {ma : BitVec 64} (hL : LinksStatic d ma) {rs : List Region}
+    (hrs : ∀ r ∈ rs, r ∈ σ.live ∨ r ∈ objs ∨ r = stk) : EmptyGroupOk σ d ma rs := by
+  intro ctrl h1 h2
+  have e := hL ctrl h1 h2
+  subst e
+  have hm := emptyGroup_mem
+  refine ⟨hS.noWrap _ hm, (hS.image.segRo.2.2.1 _ List.mem_cons_self).1, fun p hp ho ↦ ?_, hS.got _ hm,
+    fun r hr ↦ ?_⟩
+  · obtain ⟨r, hr, hq⟩ := hp
+    rw [List.mem_singleton] at hr
+    subst hr
+    exact hS.notOwned p ⟨_, hm, hq⟩ ho
+  · rcases hrs r hr with h | h | rfl
+    · exact hS.offLive _ hm r h
+    · exact hS.offObjs _ hm r h
+    · exact hS.offStack _ hm
+
 /-- **`segments::run`'s precondition at `execute_once`'s call**: `SegRunPre.of_image` with the
 image's data and their places from `ExecOnceStatics` (`SegRunPlaced.of_statics`). -/
 theorem SegRunPre.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {rt : Runtime} {S : Nat}
