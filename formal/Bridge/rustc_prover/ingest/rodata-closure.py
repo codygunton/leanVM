@@ -61,6 +61,16 @@ then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it 
 label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
 assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
 and list definitions join the Statement's.
+
+`--check` also takes every label `tableAlign` lists, read by a contract or not, and `--fail-on-missing` fails when its
+alignment is not a consequence of the assembly: the last `.p2align` of its section, the bytes emitted since, and in a
+mergeable section (flag `M`) the entry size, as a linker moves each entry of one on its own. What is not known gives 1: a
+section entered with no `.p2align` yet, a directive or an instruction whose size this script does not know, a `.p2align`
+that may skip. It fails too when the source of `tableAlign` is not its lists of label literals, or when an alignment of
+the dump is not the one its source gives.
+The readers are checked too, over every function of the assembly: `--fail-on-missing` fails when an instruction needs
+more of a listed label, or of a label of the config's `constants`, than `tableAlign` gives it. A listed label whose
+readers all need less is only reported: a callee may load through its address, and the assembly gives the alignment.
 With `--tables` the check also fails on a label of a list of the dump that no contract states (its `tables`, `rcat` or
 `labels`): a table-specific omission. Without `--tables`, `--fail-on-missing` fails.
 
@@ -97,6 +107,10 @@ UNALIGNED = re.compile(
     r"^(movdqu|movups|movupd|movq|movd|movss|movsd|movlps|movhps|movlpd|movhpd|lddqu|cvt.*|pinsr.*|pextr.*|"
     r"pmov[sz]x.*|ucomis[sd]|comis[sd]|.*[sp]?s[sd]|pbroadcast.*|movddup|insertps|extractps|roundss|roundsd)$")
 ALIGN_NEEDS = {"x": 16, "y": 32, "z": 64}
+INT_WIDTH = {".byte": 1, ".short": 2, ".value": 2, ".word": 2, ".2byte": 2, ".long": 4, ".int": 4, ".4byte": 4,
+             ".quad": 8, ".8byte": 8}
+# The directives that emit no byte in the current section.
+NO_BYTES = re.compile(r"^\.(type|size|globl|local|weak|hidden|protected|internal|set|file|ident|cfi_\w+|addrsig(_sym)?)$")
 
 
 # A 64-bit register's names, the names whose write sets all of it, the System V argument and caller-saved registers.
@@ -127,6 +141,23 @@ def split_ops(arg: str) -> list[str]:
         depth -= ch == ")"
         cur += ch
     return out + [cur] if cur.strip() else out
+
+
+def ascii_bytes(op: str, arg: str) -> bytes:
+    """The bytes an `.ascii`, `.asciz` or `.string` emits."""
+    s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
+    return s + (b"\0" if op != ".ascii" else b"")
+
+
+def emitted(op: str, arg: str) -> int | None:
+    """The number of bytes a directive emits in the current section, `None` when not known."""
+    if op in INT_WIDTH:
+        return INT_WIDTH[op] * len(split_ops(arg))
+    if op == ".zero" and arg.split(",")[0].strip().isdigit():
+        return int(arg.split(",")[0])
+    if op in (".ascii", ".asciz", ".string"):
+        return len(ascii_bytes(op, arg))
+    return 0 if NO_BYTES.match(op) else None
 
 
 def is_text(bs: bytes) -> bool:
@@ -186,8 +217,9 @@ class Asm:
     def _parse(self, path: str) -> None:
         func = None
         section = ""
-        align = 1  # the last `.p2align` of the section, with `off` the bytes emitted since it
+        align = 1  # the last `.p2align` of the section (1 when not known), with `off` the bytes emitted since it
         off = 0
+        entry = 0  # the entry size of a mergeable section, 0 in another one
         label = None
         with open(path, encoding="utf-8", errors="replace") as f:
             for n, raw in enumerate(f, 1):
@@ -199,16 +231,23 @@ class Asm:
                     op = parts[0]
                     arg = parts[1] if len(parts) > 1 else ""
                     if op == ".section":
-                        section = arg.split(",")[0].strip('"')
+                        fields = arg.split(",")
+                        section = fields[0].strip('"')
                         align, off = 1, 0
+                        entry = 0
+                        if len(fields) > 1 and "M" in fields[1]:
+                            entry = int(fields[3]) if len(fields) > 3 and fields[3].strip().isdigit() else 1
                         func = None if not section.startswith(".text") else func
                         label = None
                     elif op in (".text", ".data", ".bss"):
                         section = op
+                        align, off, entry = 1, 0, 0
                         label = None
                     elif op in (".p2align", ".balign", ".align"):
-                        v = int(arg.split(",")[0])
-                        align = 1 << v if op == ".p2align" else v
+                        fields = arg.split(",")
+                        v = int(fields[0])
+                        # a third operand bounds the padding: the assembler may then not align at all
+                        align = 1 if len(fields) > 2 else 1 << v if op == ".p2align" else v
                         off = 0
                     elif op == ".type":
                         sym, _, kind = arg.partition(",")
@@ -222,11 +261,14 @@ class Asm:
                         sym, _, sz = arg.partition(",")
                         if sym.strip() == label and sz.strip().isdigit():
                             self.data[label]["size"] = int(sz)
-                    elif label is not None and op.startswith("."):
-                        before = len(self.data[label]["bytes"])
-                        self._data_directive(label, op, arg)
-                        off += len(self.data[label]["bytes"]) - before
-                    elif func is not None and section.startswith(".text") and not op.startswith("."):
+                    elif op.startswith("."):
+                        if label is not None:
+                            self._data_directive(label, op, arg)
+                        size = emitted(op, arg)
+                        align, off = (align, off + size) if size is not None else (1, 0)
+                    else:
+                        align, off = 1, 0  # an instruction
+                    if func is not None and section.startswith(".text") and not op.startswith("."):
                         self._insn(func, op, arg, n)
                     continue
                 if func is not None and line.startswith(".LBB") and line.endswith(":"):
@@ -240,6 +282,8 @@ class Asm:
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align
+                        # a linker may move an entry of a mergeable section to any multiple of the entry size
+                        eff = min(eff, entry & -entry) if entry else eff
                         self.data[name] = dict(align=eff, bytes=bytearray(), unknown=False, size=None,
                                                section=section, cls="const", line=n,
                                                obj=not name.startswith(".L"))
@@ -258,12 +302,11 @@ class Asm:
             elif op == ".byte":
                 b.extend(int(v, 0) & 0xFF for v in arg.split(","))
             elif op in (".short", ".value", ".word", ".2byte", ".long", ".int", ".4byte", ".quad", ".8byte"):
-                width = {".short": 2, ".value": 2, ".word": 2, ".2byte": 2, ".long": 4, ".int": 4, ".4byte": 4,
-                         ".quad": 8, ".8byte": 8}[op]
+                width = INT_WIDTH[op]
                 for v in arg.split(","):
                     b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
             elif op in (".ascii", ".asciz", ".string"):
-                s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
+                s = ascii_bytes(".ascii", arg)
                 # a named object's bytes, and bytes that are not text, are data the compiler printed as a string
                 if not d["obj"] and d["cls"] in ("const", "str"):
                     d["cls"] = "str" if is_text(s) and (d["cls"] == "str" or not b) else "data"
@@ -456,11 +499,24 @@ class Lean:
                 self.lists[name] = dict(rhs=rhs, file=rel)
 
     def _table_align(self, path: str) -> None:
+        """`tableAlign`'s lists, in the order of its tests: its source must be nothing else, so that no alignment it
+        gives is left out of the check."""
         with open(path, encoding="utf-8") as f:
-            text = f.read()
-        m = re.search(r"def tableAlign.*?(?=\n\S)", text, re.S)
-        for lst, n in re.findall(r"∈\s*\[([^\]]*)\]\s*then\s*(\d+)", m.group(0) if m else ""):
+            text = self._strip(f.read())
+        m = re.search(r"def tableAlign \(l : Label\) : Nat :=(.*?)(?=\n\S|\Z)", text, re.S)
+        body = m.group(1) if m else ""
+        branch = r'if\s+l\s*∈\s*\[(\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*)\]\s*then\s+(\d+)\s+else\s+'
+        if not re.fullmatch(rf"\s*(?:{branch})+1\s*", body):
+            raise SystemExit(f"{path}: `tableAlign` is not a chain of `if l ∈ [labels] then n else`, ending in 1")
+        self.align = {}
+        for lst, n in re.findall(branch, body):
+            if int(n) in self.align:
+                raise SystemExit(f"{path}: `tableAlign` has two lists for {n}")
             self.align[int(n)] = set(re.findall(r'"([^"]*)"', lst))
+
+    def source_align(self, label: str) -> int:
+        """`tableAlign` of the label, from its source."""
+        return next((n for n, ls in self.align.items() if label in ls), 1)
 
     def stop_entries(self) -> frozenset[str]:
         """`stopEntries` (`Runtime/Basic.lean`): the entries that do not return."""
@@ -518,7 +574,7 @@ class Lean:
             for lab, al, _ in entries:
                 if lab == label:
                     return al
-        return next((n for n, ls in self.align.items() if label in ls), 1)
+        return self.source_align(label)
 
     def labels(self, name: str, seen: set[str] | None = None) -> set[str]:
         if name in self.dump:
@@ -743,6 +799,36 @@ def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list
     return lines, bad
 
 
+def check_table_align(asm: Asm, lean: Lean, constants: list[str]) -> tuple[list[str], list[str]]:
+    """Every alignment `tableAlign` lists against the one the assembly gives the label, and the dump's against it; and
+    for the listed labels and the config's `constants`, `tableAlign` against what the instructions that read them need."""
+    lines, bad = [], []
+    listed = set().union(*lean.align.values())
+    needs: dict[str, int] = collections.Counter()
+    for reads in asm.reads.values():
+        for lab, (_, nd, _, _) in reads.items():
+            needs[lab] = max(needs[lab], nd)
+    for lab in sorted(listed | set(constants)):
+        if needs[lab] > lean.source_align(lab):
+            bad.append(f"`tableAlign` `{lab}`: {lean.source_align(lab)}, an instruction that reads it needs {needs[lab]}")
+    loose = [lab for lab in sorted(listed) if needs[lab] < lean.source_align(lab)]
+    for lab in sorted(listed):
+        want, d = lean.source_align(lab), asm.data.get(lab)
+        if d is None:
+            bad.append(f"`tableAlign` `{lab}`: no data under the label in the assembly")
+        elif d["align"] % want:
+            bad.append(f"`tableAlign` `{lab}`: {want}, the assembly gives {d['align']} "
+                       f"(section `{d['section']}`, line {d['line']})")
+        else:
+            lines.append(f"- `{lab}`: {want}, the assembly gives {d['align']}")
+    for lab, al in sorted({(lab, al) for entries in lean.dump.values() for lab, al, _ in entries}):
+        if al != lean.source_align(lab):
+            bad.append(f"`tableAlign` `{lab}`: {al} in the dump, {lean.source_align(lab)} in the source")
+    return [f"{len(lines)} labels, {len(bad)} failures.", "",
+            f"No instruction needs the alignment listed for: {', '.join(f'`{lab}`' for lab in loose) or 'none'}.", ""
+            ] + [f"- **MISMATCH** {b}" for b in bad] + lines, bad
+
+
 JT_LITERAL = re.compile(r'"(\.LJTI\d+_\d+)"')
 # The Lean sources whose `.LJTI` literals `source_jt_labels` cross-checks against the dump, relative to this script.
 JT_SOURCES = ["../../ProverAsm", "../../../Proofs/lean_prover_asm"]
@@ -935,6 +1021,9 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         elif al > d["align"]:
             bad.append(f"`stated_align` {lab}: stated {al}, the assembly gives {d['align']} "
                        f"(section `{d['section']}`, line {d['line']})")
+    al_lines, al_bad = check_table_align(asm, lean, [c["label"] for c in cfg.get("constants", [])])
+    bodies += ["## `tableAlign` against the assembly", ""] + al_lines + [""]
+    bad += al_bad
     if lean.dump:
         fn_numbers = function_numbers(asm.path, os.path.join(HERE, "prover-names.txt"))
         source = source_jt_labels([os.path.join(HERE, d) for d in JT_SOURCES])

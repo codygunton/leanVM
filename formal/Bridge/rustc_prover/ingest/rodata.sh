@@ -8,8 +8,10 @@
 # `constants-lean.py`'s Lean file is stale; it needs the executable. The jump tables the proofs state are
 # `cli/DumpJumpTables.lean`'s (`lake env lean --run`, in the package, after building its `roots`), joined to the dump:
 # `--check` fails when one differs from the assembly's entries in order. The lists the proofs state outside the
-# statement (`runRoData`, `placeValueTables`) are `cli/DumpProofTables.lean`'s, joined the same way. A failing program
-# fails the script (`set -e`).
+# statement (`runRoData`, `placeValueTables`) are `cli/DumpProofTables.lean`'s, joined the same way. `--check` also
+# fails when an alignment `tableAlign` lists does not follow from the assembly's sections, `.p2align`s and data, and when
+# an instruction needs more than `tableAlign` gives a label it lists or a label of `constants`. A failing program fails
+# the script (`set -e`).
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
