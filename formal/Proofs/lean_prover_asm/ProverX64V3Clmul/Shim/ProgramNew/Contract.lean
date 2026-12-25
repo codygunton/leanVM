@@ -315,8 +315,9 @@ calls, `10064` bytes. Each frame is its six pushes, its locals and a callee's re
 * its call of `quicksort` for a run of at most `32` elements, `144`: the small sort, taken before the
   limit is tested, so the path ends there.
 
-`memcpy`'s stack comes below it, as does `median3_rec`'s, which is called only at a positive limit
-and takes less than the frames below that limit. -/
+The small sort calls no `memcpy`: the deepest call of one is the eager `drift::sort`'s, `144` bytes
+higher, so `driftsortBcFrames` and `memcpy`'s stack are enough for it. `median3_rec` is called only at
+a positive limit and takes less than the frames below that limit. -/
 def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784 + 144
 
 /-! ## `drop_glue::<CompiledProgram>` -/
