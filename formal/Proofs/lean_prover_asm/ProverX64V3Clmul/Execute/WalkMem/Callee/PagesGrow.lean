@@ -13,8 +13,8 @@ new pages, which hold zeroes, the unwritten cells.
 
 - `growPre`: `Grow.GrowPre` from a call on the `Mem`;
 - `growPages`: the grown page table (`PagesAt`): the old pages' cells kept, the new ones unwritten;
-- `memGrow_spec0`: the call on the `Mem` from `MemCallPre0`, each link at most `idx` (`Mem::link`
-  grows to a cell it has already linked);
+- `memGrow_run`: its run (`SwapRun`) with the grown `Mem`, from `MemCallPre0`, each link at most
+  `idx` (`Mem::link` grows to a cell it has already linked); `memGrow_spec0`: the call on the `Mem`;
 - `memGrow_spec`: **`MemGrowSpec`**.
 -/
 
@@ -260,14 +260,17 @@ theorem grow_eq (x : Mem GPow) (idx : Nat) :
 
 variable [Host] {rt : Runtime} {S : Nat}
 
-/-- **`Mem::grow` as a call on the `Mem`, its links not bounded by `used`**: from `MemCallPre0`, each
-link at most `idx` (RSI). -/
-theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
+/-- **`Mem::grow`'s run on the `Mem`, its links not bounded by `used`** (`SwapRun`), and the grown
+`Mem` in memory: from `MemCallPre0`, each link at most `idx` (RSI). -/
+theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) : SpecOrStop (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
-    (fun m m' ↦ MemCallPost rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb
-      (x.grow (reg m .rsi).toNat) (fun _ ↦ False) [] (fun _ _ ↦ True) m m') := by
+    (fun m m' ↦ ∃ σ' hm' old new keep, SwapRun rt (S + Grow.growFrame) σ σ' (reg m .rdi) hm x
+        (growW (reg m .rdi)) old new keep m m' ∧
+      MemFullAt m'.dmem (reg m .rdi) hm' (x.grow (reg m .rsi).toNat) ∧
+      (hm'.blocks (x.grow (reg m .rsi).toNat)).Perm (new ++ keep) ∧ hm'.ctrl = hm.ctrl ∧
+      hm'.t.mask = hm.t.mask) := by
   intro m ⟨P, hidx, hlk⟩
   have e : Kraken.label! memGrowLabel = Kraken.label! MemGrow.entryLabel := rfl
   rw [e]
@@ -306,7 +309,19 @@ theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x
     (fun r hr ↦ hK (by simp [tailRegs, hr])) (R.empty_agree P) hpages (Nat.le_add_right _ _) hcap
     hused (fun c p hp ↦ Nat.lt_succ_of_le (hlk c p hp)) (by unfold pageCells; omega) hreads
   rw [grow_eq, hLp]
-  exact MemCallPost.of_swap P R hfull (blocks_grown hm x h' ps _) rfl rfl trivial
+  exact ⟨σ', _, _, _, _, R, hfull, blocks_grown hm x h' ps _, rfl, rfl⟩
+
+/-- **`Mem::grow` as a call on the `Mem`, its links not bounded by `used`**: from `MemCallPre0`, each
+link at most `idx` (RSI). -/
+theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
+    (tb : Option GPowHdr) : SpecOrStop (Kraken.label! memGrowLabel)
+    (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
+      (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
+    (fun m m' ↦ MemCallPost rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb
+      (x.grow (reg m .rsi).toNat) (fun _ ↦ False) [] (fun _ _ ↦ True) m m') :=
+  fun m hpre ↦ (memGrow_run hg σ hm x tb m hpre).mono fun _ hs ↦ hs.imp_left
+    fun ⟨h1, h2, _, _, _, _, _, R, hfull, hperm, hctrl, hmask⟩ ↦
+      ⟨h1, h2, MemCallPost.of_swap hpre.1 R hfull hperm hctrl hmask trivial⟩
 
 /-- **`Mem::grow` as a call on the `Mem`**: `MemGrowSpec`, from its contract on its page table. -/
 theorem memGrow_spec (hg : Grow.GrowSpec rt S) : MemGrowSpec rt (S + Grow.growFrame) :=
