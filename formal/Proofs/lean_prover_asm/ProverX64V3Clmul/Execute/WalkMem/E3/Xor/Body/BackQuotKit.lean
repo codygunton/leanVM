@@ -129,10 +129,10 @@ theorem invPre_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : 
   have hst := P.rt.1
   have hn := hst.1
   have HC : Hints.HintsConsts σ m Field.Inv.invStack :=
-    P.consts.of_agree (fun _ _ ↦ rfl) hn (by omega) (by omega) (le_refl _)
+    P.consts.of_agree (fun _ h ↦ h) (fun _ _ ↦ rfl) hn (by omega) (by omega) (le_refl _)
   obtain ⟨hl, hfr, hfa⟩ := HC
   obtain ⟨hb, hal, hca⟩ := hl Field.Inv.spillLabel (by simp [Hints.lookupLabels])
-  exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, P.align, hfr, hfa.1, hfa.2.1.symm, hb, hal,
+  exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, P.align, hfr.1, hfa.1, hfa.2.1.symm, hb, hal,
     hca.1, hca.2.1.symm⟩
 
 /-- **`F64::inv` as a call on the `Mem` that leaves it**: its stack, `F64::inv`'s within the call's

@@ -15,8 +15,8 @@ from the end statements' premises (`ProveCorrectOn` and `ExecuteCorrectOn`: `Ima
 
 - `execOnceRo_of_entry`: `execute_once`'s own part (`ExecOnceRo`), the "given twice" template's, the key
   `DBG_PROF`'s and `.LCPI475_0`'s bytes and their places, with no further premise;
-- `execOnceStatics_of_entry`: the whole, from the image and `EntryRoOpen`, the facts the image's premises do
-  not give;
+- `execOnceStatics_of_entry`: the whole, from the image, `EntryRoOpen` and `ErrnoSlotAt`, the facts the image's
+  premises do not give;
 - `execOnceStatics_of_entryPre`: both, from `EntryPre`.
 
 ## What the image's premises do not give (`EntryRoOpen`)
@@ -31,6 +31,10 @@ stated, and none is a change of the trusted statement:
   clause with `AllPlaced`, once the end statements take `LoaderTls`;
 - `tlsStatics`: `ImageSectionsApart` does not name the `tls_index` words. On a linked ELF the linker has removed
   them, so DecoderExt piece 5 (lane A), which gives them an address in the model (the phantom windows), owes it.
+
+`ErrnoSlotAt` is open too: `__errno_location`'s GOT slot, which `Once::call` loads, mapped, not wrapping around,
+off the entry's stack and `TABLE`. Its label and its word are the loader's (`OnceErrnoSlot.of_loader`); its place
+off the stack is none of the premises'. Owner: EntryFacts (`SLOTS-END`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -392,7 +396,7 @@ theorem segRunImage_of_image [Host] {m : MachineData} (hI : ImageData m) (hO : E
       lookups := lookups_of_image hR
       frob := ProverAsm.Commit.X64.Standard.frobeniusAt_of_bytes (hR _ frob_mem).1
       vtable := tableVt_of_image hW hplace
-      constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro⟩
+      constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro, htab tableVt_ro⟩
       errBytes := errBytes_of_image hR hW
       runRo := fun t ht ↦ hR _ (runRoData_mem ht).1
       segRo := segRunRo_of_image hR hW hO.near (finishRo_of_image hW hO.near hplace)
@@ -429,7 +433,7 @@ theorem execOnceRo_of_entry [Kraken.Labels] (hI : ImageData m)
 /-- **`execute_once`'s statics at an entry**, from the loaded image and the open facts. -/
 theorem execOnceStatics_of_entry [Host] (hI : ImageData m)
     (h : EntryCtx σ m stackSize unit R buf cap objs)
-    (hO : EntryRoOpen m.dmem) :
+    (hO : EntryRoOpen m.dmem) (hE : ErrnoSlotAt m.dmem (stackRegion m stackSize)) :
     ExecOnceStatics σ m.dmem (stackRegion m stackSize) objs := by
   have hplace : ∀ {r}, InRo r → ImgPlace σ m.dmem (stackRegion m stackSize) objs r :=
     fun hr ↦ h.place hr.image
@@ -454,6 +458,7 @@ theorem execOnceStatics_of_entry [Host] (hI : ImageData m)
         rcases segRunImage_cases hr with hr | rfl
         · exact htab hr
         · exact hO.tlsStatics _ inTaskTlsld_mem _ table_data
+      errno := hE
       ro := execOnceRo_of_entry hI h }
 
 /-- **Both, from the end statements' premises** at an entry (`ProveCorrectOn`'s with `unit` `1`,
@@ -468,7 +473,7 @@ theorem execOnceStatics_of_entryPre [Host] {S Sw : Nat} {rt : Runtime} {tb cell 
       ∀ objs : List Region, (∀ q ∈ objs, 0 < q.2 ∧ NoWrap q.1 q.2 ∧
           ∀ p, InRange q.1 q.2 p → CallObjects m stackSize unit R buf cap p) →
         ExecOnceRo σ m.dmem (stackRegion m stackSize) objs ∧
-          (EntryRoOpen m.dmem →
+          (EntryRoOpen m.dmem → ErrnoSlotAt m.dmem (stackRegion m stackSize) →
             ExecOnceStatics σ m.dmem (stackRegion m stackSize) objs) := by
   unfold ProverAsm.Statement.EntryPre at hPre
   obtain ⟨-, -, hst, -, -, -, hrt, -⟩ := hPre

@@ -110,7 +110,7 @@ theorem RunFoot.safe (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c �
     rw [e]
     rfl
   · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
-    exact constArea_safe h henv.consts.1.2.2 (inRange_off0 hi) (frob_mapped henv.consts.1.2.1 hi)
+    exact constArea_safe h henv.consts.1.2.2 (inRange_off0 hi) (frob_mapped henv.consts.1.2.1.1 hi)
   · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
     exact constArea_safe h henv.consts.2.2.1 (inRange_off0 hi) (henv.consts.2.1.1.1 i hi)
   · obtain ⟨i, hi, rfl⟩ := InRange.exists hp

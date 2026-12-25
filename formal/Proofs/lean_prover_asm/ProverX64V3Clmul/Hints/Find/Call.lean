@@ -213,7 +213,7 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
   have hpre : DlogPre rt Sd σ tb st5.data := by
     refine ⟨RtPre.of_push (j := 80) hrt e_rsp5 hk05 hs05, by rw [hdf5, hst.df],
       by rw [hrsp5N]; omega,
-      HintsConsts.of_agree hcs (fun p hp ↦ hag05 p (hcS p hp)) hT
+      HintsConsts.of_agree hcs hk05 (fun p hp ↦ hag05 p (hcS p hp)) hT
         (by rw [hrsp5N]; omega) (by rw [hrsp5N]; omega) (by rw [hrsp5N]; omega),
       ⟨fun b hb ↦ absurd hb List.not_mem_nil, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, ?_,
       ?_, ConstArea.of_stack hvoff hT (by rw [hrsp5N]; omega) (by rw [hrsp5N]; omega)

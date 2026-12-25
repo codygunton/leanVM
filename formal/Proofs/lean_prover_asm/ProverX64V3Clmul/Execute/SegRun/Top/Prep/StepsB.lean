@@ -102,7 +102,7 @@ theorem gpowNewPre_ok (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Op
   refine ⟨hso.rtPre_callee hrsp, hdf, ?_, ?_, ⟨fun b hb ↦ (by cases hb), ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_⟩
   · rw [hrsp, c.R_sub8]
     exact toNat_sub2448_mod16 hL.align
-  · refine ProverX64V3Clmul.Hints.HintsConsts.of_agree hc (fun _ _ ↦ rfl) h1 ?_ ?_ ?_
+  · refine ProverX64V3Clmul.Hints.HintsConsts.of_agree hc (fun _ h ↦ h) (fun _ _ ↦ rfl) h1 ?_ ?_ ?_
     · rw [hrsp, hR8]
       exact callee_le hn h1
     · rw [hrsp, hR8]

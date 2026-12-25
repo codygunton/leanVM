@@ -171,7 +171,8 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     pos := fun b hb ↦ (h.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (hpre.consts.1.1 l hl).2.2⟩,
-        hI.frob, area (iCo (List.mem_append_right _ List.mem_cons_self)) hpre.consts.1.2.2⟩,
+        ⟨hI.frob, hpre.consts.1.2.1.2.1.of_rsp hk rfl, hpre.consts.1.2.1.2.2⟩,
+        area (iCo (List.mem_append_right _ List.mem_cons_self)) hpre.consts.1.2.2⟩,
       hI.vtable, area (iCo (List.mem_append_right _ (List.mem_cons_of_mem _
         List.mem_cons_self))) hpre.consts.2.2.1, hpre.consts.2.2.2⟩
     table := ⟨ht, hpre.table.2.1, fun g e b hb ↦ h.stackLive b (table_live ht e hb)⟩

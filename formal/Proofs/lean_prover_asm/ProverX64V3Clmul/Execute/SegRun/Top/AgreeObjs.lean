@@ -138,12 +138,13 @@ theorem Area.kept {σ : RtState} {d d' : DataMem} {a : BitVec 64} {n : Nat} (h :
     (hk : Kept d d') : Area c σ d' a n :=
   ⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1, h.2.2.1, h.2.2.2⟩
 
-/-- The hints' constants stay where memory agrees on them (`ConstByte`), at the same registers. -/
+/-- The hints' constants stay where memory agrees on them (`ConstByte`), at the same registers, none
+unmapped. -/
 theorem hintsConsts_agree {σ : RtState} {d d' : DataMem} {S : Nat}
-    (h : HintsConsts σ (c.virt d) S) (hag : ∀ p, ConstByte p → d'.get? p = d.get? p) :
+    (h : HintsConsts σ (c.virt d) S) (hk : Kept d d') (hag : ∀ p, ConstByte p → d'.get? p = d.get? p) :
     HintsConsts σ (c.virt d') S := by
-  obtain ⟨hl, hf, hfa⟩ := h
-  refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hfa⟩
+  obtain ⟨hl, ⟨hf, he, het⟩, hfa⟩ := h
+  refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_rsp hk rfl, het⟩, hfa⟩
   · obtain ⟨hb, hal, hca⟩ := hl l hlm
     exact ⟨BytesAt.of_agree hb fun i hi ↦ hag _ (.inl ⟨l, hlm,
       inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩), hal, hca⟩
@@ -167,7 +168,7 @@ theorem RunEnv.agree {σ : RtState} {tb : Option GPowHdr} {d d' : DataMem} (h : 
       hag p (.inr (.inr (.inr (.inl hp)))),
     walkConsts_of_agree h.wconsts fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp)))),
     h.roTable, h.constsTable, fun r hr ↦ (h.ro r hr).kept hk,
-    ⟨hintsConsts_agree h.consts.1 fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl hp))))),
+    ⟨hintsConsts_agree h.consts.1 hk fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl hp))))),
       ⟨WordAt.of_agree h.consts.2.1.1 fun i hi ↦
         hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_off0 hi))))))), h.consts.2.1.2⟩,
       h.consts.2.2.1, h.consts.2.2.2⟩,

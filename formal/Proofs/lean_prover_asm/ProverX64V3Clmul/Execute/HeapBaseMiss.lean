@@ -176,7 +176,7 @@ theorem HeapCore.miss_pre (H : HeapCore rt S σ0 h t tb m0) {m1 : MachineData}
   obtain ⟨hlive, hamap, hdis, hnown, hgot⟩ := H.heap
   refine ⟨⟨ProverX64V3Clmul.Runtime.RtPre.of_push (S := S + logMissFrame) (j := hbFrame) H.rt hr hk hs, hdf,
     by rw [h1]; have := H.align; omega,
-    HintsConsts.of_agree H.consts (fun p hp ↦ hag p (hcS p hp)) hT hn1 hwin1 hwin2,
+    HintsConsts.of_agree H.consts hk (fun p hp ↦ hag p (hcS p hp)) hT hn1 hwin1 hwin2,
     by rw [hrdi]; exact GPowAt.of_agree H.gpow fun p hp ↦ hag p (hobj p hp), H.inv,
     ⟨fun b hb ↦ ⟨(hlive b hb).1, fun i hi ↦ hk _ ((hlive b hb).2.1 i hi), (hlive b hb).2.2⟩,
       by rw [hrdi]; exact fun i hi ↦ hk _ (hamap i hi), ?_, by rw [hrdi]; exact hnown,

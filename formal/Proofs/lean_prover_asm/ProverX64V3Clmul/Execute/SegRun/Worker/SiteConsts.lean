@@ -61,12 +61,12 @@ theorem ErrConstsAt.of_agree {m' : MachineData} {n n' : Nat} (h : ErrConstsAt σ
 /-- **`HintsConsts` at the worker's entry**, `j` bytes below the caller's RSP, from the caller's at `S0`. -/
 theorem hintsConsts_entry {S0 Sw j : Nat} (h : RtPre rt S0 σ m0) (hS : Sw + j ≤ S0)
     (hrsp : rspOf m = rspOf m0 - BitVec.ofNat 64 j)
-    (hw : SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 j) j))
+    (hk : Kept m0.dmem m.dmem) (hw : SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 j) j))
     (hc : HintsConsts σ m0 S0) : HintsConsts σ m Sw := by
   have h1 : S0 ≤ (rspOf m0).toNat := h.1.1
   have e : (rspOf m).toNat = (rspOf m0).toNat - j := by
     rw [hrsp]; exact rsp_sub (by omega)
-  refine HintsConsts.of_agree hc (m' := m) (fun p hp ↦ ?_) h1 (by omega) (by omega) (by omega)
+  refine HintsConsts.of_agree hc (m' := m) hk (fun p hp ↦ ?_) h1 (by omega) (by omega) (by omega)
   rcases hp with ⟨l, hl, hin⟩ | hin
   · obtain ⟨-, -, hca⟩ := hc.1 l hl
     exact agree_of_apart h (by omega) hca.1 hca.2.1 hw p hin

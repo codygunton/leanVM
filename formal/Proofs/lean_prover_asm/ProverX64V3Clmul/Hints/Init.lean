@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.OnceSlot
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
@@ -352,7 +353,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         simp only [initFrame, tableBytes] at *
         omega
       · obtain ⟨hnw, hap, -⟩ := hfa
-        have hapT := hoffT.2
+        have hapT := hoffT.2.1
         unfold Apart NoWrap at *
         rw [KeccakGkr.toNat_sub_of_le (by simp only [initFrame]; omega)] at hap
         rw [inR rfl hnw] at hin
@@ -403,7 +404,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         by rw [KeccakGkr.toNat_sub_of_le (by rw [hr1]; simp only [closureFrame]; omega), hr1]
       have hTn : T.toNat + 664 ≤ 2 ^ 64 := hTnw
       refine ⟨hrt1, hdf1', h16', HintsConsts.of_agree hcs
-          (fun p hp ↦ hag01 p (hconst p hp).1 (hconst p hp).2) hT
+          (fun p hp ↦ hk21 p (hk02 p hp)) (fun p hp ↦ hag01 p (hconst p hp).1 (hconst p hp).2) hT
           (by rw [hr1]; simp only [closureFrame]; omega)
           (by rw [hr1]; simp only [closureFrame, initFrame]; omega) (by rw [hr1]; omega),
         by rw [hrdi1, e_rsi]; exact hwd1, hws1,
@@ -521,6 +522,28 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
       rw [e_rdx]
       exact hvt.1.of_agree fun i hi ↦ hs02 _ fun hin ↦ hvS _ (inRange_off0 hi) (hB48 _ hin)
     have hvnw : NoWrap (reg st2.data .rdx + 32#64) 8 := by rw [e_rdx]; exact hvt.2
+    -- The slot off `Once::call`'s stack (`hvS`) and off `TABLE`, which holds the word.
+    have hvOff : ∀ p, InRange (reg st2.data .rdx + 32#64) 8 p →
+        ¬ scratchRet st2.data (Sc + closureFrame + onceFrame) p ∧ ¬ InRange (reg st2.data .rdi) 4 p :=
+      fun p hp ↦ by
+        rw [e_rdx] at hp
+        refine ⟨fun hs ↦ hvS p hp (hsr2 p hs), fun hw ↦ ?_⟩
+        rw [e_rdi] at hw
+        have hin := hword p hw
+        have hap := hct.2.2
+        unfold Apart at hap
+        rw [← hTdef] at hap
+        rw [inR rfl hvt.2] at hp
+        rw [inR rfl hTnw] at hin
+        omega
+    -- `__errno_location`'s slot off `TABLE`, so off the word.
+    have hET : Apart (reg st2.data .rdi) 4 (gotAddr "__errno_location") 8 := by
+      have hap := hcs.2.1.2.2
+      unfold Apart at hap ⊢
+      rw [← hTdef] at hap
+      rw [e_rdi, hwN]
+      simp only [tableBytes] at hap
+      omega
     -- The closure's stack, from where `Once::call` calls it.
     have hm1 : ∀ m1 j, j ≤ 112 → rspOf m1 = rspOf st2.data - BitVec.ofNat 64 j →
         (rspOf m1).toNat = r0 - 48 - j ∧ ∀ p, scratch m1 (Sc + closureFrame) p →
@@ -566,7 +589,8 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
     -- `Once::call`.
     refine eventually_at hpc2.1 (Eventually.bind (honce AtStop σ (Kraken.label! tableClosureLabel)
       (fun m ↦ m = st2.data) (fun _ m1 m2 ↦ TableClosurePost rt Sc σ slot m1 m2) hcb st2.data
-      ⟨rfl, hpreO, hdf2', h16', .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩) fun st3 h3 ↦ ?_)
+      ⟨rfl, hpreO, hdf2', h16', .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw, hvOff,
+        hcs.2.1.2.1.frame hk02 hsr2, hET⟩) fun st3 h3 ↦ ?_)
     rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -, hhk23⟩ | hstop
     swap
     · exact .done _ (.inr hstop.1)
@@ -584,7 +608,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         st2.data m1 :=
       ⟨hk21, hrt1.2.1, hrt1.2.2.1, fun p hp ↦ hs21 p fun h ↦ hp (h.elim (fun h ↦ .inr (.inl h))
         fun h ↦ .inr (.inr (.inl (by rw [← e_rdi]; exact h)))), fun _ h ↦ .inl h,
-        hrt1.2.2.2.2.1⟩
+        hrt1.2.2.2.2.1, ⟨rfl, rfl⟩⟩
     have hF12 := Frame.of_post hpost
     have hown2 : ∀ p, ¬ σ.own p → (m0.dmem.get? p).isSome → ¬ InRange slot 8 p →
         ¬ InRange T (giantOff + 8) p → ¬ σ'.own p := fun p h1 h2 h3 h4 ho ↦ by
@@ -610,7 +634,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         let ⟨h1, h2, h3, h4⟩ := hoff23 p h; hown2 p h1 h2 h3 h4
       refine ⟨hk23, rt.inv_frame σ' _ _ hF12.2.1 fun p hp ↦ hs23 p fun h ↦ hno p h hp,
         LiveApart.of_kept hF12.2.2.1 hk23, fun p hp ↦ hs23 p fun h ↦ hp ?_, fun _ h ↦ .inl h,
-        GotSlots.of_sameOutside hF12.2.2.2.2.2.1 hs23 fun l hl i hi h ↦ ?_⟩
+        GotSlots.of_sameOutside hF12.2.2.2.2.2.1 hs23 (fun l hl i hi h ↦ ?_), ⟨rfl, rfl⟩⟩
       · rcases h with h | h
         · exact .inr (.inr (.inl h))
         · exact .inr (.inl h)

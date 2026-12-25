@@ -110,7 +110,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.image
   jt := h.jt
   wconsts := h.wconsts
   lookups l hl := ⟨(h.consts.1.1 l hl).1, (h.consts.1.1 l hl).2.1⟩
-  frob := h.consts.1.2.1
+  frob := h.consts.1.2.1.1
   vtable := h.consts.2.1
   constsOffTable := h.consts.2.2.2
   errBytes := h.errConsts.1.1
@@ -242,7 +242,8 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     streamsLen := h.streamsLen
     pos := h.pos
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, (h.consts.1.1 l hl).2.2⟩,
-      hI.frob, h.consts.1.2.2⟩, hI.vtable, h.consts.2.2.1, h.consts.2.2.2⟩
+      ⟨hI.frob, h.consts.1.2.1.2.1.of_rsp hk rfl, h.consts.1.2.1.2.2⟩, h.consts.1.2.2⟩,
+      hI.vtable, h.consts.2.2.1, h.consts.2.2.2⟩
     table := by
       refine ⟨ProverX64V3Clmul.Hints.DlogTableAt.of_agree h.table.1 hk ?_, h.table.2⟩
       rintro q (hq | ⟨g, e, b, hb, hq⟩)

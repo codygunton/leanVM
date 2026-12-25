@@ -103,16 +103,16 @@ theorem SInv.agreeRo (h : SInv c s tmp m) (hP : c.Pre) {a : BitVec 64} {n : Nat}
 
 /-- **The constants**, their bytes kept where mapped, none the runtime's, for a stack inside. -/
 theorem hintsConsts_keep {σ σ' : RtState} {m m' : MachineData} {n n' : Nat}
-    (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → (m.dmem.get? p).isSome →
+    (h : HintsConsts σ m n) (hk : Kept m.dmem m'.dmem) (hag : ∀ p, ConstByte p → (m.dmem.get? p).isSome →
       m'.dmem.get? p = m.dmem.get? p) (hown : ∀ p, ConstByte p → ¬ σ'.own p)
     (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
     HintsConsts σ' m' n' := by
-  obtain ⟨hl, hf, hfa⟩ := h
+  obtain ⟨hl, ⟨hf, he, het⟩, hfa⟩ := h
   have own : ∀ {a len}, (∀ i < len, ConstByte (a + BitVec.ofNat 64 i)) → ConstArea σ m n a len →
       ConstArea σ' m' n' a len := fun hc hca ↦
     ⟨hca.1, (hca.of_stack hn hn' h1 h2).2.1, fun i hi ↦ hown _ (hc i hi)⟩
-  refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_,
+  refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_stack hk hn hn' h1 h2, het⟩,
     own (fun i hi ↦ .inr (inRange_off0 hi)) hfa⟩
   · obtain ⟨hb, hal, hca⟩ := hl l hlm
     have hc : ∀ i < 16, ConstByte (addrOf l + BitVec.ofNat 64 i) := fun i hi ↦

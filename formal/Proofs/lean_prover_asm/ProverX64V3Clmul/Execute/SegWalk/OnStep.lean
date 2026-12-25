@@ -125,7 +125,7 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
     exact ⟨(addrOf l, 16), hin, fun i hi ↦ by
         rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
       hca, fun r hr ↦ (H.consts r hr).1 l hlm⟩
-  · exact ⟨(addrOf Field.Inv.frobLabel, 6144), hin, frob_mapped hfr, hfa,
+  · exact ⟨(addrOf Field.Inv.frobLabel, 6144), hin, frob_mapped hfr.1, hfa,
       fun r hr ↦ (H.consts r hr).2⟩
   · exact ⟨(addrOf vtableLabel + 32#64, 8), hin, O.vtable.1.1.1, O.vtable.2,
       fun r hr ↦ H.vtable r hr⟩
@@ -406,7 +406,7 @@ theorem SegOn.ro_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitV
     exact ⟨O.constsOff.1 l hl, fun y hy b hb ↦ (hblk y hy b hb).2.1 l hl⟩
   · refine off (x := (addrOf Field.Inv.frobLabel, 6144)) hin O.consts.2.2.1 fun r hr ↦ ?_
     rw [List.mem_singleton.1 hr]
-    exact ⟨O.constsOff.2, fun y hy b hb ↦ (hblk y hy b hb).2.2⟩
+    exact ⟨O.constsOff.2.1, fun y hy b hb ↦ (hblk y hy b hb).2.2⟩
   · exact off (x := (addrOf vtableLabel + 32#64, 8)) hin O.vtable.1.2 O.held.vtableOff
   · exact pool (List.mem_append_left _ (List.mem_append_left _ hx)) hin
   · exact pool (List.mem_append_left _ (List.mem_append_right _ hx)) hin
@@ -449,7 +449,7 @@ theorem SegOn.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       fun hb hr' i hi ↦ by
     rw [(hro _ (hr' i hi)).2]; exact hb i hi
   -- The constants.
-  obtain ⟨hl, hfr, hfa⟩ := O.consts
+  obtain ⟨hl, ⟨hfr, he, het⟩, hfa⟩ := O.consts
   have rLk : ∀ l ∈ lookupLabels, ∀ i < 16, RoByte (addrOf l + BitVec.ofNat 64 i) := fun l hl i hi ↦
     .inl (.inl ⟨l, hl, inRange_off0 hi⟩)
   have rFr : ∀ i < 6144, RoByte (addrOf Field.Inv.frobLabel + BitVec.ofNat 64 i) := fun i hi ↦
@@ -459,7 +459,7 @@ theorem SegOn.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have rPl : ∀ x ∈ poolRegions, ∀ i < x.2, RoByte (x.1 + BitVec.ofNat 64 i) := fun x hx i hi ↦
     .inr (.inr (.inl ⟨x, hx, inRange_off0 hi⟩))
   have consts : HintsConsts σ' m1 S := by
-    refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hca hfa rFr⟩
+    refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_rsp hs.frame.1 hr, het⟩, hca hfa rFr⟩
     · obtain ⟨hb, hal, hc⟩ := hl l hlm
       exact ⟨hbytes hb (fun i hi ↦ rLk l hlm i (by simpa [Field.Inv.spillBytes] using hi)), hal,
         hca hc (rLk l hlm)⟩

@@ -170,7 +170,7 @@ theorem image_static (hso : Sofar c σ (bl ++ own) tb d)
     rcases hr' with rfl | rfl
     · refine key h.consts.1.2.2 ?_ fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.1 hin
       obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-      exact frob_mapped h.consts.1.2.1 hi
+      exact frob_mapped h.consts.1.2.1.1 hi
     · refine key h.consts.2.2.1 ?_ fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.2.1 hin
       obtain ⟨i, hi, rfl⟩ := InRange.exists hin
       exact h.consts.2.1.1.1 i hi
@@ -369,7 +369,8 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     pos := fun b hb ↦ (hso'.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (h.consts.1.1 l hl).2.2⟩,
-        hI.frob, area (iCo (List.mem_append_right _ List.mem_cons_self)) h.consts.1.2.2⟩,
+        ⟨hI.frob, h.consts.1.2.1.2.1.of_rsp hk rfl, h.consts.1.2.1.2.2⟩,
+        area (iCo (List.mem_append_right _ List.mem_cons_self)) h.consts.1.2.2⟩,
       hI.vtable, area (iCo (List.mem_append_right _ (List.mem_cons_of_mem _
         List.mem_cons_self))) h.consts.2.2.1, h.consts.2.2.2⟩
     table := ⟨hB.table, h.table.2.1, fun g e b hb ↦ hso'.stackLive b (table_live hB.table e hb)⟩

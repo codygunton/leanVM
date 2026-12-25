@@ -239,7 +239,7 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
   have hvt := H.vtable.1
   have hvnw : NoWrap (addrOf vtableLabel + 32#64) 8 := hvt.2
   refine ⟨⟨hrt, hdf, H.held.agree hk fun p hp ↦ hag0 p (foot_not_frame H.held hF hp),
-    H.consts.of_agree (fun p hp ↦ hag0 p (const_not_frame H.consts hF hp)) (by rw [hR]; omega)
+    H.consts.of_agree hk (fun p hp ↦ hag0 p (const_not_frame H.consts hF hp)) (by rw [hR]; omega)
       (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
@@ -318,7 +318,7 @@ theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
   have hvt := H.vtable.1
   have hvnw : NoWrap (addrOf vtableLabel + 32#64) 8 := hvt.2
   refine ⟨hrt, hdf, H.held.agree hk fun p hp ↦ hag0 p (foot_not_frame H.held hF hp),
-    H.consts.of_agree (fun p hp ↦ hag0 p (const_not_frame H.consts hF hp)) hT
+    H.consts.of_agree hk (fun p hp ↦ hag0 p (const_not_frame H.consts hF hp)) hT
       (by omega) (by omega) (by omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,

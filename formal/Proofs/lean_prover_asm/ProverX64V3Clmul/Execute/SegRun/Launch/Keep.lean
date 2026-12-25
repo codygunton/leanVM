@@ -254,7 +254,7 @@ theorem constRead_entry
     rfl
   · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.1 hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    exact ⟨h.consts.1.2.2.2.2 i hi, frob_mapped h.consts.1.2.1 hi, hw⟩
+    exact ⟨h.consts.1.2.2.2.2 i hi, frob_mapped h.consts.1.2.1.1 hi, hw⟩
   · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.2.1 hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨h.consts.2.2.1.2.2 i hi, h.consts.2.1.1.1 i hi, hw⟩
@@ -381,7 +381,7 @@ theorem RunEnv.built (hL : Layout c) (hso : Sofar c σ lv tb d) (h : RunEnv c σ
       hg q (.inr (.inr (.inr (.inl ⟨r, hr, hq⟩)))),
     OffTable.built h.constsTable hstep hnew constRegs_pos fun r hr q hq ↦ ?_,
     fun r hr ↦ (h1.ro r hr).kept hk,
-    ⟨hintsConsts_agree h1.consts.1 fun p hp ↦ ag p (.inr (.inr (.inl hp))),
+    ⟨hintsConsts_agree h1.consts.1 hk fun p hp ↦ ag p (.inr (.inr (.inl hp))),
       ⟨WordAt.of_agree h1.consts.2.1.1 fun i hi ↦
         ag _ (.inr (.inr (.inr (.inl (inRange_off0 hi))))), h1.consts.2.1.2⟩,
       h1.consts.2.2.1, h1.consts.2.2.2⟩,

@@ -54,7 +54,7 @@ theorem HintsConsts.solid {σ : RtState} {m : MachineData} {S : Nat} (h : HintsC
       fun hs ↦ not_in_of_apart hap hnw hsnw hs (inRange_off0 hi)⟩
   · obtain ⟨hnw, hap, hown⟩ := hfa
     obtain ⟨i, hi, he⟩ := inRange_elim hin
-    exact ⟨he ▸ hown i hi, FrobeniusAt.mapped hf hin, fun hs ↦ not_in_of_apart hap hnw hsnw hs hin⟩
+    exact ⟨he ▸ hown i hi, FrobeniusAt.mapped hf.1 hin, fun hs ↦ not_in_of_apart hap hnw hsnw hs hin⟩
 
 /-- The constants' bytes are none of a region `ConstsOff` names. -/
 theorem ConstsOff.not_in {σ : RtState} {m : MachineData} {S : Nat} (hc : HintsConsts σ m S)
@@ -72,7 +72,7 @@ theorem ConstsOffTable.not_in {σ : RtState} {m : MachineData} {S : Nat} (hc : H
   obtain ⟨hl, -, hfa⟩ := hc
   rcases hq with ⟨l, hlm, hin⟩ | hin
   · exact not_in_of_apart (hct.1 l hlm).symm hnw (hl l hlm).2.2.1 hin
-  · exact not_in_of_apart hct.2.symm hnw hfa.1 hin
+  · exact not_in_of_apart hct.2.1.symm hnw hfa.1 hin
 
 /-- The constants with the runtime in `σ'`, none of their bytes its. -/
 theorem HintsConsts.own {σ σ' : RtState} {m : MachineData} {S : Nat} (h : HintsConsts σ m S)
@@ -240,7 +240,7 @@ theorem consts (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) :
   have hT := C.T
   have hF := C.F_toNat
   simp only [Call.N, extendFrame, logMissFrame] at hT
-  refine HintsConsts.own (HintsConsts.of_agree C.consts (fun q hq ↦ ?_) C.T
+  refine HintsConsts.own (HintsConsts.of_agree C.consts cr.fr.1 (fun q hq ↦ ?_) C.T
     (by rw [hr, hF]; simp only [Call.n, extendFrame]; omega)
     (by rw [hr, hF]; simp only [Call.n, Call.N, extendFrame, logMissFrame]; omega)
     (by rw [hr, hF]; omega)) fun q hq ↦ (cr.cst C hq).2.1

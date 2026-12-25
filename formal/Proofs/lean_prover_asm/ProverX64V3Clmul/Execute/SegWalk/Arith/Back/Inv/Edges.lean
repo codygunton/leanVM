@@ -71,11 +71,11 @@ theorem inv_pre {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : Se
   have hst := SC.rt.1
   have hn := hst.1
   have HC : HintsConsts σ m1 Field.Inv.invStack :=
-    SC.consts.of_agree (fun _ _ ↦ rfl) hn (by omega) (by omega) (le_refl _)
+    SC.consts.of_agree (fun _ h ↦ h) (fun _ _ ↦ rfl) hn (by omega) (by omega) (le_refl _)
   obtain ⟨hl, hfr, hfa⟩ := HC
   have hsp : Field.Inv.spillLabel ∈ lookupLabels := by simp [lookupLabels]
   obtain ⟨hb, hal, hca⟩ := hl _ hsp
-  exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, SC.align, hfr, hfa.1, hfa.2.1.symm, hb, hal,
+  exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, SC.align, hfr.1, hfa.1, hfa.2.1.symm, hb, hal,
     hca.1, hca.2.1.symm⟩
 
 /-- `F64::inv`'s stack below `R - 8` lies in `Ob`. -/

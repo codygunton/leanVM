@@ -189,6 +189,9 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
   pools : RoPlaced E S σ bl tb m SegWalk.segPoolRegions
   /-- The shared reads none of the read-only data, for `SegRunPre.roReads`. -/
   roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
+  /-- `__errno_location`'s GOT slot, for `HintsConsts`. -/
+  errno : OnceErrnoSlot (S + segRunFrame) m ∧
+    Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8
 
 /-! ## The caller's state -/
 
@@ -287,7 +290,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   countsLen := hC.countsLen
   streamsLen := hC.streamsLen
   pos := hC.pos
-  consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, hI.frob,
+  consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, ⟨hI.frob, hP.errno⟩,
     hP.frob⟩, hI.vtable, hP.vtable, hI.constsOffTable⟩
   table := hC.table
   wOk p hw :=

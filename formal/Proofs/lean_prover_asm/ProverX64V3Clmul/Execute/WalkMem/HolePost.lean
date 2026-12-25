@@ -52,7 +52,7 @@ theorem hintsConsts_holed (hH : ∀ p, H p → m.dmem.get? p = none) (h : HintsC
     HintsConsts (σ.holed H) m S :=
   ⟨fun l hl ↦ ⟨(h.1 l hl).1, (h.1 l hl).2.1, constArea_holed hH (h.1 l hl).2.2
       (mapped_bytesAt (h.1 l hl).1)⟩,
-    h.2.1, constArea_holed hH h.2.2 (frob_mapped h.2.1)⟩
+    h.2.1, constArea_holed hH h.2.2 (frob_mapped h.2.1.1)⟩
 
 theorem errConstsAt_holed (hH : ∀ p, H p → m.dmem.get? p = none) (h : ErrConstsAt σ m S) :
     ErrConstsAt (σ.holed H) m S :=

@@ -41,7 +41,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVe
 
 /-- **Code on the segment's machine under a new runtime**: the runtime's precondition for `σ'` at
 the same RSP, the machine held under `σ'`, the read-only data none of `σ'`'s and its bytes kept. -/
-theorem SegOn.of_rt (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+theorem SegOn.of_rt (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) (hk : Kept m0.dmem m1.dmem)
     (hrt : RtPre rt S σ' m1) (hr : rspOf m1 = rspOf m0) (hdf : m1.df = false)
     (hH : SegHeld σ' m1.dmem sa h s pg pgt ga n gh tb)
     (hro : ∀ p, RoByte p → ¬ σ'.own p ∧ m1.dmem.get? p = m0.dmem.get? p) :
@@ -54,7 +54,7 @@ theorem SegOn.of_rt (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have hbytes : ∀ {a : BitVec 64} {bs : List UInt8}, BytesAt m0.dmem a bs →
       (∀ i < bs.length, RoByte (a + BitVec.ofNat 64 i)) → BytesAt m1.dmem a bs :=
     fun hb hr' i hi ↦ by rw [(hro _ (hr' i hi)).2]; exact hb i hi
-  obtain ⟨hl, hfr, hfa⟩ := O.consts
+  obtain ⟨hl, ⟨hfr, he, het⟩, hfa⟩ := O.consts
   have rLk : ∀ l ∈ lookupLabels, ∀ i < 16, RoByte (addrOf l + BitVec.ofNat 64 i) := fun l hl i hi ↦
     .inl (.inl ⟨l, hl, inRange_off0 hi⟩)
   have rFr : ∀ i < 6144, RoByte (addrOf Field.Inv.frobLabel + BitVec.ofNat 64 i) := fun i hi ↦
@@ -64,7 +64,7 @@ theorem SegOn.of_rt (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have rPl : ∀ x ∈ poolRegions, ∀ i < x.2, RoByte (x.1 + BitVec.ofNat 64 i) := fun x hx i hi ↦
     .inr (.inr (.inl ⟨x, hx, inRange_off0 hi⟩))
   have consts : HintsConsts σ' m1 S := by
-    refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hca hfa rFr⟩
+    refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_rsp hk hr, het⟩, hca hfa rFr⟩
     · obtain ⟨hb, hal, hc⟩ := hl l hlm
       exact ⟨hbytes hb (fun i hi ↦ rLk l hlm i (by simpa [Field.Inv.spillBytes] using hi)), hal,
         hca hc (rLk l hlm)⟩
@@ -587,7 +587,7 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     exact ⟨fun ho ↦ (hown _ ho).elim h1 (not_isNone_of_isSome h2),
       keep _ h1 h2 (fun hf ↦ h.frame_not_ro hf hp) (offW hca.1 hap _ hin)⟩
   have hOn : SegOn c.rt (c.hS + 8) σ' c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb m' :=
-    O.of_rt hrt (hrsp'.trans h.rsp.symm) hdf' hSH hro
+    O.of_rt F.1 hrt (hrsp'.trans h.rsp.symm) hdf' hSH hro
   -- The loop's objects under the new runtime.
   have hF : FrameOk σ' m'.dmem c.R c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb :=
     { H.frame with
@@ -773,7 +773,7 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
   have hSH := O.held.agree hk fun p hp ↦ hagF p (fun hr ↦ h.foot_not_fixed hmem hp hr)
     fun hf ↦ h.foot_not_fixed List.mem_cons_self hp hf
   have hOn : SegOn c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb m' :=
-    O.of_rt hrt (hrsp.trans h.rsp.symm) hdf hSH hro
+    O.of_rt hk hrt (hrsp.trans h.rsp.symm) hdf hSH hro
   have hnw : NoWrap c.res walkResBytes := H.disj.1 _ (List.mem_append_left _
     (List.mem_append_left _ hmem))
   have hblk : ∀ y ∈ s.blocks, ∀ p, InRange y.1 y.2 p → ¬ InRange c.res walkResBytes p :=

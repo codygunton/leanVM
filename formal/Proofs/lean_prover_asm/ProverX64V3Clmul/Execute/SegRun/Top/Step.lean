@@ -94,7 +94,7 @@ theorem RunEnv.swap (h : RunEnv c σ tb d) (hown : ∀ p, σ'.own p → σ.own p
     fun r hr ↦ (h.ro r hr).swap hown,
     ⟨⟨fun l hlm ↦ ⟨(hl l hlm).1, (hl l hlm).2.1, ConstArea.swap (hl l hlm).2.2 (fun i hi ↦ by
         rw [(hl l hlm).1 i (by simpa [Field.Inv.spillBytes] using hi)]; rfl) hown⟩,
-      hf, ConstArea.swap hfa (fun i hi ↦ frob_mapped hf hi) hown⟩, h.consts.2.1,
+      hf, ConstArea.swap hfa (fun i hi ↦ frob_mapped hf.1 hi) hown⟩, h.consts.2.1,
       ConstArea.swap h.consts.2.2.1 (fun i hi ↦ h.consts.2.1.1.1 i hi) hown, h.consts.2.2.2⟩,
     ⟨DlogTableAt.swap h.table.1 (fun p hp ↦ nown p (hno p hp) ?_) ?_, h.table.2.1, h.table.2.2⟩,
     ⟨⟨h.errConsts.1.1, fun r hr ↦

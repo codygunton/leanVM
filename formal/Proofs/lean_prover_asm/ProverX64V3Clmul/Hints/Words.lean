@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Hints.Contract
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.OnceSlot
 
 /-!
 # Words, ranges and live blocks for `cpu::hints`' machine proofs
@@ -280,15 +281,16 @@ theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {
 @[expose] def ConstByte [Kraken.Labels] (p : BitVec 64) : Prop :=
   (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p
 
-/-- **The constants stay** where memory agrees on them, for a stack inside the one they were
-apart from. -/
+/-- **The constants stay** where memory agrees on them and none is unmapped, for a stack inside the one
+they were apart from. -/
 theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
-    (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
+    (h : HintsConsts σ m n) (hk : Kept m.dmem m'.dmem)
+    (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
     (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
     HintsConsts σ m' n' := by
-  obtain ⟨hl, hf, hfa⟩ := h
-  refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hfa.of_stack hn hn' h1 h2⟩
+  obtain ⟨hl, ⟨hf, he, het⟩, hfa⟩ := h
+  refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_stack hk hn hn' h1 h2, het⟩, hfa.of_stack hn hn' h1 h2⟩
   · obtain ⟨hb, hal, hca⟩ := hl l hlm
     exact ⟨BytesAt.of_agree hb fun i hi ↦ hag _ (.inl ⟨l, hlm, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩),
       hal, hca.of_stack hn hn' h1 h2⟩

@@ -32,7 +32,8 @@ theorem On.congr (h : On c s L m) (hd : m'.dmem = m.dmem) (hr : rspOf m' = rspOf
   obtain ⟨hrsp, hal, hdf0, hrt, hc, ht, hh, hs⟩ := h
   refine ⟨hr.trans hrsp, hal, hdf.trans hdf0, rtPre_congr hrt hd hr, ?_, ?_, hd ▸ hh, hd ▸ hs⟩
   · unfold HintsConsts VtableOffStack VtableAt at *
-    unfold ConstArea at *
+    unfold ConstArea OnceErrnoSlot at *
+    unfold scratchRet at *
     rw [hd, hr]; exact hc
   · unfold TableOffStack TableBlocksOffStack at *
     rw [hr]; exact ht

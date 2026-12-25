@@ -306,7 +306,7 @@ theorem to_b1 (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
         VtableAt st2.data.dmem ∧ VtableOffStack σ st2.data (Sd + initFrame) ∧ ConstsOffTable := by
       refine ⟨RtPre.of_push (j := 48) hrt e_rsp2 hk02 hs02, by rw [hdf2, hdf1, hdf],
         by rw [hrsp2N]; omega,
-        HintsConsts.of_agree hcs (fun p hp ↦ hag02 p (hcS p hp)) hT
+        HintsConsts.of_agree hcs hk02 (fun p hp ↦ hag02 p (hcS p hp)) hT
           (by rw [hrsp2N]; omega) (by rw [hrsp2N]; omega) (by rw [hrsp2N]; omega),
         DlogTableAt.of_agree htab hk02 fun p hp ↦ hag02 p (hTo p hp), ?_,
         ⟨hvt.1.of_agree fun i hi ↦ hag02 _ (hvS _ (inRange_off0 hi)), hvt.2⟩,

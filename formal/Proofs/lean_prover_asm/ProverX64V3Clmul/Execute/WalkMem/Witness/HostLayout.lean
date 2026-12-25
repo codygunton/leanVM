@@ -136,7 +136,8 @@ def spec : X64ElfSpec where
 at `0x480000`, the segment worker at `0x500000` and the fixups' trampoline at `0x580000`, every
 instruction, alignment and no-op 4 bytes; the sections at `roAddr`, `place_value`'s pools at
 `pvAddr`, `srSecs` at `srAddr`, `popSecs` at `popAddr`, `fmtSecs` at
-`fmtAddr`, `linkSecs` at `linkAddr`; `LibcWitness.lay`'s GOT. -/
+`fmtAddr`, `linkSecs` at `linkAddr`; `LibcWitness.lay`'s GOT, and `__errno_location`'s
+slot after it. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000, 0x580000]
   instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
@@ -144,7 +145,8 @@ def lay : X64ElfLayout where
     ((List.range placeValueRoLabels.length).map pvAddr ++ (List.range srSecs.length).map srAddr ++
       (List.range popSecs.length).map popAddr ++ (List.range fmtSecs.length).map fmtAddr ++
       (List.range linkSecs.length).map linkAddr)
-  gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
+  gotAddrs := (runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)) ++
+    [("__errno_location", gotW.toNat + 8 * runtimeSyms.length)]
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

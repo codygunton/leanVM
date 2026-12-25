@@ -301,7 +301,7 @@ theorem inv_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hcpy : Memcpy
   have hpre : Field.Inv.InvPre st4.data := by
     unfold Field.Inv.InvPre
     refine ⟨ProverX64V3Clmul.Runtime.StackOk.mono (cr4.rtPre C ersp4).1 (by rw [hinvS]; omega),
-      by rw [ersp4, hb]; have := C.align; omega, hcs.2.1, hcs.2.2.1, ?_, (hcs.1 _ hspl).1,
+      by rw [ersp4, hb]; have := C.align; omega, hcs.2.1.1, hcs.2.2.1, ?_, (hcs.1 _ hspl).1,
       (hcs.1 _ hspl).2.1, (hcs.1 _ hspl).2.2.1, ?_⟩
     · have ha := hcs.2.2.2.1
       unfold Apart at ha ⊢

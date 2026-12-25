@@ -198,7 +198,7 @@ theorem ro_off {r : Region} (hr : r ∈ walkConsts) :
         exact ⟨he.roOff.1.1 l hlm, fun hb e b hbm ↦ ((consts hb e) b hbm).1 l hlm⟩
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hfv
         rcases hfv with rfl | rfl
-        · exact ⟨he.roOff.1.2, fun hb e b hbm ↦ ((consts hb e) b hbm).2⟩
+        · exact ⟨he.roOff.1.2.1, fun hb e b hbm ↦ ((consts hb e) b hbm).2⟩
         · exact he.roOff.2 tb htb _ (List.mem_cons_self ..)
     · exact he.roOff.2 tb htb _ (List.mem_cons_of_mem _ hs)
   · rcases List.mem_cons.mp hg with hg | hk

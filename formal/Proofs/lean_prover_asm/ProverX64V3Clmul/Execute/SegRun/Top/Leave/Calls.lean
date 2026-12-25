@@ -185,12 +185,12 @@ theorem AtCall.consts (hpre : EntryPre c)
       · exact hco _ (List.mem_append_right _ List.mem_cons_self) hp))).2,
       (Sofar.static A.sofar hs).1.1⟩
   have hc : HintsConsts c.σ0 (c.virt m1.dmem) (c.S + segRunFrame) :=
-    hintsConsts_agree (d := c.m0.dmem) hpre.consts.1 fun p hp ↦ (hst hp).1
+    hintsConsts_agree (d := c.m0.dmem) hpre.consts.1 A.sofar.kept fun p hp ↦ (hst hp).1
   have hc' : HintsConsts σ' (c.virt m1.dmem) (c.S + segRunFrame) :=
     ⟨fun l hl ↦ ⟨(hc.1 l hl).1, (hc.1 l hl).2.1, (hc.1 l hl).2.2.1, (hc.1 l hl).2.2.2.1,
         fun i hi ↦ (hst (.inl ⟨l, hl, inRange_off0 hi⟩)).2⟩,
       hc.2.1, hc.2.2.1, hc.2.2.2.1, fun i hi ↦ (hst (.inr (inRange_off0 hi))).2⟩
-  refine ProverX64V3Clmul.Hints.HintsConsts.of_agree hc' (fun _ _ ↦ rfl) h1 ?_ ?_ ?_
+  refine ProverX64V3Clmul.Hints.HintsConsts.of_agree hc' (fun _ h ↦ h) (fun _ _ ↦ rfl) h1 ?_ ?_ ?_
   · rw [A.rsp, hR8]
     exact Prep.callee_le hn h1
   · rw [A.rsp, hR8]

@@ -180,7 +180,7 @@ theorem Opened.leaf_segOn (hm : Match (E.env rt stop) wEntry.S0 m') (hrsp : rspO
     { rt := E.leaf_rt P hS hm hrsp
       df := hm.df.trans P.df
       held := SegHeld.agree (E.segHeld P) hk fun p hp ↦ hag p (E.foot_eoff P hp)
-      consts := HintsConsts.of_agree P.hints.1 (fun p hp ↦ agRB p (.inl hp)) hN.1 hn' h1 h2
+      consts := HintsConsts.of_agree P.hints.1 hk (fun p hp ↦ agRB p (.inl hp)) hN.1 hn' h1 h2
       vtable := ⟨⟨P.hints.2.1.1.of_agree fun i hi ↦ agRB _ (.inr (.inl (inRange_off0 hi))),
         P.hints.2.1.2⟩, ca P.hints.2.2⟩
       constsOff := P.roOff.1

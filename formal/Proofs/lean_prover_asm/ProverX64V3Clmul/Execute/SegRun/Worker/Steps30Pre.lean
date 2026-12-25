@@ -632,7 +632,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp))))
     obtain ⟨r1, r2, r3, r4, -⟩ := stack_nums he
     have hF : workerFrame = 2096 := rfl
-    have h1 := hhc.of_agree (m' := d) (n' := c.S) (fun p hp ↦ same (cb p hp)) r1
+    have h1 := hhc.of_agree (m' := d) (n' := c.S) hmid.kept (fun p hp ↦ same (cb p hp)) r1
       (by rw [hrsp, r4]; omega) (by rw [hrsp, r4]; omega) (by rw [hrsp, r4]; omega)
     obtain ⟨hl, hf, hfa⟩ := h1
     refine ⟨⟨fun l hlm ↦ ⟨(hl l hlm).1, (hl l hlm).2.1, (hl l hlm).2.2.1, (hl l hlm).2.2.2.1,

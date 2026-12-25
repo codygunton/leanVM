@@ -145,7 +145,7 @@ theorem hintsConsts_mapped {σ : RtState} {n : Nat} (h : HintsConsts σ m n) {p 
     rw [this]; rfl
   · have hk : (p - addrOf Field.Inv.frobLabel).toNat < 6144 := hp
     set k := (p - addrOf Field.Inv.frobLabel).toNat with hkdef
-    have := h.2.1 (k / 2048) (by omega) (k % 2048 / 8) (by omega) (k % 8) (by simp; omega)
+    have := h.2.1.1 (k / 2048) (by omega) (k % 2048 / 8) (by omega) (k % 8) (by simp; omega)
     have e : addrOf Field.Inv.frobLabel + BitVec.ofNat 64 (2048 * (k / 2048)) +
         BitVec.ofNat 64 (8 * (k % 2048 / 8)) + BitVec.ofNat 64 (k % 8) = p := by
       rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
@@ -222,7 +222,7 @@ theorem SInv.memCallPre (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) :
       exact h.ro_same hP hca.1 (fun r hr ↦ (P.held.consts r hr).2) hca.2.1
         (fun r hr ↦ by
           rw [List.mem_singleton.mp hr]
-          exact ⟨P.constsOff.2, fun g hg b hb ↦ ((hTc g hg) b hb).2⟩)
+          exact ⟨P.constsOff.2.1, fun g hg b hb ↦ ((hTc g hg) b hb).2⟩)
         (hcO _ List.mem_cons_self).2 hca.2.2 hp hmap
   -- The vtable's word.
   have hv := P.vtable.1
@@ -238,7 +238,7 @@ theorem SInv.memCallPre (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) :
     apart_stack_of (h.bheld.pos b hb) (h.bheld.live b hb).2.2 fun q hq hs ↦ src_not_stack hs
       (h.src hP hb hq)
   refine ⟨h.rtPre_frame hP hr, h.df, by rw [hrN]; have := P.align; omega, h.held,
-    hintsConsts_keep P.consts (fun p hp hmap ↦ (hconst p hp hmap).1)
+    hintsConsts_keep P.consts h.step.frame.1 (fun p hp hmap ↦ (hconst p hp hmap).1)
       (fun p hp ↦ (hconst p hp (hintsConsts_mapped P.consts hp)).2) hT (by omega) (by omega)
       (by omega),
     ⟨⟨WordAt.of_agree hv.1 fun i hi ↦ (hvb i hi).1, hv.2⟩,

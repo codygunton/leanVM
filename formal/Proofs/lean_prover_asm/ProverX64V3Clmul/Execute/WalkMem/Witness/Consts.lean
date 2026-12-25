@@ -212,9 +212,27 @@ theorem constArea {S : Nat} (hS : S + 8 ≤ 0x40000000) {a : BitVec 64} {n : Nat
       simp only [roAddr, roBase] at *
       omega
 
+/-- **`__errno_location`'s GOT slot**: data memory off any stack of at most `0x40000000 - 8` bytes, below
+`TABLE`. -/
+theorem errnoSlot {S : Nat} (hS : S + 8 ≤ 0x40000000) : OnceErrnoSlot S wm ∧
+    Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8 := by
+  have e : (A rspA - BitVec.ofNat 64 S).toNat = rspA - S := toNat_A_sub (by decide) (by simp only [rspA]; omega)
+  have eg : (BitVec.ofNat 64 0xA068 : BitVec 64).toNat = 0xA068 := by decide
+  refine ⟨.of_apart (by exact wmem_mapped _ _) ?_ ?_ ?_, ?_⟩
+  · unfold NoWrap; rw [host_errno]; decide
+  · unfold NoWrap; rw [wm_rsp, e]; simp only [rspA]; omega
+  · unfold Apart
+    rw [wm_rsp, e, host_errno, eg]
+    simp only [rspA]
+    omega
+  · unfold Apart
+    rw [host_errno, addr_table]
+    right
+    addr
+
 /-- **The hints' callees' constants.** -/
 theorem hintsConsts {S : Nat} (hS : S + 8 ≤ 0x40000000) : HintsConsts wσ wm S := by
-  refine ⟨fun l hl ↦ ?_, frobAt, ?_⟩
+  refine ⟨fun l hl ↦ ?_, ⟨frobAt, errnoSlot hS⟩, ?_⟩
   · obtain ⟨i, hi, he⟩ := addr_lookup hl
     rw [he]
     refine ⟨bytesAt_sec (by omega) (by decide) fun o _ ↦ roByte_spill (.inr (by omega)),

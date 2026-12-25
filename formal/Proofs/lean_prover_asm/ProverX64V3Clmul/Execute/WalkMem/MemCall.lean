@@ -651,7 +651,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
           rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl) hp,
         of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).1 l hl, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hcs0.2.2
-      exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte (frob_mapped hcs0.2.1) hp,
+      exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte (frob_mapped hcs0.2.1.1) hp,
         of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).2, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hvo0
       exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte hvt0.1.1 hp,
@@ -876,7 +876,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
         hpb h1
     · exact H.frame_not_block h1 hp
   · -- The hints' constants.
-    obtain ⟨hl, hf, hfa⟩ := Hints.HintsConsts.of_agree (m' := m') (n' := c.S + 8) hcs0
+    obtain ⟨hl, hf, hfa⟩ := Hints.HintsConsts.of_agree (m' := m') (n' := c.S + 8) hcs0 hk
       (fun p hp ↦ by
         rcases hp with ⟨l, hl, hp⟩ | hp
         · exact (keepC _ (hLk l hl) p hp).1

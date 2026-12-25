@@ -208,7 +208,7 @@ theorem SwapRun.pre0 (R : SwapRun rt n σ σ' ma hm x Wm old new keep m m')
         exact hno h1 h2 h3, R.rt.2.2.2.2.2, fun l hl i hi hp ↦
         P.rt.2.2.2.2.2 l hl i hi ((hsr _).1 hp)⟩
     df := R.df
-    consts := Spread.hintsConsts_keep P.consts (fun p hp hs ↦ by
+    consts := Spread.hintsConsts_keep P.consts R.rt.1.2 (fun p hp hs ↦ by
         obtain ⟨h1, h2, h3, h4, h5⟩ := hcon p hp
         exact R.same ⟨h1, h3, h2⟩ (fun hw ↦ h4 (R.wm p hw)) h5) (fun p hp ↦ by
         obtain ⟨h1, h2, h3, h4, h5⟩ := hcon p hp
@@ -454,7 +454,7 @@ theorem MemCallPre0.descend {j : Nat} (P : MemCallPre0 rt (n + j) σ ma hm x tb 
     full := P.full_agree hfoot
     rt := KeccakGkr.RtPre.at_frame P.rt hfr (fun _ h ↦ h.elim) hr
     df := hdf
-    consts := P.consts.of_agree (fun p hp ↦ hag p
+    consts := P.consts.of_agree hk (fun p hp ↦ hag p
       (LogMissProof.HintsConsts.solid P.consts P.stack_noWrap hp).2.2) hT (by omega) (by omega)
         (by omega)
     vtable := ⟨⟨hvt.1.1.of_agree fun i hi ↦ hag _ (not_in_of_apart hvt.1.2 P.stack_noWrap hvt.2.2.1

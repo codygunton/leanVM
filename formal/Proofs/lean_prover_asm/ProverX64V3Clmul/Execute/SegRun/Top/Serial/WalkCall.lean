@@ -367,7 +367,9 @@ theorem walkPre_of {σ : RtState} {x : WalkState GPow} {es : List ProverAsm.Mode
       streamsLen := hp.streamsLen
       pos := hp.pos
       consts := ⟨⟨fun l hl => ⟨(hp.consts.1.1 l hl).1, (hp.consts.1.1 l hl).2.1,
-          hn.constArea_callee hr (hp.consts.1.1 l hl).2.2⟩, hp.consts.1.2.1,
+          hn.constArea_callee hr (hp.consts.1.1 l hl).2.2⟩,
+          ⟨hp.consts.1.2.1.1, hp.consts.1.2.1.2.1.frame (fun _ h => h) fun p h => hn.inStack_of_callee hr h,
+            hp.consts.1.2.1.2.2⟩,
           hn.constArea_callee hr hp.consts.1.2.2⟩, hp.consts.2.1,
         hn.constArea_callee hr hp.consts.2.2.1, hp.consts.2.2.2⟩
       cnts := hcnts

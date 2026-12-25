@@ -84,10 +84,19 @@ structure ExecOnceRo [Kraken.Labels] (σ : RtState) (d : DataMem) (stk : Region)
   offObjs : ∀ r ∈ execOnceRoRegions, ∀ o ∈ objs, Apart r.1 r.2 o.1 o.2
   offLive : ∀ r ∈ execOnceRoRegions, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2
 
+/-- **`__errno_location`'s GOT slot in place**: data memory that does not wrap around, off the stack `stk` and
+off `TABLE`. -/
+def ErrnoSlotAt [Kraken.Labels] (d : DataMem) (stk : Region) : Prop :=
+  Mapped d (gotAddr "__errno_location") 8 ∧ NoWrap (gotAddr "__errno_location") 8 ∧
+    Apart (gotAddr "__errno_location") 8 stk.1 stk.2 ∧
+    Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8
+
 /-- **The read-only data `segments::run` reads, where they lie**, the runtime at `σ`, the stack
 `stk`, the caller's objects `objs`: what they hold (`SegRunImage`), and each region of
 `segRunImageRegions` data memory, not wrapping around, apart from the GOT slots, none of the
-runtime's, apart from the stack, the objects, every live block and `TABLE`. -/
+runtime's, apart from the stack, the objects, every live block and `TABLE`. And the GOT slot of
+`__errno_location`, which `Once::call` loads (`ErrnoSlotAt`). Producer: the loaded image's GOT
+(`OnceErrnoSlot.of_loader`). -/
 structure ExecOnceStatics [Host] (σ : RtState) (d : DataMem) (stk : Region) (objs : List Region) :
     Prop where
   image : SegRunImage d
@@ -99,6 +108,7 @@ structure ExecOnceStatics [Host] (σ : RtState) (d : DataMem) (stk : Region) (ob
   offObjs : ∀ r ∈ segRunImageRegions, ∀ o ∈ objs, Apart r.1 r.2 o.1 o.2
   offLive : ∀ r ∈ segRunImageRegions, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2
   offTable : ∀ r ∈ segRunImageRegions, Apart r.1 r.2 (addrOf tableLabel) tableBytes
+  errno : ErrnoSlotAt d stk
   ro : ExecOnceRo σ d stk objs
 
 /-- The `i`th byte of a range that does not wrap around is in it. -/
@@ -145,6 +155,8 @@ theorem ExecOnceStatics.frame [Host] {σ σ' : RtState} {d d' : DataMem} {stk st
         · exact hap r (mI hr)
       offLive := fun r hr b hb ↦ (hlive b hb).elim (h.offLive r hr b) fun hap ↦ hap r (mI hr)
       offTable := h.offTable
+      errno := ⟨fun i hi ↦ hk _ (h.errno.1 i hi), h.errno.2.1, apart_regionIn h.errno.2.2.1 hstk,
+        h.errno.2.2.2⟩
       ro :=
         { tmpl := fun i hi ↦ by
             rw [hd _ (iR ⟨_, List.mem_cons_self, inRange_of_lt tnw hi⟩)]

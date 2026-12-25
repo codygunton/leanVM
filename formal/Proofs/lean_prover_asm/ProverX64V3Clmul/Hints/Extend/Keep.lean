@@ -132,7 +132,7 @@ theorem lk_not_gg {l : Label} (hl : l ∈ lookupLabels) {q : BitVec 64}
 /-- **No byte of `FROBENIUS` was given to the runtime.** -/
 theorem frob_not_gg {q : BitVec 64} (hq : InRange (addrOf Field.Inv.frobLabel) 6144 q) : ¬ Gg c q := by
   obtain ⟨hnw, -, hown⟩ := C.consts.2.2
-  have hmap := Field.Inv.frob_mapped C.consts.2.1
+  have hmap := Field.Inv.frob_mapped C.consts.2.1.1
   obtain ⟨i, hi, rfl⟩ := inRange_elim hq
   rintro (h | h | h | ⟨b, hb, h⟩)
   · exact not_inRange_of_apart hnw C.a_noWrap (C.frob _ List.mem_cons_self) hq h

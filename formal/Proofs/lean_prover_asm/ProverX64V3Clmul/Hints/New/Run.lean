@@ -173,7 +173,7 @@ theorem const_solid {p : BitVec 64} (hp : ConstByte p) :
       fun hs ↦ not_inRange_of_apart hnw (C.disj0.1 _ List.mem_cons_self) hap hp hs⟩
   · obtain ⟨hnw, hap, hown⟩ := C.consts.2.2
     obtain ⟨i, hi, rfl⟩ := inRange_elim hp
-    exact ⟨hown i hi, Field.Inv.frob_mapped C.consts.2.1 i hi,
+    exact ⟨hown i hi, Field.Inv.frob_mapped C.consts.2.1.1 i hi,
       fun hs ↦ not_inRange_of_apart hnw (C.disj0.1 _ List.mem_cons_self) hap hp hs⟩
 
 theorem const_not_fresh {p : BitVec 64} (hp : ConstByte p) : ¬ Fresh0 c p := by
@@ -475,7 +475,7 @@ theorem consts (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) :
   have hT := C.T; have htop := C.top; have hb := C.base_toNat
   have := c.N_eq; have := c.S_eq
   have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1312 := by rw [hr, hb]
-  have h := C.consts.of_agree (m' := d) (n' := c.S) (fun p hp ↦ ?_) hT (by omega) (by omega) (by omega)
+  have h := C.consts.of_agree (m' := d) (n' := c.S) cr.fr.1 (fun p hp ↦ ?_) hT (by omega) (by omega) (by omega)
   · exact HintsConsts.re h fun p hp ho ↦ C.const_not_fresh hp (cr.own_fresh ho)
   · obtain ⟨ho, hm, hs⟩ := C.const_solid hp
     exact cr.fr.get_eq ho (fun h ↦ h.elim (fun h ↦ hs (ExtendProof.scratchRet_of_scratch h))

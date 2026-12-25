@@ -402,7 +402,7 @@ theorem On.of_rows {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _) hG,
     ⟨?_, ?_, ?_, hco⟩, ?_, ?_, ?_⟩
-  · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+  · exact Hints.HintsConsts.of_agree hc hk (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
       · exact hfr _ _ (fun r hr ↦ (H.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
       · exact hfr _ _ (fun r hr ↦ (H.consts r hr).2) hc.2.2.1 p hp)

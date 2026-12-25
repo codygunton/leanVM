@@ -263,7 +263,7 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hcaps : h'.
     ⟨hfa.1, Nat.succ_pos _, fun p hp ↦ ⟨by
         have := hfa.2.2 _ hp
         rwa [unoff] at this,
-      mapped_byte (frob_mapped hfrob) hp⟩, fun q hq ↦ (H.consts q (oR q hq)).2⟩
+      mapped_byte (frob_mapped hfrob.1) hp⟩, fun q hq ↦ (H.consts q (oR q hq)).2⟩
   have vtSolid : Solid σ d o (addrOf vtableLabel + 32#64, 8) :=
     ⟨hvt.2, Nat.succ_pos _, fun p hp ↦ ⟨by
         have := hvo.2.2 _ hp

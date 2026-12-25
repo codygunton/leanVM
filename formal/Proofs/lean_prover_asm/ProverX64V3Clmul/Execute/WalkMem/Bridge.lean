@@ -1039,7 +1039,7 @@ theorem On.of_fixedFpNf {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : 
       fun _ h ↦ h.elim, ⟨?_, ?_, ?_, hco⟩, ?_,
     h.held.of_agreeFpNf hk hfp hnf fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 hp,
     h.slots.of_agree fun p hp ↦ hs p fun hw ↦ (hW p hw).2.2 hp⟩
-  · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+  · exact Hints.HintsConsts.of_agree hc hk (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
       · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
       · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hc.2.2.1 p hp)
@@ -1360,7 +1360,7 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
   have hm0r : (rspOf m0).toNat = c.R.toNat := by rw [h.rsp]
   refine ⟨⟨⟨by omega, by omega, fun i hi ↦ hk _ (by rw [e]; exact hmap i (by omega))⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hsc p (hsr p hp),
       hf.2.2.2.2.2, fun l hl i hi hp ↦ hgo l hl i hi (hsr _ hp)⟩, hdf, by omega, hH.memHeld,
-    Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+    Hints.HintsConsts.of_agree hc hk (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
       · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
       · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hc.2.2.1 p hp)

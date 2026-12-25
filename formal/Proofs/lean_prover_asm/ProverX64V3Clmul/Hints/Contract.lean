@@ -231,11 +231,14 @@ def ConstArea [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (a : Bi
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **The module's read-only constants**, for a call with `S` bytes of stack: each lookup's 16
-bytes (16-aligned), and `FROBENIUS`'s three tables, which `F64::inv` reads (`Field.Inv.InvPre`). -/
+bytes (16-aligned), and `FROBENIUS`'s three tables, which `F64::inv` reads (`Field.Inv.InvPre`); and the
+GOT slot of `__errno_location`, which `Once::call` loads when `bounded_dlog` builds `TABLE`: data memory off
+the stack (`OnceErrnoSlot`), apart from `TABLE`, whose `Once` word the call sets. -/
 def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
   (∀ l ∈ lookupLabels, BytesAt m.dmem (addrOf l) Field.Inv.spillBytes ∧
     (addrOf l).toNat % 16 = 0 ∧ ConstArea σ m S (addrOf l) 16) ∧
-    Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧
+    (Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧ OnceErrnoSlot S m ∧
+      Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8) ∧
     ConstArea σ m S (addrOf Field.Inv.frobLabel) 6144
 
 /-- `TABLE` is apart from a call's `n` bytes of stack and its return address. -/
@@ -259,10 +262,12 @@ def VtableOffStack [Kraken.Labels] (σ : RtState) (m : MachineData) (n : Nat) : 
   ConstArea σ m n (addrOf vtableLabel + 32#64) 8
 
 /-- The read-only constants of `HintsConsts` (each lookup's 16 bytes, `FROBENIUS`' 6144) are apart
-from `TABLE`, which the closure writes. -/
+from `TABLE`, which the closure writes, and so is the vtable's `call_mut` word, which `Once::call` loads
+after it sets `TABLE`'s `Once` word. -/
 def ConstsOffTable [Kraken.Labels] : Prop :=
   (∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes) ∧
-    Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes
+    Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes ∧
+    Apart (addrOf vtableLabel + 32#64) 8 (addrOf tableLabel) tableBytes
 
 /-- The regions `rs` are apart from `TABLE` and from the blocks of the table `tb` built, which a
 call of `bounded_dlog` may write. -/

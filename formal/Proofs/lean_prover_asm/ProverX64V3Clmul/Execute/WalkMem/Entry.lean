@@ -609,7 +609,7 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
       KeccakGkr.RtPre.at_frame (eS ▸ P.rt) hfr (fun _ h ↦ h.elim) hrspR, ⟨?_, ?_, ?_, hco⟩, ⟨?_, ?_⟩,
       hH, hslots⟩
     · rw [hRn]; have := P.align; omega
-    · exact HintsConsts.of_agree (n' := S + 8) hcs (fun p hp ↦ hag' p (P.const_off hp)) hN.1 (by rw [hR8]; omega)
+    · exact HintsConsts.of_agree (n' := S + 8) hcs hk' (fun p hp ↦ hag' p (P.const_off hp)) hN.1 (by rw [hR8]; omega)
         (by rw [hR8, hW]; omega) (by rw [hR8]; omega)
     · exact ⟨hvt.1.of_agree fun i hi ↦ hag' _ (P.vtable_off (inRange_off0 hi)), hvt.2⟩
     · exact hvo.of_stack (n' := S + 8) hN.1 (by rw [hR8]; omega) (by rw [hR8, hW]; omega)
