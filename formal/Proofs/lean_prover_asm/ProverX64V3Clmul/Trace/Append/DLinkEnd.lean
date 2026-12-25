@@ -77,6 +77,7 @@ theorem pool_not_pat (tb : Tbl) (h2 : 2 ≤ A.T) {q : BitVec 64}
   · exact hpre.pool_ne_it h2 (hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')) (eq_of_inRange_one h)
   · exact h
 
+omit hpre in
 /-- **The pool after the inline path's writes**: from `PoolAt` at `dE`, memory `d` kept and, at the
 `Pool`, the workers' array and the statics, as in `dE`. -/
 theorem poolAt_pat {dE d : DataMem} (hE : PoolAt A.p A.wp A.T dE) (hk : Kept dE d)
@@ -182,7 +183,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
         pfr := hfr
         it := hit }
     refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl⟩)
-    refine hpre.poolAt_pat (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
+    refine poolAt_pat (A := A) (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
     · have hp := hpre.pool_ds tb h2 hl hds (.inl hq)
       exact (hso q (hpre.pool_not_pat tb h2 (.inl hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
@@ -319,7 +320,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         it := hit }
     refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, hinv,
       hpre.jpre .xor hfin st.data rfl⟩)
-    refine hpre.poolAt_pat (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
+    refine poolAt_pat (A := A) (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
     · exact (hso q (hpre.pool_not_pat .xor h2 (.inl hq))).trans
         ((hP2 h2 q (.inl hq)).1.trans (hP2 h2 q (.inl hq)).2)
