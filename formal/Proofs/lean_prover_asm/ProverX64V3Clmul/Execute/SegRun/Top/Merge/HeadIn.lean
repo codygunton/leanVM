@@ -101,8 +101,8 @@ structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n 
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
         InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q
-  own : (ob, outBytes * gs.length) ∈ own
   sub : ∀ i < gs.length, obl i ⊆ own
+  own : (ob, outBytes * gs.length) ∈ own
   fresh : ∀ i < gs.length, ∀ x ∈ obl i, x ≠ (ob, outBytes * gs.length)
   apart : Disjoint (outsBlocks obl gs.length)
   base : WordAt d (c.R + 24#64) 8 ob.toNat
@@ -251,8 +251,8 @@ variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr
 omit [Host] in
 /-- The comparison of two words. -/
 theorem eq64_apply (a b : BitVec 64) :
-    NativeRustcX64.Sym.CmpOp.apply .eq .W64 a b = decide (a = b) := by
-  simp only [NativeRustcX64.Sym.CmpOp.apply, NativeRustcX64.Sym.low_W64]
+    CmpOp.apply .eq .W64 a b = decide (a = b) := by
+  simp only [CmpOp.apply, NativeRustcX64.Sym.low_W64]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
 
 /-! ## A leaf on frame words -/
@@ -278,7 +278,7 @@ theorem frameW_off (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below 
   have hw2 := hav w hw
   have e1 := ha w.1 (by omega)
   have e2 := ha (o + i) (by omega)
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1,
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1,
     BitVec.add_assoc, ← BitVec.ofNat_add, e2] at hin
   clear e1 e2 ha
   omega
@@ -493,7 +493,7 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
   · obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
     refine ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.le, hM.merged, hM.fits,
       hM.objs.step hL hso h.env.1 (fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)) hS,
-      hM.outs_agree fun i hi q hq ↦ ?_, hM.own, hM.sub, hM.fresh, hM.apart,
+      hM.outs_agree fun i hi q hq ↦ ?_, hM.sub, hM.own, hM.fresh, hM.apart,
       fw hM.base (by decide) (by decide), fw hM.stop (by decide) (by decide),
       fw hM.num (by decide) (by decide), fw hM.cap (by decide) (by decide)⟩
     rcases hq with hq | hq | hq | hq
@@ -786,7 +786,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
     · have hbl : ∀ r ∈ bl, r ∈ σ.live := fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)
       have hob : (ob, outBytes * gs.length) ∈ own := by rw [hlen]; exact hS.1
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
-        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hob, by rw [hlen]; exact hS.2.1,
+        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, by rw [hlen]; exact hS.2.1, hob,
         by rw [hlen]; exact hK.fresh, by rw [hlen]; exact hK.apart, q24, by rw [hlen]; exact q104,
         by rw [hlen]; exact q16, by rw [hlen]; exact q192⟩
       have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg).1

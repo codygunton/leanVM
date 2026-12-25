@@ -196,7 +196,7 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
         rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := 176 + 8) (by decide),
           Nat.mod_eq_of_lt (by omega)]
       unfold NoWrap at hnw
-      rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1]
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1]
       dsimp only at h1 h2 ⊢
       omega
     · have h := ProverX64V3Clmul.Execute.Ends.Match.word_written hM (ws := [(0, 184, 8, .load 0 944 8)])

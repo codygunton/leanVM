@@ -139,7 +139,7 @@ theorem within_words {env : Env} {S : SState} {m : MachineData} (hM : Match env 
   have e1 : (c.R + BitVec.ofNat 64 w.1).toNat = (c.R - 8#64).toNat + (w.1 + 8) := by
     rw [← frame_add c w.1, BitVec.toNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (a := w.1 + 8) (by omega), Nat.mod_eq_of_lt (by omega)]
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1]
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1]
   omega
 
 /-- **A word a leaf wrote** in the frame, of value `v`. -/
@@ -299,7 +299,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
         Nat.mod_eq_of_lt (a := t + 8) (by omega), Nat.mod_eq_of_lt (by omega)]
     have e1 := ea w.1 (by omega)
     have e2 := ea (o + j) (by omega)
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1,
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1,
       BitVec.add_assoc, ← BitVec.ofNat_add, e2] at hin
     omega
   -- an output's bytes are off the frame
@@ -316,7 +316,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
     have e2 : (slot ob i + BitVec.ofNat 64 j).toNat = ob.toNat + 584 * i + j := by
       rw [BitVec.toNat_add, BitVec.toNat_ofNat, hs1, Nat.mod_eq_of_lt (a := j) (by omega),
         Nat.mod_eq_of_lt (by omega)]
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1, e2] at hin
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1, e2] at hin
     omega
   intro m
   induction m with
@@ -483,7 +483,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
           Nat.mod_eq_of_lt (a := t + 8) (by omega), Nat.mod_eq_of_lt (by omega)]
       have e1 := ea w.1 (by omega)
       have e2 := ea (o + j) (by omega)
-      rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; rw [e1]; omega), e1,
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1,
         BitVec.add_assoc, ← BitVec.ofNat_add, e2] at hin
       omega
     have ev8 : (Sym.bin .mul .W64 nnS (.lit 8)).eval env = BitVec.ofNat 64 (8 * min nc nd) := by

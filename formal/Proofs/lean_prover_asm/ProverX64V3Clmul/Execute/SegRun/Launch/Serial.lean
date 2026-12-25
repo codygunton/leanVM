@@ -49,7 +49,7 @@ open ProverX64V3Clmul.Execute.SegRun (WorkerPre WorkerRoom WorkerEnv WorkerW Wor
   workerFrame WalkKit cellAddr outBytes KitFixups)
 open ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun.Top
-open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre)
 open ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)

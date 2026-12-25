@@ -322,7 +322,7 @@ theorem countsSpec [Host] (c : Ctx) : CountsSpec c := by
   · obtain ⟨b, hb, e, he, hle⟩ := hcnt k hk x hx
     have hbk := (hbl k hk b hb).2.2.1
     have h1 := hreg he hle hbk hq
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; omega)] at h1
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h1
     omega
 
 end

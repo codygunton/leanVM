@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun (WorkerEnv WorkerW SegRan SegDone WalkKit cellAddr slot outBytes
   KitFixups)
 open ProverX64V3Clmul.Execute.SegRun.Top
-open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre)
 open ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)

@@ -604,7 +604,7 @@ theorem call_leaf {env : Env} {m : MachineData} (hwf : env.WFRo)
     rw [hb0] at hb
     cases hb
     unfold NoWrap at hnw
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap; omega)]
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
     change (c.R - 8#64).toNat + 0 ≤ q.toNat at h1
     change q.toNat < (c.R - 8#64).toNat + 0 + 8 at h2
     omega
