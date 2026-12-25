@@ -252,7 +252,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
-  refine ⟨⟨⟨hinv', hla', hgs'⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
+  refine ⟨⟨⟨hinv', hla', hgs'.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hr.kept q hq)⟩, hkeep, fun q hq ↦ ?_, fun q hq ↦ ?_, hsub, fun hp ↦ ?_⟩
   · obtain ⟨h1, h2, h3⟩ := hr.lowOk q hq
     exact ⟨hsv.2 q h1, hown q h1 h2, hnl q h1 h2 h3⟩
@@ -1636,7 +1636,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   have hHd : ∀ {o i : Nat}, o + i < 24 → hdr X.hb (X.hb + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun h ↦ by unfold hdr; rw [add_ofNat_add_ofNat]; exact inRange_off0 h (by decide)
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
-  refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
+  refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
     fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_,
     fun _ h1 h2 ↦ absurd h2 (by omega), hstay, fun q ho ↦ ?_, fun b hb hb0 q hq ↦ ?_, fun q hq ↦ ?_,
