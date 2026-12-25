@@ -4,16 +4,19 @@ public import ProverAsm.Transcript.X64Tier.Grind.Spec
 public import ProverAsm.Transcript.X64Tier.IntoProof
 public import ProverAsm.Transcript.X64Tier.Duplex
 public import ProverAsm.Transcript.X64Tier.GrindClaim
+public import ProverAsm.Transcript.X64Tier.Observe
+public import ProverAsm.Transcript.X64Tier.SampleVec.Run
 public import ProverAsm.Keccak.X64.FirstNonce
 public import ProverAsm.Runtime.X64.ReserveFs
 public import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
 /-!
-# `grind`'s and `into_proof`'s callees from the runtime's contracts
+# The transcript entries' callees from the runtime's contracts
 
-`grind_spec` and `intoProof_spec` take their callees' contracts as hypotheses (`GrindCallees`,
-`ReserveSpec` and `FreeSpec`). Here each callee's contract comes from the end statements'
+The transcript entries' proofs take their callees' contracts as hypotheses: `grind_spec` (`GrindCallees`),
+`intoProof_spec` (`ReserveSpec`, `FreeSpec`), `observe_spec` (`DuplexSpec`) and `sampleVec_spec` (`MallocSpec`,
+`DuplexSpec`). Here each callee's contract comes from the end statements'
 `RuntimeContracts rt S0 Sw tb cell off` and the placed code of the callees that the pinned prover
 holds:
 
@@ -26,8 +29,9 @@ holds:
   (`grind_claim_spec`) from their placed code.
 
 What stays a hypothesis: the placement of each function's code on the host, as the `Theorems`
-records take `placed`, and the stack bounds `S0 + 80 ≤ S`, `S ≤ Sw` and, for `grind`,
-`grindClaimStack ≤ S`.
+records take `placed`, and the stack bounds: `S0 + 80 ≤ S` where `do_reserve_and_handle` is called,
+`S ≤ Sw` and `grindClaimStack ≤ S` for `grind`, and `sample_vec`'s frame above `S0` and above
+`duplex`'s stack.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Callees
@@ -85,11 +89,29 @@ theorem intoProof_spec_of_runtime {ki kr kf : Nat}
   obtain ⟨⟨-, -, -, -, -, -, -, -, hF, -⟩, -⟩ := hC
   exact IntoProof.intoProof_spec hpi rt S hR (FreeSpec.up hF (by omega))
 
+/-- **`observe` meets its contract** on the placed code: its one callee is `duplex`. -/
+theorem observe_spec_placed {ko kd : Nat}
+    (hpo : Placed ProverX64V3Clmul.Transcript.FiatShamirStateObserve.code ko)
+    (hpd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd) : ObserveSpec :=
+  Observe.observe_spec hpo (Duplex.duplex_spec hpd)
+
+/-- **`sample_vec` meets its contract at a call site** (`SampleVec.CallSpec`) on the placed code, under
+the runtime's contracts. -/
+theorem sampleVec_spec_of_runtime {kv kd : Nat}
+    (hpv : Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv)
+    (hpd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
+    (hC : RuntimeContracts rt S0 Sw tb cell off) (hS0 : S0 + SampleVec.frameSize ≤ S)
+    (hSd : duplexStack + SampleVec.frameSize ≤ S) : SampleVec.CallSpec rt S := by
+  obtain ⟨⟨-, -, -, -, hM, -⟩, -⟩ := hC
+  exact SampleVec.sampleVec_spec hpv hM (Duplex.duplex_spec hpd) hS0 hSd
+
 end
 
 #guard_axioms reserve_of_runtime
 #guard_axioms grindCallees_of_runtime
 #guard_axioms grind_spec_of_runtime
 #guard_axioms intoProof_spec_of_runtime
+#guard_axioms observe_spec_placed
+#guard_axioms sampleVec_spec_of_runtime
 
 end ProverAsm.Transcript.X64Tier.Callees
