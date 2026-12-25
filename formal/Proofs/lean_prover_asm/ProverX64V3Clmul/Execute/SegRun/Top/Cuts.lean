@@ -500,9 +500,10 @@ owning its blocks `obl i` (`KS.Heap`) and holding its fixups (`SegFixupsAt`, of 
 `OutAt`); the merge's frame words (`24` the outputs' base, `104` their end, `16`, `72`, `424` `L`,
 `240` `j`, `176` output `j`; the prediction at `328`, its copies at `480`, `256`, `224`, `312`,
 `952`, `248`, `896`, `696`, `700`, `692`; the bounds at `112`, `80`); the callees' environment
-(`RunEnv`, `ArgsEnv`). What each output's fixups read (`SegFixupsReads`) is its slot's bytes or
-its blocks `obl i`: produced where `SegFixupsAt` is first established (`SegDone`, from the segment
-worker's postcondition; ProofSegC's part (c)) and carried with `SegFixupsAt`. -/
+(`RunEnv`, `ArgsEnv`). What each output's fixups read (`SegFixupsReads`) is its slot's bytes, its
+blocks `obl i` or the kit's read-only data (`KS.ro`: the empty overlay's static group): produced
+where `SegFixupsAt` is first established (`SegRanFix`, from the segment worker's postcondition;
+ProofSegC's part (c)) and carried with `SegFixupsAt`. -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -549,7 +550,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
         g'.2.2 (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
     (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧

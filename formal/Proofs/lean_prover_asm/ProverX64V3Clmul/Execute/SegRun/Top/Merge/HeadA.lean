@@ -104,7 +104,7 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
         (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
     (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
@@ -263,7 +263,8 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
         obtain ⟨⟨x, hO, hx⟩, hH, fx, fp, ctrl, tt, cp, nch, addr, hF, hin⟩ := ho
         exact ⟨⟨x, outAt_keep hi hH hO (hagO i hi), hx⟩, heap_keep hi hH (hagO i hi), fx, fp,
           ctrl, tt, cp, nch, addr,
-          fixups_keep hi hF hin fun x hx ↦ hagO i hi x (hx.elim .inl fun h ↦ .inr (.inl h)), hin⟩
+          fixups_keep hi hF hin fun x hx ↦ hagO i hi x
+            (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
       · -- `240`: the leaf's `j + 1`, kept by the call
         exact WordAt.of_agree h240 fun i hi ↦ hfr12 _ (hso.frame_hi (by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]

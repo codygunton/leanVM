@@ -154,15 +154,16 @@ theorem heap_keep {d d' : DataMem} {ob : BitVec 64} {i L : Nat} (hi : i < L) {g 
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hag _ (.inl (slot_in hi (by unfold outBytes; omega)))
 
-/-- **An output's fixups stay** where memory agrees on the outputs' block and its blocks, what
-they read being the slot's bytes or its blocks. -/
+/-- **An output's fixups stay** where memory agrees on the outputs' block, its blocks and the
+kit's read-only data, what they read being the slot's bytes, its blocks or the kit's data. -/
 theorem fixups_keep {d d' : DataMem} {ob : BitVec 64} {i L : Nat} (hi : i < L)
     {s : Segment} {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64}
     {nch : Nat → Nat} {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)} {bl : List Region}
     (hF : SegFixupsAt d (slot ob i) s fp ctrl t cp nch addr l)
     (hin : ∀ q, SegFixupsReads (slot ob i) fp ctrl s.fixups.size t.mask cp nch q →
-      InRange (slot ob i) outBytes q ∨ InRegions bl q)
-    (hag : ∀ p, InRange ob (outBytes * L) p ∨ InRegions bl p → d'.get? p = d.get? p) :
+      InRange (slot ob i) outBytes q ∨ InRegions bl q ∨ InRegions c.KS.ro q)
+    (hag : ∀ p, InRange ob (outBytes * L) p ∨ InRegions bl p ∨ InRegions c.KS.ro p →
+      d'.get? p = d.get? p) :
     SegFixupsAt d' (slot ob i) s fp ctrl t cp nch addr l :=
   SegFixupsAt.of_agree hF fun q hq ↦
     (hin q hq).elim (fun h ↦ hag q (.inl (slot_sub hi h))) fun h ↦ hag q (.inr h)

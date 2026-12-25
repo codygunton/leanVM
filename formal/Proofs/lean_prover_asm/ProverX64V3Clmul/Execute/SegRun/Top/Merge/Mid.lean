@@ -203,13 +203,13 @@ structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
     c.KS.Heap d (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1 g'.2.2 (obl i) ∧
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-        InRange (slot ob i) outBytes q ∨ InRegions (obl i) q
+        InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q
   out : (∃ x : OutHdrs, OutAt d (slot ob j) x gj ∧ x.seg.seedCtrl.toNat % 16 = 0 ∧
       x.seg.overCtrl.toNat % 16 = 0 ∧ x.seg.linkCtrl.toNat % 16 = 0) ∧
     c.KS.Heap d (slot ob j) (slot ob j + 288#64) (slot ob j + 560#64) gj.1 gj.2.1 gj.2.2 (obl j) ∧
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob j) gj.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob j) fp ctrl gj.2.1.fixups.size tt.mask cp nch q →
-        InRange (slot ob j) outBytes q ∨ InRegions (obl j) q
+        InRange (slot ob j) outBytes q ∨ InRegions (obl j) q ∨ InRegions c.KS.ro q
   blocks : (ob, outBytes * gs.length) ∈ own ∧ ∀ i < gs.length, obl i ⊆ own
   words : WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
