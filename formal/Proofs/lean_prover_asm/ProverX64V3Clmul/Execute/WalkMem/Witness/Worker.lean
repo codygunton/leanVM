@@ -593,8 +593,14 @@ theorem segPool_sec : ∀ r ∈ SegWalk.segPoolRegions, ∃ j < 37, j ≠ 19 ∧
       · exact at_ addr_cacheRehashPool (by decide) (by decide) (by decide)
   · simp only [HashTable.poolRegions, SegWalk.segConsts, List.map_cons, List.map_nil,
       List.mem_cons, List.not_mem_nil, or_false] at hr
-    subst hr
-    exact at_ addr_segConst (by decide) (by decide) (by decide)
+    rcases hr with rfl | rfl | rfl
+    · exact at_ addr_segConst (by decide) (by decide) (by decide)
+    · refine ⟨9, by decide, by decide, ?_⟩
+      show InSec 9 (addrOf HashTable.linksPoolLabel, _)
+      rw [addr_linksRehashPool]; exact inSec_link (by decide) (by decide)
+    · refine ⟨9, by decide, by decide, ?_⟩
+      show InSec 9 (addrOf SegWalk.overRehashPoolLabel, _)
+      rw [addr_overRehashPool]; exact inSec_link (by decide) (by decide)
 
 /-- The sections of `walkConsts` and `segConsts`: `KECCAK`'s tables (`7`–`9`, `place_value`'s pools
 in `9`'s slot), the lookups
@@ -913,10 +919,16 @@ theorem segConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Na
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, ConstArea wσ (wwm hi) (S + workerFrame) r.1 r.2 := by
   refine ⟨fun q hq ↦ ?_, fun r hr ↦ (constOk hS hhi (List.mem_append_right _ hr)).1⟩
   simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
-  subst hq
-  show BytesAt wmem (addrOf ".LCPI520_1") _ ∧ (addrOf ".LCPI520_1").toNat % 16 = 0
-  rw [addr_segConst]
-  exact ⟨wkBytes (j := 36) (by omega) (by omega) rfl (by decide), by decide⟩
+  rcases hq with rfl | rfl | rfl
+  · show BytesAt wmem (addrOf ".LCPI520_1") _ ∧ (addrOf ".LCPI520_1").toNat % 16 = 0
+    rw [addr_segConst]
+    exact ⟨wkBytes (j := 36) (by omega) (by omega) rfl (by decide), by decide⟩
+  · show BytesAt wmem (addrOf HashTable.linksPoolLabel) _ ∧
+      (addrOf HashTable.linksPoolLabel).toNat % 16 = 0
+    rw [addr_linksRehashPool]; exact linkPool_w (k := 1) (by decide) rfl (by decide)
+  · show BytesAt wmem (addrOf SegWalk.overRehashPoolLabel) _ ∧
+      (addrOf SegWalk.overRehashPoolLabel).toNat % 16 = 0
+    rw [addr_overRehashPool]; exact linkPool_w (k := 2) (by decide) rfl (by decide)
 
 theorem errConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} : ErrConstsAt wσ (wwm hi) (S + workerFrame) ∧
     ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb errConstRegions := by
@@ -934,7 +946,7 @@ theorem keccakConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi :
   have km : ∀ {r : Region}, r ∈ SegRun.keccakRoRegions →
       r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts := fun hr ↦
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr)))
-  refine ⟨by rw [wwm_dmem]; exact Witness.walkConsts.2.2.2.2, fun r hr ↦ (constOk hS hhi (km hr)).1,
+  refine ⟨by rw [wwm_dmem]; exact Witness.walkConsts.2.2.2.2.1, fun r hr ↦ (constOk hS hhi (km hr)).1,
     fun tb htb r hr ↦ (constOk hS hhi (km hr)).2.2.2 tb htb r (List.mem_singleton_self _)⟩
 
 theorem roApart_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →

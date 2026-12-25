@@ -329,7 +329,7 @@ theorem roData_pos [Kraken.Labels] : ∀ r ∈ roData, 0 < r.2 := by
   intro r hr
   simp only [roData, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil,
     or_false] at hr
-  rcases hr with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩
+  rcases hr with (⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩
   · rcases t with _ | _ | t <;> simp [jtSize]
   all_goals first
     | exact keccakRoLabels_pos q hq

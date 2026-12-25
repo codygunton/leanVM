@@ -217,10 +217,22 @@ def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `Mem::link` -/
 
-/-- **`Mem::link(self, a, b)`** (RDI, ESI, EDX; `execute.rs:633`): the model's `link`. -/
+/-- **`Mem::link`'s constant pools** (`memLinkPools`), for a call with `S` bytes of stack on the
+regions `rs`: their bytes, 16-aligned, read-only data off the stack and off `TABLE`'s memory
+(`Mem::grow` may write it), none the runtime's, apart from `rs`. -/
+def LinkPoolsOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List Region)
+    (tb : Option GPowHdr) : Prop :=
+  ProverAsm.Runtime.HashTable.PoolsAt m.dmem memLinkPools ∧
+    OffTable tb (ProverAsm.Runtime.HashTable.poolRegions memLinkPools) ∧
+    ∀ r ∈ ProverAsm.Runtime.HashTable.poolRegions memLinkPools, ConstArea σ m S r.1 r.2 ∧
+      ∀ q ∈ rs, Apart r.1 r.2 q.1 q.2
+
+/-- **`Mem::link(self, a, b)`** (RDI, ESI, EDX; `execute.rs:633`): the model's `link`. The code reads
+its constant pools (`LinkPoolsOk`). -/
 def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! memLinkLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m)
+    (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧
+      LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
       (fun _ ↦ False) [] (fun _ _ ↦ True) m m')
 

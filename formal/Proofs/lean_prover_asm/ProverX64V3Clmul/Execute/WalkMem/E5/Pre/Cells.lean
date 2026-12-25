@@ -188,7 +188,7 @@ theorem cell_wf (h : On c s L m) : (cellEnv c m).WFRo := by
 `KeccakConsts`, RBX `4 j`. -/
 theorem cell_match (h : On c s L m) {j : Nat} (hrbx : reg m .rbx = BitVec.ofNat 64 (4 * j)) :
     Match (cellEnv c m) (sCellAt j) m := by
-  have hK := h.held.wconsts.2.2.2.2.1
+  have hK := h.held.wconsts.2.2.2.2.1.1
   have hb5 : (cellEnv c m).base 5 = addrOf cellPartsLabel := E1.env_base5
   refine h.handler_match (fun l hl ↦ ?_) (fun q hq ↦ by cases hq) (fun q hq ↦ ?_) (fun w hw i hi ↦ ?_)
     (fun q hq ↦ by cases hq)

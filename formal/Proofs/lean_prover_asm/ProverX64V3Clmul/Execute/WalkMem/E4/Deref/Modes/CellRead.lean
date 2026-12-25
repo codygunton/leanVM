@@ -299,7 +299,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     have hbN : (BitVec.ofNat 64 b).toNat = b := E1.toNat_ofNat_lt (by omega)
     refine H'.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.grow b) (rt := fun _ _ ↦ True)
       hpl h0 hwg hSg hpc' (hgrow s.σ s.hm s.mem s.tb)
-      (fun m1 hr hpre ↦ ⟨by rw [hr .rdi (by decide), hrdi']; exact hpre,
+      (fun m1 hr _ _ hpre ↦ ⟨by rw [hr .rdi (by decide), hrdi']; exact hpre,
         by rw [hr .rsi (by decide), hrsi', hbN]; exact hb,
         by rw [hr .rsi (by decide), hrsi', hbN]; exact hle⟩)
       (fun m1 m'' hr hq ↦ by

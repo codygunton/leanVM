@@ -431,7 +431,7 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
             (by decide) _ h)
   have htabs : ProverAsm.Statement.TablesAt st1.data c.S SegWalk.placeValueTables := fun t ht ↦ by
     have hq := hpoolR t ht
-    have hpvT := hon.held.wconsts.2.2.2.2.2.2.2 t ht
+    have hpvT := hon.held.wconsts.2.2.2.2.1.2.2.2 t ht
     refine ⟨⟨fun i hi ↦ (pool t ht i hi).1.trans (hpvT.1 i hi), hpvT.2⟩,
       ⟨fun i hi ↦ hk1 _ ((hon.held.roOk _ hq).1 i hi), (hon.held.roOk _ hq).2.1, ?_⟩⟩
     show Apart (addrOf t.1) t.2.length (rspOf st1.data - BitVec.ofNat 64 c.S) (c.S + 8)

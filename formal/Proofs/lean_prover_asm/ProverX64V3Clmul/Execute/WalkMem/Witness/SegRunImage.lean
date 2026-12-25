@@ -166,7 +166,8 @@ theorem appendRoAt_w : ExecOnce.AppendRoAt wmem := by
     refine srWord (k := 13) (o := 8) (toNat_sr (k := 13) (o := 8) (by decide) (by decide))
       (by decide) (by decide) (by decide) fun i hi ↦ ?_
     rw [srByte, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega)]
     simp [wb]
 
 /-- **`segments::run`'s other read-only objects.** -/

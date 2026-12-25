@@ -100,6 +100,14 @@ def fmtSecs : List (Label × Nat) := [(fmtDigitsLabel, 200), (strWriteVtLabel, 3
 /-- `fmtSecs`' constant `k`: in section `21`'s slot past `Stream::pop`'s templates, `256` bytes apart. -/
 abbrev fmtAddr (k : Nat) : Nat := roAddr 21 + 0x400 + 0x100 * k
 
+/-- `Mem::link`'s pool, and those of the links' and the overlay's `reserve_rehash` (`segConsts`' last
+two, `memLinkPools`). -/
+def linkSecs : List (Label × Nat) :=
+  [(memLinkPoolLabel, 16), (HashTable.linksPoolLabel, 16), (SegWalk.overRehashPoolLabel, 16)]
+
+/-- `linkSecs`' pool `k`: in section `9`'s slot past `srSecs`' objects, `64` bytes apart. -/
+abbrev linkAddr (k : Nat) : Nat := srAddr (20 + k)
+
 /-- `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT`, as in `LibcWitness.spec`. -/
 def staticSecs : List (Label × List UInt8) :=
   [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
@@ -108,7 +116,7 @@ def staticSecs : List (Label × List UInt8) :=
 /-- The witness's functions and sections: `LibcWitness.spec`'s, `ExecuteMem.code`, `walk::<Segment>`
 (`SegmentsSegment.code`), the segment worker (`ExecuteRunClosure0.code`), the fixups' trampoline
 (`ExecuteRunClosure02.code`, whose labels the fixups' jump table reaches), `roSecs`, `place_value`'s
-pools, `srSecs`, `popSecs` and `fmtSecs`. -/
+pools, `srSecs`, `popSecs`, `fmtSecs` and `linkSecs`. -/
 def spec : X64ElfSpec where
   codeFns := [("libc", libc), (Common.Memcpy.entryLabel, Common.Memcpy.code),
     (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code),
@@ -119,7 +127,8 @@ def spec : X64ElfSpec where
     (placeValueRoLabels.map (fun s ↦ (s.1, List.replicate s.2 0)) ++
       srSecs.map (fun s ↦ (s.1, List.replicate s.2 0)) ++
       popSecs.map (fun s ↦ (s.1, List.replicate s.2 0)) ++
-      fmtSecs.map fun s ↦ (s.1, List.replicate s.2 0))
+      fmtSecs.map (fun s ↦ (s.1, List.replicate s.2 0)) ++
+      linkSecs.map fun s ↦ (s.1, List.replicate s.2 0))
   gotSyms := []
   hiddenSyms := []
 
@@ -127,13 +136,14 @@ def spec : X64ElfSpec where
 at `0x480000`, the segment worker at `0x500000` and the fixups' trampoline at `0x580000`, every
 instruction, alignment and no-op 4 bytes; the sections at `roAddr`, `place_value`'s pools at
 `pvAddr`, `srSecs` at `srAddr`, `popSecs` at `popAddr`, `fmtSecs` at
-`fmtAddr`; `LibcWitness.lay`'s GOT. -/
+`fmtAddr`, `linkSecs` at `linkAddr`; `LibcWitness.lay`'s GOT. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000, 0x580000]
   instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
   rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr ++
     ((List.range placeValueRoLabels.length).map pvAddr ++ (List.range srSecs.length).map srAddr ++
-      (List.range popSecs.length).map popAddr ++ (List.range fmtSecs.length).map fmtAddr)
+      (List.range popSecs.length).map popAddr ++ (List.range fmtSecs.length).map fmtAddr ++
+      (List.range linkSecs.length).map linkAddr)
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness

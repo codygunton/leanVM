@@ -301,18 +301,31 @@ def lcpi1Label : Label := ".LCPI484_1"
 /-- `.LCPI484_0`'s bytes. -/
 def lcpi0Bytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
 
+/-- `Mem::link`'s constant pool, `.LCPI505_0` (`.zero 8; .quad -1`), its `vmovdqa` of the links'
+`growth_left` and `items`. -/
+def memLinkPoolLabel : Label := ".LCPI505_0"
+
+/-- The constant pools `Mem::link` and the links' `reserve_rehash` it calls read. -/
+def memLinkPools : List (Label × List UInt8) :=
+  [(memLinkPoolLabel, SegWalk.poolBytes),
+    (ProverAsm.Runtime.HashTable.linksPoolLabel,
+      List.replicate 16 ProverAsm.Runtime.HashTable.ctrlDeleted)]
+
 /-- The read-only data the walk reads besides the plan: the jump tables, the hints' names' tables,
-the product's lookups, the Keccak handler's tables (`keccakRoLabels`). -/
+the product's lookups, `Mem::link`'s pools (`memLinkPools`), the Keccak handler's tables
+(`keccakRoLabels`). -/
 def roData [Kraken.Labels] : List Region :=
   (List.range 3).map (fun t ↦ (addrOf (jtLabel t), 4 * jtSize t)) ++
     [(addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64), (addrOf lcpi0Label, 16),
-      (addrOf lcpi1Label, 16)] ++ keccakRoLabels.map fun q ↦ (addrOf q.1, q.2)
+      (addrOf lcpi1Label, 16), (addrOf memLinkPoolLabel, 16),
+      (addrOf ProverAsm.Runtime.HashTable.linksPoolLabel, 16)] ++ keccakRoLabels.map fun q ↦ (addrOf q.1, q.2)
 
-/-- **The walk's own read-only data's bytes**: the product's lookups (16-aligned) and the Keccak
-handler's tables. -/
+/-- **The walk's own read-only data's bytes**: the product's lookups (16-aligned), the Keccak
+handler's tables and `Mem::link`'s pools. -/
 def WalkConsts [Kraken.Labels] (d : DataMem) : Prop :=
   BytesAt d (addrOf lcpi1Label) Field.Inv.spillBytes ∧ (addrOf lcpi1Label).toNat % 16 = 0 ∧
-    BytesAt d (addrOf lcpi0Label) lcpi0Bytes ∧ (addrOf lcpi0Label).toNat % 16 = 0 ∧ KeccakConsts d
+    BytesAt d (addrOf lcpi0Label) lcpi0Bytes ∧ (addrOf lcpi0Label).toNat % 16 = 0 ∧ KeccakConsts d ∧
+    ProverAsm.Runtime.HashTable.PoolsAt d memLinkPools
 
 /-- **The links' table's static empty group**, where the table is empty (`mask = 0`, its control
 pointer at `696`): hashbrown's 16 `EMPTY` bytes, read-only data the runtime does not own, apart from

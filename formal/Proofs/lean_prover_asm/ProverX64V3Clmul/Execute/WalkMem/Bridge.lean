@@ -586,14 +586,20 @@ theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k) (hk : Kept d d')
 /-- **The walk's constants stay** where memory agrees on the read-only data. -/
 theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
     (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : WalkConsts d' := by
-  obtain ⟨h1, a1, h0, a0, hk⟩ := h
+  obtain ⟨h1, a1, h0, a0, hk, hp⟩ := h
   have hb : ∀ {l : Label} {bs : List UInt8}, (addrOf l, 16) ∈ roData → bs.length = 16 →
       BytesAt d (addrOf l) bs → BytesAt d' (addrOf l) bs := fun hq hl hb ↦
     ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun i hi ↦ hag _ ⟨_, hq, inRange_off0 (by omega)⟩
   refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0,
-    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩⟩
-  simp only [roData, List.mem_append, List.mem_map]
-  exact .inr ⟨_, ho, rfl⟩
+    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩,
+    fun p hpm ↦ ⟨?_, (hp p hpm).2⟩⟩
+  · simp only [roData, List.mem_append, List.mem_map]
+    exact .inr ⟨_, ho, rfl⟩
+  · have hpb := (hp p hpm).1
+    simp only [memLinkPools, List.mem_cons, List.not_mem_nil, or_false] at hpm
+    rcases hpm with rfl | rfl
+    · exact hb (l := memLinkPoolLabel) (by simp [roData]) rfl hpb
+    · exact hb (l := ProverAsm.Runtime.HashTable.linksPoolLabel) (by simp [roData]) rfl hpb
 
 
 /-- A byte of element `i < cap` of a `Vec`'s elements is in its block. -/
