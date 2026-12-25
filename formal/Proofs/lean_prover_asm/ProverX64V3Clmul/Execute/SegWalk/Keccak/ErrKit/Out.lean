@@ -287,7 +287,7 @@ theorem err_out_core (H : OpPre c) (L : LanesPre c la hk ks)
         (A.keep p hpF hfw)
       r15 := hr15E }
   -- The body after the call, at the exit.
-  obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hbody.of_same hsame
+  obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hhk, hst⟩ := hbody.of_same hsame
   have hrsp0 : rspOf m = rspOf c.m0 := A.rsp.trans H.rsp.symm
   have hf' : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
       (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ (c.W p ∨ InRange la 24 p))
@@ -327,7 +327,7 @@ theorem err_out_core (H : OpPre c) (L : LanesPre c la hk ks)
         fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
   have hst2 := OpStep.err A.step A.own hrsp0 hf' hH hls
     (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim))
-    (fun b hb ↦ ⟨hlive1 b hb, hnot1 b hb⟩) hap
+    (fun b hb ↦ ⟨hlive1 b hb, hnot1 b hb⟩) hap hhk
   -- The rows' tables and blocks, and `keccak_steps`, as at `m`.
   have hrows : RowsAt σ2 st'.data.dmem c.R s.seg rs' := by
     refine A.rows.agree (fun p hp ↦ ?_) fun b hb ↦

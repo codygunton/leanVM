@@ -121,7 +121,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     rw [hrun, allocate_step]
     simp only [hlt', hle', ↓reduceIte]
     rfl
-  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     refine .inr (.inl ⟨9593, by simp, hpc, .outOfMemory, outOfMemoryTag, s.mem, ?_,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, rfl⟩)
     have hge' : ¬ s.r.fp + ptr < maxCells := by

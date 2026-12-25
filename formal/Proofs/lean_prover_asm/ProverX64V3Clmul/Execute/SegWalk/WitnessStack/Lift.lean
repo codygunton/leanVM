@@ -65,7 +65,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     (hSp : SpreadSpec rt (S - (walkFrame + 8)))
     (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execute.StreamPop.entryLabel)
       Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ S - (walkFrame + 8))
-    (hfail : PopFailOk rt (S - (walkFrame + 8))) : Loop.HintOk K LK rt S 6 := by
+    (hfail : PopFailHoleOk rt (S - (walkFrame + 8))) : Loop.HintOk K LK rt S 6 := by
   intro k hpl c s i n hp sp h sid m hIs htag P
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨nm, base, len, rfl⟩ : ∃ nm base len, h = .witnessStack nm base len := by
@@ -106,7 +106,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
       rw [Witness.witnessStack_step, runAt_ok (base := s.r.fp) hle, hpop'']
     exact .inr (.inl ⟨9849, by simp, hpc, f, faultTag f, s.mem, hrun, hE', trivial, rfl⟩)
   · -- `OutOfMemory`: the error exit 9593
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     have hrun : ProverAsm.Model.Execute.runHintS s.r (.witnessStack nm base len) sid s.mem =
         .error .outOfMemory := by
       rw [Witness.witnessStack_step, runAt_err (base := s.r.fp) hgt]

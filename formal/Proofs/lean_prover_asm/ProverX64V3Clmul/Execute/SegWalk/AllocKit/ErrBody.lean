@@ -43,13 +43,13 @@ theorem opStep_of_body {s' : SegMem GPow} {m : MachineData} {σ' : RtState} {h' 
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2)
     (hth : ∀ b ∈ tableNew c.tb tb', Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2)
     (hem : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h)
-    (hfr : ∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') :
+    (hfr : ∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') (hhk : HoleKept c.m0 m) :
     OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W []
       σ' h' s' tb' eb c.m0 m := by
   have hlive : ∀ b, b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb → b ∈ σ'.live :=
     fun b hb ↦ (hls b).2 (.inr hb)
   refine ⟨hF.mono (fun p hp ↦ hp.imp_right fun h ↦ h.imp_right .inl) (fun p hp ↦ .inl hp), hH,
-    hg, hts, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, hem, fun b hb r hr ↦ ?_⟩
+    hg, hts, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, hem, fun b hb r hr ↦ ?_, hhk⟩
   · rw [hls b]
     simp only [List.append_nil, List.mem_append]
     tauto
@@ -74,8 +74,8 @@ theorem ErrBodyS.of_frameW (H : HFrame c) {s' : SegMem GPow}
     (hY : ∀ p, Y p → InRange (frameReg c.R).1 (frameReg c.R).2 p) (hk : Kept m1.dmem m2.dmem)
     (he : ∀ p, ¬ Y p → m2.dmem.get? p = m1.dmem.get? p)
     (hres : ∀ eb, Res eb m1 → Res' eb m2) : ErrBodyS c s' Res' m2 := by
-  obtain ⟨σ', h', tb', eb, hF, hH, hg, hts, hls, hhd, hth, hem, hfr, hres1⟩ := hb
-  have hop := opStep_of_body hF hH hg hts hls hhd hth hem hfr
+  obtain ⟨σ', h', tb', eb, hF, hH, hg, hts, hls, hhd, hth, hem, hfr, hhk, hres1⟩ := hb
+  have hop := opStep_of_body hF hH hg hts hls hhd hth hem hfr hhk
   -- The frame at the body's machine: its footprint is apart from the frame.
   have hFO := (FrameOk.of_opStep H.on H.frame H.lookupsOff hop (fun _ _ h ↦ not_inRegions_nil h)
     fun _ _ h ↦ not_inRegions_nil h).1
@@ -92,7 +92,9 @@ theorem ErrBodyS.of_frameW (H : HFrame c) {s' : SegMem GPow}
         fun l hl i hi hy ↦ H.frame.got l hl i hi (hY _ hy)⟩,
     hH.agree hk fun p hp ↦ he p fun hy ↦ foot_not_frame hH hFO hp (hY p hy), hg, hts, hls,
     fun b hb ↦ (hhd b hb).imp_right fun hd ↦ ⟨fun i hi ↦ hk _ (hd.1 i hi), hd.2⟩,
-    fun b hb ↦ ⟨fun i hi ↦ hk _ ((hth b hb).1 i hi), (hth b hb).2⟩, hem, hfr, hres eb hres1⟩
+    fun b hb ↦ ⟨fun i hi ↦ hk _ ((hth b hb).1 i hi), (hth b hb).2⟩, hem, hfr,
+    hhk.trans (HoleKept.of_sameOutside (R := Y) he fun p hp ↦ hk0 _ (frame_byte H (hY p hp)).1),
+    hres eb hres1⟩
   by_cases hy : Y p
   · exact absurd (.inr (.inl (.inr (.inr (.inr (hY p hy)))))) hp
   · exact (he p hy).trans (hso p hp)

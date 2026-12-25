@@ -50,7 +50,7 @@ def ErrBodyAt [Kraken.Labels] (z : HCtx) (eo tag : Nat) (m : MachineData) : Prop
       (InRegions z.h.blocks) z.m0 m ∧
     SegHeld σ' m.dmem z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb ∧
     LiveSwap z.σ σ' z.h.blocks (z.h.blocks ++ tableNew z.tb z.tb ++ eb) ∧
-    (∀ b ∈ eb, Handed (z.S + 8) z.σ σ' (fun _ ↦ False) z.m0 m b.1 b.2) ∧
+    (∀ b ∈ eb, Handed (z.S + 8) z.σ σ' (fun _ ↦ False) z.m0 m b.1 b.2) ∧ HoleKept z.m0 m ∧
     ErrStoredAt z eo tag eb m
 
 /-- **Memory as at the entry** but for the runtime's bytes, the callees' stack, the frame and
@@ -74,7 +74,7 @@ variable [Host] {k : Nat} {z : HCtx}
 /-- **The body where memory reads the same.** -/
 theorem ErrBodyAt.of_same {eo tag : Nat} {m1 m2 : MachineData} (h : ErrBodyAt z eo tag m1)
     (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p) : ErrBodyAt z eo tag m2 := by
-  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr,
+  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr, hhk,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   have hag : ∀ {a : BitVec 64} {n : Nat}, ∀ i < n,
@@ -86,6 +86,7 @@ theorem ErrBodyAt.of_same {eo tag : Nat} {m1 m2 : MachineData} (h : ErrBodyAt z 
       fun _ _ _ _ h ↦ h⟩,
     hH.agree hk12 fun p _ ↦ he p, hls,
     fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (hfr b hb).1 i hi, (hfr b hb).2⟩,
+    fun p hp hn ↦ by rw [he]; exact hhk p hp hn,
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree hag, h2, h3.of_agree hag, h4.of_agree hag,
       fun h ↦ (h5 h).imp (·.of_agree hag) (·.of_agree hag), h6⟩, hw.of_agree hag⟩⟩
 
@@ -203,7 +204,7 @@ theorem err_call_at (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrRe
     (res := []) (resM := resErrAt eo) (p := 1) (cp := []) (H' := NoH) (P' := PQ z eo Q t)
     (Rc := RcIns env z) hm hpc (hE z.σ) key rfl hok ?_) ?_
   · intro st2 hq
-    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
+    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, hhk2⟩ := hq
     rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
@@ -268,7 +269,9 @@ theorem err_call_at (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrRe
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] (resErrAt eo) _ _) hcov (ha.elim id False.elim)),
       hQ st2.data, hdf2, hcap, ⟨σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩, ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh,
+        (HoleKept.of_sameOutside hw01 fun p hp ↦ mapped_byte H.frame.mapped hp).trans hhk2, ?_,
+        htagW ?_⟩, ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1

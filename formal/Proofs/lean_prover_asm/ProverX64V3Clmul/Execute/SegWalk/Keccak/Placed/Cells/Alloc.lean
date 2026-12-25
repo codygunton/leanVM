@@ -68,13 +68,14 @@ theorem malloc_call (H : OpPre q.r.c) (hM : MallocSpec q.r.c.rt q.r.c.S) (P : q.
   · obtain ⟨⟨⟨σ2, hal2⟩, hdf2⟩, -⟩ := hq
     exact ⟨hdf2, hal2.1.1, chg_rt M hown hA.kept hk1 hr1 hal2.1 hreg hmore' (fun _ h ↦ h.elim)⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
-  obtain ⟨⟨⟨σ2, hrt, hcase, -⟩, hdf2⟩, hrsp2⟩ := hq
+  obtain ⟨⟨⟨σ2, hrt, hcase, hhkA⟩, hdf2⟩, hrsp2⟩ := hq
   rw [hrdi] at hcase
   rcases hcase with ⟨h0, hlv⟩ | ⟨hne, hd, -, hlv⟩
   · refine .inl ⟨h0, ?_⟩
     have := St_call (q := q) (old := []) (new := []) H M hown hTb hA.kept hk1 hso1 hr1 hr15'
       hrt hrsp2 hdf2 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h)
       (fun b ↦ by rw [hlv]; simp) (fun _ h ↦ by cases h) ⟨(fun _ h ↦ by cases h), List.Pairwise.nil⟩
+      hhkA
     rwa [tempsAfter_nil, List.append_nil] at this
   · refine .inr ⟨hne, ?_⟩
     have := St_call (q := q) (old := []) (new := [(reg st2.data .rax, sz)]) H M hown hTb hA.kept
@@ -84,6 +85,7 @@ theorem malloc_call (H : OpPre q.r.c) (hM : MallocSpec q.r.c.rt q.r.c.S) (P : q.
         rw [List.mem_singleton.1 hb]
         exact ⟨hd, hsz⟩)
       ⟨fun b hb ↦ by rw [List.mem_singleton.1 hb]; exact hd.2.1, List.pairwise_singleton _ _⟩
+      hhkA
     rwa [tempsAfter_nil] at this
 
 /-- **A call of `free` of the block `(b, 16)` of `T`** (region `4`, its first block), from a cut
@@ -158,6 +160,7 @@ theorem free_call (H : OpPre q.r.c) (hF : FreeSpec q.r.c.rt q.r.c.S) (P : q.r.Lo
     · exact (h47 h0).elim
     · exact ⟨hdf2, hrt.1, chg_rt M hown hA.kept hk1 hr1 hrt hreg' hmore' hG4⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
+  have hhkF := by obtain ⟨⟨⟨_, -, h⟩, -⟩, -⟩ := hq; exact h
   obtain ⟨⟨⟨σ2, hcase⟩, hdf2⟩, hrsp2⟩ := hq
   rw [hrdi] at hcase
   rcases hcase with ⟨h0, -⟩ | ⟨-, hrt, hlv⟩
@@ -182,7 +185,7 @@ theorem free_call (H : OpPre q.r.c) (hF : FreeSpec q.r.c.rt q.r.c.S) (P : q.r.Lo
     (fun b ↦ by
       rw [hlv, mem_erase_iff hla.2.1 (Nat.zero_lt_succ 15)]
       simp)
-    (fun _ h ↦ by cases h) ⟨(fun _ h ↦ by cases h), List.Pairwise.nil⟩
+    (fun _ h ↦ by cases h) ⟨(fun _ h ↦ by cases h), List.Pairwise.nil⟩ hhkF
   rwa [hT] at S2
 
 end

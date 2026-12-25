@@ -53,7 +53,7 @@ theorem spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hHB : HeapBa
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadSpec c.rt c.S)
     (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execute.StreamPop.entryLabel)
-      Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailOk c.rt c.S)
+      Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailHoleOk c.rt c.S)
     (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q ptr lo len) :
     Spec k c r sp es ptr lo len := by
   have hA := entry_at (k := k) H hh

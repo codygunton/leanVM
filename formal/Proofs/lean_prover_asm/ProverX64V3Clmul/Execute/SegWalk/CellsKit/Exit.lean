@@ -104,7 +104,7 @@ theorem opErrOut_of (H : OpPre c) {fw : BitVec 64 → Prop} {tag e : Nat} {m : M
     (hrows : ∀ σ' : RtState, (∀ b ∈ rowBlocks c.rs, b ∈ σ'.live) →
       RowsAt σ' m.dmem c.R c.s.seg c.rs) (hR : ErrExitRegs c e m) :
     OpErrOut c fw tag e m := by
-  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hres⟩ := hb
+  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hhk, hres⟩ := hb
   have hrl : ∀ b ∈ rowBlocks c.rs, b ∈ c.σ.live := fun b hb ↦ (H.rows.live b hb).1
   have hpos := ErrAt.pos hres.1
   have hnot : ∀ b ∈ eb, b ∉ c.h.blocks ++ rowBlocks c.rs ++ tableNew c.tb c.tb :=
@@ -120,7 +120,7 @@ theorem opErrOut_of (H : OpPre c) {fw : BitVec 64 → Prop} {tag e : Nat} {m : M
     · exact .inl ⟨hrl b hb, hh⟩
   refine { hE with err := ⟨σ', c.h, c.s, c.tb, c.rs, eb, ⟨hfr.mono (fun p hp ↦ ?_)
     (fun p hp ↦ .inl hp), hH, rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_,
-    fun _ he ↦ he, fun b hb z hz ↦ ?_⟩, hrows σ' hlive', hres.1, hres.2, hnot⟩, regs := hR }
+    fun _ he ↦ he, fun b hb z hz ↦ ?_, hhk⟩, hrows σ' hlive', hres.1, hres.2, hnot⟩, regs := hR }
   · rcases hp with h | h | h
     · exact .inl h
     · exact .inr (.inl h)

@@ -410,8 +410,8 @@ theorem On.row_not_seg (h : On c s m) {b : Region} (hb : b ∈ rowBlocks s.rs) :
 
 /-- **A hint's run as an op's** (`OpStep`): from the loop at `s`, a run on the segment's machine
 (its frame, the machine held after, the blocks swapped, each new one handed out, the new tables'
-empty groups old ones) handing out the error's blocks `eb` (none of the machine's or `TABLE`'s new
-ones) keeps the rows' blocks. -/
+empty groups old ones, the hole left alone) handing out the error's blocks `eb` (none of the
+machine's or `TABLE`'s new ones) keeps the rows' blocks. -/
 theorem On.opStep_of (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {h' : SegHdrs}
     {mem' : SegMem GPow} {tb' : Option GPowHdr} {eb : List Region}
     (hfr : Frame c.rt s.σ σ' (fun p ↦ SegW c.sa s.h s.mem.seg c.pg c.n p ∨ TableMem tb' p ∨ W p)
@@ -423,7 +423,7 @@ theorem On.opStep_of (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {h'
       b ∈ s.h.blocks ∨ Handed (c.hS + 8) s.σ σ' (InRegions s.h.blocks) m m' b.1 b.2)
     (hth : ∀ b ∈ tableNew s.tb tb', Handed (c.hS + 8) s.σ σ' (InRegions s.h.blocks) m m' b.1 b.2)
     (hem : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls s.h)
-    (hnot : ∀ b ∈ eb, b ∉ h'.blocks ++ tableNew s.tb tb') :
+    (hnot : ∀ b ∈ eb, b ∉ h'.blocks ++ tableNew s.tb tb') (hhk : HoleKept m m') :
     OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W (rowBlocks s.rs)
       σ' h' mem' tb' (rowBlocks s.rs ++ eb) m m' := by
   have H := h.held
@@ -443,7 +443,7 @@ theorem On.opStep_of (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {h'
         tableBlocks_pos hT.2.2.2.2.2.1 r hrx, .inr (hth r hr)⟩
   refine ⟨hfr.mono (fun _ hp ↦ hp.imp_right (Or.imp_right .inl)) fun _ hp ↦ .inl hp, hH, hg, ht,
     fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ (hth b hb).mono_gift fun _ h ↦ .inl h, hem,
-    fun b hb r hr ↦ ?_⟩
+    fun b hb r hr ↦ ?_, hhk⟩
   · -- the live blocks: the rows' kept
     rw [hls b]
     by_cases hr : b ∈ rowBlocks s.rs
@@ -597,8 +597,8 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Kraken.Labels] {c :
     {R R' : List Region → MachineData → Prop} {m : MachineData} (h : ErrOut c fw kept s' R m)
     (hR : ∀ eb, R eb m → R' eb m) : ErrOut c fw kept s' R' m :=
   { h with
-    err := let ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := h.err
-      ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, hR eb a10⟩ }
+    err := let ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩ := h.err
+      ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, hR eb a11⟩ }
 
 /-! ## The end -/
 
@@ -683,20 +683,20 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
     have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
-      hstep.empty (fun _ hb ↦ by cases hb)
+      hstep.empty (fun _ hb ↦ by cases hb) hstep.hole
     obtain ⟨hon, hstp, -⟩ := hn.of_opStepW hos hW hra (fun _ hb ↦ by cases hb) hN.rsp hN.df
       (hN.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (r' := r') (by rw [hfp']; exact hfp hk) hnf
       ⟨hst, hstr, hcnt⟩
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
       .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
   · have hk := keep hE.toHandlerEnd
-    obtain ⟨σ', h', tb', eb, hfr, hH, hg, ht, hls, hhd, hth, hem, hnot, herr, -⟩ := hE.err
+    obtain ⟨σ', h', tb', eb, hfr, hH, hg, ht, hls, hhd, hth, hem, hnot, hhk, herr, -⟩ := hE.err
     have hpos := ErrAt.pos herr
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hls b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hfr ht hth hlive
       (fun p hp ↦ hk p (rows hp)) hrows
-    have hos := hn.opStep_of hfr hH hg ht hls hhd hth hem hnot
+    have hos := hn.opStep_of hfr hH hg ht hls hhd hth hem hnot hhk
     -- `next_free`'s bytes stay data memory, whatever the handler left there: the run's state with
     -- that word.
     have hmap : Mapped m.dmem (c.slot 524) 4 := H.nextFree.1
@@ -733,7 +733,7 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
     have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
-      hstep.empty (fun _ hb ↦ by cases hb)
+      hstep.empty (fun _ hb ↦ by cases hb) hstep.hole
     obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX hos
       (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
       (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))

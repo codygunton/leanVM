@@ -60,7 +60,8 @@ theorem opStep_of_push (hl : LiveApart σ m0.dmem) (hb : BlocksLive σ m0.dmem h
     (hhd : ∀ b ∈ rb', b ∈ rb ∨ Handed S σ1 σ2 (InRegions rb) m m2 b.1 b.2)
     (hrb : ∀ b ∈ rb, b ∈ σ.live ∧ b ∉ h.blocks ∧ 0 < b.2)
     (hrbT : ∀ b ∈ rb, b ∉ tableNew tb tb1)
-    (hap : ∀ b ∈ rb', ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2) :
+    (hap : ∀ b ∈ rb', ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2)
+    (hhk : HoleKept m m2) :
     OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ2 h1 s2 tb1 rb' m0 m2 := by
   have hla2 : LiveApart σ2 m2.dmem := hf.2.2.1
   have hk2 : Kept m.dmem m2.dmem := hf.1
@@ -68,7 +69,7 @@ theorem opStep_of_push (hl : LiveApart σ m0.dmem) (hb : BlocksLive σ m0.dmem h
   have rbNot : ∀ b ∈ rb, b ∉ h1.blocks := fun b hb' hb1 ↦
     hs0.not_new hl hb (hrb b hb').1 (hrb b hb').2.1 (hrb b hb').2.2 hb1
   refine ⟨?_, hH, hg.trans hs0.g, hs0.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_,
-    hs0.empty, hap⟩
+    hs0.empty, hap, hs0.hole.trans hhk⟩
   · -- the frame: the step's, then the push's
     refine (ProverX64V3Clmul.KeccakGkr.Frame.trans hs0.frame hf).mono (fun p hp ↦ ?_)
       fun p hp ↦ ?_

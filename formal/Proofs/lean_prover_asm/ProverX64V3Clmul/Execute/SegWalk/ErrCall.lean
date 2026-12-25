@@ -339,6 +339,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
       LiveSwap σ1 σ2 h1.blocks (h1.blocks ++ tableNew tb1 tb1 ++ eb) →
       (∀ b ∈ eb, b ∈ h1.blocks ∨ Handed (c.S + 8) σ1 σ2 (InRegions h1.blocks) m d b.1 b.2) →
       (∀ b ∈ rowBlocks rs' ++ eb, ∀ r ∈ h1.blocks ++ tableNew c.tb tb1, Apart b.1 b.2 r.1 r.2) →
+      HoleKept m d →
       OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W (rowBlocks c.rs)
         σ2 h1 s tb1 (rowBlocks rs' ++ eb) c.m0 d)
     (hrsp : rspOf d = c.R) (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
@@ -352,7 +353,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
   rw [H.rsp] at hT
   have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
     ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
-  obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hbody
+  obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hhk, hst⟩ := hbody
   have hpos := ErrAt.pos hst.1
   have hlv : ∀ z ∈ h1.blocks ++ rowBlocks rs' ++ tableNew c.tb tb1, z ∈ σ1.live := by
     intro z hz
@@ -428,7 +429,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
         exact hp'
       · exact .inr (.inr (.inr hp))) fun _ h ↦ h
   have hst2 := hstep hfr' hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim))
-    fun b hb z hz ↦ by
+    (fun b hb z hz ↦ by
       rcases List.mem_append.1 hb with hb | hb
       · rcases List.mem_append.1 hz with hz | hz
         · exact hro.seg b hb z (mem_segRegions hz)
@@ -436,7 +437,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
           exact (hro.table b hb).2 x hx z hzx
       · exact hOn.held.apart_fresh hOn.rt.2.2.1 (o := []) (fun _ h ↦ by cases h) hz
           (fun _ h ↦ by cases h) (hfresh b hb).2.1 (hpos b hb)
-          fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
+          fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)) hhk
   exact {
     rsp := hrsp
     df := hdf
@@ -469,10 +470,10 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
     (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
   opErrOut_of H hdW hDy hO hra hOn hFr hlk hro hown
-    (fun hf hH hls hhd hap ↦ opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1])
-      hf hH hls hhd (rb := rowBlocks c.rs) (fun b hb ↦ ⟨(H.rows.live b hb).1,
-        rows_not_mem ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩ b hb,
-        rowBlocks_pos hb⟩) hap)
+    (fun hf hH hls hhd hap hhk ↦ opStep_of_err hent.2.1 hent.2.2 hs0 hown
+      (by rw [hO.rsp, hent.1]) hf hH hls hhd (rb := rowBlocks c.rs) (fun b hb ↦
+        ⟨(H.rows.live b hb).1, rows_not_mem ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩ b hb,
+          rowBlocks_pos hb⟩) hap hhk)
     hrsp hdf hr15 hbody hsame hR
 
 /-- **The handler's `OpErrOut` at an error exit** `x` after a run on the machine and the rows
@@ -498,8 +499,8 @@ theorem opErrOut_of_op (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, D
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
     (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
   opErrOut_of H hdW hDy hO hra hOn hFr hlk hro hown
-    (fun hf hH hls hhd hap ↦ OpStep.err hs0 hown (by rw [hO.rsp, H.rsp]) hf hH hls hhd
-      (fun b hb ↦ ⟨(hra.live b hb).1, rows_not_mem hro b hb⟩) hap)
+    (fun hf hH hls hhd hap hhk ↦ OpStep.err hs0 hown (by rw [hO.rsp, H.rsp]) hf hH hls hhd
+      (fun b hb ↦ ⟨(hra.live b hb).1, rows_not_mem hro b hb⟩) hap hhk)
     hrsp hdf hr15 hbody hsame hR
 
 /-- **The handler's fault path to its error exit** `x`: from the state `m` between the handler's

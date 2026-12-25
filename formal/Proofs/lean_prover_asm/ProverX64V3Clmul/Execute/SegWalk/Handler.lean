@@ -249,8 +249,9 @@ structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 in what a call on the segment writes, `TABLE`'s memory and `c.W`; the machine `s'` held in the
 tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one
 handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new tables' static empty
-groups old ones (`SegStep.empty`); the error `Res eb m` (as `ErrAt` at `192(%rsp)` with its
-fault's tag, or partly in registers at an exit that has not stored it). -/
+groups old ones (`SegStep.empty`); the hole left alone (`HoleKept`); the error `Res eb m` (as
+`ErrAt` at `192(%rsp)` with its fault's tag, or partly in registers at an exit that has not stored
+it). -/
 structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
     (s' : SegMem GPow) (Res : List Region → MachineData → Prop) (m : MachineData) : Prop
     extends HandlerEnd c fw kept m where
@@ -264,7 +265,7 @@ structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : Li
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
     (∀ b ∈ tableNew c.tb tb', Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
     (∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) ∧
-    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ Res eb m
+    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ HoleKept c.m0 m ∧ Res eb m
 
 /-- The error stored at `192(%rsp)`, its fault's tag `tag`. -/
 def ErrStored (c : HCtx) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=

@@ -162,6 +162,7 @@ theorem opStep_refl (H : OpPre c) {W : BitVec 64 → Prop} {rb : List Region}
   apart b hb r hr := by
     rw [tableNew_self, List.append_nil] at hr
     exact hap b hb r hr
+  hole := HoleKept.refl _
 
 /-- **The state before `keccak_steps`' push is `AtL`**, `keccak_steps` unchanged. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Keccak.Mid.atL {mo : Vector Nat 4}

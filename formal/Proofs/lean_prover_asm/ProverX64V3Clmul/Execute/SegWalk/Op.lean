@@ -203,6 +203,8 @@ structure OpStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : B
   empty : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls h
   /-- The new rows' blocks apart from the new segment's and `TABLE`'s. -/
   apart : ∀ b ∈ rb', ∀ r ∈ h'.blocks ++ tableNew tb tb', Apart b.1 b.2 r.1 r.2
+  /-- The hole stays unmapped (`SegStep.hole`). -/
+  hole : HoleKept m m'
 
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`,
 the machine stepped to `s'`, the rows' tables in place. -/

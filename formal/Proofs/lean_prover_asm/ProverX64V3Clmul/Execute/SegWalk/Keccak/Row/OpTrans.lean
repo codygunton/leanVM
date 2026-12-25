@@ -118,7 +118,7 @@ theorem OpStep.trans_rows (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem 
     (hs2.live c).2 (.inl ⟨(hX c hc).1, fun h' ↦ (List.mem_append.1 h').elim (hX c hc).2.1
       (hX c hc).2.2⟩)
   refine ⟨?_, hs2.held, hs2.g.trans hs1.g, hts, fun b ↦ ?_, fun b hb2 ↦ ?_, fun b hbt ↦ ?_,
-    fun c hc ↦ hs1.empty c (hs2.empty c hc), fun b hb' r hr ↦ ?_⟩
+    fun c hc ↦ hs1.empty c (hs2.empty c hc), fun b hb' r hr ↦ ?_, hs1.hole.trans hs2.hole⟩
   · -- the frame: the first run's, then the second's
     refine Frame.mono_src (ProverX64V3Clmul.KeccakGkr.Frame.trans hs1.frame hs2.frame)
       (fun p hp ↦ ?_) fun p hp ↦ ?_

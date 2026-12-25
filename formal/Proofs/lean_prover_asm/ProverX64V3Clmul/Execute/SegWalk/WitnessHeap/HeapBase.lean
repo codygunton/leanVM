@@ -567,6 +567,7 @@ theorem hb_ret (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Witnes
         · exact hnb h
       have hs1 := hs.toOpStep.extend hk1 hw1 (fun _ hp ↦ .inr hp) hnoF
         (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hPc.held
+        (HoleKept.of_sameOutside hw1 fun p hp ↦ mapped_byte F.mapped hp)
       -- The fault, kept by the walk to the call.
       have hfault1 : FaultAt st1.data.dmem (c.R + BitVec.ofNat 64 2672) t [] :=
         ⟨ht.of_agree fun i hi ↦ hm.sameOutside_within hwf hlim _ fun hq ↦

@@ -86,14 +86,14 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     have hp'' : s.r.fp + ptr < maxCells := hp'
     simp only [cellAddress_step, hc', hp'', ↓reduceIte]
     rfl
-  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     refine .inr (.inl ⟨9716, by simp, hpc, .outOfMemory, outOfMemoryTag, s.mem, ?_,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, rfl⟩)
     have hge' : ¬ s.r.fp + cell < maxCells := by
       have : maxCells ≤ s.r.fp + cell := hge
       omega
     simp only [cellAddress_step, hge', ↓reduceIte]
-  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     refine .inr (.inl ⟨9593, by simp, hpc, .outOfMemory, outOfMemoryTag, _, ?_,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, (growPow_seg s.mem _).1⟩)
     have hc' : s.r.fp + cell < maxCells := hc

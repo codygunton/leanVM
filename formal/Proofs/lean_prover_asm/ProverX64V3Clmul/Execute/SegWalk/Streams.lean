@@ -144,6 +144,16 @@ def PopFailOk [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
     SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailPost rt S σ f)
 
+/-- **The pop's failure, the hole left alone**: `PopFailOk` whose return also leaves the hole
+alone (`HoleKept`), which `PopFailPost` does not give (its `RtPost` lets unmapped bytes change).
+A LOCAL hypothesis of the walk's callees (`SegWalkCallees.popFailHole`), discharged inside the
+lane, never an end premise. Producer: the proof of `Stream::pop`'s failing path from the pinned
+asm (the error's construction, its frees, the exits); owner ProofSegHole2. -/
+def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
+    SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd)
+      (fun m m' ↦ PopFailPost rt S σ f m m' ∧ HoleKept m m')
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk

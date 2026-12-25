@@ -49,7 +49,7 @@ theorem pop_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : Over
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadSpec c.rt c.S)
     (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execute.StreamPop.entryLabel)
-      Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailOk c.rt c.S)
+      Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailHoleOk c.rt c.S)
     (H : WitnessPre c rd r sp es) (Q : PopCode) (L : LoopCode) (hLi : L.i = Q.hd)
     (ho : s0.seg.own = c.s.seg.own) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
     (hF : ∀ p, fw c p → F p)

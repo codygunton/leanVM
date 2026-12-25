@@ -134,7 +134,7 @@ theorem OpStep.trans_seg (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h
   have rb1Live : ∀ c ∈ rb1, c ∈ σ2.live := fun c hc ↦
     (hs2.live c).2 (.inl ⟨(hrb1 c hc).1, (hrb1 c hc).2⟩)
   refine ⟨?_, hs2.held, hs2.g.trans hs1.g, hts, fun b ↦ ?_, fun b hb2 ↦ ?_, fun b hbt ↦ ?_,
-    fun c hc ↦ hs1.empty c (hs2.empty c hc), fun b hb' r hr ↦ ?_⟩
+    fun c hc ↦ hs1.empty c (hs2.empty c hc), fun b hb' r hr ↦ ?_, hs1.hole.trans hs2.hole⟩
   · -- the frame: the run's, then the step's
     refine Frame.mono_src (ProverX64V3Clmul.KeccakGkr.Frame.trans hs1.frame hs2.frame)
       (fun p hp ↦ ?_) fun p hp ↦ ?_
@@ -226,6 +226,7 @@ theorem OpStep.congr' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1
   tableHanded b hb := ⟨hd ▸ (hs.tableHanded b hb).1, (hs.tableHanded b hb).2⟩
   empty := hs.empty
   apart := hs.apart
+  hole p hp hn := by rw [hd]; exact hs.hole p hp hn
 
 /-- **A run keeps a byte** of data memory that is none of the runtime's, the segment's (`SegW`),
 `TABLE`'s, the run's own writes `W` or the rows' blocks `rb`. -/
@@ -281,7 +282,8 @@ theorem OpStep.err (hs1 : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s
     (hls : LiveSwap σ1 σ2 h1.blocks (h1.blocks ++ tableNew tb1 tb1 ++ eb))
     (hhd : ∀ b ∈ eb, b ∈ h1.blocks ∨ Handed S σ1 σ2 (InRegions h1.blocks) m1 m2 b.1 b.2)
     (hrb1 : ∀ c ∈ rb1, c ∈ σ1.live ∧ c ∉ h1.blocks)
-    (hap : ∀ b ∈ rb1 ++ eb, ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2) :
+    (hap : ∀ b ∈ rb1 ++ eb, ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2)
+    (hhk : HoleKept m1 m2) :
     OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ2 h1 s1 tb1 (rb1 ++ eb) m m2 := by
   have hla2 : LiveApart σ2 m2.dmem := hf.2.2.1
   have hseg1 : ∀ p, SegW sa h1 s1.seg pg n p → SegW sa h s.seg pg n p ∨ InRegions rb p ∨
@@ -299,7 +301,8 @@ theorem OpStep.err (hs1 : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s
       Handed S σ σ2 (fun p ↦ InRegions h.blocks p ∨ InRegions rb p) m m2 b.1 b.2 :=
     fun b hb hl ↦ (hs1.handed b hb).imp_right fun hd ↦
       handed_later hd hf.1 fun p hp ↦ not_own_of_live hla2 hl hp
-  refine ⟨?_, hH, hs1.g, hs1.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_, hs1.empty, hap⟩
+  refine ⟨?_, hH, hs1.g, hs1.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_, hs1.empty, hap,
+    hs1.hole.trans hhk⟩
   · -- the frame: the run's, then the call's
     refine Frame.mono_src (ProverX64V3Clmul.KeccakGkr.Frame.trans hs1.frame hf)
       (fun p hp ↦ ?_) fun p hp ↦ ?_

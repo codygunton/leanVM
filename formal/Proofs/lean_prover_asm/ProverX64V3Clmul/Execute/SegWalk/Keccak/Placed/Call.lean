@@ -216,7 +216,7 @@ theorem PAt.call (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     (hnew : ∀ b ∈ new, Handed c.S σ1 σ2 (fun _ ↦ False) m1 m2 b.1 b.2 ∧ 0 < b.2)
     (hnd : Disjoint new)
     (hrsp : rspOf m2 = c.R) (hdf : m2.df = false) (hr15 : reg m2 .r15 = reg m .r15)
-    (hsegW : WordAt m2.dmem c.R 8 c.sa.toNat) :
+    (hsegW : WordAt m2.dmem c.R 8 c.sa.toNat) (hhk : HoleKept m1 m2) :
     PAt c la hk ks lanes σ2 h1 s tb1 hk' (tempsAfter T old new) m2 := by
   have HF := M.hframe
   have hla1 := M.on.rt.2.2.1
@@ -385,7 +385,11 @@ theorem PAt.call (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
       handed := fun b hb ↦ ?_
       tableHanded := fun b hb ↦ ?_
       empty := M.step.empty
-      apart := fun b hb r hr ↦ ?_ }
+      apart := fun b hb r hr ↦ ?_
+      hole := M.step.hole.trans ((HoleKept.of_sameOutside hso1 fun p hp ↦ by
+        rcases hX p hp with ⟨hf, -⟩ | ⟨b, hb, hpb⟩
+        · exact mapped_byte M.frame.mapped hf
+        · exact mapped_byte (M.mapped b (hTL hb)).1 hpb).trans hhk) }
     · -- the writes
       rcases hp with hp | (hp | hp) | ⟨-, hf⟩
       · exact .inl hp

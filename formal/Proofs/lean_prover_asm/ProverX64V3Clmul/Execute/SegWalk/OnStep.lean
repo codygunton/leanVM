@@ -166,6 +166,7 @@ theorem SegStep.toOpStep (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h'
   tableHanded := fun b hb ↦ Handed.mono_gift (hs.tableHanded b hb) fun _ h ↦ .inl h
   empty := hs.empty
   apart := fun _ hb ↦ by cases hb
+  hole := hs.hole
 
 /-- **A run keeps the read-only data**: none of it the runtime's after, its bytes the same. The
 rows' blocks `rb` hold none of it. -/

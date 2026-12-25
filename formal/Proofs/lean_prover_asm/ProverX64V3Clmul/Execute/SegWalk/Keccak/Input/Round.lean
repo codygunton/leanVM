@@ -274,12 +274,15 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
     have := apart_self_pos (hap b hb b (List.mem_append_left _ hb1))
     have := (blk_pos P.live b hb).2
     omega
+  -- The hole: since the reads' end (`AtPush.hole`), then the push's walk.
+  have hhkP : HoleKept m st'.data :=
+    A.hole.trans (ProverX64V3Clmul.Hints.holeKept_of_match hwf rfl hm')
   have opLocal := RowKit.opStep_of_push hla0 hOn.held.live hsRefl rfl hfL hH rfl A.swap hhdL
     (fun b hb ↦ ⟨(hbl b hb).1, hoNotH1 b hb, (blk_pos P.live b hb).2⟩)
     (fun b _ ↦ by rw [tableNew_self]; exact List.not_mem_nil)
-    fun b hb r hr ↦ by
+    (fun b hb r hr ↦ by
       rw [tableNew_self, List.append_nil] at hr
-      exact b2 (solid_seg H P hs0 hOn (mem_segRegions hr)) b hb
+      exact b2 (solid_seg H P hs0 hOn (mem_segRegions hr)) b hb) hhkP
   have hrspE : rspOf st'.data = c.R := by
     show st'.data.regs.get64 .rsp = _
     rw [hm'.regs .rsp _ hrspP]
@@ -335,7 +338,7 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
       (by rw [hrsp, H.rsp])
       (hfL.mono (fun p hp ↦ hp.imp_right fun ⟨q, hq, hin⟩ ↦ ⟨q, List.mem_append_right _ hq, hin⟩)
         fun p ⟨q, hq, hin⟩ ↦ ⟨q, List.mem_append_right _ hq, hin⟩) hH rfl (fun b ↦ ?_)
-      (fun b hb ↦ ?_) hrb (fun b hb hbt ↦ ?_) fun b hb r hr ↦ ?_
+      (fun b hb ↦ ?_) hrb (fun b hb hbt ↦ ?_) (fun b hb r hr ↦ ?_) hhkP
     · rw [A.swap b]
       simp only [List.mem_append, not_or]
       by_cases hbr : b ∈ rowBlocks c.rs

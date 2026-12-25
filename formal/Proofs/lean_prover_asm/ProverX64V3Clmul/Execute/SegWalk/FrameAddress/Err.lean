@@ -31,14 +31,15 @@ open ProverX64V3Clmul.KeccakGkr (isNone_of_kept not_isNone_of_isSome)
 /-- **The error exit's body** at `m`, the machine `c.s` unchanged: the runtime from `c.σ` to `σ'`,
 memory changed only where a call on the segment, `TABLE` or the handler writes; the machine held
 under `σ'`; the error's blocks `eb` live and handed out of the runtime's or unmapped memory
-(`ExecError::new` mallocs them); the error stored with its fault's tag. -/
+(`ExecError::new` mallocs them); the hole left alone (`HoleKept`); the error stored with its
+fault's tag. -/
 def ErrBody [Kraken.Labels] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
   ∃ σ' eb, ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
       (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem c.tb p ∨ c.W p)
       (InRegions c.h.blocks) c.m0 m ∧
     SegHeld σ' m.dmem c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb ∧
     LiveSwap c.σ σ' c.h.blocks (c.h.blocks ++ tableNew c.tb c.tb ++ eb) ∧
-    (∀ b ∈ eb, Handed (c.S + 8) c.σ σ' (fun _ ↦ False) c.m0 m b.1 b.2) ∧
+    (∀ b ∈ eb, Handed (c.S + 8) c.σ σ' (fun _ ↦ False) c.m0 m b.1 b.2) ∧ HoleKept c.m0 m ∧
     ErrStored c tag eb m
 
 /-- The facts after `ExecError::new`: the ghosts, the direction flag, the error's capacity (ghost
@@ -76,7 +77,7 @@ variable [Host] {k : Nat} {c : HCtx} {o : Nat}
 /-- **The body where memory reads the same.** -/
 theorem ErrBody.of_same {tag : Nat} {m1 m2 : MachineData} (h : ErrBody c tag m1)
     (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p) : ErrBody c tag m2 := by
-  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr,
+  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr, hhk,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   have hag : ∀ {a : BitVec 64} {n : Nat}, ∀ i < n,
@@ -88,6 +89,7 @@ theorem ErrBody.of_same {tag : Nat} {m1 m2 : MachineData} (h : ErrBody c tag m1)
       fun _ _ _ _ h ↦ h⟩,
     hH.agree hk12 fun p _ ↦ he p, hls,
     fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (hfr b hb).1 i hi, (hfr b hb).2⟩,
+    fun p hp hn ↦ by rw [he]; exact hhk p hp hn,
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree hag, h2, h3.of_agree hag, h4.of_agree hag,
       fun h ↦ (h5 h).imp (·.of_agree hag) (·.of_agree hag), h6⟩, hw.of_agree hag⟩⟩
 
@@ -102,14 +104,14 @@ theorem handed_of_fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData} {hs eb
 /-- **The error exit** from the handler's end and the body. -/
 theorem errOut_of (H : HFrame c) {tag : Nat} {m : MachineData} (hE : HandlerEnd c (fw c) kept m)
     (hb : ErrBody c tag m) : ErrOut c (fw c) kept c.s (ErrStored c tag) m := by
-  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hres⟩ := hb
+  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hhk, hres⟩ := hb
   have hnot : ∀ b ∈ eb, b ∉ c.h.blocks ++ tableNew c.tb c.tb :=
     fresh_not_mem H.on.rt.2.2.1 (fun z hz ↦ by
       rw [tableNew_self, List.append_nil] at hz
       exact (H.on.held.live z hz).1) (ErrAt.pos hres.1) fun b hb p hp ↦ (hfresh b hb).fresh hp
   exact { hE with err := ⟨σ', c.h, c.tb, eb, hfr, hH, rfl, fun _ ↦ rfl, hls,
     handed_of_fresh hfresh, fun b hb ↦ (by rw [tableNew_self] at hb; cases hb), fun _ h ↦ h,
-    hnot, hres⟩ }
+    hnot, hhk, hres⟩ }
 
 /-- **From the cut after `ExecError::new` to the error exit**: the niche test's fall to 286 is
 excluded (the capacity is below `2 ^ 63`), the other leaf is the exit. -/
@@ -275,7 +277,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     (resM := resErr) (p := 5) (cp := []) (H' := NoH) (P' := PE c o)
     (Rc := RcIns (E0 k c o) c) hm hpc (hE c.σ) key rfl ok_entryErr.1 ?_) ?_
   · intro st2 hq
-    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
+    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, hhk2⟩ := hq
     rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
@@ -350,7 +352,9 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) ok_entryErr.2.2.1
         (ha.elim id False.elim)),
       hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htag ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh,
+        (HoleKept.of_sameOutside hw01 fun p hp ↦ mapped_byte H.frame.mapped hp).trans hhk2, ?_,
+        htag ?_⟩
     · -- the bound of the lookup's alignment
       rw [show afterErr.bounds = [alignFact 4 16] from rfl, List.mem_singleton] at hq
       subst hq

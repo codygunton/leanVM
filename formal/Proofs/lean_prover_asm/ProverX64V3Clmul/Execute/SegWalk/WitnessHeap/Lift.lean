@@ -66,7 +66,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     (hSp : SpreadSpec rt (S - (walkFrame + 8)))
     (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execute.StreamPop.entryLabel)
       Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ S - (walkFrame + 8))
-    (hfail : PopFailOk rt (S - (walkFrame + 8))) : Loop.HintOk K LK rt S 7 := by
+    (hfail : PopFailHoleOk rt (S - (walkFrame + 8))) : Loop.HintOk K LK rt S 7 := by
   intro k hpl c s i n hp sp h sid m hIs htag P
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨nm, ptr, lo, len, rfl⟩ : ∃ nm ptr lo len, h = .witnessHeap nm ptr lo len := by
@@ -118,7 +118,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     exact .inr (.inl ⟨9849, by simp, hpc, f, faultTag f, s1, hrun, hE', trivial,
       (heapBase_keeps hhb').1⟩)
   · -- the pointer's cell past `MAX_CELLS`: the error exit 10079
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     have hrun : runHintS s.r (.witnessHeap nm ptr lo len) sid s.mem = .error .outOfMemory := by
       have hcE : cellAt s.r.fp ptr = .error .outOfMemory := by
         unfold cellAt
@@ -134,7 +134,7 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
       simp only [Witness.witnessHeap_step, cell_ok hc, he']
     exact .inr (.inl ⟨9580, by simp, hpc, e, tag, s', hrun, hE', trivial, hrows⟩)
   · -- the run past `MAX_CELLS`: the error exit 9593
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     have hhb' : ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) (s.r.fp + ptr) s.mem =
         .ok (hb, s1) := hhb
     have hrun : runHintS s.r (.witnessHeap nm ptr lo len) sid s.mem = .error .outOfMemory := by

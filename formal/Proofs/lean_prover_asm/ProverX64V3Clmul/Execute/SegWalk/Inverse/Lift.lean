@@ -91,14 +91,14 @@ theorem hintOk (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
     have hd' : s.r.fp + dst < maxCells := hd
     simp only [inverse_step, hv', hd', ↓reduceIte]
     rfl
-  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     refine .inr (.inl ⟨9593, by simp, hpc, .outOfMemory, outOfMemoryTag, s.mem, ?_,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, rfl⟩)
     have hge' : ¬ s.r.fp + value < maxCells := by
       have : maxCells ≤ s.r.fp + value := hge
       omega
     simp only [inverse_step, hge', ↓reduceIte]
-  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, h192, h200⟩⟩ := hO'.err
     refine .inr (.inl ⟨9593, by simp, hpc, .outOfMemory, outOfMemoryTag, _, ?_,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, (Arith.Back.observe_keeps s.mem _).2.2.1⟩)
     have hv' : s.r.fp + value < maxCells := hv

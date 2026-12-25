@@ -144,7 +144,7 @@ theorem hint_post_alloc (P : HintPre c s i n hp sp h sid m) {entry : Nat} {exits
   rcases hst with ⟨hpc, nf', s', hout, hN, hNF⟩ | ⟨e, he, hpc, f, tag, s', hout, hrows, hO⟩ | hs
   · exact .inl ⟨hpc, { s.r with nextFree := nf' }, s', by rw [hrun, hout]; rfl, hN, hNF,
       ⟨rfl, rfl, rfl, rfl⟩, hkeep nf' s' hout⟩
-  · obtain ⟨_, _, _, _, -, -, -, -, -, -, -, -, -, hres⟩ := hO.err
+  · obtain ⟨_, _, _, _, -, -, -, -, -, -, -, -, -, -, hres⟩ := hO.err
     exact .inr (.inl ⟨e, he, hpc, f, tag, s', by rw [hrun, hout]; rfl,
       hO.mono fun _ h ↦ (errRes_stored (oc := c.opc s m) rfl (hexs e he) h).1,
       (errRes_stored (oc := c.opc s m) rfl (hexs e he) hres).2, hrows⟩)

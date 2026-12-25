@@ -40,7 +40,7 @@ open FrameAddress (frame_byte frame_sub out_window scratch_W Out NoH frameBytes)
 to `σ'`, memory changed only where a call on the segment, `TABLE` or the handler writes; the
 machine held in the tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the
 error's `eb`, each new one handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new
-tables' static empty groups old ones; the error `Res eb m`. -/
+tables' static empty groups old ones; the hole left alone; the error `Res eb m`. -/
 def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region → MachineData → Prop)
     (m : MachineData) : Prop :=
   ∃ σ' h' tb' eb,
@@ -53,7 +53,7 @@ def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region �
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
     (∀ b ∈ tableNew c.tb tb', Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
     (∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) ∧
-    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ Res eb m
+    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ HoleKept c.m0 m ∧ Res eb m
 
 end
 
@@ -71,8 +71,8 @@ theorem ErrOut.of_body {fw : BitVec 64 → Prop} {kept : List Reg64} {s' : SegMe
 theorem ErrBodyS.res {s' : SegMem GPow} {Res Res' : List Region → MachineData → Prop}
     {m : MachineData} (hb : ErrBodyS c s' Res m) (h : ∀ eb, Res eb m → Res' eb m) :
     ErrBodyS c s' Res' m := by
-  obtain ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := hb
-  exact ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h eb h10⟩
+  obtain ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, hhk, h10⟩ := hb
+  exact ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, hhk, h eb h10⟩
 
 /-- **The handler's writes are no read-only data**: its callees' stack or the frame. -/
 theorem W_ro (H : HFrame c) {p : BitVec 64} (hW : c.W p) : ¬ RoByte p := by
@@ -208,7 +208,7 @@ theorem OpStep.extend {m' : MachineData}
     (hk : Kept m.dmem m'.dmem) {X : BitVec 64 → Prop} (hw : SameOutside m.dmem m'.dmem X)
     (hX : ∀ p, X p → W p) (hown : ∀ p, X p → ¬ σ1.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
-    (hh : SegHeld σ1 m'.dmem c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1) :
+    (hh : SegHeld σ1 m'.dmem c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1) (hhk : HoleKept m m') :
     OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W [] σ1 h1 s1 tb1 ef c.m0 m' where
   frame := by
     obtain ⟨hk0, hinv, hla, hso, hown', hgs⟩ := hs.frame
@@ -226,6 +226,7 @@ theorem OpStep.extend {m' : MachineData}
     (handed_byte (hs.tableHanded b hb) hp).2.1
   empty := hs.empty
   apart := hs.apart
+  hole := hs.hole.trans hhk
 
 end opStep
 
@@ -243,7 +244,7 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
     (hr1 : rspOf d1 = c.R - 8#64) {σ' : RtState} {eb : List Region}
     (hrt : RtPost c.rt c.S σ1 σ' (InRange (c.R + BitVec.ofNat 64 eo) errBytes) d1 d2)
     (hno' : NotOwned σ' [(c.R + BitVec.ofNat 64 eo, errBytes)]) (hls : LiveSwap σ1 σ' [] eb)
-    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) :
+    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2) :
     ErrBodyS c s1 (fun eb' _ ↦ eb' = eb ++ ef) d2 := by
   have hk01 : Kept c.m0.dmem d1.dmem := hs1.frame.1
   have hk12 : Kept d1.dmem d2.dmem := hrt.1.2
@@ -267,7 +268,7 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
     fresh_not_mem hO1.rt.2.2.1 hL1 hpos fun b hb p hp ↦ (hha b hb).fresh hp
   refine ⟨σ', h1, tb1, eb ++ ef, ⟨fun p hp ↦ hk12 p (hk01 p hp), hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
     fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, hs1.g, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
-    fun b hb ↦ ?_, hs1.empty, fun b hb hbm ↦ ?_, rfl⟩
+    fun b hb ↦ ?_, hs1.empty, fun b hb hbm ↦ ?_, hs1.hole.trans hhk, rfl⟩
   · -- memory: the step's writes, then the call's
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) ∨
         InRegions c.h.blocks p ∨ (c.m0.dmem.get? p).isNone) := hp
@@ -347,10 +348,10 @@ theorem errBody_call (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ frame
     (hr1 : rspOf d1 = c.R - 8#64) {σ' : RtState} {eb : List Region}
     (hrt : RtPost c.rt c.S σ1 σ' (InRange (c.R + BitVec.ofNat 64 eo) errBytes) d1 d2)
     (hno' : NotOwned σ' [(c.R + BitVec.ofNat 64 eo, errBytes)]) (hls : LiveSwap σ1 σ' [] eb)
-    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) :
+    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2) :
     ErrBodyS c s1 (fun eb' _ ↦ eb' = eb) d2 :=
   (errBody_callO H hE hs1.toOpStep hW1 (fun _ h ↦ by cases h) hO1 hF1 hr1 hrt hno' hls hha
-    hpos).res fun _ h ↦ by rw [h, List.append_nil]
+    hpos hhk).res fun _ h ↦ by rw [h, List.append_nil]
 
 end
 
@@ -595,7 +596,7 @@ theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo g
     (Rc := FrameAddress.RcIns (A.envAt k g st.data) c) hm hpc (hE σ1) key hBi hok ?_)
     fun st2 h2 ↦ .done _ h2
   intro st2 hq
-  obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
+  obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, hhk⟩ := hq
   rw [hrdi1] at hrt hno' hnew
   -- What the call changes: the error, the callees' outer memory, unmapped bytes.
   have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
@@ -650,7 +651,7 @@ theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo g
     · rw [hn5 ht] at hb; cases hb
   -- The step to the call and the error's body.
   have hbody := errBody_callO HF hEo.2 hs1 (fun _ h ↦ h) hefPos hPc.toSegOn hF1 hr1 hrt hno' hls hha
-    (fun b hb ↦ by rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all; omega)
+    (fun b hb ↦ by rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all; omega) hhk
   refine ⟨⟨FrameAddress.rc_frame hA hAborn hmap0 chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ FrameAddress.RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
     (fun _ h ↦ by cases h), fresh2_none hBp, (fun q hq ↦ by rw [hBal] at hq; cases hq),
@@ -872,7 +873,7 @@ theorem ErrBodyS.of_same {s' : SegMem GPow} {Res : List Region → MachineData �
     (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p)
     (hres : ∀ eb, Res eb m1 → Res eb m2) : ErrBodyS c s' Res m2 := by
   obtain ⟨σ', h', tb', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hg, hts, hls, hfr, htf, hem, hnot,
-    hr⟩ := h
+    hhk, hr⟩ := h
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   exact ⟨σ', h', tb', eb, ⟨fun p hp ↦ hk12 p (hk p hp), c.rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
@@ -881,7 +882,7 @@ theorem ErrBodyS.of_same {s' : SegMem GPow} {Res : List Region → MachineData �
     hH.agree hk12 fun p _ ↦ he p, hg, hts, hls,
     fun b hb ↦ (hfr b hb).imp_right fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩,
     fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (htf b hb).1 i hi, (htf b hb).2⟩, hem, hnot,
-    hres eb hr⟩
+    fun p hp hn ↦ by rw [he]; exact hhk p hp hn, hres eb hr⟩
 
 omit [Host] in
 /-- `ErrStoredAt` where memory reads the same. -/

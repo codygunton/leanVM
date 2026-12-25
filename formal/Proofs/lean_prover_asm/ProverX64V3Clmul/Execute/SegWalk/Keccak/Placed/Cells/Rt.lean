@@ -135,7 +135,7 @@ theorem St_call (H : OpPre q.r.c) {T : List Region} {σ1 : RtState} {h1 : SegHdr
     (hGo : ∀ p, G p → σ2.own p → InRegions old p ∧ (q.r.O p ∨ Unm q.r.m p))
     (hold : ∀ b ∈ old, b ∈ T) (hls : LiveSwap σ1 σ2 old new)
     (hnew : ∀ b ∈ new, Handed q.r.c.S σ1 σ2 (fun _ ↦ False) st1 m2 b.1 b.2 ∧ 0 < b.2)
-    (hnd : Disjoint new) :
+    (hnd : Disjoint new) (hhk : HoleKept st1 m2) :
     q.St (tempsAfter T old new) m2 := by
   have hrsp : rspOf m2 = q.r.c.R := by rw [hrsp2, hr1]; exact BitVec.sub_add_cancel _ _
   -- the segment's word at `R`: none of the handler's writes, the runtime's, the stack's or `G`'s
@@ -164,7 +164,7 @@ theorem St_call (H : OpPre q.r.c) {T : List Region} {σ1 : RtState} {h1 : SegHdr
       exact M.T_not_frame ⟨b, hold b hb, hin⟩ hf)
     hold hls hnew hnd hrsp hdf
     ((hrt.1.1 .r15 (by decide)).trans hr15)
-    (M.segW.of_agree fun i hi ↦ hseg i hi)
+    (M.segW.of_agree fun i hi ↦ hseg i hi) hhk
   refine ⟨σ2, h1, tb1, hk', M2, fun p hp ↦ ?_, fun b hb p hpb ↦ ?_⟩
   · rcases hrt.2.2.2.2.1 p hp with h | h | h
     · exact hown p h

@@ -46,7 +46,7 @@ theorem OpStep.extend' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ1 h1
     (hk : Kept m.dmem m'.dmem) {X : BitVec 64 → Prop} (hw : SameOutside m.dmem m'.dmem X)
     (hX : ∀ p, X p → W p) (hown : ∀ p, X p → ¬ σ1.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
-    (hh : SegHeld σ1 m'.dmem sa h1 s1 pg pgt ga n gh tb1) :
+    (hh : SegHeld σ1 m'.dmem sa h1 s1 pg pgt ga n gh tb1) (hhk : HoleKept m m') :
     OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ1 h1 s1 tb1 rb1 m0 m' where
   frame := by
     obtain ⟨hk0, hinv, hla, hso, hown', hgs⟩ := hs.frame
@@ -64,6 +64,7 @@ theorem OpStep.extend' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ1 h1
     (handed_byte (hs.tableHanded b hb) hp).2.1
   empty := hs.empty
   apart := hs.apart
+  hole := hs.hole.trans hhk
 
 end opStep
 
@@ -101,6 +102,7 @@ theorem MidL.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : MidL c la hk 
       (HoleKept.of_sameOutside hs fun _ hp ↦ frOff_mapped H hOn hF hrspm hL hp)
   have hsafe := frOff_safe H hOn hF hrspm hL
   have hop' := OpStep.extend' hop hk0 hs (fun p hp ↦ .inl (hW p hp)) hsafe.1 hsafe.2 hs'.held
+    hs'.hole
   have hW' : ∀ p, FrOff c L p → ¬ rowsArea c.R p ∧ ¬ InRegions (rowBlocks c.rs) p :=
     fun p hp ↦ ⟨(fr_sound H hL hp).2.2.1, fun ⟨b, hb, hpb⟩ ↦
       fr_apart H hL (hra.live b hb).2.2 (hra.frame b hb) (hro.stack b hb) hpb hp⟩

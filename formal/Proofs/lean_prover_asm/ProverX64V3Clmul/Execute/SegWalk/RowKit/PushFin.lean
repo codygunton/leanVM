@@ -197,7 +197,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
     refine opStep_of_push P.entry.2.1 P.entry.2.2 hs0 (by rw [hb.rsp, P.entry.1])
       (H.frame.mono (fun p hp ↦ ?_) fun p ⟨z, hz, hin⟩ ↦ ⟨z, mem_ob hz, hin⟩)
       (by rw [r.sR_sZ]; exact held_rows (H.held P hb) _) (by rw [r.sR_sZ]) hls
-      (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) fun y hy z hz ↦ ?_
+      (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) (fun y hy z hz ↦ ?_) H.hole
     · rcases hp with (h | h) | ⟨z, hz, hin⟩
       · refine .inl (.inl ?_)
         unfold scratchRet at h ⊢; rw [P.mid.rsp] at h; rw [P.entry.1]; exact h
@@ -278,7 +278,7 @@ theorem finishL (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (
   refine opStep_of_push P.on.rt.2.2.1 P.on.held.live hs0 (by rw [hb.rsp, P.mid.rsp])
     (H.frame.mono (fun p hp ↦ ?_) fun p ⟨z, hz, hin⟩ ↦ ⟨z, mem_ob hz, hin⟩)
     (by rw [r.sR_sZ]; exact held_rows (H.held P hb) _) (by rw [r.sR_sZ]) hls
-    (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) fun y hy z hz ↦ ?_
+    (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) (fun y hy z hz ↦ ?_) H.hole
   · rcases hp with (h | h) | ⟨z, hz, hin⟩
     · exact .inl (.inl h)
     · exact .inl (.inr h.1)

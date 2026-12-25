@@ -201,7 +201,7 @@ theorem err_call_of (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrRe
     (resM := resErr) (p := 1) (cp := []) (H' := NoH) (P' := PQ z Q t)
     (Rc := RcIns env z) hm hpc (hE z.σ) key rfl hok ?_) ?_
   · intro st2 hq
-    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
+    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, hhk2⟩ := hq
     rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
@@ -266,7 +266,9 @@ theorem err_call_of (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrRe
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
       hQ st2.data, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh,
+        (HoleKept.of_sameOutside hw01 fun p hp ↦ mapped_byte H.frame.mapped hp).trans hhk2, ?_,
+        htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
@@ -365,7 +367,7 @@ theorem errBody_of_frame (H : HFrame z) {slot : Nat} (hs : slot + 8 ≤ 192) {ta
     {m1 m2 : MachineData} (h : ErrBody z tag m1) (hk : Kept m1.dmem m2.dmem)
     (he : ∀ p, ¬ InRange (z.R + BitVec.ofNat 64 slot) 8 p → m2.dmem.get? p = m1.dmem.get? p) :
     ErrBody z tag m2 := by
-  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr,
+  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr, hhk,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   have hsF : ∀ p, InRange (z.R + BitVec.ofNat 64 slot) 8 p →
       InRange (frameReg z.R).1 (frameReg z.R).2 p :=
@@ -393,6 +395,8 @@ theorem errBody_of_frame (H : HFrame z) {slot : Nat} (hs : slot + 8 ≤ 192) {ta
       fun l hl i hi hx ↦ H.frame.got l hl i hi (hsF _ hx)⟩,
     hH.agree hk fun p hp ↦ he p fun hx ↦ foot_not_frame H.on.held H.frame hp (hsF p hx),
     hls, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hfr b hb).1 i hi), (hfr b hb).2⟩,
+    hhk.trans (HoleKept.of_sameOutside (R := InRange (z.R + BitVec.ofNat 64 slot) 8) he
+      fun p hp ↦ hk0 _ (mapped_byte H.frame.mapped (hsF p hp))),
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree (hag e192 (by decide) (by decide)), h2,
       h3.of_agree (hag (eo 8) (by decide) (by decide)), h4.of_agree (hag (eo 24) (by decide)
         (by decide)),

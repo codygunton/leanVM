@@ -295,6 +295,7 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
     refine callAt_leaf hpc ht (hF σ1 sz) ⟨⟨SC.rt, .inr ⟨by rw [hrdiv]; exact hlive,
       by rw [hrdiv]; exact fun x hx ↦ hk1 _ (hmap x hx), by rw [hrdiv]; exact hnwb⟩⟩, hdf1⟩
       fun st2 hpc2 hrsp2 hq ↦ .done _ ⟨hpc2.trans rfl, ?_⟩
+    have hhkF := by obtain ⟨⟨_, -, h⟩, -⟩ := hq; exact h
     obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
     rw [hrdiv] at hcase
     rcases hcase with ⟨h0, -⟩ | ⟨-, hrt, hlv⟩
@@ -316,7 +317,7 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
       (fun _ h ↦ by cases h) ⟨(fun _ h ↦ by cases h), List.Pairwise.nil⟩
       (by rw [hrsp2, hr1]; exact BitVec.sub_add_cancel _ _) hdf2
       ((hrt.1.1 .r15 (by decide)).trans hr15m)
-      hseg2
+      hseg2 hhkF
     rw [hT1 hvc] at M2
     refine ⟨σ2, h1, tb1, hk', M2, ⟨word_keep H M hso hk1 hr1 hrt hGf (o := 96) (by decide) W.w96,
       word_keep H M hso hk1 hr1 hrt hGf (o := 112) (by decide) W.w112,

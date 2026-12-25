@@ -154,7 +154,11 @@ theorem PAt.of_writes (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
           ((M.step.live b).2 (.inr (List.mem_append_left _ hb))) hp
       tableHanded := fun b hb ↦ handed_later (M.step.tableHanded b hb) hkd fun p hp ↦
         not_own_of_live M.on.rt.2.2.1
-          ((M.step.live b).2 (.inr (List.mem_append_right _ hb))) hp }
+          ((M.step.live b).2 (.inr (List.mem_append_right _ hb))) hp
+      hole := M.step.hole.trans (HoleKept.of_sameOutside hw fun p hp ↦ by
+        rcases hX p hp with ⟨hf, -⟩ | ⟨b, hb, hpb⟩
+        · exact mapped_byte M.frame.mapped hf
+        · exact mapped_byte (M.mapped b (mem_L_of_T hb)).1 hpb) }
     rcases hp with hp | hp
     · exact .inl hp
     rcases hX p hp with ⟨hf, -⟩ | ⟨b, hb, hpb⟩

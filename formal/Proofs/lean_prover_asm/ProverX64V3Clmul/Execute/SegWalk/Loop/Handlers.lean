@@ -100,6 +100,10 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
     Pop.PopPost
   popStack : Pop.popFrame + 8 ≤ S
   popFail : PopFailOk rt S
+  /-- `Stream::pop`'s failing call with the hole left alone (`PopFailHoleOk`). LOCAL: discharged in
+  the lane, never an end premise; producer: the proof of `Stream::pop`'s failing path from the
+  pinned asm (owner ProofSegHole2). -/
+  popFailHole : PopFailHoleOk rt S
   errNewCode : ∃ kE, Placed ExecErrorNew.code kE
   errNewStack : 144 ≤ S
   errNewMalloc : MallocSpec rt (S - 144)
@@ -233,9 +237,9 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     DigitDecomposeExp.hintOk C.execErrorNew C.over C.event C.spread C.heapBaseOk hD hSd
   have hFL : HintOk K LK rt S 13 := FieldLimbs.hintOk C.execErrorNew C.over C.event C.spread
   have hWS : HintOk K LK rt S 6 := WitnessStack.hintOk C.execErrorNew C.over C.event C.spread
-    C.pop C.popStack C.popFail
+    C.pop C.popStack C.popFailHole
   have hWH : HintOk K LK rt S 7 := WitnessHeap.hintOk C.execErrorNew C.heapBaseOk C.over C.event
-    C.spread C.pop C.popStack C.popFail
+    C.spread C.pop C.popStack C.popFailHole
   have hWE : HintOk K LK rt S 12 := WindowsExp.hintOk C.execErrorNew C.over C.event C.spread
     C.heapBaseOk
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)

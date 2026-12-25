@@ -359,8 +359,7 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
       by rw [hrdi, hrcx]; exact hreads,
       htabs⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) (fun st h ↦ .done _ (.inr h))
-  -- `HoleKept`: neither `PAt.call` nor `AtPlaced` asks it (the walk's states carry no hole).
-  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, -, hls, hhand, -⟩ := hpost
+  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, -, hls, hhand, hhkP⟩ := hpost
   rw [hrdi] at hrt hno hvec
   have hrsp2' : rspOf st2.data = c.R := by
     rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
@@ -423,7 +422,7 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
     (fun p hg _ ↦ hno p ⟨_, List.mem_singleton_self _, hg⟩)
     (fun b hb ↦ absurd hb List.not_mem_nil) hls
     (fun b hb ↦ ⟨hhand b hb, vec_block hb⟩) (vec_disjoint fun b hb ↦ (hhand b hb).2.1)
-    hrsp2' hdf2 ((hrt.1.1 .r15 rfl).trans hr15m1) hsegW2
+    hrsp2' hdf2 ((hrt.1.1 .r15 rfl).trans hr15m1) hsegW2 hhkP
   have eT : tempsAfter (cpBlocks cc cp pp) [] (hv.block 16) = cpBlocks cc cp pp ++ hv.block 16 := by
     simp [tempsAfter]
   rw [eT] at M2

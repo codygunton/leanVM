@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Words
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's cells: a call of `next`
@@ -19,7 +20,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.RowKit
 open ProverX64V3Clmul.Execute.SegWalk.CellsKit (wordOf_add)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
-open ProverX64V3Clmul.Execute.WalkMem.Callee (ShuntNextSpec ShuntNextPost shuntNextLabel)
+open ProverX64V3Clmul.Execute.WalkMem.Callee (ShuntNextPost shuntNextLabel)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' isNone_of_kept not_isNone_of_isSome)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
@@ -91,7 +92,7 @@ theorem frame_keep_call {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr}
 /-- **A call of `next`** (see the module's docstring). -/
 theorem next_call (H : OpPre q.r.c)
     (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes))
-    (C : ShuntNextSpec q.r.c.rt q.r.c.S) (P : q.r.Loc) {A B : Cut2} {more : List (Nat × Nat)}
+    (C : ShuntNextHoleSpec q.r.c.rt q.r.c.S) (P : q.r.Loc) {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : q.r.At k A Q g st) (h28 : g 28 = gotAddr "free") {T : List Region}
@@ -169,10 +170,10 @@ theorem next_call (H : OpPre q.r.c)
     (by rw [hrdi]; exact hw8) (by rw [hrdi]; exact hwj) (by rw [hrdi]; exact hwn)
     (by rw [hrdi]; exact hw24) hbase hres
   refine callRtM P hrs hA hm hpc hi hck hspec hPc (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
-  · obtain ⟨⟨hdf2, σ2, eb, hrt, -⟩, -⟩ := hq
+  · obtain ⟨⟨⟨hdf2, σ2, eb, hrt, -⟩, -⟩, -⟩ := hq
     exact ⟨hdf2, hrt.1, chg_rt M hown hA.kept hk1 hr1 hrt hreg hmore' (fun a ha ↦ hGlim a ha)⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
-  obtain ⟨⟨hdf2, σ2, eb, hrt, hno, hls, hha, hcase⟩, hrsp2⟩ := hq
+  obtain ⟨⟨⟨hdf2, σ2, eb, hrt, hno, hls, hha, hcase⟩, hhkN⟩, hrsp2⟩ := hq
   -- the blocks handed out: none or the error's
   have hpos : ∀ b ∈ eb, 0 < b.2 := by
     rcases hcase with ⟨-, rfl, -⟩ | ⟨-, -, rfl, -⟩ | ⟨-, -, -, -, f, hne, -⟩
@@ -197,7 +198,7 @@ theorem next_call (H : OpPre q.r.c)
     hrt hrsp2 hdf2 (fun p hp ↦ .inl (hGfw p (hGlim p hp)))
     (fun p hp ho ↦ (hno p (hp.elim (fun h ↦ ⟨_, List.mem_cons_self, h⟩)
       fun h ↦ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩) ho).elim)
-    (fun _ h ↦ by cases h) (by simpa using hls) (fun b hb ↦ ⟨hha b hb, hpos b hb⟩) hnd
+    (fun _ h ↦ by cases h) (by simpa using hls) (fun b hb ↦ ⟨hha b hb, hpos b hb⟩) hnd hhkN
   rw [tempsAfter_nil] at S2
   -- the ghosts after the call
   have g44 : u32v (gC σ resN resM E st2.data 44) = u32Arg st2.data .rax := by

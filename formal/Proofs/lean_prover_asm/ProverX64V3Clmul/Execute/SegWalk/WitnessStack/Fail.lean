@@ -90,12 +90,12 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrBodyS.opStep {s' : SegMem GPo
     {E : List Region} {m : MachineData} (hb : ErrBodyS c s' (fun eb _ ↦ eb = E) m) :
     ∃ σ' h' tb', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ'
       h' s' tb' E c.m0 m := by
-  obtain ⟨σ', h', tb', eb, hf, hH, hg, hts, hls, hhd, hth, hem, hnot, rfl⟩ := hb
+  obtain ⟨σ', h', tb', eb, hf, hH, hg, hts, hls, hhd, hth, hem, hnot, hhk, rfl⟩ := hb
   have hlive : ∀ b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb, b ∈ σ'.live := fun b hb ↦
     (hls b).2 (.inr hb)
   refine ⟨σ', h', tb', ⟨hf.mono (fun _ hp ↦ hp.imp_right (Or.imp_right .inl)) fun _ hp ↦ .inl hp,
     hH, hg, hts, fun b ↦ ?_, fun b hb ↦ ?_,
-    fun b hb ↦ (hth b hb).mono_gift fun _ h ↦ .inl h, hem, fun b hb x hx ↦ ?_⟩⟩
+    fun b hb ↦ (hth b hb).mono_gift fun _ h ↦ .inl h, hem, fun b hb x hx ↦ ?_, hhk⟩⟩
   · rw [hls b]
     simp only [List.mem_append, List.not_mem_nil, or_false]
     tauto
@@ -126,8 +126,8 @@ theorem scratchRet_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8
 /-! ## The call, failing -/
 
 /-- **The pop's call, failing**: the model's pop failing with `f`; `Stream::pop`'s failing call
-(`PopFailOk`, on the stream's 40 bytes) returns at `popRet` with `PFail`, or stops. -/
-theorem pop_fail (hfail : PopFailOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
+(`PopFailHoleOk`, on the stream's 40 bytes) returns at `popRet` with `PFail`, or stops. -/
+theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
     (hl : len < 2 ^ 32) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.chk (PC c r sp b len s0) g st)
     (hsid : c.sid < r.streams.size) {f : Fault} (hmod : popStream r.streams c.sid len = .error f)
@@ -192,7 +192,7 @@ theorem pop_fail (hfail : PopFailOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q :
     (hfail σ0 r.streams[c.sid] (es c.sid) len (InRange (blk sp c.sid) 40) f hpe) hPre rfl
     hL.1 ?_) fun st2 h2 ↦ .done _ h2
   intro st2 hQ
-  obtain ⟨hdf2, σ', eb, hrt, hno, htagW, hstr, hls, hha⟩ := hQ
+  obtain ⟨⟨hdf2, σ', eb, hrt, hno, htagW, hstr, hls, hha⟩, hhk⟩ := hQ
   rw [hrdi] at hrt hno htagW hstr
   -- What the call changes: the runtime's memory, its stack, the result, unmapped bytes.
   have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
@@ -218,6 +218,7 @@ theorem pop_fail (hfail : PopFailOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q :
   -- The step to the call: the base step, then the walk's frame writes.
   have hop1 := hsB.toOpStep.extend hk1 hw1 (fun _ hp ↦ .inr hp)
     (fun p hp ↦ frame_not_own0 HF hsB hp) (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hP.held
+    (HoleKept.of_sameOutside hw1 fun p hp ↦ hsB.frame.1 _ (frame_byte HF hp).1)
   have hF1 := (FrameOk.of_opStep H.on H.frame H.lookupsOff hop1 (fun _ _ ↦ not_inRegions_nil)
     (fun _ _ ↦ not_inRegions_nil)).1
   -- The call's postcondition for the error's body: the result inside 104 bytes of the frame.
@@ -238,7 +239,7 @@ theorem pop_fail (hfail : PopFailOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q :
     rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all
     omega
   have hbody := errBody_callO HF (eo := Q.ro) (by show Q.ro + 8 + 104 ≤ 2808; omega) hop1
-    (fun _ h ↦ h) (fun b hb ↦ by cases hb) hP.toSegOn hF1 hr1 hrt' hno' hls hha hpos
+    (fun _ h ↦ h) (fun b hb ↦ by cases hb) hP.toSegOn hF1 hr1 hrt' hno' hls hha hpos hhk
   obtain ⟨σ2, h2, tb2, hop⟩ := hbody.opStep
   -- The fault: tag `5`, its message the new `String`.
   have hfault : FaultAt st2.data.dmem (c.R + BitVec.ofNat 64 Q.ro) (faultTag f) (eb ++ []) := by
@@ -470,6 +471,7 @@ theorem fail_err (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     · exact hnb h
   have hs1 := hop.extend hk1 hw1 (fun _ hp ↦ .inr hp) hnoF
     (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hPc.held
+    (HoleKept.of_sameOutside hw1 fun p hp ↦ mapped_byte F.mapped hp)
   -- The fault, kept by the walk to the call.
   have hfault1 : FaultAt st1.data.dmem (c.R + BitVec.ofNat 64 Q.ro) (faultTag f) ef :=
     hfault.of_agree fun i hi ↦ hm.sameOutside_within hwf hlim _ fun hq ↦
