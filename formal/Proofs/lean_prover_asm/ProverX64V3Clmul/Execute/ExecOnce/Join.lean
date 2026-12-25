@@ -157,7 +157,7 @@ end
 /-! ## `execute_once` -/
 
 section
-variable [Host] {K : MemWalkKit} {rt : Runtime} {S0 Ss Sw off kseg kd ks kr ko ka : Nat}
+variable [Host] {K : MemWalkKit} {rt : Runtime} {S0 Ss Sw off kseg kd ks kr ko ka kg : Nat}
   {tbk cell : BitVec 64}
 
 /-- **`execute_once` from its parts**, one call, any stop allowed. -/
@@ -169,7 +169,8 @@ theorem once_run {T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} 
     (hps : Placed ProverX64V3Clmul.Execute.SegmentsSegmentSegment.code ks)
     (hpr : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr)
     (hpo : Placed ProverX64V3Clmul.Execute.PredictionOwn.code ko)
-    (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hdk : DfKept)
+    (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka)
+    (hpg : Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code kg) (hdk : DfKept)
     (hc : Contracts rt S0 tbk cell off) (hS : S0 ≤ Ss)
     (hN : GPowNewAllocSpec rt (Ss + ProverX64V3Clmul.Execute.WalkMem.walkFrame - gpowNewFrame))
     (hwalk : WalkMemSpec K rt Sw) :
@@ -180,7 +181,7 @@ theorem once_run {T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} 
     rcases h with h | ⟨c, hC⟩
     · exact .of h
     obtain ⟨hrt, hSs, hk⟩ := hC.site
-    have hrun := segRun_of_parts (c := c) (by rw [hk]; exact hp) (hP.segRun c st hC) hpd hps hpr hpo hpa
+    have hrun := segRun_of_parts (c := c) (by rw [hk]; exact hp) (hP.segRun c st hC) hpd hps hpr hpo hpa hpg
       hdk (by rw [hrt]; exact hc) (by rw [hSs]; exact hS) (by rw [hrt, hSs]; exact hN) hC.pre hC.counts
       hC.tableOff
     have hst : (⟨c.m0, Host.addrOf c.k⟩ : MachineState) = st := by
@@ -232,7 +233,8 @@ theorem executeOnce_of_parts
     (hps : Placed ProverX64V3Clmul.Execute.SegmentsSegmentSegment.code ks)
     (hpr : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr)
     (hpo : Placed ProverX64V3Clmul.Execute.PredictionOwn.code ko)
-    (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hdk : DfKept)
+    (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka)
+    (hpg : Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code kg) (hdk : DfKept)
     (hc : Contracts rt S0 tbk cell off) (hS : S0 ≤ Ss)
     (hN : GPowNewAllocSpec rt (Ss + ProverX64V3Clmul.Execute.WalkMem.walkFrame - gpowNewFrame))
     (hwalk : WalkMemSpec K rt Sw)
@@ -247,7 +249,7 @@ theorem executeOnce_of_parts
   intro σ E dt program bl seg hon
   refine noPanic σ E dt program bl seg hon fun m0 hpre ↦ ?_
   obtain ⟨T, Fr, FrW, hP⟩ := hparts σ E dt program bl seg m0 hon hpre
-  exact (once_run hP hp hpd hps hpr hpo hpa hdk hc hS hN hwalk).mono fun _ h ↦ h.symm
+  exact (once_run hP hp hpd hps hpr hpo hpa hpg hdk hc hS hN hwalk).mono fun _ h ↦ h.symm
 
 /-- **`execute_with` meets its contract**, from `execute_once`'s parts: `execute_with_spec` on
 `executeOnce_of_parts`' conclusion. -/
