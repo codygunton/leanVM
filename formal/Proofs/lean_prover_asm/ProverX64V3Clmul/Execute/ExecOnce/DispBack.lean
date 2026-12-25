@@ -80,7 +80,7 @@ theorem toBackD {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ mo
     fun r b n h _ => hA.outer r b n (hR0 r _ h).1 fun h' => by
       obtain rfl : r = 0 := by have := (hR0 r _ h).2; omega
       exact hborn h',
-    fun r hr => by cases hr, hP⟩
+    (fun r hr => by cases hr), hP⟩
   · simp only [backC, List.mem_cons] at hp
     rcases hp with rfl | hp
     · show rspOf st'.data = _
