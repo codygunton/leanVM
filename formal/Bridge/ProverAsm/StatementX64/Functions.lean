@@ -420,6 +420,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtWritePrefix
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FsExists
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FsMetadata
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Getenv0
 public import Bridge.ProverX64V3Clmul.Code.Runtime.IoErrorNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.IsInterrupted
 public import Bridge.ProverX64V3Clmul.Code.Runtime.MemchrAligned
@@ -440,8 +441,10 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveStd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeFile
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeRef
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SpawnHooksDrop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SplitNextBack
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ToVecU8
 public import Bridge.ProverX64V3Clmul.Code.Runtime.TrimStd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.TryStatx
@@ -707,7 +710,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 702 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 705 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -1171,6 +1174,7 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.FormatInner.entryLabel, ProverX64V3Clmul.Runtime.FormatInner.code),
     (ProverX64V3Clmul.Runtime.FsExists.entryLabel, ProverX64V3Clmul.Runtime.FsExists.code),
     (ProverX64V3Clmul.Runtime.FsMetadata.entryLabel, ProverX64V3Clmul.Runtime.FsMetadata.code),
+    (ProverX64V3Clmul.Runtime.Getenv0.entryLabel, ProverX64V3Clmul.Runtime.Getenv0.code),
     (ProverX64V3Clmul.Runtime.IoErrorNew.entryLabel, ProverX64V3Clmul.Runtime.IoErrorNew.code),
     (ProverX64V3Clmul.Runtime.IsInterrupted.entryLabel, ProverX64V3Clmul.Runtime.IsInterrupted.code),
     (ProverX64V3Clmul.Runtime.MemchrAligned.entryLabel, ProverX64V3Clmul.Runtime.MemchrAligned.code),
@@ -1191,8 +1195,10 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.ReserveStd.entryLabel, ProverX64V3Clmul.Runtime.ReserveStd.code),
     (ProverX64V3Clmul.Runtime.SmallProbeFile.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeFile.code),
     (ProverX64V3Clmul.Runtime.SmallProbeRef.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeRef.code),
+    (ProverX64V3Clmul.Runtime.SpawnHooksDrop.entryLabel, ProverX64V3Clmul.Runtime.SpawnHooksDrop.code),
     (ProverX64V3Clmul.Runtime.SplitNextBack.entryLabel, ProverX64V3Clmul.Runtime.SplitNextBack.code),
     (ProverX64V3Clmul.Runtime.StringWriteStr.entryLabel, ProverX64V3Clmul.Runtime.StringWriteStr.code),
+    (ProverX64V3Clmul.Runtime.ThreadNew.entryLabel, ProverX64V3Clmul.Runtime.ThreadNew.code),
     (ProverX64V3Clmul.Runtime.ToVecU8.entryLabel, ProverX64V3Clmul.Runtime.ToVecU8.code),
     (ProverX64V3Clmul.Runtime.TrimStd.entryLabel, ProverX64V3Clmul.Runtime.TrimStd.code),
     (ProverX64V3Clmul.Runtime.TryStatx.entryLabel, ProverX64V3Clmul.Runtime.TryStatx.code) ]

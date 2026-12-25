@@ -12,7 +12,7 @@ public import Bridge.ProverAsm.Statement.Build.X64
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
 assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 155
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1185 labels the
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1187 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -25,6 +25,7 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
 /-- Entries 0 to 31 of `proverConstants`. -/
 def proverConstants0 : List (Label × List UInt8) := [
+    (".LCPI1071_0", [0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1]),
     (".LCPI1110_0", [0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1]),
     (".LCPI1115_0", [245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245, 245]),
     (".LCPI1115_1", [0, 0, 0, 0, 0, 0, 0, 0, 10, 10, 10, 10, 10, 10, 10, 10]),
@@ -55,11 +56,11 @@ def proverConstants0 : List (Label × List UInt8) := [
     (".LCPI211_1", [15, 15, 15, 15, 15, 15, 15, 15]),
     (".LCPI211_2", [51, 51, 51, 51, 51, 51, 51, 51]),
     (".LCPI211_3", [85, 85, 85, 85, 85, 85, 85, 85]),
-    (".LCPI211_4", [255, 0]),
-    (".LCPI220_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]) ]
+    (".LCPI211_4", [255, 0]) ]
 
 /-- Entries 32 to 63 of `proverConstants`. -/
 def proverConstants1 : List (Label × List UInt8) := [
+    (".LCPI220_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI223_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI227_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI228_0", [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]),
@@ -90,11 +91,11 @@ def proverConstants1 : List (Label × List UInt8) := [
     (".LCPI228_37", [4]),
     (".LCPI228_38", [8]),
     (".LCPI228_39", [15]),
-    (".LCPI228_5", [3, 0, 0, 0, 0, 0, 0, 0]),
-    (".LCPI228_6", [56, 0, 0, 0, 0, 0, 0, 0]) ]
+    (".LCPI228_5", [3, 0, 0, 0, 0, 0, 0, 0]) ]
 
 /-- Entries 64 to 95 of `proverConstants`. -/
 def proverConstants2 : List (Label × List UInt8) := [
+    (".LCPI228_6", [56, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI228_7", [6, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI228_8", [64, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI228_9", [32, 0, 0, 0, 0, 0, 0, 0]),
@@ -125,11 +126,11 @@ def proverConstants2 : List (Label × List UInt8) := [
     (".LCPI231_9", [0, 124, 158, 226, 20, 104, 138, 246, 60, 64, 162, 222, 40, 84, 182, 202, 0, 124, 158, 226, 20, 104, 138, 246, 60, 64, 162, 222, 40, 84, 182, 202]),
     (".LCPI236_1", [0, 11, 242, 249, 10, 1, 248, 243, 12, 7, 254, 245, 6, 13, 244, 255, 0, 11, 242, 249, 10, 1, 248, 243, 12, 7, 254, 245, 6, 13, 244, 255]),
     (".LCPI236_10", [0, 255]),
-    (".LCPI236_11", [0, 64, 127, 63, 75, 11, 52, 116, 114, 50, 13, 77, 57, 121, 70, 6, 0, 64, 127, 63, 75, 11, 52, 116, 114, 50, 13, 77, 57, 121, 70, 6]),
-    (".LCPI236_12", [0, 83, 29, 78, 4, 87, 25, 74, 120, 43, 101, 54, 124, 47, 97, 50, 0, 83, 29, 78, 4, 87, 25, 74, 120, 43, 101, 54, 124, 47, 97, 50]) ]
+    (".LCPI236_11", [0, 64, 127, 63, 75, 11, 52, 116, 114, 50, 13, 77, 57, 121, 70, 6, 0, 64, 127, 63, 75, 11, 52, 116, 114, 50, 13, 77, 57, 121, 70, 6]) ]
 
 /-- Entries 96 to 127 of `proverConstants`. -/
 def proverConstants3 : List (Label × List UInt8) := [
+    (".LCPI236_12", [0, 83, 29, 78, 4, 87, 25, 74, 120, 43, 101, 54, 124, 47, 97, 50, 0, 83, 29, 78, 4, 87, 25, 74, 120, 43, 101, 54, 124, 47, 97, 50]),
     (".LCPI236_13", [0, 9, 16, 25, 31, 22, 15, 6, 33, 40, 49, 56, 62, 55, 46, 39, 0, 9, 16, 25, 31, 22, 15, 6, 33, 40, 49, 56, 62, 55, 46, 39]),
     (".LCPI236_14", [0, 76, 119, 59, 24, 84, 111, 35, 129, 205, 246, 186, 153, 213, 238, 162, 0, 76, 119, 59, 24, 84, 111, 35, 129, 205, 246, 186, 153, 213, 238, 162]),
     (".LCPI236_15", [15]),
@@ -160,11 +161,11 @@ def proverConstants3 : List (Label × List UInt8) := [
     (".LCPI256_0", [128, 128, 128, 128, 0, 8, 128, 128, 128, 128, 128, 128, 1, 9, 128, 128, 128, 128, 128, 128, 128, 128, 18, 26, 128, 128, 128, 128, 128, 128, 19, 27]),
     (".LCPI256_1", [128, 128, 128, 128, 128, 128, 0, 8, 128, 128, 128, 128, 128, 128, 1, 9, 128, 128, 128, 128, 18, 26, 128, 128, 128, 128, 128, 128, 19, 27, 128, 128]),
     (".LCPI256_10", [240, 240, 240, 240, 0, 0, 0, 0]),
-    (".LCPI256_12", [15]),
-    (".LCPI256_2", [0, 8, 128, 128, 128, 128, 128, 128, 1, 9, 128, 128, 128, 128, 128, 128, 128, 128, 18, 26, 128, 128, 128, 128, 128, 128, 19, 27, 128, 128, 128, 128]) ]
+    (".LCPI256_12", [15]) ]
 
 /-- Entries 128 to 159 of `proverConstants`. -/
 def proverConstants4 : List (Label × List UInt8) := [
+    (".LCPI256_2", [0, 8, 128, 128, 128, 128, 128, 128, 1, 9, 128, 128, 128, 128, 128, 128, 128, 128, 18, 26, 128, 128, 128, 128, 128, 128, 19, 27, 128, 128, 128, 128]),
     (".LCPI256_3", [128, 128, 0, 8, 128, 128, 128, 128, 128, 128, 1, 9, 128, 128, 128, 128, 18, 26, 128, 128, 128, 128, 128, 128, 19, 27, 128, 128, 128, 128, 128, 128]),
     (".LCPI256_4", [128, 128, 128, 128, 4, 12, 128, 128, 128, 128, 128, 128, 5, 13, 128, 128, 128, 128, 128, 128, 128, 128, 22, 30, 128, 128, 128, 128, 128, 128, 23, 31]),
     (".LCPI256_5", [128, 128, 128, 128, 128, 128, 4, 12, 128, 128, 128, 128, 128, 128, 5, 13, 128, 128, 128, 128, 22, 30, 128, 128, 128, 128, 128, 128, 23, 31, 128, 128]),
@@ -195,11 +196,11 @@ def proverConstants4 : List (Label × List UInt8) := [
     (".LCPI327_11", [8, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI327_12", [4, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI327_13", [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]),
-    (".LCPI327_14", [73, 0, 0, 0, 0, 0, 0, 128]),
-    (".LCPI327_15", [86, 0, 0, 0, 0, 0, 0, 128]) ]
+    (".LCPI327_14", [73, 0, 0, 0, 0, 0, 0, 128]) ]
 
 /-- Entries 160 to 191 of `proverConstants`. -/
 def proverConstants5 : List (Label × List UInt8) := [
+    (".LCPI327_15", [86, 0, 0, 0, 0, 0, 0, 128]),
     (".LCPI327_16", [77, 255, 255, 255, 255, 255, 255, 255]),
     (".LCPI327_17", [168, 255, 255, 255, 255, 255, 255, 127]),
     (".LCPI327_18", [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]),
@@ -230,11 +231,11 @@ def proverConstants5 : List (Label × List UInt8) := [
     (".LCPI475_5", [0, 0, 48, 67, 0, 0, 48, 69, 0, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI475_6", [0, 0, 0, 0, 0, 0, 48, 67, 0, 0, 0, 0, 0, 0, 48, 69]),
     (".LCPI475_7", [0, 0, 0, 0, 0, 0, 89, 64]),
-    (".LCPI475_8", [255, 255, 255, 255, 255, 255, 255, 127, 255, 255, 255, 255, 255, 255, 255, 127]),
-    (".LCPI475_9", [0, 0, 0, 0, 0, 0, 240, 63]) ]
+    (".LCPI475_8", [255, 255, 255, 255, 255, 255, 255, 127, 255, 255, 255, 255, 255, 255, 255, 127]) ]
 
 /-- Entries 192 to 223 of `proverConstants`. -/
 def proverConstants6 : List (Label × List UInt8) := [
+    (".LCPI475_9", [0, 0, 0, 0, 0, 0, 240, 63]),
     (".LCPI480_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
     (".LCPI484_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI484_1", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
@@ -265,11 +266,11 @@ def proverConstants6 : List (Label × List UInt8) := [
     (".LCPI584_1", [0, 0, 0, 0, 0, 0, 0, 0, 44, 44, 44, 44, 44, 44, 44, 44]),
     (".LCPI584_10", [210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210]),
     (".LCPI584_11", [0, 0, 0, 0, 0, 0, 0, 0, 45, 45, 45, 45, 45, 45, 45, 45]),
-    (".LCPI584_12", [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]),
-    (".LCPI584_13", [4, 0, 0, 0, 0, 0, 0, 0]) ]
+    (".LCPI584_12", [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]) ]
 
 /-- Entries 224 to 255 of `proverConstants`. -/
 def proverConstants7 : List (Label × List UInt8) := [
+    (".LCPI584_13", [4, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI584_14", [8, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI584_15", [12, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI584_16", [16, 0, 0, 0, 0, 0, 0, 0]),
@@ -300,11 +301,11 @@ def proverConstants7 : List (Label × List UInt8) := [
     (".Lanon.3b2cdf40b1db47d87eadf5f3a6f218b0.31", [125]),
     (".Lanon.3b2cdf40b1db47d87eadf5f3a6f218b0.74", [32, 125]),
     (".Lanon.607ba1a7bd7acfc380732952602b524f.14", [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]),
-    (".Lanon.607ba1a7bd7acfc380732952602b524f.24", [35, 112, 97, 114, 97, 108, 108, 101, 108, 58, 32, 99, 97, 110, 110, 111, 116, 32, 115, 112, 97, 119, 110, 32, 112, 111, 111, 108, 32, 119, 111, 114, 107, 101, 114, 32, 192, 2, 58, 32, 192, 1, 10, 0]),
-    (".Lanon.607ba1a7bd7acfc380732952602b524f.26", [9, 112, 97, 114, 97, 108, 108, 101, 108, 45, 192, 0]) ]
+    (".Lanon.607ba1a7bd7acfc380732952602b524f.24", [35, 112, 97, 114, 97, 108, 108, 101, 108, 58, 32, 99, 97, 110, 110, 111, 116, 32, 115, 112, 97, 119, 110, 32, 112, 111, 111, 108, 32, 119, 111, 114, 107, 101, 114, 32, 192, 2, 58, 32, 192, 1, 10, 0]) ]
 
 /-- Entries 256 to 287 of `proverConstants`. -/
 def proverConstants8 : List (Label × List UInt8) := [
+    (".Lanon.607ba1a7bd7acfc380732952602b524f.26", [9, 112, 97, 114, 97, 108, 108, 101, 108, 45, 192, 0]),
     (".Lanon.607ba1a7bd7acfc380732952602b524f.30", [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 115, 116, 97, 116, 117, 115]),
     (".Lanon.607ba1a7bd7acfc380732952602b524f.31", [67, 112, 117, 115, 95, 97, 108, 108, 111, 119, 101, 100, 95, 108, 105, 115, 116, 58]),
     (".Lanon.607ba1a7bd7acfc380732952602b524f.45", [47, 112, 114, 111, 99, 47, 116, 104, 114, 101, 97, 100, 45, 115, 101, 108, 102, 47, 115, 116, 97, 116, 117, 115]),
@@ -335,11 +336,11 @@ def proverConstants8 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.106", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 98, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 118, 97, 108, 117, 101]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.107", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 98, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 112, 111, 105, 110, 116, 101, 114]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.108", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 118, 97, 108, 117, 101]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.109", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 115, 116, 97, 114, 116]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.110", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 112, 111, 105, 110, 116, 101, 114]) ]
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.109", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 115, 116, 97, 114, 116]) ]
 
 /-- Entries 288 to 319 of `proverConstants`. -/
 def proverConstants9 : List (Label × List UInt8) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.110", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 112, 111, 105, 110, 116, 101, 114]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.112", [119, 105, 110, 100, 111, 119, 115, 32, 112, 111, 105, 110, 116, 101, 114]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.116", [8, 91, 112, 114, 105, 110, 116, 93, 32, 192, 15, 32, 61, 32, 60, 117, 110, 119, 114, 105, 116, 116, 101, 110, 62, 10, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.117", [8, 91, 112, 114, 105, 110, 116, 93, 32, 192, 3, 32, 61, 32, 192, 1, 10, 0]),
@@ -370,11 +371,11 @@ def proverConstants9 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.594", [99, 49]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.595", [99, 50]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.76", [74, 85, 77, 80, 32, 99, 111, 110, 100, 105, 116, 105, 111, 110]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.77", [74, 85, 77, 80, 32, 116, 97, 114, 103, 101, 116]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.78", [74, 85, 77, 80, 32, 102, 112]) ]
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.77", [74, 85, 77, 80, 32, 116, 97, 114, 103, 101, 116]) ]
 
-/-- Entries 320 to 326 of `proverConstants`. -/
+/-- Entries 320 to 327 of `proverConstants`. -/
 def proverConstants10 : List (Label × List UInt8) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.78", [74, 85, 77, 80, 32, 102, 112]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.80", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.97", [108, 111, 111, 112, 32, 98, 111, 117, 110, 100]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.98", [100, 105, 115, 112, 97, 116, 99, 104, 32, 115, 101, 108, 101, 99, 116, 111, 114]),
@@ -673,16 +674,16 @@ def externCallee : List Label := [
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECs2L9M1WNSt1a_8verifier",
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECs4d0hOShpCcT_17leanvm_prover_pin",
     "_RINvNvNtNtCsgFX3jaOk65H_5alloc2io5error21custom_owner_from_box12drop_box_rawDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB1h_6marker4SendNtB1O_4SyncEL_EB8_",
-    "_RNCNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix6getenv0B9_",
     "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc",
     "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed",
     "_RNvMNtNtCs8ZKwes1zzDd_3std6thread6scopedNtB2_9ScopeData8overflow",
     "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init",
     "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync5mutex5futexNtB2_5Mutex14lock_contended",
+    "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync6rwlock5futexNtB2_6RwLock14read_contended",
+    "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync6rwlock5futexNtB2_6RwLock22wake_writer_or_readers",
     "_RNvMs2_NtNtCskADBYZwJmSU_4core3fmt8buildersNtB5_11DebugStruct5field",
     "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VechEE8grow_oneCs8ZKwes1zzDd_3std",
     "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecjE8grow_oneCs2L9M1WNSt1a_8verifier",
-    "_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new",
     "_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9drop_slowBM_",
     "_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread9spawnhook9SpawnHookE9drop_slowBM_",
     "_RNvNtCs2L9M1WNSt1a_8verifier6keccak10weights_of",
@@ -715,7 +716,6 @@ def externCallee : List Label := [
     "_RNvNvNtCs8ZKwes1zzDd_3std9panicking12catch_unwind7cleanup",
     "_RNvNvNtCskADBYZwJmSU_4core5slice20copy_from_slice_impl17len_mismatch_fail",
     "_RNvXNtNtCs8ZKwes1zzDd_3std6thread9functionsNtB2_10PanicGuardNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop",
-    "_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop",
     "_RNvYNtNtNtNtCs8ZKwes1zzDd_3std3sys5stdio4unix6StderrNtNtNtCskADBYZwJmSU_4core2io5write5Write9write_allBa_" ]
 
 /-- Functions the ingested code calls or takes the address of and does not ingest. -/
@@ -1433,6 +1433,7 @@ def externPanic : List Label := [
     ".Lanon.d74135bdccc798679365a46b1d65ca28.130",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.153",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.156",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.158",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.162",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.19",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.231",
@@ -1450,6 +1451,8 @@ def externPanic : List Label := [
     ".Lanon.d74135bdccc798679365a46b1d65ca28.439",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.440",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.441",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.555",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.557",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.56",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.58",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.59",

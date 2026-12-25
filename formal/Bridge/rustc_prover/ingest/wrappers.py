@@ -121,6 +121,11 @@ RUNTIME = [
     ("_RNvMsf_NtNtCskADBYZwJmSU_4core3str4iterINtB5_13SplitInternalcE9next_backCs8ZKwes1zzDd_3std", "SplitNextBack"),
     ("_RINvXs_NvMNtCsgFX3jaOk65H_5alloc5sliceSp9to_vec_inhNtB5_10ConvertVec6to_vecNtNtBa_5alloc6GlobalECs8ZKwes1zzDd_"
      "3std", "ToVecU8"),
+    # What a turn of the pool's spawn loop calls in the standard library, besides the above.
+    ("_RNCNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix6getenv0B9_", "Getenv0"),
+    ("_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new", "ThreadNew"),
+    ("_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
+     "", "SpawnHooksDrop"),
 ]
 
 

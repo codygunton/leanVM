@@ -99,7 +99,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI487_0", ".LCPI505_0", ".LCPI520_1", ".LCPI522_0", ".LCPI530_0", ".LCPI531_0", ".LCPI545_0",
       ".LCPI557_0", ".LCPI572_0", ".LCPI584_0", ".LCPI584_1", ".LCPI584_3", ".LCPI584_4", ".LCPI584_5",
       ".LCPI584_17", ".LCPI739_0", ".LCPI740_0", ".LCPI765_0", ".LCPI766_0",
-      ".LCPI55_0", ".LCPI859_0", ".LCPI1110_0", ".LCPI1117_0", ".LCPI1125_0"] then 16
+      ".LCPI55_0", ".LCPI66_0", ".LCPI859_0", ".LCPI1071_0", ".LCPI1110_0", ".LCPI1117_0", ".LCPI1125_0"] then 16
   else if l ∈ [".Lanon.d74135bdccc798679365a46b1d65ca28.4", ".Lanon.d74135bdccc798679365a46b1d65ca28.54",
       ".Lanon.d74135bdccc798679365a46b1d65ca28.74", ".Lanon.d74135bdccc798679365a46b1d65ca28.446"] then 8 else 1
 
