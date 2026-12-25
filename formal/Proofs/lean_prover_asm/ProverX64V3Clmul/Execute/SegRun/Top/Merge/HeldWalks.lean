@@ -60,6 +60,29 @@ theorem wHeld0_store :
       ∀ i < 4, findWrite 0 (168 + i) wHeld0.S0.mem = some (.lit 0, i) := by
   decide +kernel
 
+/-- `wHeld0`'s registers at `Prediction::args`' call: the result at the frame's `1024`, the prediction
+at `328`, `b` (ghost `50`). -/
+theorem wHeld0_callRegs :
+    wHeld0.S1.reg .rsp = some (.ptr 0 0) ∧ wHeld0.S1.reg .rdi = some (.ptr 0 1032) ∧
+      wHeld0.S1.reg .rsi = some (.ptr 0 336) ∧ wHeld0.S1.reg .rdx = some (.var 50) := by
+  decide +kernel
+
+/-- `wHeld0`'s writes to the call: the return address, `held`'s ends. -/
+theorem wHeld0_withinC :
+    writesWithin wHeld0.S1 [(0, 0, 8), (0, 44, 48), (0, 168, 172)] = true := by
+  decide +kernel
+
+theorem wHeld0_storeC :
+    (∀ i < 4, findWrite 0 (44 + i) wHeld0.S1.mem = some (.load 13 532 4, i)) ∧
+      ∀ i < 4, findWrite 0 (168 + i) wHeld0.S1.mem = some (.load 13 528 4, i) := by
+  decide +kernel
+
+/-- `wHeld0`'s dirty ranges and writes and the call's result lie in `cArgsRet`'s dirty ranges. -/
+theorem wHeld0_covC :
+    (cHeld0.dirty ++ Serial.writable ++ [(0, 1032, 1064)]).all
+      (covered [] [67, 68, 69] cHeld0 cArgsRet) = true := by
+  decide +kernel
+
 /-- The ghosts of `wArgsRet`'s leaf at `2551` (`cHeldLoop`). -/
 def wArgsRet_σ0 : List (Nat × Sym) :=
   [(90, .load 0 168 4),
