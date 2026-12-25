@@ -11,6 +11,12 @@ public import ProverAsm.Runtime.X64.GrowOneCopies
 /-!
 # The segment worker's call sites: the stack and allocation conditions (x86-64)
 
+NOT A CLOSED WORKER LINK. Nothing calls these producers yet (the Launch→Ran part and the segment job's
+`JobSpec` are not built), and the pool entry's `liveOff` is an explicit local hypothesis `hsl`:
+no current assumption derives it (`drafts/proof-b/WorkerSite-liveOff-note.md`: a state satisfying `JobPre`
+with a live block on the trampoline's stack). Producer of `hsl`: none; owner: Agent B / the reviewer (the
+pool contract). `hsl` is a tracked auxiliary hypothesis, not a requirement added to a trusted statement.
+
 The worker (`ExecuteRunClosure0`, `WorkerPre`) is entered from two places of the pinned assembly:
 
 * **inline**, `segments::run` with fewer than two threads (`callq` at directive `.Ltmp7450`, after
@@ -215,7 +221,9 @@ theorem rtPre_of_jobPre [Kraken.Labels] {rt : Runtime} {S T off : Nat} {tbs : Na
 
 /-- **`StackPre` at the shim's call of the worker**, `16` bytes below the trampoline's entry `mj` (the shim's
 pushed word and the return address), from `JobPre`'s facts, the budget `S + workerFrame + 16 ≤ S_job`, and the
-trampoline's stack off every live block (`hsl`), which `JobPre` does not state. -/
+trampoline's stack off every live block (`hsl`), which `JobPre` does not state and nothing derives. `hsl` is
+a LOCAL AUXILIARY HYPOTHESIS with no producer yet (owner: Agent B / the reviewer, the pool contract); this is
+not a closed worker link. -/
 theorem StackPre.shim [Kraken.Labels] {rt : Runtime} {Sj S T off : Nat} {tbs : Nat → BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {mj m : MachineData} (hs : StackOk mj Sj)
     (hrt : RtAt rt σ mj.dmem) (hoff : ∀ p, scratchRet mj Sj p → OffRt σ T tbs off lines p)
