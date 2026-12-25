@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopB
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TabBlk
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.LoopEnv
 
@@ -384,6 +385,32 @@ theorem Merged.outs_agree {yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
 variable {s t yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
   {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {st st' : MachineState}
 
+/-- **`StreamsOff` for every output**: an output's streams' block (`WalkKit.heap_streams`) and its
+seeds' and overlay's tables' (`heap_tabBlk`) are among its own blocks, none the outputs' block. -/
+theorem MergeAt.streamsOff {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
+    ∀ j < segmentCount n c.threads, StreamsOff c j st.data.dmem := by
+  obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
+  intro j hj
+  have hj' : j < gs.length := hM.len ▸ hj
+  obtain ⟨-, hH, -⟩ := hM.outs j gs[j] (List.getElem?_eq_getElem hj')
+  have e : ∀ {ob' : BitVec 64} {L : Nat}, WordAt st.data.dmem (c.R + 24#64) 8 ob'.toNat →
+      WordAt st.data.dmem (c.R + 16#64) 8 L → ob' = ob ∧ L = gs.length := fun h24 h16 ↦
+    ⟨BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2), h16.2.symm.trans hM.num.2⟩
+  refine ⟨fun ob' L hs len h24 h16 hv x hx ↦ ?_, fun ob' L ctrl mask h24 h16 h1 h2 h0 ↦ ?_,
+    fun ob' L ctrl mask h24 h16 h1 h2 h0 ↦ ?_⟩
+  · obtain ⟨e1, e2⟩ := e h24 h16
+    rw [e1] at hv ⊢
+    rw [e2]
+    exact hM.fresh j hj' x (c.KS.heap_streams _ _ _ _ _ _ _ _ hs len hH hv x hx)
+  · obtain ⟨e1, e2⟩ := e h24 h16
+    rw [e1] at h1 h2 ⊢
+    rw [e2]
+    exact hM.fresh j hj' _ ((heap_tabBlk hH).1 ctrl mask h1 h2 h0)
+  · obtain ⟨e1, e2⟩ := e h24 h16
+    rw [e1] at h1 h2 ⊢
+    rw [e2]
+    exact hM.fresh j hj' _ ((heap_tabBlk hH).2 ctrl mask h1 h2 h0)
+
 /-- **`MergeHead k` from `MergeAt`** at 2241, with output `k` next. -/
 theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
     (hk : k < segmentCount n c.threads) (h240 : WordAt st.data.dmem (c.R + 240#64) 8 k)
@@ -393,19 +420,8 @@ theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
   exact ⟨h.base, h.pass, h.passE, h.slots, h.env, h.fit, h.pred, h.setup, h.bounds,
     ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.len ▸ hk, hM.merged, hM.fits, hM.objs, hM.outs, hM.own,
-      hM.sub, hM.base, hM.stop, hM.num, h240, h176 ob hM.base⟩, h.ownLive, h.disj, h.objs⟩
-
-/-- **`StreamsOff` for every output**: an output's streams' block is one of its own blocks
-(`WalkKit.heap_streams`), none the outputs' block. -/
-theorem MergeAt.streamsOff {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
-    ∀ j < segmentCount n c.threads, StreamsOff c j st.data.dmem := by
-  obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
-  intro j hj ob' L hs len h24 h16 hv x hx
-  have hj' : j < gs.length := hM.len ▸ hj
-  obtain rfl : ob' = ob := BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2)
-  obtain rfl : L = gs.length := h16.2.symm.trans hM.num.2
-  obtain ⟨-, hH, -⟩ := hM.outs j gs[j] (List.getElem?_eq_getElem hj')
-  exact hM.fresh j hj' x (c.KS.heap_streams _ _ _ _ _ _ _ _ hs len hH hv x hx)
+      hM.sub, hM.base, hM.stop, hM.num, h240, h176 ob hM.base⟩, h.ownLive, h.disj, h.objs,
+    h.streamsOff k hk⟩
 
 /-- **`MergeAt` across a leaf on frame words it does not name.** -/
 theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st)
