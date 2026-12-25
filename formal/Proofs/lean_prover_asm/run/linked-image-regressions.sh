@@ -2,8 +2,8 @@
 # The linked-ELF check of the prover pin on real images: the pin as `link-prover.sh` links it, which must be accepted,
 # and links that break one condition each, which must be refused for that reason.
 #
-# Every image is a real link of the pinned assembly (one of them with a line added to it), but for two copies of the first
-# with one byte of a read-only table changed.
+# Every image is a real link of the pinned assembly (one of them with a line added to it), but for six copies of the
+# first: two with one byte of a read-only table changed, four with the loader's word of a static or its symbol changed.
 # If the first image is refused, the script stops: no other case means anything then.
 #
 # Usage: formal/Proofs/lean_prover_asm/run/linked-image-regressions.sh BIN [WORK]
@@ -20,6 +20,8 @@ pin=$here/../../../Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
 sums=$here/../../../Bridge/rustc_prover/SHA256SUMS
 cc=${CC:-clang}
 key=_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS
+run=${key%5DTORS}3run
+dso=_rust_extern_with_linkage_68c81ae915296b05___dso_handle
 
 want=$(awk '$2 == "shim/asm/prover-x86v3clmul.s" { print $1 }' "$sums")
 [[ -n $want && $(sha256sum "$pin" | cut -d' ' -f1) == "$want" ]] || { echo "the assembly is not the pinned one" >&2; exit 1; }
@@ -80,6 +82,58 @@ EOF
 refused avxbyte check-linked-elf-prover-x64 "rodata table \`.LCPI615_0\`"
 refused avxbyte check-linked-elf-prover-x64 "its bytes are not at its address"
 refused unreadbyte check-linked-elf-prover-x64 "could not locate x86-64 rodata section \`.LCPI114_0\`"
+
+# The two words of statics that name a symbol the checker does not place (`proverStaticExtWords`): each word changed, and the
+# symbol of `.symtab` of another type, or in another segment with the word moved along.
+python3 - "$work" "$key" "$dso" <<'EOF'
+import struct, sys
+work, key, dso = sys.argv[1:]
+image = open(f'{work}/real.elf', 'rb').read()
+run, handle, other = key[:-len('5DTORS')] + '3run', '__dso_handle', 'leanvm_prover_prove'
+shoff, = struct.unpack_from('<Q', image, 40)
+size, count = struct.unpack_from('<HH', image, 58)
+sections = [struct.unpack_from('<IIQQQQIIQQ', image, shoff + size * i) for i in range(count)]
+[(_, _, _, _, at, length, link, _, _, _)] = [t for t in sections if t[1] == 2]
+names = sections[link][4]
+symbols = {}
+for o in range(at, at + length, 24):
+    start = names + struct.unpack_from('<I', image, o)[0]
+    symbols.setdefault(image[start:image.index(b'\0', start)].decode(), []).append(o)
+def entry(name):
+    [o] = symbols[name]
+    return o
+def address(name):
+    return struct.unpack_from('<Q', image, entry(name) + 8)[0]
+def relocation(word, target):
+    return struct.pack('<QQq', word, 8, target)
+def write(name, word, old, new, change=lambda copy: None):
+    if image.count(relocation(word, old)) != 1:
+        sys.exit(f'{name}: not one relocation of the word at {word:#x} to {old:#x}')
+    copy = bytearray(image.replace(relocation(word, old), relocation(word, new)))
+    change(copy)
+    if copy == image:
+        sys.exit(f'{name}: nothing changed')
+    open(f'{work}/{name}.elf', 'wb').write(copy)
+    print(f'CHANGED {name}: the word at {word:#x}, {old:#x} to {new:#x}')
+def as_object(copy):
+    copy[entry(run) + 4] = copy[entry(run) + 4] & 0xF0 | 1
+def in_data(copy):
+    struct.pack_into('<Q', copy, entry(run) + 8, address(handle))
+write('handleword', address(dso), address(handle), address(handle) + 8)
+write('dtorsword', address(key) + 8, address(run), address(other))
+write('dtorstype', address(key) + 8, address(run), address(run), as_object)
+write('dtorssegment', address(key) + 8, address(run), address(handle), in_data)
+EOF
+refused handleword check-linked-elf-prover-x64 "not \`__dso_handle\` at"
+refused dtorsword check-linked-elf-prover-x64 "not \`$run\` at"
+refused dtorstype check-linked-elf-prover-x64 "\`$run\` has the symbol type 1"
+refused dtorssegment check-linked-elf-prover-x64 "is not in a PT_LOAD segment with the flags 5"
+
+# A second symbol with the name of the guard's destructor.
+printf '\t.text\n%s:\n\tretq\n' "$run" >"$work/twice.s"
+"$cc" --target=x86_64-unknown-linux-gnu -c "$work/twice.s" -o "$work/twice.o"
+"$here/link-prover.sh" "$work/twice.elf" "$work/twice.o"
+refused twice check-linked-elf-prover-x64 "\`$run\` has 2 entries in .symtab"
 
 # The image linked at 0x10000: its first PT_LOAD, with the ELF header, is not at the address 0.
 "$here/link-prover.sh" "$work/base.elf" -Wl,-Ttext-segment=0x10000

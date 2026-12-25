@@ -103,6 +103,20 @@ def dtorsKeyStatic : Label := "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_loca
 worker reads and sets with one access; no proof needs another. -/
 def proverDataAlign (l : Label) : Nat := if l = dtorsKeyStatic then 8 else 1
 
+/-- The two words of `proverData` that name a symbol the ingested code does not hold: the destructor of the guard's key,
+a function (`dtorsKeyStatic`'s second word, which `LazyKey::lazy_init`, not ingested, passes to `pthread_key_create`),
+and the C runtime's `__dso_handle`, a hidden object in the image's writable data (no ingested instruction reads that
+word: `register` passes the static's own address to `__cxa_thread_atexit_impl`). The checker compares both words with
+`.symtab` (`X64StaticExtWord`): that they hold those addresses, not what the function does. -/
+def proverStaticExtWords : List X64StaticExtWord := [
+  { static := dtorsKeyStatic, offset := 8,
+    target := "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run",
+    symType := NativeRustc.Binary.Elf64.STT_FUNC,
+    segFlags := NativeRustc.Binary.Elf64.PF_R ||| NativeRustc.Binary.Elf64.PF_X },
+  { static := "_rust_extern_with_linkage_68c81ae915296b05___dso_handle", offset := 0, target := "__dso_handle",
+    symType := NativeRustc.Binary.Elf64.STT_OBJECT,
+    segFlags := NativeRustc.Binary.Elf64.PF_R ||| NativeRustc.Binary.Elf64.PF_W }]
+
 /-- Binary ELF64 specification of the x86-64 prover pin. Its read-only tables are checked at the alignment the
 statement gives them (`rodataAlign := tableAlign`, `Statement/Tables.lean`), and strictly (`rodataStrict`: not
 executable, apart from `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` and every writable `PT_LOAD`).
@@ -124,8 +138,9 @@ def proverX64ElfSpec : X64ElfSpec where
   extGotSyms := proverGotSyms
   tlsSyms := tlsIndexSyms.map tlsSymOf
   pltSyms := ["_Unwind_Resume"]
-  relroSecs := proverRelro
+  relroSecs := proverRelro ++ proverStaticTargets
   dataSecs := proverData
+  staticExtWords := proverStaticExtWords
   rodataAlign := ProverAsm.Statement.tableAlign
   rodataStrict := true
   headerAtZero := true

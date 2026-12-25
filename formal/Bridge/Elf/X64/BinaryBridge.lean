@@ -28,6 +28,8 @@ fillers):
 - `x64RelroPlaceCheck`: each relocated table of `spec.relroSecs` is at an address other than `0`, a multiple of
   its label's alignment (`spec.rodataAlign`), and does not wrap around.
 - `x64DataAlignCheck`: each static of `spec.dataSecs` at a multiple of its label's alignment (`spec.dataAlign`).
+- `x64StaticExtCheck`: each word of a static that names a symbol outside the checked sections, of which the spec lists
+  the exact words (`X64ElfSpec.staticExtWords`), holds the address that `.symtab` gives the one symbol of that name.
 - `x64ImageBaseCheck`: with `X64ElfSpec.headerAtZero`, the first `PT_LOAD` maps the file's start, its ELF header, at the
   link-time address `0`.
 - `x64GotEvidenceCheck`: with a non-empty `X64ElfSpec.extGotSyms`, the slot of each of them is the
@@ -269,6 +271,26 @@ inductive RelroItem where
   | rel32 (l : Label)
   deriving Repr, BEq, DecidableEq
 
+/-- One word of a writable static that names a symbol outside the checked sections: the word at `offset` in the static
+`static` holds the address of `target`.
+
+What `x64StaticExtCheck` establishes of the file: `.symtab` has ONE entry named `target`, defined in a section, of the
+type `symType` (`st_info & 0xF`), at an address in a `PT_LOAD` whose flags are exactly `segFlags`; and the word holds
+that address when the program starts (`x64StaticWord`). In the statement's coordinates that is the label's address on a
+host that binds `target` as `.symtab` does (`x64ExtTargets`, which `LinkedRuntimeInstance` asks).
+
+What it does NOT establish: that the code or data at that address is what the source calls `target`. `.symtab` is what
+the linker wrote, the bytes there are not compared with any program, and no contract of `target` follows. A `target`
+that the dynamic loader binds, not this file, has no such entry: its word needs the assumption on the loader
+(`SymbolsResolve` in the prover's statement), and this check refuses it. -/
+structure X64StaticExtWord where
+  static   : Label
+  offset   : Nat
+  target   : Label
+  symType  : UInt8
+  segFlags : UInt32
+  deriving Repr, DecidableEq
+
 /-- Specification of the x86-64 functions, `.rodata` tables, and GOT slots to verify in a linked ELF. -/
 structure X64ElfSpec where
   /-- Code functions `(symbolName, provedProgram)`. -/
@@ -301,8 +323,13 @@ structure X64ElfSpec where
   relroSecs  : List (Label × List RelroItem) := []
   /-- Writable statics `(label, items)`, such as a `static` or a `.bss` counter: each in a writable
   `PT_LOAD` outside `PT_GNU_RELRO`, its items the bytes it holds when the program starts (a
-  `.bss` static's zeros past `p_filesz`) or a word the loader fills with a label's address. -/
+  `.bss` static's zeros past `p_filesz`) or a word the loader fills with a label's address: the label is placed, or the
+  word is one of `staticExtWords`. -/
   dataSecs   : List (Label × List RelroItem) := []
+  /-- The words of statics that name a symbol outside the checked sections: these exact words and no others. `allowExt`
+  allows none of them: it says only that the check leaves a label unresolved. `x64StaticExtCheck` checks each;
+  `X64StaticExtWord` says what that establishes. Empty by default. -/
+  staticExtWords : List X64StaticExtWord := []
   /-- Thread-locals the code reaches by local-dynamic accesses (`S`, the symbol of `S@TLSLD` and
   `S@DTPOFF`). When not empty, the layout must put the label `S@DTPOFF` of each at its thread-pointer
   offset in the ELF's one TLS segment, modulo `2 ^ 64` (`x64TlsLayoutCheck`, `x64DtpoffWindows`), so
@@ -890,6 +917,28 @@ def x64CodeSecsCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout)
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     x64CodeSecCheck spec elf lookupLabel name prog vaddr expectedSzs
 
+/-! ## The statics' words that name a symbol outside the checked sections -/
+
+/-- The address of `w.target` in the ELF `elf`: `.symtab` has one entry of that name, and it is defined in a section,
+has the type `w.symType` (not `STT_TLS`) and lies in a `PT_LOAD` with the flags `w.segFlags`. -/
+def x64StaticExtTarget (elf : File) (w : X64StaticExtWord) : Except String Nat :=
+  match elf.symtab.filter (·.nameBytes == w.target.toUTF8.data.toList) with
+  | [s] =>
+    if s.shndx == SHN_UNDEF || !decide (s.shndx < SHN_LORESERVE) then
+      .error s!"`{w.target}` is not defined in a section of .symtab"
+    else if s.info &&& 0xF != w.symType || w.symType == STT_TLS then
+      .error s!"`{w.target}` has the symbol type {s.info &&& 0xF} in .symtab, not {w.symType}"
+    else if elf.vaddrFlags s.value (max s.size 1) != some w.segFlags then
+      .error s!"`{w.target}` at {hexNat s.value} is not in a PT_LOAD segment with the flags {w.segFlags}"
+    else .ok s.value
+  | ss => .error s!"`{w.target}` has {ss.length} entries in .symtab, not one"
+
+/-- The address that the word at `offset` of the static `static` must hold for the symbol `target`, if
+`spec.staticExtWords` has that word. -/
+def x64StaticExtAddr (spec : X64ElfSpec) (elf : File) (static : Label) (offset : Nat) (target : Label) : Option Nat :=
+  (spec.staticExtWords.find? fun w => w.static == static && w.offset == offset && w.target == target).bind fun w =>
+    (x64StaticExtTarget elf w).toOption
+
 /-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
 def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
     Except String Unit := do
@@ -972,8 +1021,8 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
         if held != bs then
           throw s!"byte mismatch in static `{lbl}` at {hexNat off}"
       | .sym sym =>
-        let some target := lookupLabel sym
-          | throw s!"word {hexNat off} of static `{lbl}` names `{sym}`, which is not placed"
+        let some target := lookupLabel sym <|> x64StaticExtAddr spec elf lbl (off - vaddr) sym
+          | throw s!"word {hexNat off} of static `{lbl}` names `{sym}`, neither placed nor its word in `staticExtWords`"
         match elf.relas.filter (elf.relaTouches off 8) with
         | [r] =>
           if elf.runsWithoutLoader then
@@ -1143,6 +1192,60 @@ def x64DataAlignCheck (spec : X64ElfSpec) (lay : X64ElfLayout) : Except String U
   | none => .ok ()
   | some ((l, _), a) => .error s!"static `{l}` at {hexNat a} is not {spec.dataAlign l}-byte aligned (a divisor of 4096)"
 
+/-! ## The statics' words that name a symbol outside the checked sections: the check -/
+
+/-- The word that the 8 bytes at `v` hold when the program starts. With a dynamic loader:
+the value of the one `R_X86_64_RELATIVE` relocation there, or, in an `ET_EXEC` with none, the bytes of the file. Without
+one (`File.runsWithoutLoader`) nothing applies a relocation: only the bytes of an `ET_EXEC`. -/
+def x64StaticWord (elf : File) (v : Nat) : Except String Nat :=
+  match elf.relas.filter (elf.relaTouches v 8) with
+  | [r] =>
+    if elf.runsWithoutLoader then .error s!"a relocation at {hexNat v} of an executable without PT_INTERP"
+    else validateRelativeRela v r
+  | [] =>
+    if elf.ehdr.eType == ET_DYN then .error s!"no relocation at {hexNat v} of an ET_DYN"
+    else match (elf.vaddrToSlice v 8).bind (readU64LE · 0) with
+      | some x => .ok x.toNat
+      | none => .error s!"no 8 bytes of the file at {hexNat v}"
+  | _ => .error s!"several relocations at {hexNat v}"
+
+/-- The item at the byte offset `n` of `items`. -/
+def x64ItemAt : List RelroItem → Nat → Option RelroItem
+  | [], _ => none
+  | i :: _, 0 => some i
+  | i :: is, n => if n < i.size then none else x64ItemAt is (n - i.size)
+
+/-- The check of one word `w` of `spec.staticExtWords`: the static is checked and names `w.target` at `w.offset`, no
+checked section defines `w.target`, and the word holds the target's address. -/
+def x64StaticExtWordCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) (w : X64StaticExtWord) :
+    Except String Unit :=
+  match (spec.dataSecs.zip lay.dataAddrs).find? (·.1.1 == w.static) with
+  | none => .error s!"`{w.static}` of `staticExtWords` is no checked static"
+  | some ((_, items), a) =>
+    if x64ItemAt items w.offset != some (.sym w.target) then
+      .error s!"static `{w.static}` does not name `{w.target}` at its offset {w.offset}"
+    else if (lay.labelTable spec).any (·.1 == w.target) then
+      .error s!"`{w.target}` of `staticExtWords` is placed by a checked section"
+    else match x64StaticExtTarget elf w, x64StaticWord elf (a + w.offset) with
+      | .ok t, .ok v =>
+        if v == t then .ok ()
+        else .error s!"word {w.offset} of static `{w.static}` holds {hexNat v}, not `{w.target}` at {hexNat t}"
+      | .error e, _ => .error s!"word {w.offset} of static `{w.static}`: {e}"
+      | _, .error e => .error s!"word {w.offset} of static `{w.static}`: {e}"
+
+/-- **The check of `spec.staticExtWords`**, each word by `x64StaticExtWordCheck`; the error is the first that fails. -/
+def x64StaticExtCheck (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Except String Unit :=
+  if spec.staticExtWords.isEmpty then .ok () else
+  match NativeRustc.Binary.Elf64.parse elfBytes with
+  | .error e => .error e
+  | .ok elf =>
+    match spec.staticExtWords.findSome? fun w =>
+        match x64StaticExtWordCheck spec elf lay w with
+        | .ok _ => none
+        | .error e => some e with
+    | none => .ok ()
+    | some e => .error e
+
 /-! ## The image's first byte -/
 
 /-- **The link-time address `v` is in the image**: a `PT_LOAD` of the file covers it. -/
@@ -1175,6 +1278,7 @@ def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
     x64RelroPlaceCheck spec lay
     x64ImageBaseCheck spec elfBytes
     x64DataAlignCheck spec lay
+    x64StaticExtCheck spec elfBytes lay
     verifyX64ElfBytes spec elfBytes lay
 
 /-- Extract a single `(label, addend)` from an x86-64 `ConstExpr` if present. -/
@@ -1488,14 +1592,23 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     match sizeMap.find? (fun p => p.1 == name) with
     | some (_, szs) => pure szs
     | none => throw s!"could not determine x86-64 instruction sizes for `{name}`"
-  let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
-    match roMap.find? (fun p => p.1 == lbl) with
-    | some (_, va) => pure va
-    | none => throw s!"could not locate x86-64 relocated table `{lbl}`"
   let dataAddrs ← spec.dataSecs.mapM fun (lbl, _) =>
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 static `{lbl}`"
+  -- The relocated tables only a static names: at the address its word resolves to.
+  for ((_, items), va) in spec.dataSecs.zip dataAddrs do
+    let mut off := va
+    for item in items do
+      if let .sym sym := item then
+        if (roMap.find? (fun p => p.1 == sym)).isNone && spec.relroSecs.any (·.1 == sym) then
+          if let .ok target := elf.resolveGotSlot off then
+            roMap := (sym, target) :: roMap
+      off := off + item.size
+  let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
+    match roMap.find? (fun p => p.1 == lbl) with
+    | some (_, va) => pure va
+    | none => throw s!"could not locate x86-64 relocated table `{lbl}`"
   -- The labels only a relocated table names: a switch table's at the table's address plus its word, another's at the
   -- address the word resolves to.
   for ((_, items), va) in spec.relroSecs.zip relroAddrs do
@@ -1643,12 +1756,13 @@ private theorem except_bind_ok {ε α β : Type} {x : Except ε α} {f : α → 
   | error e => exact absurd h (by simp [bind, Except.bind])
   | ok a => exact ⟨a, rfl, h⟩
 
-/-- The six checks after `structuralOk` each accept. -/
+/-- The seven checks after `structuralOk` each accept. -/
 private theorem verifyX64Elf_parts {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
     x64TlsLayoutCheck spec elfBytes lay = .ok () ∧ x64RodataCheck spec elfBytes lay = .ok () ∧
       x64RelroPlaceCheck spec lay = .ok () ∧ x64ImageBaseCheck spec elfBytes = .ok () ∧
-      x64DataAlignCheck spec lay = .ok () ∧ verifyX64ElfBytes spec elfBytes lay = .ok () := by
+      x64DataAlignCheck spec lay = .ok () ∧ x64StaticExtCheck spec elfBytes lay = .ok () ∧
+      verifyX64ElfBytes spec elfBytes lay = .ok () := by
   unfold verifyX64Elf at hok
   rw [verifyX64Elf_structuralOk hok] at hok
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
@@ -1662,12 +1776,19 @@ private theorem verifyX64Elf_parts {spec : X64ElfSpec} {elfBytes : ByteArray} {l
   cases x
   obtain ⟨y, h9, h10⟩ := except_bind_ok h8
   cases y
-  exact ⟨h1, h3, h5, h7, h9, h10⟩
+  obtain ⟨z, h11, h12⟩ := except_bind_ok h10
+  cases z
+  exact ⟨h1, h3, h5, h7, h9, h11, h12⟩
 
 theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
     verifyX64ElfBytes spec elfBytes lay = .ok () :=
-  (verifyX64Elf_parts hok).2.2.2.2.2
+  (verifyX64Elf_parts hok).2.2.2.2.2.2
+
+theorem verifyX64Elf_staticExtCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    x64StaticExtCheck spec elfBytes lay = .ok () :=
+  (verifyX64Elf_parts hok).2.2.2.2.2.1
 
 theorem verifyX64Elf_tlsCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :

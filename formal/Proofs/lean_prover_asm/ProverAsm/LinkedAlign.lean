@@ -86,9 +86,10 @@ theorem relroPlaced_of_verify [Kraken.Labels] {elfBytes : ByteArray} {lay : X64E
   dsimp only [proverX64ElfSpec] at hall hlen
   intro t ht
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 ht
-  have hj' : j < lay.relroAddrs.length := by rw [hlen]; exact hj
-  have hz : (proverRelro.zip lay.relroAddrs)[j]? = some (proverRelro[j], lay.relroAddrs[j]) :=
-    List.getElem?_zip_eq_some.mpr ⟨List.getElem?_eq_getElem hj, List.getElem?_eq_getElem hj'⟩
+  have hj' : j < lay.relroAddrs.length := by rw [hlen, List.length_append]; omega
+  have hz : ((proverRelro ++ proverStaticTargets).zip lay.relroAddrs)[j]? = some (proverRelro[j], lay.relroAddrs[j]) :=
+    List.getElem?_zip_eq_some.mpr
+      ⟨(List.getElem?_append_left hj).trans (List.getElem?_eq_getElem hj), List.getElem?_eq_getElem hj'⟩
   obtain ⟨h0, ha, hlt⟩ := hall _ (List.mem_of_getElem? hz)
   have e : (Kraken.label! proverRelro[j].1).toBitVec.toNat = lay.relroAddrs[j] := by
     rw [hlab j hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj', Option.getD_some, Int64.toBitVec_ofNat',

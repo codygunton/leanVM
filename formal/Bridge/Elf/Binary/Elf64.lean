@@ -99,6 +99,9 @@ def SHN_UNDEF : UInt16 := 0
 def SHN_LORESERVE : UInt16 := 0xFF00
 def STB_LOCAL : UInt8  := 0
 def STT_TLS   : UInt8  := 6
+/-- `st_info & 0xF` of a data object and of a function. -/
+def STT_OBJECT : UInt8 := 1
+def STT_FUNC   : UInt8 := 2
 
 -- Relocation types
 def R_X86_64_NONE      : UInt32 := 0

@@ -121,8 +121,8 @@ def verifyX64ElfBytesOld (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64El
         if held != bs then
           throw s!"byte mismatch in static `{lbl}` at {hexNat off}"
       | .sym sym =>
-        let some target := lookupLabel sym
-          | throw s!"word {hexNat off} of static `{lbl}` names `{sym}`, which is not placed"
+        let some target := lookupLabel sym <|> x64StaticExtAddr spec elf lbl (off - vaddr) sym
+          | throw s!"word {hexNat off} of static `{lbl}` names `{sym}`, neither placed nor its word in `staticExtWords`"
         match elf.relas.filter (elf.relaTouches off 8) with
         | [r] =>
           if elf.runsWithoutLoader then
