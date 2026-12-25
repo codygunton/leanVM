@@ -180,7 +180,7 @@ theorem Call.dp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) �
   obtain ⟨⟨pool, f, z, hT, -, -, -, -, -, hw, hro⟩, -⟩ := hP3
   have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hStk : c.KitStk dpK (c.kctx w0) st.data :=
-    c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; omega)
+    c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; exact Nat.le_of_eq (Nat.sub_add_cancel h.stack))
   have hP4 : (c.plan.fusesRows = true → c.Ends d ∧ c.RoAt d.dmem) ∧
       (c.plan.fusesRows = false → ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s4 pool f z) d) := by
     refine ⟨fun hfr ↦ ?_, fun hnf ↦ ?_⟩

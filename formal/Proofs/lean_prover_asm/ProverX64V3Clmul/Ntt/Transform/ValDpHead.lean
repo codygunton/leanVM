@@ -31,6 +31,11 @@ abbrev Call.DpKeeps (c : Call) (w0 : Nat) (d : MachineData) (d' : DataMem) : Pro
   ∀ q, (¬ dpK.Stk (c.kctx w0) q ∧ ¬ (c.kctx w0).X.Shared (c.hoRt d).2 d.dmem q) ∨
     (InRange (c.kctx w0).base dpK.fsz q ∧ ¬ DispW dpK (c.kctx w0) d q) → d'.get? q = d.dmem.get? q
 
+/-- The sink's `call` slot is one of the hand-over's regions. -/
+theorem Call.slot_rs (c : Call) : (c.slotA, 8) ∈ c.hoArgs.rs :=
+  List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))
+
 /-- **A byte of the job's regions or its window at a head**: none of the dispatch's shared bytes; off the call's stack
 or a frame byte the dispatch does not write; off the call's stack and the runtime's state, or in the kit's frame from
 its `16`. -/
@@ -78,7 +83,7 @@ theorem Call.dp_xHead (h : Pre c) (hS : fsz + 8 ≤ c.S) (hs4 : c.SlotR4) {ev tb
         · obtain ⟨hs, hg, -⟩ := h.dpRo_safe hok ⟨r, hr, hin⟩
           exact safe hs (hs.offRt hg hdn)
       · obtain ⟨-, rfl⟩ := c.dpSink_toList hSl
-        exact safe (hs4.argSafe h hin) (c.ho_offRt h hs4 hdn _ (.inl ⟨_, by simp [HandOver.HoArgs.rs], hin⟩))
+        exact safe (hs4.argSafe h hin) (c.ho_offRt h hs4 hdn _ (.inl ⟨_, c.slot_rs, hin⟩))
     · obtain ⟨-, rfl⟩ := c.dpSink_toList hA8
       dsimp only at hin
       rw [add_add_ofNat] at hin
@@ -122,7 +127,7 @@ theorem Call.dp_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.fusesRows 
   obtain ⟨hdn, hJH⟩ := Call.hoRt_spec ⟨σ', l', hdn', hJH'⟩
   set σc := (c.hoRt st.data).1 with hσc
   set lines := (c.hoRt st.data).2 with hlines
-  obtain ⟨-, -, -, -, hRdy, -, -, hFit, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨-, -, -, -, hRdy, -, -, hFit, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hvt, -⟩ := h.pre
   -- the head agrees with the entry on the sink's bytes and the heap's blocks
   obtain ⟨hag, hH0⟩ := c.ho_midAgree h hO.heap hdn

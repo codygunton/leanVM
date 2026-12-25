@@ -378,7 +378,7 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
 
 /-- **A byte of `transform`'s arguments kept across the sink's dispatch**: off the sink's bytes, the heap's blocks at
 the head and `Fresh`. -/
-theorem Call.sk_keep {K : DispSite} (h : Pre c) {w0 k : Nat} {σc σ' : RtState}
+theorem Call.sk_keep {K : DispSite} {w0 k : Nat} {σc σ' : RtState}
     {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData} {st : MachineState}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
     (hd : c.DoneAt bs σc lines d0) (hI : HeadInv K (c.kctx w0) σc lines d0) (hStk : c.KitStk K (c.kctx w0) d0)

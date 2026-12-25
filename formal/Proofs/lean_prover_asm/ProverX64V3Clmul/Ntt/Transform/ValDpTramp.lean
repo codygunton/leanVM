@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValDpDefs
+public import ProverX64V3Clmul.Ntt.Transform.ValDpLin
 public import ProverX64V3Clmul.Ntt.Transform.ValHoTramp
 
 /-!

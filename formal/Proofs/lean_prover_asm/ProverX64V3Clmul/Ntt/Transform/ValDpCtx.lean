@@ -171,6 +171,7 @@ theorem Call.dpArgs_rs (ev tb : BitVec 64) :
       (c.dpSink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
       (c.dpSink.map fun _ ↦ (c.tpB + BitVec.ofNat 64 296 + 8#64, 8)).toList := rfl
 
+omit [Host] in
 /-- **A frame word of the job's** (`dpFr`): below `576` of `transform`'s frame. -/
 theorem Call.dpFr_cases {r : BitVec 64 × Nat} (hFr : r ∈ c.dpFr) :
     ∃ o n, o + n ≤ 576 ∧ 0 < n ∧ r = (c.tpB + BitVec.ofNat 64 o, n) := by

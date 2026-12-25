@@ -122,6 +122,7 @@ theorem Call.dpGuard_agree {ev tb : BitVec 64} {d d' : DataMem} (hg : c.dpGuard 
     hag q ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hq⟩
   refine ⟨hinv, ⟨hE.of_agree (fun p ⟨r, hr, hin⟩ ↦ hag p ⟨r, List.mem_append_left _ hr, hin⟩) fun i hi ↦ ?_,
     hw.congr hwin⟩, hh⟩
+  show (d'.get? (c.a.w + BitVec.ofNat 64 i)).isSome = true
   rw [hwin _ (ProverAsm.Commit.X64.inRange_add _ hi)]
   exact hE.2.2.2.2.2.1 i hi
 
@@ -239,6 +240,7 @@ theorem Call.dp_readySteps (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.D
       have hwin : ∀ q, c.dpWin q → d'.get? q = d.get? q := fun q hq ↦
         hag q ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hq⟩
       refine ⟨hE.of_agree (fun p ⟨r, hr, hin⟩ ↦ hag p ⟨r, List.mem_append_left _ hr, hin⟩) fun i hi ↦ ?_, hw.congr hwin⟩
+      show (d'.get? (c.a.w + BitVec.ofNat 64 i)).isSome = true
       rw [hwin _ (ProverAsm.Commit.X64.inRange_add _ hi)]
       exact hE.2.2.2.2.2.1 i hi)
     (fun cl _ f hf s _ p hp ↦ hx.stepW cl f hf s p fun hw ↦ hw.elim

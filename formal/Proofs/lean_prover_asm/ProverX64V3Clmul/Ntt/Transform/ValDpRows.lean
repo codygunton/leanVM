@@ -88,6 +88,11 @@ theorem Call.dp_rowsF (h : Pre c) (hfr : c.plan.fusesRows = true) {d : DataMem} 
   refine hlay.trans ?_
   rw [e, Nat.add_assoc]
 
+end
+
+section
+variable [Host] {c : Call}
+
 /-- **A deep claim's effect, fusing rows, is the blocks' effects on the codeword's rows** (`Call.hoEff`), on memory
 whose window holds `Call.final` and whose heap is off the window. -/
 theorem Call.dpEff_hoEff (h : Pre c) (hfr : c.plan.fusesRows = true) (hcomp : c.j.Composes c.J c.H)
@@ -108,6 +113,11 @@ theorem Call.dpEff_hoEff (h : Pre c) (hfr : c.plan.fusesRows = true) (hcomp : c.
     (fun i ↦ c.a.firstRow + i * 2 ^ c.kL) _ _ d _ (fun i hi d' hd' ↦ ?_) d (fun _ _ ↦ rfl) hh
   have hi' : i < c.dpN := by have := List.mem_range'_1.mp hi; omega
   exact c.dp_rowsF h hfr (hw.congr hd') hi'
+
+end
+
+section
+variable [Kraken.Labels] {c : Call}
 
 /-- **The deep job's readiness from `SinkAdmissible`'s**, fusing rows, on memory whose window holds `Call.final`. -/
 theorem Call.dp_ready_of_claimReady (h : Pre c) (hfr : c.plan.fusesRows = true) {cl : Claim} (hcl : cl.stop ≤ c.dpN)

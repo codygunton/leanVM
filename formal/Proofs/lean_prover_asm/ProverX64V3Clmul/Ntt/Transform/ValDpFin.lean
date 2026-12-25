@@ -309,9 +309,9 @@ theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.
       exact hv)
   obtain ⟨m, m', -, -, hEf⟩ := hD.eff
   refine ⟨⟨bs, σ', lines', hDn, hHp, hBl, hH.win.congr fun q hq ↦ ?_, wordAt_one_of_get hEf.it⟩, fun q hq ↦ ?_⟩
-  · exact c.sk_keep h hdn hI hStk hD (h.argSafe (.inl hq)) (h.win_off_J hq) (fun hh ↦ hH.sk.heapWin q hh hq) (hWF q hq)
+  · exact c.sk_keep hdn hI hStk hD (h.argSafe (.inl hq)) (h.win_off_J hq) (fun hh ↦ hH.sk.heapWin q hh hq) (hWF q hq)
   · have hs := (h.argSafe_ro hq).1
-    rw [c.sk_keep h hdn hI hStk hD hs (hO.roJ q hq) (hH.roOff q hq)
+    rw [c.sk_keep hdn hI hStk hD hs (hO.roJ q hq) (hH.roOff q hq)
       (hO.freshR ev tb htab q hs.mapped (.inr (.inr (.inr hq))))]
     exact hH.ro q hq
 
