@@ -142,7 +142,8 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
 
 /-- **`FinishPre`'s own facts beyond the frame's words, `steps`' header, the thread, the frame and
 the cut** (`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMask`, `wRows`, `hdr`,
-`stkLive`). -/
+`stkLive`, and `vtOff`'s scratch part, `cntVtScr` from `TlsLayout`, `TlsScratch` and
+`SlotsOffLive`). -/
 structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
@@ -151,8 +152,6 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   apart : FixupsApart fx L cell
   cntSeg : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
     InRange cell 8 q ∨ InRange cntVtSlot 8 q → ∀ k < L, ¬ segReg fx k q
-  vtScr : ∀ i < 8, ∀ j < T,
-    ¬ InScratch (scratchCell (tbs j) off) (lines j) (cntVtSlot + BitVec.ofNat 64 i)
   sr : Sr ≤ S
   sm : Sm ≤ S
   sap : Sap + 232 ≤ S
@@ -181,8 +180,8 @@ theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L
 (`PoolSite`), the runtime's state (`RtAt`), the frame (`FrameSite`), the frame's words `finish`
 reads (`steps` at `272`, the pair mask `2 ^ 55 - 2` at `984`, the outputs' end at `104`, the run's
 state `rs` at `120`, the `RowSet` at `992`), the run's counts (`P` of them at `tot`, the words at
-`rs + 32` and `rs + 40`), `steps`' header, and the rest by dispatch (`FixRest`, `CntRest`,
-`FinRest`). -/
+`rs + 32` and `rs + 40`), `steps`' header, the vtables' slots (`TlsLayout`; in no live block,
+`SlotsOffLive`), and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`). -/
 theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base rs tot : BitVec 64}
     {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
@@ -190,7 +189,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     {nl : Nat → Nat} {tbk rows : BitVec 64} {d : DataMem}
     (hh : HeadPre R it base L T d) (ho : FixOuts fx base L sb d)
     (PS : PoolSite T it cell w0 σ tbs off lines d) (hrt : RtAt rt σ d) (Fr : FrameSite S R σ d)
-    (Ro : FinishRoSite S R σ d) (hL : TlsLayout T it cell tbs off)
+    (Ro : FinishRoSite S R σ d) (hL : TlsLayout T it cell tbs off) (hsl : SlotsOffLive σ)
     (wSv : WordAt d (R + 272#64) 8 sv.toNat) (wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2))
     (wRs : WordAt d (R + 120#64) 8 rs.toNat)
     (wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat)
@@ -240,7 +239,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   apart := N.apart
   cntSeg := N.cntSeg
   cellOff := PS.cellOff
-  vtOff := fun i hi ↦ ⟨Ro.cvtOwn i hi, Ro.cvtGot i hi, N.vtScr i hi⟩
+  vtOff := fun i hi ↦ ⟨Ro.cvtOwn i hi, Ro.cvtGot i hi, cntVtScr hL PS.tls hsl i hi⟩
   statM := PS.statM
   sr := N.sr
   sm := N.sm
