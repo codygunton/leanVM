@@ -81,7 +81,9 @@ the stack's); `used` is `idx + 1`; the page table `h'` holds `pagesTo len idx` p
 first, then the new pages `ps`, each a live zeroed block of `pageBytes` bytes; the live blocks are
 the old ones less the old table block, the new table block and the pages; every new live block was
 the runtime's, unmapped, or the old table block; the `Mem`'s bytes stay apart from the runtime's
-memory and the nonempty live blocks. -/
+memory and the nonempty live blocks; the new pages are distinct, none of them the new table block,
+and each byte of the new table block and of the new pages was the runtime's, unmapped, or the old
+table block's. -/
 def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let idx := (reg m .rsi).toNat; let L := pagesTo len idx
@@ -100,7 +102,10 @@ def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr
       (b ∈ σ.live ∧ b ∉ h.block 8) ∨ b ∈ h'.block 8 ∨ b ∈ ps.map (·, pageBytes)) ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
       (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions (h.block 8) (b.1 + BitVec.ofNat 64 i)) ∧
-    NotOwned σ' [(a, memBytes)] ∧ (∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 a memBytes) ∧ m'.df = false
+    NotOwned σ' [(a, memBytes)] ∧ (∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 a memBytes) ∧
+    m'.df = false ∧ ps.Nodup ∧ (∀ p ∈ ps, (p, pageBytes) ∉ h'.block 8) ∧
+    ∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
+      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q
 
 /-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s. -/
 def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

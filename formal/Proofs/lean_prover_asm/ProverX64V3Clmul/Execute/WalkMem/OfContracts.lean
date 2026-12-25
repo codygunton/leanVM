@@ -11,8 +11,8 @@ From `malloc`'s, `realloc`'s and `free`'s contracts at `rt` (`Contracts` has the
 `rt.holed H`, `ProverAsm/Runtime/Holed.lean`) and the placed code: the fields `drowVecGrowOne`,
 `lanesGrowOne` and `u32Reserve` (`growFields_of_contracts`), and `spread`
 (`spreadField_of_contracts`), where the contracts of `Mem::grow` and `ExecError::new` at
-`Mem::spread`'s stack stay. `readsGrowOne` (`ReadsGrowOneSpec`) is not one of them: it states
-`RawVec<u32>::grow_one` on the `Mem` held, and has no proof from `u32GrowOne_of_contracts` yet.
+`Mem::spread`'s stack stay. The fields `memGrow`, `memNote` and `readsGrowOne`, stated on the `Mem`
+held, are `OfContractsMem.lean`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
