@@ -141,18 +141,18 @@ region.** -/
 theorem apart_base (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {x : Region} (hxl : x ∈ lv) (hxσ : x ∈ σ.live)
     (hx : 0 < x.2) (hwrs : ∀ w ∈ wrs c, Apart w.1 w.2 x.1 x.2) :
-    ∀ b ∈ baseRegions c, Apart x.1 x.2 b.1 b.2 := by
+    ∀ b ∈ Top.baseRegions c, Apart x.1 x.2 b.1 b.2 := by
   have hgot : ∀ l ∈ runtimeSyms, Apart x.1 x.2 (gotAddr l) 8 := fun l hl ↦
     apart_of_not_inRange hx (by decide) fun i hi hin ↦ h.got.2.1 x hxσ l hl i hi hin
   have hentry : ∀ b : Region, b = (c.pl, 48) ∨ b = (addrOf ProverAsm.Runtime.topologyLabel, 20) →
       Apart x.1 x.2 b.1 b.2 := fun b hb ↦
-    apart_of_not_inRange hx (by rcases hb with rfl | rfl <;> decide) fun i hi hin ↦
+    apart_of_not_inRange hx (by rcases hb with rfl | rfl <;> exact Nat.succ_pos _) fun i hi hin ↦
       h.lv_not_entry0 hL hxl ⟨b, by rcases hb with rfl | rfl <;> simp,
         inRange_of_lt (by rcases hb with rfl | rfl <;> norm_num) hi⟩ hin
   have hro : ∀ q ∈ runRoData, Apart x.1 x.2 (addrOf q.1) 16 := fun q hq ↦
     apart_of_not_inRange hx (by decide) fun i hi hin ↦ h.lv_not_runRo hL hxl hq hi hin
   intro b hb
-  simp only [baseRegions, List.mem_cons, List.not_mem_nil, or_false] at hb
+  simp only [Top.baseRegions, List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact apart_swap (hwrs (c.R - 8#64, 2456) (by simp [wrs]))
   · exact apart_swap (hwrs (c.res, 104) (by simp [wrs]))
@@ -251,14 +251,14 @@ theorem at2_head {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     inRange_win (x := ob) hOlt hOw hi
   have hbIn : ∀ i < 8, InRange B.1 B.2 (bnd + BitVec.ofNat 64 i) := fun i hi ↦
     inRange_win (x := bp) hBlt hBw hi
-  have hoBase : ∀ b ∈ baseRegions c, Apart o 584 b.1 b.2 := fun b hb ↦
+  have hoBase : ∀ b ∈ Top.baseRegions c, Apart o 584 b.1 b.2 := fun b hb ↦
     apart_win hnwO (by decide) hOw (hbaseO b hb)
-  have hbBase : ∀ b ∈ baseRegions c, Apart bnd 8 b.1 b.2 := fun b hb ↦
+  have hbBase : ∀ b ∈ Top.baseRegions c, Apart bnd 8 b.1 b.2 := fun b hb ↦
     apart_win hnwB (by decide) hBw (hbaseB b hb)
   have hob' : Apart o 584 bnd 8 :=
     apart_swap (apart_win hnwB (by decide) hBw (apart_swap (apart_win hnwO (by decide) hOw hOB)))
   -- the template's regions and environment
-  have hR : cHead.regions g = baseRegions c ++ [(g 45, 584), (g 46, 8)] :=
+  have hR : cHead.regions g = Top.baseRegions c ++ [(g 45, 584), (g 46, 8)] :=
     hg.regions 2241 [] mw [outR, (46, 8)] [outAl, (boundAddr, 14, 0)] [14] [] [] 2259 [] [] []
   have g45 : g 45 = o := by rw [hgdef, baseGhosts_own (by decide)]; simp [headOwn]
   have g46 : g 46 = bnd := by rw [hgdef, baseGhosts_own (by decide)]; simp [headOwn]
@@ -339,11 +339,12 @@ theorem at2_head {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
           (BinOp.apply .mul .W64 (BinOp.apply .add .W64
             ((cHead.envAt c.k g st.data).load 0 (240 + 8) 8) (BitVec.ofNat 64 1))
             (BitVec.ofNat 64 8)) = bnd
-      rw [l112, l240, add_ofNat_apply, mul_apply, add_apply, hbnd, Nat.mul_comm]
+      rw [l112, l240, add_ofNat_apply, ProverX64V3Clmul.Trace.mul_apply, add_apply, hbnd,
+        Nat.mul_comm]
   · -- the template's own regions: windows of the function's own blocks
     intro r b m hr hr'
     have hbase : ∀ r2 b2 m2, r2 < 13 → (cHead.regions g)[r2]? = some (b2, m2) →
-        (b2, m2) ∈ baseRegions c := fun r2 b2 m2 hr2 h2 ↦ by
+        (b2, m2) ∈ Top.baseRegions c := fun r2 b2 m2 hr2 h2 ↦ by
       rw [hR, List.getElem?_append_left (by rw [baseRegions_length]; exact hr2)] at h2
       exact List.mem_of_getElem? h2
     have hown : ∀ r2 b2 m2, 13 ≤ r2 → (cHead.regions g)[r2]? = some (b2, m2) →
