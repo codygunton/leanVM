@@ -50,7 +50,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
-- `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, not assumed: `RustAllocSpec` and `RustReallocSpec` are proved from the C library's; `__rust_alloc_zeroed` is ingested, and its corrected contract and its proof are pending (held `0469b9a6d2`).
+- `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, not assumed: all three are proved from the C library's, `RustAllocZeroedSpec` with a corrected precondition (its status is in `TCB-runtime.md`).
 - `OnceCallSpec`, `OncePre`, `OncePost`, `OnceCallback`, `OnceReturn`: std's `Once::call` for a closure meeting its own contract, linearizable.
 - `DrainSpec`, `TopologyInitSpec`, `PoolInitSpec` and the pool's layout (`PoolAt`, `PoolMem`, `TopologyAt`, `JobAt`, `VtableSlotAt`, the offsets and labels): the thread pool's contracts.
 - `Claim`, `Tiles`, `Reorder`, `runClaims`, `Job`, `ClaimPre`, `ClaimPost`, `JobSpec`, `Confined`, `Concurrent`, `RaceFree`, `AtomicWords`, `Commute`: a dispatch's claims and the conditions under which its effect is the sequential one.

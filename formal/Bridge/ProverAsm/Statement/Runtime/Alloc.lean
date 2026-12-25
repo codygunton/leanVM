@@ -30,11 +30,11 @@ the direction flag clear (`m.df = false`), as the System V ABI requires at a cal
 
 Rust's allocation entries have contracts in the shape of Rust's `GlobalAlloc` (`RustAllocSpec`,
 `RustAllocZeroedSpec`, `RustReallocSpec`). They are not assumed, and their proofs belong to the
-prover's proofs. `RustAllocSpec` and `RustReallocSpec` follow from the C library's contracts and
-the entries' code. `RustAllocZeroedSpec` does not follow as stated: for an alignment above `16`
-and at most the size, the pinned code calls `calloc`, which guarantees alignment only through `16`
-(`MallocAligned`). Its corrected contract is pending (issue #17). Like the C library's, each takes
-and leaves the direction flag clear.
+prover's proofs. All three follow from the C library's contracts and the entries' code.
+`RustAllocZeroedSpec` has a corrected precondition (issue #17): an alignment of at most the size is
+at most `16`. It is proved (`rust_alloc_zeroed_spec`, `ProverAsm/Runtime/X64/RustAllocZeroed.lean`);
+its status and the open point at one of its calls are in `TCB-runtime.md`. Like the C library's,
+each takes and leaves the direction flag clear.
 -/
 
 namespace ProverAsm.Runtime
