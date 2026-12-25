@@ -375,7 +375,7 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     rw [h0, Nat.mul_zero]
     exact Nat.two_pow_pos 64
   · have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := by
-      refine hobl j hj (hblk _ ?_)
+      refine hobl.sub j hj (hblk _ ?_)
       rw [VecHdr.block, ite_eq_right hcap]
       exact List.mem_singleton_self _
     have hnw : NoWrap x.streams.ptr (40 * x.streams.cap.toNat) :=
@@ -578,6 +578,7 @@ theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA P g st) (hdf : st.data.df = false)
     {σ : RtState} {ab : List Region} (hB : HeadB c s t yp p n j es' bl own ab σ tb st.data.dmem)
     (hAE : AEnd c p (bnd n c.threads j) ab st.data.dmem)
+    (hoff : ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → XbOff c tb q)
     (hno : ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (gj : SegOut),
       RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       gs[j]? = some gj →
@@ -599,8 +600,8 @@ theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
   exact ⟨⟨base_of_at2 hA rfl hL hdf
         (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
       hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
-      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩,
-    hAE, s', gs, w, gj, gj, ob, obl,
+      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩, hB.passE,
+    fun b hb q hq ↦ (hoff b hb q hq).2.2, hAE, s', gs, w, gj, gj, ob, obl,
     ⟨hrs, hlen, hgj, hmg, mergeMems_getD j gs 0 s' w s'.1 (Nat.le_of_lt hj) hmg, hfits,
       fun i g' _ hg' ↦ hoth i g' hg', ⟨⟨x, hO, hx1, hx2, hx3 (Nat.le_refl j)⟩, hHp, hF⟩,
       ⟨hob, hobl⟩, ⟨h24, h104, h16, h240, h176⟩⟩,
@@ -612,8 +613,8 @@ theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) g st) :
     ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
-  obtain ⟨⟨-, hdf, σ, ab, hB, hAE, -, -⟩, v, hv, hlt⟩ := hA.p
-  refine ⟨σ, ab, failA_of hL hA hdf hB hAE fun _ _ w gj _ _ _ hobj hc ↦ hc.1 (Or.inl ?_)⟩
+  obtain ⟨⟨-, hdf, σ, ab, hB, hAE, -, hoff⟩, v, hv, hlt⟩ := hA.p
+  refine ⟨σ, ab, failA_of hL hA hdf hB hAE hoff fun _ _ w gj _ _ _ hobj hc ↦ hc.1 (Or.inl ?_)⟩
   -- (`_`, not `-`, for the witnesses: clearing one clears the `RunAt` that depends on it)
   obtain ⟨_, _, _, _, _, _, _, -, hR, -⟩ := hobj
   have e : w.2.1.steps + gj.1.steps = v := hR.steps.2.symm.trans hv.2

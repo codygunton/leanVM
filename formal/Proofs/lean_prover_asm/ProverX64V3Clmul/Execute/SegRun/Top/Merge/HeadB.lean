@@ -117,7 +117,7 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -265,7 +265,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     -- the sum: the `Run`'s steps and output `j`'s run's (`hv`), below `2 ^ 64` (`Fits`)
@@ -298,7 +298,8 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
     refine ⟨s', gs, w, gs[j], ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_, hob,
-      hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn,
+      fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
@@ -411,11 +412,12 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
         d'.get? x = d.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact hS.safe x (hso.live_safe (hlive _ hob) hx)
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact hS.safe x (hB.env.1.kit_safe (.inl hx))
       · exact hS.safe x (hB.env.1.kit_safe (.inr hx))
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.step hL hso hB.env.1 hbl hS,
-      fun i g hg ↦ ?_, hob, hobl, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega),
+      fun i g hg ↦ ?_, hob,
+      OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) inOwn, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega),
       fw h240 (by omega), fw h176 (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn

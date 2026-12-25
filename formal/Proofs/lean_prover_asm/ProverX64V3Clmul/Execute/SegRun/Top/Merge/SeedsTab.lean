@@ -145,7 +145,7 @@ theorem HeadB.seedF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVe
   rw [ea] at hG hS
   -- the table's block is output `j`'s, so the function's
   have hblk : x.seeds.mask ≠ 0 → tabBlk 40 x.seedCtrl x.seeds.mask ∈ own := fun h0 ↦
-    hobl j hj ((heap_tabBlk hHp).1 _ _ hS.hdr.ptr (by
+    hobl.sub j hj ((heap_tabBlk hHp).1 _ _ hS.hdr.ptr (by
       have h1 := hS.hdr.mask
       rw [BitVec.add_assoc] at h1
       exact h1) h0)

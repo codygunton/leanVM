@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.Contract
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Fixups
 public import ProverAsm.Model.Segments.Exec
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
@@ -25,8 +26,8 @@ own templates and ghosts from them. Directives are the ingested code's (`.LBB485
 | `Launch` | 2006 | (b) | `Ran` (c) |
 | `Ran` | 2131 | (c) | `MergeHead 0`, `Fail` (d) |
 | `MergeHead c` | 2241 (`.LBB485_319`) | (d), (e) | `MergeHead (c+1)`, `AtCut`, `MergeFail` (e) |
-| `MergeFail` | 4345 (`.LBB485_694`) | (e) | `Fail` (tails) |
-| `Fail` | 4355 (`.LBB485_696`) | (d), tails | `Tail` (tails) |
+| `MergeFail` | 4345 (`.LBB485_694`) | (e) | `Fail` (`Merge.FailDrop`) |
+| `Fail` | 4355 (`.LBB485_696`) | (d), (e) | `Tail` (tails) |
 | `AtCut` | 3625 (`.LBB485_567`, `SegRun.AtCut`) | (e) | `Tail` (finish) |
 | `Tail` | 4693 (`.LBB485_756`) | finish, `Fail` | `Again`, `Ret` (tails) |
 | `Ret` | 4843 (`.LBB485_786`, the epilogue) | (a), tails | the return (assembly) |
@@ -57,7 +58,7 @@ open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.SegRun (SegDone SegRan SegRanFix WorkerEnv WorkerEnvAt slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
-  RunAt outBytes ErrAt ErrIs WalkKit)
+  RunAt outBytes ErrAt ErrIs WalkKit outsBlocks)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel emptyGroupLabel seedsPoolLabel)
 open ProverAsm.Statement.RawVec
@@ -544,6 +545,21 @@ def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
     ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)) ∧
   TabOff c j 376 40 d ∧ TabOff c j 408 48 d
 
+/-- **What the merge keeps of the outputs for their drop**, at every cut from part (d) to `finish` or
+the failed merge (memory `d`; `L` outputs at `ob`, output `i` owning the blocks `obl i`): the blocks
+are the function's (`own`), none the outputs' block, pairwise apart, none holding the kit's data;
+the g-power table taken into the frame (`R + 1744`), its blocks the function's and none an output's;
+the outputs' `Vec`'s capacity (the frame's word `192`). Producer: part (d), from `Launch.RanKeep`. -/
+structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Region)
+    (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop where
+  sub : ∀ i < L, obl i ⊆ own
+  fresh : ∀ i < L, ∀ x ∈ obl i, x ≠ (ob, outBytes * L)
+  apart : Disjoint (outsBlocks obl L)
+  kitOff : ∀ i < L, ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → ¬ InRegions (obl i) q
+  table : ∃ hg, GPowAt d (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own ∧
+    ∀ i < L, ∀ x ∈ obl i, x ∉ hg.blocks yp.1.g
+  cap : WordAt d (c.R + 192#64) 8 L
+
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
 `some w`); the `Mem` at `ma` holds `w`'s with the placeholder table (`MemHeld` of `gless`), the
@@ -610,7 +626,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
@@ -675,20 +691,23 @@ def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkSt
     ∃ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = none
 
-/-- **`MergeFail` (4345, `.LBB485_694`)** and **`Fail` (4355, `.LBB485_696`)**: the dispatch failed
-(`Failed`); the `Mem` holds some state, the outputs (at `MergeFail`, `L` at `16`, base at `24`) not
-yet dropped, (at `Fail`) dropped, their blocks no longer in `own`. -/
-structure Fail [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow)
+/-- **`Fail` (4355, `.LBB485_696`)**: the dispatch failed (`Failed`); the `Mem` holds some state;
+the outputs are dropped, their blocks no longer in `own`; the g-power table (`1744`) and the
+outputs' `Vec` (`192`, `24`) are still the function's, for the tail to put back and free. -/
+structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
     (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
-  site : i = 4345 ∨ i = 4355
-  base : Base c i σ (bl ++ own) tb st
+  base : Base c 4355 σ (bl ++ own) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
   slots : ∃ it, HeadSlots c it st.data.dmem
   failed : Failed c p n yp
   mem : ∃ (h : MemHdrs) (y : Mem GPow), WalkMem.MemHeld σ st.data.dmem c.ma h y tb
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own
+  outs : ∃ ob : BitVec 64, WordAt st.data.dmem (c.R + 192#64) 8 (segmentCount n c.threads) ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
+    (ob, outBytes * segmentCount n c.threads) ∈ own
 
 /-- **`Tail` (4693, `.LBB485_756`)**: the dispatch is over, merged (EBP `1`, the objects holding
 the merged and finished state `w` with the placeholder table (`ObjsHeld`), the real one at

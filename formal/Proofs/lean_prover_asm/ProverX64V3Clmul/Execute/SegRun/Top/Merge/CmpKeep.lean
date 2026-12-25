@@ -198,12 +198,13 @@ theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : D
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits,
       hobj.agree hk fun x hx ↦ ag x (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2,
-      fun i g hg ↦ ?_, hob, hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      fun i g hg ↦ ?_, hob,
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn

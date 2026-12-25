@@ -269,7 +269,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
         d'.get? x = d.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     -- what the objects read is off `b`
@@ -290,7 +290,8 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
       hk fun x hx ↦ hfs x (ObjsFoot.safe hL hso hH.env.1 hobj
         (fun r hr ↦ hbl r (List.mem_append_left _ hr)) hx) (nO x hx)
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
-      hob, hobl, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
+      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) inOwn,
+      fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn

@@ -25,9 +25,8 @@ Part (d), `Ran` (2131) to `MergeHead 0` (2241):
   (`MergeAt.head`); or `Fail`.
 
 `MergeAt i k`: what holds between two merges, at directive `i` with `k` outputs merged: `MergeHead`'s
-facts but its words of the output next, and what `MergeHead` does not carry: the g-power table in
-the frame, the outputs' capacity (`192`), and **no output's block is the outputs' block**
-(`Merged.fresh`), which gives `StreamsOff` for every output. It is kept by a leaf that writes only
+facts but its words of the output next, and what `MergeHead` does not carry: **no output's block is the
+outputs' block** (`OutsHeld.fresh`), which gives `StreamsOff` for every output. It is kept by a leaf that writes only
 frame words it does not name (`MergeAt.leaf`).
 -/
 
@@ -101,14 +100,11 @@ structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n 
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
         InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q
-  sub : ∀ i < gs.length, obl i ⊆ own
+  held : OutsHeld c yp own ob obl gs.length d
   own : (ob, outBytes * gs.length) ∈ own
-  fresh : ∀ i < gs.length, ∀ x ∈ obl i, x ≠ (ob, outBytes * gs.length)
-  apart : Disjoint (outsBlocks obl gs.length)
   base : WordAt d (c.R + 24#64) 8 ob.toNat
   stop : WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat
   num : WordAt d (c.R + 16#64) 8 gs.length
-  cap : WordAt d (c.R + 192#64) 8 gs.length
 
 /-- **Between two merges**, at directive `i` with `k` outputs merged (the module doc). -/
 structure MergeAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
@@ -141,8 +137,6 @@ structure MergeAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Pred
     (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
     WordAt st.data.dmem (c.R + 424#64) 8 (segmentCount n c.threads) ∧
     WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
-  /-- The g-power table taken into the frame, its blocks the function's. -/
-  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own
   model : ∃ s' gs w ob obl, Merged c yp p n k es' bl own σ tb st.data.dmem s' gs w ob obl
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own)
@@ -409,15 +403,15 @@ theorem MergeAt.streamsOff {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ
   · obtain ⟨e1, e2⟩ := e h24 h16
     rw [e1] at hv ⊢
     rw [e2]
-    exact hM.fresh j hj' x (c.KS.heap_streams _ _ _ _ _ _ _ _ hs len hH hv x hx)
+    exact hM.held.fresh j hj' x (c.KS.heap_streams _ _ _ _ _ _ _ _ hs len hH hv x hx)
   · obtain ⟨e1, e2⟩ := e h24 h16
     rw [e1] at h1 h2 ⊢
     rw [e2]
-    exact hM.fresh j hj' _ ((heap_tabBlk hH).1 ctrl mask h1 h2 h0)
+    exact hM.held.fresh j hj' _ ((heap_tabBlk hH).1 ctrl mask h1 h2 h0)
   · obtain ⟨e1, e2⟩ := e h24 h16
     rw [e1] at h1 h2 ⊢
     rw [e2]
-    exact hM.fresh j hj' _ ((heap_tabBlk hH).2 ctrl mask h1 h2 h0)
+    exact hM.held.fresh j hj' _ ((heap_tabBlk hH).2 ctrl mask h1 h2 h0)
 
 /-- **`MergeHead k` from `MergeAt`** at 2241, with output `k` next. -/
 theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
@@ -428,7 +422,7 @@ theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
   exact ⟨h.base, h.pass, h.passE, h.slots, h.env, h.fit, h.pred, h.setup, h.bounds,
     ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.len ▸ hk, hM.merged, hM.fits, hM.objs, hM.outs, hM.own,
-      hM.sub, hM.base, hM.stop, hM.num, h240, h176 ob hM.base⟩, h.ownLive, h.disj, h.objs,
+      hM.held, hM.base, hM.stop, hM.num, h240, h176 ob hM.base⟩, h.ownLive, h.disj, h.objs,
     h.streamsOff k hk⟩
 
 /-- **`MergeAt` across a leaf on frame words it does not name.** -/
@@ -454,7 +448,7 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
     hS.safe q (hso.live_safe (h.ownLive r (hsub hr)).1 hin)
   refine ⟨Base.leafW h.base hW hat hdf hk hs, h.pass, h.passE,
     h.slots.imp fun _ hsS ↦ slots_leafW hso hW hs hsl hsS,
-    ⟨h.env.1.step hL hso hS, h.env.2.step hS⟩, h.fit, ?_, ?_, ?_, ?_, ?_, h.ownLive, h.disj,
+    ⟨h.env.1.step hL hso hS, h.env.2.step hS⟩, h.fit, ?_, ?_, ?_, ?_, h.ownLive, h.disj,
     ⟨h.objs.1, fun i hi ↦ hk _ (h.objs.2.1 i hi), fun i hi ↦ hk _ (h.objs.2.2.1 i hi),
       fun i hi ↦ hk _ (h.objs.2.2.2 i hi)⟩⟩
   · obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := h.pred
@@ -484,21 +478,16 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
     exact ⟨bp, fw h112 (by decide) (by decide), fw h80 (by decide) (by decide),
       fun i hi ↦ WordAt.of_agree (hbs i hi) fun j hj ↦ hbS _ (inRange_off (by omega)),
       hbo, fw h424 (by decide) (by decide), fw h72 (by decide) (by decide)⟩
-  · obtain ⟨hg, hgA, hgs⟩ := h.table
-    refine ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs⟩
-    rcases hq with hq | hq
-    · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
-      exact fa (o := 1744) (m := 648) (by decide) (by decide) i hi
-    · exact inOwn _ hgs q hq
   · obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
     refine ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.le, hM.merged, hM.fits,
       hM.objs.step hL hso h.env.1 (fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)) hS,
-      hM.outs_agree fun i hi q hq ↦ ?_, hM.sub, hM.own, hM.fresh, hM.apart,
+      hM.outs_agree fun i hi q hq ↦ ?_,
+      OutsHeld.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, hM.own,
       fw hM.base (by decide) (by decide), fw hM.stop (by decide) (by decide),
-      fw hM.num (by decide) (by decide), fw hM.cap (by decide) (by decide)⟩
+      fw hM.num (by decide) (by decide)⟩
     rcases hq with hq | hq | hq | hq
     · exact hS.safe q (hso.live_safe (h.ownLive _ hM.own).1 hq)
-    · exact inOwn _ (hM.sub i hi) q hq
+    · exact inOwn _ (hM.held.sub i hi) q hq
     · exact hS.safe q (h.env.1.kit_safe (.inl hq))
     · exact hS.safe q (h.env.1.kit_safe (.inr hq))
 
@@ -759,7 +748,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
   have hM : MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' := by
     refine ⟨Base.leafW hR.base hWb hQ.at' hQ.df hQ.kept hQ.same, hR.pass, hR.passE,
       hR.slots.imp fun _ hsS ↦ slots_leafW hso hWb hQ.same (by decide) hsS,
-      ⟨hG.env.1.step hL hso hSt, hG.env.2.step hSt⟩, hG.fit, ?_, ⟨hsmall, hQ.setup⟩, ?_, ?_, ?_,
+      ⟨hG.env.1.step hL hso hSt, hG.env.2.step hSt⟩, hG.fit, ?_, ⟨hsmall, hQ.setup⟩, ?_, ?_,
       hR.ownLive, hG.disj, ⟨hG.objs.1, fun i hi ↦ hQ.kept _ (hG.objs.2.1 i hi),
         fun i hi ↦ hQ.kept _ (hG.objs.2.2.1 i hi), fun i hi ↦ hQ.kept _ (hG.objs.2.2.2 i hi)⟩⟩
     · refine ⟨hc, hd, ha, hP.agree (fa (by decide) (by decide)) (fun i hi j hj ↦ ?_)
@@ -777,18 +766,20 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
       exact ⟨bp, fw h112 (by decide) (by decide), fw h80 (by decide) (by decide),
         fun i hi ↦ WordAt.of_agree (hbs i hi) fun j hj ↦ hbS _ (inRange_off (by omega)),
         hbo, hQ.last, fw hG.segs (by decide) (by decide)⟩
-    · obtain ⟨hg, hgA, hgs, -⟩ := hG.table
-      refine ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs⟩
-      rcases hq with hq | hq
-      · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
-        exact fa (o := 1744) (m := gpowBytes) (by decide) (by decide) i hi
-      · exact inOwn _ hgs q hq
     · have hbl : ∀ r ∈ bl, r ∈ σ.live := fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)
       have hob : (ob, outBytes * gs.length) ∈ own := by rw [hlen]; exact hS.1
+      have hheld : OutsHeld c yp own ob obl gs.length st'.data.dmem := by
+        obtain ⟨hg, hgA, hgs, hgo⟩ := hK.tableOff
+        rw [hlen]
+        refine ⟨hS.2.1, hK.fresh, hK.apart, hK.kitOff, ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs, hgo⟩,
+          q192⟩
+        rcases hq with hq | hq
+        · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
+          exact fa (o := 1744) (m := gpowBytes) (by decide) (by decide) i hi
+        · exact inOwn _ hgs q hq
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
-        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, by rw [hlen]; exact hS.2.1, hob,
-        by rw [hlen]; exact hK.fresh, by rw [hlen]; exact hK.apart, q24, by rw [hlen]; exact q104,
-        by rw [hlen]; exact q16, by rw [hlen]; exact q192⟩
+        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hheld, hob, q24,
+        by rw [hlen]; exact q104, by rw [hlen]; exact q16⟩
       have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg).1
       obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hH, fx, fp, ctrl, tt, cp, nch, addr, hFx, hin⟩ := houts i g hg
       have hag : ∀ q, InRange ob (outBytes * gs.length) q ∨ InRegions (obl i) q ∨
@@ -825,8 +816,7 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
-      ∃ own' σ', own' ⊆ own ∧ FailPost c yp n bl own' σ' tb st' ∧
-        Fail c 4355 s t yp p n es' bl own' σ' tb st') st := by
+      ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
   · exact (headIn hL hW hR hbx hS hK hF hall).mono fun _ h ↦ .inr (.inl h)
@@ -836,8 +826,8 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     refine (hD hR hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
     rcases h with h | ⟨own', σ', hsub, h⟩
     · exact .inl h
-    · exact .inr (.inr ⟨own', σ', hsub, h, .inr rfl, h.base, hR.pass, hR.passE, h.slots, hfail,
-        h.mem, h.ownLive⟩)
+    · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.mem,
+        h.ownLive, h.table, h.outs⟩)
 
 end
 

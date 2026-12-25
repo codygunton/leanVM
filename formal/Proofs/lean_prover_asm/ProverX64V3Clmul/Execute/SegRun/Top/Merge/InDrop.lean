@@ -1289,8 +1289,7 @@ theorem ran_merge (hp : Placed code c.k) (hL : Layout c)
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
-      ∃ own' σ', own' ⊆ own ∧ FailPost c yp n bl own' σ' tb st' ∧
-        Fail c 4355 s t yp p n es' bl own' σ' tb st') st :=
+      ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
   ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF
 
 end

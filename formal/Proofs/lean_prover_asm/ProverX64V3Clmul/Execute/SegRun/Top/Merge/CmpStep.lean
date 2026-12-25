@@ -484,7 +484,7 @@ theorem failBP_failB (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB
       (FailBP c s t yp p n j es' bl own tb lines) g st) :
     ∃ (σ : RtState) (ab bb : List Region), FailB c s t yp p n j es' bl own ab bb σ tb st := by
-  obtain ⟨⟨-, hdf, σ, ab, bb, hbb, hB, hAE, -, -, -⟩, hno⟩ := hA.p
+  obtain ⟨⟨-, hdf, σ, ab, bb, hbb, hB, hAE, -, hoff, -⟩, hno⟩ := hA.p
   have hr12 : reg st.data .r12 = g 73 := hA.m.regs .r12 (.var 73) rfl
   have hr14 : reg st.data .r14 = g 52 := hA.m.regs .r14 (.var 52) rfl
   obtain ⟨s', gs, w, gj, ob, obl, hrs, hlen, hgj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
@@ -504,8 +504,8 @@ theorem failBP_failB (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
   refine ⟨σ, ab, bb, ⟨⟨base_of_at2 hA rfl hL hdf
         (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
       hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
-      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩,
-    hAE, s', gs, w, gj, gj, ob, obl,
+      hB.bounds, hB.ownLive, hB.disj, hB.objs⟩, hB.passE,
+    fun b hb q hq ↦ (hoff b hb q hq).2.2, hAE, s', gs, w, gj, gj, ob, obl,
     ⟨hrs, hlen, hgj, hmg, mergeMems_getD j gs 0 s' w s'.1 (Nat.le_of_lt hj) hmg, hfits,
       fun i g' _ hg' ↦ hoth i g' hg', ⟨⟨x, hO, hx1, hx2, hx3 (Nat.le_refl j)⟩, hHp, hF⟩,
       ⟨hob, hobl⟩, ⟨h24, h104, h16, h240, h176⟩⟩,

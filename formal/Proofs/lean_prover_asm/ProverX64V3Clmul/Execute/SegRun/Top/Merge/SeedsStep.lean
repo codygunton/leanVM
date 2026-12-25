@@ -861,8 +861,8 @@ theorem seeds_failA (hL : Layout c)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (SFailP c s t yp p n j es' bl own tb lines) g st) :
     ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
-  obtain ⟨⟨-, hdf, -, -, σ, ab, hB, hAE, -⟩, hno⟩ := hA.p
-  refine ⟨σ, ab, failA_of hL hA hdf hB hAE fun _ _ _ _ hrs hgj hmg _ hc ↦
+  obtain ⟨⟨-, hdf, -, -, σ, ab, hB, hAE, -, hoff⟩, hno⟩ := hA.p
+  refine ⟨σ, ab, failA_of hL hA hdf hB hAE hoff fun _ _ _ _ hrs hgj hmg _ hc ↦
     hno (seedsOk_of_model hrs hgj hmg fun x hx ↦ ?_)⟩
   by_contra hne
   exact hc.1 (.inr (.inr (List.any_eq_true.mpr ⟨x, hx, bne_iff_ne.mpr hne⟩)))

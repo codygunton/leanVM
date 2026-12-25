@@ -37,7 +37,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg SegOut Segment RawTable Over segmentCount segMachine)
-open ProverX64V3Clmul.Hints (GPowHdr)
+open ProverX64V3Clmul.Hints (GPowHdr GPowAt)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs MemAt RunAt outsBlocks)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads segReg)
 open ProverX64V3Clmul.Pool.FinishCall (FixOuts HeadPre)
@@ -280,11 +280,11 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
   have hD : ∀ k < gs.length, ∀ b ∈ obl k, Apart b.1 b.2 ob (outBytes * gs.length) ∧
       Mapped st.data.dmem b.1 b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 ∧
       ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q := fun k hk b hb ↦ by
-    have hbo := hM.sub k hk hb
+    have hbo := hM.held.sub k hk hb
     have hbl := hso.apart.2.2 b (h.ownLive b hbo).1
-    exact ⟨apart_of_ne (List.pairwise_append.mp h.disj.2).2.1 hbo hM.own (hM.fresh k hk b hb), hbl.1,
+    exact ⟨apart_of_ne (List.pairwise_append.mp h.disj.2).2.1 hbo hM.own (hM.held.fresh k hk b hb), hbl.1,
       hbl.2.2.2.2.2, fun q hq hr ↦ (hRo q hr).2 ⟨b, hbo, hq⟩⟩
-  obtain ⟨c1, c2, c3⟩ := hCnt _ ob gs.length obl fx hfx hM.apart hD hlow
+  obtain ⟨c1, c2, c3⟩ := hCnt _ ob gs.length obl fx hfx hM.held.apart hD hlow
   have low_of : ∀ {b : Region}, b ∈ own → ∀ q, InRange b.1 b.2 q → q.toNat + 1 < 2 ^ 64 :=
     fun {b} hb q hq ↦ by
       have hbl := hso.apart.2.2 b (h.ownLive b hb).1
@@ -300,7 +300,7 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
     · rcases hq with ⟨k, hk, s, fp, ctrl, tt, cp, nch, addr, hA, hq⟩ | hq
       · rcases hA.2 q hq with hq | ⟨b, hb, hq⟩ | hq
         · exact low_of hM.own q (slot_sub hk hq)
-        · exact low_of (hM.sub k hk hb) q hq
+        · exact low_of (hM.held.sub k hk hb) q hq
         · exact (hRo q hq).1
       · exact c3 q hq
   have hhead : HeadPre c.R it ob gs.length c.threads st.data.dmem :=
@@ -330,13 +330,14 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       exact ⟨_, _, _, _, ⟨hA.pages, hA.links, hA.used, hA.usedLe, hA.counts⟩⟩
     · obtain ⟨-, hs, ent, hc, pcs, -, -, -, hRn, -⟩ := hM.objs
       exact ⟨hs, ent, hc, pcs, hRn⟩
-  exact ⟨h.base, h.pass, h.passE, h.slots, h.env, h.table.imp fun _ hg ↦ hg.1,
+  have tab : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g := hM.held.table.imp fun _ hg ↦ hg.1
+  exact ⟨h.base, h.pass, h.passE, h.slots, h.env, tab,
     ⟨it, ob, gs.length, fx, _, hcut⟩,
     ⟨s', gs, w, ob, obl, hM.run, hM.len, by rw [hM.len]; omega, hmg, hM.objs,
       fun i g hg ↦ (fun ho ↦ ⟨ho.1, ho.2.1, by
         obtain ⟨fx, fp, ctrl, tt, cp, nch, addr, hA, -⟩ := ho.2.2
         exact ⟨fx, fp, ctrl, tt, cp, nch, addr, hA⟩⟩) (houts i g hg),
-      hM.own, hM.sub, hM.base, hM.stop, hM.num, hM.cap⟩, h.ownLive, h.disj, h.objs⟩
+      hM.own, hM.held.sub, hM.base, hM.stop, hM.num, hM.held.cap⟩, h.ownLive, h.disj, h.objs⟩
 
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/

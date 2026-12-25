@@ -28,7 +28,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs mergeAll segmentCount reach
   execDriver segMachine)
-open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt inRange_off inRange_off0)
+open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt gpowBytes inRange_off inRange_off0)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs mergedSeg mergeMems PredAt
   ArgsAt)
@@ -181,6 +181,22 @@ theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
     (SegWalk.VecHdrAt.agree hv fun k hk ↦
       (hag _ (slot_in hj (show k < outBytes by unfold outBytes; omega))).symm)
 
+/-- **`OutsHeld` where memory agrees** (`d` to `d'`) on the g-power table's bytes and the capacity
+in the frame and on the function's blocks. -/
+theorem OutsHeld.agree {yp : WalkState GPow} {own : List Region} {ob : BitVec 64}
+    {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsHeld c yp own ob obl L d)
+    (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
+    (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
+    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x) :
+    OutsHeld c yp own ob obl L d' := by
+  obtain ⟨hg, hgA, hgs, hgo⟩ := h.table
+  refine ⟨h.sub, h.fresh, h.apart, h.kitOff, ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs, hgo⟩,
+    h.cap.of_agree hc⟩
+  rcases hq with hq | hq
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+    exact ht i hi
+  · exact ho _ hgs q hq
+
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
 blocks; the frame's saved words; the prediction's blocks not the outputs' (`MergeHead.pred`'s,
@@ -233,7 +249,7 @@ structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -356,11 +372,12 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
           m2.dmem.get? x = d.get? x := fun i hi x hx ↦ by
         rcases hx with hx | hx | hx | hx
         · exact hS.safe x (hso.live_safe (hlive _ hob) hx)
-        · exact inOwn _ (hobl i hi) x hx
+        · exact inOwn _ (hobl.sub i hi) x hx
         · exact hS.safe x (hM.env.1.kit_safe (.inl hx))
         · exact hS.safe x (hM.env.1.kit_safe (.inr hx))
       refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits,
-        hobj.step hL hso hM.env.1 hbl hS, fun i g hg ↦ ?_, hob, hobl, fw h24 (by omega) (by omega),
+        hobj.step hL hso hM.env.1 hbl hS, fun i g hg ↦ ?_, hob,
+        OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn, fw h24 (by omega) (by omega),
         fw h104 (by omega) (by omega), fw h16 (by omega) (by omega), ?_,
         fw h176 (by omega) (by omega)⟩
       · have hi : i < gs.length := by
@@ -705,7 +722,7 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     have agO : ∀ x, ObjsFoot c tb d0 bl x → d.get? x = d0.get? x := fun x hx ↦ by
@@ -723,7 +740,8 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hAlive))) a1
           (hnwO _ (List.mem_append_right _ (List.mem_singleton_self _))) hx hin) hs.2
     refine ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_, hob,
-      hobl, fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
+      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide)) inOwn,
+      fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn

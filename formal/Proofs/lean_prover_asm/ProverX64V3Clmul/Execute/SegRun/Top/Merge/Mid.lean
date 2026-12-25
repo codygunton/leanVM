@@ -239,7 +239,7 @@ structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob j) gj.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob j) fp ctrl gj.2.1.fixups.size tt.mask cp nch q →
         InRange (slot ob j) outBytes q ∨ InRegions (obl j) q ∨ InRegions c.KS.ro q
-  blocks : (ob, outBytes * gs.length) ∈ own ∧ ∀ i < gs.length, obl i ⊆ own
+  blocks : (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d
   words : WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧ WordAt d (c.R + 240#64) 8 (j + 1) ∧
@@ -259,6 +259,7 @@ Keccak steps, with the steps `es0 ++ es'`; output `j` holds
 structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   env : MergeEnv c 2767 s t yp p n bl own ab σ tb st
+  passE : PassE c p n yp es'
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut)
       (ob : BitVec 64) (obl : Nat → List Region),
@@ -278,6 +279,9 @@ structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : 
     (n j : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own ab xb : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own xb σ tb st
+  passE : PassE c p n yp es'
+  /-- The kit's data is in none of the extra blocks, which the exit frees. -/
+  kitOff : ∀ b ∈ xb, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g gj : SegOut)
       (ob : BitVec 64) (obl : Nat → List Region),

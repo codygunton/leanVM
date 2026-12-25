@@ -219,7 +219,7 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     have agO : ∀ x, ObjsFoot c tb d0 bl x → d.get? x = d0.get? x := fun x hx ↦ by
@@ -236,7 +236,8 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hBlive))) a1
           (hnwO _ (List.mem_append_right _ hbx)) hx hin
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_,
-      hob, hobl, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
+      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) inOwn,
+      fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
@@ -410,7 +411,7 @@ theorem HeadB.strWin {σ : RtState} {xb : List Region} {d : DataMem}
   have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ x.streams.block 40 := by
     rw [VecHdr.block, ite_eq_right hcap]
     exact List.mem_singleton_self _
-  have hK : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := hobl j hj (hblk _ hmem)
+  have hK : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := hobl.sub j hj (hblk _ hmem)
   have hne := hH.strOff.1 ob gs.length x.streams gj.1.streams.size h24 h16' hv0 _ hmem
   have hpw2 := List.pairwise_append.mp (List.pairwise_append.mp hH.objs.1.2).1
   have hap := pairwise_apart hpw2.2.1 hK hob hne
