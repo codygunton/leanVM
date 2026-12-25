@@ -13,9 +13,11 @@ the values the image gives them (`StdIdle`). Both come from the end statements' 
 
 - `stdIdle_of_image`: the statics as the image holds them (`Fresh`) and `SPAWN_HOOKS` as `.tdata` holds it give
   `StdIdle`: what a fresh process meets of `StaticsOk`'s clause for a pool that is not set up. A call that sets no
-  pool up keeps it (`StdIdle.of_agree`, `StaticsOk.of_agree`).
-- `stdReady_of_entry`: `EntryImg` gives `StdReady` at every stack budget within the entry's. Five of the statics are
-  the image's (`proverData`), `SPAWN_HOOKS` is one of the dispatcher's thread-local cells.
+  pool up keeps it (`StdIdle.of_agree`, `StaticsOk.of_agree`, `StdIdle.of_rtpost` across a call into the runtime).
+- `envLock_of_entry`: `ENV_LOCK` is free and off the call's objects, the pool set up or not: what a lookup of the
+  environment asks (`EnvVarPre`).
+- `stdReady_of_entry`: `EntryImg` gives `StdReady` at every stack budget within the entry's. Six of the statics are
+  the image's (`proverData`; of `DTORS` its first 8 bytes), `SPAWN_HOOKS` is one of the dispatcher's thread-local cells.
 - `stdStatic_not_data`, `stdStatic_not_ro`, `stdStatic_not_keys`: they are off the program's other statics, the
   read-only and relocated tables, and `KEYS`, the regions a setup names.
 -/
@@ -73,6 +75,11 @@ theorem statics_apart (h : ImageSectionsApart) {l l' : Label} {n n' : Nat}
   rw [List.pairwise_map] at hp
   exact @List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ hp _ ht _ ht' fun e ↦ hne (congrArg Prod.fst e)
 
+/-- Apart from a region is apart from its first bytes. -/
+theorem apart_take {a b : BitVec 64} {n n' k k' : Nat} (h : Apart a n b n') (hk : k ≤ n) (hk' : k' ≤ n') :
+    Apart a k b k' :=
+  h.imp (Nat.le_trans (Nat.add_le_add_left hk _)) (Nat.le_trans (Nat.add_le_add_left hk' _))
+
 /-- `SPAWN_HOOKS` is apart from every region of the image. -/
 theorem spawnHooks_apart (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (hM : ∀ p, TlsCells tb cell off p → M p)
     (hn : NoWrap (spawnHooksCell tb) 16) {r : BitVec 64 × Nat} (hr : r ∈ imageRegions) (h0 : 0 < r.2) :
@@ -85,14 +92,15 @@ theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
     (hS : S ≤ stackSize) (hm : Mapped m.dmem (spawnHooksCell tb) 16) (hn : NoWrap (spawnHooksCell tb) 16)
     (hR : ∀ p, StdStatic tb p → ¬ R' p) : StdReady S σ tb R' m := by
   obtain ⟨⟨hsafe, hcall⟩, hstat, hobj, hMS, -⟩ := hE
-  have hM : ∀ p, TlsCells tb cell off p → M p := hstat.2.2.2.2.2.2.2.2.2
+  have hM : ∀ p, TlsCells tb cell off p → M p := hstat.2.2.2.2.2.2.2.2.2.2
   have hA := hsafe.2
   have hs : ∀ {r : BitVec 64 × Nat}, r ∈ imageRegions → 0 < r.2 → Apart r.1 r.2 (spawnHooksCell tb) 16 :=
     fun hr h0 ↦ spawnHooks_apart hsafe hMS hM hn hr h0
   refine ⟨fun r hr ↦ ?_, ?_, fun p hp ↦ ⟨fun h ↦ ?_, fun h ↦ ?_, hR p hp⟩⟩
-  · rcases stdStatics_cases hr with h | rfl
-    · obtain ⟨h1, h2, h3, -⟩ := hsafe.1 r h
-      exact ⟨h1, h2, h3⟩
+  · rcases stdStatics_cases hr with ⟨n, hn, h⟩ | rfl
+    · obtain ⟨h1, h2, h3, -⟩ := hsafe.1 _ h
+      exact ⟨fun i hi ↦ h1 i (Nat.lt_of_lt_of_le hi hn), Nat.le_trans (Nat.add_le_add_left hn _) h2,
+        fun l hl i hi h ↦ h3 l hl i hi (Nat.lt_of_lt_of_le h hn)⟩
     · exact ⟨hm, hn, hMS.gotApart fun p hp ↦ hM p (.inr (.inr (.inr (.inr hp))))⟩
   · have a01 : Apart (addrOf spawnMinLabel) 8 (addrOf threadIdCounterLabel) 8 :=
       statics_apart hA (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -114,10 +122,21 @@ theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
       statics_apart hA (by decide +kernel) (by decide +kernel) (by decide +kernel)
     have a34 : Apart (addrOf envLockLabel) 12 (addrOf statxStateLabel) 1 :=
       statics_apart hA (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    have key : ∀ {l : Label} {n : Nat}, (∃ t ∈ proverData, t.1 = l ∧ (t.2.map BinaryBridge.RelroItem.size).sum = n) →
+        l ≠ dtorsKeyLabel → Apart (addrOf l) n (addrOf dtorsKeyLabel) 8 := fun hl h ↦
+      apart_take (statics_apart hA hl (by decide +kernel) h) (Nat.le_refl _) (Nat.le_add_right 8 8)
+    have a05 := key (l := spawnMinLabel) (n := 8) (by decide +kernel) (by decide +kernel)
+    have a15 := key (l := threadIdCounterLabel) (n := 8) (by decide +kernel) (by decide +kernel)
+    have a25 := key (l := minStackDlsymLabel) (n := 8) (by decide +kernel) (by decide +kernel)
+    have a35 := key (l := envLockLabel) (n := 12) (by decide +kernel) (by decide +kernel)
+    have a45 := key (l := statxStateLabel) (n := 1) (by decide +kernel) (by decide +kernel)
+    have a5 := apart_take (hs dtorsKey_mem (Nat.succ_pos _)) (Nat.le_add_right 8 8) (Nat.le_refl 16)
     simp only [stdStatics, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
       false_implies, implies_true, List.Pairwise.nil, and_true]
-    exact ⟨⟨a01, a02, a03, a04, hs spawnMin_mem (by decide)⟩, ⟨a12, a13, a14, hs threadIdCounter_mem (by decide)⟩,
-      ⟨a23, a24, hs minStackDlsym_mem (by decide)⟩, ⟨a34, hs envLock_mem (by decide)⟩, hs statxState_mem (by decide)⟩
+    exact ⟨⟨a01, a02, a03, a04, a05, hs spawnMin_mem (Nat.succ_pos _)⟩,
+      ⟨a12, a13, a14, a15, hs threadIdCounter_mem (Nat.succ_pos _)⟩,
+      ⟨a23, a24, a25, hs minStackDlsym_mem (Nat.succ_pos _)⟩, ⟨a34, a35, hs envLock_mem (Nat.succ_pos _)⟩,
+      ⟨a45, hs statxState_mem (Nat.succ_pos _)⟩, a5⟩
   · have hc : CallObjects m stackSize unit R buf cap p := .inr (.inr (.inr (scratchRet_widen hst hS h)))
     rcases stdStatic_held hM hp with h' | h'
     · exact hobj p hc h'
@@ -127,12 +146,45 @@ theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf c
     · obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hin
       exact ((hsafe.1 r hr).2.2.2 i hi).1 h
 
+/-- **`std`'s private statics keep their values across a call into the runtime** that may write `G`, a region off them:
+none of their bytes is the runtime's, on the stack, or unmapped. A lookup of the environment is such a call: it takes
+and releases `ENV_LOCK`, and its contract says that the word is as before. -/
+theorem StdIdle.of_rtpost {rt : Runtime} {σ' : RtState} {G : BitVec 64 → Prop} {m' : MachineData}
+    (h : StdIdle tb m.dmem) (hr : StdReady S σ tb G m) (hp : RtPost rt S σ σ' G m m') : StdIdle tb m'.dmem :=
+  h.of_agree fun p hs ↦ hp.2.2.2.1 p (by
+    obtain ⟨h1, h2, h3⟩ := hr.2.2 p hs
+    rintro (h | h | h | h)
+    · exact h2 h
+    · exact h1 (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+    · exact h3 h
+    · obtain ⟨r, hr', hin⟩ := hs
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hin
+      have hm := (hr.1 r hr').1 i hi
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at hm
+      exact Bool.false_ne_true hm)
+
+/-- **`ENV_LOCK` at the entry**: free, and its 12 bytes off the call's objects (its stack among them), none of the
+runtime's and in no live block. At a lookup further on, `EnvLockAt` follows from these and the frames in between. -/
+theorem envLock_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) :
+    ProverAsm.Runtime.WordAt m.dmem (addrOf envLockLabel) 4 0 ∧
+      (Mapped m.dmem (addrOf envLockLabel) 12 ∧ NoWrap (addrOf envLockLabel) 12 ∧
+        GotApart (addrOf envLockLabel) 12) ∧
+      ∀ i < 12, ¬ CallObjects m stackSize unit R buf cap (addrOf envLockLabel + BitVec.ofNat 64 i) ∧
+        ¬ σ.own (addrOf envLockLabel + BitVec.ofNat 64 i) ∧
+        ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (addrOf envLockLabel + BitVec.ofNat 64 i) := by
+  obtain ⟨⟨hsafe, hcall⟩, hstat, -⟩ := hE
+  obtain ⟨h1, h2, h3, h4⟩ := hsafe.1 _ envLock_mem
+  exact ⟨hstat.2.2.2.2.2.2.1, ⟨h1, h2, h3⟩, fun i hi ↦
+    ⟨hcall _ ⟨_, envLock_mem, ProverAsm.Runtime.inRange_add hi⟩, h4 i hi⟩⟩
+
 /-! ## Off the regions a setup names -/
 
 /-- Off another static of the program (`POOL`, `TOPOLOGY`, `GLOBAL_PANIC_COUNT`, …), of `n` bytes. -/
 theorem stdStatic_not_data (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (hM : ∀ p, TlsCells tb cell off p → M p)
     {l : Label} {n : Nat} (hl : ∃ t ∈ proverData, t.1 = l ∧ (t.2.map BinaryBridge.RelroItem.size).sum = n)
-    (hne : l ∉ [spawnMinLabel, threadIdCounterLabel, minStackDlsymLabel, envLockLabel, statxStateLabel])
+    (hne : l ∉ [spawnMinLabel, threadIdCounterLabel, minStackDlsymLabel, envLockLabel, statxStateLabel,
+      dtorsKeyLabel])
     {p : BitVec 64} (hp : StdStatic tb p) : ¬ InRange (addrOf l) n p := by
   have key : ∀ {l' : Label} {n' : Nat},
       (∃ t ∈ proverData, t.1 = l' ∧ (t.2.map BinaryBridge.RelroItem.size).sum = n') → l ≠ l' →
@@ -145,15 +197,16 @@ theorem stdStatic_not_data (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) 
     unfold Apart at ha
     omega
   simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hne
-  obtain ⟨n0, n1, n2, n3, n4⟩ := hne
+  obtain ⟨n0, n1, n2, n3, n4, n5⟩ := hne
   obtain ⟨r, hr, hin⟩ := hp
   simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact key (by decide +kernel) n0 hin
   · exact key (by decide +kernel) n1 hin
   · exact key (by decide +kernel) n2 hin
   · exact key (by decide +kernel) n3 hin
   · exact key (by decide +kernel) n4 hin
+  · exact key (n' := 16) (by decide +kernel) n5 (Nat.lt_of_lt_of_le hin (Nat.le_add_right 8 8))
   · exact fun h ↦ (hMS p (hM p (.inr (.inr (.inr (.inr hin)))))).2.2 ⟨_, static_mem_image hl, h⟩
 
 /-- Off the read-only and the relocated tables (the setups' `Once` vtables among them). -/
@@ -172,12 +225,13 @@ theorem stdStatic_not_ro (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (h
       ((Kraken.label! t.1).toBitVec, (t.2.map BinaryBridge.RelroItem.size).sum)) ht, h⟩
   obtain ⟨r, hr, hin⟩ := hp
   simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact key (by decide +kernel) hin
   · exact key (by decide +kernel) hin
   · exact key (by decide +kernel) hin
   · exact key (by decide +kernel) hin
   · exact key (by decide +kernel) hin
+  · exact key (n := 16) (by decide +kernel) (Nat.lt_of_lt_of_le hin (Nat.le_add_right 8 8))
   · rintro ⟨a, ha, hap⟩
     refine (hMS p (hM p (.inr (.inr (.inr (.inr hin)))))).2.2 ⟨a, ?_, hap⟩
     rcases List.mem_append.mp ha with ha | ha
@@ -195,8 +249,8 @@ theorem stdStatic_not_keys (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M)
     ¬ InRange (keysCell tb) keysBytes p := by
   intro hk
   obtain ⟨r, hr, hin⟩ := hp
-  rcases stdStatics_cases hr with h | rfl
-  · exact (hMS p (hM p (.inr (.inr (.inr (.inl hk)))))).2.2 ⟨r, h, hin⟩
+  rcases stdStatics_cases hr with ⟨n, hn, h⟩ | rfl
+  · exact (hMS p (hM p (.inr (.inr (.inr (.inl hk)))))).2.2 ⟨(r.1, n), h, Nat.lt_of_lt_of_le hin hn⟩
   · have h34 := List.pairwise_iff_getElem.mp hsafe.2.2.2.2 3 4 (by show 3 < 5; decide) (by show 4 < 5; decide)
       (by decide)
     exact h34 (p - tb) (inRange_sub_base hk) (inRange_sub_base hin)
@@ -207,6 +261,8 @@ end ProverAsm.Statement.X64
 
 #guard_axioms ProverAsm.Statement.X64.stdIdle_of_image
 #guard_axioms ProverAsm.Statement.X64.stdReady_of_entry
+#guard_axioms ProverAsm.Statement.X64.StdIdle.of_rtpost
+#guard_axioms ProverAsm.Statement.X64.envLock_of_entry
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_data
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_ro
 #guard_axioms ProverAsm.Statement.X64.stdStatic_not_keys

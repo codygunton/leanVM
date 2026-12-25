@@ -74,7 +74,7 @@ theorem StdIdle.of_agree (h : StdIdle tb d) (he : ∀ p, StdStatic tb p → d'.g
   have hE := at' (addrOf envLockLabel, 12)
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have hH := at' (spawnHooksCell tb, 16) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))
   refine ⟨h1.of_agree fun i hi ↦ hE i (Nat.lt_of_lt_of_le hi (show 4 ≤ 12 by decide)), h2.of_agree hD,
     h3.of_agree fun i hi ↦ hH i (Nat.lt_of_lt_of_le hi (show 8 ≤ 16 by decide)), b, hb, h4.of_agree fun i hi ↦ ?_⟩
   obtain rfl : i = 0 := by omega

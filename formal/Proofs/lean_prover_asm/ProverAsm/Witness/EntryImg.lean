@@ -139,6 +139,9 @@ theorem tables_ne : Build.X64.gPowTablesLabel ≠ topologyLabel ∧ Build.X64.gP
 theorem panic_ne : globalPanicCountLabel ≠ topologyLabel ∧ globalPanicCountLabel ≠ poolLabel := by
   decide +kernel
 
+theorem envLock_ne : envLockLabel ≠ topologyLabel ∧ envLockLabel ≠ poolLabel := by
+  decide +kernel
+
 theorem dlog_ne : Build.X64.dlogTableLabel ≠ topologyLabel ∧ Build.X64.dlogTableLabel ≠ poolLabel := by
   decide +kernel
 
@@ -471,6 +474,11 @@ theorem noPanic (P : LabelPlan) {r : Bool} : NoPanic (mem r) := by
     hold_static P (by decide) dat2_eq (.inr panic_ne)
   exact ⟨mapped_of h 8 (by decide), (wordOf_base h 8 (by decide)).trans (by decide +kernel)⟩
 
+/-- `ENV_LOCK` is free, on both paths. -/
+theorem envLockWord (P : LabelPlan) {r : Bool} : ProverAsm.Runtime.WordAt (mem r) (addrOf envLockLabel) 4 0 := by
+  have h := hold_static P (r := r) (i := 3) (by decide) dat3_eq (.inr envLock_ne)
+  exact ⟨mapped_of h 4 (by decide), (wordOf_base h 4 (by decide)).trans (by decide +kernel)⟩
+
 /-- The empty scratch. -/
 theorem scratchAt (P : LabelPlan) {r : Bool} : ScratchAt (mem r) (scratchCell tb0 hostScratchOff) lineJ := by
   rw [scratchCell_eq]
@@ -551,8 +559,8 @@ theorem staticsOk_fresh (P : LabelPlan) :
     .inl ⟨poolUninit P, fresh_of P (.inl rfl), workerWord P, workerNoWrap P, stdIdle P,
       spawnMapped P, spawnNoWrap P, lineJ, tlsScratch P,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, inTaskWord P, keysMapped P,
-    keysNoWrap P, fun _ h ↦ Or.inl h⟩
+    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, envLockWord P,
+    inTaskWord P, keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
 /-! ### Ready -/
 
@@ -682,8 +690,8 @@ theorem staticsOk_ready (P : LabelPlan) :
   exact ⟨.inr ⟨1, topologyAt P⟩,
     .inr ⟨1, poolJ, wpJ, scJ, rfl, rfl, poolReadyCore P, hro, fun p h ↦ h.elim (fun h ↦ Or.inr ⟨rfl, h⟩)
       fun h ↦ Or.inl (Or.inl (hsc p h))⟩,
-    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, inTaskWord P,
-    keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
+    gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inr dlog_ne)), noPanic P, envLockWord P,
+    inTaskWord P, keysMapped P, keysNoWrap P, fun _ h ↦ Or.inl h⟩
 
 theorem staticsOk (P : LabelPlan) (r : Bool) :
     StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (mem r) := by
@@ -696,7 +704,7 @@ it. On the fresh path `StaticsOk` always asks for the thread-local cells. On the
 of the pool it names, and `POOL`, `TOPOLOGY` and the `Pool` name `poolJ`, `wpJ` and one worker. -/
 theorem staticsOk_least (P : LabelPlan) {r : Bool} {M : BitVec 64 → Prop}
     (h : StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mem r)) : ∀ p, MJ r p → M p := by
-  obtain ⟨-, hpool, -, -, -, -, -, -, -, htls⟩ := h
+  obtain ⟨-, hpool, -, -, -, -, -, -, -, -, htls⟩ := h
   rintro p (hp | ⟨rfl, hp⟩)
   · exact htls p hp
   rcases hpool with ⟨⟨s, hs, hs0⟩, -⟩ | ⟨T, pool, wp, sc, -, -, ⟨⟨perf, eff, h1, h2, -, hT, -⟩, hpp, -⟩, -, hM⟩

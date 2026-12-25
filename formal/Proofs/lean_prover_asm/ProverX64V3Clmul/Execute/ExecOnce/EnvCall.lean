@@ -46,7 +46,7 @@ theorem Entry.key_of_statics [Host] {c : Call} {objs : List Region}
 
 /-- **`EnvVarPre` at the call** (1192): the runtime's precondition, RSP `8` modulo `16`, the
 direction flag clear, RDX `8`, RSI the key, whose 8 bytes are there, not wrapping around and off the
-call's stack, and the result's 32 bytes at RDI. -/
+call's stack, the result's 32 bytes at RDI, and std's `ENV_LOCK` free (`EnvLockAt`). -/
 theorem envVarPre_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
     (hpre : RtPre rt S σ m) (hal : (rspOf m).toNat % 16 = 8) (hdf : m.df = false)
     (hdx : (reg m .rdx).toNat = 8) (hsi : reg m .rsi = addrOf dbgProfKeyLabel)
@@ -56,9 +56,10 @@ theorem envVarPre_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
     (hmap : Mapped m.dmem (reg m .rdi) 32) (hnw : NoWrap (reg m .rdi) 32)
     (hga : GotApart (reg m .rdi) 32)
     (hres : ∀ i < 32, ¬ σ.own (reg m .rdi + BitVec.ofNat 64 i) ∧
-      ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) :
+      ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i))
+    (hlock : EnvLockAt S σ (fun p ↦ InRange (reg m .rdi) 32 p ∨ InRange (addrOf dbgProfKeyLabel) 8 p) m) :
     EnvVarPre rt S σ m :=
-  ⟨hpre, hal, hdf, hdx, hsi ▸ hkey, hsi ▸ hknw, hsi ▸ hks, hmap, hnw, hga, hres⟩
+  ⟨hpre, hal, hdf, hdx, hsi ▸ hkey, hsi ▸ hknw, hsi ▸ hks, hmap, hnw, hga, hres, hsi ▸ hlock⟩
 
 /-- **The guards after the lookup**: the tag word is not `0` (`je` at 1195 and 1209 not taken: no
 profile), the second word has its sign bit set (`test; jle` at 1212 taken: no `NotUnicode` value to
