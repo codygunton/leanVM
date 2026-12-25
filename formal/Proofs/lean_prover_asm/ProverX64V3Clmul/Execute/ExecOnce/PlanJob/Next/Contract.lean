@@ -86,15 +86,15 @@ def NumHeap.blocks (h : NumHeap) : List Region :=
   h.hn.block 24 ++ HashTable.block 24 h.ctrl h.t.mask
 
 /-- **The task's numbering state in memory**: the names `names` with their pops in the names'
-`Vec` (its capacity at most `max 4 (2 len)`), the `FastMap` holding `nameMap names`, the flag
-`printing`; their blocks live. -/
+`Vec` (its capacity at most `max 4 (2 len)`), the `FastMap` holding `nameMap names` without a
+`DELETED` control byte (`NoDeleted`: `next` only inserts), the flag `printing`; their blocks live. -/
 def NumAt (R : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (a : NumHdr) (h : NumHeap)
     (names : List (String × Nat)) (printing : Bool) : Prop :=
   VecHdrAt d a.names h.hn names.length ∧ h.hn.cap.toNat ≤ max 4 (2 * names.length) ∧
     (∀ i (hi : i < names.length), NameIn R d (h.hn.ptr + BitVec.ofNat 64 (24 * i)) names[i].1 ∧
       WordAt d (h.hn.ptr + BitVec.ofNat 64 (24 * i) + 16#64) 8 names[i].2) ∧
     RawTableAtBy 24 (strEntryIn R) d a.map h.ctrl h.t ∧ h.t.Rep strFoldHash (nameMap names) ∧
-    WordAt d a.pr 1 printing.toNat ∧ BlocksLive σ d h.blocks
+    WordAt d a.pr 1 printing.toNat ∧ NoDeleted h.t ∧ BlocksLive σ d h.blocks
 
 /-! ## The iterator -/
 
