@@ -408,7 +408,7 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt
         rcases List.mem_cons.mp hb with rfl | hb
         · exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
         · exact hmid1.xbFoot b hb
-      · exact xbDisj_alloc (xb := sb ++ cb) hrt2 hlive
+      · exact xbDisj_alloc (xb := sb ++ cb) hrt2 (.of_eq hlive)
           (fun b hb ↦ (hmid1.rt.live b).mpr (.inl (List.mem_append_left _ hb))) hmid1.xbDisj
           (by omega)
   -- the walk

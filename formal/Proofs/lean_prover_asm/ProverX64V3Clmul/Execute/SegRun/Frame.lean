@@ -403,13 +403,13 @@ theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d
   exact hpost.2.2.1.1 b hbl i hi
 
 /-- **The runtime after no new block**, a call given `G` that leaves the runtime owning no byte it
-did not own but unmapped ones: the live blocks unchanged. -/
+did not own but unmapped ones: the live blocks unchanged, up to their order. -/
 theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
     (hpost : RtPost f.rt S σ' σ'' G d1 d2)
-    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live)
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live.Perm σ'.live)
     (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 :=
-  hrt.same_mem hk hpost hown' (fun b => by rw [hlive]) hh
+  hrt.same_mem hk hpost hown' (fun _ => hlive.mem_iff) hh
 
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
@@ -417,7 +417,7 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : 
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
     (hpost : RtPost f.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live)
     (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 :=
-  hrt.same_of hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hlive hh
+  hrt.same_of hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) (.of_eq hlive) hh
 
 /-- **After an allocation**: a call from `d1` given `G` handed out `p`, `n` bytes (none of them
 `G`'s), took the runtime from `σ'` to `σ''`, owning no byte it did not own but unmapped ones;
@@ -427,7 +427,7 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     {G : BitVec 64 → Prop} (hpost : RtPost f.rt S σ' σ'' G d1 d2)
     (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) {S' : Nat} {p : BitVec 64}
     {n : Nat} (hH : Handed S' σ' σ'' (fun _ ↦ False) d1 d2 p n)
-    (hlive : σ''.live = (p, n) :: σ'.live) (hh : HoleKept d1 d2) :
+    (hlive : σ''.live.Perm ((p, n) :: σ'.live)) (hh : HoleKept d1 d2) :
     f.RtNow σ'' ((p, n) :: bl) d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
@@ -435,7 +435,7 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown,
-    fun b => by rw [hlive, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
+    fun b => by rw [hlive.mem_iff, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
     hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb
@@ -449,8 +449,8 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     exact ⟨hh.elim .inl fun h => .inr (.inl h), hno, he.not_scratchRet_of_heapish hh⟩
   · obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
     refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
-    have hbl : b ∈ σ''.live := by
-      rw [hlive]; exact List.mem_cons_of_mem _ ((hrt.live b).mpr (.inl hb))
+    have hbl : b ∈ σ''.live :=
+      hlive.mem_iff.2 (List.mem_cons_of_mem _ ((hrt.live b).mpr (.inl hb)))
     exact hpost.2.2.1.1 b hbl i hi
 
 
@@ -462,7 +462,7 @@ theorem RtNow.alloc (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Na
     (hH : Handed f.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
     (hlive : σ''.live = (p, n) :: σ'.live) (hh : HoleKept d1 d2) : f.RtNow σ'' ((p, n) :: bl) d2 :=
   hrt.alloc_of he hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hH
-    hlive hh
+    (.of_eq hlive) hh
 
 /-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its
 `RtPost` with `G` given, `G` heapish; the caller's regions mapped and none of their bytes the

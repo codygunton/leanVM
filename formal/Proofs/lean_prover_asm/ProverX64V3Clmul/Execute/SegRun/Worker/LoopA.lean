@@ -546,7 +546,7 @@ theorem to_alloc2 (he : c.Entry) (hmal : MallocSpec c.rt c.S) {A : Cut2} {w sz :
         · exact handed_foot he hhi.le hmid1'.rt hmid1'.kept hH
         · rw [g41]; exact hmid1'.xbFoot _ hq
       · rw [g41]
-        exact xbDisj_alloc (xb := [(g 41, c.blk)]) hrt2 hlive
+        exact xbDisj_alloc (xb := [(g 41, c.blk)]) hrt2 (.of_eq hlive)
           (fun b hb ↦ (hmid1'.rt.live b).mpr (.inl (List.mem_append_left _ hb)))
           hmid1'.xbDisj (by simp only [Call.blk]; omega)
 

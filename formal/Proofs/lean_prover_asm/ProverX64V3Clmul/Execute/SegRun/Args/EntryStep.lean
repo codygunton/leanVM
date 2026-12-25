@@ -221,7 +221,7 @@ theorem rehash_eff (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
 theorem rehash_rt (he : Entry c) {d1 d2 : MachineData} (hrt : RtNow c c.σ [] d1)
     (hk : Kept c.m0.dmem d1.dmem) {σ' : RtState} {G : BitVec 64 → Prop} (hpost : RtPost c.rt c.S c.σ σ' G d1 d2)
     (hown : ∀ p, σ'.own p → c.σ.own p ∨ (d1.dmem.get? p).isNone) {q : BitVec 64 × Nat}
-    (hlive : σ'.live = q :: c.σ.live) (hH : Handed c.S c.σ σ' (fun _ ↦ False) d1 d2 q.1 q.2) (hh : HoleKept d1 d2) :
+    (hlive : σ'.live.Perm (q :: c.σ.live)) (hH : Handed c.S c.σ σ' (fun _ ↦ False) d1 d2 q.1 q.2) (hh : HoleKept d1 d2) :
     RtNow c σ' [q] d2 := by
   have hown' : ∀ p, σ'.own p → Heapish c p := fun p hp => (hown p hp).imp id fun h => unm_of_kept hk h
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown', hlive, fun b hb => ?_, hrt.hole.trans hh⟩
@@ -375,7 +375,7 @@ theorem entry_call (he : Entry c) (hre : SeedsRehashSpec c.rt c.S)
     · exact .inl h
     · exact .inr h
     · rw [hold] at h; exact nomatch h
-  have hrt2 := rehash_rt he hrt1 hk1 hpost hown' (by rw [hlive]; rfl) hH hh
+  have hrt2 := rehash_rt he hrt1 hk1 hpost hown' hlive hH hh
   rw [show reg st1.data .rdi = c.base + 40#64 from hrdi] at hat hpost
   have hE0 : E.base 0 = c.base := Env.base_eq h0
   have g34 : gC σPred [] hdrRes E st2.data 34 = ctrl := by

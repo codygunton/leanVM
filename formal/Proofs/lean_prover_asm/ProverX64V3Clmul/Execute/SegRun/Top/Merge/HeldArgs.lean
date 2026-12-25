@@ -218,7 +218,7 @@ theorem HeadB.argsPost (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb 
   -- the result's block, new and live
   obtain ⟨mb, hmb, hlive, hnb⟩ : ∃ mb : List Region,
       ((T.mask = 0 ∧ T.items = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ mb = []) ∨
-        (3 ≤ T.mask ∧ mb = [cellTableBlock ctrl T.mask])) ∧ σ'.live = mb ++ σ.live ∧
+        (3 ≤ T.mask ∧ mb = [cellTableBlock ctrl T.mask])) ∧ σ'.live.Perm (mb ++ σ.live) ∧
       ∀ b ∈ mb, Handed (c.S + WalkMem.walkFrame) σ σ' (fun _ ↦ False) m m' b.1 b.2 := by
     rcases hblk with ⟨h1, h2, h3, hl⟩ | ⟨h3, hl, hh⟩
     · exact ⟨[], .inl ⟨h1, h2, h3, rfl⟩, hl, fun b hb ↦ absurd hb List.not_mem_nil⟩
@@ -238,11 +238,9 @@ theorem HeadB.argsPost (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb 
       · exact hx.2 (scratchRet_of_scratch (scratch_callee hrsp h))
       · exact hx.2 (hso.frame_stack (hso.frame_hi (h2448 x (hres x h))))
       · exact isSome_isNone hx.1.2 h
-    · rw [hlive]
-      exact List.mem_append_right _ hx
+    · exact hlive.mem_iff.2 (List.mem_append_right _ hx)
     · have hpos := (hpost.2.2.1.2.2 x hx).2.2.2.2.1
-      rw [hlive] at hx
-      rcases List.mem_append.mp hx with hx | hx
+      rcases List.mem_append.mp (hlive.mem_iff.1 hx) with hx | hx
       · exact ⟨hpos, hnew x hx⟩
       · exact absurd hx hnx
   have hfr : ∀ u, u < 2448 → (u < 1024 ∨ 1056 ≤ u) →
@@ -262,10 +260,9 @@ theorem HeadB.argsPost (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb 
   have hsoX : Sofar c σ' (mb ++ (xb ++ (bl ++ own))) tb m'.dmem :=
     hso.call rfl (fun x hx ↦ scratch_callee hrsp hx)
       (fun x hx ↦ .inl (frame_scr hso (hres x hx))) hH.env.1.table.1 hpost hgift hhole hnb
-      fun x ↦ by rw [hlive, List.mem_append]
-  have hml : ∀ b ∈ mb, b ∈ σ'.live := fun b hb ↦ by
-    rw [hlive]
-    exact List.mem_append_left _ hb
+      fun x ↦ by rw [hlive.mem_iff, List.mem_append]
+  have hml : ∀ b ∈ mb, b ∈ σ'.live := fun b hb ↦
+    hlive.mem_iff.2 (List.mem_append_left _ hb)
   have hpos : ∀ b ∈ mb, 0 < b.2 := fun b hb ↦ (hpost.2.2.1.2.2 b (hml b hb)).2.2.2.2.1
   refine ⟨σ', mb, ctrl, T, hH.of_step hL hstep hfr hsoX (fun b hb ↦ ⟨hml b hb, hpos b hb⟩)
     ⟨fun b hb ↦ (hnb b hb).2.1, ?_⟩ (fun b hb ↦ ⟨hpos b hb, hnew b hb⟩), hdf', hstep, hpost, hfr,

@@ -147,8 +147,8 @@ theorem finish_step (he : Entry c) (hp : Placed code k) {j : Nat} {g : Nat → B
   -- the postcondition, from the table's body at the return
   have fin : ∀ {bl : List (BitVec 64 × Nat)}, RtNow c σ' bl st'.data → TblAt st'.data.dmem (g 34) t →
       t.mask < 2 ^ 64 → t.growth < 2 ^ 64 → t.items < 2 ^ 64 →
-      ((t.mask = 0 ∧ t.items = 0 ∧ g 34 = addrOf emptyGroupLabel ∧ σ'.live = c.σ.live) ∨
-        (3 ≤ t.mask ∧ σ'.live = cellTableBlock (g 34) t.mask :: c.σ.live ∧
+      ((t.mask = 0 ∧ t.items = 0 ∧ g 34 = addrOf emptyGroupLabel ∧ σ'.live.Perm c.σ.live) ∨
+        (3 ≤ t.mask ∧ σ'.live.Perm (cellTableBlock (g 34) t.mask :: c.σ.live) ∧
           Handed (c.S + argsFrame) c.σ σ' (fun _ ↦ False) c.m0 st'.data (cellTableBlock (g 34) t.mask).1
             (cellTableBlock (g 34) t.mask).2)) → ArgsPost c.rt c.S c.σ c.p c.m0 st'.data :=
     fun hrt hT' m1 m2 m3 hb => by
@@ -199,7 +199,7 @@ theorem finish_step (he : Entry c) (hp : Placed code k) {j : Nat} {g : Nat → B
     have h4 := HashTable.RawTable.capOf_lt t.mask
     have h5 := hrep.growth
     refine fin hrt' (hT.keep hnw fun a ha => ?_) (by omega) (by omega) (by omega)
-      (.inr ⟨h3, by rw [hrt'.live]; rfl, hrt'.handed _ hq⟩)
+      (.inr ⟨h3, hrt'.live, hrt'.handed _ hq⟩)
     have hh := blk_heapish hrt ha
     exact hkeep a (fun i hi => heapish_not_clean hh he.frame_clean hi) fun i hi => heapish_not_clean hh he.out_clean hi
 
