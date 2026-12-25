@@ -131,7 +131,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4160 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g' st') st := by
   have hS : 4160 ≤ S := by omega
-  obtain ⟨hdf, h20, h512, h21, h22, hv, hrt⟩ := hA.p
+  obtain ⟨hdf, hhk, h20, h512, h21, h22, hv, hrt⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMa ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -152,8 +152,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
     (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 4160)]) (clim := [])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
-  have hpost := hal.1
+  intro st2 ⟨⟨σ1, hpost, hres, hhk2⟩, hdf2⟩
   refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a (h : False) => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
@@ -161,11 +160,12 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 23)] []) (gC_gok _ _ _ _ _)
-      (by decide +kernel) h)) (fun h => (h : False).elim), hdf2, h20, h512, h21,
+      (by decide +kernel) h)) (fun h => (h : False).elim), hdf2,
+    (hk_leaf hhk hm hA.wf rfl).trans hhk2, h20, h512, h21,
     v_call hpre hSr hpost hrt1 hrsp hk0 (fun _ _ h => h) rfl hv1, σ1,
     rtAt_post hpost hrt1 hk0 (fun a (h : False) => h.elim), ?_⟩
   show (reg st2.data .rax = 0 ∧ _) ∨ (reg st2.data .rax ≠ 0 ∧ _)
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+  rcases hres with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
   · exact .inl ⟨h0, hl⟩
   · rw [hrdi] at hl hH
     refine .inr ⟨h0, hl, hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
@@ -179,7 +179,7 @@ theorem pm_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 size
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g st) :
     Eventually (step1 Host.exe)
       (fun st' => (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g' st') ∨ AtStop st') st := by
-  obtain ⟨hdf, h20, h512, h21, hv, σ, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, h20, h512, h21, hv, σ, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by simp [stopEntries], hpc.1⟩),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -191,7 +191,7 @@ theorem pm_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 size
   refine .done _ (.inl ⟨_, hA.next (B := ds) hm hpc (σ := []) (p := 3) (lim := [(0, 0, 4160)])
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
-      .inr) ⟨(Coarsen.df_leaf hm).trans hdf, h20,
+      .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h20,
       v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) rfl hv, σ,
       rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hrt,
       .inr ⟨h512, h21, h0, hl, hnb.kept hk1⟩⟩⟩)

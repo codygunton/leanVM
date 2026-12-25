@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Size
 
 Over the slice `xs` of `n` words at `v` (the entry's RDI), the scratch's words `rN n` (ghost 20).
 The runtime goes from the entry's `σ0` to a state whose live blocks are the entry's and, above 512
-words, the scratch's block (`RtAt`, `NewBlk`).
+words, the scratch's block (`RtAt`, `NewBlk`); the hole is as the entry had it (`HoleKept m0 d`).
 
 - `PMa`, `PPm`: the call of `malloc` of `8 rN n` bytes and its result (ghost 23);
 - `PDs`: the call of `drift::sort` on `xs` with the scratch (`Scr`: the frame's 512 words at its
@@ -29,14 +29,14 @@ open ProverAsm.Bus.X64 (RtAt NewBlk)
 22); `v` holds `xs`; the runtime as at the entry. -/
 def PMa [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
+  d.df = false ∧ HoleKept m0 d ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     (g 22).toNat = 8 * rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) xs ∧ RtAt rt σ0 m0 σ0 d
 
 /-- After `malloc`: RAX (ghost 23) null with the live blocks as they were, or a block of `8 rN n`
 bytes handed out, now live. -/
 def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
+  d.df = false ∧ HoleKept m0 d ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     UsizesAt d.dmem (reg m0 .rdi) xs ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
       ((g 23 = 0 ∧ σ.live = σ0.live) ∨
         (g 23 ≠ 0 ∧ σ.live = (g 23, 8 * rN xs.length) :: σ0.live ∧
@@ -53,19 +53,19 @@ def Scr (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState) (g : Nat →
 /-- At the call of `drift::sort`: `v` holds `xs`, the scratch. -/
 def PDs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) xs ∧
+  d.df = false ∧ HoleKept m0 d ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) xs ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- After `drift::sort`: `v` holds `xs` sorted, the scratch. -/
 def PRd [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
+  d.df = false ∧ HoleKept m0 d ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- At the return: `v` holds `xs` sorted, the live blocks the entry's. -/
 def PX [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
+  d.df = false ∧ HoleKept m0 d ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = σ0.live
 
 end

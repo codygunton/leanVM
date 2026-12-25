@@ -1,11 +1,12 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Malloc
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftHole
 
 /-!
 # `driftsort_main`: the call of `drift::sort`
 
-`ds_step`: `drift::sort` by its contract in lazy mode (`DriftSortSpec … false`, which covers both
+`ds_step`: `drift::sort` by its contract in lazy mode (`DriftSortHoleSpec … false`, which covers both
 modes: the eager flag only narrows the calls it makes). Its regions: the slice (`InV`), the scratch
 (the frame's 512 words above the callee's return slot, `FrHi`, or the block, `InBuf`), and `sizes`,
 the closure and the captured `sizes`' pointer and length, the function's own (`Mine`), apart as the
@@ -64,13 +65,13 @@ theorem sizes_pos (hpre : Pre rt S σ0 sizes xs sp c m0) : 0 < sizes.length := b
   omega
 
 /-- **The call of `drift::sort`**: the slice sorted, at `rd`; or the sort stops. -/
-theorem ds_step (hp : Placed code k) (hdrift : DriftSortSpec rt Sr false) (hSr : Sr + 4160 ≤ S)
+theorem ds_step (hp : Placed code k) (hdrift : DriftSortHoleSpec rt Sr false) (hSr : Sr + 4160 ≤ S)
     (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 sizes xs) g' st') ∨ AtStop st') st := by
   have hS : 4160 ≤ S := by omega
-  obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p
+  obtain ⟨hdf, hhk, h20, hv, σ, hrt, hscr⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hF := toNat_sub_ofNat (x := rspOf m0) (n := 4160) (by omega)
   have hn := pre_n hpre
@@ -189,20 +190,22 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSortSpec rt Sr false) (hSr :
   have hmap : ∀ r b n, (ds.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       (st1.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome := fun r b n hr i hi =>
     hk1 _ (hA.wf.mapped r b n hr i hi)
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hdrift σ sizes xs c sp) hPc rfl
+  refine Eventually.mono (At2.callS (Stp := AtStop)
+    (Qc := fun m m' ↦ DriftSortPost rt Sr σ sizes xs m m' ∧ HoleKept m m') hA hm hpc (hdrift σ sizes xs c sp) hPc rfl
     (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 4160)]) (clim := [(0, 16, 4112)])
     (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InV m0 a ∨ InBuf σ0 m0 σ a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  intro st2 ⟨hpost, hsort, hdf2⟩
+  intro st2 ⟨⟨hpost, hsort, hdf2⟩, hhk2⟩
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hk2, hpost.1.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => (h : False).elim),
-    hdf2, h20, by rw [← hrdi]; exact hsort, σ, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, hrt1.2.2⟩, ?_⟩
+    hdf2, (hk_leaf hhk hm hA.wf rfl).trans hhk2, h20, by rw [← hrdi]; exact hsort, σ,
+    ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, hrt1.2.2⟩, ?_⟩
   · -- the footprint
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))

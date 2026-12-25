@@ -10,7 +10,7 @@ public import ProverAsm.Heavy
 return, with `SortPost`: the slice holds `keySort sizes xs`, the live blocks the entry's.
 
 `driftsort_spec`: the ingested code placed on the host meets `DriftsortSpec` with `S` bytes of
-stack, given the contracts of `malloc` and `free` and of `drift::sort` in lazy mode, each with
+stack, given the contracts of `malloc` and `free` and of `drift::sort` in lazy mode (`DriftSortHoleSpec`), each with
 `S - 4160` bytes (its frame and a callee's return slot below the return address).
 -/
 
@@ -42,7 +42,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4160 (Out σ0 S m0) Hp x (PX rt σ0 m0 sizes xs) g' st') st := by
   have hS : 4160 ≤ S := by omega
-  obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p
+  obtain ⟨hdf, hhk, h20, hv, σ, hrt, hscr⟩ := hA.p
   have hlen : (keySort sizes xs).length = xs.length := (keySort_perm sizes xs).length_eq
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRd ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -59,7 +59,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
     · refine .done _ ⟨_, hA.next (B := x) hm hpc (σ := []) (p := 3) (lim := [(0, 0, 4160)])
         (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
-          .inr) ⟨(Coarsen.df_leaf hm).trans hdf,
+          .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl,
           v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hlen hv, σ,
           rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hrt, hl⟩⟩
     · omega
@@ -109,7 +109,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => (h : False).elim),
-      hdf2, v_call hpre hSr hpost hrt1 hrsp hk0 (fun a hV hb => ?_) hlen hv1, σ2,
+      hdf2, (hk_leaf hhk hm hA.wf rfl).trans hcase.2, v_call hpre hSr hpost hrt1 hrsp hk0 (fun a hV hb => ?_) hlen hv1, σ2,
       rtAt_post hpost hrt1 hk0 hblk, by rw [hl2, hrdi, hl, List.erase_cons_head]⟩
     obtain ⟨hmv, hov, -⟩ := v_ok hpre hV
     rcases hblk a hb with h | h
@@ -126,7 +126,7 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (sizes xs : List Nat) (m0 : Ma
 theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp x (PX rt σ0 m0 sizes xs) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 sizes xs m0) st := by
-  obtain ⟨hdf, hv, σ, hrt, hl⟩ := hA.p
+  obtain ⟨hdf, hhk, hv, σ, hrt, hl⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn := pre_n hpre
   have hlen : (keySort sizes xs).length = xs.length := (keySort_perm sizes xs).length_eq
@@ -141,7 +141,8 @@ theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes
   refine ⟨e1, e2, σ, keySort sizes xs, ⟨e3, hrt'.1, hrt'.2.1.1, e4.mono fun a h => ?_,
     fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.2.1.2⟩,
     fun a h => v_not_own hpre hrt' ((hV a).mpr h), by rw [hl],
-    hv', keySort_perm sizes xs, keySort_sorted sizes xs, (Coarsen.df_leaf hm).trans hdf⟩
+    hv', keySort_perm sizes xs, keySort_sorted sizes xs,
+    hk_leaf hhk hm hA.wf rfl, (Coarsen.df_leaf hm).trans hdf⟩
   rcases h with h | h | h | h
   · rw [List.append_nil] at h
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -165,7 +166,7 @@ theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes
 /-- **`driftsort_main` meets its contract**, with the contracts of `malloc` and `free` for `Sm`
 bytes of stack and of `drift::sort` in lazy mode for `Sd`, each at most `S - 4160`. -/
 theorem driftsort_spec (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt Sm)
-    (hfree : FreeSpec rt Sm) (hSm : Sm + 4160 ≤ S) (hdrift : DriftSortSpec rt Sd false)
+    (hfree : FreeSpec rt Sm) (hSm : Sm + 4160 ≤ S) (hdrift : DriftSortHoleSpec rt Sd false)
     (hSd : Sd + 4160 ≤ S) : DriftsortSpec rt S := by
   intro σ0 sizes xs sp c m0 hpre
   have hpre : Pre rt S σ0 sizes xs sp c m0 := hpre

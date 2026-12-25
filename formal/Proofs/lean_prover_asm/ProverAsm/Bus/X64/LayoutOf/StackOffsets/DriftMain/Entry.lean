@@ -163,7 +163,7 @@ theorem entry_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 s
     refine .done _ (.inl ⟨_, hA.next (B := ds) hm hpc (σ := σS) (p := 3) (lim := [(0, 0, 4160)])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
-        .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hr,
+        .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf (HoleKept.refl m0) hm hA.wf rfl, hr,
         v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) rfl hpre.1.2.1,
         σ0, rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hrtA,
         .inl ⟨by omega, ?_, rfl, rfl⟩⟩⟩)
@@ -180,7 +180,7 @@ theorem entry_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 s
     refine .done _ (.inr (.inl ⟨_, hA.next (B := ma) hm hpc (σ := σM) (p := 3) (lim := [(0, 0, 4160)])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
-        .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hr, by omega, hk, ?_,
+        .inr) ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf (HoleKept.refl m0) hm hA.wf rfl, hr, by omega, hk, ?_,
         v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) rfl hpre.1.2.1,
         rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hrtA⟩⟩))
     show (BinOp.apply .mul .W64 (kS.eval (entry.envAt k (g0 m0) m0)) (BitVec.ofNat 64 8)).toNat = _

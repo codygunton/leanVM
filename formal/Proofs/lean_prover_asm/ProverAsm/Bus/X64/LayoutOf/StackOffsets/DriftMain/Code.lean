@@ -32,8 +32,8 @@ theorem driftsort_code_spec {k kq kd k3 k4 km Sm S : Nat}
     (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km)
     (hcpy : MemcpySpec 1280) (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm)
     (hSm : Sm + 4160 ≤ S) (hS : 23328 ≤ S) : DriftsortSpec rt S :=
-  driftsort_spec hp hmal hfree hSm ((sorts_code_spec (rt := rt) hq hd h3 h4 hm hcpy).2.2 (S - 4160)
-    (by omega)) (by omega)
+  driftsort_spec hp hmal hfree hSm (driftSortHole_of (fun rt => (sorts_code_spec (rt := rt) hq hd h3 h4 hm hcpy).2.2
+    (S - 4160) (by omega)) rt) (by omega)
 
 end
 
