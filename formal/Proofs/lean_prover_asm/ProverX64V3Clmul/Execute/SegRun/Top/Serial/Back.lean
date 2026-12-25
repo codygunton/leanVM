@@ -365,7 +365,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     streamsLen := by
       have hsz := congrArg Array.size ents
       simp only [ProverAsm.Model.Execute.Run.entries, Array.size_map] at hsz
-      exact Nat.le_of_le_of_eq h.streamsLen hsz.symm
+      exact Nat.le_trans h.streamsLen (Nat.le_of_eq hsz.symm)
     pos := fun b hb ↦ (hso'.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (h.consts.1.1 l hl).2.2⟩,

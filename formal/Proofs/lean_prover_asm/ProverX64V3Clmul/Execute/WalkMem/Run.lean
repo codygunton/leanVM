@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Loop
+import ProverX64V3Clmul.Execute.WalkMem.ModelStreams
 
 /-!
 # `walk::<Mem>` meets its contract, from its pieces and its handlers
@@ -243,7 +244,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
       pass.wf, pass.ins, hcnt, ⟨hrows.1, by rw [hsr']; exact hrows.2⟩,
-      by rw [hsr']; exact Nat.le_of_le_of_eq pass.streams hstr.symm⟩, by rw [hsr']⟩)
+      by rw [hsr']; exact Nat.le_trans pass.streams (Nat.le_of_eq hstr.symm)⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl

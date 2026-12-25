@@ -15,6 +15,7 @@ public import ProverAsm.Model.Execute.CountBound
 public import ProverAsm.Model.Segments.CountBound
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Shim.Spec
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -102,6 +103,7 @@ open LeanVM.Parameters
 open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps PlanWF
   cellBumps cellBumps_room)
 open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock emptyTableLabel emptyGroupLabel)
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open ProverAsm.Model.Segments (Prediction Arg Segment SegMem SegOut SharedGPowTable segMachine
   segInterp segOut segInit Walk Stop inRange low parLo predArgs CountsAtMost segInit_view_count_le)
 

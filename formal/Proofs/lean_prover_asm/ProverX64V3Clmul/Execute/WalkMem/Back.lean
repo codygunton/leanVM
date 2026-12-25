@@ -86,7 +86,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     simpa using this
   refine .done _ (.inl ⟨hpc', { s with r := { s.r with steps := s0.r.steps + 1 } },
     ⟨hon'.withSteps _, ?_, (acc.congr hd).withSteps _, rel, ?_, ?_, hfp, pass.wf, pass.ins, hcnt,
-      hrows, Nat.le_of_le_of_eq pass.streams hstr.symm⟩, rfl⟩)
+      hrows, Nat.le_trans pass.streams (Nat.le_of_eq hstr.symm)⟩, rfl⟩)
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · refine (hm'.regs .rdi _ hrdi').trans ?_
       show BinOp.apply .add .W32 (st.data.regs.get64 .rdi) (BitVec.ofNat 64 1) = _

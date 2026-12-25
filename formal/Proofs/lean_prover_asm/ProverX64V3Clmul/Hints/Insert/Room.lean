@@ -296,8 +296,10 @@ theorem entry_step (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {R : Ma
         beq_eq_false_iff_ne] at this
       rw [show shiftCount .W64 (BitVec.ofNat 64 58) = 58 from rfl] at this
       refine Nat.le_of_not_lt fun hlt ↦ this (BitVec.eq_of_toNat_eq ?_)
+      change (BitVec.ofNat 64 t.slots.size >>> 58).toNat = (0#64).toNat
       rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-        Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega), Nat.div_eq_of_lt hlt]
+        Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega), Nat.div_eq_of_lt hlt,
+        Nat.zero_mod]
     exact (stop_leaf hp hA rfl hm wE_S3_rsp s18 (L := stopEntries) (by simp [stopEntries]) hpc).mono
       fun _ h ↦ hstop hg h58 _ h
 

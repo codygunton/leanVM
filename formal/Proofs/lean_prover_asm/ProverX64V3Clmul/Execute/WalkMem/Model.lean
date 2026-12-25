@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
-public import ProverAsm.Model.Segments.WalkEntries
 
 /-!
 # `walk`'s model, as the loop's pieces meet it
@@ -14,7 +13,7 @@ lemmas cut the model the same way.
 - `hintsUpTo`: the state after a list's first `i` hints.
 - `walk_halt`, `walk_haltErr`, `walk_reached`, and their `walkEmits`: the head's exits.
 - `walk_pass`, `walkEmits_pass`: a pass whose hints and op succeed is one step of the recursion,
-  its row `emitOf` from the state the op runs from. `walk_pass_streams`: it keeps the streams' count.
+  its row `emitOf` from the state the op runs from.
 - `walk_passErr`: a pass whose hints or op fail ends the walk in an error.
 -/
 
@@ -144,24 +143,6 @@ theorem walk_pass {plan : Plan} {stop : Stop} {ks ks' : Array KeccakState}
       rw [hw] at h
       cases h
       rw [he]
-
-/-- **A pass that succeeds keeps the streams' count.** -/
-theorem walk_pass_streams {plan : Plan} {ks ks' : Array KeccakState} {m m1 m' : Mem T}
-    {r r1 r' : Run} {op : Op} (hl : r.steps < maxSteps)
-    (hf : (plan.hintsAt r.pc).foldlM hintStep (m, r) = .ok (m1, r1)) (hop : plan.prog[r1.pc]! = op)
-    (hr : runOp plan ks (opFrom m1 r1).1 (opFrom m1 r1).2 op = .ok (m', r', ks')) :
-    r'.streams.size = r.streams.size := by
-  have hst : stepAt plan ks m r = .ok (m', r', ks') := by
-    rw [stepAt_eq, hf]
-    simp only [opFrom] at hr
-    rw [← hop] at hr
-    exact hr
-  have hw : walkStep plan ks m r = .ok (m', { r' with steps := r.steps + 1 }, ks') := by
-    unfold walkStep
-    simp only [show ¬ maxSteps ≤ r.steps by omega, ↓reduceIte, hst]
-    rfl
-  have h := congrArg Array.size (walkStepM_entries ((walkStep_eq_M plan ks m r).trans hw))
-  simpa only [Run.entries, Array.size_map] using h
 
 /-- **A pass whose hints fail** fails the walk. -/
 theorem walk_hintErr {plan : Plan} {stop : Stop} {ks : Array KeccakState}

@@ -476,8 +476,9 @@ theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 
     (Pc := fun m ↦ BasePre rt (S - insertFrame) σc (hN g) (t.regrow i) m ∧
       2 * ((t.regrow i).len + 1) ≤ (t.regrow i).slots.size)
     (Qc := InsertPost rt (S - insertFrame) σc (hN g) (t.regrow i))
-    (fun m ⟨hb, hr⟩ ↦ by rw [hlab]; exact insert_run hp hb
-      (fun hg _ ↦ absurd hr (by omega)) fun hg _ ↦ absurd hr (by omega))
+    (fun m ⟨hb, hr⟩ ↦ by
+      rw [hlab]
+      exact insert_run hp hb (fun hg _ ↦ absurd hr (by omega)) fun hg _ ↦ absurd hr (by omega))
     ⟨hbp, hroom⟩ rfl (σ := []) (res := []) (resM := []) (p := 5) (lim := lim0) (clim := climI)
     (cp := []) (H' := HG S σ m0 hc t) (P' := PJ rt S σ hc t m0)
     (Rc := fun a ↦ σc.own a ∨ scratch st'.data S a ∨ InRegions [nblk g t, tblk g t] a ∨

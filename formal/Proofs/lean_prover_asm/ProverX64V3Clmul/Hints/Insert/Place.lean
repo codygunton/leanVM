@@ -585,7 +585,7 @@ theorem stepT (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : M
     have h : (SBool.not (.cmp .ult .W64 homeS (.load 1 40 8))).eval (tC.envAt k g st.data) = true :=
       hcs.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hF.home, hF.tagsLen, BitVec.ult,
-      BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not] at h
+      BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not, Width.bits] at h
     rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h
     exact absurd hhn h
   · -- The slots' bounds check: there is a slot.

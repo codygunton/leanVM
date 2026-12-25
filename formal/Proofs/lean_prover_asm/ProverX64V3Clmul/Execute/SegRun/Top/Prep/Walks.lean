@@ -5,6 +5,7 @@ public meta import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Cuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
+public import Bridge.ProverAsm.Statement.Prove
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd

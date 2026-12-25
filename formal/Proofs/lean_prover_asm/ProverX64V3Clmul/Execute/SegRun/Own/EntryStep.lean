@@ -82,7 +82,8 @@ theorem eval_cap [Kraken.Labels] {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c
     (SBool.or (.cmp .ult .W64 nMinS (.lit 1152921504606846975))
       (.cmp .eq .W64 nMinS (.lit 1152921504606846975))).eval E = true := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, Bool.or_eq_true, BitVec.ult,
-    decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat]
+    decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
+    Width.bits]
   omega
 
 /-! ## The entry's step -/
