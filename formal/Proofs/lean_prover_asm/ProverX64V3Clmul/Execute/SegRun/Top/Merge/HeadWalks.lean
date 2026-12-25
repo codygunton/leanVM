@@ -50,6 +50,15 @@ theorem wHead_cov :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [] cHead cSteps) = true := by
   decide +kernel
 
+/-- The frame's words `wHead` writes (region 0): the return address's slot (`0`), `A`'s pointer
+(`136`, the frame's `128`), `b` (`176`, the frame's `168`) and `j + 1` (`248`, the frame's
+`240`). -/
+def limH : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 136, 144), (0, 176, 184), (0, 248, 256)]
+
+/-- **`wHead`'s leaves at `2317` and at the call write only `limH`.** -/
+theorem wHead_within : writesWithin wHead.S1 limH = true ∧ writesWithin wHead.S2 limH = true := by
+  decide +kernel
+
 /-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). -/
 def wAllocA_σ1 : List (Nat × Sym) :=
   [(71, .lit 0),
