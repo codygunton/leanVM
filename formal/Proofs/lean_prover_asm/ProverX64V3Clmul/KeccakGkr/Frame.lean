@@ -158,6 +158,17 @@ theorem scratchRet_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat)
   omega
 
 omit [Kraken.Labels] in
+/-- A byte of the stack or the return address is data memory. -/
+theorem stackOk_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) {p : BitVec 64}
+    (h : scratchRet m S p) : (m.dmem.get? p).isSome = true := by
+  have h1 := hstk.1
+  have h2 := hstk.2.1
+  have hp := (scratchRet_iff h1 h2).mp h
+  have := hstk.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by
+    rw [BitVec.toNat_sub, toNat_sub_of_le h1]; have := p.isLt; omega)
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+omit [Kraken.Labels] in
 /-- The `S` bytes below RSP, as numbers. -/
 theorem scratch_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat) {p : BitVec 64} :
     scratch m S p ↔ (rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat := by
