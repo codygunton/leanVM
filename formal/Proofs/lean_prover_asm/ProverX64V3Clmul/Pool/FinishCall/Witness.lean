@@ -272,7 +272,9 @@ theorem finishPre_inhabited :
     intro i hi
     have hcell : scratchCell (wTbs i) 0 = 0x10300#64 := by simp [scratchCell]
     refine ⟨?_, fun h ↦ absurd h (by simp), fun j hj hij ↦ absurd (by omega) hij,
-      fun p _ ↦ ⟨fun h ↦ h, by simp [lineBlock, InRange]⟩⟩
+      fun p hp ↦ ⟨fun h ↦ h, gotApart1 (.inl (by
+        rw [hcell] at hp; simp only [scratchCellBytes] at hp; unfold InRange at hp; bv_omega)),
+        by simp [lineBlock, InRange]⟩⟩
     rw [hcell]
     refine ⟨by word0_at, by word0_at, by word0_at, ⟨0, by word0_at, le_rfl⟩, ⟨0, by word0_at, .inl rfl⟩,
       rfl, by unfold NoWrap; simp, fun i hi ↦ absurd hi (by simp),
