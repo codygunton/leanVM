@@ -150,7 +150,7 @@ theorem entry_at (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ 
   have m2 : (reg m0 .rsi, 48) ∈ objs sa sb m0 := by simp [objs]
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
     ⟨hpre.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩, rfl, fun _ hb => by cases hb⟩
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     simp only at hi ⊢
@@ -276,7 +276,8 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, by rw [hz]; rfl, by show BitVec.ofNat 64 8 ≠ 0; decide,
         by show (BitVec.ofNat 64 8).toNat % 8 = 0; decide, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+        hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
         by rw [hl]; rfl, fun x hx => by cases hx⟩)⟩
   · -- `malloc(24 · total)`
     have hnz : fa.length + fb.length ≠ 0 := fun h0 => by
@@ -323,7 +324,8 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, h21', h0, h8, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+        hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
         ?_, ?_⟩⟩)
     · show σ.live = (bufOf g).block 24 ++ σ0.live
       rw [hbl, hl]

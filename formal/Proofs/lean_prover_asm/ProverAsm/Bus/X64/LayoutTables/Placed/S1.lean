@@ -201,7 +201,8 @@ theorem entry_edge (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S
     have := copy_same hm hb0 (od := 40) (by omega) e_copy hmap
     rw [Env.base_eq hb2, BitVec.add_zero] at this
     exact this
-  have hrt : RtOk rt (σT σ0 tb) m0 σ0 st'.data := Tables.RtOk.write (rtOk0 h) hs hk fun a ha => by
+  have hrt : RtOk rt (σT σ0 tb) m0 σ0 st'.data :=
+    Tables.RtOk.write (rtOk0 h) hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => by
     obtain ⟨j, hj, rfl⟩ := hlim a ha
     exact ⟨frame_not_own hC (rtOk0 h) (frame_in hC hj).1 (frame_in hC hj).2, (frame_byte hC hj).2.2.2.2⟩
   have hform : FormAt st'.data.dmem (off (frB 384 m0) 40) fb tb := h.2.2.2.1.move hcp hag

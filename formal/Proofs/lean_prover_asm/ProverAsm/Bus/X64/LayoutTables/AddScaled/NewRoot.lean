@@ -159,7 +159,8 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hW' : World rt σ0 m0 tf σ ⟨[(m, 0)]⟩ (some (.mk (g' 39) [(⟨m.length, g' 28⟩, m, 0)] [])) [] st'.data := by
     -- `self`'s height word `0`, written
     have hHk : HeightsAt st'.data.dmem (reg m0 .rdi) 1 0 := ?_
-    refine ⟨hW.1.frame hs hk (fun p hp => (world_byte hpre hS hA.kept hW (hRw p hp)).2.1)
+    refine ⟨hW.1.frame hs hk (holeKept_of_match hm hA.wf rfl)
+        (fun p hp => (world_byte hpre hS hA.kept hW (hRw p hp)).2.1)
         (fun l hl i hi hp => world_not_got hpre hW (hRw _ hp) hl hi rfl),
       by rw [df_leaf hm]; exact hW.2.1, hfa, List.pairwise_singleton _ _, by rw [hbl]; exact hW.2.2.2.2.1,
       fun b hb => (hW.2.2.2.2.2.1 b (by rw [← hbl]; exact hb)).imp id fun h => h.kept hk,

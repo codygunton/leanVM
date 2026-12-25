@@ -142,9 +142,9 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
     · simp [gone, Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv, hsf, List.count_append]
       omega
     beta_reduce at hq
-    obtain ⟨σ', bP', bL', hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, -, hswap, hbP, hbL, hno, hdf2⟩ := hq
+    obtain ⟨σ', bP', bL', hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, -, hswap, hbP, hbL, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', bP'.block 24 ++ bL'.block 24, _, hpost, fun a h => ?_, fun a h hg => ?_,
-      ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_, hdf2,
+      ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_, hdf2, hhk,
       fun hagY hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(280, 48), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩

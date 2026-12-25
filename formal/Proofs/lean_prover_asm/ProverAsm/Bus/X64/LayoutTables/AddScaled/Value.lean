@@ -256,7 +256,7 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     (hi : i < ks.length) {x : List Nat × E} (hx : x.1 = ks[i].2.1)
     (hW : World rt σ0 m0 tf σ fc (some T) [] d) (hfc : fc.terms = T.entries)
     (hplug : plug ctx (.mk a ks es) = T) (hPS : PathShape hl ctx) (hsh : Shape hl (.mk a ks es))
-    (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hh : HoleKept d d')
     (hR : ∀ p, R p → InRange (off a (272 + 24 * i)) 24 p ∨
       (¬σ.own p ∧ ¬InRange (reg m0 .rdi) 24 p ∧ ¬InRegions T.blocks p ∧
         ∀ l ∈ runtimeSyms, ∀ j < 8, p ≠ gotAddr l + BitVec.ofNat 64 j))
@@ -307,7 +307,7 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
   have hlen : fc'.terms.length = fc.terms.length := by
     rw [← he, plug_len ctx (setKey_len _ i _), hplug, hfc]
   have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨hrt.frame hs hk (fun p hp => (hR p hp).elim (fun h => (hbt _ (hvT _ h)).1) (·.1))
+  refine ⟨hrt.frame hs hk hh (fun p hp => (hR p hp).elim (fun h => (hbt _ (hvT _ h)).1) (·.1))
       (fun l hl j hj hr => (hR _ hr).elim (fun h => (hbt _ (hvT _ h)).2.2 l hl j hj rfl) fun h => h.2.2.2 l hl j hj rfl),
     hdf, ⟨hl + ctx.length, by
       rw [addr_plug ctx _ _ (show ((Node.mk a ks es).setKey i (ks[i].1, x)).addr = (Node.mk a ks es).addr from rfl),

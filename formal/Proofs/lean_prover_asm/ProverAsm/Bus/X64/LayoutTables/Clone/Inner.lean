@@ -177,7 +177,7 @@ theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hB' : Built rt σ0 m0 σ st'.data (h - 1) c [] :=
-      hB.frame (hB.1.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+      hB.frame (hB.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
         (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim
     obtain ⟨-, hnb⟩ := built_live hB' (List.mem_append_right _ (node_block c))
     refine .done _ (.inr ⟨_, hA.next (B := ia) hm hpc (σ := []) (p := 5) (lim := [])
@@ -266,7 +266,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     · exact built_not_scratch hC hSr hB1 hrsp (inRegions_right hin) h
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
-  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
   · refine .inl ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
@@ -302,7 +302,7 @@ theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hB' : Built rt σ0 m0 σ st'.data (h - 1) c [(g 29, 640)] :=
-      hB.frame (hB.1.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+      hB.frame (hB.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
         (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim
     obtain ⟨-, hnb⟩ := built_live hB' (List.mem_cons_self (a := (g 29, 640)))
     have hok := built_ok hB'

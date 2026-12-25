@@ -110,14 +110,14 @@ theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hS
     (fun s hat => ⟨s, [], [], hat, .refl _, blkIn21 (Nat.le_of_ble_eq_true rfl) rfl, fun σ d2 hq => ?_⟩)
     (Q := fun g => GK m0 cp val inOdd fill g ∧ True) (fun _ => ⟨hgk.keep fun _ _ => rfl, trivial⟩)
     (X := fun _ => True) fun _ _ _ _ _ _ _ _ => trivial) fun _ h => h
-  obtain ⟨⟨σ', n, hpost, hform, hNB, -, hno, hdf2⟩, hh0⟩ := hq
+  obtain ⟨⟨σ', n, hpost, hform, hNB, -, hno, hdf2, hhk⟩, hh0⟩ := hq
   rw [hr9, hrdi] at hform
   rw [hrdi] at hh0
   refine ⟨σ', formBlocks n, InRange (reg st1.data .rdi) 24, hpost,
     fun a ha => .inl ⟨(128, 24), List.mem_singleton_self _, by rw [hrdi] at ha; exact ha⟩,
     fun a ha _ => hno a ⟨(reg st1.data .rdi, 24), List.mem_singleton_self _, ha⟩,
     ⟨[], formBlocks n, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ hat2 => ?_⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ hat2 => ?_⟩
   obtain ⟨h1, h2⟩ := hat2.push (o := 128) (f := limbRs e o inOdd fill) (by rw [off]; exact hform)
     fun _ => by rw [off]; exact hh0
   exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
@@ -227,12 +227,12 @@ theorem lt_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa 
       blkIn21 (Nat.le_of_ble_eq_true rfl) rfl, fun σ d2 hq => ?_⟩
     beta_reduce at hq
     rw [hst, e0, e1] at hq
-    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, -, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, -, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', formBlocks n', fun p => InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) 24 p ∨
       InRange (reg st1.data .rdx) 24 p ∨ InRegions (formBlocks t0 ++ formBlocks t1) p, hpost, fun x h' => ?_,
       fun x h' hg => ?_,
       ⟨_, _, [], hswap, List.Perm.of_eq (List.append_nil _).symm, List.Perm.of_eq (List.append_nil _).symm⟩,
-      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, hhk, fun _ hat2 => ?_⟩
     · rcases h' with h' | h' | h' | h'
       · exact .inl ⟨(152, 24), List.mem_cons_self, by rw [hrdi1] at h'; exact h'⟩
       · exact .inl ⟨(176, 24), List.mem_cons_of_mem _ List.mem_cons_self, by rw [hrsi1] at h'; exact h'⟩

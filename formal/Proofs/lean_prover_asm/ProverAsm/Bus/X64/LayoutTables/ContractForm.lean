@@ -90,7 +90,7 @@ blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the re
 memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
 `add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
 the call); its tree occupied when `self`'s was (`Occupied`, `add_scaled`'s); the three forms not the runtime's;
-the direction flag clear. -/
+the direction flag clear; the hole left alone (`HoleKept`). -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
@@ -100,7 +100,7 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
     HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧ (Occupied tf → Occupied n) ∧
-    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
+    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -144,11 +144,11 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
 unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), when every form
 is nonempty each of height at most `H` (a nonempty form's copy has its source's height word; an empty form's copy
 a stale one, `spec_extend`'s `.LBB1200_9`/`_10`), the call's new live blocks; the result not the runtime's; the
-direction flag clear. -/
+direction flag clear; the hole left alone (`HoleKept`). -/
 def ConcatFormsPost (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
     ((∀ f ∈ fa ++ fb, f.terms ≠ []) → HeightsAt m'.dmem sh.buf.ptr (fa ++ fb).length H) ∧
-    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -231,11 +231,11 @@ def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : Li
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<String>` holding `cs` (buffer `b`, each name's buffer `names[i]`), its blocks the call's
-new live blocks; the result not the runtime's; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear; the hole left alone (`HoleKept`). -/
 def NamedPost (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (m m' : MachineData) : Prop :=
   ∃ σ' b names, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ ColumnsAt m'.dmem (reg m .rdi) cs b names ∧
     NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 end
 

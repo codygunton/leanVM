@@ -81,7 +81,8 @@ buffers, the blocks `gone` of the forms moved in, the runtime's memory, the stac
 (`sP`), and `pull` likewise with `pull` (`sL`); each new buffer below `2^63` bytes, live, the old one or handed out
 of the runtime's memory, unmapped memory or either old buffer; the live blocks the old ones with the old buffers and
 `gone` replaced by the new buffers and the rows' blocks, those handed out of the runtime's memory, unmapped memory
-or `gone`, pairwise apart; the `Flushes` not the runtime's; the direction flag clear. -/
+or `gone`, pairwise apart; the `Flushes` not the runtime's; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Buf) (lP lL : Nat)
     (push pull : List FormRs) (gone : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let old := bP.block 24 ++ bL.block 24
@@ -97,16 +98,16 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Bu
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (∀ b ∈ fresh, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
-    fresh.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(a, 48)] ∧ m'.df = false
+    fresh.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(a, 48)] ∧ m'.df = false ∧ HoleKept m m'
 
 /-- A function returning a `Form` at `a`: the runtime goes to some `σ'`, memory changes only in the result, the
 runtime's memory, the stack and what was unmapped; the result holds `f`, its tree `n`'s blocks the call's new live
 blocks; its height word at most `1` (the result is insert-built with at most 25 entries, and an insert-built
 `BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 70 entries has height ≤ 1); the result
-not the runtime's; the direction flag clear. -/
+not the runtime's; the direction flag clear; the hole left alone (`HoleKept`). -/
 def FormPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (f : FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange a 24) m m' ∧ FormAt m'.dmem a f n ∧ NewBlocks S σ σ' m m' (formBlocks n) ∧
-    HeightsAt m'.dmem a 1 1 ∧ NotOwned σ' [(a, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem a 1 1 ∧ NotOwned σ' [(a, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -416,11 +417,12 @@ def FlushesArithPre (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m : Ma
 
 /-- `flushes_arith`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what
 was unmapped; the result holds `flushesArithRs opcode multiply`, its two buffers below `2^63` bytes, the blocks it
-owns the call's new live blocks; the result not the runtime's; the direction flag clear. -/
+owns the call's new live blocks; the result not the runtime's; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def FlushesArithPost (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m m' : MachineData) : Prop :=
   ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧
     FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧ FlCap s ∧
-    NewBlocks S σ σ' m m' s.blocks ∧ NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
+    NewBlocks S σ σ' m m' s.blocks ∧ NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -515,7 +517,8 @@ runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the r
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
 tree, pairwise apart, replacing `base`'s tree's among the live blocks; its height word at most `1` (the result is
 insert-built with at most 25 entries, and an insert-built `BTreeMap` (B = 6, nodes split into halves of at least 5
-keys) with at most 70 entries has height ≤ 1); the result and `base` not the runtime's; the direction flag clear. -/
+keys) with at most 70 entries has height ≤ 1); the result and `base` not the runtime's; the direction flag clear; the
+hole left alone (`HoleKept`). -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
@@ -523,7 +526,8 @@ def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) 
     FormAt m'.dmem (reg m .rdi) (keccakPlacedRs place fb (reg m .rcx).toNat) n ∧
     SwapLive σ σ' gone (formBlocks n) ∧ (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24), (reg m .rdx, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24), (reg m .rdx, 24)] ∧ m'.df = false ∧
+    HoleKept m m'
 
 end
 

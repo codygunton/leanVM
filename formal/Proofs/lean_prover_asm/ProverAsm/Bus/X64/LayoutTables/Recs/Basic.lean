@@ -223,7 +223,8 @@ theorem Held.leafWithW (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec
         (hnw y (List.mem_append_right _ hy)) hxa hya
   obtain ⟨s', hat', hp⟩ := hT s hat fun p hp => hs1 p fun h => hmiss h hp
   have hall : (pad' ++ s'.blocks r').Perm (pad ++ s.blocks r) := hp.symm
-  refine ⟨hm.df.trans hdf, hP, hpad, σ, s', Tables.RtOk.write hrt hs1 hk1 fun a ha => ?_,
+  refine ⟨hm.df.trans hdf, hP, hpad, σ, s',
+    Tables.RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩
   rcases hW ha with ⟨j, hj, rfl⟩ | ⟨hmn, hgot⟩ | ⟨x, hx, hxa⟩
   · exact ⟨frame_not_own hC hrt (frame_in hC hj).1 (frame_in hC hj).2, (frame_byte hC hj).2.2.2.2⟩
@@ -434,7 +435,7 @@ theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) sk →
           ∃ s', GAt r' d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res resM (A.envAt k g st.data) d2)) :
@@ -485,16 +486,17 @@ theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     (H' := Hp σ0 m0) (P' := fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d) hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
-  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hext⟩ := hQ' σ st2.data hq
+  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => by
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
+    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')
     · by_cases hg : InRegions gone a
       · exact (newBlk_byte hC hnbG hg).1
-      · exact absurd h (hGo a h' hg)⟩
+      · exact absurd h (hGo a h' hg)
   -- the kept records' blocks and frame bytes are not written
   have hKG : ∀ {a}, InRegions K a → ¬G a := fun hK hG => by
     rcases hGw _ hG with ⟨w, hw, h⟩ | h

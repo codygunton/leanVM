@@ -133,13 +133,16 @@ theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (
   have hsafe : ∀ a, (scratch st1.data columnsHintStack a ∨ InRange (reg st1.data .rdi) 24 a) → Safe σ a :=
     fun a h => h.elim (fun h => safe_stack hpre hrt (rtPre_callee_scratch (pre_rt hpre) hSh hrsp1 h).2.1)
       fun h => ⟨(hres h).1.not_own hrt, (hres h).2⟩
-  have hrt2 := RtOk.write hrt hso hsav.2 hsafe
+  have hhk : HoleKept st1.data d2 := holeKept_of_entry hso hk0 fun a h =>
+    h.elim (fun h => (rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSh hrsp1 h).2.1).1)
+      fun h => (hres h).1.1
+  have hrt2 := RtOk.write hrt hso hsav.2 hhk hsafe
   refine ⟨σ, [], InRange (reg st1.data .rdi) 24, ⟨hsav, hrt2.1.1, hrt2.1.2.1,
       hso.mono fun a h => h.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr (.inl h))),
       fun a h => .inl h, hrt2.1.2.2⟩,
     fun a h => .inl ⟨_, List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => (hres h).1.not_own hrt, ⟨[], [], [], ⟨σ.live, by simp, by simp⟩, by simp, by simp⟩,
-    fun b hb => by simp at hb, by rw [hdf2, hdf], fun _ hat2 => ⟨_, ⟨hat2.1, hat2.2.1, hat2.2.2.1, fun q hq => ?_⟩,
+    fun b hb => by simp at hb, by rw [hdf2, hdf], hhk, fun _ hat2 => ⟨_, ⟨hat2.1, hat2.2.1, hat2.2.2.1, fun q hq => ?_⟩,
       by simp [AShape.blocks]⟩⟩
   rcases List.mem_append.mp hq with hq | hq
   · exact hat2.2.2.2 q hq

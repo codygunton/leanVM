@@ -100,7 +100,8 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
   have hso : SameOutside st.data.dmem st'.data.dmem (InRange (reg m0 .rdi) 24) :=
     (hm.sameOutside_within hA.wf hw).mono hlimV
   have hrt' : RtOk rt (σX σ0 b) m0 σ st'.data :=
-    hrt.frame hso hk (fun a ha => hno a ⟨_, List.mem_singleton_self _, ha⟩) fun lb hl t ht ha => hga lb hl t ht ha
+    hrt.frame hso hk (holeKept_of_match hm hA.wf rfl) (fun a ha => hno a ⟨_, List.mem_singleton_self _, ha⟩)
+      fun lb hl t ht ha => hga lb hl t ht ha
   -- a block of the heap: off the `Vec`
   have hoff : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, ∀ i < x.2,
       ¬InRange (reg m0 .rdi) 24 (x.1 + BitVec.ofNat 64 i) := fun x hx i hi hin => by
@@ -141,7 +142,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
   refine .done _ ⟨e1, e2, σ, b', ts', ⟨e3, hrt'.1.1, hrt'.1.2.1, hframe.mono fun a ha => ?_, fun a ho => ?_,
       hrt'.1.2.2⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x hx => ?_, hsw,
     .inr fun x hx => handed_x hC (hnb x (List.mem_append_left _ hx)) hk,
-    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf⟩
+    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases ha with (ha | ha) | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inr (.inl (.inr ha)))

@@ -106,7 +106,7 @@ theorem bC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
     (by decide) hr1 hr2 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ =>
       colPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi hrdx.le)
-    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   rw [hrsi, hrdx, hrdi] at hform
   exact push_new hat (by rw [off]; exact hform)

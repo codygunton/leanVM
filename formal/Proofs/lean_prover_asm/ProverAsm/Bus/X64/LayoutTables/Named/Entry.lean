@@ -144,7 +144,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
   have hC := ctx hpre hS
   have hA := entry_at (k := k) hpre hS
   obtain ⟨hrt0, hdf, -, hn, hn0, h63, -⟩ := pre_parts hpre
-  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hno : ∀ r, 4 ≤ r → ∀ b n, (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) → False :=
     fun r hr b n hb => absurd (regions_lt (B := entry.toCut) hb) (by
@@ -182,7 +182,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1
-    (fun r hr b n hb => (hno r (by omega) b n hb).elim) hal.1
+    (fun r hr b n hb => (hno r (by omega) b n hb).elim) hal.1 hal.2.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
@@ -223,7 +223,7 @@ theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
     have hsame : SameOutside st.data.dmem st'.data.dmem (InLim (pm.envAt k g st.data) []) :=
       hm.sameOutside_within hA.wf (by decide +kernel)
     have hrt' : RtOk rt σ0 m0 σ1 st'.data :=
-      hrt.frame hsame hk (fun a ha => absurd ha (by rintro ⟨q, hq, -⟩; cases hq))
+      hrt.frame hsame hk (holeKept_of_match hm hA.wf rfl) (fun a ha => absurd ha (by rintro ⟨q, hq, -⟩; cases hq))
         fun l hl t ht ha => by obtain ⟨q, hq, -⟩ := ha; cases hq
     have hg' : Bases m0 (gOf σP (pm.envAt k g st.data)) := hg
     have hpos : Pos m0 cs 0 (gOf σP (pm.envAt k g st.data)) := by

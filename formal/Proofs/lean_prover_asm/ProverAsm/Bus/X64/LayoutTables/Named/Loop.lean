@@ -350,7 +350,7 @@ theorem exit_post (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {c : Cut2}
   refine .inl ⟨hpc, hrsp, σ, ⟨cs.length, g 20⟩, names, ⟨hsv, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_,
     fun p ho => (hrt.2 p ho).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩,
     ⟨⟨r0, r8, r16, le_rfl, show cs.length < 2 ^ 63 by omega, h0, h8⟩, hlen, fun j hj hj' => hstr j hj' hj⟩, ⟨fun b hb => ?_, ?_, ?_⟩,
-    fun p ⟨r, hr, hp⟩ ho => ?_, hdf⟩
+    fun p ⟨r, hr, hp⟩ ho => ?_, hdf, hrt.hole⟩
   · rcases h with h | h | h | h | h
     · exact .inl h
     · exact .inr (.inl h)

@@ -345,10 +345,10 @@ theorem p_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
       blkIn_mono' hbl (fun x hx => nomatch hx), fun σ d2 hq => ?_⟩
     beta_reduce at hq
     rw [e0, e1] at hq
-    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, -, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, -, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', formBlocks n', _, hpost, fun x h => ?_, fun x h hg => ?_,
       ⟨_, _, [], hswap, List.Perm.of_eq (List.append_nil _).symm, List.Perm.of_eq (List.append_nil _).symm⟩,
-      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, hhk, fun _ hat2 => ?_⟩
     · rcases h with h | h | h | h
       · exact .inl ⟨(od, 24), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
       · exact .inl ⟨(ρ a, 24), List.mem_cons_of_mem _ List.mem_cons_self, by rw [← hrsi1]; exact h⟩
@@ -506,10 +506,10 @@ theorem p_prod (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 384 ≤ S
     obtain ⟨s0, hat0, -, hbs⟩ := hacc s hat
     refine ⟨s0, formBlocks (tfOf s), [], hat0, hbs, blkIn_mono' hbl fun x hx => List.mem_append_left _ hx,
       fun σ d2 hq => ?_⟩
-    obtain ⟨σ', n', hpost, hform2, hswap, hhand, -, -, -, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform2, hswap, hhand, -, -, -, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', formBlocks n', _, hpost, fun x h => ?_, fun x h hg => ?_,
       ⟨_, _, [], hswap, List.Perm.of_eq (List.append_nil _).symm, List.Perm.of_eq (List.append_nil _).symm⟩,
-      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, hhk, fun _ hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(72, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩
       · exact .inr h

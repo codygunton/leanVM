@@ -73,7 +73,7 @@ theorem held_entry (h : FlushesArithPre rt S σ0 mul m0) (g : Nat → BitVec 64)
   unfold Held
   refine ⟨h.1.2.1, fun i hi => absurd hi (Nat.not_lt_zero _), fun x hx => by simp at hx, σ0,
     ⟨[], ⟨0, 8⟩, [], ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩, [], []⟩, ⟨⟨hpre.2.1, hpre.2.2.1, hpre.2.2.2.2.1⟩,
-      fun _ h => .inl h⟩, ?_, fun x hx => ?_, ?_⟩
+      fun _ h => .inl h, HoleKept.refl m0⟩, ?_, fun x hx => ?_, ?_⟩
   · simp [GShape.blocks, Tables.tabsBlocks]
   · simp [GShape.blocks, Tables.tabsBlocks] at hx
   · exact ⟨⟨⟨rfl, fun i hi => by simp at hi⟩, rfl, fun i hi => by simp at hi⟩, fun h => by simp at h,

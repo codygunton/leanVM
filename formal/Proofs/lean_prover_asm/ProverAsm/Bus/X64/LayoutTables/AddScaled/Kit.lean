@@ -180,7 +180,7 @@ theorem world_leaf0 (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   have hself : ∀ a, InLim (A.envAt k g' st.data) lim a → ¬InRange (reg m0 .rdi) 24 a := fun a ha hx =>
     hxs a ha ⟨_, List.mem_cons_self, hx⟩
   have hHk : HeightsAt st.data.dmem (reg m0 .rdi) 1 0 → HeightsAt st'.data.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨hrt.frame hs hk (fun a ha => frame_not_own hC hrt (hfr a ha).1 (hfr a ha).2)
+  refine ⟨hrt.frame hs hk (holeKept_of_match hm hA.wf rfl) (fun a ha => frame_not_own hC hrt (hfr a ha).1 (hfr a ha).2)
       (fun l hl' t ht ha => hC.pre.2.2.2.2.2 l hl' t ht (frame_stack hC (hfr _ ha).1 (hfr _ ha).2)),
     by rw [df_leaf hm]; exact hdf,
     formAt_congr hfa fun p hp => hs p fun hr => hp fun h => h.elim (hself p hr) (hblk p hr),

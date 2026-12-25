@@ -192,8 +192,13 @@ theorem worldM_frame (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     · exact worldM_not_got hpre hW (.inr h1) hl ht rfl
     · exact hC.pre.2.2.2.2.2 l hl t ht h1
     · exact worldM_not_got hpre hW (.inl h1) hl ht rfl
+  have hh : HoleKept d d' := HoleKept.of_sameOutside hs fun p hp => by
+    rcases hR p hp with h1 | h1 | h1
+    · exact (worldM_byte hpre hS hk0 hW (.inr h1)).1
+    · exact hk0 _ (stack_ok hC h1).1
+    · exact (worldM_byte hpre hS hk0 hW (.inl h1)).1
   obtain ⟨hrt, -, hsw, hnew, hpw⟩ := hW
-  exact ⟨hrt.frame hs hk hown hgot, hdf, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw⟩
+  exact ⟨hrt.frame hs hk hh hown hgot, hdf, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw⟩
 
 /-- **`malloc` from the frame**, `WorldM`'s: memory kept off the runtime's and the callee's stack, so at
 `self` and the world's blocks; the result null, or a new block, one more of the world's. -/
@@ -231,7 +236,7 @@ theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hS
     refine (h1.cons _).trans ?_
     simp only [List.append_assoc, List.singleton_append]
     exact List.perm_middle.symm
-  refine .inr ⟨hp0, halign, ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hdf,
+  refine .inr ⟨hp0, halign, ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hal.2.2⟩, hdf,
     ⟨r1, h0, by rw [hlive]; exact hperm⟩, fun b hb => ?_, ?_⟩⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt.2 a h

@@ -160,7 +160,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
         HtsOk d2.dmem sh'.buf.ptr (fs ++ fs2) H := by
   obtain ⟨hF, hcap, hsw, hnb, hpw⟩ := hB
   obtain ⟨hvec, hlen, hfa⟩ := hF
-  obtain ⟨σ', b', ts', hrp, hvec', hcap', hbytes, hsl, hht, -, hsw', hb', hcl, hpw', hno, hdf⟩ := hpost
+  obtain ⟨σ', b', ts', hrp, hvec', hcap', hbytes, hsl, hht, -, hsw', hb', hcl, hpw', hno, hdf, hhk⟩ := hpost
   rw [hv] at hrp hvec' hno
   have hla := hrp.2.2.1
   -- the bytes of a block handed out during the call are not the frame's or the stack's
@@ -178,7 +178,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
       · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h⟩)
       · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
         exact ((hnb x (List.mem_append_left _ hx)).2.2 i hi).1
-  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.2.2.2.2.2⟩, hown⟩
+  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.2.2.2.2.2⟩, hown, hrt.hole.trans hhk⟩
   -- the old trees are none of the old buffer's
   have htsb : ∀ x ∈ sh.forms.flatMap formBlocks, ∀ i < x.2,
       ¬InRegions (sh.buf.block 24) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi =>

@@ -51,12 +51,12 @@ theorem x_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd f
   have hsame : ∀ (a : BitVec 64) (l : Nat), Same st.data.dmem st'.data.dmem a a l := fun a l i _ => heq _
   have hag : ∀ L, Agree st.data.dmem st'.data.dmem L := fun L p _ => heq p
   have hrt' : RtOk rt σ0 m0 σ st'.data :=
-    Tables.RtOk.write hrt hs hk fun a ⟨_, hq, _⟩ => nomatch hq
+    Tables.RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ⟨_, hq, _⟩ => nomatch hq
   have hnb' : ∀ x ∈ formBlocks n, NewBlk σ0 m0 σ st'.data x.1 x.2 := fun x hx => (hnb x hx).kept hk
   have hlo : (frB 640 m0).toNat = (rspOf m0).toNat - 640 := rsp_sub (by have := hC.hS; omega)
   refine ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, e4.mono fun a h' => ?_, fun a ha => ?_, hrt'.1.2.2⟩,
     hf ▸ hform.move (hsame _ 24) (hag _), ⟨fun x hx => handed_of hC (hnb' x hx) (Kept.refl _), hpw, hlv⟩,
-    Tables.HeightsAt.move_one hh (hsame _ 24), hno, (df_leaf hm).trans hdf⟩
+    Tables.HeightsAt.move_one hh (hsame _ 24), hno, (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases h' with ⟨q, hq, b, sz, hb, h1, h2⟩ | h' | h' | h'
     · -- the frame below the return address
       have hd : cX.dirty ++ [] = [(0, 0, 640)] := rfl

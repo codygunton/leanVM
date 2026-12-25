@@ -69,9 +69,10 @@ theorem exit_post (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S)
     simp only at h1 h2
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := a) (n := 24) (by omega) (by omega)
     exact ⟨i, hi, rfl⟩
-  have hrt' : RtOk rt (σT σ0 tb) m0 σ st'.data := Tables.RtOk.write hrt hs hk fun a ha => by
-    obtain ⟨i, hi, rfl⟩ := hlim a ha
-    exact ⟨mine_not_own hrt (hrm i hi), fun l hl t ht he => hgot l hl t ht (he ▸ inRange_add hi)⟩
+  have hrt' : RtOk rt (σT σ0 tb) m0 σ st'.data :=
+    Tables.RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => by
+      obtain ⟨i, hi, rfl⟩ := hlim a ha
+      exact ⟨mine_not_own hrt (hrm i hi), fun l hl t ht he => hgot l hl t ht (he ▸ inRange_add hi)⟩
   -- the frame's form, its tree's blocks kept
   have hl1 : s.forms.length = 1 := hat.2.2.2.1
   obtain ⟨n, hn⟩ : ∃ n, s.forms = [n] := by
@@ -117,7 +118,7 @@ theorem exit_post (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S)
   refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt'.1.2.2⟩,
     hF ▸ hres, hsw, fun x hx => ⟨(hnb' x hx).1, (hnb' x hx).2.1, fun i hi =>
       ⟨?_, ((hnb' x hx).2.2 i hi).2, newBlk_not_stack hC (hnb' x hx) hi⟩⟩, hpw, hht, fun p hp ho => ?_,
-      (df_leaf hm).trans hdf⟩
+      (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases h with (h | h) | h | h | h | h
     · exact .inl h
     · exact .inr (.inr (.inl (.inr (.inr h))))

@@ -248,7 +248,8 @@ theorem out_sd (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A :
   have hmem := mem_same hm hA.wf hw
   have hk : Kept st.data.dmem st'.data.dmem := fun a h => by rw [hmem]; exact h
   obtain ⟨σ, xs, hW, -, -, -, hn, h30⟩ := search_node hs
-  have hW' := world_frame hW hk (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) (fun _ h => h.elim)
+  have hW' := world_frame hW hk (R := fun _ => False) (fun a _ => by rw [hmem]; rfl)
+    (fun p _ hn => by rw [hmem]; exact hn) (fun _ h => h.elim)
     (fun _ _ _ _ h => h) (by rw [df_leaf hm]; exact hW.2.1)
   have hg : ∀ j, j ≠ 31 → j ≠ 42 → gOf (σsdn e) (A.envAt k g' st.data) j = g' j := fun j h1 h2 => by
     rw [gOf_keep (by simp [σsdn]; omega)]; rfl

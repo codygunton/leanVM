@@ -376,7 +376,8 @@ theorem entA_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     obtain ⟨hmn, -, hg⟩ := frame_byte hpre hS (a := a) (by omega) (by omega)
     exact ⟨hmn.not_own0, hg⟩
   have hrt : RtOk rt σ0 m0 σ0 st'.data :=
-    RtOk.write (d := m0) ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩ hs1 hk1 hsafe
+    RtOk.write (d := m0) ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩ hs1 hk1
+      (holeKept_of_match hm hA.wf rfl) hsafe
   have hstd : Std0 aE = true := by decide +kernel
   have hr10 : aE.rs.take 10 = rsGb false := by decide +kernel
   set E0 := entA.envAt k (gEnt m0) m0 with hE0

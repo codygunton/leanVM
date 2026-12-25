@@ -72,7 +72,12 @@ theorem held_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
   intro st2 hq
   obtain ⟨hsv, hso, hdf2⟩ := hQc st2.data hq
   set E0 := A.envAt k g st.data
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := Tables.RtOk.write hrt hso hsv.2 fun a h => by
+  have hhk : HoleKept st1.data st2.data := holeKept_of_entry hso hk0 fun a h => by
+    rcases h with h | h
+    · exact (stack_ok hC (callee_out hC hSr hrsp1 h).2.2).1
+    · obtain ⟨j, -, hj, rfl⟩ := hres h
+      exact (frame_byte hC (by omega)).1
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := Tables.RtOk.write hrt hso hsv.2 hhk fun a h => by
     rcases h with h | h
     · have hs := (callee_out hC hSr hrsp1 h).2.2
       refine ⟨fun ho => (hrt.2 a ho).elim (stack_ok hC hs).2 fun hu => ?_, fun l hl t ht he => ?_⟩

@@ -77,6 +77,7 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     (H' := Hp σ0 m0) (P' := fun g' d => Held rt σ0 m0 F Q r (padF g') g' d) hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hpost'⟩, hdf2⟩
   rw [hrdi] at hpost'
+  have hhk : HoleKept st1.data st2.data := hpost'.2
   obtain ⟨hpost, hl2⟩ : RtPost rt Sr σ σ' (InRange b n) st1.data st2.data ∧ σ'.live = σ.live.erase (b, n) := by
     rcases hpost' with ⟨h0, -⟩ | ⟨-, h⟩
     · exact absurd h0 hb0
@@ -90,13 +91,14 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
     · exact hother h ⟨x, hx, (inRange_iff hxb.2.1).mpr (range_of_addr hxb.2.1 hi)⟩
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => by
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
+    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')
     · have hin := (inRange_iff hnbB.2.1).mp h'
       obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
-      exact (hnbB.2.2 i hi).1⟩
+      exact (hnbB.2.2 i hi).1
   -- memory of the records and the other blocks: kept
   have hag : Agree st1.data.dmem st2.data.dmem (pad.erase (b, n) ++ s.blocks r) := fun a ha => hpost.2.2.2.1 a fun h => by
     obtain ⟨x, hx, hxa⟩ := ha

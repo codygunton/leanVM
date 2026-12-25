@@ -106,7 +106,8 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     have hw : writesWithin wH343.S1 [(0, 0, 2064)] = true := callOk2_within h343_call
     have hs1 := hm.sameOutside_within hA.wf hw
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-      RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
+      RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha =>
+        lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
     have hPc := rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt1
     refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by
         rw [show reg st1.data .rdi = _ from hm.regs .rdi padBytes h343_regs.2.1, padBytes_eval hlen]; decide,
@@ -148,7 +149,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
       · exact .inl h
       · exact .inr h
       · exact h.elim
-    have hrt2 := RtOk.of_post hk0 hpost hrt1
+    have hrt2 := RtOk.of_post hk0 hpost hal.2.2 hrt1
     have hold : ∀ x ∈ hBlocks g s, NewBlk σ0 m0 σ1 st2.data x.1 x.2 := fun x hx => (hL x hx).step hk2 hown2
     refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
         (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)

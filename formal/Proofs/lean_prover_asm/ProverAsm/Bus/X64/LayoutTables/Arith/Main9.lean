@@ -458,7 +458,7 @@ theorem c9_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 6
     obtain ⟨hat0, -, -, hbs⟩ := hsplit s hat
     refine ⟨{ s with forms := [] }, s.forms.flatMap formBlocks, [], hat0, ?_, blkIn_short (by decide) (by decide),
       fun σ d2 ⟨σ', hpost, hlv, hdf2⟩ => ⟨σ', [], _, hpost, fun a h => .inr h, fun a h hn => absurd h hn,
-        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1,
+        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1, hdf2.2,
         fun _ hsk => ⟨_, hsk, by simp⟩⟩⟩
     rw [hbs, List.nil_append]
     exact List.perm_append_comm
@@ -499,7 +499,7 @@ theorem c10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   have hdd : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
     hs a fun ⟨_, hq, _⟩ => by cases hq
   have hrt' : RtOk rt σ0 m0 σ st'.data :=
-    Tables.RtOk.write hrt hs hk fun a ⟨_, hq, _⟩ => by cases hq
+    Tables.RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ⟨_, hq, _⟩ => by cases hq
   -- the result: the frame's `Flushes`, word for word (the ghosts 70 to 75)
   have hsame : Same st.data.dmem st'.data.dmem (off (frB 688 m0) 424) (reg m0 .rdi) 48 := fun i hi => by
     obtain ⟨j, t, ht, rfl⟩ : ∃ j t, t < 8 ∧ i = 8 * j + t := ⟨i / 8, i % 8, Nat.mod_lt _ (by decide), by omega⟩
@@ -532,7 +532,7 @@ theorem c10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine .done _ (.inl ⟨e1, e2, σ, s.fl, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_,
     hrt'.1.2.2⟩, hres1, hcap, ⟨fun x hx => ⟨(hnb' x hx).1, (hnb' x hx).2.1, fun i hi =>
       ⟨((hnb' x hx).2.2 i hi).1.imp_right .inl, ((hnb' x hx).2.2 i hi).2, newBlk_not_stack hC (hnb' x hx) hi⟩⟩,
-      hpw, hlv⟩, fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf⟩)
+      hpw, hlv⟩, fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases h with h | h | h | h | h
     · exact .inl h
     · exact .inr (.inl h)

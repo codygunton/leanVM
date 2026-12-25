@@ -241,7 +241,7 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
           fun b hb b' hb' => ?_⟩
         rw [List.mem_singleton.mp hb']
         exact apart_symm ((List.pairwise_cons.mp hdis).1 b (hnl b hb))
-      have hW2 := world_post hpre hSr hk01 hW1 hrsp hpost hk12 hdf2 (G := fun _ => False) (fun a h => h.elim)
+      have hW2 := world_post hpre hSr hk01 hW1 hrsp hpost hal.2.2 hk12 hdf2 (G := fun _ => False) (fun a h => h.elim)
         (xs' := [(reg st2.data .rax, 8 * m.length)]) ⟨σ.live, by simp, by rw [hlive]; simp⟩
         (fun b hb => by rw [List.mem_singleton.mp hb]; exact hnb) hpw
       refine ⟨t, h, kk, kb, m, c, hG, g38, g29, g37, by omega, .inr ⟨by rw [g39]; exact hp0,

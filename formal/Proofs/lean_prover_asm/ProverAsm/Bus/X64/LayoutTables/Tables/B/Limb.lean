@@ -275,7 +275,7 @@ theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : kecca
     (fun σ s hrt _ _ _ hrsp1 hk0 hdf hrdi1 => limbPre_of hpre hSr hrt hrsp1 hk0 hdf hrod ho hrdi1
       (hreg .rsi _ hrsi) hcell u1 u2 u3 u4 u5 u6 u7 u8
       (optIs_of_laneOk hm he) (optIs_of_laneOk hm he') hle hle' hh)
-    (fun σ s d2 ⟨σ', n, hpost, hform, hNB, hht, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', n, hpost, hform, hNB, hht, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun g' => Q g' ∧ (g' jh).toNat ≤ 1)
     (fun σ d2 ⟨σ', n, hpost, hform, hNB, hht, hno, hdf2⟩ => ⟨hQ d2 hA.p.2, ?_⟩) (hcG := rfl) (hbG := rfl))
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p⟩

@@ -181,10 +181,10 @@ theorem a_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 688 ≤ S) (h 
     rw [e0, e1, ← hsf] at hq
     obtain ⟨σ', bP', bL', sP, sL, c, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hsP, hfL, hrest⟩ := hq
     dsimp only at hrest
-    obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
+    obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2, hhk⟩ := hrest
     refine ⟨σ', (bP'.block 24 ++ bL'.block 24 ++ stateDerivedFresh sP sL c) ++ (formBlocks t0 ++ formBlocks t1), _,
       hpost, fun a h => ?_, fun a h hg => ?_, ⟨_, _, formBlocks t0 ++ formBlocks t1, hswap, .refl _, .refl _⟩,
-      fun b hb i hi => ?_, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ?_, hdf2, hhk, fun _ hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(fo, 48), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
       · exact .inr (hgone h)

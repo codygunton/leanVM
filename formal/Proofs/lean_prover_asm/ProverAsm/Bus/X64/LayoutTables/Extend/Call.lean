@@ -63,6 +63,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hnb : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d1 x.1 x.2)
     (hpw : (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2))
     (hno : NotOwned σ [(reg m0 .rdi, 24)]) {G : BitVec 64 → Prop} (hpost : RtPost rt S' σ σ' G d1 d2)
+    (hh : HoleKept d1 d2)
     (hG : ∀ a, G a → scratchRet m0 S a) (hown : ∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone)
     {n' : Node} {bs : List (BitVec 64 × Nat)} (hnew : NewBlocks S' σ σ' d1 d2 bs) (hbs : bs.Perm n'.blocks) :
     Heap rt σ0 b l fs m0 b' (ts' ++ [some n']) d2 ∧
@@ -83,7 +84,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     · obtain ⟨t, -, ht⟩ := List.mem_flatMap.mp hx
       exact Counted.formBlocks_pos x ht
   refine ⟨⟨σ', ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ho =>
-      (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu)⟩,
+      (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu), hrt.hole.trans hh⟩,
     hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩
   · -- the old elements' bytes, in the buffer
@@ -277,8 +278,8 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (resM := resW) (p := 4) (lim := [(0, 0, 8)]) (clim := [(0, 24, 48)]) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data (Clone.cloneStack Sr H) a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hQ => ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  obtain ⟨σ', n', bs, hpost, -, hown, hu0, hu8, hu16, hnode2, hent2, hbs, hnew, hdf2⟩ := hQ
-  obtain ⟨hH2, hkeep⟩ := heap_after h hC hS96 hrsp hk0 hrt hv hroom hsz hby hsw hnb hpw hno hpost
+  obtain ⟨σ', n', bs, hpost, -, hown, hu0, hu8, hu16, hnode2, hent2, hbs, hnew, hdf2, hhk⟩ := hQ
+  obtain ⟨hH2, hkeep⟩ := heap_after h hC hS96 hrsp hk0 hrt hv hroom hsz hby hsw hnb hpw hno hpost hhk
     (fun a ha => (hfrG a ha).1) hown hnew hbs
   have hbuf : ∀ j < 24 * b'.cap, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) (b'.ptr + BitVec.ofNat 64 j) :=
     fun j hj => ⟨_, List.mem_append_left _ (buf_block_mem (b := b') (by omega)), inRange_add hj⟩

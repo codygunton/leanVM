@@ -194,7 +194,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   -- the bytes never written, the leaf's frame writes
   have hrod := rod_leaf hpre hS hA hA0 hAd hm hw (by simp [LimG])
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
-  have hrt1 : RtOk rt σ0 m0 σ st1.data := RtOk.write hrt hs1 hk1 fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
+  have hrt1 : RtOk rt σ0 m0 σ st1.data :=
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
@@ -303,7 +304,12 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hP : GFacts rt σ0 m0 (n0 + n) r [] g' st2.data := by
     refine ⟨?_, fun x hx => nomatch hx⟩
     unfold Stage
-    refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 fun a h => hW h,
+    have hhk : HoleKept st1.data st2.data := holeKept_of_entry hso hk0 fun a h => by
+      rcases h with h | h
+      · exact (rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSr hrsp h).2.1).1
+      · obtain ⟨h1, h2⟩ := hresIn h
+        exact (frame_byte hpre hS (a := a) (by omega) (by omega)).1.1
+    refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 hhk fun a h => hW h,
       ?_, fun x hx => ?_, ?_⟩
     · unfold ResultBuf at hrb ⊢
       rw [hg22]

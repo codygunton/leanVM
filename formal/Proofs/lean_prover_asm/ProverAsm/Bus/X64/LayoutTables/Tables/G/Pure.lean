@@ -65,7 +65,8 @@ theorem g_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → Mac
     rw [hbase]
     exact BitVec.add_zero _
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
-  have hrt1 : RtOk rt σ0 m0 σ st1.data := RtOk.write hrt hs1 hk1 fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
+  have hrt1 : RtOk rt σ0 m0 σ st1.data :=
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
   refine Eventually.mono (At2.call hA hm hpc hspec (hPc (rtPre_callee_stackOk (pre_rt hpre) hSr hrsp1 hk0)) rfl
     (σ := []) (res := res) (resM := []) (p := A.rs.length) (lim := [(0, 0, 2064)])
     (clim := []) (cp := []) (Rc := fun a => scratch st1.data Sr a) hok ?_)
@@ -86,7 +87,9 @@ theorem g_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → Mac
     refine ⟨?_, fun x hx => nomatch hx⟩
     unfold Stage
     refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s,
-      RtOk.write hrt1 hso hsv.2 fun a h => safe_stack hpre hrt1 (rtPre_callee_scratch (pre_rt hpre) hSr hrsp1 h).2.1,
+      RtOk.write hrt1 hso hsv.2 (holeKept_of_entry hso hk0 fun a h =>
+          (rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSr hrsp1 h).2.1).1)
+        fun a h => safe_stack hpre hrt1 (rtPre_callee_scratch (pre_rt hpre) hSr hrsp1 h).2.1,
       ?_, fun x hx => ?_, ?_⟩
     · unfold ResultBuf at hrb ⊢
       rw [hg22]

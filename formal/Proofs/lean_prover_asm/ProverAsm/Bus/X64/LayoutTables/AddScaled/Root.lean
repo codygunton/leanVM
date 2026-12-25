@@ -98,7 +98,8 @@ theorem to_sn (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A : 
     have e31 : (gOf (σroot σ28) env 31).toNat = H := by
       show (env.load 5 8 8).toNat = _
       rw [load_usize (by rw [hb5]; exact u8), BitVec.toNat_ofNat, Nat.mod_eq_of_lt u8.1]
-    have hW' := world_frame hW hk (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) (fun _ h => h.elim)
+    have hW' := world_frame hW hk (R := fun _ => False) (fun a _ => by rw [hmem]; rfl)
+      (fun p _ hn => by rw [hmem]; exact hn) (fun _ h => h.elim)
       (fun _ _ _ _ h => h) (by rw [df_leaf hm]; exact hW.2.1)
     have hblk : (T.addr, Node.size T.edges) ∈ formBlocks (some T) := by
       obtain ⟨a, ks, es⟩ := T; exact node_blocks.1
@@ -229,7 +230,7 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
       refine List.pairwise_cons.mpr ⟨fun x hx => (List.pairwise_cons.mp hdis).1 x
         (hr.symm.subset (List.mem_append_left _ hx)), ?_⟩
       exact hW1.2.2.2.2.2.2.1
-    have hW2 := world_post hpre hSr hk01 hW1 hrsp hpost hk12 hdf2 (G := fun _ => False) (fun a h => h.elim)
+    have hW2 := world_post hpre hSr hk01 hW1 hrsp hpost hal.2.2 hk12 hdf2 (G := fun _ => False) (fun a h => h.elim)
       (xs' := (reg st2.data .rax, 544) :: xs) ⟨r, hr, by rw [hlive]; exact (hr.cons _)⟩
       (fun b hb => (List.mem_cons.mp hb).elim (fun e => e ▸ hnb) (hxs b)) hpw
     have hCl' : Clone m xs g'' st2.data := by

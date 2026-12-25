@@ -167,7 +167,7 @@ theorem entry_at (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (align_ok hC h.2.2.1 (by decide) (fun o ho => by simp only [List.mem_singleton] at ho; subst ho; decide)
       (by rw [Cut.regions_get]; show some (g0 m0 17, 152) = _; rw [g0, entryG_low (by decide)]; rfl))
     ⟨h.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩, rfl, fun _ hb => by cases hb⟩
   · simp only [labW, gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil,
       or_false] at hw
     subst hw

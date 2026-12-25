@@ -244,10 +244,10 @@ theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
   · -- the call takes nothing and writes no record
     obtain ⟨hst, hf, -, -⟩ := hnode s hat
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', n', bs, hpost, hno, -, hr0, hr8, hr16, hn', he, hbs, hnew, hdf2⟩ := hq
+    obtain ⟨σ', n', bs, hpost, hno, -, hr0, hr8, hr16, hn', he, hbs, hnew, hdf2, hhk⟩ := hq
     refine ⟨σ', bs, _, hpost, fun a h => .inl ⟨(408, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a h, ⟨[], bs, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩,
-      fun b hb i hi => ?_, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ?_, hdf2, hhk, fun _ hat2 => ?_⟩
     · obtain h | h | h := ((hnew.1 b hb).2.2 i hi).1
       · exact .inl h
       · exact .inr (.inl h)

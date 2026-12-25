@@ -168,7 +168,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
   have hfr : (entry.envAt k (g0 m0) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 96, 104) := by
     rw [entry_regions]; rfl
   have hrt0 : RtOk rt (σX σ0 b) m0 σ0 m0 :=
-    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun a h => .inl (.inl h)⟩
+    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- fewer than `n` free: `do_reserve_and_handle`
@@ -216,7 +216,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
       (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) ha))
         (fun ha => .inr (.inl ha))),
       hdf2, hN, ?_⟩
-    exact reserve_heap h hC hSr hrsp hk1
+    exact reserve_heap h hC hSr hrsp hk1 hrt1.hole
       (fun a ha => hsame a (ha.elim (fun hv' => by
         obtain ⟨hnw, -, -, -⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
         have hnw' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnw

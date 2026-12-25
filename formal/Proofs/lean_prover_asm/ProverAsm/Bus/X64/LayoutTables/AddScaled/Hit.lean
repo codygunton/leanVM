@@ -173,7 +173,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     obtain ⟨-, hpost, hlive⟩ := hcase.1.resolve_left fun h0 => hx0 h0.1
     have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
     have hW2 : World rt σ0 m0 tf σ' (fk f g kk) (some T) [] st2.data :=
-      world_post hpre hSr hk01 hW1 hrsp hpost hk12 hdf2 hGx
+      world_post hpre hSr hk01 hW1 hrsp hpost hcase.2 hk12 hdf2 hGx
         ⟨σ.live.erase x, List.perm_cons_erase hxl, by rw [hlive]; rfl⟩ (fun b hb => by cases hb)
         (by have := hW1.2.2.2.2.2.2.1; rw [List.pairwise_append] at this; rw [List.append_nil]; exact this.1)
     refine ⟨CallEff.of_rtpost hpost hk01 (fun a h => (hW1.1.2 a h).elim (fun h => .inl (.inl h)) .inr)

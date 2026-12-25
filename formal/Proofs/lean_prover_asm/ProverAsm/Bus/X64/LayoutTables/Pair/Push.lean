@@ -114,7 +114,8 @@ theorem t1_heap (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {g : Na
     rw [← h23]; rfl
   have hb2 : (t1.regions g)[2]? = some (reg m0 .rsi, 24) := by
     rw [show reg m0 .rsi = g 4 from (hA.fixed.regs .rsi).symm]; rfl
-  refine hheap.push (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+  refine hheap.push (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl)
+    (fun a ha => ?_)
     (by
       rw [hxl]; simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
       show _ ≤ 24 * (g 20).toNat; omega)

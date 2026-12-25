@@ -46,7 +46,7 @@ and the blocks freed; its live blocks the entry's without `F`. -/
 def RtI [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InBlocks F a) ∧
-    σ.live = F.foldl List.erase σ0.live
+    σ.live = F.foldl List.erase σ0.live ∧ HoleKept m0 d
 
 /-- **The memory at a cut**, the blocks `F` freed: the direction flag clear, the runtime, the
 blocks not freed. -/
@@ -237,14 +237,15 @@ theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hM : Mem rt σ0 m0 fr.blocks F st.data) : Mem rt σ0 m0 fr.blocks F st'.data := by
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
-  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive⟩, hkeep⟩ := hM
+  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole⟩, hkeep⟩ := hM
   have hW : ∀ a, (∃ p ∈ lim, ∃ b sz, (c.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) → StdW m0 a :=
     fun a h => std_lim hpre hS hA hc hl h
   refine ⟨hm.df.trans hdf, ⟨σ, ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun h => ?_,
     LibcWitness.LiveApart.kept hla hk,
     LibcWitness.GotSlots.frame hgot fun l hl i hi => hso _ fun h =>
-      (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive⟩, fun b hb hbF i hi => ?_⟩
+      (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive,
+    hhole.trans (holeKept_of_match hm hA.wf rfl)⟩, fun b hb hbF i hi => ?_⟩
   · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h).wide
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩
     · exact hn0 h'

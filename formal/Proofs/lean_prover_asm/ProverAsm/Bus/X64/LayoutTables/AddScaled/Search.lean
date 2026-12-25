@@ -156,7 +156,8 @@ theorem sd_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (p := 6) (lim := []) (by decide +kernel) (by decide +kernel) ?_ (fun q hq => by cases hq)
     (fun q hq => by cases hq) ?_
   · refine fresh_world hpre hS (hA.kept.trans (by rw [hmem]; exact fun _ h => h)) (world_frame hW
-      (fun a h => by rw [hmem]; exact h) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) (fun _ h => h.elim) (fun _ _ _ _ h => h)
+      (fun a h => by rw [hmem]; exact h) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl)
+      (fun p _ hn => by rw [hmem]; exact hn) (fun _ h => h.elim) (fun _ _ _ _ h => h)
       (by rw [df_leaf hm]; exact hW.2.1)) (by decide +kernel)
       (by rw [hg 17 (by decide)]; exact base17 hA) (by rw [hg 5 (by decide)]; exact (base0 hA hc).2.1)
       (fun r hr hro => by have := nro_of_check (ok := [0, 5]) (by decide +kernel) r hr hro; simpa using this)
@@ -174,7 +175,8 @@ theorem sd_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     · obtain ⟨hO, hk, hgk, hus, hlim, hfr, h22⟩ := hG
       exact ⟨hO, hk, hgk, hus, by rw [hg 25 (by decide), hg 26 (by decide), hg 27 (by decide)]; exact hlim,
         by rw [hg 23 (by decide), hg 24 (by decide)]; exact hfr, by rw [hg 22 (by decide)]; exact h22⟩
-    · exact world_frame hW (fun a h => by rw [hmem]; exact h) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) (fun _ h => h.elim)
+    · exact world_frame hW (fun a h => by rw [hmem]; exact h) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl)
+        (fun p _ hn => by rw [hmem]; exact hn) (fun _ h => h.elim)
         (fun _ _ _ _ h => h) (by rw [df_leaf hm]; exact hW.2.1)
     · obtain ⟨h29, hcw, hxs, h8, ha⟩ := hCl
       rw [Clone, hg 28 (by decide), hg 29 (by decide), hmem]

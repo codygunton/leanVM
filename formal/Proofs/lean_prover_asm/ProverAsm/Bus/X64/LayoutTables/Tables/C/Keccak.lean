@@ -214,7 +214,9 @@ theorem cL_step (hp : Placed code k) (hkf : VerifierKeccakFSpec) (hSk : verifier
     · exact ⟨hmn.not_own hrt1, (frame_byte hpre hS (a := a) (by omega) (by omega)).2.2⟩
     · exact safe_stack hpre hrt1 (rtPre_callee_scratch (pre_rt hpre) hSk hrsp h).2.1
   have hF2 : GFacts rt σ0 m0 0 rBEnd [(g 48, 24 * lenC)] g st2.data :=
-    ⟨⟨hdf2, hP1, σ, s, RtOk.write hrt1 hso hk2 hsafe, hperm1, fun x hx => (hnb1 x hx).kept hk2,
+    ⟨⟨hdf2, hP1, σ, s, RtOk.write hrt1 hso hk2 (holeKept_of_entry hso hk0 fun a h => (hW h).elim (·.1.1)
+        fun h => (rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSk hrsp h).2.1).1) hsafe,
+      hperm1, fun x hx => (hnb1 x hx).kept hk2,
       hat1.move (fun p ⟨x, hx, hxp⟩ => hblk x (List.mem_append_right _ (List.mem_append_right _ hx)) hxp)
         fun q hq => hkeep (hrec2 q hq) (by revert hq; decide +revert)⟩, hpad1⟩
   have hg'lo : ∀ j < 101, g' j = g j := fun j hj => by

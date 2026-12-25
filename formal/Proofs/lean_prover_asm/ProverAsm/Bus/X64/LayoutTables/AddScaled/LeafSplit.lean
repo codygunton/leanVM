@@ -86,7 +86,7 @@ theorem world_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr
   obtain ⟨r, hr⟩ := swapLive_spare hW.2.2.2.2.1
   have hnew : ∀ b ∈ (p, sz) :: xs, NewBlk σ0 m0 σ' d' b.1 b.2 := fun b hb =>
     (List.mem_cons.mp hb).elim (fun e => e ▸ hnb) (hxs b)
-  exact .inr ⟨hp0, halign, world_post hpre hSr hk0 hW hd hpost hk12 hdf (G := fun _ => False)
+  exact .inr ⟨hp0, halign, world_post hpre hSr hk0 hW hd hpost hal.2.2 hk12 hdf (G := fun _ => False)
     (fun a h => h.elim) ⟨r, hr, by rw [hlive]; exact hr.cons _⟩ hnew hpw, hnew⟩
 
 /-- **A leaf whose writes are on the frame keeps the world's bytes.** -/
@@ -132,7 +132,8 @@ theorem world_spare (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hs : SameOutside d.dmem d'.dmem (fun a => scratchRet m0 S a ∨ InRange x.1 x.2 a)) :
     World rt σ0 m0 tf σ fc n xs d' := by
   have hC := ctx hpre hS
-  refine world_frame hW hk hs (fun a h => ?_) (fun l hl t ht h => ?_) hdf
+  refine world_frame hW hk hs (HoleKept.of_sameOutside hs fun a h => h.elim (fun h => hk0 _ (stack_ok hC h).1)
+      fun h => (hSp x hx).1.isSome_of_inRange h) (fun a h => ?_) (fun l hl t ht h => ?_) hdf
   · rcases h with h | h
     · refine ⟨fun ho => ?_, fun hr => (hC.xs a ⟨_, List.mem_cons_self, hr⟩).2.2 h, fun ⟨b, hb, hr⟩ =>
         (world_byte hpre hS hk0 hW (.inr ⟨b, List.mem_append_left _ hb, hr⟩)).2.2 h⟩

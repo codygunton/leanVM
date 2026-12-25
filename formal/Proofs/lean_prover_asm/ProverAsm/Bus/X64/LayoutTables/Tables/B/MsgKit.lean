@@ -128,7 +128,7 @@ theorem f_prodL (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 �
     (fun s _ => cutG_born (fun h => absurd h (by decide)) fun x hx => by simp [blksAt] at hx) ho' hok hcv hrsp
     hrdi hrec hrec2 hg (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp1 hk0 hdf _ => prodPre_of hpre hSr hrt hrsp1 hk0 hdf hrod ho ho' hrdi1)
-    (fun σ s d2 ⟨σ', n, hpost, hform, hNB, hno, hh0, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', n, hpost, hform, hNB, hno, hh0, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := Q) (fun d2 => hQ d2 hA.p.2) (hcG := rfl) (hbG := rfl))
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p⟩
   rw [hr1, hr2, hr3, hrdi1] at hform

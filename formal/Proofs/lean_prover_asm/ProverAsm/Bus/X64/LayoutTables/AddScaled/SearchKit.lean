@@ -104,7 +104,8 @@ theorem search_congr {t : Node} {h k : Nat} {kb : Buf} {m : List Nat} {c : E} {T
   have hCl : Clone m xs g'' d' := by
     rw [Clone, e 28 (by omega) (by omega), e 29 (by omega) (by omega), hmem]
     exact ⟨h29, hcw, hxs, h8, ha⟩
-  have hW' := world_frame hW hk' hsame (fun _ h => h.elim) (fun _ _ _ _ h => h) (by rw [hdf]; exact hW.2.1)
+  have hW' := world_frame hW hk' hsame (HoleKept.of_sameOutside hsame fun _ h => h.elim) (fun _ h => h.elim)
+    (fun _ _ _ _ h => h) (by rw [hdf]; exact hW.2.1)
   refine ⟨σ, xs, hG, hW', hCl, fun b hb => (hSp b hb).kept hk', ?_, hA, hlen, hPS, ?_, ?_⟩
   · rw [hmem]; exact hH
   · rw [hmem]; exact hn

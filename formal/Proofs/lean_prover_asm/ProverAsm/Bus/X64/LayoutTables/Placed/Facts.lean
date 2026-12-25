@@ -136,7 +136,7 @@ theorem live_perm (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
 
 /-- **The runtime at the entry**, its memory `σB`'s. -/
 theorem rtOk0 (h : KeccakPlacedPre rt S σ0 place fb tb m0) : RtOk rt (σB σ0 (formBlocks tb)) m0 σ0 m0 :=
-  ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl (.inl ha)⟩
+  ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl (.inl ha), HoleKept.refl m0⟩
 
 /-- **The tree's blocks are new** at the entry, for `σB`. -/
 theorem tb_new (h : KeccakPlacedPre rt S σ0 place fb tb m0) :

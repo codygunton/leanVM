@@ -584,7 +584,12 @@ theorem world_plug (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
   have hbo : BlocksOk (plug cx nd).blocks :=
     ⟨(List.pairwise_append.mp hpw).1, fun b hb => world_nowrap hpre hW (List.mem_append_left _ hb)⟩
   have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨hrt.frame hs hk (fun p hp => (hRnot p hp).1) (fun l hl t ht hp => (hRnot _ hp).2.2.2 l hl t ht rfl),
+  have hh : HoleKept d d' := HoleKept.of_sameOutside hs fun p hp => by
+    rcases hR p hp with h1 | h1 | ⟨j, hj1, hj2, rfl⟩
+    · exact (hby p (.inr (hin p h1))).1
+    · exact hk0 _ (stack_ok hC h1).1
+    · exact (hby _ (.inl (Clone.inRange_add hj2))).1
+  refine ⟨hrt.frame hs hk hh (fun p hp => (hRnot p hp).1) (fun l hl t ht hp => (hRnot _ hp).2.2.2 l hl t ht rfl),
     hdf, ⟨h + cx.length, ?_, usizeAt_congr hs hH (hs16 8 (by omega)), hlen,
       nodeAt_plug cx hok hT0 hbo hn' ha hs fun p hp => (hRnot p hp).2.2.1.imp_right fun h1 ⟨b, hb, hr⟩ =>
         h1 ⟨b, List.mem_append_left _ hb, hr⟩, hfc⟩, hso,

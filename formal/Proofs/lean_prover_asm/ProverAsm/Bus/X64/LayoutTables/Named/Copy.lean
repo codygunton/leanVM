@@ -120,7 +120,7 @@ theorem lp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 �
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
-  obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 hblk hal.1
+  obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 hblk hal.1 hal.2.2
   have hk2 : Kept st1.data.dmem st2.data.dmem := hal.1.1.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), mk_aliases, (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 25)] []) (gC_gok _ _ _ _ _)
@@ -265,7 +265,9 @@ theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S
   rw [hrdi, hrdx] at hsa
   have hfr : SameOutside st1.data.dmem st2.data.dmem (fun a => scratch st1.data Sr a ∨ InRange (g 25) L a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept
+  have hhk : HoleKept st1.data st2.data := HoleKept.of_sameOutside hfr fun a ha => ha.elim
+    (fun hs => hk0 _ (stack_ok hC (callee_out hC hSr hrsp hs).2.2).1) fun hr => hnew1.1.isSome_of_inRange hr
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept hhk
     (fun a ha ho => ha.elim
       (fun hs => by
         obtain ⟨hm', hn'⟩ := stack_ok hC (callee_out hC hSr hrsp hs).2.2

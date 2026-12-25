@@ -87,7 +87,7 @@ theorem nx_exit (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
     · exact .inr (.inl hin)
   refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, e4.mono fun q h => ?_, fun p ho => ?_, hrt.1.2.2⟩, hF,
     ⟨rest, h0', by simpa using h1⟩, fun b hb' => ⟨(hres b hb').1, (hres b hb').2.1, fun i hi => ?_⟩, hpw, hH, hocc,
-    forms_not_own hpre hrt, (df_leaf hm).trans hdf⟩
+    forms_not_own hpre hrt, (df_leaf hm).trans hdf, hrt.hole⟩
   · rcases h with ⟨qq, hqq, bb, sz, hbb, hlo, hhi⟩ | ((h | h) | h) | (h | h | h) | h
     · simp only [nx, mk, List.append_nil, List.mem_singleton] at hqq
       subst hqq

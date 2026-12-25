@@ -210,7 +210,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   obtain ⟨hfx, σ1, d1, hrt1, hk0, hkx1, hl1, hnb, hrsp1, hrdi1, hrsi1, hrdx1, hpp⟩ := hA.p
-  obtain ⟨σ2, bP', bL', hpost, hvP, hvL, hcapP, hcapL, hbP, hbL, hlive2, hswap, hhP, hhL, hno2, hdf2⟩ := hpp
+  obtain ⟨σ2, bP', bL', hpost, hvP, hvL, hcapP, hcapL, hbP, hbL, hlive2, hswap, hhP, hhL, hno2, hdf2, hhk⟩ := hpp
   -- the regions
   let env := retp.envAt k g st.data
   have hb0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 128, 136) := hstd.frame'
@@ -451,7 +451,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
       hhP.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       hhL.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       fun b hb => ?_, ((fresh_perm g).pairwise_iff fun h => Or.symm h).mpr ?_, by rwa [hrdi1] at hno2,
-      (df_leaf hm).trans hdf2⟩
+      (df_leaf hm).trans hdf2, (hrt1.hole.trans hhk).trans (holeKept_of_match hm hA.wf rfl)⟩
     · -- `pair`'s swap, after the blocks the call built (none of them an old buffer)
       refine SwapLive.of_count (fun b => ?_) fun b => ?_
       · obtain ⟨hc, -⟩ := hswap.count b

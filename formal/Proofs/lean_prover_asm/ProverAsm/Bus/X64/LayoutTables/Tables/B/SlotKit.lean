@@ -335,6 +335,7 @@ theorem f_freeH (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 �
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ InRegions [blk] a)
     hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
+  have hhk : HoleKept st1.data st2.data := hcase.2
   obtain ⟨h0, -⟩ | ⟨-, hpost0, hl'⟩ := hcase
   · exact absurd (hrdi1.symm.trans h0) hnz
   have hpost := RtPost.mono (G' := InRegions [blk]) hpost0 hG
@@ -347,7 +348,7 @@ theorem f_freeH (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 �
       obtain ⟨x, hx, hxa⟩ := h
       exact ⟨x, List.mem_append_left _ hx, hxa⟩)).1) hXr (clim := []) (fun a h => .inr h) hcv rfl rfl
   have hframe := hpost.2.2.2.1
-  obtain ⟨hrt2, hnb2⟩ := post_split hpost hk0 hrt hnbK hFK
+  obtain ⟨hrt2, hnb2⟩ := post_split hpost hhk hk0 hrt hnbK hFK
   have hlive2 : σ'.live.Perm (K ++ σ0.live) := by
     rw [hl', hrdi1]
     simpa using hpermK.erase blk

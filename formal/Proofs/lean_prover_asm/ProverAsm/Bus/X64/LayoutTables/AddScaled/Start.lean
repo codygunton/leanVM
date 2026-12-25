@@ -124,7 +124,7 @@ theorem live_split (hpre : AddScaledPre rt S σ0 f g tf tg m0) :
 theorem world_entry (hpre : AddScaledPre rt S σ0 f g tf tg m0) : World rt σ0 m0 tf σ0 f tf [] m0 := by
   obtain ⟨hrt, hdf, -, hfa, hso, -, -, -, -, -, -, ⟨-, hpw⟩, -⟩ := pre_parts hpre
   obtain ⟨rest, hr⟩ := live_split hpre
-  refine ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hdf, hfa, hso,
+  refine ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩, hdf, hfa, hso,
     ⟨rest, hr, by simpa using hr⟩, fun b hb => .inl (by simpa using hb),
     by simpa using hpw.sublist (((List.sublist_append_left _ (formBlocks tg)).trans
       (List.sublist_cons_self _ _)).trans (List.sublist_append_right _ _)), fun h => .inl h, fun h => ?_, id⟩

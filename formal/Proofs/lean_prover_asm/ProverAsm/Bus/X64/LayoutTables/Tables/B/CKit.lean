@@ -238,7 +238,7 @@ theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre
     obtain ⟨hat0, -, -, hbs⟩ := hsplit s hat
     refine ⟨{ s with forms := [] }, s.forms.flatMap formBlocks, [], hat0, ?_, fun j hj b sz hb i hi => ?_,
       fun σ d2 ⟨σ', hpost, hlv, hdf2⟩ => ⟨σ', [], _, hpost, fun a h => .inr h, fun a h hn => absurd h hn,
-        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1,
+        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1, hdf2.2,
         fun _ hsk => ⟨_, hsk, by simp⟩⟩⟩
     · rw [hbs, List.nil_append]
       exact List.perm_append_comm

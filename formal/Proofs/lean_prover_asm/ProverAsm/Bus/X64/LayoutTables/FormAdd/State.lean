@@ -190,7 +190,12 @@ theorem MemAt.frame (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {
       · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
     · obtain ⟨i, hi, rfl⟩ := addr_of_range (inRange_nat hnw' h).1 (inRange_nat hnw' h).2
       exact a_not_own hpre hrt ha' hi ho
-  refine ⟨n, rest, Fd, hrt.frame hs hk hnR fun l hl t ht hx => ?_, h0, h1, hp, fun b hb i hi => ?_,
+  have hR0 : ∀ x, R x → (m0.dmem.get? x).isSome := fun x hx => by
+    rcases hR x hx with h | h
+    · exact (stack_ok hC h).1
+    · obtain ⟨i, hi, rfl⟩ := addr_of_range (inRange_nat hnw' h).1 (inRange_nat hnw' h).2
+      exact ((pre_parts hpre).2.2.2.2.2.2.1 _ hf').1 i hi
+  refine ⟨n, rest, Fd, hrt.frame0 hs hk hR0 hnR fun l hl t ht hx => ?_, h0, h1, hp, fun b hb i hi => ?_,
     (res_move hF hH hcp fun p hp' => hs p fun hx => ?_).1, ⟨fun b hb => ?_, hpw⟩,
     (res_move hF hH hcp fun p hp' => hs p fun hx => ?_).2, hocc⟩
   · rcases hR _ hx with h | h
@@ -217,7 +222,8 @@ blocks `D` of `L` (the runtime from `σ` to `σ'`), and writes bytes `Fr` of the
 theorem MemAt.call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' + 128 ≤ S) {σ σ' : RtState}
     {a : BitVec 64} (ha : a = reg m0 .rdi ∨ a = reg m0 .rsi) {L D L' : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (h : MemAt rt S σ0 f g tf tg m0 σ a L d1) (hD : L.Perm (D ++ L'))
-    {Fr G : BitVec 64 → Prop} (hpost : RtPost rt S' σ σ' G d1 d2) (hG : ∀ p, G p → Fr p ∨ InRegions D p)
+    {Fr G : BitVec 64 → Prop} (hpost : RtPost rt S' σ σ' G d1 d2) (hh : HoleKept d1 d2)
+    (hG : ∀ p, G p → Fr p ∨ InRegions D p)
     (hFr : ∀ p, Fr p → scratchRet m0 S p) (hFo : ∀ p, Fr p → ¬σ'.own p)
     (hlive : σ'.live = D.foldl List.erase σ.live) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128)
     (hk0 : Kept m0.dmem d1.dmem) :
@@ -267,7 +273,7 @@ theorem MemAt.call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   obtain ⟨hF', hH'⟩ := res_move (a' := a) hF hH haK hbK
-  refine ⟨n, rest, D ++ Fd, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_⟩, h0, ?_, ?_,
+  refine ⟨n, rest, D ++ Fd, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_, hrt.hole.trans hh⟩, h0, ?_, ?_,
     fun b hb i hi => ?_, hF', ⟨fun b hb => ⟨fun i hi => hk2 _ ((hres b hb).1 i hi), (hres b hb).2.1,
       fun i hi => ⟨((hres b hb).2.2 i hi).1, fun ho => ?_, ((hres b hb).2.2 i hi).2.2⟩⟩, hpw⟩, hH', hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h

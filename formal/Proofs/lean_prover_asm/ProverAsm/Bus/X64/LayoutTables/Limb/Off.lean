@@ -224,7 +224,7 @@ theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Pro
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) sk →
           ∃ s', GAt r' d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res resM (A.envAt k g st.data) d2))
@@ -279,16 +279,17 @@ theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Pro
     (H' := Hp σ0 m0) (P' := fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d ∧ X d) hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
-  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hext⟩ := hQ' σ st2.data hq
+  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => by
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
+    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')
     · by_cases hg : InRegions gone a
       · exact (newBlk_byte hC hnbG hg).1
-      · exact absurd h (hGo a h' hg)⟩
+      · exact absurd h (hGo a h' hg)
   -- the kept records' blocks and frame bytes are not written
   have hKG : ∀ {a}, InRegions K a → ¬G a := fun hK hG => by
     rcases hGw _ hG with ⟨w, hw, h⟩ | h
@@ -430,7 +431,7 @@ theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d
     · exact .inr h
     · exact h.elim
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h =>
-    (hown2 a h).elim (hrt.2 a) fun h => .inr (unm_of_kept hk0 h)⟩
+    (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2⟩
   have hnb2 : ∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ' st2.data x.1 x.2 := fun x hx =>
     (hnb x hx).step hpost.1.2 hown2
   have hag : Agree st1.data.dmem st2.data.dmem (pad ++ s.blocks r) := fun p hp => hpost.2.2.2.1 p fun h => by
@@ -528,7 +529,9 @@ theorem held_pureD {l : Label} {Pc : MachineData → Prop} {Qc : MachineData →
   intro st2 hq
   obtain ⟨hsv, hso, hdf2⟩ := hQc st2.data hq
   set E0 := A.envAt k g st.data
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := Tables.RtOk.write hrt hso hsv.2 fun a h => by
+  have hhk : HoleKept st1.data st2.data :=
+    holeKept_of_entry hso hk0 fun a h => (stack_ok hC (scratchD hC hd hSr hrsp1 h).1).1
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := Tables.RtOk.write hrt hso hsv.2 hhk fun a h => by
     have hs := (scratchD hC hd hSr hrsp1 h).1
     refine ⟨fun ho => (hrt.2 a ho).elim (stack_ok hC hs).2 fun hu => ?_, fun l hl t ht he => ?_⟩
     · have := (stack_ok hC hs).1

@@ -541,7 +541,9 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
     rcases cutG_byte hpre hS hA hAl hr hi with hmn | ⟨hb1, h22⟩
     · exact (hRc h).1 hmn
     · exact (hRc h).2 ⟨(g 22, 624), by simp [GRecs.rb, hrb, hb1], h22⟩
-  · exact RtOk.write hrt1 hframe hk2 fun a h => h.elim
+  · exact RtOk.write hrt1 hframe hk2 (HoleKept.of_sameOutside hframe fun a h => h.elim
+        (fun h => (hnb1 (g 48, 24 * len) (by simp)).1.isSome_of_inRange (hblkB h).1)
+        fun h => hk0 _ (rtPre_stack_ok (pre_rt hpre) (hscB h)).1) fun a h => h.elim
       (fun h => safe_live hrt1 (hlive (g 48, 24 * len) (by simp)) (hblkB h).1)
       (fun h => safe_stack hpre hrt1 (hscB h))
   · refine hat1.move (fun p hp => hframe p fun h => (hRc h).2 (by

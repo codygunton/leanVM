@@ -54,7 +54,7 @@ theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtSta
       reg st1.data .rdi = frB F m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
-      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (frB F m0) s → ∃ s', GAt r' d2.dmem (frB F m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
@@ -66,11 +66,11 @@ theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtSta
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hbd hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1)
     (fun s hat => ⟨s, [], [], hat, .refl _, hbl s hat, fun σ d2 hq => ?_⟩) hQg
-  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
+  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hhk, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ => hext⟩
 
 /-- **The facts with the `Flushes`**, `Flushes::default()` written at the frame's `r.fo`. -/
 theorem Held.addFl {P : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}

@@ -139,7 +139,7 @@ theorem lp_step (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hS : fo
     (p := 1) (lim := [(0, 0, 8)]) (clim := [(0, 8, 104)]) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data (Sr + 64) a ∨ InRegions fr.step.2.2 a ∨
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h => ⟨_, h⟩
-  rintro st2 ⟨σ', hpost, hno, hlive, hit2, hh2, hdf2⟩
+  rintro st2 ⟨σ', hpost, hno, hlive, hit2, hh2, hdf2, hhk⟩
   have hg : gC [] [] [] (lp.envAt k gh st.data) st2.data = gh := rfl
   rw [hg]
   rw [hrsi, hrdi] at hpost hno
@@ -160,7 +160,7 @@ theorem lp_step (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hS : fo
     nofun, fresh2_none (by decide), nofun, nofun, fun a h => h.elim (fun h => .inl
       (covered_all (σ := []) (ex := exOf [] []) (A := lp) (B := nx) (fun _ _ => rfl) (by decide +kernel) h)) (fun h => .inr (.inl h)),
     hdf2, σ', _, MemAt.call hpre hSr (.inl rfl) hM1 (L' := fr.step.1.blocks ++ keysOf tg j)
-      (by rw [← List.append_assoc]; exact hL.trans ((sit_step hs).append_right _)) hpost
+      (by rw [← List.append_assoc]; exact hL.trans ((sit_step hs).append_right _)) hpost hhk
       (Fr := fun p => InRange (itA m0) 32 p ∨ InRange (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 72) 8 p ∨
         InRange (outA m0) 24 p) (fun p h => ?_) (fun p h => ?_) (fun p h => ?_) hlive hrsp hk0,
     hit2, hh2, hs, List.Perm.refl _⟩

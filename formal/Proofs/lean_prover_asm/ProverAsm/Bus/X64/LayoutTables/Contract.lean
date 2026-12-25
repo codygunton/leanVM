@@ -443,11 +443,13 @@ def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
-call's new live blocks, its root's height word `0` (a leaf); the result not the runtime's; the direction flag clear. -/
+call's new live blocks, its root's height word `0` (a leaf); the result not the runtime's; the direction flag clear;
+the hole left alone (`HoleKept`: its allocations map no byte of the hole). -/
 def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     FormAt m'.dmem (reg m .rdi) (col (reg m .rsi).toNat (reg m .rdx).toNat) (some n) ∧
-    UsizeAt m'.dmem (off (reg m .rdi) 8) 0 ∧ NewBlocks S σ σ' m m' n.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    UsizeAt m'.dmem (off (reg m .rdi) 8) 0 ∧ NewBlocks S σ σ' m m' n.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
+    m'.df = false ∧ HoleKept m m'
 
 /-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ColSpec (rt : Runtime) (S : Nat) : Prop :=
@@ -473,12 +475,12 @@ def ProdPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
 /-- `prod(a, b, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack and
 what was unmapped; the result holds `prod a b exponent`, a one-entry tree whose node and key buffer are the call's
 new live blocks; the result not the runtime's; its height word `0` (`prod` writes one leaf); the direction flag
-clear. -/
+clear; the hole left alone (`HoleKept`). -/
 def ProdPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     FormAt m'.dmem (reg m .rdi) (prod (reg m .rsi).toNat (reg m .rdx).toNat (reg m .rcx).toNat) (some n) ∧
     NewBlocks S σ σ' m m' n.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ UsizeAt m'.dmem (off (reg m .rdi) 8) 0 ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 /-- **`prod`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ProdSpec (rt : Runtime) (S : Nat) : Prop :=
@@ -517,7 +519,8 @@ elements, the old elements' bytes then the 24 bytes RSI pointed at, and `pull` l
 buffer's block below `2^63` bytes and live, the old blocks among the live ones replaced by the new
 (`SwapLive`); each new buffer the old one or handed out of the runtime's memory, unmapped memory or either old
 block (the second `grow_one` may reuse what the first freed); the `Flushes` not the runtime's; the direction flag
-clear. The forms the moved bytes describe are not restated: what they own is apart from everything written. -/
+clear; the hole left alone (`HoleKept`). The forms the moved bytes describe are not restated: what they own is apart
+from everything written. -/
 def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   let old := bP.block 24 ++ bL.block 24
@@ -529,7 +532,7 @@ def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat)
     BlocksLive σ' m'.dmem (bP'.block 24 ++ bL'.block 24) ∧ SwapLive σ σ' old (bP'.block 24 ++ bL'.block 24) ∧
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
-    NotOwned σ' [(a, 48)] ∧ m'.df = false
+    NotOwned σ' [(a, 48)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -646,10 +649,11 @@ def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) 
 
 /-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `String` holding `sh.result n`, its buffer the call's new live block, if any; the result's
-24 bytes, the caller's, not the runtime's after the call (`NotOwned`); the direction flag clear. -/
+24 bytes, the caller's, not the runtime's after the call (`NotOwned`); the direction flag clear; the hole left alone
+(`HoleKept`: its allocations map no byte of the hole). -/
 def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ StringAt m'.dmem (reg m .rdi) b (sh.result n) ∧
-    NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 /-- **`format_inner`'s contract on `format!("{}_{}", s, n)` and `format!("out_{}", n)`** (`FmtShape`), standard
 library code (`alloc::fmt`, the standard I/O and formatting class of `callees.txt`) left as a contract: the proofs
@@ -767,10 +771,10 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary
-freed). -/
+freed); the hole left alone (`HoleKept`: no callee maps a byte of the hole). -/
 def TablesPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ TablesAt m'.dmem (reg m .rdi) tablesRs s ∧
-    NewBlocks S σ σ' m m' s.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' s.blocks ∧ m'.df = false ∧ HoleKept m m'
 
 /-- **`tables`' contract**: a failed allocation ends at a stop entry. -/
 def TablesSpec (rt : Runtime) (S : Nat) : Prop :=

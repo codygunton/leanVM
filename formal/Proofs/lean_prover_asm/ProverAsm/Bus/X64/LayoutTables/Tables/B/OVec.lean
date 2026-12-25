@@ -288,10 +288,10 @@ theorem g_rowsL {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData 
   refine ⟨sk s, gone, rowsBlocks s.fl, hk, hperm, hbl s hat, fun σ d2 hq => ?_⟩
   obtain ⟨σ', bP', bL', sP, sL, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hfL, hrest⟩ := hQc σ s d2 hq
   dsimp only at hrest
-  obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
+  obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2, hhk⟩ := hrest
   refine ⟨σ', bP'.block 24 ++ bL'.block 24 ++ (sP.blocks ++ sL.blocks), _, hpost, fun a h => ?_,
     fun a h hg => ?_, ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_,
-    hdf2, fun hagY hat2 => ?_⟩
+    hdf2, hhk, fun hagY hat2 => ?_⟩
   · rcases h with h | h
     · exact .inl ⟨(r.fo, 48), List.mem_cons_self, h⟩
     · exact .inr h

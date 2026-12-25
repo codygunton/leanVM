@@ -165,7 +165,7 @@ theorem gk0 : GK m0 cp val inOdd fill (g0 m0 cp high.toNat val inOdd fill) :=
 theorem held0 (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) :
     Held rt σ0 m0 640 (GK m0 cp val inOdd fill) (rL []) [] (g0 m0 cp high.toNat val inOdd fill) m0 := by
   refine ⟨h.1.2.1, gk0, (fun _ hx => nomatch hx), σ0, ⟨[], ⟨0, 8⟩, [], ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩, [], []⟩,
-    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl ha⟩, ?_, ?_, ?_⟩
+    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0⟩, ?_, ?_, ?_⟩
   · simp [GShape.blocks, Tables.tabsBlocks]
   · intro x hx
     simp [GShape.blocks, Tables.tabsBlocks] at hx

@@ -56,7 +56,7 @@ theorem skip_edge (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} 
     (by rw [hBb]; exact aligned_ok hpre hS (c := B) hB0 (by rw [h17']; exact h17))
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)) .inr)
     ⟨⟨⟨hm.df.trans hdf, by unfold ResultBuf; rw [h22]; exact ⟨h22a, h22b⟩, σ, s,
-      RtOk.write hrt hs hk fun a ha => lim_safe hpre hS hA hA0 hrt (lim := []) rfl
+      RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => lim_safe hpre hS hA hA0 hrt (lim := []) rfl
         (region6_live hAr (hlive _ (by simp [hBlocks]))) ha,
       by rw [hB']; exact hperm,
       fun x hx => by rw [hB'] at hx; exact (hnb x hx).kept hk,
@@ -104,7 +104,8 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 := hm.sameOutside_within hA.wf (callOk2_within hok)
   have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-    RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hA0 hrt (lim := [(0, 0, 2064)]) rfl hblk6 ha
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha =>
+      lim_safe hpre hS hA hA0 hrt (lim := [(0, 0, 2064)]) rfl hblk6 ha
   have hag : Agree st.data.dmem st1.data.dmem ([blk] ++ K) := fun p ⟨x, hx, hp⟩ => hs1 p fun hl =>
     hnotMine hx hp (frame_lim hpre hS hA hA0 (by decide) hl)
   have hunH : ((recsH 280).all fun q => untouched Sy 0 q.1 q.2) = true := by
@@ -129,6 +130,7 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions [blk] a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
+  have hhk : HoleKept st1.data st2.data := hcase.2
   obtain ⟨h0, -⟩ | ⟨-, hpost0, hl⟩ := hcase
   · exact absurd (hrdi.symm.trans h0) hptr
   have hpost := RtPost.mono (G' := InRegions [blk]) hpost0 hG
@@ -136,7 +138,7 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hlive2 : σ'.live.Perm (K ++ σ0.live) := by
     rw [hl, hrdi]
     simpa using hpermBK.erase blk
-  obtain ⟨hrt2, hnbK⟩ := post_split hpost hk0 hrt1 hnb1 hFK
+  obtain ⟨hrt2, hnbK⟩ := post_split hpost hhk hk0 hrt1 hnb1 hFK
   have hB' : ∀ s', hBlocks (gC σs [] [] E0 st2.data) s' = hBlocks g s' := fun s' => by
     simp only [hBlocks, h22]
   refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)

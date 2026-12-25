@@ -113,7 +113,7 @@ theorem entry_wf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) :
 /-- **The memory at the entry**: nothing freed. -/
 theorem mem_entry (hpre : DyingNextPre rt S σ0 fr m0) : Mem rt σ0 m0 fr.blocks [] m0 := by
   obtain ⟨hrt, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
-  exact ⟨hdf, ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl⟩,
+  exact ⟨hdf, ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, HoleKept.refl m0⟩,
     fun _ _ _ _ _ => rfl⟩
 
 /-- **At the entry.** -/
@@ -261,7 +261,7 @@ theorem free_pre (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
     (hrdi : reg d .rdi = x.1) (hdf : d.df = false) : FreePre rt Sr σ x.2 d ∧ d.df = false := by
   obtain ⟨-, -, -, hmap, hnw, -⟩ := blk_facts hpre hx
   refine ⟨⟨callee_rtPre hpre hSr hd hk hF hrt, .inr ⟨?_, fun i hi => ?_, by rw [hrdi]; exact hnw⟩⟩, hdf⟩
-  · rw [hrdi, hrt.2.2]
+  · rw [hrdi, hrt.2.2.1]
     exact mem_foldl_erase ((pre_parts hpre).2.2.2.2.1 x hx) hxF
   · rw [hrdi, hkeep x hx hxF i hi]; exact hmap i hi
 
@@ -278,7 +278,8 @@ theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
   rw [hrdi] at hcase
   obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => hx0 h.1
   have hpw := blk_apart hpre
-  refine ⟨⟨hdf, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun a ha => ?_, ?_⟩, fun b hb hbF i hi => ?_⟩,
+  refine ⟨⟨hdf, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun a ha => ?_, ?_, hrt.2.2.2.trans hcase.2⟩,
+    fun b hb hbF i hi => ?_⟩,
     σ', hrp⟩
   · rcases hrp.2.2.2.2.1 a ha with h | h | h
     · rcases hrt.2.1 a h with h | h | ⟨f, hf, hin⟩
@@ -287,7 +288,7 @@ theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
       · exact .inr (.inr ⟨f, List.mem_append_left _ hf, hin⟩)
     · exact .inr (.inl (LayoutTables.unm_of_kept hk h))
     · exact .inr (.inr ⟨x, by simp, h⟩)
-  · rw [hlive, hrt.2.2, List.foldl_append]; rfl
+  · rw [hlive, hrt.2.2.1, List.foldl_append]; rfl
   · have hbF' : b ∉ F := fun h => hbF (List.mem_append_left _ h)
     have hbx : b ≠ x := fun h => hbF (by simp [h])
     obtain ⟨⟨-, hapS⟩, hownb, -, hmapb, hnwb, -⟩ := blk_facts hpre hb

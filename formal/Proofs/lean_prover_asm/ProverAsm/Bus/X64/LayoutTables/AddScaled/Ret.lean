@@ -143,7 +143,8 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   rw [List.append_nil] at hsw hpw
   refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, hfr, fun p ho => ?_, hrt.1.2.2⟩,
     hfa, hsw, fun b hb => ?_, hpw, fun h0 hle => ?_, hht.2.2,
-    fun p ⟨r, hr, hin⟩ => hnown p ⟨r, by rw [List.mem_singleton.mp hr]; exact List.mem_cons_self, hin⟩, hdf⟩
+    fun p ⟨r, hr, hin⟩ => hnown p ⟨r, by rw [List.mem_singleton.mp hr]; exact List.mem_cons_self, hin⟩, hdf,
+    hrt.hole⟩
   · exact (hrt.2 p ho).imp_right .inl
   · rcases hnew b (List.mem_append_left _ hb) with hb | hb
     · have hx : ∀ i < b.2, InRegions (xs0 m0 tf) (b.1 + BitVec.ofNat 64 i) := fun i hi =>

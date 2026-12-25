@@ -89,13 +89,13 @@ theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
 /-- **The world across memory that changes off `self`, its tree and the runtime's memory**, the
 runtime as it was. -/
 theorem world_frame (hW : World rt σ0 m0 tf σ fc n xs d) (hk : Kept d.dmem d'.dmem)
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hh : HoleKept d d')
     (hR : ∀ a, R a → ¬σ.own a ∧ ¬InRange (reg m0 .rdi) 24 a ∧ ¬InRegions (formBlocks n) a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) (hdf : d'.df = false) :
     World rt σ0 m0 tf σ fc n xs d' := by
   obtain ⟨hrt, -, hfa, hso, hsw, hnew, hpw, hht⟩ := hW
   have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨hrt.frame hs hk (fun a h => (hR a h).1) hg, hdf,
+  refine ⟨hrt.frame hs hk hh (fun a h => (hR a h).1) hg, hdf,
     formAt_congr hfa fun p hp => hs p fun hr => hp fun h => h.elim (hR p hr).2.1 (hR p hr).2.2,
     hso, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw,
     fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩
@@ -121,7 +121,7 @@ gives `G`, bytes of no block of `self`'s tree: the spare blocks `xs` become `xs'
 theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     (hk0 : Kept m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d)
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {σ' : RtState} {G : BitVec 64 → Prop}
-    (hpost : RtPost rt Sr σ σ' G d d') (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
+    (hpost : RtPost rt Sr σ σ' G d d') (hh : HoleKept d d') (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
     (hG : ∀ a, G a → (σ0.own a ∨ Unm m0 a) ∧ ¬InRange (reg m0 .rdi) 24 a ∧ ¬InRegions (formBlocks n) a)
     {xs' : List (BitVec 64 × Nat)} (hsw : SwapLive σ σ' xs xs')
     (hnew : ∀ b ∈ xs', NewBlk σ0 m0 σ' d' b.1 b.2)
@@ -142,7 +142,7 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
     · exact ha.elim (hG a h).2.1 (hG a h).2.2
     · rw [Option.isNone_iff_eq_none.mp h] at hb; exact absurd hb.1 (by simp)
   have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hdf,
+  refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩, hdf,
     formAt_congr hfa fun p hp => hpost.2.2.2.1 p fun h => hp fun h' => hnot p h' h,
     hso, swapLive_trans hsw0 hsw, fun b hb => ?_, hpw, fun h0 => (hht.1 h0).imp_left hHk,
     fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩

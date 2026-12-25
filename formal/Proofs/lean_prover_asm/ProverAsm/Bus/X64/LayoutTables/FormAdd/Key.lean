@@ -193,7 +193,7 @@ theorem key_free (hfree : FreeSpec rt Sr) (hS : formAddStack Sr ≤ S) (hpre : F
   have hg : gC [] [] [] (key.envAt k gh st.data) st2.data = gh := rfl
   rw [hg]
   have hG : ∀ p, InRange b.ptr (8 * b.cap) p → InRegions (gone tf tg) p := fun p h => ⟨_, hbg, h⟩
-  have hM2 := MemAt.call hpre hSr (.inl rfl) hM1 hD hrp (Fr := fun _ => False)
+  have hM2 := MemAt.call hpre hSr (.inl rfl) hM1 hD hrp hcase.2 (Fr := fun _ => False)
     (fun p h => .inr ⟨_, List.mem_singleton_self _, h⟩) (fun _ h => h.elim) (fun _ h => h.elim)
     (by rw [hlive]; rfl) hrsp hk0
   obtain ⟨-, -, -, -, -, -, -, hkeep2, -⟩ := id hM2

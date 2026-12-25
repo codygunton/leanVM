@@ -210,7 +210,7 @@ theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
   have hrt0 := pre_rt h
   refine At2.entry2 (entry_wf h hC) (entry_words h) (fun r b n hr i hi => ?_)
     ⟨h.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl,
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩, rfl,
       fun _ hb => by cases hb⟩
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
   rw [entry_regions] at hr'

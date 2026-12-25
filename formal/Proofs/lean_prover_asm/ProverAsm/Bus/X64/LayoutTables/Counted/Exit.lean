@@ -35,13 +35,14 @@ variable [Kraken.Labels]
 
 /-- **After the drop**: the direction flag clear; the runtime at `σ` in `d`, owning what it owned at the entry,
 what was unmapped then or the counter's tree; the result at RDI holding `fs` in the blocks `sh`, those the live
-blocks the call added, the counter's tree taken back, each handed out during the call, pairwise apart. -/
+blocks the call added, the counter's tree taken back, each handed out during the call, pairwise apart; the hole
+left alone since the entry (`HoleKept`). -/
 def Fin (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (fs : List FormRs) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ ∃ σ sh, RtAt rt σ d.dmem ∧
     (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (formBlocks tc) a) ∧ FormsAt d.dmem (reg m0 .rdi) fs sh ∧
     SwapLive σ0 σ (formBlocks tc) sh.blocks ∧ (∀ x ∈ sh.blocks, NewBlk σ0 m0 σ d x.1 x.2) ∧
-    sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)
+    sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ HoleKept m0 d
 
 end
 
@@ -200,7 +201,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (p := 5) (lim := [(0, 0, 8), (1, 0, 24)]) (clim := []) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions (formBlocks tc) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σf, hrp, hperm, hdf2, _⟩
+  intro st2 ⟨σf, hrp, hperm, hdf2, hhk⟩
   have hrp' : RtPost rt Sr σ σf (InRegions (formBlocks tc)) st1.data st2.data := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using hrp
   have hperm' : σ.live.Perm (formBlocks tc ++ σf.live) := by
@@ -242,7 +243,8 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (fun q hq => by simp [retD, mk] at hq), (fun q hq => by simp [retD, mk] at hq),
     (fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h))),
-    hdf2, σf, sh, ⟨hrp'.2.1, hrp'.2.2.1, hrp'.2.2.2.2.2⟩, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw⟩
+    hdf2, σf, sh, ⟨hrp'.2.1, hrp'.2.2.1, hrp'.2.2.2.2.2⟩, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
+    hrt1.hole.trans hhk⟩
   · rcases hrp'.2.2.2.2.1 a ho with h' | h' | h'
     · exact (hrt1.2 a h').imp_right .inl
     · exact .inr (.inl (unm_of_kept hk0 h'))
@@ -286,7 +288,7 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
   have hc : Std retD = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -, -, -⟩ := base0 hA hc
-  obtain ⟨hdf, σf, sh, hrtA, hown, hres, hsw, hnb, hpw⟩ := hA.p
+  obtain ⟨hdf, σf, sh, hrtA, hown, hres, hsw, hnb, hpw, hhk⟩ := hA.p
   have hnw : NoWrap (reg m0 .rdi) 24 := ((pre_rs h).1 (reg m0 .rdi, 24) (by simp [rsP, rsA])).1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRetD ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -309,7 +311,7 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     LibcWitness.LiveApart.kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
     LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,
-    fun a ha ho => ?_, (df_leaf hm).trans hdf⟩)
+    fun a ha ho => ?_, (df_leaf hm).trans hdf, hhk.trans (holeKept_of_match hm hA.wf rfl)⟩)
   · rcases ha with ha | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inl ha)

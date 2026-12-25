@@ -109,7 +109,9 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   have hfr : SameOutside st1.data.dmem st2.data.dmem (fun a => scratch st1.data Sr a ∨ InRange x.1 x.2 a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
   have hW2 : World rt σ0 m0 tf σ (fk f g kk) n [x] st2.data := by
-    refine world_frame hW1 hkept hfr (fun a ha => ?_) (fun l hl i hi hr => ?_) hdf2
+    refine world_frame hW1 hkept hfr (HoleKept.of_sameOutside hfr fun a ha => ha.elim
+        (fun hs => hk01 _ (stack_ok hC (callee_out hC hSr hrsp hs).2.2).1) fun hx => hnb.1.isSome_of_inRange hx)
+      (fun a ha => ?_) (fun l hl i hi hr => ?_) hdf2
     · rcases ha with hs | hx
       · have hsr := (callee_out hC hSr hrsp hs).2.2
         refine ⟨(hscr a hs).1, fun h => ?_, fun h => ?_⟩

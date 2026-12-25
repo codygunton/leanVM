@@ -64,7 +64,7 @@ tree `c`, then `tP` and `tF`), and `pull` buffer `bL'` and `lL + 1` rows, the ol
 the old one or handed out of the runtime's memory, unmapped memory or either old buffer, and the live blocks the
 old ones with the old buffers replaced by the new and the blocks the call built (`stateDerivedFresh`) added, those
 handed out of the runtime's memory or unmapped memory and pairwise apart; the `Flushes` not the runtime's; the
-direction flag clear. -/
+direction flag clear; the hole left alone (`HoleKept`). -/
 def StateDerivedPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fP fF : FormRs)
     (tP tF : Option Node) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
@@ -83,7 +83,7 @@ def StateDerivedPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP l
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (∀ b ∈ fresh, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    fresh.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(a, 48)] ∧ m'.df = false
+    fresh.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(a, 48)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -182,7 +182,8 @@ old buffer replaced by the new and the clones' blocks added, those handed out of
 memory or the old block. The old block (`Handed`'s `G`) gives bytes
 only once it is no longer live in `σ'`: the runtime takes it back when the buffer grows. While it stays the buffer
 (`b' = b`), the clones' blocks are pairwise apart from it, so none of their bytes is one of its. The new buffer
-and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear. -/
+and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear; the hole is
+left alone (`HoleKept`). -/
 def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi
@@ -195,7 +196,7 @@ def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (
     (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
     (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
     (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ NotOwned σ' [(v, 24)] ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -246,13 +247,15 @@ def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64
 runtime's memory, the stack, the counter's tree's blocks and what was unmapped (`RtPost`, the counter's tree given
 back); the result a `Vec<Form>` holding `pre ++ fc :: suf` in the blocks `sh` (a copy of each tree, the counter's
 too), the call's new live blocks, handed out of the runtime's memory or unmapped memory and pairwise apart; the
-counter's tree freed (`SwapLive`); the result not the runtime's; the direction flag clear. -/
+counter's tree freed (`SwapLive`); the result not the runtime's; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def CountedClosurePost (rt : Runtime) (S : Nat) (σ : RtState) (pre suf : List FormRs) (fc : FormRs)
     (tc : Option Node) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a) m m' ∧
     FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ SwapLive σ σ' (formBlocks tc) sh.blocks ∧
     (∀ b ∈ sh.blocks, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false ∧
+    HoleKept m m'
 
 end
 

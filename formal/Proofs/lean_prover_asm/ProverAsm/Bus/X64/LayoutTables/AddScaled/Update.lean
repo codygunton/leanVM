@@ -113,6 +113,7 @@ theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
       esAt_of_limbs (by simpa using hold.1) fun j => by simpa [off] using hwr j
     obtain ⟨hf, -⟩ := (pre_parts hpre).2.2.2.2
     refine world_setVal hpre hS' hA.kept hi (x := (m, ks[i].2.2 + 1 * c)) hm.symm hW hfc hplug hPS hsh hk hs
+      (holeKept_of_match hm' hA.wf rfl)
       (fun p hp => ?_) hv ((df_leaf hm').trans hW.2.1) hent (FormRs.addScaled_sorted hf _ _)
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

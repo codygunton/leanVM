@@ -126,7 +126,7 @@ theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (Rc := fun a => σ.own a ∨ (scratch st1.data (formAddStack Sa) a ∧ ¬InRange (frB 640 m0) 16 a) ∨
       (st1.data.dmem.get? a).isNone ∨ InRegions (formBlocks t0 ++ formBlocks t1) a ∨ InRange (reg m0 .rdi) 24 a)
     (H' := Hp σ0 m0) (P' := PX rt σ0 m0 (L.add G)) hok fun st2 hq => ?_
-  obtain ⟨σ', n, hpost, hform, hswap, hhand, hpwn, hkept, -, hno, hdf2⟩ := hq
+  obtain ⟨σ', n, hpost, hform, hswap, hhand, hpwn, hkept, -, hno, hdf2, hhk⟩ := hq
   rw [hrdi1, hrsi1, hrdx1] at hpost
   rw [hrdi1] at hform hno
   rw [hrsi1, hrdi1] at hkept
@@ -196,7 +196,8 @@ theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
             by rw [hrdx1]; exact h'⟩)
         · exact hgone h'
     have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
-    refine ⟨σ', n, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown'⟩, hr2.trans (hrest.append_left _),
+    refine ⟨σ', n, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown', hrt.hole.trans hhk⟩,
+      hr2.trans (hrest.append_left _),
       fun x hx => ⟨(hhand x hx).1, (hhand x hx).2.1, fun i hi => ⟨?_, ((hhand x hx).2.2 i hi).2.1⟩⟩, hpwn, hform,
       ?_, fun p ⟨r, hr, hp⟩ => hno p ⟨r, List.mem_cons.mpr (.inl (List.mem_singleton.mp hr)), hp⟩, hdf2⟩
     · rcases ((hhand x hx).2.2 i hi).1 with h' | h' | h'

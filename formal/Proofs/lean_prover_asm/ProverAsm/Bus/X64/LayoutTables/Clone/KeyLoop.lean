@@ -327,7 +327,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     · exact built_not_scratch hC0 hSr hB1 hrsp (inRegions_right hin) h
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
-  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
@@ -380,7 +380,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
       (fun q hq => by rw [hal] at hq; cases hq) (fun q hq => by rw [hbd] at hq; cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov1 h)) .inr)
       ⟨(df_leaf hm).trans hdf, key, h0, h8, hK.mono fun σ t hb =>
-        hb.frame (hb.1.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+        hb.frame (hb.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim⟩⟩)
 
 theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
@@ -481,7 +481,9 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
   have hfr : SameOutside st1.data.dmem st2.data.dmem
       (fun a => scratch st1.data Sr a ∨ InRange (g K.b) (8 * L) a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept
+  have hhk : HoleKept st1.data st2.data := HoleKept.of_sameOutside hfr fun a ha => ha.elim
+    (fun hs => hk1 _ (stack_ok hC (callee_out hC hSr hrsp hs).2.2).1) fun hr => hnew1.1.isSome_of_inRange hr
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept hhk
     (fun a ha ho => ha.elim
       (fun hs => by
         obtain ⟨hm', hn'⟩ := stack_ok hC (callee_out hC hSr hrsp hs).2.2

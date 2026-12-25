@@ -101,7 +101,7 @@ theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
     (fun s hat j hj b sz hb i hi => ?_) (o := 200) (by omega) fB6_call (by decide) hr1 hr2 (by decide) (by decide)
     (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ => prodPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, _, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, _, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the born regions: the result's buffer, and the inline form's two blocks, now the record's at 152
     have hj : j = 6 ∨ j = 10 ∨ j = 11 := by simpa [fB6, cutG] using hj

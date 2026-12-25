@@ -74,7 +74,7 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     · exact .inr h
     · exact h.elim
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h =>
-    (hown2 a h).elim (hrt.2 a) fun h => .inr (unm_of_kept hk0 h)⟩
+    (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2⟩
   have hnb2 : ∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ' st2.data x.1 x.2 := fun x hx =>
     (hnb x hx).step hpost.1.2 hown2
   have hag : Agree st1.data.dmem st2.data.dmem (pad ++ s.blocks r) := fun p hp => hpost.2.2.2.1 p fun h => by
@@ -186,7 +186,8 @@ theorem held_blkG (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs
   refine hA.next hm hpc hok (fresh2_new (by rw [hBr]; simp) hBborn (by rw [hg]; exact hbp)
       (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1 (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_)
     (by rw [hBal]; exact fun q hq => by cases hq) hbd (fun a h => ?_)
-    ⟨hm.df.trans hdf, hP, hpk, σ, s, Tables.RtOk.write hrt hs' hk fun a h => h.elim, hperm,
+    ⟨hm.df.trans hdf, hP, hpk, σ, s,
+      Tables.RtOk.write hrt hs' hk (HoleKept.of_sameOutside hs' fun _ h => h.elim) fun a h => h.elim, hperm,
       fun x hx => (hnb x hx).kept hk, hat.move (fun p _ => hs' p id) fun q _ i _ => hs' _ id⟩
   · rw [hg] at hb2
     have hr2 : r2 < A.rs.length := by

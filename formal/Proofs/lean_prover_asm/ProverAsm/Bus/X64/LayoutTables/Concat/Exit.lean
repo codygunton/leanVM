@@ -263,7 +263,7 @@ theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt
   refine .done _ (.inl ⟨e1, e2, σ, sh, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_,
     hrt'.1.2.2⟩, hF, fun hne i hi => ?_,
     ⟨fun x hx => handed_of hC ((hB.2.2.2.1 x hx).kept hk) (Kept.refl _), hB.2.2.2.2, hB.2.2.1⟩,
-    fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf⟩)
+    fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases h with h | h | h | h | h
     · exact .inl h
     · exact .inr (.inl h)

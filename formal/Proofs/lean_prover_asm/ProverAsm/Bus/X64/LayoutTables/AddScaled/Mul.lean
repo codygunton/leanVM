@@ -244,7 +244,13 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]; omega
   -- the world after the call
   have hW2 : World rt σ0 m0 tf σ fc (some T) [] st2.data := by
-    refine world_frame hW1 hsv.2 hso (fun p hp => ?_) (fun l hl j hj hr => ?_) (hdf2.trans hdf1)
+    have hh : HoleKept st1.data st2.data := holeKept_of_entry hso hk01 fun p hp => by
+      rcases hp with hp | hp
+      · rw [hrdi, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hfa 184 (by omega)]; omega),
+          hfa 184 (by omega)] at hp
+        exact (frame_ok hC (by omega) (by omega)).1
+      · exact (stack_ok hC (callee_out hC (by omega) hrsp hp).2.2).1
+    refine world_frame hW1 hsv.2 hso hh (fun p hp => ?_) (fun l hl j hj hr => ?_) (hdf2.trans hdf1)
     · rcases hp with hp | hp
       · rw [hrdi, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hfa 184 (by omega)]; omega),
           hfa 184 (by omega)] at hp

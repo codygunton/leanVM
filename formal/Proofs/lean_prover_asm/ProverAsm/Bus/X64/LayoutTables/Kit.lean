@@ -6,6 +6,7 @@ public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Runtime.Hole
 public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
@@ -114,6 +115,13 @@ theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : 
     have := hk a (by rw [h0]; rfl)
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
+
+/-- A byte that was data memory at the entry. -/
+theorem isSome_of_not_unm {m0 : MachineData} {a : BitVec 64} (h : ¬Unm m0 a) : (m0.dmem.get? a).isSome := by
+  unfold Unm at h
+  cases h0 : m0.dmem.get? a with
+  | none => rw [h0] at h; exact (h rfl).elim
+  | some _ => rfl
 
 /-- The word whose bytes are `x`'s is `x`. -/
 theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
@@ -342,11 +350,15 @@ theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : M
 
 /-! ## The runtime along a function -/
 
-/-- The runtime at `σ` in `d`: its state (`RtAt`), and its memory what it owned at the entry or was
-not data memory then. -/
-def RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
-    (d : MachineData) : Prop :=
-  RtAt rt σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+/-- The runtime at `σ` in `d`: its state (`RtAt`), its memory what it owned at the entry or was not
+data memory then, and the hole left alone since the entry (`HoleKept`: every runtime call the code
+made left it alone). A structure, so that `.1`, `.2` and a pattern of the first two fields read the
+first two facts. -/
+structure RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop where
+  rtAt : RtAt rt σ d.dmem
+  own : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+  hole : HoleKept m0 d
 
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
@@ -421,13 +433,45 @@ end
 
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
-/-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots'. -/
+/-- `RtOk` across writes, keeping data memory and the hole, to bytes neither the runtime's nor its GOT slots'. -/
 theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hR : ∀ a, R a → ¬σ.own a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
   ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
     ProverAsm.Runtime.LibcWitness.LiveApart.kept h.1.2.1 hk,
-    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2⟩
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2, h.hole.trans hh⟩
+
+/-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots' that were data
+memory at the entry (so not the hole's, `HoleKept`). -/
+theorem RtOk.frame0 (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR0 : ∀ a, R a → (m0.dmem.get? a).isSome)
+    (hR : ∀ a, R a → ¬σ.own a) (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
+    RtOk rt σ0 m0 σ d' :=
+  ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept h.1.2.1 hk,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2,
+    fun p hp hn => by
+      rw [hs p fun hr => by have := hR0 p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
+      exact h.hole p hp hn⟩
+
+/-- **A walk leaves the hole alone**: it writes only its regions, which are data memory at its start. -/
+theorem holeKept_of_match {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
+    (hwf : env.WFRo) (he : env.mem0 = d.dmem) : HoleKept d d' := fun p _ hn => by
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ p.toNat ∧ p.toNat < b.toNat + sz
+  · obtain ⟨r, b, sz, hb, h1, h2⟩ := hin
+    have hmp := hwf.mapped r b sz hb (p.toNat - b.toNat) (by omega)
+    rw [← Env.addr_in_ro hwf hb h1, he, Option.isNone_iff_eq_none.mp hn] at hmp
+    cases hmp
+  · rw [hm.outside p fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩, he]
+    exact hn
+
+omit [Kraken.Labels] in
+/-- **A change of bytes that were data memory at the entry leaves the hole alone**: a callee writing the frame
+and its scratch stack. -/
+theorem holeKept_of_entry {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk0 : Kept m0.dmem d.dmem)
+    (hR : ∀ a, R a → (m0.dmem.get? a).isSome) : HoleKept d d' :=
+  HoleKept.of_sameOutside hs fun a h => hk0 a (hR a h)
 
 omit [Kraken.Labels] in
 /-- `NewBlk` across writes that keep data memory. -/
@@ -547,8 +591,9 @@ theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
 /-- The runtime after an allocator's call that the caller gives nothing: what it owns, the entry's or
 what was not data memory then. -/
 theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) : RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
+    RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩
   rcases hpost.2.2.2.2.1 a h with h | h | h
   · exact hrt.2 a h
   · exact .inr (unm_of_kept hk0 h)

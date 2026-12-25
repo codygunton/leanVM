@@ -102,9 +102,10 @@ theorem rt_call (hpre : FormAddPre rt S σ0 f g tf tg m0) {d : MachineData} (hk 
     (hoff : ∀ p, ¬scratchRet m0 S p → d.dmem.get? p = m0.dmem.get? p) :
     RtOk rt (σX σ0 (gone tf tg)) m0 σ0 d := by
   have hrt := hpre.1
-  have h0 : RtOk rt (σX σ0 (gone tf tg)) m0 σ0 m0 := ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h)⟩
-  exact h0.frame (R := scratchRet m0 S) (fun a ha => hoff a ha) hk (fun a h => hrt.2.2.2.1 a h)
-    fun l hl t ht h => hrt.2.2.2.2.2 l hl t ht h
+  have h0 : RtOk rt (σX σ0 (gone tf tg)) m0 σ0 m0 :=
+    ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0⟩
+  exact h0.frame0 (R := scratchRet m0 S) (fun a ha => hoff a ha) hk (fun a ha => (rtPre_stack_ok hrt ha).1)
+    (fun a h => hrt.2.2.2.1 a h) fun l hl t ht h => hrt.2.2.2.2.2 l hl t ht h
 
 /-- The regions `add_scaled` keeps apart: `self`, `other`, its stack, the trees' blocks. -/
 theorem disjoint_call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' + 128 ≤ S) {d : MachineData}
@@ -204,11 +205,17 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
     (hQ : AddScaledPost rt S' σ0 f g tf d1 d2) :
     d2.df = false ∧ ∃ σ, MemAt rt S σ0 f g tf tg m0 σ (reg m0 .rsi) (formBlocks tg) d2 := by
   have hC := ctx hpre (by omega)
-  obtain ⟨σ', n, hpost, hF, ⟨rest', h1', h2'⟩, hH, hpw, hht, hocc, hno', hdf⟩ := hQ
+  obtain ⟨σ', n, hpost, hF, ⟨rest', h1', h2'⟩, hH, hpw, hht, hocc, hno', hdf, hhk⟩ := hQ
+  have h01 : HoleKept m0 d1 := fun p _ hn => by
+    rw [hoff p fun hs => by
+      have := (rtPre_stack_ok hpre.1 hs).1
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this]
+    exact hn
   rw [hrdi] at hpost hF hht hno'
   obtain ⟨rest, hrest⟩ := live_split hpre
   have hsi : (reg m0 .rsi, 24) ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by simp
-  refine ⟨hdf, σ', n, rest, [], ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_⟩, hrest, ?_,
+  refine ⟨hdf, σ', n, rest, [], ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_, h01.trans hhk⟩, hrest, ?_,
     by simp, fun b hb i hi => ?_, hF, ⟨fun b hb => ⟨(hH b hb).1, (hH b hb).2.1, fun i hi => ?_⟩, hpw⟩,
     fun h1 h2 => hht (h1.imp (fun h1 i hi => ?_) fun h => ⟨UsizeAt.move h.1 fun j hj => ?_, h.2⟩) h2, hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h | h
