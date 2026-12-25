@@ -14,7 +14,8 @@ import ProverAsm.Heavy
 `__rust_alloc`, `TABLES`' initializer (at `Program::new`'s and at `g_pow`'s calls,
 `gpow_init_of_contracts`) and the compiled program's drop glue (`compiledDrop_spec`) from
 `RuntimeContracts rt S0 Sw tb cell off`, and `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`).
-What stays: the contract of `drift::sort` (lazy), not proved yet, and `DfKept`, the host's direction flag kept by every step (`dfKept_stripZmmsDf`, `dfKept_of_all`).
+What stays: the placements, the runtime's contracts and `DfKept`, the host's direction flag kept by every
+step (`dfKept_stripZmmsDf`, `dfKept_of_all`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
@@ -25,16 +26,20 @@ open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
 public section
 
 /-- **`Program::new` meets its contract**, from the runtime's contracts at `S0` and its other
-callees': `g_pow`'s callees' budget `Sg` holds `TABLES`' initializer's 512 bytes above `S0`, the
-callees' `Sc` those and `g_pow`'s frame, and `keccak_hash`'s 1008 with `keccak_f`'s, `driftsort_main`'s `Sd` its own 4176. -/
-theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg Ss : Nat}
-    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd ka kI kC kF kr kG kD kh kp : Nat}
+callees' code: `g_pow`'s callees' budget `Sg` holds `TABLES`' initializer's 512 bytes above `S0`, the
+callees' `Sc` those and `g_pow`'s frame, and `keccak_hash`'s 1008 with `keccak_f`'s,
+`driftsort_main`'s `Sd` the sorts' frames (`driftsortBcFrames`), and `S0` below those that call the C library. -/
+theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : Nat}
+    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd km ks kq ka kI kC kF kr kG kD kh kp : Nat}
     (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k)
     (hpg : Placed ProverX64V3Clmul.Isa.ProgramGPow.code kg)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hpu : Placed ProverX64V3Clmul.Isa.RawVecGrowOne2.code ku)
     (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hpd : Placed ProverX64V3Clmul.Isa.FieldKVec2.code kd)
+    (hpm : Placed ProverX64V3Clmul.Isa.FieldKClosure02.code km)
+    (hps : Placed ProverX64V3Clmul.Isa.FieldKClosure03.code ks)
+    (hpq : Placed ProverX64V3Clmul.Isa.FieldKClosure04.code kq)
     (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka)
     (hpI : Placed ProverX64V3Clmul.Isa.FieldKClosure0.code kI)
     (hpC : Placed ProverX64V3Clmul.Isa.FieldKClosure05.code kC)
@@ -45,9 +50,8 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg Ss
     (hph : Placed ProverX64V3Clmul.Isa.HashKeccakHash.code kh)
     (hpp : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kp) (hdk : DfKept)
     (h : RuntimeContracts rt S0 Sw tb cell off)
-    (hsort : Drift.DriftSpec rt Ss false)
     (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSi : S0 + 512 ≤ Sg)
-    (hSm : S0 + 4176 ≤ Sd) (hSs : Ss + 4176 ≤ Sd) (hSk : 1008 ≤ Sc) :
+    (hSm : S0 + 9920 ≤ Sd) (hSs : driftsortBcFrames ≤ Sd) (hSk : 1008 ≤ Sc) :
     ProgramNewSpec rt S := by
   have h0 : S0 ≤ Sc := by omega
   have hgi : ∀ S', S0 + 512 ≤ S' → GPowInitSpec rt S' := fun S' hS' => by
@@ -66,10 +70,10 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg Ss
   obtain ⟨hcpy, hmove, -, -, hmal, hcal, hre, -, hfree, -⟩ := hc
   have hdrop : CompiledDropSpec rt Sc :=
     ProverX64V3Clmul.Shim.Drop.Compiled.compiledDrop_spec hpD hdk hfree (by omega)
-  exact program_new_spec_all (Sf := S0 + 80) hp hpg hpc hpu hpf hpd (hcal.up h0) (hmal.up h0) hra
+  exact program_new_spec_all (Sf := S0 + 80) hp hpg hpc hpu hpf hpd hpm hps hpq (hcal.up h0) (hmal.up h0) hra
     (hfree.up h0) (hcpy.up h0) (hmove.up h0) hmal hre
-    (KeccakHash.keccakHash_spec hph hpp hcpy (by omega) hSk) hdrop hmal hfree hsort (hgi Sc (by omega))
-    (hgi Sg hSi) hS hSd hSg (by omega) (by omega) (Nat.le_refl _) hSm hSs
+    (KeccakHash.keccakHash_spec hph hpp hcpy (by omega) hSk) hdrop hmal hfree hcpy
+    (hgi Sc (by omega)) (hgi Sg hSi) hS hSd hSg (by omega) (by omega) (Nat.le_refl _) hSm hSs
 
 end
 
