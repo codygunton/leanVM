@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.Keep.EntrySource
 public import ProverAsm.CommitImage
 public import ProverAsm.Heavy
 
@@ -13,6 +14,7 @@ slot of the vtable that `OnceLock::initialize` hands to `Once::call`.
 `sinkSlot_apart` derives it from the loaded image: a read-only table and a relocated one are in sections of their own
 (`ImageSafe`), and two relocated tables of different labels are apart (`RelroApart`). `ImageSafe` is a premise of the
 end statements. `RelroApart` is not: a checked layout gives it (`relroApart_of_layout`), so it is a hypothesis here.
+`commitEntry_of_image` puts it in `CommitEntry`: the entry facts from the call's objects and the loaded image.
 -/
 
 namespace ProverAsm.Statement.X64
@@ -81,7 +83,20 @@ theorem sinkSlot_apart (hS : ImageSafe σ d) (hR : RelroApart) :
     rw [hcl, hcn] at hcnw
     exact Or.symm (word_apart (o := 32) hcnw (by decide) (Or.symm (word_apart hnw (by decide) h)))
 
+/-- **`commit_keeping`'s entry facts** (`CommitEntry`) at `prove_execution`'s site: `commitEntry_of_sources`, with the
+sink's `call` slot from the loaded image. -/
+theorem commitEntry_of_image {rt : Runtime} {S T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List LeanVM.Parameters.K} {m : MachineData}
+    (h : Commit.X64.CommitPre rt S σ T pool wp cell sc Commit.X64.proveCommitLoc msg m) {n : Nat}
+    (hb : (Commit.X64.proveCommitLoc.msg m, n) ∈ σ.live) (hn : 8 * msg.length ≤ n)
+    (hj : ProverAsm.Commit.X64.Keep.TableSource ProverAsm.Commit.X64.Keep.gatheredJt cell S σ T pool wp sc m)
+    (hS : ImageSafe σ d) (hR : RelroApart) :
+    ProverAsm.Contract.Commit.CommitEntry Commit.X64.proveCommitLoc ProverAsm.Commit.X64.Keep.gatheredJt
+      cell S σ T pool wp sc msg m :=
+  ProverAsm.Commit.X64.Keep.commitEntry_of_sources h hb hn hj (sinkSlot_apart hS hR)
+
 #guard_axioms sinkSlot_apart
+#guard_axioms commitEntry_of_image
 
 end
 
