@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Step
+public import ProverAsm.Bus.X64.Products.Threads
 public import ProverAsm.Bus.X64.Products.WalkOk
 public import ProverAsm.Bus.X64.Products.RL.Facts
 public import ProverAsm.Bus.X64.Products.E.Step
@@ -515,8 +516,12 @@ theorem rl_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
 `OnceLock` setup. -/
 def onceT : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 21 16 4) (.load 21 16 4)) (.lit 0))
 
-/-- A leaf taken only when `TOPOLOGY`'s `Once` word is not `0`. -/
-def onceOff (cs : List (SBool × Bool)) : Bool := cs.contains (onceT, true)
+/-- `POOL`'s `Once` word (constant region 22, 4 bytes at 8) not `0`: the branch to its setup. -/
+def onceP : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 22 8 4) (.load 22 8 4)) (.lit 0))
+
+/-- A leaf taken only when `TOPOLOGY`'s `Once` word is not `0`, or, past the threads' test (`thrQ` false), `POOL`'s. -/
+def onceOff (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (onceT, true) || (cs.contains (onceP, true) && cs.contains (thrQ, false))
 
 omit [Host] in
 /-- A load of 4 bytes holding the word `0`. -/
@@ -528,25 +533,35 @@ theorem load4_zero {env : Env} {r off : Nat} (h : WordAt env.mem0 (env.base r + 
     interval_cases i <;> rfl]
   decide
 
-/-- **`TOPOLOGY`'s `OnceLock` setup is not called at a cut with `PR`**: its `Once` word is `0` (`PoolReady`). -/
+/-- **The `OnceLock` setups are not called at a cut with `PR`**: `TOPOLOGY`'s `Once` word is `0`, and `POOL`'s with
+two threads (`PoolReady`, `thrQ_two`). -/
 theorem onceOff_dead {A : Cut2} (hAs : Std A)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {cs : List (SBool × Bool)} (hc : onceOff cs = true) : ¬CondsOk (A.envAt k g st.data) cs := by
   intro hok
-  obtain ⟨σ, -, -, ⟨lines, ⟨⟨⟨_, _, -, -, ht, -⟩, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
+  obtain ⟨σ, -, -, ⟨lines, ⟨⟨htop, hpp, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
+  obtain ⟨_, _, -, -, ht, -⟩ := id htop
   have hT := hAs.const_base rfl hA.m 11 (by decide)
+  have hP := hAs.const_base rfl hA.m 12 (by decide)
   have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load4_zero (by
     rw [show (21 : Nat) = 10 + 11 from rfl, hT]; exact ht)
+  have e1 : 2 ≤ T → (A.envAt k g st.data).load 22 8 4 = 0 := fun h2 => load4_zero (by
+    rw [show (22 : Nat) = 10 + 12 from rfl, hP]; exact (hpp h2).pool.2.1)
   have ev : ∀ {r o : Nat}, (A.envAt k g st.data).load r o 4 = 0 →
       (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.load r o 4) (.load r o 4)) (.lit 0))).eval (A.envAt k g st.data) = false :=
     fun h => by
       show (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (Env.load _ _ _ 4) (Env.load _ _ _ 4)) (BitVec.ofNat 64 0))) = false
       rw [h]; decide
-  have : onceT.eval (A.envAt k g st.data) = true := mem_of_allOf hok (List.contains_iff_mem.mp hc)
-  rw [show onceT.eval (A.envAt k g st.data) = false from ev e0] at this
-  cases this
+  simp only [onceOff, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem] at hc
+  rcases hc with h | ⟨h, ht2⟩
+  · have : onceT.eval (A.envAt k g st.data) = true := mem_of_allOf hok h
+    rw [show onceT.eval (A.envAt k g st.data) = false from ev e0] at this
+    cases this
+  · have : onceP.eval (A.envAt k g st.data) = true := mem_of_allOf hok h
+    rw [show onceP.eval (A.envAt k g st.data) = false from ev (e1 (thrQ_two hT htop (mem_of_allOf hok ht2)))] at this
+    cases this
 
 /-- A leaf at a cut `B` of `Bs` that writes only the stack and `IN_TASK`'s byte: its edge's check
 (`edgeE`), its ghosts keep the base ones and `rlKeep`'s (`rlKeepOk`: or copy one through memory), it
