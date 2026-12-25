@@ -45,8 +45,9 @@ theorem Fresh.bytes {l : Label} {bs : List UInt8} (h : Fresh d l) (hm : (l, [.by
 hook, its state byte `1`), are idle. -/
 theorem stdIdle_of_image (hE : Fresh d envLockLabel) (hD : Fresh d minStackDlsymLabel)
     (hS : BytesAt d (spawnHooksCell tb) [0, 0, 0, 0, 0, 0, 0, 0, 1]) : StdIdle tb d := by
-  have h1 := hE.bytes (bs := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) (by decide +kernel)
-  have h2 := hD.bytes (bs := [1, 0, 0, 0, 0, 0, 0, 0]) (by decide +kernel)
+  have h1 := hE.bytes (bs := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    (List.mem_of_getElem? (i := 3) (by decide +kernel))
+  have h2 := hD.bytes (bs := [1, 0, 0, 0, 0, 0, 0, 0]) (List.mem_of_getElem? (i := 13) (by decide +kernel))
   refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, wordAt_of_digits (by decide) fun i hi ↦ ?_,
     wordAt_of_digits (by decide) fun i hi ↦ ?_, 1, le_refl _, wordAt_of_digits (by decide) fun i hi ↦ ?_⟩
   · exact (h1 i (Nat.lt_of_lt_of_le hi (by decide))).trans (congrArg some
@@ -77,6 +78,7 @@ theorem statics_apart (h : ImageSectionsApart) {l l' : Label} {n n' : Nat}
   rw [List.pairwise_map] at hp
   exact @List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ hp _ ht _ ht' fun e ↦ hne (congrArg Prod.fst e)
 
+omit [Kraken.Labels] in
 /-- Apart from a region is apart from its first bytes. -/
 theorem apart_take {a b : BitVec 64} {n n' k k' : Nat} (h : Apart a n b n') (hk : k ≤ n) (hk' : k' ≤ n') :
     Apart a k b k' :=
@@ -85,9 +87,17 @@ theorem apart_take {a b : BitVec 64} {n n' k k' : Nat} (h : Apart a n b n') (hk 
 /-- `SPAWN_HOOKS` is apart from every region of the image. -/
 theorem spawnHooks_apart (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (hM : ∀ p, TlsCells tb cell off p → M p)
     (hn : NoWrap (spawnHooksCell tb) 16) {r : BitVec 64 × Nat} (hr : r ∈ imageRegions) (h0 : 0 < r.2) :
-    Apart r.1 r.2 (spawnHooksCell tb) 16 :=
-  ProverAsm.Runtime.apart_of_disjoint h0 (by decide) (hsafe.1 r hr).2.1 hn fun p hp hs ↦
+    Apart r.1 r.2 (spawnHooksCell tb) 16 := by
+  have w := (hsafe.1 r hr).2.1
+  have key : ∀ p, InRange r.1 r.2 p → ¬ InRange (spawnHooksCell tb) 16 p := fun p hp hs ↦
     (hMS p (hM p (.inr (.inr (.inr (.inr hs)))))).2.2 ⟨r, hr, hp⟩
+  unfold Apart
+  refine Classical.byContradiction fun hna ↦ ?_
+  rcases Nat.le_total r.1.toNat (spawnHooksCell tb).toNat with h | h
+  · exact key _ ((NativeRustcX64.Sym.inRange_iff w).mpr ⟨h, by omega⟩)
+      ((NativeRustcX64.Sym.inRange_iff hn).mpr ⟨Nat.le_refl _, by omega⟩)
+  · exact key _ ((NativeRustcX64.Sym.inRange_iff w).mpr ⟨Nat.le_refl _, by omega⟩)
+      ((NativeRustcX64.Sym.inRange_iff hn).mpr ⟨h, by omega⟩)
 
 /-- **std's private statics are ready for a setup** (`StdReady`), at the entry, off any bytes `R'` they do not meet. -/
 theorem stdReady_of_entry (hE : EntryImg tb cell off M Lv stackSize unit R buf cap σ m) (hst : StackOk m stackSize)
@@ -240,11 +250,11 @@ theorem stdStatic_not_data (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) 
   obtain ⟨r, hr, hin⟩ := hp
   simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact key (by decide +kernel) n0 hin
-  · exact key (by decide +kernel) n1 hin
-  · exact key (by decide +kernel) n2 hin
-  · exact key (by decide +kernel) n3 hin
-  · exact key (by decide +kernel) n4 hin
+  · exact key (n' := 8) (by decide +kernel) n0 hin
+  · exact key (n' := 8) (by decide +kernel) n1 hin
+  · exact key (n' := 8) (by decide +kernel) n2 hin
+  · exact key (n' := 12) (by decide +kernel) n3 hin
+  · exact key (n' := 1) (by decide +kernel) n4 hin
   · exact key (n' := 16) (by decide +kernel) n5 (Nat.lt_of_lt_of_le hin (Nat.le_add_right 8 8))
   · exact fun h ↦ (hMS p (hM p (.inr (.inr (.inr (.inr hin)))))).2.2 ⟨_, static_mem_image hl, h⟩
 
@@ -265,11 +275,11 @@ theorem stdStatic_not_ro (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (h
   obtain ⟨r, hr, hin⟩ := hp
   simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact key (by decide +kernel) hin
-  · exact key (by decide +kernel) hin
-  · exact key (by decide +kernel) hin
-  · exact key (by decide +kernel) hin
-  · exact key (by decide +kernel) hin
+  · exact key (n := 8) (by decide +kernel) hin
+  · exact key (n := 8) (by decide +kernel) hin
+  · exact key (n := 8) (by decide +kernel) hin
+  · exact key (n := 12) (by decide +kernel) hin
+  · exact key (n := 1) (by decide +kernel) hin
   · exact key (n := 16) (by decide +kernel) (Nat.lt_of_lt_of_le hin (Nat.le_add_right 8 8))
   · rintro ⟨a, ha, hap⟩
     refine (hMS p (hM p (.inr (.inr (.inr (.inr hin)))))).2.2 ⟨a, ?_, hap⟩
@@ -277,6 +287,7 @@ theorem stdStatic_not_ro (hsafe : ImageSafe σ d) (hMS : StaticsMemSafe σ M) (h
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ha))
     · exact List.mem_append_left _ (List.mem_append_right _ ha)
 
+omit [Kraken.Labels] in
 /-- A byte of a thread-local at `tb + o` is a byte of its offset's range in the block. -/
 theorem inRange_sub_base {o p : BitVec 64} {n : Nat} (h : InRange (tb + o) n p) : InRange o n (p - tb) := by
   unfold InRange at h ⊢
