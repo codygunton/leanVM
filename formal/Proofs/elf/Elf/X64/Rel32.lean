@@ -12,7 +12,9 @@ check of its own on the layout:
 
 - `X64ElfLayout.lowOk`: every code function, read-only table and relocated table of the layout is below `2^31`;
 - `X64ElfLayout.rel32_near`: on the host of such a layout, the sign extension of a relative word is the whole
-  offset, for a table of `relroSecs` and a target that the code or the read-only tables define.
+  offset, for a table of `relroSecs` and a target that the code or the read-only tables define;
+- `X64ElfLayout.relroPlaceOk`: every relocated table of the layout is off the address `0` and aligned;
+  `X64ElfLayout.relro_place`: so is its label on the host of such a layout below `2^31`.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -62,6 +64,31 @@ theorem getD_low {as : List Nat} (h : ∀ a ∈ as, a < 2 ^ 31) (j : Nat) : as.g
   cases e : as[j]? with
   | none => decide
   | some a => exact h a (List.mem_of_getElem? e)
+
+/-- **Every relocated table of the layout is off the address `0` and a multiple of its label's `align`.** -/
+def X64ElfLayout.relroPlaceOk (spec : X64ElfSpec) (align : _root_.Label → Nat) (lay : X64ElfLayout) : Bool :=
+  (List.range spec.relroSecs.length).all fun j =>
+    decide (0 < lay.relroAddrs.getD j 0 ∧ lay.relroAddrs.getD j 0 % align (spec.relroSecs.getD j ("", [])).1 = 0)
+
+/-- **A relocated table's label is off the address `0` and aligned** on the host of a layout that passes
+`relroPlaceOk`. -/
+theorem X64ElfLayout.relro_place (spec : X64ElfSpec) (align : _root_.Label → Nat) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) (hlow : lay.lowOk spec = true)
+    (hpl : lay.relroPlaceOk spec align = true) {j : Nat} (hj : j < spec.relroSecs.length) :
+    letI : Host := mkX64Host spec lay hst
+    0 < (label! spec.relroSecs[j].1).toBitVec.toNat ∧
+      (label! spec.relroSecs[j].1).toBitVec.toNat % align spec.relroSecs[j].1 = 0 := by
+  letI : Host := mkX64Host spec lay hst
+  simp only [X64ElfLayout.lowOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hlow
+  have hlt := getD_low hlow.2 j
+  have h := of_decide_eq_true (List.all_eq_true.mp hpl j (List.mem_range.mpr hj))
+  rw [show spec.relroSecs.getD j ("", []) = spec.relroSecs[j] by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]] at h
+  have e : (Int64.ofNat (lay.relroAddrs.getD j 0)).toBitVec.toNat = lay.relroAddrs.getD j 0 := by
+    rw [Int64.toBitVec_ofNat', BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (Nat.lt_trans hlt (by decide))
+  rw [X64ElfLayout.structuralOk_relro spec lay hst j hj, e]
+  exact h
 
 /-- A label of a code function is below `2^31`. -/
 theorem X64ElfLayout.lowOk_code (spec : X64ElfSpec) (lay : X64ElfLayout)

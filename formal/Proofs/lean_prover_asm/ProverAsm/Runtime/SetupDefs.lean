@@ -3,10 +3,10 @@ module
 public import Bridge.ProverAsm.Statement.Runtime
 
 /-!
-# What `TOPOLOGY`'s setup and `hashmap_random_keys` read of the image
+# What the setups of `TOPOLOGY` and `POOL` and `hashmap_random_keys` read of the image
 
-A copy of group F's trusted text (`b-u9b-f1-held` at `031b1a7461`: `Runtime/Libc.lean`, `Runtime/Tls.lean` and
-`Runtime/Pool.lean`), byte for byte, so that `ExecOnce/EntrySetup.lean` can prove these facts of an entry before that
+A copy of group F's trusted text (`b-u9b-f1-held` at `fadd246086`:
+`Runtime/Libc.lean`, `Runtime/Tls.lean` and `Runtime/Pool.lean`), byte for byte, so that `ExecOnce/EntrySetup.lean` can prove these facts of an entry before that
 text is here. No statement reads this file. It goes when the text comes.
 -/
 
@@ -197,14 +197,23 @@ def topoStrWriteTable : Label := ".Lanon.5b0891c04f682e9f79adc2d5f0bf2573.38"
 def topoWriteStr : Label :=
   "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str"
 
-/-- The strings whose bytes matter: the empty path that `statx` gets with an open descriptor, `/proc/self/mountinfo`, and
-the two names that `find_mountpoint` compares a line's fields with. -/
+/-- The strings whose bytes matter: the empty path that `statx` gets with an open descriptor, `/proc/self/mountinfo`,
+the two names that `find_mountpoint` compares a line's fields with, `Cpus_allowed_list:`, which `perf_cores` finds at
+the start of a line (its last byte is ASCII, so the rest of the line is UTF-8 too), and `cpu.cfs_quota_us` and
+`cpu.cfs_period_us`, the file names that `quota_v1` appends to a path (they hold no `/`, so its loop over the parent
+directories ends). -/
 def topoStrings : List (Label × List UInt8) :=
   [(".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.476",
       [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 109, 111, 117, 110, 116, 105, 110, 102, 111]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.477", [99, 103, 114, 111, 117, 112]),
-    (".Lanon.d74135bdccc798679365a46b1d65ca28.90", [99, 112, 117])]
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.90", [99, 112, 117]),
+    (".Lanon.607ba1a7bd7acfc380732952602b524f.31",
+      [67, 112, 117, 115, 95, 97, 108, 108, 111, 119, 101, 100, 95, 108, 105, 115, 116, 58]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.480",
+      [99, 112, 117, 46, 99, 102, 115, 95, 113, 117, 111, 116, 97, 95, 117, 115]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.481",
+      [99, 112, 117, 46, 99, 102, 115, 95, 112, 101, 114, 105, 111, 100, 95, 117, 115])]
 
 /-- `core::str`'s table of the length of a UTF-8 sequence by its first byte (`0`: none starts so). -/
 def topoUtf8Widths : List UInt8 :=
@@ -230,6 +239,18 @@ def topoImageCallees : List (Label × Nat) :=
     ("_RNvNtNtNtCskADBYZwJmSU_4core7unicode12unicode_data11white_space14WHITESPACE_MAP", 256),
     (".LJTI1108_0", 16), (".LJTI977_0", 24),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.74", 24)]
+
+/-- The vector constants whose values matter: the byte searches of `find_mountpoint` (the line feed and the space of a
+line of `/proc/self/mountinfo`), of `memchr_aligned`, of `SplitInternal::next_back` and of the setup's other callees;
+and what an insert into the hash set subtracts from its room left and count (`.LCPI584_17`: `0` and `-1`). Each is two
+words of 8 bytes. -/
+def topoVectors : List (Label × Nat × Nat) :=
+  [(".LCPI1115_0", 0xf5f5f5f5f5f5f5f5, 0xf5f5f5f5f5f5f5f5), (".LCPI1115_1", 0, 0x0a0a0a0a0a0a0a0a),
+    (".LCPI1115_2", 0x0101010101010101, 0x0101010101010101), (".LCPI1115_3", 0xdfdfdfdfdfdfdfdf, 0xdfdfdfdfdfdfdfdf),
+    (".LCPI1115_4", 0, 0x2020202020202020), (".LCPI114_0", 0x0101010101010100, 0x0101010101010100),
+    (".LCPI1117_0", 0x0101010101010100, 0x0101010101010100), (".LCPI1125_0", 0x0101010101010100, 0x0101010101010100),
+    (".LCPI1110_0", 0x0101010101010100, 0x0101010101010100), (".LCPI859_0", 0x0101010101010100, 0x0101010101010100),
+    (".LCPI55_0", 0x0101010101010100, 0x0101010101010100), (".LCPI584_17", 0, 0xffffffffffffffff)]
 
 /-- **The bytes `TOPOLOGY`'s setup only reads**, besides `hashmap_random_keys`' (`hrkReads`), the stack and the
 runtime's memory: the GOT slots of `topoLibcSyms` and of `statx` (a weak symbol: the slot may hold `0`), `KEYS`'
@@ -258,9 +279,9 @@ and the thread's block of thread-local storage at `tb`:
 - the addresses' alignments;
 - the values that the code's safety, the end of a loop or a callee's contract needs: `from_utf8`'s table of the lengths
   of UTF-8 sequences, the formatter's 100 pairs of decimal digits, the mount points have a letter after their first `/`,
-  the strings of `topoStrings`, the table of mount functions, the template, the word of `String`'s table that the
-  formatter calls, the empty set's three words, the OS-error table's second word, and the jump tables of
-  `std::sys::fs::exists` and of `Component`'s equality.
+  the strings of `topoStrings`, the vector constants of `topoVectors`, the table of mount functions, the template, the
+  word of `String`'s table that the formatter calls, the empty set's three words, the OS-error table's second word, and
+  the jump tables of `std::sys::fs::exists` and of `Component`'s equality.
 All are facts of the image and the loader. -/
 def TopoImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   (∀ r ∈ topoImageReads, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ p, InRange r.1 r.2 p →
@@ -280,6 +301,8 @@ def TopoImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : Mac
     BytesAt m.dmem (Kraken.label! ".Lanon.0f363c1c2085502831f1e7e323c26323.199").toBitVec topoUtf8Widths ∧
     BytesAt m.dmem (Kraken.label! ".Lanon.0f363c1c2085502831f1e7e323c26323.194").toBitVec topoDigits ∧
     (∀ s ∈ topoStrings, BytesAt m.dmem (Kraken.label! s.1).toBitVec s.2) ∧
+    (∀ v ∈ topoVectors, WordAt m.dmem (Kraken.label! v.1).toBitVec 8 v.2.1 ∧
+      WordAt m.dmem ((Kraken.label! v.1).toBitVec + 8#64) 8 v.2.2) ∧
     WordAt m.dmem ((Kraken.label! topoStrWriteTable).toBitVec + 24#64) 8 (Kraken.label! topoWriteStr).toBitVec.toNat ∧
     (∀ i < 3, WordAt m.dmem ((Kraken.label! topoEmptySet).toBitVec + BitVec.ofNat 64 (8 * (i + 1))) 8 0) ∧
     WordAt m.dmem ((Kraken.label! hrkOsTable).toBitVec + 8#64) 8
@@ -288,6 +311,15 @@ def TopoImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : Mac
       (fun i ↦ [".LFsExists_3", ".LFsExists_4", ".LFsExists_2", ".LFsExists_5"].getD i "") ∧
     JumpTab m.dmem ".LJTI977_0" 6 (fun i ↦ [".LPathComponentEq_3", ".LPathComponentEq_12", ".LPathComponentEq_11",
       ".LPathComponentEq_3", ".LPathComponentEq_12", ".LPathComponentEq_11"].getD i "")
+
+/-- **`SPAWN_HOOKS`' `tls_index` at the entry `m` of a setup that spawns**: 16 bytes of data memory that do not wrap
+around, the offset word `0` (a local-dynamic access: `__tls_get_addr` gives the module's block), off the stack and
+the return address, none of the runtime's, and none of the bytes the setup writes. The loaded image's. -/
+def SpawnHooksIndex [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
+  Mapped m.dmem (addrOf spawnHooksTlsIndexLabel) 16 ∧ NoWrap (addrOf spawnHooksTlsIndexLabel) 16 ∧
+    WordAt m.dmem (addrOf spawnHooksTlsIndexLabel + 8#64) 8 0 ∧
+    ∀ q, InRange (addrOf spawnHooksTlsIndexLabel) 16 q →
+      ¬ scratchRet m S q ∧ ¬ σ.own q ∧ ¬ StdStatic tb q ∧ ¬ InRange (addrOf poolLabel) 16 q
 
 end
 

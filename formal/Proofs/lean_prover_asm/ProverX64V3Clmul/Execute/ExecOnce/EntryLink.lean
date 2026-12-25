@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.EntryRel32
 `relroNear_of_layout`: on the host `mkX64Host` builds from a layout that passes the structural check of
 `proverX64ElfSpec` and lies below `2^31` (`X64ElfLayout.lowOk`), every relative word of `proverRelro`,
 sign-extended, is its target's whole offset (`RelroNear`): entry by entry, each target a label the layout
-places (`rel32_defined`).
+places (`rel32_defined`). `relroPlaced_of_layout`: and every relocated table is off the address `0` and aligned.
 
 `lowOk` is a decidable check of the layout alone. `verifyX64Elf` does not make it, so a use takes it beside
 the acceptance.
@@ -45,6 +45,17 @@ theorem relroNear_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX
   rw [← spec_relro] at ht
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 ht
   exact X64ElfLayout.rel32_near proverX64ElfSpec lay hst hlow hj hd
+
+/-- **Every relocated table is off the address `0` and aligned** on a structurally checked layout below `2^31` that
+passes `relroPlaceOk`, a decidable check of the layout alone, as `lowOk` is. -/
+theorem relroPlaced_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX64ElfSpec = true)
+    (hlow : lay.lowOk proverX64ElfSpec = true)
+    (hpl : lay.relroPlaceOk proverX64ElfSpec ProverAsm.Statement.tableAlign = true) :
+    @RelroPlaced (@instLabelsOfHost (mkX64Host proverX64ElfSpec lay hst)) := by
+  intro t ht
+  rw [← spec_relro] at ht
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 ht
+  exact X64ElfLayout.relro_place proverX64ElfSpec ProverAsm.Statement.tableAlign lay hst hlow hpl hj
 
 /-- **Every relative word is near its table** on the host of an accepted ELF whose layout is below `2^31`. -/
 theorem relroNear_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}

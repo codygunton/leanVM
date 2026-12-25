@@ -98,6 +98,11 @@ the linked layout, which `ImageData` does not give (its word is the truncated of
 def RelroNear [Kraken.Labels] : Prop :=
   ∀ t ∈ proverRelro, ∀ l, RelroItem.rel32 l ∈ t.2 → Rel32Near t.1 l
 
+/-- **Every relocated table is off the address `0` and aligned** (`tableAlign`, the assembly's `.p2align` for the
+tables whose addresses the code tags). A fact of the link: `relroPlaced_of_layout`, for a checked layout. -/
+def RelroPlaced [Kraken.Labels] : Prop :=
+  ∀ t ∈ proverRelro, 0 < (addrOf t.1).toNat ∧ (addrOf t.1).toNat % ProverAsm.Statement.tableAlign t.1 = 0
+
 /-- A relative jump table's targets are near it. -/
 theorem RelroNear.jt [Kraken.Labels] (h : RelroNear) {l : Label} {ls : List Label}
     (ht : (l, ls.map RelroItem.rel32) ∈ proverRelro) : ∀ s ∈ ls, Rel32Near l s :=
