@@ -7,6 +7,10 @@ public import ProverAsm.Model.Segments.Glue
 public import ProverAsm.Model.Segments.LoopsCounts
 public import ProverAsm.Model.Segments.Exec
 public import ProverAsm.Model.Segments.SegMachine
+public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunShim
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 
 /-!
 # `segments::run`'s contract (x86-64), as `execute_once` calls it
@@ -37,6 +41,11 @@ marks long enough for a loop (`may_be_loop`: the code's unchecked `n - 1 - FIRST
 caller has it from `planNew`'s `mark`). The postcondition is `walk::<Mem>`'s (`WalkMemPost`) with
 `Loops` in place of the model's `walk`, the pool's memory among the writes, the environment kept
 and the hole left alone (`HoleKept`); on an error, `ErrIs` pins the error's `pc` and fault.
+
+The precondition states each read-only object the function reads itself (the rodata closure's
+direct reads, `rodata-contracts.json`): its constant pools (`runRoData`), and the segment worker's
+job vtable, hashbrown's empty `RawTable` and the constants `Prediction::args`, `Prediction::own`
+and the worker read (`SegRunRoAt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -109,10 +118,46 @@ def runRoData : List (Label × List UInt8) :=
     (".LCPI485_1", [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI485_2", [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255])]
 
+/-- **The segment worker's job vtable** (`SegRun.segWorkerVt`, `.size …, 48` in the pinned
+assembly, line 449305), the `dyn Fn(usize, usize)` vtable of `map_collect`'s closure in `dispatch`,
+in `d`: no drop (`0`), size `8`, align `8`, then `call_once` the shim `ExecuteRunShim` (at `24`),
+`call_mut` and `call` the closure `ExecuteRunClosure0` (at `32` and at `vtableCall`, the word the
+pool's `drain` calls). -/
+def SegWorkerVtAt [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d (addrOf SegRun.segWorkerVt) 8 0 ∧ WordAt d (addrOf SegRun.segWorkerVt + 8#64) 8 8 ∧
+    WordAt d (addrOf SegRun.segWorkerVt + 16#64) 8 8 ∧
+    WordAt d (addrOf SegRun.segWorkerVt + 24#64) 8 (addrOf ExecuteRunShim.entryLabel).toNat ∧
+    WordAt d (addrOf SegRun.segWorkerVt + 32#64) 8 (addrOf ExecuteRunClosure0.entryLabel).toNat ∧
+    WordAt d (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 vtableCall) 8
+      (addrOf ExecuteRunClosure0.entryLabel).toNat
+
+/-- **hashbrown's empty `RawTable`** (`RawTable::NEW`, `SegRun.Args.emptyTableLabel`, 32 bytes) in `d`:
+the static empty group's address (`SegRun.Args.emptyGroupLabel`), then three zero words (mask, growth,
+items). `merge` loads it (`mem::take` of a segment's links); `Prediction::args` and the worker
+start their tables from it. -/
+def EmptyRawTableAt [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d (addrOf SegRun.Args.emptyTableLabel) 8 (addrOf SegRun.Args.emptyGroupLabel).toNat ∧
+    ∀ i < 3, WordAt d (addrOf SegRun.Args.emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
+
+/-- **`segments::run`'s own read-only objects besides its pools** in `d`: the segment worker's job
+vtable (`SegWorkerVtAt`), hashbrown's empty `RawTable` (`EmptyRawTableAt`), the 16-aligned
+constants of `Prediction::args` and the worker (`SegRun.Args.argsConsts`: the static empty group, the
+lookups, `.LCPI502_2`, the seeds' pool) and `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`). -/
+def SegRunRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+  SegWorkerVtAt d ∧ EmptyRawTableAt d ∧
+    (∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0) ∧
+    BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0]
+
+/-- The regions of `SegRunRoAt`'s objects. -/
+def segRunRoRegions [Kraken.Labels] : List Region :=
+  [(addrOf SegRun.segWorkerVt, vtableCall + 8), (addrOf SegRun.Args.emptyTableLabel, 32),
+    (addrOf SegRun.ownLowLabel, 4)] ++ SegRun.Args.argsConsts.map fun q ↦ (addrOf q.1, 16)
+
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
 builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
-`FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`); no live block on its stack (`StackOffLive`); the pool ready on `threads` threads (`E.Ok`), none of
+`FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`) and its other read-only
+objects (`SegRunRoAt`); no live block on its stack (`StackOffLive`); the pool ready on `threads` threads (`E.Ok`), none of
 what it reads written by the run, off the stack. -/
 structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
@@ -128,6 +173,10 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet m (S + segRunFrame) p ∧ ¬ TableMem tb p
   counts : CountsOk x.1 x.2.1
+  /-- The cells' access counts and the pcs' execution counts are the steps `es`' (`esCnt`,
+  `esBc`), as `walk::<Mem>`'s precondition takes them (`WalkMemPre.cnts`). -/
+  cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
+    x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es
   empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + segRunFrame),
       S + segRunFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
@@ -168,7 +217,29 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   runRo : ProverAsm.Statement.TablesAt m (S + segRunFrame) runRoData ∧
     NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
-    ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧ ¬ TableMem tb p
+    ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧
+      ¬ TableMem tb p ∧ ¬ E.writes m p
+  /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory,
+  not wrapping, apart from the GOT slots, off the stack, none of its bytes the runtime's, written by
+  the run (`WalkW`) or a dispatch (`E.writes`), or `TABLE`'s; the static empty group apart from the
+  seeds' pool (`Prediction::args`' `groupPool`). -/
+  segRo : SegRunRoAt m.dmem ∧
+    (∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+      ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i)) ∧
+    Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
+
+/-- **A region of `SegRunPre`'s other read-only objects** (`segRunRoRegions`): data memory, not
+wrapping, off the stack and none of it the runtime's (the callees' `Area` form). -/
+theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
+    (h : SegRunPre K E rt S σ plan prog threads x es bl tb m) {r : Region}
+    (hr : r ∈ segRunRoRegions) :
+    Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
+      (∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i)) ∧
+      ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) :=
+  let ⟨hm, hn, _, hi⟩ := h.segRo.2.1 r hr
+  ⟨hm, hn, fun i hi' ↦ (hi i hi').1, fun i hi' ↦ (hi i hi').2.1⟩
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
 besides, the pool's environment kept, the hole left alone (`HoleKept`); the model `Loops` from `x`
