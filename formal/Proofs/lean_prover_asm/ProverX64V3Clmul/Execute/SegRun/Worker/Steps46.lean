@@ -45,7 +45,7 @@ variable [Kraken.Labels]
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.congr {f : Fr} {σ' : RtState}
     {bl bl' : List Region} {d : MachineData} (h : f.RtNow σ' bl d) (hp : ∀ b, b ∈ bl ↔ b ∈ bl') :
     f.RtNow σ' bl' d :=
-  ⟨h.at', h.own, fun b ↦ by rw [h.live b, hp], fun b hb ↦ h.handed b ((hp b).mpr hb)⟩
+  ⟨h.at', h.own, fun b ↦ by rw [h.live b, hp], fun b hb ↦ h.handed b ((hp b).mpr hb), h.hole⟩
 
 variable [GPowTable T] [SharedGPowTable T] {c : Call T}
 
@@ -248,7 +248,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
   have hmapS : Mapped st1.data.dmem (SegRun.slot c.E.base cc) outBytes := fun i hi ↦
     hk1 _ (hA.wf.mapped 16 _ _ h16 i hi)
   have hrt1 : c.fr.RtNow σ' (bo ++ doneBlocks bl c.lo cc) st1.data :=
-    hmid.rt.keep hs1 hk1 fun a ha ↦ by
+    hmid.rt.keep hs1 hk1 (fun a ha ↦ by
       rcases hLim ha with h | h
       · obtain ⟨i, hi, rfl⟩ := inRange_addr h
         exact he.ok.safe_frame hmid.rt.own (by simp only [workerFrame]; omega)
@@ -258,7 +258,13 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         rintro ⟨l, hl, i, hi, rfl⟩
         refine he.got_notW hl hi (slotW ?_)
         obtain ⟨j, hj, e⟩ := inRange_addr h
-        rw [e]; exact inRange_of_lt _ (by unfold outBytes; omega)
+        rw [e]; exact inRange_of_lt _ (by unfold outBytes; omega))
+      fun a ha ↦ by
+        rcases hLim ha with h | h
+        · obtain ⟨i, hi, rfl⟩ := inRange_addr h
+          exact hA.wf.mapped 0 _ _ h0 i (by omega)
+        · obtain ⟨j, hj, rfl⟩ := inRange_addr h
+          exact hA.wf.mapped 16 _ _ h16 j (by omega)
   have hkm : Kept c.m0.dmem st1.data.dmem := hmid.kept.trans hk1
   have hpre := he.ok.rtPre_call hrt1 hrsp1 hkm
   -- the copy's destination is the slot's bytes from 8, apart from the frame
@@ -473,7 +479,8 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         · exact he.read_notW (.inr (.inl hf)) (slotW hq)
         · exact (he.tabW hf).2.2.2 (slotW hq)
         · exact (kitRo_safe he hf).2.2.2.1 (slotW hq)
-    · refine hrt1.keep hso hkept fun a ha ↦ ?_
+    · refine hrt1.keep hso hkept (fun a ha ↦ ?_) fun a ha ↦ ha.elim
+        (fun ha ↦ hmapS.isSome_of_inRange (dstIn ha)) fun ha ↦ hpre.1.isSome_of_scratch (le_refl _) ha
       rcases ha with ha | ha
       · have hq := dstIn ha
         refine ⟨fun ho ↦ slot_not_heapish he h1 h2 hq (hmid.rt.own a ho), ?_⟩

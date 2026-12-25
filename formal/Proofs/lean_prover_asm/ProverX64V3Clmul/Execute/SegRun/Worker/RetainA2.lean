@@ -202,7 +202,11 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     · exact fun hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1)
     · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
       exact hfoot i hi
-  have hrt := h.rt.keep hs hk hsafe
+  have hrt := h.rt.keep hs hk hsafe fun a ha ↦ by
+    rcases ha with ha | ha
+    · exact he.ok.mapped_scratchRet h.kept (scratch_ret (frame_write he h0 ha).1)
+    · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
+      exact h.kept _ (own_facts he h1 h2 hkn ho hi).1
   refine ⟨hrt, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
     done_keep h.done hs hfoot', h.table.keep hrt hk hs hfoot', h.tabApart, fun F' hF k' hk' ho' ↦ ?_, h.xbFoot,
     h.xbDisj⟩

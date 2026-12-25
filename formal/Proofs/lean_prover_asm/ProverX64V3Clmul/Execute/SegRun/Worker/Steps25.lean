@@ -399,9 +399,9 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt
       rw [v 130 (by decide)]
       exact (run_loads he hmid hhi rfl h13 h14).2.1
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-    · exact ⟨cc, cb, sb, t0, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive)
+    · exact ⟨cc, cb, sb, t0, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive hal.2.2)
         hmid1.xbFoot hmid1.xbDisj, hO, h130, Nat.pos_of_ne_zero hns0, .inl ⟨h0', rfl⟩⟩
-    · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive
+    · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive hal.2.2
       refine ⟨cc, cb, sb, t0, [(g2 121, 40 * c.ns)], hrt _ hrt2 ?_ ?_, hO, h130,
         Nat.pos_of_ne_zero hns0, .inr ⟨h0', rfl⟩⟩
       · intro b hb

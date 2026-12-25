@@ -427,9 +427,10 @@ theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d'
     (hb : Between c cc σ' bl d) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hsafe : ∀ q, R q → Safe σ' q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
-    (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q) :
+    (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
+    (hRm : ∀ q, R q → (d.dmem.get? q).isSome) :
     Between c cc σ' bl d' where
-  rt := hb.rt.keep hs hk hsafe
+  rt := hb.rt.keep hs hk hsafe hRm
   kept := hb.kept.trans hk
   frame := (hb.frame.trans hs).mono fun q h ↦ by
     rcases h with h | h
@@ -438,7 +439,7 @@ theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d'
       · exact .inl h
       · exact .inr (.inl h)
   done := hb.keep_done hs hfoot
-  table := hb.table.keep (xb := []) (hb.rt.keep hs hk hsafe) hk hs hfoot
+  table := hb.table.keep (xb := []) (hb.rt.keep hs hk hsafe hRm) hk hs hfoot
   tabApart := hb.tabApart
 
 end

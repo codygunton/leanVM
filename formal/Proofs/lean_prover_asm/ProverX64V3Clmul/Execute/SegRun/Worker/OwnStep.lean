@@ -395,7 +395,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
     (lim := limOf A) (clim := ownLim) (cp := [])
     (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) hok1 fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, ppO_of h, (gOwn (by decide) (by decide)).trans rfl⟩) .inr
-  obtain ⟨σ'', hpost, hown', hlive, hwords, hdf2, -⟩ := hpost
+  obtain ⟨σ'', hpost, hown', hlive, hwords, hdf2, hhO⟩ := hpost
   rw [Nat.sub_add_cancel hS, hrdi] at hpost
   rw [hrdi, hrdx, hrcx] at hwords
   set g2 := gC (σOwn gr it) [] ownRes E st2.data with hg2
@@ -414,7 +414,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
     fun a h ↦ .inr (out_in he h).1
   have hGf : ∀ a, InRange c.outF 16 a → ¬DoneFoot c cc bl a := fun a h hf ↦
     (foot_facts he hhi.le hmid.rt hmid.kept hf).2.2 (hGs a h)
-  have hrt := Fr.RtNow.same_mem hmid.rt hmid.kept hpost hown' hlive
+  have hrt := Fr.RtNow.same_mem hmid.rt hmid.kept hpost hown' hlive hhO
   have hmid2 := hmid.call he hlo hhi hbase hG hGf hpost hrt hmid.xbFoot hmid.xbDisj
   have hsame : ∀ b ∈ sb ++ cb, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
       st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb ↦

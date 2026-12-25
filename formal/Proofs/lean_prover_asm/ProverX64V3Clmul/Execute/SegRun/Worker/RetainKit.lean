@@ -289,7 +289,10 @@ theorem Mid.leaf_inBlk (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → L
     (hs : SameOutside d.dmem d'.dmem fun a ↦ InLim env lim0 a ∨ InRange q.1 q.2 a) :
     Mid c cc σ' bl xb F d' := by
   have hq' : q ∈ xb ++ doneBlocks bl c.lo cc := List.mem_append_left _ hq
-  refine h.keep he h1 h2 hk hs (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) (h.rt.keep hs hk fun a ha ↦ ?_)
+  refine h.keep he h1 h2 hk hs (fun a ha ↦ ?_) (fun a ha hf ↦ ?_)
+    (h.rt.keep hs hk (fun a ha ↦ ?_) fun a ha ↦ ha.elim
+      (fun ha ↦ he.ok.mapped_scratchRet h.kept (scratch_ret (frame_write he h0 ha).1))
+      fun ha ↦ h.rt.mapped hq' ha)
     h.xbFoot h.xbDisj
   · rcases ha with ha | ha
     · exact .inr (frame_write he h0 ha).1

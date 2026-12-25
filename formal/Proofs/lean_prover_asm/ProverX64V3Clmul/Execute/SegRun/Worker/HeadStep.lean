@@ -296,16 +296,16 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcvM h))
         (fun h ↦ Or.inr (Or.inl h))
     · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive) (fun _ h ↦ nomatch h)
+      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive hal.2.2) (fun _ h ↦ nomatch h)
           hmid1.xbDisj,
           hpg, hlg,
           Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl⟩⟩
-      · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive)
+      · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive hal.2.2)
           ?_ ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
         · intro b hb
           rw [List.mem_singleton.mp hb]
           exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
-        · exact xbDisj_alloc (xb := []) (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive)
+        · exact xbDisj_alloc (xb := []) (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive hal.2.2)
             hlive (fun _ h ↦ nomatch h) hmid1.xbDisj (by simp only [Call.blk]; omega)
 
 end

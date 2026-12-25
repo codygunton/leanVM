@@ -301,10 +301,10 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) (hcal : CallocSpec c.rt c.
     have h129 : g2 129 = BitVec.ofNat 64 c.pcs := (v 129 (by decide)).trans l14
     have h147 : g2 147 = BitVec.ofNat 64 c.p.pc := (v 147 (by decide)).trans hpc9
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive)
+    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive hal.2.2)
         hmid1.xbFoot hmid1.xbDisj, hO2, hSD2, Nat.pos_of_ne_zero hn0, h129, h147,
         .inl ⟨h0', rfl⟩⟩
-    · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive
+    · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive hal.2.2
       refine ⟨cc, cb, sb, t0, sx, [(g2 133, 4 * c.pcs)], hrt _ hrt2 ?_ ?_, hO2, hSD2,
         Nat.pos_of_ne_zero hn0, h129, h147, .inr ⟨h0', rfl, fun i hi ↦ ?_⟩⟩
       · intro b hb

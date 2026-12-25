@@ -32,13 +32,13 @@ theorem Mid.release (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat →
     {bo rest : List Region} {F : Option (Nat → Cell)} {d1 d2 : MachineData}
     (h : Mid c cc σ' bl (bo ++ rest) F d1) (h1 : c.lo ≤ cc) (h2 : cc < c.hi)
     (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop} (hG : ∀ q, G q → InRegions bo q)
-    (hpost : RtPost c.rt c.S σ' σ'' G d1 d2) (hsw : LiveSwap σ' σ'' bo []) :
-    Mid c cc σ'' bl rest F d2 := by
+    (hpost : RtPost c.rt c.S σ' σ'' G d1 d2) (hsw : LiveSwap σ' σ'' bo [])
+    (hh : HoleKept d1 d2) : Mid c cc σ'' bl rest F d2 := by
   have hpos := h.xbDisj.2
   have hpw := List.pairwise_append.mp h.xbDisj.1.2
   have hrt : c.fr.RtNow σ'' (rest ++ doneBlocks bl c.lo cc) d2 := by
     refine Fr.RtNow.take he.ok (bo := bo) (by rw [← List.append_assoc]; exact h.rt) h.kept hpost
-      hG hsw (fun b hb ↦ hpos b (List.mem_append_left _ hb)) fun b hb hbo ↦ ?_
+      hG hsw (fun b hb ↦ hpos b (List.mem_append_left _ hb)) (fun b hb hbo ↦ ?_) hh
     have hb0 := hpos b (List.mem_append_left _ hbo)
     rcases List.mem_append.mp hb with hb | hb
     · exact Outs.not_apart_self hb0 (hpw.2.2 b hbo b hb)
@@ -162,7 +162,7 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
     (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions bo) m m' ∧
       LiveSwap σ' σ'' bo [] ∧ m'.df = false ∧ HoleKept m m') hspec hPc rfl
     (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])
-    (Rc := c.fr.rtFoot σ' st1.data (InRegions bo)) hok fun st2 ⟨σ'', hpost, hsw, hdf2, -⟩ ↦ ?_
+    (Rc := c.fr.rtFoot σ' st1.data (InRegions bo)) hok fun st2 ⟨σ'', hpost, hsw, hdf2, hhD⟩ ↦ ?_
   have hgg : gC σ [] [] E st2.data = gC σ [] [] E st.data := rfl
   refine ⟨seg_callEff he hA hArs hAlab hg1 h2 hxbo hmid.rt hrsp1 hmid.kept hk1 (fun q h ↦ h) hpost,
     (fun x hx ↦ by cases hx), fresh2_none (by rw [hBrs]; decide), ?_, ?_, fun a h ↦ ?_, ?_⟩
@@ -179,7 +179,7 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
     · exact .inr (.inl h)
   · exact hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
-      hmid.release he h1 h2 hrsp1 (fun q h ↦ h) hpost hsw⟩
+      hmid.release he h1 h2 hrsp1 (fun q h ↦ h) hpost hsw hhD⟩
 
 
 /-- **`free` of one of the segment's blocks** `(p, n)` from a later cut `A`, the leaf writing only
@@ -241,6 +241,7 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
     (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])
     (Rc := c.fr.rtFoot σ' st1.data (InRange p n)) hok fun st2 ⟨⟨σ'', hpost⟩, hdf2⟩ ↦ ?_
   rw [hrdi1] at hpost
+  have hhF : HoleKept st1.data st2.data := hpost.2
   obtain ⟨-, hpost, hlive⟩ : p ≠ 0 ∧ RtPost c.rt c.S σ' σ'' (InRange p n) st1.data st2.data ∧
       σ''.live = σ'.live.erase (p, n) := hpost.1.resolve_left fun h ↦ hp0 h.1
   have hpos : 0 < n := hmid.xbDisj.2 _ (List.mem_append_left _ (List.mem_singleton_self _))
@@ -263,7 +264,7 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
     · exact .inr (.inl h)
   · refine hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
-      hmid.release he h1 h2 hrsp1 hG hpost hsw⟩ fun q hq ↦ ?_
+      hmid.release he h1 h2 hrsp1 hG hpost hsw hhF⟩ fun q hq ↦ ?_
     -- a byte of `rest` is mapped and not the runtime's at `st1`
     have hrest : ∀ b ∈ rest, ∀ i < b.2, (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome ∧
         ¬σ'.own (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by

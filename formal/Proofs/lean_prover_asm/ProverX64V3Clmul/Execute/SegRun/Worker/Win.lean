@@ -326,7 +326,12 @@ theorem Mid.leaf_win (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → Lis
     cases hb
     obtain ⟨j, hj, hje⟩ := hin i hi
     exact ⟨j, hj, ha.trans hje⟩
-  refine h.keep he h1 h2 hk hs (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) (h.rt.keep hs hk fun a ha ↦ ?_)
+  refine h.keep he h1 h2 hk hs (fun a ha ↦ ?_) (fun a ha hf ↦ ?_)
+    (h.rt.keep hs hk (fun a ha ↦ ?_) fun a ha ↦ (inLim_win ha).elim
+      (fun ha ↦ he.ok.mapped_scratchRet h.kept (scratch_ret (frame_write he h0 ha).1))
+      fun ha ↦ by
+        obtain ⟨j, hj, rfl⟩ := blkB a ha
+        exact (h.rt.handed _ hq').1 j hj)
     h.xbFoot h.xbDisj
   · rcases inLim_win ha with ha | ha
     · exact .inr (frame_write he h0 ha).1

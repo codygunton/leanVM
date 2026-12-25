@@ -146,7 +146,7 @@ theorem preArgs_step (hp : Placed code k) (he : c.Entry) (hS : argsFrame ≤ c.S
       h.elim (fun h ↦ .inr ⟨9, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gArgs_keep (by decide) (by decide) (by decide) (by decide))⟩)
         fun h ↦ .inl (.inr h)
-  obtain ⟨σ'', ctrl, t, hpost, hdf2, -, hown, hseed, hblk⟩ := hpost
+  obtain ⟨σ'', ctrl, t, hpost, hdf2, hhA, hown, hseed, hblk⟩ := hpost
   rw [Nat.sub_add_cancel hS, hrdi] at hpost
   rw [hrdi, hrdx] at hseed
   rw [Nat.sub_add_cancel hS] at hblk
@@ -240,10 +240,10 @@ theorem preArgs_step (hp : Placed code k) (he : c.Entry) (hS : argsFrame ≤ c.S
   · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcv h))
       (fun h ↦ Or.inr (Or.inl h))
   · rcases hblk with ⟨hm0, hi0, hctrl, hlive⟩ | ⟨hm3, hlive, hH⟩
-    · exact ⟨cc, cb, [], t, hInS [] (Fr.RtNow.same_of hmid1.rt hmid1.kept hpost hown hlive)
+    · exact ⟨cc, cb, [], t, hInS [] (Fr.RtNow.same_of hmid1.rt hmid1.kept hpost hown hlive hhA)
         hmid1.xbFoot hmid1.xbDisj, hpg', hsp', hcurs',
         ⟨g61 ▸ hseed, g62, g63, g64, .inl ⟨hm0, hi0, g61.trans hctrl, rfl⟩⟩⟩
-    · have hrt := Fr.RtNow.alloc_of he.ok hmid1.rt hmid1.kept hpost hown hH hlive
+    · have hrt := Fr.RtNow.alloc_of he.ok hmid1.rt hmid1.kept hpost hown hH hlive hhA
       refine ⟨cc, cb, [cellTableBlock ctrl t.mask], t, hInS _ hrt ?_ ?_, hpg', hsp', hcurs',
         ⟨g61 ▸ hseed, g62, g63, g64, .inr ⟨hm3, by rw [g61]⟩⟩⟩
       · intro b hb

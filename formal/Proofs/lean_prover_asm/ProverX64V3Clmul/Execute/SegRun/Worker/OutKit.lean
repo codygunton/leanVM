@@ -137,7 +137,8 @@ theorem Fr.RtNow.take (he : f.Ok) {σ' σ'' : RtState} {bo bl : List Region} {d1
     (hrt : f.RtNow σ' (bo ++ bl) d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
     {G : BitVec 64 → Prop} (hpost : RtPost f.rt S σ' σ'' G d1 d2)
     (hG : ∀ q, G q → InRegions bo q) (hsw : LiveSwap σ' σ'' bo [])
-    (hpos : ∀ b ∈ bo, 0 < b.2) (hnot : ∀ b ∈ bl, b ∉ bo) : f.RtNow σ'' bl d2 := by
+    (hpos : ∀ b ∈ bo, 0 < b.2) (hnot : ∀ b ∈ bl, b ∉ bo) (hh : HoleKept d1 d2) :
+    f.RtNow σ'' bl d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   -- a block of `bo` is not one of the caller's
   have hσ : ∀ b ∈ bo, b ∉ f.σ.live := fun b hb hl ↦ by
@@ -159,7 +160,8 @@ theorem Fr.RtNow.take (he : f.Ok) {σ' σ'' : RtState} {bo bl : List Region} {d1
     · rintro (h | h)
       · exact ⟨.inl (.inr h), hnot b h⟩
       · exact ⟨.inr h, fun hb ↦ hσ b hb h⟩
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_,
+    hrt.hole.trans hh⟩
   · rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
@@ -285,7 +287,8 @@ theorem InSeg.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : L
   obtain ⟨h1, h2, hgh, -, σ', bl, hmid⟩ := h
   exact ⟨h1, h2, hgh.keep hg, hdf, σ', bl, hmid.keep he h1 h2 hk hs (fun q h ↦ (hW q h).scratch he)
     (fun q hq hf ↦ (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 ((hW q hq).scratchRet he))
-    (hmid.rt.keep hs hk fun q h ↦ (hW q h).safe he hmid.rt.own) hmid.xbFoot hmid.xbDisj⟩
+    (hmid.rt.keep hs hk (fun q h ↦ (hW q h).safe he hmid.rt.own)
+      fun q h ↦ he.ok.mapped_scratchRet hmid.kept ((hW q h).scratchRet he)) hmid.xbFoot hmid.xbDisj⟩
 
 /-- **The segment's facts across a leaf that writes nothing.** -/
 theorem InSeg.same (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : List Region}
@@ -464,10 +467,13 @@ theorem copy_call (he : c.Entry) (hcpy : MemcpySpec c.S) {A B : Cut2} {j j' : Na
   have hmapO : ∀ o m, o + m ≤ frameSize + 8 → Mapped st1.data.dmem (c.fb o) m :=
     fun o m h i hi ↦ by rw [addr_add]; exact hmapF _ (by omega)
   have hrt1 : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) st1.data :=
-    hmid.rt.keep hs1 hk1 fun a ha ↦ by
+    hmid.rt.keep hs1 hk1 (fun a ha ↦ by
       obtain ⟨i, hi, rfl⟩ := inRange_addr (hF' ha)
       exact he.ok.safe_frame hmid.rt.own
-        (by simp only [frameSize] at hi; simp only [workerFrame]; omega)
+        (by simp only [frameSize] at hi; simp only [workerFrame]; omega))
+      fun a ha ↦ by
+        obtain ⟨i, hi, rfl⟩ := inRange_addr (hF' ha)
+        exact hA.wf.mapped 0 _ _ h0 i (by omega)
   have hkm : Kept c.m0.dmem st1.data.dmem := hmid.kept.trans hk1
   have hpre := he.ok.rtPre_call hrt1 hrsp1 hkm
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by

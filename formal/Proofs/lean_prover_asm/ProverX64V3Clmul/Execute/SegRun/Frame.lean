@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Runtime.WriteSafe
+public import ProverAsm.Runtime.Hole
 
 /-!
 # A function's frame and the runtime, for its cut proof (x86-64)
@@ -66,13 +67,15 @@ def Area (f : Fr) (a : BitVec 64) (n : Nat) : Prop :=
 abbrev Ok [Kraken.Labels] (f : Fr) : Prop := RtPre f.rt (f.S + f.F) f.σ f.m0
 
 /-- The runtime at `σ'` in `d`: its state, its memory heapish, its live blocks the function's
-`blocks` and the caller's, each of `blocks` handed out from the entry. -/
+`blocks` and the caller's, each of `blocks` handed out from the entry; the hole left alone since
+the entry (`HoleKept`: the function's writes are to data memory, its runtime calls' posts keep it). -/
 structure RtNow [Kraken.Labels] (f : Fr) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
   at' : RtAt f.rt σ' d.dmem
   own : ∀ p, σ'.own p → f.Heapish p
   live : ∀ b, b ∈ σ'.live ↔ b ∈ blocks ∨ b ∈ f.σ.live
   handed : ∀ b ∈ blocks, Handed (f.S + f.F) f.σ σ' (fun _ ↦ False) f.m0 d b.1 b.2
+  hole : HoleKept f.m0 d
 
 /-- The footprint of a call into the runtime at `σ'` from `d1`. -/
 def rtFoot (f : Fr) (σ' : RtState) (d1 : MachineData) (G : BitVec 64 → Prop) (a : BitVec 64) :
@@ -322,7 +325,14 @@ theorem safe_frame {σ' : RtState} (hown : ∀ p, σ'.own p → f.Heapish p) {i 
 
 /-- The runtime at the entry. -/
 theorem rtNow : f.RtNow f.σ [] f.m0 :=
-  ⟨⟨he.2.1, he.2.2.1, he.2.2.2.2.1⟩, fun _ h => .inl h, fun _ => by simp, fun _ h => nomatch h⟩
+  ⟨⟨he.2.1, he.2.2.1, he.2.2.2.2.1⟩, fun _ h => .inl h, fun _ => by simp, fun _ h => nomatch h,
+    HoleKept.refl _⟩
+
+/-- A byte of the entry's stack (the callees', the frame's and the return address) is data memory
+in memory that keeps the entry's data memory (`StackOk`). -/
+theorem mapped_scratchRet {d : MachineData} (hk : Kept f.m0.dmem d.dmem) {a : BitVec 64}
+    (h : scratchRet f.m0 (f.S + f.F) a) : (d.dmem.get? a).isSome :=
+  hk _ (he.1.2.2.isSome_of_inRange h)
 
 end Ok
 
@@ -331,15 +341,17 @@ end Ok
 variable [Kraken.Labels]
 
 /-- **The runtime after writes it allows**: none of the bytes written is the runtime's or a GOT
-slot's. -/
+slot's, each data memory (so the hole stays as it was). -/
 theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : f.RtNow σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : f.RtNow σ' bl d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand⟩ := h
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a)
+    (hRm : ∀ a, R a → (d.dmem.get? a).isSome) : f.RtNow σ' bl d' := by
+  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand, hhole⟩ := h
   refine ⟨⟨f.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
     ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
-    fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩⟩
+    fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩,
+    hhole.trans (HoleKept.of_sameOutside hs hRm)⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf
   congr 1
@@ -359,6 +371,12 @@ theorem RtNow.heapish {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Machin
     ∀ i < b.2, f.Heapish (b.1 + BitVec.ofNat 64 i) :=
   heapish_handed (hrt.handed b hb)
 
+/-- A byte of a function's block is data memory. -/
+theorem RtNow.mapped {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
+    (hrt : f.RtNow σ' bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) {a : BitVec 64}
+    (h : InRange b.1 b.2 a) : (d.dmem.get? a).isSome :=
+  (hrt.handed b hb).1.isSome_of_inRange h
+
 /-- The bytes of a function's block are safe. -/
 theorem RtNow.safe {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
     (hrt : f.RtNow σ' bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) {i : Nat} (hi : i < b.2) :
@@ -371,14 +389,14 @@ theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
     (hpost : RtPost f.rt S σ' σ'' G d1 d2)
     (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone)
-    (hlive : ∀ b, b ∈ σ''.live ↔ b ∈ σ'.live) : f.RtNow σ'' bl d2 := by
+    (hlive : ∀ b, b ∈ σ''.live ↔ b ∈ σ'.live) (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => (hlive b).trans (hrt.live b),
-    fun b hb => ?_⟩
+    fun b hb => ?_, hrt.hole.trans hh⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
   have hbl : b ∈ σ''.live := (hlive b).mpr ((hrt.live b).mpr (.inl hb))
@@ -389,17 +407,17 @@ did not own but unmapped ones: the live blocks unchanged. -/
 theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
     (hpost : RtPost f.rt S σ' σ'' G d1 d2)
-    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live) :
-    f.RtNow σ'' bl d2 :=
-  hrt.same_mem hk hpost hown' fun b => by rw [hlive]
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live)
+    (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 :=
+  hrt.same_mem hk hpost hown' (fun b => by rw [hlive]) hh
 
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
-    (hpost : RtPost f.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live) :
-    f.RtNow σ'' bl d2 :=
-  hrt.same_of hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hlive
+    (hpost : RtPost f.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live)
+    (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 :=
+  hrt.same_of hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hlive hh
 
 /-- **After an allocation**: a call from `d1` given `G` handed out `p`, `n` bytes (none of them
 `G`'s), took the runtime from `σ'` to `σ''`, owning no byte it did not own but unmapped ones;
@@ -409,14 +427,16 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     {G : BitVec 64 → Prop} (hpost : RtPost f.rt S σ' σ'' G d1 d2)
     (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) {S' : Nat} {p : BitVec 64}
     {n : Nat} (hH : Handed S' σ' σ'' (fun _ ↦ False) d1 d2 p n)
-    (hlive : σ''.live = (p, n) :: σ'.live) : f.RtNow σ'' ((p, n) :: bl) d2 := by
+    (hlive : σ''.live = (p, n) :: σ'.live) (hh : HoleKept d1 d2) :
+    f.RtNow σ'' ((p, n) :: bl) d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown,
-    fun b => by rw [hlive, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_⟩
+    fun b => by rw [hlive, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
+    hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb
   · refine ⟨hH.1, hH.2.1, fun i hi => ?_⟩
@@ -440,9 +460,9 @@ theorem RtNow.alloc (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Na
     {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem)
     (hpost : RtPost f.rt f.S σ' σ'' (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat}
     (hH : Handed f.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
-    (hlive : σ''.live = (p, n) :: σ'.live) : f.RtNow σ'' ((p, n) :: bl) d2 :=
+    (hlive : σ''.live = (p, n) :: σ'.live) (hh : HoleKept d1 d2) : f.RtNow σ'' ((p, n) :: bl) d2 :=
   hrt.alloc_of he hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hH
-    hlive
+    hlive hh
 
 /-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its
 `RtPost` with `G` given, `G` heapish; the caller's regions mapped and none of their bytes the

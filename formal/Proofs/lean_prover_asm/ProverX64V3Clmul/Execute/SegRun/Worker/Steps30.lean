@@ -112,7 +112,8 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     (htb : Hints.DlogTableAt σ' d1.dmem tb) (htb' : Hints.DlogTableAt σ'' d2.dmem tb')
     (hst : Hints.TableStep tb tb') (htn : tn = Hints.tableNew tb tb')
     (hcells : ∀ F'', F' = some F'' → ∀ k < pageCells * c.n,
-      segOwn (seg0 c.s c.p c.bs cc) k = true → CellAt d2.dmem (cellAddr c.pg k) (F'' k)) :
+      segOwn (seg0 c.s c.p c.bs cc) k = true → CellAt d2.dmem (cellAddr c.pg k) (F'' k))
+    (hh : HoleKept d1 d2) :
     Mid c cc σ'' (tabGrow bl0 tn) (bl' ++ eb ++ cb) F' d2 := by
   have hcc : cc ≤ tabIdx := Nat.le_trans hhi.le hi_le_tabIdx
   have hxb : ∀ b ∈ bw ++ cb, b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := fun b hb ↦
@@ -226,7 +227,7 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
       (h3 i hi).2.2⟩⟩
   have hrt : c.fr.RtNow σ'' (bl' ++ eb ++ cb ++ doneBlocks (tabGrow bl0 tn) c.lo cc) d2 := by
     refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ hheap q (hown q hq),
-      hlive, fun b hb ↦ ?_⟩
+      hlive, fun b hb ↦ ?_, hmid.rt.hole.trans hh⟩
     have hl : b ∈ σ''.live := (hlive b).mpr (.inl hb)
     have key : b ∈ bl' ++ eb ++ tn ∨ b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := by
       rcases List.mem_append.mp hb with hb | hb
@@ -512,6 +513,8 @@ theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSiz
 end in the frame's objects (`PpW`), or a stop. -/
 theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0)
     (hwalk : SegWalkSpec c.K c.rt c.S)
+    (hwh : ∀ σ plan (x : WalkState T × SegOut) stop pg pgt ga n bl m m',
+      SegWalkPost c.K c.rt c.S σ plan x stop pg pgt ga n bl m m' → HoleKept m m')
     (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
       c.K.gBlocks d' ga g = c.K.gBlocks d ga g)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -627,6 +630,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
     (clim := walkLim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inr ⟨31, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)
+  have hhW : HoleKept st1.data st2.data := hwh _ _ _ _ _ _ _ _ _ _ _ hpost
   obtain ⟨σ'', r, y, bl', eb, tn, tb', hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, htab,
     hres⟩ := hpost
   obtain ⟨htb', hstT, htn, -⟩ := htab tbw h1T
@@ -758,7 +762,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
   have hdj' : ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb) :=
     ⟨fun r hr ↦ hdj.1 r (List.mem_append_left _ hr), (List.pairwise_append.mp hdj.2).1⟩
   have hmid2 := Mid.walk he hlo hhi hmidp hrsp hwc hrp hown hsw hdj hposE hnew h1T htb' hstT htn
-    hcells
+    hcells hhW
   have hcurs : Curs c g' cc cb st2.data.dmem := by
     have hsame := fun (q : Region) (hq : q ∈ cb) i (hi : i < q.2) ↦
       (Mid.walk_blk he hlo hhi hmidp hrsp hwc hrp h1T hstT htn htnF hq hi).trans

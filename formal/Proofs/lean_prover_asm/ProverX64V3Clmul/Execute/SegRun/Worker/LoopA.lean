@@ -525,11 +525,11 @@ theorem to_alloc2 (he : c.Entry) (hmal : MallocSpec c.rt c.S) {A : Cut2} {w sz :
     · exact .inr (.inl h)
   · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
     · exact ⟨cc, [(g2 41, c.blk)], by
-        rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept hal.1 hlive) hmid1'.xbFoot
+        rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept hal.1 hlive hal.2.2) hmid1'.xbFoot
           hmid1'.xbDisj,
         hpg', hlg', hsp, by omega, by rw [g41]; exact h41, hfil2,
         .inl ⟨h0', by rw [g41]⟩⟩
-    · have hrt2 := Fr.RtNow.alloc he.ok hmid1'.rt hmid1'.kept hal.1 hH hlive
+    · have hrt2 := Fr.RtNow.alloc he.ok hmid1'.rt hmid1'.kept hal.1 hH hlive hal.2.2
       have hap : Apart (g2 42) c.blk (g2 41) c.blk := by
         rw [g41]
         have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) σ''.live :=

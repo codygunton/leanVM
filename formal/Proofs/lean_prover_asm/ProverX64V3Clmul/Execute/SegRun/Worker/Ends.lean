@@ -93,7 +93,8 @@ theorem Between.leaf (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ'
       unfold scratch at this
       unfold scratchRet InRange at *
       omega))
-    fun a ha ↦ .inr (frame_write he h0 ha).1
+    (fun a ha ↦ .inr (frame_write he h0 ha).1)
+    fun a ha ↦ he.ok.mapped_scratchRet hb.kept (scratch_ret (frame_write he h0 ha).1)
 
 end
 

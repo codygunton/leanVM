@@ -375,9 +375,11 @@ theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     (hs : SameOutside d.dmem d'.dmem (InLim env lim0)) : Mid c cc σ' bl xb F d' :=
   h.keep he h1 h2 hk hs (fun a ha ↦ .inr (frame_write he h0 ha).1)
     (fun a ha hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1))
-    (h.rt.keep hs hk fun a ha ↦ by
+    (h.rt.keep hs hk (fun a ha ↦ by
       obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2
-      exact he.ok.safe_frame h.rt.own hi) h.xbFoot h.xbDisj
+      exact he.ok.safe_frame h.rt.own hi)
+      fun a ha ↦ he.ok.mapped_scratchRet h.kept (scratch_ret (frame_write he h0 ha).1))
+    h.xbFoot h.xbDisj
 
 /-- **`Mid` after a call into the runtime** from the frame's base, its `RtPost` with `G` given
 (heapish or on the stack, off the done segments' footprint), the runtime then at `σ''` with the
