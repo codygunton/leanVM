@@ -31,6 +31,7 @@ abbrev Call.DpKeeps (c : Call) (w0 : Nat) (d : MachineData) (d' : DataMem) : Pro
   ∀ q, (¬ dpK.Stk (c.kctx w0) q ∧ ¬ (c.kctx w0).X.Shared (c.hoRt d).2 d.dmem q) ∨
     (InRange (c.kctx w0).base dpK.fsz q ∧ ¬ DispW dpK (c.kctx w0) d q) → d'.get? q = d.dmem.get? q
 
+omit [Host] in
 /-- The sink's `call` slot is one of the hand-over's regions. -/
 theorem Call.slot_rs (c : Call) : (c.slotA, 8) ∈ c.hoArgs.rs :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
