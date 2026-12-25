@@ -361,6 +361,110 @@ theorem modes_bytes [Kraken.Labels] (env : Env)
   · rw [e3]
     exact h7 c hc
 
+/-! ## The flag test
+
+`kMid`'s walk tests one byte, the `and` of five conditions' bytes, whose term repeats the count of the
+placed byte's bits. `midTest_eval` takes the bytes apart, so that each condition is there once
+(`testV`); then one check over the `2 ^ 13` flag words gives that they are `flagsOkBV` (`testV_eq`). -/
+
+/-- The first branch condition of a walk's first leaf. -/
+abbrev leafCond {r : Option (List Leaf)} {c : SBool × Bool} {cs : List (SBool × Bool)} {S : SState}
+    {t : Stop} {ls : List Leaf} (_ : r = some (Leaf.mk (c :: cs) S t :: ls)) : SBool := c.1
+
+/-- `kMid`'s branch condition: the flag test fails. -/
+def midTest : SBool := leafCond wMid
+
+/-- The bits of `x` from bit `5`, counted by pairs. -/
+def popA (x : BitVec 64) : BitVec 64 :=
+  BinOp.apply .sub .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 5))
+    (BinOp.apply .and .W64 (BitVec.ofNat 64 96076792050570581)
+      (BinOp.apply .shr .W64 x (BitVec.ofNat 64 6)))
+
+/-- The bits of `x` from bit `5`, counted by fours. -/
+def popB (x : BitVec 64) : BitVec 64 :=
+  BinOp.apply .add .W64 (BinOp.apply .and .W64 (popA x) (BitVec.ofNat 64 3689348814741910323))
+    (BinOp.apply .and .W64 (BinOp.apply .shr .W64 (popA x) (BitVec.ofNat 64 2))
+      (BitVec.ofNat 64 3689348814741910323))
+
+/-- The number of bits of `x` from bit `5`. -/
+def popV (x : BitVec 64) : BitVec 64 :=
+  BinOp.apply .shr .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 72340172838076673)
+    (BinOp.apply .and .W64 (BitVec.ofNat 64 1085102592571150095)
+      (BinOp.apply .add .W64 (popB x) (BinOp.apply .shr .W64 (popB x) (BitVec.ofNat 64 4)))))
+    (BitVec.ofNat 64 56)
+
+/-- A `setcc` or carry bit as a word. -/
+def bit64 (b : Bool) : BitVec 64 := if b = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0
+
+/-- The number of write modes of the flag word `x`. -/
+def modesV (x : BitVec 64) : BitVec 64 :=
+  BinOp.apply .add .W32 (BinOp.apply .add .W32 (popV x)
+    (BinOp.apply .and .W32 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 3))
+      (BitVec.ofNat 64 1)))
+    (bit64 (CmpOp.apply .bit .W32 x (BitVec.ofNat 64 4)))
+
+/-- The flag test on the rebuilt word `x`: not both `odd` and `val`, below `2 ^ 13`, `outOdd` only
+with `state`, one write mode. The count comes last: the kernel evaluates it only where the others
+hold. -/
+def testV (x : BitVec 64) : Bool :=
+  !(CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply .not .W32 (UnOp.apply .trunc .W32 x))
+      (BitVec.ofNat 64 5)) (BitVec.ofNat 64 0)) &&
+    CmpOp.apply .ult .W64 x (BitVec.ofNat 64 8192) &&
+    !(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 10))
+      (BitVec.ofNat 64 2)) &&
+    CmpOp.apply .eq .W32 (modesV x) (BitVec.ofNat 64 1)
+
+/-- A `setcc` byte. -/
+def bit8 (b : Bool) : BitVec 8 := if b = true then 1 else 0
+
+theorem low8_merge (x y : BitVec 64) : (BinOp.apply .merge .W8 x y).setWidth 8 = y.setWidth 8 := by
+  simp only [BinOp.apply, low, Width.bits]
+  ext j hj
+  simp [hj]
+
+theorem low8_and (x y : BitVec 64) :
+    (BinOp.apply .and .W8 x y).setWidth 8 = x.setWidth 8 &&& y.setWidth 8 := by
+  simp only [BinOp.apply, low, ext, Width.bits]
+  ext j hj
+  simp [show j < 64 by omega]
+
+/-- A `setcc` or carry bit's value. `midTest_eval` rewrites with it before `Sym.eval` unfolds: an `ite`
+whose condition `simp` has rewritten keeps its first instance, and then matches no lemma. -/
+theorem eval_bit [Kraken.Labels] (env : Env) (c : SBool) :
+    (Sym.ite c (.lit 1) (.lit 0)).eval env = bit64 (c.eval env) := by
+  unfold bit64
+  rfl
+
+theorem low8_bit64 (b : Bool) : (bit64 b).setWidth 8 = bit8 b := by
+  cases b <;> rfl
+
+theorem bit8_and (a b : Bool) : bit8 a &&& bit8 b = bit8 (a && b) := by
+  cases a <;> cases b <;> rfl
+
+theorem bit8_eq0 (b : Bool) : (bit8 b == 0#8) = !b := by
+  cases b <;> rfl
+
+theorem eq0_low8 (x : BitVec 64) :
+    CmpOp.apply .eq .W8 x (BitVec.ofNat 64 0) = (x.setWidth 8 == 0#8) := by
+  show (x.setWidth 8 == (BitVec.ofNat 64 0).setWidth 8) = _
+  rfl
+
+/-- **The flag test**: it fails unless `testV` holds of the rebuilt word, which is the flag word. -/
+theorem midTest_eval [Kraken.Labels] (env : Env) : midTest.eval env =
+    !(testV (env.vars 28) && CmpOp.apply .eq .W64 (env.vars 28) (env.vars 21)) := by
+  unfold midTest leafCond
+  simp only [↓eval_bit, SBool.eval, Sym.eval, testV, modesV, popV, popB, popA, eq0_low8, low8_and,
+    low8_merge, low8_bit64, bit8_and, bit8_eq0]
+
+theorem testV_scan : ∀ hi < 64, ∀ lo < 128,
+    testV (BitVec.ofNat 64 (128 * hi + lo)) = flagsOkBV (BitVec.ofNat 64 (128 * hi + lo)) := by
+  decide +kernel
+
+theorem testV_eq {x : BitVec 64} (h : x.toNat < 8192) : testV x = flagsOkBV x := by
+  obtain ⟨n, hn, rfl⟩ := exists_ofNat h
+  exact forall_lt_8192
+    (P := fun n ↦ testV (BitVec.ofNat 64 n) = flagsOkBV (BitVec.ofNat 64 n)) testV_scan n hn
+
 variable [Host] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {s : MachineState}
 
@@ -481,54 +585,32 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
   obtain ⟨⟨h21, hr⟩, h24, h25, h26, h27, h28⟩ := hA.p
   have hw11 := w_lt m0 11
   have hv : ∀ j, (kMid.envAt k g s.data).vars j = g j := fun _ ↦ rfl
+  have ht := midTest_eval (kMid.envAt k g s.data)
+  rw [hv, hv, h28, testV_eq (recon_lt _)] at ht
   refine At2.walk hp hA wMid ⟨trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- The test failing: an error.
-    have h1 := hc.1
-    beta_reduce at h1
+    have h1 : midTest.eval (kMid.envAt k g s.data) = true := hc.1
+    rw [ht] at h1
     have hbad : flagsOkBV (g 21) = false := by
       cases hf : flagsOkBV (g 21)
       · rfl
-      have hx := recon_of_ok hf
-      simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
-      obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
-      rw [e] at h1 hf
-      clear e hx
-      revert hf h1
-      revert hn
-      revert n
-      refine forall_lt_8192 ?_
-      decide +kernel
+      rw [recon_of_ok hf, hf] at h1
+      simp [CmpOp.apply] at h1
     rw [h21] at hbad
     exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
       (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
   · -- The test passing: to `kWords`.
-    have h1 := hc.1
-    beta_reduce at h1
+    have h1 : midTest.eval (kMid.envAt k g s.data) = false := hc.1
+    rw [ht] at h1
+    have hx : recon (g 21) = g 21 := Classical.byContradiction fun hx ↦ by
+      simp [cmpEq_of_ne hx] at h1
     have hok : flagsOkBV (g 21) = true := by
-      by_cases hx : recon (g 21) = g 21
-      · simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
-        obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
-        rw [e] at h1 ⊢
-        clear e hx
-        revert h1
-        revert hn
-        revert n
-        refine forall_lt_8192 ?_
-        decide +kernel
-      · exfalso
-        have hlt := recon_lt (g 21)
-        simp only [SBool.eval, Sym.eval, hv, h28, cmpEq_of_ne hx] at h1
-        generalize recon (g 21) = r at h1 hlt
-        obtain ⟨n, hn, e⟩ := exists_ofNat hlt
-        rw [e] at h1
-        clear e
-        revert h1
-        revert hn
-        revert n
-        refine forall_lt_8192 ?_
-        decide +kernel
+      rw [hx] at h1
+      cases hf : flagsOkBV (g 21)
+      · simp [hf] at h1
+      · rfl
     have hpc' : s1.pc = Host.addrOf (k + kWords.i) := hpc
     have hcv : (kMid.dirty ++ [(0, 0, frameSize)]).all
         (covered [] [] kMid kWords) = true := by decide +kernel
