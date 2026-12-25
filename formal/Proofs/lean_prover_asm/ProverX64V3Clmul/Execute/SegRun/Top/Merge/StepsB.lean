@@ -524,7 +524,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
         (slot_in hj (show 280 + i < outBytes by unfold outBytes; omega)))).symm
     rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
     · -- a null result: no block
-      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS hfr (nb := []) hs2
+      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
+          (nb := []) hs2
         (fun b hb ↦ absurd hb List.not_mem_nil)
         ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
         (fun b hb ↦ absurd hb List.not_mem_nil), hAE2, hlo, fun b hb ↦ ?_⟩
@@ -543,7 +544,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           exact (List.nodup_cons.mp hnd).1
         have hfr' := hS.fresh _ hmem hnx
         refine ⟨[(reg st2.data .rax, 8 * (g 52).toNat)], .inr ⟨hq, rfl⟩,
-          hB1.of_step hL hS hfr (nb := [(reg st2.data .rax, 8 * (g 52).toNat)]) hs2
+          hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
+          (nb := [(reg st2.data .rax, 8 * (g 52).toNat)]) hs2
             (fun b hb ↦ ?_) ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩
             (fun b hb ↦ ?_), hAE2, hlo, fun b hb x hx ↦ ?_⟩
         · rw [List.mem_singleton] at hb

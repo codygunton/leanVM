@@ -65,7 +65,7 @@ the head and the copy loops change (at `88`, `128`, `168` and `240`) moves from 
 theorem saved_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     (h : Saved c d) : Saved c d' := by
   obtain ⟨hsv, hret⟩ := h
@@ -76,7 +76,7 @@ theorem saved_of_frame {d d' : DataMem}
 theorem slots_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {it : BitVec 64} (h : HeadSlots c it d) : HeadSlots c it d' :=
   ⟨fw h.ma (by decide) (by decide), fw h.ra (by decide) (by decide),
@@ -93,7 +93,7 @@ theorem slots_of_frame {d d' : DataMem}
 theorem setup_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {p : Prediction Arg}
     (h : let nn := min p.at2.cursors.length p.dcur.length
@@ -118,7 +118,7 @@ theorem setup_of_frame {d d' : DataMem}
 theorem bounds_of_frame {d d' : DataMem}
     (fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 88 ∨ 96 ≤ o) ∧ (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧
-        (o + k ≤ 240 ∨ 248 ≤ o) →
+        (o + k ≤ 240 ∨ 248 ≤ o) ∧ (o + k ≤ 1024 ∨ 1056 ≤ o) →
       WordAt d' (c.R + BitVec.ofNat 64 o) k v)
     {n : Nat} {own : List Region}
     (hag : ∀ bp : BitVec 64, (bp, 8 * (segmentCount n c.threads + 1)) ∈ own →
@@ -344,10 +344,10 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       ?_, ?_, ?_, ?_, fun b hb ↦ ?_,
       LoopEntry.disjoint_append_iff.mpr ⟨hM.disj, hxbD, fun r hr ↦ apN r (hsubL r hr)⟩, ?_, ?_⟩
     · -- the saved words
-      exact saved_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.base.saved
+      exact saved_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) hM.base.saved
     · -- the slots
       obtain ⟨it, h⟩ := hM.slots
-      exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon hav.2) h⟩
+      exact ⟨it, slots_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) h⟩
     · -- the prediction
       obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hM.pred
       refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
@@ -360,9 +360,9 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
       · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
     · -- the setup's words
-      exact setup_of_frame (fun hw hon hav ↦ fw hw hon hav.2) hM.setup
+      exact setup_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩) hM.setup
     · -- the bounds
-      exact bounds_of_frame (fun hw hon hav ↦ fw hw hon hav.2)
+      exact bounds_of_frame (fun hw hon hav ↦ fw hw hon ⟨hav.2.1, hav.2.2.1, hav.2.2.2.1⟩)
         (fun _ hbo x hx ↦ hS.safe x (hso.live_safe (hlive _ hbo) hx)) hM.bounds
     · -- the model
       obtain ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
