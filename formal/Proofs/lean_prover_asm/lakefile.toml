@@ -557,7 +557,7 @@ globs = ["ProverAsm.Runtime.Counter", "ProverAsm.Runtime.EndState", "ProverAsm.R
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.WriteSafe", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableEraseMem", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.Holed", "ProverAsm.Runtime.HoleGuard", "ProverAsm.Runtime.PoolFresh", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.WriteSafe", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableEraseMem", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.RtTail", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.Holed", "ProverAsm.Runtime.HoleGuard", "ProverAsm.Runtime.PoolFresh", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleHeader", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.StdStatics", "ProverAsm.Runtime.SetupDefs",
