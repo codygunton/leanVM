@@ -108,7 +108,7 @@ theorem mc_kh (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hkh : Kecc
     unfold NoWrap; rw [hx464]; omega
   have hrt1 := rtPre_call hpre hS hB1.1 hk0 hrsp
   have hPc : KeccakHashPre rt Sc σ1 (ivIn r.prog) st1.data := by
-    refine ⟨hrt1, hm.df.trans hdf0, hrdx, by rw [hrsi]; exact hbs1, fun q hq => ?_, ?_, ?_⟩
+    refine ⟨hrt1, hm.df.trans hdf0, hrdx, by rw [hrsi]; exact hbs1, fun q hq => ?_, ?_, ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> dsimp only
       · rw [hout]
@@ -130,6 +130,10 @@ theorem mc_kh (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hkh : Kecc
     · rw [hout, hrsi, ivIn_length]
       exact apart_of_bytes (by decide) (by omega) fun i hi j hj he =>
         (hframe i hi).2 (by rw [he]; exact hibF j hj)
+    · rw [hout]
+      intro l hl i hi hp
+      obtain ⟨j, hj, he⟩ := inRange_cases hnwO hp
+      exact hpre.1.2.2.2.2.2 l hl i hi (by rw [he]; exact (hframe j hj).1)
     · rw [hout, hrsi, ivIn_length]
       refine consts_call hpre hS hB1.1 hrsp (fun a ha ht => ?_) fun a ⟨q, hq, hin⟩ => ?_
       · rw [hso1 _ ha.2.2]
