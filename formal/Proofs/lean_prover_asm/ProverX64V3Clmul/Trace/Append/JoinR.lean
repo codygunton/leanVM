@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Join
 public meta import ProverX64V3Clmul.Trace.Append.Join
-public import ProverAsm.Heavy
 
 /-!
 # The other tables' joins, in `RowSet::append` (x86-64)
@@ -480,23 +479,23 @@ structure JWalks (t : Tbl) : Prop where
     lv.all (JLeaf t.lJ t.jRet) = true
 
 theorem xor_jwalks : JWalks .xor :=
-  ⟨⟨wxJH.S0, wxJH, by heavy_decide⟩, ⟨_, wxJL, by heavy_decide⟩⟩
+  ⟨⟨wxJH.S0, wxJH, by decide +kernel⟩, ⟨_, wxJL, by decide +kernel⟩⟩
 
 theorem mul_jwalks : JWalks .mul :=
-  ⟨⟨wmJH.S0, wmJH, by heavy_decide⟩, ⟨_, wmJL, by heavy_decide⟩⟩
+  ⟨⟨wmJH.S0, wmJH, by decide +kernel⟩, ⟨_, wmJL, by decide +kernel⟩⟩
 
 theorem deref_jwalks : JWalks .deref :=
-  ⟨⟨wdJH.S0, wdJH, by heavy_decide⟩, ⟨_, wdJL, by heavy_decide⟩⟩
+  ⟨⟨wdJH.S0, wdJH, by decide +kernel⟩, ⟨_, wdJL, by decide +kernel⟩⟩
 
 theorem jump_jwalks : JWalks .jump :=
-  ⟨⟨wjJH.S0, wjJH, by heavy_decide⟩, ⟨_, wjJL, by heavy_decide⟩⟩
+  ⟨⟨wjJH.S0, wjJH, by decide +kernel⟩, ⟨_, wjJL, by decide +kernel⟩⟩
 
 theorem kec_jwalks : JWalks .kec :=
-  ⟨⟨wkJH.S0, wkJH, by heavy_decide⟩, ⟨_, wkJL, by heavy_decide⟩⟩
+  ⟨⟨wkJH.S0, wkJH, by decide +kernel⟩, ⟨_, wkJL, by decide +kernel⟩⟩
 
 
 theorem set_jwalks : JWalks .set :=
-  ⟨⟨wsJH.S0, wsJH, by heavy_decide⟩, ⟨_, wsJL, by heavy_decide⟩⟩
+  ⟨⟨wsJH.S0, wsJH, by decide +kernel⟩, ⟨_, wsJL, by decide +kernel⟩⟩
 
 theorem Tbl.jwalks : ∀ t : Tbl, JWalks t
   | xor => xor_jwalks | mul => mul_jwalks | set => set_jwalks | deref => deref_jwalks
