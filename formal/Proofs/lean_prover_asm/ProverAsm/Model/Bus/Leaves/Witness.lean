@@ -253,10 +253,11 @@ def blockWith (cf : Nat → Form → Coord) (b : BusBlock) : Block :=
 
 /-- **The layout's table blocks meet `TableHyp`**, whatever coordinates of the forms they take. -/
 theorem tableHyp_blockWith {cf : Nat → Form → Coord} (hcf : FormCoordOK cf) (cols pub : Array (Array K))
-    (hcols : cols.size = 210) {heights rows : List Nat} {b : BusBlock}
-    (hb : b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2) :
+    {heights rows : List Nat} {b : BusBlock}
+    (hb : b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2)
+    (hbase : globalColumnBases.getD b.owner 0 + (tables.getD b.owner default).width ≤ cols.size) :
     TableHyp cols pub (blockWith cf b) b := by
-  obtain ⟨hfc, hbase⟩ := busBlocks_cols hb
+  obtain ⟨hfc, -⟩ := busBlocks_cols hb
   refine ⟨rfl, rfl, by simp [blockWith], fun i hi z _ ↦ ?_⟩
   have hi' : i < b.coordinates.length := by simpa [blockWith] using hi
   have hget : (blockWith cf b).coords.getD i default = cf (globalColumnBases.getD b.owner 0) b.coordinates[i] := by
@@ -305,10 +306,23 @@ theorem forall₂_map_self {α β : Type} {R : α → β → Prop} (f : β → �
 /-- The tables' blocks of a layout, as this model's. -/
 abbrev tableBlocks (bs : List BusBlock) : List Block := bs.map fun b ↦ ofLayoutBlock (ProverAsm.Model.Layout.blockOf b)
 
-/-- **`build_leaves` on a layout the verifier builds computes `busFast`'s leaves**, on the prover's `210` columns and
-a stacked bytecode whose first three slots are zero, at any fingerprint `(w, β)`. -/
-theorem buildLeaves_busFast_layout {bytecode : List K} {logMemory : Nat} {rows : List Nat} {layout : Layout}
-    (hbl : buildLayout bytecode logMemory rows = some layout) {cols : Array (Array K)} (hsize : cols.size = 210)
+/-- The table blocks of a layout the verifier builds are `busBlocks`', which read only the `210` columns. -/
+theorem buildLayout_blocks {bytecode : List K} {logMemory : Nat} {rows : List Nat} {layout : Layout}
+    (hbl : buildLayout bytecode logMemory rows = some layout) :
+    busBlocks layout.tableLogHeights rows = (layout.push, layout.pull, layout.count) ∧
+      ∀ b ∈ layout.push ++ layout.pull ++ layout.count,
+        globalColumnBases.getD b.owner 0 + (tables.getD b.owner default).width ≤ 210 := by
+  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
+  exact ⟨hB, fun b hb ↦ (busBlocks_cols (heights := layout.tableLogHeights) (rows := rows)
+    (by rw [hB]; exact hb)).2⟩
+
+/-- **`build_leaves` on the verifier's table blocks (`busBlocks`) computes `busFast`'s leaves**, on columns that hold
+the framework's five and the blocks' (the prover's `210`, `buildLayout_blocks`), and a stacked bytecode whose first
+three slots are zero, at any fingerprint `(w, β)`. -/
+theorem buildLeaves_busFast_layout {heights rows : List Nat} {layout : Layout}
+    (hB : busBlocks heights rows = (layout.push, layout.pull, layout.count)) {cols : Array (Array K)}
+    (h5 : 5 ≤ cols.size) (hbase : ∀ b ∈ layout.push ++ layout.pull ++ layout.count,
+      globalColumnBases.getD b.owner 0 + (tables.getD b.owner default).width ≤ cols.size)
     (hlen : layout.bytecode.length = 2 ^ layout.logBytecode * 2 ^ busBits)
     (hzero : ∀ i < 3 * 2 ^ layout.logBytecode, layout.bytecode.getD i 0 = 0) (w : List E) (β : E) {s : Nat}
     (hs : s < 3) :
@@ -322,13 +336,11 @@ theorem buildLeaves_busFast_layout {bytecode : List K} {logMemory : Nat} {rows :
       out.sixteens.size = (n + 15) / 16 ∧
       (∀ q < (n + 15) / 16, out.sixteens[q]? = some (some (target4 (target4 (fun p ↦ L.getD p 1)) q))) ∧
       (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) := by
-  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
   have hmem : ∀ b ∈ layout.push ++ layout.pull ++ layout.count,
-      b ∈ (busBlocks layout.tableLogHeights rows).1 ++ (busBlocks layout.tableLogHeights rows).2.1 ++
-        (busBlocks layout.tableLogHeights rows).2.2 := by
+      b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2 := by
     rw [hB]; exact fun b hb ↦ hb
   have hyp := fun b hb ↦ (ofLayout_blockOf b).symm ▸
-    tableHyp_blockWith layoutCoordRs_ok cols (publicCols layout.bytecode.toArray) hsize (hmem b hb)
+    tableHyp_blockWith layoutCoordRs_ok cols (publicCols layout.bytecode.toArray) (hmem b hb) (hbase b hb)
   refine buildLeaves_busFast layout cols w β _ _ _ (by omega) (by rw [hlen, Nat.mul_comm]) hzero
     (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
     (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
@@ -350,8 +362,9 @@ theorem buildLeaves_busFast_witness {prog : LeanIsaProgram} {input : PublicInput
       (∀ q < (n + 15) / 16, out.sixteens[q]? = some (some (target4 (target4 (fun p ↦ L.getD p 1)) q))) ∧
       (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) :=
   let ⟨⟨_, hbl⟩, hsize⟩ := witness_build h
-  buildLeaves_busFast_layout hbl hsize (Bus.Balance.witness_bytecode_length h) (Bus.Balance.witness_bytecode_zero h)
-    w β hs
+  buildLeaves_busFast_layout (buildLayout_blocks hbl).1 (by omega)
+    (fun b hb ↦ by rw [hsize]; exact (buildLayout_blocks hbl).2 b hb) (Bus.Balance.witness_bytecode_length h)
+    (Bus.Balance.witness_bytecode_zero h) w β hs
 
 /-! ## `layout_of`'s sides -/
 

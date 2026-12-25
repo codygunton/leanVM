@@ -447,24 +447,35 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **The entry's regions with the round constants**, which `duplex` reads, and the tables, which may share bytes
-(`RegionsRo`). -/
-theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    RegionsRo σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-      (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg.1.mono (List.sublist_append_left _ _) fun _ ht => List.mem_append_left _ ht
-
 /-- **The entry's regions**, the sides' blocks among them, and the tables, which may share bytes (`RegionsRo`). -/
 theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     RegionsRo σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a)
-      (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) :=
-  (pre_regsRc h).mono (List.sublist_append_left _ _) fun _ ht => ht
+      (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact hreg.1.mono (List.sublist_append_left _ _) fun _ ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ht))
 
-/-- **`stack_offsets`' pools are pairwise apart.** -/
-theorem pre_pools (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := by
+/-- **The entry's regions with the round constants**, which `duplex` reads: these may share bytes with a table, so
+no table is listed. -/
+theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    RegionsRo σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) [] := by
+  have hr := pre_regs h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := h
+  refine ⟨⟨fun r hx => ?_, List.pairwise_append.mpr ⟨hr.pw, List.pairwise_singleton _ _, fun r hx t ht => ?_⟩⟩,
+    fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hr.1.1 r hx
+    · obtain rfl := List.mem_singleton.mp hx
+      exact hreg.entry (List.mem_append_right _ (List.mem_append_left _
+        (List.mem_append_right _ (List.mem_singleton_self _))))
+  · obtain rfl := List.mem_singleton.mp ht
+    exact hreg.cross' (List.mem_append_left _ hx) (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_singleton_self _)))
+
+/-- **`stack_offsets`' pools are at multiples of 8.** -/
+theorem pre_poolAlign (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
   exact hreg.2
 

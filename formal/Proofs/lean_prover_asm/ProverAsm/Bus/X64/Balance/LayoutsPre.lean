@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Call
 public import ProverAsm.Bus.X64.Balance.Bounded
 public import ProverAsm.Contract.Bus.LeafLayout
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.PoolsApart
 
 /-!
 # `leaf::prove_balance`: `layout`'s precondition at its three calls
@@ -16,7 +17,7 @@ the runtime there (`RtAt`), the inputs and the tables as at the entry:
 - the slot and the slice off the callee's stack, none of the runtime's, apart (`Regions`), the slice from
   `BalancePre`'s regions (`balanceBlocks`);
 - `stack_offsets`' constant pools (`PoolsAt`) from the tables `balanceRodata` (`RodataPre`, `RodataSafe`) and their
-  regions in `BalancePre`'s.
+  regions in `BalancePre`'s; apart from each other by their words and alignment (`pools_pairwise_apart`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -25,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Bus.LeafLayout ProverAsm.Bus.X64
 open ProverAsm.Model.Bus.Balance
-open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr stackOffsetsGot)
+open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr stackOffsetsGot pools_pairwise_apart)
 open ProverAsm.Statement.Bus (balanceRodata wordsLE)
 open ProverAsm.Statement (tableRegions TablesAt TableAt RodataSafe tableAlign)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
@@ -259,7 +260,13 @@ theorem pools_at (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hrow : ∀ q ∈ poolWords, (q.1, wordsLE q.2) ∈ balanceRodata := fun q hq =>
     poolRows_infix.subset (List.mem_map.mpr ⟨q, hq, rfl⟩)
   have hfz : fsz = 2464 := rfl
-  have hpw : (tableRegions poolRows).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := pre_pools h
+  have hw0 : ∀ q ∈ poolWords, UsizesAt m0.dmem (labelAddr q.1) q.2 := fun q hq => by
+    have hpre := (pre_regs h).entry (List.mem_append_right _ (table_mem (hrow q hq)))
+    simp only [length_wordsLE] at hpre
+    exact usizesAt_of_wordsLE (pre_tables h _ (hrow q hq)).1.1 hpre.1.1 (poolWords_lt q hq)
+  have h32 : (labelAddr ".LCPI1167_0").toNat % 32 = 0 := by
+    have := (pre_tables h _ (hrow _ (by simp [poolWords] : (".LCPI1167_0", [0, 1, 2, 3]) ∈ poolWords))).1.2
+    rwa [show tableAlign ".LCPI1167_0" = 32 by decide] at this
   unfold PoolsAt labelAddr
   refine ⟨fun q hq => ?_, ?_, ?_⟩
   · have hpre := (pre_regs h).entry (List.mem_append_right _ (table_mem (hrow q hq)))
@@ -288,13 +295,9 @@ theorem pools_at (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     · have := hb i (by rw [length_wordsLE]; exact hi)
       unfold off
       rw [this]; rfl
-  · have := List.pairwise_map.mp (List.pairwise_map.mp hpw)
-    refine this.imp fun {x y} hxy => ?_
-    simpa only [length_wordsLE] using hxy
-  · have := (pre_tables h _ (hrow _ (by simp [poolWords] : (".LCPI1167_0", [0, 1, 2, 3]) ∈ poolWords))).1.2
-    have ha : tableAlign ".LCPI1167_0" = 32 := by decide
-    rw [ha] at this
-    exact this
+  · exact pools_pairwise_apart hw0 h32 fun q hq =>
+      pre_poolAlign h (q.1, wordsLE q.2) (List.mem_map.mpr ⟨q, hq, rfl⟩ : (q.1, wordsLE q.2) ∈ poolRows)
+  · exact h32
 
 /-- **`layout`'s precondition at call `l`**: the runtime at `σ` there, the callee entered at the frame's base with
 `Sr` bytes of stack, RDI the slot, RSI and RDX side `l`'s slice and its length, the inputs and the tables as at the

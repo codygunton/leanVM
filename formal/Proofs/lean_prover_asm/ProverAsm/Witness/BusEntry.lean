@@ -1119,6 +1119,10 @@ theorem lb_bounded : LayoutBounded Lb := by
   rw [hmu, hmu, hmu]
   decide +kernel
 
+/-- The layout `Lb` has no table blocks, `busBlocks`' for no tables' sizes. -/
+theorem lb_built (n : Nat) : LayoutBuilt Lb n :=
+  ⟨⟨[], [], by simp [LeanVM.Protocol.Verifier.busBlocks, Lb]⟩, fun b hb ↦ by simp [Lb] at hb⟩
+
 /-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
 no tables), five empty columns, and one thread. -/
 theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
@@ -1132,10 +1136,12 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   have hin := holdM' (0x39000, 1, [0]) (by decide +kernel)
   have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
-    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_, by decide,
+    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_,
+    ⟨by decide, lb_built _⟩,
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance,
-    ⟨RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), by unfold Apart; decide⟩, scratchPreE _ (by decide),
+    ⟨RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), by decide +kernel⟩,
+    scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append
