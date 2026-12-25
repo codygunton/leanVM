@@ -136,7 +136,7 @@ theorem drainInH_of_head {H : DataMem → List (BitVec 64 × Nat)} (hI : HeadInv
     unfold InRange at hq
     omega
   · rw [hA.rdi] at hq
-    refine (hBf q hb).2 (.inl (.inl ⟨hA.T2, .inl ?_⟩))
+    refine (hBf q hb).2 (.inl (.inl ⟨hA.T2, hA.T2, .inl ?_⟩))
     unfold InRange at hq ⊢
     unfold poolCounter at hq
     unfold poolBytes
