@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadLoop
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadLoop
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup32
 
@@ -106,11 +105,11 @@ theorem wA_call : wA.S0.reg .rsp = some (.ptr 0 0) ∧ wA.S0.reg .rdi = some (.p
     wA.S0.reg .r14 = some (.lit 0) ∧ wA.S0.reg .r15 = some (.reg .r9) ∧
     (∀ q ∈ pushWrites ++ spillWrites, ∀ j < 8, findWrite 0 (q.2 + j) wA.S0.mem = some (.reg q.1, j)) ∧
     (∀ w ∈ wA.S0.mem, w.r = 0 ∧ (w.off + w.n ≤ 32 ∨ 3760 ≤ w.off ∧ w.off + w.n ≤ 3808)) := by
-  heavy_decide
+  decide +kernel
 
 theorem wR_head : wR.S0.mem = [] ∧ wR.S0.reg .rsp = some (.ptr 0 8) ∧
     wR.S0.reg .rax = some (.ptr 0 2192) ∧ wR.S0.reg .rsi = some (.load 0 24 8) ∧
-    keeps wR.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by heavy_decide
+    keeps wR.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by decide +kernel
 
 /-- A state of `wL1`'s leaves: no writes, RSP the frame's `8`, RDI the slot's word index, the loop's
 registers kept. -/
@@ -119,28 +118,28 @@ def L1Ok (S : SState) : Prop := S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
 
 theorem wL1_states : L1Ok wL1.S0 ∧ L1Ok wL1.S1 := by
   unfold L1Ok
-  heavy_decide
+  decide +kernel
 
 theorem wL2_body : colsOkAt wL2.S0 2 0 1 = true ∧ wL2.S0.reg .rsp = some (.ptr 0 8) ∧
     (∀ w ∈ wL2.S0.mem, (w.r = 2 ∧ w.off + w.n ≤ 512) ∨ (w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 200)) ∧
     wL2.S0.reg .rax = some (.ptr 2 992) ∧
     wL2.S0.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
-    keeps wL2.S0 [.rbx, .rsi, .rbp, .r12, .r13, .r15] = true := by heavy_decide
+    keeps wL2.S0 [.rbx, .rsi, .rbp, .r12, .r13, .r15] = true := by decide +kernel
 
 theorem wT_stops : wT.S0.reg .rsp = some (.ptr 0 8) ∧ wT.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wT_memset : wT.S2.reg .rsp = some (.ptr 0 0) ∧ wT.S2.reg .rdi = some (.ptr 0 176) ∧
     wT.S2.reg .rdx = some (.lit 1536) ∧ wT.S2.reg .rsi = some (.lit 0) ∧
     wT.S2.reg .r14 = some (.load 1 0 8) ∧ wT.S2.reg .r15 = some (.lit 0) ∧
     (∀ w ∈ wT.S2.mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 32 ≤ w.off ∧ w.off + w.n ≤ 40)) ∧
-    keeps wT.S2 [.rbx, .rbp, .r12, .r13] = true := by heavy_decide
+    keeps wT.S2 [.rbx, .rbp, .r12, .r13] = true := by decide +kernel
 
 theorem wC_head : wC.S0.mem = [] ∧ wC.S0.reg .rsp = some (.ptr 0 8) ∧
     wC.S0.reg .r14 = some (.bin .add .W64 (.lit 480) (.reg .r14)) ∧
     wC.S0.reg .rdx = some (.ptr 0 1744) ∧
     keeps wC.S0 [.rbx, .rbp, .r12, .r13, .r15] = true ∧ wC.S0.vreg .mm0 = some maskLanes := by
-  heavy_decide
+  decide +kernel
 
 end
 

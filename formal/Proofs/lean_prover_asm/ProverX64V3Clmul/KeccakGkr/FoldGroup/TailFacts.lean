@@ -1,9 +1,12 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailExec
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.ColLoop
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailChecks8
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailChecks16
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailChecks32
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailChecks64
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailExec
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.ColLoop
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup8
@@ -17,7 +20,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
 `TailFacts N k`: the tail's eight blocks placed one after the other from the limb loop's head
 (`head N`), the labels the loops jump back to, and the executor's checks of each block (`hdOk`,
 `colOk`, `trOk`, `mvOk`, `f192Ok`, `epOk`). `tailFacts`: they hold for each instance placed at
-`k`, the checks by `heavy_decide`.
+`k`, the checks by `decide +kernel`.
 
 | N | head | col 0 | tr 0 | col 1 | tr 1 | mov | F192 | epilogue |
 |---|---|---|---|---|---|---|---|---|
@@ -82,56 +85,6 @@ theorem infixAt_congr [Host] {blk : List Directive} {a b : Nat} (h : blk.IsInfix
 
 theorem addr_congr [Host] {l : Label} {a b : Nat} (h : Kraken.Labels.label! l = Host.addrOf a)
     (e : a = b) : Kraken.Labels.label! l = Host.addrOf b := e ▸ h
-
-end
-
-/-! ## The checks -/
-
-section
-open ProverX64V3Clmul.KeccakGkr.FoldGroup8
-
-public theorem checks8 : hdOk b6 .r14 = true ∧ colOk b7 0 152 .r14 512 ".LFoldGroup8_6" = true ∧
-    trOk b8 0 664 .r12 .r15 .r14 ".LFoldGroup8_5" = true ∧
-    colOk b9 1 152 .r14 12288 ".LFoldGroup8_8" = true ∧
-    trOk b10 1 664 .r12 .r15 .r14 ".LFoldGroup8_5" = true ∧ mvOk b11 = true ∧
-    f192Ok b12 1176 .rbx ".LFoldGroup8_11" = true ∧ epOk b13 8 = true := by
-  heavy_decide
-
-end
-
-section
-open ProverX64V3Clmul.KeccakGkr.FoldGroup16
-
-public theorem checks16 : hdOk b9 .rbx = true ∧ colOk b10 0 1704 .rbx 1024 ".LFoldGroup16_8" = true ∧
-    trOk b11 0 168 .r15 .rdx .rbx ".LFoldGroup16_7" = true ∧
-    colOk b12 1 1704 .rbx 24576 ".LFoldGroup16_10" = true ∧
-    trOk b13 1 168 .r15 .rdx .rbx ".LFoldGroup16_7" = true ∧ mvOk b14 = true ∧
-    f192Ok b15 680 .r14 ".LFoldGroup16_13" = true ∧ epOk b16 16 = true := by
-  heavy_decide
-
-end
-
-section
-open ProverX64V3Clmul.KeccakGkr.FoldGroup32
-
-public theorem checks32 : hdOk b9 .r14 = true ∧ colOk b10 0 1704 .r14 2048 ".LFoldGroup32_8" = true ∧
-    trOk b11 0 168 .r15 .rdx .r14 ".LFoldGroup32_7" = true ∧
-    colOk b12 1 1704 .r14 49152 ".LFoldGroup32_10" = true ∧
-    trOk b13 1 168 .r15 .rdx .r14 ".LFoldGroup32_7" = true ∧ mvOk b14 = true ∧
-    f192Ok b15 680 .rbx ".LFoldGroup32_13" = true ∧ epOk b16 32 = true := by
-  heavy_decide
-
-end
-
-section
-open ProverX64V3Clmul.KeccakGkr.FoldGroup64
-
-public theorem checks64 : hdOk b9 .r14 = true ∧ colOk b10 0 144 .r14 4096 ".LFoldGroup64_9" = true ∧
-    trOk b11 0 4248 .r12 .r15 .r14 ".LFoldGroup64_8" = true ∧
-    colOk b12 1 144 .r14 98304 ".LFoldGroup64_11" = true ∧
-    trOk b13 1 4248 .r12 .r15 .r14 ".LFoldGroup64_8" = true ∧ mvOk b14 = true ∧
-    f192Ok b15 4760 .rbx ".LFoldGroup64_14" = true ∧ epOk b16 64 = true := by
-  heavy_decide
 
 end
 
