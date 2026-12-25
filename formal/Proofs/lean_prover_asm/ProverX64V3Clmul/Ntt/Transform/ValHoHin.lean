@@ -12,8 +12,8 @@ kit's context is `Call.kctx w0`, `w0` the dispatcher's `WORKER_ID`; the runtime 
 ones of `Call.DoneAt` (`Call.hoRt`); the output's bytes `Call.hoBfD`. `Call.ho_hin` is the linearizable route
 (`drain`'s contract `Call.ho_drain`'s); `Call.ho_hinRF` (`ValHoRF`) the race-free one.
 
-The site's facts `Call.hoValK` are those of either path: `drain`'s (`Call.HoRun`: `JobValLin` and `HeapOld` of the
-same run, on either of `drain`'s routes) or the inline path's (`HandOver.hoVal`). `drain`'s precondition beyond
+The site's facts `Call.hoValK` are those of either path: `drain`'s (`Call.HoRun`, `HeapOld` of the same
+run, on either of `drain`'s routes) or the inline path's (`HandOver.hoVal`). `drain`'s precondition beyond
 `DrainPre` (`Call.hoPreD`) is `DrainInLin` with no output byte, `drain`'s stack within `transform`'s, RDI the pool
 and two threads at least: with them the
 output's bytes at the head are off `drain`'s stack and the pool's counter. They are fixed before the head.
@@ -23,13 +23,11 @@ Named hypotheses (held Statement drafts, or facts still to prove):
   regions) and the tasks' readiness; the heap's blocks off `transform`'s stack, `IN_TASK`, the bytes a dispatch
   reads and the cuts' argument regions; the job's run precondition, invariant, readiness and heap at `drain`'s entry from the head's
   (`pub`, as the publication keeps them);
-- `hSR`: the trampoline's code realizing the claims' steps at `drain`'s entry (`StepsRealized`);
+- `hSR`: the trampoline's code realizing the claims' steps at `drain`'s entry, the machine's heap gaining only
+  allowed blocks (`StepsRealizedOk`);
 - the held drafts: `hslot`, `hs4` (rev 3's (4), rev 4), `hJA`, `hFA`, `hFrs`, `Call.FreshOff` (rev 3's (3) and
   (4), rev 5's (B)), `HoLinOk` (`SinkAdmissible`'s linearizable branch with rev 6), `HoGuard`;
-- the OPEN premise `DrainSpecLinearizable03` (lane B's held draft 03 restated proof-side, `ValKitRF`: `drain`'s
-  linearizable contract with `HeapOldAny03` of the one run; CONDITIONAL, no milestone credit; the family's
-  single-witness issue stays open);
-- the contracts: `HandOverSpec` (`HandOver.handOver_spec` proves it at the closure's placement), `FutexWakeSpec`.
+- the contracts: `DrainSpecLinearizable`, `HandOverSpec` (`HandOver.handOver_spec` proves it at the closure's placement), `FutexWakeSpec`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -45,14 +43,13 @@ variable [Host] (c : Call)
 
 /-- **The hand-over's call's run through `drain`**, on either of `drain`'s routes: the claims of a tiling of the
 tasks, in some order, up to `Same`, outside the call's own bytes (`transform`'s stack, the pool's counter), the cells
-and what the runtime could change at the call but for blocks new and kept; the job's heap in place, its new live
-blocks in the heap or a line, and the heap gaining only blocks the call allocated or old lines it gave up
-(`HeapOld`), all of the one run (`JobValLinOld`). The linearizable route gives it under the held draft 03
-(`DrainSpecLinearizable03`), the race-free route under the held drafts 01 and 02 (`RaceFreeLive01`; its order
-keeps each worker's claims, a permutation). -/
+and what the runtime could change at the call but for blocks new and kept; the job's heap in place, gaining only blocks
+the call allocated or old lines it gave up (`HeapOld`), all of the one run (`JobValOld`). It does not bound the new live
+blocks: a block leaked outside the heap has no stated contents (`TransformPostAt`). The race-free route's order keeps
+each worker's claims, a permutation. -/
 def HoRun (σc : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  JobValLinOld c.T c.hoN c.hoEff c.j.Same
+  JobValOld c.T c.hoN c.hoEff c.j.Same
     (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
     c.sc.off c.H σc lines σ' lines' m m'
 
@@ -67,10 +64,13 @@ def hoValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : N
       σ l σ' l' m m'
 
 /-- **`drain`'s precondition beyond `DrainPre`** for the hand-over's job, with `Sd` bytes of stack for the claims:
-`DrainInLin` with no output byte, `drain`'s stack within `transform`'s, RDI the pool, two threads at least. -/
+`DrainInLin` with no output byte and the trampoline's code (`StepsRealizedOk`), `drain`'s stack within `transform`'s,
+RDI the pool, two threads at least. -/
 def hoPreD (Sd : Nat) (x : HoLinW) (σ : RtState) (l : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.hoPre c.j.Inv
+  (DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.hoPre c.j.Inv
       c.hoArgs.Jc c.hoReady c.cellsF c.H c.j.Fresh (fun _ ↦ False) σ l m ∧
+    StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv c.hoArgs.Jc
+      c.hoReady c.cellsF σ l c.H m) ∧
     (∀ q, scratch m (Sd + drainFrame) q → hoK.Stk (c.kctx 0) q) ∧ reg m .rdi = c.pool ∧ 2 ≤ c.T
 
 end Call
@@ -213,11 +213,11 @@ theorem Call.ho_hinG {k Sd Sw : Nat} (h : Pre c) {PreD : RtState → (Nat → Bi
     exact (ofNat_eq_of_toNat hn).symm
 
 /-- **The hand-over's dispatch's head on the linearizable route** (`Call.ho_hinG`): `drain`'s contract from
-`Call.ho_drain` (CONDITIONAL on the OPEN premise `DrainSpecLinearizable03`, held draft 03), its precondition at its
+`Call.ho_drain` (from `DrainSpecLinearizable`), its precondition at its
 entry from `drainInLin_of_head`; the named hypotheses as in the module's docstring. -/
 theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {o : Nat}
     (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -229,7 +229,7 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
     (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) :
@@ -238,17 +238,18 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
   refine c.ho_hinG (PreD := c.hoPreD Sd x) h hw hSd hSw hJA hFA hHead (fun g st w0 _ hnf hdn hbf ↦ ?_)
     (fun g st w0 st' hA hI hdn hA' ↦ ?_) g st hA
   · -- `drain`'s contract
-    rintro m ⟨hpre, ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hstk, hrdi, hT2⟩
-    exact (c.ho_drain h hc hnf hdl hho hSs hslot hx hg hFrs hF hdn w0 m ⟨hpre, a1, a2, a3, a4, a5, a6, a7, a8,
+    rintro m ⟨hpre, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hok⟩, hstk, hrdi, hT2⟩
+    exact (c.ho_drain h hc hnf hdl hho hSs hslot hx hg hFrs hF hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5, a6, a7, a8,
       a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq),
-      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩).mono
+      fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hok⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
         ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
-          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValLinOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
+          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValOld.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
   · -- `drain`'s precondition at its entry
     have hSd' : Sd + drainFrame + 8 ≤ (c.kctx w0).S := by show _ ≤ c.S - fsz; omega
-    refine ⟨drainInLin_of_head hI hA' hSd' ((hHead g st hA).pub w0) (c.ho_jobBytes h hS hs4 hdn hI)
-      (h.cell_off hS (K := hoK) rfl hdn w0) (fun _ h ↦ h.elim) (hSR g st w0 st' hA hA') (fun p hp ↦ ?_),
+    refine ⟨⟨drainInLin_of_head hI hA' hSd' ((hHead g st hA).pub w0) (c.ho_jobBytes h hS hs4 hdn hI)
+      (h.cell_off hS (K := hoK) rfl hdn w0) (fun _ h ↦ h.elim) (hSR g st w0 st' hA hA').realized (fun p hp ↦ ?_),
+      hSR g st w0 st' hA hA'⟩,
       fun q hq ↦ ?_, hA'.rdi, hA'.T2⟩
     · obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
         -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hFr, -⟩ := h.pre
@@ -260,7 +261,7 @@ site's facts `Call.hoValK` and `drain`'s precondition `Call.hoPreD`, for the end
 the named hypotheses of `Call.ho_hin`. -/
 theorem Call.seg_hoK {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -272,7 +273,7 @@ theorem Call.seg_hoK {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
     (hout : ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       KitDone hoK k c.Out (c.hoBfD st.data) c.hoValK (c.hoPreD Sd x) g (g 8) c.rt c.tpX

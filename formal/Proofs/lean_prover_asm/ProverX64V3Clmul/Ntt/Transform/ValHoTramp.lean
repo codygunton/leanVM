@@ -5,10 +5,10 @@ public import ProverX64V3Clmul.Ntt.Transform.ValHoSteps
 /-!
 # The hand-over's trampoline: its own code's part and the sink's part
 
-`Call.HoTramp` (`ValHoSteps`) asks, for EVERY realization `w` of the sink's claims' steps (`SinkCodeSteps`), a
-trampoline's own code `o` meeting all of `StepsKit.TrampSteps`' fields. Some of these fields constrain the
-sink's sets and segments (`w.Rd`, `w.Wr`, `w.At`, `w.segs`) beyond what `SinkCodeSteps` states, so the
-trampoline's code alone cannot give them for an arbitrary `w`. This module splits `TrampSteps` in two:
+`Call.HoTramp` (`ValHoSteps`) asks for the route's own realization `w` of the sink's claims' steps
+(`SinkCodeSteps`) and a trampoline's own code `o` meeting all of `StepsKit.TrampSteps`' fields. Some of these fields
+constrain the sink's sets and segments (`w.Rd`, `w.Wr`, `w.At`, `w.segs`) beyond what `SinkCodeSteps` states, so the
+trampoline's code gives them for no arbitrary `w`. This module splits `TrampSteps` in two:
 
 - `TrampOwnPart`: the fields that speak only of the trampoline's own code and of the sink's boundaries as
   `SinkCodeSteps` gives them (`init`, `final`, `poolE`, `poolJ`, `privPool`, `start`, `own`, `ret`,
@@ -25,8 +25,21 @@ trampoline's code alone cannot give them for an arbitrary `w`. This module split
     hunks only add the carried state). They wait on the same decision, extended by a bound of the sink's sets.
 
 `TrampSteps.of_parts` puts the two parts back together. `Call.HoTramp.of_parts`: the hand-over's `HoTramp` from
-an own code `own w` for each realization `w`, its own part (`Call.HoTrampOwn`) and its sink part
-(`Call.HoTrampSink`, OPEN, the decision above).
+an own code `own w` for each realization `w`, its own part (`Call.HoTrampOwn`, for any `w`) and its sink part
+(`Call.HoTrampSink`, for the route's `w`, OPEN, the decision above).
+
+Both take `ClaimsPlaced` (gap F3, held draft for the operator): `TrampOwnPart.start` reads that the claim's stack
+is inside `drain`'s scratch stack, which `CodeSteps.start` does not state. `ClaimsPlaced` asks it of every entry
+that `CodeSteps.start` admits, so it does not hold of a memory with another free mapped region of the stack's size:
+it names what the statement lacks, it is no fact a caller can prove. The draft adds the placement to
+`CodeSteps.start`'s premises, and `ClaimsPlaced` goes.
+
+OPEN, no race evidence yet: `TrampOwnPart.exclOwn`, `TrampSinkPart.exclCall` and the guarantee for the other claims
+(`Others`) ask only of claims whose stacks are apart (`StacksApart`). With both stacks inside `drain`'s scratch stack
+that is false for `S` above 112, so together with `ClaimsPlaced` these parts are vacuous. The byte forms that replace
+them, of any two claims, are proved of the own code in `ValHoOwnPart` (`Call.hoOwn_exclOwn`, `Call.hoOwn_own`) and of
+the sink's calls in `ValHoSinkPart` (`Call.hoOwn_exclCall`, `Call.hoOwn_carry`); the structures change with
+`CodeSteps`' text.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -44,8 +57,20 @@ variable [Host]
 /-- A point of a claim that is not a boundary of a call. -/
 def NotCall (p : Pt) : Prop := ∀ i b, p ≠ .call i b
 
+/-- **The claims' stacks are inside `drain`'s scratch stack**, for every claim's entry that `CodeSteps.start` admits
+(gap F3, see the module doc: a held draft makes it a premise of `CodeSteps.start`). -/
+def ClaimsPlaced (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64)
+    (J : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  ∀ c m0, ClaimOf T job.tasks c → ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m0 →
+    (∀ q, scratchRet m0 S q → OffRt σ T tbs off lines q) →
+    (∀ b ∈ H m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ scratchRet m0 S q) →
+    ∀ q, scratchRet m0 S q → scratch m (S + drainFrame) q
+
 /-- **The trampoline's own part of `TrampSteps`** (`TrampSteps`' fields but `sk`, `carry`, `stableCall`,
-`callSets`, and `exclOwn` and `accPool` only at the own code's points). -/
+`callSets`, and `exclOwn` and `accPool` only at the own code's points; `start` with the claim's stack inside
+`drain`'s scratch stack, `ClaimsPlaced`), and the job's heap's blocks where the representation holds (`heapOk`, which
+`SinkTramp` asks). -/
 structure TrampOwnPart (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
@@ -54,30 +79,32 @@ structure TrampOwnPart (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData)
     (Ss : Nat) (sink : Sink) (j : SinkJob) (Js : BitVec 64 → Prop) (first k : Nat) (blk : Nat → List K)
     (Pre : DataMem → Prop) (w : SinkW Loc) (o : Own Loc) : Prop where
-  init : Pre m.dmem ∧ o.E m.dmem
-  final : ∀ M s, w.Rep M s → o.E M → ∃ d σ' lines', Same d s.1 ∧
+  init : Pre m.dmem ∧ o.E m.dmem (m.dmem, l0)
+  final : ∀ M s, w.Rep M s → o.E M s → ∃ d σ' lines', Same d s.1 ∧
     SameOutside d M (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m { m with dmem := M } ∧ JobHeap σ' T tbs off lines' H M
-  poolE : ∀ M M', o.E M → Kept M M' →
+  heapOk : ∀ M s, w.Rep M s → o.E M s → HeapOk (H m.dmem) σ T lines (H M)
+  poolE : ∀ M M' s, o.E M s → Kept M M' →
     SameOutside M M' (fun q ↦ scratch m (S + drainFrame) q ∨
-      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) → o.E M'
-  poolJ : ∀ M q, JobByte Js H M q →
+      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) → o.E M' s
+  poolJ : ∀ M s q, o.E M s → JobByte Js H M q →
     ¬ (scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)
   privPool : ∀ c m0 q, o.Priv c m0 q → ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
   start : ∀ c m0 s, ClaimOf T job.tasks c → ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m0 →
     (∀ q, scratchRet m0 S q → OffRt σ T tbs off lines q) →
     (∀ b ∈ H m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ scratchRet m0 S q) →
+    (∀ q, scratchRet m0 S q → scratch m (S + drainFrame) q) →
     Rep w o m0.dmem s → s.2 c = l0 c → Inv s.1 → Ready c s.1 → o.Mid c m0 c.start ⟨m0, job.entry⟩ s
   own : ∀ c m0 i st s, c.start ≤ i → i ≤ c.stop → o.Mid c m0 i st s →
     w.Bl c i (s.2 c) → Rep w o st.data.dmem s →
     Eventually (SegStepIn Host.exe rt (o.Rd c m0 i s) (o.Wr c m0 i s))
       (fun st₁ ↦ AtStop st₁ ∨ (Others o S c m0 st st₁ ∧ Kept st.data.dmem st₁.data.dmem ∧
         (∀ q, JobByte Js H st.data.dmem q → st₁.data.dmem.get? q = st.data.dmem.get? q) ∧
-        o.E st₁.data.dmem ∧
+        o.E st₁.data.dmem s ∧
         ((i < c.stop ∧ ClaimOf T job.tasks c ∧ st₁.pc = sink.entry ∧ ∃ σc, o.Call c m0 i σc st₁.data ∧
-            o.Kf c m0 i st₁.data st₁.data.dmem ∧
+            o.Kf c m0 i st₁.data st₁.data.dmem s ∧
             SinkCallAt rt Ss sink Js H σc (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) st₁.data ∧
             RtFresh j σc st₁.data.dmem ∧ j.Inv s.1 ∧ j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
             ¬ j.Done s.1 (first + i * 2 ^ k) ∧
@@ -85,7 +112,7 @@ structure TrampOwnPart (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
           (i = c.stop ∧ st₁.pc = retOf m0 ∧ rspOf st₁.data = rspOf m0 + 8#64 ∧ Saved m0 st₁.data ∧
             st₁.data.df = false)))) st
   ret : ∀ c m0 i σc m1 st s, c.start ≤ i → i < c.stop → o.Call c m0 i σc m1 →
-    w.At c i σc m1 (w.segs c i).length st s → o.Kf c m0 i m1 st.data.dmem → o.E st.data.dmem →
+    w.At c i σc m1 (w.segs c i).length st s → o.Kf c m0 i m1 st.data.dmem s → o.E st.data.dmem s →
     o.Mid c m0 (i + 1) st s
   stableOwn : ∀ c m0 i st s s' M', c.start ≤ i → i ≤ c.stop → o.Mid c m0 i st s → w.Bl c i (s.2 c) →
     Rep w o st.data.dmem s → OtherStep T job.tasks steps c s s' → Rep w o M' s' →
@@ -115,23 +142,23 @@ structure TrampSinkPart (rt : Runtime) (S T : Nat) (job : Job) (L : DataMem → 
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) (Js : BitVec 64 → Prop) (w : SinkW Loc)
     (o : Own Loc) : Prop where
   carry : ∀ c m0 i σc m1 b st s, c.start ≤ i → i < c.stop →
-    b < (w.segs c i).length → o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem →
-    o.E st.data.dmem →
+    b < (w.segs c i).length → o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem s →
+    o.E st.data.dmem s →
     let s' := runSteps (((w.segs c i).getD b []).map (liftStep c)) s
-    let Q := fun st₂ : MachineState ↦ w.At c i σc m1 (b + 1) st₂ s' ∧ o.Kf c m0 i m1 st₂.data.dmem ∧
-      o.E st₂.data.dmem ∧ Others o S c m0 st st₂
+    let Q := fun st₂ : MachineState ↦ w.At c i σc m1 (b + 1) st₂ s' ∧ o.Kf c m0 i m1 st₂.data.dmem s' ∧
+      o.E st₂.data.dmem s' ∧ Others o S c m0 st st₂
     Eventually (SegStepIn Host.exe rt (w.Rd c i σc m1 b s) (w.Wr c i σc m1 b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < (w.segs c i).length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧ step1 Host.exe st₁ Q) ∨
         Q st₁) st
   stableCall : ∀ c m0 i σc m1 b st s s' M', c.start ≤ i → i < c.stop → b < (w.segs c i).length →
-    o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem → o.E st.data.dmem →
+    o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem s → o.E st.data.dmem s →
     OtherStep T job.tasks steps c s s' → Rep w o M' s' →
     Kept st.data.dmem M' → (∀ q, o.Priv c m0 q → M'.get? q = st.data.dmem.get? q) →
     (∀ σ, RtAt rt σ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ.live) →
       ∃ σ', RtAt rt σ' M' ∧ (∀ b ∈ H M', b ∈ σ'.live) ∧
         ∀ q, σ'.own q → σ.own q ∨ ¬ (o.Priv c m0 q ∨ J q ∨ ∃ b ∈ H st.data.dmem, InRange b.1 b.2 q)) →
-    o.Kf c m0 i m1 M' ∧ w.At c i σc m1 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+    o.Kf c m0 i m1 M' s' ∧ w.At c i σc m1 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   callSets : ∀ c m0 i σ₁ m1 σ₂ m2, o.Call c m0 i σ₁ m1 → o.Call c m0 i σ₂ m2 → ∀ b s q,
     (w.Rd c i σ₁ m1 b s q → w.Rd c i σ₂ m2 b s q) ∧ (w.Wr c i σ₁ m1 b s q → w.Wr c i σ₂ m2 b s q)
   exclCall : ∀ c c' m0 m0' p p' st st' s q, ¬ (NotCall p ∧ NotCall p') → Concurrent c c' →
@@ -152,13 +179,14 @@ variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job :
   {Ss : Nat} {sink : Sink} {j : SinkJob} {Js : BitVec 64 → Prop} {first k : Nat} {blk : Nat → List K}
   {Pre : DataMem → Prop} {w : SinkW Loc} {o : Own Loc}
 
-/-- **`TrampSteps` from its two parts** and the sink's realization. -/
+/-- **`TrampSteps` from its two parts** and the sink's realization, the claims' stacks placed (`ClaimsPlaced`). -/
 theorem TrampSteps.of_parts
     (sk : SinkCodeSteps Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
       w.Bl w.Rd w.Wr w.segs w.At)
     (ho : TrampOwnPart rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m Ss sink j Js first k
       blk Pre w o)
-    (hs : TrampSinkPart rt S T job L O steps J Free σ lines H m Js w o) :
+    (hs : TrampSinkPart rt S T job L O steps J Free σ lines H m Js w o)
+    (hpl : ClaimsPlaced S T tbs off job cell J σ lines H m) :
     TrampSteps rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m Ss sink j Js first k blk Pre
       w o where
   sk := sk
@@ -167,7 +195,7 @@ theorem TrampSteps.of_parts
   poolE := ho.poolE
   poolJ := ho.poolJ
   privPool := ho.privPool
-  start := ho.start
+  start := fun c m0 s hcl hcp hoff hh ↦ ho.start c m0 s hcl hcp hoff hh (hpl c m0 hcl hcp hoff hh)
   own := ho.own
   carry := hs.carry
   ret := ho.ret
@@ -203,20 +231,28 @@ def Call.HoTrampOwn (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : 
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) c.preS w (own w)
 
 /-- **The hand-over's trampoline's sink part** (OPEN, see the module doc: the `SinkCodeSteps` decision,
-`drafts/sinkcodesteps-segrt.diff`, extended by a bound of the sink's sets), for the own code `own w` of each
-realization `w`. -/
+`drafts/sinkcodesteps-segrt.diff`, extended by a bound of the sink's sets): the route's own realization `w` of the
+sink's claims' steps, with `TrampSinkPart` for the own code `own w`. -/
 def Call.HoTrampSink (c : Call) (Sd : Nat) (x : HoLinW) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (own : SinkW x.Loc → Own x.Loc) : Prop :=
-  ∀ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
+  ∃ w : SinkW x.Loc, SinkCodeSteps Host.exe c.rt c.Ss c.a.sink c.j c.J c.H c.T c.hoJob.tasks c.a.firstRow c.kL
       (blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane) x.L x.O x.steps w.bsteps x.l0 c.preS c.j.Same w.Rep
-      w.Bl w.Rd w.Wr w.segs w.At →
+      w.Bl w.Rd w.Wr w.segs w.At ∧
     TrampSinkPart c.rt Sd c.T c.hoJob x.L x.O x.steps c.hoArgs.Jc c.cellsF σc lines c.H m c.J w (own w)
 
-/-- **`Call.HoTramp` from its two parts**, for one own code `own w` of each realization `w`. -/
+/-- **The hand-over's claims' stacks are inside `drain`'s scratch stack** (`ClaimsPlaced` at its job; gap F3). -/
+def Call.HoClaimsPlaced (c : Call) (Sd : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) :
+    Prop :=
+  ClaimsPlaced Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell c.hoArgs.Jc σc lines c.H m
+
+/-- **`Call.HoTramp` from its two parts**, for the own code `own w` of the route's realization `w`. CONDITIONAL on
+`Call.HoClaimsPlaced` (gap F3). -/
 theorem Call.HoTramp.of_parts {Sd : Nat} {x : HoLinW} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
     {m : MachineData} {own : SinkW x.Loc → Own x.Loc} (ho : c.HoTrampOwn Sd x σc lines m own)
-    (hs : c.HoTrampSink Sd x σc lines m own) : c.HoTramp Sd x σc lines m :=
-  fun w sk ↦ ⟨own w, TrampSteps.of_parts sk (ho w sk) (hs w sk)⟩
+    (hs : c.HoTrampSink Sd x σc lines m own) (hpl : c.HoClaimsPlaced Sd σc lines m) :
+    c.HoTramp Sd x σc lines m :=
+  let ⟨w, sk, hw⟩ := hs
+  ⟨w, own w, TrampSteps.of_parts sk (ho w sk) hw hpl, (ho w sk).heapOk⟩
 
 end
 

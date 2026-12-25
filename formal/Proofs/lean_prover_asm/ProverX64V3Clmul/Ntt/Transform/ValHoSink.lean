@@ -140,7 +140,7 @@ theorem Call.ho_mJH (h : Pre c) {Sd w0 : Nat} {σc : RtState} {lines : Nat → B
     {e0 : DataMem} (hH : c.HoHead Sd d0)
     (hD : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] lines c.m0 d0)
     (hSO : SameOutside e0 d0.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
-      ¬ NewLive c.σ σc c.T c.sc.lines lines p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
+      ¬ (NewLive c.σ σc c.T c.sc.lines lines p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d0.dmem p)) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
     (hJH : JobHeap σc c.T c.sc.tbs c.sc.off lines c.H d0.dmem)
     (hI : HeadInv hoK (c.kctx w0) σc lines d0) (hStk : c.KitStk hoK (c.kctx w0) d0)
     (hs1 : SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0)) :
@@ -160,7 +160,7 @@ theorem Call.ho_mJH (h : Pre c) {Sd w0 : Nat} {σc : RtState} {lines : Nat → B
     rcases h1 with ⟨h2, h3⟩ | h2 | h2
     · rcases c.heapHead_offZ h hJH hq n1 n3 with h4 | h4
       · exact h4 h2
-      · exact h3 h4
+      · exact h3 ⟨h4, hq⟩
     · obtain ⟨b, hb, hin⟩ := hq
       rcases h2 with h2 | h2 | h2
       · exact hH.heapArg q ⟨b, hb, hin⟩ (.inr (.inr (.inr (.inr h2))))
@@ -220,7 +220,7 @@ theorem Call.hoRun_inl (h : Pre c) (hnf : c.plan.fusesRows = false) (hcomp : c.j
     (hv : HandOver.hoVal c.hoArgs c.hoN
       (fun q ↦ InRange (c.kctx 0).base 16 q ∨ InRange (c.kctx 0).lo ((c.kctx 0).S - 8) q) σc lines σ' lines' m m')
     (hpre : c.hoPre m.dmem) : c.HoRun σc lines σ' lines' m m' := by
-  obtain ⟨⟨dd, hdd, hso⟩, hjh, hold, hnl, -⟩ := hv
+  obtain ⟨⟨dd, hdd, hso⟩, hjh, hold, -⟩ := hv
   obtain ⟨-, ⟨-, hw⟩, hoff⟩ := hpre
   have hmem : winRegion c.a.w c.a.numNtts c.a.windowRows ∈ c.hoArgs.rs := Call.win_rs
   have he : loopEff c.hoArgs.body ⟨0, c.hoN, 0⟩ m.dmem = runClaims c.hoEff [⟨0, c.hoN, 0⟩] m.dmem := by
@@ -232,8 +232,8 @@ theorem Call.hoRun_inl (h : Pre c) (hnf : c.plan.fusesRows = false) (hcomp : c.j
     rw [c.lr_kL hnf]
     rfl
   have ht : Tiles c.T 0 c.hoN [⟨0, c.hoN, 0⟩] := ⟨rfl, hpos, le_refl _, h.T_pos, le_refl _⟩
-  refine ⟨⟨⟨[⟨0, c.hoN, 0⟩], [⟨0, c.hoN, 0⟩], dd, ht, List.Perm.refl _, he ▸ hdd, fun q hq ↦ hso q fun h1 ↦ ?_⟩,
-    hjh, hnl⟩, hold⟩
+  refine ⟨⟨[⟨0, c.hoN, 0⟩], [⟨0, c.hoN, 0⟩], dd, ht, List.Perm.refl _, he ▸ hdd, fun q hq ↦ hso q fun h1 ↦ ?_⟩,
+    hjh, hold⟩
   rcases h1 with (h2 | h2) | h2
   · change InRange (c.kctx w0).base 16 q at h2
     have hf : hoK.fsz = 640 := rfl
@@ -274,7 +274,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hD2 := c.ho_dispatchRt h hF hH hd hI hStk hA
   obtain ⟨m, m', hv, -, hE⟩ := hA.eff
-  obtain ⟨⟨⟨cs, π, dd, ht, hp, hdd, hso⟩, hjh', hnl⟩, hOld⟩ :=
+  obtain ⟨⟨cs, π, dd, ht, hp, hdd, hso⟩, hjh', hOld⟩ :=
     hpath m m' hv (hH.pubAt hI hE.s1 hE.f1 hE.k1).1
   obtain ⟨hready, hfit⟩ := c.ho_entryReady h hnf hH hI hE.s1 hE.f1 hE.k1
   have hn : c.hoN = c.a.windowRows / 2 ^ c.kL := by
@@ -388,7 +388,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
     exact runClaims_get_off hx.hw (fun cl hw ↦ hJ (hx.hWJ cl q hw)) hB π m.dmem
   -- the head holds `e0`'s bytes off what the dispatches may write
   have d0e0 : ∀ q, ¬ c.Wr q → q ≠ c.itA → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
-      NewLive c.σ σc c.T c.sc.lines lines q) → d0.dmem.get? q = e0.get? q := fun q hw hit hq ↦
+      (NewLive c.σ σc c.T c.sc.lines lines q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d0.dmem q)) → d0.dmem.get? q = e0.get? q := fun q hw hit hq ↦
     hSO0 q fun h1 ↦ h1.elim (fun ⟨h2, h3⟩ ↦ hq.elim (· h2) h3) fun h2 ↦ h2.elim hw hit
   have eqS : c.H m'.dmem = c.H st.data.dmem := h.heapReads _ _ fun p hp ↦ by
       rcases hp with hJ | ⟨b, hb, hin⟩
@@ -444,18 +444,10 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
           rw [md0 q hit hs hpm]
           refine d0e0 q hw hit ?_
           by_cases hDM : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q
-          · rcases hdm with h1 | ⟨b, hb, hold, hnl', hin⟩
+          · -- a byte of the final heap is in the heap of the claims' memory: excluded here
+            rcases hdm with h1 | ⟨-, b, hb, hin⟩
             · exact absurd hDM h1
-            · by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)
-              · exact .inr ⟨b, hbc.1, hold, hbc.2, hin⟩
-              · exfalso
-                have hnew : b ∉ σc.live ∨ ∃ i < c.T, b = lineBlock (lines i) := by
-                  by_cases h1 : b ∈ σc.live
-                  · exact .inr (Classical.byContradiction fun hn ↦ hbc ⟨h1, fun i hi he ↦ hn ⟨i, hi, he⟩⟩)
-                  · exact .inl h1
-                rcases hnl b hb hnew with h2 | ⟨i, hi, he⟩
-                · exact hJHd (.inr ⟨b, by rw [← eHd]; exact h2, hin⟩)
-                · exact hnl' i hi he
+            · exact absurd (.inr ⟨b, by rw [← eHd, eqS]; exact hb, hin⟩) hJHd
           · exact .inl hDM
     · -- the heap's blocks at the end: off the pool's memory
       intro b hb q hin hpm
@@ -500,11 +492,10 @@ theorem Call.ho_done (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff)
 
 /-- **The hand-over's segment with its end's sink part discharged** (`Call.seg_hoE` with `hDone` from
 `Call.ho_done`, `hfin` from `Call.ho_fin`, `hcomp` and `hst` from the call's sink facts `Call.Of`). Remaining:
-`Call.seg_hoK`'s named hypotheses, among them the OPEN premise `DrainSpecLinearizable03` (held draft 03, which
-gives `HeapOld` of `drain`'s one run). -/
+`Call.seg_hoK`'s named hypotheses, among them `drain`'s contract `DrainSpecLinearizable`. -/
 theorem Call.seg_hoD {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -516,7 +507,7 @@ theorem Call.seg_hoD {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
