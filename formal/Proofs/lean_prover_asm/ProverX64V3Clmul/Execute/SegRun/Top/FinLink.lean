@@ -205,19 +205,26 @@ theorem FinEnv.roSite {c : Ctx} {σ : RtState} {d : DataMem} (E : FinEnv c σ d)
 /-- **`FinEnv` at `AtFin`**, carried from the entry's precondition: `finish`'s regions are none of
 what the call may change (`Sofar.same`: the runtime's, the stack, the writes `W`, the bytes
 `segments::run`'s blocks `bl0` hold, unmapped bytes; `SegRunPre.segRo`) but `TABLE`'s memory, which
-`htb` excludes for the table at `AtFin`; the runtime owns none of them (`Sofar.own`). -/
+`htb` excludes for the table at `AtFin` (`OffTable`, as `RunEnv.roTable` for `roData`; `TABLE` and
+its blocks not wrapping, `Sofar.table`); the runtime owns none of them (`Sofar.own`). -/
 theorem AtFin.finEnv (h : AtFin c s t yp p n es' bl own σ tb st)
     (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    (htb : ∀ r ∈ finishRoRegions, ∀ q, InRange r.1 r.2 q → ¬ TableMem tb q) :
+    (htb : OffTable tb finishRoRegions) :
     FinEnv c σ st.data.dmem := by
   have so := h.base.sofar
   have key : ∀ r ∈ finishRoRegions, ∀ q, InRange r.1 r.2 q →
       st.data.dmem.get? q = c.m0.dmem.get? q ∧ ¬ σ.own q := by
     intro r hr q hq
-    obtain ⟨hm, -, -, hx⟩ := h0.segRo.2.1 r (finishRoRegions_sub r hr)
+    obtain ⟨hm, hn, -, hx⟩ := h0.segRo.2.1 r (finishRoRegions_sub r hr)
     have e : q = r.1 + BitVec.ofNat 64 (q - r.1).toNat := by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
     have hi : (q - r.1).toNat < r.2 := hq
+    have htm : ¬ TableMem tb q := by
+      have hd := (so.table c.tb0 h0.table.1).1
+      rintro (h1 | ⟨hh, rfl, b, hb, hin⟩)
+      · exact NativeRustcX64.Apart.not_inRange (htb r hr).1 hn hd.2.1 hi (by rw [← e]; exact h1)
+      · exact NativeRustcX64.Apart.not_inRange ((htb r hr).2 hh rfl b hb) hn
+          (hd.2.2.2.2.2.2.2.1 b hb).2.2 hi (by rw [← e]; exact hin)
     obtain ⟨hscr, hown0, hww, -, hew, -⟩ := hx _ hi
     have hmq := hm _ hi
     rw [← e] at hscr hown0 hww hew hmq
@@ -234,7 +241,7 @@ theorem AtFin.finEnv (h : AtFin c s t yp p n es' bl own σ tb st)
         omega
       · exact hww h1
       · exact hew h1
-      · exact htb r hr q hq h1
+      · exact htm h1
       · exact hnone h1
     · rcases so.own q ho with h1 | h1 | ⟨r', hr', hq'⟩
       · exact hown0 h1
