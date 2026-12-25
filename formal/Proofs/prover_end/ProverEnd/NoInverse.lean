@@ -47,7 +47,8 @@ def padded (input : PublicInput) : Execution onePc :=
 
 /-- **`padded input` is a valid execution** of `onePc`: its memory holds the public input, and at
 `logSize = 0` the initial state is the final one, reached in zero steps. -/
-theorem validExecution_padded (input : PublicInput) : ValidExecution onePc input (padded input) := by
+theorem validExecution_padded (input : PublicInput) :
+    ValidExecution onePc input (padded input) := by
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩
   · show minLogMem ≤ 2
     decide
@@ -97,7 +98,7 @@ theorem cell2_of_execute {input : PublicInput} {adv : Exec.Advice} {t : Executio
   simp only [Exec.execute, Exec.bind_ok] at h
   obtain ⟨C, hC, h⟩ := h
   have h1 : C.ops.size = 1 := (Exec.ctx_of_spec hC).1
-  split_ifs at h with hmf
+  split_ifs at h
   · simp [Exec.bind_ok] at h
   simp only [Exec.bind_ok] at h
   obtain ⟨mem, hmem, s, hloop, h⟩ := h

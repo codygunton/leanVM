@@ -9,10 +9,11 @@ import LeanVM.Prover.Witness
 # The end statement's bytes on the machine's own inputs
 
 `ProveCorrect` (`Bridge/ProverAsm/Statement/Prove.lean`) is stated per input `x` (a program, an
-advice, a public input and a rate), the bytes of its `OK` status being `Input.proof`: the statement's
-prover over Keccak-f[1600] in `Id`, a fixed permutation. This module reads that statement on the
-execution `Exec.execute` gives the input, without a total map from arbitrary completeness choices
-to machine inputs (an execution need not come from any advice):
+advice, a public input and a rate), the bytes of its `OK` status being `Input.proof`: the
+statement's prover over Keccak-f[1600] in `Id`, a fixed permutation. This module reads that
+statement on the execution `Exec.execute` gives the input, without a total map from arbitrary
+completeness choices to machine inputs (an execution need not come from any advice,
+`ProverEnd/NoInverse.lean`):
 
 * `choiceOf x t`: the completeness choice of `x`'s program, public input and rate at the execution
   `t` that `Exec.execute` gives `x`;

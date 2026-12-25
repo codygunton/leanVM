@@ -19,8 +19,8 @@ input through `ProveCorrect` (`ProverEnd/Machine.lean`).
 * `machineRefines_honest_iff`: `MachineRefines bytes honestScriptOf` is exactly that the bytes of
   every valid choice are `LeanVM.Prover.prove` over Keccak-f[1600] in `Id`.
 
-`modelCompleteness` at `honestScriptOf` is the random-permutation experiment's bound; it says nothing
-of a fixed permutation. No map from arbitrary choices to the machine's inputs is assumed: an
+`modelCompleteness` at `honestScriptOf` is the random-permutation experiment's bound; it says
+nothing of a fixed permutation. No map from arbitrary choices to the machine's inputs is assumed: an
 execution need not come from any advice (`ProverEnd/Machine.lean`).
 -/
 
