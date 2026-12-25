@@ -20,15 +20,15 @@ namespace ProverAsm.Witness.EntryImg
 
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.X64
 
-/-- The labels of the entries' premises: the three `@DTPOFF`s, the `tls_index`es, the statics, the read-only and the
+/-- The labels of the entries' premises: the four `@DTPOFF`s, the `tls_index`es, the statics, the read-only and the
 relocated tables. -/
 def secLabels : List Label :=
-  [workerIdDtpoffLabel, inTaskDtpoffLabel, keysDtpoffLabel] ++ (tlsIndexSyms ++
+  [scratchDtpoffLabel, workerIdDtpoffLabel, inTaskDtpoffLabel, keysDtpoffLabel] ++ (tlsIndexSyms ++
     ((List.range 13).map (fun i ↦ (dat i).1) ++ (roSecs.map (·.1) ++ proverRelro.map (·.1))))
 
 /-- Their addresses. -/
 def secAddrs : List Nat :=
-  [0x40, 0x60, 0x80] ++ ((List.range 9).map tlsAddr ++
+  [0, 0x40, 0x60, 0x80] ++ ((List.range 9).map tlsAddr ++
     ((List.range 13).map datAddr ++ ((List.range roSecs.length).map roAddr ++
       (List.range proverRelro.length).map relAddr)))
 

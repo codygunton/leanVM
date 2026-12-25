@@ -130,7 +130,7 @@ theorem labelPlan : @LabelPlan jlabels := by
   have hl := @LabelsAt.right jlabels _ _ _ _ h4 (by rw [List.length_map, List.length_map, List.length_range])
   refine @LabelPlan.mk jlabels (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hr rfl j hj)
     (fun j hj ↦ @LabelsAt.map jlabels _ _ _ _ _ hl rfl j hj) (fun j hj ↦ ?_) (fun i hi ↦ ?_)
-    (h1 0 (by decide)) (h1 1 (by decide)) (h1 2 (by decide)) jhost_got
+    (h1 0 (by decide)) (h1 1 (by decide)) (h1 2 (by decide)) (h1 3 (by decide)) jhost_got
   · have hh := ht j hj
     have hj9 : j < 9 := tls_length ▸ hj
     have e : ((List.range 9).map tlsAddr).getD j 0 = tlsAddr j := by

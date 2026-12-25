@@ -184,14 +184,15 @@ abbrev wpJ : BitVec 64 := BitVec.ofNat 64 0x10000320
 
 /-! ## The labels -/
 
-/-- **What the proofs ask of the labels**: each table, static and `tls_index` at its address above, the three
-`@DTPOFF`s of the dispatcher's thread-locals at their places in the block `tb0`, and the runtime's GOT slots at
-`0xA000`. -/
+/-- **What the proofs ask of the labels**: each table, static and `tls_index` at its address above, the four
+`@DTPOFF`s of the dispatcher's thread-locals at their places in the block `tb0` (`SCRATCH` at its start), and the
+runtime's GOT slots at `0xA000`. -/
 structure LabelPlan [Kraken.Labels] : Prop where
   ro : ∀ j (hj : j < roSecs.length), addrOf roSecs[j].1 = BitVec.ofNat 64 (roAddr j)
   rel : ∀ j (hj : j < proverRelro.length), addrOf proverRelro[j].1 = BitVec.ofNat 64 (relAddr j)
   tls : ∀ j (hj : j < tlsIndexSyms.length), addrOf tlsIndexSyms[j] = BitVec.ofNat 64 (tlsAddr j)
   dat : ∀ i < 13, addrOf (dat i).1 = BitVec.ofNat 64 (datAddr i)
+  scratch : addrOf scratchDtpoffLabel = BitVec.ofNat 64 0
   workerId : addrOf workerIdDtpoffLabel = BitVec.ofNat 64 0x40
   inTask : addrOf inTaskDtpoffLabel = BitVec.ofNat 64 0x60
   keys : (Kraken.label! keysDtpoffLabel).toBitVec = BitVec.ofNat 64 0x80

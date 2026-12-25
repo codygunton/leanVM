@@ -12,7 +12,9 @@ public import ProverAsm.Runtime.Ranges
 loaded binary's bytes (`ImageData`), and `EntryPre` with the image premise `EntryImg`, which holds the runtime's
 contracts (`RuntimeContracts`), its precondition (`RtPre`) and the statics (`StaticsOk`). `Premises r S Sw n unit`
 is all of these at one state, with an input of one instruction, a buffer of one unit, `n` bytes of stack and the
-statics' memory `MJ r`, and that `MJ r` is the least memory `StaticsOk` admits there.
+statics' memory `MJ r`, and that `MJ r` is the least memory `StaticsOk` admits there. `WORKER_ID` and `SCRATCH` are
+at the linked addresses, as in the end statements (`hostWorkerCell`, `hostScratchOff`: on `jhost` at `0x40` and `0` in
+the dispatcher's block, so a negative or wrapping offset is not shown).
 
 On the witness's host `jhost`, for every `S`, `Sw` and `frames` with `S + frames ≤ 2 ^ 30`, for `prove` (`unit = 1`) and
 `execute` (`unit = 8`):
@@ -307,17 +309,23 @@ structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
   rate : xJ.rho < 2 ^ 32
   /-- The loaded binary's bytes are in memory. -/
   image : ImageData (mJ r)
-  /-- The entry's premise, with the image premise and the runtime's contracts and precondition. -/
-  pre : EntryPre S Sw n unit wrt tb0 cell0 0
-    (ProverAsm.Statement.X64.EntryImg tb0 cell0 0 (MJ r) (LvJ r) n unit RJ bufJ 1) xJ RJ (σJ r).own bufJ 1 (mJ r) 0
+  /-- The entry's premise, with the image premise and the runtime's contracts and precondition, `WORKER_ID` and
+  `SCRATCH` at the linked addresses. -/
+  pre : EntryPre S Sw n unit wrt tb0 (hostWorkerCell tb0) hostScratchOff
+    (ProverAsm.Statement.X64.EntryImg tb0 (hostWorkerCell tb0) hostScratchOff (MJ r) (LvJ r) n unit RJ bufJ 1)
+    xJ RJ (σJ r).own bufJ 1 (mJ r) 0
   /-- The statics' memory is the least. -/
-  least : ∀ M : BitVec 64 → Prop, StaticsOk (σJ r) tb0 cell0 0 M (mJ r).dmem → ∀ p, MJ r p → M p
+  least : ∀ M : BitVec 64 → Prop, StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mJ r).dmem →
+    ∀ p, MJ r p → M p
 
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
 (`RuntimeContracts`, the one premise on the host's code), on both paths. -/
 theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 cell0 0) : Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least P h⟩
+  have ec := workerCell_eq P
+  have eo := scratchOff_eq P
+  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least P (by rw [ec, eo] at h; exact h)⟩
+  rw [ec, eo]
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,

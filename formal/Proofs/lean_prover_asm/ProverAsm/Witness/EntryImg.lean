@@ -433,11 +433,17 @@ theorem poolUninit (P : LabelPlan) : PoolUninit (mem false) :=
   ⟨3, ⟨mapped_at (hold_poolF P) 8 4 (by decide), (wordOf_at (hold_poolF P) 8 4 (by decide)).trans (by decide +kernel)⟩,
     by decide⟩
 
+/-- The dispatcher's `WORKER_ID` is at the linked address. -/
+theorem workerCell_eq (P : LabelPlan) : hostWorkerCell tb0 = cell0 := congrArg (tb0 + ·) P.workerId
+
+/-- `SCRATCH` is at the linked offset. -/
+theorem scratchOff_eq (P : LabelPlan) : hostScratchOff = 0 := (congrArg BitVec.toNat P.scratch).trans (by decide)
+
 theorem staticsOk_fresh (P : LabelPlan) : StaticsOk (σJ false) tb0 cell0 0 (MJ false) (mem false) := by
   unfold StaticsOk
   exact ⟨.inl (fresh_of P (.inl rfl)),
-    .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel), lineJ, tlsScratch,
-      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+    .inl ⟨poolUninit P, fresh_of P (.inl rfl), tlsWord 0x40 8 0 (by decide) (by decide +kernel),
+      by unfold NoWrap; decide, lineJ, tlsScratch, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     gPowTables P, fun _ h ↦ (noBlocks P h).elim, .inl (fresh_of P (.inl rfl)), noPanic P, inTaskWord P, keysMapped P,
     keysNoWrap P, fun _ h ↦ Or.inl h⟩
 

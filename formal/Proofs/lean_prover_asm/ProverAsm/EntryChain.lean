@@ -251,8 +251,8 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦
         himg topo_mem i (by unfold topoBytes at hi; omega)⟩
-  · rcases hpool with ⟨hu, hf, hw, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
-    · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, line, fun i hi ↦ ?_, hl⟩
+  · rcases hpool with ⟨hu, hf, hw, hcn, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
+    · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, hcn, line, fun i hi ↦ ?_, hl⟩
       · obtain ⟨s, hs, hs0⟩ := hu
         exact ⟨s, wordAt_of_agree hs ((himg pool_mem).sub (k := 8) (by omega)), hs0⟩
       obtain ⟨h1, h2, h3, h4⟩ := hts i hi
@@ -291,6 +291,34 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
   · rcases hdlog with h | ⟨h, hD, hDM⟩
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨h, hD.of_agree hk (himg dlog_mem) (fun r hr ↦ agree_of_mem hM hDM hr), hDM⟩
+
+/-! ## The linked addresses
+
+The end statements take `WORKER_ID` at `hostWorkerCell tb` and `SCRATCH` at `hostScratchOff`. So `transform`'s and
+the commitment's `ScratchDtpoff` holds with no premise (`scratchDtpoff_of_host`), and so does what `PoolReadyCore`
+states of `WORKER_ID`'s address (`hostWorkerCell_eq`, `StaticsOk.cell_noWrap`), also for a pool that the call itself
+sets up. -/
+
+/-- **`SCRATCH` is at the offset that the code adds.** -/
+theorem scratchDtpoff_host : ScratchDtpoff hostScratchOff := by
+  unfold ScratchDtpoff hostScratchOff
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- `scratchDtpoff_host` for the workers' scratches of a pool whose offset is the linked one. -/
+theorem scratchDtpoff_of_host {sc : Commit.X64.Scratches} (h : sc.off = hostScratchOff) : ScratchDtpoff sc.off := by
+  rw [h]
+  exact scratchDtpoff_host
+
+/-- **`WORKER_ID` is where `PoolReadyCore` states it**, for a pool whose worker `0` has its block at `tb`. -/
+theorem hostWorkerCell_eq {tb : BitVec 64} {sc : Commit.X64.Scratches} (h : sc.tbs 0 = tb) :
+    hostWorkerCell tb = sc.tbs 0 + addrOf workerIdDtpoffLabel := by
+  subst h
+  rfl
+
+/-- **`WORKER_ID` does not wrap around**, the pool set up or not. -/
+theorem StaticsOk.cell_noWrap {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
+    (h : StaticsOk σ tb cell off M d) : NoWrap cell 8 :=
+  h.2.1.elim (fun h ↦ h.2.2.2.1) fun ⟨_, _, _, _, _, _, hr, _⟩ ↦ hr.2.2.2.2.2.1
 
 /-! ## The `SCRATCH` cells off the GOT
 
