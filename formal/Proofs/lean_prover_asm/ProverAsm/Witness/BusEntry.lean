@@ -506,20 +506,8 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
   have honce : ¬ WordAt dmE (onceAddr 0x5000 0) 4 0 := by
     rintro ⟨-, hz⟩
     exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ honce (fun _ h ↦ h) addrE_topology
-    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
-    (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
-    by unfold NoWrap; decide, List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
-      obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩, cellsGotE⟩
-  · rw [addrE_topology]
-    exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rw [addrE_topology]
-    exact ⟨mapped_of (holdE 1 (by decide)) 8 (by decide), (word0E 1 (by decide) 8 (by decide)).trans (by decide)⟩
-  · rw [addrE_topology]
-    exact ⟨mapped_of (holdE 2 (by decide)) 4 (by decide), (word0E 2 (by decide) 4 (by decide)).trans (by decide)⟩
-  · unfold PoolAt
+  have hat : PoolAt 0x4000 0x5000 1 dmE := by
+    unfold PoolAt
     rw [addrE_pool]
     have hp := mapped_of (holdE 5 (by decide)) 640 (by decide)
     have hw := mapped_of (holdE 6 (by decide)) 24 (by decide)
@@ -540,6 +528,20 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
       exact wordAtE 8 (by decide) rfl rfl (by decide)
+  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := id hat
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun _ ↦ poolPre_one (g := 0x91000) hat honce (fun _ h ↦ h) addrE_topology
+    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
+    (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
+    by unfold NoWrap; decide, fun _ ↦ ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩, ProverAsm.Witness.TranscriptTier.mapped_pool hw0 hw1, hpan⟩, cellsGotE⟩
+  · rw [addrE_topology]
+    exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rw [addrE_topology]
+    exact ⟨mapped_of (holdE 1 (by decide)) 8 (by decide), (word0E 1 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rw [addrE_topology]
+    exact ⟨mapped_of (holdE 2 (by decide)) 4 (by decide), (word0E 2 (by decide) 4 (by decide)).trans (by decide)⟩
 
 /-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))
@@ -584,7 +586,7 @@ theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List 
   rw [SharedApart, hd]
   have hpc : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
   have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by
-    rintro q (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+    rintro q ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
     · exact .inl hq
     · exact .inr hq
     · obtain rfl : j = 0 := by omega
@@ -617,7 +619,7 @@ theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List 
 /-- The pool's memory is the `Pool` at `0x4000` and its worker at `0x5000`: the worker is not started (no parker
 word). -/
 theorem poolMemE_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmE q) : InRegions poolLay q := by
-  rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
+  rcases h with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
   · obtain rfl : j = 0 := by omega

@@ -328,7 +328,7 @@ structure Premises [Host] (r : Bool) (S Sw n unit : Nat) : Prop where
 theorem premises_of [Host] (P : LabelPlan) (r : Bool) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
     Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least P h⟩
+  refine ⟨validInput, by decide, imageData P rfl, ?_, fun M h ↦ staticsOk_least h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,

@@ -450,21 +450,8 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     rintro ⟨-, hz⟩
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
       (by decide)
-  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
-    (fun _ h ↦ h) addr_topology addr_pool
-    (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
-    (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
-    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
-    by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by
-      obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩, cellsGot⟩
-  · rw [addr_topology]
-    exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
-  · rw [addr_topology]
-    exact ⟨hw 1 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
-  · rw [addr_topology]
-    exact ⟨hw 2 (by decide) 4 (by decide), (wordOf_hold 0 (by decide) 2 (by decide) (by decide)).trans (by decide)⟩
-  · unfold PoolAt
+  have hat : PoolAt 0x4000 0x5000 1 dm := by
+    unfold PoolAt
     rw [addr_pool]
     have hp := hw 5 (by decide) 640 (by decide)
     have hq := hw 6 (by decide) 24 (by decide)
@@ -492,6 +479,21 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
       exact ⟨mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide),
         (wordOf_hold 16 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
+  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := id hat
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun _ ↦ ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) hat honce
+    (fun _ h ↦ h) addr_topology addr_pool
+    (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
+    (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
+    (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
+    by unfold NoWrap; decide, fun _ ↦ ⟨by decide, by decide, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩, ProverAsm.Witness.TranscriptTier.mapped_pool hw0 hw1, hpan⟩, cellsGot⟩
+  · rw [addr_topology]
+    exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
+  · rw [addr_topology]
+    exact ⟨hw 1 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
+  · rw [addr_topology]
+    exact ⟨hw 2 (by decide) 4 (by decide), (wordOf_hold 0 (by decide) 2 (by decide) (by decide)).trans (by decide)⟩
 
 theorem scratchPre (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ scW.regions 1, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
@@ -719,7 +721,7 @@ theorem not_inRegions {q : BitVec 64} (hq : q.toNat < 0x6500) (rs : List (BitVec
 theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x4000 0x5000 1 tbW 0x6000 dm q) :
     q.toNat < 0x6500 := by
   unfold Statement.TranscriptTier.GrindShared DispatchShared DispatchStatics PoolMem at h
-  rcases h with (((h | h | ⟨i, hi, hw, -⟩) | h | h | h) | h | h | h | h)
+  rcases h with ((⟨-, h | h | ⟨i, hi, hw, -⟩⟩ | h | h | h) | h | h | h | h)
   all_goals first
     | exact inRange_lt h (by decide)
     | (obtain rfl : i = 0 := by omega
@@ -729,7 +731,7 @@ theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x40
 /-- What a dispatch reads is below `0x6500`. -/
 theorem reads_lt {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) : q.toNat < 0x6500 := by
   unfold DispatchReads PoolMem at h
-  rcases h with ((h | h | ⟨i, hi, hw, -⟩) | h | h | h | h)
+  rcases h with (⟨-, h | h | ⟨i, hi, hw, -⟩⟩ | h | h | h | h)
   all_goals first
     | exact inRange_lt h (by decide)
     | (obtain rfl : i = 0 := by omega
@@ -742,7 +744,7 @@ theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) :
     ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) := by
   rw [addr_topology, addr_pool, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
-  rcases hp with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
+  rcases hp with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · simp only [InRange, poolBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · simp only [InRange, workerBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · obtain rfl : j = 0 := by omega

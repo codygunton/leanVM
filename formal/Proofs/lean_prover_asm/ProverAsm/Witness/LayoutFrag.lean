@@ -43,7 +43,7 @@ abbrev poolL : BitVec 64 := 0x30000000
 
 /-- The pool's memory: the `Pool` alone (no worker). -/
 theorem poolMemL_in {d : DataMem} {q : BitVec 64} (h : PoolMem poolL 0 0 d q) : InRegions [(poolL, 640)] q := by
-  rcases h with h | h | ⟨j, hj, -⟩
+  rcases h with ⟨-, h | h | ⟨j, hj, -⟩⟩
   · exact ⟨_, List.mem_singleton_self _, h⟩
   · simp [InRange, workerBytes] at h
   · omega

@@ -13,9 +13,9 @@ with an input, an output buffer and any `n ≤ 2 ^ 30` bytes of stack:
 - `entryImg_ready`: the pool is between two dispatches (`PoolReady`), of one worker, the dispatcher, its blocks live
   heap blocks; every other static has not changed.
 
-The statics' memory is `MJ r`: the dispatcher's thread-local cells, and on the ready path the pool's memory.
-`staticsOk_least`: no smaller memory meets `StaticsOk` at these states, whatever pool, worker count and scratches one
-names there (the memory determines them).
+The statics' memory is `MJ r`: the dispatcher's thread-local cells, and on the ready path the pool's memory,
+which is empty with one worker (`PoolMem`). `staticsOk_least`: no smaller memory meets `StaticsOk` at these states.
+A pool of two workers or more is not shown here.
 
 The labels are any that meet `LabelPlan`; `EntryImg/Host.lean`'s host has some (`labelPlan`).
 -/
@@ -260,7 +260,7 @@ theorem once_ne {r : Bool} : ¬ ProverAsm.Runtime.WordAt (mem r) (onceAddr wpJ 0
 /-- The pool's memory: the `Pool` and its workers' array. -/
 theorem poolMem_cases {r : Bool} {q : BitVec 64} (h : PoolMem poolJ wpJ 1 (mem r) q) :
     InRange poolJ poolBytes q ∨ InRange wpJ (workerBytes * 1) q := by
-  rcases h with h | h | ⟨i, hi, hz, -⟩
+  rcases h with ⟨-, h | h | ⟨i, hi, hz, -⟩⟩
   · exact .inl h
   · exact .inr h
   · obtain rfl : i = 0 := by omega
@@ -666,11 +666,11 @@ theorem poolPre (P : LabelPlan) :
 /-- The ready path: the pool between two dispatches, of one worker. -/
 theorem poolReadyCore (P : LabelPlan) :
     ProverAsm.Statement.Commit.X64.PoolReadyCore (σJ true) 1 poolJ wpJ (hostWorkerCell tb0) scJ (mem true) :=
-  ⟨topologyAt P, poolPre P, ⟨0, workerWord P, Nat.one_pos⟩, tlsScratch P,
-    rfl, workerNoWrap P, List.mem_cons_self,
+  ⟨topologyAt P, fun _ ↦ poolPre P, ⟨0, workerWord P, Nat.one_pos⟩, tlsScratch P,
+    rfl, workerNoWrap P, fun _ ↦ ⟨List.mem_cons_self,
     List.mem_cons_of_mem _ (List.mem_singleton_self _), fun i hi h0 ↦ by
       obtain rfl : i = 0 := by omega
-      exact absurd h0 once_ne⟩
+      exact absurd h0 once_ne⟩, ProverAsm.Witness.TranscriptTier.mapped_pool (pool_word P) (pool_once P), noPanic P⟩
 
 /-- The pool ready for a call that dispatches: the dispatcher's `SCRATCH` cell is apart from the GOT slots too. -/
 theorem poolReady (P : LabelPlan) :
@@ -713,24 +713,12 @@ theorem staticsOk (P : LabelPlan) (r : Bool) :
   | true => exact staticsOk_ready P
 
 /-- **`MJ r` is the least statics' memory** at the state of the path `r`: every `M` that `StaticsOk` admits there holds
-it. On the fresh path `StaticsOk` always asks for the thread-local cells. On the ready path it also asks for the memory
-of the pool it names, and `POOL`, `TOPOLOGY` and the `Pool` name `poolJ`, `wpJ` and one worker. -/
-theorem staticsOk_least (P : LabelPlan) {r : Bool} {M : BitVec 64 → Prop}
+it. `StaticsOk` always asks for the thread-local cells, and a pool of one worker has no memory (`PoolMem`). -/
+theorem staticsOk_least {r : Bool} {M : BitVec 64 → Prop}
     (h : StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff M (mem r)) : ∀ p, MJ r p → M p := by
-  obtain ⟨-, hpool, -, -, -, -, -, -, -, -, -, htls⟩ := h
-  rintro p (hp | ⟨rfl, hp⟩)
-  · exact htls p hp
-  rcases hpool with ⟨⟨s, hs, hs0⟩, -⟩ | ⟨T, pool, wp, sc, -, -, ⟨⟨perf, eff, h1, h2, -, hT, -⟩, hpp, -⟩, -, hM⟩
-  · exact absurd (hs.2.symm.trans (pool_once P).2) hs0
-  · obtain ⟨hp1, -, -, -, -, -, -, hw1, -⟩ := hpp.pool
-    obtain rfl : pool = poolJ := BitVec.eq_of_toNat_eq (hp1.2.symm.trans (pool_word P).2)
-    have hwp : ProverAsm.Runtime.WordAt (mem true) (poolJ + BitVec.ofNat 64 576) 8 wpJ.toNat :=
-      poolWord 576 8 _ (by decide) (by decide +kernel)
-    obtain rfl : wp = wpJ := BitVec.eq_of_toNat_eq (hw1.2.symm.trans hwp.2)
-    have e1 : perf = 1 := h1.2.symm.trans (topo_perf P).2
-    have e2 : eff = 0 := h2.2.symm.trans (topo_eff P).2
-    obtain rfl : T = 1 := by omega
-    exact hM p (.inl hp)
+  rintro p (hp | ⟨-, hp⟩)
+  · exact h.2.2.2.2.2.2.2.2.2.2.2 p hp
+  · exact absurd hp.1 (by decide)
 
 /-! ## The premise -/
 
