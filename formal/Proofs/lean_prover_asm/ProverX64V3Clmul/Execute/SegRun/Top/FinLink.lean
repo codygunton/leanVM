@@ -623,6 +623,7 @@ theorem FinEnv.roSite {c : Ctx} {σ : RtState} {d : DataMem} (E : FinEnv c σ d)
     fun i hi hs ↦ cscr i hi ((stk_iff c d _).1 hs), cown,
     fun i hi ↦ gotApart_byte cgot (ProverX64V3Clmul.Hints.inRange_off0 hi), jt, jtl⟩
 
+omit [Host] in
 /-- Table `tb`'s vtable and row layout are among `appendVts` (`Tbl.vtLabel`, `Tbl.kind`). -/
 theorem vt_mem (tb : Tbl) : (tb.vtLabel, tb.kind) ∈ appendVts := by
   cases tb
