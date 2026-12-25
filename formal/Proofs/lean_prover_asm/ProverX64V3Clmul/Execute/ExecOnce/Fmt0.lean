@@ -120,6 +120,13 @@ theorem readOk_frame (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p →
     rw [hx i hi] at this
     omega
 
+omit [Host] in
+/-- The stack below RSP, `s` bytes and the return address, does not wrap: as numbers, so that `omega`
+sees no frame's terms. -/
+theorem stack_noWrap_nat {r s : Nat} (h1 : s ≤ r) (h2 : r + 8 ≤ 2 ^ 64) :
+    r - s + (s + 8) ≤ 2 ^ 64 := by
+  omega
+
 /-- **A read-only area** (its first `n'` bytes) is a `format_inner` call's to read from the frame's
 base. -/
 theorem readOk_area (he : Entry c) {d : MachineData} (hd : rspOf d = c.fr.base)
@@ -131,7 +138,7 @@ theorem readOk_area (he : Entry c) {d : MachineData} (hd : rspOf d = c.fr.base)
         (rspOf c.m0).toNat - (c.S + frameSize) := he.ok.rsp_toNat.2.2.1
     unfold NoWrap
     rw [h3]
-    omega
+    exact stack_noWrap_nat h1 h2
   have hfn : NoWrap c.fr.base (frameSize + 8) := he.ok.frame_clean.1
   unfold ReadOk
   dsimp only
@@ -349,8 +356,8 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
     (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi))
     (fun r b n hr i hi => ⟨fun h => hA.outer r b n hr (by simp [cmp]) i hi (.inl h),
       fun h => hA.outer r b n hr (by simp [cmp]) i hi (he.ok.scratch_out hrsp1 h)⟩)
-  refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := fmt) (p := 10) (by decide),
-    fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
+  refine ⟨hce, fun x hx => (by cases hx), fresh2_none (B := fmt) (p := 10) (by decide),
+    fun q hq => (by cases hq), fun q hq => (by cases hq), fun a ha => ?_, ?_⟩
   · exact ha.elim (fun h => .inl (covered_all (gC_gok [] [] [] E st2.data) hcov h))
       fun h => .inr (.inl h)
   · exact ⟨hdf2, hC.mf, htw, σ'', eb, hrt2, hns⟩
