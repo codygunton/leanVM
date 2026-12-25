@@ -76,24 +76,39 @@ def str (e : Expr) : MetaM String := do
   | .lit (.strVal s) => return s
   | e => throwError "not a string: {e}"
 
-def nat (e : Expr) : MetaM Nat := do
-  match ← whnf e with
+/-- A numeral: a literal, `OfNat.ofNat _ n _`, or a definition whose value is one. Read off the terms, not by
+`whnf`, which an environment imported without its extensions does not take through instances. -/
+partial def nat (e : Expr) : MetaM Nat := do
+  match e with
   | .lit (.natVal n) => return n
-  | e => throwError "not a number: {e}"
+  | .const n _ =>
+    let some (.defnInfo d) := (← getEnv).find? n | throwError "not a number: {e}"
+    nat d.value
+  | _ =>
+    if e.isAppOfArity ``OfNat.ofNat 3 then nat e.appFn!.appArg! else throwError "not a number: {e}"
 
 def strs (e : Expr) : MetaM (List String) := do (← listElems e).mapM str
 
-/-- The label of directive `i` of the list `code`, else `?directive<i>`. -/
-def labelAt (code : Expr) (i : Nat) : MetaM String := do
-  let mut e := code
-  for _ in [0:i] do
-    let c ← whnf e
-    unless c.isAppOfArity ``List.cons 3 do return s!"?directive{i}"
-    e := c.appArg!
-  let c ← whnf e
-  unless c.isAppOfArity ``List.cons 3 do return s!"?directive{i}"
-  let d ← whnf c.appFn!.appArg!
-  if d.isAppOfArity `Kraken.Directive.label 3 then str d.appArg! else return s!"?directive{i}"
+/-- The labels of the ingested function `ns`'s `code` by directive index, from the ingest's kernel-checked facts
+`code[o]? = some (.label l)` (one per label, `RustcIngest/Core.lean`). -/
+def codeLabels (env : Environment) (ns : Name) : MetaM (Std.HashMap Nat String) := do
+  let code := ns ++ `code
+  let mut out := {}
+  for (n, ci) in env.constants.map₁.toList do
+    unless ns.isPrefixOf n do continue
+    let .thmInfo _ := ci | continue
+    let t := ci.type
+    unless t.isAppOfArity ``Eq 3 do continue
+    let lhs := t.appFn!.appArg!
+    let rhs := t.appArg!
+    unless rhs.isAppOfArity ``Option.some 2 && rhs.appArg!.isAppOfArity `Kraken.Directive.label 3 do continue
+    let args := lhs.getAppArgs
+    unless lhs.getAppFn.isConstOf ``GetElem?.getElem? && args.size == 7 && args[5]!.isConstOf code do continue
+    out := out.insert (← nat args[6]!) (← str rhs.appArg!.appArg!)
+  return out
+
+/-- The label of directive `i` in `labels`, else `?directive<i>`. -/
+def labelAt (labels : Std.HashMap Nat String) (i : Nat) : String := labels.getD i s!"?directive{i}"
 
 def jtLine (src : Name) (jt : String) (targets : List String) : String :=
   s!"@jt\t{src}\t{jt}\t{targets.length}\t{" ".intercalate targets}"
@@ -134,19 +149,19 @@ def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
     unless t.isAppOfArity ``Prod.mk 4 do throwError "not a pair: {t}"
     out := out.push (jtLine `ProverX64V3Clmul.Shim.ProgramNew.JumpTablesOk (← str t.appFn!.appArg!)
       (← strs t.appArg!))
-  let mut arms := #[]
-  for i in [0:64] do
-    let a ← str (mkApp (c `ProverAsm.Runtime.fixupsArm) (mkNatLit i))
-    if a.isEmpty then break
-    arms := arms.push a
-  out := out.push (jtLine `ProverAsm.Runtime.JTEntryAt (← str (c `ProverAsm.Runtime.fixupsJT)) arms.toList)
+  -- `fixupsArm i` is `[…].getD i ""`: its list, read off its definition
+  let some (.defnInfo arm) := env.find? `ProverAsm.Runtime.fixupsArm | throwError "no fixupsArm"
+  let arms ← lambdaTelescope arm.value fun _ b ↦ do
+    unless b.isAppOfArity ``List.getD 4 do throwError "fixupsArm is not a List.getD: {b}"
+    strs b.appFn!.appFn!.appArg!
+  out := out.push (jtLine `ProverAsm.Runtime.JTEntryAt (← str (c `ProverAsm.Runtime.fixupsJT)) arms)
   let idx (n : Name) : MetaM (List Nat) := do (← listElems (c n)).mapM nat
+  let opLabels ← codeLabels env `ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp
   out := out.push (jtLine `ProverX64V3Clmul.Shim.DecodeOp.TableAt (← str (c `ProverX64V3Clmul.Shim.DecodeOp.tableLabel))
-    (← (← idx `ProverX64V3Clmul.Shim.DecodeOp.armAt).mapM
-      (labelAt (c `ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code))))
+    ((← idx `ProverX64V3Clmul.Shim.DecodeOp.armAt).map (labelAt opLabels)))
+  let proveLabels ← codeLabels env `ProverX64V3Clmul.Prove.LeanvmProverProve
   out := out.push (jtLine `ProverX64V3Clmul.Shim.JumpTableAt (← str (c `ProverX64V3Clmul.Shim.jumpTableLabel))
-    (← (← idx `ProverX64V3Clmul.Shim.jumpTargets).mapM
-      (labelAt (c `ProverX64V3Clmul.Prove.LeanvmProverProve.code))))
+    ((← idx `ProverX64V3Clmul.Shim.jumpTargets).map (labelAt proveLabels)))
   return out ++ jtLabels env
 
 def main : IO UInt32 := do
