@@ -68,7 +68,7 @@ theorem merge8_low (x y : BitVec 64) :
     rw [← BitVec.getLsbD, ← BitVec.getLsbD]
     simp only [BinOp.apply]
     rw [getLsbD_replaceLow (by decide) _ _ (by omega)]
-    simp [hi, low, Width.bits, BitVec.getLsbD_setWidth]
+    simp [hi, low, Width.bits]
   · simp [hi]
 
 omit [Host] in
@@ -228,7 +228,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
   · -- `h ≠ 0`: the first group
     have hne0 : g 33 ≠ 0#64 := of_decide_eq_false (zE.symm.trans hc.1)
     have hne : hs ≠ [] := fun h => hne0 (by rw [hH.g33, h]; rfl)
-    obtain ⟨-, h35, rfl, hap⟩ := heb.resolve_left fun h => hne0 (by rw [hH.g33, h.1]; rfl)
+    obtain ⟨-, h35, rfl, hap⟩ := heb.resolve_left fun h => hne0 (by rw [hH.g33, h.1])
     have hpc' : st'.pc = Host.addrOf (k + grp0.i) := hpc
     have hW := edgeOk2_within hk1
     have hkm : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -305,27 +305,27 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := grp0) (B := item) (mA := [(42, 16)]) (mB := []) rfl rfl rfl rfl (by rfl))
     ⟨{ toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31⟩
-        ne := hG.ne
-        g33 := hG.g33
-        tLe := Nat.zero_le _
-        j0Le := by decide
-        inN := hN
-        tEq := by rw [List.filter_eq_nil_iff.mpr fun x _ => by simp]; rfl
-        g41 := by
-          show E.base 10 + BitVec.ofInt 64 0 = _
-          rw [Env.base_eq hreg10]
-          simp
-        g42 := by
-          show E.base 10 + BitVec.ofInt 64 16 = _
-          rw [Env.base_eq hreg10]
-          rfl
-        g43 := rfl
-        g44 := hG.g33.trans (by rw [Nat.sub_zero])
-        g45 := rfl
-        g35 := hG.g35
-        evTab := hG.evTab
-        rt := ⟨σ', bl, rtNow_leaf hA hrt hm hW (frame_writes he (more := [(42, 16)]) rfl hA hrt),
-          tabBlk_of_idx hI1 rfl, fun i hi => absurd hi (Nat.not_lt_zero _), atOk_of_idx hI1⟩ },
+       ne := hG.ne
+       g33 := hG.g33
+       tLe := Nat.zero_le _
+       j0Le := by decide
+       inN := hN
+       tEq := by rw [List.filter_eq_nil_iff.mpr fun x _ => by simp]; rfl
+       g41 := by
+         show E.base 10 + BitVec.ofInt 64 0 = _
+         rw [Env.base_eq hreg10]
+         simp
+       g42 := by
+         show E.base 10 + BitVec.ofInt 64 16 = _
+         rw [Env.base_eq hreg10]
+         rfl
+       g43 := rfl
+       g44 := hG.g33.trans (by rw [Nat.sub_zero])
+       g45 := rfl
+       g35 := hG.g35
+       evTab := hG.evTab
+       rt := ⟨σ', bl, rtNow_leaf hA hrt hm hW (frame_writes he (more := [(42, 16)]) rfl hA hrt),
+         tabBlk_of_idx hI1 rfl, fun i hi => absurd hi (Nat.not_lt_zero _), atOk_of_idx hI1⟩ },
       List.length_pos_iff.mpr hG.ne,
       by
         show ((notGrpS 10).eval E).toNat % 2 ^ 16 = _

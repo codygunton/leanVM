@@ -70,10 +70,10 @@ theorem Entry1.of_program [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop}
   refine ⟨hhdr.2.2.1, ?_, hh, ?_⟩
   · unfold NoWrap at hnw
     rcases Nat.eq_zero_or_pos p.decoded.prog.length with h0 | h0
-    · rw [h0]; simpa using Nat.two_pow_pos 64
+    · rw [h0]; simp
     · omega
   · by_cases h0 : p.decoded.hints = []
-    · rw [h0]; simpa using Nat.two_pow_pos 64
+    · rw [h0]; simp
     · obtain ⟨-, -, -, -, -, hlen, hb⟩ := hne h0
       have hpos : 0 < p.decoded.hints.length := List.length_pos_of_ne_nil h0
       have h1 := (hb (p.decoded.hints.length - 1) (by omega)).1
