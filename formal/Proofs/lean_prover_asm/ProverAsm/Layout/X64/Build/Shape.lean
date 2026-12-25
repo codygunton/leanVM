@@ -217,7 +217,7 @@ theorem buildPre_shape_of_layoutOf [Kraken.Labels] {rt : ProverAsm.Runtime.Runti
     (h : LayoutOfFragOk rt S σ loc m m') :
     ShiftsFit (loc.layoutRs m) ∧ TableVars (loc.layoutRs m) ∧ CarveOk (loc.layoutRs m) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hmu⟩ := h
-  exact ⟨shiftsFit_of_layoutOf hmu, tableVars_of_layoutOf _ _ _, carveOk_of_layoutOf _ _ _⟩
+  exact ⟨shiftsFit_of_layoutOf hmu.1, tableVars_of_layoutOf _ _ _, carveOk_of_layoutOf _ _ _⟩
 
 /-- **`layoutOf`'s table heights**: `taus[t]` is `tableLogHeightsRs`' of the rows. -/
 theorem layoutOf_taus (logBc logMem : Nat) (rows : Vector Nat 6) :
