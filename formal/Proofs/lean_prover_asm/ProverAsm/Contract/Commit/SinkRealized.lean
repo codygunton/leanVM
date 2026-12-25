@@ -154,6 +154,35 @@ structure SinkCodeStepsOff (exe : Executable) (rt : Runtime) (S : Nat) (sink : S
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧ st.data.df = false ∧
     Bl c (i + 1) (s.2 c) ∧ ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ H st.data.dmem, b ∈ σ'.live
 
+/-- **The statement's `SinkCodeSteps` gives `SinkCodeStepsOff`**, which only asks `start` of fewer calls: every field of
+the copy is the statement's, so a change of the statement that the copy does not follow stops this proof. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.SinkCodeSteps.toOff {exe : Executable} {rt : Runtime} {S : Nat}
+    {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat}
+    {blk : Nat → List K} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
+    {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
+    {bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Pre : DataMem → Prop}
+    {Same : DataMem → DataMem → Prop} {Rep : DataMem → DataMem × (Claim → Loc) → Prop} {Bl : Claim → Nat → Loc → Prop}
+    {Rd Wr : Claim → Nat → RtState → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop}
+    {segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))}
+    {At : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop}
+    (h : SinkCodeSteps exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre Same Rep Bl Rd Wr segs At) :
+    SinkCodeStepsOff exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre Same Rep Bl Rd Wr segs At where
+  init := h.init
+  reads := h.reads
+  final := h.final
+  split := h.split
+  bl0 := h.bl0
+  flat := h.flat
+  start c i σ m0 s hc h1 h2 hcall hf _ := h.start c i σ m0 s hc h1 h2 hcall hf
+  rep := h.rep
+  seg := h.seg
+  wrIn := h.wrIn
+  excl := h.excl
+  atomicOnly := h.atomicOnly
+  keep := h.keep
+  stable := h.stable
+  done := h.done
+
 /-- **`SinkCodeStepsOff` with the frames that a trampoline needs** (see the module doc), the model's new heap blocks
 in `Place`, the job's bytes that a call may write `Wj`. -/
 structure SinkCodeStepsIn (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
@@ -210,5 +239,6 @@ def SinkStepsRealizedIn (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink
 end
 
 #guard_axioms CallAtM.sets_off
+#guard_axioms ProverAsm.Statement.Commit.X64.SinkCodeSteps.toOff
 
 end ProverAsm.Contract.Commit.SinkRealized
