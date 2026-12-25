@@ -125,7 +125,8 @@ theorem err_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc + 
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl st1.data :=
     dropPre_of hpre hS (rtPre_of hpre hS hinv hla hgs hown hk0 hrsp) hdf1 hrsp
-      (rdi_cp hA rfl hm rdiErr) (objs_kept hpre hS0 hA rfl rfl (by decide) hm wrErr) hlive hown
+      (rdi_cp hA rfl hm rdiErr) (objs_kept hpre hS0 hA rfl rfl (by decide) hm wrErr)
+      (dropJt_kept hpre hS0 hA rfl rfl (by decide) hm wrErr) hlive hown
   have hAw := err_widen hpre hS0 hA
   refine Eventually.bind (At2.call hAw hm hpc (hD σ r.cbs r.prog r.hints r.cbl) hPc rfl
     (σ := []) (res := []) (resM := []) (p := 11) (lim := limC) (clim := []) (cp := [])
@@ -158,10 +159,11 @@ theorem from_errF (hD : CompiledDropSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} 
   obtain ⟨hrsp', hret', hsv', hso'⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm tailF
   have hrdi := rdi_cp hA rfl hm rdiF
   have hobj := objs_kept hpre hS0 hA rfl rfl (by decide) hm wrF
+  have hjt := dropJt_kept hpre hS0 hA rfl rfl (by decide) hm wrF
   obtain ⟨d', pc'⟩ := st'
   simp only [Stop.Ok] at hpc
   subst hpc
-  dsimp only at hdm hrsp' hret' hsv' hso' hrdi hm hobj
+  dsimp only at hdm hrsp' hret' hsv' hso' hrdi hm hobj hjt
   have hE' : RtE rt r.σ0 r.m0 r.cbl false [] σ d'.dmem := by rw [hdm]; exact hE
   have hk0 : Kept r.m0.dmem d'.dmem := hsv'.2
   have hrsp0 : rspOf d' = rspOf r.m0 - BitVec.ofNat 64 0 := by rw [hrsp']; simp
@@ -172,7 +174,7 @@ theorem from_errF (hD : CompiledDropSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} 
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl d' :=
     dropPre_of hpre (o := 0) (by omega) (rtPre_of hpre (by omega) hinv hla hgs hown hk0 hrsp0)
-      (hm.df.trans hdf) hrsp0 hrdi hobj hlive hown
+      (hm.df.trans hdf) hrsp0 hrdi hobj hjt hlive hown
   refine (hD σ r.cbs r.prog r.hints r.cbl d' hPc).mono fun st'' ⟨hpc'', hrsp'', hq⟩ => ?_
   obtain ⟨hdf'', σ', hE2, hpost⟩ := RtE.drop hpre hE' hk0 hsc hq
   have hG : ∀ a, InRegions r.cbl a → r.σ0.own a ∨ Unm r.m0 a ∨ InRegions r.cbl a :=

@@ -234,9 +234,9 @@ theorem cp_load (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {env : Env
   rw [Repr.addr_add, hk _ (by omega), hpre.2.2.2.2.2.1 (o + i) (by omega), Option.getD_some,
     List.getD_eq_getElem _ _ (by omega)]
 
-/-- `n` below `2^56` (`ProgramNewPre`'s last conjunct). -/
+/-- `n` below `2^56`. -/
 theorem pre_len (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) : prog.length < 2 ^ 56 :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- `n` is the compiled program's word `16`. -/
 theorem pre_n (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) : bsWord cbs 16 8 = prog.length :=

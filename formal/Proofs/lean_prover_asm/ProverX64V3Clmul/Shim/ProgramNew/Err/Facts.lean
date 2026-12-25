@@ -719,28 +719,25 @@ theorem obj_byte (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {q : Heap
     fun h => apart_contra (hdis.1 _ (List.mem_cons_self ..)) (hdis.1 q hobj) hap h hin,
     fun h => hta _ ⟨tablesRegion, List.mem_singleton_self _, h⟩ ⟨q, hobj, hin⟩⟩
 
-/-- **The compiled program's bytes and `cbl`'s are as at the entry** after a leaf from a base cut
-whose dirty ranges and the leaf's writes `lim` are the frame's, the slot's and `TABLES`'. -/
-theorem objs_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+/-- **A byte the function only reads, in neither the slot nor `TABLES`, is as at the entry** after a
+leaf from a base cut whose dirty ranges and the leaf's writes `lim` are the frame's, the slot's and
+`TABLES`'. -/
+theorem leaf_byte (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
     {lim : List (Nat × Nat × Nat)}
     (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs : c.rs.take 11 = baseRs)
     (hlab : c.labels = labsIdx)
     (hd : (c.dirty ++ lim).all (fun q => (q.1 == 0 && decide (q.2.2 ≤ fsz)) ||
       (q.1 == 1 && decide (q.2.2 ≤ 216)) || (q.1 == 8 && decide (q.2.2 ≤ 56))) = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
-    (hw : writesWithin Sy lim = true) :
-    ∀ q ∈ (reg m0 .rsi, 128) :: cbl, ∀ i < q.2,
-      st1.data.dmem.get? (q.1 + BitVec.ofNat 64 i) = m0.dmem.get? (q.1 + BitVec.ofNat 64 i) := by
-  intro q hq i hi
-  obtain ⟨hmine, hres, htab⟩ := obj_byte hpre hq hi
-  have hcase : ∀ {d : MachineData},
-      ¬InLim (c.envAt k g d) (c.dirty ++ lim) (q.1 + BitVec.ofNat 64 i) := fun h => by
+    (hw : writesWithin Sy lim = true) {a : BitVec 64} (hmine : Mine σ0 S m0 a)
+    (hres : ¬InRange (reg m0 .rdi) 216 a) (htab : ¬InRange tablesRegion.1 56 a) :
+    st1.data.dmem.get? a = m0.dmem.get? a := by
+  have hcase : ∀ {d : MachineData}, ¬InLim (c.envAt k g d) (c.dirty ++ lim) a := fun h => by
     rcases inLim_base hpre hS hA hrs hlab hd h with h | h | h
     · exact hmine.2.2 (scratch_ret hpre h)
     · exact hres h
     · exact htab h
-  have e1 : st1.data.dmem.get? (q.1 + BitVec.ofNat 64 i) =
-      st.data.dmem.get? (q.1 + BitVec.ofNat 64 i) :=
+  have e1 : st1.data.dmem.get? a = st.data.dmem.get? a :=
     hm.sameOutside_within hA.wf hw _ fun h => hcase (d := st.data) (inLim_append.mpr (.inr h))
   rw [e1]
   refine hA.frame _ ?_
@@ -750,19 +747,57 @@ theorem objs_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
   · exact hmine.not_out hpre h
   · exact hmine.not_unm h
 
+/-- **The compiled program's bytes and `cbl`'s are as at the entry** after such a leaf. -/
+theorem objs_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs : c.rs.take 11 = baseRs)
+    (hlab : c.labels = labsIdx)
+    (hd : (c.dirty ++ lim).all (fun q => (q.1 == 0 && decide (q.2.2 ≤ fsz)) ||
+      (q.1 == 1 && decide (q.2.2 ≤ 216)) || (q.1 == 8 && decide (q.2.2 ≤ 56))) = true)
+    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
+    (hw : writesWithin Sy lim = true) :
+    ∀ q ∈ (reg m0 .rsi, 128) :: cbl, ∀ i < q.2,
+      st1.data.dmem.get? (q.1 + BitVec.ofNat 64 i) = m0.dmem.get? (q.1 + BitVec.ofNat 64 i) :=
+  fun _ hq _ hi =>
+    have h := obj_byte hpre hq hi
+    leaf_byte hpre hS hA hrs hlab hd hm hw h.1 h.2.1 h.2.2
+
+/-- **The bytes of `drop_glue::<CompiledProgram>`'s jump table are as at the entry** after such a
+leaf. -/
+theorem dropJt_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs : c.rs.take 11 = baseRs)
+    (hlab : c.labels = labsIdx)
+    (hd : (c.dirty ++ lim).all (fun q => (q.1 == 0 && decide (q.2.2 ≤ fsz)) ||
+      (q.1 == 1 && decide (q.2.2 ≤ 216)) || (q.1 == 8 && decide (q.2.2 ≤ 56))) = true)
+    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
+    (hw : writesWithin Sy lim = true) :
+    ∀ i < 4 * compiledDropJt.2.length,
+      st1.data.dmem.get? ((Kraken.label! compiledDropJt.1).toBitVec + BitVec.ofNat 64 i) =
+        m0.dmem.get? ((Kraken.label! compiledDropJt.1).toBitVec + BitVec.ofNat 64 i) := by
+  intro i hi
+  have hj := (pre_dropJt hpre).1
+  obtain ⟨-, -, hap, -, -⟩ := id hj
+  exact leaf_byte hpre hS hA hrs hlab hd hm hw (jtOk_safe hpre hj hi).1
+    (fun h => not_inRegions_of hap hi ⟨(reg m0 .rdi, 216), by simp, h⟩)
+    fun h => not_inRegions_of hap hi ⟨tablesRegion, List.mem_cons_self .., h⟩
+
 /-- **`drop_glue::<CompiledProgram>`'s precondition**, its RSP `o` below the entry's, `Sc + o ≤ S`:
-RDI the compiled program, its bytes and `cbl`'s as at the entry, `cbl` live and none of the
-runtime's. -/
+RDI the compiled program, its bytes, `cbl`'s and the drop's jump table's as at the entry, `cbl` live
+and none of the runtime's. -/
 theorem dropPre_of (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {o Sc : Nat}
     (hS : Sc + o ≤ S) {σ : RtState} {d : MachineData} (hrt : RtPre rt Sc σ d) (hdf : d.df = false)
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o)
     (hrdi : reg d .rdi = reg m0 .rsi)
     (hb : ∀ q ∈ (reg m0 .rsi, 128) :: cbl, ∀ i < q.2,
       d.dmem.get? (q.1 + BitVec.ofNat 64 i) = m0.dmem.get? (q.1 + BitVec.ofNat 64 i))
+    (hj : ∀ i < 4 * compiledDropJt.2.length,
+      d.dmem.get? ((Kraken.label! compiledDropJt.1).toBitVec + BitVec.ofNat 64 i) =
+        m0.dmem.get? ((Kraken.label! compiledDropJt.1).toBitVec + BitVec.ofNat 64 i))
     (hlive : ∀ b ∈ cbl, b ∈ σ.live)
     (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions cbl a) :
     CompiledDropPre rt Sc σ cbs prog hints cbl d := by
-  obtain ⟨-, -, -, -, hlen, hcp, hcb, hca, hnd, -, hco, hdis, -⟩ := id hpre
+  obtain ⟨-, -, -, -, hlen, hcp, hcb, hca, hnd, -, hco, hdis, -, hgcp, -⟩ := id hpre
   have hr : restrict d.dmem cbl = restrict m0.dmem cbl := restrict_congr fun b hb' i hi =>
     hb b (List.mem_cons_of_mem _ hb') i hi
   have hobj : ∀ q ∈ (reg m0 .rsi, 128) :: cbl, q ∈ [(reg m0 .rdi, 216), (reg m0 .rsi, 128)] ++ cbl :=
@@ -770,7 +805,8 @@ theorem dropPre_of (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {o Sc :
       rcases List.mem_cons.mp hq with rfl | h
       · simp
       · exact List.mem_append_right _ h
-  refine ⟨hrt, hdf, hlen, ?_, by rw [hr]; exact hcb, by rw [hr]; exact hca, hnd, hlive, ?_, ?_⟩
+  refine ⟨hrt, hdf, hlen, ?_, by rw [hr]; exact hcb, by rw [hr]; exact hca, hnd, hlive, ?_, ?_,
+    by rw [hrdi]; exact hgcp, ?_⟩
   · intro i hi
     rw [hrdi, hb (reg m0 .rsi, 128) (by simp) i (by rw [hlen] at hi; exact hi)]
     exact hcp i hi
@@ -793,6 +829,27 @@ theorem dropPre_of (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {o Sc :
       have := hdis.2
       simp only [List.cons_append, List.nil_append] at this
       exact this.of_cons⟩
+  · -- the drop's jump table, as at the entry
+    obtain ⟨hjt, hjg⟩ := pre_dropJt hpre
+    obtain ⟨⟨hjnw, hjst⟩, hjm, hjap, hjo, hje⟩ := id hjt
+    obtain ⟨hS0, hS1⟩ := stack_facts hpre
+    rw [hrdi]
+    refine ⟨⟨⟨hjnw, ?_⟩, fun i hi => by rw [hj i hi]; exact hjm i hi, fun p hp ⟨q, hq, hin⟩ =>
+      hjap p hp ⟨q, List.mem_cons_of_mem _ (hobj q hq), hin⟩, fun i hi ho => ?_, fun j h => ?_⟩, hjg⟩
+    · unfold Apart at hjst ⊢
+      rw [hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega),
+        toNat_sub_ofNat (by omega)]
+      rw [toNat_sub_ofNat hS0] at hjst
+      omega
+    · rcases hown _ ho with h | h | h
+      · exact hjo i hi h
+      · exact (jtOk_safe hpre hjt hi).1.not_unm h
+      · exact (jtOk_safe hpre hjt hi).2 h
+    · obtain ⟨v, hv, he⟩ := hje j h
+      refine ⟨v, fun i hi => ?_, he⟩
+      have hi4 : i < 4 := by simpa using hi
+      rw [ProverAsm.Model.End.Repr.addr_add, hj _ (by omega), ← ProverAsm.Model.End.Repr.addr_add]
+      exact hv i hi
 
 /-! ## The return -/
 
