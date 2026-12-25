@@ -131,7 +131,7 @@ theorem Frame.step [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W G : BitV
   exact ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σc _ _ hinv fun p hp ↦ hs p fun hx ↦ (hX p hx).2 hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     fun p hp ↦ (hs p fun hx ↦ hp (hX p hx).1).trans (hso p hp), hown,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
 
 end
 

@@ -480,7 +480,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   have er14_3 : reg st3.data .r14 = out := (hm3.regs _ _ hr14_3).trans (BitVec.add_zero _)
   have hmap3 : ∀ q, (st2.data.dmem.get? q).isSome → (st3.data.dmem.get? q).isSome := fun q h ↦ by
     rw [hd3]; exact h
-  have hgs2 := hpost1.2.2.2.2.2
+  have hgs2 := hpost1.2.2.2.2.2.1
   have sFrame1 := sFrame.frame F01
   have sOut1 := sOut.frame F01
   have aFrameBuf : Apart (rspOf m - 32#64) 40 buf 256 :=
@@ -550,7 +550,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
   have hk24 : Kept st2.data.dmem st4.data.dmem := hd3 ▸ hm4.kept hwf2
   have sFrame2 := sFrame1.frame F12
   have Ft2 : Frame rt σ1 σ1 (fun _ ↦ False) (fun _ ↦ False) st2.data st2.data :=
-    ⟨fun _ h ↦ h, hpost1.2.1, hpost1.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hgs2⟩
+    ⟨fun _ h ↦ h, hpost1.2.1, hpost1.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hgs2, ⟨rfl, rfl⟩⟩
   have hW4own : ∀ q, (InRange (rspOf m - 32#64) 8 q ∨ InRange buf 256 q) → ¬ σ1.own q := by
     rintro q (hq | hq)
     · exact (sFrame2.at (by unfold InRange at hq ⊢; omega)).2
@@ -671,7 +671,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
     HoleKept.of_sameOutside hso7 fun q hq ↦ (sOut5.at hq).1
   have Fm7 := Frame.ext Fm5 hk57 hso7 hW7own hW7got
   have F57 := Frame.ext (rt := rt) (σ0 := σ2) (W0 := fun _ ↦ False) (G := fun _ ↦ False)
-    ⟨fun _ h ↦ h, hpost2.2.1, hpost2.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hpost2.2.2.2.2.2⟩
+    ⟨fun _ h ↦ h, hpost2.2.1, hpost2.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hpost2.2.2.2.2.2.1, ⟨rfl, rfl⟩⟩
     hk57 hso7 hW7own hW7got
   -- The frame's bytes from the entry's RSP - 24 up (the pushes and the return address) are
   -- none of the writes but the pushes.

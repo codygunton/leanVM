@@ -214,7 +214,7 @@ theorem Frame.then_writes (hf : Frame rt σ0 σ W G m0 d1) {W' : BitVec 64 → P
   refine Frame.trans hf ⟨hk, rt.inv_frame σ _ _ hf.2.1 fun p hp ↦ hw p fun h ↦ hown p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hf.2.2.1 hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hf.2.2.2.2.2.1 hw hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hf.2.2.2.2.2.1 hw hgot, ⟨rfl, rfl⟩⟩
 
 end
 
