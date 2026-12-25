@@ -35,7 +35,7 @@ theorem inRange_of_add {o q : BitVec 64} {k n m : Nat} (h : InRange (o + BitVec.
 `B ≤ A` and `A - B + n ≤ L` do not bound `A`). -/
 theorem inRange_below {ctrl q : BitVec 64} {A B n L : Nat}
     (h : InRange (ctrl - BitVec.ofNat 64 B) n q) (hBA : B ≤ A) (hn : A - B + n ≤ L)
-    (hL : L < 2 ^ 64) (hA : A < 2 ^ 64) : InRange (ctrl - BitVec.ofNat 64 A) L q := by
+    (hL : L < 2 ^ 64) (_hA : A < 2 ^ 64) : InRange (ctrl - BitVec.ofNat 64 A) L q := by
   have e : ctrl - BitVec.ofNat 64 B = (ctrl - BitVec.ofNat 64 A) + BitVec.ofNat 64 (A - B) := by
     bv_omega
   rw [e] at h
