@@ -126,7 +126,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) : EnvVarDbgProfSp
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi =>
     hsame _ (not_mem_of hno16 (fun j hj => (hres j (by omega)).2) (slot_scratchRet hpre.1 hi))
   refine Eventually.mono (ret1 hp (i := 66) rfl (by simp [ev2]) e_ev2 rfl rfl rfl (by decide)
-    hpc2 hstk0 hsp2 hslot) fun st3 ⟨h1, h2, h3, -, h5⟩ => ⟨h1, h2, ?_⟩
+    hpc2 hstk0 hsp2 hslot) fun st3 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩
   have hs3 : Saved m st3.data := hs2.trans h5
   have hsame3 : ∀ p, ¬ InRange (reg m .rdi) 32 p → st3.data.dmem.get? p = m.dmem.get? p :=
     fun p hp' => by
