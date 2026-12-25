@@ -15,9 +15,13 @@ import LeanVM.Prover.ExecuteMem
 # The deployed guest's input is valid
 
 `ProveCorrect` asks its input to be valid (`ProverAsm.Statement.ValidInput`). This module proves
-that for the input the deployed prover is given on a node: the guest program `guestProgram`, the
-advice `guestAdvice` (the hints export `Data.adviceHints` by `pc`, generated from the pinned guest,
-and the witness streams `guestStreams`), at any public input and rate. Its clauses:
+that for the guest's input built from the specification's streams: the guest program
+`guestProgram` and the advice `guestAdvice` (the hints export `Data.adviceHints` by `pc`, generated
+from the pinned guest, and the witness streams `guestStreams`, the honest pushes grouped by name in
+the witness's order, repeats included), at any public input and rate. The deployed host sorts and
+deduplicates the signatures before it builds its streams; that its streams are `guestStreams` is
+checked empirically (`guest-diff`, `Spec/Guest/Prover.lean`), not proved, so these theorems cover
+the input built from `guestStreams`, not the host's own. Its clauses:
 
 * fewer than `2^30` instructions: `guestProgram` has `2^19` (`guest_logSize`);
 * every instruction decodes: `decode_isSome_of_ctx`, from `Exec.Ctx.of` returning a context, as it
@@ -30,7 +34,7 @@ and the witness streams `guestStreams`), at any public input and rate. Its claus
 
 `validInput_guestExecution` puts them together on every node whose guest execution
 (`guestExecution`) succeeds, as `GuestExecutionComplete` gives on the nodes within the deployed
-limits. These are facts of the pinned guest's data (kind (b)), not of the compiler's source.
+limits. The hints' facts are of the pinned guest's data (kind (b)), not of the compiler's source.
 -/
 
 namespace ProverEnd.GuestInput
@@ -141,9 +145,10 @@ theorem validInput_guest {b iv s w} {input : PublicInput} {rho : Nat} {C : Exec.
   rw [Guest.guest_logSize]
   decide
 
-/-- **The deployed input of a node is valid** wherever the guest's execution on it succeeds
+/-- **The guest's input of a node is valid** wherever the guest's execution on it succeeds
 (`GuestExecutionComplete` gives that on every node within the deployed limits): the guest program,
-its advice on the node, the statement's digest as the public input, at every rate. -/
+its advice `guestAdvice` on the node (the streams `guestStreams`, in the witness's order), the
+statement's digest as the public input, at every rate. -/
 theorem validInput_guestExecution {s w} {t : Execution Guest.guestProgram} {rho : Nat}
     (he : Guest.guestExecution Guest.guestProgram s w = .ok t) :
     ProverAsm.Statement.ValidInput
