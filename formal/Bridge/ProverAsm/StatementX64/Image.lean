@@ -173,6 +173,16 @@ def DlogBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop 
 
 /-! ## The statics' state -/
 
+/-- **`SCRATCH`'s offset**, as the code adds it to the thread's block: its `…@DTPOFF` operand's value
+(`scratchDtpoffLabel`), as a number below `2 ^ 64`. A linker that relaxes the access to the thread pointer gives a
+negative offset, here modulo `2 ^ 64`: `scratchCell tb hostScratchOff` is then the code's own address too, as its
+addition is modulo `2 ^ 64`. -/
+def hostScratchOff [Kraken.Labels] : Nat := (addrOf scratchDtpoffLabel).toNat
+
+/-- **The dispatcher's `WORKER_ID`**, where the code reads it: its block of thread-local storage at `tb` plus the
+`…@DTPOFF` operand's value (`workerIdDtpoffLabel`). -/
+def hostWorkerCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 := tb + addrOf workerIdDtpoffLabel
+
 /-- **The dispatcher's thread-local cells**, with its block of thread-local storage at `tb`, its
 `WORKER_ID` at `cell` and the NTT's `SCRATCH` at `@DTPOFF` `off`: `SCRATCH`'s cell, `WORKER_ID`'s word,
 `IN_TASK`'s byte and `RandomState`'s `KEYS`. -/
@@ -199,7 +209,9 @@ call left it:
 - `bounded_dlog`'s `TABLE` fresh or built (`DlogBuilt`);
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
 - `RandomState`'s thread-local `KEYS` (24 bytes: the keys and the state byte, any value) data memory
-  that does not wrap around.
+  that does not wrap around;
+- while the pool is not set up, `WORKER_ID` does not wrap around (`PoolReadyCore` states it of a pool that is set up; no
+  other premise gives it).
 
 `M` holds the dispatcher's thread-locals (`IN_TASK`, `WORKER_ID`, `SCRATCH`, `KEYS`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
@@ -208,7 +220,7 @@ the image gives or a state a return of the entries leaves: no call leaves a stat
 def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop)
     (d : DataMem) : Prop :=
   (Fresh d topologyLabel ∨ ∃ T, TopologyAt T d) ∧
-    ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧
+    ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ NoWrap cell 8 ∧
         ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
           ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧

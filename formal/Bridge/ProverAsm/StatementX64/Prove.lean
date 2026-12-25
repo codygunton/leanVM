@@ -30,37 +30,41 @@ open NativeRustcX64 LeanVM LeanVM.Parameters LeanVM.Semantics ProverAsm.Statemen
 input that spells a valid `x` with a rate below `2^32`, it returns one of `ProveOutcome`'s statuses
 (never `BAD_INPUT` or `BAD_PROGRAM`) and leaves the runtime and the statics in a state the next call
 accepts (`LeftForNext`), or it stops on an allocation failure. The runtime `rt`'s contracts hold at the
-stack budgets `S` and `Sw` with the dispatcher's thread-local block `tb`, `WORKER_ID` cell `cell` and
-`SCRATCH` offset `off`; the entry has `stackSize` bytes of stack; the loaded image holds its bytes
+stack budgets `S` and `Sw` with the dispatcher's thread-local block `tb`, and its `WORKER_ID` and `SCRATCH` where
+the code looks for them (`hostWorkerCell tb`, `hostScratchOff`: the linked `…@DTPOFF`s, the same in the premises
+and in what the call leaves; the statement says nothing of a runtime that keeps them at other addresses);
+the entry has `stackSize` bytes of stack; the loaded image holds its bytes
 (`ImageData`) apart from the call's objects and the runtime, and the statics are as the image or an
 earlier call left them, their memory `M` apart from the call's objects, and the live heap blocks within
 `Lv`, apart from the stack (`EntryImg`). -/
 def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
   ∀ (x : Input) (_hValid : ValidInput x) (_hRate : x.rho < 2 ^ 32)
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
-    (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64) (off : Nat)
+    (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
     (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
-    (_hPre : EntryPre S Sw stackSize 1 rt tb cell off (EntryImg tb cell off M Lv stackSize 1 R buf cap)
+    (_hPre : EntryPre S Sw stackSize 1 rt tb (hostWorkerCell tb) hostScratchOff
+      (EntryImg tb (hostWorkerCell tb) hostScratchOff M Lv stackSize 1 R buf cap)
       x R own buf cap initState retAddr),
     Returns proveLabel stackSize 1 own (StaticsMem M) buf cap initState retAddr
       (fun m ↦ ProveOutcome x (reg initState .rsi) buf cap m.dmem (status m) ∧
-        LeftForNext rt tb cell off own M Lv initState m.dmem)
+        LeftForNext rt tb (hostWorkerCell tb) hostScratchOff own M Lv initState m.dmem)
 
 /-- What `leanvm_prover_execute` does on the host `Host`: under the runtime's contracts, called on
 an input that spells a valid `x` and a buffer of fewer than `2^32` words, it returns one of
 `ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`) and leaves the statics in a state the
 next call accepts (`LeftForNext`), or it stops on an allocation failure. The premises are
-`ProveCorrectOn`'s, with a buffer of words. -/
+`ProveCorrectOn`'s, at the same linked addresses, with a buffer of words. -/
 def ExecuteCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
   ∀ (x : Input) (_hValid : ValidInput x)
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
-    (initState : MachineData) (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
-    (off : Nat) (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
-    (_hPre : EntryPre S Sw stackSize 8 rt tb cell off (EntryImg tb cell off M Lv stackSize 8 R buf cap)
+    (initState : MachineData) (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
+    (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
+    (_hPre : EntryPre S Sw stackSize 8 rt tb (hostWorkerCell tb) hostScratchOff
+      (EntryImg tb (hostWorkerCell tb) hostScratchOff M Lv stackSize 8 R buf cap)
       x R own buf cap initState retAddr),
     Returns executeLabel stackSize 8 own (StaticsMem M) buf cap initState retAddr
       (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m) ∧
-        LeftForNext rt tb cell off own M Lv initState m.dmem)
+        LeftForNext rt tb (hostWorkerCell tb) hostScratchOff own M Lv initState m.dmem)
 
 /-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
 (`AllPlaced`), with the runtime's contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of
