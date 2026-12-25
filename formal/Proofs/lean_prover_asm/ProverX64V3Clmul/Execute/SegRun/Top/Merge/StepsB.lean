@@ -185,8 +185,8 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
   obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf (show E.regions[4]? = _ from hreg4) (o := 264) (n := 8)
     (by omega) (by omega)
   rw [hst, eval_mkBytes] at hl
-  have hbv : ∀ v : BitVec 64, bytesOf v 0 8 = v := fun v ↦ by
-    unfold bytesOf
+  have hbv : ∀ v : BitVec 64, Sym.bytesOf v 0 8 = v := fun v ↦ by
+    unfold Sym.bytesOf
     rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, show (8 * 8 : Nat) = 64 from rfl,
       Nat.mod_eq_of_lt v.isLt, ofNat_toNat']
   rw [hbv] at hl

@@ -230,20 +230,12 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     hH.passE, ?_, ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_,
     hH.ownLive, hH.disj, ?_⟩
   · -- the saved words
-    obtain ⟨hsv, hret⟩ := hH.saved
-    have hlen : savedRegs.length = 6 := rfl
-    exact ⟨fun i hi ↦ fw (hsv i hi) (by omega) (by omega), fw hret (by omega) (by omega)⟩
+    exact saved_of_frame (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide))))
+      hH.saved
   · -- the slots
     obtain ⟨it, h⟩ := hH.slots
-    exact ⟨it, fw h.ma (by omega) (by omega), fw h.ra (by omega) (by omega),
-      fw h.la (by omega) (by omega), fw h.res (by omega) (by omega),
-      fw h.pl (by omega) (by omega), fw h.plan8 (by omega) (by omega),
-      fw h.plan16 (by omega) (by omega), fw h.plan40 (by omega) (by omega),
-      fw h.plan32 (by omega) (by omega), fw h.links (by omega) (by omega),
-      fw h.g (by omega) (by omega), fw h.prog (by omega) (by omega),
-      fw h.counts (by omega) (by omega), fw h.rows (by omega) (by omega),
-      fw h.inTask (by omega) (by omega), fw h.zero (by omega) (by omega),
-      fw h.mask (by omega) (by omega), fw h.anon (by omega) (by omega)⟩
+    exact ⟨it, slots_of_frame
+      (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide)))) h⟩
   · -- the prediction
     obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hH.pred
     refine ⟨hc, hd, ha, hP.agree (fa (by omega) (by omega)) (fun i hi k hk ↦ ?_)
@@ -256,20 +248,12 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
     · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
   · -- the setup's words
-    obtain ⟨hnn, h224, h312, h952, h248, h896, h696, h700, h692⟩ := hH.setup
-    exact ⟨hnn, fw h224 (by omega) (by omega), fw h312 (by omega) (by omega),
-      fw h952 (by omega) (by omega), fw h248 (by omega) (by omega),
-      fw h896 (by omega) (by omega), fw h696 (by omega) (by omega),
-      fw h700 (by omega) (by omega), fw h692 (by omega) (by omega)⟩
+    exact setup_of_frame
+      (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide)))) hH.setup
   · -- the bounds
-    obtain ⟨bp, h112, h80, hbs, hbo, h424, h72⟩ := hH.bounds
-    refine ⟨bp, fw h112 (by omega) (by omega), fw h80 (by omega) (by omega),
-      fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦
-        agLive _ (List.mem_append_right _ hbo) _ ?_,
-      hbo, fw h424 (by omega) (by omega), fw h72 (by omega) (by omega)⟩
-    dsimp only
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_off (by omega)
+    exact bounds_of_frame
+      (fun hw hon hav ↦ fw hw hon (hav.1.imp_right (Nat.le_trans (by decide))))
+      (fun _ hbo x hx ↦ agLive _ (List.mem_append_right _ hbo) x hx) hH.bounds
   · -- the model: the `Run`'s steps the sum
     obtain ⟨s', gs, w, ob, obl, hrs, hlen, hj, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
       h16, h240, h176⟩ := hH.model
@@ -389,16 +373,10 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
   refine ⟨hsoX.congr fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE, ?_,
     ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_⟩
   · -- the saved words
-    obtain ⟨hsv, hret⟩ := hB.saved
-    have hlen : savedRegs.length = 6 := rfl
-    exact ⟨fun i hi ↦ fw (hsv i hi) (by omega), fw hret (by omega)⟩
+    exact saved_of_frame (fun hw hon _ ↦ fw hw hon) hB.saved
   · -- the slots
     obtain ⟨it, h⟩ := hB.slots
-    exact ⟨it, fw h.ma (by omega), fw h.ra (by omega), fw h.la (by omega), fw h.res (by omega),
-      fw h.pl (by omega), fw h.plan8 (by omega), fw h.plan16 (by omega), fw h.plan40 (by omega),
-      fw h.plan32 (by omega), fw h.links (by omega), fw h.g (by omega), fw h.prog (by omega),
-      fw h.counts (by omega), fw h.rows (by omega), fw h.inTask (by omega), fw h.zero (by omega),
-      fw h.mask (by omega), fw h.anon (by omega)⟩
+    exact ⟨it, slots_of_frame (fun hw hon _ ↦ fw hw hon) h⟩
   · -- the prediction
     obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, h480, h256, hpo⟩ := hB.pred
     refine ⟨hc, hd, ha, hP.agree (fa (by omega)) (fun i hi k hk ↦ ?_) (fun i hi k hk ↦ ?_),
@@ -410,17 +388,10 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     · exact inOwn _ hds _ (vec_elem_in hP.dcurs hi hk)
     · exact inOwn _ has _ (vec_elem_in hA.hdr hi hk)
   · -- the setup's words
-    obtain ⟨hnn, h224, h312, h952, h248, h896, h696, h700, h692⟩ := hB.setup
-    exact ⟨hnn, fw h224 (by omega), fw h312 (by omega), fw h952 (by omega), fw h248 (by omega),
-      fw h896 (by omega), fw h696 (by omega), fw h700 (by omega), fw h692 (by omega)⟩
+    exact setup_of_frame (fun hw hon _ ↦ fw hw hon) hB.setup
   · -- the bounds
-    obtain ⟨bp, h112, h80, hbs, hbo, h424, h72⟩ := hB.bounds
-    refine ⟨bp, fw h112 (by omega), fw h80 (by omega),
-      fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hS.safe _ (hso.live_safe (hlive _ hbo) ?_),
-      hbo, fw h424 (by omega), fw h72 (by omega)⟩
-    dsimp only
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_off (by omega)
+    exact bounds_of_frame (fun hw hon _ ↦ fw hw hon)
+      (fun _ hbo x hx ↦ hS.safe x (hso.live_safe (hlive _ hbo) hx)) hB.bounds
   · -- the model
     obtain ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj, hoth, hob, hobl, h24, h104,
       h16, h240, h176⟩ := hB.model
