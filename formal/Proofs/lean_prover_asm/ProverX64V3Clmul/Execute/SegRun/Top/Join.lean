@@ -22,8 +22,8 @@ proof of each field and `segRun_of_parts`.
 counts' bound `CountsBy` (`SegRunPre.counts` is weaker) and `EnvOff` (what the pool reads and the
 plan's first word are not `TABLE`'s). `execute_once`'s call gives both for a fresh run.
 
-The conclusion allows any stop entry (`AtStop`), as every part does. `execute_once`'s contract allows
-allocation failures only (`ExecOnce/Join.lean`, `noPanic`).
+The conclusion allows any stop entry (`AtStop`), as the open parts do; parts (b) and (d) stop only on an
+allocation failure. `execute_once`'s contract allows only that (`ExecOnce/Join.lean`, `noPanic`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -33,7 +33,7 @@ open ProverAsm.Model.Execute (WalkState maxSteps)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg Walk Reaches Dispatch prep reach segmentCount execDriver
   execInterp segMachine)
-open ProverX64V3Clmul.Hints (GPowHdr TableMem GPowNewSpec gpowNewFrame)
+open ProverX64V3Clmul.Hints (GPowHdr TableMem GPowNewAllocSpec gpowNewFrame)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun (outBytes)
 open ProverX64V3Clmul.Execute.WalkMem (MemHdrs)
@@ -137,6 +137,10 @@ variable [Host] {c : Ctx} {P Q : MachineState → Prop} {st : MachineState}
 theorem Upto.bind (h : Upto P st) (f : ∀ st', P st' → Upto Q st') : Upto Q st :=
   Eventually.bind h fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) (f _)
 
+/-- A run that stops only on an allocation failure. -/
+theorem Upto.ofAlloc (h : Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨ Q st')
+    st) : Upto Q st := h.mono fun _ h ↦ h.imp_left ProverX64V3Clmul.Shim.atStop_of_atAllocFailure
+
 theorem Upto.of (h : Q st) : Upto Q st := .done _ (.inr h)
 
 /-- **The merges**: from output `j`'s to the tail, output after output. -/
@@ -162,7 +166,7 @@ theorem merges_tail (hp : Placed code c.k) (hL : Layout c) (hP : SegRunParts c)
     · exact hP.fail _ _ _ _ _ _ hF
 
 /-- **`segments::run` from its parts**: from its entry, the return with `SegRunPost`, or a stop. The
-runtime's contracts are at `S0 ≤ c.S`; `GPow::new`'s is `gpow_new_spec`'s. -/
+runtime's contracts are at `S0 ≤ c.S`; `GPow::new`'s is `gpow_new_alloc_spec`'s. -/
 theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd ks kr ko ka : Nat}
     {tbk cell : BitVec 64} (hpd : Placed ProverX64V3Clmul.Execute.ExecuteRunVec2.code kd)
     (hps : Placed ProverX64V3Clmul.Execute.SegmentsSegmentSegment.code ks)
@@ -170,7 +174,7 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
     (hpo : Placed ProverX64V3Clmul.Execute.PredictionOwn.code ko)
     (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hdk : DfKept)
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
-    (hN : GPowNewSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
+    (hN : GPowNewAllocSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
     (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (hcnt : CountsBy c.x0) (hoff : EnvOff c c.tb0 c.m0.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf c.m0 ∧
@@ -188,12 +192,12 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
       Ready c s t yp p n es' bl own σ tb st → EnvOff c tb st.data.dmem →
       Upto (AtTail c s t yp p n) st := by
     intro s t yp p n es' bl own σ tb st hs hR hE
-    refine Upto.bind (Prep.ready_launch hp hL hown (rustAlloc_run hpa hc hS) hcpy hN hR)
+    refine Upto.bind (.ofAlloc (Prep.ready_launch hp hL hown (rustAlloc_run hpa hc hS) hcpy hN hR))
       fun st1 ⟨bl', own', σ', it, bp, ob, hm, pg, hr, hLa, hF, hsub⟩ ↦ ?_
     obtain ⟨hK, hbx⟩ := Prep.launch_keep hL hR hr hLa hF hsub
     refine (hP.launch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hR hE hr hLa hF hK hbx).bind
       fun st2 ⟨own'', σ'', tb'', hRan, ob', pg', obl, hbx', hRS, hRK⟩ ↦ ?_
-    refine Upto.bind (ran_merge_of_contracts hp hL hpd hps hpr hdk hc hS hs hRan hbx' hRS hRK)
+    refine Upto.bind (.ofAlloc (ran_merge_of_contracts hp hL hpd hps hpr hdk hc hS hs hRan hbx' hRS hRK))
       fun st3 h3 ↦ ?_
     rcases h3 with ⟨-, hM⟩ | ⟨own3, σ3, -, hF3⟩
     · exact merges_tail hp hL hP hs _ 0 (Nat.le_refl _) hM

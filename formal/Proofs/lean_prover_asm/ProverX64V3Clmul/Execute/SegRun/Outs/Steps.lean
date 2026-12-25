@@ -938,7 +938,7 @@ theorem loop_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.
       rw [hrdi]
       exact ⟨Inv.rtPre he hi.le hI1 hd1, hI1.df, hout, hheap, he.bl_live hi hI1, bl_disj he hi, hpl⟩
     have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel 23) := hpc
-    have hspec := hdrop σ' og (c.bl i)
+    have hspec := (hdrop σ' og (c.bl i)).orStop
     unfold SpecOrStop at hspec
     refine (At2.callS (Stp := AtStop) (B := after) (P' := Pa c) (H' := heap 2) hA hm hpc'
       (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧

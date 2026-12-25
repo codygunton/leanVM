@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
@@ -85,8 +86,8 @@ theorem wHead_covA :
 /-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call, of a stop entry
 (`raw_vec::handle_error`). -/
 theorem wStop4967_ok : ∃ lf l i, run code jumpTargets [] 4967 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `wAllocA`'s leaf at `4967`: RSP `R`. -/
 theorem wAllocA_rsp0 : wAllocA.S0.reg .rsp = some (.ptr 0 8) := by
@@ -233,8 +234,8 @@ theorem wSteps_store :
 /-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, of a stop
 entry. -/
 theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `wAllocB`'s leaf at `5086`: RSP `R`. -/
 theorem wAllocB_rsp0 : wAllocB.S0.reg .rsp = some (.ptr 0 8) := by

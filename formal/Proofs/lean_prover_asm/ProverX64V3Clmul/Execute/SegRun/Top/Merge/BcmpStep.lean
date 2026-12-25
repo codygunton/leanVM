@@ -20,6 +20,7 @@ starts at `start(b)` (`StartOk`) and `start_of(r)`'s block `B` is freed, unless 
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
@@ -525,7 +526,7 @@ theorem mergeHead_toSeeds (hp : Placed code c.k) (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
     (kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) R st')
     (kB : ∀ (σ1 : RtState) (ab bb : List Region) (st' : MachineState),

@@ -16,6 +16,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.SiteCallees
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
@@ -54,7 +55,7 @@ theorem ran_merge_of_contracts (hp : Placed code c.k) (hL : Layout c)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hRS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
@@ -68,7 +69,7 @@ theorem FailA.next_of_contracts (hp : Placed code c.k) (hL : Layout c)
     (hpr : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr) (hdk : DfKept)
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (h : FailA c s t yp p n j es' bl own ab σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st :=
   h.next hp hL (Worker.SiteCallees.free_of_contracts hc (Nat.le_trans hS (Nat.le_add_right _ _)))
     (outDrop_run hpd hps hpr hdk hc hS)
@@ -80,7 +81,7 @@ theorem FailB.next_of_contracts (hp : Placed code c.k) (hL : Layout c)
     (hpr : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode kr) (hdk : DfKept)
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (h : FailB c s t yp p n j es' bl own ab bb σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st :=
   h.next hp hL (Worker.SiteCallees.free_of_contracts hc (Nat.le_trans hS (Nat.le_add_right _ _)))
     (outDrop_run hpd hps hpr hdk hc hS)

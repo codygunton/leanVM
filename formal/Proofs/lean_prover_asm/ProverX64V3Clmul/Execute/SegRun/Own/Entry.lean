@@ -6,9 +6,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.Glue
 # `Prediction::own` (x86-64): the entry
 
 - `entry_at`: the entry's cut holds at the entry (`Pe`);
-- `stop16`: `capacity_overflow`'s call (directive 16) reaches a stop;
+- `eval_cap`: the cursors are fewer than `2 ^ 60`, so `capacity_overflow` (directive 16) is not reached;
 - `base_ent`: the ghosts the entry's walk gives (`σEnt`) are `Base`'s;
-- `entry_step`: from the entry, a stop, `fin` with no cursors, or the first `malloc`'s return at
+- `entry_step`: from the entry, `fin` with no cursors, or the first `malloc`'s return at
   `allocA` with `Pa`.
 -/
 

@@ -105,12 +105,12 @@ def PF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData
     j < D ∧ D < tc.slots.size ∧ (∀ e < D, (tc.slots[(hhOf tc m0 + e) % tc.slots.size]!).1 ≠ 0) ∧
     (tc.slots[(hhOf tc m0 + D) % tc.slots.size]!).1 = 0
 
-/-- **The probe's end**: a stop, or the return with the key placed, the runtime as `RtI` has it. -/
+/-- **The probe's end**: the return with the key placed, the runtime as `RtI` has it. -/
 def DoneI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (old : List Region)
     (Q : RtState → Prop) (hc : IndexHdr) (tc : Index) (st : MachineState) : Prop :=
-  AtStop st ∨ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Saved m0 st.data ∧
     st.data.df = false ∧ IndexAt st.data.dmem (aOf m0) hc (tc.place (xOf m0) (kOf m0)) ∧
-    RtI rt S σ m0 old Q (hc.blocks tc.slots.size) st.data)
+    RtI rt S σ m0 old Q (hc.blocks tc.slots.size) st.data
 
 end
 

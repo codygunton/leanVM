@@ -17,12 +17,13 @@ public import ProverX64V3Clmul.Execute.SegRun.Launch.SegJt
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr VecHdrAt)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg segmentCount)
-open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewSpec gpowNewFrame)
+open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewAllocSpec gpowNewFrame)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun (OwnSpec ownFrame ParLoAt WorkerEnvAt PredAt ArgsAt)
 open ProverX64V3Clmul.Execute.WalkMem (MemHdrs MemFullAt)
@@ -354,10 +355,10 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
     (hown : OwnSpec (A := Arg) c.rt (c.S + WalkMem.walkFrame - ownFrame))
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
-    (hN : GPowNewSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) {s t : WalkState GPow}
+    (hN : GPowNewAllocSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) {s t : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {own : List Region}
     {σ : RtState} {tb : Option GPowHdr} (hR : Ready c s t yp p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs)
         (pg : Nat → BitVec 64),
         FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl ∧
@@ -373,15 +374,15 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
   have hF : MemFullAt st.data.dmem c.ma hm yp.1 := by
     obtain ⟨_, _, _, _, _, _, h, -⟩ := hO'
     exact h
-  have stop : ∀ {Q : MachineState → Prop} {s' : MachineState}, AtStop s' →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Q st') s' := fun h ↦ .done _ (.inl h)
+  have stop : ∀ {Q : MachineState → Prop} {s' : MachineState}, AtAllocFailure s' →
+      Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ Q st') s' := fun h ↦ .done _ (.inl h)
   refine Eventually.bind (ready_next hp hL hown hR hs h112 hF) fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨g1, h1⟩
   · exact stop h1
   -- from `cVec` on
   have tail : ∀ {s' : MachineState}, (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec
       (PVec c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads)) g' s') →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
         ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs)
           (pg : Nat → BitVec 64),
           FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es')

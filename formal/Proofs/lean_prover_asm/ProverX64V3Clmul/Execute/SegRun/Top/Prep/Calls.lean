@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Walks
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (WalkState)
@@ -72,10 +73,10 @@ theorem lim_env : LimOk limEnv := by
     rcases hq with rfl | rfl | rfl | rfl <;> dsimp only <;> omega
 
 /-- A contract whose run returns, as one whose run may stop. -/
-theorem spec_orStop [Host] {e : Int64} {P : MachineData → Prop}
+theorem spec_orAlloc [Host] {e : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : Spec e P Q) :
     ∀ m, P m → Eventually (step1 Host.exe)
-      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtStop st)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
       ⟨m, e⟩ :=
   fun m hm ↦ (h m hm).mono fun _ h ↦ .inl h
 
@@ -119,7 +120,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
           nb2 = [(gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x, n)]) →
       P' (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2) ∨ AtAllocFailure st2) st1 := by
   subst hl
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by
     rw [hAe, pc_regions hM.ghosts.base]; rfl
@@ -142,7 +143,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
       PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
     ⟨hM1.sofar.rtPre_callee hrsp1, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, hM1.df⟩
   refine (pc_call hL hAe hBe hM.ghosts.base hM.ghosts.got hA hM.sofar (hM.env hL hr) hm hrsp hw
-    hlim.1 hpc (spec_orStop (hRA σ')) hpre hσ45 hr45 hok hcv
+    hlim.1 hpc (spec_orAlloc (hRA σ')) hpre hσ45 hr45 hok hcv
     (G := fun _ ↦ False) (Gx := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
     (fun _ _ _ _ _ _ h ↦ h) (P' := P') fun st2 hQ ↦ ?_).mono fun st2 h ↦
       h.imp (fun h ↦ ⟨_, h⟩) id
@@ -222,7 +223,7 @@ theorem copy_next (hL : Layout c) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
       Mid c r nb σ' (gC [] [] [] (A.envAt c.k g st.data) st2.data) st2.data →
       P' (gC [] [] [] (A.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2) ∨ AtAllocFailure st2) st1 := by
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by
     rw [hAe, pc_regions hM.ghosts.base]; rfl
   have hl1 := leaf_of hA h0 hM.sofar hm hw lim_ret.1
@@ -249,7 +250,7 @@ theorem copy_next (hL : Layout c) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
     exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt1.1 (Nat.zero_le _), hdm, hsm1, hnd, hns, hap,
       hds⟩
   refine (pc_call hL hAe hBe hM.ghosts.base hM.ghosts.got hA hM.sofar (hM.env hL hr) hm hrsp hw
-    lim_ret.1 hpc (spec_orStop hcpy) ⟨hmp, hrt1.1, hM1.df⟩
+    lim_ret.1 hpc (spec_orAlloc hcpy) ⟨hmp, hrt1.1, hM1.df⟩
     (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) hok hcv hG hGx hGxR (P' := P')
     fun st2 hQ ↦ ?_).mono fun st2 h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   obtain ⟨hup, hdf2⟩ := hQ

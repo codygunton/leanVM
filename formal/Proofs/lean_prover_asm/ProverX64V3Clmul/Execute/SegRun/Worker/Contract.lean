@@ -47,6 +47,7 @@ worker builds), and `walk::<Segment>`'s proof instantiates it.
 
 namespace ProverX64V3Clmul.Execute.SegWalk
 
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
 
 @[expose] public section
@@ -582,7 +583,7 @@ stack, the runtime's memory and each other (`OutPlace`), the runtime takes the b
 alone (`HoleKept`: its only calls are `free`'s, whose post states it, and its own writes are to
 data memory). -/
 def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (g : SegOut) bl, SpecOrStop (Kraken.label! ExecuteRunVec2.entryLabel)
+  ∀ σ (g : SegOut) bl, SpecOrAlloc (Kraken.label! ExecuteRunVec2.entryLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl)

@@ -32,6 +32,7 @@ calls `Prediction::own(bounds[0], bounds[segs])` with RSP `R - 8` (`wReady_callR
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt NotOwned InRegions)
 open ProverAsm.Model.Execute (WalkState)
@@ -461,7 +462,7 @@ theorem own_step (hL : Layout c)
         st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn P'
       (gC [] [] [(0, 1032, 50), (0, 1040, 51)] (cReady.envAt c.k g st.data) st2.data) st2 ∨
-      AtStop st2) st1 := by
+      AtAllocFailure st2) st1 := by
   set E := cReady.envAt c.k g st.data
   obtain ⟨hrspS, hrdiS, hrsiS, hrdxS, hrcxS⟩ := wReady_callRegs
   have hso := hR.base.sofar
@@ -614,7 +615,7 @@ theorem own_step (hL : Layout c)
       rintro (ho | hs)
       · exact h1 ho
       · exact h2 (scratchRet_of_scratch (scratch_callee hrsp1 hs))
-  refine At2.callS (Stp := AtStop) (B := cOwn) (P' := P') (H' := NoH) hA hm hpc
+  refine At2.callS (Stp := AtAllocFailure) (B := cOwn) (P' := P') (H' := NoH) hA hm hpc
     (hown σ p hc hd) hpre rfl (σ := []) (res := []) (resM := [(0, 1032, 50), (0, 1040, 51)])
     (p := 14) (lim := [(0, 0, 2400)]) (clim := [(0, 1032, 1048)]) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨

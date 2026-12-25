@@ -19,6 +19,7 @@ slot only (`pc` with no window of its own, `pc_regions`).
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.Hints (GPowHdr)
@@ -141,7 +142,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
     {l : Label} (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call l i'))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun s ↦
-      (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Qc m s.data) ∨ AtStop s)
+      (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Qc m s.data) ∨ AtAllocFailure s)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) {σ : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)}
     (hσ : ∀ q ∈ σ, 45 < q.1) (hres : ∀ q ∈ res, 45 < q.2)
@@ -156,7 +157,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
       RtPost c.rt (c.S + WalkMem.walkFrame) σr σ' G st1.data st2.data ∧
         P' (gC σ res [] (A.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH B P'
-      (gC σ res [] (A.envAt c.k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+      (gC σ res [] (A.envAt c.k g st.data) st2.data) st2 ∨ AtAllocFailure st2) st1 := by
   subst hAe
   have hRg : (pc i regs words (ret := ret)).regions g = baseRegions c ++ [(g 45, 8)] :=
     pc_regions hg i regs words ret
@@ -198,7 +199,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
       · exact key.1 ho
       · exact key.2 (scratchRet_of_scratch (scratch_callee hrsp1 hs))
   have hi : B.i = i' := by rw [hBe]; rfl
-  refine At2.callS (Stp := AtStop) (B := B) (P' := P') (H' := NoH) hA hm hpc hspec hPc hi
+  refine At2.callS (Stp := AtAllocFailure) (B := B) (P' := P') (H' := NoH) hA hm hpc hspec hPc hi
     (σ := σ) (res := res) (resM := []) (p := 14) (lim := lim) (clim := clim) (cp := [])
     (Rc := fun a ↦ σr.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨ Gx a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_

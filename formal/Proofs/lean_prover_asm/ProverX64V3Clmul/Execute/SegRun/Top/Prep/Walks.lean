@@ -246,18 +246,18 @@ theorem prep_within :
 
 /-- `4927`: the outputs' size past `isize::MAX`, one call of a stop entry. -/
 theorem wStop4927_ok : ∃ lf l i, run code jumpTargets [] 4927 Merge.stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop4927, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop4927, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `4929`: `__rust_alloc`'s null result for the outputs, one call of a stop entry. -/
 theorem wStop4929_ok : ∃ lf l i, run code jumpTargets [] 4929 Merge.stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop4929, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop4929, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 /-- `5076`: `__rust_alloc`'s null result for the pages' copy, one call of a stop entry. -/
 theorem wStop5076_ok : ∃ lf l i, run code jumpTargets [] 5076 Merge.stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Runtime.stopEntries :=
-  ⟨_, _, _, wStop5076, rfl, by simp [ProverAsm.Runtime.stopEntries]⟩
+    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
+  ⟨_, _, _, wStop5076, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
 
 end
 

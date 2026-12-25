@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.SegRun.Repr
 public import ProverX64V3Clmul.Pool.FinishCall.Cut
 public import ProverX64V3Clmul.Pool.FinishCall.Head
@@ -41,6 +42,7 @@ The representations (`MemAt`, `RunAt`, `PredAt`, `ArgsAt`, `OutAt`) are `Repr.le
 
 namespace ProverX64V3Clmul.Execute.SegRun
 
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
 open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
@@ -134,9 +136,10 @@ def OwnPost [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState) (
       ((own32 p (reg m .rdx).toNat (reg m .rcx).toNat)[i]'(by simp [own32]; omega))) ∧
     m'.df = false ∧ HoleKept m m'
 
-/-- **The contract of `Prediction::own`**, given `malloc`'s and `free`'s. -/
+/-- **The contract of `Prediction::own`**, given `malloc`'s and `free`'s: it stops only on an allocation failure
+(`capacity_overflow` needs `2 ^ 60` cursors, which `OwnPre.cursors` excludes). -/
 def OwnSpec [Host] {A : Type} (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (p : Prediction A) hc hd, SpecOrStop (Kraken.label! PredictionOwn.entryLabel)
+  ∀ σ (p : Prediction A) hc hd, SpecOrAlloc (Kraken.label! PredictionOwn.entryLabel)
     (OwnPre rt S σ p hc hd) (OwnPost rt S σ p)
 
 /-! ## The segment worker -/

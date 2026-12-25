@@ -32,6 +32,7 @@ frame words it does not name (`MergeAt.leaf`).
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState Mem Cell)
 open ProverAsm.Model.Hints (GPow)
@@ -233,7 +234,7 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem →
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ own' σ', own' ⊆ own ∧ FailPost c yp n bl own' σ' tb st') st
 
 end
@@ -813,7 +814,7 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by

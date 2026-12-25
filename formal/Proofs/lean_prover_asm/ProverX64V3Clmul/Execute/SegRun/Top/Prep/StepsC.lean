@@ -16,6 +16,7 @@ The steps `1960` to `2006`:
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (WalkState)
@@ -132,7 +133,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPut (PPut c r) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cOuts (POuts c r) g' st') st := by
   obtain ⟨σ', nh, hM, hT⟩ := hA.p
   obtain ⟨-, rs0, -, -, hok, hcv, hrsp⟩ := ok_Put
@@ -179,7 +180,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
 theorem outs_next (hp : Placed code c.k) (hL : Layout c) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOuts (POuts c r) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cLaunch (PLaunch c r) g' st') st := by
   obtain ⟨σ', nh, ob, hM, hT, hcase⟩ := hA.p
   obtain ⟨-, rs0, hok, hcv⟩ := ok_Outs

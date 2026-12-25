@@ -108,7 +108,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
       (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
   refine run_blk hdk (b31_in_code.trans hp.1 (List.cons_ne_nil _ _)) q31.run hwf2
     (fun _ h ↦ by rw [q31_exit] at h; cases h) (by rw [hpc2, Nat.add_assoc, b30_next])
-    (frEnv_match hrsp2' ret31) fun st3 hm3 hpc3 hdf3 ↦ .done _ (.inl ?_)
+    (frEnv_match hrsp2' ret31) fun st3 hm3 hpc3 hdf3 ↦ .done _ ?_
   rw [q31_exit] at hpc3
   obtain ⟨hrsp3, hsv3, hkr3⟩ := q31_regs
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf2 q31_mem

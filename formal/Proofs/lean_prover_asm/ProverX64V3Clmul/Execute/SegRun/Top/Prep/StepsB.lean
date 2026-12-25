@@ -7,18 +7,19 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StepsA
 
 The steps `1942` to `1960`:
 
-- `vec_next`: the pages' `Vec` stored, `GPow::new(0)` into `R + 1024` (`GPowNewSpec`);
+- `vec_next`: the pages' `Vec` stored, `GPow::new(0)` into `R + 1024` (`GPowNewAllocSpec`);
 - `new_next`: `memcpy(R + 1744, Mem + 48, 648)`, the `Mem`'s table copied to the frame;
 - `take_next`: `memcpy(Mem + 48, R + 1024, 648)`, the new table put in the `Mem`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions NotOwned LiveSwap)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewSpec GPowNewPre GPowNewPost HandedAll HeapOk
+open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewAllocSpec GPowNewPre GPowNewPost HandedAll HeapOk
   ConstsOff HintsConsts gpowNewLabel gpowNewFrame inRange_off0)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
@@ -147,10 +148,10 @@ theorem gpowNew_stack :
 
 /-- **From `cVec`**: the pages' `Vec` stored, `GPow::new(0)` returns to `cNew`, or a stop. -/
 theorem vec_next (hp : Placed code c.k) (hL : Layout c)
-    (hN : GPowNewSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) (hr : FxOk c r yp es bl)
+    (hN : GPowNewAllocSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec (PVec c r) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g' st') st := by
   obtain ⟨σ', hM, hT, hpar, hcp⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_Vec
@@ -174,7 +175,8 @@ theorem vec_next (hp : Placed code c.k) (hL : Layout c)
     rw [gpowNew_stack]
     exact gpowNewPre_ok hL hso1 henv1 hrsp1 hM1.df hrdi
   refine (pc_call hL (A := cVec) (B := cNew) rfl rfl hM.ghosts.base hM.ghosts.got hA hM.sofar
-    (hM.env hL hr) hm hrsp hw lim_vec.1 (l := gpowNewLabel) hpc hspec hpre
+    (hM.env hL hr) hm hrsp hw lim_vec.1 (l := gpowNewLabel) hpc hspec
+    ⟨hpre, by rw [hrsi]; decide⟩
     (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) hok hcv
     (G := InRange (c.R + 1024#64) 648) (Gx := fun _ ↦ False)
     (fun q hq ↦ .inl (win_inLim hL h0 (a := 1024) (n := 648) (by decide) hq)) (fun _ h ↦ h.elim)
@@ -228,7 +230,7 @@ theorem new_next (hp : Placed code c.k) (hL : Layout c)
     (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g' st') st := by
   obtain ⟨σ', nh, hM, hT, hpar, hcp, hgp⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_New
@@ -306,7 +308,7 @@ theorem take_next (hp : Placed code c.k) (hL : Layout c)
     (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cPut (PPut c r) g' st') st := by
   obtain ⟨σ', nh, hM, hpar, hcp, hgp, hout⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_Take

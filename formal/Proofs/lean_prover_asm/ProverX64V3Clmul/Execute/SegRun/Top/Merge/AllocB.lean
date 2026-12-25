@@ -25,6 +25,7 @@ walk `wAllocB` writes nothing and has four leaves (`allocB_step`):
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt)
@@ -296,7 +297,7 @@ theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineD
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P g st) {σ : RtState}
     {lv : List Region} {tb : Option GPowHdr} (hso : Sofar c σ lv tb st.data.dmem)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
     (k16 : ∀ st' : MachineState, 17 ≤ (g 52).toNat → g 73 ≠ 0 →
       Match (cAllocB.envAt c.k g st.data) wAllocB.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocB.envAt c.k g st.data) []) →

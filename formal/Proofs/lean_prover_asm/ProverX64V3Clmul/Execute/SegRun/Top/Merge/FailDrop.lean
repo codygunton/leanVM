@@ -27,6 +27,7 @@ Open hypothesis: `drop_glue::<Out>`'s contract (`OutDropSpec`).
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
@@ -169,7 +170,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
     (h : MergeFail c s t yp p n es' bl own xb σ tb d) (hpc : st.pc = Host.addrOf (c.k + 4345))
     (hrsp : rspOf st.data = c.R) (hdf : st.data.df = false)
     (hrun : ∃ bs σ1, (∀ b, b ∈ bs ↔ b ∈ xb) ∧ Drops c [] σ d bs σ1 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   obtain ⟨ob, obl, hob, hO, hs, h24, h104, h16, h72⟩ := h.outs
   have hX := h.site hob hO
@@ -298,7 +299,7 @@ theorem failA_run (hp : Placed code c.k) (hL : Layout c)
     (D : Ends.DroppingH c.rt (c.S + WalkMem.walkFrame) c.R σ EW Ends.NoX st0.data ds σ1 st.data)
     (hds : ∀ x, x ∈ ds ++ ab ↔ x ∈ xb) (hno : ∀ x ∈ ab, x ∉ ds)
     (hpc : st.pc = Host.addrOf (c.k + 4339)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hd : ∀ x ∈ ds, x ∈ xb := fun x hx ↦ (hds x).mp (List.mem_append_left _ hx)
   obtain ⟨a, h128, h0, h1, -⟩ := hA
@@ -331,7 +332,7 @@ theorem FailA.next (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailA c s t yp p n j es' bl own ab σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h
   have hb := h.env.base
@@ -345,7 +346,7 @@ theorem FailB.next (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailB c s t yp p n j es' bl own ab bb σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h.failed
   have hb := h.failed.env.base

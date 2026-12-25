@@ -5,15 +5,16 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.Entry
 /-!
 # `Prediction::own` (x86-64): the entry's step
 
-- `stop16`: `capacity_overflow`'s call (directive 16) reaches a stop;
+- `eval_cap`: the cursors are fewer than `2 ^ 60`, so `capacity_overflow` (directive 16) is not reached;
 - `base_ent`: the ghosts the entry's walk gives (`σEnt`) are `Base`'s;
 - `reg0_of`, `frame_writes`: the frame's region and writes at a cut;
-- `entry_step`: from the entry, a stop, `fin` with no cursors, or the first `malloc`'s return at
+- `entry_step`: from the entry, `fin` with no cursors, or the first `malloc`'s return at
   `allocA` with `Pa`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Own
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.PredictionOwn (code)
 
@@ -75,60 +76,18 @@ end
 
 /-! ## `capacity_overflow` -/
 
-variable [Host] {k : Nat}
-
-/-- **`capacity_overflow`'s call**: from a state at directive 16 whose 8 bytes below RSP are data
-memory, the run is at a stop. -/
-theorem stop16 (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 16))
-    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st := by
-  let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
-    (Host.addrOf (k + 17)).toBitVec
-  have hlo : (rspOf st.data - 8#64).toNat = (rspOf st.data).toNat - 8 := by
-    rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega
-  have hwf : env.WFRo := by
-    refine ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' _ hne hr hr' => ?_⟩
-    · match r, hr with
-      | 0, hr =>
-        simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq,
-          Prod.mk.injEq] at hr
-        obtain ⟨rfl, rfl⟩ := hr
-        have := (rspOf st.data).isLt
-        omega
-    · match r, hr with
-      | 0, hr =>
-        simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq,
-          Prod.mk.injEq] at hr
-        obtain ⟨rfl, rfl⟩ := hr
-        exact hmap i hi
-    · match r, r', hr, hr' with
-      | 0, 0, _, _ => exact absurd rfl hne
-  refine walk_cases hp wStop16 hwf (fun lf hlf => ?_) hpc ?_ fun lf hlf st' hh => ?_
-  · simp only [List.mem_singleton] at hlf; subst hlf; rfl
-  · refine match_ofMachine (hregions := ⟨rfl, trivial⟩) ⟨?_, trivial⟩ trivial trivial trivial
-    show rspOf st.data = (rspOf st.data - 8#64) + BitVec.ofInt 64 8
-    rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
-  · simp only [List.mem_singleton] at hlf
-    subst hlf
-    exact .done _ ⟨_, by simp [stopEntries], hh.2.2.1⟩
-
-/-- **A leaf at `capacity_overflow`'s call**, RSP 8 into the frame. -/
-theorem stop16_leaf (hp : Placed code k) {B : Cut2} {more : List (Nat × Nat)}
-    (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {S : SState}
-    (hm : Match (B.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hpc : st'.pc = Host.addrOf (k + 16)) : Eventually (step1 Host.exe) AtStop st' := by
-  have h0 := region0 hrs hA
-  have hnw := hA.wf.noWrap 0 _ _ h0
-  have hr := rsp_of hrs hA hm hrsp
-  have hb8 : (c.base + BitVec.ofNat 64 8).toNat = c.base.toNat + 8 :=
-    toNat_add_ofNat _ 8 (by simp only [frameSize] at hnw; omega)
-  refine stop16 hp hpc (by rw [hr, hb8]; omega) fun i hi => ?_
-  rw [hr, show BitVec.ofNat 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by simp only [frameSize]; omega))
+/-- **The check of `8 n` against `isize::MAX` holds** below `2 ^ 60` cursors, so `capacity_overflow`'s
+call (directive 16) is not reached. -/
+theorem eval_cap [Kraken.Labels] {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c.nn) (hlt : c.nn < 2 ^ 60) :
+    (SBool.or (.cmp .ult .W64 nMinS (.lit 1152921504606846975))
+      (.cmp .eq .W64 nMinS (.lit 1152921504606846975))).eval E = true := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, Bool.or_eq_true, BitVec.ult,
+    decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat]
+  omega
 
 /-! ## The entry's step -/
+
+variable [Host] {k : Nat}
 
 /-- Region 0 of a cut at ghosts placing the frame. -/
 theorem reg0_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
@@ -158,7 +117,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) g st) : Goal k c 0 g st := by
   have hd : st.data = c.m0 := hA.p
-  obtain ⟨hokF, hcvF, hok, hcv, hW, hrsp, hrdi, hrsp2, hW0⟩ := ok_ent
+  obtain ⟨hokF, hcvF, hok, hcv, hW, hrsp, hrdi, hW0⟩ := ok_ent
   obtain ⟨h17, -, h4, -, -, -⟩ := cut_ghosts entry_rs entry_labels hA
   set E := entry.envAt k g st.data with hE
   have hEb : E.base 2 = c.pr := by
@@ -169,7 +128,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
   have hrt0 : RtNow c c.σ [] st.data := hd ▸ he.rtNow
   have hdf : E.df = false := by rw [hE, ← he.df, ← hd]; rfl
   refine At2.walk hp hA wEnt ⟨trivial, rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun _ ⟨_, hc, _⟩ => ?_, trivial⟩
   · -- no cursors: on to the result
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 nMinS nMinS) (.lit 0)).eval E = true := hc.1
     have h0 : c.nn = 0 := by
@@ -223,7 +182,11 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
     rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
     · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
     · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
-  · exact (stop16_leaf hp entry_rs hA hm hrsp2 hpc).mono fun _ h => .inl (.inr h)
+  · -- `capacity_overflow`: not reached
+    have hcap : (SBool.or (.cmp .ult .W64 nMinS (.lit 1152921504606846975))
+        (.cmp .eq .W64 nMinS (.lit 1152921504606846975))).eval E = false := hc.1
+    rw [eval_cap b22 hnn] at hcap
+    cases hcap
 
 end
 

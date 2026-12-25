@@ -21,9 +21,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it. -/
-def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
-
 /-- `n = min(at2.cursors.len(), dcur.len())`, as the entry computes it. -/
 def nMinS : Sym := .ite (.cmp .ult .W64 (.load 2 48 8) (.load 2 16 8)) (.load 2 48 8) (.load 2 16 8)
 
@@ -73,7 +70,6 @@ sym_walk wVecB := run code (jumpTable code) cuts vecB.i vecB.S
 sym_walk wOneB := run code (jumpTable code) cuts oneB.i oneB.S
 sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
 sym_walk wTail := run code (jumpTable code) cuts tail.i tail.S
-sym_walk wStop16 := run code (jumpTable code) [] 16 stopS
 
 /-! ## The walks' leaves at the next cut
 
@@ -88,7 +84,7 @@ theorem ok_ent :
     (entry.dirty ++ lim0 ++ []).all (covered σEnt (exOf [(.rax, 21)] []) entry allocA) = true ∧
     writesWithin wEnt.S1 lim0 = true ∧ wEnt.S1.reg .rsp = some (.ptr 0 0) ∧
     wEnt.S1.reg .rdi = some (.bin .mul .W64 nMinS (.lit 8)) ∧
-    wEnt.S2.reg .rsp = some (.ptr 0 8) ∧ writesWithin wEnt.S0 lim0 = true := by
+    writesWithin wEnt.S0 lim0 = true := by
   decide +kernel
 
 theorem ok_allocA :

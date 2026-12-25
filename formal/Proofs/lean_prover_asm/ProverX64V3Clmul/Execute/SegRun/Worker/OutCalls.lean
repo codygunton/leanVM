@@ -197,7 +197,7 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
       ⟨fun b hb ↦ hmid.xbDisj.1.1 b (List.mem_append_left _ hb),
         (List.pairwise_append.mp hmid.xbDisj.1.2).1⟩, hpl⟩
   have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel B.i) := hpc
-  have hspec := hdrop σ' og bo
+  have hspec := (hdrop σ' og bo).orStop
   unfold SpecOrStop at hspec
   refine At2.callS (Stp := AtStop) (B := B) (P' := P') (H' := heap c j') hA hm hpc'
     (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧

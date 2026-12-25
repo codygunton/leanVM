@@ -6,8 +6,9 @@ public import ProverX64V3Clmul.Hints.Insert.Entry
 # `Index::insert` with room for the key (x86-64)
 
 `entry_step`: the entry walk, by the growth check (`2 (len + 1) ≤ n`): with room, the probe's start
-with the table as at the entry; past half full, `malloc`'s call (the caller's continuation); else a
-stop. `post_of_done`: the probe's return is `InsertPost`. `room_spec`: with room, `Index::insert`
+with the table as at the entry; past half full, `malloc`'s call (the caller's continuation), or
+`capacity_overflow` from `2 ^ 58` slots on. `post_of_done`: the probe's return is `InsertPost`.
+`room_spec`: with room, `Index::insert`
 meets its contract.
 -/
 
@@ -229,9 +230,10 @@ theorem room_edge (hpre : BasePre rt S σ hc t m0)
     (P' := TF rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t) hm hpc' ok_wE_T.1 hfresh hal
     (fun q hq ↦ by cases hq) hcov ⟨hctx, hidx'⟩
 
-/-- **The entry's walk**: a stop; with room, the probe's start; past half full, `malloc`'s call. -/
+/-- **The entry's walk**: with room, the probe's start; past half full, `malloc`'s call, or
+`capacity_overflow` from `2 ^ 58` slots on. -/
 theorem entry_step (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {R : MachineState → Prop}
-    (hstop : ∀ st', AtStop st' → R st')
+    (hstop : t.slots.size < 2 * (t.len + 1) → 2 ^ 58 ≤ t.slots.size → ∀ st', AtStop st' → R st')
     (hroom : 2 * (t.len + 1) ≤ t.slots.size → ∀ g st',
       At2 k m0 80 (OutI S σ m0 (hc.blocks t.slots.size)) (HI S σ m0 (hc.blocks t.slots.size)) tC
         (TF rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t) g st' →
@@ -284,7 +286,20 @@ theorem entry_step (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {R : Ma
       · exact absurd h (by positivity)
       · exact h
     exact hgrow hg h58 st' hm hpc
-  · exact (stop_leaf hp hA rfl hm wE_S3_rsp (by simp) hpc).mono fun _ h ↦ hstop _ h
+  · have hg : t.slots.size < 2 * (t.len + 1) := by
+      have : roomC.eval (entryC.envAt k (g0 m0) m0) = false := hcs.2.1
+      rw [hc0] at this; exact Nat.lt_of_not_le (of_decide_eq_false this)
+    have h58 : 2 ^ 58 ≤ t.slots.size := by
+      have : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 16 8) (.lit 58)) (.lit 0)).eval
+          (entryC.envAt k (g0 m0) m0) = false := hcs.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, l16,
+        beq_eq_false_iff_ne] at this
+      rw [show shiftCount .W64 (BitVec.ofNat 64 58) = 58 from rfl] at this
+      refine Nat.le_of_not_lt fun hlt ↦ this (BitVec.eq_of_toNat_eq ?_)
+      rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+        Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega), Nat.div_eq_of_lt hlt]
+    exact (stop_leaf hp hA rfl hm wE_S3_rsp s18 (L := stopEntries) (by simp [stopEntries]) hpc).mono
+      fun _ h ↦ hstop hg h58 _ h
 
 omit [Host] in
 /-- `place` keeps the slot count. -/
@@ -295,11 +310,9 @@ theorem place_size (t : Index) (x : K) (kk : Nat) : (t.place x kk).slots.size = 
 the runtime's state the entry's. -/
 theorem post_of_done (hpre : BasePre rt S σ hc t m0) (hroom : 2 * (t.len + 1) ≤ t.slots.size)
     {st : MachineState} (h : DoneI rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t st) :
-    (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data) ∨
-      AtStop st := by
-  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, rfl, hF, hbl, hno, hhk⟩
-  · exact .inr h
-  refine .inl ⟨hpc, hsp, hdf, σc, hc, RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_,
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data := by
+  obtain ⟨hpc, hsp, hsv, hdf, hidx, σc, rfl, hF, hbl, hno, hhk⟩ := h
+  refine ⟨hpc, hsp, hdf, σc, hc, RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_,
     .inr rfl, ⟨.inl ?_, hhk⟩⟩
   · show IndexAt _ _ _ (t.insert (xOf m0) (kOf m0))
     rw [Index.insert_of_room hroom]; exact hidx
@@ -316,18 +329,21 @@ theorem post_of_done (hpre : BasePre rt S σ hc t m0) (hroom : 2 * (t.len + 1) �
   · show hc.blocks (t.insert (xOf m0) (kOf m0)).slots.size = hc.blocks t.slots.size
     rw [Index.insert_of_room hroom, place_size]
 
-/-- **`Index::insert` from its entry**: with room for the key, the contract or a stop; past half
-full, the caller's continuation at `malloc`'s call. -/
-theorem insert_run (hp : Placed code k) (hpre : BasePre rt S σ hc t m0)
+/-- **`Index::insert` from its entry**: with room for the key, the contract; past half full, the
+caller's continuation at `malloc`'s call, or `capacity_overflow` from `2 ^ 58` slots on. A run that does
+not return is in `Stp`. -/
+theorem insert_run (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {Stp : MachineState → Prop}
+    (hstop : t.slots.size < 2 * (t.len + 1) → 2 ^ 58 ≤ t.slots.size → ∀ st, AtStop st → Stp st)
     (hgrow : t.slots.size < 2 * (t.len + 1) → t.slots.size < 2 ^ 58 → ∀ st',
       Match (entryC.envAt k (g0 m0) m0) wE.S2 st'.data →
       Stop.Ok (entryC.envAt k (g0 m0) m0) k st' (.call "malloc" 28) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        InsertPost rt S σ hc t m0 st.data) ∨ AtStop st) st') :
+        InsertPost rt S σ hc t m0 st.data) ∨ Stp st) st') :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      InsertPost rt S σ hc t m0 st.data) ∨ AtStop st) ⟨m0, Host.addrOf k⟩ :=
-  entry_step hp hpre (fun _ h ↦ .inr h)
-    (fun hr _ _ hA ↦ (probe_spec hp hpre.2.2.2.2.1.2.2.2.2 hA).mono fun _ h ↦ post_of_done hpre hr h)
+      InsertPost rt S σ hc t m0 st.data) ∨ Stp st) ⟨m0, Host.addrOf k⟩ :=
+  entry_step hp hpre (fun hg h58 _ h ↦ .inr (hstop hg h58 _ h))
+    (fun hr _ _ hA ↦ (probe_spec hp hpre.2.2.2.2.1.2.2.2.2 hA).mono fun _ h ↦
+      .inl (post_of_done hpre hr h))
     hgrow
 
 theorem basePre_of {S : Nat} {m : MachineData} (h : InsertPre rt S σ hc t m) :
@@ -339,14 +355,15 @@ theorem entry_addr (hp : Placed code k) : Kraken.label! indexInsertLabel = Host.
   rw [show indexInsertLabel = entryLabel from rfl, hp.label ProverX64V3Clmul.Execute.IndexInsert.entry_at,
     show entryOffset = 0 from rfl, Nat.add_zero]
 
-/-- **`Index::insert` with room for the key** (`2 (len + 1) ≤ n`, no growth) meets its contract or
-stops: the key placed in the table's blocks. -/
+/-- **`Index::insert` with room for the key** (`2 (len + 1) ≤ n`, no growth) meets its contract, with
+no stop: the key placed in the table's blocks. -/
 theorem room_spec (hp : Placed code k) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index) :
-    SpecOrStop (Kraken.label! indexInsertLabel)
+    Spec (Kraken.label! indexInsertLabel)
       (fun m ↦ InsertPre rt S σ hc t m ∧ 2 * (t.len + 1) ≤ t.slots.size) (InsertPost rt S σ hc t) := by
   intro m0 ⟨hpre, hroom⟩
   rw [entry_addr hp]
-  exact insert_run hp (basePre_of hpre) fun hg _ ↦ absurd hroom (by omega)
+  exact (insert_run hp (basePre_of hpre) (Stp := fun _ ↦ False) (fun hg _ ↦ absurd hroom (by omega))
+    fun hg _ ↦ absurd hroom (by omega)).mono fun _ h ↦ h.resolve_right id
 
 end
 

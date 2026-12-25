@@ -35,8 +35,7 @@ structure AtCopy (k : Nat) (c : NCall) (st : MachineState) : Prop where
 
 /-- **The contract's outcome.** -/
 def Done (c : NCall) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    GPowNewPost c.rt c.S c.σ0 c.m0 st.data) ∨ AtStop st
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ GPowNewPost c.rt c.S c.σ0 c.m0 st.data
 
 end
 
@@ -51,10 +50,12 @@ theorem len_word [Kraken.Labels] {d : DataMem} {h : GPowHdr} {t : GPow} (hg : GP
   have := hg.1.2.2.1
   rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, loc_off] at this
 
-/-- **From `b29` to `b30`**, `extend` called if `upto / 64 ≥ 1`. -/
-theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : ExtendSpec c.rt c.T)
+/-- **From `b29` to `b30`**, `extend` called, which may stop, if `upto / 64 ≥ 1`. -/
+theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
+    (hext : 1 ≤ (reg c.m0 .rsi).toNat / 64 → ExtendSpec c.rt c.T)
     {st : MachineState} (H : AtGP k c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ AtCopy k c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦
+      (1 ≤ (reg c.m0 .rsi).toNat / 64 ∧ AtStop st') ∨ AtCopy k c st') st := by
   obtain ⟨hpc, hrsp, hdf, σ, h, cr, hgp, hrbx, hr14, hkeep⟩ := H
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
   let ret29 := (Host.addrOf (k + b29Offset + b29.length)).toBitVec
@@ -122,8 +123,8 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
           (List.Sublist.refl _)
       · rw [erdi2]
         exact cr2.constsOff C (o := 128) (n := 648) (by decide) (by decide) fun b h ↦ h
-    refine callS_then hpc2 (hext σ h base) hpre (fun st3 hpc3 hrsp3 hpost ↦ ?_)
-      fun st' hs ↦ .done _ (.inl hs)
+    refine callS_then hpc2 (hext hgrow σ h base) hpre (fun st3 hpc3 hrsp3 hpost ↦ ?_)
+      fun st' hs ↦ .done _ (.inl ⟨hgrow, hs⟩)
     obtain ⟨σ', h', hdf3, hrt, hown, hgp3, hswap, hmv, -, -, hdisj, hhk3⟩ := hpost
     simp only [erdi2, ersi2] at hrt hown hgp3 hswap hmv hdisj
     have hpos : ∀ b ∈ h'.blocks (base.extend (reg c.m0 .rsi).toNat), 0 < b.2 :=
