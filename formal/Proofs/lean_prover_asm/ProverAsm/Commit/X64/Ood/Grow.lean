@@ -94,7 +94,8 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : ByteOk (rtL σ0 T sc) buf cap0 m0 q) :
     ¬ Fragment.InFrag m0 2888 q ∧ ¬ scratchRet m0 S q := by
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -,
-    ⟨hreg, -⟩, -⟩ := id h
+    -, -⟩ := id h
+  have hreg := ood_regs h
   have hstk : StackOk m0 S := hRt.1
   have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -164,7 +165,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
-    -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
+    -, -, -, -, -, -, -, -, -, hsp, -, -⟩ := id h
+  have hreg := ood_regs h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc

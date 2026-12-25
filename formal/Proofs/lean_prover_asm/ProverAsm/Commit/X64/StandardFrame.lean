@@ -184,7 +184,7 @@ theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 
     unfold Apart at hA ⊢
     rw [stackOf, toNat_sub_of_le hr.1] at hA
     omega
-  have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1 _ List.mem_cons_self).1.1
+  have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1.1 _ List.mem_cons_self).1.1
   refine ⟨fun i hi => ?_, fun i hi => ht.kept _ (hM i hi), hW, hA', hal, fun i hi => ⟨hM i hi, hown i hi⟩⟩
   rw [ht.same _ fun hal' => ?_]
   · exact hB i hi
