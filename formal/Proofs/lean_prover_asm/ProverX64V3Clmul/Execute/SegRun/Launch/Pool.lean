@@ -140,6 +140,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     (hpre0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     {ob : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     {dc : DispCtx} (hbase : dc.base = c.R - 16#64) (hrt : dc.rt = c.rt)
     {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
@@ -455,7 +456,8 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, hj, hb⟩))
     exact List.mem_append_right _ (List.mem_filter.mpr ⟨hbl, decide_eq_true (hfresh j hj b hb)⟩)
   refine ⟨own ++ nb, σ', tb', ⟨⟨⟨hD.pc, by rw [hD.rsp, hR]⟩, hD.df, hsaved, ?_⟩, hL.pass, hL.passE,
-    hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hsegs,
+    hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl',
+    (hD.regs (.rbx, .kept .rbx) (List.mem_singleton.mpr rfl)).trans hbx, hsegs,
     hK.ran hLy hpre0 hso E hPo hS fun j hj x hx ↦ (hfresh j hj x hx).1⟩
   · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
@@ -479,6 +481,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     (hpre0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     {ob : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     {dc : DispCtx} (hbase : dc.base = c.R - 16#64) (hrt : dc.rt = c.rt)
     {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
@@ -530,7 +533,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st') st :=
-  launch_pool hp hL hLy hpre0 hK hbase hrt hI hT2 hTlt hitW hstk hSd hSw hwake hBf hPo
+  launch_pool hp hL hLy hpre0 hK hbx hbase hrt hI hT2 hTlt hitW hstk hSd hSw hwake hBf hPo
     (PreD := fun _ _ m ↦ DrainIn dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads))
         Inv J Ready H (fun q ↦ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
           TableMem tb q) σ lines m ∧

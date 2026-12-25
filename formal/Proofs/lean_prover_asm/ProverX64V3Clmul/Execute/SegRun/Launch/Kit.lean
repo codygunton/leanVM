@@ -67,7 +67,7 @@ sym_walk segClr := run code jt kCuts 2023 (clrS segK [])
 variable [Kraken.Labels]
 
 /-- The head's walk. -/
-@[expose] def segH : HeadCodeT code segK [] where
+@[expose] def segH : HeadCodeT code segK kRs where
   jt := jt
   cuts := kCuts
   pool := 2024
@@ -104,13 +104,13 @@ variable [Kraken.Labels]
 
 /-- **The site's walks on the pool's path.** -/
 @[expose] def segD : DispCodeT code segK where
-  rs := []
+  rs := kRs
   HT := segH
   jt := jt
   cuts := kCuts
   pR := .rbp
   lim := .r14
-  kr := []
+  kr := [.rbx]
   wake0 := 3642
   lvL := lvOf (run code jt kCuts 2024 (lockS 2464))
   wL := segLock.trans (by rw [segLock]; rfl)
@@ -146,10 +146,10 @@ variable [Kraken.Labels]
   okCs := by decide
 
 /-- **The site's inline path (the worker's call) and the clear.** -/
-@[expose] def segI : InlCodeT code segK [] where
+@[expose] def segI : InlCodeT code segK kRs where
   jt := jt
   cuts := kCuts
-  tr := []
+  tr := [(.rbx, .kept .rbx)]
   itR := []
   lvI := lvOf (run code jt kCuts 2019 (inlS 2464))
   wI := segInl.trans (by rw [segInl]; rfl)

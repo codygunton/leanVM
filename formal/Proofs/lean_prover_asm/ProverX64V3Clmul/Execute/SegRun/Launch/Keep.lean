@@ -80,6 +80,9 @@ structure MergeKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
     (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
     (bp, 8 * (segmentCount n c.threads + 1)) ≠ outBlock c n ob
   segs : WordAt d (c.R + 72#64) 8 (segmentCount n c.threads)
+  /-- The outputs' `Vec` (`map_collect`'s): its capacity and pointer. -/
+  outVec : WordAt d (c.R + 528#64) 8 (segmentCount n c.threads) ∧
+    WordAt d (c.R + 536#64) 8 ob.toNat
   /-- The g-power table taken into the frame, its blocks the function's, none the outputs'. -/
   table : ∃ hg, GPowAt d (c.R + 1744#64) hg yp.1.g ∧ hg.blocks yp.1.g ⊆ own ∧
     ∀ x ∈ hg.blocks yp.1.g, x ≠ outBlock c n ob
@@ -147,15 +150,20 @@ structure RanKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n
   keep : MergeKeep c yp p n ob bl own σ tb d
   objs : ObjsCells c yp pg es bl σ tb d
   rest : CellsRest c yp p n pg d
+  /-- `yp`'s cells past its pages are unwritten. -/
+  past : ∀ k, pageCells * yp.1.pages ≤ k → yp.1.cells k = Cell.unwritten
   /-- The outputs' block is none of any output's blocks: `StreamsOff` for every output. -/
   fresh : ∀ j < segmentCount n c.threads, ∀ x ∈ obl j, x ≠ outBlock c n ob
 
-/-- **`Ran` with what the merge needs** (`RanKeep`), at the same outputs, pages and blocks. -/
+/-- **`Ran` with what the merge needs** (`RanKeep`), at the same outputs, pages and blocks, and RBX
+the outputs' bytes, which the merge's setup reads. -/
 def RanKept [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop :=
   Ran c s t yp p n es' bl own σ tb st ∧ ∃ (ob : BitVec 64) (pg : Nat → BitVec 64)
-    (obl : Nat → List Region), RanSegs c yp p n ob pg obl own st.data.dmem ∧
+    (obl : Nat → List Region),
+      reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) ∧
+      RanSegs c yp p n ob pg obl own st.data.dmem ∧
       RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem
 
 /-- **What a dispatch of the segment worker did**, from memory `d` (the runtime at `σ`, `TABLE` at
@@ -966,7 +974,8 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
   refine ⟨⟨hG.env.1.built hL hso E.own E.live E.kept (fun q hq ↦ hq.elim (A.consts q) fun h ↦ ?_)
       E.step E.table E.built hstk, (hG.env.2.swap E.own).agree E.kept fun q hq ↦
         A.consts q (.inr (.inr (.inr (.inr (.inr (.inr hq))))))⟩, hG.fit, hsub hG.out, ?_, ?_,
-    fw hG.segs (by decide) (by decide), ?_,
+    fw hG.segs (by decide) (by decide),
+    ⟨fw hG.outVec.1 (by decide) (by decide), fw hG.outVec.2 (by decide) (by decide)⟩, ?_,
     fun q hq ht ↦ hG.roTable q hq
       (tableMem_old E.step (fun b hb ↦ (E.built b hb).2) (roGood q hq) ht), ?_, ?_, ?_, ?_, ?_⟩
   · -- the `Mem`'s plan word
@@ -1022,9 +1031,11 @@ theorem LaunchKeep.ran (hL : Layout c)
     RanKeep c yp p n ob pg obl es bl (own ++ nb) σ' tb' d' := by
   have A := hK.agree hL hpre hso E hP
   refine ⟨hK.mergeKeep hL hso E A fun g e b hb ↦ hso'.stackLive b (table_live E.table e hb),
-    hK.objsCells hL hso E A, hK.cellsRest hL hso E hP, fun j hj x hx e ↦ hobl j hj x hx ?_⟩
-  rw [e]
-  exact hso.live_of_lv (List.mem_append_right _ hK.keep.out)
+    hK.objsCells hL hso E A, hK.cellsRest hL hso E hP, ?_, fun j hj x hx e ↦ hobl j hj x hx ?_⟩
+  · obtain ⟨hm, -, -, -, -, -, -, hM, -⟩ := hK.objs
+    exact hM.full.fresh
+  · rw [e]
+    exact hso.live_of_lv (List.mem_append_right _ hK.keep.out)
 
 end
 

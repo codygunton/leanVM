@@ -173,6 +173,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     (hpre0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     {ob bp : BitVec 64} {pg : Nat → BitVec 64}
     (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {lines : Nat → BitVec 64 × Nat}
     (hI : HeadInv segK dc σ lines st.data) (hT : dc.X.T < 2)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
@@ -209,7 +210,6 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     rw [e]; exact hL.segs
   have hnLt : segmentCount n c.threads < 2 ^ 64 := wordAt8_lt hnW
   have hhs : segK.hslots = [] := rfl
-  have htr : segI.tr = [] := rfl
   -- the head
   have hh := launch_head hL hbase hI hitW
   have hitStk : ¬ segK.Stk dc dc.X.it := fun h ↦ hI.stackX _ h (shared_it rfl)
@@ -221,7 +221,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   -- the inline path
   refine Eventually.bind (inl_stepT hp hh (by omega) segD.okSl segD.okHs segD.okN rfl
     segI.okRs segI.wI segI.okI hi) fun s2 h2 ↦ ?_
-  obtain ⟨ht, -⟩ := h2
+  obtain ⟨ht, htrg⟩ := h2
   have hPre := hpre s2 ht
   obtain rfl : yp.1.pages = np := hPre.1.pageCount
   -- what the worker writes: the call's blocks, off its stack
@@ -311,13 +311,16 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     rfl
   -- the clear
   refine Eventually.bind (clear_step hp hh segI.okItR segI.wT segI.okT (hpc3.trans ht.retA) hrsp3'
-    (fun q hq ↦ hk3 q (hkm q hq)) (fun _ ↦ hitW3) (fun _ hr ↦ by rw [htr] at hr; cases hr)
+    (fun q hq ↦ hk3 q (hkm q hq)) (fun _ ↦ hitW3) (fun r hr ↦
+      (hsv3.1 r.1 (List.all_eq_true.mp segI.okSv r hr)).trans (htrg r hr))
     (fun _ hs ↦ by rw [hhs] at hs; cases hs) (fun o hfo i hi ↦ by
       have hf' := hfo
       simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
       exact fr3 _ (by omega) (by omega) (offSlots_of_free hf segD.okSl hfo hi)))
     fun s4 h4 ↦ .done _ (.inr ?_)
-  obtain ⟨hpc4, hrsp4, hdf4, -, hk4, hso4, hit4⟩ := h4
+  obtain ⟨hpc4, hrsp4, hdf4, hrg4, hk4, hso4, hit4⟩ := h4
+  have hbx4 : reg s4.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) :=
+    (hrg4 (.rbx, .kept .rbx) (List.mem_singleton.mpr rfl)).trans hbx
   -- the segments' outputs
   let segs := segmentCount n c.threads
   have hran' : ∀ j < segs, SegRan (SegWalk.Kit.workerKit Kr KE) c.plan yp p (Pass.bs n c.threads) j
@@ -520,7 +523,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩))
     exact List.mem_append_right _ (List.mem_filter.mpr ⟨hbl, decide_eq_true hf⟩)
   refine ⟨own ++ nb, σ', tbw', ⟨⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass,
-    hL.passE, hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hsegs,
+    hL.passE, hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hbx4, hsegs,
     hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS fun j hj x hx ↦
       (hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) x hx).1⟩
   · rw [← List.append_assoc]; exact hS
