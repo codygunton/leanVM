@@ -191,13 +191,17 @@ theorem gPowBlocks_congr {d d' : DataMem} (ha : Agree d d' (addrOf Build.X64.gPo
   have hw : ∀ k n, k + n ≤ 56 → wordOf d' (addrOf Build.X64.gPowTablesLabel + BitVec.ofNat 64 k) n =
       wordOf d (addrOf Build.X64.gPowTablesLabel + BitVec.ofNat 64 k) n := fun k n hkn ↦
     wordOf_congr fun i hi ↦ ha.sub hkn i hi
-  simp only [Build.X64.gPowBlocks, ProverAsm.Statement.Commit.off]
-  rw [hw 48 4 (by omega)]
-  split
-  · refine List.map_congr_left fun k hk ↦ ?_
+  have hb : Build.X64.TablesBuilt d' ↔ Build.X64.TablesBuilt d := by
+    unfold Build.X64.TablesBuilt
+    rw [hw 48 4 (by omega)]
+  by_cases h : Build.X64.TablesBuilt d
+  · have h' := hb.mpr h
+    simp only [Build.X64.gPowBlocks, h, h', ↓reduceIte, ProverAsm.Statement.Commit.off]
+    refine List.map_congr_left fun k hk ↦ ?_
     have hk2 : k < 2 := List.mem_range.mp hk
     rw [hw (24 * k + 8) 8 (by omega), hw (24 * k) 8 (by omega)]
-  · rfl
+  · have h' : ¬ Build.X64.TablesBuilt d' := fun h1 ↦ h (hb.mp h1)
+    simp only [Build.X64.gPowBlocks, h, h', ↓reduceIte]
 
 theorem GPowTablesAt.of_agree {σ : RtState} {d d' : DataMem} (hG : Build.X64.GPowTablesAt σ d)
     (hk : Kept d d') (ha : Agree d d' (addrOf Build.X64.gPowTablesLabel) 56)
