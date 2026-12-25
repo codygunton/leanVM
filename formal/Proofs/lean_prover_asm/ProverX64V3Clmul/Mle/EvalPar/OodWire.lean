@@ -38,18 +38,19 @@ theorem ood_spec_par
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : SampleVecSpec rt Sr) (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr)
     (hEval : MleEvalSpec rt Sr cell tb off)
-    (hPE : ∀ T pool wp w0 (sc : Scratches), PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
-    (hFill : ∀ T pool wp w0 (sc : Scratches), FillTabSpec rt Sc (mleDisp T pool wp cell w0 sc))
+    (hPE : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
+      PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
+    (hFill : ∀ T pool wp w0 (sc : Scratches), sc.tbs 0 = tb → sc.off = off →
+      FillTabSpec rt Sc (mleDisp T pool wp cell w0 sc))
     (hmal : MallocSpec rt Sc) (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
-    {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb) (hpltT : PltJmp "__tls_get_addr")
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
+    {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb)
     (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hS : stackNeed Sc ≤ Sr) (hSc : 160 ≤ Sc) :
     OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc :=
   ProverAsm.Commit.X64.Ood.ood_spec hp hS8 hSr hDS hsv
-    (mleEvalPar_spec hpmp hpT hpE hEval hPE hFill hmal hpm hfree htls hplt htlsT hpltT h24 hSt hd hSd hwake
+    (mleEvalPar_spec hpmp hpT hpE hEval hPE hFill hmal hpm hfree htls hplt htlsT h24 hSt hd hSd hwake
       hSw hS hSc) hDup hRS
 
 end
