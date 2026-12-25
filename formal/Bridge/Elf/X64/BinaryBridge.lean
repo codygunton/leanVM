@@ -1224,6 +1224,10 @@ def extractOpRefs {w1 w2 : Width} (nextPc : Nat) (x1 : Operand w1) (x2 : Operand
   | .regOrMem rm1, .regOrMem rm2 => extractRmRefs nextPc rm1 rm2
   | _, _ => (none, none)
 
+/-- The memory operands of an AVX operation. -/
+def avxMemOperands {w : AvxWidth} (op : AvxOperation w) : List AddrExpr :=
+  ((avxMapMem (m := StateM (List AddrExpr)) (fun a => do modify (a :: ·); pure a) op).run []).2
+
 /-- Scan one x86-64 function directly from a `PT_LOAD` segment starting at `vaddr` (without needing
 `sym.size`), returning exact per-instruction byte sizes plus discovered callees, GOT slots, and
 `.rodata` references. -/
@@ -1305,6 +1309,9 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       | .regular _ _ (.movsx _ o2), .regular _ _ (.movsx _ d2) =>
         let (_, r2) := extractRmRefs nextPc o2 d2
         if let some r := r2 then rodatas' := r :: rodatas'
+      | .avx _ _ op1, .avx _ _ op2 =>
+        for (a1, a2) in (avxMemOperands op1).zip (avxMemOperands op2) do
+          if let some r := extractRipAddrRef nextPc a1 a2 then rodatas' := r :: rodatas'
       | _, _ => pure ()
       go (off + len) (len :: sizesRev) calls' gots' rodatas' ds
     | _ :: _ => throw s!"unexpected data directive in x86-64 ref scan at {hexNat (vaddr + off)}"
@@ -1391,6 +1398,21 @@ def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
   | [va] => some va
   | _ => none
 
+/-- The one address, a multiple of `align`, at which a `PT_LOAD` segment that is neither writable nor executable holds
+`bs`, for a table that no checked code and no checked table names. -/
+def findX64BytesInLoads (elf : File) (bs : List UInt8) (align : Nat) : Option Nat := Id.run do
+  if align == 0 then return none
+  let mut hit : Option Nat := none
+  for seg in elf.loadSegments do
+    if (seg.pFlags &&& PF_X) == 0 && (seg.pFlags &&& PF_W) == 0 then
+      let start := (align - seg.pVaddr % align) % align
+      for i in [0:(seg.pFilesz + align - start - bs.length) / align] do
+        let off := start + i * align
+        if bytesStartsWith elf.bytes (seg.pOffset + off) bs then
+          if hit.isSome then return none
+          hit := some (seg.pVaddr + off)
+  return hit
+
 /-- Discover candidate virtual addresses, instruction sizes, `.rodata` addresses, and GOT slots
 directly from a linked x86-64 ELF binary (using `.symtab`, `entryHints`, call-graph decoding, and
 `PF_X && !PF_W` segment scanning for stripped binaries). Unverified until passed to `verifyX64Elf`. -/
@@ -1452,7 +1474,8 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 static `{lbl}`"
-  -- The labels only a relative switch table names: at the table's address plus its word.
+  -- The labels only a relocated table names: a switch table's at the table's address plus its word, another's at the
+  -- address the word resolves to.
   for ((_, items), va) in spec.relroSecs.zip relroAddrs do
     let mut off := va
     for item in items do
@@ -1462,10 +1485,14 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
             let w := (slice.data.toList.zip (List.range 4)).foldl
               (fun acc (b, i) => acc + b.toNat * 256 ^ i) 0
             roMap := (sym, ((va : Int) + (BitVec.ofNat 32 w).toInt).toNat) :: roMap
+      if let .sym sym := item then
+        if (roMap.find? (fun p => p.1 == sym)).isNone && spec.rodataSecs.any (·.1 == sym) then
+          if let .ok target := elf.resolveGotSlot off then
+            roMap := (sym, target) :: roMap
       off := off + item.size
-  let rodataAddrs ← spec.rodataSecs.mapM fun (lbl, _) =>
-    match roMap.find? (fun p => p.1 == lbl) with
-    | some (_, va) => pure va
+  let rodataAddrs ← spec.rodataSecs.mapM fun (lbl, bs) =>
+    match (roMap.find? (fun p => p.1 == lbl)).map (·.2) <|> findX64BytesInLoads elf bs (spec.rodataAlign lbl) with
+    | some va => pure va
     | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
   let gotAddrs := gotMap.reverse
   let dtpoffAddrs ← if spec.tlsSyms.isEmpty then pure [] else x64DtpoffWindows elfBytes spec.tlsSyms
