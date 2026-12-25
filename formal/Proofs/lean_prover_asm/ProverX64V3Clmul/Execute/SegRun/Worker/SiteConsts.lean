@@ -21,6 +21,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Worker.SiteConsts
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Hints
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
+open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Execute (errConstRegions errConsts ErrConstsAt ErrBytesAt)
 
 public section
