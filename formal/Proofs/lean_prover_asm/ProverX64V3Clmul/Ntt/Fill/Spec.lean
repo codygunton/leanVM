@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Fill.Entry
+import ProverAsm.Heavy
 
 /-!
 # `Stage::fill` on x86-64
