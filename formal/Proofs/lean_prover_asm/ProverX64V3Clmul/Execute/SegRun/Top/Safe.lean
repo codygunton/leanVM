@@ -21,7 +21,8 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
-open ProverX64V3Clmul.Execute.ExecOnce (runRoData)
+open ProverX64V3Clmul.Execute.ExecOnce (runRoData segRunFrame)
+open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel)
 
 public section
@@ -60,10 +61,12 @@ theorem constArea_safe (h : Sofar c σ lv tb d) {a : BitVec 64} {n : Nat}
   obtain ⟨i, hi, rfl⟩ := InRange.exists hp
   exact ⟨⟨hno i hi, hm⟩, not_inRange_of_apart' hap hnw h.stack_noWrap (inRange_off0 hi)⟩
 
+omit [Host] in
 /-- The 16-byte constants of `Prediction::args` are 16 bytes. -/
 theorem argsConsts_len : ∀ q ∈ argsConsts, q.2.length = 16 := by
   simp [argsConsts]
 
+omit [Host] in
 /-- `segments::run`'s constant pools are 16 bytes. -/
 theorem runRoData_len : ∀ q ∈ runRoData, q.2.length = 16 := by
   simp [runRoData]
@@ -75,6 +78,7 @@ theorem ArgsFoot.safe (h : ArgsEnv c σ d) {p : BitVec 64} (hp : ArgsFoot p) : S
   · rw [argsConsts_len q hq] at hp
     exact (h.consts q hq).1.safe hp
 
+omit [Host] in
 /-- `FROBENIUS`' bytes are data memory. -/
 theorem frob_mapped {a : BitVec 64} (hf : Field.Inv.FrobeniusAt d a) {i : Nat} (hi : i < 6144) :
     (d.get? (a + BitVec.ofNat 64 i)).isSome := by

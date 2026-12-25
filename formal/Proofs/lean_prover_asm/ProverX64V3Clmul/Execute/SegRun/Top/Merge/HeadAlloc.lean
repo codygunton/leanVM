@@ -66,11 +66,16 @@ theorem frameLim_scratch {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
   obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
   obtain ⟨hsb, hR8, -, h3, h4⟩ := h.toNats
   have hn := segRunFrame_eq
-  unfold NoWrap at h4
-  have e1 : NoWrap c.sb (c.S + segRunFrame) := by unfold NoWrap; rw [hsb]; omega
+  clear h4
+  have e1 : NoWrap c.sb (c.S + segRunFrame) := by
+    have hsw := h.stack_noWrap
+    unfold NoWrap at hsw ⊢
+    exact Nat.le_trans (Nat.add_le_add_left (Nat.le_add_right _ 8) _) hsw
   show InRange c.sb (c.S + segRunFrame) p
   rw [ProverX64V3Clmul.Runtime.inRange_iff e1, hsb]
   rw [hR8] at h1 h2
+  generalize (rspOf c.m0).toNat = r at *
+  generalize p.toNat = x at *
   exact ⟨by omega, by omega⟩
 
 /-- **`wHead`'s call of `__rust_alloc(8 nn, 8)`**, from `cHead` (ghosts `g`, `BaseG`) with `Sofar`
@@ -195,8 +200,8 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
   have h176' : WordAt st2.data.dmem (c.R + 176#64) 8 (g 45).toNat :=
-    h176.of_agree fun i hi ↦ (hfr1 _ (by rw [hin176 i hi]; exact inRange_of_lt (by norm_num)
-      (by omega))).trans (hsoL _ (hfr0 i hi))
+    h176.of_agree fun i hi ↦ (hfr1 (c.R + 176#64 + BitVec.ofNat 64 i) (by
+      rw [hin176 i hi]; exact inRange_of_lt (by norm_num) (by omega))).trans (hsoL _ (hfr0 i hi))
   have hRb : ∀ r, r < 13 → (cAllocA.envAt c.k g' st2.data).regions[r]? = (Top.baseRegions c)[r]? :=
     fun r hr ↦ hg'.region_base hr
   refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, fun q hq ↦ by cases hq,

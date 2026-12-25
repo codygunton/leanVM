@@ -22,6 +22,8 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
+open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverAsm.Commit.X64 (InRange.exists)
 
 public section
 

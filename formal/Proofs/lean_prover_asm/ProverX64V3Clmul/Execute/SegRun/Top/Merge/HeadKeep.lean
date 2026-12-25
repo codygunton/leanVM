@@ -24,6 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt inRange_off inRange_off0)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
+open ProverAsm.Commit.X64 (InRange.exists)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes runBytes segBytes OutAt OutHdrs)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverAsm.Model.Segments (SegOut Segment RawTable Over)
