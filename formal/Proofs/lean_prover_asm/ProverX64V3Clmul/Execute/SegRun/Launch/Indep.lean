@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.E3Links
+import ProverAsm.Heavy
 
 /-!
 # A segment's walk does not read another segment's cells
