@@ -337,7 +337,7 @@ theorem finishPre_inhabited :
           wBase := wordFrame (o := 24) (by decide) (by decide) rfl (by decide)
           wIt := wordFrame (o := 64) (by decide) (by decide) rfl (by decide)
           L63 := by decide }
-      pub := hpub, frame := ⟨by decide, by decide⟩, align := by decide, frameLow := by decide
+      pub := hpub, frame := ⟨by decide, by decide⟩, align := by decide
       sw := by decide, sd := by decide, lowOk := hmStk, got := hfgot, rt := hrt
       statLow := fun q hq ↦ (hstat q hq).2.2
       cellLow := fun i hi ↦ not_stk (by bv_omega)

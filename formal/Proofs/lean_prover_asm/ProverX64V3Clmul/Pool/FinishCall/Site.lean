@@ -33,8 +33,8 @@ def FixFar (fx : Nat → List (BitVec 64 × Nat)) (base : BitVec 64) (L : Nat) (
   sb q ∨ InRange base (584 * L) q ∨ InRange (addrOf fixupsJT) 24 q ∨ ∃ k < L, segReg fx k q
 
 /-- **What the fixups' dispatch takes at the cut**, memory `d`: the head's facts (`HeadPre`); the
-dispatching thread (`PubPre`); the frame's place (`R` 16-byte aligned; the job's chain, the frame's
-`[704, 1048)`, below `2 ^ 63`, as `FixupsInv.low` asks of the job's bytes), the futex
+dispatching thread (`PubPre`); the frame's place (`R` 16-byte aligned; `FrameFit` keeps the job's
+chain, the frame's `[704, 1048)`, off the last address, as `FixupsInv.low` asks), the futex
 wake's and `drain`'s stacks within `S`; the stack data memory the runtime does not own, apart from
 its GOT slots, the statics, the cell, `IN_TASK` and the counts; the runtime's state; the vtable's
 `call` slot holding the trampoline; the outputs (`FixOuts`) and the jump table, the job's bytes off
@@ -48,7 +48,6 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
   pub : PubPre T it cell w0 σ d
   frame : FrameFit S R
   align : R.toNat % 16 = 0
-  frameLow : R.toNat + 1048 ≤ 2 ^ 63
   sw : Sw ≤ S
   sd : Sd + drainFrame ≤ S
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
@@ -64,7 +63,7 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
     ¬ InRange it 1 (fixVtA + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   outs : FixOuts fx base L sb d
   jt : ∀ i < 6, JTEntryAt d i
-  jtLow : ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63 ∧ ∀ k < L, ¬ segReg fx k q
+  jtLow : ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat + 1 < 2 ^ 64 ∧ ∀ k < L, ¬ segReg fx k q
   frameSeg : ∀ q, stk R S q → ∀ k < L, ¬ segReg fx k q
   far : ∀ q, FixFar fx base L sb q → ¬ stk R S q ∧ ¬ InRange it 1 q
   tls : TlsScratch σ T tbs off lines d
@@ -249,7 +248,7 @@ theorem fixupsInv_at [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {R it cell b
   rcases hp with hp | hp
   · have hw := chain_win hF hp
     have := hF.win_ge (lo := 704) (n := 344) (by decide) (by decide) hw
-    exact ⟨by have := h.frameLow; omega, h.frameSeg p (hF.win_stk (by decide) (by decide) hw)⟩
+    exact ⟨by have := hF.hi; omega, h.frameSeg p (hF.win_stk (by decide) (by decide) hw)⟩
   · exact h.jtLow p hp
 
 /-- **The job's bytes and `drain`'s stack off the runtime's state, and apart**, RSP the return slot. -/

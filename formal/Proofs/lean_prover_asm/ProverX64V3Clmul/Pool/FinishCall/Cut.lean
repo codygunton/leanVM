@@ -18,7 +18,7 @@ discharges later (its postcondition over the segment workers):
   fixups' counts' addresses and deltas (`SegFixupsAt`, whose `rep` field is the overlay's table
   holding the overlay, `RawTable.Rep`, which hashbrown's inserts establish); the bytes those
   fixups read are `segBytes`; the counts are mapped and apart from those bytes and the outputs; the
-  outputs are mapped; all of it lies below `2 ^ 63`.
+  outputs are mapped and end below `2 ^ 64`; none of it is the last address `2 ^ 64 - 1`.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -31,7 +31,8 @@ open ProverAsm.Runtime (SegFixupsAt SegFixupsReads segReg)
 /-- **The outputs at the cut**: `L` outputs of 584 bytes at `base`; output `k` holds a segment's
 fixups and overlay whose counts and deltas are `fx k` (`SegFixupsAt`), reading only `segBytes`; the
 counts mapped and none of their bytes among `segBytes` or the outputs; the outputs mapped; the
-outputs, `segBytes` and the counts below `2 ^ 63` (a user address). -/
+outputs ending below `2 ^ 64`; no byte of `segBytes` or the counts the last address `2 ^ 64 - 1`
+(so that no word read wraps). -/
 structure FixOuts (fx : Nat → List (BitVec 64 × Nat)) (base : BitVec 64) (L : Nat)
     (segBytes : BitVec 64 → Prop) (d : DataMem) : Prop where
   segs : ∀ k < L, ∃ s fp ctrl t cp nch addr,
@@ -41,8 +42,8 @@ structure FixOuts (fx : Nat → List (BitVec 64 × Nat)) (base : BitVec 64) (L :
   mapped : ∀ k < L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, (segBytes p ∨ InRange base (584 * L) p) → ∀ k < L, ¬ segReg fx k p
   outs : Mapped d base (584 * L)
-  outLow : base.toNat + 584 * L < 2 ^ 63
-  low : ∀ p, (segBytes p ∨ ∃ k < L, segReg fx k p) → p.toNat < 2 ^ 63
+  outLow : base.toNat + 584 * L < 2 ^ 64
+  low : ∀ p, (segBytes p ∨ ∃ k < L, segReg fx k p) → p.toNat + 1 < 2 ^ 64
 
 end
 
@@ -65,14 +66,14 @@ theorem FixOuts.of_agree {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 6
 open ProverAsm.Runtime (FixupsLayout FixupsInv FinishFixupsEnvAt JTEntryAt fixupsJT addrOf)
 
 /-- **The fixups' invariant at the dispatch**: from the outputs at the cut (`FixOuts`), the
-environment's chain in place, the jump table in place, and the chain's words and the table below
-`2 ^ 63` and holding no count. -/
+environment's chain in place, the jump table in place, and the chain's words and the table not the
+last address and holding no count. -/
 theorem fixupsInv_of [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout}
     {d : DataMem} (h : FixOuts fx F.base F.L F.segBytes d) (henv : FinishFixupsEnvAt F d)
     (hjt : ∀ i < 6, JTEntryAt d i)
     (hw : ∀ p, ((∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
       a = F.v + 16#64) ∧ InRange a 8 p) ∨ InRange (addrOf fixupsJT) 24 p) →
-      p.toNat < 2 ^ 63 ∧ ∀ k < F.L, ¬ segReg fx k p) :
+      p.toNat + 1 < 2 ^ 64 ∧ ∀ k < F.L, ¬ segReg fx k p) :
     FixupsInv fx F d := by
   refine ⟨henv, fun k hk ↦ ?_, h.mapped, fun p hp k hk ↦ ?_, h.outs, h.outLow, hjt, fun p hp ↦ ?_⟩
   · obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk
@@ -87,7 +88,7 @@ theorem fixupsInv_of [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F :
     · have he : p = F.base + (p - F.base) := by rw [BitVec.add_comm, BitVec.sub_add_cancel]
       have hp' : (p - F.base).toNat < 584 * F.L := hp
       have := h.outLow
-      rw [he, BitVec.toNat_add]
+      rw [he, BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
       omega
     · exact h.low p (.inl hp)
     · exact (hw p (.inr hp)).1

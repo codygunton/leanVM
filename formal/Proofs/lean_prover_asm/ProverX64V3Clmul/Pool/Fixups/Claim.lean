@@ -236,7 +236,7 @@ theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (
 
 omit [Host] in
 /-- Outputs' addresses: `base + 584·x`, distinct for `x ≤ L`. -/
-theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {x y : Nat}
+theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 64) {x y : Nat}
     (hx : x ≤ F.L) (hy : y ≤ F.L) :
     F.base + BitVec.ofNat 64 (584 * x) = F.base + BitVec.ofNat 64 (584 * y) ↔ x = y := by
   constructor

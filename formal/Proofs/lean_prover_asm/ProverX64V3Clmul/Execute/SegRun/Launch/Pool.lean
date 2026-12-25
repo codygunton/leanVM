@@ -164,9 +164,6 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       (∃ j < segmentCount n c.threads, ∃ k, p.Owns ((Pass.bs n c.threads).getD j 0)
         ((Pass.bs n c.threads).getD (j + 1) 0) k ∧ InRange (cellAddr pg k) 32 q) →
       ¬ PubSet segK dc st.data q)
-    (hslotLow : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63)
-    (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
-      b.1.toNat + b.2 ≤ 2 ^ 63)
     (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
@@ -390,12 +387,13 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       fw (o := 1000) (by decide) (by decide) h.counts, fw (o := 992) (by decide) (by decide) h.rows,
       fw (o := 64) (by decide) (by decide) h.inTask, fw (o := 744) (by decide) (by decide) h.zero,
       fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
+  -- the outputs and their blocks end below `2 ^ 64`: live blocks after the call (`LiveMapped`)
+  have hblk : ∀ j < segmentCount n c.threads, ∀ b ∈ bl' j, b.1.toNat + b.2 < 2 ^ 64 :=
+    fun j hj b hb ↦ (hla'.2.2 b ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))).2.2.2.2.2
   refine ⟨own ++ nb, σ', tb', ⟨⟨hD.pc, by rw [hD.rsp, hR]⟩, hD.df, hsaved, ?_⟩, hL.pass, hL.passE,
-    hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_, hslotLow,
-      fun j hj b hb ↦ hlowNew σ' s4.data.dmem hpostC.2.1 b ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))
-        (hfresh j hj b hb).1,
-      fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (fun b hb ↦ (hla'.2.2 b
-        ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))).2.2.2.2.2)⟩⟩, fun b hb ↦ ?_⟩
+    hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_,
+      (hla'.2.2 _ ((hliveC _).2 (.inr (.inl (hL.ownLive _ hob).1)))).2.2.2.2.2, hblk,
+      fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (hblk j hj)⟩⟩, fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · intro b hb
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, hj, hb⟩))
@@ -467,9 +465,6 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
       (∃ j < segmentCount n c.threads, ∃ k, p.Owns ((Pass.bs n c.threads).getD j 0)
         ((Pass.bs n c.threads).getD (j + 1) 0) k ∧ InRange (cellAddr pg k) 32 q) →
       ¬ PubSet segK dc st.data q)
-    (hslotLow : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63)
-    (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
-      b.1.toNat + b.2 ≤ 2 ^ 63)
     (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st :=
@@ -481,7 +476,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
         hff hrace hat hcom hBfJ m hm).mono fun _ h ↦ h.imp_left (by
       rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
       exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
-    hpreJ hWpW hEnv hFoot hslotLow hlowNew hK
+    hpreJ hWpW hEnv hFoot hK
 
 #guard_axioms launch_pool_spec
 

@@ -44,13 +44,14 @@ theorem infix_at (hp : Placed Execute.ExecuteRunClosure02.code k) {j : Nat} {d :
   exact this
 
 omit [Host] in
-/-- The `n` bytes from `a`, each below `2 ^ 63` and outside the frame, and mapped: a region of a
-walk. -/
+/-- The `n` bytes from `a`, none the last address and each outside the frame, and mapped: a region
+of a walk. -/
 theorem region_of {m : MachineData} {d : DataMem} (hnf : NoWrap (stackBelow m 208) 216)
-    {a : BitVec 64} {n : Nat} (hn : 0 < n) (hn63 : n ≤ 2 ^ 63) (hm : Mapped d a n)
-    (h : ∀ i < n, (a + BitVec.ofNat 64 i).toNat < 2 ^ 63 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i)) :
+    {a : BitVec 64} {n : Nat} (hn : 0 < n) (hm : Mapped d a n)
+    (h : ∀ i < n, (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64 ∧
+      ¬ InFrame m (a + BitVec.ofNat 64 i)) :
     Mapped d a n ∧ NoWrap a n ∧ Apart (stackBelow m 208) 216 a n :=
-  ⟨hm, noWrap_of_low (by have := (h 0 hn).1; rwa [BitVec.add_zero] at this) hn63,
+  ⟨hm, noWrap_of_low fun i hi ↦ (h i hi).1,
     apart_of_bytes hnf (by decide) hn fun i hi ↦ (h i hi).2⟩
 
 /-- What a task's head leaves at the chunk's first segment. -/
@@ -110,8 +111,8 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
     (hf : Mapped st.data.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
     (henv : FinishFixupsEnvAt F st.data.dmem)
     (hR : ∀ a, (a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) → ∀ i < 8,
-      (a + BitVec.ofNat 64 i).toNat < 2 ^ 63 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i))
-    (hL : F.base.toNat + 584 * F.L < 2 ^ 63)
+      (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i))
+    (hL : F.base.toNat + 584 * F.L < 2 ^ 64)
     (hr12 : reg st.data .r12 = F.e) {t : Nat} (hrsi : reg st.data .rsi = BitVec.ofNat 64 t)
     (ht : t < (F.L + F.w - 1) / F.w) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -144,8 +145,8 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at this
     · have := henv.len.1 (i - 16) (by omega)
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 16 + (i - 16) = i by omega] at this
-  have hr1 := region_of hnf (by decide) (by decide) henv.view.1 (hR _ (.inl rfl))
-  have hr2 := region_of hnf (by decide) (by decide) hmap24 fun i hi ↦ by
+  have hr1 := region_of hnf (by decide) henv.view.1 (hR _ (.inl rfl))
+  have hr2 := region_of hnf (by decide) hmap24 fun i hi ↦ by
     rcases (by omega : i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ (16 ≤ i ∧ i < 24)) with h | ⟨h1, h2⟩ | ⟨h1, h2⟩
     · exact hR _ (.inr (.inl rfl)) i h
     · have := hR _ (.inr (.inr (.inl rfl))) (i - 8) (by omega)

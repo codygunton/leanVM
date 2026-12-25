@@ -57,6 +57,23 @@ def CountAt (d : DataMem) (cp : BitVec 64) (nch : Nat) (f : Fixup) (a : BitVec 6
       WordAt d (cp + BitVec.ofNat 64 (24 * (f.row / 2 ^ 14) + 16)) 8 len ∧ f.row % 2 ^ 14 < len ∧
       a = BitVec.ofNat 64 (dp + rowSize f.table * (f.row % 2 ^ 14) + countOff f.table f.field)
 
+/-- **A count's 4 bytes lie in its row** (`FieldOk`): with `CountAt`, a segment's words (`segReg`)
+are bytes of the row `row % 2 ^ 14` of the chunk at `dp`, below its length, so bytes of the chunk's
+block. -/
+theorem countOff_add_four {t i : Nat} (h : FieldOk t i) : countOff t i + 4 ≤ rowSize t := by
+  unfold FieldOk at h
+  unfold countOff rowSize
+  by_cases h2 : t = 2
+  · rw [if_pos h2, if_pos h2]
+    omega
+  · by_cases h5 : t = 5
+    · rw [if_neg h2, if_pos h5] at h
+      rw [if_neg h2, if_pos h5, if_neg h2, if_pos h5]
+      omega
+    · rw [if_neg h2, if_neg h5] at h
+      rw [if_neg h2, if_neg h5, if_neg h2, if_neg h5]
+      omega
+
 /-! ## The fixups and the overlay -/
 
 /-- **A `Fixup`'s 12 bytes at `p`**: the row (`u32`), the cell (`u32`), the count's place (`u8`)
@@ -106,7 +123,8 @@ overlay's table at `o + 408` holds `s.overlay` (`RawTable.Rep`); table `tb`'s `R
 chunks' buffer `cp tb` at `o + 56 + 32·tb` and their count `nch tb` at `o + 64 + 32·tb`; fixup `i`'s
 count is at `addr i` and its cell is in the overlay; and `l` lists, in the fixups' order, each
 count's address and its cell's delta. The fixups' buffer does not wrap (`fpLow`: an allocation ends
-below `2 ^ 64`, `LiveMapped`); that its bytes are below `2 ^ 63` is the caller's (`FixupsInv.reads`). -/
+below `2 ^ 64`, `LiveMapped`); that none of its bytes is the last address is the caller's
+(`FixupsInv.low`). -/
 structure SegFixupsAt (d : DataMem) (o : BitVec 64) (s : Segment) (fp ctrl : BitVec 64)
     (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat) (addr : Nat → BitVec 64)
     (l : List (BitVec 64 × Nat)) : Prop where

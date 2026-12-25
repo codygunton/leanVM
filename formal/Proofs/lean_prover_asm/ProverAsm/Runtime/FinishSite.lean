@@ -326,8 +326,8 @@ def FixupsLayout.J [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : F
 /-- The fixups' invariant: the environment in place; each segment's output holding a segment's
 fixups and overlay of which `fx k` is each fixup's count's address and delta (`SegFixupsAt`), the
 bytes the trampoline reads for it among `F.Reads`; the segments' words mapped and apart from what
-the trampoline reads; the outputs mapped and below `2 ^ 63`; the jump table in place; the job's bytes
-in the lower half of the address space (a user address), so that none of its words wraps around. -/
+the trampoline reads; the outputs mapped and ending below `2 ^ 64`; the jump table in place; no
+byte of the job the last address `2 ^ 64 - 1`, so that none of its words wraps around. -/
 structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
     (d : DataMem) : Prop where
   env : FinishFixupsEnvAt F d
@@ -337,9 +337,9 @@ structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : 
   mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
   outs : Mapped d F.base (584 * F.L)
-  outLow : F.base.toNat + 584 * F.L < 2 ^ 63
+  outLow : F.base.toNat + 584 * F.L < 2 ^ 64
   jt : ∀ i < 6, JTEntryAt d i
-  low : ∀ p, F.J fx p → p.toNat < 2 ^ 63
+  low : ∀ p, F.J fx p → p.toNat + 1 < 2 ^ 64
 
 theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + BitVec.ofNat 64 i))
     {d d' : DataMem} {v : Nat} (hag : ∀ p, R p → d'.get? p = d.get? p) (h : WordAt d a 8 v) :

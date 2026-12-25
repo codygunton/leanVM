@@ -34,20 +34,22 @@ def cpOff (tb : Nat) : Nat := [112, 120, 0, 128, 136, 104].getD tb 0
 def armIdx (tb : Nat) : Nat := [147, 231, 193, 208, 170, 256].getD tb 0
 
 /-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the
-segment's fixups and overlay (`SegFixupsAt`), those bytes below `2 ^ 63` and outside the frame;
-the jump table; the counts mapped, below `2 ^ 63`, outside the frame and apart from those reads; the frame's
+segment's fixups and overlay (`SegFixupsAt`), none of those bytes the last address and all outside
+the frame; the jump table; the counts mapped, not the last address, outside the frame and apart
+from those reads; the frame's
 words of the chunks' buffers and of the fixups' end. -/
 structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
     (fp ctrl : BitVec 64) (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat)
     (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)) : Prop where
   seg : SegFixupsAt d o s fp ctrl t cp nch addr l
   reads : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
-    p.toNat < 2 ^ 63 ∧ ¬ InFrame m p
+    p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p
   jt : ∀ i < 6, JTEntryAt d i
-  jtA : ∀ q < 24, (addrOf fixupsJT + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧
+  jtA : ∀ q < 24, (addrOf fixupsJT + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
     ¬ InFrame m (addrOf fixupsJT + BitVec.ofNat 64 q)
   counts : ∀ i < s.fixups.size, Mapped d (addr i) 4 ∧
-    ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧ ¬ InFrame m (addr i + BitVec.ofNat 64 q)
+    ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
+      ¬ InFrame m (addr i + BitVec.ofNat 64 q)
   slots : ∀ tb < 6, tb ≠ 2 → WordAt d (fr m (cpOff tb + 8)) 8 (cp tb).toNat
   fend : WordAt d (fr m 152) 8 (fp + BitVec.ofNat 64 (12 * s.fixups.size)).toNat
   apart : ∀ p, (SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨
@@ -72,9 +74,7 @@ theorem fixup_region [Kraken.Labels] {m : MachineData} {d : DataMem} {o : BitVec
       (fp + BitVec.ofNat 64 (12 * i) + BitVec.ofNat 64 q) := fun q hq ↦
     .inr (.inr (.inr (.inl ⟨i, hi, inRange_self_add hq (by decide)⟩)))
   have hf := h.seg.fixup i hi
-  refine ⟨fun q hq ↦ ?_, noWrap_of_low (by
-      have := (h.reads _ (hr 0 (by decide))).1
-      rwa [BitVec.add_zero] at this) (by decide),
+  refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (h.reads _ (hr q hq)).1,
     apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.reads _ (hr q hq)).2⟩
   -- The row, the cell, the place and the table are words of the fixup.
   rcases (by omega : q < 4 ∨ (4 ≤ q ∧ q < 8) ∨ q = 8 ∨ q = 9) with hq | ⟨hq1, hq2⟩ | rfl | rfl
@@ -228,14 +228,10 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
     [1, 2, 3]
   have hwf : env.WFRo := fenv_wf hs.frame hnf (by
       simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-      refine ⟨⟨hdw.1, noWrap_of_low ?_ (by decide),
+      exact ⟨⟨hdw.1, noWrap_of_low fun q hq ↦ (h.reads _ (hdr q hq)).1,
         apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.reads _ (hdr q hq)).2⟩,
-        ⟨hpm', hpnw, hpap⟩, ⟨hjm, noWrap_of_low ?_ (by decide),
-        apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.jtA q hq).2⟩⟩
-      · have := (h.reads _ (hdr 0 (by decide))).1
-        rwa [BitVec.add_zero] at this
-      · have := (h.jtA 0 (by decide)).1
-        rwa [BitVec.add_zero] at this)
+        ⟨hpm', hpnw, hpap⟩, ⟨hjm, noWrap_of_low fun q hq ↦ (h.jtA q hq).1,
+        apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.jtA q hq).2⟩⟩)
     (.inr fun r h1 h2 ↦ by
       simp only [List.length_cons, List.length_nil] at h2
       simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -309,7 +305,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   obtain ⟨hc, hfo, dp, len, hdp, hlen, -, haddr⟩ := h.seg.count i hi
   have htb := (h.seg.fixup i hi).tableLt
   have hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
-      p.toNat < 2 ^ 63 ∧ ¬ InFrame m p := h.reads
+      p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p := h.reads
   generalize s.fixups[i] = f at *
   -- The chunk's entry: read, so outside the frame and as at the head.
   have hent : ∀ q < 16, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch
@@ -331,9 +327,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   have hreg : Mapped st.data.dmem (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 := by
-    refine ⟨fun q hq ↦ ?_, noWrap_of_low (by
-        have := (hrd _ (hent 0 (by decide))).1
-        rwa [BitVec.add_zero] at this) (by decide),
+    refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (hrd _ (hent q hq)).1,
       apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (hrd _ (hent q hq)).2⟩
     rcases Nat.lt_or_ge q 8 with hq8 | hq8
     · exact hdp'.1 q hq8
@@ -425,8 +419,7 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     simp [deltaOf, hv, hval]
   -- The count's word.
   obtain ⟨ham, haA⟩ := h.counts i hi
-  have haw : NoWrap (addr i) 4 := noWrap_of_low (by
-    have := (haA 0 (by decide)).1; rwa [BitVec.add_zero] at this) (by decide)
+  have haw : NoWrap (addr i) 4 := noWrap_of_low fun q hq ↦ (haA q hq).1
   have hap : Apart (stackBelow m 208) 216 (addr i) 4 :=
     apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (haA q hq).2
   refine Eventually.bind (fix_head hp hpc hrsp hf hnf h hi hrbx hrbp hr10 hr8)

@@ -10,8 +10,9 @@ NOT A CLOSED WORKER LINK (WorkerSite-10c3): `SegFixupsReads` of the output of a 
 rows' chunk vectors) are inside the output's `outBytes`; the fixups and the chunk entries are in the blocks
 `heapBlocks`; the overlay's buckets and control bytes are in its block (`mask ≠ 0`), or, for the empty
 overlay, its control bytes are hashbrown's static group, among the read-only data `ro` (`emptyCtrls`).
-The blocks end below `2 ^ 64` (`hlow`, from the runtime's `LiveMapped`). The consumer must show that
-`ro`'s bytes are below `2 ^ 63` (`FixupsInv.reads`: a static image fact, named at the consumer).
+The blocks end below `2 ^ 64` (`hlow`, from the runtime's `LiveMapped`), so none of their bytes is the
+last address (`FixupsInv.low`). The consumer must show the same of `ro`'s bytes (a static image fact,
+named at the consumer).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun

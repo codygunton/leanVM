@@ -659,8 +659,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   group apart from the seeds' rehash's pool;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory and its GOT slots; a segment's
-  own cells apart from the slots and from the other segments' own cells; the slots below
-  `2 ^ 63`. -/
+  own cells apart from the slots and from the other segments' own cells; the call's slots
+  (`lo..hi`) ending below `2 ^ 64` (the outputs' block is live: `LiveMapped`). -/
 structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
@@ -746,7 +746,7 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8,
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
-  slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
+  slotsLow : E.base.toNat + outBytes * (reg m .rdx).toNat < 2 ^ 64
   /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
   blocks not empty, apart from the static empty group; its bytes and blocks none of what the
   worker writes, the page pointers or the pages (`WorkerT`). -/

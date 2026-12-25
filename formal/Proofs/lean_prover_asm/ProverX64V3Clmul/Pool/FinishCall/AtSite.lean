@@ -20,7 +20,7 @@ holds, sorted by where each fact comes from:
 - the rest, by dispatch: `FixRest` (the fixups' dispatch's facts `FixSite` adds to those),
   `CntRest` (the count pass's, beyond `FixSite`'s), `FinRest` (`FinishPre`'s own).
 
-`L < 2 ^ 55` (`FinishPre.L55`, the pair mask's bound) follows from `FixOuts.outLow`.
+`L < 2 ^ 55` (`FinishPre.L55`, the pair mask's bound) follows from `FixOuts.outLow` (`584 L < 2 ^ 64`).
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -36,13 +36,11 @@ section
 variable [Kraken.Labels]
 
 /-- **The frame at `R` and its stack of `S` bytes for the calls** (`stk R S`): the frame's place
-(`FrameFit`, 16-byte aligned; the fixups' job's chain, the frame's `[704, 1048)`, below `2 ^ 63`,
-`FixupsInv.low`); the stack data memory the runtime does not own, apart from its GOT slots and from
-every live block. -/
+(`FrameFit`, 16-byte aligned); the stack data memory the runtime does not own, apart from its GOT
+slots and from every live block. -/
 structure FrameSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   frame : FrameFit S R
   align : R.toNat % 16 = 0
-  frameLow : R.toNat + 1048 ≤ 2 ^ 63
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
   got : GotApart (R - BitVec.ofNat 64 (S + 8)) (S + 2456)
   stkLive : ∀ q, stk R S q → ¬ InLive σ q
@@ -244,7 +242,7 @@ theorem PoolBlks.of_site {T w0 : Nat} {it cell : BitVec 64} {σ : RtState} {tbs 
   off := hoff
 
 omit [Kraken.Labels] in
-/-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
+/-- `L < 2 ^ 55` from the outputs ending below `2 ^ 64` (`584 · 2 ^ 55 > 2 ^ 64`). -/
 theorem FixOuts.L55 {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L : Nat}
     {sb : BitVec 64 → Prop} {d : DataMem} (h : FixOuts fx base L sb d) : L < 2 ^ 55 := by
   have := h.outLow
@@ -290,11 +288,11 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
       len0 B0 ln nl tbk rows d where
   fix :=
-    { head := hh, pub := PS.pub, frame := Fr.frame, align := Fr.align, frameLow := Fr.frameLow
+    { head := hh, pub := PS.pub, frame := Fr.frame, align := Fr.align
       sw := F.sw, sd := F.sd, lowOk := Fr.lowOk, got := Fr.got, rt := hrt, statLow := F.statLow
       cellLow := F.cellLow, itLow := F.itLow, vt := Ro.fvt, vtNw := Ro.fvtNw
       vtOff := fun i hi ↦ ⟨Ro.fvtStk i hi, hL.fixVtIt i hi⟩
-      outs := ho, jt := Ro.jt, jtLow := fun q hq ↦ ⟨Ro.jtLow q hq, F.jtSeg q hq⟩
+      outs := ho, jt := Ro.jt, jtLow := fun q hq ↦ ⟨by have := Ro.jtLow q hq; omega, F.jtSeg q hq⟩
       frameSeg := F.frameSeg, far := F.far, tls := PS.tls
       rtOff := F.rtOff, statOff := PS.statOff, statSeg := F.statSeg
       pool := fun hT ↦ by

@@ -38,7 +38,7 @@ theorem task_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
   | n, t, st, hn, hcs, hpc, h, hrcx, hrsi => by
     have ht : t < nTasks F := by omega
     have hR : ∀ a, (a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) → ∀ i < 8,
-        (a + BitVec.ofNat 64 i).toNat < 2 ^ 63 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i) :=
+        (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i) :=
       fun a ha i hi ↦ by
         have hr : F.Reads (a + BitVec.ofNat 64 i) :=
           .inl ⟨a, .inr ha, inRange_self_add hi (by decide)⟩
@@ -82,7 +82,7 @@ theorem trampoline_run (hp : Placed code k) {S : Nat} (hS : 208 ≤ S) {F : Fixu
     hp.label (j := 0) (by rfl)
   have hfo := frameOk_of hS hst hJ
   have hapart : ∀ p, F.J fx p → ¬ InFrame m p := fun p hj hf ↦ hfo.apart p hf hj
-  have hreg := region_of (d := m.dmem) hfo.noWrap (a := F.data) (n := 8) (by decide) (by decide)
+  have hreg := region_of (d := m.dmem) hfo.noWrap (a := F.data) (n := 8) (by decide)
     hinv.env.data.1 fun i hi ↦ by
       have hr : F.Reads (F.data + BitVec.ofNat 64 i) :=
         .inl ⟨F.data, .inl rfl, inRange_self_add hi (by decide)⟩
