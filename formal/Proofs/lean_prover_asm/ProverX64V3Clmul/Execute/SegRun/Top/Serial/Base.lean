@@ -64,7 +64,9 @@ def labs : List (Label × Nat) :=
 /-- The label regions' words: the GOT slots'. -/
 def labWords : List Write := gotWords 5 gotSyms
 
-/-- The read-only regions every cut has. -/
+/-- The read-only regions every cut has. (`TOPOLOGY`, region 12, among them: its `OnceLock`'s
+initialization, called at 1675, is not reached, its `Once` word being `0`, `TopologyAt`, from
+`Sofar.pool`.) -/
 def baseRo : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
 
 /-- The regions every cut has. -/
@@ -96,7 +98,8 @@ def headW : List Write :=
     ⟨0, 72, 8, .var 44⟩, ⟨0, 752, 8, .lit 0⟩, ⟨0, 992, 8, .lit 36028797018963966⟩,
     ⟨0, 440, 8, .label anon331⟩]
 
-/-- The words every cut keeps. -/
+/-- The words every cut keeps. (The plan's header, region 2, has none: the code reads its words
+only at the entry, into the frame, `headW`.) -/
 def baseW : List Write := frameWords ++ headW ++ labWords
 
 /-- The frame's 16-byte spills (`vmovdqa`): body offsets `128`, `480`, `896`, `912`, `1744` are
@@ -170,7 +173,7 @@ def jt : List (Nat × Nat) :=
     (1802, 1778), (1805, 1799), (1809, 5071), (1814, 1541), (1816, 1799), (1817, 1541),
     (1821, 1826), (1825, 1862), (1836, 1822), (1842, 1847), (1846, 1822), (1849, 1843),
     (1853, 5071), (1858, 1541), (1860, 1843), (1861, 1541), (1866, 1893), (1872, 4359),
-    (1895, 1903), (1902, 1867), (1908, 4991), (1911, 1896), (1914, 1896), (4363, 1873),
+    (1895, 1903), (1902, 1867), (1908, 4991), (1911, 1896), (1914, 1896), (4363, 1873), (4755, 44), (4756, 1591),
     (4805, 4843), (4817, 4821), (4824, 4843), (4827, 4843), (4830, 4833), (4836, 4839),
     (4870, 4875), (4877, 4881), (4883, 4887), (4889, 4843), (4893, 4843), (4896, 4899),
     (4902, 4905), (4907, 4910), (4913, 4837), (4914, 4839), (5026, 4919)]
