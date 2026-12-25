@@ -1076,7 +1076,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
     omega
   refine ⟨hOn', ⟨frame_mono' hs.frame (fun p hp ↦ ?_)
     (fun p hp ↦ hp.imp_right (inRegions_mono fun _ ↦ hRB)), fun b ↦ ?_,
-    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩⟩, hebK⟩
+    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩, hs.hole⟩, hebK⟩
   · rcases hp with h1 | h1 | h1 | h1
     · exact .inl (.inr (.inl h1))
     · exact .inl (.inr (.inr (.inl h1)))

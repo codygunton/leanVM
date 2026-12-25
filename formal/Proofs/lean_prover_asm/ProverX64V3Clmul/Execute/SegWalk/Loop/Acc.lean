@@ -73,6 +73,8 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   /-- The segment's empty tables' control pointers are the static empty group (`EmptyStatic`), as
   at the entry: a step's tables' empty ones are among the last's (`Step.empty`). -/
   empty : EmptyStatic s.h
+  /-- The hole stays unmapped since the entry (`Step.hole`). -/
+  hole : HoleKept c.m0 m
 
 end
 

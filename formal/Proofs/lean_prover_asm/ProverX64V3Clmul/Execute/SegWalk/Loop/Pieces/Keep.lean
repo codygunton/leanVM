@@ -598,7 +598,8 @@ theorem Step.of_writes (h : On c s m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 
     Frame.of_safe h.on.rt.2.1 h.on.rt.2.2.1 h.on.rt.2.2.2.2.1 hk hs hown hgot
   have hnew : s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb ++ [] = s.h.blocks ++ s.blocks := by
     rw [hh, hbl, htb, tableNew_self, List.append_nil, List.append_nil]
-  refine ⟨?_, fun b ↦ ?_, fun b hb ↦ .inl (hnew ▸ hb), fun _ ↦ htb, hg, fun e he ↦ hh ▸ he, htk⟩
+  refine ⟨?_, fun b ↦ ?_, fun b hb ↦ .inl (hnew ▸ hb), fun _ ↦ htb, hg, fun e he ↦ hh ▸ he, htk,
+    HoleKept.of_sameOutside hs fun p hp ↦ ?_⟩
   · rw [hσ]
     refine frame_mono' hfr (fun p hp ↦ ?_) fun _ h ↦ h.elim
     rcases hW p hp with hf | hf | hf
@@ -616,6 +617,11 @@ theorem Step.of_writes (h : On c s m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 
       · rcases List.mem_append.mp hb with hb | hb
         · exact (h.on.held.live b hb).1
         · exact (h.held.live b hb).1
+  · -- the writes are data memory: the frame, the segment's bytes, the loop's blocks
+    rcases hW p hp with hf | hf | ⟨r, hr, hin⟩
+    · exact mapped_byte (h.held.mapped _ List.mem_cons_self) hf
+    · exact h.on.held.isSome_of_regions ⟨_, hseg, hf⟩
+    · exact mapped_byte (h.held.live r hr).2.1 hin
 
 end
 

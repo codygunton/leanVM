@@ -553,6 +553,9 @@ structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : 
   g : s'.mem.mem.g = s.mem.mem.g
   empty : ∀ e ∈ emptyCtrls s'.h, e ∈ emptyCtrls s.h
   taken : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs
+  /-- The hole stays unmapped (`HoleKept`: the handler's `SegStep.hole`, a walk's writes to data
+  memory). -/
+  hole : HoleKept m m'
 
 /-- A handler leaves the frame's locals: the fixed ones, the iteration's (`hl`: the hint loop's
 too). -/

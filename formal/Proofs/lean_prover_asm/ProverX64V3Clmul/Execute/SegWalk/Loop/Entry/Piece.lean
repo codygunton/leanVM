@@ -386,7 +386,8 @@ theorem Opened.leaf_inv :
         (fun h ↦ ⟨frameReg (cE).R, List.mem_cons_self, h⟩)
         fun h ↦ ⟨((cE).ra, runBytes), List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self), h⟩)) fun _ h ↦ h.elim,
-      fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ .inl ((hbl b).1 hb), E.emptyCtrls_eq P⟩
+      fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ .inl ((hbl b).1 hb), E.emptyCtrls_eq P,
+      ProverX64V3Clmul.Hints.holeKept_of_match (E.env_wf (rt := rt) (stop := stop) P hS) rfl hm⟩
     rw [hbl]
     constructor
     · intro hb

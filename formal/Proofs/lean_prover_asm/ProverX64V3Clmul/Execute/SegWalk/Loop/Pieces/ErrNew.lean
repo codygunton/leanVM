@@ -439,7 +439,7 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
       (∀ b ∈ eb, b ∉ s.σ.live) ∧
       ∀ p, c.inFrame p → ¬ W0 p → ¬ InRange (reg m .rdi) errBytes p →
         m'.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand, -⟩ := hpost
+  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand, hhkE⟩ := hpost
   have H := h.held
   have O := h.on
   have hPc := SegOn.call O H.frame h.rsp h.align hrsp hdf hk0
@@ -666,7 +666,8 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
       table := fun _ ↦ rfl
       g := rfl
       empty := fun _ he ↦ he
-      taken := ⟨rfl, rfl, rfl, rfl⟩ }
+      taken := ⟨rfl, rfl, rfl, rfl⟩
+      hole := (HoleKept.of_sameOutside hs0 fun p hp ↦ (hFm p (hW0 p hp).1).2).trans hhkE }
   -- The error's blocks: none live before.
   have hfresh : ∀ b ∈ eb, b ∉ s.σ.live := by
     intro b hb hbl
@@ -836,7 +837,10 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
       r15 := hr15.trans h.r15 }
   refine ⟨hOn', fun hst ↦ ?_⟩
   refine ⟨(ProverX64V3Clmul.KeccakGkr.Frame.trans hst.frame F).mono (fun p hp ↦ ?_)
-    (fun p hp ↦ ?_), hst.live, fun b hb ↦ ?_, hst.table, hst.g, hst.empty, hst.taken⟩
+    (fun p hp ↦ ?_), hst.live, fun b hb ↦ ?_, hst.table, hst.g, hst.empty, hst.taken,
+    hst.hole.trans (HoleKept.of_sameOutside hs fun p hp ↦ hp.elim
+      (fun hr ↦ mapped_byte (H.mapped _ hmem) hr)
+      fun hx ↦ mapped_byte (H.mapped _ List.mem_cons_self) (hX p hx).1)⟩
   · rcases hp with hp | hp | hp
     · exact hp
     · exact .inl ⟨_, hmem, hp⟩
