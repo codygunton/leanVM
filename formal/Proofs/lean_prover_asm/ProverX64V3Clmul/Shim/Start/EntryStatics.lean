@@ -166,8 +166,8 @@ theorem staticsContent_of_image [Host] (hI : ImageData m) (hN : RelroNear)
     StaticsContent σ m.dmem := by
   have J := (jumpTables_of_image hI h.img.1 hN).1
   exact ⟨hG, gPowInitVtable_of_image hI h, fun ts hts t ht ↦ hI.1 t (startTables_mem hts ht).1,
-    J.hints, J.decodeHint, J.decodeHintErr, J.rhintDrop, J.decodeOp, J.programNew,
-    hI.1 _ utf8Width_mem, startPools_of_image hI, emptyTable_of_image hI⟩
+    J.hints, J.decodeHint, J.decodeHintErr, J.rhintDrop, compiledDropJt_of_image hI h.img.1 hN,
+    J.decodeOp, J.programNew, hI.1 _ utf8Width_mem, startPools_of_image hI, emptyTable_of_image hI⟩
 
 end Content
 
@@ -228,7 +228,7 @@ theorem emptyTableAt_agree [Kraken.Labels] (h : EmptyTableAt d)
 /-- **What the data hold, in memory that agrees on their regions** and on `TABLES`' buffers. -/
 theorem staticsContent_agree [Host] (h : StaticsContent σ d)
     (hag : AgreeOn d d' (staticRegions ++ gPowBlocks d)) : StaticsContent σ d' := by
-  obtain ⟨hG, hV, hT, h11, h180, h181, h12, h20, hP, hU, hC, hE⟩ := h
+  obtain ⟨hG, hV, hT, h11, h180, h181, h12, h191, h20, hP, hU, hC, hE⟩ := h
   have ro : ∀ {r : BitVec 64 × Nat}, r ∈ startRo → ∀ i < r.2,
       d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i) := fun hr ↦
     hag _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -250,6 +250,7 @@ theorem staticsContent_agree [Host] (h : StaticsContent σ d)
     relJtAt_agree h180 (ro1 (n := 64) (by simp [startRo]) (by decide)),
     relJtAt_agree h181 (ro1 (n := 64) (by simp [startRo]) (by decide)),
     relJtAt_agree h12 (ro1 (n := 64) (by simp [startRo]) (by decide)),
+    relJtAt_agree h191 (ro1 (n := 4 * ProgramNew.compiledDropJt.2.length) (by simp [startRo]) rfl),
     fun k hk ↦ decodeOpTableAt_agree (h20 k hk) (ro1 (n := 24) (by simp [startRo]) (by decide)),
     fun t ht ↦ relJtAt_agree (hP t ht) (ro (List.mem_append_left _ (List.mem_append_right _
       (List.mem_map_of_mem (f := fun t : Label × List Label ↦
