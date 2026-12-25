@@ -278,7 +278,7 @@ theorem pool_live (hT : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d :
 /-- The pool's memory: bytes table `tb`'s dispatch keeps. -/
 theorem pool_kd (hT : 2 ≤ A.T) (tb : Tbl) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
     A.Kd tb q :=
-  hpre.kd_of_krd (hpre.poolK hT tb q hq)
+  hpre.poolK hT tb q hq
 
 /-- **The pool's memory at the entry**, for table `tb`'s dispatch: kept by it, live at the entry's
 runtime and in none of its blocks. -/
@@ -529,7 +529,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
   -- `IN_TASK`: the pool's memory is not it.
   have hKd : ∀ q, A.Kd tb.next q → ∃ t, tb.idx < t.idx ∧ (A.g t).K q := fun q ⟨t, ht, hq⟩ ↦ ⟨t, by omega, hq⟩
   have hpoolK : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → ∃ t, tb.idx < t.idx ∧ (A.g t).K q :=
-    fun h2 q hq ↦ hKd q (hpre.kd_of_krd (hpre.poolK h2 tb.next q hq))
+    fun h2 q hq ↦ hKd q (hpre.pool_kd h2 tb.next hq)
   have hpoolIt : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → ¬ InRange A.it 1 q := fun h2 q hq hit ↦
     (hpre.pool h2).itApart (by rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hit]; exact hq)
   have hpoolKeep : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → d.dmem.get? q = m.dmem.get? q :=

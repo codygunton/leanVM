@@ -240,7 +240,8 @@ def Scratches (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : Da
 /-- **`RowSet::append`'s precondition** at its entry `m0`, with the ghosts `A`: what the prologue
 reads (`ProHyp`); each table's dispatch's hypotheses (`THyp`, `RTab`, `JobSrc`, `PubEntry`; `XTls`
 for `XOR`), each keeping its bytes and the later tables' (`AGhost.dg`); the tables' parts one array;
-the pool at `p` (`PoolPre`), its memory kept by every table, apart from the vtables' slots, each byte
+the pool at `p` (`PoolPre`), its memory kept by every table's dispatch (not by its resize: it is in
+live blocks), apart from the vtables' slots, each byte
 of it in a block live at the entry that the run keeps live (`KeepBlk`) and that no table keeps live
 (`poolLive`: the pool's own heap blocks, `PoolLive`); each
 table's footprint `FP` holding what its hypotheses read (the parts' words, the table's `RowSet` words
@@ -262,7 +263,7 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   pp : ∀ tb, (A.g tb).Q.pp = A.Q0.pp
   P : ∀ tb, (A.g tb).Q.P = A.Q0.P
   pool : 2 ≤ A.T → PoolPre A.p A.wp A.T A.it A.cell A.σ0 m0.dmem
-  poolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m0.dmem q → A.Krd tb q
+  poolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m0.dmem q → A.Kd tb q
   poolVt : 2 ≤ A.T → ∀ tb : Tbl, ∀ i < 8, ¬ PoolMem A.p A.wp A.T m0.dmem
     (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   poolLive : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q →

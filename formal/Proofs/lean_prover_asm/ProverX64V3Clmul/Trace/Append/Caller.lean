@@ -672,7 +672,8 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
       pp := fun _ ↦ rfl
       P := fun _ ↦ rfl
       pool := h.pool
-      poolK := fun h2 _ _ hq ↦ hKrd (.inr (.inr (.inr (.inr (.inr ⟨h2, hq⟩)))))
+      poolK := fun h2 tb _ hq ↦
+        ⟨tb, Nat.le_refl _, .inl (CallG.fixed_of (.inr (.inr (.inr (.inr (.inr ⟨h2, hq⟩))))))⟩
       poolVt := h.poolVt
       poolLive := fun h2 q hq ↦ by
         obtain ⟨b, hb, hin, hn⟩ := h.poolBlk h2 q hq

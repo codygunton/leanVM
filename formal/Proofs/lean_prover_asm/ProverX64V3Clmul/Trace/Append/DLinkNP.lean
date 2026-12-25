@@ -146,7 +146,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
     refine hnDW q (fun h ↦ by have := low_nums hFF h; omega) hfr.1 (hupm q hq)
       (fun h ↦ by obtain ⟨t, -, hK⟩ := hpre.hdr_kd tb h; exact hKt t q hK (hpre.upper_232 hq))
       (fun h ↦ hfr.2 (hbuf q h)) (hpre.upper_not_it hq)
-      fun h2 hp ↦ (hpre.k_off (hpre.kd_of_krd (hpre.poolK h2 .xor q hp))).1 (hpre.upper_232 hq)
+      fun h2 hp ↦ (hpre.k_off (hpre.pool_kd h2 .xor hp)).1 (hpre.upper_232 hq)
   -- The low frame, in the entry's stack.
   have hlowS : ∀ q, low A.F S q → ProverAsm.Runtime.scratch m0 (S + 224) q := fun q hq ↦ by
     have := low_nums hFF hq

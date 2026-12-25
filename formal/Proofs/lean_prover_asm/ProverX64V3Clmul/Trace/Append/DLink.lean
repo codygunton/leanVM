@@ -62,12 +62,12 @@ theorem AppendPre.link0 (hpre : AppendPre rt S Sw Sd A m0) {d : DataMem} (hk : K
     fun tb _ q hq ↦ (hpre.k_off (hKX tb q hq)).2, fun tb _ q hq ↦ hpre.pro.zLive q ⟨tb, Nat.zero_le _, hq⟩,
     fun tb _ b hb ↦ hpre.pro.bLive b (A.mem_Bd (Nat.zero_le _) hb),
     fun q hq ↦ ⟨hpre.pro.pre.2.2.2.1 q (hsr q hq), hpre.pro.stackLive q (hsr q hq)⟩,
-    fun h2 ↦ ?_, fun h2 q hq ↦ hkr q (hpre.poolK h2 .xor q (.inr (.inl hq))),
+    fun h2 ↦ ?_, fun h2 q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inr (.inl hq))),
     hsv, fun _ ↦ hw.pp, fun _ ↦ hlast, hw.P, fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ .inl (.inl ho),
     fun b hb _ ↦ hb⟩
   · -- The pool, kept by every table.
-    exact PoolAt.of_agree (hpre.pool h2).pool hk (fun q hq ↦ hkr q (hpre.poolK h2 .xor q (.inl hq)))
-      (fun q hq ↦ hkr q (hpre.poolK h2 .xor q (.inr (.inl hq))))
+    exact PoolAt.of_agree (hpre.pool h2).pool hk (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inl hq)))
+      (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inr (.inl hq))))
       fun q hq ↦ hkr q ((hpre.pub .xor).pubK q (.inl hq))
   · -- The workers' scratches, off the frame.
     obtain ⟨hts, hoff⟩ := hpre.scratch h2

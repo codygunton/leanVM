@@ -78,7 +78,7 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
     (hpre.pool h2).of_agree
       (fun q hq ↦ hq.elim (fun h ↦ (hPM h2 q h).1) fun h ↦ hFP .xor q (hpre.fpPub .xor q (.inl h)))
       fun q hq ↦ (hPM h2 q hq).2
-  have hpoolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m'.dmem q → A.Krd tb q :=
+  have hpoolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m'.dmem q → A.Kd tb q :=
     fun h2 tb q hq ↦ hpre.poolK h2 tb q ((hpm h2 q).mp hq)
   have hpoolVt : 2 ≤ A.T → ∀ tb : Tbl, ∀ i < 8, ¬ PoolMem A.p A.wp A.T m'.dmem
       (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) :=

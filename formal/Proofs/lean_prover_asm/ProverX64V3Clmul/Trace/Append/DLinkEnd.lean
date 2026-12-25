@@ -68,14 +68,22 @@ theorem krd_not_pat (tb : Tbl) {q : BitVec 64} (hq : A.Krd tb q) (hne : q ≠ A.
   · exact hne (eq_of_inRange_one h)
   · exact h
 
+/-- The `Pool` and the workers' array are none of the inline path's writes. -/
+theorem pool_not_pat (tb : Tbl) (h2 : 2 ≤ A.T) {q : BitVec 64}
+    (hq : InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q) :
+    ¬ (frameW tb A.F q ∨ InRange A.it 1 q ∨ False) := fun h ↦ by
+  rcases h with h | h | h
+  · exact hpre.pool_not_low h2 (hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')) (frameW_low (hpre.thyp tb).frame h)
+  · exact hpre.pool_ne_it h2 (hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inl h')) (eq_of_inRange_one h)
+  · exact h
+
 /-- **The pool after the inline path's writes**: from `PoolAt` at `dE`, memory `d` kept and, at the
-bytes the resize keeps but `IN_TASK`, as in `dE`. -/
-theorem poolAt_pat (tb : Tbl) (h2 : 2 ≤ A.T) {dE d : DataMem} (hE : PoolAt A.p A.wp A.T dE) (hk : Kept dE d)
-    (hK : ∀ q, A.Krd tb q → q ≠ A.it → d.get? q = dE.get? q) : PoolAt A.p A.wp A.T d :=
-  PoolAt.of_agree hE hk
-    (fun q hq ↦ hK q (hpre.pool_krd tb h2 (.inl hq)) (hpre.pool_ne_it h2 (.inl hq)))
-    (fun q hq ↦ hK q (hpre.pool_krd tb h2 (.inr (.inl hq))) (hpre.pool_ne_it h2 (.inr (.inl hq))))
-    (fun q hq ↦ hK q (hpre.pool_krd tb h2 (.inr (.inr hq))) (hpre.pool_ne_it h2 (.inr (.inr hq))))
+`Pool`, the workers' array and the statics, as in `dE`. -/
+theorem poolAt_pat {dE d : DataMem} (hE : PoolAt A.p A.wp A.T dE) (hk : Kept dE d)
+    (hK : ∀ q, InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q →
+      d.get? q = dE.get? q) : PoolAt A.p A.wp A.T d :=
+  PoolAt.of_agree hE hk (fun q hq ↦ hK q (.inl hq)) (fun q hq ↦ hK q (.inr (.inl hq)))
+    (fun q hq ↦ hK q (.inr (.inr hq)))
 
 /-- **The runtime after the inline path's writes** (the frame's words and `IN_TASK`), neither of
 them the runtime's. -/
@@ -112,7 +120,8 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
     ⟨σT, hv, dT, σ1, hc, cp, dp, dC, hin, hinv, hds⟩ | hs
   · -- `drain`'s call: the publication's pool is the run's.
     have ha := hds.ast
-    obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq tb h2 (hl.pool h2) (fun q hq ↦ (ha.rs.keep q hq).1) hpool
+    obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq tb (hl.pool h2) (fun q hq ↦ (ha.rs.keep q hq).1)
+      (fun q hq ↦ have hp := hpre.pool_ds tb h2 hl hds (.inl hq); hp.2.2.2.2.2.trans hp.2.2.1) hpool
     have hc1' := hc1
     obtain ⟨-, -, -, -, -, hrt, hfr, hit, hk, hso, -, -, -, -, harr, -⟩ := hc1'
     have hfin : DFin rt S Sw A m0 tb st0.data st0.data.dmem σ A.it σT hv dT σ1 hc cp dp dC
@@ -169,12 +178,18 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
           · exact .inl h
           · rw [eq_of_inRange_one h] at hlq; exact absurd hlq (hpre.krd_not_low tb (hpre.it_krd tb))
           · exact h.elim
-        arr := fun h2 q hq ↦ hKd q (hpre.pool_krd tb h2 (.inr (.inl hq))) (hpre.pool_ne_it h2 (.inr (.inl hq)))
+        arr := fun h2 q hq ↦ hso q (hpre.pool_not_pat tb h2 (.inr hq))
         pfr := hfr
         it := hit }
     refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl⟩)
-    exact hpre.poolAt_pat tb h2 (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq hne ↦
-      (hKd q hq hne).trans (ha.rs.keep q hq).1
+    refine hpre.poolAt_pat (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
+    rcases hq with hq | hq | hq
+    · have hp := hpre.pool_ds tb h2 hl hds (.inl hq)
+      exact (hso q (hpre.pool_not_pat tb h2 (.inl hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
+    · have hp := hpre.pool_ds tb h2 hl hds (.inr (.inl hq))
+      exact (hso q (hpre.pool_not_pat tb h2 (.inr hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
+    · exact (hKd q (hpre.stat_krd tb hq) (hpre.pool_ne_it h2 (.inr (.inr hq)))).trans
+        (ha.rs.keep q (hpre.stat_krd tb hq)).1
   · exact .inr (.inr hs)
 
 /-- **The `XOR` table's dispatch's end, linked**: from the link before the first table at the
@@ -220,12 +235,18 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
     ⟨σT, hv, dT, σ1, hc, cp, dp, dC, σ', d2, hx, hrs, hin, hinv, hds⟩ | hs
   · -- `drain`'s call: the publication's pool is the run's.
     have ha := hds.ast
-    obtain ⟨hK2, hxl⟩ := hx_ok ha.rs hx
-    obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq .xor h2 (hpre.pool h2).pool (fun q hq ↦ (hrs.keep q hq).1) hpool
+    obtain ⟨-, hxl⟩ := hx_ok ha.rs hx
+    -- The pool's memory after the call: as at the entry.
+    have hP2 : ∀ q, PoolMem A.p A.wp A.T m0.dmem q → d2.get? q = dC.get? q ∧ dC.get? q = m0.dmem.get? q :=
+      fun q hq ↦
+        have hp := hpre.pool_ds .xor h2 hl hds hq
+        ⟨(XCall.keepLive ha.rs hF hsw hx hp.2.2.2.1 (hpre.pool_not_low h2 hq)).1, hp.2.2.2.2.2.trans hp.2.2.1⟩
+    obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq .xor (hpre.pool h2).pool (fun q hq ↦ (hrs.keep q hq).1)
+      (fun q hq ↦ (hP2 q (.inl hq)).1.trans (hP2 q (.inl hq)).2) hpool
     have hc1' := hc1
     obtain ⟨-, -, -, -, -, hrt, hfr, hit, hk, hso, -, -, -, -, harr, -⟩ := hc1'
     have hArr : ∀ q, InRange A.wp (workerBytes * A.T) q → d2.get? q = dC.get? q := fun q hq ↦
-      hK2 q (hpre.pool_krd .xor h2 (.inr (.inl hq)))
+      (hP2 q (.inr (.inl hq))).1
     have hfin : DFin rt S Sw A m0 .xor m0 dS A.σ0 (ProHyp.tls0 A.F m0) σT hv dT σ1 hc cp dp dC
         (fun q ↦ (frameW .xor A.F q ∨ wakeSt A.F Sw q ∨ σ1.own q ∨ (dC.get? q).isNone) ∨
           pubW .xor A.F Sw A.it A.p A.wp A.T d2 q) σ' st.data.dmem :=
@@ -258,10 +279,15 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
       hpre.jpre .xor hfin st.data rfl⟩
   · -- The inline path: the frame's words and `IN_TASK` written after the call.
     have ha := hds.ast
-    obtain ⟨hK2, hxl⟩ := hx_ok ha.rs hx
+    obtain ⟨-, hxl⟩ := hx_ok ha.rs hx
     obtain ⟨-, -, hfr, hit, hk, hso⟩ := hin.2.2.1
     have hKd : ∀ q, A.Krd .xor q → q ≠ A.it → st.data.dmem.get? q = d2.get? q := fun q hq hne ↦
       hso q (hpre.krd_not_pat .xor hq hne)
+    -- The pool's memory after the call: as at the entry.
+    have hP2 : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q →
+        d2.get? q = dC.get? q ∧ dC.get? q = m0.dmem.get? q := fun h2 q hq ↦
+      have hp := hpre.pool_ds .xor h2 hl hds hq
+      ⟨(XCall.keepLive ha.rs hF hsw hx hp.2.2.2.1 (hpre.pool_not_low h2 hq)).1, hp.2.2.2.2.2.trans hp.2.2.1⟩
     have hfin : DFin rt S Sw A m0 .xor m0 dS A.σ0 (ProHyp.tls0 A.F m0) σT hv dT σ1 hc cp dp dC
         (fun q ↦ (frameW .xor A.F q ∨ wakeSt A.F Sw q ∨ σ1.own q ∨ (dC.get? q).isNone) ∨
           (frameW .xor A.F q ∨ InRange A.it 1 q ∨ False)) σ' st.data.dmem :=
@@ -288,15 +314,19 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
           · exact .inl h
           · rw [eq_of_inRange_one h] at hlq; exact absurd hlq (hpre.krd_not_low .xor (hpre.it_krd .xor))
           · exact h.elim
-        arr := fun h2 q hq ↦
-          (hKd q (hpre.pool_krd .xor h2 (.inr (.inl hq))) (hpre.pool_ne_it h2 (.inr (.inl hq)))).trans
-            (hK2 q (hpre.pool_krd .xor h2 (.inr (.inl hq))))
+        arr := fun h2 q hq ↦ (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans (hP2 h2 q (.inr (.inl hq))).1
         pfr := hfr
         it := hit }
     refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, hinv,
       hpre.jpre .xor hfin st.data rfl⟩)
-    exact hpre.poolAt_pat .xor h2 (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq hne ↦
-      (hKd q hq hne).trans (hrs.keep q hq).1
+    refine hpre.poolAt_pat (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
+    rcases hq with hq | hq | hq
+    · exact (hso q (hpre.pool_not_pat .xor h2 (.inl hq))).trans
+        ((hP2 h2 q (.inl hq)).1.trans (hP2 h2 q (.inl hq)).2)
+    · exact (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans
+        ((hP2 h2 q (.inr (.inl hq))).1.trans (hP2 h2 q (.inr (.inl hq))).2)
+    · exact (hKd q (hpre.stat_krd .xor hq) (hpre.pool_ne_it h2 (.inr (.inr hq)))).trans
+        (hrs.keep q (hpre.stat_krd .xor hq)).1
   · exact .inr (.inr hs)
 
 /-- Each table's bytes in no live block are bytes a table from it keeps. -/
