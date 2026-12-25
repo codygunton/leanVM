@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Coll.Facts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # `Program::new`'s collect (`.LBB188_227` to `.LBB188_309`): the walks and their edges
@@ -93,81 +94,122 @@ abbrev e368 (r : Nat) : Sym := .load r 368 8
 abbrev slotE : Sym := .bin .add .W64 (.lit 376) (.bin .add .W64 (.ptr 11 0) (.bin .mul .W64 (.var 79) (.lit 8)))
 
 abbrev σPa : List (Nat × Sym) := [(82, .bin .shl .W64 lenS (.lit 5)), (77, lenS), (79, tagS)]
-theorem e_pa : edgeOk2 σPa coll pa 11 wColl.S6 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_pa : edgeOk2 σPa coll pa 11 wColl.S6 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σL : List (Nat × Sym) := [(77, lenS), (106, .lit 0), (73, .lit 8)]
-theorem e_c_zf : edgeOk2 σL coll zf0 11 wColl.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_c_zf : edgeOk2 σL coll zf0 11 wColl.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σLz : List (Nat × Sym) := (75, .var 69) :: σL
-theorem e_c_z2 : edgeOk2 σLz coll z 11 wColl.S2 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_c_z2 : edgeOk2 σLz coll z 11 wColl.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σLx : List (Nat × Sym) := (75, .var 69) :: (82, .var 70) :: σL
-theorem e_c_zx : edgeOk2 σLx coll (zx 0) 11 wColl.S3 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_c_zx : edgeOk2 σLx coll (zx 0) 11 wColl.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σLd : List (Nat × Sym) := (75, .var 69) :: (83, .lit 0) :: (82, .bin .and .W64 (.var 70) (.lit 7)) :: σL
-theorem e_c_zd : edgeOk2 σLd coll zd 11 wColl.S4 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_c_zd : edgeOk2 σLd coll zd 11 wColl.S4 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_pa_al : callOk2 [] [(.rax, 73)] [] pa al 11 wPa.S0 [(0, 0, 8)] [] [] = true := by decide +kernel
-theorem e_al_hd0 : edgeOk2 [(78, .var 71)] al hd0 11 wAl.S4 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_al_hd0 : edgeOk2 [(78, .var 71)] al hd0 11 wAl.S4 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σH0 : List (Nat × Sym) := [(78, .bin .sub .W64 (.var 78) (.lit 1))]
-theorem e_h0_rt : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: σH0) hd0 rt 11 wHd0.S1 [(0, 0, fsz)] = true := by decide +kernel
-theorem e_h0_rx : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: (82, .var 70) :: σH0) hd0 (rx 0) 11 wHd0.S2 [(0, 0, fsz)] = true := by
-  decide +kernel
+theorem e_h0_rt : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: σH0) hd0 rt 11 wHd0.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_h0_rx : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: (82, .var 70) :: σH0) hd0 (rx 0) 11 wHd0.S2 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_h0_rd : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: (83, .lit 0) :: (82, .bin .and .W64 (.var 70) (.lit 7)) :: σH0) hd0 rd 11
-    wHd0.S3 [(0, 0, fsz)] = true := by decide +kernel
-theorem e_h_cl : edgeOk2 ((81, .lit 0) :: σH0) hd cl 11 wHd.S4 [(0, 0, fsz)] = true := by decide +kernel
+    wHd0.S3 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_h_cl : edgeOk2 ((81, .lit 0) :: σH0) hd cl 11 wHd.S4 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_h_st : edgeOk2 ((76, inc (.var 76)) :: (84, .ptr 11 0) :: (79, .var 76) :: σH0) hd st 11 wHd.S5
-    [(0, 0, fsz)] = true := by decide +kernel
-theorem e_rd_rd : edgeOk2 [(83, inc (.var 83)), (75, e368 11)] rd rd 11 wRd.S0 [] = true := by decide +kernel
-theorem e_rd_rt : edgeOk2 [(75, e368 11)] rd rt 11 wRd.S1 [] = true := by decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rd_rd : edgeOk2 [(83, inc (.var 83)), (75, e368 11)] rd rd 11 wRd.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rd_rt : edgeOk2 [(75, e368 11)] rd rt 11 wRd.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_rd_rx : edgeOk2 [(82, .bin .sub .W64 (.var 70) (inc (.var 83))), (75, e368 11)] rd (rx 0) 11 wRd.S1 [] =
-    true := by decide +kernel
-theorem e_rx0 : edgeOk2 [(75, e368 11)] (rx 0) (rx 1) 11 wRx0.S0 [] = true := by decide +kernel
-theorem e_rx1 : edgeOk2 [(75, e368 11)] (rx 1) (rx 2) 11 wRx1.S0 [] = true := by decide +kernel
-theorem e_rx7_rx : edgeOk2 [(82, dec8 (.var 82)), (75, e368 11)] (rx 7) (rx 0) 11 wRx7.S0 [] = true := by
-  decide +kernel
-theorem e_rx7_rt : edgeOk2 [(75, e368 11)] (rx 7) rt 11 wRx7.S0 [] = true := by decide +kernel
+    true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rx0 : edgeOk2 [(75, e368 11)] (rx 0) (rx 1) 11 wRx0.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rx1 : edgeOk2 [(75, e368 11)] (rx 1) (rx 2) 11 wRx1.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rx7_rx : edgeOk2 [(82, dec8 (.var 82)), (75, e368 11)] (rx 7) (rx 0) 11 wRx7.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rx7_rt : edgeOk2 [(75, e368 11)] (rx 7) rt 11 wRx7.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_rt_st : edgeOk2 [(76, .lit 1), (84, .ptr 11 0), (79, .lit 0), (74, .lit 0)] rt st 11 wRt.S0
-    [(0, 0, fsz)] = true := by decide +kernel
-theorem e_rt_cl : edgeOk2 [(81, .lit 0), (74, .lit 0)] rt cl 11 wRt.S1 [(0, 0, fsz)] = true := by decide +kernel
+    [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_rt_cl : edgeOk2 [(81, .lit 0), (74, .lit 0)] rt cl 11 wRt.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σCc : List (Nat × Sym) :=
   [(89, .ptr 11 0), (88, .load 11 0 8), (79, .un (.zext .W16) .W32 (.load 11 360 2)), (81, inc (.var 81))]
-theorem e_cl_cc : edgeOk2 σCc cl cc 11 wCl.S1 [] = true := by decide +kernel
+theorem e_cl_cc : edgeOk2 σCc cl cc 11 wCl.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_cc_ca : callOk2 [] [] [] cc ca 12 wCc.S0 [(0, 0, 8)] [] [] = true := by decide +kernel
-theorem e_ca_cl : edgeOk2 [(75, .var 88)] ca cl 11 wCa.S0 [] = true := by decide +kernel
-theorem e_ca_nx : edgeOk2 [(75, slotE), (84, .var 88), (82, .var 81)] ca (nx 0) 11 wCa.S3 [] = true := by
-  decide +kernel
+theorem e_ca_cl : edgeOk2 [(75, .var 88)] ca cl 11 wCa.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_ca_nx : edgeOk2 [(75, slotE), (84, .var 88), (82, .var 81)] ca (nx 0) 11 wCa.S3 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_ca_nr : edgeOk2 [(75, slotE), (84, .var 88), (82, .bin .and .W64 (.var 81) (.lit 7)), (83, .lit 0)] ca nr 11
-    wCa.S4 [] = true := by decide +kernel
+    wCa.S4 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_nr_nr : edgeOk2 [(75, .bin .add .W64 (.load 11 0 8) (.lit 368)), (83, inc (.var 83))] nr nr 11 wNr.S0 [] =
-    true := by decide +kernel
-theorem e_nr_st : edgeOk2 [(75, .load 11 0 8), (76, .lit 0)] nr st 11 wNr.S1 [] = true := by decide +kernel
+    true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_nr_st : edgeOk2 [(75, .load 11 0 8), (76, .lit 0)] nr st 11 wNr.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_nr_nx : edgeOk2 [(75, .bin .add .W64 (.load 11 0 8) (.lit 368)),
-    (82, .bin .sub .W64 (.var 81) (inc (.var 83)))] nr (nx 0) 11 wNr.S2 [] = true := by decide +kernel
-theorem e_nx0 : edgeOk2 [(75, .load 11 0 8)] (nx 0) (nx 1) 11 wNx0.S0 [] = true := by decide +kernel
-theorem e_nx1 : edgeOk2 [(75, e368 11)] (nx 1) (nx 2) 11 wNx1.S0 [] = true := by decide +kernel
+    (82, .bin .sub .W64 (.var 81) (inc (.var 83)))] nr (nx 0) 11 wNr.S2 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_nx0 : edgeOk2 [(75, .load 11 0 8)] (nx 0) (nx 1) 11 wNx0.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_nx1 : edgeOk2 [(75, e368 11)] (nx 1) (nx 2) 11 wNx1.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_nx7_nx : edgeOk2 [(75, .bin .add .W64 (e368 11) (.lit 368)), (82, dec8 (.var 82))] (nx 7) (nx 0) 11
-    wNx7.S0 [] = true := by decide +kernel
-theorem e_nx7_st : edgeOk2 [(75, e368 11), (76, .lit 0)] (nx 7) st 11 wNx7.S1 [] = true := by decide +kernel
+    wNx7.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_nx7_st : edgeOk2 [(75, e368 11), (76, .lit 0)] (nx 7) st 11 wNx7.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 abbrev σSt : List (Nat × Sym) :=
   [(86, .loadx 12 96 (.bin .mul .W64 idx3S (.lit 8)) 8),
     (87, .bin .add .W64 (.lit 96) (.bin .add .W64 (.ptr 12 0) (.bin .mul .W64 idx3S (.lit 8)))), (85, slotS)]
-theorem e_st_st2 : edgeOk2 σSt st st2 11 wSt.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_st_st2 : edgeOk2 σSt st st2 11 wSt.S1 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_st2_hd : edgeOk2 [(79, .bin .merge .W8 (.var 79) (.lit 1)), (74, inc (.var 74))] st2 hd 11 wSt2.S0
-    [(0, 0, fsz), (14, 0, 32)] = true := by decide +kernel
-theorem e_st2_z : edgeOk2 [(106, .var 77)] st2 z 11 wSt2.S1 [(0, 0, fsz), (14, 0, 32)] = true := by
-  decide +kernel
-theorem e_z_zc : edgeOk2 [(89, .ptr 11 0)] z zc 11 wZ.S0 [] = true := by decide +kernel
-theorem e_z_zl : edgeOk2 [(89, .ptr 11 0), (88, .load 11 0 8)] z zl 11 wZ.S1 [] = true := by decide +kernel
+    [(0, 0, fsz), (14, 0, 32)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_st2_z : edgeOk2 [(106, .var 77)] st2 z 11 wSt2.S1 [(0, 0, fsz), (14, 0, 32)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_z_zc : edgeOk2 [(89, .ptr 11 0)] z zc 11 wZ.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_z_zl : edgeOk2 [(89, .ptr 11 0), (88, .load 11 0 8)] z zl 11 wZ.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_zl_za : callOk2 [] [] [] zl za 12 wZl.S0 [(0, 0, 8)] [] [] = true := by decide +kernel
-theorem e_za_zl : edgeOk2 [(89, .ptr 11 0), (88, .load 11 0 8)] za zl 11 wZa.S0 [] = true := by decide +kernel
-theorem e_za_zc : edgeOk2 [(89, .ptr 11 0)] za zc 11 wZa.S1 [] = true := by decide +kernel
+theorem e_za_zl : edgeOk2 [(89, .ptr 11 0), (88, .load 11 0 8)] za zl 11 wZa.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_za_zc : edgeOk2 [(89, .ptr 11 0)] za zc 11 wZa.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_zc_zf : callOk2 [] [] [] zc zf0 11 wZc.S0 [(0, 0, 8)] [] [] = true := by decide +kernel
-theorem e_zf_srt : edgeOk2 [] zf srt 11 wZf.S0 [(0, 0, fsz)] = true := by decide +kernel
-theorem e_zd_zd : edgeOk2 [(83, inc (.var 83)), (75, e368 11)] zd zd 11 wZd.S0 [] = true := by decide +kernel
-theorem e_zd_z : edgeOk2 [(75, e368 11)] zd z 11 wZd.S1 [] = true := by decide +kernel
+theorem e_zf_srt : edgeOk2 [] zf srt 11 wZf.S0 [(0, 0, fsz)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zd_zd : edgeOk2 [(83, inc (.var 83)), (75, e368 11)] zd zd 11 wZd.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zd_z : edgeOk2 [(75, e368 11)] zd z 11 wZd.S1 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem e_zd_zx : edgeOk2 [(75, e368 11), (82, .bin .sub .W64 (.var 70) (inc (.var 83)))] zd (zx 0) 11 wZd.S1 [] =
-    true := by decide +kernel
-theorem e_zx0 : edgeOk2 [(75, e368 11)] (zx 0) (zx 1) 11 wZx0.S0 [] = true := by decide +kernel
-theorem e_zx1 : edgeOk2 [(75, e368 11)] (zx 1) (zx 2) 11 wZx1.S0 [] = true := by decide +kernel
-theorem e_zx7_zx : edgeOk2 [(75, e368 11), (82, dec8 (.var 82))] (zx 7) (zx 0) 11 wZx7.S0 [] = true := by
-  decide +kernel
-theorem e_zx7_z : edgeOk2 [(75, e368 11)] (zx 7) z 11 wZx7.S0 [] = true := by decide +kernel
+    true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zx0 : edgeOk2 [(75, e368 11)] (zx 0) (zx 1) 11 wZx0.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zx1 : edgeOk2 [(75, e368 11)] (zx 1) (zx 2) 11 wZx1.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zx7_zx : edgeOk2 [(75, e368 11), (82, dec8 (.var 82))] (zx 7) (zx 0) 11 wZx7.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem e_zx7_z : edgeOk2 [(75, e368 11)] (zx 7) z 11 wZx7.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-! ## The descents' one-leaf walks -/
 
@@ -177,69 +219,84 @@ theorem e_rx1w : writesWithin wRx1.S0 [] = true := by decide +kernel
 theorem wrx_2 : run code jt cuts (rx 2).i (rx 2).S = some [⟨[], wRx2.S0, .at (rx 3).i⟩] := by
   rw [wRx2]; rfl
 theorem e_rx2w : writesWithin wRx2.S0 [] = true := by decide +kernel
-theorem e_rx2 : edgeOk2 [(75, e368 11)] (rx 2) (rx 3) 11 wRx2.S0 [] = true := by decide +kernel
+theorem e_rx2 : edgeOk2 [(75, e368 11)] (rx 2) (rx 3) 11 wRx2.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wrx_3 : run code jt cuts (rx 3).i (rx 3).S = some [⟨[], wRx3.S0, .at (rx 4).i⟩] := by
   rw [wRx3]; rfl
 theorem e_rx3w : writesWithin wRx3.S0 [] = true := by decide +kernel
-theorem e_rx3 : edgeOk2 [(75, e368 11)] (rx 3) (rx 4) 11 wRx3.S0 [] = true := by decide +kernel
+theorem e_rx3 : edgeOk2 [(75, e368 11)] (rx 3) (rx 4) 11 wRx3.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wrx_4 : run code jt cuts (rx 4).i (rx 4).S = some [⟨[], wRx4.S0, .at (rx 5).i⟩] := by
   rw [wRx4]; rfl
 theorem e_rx4w : writesWithin wRx4.S0 [] = true := by decide +kernel
-theorem e_rx4 : edgeOk2 [(75, e368 11)] (rx 4) (rx 5) 11 wRx4.S0 [] = true := by decide +kernel
+theorem e_rx4 : edgeOk2 [(75, e368 11)] (rx 4) (rx 5) 11 wRx4.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wrx_5 : run code jt cuts (rx 5).i (rx 5).S = some [⟨[], wRx5.S0, .at (rx 6).i⟩] := by
   rw [wRx5]; rfl
 theorem e_rx5w : writesWithin wRx5.S0 [] = true := by decide +kernel
-theorem e_rx5 : edgeOk2 [(75, e368 11)] (rx 5) (rx 6) 11 wRx5.S0 [] = true := by decide +kernel
+theorem e_rx5 : edgeOk2 [(75, e368 11)] (rx 5) (rx 6) 11 wRx5.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wrx_6 : run code jt cuts (rx 6).i (rx 6).S = some [⟨[], wRx6.S0, .at (rx 7).i⟩] := by
   rw [wRx6]; rfl
 theorem e_rx6w : writesWithin wRx6.S0 [] = true := by decide +kernel
-theorem e_rx6 : edgeOk2 [(75, e368 11)] (rx 6) (rx 7) 11 wRx6.S0 [] = true := by decide +kernel
+theorem e_rx6 : edgeOk2 [(75, e368 11)] (rx 6) (rx 7) 11 wRx6.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wnx_1 : run code jt cuts (nx 1).i (nx 1).S = some [⟨[], wNx1.S0, .at (nx 2).i⟩] := by
   rw [wNx1]; rfl
 theorem e_nx1w : writesWithin wNx1.S0 [] = true := by decide +kernel
 theorem wnx_2 : run code jt cuts (nx 2).i (nx 2).S = some [⟨[], wNx2.S0, .at (nx 3).i⟩] := by
   rw [wNx2]; rfl
 theorem e_nx2w : writesWithin wNx2.S0 [] = true := by decide +kernel
-theorem e_nx2 : edgeOk2 [(75, e368 11)] (nx 2) (nx 3) 11 wNx2.S0 [] = true := by decide +kernel
+theorem e_nx2 : edgeOk2 [(75, e368 11)] (nx 2) (nx 3) 11 wNx2.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wnx_3 : run code jt cuts (nx 3).i (nx 3).S = some [⟨[], wNx3.S0, .at (nx 4).i⟩] := by
   rw [wNx3]; rfl
 theorem e_nx3w : writesWithin wNx3.S0 [] = true := by decide +kernel
-theorem e_nx3 : edgeOk2 [(75, e368 11)] (nx 3) (nx 4) 11 wNx3.S0 [] = true := by decide +kernel
+theorem e_nx3 : edgeOk2 [(75, e368 11)] (nx 3) (nx 4) 11 wNx3.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wnx_4 : run code jt cuts (nx 4).i (nx 4).S = some [⟨[], wNx4.S0, .at (nx 5).i⟩] := by
   rw [wNx4]; rfl
 theorem e_nx4w : writesWithin wNx4.S0 [] = true := by decide +kernel
-theorem e_nx4 : edgeOk2 [(75, e368 11)] (nx 4) (nx 5) 11 wNx4.S0 [] = true := by decide +kernel
+theorem e_nx4 : edgeOk2 [(75, e368 11)] (nx 4) (nx 5) 11 wNx4.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wnx_5 : run code jt cuts (nx 5).i (nx 5).S = some [⟨[], wNx5.S0, .at (nx 6).i⟩] := by
   rw [wNx5]; rfl
 theorem e_nx5w : writesWithin wNx5.S0 [] = true := by decide +kernel
-theorem e_nx5 : edgeOk2 [(75, e368 11)] (nx 5) (nx 6) 11 wNx5.S0 [] = true := by decide +kernel
+theorem e_nx5 : edgeOk2 [(75, e368 11)] (nx 5) (nx 6) 11 wNx5.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wnx_6 : run code jt cuts (nx 6).i (nx 6).S = some [⟨[], wNx6.S0, .at (nx 7).i⟩] := by
   rw [wNx6]; rfl
 theorem e_nx6w : writesWithin wNx6.S0 [] = true := by decide +kernel
-theorem e_nx6 : edgeOk2 [(75, e368 11)] (nx 6) (nx 7) 11 wNx6.S0 [] = true := by decide +kernel
+theorem e_nx6 : edgeOk2 [(75, e368 11)] (nx 6) (nx 7) 11 wNx6.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wzx_1 : run code jt cuts (zx 1).i (zx 1).S = some [⟨[], wZx1.S0, .at (zx 2).i⟩] := by
   rw [wZx1]; rfl
 theorem e_zx1w : writesWithin wZx1.S0 [] = true := by decide +kernel
 theorem wzx_2 : run code jt cuts (zx 2).i (zx 2).S = some [⟨[], wZx2.S0, .at (zx 3).i⟩] := by
   rw [wZx2]; rfl
 theorem e_zx2w : writesWithin wZx2.S0 [] = true := by decide +kernel
-theorem e_zx2 : edgeOk2 [(75, e368 11)] (zx 2) (zx 3) 11 wZx2.S0 [] = true := by decide +kernel
+theorem e_zx2 : edgeOk2 [(75, e368 11)] (zx 2) (zx 3) 11 wZx2.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wzx_3 : run code jt cuts (zx 3).i (zx 3).S = some [⟨[], wZx3.S0, .at (zx 4).i⟩] := by
   rw [wZx3]; rfl
 theorem e_zx3w : writesWithin wZx3.S0 [] = true := by decide +kernel
-theorem e_zx3 : edgeOk2 [(75, e368 11)] (zx 3) (zx 4) 11 wZx3.S0 [] = true := by decide +kernel
+theorem e_zx3 : edgeOk2 [(75, e368 11)] (zx 3) (zx 4) 11 wZx3.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wzx_4 : run code jt cuts (zx 4).i (zx 4).S = some [⟨[], wZx4.S0, .at (zx 5).i⟩] := by
   rw [wZx4]; rfl
 theorem e_zx4w : writesWithin wZx4.S0 [] = true := by decide +kernel
-theorem e_zx4 : edgeOk2 [(75, e368 11)] (zx 4) (zx 5) 11 wZx4.S0 [] = true := by decide +kernel
+theorem e_zx4 : edgeOk2 [(75, e368 11)] (zx 4) (zx 5) 11 wZx4.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wzx_5 : run code jt cuts (zx 5).i (zx 5).S = some [⟨[], wZx5.S0, .at (zx 6).i⟩] := by
   rw [wZx5]; rfl
 theorem e_zx5w : writesWithin wZx5.S0 [] = true := by decide +kernel
-theorem e_zx5 : edgeOk2 [(75, e368 11)] (zx 5) (zx 6) 11 wZx5.S0 [] = true := by decide +kernel
+theorem e_zx5 : edgeOk2 [(75, e368 11)] (zx 5) (zx 6) 11 wZx5.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wzx_6 : run code jt cuts (zx 6).i (zx 6).S = some [⟨[], wZx6.S0, .at (zx 7).i⟩] := by
   rw [wZx6]; rfl
 theorem e_zx6w : writesWithin wZx6.S0 [] = true := by decide +kernel
-theorem e_zx6 : edgeOk2 [(75, e368 11)] (zx 6) (zx 7) 11 wZx6.S0 [] = true := by decide +kernel
+theorem e_zx6 : edgeOk2 [(75, e368 11)] (zx 6) (zx 7) 11 wZx6.S0 [] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem wrx_0 : run code jt cuts (rx 0).i (rx 0).S = some [⟨[], wRx0.S0, .at (rx 1).i⟩] := by
   rw [wRx0]; rfl
 theorem e_rx0w : writesWithin wRx0.S0 [] = true := by decide +kernel
