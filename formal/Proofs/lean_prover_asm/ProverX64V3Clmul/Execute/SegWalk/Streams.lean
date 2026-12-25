@@ -22,7 +22,11 @@ loop's frame than the other hints. Until a second consumer lifts them into `Hand
   paths build a `Fault::Witness` message through `alloc::fmt::format`, whose contract is undecided.
   The witness hints take this one contract of the failing call as a hypothesis: from the call, the
   stream's pop failing in the model, it returns with the fault (`Witness`, tag `5`, its `String` at
-  `8`) at RDI, or stops. The handlers prove the rest, from the call's return on.
+  `8`) at RDI, or stops. The handlers prove the rest, from the call's return on. Its precondition
+  (`PopFailPre`) holds what the failing paths read: the stream's 40 bytes, the entry at its cursor
+  (`EntryVecAt`: the code compares that `Vec`'s length word, not the model's entry, with `len`)
+  and the three templates (`PopTemplatesAt`).
+  `PopFailPre.entryLen`: the length word is the model entry's length.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -118,15 +122,33 @@ structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 
 /-- **`Stream::pop(out, self, len)`'s failing call** (RDI, RSI, EDX), the stream `st` with entries'
 slice `e` at RSI, on the reads `rd`: the runtime's precondition, the direction flag clear, RSP `8`
-modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes and every byte
-of `rd` data memory, none of the runtime's, off the call's stack and apart from the result. -/
+modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes on `rd`; the
+entry at the stream's cursor, if any, a `Vec<F192>` on `rd` (`EntryVecAt`: its length word, which
+the code compares with `len`, the model entry's length); `Stream::pop`'s three templates
+(`PopTemplatesAt`); every byte of `rd` data memory, none of the runtime's, off the call's stack and
+apart from the result. -/
 def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
     (e : BitVec 64 × Nat) (len : Nat) (rd : BitVec 64 → Prop) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     OutOk σ m S (reg m .rdi) faultBytes ∧ StreamAt m.dmem (reg m .rsi) e st ∧
     u32Arg m .rdx = len ∧ (∀ q < streamBytes, rd (reg m .rsi + BitVec.ofNat 64 q)) ∧
+    (∀ ents, st.entries = some ents → ∀ hn : st.next < ents.size,
+      EntryVecAt rd m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next)) ents[st.next]) ∧
+    PopTemplatesAt σ m S ∧
     ∀ p, rd p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       ¬ InRange (reg m .rdi) faultBytes p
+
+/-- **The entry at the cursor has its model length in memory**: under `PopFailPre`, the length
+word of the entry's `Vec` (at `16`, which `Stream::pop` compares with `len`) is the model entry's
+length, so the code takes the failing path exactly when the model's pop fails. -/
+theorem PopFailPre.entryLen [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {st : Stream}
+    {e : BitVec 64 × Nat} {len : Nat} {rd : BitVec 64 → Prop} {m : MachineData}
+    (h : PopFailPre rt S σ st e len rd m) {ents : Array (List LeanVM.Parameters.E)}
+    (he : st.entries = some ents) (hn : st.next < ents.size) :
+    WordAt m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next) + 16#64) 8 ents[st.next].length := by
+  obtain ⟨-, -, -, -, -, -, -, hE, -⟩ := h
+  obtain ⟨_, hv, -⟩ := hE ents he hn
+  exact hv.2.2.1
 
 /-- **`Stream::pop`'s failing return**, the model's fault `f`: memory changed only in the result,
 which the runtime does not take; the result the fault `Witness` (its tag `faultTag f` at `0`, its

@@ -572,7 +572,7 @@ theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2
   intro r hr
   obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
   simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-  rcases hpr with rfl | rfl <;> simp
+  rcases hpr with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **The jump tables stay** where memory agrees on the read-only data. -/
 theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k) (hk : Kept d d')

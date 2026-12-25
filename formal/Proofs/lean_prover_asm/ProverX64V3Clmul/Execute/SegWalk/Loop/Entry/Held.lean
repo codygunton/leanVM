@@ -417,7 +417,7 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
         have hpos : 0 < r.2 := by
           obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
           simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-          rcases hpr with rfl | rfl <;> simp
+          rcases hpr with rfl | rfl | rfl | rfl | rfl <;> simp
         refine ⟨hca.1, fun q ⟨r', hr', hq⟩ ↦ ?_, fun q hq ↦ ?_, fun r' hr' ↦ ?_, caC hca hpos⟩
         · rw [List.mem_singleton.1 hr'] at hq
           have := hca.2.2 _ hq

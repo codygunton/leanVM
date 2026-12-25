@@ -50,6 +50,17 @@ theorem roByte_vt {o : Nat} (h : 32 ≤ o) :
 theorem roByte_tbl {o : Nat} (h : 656 ≤ o) : roByte 19 o = wb 3 (o - 656) := by
   simp [roByte, h]
 
+/-- Section `21` below `0x100`: the line template. -/
+theorem roByte_21_lo {o : Nat} (h : o < 0x100) :
+    roByte 21 o = (ProverX64V3Clmul.Execute.errConsts.getD 1 ("", [])).2.getD o 0 := by
+  simp [roByte, Nat.not_le.mpr h]
+
+/-- Section `21` from `0x100`: `Stream::pop`'s templates, `64` bytes apart (`popAddr`). -/
+theorem roByte_21_hi {o : Nat} (h : 0x100 ≤ o) :
+    roByte 21 o = (ProverX64V3Clmul.Execute.errConsts.getD (2 + (o - 0x100) / 0x40) ("", [])).2.getD
+      ((o - 0x100) % 0x40) 0 := by
+  simp [roByte, h]
+
 /-- A section's bytes from `bs`. -/
 theorem bytesAt_sec {j : Nat} (hj : j < 37) {bs : List UInt8} (hb : bs.length ≤ 0x2000)
     (h : ∀ i < bs.length, roByte j i = bs.getD i 0) : BytesAt wmem (A (roAddr j)) bs :=
@@ -231,6 +242,13 @@ theorem inSec_at {j n : Nat} (hj : j < 37) (hn : n ≤ 0x2000) : InSec j (A (roA
   simp only [A, roAddr, roBase, BitVec.toNat_ofNat]
   omega
 
+/-- `Stream::pop`'s template `k` lies in section `21`'s slot. -/
+theorem inSec_pop {k n : Nat} (hk : k < 3) (hn : n ≤ 0x40) :
+    InSec 21 (BitVec.ofNat 64 (popAddr k), n) := by
+  unfold InSec
+  simp only [popAddr, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
 /-- `place_value`'s pool `k` lies in section `9`'s slot. -/
 theorem inSec_pv {k n : Nat} (hk : k < 6) (hn : n ≤ 0x20) :
     InSec 9 (BitVec.ofNat 64 (pvAddr k), n) := by
@@ -295,26 +313,53 @@ theorem offTable_of {rs : List Region} (h : ∀ r ∈ rs, ∃ j < 37, j ≠ 19 �
 /-! ## The strings `ExecError::new` reads -/
 
 open ProverX64V3Clmul.Execute (errConsts errConstRegions unknownFnLabel lineTemplateLabel
-  ErrConstsAt)
+  popMissingLabel popExhaustedLabel popLengthLabel ErrConstsAt)
 
-/-- The strings are sections `20` and `21`. -/
+/-- `Stream::pop`'s template `k`'s byte `i`, in section `21`'s slot. -/
+theorem byteAt_pop {k i : Nat} (hk : k < 3) (hi : i < 0x40) :
+    byteAt (popAddr k + i) = (errConsts.getD (2 + k) ("", [])).2.getD i 0 := by
+  rw [show popAddr k + i = roAddr 21 + (0x100 + 0x40 * k + i) by simp only [popAddr]; omega,
+    byteAt_ro (by decide) (by omega), roByte_21_hi (by omega),
+    show (0x100 + 0x40 * k + i - 0x100) / 0x40 = k by omega,
+    show (0x100 + 0x40 * k + i - 0x100) % 0x40 = i by omega]
+
+/-- **`Stream::pop`'s template `k`** at `popAddr k`: its bytes. -/
+theorem bytesAt_pop {k : Nat} (hk : k < 3) {bs : List UInt8}
+    (hb : (errConsts.getD (2 + k) ("", [])).2 = bs) (hl : bs.length ≤ 0x40) :
+    BytesAt wmem (BitVec.ofNat 64 (popAddr k)) bs := by
+  have e : (BitVec.ofNat 64 (popAddr k)).toNat = popAddr k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [popAddr, roAddr, roBase]; omega)]
+  refine bytesAt_wmem (by rw [e]; simp only [popAddr, roAddr, roBase]; omega) fun i hi ↦ ?_
+  rw [e, byteAt_pop hk (by omega), hb, getD_of_lt _ hi]
+
+/-- The strings are sections `20` and `21` (`Stream::pop`'s templates in `21`'s slot). -/
 theorem errConstRegions_sec : ∀ r ∈ errConstRegions, ∃ j, 20 ≤ j ∧ j < 22 ∧ InSec j r := by
   intro r hr
   simp only [errConstRegions, errConsts, List.map_cons, List.map_nil, List.mem_cons,
     List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact ⟨20, by decide, by decide, by rw [addr_unknownFn]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨21, by decide, by decide, by rw [addr_lineTemplate]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by rw [addr_popMiss]; exact inSec_pop (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by rw [addr_popExh]; exact inSec_pop (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by rw [addr_popLen]; exact inSec_pop (by decide) (by decide)⟩
 
 /-- **The strings, for a call with `S` bytes of stack.** -/
 theorem errConstsAt {S : Nat} (hS : S + 8 ≤ 0x40000000) : ErrConstsAt wσ wm S := by
   refine ⟨fun p hp ↦ ?_, fun r hr ↦ ?_⟩
   · simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · rw [addr_unknownFn]
       exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
     · rw [addr_lineTemplate]
-      exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
+      exact bytesAt_sec (by decide) (by decide) fun i hi ↦
+        roByte_21_lo (Nat.lt_of_lt_of_le hi (by decide))
+    · rw [addr_popMiss]
+      exact bytesAt_pop (k := 0) (by decide) rfl (by decide)
+    · rw [addr_popExh]
+      exact bytesAt_pop (k := 1) (by decide) rfl (by decide)
+    · rw [addr_popLen]
+      exact bytesAt_pop (k := 2) (by decide) rfl (by decide)
   · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
     unfold InSec at hs
     exact constArea hS (by simp only [roAddr, roBase] at *; omega)

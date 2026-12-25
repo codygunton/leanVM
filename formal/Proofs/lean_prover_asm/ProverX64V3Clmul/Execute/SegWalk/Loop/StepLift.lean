@@ -719,7 +719,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
     intro r hr
     obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
     simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hpr
-    rcases hpr with rfl | rfl <;> exact Nat.zero_lt_succ _
+    rcases hpr with rfl | rfl | rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
   have jtBytes : ∀ r ∈ segJtRegions, ∀ p, InRange r.1 r.2 p →
       ¬ s.σ.own p ∧ (m.dmem.get? p).isSome := fun r hr p hp ↦
     ⟨(H.jt.2 r hr).2.1 p ⟨r, List.mem_cons_self, hp⟩, segJt_mapped H.jt.1 hr hp⟩
