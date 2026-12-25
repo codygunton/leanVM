@@ -15,7 +15,8 @@ public meta import Elf.X64.Sym.WalkCmd
 Each walk's leaves in the walker's order (run P1t, `explore-execonce-p1t.txt`, every check below
 evaluated `true` there; `sym_walk` names each distinct state once):
 
-- `wk381` from `post`: `S0` to `al4`; `S1` `handle_error` (406), an allocation failure's stop;
+- `wk381` from `post`: `S0` to `al4`; `S1` the capacity overflow of `4 k`,
+  `handle_error` (406) with RDI zero: no allocation failure, to be shown dead (`4 k ≤ 2^63 - 4`);
 - `wk407` from `al4`: `S0` `k = 0`, to `p451`; `S1` `malloc(4 k)`;
 - `wk414` from `hsRet`: `S0` null, `handle_error`; `S1` to `p451`;
 - `wk451` from `p451`: `S0` no part, to `c893`; `S1` to `p470`;
