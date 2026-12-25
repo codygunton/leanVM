@@ -238,6 +238,8 @@ and replaced by the loop's, `Ok(b)`, returned in `WalkMemRet`. -/
 theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec c.rt c.S)
     {s : LS} {b : Bool} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 7396))
     (hon : On c s L st.data) (acc : Acc c a s [] st.data) (rel : Rel c a s)
+    (hcnt : CountsOk s.mem s.r) (hrows : s.mem.cnt = ProverAsm.Model.Trace.esCnt s.es ∧
+      s.r.bytecodeCount = ProverAsm.Model.Trace.esBc s.es)
     (hw : walk c.plan c.stop s.ks s.mem s.r = .ok (b, s.mem, s.r, s.ks))
     (he : walkEmits c.plan c.prog c.stop s.ks s.mem s.r = []) (hstLt : s.r.steps < 2 ^ 64)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 s.r.steps)
@@ -455,6 +457,15 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
         (hon.fixed_apart (i := 4) (j := 0) (by decide) rfl rfl)
         (hon.fixed_apart (i := 4) (j := 1) (by decide) rfl rfl)
         (hon.fixed_apart (i := 4) (j := 3) (by decide) rfl rfl) hp hx
+  have hma3 : ∀ p, InRange c.ma memBytes p → st3.data.dmem.get? p = me.dmem.get? p := fun p hp ↦
+    D3.fixed_eq hon hnil (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs]) hp fun hx ↦
+      hon.not_exitW (hon.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs]))
+        (hon.fixed_apart (i := 2) (j := 0) (by decide) rfl rfl)
+        (hon.fixed_apart (i := 2) (j := 1) (by decide) rfl rfl)
+        (hon.fixed_apart (i := 2) (j := 3) (by decide) rfl rfl) hp hx
+  have hprog3 : WordAt st3.data.dmem (c.ma + 728#64) 8 c.ph.program.toNat :=
+    hon.held.prog.of_agree fun i hi ↦ hma3 _
+      (ProverX64V3Clmul.Hints.inRange_off (o := 728) (by unfold memBytes; omega))
   have hreads3 : ∀ p, c.K.reads p → st3.data.dmem.get? p = me.dmem.get? p := fun p hp ↦ by
     obtain ⟨hno, hmap, -, hcs⟩ := hon.held.readsOk p hp
     refine D3.get_eq hno (fun h ↦ hcs (inRange_mono (by omega) h)) (fun hx ↦ ?_) (fun ⟨_, hb, _⟩ ↦ by
@@ -619,9 +630,12 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
   · rw [← rel.1, hw]
     refine ⟨rfl, ⟨⟨s.hm, s.hs, s.ent, s.hc, s.pcs, s.rh, s.hk,
       D3.memFull hon hnil (fun x hx ↦ by cases hx), hrunAt, hent3, w240, hrs3, hlanes3, ?_, rfl⟩⟩,
-      wr0, wr8, memFull_linksKept (D3.memFull hon hnil (fun x hx ↦ by cases hx)) acc.links⟩
-    rw [rel.2, he, List.append_nil]
-    exact hheld3
+      wr0, wr8, memFull_linksKept (D3.memFull hon hnil (fun x hx ↦ by cases hx)) acc.links,
+      fun v hv ↦ (acc.prog.2.symm.trans hv.2) ▸ hprog3, ⟨s.pcs, w40, hT.2.2.2.1⟩, hcnt, ?_⟩
+    · rw [rel.2, he, List.append_nil]
+      exact hheld3
+    · rw [rel.2, he, List.append_nil]
+      exact hrows
 
 /-- **`Pieces.exit`**: from `ExitSt`, the return in `WalkMemRet`, given `drop_glue::<RowSet>`'s
 contract. -/
@@ -631,9 +645,9 @@ theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execu
       Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
-  obtain ⟨s, b, hon, acc, rel, hw, he, hpcLt, hfpLt, hstLt, hrcx, br⟩ := h
+  obtain ⟨s, b, hon, acc, rel, hcnt, hrows, hw, he, hpcLt, hfpLt, hstLt, hrcx, br⟩ := h
   rcases br with ⟨hpc, hrdx, hrax, hr14, hrbx⟩ | ⟨hpc, rfl, q, n, hstop⟩
-  · refine exit_main hpl hdrop hpc hon acc rel hw he hstLt hrcx ?_ ?_ hr14 ?_
+  · refine exit_main hpl hdrop hpc hon acc rel hcnt hrows hw he hstLt hrcx ?_ ?_ hr14 ?_
     · rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show s.r.pc < 2 ^ 64 by omega),
         Nat.mod_eq_of_lt hpcLt]
     · have := congrArg BitVec.toNat hrax
@@ -658,7 +672,8 @@ theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execu
         reg st'.data r = v.eval (c.env st.data [] [] 0) := fun h ↦ hm'.regs _ _ h
     obtain ⟨-, spc, sst, pops, hspc, -, -, -, -, hat⟩ := hon.slots.2.1
     have hspc' : spc = s.r.pc := (hat _ _ _ hstop).1
-    refine exit_main hpl hdrop hpc' (hon.congr hd hrsp' hdf) (acc.congr hd) rel hw he hstLt
+    refine exit_main hpl hdrop hpc' (hon.congr hd hrsp' hdf) (acc.congr hd) rel hcnt hrows hw he
+      hstLt
       ((hreg hrcx').trans hrcx) ?_ ?_ ?_ ?_
     · rw [hreg hrdx]
       show ((c.env st.data [] [] 0).load 0 (1356 + 8) 4).toNat % 2 ^ 32 = _

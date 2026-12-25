@@ -171,6 +171,7 @@ R14 the `Run`, BL `b`; or at `.LBB484_1073` (7390), the stop `Stop::At` reached,
 count. -/
 def ExitSt (st : MachineState) : Prop :=
   ∃ (s : LS) (b : Bool), On c s L st.data ∧ Acc c a s [] st.data ∧ Rel c a s ∧
+    CountsOk s.mem s.r ∧ (s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es) ∧
     walk c.plan c.stop s.ks s.mem s.r = .ok (b, s.mem, s.r, s.ks) ∧
     walkEmits c.plan c.prog c.stop s.ks s.mem s.r = [] ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
     s.r.steps < 2 ^ 64 ∧ reg st.data .rcx = BitVec.ofNat 64 s.r.steps ∧

@@ -64,6 +64,8 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   /-- The links' table empty now was empty at the entry, at the same static group. -/
   links : s.hm.t.mask = 0 → WordAt c.m0.dmem (c.ma + 696#64) 8 s.hm.ctrl.toNat ∧
     WordAt c.m0.dmem (c.ma + 704#64) 8 0
+  /-- The `Mem`'s program pointer at the entry. -/
+  prog : WordAt c.m0.dmem (c.ma + 728#64) 8 c.ph.program.toNat
 
 /-- The header's words of an empty links' table. -/
 theorem memFull_emptyWords {d : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
@@ -231,7 +233,7 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
     have := hon.held.pos b hb1
     unfold Apart at hap; omega
   refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_, fun b hb hbt ↦ ?_,
-    fun h0 ↦ by rw [(hst.mask h0).2]; exact h.links (hst.mask h0).1⟩
+    fun h0 ↦ by rw [(hst.mask h0).2]; exact h.links (hst.mask h0).1, h.prog⟩
   · -- memory
     refine frame_absorb (G' := InRegions s.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h.frame hst.frame).mono (fun p hp ↦ ?_) (fun _ h ↦ h))
