@@ -9,7 +9,8 @@ import Lean.Data.Json
 Checks a linked x86-64 ELF holding the pinned prover (`run/link-prover.sh` links the pinned
 assembly with a driver) against `proverX64ElfSpec` from its raw bytes, with the pure Lean ELF64
 parser and x86-64 decoder: it finds every ingested function, its instruction sizes, the tables and
-the GOT slots (`checkLinkedElfX64`), and accepts the layout only if `verifyX64Elf` does. Acceptance
+the GOT slots (`checkLinkedElfX64`, with the tables folded: `X64ElfLayout.rodataFold`, as the linker
+merges equal constants), and accepts the layout only if `verifyX64Elf` does. Acceptance
 places every ingested function, the hypothesis `AllPlaced` of the end statements
 (`ProverAsm.Statement.X64.LinkedElfTheorems`).
 
@@ -56,7 +57,8 @@ def checkBytes (elfBytes : ByteArray) (requireCaller : Bool) : Except String (St
   for name in entryNames do
     unless spec.codeFns.any (·.1 == name) do
       throw s!"internal: entry `{name}` is not an ingested function"
-  let lay ← checkLinkedElfX64 spec elfBytes []
+  -- The linker folds equal mergeable constants: the prover's tables may share bytes.
+  let lay ← checkLinkedElfX64 spec elfBytes [] (foldRodata := true)
   for (name, copies) in x64DuplicateCopies (spec.codeFns.filter (entryNames.contains ·.1)) elf do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (lay.instrSizes.map fun szs => szs.foldl (· + ·) 0)
@@ -81,7 +83,8 @@ def layoutJson (lay : X64ElfLayout) : Lean.Json :=
     ("gotAddrs", .arr (lay.gotAddrs.toArray.map fun (name, addr) =>
       .arr #[Lean.toJson name, Lean.toJson addr])),
     ("relroAddrs", Lean.toJson lay.relroAddrs),
-    ("dataAddrs", Lean.toJson lay.dataAddrs)]
+    ("dataAddrs", Lean.toJson lay.dataAddrs),
+    ("rodataFold", Lean.toJson lay.rodataFold)]
 
 end CheckLinkedElfProverX64
 

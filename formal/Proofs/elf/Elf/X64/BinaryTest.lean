@@ -120,7 +120,8 @@ theorem miniElf_rejects_code_flip :
       (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false := by
   decide +kernel
 
-/-- Negative kernel test: VEX prefix (`0xC5`) injection is rejected. -/
+/-- Negative kernel test: an injected VEX instruction (`vzeroupper`, `0xC5 0xF8 0x77`) is rejected: it
+decodes, and it is not the instruction the program has there. -/
 theorem miniElf_rejects_vex :
     (verifyX64Elf miniSpec
       (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false := by
@@ -224,19 +225,40 @@ theorem decodeX64_push_imm :
     decodesTo [0x68, 0, 0, 0, 0x80] ⸨instr| pushq $-2147483648 ⸩ 5 = true := by
   decide +kernel
 
-/-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
-text; every other `0xF3` form stays rejected. -/
+/-- `rep movsq`, `rep movsl`, `rep movsb`, `pause`, `tzcnt`, `lzcnt` and `popcnt` decode to the
+instructions Kraken parses from their text; every other `0xF3` form stays rejected (`rep stosq`,
+`endbr64`). -/
 theorem decodeX64_rep_movs :
     decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
     decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
     decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
+    decodesTo [0xf3, 0x90] ⸨instr| pause ⸩ 2 = true ∧
+    decodesTo [0xf3, 0x48, 0x0f, 0xbc, 0xd5] ⸨instr| tzcntq %rbp, %rdx ⸩ 5 = true ∧
+    decodesTo [0x66, 0xf3, 0x45, 0x0f, 0xbd, 0xc0] ⸨instr| lzcntw %r8w, %r8w ⸩ 6 = true ∧
+    decodesTo [0xf3, 0x48, 0x0f, 0xb8, 0xc5] ⸨instr| popcntq %rbp, %rax ⸩ 5 = true ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false := by
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0x1E, 0xFA]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- The `lock` forms decode to the instructions Kraken parses from their text; a register
+destination with `0xF0` stays rejected. -/
+theorem decodeX64_lock :
+    decodesTo [0xf0, 0x48, 0x0f, 0xb1, 0x0b] ⸨instr| lock cmpxchgq %rcx, (%rbx) ⸩ 5 = true ∧
+    decodesTo [0xf0, 0x4d, 0x0f, 0xc1, 0x0c, 0xc0] ⸨instr| lock xaddq %r9, (%r8,%rax,8) ⸩ 6 = true ∧
+    decodesTo [0xf0, 0x48, 0xff, 0x08] ⸨instr| lock decq (%rax) ⸩ 4 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF0, 0x48, 0xFF, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `vzeroupper` (`0xC5 0xF8 0x77`) decodes to the instruction Kraken parses from its text; with
+`VEX.L = 1` (`vzeroall`) it stays rejected. -/
+theorem decodeX64_vzeroupper :
+    decodesTo [0xc5, 0xf8, 0x77] ⸨instr| vzeroupper ⸩ 3 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC5, 0xFC, 0x77]) 0 0x1000).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
 load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
-Group `0x83` accepts only the 16-bit compare. -/
+Group `0x83` accepts only the 16-bit compare and `xor`. -/
 theorem decodeX64_rejects_other_0x66 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x8B, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
