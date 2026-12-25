@@ -8,7 +8,7 @@ public import ProverAsm.Heavy
 /-!
 # `Index::insert` on the g-power table's index, as a call on the `Mem` (x86-64)
 
-`memNote_spec`: `Index::insert`'s contract (`Hints.InsertSpec`) on the index at `72` in the `Mem`
+`memNote_spec`: `Index::insert`'s contract (`Hints.InsertAllocSpec`) on the index at `72` in the `Mem`
 gives `MemNoteSpec`, with `insertFrame` bytes more of stack: `GPow::note`'s call for a covered
 exponent whose power is not in the index, the index's two blocks swapped for the new ones (the same
 ones unless the index grew).
@@ -96,7 +96,7 @@ end
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **`Index::insert` as a call on the `Mem`**: `MemNoteSpec`. -/
-theorem memNote_spec (hI : InsertSpec rt S) (hS : insertFrame ≤ S) :
+theorem memNote_spec (hI : InsertAllocSpec rt S) (hS : insertFrame ≤ S) :
     MemNoteSpec rt (S + insertFrame) := by
   intro σ hm x tb ma k m ⟨P', hdi, hk, hcov, hfind, hsi, hdx⟩
   have P := P'.pre0
@@ -109,7 +109,8 @@ theorem memNote_spec (hI : InsertSpec rt S) (hS : insertFrame ≤ S) :
     exact ProverAsm.Model.Hints.gpow_ne_zero k
   have hnone : ∀ j, ¬ x.g.index.Mem (x.g.pow k) j :=
     (Index.find_eq_none_iff hinv.index_wf).mp (Option.isNone_iff_eq_none.mp hfind)
-  refine (hI σ hm.gh.index x.g.index m (notePre P' hS hdi (by rwa [hkey]) (by rwa [hkey]))).mono
+  refine (hI σ hm.gh.index x.g.index (Nat.lt_of_le_of_lt hinv.index_size (by decide)) m
+    (notePre P' hS hdi (by rwa [hkey]) (by rwa [hkey]))).mono
     fun st hs ↦ hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   rw [InsertPost, hdi, hkey, hkx] at hQ
   obtain ⟨hdf, σ', hi, hrt, hno, hix, hsw, -, hmv, -⟩ := hQ

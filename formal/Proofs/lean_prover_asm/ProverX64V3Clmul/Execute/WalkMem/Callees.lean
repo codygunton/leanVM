@@ -272,9 +272,10 @@ def MemLogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         (fun _ m' ↦ OptU32 m' r.1) m m')
 
 /-- **`Index::insert(&mut self.g.index, g^k, k)`** (RDI `ma + 72`, RSI, EDX), as `GPow::note`
-calls it: `k`'s stride covered and `g^k` not in the index; the model's `gNote`. -/
+calls it: `k`'s stride covered and `g^k` not in the index; the model's `gNote`. It stops only on an
+allocation failure: a sound table's index has at most `2^32` slots (`GPow.Inv.index_size`). -/
 def MemNoteSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma (k : Nat), SpecOrStop (Kraken.label! indexInsertLabel)
+  ∀ σ hm (x : Mem GPow) tb ma (k : Nat), Shim.SpecOrAlloc (Kraken.label! indexInsertLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 72#64 ∧
       k < ProverAsm.Model.Hints.maxIndex ∧ x.g.covers k = true ∧
       (x.g.index.find (x.g.pow k)).isNone ∧ reg m .rsi = (x.g.pow k).lane.toBitVec ∧

@@ -156,7 +156,7 @@ theorem PutSt.insert (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineStat
   have hK32 : K < 2 ^ 32 := by
     have : ProverAsm.Model.Hints.maxIndex = 2 ^ 30 := rfl
     omega
-  exact h.memCall hpl hcs hsub hw hpc (hnote s.σ s.hm s.mem s.tb c.ma K)
+  exact h.memCall hpl hcs hsub hw hpc (hnote s.σ s.hm s.mem s.tb c.ma K).orStop
     (fun _ hr hpre ↦ ⟨hpre, by rw [hr _ _ hrdi]; exact ptr2_add _ _ _ _ 72, hK, hcov, hmiss,
       by rw [hr _ _ hrsi, hvy], by
         unfold u32Arg; rw [hr _ _ hrdx, hvK, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hK32]⟩)

@@ -2,6 +2,7 @@ module
 
 public import Common.FieldLaws
 public import Bridge.ProverAsm.Statement.Hints
+import Mathlib.Data.List.Perm.Subperm
 import Mathlib.Data.Nat.ModEq
 
 /-!
@@ -568,6 +569,44 @@ theorem Index.WF.regrow {t : Index} (hwf : t.WF) (i : Nat) :
     simp only [List.mem_filter, bne_iff_ne, ne_eq]
     exact ⟨fun h ↦ h.elim (fun h ↦ absurd h (hm0 y j)) fun h ↦ ⟨h.2, h.1⟩,
       fun h ↦ Or.inr ⟨h.2, h.1⟩⟩
+
+/-! ### The number of slots -/
+
+/-- A table that grew only when it had to: sixteen slots, or at most four times its keys. -/
+def Index.Tight (t : Index) : Prop := t.slots.size ≤ 16 ∨ t.slots.size ≤ 4 * t.len
+
+theorem Index.Tight.new : Index.new.Tight := .inl (by simp [Index.new])
+
+/-- **`insert` keeps the table tight.** -/
+theorem Index.WF.insert_tight {t : Index} (hwf : t.WF) (ht : t.Tight) (x : K) (k : Nat) :
+    (t.insert x k).Tight := by
+  have hsz : ∀ u : Index, (u.place x k).slots.size = u.slots.size := fun u ↦ by
+    simp only [Index.place, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
+  have hln : ∀ u : Index, (u.place x k).len = u.len + 1 := fun _ ↦ rfl
+  unfold Index.Tight at ht ⊢
+  rcases Nat.lt_or_ge t.slots.size (2 * (t.len + 1)) with hg | hr
+  · obtain ⟨-, h1, h2, -⟩ := hwf.regrow t.slots.size
+    rw [List.take_of_length_le (by simp), ← List.countP_eq_length_filter, Array.countP_toList,
+      ← hwf.len] at h2
+    rw [Index.insert_of_grow hg, hsz, hln, h1, h2]
+    omega
+  · rw [Index.insert_of_room hr, hsz, hln]
+    omega
+
+/-- A table whose keys are the values of `f` at their exponents, all below `N`, holds at most `N` keys. -/
+theorem Index.WF.len_le {t : Index} (hwf : t.WF) {f : Nat → K} {N : Nat}
+    (h : ∀ y k, t.Mem y k → y = f k ∧ k < N) : t.len ≤ N := by
+  have hlen : (t.slots.filter fun e ↦ e.1 != 0).toList.length = t.len := by
+    rw [Array.toList_filter, ← List.countP_eq_length_filter, Array.countP_toList, hwf.len]
+  have hnd : ((t.slots.filter fun e ↦ e.1 != 0).toList.map Prod.snd).Nodup :=
+    List.pairwise_map.mpr ((pairwise_entries hwf.inj).imp_of_mem fun {a b} ha hb hne he ↦
+      hne (((h _ _ ((mem_entries a.1 a.2).mp ha)).1.trans (congrArg f he)).trans
+        (h _ _ ((mem_entries b.1 b.2).mp hb)).1.symm))
+  have hsub : (t.slots.filter fun e ↦ e.1 != 0).toList.map Prod.snd ⊆ List.range N := fun k hk ↦ by
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hk
+    exact List.mem_range.mpr (h _ _ ((mem_entries e.1 e.2).mp he)).2
+  have := (List.subperm_of_subset hnd hsub).length_le
+  rwa [List.length_map, List.length_range, hlen] at this
 
 end
 

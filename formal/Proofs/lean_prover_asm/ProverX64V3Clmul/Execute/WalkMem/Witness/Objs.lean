@@ -120,8 +120,8 @@ theorem blk_end {k : Nat} (hk : k < 12) : blkAddr k + blkSize k ≤ heapTop := b
 /-- **The g-power table is sound.** -/
 theorem wGPow_inv : wGPow.Inv := by
   refine ⟨by decide, by decide, fun j hj ↦ ?_, by simp [wGPow], fun i hi ↦ ?_, Index.WF.new.1,
-    fun y k h ↦ absurd h (Index.WF.new.2 y k), Index.WF.new.1,
-    fun y k h ↦ absurd h (Index.WF.new.2 y k)⟩
+    fun y k h ↦ absurd h (Index.WF.new.2 y k), Index.Tight.new, Index.WF.new.1,
+    fun y k h ↦ absurd h (Index.WF.new.2 y k), Index.Tight.new⟩
   · have : j = 0 := by simp [wGPow] at hj; omega
     subst this
     simp [wGPow, pow_zero]

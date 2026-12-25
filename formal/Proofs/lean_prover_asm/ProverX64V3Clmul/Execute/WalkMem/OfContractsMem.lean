@@ -55,7 +55,7 @@ theorem memNote_of_contracts {k : Nat} (hp : Placed ProverX64V3Clmul.Execute.Ind
   obtain ⟨T, rfl⟩ : ∃ T, S = T + Hints.insertFrame :=
     ⟨S - Hints.insertFrame, by unfold Hints.insertFrame; omega⟩
   have hT : S0 ≤ T ∧ 80 ≤ T := by unfold Hints.insertFrame at hS hS'; omega
-  exact Swap.memNote_spec (Hints.Insert.insert_spec hp (hmal.up hT.1) (hcal.up hT.1)
+  exact Swap.memNote_spec (Hints.Insert.insert_alloc_spec hp (hmal.up hT.1) (hcal.up hT.1)
     (hfree.up hT.1)) hT.2
 
 end

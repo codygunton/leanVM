@@ -169,7 +169,7 @@ theorem note_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       Eventually (step1 Host.exe) R st1 := by
     intro st1 hpc1 H1 hmiss hrdi hrsi1 hu hk1
     refine H1.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.gNote K) (rt := fun _ _ ↦ True)
-      hpl h0 hwC hSC hpc1 (hnote s.σ s.hm s.mem s.tb c.ma K)
+      hpl h0 hwC hSC hpc1 (hnote s.σ s.hm s.mem s.tb c.ma K).orStop
       (fun m1 hr _ _ hpre ↦ ⟨hpre, by rw [hr .rdi (by decide), hrdi], hK, hcov, hmiss,
         by rw [hr .rsi (by decide), hrsi1], by
           unfold u32Arg at hu ⊢; rw [hr .rdx (by decide)]; exact hu⟩)
