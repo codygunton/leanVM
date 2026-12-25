@@ -17,10 +17,10 @@ Part (d), `Ran` (2131) to `MergeHead 0` (2241):
   (`RanKeep.objs` at its cells); or one failed, and so did the dispatch (`ran_failed`);
 - the machine: directives 2131 to 2240 collect the outputs (`Option::collect`, a scan for a
   `None`) and copy the prediction's words the merge reads. `HeadInWalk` is that walk's contract
-  when every output is `Some`, over the frame's words and the outputs' first words only.
-  **OPEN**: a walk of the module's code (one loop, no call); no proof yet;
-- `HeadInDrop` is its contract when some output is `None`: the others dropped, to `Fail` (4355).
-  **OPEN** too;
+  when every output is `Some`, over the frame's words and the outputs' first words only
+  (`Merge.InWalk` proves it);
+- `HeadInDrop` is its contract when some output is `None`: the others dropped, to `Fail` (4355)
+  (`Merge.InDrop` proves it, given `OutDropSpec`, and closes part (d): `ran_merge`);
 - `headIn`, `ran_next`: `MergeAt` at 2241 with no output merged, so `MergeHead 0`
   (`MergeAt.head`); or `Fail`.
 
@@ -158,10 +158,10 @@ def inW : List (Nat × Nat) :=
     (424, 8), (480, 8), (692, 4), (696, 4), (700, 4), (896, 4), (952, 8), (1680, 24), (1704, 8),
     (1736, 8)]
 
-/-- **What directives 2131 to 2240 read**: `L` outputs at `ob`, each `Some` (its first word, a
-capacity, not `-1`), off the frame; RBX their bytes; the frame's words: the outputs' `Vec` (`528`,
-`536`), `L` (`72`), the bounds' count (`80`), the prediction's cursors' (`336`, `344`) and steps'
-(`368`, `376`) pointers and lengths, its frame, `next_free` and their steps. -/
+/-- **What directives 2131 to 2240 read**: `L` outputs at `ob`, off the frame; RBX their bytes; the
+frame's words: the outputs' `Vec` (`528`, `536`), `L` (`72`), the bounds' count (`80`), the
+prediction's cursors' (`336`, `344`) and steps' (`368`, `376`) pointers and lengths, its frame,
+`next_free` and their steps. -/
 structure InPre [Host] (c : Ctx) (L nc nd : Nat) (ob cp dp : BitVec 64) (fp nf sr dn : Nat)
     (st : MachineState) : Prop where
   at' : c.At 2131 st
@@ -179,7 +179,6 @@ structure InPre [Host] (c : Ctx) (L nc nd : Nat) (ob cp dp : BitVec 64) (fp nf s
     WordAt st.data.dmem (c.R + 416#64) 4 sr ∧ WordAt st.data.dmem (c.R + 420#64) 4 dn
   obLow : ob.toNat + outBytes * L < 2 ^ 64
   obOff : Apart (c.R - 8#64) 2456 ob (outBytes * L)
-  some : ∀ j < L, ∃ v, WordAt st.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63
 
 /-- **What they leave** (from memory `d`): at 2241, memory changed only at `inW`'s words, which hold
 the outputs' `Vec` (`24`, `104`, `16`, `192`), the merge's setup, and output `0` next. -/
@@ -202,10 +201,12 @@ structure InPost [Host] (c : Ctx) (L nc nd : Nat) (ob cp dp : BitVec 64) (fp nf 
   last : WordAt st'.data.dmem (c.R + 424#64) 8 L
   next : WordAt st'.data.dmem (c.R + 240#64) 8 0 ∧ WordAt st'.data.dmem (c.R + 176#64) 8 ob.toNat
 
-/-- **The walk from 2131 to 2241, every output `Some`** (the module doc). **OPEN**. -/
+/-- **The walk from 2131 to 2241, every output `Some`** (its first word a capacity, not `-1`).
+Proved: `headInWalk` (`Merge.InWalk`). -/
 def HeadInWalk [Host] (c : Ctx) : Prop :=
   ∀ (L nc nd : Nat) (ob cp dp : BitVec 64) (fp nf sr dn : Nat) (st : MachineState),
     InPre c L nc nd ob cp dp fp nf sr dn st →
+      (∀ j < L, ∃ v, WordAt st.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) →
       Eventually (step1 Host.exe) (InPost c L nc nd ob cp dp fp nf sr dn st.data.dmem) st
 
 /-- **What the walk leaves when an output is `None`** (4355, `.LBB485_696`): the other outputs
@@ -225,7 +226,8 @@ structure FailPost [Host] (c : Ctx) (yp : WalkState GPow) (n : Nat) (bl own : Li
 /-- **The walk from 2131 to 4355, some output `None`**: the scan stops at the first `None`, the
 outputs after it and then those before it are dropped, each by `drop_glue::<Out>` (`OutDropSpec`),
 which gives its blocks back to the runtime. The objects hold some state (`hw`), which no drop
-touches. **OPEN**: two loops with that call each (the second is `MergeFail`'s, 4348). -/
+touches. Two loops with that call each (2170, 2189). Proved: `headInDrop` (`Merge.InDrop`), given
+`OutDropSpec`. -/
 def HeadInDrop [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
@@ -235,7 +237,6 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) →
     RanSegs c yp p n ob pg obl own st.data.dmem →
     RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem →
-    Disjoint (outsBlocks obl (segmentCount n c.threads)) →
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -267,13 +268,11 @@ theorem Sofar.frame_addr (h : Sofar c σ lv tb d) :
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := t) (by omega),
     Nat.mod_eq_of_lt (by omega)]
 
-/-- **Frame bytes off the words a leaf writes agree.** -/
-theorem frameW_agree (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
-    (hs : SameOutside d d' (InWords c W)) {o k : Nat} (hon : o + k ≤ 2448) (hav : OffW W o k) :
-    AgreeAt d d' (c.R + BitVec.ofNat 64 o) k := by
+/-- **A frame byte off the words `W`** is none of theirs. -/
+theorem frameW_off (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W) {o k : Nat}
+    (hon : o + k ≤ 2448) (hav : OffW W o k) {i : Nat} (hi : i < k) :
+    ¬ InWords c W (c.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   obtain ⟨hb, ha⟩ := Sofar.frame_addr h
-  intro i hi
-  refine hs _ ?_
   rintro ⟨w, hw, hin⟩
   obtain ⟨hw0, hw1⟩ := hW w hw
   have hw2 := hav w hw
@@ -283,6 +282,12 @@ theorem frameW_agree (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Belo
     BitVec.add_assoc, ← BitVec.ofNat_add, e2] at hin
   clear e1 e2 ha
   omega
+
+/-- **Frame bytes off the words a leaf writes agree.** -/
+theorem frameW_agree (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
+    (hs : SameOutside d d' (InWords c W)) {o k : Nat} (hon : o + k ≤ 2448) (hav : OffW W o k) :
+    AgreeAt d d' (c.R + BitVec.ofNat 64 o) k :=
+  fun _ hi ↦ hs _ (frameW_off h hW hon hav hi)
 
 /-- The words below the saved registers are the call's scratch stack. -/
 theorem inWords_scratch (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
@@ -319,14 +324,11 @@ theorem Base.leafW {i j : Nat} {st st' : MachineState} (hb : Base c i σ lv tb s
   · have := (hW w hw).2
     omega
 
-/-- **The loop head's frame words across a leaf on frame words.** -/
-theorem slots_leafW (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
-    (hs : SameOutside d d' (InWords c W)) (hsl : ∀ o ∈ slotOffs, OffW W o 8) {it : BitVec 64}
-    (hS : HeadSlots c it d) : HeadSlots c it d' := by
-  have fw : ∀ {o v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) 8 v → o ∈ slotOffs → o + 8 ≤ 2448 →
-      WordAt d' (c.R + BitVec.ofNat 64 o) 8 v := fun hw ho hon ↦
-    WordAt.of_agree hw (frameW_agree h hW hs hon (hsl _ ho))
-  exact ⟨fw hS.ma (by decide) (by decide), fw hS.ra (by decide) (by decide),
+/-- **The loop head's frame words** where each stays. -/
+theorem slots_of_words {it : BitVec 64}
+    (fw : ∀ {o v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) 8 v → o ∈ slotOffs → o + 8 ≤ 2448 →
+      WordAt d' (c.R + BitVec.ofNat 64 o) 8 v) (hS : HeadSlots c it d) : HeadSlots c it d' :=
+  ⟨fw hS.ma (by decide) (by decide), fw hS.ra (by decide) (by decide),
     fw hS.la (by decide) (by decide), fw hS.res (by decide) (by decide),
     fw hS.pl (by decide) (by decide), fw hS.plan8 (by decide) (by decide),
     fw hS.plan16 (by decide) (by decide), fw hS.plan40 (by decide) (by decide),
@@ -335,6 +337,12 @@ theorem slots_leafW (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below
     fw hS.counts (by decide) (by decide), fw hS.rows (by decide) (by decide),
     fw hS.inTask (by decide) (by decide), fw hS.zero (by decide) (by decide),
     fw hS.mask (by decide) (by decide), fw hS.anon (by decide) (by decide)⟩
+
+/-- **The loop head's frame words across a leaf on frame words.** -/
+theorem slots_leafW (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
+    (hs : SameOutside d d' (InWords c W)) (hsl : ∀ o ∈ slotOffs, OffW W o 8) {it : BitVec 64}
+    (hS : HeadSlots c it d) : HeadSlots c it d' :=
+  slots_of_words (fun hw ho hon ↦ WordAt.of_agree hw (frameW_agree h hW hs hon (hsl _ ho))) hS
 
 /-! ## An output's facts -/
 
@@ -647,19 +655,76 @@ theorem vec8_small (h : Sofar c σ lv tb d) {a : BitVec 64} {hv : VecHdr} {len :
     dsimp only at this
     omega
 
+/-- **An output's first word at `Ran`**: `-1` (`None`, which owns no block) or a capacity. -/
+theorem ran_first {d : DataMem} (hS : RanSegs c yp p n ob pg obl own d) {j : Nat}
+    (hj : j < segmentCount n c.threads) :
+    (WordAt d (slot ob j) 8 (2 ^ 64 - 1) ∧ obl j = []) ∨ ∃ v, WordAt d (slot ob j) 8 v ∧ v < 2 ^ 63 := by
+  obtain ⟨⟨r, -, hsl, -, hhp, hnil, -⟩, -⟩ := hS.2.2.2.2 j hj
+  cases ho : (segOut (segMachine c.plan) r).map (·.2) with
+  | none =>
+    rw [ho] at hsl
+    exact .inl ⟨hsl, hnil ho⟩
+  | some y => exact .inr (hhp y ho).2
+
+/-- **What directives 2131 to 2240 read, at `Ran`** (`InPre`). -/
+theorem ran_inPre (hR : Ran c s t yp p n es' bl own σ tb st)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
+    (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
+    (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem) {hc hd : VecHdr}
+    (hP : PredAt st.data.dmem (c.R + 328#64) hc hd p) (hcs : hc.block 8 ⊆ own) :
+    InPre c (segmentCount n c.threads) p.at2.cursors.length p.dcur.length ob hc.ptr hd.ptr
+      p.at2.fp p.at2.nextFree p.stride p.dnf st := by
+  have hso := hR.base.sofar
+  have hG := hK.keep
+  obtain ⟨v, hv, -⟩ := hR.pass
+  have h2 : 2 ≤ segmentCount n c.threads := (ProverAsm.Model.Segments.prep_segs hv.prep).1
+  obtain ⟨-, -, h80, -⟩ := hG.bounds
+  have e : ∀ a b : Nat, c.R + BitVec.ofNat 64 a + BitVec.ofNat 64 b = c.R + BitVec.ofNat 64 (a + b) :=
+    fun a b ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  have hsmall : min p.at2.cursors.length p.dcur.length < 2 ^ 60 :=
+    Nat.lt_of_le_of_lt (Nat.min_le_left _ _)
+      (vec8_small hso hP.cursors fun b hb ↦ (hR.ownLive _ (hcs hb)).1)
+  refine ⟨hR.base.at', hR.base.df, hbx, by omega, ⟨hG.objs.2.1, hG.objs.1.1 (c.R - 8#64, 2456) (by simp)⟩,
+    hG.segs, hG.outVec, h80, ⟨?_, ?_⟩, ⟨?_, ?_⟩, hsmall, ⟨?_, ?_, ?_, ?_⟩, hS.2.2.1, ?_⟩
+  · have := hP.cursors.2.1
+    rw [e 328 8] at this
+    exact this
+  · have := hP.cursors.2.2.1
+    rw [e 328 16] at this
+    exact this
+  · have := hP.dcurs.2.1
+    rw [e 328 32, e (328 + 32) 8] at this
+    exact this
+  · have := hP.dcurs.2.2.1
+    rw [e 328 32, e (328 + 32) 16] at this
+    exact this
+  · have := hP.fp
+    rw [e 328 24] at this
+    exact this
+  · have := hP.nextFree
+    rw [e 328 28] at this
+    exact this
+  · have := hP.stride
+    rw [e 328 88] at this
+    exact this
+  · have := hP.dnf
+    rw [e 328 92] at this
+    exact this
+  · have hD := hG.objs.1.2
+    rw [List.append_assoc, List.pairwise_append] at hD
+    exact hD.2.2 _ List.mem_cons_self _ (List.mem_append_right _ hG.out)
+
 /-- **Part (d), every output `Some`**: from `Ran` (2131), with what the dispatch kept (`RanKeep`)
 and RBX the outputs' bytes, to the merge of output `0` (2241): `MergeAt` with none merged, and so
 `MergeHead 0`.
 
-Open hypotheses: the walk (`hW`, `HeadInWalk`); the outputs' blocks pairwise apart (`hOd`: true, each
-was handed out while the others were live, but no clause of `WorkerPost` says it: the worker's lane);
-the merge's words fit (`hF`, `Fits`: `Model/Segments/CountBound` and `MAX_STEPS`). -/
+The walk is `headInWalk` (`Merge.InWalk`). Open hypothesis: the merge's words fit (`hF`, `Fits`:
+`Model/Segments/CountBound` and `MAX_STEPS`). -/
 theorem headIn (hL : Layout c) (hW : HeadInWalk c)
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
-    (hOd : Disjoint (outsBlocks obl (segmentCount n c.threads)))
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
@@ -672,50 +737,13 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
   obtain ⟨hc, hd, ha, hP, hA, hcs, hds, has, hne⟩ := hG.pred
   obtain ⟨bp, h112, h80, hbs, hbo, -⟩ := hG.bounds
   have lvO : ∀ {b : Region}, b ∈ own → b ∈ σ.live := fun hb ↦ (hR.ownLive _ hb).1
-  have e : ∀ a b : Nat, c.R + BitVec.ofNat 64 a + BitVec.ofNat 64 b = c.R + BitVec.ofNat 64 (a + b) :=
-    fun a b ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   have hsmall : min p.at2.cursors.length p.dcur.length < 2 ^ 60 :=
     Nat.lt_of_le_of_lt (Nat.min_le_left _ _) (vec8_small hso hP.cursors fun b hb ↦ lvO (hcs hb))
   obtain ⟨s', gs, hrun, hlen, hobj, houts⟩ := ran_segs hR hS hK hall
-  have hpre : InPre c (segmentCount n c.threads) p.at2.cursors.length p.dcur.length ob hc.ptr hd.ptr
-      p.at2.fp p.at2.nextFree p.stride p.dnf st := by
-    refine ⟨hR.base.at', hR.base.df, hbx, by omega, ⟨hG.objs.2.1, hG.objs.1.1 (c.R - 8#64, 2456) (by simp)⟩,
-      hG.segs, hG.outVec, h80, ⟨?_, ?_⟩, ⟨?_, ?_⟩, hsmall, ⟨?_, ?_, ?_, ?_⟩, hS.2.2.1, ?_,
-      fun j hj ↦ ?_⟩
-    · have := hP.cursors.2.1
-      rw [e 328 8] at this
-      exact this
-    · have := hP.cursors.2.2.1
-      rw [e 328 16] at this
-      exact this
-    · have := hP.dcurs.2.1
-      rw [e 328 32, e (328 + 32) 8] at this
-      exact this
-    · have := hP.dcurs.2.2.1
-      rw [e 328 32, e (328 + 32) 16] at this
-      exact this
-    · have := hP.fp
-      rw [e 328 24] at this
-      exact this
-    · have := hP.nextFree
-      rw [e 328 28] at this
-      exact this
-    · have := hP.stride
-      rw [e 328 88] at this
-      exact this
-    · have := hP.dnf
-      rw [e 328 92] at this
-      exact this
-    · have hD := hG.objs.1.2
-      rw [List.append_assoc, List.pairwise_append] at hD
-      exact hD.2.2 _ List.mem_cons_self _ (List.mem_append_right _ hG.out)
-    · obtain ⟨⟨r, hw, hsl, -, hhp, -⟩, -⟩ := hS.2.2.2.2 j hj
-      cases ho : segOut (segMachine c.plan) r with
-      | none =>
-        rw [ho] at hsl
-        exact absurd hsl (hall j hj)
-      | some y => exact (hhp y.2 (by rw [ho]; rfl)).2
-  refine (hW _ _ _ _ _ _ _ _ _ _ st hpre).mono fun st' hQ ↦ ?_
+  have hpre := ran_inPre hR hbx hS hK hP hcs
+  have hsome : ∀ j < segmentCount n c.threads, ∃ v, WordAt st.data.dmem (slot ob j) 8 v ∧
+      v < 2 ^ 63 := fun j hj ↦ (ran_first hS hj).resolve_left fun h ↦ hall j hj h.1
+  refine (hW _ _ _ _ _ _ _ _ _ _ st hpre hsome).mono fun st' hQ ↦ ?_
   have hWb : Below inW := by decide
   obtain ⟨hSt, -⟩ := leafW hso hWb hQ.kept hQ.same
   have fa : ∀ {o m : Nat}, o + m ≤ 2448 → OffW inW o m →
@@ -759,7 +787,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
       have hob : (ob, outBytes * gs.length) ∈ own := by rw [hlen]; exact hS.1
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
         hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hob, by rw [hlen]; exact hS.2.1,
-        by rw [hlen]; exact hK.fresh, by rw [hlen]; exact hOd, q24, by rw [hlen]; exact q104,
+        by rw [hlen]; exact hK.fresh, by rw [hlen]; exact hK.apart, q24, by rw [hlen]; exact q104,
         by rw [hlen]; exact q16, by rw [hlen]; exact q192⟩
       have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg).1
       obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hH, fx, fp, ctrl, tt, cp, nch, addr, hFx, hin⟩ := houts i g hg
@@ -792,7 +820,6 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
-    (hOd : Disjoint (outsBlocks obl (segmentCount n c.threads)))
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -802,11 +829,11 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
         Fail c 4355 s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
-  · exact (headIn hL hW hR hbx hS hK hOd hF hall).mono fun _ h ↦ .inr (.inl h)
+  · exact (headIn hL hW hR hbx hS hK hF hall).mono fun _ h ↦ .inr (.inl h)
   · push Not at hall
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn
-    refine (hD hR hbx hS hK hOd hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
+    refine (hD hR hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
     rcases h with h | ⟨own', σ', hsub, h⟩
     · exact .inl h
     · exact .inr (.inr ⟨own', σ', hsub, h, .inr rfl, h.base, hR.pass, hR.passE, h.slots, hfail,

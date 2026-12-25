@@ -87,7 +87,7 @@ def setMem : List Write :=
 
 /-- 2147's shapes: a `None`; the next output; past the last, no output, `nn` too large, 2241. -/
 def scanSp : List LSpec :=
-  [⟨[(cNoneO, true)], .at 2156, [], []⟩,
+  [⟨[(cNoneO, true)], .at 2156, [], [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]⟩,
     ⟨[(cMore, true), (cNoneO, false)], .at 2147, [],
       [(.rsp, .ptr 0 8), (.r15, .ptr 1 584), (.rbx, rbxS)]⟩,
     ⟨[(cNoOut, true), (cMore, false), (cNoneO, false)], .at 3625, [⟨0, 24, 8, .load 0 80 8⟩], []⟩,
@@ -267,8 +267,9 @@ theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
 
 /-- **The scan from output `i`** to 2241: every output is `Some`. -/
 theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd : st0.data.dmem = d)
-    (h : InPre c L nc nd ob cp dp fp nf sr dn st0) : ∀ (m i : Nat) (st : MachineState), i + m = L →
-    0 < m → ScanAt c L i ob d st →
+    (h : InPre c L nc nd ob cp dp fp nf sr dn st0)
+    (hsome : ∀ j < L, ∃ v, WordAt st0.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) :
+    ∀ (m i : Nat) (st : MachineState), i + m = L → 0 < m → ScanAt c L i ob d st →
       Eventually (step1 Host.exe) (InPost c L nc nd ob cp dp fp nf sr dn d) st := by
   subst hd
   obtain ⟨hmF, hnwF⟩ := h.frame
@@ -324,7 +325,7 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
   intro i st him _ hA
   have hi : i < L := by omega
   have hs1 : (slot ob i).toNat = ob.toNat + 584 * i := slot_nat hlow hi.le
-  obtain ⟨u, hu0, hu63⟩ := h.some i hi
+  obtain ⟨u, hu0, hu63⟩ := hsome i hi
   have hu := ooff hA.same i hi hu0
   let env : Env := { Env.ofMachine st.data [(c.R - 8#64, 2456), (slot ob i, 8)] (fun _ ↦ 0)
     (Host.addrOf (c.k + 0)).toBitVec with roRegions := [1] }
@@ -533,8 +534,8 @@ theorem scan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd 
 
 /-- **Directives 2131 to 2240, every output `Some`**: `HeadInWalk`. -/
 theorem headInWalk (hp : Placed code c.k) (hL : Layout c) : HeadInWalk c :=
-  fun L _ _ _ _ _ _ _ _ _ st h ↦ (in_scan hp hL h).bind fun st' hA ↦
-    scan_walk hp rfl h L 0 st' (Nat.zero_add _) h.pos hA
+  fun L _ _ _ _ _ _ _ _ _ st h hs ↦ (in_scan hp hL h).bind fun st' hA ↦
+    scan_walk hp rfl h hs L 0 st' (Nat.zero_add _) h.pos hA
 
 end
 
