@@ -30,7 +30,7 @@ variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat
   {a a' : BitVec 64}
 
 /-- **The flags' allocation at two addresses of `Arena` respects the renaming**, in memories whose `Once` is not
-complete. -/
+complete. The flags it allocates are in `Arena`, so `ptrKept` holds vacuously. -/
 theorem initFlags_same2 (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
     (hfa' : NoWrap a' cx.G0 ∧ ∀ i < cx.G0, Arena (a' + BitVec.ofNat 64 i)) {d d' : DataMem}
@@ -44,7 +44,7 @@ theorem initFlags_same2 (hL : Layout p base uptr N cut Arena Free)
   have hptr := initFlags_ptr (cx := cx) (p := p) (fa := fun _ ↦ a) d
   have hptr' := initFlags_ptr (cx := cx) (p := p) (fa := fun _ ↦ a') d'
   have hG := G0_le cx
-  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ ↦ ?_⟩
+  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ ↦ ?_, fun _ hn ↦ ?_⟩
   · rw [initFlags_get, initFlags_get]
     split
     · rfl
@@ -87,6 +87,11 @@ theorem initFlags_same2 (hL : Layout p base uptr N cut Arena Free)
   · unfold FlagsIn
     rw [hptr, hptr', hlen, hlen']
     exact ⟨fun _ ↦ hfa', fun _ ↦ hfa⟩
+  · -- the flags just allocated are in `Arena`: `ptrKept` holds vacuously
+    refine absurd ?_ hn
+    unfold FlagsIn
+    rw [hptr, hlen]
+    exact hfa
 
 /-- Once the `Once` is complete, `preClaim` is the memory itself. -/
 theorem preClaim_done {d : DataMem} (h : OnceDone p d) : preClaim cx p (fun _ ↦ a') d = d := by
