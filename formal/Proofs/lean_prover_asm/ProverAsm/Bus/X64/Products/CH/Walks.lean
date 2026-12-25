@@ -14,8 +14,8 @@ A walk from each cut of `CH` (`CH.stops`), and each leaf at a cut checked: the e
 under the ghosts the leaf gives the next cut (`srcσ`), the calls of `add_scalar` (`ps` written,
 `CH.asLim`), of `duplex` (the low challenge at 1472, `CH.lowLim`; the high at 672), of
 `malloc(48)` (RAX the new point's block, ghost 192) and of `free`. A nonempty round point is appended through
-`RL`'s `.LBB384_1034` (8643: RBX the round point's block, R14 its length). A leaf at a panic label
-is not checked here.
+`RL`'s `.LBB384_1034` (8643: RBX the round point's block, R14 its length). A leaf at a panic's call
+of a stop entry reaches it by `panic_site` (`Products/Stops`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -76,6 +76,7 @@ sym_walk wkAS2756 := run code jumpTargets stops (asRet 2756).i (asRet 2756).S
 sym_walk wkAS2759 := run code jumpTargets stops (asRet 2759).i (asRet 2759).S
 sym_walk wkAS2762 := run code jumpTargets stops (asRet 2762).i (asRet 2762).S
 sym_walk wkDx1 := run code jumpTargets stops dx1.i dx1.S
+sym_walk wkDl2 := run code jumpTargets stops dl2.i dl2.S
 sym_walk wkDx2 := run code jumpTargets stops dx2.i dx2.S
 sym_walk wkLh := run code jumpTargets stops lh.i lh.S
 sym_walk wkLk := run code jumpTargets stops lk.i lk.S
@@ -105,97 +106,97 @@ sym_walk wkFR3093 := run code jumpTargets stops (freeRet 3093).i (freeRet 3093).
 
 public section
 
-theorem okChKid0 : edgeOk2 (srcσ wkCh.S1 [(195, .reg .rax)]) ch (kid 0) 25 wkCh.S1 lims = true := by
+theorem okChKid0 : edgeOk2 (srcσ wkCh.S1 [(195, .reg .rax)]) ch (kid 0) 26 wkCh.S1 lims = true := by
   decide +kernel
 
-theorem okAs2714Kid1 : edgeOk2 (srcσ wkAS2714.S1 [(196, .reg .rax)]) (asRet 2714) (kid 1) 25 wkAS2714.S1 lims = true := by
+theorem okAs2714Kid1 : edgeOk2 (srcσ wkAS2714.S1 [(196, .reg .rax)]) (asRet 2714) (kid 1) 26 wkAS2714.S1 lims = true := by
   decide +kernel
 
-theorem okAs2738Kid2 : edgeOk2 (srcσ wkAS2738.S1 [(197, .reg .rax)]) (asRet 2738) (kid 2) 25 wkAS2738.S1 lims = true := by
+theorem okAs2738Kid2 : edgeOk2 (srcσ wkAS2738.S1 [(197, .reg .rax)]) (asRet 2738) (kid 2) 26 wkAS2738.S1 lims = true := by
   decide +kernel
 
-theorem okDx1Dx2 : edgeOk2 (srcσ wkDx1.S1 []) dx1 dx2 25 wkDx1.S1 lims = true := by
+theorem okDx1Dx2 : edgeOk2 (srcσ wkDx1.S1 []) dx1 dx2 26 wkDx1.S1 lims = true := by
   decide +kernel
 
-theorem okDx2Lh : edgeOk2 (srcσ wkDx2.S0 σLh) dx2 lh 25 wkDx2.S0 lims = true := by
+theorem okDx2Lh : edgeOk2 (srcσ wkDx2.S0 σLh) dx2 lh 26 wkDx2.S0 lims = true := by
   decide +kernel
 
-theorem okLhLk : edgeOk2 (srcσ wkLh.S1 [(200, .reg .rdi)]) lh lk 25 wkLh.S1 lims = true := by
+theorem okLhLk : edgeOk2 (srcσ wkLh.S1 [(200, .reg .rdi)]) lh lk 26 wkLh.S1 lims = true := by
   decide +kernel
 
-theorem okLkLp1 : edgeOk2 (srcσ wkLk.S0 σLp1) lk lp1 26 wkLk.S0 lims = true := by
+theorem okLkLp1 : edgeOk2 (srcσ wkLk.S0 σLp1) lk lp1 27 wkLk.S0 lims = true := by
   decide +kernel
 
-theorem okLp1LmA : edgeOk2 (srcσ wkLp1.S0 σLmA) lp1 lmA 26 wkLp1.S0 lims = true := by
+theorem okLp1LmA : edgeOk2 (srcσ wkLp1.S0 σLmA) lp1 lmA 27 wkLp1.S0 lims = true := by
   decide +kernel
 
-theorem okLmALp2 : edgeOk2 (srcσ wkLmA.S0 σLp2) lmA lp2 25 wkLmA.S0 lims = true := by
+theorem okLmALp2 : edgeOk2 (srcσ wkLmA.S0 σLp2) lmA lp2 26 wkLmA.S0 lims = true := by
   decide +kernel
 
-theorem okLp2Lm : edgeOk2 (srcσ wkLp2.S0 σLm) lp2 lm 25 wkLp2.S0 lims = true := by
+theorem okLp2Lm : edgeOk2 (srcσ wkLp2.S0 σLm) lp2 lm 26 wkLp2.S0 lims = true := by
   decide +kernel
 
-theorem okLmLp3 : edgeOk2 (srcσ wkLm.S0 σLp3) lm lp3 25 wkLm.S0 lims = true := by
+theorem okLmLp3 : edgeOk2 (srcσ wkLm.S0 σLp3) lm lp3 26 wkLm.S0 lims = true := by
   decide +kernel
 
-theorem okLp3Lh : edgeOk2 (srcσ wkLp3.S0 σTurn) lp3 lh 25 wkLp3.S0 lims = true := by
+theorem okLp3Lh : edgeOk2 (srcσ wkLp3.S0 σTurn) lp3 lh 26 wkLp3.S0 lims = true := by
   decide +kernel
 
-theorem okLp3Ex : edgeOk2 (srcσ wkLp3.S0 []) lp3 ex 25 wkLp3.S0 lims = true := by
+theorem okLp3Ex : edgeOk2 (srcσ wkLp3.S0 []) lp3 ex 26 wkLp3.S0 lims = true := by
   decide +kernel
 
-theorem okMlMk : edgeOk2 (srcσ wkMl.S0 []) ml mk 25 wkMl.S0 lims = true := by
+theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 26 wkMl.S1 lims = true := by
   decide +kernel
 
-theorem okMkFr : edgeOk2 (srcσ wkMk.S0 [(192, .reg .r15)]) mk fr 25 wkMk.S0 lims = true := by
+theorem okMkFr : edgeOk2 (srcσ wkMk.S0 [(192, .reg .r15)]) mk fr 26 wkMk.S0 lims = true := by
   decide +kernel
 
-theorem okFrCh368 : edgeOk2 (srcσ wkFr.S1 [(150, .word 2192), (151, .reg .r12)]) fr ch368 25 wkFr.S1 lims = true := by
+theorem okFrCh368 : edgeOk2 (srcσ wkFr.S1 [(150, .word 2192), (151, .reg .r12)]) fr ch368 26 wkFr.S1 lims = true := by
   decide +kernel
 
-theorem okFrCh369 : edgeOk2 (srcσ wkFr.S1 [(151, .reg .r12)]) fr ch369 25 wkFr.S1 lims = true := by
+theorem okFrCh369 : edgeOk2 (srcσ wkFr.S1 [(151, .reg .r12)]) fr ch369 26 wkFr.S1 lims = true := by
   decide +kernel
 
-theorem okCh369Fr3037 : edgeOk2 (srcσ wkCh369.S0 frσ) ch369 (freeRet 3037) 25 wkCh369.S0 lims = true := by
+theorem okCh369Fr3037 : edgeOk2 (srcσ wkCh369.S0 frσ) ch369 (freeRet 3037) 26 wkCh369.S0 lims = true := by
   decide +kernel
 
-theorem okFr3037Fr3042 : edgeOk2 (srcσ wkFR3037.S0 frσ) (freeRet 3037) (freeRet 3042) 25 wkFR3037.S0 lims = true := by
+theorem okFr3037Fr3042 : edgeOk2 (srcσ wkFR3037.S0 frσ) (freeRet 3037) (freeRet 3042) 26 wkFR3037.S0 lims = true := by
   decide +kernel
 
-theorem okFr3042Fr3047 : edgeOk2 (srcσ wkFR3042.S0 frσ) (freeRet 3042) (freeRet 3047) 25 wkFR3042.S0 lims = true := by
+theorem okFr3042Fr3047 : edgeOk2 (srcσ wkFR3042.S0 frσ) (freeRet 3042) (freeRet 3047) 26 wkFR3042.S0 lims = true := by
   decide +kernel
 
-theorem okFr3047Fr3052 : edgeOk2 (srcσ wkFR3047.S0 frσ) (freeRet 3047) (freeRet 3052) 25 wkFR3047.S0 lims = true := by
+theorem okFr3047Fr3052 : edgeOk2 (srcσ wkFR3047.S0 frσ) (freeRet 3047) (freeRet 3052) 26 wkFR3047.S0 lims = true := by
   decide +kernel
 
-theorem okFr3052Fr3057 : edgeOk2 (srcσ wkFR3052.S0 frσ) (freeRet 3052) (freeRet 3057) 25 wkFR3052.S0 lims = true := by
+theorem okFr3052Fr3057 : edgeOk2 (srcσ wkFR3052.S0 frσ) (freeRet 3052) (freeRet 3057) 26 wkFR3052.S0 lims = true := by
   decide +kernel
 
-theorem okFr3057Fr3062 : edgeOk2 (srcσ wkFR3057.S0 frσ) (freeRet 3057) (freeRet 3062) 25 wkFR3057.S0 lims = true := by
+theorem okFr3057Fr3062 : edgeOk2 (srcσ wkFR3057.S0 frσ) (freeRet 3057) (freeRet 3062) 26 wkFR3057.S0 lims = true := by
   decide +kernel
 
-theorem okFr3062Fr3067 : edgeOk2 (srcσ wkFR3062.S0 frσ) (freeRet 3062) (freeRet 3067) 25 wkFR3062.S0 lims = true := by
+theorem okFr3062Fr3067 : edgeOk2 (srcσ wkFR3062.S0 frσ) (freeRet 3062) (freeRet 3067) 26 wkFR3062.S0 lims = true := by
   decide +kernel
 
-theorem okFr3067Fr3072 : edgeOk2 (srcσ wkFR3067.S0 frσ) (freeRet 3067) (freeRet 3072) 25 wkFR3067.S0 lims = true := by
+theorem okFr3067Fr3072 : edgeOk2 (srcσ wkFR3067.S0 frσ) (freeRet 3067) (freeRet 3072) 26 wkFR3067.S0 lims = true := by
   decide +kernel
 
-theorem okFr3072Fr3077 : edgeOk2 (srcσ wkFR3072.S0 frσ) (freeRet 3072) (freeRet 3077) 25 wkFR3072.S0 lims = true := by
+theorem okFr3072Fr3077 : edgeOk2 (srcσ wkFR3072.S0 frσ) (freeRet 3072) (freeRet 3077) 26 wkFR3072.S0 lims = true := by
   decide +kernel
 
-theorem okFr3077Fr3082 : edgeOk2 (srcσ wkFR3077.S0 frσ) (freeRet 3077) (freeRet 3082) 25 wkFR3077.S0 lims = true := by
+theorem okFr3077Fr3082 : edgeOk2 (srcσ wkFR3077.S0 frσ) (freeRet 3077) (freeRet 3082) 26 wkFR3077.S0 lims = true := by
   decide +kernel
 
-theorem okFr3082Fr3087 : edgeOk2 (srcσ wkFR3082.S0 frσ) (freeRet 3082) (freeRet 3087) 25 wkFR3082.S0 lims = true := by
+theorem okFr3082Fr3087 : edgeOk2 (srcσ wkFR3082.S0 frσ) (freeRet 3082) (freeRet 3087) 26 wkFR3082.S0 lims = true := by
   decide +kernel
 
-theorem okFr3087Fr3093 : edgeOk2 (srcσ wkFR3087.S0 frσ) (freeRet 3087) (freeRet 3093) 25 wkFR3087.S0 lims = true := by
+theorem okFr3087Fr3093 : edgeOk2 (srcσ wkFR3087.S0 frσ) (freeRet 3087) (freeRet 3093) 26 wkFR3087.S0 lims = true := by
   decide +kernel
 
-theorem okFr3093Lp : edgeOk2 (srcσ wkFR3093.S0 σLp) (freeRet 3093) lp 25 wkFR3093.S0 lims = true := by
+theorem okFr3093Lp : edgeOk2 (srcσ wkFR3093.S0 σLp) (freeRet 3093) lp 26 wkFR3093.S0 lims = true := by
   decide +kernel
 
-theorem okFr3093Res : edgeOk2 (srcσ wkFR3093.S0 [(150, .reg .rax), (151, .reg .r15)]) (freeRet 3093) res 24 wkFR3093.S0 lims = true := by
+theorem okFr3093Res : edgeOk2 (srcσ wkFR3093.S0 [(150, .reg .rax), (151, .reg .r15)]) (freeRet 3093) res 25 wkFR3093.S0 lims = true := by
   decide +kernel
 
 theorem callKid0As2705 :
@@ -250,12 +251,13 @@ theorem callAs2762Dx1 :
     callOk2 (srcσ wkAS2762.S0 []) [] [] (asRet 2762) dx1 26 wkAS2762.S0 lims lowLim [] = true := by
   decide +kernel
 
-theorem callAs2762Dx2 :
-    callOk2 (srcσ wkAS2762.S1 []) [] [] (asRet 2762) dx2 26 wkAS2762.S1 lims R.duplexLim [] = true := by
+theorem okAs2762Dl2 : edgeOk2 (srcσ wkAS2762.S1 []) (asRet 2762) dl2 26 wkAS2762.S1 lims = true := by
   decide +kernel
 
-theorem callDx1Dx2 :
-    callOk2 (srcσ wkDx1.S0 []) [] [] dx1 dx2 26 wkDx1.S0 lims R.duplexLim [] = true := by
+theorem okDx1Dl2 : edgeOk2 (srcσ wkDx1.S0 []) dx1 dl2 26 wkDx1.S0 lims = true := by decide +kernel
+
+theorem callDl2Dx2 :
+    callOk2 (srcσ wkDl2.S0 []) [] [] dl2 dx2 26 wkDl2.S0 lims R.duplexLim [] = true := by
   decide +kernel
 
 theorem callExMl :
@@ -318,9 +320,19 @@ theorem callFr3087Fr3093 :
     callOk2 (srcσ wkFR3087.S1 frσ) [] [] (freeRet 3087) (freeRet 3093) 26 wkFR3087.S1 lims [] [] = true := by
   decide +kernel
 
+/-- The edges into `CH.kid t`: RAX the children's pointer, the leaves writing nothing. -/
+theorem srcKids : srcσ wkCh.S1 [(195, .reg .rax)] = [(195, .load 8 1816 8)] ∧
+    srcσ wkAS2714.S1 [(196, .reg .rax)] = [(196, .load 8 1920 8)] ∧
+    srcσ wkAS2738.S1 [(197, .reg .rax)] = [(197, .load 8 2024 8)] := by
+  decide +kernel
+
+theorem stillKids : writesWithin wkCh.S1 [] = true ∧ writesWithin wkAS2714.S1 [] = true ∧
+    writesWithin wkAS2738.S1 [] = true := by
+  decide +kernel
+
 /-- A nonempty round point: `RL`'s `.LBB384_1034`. -/
 theorem okFrRv1034 :
-    edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 24 wkFr.S0 lims = true := by
+    edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 25 wkFr.S0 lims = true := by
   decide +kernel
 
 end
