@@ -111,8 +111,8 @@ theorem frameKeep_head {d d1 d2 : DataMem} (h : Sofar c σ lv tb d) {E : Env}
     (hfr : ∀ p, InRange (c.R - 8#64) 2456 p → d2.get? p = d1.get? p) : FrameKeep c d d2 :=
   fun _ ht hav ↦ (hfr _ (h.frame_hi (inRange_off0 ht))).trans (hsoL _ (frame_notLim h h0 ht hav))
 
-/-- **A slot's bytes are the outputs' block's.** -/
 omit [Host] in
+/-- **A slot's bytes are the outputs' block's.** -/
 theorem slot_in {ob : BitVec 64} {i L k : Nat} (hi : i < L) (hk : k < outBytes) :
     InRange ob (outBytes * L) (slot ob i + BitVec.ofNat 64 k) := by
   have hle : outBytes * (i + 1) ≤ outBytes * L := Nat.mul_le_mul_left _ hi
@@ -120,6 +120,7 @@ theorem slot_in {ob : BitVec 64} {i L k : Nat} (hi : i < L) (hk : k < outBytes) 
   unfold slot
   exact inRange_off (by omega)
 
+omit [Host] in
 /-- A slot's range is the outputs' block's. -/
 theorem slot_sub {ob : BitVec 64} {i L : Nat} (hi : i < L) {p : BitVec 64}
     (hp : InRange (slot ob i) outBytes p) : InRange ob (outBytes * L) p := by
