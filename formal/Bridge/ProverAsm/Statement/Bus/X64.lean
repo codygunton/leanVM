@@ -344,10 +344,17 @@ RSI the six `TableInput`s, input
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
 `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
-runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the
-runtime's. -/
+runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
+(the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
+`__tls_get_addr` before its first dispatch and its claims' dispatch. The regions, the `tls_index` and `IN_TASK`'s byte
+with them, are apart, off the stack, none of the runtime's. The pool's memory and the statics a dispatch reads are
+safe from the call's other writes, the arguments and the constants among them (`SharedApart`, which also says the
+bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around). -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
+  let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -358,8 +365,12 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared) ∧
-    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
+    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧
+    SharedApart σ S pool wp T cell sc (rs ++ tableRegions tableRodata) m ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
