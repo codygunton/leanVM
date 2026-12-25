@@ -6,6 +6,7 @@ public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
 public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Contract
 public import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
@@ -56,7 +57,8 @@ namespace ProverAsm.Contract.Bus.Callees
 open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64
-open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs)
+open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs valueColumnRodata ValueColumnJtElf)
+open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr)
 
 /-! ## Labels -/
 
@@ -133,17 +135,24 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     UsizeAt d (off a 96) L.shape.mu ∧ UsizeAt d (off a 104) L.shape.nLanes ∧
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
-/-- All the read-only data `layout_of` and its callees read as bytes: its own (`Build.X64.layoutOfTables`) and
-`verifier::layout::tables`' (`TablesPre`'s `clmulRodata`, `squareRodata`, `tablesRodata`). -/
+/-- All the read-only data `layout_of` and its callees read as bytes, but for `value_column`'s jump table (whose bytes
+depend on the labels): its own (`Build.X64.layoutOfTables`) and `verifier::layout::tables`' (`TablesPre`'s
+`clmulRodata`, `squareRodata`, `tablesRodata`, the `Flushes` methods' and `flushes_arith`'s constants
+`stateDerivedRodata`, `flushesRodata`, `flushesArithRodata`, and `keccak_f`'s round constants `keccakFTables`). -/
 def layoutOfRodata : List (Label × List UInt8) :=
-  Statement.Build.X64.layoutOfTables ++ clmulRodata ++ squareRodata ++ tablesRodata
+  Statement.Build.X64.layoutOfTables ++ clmulRodata ++ squareRodata ++ tablesRodata ++ stateDerivedRodata ++
+    flushesRodata ++ flushesArithRodata ++ Statement.Keccak.keccakFTables
 
 /-- **What `layout_of` and its callees read of the image**, with `S` bytes of stack, apart from the caller's
 `areas`: the read-only data (`layoutOfRodata`) at their labels, off the stack (`TablesAt`), none of it the
 runtime's; `tables()`' constants `1` and `g` (`ConstsAt`, apart from `areas`) and its two slice tables
 (`RefTableAt`: `KECCAK_HEAD`'s and the `JUMP` columns' names); the `dyn Table` vtables' `count_columns` slots
 (`TableCountVtablesAt`), the five vtables (`tableVtableSizes`) data memory, off the stack and none of them the
-runtime's. -/
+runtime's; the rest of `TablesPre`'s image: `value_column`'s jump table (`valueColumnRodata`, none of it the
+runtime's) and its ELF facts (`ValueColumnJtElf`, an image fact that only the linked-host checks of the pinned image
+(F2) discharge), the slice tables `DEREF_COLUMNS`, `SET_COLUMNS`, `ARITH_COLUMNS`
+and `TOWER_LANES`, `KECCAK_HEAD`'s table ending strictly below `2 ^ 64`; `stack_offsets`' constant pools
+(`PoolsAt`, apart from `areas`). -/
 def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   Statement.TablesAt m S layoutOfRodata ∧
@@ -153,15 +162,30 @@ def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
     RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
     Statement.Build.X64.TableCountVtablesAt m.dmem ∧
-    ∀ v ∈ Statement.Build.X64.tableVtableSizes, Mapped m.dmem (addrOf v.1) v.2 ∧ OffStack m S (addrOf v.1) v.2 ∧
-      ∀ i < v.2, ¬ σ.own (off (addrOf v.1) i)
+    (∀ v ∈ Statement.Build.X64.tableVtableSizes, Mapped m.dmem (addrOf v.1) v.2 ∧ OffStack m S (addrOf v.1) v.2 ∧
+      ∀ i < v.2, ¬ σ.own (off (addrOf v.1) i)) ∧
+    Statement.TablesAt m S valueColumnRodata ∧
+    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    ValueColumnJtElf ∧
+    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m ∧
+    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m ∧
+    RefTableAt σ S arithColumnsLabel (strRefs arithColumnNames) m ∧
+    RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m ∧
+    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64 ∧
+    PoolsAt σ S areas m
 
 /-- The regions `LayoutOfImage` reads: the read-only data, the vtables, `tables()`' two constants (24 bytes each)
-and its two slice tables (16 bytes a slice). -/
+and its two slice tables (16 bytes a slice); `value_column`'s jump table, the four other slice tables and
+`stack_offsets`' constant pools. -/
 def layoutOfImageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
   Statement.tableRegions layoutOfRodata ++ Statement.vtableRegions Statement.Build.X64.tableVtableSizes ++
     [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
-      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)]
+      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)] ++
+    (Statement.tableRegions valueColumnRodata ++
+      [(addrOf derefColumnsLabel, 16 * derefColumnNames.length), (addrOf setColumnsLabel, 16 * setColumnNames.length),
+        (addrOf arithColumnsLabel, 16 * arithColumnNames.length),
+        (addrOf towerLanesLabel, 16 * towerLanesSlices.length)] ++
+      poolWords.map fun p ↦ (labelAddr p.1, 8 * p.2.length))
 
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
@@ -182,7 +206,9 @@ frame is fixed, so it calls `verifier::layout::tables` at `TablesPre`'s alignmen
 111598); the read-only data (`layoutOfRodata`) at their labels, off the stack, none of it the runtime's;
 `tables()`' constants and slice tables (`TablesPre`'s `ConstsAt` and `RefTableAt`); the `dyn Table` vtables'
 `count_columns` slots (`TableCountVtablesAt`, called at line 111507), the vtables off the stack and none of them
-the runtime's. -/
+the runtime's; the rest of `TablesPre`'s image (`value_column`'s jump table and its ELF facts, the slice tables of
+`flushes_deref`, `flushes_set` and `flushes_arith`); `stack_offsets`' constant pools (`StackOffsetsPre`'s
+`PoolsAt`). -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
