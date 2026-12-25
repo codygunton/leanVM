@@ -132,7 +132,7 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
   refine (Absorb.cS_into hpa h hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind
     fun ⟨m, pc⟩ hs ↦ ?_
-  rcases hs with hs | ⟨hpc, ⟨st1, np1, up1, ups1, fp1, level, f, n, hP, hK⟩, hKw⟩
+  rcases hs with hs | ⟨hpc, ⟨st1, np1, up1, ups1, fp1, level, f, n, hP, -, hK⟩, hKw⟩
   · exact .done _ (.inl hs)
   simp only at hpc
   let c : Complete.Call := ⟨Sc, S0, m, st1, np1, up1, ups1, fp1, level, f, n, (· = st1)⟩

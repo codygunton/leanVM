@@ -105,14 +105,16 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **The chunks' loop**: from chunk `0`'s head, every chunk's leaves, climb and tops, to the cut tree's call
 of `complete`, every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
 theorem absorb_loopR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
-    (hleaf : LeafR σ0 S m0 st np first xs tr Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManyR σ0 S m0 st np first xs tr Sh)
-    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpyR σ0 S m0 st np first xs tr Sm) (hSm : Sm + fsz ≤ S)
+    (hleaf : LeafR S m0 st np first xs tr Sl) (hSl : leafHashStack Sl + fsz ≤ S)
+    (hhm : HashManyR S m0 st np first xs tr Sh)
+    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpyR S m0 st np first xs tr Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0) :
-    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
@@ -183,12 +185,13 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
-  absorb_loopR lift_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
+  absorb_loopR liftC_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
 
 /-- **To the claim's swap**: from `absorb`'s entry, for a block that fits (`MerkleFits`), through the block's
 checks and claim (`OnceLock`'s initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop in
@@ -223,14 +226,16 @@ theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
 the call of `complete`, every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
 theorem cS_intoR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
-    (hleaf : LeafR σ0 S m0 st np first xs tr Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManyR σ0 S m0 st np first xs tr Sh)
-    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpyR σ0 S m0 st np first xs tr Sm) (hSm : Sm + fsz ≤ S)
+    (hleaf : LeafR S m0 st np first xs tr Sl) (hSl : leafHashStack Sl + fsz ≤ S)
+    (hhm : HashManyR S m0 st np first xs tr Sh)
+    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpyR S m0 st np first xs tr Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
@@ -249,12 +254,13 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
-  cS_intoR lift_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
+  cS_intoR liftC_step1 hp h hC hS hleaf.toR hSl hhm.toAbsorbR hSh hmc.toR hSm hSc hA
 
 /-- **`MerkleBuilder::absorb` meets its contract**, given the contracts of the functions it calls, each with its
 stack below `absorb`'s frame: `OnceLock::initialize` (`initStack So` bytes; `once_init_spec`, from its code and

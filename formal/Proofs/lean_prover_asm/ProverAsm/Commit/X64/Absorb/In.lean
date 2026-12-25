@@ -7,10 +7,10 @@ public import ProverAsm.Commit.X64.Keep.Sink
 /-!
 # `MerkleBuilder::absorb`'s runs, their accesses confined
 
-`absorb`'s runs under `SegStepIn` within sets `Rd` and `Wr` holding `absorbRd` and `absorbWr` (`lift_segIn`),
-each callee within its confined contract: `OnceLock::initialize` (`OnceInitSpecIn`, `Once::call` one
-`OnceCallIn` step), `LeafHasher::hash` (`LeafHashSpecIn`), `hash_many_from_state_uninit` (`HashManySpecIn`),
-`memcpy` one `LeafCallIn` step (`memcpyR_segIn`):
+`absorb`'s runs under `SegStepIn` within sets `Rd` and `Wr` holding `absorbRd` and `absorbWr` up to the claim's
+`xchgb` (`lift_segIn`), and `claimedRd` and `claimedWr` after it (`liftC_segIn`), each callee within its confined
+contract: `OnceLock::initialize` (`OnceInitSpecIn`, `Once::call` one `OnceCallIn` step), `LeafHasher::hash`
+(`LeafHashSpecIn`), `hash_many_from_state_uninit` (`HashManySpecIn`), `memcpy` one `LeafCallIn` step (`memcpyR_segIn`):
 
 - `to_xchgIn`: from the entry to the claim's `xchgb` (`cX`), which stays one plain step (`cX_xchg`);
 - `cXs_stepIn`: from right after it to `cS`;
@@ -45,10 +45,11 @@ theorem onceR_segIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
   fun n m hm hw hr => (h σ0 n none m hm).of_imp fun _ _ h' => segStepIn_mono
     (fun q hq => hRd q (hq.elim (fun hq => .inl (hw q hq)) (hr q))) (fun q hq => hWr q (hw q hq)) h'
 
-/-- `LeafHasher::hash`'s confined contract under `SegStepIn` within sets holding `absorb`'s accesses. -/
-theorem leafR_segIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) {Sl : Nat} (h : LeafHash.LeafHashSpecIn Sl) :
-    LeafR σ0 S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sl :=
+/-- `LeafHasher::hash`'s confined contract under `SegStepIn` within sets holding `absorb`'s accesses after the
+claim. -/
+theorem leafR_segIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sl : Nat} (h : LeafHash.LeafHashSpecIn Sl) :
+    LeafR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sl :=
   fun m ⟨hm, h1, h2⟩ => (h rt m hm).of_imp fun _ _ h' =>
     .inl (step0In_mono (fun q hq => hRd q (h1 q hq)) (fun q hq => hWr q (h2 q hq)) h')
 
@@ -65,9 +66,9 @@ theorem to_xchgIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
   to_xchgR (lift_segIn hRd hWr) hp h hS (onceR_segIn hRd hWr honce) hSr hfit
 
 /-- **After the swap, confined**: `cXs_step`, the block's flag clear at the entry, each step within `Rd` and `Wr`,
-which hold `absorb`'s accesses. -/
-theorem cXs_stepIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
+which hold `absorb`'s accesses after the claim. -/
+theorem cXs_stepIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
@@ -76,25 +77,26 @@ theorem cXs_stepIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cXs_stepR (lift_segIn hRd hWr) hp h hS hA hnd
+  cXs_stepR (liftC_segIn hRd hWr) hp h hS hA hnd
 
 /-- **From the claimed block to `complete`, confined**: `cS_into`, each step within `Rd` and `Wr`, which hold
-`absorb`'s accesses, `LeafHasher::hash` and `hash_many_from_state_uninit` within their confined contracts,
-`memcpy` one `LeafCallIn` step. -/
-theorem cS_intoIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
+`absorb`'s accesses after the claim, `LeafHasher::hash` and `hash_many_from_state_uninit` within their confined
+contracts, `memcpy` one `LeafCallIn` step. -/
+theorem cS_intoIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     {Sl Sh Sm Sc : Nat} (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + fsz ≤ S)
     (hhm : HashManySpecIn Sh) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨
+      IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
-  cS_intoR (lift_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hleaf) hSl (hhm.toAbsorbR hRd hWr) hSh
+  cS_intoR (liftC_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hleaf) hSl (hhm.toAbsorbR hRd hWr) hSh
     (memcpyR_segIn hRd hWr) hSm hSc hA
 
 /-- **The return, confined**: `absorb_exit_w`, each step within `Rd` and `Wr`, which hold `absorb`'s
