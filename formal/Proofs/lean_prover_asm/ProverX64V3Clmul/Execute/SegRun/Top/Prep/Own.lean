@@ -334,22 +334,14 @@ theorem ownPre_ready (hL : Layout c) {m : MachineData} (h : Sofar c σ lv tb m.d
 
 /-! ## The template's read-only regions -/
 
-/-- **`cReady`'s regions but the writable ones** are neither the runtime's nor on the call's stack
-(as `Merge.cHead_ro`): `memcpy`'s GOT slot (ghost `45`), the bounds' windows (ghosts `47`, `49`)
-in live blocks. -/
-theorem cReady_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
-    {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) (g45 : g 45 = gotAddr "memcpy")
-    (hw47 : ∀ i < 8, ∃ x ∈ σ.live, InRange x.1 x.2 (g 47 + BitVec.ofNat 64 i))
-    (hw49 : ∀ i < 8, ∃ x ∈ σ.live, InRange x.1 x.2 (g 49 + BitVec.ofNat 64 i)) :
-    ∀ r b n, (cReady.regions g)[r]? = some (b, n) → r ∉ wIdx → ∀ i < n,
-      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
-        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := by
-  have hRg : cReady.regions g = baseRegions c ++ [(g 45, 8), (g 47, 8), (g 49, 8)] :=
-    hg.regions 1873 [(.rbx, .var 47)] (pw ++ []) [(45, 8), (47, 8), (49, 8)]
-      [(.var 47, 14, 0), (lastAt, 15, 0)] (13 :: [14, 15]) [] [] 1880 [(gotLabel "memcpy", 13)] [] []
-  intro r b n hr hw i hi
-  rw [hRg] at hr
-  have hlt : r < 16 := by
+/-- **The base regions but the writable ones** are neither the runtime's nor on the call's stack
+(as `Merge.cHead_ro`). -/
+theorem base_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hr : (baseRegions c)[r]? = some (b, n)) (hw : r ∉ wIdx)
+    {i : Nat} (hi : i < n) :
+    ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := by
+  have hlt : r < 13 := by
     have := (List.getElem?_eq_some_iff.mp hr).1
     simpa [baseRegions] using this
   have hgot : ∀ l ∈ runtimeSyms, (b, n) = (gotAddr l, 8) →
@@ -363,7 +355,7 @@ theorem cReady_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv :
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
     obtain ⟨-, -, hs, ho⟩ := (henv.runRo q hq).1
     exact ⟨ho i hi, hs i hi⟩
-  have e : ∀ x, (baseRegions c ++ [(g 45, 8), (g 47, 8), (g 49, 8)])[r]? = some x → x = (b, n) :=
+  have e : ∀ x, (baseRegions c)[r]? = some x → x = (b, n) :=
     fun x hx ↦ Option.some.inj (hx.symm.trans hr)
   interval_cases r
   · exact absurd (by decide) hw
@@ -390,14 +382,47 @@ theorem cReady_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv :
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
     obtain ⟨h1, h2, -⟩ := h.reads _ (c.E.topoReads σ (c.virt d) c.threads h.pool i hi)
     exact ⟨h1, h2⟩
-  · -- `memcpy`'s GOT slot
-    exact hgot "memcpy" (by decide) ((e _ rfl).symm.trans (by rw [g45]))
-  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+
+/-- **A runtime symbol's GOT slot** is neither the runtime's nor on the call's stack. -/
+theorem got_ro {d : DataMem} (h : Sofar c σ lv tb d) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+    (hi : i < 8) : ¬ σ.own (gotAddr l + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet c.m0 (c.S + segRunFrame) (gotAddr l + BitVec.ofNat 64 i) :=
+  ⟨(h.got.1 l hl).2.2 i hi, h.rtPre.2.2.2.2.2 l hl i hi⟩
+
+/-- **`cReady`'s regions but the writable ones** are neither the runtime's nor on the call's stack:
+the base's (`base_ro`), `memcpy`'s GOT slot (ghost `45`), the bounds' windows (ghosts `47`, `49`)
+in live blocks. -/
+theorem cReady_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) (g45 : g 45 = gotAddr "memcpy")
+    (hw47 : ∀ i < 8, ∃ x ∈ σ.live, InRange x.1 x.2 (g 47 + BitVec.ofNat 64 i))
+    (hw49 : ∀ i < 8, ∃ x ∈ σ.live, InRange x.1 x.2 (g 49 + BitVec.ofNat 64 i)) :
+    ∀ r b n, (cReady.regions g)[r]? = some (b, n) → r ∉ wIdx → ∀ i < n,
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := by
+  have hRg : cReady.regions g = baseRegions c ++ [(g 45, 8), (g 47, 8), (g 49, 8)] :=
+    hg.regions 1873 [(.rbx, .var 47)] (pw ++ []) [(45, 8), (47, 8), (49, 8)]
+      [(.var 47, 14, 0), (lastAt, 15, 0)] (13 :: [14, 15]) [] [] 1880 [(gotLabel "memcpy", 13)] [] []
+  intro r b n hr hw i hi
+  rw [hRg] at hr
+  by_cases h13 : r < 13
+  · rw [List.getElem?_append_left (by rw [baseRegions_length]; exact h13)] at hr
+    exact base_ro hL h henv hr hw hi
+  rw [List.getElem?_append_right (by rw [baseRegions_length]; omega), baseRegions_length] at hr
+  rcases (show r - 13 = 0 ∨ r - 13 = 1 ∨ r - 13 = 2 ∨ 3 ≤ r - 13 by omega) with e | e | e | e
+  · rw [e] at hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+    rw [g45]
+    exact got_ro h (by decide) hi
+  · rw [e] at hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
     obtain ⟨x, hx, hin⟩ := hw47 i hi
     exact Merge.live_off h hx hin
-  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+  · rw [e] at hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
     obtain ⟨x, hx, hin⟩ := hw49 i hi
     exact Merge.live_off h hx hin
+  · rw [List.getElem?_eq_none (by simp; omega)] at hr
+    cases hr
 
 /-! ## The call -/
 
