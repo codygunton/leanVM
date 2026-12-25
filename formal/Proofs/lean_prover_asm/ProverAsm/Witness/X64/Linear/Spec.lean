@@ -176,4 +176,8 @@ end
 
 end
 
+/-- info: 'ProverAsm.Witness.X64.Linear.linear_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms linear_spec
+
 end ProverAsm.Witness.X64.Linear

@@ -4,7 +4,9 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Heavy
 
 /-!
-# A sink that allocates its atomic words inside a claim meets no `SinkCodeSteps` (Decision 21)
+# Two conflicts of `SinkCodeSteps` for a sink that allocates inside a claim
+
+## The atomic words that a claim allocates (Decision 21)
 
 `SinkCodeSteps` asks of the access sets `Rd`, `Wr` and of the atomic words `L`:
 
@@ -26,7 +28,16 @@ trusted relation follows, and `Grants` is a state from which every step of the r
 `LeafCallIn` and `OnceCallIn`. They take the program to hold no code at these entries (`hno`): the C library and std
 are not of the prover's assembly. The premise `Interferes` is the other claim's step.
 
-This module is evidence for the decision. No other module imports it.
+## The stack and the model's heap
+
+`SinkCodeSteps.start` puts the call's stack off the job's heap in the machine's memory (`SinkCallAt`), and does not say
+that it is off `j.Fresh`, where the model places the blocks a call allocates. So it admits two concurrent calls whose
+stacks both hold a byte `q` where the model will place a block. Both calls write their stacks, so `q` is in both write
+sets (`grants_once_stack`); `keep` and `stable` keep both boundaries and sets across a third claim's step that puts `q`
+in the model's heap; then `excl` forbids them (`sinkCodeSteps_stack_conflict`). The premise `∀ q, scratchRet m0 S q →
+¬ j.Fresh q` in `start` removes the case.
+
+This module is evidence for the two decisions. No other module imports it.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -121,6 +132,35 @@ theorem grants_once (hw : WordAt m.dmem (reg m .rdi) 4 3)
     · exact hW q (.inr (.inr h))
     · exact (h.start.2 hret.1).elim
     · exact (h.start.1 hstop).elim
+
+/-- **At `Once::call`'s entry, a byte of the `onceFrame` bytes below RSP is in the write set of every step**: they are
+of `Once::call`'s own stack, whatever stack the step gives the closure. -/
+theorem grants_once_stack (hq : scratch m onceFrame q)
+    (hno : ∀ Rd Wr P, ¬ step1In exe Rd Wr ⟨m, Kraken.label! onceCallLabel⟩ P)
+    (h1 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memcpy")
+    (h2 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memset")
+    (h3 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "calloc") :
+    Grants (SegStepIn exe rt) q ⟨m, Kraken.label! onceCallLabel⟩ := by
+  rintro Rd Wr P ((h | ⟨S, h, -⟩ | ⟨S, h, -⟩ | ⟨S, σ, h, -⟩) | ⟨S, σ, f, Rc, Wc, Q, -, hp, -, hW, -⟩)
+  · exact (hno _ _ _ h).elim
+  · exact (h1 h).elim
+  · exact (h2 h).elim
+  · exact (h3 h).elim
+  · refine hW q (.inr (.inl ?_))
+    have hS : S + onceFrame ≤ (rspOf m).toNat := hp.1.1.1
+    have hlt := (rspOf m).isLt
+    have hsub : ∀ n ≤ (rspOf m).toNat, (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := fun n hn ↦ by
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+      omega
+    have hk : (q - (rspOf m - BitVec.ofNat 64 onceFrame)).toNat < onceFrame := hq
+    show (q - (rspOf m - BitVec.ofNat 64 (S + onceFrame))).toNat < S + onceFrame
+    have hq64 := q.isLt
+    rw [BitVec.toNat_sub, hsub _ (by omega)] at hk
+    rw [BitVec.toNat_sub, hsub _ hS]
+    generalize (rspOf m).toNat = r at *
+    generalize q.toNat = q' at *
+    unfold onceFrame at *
+    omega
 
 end
 
@@ -229,6 +269,57 @@ theorem sinkCodeSteps_conflict_start {c : Claim} {i : Nat} {σ : RtState} {m0 : 
   sinkCodeSteps_conflict h (Nat.zero_le _) (h.start c i σ m0 s hc hi hi' hcall hf hR hbl hinv hpre hnd hfit) hr hg hn
     hother
 
+/-- **A memory with `stable`'s premises**: from the memory `M` at a boundary of the call of block `i` from `m0`, some
+memory `M'` represents the model's state `s'`, keeps mapped memory mapped and the call's stack and rows, and holds the
+runtime as `SinkCodeSteps.stable` asks. -/
+def Moves (rt : Runtime) (S : Nat) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (first k : Nat) (blk : Nat → List K) (Rep : DataMem → DataMem × (Claim → Loc) → Prop) (i : Nat)
+    (m0 : MachineData) (M : DataMem) (s' : DataMem × (Claim → Loc)) : Prop :=
+  ∃ M', Rep M' s' ∧ Kept M M' ∧
+    (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
+      M'.get? q = M.get? q) ∧
+    ∀ σ₀, RtAt rt σ₀ M → (∀ b ∈ H M, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ H M', b ∈ σ₁.live) ∧
+        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H M q)) ∧
+        RtFresh j σ₁ M' ∧
+        ∀ b ∈ H M', b ∈ H M ∨ ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m0 S q ∨
+          InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q)
+
+/-- **The conflict of two stacks with the model's heap**: no realization meets `SinkCodeSteps` when two concurrent calls
+at boundaries of one model state `s` run to states that grant one byte `q` (each a byte of its call's stack:
+`grants_once_stack`), the model taking no step of theirs before (`hs`, `hs'`), and a step concurrent with both leads
+to a state `s'` whose heap or job's bytes hold `q`, no byte of a `Once` word, with memories that meet `stable`'s premises
+for both calls (`hm`, `hm'`). -/
+theorem sinkCodeSteps_stack_conflict {c c' : Claim} {i i' : Nat} {σ σ' : RtState} {m0 m0' : MachineData} {b b' : Nat}
+    {st st' sc sc' : MachineState} {s s' : DataMem × (Claim → Loc)} {q : BitVec 64}
+    (h : SinkCodeSteps exe rt S sink j J H T n first k blk L O steps bsteps l0 Pre Same Rep Bl Rd Wr segs At)
+    (hcc : Concurrent c c') (hb : b ≤ (segs c i).length) (hb' : b' ≤ (segs c' i').length)
+    (hat : At c i σ m0 b st s) (hat' : At c' i' σ' m0' b' st' s)
+    (hr : RunsTo exe (SegStepIn exe rt) (retOf m0) st sc) (hr' : RunsTo exe (SegStepIn exe rt) (retOf m0') st' sc')
+    (hg : Grants (SegStepIn exe rt) q sc) (hg' : Grants (SegStepIn exe rt) q sc') (hn : ∀ P, ¬ step1 exe sc P)
+    (hn' : ∀ P, ¬ step1 exe sc' P)
+    (hs : ∀ b₁ st₁ s₁, At c i σ m0 b₁ st₁ s₁ → RunsTo exe (SegStepIn exe rt) (retOf m0) st st₁ →
+      RunsTo exe (SegStepIn exe rt) (retOf m0) st₁ sc → s₁ = s)
+    (hs' : ∀ b₁ st₁ s₁, At c' i' σ' m0' b₁ st₁ s₁ → RunsTo exe (SegStepIn exe rt) (retOf m0') st' st₁ →
+      RunsTo exe (SegStepIn exe rt) (retOf m0') st₁ sc' → s₁ = s)
+    (ho : OtherStep T n steps c s s') (ho' : OtherStep T n steps c' s s')
+    (hm : ∀ st₁, Rep st₁.data.dmem s → RunsTo exe (SegStepIn exe rt) (retOf m0) st st₁ →
+      Moves rt S j J H first k blk Rep i m0 st₁.data.dmem s')
+    (hm' : ∀ st₁, Rep st₁.data.dmem s → RunsTo exe (SegStepIn exe rt) (retOf m0') st' st₁ →
+      Moves rt S j J H first k blk Rep i' m0' st₁.data.dmem s')
+    (hj : JobByte J H s'.1 q) (hO : ¬ InWords O q) : False := by
+  obtain ⟨b₁, st₁, s₁, a₁, w₁, p₁, p₂⟩ := wr_of_run h hg hn ((segs c i).length - b) b st s (by omega) hat hr
+  obtain ⟨b₂, st₂, s₂, a₂, w₂, p₃, p₄⟩ :=
+    wr_of_run h hg' hn' ((segs c' i').length - b') b' st' s (by omega) hat' hr'
+  obtain rfl := hs _ _ _ a₁ p₁ p₂
+  obtain rfl := hs' _ _ _ a₂ p₃ p₄
+  obtain ⟨M₁, r1, r2, r3, r4⟩ := hm _ (h.rep _ _ _ _ _ _ _ a₁) p₁
+  obtain ⟨M₂, k1, k2, k3, k4⟩ := hm' _ (h.rep _ _ _ _ _ _ _ a₂) p₃
+  exact (h.excl c c' i i' σ σ' m0 m0' b₁ b₂ _ _ s' q hcc (h.stable _ _ _ _ _ _ _ _ _ a₁ ho r1 r2 r3 r4)
+    (h.stable _ _ _ _ _ _ _ _ _ a₂ ho' k1 k2 k3 k4) ((h.keep _ _ _ _ _ _ _ _ q a₁ ho).2 w₁) hj hO).2
+    ((h.keep _ _ _ _ _ _ _ _ q a₂ ho').2 w₂)
+
 end
 
 end
@@ -237,5 +328,7 @@ end
 #guard_axioms grants_once
 #guard_axioms sinkCodeSteps_conflict
 #guard_axioms sinkCodeSteps_conflict_start
+#guard_axioms grants_once_stack
+#guard_axioms sinkCodeSteps_stack_conflict
 
 end ProverAsm.Commit.X64.Keep

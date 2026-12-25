@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Pool.Fixups.States
 public meta import ProverX64V3Clmul.Pool.Fixups.States
 public meta import Elf.X64.Sym.WalkCmd
-import ProverAsm.Heavy
 
 /-!
 # A fixup's walks (x86-64)
@@ -142,31 +141,31 @@ sym_walk wCnt := run code (jumpTable code) cuts 277 cntS
 public section
 
 theorem wFix_ok : Shaped fixGood (run code (jumpTable code) cuts 94 fixS) := by
-  rw [wFix]; heavy_decide
+  rw [wFix]; decide +kernel
 
 theorem wDisp_ok : Shaped dispGood (run code (jumpTable code) cuts 133 dispS) := by
-  rw [wDisp]; heavy_decide
+  rw [wDisp]; decide +kernel
 
 theorem wArm0_ok : Shaped (arm24Good 64) (run code (jumpTable code) cuts 147 (armS 112)) := by
-  rw [wArm0]; heavy_decide
+  rw [wArm0]; decide +kernel
 
 theorem wArm1_ok : Shaped (arm24Good 72) (run code (jumpTable code) cuts 231 (armS 120)) := by
-  rw [wArm1]; heavy_decide
+  rw [wArm1]; decide +kernel
 
 theorem wArm2_ok : Shaped armSetGood (run code (jumpTable code) cuts 193 arm2S) := by
-  rw [wArm2]; heavy_decide
+  rw [wArm2]; decide +kernel
 
 theorem wArm3_ok : Shaped (arm24Good 88) (run code (jumpTable code) cuts 208 (armS 128)) := by
-  rw [wArm3]; heavy_decide
+  rw [wArm3]; decide +kernel
 
 theorem wArm4_ok : Shaped (arm24Good 96) (run code (jumpTable code) cuts 170 (armS 136)) := by
-  rw [wArm4]; heavy_decide
+  rw [wArm4]; decide +kernel
 
 theorem wArm5_ok : Shaped armKGood (run code (jumpTable code) cuts 256 (armS 104)) := by
-  rw [wArm5]; heavy_decide
+  rw [wArm5]; decide +kernel
 
 theorem wPick_ok : Shaped pickGood (run code (jumpTable code) cuts 253 pickS) := by
-  rw [wPick]; heavy_decide
+  rw [wPick]; decide +kernel
 
 end
 
@@ -179,7 +178,7 @@ theorem wCnt_S : wCnt.S0.reg .r8 = some (.bin .add .W64 (.lit 12) (.reg .r8)) �
     keepsAll wCnt.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] =
       true ∧
     wCnt.S0.mem = [⟨1, 0, 4, .bin .add .W32 (.load 0 20 4) (.load 1 0 4)⟩] := by
-  heavy_decide
+  decide +kernel
 
 end
 

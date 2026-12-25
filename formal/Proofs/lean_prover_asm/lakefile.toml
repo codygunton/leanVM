@@ -82,6 +82,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
   "ProverAsmBusProducts",
+  "ProverAsmBusTable",
   "ProverAsmBusRms",
   "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
@@ -338,6 +339,13 @@ globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 name = "ProverAsmBusProducts"
 roots = []
 globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `table_sumcheck::prove`'s machine code against its contract (`ProverAsm/Bus/X64/Table*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Table/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusTable"
+roots = []
+globs = ["ProverAsm.Bus.X64.Table.+"]
 
 # `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
 # the symbolic executor's cuts.

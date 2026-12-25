@@ -3,7 +3,6 @@ module
 public import Fast.Field
 public import Kraken.X64.SIMD
 public import Elf.X64.Sym.Lanes
-public import ProverAsm.Heavy
 public meta import Kraken.X64.SIMD
 
 /-!
@@ -285,7 +284,7 @@ def tabVec : BitVec 128 := BitVec.ofNat 128 (tab0 + tab1 * 2 ^ 64)
 /-- The table's bytes: byte `a` is `spill a`, below `2^8`. -/
 theorem spill_bits : ∀ a : Fin 16, ∀ i : Fin 64,
     (spill (BitVec.ofNat 64 a.val)).getLsbD i.val = (decide (i.val < 8) && (tabVec.lane 8 a.val).getLsbD i.val) := by
-  heavy_decide
+  decide +kernel
 
 theorem tabVec_lane0 : tabVec.lane 8 0 = 0#8 := by decide
 

@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Keccak.X64.RoundA
 public meta import ProverAsm.Keccak.X64.RoundA
 
@@ -62,7 +61,7 @@ public theorem runC : exec postBlk (startA 11) = some (outC, exitC) := c.run
 
 theorem nfC_beq : ∀ j < 4, ∀ i (h : i < 4),
     NF.beq (toNF (loadSym outC.mem 6 (32 * j + 8 * i) 8)) ((modelC j)[i]'(by omega)) :=
-  by heavy_decide
+  by decide +kernel
 
 /-- **Each stored lane's normal form is the model's two rounds.** -/
 public theorem nfC {j : Nat} (hj : j < 4) {i : Nat} (hi : i < 4) :
@@ -70,7 +69,7 @@ public theorem nfC {j : Nat} (hj : j < 4) {i : Nat} (hi : i < 4) :
   NF.eq_of_beq (nfC_beq j hj i hi)
 
 /-- The block writes only `postLim`: its slots of the frame and the output. -/
-public theorem writesC : writesWithin outC postLim = true := by heavy_decide
+public theorem writesC : writesWithin outC postLim = true := by decide +kernel
 
 /-- **How the block hands over to the next group**: the stack pointer at the frame, RBP, RDI, R8,
 RSI, RBX and R14 kept, R11 advanced by RBX, the output's address at `outPtrOff` RAX, the next
@@ -84,7 +83,7 @@ public theorem outC_next : outC.reg .rsp = some (.ptr 0 0) ∧
       loadSym outC.mem 0 o 8 = .bin .add .W64 (.reg .rbx) (.load 0 o 8)) ∧
     exitC = .cond (.not (.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)))
       ".LLanesHashManyFromStateUninit_4" := by
-  heavy_decide
+  decide +kernel
 
 section
 

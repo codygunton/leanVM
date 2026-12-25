@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.GrowOneCopies
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow2
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow2
+import ProverAsm.Heavy
 
 /-!
 # `finish_grow` of `primitives`, by its cuts
