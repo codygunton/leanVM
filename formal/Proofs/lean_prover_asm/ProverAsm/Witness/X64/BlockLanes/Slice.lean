@@ -246,7 +246,8 @@ theorem SlPre.frameOk (h : SlPre st m0) {m : MachineData} (hrsp : rspOf m = rspO
       split
       · rename_i he
         rw [he] at hal' ⊢
-        simpa [ProverAsm.Statement.tableAlign] using hal'
+        rw [show ProverAsm.Statement.tableAlign ".LCPI207_4" = 32 by decide +kernel] at hal'
+        exact hal'
       · exact Nat.mod_one _
   · obtain ⟨t0, ht0, rfl⟩ := SlPre.mem_tables ht
     obtain ⟨hb, hnw, -, hnot⟩ := h.tabs t0 ht0

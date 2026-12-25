@@ -254,7 +254,7 @@ theorem jt_ro {c : Ctx} : (c.jt, 20) ∈ roRegions := relro_mem (l := ".LJTI32_0
 relocated, the others constants. -/
 theorem startRo_ro : ∀ r ∈ startRo, r ∈ roRegions := by
   have h : startRo = [(addrOf ".LJTI11_0", 64), (addrOf ".LJTI18_0", 64), (addrOf ".LJTI18_1", 64),
-      (addrOf ".LJTI12_0", 64), (addrOf ".LJTI20_0", 24),
+      (addrOf ".LJTI12_0", 64), (addrOf ".LJTI191_0", 64), (addrOf ".LJTI20_0", 24),
       (addrOf ".Lanon.0f363c1c2085502831f1e7e323c26323.199", 256),
       (addrOf ".Lanon.607ba1a7bd7acfc380732952602b524f.15", 32),
       (addrOf ".Lanon.607ba1a7bd7acfc380732952602b524f.14", 16), (addrOf ".LJTI188_0", 24),
@@ -262,7 +262,8 @@ theorem startRo_ro : ∀ r ∈ startRo, r ∈ roRegions := by
   intro r hr
   rw [h] at hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact relro_mem (by decide +kernel)
   · exact relro_mem (by decide +kernel)
   · exact relro_mem (by decide +kernel)
   · exact relro_mem (by decide +kernel)
