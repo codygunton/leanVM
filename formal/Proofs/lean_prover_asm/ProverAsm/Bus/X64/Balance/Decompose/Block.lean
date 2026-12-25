@@ -135,12 +135,11 @@ def cA (s : Nat) : Cut2 :=
 /-- **The selector's bits' buffer** (5026), allocated or dangling when empty. -/
 def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW
 
-/-- **Two bits** (5052): region 8 the two slots (48 bytes, born), RAX the bit's index (ghost 104), RCX the bits'
-even count, RDX the second slot's end. -/
+/-- **Two bits** (5052): region 8 the two slots (48 bytes, born), 32 bytes below RDX (ghost 109); RAX the bit's index
+(ghost 104), RCX the bits' even count (134). -/
 def cP2 (s : Nat) : Cut2 :=
-  bCut s 5052 (.var 85) [(103, 48)]
-    (selR ++ [(.rax, .var 104), (.rcx, .bin .and .W64 selN (.lit 576460752303423486)), (.rdx, .ptr 8 32)]) selW
-    [] [] [8]
+  bCut s 5052 (.var 85) [(103, 48)] (selR ++ [(.rax, .var 104), (.rcx, .var 134), (.rdx, .var 109)]) selW
+    [] [(.var 109, 8, 32)] [8]
 
 /-- **The last bit** (5071): region 8 its slot (24 bytes, born), RAX its index (ghost 104). -/
 def cS1 (s : Nat) : Cut2 :=
@@ -156,12 +155,10 @@ def cE (s : Nat) : Cut2 := bCut s 5091 (.var 85) [] [(.r13, .var 98)] (selW ++ e
 /-- The address of `forms[s][t]`. -/
 def formAddr (s : Nat) : Sym := addS (.var (78 + s)) (mulS (addS (.var 98) (mulS (.var 98) (.lit 8))) (.lit 8))
 
-/-- **The block's form** (5093), the table checked against `forms[s]`' length: region 8 the block, 9 the form
-`forms[s][t]` (72 bytes); RAX nine times the table. -/
+/-- **The block's form** (5093), the table checked against `forms[s]`' length: region 8 the block (read-only), 9 the
+form `forms[s][t]` (72 bytes, born: the forms are blocks the code allocated). -/
 def cF (s : Nat) : Cut2 :=
-  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)]
-    [(.r13, .var 98), (.rax, addS (.var 98) (mulS (.var 98) (.lit 8)))] (blkW ++ selW ++ eqW) [8]
-    [(formAddr s, 9, 0)]
+  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)] [(.r13, .var 98)] (selW ++ eqW) [8] [(formAddr s, 9, 0)] [9]
 
 /-- The coefficient's factors `eq_hi`'s products need (`192`, `144`, `160`, ghosts 114 to 119) and the form's
 address (`96`, ghost 120). -/

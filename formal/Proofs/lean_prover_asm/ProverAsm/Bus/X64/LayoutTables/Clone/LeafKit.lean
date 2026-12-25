@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Clone
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize load_word)
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize)
 open ProverAsm.Bus.X64.LayoutOf (DyingNext.zext16 DyingNext.cmp_ult DyingNext.cmp_eq DyingNext.and_self)
 
 set_option Elab.async false
@@ -38,17 +38,6 @@ theorem size_leaf' {d : DataMem} {par : Option (BitVec 64 × Nat)} {a : BitVec 6
     edges = [] := by
   rw [NodeAt.eq_def] at hn
   exact hn.2.2.2.2.1 rfl
-
-/-- A word of two bytes from its bytes. -/
-theorem word16_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 16)
-    (h : ∀ t < 2, d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t)) :
-    WordAt d a 2 v := by
-  refine ⟨fun t ht => by rw [h t ht]; rfl, ?_⟩
-  unfold wordOf
-  rw [show List.range 2 = [0, 1] from rfl]
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, h 0 (by decide),
-    h 1 (by decide), Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
-  omega
 
 /-- **A two-byte word a leaf wrote**: the literal `v` at `o` of region `r`. -/
 theorem word16_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)

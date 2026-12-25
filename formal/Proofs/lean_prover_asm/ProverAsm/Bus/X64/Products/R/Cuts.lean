@@ -20,7 +20,8 @@ The cuts:
 
 - `rt` (1207): `R`'s entry (`BL`'s exit), the words of `bl` but the tree 3 at 128, and the layers'
   `Vec`s;
-- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`);
+- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`; born, as
+  every region in a layer's block: the runtime's at the entry, or a `Leaves`' block);
 - `R.hd2` (1223): the roots too (own regions 3 to 5, read-only, at their pointers);
 - `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (own region 0, ghost 3, at
   `64(%rsp)`);
@@ -47,10 +48,15 @@ namespace R
 
 open E
 
-/-- `bl`'s words over ghosts (not the `Leaves`' loads at 328, 1200, 1208, 2304: a cut's words are
-checked over ghosts) but the tree, 3 after the layers' loop. -/
+/-- `bl`'s words but the tree, 3 after the layers' loop. -/
 def wR : List Write :=
-  wB.filter (fun w => w.off ∉ [128, 328, 1200, 1208, 2304]) ++ [⟨8, 128, 8, .lit 3⟩]
+  wB.filter (fun w => w.off ≠ 128) ++ [⟨8, 128, 8, .lit 3⟩]
+
+/-- The clones of the `ones`, which `RET` frees: their lengths (ghosts 420 to 422) at 1208, 1200,
+2304 and their blocks (ghosts 28, 38, 39) at 1720, 480, 632. -/
+def wClones : List Write :=
+  [⟨8, 1208, 8, n0⟩, ⟨8, 1200, 8, n1⟩, ⟨8, 2304, 8, n2⟩, ⟨8, 1720, 8, .var 28⟩, ⟨8, 480, 8, .var 38⟩,
+    ⟨8, 632, 8, .var 39⟩]
 
 /-- The nine words from `o` over the ghosts from `g`. -/
 def nine (o g : Nat) : List Write := (List.range 9).map fun k => ⟨8, o + 8 * k, 8, .var (g + k)⟩
@@ -78,7 +84,7 @@ def hdA : List (Sym × Nat × Int) := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hd
 
 def hd : Cut2 :=
   cut3 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp) (rs := hdR)
-    (al := hdA) (ro := [own 0, own 1, own 2])
+    (al := hdA) (ro := [own 0, own 1, own 2]) (born := [own 0, own 1, own 2])
 
 /-- The roots too (own regions 3 to 5, at the `Vec`s' pointers, new: their bases are loads from
 `hd`'s regions at the edge). -/
@@ -87,7 +93,7 @@ def hd2 : Cut2 :=
     (rs := hdR ++ [(132, 24), (133, 24), (134, 24)])
     (al := hdA ++ [(.load (own 0) 8 8, own 3, 0), (.load (own 1) 8 8, own 4, 0),
       (.load (own 2) 8 8, own 5, 0)])
-    (ro := [own 0, own 1, own 2, own 3, own 4, own 5])
+    (ro := [own 0, own 1, own 2, own 3, own 4, own 5]) (born := [own 0, own 1, own 2, own 3, own 4, own 5])
 
 /-- The `ProverState` (own region 0, ghost 3), `64(%rsp)` its pointer. -/
 def psR : List (Nat × Nat) := [(3, 288)]
@@ -97,6 +103,7 @@ def psA : List (Sym × Nat × Int) := [(.var 3, own 0, 0)]
 /-- The roots copied (at 672 all but tree 2's last lane, at 2720 all). -/
 def cp : Cut2 :=
   cut3 1259 [(.r15, c59)] (wR ++ (nine 672 135).take 8 ++ wCp ++ wRoots) (rs := psR) (al := psA)
+    (ret := 1280)
 
 /-- The first push's lanes: the root of tree 0 in RBX, R14, R15. -/
 def lanes0 : List (Reg64 × Sym) := [(.r13, c59), (.rbx, .var 135), (.r14, .var 136), (.r15, .var 137)]
@@ -114,15 +121,15 @@ def cnt : Sym := .var 144
 def dx (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
   cut3 i ((.r12, .var 3) :: lanes) w (rs := psR) (al := psA)
 
-/-- The lane store: RDI the count, `4 c < 13`. -/
-def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
-  let c := cut3 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA)
+/-- The lane store: RDI the count, `4 c < 13`; `ret` the return of `do_reserve_and_handle`. -/
+def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) (ret : Nat) : Cut2 :=
+  let c := cut3 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA) (ret := ret)
   { c with bounds := c.bounds ++ [(.bin .shl .W64 cnt (.lit 2), 13)] }
 
 def dx0 : Cut2 := dx 1280 lanes0 (wR ++ wCp ++ wRoots)
-def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots)
+def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots) 8841
 def dx2 : Cut2 := dx 1319 lanes2 wPush
-def ln2 : Cut2 := ln 1320 lanes2 wPush
+def ln2 : Cut2 := ln 1320 lanes2 wPush 8849
 
 /-- The proof's bytes' end, `ptr + len` of `240(ps)`, the length ghost 145. -/
 def tail : Sym := .bin .add .W64 (.load (own 0) 248 8) (.var 145)
@@ -133,14 +140,18 @@ def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut3 i lanes wPush (rs 
 def rv0 : Cut2 := rv 8841 lanes0
 def rv2 : Cut2 := rv 8849 lanes2
 
-/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`). -/
-def push (i g : Nat) (lanes : List (Reg64 × Sym)) : Cut2 :=
+/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`, born:
+in the proof's block, the caller's or one `do_reserve_and_handle` handed out); `ret` the return of
+the next push's `duplex`. -/
+def push (i g : Nat) (lanes : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
   cut3 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
+    (born := [own 1]) (ret := ret)
 
-/-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics. -/
+/-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics'
+calls of stop entries (`panicSites`). -/
 def stops : List Nat :=
   [1221, 1223, 1259, 1281, 1298, 1320, 1335, 1358, 1401, 8841, 8849,
-    8787, 8805, 8811, 9052, 9055]
+    8792, 8809, 8816, 9061]
 
 end R
 
@@ -152,7 +163,7 @@ def rt : Cut2 := cut3 1207 [(.r15, c59)] (wR ++ nine 672 120)
 
 open R in
 /-- **`LH`'s first head** (`.LBB384_162`, directive 1298): the root of tree 0's push. -/
-def push0 : Cut2 := push 1298 146 lanes0
+def push0 : Cut2 := push 1298 146 lanes0 1319
 
 open R in
 /-- **`LH`'s second head** (`.LBB384_167`, directive 1335): the root of tree 2's push. -/

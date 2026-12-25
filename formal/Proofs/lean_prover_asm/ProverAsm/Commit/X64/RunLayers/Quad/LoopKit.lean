@@ -417,6 +417,17 @@ theorem to_rsD (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     · exact (ha8 3 (by decide)).trans (hbase 3 (by decide)).symm
   · exact G11_of hG hlow
 
+/-- **What a walk from a cut with the rows' chunks of `w` lanes at lane `c` accesses is within `Rd` and `Wr`**. -/
+theorem inX {tr : StepRel} [hU : QuadRun tr S a m0] (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {X : List (Nat × Nat)} (hrs : A.rs = rs13 ++ X) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) {w : Nat} {s : Bool}
+    (hX : ∀ x ∈ X.zipIdx, x.1.2 = 8 * w ∧ x.1.1 = 64 + x.2 ∧
+    (x.2 < 4 ∨ (s = true ∧ 4 ≤ x.2 ∧ x.2 < 8 ∧ 13 + x.2 ∈ A.ro)))
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hG : G11 a m0 g) {i c : Nat} (hi : i < a.q)
+    (hc : c + w ≤ a.n) (hw : 0 < w) (hch : ChunkG a g i c) (hsrc : s = true → SrcG a g i c) : A.In hU.Rd hU.Wr g :=
+  rows_in (b0 := 64) (s := s) h hS R13_ok (rsX_R (B := A.toCut) hrs hA.fixed.base_eq
+    ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) rfl hro hi hc hw hX hch hsrc
+
 omit [Host] in
 /-- **A twiddle the code tests zero** (ghost `29 + j`): it is zero. -/
 theorem tws_zero {g : Nat → BitVec 64} {j : Nat} (hg : g (29 + j) = (a.tws.getD j 0).lane.toBitVec)

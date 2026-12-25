@@ -185,11 +185,11 @@ theorem a_fmt (hfmt : FormatSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPr
     (fun σ _ hrt _ _ _ _ _ _ => hPc σ hrt) (fun s hat => ⟨s, [], [], hat, by rw [List.nil_append, List.nil_append],
       fun j hj b sz hb i hi => by simpa using hbl s hat j hj b sz hb i hi,
       fun σ d2 hq => ?_⟩) (Q := fun _ => True) (fun _ => trivial)
-  obtain ⟨σ', b, hpost, hstr, hNB, hno, hdf2⟩ := hq
+  obtain ⟨σ', b, hpost, hstr, hNB, hno, hdf2, hhk⟩ := hq
   refine ⟨σ', b.block 1, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], b.block 1, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b' hb i hi => ((hNB.1 b' hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2,
+    fun b' hb i hi => ((hNB.1 b' hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk,
     fun _ hat2 => ⟨⟨s.cols, s.names, s.pend ++ [b]⟩, ⟨hat2.1, by simp [hat2.2.1], fun i h h' => ?_,
       fun q hq => by cases hq⟩, ?_⟩⟩
   · simp only [List.length_append, List.length_singleton] at h h'

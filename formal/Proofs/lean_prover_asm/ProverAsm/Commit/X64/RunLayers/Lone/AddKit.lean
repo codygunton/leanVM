@@ -459,6 +459,27 @@ theorem place (h : LonePre S a m0) {j c m : Nat} (hj : j < a.half) (hcm : c + m 
     rw [hu]; exact toNat_add_ofNat _ _ (by omega)
   refine ⟨et, eu, ?_, ?_, ?_⟩ <;> omega
 
+/-- **What a walk from a loop's cut accesses is within `Rd` and `Wr`**: `R13`'s regions, then two chunks of `m`
+lanes of the block's rows `j` and `half + j`. -/
+theorem in_two {tr : StepRel} [hU : LoneRun tr S a m0] (h : LonePre S a m0) (hS : 400 ≤ S) {B : Cut2}
+    {g : Nat → BitVec 64} {t u : BitVec 64} {w : Nat} (hR : B.regions g = R13 a m0 ++ [(t, w), (u, w)])
+    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ B.ro) {j c m : Nat} (hj : j < a.half) (hcm : c + m ≤ a.n)
+    (hw : 0 < m ∧ w = 8 * m) (ht : t = a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)))
+    (hu : u = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c))) : B.In hU.Rd hU.Wr g := by
+  obtain ⟨hm, rfl⟩ := hw
+  obtain ⟨-, -, h1, h2, h3⟩ := place h hj hcm hm ht hu
+  refine cut_in h hS R13_ok fun r b n hr => ?_
+  rw [hR] at hr
+  by_cases hr13 : r < 13
+  · rw [List.getElem?_append_left (by simp [R13, R10]; omega)] at hr
+    exact .inl ⟨hr, hro r hr13⟩
+  · rw [List.getElem?_append_right (by simp [R13, R10]; omega)] at hr
+    refine .inr (.inl ?_)
+    match r - (R13 a m0).length, hr with
+    | 0, hr => cases hr; omega
+    | 1, hr => cases hr; omega
+    | _ + 2, hr => cases hr
+
 omit [Host] in
 /-- Two words equal as numbers below `2 ^ 64`. -/
 theorem ofNat_beq {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :

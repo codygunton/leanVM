@@ -141,10 +141,10 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   (hm.sameOutside_within hA.wf hw a fun hl => xa_off h ha (scratchRet_of_scratch
     (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
 
-/-- **From the entry to `c4`**, under any step relation that takes the steps within `absorb`'s accesses. The
+/-- **From the entry to `c4`**, under any step relation that takes `absorb`'s own steps up to the claim (`LiftL`). The
 zero row's panic (`wEP`) is unreachable: the row's bytes are positive (`LeafOk`). -/
 theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftL S m0 tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
     Eventually tr (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
@@ -217,7 +217,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [gOf, hσ]
     show (BinOp.apply .shl .W64 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 2) (BitVec.ofNat 64 3)).toNat = _
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
-  have hin := cut_inRo h hS hA rfl rfl
+  have hin := cut_inLRo h hS hA rfl rfl
   refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (wEntryRo.trans wEntry) ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨_, hcP, _⟩ => absurd hcP.1 fun h0 => by
       -- the zero row's panic: the row's bytes are positive (`LeafOk`)
@@ -286,7 +286,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     Eventually (step1 Host.exe) (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  aentry_stepR lift_step1 hp h hS
+  aentry_stepR liftL_step1 hp h hS
 
 end
 

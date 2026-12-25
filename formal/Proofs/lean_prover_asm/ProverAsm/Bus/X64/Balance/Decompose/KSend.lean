@@ -300,7 +300,7 @@ theorem PSideG.send (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     refine (hkeep p (entry_not_ownW hrt0 hmp hno hpbI) (by rw [hin0 p hp]; exact hmp) hsc fun hc => ?_).1.trans
       (hin0 p hp)
     rcases hc with hc | hc | hc
-    · obtain ⟨hreg, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+    · obtain ⟨hreg, -⟩ := pre_input h hp
       rw [h30] at hc
       exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hc⟩
     · rcases hpb p hc with hc | hc | hc

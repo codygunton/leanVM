@@ -52,9 +52,10 @@ def After311 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **One lane on the add path.** -/
-theorem c311_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c311_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st) :
-    Eventually (step1 Host.exe) (After311 k S a m0 (μ311 a g)) st := by
+    Eventually tr (After311 k S a m0 (μ311 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, j, hj, c, hrow, hc4, hcn, h81, h80, h78, h79, h72, h73,
     hrows⟩ := hA.p
   have hn4 : 4 * (a.n / 4) ≤ a.n := Nat.mul_div_le _ _
@@ -95,7 +96,8 @@ theorem c311_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     subst hb
     simp only [Bool.not_eq_false', decide_eq_true_eq]
     omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w311
+  refine At2.walkR hU.lift hp hA (in_two h hS hRA (by decide) hj (m := 1) (by omega) (by decide) e72 e73)
+    (cuts := cuts) (jt := jumpTable code) w311
     ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     trivial⟩

@@ -68,18 +68,6 @@ theorem not_built (hB : Built rt σ0 m0 σ d h t xs) {p : BitVec 64}
   (built_byte hB hp).1.elim ho fun hu => by
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
 
-omit [Kraken.Labels] in
-theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_right _ hb, hr⟩
-
-omit [Kraken.Labels] in
-theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_left _ hb, hr⟩
-
 /-- **The copy across memory that changed off its blocks**, the runtime as it was. -/
 theorem Built.frame (hB : Built rt σ0 m0 σ d h t xs) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
@@ -253,7 +241,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩, fun p hp ho => ?_,
     fun p hp => (hrt.2 p hp).elim .inl .inr, r0, r8, r16, hnode, hent, hperm,
     ⟨fun b hb => ⟨(hnew b hb).1, (hnew b hb).2.1, fun i hi => ⟨((hnew b hb).2.2 i hi).1.imp id .inl,
-      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf⟩
+      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf, hrt.hole⟩
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := p) (n := 24)
       (by unfold InRange at hp; rw [BitVec.toNat_sub] at hp
           have := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.1 _ List.mem_cons_self).1.1

@@ -536,7 +536,7 @@ theorem Call.Mid.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz
     c.Mid f d' := by
   obtain ⟨σ', lines', hD, hH, hit, hw, hro⟩ := hm
   have hX := fun q ↦ h.walkW (q := q) h17 h8
-  exact ⟨σ', lines', hD.keep h hk hs hX, hD.heap_keep h hH hk hs hX, Call.it_walk h h17 h8 hs hit,
+  exact ⟨σ', lines', hD.keep h hH hk hs hX, hD.heap_keep h hH hk hs hX, Call.it_walk h h17 h8 hs hit,
     Call.WinAt.walk h h17 h8 hs hw, hro.walk h h17 h8 hs⟩
 
 /-- **At a return**, the memory survives a walk's writes. -/
@@ -544,7 +544,7 @@ theorem Call.Ends.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fs
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) (he : c.Ends d) : c.Ends d' := by
   obtain ⟨bs, σ', lines', hD, hH, hB, hw, hit⟩ := he
   have hX := fun q ↦ h.walkW (q := q) h17 h8
-  exact ⟨bs, σ', lines', hD.keep h hk hs hX, hD.heap_keep h hH hk hs hX, hB, Call.WinAt.walk h h17 h8 hs hw,
+  exact ⟨bs, σ', lines', hD.keep h hH hk hs hX, hD.heap_keep h hH hk hs hX, hB, Call.WinAt.walk h h17 h8 hs hw,
     Call.it_walk h h17 h8 hs hit⟩
 
 /-- The message's words are off `transform`'s stack and the source. -/
@@ -620,7 +620,7 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
     -, -, -, -, -, -, -, -, hIDP, -, -, -, -⟩ := h.pre
   have hX : ∀ q, InRange (rspOf c.m0 - BitVec.ofNat 64 fsz) fsz q → scratch c.m0 c.S q ∨ c.Wr q :=
     fun q hq ↦ .inl (h.frame_scratch hq)
-  have hD := h.doneAt_start.keep h hk hfr hX
+  have hD := h.doneAt_start.keep h h.heap_start hk hfr hX
   refine ⟨c.σ, c.sc.lines, hD, h.doneAt_start.heap_keep h h.heap_start hk hfr hX, ?_, fun r hr l hl i hi ↦ ?_,
     fun q hq ↦ hfr _ fun hs ↦ (h.ro_apart hq).1 (h.frame_scratch hs)⟩
   · refine hIDP.2.2.2.2.of_agree fun i hi ↦ ?_

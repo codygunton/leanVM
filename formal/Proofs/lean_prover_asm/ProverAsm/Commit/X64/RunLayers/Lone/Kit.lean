@@ -82,6 +82,27 @@ theorem R13_ok [Kraken.Labels] {a : LoneArgs} {m0 : MachineData} :
       or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [offs]
 
+/-- **A step relation the lone-layer closure's run goes under** (`Under`), its accesses those of its precondition. -/
+abbrev LoneRun [Host] (tr : StepRel) (S : Nat) (a : LoneArgs) (m0 : MachineData) : Type :=
+  Under tr S a.blk (8 * a.be) a.self a.N (offs a) (a.src.map fun p => p.1 + BitVec.ofNat 64 (8 * a.start)) m0
+
+/-- **The closure's contract as a call of a run under `tr`**, where `Rd` and `Wr` hold what it accesses. -/
+def LoneIn [Host] (tr : StepRel) (Rd Wr : BitVec 64 → Prop) (label : Label) (S : Nat) : Prop :=
+  ∀ (a : LoneArgs) (m : MachineData), LonePre S a m →
+    Foot S a.blk (8 * a.be) a.self a.N (offs a) (a.src.map fun p => p.1 + BitVec.ofNat 64 (8 * a.start)) m Rd Wr →
+    Eventually tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LonePost S a m st.data) ∨ AtStop st)
+      ⟨m, Kraken.label! label⟩
+
+/-- The closure's contract, for the machine's step. -/
+theorem LoneIn.of [Host] {Rd Wr : BitVec 64 → Prop} {label : Label} {S : Nat} (h : LoneSpec label S) :
+    LoneIn (step1 Host.exe) Rd Wr label S := fun a m hm _ => h a m hm
+
+/-- What a walk from a cut with `R13`'s regions accesses is within `Rd` and `Wr`. -/
+theorem in13 [Host] {tr : StepRel} {S : Nat} {a : LoneArgs} {m0 : MachineData} [hU : LoneRun tr S a m0]
+    (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2} {g : Nat → BitVec 64} (hR : A.regions g = R13 a m0)
+    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) : A.In hU.Rd hU.Wr g :=
+  setup_in h hS R13_ok hR rfl hro
+
 /-- The regions `R13`: off the stack, the pushes' frame or the frame. -/
 theorem R13_cases [Kraken.Labels] {a : LoneArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}
     (h : (R13 a m0)[r]? = some x) :

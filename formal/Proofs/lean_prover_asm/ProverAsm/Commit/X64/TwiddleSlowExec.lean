@@ -195,6 +195,11 @@ sym_part l16 := exec b14 S16
 
 public section
 
+/-- The block writes nothing: it runs too with the bytes it reads read-only. -/
+theorem l16_ro : exec b14 { S16 with roRegions := [0] } = some ({ l16.out with roRegions := [0] }, l16.exit) ∧
+    l16.out.roRegions = [] := by
+  decide +kernel
+
 theorem l16_exit : l16.exit = .cond (.not (.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.lit 16) (.reg .r14))))
     label_11 := by decide +kernel
 
@@ -314,6 +319,11 @@ sym_part p19 := exec b19 S19
 
 public section
 
+/-- The block writes nothing: it runs too with the bytes it reads read-only. -/
+theorem l4_ro : exec b18 { S18 with roRegions := [0] } = some ({ l4.out with roRegions := [0] }, l4.exit) ∧
+    l4.out.roRegions = [] := by
+  decide +kernel
+
 theorem l4_exit : l4.exit = .cond (.not (.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.lit 4) (.reg .r14))))
     label_15 := by decide +kernel
 
@@ -374,6 +384,11 @@ theorem p23_exit : p23.exit = .cond (.not (.cmp .bit .W64 (.reg .rdx) (.reg .rcx
 theorem p23_regs : ∀ r ∈ allRegs, p23.out.reg r = some (.reg r) := by decide +kernel
 
 theorem p23_mem : p23.out.mem = [] := by decide +kernel
+
+/-- The block writes nothing: it runs too with the bytes it reads read-only. -/
+theorem p24_ro : exec b24 { S24 with roRegions := [0] } = some ({ p24.out with roRegions := [0] }, p24.exit) ∧
+    p24.out.roRegions = [] := by
+  decide +kernel
 
 theorem p24_exit : p24.exit = .jump label_20 := by decide +kernel
 

@@ -63,8 +63,8 @@ theorem Call.seg_tp {St Sw : Nat} (hk : Placed code k) (h : Pre c)
       unfold InRange at h ⊢
       omega) fun _ h ↦ h
 
-/-- **`transform` meets its contract**, `transform_spec` with the transpose's, the gathered passes' and
-`with_message`'s segments proved. -/
+/-- **`transform` meets its contract at the entries that meet `E`**, `transform_spec` with the transpose's, the
+gathered passes' and `with_message`'s segments proved. -/
 theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {off : Nat}
     {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hd : DrainSpecRaceFree rt (tlmStack St) cell off) (hs : TlmSpec rt St tb off) (hw : FutexWakeSpec Sw)
@@ -83,13 +83,15 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     (hres : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
     (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
     (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
-    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true →
+    {E : ProverAsm.Contract.Commit.TransformEntryPred}
+    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → c.plan.fusesRows = true →
       SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
-    (hho : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417)
+    (hho : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E →
+      SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell tb off) :
-    TransformSpec rt S Ss cell tb off := by
-  refine transform_spec hk htls hplt hSr hrep (fun c hp hc ↦ ⟨?_, ?_,
-    seg_withMessage fun _ _ h ↦ baseF_926 h.1, ?_, hho c hp hc⟩)
+    ProverAsm.Contract.Commit.TransformSpecAt E rt S Ss cell tb off := by
+  refine transform_spec hk htls hplt hSr hrep (fun c hp hc hE ↦ ⟨?_, ?_,
+    seg_withMessage fun _ _ h ↦ baseF_926 h.1, ?_, hho c hp hc hE⟩)
   · obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
     exact Call.seg_tp hk hp (by rw [hrt, hcell, hoff]; exact hd) (by rw [hrt, htb, hoff]; exact hs) hw
       (by rw [hS]; exact hSd) (by rw [hS]; exact hSw)
@@ -109,7 +111,7 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
         (fun h' ↦ by rw [hf] at h'; cases h') (fun _ _ h' ↦ False.elim h') (fun _ h' ↦ False.elim h')
         (fun _ ↦ hc.composes.1) hc.composes.2 (fun _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
         (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
-    · exact hdpF c hp hc hf
+    · exact hdpF c hp hc hE hf
 
 end
 

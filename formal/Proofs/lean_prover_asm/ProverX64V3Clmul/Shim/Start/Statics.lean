@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.RelJt
 public import ProverX64V3Clmul.Shim.ProgramNew.Contract
 public import ProverX64V3Clmul.Shim.DecodeOp.Leaf
 public import ProverAsm.Runtime.HashTable
@@ -27,16 +28,7 @@ open ProverAsm.Statement.Commit.X64 (RegionsApart)
 
 @[expose] public section
 
-/-! ## Jump tables -/
-
-/-- **A relative jump table** at `jt` (`.long target - jt`, rustc's), its `j`th `i32` the offset of
-`targets[j]`'s address from the table. -/
-def RelJtAt [Kraken.Labels] (d : DataMem) (jt : Label) (targets : List Label) : Prop :=
-  let t := (Kraken.label! jt).toBitVec
-  Mapped d t (4 * targets.length) ∧ NoWrap t (4 * targets.length) ∧
-    ∀ j (h : j < targets.length), ∃ v : BitVec 32,
-      BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
-      t + v.signExtend 64 = (Kraken.label! targets[j]).toBitVec
+/-! ## Jump tables (`RelJtAt`, `Shim/RelJt.lean`) -/
 
 /-- `core::ptr::drop_glue::<HashMap<u32, Vec<RHint>>>`'s jump table on an `RHint`'s tag. -/
 def hintsJtLabel : Label := ".LJTI11_0"

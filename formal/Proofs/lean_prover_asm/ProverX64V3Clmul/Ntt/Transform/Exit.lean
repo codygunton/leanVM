@@ -10,7 +10,7 @@ Two leaves return: `c1160`'s when `0 < deep_start < log_d` (the deep pass deferr
 `ret1160`), and `c1417`'s after the hand-over (`w1417`). Each writes the result's words (`ResW`) and
 pops the frame (`exitOk`). `Call.ret_leaf`: such a leaf, from a cut whose fact's phase-memory part
 gives the dispatches' facts, the sink's blocks and the window's final rows (`Call.Ends`, `PMExit`),
-returns in `TransformPost` (`Call.DoneAt.post`).
+returns in `TransformPostAt` (`Call.DoneAt.post`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -38,10 +38,10 @@ def Call.Lands (c : Call) (k : Nat) (PM : PMem) (A : Cut2) (s : MachineState) : 
 def Call.Ret1160 (c : Call) (k : Nat) (PM : PMem) (s : MachineState) : Prop :=
   ∃ g st, c.AtF k PM c1160 g st ∧ ret1160.Holds (c1160.envAt k g st.data) k s
 
-/-- **The return** in `TransformPost`. -/
+/-- **The return** in `TransformPostAt`. -/
 def Call.Ret (c : Call) (s : MachineState) : Prop :=
   s.pc = retOf c.m0 ∧ rspOf s.data = rspOf c.m0 + 8#64 ∧
-    TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 s.data
+    ProverAsm.Contract.Commit.TransformPostAt c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 s.data
 
 end
 
@@ -150,7 +150,7 @@ theorem lim_res (hp : Pre c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     omega
 
 /-- **A return leaf**, from cut `A` past `c842` with its fact, writing the result's words (`ResW`): with what the
-dispatches did by then (`Call.Ends`), the return in `TransformPost`. -/
+dispatches did by then (`Call.Ends`), the return in `TransformPostAt`. -/
 theorem Call.ret_leaf (hp : Pre c) {A : Cut2} {g : Nat → BitVec 64} {st s : MachineState} {S : SState}
     (hA : c.AtF k PM A g st) (hr0 : A.rs[0]? = some (17, fsz + 8))
     (hr4 : A.rs[4]? = some (Reg64.rdi.idx, 48)) (hi : 842 < A.i)

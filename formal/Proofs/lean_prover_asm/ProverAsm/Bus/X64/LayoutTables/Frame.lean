@@ -411,7 +411,7 @@ theorem rtOk_leaf (hC : Ctx rt F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) →
       n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i)) :
     RtOk rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl)
     (fun a h => (lim_ok hC hstd hl hrt hblk a h).1)
     (fun l hl' t ht h => (lim_ok hC hstd hl hrt hblk _ h).2 l hl' t ht rfl)
 
@@ -505,9 +505,9 @@ theorem callee_rtPre (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtSt
 /-- The runtime after a `malloc`: its invariant and live blocks, and what it owns, the entry's, what
 was not data memory then. -/
 theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) :
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
     RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩
   rcases hpost.2.2.2.2.1 a h with h | h | h
   · exact hrt.2 a h
   · exact .inr (unm_of_kept hk0 h)

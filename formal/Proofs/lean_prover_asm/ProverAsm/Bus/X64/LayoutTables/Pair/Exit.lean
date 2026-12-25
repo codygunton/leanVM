@@ -135,7 +135,7 @@ theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc t2_exit
   have hheap' := (hheap.swap.push (ys := NativeRustcX64.bytesOf m0.dmem (reg m0 .rdx) 24)
-    (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+    (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl) (fun a ha => ?_)
     (by rw [hxL]; simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
         show _ ≤ 24 * (g 24).toNat; omega)
     (by
@@ -186,7 +186,7 @@ theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     ⟨u24, by rw [off, off, addr_add]; exact u32, by rw [off, off, addr_add]; exact u40, hlt2, hcap hL, hL.2.1,
       hL.2.2.1⟩,
     hP.1, hL.1, hP.2.2.2.2.2, hL.2.2.2.2.2, fun x hx => ?_, swapLive_end hpre hperm, .inr (handed_end hpre hP),
-    .inr (handed_end hpre hL), fun p ⟨r, hr, hin⟩ => ?_, hm.df.trans hdf⟩)
+    .inr (handed_end hpre hL), fun p ⟨r, hr, hin⟩ => ?_, hm.df.trans hdf, hrt.hole⟩)
   · -- what changed
     have hx : ∀ {a}, (σX σ0 bP bL).own a ∨ Unm m0 a →
         σ0.own a ∨ scratch m0 S a ∨ (InRange (reg m0 .rdi) 48 a ∨ InRegions (bP.block 24 ++ bL.block 24) a) ∨

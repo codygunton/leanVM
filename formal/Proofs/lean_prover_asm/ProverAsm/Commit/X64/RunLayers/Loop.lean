@@ -275,6 +275,27 @@ theorem fresh_lp (h : pre S a m0) (hS : smin ≤ S) (hRok : RegOk fsz m0 (offs a
         unfold Apart at hap
         omega
 
+/-- **What a walk from a loop cut accesses is within `Rd` and `Wr`**: the setup's regions, read-only but the frames,
+then ranges of the block, or read-only ranges of the source's block. -/
+theorem lp_in {tr : StepRel}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) ((src a).map fun p => (shape a).srcBlk p.1) m0]
+    (h : pre S a m0) (hS : smin ≤ S) (hRok : RegOk fsz m0 (offs a) R) {B : Cut2} {g : Nat → BitVec 64}
+    {L : List (BitVec 64 × Nat)} (hR : B.regions g = R ++ L) {nR : Nat} (hnR : R.length = nR)
+    (hro : ∀ r < nR, r ≠ 0 → r ≠ 4 → r ∈ B.ro)
+    (hcls : ∀ r b n, nR ≤ r → (B.regions g)[r]? = some (b, n) →
+      ((blk a).toNat ≤ b.toNat ∧ b.toNat + n ≤ (blk a).toNat + 8 * be a) ∨
+      (r ∈ B.ro ∧ ∃ p len, src a = some (p, len) ∧
+        ((shape a).srcBlk p).toNat ≤ b.toNat ∧ b.toNat + n ≤ ((shape a).srcBlk p).toNat + 8 * be a)) :
+    B.In hU.Rd hU.Wr g := by
+  refine cut_in h hS hRok fun r b n hr => ?_
+  by_cases hrn : r < nR
+  · exact .inl ⟨by rw [← R_get hR (hnR ▸ hrn)]; exact hr, hro r hrn⟩
+  · refine .inr ((hcls r b n (by omega) hr).imp id fun ⟨hr', p, len, hs, h1, h2⟩ => ⟨hr', fun i hi => ?_⟩)
+    obtain ⟨hsnw, -⟩ := src_facts h hs
+    refine hU.foot.src _ (by rw [hs]; rfl) _ ?_
+    rw [inRange_iff hsnw, toNat_add_ofNat _ _ (by omega)]
+    omega
+
 /-- **The rows' chunks of `w` words at lane `c` as a loop cut's new regions**: the block's rows',
 born and writable, from region `m`; the source's, read-only, from region `m + k`. -/
 theorem fresh_chunks (h : pre S a m0) (hS : smin ≤ S) (hRok : RegOk fsz m0 (offs a) R) {B : Cut2}
@@ -314,6 +335,44 @@ theorem fresh_chunks (h : pre S a m0) (hS : smin ≤ S) (hRok : RegOk fsz m0 (of
         omega
       · exact absurd hro2' hro2
     · exact absurd hro' hro1
+
+/-- **What a walk from a cut whose regions are the setup's and the rows' chunks accesses is within `Rd` and `Wr`**:
+the cut's own templates `X` name the ghosts `b0 + j` of the block's rows, then, with a source, those of its rows,
+read-only. -/
+theorem rows_in {tr : StepRel}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) ((src a).map fun p => (shape a).srcBlk p.1) m0]
+    (h : pre S a m0) (hS : smin ≤ S) (hRok : RegOk fsz m0 (offs a) R) {B : Cut2} {g : Nat → BitVec 64}
+    {X : List (Nat × Nat)} (hR : B.regions g = R ++ X.map fun p => (g p.1, p.2)) {nR : Nat} (hnR : R.length = nR)
+    (hro : ∀ r < nR, r ≠ 0 → r ≠ 4 → r ∈ B.ro) {i c w b0 : Nat} {s : Bool}
+    (hi : i < (shape a).q) (hc : c + w ≤ (shape a).n) (hw : 0 < w)
+    (hX : ∀ x ∈ X.zipIdx, x.1.2 = 8 * w ∧ x.1.1 = b0 + x.2 ∧ (x.2 < (shape a).k ∨
+      (s = true ∧ (shape a).k ≤ x.2 ∧ x.2 < 2 * (shape a).k ∧ nR + x.2 ∈ B.ro)))
+    (hch : ∀ j < (shape a).k, g (b0 + j) = (shape a).row j i + BitVec.ofNat 64 (8 * c))
+    (hsrc : s = true → ∃ p len, src a = some (p, len) ∧ ∀ j < (shape a).k,
+      g (b0 + (shape a).k + j) = (shape a).srow p j i + BitVec.ofNat 64 (8 * c)) : B.In hU.Rd hU.Wr g := by
+  have hnw := blk_nw h
+  have hin : ∀ j < (shape a).k, 8 * ((j * (shape a).q + i) * (shape a).n + c) + 8 * w ≤ 8 * be a :=
+    fun j hj => by rw [← hB.be_eq]; exact Shape.chunk_in hi hj hc hw
+  refine lp_in h hS hRok hR hnR hro fun r b n hr hb => ?_
+  rw [hR, List.getElem?_append_right (by omega), hnR, List.getElem?_map] at hb
+  obtain ⟨⟨x, nx⟩, hx, he⟩ := Option.map_eq_some_iff.mp hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  obtain ⟨hn, hx0, hcl⟩ := hX ((x, nx), r - nR) (List.mem_zipIdx_iff_getElem?.mpr hx)
+  dsimp only at hn hx0 hcl ⊢
+  subst hn hx0
+  rcases hcl with hj | ⟨hs, hj, hj2, hro'⟩
+  · have := hin _ hj
+    left
+    rw [hch _ hj, Shape.row_chunk, hB.blk_eq, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · obtain ⟨p, len, hs, hsr⟩ := hsrc hs
+    obtain ⟨hsnw, -⟩ := src_facts h hs
+    have hj' : r - nR - (shape a).k < (shape a).k := by omega
+    have := hin _ hj'
+    refine .inr ⟨by rwa [Nat.add_sub_cancel' hr] at hro', p, len, hs, ?_⟩
+    rw [show b0 + (r - nR) = b0 + (shape a).k + (r - nR - (shape a).k) by omega, hsr _ hj', Shape.srow_chunk,
+      toNat_add_ofNat _ _ (by omega)]
+    omega
 
 omit hB in
 /-- **The block as at the entry**, at a cut whose regions are the setup's and whose writable bytes

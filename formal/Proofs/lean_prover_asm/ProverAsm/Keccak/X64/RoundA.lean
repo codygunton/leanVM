@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Keccak.X64.Rebase
 public meta import ProverAsm.Keccak.X64.Rebase
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
@@ -92,12 +91,12 @@ public theorem chainA : ∀ k < 11,
     (outA k).regions[1]? = some 192 ∧
     (∀ i < 22, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
     writesWithin (outA k) loopLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
-  by heavy_decide
+  by decide +kernel
 
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),
     NF.beq (toNF (outSym (outA k) j outLoc[i]))
       (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
-  by heavy_decide
+  by decide +kernel
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfA (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (i : Nat) (h : i < 25) :

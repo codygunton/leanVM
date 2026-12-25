@@ -5,6 +5,10 @@ public import ProverAsm.Contract.Bus.Lanes
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Contract
+public import Bridge.ProverAsm.Statement.Build.X64
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -54,6 +58,8 @@ namespace ProverAsm.Contract.Bus.Callees
 open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64
+open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs valueColumnRodata ValueColumnJtElf)
+open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr)
 
 /-! ## Labels -/
 
@@ -130,6 +136,58 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     UsizeAt d (off a 96) L.shape.mu ∧ UsizeAt d (off a 104) L.shape.nLanes ∧
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
+/-- All the read-only data `layout_of` and its callees read as bytes, but for `value_column`'s jump table (whose bytes
+depend on the labels): its own (`Build.X64.layoutOfTables`) and `verifier::layout::tables`' (`TablesPre`'s
+`clmulRodata`, `squareRodata`, `tablesRodata`, the `Flushes` methods' and `flushes_arith`'s constants
+`stateDerivedRodata`, `flushesRodata`, `flushesArithRodata`, and `keccak_f`'s round constants `keccakFTables`). -/
+def layoutOfRodata : List (Label × List UInt8) :=
+  Statement.Build.X64.layoutOfTables ++ clmulRodata ++ squareRodata ++ tablesRodata ++ stateDerivedRodata ++
+    flushesRodata ++ flushesArithRodata ++ Statement.Keccak.keccakFTables
+
+/-- **What `layout_of` and its callees read of the image**, with `S` bytes of stack, apart from the caller's
+`areas`: the read-only data (`layoutOfRodata`) at their labels, off the stack (`TablesAt`), none of it the
+runtime's; `tables()`' constants `1` and `g` (`ConstsAt`, apart from `areas`) and its two slice tables
+(`RefTableAt`: `KECCAK_HEAD`'s and the `JUMP` columns' names); the `dyn Table` vtables' `count_columns` slots
+(`TableCountVtablesAt`), the five vtables (`tableVtableSizes`) data memory, off the stack and none of them the
+runtime's; the rest of `TablesPre`'s image: `value_column`'s jump table (`valueColumnRodata`, none of it the
+runtime's) and its ELF facts (`ValueColumnJtElf`, an image fact that only the linked-host checks of the pinned image
+(F2) discharge), the slice tables `DEREF_COLUMNS`, `SET_COLUMNS`, `ARITH_COLUMNS`
+and `TOWER_LANES`, `KECCAK_HEAD`'s table ending strictly below `2 ^ 64`; `stack_offsets`' constant pools
+(`PoolsAt`, apart from `areas`). -/
+def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
+    Prop :=
+  Statement.TablesAt m S layoutOfRodata ∧
+    (∀ t ∈ layoutOfRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    ConstsAt σ S areas [(oneLabel, ProverAsm.Model.Layout.Verifier.eNew 1 0 0),
+      (genLabel, ProverAsm.Model.Layout.Verifier.eGen)] m ∧
+    RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
+    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
+    Statement.Build.X64.TableCountVtablesAt m.dmem ∧
+    (∀ v ∈ Statement.Build.X64.tableVtableSizes, Mapped m.dmem (addrOf v.1) v.2 ∧ OffStack m S (addrOf v.1) v.2 ∧
+      ∀ i < v.2, ¬ σ.own (off (addrOf v.1) i)) ∧
+    Statement.TablesAt m S valueColumnRodata ∧
+    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    ValueColumnJtElf ∧
+    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m ∧
+    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m ∧
+    RefTableAt σ S arithColumnsLabel (strRefs arithColumnNames) m ∧
+    RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m ∧
+    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64 ∧
+    PoolsAt σ S areas m
+
+/-- The regions `LayoutOfImage` reads: the read-only data, the vtables, `tables()`' two constants (24 bytes each)
+and its two slice tables (16 bytes a slice); `value_column`'s jump table, the four other slice tables and
+`stack_offsets`' constant pools. -/
+def layoutOfImageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  Statement.tableRegions layoutOfRodata ++ Statement.vtableRegions Statement.Build.X64.tableVtableSizes ++
+    [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
+      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)] ++
+    (Statement.tableRegions valueColumnRodata ++
+      [(addrOf derefColumnsLabel, 16 * derefColumnNames.length), (addrOf setColumnsLabel, 16 * setColumnNames.length),
+        (addrOf arithColumnsLabel, 16 * arithColumnNames.length),
+        (addrOf towerLanesLabel, 16 * towerLanesSlices.length)] ++
+      poolWords.map fun p ↦ (labelAddr p.1, 8 * p.2.length))
+
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
 natural numbers (`Bus.X64.LayoutOf.Bounds`):
@@ -142,12 +200,22 @@ natural numbers (`Bus.X64.LayoutOf.Bounds`):
   `1 << kappa` (`shlxq`, masked mod 64) and the stack's running sums over its `108` blocks stay below `2^43`.
 
 `layout_of` is called before `prove_execution` checks the stack's size against `MAX_STACKED_LOG`, so these are
-wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`). -/
+wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`).
+
+What `layout_of` and its callees read of the pinned image: the direction flag clear and RSP `8` modulo `16` (its
+frame is fixed, so it calls `verifier::layout::tables` at `TablesPre`'s alignment, assembly lines 111322 and
+111598); the read-only data (`layoutOfRodata`) at their labels, off the stack, none of it the runtime's;
+`tables()`' constants and slice tables (`TablesPre`'s `ConstsAt` and `RefTableAt`); the `dyn Table` vtables'
+`count_columns` slots (`TableCountVtablesAt`, called at line 111507), the vtables off the stack and none of them
+the runtime's; the rest of `TablesPre`'s image (`value_column`'s jump table and its ELF facts, the slice tables of
+`flushes_deref`, `flushes_set` and `flushes_arith`); `stack_offsets`' constant pools (`StackOffsetsPre`'s
+`PoolsAt`). -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
-    logBc ≤ 32 ∧ logMem ≤ 32 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
+    logBc ≤ 32 ∧ logMem ≤ 32 ∧ (∀ i (h : i < 6), rows[i] ≤ 2 ^ 30) ∧
+    m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ LayoutOfImage σ S [(reg m .rdi, 208), (reg m .rcx, 48)] m
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
 buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
@@ -159,12 +227,14 @@ def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : P
 /-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
 take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
-stack; the runtime given nothing (`NoGift`). -/
+stack; the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`, decision 11: its allocations hand out
+no byte of the hole); the direction flag clear. -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows) ∧ HoleKept m m' ∧
+    m'.df = false
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -189,7 +259,8 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
 
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
 fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
-only the old products' buffer may be freed. -/
+only the old products' buffer may be freed. The form's products' buffer `pp'` of `cap'` entries is the old one or
+regrown from it by `grow_one` (`Regrown`), live when not empty; its coefficients' buffer word is unchanged. -/
 def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
@@ -198,7 +269,11 @@ def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : 
     (∀ b ∈ σ.live, b ≠ (pp, 40 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 72),
       (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ∧
-    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f)
+    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f) ∧
+    (∃ (pp' : BitVec 64) (cap' : Nat), UsizeAt m'.dmem (off (reg m .rcx) 32) pp'.toNat ∧
+      UsizeAt m'.dmem (off (reg m .rcx) 24) cap' ∧ (cap' = 0 ∨ (pp', 40 * cap') ∈ σ'.live) ∧
+      Regrown S σ σ' 0 ProverAsm.Statement.Commit.X64.noLines m m' (pp, 40 * cap) (pp', 40 * cap')) ∧
+    wordOf m'.dmem (off (reg m .rcx) 8) 8 = wordOf m.dmem (off (reg m .rcx) 8) 8
 
 /-- **`accumulate_form`'s contract.** -/
 def AccumulateSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -218,7 +293,7 @@ def TCoordAt (d : DataMem) : BitVec 64 → ProverAsm.Model.Bus.Leaves.Coord → 
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ TCoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ TCoordsAt d p cs
 
 /-- The leaf builder's model's `Coord`s `cs` from `p`, 32 bytes each. -/
 def TCoordsAt (d : DataMem) : BitVec 64 → List ProverAsm.Model.Bus.Leaves.Coord → Prop
@@ -239,33 +314,54 @@ def TermAt (d : DataMem) (a : BitVec 64) (t : ProverAsm.Model.Bus.Leaves.Term) :
 def TermsAt (d : DataMem) (a p : BitVec 64) (ts : Array ProverAsm.Model.Bus.Leaves.Term) : Prop :=
   VecAt d a p ts.size ∧ ∀ i (h : i < ts.size), TermAt d (off p (48 * i)) ts[i]
 
-/-- `push_terms`'s entry state: the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI;
-`public` in RDX; the terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k`
-at R8. -/
+/-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read; the entry of
+`prove_balance`'s read-only data (`pushTermsTable_mem`). -/
+def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
+
+theorem pushTermsTable_mem : pushTermsTable ∈ balanceRodata := by decide
+
+/-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table. -/
+def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(addrOf pushTermsTable.1, 16), jumpTableRegion pushTermsJT pushTermsArms]
+
+/-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
+of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of locals and the callee's return
+address a level; its caller bounds the coordinates' height): the direction flag clear; the runtime at `σ`; the
+coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
+`public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
+terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
+data `pushTermsRodata` in place, none of the runtime's. -/
 def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧
+  let S' := S + 112 * c.height
+  m.df = false ∧ RtPre rt S' σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧ NoWrap (reg m .rdi) 32 ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → TCoordAt d (reg m .rdi) c) ∧
-    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧
+    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧ (∀ s ∈ c.publics, pub + s < 2 ^ 64) ∧
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
-    Regions σ m S [(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
+    Statement.TableDataAt m.dmem pushTermsTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
+    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
-/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer kept or grown
-into a fresh one; every other live block kept. The runtime does not own the terms' 24 bytes or the constant's:
-only the old terms' buffer may be freed. -/
+/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer of `cap'`
+entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
+direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
+may be freed. -/
 def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
-  ∃ σ' tp', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
-      InRange tp (48 * cap) p) m m' ∧
+  let S' := S + 112 * c.height
+  ∃ σ' tp' cap', RtPost rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
+      InRange tp (48 * cap) p) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ.live, b ≠ (tp, 48 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 24), (reg m .r8, 24)] ∧
-    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧ BytesAt m'.dmem (reg m .r8) r.2.toBytes
+    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧
+    UsizeAt m'.dmem (reg m .rcx) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
+    ((tp', cap') = (tp, cap) ∨ Owned S' σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap')) ∧
+    BytesAt m'.dmem (reg m .r8) r.2.toBytes
 
 /-- **`push_terms`' contract.** -/
 def PushTermsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

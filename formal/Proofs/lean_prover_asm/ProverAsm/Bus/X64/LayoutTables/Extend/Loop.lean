@@ -57,9 +57,9 @@ theorem empty_slot (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hw0 : wrote Sy 3 0 (.lit 0) = true) (hw16 : wrote Sy 3 16 (.lit 0) = true)
     (hl0 : (head.envAt k g st.data).load 2 16 8 = BitVec.ofNat 64 0) :
     ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' st1.data ∧
-      FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧
+      FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧ TreeHts m0 ts' ∧
       ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j) := by
-  obtain ⟨-, hi, h31, -, -, b', ts', h32, hH, hsl⟩ := hA.p
+  obtain ⟨-, hi, h31, -, -, b', ts', h32, hH, hsl, hth⟩ := hA.p
   obtain ⟨-, -, -, hroom, -⟩ := id hH
   have hti : (fs.take i).length = i := by simp only [List.length_take]; omega
   have e35 : g 35 = b'.ptr + BitVec.ofNat 64 (24 * (l + (fs.take i).length)) := by
@@ -87,7 +87,7 @@ theorem empty_slot (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   have hf : FormAt st1.data.dmem (off (off b'.ptr (24 * l)) (24 * (fs.take i).length)) fs[i] none := by
     rw [← e35']
     exact ⟨u0, u16, hterms⟩
-  refine ⟨b', ts' ++ [none], h32, heap_none hH1, ?_, slot_hp hH1 hroom hi e35 hti⟩
+  refine ⟨b', ts' ++ [none], h32, heap_none hH1, ?_, hth.snoc_none, slot_hp hH1 hroom hi e35 hti⟩
   rw [take_succ hi]
   exact Counted.formSlice_append hsl1 (slice_one hf)
 
@@ -127,9 +127,9 @@ theorem cl_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
     (h36 : wrote Sy 3 0 (.var 36) = true) (h37 : wrote Sy 3 8 (.var 37) = true)
     (h38 : wrote Sy 3 16 (.var 38) = true) :
     ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' st1.data ∧
-      FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧
+      FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧ TreeHts m0 ts' ∧
       ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j) := by
-  obtain ⟨-, hi, h31, -, -, b', ts', t', h32, hH, hsl, hfr⟩ := hA.p
+  obtain ⟨-, hi, h31, -, -, b', ts', t', h32, hH, hsl, hfr, hth⟩ := hA.p
   obtain ⟨-, -, -, hroom, -⟩ := id hH
   have hti : (fs.take i).length = i := by simp only [List.length_take]; omega
   have e35 : g 35 = b'.ptr + BitVec.ofNat 64 (24 * (l + (fs.take i).length)) := by
@@ -153,7 +153,7 @@ theorem cl_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
     hf0.move (slot_copy hA hm h36 h37 h38 (base17 hA)) (hag.mono fun y hy => by
       rw [List.flatMap_append]
       exact List.mem_append_right _ (by simpa using hy))
-  refine ⟨b', ts' ++ [t'], h32, hH1, ?_, slot_hp hH1 hroom hi e35 hti⟩
+  refine ⟨b', ts' ++ [t'], h32, hH1, ?_, hth, slot_hp hH1 hroom hi e35 hti⟩
   rw [take_succ hi]
   exact Counted.formSlice_append hsl1 (slice_one (by rw [← e35']; exact hf1))
 
@@ -186,20 +186,20 @@ theorem head_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr) (hS 
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an empty form, the last: `done`
     have hlast : i + 1 = fs.length := (last_iff hi hn h34 hc.1).mp rfl
-    obtain ⟨b', ts', -, hH', hsl', h3⟩ := empty_slot h hC hA hm
+    obtain ⟨b', ts', -, hH', hsl', hth', h3⟩ := empty_slot h hC hA hm
       (edgeOk2_within (σ := σlast) (A := head) (B := done) (p := 2) (by decide +kernel)) (by decide +kernel)
       (by decide +kernel) ((eq_test _ 0 hc.2.1).mp rfl)
     exact .done _ (.inr (.inr (.inl ⟨_, next_done (h3 := h3) (lim := [(0, 24, 48), (3, 0, 24)]) hA hm hpc (by decide +kernel) (by decide +kernel) hlast h33 hH'
-      hsl' ((df_leaf hm).trans hdf)⟩)))
+      hsl' hth' ((df_leaf hm).trans hdf)⟩)))
   · -- an empty form, not the last: `head`
     have hi1 : i + 1 < fs.length := by
       have := (last_iff hi hn h34 hc.1).not.mp Bool.false_ne_true
       omega
-    obtain ⟨b', ts', h32, hH', hsl', h3⟩ := empty_slot h hC hA hm
+    obtain ⟨b', ts', h32, hH', hsl', hth', h3⟩ := empty_slot h hC hA hm
       (edgeOk2_within (σ := σstep) (A := head) (B := head) (p := 2) (by decide +kernel)) (by decide +kernel)
       (by decide +kernel) ((eq_test _ 0 hc.2.1).mp rfl)
     exact .done _ (.inr (.inl ⟨hi1, _, next_head (h3 := h3) (lim := [(0, 24, 48), (3, 0, 24)]) h hC hA hm hpc (by decide +kernel) (by decide +kernel) hi1 h31 h33
-      h34 h32 hH' hsl' ((df_leaf hm).trans hdf)⟩))
+      h34 h32 hH' hsl' hth' ((df_leaf hm).trans hdf)⟩))
   · -- a nonempty form with a root `0`: `uw`, a stop
     exact Eventually.mono (uw_step hp (hA.next (B := uw) (σ := []) (p := 4) (lim := []) (P' := fun _ _ => True) hm hpc
       (by decide +kernel) (fresh2_none (by decide)) (loop_aliases (loop_bases hA).1 (loop_bases hA).2)
@@ -226,20 +226,20 @@ theorem cl_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs 
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last form: `done`
     have hlast : i + 1 = fs.length := (last_iff hi hn h34 hc.1).mp rfl
-    obtain ⟨b', ts', -, hH', hsl', h3⟩ := cl_leaf h hC hA hm
+    obtain ⟨b', ts', -, hH', hsl', hth', h3⟩ := cl_leaf h hC hA hm
       (edgeOk2_within (σ := σlast) (A := cl) (B := done) (p := 2) (by decide +kernel)) (by decide +kernel)
       (by decide +kernel) (by decide +kernel)
-    exact .done _ (.inr ⟨_, next_done (h3 := h3) (lim := [(3, 0, 24)]) hA hm hpc (by decide +kernel) (by decide +kernel) hlast h33 hH' hsl'
+    exact .done _ (.inr ⟨_, next_done (h3 := h3) (lim := [(3, 0, 24)]) hA hm hpc (by decide +kernel) (by decide +kernel) hlast h33 hH' hsl' hth'
       ((df_leaf hm).trans hdf)⟩)
   · -- on to form `i + 1`
     have hi1 : i + 1 < fs.length := by
       have := (last_iff hi hn h34 hc.1).not.mp Bool.false_ne_true
       omega
-    obtain ⟨b', ts', h32, hH', hsl', h3⟩ := cl_leaf h hC hA hm
+    obtain ⟨b', ts', h32, hH', hsl', hth', h3⟩ := cl_leaf h hC hA hm
       (edgeOk2_within (σ := σstep) (A := cl) (B := head) (p := 2) (by decide +kernel)) (by decide +kernel)
       (by decide +kernel) (by decide +kernel)
     exact .done _ (.inl ⟨hi1, _, next_head (h3 := h3) (lim := [(3, 0, 24)]) h hC hA hm hpc (by decide +kernel) (by decide +kernel) hi1 h31 h33 h34 h32
-      hH' hsl' ((df_leaf hm).trans hdf)⟩)
+      hH' hsl' hth' ((df_leaf hm).trans hdf)⟩)
 
 /-- **The loop**: from `head` before form `i`, `done` or a stop, by induction on the forms left. -/
 theorem loop (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)

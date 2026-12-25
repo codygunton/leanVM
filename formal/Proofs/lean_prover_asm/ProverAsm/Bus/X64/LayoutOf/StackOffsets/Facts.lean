@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Cuts
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Order
 public import ProverAsm.Bus.X64.Coarsen.Push
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `stack_offsets`: the memory its cuts share
@@ -300,6 +301,23 @@ theorem inLim_frame (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
   have hS80 : 80 ≤ (rspOf m0).toNat := by omega
   rw [base17 hA, ProverAsm.Commit.X64.toNat_sub_ofNat hS80] at h1 h2
   exact ⟨by omega, by omega⟩
+
+/-- **A walk leaves the hole alone**: it writes only its regions, which are data memory at its start. -/
+theorem holeKept_leaf {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
+    (hwf : env.WFRo) (he : env.mem0 = d.dmem) : HoleKept d d' := fun p _ hn => by
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ p.toNat ∧ p.toNat < b.toNat + sz
+  · obtain ⟨r, b, sz, hb, h1, h2⟩ := hin
+    have hmp := hwf.mapped r b sz hb (p.toNat - b.toNat) (by omega)
+    rw [← Env.addr_in_ro hwf hb h1, he, Option.isNone_iff_eq_none.mp hn] at hmp
+    cases hmp
+  · rw [hm.outside p fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩, he]
+    exact hn
+
+/-- The hole as at the entry, across a walk. -/
+theorem hk_leaf {m0 d d' : MachineData} (h : HoleKept m0 d) {env : Env} {Sy : SState} (hm : Match env Sy d')
+    (hwf : env.WFRo) (he : env.mem0 = d.dmem) : HoleKept m0 d' :=
+  h.trans (holeKept_leaf hm hwf he)
 
 /-- **The runtime across a leaf** that writes the frame only. -/
 theorem rtAt_leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)

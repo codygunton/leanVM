@@ -220,6 +220,70 @@ theorem call_facts (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d : Machine
       arg_word h hb (by decide), h4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
         have := Nat.pow_lt_pow_right (a := 2) (by decide) (show a.outer < 64 by omega); omega)]
 
+/-- **What a closure accesses at a call is within `Rd` and `Wr`**, at block `b` of layer `L`: its read-only regions
+`os` ranges of the frame from offset `16` or of the stack arguments, `memcpy`'s slot, a table or `self`; its source's
+block that of `src`. -/
+theorem foot_call {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S)
+    {d : MachineData} (hd : rspOf d = fb m0) (hb : Base S a m0 d) {L b : Nat} {src : BitVec 64} (hL : a.outer ≤ L)
+    (hLN : L ≤ a.N) (hbl : b < 2 ^ (L - a.outer)) (hsrc : src = 0 ∨ ∃ xs, a.src = some (src, xs))
+    {os : List (BitVec 64 × Nat)}
+    (hos : ∀ x ∈ os, (∃ o, 16 ≤ o ∧ o + x.2 ≤ 280 ∧ x.1 = fb m0 + BitVec.ofNat 64 o) ∨ x = (gotAddr "memcpy", 8) ∨
+      (∃ t ∈ runLayersTables, x = ((Kraken.label! t.1).toBitVec, t.2.length)) ∨ x = (reg m0 .rdi, 48))
+    {sr : Option (BitVec 64)}
+    (hsr : ∀ p, sr = some p → src ≠ 0 ∧ p = src + BitVec.ofNat 64 (8 * (b * (a.numNtts * 2 ^ (a.N - L))))) :
+    Foot Sc (blkAt a L b) (8 * (a.numNtts * 2 ^ (a.N - L))) (reg m0 .rdi) a.dim os sr d hU.Rd hU.Wr := by
+  have hS : 224 ≤ S := by omega
+  obtain ⟨hbnw, -⟩ := buf_off h
+  obtain ⟨-, hanw, -⟩ := args_off h
+  have hbb : (b + 1) * (a.numNtts * 2 ^ (a.N - L)) ≤ a.buf.length := by
+    rw [← blocks_eq h hL hLN]; exact Nat.mul_le_mul_right _ hbl
+  rw [Nat.add_one_mul] at hbb
+  have hpos : 0 < a.numNtts * 2 ^ (a.N - L) := Nat.mul_pos (pre_main h).2.2.2.2.1 (Nat.two_pow_pos _)
+  obtain ⟨ev, tb, hntt, hoff, hap⟩ := h.2.2.2.2.2.2.1
+  have hself : ∀ q, InRange (reg m0 .rdi) 48 q → hU.Rd q := fun q hq =>
+    hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inl ⟨ev, tb, hntt, _, List.mem_cons_self, hq⟩))))))
+  have htab : ∀ t ∈ tableRegions runLayersTables, ∀ q, InRange t.1 t.2 q → hU.Rd q := fun t ht q hq =>
+    hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨t, ht, hq⟩)))))))
+  -- a range of a slice of the buffer's length
+  have hsub : ∀ {x : BitVec 64}, x.toNat + 8 * a.buf.length ≤ 2 ^ 64 → ∀ {q},
+      InRange (x + BitVec.ofNat 64 (8 * (b * (a.numNtts * 2 ^ (a.N - L))))) (8 * (a.numNtts * 2 ^ (a.N - L))) q →
+      InRange x (8 * a.buf.length) q := fun {x} hx {q} hq => by
+    have ht := toNat_add_ofNat x (8 * (b * (a.numNtts * 2 ^ (a.N - L)))) (show _ < 2 ^ 64 by omega)
+    rw [inRange_iff (by rw [ht]; omega), ht] at hq
+    rw [inRange_iff hx]
+    omega
+  refine ⟨hU.sub, fun q hq => hU.wr _ (.inl (hsub hbnw hq)), fun q hq => scratchRet_in h hd hSc hq,
+    fun x hx q hq => ?_, fun t ht => htab t ((List.map_subset _ (List.subset_append_left _ _)) ht),
+      fun ev' tb' hn r hr q hq =>
+      ?_, fun p hp q hq => ?_⟩
+  · rcases hos x hx with ⟨o, h16, ho, he⟩ | rfl | ⟨t, ht, rfl⟩ | rfl
+    · have ht : ∀ i < 280, (fb m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 224 + i := fun i hi =>
+        top_toNat h hS hi
+      by_cases hn : x.2 = 0
+      · rw [hn] at hq; exact absurd hq (Nat.not_lt_zero _)
+      have hr := (stack_facts h).1
+      rw [he, inRange_iff (by rw [ht o (by omega)]; omega), ht o (by omega)] at hq
+      obtain ⟨i, hi, rfl⟩ : ∃ i < 280, q = fb m0 + BitVec.ofNat 64 i :=
+        ⟨q.toNat - ((rspOf m0).toNat - 224), by omega, BitVec.eq_of_toNat_eq (by rw [ht _ (by omega)]; omega)⟩
+      by_cases h232 : i < 232
+      · exact hU.sub _ (fr_in h hS h232)
+      · refine hU.rd _ (.inr (.inr (.inl ?_)))
+        rw [args_fb, show i = 232 + (i - 232) by omega, ← addr_add]
+        exact inRange_base_add (show i - 232 < 48 by omega)
+    · exact hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))
+    · exact htab _ (List.mem_map_of_mem ht) q hq
+    · exact hself q hq
+  · obtain ⟨rfl, rfl⟩ := nttAt_unique hn (hntt.agree fun r hr => agree_call h hb (hoff r hr) (hap r hr))
+    exact hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, hntt, r, hr, hq⟩))))))
+  · obtain ⟨hz, rfl⟩ := hsr p hp
+    obtain ⟨xs, hsq⟩ := hsrc.resolve_left hz
+    have hps := pre_src h
+    rw [hsq] at hps
+    obtain ⟨-, -, -, hxl, hksx, -⟩ := hps
+    have hxnw := hksx.1
+    unfold NoWrap at hxnw
+    exact hU.rd _ (.inr (.inr (.inr (.inl ⟨src, xs, hsq, by rw [hxl] at hxnw ⊢; exact hsub hxnw hq⟩))))
+
 end
 
 end

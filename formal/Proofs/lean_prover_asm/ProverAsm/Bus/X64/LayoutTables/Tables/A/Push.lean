@@ -328,7 +328,10 @@ theorem a_memcpy (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPr
   simp only [hrdi, hrsi, hrdx] at hby hsa
   have hso : SameOutside st1.data.dmem st2.data.dmem (fun a => scratch st1.data Sr a ∨ InRange b len a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := RtOk.write hrt hso hkept fun a h => h.elim
+  have hhk : HoleKept st1.data st2.data := HoleKept.of_sameOutside hso fun a h => h.elim
+    (fun h => hk0 _ (rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSr hrsp1 h).2.1).1)
+    fun h => hnew.1.isSome_of_inRange h
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := RtOk.write hrt hso hkept hhk fun a h => h.elim
     (fun h => safe_stack hpre hrt (rtPre_callee_scratch (pre_rt hpre) hSr hrsp1 h).2.1) (safe_live hrt hlive)
   have hpost : RtPost rt Sr σ σ (InRange b len) st1.data st2.data :=
     ⟨⟨hsv.1, hkept⟩, hrt2.1.1, hrt2.1.2.1,

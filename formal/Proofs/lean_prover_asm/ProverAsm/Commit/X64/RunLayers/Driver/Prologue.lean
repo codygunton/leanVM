@@ -237,6 +237,36 @@ theorem fresh8 (h : RunLayersPre S a m0) (hS : 224 ≤ S) {B : Cut2} (hB : B.rs 
       rw [ha] at hap
       omega
 
+/-- **What a walk from a cut with `R8`'s regions, and read-only ones within `Rd`, accesses is within `Rd` and `Wr`**. -/
+theorem in_R8 {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
+    {g : Nat → BitVec 64} {X : List (BitVec 64 × Nat)} (hR : A.regions g = R8 m0 ++ X)
+    (hro : ∀ r < 3 + X.length, r ≠ 0 → r ∈ A.ro) (hX : ∀ x ∈ X, ∀ i < x.2, hU.Rd (x.1 + BitVec.ofNat 64 i)) :
+    A.In hU.Rd hU.Wr g := by
+  intro r b n hr i hi
+  rw [hR] at hr
+  have hl : r < 3 + X.length := by
+    have := (List.getElem?_eq_some_iff.mp hr).1
+    simp only [R8, List.length_append, List.length_cons, List.length_nil] at this
+    omega
+  match r, hr with
+  | 0, hr => cases hr; exact ⟨hU.sub _ (fr_in h hS hi), fun _ => fr_in h hS hi⟩
+  | 1, hr =>
+    cases hr
+    exact ⟨hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr (inRange_base_add hi)))))))),
+      fun hn => absurd (hro 1 hl (by decide)) hn⟩
+  | 2, hr =>
+    cases hr
+    exact ⟨hU.rd _ (.inr (.inr (.inl (inRange_base_add hi)))), fun hn => absurd (hro 2 hl (by decide)) hn⟩
+  | r + 3, hr =>
+    exact ⟨hX _ (List.mem_of_getElem? (l := X) (i := r) hr) i hi, fun hn => absurd (hro _ hl (by omega)) hn⟩
+
+/-- What a walk from a cut with `R8`'s regions accesses is within `Rd` and `Wr`. -/
+theorem in8 {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
+    (hrs : A.rs = rs2) (hro : A.ro = [1, 2]) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH A P g st) (hG : G8 m0 g) : A.In hU.Rd hU.Wr g :=
+  in_R8 h hS (X := []) ((R8_of hrs hA.fixed.base_eq hG).trans (List.append_nil _).symm) (by rw [hro]; decide)
+    fun _ hx => nomatch hx
+
 /-! ## From the entry to `c8` -/
 
 /-- The edge from the entry to `c8`: the stack arguments' region. -/
@@ -252,15 +282,24 @@ theorem writes_of_edgeOkF {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : 
   exact h.1.1.2
 
 /-- **From the entry to `c8`.** -/
-theorem entry_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 224 (Out S a m0) (fun _ _ ↦ False) c8 (P8 S a m0) g st)
+theorem entry_step {tr : StepRel} [hU : DriverRun tr S a m0] (hp : Placed code k) (h : RunLayersPre S a m0)
+    (hS : 224 ≤ S) :
+    Eventually tr (fun st => ∃ g, At2 k m0 224 (Out S a m0) (fun _ _ ↦ False) c8 (P8 S a m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hA := entry_at (k := k) h hS
   have hks : KsAt m0.dmem a.bufPtr a.buf := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hks, -⟩ := h
     exact hks
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
+  have hin : entry.In hU.Rd hU.Wr (g0 m0) := fun r b n hr i hi => by
+    rw [show entry.regions (g0 m0) = _ from entry_regions (k := k) (d := m0)] at hr
+    match r, hr with
+    | 0, hr => cases hr; exact ⟨hU.sub _ (fr_in h hS hi), fun _ => fr_in h hS hi⟩
+    | 1, hr =>
+      cases hr
+      exact ⟨hU.rd _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr (inRange_base_add hi)))))))),
+        fun hn => absurd (by decide) hn⟩
+  refine At2.walkR hU.lift hp hA hin (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 224, 232) := by
@@ -303,10 +342,11 @@ theorem stackOk_224 (h : RunLayersPre S a m0) {d : MachineData} (hd : rspOf d = 
 
 /-- **From `c8` to `c27`**: directly, or through `memcpy`'s copy of the source when no layer runs; the
 length check's panic can't be reached, the source as long as the buffer. -/
-theorem c8_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 224 ≤ S)
+theorem c8_step {tr : StepRel} [hU : DriverRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 224 ≤ S)
     (h : RunLayersPre S a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH c8 (P8 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 224 (Out S a m0) NoH c27 (P27 S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 224 (Out S a m0) NoH c27 (P27 S a m0) g st) st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hb0, hG, hks⟩ := hA.p
@@ -331,7 +371,8 @@ theorem c8_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
   have hsrc := pre_src h
   have hG' : G8 m0 (gOf σ8 E) := hG
   have hR' : c27.regions (gOf σ8 E) = R8 m0 := R8_of rfl h17 hG
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) w8 ⟨trivial, trivial, rfl, trivial⟩ ?_
+  refine At2.walkR hU.lift hp hA (in8 h hS rfl rfl hA hG) (cuts := cuts) (jt := jt) w8
+    ⟨trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- on to `c27`: a layer runs, or no source
     have hw := writes_of_edgeOkF e8
@@ -418,7 +459,15 @@ theorem c8_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
     have hagree : Agree m0.dmem st1.data.dmem p (bufLen a) := by
       have := agree_of hS0 hbnw hb1 (by rw [offStack_iff hS0]; exact hxo) hxap
       unfold bufLen; rwa [← hxl]
-    refine Eventually.mono (hA.call (B := c27) hm hpc hmc hPc rfl (σ := σ8) (res := []) (resM := []) (p := 3)
+    have hRd : ∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data Sm q → hU.Rd q :=
+      fun q hq => hq.elim (fun hq => hU.rd _ (.inr (.inr (.inr (.inl ⟨p, xs, hsq, by
+        rw [hrsi1, hrdx1] at hq; rw [hxl]; exact hq⟩)))))
+      fun hq => hU.sub _ (scratchRet_in h hrsp1 hSm hq)
+    have hWr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data Sm q → hU.Wr q :=
+      fun q hq => hq.elim (fun hq => hU.wr _ (.inl (by rw [hrdi1, hrdx1] at hq; exact hq)))
+      fun hq => scratchRet_in h hrsp1 hSm (Nat.lt_of_lt_of_le (m := Sm) hq (by omega))
+    refine Eventually.monoR
+      (hA.callR (B := c27) hm hpc hmc ⟨hPc, hRd, hWr⟩ rfl (σ := σ8) (res := []) (resM := []) (p := 3)
       (lim := [(0, 0, 224)]) (clim := []) (cp := [])
       (Rc := fun x => scratch st1.data Sm x ∨ InRange a.bufPtr (bufLen a) x) e8c fun st2 hq => ?_)
       fun s hs => ⟨_, hs⟩

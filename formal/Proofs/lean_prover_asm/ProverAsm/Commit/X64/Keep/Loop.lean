@@ -283,10 +283,11 @@ sink's (`hfoot`) writes between them. -/
 theorem keep12L (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {σ σ' : RtState}
     {lines lines' : Nat → BitVec 64 × Nat} {b : Nat} {buf ev tb it : BitVec 64} {d1 d2 : MachineData} {dd : DataMem}
+    {H : DataMem → List (BitVec 64 × Nat)}
     (hgot : ∀ a, GotB a → d2.dmem.get? a = d1.dmem.get? a)
     (hit : ∀ a, InRange it 1 a → d2.dmem.get? a = d1.dmem.get? a)
     (hso : SameOutside dd d2.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d1 p ∧
-      ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
+      ¬ (NewLive σ σ' T lines lines' p ∧ HeapAt H d2.dmem p)) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p ∨ InRange it 1 p))
     (hfoot : SameOutside d1.dmem dd (fun p => InRange (frameAt m0 1344) 328 p ∨ σ.own p ∨ (d1.dmem.get? p).isNone ∨
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
@@ -359,17 +360,20 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
-`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes`); `J`'s bridge gives the sink's
-clauses and the window's words off its `Fresh` (`SinkReady`), its footprint (`SinkFoot`) and its step
-(`SinkStep`). -/
+`TransformSpecAt E`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes`); `J`'s bridge gives the sink's
+clauses and the window's words off its `Fresh` (`SinkReady`), the entry predicate `E` (`EntryReady`), its
+footprint (`SinkFoot`) and its step (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
+    (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat}
+    {E : ProverAsm.Contract.Commit.TransformEntryPred}
+    (htr : ProverAsm.Contract.Commit.TransformSpecAt E rt Sr Ss cell tb0 off0)
     (hfit : TransformFits Sr Ss)
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hcomp : j.Composes Jb H) (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJE : EntryReady E rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
@@ -388,7 +392,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   -- `hcov` in `gC_gok`'s form (`exOf [] []`): unifying `covered_all` with `hcov` itself unfolds the lists
   have hcov' : (cL.dirty ++ limL ++ climL).all (covered σT (exOf [] []) cL cT) = true := hcov
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hit1, hAw, hpre⟩ := transform_pre h hSr hJF hJR hA hm
+  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hit1, hAw, hpre⟩ := transform_pre h hSr hJF hJR hJE hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hAw hpre
   have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
     rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]
@@ -409,7 +413,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- `transform`'s writes as `SinkStep` states them: its result at `480`, the window, its source at `240`
   have hso' : SameOutside dd st2.data.dmem (fun p ↦
-      (DispatchMem Sr σ pool wp T { sc with lines := lines } st1.data p ∧ ¬ NewLive σ σ' T lines lines' p) ∨
+      (DispatchMem Sr σ pool wp T { sc with lines := lines } st1.data p ∧
+        ¬ (NewLive σ σ' T lines lines' p ∧ HeapAt H st2.data.dmem p)) ∨
       InRange (frameAt m0 480) 48 p ∨
       InRange (g 42) (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p ∨
       InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) := fun p hp => hso p fun hx => hp (by

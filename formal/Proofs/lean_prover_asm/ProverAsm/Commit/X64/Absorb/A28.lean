@@ -43,11 +43,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **From `cS`**: to `cU` (an uncut tree's leaves) or to `c28` (a cut tree's division), under any step relation
-that takes the steps within `absorb`'s accesses. The zero chunk's panic (`wSP313`) is unreachable: the chunk's
-bytes are the row's times `min(n, 256)`, both positive. -/
+that takes the steps within `absorb`'s accesses after the claim. The zero chunk's panic (`wSP313`) is unreachable: the
+chunk's bytes are the row's times `min(n, 256)`, both positive. -/
 theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR σ0 S m0 st np first xs tr Sl)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR S m0 st np first xs tr Sl)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
@@ -140,7 +141,7 @@ theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     · rw [g31, hσ28 23 (.inl (by omega)), elow 23 (by omega), ← hC]
     · rw [g31, hσ28 41 (.inr rfl), e41, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := Nat.mod_le R C; omega),
         ← hR]
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inC h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leafR h hS hSl hspec hA hm hc.1 hpc).monoR fun s ⟨g', h'⟩ => ⟨g', .inl h'⟩,
     fun s ⟨_, hc, _⟩ => absurd hc.1 fun h0 => by
@@ -206,7 +207,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
         (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cS_stepR lift_step1 hp h hS hSl hspec.toR hA0
+  cS_stepR liftC_step1 hp h hS hSl hspec.toR hA0
 
 end
 

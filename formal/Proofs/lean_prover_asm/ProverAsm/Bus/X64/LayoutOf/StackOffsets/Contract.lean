@@ -73,13 +73,13 @@ def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataM
 
 /-- The sort's return: memory changes only in the slice (`RtPost`), which the runtime does not take
 and which holds a permutation of `xs` sorted by `KeyLe sizes`; the live blocks as they were; the
-direction flag clear. -/
+hole left alone (`HoleKept`); the direction flag clear. -/
 def SortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   let v := reg m .rdi
   ∃ (σ' : RtState) (ys : List Nat), RtPost rt S σ σ' (InRange v (8 * xs.length)) m m' ∧
     (∀ x, InRange v (8 * xs.length) x → ¬ σ'.own x) ∧ σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
-    m'.df = false
+    HoleKept m m' ∧ m'.df = false
 
 /-- **`insertion_sort_shift_left`'s contract**, for the offset `1` `sort_by_key` gives it: the closure
 at RDX is the captured `sizes` (16 bytes); the slice has at least two elements (the compiled loop
@@ -144,7 +144,8 @@ def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (siz
 /-- `stack_offsets`' return: memory changes only in the result (`RtPost`), which the runtime is not
 given (`NoGift`); the result holds the model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p`
 a block of `8 n` bytes handed out during the call and the one new live block (none for no sizes),
-then the model's log-size; the direction flag clear. -/
+then the model's log-size; the hole left alone (`HoleKept`: its allocations hand out no byte of the
+hole); the direction flag clear. -/
 def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := sizes.length
@@ -153,7 +154,7 @@ def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (si
     UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
     (n = 0 ∧ σ'.live = σ.live ∨
       0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
-    m'.df = false
+    HoleKept m m' ∧ m'.df = false
 
 /-- **`stack_offsets`' contract.** -/
 def StackOffsetsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

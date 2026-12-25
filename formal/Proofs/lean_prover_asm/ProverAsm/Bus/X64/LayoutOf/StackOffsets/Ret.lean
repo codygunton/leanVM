@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 sizes m0) st := by
-  obtain ⟨hdf, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, hcase⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨-, -, -, h3n, -, -, hn63, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨⟨hnwr, -⟩, -⟩ := hall (reg m0 .rdi, 32) (by simp)
@@ -119,7 +119,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     rw [stackOffsetsRs_nil]
     exact ⟨σ0, 8#64, hpost hrt, fun a h => .inl h, ⟨⟨0, w0, w8, w16, le_rfl, by decide, by decide, by decide⟩,
       ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩⟩, w0, w24, .inl ⟨rfl, rfl⟩,
-      (Coarsen.df_leaf hm).trans hdf⟩
+      hk_leaf hhk hm hA.wf rfl, (Coarsen.df_leaf hm).trans hdf⟩
   · have hlen : (stackOffsetsRs sizes).1.length = sizes.length := by
       rw [stackOffsetsRs_eq, foldAt_length]
     have hoffs' : UsizesAt st'.data.dmem (g 32) (stackOffsetsRs sizes).1 :=
@@ -131,7 +131,8 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
         · exact hm'.not_unm h
     refine ⟨σ, g 32, hpost hrt, fun a h => (hrtx hrt).2.2 a h, ⟨⟨sizes.length, w0, w8, by rw [hlen]; exact w16, by rw [hlen], hcap,
       h32z, h32a⟩, hoffs'⟩, w0, ?_, .inr ⟨hn, ⟨fun i hi => hk _ (hnb.1 i hi), hnb.2.1,
-      fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩, hlive⟩, (Coarsen.df_leaf hm).trans hdf⟩
+      fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩, hlive⟩, hk_leaf hhk hm hA.wf rfl,
+      (Coarsen.df_leaf hm).trans hdf⟩
     · rw [← h37]; exact w24
     · rcases (hnb.2.2 i hi).1 with h | h
       · exact .inl h

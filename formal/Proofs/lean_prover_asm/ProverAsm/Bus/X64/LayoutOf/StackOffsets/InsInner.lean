@@ -102,7 +102,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         g' 19 = g 19) ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
-  obtain ⟨⟨hdf, hinv, h18⟩, i, L, p, y, hIn, hv, h25, h27⟩ := hA.p
+  obtain ⟨⟨hdf, hinv, h18, hhk⟩, i, L, p, y, hIn, hv, h25, h27⟩ := hA.p
   obtain ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, hp1, hpi, h26, h22, htmp, hbig⟩ := hIn
   have hlen : L.length = xs.length := hperm.length_eq
   have hnw := slice_nw hpre
@@ -141,7 +141,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb2
         (Hb := Hs m0 xs.length (gOf σIT (Ins.i.envAt k g st.data)))
         (fun j hj => ?_) h) .inr)
-      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, 0, L.getD 0 0,
+      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, 0, L.getD 0 0,
         ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, by omega, hv', h22,
         by rw [e32]; simp, fun h => absurd h (by decide), fun r h1 h2 => hbig r (by omega) h2⟩,
       rfl⟩)
@@ -196,7 +196,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb2
         (Hb := Hs m0 xs.length (gOf σIK (Ins.i.envAt k g st.data)))
         (fun j hj => ?_) h) .inr)
-      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, p - 1,
+      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, p - 1,
         ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, by omega, by omega,
           by rw [show i - (p - 1 + 1) = i - p by omega]; exact h26, h22, htmp,
           fun r h1 h2 => hbig r (by omega) h2⟩, by omega, hv', by rw [e31]; congr 2⟩,
@@ -232,7 +232,7 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
-  obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
+  obtain ⟨⟨hdf, hinv, h18, hhk⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
   have hIn' := hIn
   obtain ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, -, hqi, h26, h22, htmp, hbig⟩ := hIn
   have hlen : L.length = xs.length := hperm.length_eq
@@ -294,7 +294,7 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
-    ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, q, hIn', hq1, hv',
+    ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, q, hIn', hq1, hv',
       ofNat_toNat_of hLp hl2, hlt, hl10,
       by show gOf σKJ (Ins.k.envAt k g st.data) 28 = sp + g 22 * BitVec.ofNat 64 8
          rw [e28, e22, mul8_ofNat' (by omega)],

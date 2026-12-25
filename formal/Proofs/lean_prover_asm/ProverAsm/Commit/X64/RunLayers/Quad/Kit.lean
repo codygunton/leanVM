@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Layout
+public import ProverAsm.Commit.X64.RunLayers.Rows
 public import ProverAsm.Commit.X64.RunLayers.Quad.Cuts
 
 /-!
@@ -76,6 +77,21 @@ theorem R13_ok [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} :
     simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [offs]
+
+/-- **A step relation the closure's run goes under** (`Under`), its accesses those of its precondition. -/
+abbrev QuadRun [Host] (tr : StepRel) (S : Nat) (a : QuadArgs) (m0 : MachineData) : Type :=
+  Under tr S a.blk (8 * a.be) a.self a.N (offs a) (a.src.map fun p => a.shape.srcBlk p.1) m0
+
+/-- **The closure's contract as a call of a run under `tr`**, where `Rd` and `Wr` hold what it accesses. -/
+def QuadIn [Host] (tr : StepRel) (Rd Wr : BitVec 64 → Prop) (label : Label) (S : Nat) : Prop :=
+  ∀ (a : QuadArgs) (m : MachineData), QuadPre S a m →
+    Foot S a.blk (8 * a.be) a.self a.N (offs a) (a.src.map fun p => a.shape.srcBlk p.1) m Rd Wr →
+    Eventually tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ QuadPost S a m st.data) ∨ AtStop st)
+      ⟨m, Kraken.label! label⟩
+
+/-- The closure's contract, for the machine's step. -/
+theorem QuadIn.of [Host] {Rd Wr : BitVec 64 → Prop} {label : Label} {S : Nat} (h : QuadSpec label S) :
+    QuadIn (step1 Host.exe) Rd Wr label S := fun a m hm _ => h a m hm
 
 /-- The regions `R13`: off the stack, the pushes' frame or the frame. -/
 theorem R13_cases [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}

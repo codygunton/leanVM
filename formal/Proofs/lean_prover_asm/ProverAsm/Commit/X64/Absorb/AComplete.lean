@@ -618,24 +618,40 @@ theorem backW_of_call [Host] {k : Nat} {m0 : MachineData} {σ0 : RtState} {S : N
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (hcov _ a h)) (fun h => False.elim h), hdf2⟩
 
+/-- **What `absorb` hands `complete`**, called on the rows `xs` from leaf `first` with the builder `st` (its nodes at
+`np`, its counters' boxes at `up` and `ups`, its flags `fp`), entered at `m0`: the block's hashed builder
+(`hashedSt`) in the same buffers, with the entry's flags if it had some, the block's nodes of the cut, the builder's
+address and RSP below `absorb`'s frame, the entry's mapped memory kept. -/
+def CompleteArgs (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (st1 : Builder) (np1 up1 : BitVec 64)
+    (ups1 : List (BitVec 64)) (fp1 : Option (BitVec 64 × Nat)) (level f n : Nat) (d : MachineData) : Prop :=
+  st1 = hashedSt st first xs ∧ np1 = np ∧ up1 = up ∧ ups1 = ups ∧ (∀ fl, fp = some fl → fp1 = some fl) ∧
+    level = st.cut ∧ f = first >>> st.cut ∧ n = (rowsOf st.leaves.rowBytes xs).length >>> st.cut ∧
+    rspOf d = rspOf m0 - BitVec.ofNat 64 fsz ∧ reg d .rdi = reg m0 .rdi ∧ Kept m0.dmem d.dmem
+
 /-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
-group, every return from there in `CompletePost` goes on in `K`, and every return goes on in `Kw` of the entry
-(`absorb`'s `BackW`, for a weak return). -/
-def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (Kw : MachineData → MachineState → Prop)
+group, which meet `Hd` (`CompleteArgs`), every return from there in `CompletePost` goes on in `K`, and every return goes
+on in `Kw` of the entry (`absorb`'s `BackW`, for a weak return). -/
+def IntoComplete [Host] (Sc lanes : Nat)
+    (Hd : Builder → BitVec 64 → BitVec 64 → List (BitVec 64) → Option (BitVec 64 × Nat) → Nat → Nat → Nat →
+      MachineData → Prop)
+    (K : MachineState → Prop) (Kw : MachineData → MachineState → Prop)
     (s : MachineState) : Prop :=
   s.pc = Kraken.label! completeLabel ∧ (∃ st np up ups fp level first n,
-    CompletePre Sc lanes st np up ups fp level first n s.data ∧
+    CompletePre Sc lanes st np up ups fp level first n s.data ∧ Hd st np up ups fp level first n s.data ∧
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
       CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2) ∧
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 → Kw s.data s2
 
 /-- **`complete`'s contract runs the call**: from its entry to its continuation `K`. -/
-theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop}
+theorem IntoComplete.run [Host] {Sc lanes : Nat}
+    {Hd : Builder → BitVec 64 → BitVec 64 → List (BitVec 64) → Option (BitVec 64 × Nat) → Nat → Nat → Nat →
+      MachineData → Prop} {K : MachineState → Prop}
     {Kw : MachineData → MachineState → Prop} {s : MachineState}
-    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K Kw s) :
+    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes Hd K Kw s) :
     Eventually (step1 Host.exe) K s := by
   obtain ⟨m, pc⟩ := s
-  obtain ⟨hpc, ⟨st, np, up, ups, fp, level, first, n, hP, hK⟩, -⟩ := h
+  obtain ⟨hpc, ⟨st, np, up, ups, fp, level, first, n, hP, -, hK⟩, -⟩ := h
   simp only at hpc
   subst hpc
   exact (hspec st np up ups fp level first n m hP).mono fun s' h => hK s' h.1 h.2.1 h.2.2

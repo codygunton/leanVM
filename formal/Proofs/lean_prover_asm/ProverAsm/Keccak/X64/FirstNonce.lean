@@ -106,4 +106,8 @@ theorem firstNonce_correct [Host] {k : Nat} (hp : Placed code k) : FirstNonceSpe
 
 end
 
+/-- info: 'ProverAsm.Keccak.X64.FirstNonce.firstNonce_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms firstNonce_correct
+
 end ProverAsm.Keccak.X64.FirstNonce

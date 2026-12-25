@@ -93,7 +93,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, .inl ⟨hn0, rfl, rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf (HoleKept.refl m0) hm hA.wf rfl, .inl ⟨hn0, rfl, rfl,
         rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA⟩⟩⟩)
   · -- `malloc(8 n)`
     have hc1 : (BinOp.apply .and .W64 (g0 m0 3) (g0 m0 3) == 0#64) = false := by
@@ -167,7 +167,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       have e22 : gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 26 = reg st2.data .rax := rfl
       have e27' : (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 27).toNat =
           8 * sizes.length := e27
-      refine ⟨hdf2, e27', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      refine ⟨hdf2, (hk_leaf (HoleKept.refl m0) hm hA.wf rfl).trans hal.2.2, e27', hnpos, σ1,
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)

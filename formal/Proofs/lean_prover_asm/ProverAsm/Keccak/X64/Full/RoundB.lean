@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Keccak.X64.Full.Layout
 public meta import ProverAsm.Keccak.X64.Full.Layout
 public import ProverAsm.Keccak.X64.Rebase
@@ -107,13 +106,13 @@ public theorem chainB : ∀ k < 12,
     (outB k).regions[1]? = some 192 ∧
     (∀ i < 24, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
     writesWithin (outB k) fullLim = true ∧ keepRegs.all (fun r => (outB k).reg r == some (.reg r)) :=
-  by heavy_decide
+  by decide +kernel
 
 theorem nfB_beq : ∀ k < 12, ∀ j < 4,
     (∀ i (h : i < 25), NF.beq (toNF (outSym (outB k) j inLoc[i])) (modelB k j).1[i]) ∧
     ∀ x (h : x < 5), NF.beq (toNF (vlaneAt (((outB k).vreg parReg[x]).getD []) j))
       (parities (nfOps .zero) (modelB k j).1)[x] :=
-  by heavy_decide
+  by decide +kernel
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfB (k : Nat) (hk : k < 12) (j : Nat) (hj : j < 4) (i : Nat) (h : i < 25) :

@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Balance.Forms.State
 `StateB.alloc`: the state's facts across an allocation (`malloc`, `__rust_alloc`) that hands out a block of `n` bytes
 or fails, the block added to `L` (`got`), the old blocks' bytes kept.
 
-`alloc_stepB`: a call leaf that `leafOk A (.callTo c)` checks, into the allocator, is at `c.B` with `BaseB c.B Q'`, given, after the return with the runtime at `σ1` and the
+`alloc_stepE`, `alloc_stepB`: a call leaf that `leafOk A (.callTo c)` checks, into the allocator, is at `c.B` with `BaseE`/`BaseB c.B Q'`, given, after the return with the runtime at `σ1` and the
 blocks `got p n ++ L`: `c.B`'s regions from 7 within blocks and apart, its aliases, its bounds past `alignF` and `Q'`.
 -/
 
@@ -119,12 +119,98 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
 
+/-- **A call of the allocator**, with the entry regions `entryB ++ XA` at `A` and `entryB ++ XB` at `c.B`: a call
+leaf from `A` (its regions `rsF` then others) with `BaseE XA A Q` that writes no region of `XA`, returning at `c.B`
+(its regions `rsF` then others, nonempty, those not in `XB` born): the callee's precondition from its runtime's
+(`hPc`), its result a block of `n` bytes or null (`hQ`); at `c.B` with `BaseE XB c.B Q'`, given, after the return with
+the runtime at `σ1` and the blocks `got (RAX) n ++ L`, the old blocks' bytes kept and the alignment of a nonnull
+result: `c.B`'s regions from 7 the entry's bytes (`XB`: mapped, not wrapping, not outer memory, not born) or within
+blocks, apart unless both are read-only, its aliases, its bounds past `alignF` and `Q'`. -/
+theorem alloc_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {A : Cut2}
+    {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} {XA XB : List Nat}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st)
+    {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA) (hlabA : A.labels = labsF) {c : CallB}
+    {lf : Leaf} (hok : leafOk A (.callTo c) lf = true)
+    (hlimA : (limOf lf.S).all (fun q => !XA.contains q.1) = true) {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1)
+    {l : Label} (hstop : lf.stop = .call l c.B.i)
+    (hp7 : 7 ≤ c.p) (hcp : c.cp = [])
+    {ext : List (Nat × Nat)} (hrs : c.B.rs = rsF ++ ext) (hpos : c.B.rs.all (0 < ·.2) = true)
+    (hborn : (List.range' 7 (c.B.rs.length - 7)).all (fun r => XB.contains r || c.B.born.contains r) = true) {bx : List (Sym × Nat)}
+    (hbd : c.B.bounds = alignF ++ bx)
+    {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
+    (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
+    (hPc : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
+    {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
+    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+    (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A (entryB ++ XA) g L →
+      Q σ L g st.data → StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
+      (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
+      (reg st2.data .rax ≠ 0 → al (reg st2.data .rax)) →
+      (∀ r b nr, 7 ≤ r → (c.B.regions (c.ghosts A lf.S (A.envAt k g st.data) st2.data))[r]? = some (b, nr) →
+        (r ∈ XB ∧ ∀ i < nr, EntryByte σ0 S m0 (b + BitVec.ofNat 64 i)) ∨
+          (r ∉ XB ∧ ∃ x ∈ got (reg st2.data .rax) n ++ L, x.1.toNat ≤ b.toNat ∧ b.toNat + nr ≤ x.1.toNat + x.2)) ∧
+      (∀ r ∈ XB, 7 ≤ r ∧ r ∉ c.B.born ∧ ∀ b nr,
+        (c.B.regions (c.ghosts A lf.S (A.envAt k g st.data) st2.data))[r]? = some (b, nr) →
+        Mapped st2.data.dmem b nr ∧ NoWrap b nr ∧ ∀ i < nr, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) ∧
+      (∀ r r2 b nr b2 nr2, 7 ≤ r → r ≠ r2 → (r ∈ XB ∨ (7 ≤ r2 ∧ r2 ∉ XB)) →
+        (c.B.regions (c.ghosts A lf.S (A.envAt k g st.data) st2.data))[r]? = some (b, nr) →
+        (c.B.regions (c.ghosts A lf.S (A.envAt k g st.data) st2.data))[r2]? = some (b2, nr2) →
+        (r ∉ c.B.ro ∨ r2 ∉ c.B.ro) → Apart b nr b2 nr2) ∧
+      (∀ q ∈ c.B.aliases,
+        q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) =
+        (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ bx, (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
+      (BaseE rt S σ0 m0 a XB c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hS : fsz ≤ S := by omega
+  obtain ⟨hlim, hlow, hex, hrsp⟩ := leafOk_call_low hok
+  have hw := leafOk_call_within hok
+  obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
+  have hm := hl.1
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, rsF_eq]; rfl
+  have hs1 := StateB.leaf h hS hA hreg hs hm hw (limOkE_of hlim hlimA)
+  have hrsp1 := call_rsp hA h0 hm hrsp
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hpre := callee_rtPre h hSr hrsp1 hs1.2.1 hs1.1
+  have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! l) := by rw [hstop]; rfl
+  refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
+    (fun m hm => (hspec σ m hm).mono fun _ h => .inl h) (hPc σ hpre (hm.df.trans hdf))
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
+    (H' := Hp σ0 m0) (P' := BaseE rt S σ0 m0 a XB c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
+    fun _ h => h.resolve_right id
+  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ σ _ hq2
+  obtain ⟨hs2, hkeep⟩ := StateB.alloc h hSr hrsp1 hs1 hpost hn
+    (hres.imp id fun ⟨h1, h2, _, h4⟩ => ⟨h1, h2, h4⟩)
+  have hg : ∀ j < 31, c.ghosts A lf.S (A.envAt k g st.data) st2.data j = g j := fun j hj =>
+    gC_low hlow hex _ _ hj
+  obtain ⟨hblk, hX, hap, hal, hbx, hq'⟩ := hB st2 σ σ1 L hs1 hreg hq hs2 hkeep
+    (fun hne => (hres.resolve_left fun h => hne h.1).2.2.1)
+  have hregB := regOkE_of h hA hrsA hlabA hg hrs hblk
+  have h0B : (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data).regions[0]? =
+      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show (c.B.regions _)[0]? = _
+    rw [Cut.regions_get, hrs, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hg 17 (by decide), base17 hA]
+  refine ⟨rt_call_eff h hSr hA h0 hrsp1 hk1 hs1.1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
+      (fun r b n hr i hi => RegOk.bytes h hS hreg hs1.1 hs1.2.2.1 hr hi),
+    (fun q hq => by rw [hcp] at hq; cases hq),
+    fun r hr => freshE h hS hregB hs2.2.2.1 (fun q hq => by simpa using List.all_eq_true.mp hpos q hq)
+      (fun r h7 hr hnx => by
+        have := List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)
+        simp only [Bool.or_eq_true] at this
+        exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap r (Nat.le_trans hp7 hr),
+    hal, fun q hq => ?_, hdf2, fun j hj => (hg _ (by omega)).trans (hargs j hj), σ1, _, hs2, hregB, hq'⟩
+  rw [hbd] at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · exact alignF_ok h hS h0B q hq
+  · exact hbx q hq
+
+
 /-- **A call of the allocator** from `A` (its regions `rsF` then blocks'), with `BaseB A Q`, returning at `c.B` (its
-regions `rsF` then blocks', born, nonempty): the callee's precondition from its
-runtime's (`hPc`), its result a block of `n` bytes or null (`hQ`); at `c.B` with `BaseB c.B Q'`, given, after the
-return with the runtime at `σ1` and the blocks `got (RAX) n ++ L`, the old blocks' bytes kept and the alignment of a
-nonnull result: `c.B`'s regions from 7 within blocks and apart unless both are read-only, its aliases, its bounds
-past `alignF` and `Q'`. -/
+regions `rsF` then blocks', born, nonempty): `alloc_stepE` without entry regions from 7 on. -/
 theorem alloc_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {A : Cut2}
     {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st)
@@ -157,47 +243,14 @@ theorem alloc_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       (∀ q ∈ bx, (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
-      (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2) st1 := by
-  have hS : fsz ≤ S := by omega
-  obtain ⟨hlim, hlow, hex, hrsp⟩ := leafOk_call_low hok
-  have hw := leafOk_call_within hok
-  obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
-  have hm := hl.1
-  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, rsF_eq]; rfl
-  have hs1 := StateB.leaf h hS hA hreg hs hm hw (limOk_of hlim)
-  have hrsp1 := call_rsp hA h0 hm hrsp
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hpre := callee_rtPre h hSr hrsp1 hs1.2.1 hs1.1
-  have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! l) := by rw [hstop]; rfl
-  refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
-    (fun m hm => (hspec σ m hm).mono fun _ h => .inl h) (hPc σ hpre (hm.df.trans hdf))
-    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
-    (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
-    fun _ h => h.resolve_right id
-  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ σ _ hq2
-  obtain ⟨hs2, hkeep⟩ := StateB.alloc h hSr hrsp1 hs1 hpost hn
-    (hres.imp id fun ⟨h1, h2, _, h4⟩ => ⟨h1, h2, h4⟩)
-  have hg : ∀ j < 31, c.ghosts A lf.S (A.envAt k g st.data) st2.data j = g j := fun j hj =>
-    gC_low hlow hex _ _ hj
-  obtain ⟨hblk, hap, hal, hbx, hq'⟩ := hB st2 σ σ1 L hs1 hreg hq hs2 hkeep
-    (fun hne => (hres.resolve_left fun h => hne h.1).2.2.1)
-  have hregB := regOkB_of h hA hrsA hlabA hg hrs hblk
-  have h0B : (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data).regions[0]? =
-      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
-    show (c.B.regions _)[0]? = _
-    rw [Cut.regions_get, hrs, rsF_eq]
-    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hg 17 (by decide), base17 hA]
-  refine ⟨rt_call_eff h hSr hA h0 hrsp1 hk1 hs1.1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
-      (fun r b n hr i hi => RegOk.bytes h hS hreg hs1.1 hs1.2.2.1 hr hi),
-    (fun q hq => by rw [hcp] at hq; cases hq),
-    hp7 ▸ freshB h hS hregB hs2.2.2.1 (fun q hq => by simpa using List.all_eq_true.mp hpos q hq)
-      (fun r h7 hr => by simpa using List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)) hap,
-    hal, fun q hq => ?_, hdf2, fun j hj => (hg _ (by omega)).trans (hargs j hj), σ1, _, hs2, hregB, hq'⟩
-  rw [hbd] at hq
-  rcases List.mem_append.mp hq with hq | hq
-  · exact alignF_ok h hS h0B q hq
-  · exact hbx q hq
-
+      (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2) st1 :=
+  alloc_stepE (XA := []) (XB := []) h hSr hA hrsA hlabA hok (List.all_eq_true.mpr fun _ _ => rfl) hl hstop (Nat.le_of_eq hp7.symm) hcp
+    hrs hpos hborn hbd hspec hPc hn hQ fun st2 σ σ1 L hs hreg hq hs2 hk hal => by
+      obtain ⟨hblk, hap, hali, hbx, hq'⟩ := hB st2 σ σ1 L hs hreg hq hs2 hk hal
+      exact ⟨fun r b n h7 hb => .inr ⟨List.not_mem_nil, hblk r b n h7 hb⟩, fun r hr => absurd hr List.not_mem_nil,
+        fun r r2 b n b2 n2 h7 hne hx hb hb2 hro =>
+          hap r r2 b n b2 n2 h7 (hx.elim (fun h => absurd h List.not_mem_nil) (·.1)) hne hb hb2 hro,
+        hali, hbx, hq'⟩
 end
 
 end

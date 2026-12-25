@@ -217,6 +217,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 r0.fo))
     (hr8 : Sy.reg .r8 = some (.ptr 0 oV)) (hrsi : (reg st1.data .rsi).toNat = pc)
     (hrdx : (reg st1.data .rdx).toNat = cnt) (hrcx : (reg st1.data .rcx).toNat = op)
+    (hne : ∀ f ∈ ops, f.terms ≠ [])
     (hrec : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, ∀ w ∈ [(r0.fo, 48), (oV, 24)],
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, q.1 + q.2 ≤ 2072)
@@ -247,7 +248,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm hpc hF
     (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)
@@ -290,7 +291,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     rw [hge]
     unfold BytecodePre
     rw [hrdi1, hr81]
-    exact ⟨hE, hSelf, hfv, hH, hArgs, hCon⟩
+    exact ⟨hE, hSelf, hfv, hne, hH, hArgs, hCon⟩
   · -- `bytecode`'s postcondition, its row
     simp only [BytecodePost, hrsi, hrdx, hrcx, hrdi1] at hq
     exact hq

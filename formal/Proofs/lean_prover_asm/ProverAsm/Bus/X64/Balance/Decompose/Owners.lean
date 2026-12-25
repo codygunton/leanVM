@@ -89,7 +89,7 @@ theorem owners_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap 
 /-- An input byte is none of the stack arguments' or the result's. -/
 theorem input_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬InRegions (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p :=
-  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp).1
+  (pre_input h hp).1
 
 omit [Kraken.Labels] in
 /-- A byte in a range is one of its. -/

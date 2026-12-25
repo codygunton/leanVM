@@ -80,15 +80,17 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 set_option maxHeartbeats 1000000 in
 /-- **The third stage's pair `(2, 3)`, by `c + e0` (twiddle `4`), multiplied or skipped.** -/
-theorem c900_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c900_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c900 s) (PSt y900 f900 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c940 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c940 s)
       (PSt y940 f940 [] S a m0 s) g' st' ∧ μLane 9 a g' < μLane 8 a g) st := by
   have hP := hA.p.1
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w900n ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w900n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y900) (FA := f900)
         (YB := y940) (FB := f940) (zB := []) (kA := 8) (kB := 9) (Sy := w900n.S0) (A := c900 false)
         (B := c940 false) h hS hA rfl hm hpc e900nm c900nm hz_mul l900nm
@@ -99,7 +101,8 @@ theorem c900_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         (hz_of h hP (E := (c900 false).envAt k g st.data) (k0 := 4) rfl (by decide) (xor_zero' c)) l900nk
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w900s ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w900s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y900) (FA := f900)
         (YB := y940) (FB := f940) (zB := []) (kA := 8) (kB := 9) (Sy := w900s.S0) (A := c900 true)
         (B := c940 true) h hS hA rfl hm hpc e900sm c900sm hz_mul l900sm
@@ -112,15 +115,17 @@ theorem c900_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
 
 set_option maxHeartbeats 1000000 in
 /-- **The third stage's pair `(4, 5)`, by `c + e1` (twiddle `5`), multiplied or skipped.** -/
-theorem c940_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c940_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c940 s) (PSt y940 f940 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c977 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c977 s)
       (PSt y977 f977 [] S a m0 s) g' st' ∧ μLane 10 a g' < μLane 9 a g) st := by
   have hP := hA.p.1
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w940n ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w940n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y940) (FA := f940)
         (YB := y977) (FB := f977) (zB := []) (kA := 9) (kB := 10) (Sy := w940n.S0) (A := c940 false)
         (B := c977 false) h hS hA rfl hm hpc e940nk c940nk
@@ -131,7 +136,8 @@ theorem c940_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         (B := c977 false) h hS hA rfl hm hpc e940nm c940nm hz_mul l940nm
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w940s ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w940s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y940) (FA := f940)
         (YB := y977) (FB := f977) (zB := []) (kA := 9) (kB := 10) (Sy := w940s.S0) (A := c940 true)
         (B := c977 true) h hS hA rfl hm hpc e940sk c940sk

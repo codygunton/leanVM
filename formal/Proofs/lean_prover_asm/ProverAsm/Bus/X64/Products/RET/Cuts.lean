@@ -22,17 +22,22 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **`RET`'s entry** (`.LBB384_169`, directive 1358): RAX the point's cap (ghost 150), R15 its
-pointer (151); the result (own region 0, at `2912(%rsp)`). -/
+pointer (151); the result (own region 0, at `2912(%rsp)`, ghost 5: the word a load, so that the
+result's stores reach the region), the layers' `Vec`s' copy at 2624 (`R.wCp`), the clones (`R.wClones`). -/
 def res : Cut2 :=
-  cut3 1358 [(.rax, .var 150), (.r15, .var 151)] [] (rs := [(5, 96)]) (al := [(.load 8 2912 8, own 0, 0)])
+  cut3 1358 [(.rax, .var 150), (.r15, .var 151)] (R.wCp ++ R.wClones)
+    (rs := [(5, 96)]) (al := [(.load 8 2912 8, own 0, 0)]) (ret := 1378)
 
 namespace RET
 
+/-- The words after the result's store: the clones (`R.wClones`). -/
+def wF : List Write := R.wClones
+
 /-- After `drop_glue` (1378), and after each clone's `free` (1382, 1387, 1392). -/
-def dg : Cut2 := cut3 1378 [] []
-def f1 : Cut2 := cut3 1382 [] []
-def f2 : Cut2 := cut3 1387 [] []
-def f3 : Cut2 := cut3 1392 [] []
+def dg : Cut2 := cut3 1378 [] wF (ret := 1382)
+def f1 : Cut2 := cut3 1382 [] wF (ret := 1387)
+def f2 : Cut2 := cut3 1387 [] wF (ret := 1392)
+def f3 : Cut2 := cut3 1392 [] wF
 
 /-- `RET`'s walks' stops. -/
 def stops : List Nat := [1378, 1382, 1387, 1392]

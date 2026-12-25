@@ -59,24 +59,25 @@ def TupleAt (d : DataMem) (p bc : BitVec 64) (n j : Nat) : Prop :=
     UsizeAt d (p + BitVec.ofNat 64 (16 * j + 8)) n
 
 /-- The tuples' block (ghost 33): the runtime at some `σ1` with the block the one new live block, 256 bytes,
-16-aligned; the arguments' ghosts the start's; the direction flag clear. -/
-def BlkP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+16-aligned; the `ProverState` as at the entry; the arguments' ghosts the start's; the direction flag clear. -/
+def BlkP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
-    σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256
+    σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256 ∧ PsKept σ0 m0 a σ1 d
 
 /-- **At the loop's head (61) before tuple `k`**, a column `n` words: the tuple's region at `16 k` in the block,
 `16 - k` columns left (ghost 38), the column's address (39) and bytes (41); the tuples before it in place. -/
-def P61 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n k : Nat) (g : Nat → BitVec 64)
+def P61 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n k : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  BlkP rt σ0 m0 g d ∧ (g 27).toNat = n * 16 ∧ k < 16 ∧ g 34 = g 33 + BitVec.ofNat 64 (16 * k) ∧
+  BlkP rt σ0 m0 a g d ∧ (g 27).toNat = n * 16 ∧ k < 16 ∧ g 34 = g 33 + BitVec.ofNat 64 (16 * k) ∧
     g 37 = BitVec.ofNat 64 k ∧ (g 38).toNat = (16 - k) * n ∧ g 39 = g 26 + BitVec.ofNat 64 (8 * n * k) ∧
     g 41 = BitVec.ofNat 64 (8 * n) ∧ ∀ j < k, TupleAt d.dmem (g 33) (g 26) n j
 
-/-- **Before `layout` (75)**: the 16 tuples in the block. -/
-def P75 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (g : Nat → BitVec 64)
+/-- **Before `layout` (75)**: the 16 tuples in the block, their count (ghost 40). -/
+def P75 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  BlkP rt σ0 m0 g d ∧ (g 27).toNat = n * 16 ∧ ∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j
+  BlkP rt σ0 m0 a g d ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
+    ∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j
 
 /-- `n ≤ x` as the walks test it (`jbe`). -/
 theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
@@ -181,14 +182,14 @@ theorem c61_r7 (g : Nat → BitVec 64) : (c61.regions g)[7]? = some (g 34, 16) :
 outside the tuple is not among them; the runtime is as before; tuple `kk` is the column's, the earlier ones kept. -/
 theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n kk : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n kk) g st) {Sy : SState}
     {st' : MachineState} (hm : Match (c61.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy limT = true)
     (hwr : ∀ t < 8, findWrite 7 t Sy.mem = some (.var 39, t) ∧
       findWrite 7 (8 + t) Sy.mem = some (.bin .shr .W64 (.var 27) (.lit 4), t)) {σ1 : RtState}
     (hrt : RtAt rt σ0 m0 σ1 st.data) (hlive : σ1.live = (g 33, 256) :: σ0.live)
-    (hnb : NewBlk σ0 m0 σ1 st.data (g 33) 256) :
+    (hnb : NewBlk σ0 m0 σ1 st.data (g 33) 256) (hpk : PsKept σ0 m0 a σ1 st.data) :
     RtAt rt σ0 m0 σ1 st'.data ∧ NewBlk σ0 m0 σ1 st'.data (g 33) 256 ∧
-      ∀ j < kk + 1, TupleAt st'.data.dmem (g 33) (g 26) n j := by
+      (∀ j < kk + 1, TupleAt st'.data.dmem (g 33) (g 26) n j) ∧ PsKept σ0 m0 a σ1 st'.data := by
   obtain ⟨-, h27, hk, h34, -, -, h39, -, htup⟩ := hA.p
   have hnw := hnb.2.1
   have h0 : (c61.regions g)[0]? = (startRegions m0)[0]? := regions_rsF hA rfl rfl (by decide)
@@ -232,7 +233,8 @@ theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     · have := congrArg BitVec.toNat he
       rw [blk_toNat hnw hm', blk_toNat hnw hm''] at this
       omega
-  refine ⟨hrt.frame hsame hk' (fun p hp => ?_) (fun l hl i hi hp => ?_), hnb.kept hk', fun j hj => ?_⟩
+  refine ⟨hrt.frame hsame hk' (fun p hp => ?_) (fun l hl i hi hp => ?_), hnb.kept hk', fun j hj => ?_,
+    hpk.frame hsame (fun p hp hl => ?_) fun _ h => h⟩
   · rcases hcases p hp with hp | ⟨m, hm', rfl, -, -⟩
     · obtain ⟨-, hm0, hn0⟩ := frame_lim h hS hA rfl hp
       exact entry_not_own hrt hm0 hn0
@@ -267,14 +269,21 @@ theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
             exact w8 t ht
         rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
 
+  · rcases hcases p hl with hp' | ⟨m, hm', rfl, -, -⟩
+    · exact (ps_facts h hp).2.1 (frame_lim h hS hA rfl hp').1
+    · refine ps_not_new h hnb hp ?_
+      unfold InRange
+      rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+      exact hm'
+
 end
 
 theorem sub_apply (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by simp [BinOp.apply, low, ext]
 theorem add_apply (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp [BinOp.apply, low, ext]
 
-/-- The block's test: RAX (ghost 33) and itself, zero or not. -/
-theorem nz_cond [Kraken.Labels] {env : Env} (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 33) (.var 33)) (.lit 0)).eval env = false) :
-    env.vars 33 ≠ 0 := by
+/-- A block's test: RAX (ghost `j`) and itself, zero or not. -/
+theorem nz_cond [Kraken.Labels] {env : Env} {j : Nat}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = false) : env.vars j ≠ 0 := by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low, ext, BitVec.and_self] at h
   simpa using h
 
@@ -285,11 +294,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **Round the loop**: from 61 before tuple `kk`, at 61 before `kk + 1`, or at 75 after the sixteenth. -/
 theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n kk : Nat}
     (hn : 0 < n) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n kk) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n (kk + 1)) g' st') ∨
-      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
-  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hlive, hnb⟩, h27, hk, h34, h37, h38, h39, h41, htup⟩ := hA.p
+      (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n (kk + 1)) g' st') ∨
+      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g' st') st := by
+  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hlive, hnb, hpk⟩, h27, hk, h34, h37, h38, h39, h41, htup⟩ := hA.p
   have hn16 : n * 16 < 2 ^ 64 := h27 ▸ (g 27).isLt
   have hM : n ≤ (16 - kk) * n := Nat.le_mul_of_pos_left n (by omega)
   -- the test: `n` at most the length left after the tuple
@@ -311,7 +320,10 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
   -- the ghosts the edges leave
   have g61 : ∀ j ∈ [26, 27, 33, 41], gOf σ61 (c61.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl | rfl <;> rfl)
-  have g0 : ∀ j, gOf [] (c61.envAt k g st.data) j = g j := fun j => gOf_none rfl
+  have g75 : ∀ j, j ≠ 40 → gOf σ75 (c61.envAt k g st.data) j = g j := fun j hj =>
+    gOf_none (by
+      have hb : (j == 40) = false := beq_false_of_ne hj
+      simp [σ75, List.lookup, hb])
   have hb7 : (c61.envAt k g st.data).base 7 = g 34 := Env.base_eq (c61_r7 g)
   -- a byte of the dirty ranges: carried, or in the block
   have hcov : ∀ {σ : List (Nat × Sym)} {B : Cut2} {d' : MachineData} {g' : Nat → BitVec 64},
@@ -341,7 +353,7 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
       have h1 : 16 - kk = 1 := by omega
       rw [h1, Nat.one_mul, Nat.sub_self] at this
       omega
-    obtain ⟨hrt', hnb', htup'⟩ := body_leaf h hS hA hm w_within.2.1 w61_writes.1 hrt hlive hnb
+    obtain ⟨hrt', hnb', htup', hpk'⟩ := body_leaf h hS hA hm w_within.2.1 w61_writes.1 hrt hlive hnb hpk
     have e34 : gOf σ61 (c61.envAt k g st.data) 34 = g 33 + BitVec.ofNat 64 (16 * (kk + 1)) := by
       show BinOp.apply .sub .W64 ((c61.envAt k g st.data).base 7 + BitVec.ofInt 64 24) (BitVec.ofNat 64 8) = _
       rw [sub_apply, hb7, h34, tup_next]
@@ -350,7 +362,7 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
         (c61_r7 _) (by decide) (by rw [e34]; exact hnb'.sub (by omega) (by decide)))
       (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov cov61 fun _ _ => rfl) ?_⟩)
     rw [← g61 33 (by decide)] at e34
-    refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), ?_, ?_, σ1, hrt', ?_, ?_⟩, ?_, hk1, e34, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), ?_, ?_, σ1, hrt', ?_, ?_, hpk'⟩, ?_, hk1, e34, ?_, ?_, ?_, ?_, ?_⟩
     · rw [g61 33 (by decide)]; exact h33
     · rw [g61 33 (by decide)]; exact h16
     · rw [g61 33 (by decide)]; exact hlive
@@ -373,12 +385,20 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
       by_contra hc'
       have h2 : 2 * n ≤ (16 - kk) * n := Nat.mul_le_mul_right n (by omega)
       omega
-    obtain ⟨hrt', hnb', htup'⟩ := body_leaf h hS hA hm w_within.2.2 w61_writes.2 hrt hlive hnb
-    refine .done _ (.inr ⟨_, hA.next (B := c75) (σ := []) (p := 7) (lim := limT) hm hpc e61_75 (fresh2_none (by decide))
+    obtain ⟨hrt', hnb', htup', hpk'⟩ := body_leaf h hS hA hm w_within.2.2 w61_writes.2 hrt hlive hnb hpk
+    refine .done _ (.inr ⟨_, hA.next (B := c75) (σ := σ75) (p := 7) (lim := limT) hm hpc e61_75 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov cov75 fun _ _ => rfl) ?_⟩)
-    rw [show gOf [] (c61.envAt k g st.data) = g from funext g0]
     subst hk1
-    exact ⟨⟨(hm.df).trans hdf, hargs, h33, h16, σ1, hrt', hlive, hnb'⟩, h27, htup'⟩
+    have e40 : gOf σ75 (c61.envAt k g st.data) 40 = BitVec.ofNat 64 16 := by
+      show BinOp.apply .add .W64 (g 37) (BitVec.ofNat 64 1) = _
+      rw [add_apply, h37, ← BitVec.ofNat_add]
+    refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), ?_, ?_, σ1, hrt', ?_, ?_, hpk'⟩, ?_, e40, ?_⟩
+    · rw [g75 33 (by decide)]; exact h33
+    · rw [g75 33 (by decide)]; exact h16
+    · rw [g75 33 (by decide)]; exact hlive
+    · rw [g75 33 (by decide)]; exact hnb'
+    · rw [g75 27 (by decide)]; exact h27
+    · rw [g75 33 (by decide), g75 26 (by decide)]; exact htup'
 
 end
 
@@ -390,10 +410,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 bytecode's length is sixteen columns, so the loop is entered). -/
 theorem step46 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61
-      (P61 rt σ0 m0 (2 ^ a.L.logBytecode) 0) g' st') st := by
-  obtain ⟨hdf, hargs, h35, -, σ1, hrt, halt⟩ := hA.p
+      (P61 rt σ0 m0 a (2 ^ a.L.logBytecode) 0) g' st') st := by
+  obtain ⟨hdf, hargs, h35, -, σ1, hrt, hpk, halt⟩ := hA.p
   have h27 : (g 27).toNat = 2 ^ a.L.logBytecode * 16 := by
     rw [show g 27 = startG m0 27 from hargs 4 (by decide)]; exact len_ghost h
   have hn16 := h27 ▸ (g 27).isLt
@@ -432,7 +452,7 @@ theorem step46 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun x hx => hx.elim (fun hl => .inl (covered_all (ex := []) (fun _ _ => rfl) cov46 hl)) .inr) ?_⟩)
   rw [← g46 33 (by decide)] at e34 hnb' hlive h33 h16
-  refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), h33, h16, σ1, hrt', hlive, hnb'⟩, by rw [g46 27 (by decide)]; exact h27,
+  refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), h33, h16, σ1, hrt', hlive, hnb', hpk.leaf h hS hA rfl hm w_within.1⟩, by rw [g46 27 (by decide)]; exact h27,
     by decide, by rw [e34, Nat.mul_zero, BitVec.add_zero], rfl, ?_, ?_, ?_, fun j hj => absurd hj (by omega)⟩
   · show (BinOp.apply .sub .W64 (g 27) (g 35)).toNat = _
     simp only [sub_apply, h35]
@@ -445,9 +465,9 @@ theorem step46 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
 /-- **The loop**: from 61 before tuple `kk`, at 75 with the sixteen tuples. -/
 theorem loop61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n : Nat}
     (hn : 0 < n) : ∀ j kk g st, 16 - kk = j →
-      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st →
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n kk) g st →
       Eventually (step1 Host.exe) (fun st' =>
-        ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
+        ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g' st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -460,9 +480,9 @@ theorem loop61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
 /-- **The bytecode's tuples**: from `c46`, at `c75` with the sixteen tuples in the block, or a stop. -/
 theorem tuples_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75
-      (P75 rt σ0 m0 (2 ^ a.L.logBytecode)) g' st') st :=
+      (P75 rt σ0 m0 a (2 ^ a.L.logBytecode)) g' st') st :=
   Eventually.bind (step46 hp h hS hA) fun _ h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun ⟨_, hA1⟩ =>
     (loop61 hp h hS (Nat.two_pow_pos _) _ 0 _ _ rfl hA1).mono fun _ h2 => .inr h2
 

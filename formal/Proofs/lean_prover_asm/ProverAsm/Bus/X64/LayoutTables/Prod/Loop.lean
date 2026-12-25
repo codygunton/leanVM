@@ -281,7 +281,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
     have hpost := hal.1
     obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi =>
-      ⟨(hblk r hr b n hb).2.2 i hi, rs1_ns (c := sqR) rfl hC hnb r hr b n hb i hi⟩) hpost
+      ⟨(hblk r hr b n hb).2.2 i hi, rs1_ns (c := sqR) rfl hC hnb r hr b n hb i hi⟩) hpost hal.2.2
     have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
       rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h

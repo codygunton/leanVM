@@ -134,7 +134,7 @@ theorem a_leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
   obtain ⟨s', hat', hp⟩ := hT σ s hrt hperm hnb hat fun a h => hs1 a h
-  refine ⟨hm.df.trans hdf, hP, σ, s', RtOk.write hrt hs1 hk1 fun a ha => ?_,
+  refine ⟨hm.df.trans hdf, hP, σ, s', RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ?_,
     hperm.trans (hp.append_right σ0.live), fun x hx => (hnb x (hp.symm.mem_iff.mp hx)).kept hk1, hat'⟩
   rcases hlim s hat ha with h | ⟨x, hx, hxa⟩
   · exact ⟨(frame_write hpre hS hA hc h).1.not_own hrt, (frame_write hpre hS hA hc h).2.2⟩
@@ -202,7 +202,8 @@ theorem AFacts.same {r : ARecs} {pad : List (BitVec 64 × Nat)} {g : Nat → Bit
     {d d' : MachineData} (h : AFacts rt σ0 m0 r pad g d) (hs : SameOutside d.dmem d'.dmem fun _ => False)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) : AFacts rt σ0 m0 r pad g d' := by
   obtain ⟨hdf0, hP, σ, s, hrt, hperm, hnb, hat⟩ := h
-  exact ⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
+  exact ⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk (HoleKept.of_sameOutside hs fun _ h => h.elim)
+      fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
     hat.move (fun p _ => hs p id) fun q _ i _ => hs _ id⟩
 
 /-! ## A runtime call -/
@@ -244,7 +245,7 @@ theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem (padF g ++ Y) → AAt rk d2.dmem (fr0 m0) sk →
           ∃ s', AAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
@@ -302,14 +303,15 @@ theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
     (H' := Hp σ0 m0) (P' := fun g' d => AFacts rt σ0 m0 r' (padF g') g' d ∧ Q g') hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
-  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hext⟩ := hQ' σ st2.data hq
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => by
+  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
+    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')
     · by_cases hg : InRegions gone a
       · exact (hgoneB hg).1
-      · exact absurd h (hGo a h' hg)⟩
+      · exact absurd h (hGo a h' hg)
   have hKG : ∀ {a}, InRegions K a → ¬G a := fun hK hG => by
     rcases hGw _ hG with ⟨w, hw, h⟩ | h
     · obtain ⟨y, hy, hya⟩ := hK
@@ -448,7 +450,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   rw [hrdi1] at hal
   have hpost := hal.1
-  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost (fun a h => h.elim)
+  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost hal.2.2 (fun a h => h.elim)
     (fun a h => h.elim) hnb
   have hat2 : AAt r st2.data.dmem (fr0 m0) s :=
     hat.move (hag.mono fun x hx => List.mem_append_right _ hx) fun q hq =>

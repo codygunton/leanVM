@@ -77,6 +77,7 @@ defaultTargets = [
   "ProverX64V3ClmulHints",
   "ProverX64V3ClmulHash",
   "ProverAsmContractWhir",
+  "ProverAsmWhirRingX64",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
@@ -86,6 +87,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
   "ProverAsmBusProducts",
+  "ProverAsmBusTable",
   "ProverAsmBusRms",
   "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
@@ -354,6 +356,13 @@ name = "ProverAsmBusProducts"
 roots = []
 globs = ["ProverAsm.Bus.X64.Products.+"]
 
+# `table_sumcheck::prove`'s machine code against its contract (`ProverAsm/Bus/X64/Table*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Table/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusTable"
+roots = []
+globs = ["ProverAsm.Bus.X64.Table.+"]
+
 # `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
 # the symbolic executor's cuts.
 [[lean_lib]]
@@ -541,10 +550,11 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runti
   "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
+  "ProverAsm.Runtime.Sites.NextLevelSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt", "ProverAsm.Runtime.HeapGhost",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
@@ -829,6 +839,13 @@ globs = ["ProverX64V3Clmul.Hash.+"]
 name = "ProverAsmContractWhir"
 roots = []
 globs = ["ProverAsm.Contract.Whir.+"]
+
+# The ring switch inlined into `open_batch_mixed_whir_stacked` (`Contract.Whir.RingSpec` at `openRingLoc`), run by the
+# symbolic executor's cut framework.
+[[lean_lib]]
+name = "ProverAsmWhirRingX64"
+roots = []
+globs = ["ProverAsm.Whir.X64.Ring.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractBus"

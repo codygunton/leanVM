@@ -107,7 +107,7 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 sizes) g' st') ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st') ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st') st := by
-  obtain ⟨hdf, h27, hnpos, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, hnpos, σ1, hrt, hcase⟩ := hA.p
   have hn8 := len8 hpre
   have hn63 : 8 * sizes.length < 2 ^ 63 := (pre_parts hpre).2.2.2.2.2.2.1
   have h3 : (g 3).toNat = sizes.length := by
@@ -137,7 +137,8 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask128 h27, mask16 h3 hn63,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask128 h27,
+        mask16 h3 hn63,
         by show g 26 = g 26 + BitVec.ofNat 64 0; simp,
         fun l hl => by interval_cases l <;> rfl, fun i hi => absurd hi (Nat.not_lt_zero _)⟩⟩))
     simp only [v, List.mem_singleton] at hq
@@ -169,7 +170,7 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask4 h3 hn63,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask4 h3 hn63,
         by show g 26 = g 26 + BitVec.ofNat 64 0 * BitVec.ofNat 64 8; simp,
         fun l hl => by interval_cases l <;> rfl, fun i hi => absurd hi (Nat.not_lt_zero _)⟩⟩)))
     simp only [t4, List.mem_singleton] at hq
@@ -200,7 +201,7 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', 0, hnpos, rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', 0, hnpos, rfl,
         by show g 26 = g 26 + BitVec.ofNat 64 0 * BitVec.ofNat 64 8; simp,
         fun i hi => absurd hi (Nat.not_lt_zero _)⟩⟩)))
     simp only [t1, List.mem_singleton] at hq

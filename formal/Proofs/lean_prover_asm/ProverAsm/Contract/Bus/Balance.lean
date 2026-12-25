@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Bus.Equiv
 public import ProverAsm.Model.Bus.Balance.Equiv
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
 # The bus balance's machine-code contract, on the model
@@ -64,7 +65,7 @@ def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ CoordsAt d p cs
 
 /-- The `Coord`s `cs` from `p`, 32 bytes each. -/
 def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
@@ -73,7 +74,7 @@ def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
 
 end
 
-/-- **The `Block` at `a`** is `b`, its coordinates' `32 · len` bytes not wrapping. -/
+/-- **The `Block` at `a`** is `b`, its coordinates' buffer not wrapping. -/
 def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
   (∃ p, VecAt d a p b.coords.length ∧ NoWrap p (32 * b.coords.length) ∧ CoordsAt d p b.coords) ∧
     UsizeAt d (off a 24) b.kappa ∧ UsizeAt d (off a 32) b.rows
@@ -185,12 +186,14 @@ in memory, in the bytes `inputs`, apart from the scratches and the pool's memory
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
-constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
+constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants, the jump table and the `tls_index` none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
-stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and the
-round constants, which `duplex` reads, are pairwise apart, off the stack and none of the runtime's; the tables
-`balanceRodata` are off the stack, none of the runtime's and apart from them, but two tables may share bytes
+`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which `prove_products_with` and
+`mle_eval_par` reach through `__tls_get_addr` (producer: `prove_execution`'s entry, OPEN). The regions, the
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the
+round constants, which `duplex` reads, the `tls_index` and `IN_TASK`'s byte are pairwise apart, off the stack and none of the runtime's; the tables
+`balanceRodata` and `push_terms`' jump table are off the stack, none of the runtime's and apart from them, but two of these may share bytes
 (`RegionsRo`: the linker merges equal constants, so `.LCPI332_6` and ten other tables are one object; each table's
 bytes are still at its label, `TablesAt`); `stack_offsets`' pools (`balancePools`) are pairwise apart, as its
 contract takes them. All of them are apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
@@ -201,6 +204,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
+  let ts := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) :: ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     (rspOf m).toNat + 72 ≤ 2 ^ 64 ∧ Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
@@ -209,16 +213,22 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     (RegionsRo σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-        (ProverAsm.Statement.tableRegions balanceRodata) ∧
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ ts)
+        (ProverAsm.Statement.tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms]) ∧
       (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
-    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+      [jumpTableRegion pushTermsJT pushTermsArms] ++ ts) ∧
+    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs ++ ts) m ∧
     PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
-    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
-    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
+    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared ++
+      [jumpTableRegion pushTermsJT pushTermsArms] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs ++ ts) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
@@ -258,23 +268,26 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-! ## `gkr::coarsen` -/
 
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
-`1` (it reads no RCX). -/
+the runs `ones` at RSI, RDX (a region only when there is a run: an empty `Vec`'s pointer is dangling); the direction
+flag clear (it calls `malloc`). The pinned code has the shift folded in, `1` (it reads no RCX). -/
 def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
+    Regions σ m S ((reg m .rdi, 24) :: if ones.length = 0 then [] else [(reg m .rsi, 16 * ones.length)])
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
-block; the direction flag clear. It gives the runtime nothing (`NoGift`). -/
+block; the direction flag clear. It gives the runtime nothing (`NoGift`). The live blocks after it: the entry's, and
+the result's block first when its capacity is not `0` (as `Allocated` states them). -/
 def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
     KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
+    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧
+    ((cap = 0 ∧ σ'.live = σ.live) ∨
+      (cap ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σ.live))
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

@@ -20,6 +20,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt (ScratchF)
 open ProverX64V3Clmul.Ntt.HandOver (Acc inRange_add' inRange_one live_not_rtMem ofNat_toNat')
+open ProverAsm.Runtime.X64 (Conf MemsetR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 set_option Elab.async false
@@ -151,14 +152,7 @@ theorem Ok.rtPre_callF (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
   have hA : (rspOf d).toNat = (rspOf x.m0).toNat - n := by
     rw [hrsp, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hb0 : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf x.m0).toNat - n - S' := by
-    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
-      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hA]
-  have hstkR : ∀ p, scratchRet d S' p → scratchRet x.m0 x.S p := fun p hp ↦ by
-    unfold scratchRet at hp
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb0]; omega), hb0] at hp
-    rw [hx.scratchRet_iff]
-    omega
+  have hstkR : ∀ p, scratchRet d S' p → scratchRet x.m0 x.S p := fun _ ↦ hx.scratchRet_call hrsp hn
   have acc := h.acc
   exact ⟨⟨⟨by rw [hA]; omega, by rw [hA]; omega, fun j hj ↦ acc.kept _ (hx.stack_safe (hstkR _ (inRange_add' hj))).2.2.1⟩,
     acc.rtAt.1, acc.rtAt.2.1, fun p hp ↦ acc.safe_not_own (hx.stack_safe (hstkR p hp)), acc.rtAt.2.2,
@@ -215,31 +209,39 @@ theorem Ok.c146_new (hx : x.Ok) {g' : Nat → BitVec 64} (hg : x.Gh g') {Em : Da
     decide
 
 /-- **After `do_reserve_and_handle`** (`c240` to `c122`): the old length as ghost `58`. -/
-theorem c240_c122 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') st := by
+theorem c240_c122R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, len, hF, hln, hnl, g48, g53⟩ := hA.p
   have hgh := hpd.1
   let env := c240.envAt k g st.data
   obtain ⟨hl, -⟩ := cell_loads (k := k) (c := c240) (by decide) hgh hF.scr
-  refine At2.walk hp hA w240 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w240 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hk := hm.kept_ro hA.wf
   have hF' := hx.runF_edge hF (hm.sameOutside_within hA.wf (wi_edge w240_0)) hk (hm.df.trans hF.df)
   have hpd' : x.PD t (gOf [(58, .load 7 24 8)] env) :=
     hpd.congrσ (σ' := [(58, .load 7 24 8)]) (by decide) fun i hi ↦ gOf_none (lookup_none' hi)
-  exact .done _ ⟨gOf [(58, .load 7 24 8)] env, hA.next (S := w240.S0) (B := c122) (σ := [(58, .load 7 24 8)])
+  exact .done _ ⟨⟨gOf [(58, .load 7 24 8)] env, hA.next (S := w240.S0) (B := c122) (σ := [(58, .load 7 24 8)])
     (p := 17) (lim := []) hm hpc w240_0 (fresh2_none (by decide))
     (aliasesD_ok (c := c122) (by decide) rfl hpd' (hx.runF_E hF')) (fun q hq ↦ by simp [c122, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w240_0_cov (fun _ h ↦ h))
     ⟨hpd', _, σ, l, len, hF', hln, hnl, (gOf_none (σ := [(58, .load 7 24 8)]) (j := 48) rfl).trans g48,
-      (gOf_none (σ := [(58, .load 7 24 8)]) (j := 53) rfl).trans g53, hl⟩⟩
+      (gOf_none (σ := [(58, .load 7 24 8)]) (j := 53) rfl).trans g53, hl⟩⟩, hF'.lineP (hF.line hR)⟩
+
+/-- **After `do_reserve_and_handle`** (`c240` to `c122`): the old length as ghost `58`. -/
+theorem c240_c122 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') st :=
+  (c240_c122R hp hx .all hA (LineP.true _)).mono fun _ h ↦ h.1
 
 /-- **The new lines** (`c122`): with one line to add, to the last line's zeroing (`c146`); else `memset` on the
 others (`c139`). -/
-theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') ∨
-      ∃ g', At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g' st') st := by
+theorem c122_nextR (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) (hset : MemsetR C x.Sc) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} (hLn : ∀ l, R l → LineIn C l) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ ((∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') ∨
+      ∃ g', At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, len, hF, hln, hnl, g48, g53, g58⟩ := hA.p
   have hgh := hpd.1
   let env := c122.envAt k g st.data
@@ -255,8 +257,8 @@ theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t :
   have hline : ∀ p, InRange l.1 (64 * x.need) p → InRange (lineBlock l).1 (lineBlock l).2 p := fun p hp ↦
     lt_of_lt_of_le hp (by unfold lineBlock lineBytes; dsimp only; omega)
   have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr; have hsc := hx.sc
-  refine At2.walk hp hA w122 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ?_), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w122 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- one line to add: the last line's zeroing
     have hc1 : x.need - len < 2 := by
       have h := hc.1
@@ -274,10 +276,10 @@ theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t :
     have e55 : gOf σ146' env 55 = BitVec.ofNat 64 (x.need - 1) := by
       show g 58 = _; rw [g58, hlast]
     have hnew := hx.c146_new (k := k) (d := st'.data) hpd'.1 hF' hnl (by omega) e57
-    exact ⟨gOf σ146' env, hA.next (S := w122.S0) (B := c146) (σ := σ146') (p := 17) (lim := []) hm hpc w122_0
+    exact ⟨.inl ⟨gOf σ146' env, hA.next (S := w122.S0) (B := c146) (σ := σ146') (p := 17) (lim := []) hm hpc w122_0
       hnew.1 (aliasesD_ok (c := c146) (by decide) rfl hpd' (hx.runF_E hF'))
       hnew.2 (covered_cov (ex := []) (fun _ _ ↦ rfl) w122_0_cov (fun _ h ↦ h))
-      ⟨hpd', _, σ, l, len, hF', hln, hnl, e55, e57⟩⟩
+      ⟨hpd', _, σ, l, len, hF', hln, hnl, e55, e57⟩⟩, hF'.lineP (hF.line hR)⟩
   -- two lines or more: `memset` on all but the last
   have hc2 : 2 ≤ x.need - len := by
     have h := hc.1
@@ -348,10 +350,16 @@ theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t :
       refine hx.stack_out (hx.scratch_ret hs) fun hf ↦ hl (hlim a ?_ (by omega))
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hf
       exact hf.1
-  refine (At2.call (H' := NoH) (P' := x.P139 t) hA hm hpc hset hPc rfl (σ := [(52, .load 7 16 8)])
+  have hset' : (∀ q, scratchRet st1.data x.Sc q → C.Rd q) ∧
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data x.Sc q → C.Wr q :=
+    ⟨fun q hq ↦ (hin.own q (.inl (hstkR q hq))).1, fun q hq ↦ hq.elim
+      (fun hq ↦ (hLn l (hF.line hR) q (hline q (hsub q (by rw [hrdi, hrdx] at hq; exact hq)))).2)
+      fun hq ↦ (hin.own q (.inl (hx.scratch_ret (hstk q hq).1))).2⟩
+  refine (At2.callR (H' := NoH) (P' := fun g d ↦ x.P139 t g d ∧ x.LineP R d) hA hm hpc hset
+    ⟨hPc.1, hPc.2.1, hPc.2.2, hset'⟩ rfl (σ := [(52, .load 7 16 8)])
     (res := []) (resM := []) (p := 17) (lim := [(0, 48, 72)]) (clim := [(0, 0, 48)]) (cp := [])
     (Rc := fun a ↦ InRange l.1 (64 * x.need) a ∨ (scratch st1.data x.Sc a ∧ ¬ InLim env [(0, 0, 48)] a)) w122_1
-    fun st2 ⟨⟨⟨dm, ⟨_, _, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
+    fun st2 ⟨⟨⟨dm, ⟨_, _, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ ↦ ?_).monoR fun st2 h ↦ ⟨.inr ⟨_, h.andMem.1⟩, h.andMem.2⟩
   rw [hrdi, hrdx] at hso
   have hsame : SameOutside st1.data.dmem st2.data.dmem (fun a ↦ InRange l.1 (64 * x.need) a ∨ scratch st1.data x.Sc a) :=
     fun a ha ↦ (hsc a fun h ↦ ha (.inr h)).trans (hso a fun h ↦ ha (.inl (hsub a h)))
@@ -366,7 +374,7 @@ theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t :
     aliasesD_ok (c := c139) (by decide) rfl hpd2 (hx.runF_E hrunW),
     fun q hq ↦ by simp [c139, base] at hq, fun a h ↦ ?_,
     ⟨hpd2, _, σ, l, len, hrunW, hln, hnl, (hgC 48 (by decide)).trans g48, (hgC 53 (by decide)).trans g53,
-      (hgC 58 (by decide)).trans g58, hl16⟩⟩
+      (hgC 58 (by decide)).trans g58, hl16⟩, hrunW.lineP (hF.line hR)⟩
   · rcases h with h | h
     · exact .inr (.inl (.inl h))
     · by_cases hl : InLim env [(0, 0, 48)] a
@@ -378,6 +386,14 @@ theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t :
   · rcases covered_cov (H' := fun _ ↦ False) (gC_gok _ _ _ _ _) w122_1_cov (fun _ h ↦ h) a h with h | h
     · exact .inl h
     · exact h.elim
+
+/-- **The new lines** (`c122`): with one line to add, to the last line's zeroing (`c146`); else `memset` on the
+others (`c139`). -/
+theorem c122_next (hp : Placed code k) (hx : x.Ok) (hset : MemsetSpec x.Sc) {t : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') ∨
+      ∃ g', At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g' st') st :=
+  (c122_nextR hp hx .all hset.toCallR (fun _ _ ↦ .all) hA (LineP.true _)).mono fun _ h ↦ h.1
 
 end DCtx
 

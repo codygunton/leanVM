@@ -333,9 +333,11 @@ theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     rw [← onceLockAt_some_unique hol2 hol']
     exact builderAt_of_same h hN hc (hB fl hol) hol hs hk
 
-/-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered; under any step relation that takes the steps within `absorb`'s accesses. -/
+/-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered; under any step
+relation that takes the steps within `absorb`'s accesses after the claim. -/
 theorem c28_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
       (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
@@ -370,7 +372,7 @@ theorem c28_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have v41 : g 41 = 0#64 := eq_ofNat_toNat h41'
   have hleft : (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length := by
     rw [v41]; simp only [BinOp.apply, low_W64, ext_W64, BitVec.sub_zero]; exact h21
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inC h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w28 ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no whole chunk: the block holds one at least
@@ -422,7 +424,7 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s)
       s0 :=
-  c28_stepR lift_step1 hp h hS hA
+  c28_stepR liftC_step1 hp h hS hA
 
 end
 

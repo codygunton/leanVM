@@ -49,7 +49,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 14
   have hS : 144 ≤ S := by omega
   have hA := entry_at (k := k) (ret := 14) hT hC
   obtain ⟨hrt0, hdf, -⟩ := pre_parts hT
-  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩
   have hstd0 : Std0 144 entry = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
   have hno : ∀ r, 5 ≤ r → ∀ b n, (entry.envAt k (g0 144 m0) m0).regions[r]? = some (b, n) → False :=
@@ -76,7 +76,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 14
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1
-    (fun r hr b n hb => (hno r hr b n hb).elim) hal.1
+    (fun r hr b n hb => (hno r hr b n hb).elim) hal.1 hal.2.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 21)] []) (gC_gok _ _ _ _ _)

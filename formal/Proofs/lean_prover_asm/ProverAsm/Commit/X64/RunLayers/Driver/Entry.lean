@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Driver.Head
+public import ProverAsm.Commit.X64.RunLayers.Driver.Foot
 public import ProverAsm.Commit.X64.RunLayers.Kit
 public import Elf.X64.Got
 
@@ -104,6 +105,36 @@ theorem args_off (h : RunLayersPre S a m0) :
   obtain ⟨-, -, -, -, -, hnw, hap⟩ := pre_mem h
   unfold NoWrap at hnw
   exact ⟨show (rspOf m0 + BitVec.ofNat 64 8).toNat = _ from toNat_add_ofNat _ _ (by omega), hnw, hap⟩
+
+/-! ## What the driver accesses, within `Rd` and `Wr` -/
+
+section
+variable {tr : StepRel} [hU : DriverRun tr S a m0]
+
+include hU in
+/-- The pushes' frame, the driver's frame and the return address are within `Wr`. -/
+theorem fr_in (h : RunLayersPre S a m0) (hS : 224 ≤ S) {i : Nat} (hi : i < 232) :
+    hU.Wr (rspOf m0 - BitVec.ofNat 64 224 + BitVec.ofNat 64 i) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  refine hU.wr _ (.inr ?_)
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+    toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+  omega
+
+include hU in
+/-- The stack and the return address of a call from the frame's base are within `Wr`. -/
+theorem scratchRet_in (h : RunLayersPre S a m0) {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 224)
+    {n : Nat} (hn : n + 224 ≤ S) {q : BitVec 64} (hq : scratchRet d n q) : hU.Wr q := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have h224 := rsp_sub (x := rspOf m0) (n := 224) (by omega)
+  refine hU.wr _ (.inr ?_)
+  unfold scratchRet at hq ⊢
+  rw [hd, inRange_iff (by rw [rsp_sub (by omega), h224]; omega), rsp_sub (by omega), h224] at hq
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+end
 
 /-! ## The entry -/
 

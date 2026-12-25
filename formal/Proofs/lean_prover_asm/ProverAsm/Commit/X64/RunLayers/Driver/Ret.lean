@@ -14,7 +14,7 @@ public import ProverAsm.Contract.Commit.Equiv
 
 The model's call (`target`): `runLayersSub` of the buffer and the source as the model's buffers
 (`bufM`, `srcM`). `target_done`: a buffer that holds `target` on its rows holds `RunLayersPost`'s rows
-(`Done`); `post_of` the rest of `RunLayersPost` from the facts every cut carries, `ret_fin` a return
+(`Done`); `post_of` the rest of `RunLayersPostDf` from the facts every cut carries, `ret_fin` a return
 leaf. `Inv44`: at the layers' head, the model's call is the model's loop from the head's layer on the
 buffer's rows, reading the source while ghost `21` is not zero. `c27_step`: from `c27` to the return
 (no layer to run) or the head.
@@ -131,10 +131,16 @@ theorem buf_word_mapped (h : RunLayersPre S a m0) {r l : Nat} (hr : r < 2 ^ (a.N
   rw [addr_add, hks.2 _ (by rw [length_flatMap_toBytes, hlen]; rw [Nat.add_mul] at hrn; omega)]
   rfl
 
-/-- **`RunLayersPost`** from the facts every cut carries and the rows. -/
+/-- `RunLayersPost` with the direction flag clear at the return. Lane B's held draft
+`docs/ai/prover-fv/drafts/runlayers-df.diff` adds this conjunct to `RunLayersPost`; when it lands, this is
+`RunLayersPost`. -/
+def RunLayersPostDf (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
+  RunLayersPost S a m m' ∧ m'.df = false
+
+/-- **`RunLayersPostDf`** from the facts every cut carries and the rows. -/
 theorem post_of (h : RunLayersPre S a m0) {d : MachineData} (hb : Base S a m0 d) (hsv : Saved m0 d)
-    (hD : Done a d.dmem) : RunLayersPost S a m0 d := by
-  refine ⟨fun r hr l hl => ?_, hb.2, hsv⟩
+    (hD : Done a d.dmem) : RunLayersPostDf S a m0 d := by
+  refine ⟨⟨fun r hr l hl => ?_, hb.2, hsv⟩, hb.1⟩
   have e := hD r hr l hl
   unfold input at e
   rw [← e]
@@ -142,7 +148,7 @@ theorem post_of (h : RunLayersPre S a m0) {d : MachineData} (hb : Base S a m0 d)
 
 /-- The machine at the call's end. -/
 def Fin (S : Nat) (a : RunLayersArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RunLayersPost S a m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RunLayersPostDf S a m0 st.data) ∨ AtStop st
 
 /-- The buffer's rows kept by a leaf that writes only the frame's first `224` bytes. -/
 theorem bufAt_keep (h : RunLayersPre S a m0) (hS : 224 ≤ S) {env : Env}
@@ -225,9 +231,10 @@ omit [Host] in
 theorem c27c : (c27.dirty ++ [(0, 0, 224)]).all (covered σ27 [] c27 c44) = true := by decide
 
 /-- **From `c27`**: the return when no layer runs, else the layers' head. -/
-theorem c27_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 64}
+theorem c27_step {tr : StepRel} [hU : DriverRun tr S a m0] (hp : Placed code k) (h : RunLayersPre S a m0)
+    (hS : 224 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c27 (P27 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st => Fin S a m0 st ∨ ∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hb0, hG, h20, hks⟩ := hA.p
@@ -243,7 +250,7 @@ theorem c27_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
   have hlt : CmpOp.apply .ult .W64 ((Sym.var 20).eval E) ((Sym.var 9).eval E) = decide (a.first < a.N) := by
     rw [v9, show (Sym.var 20).eval E = _ from h20, ult64, hf64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hil := input_length h
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) w27 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR hU.lift hp hA (in8 h hS rfl rfl hA hG) (cuts := cuts) (jt := jt) w27 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no layer: the return
     have h1 : (!CmpOp.apply .ult .W64 ((Sym.var 20).eval E) ((Sym.var 9).eval E)) = true := hc.1

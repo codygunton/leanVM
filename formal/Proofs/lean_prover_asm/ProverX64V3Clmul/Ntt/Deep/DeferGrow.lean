@@ -3,13 +3,16 @@ module
 public import ProverX64V3Clmul.Ntt.Deep.DeferZero
 public import ProverX64V3Clmul.Ntt.Deep.Callees
 public import ProverX64V3Clmul.Ntt.Scratch.Regrow
+public import ProverAsm.Runtime.X64.Reserve
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!
 # `DeepPass::in_place`'s closure: a deferred task's lines regrown
 
 With the lines needed past the capacity, `c233` calls `pcs`'s `do_reserve_and_handle` on worker `0`'s
-`RawVecInner` (the cell's bytes `8` to `24`), through `ReserveSpecFor` (`c233_c240`).
+`RawVecInner` (the cell's bytes `8` to `24`), through `ReserveSpecFor` (`c233_c240`). `c233_callR` stops at the call's
+entry, with what the call's return gives (`CallAt`), under any step relation with its bytes: a segment of the claim may
+end inside the call.
 
 `Ok.runF_regrow`: `GrownPost` on the borrowed claim. The new block `l'` is handed out (`Moved`: the runtime's,
 unmapped or the old line's bytes), so it was not live before, and it replaces the old line among the live blocks; the
@@ -29,8 +32,10 @@ open ProverX64V3Clmul.Ntt (ScratchF hdrOf block_hdrOf inRegions_hdrOf block_of_p
 open ProverX64V3Clmul.Ntt.HandOver (Acc acc_rt inRange_add' inRange_one live_not_rtMem isNone_of_kept some_none
   ofNat_toNat')
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive NotOwned Moved stackRegion)
-open ProverAsm.Statement.RawVec (RawVecAt ReserveSpecFor ReservePreFor)
+open ProverAsm.Statement.RawVec (RawVecAt ReserveSpecFor ReservePreFor ReservePostFor)
 open ProverX64V3Clmul.Ntt.Transpose (pcsReserveSym)
+open ProverAsm.Runtime.X64 (Conf CallIn CallAt)
+open ProverAsm.Runtime.X64.Reserve (resBlocks)
 open ProverAsm.Witness.X64.Tramp (eq_add_of_inRange)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
@@ -281,12 +286,18 @@ theorem Ok.runF_regrow (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
     · rw [hH]
       exact .inr ((h.lineOld hbσ).resolve_left (by rwa [hL0] at hne))
 
-/-- **`do_reserve_and_handle`'s call** (`c233`), to `c240` with the lines grown past the lines needed, or a stop:
-its precondition on worker `0`'s `RawVecInner`, then `runF_regrow`. -/
-theorem c233_c240 (hp : Placed code k) (hx : x.Ok) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.Sc)
-    {t : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c233 (x.P233 t) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g' st') ∨ AtStop st') st := by
+/-- **To `do_reserve_and_handle`'s call** (`c233`), the runtime at some `σ` and the `RawVecInner` holding `h`: its
+precondition on worker `0`'s `RawVecInner`, its bytes within `C`'s, and from its return `c240`, with the lines grown
+past the lines needed (`runF_regrow`). -/
+theorem c233_callR (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {gs : List Label}
+    (hgs : ∀ l ∈ gs, ∀ i < 8, C.Rd (gotAddr l + BitVec.ofNat 64 i)) {t : Nat} {R : BitVec 64 × Nat → Prop}
+    (hLn : ∀ l, R l → LineIn C l) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c233 (x.P233 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ ∃ σ h, CallAt pcsReserveSym
+      (fun m ↦ ReservePreFor lineBytes lineBytes true x.rt x.Sc σ h m ∧
+        CallIn C gs σ x.Sc (resBlocks lineBytes h m) m)
+      (ReservePostFor lineBytes lineBytes x.rt x.Sc σ h)
+      (fun st2 ↦ ∃ g', At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g' st2) st') st := by
   obtain ⟨hpd, G, σ, l, len, hF, hln, hcl, g48, g53⟩ := hA.p
   have hgh := hpd.1
   let env := c233.envAt k g st.data
@@ -307,7 +318,7 @@ theorem c233_c240 (hp : Placed code k) (hx : x.Ok) (hres : ReserveSpecFor pcsRes
     rw [show env.regions[0]? = _ from regions_rsH (c := c233) (by decide) hgh (r := 0) (by decide)]; rfl
   have hb7 : env.regions[7]? = some (x.cell0, 40) := by
     rw [show env.regions[7]? = _ from regions_rsH (c := c233) (by decide) hgh (r := 7) (by decide)]; rfl
-  refine At2.walk hp hA w233 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w233 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨rsp0, rdi0, rsi0, rdx0, rcx0, r80⟩ := w233_0_regs
   have hk := hm.kept_ro hA.wf
   have hwi : writesWithin w233.S0 [(0, 48, 72)] = true := by
@@ -439,9 +450,17 @@ theorem c233_c240 (hp : Placed code k) (hx : x.Ok) (hres : ReserveSpecFor pcsRes
       exact hf.1
     · exact .inl fun ho ↦ (hx.own_safe ho).not_rtMem (hlo a (hline a h)).1
     · exact .inr (isNone_of_kept (hA.kept.trans hk) h)
-  refine (At2.callS (Stp := AtStop) (H' := NoH) (P' := x.P240 t) hA hm hpc' (hres σ (hdrOf l)) hpreR rfl
-    (σ := []) (res := []) (resM := []) (p := 17) (lim := [(0, 48, 72)]) (clim := clim) (cp := []) (Rc := Rc) w233_0
-    fun st2 hq ↦ ?_).mono fun st' h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+  -- the call's blocks: the `RawVecInner` in the cell, the old line
+  have hcallIn : CallIn C gs σ x.Sc (resBlocks lineBytes (hdrOf l) st1.data) st1.data :=
+    hin.call hx hF1.acc.own (hA.kept.trans hk) hrsp (by omega) (fun q ⟨r, hr, hq⟩ ↦ by
+      rcases List.mem_cons.mp hr with rfl | hr
+      · change InRange (reg st1.data .rdi) 16 q at hq
+        rw [hrdi] at hq
+        exact hin.own q (.inr (cell8_sub hcnw hq))
+      · exact hLn l (hF.line hR) q (hline q ⟨r, hr, hq⟩)) hgs
+  refine .done _ ⟨σ, hdrOf l, (ProverAsm.Runtime.X64.At2.callAt (H' := NoH) (P' := x.P240 t) hA hm hpc'
+    ⟨hpreR, hcallIn⟩ rfl (σ := []) (res := []) (resM := []) (p := 17) (lim := [(0, 48, 72)]) (clim := clim) (cp := []) (Rc := Rc) w233_0
+    fun st2 hq ↦ ?_).imp fun st' h ↦ ⟨_, h⟩⟩
   obtain ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, hhk, hdf2⟩ := hq
   rw [hrdi] at hpost hraw hno
   rw [hrsiN, hrdxN] at hroom
@@ -480,6 +499,15 @@ theorem c233_c240 (hp : Placed code k) (hx : x.Ok) (hres : ReserveSpecFor pcsRes
   · rcases covered_cov (H' := fun _ ↦ False) (gC_gok _ _ _ _ _) w233_0_cov (fun _ h ↦ h) a h with h | h
     · exact .inl h
     · exact h.elim
+
+/-- **`do_reserve_and_handle`'s call** (`c233`), to `c240` with the lines grown past the lines needed, or a stop:
+its precondition on worker `0`'s `RawVecInner`, then `runF_regrow`. -/
+theorem c233_c240 (hp : Placed code k) (hx : x.Ok) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.Sc)
+    {t : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c233 (x.P233 t) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c240 (x.P240 t) g' st') ∨ AtStop st') st :=
+  (c233_callR (C := Conf.all) (gs := []) hp hx .all (fun _ h ↦ absurd h List.not_mem_nil) (fun _ _ ↦ .all) hA
+    (LineP.true _)).bind fun _ ⟨σ, h, hc⟩ ↦ hc.runS (C := Conf.all) fun m hm ↦ hres σ h m hm.1
 
 end DCtx
 

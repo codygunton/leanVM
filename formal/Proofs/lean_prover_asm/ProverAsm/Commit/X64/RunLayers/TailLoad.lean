@@ -126,7 +126,9 @@ theorem in_word (h : pre S a m0) (hS : smin ≤ S) {A : Cut2}
 `0 < r ≤ 4` and not yet done, into the frame's buffer at `bo`, to a cut `B`; the leaf writes only
 scratch. `B`'s new regions, aliases and bounds given; its facts given the block as before and the
 buffer's first `r` words. -/
-theorem ld_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
+theorem ld_call {tr : StepRel}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) ((src a).map fun p => (shape a).srcBlk p.1) m0]
+    {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
     (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
@@ -161,7 +163,7 @@ theorem ld_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S) (h 
       (∀ t < r, kAt d2.dmem (fBase fsz m0 + BitVec.ofNat 64 (bo + 8 * t)) =
         (shape a).val m0.dmem i (l + t) 0 j) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a))
         B Q g' s) st1 := by
   have := hF.ok
@@ -172,35 +174,41 @@ theorem ld_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S) (h 
   have hw : writesWithin Sy lim = true := writes_of_callOk2 hok
   have hin := (shape a).chunk_in (w := r) hi hj (c := l) hlr hr0
   rw [hB.be_eq] at hin
-  -- the input's lanes: `8 r` bytes at `x`, mapped and off the stack
-  obtain ⟨hxw, hxm, hxo⟩ :
+  -- the input's lanes: `8 r` bytes at `x`, mapped and off the stack, within `Rd`
+  obtain ⟨hxw, hxm, hxo, hxr⟩ :
       (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)).toNat + 8 * r ≤ 2 ^ 64 ∧
       Mapped m0.dmem (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)) (8 * r) ∧
       ((inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)).toNat + 8 * r ≤
           (rspOf m0).toNat - S ∨
-        (rspOf m0).toNat + 8 ≤ (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)).toNat) := by
+        (rspOf m0).toNat + 8 ≤ (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)).toNat) ∧
+      ∀ q, InRange (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l)) (8 * r) q → hU.Rd q := by
     unfold inRow
-    cases hs : src a with
-    | none =>
-      dsimp only
+    obtain hs | ⟨p, len, hs⟩ : src a = none ∨ ∃ p len, src a = some (p, len) := by
+      rcases src a with _ | ⟨p, len⟩
+      exacts [.inl rfl, .inr ⟨p, len, rfl⟩]
+    · simp only [hs]
       rw [Shape.row_chunk, hB.blk_eq]
       have he : (blk a + BitVec.ofNat 64 (8 * ((j * (shape a).q + i) * (shape a).n + l))).toNat =
           (blk a).toNat + 8 * ((j * (shape a).q + i) * (shape a).n + l) :=
         toNat_add_ofNat _ _ (by omega)
       refine ⟨by rw [he]; omega, fun u hu => by rw [addr_add]; exact hbm _ (by omega),
-        by rw [he]; omega⟩
-    | some q =>
-      obtain ⟨p, len⟩ := q
-      dsimp only
+        by rw [he]; omega, fun q hq => hU.foot.sub _ (hU.foot.blk q ?_)⟩
+      rw [inRange_iff (by omega), he] at hq
+      rw [inRange_iff hnwb]
+      omega
+    · simp only [hs]
       obtain ⟨hsnw, hso, -, hsm⟩ := src_facts h hs
       rw [Shape.srow_chunk]
       have he : ((shape a).srcBlk p + BitVec.ofNat 64 (8 * ((j * (shape a).q + i) * (shape a).n + l))).toNat =
           ((shape a).srcBlk p).toNat + 8 * ((j * (shape a).q + i) * (shape a).n + l) :=
         toNat_add_ofNat _ _ (by omega)
       refine ⟨by rw [he]; omega, fun u hu => by rw [addr_add]; exact hsm _ (by omega),
-        by rw [he]; omega⟩
+        by rw [he]; omega, fun q hq => hU.foot.src _ (by rw [hs]; rfl) q ?_⟩
+      rw [inRange_iff (by omega), he] at hq
+      rw [inRange_iff hsnw]
+      omega
   refine memcpy_to_buf hmc hSm h hS hbo hA hb h4 hnout hm hpc hBi hok
-    (fun x hx => .inr (hlim x hx)) hcov hBf hrsp hrdi hrsi hrdx hzw (by omega) (by omega) hxw hxm hxo
+    (fun x hx => .inr (hlim x hx)) hcov hBf hrsp hrdi hrsi hrdx hzw (by omega) (by omega) hxw hxm hxo hxr
     hsrc hlen fun d2 hb2 hblk2 hbuf => hQ d2 hb2 ?_ fun t ht => ?_
   · refine (rows_of_scr h hA.wf hm hw hlim hrows).frame fun x hx => ?_
     rw [hB.be_eq] at hx
@@ -295,18 +303,20 @@ def retB (A : Cut2) : Stop → Bool
 
 /-- **A walk whose every leaf is refuted (`dead`) or handled (`live`)**, its calls returning at the
 cut's `ret`. -/
-theorem At2.walkT [Host] {k : Nat} {m0 : MachineData} {code : List Directive} {jt : List (Nat × Nat)}
+theorem At2.walkT [Host] {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    {k : Nat} {m0 : MachineData} {code : List Directive} {jt : List (Nat × Nat)}
     {cuts : List Nat} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) {lv : List Leaf}
+    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) (hin : A.In Rd Wr g) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) {dead live : Leaf → Bool}
     (hchk : lv.all (fun lf => retB A lf.stop && (dead lf || live lf)) = true)
     (hdead : ∀ lf ∈ lv, dead lf = true → ¬CondsOk (A.envAt k g st.data) lf.conds)
     {R : MachineState → Prop}
     (hlive : ∀ lf ∈ lv, live lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_)
+      Eventually tr R st') :
+    Eventually tr R st := by
+  refine At2.walkR hlift hp hA hin hw (allOf_of_forall fun lf hlf => ?_)
     (allOf_of_forall fun lf hlf st' hh => ?_)
   · have h1 := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp hchk lf hlf)).1
     rcases lf with ⟨cs, S', stop⟩

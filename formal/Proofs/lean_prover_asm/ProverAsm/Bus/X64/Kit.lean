@@ -12,7 +12,7 @@ public import ProverAsm.Commit.X64.Mem
 # Lemmas a cut proof of a prover function shares
 
 `usize`s from bytes, a leaf's written word, and the runtime's state along a function that allocates
-(`RtAt`, `NewBlk`), shared by the cut proofs of `gkr::coarsen` (`Coarsen/`) and `layout_of`'s
+(`RtAt`, `NewBlk`) or dispatches (`RtAtM`), shared by the cut proofs of `gkr::coarsen` (`Coarsen/`) and `layout_of`'s
 `bytecode_block` closure (`LayoutOf/Bytecode`). Words from bytes, regions' well-formedness and the
 arithmetic of offsets are `Commit/X64/Mem.lean`'s.
 -/
@@ -114,12 +114,30 @@ def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ :
     (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
+/-- `RtAt` along a function that dispatches on the pool, the workers' scratches holding `lines` at
+the entry, and that may free the blocks `taken`: the runtime's memory also may be an entry line,
+which a dispatch hands back to it (`RtStep`), or a byte of `taken`, which a `free` hands back. Its
+memory is what a call may change at the entry (`RtMem`) or `taken`'s. -/
+def RtAtM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) : Prop :=
+  rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧
+    ∀ a, σ.own a → RtMem σ0 T lines m0.dmem a ∨ InRegions taken a
+
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
 def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
     (n : Nat) : Prop :=
   Mapped d.dmem b n ∧ NoWrap b n ∧
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
+      ¬σ.own (b + BitVec.ofNat 64 i)
+
+/-- `NewBlk` along a function that dispatches and may free the blocks `taken` (`RtAtM`): each byte
+memory a call may change at the entry (`RtMem`), an entry scratch line a dispatch hands back included,
+or a byte of `taken`, which a `free` hands back; and not the runtime's now. -/
+def NewBlkM (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (taken : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
+  Mapped d.dmem b n ∧ NoWrap b n ∧
+    ∀ i < n, (RtMem σ0 T lines m0.dmem (b + BitVec.ofNat 64 i) ∨ InRegions taken (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
 /-- An 8-byte slot none of whose bytes is in a nonempty range is apart from it. -/
@@ -182,6 +200,50 @@ theorem RtAt.of_eq [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dme
     RtAt rt σ0 m0 σ d' :=
   h.frame (R := fun _ => False) (fun a _ => he a) (fun a ha => by rw [he]; exact ha)
     (fun _ h => h.elim) fun _ _ _ _ h => h
+
+/-- `RtAt` gives `RtAtM` for any lines and blocks taken. -/
+theorem RtAt.toM [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (taken : List (BitVec 64 × Nat)) : RtAtM rt σ0 m0 T lines taken σ d :=
+  ⟨h.1, h.2.1, fun a ha => .inl ((h.2.2 a ha).imp_right .inl)⟩
+
+/-- `NewBlk` gives `NewBlkM` for any lines and blocks taken. -/
+theorem NewBlk.toM {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (T : Nat)
+    (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) : NewBlkM σ0 m0 T lines taken σ d b n :=
+  ⟨h.1, h.2.1, fun i hi => ⟨.inl ((h.2.2 i hi).1.imp_right .inl), (h.2.2 i hi).2⟩⟩
+
+/-- `NewBlkM` across writes that keep data memory. -/
+theorem NewBlkM.kept {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} {b : BitVec 64}
+    {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n) (hk : Kept d.dmem d'.dmem) :
+    NewBlkM σ0 m0 T lines taken σ d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+/-- `NewBlkM` of a sub-block. -/
+theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} {b : BitVec 64}
+    {n o n' : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
+    NewBlkM σ0 m0 T lines taken σ d (b + BitVec.ofNat 64 o) n' :=
+  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
+
+/-- `NewBlkM` for more blocks taken. -/
+theorem NewBlkM.mono {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
+    {b : BitVec 64} {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n)
+    (hsub : ∀ x, InRegions taken x → InRegions taken' x) : NewBlkM σ0 m0 T lines taken' σ d b n :=
+  ⟨h.1, h.2.1, fun i hi => ⟨(h.2.2 i hi).1.imp_right (hsub _), (h.2.2 i hi).2⟩⟩
+
+/-- `RtAtM` for more blocks taken. -/
+theorem RtAtM.mono [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
+    (h : RtAtM rt σ0 m0 T lines taken σ d) (hsub : ∀ x, InRegions taken x → InRegions taken' x) :
+    RtAtM rt σ0 m0 T lines taken' σ d :=
+  ⟨h.1, h.2.1, fun x hx => (h.2.2 x hx).imp_right (hsub x)⟩
+
+/-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
+theorem RtAtM.frame [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)}
+    (h : RtAtM rt σ0 m0 T lines taken σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
+    RtAtM rt σ0 m0 T lines taken σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
+    ⟨LibcWitness.LiveApart.kept h.2.1.1 hk,
+      LibcWitness.GotSlots.frame h.2.1.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2.2⟩
 
 end
 

@@ -79,7 +79,7 @@ theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
   have hl2 : StdLim lim = true := by
     simp only [StdLim, List.all_append, Bool.and_eq_true] at hl ⊢; exact hl.2
-  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive⟩, hkeep⟩ :=
+  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole⟩, hkeep⟩ :=
     mem_leaf hpre hS hA hc hm hw hl2 hF hM
   obtain ⟨hI, hO⟩ := io_nw hpre
   -- the bytes of the iterator and the result are none of the runtime's, data memory, in no block
@@ -92,7 +92,7 @@ theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     obtain ⟨h1, h2, h3, -⟩ := stdW_facts hpre hS hw
     exact ⟨h1, h2, h3⟩
   refine ⟨e1, e2, σ, ⟨e3, hinv, hla, fun p hp => ?_, fun p ho => ?_, hgot⟩,
-    fun p hp ho => ?_, hlive, hit, hh, hdf⟩
+    fun p hp ho => ?_, hlive, hit, hh, hdf, hhole⟩
   · -- the frame
     by_cases hb : InBlocks fr.blocks p
     · obtain ⟨b, hb, hin⟩ := hb

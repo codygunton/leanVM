@@ -19,6 +19,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt (ScratchF)
 open ProverX64V3Clmul.Ntt.HandOver (Acc inRange_add' inRange_one live_not_rtMem ofNat_toNat')
+open ProverAsm.Runtime.X64 (Conf)
 
 set_option Elab.async false
 
@@ -29,9 +30,10 @@ namespace DCtx
 variable {x : DCtx} [Host] {k : Nat}
 
 /-- **After `memset`, the last new line** (`c139` to `c146`). -/
-theorem c139_c146 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') st := by
+theorem c139_c146R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, len, hF, hln, hnl, g48, g53, g58, g52⟩ := hA.p
   have hgh := hpd.1
   let env := c139.envAt k g st.data
@@ -42,7 +44,7 @@ theorem c139_c146 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
       BitVec.ofNat 64 x.need := by
     show g 58 + (g 53 - g 48) = _
     rw [g58, g53, g48, BitVec.add_comm, BitVec.sub_add_cancel]
-  refine At2.walk hp hA w139 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w139 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hk := hm.kept_ro hA.wf
   have hF' := hx.runF_edge hF (hm.sameOutside_within hA.wf (wi_edge w139_0)) hk (hm.df.trans hF.df)
   have hpd' : x.PD t (gOf σ146 env) := hpd.congrσ (σ' := σ146) (by decide) fun i hi ↦ gOf_none (lookup_none' hi)
@@ -54,15 +56,23 @@ theorem c139_c146 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
     show (Sym.bin .add .W64 (.var 58) (.bin .sub .W64 (.var 53) (.var 48))).eval env - BitVec.ofNat 64 1 = _
     rw [hsum, ofNat_sub_ofNat' hn1 hnl64]
   have hnew := hx.c146_new (k := k) (d := st'.data) hpd'.1 hF' hnl hn1 e57
-  exact .done _ ⟨gOf σ146 env, hA.next (S := w139.S0) (B := c146) (σ := σ146) (p := 17) (lim := []) hm hpc w139_0
+  exact .done _ ⟨⟨gOf σ146 env, hA.next (S := w139.S0) (B := c146) (σ := σ146) (p := 17) (lim := []) hm hpc w139_0
     hnew.1 (aliasesD_ok (c := c146) (by decide) rfl hpd' (hx.runF_E hF')) hnew.2
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) w139_0_cov (fun _ h ↦ h)) ⟨hpd', _, σ, l, len, hF', hln, hnl, e55, e57⟩⟩
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) w139_0_cov (fun _ h ↦ h)) ⟨hpd', _, σ, l, len, hF', hln, hnl, e55, e57⟩⟩,
+    hF'.lineP (hF.line hR)⟩
+
+/-- **After `memset`, the last new line** (`c139` to `c146`). -/
+theorem c139_c146 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c139 (x.P139 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g' st') st :=
+  (c139_c146R hp hx .all hA (LineP.true _)).mono fun _ h ↦ h.1
 
 /-- **The last new line zeroed** (`c146` to `c152`): its bytes are worker `0`'s line's, outer memory; ghost `53`
 the lines needed. -/
-theorem c146_c152 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g' st') st := by
+theorem c146_c152R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} (hLn : ∀ l, R l → LineIn C l) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, len, hF, hln, hnl, g55, g57⟩ := hA.p
   have hgh := hpd.1
   let env := c146.envAt k g st.data
@@ -92,7 +102,20 @@ theorem c146_c152 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
     show env.base 0 + BitVec.ofInt 64 56 = _
     rw [Env.base_eq hreg0]
     exact fb56 _)
-  refine At2.walk hp hA w146 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  -- the claim's regions and the last new line
+  have hcut : c146.In C.Rd C.Wr g := fun r b n hb i hi ↦ by
+    have hr : r < 18 := lt_of_regions hb
+    by_cases h17 : r = 17
+    · subst h17
+      have hb' : env.regions[17]? = some (b, n) := hb
+      rw [hb17, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have hq := hLn l (hF.line hR) _ (hline (l.1 + BitVec.ofNat 64 (64 * (x.need - 1)) + BitVec.ofNat 64 i) (by
+        rw [add_ofNat_add]
+        exact inRange_add' (show 64 * (x.need - 1) + i < 64 * x.need by omega)))
+      exact ⟨hq.1, fun _ ↦ hq.2⟩
+    · exact hin.region hx (by decide) rfl hgh (by omega) hb i hi
+  refine At2.walkR C.lift hp hA hcut w146 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hk := hm.kept_ro hA.wf
   have hW := hm.sameOutside_within hA.wf (wi_edge w146_0)
   have hrunW := hx.runF_line hF hrsp (Sc' := 0) (nb := 64 * x.need) (by omega) hline
@@ -102,9 +125,10 @@ theorem c146_c152 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
   have e53 : gOf σ' env 53 = BitVec.ofNat 64 x.need := by
     show g 55 + BitVec.ofNat 64 1 = _
     rw [g55, ← BitVec.ofNat_add, Nat.sub_add_cancel hn1]
-  refine .done _ ⟨gOf σ' env, hA.next_out (S := w146.S0) (B := c152) (σ := σ') (p := 17) (lim := [(17, 0, 64)])
+  refine .done _ ⟨⟨gOf σ' env, hA.next_out (S := w146.S0) (B := c152) (σ := σ') (p := 17) (lim := [(17, 0, 64)])
     hm hpc w146_0 (fresh2_none (by decide)) (aliasesD_ok (c := c152) (by decide) rfl hpd' (hx.runF_E hrunW))
-    (fun q hq ↦ by simp [c152, base] at hq) (fun a h ↦ ?_) ⟨hpd', _, σ, l, len, hrunW, hnl, e53⟩⟩
+    (fun q hq ↦ by simp [c152, base] at hq) (fun a h ↦ ?_) ⟨hpd', _, σ, l, len, hrunW, hnl, e53⟩⟩,
+    hrunW.lineP (hF.line hR)⟩
   rcases h with h | h
   · rcases inLim_append.mp h with h | h
     · exact (covered_cov (ex := []) (fun _ _ ↦ rfl) w146_0_cov (H := NoH g) (H' := NoH (gOf σ' env))
@@ -112,10 +136,18 @@ theorem c146_c152 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
     · exact .inr (.inr fun ho ↦ (hx.own_safe ho).not_rtMem (hx.line_rtMem hF (hline a (h17 a h))).1)
   · exact h.elim
 
+/-- **The last new line zeroed** (`c146` to `c152`): its bytes are worker `0`'s line's, outer memory; ghost `53`
+the lines needed. -/
+theorem c146_c152 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c146 (x.P146 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g' st') st :=
+  (c146_c152R hp hx .all (fun _ _ ↦ .all) hA (LineP.true _)).mono fun _ h ↦ h.1
+
 /-- **The lines' length** (`c152` to `c157`): set to `need`, the task's words now within it. -/
-theorem c152_c157 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') st := by
+theorem c152_c157R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, len, hF, hnl, g53⟩ := hA.p
   have hgh := hpd.1
   let env := c152.envAt k g st.data
@@ -125,7 +157,7 @@ theorem c152_c157 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
   have hnw : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.scr.2.2.2.2.2.2.1
   have hnl64 : x.need < 2 ^ 64 := by omega
   have h53 : (Sym.var 53).eval env = BitVec.ofNat 64 x.need := g53
-  refine At2.walk hp hA w152 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w152 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hk := hm.kept_ro hA.wf
   have hW := hm.sameOutside_within hA.wf (wi_edge w152_0)
   have hlen' : WordAt st'.data.dmem (x.cell0 + 24#64) 8 x.need := by
@@ -149,10 +181,16 @@ theorem c152_c157 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
     (hm.df.trans hF.df) hF1
   let σ' : List (Nat × Sym) := [(56, .bin .shl .W64 (.var 53) (.lit 3))]
   have hpd' : x.PD t (gOf σ' env) := hpd.congrσ (σ' := σ') (by decide) fun i hi ↦ gOf_none (lookup_none' hi)
-  exact .done _ ⟨gOf σ' env, hA.next (S := w152.S0) (B := c157) (σ := σ') (p := 17) (lim := [(7, 24, 32)]) hm hpc
+  exact .done _ ⟨⟨gOf σ' env, hA.next (S := w152.S0) (B := c157) (σ := σ') (p := 17) (lim := [(7, 24, 32)]) hm hpc
     w152_0 (fresh2_none (by decide)) (aliasesD_ok (c := c157) (by decide) rfl hpd' (hx.runF_E hrun'))
     (fun q hq ↦ by simp [c157, base] at hq) (covered_cov (ex := []) (fun _ _ ↦ rfl) w152_0_cov (fun _ h ↦ h))
-    ⟨hpd', _, σ, l, x.need, hrun', by unfold need; omega, shl3_eval h53⟩⟩
+    ⟨hpd', _, σ, l, x.need, hrun', by unfold need; omega, shl3_eval h53⟩⟩, hrun'.lineP (hF.line hR)⟩
+
+/-- **The lines' length** (`c152` to `c157`): set to `need`, the task's words now within it. -/
+theorem c152_c157 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c152 (x.P152 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') st :=
+  (c152_c157R hp hx .all hA (LineP.true _)).mono fun _ h ↦ h.1
 
 end DCtx
 

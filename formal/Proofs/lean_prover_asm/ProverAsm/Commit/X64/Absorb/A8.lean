@@ -235,8 +235,8 @@ or a stop in `OnceLock::initialize` (a failed allocation); under any step relati
 `absorb`'s accesses. The block's checks' panics are unreachable: `n = 2^kb` (`w8P274a`), `first` a multiple of
 it (`w8P274b`), `first + n ≤ N` (`w8P286`). -/
 theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
+    (hlift : LiftL S m0 tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sr : Nat} (honce : fp = none → OnceR rt σ0 S m0 st np first xs tr Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0)
     {kb : Nat} (hfit : MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
@@ -294,7 +294,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [hg' 24]
     show BinOp.apply .shr .W64 ((c8.envAt k g s0.data).load 1 312 8) (UnOp.apply .ctz .W64 (g 20)) = _
     rw [l312]
-  have hin := cut_inRo h hS hA rfl rfl
+  have hin := cut_inLRo h hS hA rfl rfl
   refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (w8Ro.trans w8)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨_, hcP, _⟩ => ?_, fun s ⟨_, hcP, _⟩ => ?_, fun s ⟨_, hcP, _⟩ => ?_,
@@ -457,7 +457,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
           absorbWr σ0 S m0 st np first xs q) ∧
         ∀ q, InRange (reg m .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q →
           absorbRd σ0 S m0 st np first xs q)
-      (fun m hm ↦ honce _ m hm.1 hm.2.1 hm.2.2) ⟨hPre, hwr, hrd⟩
+      (fun m hm ↦ honce rfl _ m hm.1 hm.2.1 hm.2.2) ⟨hPre, hwr, hrd⟩
       rfl (σ := σO) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [(1, 288, 312)]) (cp := [])
       (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
@@ -579,7 +579,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  c8_stepR lift_step1 hp h hS honce.toR hSr hA hfit
+  c8_stepR liftL_step1 hp h hS (fun _ => honce.toR) hSr hA hfit
 
 end
 

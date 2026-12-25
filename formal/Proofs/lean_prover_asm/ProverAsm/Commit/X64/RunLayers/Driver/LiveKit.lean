@@ -266,12 +266,40 @@ theorem row_lt (h : RunLayersPre S a m0) {p : BitVec 64} {rs : List Nat} (hp : a
     · rw [show rs.getD i 0 = 0 by simp [List.getD, hi]]; exact Nat.two_pow_pos _
   exact ⟨h1, lt_of_lt_of_le h1 (Nat.pow_le_pow_right (by decide) (by omega))⟩
 
+/-- What a walk from a live cut at row `i` accesses is within `Rd` and `Wr`. -/
+theorem in_row {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
+    (hrs : A.rs = rs2 ++ [(32, 8)]) (hro : A.ro = [1, 2, 3]) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH A P g st) (hG : G8 m0 g)
+    {p : BitVec 64} {rs : List Nat} (hp : a.live = some (p, rs)) {i : Nat} (hi : i < rs.length)
+    (hq : g 32 = p + BitVec.ofNat 64 (8 * i)) : A.In hU.Rd hU.Wr g :=
+  in_R8 h hS (X := [(g 32, 8)]) (lvR hrs hA.fixed.base_eq hG)
+    (by rw [hro]; change ∀ r < 4, r ≠ 0 → r ∈ [1, 2, 3]; decide) fun x hx j hj => by
+    rw [List.mem_singleton] at hx
+    subst hx
+    refine hU.rd _ (.inr (.inr (.inr (.inr (.inl ⟨p, rs, hp, ?_⟩)))))
+    rw [hq, addr_add]
+    exact inRange_base_add (by simp only at hj; omega)
+
+/-- What a walk from a run's first row accesses is within `Rd` and `Wr`. -/
+theorem in_lv {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
+    (hrs : A.rs = rs2 ++ [(32, 8)]) (hro : A.ro = [1, 2, 3]) {r : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 224 (Out S a m0) NoH A (LvP r S a m0) g st) : A.In hU.Rd hU.Wr g := by
+  obtain ⟨hSw, p, rs, hp, h28l, h28p, h27, h32, -⟩ := hA.p
+  exact in_row h hS hrs hro hA hSw.2.1 hp (by omega) (h32.trans h27)
+
+/-- What a walk from within a run accesses is within `Rd` and `Wr`. -/
+theorem in_run {tr : StepRel} [hU : DriverRun tr S a m0] (h : RunLayersPre S a m0) (hS : 224 ≤ S) {A : Cut2}
+    (hrs : A.rs = rs2 ++ [(32, 8)]) (hro : A.ro = [1, 2, 3]) {r : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 224 (Out S a m0) NoH A (RunP r S a m0) g st) : A.In hU.Rd hU.Wr g := by
+  obtain ⟨hSw, p, rs, i, hp, hlen, -, h29l, -, h32, -⟩ := hA.p
+  exact in_row h hS hrs hro hA hSw.2.1 hp (by omega) h32
+
 /-- **A run's call**, from a live cut whose region `3` is row `i`, on the block of row `i0`, not yet swept:
 the blocks swept one more. -/
-theorem lv_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+theorem lv_call {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
     (hArs : A.rs = rs2 ++ [(32, 8)]) (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = [])
     {caps : List Write} (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64}
-    (hclo : CloOk S Sc a m0 R caps lbl g) {P : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState}
+    (hclo : CloOk tr S Sc a m0 R caps lbl g) {P : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A P g st) {done : (Nat → BitVec 64) → Nat → Bool}
     (hSw : SwP R done S a m0 g st.data) {p : BitVec 64} {rs : List Nat} (hp : a.live = some (p, rs)) {i i0 : Nat}
     (hi : i < rs.length) (hq : g 32 = p + BitVec.ofNat 64 (8 * i))
@@ -288,7 +316,7 @@ theorem lv_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ d2, SwP R done' S a m0 (gOf σ (A.envAt k g st.data)) d2 → P' (gOf σ (A.envAt k g st.data)) d2)
     {Rel : (Nat → BitVec 64) → Prop} (hRel : Rel (gOf σ (A.envAt k g st.data))) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
+    Eventually tr (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
       st1 := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hS0, -⟩ := stack_facts h

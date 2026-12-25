@@ -113,7 +113,8 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
     (fun s _ j hj b sz hb i hi => ?_) (o := o) ho' hok hcv hr1 hr2 hrec hrec2
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
-    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk,
+      fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the result's buffer, the cut's one born region
     have hj6 : j = 6 := by simpa [hAb] using hj

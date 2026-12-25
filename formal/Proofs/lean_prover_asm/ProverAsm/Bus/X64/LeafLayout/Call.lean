@@ -187,7 +187,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
     (σ := []) (res := []) (resM := resM) (p := 4) (lim := [(0, 0, 80)]) (clim := [(0, 8, 40)]) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  rintro st2 ⟨σ2, q, hpost, hng, ⟨⟨cap, -, hw8, hw16, -, -, hq0, hq8⟩, hoffs⟩, hn', hmu, hcase2, hdf2⟩
+  rintro st2 ⟨σ2, q, hpost, hng, ⟨⟨cap, -, hw8, hw16, -, -, hq0, hq8⟩, hoffs⟩, hn', hmu, hcase2, -, hdf2⟩
   rw [hrdi] at hw8 hw16 hn' hmu
   rw [offsets_length, List.length_map] at hw16
   -- the frame's words after the call

@@ -501,7 +501,8 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rcases hw with ⟨hdm, hnl⟩ | h4 | hbf | h2 | hit
     · by_cases hnew : (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) ∉ σ.live ∨ ∃ i < T, (flagsPtr (frameAt m0 1344) dd, flagsLen (frameAt m0 1344) dd) =
           lineBlock (lines i)
-      · exact hnl ⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩
+      · exact hnl ⟨⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩,
+          _, hH _ (hOd.mpr ho), by rw [hPd, hNd]; exact hq⟩
       · simp only [not_or, not_not, not_exists, not_and] at hnew
         exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.2.2.2.1 hnew.1 hnew.2)
           hq hrm hdm

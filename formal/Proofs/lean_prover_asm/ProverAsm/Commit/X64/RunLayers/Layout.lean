@@ -199,6 +199,11 @@ theorem ntt_mapped {d : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttAt d 
   · exact usize_mapped h32 (by omega) (by omega)
   · exact usize_mapped h40 (by omega) (by omega)
 
+/-- The first regions of a list of the setup's are such a list. -/
+theorem RegOk.left {fsz : Nat} {m0 : MachineData}
+    {os L L' : List (BitVec 64 × Nat)} (h : RegOk fsz m0 os (L ++ L')) : RegOk fsz m0 os L := fun r x hr =>
+  h r x (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1]; exact hr)
+
 /-! ## A closure's precondition -/
 
 section
@@ -705,10 +710,116 @@ theorem table_call (h : pre S a m0) (hS : smin ≤ S) {d : MachineData}
   exact .of_parts (BytesAt.agree hby (agree_of hS0 (blk_nw h) hb ho (tabs_apart h t ht)))
     (fun i hi => hk _ (hm i hi)) (offStack_call hS0 hS hd ho) hal
 
+/-! ### What a closure accesses, within `Rd` and `Wr` -/
+
+section
+variable {tr : StepRel} {sr : Option (BitVec 64)}
+  [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) sr m0]
+
+/-- The stack and the return address of a call from the frame's base are the closure's stack. -/
+theorem scratchRet_call (h : pre S a m0) (hS : smin ≤ S) {d : MachineData} (hd : rspOf d = fBase fsz m0)
+    {n : Nat} (hn : n + fsz + 80 ≤ S) {q : BitVec 64} (hq : scratchRet d n q) : scratchRet m0 S q := by
+  have := hF.ok
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hg := frame_geom fsz (m0 := m0) (by omega)
+  unfold scratchRet at hq ⊢
+  rw [hd, inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at hq
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- The stack below a call from the frame's base is the closure's. -/
+theorem scratch_callRet (h : pre S a m0) (hS : smin ≤ S) {d : MachineData} (hd : rspOf d = fBase fsz m0)
+    {n : Nat} (hn : n + fsz + 80 ≤ S) {q : BitVec 64} (hq : scratch d n q) : scratchRet m0 S q :=
+  scratchRet_call h hS hd hn (Nat.lt_of_lt_of_le (m := n) hq (by omega))
+
+include hU in
+/-- The pushes' frame, with the return address, is within `Wr`. -/
+theorem push_in (h : pre S a m0) (h48 : 48 ≤ S) {i : Nat} (hi : i < 56) :
+    hU.Wr (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 i) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  refine hU.foot.stk _ ?_
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+    toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+  omega
+
+include hU in
+/-- The frame is within `Wr`. -/
+theorem frame_in (h : pre S a m0) (hS : smin ≤ S) {i : Nat} (hi : i < fsz) :
+    hU.Wr (fBase fsz m0 + BitVec.ofNat 64 i) := by
+  have := hF.ok
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hg := frame_geom fsz (m0 := m0) (by omega)
+  refine hU.foot.stk _ ?_
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+include hU in
+/-- The frame is within `Rd` and `Wr`. -/
+theorem frame_rw (h : pre S a m0) (hS : smin ≤ S) : ∀ i < fsz, hU.Rd (fBase fsz m0 + BitVec.ofNat 64 i) ∧
+    hU.Wr (fBase fsz m0 + BitVec.ofNat 64 i) :=
+  fun _ hi => ⟨hU.foot.sub _ (frame_in h hS hi), frame_in h hS hi⟩
+
+include hU in
+/-- **A cut whose regions are the setup's (`R`), ranges of the block, or read-only within `Rd`**: what its walk
+accesses is within `Rd` and `Wr`. -/
+theorem cut_in (h : pre S a m0) (hS : smin ≤ S) {R : List (BitVec 64 × Nat)} (hRok : RegOk fsz m0 (offs a) R)
+    {A : Cut2} {g : Nat → BitVec 64}
+    (hcls : ∀ r b n, (A.regions g)[r]? = some (b, n) →
+      (R[r]? = some (b, n) ∧ (r ≠ 0 → r ≠ 4 → r ∈ A.ro)) ∨
+      ((blk a).toNat ≤ b.toNat ∧ b.toNat + n ≤ (blk a).toNat + 8 * be a) ∨
+      (r ∈ A.ro ∧ ∀ i < n, hU.Rd (b + BitVec.ofNat 64 i))) : A.In hU.Rd hU.Wr g := by
+  intro r b n hr i hi
+  have both : ∀ {q}, hU.Wr q → hU.Rd q ∧ (r ∉ A.ro → hU.Wr q) := fun hq => ⟨hU.foot.sub _ hq, fun _ => hq⟩
+  rcases hcls r b n hr with ⟨hR, hro⟩ | ⟨h1, h2⟩ | ⟨hro, hrd⟩
+  · rcases hRok r _ hR with ⟨-, hx⟩ | ⟨-, hx⟩ | ⟨h0, h4, hx⟩
+    · cases hx; exact both (push_in h (by have := hF.ok; omega) hi)
+    · cases hx; exact both (frame_in h hS hi)
+    · exact ⟨hU.foot.os _ hx _ (inRange_base_add hi), fun hn => absurd (hro h0 h4) hn⟩
+  · have hnw := blk_nw h
+    refine both (hU.foot.blk _ ?_)
+    rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · exact ⟨hrd i hi, fun hn => absurd hro hn⟩
+
+include hU in
+/-- **A cut with the setup's regions**, read-only but the frames. -/
+theorem setup_in (h : pre S a m0) (hS : smin ≤ S) {R : List (BitVec 64 × Nat)} (hRok : RegOk fsz m0 (offs a) R)
+    {A : Cut2} {g : Nat → BitVec 64} (hR : A.regions g = R) {nR : Nat} (hnR : R.length = nR)
+    (hro : ∀ r < nR, r ≠ 0 → r ≠ 4 → r ∈ A.ro) : A.In hU.Rd hU.Wr g :=
+  cut_in h hS hRok fun r b n hr => .inl ⟨hR ▸ hr, hro r (by
+    rw [hR] at hr
+    obtain ⟨hl, -⟩ := List.getElem?_eq_some_iff.mp hr
+    omega)⟩
+
+include hU in
+/-- **What a call to `twiddle` from the frame's base accesses is within `Rd` and `Wr`**. -/
+theorem tw_in (h : pre S a m0) (hS : smin ≤ S) {d : MachineData} (hd : rspOf d = fBase fsz m0)
+    (hb : CutBase S (blk a) (8 * be a) m0 d) (hrdi : NativeRustcX64.reg d .rdi = self a) :
+    (∀ q, TwiddleRd (N a) d q → hU.Rd q) ∧ ∀ q, scratchRet d twiddleStack q → hU.Wr q := by
+  have := hF.ok
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hst : ∀ q, scratchRet d twiddleStack q → hU.Wr q := fun q hq =>
+    hU.foot.stk _ (scratchRet_call h hS hd (by unfold twiddleStack; omega) hq)
+  refine ⟨fun q hq => ?_, hst⟩
+  rcases hq with hq | ⟨t, ht, hq⟩ | ⟨ev', tb', hn', r, hr, hq⟩
+  · exact hU.foot.sub _ (hst q hq)
+  · exact hU.foot.tabs t ht q hq
+  · obtain ⟨ev, tb, hntt, hnreg⟩ := ntt_of h
+    rw [hrdi] at hn' hr
+    obtain ⟨rfl, rfl⟩ := nttAt_unique hn'
+      (hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb (hnreg r hr).1 (hnreg r hr).2)
+    exact hU.foot.ntt _ _ hntt r hr q hq
+
+end
+
 /-- **A call to `twiddle`** from a cut `A` with the regions `L` to `B`, with `A`'s regions, whose
 ghosts are below `j0`, its result RAX in ghost `j`: `twiddle(self, Lr, blkI)`, `B`'s aliases and
 facts given. -/
-theorem tw_call (htw : TwiddleSpec) (h : pre S a m0) (hS : smin ≤ S) {L : List (BitVec 64 × Nat)}
+theorem tw_call {tr : StepRel} {sr : Option (BitVec 64)}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) sr m0]
+    (htw : TwiddleIn tr hU.Rd hU.Wr) (h : pre S a m0) (hS : smin ≤ S) {L : List (BitVec 64 × Nat)}
     (hL0 : RegOk fsz m0 (offs a) L) (h0 : L[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
     (h3 : L[3]? = some ((Kraken.Labels.label! tab).toBitVec, 32))
     (h4 : L[4]? = some (fBase fsz m0, fsz))
@@ -731,7 +842,7 @@ theorem tw_call (htw : TwiddleSpec) (h : pre S a m0) (hS : smin ≤ S) {L : List
     (hQ : ∀ (d2 : MachineData) (g2 : Nat → BitVec 64), CutBase S (blk a) (8 * be a) m0 d2 →
       (∀ i, i ≠ j → g2 i = gOf σ (A.envAt k g st.data) i) →
       g2 j = (twiddleOf (N a) Lr blkI).lane.toBitVec → Q g2 d2) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (Out fsz S m0) NoH B Q g' s) st1 := by
+    Eventually tr (fun s => ∃ g', At2 k m0 48 (Out fsz S m0) NoH B Q g' s) st1 := by
   have := hF.ok
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hg := frame_geom fsz (m0 := m0) (by omega)
@@ -756,7 +867,7 @@ theorem tw_call (htw : TwiddleSpec) (h : pre S a m0) (hS : smin ≤ S) {L : List
       ⟨ev, tb, (by rw [vrdi]; exact hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb1 (hnreg r hr).1 (hnreg r hr).2),
         fun r hr => by rw [vrdi] at hr; exact offStack_call hS0 hS hrsp1 (hnreg r hr).1⟩,
       dim_le h, vrsi, hLr, vrdx, hblk⟩
-  refine Eventually.mono (hA.call (B := B) hm hpc (htw (N a) Lr blkI) hPc rfl
+  refine Eventually.monoR (hA.callR (B := B) hm hpc (htw (N a) Lr blkI) ⟨hPc, tw_in h hS hrsp1 hb1 vrdi⟩ rfl
     (σ := σ) (res := [(.rax, j)]) (resM := []) (p := p) (lim := [(4, 0, fsz)]) (clim := [])
     (cp := []) (Rc := scratch st1.data 24) hok fun st2 hq => ?_) fun s hs => ⟨_, hs⟩
   obtain ⟨hrax, hso, hsv, hdf⟩ := hq
@@ -805,12 +916,15 @@ theorem At2.widen {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
 
 /-- **A panic block reaches a stop entry**, from any machine whose 48 bytes from 8 below RSP are
 data memory, not wrapping. -/
-theorem stop_of {code : List Directive} (hp : Placed code k) {i ret : Nat}
+theorem stop_of {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    {code : List Directive} (hp : Placed code k) {i ret : Nat}
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) {m : MachineData} (hnw : (rspOf m - 8#64).toNat + 48 ≤ 2 ^ 64)
-    (hmap : Mapped m.dmem (rspOf m - 8#64) 48) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 48)
+    (hin : ∀ i < 48, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
+    Eventually tr AtStop ⟨m, Host.addrOf (k + i)⟩ := by
   let g : Nat → BitVec 64 := fun _ => rspOf m - 8#64
   have hR : (pcut i ret).regions g = [(rspOf m - 8#64, 48)] := rfl
   have hwf : ((pcut i ret).envAt k g m).WFRo := by
@@ -831,12 +945,19 @@ theorem stop_of {code : List Directive} (hp : Placed code k) {i ret : Nat}
     rw [Env.base_eq (b := rspOf m - 8#64) (n := 48) rfl]
     simp only [BitVec.ofInt_ofNat]
     exact (BitVec.sub_add_cancel _ _).symm
-  exact walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm
+  have hin' : ∀ (r : Nat) (b : BitVec 64) (n : Nat), ((pcut i ret).envAt k g m).regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i) ∧ Wr (b + BitVec.ofNat 64 i) := fun r b n h => by
+    match r, h with
+    | 0, h => cases h; exact hin
+  exact walk_thenR hlift hp hw hwf ⟨rfl, trivial⟩ (fun r b n h i hi => (hin' r b n h i hi).1)
+    (fun r b n h _ i hi => (hin' r b n h i hi).2) rfl hm
     ⟨fun st h => .done _ (h.2.2.call_stop fun st h => ⟨l, hl, h⟩), trivial⟩
 
 /-- **A leaf at a panic block** reaches a stop entry, given RSP 8 into a region of the cut, with 40
 bytes above it. -/
-theorem At2.stop {code : List Directive} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+theorem At2.stop {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    {code : List Directive} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {S : SState} (hA : At2 k m0 fsz Out H A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
@@ -844,8 +965,9 @@ theorem At2.stop {code : List Directive} {m0 : MachineData} {fsz : Nat} {Out : B
     (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i)) {r o : Nat}
     (hrsp : S.reg .rsp = some (.ptr r o)) {b : BitVec 64} {n : Nat}
-    (hr : (A.regions g)[r]? = some (b, n)) (ho : 8 ≤ o) (hon : o + 40 ≤ n) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    (hr : (A.regions g)[r]? = some (b, n)) (ho : 8 ≤ o) (hon : o + 40 ≤ n)
+    (hin : ∀ i < n, Rd (b + BitVec.ofNat 64 i) ∧ Wr (b + BitVec.ofNat 64 i)) :
+    Eventually tr AtStop st' := by
   have hb : (A.envAt k g st.data).regions[r]? = some (b, n) := hr
   have hnw := hA.wf.noWrap r b n hb
   have hk := hm.kept_ro hA.wf
@@ -862,7 +984,8 @@ theorem At2.stop {code : List Directive} {m0 : MachineData} {fsz : Nat} {Out : B
   obtain ⟨d, pc⟩ := st'
   simp only at hpc
   subst hpc
-  refine stop_of hp hw hl (by rw [he, toNat_add_ofNat _ _ (by omega)]; omega) fun j hj => ?_
+  refine stop_of hlift hp hw hl (by rw [he, toNat_add_ofNat _ _ (by omega)]; omega) (fun j hj => ?_)
+    fun j hj => by rw [he, addr_add]; exact hin _ (by omega)
   rw [he, addr_add]
   exact hk _ (hA.wf.mapped r b n hb _ (by omega))
 

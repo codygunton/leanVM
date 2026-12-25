@@ -228,8 +228,8 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
       obtain ⟨j, hj, rfl⟩ := addr_of_range (b := b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length))) (a := a) (n := 24)
         (by rw [e]; omega) (by rw [e]; omega)
       exact .inr ⟨j, by omega, hlt, addr_add _ _ _⟩
-  refine heap_frame hH hsl hsub hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
-    fun lb hl t ht ha => ?_
+  refine heap_frame hH hsl hsub hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+    (holeKept_of_match hm hA.wf rfl) (fun a ha => ?_) fun lb hl t ht ha => ?_
   · rcases hcase a ha with ⟨hsr, hmap, hno, -⟩ | ⟨j, hj, hlt, rfl⟩
     · exact ⟨fun hv => (hvec a hv).2.2.1 hsr, .inl ⟨hmap, hno⟩⟩
     · refine ⟨fun hv => not_mine_of_new (buf_byte hnb (o := 24 * (l + fs'.length) + j) (by omega)).1

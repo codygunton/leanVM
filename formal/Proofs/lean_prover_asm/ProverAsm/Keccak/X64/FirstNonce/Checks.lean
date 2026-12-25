@@ -1,13 +1,12 @@
 module
 
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public import ProverAsm.Keccak.X64.FirstNonce.WalksA
 public import ProverAsm.Keccak.X64.FirstNonce.WalksB
 public meta import ProverAsm.Keccak.X64.FirstNonce.WalksA
 public meta import ProverAsm.Keccak.X64.FirstNonce.WalksB
--- The walks' states, which `decide +kernel` unfolds (`heavy_decide` in kernel mode).
+-- The walks' states, which `decide +kernel` unfolds.
 import all ProverAsm.Keccak.X64.FirstNonce.WalksA
 import all ProverAsm.Keccak.X64.FirstNonce.WalksB
 
@@ -21,7 +20,7 @@ the round constant a literal, the tested lanes the last two rounds' lane 3 (`tes
 
 The kernel decides the edges in their fast form (`edgeOkF`, `Elf.X64.Sym.Cfg.EdgeFast`), each
 substitution's ghosts from its least (`k0`); an edge into a batch's head once, for lane `at` 0
-(`edgeOkF_aliases`). One `heavy_decide` per edge of the batches and the rounds, whose checks hold
+(`edgeOkF_aliases`). One `decide +kernel` per edge of the batches and the rounds, whose checks hold
 some GB of the kernel's caches each, and per family otherwise.
 -/
 
@@ -88,21 +87,21 @@ theorem edge_batch {k0 : Nat} {σ : List (Nat × Sym)} {A : Cut2} {S : SState}
     (h : edgeOkF k0 σ A (batch 0) 8 S limF = true) (p : Nat) : edgeOk2 σ A (batch p) 8 S limF = true :=
   edgeOk2_of_edgeOkF (by rw [batch_eq, edgeOkF_aliases]; exact h)
 
-theorem chkEF : edgeOkF 23 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := by heavy_decide
+theorem chkEF : edgeOkF 23 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := by decide +kernel
 
 public theorem chkE : edgeOk2 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := edgeOk2_of_edgeOkF chkEF
 
 public theorem chkFret : exitOk 24 frameC.toCut wF.S0 (.var 16) [] = true ∧ wF.S0.reg .rax = some (.lit 0) := by
-  heavy_decide
+  decide +kernel
 
-theorem chkFBF : edgeOkF 30 (σB wF.S2) frameC (batch 0) 8 wF.S2 limF = true := by heavy_decide
+theorem chkFBF : edgeOkF 30 (σB wF.S2) frameC (batch 0) 8 wF.S2 limF = true := by decide +kernel
 
 public theorem chkFB : ∀ p < 25, edgeOk2 (σB wF.S2) frameC (batch p) 8 wF.S2 limF = true :=
   fun p _ => edge_batch chkFBF p
 
 public theorem chkFr9 : wF.S2.reg .r9 =
     some (.bin .add .W64 (.lit 896) (.bin .add .W64 (.ptr 7 0) (.bin .shl .W64 (.var 4) (.lit 5)))) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The batches and the rounds -/
 
@@ -129,55 +128,55 @@ abbrev EdgeM (k : Nat) : Prop :=
 
 end
 
-theorem chkB0 : EdgeB 0 := by heavy_decide
-theorem chkB1 : EdgeB 1 := by heavy_decide
-theorem chkB2 : EdgeB 2 := by heavy_decide
-theorem chkB3 : EdgeB 3 := by heavy_decide
-theorem chkB4 : EdgeB 4 := by heavy_decide
-theorem chkB5 : EdgeB 5 := by heavy_decide
-theorem chkB6 : EdgeB 6 := by heavy_decide
-theorem chkB7 : EdgeB 7 := by heavy_decide
-theorem chkB8 : EdgeB 8 := by heavy_decide
-theorem chkB9 : EdgeB 9 := by heavy_decide
-theorem chkB10 : EdgeB 10 := by heavy_decide
-theorem chkB11 : EdgeB 11 := by heavy_decide
-theorem chkB12 : EdgeB 12 := by heavy_decide
-theorem chkB13 : EdgeB 13 := by heavy_decide
-theorem chkB14 : EdgeB 14 := by heavy_decide
-theorem chkB15 : EdgeB 15 := by heavy_decide
-theorem chkB16 : EdgeB 16 := by heavy_decide
-theorem chkB17 : EdgeB 17 := by heavy_decide
-theorem chkB18 : EdgeB 18 := by heavy_decide
-theorem chkB19 : EdgeB 19 := by heavy_decide
-theorem chkB20 : EdgeB 20 := by heavy_decide
-theorem chkB21 : EdgeB 21 := by heavy_decide
-theorem chkB22 : EdgeB 22 := by heavy_decide
-theorem chkB23 : EdgeB 23 := by heavy_decide
-theorem chkB24 : EdgeB 24 := by heavy_decide
+theorem chkB0 : EdgeB 0 := by decide +kernel
+theorem chkB1 : EdgeB 1 := by decide +kernel
+theorem chkB2 : EdgeB 2 := by decide +kernel
+theorem chkB3 : EdgeB 3 := by decide +kernel
+theorem chkB4 : EdgeB 4 := by decide +kernel
+theorem chkB5 : EdgeB 5 := by decide +kernel
+theorem chkB6 : EdgeB 6 := by decide +kernel
+theorem chkB7 : EdgeB 7 := by decide +kernel
+theorem chkB8 : EdgeB 8 := by decide +kernel
+theorem chkB9 : EdgeB 9 := by decide +kernel
+theorem chkB10 : EdgeB 10 := by decide +kernel
+theorem chkB11 : EdgeB 11 := by decide +kernel
+theorem chkB12 : EdgeB 12 := by decide +kernel
+theorem chkB13 : EdgeB 13 := by decide +kernel
+theorem chkB14 : EdgeB 14 := by decide +kernel
+theorem chkB15 : EdgeB 15 := by decide +kernel
+theorem chkB16 : EdgeB 16 := by decide +kernel
+theorem chkB17 : EdgeB 17 := by decide +kernel
+theorem chkB18 : EdgeB 18 := by decide +kernel
+theorem chkB19 : EdgeB 19 := by decide +kernel
+theorem chkB20 : EdgeB 20 := by decide +kernel
+theorem chkB21 : EdgeB 21 := by decide +kernel
+theorem chkB22 : EdgeB 22 := by decide +kernel
+theorem chkB23 : EdgeB 23 := by decide +kernel
+theorem chkB24 : EdgeB 24 := by decide +kernel
 
-theorem chkH0 : EdgeH 0 := by heavy_decide
-theorem chkH1 : EdgeH 1 := by heavy_decide
-theorem chkH2 : EdgeH 2 := by heavy_decide
-theorem chkH3 : EdgeH 3 := by heavy_decide
-theorem chkH4 : EdgeH 4 := by heavy_decide
-theorem chkH5 : EdgeH 5 := by heavy_decide
-theorem chkH6 : EdgeH 6 := by heavy_decide
-theorem chkH7 : EdgeH 7 := by heavy_decide
-theorem chkH8 : EdgeH 8 := by heavy_decide
-theorem chkH9 : EdgeH 9 := by heavy_decide
-theorem chkH10 : EdgeH 10 := by heavy_decide
+theorem chkH0 : EdgeH 0 := by decide +kernel
+theorem chkH1 : EdgeH 1 := by decide +kernel
+theorem chkH2 : EdgeH 2 := by decide +kernel
+theorem chkH3 : EdgeH 3 := by decide +kernel
+theorem chkH4 : EdgeH 4 := by decide +kernel
+theorem chkH5 : EdgeH 5 := by decide +kernel
+theorem chkH6 : EdgeH 6 := by decide +kernel
+theorem chkH7 : EdgeH 7 := by decide +kernel
+theorem chkH8 : EdgeH 8 := by decide +kernel
+theorem chkH9 : EdgeH 9 := by decide +kernel
+theorem chkH10 : EdgeH 10 := by decide +kernel
 
-theorem chkM0 : EdgeM 0 := by heavy_decide
-theorem chkM1 : EdgeM 1 := by heavy_decide
-theorem chkM2 : EdgeM 2 := by heavy_decide
-theorem chkM3 : EdgeM 3 := by heavy_decide
-theorem chkM4 : EdgeM 4 := by heavy_decide
-theorem chkM5 : EdgeM 5 := by heavy_decide
-theorem chkM6 : EdgeM 6 := by heavy_decide
-theorem chkM7 : EdgeM 7 := by heavy_decide
-theorem chkM8 : EdgeM 8 := by heavy_decide
-theorem chkM9 : EdgeM 9 := by heavy_decide
-theorem chkM10F : EdgeM 10 := by heavy_decide
+theorem chkM0 : EdgeM 0 := by decide +kernel
+theorem chkM1 : EdgeM 1 := by decide +kernel
+theorem chkM2 : EdgeM 2 := by decide +kernel
+theorem chkM3 : EdgeM 3 := by decide +kernel
+theorem chkM4 : EdgeM 4 := by decide +kernel
+theorem chkM5 : EdgeM 5 := by decide +kernel
+theorem chkM6 : EdgeM 6 := by decide +kernel
+theorem chkM7 : EdgeM 7 := by decide +kernel
+theorem chkM8 : EdgeM 8 := by decide +kernel
+theorem chkM9 : EdgeM 9 := by decide +kernel
+theorem chkM10F : EdgeM 10 := by decide +kernel
 
 theorem chkBF : ∀ p < 25, EdgeB p
   | 0, _ => chkB0
@@ -256,7 +255,7 @@ public theorem chkM10 : edgeOk2 (sigmaOf (outM 10) headLoc headPar) (mid 10) pos
 /-! ## The test -/
 
 theorem chkPF : edgeOkF 62 (σT wP.S0) post (test 0) 8 wP.S0 limF = true ∧
-    (∀ l < 4, NF.beq (toNF (svK (σT wP.S0) (testG l))) (testNF l) = true) := by heavy_decide
+    (∀ l < 4, NF.beq (toNF (svK (σT wP.S0) (testG l))) (testNF l) = true) := by decide +kernel
 
 public theorem chkP : edgeOk2 (σT wP.S0) post (test 0) 8 wP.S0 limF = true ∧
     (∀ l < 4, NF.beq (toNF (sv (σT wP.S0) (testG l))) (testNF l) = true) :=
@@ -264,7 +263,7 @@ public theorem chkP : edgeOk2 (σT wP.S0) post (test 0) 8 wP.S0 limF = true ∧
 
 public theorem chkPrdi : wP.S0.reg .rdi = some (.bin .shl .W32
     (.ite (SBool.cmp .ult .W64 (.bin .sub .W64 (.var 2) (.var firstG)) (.lit 4)).not (.lit 4)
-      (.bin .sub .W64 (.var 2) (.var firstG))) (.lit 3)) := by heavy_decide
+      (.bin .sub .W64 (.var 2) (.var firstG))) (.lit 3)) := by decide +kernel
 
 theorem chkTF : ∀ j < 4,
     (exitOk 24 (test j).toCut (sT j 0) (.var 16) limF = true ∧ (sT j 0).reg .rax = some (.lit 1) ∧
@@ -274,7 +273,7 @@ theorem chkTF : ∀ j < 4,
     edgeOkF 60 (σX (sT j 2)) (test j) (batch 0) 8 (sT j 2) limF = true ∧
     (sT j 2).reg .rdx = some nxtS ∧
     (exitOk 24 (test j).toCut (sT j 3) (.var 16) limF = true ∧ (sT j 3).reg .rax = some (.lit 0)) := by
-  heavy_decide
+  decide +kernel
 
 public theorem chkT : ∀ j < 4,
     (exitOk 24 (test j).toCut (sT j 0) (.var 16) limF = true ∧ (sT j 0).reg .rax = some (.lit 1) ∧

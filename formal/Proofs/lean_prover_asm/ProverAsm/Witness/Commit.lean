@@ -198,8 +198,8 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 /-! ## The labels, the runtime, the sponge -/
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
-other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
-`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
+other read-only tables from `0x80000` (the jump table of `transform`'s gathered passes at `0x80600`), the vtable of
+`absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
 `SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
@@ -219,7 +219,7 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
     (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000),
     (zeroStateTable.1, 0x80400), (".LCPI203_0", 0x80500), (".LCPI203_1", 0x80520), (".LCPI203_2", 0x80540),
-    (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550)]
+    (".LCPI203_3", 0x80548), (".LCPI203_4", 0x80550), (".LJTI627_0", 0x80600)]
 
 /-- The vtables the entry points read. -/
 def vtC : List (Label × Label) :=
@@ -277,21 +277,44 @@ theorem length_spongeBytes : spongeBytes.length = 240 :=
 
 /-! ## The memory -/
 
+/-- `frameO`'s first `960` bytes: the words below the `ProverState`. -/
+def frameLo (r13 : Nat) : List UInt8 :=
+  List.replicate 120 0 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 8 0 ++ wordBytes r13.toUInt64 ++
+    List.replicate 16 0 ++ wordBytes (0x62000 : Nat).toUInt64 ++ List.replicate 752 0 ++
+    wordBytes 0x7FFFFFFFFFFFFFF8 ++ List.replicate 32 0
+
+/-- `frameO`'s bytes from `960` to `1704`: the `ProverState` and RBP's word. -/
+def frameMid (rbp : Nat) : List UInt8 :=
+  spongeBytes ++ wordBytes (8 : Nat).toUInt64 ++ wordBytes (0x61000 : Nat).toUInt64 ++ wordBytes (0 : Nat).toUInt64 ++
+    List.replicate 472 0 ++ wordBytes rbp.toUInt64
+
+/-- `frameO`'s bytes from `1704`: the words `commit_keeping` reads. -/
+def frameHi : List UInt8 :=
+  List.replicate 128 0 ++ wordBytes (0x50000 : Nat).toUInt64 ++ wordBytes (2 : Nat).toUInt64 ++
+    List.replicate 144 0 ++ wordBytes (7 : Nat).toUInt64 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 880 0
+
+theorem length_frameLo (r13 : Nat) : (frameLo r13).length = 960 := by
+  simp only [frameLo, List.length_append, List.length_replicate, NativeRustc.length_wordBytes]
+
+theorem length_frameMid (rbp : Nat) : (frameMid rbp).length = 744 := by
+  simp only [frameMid, List.length_append, List.length_replicate, NativeRustc.length_wordBytes, length_spongeBytes]
+
+theorem length_frameHi : frameHi.length = 1184 := by
+  simp only [frameHi, List.length_append, List.length_replicate, NativeRustc.length_wordBytes]
+
 /-- `prove_execution`'s frame at `ood_sample`'s start, 2888 bytes: `log_n = 1` at `120`, R13's value at `136`, the
 stack's buffer `0x62000` at `160`, the `ProverState` at `960` (the sponge, the proof's `Vec`: capacity 8, buffer
-`0x61000`, length 0; the openings' `Vec` empty, zeros), RBP's value at `1696`, zeros elsewhere. -/
-def frameO (r13 rbp : Nat) : List UInt8 :=
-  List.replicate 120 0 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 8 0 ++ wordBytes r13.toUInt64 ++
-    List.replicate 16 0 ++ wordBytes (0x62000 : Nat).toUInt64 ++ List.replicate 792 0 ++ spongeBytes ++
-    wordBytes (8 : Nat).toUInt64 ++ wordBytes (0x61000 : Nat).toUInt64 ++ wordBytes (0 : Nat).toUInt64 ++
-    List.replicate 472 0 ++ wordBytes rbp.toUInt64 ++ List.replicate 1184 0
+`0x61000`, length 0; the openings' `Vec` empty, zeros), RBP's value at `1696`; and what `commit_keeping` reads of it
+(`proveCommitLoc`, with its rate R13's value): its message at `0x50000`, two words (`1832`, `1840`), `log_n = 7`
+(`1992`), one lane block (`2000`), and `2^63 - 8` at `920`; zeros elsewhere. -/
+def frameO (r13 rbp : Nat) : List UInt8 := frameLo r13 ++ frameMid rbp ++ frameHi
 
 theorem length_frameO (r13 rbp : Nat) : (frameO r13 rbp).length = 2888 := by
-  simp only [frameO, List.length_append, List.length_replicate, NativeRustc.length_wordBytes, length_spongeBytes]
+  rw [frameO, List.length_append, List.length_append, length_frameLo, length_frameMid, length_frameHi]
 
-/-- The live-ins' values: RBP and R13, the frame words `1696` and `136`. -/
+/-- The live-ins' values: RBP and R13, the frame words `1696` and `136` (the latter `commit_keeping`'s rate). -/
 abbrev rbpO : Nat := 0x1696
-abbrev r13O : Nat := 0x136
+abbrev r13O : Nat := 1
 
 
 
@@ -372,6 +395,10 @@ def mHdr : List UInt8 :=
 
 /-- Its units' slices: level `j`'s counters at `2^60 + j 2^45`, one each. -/
 def mUnits : List UInt8 := w (2 ^ 60) ++ w 1 ++ w (2 ^ 60 + 2 ^ 45) ++ w 1
+
+/-- The jump table `.LJTI627_0`'s bytes at `0x80600`: four entries, each its arm's address (`0` under `labels`) less the
+table's, as 32 bits. -/
+def jtW : List UInt8 := (List.replicate 4 [0x00, 0xFA, 0xF7, 0xFF]).flatten
 
 /-- The regions. -/
 def ents : List Ent := [
@@ -461,8 +488,8 @@ def ents : List Ent := [
   (0x80550, 8, w (LeanVM.Parameters.keccakRC.getD 23 0).toNat)] ++
   -- The vtables' `call` slots, and their bytes before.
   vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length ++
-  -- `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
-  [(0x69000, 16, z 16)]
+  -- The gathered passes' jump table, then `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
+  [(0x80600, 16, jtW), (0x69000, 16, z 16)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -492,7 +519,7 @@ def lay : List (BitVec 64 × Nat) := [
   (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 61), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
   (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8),
   (0x80400, 200), (0x80500, 32), (0x80520, 32), (0x80540, 8), (0x80548, 8), (0x80550, 8)] ++
-    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x69000, 16)]
+    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x80600, 16), (0x69000, 16)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, List.map_append, List.map_append, vtEnts_lay, vtHeads_lay]
@@ -504,7 +531,7 @@ theorem length_gotW : ((List.replicate 13 (w 0x401000)).flatten).length = 104 :=
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   rw [ents, List.forall_mem_append, List.forall_mem_append, List.forall_mem_append]
-  refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp⟩
+  refine ⟨⟨⟨?_, vtEnts_len _ _⟩, vtHeads_len _ _⟩, by simp [jtW]⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_frameO, length_frobW, length_rcW, length_gotW, mHdr, mUnits, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes,
@@ -573,6 +600,9 @@ theorem hold_mUnits : HoldsAt dm 0xA1000 mUnits := hold 111 (by decide)
 theorem hold_mNodes : HoldsAt dm (BitVec.ofNat 64 (2 ^ 61)) (z 96) := hold 112 (by decide)
 theorem hold_mCnt0 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60)) (z 8) := hold 113 (by decide)
 theorem hold_mCnt1 : HoldsAt dm (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45)) (z 8) := hold 114 (by decide)
+
+/-- The gathered passes' jump table (`CommitEntry.lean`). -/
+theorem hold_jt : HoldsAt dm 0x80600 jtW := hold (ents.length - 2) (by decide)
 
 /-- The number in `n` bytes from byte `j` of region `i`. -/
 theorem word (i : Nat) (hi : i < ents.length) (j n : Nat) (hj : j + n ≤ ents[i].2.2.length) :
@@ -1087,26 +1117,27 @@ theorem claimEff_wr_get (c : Claim) (d : DataMem) (q : BitVec 64) :
   rw [claimEff_wr]
   by_cases hc : c.start < c.stop <;> simp only [hc, true_and, false_and, ↓reduceIte, get?_wr]
 
-/-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
-there; concurrent claims race on it only as an aligned word written with the same byte, so they commute. -/
-theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
-    {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+/-- **The writing sink's calls on `SinkAdmissible`'s race-free branch, with the witnesses explicit**: no block
+allocated (`B`, `P` empty), the footprint `W` the byte `0x61000`, no read `R`, the atomic words `A` the word at
+`0x61000`: `UpToBlocks`, `ConfinedB`, `InvFrame`, `InvSame`, `ReadySame`, `FreeFrame`, `RaceFree`, `AtomicWords`,
+`CommuteUpTo` and `ReadyFrame`, for an invariant and a readiness that a change keeping mapped memory mapped keeps.
+`sinkAdmissible` is its `∃` form; the hand-over's race-free route (`Call.witness_hoRFOk`) applies it directly. -/
+theorem sinkAdmissible_w (cell : BitVec 64) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop)
     (hR : ∀ c d d', Ready c d → Kept d d' → Ready c d') (hI : ∀ d d', Inv d → Kept d d' → Inv d')
-    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
-    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat)
-    (hW : J 0x61000 ∧ ¬ InRegions rs 0x61000 ∧ ¬ Free 0x61000)
-    (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
-    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n := by
-  refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ p ↦ p = 0x61000, fun _ _ ↦ False,
-    ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
+    (Free : BitVec 64 → Prop) (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
+    UpToBlocks (claimEff (fun _ ↦ wr)) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+    ConfinedB (claimEff (fun _ ↦ wr)) (fun _ p ↦ p = 0x61000) (fun _ _ ↦ False) (fun _ _ ↦ False) cell ∧
+    InvFrame Inv (fun _ p ↦ p = 0x61000) ∧ InvSame Eq Inv ∧ ReadySame Eq Ready ∧
+    FreeFrame (claimEff (fun _ ↦ wr)) Inv Ready Free ∧
+    RaceFree (fun _ p ↦ p = 0x61000) (fun _ _ ↦ False) (fun p ↦ InRange 0x61000 8 p) ∧
+    AtomicWords (fun p ↦ InRange 0x61000 8 p) ∧ CommuteUpTo Eq (claimEff (fun _ ↦ wr)) ∧
+    ReadyFrame Ready (fun _ p ↦ p = 0x61000) := by
+  refine ⟨⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p hp ↦ ?_, fun c d d' h p hp ↦ ?_, fun _ i hi ↦ ⟨hcell i hi, id⟩⟩,
-    fun _ _ h ↦ h.elim, fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
+    fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun d d' h hk _ ↦ hI d d' h hk, fun c d d' h hk _ ↦ hR c d d' h hk, fun c d d' hs p hp ↦ ?_⟩,
-    hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
-    Or.inl ⟨fun p ↦ InRange 0x61000 8 p, fun _ _ h ↦ h, fun _ _ _ p hp _ ↦ ?_, fun p hp ↦ ?_, fun c c' _ d ↦ ?_,
-      fun c d d' h hk _ ↦ hR c d d' h hk⟩⟩
+    fun _ _ _ p hp _ ↦ ?_, fun p hp ↦ ?_, fun c c' _ d ↦ ?_, fun c d d' h hk _ ↦ hR c d d' h hk⟩
   · rw [claimEff_wr_get]
     split
     · next h => exact absurd (Or.inl h.2) hp
@@ -1129,6 +1160,22 @@ theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink
       simp only [← Std.ExtHashMap.get?_eq_getElem?, claimEff_wr_get]
       by_cases h1 : c.start < c.stop <;> by_cases h2 : c'.start < c'.stop <;> by_cases h3 : q = 0x61000 <;>
         simp [h1, h2, h3]
+
+/-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
+there; concurrent claims race on it only as an aligned word written with the same byte, so they commute
+(`sinkAdmissible_w`). -/
+theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
+    {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
+    (hR : ∀ c d d', Ready c d → Kept d d' → Ready c d') (hI : ∀ d d', Inv d → Kept d d' → Inv d')
+    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p)
+    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) (n : Nat)
+    (hW : J 0x61000 ∧ ¬ InRegions rs 0x61000 ∧ ¬ Free 0x61000)
+    (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
+    SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n :=
+  let ⟨hu, hcf, hif, his, hrs, hff, hrace, hat, hcom, hrf⟩ := sinkAdmissible_w cell Inv Ready hR hI Free hcell
+  ⟨_, _, _, _, hu, hcf, fun _ _ h ↦ h.elim, hif, his, hrs, hff, hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
+    Or.inl ⟨_, fun _ _ h ↦ h, hrace, hat, hcom, hrf⟩⟩
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0x6008`, is zero. -/
 theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hoff : OffStack m S 0x6008 8)

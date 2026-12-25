@@ -88,10 +88,10 @@ theorem rows_keep (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {d1 d2 : Mach
 
 /-- **A closure of a sweep of radix `2^R`** from layer `g 20`, at its label `lbl`, its captures `caps`: on block
 `b`, its precondition from the frame's words; its post-condition block `b` swept, the rest kept. -/
-def CloOk (S Sc : Nat) (a : RunLayersArgs) (m0 : MachineData) (R : Nat) (caps : List Write) (lbl : Label)
+def CloOk (tr : StepRel) (S Sc : Nat) (a : RunLayersArgs) (m0 : MachineData) (R : Nat) (caps : List Write) (lbl : Label)
     (g : Nat → BitVec 64) : Prop :=
   ∃ (Pc : Nat → MachineData → Prop) (Qc : Nat → MachineData → MachineData → Prop),
-    (∀ b m, Pc b m → Eventually (step1 Host.exe) (fun st ↦
+    (∀ b m, Pc b m → Eventually tr (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc b m st.data) ∨ AtStop st)
         ⟨m, Kraken.Labels.label! lbl⟩) ∧
     (∀ b < 2 ^ ((g 20).toNat - a.outer), ∀ d : MachineData, rspOf d = fb m0 → Base S a m0 d →
@@ -107,12 +107,12 @@ def CloOk (S Sc : Nat) (a : RunLayersArgs) (m0 : MachineData) (R : Nat) (caps : 
 /-- **A closure's call in a sweep** on block `b`, not yet swept, from the call's leaf of a cut whose regions are
 `R8`'s and `X`: the closure (`CloOk`) sweeps block `b` and keeps the rest; after it the blocks `done` says and
 `b` are swept. -/
-theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+theorem sw_call {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
     {X : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (hAR : A.regions g = R8 m0 ++ X)
     (hX : ∀ q ∈ X, ∀ i < q.2, ¬InRange a.bufPtr (bufLen a) (q.1 + BitVec.ofNat 64 i) ∧
       ((q.1 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - S ∨ (rspOf m0).toNat ≤ (q.1 + BitVec.ofNat 64 i).toNat))
     (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = []) {caps : List Write}
-    (hcaps : capsOk caps = true) {lbl : Label} (hclo : CloOk S Sc a m0 R caps lbl g)
+    (hcaps : capsOk caps = true) {lbl : Label} (hclo : CloOk tr S Sc a m0 R caps lbl g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState}
     (hA : At2 k m0 224 (Out S a m0) NoH A P g st) {done : (Nat → BitVec 64) → Nat → Bool}
     (hSw : SwP R done S a m0 g st.data) {b : Nat} (hbl : b < 2 ^ ((g 20).toNat - a.outer)) (hnd : done g b = false)
@@ -127,7 +127,7 @@ theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ d2, SwP R done' S a m0 (gOf σ (A.envAt k g st.data)) d2 → P' (gOf σ (A.envAt k g st.data)) d2)
     {Rel : (Nat → BitVec 64) → Prop} (hRel : Rel (gOf σ (A.envAt k g st.data))) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
+    Eventually tr (fun s ↦ (∃ g', At2 k m0 224 (Out S a m0) NoH B P' g' s ∧ Rel g') ∨ AtStop s)
       st1 := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h
@@ -255,9 +255,10 @@ theorem sw_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B 
     exact hinp1 q hqr l hl (by rw [hq', hrj]; exact hnd)
 
 /-- **A call of every block's loop** on block `j` (ghost `26`) of a sweep of radix `2^R`. -/
-theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2} (hArs : A.rs = rs2)
+theorem blk_call {tr : StepRel} (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B : Cut2}
+    (hArs : A.rs = rs2)
     (hBrs : B.rs = rs2) (hBal : B.aliases = argAl) (hBbd : B.bounds = []) {caps : List Write}
-    (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64} (hclo : CloOk S Sc a m0 R caps lbl g)
+    (hcaps : capsOk caps = true) {lbl : Label} {g : Nat → BitVec 64} (hclo : CloOk tr S Sc a m0 R caps lbl g)
     {st st1 : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH A (AllP R S a m0) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lbl B.i))
@@ -265,7 +266,7 @@ theorem blk_call (h : RunLayersPre S a m0) (hSc : Sc + 224 ≤ S) {R : Nat} {A B
     (hcv : (A.dirty ++ [(0, 0, 224)] ++ []).all (covered σBlk (exOf [] []) A B) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 56))
     (hrsi : Sy.reg .rsi = some (.var 26)) (hkw : wordsIn Sy (swW ++ caps) = true) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually tr (fun s ↦
       (∃ g', At2 k m0 224 (Out S a m0) NoH B (RetP R S a m0) g' s ∧ μRet a g' < μAll a g) ∨ AtStop s) st1 := by
   obtain ⟨hSw, hj, hnl⟩ := hA.p
   have hnb : 2 ^ ((g 20).toNat - a.outer) ≤ 2 ^ 63 :=

@@ -91,12 +91,13 @@ structure Box (σ : RtState) (g : Nat → BitVec 64) : Prop where
   blk : Blk σ0 m0 σ (g 30) (16 * (kOf nl + 1))
   nodes : Apart (g 30) (16 * (kOf nl + 1)) (g 25) (32 * lenOf nl)
 
-/-- Level `i`'s 16 bytes of the box at `box`: the counters' block `u` and the units; the block zero,
+/-- Level `i`'s 16 bytes of the box at `box`: the counters' block `u` and the units; the block 8-aligned, zero,
 apart from the box and from the nodes' buffer at `np`. -/
 structure SlotOk (σ : RtState) (d : MachineData) (box np : BitVec 64) (i : Nat) (u : BitVec 64) : Prop where
   ptr : UsizeAt d.dmem (box + BitVec.ofNat 64 (16 * i)) u.toNat
   units : UsizeAt d.dmem (box + BitVec.ofNat 64 (16 * i + 8)) (unitsOf nl i)
   blk : Blk σ0 m0 σ u (8 * unitsOf nl i)
+  al : u.toNat % 8 = 0
   zero : BytesAt d.dmem u (List.replicate (8 * unitsOf nl i) 0)
   apart : Apart u (8 * unitsOf nl i) box (16 * (kOf nl + 1))
   nodes : Apart u (8 * unitsOf nl i) np (32 * lenOf nl)
@@ -106,10 +107,10 @@ def Slots (σ : RtState) (d : MachineData) (box np : BitVec 64) (j : Nat) : Prop
   ∃ u : Nat → BitVec 64, (∀ i < j, SlotOk σ0 m0 nl σ d box np i (u i)) ∧
     ∀ i < j, ∀ i' < i, Apart (u i) (8 * unitsOf nl i) (u i') (8 * unitsOf nl i')
 
-/-- `calloc`'s block of level `j` (ghost `43`): zero, or a zero block the run allocated, apart from the
-box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
+/-- `calloc`'s block of level `j` (ghost `43`): zero, or an 8-aligned zero block the run allocated, apart
+from the box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
 def Cal (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop :=
-  g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
+  g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧ (g 43).toNat % 8 = 0 ∧
     BytesAt d.dmem (g 43) (List.replicate (8 * unitsOf nl j) 0) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 30) (16 * (kOf nl + 1)) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 25) (32 * lenOf nl) ∧

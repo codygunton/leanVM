@@ -275,7 +275,9 @@ theorem bV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
   exact g_bytecodeL (r0 := rBSt) (oV := 1416) (p := 50) hbc hSr hpre hA0 (by decide +kernel) rfl (by decide)
     (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) rfl rfl hA hm hpc hF
     (fun s _ => cutG_born (fun h => absurd h (by decide)) (by simp [blksAt])) hrod (by decide) (by decide) bV_call
-    bV_cov hr1 hr2 hr6 hrsi hrdx hrcx (by decide) (by decide)
+    bV_cov hr1 hr2 hr6 hrsi hrdx hrcx (fun f hf => by
+      simp only [opsB, List.mem_append, List.mem_map, List.mem_singleton] at hf
+      rcases hf with (⟨i, -, rfl⟩ | rfl) <;> simp [col, FormRs.term]) (by decide) (by decide)
 
 end
 

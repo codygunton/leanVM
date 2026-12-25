@@ -174,12 +174,20 @@ theorem pre_tables (h : BalancePre rt S σ0 T pool wp cell sc a m0) : TablesAt m
 theorem pre_scratch (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     RegionsApart (sc.regions T) (preRs m0 a ++ balanceBlocks m0 a ++ tableRegions balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hs, -⟩ := h
-  exact fun p hp hq => hs p hp (hq.elim fun r hr => ⟨r, List.mem_append_left _ hr.1, hr.2⟩)
+  exact fun p hp hq => hs p hp (hq.elim fun r hr => ⟨r, List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ hr.1)), hr.2⟩)
 
 theorem pre_safe (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     RodataSafe σ0 pool wp T m0.dmem (tableRegions balanceRodata ++ ProverAsm.Statement.Bus.X64.busShared) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hs, -⟩ := h
-  exact hs
+  exact fun r hr => hs r (List.mem_append_left _ (List.mem_append_left _ hr))
+
+/-- `push_terms`' jump table at the entry. -/
+theorem pre_jt (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    ProverX64V3Clmul.Shim.RelJtAt m0.dmem ProverAsm.Contract.Bus.pushTermsJT
+      ProverAsm.Contract.Bus.pushTermsArms := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hj, -⟩ := h
+  exact hj
 
 theorem pre_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {d : DataMem}
     (hd : ∀ p, a.inputs p → d.get? p = m0.dmem.get? p) : a.InputsAt m0 d := by
@@ -207,22 +215,30 @@ theorem ret_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVec 6
     (by rw [toNat_sub_ofNat hS0]; omega) (by rw [toNat_sub_ofNat hS0]; omega)
   exact hrt.1.2.2 i hi
 
-/-- **The slot's bytes**: the frame's, data memory at the entry, none of the runtime's, on the entry's stack. -/
-theorem slot_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) {i : Nat}
-    (hi : i < 32) :
-    (m0.dmem.get? (slotA m0 l + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (slotA m0 l + BitVec.ofNat 64 i) ∧
-      scratchRet m0 S (slotA m0 l + BitVec.ofNat 64 i) := by
+/-- **A frame byte below the return address**: data memory at the entry, none of the runtime's, on the entry's
+stack. -/
+theorem frame_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz) :
+    (m0.dmem.get? (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o)).isSome ∧
+      ¬σ0.own (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) ∧
+      scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
-  have he : slotA m0 l + BitVec.ofNat 64 i = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (1304 + 32 * l + i) := by
-    simp only [slotA, BitVec.add_assoc, ← BitVec.ofNat_add]
-  obtain ⟨hm, hn, -⟩ := frame_entry h hS (i := 1304 + 32 * l + i) (by omega)
-  rw [he]
+  obtain ⟨hm, hn, -⟩ := frame_entry h hS (i := o) (by omega)
   refine ⟨hm, hn, ?_⟩
   unfold scratchRet
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
     toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
   omega
+
+/-- **The slot's bytes**: the frame's, data memory at the entry, none of the runtime's, on the entry's stack. -/
+theorem slot_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) {i : Nat}
+    (hi : i < 32) :
+    (m0.dmem.get? (slotA m0 l + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (slotA m0 l + BitVec.ofNat 64 i) ∧
+      scratchRet m0 S (slotA m0 l + BitVec.ofNat 64 i) := by
+  have he : slotA m0 l + BitVec.ofNat 64 i = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (1304 + 32 * l + i) := by
+    simp only [slotA, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [he]
+  exact frame_byte h hS (by show _ < 2464; omega)
 
 /-- The slot does not wrap and lies `1304 + 32 l` into the frame. -/
 theorem slot_toNat (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) :
@@ -319,24 +335,15 @@ theorem layout_pre (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
         hreg.2.2⟩
   · exact List.pairwise_pair.mpr (apart_flip (offStack_slot h hS hreg.1 (o := 1304 + 32 * l) (w := 32) (by omega)))
 
-end
-
-section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
-
-/-- **A table's byte is kept by a cut** whose regions begin with the start's and whose dirty ranges lie in the
-frame, the result or a born region: none of the runtime's, the scratches', the pool's, off the stack, apart from the
-stack arguments and the result. -/
-theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
-    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
-    (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
-      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n))
-    {t : Label × List UInt8} (ht : t ∈ balanceRodata) {i : Nat} (hi : i < t.2.length) :
-    st.data.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) =
-      m0.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
+/-- **A table's byte**: data memory at the entry, none of the runtime's, off the stack, in none of the stack
+arguments, the result and the `ProverState`'s regions, not outer memory. -/
+theorem table_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) {t : Label × List UInt8} (ht : t ∈ balanceRodata)
+    {i : Nat} (hi : i < t.2.length) :
+    (m0.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
+      ¬σ0.own ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) ∧
+      ¬scratchRet m0 S ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) ∧
+      (∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i)) ∧
+      ¬Out σ0 S pool wp T sc a m0 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
   have hy := table_mem ht
   have hyL : ((Kraken.Labels.label! t.1).toBitVec, t.2.length) ∈
       preRs m0 a ++ balanceBlocks m0 a ++ tableRegions balanceRodata := List.mem_append_right _ hy
@@ -356,26 +363,33 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hap : ∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun x hx hq => not_inRange_of_apart (tables_apart h (List.mem_append_left _ hx) hy)
       ((pre_regs h).entry (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq
-  refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => ?_) (hown i hi) hret
-    (not_out_of (hown i hi) hsc hpool (fun ⟨x, hx, hq⟩ =>
-      hap x (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap) hmap
-  have hx' : x ∈ preRs m0 a ++ balanceBlocks m0 a := by
-    refine List.mem_append_left _ ?_
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ List.mem_cons_self
-  exact not_inRange_of_apart (tables_apart h hx' hy) ((pre_regs h).entry (List.mem_append_left _ hx')).1.1 hoff.1 hin hq
+  exact ⟨hmap, hown i hi, hret, hap, not_out_of (hown i hi) hsc hpool (fun ⟨x, hx, hq⟩ =>
+    hap x (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap⟩
 
-/-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
-theorem leaf_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+
+/-- **A table's byte is kept by a cut** whose regions begin with the start's and whose dirty ranges lie in the
+frame, the result or a born region: none of the runtime's, the scratches', the pool's, off the stack, apart from the
+stack arguments and the result. -/
+theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
-    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
-    (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
-    st1.data.dmem.get? p = st.data.dmem.get? p :=
-  hm.sameOutside_within hA.wf hw p fun hp => hret (frame_lim h hS hA h0 hp).1
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
+    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
+    (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
+      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n))
+    {t : Label × List UInt8} (ht : t ∈ balanceRodata) {i : Nat} (hi : i < t.2.length) :
+    st.data.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) =
+      m0.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
+  obtain ⟨hmap, hown, hret, hap, hout⟩ := table_byte h ht hi
+  refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => hap x ?_ hq) hown hret hout hmap
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
 
 end
 

@@ -292,10 +292,11 @@ def After22 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c22`.** -/
-theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem c22_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c22 (P22B S a m0) g st) :
-    Eventually (step1 Host.exe) (After22 k S a m0) st := by
+    Eventually tr (After22 k S a m0) st := by
   obtain ⟨⟨⟨hb0, hG⟩, h29⟩, hclean⟩ := hA.p
   have hR := R_of rfl h hA hG
   obtain ⟨hbe, hbl, h8l, hbw⟩ := nums a h
@@ -320,14 +321,14 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After22 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
+      Eventually tr (After22 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (stop_fin hp h hS hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
   have hrows : ∀ {st' : MachineState}, a.src = none →
       (∀ i < 8 * a.be, st'.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
         st.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) → Rows a m0.dmem st'.data.dmem 0 0 :=
     fun hs hsame => Rows.init fun r hr l hl => by
       rw [inAt_none hs, blkAt_congr hsame hr hl, blkAt_congr hclean hr hl]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w22
+  refine At2.walkR hU.lift hp hA (in13 h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w22
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl,
       trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
@@ -453,7 +454,15 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
       simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
       refine ⟨hst, fun i hi => hk1 _ (hbm i hi), fun i hi => hk1 _ (hsm i hi), hnwb, hso.1, ?_, ?_⟩ <;>
         unfold Apart <;> omega
-    refine Eventually.mono (hA.call (B := c45) hm hpc hmc hPc rfl (σ := σ45) (res := []) (resM := [])
+    have hRd : ∀ q, InRange (NativeRustcX64.reg st1.data .rsi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+        scratchRet st1.data Sm q → hU.Rd q := fun q hq => hq.elim
+      (fun hq => hU.foot.src _ (by rw [hsrc]; rfl) q (by rwa [hrsi1, hrdx1] at hq))
+      fun hq => hU.foot.sub _ (hU.foot.stk _ (scratchRet_call h hS hrsp1 (by omega) hq))
+    have hWr : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+        scratch st1.data Sm q → hU.Wr q := fun q hq => hq.elim
+      (fun hq => hU.foot.blk q (by rwa [hrdi1, hrdx1] at hq))
+      fun hq => hU.foot.stk _ (scratch_callRet h hS hrsp1 (by omega) hq)
+    refine Eventually.monoR (hA.callR (B := c45) hm hpc hmc ⟨hPc, hRd, hWr⟩ rfl (σ := σ45) (res := []) (resM := [])
       (p := 13) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun x => scratch st1.data Sm x ∨ InRange a.blk (8 * a.be) x) e22_45
       fun st2 hq => ?_) fun s hs => .inr (.inl ⟨_, hs⟩)

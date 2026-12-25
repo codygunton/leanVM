@@ -588,7 +588,7 @@ theorem callEff_grow (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤
 GOT slot's) or on the stored range: the heap with the bytes `xP ++ ys`. -/
 theorem Heap.push {cP cL : Buf} {xP xL ys : List UInt8} {d d' : MachineData}
     (h : Heap rt σ0 bP bL m0 cP cL xP xL d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem)
+    (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d')
     (hR : ∀ a, R a → ((¬(σX σ0 bP bL).own a ∧ ¬Unm m0 a) ∧
       ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t) ∨
         InRange (cP.ptr + BitVec.ofNat 64 xP.length) ys.length a)
@@ -609,7 +609,7 @@ theorem Heap.push {cP cL : Buf} {xP xL ys : List UInt8} {d d' : MachineData}
   have hpw : (cP.block 24 ++ cL.block 24 ++ (old bP bL).foldl List.erase σ0.live).Pairwise
       fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
     (hperm.pairwise_iff fun {a b} h ↦ by unfold Apart at h ⊢; omega).mp hrt.1.2.1.2.1
-  refine ⟨σ, hrt.frame hs hk (fun a ha ho => ?_) (fun l hl t ht ha => ?_), hperm,
+  refine ⟨σ, hrt.frame hs hk hh (fun a ha ho => ?_) (fun l hl t ht ha => ?_), hperm,
     (hP.frame hs hk fun i hi hr => ?_).store hlen hy, hL.frame hs hk fun i hi hr => ?_⟩
   · rcases hR a ha with ⟨⟨h1, h2⟩, -⟩ | h
     · exact (hrt.2 a ho).elim h1 h2

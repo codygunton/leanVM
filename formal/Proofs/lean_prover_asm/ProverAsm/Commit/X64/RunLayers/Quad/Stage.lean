@@ -137,10 +137,11 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 set_option maxHeartbeats 1000000 in
 /-- **The second stage**: on to the third. -/
-theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c405_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c405 s) (P405 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s)
       (P432 S a m0 s) g' st' ∧ μLane 4 a g' < μLane 3 a g) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hch, hrows, hS1⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -167,10 +168,14 @@ theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
             (by decide) (by omega)⟩)
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405n ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (inX h hS (X := [(64, 64), (65, 64), (66, 64), (67, 64)])
+      rfl (by decide) (w := 8) (s := false) (by decide) hA hq.1.2 hi hc (by decide) hch (fun h => nomatch h))
+      (cuts := cuts) (jt := jumpTable code) w405n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432n c405_432n), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405s ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (inX h hS (X := [(64, 64), (65, 64), (66, 64), (67, 64)])
+      rfl (by decide) (w := 8) (s := false) (by decide) hA hq.1.2 hi hc (by decide) hch (fun h => nomatch h))
+      (cuts := cuts) (jt := jumpTable code) w405s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432s c405_432s), trivial⟩
 
 end
@@ -256,10 +261,11 @@ def After432 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (M : Nat)
 set_option maxHeartbeats 1000000 in
 /-- **The third stage and the stores**: eight more lanes of the group done, on to the next eight
 or to the tail. -/
-theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c432_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c432 s) (P432 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After432 k S a m0 s (μLane 4 a g)) st := by
+    Eventually tr (After432 k S a m0 s (μLane 4 a g)) st := by
   obtain ⟨hq, gi, hi, c, hc, hL, hch, hrows, hS2⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hnwb := blk_nw h
@@ -409,7 +415,9 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
     omega
   cases s with
   | false =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w432n
+    refine At2.walkR hU.lift hp hA (inX h hS (X := [(64, 64), (65, 64), (66, 64), (67, 64)])
+      rfl (by decide) (w := 8) (s := false) (by decide) hA hq.1.2 hi hc (by decide) hch (fun h => nomatch h))
+      (cuts := cuts) (jt := jumpTable code) w432n
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩
@@ -426,7 +434,9 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       exact .done _ (to306 hm hpc (hge c0 rfl) e432_306mn c432_306n (fun h => absurd h (by decide))
         (stores_of w432n_m))
   | true =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w432s
+    refine At2.walkR hU.lift hp hA (inX h hS (X := [(64, 64), (65, 64), (66, 64), (67, 64)])
+      rfl (by decide) (w := 8) (s := false) (by decide) hA hq.1.2 hi hc (by decide) hch (fun h => nomatch h))
+      (cuts := cuts) (jt := jumpTable code) w432s
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩

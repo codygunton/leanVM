@@ -5,11 +5,13 @@ public import ProverX64V3Clmul.Ntt.Transform.Tp461
 public import ProverX64V3Clmul.Ntt.Transform.Tp820
 public import ProverX64V3Clmul.Ntt.Transform.ValTls
 public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
+public import ProverAsm.Contract.Commit.TransformAt
 
 /-!
 # `transform` meets its contract
 
-`transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
+`transform_spec`: `TransformSpecAt` (`TransformSpec` at the entries that meet a predicate `E`), from the entry's step
+(`Pre.entry_step`), the steps from cut to cut
 (`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`,
 `Call.s439` and `Call.s457` of `Tp439`, `Call.s461` of `Tp461`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842`
 of `Tp842`, `Call.s1160` of `Tp1160`), the segments the walks do not cross (`Segments`),
@@ -55,7 +57,8 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
       · exact Call.andThen (Call.seg hseg.deep g s h) f1158
       · exact f1160 s h
   have f820 : ∀ s, c.Lands k PM c820 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (Call.s820 hk hp hPM hR hrep g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (Call.s841 hk hPM g s h) f842) (f842 s)
+    Call.andThen (Call.s820 hk hp hPM hR hrep g s hA) fun s h ↦ h.elim
+      (fun ⟨g, h⟩ ↦ Call.andThen (Call.s841 hk hPM g s h) f842) (f842 s)
   have f816 : ∀ s, c.Lands k PM c816 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s816 hk hPM hA) f820
   -- the gathered passes' loop, by the layers left to `deep_start`
@@ -79,7 +82,8 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
     Call.andThen (Call.s430 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
       (fun ⟨g, h⟩ ↦ Call.andThen (Call.s439 hk hp hL g s h) fun s ⟨g, h⟩ ↦ f461 _ g s h (Nat.le_refl _)) (f820 s)
   have f180 : ∀ s, c.Lands k PM c180 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (Call.s180 hk hp hPM hA) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s196 hk hp hPM hT htls hplt hSr g s h) fun s ⟨g, h⟩ ↦
+    Call.andThen (Call.s180 hk hp hPM hA) fun s ⟨g, h⟩ ↦
+      Call.andThen (Call.s196 hk hp hPM hT htls hplt hSr g s h) fun s ⟨g, h⟩ ↦
       Call.andThen (Call.seg hseg.transpose g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s427 hk hPM h) f430
   refine Call.andThen (hp.entry_step hk) fun s ⟨g, hA⟩ ↦ ?_
   refine Call.andThen (Call.s66 hk hp hPM (hp.at66 hPM hA)) fun s ⟨g, h⟩ ↦ ?_
@@ -90,7 +94,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
 `cell`, its block of thread-local storage at `tb` and `SCRATCH` at `@DTPOFF` `off`, a sink that meets its
 contract with `Ss` bytes of stack, whose calls keep its invariant and compose, the window's words off the job's
 `Fresh`, the stack fitting the sink's (`TransformSpec`'s hypotheses). -/
-structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) (c : Call) :
+structure Call.Of (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) (c : Call) :
     Prop where
   hrt : c.rt = rt
   hS : c.S = S
@@ -102,23 +106,31 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   composes : c.j.Composes c.J c.H ∧ ∀ p, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) p → ¬ c.j.Fresh p
   fits : TransformFits S Ss
   hSs : c.Ss = Ss
+  hexe : c.exe = Host.exe
 
-/-- **`transform` meets its contract**, under `__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within
-`transform`'s below its frame) and `replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
+/-- The call's entry meets the predicate `E` (`TransformSpecAt`'s extra precondition). -/
+abbrev Call.Meets (c : Call) (E : ProverAsm.Contract.Commit.TransformEntryPred) : Prop :=
+  E c.σ c.T c.pool c.wp c.sc c.a c.j c.J c.H c.m0
+
+/-- **`transform` meets its contract at the entries that meet `E`** (`TransformSpecAt`), under
+`__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within `transform`'s below its frame) and
+`replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
 phase-memory part of its facts `Call.pm` (`ValPM`) and the segments the walks do not cross (`Segments`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell tb off)
-    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop) :
-    TransformSpec rt S Ss cell tb off := by
-  intro σ T pool wp sc a j J H htb hoff hsink hsteps hcomp hwF hfits m hpre
+    {E : ProverAsm.Contract.Commit.TransformEntryPred}
+    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop) :
+    ProverAsm.Contract.Commit.TransformSpecAt E rt S Ss cell tb off := by
+  intro σ T pool wp sc a j J H htb hoff hsink hsteps hcomp hwF hfits m ⟨hpre, hE⟩
   let c : Call := ⟨rt, Host.exe, S, Ss, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
   have hp : Pre c := ⟨hpre, show fsz ≤ S by unfold TransformFits at hfits; simp only [fsz]; omega⟩
-  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨hcomp, hwF⟩, hfits, rfl⟩
+  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨hcomp, hwF⟩, hfits, rfl, rfl⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
   exact Call.run hk hp pm_ok pm_exit pm_tls pm_loop (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
-    ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ (htb ▸ hoff ▸ hrep) (hseg c hp hc)
+    ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ (htb ▸ hoff ▸ hrep)
+    (hseg c hp hc hE)
 
 end
 

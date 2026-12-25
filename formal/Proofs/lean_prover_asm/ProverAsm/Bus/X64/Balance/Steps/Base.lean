@@ -57,6 +57,13 @@ def BaseB (A : Cut2) (Q : RtState → List (BitVec 64 × Nat) → (Nat → BitVe
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ArgsG g m0 ∧ ∃ σ L, StateB rt σ0 m0 a σ L d ∧ RegOk σ0 S m0 A entryB g L ∧ Q σ L g d
 
+/-- **`BaseB` with more entry regions** `X` (from 7 on: the inputs' and the constants' bytes a cut reads through a
+region); `BaseE [] A Q` is `BaseB A Q`. -/
+def BaseE (X : List Nat) (A : Cut2)
+    (Q : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ ArgsG g m0 ∧ ∃ σ L, StateB rt σ0 m0 a σ L d ∧ RegOk σ0 S m0 A (entryB ++ X) g L ∧ Q σ L g d
+
 end
 
 section
@@ -85,9 +92,9 @@ theorem StateB.leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {σ : RtState} {L : List (BitVec 64 × Nat)}
-    (hreg : RegOk σ0 S m0 A entryB g L) (hs : StateB rt σ0 m0 a σ L st.data)
+    {E : List Nat} (hreg : RegOk σ0 S m0 A E g L) (hs : StateB rt σ0 m0 a σ L st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin Sy lim = true) (hl : LimOk A entryB lim = true) : StateB rt σ0 m0 a σ L st'.data := by
+    (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) : StateB rt σ0 m0 a σ L st'.data := by
   obtain ⟨hrt, hk0, hB, hin⟩ := hs
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   exact ⟨leaf_rt h hS hA hreg hrt hB hm hw hl, hk0.trans hk,
@@ -103,16 +110,17 @@ theorem rsF_regions {g g' : Nat → BitVec 64} (hg : ∀ j < 31, g' j = g j) {r 
     hg _ (by decide : (18 : Nat) < 31), hg _ (by decide : (19 : Nat) < 31), hg _ (by decide : (20 : Nat) < 31),
     hg _ (by decide : (21 : Nat) < 31), hg _ (by decide : (22 : Nat) < 31)]
 
-/-- **`B`'s regions are `RegOk`**: `rsF` under the ghosts below 31 of a cut `A` at which the run is (the frame, the
-entry's bytes), then regions within blocks of `L`. -/
-theorem regOkB_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+/-- **`B`'s regions are `RegOk`** with the entry regions `entryB ++ X`: `rsF` under the ghosts below 31 of a cut `A`
+at which the run is (the frame, the entry's bytes), then the entry's bytes (`X`) or regions within blocks of `L`. -/
+theorem regOkE_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA)
     (hlabA : A.labels = labsF) {B : Cut2} {g' : Nat → BitVec 64} (hg : ∀ j < 31, g' j = g j)
-    {ext : List (Nat × Nat)} (hrs : B.rs = rsF ++ ext) {L : List (BitVec 64 × Nat)}
+    {ext : List (Nat × Nat)} (hrs : B.rs = rsF ++ ext) {L : List (BitVec 64 × Nat)} {X : List Nat}
     (hblk : ∀ r b n, 7 ≤ r → (B.regions g')[r]? = some (b, n) →
-      ∃ x ∈ L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2) :
-    RegOk σ0 S m0 B entryB g' L := by
+      (r ∈ X ∧ ∀ i < n, EntryByte σ0 S m0 (b + BitVec.ofNat 64 i)) ∨
+        (r ∉ X ∧ ∃ x ∈ L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2)) :
+    RegOk σ0 S m0 B (entryB ++ X) g' L := by
   intro r b n hb
   rcases Nat.lt_or_ge r 7 with h7 | h7
   · have hl : r < rsF.length := by rw [rsF_eq]; exact h7
@@ -122,10 +130,24 @@ theorem regOkB_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {H : (Nat →
       exact hb
     rcases c0_reg h hA hrsA hlabA h7 hbA with h0 | ⟨h0, he⟩
     · exact .inl h0
-    · exact .inr (.inl ⟨h0, by simp only [entryB, List.mem_cons, List.not_mem_nil]; omega, he⟩)
-  · refine .inr (.inr ⟨by omega, fun hm => ?_, hblk r b n h7 hb⟩)
-    simp only [entryB, List.mem_cons, List.not_mem_nil, or_false] at hm
-    omega
+    · exact .inr (.inl ⟨h0, List.mem_append_left _ (by simp only [entryB, List.mem_cons, List.not_mem_nil]; omega),
+        he⟩)
+  · have hnE : r ∉ entryB := by simp only [entryB, List.mem_cons, List.not_mem_nil, or_false]; omega
+    rcases hblk r b n h7 hb with ⟨hx, he⟩ | ⟨hx, hl⟩
+    · exact .inr (.inl ⟨by omega, List.mem_append_right _ hx, he⟩)
+    · exact .inr (.inr ⟨by omega, fun hm => (List.mem_append.mp hm).elim hnE hx, hl⟩)
+
+/-- **`B`'s regions are `RegOk`**: `rsF` under the ghosts below 31 of a cut `A` at which the run is (the frame, the
+entry's bytes), then regions within blocks of `L`. -/
+theorem regOkB_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA)
+    (hlabA : A.labels = labsF) {B : Cut2} {g' : Nat → BitVec 64} (hg : ∀ j < 31, g' j = g j)
+    {ext : List (Nat × Nat)} (hrs : B.rs = rsF ++ ext) {L : List (BitVec 64 × Nat)}
+    (hblk : ∀ r b n, 7 ≤ r → (B.regions g')[r]? = some (b, n) →
+      ∃ x ∈ L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2) :
+    RegOk σ0 S m0 B entryB g' L :=
+  regOkE_of (X := []) h hA hrsA hlabA hg hrs fun r b n h7 hb => .inr ⟨List.not_mem_nil, hblk r b n h7 hb⟩
 
 omit [Host] in
 /-- A byte of a range within a block is one of the block's. -/
@@ -137,24 +159,31 @@ theorem sub_addr {x : BitVec 64 × Nat} (hnw : NoWrap x.1 x.2) {b : BitVec 64} {
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- **A byte of a cut's region below 7** is data memory at the entry and none of the runtime's then. -/
+/-- **A byte of a cut's region below 7 or in `X`** is data memory at the entry and none of the runtime's then. -/
 theorem old_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2} {g : Nat → BitVec 64}
-    {L : List (BitVec 64 × Nat)} (hreg : RegOk σ0 S m0 B entryB g L) {r : Nat} (hr : r < 7) {b : BitVec 64}
-    {n : Nat} (hb : (B.regions g)[r]? = some (b, n)) :
+    {L : List (BitVec 64 × Nat)} {X : List Nat} (hreg : RegOk σ0 S m0 B (entryB ++ X) g L) {r : Nat}
+    (hr : r < 7 ∨ r ∈ X) {b : BitVec 64} {n : Nat} (hb : (B.regions g)[r]? = some (b, n)) :
     ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
   intro i hi
   rcases hreg r b n hb with ⟨rfl, rfl, rfl⟩ | ⟨-, -, he⟩ | ⟨h0, hE, -⟩
   · obtain ⟨hm, hn, -⟩ := frame_entry h hS hi
     exact ⟨hm, hn⟩
   · exact ⟨(he i hi).1, (he i hi).2.1⟩
-  · exact absurd (by simp only [entryB, List.mem_cons, List.not_mem_nil, or_false]; omega) hE
+  · refine absurd (hr.elim (fun hr => List.mem_append_left _ ?_) (List.mem_append_right _)) hE
+    simp only [entryB, List.mem_cons, List.not_mem_nil, or_false]
+    omega
 
-/-- **A cut's regions from 7 on, new**: each born, nonempty, within a block of `L` (`RegOk`), apart from the
-others unless both are read-only (`hap` for two of them). -/
-theorem freshB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2} {g : Nat → BitVec 64}
-    {d : MachineData} {σ : RtState} {L : List (BitVec 64 × Nat)} (hreg : RegOk σ0 S m0 B entryB g L)
-    (hB : Blocks σ0 m0 σ d L) (hpos : ∀ q ∈ B.rs, 0 < q.2) (hborn : ∀ r, 7 ≤ r → r < B.rs.length → r ∈ B.born)
-    (hap : ∀ r r2 b n b2 n2, 7 ≤ r → 7 ≤ r2 → r ≠ r2 → (B.regions g)[r]? = some (b, n) →
+/-- **A cut's regions from 7 on, new**: those of `X` the entry's bytes, mapped, not wrapping, not outer memory, not
+born (`hX`); the others born, nonempty, within a block of `L` (`RegOk`); each apart from the others unless both are
+read-only (`hap`, for those of `X` and for two blocks' regions). -/
+theorem freshE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2} {g : Nat → BitVec 64}
+    {d : MachineData} {σ : RtState} {L : List (BitVec 64 × Nat)} {X : List Nat}
+    (hreg : RegOk σ0 S m0 B (entryB ++ X) g L)
+    (hB : Blocks σ0 m0 σ d L) (hpos : ∀ q ∈ B.rs, 0 < q.2)
+    (hborn : ∀ r, 7 ≤ r → r < B.rs.length → r ∉ X → r ∈ B.born)
+    (hX : ∀ r ∈ X, 7 ≤ r ∧ r ∉ B.born ∧ ∀ b n, (B.regions g)[r]? = some (b, n) →
+      Mapped d.dmem b n ∧ NoWrap b n ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i))
+    (hap : ∀ r r2 b n b2 n2, 7 ≤ r → r ≠ r2 → (r ∈ X ∨ (7 ≤ r2 ∧ r2 ∉ X)) → (B.regions g)[r]? = some (b, n) →
       (B.regions g)[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2) :
     Fresh2 m0 d (Out σ0 S pool wp T sc a m0) B g 7 := by
   have hn_of : ∀ {r b n}, (B.regions g)[r]? = some (b, n) → 0 < n ∧ r < B.rs.length := fun {r b n} hb => by
@@ -165,11 +194,18 @@ theorem freshB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     exact ⟨he.2 ▸ hpos q (List.mem_of_getElem? hq), hq'⟩
   intro r hr b n hb
   have hn := hn_of hb
+  by_cases hrX : r ∈ X
+  · obtain ⟨-, hnb, hf⟩ := hX r hrX
+    obtain ⟨hmap, hnw, hno⟩ := hf b n hb
+    exact ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro => hap r r2 b n b2 n2 hr (Ne.symm hne) (.inl hrX) hb hb2 hro,
+      fun _ => hno, fun hb' => absurd hb' hnb⟩
   obtain ⟨x, hx, h1, h2⟩ : ∃ x ∈ L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2 := by
     rcases hreg r b n hb with ⟨h0, -⟩ | ⟨-, hE, -⟩ | ⟨-, -, hx⟩
     · omega
-    · simp only [entryB, List.mem_cons, List.not_mem_nil, or_false] at hE
-      omega
+    · rcases List.mem_append.mp hE with hE | hE
+      · simp only [entryB, List.mem_cons, List.not_mem_nil, or_false] at hE
+        omega
+      · exact absurd hE hrX
     · exact hx
   obtain ⟨-, ⟨hmap, hnw, hsrc⟩, -⟩ := hB.2 x hx
   have hnew : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i) := fun i hi => by
@@ -177,30 +213,127 @@ theorem freshB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     rw [he]
     exact (hsrc _ hj).1
   refine ⟨fun i hi => ?_, by unfold NoWrap at hnw ⊢; omega, fun r2 b2 n2 hne hb2 hro => ?_,
-    fun hnb => absurd (hborn r hr hn.2) hnb, fun _ i hi => (hnew i hi).imp .inl Option.isNone_iff_eq_none.mp⟩
+    fun hnb => absurd (hborn r hr hn.2 hrX) hnb, fun _ i hi => (hnew i hi).imp .inl Option.isNone_iff_eq_none.mp⟩
   · obtain ⟨he, hj⟩ := sub_addr hnw h1 h2 hi
     rw [he]
     exact hmap _ hj
-  · rcases Nat.lt_or_ge r2 7 with h7 | h7
-    · exact LayoutTables.apart_of_new hn.1 hnew (hn_of hb2).1 (old_byte h hS hreg h7 hb2)
-    · exact hap r r2 b n b2 n2 hr h7 (Ne.symm hne) hb hb2 hro
+  · by_cases hold : r2 < 7 ∨ r2 ∈ X
+    · exact LayoutTables.apart_of_new hn.1 hnew (hn_of hb2).1 (old_byte h hS hreg hold hb2)
+    · exact hap r r2 b n b2 n2 hr (Ne.symm hne) (.inr ⟨by omega, fun h => hold (.inr h)⟩) hb hb2 hro
+
+/-- **A cut's regions from 7 on, new**: each born, nonempty, within a block of `L` (`RegOk`), apart from the
+others unless both are read-only (`hap` for two of them). -/
+theorem freshB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {B : Cut2} {g : Nat → BitVec 64}
+    {d : MachineData} {σ : RtState} {L : List (BitVec 64 × Nat)} (hreg : RegOk σ0 S m0 B entryB g L)
+    (hB : Blocks σ0 m0 σ d L) (hpos : ∀ q ∈ B.rs, 0 < q.2) (hborn : ∀ r, 7 ≤ r → r < B.rs.length → r ∈ B.born)
+    (hap : ∀ r r2 b n b2 n2, 7 ≤ r → 7 ≤ r2 → r ≠ r2 → (B.regions g)[r]? = some (b, n) →
+      (B.regions g)[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2) :
+    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) B g 7 :=
+  freshE (X := []) h hS hreg hB hpos (fun r h7 hr _ => hborn r h7 hr) (fun _ h => absurd h List.not_mem_nil)
+    fun r r2 b n b2 n2 h7 hne hx hb hb2 hro =>
+      hap r r2 b n b2 n2 h7 (hx.elim (fun h => absurd h List.not_mem_nil) (·.1)) hne hb hb2 hro
+
+/-- **A frame slot `o(%rsp)` at `o + 8` of region 0, `o + 8` below `fsz` and `8` modulo `16`, is 16-aligned**: the
+entry's RSP is `8` modulo `16`. -/
+theorem alignFact_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {env : Env}
+    (h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72)) {o : Nat} (ho : o % 16 = 8)
+    (hof : o ≤ fsz) : ((alignFactAt 0 o 16).1.eval env).toNat < (alignFactAt 0 o 16).2 := by
+  obtain ⟨hS0, -⟩ := stack_facts h
+  have h16 : (rspOf m0).toNat % 16 = 8 := h.2.1
+  have hfz : fsz = 2464 := rfl
+  have hlo := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
+  show (BinOp.apply .and .W64 (env.base 0 + BitVec.ofInt 64 (o : Int)) (BitVec.ofNat 64 15)).toNat < 1
+  rw [LayoutTables.and15_toNat, Env.base_eq h0, BitVec.ofInt_natCast, toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
+  omega
 
 /-- **The frame's slots `alignF` are 16-aligned**: the entry's RSP is `8` modulo `16`. -/
 theorem alignF_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {env : Env}
     (h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72)) :
     ∀ q ∈ alignF, (q.1.eval env).toNat < q.2 := by
-  obtain ⟨hS0, -⟩ := stack_facts h
-  have h16 : (rspOf m0).toNat % 16 = 8 := h.2.1
-  have hfz : fsz = 2464 := rfl
-  have hlo := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   intro q hq
   simp only [alignF, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
   obtain ⟨o, ho, rfl⟩ := hq
-  show (BinOp.apply .and .W64 (env.base 0 + BitVec.ofInt 64 (o : Int)) (BitVec.ofNat 64 15)).toNat < 1
   have ho' : o ≤ 1400 ∧ o % 16 = 8 := by
     rcases ho with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  rw [LayoutTables.and15_toNat, Env.base_eq h0, BitVec.ofInt_natCast, toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
-  omega
+  exact alignFact_ok h hS h0 ho'.2 (by show o ≤ 2464; omega)
+
+omit [Host] in
+/-- A leaf's `limB` writes that miss the regions `X` are `LimOk` with the entry regions `entryB ++ X`. -/
+theorem limOkE_of {A : Cut2} {X : List Nat} {lim : List (Nat × Nat × Nat)} (h : limB A lim = true)
+    (hx : lim.all (fun q => !X.contains q.1) = true) : LimOk A (entryB ++ X) lim = true := by
+  refine List.all_eq_true.mpr fun q hq => ?_
+  have h1 := List.all_eq_true.mp h q hq
+  have h2 := List.all_eq_true.mp hx q hq
+  rw [List.contains_append]
+  revert h2
+  cases X.contains q.1
+  · intro _
+    rw [Bool.or_false]
+    exact h1
+  · intro h2
+    exact absurd h2 (by decide)
+
+/-- **An edge**, with the entry regions `entryB ++ XA` at `A` and `entryB ++ XB` at `B`: a leaf that
+`leafOk A (.edge B p)` checks (`p` at least 7, `7` by default) and that writes no region of `XA`, from `A` (its regions `rsF` then others) with
+`BaseE XA A Q`, is at `B` (its regions `rsF` then others, nonempty, those not in `XB` born) with `BaseE XB B Q'`,
+given, on the state after the leaf with the same `σ` and `L`: `B`'s regions from 7 the entry's bytes (`XB`) or within
+blocks of `L`; those of `XB` mapped, not wrapping, not outer memory, not born; each apart from the others unless both
+are read-only (two blocks' regions, or one of `XB`); `B`'s aliases, its bounds past `alignF` and `Q'`. -/
+theorem edge_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A B : Cut2} {XA XB : List Nat}
+    {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st)
+    {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA) (hlabA : A.labels = labsF)
+    {ext : List (Nat × Nat)} (hrs : B.rs = rsF ++ ext) (hpos : B.rs.all (0 < ·.2) = true)
+    (hborn : (List.range' 7 (B.rs.length - 7)).all (fun r => XB.contains r || B.born.contains r) = true)
+    {bx : List (Sym × Nat)} (hbd : B.bounds = alignF ++ bx) {lf : Leaf} {σo : Option (List (Nat × Sym))}
+    {wo : Option (List Write)} {p : Nat} (hok : leafOk A (.edge B p σo wo) lf = true)
+    (hlimA : (limOf lf.S).all (fun q => !XA.contains q.1) = true) {st' : MachineState}
+    (hl : lf.Holds (A.envAt k g st.data) k st')
+    (hB : ∀ σ L, StateB rt σ0 m0 a σ L st'.data → RegOk σ0 S m0 A (entryB ++ XA) g L → Q σ L g st.data →
+      (∀ r b n, 7 ≤ r → (B.regions (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)))[r]? = some (b, n) →
+        (r ∈ XB ∧ ∀ i < n, EntryByte σ0 S m0 (b + BitVec.ofNat 64 i)) ∨
+          (r ∉ XB ∧ ∃ x ∈ L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2)) ∧
+      (∀ r ∈ XB, 7 ≤ r ∧ r ∉ B.born ∧ ∀ b n,
+        (B.regions (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)))[r]? = some (b, n) →
+        Mapped st'.data.dmem b n ∧ NoWrap b n ∧ ∀ i < n, ¬Out σ0 S pool wp T sc a m0 (b + BitVec.ofNat 64 i)) ∧
+      (∀ r r2 b n b2 n2, 7 ≤ r → r ≠ r2 → (r ∈ XB ∨ (7 ≤ r2 ∧ r2 ∉ XB)) →
+        (B.regions (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)))[r]? = some (b, n) →
+        (B.regions (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)))[r2]? = some (b2, n2) →
+        (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2) ∧
+      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) =
+        (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ bx, (q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data)).toNat < q.2) ∧
+      Q' σ L (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data)
+    (hp7 : 7 ≤ p := by decide) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (BaseE rt S σ0 m0 a XB B Q')
+      (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
+  obtain ⟨hlim, hlow⟩ := leafOk_edge_low hok
+  have hw := leafOk_edge_within hok
+  obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
+  have hm := hl.1
+  have hs' := StateB.leaf h hS hA hreg hs hm hw (limOkE_of hlim hlimA)
+  have hg : ∀ j < 31, gOf (sigmaOf A B lf.S) (A.envAt k g st.data) j = g j := fun j hj => gOf_low hlow _ hj
+  obtain ⟨hblk, hX, hap, hal, hbd', hq'⟩ := hB σ L hs' hreg hq
+  have hregB := regOkE_of h hA hrsA hlabA hg hrs hblk
+  have h0 : (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).regions[0]? =
+      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show (B.regions _)[0]? = _
+    rw [Cut.regions_get, hrs, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hg 17 (by decide), base17 hA]
+  refine Balance.At2.edgeStep hA hok hl (fun r hr => freshE h hS hregB hs'.2.2.1 (fun q hq => by
+      simpa using List.all_eq_true.mp hpos q hq)
+    (fun r h7 hr hnx => by
+      have := List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)
+      simp only [Bool.or_eq_true] at this
+      exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap r (Nat.le_trans hp7 hr)) hal
+    (fun q hq => by
+      rw [hbd] at hq
+      rcases List.mem_append.mp hq with hq | hq
+      · exact alignF_ok h hS h0 q hq
+      · exact hbd' q hq)
+    (fun _ h => .inl (h.elim (fun h => h) .inr))
+    ⟨hm.df.trans hdf, fun j hj => (hg _ (by omega)).trans (hargs j hj), σ, L, hs', hregB, hq'⟩
 
 /-- **An edge of part B**: a leaf that `leafOk A (.edge B 7)` checks, from `A` (its regions `rsF` then blocks') with
 `BaseB A Q`, is at `B` (its regions `rsF` then blocks', born, nonempty) with `BaseB B Q'`, given, on the state after
@@ -227,31 +360,14 @@ theorem edge_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
       (∀ q ∈ bx, (q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data)).toNat < q.2) ∧
       Q' σ L (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B Q')
-      (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
-  obtain ⟨hlim, hlow⟩ := leafOk_edge_low hok
-  have hw := leafOk_edge_within hok
-  obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
-  have hm := hl.1
-  have hs' := StateB.leaf h hS hA hreg hs hm hw (limOk_of hlim)
-  have hg : ∀ j < 31, gOf (sigmaOf A B lf.S) (A.envAt k g st.data) j = g j := fun j hj => gOf_low hlow _ hj
-  obtain ⟨hblk, hap, hal, hbd', hq'⟩ := hB σ L hs' hreg hq
-  have hregB := regOkB_of h hA hrsA hlabA hg hrs hblk
-  have h0 : (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).regions[0]? =
-      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
-    show (B.regions _)[0]? = _
-    rw [Cut.regions_get, hrs, rsF_eq]
-    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hg 17 (by decide), base17 hA]
-  refine Balance.At2.edgeStep hA hok hl (freshB h hS hregB hs'.2.2.1 (fun q hq => by
-      simpa using List.all_eq_true.mp hpos q hq)
-    (fun r h7 hr => by
-      have := List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)
-      simpa using this) hap) hal
-    (fun q hq => by
-      rw [hbd] at hq
-      rcases List.mem_append.mp hq with hq | hq
-      · exact alignF_ok h hS h0 q hq
-      · exact hbd' q hq)
-    (fun _ h => .inl (h.elim (fun h => h) .inr)) ⟨hm.df.trans hdf, fun j hj => (hg _ (by omega)).trans (hargs j hj), σ, L, hs', hregB, hq'⟩
+      (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' :=
+  edge_stepE (XA := []) (XB := []) h hS hA hrsA hlabA hrs hpos hborn hbd hok
+    (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs hreg hq => by
+      obtain ⟨hblk, hap, hal, hbd', hq'⟩ := hB σ L hs hreg hq
+      exact ⟨fun r b n h7 hb => .inr ⟨List.not_mem_nil, hblk r b n h7 hb⟩, fun r hr => absurd hr List.not_mem_nil,
+        fun r r2 b n b2 n2 h7 hne hx hb hb2 hro =>
+          hap r r2 b n b2 n2 h7 (hx.elim (fun h => absurd h List.not_mem_nil) (·.1)) hne hb hb2 hro,
+        hal, hbd', hq'⟩
 
 end
 

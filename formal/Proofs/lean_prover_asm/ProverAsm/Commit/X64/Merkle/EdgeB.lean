@@ -204,7 +204,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           rw [hu, hj0]
         · unfold Cal
           rw [show unitsOf nl (kOf nl) = unitsOf nl 0 by rw [hj0]]
-          exact hcal2.imp_right fun ⟨a, b, c, d, _⟩ => ⟨a, b, c, d, fun i hi => absurd hi (by omega)⟩
+          exact hcal2.imp_right fun ⟨a, al, b, c, d, _⟩ => ⟨a, al, b, c, d, fun i hi => absurd hi (by omega)⟩
     · have := W_big
       simp only [μ, phase]
       simp

@@ -102,8 +102,8 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       writesWithin S1 limL = true → wordOk S1 6 0 (.var 43) = true → wordOk S1 6 8 (.var 44) = true →
       g 43 ≠ 0 → Slots σ0 m0 nl σr d1 (g 30) (g 25) ((g 40).toNat + 1) := by
     intro S1 d1 hm hlim hw0 hw8 hne
-    obtain ⟨hblk, hz, hap, hnp, hpr⟩ := hcal0.resolve_left hne
-    exact Slots.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl hw0 hw8 hun.1 hblk hz hap
+    obtain ⟨hblk, hal, hz, hap, hnp, hpr⟩ := hcal0.resolve_left hne
+    exact Slots.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl hw0 hw8 hun.1 hblk hal hz hap
       hnp hpr
   refine At2.walk hp hA wC2 ⟨trivial, rfl, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- a top level of no nodes
@@ -181,7 +181,7 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
           rw [hu, hkk]
         · unfold Cal
           rw [show unitsOf nl (kOf nl) = unitsOf nl kk by rw [hkk]]
-          exact hcal2.imp_right fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d, fun i hi => e i (by omega)⟩
+          exact hcal2.imp_right fun ⟨a, al, b, c, d, e⟩ => ⟨a, al, b, c, d, fun i hi => e i (by omega)⟩
     · have := W_big
       simp only [μ, phase]
       simp

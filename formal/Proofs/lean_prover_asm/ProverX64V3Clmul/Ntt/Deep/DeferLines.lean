@@ -19,6 +19,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt (ScratchF)
 open ProverX64V3Clmul.Ntt.HandOver (Acc acc_stack inRange_add' inRange_one)
+open ProverAsm.Runtime.X64 (Conf)
 
 set_option Elab.async false
 
@@ -270,13 +271,26 @@ theorem Ok.stk_lim (hx : x.Ok) {c : Cut2} (hc : c.rs.take 17 = rsH) (h0 : c.rs[0
   (inLim_pair h).elim (fun h ↦ .inl (hx.lim_scratch h0 hg.1 (by simpa using h1) h))
     fun h ↦ .inr (cell_lim hx hc hg (by simpa using h2) h)
 
+omit [Host] in
+theorem RunF.line [Kraken.Labels] {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState}
+    {l : BitVec 64 × Nat} {f len : Nat}
+    {d : MachineData} {R : BitVec 64 × Nat → Prop} (h : x.RunF Em G σ l f len d) (hR : x.LineP R d) : R l :=
+  hR l f len h.scr
+
+omit [Host] in
+theorem RunF.lineP [Kraken.Labels] {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState}
+    {l : BitVec 64 × Nat} {f len : Nat}
+    {d : MachineData} {R : BitVec 64 × Nat → Prop} (h : x.RunF Em G σ l f len d) (hR : R l) : x.LineP R d :=
+  LineP.of h.scr hR
+
 /-- **The borrow and the lines' test** (`c99`): to the deferred `run_layers` (the lines long enough), to
 `do_reserve_and_handle` (the lines needed past the capacity), or to the lines' growth. -/
-theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') ∨
+theorem c99_nextR (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat} {R : BitVec 64 × Nat → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g st)
+    (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ ((∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') ∨
       (∃ g', At2 k x.m0 208 x.Out NoH c233 (x.P233 t) g' st') ∨
-      ∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') st := by
+      ∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, hrun⟩ := hA.p
   have hgh := hpd.1
   obtain ⟨len, hF⟩ := hrun.toF
@@ -345,7 +359,7 @@ theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 
   have hcl : x.chunk < 2 ^ 64 := by omega
   have hcap' : l.2 < 2 ^ 64 := by omega
   have hneed : (needS.eval env) = BitVec.ofNat 64 x.need := needS_eval' h47 hc7
-  refine At2.walk hp hA w99 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w99 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the lines long enough: the deferred `run_layers`
@@ -355,11 +369,12 @@ theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 
     have e56 : gOf σ157 env 56 = BitVec.ofNat 64 (8 * len) := by
       show BinOp.apply .mul .W64 ((Sym.load 7 24 8).eval env) (BitVec.ofNat 64 8) = _
       rw [hl, mul_ofNat, Nat.mul_comm]
-    exact .done _ (.inl ⟨gOf σ157 env, hA.next (S := w99.S0) (B := c157) (σ := σ157) (p := 17)
+    exact .done _ ⟨.inl ⟨gOf σ157 env, hA.next (S := w99.S0) (B := c157) (σ := σ157) (p := 17)
       (lim := [(0, 96, 104), (7, 0, 8)]) hm hpc w99_0 (fresh2_none (by decide))
       (aliasesD_ok (c := c157) (by decide) rfl hpd' (hx.runF_E hrunF)) (fun q hq ↦ by simp [c157, base] at hq)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w99_0_cov (fun _ h ↦ h))
-      ⟨hpd', _, σ, l, len, hrunF, by have := of_decide_eq_true h8.symm; omega, e56⟩⟩)
+      ⟨hpd', _, σ, l, len, hrunF, by have := of_decide_eq_true h8.symm; omega, e56⟩⟩,
+      hrunF.lineP (hrun.line hR)⟩
   · -- `need ≤ len` with `8 · len < chunk`: no run
     have h1 := need_le_cond hl h47 hc7 hlen8 hc.1
     have h2 := short_cond hl h47 hcl hlen8 hc.2.1
@@ -373,11 +388,12 @@ theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 
     have h1' := of_decide_eq_true h1.symm
     have hrunF := hwr hm w99_2 hfl2
     have hpd' : x.PD t (gOf σ233 env) := hpd.congrσ (σ' := σ233) (by decide) fun i hi ↦ gOf_none (lookup_none' hi)
-    exact .done _ (.inr (.inl ⟨gOf σ233 env, hA.next (S := w99.S2) (B := c233) (σ := σ233) (p := 17)
+    exact .done _ ⟨.inr (.inl ⟨gOf σ233 env, hA.next (S := w99.S2) (B := c233) (σ := σ233) (p := 17)
       (lim := [(0, 96, 104), (7, 0, 8)]) hm hpc w99_2 (fresh2_none (by decide))
       (aliasesD_ok (c := c233) (by decide) rfl hpd' (hx.runF_E hrunF)) (fun q hq ↦ by simp [c233, base] at hq)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w99_2_cov (fun _ h ↦ h))
-      ⟨hpd', _, σ, l, len, hrunF, by unfold need; omega, by unfold need; omega, hl, hneed⟩⟩))
+      ⟨hpd', _, σ, l, len, hrunF, by unfold need; omega, by unfold need; omega, hl, hneed⟩⟩),
+      hrunF.lineP (hrun.line hR)⟩
   · -- within the capacity: the lines' growth
     have h2 := need_le_cond hl h47 hc7 hlen8 hc.2.1
     have h2' := of_decide_eq_false h2.symm
@@ -385,11 +401,21 @@ theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 
     have h1' := of_decide_eq_false h1.symm
     have hrunF := hwr hm w99_3 hfl2
     have hpd' : x.PD t (gOf σ122 env) := hpd.congrσ (σ' := σ122) (by decide) fun i hi ↦ gOf_none (lookup_none' hi)
-    exact .done _ (.inr (.inr ⟨gOf σ122 env, hA.next (S := w99.S2) (B := c122) (σ := σ122) (p := 17)
+    exact .done _ ⟨.inr (.inr ⟨gOf σ122 env, hA.next (S := w99.S2) (B := c122) (σ := σ122) (p := 17)
       (lim := [(0, 96, 104), (7, 0, 8)]) hm hpc w99_3 (fresh2_none (by decide))
       (aliasesD_ok (c := c122) (by decide) rfl hpd' (hx.runF_E hrunF)) (fun q hq ↦ by simp [c122, base] at hq)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w99_3_cov (fun _ h ↦ h))
-      ⟨hpd', _, σ, l, len, hrunF, by unfold need; omega, by unfold need; omega, hl, hneed, hl⟩⟩))
+      ⟨hpd', _, σ, l, len, hrunF, by unfold need; omega, by unfold need; omega, hl, hneed, hl⟩⟩),
+      hrunF.lineP (hrun.line hR)⟩
+
+/-- **The borrow and the lines' test** (`c99`): to the deferred `run_layers` (the lines long enough), to
+`do_reserve_and_handle` (the lines needed past the capacity), or to the lines' growth. -/
+theorem c99_next (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c157 (x.P157 t) g' st') ∨
+      (∃ g', At2 k x.m0 208 x.Out NoH c233 (x.P233 t) g' st') ∨
+      ∃ g', At2 k x.m0 208 x.Out NoH c122 (x.P122 t) g' st') st :=
+  (c99_nextR hp hx .all hA (LineP.true _)).mono fun _ h ↦ h.1
 
 end DCtx
 

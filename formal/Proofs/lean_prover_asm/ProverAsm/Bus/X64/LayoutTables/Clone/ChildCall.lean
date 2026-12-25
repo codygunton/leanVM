@@ -129,7 +129,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     (p := A.rs.length) (lim := lim) (clim := [(0, o, o + 24)]) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data (S - 192) a ∨ (st1.data.dmem.get? a).isNone) ok ?_)
     fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  rintro st2 ⟨σ', c, bs, hpost, -, hown, r0, r8, r16, hnode, hent, hperm, ⟨hhand, -, hl'⟩, hdf2⟩
+  rintro st2 ⟨σ', c, bs, hpost, -, hown, r0, r8, r16, hnode, hent, hperm, ⟨hhand, -, hl'⟩, hdf2, hhk⟩
   change UsizeAt st2.data.dmem (reg st1.data .rdi) c.addr.toNat at r0
   change UsizeAt st2.data.dmem (off (reg st1.data .rdi) 8) (h - 1) at r8
   change UsizeAt st2.data.dmem (off (reg st1.data .rdi) 16) (count (edgesOf n)[j]) at r16
@@ -141,7 +141,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   have hlo := rsp_sub (x := rspOf m0) (n := 192) (by omega)
   have hown' : ∀ p, σ'.own p → σ.own p ∨ (st1.data.dmem.get? p).isNone := hown
   have hrtc : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp =>
-    (hown' p hp).elim (hrt1.2 p) fun h => .inr (unm_of_kept hk1 h)⟩
+    (hown' p hp).elim (hrt1.2 p) (fun h => .inr (unm_of_kept hk1 h)), hrt1.hole.trans hhk⟩
   have hnew : ∀ b ∈ bs, NewBlk σ0 m0 σ' st2.data b.1 b.2 := fun b hb =>
     ⟨(hhand b hb).1, (hhand b hb).2.1, fun i hi => ⟨((hhand b hb).2.2 i hi).1.elim (hrt1.2 _)
       fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim, ((hhand b hb).2.2 i hi).2.1⟩⟩

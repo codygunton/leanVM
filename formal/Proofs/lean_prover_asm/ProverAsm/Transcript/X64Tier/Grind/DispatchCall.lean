@@ -64,7 +64,7 @@ theorem wCall_eq : run code (jumpTable code) cuts 191 callS =
 /-- RDI the `Pool` (R12), the return address pushed, the callee-saved registers kept. -/
 theorem wCall_S : wCall.S0.reg .rsp = some (.ptr 0 0) ∧ wCall.S0.reg .rdi = some (.reg .r12) ∧
     writesIn [0] wCall.S0 = true ∧ keepsAll wCall.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host]

@@ -24,6 +24,9 @@ set_option Elab.async false
 /-- B's records in the message cells' loop, its first `n` cells read. -/
 abbrev rBM (n : Nat) : GRecs := { rBSt with fl := some (flMsg n) }
 
+/-- `rBM n` with the address at the frame's 280 of height `0`, from `prod` to `memory`. -/
+abbrev rBMz (n : Nat) : GRecs := { rBM n with hz := [280] }
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 

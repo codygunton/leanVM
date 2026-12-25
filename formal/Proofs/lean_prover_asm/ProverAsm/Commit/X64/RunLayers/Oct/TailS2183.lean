@@ -25,10 +25,11 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **The schedule from `c2183`**: the tests of `a + d`, `c`, `c + e0` (`c2238` with `c + e0` zero,
 else `c2360`). -/
-theorem c2183_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c2183_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (tlCut 2183 s y2183 f2183) (PT y2183 f2183 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterT k S a m0 s [(2200, y2200, f2200, []), (2349, y2200, f2200, [3])] g) st := by
+    Eventually tr (AfterT k S a m0 s [(2200, y2200, f2200, []), (2349, y2200, f2200, [3])] g) st := by
   cases s with
   | true =>
     have hc := kT2183s

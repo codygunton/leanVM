@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Transcript.X64Tier.DuplexCut
 public meta import ProverAsm.Transcript.X64Tier.DuplexCut
 public import Elf.X64.Sym.WalkCmd
@@ -87,9 +86,9 @@ public theorem runX : run code (jumpTable code) cuts 258 exitS = some [⟨[], ou
 
 /-- Each second round's leaf but the last is the loop's head a round further. -/
 public theorem chkM : ∀ k < 11, EdgeChk (σM k) (mid k) (head (k + 1)) (outM k) (8 * (2 * k + 1)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The last leaf returns with the state `duplexed` and the challenge. -/
-public theorem chkX : ExitChk outX := by heavy_decide
+public theorem chkX : ExitChk outX := by decide +kernel
 
 end ProverAsm.Transcript.X64Tier.Duplex

@@ -536,9 +536,10 @@ def After44 (k S : Nat) (a : RunLayersArgs) (m0 : MachineData) (g0 : Nat → Bit
     (∃ g, At2 k m0 224 (Out S a m0) NoH c229 (LvP 1 S a m0) g st ∧ μLv a g < μHead a g0)
 
 /-- **From the layers' head.** -/
-theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 64}
+theorem c44_step {tr : StepRel} [hU : DriverRun tr S a m0] (hp : Placed code k) (h : RunLayersPre S a m0)
+    (hS : 224 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) :
-    Eventually (step1 Host.exe) (After44 k S a m0 g) st := by
+    Eventually tr (After44 k S a m0 g) st := by
   obtain ⟨-, -, hfL, hLN, -⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ho, -, hN, -⟩ := pre_main h
   obtain ⟨-, v20, v9, -, -, v32, v40⟩ := head_vals h hA
@@ -595,7 +596,7 @@ theorem c44_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
       obtain ⟨p, rs⟩ := q
       intro hq
       exact ⟨p, rs, rfl, by rw [← hq.2.2.1, h6]⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) w44
+  refine At2.walkR hU.lift hp hA (in8 h hS rfl rfl hA hA.p.2.1) (cuts := cuts) (jt := jt) w44
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

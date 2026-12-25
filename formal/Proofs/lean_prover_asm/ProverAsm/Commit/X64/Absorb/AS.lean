@@ -231,10 +231,11 @@ theorem cXs_test {g : Nat → BitVec 64}
   cases done (g 27).toNat <;> decide
 
 /-- **After the swap**: from `cXs`, the block's flag clear at the entry (`hnd`), to `cS`; under any step relation
-that takes the steps within `absorb`'s accesses. The panic of a set flag (`wXsP303`) is unreachable: CL holds
-the old flag, `done` at the block. -/
+that takes the steps within `absorb`'s accesses after the claim. The panic of a set flag (`wXsP303`) is unreachable: CL
+holds the old flag, `done` at the block. -/
 theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
@@ -246,7 +247,7 @@ theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   obtain ⟨hlow, h27, hPS⟩ := hA.p
   have ht := cXs_test hlow h27
   rw [hnd] at ht
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inC h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wXs ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨_, hc, _⟩ => absurd hc.1 fun hc1 => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the set flag's panic
@@ -273,7 +274,7 @@ theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cXs_stepR lift_step1 hp h hS hA hnd
+  cXs_stepR liftC_step1 hp h hS hA hnd
 
 /-- **The swap of the block's flag** to `cS`, for a block that fits and is not done (`MerkleFits`, `MerkleDone`):
 its flag clear at the entry (`done_of_fits`). -/

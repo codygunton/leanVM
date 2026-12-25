@@ -524,11 +524,11 @@ theorem selfTables_rod {t : Nat} {r : BitVec 64 × Nat}
   split at hx
   · simp only [List.mem_singleton] at hx
     subst hx
-    simp [buildTables]
+    simp [buildTables, tablesDataTables]
   · split at hx
     · simp only [List.mem_singleton] at hx
       subst hx
-      simp [buildTables]
+      simp [buildTables, tablesDataTables]
     · cases hx
 
 /-- **The `KECCAK` fill's input lanes cover its height** (`FillInv`'s last conjunct) for `fa4`: table `5`'s height
@@ -1054,9 +1054,9 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdi]
     rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl
     · exact ((tablesOf h hRO₂ hSl hr1 hk0 hrsp1 (L := [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", [1])])
-        (by simp [buildTables])).1 _ List.mem_cons_self).1.1
+        (by simp [buildTables, tablesDataTables])).1 _ List.mem_cons_self).1.1
     · exact ((tablesOf h hRO₂ hSl hr1 hk0 hrsp1 (L := [(".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0])])
-        (by simp [buildTables])).1 _ List.mem_cons_self).1.1
+        (by simp [buildTables, tablesDataTables])).1 _ List.mem_cons_self).1.1
     all_goals trivial
   · rw [show reg st1.data .rcx = _ from hm.regs _ _ hrcx]
     exact h222

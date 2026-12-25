@@ -83,14 +83,19 @@ def FlagsGap (n : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
   NoWrap a n ∧ ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isNone
 
 omit [Host] in
-/-- **The flags' gap at `2^62`**: with the hole unmapped, the `n ≤ 2^62` bytes from `2^62` are a gap. -/
-theorem flagsGap_of_hole {n : Nat} {d : DataMem} (h : HoleUnmapped d) (hn : n ≤ 2 ^ 62) :
-    FlagsGap n d (BitVec.ofNat 64 (2 ^ 62)) := by
-  refine ⟨by unfold NoWrap; rw [BitVec.toNat_ofNat]; omega, fun i hi => h _ ?_⟩
+/-- The `n ≤ 2^62` bytes from `2^62` are of the hole. -/
+theorem inHole_gap {n : Nat} (hn : n ≤ 2 ^ 62) :
+    ∀ i < n, InHole (BitVec.ofNat 64 (2 ^ 62) + BitVec.ofNat 64 i) := fun i hi => by
   unfold InHole
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 2 ^ 62 < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega : i < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
   omega
+
+omit [Host] in
+/-- **The flags' gap at `2^62`**: with the hole unmapped, the `n ≤ 2^62` bytes from `2^62` are a gap. -/
+theorem flagsGap_of_hole {n : Nat} {d : DataMem} (h : HoleUnmapped d) (hn : n ≤ 2 ^ 62) :
+    FlagsGap n d (BitVec.ofNat 64 (2 ^ 62)) :=
+  ⟨by unfold NoWrap; rw [BitVec.toNat_ofNat]; omega, fun i hi => h _ (inHole_gap hn i hi)⟩
 
 omit [Host] in
 /-- A byte of a block handed out along the fragment is data memory. -/
@@ -180,7 +185,7 @@ theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     Layout (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) := by
-  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
+  obtain ⟨-, -, ⟨hB, hfr, hpw, -⟩, -, -, -, -, -, -⟩ := hps
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
   rw [hnl] at hnw hups
@@ -452,7 +457,7 @@ theorem inv0_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       d.dmem := by
   have hpos := pin_pos hps
   have hreg := pin_regions hps
-  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -⟩ := hps
+  obtain ⟨-, hk, ⟨hB, hfr, hpw, -⟩, -⟩ := hps
   have hMA := merkleAt_of_builderAt hB
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl

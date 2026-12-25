@@ -43,11 +43,11 @@ def stopSink : SinkW Loc where
 /-- The trampoline's own code: at its entry, no access, no private byte; the envelope keeps mapped
 memory mapped and changes only `drain`'s frame and the pool's counter. -/
 def stopOwn : Own Loc where
-  E := fun M ↦ Kept m.dmem M ∧ SameOutside m.dmem M (fun q ↦ scratch m (S + drainFrame) q ∨
+  E := fun M _ ↦ Kept m.dmem M ∧ SameOutside m.dmem M (fun q ↦ scratch m (S + drainFrame) q ∨
     InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)
   Mid := fun _ _ _ st _ ↦ st.pc = entry
   Call := fun _ _ _ _ _ ↦ True
-  Kf := fun _ _ _ _ _ ↦ True
+  Kf := fun _ _ _ _ _ _ ↦ True
   Rd := fun _ _ _ _ _ ↦ False
   Wr := fun _ _ _ _ _ ↦ False
   Priv := fun _ _ _ ↦ False
@@ -108,8 +108,8 @@ theorem trampSteps_stop {l : Label} (hl : l ∈ stopEntries) (hje : job.entry = 
     ProverX64V3Clmul.Runtime.rtStep_of_offRt (m' := { m with dmem := M }) hrt htls hk hso
       fun p hp ↦ hp.elim (fun h ↦ hoff p (by unfold scratch InRange at h; unfold scratchRet InRange; omega)) (hctr p),
     jobHeap_nil⟩
-  poolE := fun _ _ ⟨hk, hso⟩ hk' hso' ↦ ⟨fun p hp ↦ hk' p (hk p hp), fun q hq ↦ (hso' q hq).trans (hso q hq)⟩
-  poolJ := fun _ _ hq ↦ (hq.elim (·.elim) fun ⟨_, hb, _⟩ ↦ nomatch hb)
+  poolE := fun _ _ _ ⟨hk, hso⟩ hk' hso' ↦ ⟨fun p hp ↦ hk' p (hk p hp), fun q hq ↦ (hso' q hq).trans (hso q hq)⟩
+  poolJ := fun _ _ _ _ hq ↦ (hq.elim (·.elim) fun ⟨_, hb, _⟩ ↦ nomatch hb)
   privPool := fun _ _ _ h ↦ h.elim
   start := fun _ _ _ _ _ _ _ _ _ _ _ ↦ rfl
   own := fun _ _ _ _ _ _ _ h _ _ ↦ .done _ (.inl ⟨l, hl, h.trans hje⟩)

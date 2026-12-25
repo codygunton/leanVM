@@ -129,7 +129,7 @@ theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' ∧ g' 33 = g 33) st := by
-  obtain ⟨hdf, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
+  obtain ⟨hdf, hhk, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
     hoffs, h34⟩ := hA.p
   have hn8 := len8 hpre
   have hjo : j < (offsetsOrder sizes).length := by rw [order_length]; exact hj
@@ -173,7 +173,7 @@ theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
-    ⟨(Coarsen.df_leaf hm).trans hdf, h27, j, hj, h33,
+    ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, j, hj, h33,
       by rw [e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)],
       by rw [e35, e36, mul8_ofNat (by omega)],
       by rw [e28, e36, mul8_ofNat (by omega)]; rfl,

@@ -22,6 +22,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt.HandOver (Acc acc_stack inRange_add' inRange_one)
+open ProverAsm.Runtime.X64 (Conf CallIn)
+open ProverX64V3Clmul.Runtime.Register (RegisterR)
 
 set_option Elab.async false
 
@@ -42,14 +44,7 @@ theorem Ok.rtPre_call (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ : 
   have hA : (rspOf d).toNat = (rspOf x.m0).toNat - n := by
     rw [hrsp, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hb0 : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf x.m0).toNat - n - S' := by
-    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
-      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hA]
-  have hstkR : ∀ p, scratchRet d S' p → scratchRet x.m0 x.S p := fun p hp ↦ by
-    unfold scratchRet at hp
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb0]; omega), hb0] at hp
-    rw [hx.scratchRet_iff]
-    omega
+  have hstkR : ∀ p, scratchRet d S' p → scratchRet x.m0 x.S p := fun _ ↦ hx.scratchRet_call hrsp hn
   have acc := h.acc
   exact ⟨⟨by rw [hA]; omega, by rw [hA]; omega, fun j hj ↦ acc.kept _ (hx.stack_safe (hstkR _ (inRange_add' hj))).2.2.1⟩,
     acc.rtAt.1, acc.rtAt.2.1, fun p hp ↦ acc.safe_not_own (hx.stack_safe (hstkR p hp)), acc.rtAt.2.2,
@@ -86,17 +81,20 @@ theorem cell_lim [Kraken.Labels] (hx : x.Ok) {c : Cut2} (hc : c.rs.take 17 = rsH
   exact ⟨by omega, by show _ < x.cell0.toNat + 40; omega⟩
 
 /-- **`register`'s call** (`c223`, the scratch's first use), to `c229`. -/
-theorem c223_c229 (hp : Placed code k) (hx : x.Ok) {Srg : Nat}
-    (hreg : ProverX64V3Clmul.Runtime.Register.RegisterSpec x.rt Srg) (hrg : Srg + 56 ≤ x.Sc) {t : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g' st') st := by
+theorem c223_c229R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {Srg : Nat}
+    (hreg : RegisterR C x.rt Srg) (hrg : Srg + 56 ≤ x.Sc)
+    (hgot : ∀ i < 8, C.Rd (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i)) {t : Nat}
+    {R : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g st) (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, g54, G, σ, l, hrun⟩ := hA.p
   have hgh := hpd.1
   let env := c223.envAt k g st.data
   have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr; have hsc := hx.sc
   have hreg0 : env.regions[0]? = some (x.fb, 216) := by
     rw [show env.regions[0]? = _ from regions_rsH (c := c223) (by decide) hgh (r := 0) (by decide)]; rfl
-  refine At2.walk hp hA w223 ⟨trivial, rfl, trivial⟩ ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w223 ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · exact absurd hc.1 (by
       show (!CmpOp.apply .eq .W32 (g 54) (BitVec.ofNat 64 1)) ≠ true
       rw [g54]; decide)
@@ -120,11 +118,13 @@ theorem c223_c229 (hp : Placed code k) (hx : x.Ok) {Srg : Nat}
   have hlim : ∀ a, x.fb.toNat ≤ a.toNat → a.toNat < x.fb.toNat + 48 → InLim env [(0, 0, 48)] a :=
     fun a h1 h2 ↦ ⟨(0, 0, 48), List.mem_singleton_self _, x.fb, 216, hreg0, by simpa using h1, h2⟩
   have acc := hrun1.acc
-  refine (At2.call (H' := NoH) (P' := x.P229 t) (Rc := fun a ↦ σ.own a ∨ (scratch st1.data (Srg + 56) a ∧ ¬ InLim env [(0, 0, 48)] a) ∨
+  refine (At2.callR (H' := NoH) (P' := fun g d ↦ x.P229 t g d ∧ x.LineP R d)
+    (Rc := fun a ↦ σ.own a ∨ (scratch st1.data (Srg + 56) a ∧ ¬ InLim env [(0, 0, 48)] a) ∨
       (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) hA hm hpc (hreg σ)
-    ⟨hpre, hm.df.trans hrun.df, (RtPre.gotAt hpre (List.singleton_sublist.mpr cxa_mem) (areas := [])
-      fun _ h ↦ absurd h List.not_mem_nil).1, hx.cxa⟩ rfl w223_1 fun st2 ⟨⟨σ', hpost, hlive, hhk⟩, hdf2⟩ ↦ ?_).mono
-    fun _ h ↦ ⟨_, h⟩
+    ⟨⟨hpre, hm.df.trans hrun.df, (RtPre.gotAt hpre (List.singleton_sublist.mpr cxa_mem) (areas := [])
+      fun _ h ↦ absurd h List.not_mem_nil).1, hx.cxa⟩, hin.call hx acc.own (hA.kept.trans hk) hrsp (by omega)
+      (fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil) fun l hl i hi ↦ by rw [List.mem_singleton.mp hl]; exact hgot i hi⟩
+    rfl w223_1 fun st2 ⟨⟨σ', hpost, hlive, hhk⟩, hdf2⟩ ↦ ?_).monoR fun _ h ↦ ⟨⟨_, h.andMem.1⟩, h.andMem.2⟩
   have hce := callEff_rt (E := env) (Out := x.Out) (B := c229) (p := 17) (clim := [(0, 0, 48)])
     (g' := gC [] [] [] env st2.data) hpost (hA.kept.trans hk)
     (fun a h ↦ .inl (hx.own_out acc h))
@@ -156,23 +156,31 @@ theorem c223_c229 (hp : Placed code k) (hx : x.Ok) {Srg : Nat}
   have hpd2 : x.PD t (gC [] [] [] env st2.data) := hpd
   have hrun2 := hx.run_rt0 hrun1 hpost hlive hhk (fun p hp ↦ (hstk p hp).1) hdf2
   refine ⟨hce, fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide), ?_,
-    fun q hq ↦ by simp [c229, base] at hq, fun a h ↦ ?_, ⟨hpd2, _, _, _, hrun2⟩⟩
+    fun q hq ↦ by simp [c229, base] at hq, fun a h ↦ ?_, ⟨hpd2, _, _, _, hrun2⟩, hrun2.lineP (hrun.line hR)⟩
   · exact aliasesD_ok (c := c229) (by decide) rfl hpd2 (hx.run_E hrun2)
   · rcases covered_cov (H' := fun _ ↦ False) (gC_gok _ _ _ _ _) w223_1_cov (fun _ h ↦ h) a h with h | h
     · exact .inl h
     · exact h.elim
 
+/-- **`register`'s call** (`c223`, the scratch's first use), to `c229`. -/
+theorem c223_c229 (hp : Placed code k) (hx : x.Ok) {Srg : Nat}
+    (hreg : ProverX64V3Clmul.Runtime.Register.RegisterSpec x.rt Srg) (hrg : Srg + 56 ≤ x.Sc) {t : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c223 (x.P223 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g' st') st :=
+  (c223_c229R hp hx .all (fun σ m hm ↦ hreg σ m hm.1) hrg (fun _ _ ↦ trivial) hA (LineP.true _)).mono fun _ h ↦ h.1
+
 /-- **After `register`** (`c229` to `c99`): the state byte set to `0` (alive), the flag `0`: the borrow. -/
-theorem c229_c99 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') st := by
+theorem c229_c99R (hp : Placed code k) (hx : x.Ok) {C : Conf} (hin : x.AccIn C) {t : Nat} {R : BitVec 64 × Nat → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g st)
+    (hR : x.LineP R st.data) :
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') ∧ x.LineP R st'.data) st := by
   obtain ⟨hpd, G, σ, l, hrun⟩ := hA.p
   have hgh := hpd.1
   let env := c229.envAt k g st.data
   obtain ⟨hf0, -⟩ := cell_vals (k := k) (c := c229) (by decide) hgh hrun.scr
   have hb7 : env.regions[7]? = some (x.cell0, 40) := by
     rw [show env.regions[7]? = _ from regions_rsH (c := c229) (by decide) hgh (r := 7) (by decide)]; rfl
-  refine At2.walk hp hA w229 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR C.lift hp hA (hin.cut hx rfl rfl hgh) w229 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   rotate_left
   · exact absurd hc.1 (by
@@ -204,10 +212,16 @@ theorem c229_c99 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 
     ProverX64V3Clmul.Ntt.ScratchAt.setAlive hrun.scr hk (hW.mono fun a h ↦ h32 a h) hb
   have hrun' := hx.run_own hrun (fun a h ↦ .inr (cell_lim hx (c := c229) (by decide) hgh (by decide) h)) hW hk
     (hm.df.trans hrun.df) hscr
-  exact .done _ ⟨gOf [] env, hA.next (S := w229.S0) (B := c99) (σ := []) (p := 17) (lim := [(7, 32, 33)]) hm hpc
+  exact .done _ ⟨⟨gOf [] env, hA.next (S := w229.S0) (B := c99) (σ := []) (p := 17) (lim := [(7, 32, 33)]) hm hpc
     w229_0 (fresh2_none (by decide)) (aliasesD_ok (c := c99) (by decide) rfl hpd (hx.run_E hrun'))
     (fun q hq ↦ by simp [c99, base] at hq) (covered_cov (ex := []) (fun _ _ ↦ rfl) w229_0_cov (fun _ h ↦ h))
-    ⟨hpd, _, _, _, hrun'⟩⟩
+    ⟨hpd, _, _, _, hrun'⟩⟩, hrun'.lineP (hrun.line hR)⟩
+
+/-- **After `register`** (`c229` to `c99`). -/
+theorem c229_c99 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 208 x.Out NoH c229 (x.P229 t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c99 (x.P99 t) g' st') st :=
+  (c229_c99R hp hx .all hA (LineP.true _)).mono fun _ h ↦ h.1
 
 end DCtx
 

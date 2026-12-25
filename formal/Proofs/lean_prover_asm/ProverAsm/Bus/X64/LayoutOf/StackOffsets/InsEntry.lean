@@ -138,7 +138,8 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS 
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
-    ⟨⟨(Coarsen.df_leaf hm).trans hA.p, hinv, ?_⟩, 1, xs, ⟨le_rfl, by omega, ?_, ?_, by show BitVec.ofNat 64 0 = _; rfl,
+    ⟨⟨(Coarsen.df_leaf hm).trans hA.p, hinv, ?_, hk_leaf (HoleKept.refl m0) hm hA.wf rfl⟩, 1, xs,
+      ⟨le_rfl, by omega, ?_, ?_, by show BitVec.ofNat 64 0 = _; rfl,
       List.Perm.refl _, ?_⟩, hv⟩⟩
   · have hr3 := regions_lt (B := h.toCut) hb
     have : r = 2 := by simp [h, rs0] at hr3; omega

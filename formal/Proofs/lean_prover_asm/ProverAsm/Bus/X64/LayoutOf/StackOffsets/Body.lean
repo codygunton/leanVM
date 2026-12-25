@@ -48,7 +48,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' ∧
         (g 33).toNat < (g' 33).toNat) ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g' st') st := by
-  obtain ⟨hdf, h27, j, hj, h33, h36, h35, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z,
+  obtain ⟨hdf, hhk, h27, j, hj, h33, h36, h35, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z,
     h32a, hord, hoffs, h34⟩ := hA.p
   obtain ⟨-, -, hsz0, -, hlt64, hsum, -, -⟩ := pre_parts hpre
   have hn8 := len8 hpre
@@ -170,7 +170,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σGF) (ex := []) (B := f) (r := 11)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb11
         (Hb := Hp σ0 m0 (gOf σGF (gq.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, j + 1, hlt, e33, by rw [← add64]; rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, j + 1, hlt, e33, by rw [← add64]; rfl,
         σ1, hrt', hlive, hnb26.kept hk, hnb32.kept hk, h26z, h26a, h32z, h32a, hord', hoffs',
         by rw [show gOf σGF (gq.envAt k g st.data) 34 = totS.eval (gq.envAt k g st.data) from rfl,
           hTv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩,
@@ -196,7 +196,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σGE) (ex := []) (B := e) (r := 11)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb11
         (Hb := Hp σ0 m0 (gOf σGE (gq.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, by omega, σ1, hrt', hlive, hnb26.kept hk,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, by omega, σ1, hrt', hlive, hnb26.kept hk,
         hnb32.kept hk, h26z, h26a, h32z, h32a, hord', by rw [← hjn]; exact hoffs',
         by rw [show gOf σGE (gq.envAt k g st.data) 34 = totS.eval (gq.envAt k g st.data) from rfl,
           hTv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hjn]⟩⟩)

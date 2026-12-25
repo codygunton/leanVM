@@ -22,8 +22,8 @@ boundary `b` of block `i`'s call (`call i b`, `b` below the call's segment count
 The trampoline's own code is given by its boundaries `Mid`, its access sets, its private bytes `Priv`,
 the context `Call` it keeps across a call (the call's entry and runtime state) and the facts `Kf` about
 memory it needs at the call's return (its frame). The representation is the sink's, with an envelope `E`
-on memory: the facts `CodeSteps.final` needs (the runtime's state from `drain`'s entry, the bytes off the
-job's), which no sink-level field gives.
+on memory and the model's state: the facts `CodeSteps.final` needs (the runtime's state from `drain`'s entry,
+the memory off the job's bytes against the model's), which no sink-level field gives.
 
 `TrampSteps` collects the hypotheses. Two of them are proof-side hypotheses that the present text of
 `SinkCodeSteps` does not give, pending a decision (`drafts/sinkcodesteps-segrt.diff`):
@@ -108,18 +108,19 @@ structure SinkW (Loc : Type) where
   At : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop
 
 /-- **The trampoline's own code**, for a claim `c` entered from `m0`:
-- `E`: the envelope on memory, kept by every segment (the runtime from `drain`'s entry, the bytes off the
-  job's);
+- `E M s`: the envelope on the memory `M` and the model's state `s`, kept by every segment (the runtime from
+  `drain`'s entry, the memory off the job's bytes against the model's);
 - `Mid c m0 i`: the start of block `i`'s own code (`i = c.stop`: the code after the last call);
 - `Call c m0 i σ m1`: what the trampoline keeps across block `i`'s call, entered at `m1` with the runtime at
-  `σ`; `Kf c m0 i m1 M`: what it needs of the memory `M` during the call (its frame);
+  `σ`; `Kf c m0 i m1 M s`: what it needs of the memory `M` and the model's state `s` during the call (its frame,
+  and facts of the model that the call's steps keep, as the readiness of the claim's later blocks);
 - `Rd`, `Wr`: the own code's access sets from block `i`'s start;
 - `Priv`: the claim's private bytes. -/
 structure Own (Loc : Type) where
-  E : DataMem → Prop
+  E : DataMem → DataMem × (Claim → Loc) → Prop
   Mid : Claim → MachineData → Nat → MachineState → DataMem × (Claim → Loc) → Prop
   Call : Claim → MachineData → Nat → RtState → MachineData → Prop
-  Kf : Claim → MachineData → Nat → MachineData → DataMem → Prop
+  Kf : Claim → MachineData → Nat → MachineData → DataMem → DataMem × (Claim → Loc) → Prop
   Rd : Claim → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop
   Wr : Claim → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop
   Priv : Claim → MachineData → BitVec 64 → Prop
@@ -151,7 +152,7 @@ def Valid (c : Claim) : Pt → Prop
   | .ret => c.start ≤ c.stop
 
 /-- The representation: the sink's, and the envelope. -/
-def Rep (M : DataMem) (s : DataMem × (Claim → Loc)) : Prop := w.Rep M s ∧ o.E M
+def Rep (M : DataMem) (s : DataMem × (Claim → Loc)) : Prop := w.Rep M s ∧ o.E M s
 
 /-- The claim returned to `m0`'s return address, the representation holding. -/
 def Ret (m0 : MachineData) (st : MachineState) (s : DataMem × (Claim → Loc)) : Prop :=
@@ -161,8 +162,8 @@ def Ret (m0 : MachineData) (st : MachineState) (s : DataMem × (Claim → Loc)) 
 /-- The machine at a point. -/
 def AtP (c : Claim) (m0 : MachineData) : Pt → MachineState → DataMem × (Claim → Loc) → Prop
   | .own i, st, s => o.Mid c m0 i st s ∧ w.Bl c i (s.2 c) ∧ Rep w o st.data.dmem s
-  | .call i b, st, s => ∃ σ m1, o.Call c m0 i σ m1 ∧ w.At c i σ m1 b st s ∧ o.Kf c m0 i m1 st.data.dmem ∧
-      o.E st.data.dmem
+  | .call i b, st, s => ∃ σ m1, o.Call c m0 i σ m1 ∧ w.At c i σ m1 b st s ∧ o.Kf c m0 i m1 st.data.dmem s ∧
+      o.E st.data.dmem s
   | .ret, st, s => Ret w o m0 st s
 
 /-- The bytes the claim may read at a point. -/
@@ -309,16 +310,16 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
     (Pre : DataMem → Prop) (w : SinkW Loc) (o : Own Loc) : Prop where
   sk : SinkCodeSteps Host.exe rt Ss sink j Js H T job.tasks first k blk L O steps w.bsteps l0 Pre Same w.Rep
     w.Bl w.Rd w.Wr w.segs w.At
-  init : Pre m.dmem ∧ o.E m.dmem
-  final : ∀ M s, w.Rep M s → o.E M → ∃ d σ' lines', Same d s.1 ∧
+  init : Pre m.dmem ∧ o.E m.dmem (m.dmem, l0)
+  final : ∀ M s, w.Rep M s → o.E M s → ∃ d σ' lines', Same d s.1 ∧
     SameOutside d M (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m { m with dmem := M } ∧ JobHeap σ' T tbs off lines' H M
-  poolE : ∀ M M', o.E M → Kept M M' →
+  poolE : ∀ M M' s, o.E M s → Kept M M' →
     SameOutside M M' (fun q ↦ scratch m (S + drainFrame) q ∨
-      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) → o.E M'
-  poolJ : ∀ M q, JobByte Js H M q →
+      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) → o.E M' s
+  poolJ : ∀ M s q, o.E M s → JobByte Js H M q →
     ¬ (scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)
   privPool : ∀ c m0 q, o.Priv c m0 q → ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
   start : ∀ c m0 s, ClaimOf T job.tasks c → ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m0 →
@@ -330,9 +331,9 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
     Eventually (SegStepIn Host.exe rt (o.Rd c m0 i s) (o.Wr c m0 i s))
       (fun st₁ ↦ AtStop st₁ ∨ (Others o S c m0 st st₁ ∧ Kept st.data.dmem st₁.data.dmem ∧
         (∀ q, JobByte Js H st.data.dmem q → st₁.data.dmem.get? q = st.data.dmem.get? q) ∧
-        o.E st₁.data.dmem ∧
+        o.E st₁.data.dmem s ∧
         ((i < c.stop ∧ ClaimOf T job.tasks c ∧ st₁.pc = sink.entry ∧ ∃ σc, o.Call c m0 i σc st₁.data ∧
-            o.Kf c m0 i st₁.data st₁.data.dmem ∧
+            o.Kf c m0 i st₁.data st₁.data.dmem s ∧
             SinkCallAt rt Ss sink Js H σc (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) st₁.data ∧
             RtFresh j σc st₁.data.dmem ∧ j.Inv s.1 ∧ j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 ∧
             ¬ j.Done s.1 (first + i * 2 ^ k) ∧
@@ -340,17 +341,17 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
           (i = c.stop ∧ st₁.pc = retOf m0 ∧ rspOf st₁.data = rspOf m0 + 8#64 ∧ Saved m0 st₁.data ∧
             st₁.data.df = false)))) st
   carry : ∀ c m0 i σc m1 b st s, c.start ≤ i → i < c.stop →
-    b < (w.segs c i).length → o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem →
-    o.E st.data.dmem →
+    b < (w.segs c i).length → o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem s →
+    o.E st.data.dmem s →
     let s' := runSteps (((w.segs c i).getD b []).map (liftStep c)) s
-    let Q := fun st₂ : MachineState ↦ w.At c i σc m1 (b + 1) st₂ s' ∧ o.Kf c m0 i m1 st₂.data.dmem ∧
-      o.E st₂.data.dmem ∧ Others o S c m0 st st₂
+    let Q := fun st₂ : MachineState ↦ w.At c i σc m1 (b + 1) st₂ s' ∧ o.Kf c m0 i m1 st₂.data.dmem s' ∧
+      o.E st₂.data.dmem s' ∧ Others o S c m0 st st₂
     Eventually (SegStepIn Host.exe rt (w.Rd c i σc m1 b s) (w.Wr c i σc m1 b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < (w.segs c i).length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧ step1 Host.exe st₁ Q) ∨
         Q st₁) st
   ret : ∀ c m0 i σc m1 st s, c.start ≤ i → i < c.stop → o.Call c m0 i σc m1 →
-    w.At c i σc m1 (w.segs c i).length st s → o.Kf c m0 i m1 st.data.dmem → o.E st.data.dmem →
+    w.At c i σc m1 (w.segs c i).length st s → o.Kf c m0 i m1 st.data.dmem s → o.E st.data.dmem s →
     o.Mid c m0 (i + 1) st s
   stableOwn : ∀ c m0 i st s s' M', c.start ≤ i → i ≤ c.stop → o.Mid c m0 i st s → w.Bl c i (s.2 c) →
     Rep w o st.data.dmem s → OtherStep T job.tasks steps c s s' → Rep w o M' s' →
@@ -360,13 +361,13 @@ structure TrampSteps (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
         ∀ q, σ'.own q → σ.own q ∨ ¬ (o.Priv c m0 q ∨ J q ∨ ∃ b ∈ H st.data.dmem, InRange b.1 b.2 q)) →
     o.Mid c m0 i ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   stableCall : ∀ c m0 i σc m1 b st s s' M', c.start ≤ i → i < c.stop → b < (w.segs c i).length →
-    o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem → o.E st.data.dmem →
+    o.Call c m0 i σc m1 → w.At c i σc m1 b st s → o.Kf c m0 i m1 st.data.dmem s → o.E st.data.dmem s →
     OtherStep T job.tasks steps c s s' → Rep w o M' s' →
     Kept st.data.dmem M' → (∀ q, o.Priv c m0 q → M'.get? q = st.data.dmem.get? q) →
     (∀ σ, RtAt rt σ st.data.dmem → (∀ b ∈ H st.data.dmem, b ∈ σ.live) →
       ∃ σ', RtAt rt σ' M' ∧ (∀ b ∈ H M', b ∈ σ'.live) ∧
         ∀ q, σ'.own q → σ.own q ∨ ¬ (o.Priv c m0 q ∨ J q ∨ ∃ b ∈ H st.data.dmem, InRange b.1 b.2 q)) →
-    o.Kf c m0 i m1 M' ∧ w.At c i σc m1 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+    o.Kf c m0 i m1 M' s' ∧ w.At c i σc m1 b ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   callSets : ∀ c m0 i σ₁ m1 σ₂ m2, o.Call c m0 i σ₁ m1 → o.Call c m0 i σ₂ m2 → ∀ b s q,
     (w.Rd c i σ₁ m1 b s q → w.Rd c i σ₂ m2 b s q) ∧ (w.Wr c i σ₁ m1 b s q → w.Wr c i σ₂ m2 b s q)
   exclOwn : ∀ c c' m0 m0' p p' st st' s q, Concurrent c c' → StacksApart S m0 m0' →
@@ -429,8 +430,8 @@ theorem TrampSteps.at_next (h : TrampSteps rt S T tbs off job cell L O steps l0 
       Ss sink j Js first k blk Pre w o)
     {c : Claim} {m0 : MachineData} {i : Nat} {σc : RtState} {m1 : MachineData} {st : MachineState}
     {s : DataMem × (Claim → Loc)} (hi : c.start ≤ i) (hi' : i < c.stop) (hcall : o.Call c m0 i σc m1)
-    (hat : w.At c i σc m1 (w.segs c i).length st s) (hkf : o.Kf c m0 i m1 st.data.dmem)
-    (he : o.E st.data.dmem) :
+    (hat : w.At c i σc m1 (w.segs c i).length st s) (hkf : o.Kf c m0 i m1 st.data.dmem s)
+    (he : o.E st.data.dmem s) :
     At w o c m0 (pos (w.segs c) c.start i + 1 + (w.segs c i).length) st s :=
   ⟨.own (i + 1), ⟨by omega, hi'⟩, by simp only [posOf]; exact pos_succ _ hi,
     h.ret c m0 i σc m1 st s hi hi' hcall hat hkf he, (h.sk.done c i σc m1 st s hat).2.2.2.2.1,
@@ -443,8 +444,8 @@ theorem TrampSteps.codeSteps (h : TrampSteps rt S T tbs off job cell L O steps l
       (Rd w o) (Wr w o) (tsegs w) (At w o) where
   init := ⟨h.sk.init _ h.init.1, h.init.2⟩
   final := fun M s hr ↦ h.final M s hr.1 hr.2
-  pool := ⟨fun M M' s hr hk hso ↦ ⟨h.sk.reads M M' s hr.1 hk fun q hq ↦ hso q (h.poolJ M q hq),
-    h.poolE M M' hr.2 hk hso⟩, h.privPool⟩
+  pool := ⟨fun M M' s hr hk hso ↦ ⟨h.sk.reads M M' s hr.1 hk fun q hq ↦ hso q (h.poolJ M s q hr.2 hq),
+    h.poolE M M' s hr.2 hk hso⟩, h.privPool⟩
   flat := fun c ↦ by
     rw [tsegs, flatten_segsFrom, h.sk.split c,
       show (fun i ↦ (w.segs c i).flatten) = w.bsteps c from funext fun i ↦ h.sk.flat c i]
@@ -501,7 +502,9 @@ theorem TrampSteps.codeSteps (h : TrampSteps rt S T tbs off job cell L O steps l
       have hle := pos_le w (c := c) (i := i + 1) (by have := hv.1; omega) hv.2.1
       have hlen := length_tsegs w c (by have := hv.2.1; have := hv.1; omega)
       have hQ : ∀ st₂, (w.At c i σc m1 (b + 1) st₂ (runSteps (((w.segs c i).getD b []).map (liftStep c)) s) ∧
-          o.Kf c m0 i m1 st₂.data.dmem ∧ o.E st₂.data.dmem ∧ Others o S c m0 st st₂) →
+          o.Kf c m0 i m1 st₂.data.dmem (runSteps (((w.segs c i).getD b []).map (liftStep c)) s) ∧
+          o.E st₂.data.dmem (runSteps (((w.segs c i).getD b []).map (liftStep c)) s) ∧
+          Others o S c m0 st st₂) →
           At w o c m0 (posOf w c (.call i b) + 1) st₂ (runSteps (((w.segs c i).getD b []).map (liftStep c)) s) ∧
             Others o S c m0 st st₂ := by
         rintro st₂ ⟨hat', hkf', he', hoth⟩

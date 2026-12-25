@@ -85,7 +85,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
         (g 29).toNat < (g' 29).toNat) ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st') ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') st := by
-  obtain ⟨hdf, h27, σ1, hbuf, j, hj4, hjlt, h29, h30, h28, hlanes, hF⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, σ1, hbuf, j, hj4, hjlt, h29, h30, h28, hlanes, hF⟩ := hA.p
   have hn8 := len8 hpre
   have h3 : (g 3).toNat = sizes.length := by
     rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]; exact (pre_parts hpre).2.2.2.1
@@ -147,7 +147,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σ44) (ex := []) (B := t4) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σ44 (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 4, by omega, hlt, e29n, h30,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 4, by omega, hlt, e29n, h30,
         by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64
               (BinOp.apply .add .W64 (BitVec.ofNat 64 4) (g 29)) (BitVec.ofNat 64 8)) =
             g 26 + BinOp.apply .add .W64 (BitVec.ofNat 64 4) (g 29) * BitVec.ofNat 64 8
@@ -188,7 +188,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σ41) (ex := []) (B := t1) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σ41 (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 4, by omega,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 4, by omega,
         by show (g 30).toNat = _; rw [h30]; omega,
         by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64 (g 30) (BitVec.ofNat 64 8)) =
           g 26 + g 30 * BitVec.ofNat 64 8; rw [add64, mul8],
@@ -212,7 +212,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩)))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -227,7 +227,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩)))
 
 omit [Host] in
@@ -248,7 +248,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st') st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, h27, σ1, hbuf, j, hjlt, h29, h28, hF⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, σ1, hbuf, j, hjlt, h29, h28, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 : (g 3).toNat = sizes.length := by
@@ -311,7 +311,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σ11) (ex := []) (B := t1) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σ11 (t1.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 1, hlt, e29n,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 1, hlt, e29n,
         by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64
               (BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 8)) =
             g 26 + BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1) * BitVec.ofNat 64 8
@@ -335,7 +335,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx] at hF'; exact hF'⟩⟩)))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -351,7 +351,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx] at hF'; exact hF'⟩⟩))
   · -- one size: `calloc(8 n, 1)`
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -404,7 +404,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
         (Hb := Hp σ0 m0 (gC [] [(.rax, 32)] [] (t1.envAt k g st.data) st2.data)) hold h).elim .inl
         fun h => .inr (.inl h)) (fun h => .inr (.inl h)),
       calloc_pc hbuf'.1 hbuf'.2.1 hbuf'.2.2.1 hbuf'.2.2.2.1 hbuf'.2.2.2.2 hord h27 (by omega) hrdi
-        hrsi hk0 hscr ⟨σ2, hal, hz⟩ hdf2 rfl⟩
+        hrsi hk0 (hk_leaf hhk hm hA.wf rfl) hscr ⟨σ2, hal, hz⟩ hdf2 rfl⟩
     have hb' : (some (g 28, 8) : Option (BitVec 64 × Nat)) = some (b, n) := hb
     rw [Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'

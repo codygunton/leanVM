@@ -28,6 +28,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq)
 open ProverAsm.Contract.Sort (ElemsAt)
 open ProverAsm.Model.Sort (stableSort)
 open ProverAsm.Statement.RawVec
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
 
 @[expose] public section
 
@@ -41,7 +42,7 @@ def ptrs (p : BitVec 64) (js : List Nat) : List Nat := js.map fun j => (off p (8
 /-- **The group's `Vec<&LeafBlock>`** of capacity `cap` at the buffer `b`, the newest of the blocks `L` (the older
 `L1` under the groups' context): the pointers `xs`, at least one, at most `cap`. -/
 def GrpV (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (b : BitVec 64)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (b : BitVec 64)
     (cap : Nat) (xs : List Nat) : Prop :=
   ∃ L1, L = (b, 8 * cap) :: L1 ∧ GCtx L1 g d w i Ln ns p ks ∧ 0 < xs.length ∧ xs.length ≤ cap ∧
     8 * cap < 2 ^ 63 ∧ NoWrap b (8 * cap) ∧ ElemsAt UsizeAt 8 d.dmem b xs
@@ -49,7 +50,7 @@ def GrpV (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData)
 /-- **The loop past `n` blocks**: the `Vec` (ghosts 1034, 1035, 1076) holding shape `i`'s blocks before `n`; the
 buffer in RAX (31), the shape's `kappa` in RBX (32), the blocks' end in R12 (33). -/
 def GrpR (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap n : Nat) : Prop :=
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap n : Nat) : Prop :=
   GrpV L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 1076 = BitVec.ofNat 64 (refs ks i n).length ∧ g 31 = g 1035 ∧
     g 32 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 33 = off p (88 * ks.length)
@@ -127,7 +128,7 @@ def Q1896 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- **Shape `i`'s blocks collected**, past the loop: the group's `Vec` at `160(%rsp)` (ghost 1020) of capacity `cap`
 (`96(%rsp)`, 1012) holding the pointers `xs`, their count at `608(%rsp)` (1076). -/
 def GrpDone (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) : Prop :=
   GrpV L g d w i Ln ns p ks (g 1020) cap xs ∧ g 1012 = BitVec.ofNat 64 cap ∧ g 1076 = BitVec.ofNat 64 xs.length
 
@@ -203,7 +204,7 @@ theorem mul8 (n : Nat) :
 
 /-- The group's `Vec` where the blocks' bytes are kept, the ghosts the groups' context reads as they were. -/
 theorem GrpV.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) (hg : ∀ j ∈ gctxG, g' j = g j)
     (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpV L g' d' w i Ln ns p ks b cap xs := by
   obtain ⟨L1, hL, hc, h0, hle, h63, hnw, he⟩ := h
@@ -220,7 +221,7 @@ def grpG : List Nat := gctxG ++ [31, 32, 33, 1034, 1035, 1076]
 
 /-- The loop's facts where the blocks' bytes are kept, the ghosts they read as they were. -/
 theorem GrpR.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap n : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap n : Nat}
     (h : GrpR L g d w i Ln ns p ks cap n) (hg : ∀ j ∈ grpG, g' j = g j)
     (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpR L g' d' w i Ln ns p ks cap n := by
   obtain ⟨hv, h34, h76, h31, h32, h33⟩ := h
@@ -240,7 +241,7 @@ theorem grp_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × 
 
 /-- Block `n`'s 88 bytes lie in a block of the groups' context's blocks. -/
 theorem gctx_region {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)}
     (hc : GCtx L g d w i Ln ns p ks) {n : Nat} (hn : n < ks.length) :
     ∃ x ∈ L, x.1.toNat ≤ (off p (88 * n)).toNat ∧ (off p (88 * n)).toNat + 88 ≤ x.1.toNat + x.2 := by
   obtain ⟨⟨L0, cap, hL, hblks, -⟩, -⟩ := hc
@@ -255,7 +256,7 @@ theorem offSorted_one {d : DataMem} {xs : List Nat} {key : Nat → Nat} (h : xs.
 
 /-- The blocks' array, in a block older than the group's buffer. -/
 theorem GrpV.arr1 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) :
     ∃ L1, L = (b, 8 * cap) :: L1 ∧ InL L1 p (88 * ks.length) := by
   obtain ⟨L1, hL, ⟨⟨L0, cap0, hL1, hblks, -⟩, -⟩, -⟩ := h
@@ -264,7 +265,7 @@ theorem GrpV.arr1 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Mac
 
 /-- The blocks' array, in a block of the group's `Vec`'s blocks. -/
 theorem GrpV.arr {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : InL L p (88 * ks.length) := by
   obtain ⟨L1, hL, x, hx, h1, h2⟩ := h.arr1
   exact ⟨x, by rw [hL]; exact List.mem_cons_of_mem _ hx, h1, h2⟩
@@ -299,14 +300,14 @@ theorem offKey_of {σ0 σ : RtState} {m0 d : MachineData} {L : List (BitVec 64 �
 
 /-- The blocks' array does not wrap. -/
 theorem GrpV.nw {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : NoWrap p (88 * ks.length) := by
   obtain ⟨L1, -, ⟨⟨L0, cap0, -, hblks, -⟩, -⟩, -⟩ := h
   exact hblks.1.1
 
 /-- Block `n` at the blocks' end: past the last. -/
 theorem GrpV.last {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
     (he : off p (88 * n) = off p (88 * ks.length)) : n = ks.length := by
   have hnw := h.nw
@@ -316,7 +317,7 @@ theorem GrpV.last {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Mac
 
 /-- Block `n` before the blocks' end: one of them. -/
 theorem GrpV.next {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (_ : GrpV L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
     (he : off p (88 * n) ≠ off p (88 * ks.length)) : n < ks.length :=
   Nat.lt_of_le_of_ne hn fun h' => he (by rw [h'])
@@ -1113,15 +1114,27 @@ theorem e1867_1868 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1868
       (BaseB rt S σ0 m0 a c1868 Q1868) g' st2) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := cb1867) rfl hok
-  obtain ⟨-, -, -, -, -, -, w, i, Ln, ns, p, ks, n, -, -, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
+  obtain ⟨-, -, -, L, -, -, w, i, Ln, ns, p, ks, n, hV, hn, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
   have hregs : ∀ r v, (r, v) ∈ cb1867.args → reg st1.data r = v.eval (c1867.envAt k g st.data) := fun r v hr =>
     hl.1.regs r _ (leafOk_call_arg hok hr)
-  refine reserve_stepB h hSr hres hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  -- no `CapacityOverflow`: fewer than `201` blocks of the shape
+  have hlen : (refs ks i n).length ≤ 201 := by
+    obtain ⟨L1, -, hc, -⟩ := hV
+    have := hc.len_le
+    have : (refs ks i n).length ≤ n := (List.length_filter_le _ _).trans (List.length_range (n := n)).le
+    omega
+  have hfits : ReserveFitsB 8 8 ⟨g 1034, g 1035⟩ st1.data :=
+    reserveFitsB_of (len := (refs ks i n).length)
+      (by show (g 1034).toNat = _; rw [h1034, toNat_ofNat_lt (by omega)])
+      (by rw [hregs .rsi (.var 34) (by simp [cb1867])]; exact h34)
+      (by rw [hregs .rdx (.var 33) (by simp [cb1867])]; exact h33) (by decide) (by decide) (by omega)
+  refine reserve_stepB h hSr (fun σ hd => SpecOrStop.inB (hres σ hd) _) hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl
+    rfl rfl rfl rfl rfl rfl rfl
     (fun σ L hq => ?_) (by rw [hregs .rdi (.var 35) (by simp [cb1867])]; exact h35)
     (by rw [hregs .rsi (.var 34) (by simp [cb1867])]; exact h34.trans h1034.symm)
     (by rw [hregs .rdx (.var 33) (by simp [cb1867])]; exact h33)
     (by rw [hregs .rcx (.var 32) (by simp [cb1867])]; exact h32)
-    (by rw [hregs .r8 (.var 36) (by simp [cb1867])]; exact h36) ?_
+    (by rw [hregs .r8 (.var 36) (by simp [cb1867])]; exact h36) hfits ?_
   · obtain ⟨w, i, Ln, ns, p, ks, n, ⟨L1, hL, -, h0, -, h63, -⟩, -, -, h1034, -⟩ := hq
     rw [ptrs_length] at h0
     exact ⟨_, L1, hL, h1034, h0, h63⟩

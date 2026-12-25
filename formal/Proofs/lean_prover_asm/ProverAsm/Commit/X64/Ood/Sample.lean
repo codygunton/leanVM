@@ -5,7 +5,7 @@ public import ProverAsm.Commit.X64.Ood.State
 public import ProverAsm.Commit.X64.Ood.Walks
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Transcript.X64Tier.Common
-public import Bridge.ProverAsm.Statement.TranscriptTier.SampleVec
+public import ProverAsm.Transcript.X64Tier.SampleVec.Contract
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
@@ -15,7 +15,9 @@ At `c0` the state is the start `m0` (`P0`). The walk `w0` writes the callees' re
 `ProverState::sample_vec(320(%rsp), 960(%rsp), log_n)` (`c0_step`). Its precondition holds there (`sv_pre`): the
 runtime as at the start, the `ProverState` the transcript tier's (`ps_at`, kept across the walk by
 `ProverStateAt.keep`), the round constants, the point's `Vec`, the `ProverState`, its proof's block and the round
-constants apart from each other and from the callee's stack, and none of the runtime's. After it the cut is `cS`
+constants apart from each other and from the callee's stack, and none of the runtime's, and what a call site adds to
+`SampleVecPre` (`SampleVec.CallPre`): RSP `8` modulo `16`, `log_n < 2^58`, the point's `Vec` data memory, it and the
+`ProverState` off the GOT slots. After it the cut is `cS`
 with `PS` (`sv_call`): the runtime along the fragment and since the start as after a call that dispatches
 (`DispatchRt.of_rtPost`, its pool-read bytes off the callee's footprint by `Fragment.poolReads_off`), the
 `ProverState` holding the sponge after the `log_n` challenges, the challenges in the point's `Vec` and its new block.
@@ -94,7 +96,7 @@ theorem apart_symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m
 variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
-/-- **`sample_vec`'s precondition at its call** `d`, entered at the frame's base with `Sr + 8 ≤ S` bytes of
+/-- **`sample_vec`'s precondition at its call** (`SampleVec.CallPre`) `d`, entered at the frame's base with `Sr + 8 ≤ S` bytes of
 stack: the point's `Vec` at `320(%rsp)` (RDI), the `ProverState` (RSI), `log_n` (RDX); memory as at the start but
 in the callees' return slot; the runtime as at the start. -/
 theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
@@ -104,7 +106,7 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     (hdf : d.df = false) (hk : Kept m0.dmem d.dmem)
     (hs : SameOutside m0.dmem d.dmem (InRange (Fragment.fragBase m0) 8))
     (hrt : Fragment.RtF rt σ0 T sc m0 σ0 d) :
-    SampleVecPre rt Sr σ0 sponge proof [] (heap0 buf cap0 p) d := by
+    ProverAsm.Transcript.X64Tier.SampleVec.CallPre rt Sr σ0 sponge proof [] (heap0 buf cap0 p) d := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive, -, -, -, -, -,
     -, hL63, -, -, -, hapF, -, -, -⟩ := id h
@@ -152,7 +154,25 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     have := hs1.1
     have := hs1.2.1
     omega
-  refine ⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_, ?_, ?_⟩
+  have h16 : (rspOf d).toNat % 16 = 8 := by
+    rw [hrsp, Fragment.fragBase_toNat hF.1]
+    have := hF.1
+    have := h.2.1
+    omega
+  have hn58 : (reg d .rdx).toNat < 2 ^ 58 := by
+    rw [hrdx]
+    exact Nat.lt_of_le_of_lt hL63 (by decide)
+  have hgotV : GotApart (reg d .rdi) 24 := by
+    rw [hrdi]
+    exact Fragment.GotApart.sub hF.gotApart fun q hq => hF.inFrag_slot (o := 320) (n := 24) (by decide) hq
+  have hmapV : Mapped d.dmem (reg d .rdi) 24 := by
+    rw [hrdi]
+    exact fun i hi => hk _ (hF.2.2.1.shift (o := 320) (n' := 24) (by decide) i hi)
+  have hgotPs : GotApart (reg d .rsi) psSize := by
+    rw [hrsi]
+    exact (hreg _ hpsM).2.2
+  refine ⟨⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_, ?_, ?_⟩,
+    h16, hn58, hgotV, hmapV, hgotPs⟩
   · rw [hrsi]
     refine ProverAsm.Transcript.X64Tier.ProverStateAt.keep (ps_at h hp) hk hs
       (fun q hq => ⟨fun hin => retSlot_not h hS8 hpsM hin hq, fun ⟨b, hb, hin⟩ => ?_⟩)
@@ -264,7 +284,7 @@ variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : B
 /-- **`sample_vec`'s call to `cS`**: from `w0`'s leaf at the call, `sample_vec`'s contract (with `Sr + 8 ≤ S` bytes
 of stack) returns at `cS` with `PS`, or the run stops. -/
 theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hSr : Sr + 8 ≤ S) (hsv : SampleVecSpec rt Sr) {st st1 : MachineState}
+    (hSr : Sr + 8 ≤ S) (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! sampleVecSym) (hret : retOf st1.data = Host.addrOf (k + 3681)) :
@@ -350,7 +370,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (clim := [(0, 328, 352), (0, 968, 1256)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
+  obtain ⟨⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩, -⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
   rw [hrdi] at hzc hzp

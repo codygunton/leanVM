@@ -43,7 +43,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st') ∨ AtStop st') st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
@@ -193,7 +193,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  intro st2 ⟨σ2, ys, hpost, hnown, hlive, hys, hperm, hsorted, hdf2⟩
+  intro st2 ⟨σ2, ys, hpost, hnown, hlive, hys, hperm, hsorted, hhk2, hdf2⟩
   simp only [List.length_range] at hpost hnown ⊢
   have hbufG : ∀ a, InRange (reg st1.data .rdi) (8 * sizes.length) a → σ0.own a ∨ Unm m0 a :=
     fun a h => by
@@ -208,7 +208,8 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    hdf2, (hk_leaf hhk hm hA.wf rfl).trans hhk2, h27, by omega, σ2,
+    ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := sd.toCut) hb) hb)

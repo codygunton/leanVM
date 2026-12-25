@@ -3,7 +3,6 @@ module
 public import Fast.Field
 public import Kraken.X64.SIMD
 public import Elf.X64.Sym.Lanes
-public import ProverAsm.Heavy
 public meta import Kraken.X64.SIMD
 
 /-!
@@ -22,8 +21,9 @@ shifts and a byte lookup (`vpshufb`) of the nibble that spills past `x^63`.
   products;
 - `red_asm`: the reduction as the code computes it, `lo ^ z ^ z·x^3 ^ spill(hi >> 60)` with
   `z = hi ^ hi·x`, the last term the table lookup;
-- `shuf_spill` (128 bits, the table `tabV`) and `shuf_spill4` (256 bits, `tabV4`): the executor's
-  lane of the lookup is `spill` of the nibble; `lane_spill`, the same on vectors;
+- `shuf_spill` (128 bits, the table `tabV`; `shuf_spill_of`, the table's lanes any that are its words) and
+  `shuf_spill4` (256 bits, `tabV4`): the executor's lane of the lookup is `spill` of the nibble;
+  `lane_spill`, the same on vectors;
 - `lane_mul_tail`: the product of two `K` lanes as `lo ^ tailLow hi ^ spill (hi >> 60)`, the form
   `run_layers`' closures compute.
 -/
@@ -284,7 +284,7 @@ def tabVec : BitVec 128 := BitVec.ofNat 128 (tab0 + tab1 * 2 ^ 64)
 /-- The table's bytes: byte `a` is `spill a`, below `2^8`. -/
 theorem spill_bits : ∀ a : Fin 16, ∀ i : Fin 64,
     (spill (BitVec.ofNat 64 a.val)).getLsbD i.val = (decide (i.val < 8) && (tabVec.lane 8 a.val).getLsbD i.val) := by
-  heavy_decide
+  decide +kernel
 
 theorem tabVec_lane0 : tabVec.lane 8 0 = 0#8 := by decide
 
@@ -301,13 +301,13 @@ theorem lane8_bit {n : Nat} {m : BitVec n} {j q b : Nat} (hb : b < 8) :
   simp only [BitVec.lane, BitVec.getLsbD_extractLsb', hb, decide_true, Bool.true_and]
   congr 1; omega
 
-/-- **The table looked up by a nibble** (`vpshufb`): the executor's lane is `spill` of the
-nibble. -/
-theorem shuf_spill [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 128} (hm : VecOk env lm m)
-    {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
-    (shufLaneSym tabV lm j).eval env = spill v := by
-  have h := vecOk_shuffleBytesSym (w := .W128) (tabV_ok env) hm j (by simp only [AvxWidth.bits]; omega)
-  have hlj : vlaneAt (mkLanes (vlanes .W128) (shufLaneSym tabV lm)) j = shufLaneSym tabV lm j := by
+/-- **The table looked up by a nibble** (`vpshufb`), the table's lanes `tl` (a literal, or words loaded from
+the table's label): the executor's lane is `spill` of the nibble. -/
+theorem shuf_spill_of [Kraken.Labels] {env : Env} {tl lm : List Sym} (ht : VecOk env tl tabVec) {m : BitVec 128}
+    (hm : VecOk env lm m) {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
+    (shufLaneSym tl lm j).eval env = spill v := by
+  have h := vecOk_shuffleBytesSym (w := .W128) ht hm j (by simp only [AvxWidth.bits]; omega)
+  have hlj : vlaneAt (mkLanes (vlanes .W128) (shufLaneSym tl lm)) j = shufLaneSym tl lm j := by
     simp [vlaneAt, mkLanes, vlanes, hj]
   rw [hlj] at h
   rw [← h]
@@ -357,6 +357,13 @@ theorem shuf_spill [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 128} 
         _ ≤ 2 ^ (8 * (i / 8)) := Nat.pow_le_pow_right (by decide) (by omega)
     rw [hz]
     simp [show ¬i < 8 by omega, tabVec_lane0]
+
+/-- **The table looked up by a nibble** (`vpshufb`): the executor's lane is `spill` of the
+nibble. -/
+theorem shuf_spill [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 128} (hm : VecOk env lm m)
+    {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
+    (shufLaneSym tabV lm j).eval env = spill v :=
+  shuf_spill_of (tabV_ok env) hm hj hv h16
 
 end
 

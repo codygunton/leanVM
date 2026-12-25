@@ -243,7 +243,7 @@ theorem malloc_call_of (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
   have hpost := hal2.1
   obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (B := B)
     (g' := gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) (p := p) (clim := [])
-    (fun r hr b n hb' i hi => ⟨((hb r hr b n hb').2.2 i hi).1, ((hb r hr b n hb').2.2 i hi).2.1⟩) hpost
+    (fun r hr b n hb' i hi => ⟨((hb r hr b n hb').2.2 i hi).1, ((hb r hr b n hb').2.2 i hi).2.1⟩) hpost hal2.2.2
   have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
     rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact .inl h
@@ -328,7 +328,8 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
     ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), hfx, σ,
-      hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+      hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
       by rw [hg, hl]; rfl, fun b hb => ?_⟩
   · rw [hg]
     refine fresh2_new hlen hborn (b := g j) (n := n) (by rw [Cut.regions_get, hpB]; rfl) hnbj'.1 hnbj'.2.1

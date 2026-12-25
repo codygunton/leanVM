@@ -11,10 +11,12 @@ of each `LeafBlock` (88 bytes) with at least four rows, collected into a `Vec<(u
 (`insertion_sort_shift_left` below 21 pairs, else `ipnsort`) and deduplicated in place.
 
 Each cut names its live registers and the frame's live slots (`frameW`, by a liveness scan of the code): a register
-the ghost `31` on, a slot `o(%rsp)` the ghost `1000 + o / 8`. Every cut also keeps the layouts' and the sides' words
-(`keepW`), which part C reads from its sides loop (4805) on. A block the code reads or writes through a pointer is a
-region from 7 on, born at the cut (the function allocated it): its base a register's (`.ptr 7 0`) or, for an indexed
-address, an alias. The walks' cuts are `cutsB`: `Balance.cuts` and `extraB`, the calls' directives and the loops'
+the ghost `31` on, a slot `o(%rsp)` the ghost `1000 + o / 8`. The scan misses the vector and indexed writes after
+1584, so it counts as live slots that nothing before 1584 writes (`1104`, `1248` to `1264`, `1448` to `1528`); the
+shapes' and the groups' cuts leave them out, as nothing in them writes those slots. Every cut also keeps the layouts'
+and the sides' words (`keepW`), which part C reads from its sides loop (4805) on. A block the code reads or writes
+through a pointer is a region from 7 on, born at the cut (the function allocated it): its base a register's
+(`.ptr 7 0`) or, for an indexed address, an alias. The walks' cuts are `cutsB`: `Balance.cuts` and `extraB`, the calls' directives and the loops'
 bodies.
 
 The dedup's copy (1739) reads the kept pair before the slot it writes: region 8 is both, 32 bytes from the kept pair.
@@ -62,33 +64,28 @@ def cutsB : List Nat := cuts ++ extraB
 
 /-- The frame's live slots from 1584 on. -/
 def slotsS0 : List Nat :=
-  [56, 208, 240, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896,
-  904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248,
-  1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  [56, 208, 240, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896, 904,
+  912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104]
 
 /-- The frame's live slots from 1605 on. -/
 def slotsS1 : List Nat :=
-  [56, 208, 240, 272, 280, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880,
-  888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096,
-  1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  [56, 208, 240, 272, 280, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888,
+  896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104]
 
 /-- The frame's live slots from 1654 on. -/
 def slotsS2 : List Nat :=
-  [56, 112, 184, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800,
-  872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032,
-  1040, 1096, 1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  [56, 112, 184, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872,
+  880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104]
 
 /-- The frame's live slots from 1707 on. -/
 def slotsS3 : List Nat :=
-  [56, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880,
-  888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096,
-  1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  [56, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888,
+  896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104]
 
 /-- The frame's live slots from 1720 on. -/
 def slotsS4 : List Nat :=
-  [56, 112, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872,
-  880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040,
-  1096, 1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  [56, 112, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880,
+  888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104]
 
 def c1584 : Cut2 where
   i := 1584

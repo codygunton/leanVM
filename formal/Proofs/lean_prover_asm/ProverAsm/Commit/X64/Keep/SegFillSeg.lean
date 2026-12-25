@@ -46,6 +46,12 @@ def CallF (rt : Runtime) (S : Nat) (sink : Sink) (J : BitVec 64 → Prop) (H : D
     (j : SinkJob) (f : Nat) (xs : List K) (m0 : MachineData) (M : DataMem) : Prop :=
   ∃ σ₀, SinkCallAt rt S sink J H σ₀ f xs { m0 with dmem := M } ∧ RtFresh j σ₀ M
 
+/-- **Memory a segment moves**, from `M` to `M'` in the call entered at `m0`: mapped memory kept, and only the call's
+stack and the builder's nodes and counters changed. -/
+def Moved (S : Nat) (np : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (m0 : MachineData) (M M' : DataMem) :
+    Prop :=
+  Kept M M' ∧ SameOutside M M' fun q ↦ scratchRet m0 S q ∨ InBuilder np uptr N cut q
+
 /-- **The boundary `b` after an arrival that fills its unit**, task `t` of claim `c`: the call's precondition at
 the memory there, memory representing the model, the claim holding no task after `t`, and the machine at
 `complete`'s `cXa` (`FillRun`) with `t` at the unit's group the ghosts name, with fuel `64 - b`. -/
@@ -127,7 +133,8 @@ theorem protW_same {C2 : Complete.Call} (hp : Complete.PreC C2) {stc : Builder} 
 precondition there, memory representing the model at `x` where task `t` stands at the group `n` nodes of `L` from
 `F` with `fu + 1` fuel, `64 - b` of them), `absorb`'s call of `complete` from `C.m0` made again at `M` (`hpC`,
 `absorb`'s precondition at `M`, `hpre`), the machine right after the `lock xadd` of the model's round (`XAt`)
-is at `FillB` at `b + 1` or at `DoneB`, of the model's state after the round's two steps. -/
+is at `FillB` at `b + 1` or at `DoneB`, of the model's state after the round's two steps, memory moved from `M` on the
+call's stack and the builder only (`Moved`). -/
 theorem xat_next {a : BitVec 64} {ups : List (BitVec 64)}
     (hL : Layout p np uptr N cut Arena Free) (hFb : ∀ q, InBuilder np uptr N cut q → ¬ Free q)
     (hJh : ∀ q, Hdr p q ∨ InBuilder np uptr N cut q ∨ MerkleRead p up N tabs q → J q)
@@ -163,14 +170,15 @@ theorem xat_next {a : BitVec 64} {ups : List (BitVec 64)}
     (hpC : Complete.PreC (repinCall C M x.1 np up ups fl L F n)) {B : Builder} {pc : AbsorbPc}
     (hrun : runAbsorb keccakF1600 2 (.node (fu + 1) L F n) x.1 = (B, pc)) {st₂ : MachineState}
     (hx : XAt kq (repinCall C M x.1 np up ups fl L F n) B pc st₂) {b : Nat} (hb : 64 - b = fu + 1) :
-    FillB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) N cut c t (b + 1)
+    (FillB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) N cut c t (b + 1)
         m0 st₂
         (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c t,
           cstep cx p np uptr N cut Arena (fun _ ↦ a) c t].map (liftStep c)) s) ∨
       DoneB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) Rd' Wr' c t m0
         st₂
         (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c t,
-          cstep cx p np uptr N cut Arena (fun _ ↦ a) c t].map (liftStep c)) s) := by
+          cstep cx p np uptr N cut Arena (fun _ ↦ a) c t].map (liftStep c)) s)) ∧
+      Moved S np uptr N cut m0 M st₂.data.dmem := by
   have hxat := hx
   obtain ⟨g, hX2, fuel2, hpc⟩ := hx
   have hp2 : Complete.PreC (pinned (repinCall C M x.1 np up ups fl L F n) B) := hpC.repin _
@@ -247,6 +255,7 @@ theorem xat_next {a : BitVec 64} {ups : List (BitVec 64)}
   have hprot2 : ∀ a, Absorb.absorbProtW m1 a → st₂.data.dmem.get? a = M.get? a ∧ ¬ scratch C.m0 C.S a :=
     fun a ha => ⟨protW_same hp2 hMem hFr hpre hS hrdi ha (hprotS a ha), hprotS a ha⟩
   have hpp : reg C.m0 .rdi = p := by rw [hrdi, ht1.2.2.1, hp0]
+  refine ⟨?_, hk2, fun q hq => hout2 q (hnsr q fun h => hq (.inl h)) fun h => hq (.inr h)⟩
   by_cases hcnt : B.units (g 24).toNat ((g 33).toNat / (g 31).toNat) = (g 31).toNat
   · -- the arrival filled its unit: `FillB` at `b + 1`
     rw [ite_eq_left hcnt] at hpc
@@ -337,7 +346,8 @@ theorem scratchRet_isSome {m : MachineData} {S : Nat} (h : StackOk m S) {q : Bit
 
 /-- **The whole level's return**: from `complete`'s return (`Done`) in its call made again at `M` after a filling
 arrival on the whole level (`hw`), `absorb`'s epilogue (`cC_exitP`) and the closure's return (`ret_tail`), each step
-within `Rd` and `Wr`, reach `RetDone` of the model's state after the round's two steps: memory there represents
+within `Rd` and `Wr`, reach `RetDone` of the model's state after the round's two steps, with the call's precondition
+there (`CallF`): memory there represents
 the climbed builder (`repMem_of_mem`, `held_rep2`), the task done. -/
 theorem fill_ret {a : BitVec 64} {ups : List (BitVec 64)} (hL : Layout p np uptr N cut Arena Free)
     (hFb : ∀ q, InBuilder np uptr N cut q → ¬ Free q)
@@ -371,7 +381,8 @@ theorem fill_ret {a : BitVec 64} {ups : List (BitVec 64)} (hL : Layout p np uptr
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s3 ↦
       RetDone rt H (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) first0 c i m0 s3
         (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i),
-          cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s)) s2 := by
+          cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s) ∧
+        CallF rt S sink J H j f xs m0 s3.data.dmem ∧ Moved S np uptr N cut m0 M s3.data.dmem) s2 := by
   obtain ⟨hpc2, hrsp2, ⟨-, hdf2, -, hsv2⟩, hMem, hFr⟩ := hD
   have hRet : Absorb.RetW (Absorb.absorbProtW m1) (repinCall C M x.1 np up ups fl L F n).m0 s2.data :=
     ⟨hsv2, hdf2, fun a ha => protW_same hpC hMem hFr hpre hS hrdi ha (hprotS a ha)⟩
@@ -422,7 +433,9 @@ theorem fill_ret {a : BitVec 64} {ups : List (BitVec 64)} (hL : Layout p np uptr
   have hRM3 : RepMem np uptr N cut d0 s3.data.dmem (cx.advStep (first0 + i) (cx.advStep (first0 + i) x)).1 := by
     rw [e1, ← htg]
     have h' : RepMem np uptr N cut d0 s2.data.dmem (repinCall C M x.1 np up ups fl L F n).target := by
-      have := hRM2; show RepMem np uptr N cut d0 s2.data.dmem _; rwa [show (repinCall C M x.1 np up ups fl L F n).N = N from hN,
+      have := hRM2
+      show RepMem np uptr N cut d0 s2.data.dmem _
+      rwa [show (repinCall C M x.1 np up ups fl L F n).N = N from hN,
         show (repinCall C M x.1 np up ups fl L F n).cut = cut from hcut] at this
     exact repMem_of_agree h' fun q hq => h23 q fun hs => hsJ q hs (hJB q hq)
   obtain ⟨hrep3, hR3, hloc, hoth⟩ := held_rep2 hL hfa hw0 hw hcw ht (fun q hq => hJh q (.inl hq)) hHr hrep hR0 hQ
@@ -430,21 +443,64 @@ theorem fill_ret {a : BitVec 64} {ups : List (BitVec 64)} (hL : Layout p np uptr
       rcases hq with hq | ⟨bb, hbb, hin⟩
       · exact hsJ q hs hq
       · exact hHS bb hbb q hin hs) hb
-  obtain ⟨σ₃, hcall3, -⟩ := callF_own hL (fun q h => hJh q (h.elim .inl (.inr ∘ .inl))) hHr hcall hfresh hk3 hout'
+  have hcf3 : CallF rt S sink J H j f xs m0 s3.data.dmem :=
+    callF_own hL (fun q h => hJh q (h.elim .inl (.inr ∘ .inl))) hHr hcall hfresh hk3 hout'
+  obtain ⟨σ₃, hcall3, -⟩ := id hcf3
   obtain ⟨⟨-, hinv3, hla3, -, hgs3, -⟩, -, -, -, -, -, -, -, -, hHl3, -⟩ := hcall3
-  refine ⟨⟨⟨h1, h2, h3, h4, σ₃, ⟨hinv3, hla3, hgs3⟩, hHl3⟩, fun t' ht' => ?_, hrep3⟩, ?_⟩
+  refine ⟨⟨⟨⟨h1, h2, h3, h4, σ₃, ⟨hinv3, hla3, hgs3⟩, hHl3⟩, fun t' ht' => ?_, hrep3⟩, ?_⟩, hcf3, hk3,
+    fun q hq => hout' q (fun h => hq (.inl h)) fun h => hq (.inr h)⟩
   · exact (hoth t' (by omega)).trans (hlater t' (by omega))
   · obtain ⟨-, hxq, -⟩ := hR3.2.2.2.2.1.1 c _ _ hloc
     refine hloc.trans ?_
     rw [← hxq, e2]
 
+/-- **`absorb`'s precondition at a boundary where the claim holds a task**: at the call's precondition at memory `M`
+that represents the model's `s`, of the configuration `x`, `absorb`'s entry `m1` with memory `M` meets `AbsorbPreW` of
+`x`'s builder, the flags allocated, one for each block. -/
+theorem apreW_held {sb : List UInt8} {ups : List (BitVec 64)}
+    (hL : Layout p np uptr N cut Arena Free) (hFb : ∀ q, InBuilder np uptr N cut q → ¬ Free q)
+    (hJh : ∀ q, Hdr p q ∨ InBuilder np uptr N cut q ∨ MerkleRead p up N tabs q → J q)
+    (hJo : ∀ q, InRange p mbBytes q ∨ MerkleOwn p np up uptr N cut (absorbTabs sb) q → J q)
+    (hH : ∀ d, OnceDone p d → (flagsPtr p d, flagsLen p d) ∈ H d)
+    (hHr : ∀ d d', (∀ q, Hdr p q → d'.get? q = d.get? q) → H d' = H d)
+    (htabs : ∀ d, MerkleInv p np up uptr N cut lh tabs Arena Free d →
+      MerkleInv p np up uptr N cut lh (absorbTabs sb) Arena Free d) (hsb : sb.length = 8)
+    (hvt : ∀ d, BytesAt d claimOnceSlot.1 sb → ClaimOnceVtableAt d)
+    (halign : ∀ t ∈ absorbTables, (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0)
+    (hlen : ups.length = Nat.log2 N + 1) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    (hNB : 32 * ((2 * N) >>> cut - 1) < 2 ^ 63) (hlh : cx.lh = lh) (hleaf : LeafOk lh) (hlanes : cx.sh.lanes = 4)
+    {t : Nat} (htG : t < cx.G0) (hfirst : f ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63)
+    {m0 m1 : MachineData} (hp0 : word m0.dmem (reg m0 .rdi) = p) {M : DataMem}
+    (henv : word M (reg m0 .rdi) = p) (ht1 : Sink.Tail m0 m1) {σ₀ : RtState}
+    (hcall : SinkCallAt rt S sink J H σ₀ f xs { m0 with dmem := M }) {s : DataMem × (Claim → MLoc)}
+    (hrep : sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s) {d0 : DataMem} {x : Conf}
+    (hR0 : Rep cx p np uptr N cut d0 Arena Free first0 s x) {c : Claim} {pc : AbsorbPc} (hQ : s.2 c t = some pc) :
+    OnceDone p M ∧ flagsLen p M = cx.G0 ∧ Rep cx p np uptr N cut M Arena Free first0 (M, s.2) x ∧
+      Absorb.AbsorbPreW rt S 4 σ₀ x.1 np up ups (some (flagsPtr p M, flagsLen p M)) (flagsDone p M) f xs
+        { m1 with dmem := M } := by
+  have hRM : Rep cx p np uptr N cut M Arena Free first0 (M, s.2) x :=
+    sinkRep_rep hL hFb (fun q hq => hJh q (hq.elim .inl (.inr ∘ .inl))) hH hHr hrep hR0
+  obtain ⟨B0, Cc, Bb, φ, hrunM⟩ := hR0.2.2.2.2.2
+  have hon : OnceDone p M := onceDone_of_held hL (fun q hq => hJh q (.inl hq)) hrep hQ htG
+  have hfl : flagsLen p M = cx.G0 := flagsLen_of_held hL (fun q hq => hJh q (.inl hq)) hrep hQ htG
+  have hI : MerkleInv p np up uptr N cut lh (absorbTabs sb) Arena Free M :=
+    htabs _ (sinkRep_merkle hL hFb hJh hH hHr hrep).1
+  have hpre := apreW_of_call (sb := sb) (σ := σ₀) (m := { m0 with dmem := M }) (m1 := { m1 with dmem := M }) hcall
+    ⟨rfl, ht1.2.1, by show reg m1 .rdi = word M (reg m0 .rdi); rw [ht1.2.2.1, hp0, henv], ht1.2.2.2⟩
+    (by show reg m1 .rdi = p; rw [ht1.2.2.1, hp0]) hL hI hRM hlh hleaf hsb (hvt _) halign hlen huptr
+    (fun j u _ => Nat.lt_of_le_of_lt (units_le_of_inv hrunM.inv j u) (by decide)) hJo hNB (hH _) hfirst hxs hxs63
+  have hfo : flagsOf p M = some (flagsPtr p M, flagsLen p M) := by
+    unfold flagsOf; rw [ite_eq_left hon]
+  rw [hfo, hlanes] at hpre
+  exact ⟨hon, hfl, hRM, hpre⟩
+
 /-- **A round after an arrival that fills its unit**: from `FillB` at boundary `b ≥ 1`, the machine runs, within
 `Rd` and `Wr`, to a stop, the sink call's return (`RetDone`), or `complete`'s next `lock xadd` (an atomic access to
 a counter among `Lw`), one step from `FillB` or `DoneB` at `b + 1`, of the model's state after the round's two
 steps of task `t`. The job's facts: the builder's layout, its own bytes the job's, its heap the flags'
-(`hH`, `hHr`), its tables holding `absorb`'s (`htabs`) and the closure's environment's word (`hp0`, `henv`), the counters
-among `Lw`; `Rd` and `Wr` hold the call's stack, the builder's own memory `complete` reads and the group's climb
-(`hRdG`, `hWrG`). -/
+(`hH`, `hHr`), its tables holding `absorb`'s (`htabs`) and the closure's environment's word (`hp0`, `henv`), the
+counters among `Lw`; `Rd` and `Wr` hold the call's stack, the builder's own memory `complete` reads and the group's
+climb (`hRdG`, `hWrG`). -/
 theorem fill_seg {sb : List UInt8} {ups : List (BitVec 64)} {a : BitVec 64}
     (hL : Layout p np uptr N cut Arena Free) (hFb : ∀ q, InBuilder np uptr N cut q → ¬ Free q)
     (hJh : ∀ q, Hdr p q ∨ InBuilder np uptr N cut q ∨ MerkleRead p up N tabs q → J q)
@@ -479,39 +535,28 @@ theorem fill_seg {sb : List UInt8} {ups : List (BitVec 64)} {a : BitVec 64}
       (first0 + i) b m0 st s) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
       (AtomicAt Host.exe (Lw st₁.data.dmem) st₁ ∧ step1 Host.exe st₁ (fun st₂ ↦
-        FillB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) N cut c
+        (FillB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) N cut c
           (first0 + i) (b + 1) m0 st₂
           (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i),
             cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s) ∨
         DoneB rt S sink J H j f xs (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) Rd' Wr' c
           (first0 + i) m0 st₂
           (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i),
-            cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s))) ∨
-      RetDone rt H (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) first0 c i m0 st₁
+            cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s)) ∧
+          Moved S np uptr N cut m0 st.data.dmem st₂.data.dmem)) ∨
+      (RetDone rt H (sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H) first0 c i m0 st₁
         (runSteps ([cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i),
-          cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s)) st := by
+          cstep cx p np uptr N cut Arena (fun _ ↦ a) c (first0 + i)].map (liftStep c)) s) ∧
+        CallF rt S sink J H j f xs m0 st₁.data.dmem ∧
+        Moved S np uptr N cut m0 st.data.dmem st₁.data.dmem)) st := by
   obtain ⟨⟨σ₀, hcall, hfresh⟩, hrep, hlater, hrun⟩ := h
   obtain ⟨m1, ka, kq, lanes, σA, st0, np', up', ups', fp, done0, first', xs', C, Out, Hc, g, hpa, hpq, ht1, hpre0,
     hS, hp, hHM, hKw, hA, hG, hQ, hret, hrsp, hrdi, hSc, hprot, hsc⟩ := hrun
   obtain ⟨h42, h24a, h24b, h31, h32, h33, h41, h64, hfill⟩ := hG
   -- the model there
   obtain ⟨hInvS, d0, x, hR0, -, h1⟩ := hrep.1
-  have hRM : Rep cx p np uptr N cut st.data.dmem Arena Free first0 (st.data.dmem, s.2) x :=
-    sinkRep_rep hL hFb (fun q hq => hJh q (hq.elim .inl (.inr ∘ .inl))) hH hHr hrep hR0
-  obtain ⟨B0, Cc, Bb, φ, hrunM⟩ := hR0.2.2.2.2.2
-  have hon : OnceDone p st.data.dmem := onceDone_of_held hL (fun q hq => hJh q (.inl hq)) hrep hQ htG
-  have hfl : flagsLen p st.data.dmem = cx.G0 := flagsLen_of_held hL (fun q hq => hJh q (.inl hq)) hrep hQ htG
-  have hI : MerkleInv p np up uptr N cut lh (absorbTabs sb) Arena Free st.data.dmem :=
-    htabs _ (sinkRep_merkle hL hFb hJh hH hHr hrep).1
-  have hpre := apreW_of_call (sb := sb) (σ := σ₀) (m := { m0 with dmem := st.data.dmem })
-    (m1 := { m1 with dmem := st.data.dmem }) hcall
-    ⟨rfl, ht1.2.1, by show reg m1 .rdi = word st.data.dmem (reg m0 .rdi); rw [ht1.2.2.1, hp0, henv _ _ hrep],
-      ht1.2.2.2⟩
-    (by show reg m1 .rdi = p; rw [ht1.2.2.1, hp0]) hL hI hRM hlh hleaf hsb (hvt _) halign hlen huptr
-    (fun j u _ => Nat.lt_of_le_of_lt (units_le_of_inv hrunM.inv j u) (by decide)) hJo hNB (hH _) hfirst hxs hxs63
-  have hfo : flagsOf p st.data.dmem = some (flagsPtr p st.data.dmem, flagsLen p st.data.dmem) := by
-    unfold flagsOf; rw [ite_eq_left hon]
-  rw [hfo, hlanes] at hpre
+  obtain ⟨hon, hfl, -, hpre⟩ := apreW_held hL hFb hJh hJo hH hHr htabs hsb hvt halign hlen huptr hNB hlh hleaf hlanes
+    htG hfirst hxs hxs63 hp0 (henv _ _ hrep) ht1 hcall hrep hR0 hQ
   -- the group's fuel: at least one, the boundary at least the first
   obtain ⟨fu, hfu⟩ : ∃ fu, 64 - b = fu + 1 := ⟨63 - b, by
     have hG := groupOk_of_rep hR0 ((hR0.2.2.2.2.1.1 c _ _ hQ).2.1)
@@ -590,6 +635,7 @@ end
 #guard_axioms runAbsorb_whole
 #guard_axioms scratchRet_isSome
 #guard_axioms fill_ret
+#guard_axioms apreW_held
 #guard_axioms fill_seg
 
 end ProverAsm.Commit.X64.Keep

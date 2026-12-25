@@ -254,14 +254,15 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     {i : Nat} (hi1 : i + 1 < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i))
     (h33 : g 33 = BitVec.ofNat 64 (l + i)) (h34 : g 34 = BitVec.ofNat 64 (fs.length - i)) {b' : Buf}
     {ts' : List (Option Node)} (h32 : g 32 = off b'.ptr (24 * l)) (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
-    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hdf : st'.data.df = false) :
+    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
+    (hdf : st'.data.df = false) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 (i + 1))
       (gOf σstep ((loopCut pc ret w).envAt k g st.data)) st' := by
   have hn := len_lt h
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .bin .add .W64 (.lit 24) (.var 31)) (e32 := .var 32)
     rfl rfl rfl rfl
     (cov_slot hcov h3 fun _ _ => rfl)
-    ⟨hdf, hi1, ?_, ?_, ?_, b', ts', h32, hH, hsl⟩
+    ⟨hdf, hi1, ?_, ?_, ?_, b', ts', h32, hH, hsl, hth⟩
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 31) = _
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     rw [h31, ← BitVec.ofNat_add, Nat.mul_add, Nat.mul_one, Nat.add_comm]
@@ -278,13 +279,14 @@ theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b)
     (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hlast : i + 1 = fs.length) (h33 : g 33 = BitVec.ofNat 64 (l + i)) {b' : Buf}
     {ts' : List (Option Node)} (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
-    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hdf : st'.data.df = false) :
+    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
+    (hdf : st'.data.df = false) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0)
       (gOf σlast ((loopCut pc ret w).envAt k g st.data)) st' := by
   rw [hlast, List.take_length] at hsl
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (cov_slot hcov h3 fun _ _ => rfl)
-    ⟨hdf, ?_, b', ts', hH, hsl⟩
+    ⟨hdf, ?_, b', ts', hH, hsl, hth⟩
   show BinOp.apply .add .W64 (g 33) (BitVec.ofNat 64 1) = _
   rw [h33, add_one, Nat.add_assoc, hlast]
 

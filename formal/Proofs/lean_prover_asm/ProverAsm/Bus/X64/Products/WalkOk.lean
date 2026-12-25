@@ -151,6 +151,42 @@ theorem walkOk_stop (h : walkOk callee stops A Bs (some lv) = true) (hl : l ∈ 
   simp only [leafOk, hs, hB] at h'
   exact List.contains_iff_mem.mp h'
 
+/-! ## A ghost copied through memory -/
+
+/-- `s` loads one of `A`'s 8-byte words whose value is the ghost `j`: an edge whose ghost `j` is `s`
+(`σOf` reads a copied word's value as such a load) keeps it (`gOf_knownLoad`). -/
+def knownLoad (A : Cut2) (j : Nat) (s : Sym) : Bool :=
+  A.words.any fun w => decide (w.n = 8 ∧ w.v = .var j ∧ s = .load w.r w.off 8)
+
+/-- **A load of a known word is its ghost**: at `A` (`Match` of `A.S`), a load `knownLoad` gives is
+the ghost `j`. -/
+theorem knownLoad_eval [Kraken.Labels] {j : Nat} {s : Sym} (h : knownLoad A j s = true) {env : Env}
+    {S : SState} (hk : S.known = A.words) {m : MachineData} (hm : Match env S m) : s.eval env = env.vars j := by
+  obtain ⟨w, hw, hd⟩ := List.any_eq_true.mp h
+  obtain ⟨hn, hv, rfl⟩ := of_decide_eq_true hd
+  have hb : BytesAt env.mem0 (env.base w.r + BitVec.ofNat 64 w.off)
+      ((List.range 8).map fun t => byteOf (env.vars j) (0 + t)) := fun i hi => by
+    simp only [List.length_map, List.length_range] at hi
+    have := hm.known w (by rw [hk]; exact hw) i (by omega)
+    rw [hv] at this
+    rw [addr_add, this]
+    simp [Sym.eval]
+  show env.load w.r w.off 8 = _
+  rw [Env.load_of_bytesAt (by simp) hb, ofBytes_byteOf]
+  apply BitVec.eq_of_toNat_eq
+  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, BitVec.toNat_ofInt]
+  have := (env.vars j).isLt
+  omega
+
+/-- **A ghost an edge copies through memory is kept**: `σ` gives the ghost `j` a load of `A`'s word
+holding it (`knownLoad`), so at `A` it is `j`'s value. -/
+theorem gOf_knownLoad [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {s : Sym} (hl : σ.lookup j = some s)
+    (h : knownLoad A j s = true) {env : Env} {m : MachineData} (hm : Match env A.S m) :
+    gOf σ env j = env.vars j := by
+  unfold gOf sv
+  rw [hl]
+  exact knownLoad_eval h rfl hm
+
 end
 
 end ProverAsm.Bus.X64.Products

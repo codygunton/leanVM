@@ -142,21 +142,22 @@ def AfterT (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (opts : List 
 
 set_option maxHeartbeats 1000000 in
 /-- **A schedule walk**: every leaf into one of the cuts `opts`. -/
-theorem tl_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {iA : Nat}
+theorem tl_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool} {iA : Nat}
     {YA FA : List (Nat × Nat × Nat × Nat)} {zA : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (tlCut iA s YA FA) (PT YA FA zA S a m0 s) g st)
     {cs : List Nat} {lv : List Leaf}
     (hw : run code jtT cs (tlCut iA s YA FA).i (tlCut iA s YA FA).S = some lv)
     {opts : List TOpt}
     (hchk : lv.all (fun lf => retB (tlCut iA s YA FA) lf.stop && tlLive s iA YA FA zA opts lf) = true) :
-    Eventually (step1 Host.exe) (AfterT k S a m0 s opts g) st := by
+    Eventually tr (AfterT k S a m0 s opts g) st := by
   obtain ⟨hzA, i, c, ht, hcn, hrows, hln⟩ := hA.p
   have hP := ht.1
   have hb0 : OctBase S a m0 st.data := hP.1.1.1.1.1.1
   have hG : G11 a m0 g := hP.1.1.1.1.1.2
   have hR := su_R h (B := (tlCut iA s YA FA).toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   let E := (tlCut iA s YA FA).envAt k g st.data
-  refine At2.walkT hp hA hw (dead := fun _ => false) hchk (fun _ _ h => nomatch h)
+  refine At2.walkT hU.lift hp hA (in14 h hS rfl rfl hA hG) hw (dead := fun _ => false) hchk (fun _ _ h => nomatch h)
     fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
   obtain ⟨o, ho, hl⟩ := List.any_eq_true.mp hl
   simp only [Bool.and_eq_true] at hl
@@ -235,14 +236,15 @@ def AfterO (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (g : Nat → 
 
 set_option maxHeartbeats 1000000 in
 /-- **The last schedule walk** (`c2411`): into the outputs, `c2454B` with `r ≥ 4`. -/
-theorem out_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem out_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {zA : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (tlCut 2411 s y2411 f2411) (PT y2411 f2411 zA S a m0 s) g st)
     {cs : List Nat} {lv : List Leaf}
     (hw : run code jtT cs (tlCut 2411 s y2411 f2411).i (tlCut 2411 s y2411 f2411).S =
       some lv)
     (hchk : lv.all (fun lf => retB (tlCut 2411 s y2411 f2411) lf.stop && outLive s zA lf) = true) :
-    Eventually (step1 Host.exe) (AfterO k S a m0 s g) st := by
+    Eventually tr (AfterO k S a m0 s g) st := by
   obtain ⟨hzA, i, c, ht, hcn, hrows, hln⟩ := hA.p
   have hP := ht.1
   have hb0 : OctBase S a m0 st.data := hP.1.1.1.1.1.1
@@ -253,7 +255,7 @@ theorem out_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s :
   let E := (tlCut 2411 s y2411 f2411).envAt k g st.data
   have hRE : E.regions = R14 a m0 ++ [] := hR.trans (List.append_nil _).symm
   have hscr := frames_scr (R := R14 a m0) h hS rfl rfl hRE (lim := frL) (by decide)
-  refine At2.walkT hp hA hw (dead := fun _ => false) hchk (fun _ _ h => nomatch h)
+  refine At2.walkT hU.lift hp hA (in14 h hS rfl rfl hA hG) hw (dead := fun _ => false) hchk (fun _ _ h => nomatch h)
     fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
   simp only [Bool.and_eq_true] at hl
   obtain ⟨⟨⟨⟨⟨⟨hst, hok⟩, hcov⟩, hlanes⟩, hokB⟩, hcovB⟩, hlanesB⟩ := hl

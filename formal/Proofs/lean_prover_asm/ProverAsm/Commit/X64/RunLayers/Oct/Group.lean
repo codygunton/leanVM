@@ -117,9 +117,10 @@ def After302 (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : Machin
 
 set_option maxHeartbeats 1000000 in
 /-- **A group's head**: lane `0` next, at the inner loop's head or the tail's. -/
-theorem c302_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c302_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c302 (P302 S a m0) g st) :
-    Eventually (step1 Host.exe) (After302 k S a m0 (μ a g 0)) st := by
+    Eventually tr (After302 k S a m0 (μ a g 0)) st := by
   obtain ⟨hPS, i, hi, ⟨h57, hrow, hsrc⟩, hrows⟩ := hA.p
   obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, -, -, -, hen⟩ := id hPS
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -134,8 +135,8 @@ theorem c302_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After302 k S a m0 (μ a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA hR4 hm hw hl hpc hrsp).mono fun _ h => .inl (.inr h)
+      Eventually tr (After302 k S a m0 (μ a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop hp h hS hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
   have hlt : ∀ g' : Nat → BitVec 64, g' 57 = g 57 → g' 76 = BitVec.ofNat 64 0 → ∀ k' ≤ 15,
       0 < k' → μLane k' a g' < μ a g 0 := fun g' e57 e76 k' hk hk0 => by
     unfold μLane
@@ -153,7 +154,8 @@ theorem c302_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
     rows_of_scr h hA.wf hm (writes_of_edgeOkF hok)
       (fun x hx => scr_of_inLim h hS (by show (c302.regions g)[0]? = _; rw [hR]; rfl) (.inl hR4)
         (by decide) hx) hrows
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w302
+  refine At2.walkR hU.lift hp hA (in14 h hS rfl rfl hA hG)
+      (cuts := cuts) (jt := jumpTable code) w302
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2998 (by simp [stopEntries]) hm hpc (by decide),
@@ -256,10 +258,11 @@ def After287 (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : Machin
 
 set_option maxHeartbeats 1000000 in
 /-- **A group's end**: the next group's head, or with every group done the return's block. -/
-theorem c287_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c287_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c287 s) (P287 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After287 k S a m0 (μ a g (Wo a - 2))) st := by
+    Eventually tr (After287 k S a m0 (μ a g (Wo a - 2))) st := by
   obtain ⟨hPS, i, hi, ⟨h57, hrow, -, hsrc⟩, hrows⟩ := hA.p
   obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, h48, -, -, -⟩ := id hPS
   have hew : a.e < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
@@ -307,7 +310,7 @@ theorem c287_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
       edgeOkF 18 [] (c287 s) c2940 14 Sy [(4, 0, 1384)] = true →
       ((c287 s).dirty ++ [(4, 0, 1384)]).all (covered [] [] (c287 s) c2940) = true →
       Match E Sy st'.data → st'.pc = Host.addrOf (k + c2940.i) → i + 1 = a.e →
-      Eventually (step1 Host.exe) (After287 k S a m0 (μ a g (Wo a - 2))) st' :=
+      Eventually tr (After287 k S a m0 (μ a g (Wo a - 2))) st' :=
     fun hok hcov hm hpc he => .done _ (.inr (to_lp0 h hS hA hR hb0 hG hm hpc hok (by decide) hcov rfl
       rfl rfl (fun _ _ => rfl) fun hb' _ => ⟨⟨hb', hG⟩,
         he ▸ hscr hok hm⟩))
@@ -325,7 +328,8 @@ theorem c287_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
       cases hs : a.src with
       | none => exact fun _ => rfl
       | some q => exact fun h => absurd h.1 (by decide)
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w287n ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in14 h hS rfl rfl hA hG)
+      (cuts := cuts) (jt := jumpTable code) w287n ⟨trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => hfin e287n_2940 c287n_2940 hm hpc (he1.mp hc.1),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
     have hne : i + 1 ≠ a.e := fun he => by
@@ -348,7 +352,8 @@ theorem c287_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
       | some q => exact fun _ => ⟨q.1, q.2, rfl⟩
     rw [hs] at hsrc
     obtain ⟨-, -, h93, hsr⟩ := hsrc
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w287s ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in14 h hS rfl rfl hA hG)
+      (cuts := cuts) (jt := jumpTable code) w287s ⟨trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => hfin e287s_2940 c287s_2940 hm hpc (he1.mp hc.1),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
     have hne : i + 1 ≠ a.e := fun he => by

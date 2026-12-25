@@ -59,16 +59,11 @@ theorem claim_run (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : Memcp
         exact (epilogue hp hx he).mono fun st3 ⟨hpc, hrsp, hd, hsv, hdf⟩ ↦
           .inl ⟨hpc, hrsp, hd ▸ he.done, hsv, hdf⟩
 
-/-- **`next_level`'s trampoline meets its job's contract**: placed at `k`, with `products_into`
-placed at `kpi` and its kernel at `kk` (`products_into_spec`, on a stack of `Spi` bytes) and
-`memcpy`'s contract on `Sm`, each within the trampoline's `S` below its frame. -/
-theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
-    (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
-    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hmc : MemcpySpec Sm)
-    (hSmi : Sm + 3704 ≤ Spi) (hSk : 4096 ≤ Spi)
+/-- **`next_level`'s trampoline meets its job's contract**: placed at `k`, with `products_into`'s contract on
+`Spi` bytes of stack and `memcpy`'s on `Sm`, each within the trampoline's `S` below its frame. -/
+theorem nextLevelJob_of (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec Sm)
     (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
     NextLevelJobSpec rt S dtp cell := by
-  have hpi : ProductsIntoSpec Spi := ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk
   intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre
@@ -85,6 +80,16 @@ theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
   · exact .inl ⟨hpc, hrsp, ChunksView.Done.post (fits hx.len4) hx.inv.2.2.1 (J := JF y inputs)
       (fun _ hp ↦ .inl (.inl hp)) hx.inv.2.1 hst hrt hts hoff hD hsv hdf'⟩
   · exact .inr hstop
+
+/-- **`next_level`'s trampoline meets its job's contract** (`nextLevelJob_of`), `products_into` placed at `kpi`
+and its kernel at `kk` (`products_into_spec`). -/
+theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
+    (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hmc : MemcpySpec Sm)
+    (hSmi : Sm + 3704 ≤ Spi) (hSk : 4096 ≤ Spi)
+    (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
+    NextLevelJobSpec rt S dtp cell :=
+  nextLevelJob_of hp (ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk) hmc hSpi hSm rt dtp cell
 
 end
 

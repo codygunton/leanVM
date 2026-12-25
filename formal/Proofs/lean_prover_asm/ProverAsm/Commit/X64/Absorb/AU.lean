@@ -260,10 +260,10 @@ theorem leaf_acc (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
     (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     {o len : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : reg d1 .rsi = reg m0 .rdx + BitVec.ofNat 64 o)
     (hrdx : (reg d1 .rdx).toNat = len) (hol : o + len ≤ 8 * xs.length)
-    (hout : ∀ q, InRange (reg d1 .rcx) (32 * (reg d1 .r8).toNat) q → absorbWr σ0 S m0 st np first xs q) :
-    (∀ q, LeafHash.leafHashRd Sl d1 q → absorbRd σ0 S m0 st np first xs q) ∧
-      ∀ q, LeafHash.leafHashWr Sl d1 q → absorbWr σ0 S m0 st np first xs q := by
-  have hwr : ∀ q, LeafHash.leafHashWr Sl d1 q → absorbWr σ0 S m0 st np first xs q := fun q hq =>
+    (hout : ∀ q, InRange (reg d1 .rcx) (32 * (reg d1 .r8).toNat) q → claimedWr S m0 st np first xs q) :
+    (∀ q, LeafHash.leafHashRd Sl d1 q → claimedRd S m0 st np first xs q) ∧
+      ∀ q, LeafHash.leafHashWr Sl d1 q → claimedWr S m0 st np first xs q := by
+  have hwr : ∀ q, LeafHash.leafHashWr Sl d1 q → claimedWr S m0 st np first xs q := fun q hq =>
     hq.elim (fun hq => .inl (callee_stack (apre_rt h) hSl hrsp hq).1) (hout q)
   refine ⟨fun q hq => ?_, hwr⟩
   rcases hq with hq | hq | hq | hq | hq | hq
@@ -276,8 +276,8 @@ theorem leaf_acc (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
   · obtain ⟨t, ht, hq⟩ := hq
     obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
     exact .inr (.inr (.inr (.inl ⟨_, List.mem_map.mpr ⟨t', List.mem_cons_of_mem _ ht', rfl⟩, hq⟩)))
-  · exact .inr (.inr (.inr (.inr (.inr ⟨"memset", by decide, hq⟩))))
-  · exact .inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩))))
+  · exact .inr (.inr (.inr (.inr ⟨"memset", by decide, hq⟩)))
+  · exact .inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩)))
 
 end
 
@@ -372,7 +372,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **The uncut tree's leaves**: from `cS`, `LeafHasher::hash` of the block's rows into its leaves' slots, to
 `cU`; under any step relation `tr` `LeafHasher::hash`'s contract holds under. -/
 theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
-    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR σ0 S m0 st np first xs tr Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR S m0 st np first xs tr Sl) {g : Nat → BitVec 64}
+    {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
     (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
@@ -486,7 +487,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop} (h : A
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hacc := leaf_acc h hSl hrsp hrdi (o := 0) (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) fun q hq => by
     rw [hrcx, hr8] at hq
-    refine .inr (.inr (.inl ?_))
+    refine .inr ?_
     show InRange (np + BitVec.ofNat 64 (32 * (first >>> st.cut)))
       (32 * ((8 * xs.length / st.leaves.rowBytes) >>> st.cut)) q
     rw [hcut, Nat.shiftRight_zero, Nat.shiftRight_zero, ← h20, hout']

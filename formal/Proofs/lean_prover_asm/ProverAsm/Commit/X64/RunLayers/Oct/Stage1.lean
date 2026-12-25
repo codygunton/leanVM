@@ -142,16 +142,18 @@ theorem a_zero (h : OctPre S a m0) {g : Nat → BitVec 64} {d : MachineData} (hP
 set_option maxHeartbeats 1000000 in
 /-- **The first stage**, by `t0`: skipped, on to the second stage's first pairs or past them when `a`
 is zero; or multiplied, halfway. -/
-theorem c569_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c569_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c569 s) (PSt y569 f569 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => After569 k S a m0 s (μLane 3 a g) st' ∨
+    Eventually tr (fun st' => After569 k S a m0 s (μLane 3 a g) st' ∨
       ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c630 s) (PSt y630 f630 [] S a m0 s) g' st' ∧
         μLane 4 a g' < μLane 3 a g) st := by
   obtain ⟨hP, -, i, hi, c, hc, hL, hsl, hch, hrows, hln⟩ := hA.p
   cases s with
   | false =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w569n ⟨trivial, trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w569n ⟨trivial, trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => .done _ (.inl (.inl (lane_leaf (YB := y695) (FB := f695) (zB := []) (kA := 3) (kB := 5)
         (Sy := w569n.S0) (A := c569 false) (B := c695 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e569n0 c569n0
@@ -170,7 +172,8 @@ theorem c569_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         hz_mul
         l569n2 rfl rfl rfl rfl rfl (by decide) (by decide))), trivial⟩
   | true =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w569s ⟨trivial, trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w569s ⟨trivial, trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => .done _ (.inl (.inl (lane_leaf (YB := y695) (FB := f695) (zB := []) (kA := 3) (kB := 5)
         (Sy := w569s.S0) (A := c569 true) (B := c695 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e569s0 c569s0
@@ -192,15 +195,17 @@ theorem c569_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
 set_option maxHeartbeats 1000000 in
 /-- **The first stage's second half**, multiplied: on to the second stage's first pairs, or past
 them when `a` is zero. -/
-theorem c630_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c630_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c630 s) (PSt y630 f630 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After569 k S a m0 s (μLane 4 a g)) st := by
+    Eventually tr (After569 k S a m0 s (μLane 4 a g)) st := by
   obtain ⟨hP, -, i, hi, c, hc, hL, hsl, hch, hrows, hln⟩ := hA.p
   have hzm : ∀ k, (fun _ => true) k = false → a.tws.getD k 0 = 0 := fun _ h => absurd h (by simp)
   cases s with
   | false =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w630n ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w630n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (.inr (lane_leaf (YB := y770) (FB := f770) (zB := [1]) (kA := 4) (kB := 5)
         (Sy := w630n.S0) (A := c630 false) (B := c770 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (a_zero h hP (E := (c630 false).envAt k g st.data) rfl rfl c0) hm hpc e630n0 c630n0
@@ -212,7 +217,8 @@ theorem c630_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         hzm
         l630n1 rfl rfl rfl rfl rfl (by decide) (by decide))), trivial⟩
   | true =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w630s ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w630s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (.inr (lane_leaf (YB := y770) (FB := f770) (zB := [1]) (kA := 4) (kB := 5)
         (Sy := w630s.S0) (A := c630 true) (B := c770 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (a_zero h hP (E := (c630 true).envAt k g st.data) rfl rfl c0) hm hpc e630s0 c630s0
@@ -226,23 +232,26 @@ theorem c630_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
 
 set_option maxHeartbeats 1000000 in
 /-- **The second stage's first pairs, multiplied.** -/
-theorem c695_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c695_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c695 s) (PSt y695 f695 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c776 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c776 s)
       (PSt y776 f776 [] S a m0 s) g' st' ∧ μLane 6 a g' < μLane 5 a g) st := by
   obtain ⟨hP, hzA, i, hi, c, hc, hL, hsl, hch, hrows, hln⟩ := hA.p
   have hzm : ∀ k, (fun _ => true) k = false → a.tws.getD k 0 = 0 := fun _ h => absurd h (by simp)
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w695n ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w695n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w695n.S0) (A := c695 false) (B := c776 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e695n0 c695n0
         hzm
         l695n0 rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w695s ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w695s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w695s.S0) (A := c695 true) (B := c776 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e695s0 c695s0
@@ -251,10 +260,11 @@ theorem c695_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
 
 set_option maxHeartbeats 1000000 in
 /-- **The second stage's first pairs, `a` zero.** -/
-theorem c770_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c770_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c770 s) (PSt y770 f770 [1] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c776 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c776 s)
       (PSt y776 f776 [] S a m0 s) g' st' ∧ μLane 6 a g' < μLane 5 a g) st := by
   obtain ⟨hP, hzA, i, hi, c, hc, hL, hsl, hch, hrows, hln⟩ := hA.p
   have hz : ∀ k, fz 1 false k = false → a.tws.getD k 0 = 0 := fun k hk => by
@@ -263,14 +273,16 @@ theorem c770_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
     exact hzA 1 (by simp)
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w770n ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w770n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w770n.S0) (A := c770 false) (B := c776 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e770n0 c770n0
         hz
         l770n0 rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w770s ⟨trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w770s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w770s.S0) (A := c770 true) (B := c776 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e770s0 c770s0

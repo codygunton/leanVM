@@ -127,14 +127,16 @@ theorem hashedOk_of_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fi
   exact hashedOk_of_stage hK (hlanes ▸ hl0) (hlanes ▸ hl) hcb hF.1 hbK ((rows_length hsh).trans hpow) hS hd hgK
 
 /-- **The uncut tree's call of `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, at its
-entry with every return in its contract at `cC`, or a stop; under any step relation that takes the steps within `absorb`'s accesses. -/
+entry with every return in its contract at `cC`, or a stop; under any step relation that takes the steps within
+`absorb`'s accesses after the claim. -/
 theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually tr (fun s => AtStop s ∨ IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
@@ -166,7 +168,7 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop}
   obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome, -⟩ := id hon
   have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
   have hB0 := hB fl hol0
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inC h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wU ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eC_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
@@ -213,7 +215,10 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop}
     fun a hw => builderWrites_xn h hcN hcc hw
   have hKw := backW_of_call hA hm hreg eC_ok
     (fun _ _ h => covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eC_cov h) hpc.2
-  refine .done _ (.inr ⟨hpc.1, ⟨_, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
+  have hHd : CompleteArgs m0 st np up ups fp first xs (leavesSt st first xs) np up ups (some fl) 0 first n s1.data :=
+    ⟨by unfold hashedSt; rw [ite_eq_left hcut], rfl, rfl, rfl, fun f hf => by rw [hsome f hf], hcut.symm,
+      by rw [hcut, Nat.shiftRight_zero], by rw [hcut, Nat.shiftRight_zero, hlen], hrsp, hrdi, hk0⟩
+  refine .done _ (.inr ⟨hpc.1, ⟨_, _, _, _, _, _, _, _, hPc, hHd, fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
     (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := [])
     (H' := fun _ _ => False)
     (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
@@ -259,12 +264,13 @@ theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      IntoComplete Sc lanes (CompleteArgs m0 st np up ups fp first xs) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
-  cU_intoR lift_step1 hp h hC hS hSc hA
+  cU_intoR liftC_step1 hp h hC hS hSc hA
 
 end
 

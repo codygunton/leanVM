@@ -244,9 +244,9 @@ theorem callee_rtPre (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState
 /-- The runtime after a `malloc`: its invariant and live blocks, and what it owns, the entry's, what
 was not data memory then. -/
 theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) :
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
     RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩
   rcases hpost.2.2.2.2.1 a h with h | h | h
   · exact hrt.2 a h
   · exact .inr (unm_of_kept hk0 h)

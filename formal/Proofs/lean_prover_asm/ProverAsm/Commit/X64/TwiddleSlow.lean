@@ -5,7 +5,8 @@ public import ProverAsm.Commit.X64.TwiddleSlowLoops
 /-!
 # `AdditiveNttF64::twiddle` from `2^24` on (x86-64)
 
-**`twiddle_slow`**: rustc's `twiddle(&self, layer, block)`, placed anywhere in the program, meets
+**`twiddle_slow`** (`twiddle_slowR` under any step relation): rustc's `twiddle(&self, layer, block)`,
+  placed anywhere in the program, meets
 `TwiddleSpec`'s contract for a block of `2^24` or more, from its constant pools at their labels (`TwiddlePre`'s
 `TablesAt m twiddleStack twiddleTables`). The entry blocks
 (`b0`, `b4`, `b5`, `b6`, `b7`, `b8`, `b11`, `b13`) run by the symbolic executor in one environment
@@ -195,12 +196,13 @@ theorem hend_of {dim layer : Nat} (hl : layer < dim) : st0 dim layer + 1 + layer
   rw [st0]
   omega
 
-/-- **`twiddle` from `2^24` on meets its contract.** -/
-theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat} (h24 : 2 ^ 24 ≤ block) :
-    Spec (Kraken.label! twiddleLabel)
-      (TwiddlePre dim layer block) (TwiddlePost dim layer block) := by
-  intro m hpre
+/-- **`twiddle` from `2^24` on meets its contract**, under any step relation its run goes under. -/
+theorem twiddle_slowR [Host] {k : Nat} (hp : Placed code k) {tr : StepRel} {dim layer block : Nat}
+    (h24 : 2 ^ 24 ≤ block) {m : MachineData} [hU : TwiddleRun tr dim m] (hpre : TwiddlePre dim layer block m) :
+    Eventually tr (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      TwiddlePost dim layer block m st.data) ⟨m, Kraken.label! twiddleLabel⟩ := by
   obtain ⟨hstk, htab, ⟨ev, tb, hntt, hoff⟩, hdim, hrsi, hl, hrdx, hb⟩ := hpre
+  have hntt0 := hntt
   obtain ⟨⟨⟨cap, hcap, hev, hlen, -⟩, hks⟩, ⟨cap2, hcap2, htb, hcnt, -⟩, -⟩ := hntt
   have hoffP := hoff _ List.mem_cons_self
   have hoffE := hoff (ev, 8 * (nttEvals dim).length) (by simp [nttRegions])
@@ -272,6 +274,43 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       all_goals first
         | exact (hro (by show _ ∈ [1, 2, 3, 4, 5, 6, 7]; decide)).elim
         | simp only [regions, List.getElem?_cons_succ, List.getElem?_nil, reduceCtorEq] at h1
+  have hin : EnvIn env hU.Rd hU.Wr := by
+    intro r b n hr i hi
+    have hT : ∀ {l : Label} {bs : List UInt8}, (l, bs) ∈ twiddleTables → i < bs.length →
+        hU.Rd (lab l + BitVec.ofNat 64 i) := fun h hi => tab_rd h hi
+    match r, hr with
+    | 0, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hU.rd _ (.inl (frame_ret hi)), fun _ => hU.wr _ (frame_ret hi)⟩
+    | 1, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hU.rd _ (.inr (.inr ⟨ev, tb, hntt0, (p, nttBytes), List.mem_cons_self, Cfg.inRange_base_add hi⟩)),
+        fun h => absurd (by decide : (1 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 2, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_0") (bs := [0, 1, 2, 3].flatMap wordBytes) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (2 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 3, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_1") (bs := wordBytes 4) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (3 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 4, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_2") (bs := wordBytes 8) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (4 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 5, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_3") (bs := wordBytes 12) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (5 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 6, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_4") (bs := wordBytes 63) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (6 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | 7, hr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨hT (l := ".LCPI638_5") (bs := wordBytes 16) (by simp [twiddleTables]) hi,
+        fun h => absurd (by decide : (7 : Nat) ∈ [1, 2, 3, 4, 5, 6, 7]) h⟩
+    | _ + 8, hr => cases hr
   -- The values the entry blocks read.
   have hbl : block < 2 ^ 64 := lt_of_lt_of_le hb (Nat.pow_le_pow_right (by decide) (by omega))
   have hsi : env.regs .rsi = BitVec.ofNat 64 layer := by
@@ -351,8 +390,8 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     (BitVec.ofNat_add _ _).symm
   have hlbl : Kraken.label! twiddleLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
   rw [hlbl]
-  refine exec_then_ro (b0_in_code.trans hp.1 (by simp [b0])) q0.run hwf
-    (fun _ h => by rw [q0_exit] at h; cases h) hm fun s0 hm0' hpc0 => ?_
+  refine exec_atR hU.lift hin (b0_in_code.trans hp.1 (by simp [b0])) q0.run hwf
+    (fun _ h => by rw [q0_exit] at h; cases h) rfl hm fun s0 hm0' hpc0 => ?_
   rw [q0_exit] at hpc0
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc0
   have hpc0 : s0.pc = Host.addrOf (k + b4Offset) := by
@@ -360,7 +399,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · exact hp.label label_1_at
     · exfalso; simp [BitVec.ult, hdx] at hc; omega
   -- `b4`: no carry in the row's end.
-  refine Twiddle.exec_at_ro (b4_in_code.trans hp.1 (by simp [b4])) q4.run hwf
+  refine exec_atR hU.lift hin (b4_in_code.trans hp.1 (by simp [b4])) q4.run hwf
     (fun _ h => by rw [q4_exit] at h; cases h) hpc0 (by rw [q0_after]; exact hm0') fun s4 hm4 hpc4 => ?_
   rw [q4_exit] at hpc4
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc4
@@ -372,7 +411,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       exact hc (by push_cast; omega)
     · rw [Nat.add_assoc, b4_next]
   -- `b5`: the row ends within the evaluations.
-  refine Twiddle.exec_at_ro (b5_in_code.trans hp.1 (by simp [b5])) q5.run hwf
+  refine exec_atR hU.lift hin (b5_in_code.trans hp.1 (by simp [b5])) q5.run hwf
     (fun _ h => by rw [q5_exit] at h; cases h) hpc4 (by rw [q4_after]; exact hm4) fun s5 hm5 hpc5 => ?_
   rw [q5_exit] at hpc5
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc5
@@ -384,7 +423,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       exact hc.2 (congrArg _ (by omega))
     · rw [Nat.add_assoc, b5_next]
   -- `b6`: `layer + 1` is not zero.
-  refine Twiddle.exec_at_ro (b6_in_code.trans hp.1 (by simp [b6])) q6.run hwf
+  refine exec_atR hU.lift hin (b6_in_code.trans hp.1 (by simp [b6])) q6.run hwf
     (fun _ h => by rw [q6_exit] at h; cases h) hpc5 (by rw [q5_after]; exact hm5) fun s6 hm6 hpc6 => ?_
   rw [q6_exit] at hpc6
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc6
@@ -398,7 +437,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       simp at this; omega
     · rw [Nat.add_assoc, b6_next]
   -- `b7`: `layer` is not zero.
-  refine Twiddle.exec_at_ro (b7_in_code.trans hp.1 (by simp [b7])) q7.run hwf
+  refine exec_atR hU.lift hin (b7_in_code.trans hp.1 (by simp [b7])) q7.run hwf
     (fun _ h => by rw [q7_exit] at h; cases h) hpc6 (by rw [q6_after]; exact hm6) fun s7 hm7 hpc7 => ?_
   rw [q7_exit] at hpc7
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc7
@@ -411,7 +450,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       simp at this; omega
     · rw [Nat.add_assoc, b7_next]
   -- `b8`, `b11`: `layer` is 4 or more, then 16 or more.
-  refine Twiddle.exec_at_ro (b8_in_code.trans hp.1 (by simp [b8])) q8.run hwf
+  refine exec_atR hU.lift hin (b8_in_code.trans hp.1 (by simp [b8])) q8.run hwf
     (fun _ h => by rw [q8_exit] at h; cases h) hpc7 (by rw [q7_after]; exact hm7) fun s8 hm8 hpc8 => ?_
   rw [q8_exit] at hpc8
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc8
@@ -419,7 +458,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     rw [hpc8]; split <;> rename_i hc
     · exact hp.label label_8_at
     · exfalso; simp [BitVec.ult, lenS_eval hsi (show 1 ≤ layer by omega)] at hc; omega
-  refine Twiddle.exec_at_ro (b11_in_code.trans hp.1 (by simp [b11])) q11.run hwf
+  refine exec_atR hU.lift hin (b11_in_code.trans hp.1 (by simp [b11])) q11.run hwf
     (fun _ h => by rw [q11_exit] at h; cases h) hpc8 (by rw [q8_after]; exact hm8) fun s11 hm11 hpc11 => ?_
   rw [q11_exit] at hpc11
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc11
@@ -428,7 +467,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · exact hp.label label_10_at
     · exfalso; simp [BitVec.ult, lenS_eval hsi (show 1 ≤ layer by omega)] at hc; omega
   -- `b13`: the 16-wide loop's set-up.
-  refine Twiddle.exec_at_ro (b13_in_code.trans hp.1 (by simp [b13])) q13.run hwf
+  refine exec_atR hU.lift hin (b13_in_code.trans hp.1 (by simp [b13])) q13.run hwf
     (fun _ h => by rw [q13_exit] at h; cases h) hpc11 (by rw [q11_after]; exact hm11) fun s13 hm13 hpc13 => ?_
   rw [q13_exit] at hpc13
   simp only [PcOk] at hpc13
@@ -450,6 +489,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     { hdim, hl, hb, h25, hend
       ks := ⟨hks.1, bytesAt_keep hout hf24 (by rw [Twiddle.length_flatMap_toBytes]; exact hks.1)
         (by rw [Twiddle.length_flatMap_toBytes]; exact ap24 hoffE.2) hks.2⟩
+      ntt := ⟨tb, hntt0⟩
       s24 := hs24
       s8 := hs8
       fmap := fun i hi => hm13.kept_ro hwf _ (hsmap i hi)
@@ -525,6 +565,12 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
         rfl
       i16 := rfl
       lt := by unfold n16; omega }
+
+/-- **`twiddle` from `2^24` on meets its contract.** -/
+theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat} (h24 : 2 ^ 24 ≤ block) :
+    Spec (Kraken.label! twiddleLabel)
+      (TwiddlePre dim layer block) (TwiddlePost dim layer block) :=
+  fun _ hpre => twiddle_slowR (hU := .step1) hp h24 hpre
 
 end
 

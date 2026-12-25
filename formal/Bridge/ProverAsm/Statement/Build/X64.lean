@@ -17,7 +17,9 @@ callees read of the pinned tier's read-only data (`formal/Bridge/rustc_prover/sh
 - `runRodata`: `witness::run`'s trampoline's and its `lanes` closure's, which the serial path calls directly;
 - `buildJobVtables`: the five jobs the build publishes, each with the trampoline its `call` slot holds;
 - `tableVtables`: the five `dyn Table` vtables of `tables::tables()`, each with the functions at its
-  `n_committed_columns` (`24`), `padding` (`40`) and `fill` (`48`) slots;
+  `count_columns` (`32`), `n_committed_columns` (`24`), `padding` (`40`) and `fill` (`48`) slots;
+- `layoutOfTables`: what `cpu::layout::layout_of`'s own code reads (its constants, `GLOBAL_COLUMN_BASES`, the
+  `is_xor` bytes, the slices the tables' `count_columns` return);
 - `tableFillTables`, `keccakPaddingTables`: what the tables' `fill` and `KeccakTable::padding` and their callees read
   (`clmul`'s and the `KECCAK` fill's constants, `F64::inv`'s, `FROBENIUS`, `verifier::keccak`'s word windows);
 - `tableFillVtables`: the jobs the tables' fills publish (`FillCtx::runs`' `for_each_chunk`), each with its trampoline;
@@ -64,6 +66,13 @@ def runRodata : List (Label × List UInt8) :=
 `usize`s), which the column fill indexes. -/
 def globalColumnBasesLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222"
 
+/-- What `tables::tables()` and its callers read beside the vtables: `GLOBAL_COLUMN_BASES` (`6, 21, 36, 44, 59,
+73`) and the `Arith` tables' `is_xor` bytes, `1` for `XOR` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.255`) and `0`
+for `MUL` (`.Lanon.d74135bdccc798679365a46b1d65ca28.126`), the `&dyn Table` data `tables()` hands out. -/
+def tablesDataTables : List (Label × List UInt8) :=
+  [(globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", [1]), (".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0])]
+
 /-- `Cell::UNWRITTEN`, 32 zero bytes (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.178`, assembly line 102660), whose
 address the memory image and the tables' fills take for a cell of no page. -/
 def unwrittenCellLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
@@ -72,12 +81,10 @@ def unwrittenCellTables : List (Label × List UInt8) := [(unwrittenCellLabel, Li
 /-- `prove_execution`'s constants in the build and the data it reads: `.LCPI325_0`, the reduction's nibble table
 (`vmovdqa`, 16-byte aligned, the serial `g_powers` path's multiplication by `g`); `.LCPI325_1`, the words `8, 0`
 (`vbroadcasti128`); `GLOBAL_COLUMN_BASES` (`6, 21, 36, 44, 59, 73`); the `Arith` tables' `is_xor` bytes, `1` for
-`XOR` and `0` for `MUL` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.255`, `.Lanon.d74135bdccc798679365a46b1d65ca28.126`);
-and `Cell::UNWRITTEN` (`unwrittenCellTables`). -/
+`XOR` and `0` for `MUL` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.255`, `.Lanon.d74135bdccc798679365a46b1d65ca28.126`)
+(`tablesDataTables`); and `Cell::UNWRITTEN` (`unwrittenCellTables`). -/
 def buildTables : List (Label × List UInt8) :=
-  [(".LCPI325_0", nibbleReduceBytes), (".LCPI325_1", wordBytes 8 ++ List.replicate 8 0),
-    (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap wordBytes),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", [1]), (".Lanon.d74135bdccc798679365a46b1d65ca28.126", [0])] ++
+  [(".LCPI325_0", nibbleReduceBytes), (".LCPI325_1", wordBytes 8 ++ List.replicate 8 0)] ++ tablesDataTables ++
     unwrittenCellTables
 
 /-! ## The jobs' vtables -/
@@ -111,16 +118,20 @@ def buildJobVtables : List (Label × Label) :=
 
 /-! ## The tables' vtables -/
 
-/-- The offsets of `Table::n_committed_columns`, `Table::padding` and `Table::fill` in a `dyn Table` vtable, after
-the drop, size and alignment words and `count_columns` (`32`), which the build does not call. -/
+/-- The offsets of `Table::n_committed_columns`, `Table::count_columns`, `Table::padding` and `Table::fill` in a
+`dyn Table` vtable, after the drop, size and alignment words. The build calls all but `count_columns`, which
+`layout_of` calls. -/
 def tableNCommitted : Nat := 24
+def tableCountColumns : Nat := 32
 def tablePadding : Nat := 40
 def tableFill : Nat := 48
 
-/-- A `dyn Table` vtable: its label and the functions at its `n_committed_columns`, `padding` and `fill` slots. -/
+/-- A `dyn Table` vtable: its label and the functions at its `n_committed_columns`, `count_columns`, `padding` and
+`fill` slots. -/
 structure TableVtable where
   vtable : Label
   nCommitted : Label
+  countColumns : Label
   padding : Label
   fill : Label
 
@@ -131,6 +142,7 @@ def arithVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.256"
 def arithVtable : TableVtable where
   vtable := arithVtableLabel
   nCommitted := "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table19n_committed_columns"
+  countColumns := "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table13count_columns"
   padding := "_RNvYNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tables5ArithNtB4_5Table7paddingB6_"
   fill := "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table4fill"
 
@@ -141,6 +153,7 @@ def setVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.258"
 def setVtable : TableVtable where
   vtable := setVtableLabel
   nCommitted := "_RNvXs0_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_8SetTableNtB5_5Table19n_committed_columns"
+  countColumns := "_RNvXs0_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_8SetTableNtB5_5Table13count_columns"
   padding := "_RNvYNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tables8SetTableNtB4_5Table7paddingB6_"
   fill := "_RNvXs0_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_8SetTableNtB5_5Table4fill"
 
@@ -151,6 +164,7 @@ def derefVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.259"
 def derefVtable : TableVtable where
   vtable := derefVtableLabel
   nCommitted := "_RNvXs1_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_10DerefTableNtB5_5Table19n_committed_columns"
+  countColumns := "_RNvXs1_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_10DerefTableNtB5_5Table13count_columns"
   padding := "_RNvYNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tables10DerefTableNtB4_5Table7paddingB6_"
   fill := "_RNvXs1_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_10DerefTableNtB5_5Table4fill"
 
@@ -161,6 +175,7 @@ def jumpVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.260"
 def jumpVtable : TableVtable where
   vtable := jumpVtableLabel
   nCommitted := "_RNvXs2_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_9JumpTableNtB5_5Table19n_committed_columns"
+  countColumns := "_RNvXs2_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_9JumpTableNtB5_5Table13count_columns"
   padding := "_RNvYNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tables9JumpTableNtB4_5Table7paddingB6_"
   fill := "_RNvXs2_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_9JumpTableNtB5_5Table4fill"
 
@@ -171,6 +186,7 @@ def keccakVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.261"
 def keccakVtable : TableVtable where
   vtable := keccakVtableLabel
   nCommitted := "_RNvXs3_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_11KeccakTableNtB5_5Table19n_committed_columns"
+  countColumns := "_RNvXs3_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_11KeccakTableNtB5_5Table13count_columns"
   padding := "_RNvXs3_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_11KeccakTableNtB5_5Table7padding"
   fill := "_RNvXs3_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_11KeccakTableNtB5_5Table4fill"
 
@@ -183,6 +199,53 @@ def TableVtablesAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ v ∈ tableVtables, VtableSlotAt d (addrOf v.vtable) tableNCommitted (Kraken.label! v.nCommitted) ∧
     VtableSlotAt d (addrOf v.vtable) tablePadding (Kraken.label! v.padding) ∧
     VtableSlotAt d (addrOf v.vtable) tableFill (Kraken.label! v.fill)
+
+/-- The vtables of `tables()` hold their `count_columns` functions, which `layout_of` calls (assembly line 111507). -/
+def TableCountVtablesAt [Kraken.Labels] (d : DataMem) : Prop :=
+  ∀ v ∈ tableVtables, VtableSlotAt d (addrOf v.vtable) tableCountColumns (Kraken.label! v.countColumns)
+
+/-- The five distinct `dyn Table` vtables of `tables()` with their sizes, 56 bytes each (the pinned assembly's
+`.size .Lanon.fa7bb112913a791c48da4d7d7df50f96.256, 56`, and the same for `.258` to `.261`). -/
+def tableVtableSizes : List (Label × Nat) :=
+  [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56)
+
+/-! ## What `layout_of` reads -/
+
+/-- `cpu::layout::layout_of`'s constants (`.LCPI327_*`, assembly lines 110806 to 110957): `table_log_heights`'
+(`_0` to `_5`: the sign bits, the leading-zero nibble table and its mask, `64`, the de Bruijn-like byte table of the
+16-byte `vmovdqa`), `stacked_blocks`' and `column_kappas`' vector lanes (`_6` to `_17`) and `committed_lanes`' (`_18`
+to `_21`). -/
+def layoutOfConsts : List (Label × List UInt8) :=
+  [(".LCPI327_0", wordBytes 0x8000000000000000), (".LCPI327_1", wordBytes 0x8000000000000001),
+    (".LCPI327_2", [4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]),
+    (".LCPI327_3", List.replicate 32 15), (".LCPI327_4", wordBytes 64),
+    (".LCPI327_5", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
+    (".LCPI327_6", [28, 29, 30, 31].flatMap wordBytes), (".LCPI327_7", [24, 25, 26, 27].flatMap wordBytes),
+    (".LCPI327_8", [20, 21, 22, 23].flatMap wordBytes), (".LCPI327_9", [16, 17, 18, 19].flatMap wordBytes),
+    (".LCPI327_10", [12, 13, 14, 15].flatMap wordBytes), (".LCPI327_11", [8, 9, 10, 11].flatMap wordBytes),
+    (".LCPI327_12", [4, 5, 6, 7].flatMap wordBytes), (".LCPI327_13", [0, 1, 2, 3].flatMap wordBytes),
+    (".LCPI327_14", wordBytes 0x8000000000000049), (".LCPI327_15", wordBytes 0x8000000000000056),
+    (".LCPI327_16", wordBytes 0xffffffffffffff4d), (".LCPI327_17", wordBytes 0x7fffffffffffffa8),
+    (".LCPI327_18", (List.range 32).map fun i ↦ (32 - i).toUInt8), (".LCPI327_19", wordBytes 32),
+    (".LCPI327_20", wordBytes 63), (".LCPI327_21", wordBytes 1)]
+
+/-- The slices the tables' `count_columns` return, which `layout_of` reads word by word (assembly line 111528):
+`SetTable`'s `[6, 7]` (`.515`), `Arith`'s and `DerefTable`'s `[11, 12, 13, 14]` (`.517`), `JumpTable`'s
+`[8, 9, 10, 11]` (`.518`), `KeccakTable`'s `106` to `136` (`.519`). -/
+def countColumnsTables : List (Label × List UInt8) :=
+  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.515", [6, 7].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.517", [11, 12, 13, 14].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.518", [8, 9, 10, 11].flatMap wordBytes),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.519", (List.range 31).flatMap fun i ↦ wordBytes (106 + i).toUInt64)]
+
+/-- `cpu::layout::offset_coords`' constant (`.LCPI469_0`, assembly line 177969, read by `vmovaps`, 32-byte aligned):
+the words `8, 8, 0, 8`. -/
+def offsetCoordsTables : List (Label × List UInt8) := [(".LCPI469_0", [8, 8, 0, 8].flatMap wordBytes)]
+
+/-- What `layout_of`'s own code and its callees but `verifier::layout::tables` and `stack_offsets` read: its
+constants, `tables::tables()`' data, the `count_columns` slices and `offset_coords`' constant. -/
+def layoutOfTables : List (Label × List UInt8) :=
+  layoutOfConsts ++ tablesDataTables ++ countColumnsTables ++ offsetCoordsTables
 
 /-! ## What the tables' fills and paddings read -/
 

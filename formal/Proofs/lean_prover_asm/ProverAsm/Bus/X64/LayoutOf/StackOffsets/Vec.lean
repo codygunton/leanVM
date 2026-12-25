@@ -109,7 +109,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
         (g 29).toNat / 8 < (g' 29).toNat) ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st') ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') st := by
-  obtain ⟨hdf, h27, σ1, hbuf, j, hj16, hjlt, h29, h30, h31, h28, hlanes, hF⟩ := hA.p
+  obtain ⟨hdf, hhk, h27, σ1, hbuf, j, hj16, hjlt, h29, h30, h31, h28, hlanes, hF⟩ := hA.p
   have hn8 := len8 hpre
   have hn63 : 8 * sizes.length < 2 ^ 63 := (pre_parts hpre).2.2.2.2.2.2.1
   have h3 : (g 3).toNat = sizes.length := by
@@ -172,7 +172,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σVV) (ex := []) (B := v) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σVV (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 16, by omega, hlt, e29n, h30, h31,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 16, by omega, hlt, e29n, h30, h31,
         by show BinOp.apply .add .W64 (g 26) _ = g 26 + _; rw [add64]; rfl,
         fun l hl => ?_, hF'⟩, ?_⟩)
     · simp only [v, List.mem_singleton] at hq
@@ -200,7 +200,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩))))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -215,7 +215,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩))))
   · -- the scalar loop
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -240,7 +240,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σV1) (ex := []) (B := t1) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σV1 (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 16, by omega,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 16, by omega,
         by show (g 31).toNat = _; rw [h31]; omega,
         by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64 (g 31) (BitVec.ofNat 64 8)) =
           g 26 + g 31 * BitVec.ofNat 64 8; rw [add64, mul8],
@@ -280,7 +280,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σV4) (ex := []) (B := t4) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf σV4 (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 16, by omega, by omega,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, σ1, hbuf', j + 16, by omega, by omega,
         by show (g 31).toNat = _; rw [h31]; omega, mask4 h3 hn63,
         by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64 (g 31) (BitVec.ofNat 64 8)) =
           g 26 + g 31 * BitVec.ofNat 64 8; rw [add64, mul8],
