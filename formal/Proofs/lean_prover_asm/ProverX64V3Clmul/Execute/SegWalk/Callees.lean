@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverAsm.Model.Execute.Emit
+public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # `walk::<Segment>`'s callees without a contract elsewhere (x86-64)
@@ -25,10 +27,12 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 A function on the segment is a call on its machine (`SegCallPre`, `SegCallPost`,
 `Execute/SegWalk/Held.lean`) that steps the model's `SegMem GPow`. Each contract is a
 `SpecOrStop` over the stack `S` its proof needs; a panic or an allocation failure ends the run at a
-stop entry. The faults' bytes (`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3`
-`NotAGPower`, `5` `Witness`, `9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s
-`Ok` is the tag's niche `u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the
-fault at `24`, the pc (`u32`) at `96`.
+stop entry (`PlaceValueSpec`, which stops only on an allocation failure, is a `SpecOrAlloc`,
+`Statement/Prove.lean`'s, whose `SpecOrAlloc.orStop` makes it a `SpecOrStop`). The faults' bytes
+(`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3` `NotAGPower`, `5` `Witness`,
+`9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s `Ok` is the tag's niche
+`u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the fault at `24`, the pc
+(`u32`) at `96`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -38,8 +42,11 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute (lineTemplateLabel ErrBytesAt ErrConstsAt)
 open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue keccakFill placeFillsOf)
+open ProverAsm.Statement.Keccak (wordsBytes)
+open ProverAsm.Statement (TablesAt)
 open ProverAsm.Model.Segments (Segment SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Statement (SpecOrAlloc)
 
 @[expose] public section
 
@@ -378,27 +385,47 @@ def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `place_value`'s result's bytes (`(Vec<[u64; 2]>, [u64; 4])`). -/
 def placedBytes : Nat := 56
 
+/-- `place_value`'s constant pools (`.LCPI195_0` to `.LCPI195_5`), the lane indices and the
+shifts and masks of its fills' byte masks, which its entry loads whatever the cell. -/
+def placeValueTables : List (Label × List UInt8) :=
+  [(".LCPI195_0", wordsBytes [0, 1, 2, 3]), (".LCPI195_1", wordsBytes [56]),
+    (".LCPI195_2", wordsBytes [32]), (".LCPI195_3", wordsBytes [255]),
+    (".LCPI195_4", wordsBytes [16]), (".LCPI195_5", wordsBytes [4])]
+
+/-- The ranges `place_value` reads besides `prior`: the lanes (`200` bytes) and its pools. -/
+def placeValueReads [Kraken.Labels] (lanes : BitVec 64) : List Region :=
+  (lanes, 200) :: placeValueTables.map fun t ↦ (addrOf t.1, t.2.length)
+
 /-- **`place_value(out, prior, &lanes, o)`** (RDI, RSI:RDX, RCX, R8; `keccak.rs:153`), `o = 2 c`:
 the cells `placeValue` gives, a new `Vec<[u64; 2]>` at `out` (its block, if any, handed out and
 live), and the fills `[fill_b, part_b, part_a, fill_a]` (`keccak.rs:158-172`, `placeFillsOf`) at
-`out + 24`; memory changed only in the result, none of it the runtime's. A `prior` of another
-length than the placed cells' panics (a stop). (`walk::<Mem>`'s `KECCAK` copies the fills from
-`488(%rsp)`, its result's `24`, to `2176(%rsp)` for the row.) -/
+`out + 24`; memory changed only in the result, none of it the runtime's. (`walk::<Mem>`'s `KECCAK` copies the fills from `488(%rsp)`, its result's
+`24`, to `2176(%rsp)` for the row.)
+
+`prior` holds the placed cells, `(2 c + 35) >> 4` of them (`placed_cells`), so the length assert
+(`keccak.rs:155`) never fails; a failed allocation is a stop. The call reads `prior`, the lanes and
+its pools (`placeValueTables`, `TablesAt`), each `ReadOk` and apart from the result.
+`.LCPI195_0`, read by an aligned move, is 32-byte aligned (`tableAlign`). The run stops only where
+an allocation fails (`SpecOrAlloc`), and leaves the hole alone (`HoleKept`). -/
 def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (prior : List (K × K)) (lanes : KeccakState) (c : Fin 8),
-    SpecOrStop (Kraken.label! placeValueLabel)
+    SpecOrAlloc (Kraken.label! placeValueLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       OutOk σ m S (reg m .rdi) placedBytes ∧
       (reg m .rdx).toNat = prior.length ∧ LimbsAt m.dmem (reg m .rsi) prior ∧
       (∀ l (hl : l < 25), WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (8 * l)) 8 (lanes[l]'hl).toNat) ∧
-      (reg m .r8).toNat = 2 * c.val)
+      (reg m .r8).toNat = 2 * c.val ∧ prior.length = (2 * c.val + 35) / 16 ∧
+      ReadOk σ m S (reg m .rdi) (reg m .rsi, 16 * prior.length) ∧
+      (∀ r ∈ placeValueReads (reg m .rcx), ReadOk σ m S (reg m .rdi) r ∧
+        Apart (reg m .rdi) placedBytes r.1 r.2) ∧
+      TablesAt m S placeValueTables)
     (fun m m' ↦ m'.df = false ∧ ∃ (σ' : RtState) (hv : VecHdr), let ws := placeValue prior lanes c
       RtPost rt S σ σ' (InRange (reg m .rdi) placedBytes) m m' ∧
       NotOwned σ' [(reg m .rdi, placedBytes)] ∧ VecHdrAt m'.dmem (reg m .rdi) hv ws.length ∧
       LimbsAt m'.dmem hv.ptr ws ∧
       (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (24 + 8 * i)) 8
         (placeFillsOf prior (2 * c.val))[i].toNat) ∧
-      LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16))
+      LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16) ∧ HoleKept m m')
 
 end
 

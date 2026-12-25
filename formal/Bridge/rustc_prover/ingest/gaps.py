@@ -44,8 +44,9 @@ OUTSIDE = [
 ]
 # Component, phase, its roots (the functions whose demangled name starts with one of these, `<` aside), the outside
 # code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
-# calls through that outside code only, unless an earlier closure took them. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C14: the
+# calls through that outside code only (and a root in that outside code), unless an earlier closure took them. C13:
+# the verifier's code that `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and
+# their callees). C6: `isa::keccak::place_value`, which `walk`'s `KECCAK` calls for a placed write. C14: the
 # code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
@@ -55,6 +56,7 @@ OUTSIDE = [
 # a function of `RUNTIME_OWNED`.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C6", 2, ["isa::keccak::place_value"], ["rt:isa"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove",
                 "std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<[alloc::vec::Vec<verifier::"
                 "field::K>; 2]>>::initialize<<std::sync::once_lock::OnceLock<[alloc::vec::Vec<verifier::field::K>; 2]>>"
@@ -136,7 +138,7 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
         todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
-        for s in todo:
+        for s in todo:  # a root in that outside code (C6's `place_value`) is the closure's too
             if comp[s] in outside:
                 comp[s] = c
         while todo:
@@ -154,10 +156,11 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
     return comp
 
 
-def owner_frags(comp: str) -> list[str]:
-    """The path fragments that assign `comp`: its rule's, or its closure's outside code's (none for `rt`)."""
-    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ in o]
-    return [x for c, f in rules if c == comp for x in f]
+def owner_frags(comp: str) -> tuple[list[str], list[str]]:
+    """The path fragments that assign `comp`: its rules', then its closures' outside code's (none for `rt`)."""
+    rules = [x for c, _, f in RULES if c == comp for x in f]
+    outside = [x for c, _, _, o in CLOSURES if c == comp for o_, f in OUTSIDE if o_ in o for x in f]
+    return rules, outside
 
 
 # The contracts of the functions the ingested code calls but does not ingest (`callees.txt`), and the name of an entry
