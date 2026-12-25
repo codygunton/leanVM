@@ -37,18 +37,19 @@ theorem sort_steps {kq kd k3 k4 km : Nat}
   lazy := fun Sq hSq hqs hcpy => DriftSort.drift_spec hd (by omega) hSq (DriftSort.QuicksortSpec.le hqs 32)
     (fun _ => hqs) hcpy
 
-/-- **`quicksort`'s and `drift::sort`'s contracts from their code**, given `memcpy`'s with `1280`
-bytes of stack: `quicksort` for limits at most `L` with `2224 + 128 L` bytes of stack, eager
-`drift::sort` with `2096`, lazy `drift::sort` with `19168`. -/
-theorem sorts_code_spec {kq kd k3 k4 km : Nat}
+/-- **`quicksort`'s and `drift::sort`'s contracts from their code**, given `memcpy`'s with
+`Sc ≥ 1280` bytes of stack: `quicksort` for limits at most `L` with `Sc + 944 + 128 L` bytes of stack,
+eager `drift::sort` with `Sc + 816`, lazy `drift::sort` with `Sc + 17888`. -/
+theorem sorts_code_spec {kq kd k3 k4 km Sc : Nat}
     (hq : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code kq)
     (hd : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code kd)
     (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
-    (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hcpy : MemcpySpec 1280) :
-    (∀ L S, 2224 + 128 * L ≤ S → QuicksortSpec rt S L) ∧ (∀ S, 2096 ≤ S → DriftSortSpec rt S true) ∧
-      ∀ S, 19168 ≤ S → DriftSortSpec rt S false :=
-  sorts_spec (sort_steps hq hd h3 h4 hm) hcpy
+    (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hcpy : MemcpySpec Sc)
+    (hSc : 1280 ≤ Sc) :
+    (∀ L S, Sc + 944 + 128 * L ≤ S → QuicksortSpec rt S L) ∧ (∀ S, Sc + 816 ≤ S → DriftSortSpec rt S true) ∧
+      ∀ S, Sc + 17888 ≤ S → DriftSortSpec rt S false :=
+  sorts_spec (sort_steps hq hd h3 h4 hm) hcpy hSc
 
 end
 

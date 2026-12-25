@@ -9,7 +9,8 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Code
 `stackOffsets_code_spec`: `stackOffsets_spec'` with `driftsort_main`'s contract from its code
 (`DriftMain.driftsort_code_spec`). The allocator's contracts are taken at one budget `Sm`, the one
 `driftsort_main`'s own calls get; `stack_offsets`' calls, with more stack, get them by
-`MallocSpec.mono`, `CallocSpec.mono` and `FreeSpec.mono`.
+`MallocSpec.mono`, `CallocSpec.mono` and `FreeSpec.mono`. `memcpy`'s contract is taken at any
+budget `Sc ≥ 1280`.
 
 An allocator's contract with `S'` bytes of scratch gives the one with `S ≥ S'`: a caller with more
 stack meets the smaller precondition, and the postcondition's scratch stack grows. A block handed
@@ -83,12 +84,12 @@ theorem FreeSpec.mono (h : FreeSpec rt S') (hle : S' ≤ S) : FreeSpec rt S :=
       (fun ⟨h0, hp, hl⟩ => ⟨h0, RtPost.le hpre.1 hle hp, hl⟩)
       (fun ⟨h0, hp, hl⟩ => ⟨h0, RtPost.le hpre.1 hle hp, hl⟩), hk⟩, hdf'⟩
 
-variable {k ki kv kq kd k3 k4 km Sm : Nat}
+variable {k ki kv kq kd k3 k4 km Sc Sm : Nat}
 
 /-- **`stack_offsets` meets its contract**, with `insertion_sort_shift_left` and `driftsort_main`
 proved from their code (`Ins.insertion_spec`, `DriftMain.driftsort_code_spec`): the eight functions
 placed, the contracts of `malloc`, `calloc` and `free` with `Sm` bytes of stack and `memcpy`'s with
-`1280`, `23408` bytes of stack and `Sm + 4240`. -/
+`Sc ≥ 1280`, `Sc + 22128` bytes of stack and `Sm + 4240`. -/
 theorem stackOffsets_code_spec (hp : Placed code k)
     (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki)
     (hpv : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code kv)
@@ -98,10 +99,11 @@ theorem stackOffsets_code_spec (hp : Placed code k)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
     (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km)
     (hmal : MallocSpec rt Sm) (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm)
-    (hcpy : MemcpySpec 1280) (hSm : Sm + 4240 ≤ S) (hS : 23408 ≤ S) : StackOffsetsSpec rt S :=
+    (hcpy : MemcpySpec Sc) (hSc : 1280 ≤ Sc) (hSm : Sm + 4240 ≤ S)
+    (hS : Sc + 22128 ≤ S) : StackOffsetsSpec rt S :=
   stackOffsets_spec' (Sr := S - 80) hp hpi (MallocSpec.mono hmal (by omega))
     (CallocSpec.mono hcal (by omega)) (FreeSpec.mono hfree (by omega))
-    (DriftMain.driftsort_code_spec hpv hq hd h3 h4 hm hcpy hmal hfree (by omega) (by omega))
+    (DriftMain.driftsort_code_spec hpv hq hd h3 h4 hm hcpy hSc hmal hfree (by omega) (by omega))
     (by omega) (by omega)
 
 end

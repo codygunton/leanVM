@@ -12,7 +12,8 @@ contracts of `malloc`, `calloc`, `free` and of the sort's two entry points (`Ins
 table (`node`, `fact`), each step strictly decreasing `μ`: the cut's rank along the function, then a
 loop's progress (`prog`). `stackOffsets_spec'`: the same with `insertion_sort_shift_left`'s contract
 discharged by its proof (`Ins.insertion_spec`). `driftsort_main`'s is proved from its code in
-`DriftMain.driftsort_code_spec`, for `Sr ≥ 23328`.
+`DriftMain.driftsort_code_spec`, for `Sr ≥ Sc + 22048` with `memcpy`'s
+contract at `Sc`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
