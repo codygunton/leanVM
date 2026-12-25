@@ -426,7 +426,7 @@ theorem finishPre_inhabited :
       sfApart := fun tb _ _ b hb ↦ by simp [ASrc.sfBlk, wA, VecHdr.block] at hb
       chunkNe := fun _ ↦ nil0, chunkInj := fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _)
       bsOther := fun b hb ↦ by cases hb
-      rsB := fun _ ↦ nil0, vecB := fun _ ↦ nil0, srcB := fun _ ↦ nil0, offsB := nil0
+      rsB := fun _ ↦ nil0, vecB := fun _ ↦ nil0, srcB := fun _ ↦ nil0, offsB := fun _ ↦ nil0
       calm := fun q hq ↦ by
         have := reads_iff hq
         exact ⟨quiet (by omega) (by omega) (by omega) this.2.2.1 this.2.2.2.2, noReg q,

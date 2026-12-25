@@ -108,12 +108,12 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   op : ∀ j < L, WordAt d (outA base j + 32#64) 8 (A.op j).toNat
   ol : ∀ j < L, WordAt d (outA base j + 40#64) 8 (A.ol j)
   owords : OutWords A d base L
-  vecNw : ∀ tb : Tbl, ∀ j < L, NoWrap (A.cp tb j) (24 * A.nc tb j + 8)
+  vecNw : ∀ tb : Tbl, ∀ j < L, 0 < A.nc tb j → (A.cp tb j).toNat + 24 * A.nc tb j < 2 ^ 64
   tasks : ∀ tb : Tbl, 32 * (A.Q base L 0 tb).chunksBefore L < 2 ^ 62
   rowsLt : ∀ tb : Tbl, A.start tb + (A.Q base L 0 tb).rowsBefore L 0 < 2 ^ 62
   srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
-  offsB : ∀ j < L, ∃ b ∈ A.Bs, InBlock b (A.op j) (4 * A.ol j)
+  offsB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b (A.op j) (4 * A.ol j)
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
   noLive : ∀ q, (∃ tb : Tbl, InRange (rows + BitVec.ofNat 64 tb.H) 32 q ∨
       InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange it 1 q ∨ InRange cell 8 q ∨

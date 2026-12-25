@@ -87,11 +87,12 @@ structure PartsAt (fo : Nat) (Q : Parts) (d : DataMem) : Prop where
   cl : ∀ p < Q.P, ∀ c < Q.nc p, WordAt d (Q.vec p c + 16#64) 8 (Q.cl p c)
 
 /-- The parts' words do not wrap around, and the counts fit: the parts' entries end below `2^64`,
-and so do the tasks' bytes and the rows. -/
+and so do the tasks' bytes and the rows; a part's chunks' `Vec`s (for a part of one chunk or more)
+end below `2^64`. -/
 structure PartsFit (fo : Nat) (Q : Parts) (start : Nat) : Prop where
   ent : NoWrap Q.pp (24 * Q.P + 8)
   rs : ∀ p < Q.P, NoWrap (Q.rs p + BitVec.ofNat 64 (fo + 8)) 16
-  vec : ∀ p < Q.P, NoWrap (Q.cp p) (24 * Q.nc p + 8)
+  vec : ∀ p < Q.P, 0 < Q.nc p → (Q.cp p).toNat + 24 * Q.nc p < 2 ^ 64
   tasks : 32 * Q.chunksBefore Q.P < 2 ^ 62
   rows : start + Q.rowsBefore Q.P 0 < 2 ^ 64
 
@@ -1039,9 +1040,8 @@ end
 /-! ## The chunks' body -/
 
 theorem Parts.vec_toNat {Q : Parts} {fo start : Nat} (hf : PartsFit fo Q start) {p : Nat} (hp : p < Q.P)
-    {c : Nat} (hc : c ≤ Q.nc p) : (Q.vec p c).toNat = (Q.cp p).toNat + 24 * c := by
-  have := hf.vec p hp
-  unfold NoWrap at this
+    (hn : 0 < Q.nc p) {c : Nat} (hc : c ≤ Q.nc p) : (Q.vec p c).toNat = (Q.cp p).toNat + 24 * c := by
+  have := hf.vec p hp hn
   unfold Parts.vec
   rw [toNat_add_ofNat _ _ (by omega)]
 
@@ -1136,9 +1136,10 @@ theorem body_spec (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S :
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (hv.ptr + BitVec.ofNat 64 (32 * n), 32),
     (Q.vec p c + 16#64, 8)] with roRegions := [2] }
   have hvnw : NoWrap (Q.vec p c + 16#64) 8 := by
-    have := hf.vec p hpP
-    have e := Q.vec_toNat hf hpP (Nat.le_of_lt hcn)
-    unfold NoWrap at this ⊢
+    have hn : 0 < Q.nc p := Nat.lt_of_le_of_lt (Nat.zero_le _) hcn
+    have := hf.vec p hpP hn
+    have e := Q.vec_toNat hf hpP hn (Nat.le_of_lt hcn)
+    unfold NoWrap
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, toNat_add_ofNat _ _ (by omega)]
     omega
   have hwf : env.WFRo := by
@@ -1198,7 +1199,8 @@ theorem body_spec (t : Tbl) {k : Nat} (hp : Placed t.tseg k) {rt : Runtime} {S :
     constructor
     · intro e
       have := congrArg BitVec.toNat e
-      rw [Q.vec_toNat hf hpP (by omega), Q.vec_toNat hf hpP (Nat.le_refl _)] at this
+      have hn : 0 < Q.nc p := Nat.lt_of_le_of_lt (Nat.zero_le _) hcn
+      rw [Q.vec_toNat hf hpP hn (by omega), Q.vec_toNat hf hpP hn (Nat.le_refl _)] at this
       omega
     · intro e
       rw [e]

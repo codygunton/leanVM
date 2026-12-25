@@ -151,7 +151,9 @@ values `A`:
   sources' words and rows, the counts that fit;
 - the blocks: the `RowSet`'s and `Bs` live and nonempty, none `steps`' or holding a byte of a
   scratch's line, two tables' apart, a table's chunks distinct and not its buffer, `Bs` none of the
-  `RowSet`'s; each output's `RowSet` words, chunk `Vec`s, rows and offsets in a block of `Bs`;
+  `RowSet`'s; each output's `RowSet` words, chunk `Vec`s and rows in a block of `Bs`, its offsets
+  too for a table of a chunk or more (`offsB`; an empty `Vec`'s pointer is in no block), a table's
+  chunks' `Vec`s ending below `2 ^ 64` for one of a chunk or more (`vecNw`);
 - `Reads` `Calm`; the `RowSet`'s words, the vtables' slots, the statics, `IN_TASK`, `WORKER_ID`,
   `IN_TASK`'s TLS descriptor, the pool's memory and the workers' cells in no live block; the cells
   no GOT slot's; the `RowSet`'s words apart from the other fixed bytes; the vtables' slots and the
@@ -179,7 +181,7 @@ structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   nc : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 16)) 8 (A.nc tb j)
   cl : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, WordAt d ((A.Q base L 0 tb).vec j c + 16#64) 8 (A.cl tb j c)
   rsNw : ∀ tb : Tbl, ∀ j < L, NoWrap (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
-  vecNw : ∀ tb : Tbl, ∀ j < L, NoWrap (A.cp tb j) (24 * A.nc tb j + 8)
+  vecNw : ∀ tb : Tbl, ∀ j < L, 0 < A.nc tb j → (A.cp tb j).toNat + 24 * A.nc tb j < 2 ^ 64
   tasks : ∀ tb : Tbl, 32 * (A.Q base L 0 tb).chunksBefore L < 2 ^ 62
   rowsLt : ∀ tb : Tbl, A.start tb + (A.Q base L 0 tb).rowsBefore L 0 < 2 ^ 62
   srcW : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j,
@@ -199,7 +201,7 @@ structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   vecB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b ((A.Q base L 0 tb).vec j c + 8#64) 16
   srcB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs,
     InBlock b (A.src tb j c) (tb.kind.size * A.cl tb j c)
-  offsB : ∀ j < L, ∃ b ∈ A.Bs, InBlock b (A.op j) (4 * A.ol j)
+  offsB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b (A.op j) (4 * A.ol j)
   -- the bytes in no live block
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
   noLive : ∀ q, (∃ tb : Tbl, InRange (rows + BitVec.ofNat 64 tb.H) 32 q ∨
@@ -770,7 +772,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
         ⟨tb, j, hj, c, hc', .inl (inRange_add (by decide) (by omega))⟩)))))))) (ha.srcW tb j hj c hc')
       rows := fun tb j (hj : j < L) c (hc' : c < A.nc tb j) i (hi : i < A.cl tb j c) ↦ by
         obtain ⟨bs, hbs, hin⟩ := ha.srcB tb j hj c hc'
-        obtain ⟨bo, hbo, hino⟩ := ha.offsB j hj
+        obtain ⟨bo, hbo, hino⟩ := ha.offsB tb j hj c hc'
         have h63 := (hLA.2.2 _ (ha.live bs (List.mem_append_right _ hbs)).1).2.2.2
         have h63o := (hLA.2.2 _ (ha.live bo (List.mem_append_right _ hbo)).1).2.2.2
         exact Trace.Append.SrcRow.of_agree hj hc' hi
@@ -806,8 +808,8 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       srcB := fun tb j (hj : j < L) c (hc' : c < A.nc tb j) ↦ by
         obtain ⟨bb, hb, hin⟩ := ha.srcB tb j hj c hc'
         exact ⟨bb, List.mem_append_right _ hb, hin⟩
-      offsB := fun j (hj : j < L) ↦ by
-        obtain ⟨bb, hb, hin⟩ := ha.offsB j hj
+      offsB := fun tb j (hj : j < L) c (hc' : c < A.nc tb j) ↦ by
+        obtain ⟨bb, hb, hin⟩ := ha.offsB tb j hj c hc'
         exact ⟨bb, List.mem_append_right _ hb, hin⟩
       fixed := fun q (hq : _ ∨ _) ↦ by
         rcases hq with hq | ⟨hT, i, hi, hcell⟩

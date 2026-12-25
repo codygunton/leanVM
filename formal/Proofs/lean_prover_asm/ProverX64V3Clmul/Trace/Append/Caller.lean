@@ -177,7 +177,7 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   vecB : ∀ tb, ∀ p < C.P, ∀ c < C.nc tb p, ∃ b ∈ C.Bp, InBlock b ((C.Q tb).vec p c + 8#64) 16
   srcB : ∀ tb, ∀ p < C.P, ∀ c < C.nc tb p, ∃ b ∈ C.Bp,
     InBlock b (C.src tb p c) (tb.kind.size * C.cl tb p c)
-  offsB : ∀ p < C.P, ∃ b ∈ C.Bp, InBlock b (C.op p) (4 * C.ol p)
+  offsB : ∀ tb, ∀ p < C.P, ∀ c < C.nc tb p, ∃ b ∈ C.Bp, InBlock b (C.op p) (4 * C.ol p)
   -- the bytes in no live block
   fixed : ∀ q, C.Fixed m.dmem q ∨ C.Cells q → (m.dmem.get? q).isSome ∧ ¬ C.σ.own q ∧
     ¬ InLive C.σ q ∧ ¬ scratchRet m (S + 224) q ∧ GotApart q 1
@@ -449,7 +449,7 @@ theorem src_blk (tb : Tbl) {q : BitVec 64} (hq : SrcBytes tb.kind (C.Q tb) (C.sr
     exact ⟨b, hb, inBlock_inRange hin (h.blk_nw (h.blk_live (List.mem_append_right _ hb))) hq⟩
   · obtain ⟨b, hb, hin⟩ := h.srcB tb p hp c hc
     exact ⟨b, hb, inBlock_inRange hin (h.blk_nw (h.blk_live (List.mem_append_right _ hb))) hq⟩
-  · obtain ⟨b, hb, hin⟩ := h.offsB p hp
+  · obtain ⟨b, hb, hin⟩ := h.offsB tb p hp c hc
     exact ⟨b, hb, inBlock_inRange hin (h.blk_nw (h.blk_live (List.mem_append_right _ hb))) hq⟩
 
 /-- Chunk `c`'s pointer word is in the table's chunks' buffer. -/
@@ -641,8 +641,8 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           srcB := fun p hp c hc ↦ by
             obtain ⟨b, hb, hin⟩ := h.srcB tb p hp c hc
             exact ⟨b, hbd hb, hin, hother b hb⟩
-          offsB := fun p hp _ _ ↦ by
-            obtain ⟨b, hb, hin⟩ := h.offsB p hp
+          offsB := fun p hp c hc ↦ by
+            obtain ⟨b, hb, hin⟩ := h.offsB tb p hp c hc
             exact ⟨b, hbd hb, hin, hother b hb⟩ }
       pub := fun tb ↦
         { align := h.align
