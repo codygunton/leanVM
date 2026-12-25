@@ -294,7 +294,7 @@ theorem not_written {env : Env} {S' : SState} (hb : env.regions[0]? = some (fb m
 /-- **The entry**: `n < 16` meets the contract through `fill_eq_doubling`, the asserts stop, and
 `n ≥ 16` reaches `malloc` for `low` (`AtLow`). -/
 theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hdk : DfKept) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
     (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
     Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
@@ -451,8 +451,8 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine df_then hdk (FillDbl.fill_eq_doubling_spec hpF r d hfill) fun st' ⟨hpc', hrsp', hpost⟩
-      hdf' ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
+    refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
+      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
         rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by omega)] at hin

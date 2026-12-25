@@ -31,7 +31,8 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **A call to `twiddle`** from a cut `A` with `R14`'s regions to `B`, its result RAX in ghost `j`:
 `twiddle(self, L, blk)`, `B`'s facts given. -/
-theorem tw_call (htw : TwiddleSpec) (h : OctPre S a m0) (hS : 1600 ≤ S)
+theorem tw_call {tr : StepRel} [hU : OctRun tr S a m0] (htw : TwiddleIn tr hU.Rd hU.Wr) (h : OctPre S a m0)
+    (hS : 1600 ≤ S)
     {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH A P g st) (hb0 : OctBase S a m0 st.data)
     (hG : G11 a m0 g) (hAR : A.rs = rs14) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
@@ -47,7 +48,7 @@ theorem tw_call (htw : TwiddleSpec) (h : OctPre S a m0) (hS : 1600 ≤ S)
     (hQ : ∀ (d2 : MachineData) (g2 : Nat → BitVec 64), OctBase S a m0 d2 → G11 a m0 g2 →
       (∀ i, i ≠ j → g2 i = gOf σ (A.envAt k g st.data) i) →
       g2 j = (twiddleOf a.N L blk).lane.toBitVec → Q g2 d2) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (Out 1384 S m0) NoH B Q g' s) st1 := by
+    Eventually tr (fun s => ∃ g', At2 k m0 48 (Out 1384 S m0) NoH B Q g' s) st1 := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi

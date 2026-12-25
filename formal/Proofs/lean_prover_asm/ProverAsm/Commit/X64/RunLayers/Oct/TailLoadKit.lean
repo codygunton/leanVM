@@ -195,7 +195,8 @@ theorem bhalf_facts (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2} {Out' : B
   · exact al_half hBrs hL hch hsrc q hq
 
 /-- **A load's leaf calls `memcpy` for half-row `k'`** into the buffer, on to `cL s k'`. -/
-theorem to_cL {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S) (h : OctPre S a m0)
+theorem to_cL {tr : StepRel} [hU : OctRun tr S a m0] {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm)
+    (hSm : Sm + 1464 ≤ S) (h : OctPre S a m0)
     (hS : 1600 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {s : Bool} {k' : Nat}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
     (hb : OctBase S a m0 st.data) {L : List (Nat × Nat)}
@@ -224,7 +225,7 @@ theorem to_cL {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S) (h : OctP
       inRow a.shape a.src (k' / 2) i + BitVec.ofNat 64 (8 * (c + 4 * (k' % 2))))
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n - (c + 4 * (k' % 2)))))
     (hpos : c + 4 * (k' % 2) < a.n) (hle : a.n ≤ c + 4 * (k' % 2) + 4) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k')
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k')
       (PL S a m0 s k') g' st' ∧ g' 57 = g 57) st1 := by
   let E := A.envAt k g st.data
   have hRE : E.regions = R14 a m0 ++ L.map fun p => (g p.1, p.2) := hR
@@ -238,7 +239,7 @@ theorem to_cL {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S) (h : OctP
     hrsi hrdx (fun t ht u hu => hzw t ht u hu)
     (Q := fun g' d => PL S a m0 s k' g' d ∧ g' 57 = g 57)
     (j := k' / 2) (l := c + 4 * (k' % 2)) (r := a.n - (c + 4 * (k' % 2))) ht.2.1 (by simp; omega)
-    hrows (by omega) (by omega) (by omega) (by simp; omega) hsrc hlen fun d2 hb2 hrows2 hbuf => ?_).mono
+    hrows (by omega) (by omega) (by omega) (by simp; omega) hsrc hlen fun d2 hb2 hrows2 hbuf => ?_).monoR
     fun _ hs => Lone.At2.split hs
   refine ⟨⟨i, c, ht.keep rfl (keys200 hk) hb2, hev, fun h1 => ?_, hrows2, hlanes, fun t ht4 htn => ?_⟩,
     hlow 57 (by omega)⟩
@@ -290,10 +291,11 @@ def AfterL (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (k' : Nat) (B
 /-- **A load's walk**: its leaves refuted for the counts `R`, or `ldLive`'s: the `memcpy` of the next
 half-row (the counts past `Rn`, `hN`'s facts) or the schedule's inputs `B` (the counts past `Re`,
 `hE`'s). -/
-theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem ld_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) {cs : List Nat} {lv : List Leaf}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hin : A.In hU.Rd hU.Wr g) {cs : List Nat} {lv : List Leaf}
     (hw : run code jtT cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
     {σN σE : List (Nat × Sym)} {src len : Sym} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB A lf.stop &&
@@ -322,14 +324,14 @@ theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
       c + 4 * (k' % 2) < a.n ∧ a.n ≤ c + 4 * (k' % 2) + 4)
     (hE : a.n - c ∉ Re → c < a.n ∧
       LanesG a.shape m0.dmem i c a.n 200 (gOf σE (A.envAt k g st.data)) (halfL 16)) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s k' B g) st := by
+    Eventually tr (AfterL k S a m0 s k' B g) st := by
   have hv := ht.reads
   have hnz := ht.nz h
   have hc32 := tail_c32 h ht.2.1 ht.2.2.1
   have hd' : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
     fun x hx => (hd x hx).elim (fun hx => .inr (frames_scr (R := R14 a m0) h hS rfl rfl
       (E := A.envAt k g st.data) hR (lim := frD) (by decide) x hx)) .inl
-  refine At2.walkT hp hA hw (dead := fun lf => Dead s R lf.conds) hchk
+  refine At2.walkT hU.lift hp hA hin hw (dead := fun lf => Dead s R lf.conds) hchk
     (fun lf _ hdd => unreached (A := tA s) hdd hr hv (nzOf_ok hnz) hc32)
     fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
   have hnot : ∀ {R' : List Nat}, Dead s R' lf.conds = true → a.n - c ∉ R' :=
@@ -341,7 +343,7 @@ theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
     obtain ⟨hk16, hev, hodd, hlanes, hsrc, hlen, hpos, hle⟩ := hN (hnot hdn)
     exact (to_cL hmc hSm h hS hA hb hR hnout hd' hm hpc hok hcov hkN (hB (hnot hdn))
       (Sy := lf.S) (by unfold bufCall at hbc ⊢; exact hbc) ht hrows hk16 hev hodd hlanes hsrc hlen
-      hpos hle).mono fun _ h => .inl ⟨hk16, h⟩
+      hpos hle).monoR fun _ h => .inl ⟨hk16, h⟩
   · rw [beq_iff_eq.mp hst] at hpc
     obtain ⟨hcn, hlanes⟩ := hE (hnot hde)
     exact .done _ (.inr (to_in h hS hA hb hG hR hd hBrs hBal hBbd hm hpc hok hcov hkE ht hrows hcn
@@ -363,6 +365,20 @@ theorem len_eval {s : Bool} {g : Nat → BitVec 64} {d : MachineData} {i c : Nat
   · show E.vars 114 = _
     rw [hE, (hv 114 _ rfl).2]
     simp [Aff.val]
+
+/-- What a walk from a loads' cut with the rows' first halves at lane `c` accesses is within `Rd` and `Wr`. -/
+theorem in_ld {tr : StepRel} [hU : OctRun tr S a m0] (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s : Bool}
+    (hrs : A.rs = rs14 ++ tlX s) (hro : A.ro = tlRo s) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hG : G11 a m0 g)
+    {i c : Nat} (hi : i < a.e) (hc : c + 4 ≤ a.n) (hch : ChunkG a g i c) (hsrc : s = true → SrcG a g i c) :
+    A.In hU.Rd hU.Wr g :=
+  rows_in (b0 := 94) (w := 4) (s := s) h hS R14_ok (rsX_R (B := A.toCut) hrs hA.fixed.base_eq
+    ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) (nR := 14) rfl (by rw [hro]; cases s <;> decide) hi hc
+    (by decide) (by
+      rw [hro]
+      change ∀ x ∈ (tlX s).zipIdx, x.1.2 = 8 * 4 ∧ x.1.1 = 94 + x.2 ∧ (x.2 < 8 ∨
+        (s = true ∧ 8 ≤ x.2 ∧ x.2 < 2 * 8 ∧ 14 + x.2 ∈ tlRo s))
+      cases s <;> decide) hch hsrc
 
 /-- A loads' cut with `R14`'s regions: their facts for `ld_step`. -/
 theorem regs14 (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} (hrs : A.rs = rs14)
@@ -413,7 +429,8 @@ theorem regsH (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s : Bool} (hrs :
 
 /-- **A load's walk from `cL s k`, `k` even** (`r < 4`): half-row `k` from the buffer, `k + 1` past
 `n`; then the `memcpy` of half-row `k + 2` (`k < 14`) or the schedule's inputs (`k = 14`). -/
-theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cLe_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk14 : kk ≤ 14)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
@@ -426,7 +443,7 @@ theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
     (hhalf : halfL (kk + 2) = halfL kk ++ [(0, kk / 2, 0), (0, kk / 2, 1)])
     (hsv : ∀ t < 4, sv σ (gh 200 0 (kk / 2) 0 t) = .load 4 (40 + 8 * t) 8)
     (hkσ : ∀ q ∈ σ, 200 + 4 * kk ≤ q.1) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s k' (c1982 s) g) st := by
+    Eventually tr (AfterL k S a m0 s k' (c1982 s) g) st := by
   obtain ⟨i, c, ht, hev, -, hrows, hlanes, hbuf⟩ := hA.p
   obtain ⟨hcn, hnc⟩ := hev hk2
   have hb : OctBase S a m0 st.data := ht.1.1.1.1.1.1.1
@@ -447,7 +464,8 @@ theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
         show (sv σ _).eval E = _
         rw [hk2, hsv t ht]
     rwa [hk2] at this
-  refine ld_step hp hmc hSm h hS hA hw hchk rfl rfl rfl hb hG hR hnout
+  refine ld_step hp hmc hSm h hS hA
+    (in14 h hS (by simp [cL, hk2]) (by simp [cL, hk2, roL]) hA hG) hw hchk rfl rfl rfl hb hG hR hnout
     (fun x hx => .inl (hdir ▸ hx)) ht hrows (by simp; omega) hσ hσ ?_ ?_ ?_
   · intro hn d2 hb2 _
     rcases Nat.lt_or_ge kk 14 with h6 | h6
@@ -482,7 +500,8 @@ theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
 /-- **A load's walk from `cL s k`, `k` odd** (`r > 4`): half-row `k` from the buffer; then the next
 row's first half loaded whole and the `memcpy` of its second (`k < 15`), or the schedule's inputs
 `c2937` (`k = 15`). -/
-theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cLo_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk15 : kk ≤ 15)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
@@ -497,7 +516,7 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
     (hsv : ∀ t < 4, sv σ (gh 200 0 (kk / 2) 1 t) = .load 4 (40 + 8 * t) 8)
     (hsw : kk < 15 → ∀ t < 4, sv σ (gh 200 0 (kk / 2 + 1) 0 t) = .load (ldReg s (kk / 2 + 1)) (8 * t) 8)
     (hkσ : ∀ q ∈ σ, 200 + 4 * kk ≤ q.1) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s k' (c2937 s) g) st := by
+    Eventually tr (AfterL k S a m0 s k' (c2937 s) g) st := by
   obtain ⟨i, c, ht, -, hodd, hrows, hlanes, hbuf⟩ := hA.p
   obtain ⟨hc4, hch, hsrc⟩ := hodd hk2
   have hb : OctBase S a m0 st.data := ht.1.1.1.1.1.1.1
@@ -521,7 +540,9 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
         show (sv σ _).eval E = _
         rw [hk2, hsv t ht]
     rwa [hk2] at this
-  refine ld_step hp hmc hSm h hS hA hw hchk rfl rfl rfl hb hG hR hnout hd ht hrows
+  refine ld_step hp hmc hSm h hS hA
+    (in_ld h hS (by simp [cL, hk2]) (by simp [cL, hk2]) hA hG ht.2.1
+      (by omega) hch hsrc) hw hchk rfl rfl rfl hb hG hR hnout hd ht hrows
     (by simp; omega) hσ hσ ?_ ?_ ?_
   · intro hn d2 hb2 hk
     rcases Nat.lt_or_ge kk 15 with h6 | h6
@@ -564,7 +585,8 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
 /-- **The first whole load's walk** (`cW`, `r ≥ 4`): with `r = 4` the schedule's inputs, the first
 halves loaded whole and the second past `n`; with `r > 4` row `0`'s first half loaded whole and the
 `memcpy` of its second. -/
-theorem cW_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cW_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cW s) (PW S a m0 s) g st) {cs : List Nat}
     {lv : List Leaf} (hw : run code jtT cs (cW s).i (cW s).S = some lv)
@@ -575,7 +597,7 @@ theorem cW_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
     (hsN : ∀ t < 4, sv σN (gh 200 0 0 0 t) = .load (ldReg s 0) (8 * t) 8)
     (hsE : ∀ j < 8, ∀ t < 4, sv σE (gh 200 0 j 0 t) = .load (ldReg s j) (8 * t) 8)
     (hkN : ∀ q ∈ σN, 200 ≤ q.1) (hkE : ∀ q ∈ σE, 200 ≤ q.1) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s 1 (c1982 s) g) st := by
+    Eventually tr (AfterL k S a m0 s 1 (c1982 s) g) st := by
   obtain ⟨i, c, ht, hc4, hch, hsrc, hrows⟩ := hA.p
   have hb : OctBase S a m0 st.data := ht.1.1.1.1.1.1.1
   have hG : G11 a m0 g := ht.1.1.1.1.1.1.2
@@ -589,7 +611,8 @@ theorem cW_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm 
         m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 x) := fun p len hs =>
     src_same h hS hA (fun x hx => (hd x hx).elim (fun hx => .inr (frames_scr (R := R14 a m0) h hS
       rfl rfl (E := E) hR (lim := frD) (by decide) x hx)) .inl) hs
-  refine ld_step hp hmc hSm h hS hA hw hchk rfl rfl rfl hb hG hR hnout hd ht hrows
+  refine ld_step hp hmc hSm h hS hA
+    (in_ld h hS rfl rfl hA hG ht.2.1 hc4 hch hsrc) hw hchk rfl rfl rfl hb hG hR hnout hd ht hrows
     (by simp; omega) hkN hkE ?_ ?_ ?_
   · intro hn d2 hb2 hk
     have hlow : ∀ j < 200, gOf σN E j = g j := fun j hj => gOf_below hj hkN

@@ -53,7 +53,9 @@ zeroes the buffer's 32 bytes, then `memcpy` copies `L ≤ 32` bytes at `x`, off 
 `B`'s new regions, aliases and bounds given its base and that memory stays mapped; its facts given
 the block as before the call
 and the buffer: the bytes at `x` before the call, then zeros. -/
-theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S)
+theorem memcpy_to_buf {tr : StepRel} {sr : Option (BitVec 64)}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) sr m0]
+    {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
@@ -81,6 +83,7 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ 
     {x : BitVec 64} {L : Nat} (hL0 : 0 < L) (hL : L ≤ 32) (hxw : x.toNat + L ≤ 2 ^ 64)
     (hxm : Mapped m0.dmem x L)
     (hxo : x.toNat + L ≤ (rspOf m0).toNat - S ∨ (rspOf m0).toNat + 8 ≤ x.toNat)
+    (hxr : ∀ q, InRange x L q → hU.Rd q)
     (hsrc : src.eval (A.envAt k g st.data) = x)
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 L)
     (hQ : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 →
@@ -89,7 +92,7 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ 
       (∀ i < 32, d2.dmem.get? (fBase fsz m0 + BitVec.ofNat 64 (bo + i)) =
         if i < L then st1.data.dmem.get? (x + BitVec.ofNat 64 i) else some 0) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a))
         B Q g' s) st1 := by
   let E := A.envAt k g st.data
@@ -138,7 +141,17 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ 
     · unfold NoWrap; omega
     · unfold Apart; omega
     · unfold Apart; omega
-  refine Eventually.mono (hA.call (B := B) hm hpc hmc hPc hBi (σ := σ) (res := []) (resM := [])
+  have hRd : ∀ q, InRange (NativeRustcX64.reg st1.data .rsi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+      scratchRet st1.data Sm q → hU.Rd q := fun q hq => hq.elim (fun hq => hxr q (by rwa [hrsi1, hrdx1] at hq))
+    fun hq => hU.foot.sub _ (hU.foot.stk _ (scratchRet_call h hS hrsp1 hSm hq))
+  have hWr : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+      scratch st1.data Sm q → hU.Wr q := fun q hq => hq.elim (fun hq => by
+      rw [hrdi1, hrdx1, inRange_iff (by omega), hdt] at hq
+      rw [show q = fBase fsz m0 + BitVec.ofNat 64 (q.toNat - (fBase fsz m0).toNat) from
+        BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)]
+      exact frame_in h hS (by omega))
+    fun hq => hU.foot.stk _ (scratch_callRet h hS hrsp1 hSm hq)
+  refine Eventually.monoR (hA.callR (B := B) hm hpc hmc ⟨hPc, hRd, hWr⟩ hBi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := [(4, bo, bo + 32)]) (cp := [])
     (Rc := fun x => scratch st1.data Sm x) hok fun st2 hq => ?_) fun s hs => ⟨_, hs⟩
   obtain ⟨⟨⟨d, ⟨-, hby, hsa, hsv⟩, hsd⟩, hkept⟩, hdf2⟩ := hq
@@ -216,7 +229,9 @@ theorem inRange_dst (h : pre S a m0) {o L : Nat} (hL0 : 0 < L) (hoL : o + L ≤ 
 from a cut whose regions are neither outer memory's stack part nor the destination: `memcpy` copies
 `L ≤ 32` bytes of the buffer to the block at `o`. `B`'s new regions, aliases and bounds given its
 base; its facts given the block after the call. -/
-theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S)
+theorem memcpy_to_blk {tr : StepRel} {sr : Option (BitVec 64)}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) sr m0]
+    {Sm : Nat} (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
@@ -248,7 +263,7 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ 
         if o ≤ i ∧ i < o + L then st1.data.dmem.get? (fBase fsz m0 + BitVec.ofNat 64 (bo + (i - o)))
         else st1.data.dmem.get? (blk a + BitVec.ofNat 64 i)) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a))
         B Q g' s) st1 := by
   let E := A.envAt k g st.data
@@ -300,7 +315,20 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ 
     · unfold NoWrap; omega
     · unfold Apart; omega
     · unfold Apart; omega
-  refine Eventually.mono (hA.call (B := B) hm hpc hmc hPc hBi (σ := σ) (res := []) (resM := [])
+  have hRd : ∀ q, InRange (NativeRustcX64.reg st1.data .rsi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+      scratchRet st1.data Sm q → hU.Rd q := fun q hq => hU.foot.sub _ (hq.elim (fun hq => by
+      rw [hrsi1, hrdx1, inRange_iff (by omega), hdt] at hq
+      rw [show q = fBase fsz m0 + BitVec.ofNat 64 (q.toNat - (fBase fsz m0).toNat) from
+        BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)]
+      exact frame_in h hS (by omega))
+    fun hq => hU.foot.stk _ (scratchRet_call h hS hrsp1 hSm hq))
+  have hWr : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+      scratch st1.data Sm q → hU.Wr q := fun q hq => hq.elim (fun hq => hU.foot.blk q (by
+      rw [hrdi1, hrdx1, inRange_iff (by omega), hst] at hq
+      rw [inRange_iff hnwb]
+      omega))
+    fun hq => hU.foot.stk _ (scratch_callRet h hS hrsp1 hSm hq)
+  refine Eventually.monoR (hA.callR (B := B) hm hpc hmc ⟨hPc, hRd, hWr⟩ hBi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := []) (cp := [])
     (Rc := fun x => scratch st1.data Sm x ∨ InRange (blk a + BitVec.ofNat 64 o) L x) hok
     fun st2 hq => ?_)

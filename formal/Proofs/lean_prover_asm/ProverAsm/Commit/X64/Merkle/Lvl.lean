@@ -241,19 +241,20 @@ theorem apart_new [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {G : 
 
 omit [Host] in
 /-- **`calloc`'s block**: the runtime after the call, its live blocks kept, and the block zero or a
-zero block the run allocated, apart from every block live before the call. -/
+zero block the run allocated, aligned as `calloc`'s (`MallocAligned`) and apart from every block live before the
+call. -/
 theorem cal_of [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
     (hf : RtF rt σ0 m0 σ d1.dmem) (hk : Kept m0.dmem d1.dmem)
     (hal : Allocated rt Srt σ σ' d1 d2 p n (MallocAligned n))
     (hz : p ≠ 0 → n < 2 ^ 64 ∧ BytesAt d2.dmem p (List.replicate n 0)) (hn : 0 < n) :
     RtF rt σ0 m0 σ' d2.dmem ∧ KeepsLive σ σ' ∧
-      (p = 0 ∨ (Blk σ0 m0 σ' p n ∧ BytesAt d2.dmem p (List.replicate n 0) ∧
+      (p = 0 ∨ (Blk σ0 m0 σ' p n ∧ MallocAligned n p ∧ BytesAt d2.dmem p (List.replicate n 0) ∧
         ∀ b nb, (b, nb) ∈ σ.live → 0 < nb → NoWrap b nb → Apart p n b nb)) := by
-  rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, -, hlive⟩
+  rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, hma, hlive⟩
   · exact ⟨rtF_post hf hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive), keeps_eq hlive, .inl h0⟩
   · have hblk := blk_alloc hf hk hH hn hlive
     exact ⟨rtF_post hf hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk), keeps_cons hlive,
-      .inr ⟨hblk, (hz hne).2, fun _ _ hb hnb hw => apart_new hH (fun _ h => h) hn hf hb hnb hw⟩⟩
+      .inr ⟨hblk, hma, (hz hne).2, fun _ _ hb hnb hw => apart_new hH (fun _ h => h) hn hf hb hnb hw⟩⟩
 
 omit [Host] in
 /-- The frame's offset `40` is 16-aligned (the entry RSP is 8 above a multiple of 16). -/

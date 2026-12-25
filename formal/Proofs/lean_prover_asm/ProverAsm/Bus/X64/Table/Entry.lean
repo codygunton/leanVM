@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.TableSumcheckProve
-open ProverAsm.Bus.X64.Products (Out rsp_sub_toNat stack_mapped and_mask_lt)
+open ProverAsm.Bus.X64.Products (rsp_sub_toNat stack_mapped and_mask_lt)
 
 set_option Elab.async false
 

@@ -66,10 +66,11 @@ def After109 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul loop's row head.** -/
-theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem c109_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) :
-    Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st := by
+    Eventually tr (After109 k S a m0 (μHead a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, hrow, hrows⟩ := hA.p
   obtain ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩ := hmul
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -113,9 +114,9 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w109
+      Eventually tr (After109 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
+    (stop_fin hp h hS hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  refine At2.walkR hU.lift hp hA (in13 h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w109
     ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
@@ -164,7 +165,7 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : S
       (fun d2 x hx => .inl (covered_all (gC_gok _ _ _ _ _) c109_168 hx))
       (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i hi))
       hrs hrd hrsi hrdx z109_168 hj hmul hrow htw hm4 hr hsrc (by show g 45 = _; rw [h45])
-      (fun d2 => ?_) (fun d2 => rfl)).mono fun _ ⟨g', hA', h30⟩ => .inr (.inr (.inr ⟨g', hA', by
+      (fun d2 => ?_) (fun d2 => rfl)).monoR fun _ ⟨g', hA', h30⟩ => .inr (.inr (.inr ⟨g', hA', by
         unfold μTail μHead
         exact rowM_same h30 (by omega) (by omega)⟩))
     show BinOp.apply .add .W64 (g 47) (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g 30) (g 31))

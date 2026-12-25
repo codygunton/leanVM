@@ -229,9 +229,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `cL` to the climb's first level**: a cut tree climbs; under any step relation that takes the steps within `absorb`'s accesses. -/
+/-- **From `cL` to the climb's first level**: a cut tree climbs; under any step relation that takes the steps within
+`absorb`'s accesses after the claim. -/
 theorem cI0_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
@@ -254,7 +256,7 @@ theorem cI0_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have l320 := load_mineB hrt hS hA hDB hb1 hnwP (o := 320) (by omega) (.inr (by omega)) u320
     (p_mine8 h (by omega))
   have hcut8 : st.cut ≤ 8 := (apre_flags h).1
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inC h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wL ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an uncut tree does not climb
@@ -306,13 +308,16 @@ theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s)
       s0 :=
-  cI0_stepR lift_step1 hp h hS hA
+  cI0_stepR liftC_step1 hp h hS hA
 
 /-- **A level of chunk `k`'s climb**: from `cI`, `hash_many_from_state_uninit` of level `t`'s nodes into
-the other half of the scratch, to `cK` with level `t + 1`; under any step relation that takes the steps within `absorb`'s accesses. -/
+the other half of the scratch, to `cK` with level `t + 1`; under any step relation that takes the steps within
+`absorb`'s accesses after the claim. -/
 theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManyR σ0 S m0 st np first xs tr Sh) {kc t : Nat}
+    (hlift : LiftC S m0 st np first xs tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManyR S m0 st np first xs tr Sh)
+    {kc t : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0) :
@@ -336,7 +341,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have hDB : DirtyB fsz 328 288 312 cI = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  refine At2.walkR hlift hp hA (cut_in h hS hA rfl rfl rfl) (cuts := cuts) (jt := jumpTable code) wI ⟨rfl, trivial⟩
+  refine At2.walkR hlift hp hA (cut_inC h hS hA rfl rfl rfl) (cuts := cuts) (jt := jumpTable code) wI ⟨rfl, trivial⟩
     ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eK_ww
   have hso := hm.sameOutside_within hA.wf eK_ww96
@@ -383,13 +388,13 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   -- the call's accesses, within `absorb`'s
   have h16 : 16480 ≤ fsz + 8 := Nat.le_of_ble_eq_true rfl
-  have hwr : ∀ q, hashManyWr Sh s1.data q → absorbWr σ0 S m0 st np first xs q := by
+  have hwr : ∀ q, hashManyWr Sh s1.data q → claimedWr S m0 st np first xs q := by
     intro q hq
     rcases hq with hq | hq
     · exact .inl (callee_stack hrt hSh hrsp hq).1
     · rw [hr8, hr9] at hq
       exact .inl (frame_scratch_of hrt hS (by have := (hY q hq).1; omega) (by have := (hY q hq).2; omega))
-  have hrd : ∀ q, hashManyRd Sh s1.data q → absorbRd σ0 S m0 st np first xs q := by
+  have hrd : ∀ q, hashManyRd Sh s1.data q → claimedRd S m0 st np first xs q := by
     intro q hq
     rcases hq with hq | hq | hq | hq | hq
     · exact .inl (hwr q hq)
@@ -402,7 +407,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     · obtain ⟨t, ht, hq⟩ := hq
       obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
       exact .inr (.inr (.inr (.inl ⟨_, List.mem_map.mpr ⟨t', List.mem_cons_of_mem _ ht', rfl⟩, hq⟩)))
-    · exact .inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩))))
+    · exact .inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩)))
   refine Eventually.monoR (At2.callR hA hm hpc hspec ⟨hPc, hrd, hwr⟩ rfl (B := cK) (σ := σK) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t)
@@ -467,7 +472,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s)
       s0 :=
-  cK_stepR lift_step1 hp h hS hSh hspec.toAbsorbR hA
+  cK_stepR liftC_step1 hp h hS hSh hspec.toAbsorbR hA
 
 /-- **The climb's next level**: from `cK` after level `t`, below the cut, to `cI` with level `t + 1`. -/
 theorem cI_next {tr : MachineState → (MachineState → Prop) → Prop} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)

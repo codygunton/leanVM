@@ -18,12 +18,17 @@ the closure's `call_mut` slot (`claimOnceSlot`) and the GOT slots of `memcpy`, `
 holds a flag or a counter: `absorb` accesses its block's flag only by its `xchgb` (`cX_xchg`), outside these
 sets, and the counters not at all.
 
-The step lemmas of `absorb` hold under any step relation `tr` that takes every step reading only `absorbRd`
-and writing only `absorbWr` (`Lift`), each callee meeting its contract under `tr` when called within them
-(`OnceR`, `LeafR`, `HashManyR`, `MemcpyR`): under `step1` (`lift_step1`, the `toR` of each contract) they are
-the old lemmas, under `SegStepIn` within larger sets (`lift_segIn`) the confined ones (`Absorb/In.lean`).
+After the claim's `xchgb` the call accesses less (`claimedWr`, `claimedRd`): the `OnceLock` is initialized, so it
+writes only its stack and the band, and it allocates nothing. No byte of the runtime's memory is in these sets.
 
-- `cut_inRo`, `cut_in`: every cut's regions are within the sets (coverage), the builder read-only. The cuts
+The step lemmas of `absorb` up to the claim hold under any step relation `tr` that takes every step reading only
+`leadRd` and writing only its stack (`LiftL`), those after it under any that takes the steps within `claimedRd`
+and `claimedWr` (`LiftC`), each callee meeting its contract under `tr` when called within them (`OnceR`; `LeafR`,
+`HashManyR`, `MemcpyR`): under `step1` (`lift_step1`, `liftC_step1`, the `toR` of each contract) they are the old
+lemmas, under `SegStepIn` within larger sets (`lift_segIn`, `liftC_segIn`) the confined ones (`Absorb/In.lean`).
+
+- `cut_inRo`, `cut_in`, `cut_inC`, `cut_inL`: every cut's regions are within the sets (coverage), the builder
+  read-only. The cuts
   up to the claim's initialization (`entry`, `c4`, `c8`) hold the builder writable for `OnceLock::initialize`;
   their walks are re-run with it read-only (`runRo`, `At2.walkRo`), so they write none of it;
 - `At2.callSR`: `At2.callS` under any step relation.
@@ -67,14 +72,67 @@ def absorbRd [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : 
     InRange (reg m0 .rdx) (8 * xs.length) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨
     InRange claimOnceSlot.1 8 q ∨ ∃ l ∈ absorbGotRd, InRange (gotAddr l) 8 q
 
+/-- **What `absorb`'s own code reads up to the claim** besides its stack, the only memory it writes there: the builder
+and `memcpy`'s GOT slot (saved in the frame). -/
+def leadRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m0 S q ∨ InRange (reg m0 .rdi) builderBytes q ∨ InRange (gotAddr "memcpy") 8 q
+
+/-- **What `absorb` writes after the claim of its block**: its stack and the block's band of the nodes. -/
+def claimedWr (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K)
+    (q : BitVec 64) : Prop :=
+  scratchRet m0 S q ∨ bandAt st np first xs q
+
+/-- The GOT slots `absorb`'s callees read after the claim. -/
+abbrev claimedGotRd : List Label := ["memcpy", "memset"]
+
+/-- **What `absorb` reads after the claim of its block**: what it writes there, the builder, the rows, the tables and
+the GOT slots. -/
+def claimedRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
+    (xs : List K) (q : BitVec 64) : Prop :=
+  claimedWr S m0 st np first xs q ∨ InRange (reg m0 .rdi) builderBytes q ∨
+    InRange (reg m0 .rdx) (8 * xs.length) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨
+    ∃ l ∈ claimedGotRd, InRange (gotAddr l) 8 q
+
 section
 variable [Host] {σ0 : RtState} {S : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
   {xs : List K}
+
+/-- A step relation `tr` that takes every step reading only `claimedRd` and writing only `claimedWr`. -/
+abbrev LiftC (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K)
+    (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
+  ∀ s P, step1Acc (claimedRd S m0 st np first xs) (claimedWr S m0 st np first xs) Host.exe s P → tr s P
+
+/-- `step1` takes every step within `absorb`'s accesses after the claim. -/
+theorem liftC_step1 : LiftC S m0 st np first xs (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
+
+/-- `SegStepIn` within sets holding `absorb`'s accesses after the claim takes every step within them. -/
+theorem liftC_segIn {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) : LiftC S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) :=
+  fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- A step relation `tr` that takes every step reading only `absorbRd` and writing only `absorbWr`. -/
 abbrev Lift (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
     (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
   ∀ s P, step1Acc (absorbRd σ0 S m0 st np first xs) (absorbWr σ0 S m0 st np first xs) Host.exe s P → tr s P
+
+/-- A step relation `tr` that takes every step reading only `leadRd` and writing only the stack: `absorb`'s own steps
+up to the claim. -/
+abbrev LiftL (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
+  ∀ s P, step1Acc (leadRd S m0) (scratchRet m0 S) Host.exe s P → tr s P
+
+/-- A step relation for all of `absorb`'s accesses is one for its own steps up to the claim. -/
+theorem Lift.lead {tr : MachineState → (MachineState → Prop) → Prop} (h : Lift σ0 S m0 st np first xs tr) :
+    LiftL S m0 tr := fun s P hs ↦ h s P (Kraken.Effects.AllAcc.mono
+  (fun _ hq ↦ hq.elim (fun hq ↦ .inl (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ .inr (.inl hq))
+    fun hq ↦ .inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, hq⟩))))) (fun _ hq ↦ .inl hq) hs)
+
+/-- `step1` takes every step within `leadRd` and the stack. -/
+theorem liftL_step1 : LiftL S m0 (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
+
+/-- `SegStepIn` within sets holding `leadRd` and the stack takes every step within them. -/
+theorem liftL_segIn {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, leadRd S m0 q → Rd q)
+    (hWr : ∀ q, scratchRet m0 S q → Wr q) : LiftL S m0 (SegStepIn Host.exe rt Rd Wr) :=
+  fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `step1` takes every step within `absorb`'s accesses. -/
 theorem lift_step1 : Lift σ0 S m0 st np first xs (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
@@ -107,29 +165,29 @@ def OnceR (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Buil
     Eventually tr (fun s ↦ RetOf (OnceInitPost rt Sr σ0 n none) m s ∨ AtStop s)
       ⟨m, Kraken.label! onceInitLabel⟩
 
-/-- **`LeafHasher::hash`'s contract under `tr`**, called within `absorb`'s accesses. -/
-def LeafR (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
+/-- **`LeafHasher::hash`'s contract under `tr`**, called within `absorb`'s accesses after the claim. -/
+def LeafR (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
     (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) (Sl : Nat) : Prop :=
   SpecR tr (Kraken.label! leafHashSym)
-    (fun m ↦ LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → absorbRd σ0 S m0 st np first xs q) ∧
-      ∀ q, LeafHash.leafHashWr Sl m q → absorbWr σ0 S m0 st np first xs q)
+    (fun m ↦ LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → claimedRd S m0 st np first xs q) ∧
+      ∀ q, LeafHash.leafHashWr Sl m q → claimedWr S m0 st np first xs q)
     (LeafHashPost Sl)
 
-/-- **`hash_many_from_state_uninit`'s contract under `tr`**, called within `absorb`'s accesses. -/
-def HashManyR (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
+/-- **`hash_many_from_state_uninit`'s contract under `tr`**, called within `absorb`'s accesses after the claim. -/
+def HashManyR (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
     (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) (Sh : Nat) : Prop :=
   SpecR tr (Kraken.label! hashManySym)
-    (fun m ↦ HashManyPre Sh m ∧ (∀ q, hashManyRd Sh m q → absorbRd σ0 S m0 st np first xs q) ∧
-      ∀ q, hashManyWr Sh m q → absorbWr σ0 S m0 st np first xs q)
+    (fun m ↦ HashManyPre Sh m ∧ (∀ q, hashManyRd Sh m q → claimedRd S m0 st np first xs q) ∧
+      ∀ q, hashManyWr Sh m q → claimedWr S m0 st np first xs q)
     (HashManyPost Sh)
 
-/-- **`memcpy`'s contract under `tr`**, called within `absorb`'s accesses. -/
-def MemcpyR (σ0 : RtState) (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
+/-- **`memcpy`'s contract under `tr`**, called within `absorb`'s accesses after the claim. -/
+def MemcpyR (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat)
     (xs : List K) (tr : MachineState → (MachineState → Prop) → Prop) (Sm : Nat) : Prop :=
   SpecR tr (Kraken.label! "memcpy")
     (fun m ↦ MemcpyPre m ∧ StackOk m Sm ∧ m.df = false ∧
-      (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → absorbRd σ0 S m0 st np first xs q) ∧
-      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → absorbWr σ0 S m0 st np first xs q)
+      (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → claimedRd S m0 st np first xs q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → claimedWr S m0 st np first xs q)
     (fun m m' ↦ UpToScratch Sm MemcpyPost m m' ∧ m'.df = false)
 
 variable {rt : Runtime}
@@ -139,29 +197,29 @@ theorem _root_.ProverAsm.Contract.Commit.Merkle.OnceInitSpec.toR {Sr : Nat} (h :
   fun n m hm _ _ ↦ h σ0 n none m hm
 
 theorem _root_.ProverAsm.Statement.Keccak.LeafHashSpec.toR {Sl : Nat} (h : LeafHashSpec Sl) :
-    LeafR σ0 S m0 st np first xs (step1 Host.exe) Sl :=
+    LeafR S m0 st np first xs (step1 Host.exe) Sl :=
   fun m hm ↦ h m hm.1
 
 theorem _root_.ProverAsm.Statement.Keccak.HashManySpec.toAbsorbR {Sh : Nat} (h : HashManySpec Sh) :
-    HashManyR σ0 S m0 st np first xs (step1 Host.exe) Sh :=
+    HashManyR S m0 st np first xs (step1 Host.exe) Sh :=
   fun m hm ↦ h m hm.1
 
 theorem _root_.ProverAsm.Runtime.MemcpySpec.toR {Sm : Nat} (h : MemcpySpec Sm) :
-    MemcpyR σ0 S m0 st np first xs (step1 Host.exe) Sm :=
+    MemcpyR S m0 st np first xs (step1 Host.exe) Sm :=
   fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
 /-- `hash_many_from_state_uninit`'s confined contract under `SegStepIn` within sets holding `absorb`'s
-accesses. -/
+accesses after the claim. -/
 theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toAbsorbR {Rd Wr : BitVec 64 → Prop}
-    (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q) (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q)
-    {Sh : Nat} (h : HashManySpecIn Sh) : HashManyR σ0 S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sh :=
+    (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q) (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q)
+    {Sh : Nat} (h : HashManySpecIn Sh) : HashManyR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sh :=
   fun m ⟨hm, h1, h2⟩ ↦ (h.specR (rt := rt) m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩).of_imp
     fun _ _ h ↦ .inl h
 
-/-- `memcpy`, one `LeafCallIn` step, under `SegStepIn` within sets holding `absorb`'s accesses. -/
-theorem memcpyR_segIn {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) {Sm : Nat} :
-    MemcpyR σ0 S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sm :=
+/-- `memcpy`, one `LeafCallIn` step, under `SegStepIn` within sets holding `absorb`'s accesses after the claim. -/
+theorem memcpyR_segIn {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sm : Nat} :
+    MemcpyR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sm :=
   fun m ⟨h1, h2, h3, h4, h5⟩ ↦ (memcpy_specR (rt := rt) (Rd := Rd) (Wr := Wr) m
     ⟨h1, h2, h3, fun q hq ↦ hRd q (h4 q hq), fun q hq ↦ hWr q (h5 q hq)⟩).of_imp fun _ _ h ↦ .inl h
 
@@ -220,6 +278,77 @@ theorem cut_inRo (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨.inr (.inr (.inr (.inr (.inr ⟨"memcpy", by decide, inRange_base_add hi⟩)))),
+      fun h ↦ (h (by simp)).elim⟩
+  | _ + 3, hb => simp at hb
+
+/-- **Coverage before the claim**: at a cut whose regions are `rs3`, the builder and the slot read-only, each region is
+within `leadRd`, and the frame, the one writable region, on the stack. -/
+theorem cut_inLRo (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {X : BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3)
+    (hl : A.S.labels.lookup (gotLabel "memcpy") = some 2) :
+    Cut.In (leadRd S m0) (scratchRet m0 S) { A.toCut with ro := [1, 2] } g := by
+  intro r b n hb i hi
+  change (A.regions g)[r]? = some (b, n) at hb
+  have hreg : A.regions g =
+      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] :=
+    rs3_regions hA hrs hl (d := s.data)
+  rw [hreg] at hb
+  match r, hb with
+  | 0, hb =>
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hs := frame_scratchRet h hS hi
+    exact ⟨.inl hs, fun _ ↦ hs⟩
+  | 1, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨.inr (.inl (inRange_base_add hi)), fun h ↦ (h (by simp)).elim⟩
+  | 2, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨.inr (.inr (inRange_base_add hi)),
+      fun h ↦ (h (by simp)).elim⟩
+  | _ + 3, hb => simp at hb
+
+/-- **Coverage before the claim** at a cut whose builder and slot are read-only (`cut_inLRo`). -/
+theorem cut_inL (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {X : BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3) (hro : A.ro = [1, 2])
+    (hl : A.S.labels.lookup (gotLabel "memcpy") = some 2) :
+    A.In (leadRd S m0) (scratchRet m0 S) g := by
+  intro r b n hb i hi
+  rw [hro]
+  exact cut_inLRo h hS hA hrs hl r b n hb i hi
+
+/-- **Coverage after the claim**: at a cut whose regions are `rs3`, the builder and the slot read-only, each region is
+within `absorb`'s accesses after the claim. -/
+theorem cut_inC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {X : BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {s : MachineState} (hA : AtF k m0 fsz σ0 S X A P g s) (hrs : A.rs = rs3) (hro : A.ro = [1, 2])
+    (hl : A.S.labels.lookup (gotLabel "memcpy") = some 2) :
+    A.In (claimedRd S m0 st np first xs) (claimedWr S m0 st np first xs) g := by
+  intro r b n hb i hi
+  rw [hro]
+  change (A.regions g)[r]? = some (b, n) at hb
+  have hreg : A.regions g =
+      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] :=
+    rs3_regions hA hrs hl (d := s.data)
+  rw [hreg] at hb
+  match r, hb with
+  | 0, hb =>
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hs := frame_scratchRet h hS hi
+    exact ⟨.inl (.inl hs), fun _ ↦ .inl hs⟩
+  | 1, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨.inr (.inl (inRange_base_add hi)), fun h ↦ (h (by simp)).elim⟩
+  | 2, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨.inr (.inr (.inr (.inr ⟨"memcpy", by decide, inRange_base_add hi⟩))),
       fun h ↦ (h (by simp)).elim⟩
   | _ + 3, hb => simp at hb
 

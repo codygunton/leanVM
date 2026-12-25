@@ -180,32 +180,6 @@ theorem Call.DoneAt.step (h : Pre c)
     exact keep q (hn _ fun h' ↦ inX q (.inl h')) (hn _ fun h' ↦ inX q (.inr (.inl h'))) hW
       (fun i hi ↦ hn _ fun hc ↦ ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hc⟩)))), cellNL i hi q hc⟩)
       (hn _ fun h' ↦ inX q (.inr (.inr h')))
-  -- a block new and kept at the end was at the head
-  have nlTrans : ∀ q, NewLive c.σ σ' c.T c.sc.lines lines' q → NewLive c.σ σc c.T c.sc.lines lines q := by
-    rintro q ⟨b, hb, hold, hnl', hin⟩
-    by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)
-    · exact ⟨b, hbc.1, hold, hbc.2, hin⟩
-    · exfalso
-      have hnew : b ∉ σc.live ∨ ∃ i < c.T, b = lineBlock (lines i) := by
-        by_cases h1 : b ∈ σc.live
-        · exact .inr (Classical.byContradiction fun hn ↦ hbc ⟨h1, fun i hi he ↦ hn ⟨i, hi, he⟩⟩)
-        · exact .inl h1
-      rcases hNL b hb hnew with h2 | ⟨i, hi, he⟩
-      · exact absurd h2 List.not_mem_nil
-      · exact hnl' i hi he
-  refine ⟨⟨e, hD', hSame, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, ?_⟩
-  · have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr (.inl h1))
-    have hq : ¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∨ NewLive c.σ σc c.T c.sc.lines lines p := by
-      by_cases h1 : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p
-      · exact .inr (nlTrans p (Classical.byContradiction fun h2 ↦ hp (.inl ⟨h1, h2⟩)))
-      · exact .inl h1
-    rw [stOf p hW hq, hSO p ?_]
-    rintro (⟨h1, h2⟩ | h1 | h1)
-    · rcases hq with h3 | h3
-      · exact h3 h1
-      · exact h2 h3
-    · exact hW h1
-    · exact hp (.inr (.inr h1))
   -- the job's heap: its bytes and its blocks' kept but for `transform`'s writes, which it ignores
   have jEq : ∀ q, c.J q → d1.dmem.get? q = d0.dmem.get? q := fun q hq ↦
     keep q (fun hs' ↦ hsJ q (scratch_ret hs') hq) (fun hpm ↦ hDRJ q (.inl (hD.2.2.2.1 q hpm)) hq)
@@ -227,7 +201,7 @@ theorem Call.DoneAt.step (h : Pre c)
     · exact not_isNone_of_isSome hm h1
     · exact (hoff q hq).2.2 i hi (.inr h1)
   obtain ⟨dm, hdm⟩ := exists_mix hk c.Wr
-  have h1 : c.H dm = c.H d1.dmem := hHI _ _ fun p hp ↦ by
+  have h1' : c.H dm = c.H d1.dmem := hHI _ _ fun p hp ↦ by
     rw [hdm]
     split
     · next hw => exact absurd (wr_tw hw) hp
@@ -240,11 +214,39 @@ theorem Call.DoneAt.step (h : Pre c)
       rcases hp with hj | ⟨b, hb, hin⟩
       · exact (jEq p hj).symm
       · exact (blkEq b hb p hin hw).symm
+  -- a block new and kept at the end was at the head
+  have nlTrans : ∀ q, NewLive c.σ σ' c.T c.sc.lines lines' q → NewLive c.σ σc c.T c.sc.lines lines q := by
+    rintro q ⟨b, hb, hold, hnl', hin⟩
+    by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)
+    · exact ⟨b, hbc.1, hold, hbc.2, hin⟩
+    · exfalso
+      have hnew : b ∉ σc.live ∨ ∃ i < c.T, b = lineBlock (lines i) := by
+        by_cases h1 : b ∈ σc.live
+        · exact .inr (Classical.byContradiction fun hn ↦ hbc ⟨h1, fun i hi he ↦ hn ⟨i, hi, he⟩⟩)
+        · exact .inl h1
+      rcases hNL b hb hnew with h2 | ⟨i, hi, he⟩
+      · exact absurd h2 List.not_mem_nil
+      · exact hnl' i hi he
+  refine ⟨⟨e, hD', hSame, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, ?_⟩
+  · have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr (.inl h1))
+    have hq : ¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∨
+        (NewLive c.σ σc c.T c.sc.lines lines p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d0.dmem p) := by
+      by_cases h1 : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p
+      · obtain ⟨h3, b, hb, hin⟩ := Classical.byContradiction fun h2 ↦ hp (.inl ⟨h1, h2⟩)
+        exact .inr ⟨nlTrans p h3, b, h2.trans h1' ▸ hb, hin⟩
+      · exact .inl h1
+    rw [stOf p hW (hq.imp_right And.left), hSO p ?_]
+    rintro (⟨h1, h2⟩ | h1 | h1)
+    · rcases hq with h3 | h3
+      · exact h3 h1
+      · exact h2 h3
+    · exact hW h1
+    · exact hp (.inr (.inr h1))
   refine ⟨fun b hb ↦ ?_, fun b hb q hq hpm ↦ ?_⟩
   swap
-  · rw [← h1, ← h2] at hb
+  · rw [← h1', ← h2] at hb
     exact hJH.2 b hb q hq (hD2.2.2.2.1 q hpm)
-  rw [← h1, ← h2] at hb
+  rw [← h1', ← h2] at hb
   obtain ⟨hlive, hoff⟩ := hJH.1 b hb
   have nrtB : ∀ q, InRange b.1 b.2 q → ¬ RtMem σc c.T lines d0.dmem q := by
     rintro q hq (h3 | h3 | ⟨i, hi, h3⟩)

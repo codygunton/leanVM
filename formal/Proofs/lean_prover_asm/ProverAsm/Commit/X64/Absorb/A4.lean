@@ -52,7 +52,7 @@ within `absorb`'s accesses. The shape checks' panics are unreachable: `n = 2^kb`
 `w4P147`, a row longer than the rows), `n >> cut = 2^(kb - cut) > 0` (`w4P308`), `n` whole chunks of
 `min(n, 256)` (`wD144P`, `wD58P`). -/
 theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftL S m0 tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0)
     {kb : Nat} (hfit : MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
@@ -165,7 +165,7 @@ theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (lim := limF) hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_cov h)) .inr)
       (hP8 hm hw hmul hc)⟩
-  have hin := cut_inRo h hS hA rfl rfl
+  have hin := cut_inLRo h hS hA rfl rfl
   refine At2.walkRo hlift hp hA (by decide) hin (cuts := cuts) (jt := jumpTable code) (w4Ro.trans w4)
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨_, hcP, _⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨_, hcP, _⟩ => ?_,
@@ -290,7 +290,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s)
       s0 :=
-  c4_stepR lift_step1 hp h hS hA0 hfit
+  c4_stepR liftL_step1 hp h hS hA0 hfit
 
 end
 

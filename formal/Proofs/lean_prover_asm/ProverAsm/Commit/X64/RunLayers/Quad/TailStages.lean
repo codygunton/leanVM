@@ -37,10 +37,11 @@ theorem tw_test {x : BitVec 64} {b : Bool}
 
 set_option maxHeartbeats 1000000 in
 /-- **The first stage** (`c1043`). -/
-theorem c1043_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c1043_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1043 s) (P1043 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c1098 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c1098 s)
       (PSt L1 S a m0 s) g' st' ∧ g' 41 = g 41) st := by
   obtain ⟨i, c, ht, hcn, hrows, hl⟩ := hA.p
   have leaf : ∀ {mul : Bool} {Sy : SState} {st' : MachineState},
@@ -56,22 +57,25 @@ theorem c1043_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s
         (lan1 mul) fun g' d ht' hr hl' _ => ⟨i, c, ht', hcn, hr, hl'⟩)
   cases s with
   | true =>
-    refine At2.walk hp hA (jt := jumpTable code) w1043s ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+      (jt := jumpTable code) w1043s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1043sk v1043sk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1043sm v1043sm fun h => absurd h (by decide)),
       trivial⟩
   | false =>
-    refine At2.walk hp hA (jt := jumpTable code) w1043n ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+      (jt := jumpTable code) w1043n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1043nk v1043nk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1043nm v1043nm fun h => absurd h (by decide)),
       trivial⟩
 
 set_option maxHeartbeats 1000000 in
 /-- **The second stage** (`c1098`). -/
-theorem c1098_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c1098_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1098 s) (PSt L1 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c1145 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c1145 s)
       (PSt L2 S a m0 s) g' st' ∧ g' 41 = g 41) st := by
   obtain ⟨i, c, ht, hcn, hrows, hl⟩ := hA.p
   have leaf : ∀ {mul : Bool} {Sy : SState} {st' : MachineState},
@@ -87,22 +91,25 @@ theorem c1098_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s
         (lan2 mul) fun g' d ht' hr hl' _ => ⟨i, c, ht', hcn, hr, hl'⟩)
   cases s with
   | true =>
-    refine At2.walk hp hA (jt := jumpTable code) w1098s ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+      (jt := jumpTable code) w1098s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1098sk v1098sk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1098sm v1098sm fun h => absurd h (by decide)),
       trivial⟩
   | false =>
-    refine At2.walk hp hA (jt := jumpTable code) w1098n ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+      (jt := jumpTable code) w1098n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1098nk v1098nk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1098nm v1098nm fun h => absurd h (by decide)),
       trivial⟩
 
 set_option maxHeartbeats 1000000 in
 /-- **The third stage** (`c1145`): on to the outputs, with `r ≥ 4` the rows' first halves. -/
-theorem c1145_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c1145_step {tr : StepRel} [hU : QuadRun tr S a m0] (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1145 s) (PSt L2 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterSt k S a m0 (c1181 s) (P1181 S a m0 s) g) st := by
+    Eventually tr (AfterSt k S a m0 (c1181 s) (P1181 S a m0 s) g) st := by
   obtain ⟨i, c, ht, hcn, hrows, hl⟩ := hA.p
   obtain ⟨_, _, k3, k3B, hchB⟩ := keys_st false
   obtain ⟨_, _, k3', k3B', hchB'⟩ := keys_st true
@@ -133,13 +140,15 @@ theorem c1145_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s
   · have hb : true = true ↔ c + 4 ≤ a.n := ⟨fun _ => hc4, fun _ => rfl⟩
     cases s with
     | true =>
-      refine At2.walk hp hA (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
+      refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+        (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc b1145sk u1145sk (hkb k3B) (fun _ => hchB)
           (fun _ => tw_test c0 rfl) (lan3B false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc b1145sm u1145sm (hkb k3B') (fun _ => hchB')
           (fun h => absurd h (by decide)) (lan3B true) hb), trivial⟩
     | false =>
-      refine At2.walk hp hA (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
+      refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+        (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc b1145nk u1145nk (hkb k3B) (fun _ => hchB)
           (fun _ => tw_test c0 rfl) (lan3B false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc b1145nm u1145nm (hkb k3B') (fun _ => hchB')
@@ -147,13 +156,15 @@ theorem c1145_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s
   · have hb : false = true ↔ c + 4 ≤ a.n := ⟨fun h => absurd h (by decide), fun h => absurd h hc4⟩
     cases s with
     | true =>
-      refine At2.walk hp hA (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
+      refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+        (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1145sk v1145sk (hks k3) nob
           (fun _ => tw_test c0 rfl) (lan3 false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1145sm v1145sm (hks k3') nob
           (fun h => absurd h (by decide)) (lan3 true) hb), trivial⟩
     | false =>
-      refine At2.walk hp hA (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
+      refine At2.walkR hU.lift hp hA (in13 h hS rfl rfl hA ht.1.1.2)
+        (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1145nk v1145nk (hks k3) nob
           (fun _ => tw_test c0 rfl) (lan3 false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1145nm v1145nm (hks k3') nob

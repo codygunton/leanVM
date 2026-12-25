@@ -42,20 +42,24 @@ def LayAt (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d
     (sideBs a l = [] ∨ (g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧
       NewBlk σ0 m0 σ d (g (43 + 4 * l)) (8 * (sideBs a l).length))
 
-/-- **After `l` layouts**: the tuples' block (ghost 33) live and in place, the bytecode's length (ghost 27) `16 n`;
-the runtime at some `σ`; layouts `0` to `l - 1` in the frame. -/
+/-- **After `l` layouts, the runtime at `σ`**: the tuples' block (ghost 33) live and in place, the bytecode's length
+(ghost 27) `16 n`, the tuples' count (ghost 40); layouts `0` to `l - 1` in the frame. -/
+abbrev LysAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
+    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
+    (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧ RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧
+    NewBlk σ0 m0 σ d (g 33) 256 ∧ ∀ j < l, LayAt σ0 m0 a σ d g j
+
+/-- **After `l` layouts**: `LysAt` at some `σ`, the `ProverState` as at the entry. -/
 def PLy [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ (g 27).toNat = n * 16 ∧
-    (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g 33) 256 ∧
-      ∀ j < l, LayAt σ0 m0 a σ d g j
+  ∃ σ, LysAt rt σ0 m0 a n l σ g d ∧ PsKept σ0 m0 a σ d
 
 theorem ply_of_p75 [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
-    {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 n g d) : PLy rt σ0 m0 a n 0 g d := by
-  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb⟩, h27, htup⟩ := h
-  exact ⟨hdf, hargs, h33, h16, h27, htup, σ1, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
-    fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 a n g d) : PLy rt σ0 m0 a n 0 g d := by
+  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb, hpk⟩, h27, h40, htup⟩ := h
+  exact ⟨σ1, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, hpk⟩
 
 /-- The model's offsets: one per block. -/
 theorem offsets_len (bs : List Block) : (layout bs).offsets.length = bs.length := by
@@ -102,22 +106,19 @@ theorem side_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     rw [hargs 0 (by decide), arg_toNat (pre_frame h).2.2.2.2.1 (by decide)]
     exact h2
 
-/-- **A cut's regions at a call**, the start's: none of the runtime's at `σ`, none on the callee's stack. -/
-theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
+/-- **A cut's regions at a call**, the start's (its first seven): none of the runtime's at `σ`, none on the callee's
+stack. -/
+theorem regs_off7 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
-    (hrs : A.rs = rsF) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
-    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData}
+    (hrt : RtAt rt σ0 m0 σ d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
+    ∀ r < 7, ∀ (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d Sr (b + BitVec.ofNat 64 i)) := by
-  intro r b n hr i hi hc
+  intro r hr7 b n hr i hi hc
   have hrA : (A.regions g)[r]? = some (b, n) := hr
-  have hr7 : r < 7 := by
-    by_contra hge
-    rw [Cut.regions_get, hrs, List.getElem?_eq_none (by rw [rsF_eq]; simp; omega)] at hrA
-    cases hrA
   have hr' : (startRegions m0)[r]? = some (b, n) := by
-    rw [← regions_rsF hA (rest := []) (by rw [hrs, List.append_nil]) hlab hr7]; exact hrA
+    rw [← regions_rsF hA hrs hlab hr7]; exact hrA
   obtain ⟨hno, hst⟩ := start_regions_ok h hS r b n hr' i hi
   have hx := (start_facts h hS).1 _ (List.mem_of_getElem? hr')
   rcases hc with ho | hsc
@@ -131,6 +132,22 @@ theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hlt
       omega
     · exact hst hs
+
+/-- **A cut's regions at a call**, the start's: none of the runtime's at `σ`, none on the callee's stack. -/
+theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
+    (hrs : A.rs = rsF) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d Sr (b + BitVec.ofNat 64 i)) := by
+  intro r b n hr
+  have hr7 : r < 7 := by
+    by_contra hge
+    have hrA : (A.regions g)[r]? = some (b, n) := hr
+    rw [Cut.regions_get, hrs, List.getElem?_eq_none (by rw [rsF_eq]; simp; omega)] at hrA
+    cases hrA
+  exact regs_off7 h hS hSr hA (rest := []) (by rw [hrs, List.append_nil]) hlab hrt hd r hr7 b n hr
 
 /-- A byte the runtime owned or that was not data memory at the entry is not on its stack. -/
 theorem heap_not_ret (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64} (hx : σ0.own x ∨ Unm m0 x) :
@@ -159,7 +176,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
         AtStop st') st1 := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨hdf, hargs, h33, h16, h27, htup, σ, hrt, hlv, hnb, hlays⟩ := hA.p
+  obtain ⟨σ, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, hlv, hnb, hlays⟩, hpk⟩ := hA.p
   have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs]; rfl
   have hrs' : A.rs = rsF ++ [] := by rw [hrs, List.append_nil]
   have hd : ∀ q ∈ A.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
@@ -188,7 +205,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hrdxS]; exact hgl
   -- the inputs and the tables at the call
   have hinp : ∀ p, a.inputs p → st1.data.dmem.get? p = m0.dmem.get? p := fun p hp =>
-    (leaf_kept h hS hA h0 hm hw' (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp).2.2.2.2.1).trans
+    (leaf_kept h hS hA h0 hm hw' (pre_input h hp).2.2.2.2.1).trans
       (input_kept h hS hA hrs' hlab hd hp)
   have htab : ∀ t ∈ balanceRodata, ∀ i < t.2.length,
       st1.data.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) =
@@ -270,8 +287,10 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     refine ⟨(0, 1304 + 32 * l, 1336 + 32 * l), List.mem_singleton_self _, _, _, hb0, ?_, ?_⟩ <;>
       (dsimp only; rw [toNat_sub_ofNat (by omega)]; omega)
   · -- the facts after the call
-    refine ⟨hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
-      by rw [hkeep 27 (by omega)]; exact h27, fun j hj => ?_, σ2, hrt2, by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩
+    refine ⟨σ2, ⟨hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
+      by rw [hkeep 27 (by omega)]; exact h27, by rw [hkeep 40 (by omega)]; exact h40, fun j hj => ?_, hrt2,
+      by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩,
+      (hpk.leaf h hS hA h0 hm hw').rtCall h hSr hrt1 hrsp hpost (fun p hp hg => ?_) hlive hk0⟩
     · rw [hkeep _ (by omega)]; exact hargs j hj
     · rw [hkeep 33 (by omega), hkeep 26 (by omega)]
       obtain ⟨t1, t2⟩ := htup j hj
@@ -311,12 +330,17 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
           rcases lb with he | ⟨hm', hb⟩
           · exact .inl he
           · exact .inr ⟨hlive _ hm', hnew hb⟩
+    · -- the slot is the entry's stack, the `ProverState` off it
+      rw [inRange_iff (by rw [slot_toNat h hS hl]; omega), slot_toNat h hS hl] at hg
+      obtain ⟨j, hj, he⟩ := addr_of_range (b := slotA m0 l) (a := p) (n := 32)
+        (by rw [slot_toNat h hS hl]; omega) (by rw [slot_toNat h hS hl]; omega)
+      exact (ps_facts h hp).2.1 (he ▸ (slot_facts h hS hl hj).2.2)
 
 /-- **The three `layout` calls**: from `c75` with the sixteen tuples, the run reaches `cL 2` with the three layouts
 in the frame, or a stop. -/
 theorem layouts_step (hp : Placed code k) (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st') st := by
   have hA0 : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st :=

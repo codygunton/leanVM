@@ -41,8 +41,9 @@ theorem g0_18 : g0 m0 18 = gotAddr "malloc" := by
 
 /-- `16 · n` fits in a word: the runs are off the stack. -/
 theorem len16 (hpre : CoarsenPre rt S σ0 ones m0) : 16 * ones.length < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨⟨hnw, hap⟩, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
+  by_cases h0 : ones.length = 0
+  · rw [h0]; decide
+  obtain ⟨⟨hnw, hap⟩, -⟩ := (pre_runs hpre h0).1 (reg m0 .rsi, 16 * ones.length) (by simp)
   obtain ⟨hS0, hS1⟩ := stack_facts hpre.base
   unfold NoWrap at hnw
   unfold Apart at hap

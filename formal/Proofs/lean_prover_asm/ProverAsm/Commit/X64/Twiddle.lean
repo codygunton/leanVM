@@ -2,13 +2,15 @@ module
 
 public import ProverAsm.Commit.X64.TwiddleExec
 public import ProverAsm.Commit.X64.TwiddleSpec
+public import ProverAsm.Commit.X64.Within
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import NativeRustcProverX64.Transcript.Proof.SampleInv
 
 /-!
 # `AdditiveNttF64::twiddle` below `2^24` (x86-64)
 
-**`twiddle_fast`**: rustc's `twiddle(&self, layer, block)`, placed anywhere in the program, meets
+**`twiddle_fast`** (`twiddle_fastR` under any step relation): rustc's `twiddle(&self, layer, block)`,
+  placed anywhere in the program, meets
 `TwiddleSpec`'s contract for a block below `2^24`. Its blocks run by the symbolic executor
 (`TwiddleExec.lean`) in one environment of the entry state (`envAt`): the frame of the three pushes
 and the return address, the tables' buffer and count at `32(%rdi)` (`NttAt`), and row
@@ -136,12 +138,13 @@ theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SS
   cases hpc
   exact exec_then_ro hk hx hwf hret hm cont
 
-/-- **`twiddle` below `2^24` meets its contract.** -/
-theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat}
-    (h24 : block < 2 ^ 24) :
-    Spec (Kraken.label! twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block) := by
-  intro m hpre
+/-- **`twiddle` below `2^24` meets its contract**, under any step relation its run goes under. -/
+theorem twiddle_fastR [Host] {k : Nat} (hp : Placed code k) {tr : StepRel} {dim layer block : Nat}
+    (h24 : block < 2 ^ 24) {m : MachineData} [hU : TwiddleRun tr dim m] (hpre : TwiddlePre dim layer block m) :
+    Eventually tr (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      TwiddlePost dim layer block m st.data) ⟨m, Kraken.label! twiddleLabel⟩ := by
   obtain ⟨hstk, _, ⟨ev, tb, hntt, hoff⟩, hdim, hrsi, hl, hrdx, hb⟩ := hpre
+  have hntt0 := hntt
   obtain ⟨-, ⟨cap, -, hptr, hcnt, -⟩, htbK⟩ := hntt
   have hoffP := hoff _ List.mem_cons_self
   have hoffT := hoff (tb, tableBytes * dim) (by simp [nttRegions])
@@ -193,6 +196,29 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
         obtain ⟨rfl, rfl⟩ := h2 <;> unfold Apart
       · rw [hfr, hp32]; omega
       · rw [hfr, hrow]; omega
+  -- The environment is within what the call accesses.
+  have hin : EnvIn env hU.Rd hU.Wr := by
+    intro a b n hb i hi
+    match a, hb with
+    | 0, hb =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      have h : scratchRet m twiddleStack (rspOf m - BitVec.ofNat 64 24 + BitVec.ofNat 64 i) := Cfg.inRange_base_add hi
+      exact ⟨hU.rd _ (.inl h), fun _ => hU.wr _ h⟩
+    | 1, hb =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      refine ⟨hU.rd _ (.inr (.inr ⟨ev, tb, hntt0, (p, nttBytes), List.mem_cons_self, ?_⟩)),
+        fun h => absurd (by decide : (1 : Nat) ∈ [1, 2]) h⟩
+      show InRange p 48 _
+      rw [addr_add]
+      exact Cfg.inRange_base_add (by omega)
+    | 2, hb =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      refine ⟨hU.rd _ (.inr (.inr ⟨ev, tb, hntt0, (tb, tableBytes * dim), by simp [nttRegions], ?_⟩)),
+        fun h => absurd (by decide : (2 : Nat) ∈ [1, 2]) h⟩
+      show InRange tb (6144 * dim) _
+      rw [rowAt, addr_add]
+      exact Cfg.inRange_base_add (by omega)
+    | _ + 3, hb => cases hb
   -- The words the blocks read.
   have hl8 : env.load 1 8 8 = BitVec.ofNat 64 dim := by
     refine UsizeAt.load ?_
@@ -246,7 +272,7 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     rw [← b2_next]; simp [loadPart, List.length_drop]; decide
   rw [hlbl]
   -- `b0`: the block is below `2^24`.
-  refine exec_then_ro hb0 p0.run hwf (fun _ h => by rw [p0_exit] at h; cases h) hm0
+  refine exec_atR hU.lift hin hb0 p0.run hwf (fun _ h => by rw [p0_exit] at h; cases h) rfl hm0
     fun st0 hm0' hpc0 => ?_
   rw [p0_exit] at hpc0
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc0
@@ -256,7 +282,7 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     simp [BitVec.ult, env, envAt]
     omega
   -- `b1`: the row is below the count.
-  refine exec_at_ro hb1 p1.run hwf (fun _ h => by rw [p1_exit] at h; cases h) hpc0
+  refine exec_atR hU.lift hin hb1 p1.run hwf (fun _ h => by rw [p1_exit] at h; cases h) hpc0
     (by rw [after_b0]; exact hm0') fun st1 hm1 hpc1 => ?_
   rw [p1_exit] at hpc1
   have hpc1 : st1.pc = Host.addrOf (k + b2Offset) := by
@@ -265,7 +291,7 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     simp [BitVec.ult, ht, Sym.eval, hl8]
     omega
   -- `b2`'s first part: the row's address and the block's bytes.
-  refine exec_at_ro hrowP p2.run hwf (fun _ h => by rw [p2_exit] at h; cases h) hpc1
+  refine exec_atR hU.lift hin hrowP p2.run hwf (fun _ h => by rw [p2_exit] at h; cases h) hpc1
     (by rw [after_b1]; exact hm1) fun st2 hm2 hpc2 => ?_
   rw [p2_exit, hlen5] at hpc2
   have hm2' : Match env loadS st2.data := by
@@ -276,13 +302,13 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · rw [loSym_toNat]; omega
     · rw [topSym_toNat, hrdx']; omega
   -- `b2`'s second part: the three loads.
-  refine exec_at_ro hloadP p3.run hwf (fun _ h => by rw [p3_exit] at h; cases h)
+  refine exec_atR hU.lift hin hloadP p3.run hwf (fun _ h => by rw [p3_exit] at h; cases h)
     (by rw [hpc2, Nat.add_assoc]) hm2' fun st3 hm3 hpc3 => ?_
   rw [p3_exit] at hpc3
   have hpc3 : st3.pc = Host.addrOf (k + b3Offset) := by
     simp only [PcOk] at hpc3; rw [hpc3, Nat.add_assoc, hlenL]
   -- `b3`: pop and return.
-  refine exec_at_ro hb3 p4.run hwf (fun _ h => by rw [p4_exit] at h; cases h) hpc3
+  refine exec_atR hU.lift hin hb3 p4.run hwf (fun _ h => by rw [p4_exit] at h; cases h) hpc3
     (by rw [after_load]; exact hm3) fun st4 hm4 hpc4 => ?_
   rw [p4_exit] at hpc4
   simp only [PcOk] at hpc4
@@ -333,6 +359,12 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     rw [hfr] at h1 h2 ⊢
     omega
   · exact saved_ro hm0 hm4 hwf rfl p4_keeps
+
+/-- **`twiddle` below `2^24` meets its contract.** -/
+theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat}
+    (h24 : block < 2 ^ 24) :
+    Spec (Kraken.label! twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block) :=
+  fun _ hpre => twiddle_fastR (hU := .step1) hp h24 hpre
 
 end
 

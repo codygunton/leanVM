@@ -57,7 +57,8 @@ theorem e1596_1598 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i, ?_,
     hsc.keep fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq), hi, hk4, ?_, ?_, ?_, ?_,
-    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
+    hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)
+      fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq)⟩
   · obtain rfl := only7 rfl h7 hb
     rw [region7 hrs, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb

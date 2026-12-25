@@ -167,7 +167,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **Chunk `k`'s tops into the tree**: from `cK` after the climb's last level, `memcpy` of the tops from the
 scratch into their slots, to `cM` with the builder after chunk `k`; under any step relation `memcpy`'s contract holds under. -/
 theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpyR σ0 S m0 st np first xs tr Sm) {kc t : Nat}
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpyR S m0 st np first xs tr Sm) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
@@ -318,9 +318,9 @@ theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop} (h : A
     rw [← htc', ← h20]
     exact inRange_sub hq (by rw [hb, hout]; omega) (by rw [hb, hout]; omega)
   have hacc : (∀ q, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data Sm q →
-        absorbRd σ0 S m0 st np first xs q) ∧
+        claimedRd S m0 st np first xs q) ∧
       ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data Sm q →
-        absorbWr σ0 S m0 st np first xs q := by
+        claimedWr S m0 st np first xs q := by
     refine ⟨fun q hq => .inl ?_, fun q hq => ?_⟩
     · rcases hq with hq | hq
       · rw [hrsi, hrdx] at hq
@@ -328,7 +328,7 @@ theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop} (h : A
       · exact .inl (callee_stack hrt hSm hrsp hq).1
     · rcases hq with hq | hq
       · rw [hrdi, hrdx] at hq
-        exact .inr (.inr (.inl (hband q hq)))
+        exact .inr (hband q hq)
       · exact .inl (callee_stack hrt hSm hrsp (scratchRet_of_scratch hq)).1
   refine Eventually.monoR (At2.callR hA hm hpc hmc ⟨hPc.1, hPc.2.1, hPc.2.2, hacc⟩ rfl (B := cM) (σ := σM) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)

@@ -84,11 +84,13 @@ theorem to_loop (h : OctPre S a m0) (hS : 1600 ≤ S) {st : MachineState} :
       fun ⟨hP, he0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl he0)⟩⟩)
 
 /-- **The return**, every group done: `OctPost`. -/
-theorem c2940_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem c2940_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c2940 (P2940 S a m0) g st) :
-    Eventually (step1 Host.exe) (Fin S a m0) st := by
-  obtain ⟨⟨hb0, -⟩, hrows⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w2940 ⟨trivial, trivial⟩ ?_
+    Eventually tr (Fin S a m0) st := by
+  obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
+  refine At2.walkR hU.lift hp hA (in14 h hS rfl rfl hA hG)
+      (cuts := cuts) (jt := jumpTable code) w2940 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2940
   have hw : writesWithin w2940.S0 [] = true := by

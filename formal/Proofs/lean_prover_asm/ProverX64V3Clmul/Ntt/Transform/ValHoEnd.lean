@@ -149,7 +149,7 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.
   have hB : ∀ d, ¬ x.B d q := fun d hb ↦ hFrs q hrs (hx.hB d q hb)
   have hPq : ¬ x.P q := fun hp ↦ (hx.hP q hp).elim (hJrs q hrs) fun h' ↦ h'.elim (hFrs q hrs) hcell
   rw [hE.s3 q hP, ← hE.s1 q hP]
-  rcases hv with ⟨⟨⟨cs, π, dd, -, -, hsame, hso⟩, -, -⟩, -⟩ | ⟨⟨dd, hsame, hso⟩, -, -, -⟩
+  rcases hv with ⟨⟨cs, π, dd, -, -, hsame, hso⟩, -, -⟩ | ⟨⟨dd, hsame, hso⟩, -, -, -⟩
   · -- `drain`'s path: the claims write their footprints and blocks
     rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
     · exact runClaims_get_off hx.hw (fun cl hw ↦ hJrs q hrs (hx.hWJ cl q hw)) hB π m.dmem
@@ -345,7 +345,7 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoEffW} {PreD : RtState → (Nat → B
 `Call.seg_hoK`'s named hypotheses, the sink's calls composing (`hcomp`), and the end's `hDone` and `hfin`. -/
 theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
@@ -357,7 +357,7 @@ theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
     (hcomp : c.j.Composes c.J c.H)
     (hfin : c.plan.fusesRows = false → ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d →

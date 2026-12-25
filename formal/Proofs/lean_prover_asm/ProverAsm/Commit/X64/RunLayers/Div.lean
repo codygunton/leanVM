@@ -57,7 +57,9 @@ theorem gDiv_eq {g : Nat → BitVec 64} {i j : Nat} {q rm : BitVec 64} (x : Nat)
 
 /-- **A `div` step**, at a `div` cut `A` (64- or 32-bit, by `r`) to the cut `B` after it: the
 quotient and the remainder in ghosts `i` and `j`, the others kept. -/
-theorem div_step {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+theorem div_step {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {wd : Width} (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {code : List Directive}
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
@@ -78,7 +80,7 @@ theorem div_step {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
     (hQ : ∀ d' : MachineData, (∀ x, d'.dmem.get? x = st.data.dmem.get? x) → d'.df = st.data.df →
       Q (gDiv g i j (udivW wd (NativeRustcX64.reg st.data .rax) (NativeRustcX64.reg st.data r))
         (umodW wd (NativeRustcX64.reg st.data .rax) (NativeRustcX64.reg st.data r))) d') :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 Out H B Q g' st') st := by
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 Out H B Q g' st') st := by
   rcases st with ⟨d, pc⟩
   set g' := gDiv g i j (udivW wd (NativeRustcX64.reg d .rax) (NativeRustcX64.reg d r))
     (umodW wd (NativeRustcX64.reg d .rax) (NativeRustcX64.reg d r)) with hg'
@@ -88,7 +90,7 @@ theorem div_step {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
       hlow hbase (hH g') (hPv _ hlow)
   have hpc : pc = Host.addrOf (k + A.i) := hA'.pc
   subst hpc
-  refine Eventually.bind (step_div hwd (r := r) (k := k + A.i) (i := i) (j := j)
+  refine Eventually.bindR (Eventually.of_imp hlift <| step_divAcc hwd (r := r) (k := k + A.i) (i := i) (j := j)
     (dir_at hp hdir) hA'.m hrdx hr ?_ ?_) fun st' ⟨hpc', hm'⟩ => ?_
   · show g' i = _; simp [hg', gDiv]
   · show g' j = _; simp [hg', gDiv, Ne.symm hij.2.2]
@@ -136,7 +138,9 @@ include hL
 
 /-- **A division in a closure**, from `A` to the cut `B` after it, both with the regions `L` while
 the ghosts but `i` and `j` are kept: quotient and remainder in ghosts `i` and `j`. -/
-theorem cut_div {code : List Directive} (hp : Placed code k) (h : pre S a m0) (hS : smin ≤ S)
+theorem cut_div {tr : StepRel} {sr : Option (BitVec 64)}
+    [hU : Under tr S (blk a) (8 * be a) (self a) (N a) (offs a) sr m0]
+    {code : List Directive} (hp : Placed code k) (h : pre S a m0) (hS : smin ≤ S)
     {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out fsz S m0) NoH A Q g st) (hb : CutBase S (blk a) (8 * be a) m0 st.data)
@@ -155,8 +159,8 @@ theorem cut_div {code : List Directive} (hp : Placed code k) (h : pre S a m0) (h
     (hPv : ∀ g', (∀ x, pij i j x = false → g' x = g x) → Q g' st.data)
     (hQ : ∀ (g' : Nat → BitVec 64) (d' : MachineData), CutBase S (blk a) (8 * be a) m0 d' →
       (∀ x, pij i j x = false → g' x = g x) → Q' g' d') :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out fsz S m0) NoH B Q' g' st) st :=
-  div_step hwd hp hA hdir hij hfree hbase (fun _ => rfl) hPv hBi hedge hrdx hr
+    Eventually tr (fun st => ∃ g', At2 k m0 48 (Out fsz S m0) NoH B Q' g' st) st :=
+  div_step hU.lift hwd hp hA hdir hij hfree hbase (fun _ => rfl) hPv hBi hedge hrdx hr
     (fun _ _ => fresh2_none hpl)
     (fun g' hg' d' _ hsame => hal g' hg' d' fun x hx => (hsame x).trans (hb.2 x hx))
     (fun g' hg' d' => by

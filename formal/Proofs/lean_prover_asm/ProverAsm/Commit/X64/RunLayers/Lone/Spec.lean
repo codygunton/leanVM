@@ -65,79 +65,97 @@ def fact (S : Nat) (a : LoneArgs) (m0 : MachineData) :
   | 10 => P294 S a m0 | _ => P311 S a m0
 
 /-- **A step of the table**: from cut `i`, the closure's end or a cut of smaller measure. -/
-theorem table_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
+theorem table_step {tr : StepRel} [hU : LoneRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (i : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (node i) (fact S a m0 i) g st) :
-    Eventually (step1 Host.exe) (fun st' => Fin S a m0 st' ∨ ∃ i' g',
+    Eventually tr (fun st' => Fin S a m0 st' ∨ ∃ i' g',
       At2 k m0 48 (OutB S a m0) (HB a) (node i') (fact S a m0 i') g' st' ∧
         μ a i' g' st'.data < μ a i g st.data) st :=
   have hS : 400 ≤ S := by omega
   match i, hA with
-  | 0, hA => (c22_step hp hmc hSm h hS hA).mono fun _ h' => match h' with
+  | 0, hA => (c22_step hp hmc hSm h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA'⟩) => .inr ⟨1, g', hA', lt22 a⟩
     | .inr (.inr (.inl ⟨g', hA'⟩)) =>
       .inr ⟨2, g', hA', (rowM_lt a g' 0).trans (lt22 a)⟩
     | .inr (.inr (.inr ⟨g', hA'⟩)) =>
       .inr ⟨8, g', hA', (rowM_lt a g' 0).trans (lt22 a)⟩
-  | 1, hA => (c45_step hp h hS hA).mono fun _ h' => match h' with
+  | 1, hA => (c45_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA'⟩) => .inr ⟨2, g', hA', rowM_lt a g' 0⟩
     | .inr (.inr ⟨g', hA'⟩) => .inr ⟨8, g', hA', rowM_lt a g' 0⟩
-  | 2, hA => (c109_step hp hmc hSm h hS hA).mono fun _ h' => match h' with
+  | 2, hA => (c109_step hp hmc hSm h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨2, g', hA', hlt⟩
     | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => .inr ⟨3, g', hA', hlt⟩
     | .inr (.inr (.inr ⟨g', hA', hlt⟩)) => .inr ⟨4, g', hA', hlt⟩
-  | 3, hA => (c125_step hp hmc hSm h hS hA).mono fun _ h' => match h' with
+  | 3, hA => (c125_step hp hmc hSm h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨3, g', hA', hlt⟩
     | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => .inr ⟨2, g', hA', hlt⟩
     | .inr (.inr (.inr ⟨g', hA', hlt⟩)) => .inr ⟨4, g', hA', hlt⟩
-  | 4, hA => (c168_step hp hmc hSm h hS hA).mono
+  | 4, hA => (c168_step hp hmc hSm h hS hA).monoR
     fun _ ⟨g', hA', hlt⟩ => .inr ⟨5, g', hA', hlt⟩
-  | 5, hA => (c180_step hp hmc hSm h hS hA).mono
+  | 5, hA => (c180_step hp hmc hSm h hS hA).monoR
     fun _ ⟨g', hA', hlt⟩ => .inr ⟨6, g', hA', hlt⟩
-  | 6, hA => (c203_step hp hmc hSm h hS hA).mono
+  | 6, hA => (c203_step hp hmc hSm h hS hA).monoR
     fun _ ⟨g', hA', hlt⟩ => .inr ⟨7, g', hA', hlt⟩
-  | 7, hA => (c211_step hp h hS hA).mono fun _ h' => match h' with
+  | 7, hA => (c211_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr ⟨g', hA', hlt⟩ => .inr ⟨2, g', hA', hlt⟩
-  | 8, hA => (c239_step hp h hS hA).mono fun _ h' => match h' with
+  | 8, hA => (c239_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨9, g', hA', hlt⟩
     | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => .inr ⟨10, g', hA', hlt⟩
     | .inr (.inr (.inr ⟨g', hA', hlt⟩)) => .inr ⟨11, g', hA', hlt⟩
-  | 9, hA => (c265_step hp h hS hA).mono fun _ h' => match h' with
+  | 9, hA => (c265_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨9, g', hA', hlt⟩
     | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => .inr ⟨8, g', hA', hlt⟩
     | .inr (.inr (.inr (.inl ⟨g', hA', hlt⟩))) => .inr ⟨10, g', hA', hlt⟩
     | .inr (.inr (.inr (.inr ⟨g', hA', hlt⟩))) => .inr ⟨11, g', hA', hlt⟩
-  | 10, hA => (c294_step hp h hS hA).mono fun _ h' => match h' with
+  | 10, hA => (c294_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨10, g', hA', hlt⟩
     | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => .inr ⟨8, g', hA', hlt⟩
     | .inr (.inr (.inr ⟨g', hA', hlt⟩)) => .inr ⟨11, g', hA', hlt⟩
-  | i + 11, hA => (c311_step hp h hS hA).mono fun _ h' => match h' with
+  | i + 11, hA => (c311_step hp h hS hA).monoR fun _ h' => match h' with
     | .inl hf => .inl hf
     | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨11, g', hA', hlt⟩
     | .inr (.inr ⟨g', hA', hlt⟩) => .inr ⟨8, g', hA', hlt⟩
 
 end
 
+/-- **The lone-layer closure's contract under any step relation**, at the code's first label, given `twiddle`'s and
+`memcpy`'s contracts and 400 bytes of stack more than `memcpy` needs. -/
+theorem lone_specR [Host] {k S Sm : Nat} {a : LoneArgs} {m0 : MachineData} {tr : StepRel} [hU : LoneRun tr S a m0]
+    (hp : Placed code k) {lone : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone))
+    (htw : TwiddleIn tr hU.Rd hU.Wr) (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 400 ≤ S) (h : LonePre S a m0) :
+    Eventually tr (Fin S a m0) ⟨m0, Kraken.label! lone⟩ := by
+  have hS : 400 ≤ S := by omega
+  rw [hp.label hl, Nat.add_zero]
+  refine (entry_step hp h hS).bindR fun _ ⟨_, h10⟩ => (c10_step hp h hS h10).bindR
+    fun _ ⟨_, h11⟩ => (c11_step hp htw h hS h11).bindR fun _ ⟨_, h22⟩ => ?_
+  exact Cfg.spec2R node (fun _ => HB a) (fact S a m0) (μ a) (Q := Fin S a m0)
+    (table_step hp hmc hSm h) (j := 0) (c22_at h hS h22)
+
+/-- **The closure's contract as a call** (`LoneIn`) under a step relation that takes every step within `Rd` and `Wr`. -/
+theorem lone_in [Host] {k S Sm : Nat} {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code k)
+    {lone : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone))
+    (htw : TwiddleIn tr Rd Wr) (hmc : MemcpyIn tr Rd Wr Sm) (hSm : Sm + 400 ≤ S) : LoneIn tr Rd Wr lone S :=
+      fun _ _ h hf =>
+  lone_specR (hU := ⟨Rd, Wr, hlift, hf⟩) hp hl htw hmc hSm h
+
 /-- **The lone-layer closure's contract**, at the code's first label, given `twiddle`'s and
 `memcpy`'s contracts and 400 bytes of stack more than `memcpy` needs. -/
 theorem lone_spec [Host] {k S Sm : Nat} (hp : Placed code k) {lone : Label}
     (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone)) (htw : TwiddleSpec) (hmc : MemcpySpec Sm)
-    (hSm : Sm + 400 ≤ S) : LoneSpec lone S := by
-  intro a m0 h
-  have hS : 400 ≤ S := by omega
-  rw [hp.label hl, Nat.add_zero]
-  refine (entry_step hp h hS).bind fun _ ⟨_, h10⟩ => (c10_step hp h hS h10).bind
-    fun _ ⟨_, h11⟩ => (c11_step hp htw h hS h11).bind fun _ ⟨_, h22⟩ => ?_
-  exact Cfg.spec2 node (fun _ => HB a) (fact S a m0) (μ a) (Q := Fin S a m0)
-    (table_step hp hmc hSm h) (j := 0) (c22_at h hS h22)
+    (hSm : Sm + 400 ≤ S) : LoneSpec lone S := fun _ _ h =>
+  lone_specR (hU := .step1) hp hl (.of htw) (.of hmc) hSm h
 
 end
 

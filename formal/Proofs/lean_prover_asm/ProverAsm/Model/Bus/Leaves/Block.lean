@@ -107,6 +107,32 @@ def Coord.piecesList (pub : Nat) : List Coord → List Piece
   | c :: cs => Coord.pieces pub c ++ Coord.piecesList pub cs
 end
 
+mutual
+/-- The height of the coordinate tree at `c`: a `Sum` one more than its highest child, any other `0`. `push_terms`
+recurses once per level, each level a stack frame. -/
+def Coord.height : Coord → Nat
+  | .sum cs => Coord.heightList cs + 1
+  | _ => 0
+
+/-- The highest of `cs`' heights, `0` for none. -/
+def Coord.heightList : List Coord → Nat
+  | [] => 0
+  | c :: cs => max (Coord.height c) (Coord.heightList cs)
+end
+
+mutual
+/-- The stacked bytecode's columns `s` of the `Public(s)` coordinates in the tree at `c`, in order. -/
+def Coord.publics : Coord → List Nat
+  | .publicCol s => [s]
+  | .sum cs => Coord.publicsList cs
+  | _ => []
+
+/-- The publics of `cs`, in order. -/
+def Coord.publicsList : List Coord → List Nat
+  | [] => []
+  | c :: cs => Coord.publics c ++ Coord.publicsList cs
+end
+
 /-- One arm of `push_terms` at weight `w`: `*constant += w.mul_base(v)`, or
 `add_term(terms, (source, w.mul_base(c)))` (`w` itself for `Col`, `Index`, `Public`). -/
 def pushPiece (w : E) (st : Array Term × E) : Piece → Array Term × E

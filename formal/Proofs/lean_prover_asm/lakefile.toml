@@ -98,6 +98,10 @@ defaultTargets = [
   "ProverAsmWhirRecDrain",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
+  "ProverAsmBusVFold",
+  "ProverAsmBusScalarClosures",
+  "ProverAsmTranscriptX64TierGrind",
+  "ProverX64V3ClmulCalib",
 ]
 
 [leanOptions]
@@ -527,10 +531,11 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
+  "ProverAsm.Runtime.Sites.NextLevelSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt", "ProverAsm.Runtime.HeapGhost",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of

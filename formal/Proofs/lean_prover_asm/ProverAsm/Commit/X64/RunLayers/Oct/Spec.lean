@@ -263,236 +263,255 @@ def Next (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : MachineSta
     μO a X g' < M
 
 /-- On to a cut of smaller measure. -/
-theorem Next.go {M : Nat} {st : MachineState} (X : ON) {g' : Nat → BitVec 64}
+theorem Next.go {tr : StepRel} {M : Nat} {st : MachineState} (X : ON) {g' : Nat → BitVec 64}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeO X) (factO S a m0 X) g' st) (hlt : μO a X g' < M) :
-    Eventually (step1 Host.exe) (Next k S a m0 M) st :=
+    Eventually tr (Next k S a m0 M) st :=
   .done _ (.inr ⟨X, g', hA, hlt⟩)
 
 /-- On in the tail, from position `p` to cut `X` further on. -/
-theorem Next.tail {p : Nat} {g : Nat → BitVec 64} {st : MachineState} (X : ON) {g' : Nat → BitVec 64}
+theorem Next.tail {tr : StepRel} {p : Nat} {g : Nat → BitVec 64} {st : MachineState} (X : ON) {g' : Nat → BitVec 64}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeO X) (factO S a m0 X) g' st) (e57 : g' 57 = g 57)
     (hX : μO a X g' = μT (tPos X) a g') (hp : p < tPos X) (hp' : tPos X < 500) :
-    Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st :=
+    Eventually tr (Next k S a m0 (μT p a g)) st :=
   Next.go X hA (by rw [hX]; exact μT_same e57 hp hp')
 
 /-- On to the group's end from the tail's position `p`. -/
-theorem Next.grpEnd {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {g' : Nat → BitVec 64}
+theorem Next.grpEnd {tr : StepRel} {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {g' : Nat → BitVec 64}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c287 s) (P287 S a m0 s) g' st) (e57 : g' 57 = g 57)
-    (hp : p < 100) : Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st :=
+    (hp : p < 100) : Eventually tr (Next k S a m0 (μT p a g)) st :=
   Next.go (ON.t287 s) hA (by
     show μ a g' (Wo a - 2) < μ a g (16 * a.n + p)
     exact μ_same e57 (by unfold Wo; omega) (by unfold Wo; omega))
 
 /-- On to the return's block, then the closure's end. -/
-theorem Next.ret (hp : Placed code k) {M : Nat} {st : MachineState}
+theorem Next.ret {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h0 : OctPre S a m0) (hS : 1600 ≤ S)
+    {M : Nat} {st : MachineState}
     (h : ∃ g, At2 k m0 48 (OutB S a m0) (HB a) c2940 (P2940 S a m0) g st) :
-    Eventually (step1 Host.exe) (Next k S a m0 M) st :=
+    Eventually tr (Next k S a m0 M) st :=
   let ⟨_, hA⟩ := h
-  (c2940_step hp hA).mono fun _ hf => .inl hf
+  (c2940_step hp h0 hS hA).monoR fun _ hf => .inl hf
 
 /-- A load's ends: the next `memcpy`'s cut, or the schedule's inputs `B` (`t1982` or `t2937`). -/
-theorem Next.load {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {k' : Nat}
+theorem Next.load {tr : StepRel} {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {k' : Nat}
     {B : Cut2} (Y : ON) (hY : nodeO Y = B) (hYf : factO S a m0 Y = PT yIn (halfF 15) [] S a m0 s)
     (hYp : μO a Y = μT (tPos Y) a) (hk : p < 17 + k') (hpY : p < tPos Y) (hY5 : tPos Y < 500)
-    (h : AfterL k S a m0 s k' B g st) : Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st := by
+    (h : AfterL k S a m0 s k' B g st) : Eventually tr (Next k S a m0 (μT p a g)) st := by
   rcases h with ⟨hk', g', hA', e57⟩ | ⟨g', hA', e57⟩
   · exact Next.tail (ON.tL s k') (At2.withP hA' ⟨hk', hA'.p⟩) e57 rfl hk (by show 17 + k' < 500; omega)
   · exact Next.tail Y (by rw [hY, hYf]; exact At2.withP hA' (PIn.toPT hA'.p)) e57 (congrFun hYp g') hpY hY5
 
 /-- A schedule cut's ends: one of `opts`, each a table cut further on. -/
-theorem Next.sched {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {opts : List TOpt}
+theorem Next.sched {tr : StepRel} {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {opts : List TOpt}
     (hopt : ∀ o ∈ opts, ∃ X : ON, nodeO X = tlCut o.1 s o.2.1 o.2.2.1 ∧
       factO S a m0 X = PT o.2.1 o.2.2.1 o.2.2.2 S a m0 s ∧ μO a X = μT (tPos X) a ∧ p < tPos X ∧
       tPos X < 500)
-    (h : AfterT k S a m0 s opts g st) : Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st := by
+    (h : AfterT k S a m0 s opts g st) : Eventually tr (Next k S a m0 (μT p a g)) st := by
   obtain ⟨o, ho, g', hA', e57⟩ := h
   obtain ⟨X, hX, hXf, hXp, hp, hp'⟩ := hopt o ho
   exact Next.tail X (by rw [hX, hXf]; exact hA') e57 (congrFun hXp g') hp hp'
 
 /-- A store's ends: the next store's cut, or the group's end. -/
-theorem Next.store {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {k' : Nat}
+theorem Next.store {tr : StepRel} {p : Nat} {g : Nat → BitVec 64} {st : MachineState} {s : Bool} {k' : Nat}
     (hk : p < 45 + k') (hp : p < 100) (h : AfterS k S a m0 s k' g st) :
-    Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st := by
+    Eventually tr (Next k S a m0 (μT p a g)) st := by
   rcases h with ⟨hk', g', hA', e57⟩ | ⟨g', hA', e57⟩
   · exact Next.tail (ON.tS s k') (At2.withP hA' ⟨hk', hA'.p⟩) e57 rfl hk (by show 45 + k' < 500; omega)
   · exact Next.grpEnd hA' e57 hp
 
 /-- **A step of the table**: from cut `X`, the closure's end or a cut of smaller measure. -/
-theorem table_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem table_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) (X : ON) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeO X) (factO S a m0 X) g st) :
-    Eventually (step1 Host.exe) (Next k S a m0 (μO a X g)) st := by
+    Eventually tr (Next k S a m0 (μO a X g)) st := by
   match X, hA with
   | ON.g302, hA =>
-    exact (c302_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c302_step hp h hS hA).monoR fun _ h' => match h' with
       | .inl hf => .inl hf
       | .inr (.inl ⟨s, g', hA', hlt⟩) => .inr ⟨ON.l492 s, g', hA', hlt⟩
       | .inr (.inr ⟨s, g', hA', hlt⟩) => .inr ⟨ON.t367 s, g', hA', hlt⟩
   | ON.l492 s, hA =>
-    exact (c492_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c492_step hp h hS hA).monoR fun _ h' => match h' with
       | .inl hf => .inl hf
       | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨ON.l540 false, g', hA', hlt⟩
       | .inr (.inr ⟨g', hA', hlt⟩) => .inr ⟨ON.l540 true, g', hA', hlt⟩
   | ON.l540 true, hA =>
-    exact (c515_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l569 true, g', hA', hlt⟩
+    exact (c515_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l569 true, g', hA', hlt⟩
   | ON.l540 false, hA =>
-    exact (c540_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l569 false, g', hA', hlt⟩
+    exact (c540_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l569 false, g', hA', hlt⟩
   | ON.l569 s, hA =>
-    exact (c569_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c569_step hp h hS hA).monoR fun _ h' => match h' with
       | .inl (.inl ⟨g', hA', hlt⟩) => .inr ⟨ON.l695 s, g', hA', hlt⟩
       | .inl (.inr ⟨g', hA', hlt⟩) => .inr ⟨ON.l770 s, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨ON.l630 s, g', hA', hlt⟩
   | ON.l630 s, hA =>
-    exact (c630_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c630_step hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨ON.l695 s, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨ON.l770 s, g', hA', hlt⟩
-  | ON.l695 s, hA => exact (c695_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l776 s, g', hA', hlt⟩
-  | ON.l770 s, hA => exact (c770_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l776 s, g', hA', hlt⟩
-  | ON.l776 s, hA => exact (c776_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l855 s, g', hA', hlt⟩
-  | ON.l855 s, hA => exact (c855_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l900 s, g', hA', hlt⟩
-  | ON.l900 s, hA => exact (c900_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l940 s, g', hA', hlt⟩
-  | ON.l940 s, hA => exact (c940_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l977 s, g', hA', hlt⟩
-  | ON.l977 s, hA => exact (c977_step hp h hS hA).mono fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l458 s, g', hA', hlt⟩
+  | ON.l695 s, hA => exact (c695_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l776 s, g', hA', hlt⟩
+  | ON.l770 s, hA => exact (c770_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l776 s, g', hA', hlt⟩
+  | ON.l776 s, hA => exact (c776_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l855 s, g', hA', hlt⟩
+  | ON.l855 s, hA => exact (c855_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l900 s, g', hA', hlt⟩
+  | ON.l900 s, hA => exact (c900_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l940 s, g', hA', hlt⟩
+  | ON.l940 s, hA => exact (c940_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l977 s, g', hA', hlt⟩
+  | ON.l977 s, hA => exact (c977_step hp h hS hA).monoR fun _ ⟨g', hA', hlt⟩ => .inr ⟨ON.l458 s, g', hA', hlt⟩
   | ON.l458 s, hA =>
-    exact (c458_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c458_step hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨ON.l492 s, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨ON.t367 s, g', hA', hlt⟩
   | ON.t367 s, hA =>
-    exact (c367_step hp hmc hSm h hS hA).mono fun _ h' => match h' with
+    exact (c367_step hp hmc hSm h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨ON.t287 s, g', hA', hlt⟩
       | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨ON.tW s, g', hA', hlt⟩
       | .inr (.inr ⟨g', hA', hlt⟩) => .inr ⟨ON.tL s 0, g', At2.withP hA' ⟨by decide, hA'.p⟩, hlt⟩
   | ON.t287 s, hA =>
-    exact (c287_step hp h hS hA).bind fun _ h' => match h' with
+    exact (c287_step hp h hS hA).bindR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => Next.go ON.g302 hA' hlt
-      | .inr hr => Next.ret hp hr
+      | .inr hr => Next.ret hp h hS hr
   | ON.tW true, hA =>
-    exact (cW_walks hp hmc hSm h hS hA).bind fun _ h' =>
+    exact (cW_walks hp hmc hSm h hS hA).bindR fun _ h' =>
       Next.load (ON.t1982 true) rfl rfl rfl (by simp [tPos]) (by simp [tPos]) (by simp [tPos]) h'
   | ON.tW false, hA =>
-    exact (cW_walkn hp hmc hSm h hS hA).bind fun _ h' =>
+    exact (cW_walkn hp hmc hSm h hS hA).bindR fun _ h' =>
       Next.load (ON.t1982 false) rfl rfl rfl (by simp [tPos]) (by simp [tPos]) (by simp [tPos]) h'
   | ON.tL s kk, hA =>
     have hk := hA.p.1
     have hA1 := At2.withP hA hA.p.2
-    have hstep : Eventually (step1 Host.exe) (AfterL k S a m0 s (nxtL kk) (inC s kk) g) st := by
+    have hstep : Eventually tr (AfterL k S a m0 s (nxtL kk) (inC s kk) g) st := by
       cases s
       · exact cL_walkn hp hmc hSm h hS hk hA1
       · exact cL_walks hp hmc hSm h hS hk hA1
     have hn : 17 + kk < 17 + nxtL kk := by unfold nxtL; split <;> omega
-    refine hstep.bind fun _ h' => ?_
+    refine hstep.bindR fun _ h' => ?_
     unfold inC at h'
     split at h'
     · exact Next.load (ON.t1982 s) rfl rfl rfl hn (by show 17 + kk < 33; omega) (by simp [tPos]) h'
     · exact Next.load (ON.t2937 s) rfl rfl rfl hn (by show 17 + kk < 34; omega) (by simp [tPos]) h'
   | ON.t1982 s, hA =>
-    exact (c1982_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c1982_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       exacts [⟨ON.t2045 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩,
         ⟨ON.t2102 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩]) h'
   | ON.t2937 s, hA =>
-    exact (c2937_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2937_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       exacts [⟨ON.t2045 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩,
         ⟨ON.t2102 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩]) h'
   | ON.t2045 s, hA =>
-    exact (c2045_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2045_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho
       exact ⟨ON.t2102 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩) h'
   | ON.t2102 s, hA =>
-    exact (c2102_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2102_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho
       exact ⟨ON.t2183 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩) h'
   | ON.t2183 s, hA =>
-    exact (c2183_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2183_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       exacts [⟨ON.t2200 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩,
         ⟨ON.t2349 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩]) h'
   | ON.t2200 s, hA =>
-    exact (c2200_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2200_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       exacts [⟨ON.t2238 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩,
         ⟨ON.t2360 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩]) h'
   | ON.t2349 s, hA =>
-    exact (c2349_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2349_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       exacts [⟨ON.t2238 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩,
         ⟨ON.t2360 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩]) h'
   | ON.t2238 s, hA =>
-    exact (c2238_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2238_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho
       exact ⟨ON.t2411 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩) h'
   | ON.t2360 s, hA =>
-    exact (c2360_step hp h hS hA).bind fun _ h' => Next.sched (fun o ho => by
+    exact (c2360_step hp h hS hA).bindR fun _ h' => Next.sched (fun o ho => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho
       exact ⟨ON.t2411 s, rfl, rfl, rfl, by simp [tPos], by simp [tPos]⟩) h'
   | ON.t2411 s, hA =>
-    exact (c2411_step hp h hS hA).bind fun _ h' => match h' with
+    exact (c2411_step hp h hS hA).bindR fun _ h' => match h' with
       | .inl ⟨g', hA', e57⟩ => Next.tail (ON.t2454 s false) hA' e57 rfl (by simp [tPos]) (by simp [tPos])
       | .inr ⟨g', hA', e57⟩ => Next.tail (ON.t2454 s true) hA' e57 rfl (by simp [tPos]) (by simp [tPos])
   | ON.t2454 s false, hA =>
-    exact (c2454_walk hp hmc hSm h hS hA).bind fun _ h' => Next.store (by simp [tPos]) (by simp [tPos]) h'
+    exact (c2454_walk hp hmc hSm h hS hA).bindR fun _ h' => Next.store (by simp [tPos]) (by simp [tPos]) h'
   | ON.t2454 s true, hA =>
-    exact (c2454B_walk hp hmc hSm h hS hA).bind fun _ h' => Next.store (by simp [tPos]) (by simp [tPos]) h'
+    exact (c2454B_walk hp hmc hSm h hS hA).bindR fun _ h' => Next.store (by simp [tPos]) (by simp [tPos]) h'
   | ON.tS s kk, hA =>
     have hk := hA.p.1
-    exact (cS_walk hp hmc hSm h hS hk (At2.withP hA hA.p.2)).bind fun _ h' =>
+    exact (cS_walk hp hmc hSm h hS hk (At2.withP hA hA.p.2)).bindR fun _ h' =>
       Next.store (by show 45 + kk < 45 + (kk + 2); omega) (by show 45 + kk < 100; omega) h'
 
 end
 
-/-- **The radix-8 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s
-contracts, 1600 bytes of stack and 1464 more than `memcpy` needs. -/
-theorem oct_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k) {oct : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct)) (htw : TwiddleSpec) (hmc : MemcpySpec Sm)
-    (hSm : Sm + 1464 ≤ S) (hS : 1600 ≤ S) : OctSpec oct S := by
-  intro a m0 h
+/-- **The radix-8 closure's contract under any step relation**, at the code's first label, given `twiddle`'s and
+`memcpy`'s contracts, 1600 bytes of stack and 1464 more than `memcpy` needs. -/
+theorem oct_specR [Host] {k S Sm : Nat} {a : OctArgs} {m0 : MachineData} {tr : StepRel} [hU : OctRun tr S a m0]
+    (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k) {oct : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct))
+    (htw : TwiddleIn tr hU.Rd hU.Wr) (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S) (hS : 1600 ≤ S)
+    (h : OctPre S a m0) : Eventually tr (Fin S a m0) ⟨m0, Kraken.label! oct⟩ := by
   rw [hp.label hl, Nat.add_zero]
-  have stop : ∀ {st : MachineState}, AtStop st → Eventually (step1 Host.exe) (Fin S a m0) st :=
+  have stop : ∀ {st : MachineState}, AtStop st → Eventually tr (Fin S a m0) st :=
     fun hs => .done _ (.inr hs)
-  have loop : ∀ {st : MachineState}, AfterSu k S a m0 st → Eventually (step1 Host.exe) (Fin S a m0) st := by
+  have loop : ∀ {st : MachineState}, AfterSu k S a m0 st → Eventually tr (Fin S a m0) st := by
     rintro st (hf | ⟨g, h302⟩ | ⟨g, h2940⟩)
     · exact .done _ hf
-    · refine Cfg.spec2 (fun n => nodeO (ON.ofNum n)) (fun _ => HB a) (fun n => factO S a m0 (ON.ofNum n))
+    · refine Cfg.spec2R (fun n => nodeO (ON.ofNum n)) (fun _ => HB a) (fun n => factO S a m0 (ON.ofNum n))
         (fun n g _ => μO a (ON.ofNum n) g) (Q := Fin S a m0) (fun j g st hA => ?_) (j := 0) h302
-      refine (table_step hp hmc hSm h hS (ON.ofNum j) g st hA).mono fun st' h' => ?_
+      refine (table_step hp hmc hSm h hS (ON.ofNum j) g st hA).monoR fun st' h' => ?_
       rcases h' with hf | ⟨X, g', hA', hlt⟩
       · exact .inl hf
       · refine .inr ⟨ON.num X, g', ?_, ?_⟩
         · simpa only [ON.ofNum_num] using hA'
         · simpa only [ON.ofNum_num] using hlt
-    · exact c2940_step hp h2940
+    · exact c2940_step hp h hS h2940
   have h182 : ∀ {st : MachineState} {g : Nat → BitVec 64},
-      At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st → Eventually (step1 Host.exe) (Fin S a m0) st :=
-    fun hA => (c182_step h hS hp hA).bind fun _ hsu => loop (to_loop h hS hsu)
-  have h136 : ∀ {st : MachineState}, After136 k S a m0 st → Eventually (step1 Host.exe) (Fin S a m0) st := by
+      At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st → Eventually tr (Fin S a m0) st :=
+    fun hA => (c182_step h hS hp hA).bindR fun _ hsu => loop (to_loop h hS hsu)
+  have h136 : ∀ {st : MachineState}, After136 k S a m0 st → Eventually tr (Fin S a m0) st := by
     rintro st (hs | ⟨_, h162⟩ | ⟨_, h181⟩)
     · exact stop hs
-    · exact (c162_step hp h hS h162).bind fun _ ⟨_, h163⟩ =>
-        (c163_step hp h hS h163).bind fun _ ⟨_, hA⟩ => h182 hA
-    · exact (c181_step hp h hS h181).bind fun _ ⟨_, hA⟩ => h182 hA
-  refine (entry_step hp h hS).bind fun _ ⟨_, h10⟩ => (c10_step hp h hS h10).bind
-    fun _ ⟨_, h11⟩ => (c11_step hp htw h hS h11).bind fun _ h66 => ?_
+    · exact (c162_step hp h hS h162).bindR fun _ ⟨_, h163⟩ =>
+        (c163_step hp h hS h163).bindR fun _ ⟨_, hA⟩ => h182 hA
+    · exact (c181_step hp h hS h181).bindR fun _ ⟨_, hA⟩ => h182 hA
+  refine (entry_step hp h hS).bindR fun _ ⟨_, h10⟩ => (c10_step hp h hS h10).bindR
+    fun _ ⟨_, h11⟩ => (c11_step hp htw h hS h11).bindR fun _ h66 => ?_
   rcases h66 with ⟨_, h66⟩ | hs
-  · refine (c66_step hp htw h hS h66).bind fun _ ⟨_, h71⟩ => (c71_step hp htw h hS h71).bind
-      fun _ ⟨_, h78⟩ => (c78_step hp h hS h78).bind fun _ h98 => ?_
+  · refine (c66_step hp htw h hS h66).bindR fun _ ⟨_, h71⟩ => (c71_step hp htw h hS h71).bindR
+      fun _ ⟨_, h78⟩ => (c78_step hp h hS h78).bindR fun _ h98 => ?_
     rcases h98 with ⟨_, h98⟩ | hs
-    · refine (c98_step hp h hS h98).bind fun _ h' => ?_
+    · refine (c98_step hp h hS h98).bindR fun _ h' => ?_
       rcases h' with hs | ⟨_, h135⟩ | ⟨_, h167⟩
       · exact stop hs
-      · exact (c135_step hp h hS h135).bind fun _ ⟨_, hA⟩ => (c136_step hp h hS hA).bind fun _ => h136
-      · exact (c167_step hp h hS h167).bind fun _ ⟨_, hA⟩ => (c168_step hp h hS hA).bind fun _ => h136
+      · exact (c135_step hp h hS h135).bindR fun _ ⟨_, hA⟩ => (c136_step hp h hS hA).bindR fun _ => h136
+      · exact (c167_step hp h hS h167).bindR fun _ ⟨_, hA⟩ => (c168_step hp h hS hA).bindR fun _ => h136
     · exact stop hs
   · exact stop hs
+
+/-- **The closure's contract as a call** (`OctIn`) under a step relation that takes every step within `Rd` and `Wr`. -/
+theorem oct_in [Host] {k S Sm : Nat} {tr : StepRel} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k)
+    {oct : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct))
+    (htw : TwiddleIn tr Rd Wr) (hmc : MemcpyIn tr Rd Wr Sm) (hSm : Sm + 1464 ≤ S)
+      (hS : 1600 ≤ S) : OctIn tr Rd Wr oct S := fun _ _ h hf =>
+  oct_specR (hU := ⟨Rd, Wr, hlift, hf⟩) hp hl htw hmc hSm hS h
+
+/-- **The radix-8 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s
+contracts, 1600 bytes of stack and 1464 more than `memcpy` needs. -/
+theorem oct_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k) {oct : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct)) (htw : TwiddleSpec) (hmc : MemcpySpec Sm)
+    (hSm : Sm + 1464 ≤ S) (hS : 1600 ≤ S) : OctSpec oct S := fun _ _ h =>
+  oct_specR (hU := .step1) hp hl (.of htw) (.of hmc) hSm hS h
 
 #guard_axioms oct_spec
 

@@ -38,7 +38,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     (hSame : c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs' c.m0.dmem))
     (hbs : bs' ≠ [])
     (hag : ∀ q, q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel → ¬ c.Wr q → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
-      NewLive c.σ σ' c.T c.sc.lines lines' q) → ¬ scratch c.m0 c.S q → ¬ PoolMem c.pool c.wp c.T d0.dmem q →
+      (NewLive c.σ σ' c.T c.sc.lines lines' q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d1.dmem q)) → ¬ scratch c.m0 c.S q → ¬ PoolMem c.pool c.wp c.T d0.dmem q →
       (∀ i < c.T, ¬ InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) →
       (RtMem σc c.T lines d0.dmem q → NewLive σc σ' c.T lines lines' q) → d1.dmem.get? q = e.get? q)
     (hJH' : JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H d1.dmem)
@@ -154,10 +154,10 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
         exact live_not_both hl0 hb ((hD.2.2.1.2.2.2.1 i hi).2.1 hpos) (hnl i hi) hin hl
   -- a byte off `transform`'s writes, off what code that dispatches may write or in a block new and kept: `e`'s
   have agree : ∀ q, q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel → ¬ c.Wr q → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
-      NewLive c.σ σ' c.T c.sc.lines lines' q) → d1.dmem.get? q = e.get? q := by
+      (NewLive c.σ σ' c.T c.sc.lines lines' q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d1.dmem q)) → d1.dmem.get? q = e.get? q := by
     intro q hit hW hq
     have hq0 := hq
-    rcases hq with hq | ⟨b, hb, hold, hnl', hin⟩
+    rcases hq with hq | ⟨⟨b, hb, hold, hnl', hin⟩, -⟩
     · refine hag q hit hW hq0 (fun h' ↦ hq (.inl h')) (fun h' ↦ hq (.inr (.inr (.inr (.inl (hD.2.2.2.1 q h'))))))
         (fun i hi hc ↦ hq (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hc⟩)))))) fun hr ↦ absurd (dm0 q (rt0 q hr)) hq
     · by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)

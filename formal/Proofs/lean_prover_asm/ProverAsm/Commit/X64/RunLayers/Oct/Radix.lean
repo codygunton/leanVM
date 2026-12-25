@@ -105,6 +105,19 @@ theorem piece_eq (x : BitVec 64) (r : Nat) :
   rw [add64, add64, mul64, ← BitVec.ofNat_mul, BitVec.add_assoc, ← BitVec.ofNat_add,
     show r * 8 + 8 = 8 * (r + 1) by omega]
 
+/-- A piece of the table's evaluations is within `Rd`. -/
+theorem ev_in {tr : StepRel} [hU : OctRun tr S a m0] (h : OctPre S a m0) {o n : Nat}
+    (ho : o + n ≤ 8 * (nttEvals a.N).length) {i : Nat} (hi : i < n) :
+    hU.Rd (evP a m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  obtain ⟨ev, tb, hntt, -⟩ := h.2.2.2.2.2.2.2.1
+  have hev : evP a m0 = ev := by
+    obtain ⟨⟨⟨c, -, h8, -⟩, -⟩, -⟩ := hntt
+    show BitVec.ofNat 64 (wordOf m0.dmem (a.self + BitVec.ofNat 64 8) 8) = ev
+    rw [wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine hU.foot.ntt _ _ hntt (ev, 8 * (nttEvals a.N).length) (by simp [nttRegions]) _ ?_
+  rw [hev, addr_add]
+  exact inRange_base_add (by omega)
+
 omit [Host] in
 /-- A piece's base, less `8`: the alias. -/
 theorem piece_alias (x : BitVec 64) : x = x + BitVec.ofNat 64 8 + BitVec.ofInt 64 (-8) := by
@@ -113,9 +126,10 @@ theorem piece_alias (x : BitVec 64) : x = x + BitVec.ofNat 64 8 + BitVec.ofInt 6
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c78` to `c98`**: the rows' and the block's bounds checks. -/
-theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c78_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c78 (P78 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨ AtStop st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -130,11 +144,12 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c78.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
+      Eventually tr (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
-      (by decide)).mono fun _ h => .inr h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w78
+    (At2.stop hU.lift hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
+      (by decide) (frame_rw h hS)).monoR fun _ h => .inr h
+  refine At2.walkR hU.lift hp hA (in14 h hS rfl rfl hA hG)
+      (cuts := cuts) (jt := jumpTable code) w78
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3021 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP3025 (by simp [stopEntries]) hm hpc (by decide),

@@ -231,9 +231,10 @@ omit [Host] in
 theorem c27c : (c27.dirty ++ [(0, 0, 224)]).all (covered σ27 [] c27 c44) = true := by decide
 
 /-- **From `c27`**: the return when no layer runs, else the layers' head. -/
-theorem c27_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S) {g : Nat → BitVec 64}
+theorem c27_step {tr : StepRel} [hU : DriverRun tr S a m0] (hp : Placed code k) (h : RunLayersPre S a m0)
+    (hS : 224 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 224 (Out S a m0) NoH c27 (P27 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st => Fin S a m0 st ∨ ∃ g, At2 k m0 224 (Out S a m0) NoH c44 (Inv44 S a m0) g st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hb0, hG, h20, hks⟩ := hA.p
@@ -249,7 +250,7 @@ theorem c27_step (hp : Placed code k) (h : RunLayersPre S a m0) (hS : 224 ≤ S)
   have hlt : CmpOp.apply .ult .W64 ((Sym.var 20).eval E) ((Sym.var 9).eval E) = decide (a.first < a.N) := by
     rw [v9, show (Sym.var 20).eval E = _ from h20, ult64, hf64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hil := input_length h
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) w27 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR hU.lift hp hA (in8 h hS rfl rfl hA hG) (cuts := cuts) (jt := jt) w27 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no layer: the return
     have h1 : (!CmpOp.apply .ult .W64 ((Sym.var 20).eval E) ((Sym.var 9).eval E)) = true := hc.1

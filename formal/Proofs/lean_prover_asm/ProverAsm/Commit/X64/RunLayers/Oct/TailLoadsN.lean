@@ -40,10 +40,11 @@ section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **The first whole load** (`cW`, `r ≥ 4`). -/
-theorem cW_walkn (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cW_walkn {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cW false) (PW S a m0 false) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 false 1 (c1982 false) g) st := by
+    Eventually tr (AfterL k S a m0 false 1 (c1982 false) g) st := by
   obtain ⟨-, -, -, -, h1, h2, h3, h4⟩ := sv_ld false
   have hc := kWn
   rw [wWn, Option.getD_some] at hc
@@ -51,10 +52,11 @@ theorem cW_walkn (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
 
 set_option maxHeartbeats 1000000 in
 /-- **A load** (`cL false k`): the next half-row's `memcpy`, or the schedule's inputs. -/
-theorem cL_walkn (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 1464 ≤ S)
+theorem cL_walkn {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) {Sm : Nat}
+    (hmc : MemcpyIn tr hU.Rd hU.Wr Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {kk : Nat} (hk : kk < 16) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL false kk) (PL S a m0 false kk) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 false (nxtL kk) (inC false kk) g) st := by
+    Eventually tr (AfterL k S a m0 false (nxtL kk) (inC false kk) g) st := by
   obtain ⟨hev, hodd, hwh, hkey, -⟩ := sv_ld false
   match kk, hk with
   | 0, _ =>

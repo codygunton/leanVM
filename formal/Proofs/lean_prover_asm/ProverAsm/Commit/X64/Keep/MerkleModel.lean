@@ -107,6 +107,17 @@ theorem ups_of_pin {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hups, -⟩ := hB
   exact ⟨hups, fun j hj => by simp [List.getD_eq_getElem?_getD, hj]⟩
 
+/-- **The counters' boxes are 8-aligned** at the pins' entry, each level's at `uptr j` (`merkleL_aligned`'s premise):
+`new` gets each from `calloc` of at least a word. -/
+theorem ups_aligned_of_pin {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+    {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    ∀ j ≤ Nat.log2 (2 ^ codeLogOf m0), (pin.ups.getD j 0).toNat % 8 = 0 := by
+  intro j hj
+  obtain ⟨hlen, hget⟩ := ups_of_pin hps
+  have hj' : j < pin.ups.length := by omega
+  rw [show pin.ups.getD j 0 = pin.ups[j] from hget j hj']
+  exact hps.2.2.1.2.2.2 _ (List.getElem_mem hj')
+
 /-- **The model's part reads only the builder** (`ModelFrame`), at pins with an entry. -/
 theorem keepModel_frame {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
     {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :

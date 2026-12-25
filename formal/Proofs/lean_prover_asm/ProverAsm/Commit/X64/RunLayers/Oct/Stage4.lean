@@ -52,15 +52,17 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 set_option maxHeartbeats 1000000 in
 /-- **The third stage's pair `(6, 7)`, by `c + e0 + e1` (twiddle `6`), multiplied or skipped.** -/
-theorem c977_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c977_step {tr : StepRel} [hU : OctRun tr S a m0] (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c977 s) (PSt y977 f977 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c458 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c458 s)
       (PSt y458 f458 [] S a m0 s) g' st' ∧ μLane 11 a g' < μLane 10 a g) st := by
   have hP := hA.p.1
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w977n ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w977n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y977) (FA := f977)
         (YB := y458) (FB := f458) (zB := []) (kA := 10) (kB := 11) (Sy := w977n.S0) (A := c977 false)
         (B := c458 false) h hS hA rfl hm hpc e977nm c977nm hz_mul l977nm
@@ -71,7 +73,8 @@ theorem c977_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         (hz_of h hP (E := (c977 false).envAt k g st.data) (k0 := 6) rfl (by decide) (xor_zero' c)) l977nk
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w977s ⟨trivial, trivial, trivial⟩
+    exact At2.walkR hU.lift hp hA (in_st h hS rfl rfl hA)
+      (cuts := cuts) (jt := jumpTable code) w977s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y977) (FA := f977)
         (YB := y458) (FB := f458) (zB := []) (kA := 10) (kB := 11) (Sy := w977s.S0) (A := c977 true)
         (B := c458 true) h hS hA rfl hm hpc e977sm c977sm hz_mul l977sm

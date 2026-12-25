@@ -51,7 +51,7 @@ structure Call.HoHeapHd (c : Call) (d : MachineData) : Prop where
 writes by `TransformPre` (`Call.J_offZ`), the heap's blocks by their place (`Call.HoHeapHd`, `Call.heapHead_offZ`). -/
 theorem Call.ho_agreeE (h : Pre c) {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData} {e : DataMem}
     (hSO : SameOutside e d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
-      ¬ NewLive c.σ σc c.T c.sc.lines lines p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
+      ¬ (NewLive c.σ σc c.T c.sc.lines lines p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem p)) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel))
     (hJH : JobHeap σc c.T c.sc.tbs c.sc.off lines c.H d.dmem) (hh : c.HoHeapHd d) :
     ∀ q, c.J q ∨ ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem q → d.dmem.get? q = e.get? q := by
   obtain ⟨-, -, -, -, -, -, hW, -⟩ := h.pre
@@ -64,7 +64,7 @@ theorem Call.ho_agreeE (h : Pre c) {σc : RtState} {lines : Nat → BitVec 64 ×
     rcases h1 with ⟨h2, h3⟩ | h2 | h2
     · rcases c.heapHead_offZ h hJH hq n1 n3 with h4 | h4
       · exact h4 h2
-      · exact h3 h4
+      · exact h3 ⟨h4, hq⟩
     · rcases h2 with h2 | h2 | h2
       · exact hh.arg q hq (.inr (.inr (.inr (.inr h2))))
       · exact hh.rs q hq ⟨_, Call.win_rs, h2⟩
@@ -122,7 +122,7 @@ direct `SameOutside` from the entry (`Call.DoneAt` with no block). -/
 theorem Call.DoneAt.same_nil {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hd : c.DoneAt [] σc lines d) :
     SameOutside c.m0.dmem d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
-      ¬ NewLive c.σ σc c.T c.sc.lines lines p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+      ¬ (NewLive c.σ σc c.T c.sc.lines lines p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem p)) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
   obtain ⟨e, -, ⟨-, he⟩, hSO, -⟩ := hd
   rw [← he rfl]
   exact hSO
@@ -333,7 +333,7 @@ the heap's place at the head from `Call.ho_heapHd`). Remaining: `Call.seg_hoD`'s
 entry separations (`hE`, `Call.HoEntryHeapOff`) and the slot apart from `transform`'s writes (`hsW`, rev 4). -/
 theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable03 c.rt Sd c.cell c.sc.off)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
     (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4) (hsW : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p)
@@ -345,7 +345,7 @@ theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hE : c.HoEntryHeapOff)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega

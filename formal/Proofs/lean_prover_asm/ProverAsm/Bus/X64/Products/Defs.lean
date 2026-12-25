@@ -10,6 +10,7 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.Elf.X64.Spec.Got
 
 /-!
@@ -40,7 +41,9 @@ from its stack (`TaskPre`), and changes memory only there (`TaskPost`). The vert
 `map_reduce`s' `drain_into_slots` trampolines (`SlotView`: the environment's view of the workers'
 slots, each an `Option` of the value, and the closures' environment), and the two `chunks_mut`
 `for_each` trampolines (`ChunksView`). The dispatcher also calls each trampoline itself on one
-thread, a claim of every task; `next_level`'s is its only call of `next_level::{closure#0}`.
+thread, a claim of every task; `next_level`'s is its only call of `next_level::{closure#0}`. Its
+contract (`NextLevelJobSpec`) is no hypothesis: `nextLevelJob_spec` proves it from `products_into`'s
+and `memcpy`'s (`MemcpySpec`).
 
 **The others:** `QuaternaryLayerState::leave_groups` (`Callees.LeaveGroupsSpec`); `eq_table`
 (`ProverX64V3Clmul.Mle.EqTab.EqTableSpec`); `do_reserve_and_handle` of `lean_vm_core` for `F192`s
@@ -670,6 +673,7 @@ structure Frames where
   eqTable : Nat
   coarsen : Nat
   productsInto : Nat
+  memcpy : Nat
   growOne : Nat
   reserve : Nat
   drop : Nat
@@ -694,7 +698,7 @@ structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Disp)
   vMessageJob : VMessageJobSpec rt F.job dtp cell
   vFoldJob : VFoldJobSpec enc rt F.job dtp cell
   foldScalarJob : FoldScalarJobSpec rt F.job dtp cell
-  nextLevelJob : NextLevelJobSpec rt F.job dtp cell
+  memcpy : MemcpySpec F.memcpy
   growOne : RawVec.GrowOneSpecFor growOneLabel 24 8 rt F.growOne
   reserveCore : RawVec.ReserveSpecFor RawVec.coreReserveSym 24 8 true rt F.reserve
   reserveFs : TranscriptTier.ReserveSpec rt F.reserve
