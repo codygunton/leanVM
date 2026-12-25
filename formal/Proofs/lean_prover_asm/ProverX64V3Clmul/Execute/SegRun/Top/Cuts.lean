@@ -292,8 +292,12 @@ structure RunEnv [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : Data
     (addrOf q.1).toNat % 16 = 0
   /-- The segment workers' kit's read-only data (`KS.ro`) and shared reads (`KS.reads`), which an
   output's facts (`KS.Heap`, `OutAt`) read: data memory, neither the runtime's nor on the call's
-  stack. Produced at the entry from `WorkerPre.kitRo` (ProofSegHole / Agent B); its bytes are
-  constant, so a callee keeps them. -/
+  stack; its bytes are constant, so a callee keeps them. Producer: open, at the entry, by the
+  composition that fixes `c.KS` (Agent B). `WorkerPre` holds only at the launch, so it does not
+  produce this; its `kitRo` (a fact about the kit alone: the read-only data among `walkConsts`)
+  reduces the read-only part to `walkConsts`' regions, all among `segRunImageRegions`, which
+  `ExecOnceStatics` places at `execute_once`'s call; the shared reads need the kit's inclusion in
+  the call's (as `Layout.runOff_of_pre`'s `hkitReads`). -/
   kitSafe : ∀ p, InRegions c.KS.ro p ∨ c.KS.reads p → (d.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet (c.virt d) (c.S + segRunFrame) p
 
