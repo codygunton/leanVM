@@ -76,7 +76,7 @@ theorem wJoin0_S : wJoin0.S0.reg .rsp = some (.ptr 0 8) ∧ wJoin0.S0.reg .r12 =
     wJoin0.S0.reg .rbp = some (.lit 9223372036854775808) ∧
     wJoin0.S0.reg .rax = some (.load 1 256 8) ∧ wJoin0.S0.reg .r15 = some (.reg .r15) ∧
     wJoin0.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The conditions of the slow paths -/
 
@@ -134,7 +134,7 @@ theorem wJoin_leaves : ∀ lv, run code (jumpTable code) joinCuts 197 joinS1 = s
   intro lv h
   rw [wJoin] at h
   cases h
-  heavy_decide
+  decide +kernel
 
 /-- The join's writes in the `Pool`: `JoinOff`'s offsets. -/
 theorem findWrite_joinMem {i : Nat} (h : ¬ JoinOff i) : findWrite 1 i joinMem = none := by

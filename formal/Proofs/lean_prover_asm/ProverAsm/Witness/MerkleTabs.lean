@@ -47,11 +47,11 @@ theorem tabsP_bytes : ∀ t ∈ tabsP, BytesAt dm t.1 t.2 := by
   intro t ht
   simp only [tabsP, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl
-  · exact holdsAt_sub (i := 65) (j := 0) (by decide) (by decide) (by decide) (by decide)
-  · exact holdsAt_sub (i := 65) (j := 8) (by decide) (by decide) (by decide) (by decide)
-  · exact holdsAt_sub (i := 65) (j := 16) (by decide) (by decide) (by decide) (by decide)
-  · exact holdsAt_sub (i := 86) (j := 0) (by decide) (by decide) (by decide) (by decide)
-  · exact holdsAt_sub (i := 86) (j := 0) (by decide) (by decide) (by decide) (by decide)
+  · exact holdsAt_sub (i := 65) (j := 0) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact holdsAt_sub (i := 65) (j := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact holdsAt_sub (i := 65) (j := 16) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact holdsAt_sub (i := 86) (j := 0) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact holdsAt_sub (i := 86) (j := 0) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- A byte of a table is in `tabLay`. -/
 theorem tabsP_in {t : BitVec 64 × List UInt8} (ht : t ∈ tabsP) {q : BitVec 64} (hq : InRange t.1 t.2.length q) :
@@ -81,8 +81,8 @@ theorem mapped_tabLay {q : BitVec 64} (h : InRegions tabLay q) : (dm.get? q).isS
   obtain ⟨r, hr, hq⟩ := h
   simp only [tabLay, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
-  · exact mapped_inRange (mapped_of (hold 65 (by decide) : HoldsAt dm 0x80060 _) 32 (by decide)) hq
-  · exact mapped_inRange (mapped_of (hold 86 (by decide) : HoldsAt dm 0x80260 _) 32 (by decide)) hq
+  · exact mapped_inRange (mapped_of (hold 65 (by decide +kernel) : HoldsAt dm 0x80060 _) 32 (by decide +kernel)) hq
+  · exact mapped_inRange (mapped_of (hold 86 (by decide +kernel) : HoldsAt dm 0x80260 _) 32 (by decide +kernel)) hq
 
 /-- **The invariant holds with tables that share bytes**: `invM`'s builder, `tabsP`'s five tables, which overlap
 exactly, by containment and in part, and agree on their bytes. -/

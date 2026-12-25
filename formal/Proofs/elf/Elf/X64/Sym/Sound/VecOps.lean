@@ -2617,7 +2617,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | @vpinsr n sw dst src1 src2 imm =>
     cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | exact ok_pinsrd hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
-  | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
+  | vextracti128 dst src imm | vextractf128 dst src imm => exact ok_ext128 hwf hm h p
   | vptest a b => exact ok_ptest hwf hm h p
   | _ => cases h
 
