@@ -13,7 +13,7 @@ public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
 assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 155
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1185 labels the
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1137 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -577,6 +577,74 @@ def proverData0 : List (Label × List RelroItem) := [
 /-- The writable statics (`.data`, `.bss`) that the ingested code names, and `rodata-contracts.json`'s `statics`, which a contract names and code that is not ingested reads, each the bytes it holds when the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's address, the assembly's. -/
 def proverData : List (Label × List RelroItem) :=
   List.flatten [proverData0]
+
+/-- Entries 0 to 1 of `proverStaticTargets`. -/
+def proverStaticTargets0 : List (Label × List RelroItem) := [
+    (".Lanon.0f363c1c2085502831f1e7e323c26323.231", [.sym "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULT0INtNtNtBe_3ops8function6FnOnceTlQNtNtBe_3fmt9FormatterEE9call_onceBe_", .sym "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_", .sym "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs0_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_"]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.778", [.sym "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBL_3BoxDNtNtB4_5error5ErrorNtNtB4_6marker4SendNtB1R_4SyncEL_EINtNtB4_7convert4FromNtNtBN_6string6StringE4from11StringErrorECs8ZKwes1zzDd_3std", .bytes [24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3fmt"]) ]
+
+/-- The relocated read-only tables that only a word of `proverData`, of `proverRelro` or of another of them names (an assembler local, which `.symtab` does not have): placed by the check of the linked file (`proverX64ElfSpec`), read by no ingested function and stated by no contract, the assembly's. -/
+def proverStaticTargets : List (Label × List RelroItem) :=
+  List.flatten [proverStaticTargets0]
+
+/-- Entries 0 to 31 of `proverRelroLocals`. -/
+def proverRelroLocals0 : List (Label × List UInt8) := [
+    (".Lanon.1c3fde9392cb6b7d548c96c127253740.29", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 115, 114, 99, 47, 112, 114, 111, 118, 101, 114, 46, 114, 115, 0]),
+    (".Lanon.1c3fde9392cb6b7d548c96c127253740.45", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 115, 114, 99, 47, 111, 112, 101, 110, 46, 114, 115, 0]),
+    (".Lanon.1c3fde9392cb6b7d548c96c127253740.50", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 115, 114, 99, 47, 98, 97, 115, 105, 115, 46, 114, 115, 0]),
+    (".Lanon.1c3fde9392cb6b7d548c96c127253740.52", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 107, 101, 99, 99, 97, 107, 95, 103, 107, 114, 47, 115, 114, 99, 47, 119, 105, 116, 110, 101, 115, 115, 46, 114, 115, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152", [223, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.153", [223, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.154", [223, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.155", [223, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.156", [224, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.157", [224, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.158", [224, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.159", [225, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.160", [225, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.161", [226, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.162", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 27, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.164", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.165", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.167", [112, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.168", [113, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.169", [113, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.170", [75, 0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.171", [75, 0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.172", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.173", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.176", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.177", [75, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.178", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.179", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0]) ]
+
+/-- Entries 32 to 48 of `proverRelroLocals`. -/
+def proverRelroLocals1 : List (Label × List UInt8) := [
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.180", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.181", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.183", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.184", [56, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185", [57, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186", [57, 0, 0, 0, 0, 0, 0, 0, 33, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.232", [105, 110, 118, 97, 108, 105, 100, 32, 115, 116, 97, 99, 107, 32, 115, 105, 122, 101]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.3", [102, 97, 105, 108, 101, 100, 32, 116, 111, 32, 97, 108, 108, 111, 99, 97, 116, 101, 32, 114, 101, 97, 100, 32, 98, 117, 102, 102, 101, 114]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.445", [116, 104, 101, 32, 110, 117, 109, 98, 101, 114, 32, 111, 102, 32, 104, 97, 114, 100, 119, 97, 114, 101, 32, 116, 104, 114, 101, 97, 100, 115, 32, 105, 115, 32, 110, 111, 116, 32, 107, 110, 111, 119, 110, 32, 102, 111, 114, 32, 116, 104, 101, 32, 116, 97, 114, 103, 101, 116, 32, 112, 108, 97, 116, 102, 111, 114, 109]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.53", [115, 116, 114, 101, 97, 109, 32, 100, 105, 100, 32, 110, 111, 116, 32, 99, 111, 110, 116, 97, 105, 110, 32, 118, 97, 108, 105, 100, 32, 85, 84, 70, 45, 56]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.73", [102, 105, 108, 101, 32, 110, 97, 109, 101, 32, 99, 111, 110, 116, 97, 105, 110, 101, 100, 32, 97, 110, 32, 117, 110, 101, 120, 112, 101, 99, 116, 101, 100, 32, 78, 85, 76, 32, 98, 121, 116, 101]),
+    (".Lanon.ede07d033bc2e1c2ddd5b4dfaf459ed7.125", [102, 97, 105, 108, 101, 100, 32, 116, 111, 32, 119, 114, 105, 116, 101, 32, 119, 104, 111, 108, 101, 32, 98, 117, 102, 102, 101, 114]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.145", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 115, 114, 99, 47, 99, 112, 117, 47, 108, 97, 121, 111, 117, 116, 46, 114, 115, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.171", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 115, 114, 99, 47, 99, 112, 117, 47, 109, 111, 100, 46, 114, 115, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.306", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 115, 114, 99, 47, 99, 112, 117, 47, 104, 105, 110, 116, 115, 46, 114, 115, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.69", [99, 114, 97, 116, 101, 115, 47, 116, 105, 101, 114, 115, 47, 120, 56, 54, 118, 51, 99, 108, 109, 117, 108, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 46, 46, 47, 46, 46, 47, 46, 46, 47, 112, 114, 111, 118, 101, 114, 47, 108, 101, 97, 110, 95, 118, 109, 95, 99, 111, 114, 101, 47, 115, 114, 99, 47, 99, 112, 117, 47, 101, 120, 101, 99, 117, 116, 101, 46, 114, 115, 0]) ]
+
+/-- The read-only data that only a word of a relocated table names, by an assembler local, which `.symtab` does not have, its bytes the assembly's: placed by the check of the linked file (`proverX64ElfSpec`) and stated by no contract. -/
+def proverRelroLocals : List (Label × List UInt8) :=
+  List.flatten [proverRelroLocals0, proverRelroLocals1]
 
 /-- The callees of `callees.txt`. -/
 def externCallee : List Label := [
@@ -1700,59 +1768,8 @@ def externPanic : List Label := [
     ".Lanon.fa7bb112913a791c48da4d7d7df50f96.79",
     ".Lanon.fa7bb112913a791c48da4d7d7df50f96.99" ]
 
-/-- The other symbols a word of `proverRelro` or `proverData` names: functions not ingested, and data. -/
+/-- The other symbols a word of `proverRelro`, `proverData` or `proverStaticTargets` names: functions not ingested, and data. -/
 def externRelro : List Label := [
-    ".Lanon.0f363c1c2085502831f1e7e323c26323.231",
-    ".Lanon.1c3fde9392cb6b7d548c96c127253740.29",
-    ".Lanon.1c3fde9392cb6b7d548c96c127253740.45",
-    ".Lanon.1c3fde9392cb6b7d548c96c127253740.50",
-    ".Lanon.1c3fde9392cb6b7d548c96c127253740.52",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.153",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.154",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.155",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.156",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.157",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.158",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.159",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.160",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.161",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.162",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.164",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.165",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.167",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.168",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.169",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.170",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.171",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.172",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.173",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.176",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.177",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.178",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.179",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.180",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.181",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.183",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.184",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.232",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.3",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.445",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.53",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.73",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.778",
-    ".Lanon.ede07d033bc2e1c2ddd5b4dfaf459ed7.125",
-    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.145",
-    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.171",
-    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.306",
-    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.69",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringEBF_",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsd8h9mZOP97a_3isa",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
@@ -1769,6 +1786,9 @@ def externRelro : List Label := [
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.277",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.295",
     "_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3fmt",
+    "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULT0INtNtNtBe_3ops8function6FnOnceTlQNtNtBe_3fmt9FormatterEE9call_onceBe_",
+    "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs0_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_",
+    "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_",
     "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_",
     "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtB6_",
     "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsd8h9mZOP97a_3isa",

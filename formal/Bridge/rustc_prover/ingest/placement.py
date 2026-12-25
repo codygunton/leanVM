@@ -37,6 +37,9 @@ relocated data of the assembly, holds a directive other than bytes and 8-byte wo
 function reads it (the linked-ELF check finds a table by a RIP-relative reference to it). Every relative jump table
 of an ingested function (`.LJTI<n>_<m>`) is a table of `proverRelro`, its words `.rel32` of its blocks' labels as the
 ingestion names them; the generator fails when an ingested function reads one it cannot state so.
+
+It also fails when a `.weak` name of the assembly is neither in `proverWeakSyms` (`BinaryX64.lean`) nor in the config's
+`weak` with a reason that holds (`check_weak`).
 """
 
 import importlib.util
@@ -60,6 +63,7 @@ DUMP_PROOF_TABLES = os.path.join(FORMAL, "Proofs", "lean_prover_asm", "cli", "Du
 OUT_DIR = os.path.join(FORMAL, "Bridge", "ProverAsm", "StatementX64")
 FUNCTIONS = os.path.join(OUT_DIR, "Functions.lean")
 RODATA = os.path.join(OUT_DIR, "Rodata.lean")
+BINARY = os.path.join(OUT_DIR, "BinaryX64.lean")
 PLACEMENT = os.path.join(FORMAL, "Proofs", "lean_prover_asm", "ProverAsm", "Placement.lean")
 # The elaborator's default `maxRecDepth` reads an index of a list literal up to about 90 entries deep.
 MAX_DIR = 90
@@ -426,6 +430,26 @@ def relro_tables(cfg, lean, asm, dirs):
     return sorted([(lab, items[lab][0]) for lab in labels] + jts)
 
 
+def static_targets(asm, tables, relro, data):
+    """`proverStaticTargets`: the relocated tables that only a word of `proverData`, of `proverRelro` or of another of them
+    names, by an assembler local, and that are not in `tables`, sorted, each with its items from the assembly."""
+    def named(rows):
+        return {v for _, its in rows for k, v in its if k == "sym" and v.startswith(".L")
+                and v in asm.data and asm.data[v]["unknown"]}
+    out, todo = {}, named(relro + data) - tables
+    while todo:
+        items = relro_items(ASM, todo)
+        for lab in todo:
+            if lab not in items or not items[lab][2].startswith(".data.rel.ro"):
+                sys.exit(f"placement.py: {lab}: a checked table names it, and it is not a relocated read-only table")
+            its, size, _ = items[lab]
+            if size != sum({"sym": 8, "rel32": 4}.get(k) or len(v) for k, v in its):
+                sys.exit(f"placement.py: {lab}: its items do not add up to its `.size` {size}")
+            out[lab] = its
+        todo = named([(lab, out[lab]) for lab in todo]) - tables - out.keys()
+    return sorted(out.items())
+
+
 # The entries of one definition of a generated table: the elaborator's default `maxRecDepth` reads a longer list
 # literal of nested literals too deep.
 CHUNK = 32
@@ -525,7 +549,17 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
             sys.exit(f"placement.py: {lab}: a relative word names it, and it holds no data, or relocated data")
         targets.append((lab, bytes(d["bytes"])))
     tables |= {lab for lab, _ in targets}
-    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables, relro, data)
+    held = static_targets(asm, tables, relro, data)
+    tables |= {lab for lab, _ in held}
+    # The plain data that only an 8-byte word of a relocated table names, by an assembler local.
+    local = []
+    for lab in sorted({v for _, its in relro + held for k, v in its if k == "sym" and v.startswith(".L")} - tables):
+        d = asm.data.get(lab)
+        if d is None or d["unknown"]:
+            sys.exit(f"placement.py: {lab}: a relocated table names it, and it holds no data, or relocated data")
+        local.append((lab, bytes(d["bytes"])))
+    tables |= {lab for lab, _ in local}
+    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables, relro + held, data)
     if bad:
         sys.exit("placement.py: " + "\n  ".join(bad))
     UNLISTED.update(readers)
@@ -533,7 +567,8 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
              "function": "functions the ingested code calls or takes the address of and does not ingest",
              "unstated": "`rodata-contracts.json`'s `unstated` labels",
              "panic": "labels only a panic reads (`rodata-closure.py`'s `panic_operand`)",
-             "relro": "the other symbols a word of `proverRelro` or `proverData` names: functions not ingested, and data",
+             "relro": "the other symbols a word of `proverRelro`, `proverData` or `proverStaticTargets` names: functions not "
+                      "ingested, and data",
              "unlisted": "labels the ingested code reads that no contract states yet: not checked against the binary"}
     groups = []
     for k in ("callee", "function", "unstated", "panic", "relro", "unlisted"):
@@ -559,6 +594,14 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
                        "`statics`, which a contract names and code that is not ingested reads, each the bytes it holds when "
                        "the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's "
                        "address, the assembly's.", relro_rows(data))
+    local_def = chunked("proverRelroLocals", "List (Label × List UInt8)",
+                        "The read-only data that only a word of a relocated table names, by an assembler local, which "
+                        "`.symtab` does not have, its bytes the assembly's: placed by the check of the linked file "
+                        "(`proverX64ElfSpec`) and stated by no contract.", [bytes_row(lab, bs) for lab, bs in local])
+    held_def = chunked("proverStaticTargets", "List (Label × List RelroItem)",
+                       "The relocated read-only tables that only a word of `proverData`, of `proverRelro` or of another "
+                       "of them names (an assembler local, which `.symtab` does not have): placed by the check of the linked file (`proverX64ElfSpec`), read by no "
+                       "ingested function and stated by no contract, the assembly's.", relro_rows(held))
     total = sum(len(v) for v in ext.values())
     return f"""module
 
@@ -591,6 +634,10 @@ def proverRodata : List (Label × List UInt8) := List.eraseDups (List.flatten [
 {relro_def}
 
 {data_def}
+
+{held_def}
+
+{local_def}
 
 {chr(10).join(groups)}
 /-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
@@ -636,6 +683,47 @@ def check_constants(consts, tables, asm, dirs):
             bad.append(f"{lab}: no data, or relocated data, under the label in the assembly")
         elif bytes(d["bytes"]) != bytes.fromhex(c["bytes"]):
             bad.append(f"{lab}: bytes {c['bytes'][:64]}…, the assembly's {bytes(d['bytes']).hex()[:64]}…")
+    return bad
+
+
+def lean_labels(path, name):
+    """The string literals of `def <name> : List Label := [...]` in the Lean file `path`."""
+    with open(path) as f:
+        m = re.search(rf"^def {name} : List Label :=\s*\[([^\]]*)\]", f.read(), re.M)
+    if not m:
+        sys.exit(f"placement.py: no `def {name} : List Label := [...]` in {path}")
+    return re.findall(r'"([^"]*)"', m[1])
+
+
+def check_weak(lines, missing, other, code):
+    """The errors of the pin's weak names. Every `.weak` name of the assembly `lines` is in `missing` (`proverWeakSyms`,
+    those the C library may lack) or in `other` (`rodata-contracts.json`'s `weak`) with a reason, never in both, and
+    neither list names another. The reasons are checked: `defined`, the assembly defines the label, and it defines no
+    other; `linker`, no instruction names it; `not ingested`, no ingested function (`code`: symbol -> instructions)
+    names it."""
+    weak, defined, used, starts = set(), set(), set(), re.compile(r"^([^\s#:]+):")
+    word = re.compile(r"[A-Za-z_.$][\w.$]*")
+    for line in lines:
+        if line.startswith("\t.weak\t"):
+            weak.add(line.split("\t")[2].strip())
+        elif m := starts.match(line):
+            defined.add(m[1])
+    for line in lines:
+        if line.startswith("\t") and not line.startswith("\t."):
+            used |= weak.intersection(word.findall(line))
+    ingested = {n for insns in code.values() for _, arg in insns for n in weak.intersection(word.findall(arg))}
+    listed = set(missing) | set(other)
+    bad = [f"{n}: a `.weak` name in neither `proverWeakSyms` nor `weak`" for n in sorted(weak - listed)]
+    bad += [f"{n}: in `proverWeakSyms` and in `weak`" for n in sorted(set(missing) & set(other))]
+    bad += [f"{n}: listed, but no `.weak` name of the assembly" for n in sorted(listed - weak)]
+    bad += [f"{n}: in `proverWeakSyms`, but the assembly defines it" for n in sorted(set(missing) & defined)]
+    for n, e in sorted(other.items()):
+        ok = {"defined": n in defined, "linker": n not in defined and n not in used,
+              "not ingested": n not in defined and n in used and n not in ingested}
+        if e["reason"] not in ok:
+            bad.append(f"{n}: unknown reason `{e['reason']}`")
+        elif n in weak and not ok[e["reason"]]:
+            bad.append(f"{n}: the reason `{e['reason']}` is not so")
     return bad
 
 
@@ -756,6 +844,12 @@ def main():
     if state:
         with open(state) as f:
             state_constants([l.split()[0] for l in f if l.strip()], cfg, asm, all_dirs)
+    ingested = {sym for _, fns in all_dirs for sym, _ in fns}
+    with open(ASM) as f:
+        bad = check_weak(f.read().split("\n"), lean_labels(BINARY, "proverWeakSyms"), cfg["weak"],
+                         {s: asm.code[s] for s in ingested if s in asm.code})
+    if bad:
+        sys.exit("placement.py: the pin's weak names:\n  " + "\n  ".join(bad))
     stale = []
     for path, text in ((FUNCTIONS, functions_lean(dirs)), (RODATA, rodata_lean(cfg, lean, asm, dirs, all_dirs)),
                        (PLACEMENT, placement_lean(dirs))):

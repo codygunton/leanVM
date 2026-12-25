@@ -491,5 +491,10 @@
     {"label": ".Lswitch.table._RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_", "bytes": "0c0b0508080b0c0b080c0f110a0a0705", "readers": ["ExecuteMem"]},
     {"label": ".Lswitch.table._RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind", "bytes": "01002b23292b222b2b2b0d26012b2b1c0c1f2b0e0f1428282b1d1b181911200b2b2b1e212b2410122b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b242b2b08090a052b06032b2b072b2b16022b042b27132b2b2b2b2b1a", "readers": ["DecodeErrorKind"]},
     {"label": "_RNvNtNtNtCskADBYZwJmSU_4core7unicode12unicode_data11white_space14WHITESPACE_MAP", "bytes": "02020202020202020202020000000000000000000000000000000000000000000000000000000000020200000000000200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "readers": ["TrimMatchesIsWhitespace"]}
-  ]
+  ],
+  "weak": {
+    "gettid": {"reason": "not ingested", "note": "std's `with_current_name`, which only the panic hook calls"},
+    "__dso_handle": {"reason": "linker", "note": "the linker defines it; the word `register` passes to the C library"},
+    "DW.ref.rust_eh_personality": {"reason": "defined", "note": "the assembly's own word, for the unwinder"}
+  }
 }
