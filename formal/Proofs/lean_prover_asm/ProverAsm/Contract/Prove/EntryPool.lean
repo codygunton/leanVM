@@ -23,8 +23,8 @@ Open facts, taken as hypotheses:
 
 - `hcell`, `hnw`: `cell` is where the code reads `WORKER_ID`, and its 8 bytes do not wrap around. `StaticsOk` states
   them only for a ready pool. Producer: the end statements at the linked addresses (a trusted change, not decided).
-- `hro` (`ProveRoImage`): `prove_execution`'s read-only regions are bytes of the image. Producer: the lists of labels
-  and sizes (`proveRo`, `imageRegions`).
+- `hro` (`ProveRoImage`): `prove_execution`'s read-only regions are bytes of the image. Proved:
+  `proveRoImage` (`Contract/Prove/RoImage`).
 - `hb`: `TOPOLOGY`'s thread count is below `2 ^ 64`. Producer: a bound in `TopologyAt` (a trusted change, not decided).
 -/
 
@@ -160,8 +160,8 @@ theorem ready_one_of_topologyInit {rt : Runtime} {S : Nat} {pool wp : BitVec 64}
 
 /-! ## The state `cpu::prove` takes, at the entry -/
 
-/-- **`prove_execution`'s read-only regions are bytes of the image**, each of a byte or more. Open: a fact about the
-lists of labels and sizes. -/
+/-- **`prove_execution`'s read-only regions are bytes of the image**, each of a byte or more. Proved
+by `proveRoImage` (`Contract/Prove/RoImage`), from the lists of labels and sizes. -/
 @[expose] def ProveRoImage : Prop :=
   ∀ r ∈ proveRo, 0 < r.2 ∧ ∃ r' ∈ imageRegions, ∀ p, InRange r.1 r.2 p → InRange r'.1 r'.2 p
 
