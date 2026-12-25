@@ -270,6 +270,7 @@ theorem ser_err (hp : Placed code k) (g : PGeo S m0) {i j : Nat} {l : Label} {S'
   · exact Mapped.of_kept (fun t ht ↦ g.map t (by omega)) hk
   · exact FillDbl.noWrap_mono g.fnw (by omega)
 
+omit [Host] in
 /-- `2^n` for `3 ≤ n ≤ 15`: `W = 2^n / 8` blocks of weights. -/
 theorem ser_pow {n : Nat} (h3 : 3 ≤ n) (h16 : n < 16) :
     2 ^ n = 8 * (2 ^ n / 8) ∧ 0 < 2 ^ n / 8 ∧ 2 ^ n ≤ 2 ^ 15 := by
@@ -277,6 +278,7 @@ theorem ser_pow {n : Nat} (h3 : 3 ≤ n) (h16 : n < 16) :
   have := Nat.two_pow_pos n
   exact ⟨by omega, by omega, Nat.pow_le_pow_right (by decide) (by omega)⟩
 
+omit [Host] in
 theorem calleeSaved_ser : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], calleeSaved q = true := by decide
 
 /-- **The entry and `malloc`**: back at 14 with `|r|` in R12, `r` in R13; RAX null, or a block of `24 · 2^n`
@@ -600,7 +602,11 @@ theorem ser_memalign (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc) (hpre 
     rw [show reg m5 .rsi = (Sym.lit 64).eval env4 from hm5.regs _ _ hsi5]; rfl
   set slot := pb m0 + BitVec.ofNat 64 16 with hslot
   have hrdi5 : reg m5 .rdi = slot := hm5.regs _ _ hdi5
-  have hslotN : slot.toNat = (rspOf m0).toNat - 48 := by have := g.fbo 16 (by omega); omega
+  have hslotN : slot.toNat = (rspOf m0).toNat - 48 := by
+    have h16 := g.fbo 16 (by omega)
+    have hF := g.hF
+    rw [hslot, h16]
+    omega
   have hslotF : ∀ q, InRange slot 8 q → (rspOf m0).toNat - 48 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 40 :=
     fun q hq ↦ by
       rw [Runtime.inRange_iff (by omega)] at hq

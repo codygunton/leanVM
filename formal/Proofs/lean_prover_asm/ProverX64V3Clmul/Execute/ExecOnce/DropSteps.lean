@@ -164,12 +164,14 @@ theorem vec_step (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeS
     exact drop_call he hl hX hT hN (fb := [(g0 q, n)]) hA hm hpc rfl (clim := []) hk.2 hW.2 (by decide) hr.1
       fun _ hrt hpre ↦ free_gives hfree hrt hpre hP1.df ((hm.regs .rdi _ hr.2).trans (hP.ghosts q))
 
+omit [Host] in
 /-- The cuts of the drops, as cuts to leave from. -/
 theorem dropA_run : DropA c1273 ∧ DropA c1279 ∧ DropA c1283 ∧ DropA c1287 ∧ DropA c1290 ∧ DropA c3005 ∧
     DropA c3011 ∧ DropA c3017 :=
   ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩,
     ⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
 
+omit [Host] in
 /-- A cut over `rs2`'s regions is one the drops reach. -/
 theorem DropA.to {A : Cut2} (h : DropA A) (ha : A.aliases = []) : DropB A 12 where
   rs := ⟨[(52, 32), (156, 16)], h.rs⟩
@@ -178,6 +180,7 @@ theorem DropA.to {A : Cut2} (h : DropA A) (ha : A.aliases = []) : DropB A 12 whe
   aliases := ha
   bounds := .inr ⟨h.bounds, h.rs⟩
 
+omit [Host] in
 theorem dropB_ret : DropB ret 10 := ⟨⟨[], rfl⟩, by decide, rfl, rfl, .inl rfl⟩
 
 /-- **The run's drops** (1273 to 3005). -/

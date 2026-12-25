@@ -153,7 +153,7 @@ theorem HeadB.seedF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVe
   have hro : x.seeds.mask = 0 → ∀ q, InRange x.seedCtrl 16 q → InRegions c.KS.ro q := fun h0 ↦ by
     have h1 : x.seedCtrl ∈ SegWalk.emptyCtrls h := by
       refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
-      rw [hP.hx, if_pos h0]
+      rw [hP.hx, ite_eq_left h0]
       exact List.mem_singleton.mpr rfl
     exact hE _ h1
   have hT := tabF_of hG hS.hdr (fun v ↦ v) hblk hro
