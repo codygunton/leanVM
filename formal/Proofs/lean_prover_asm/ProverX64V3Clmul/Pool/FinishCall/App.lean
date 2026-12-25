@@ -224,7 +224,7 @@ structure AppSite (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   the statics mapped;
 - the stacks: the reserve's `Sr`, `memcpy`'s `Sm`, `RowSet::append`'s `Sap` (and its 232-byte frame),
   `free`'s `Sf` within `S`; `L < 2^55`;
-- the frame's words: `steps` at `272`, the pair mask `-2` at `984`, the `RowSet` at `992`;
+- the frame's words: `steps` at `272`, the pair mask `2^55 - 2` at `984`, the `RowSet` at `992`;
 - `steps` at `sv`: its header (`VecHdrAt`, capacity `h0.cap`, length `len0`), its block live (no
   scratch's line, nonempty) holding `B0` (`200 · len0` bytes), below `2^63` bytes;
 - output `j`'s lanes at `ln j`, `nl j` of them (its words at `568` and `576`), not wrapping;
@@ -251,7 +251,7 @@ structure FinishPre (rt : Runtime) (S Sw Sd Sa Sr Sm Sap Sf : Nat) (R it cell ba
   sf : Sf + 8 ≤ S
   L55 : L < 2 ^ 55
   wSv : WordAt d (R + 272#64) 8 sv.toNat
-  wMask : WordAt d (R + 984#64) 8 (2 ^ 64 - 2)
+  wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2)
   wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat
   hdr : VecHdrAt d sv h0 len0
   cap63 : 200 * h0.cap.toNat < 2 ^ 63

@@ -41,11 +41,12 @@ section
 variable [Kraken.Labels]
 
 /-- What the parts take besides the loop's: the frame's words `L` (at `16`), the outputs' base (at
-`24`) and the pair mask `-2` (at `984`); `L` below `2^55`; the allocation's stack within `S`. -/
+`24`) and the pair mask `2^55 - 2` (at `984`, which the loop's head writes; `L & (2^55 - 2)` is `L & -2`
+for `L` below `2^55`); `L` below `2^55`; the allocation's stack within `S`. -/
 structure PFix (C : SCtx) (Sa : Nat) : Prop where
   wL : WordAt C.d0 (C.R + 16#64) 8 C.L
   wBase : WordAt C.d0 (C.R + 24#64) 8 C.base.toNat
-  wMask : WordAt C.d0 (C.R + 984#64) 8 (2 ^ 64 - 2)
+  wMask : WordAt C.d0 (C.R + 984#64) 8 (2 ^ 55 - 2)
   L55 : C.L < 2 ^ 55
   sa : Sa ≤ C.S
 
@@ -457,26 +458,11 @@ end
 theorem outA_addN (b : BitVec 64) (j o : Nat) : outA b j + BitVec.ofNat 64 o = b + BitVec.ofNat 64 (584 * j + o) :=
   add_ofNat_add_ofNat _ _ _
 
-theorem and_mask64 (L : Nat) (h : L < 2 ^ 64) :
-    (BitVec.ofNat 64 L &&& BitVec.ofNat 64 (2 ^ 64 - 2)) = BitVec.ofNat 64 (2 * (L / 2)) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_and, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show 2 * (L / 2) < 2 ^ 64 by omega),
-    Nat.mod_eq_of_lt (show 2 ^ 64 - 2 < 2 ^ 64 by decide)]
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and]
-  rcases i with _ | i
-  · simp [Nat.testBit_zero]
-  · rw [Nat.testBit_succ L, Nat.testBit_succ (2 ^ 64 - 2), Nat.testBit_succ (2 * (L / 2)),
-      Nat.mul_div_cancel_left _ (show 0 < 2 by decide)]
-    by_cases hi : i < 63
-    · have : ((2 ^ 64 - 2) / 2).testBit i = true := by
-        revert hi; revert i; decide
-      rw [this, Bool.and_true]
-    · have : (L / 2).testBit i = false := Nat.testBit_lt_two_pow
-        (Nat.lt_of_lt_of_le (show L / 2 < 2 ^ 63 by omega) (Nat.pow_le_pow_right (by decide) (by omega)))
-      rw [this, Bool.false_and]
+/-- The pair mask clears bit `0` of an `L` below `2^55`. -/
+theorem and_mask55 {L : Nat} (h : L < 2 ^ 55) :
+    BinOp.apply .and .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 (2 ^ 55 - 2)) =
+      BitVec.ofNat 64 (2 * (L / 2)) :=
+  and_mask_apply (j := 1) h (by decide)
 
 theorem even_apply : ∀ x < 256, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 x)
     (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (x % 2 = 0) := by
@@ -816,8 +802,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       refine (hm3.regs .rcx _ hcx1).trans ?_
       show BinOp.apply .and .W64 ((Sym.load 0 24 8).eval env2) ((Sym.load 0 (984 + 8) 8).eval env2) = _
       rw [hLv2, renv_word (hs2.frame h (by decide) (by decide) pf.wMask)]
-      simp only [BinOp.apply, low_W64, ext_W64]
-      exact and_mask64 _ (by omega)
+      exact and_mask55 hL
     have hbase2 : (Sym.load 0 32 8).eval env2 = C.base := by
       rw [renv_word (o := 24) (hs2.frame h (by decide) (by decide) pf.wBase), ofNat_toNat']
     have hpm' := hpm hp0

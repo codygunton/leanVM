@@ -111,7 +111,7 @@ theorem gotApart1 {q : BitVec 64} (h : q.toNat < 0x10D00 ∨ 0x10D68 ≤ q.toNat
 `steps` (`272`), the pair mask (`984`), the `RowSet` (`992`); every other word `0`. -/
 def frameVal (o : Nat) : Nat :=
   if o = 64 then 0x10100 else if o = 120 then 0x10200 else if o = 272 then 0x10400
-  else if o = 984 then 2 ^ 64 - 2 else if o = 992 then 0x10500 else 0
+  else if o = 984 then 2 ^ 55 - 2 else if o = 992 then 0x10500 else 0
 
 /-- The stack's byte `k`, from `R - 376`. -/
 def stkByte (k : Nat) : UInt8 := UInt8.ofNat (frameVal ((k - 376) / 8 * 8) / 256 ^ ((k - 376) % 8))
