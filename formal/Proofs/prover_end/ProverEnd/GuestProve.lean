@@ -69,12 +69,13 @@ theorem guestProve_ok [Host] {stackSize : Nat}
     {s : NodeStatement} {w : NodeWitness}
     (hrel : NodeRelation (bytecodeWords Guest.guestProgram) (deployedIv Guest.guestProgram) s w)
     (hlim : Guest.DeployedLimits s w) {rho : Nat} (hρ : 1 ≤ rho ∧ rho ≤ 4)
-    {own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {initState : MachineData}
-    {retAddr : Int64}
+    {own W : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {initState : MachineData}
+    {retAddr : Int64} {post : MachineData → Prop}
     (hP : ProverAsm.Statement.ValidInput (guestInput s w rho) → (guestInput s w rho).rho < 2 ^ 32 →
-      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap initState
-        retAddr fun m ↦ ProverAsm.Statement.ProveOutcome (guestInput s w rho) (reg initState .rsi)
-          buf cap m.dmem (ProverAsm.Statement.status m)) :
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own W buf cap initState
+        retAddr post)
+    (hpost : ∀ m, post m → ProverAsm.Statement.ProveOutcome (guestInput s w rho)
+      (reg initState .rsi) buf cap m.dmem (ProverAsm.Statement.status m)) :
     ∃ t : Execution Guest.guestProgram,
       (guestInput s w rho).execution = .ok t ∧ (choiceOf (guestInput s w rho) t).Valid ∧
       (guestInput s w rho).proof =
@@ -82,7 +83,7 @@ theorem guestProve_ok [Host] {stackSize : Nat}
       Id.run (Guest.guestProve (m := Id) keccakF1600 Guest.guestProgram s w rho) =
         Id.run (runModel (m := Id) keccakF1600 Guest.guestProgram (guestInput s w rho).input
           (honestScriptOf (choiceOf (guestInput s w rho) t))) ∧
-      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own W buf cap
         initState retAddr fun m ↦
           (ProverAsm.Statement.status m = 0 → ∃ bytes : Proof, BytesAt m.dmem buf bytes ∧
             some bytes =
@@ -99,7 +100,7 @@ theorem guestProve_ok [Host] {stackSize : Nat}
     omega
   have hg := guestInput_proof s w rho
   refine ⟨t, hx, hc, hg, hg.symm.trans (inputProof_eq_honestRun hx hc),
-    returns_mono (proveCorrect_bytes hP hvalid hr) fun m hm ↦ ⟨fun h0 ↦ ?_, hm.2⟩⟩
+    returns_mono (proveCorrect_bytes hP hpost hvalid hr) fun m hm ↦ ⟨fun h0 ↦ ?_, hm.2⟩⟩
   obtain ⟨_, bytes, -, -, hb, hp, -⟩ := hm.1 h0
   exact ⟨bytes, hb, hp.symm.trans hg⟩
 

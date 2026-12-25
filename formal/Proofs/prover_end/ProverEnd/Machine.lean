@@ -160,17 +160,17 @@ theorem proveOutcome_of_proof {x : ProverAsm.Statement.Input} {outp buf : BitVec
 
 open NativeRustcX64 in
 /-- `Returns` keeps its run and weakens its postcondition. -/
-theorem returns_mono [Host] {entry : Label} {stackSize unit : Nat} {own : BitVec 64 → Prop}
+theorem returns_mono [Host] {entry : Label} {stackSize unit : Nat} {own W : BitVec 64 → Prop}
     {buf : BitVec 64} {cap : Nat} {initState : MachineData} {retAddr : Int64}
     {post post' : MachineData → Prop}
-    (h : ProverAsm.Statement.Returns entry stackSize unit own buf cap initState retAddr post)
+    (h : ProverAsm.Statement.Returns entry stackSize unit own W buf cap initState retAddr post)
     (k : ∀ m, post m → post' m) :
-    ProverAsm.Statement.Returns entry stackSize unit own buf cap initState retAddr post' := by
+    ProverAsm.Statement.Returns entry stackSize unit own W buf cap initState retAddr post' := by
   unfold ProverAsm.Statement.Returns at h ⊢
   refine NativeRustcX64.Eventually.mono h fun st hs ↦ ?_
-  rcases hs with ⟨h1, h2, h3, h4, h5⟩ | h6
-  · exact .inl ⟨h1, h2, k _ h3, h4, h5⟩
-  · exact .inr h6
+  rcases hs with ⟨h1, h2, h3, h4, h5, h6⟩ | h7
+  · exact .inl ⟨h1, h2, k _ h3, h4, h5, h6⟩
+  · exact .inr h7
 
 open NativeRustcX64 in
 /-- **`prove`'s bytes through `ProveCorrect`**: on a valid input, `leanvm_prover_prove` stops at an
@@ -179,16 +179,18 @@ honest script of the input's valid choice (`proveOutcome_ok`), and where the sta
 the buffer, the status is `OK` or `ALLOC_FAILED` (`proveOutcome_of_proof`). It does not give
 `OK`: the run may fail to allocate, and the statement's prover may make no proof (a failed grind of
 Keccak-f[1600]). `hP` is `ProverAsm.Statement.X64.ProveCorrectOn` at the entry state, applied to
-everything but the input's validity and rate. -/
+everything but the input's validity and rate; its postcondition `post` gives `ProveOutcome` (`hpost`;
+`ProveCorrectOn`'s also gives `LeftForNext`), its write set `W` is `StaticsMem M`. -/
 theorem proveCorrect_bytes [Host] {stackSize : Nat}
-    {x : ProverAsm.Statement.Input} {own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
-    {initState : MachineData} {retAddr : Int64}
+    {x : ProverAsm.Statement.Input} {own W : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
+    {initState : MachineData} {retAddr : Int64} {post : MachineData → Prop}
     (hP : ProverAsm.Statement.ValidInput x → x.rho < 2 ^ 32 →
-      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap initState
-        retAddr fun m ↦ ProverAsm.Statement.ProveOutcome x (reg initState .rsi) buf cap m.dmem
-          (ProverAsm.Statement.status m))
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own W buf cap initState
+        retAddr post)
+    (hpost : ∀ m, post m → ProverAsm.Statement.ProveOutcome x (reg initState .rsi) buf cap m.dmem
+      (ProverAsm.Statement.status m))
     (hv : ProverAsm.Statement.ValidInput x) (hr : x.rho < 2 ^ 32) :
-    ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap
+    ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own W buf cap
       initState retAddr fun m ↦
         (ProverAsm.Statement.status m = 0 →
           ∃ (t : Execution x.prog) (bytes : Proof), x.execution = .ok t ∧ (choiceOf x t).Valid ∧
@@ -197,7 +199,8 @@ theorem proveCorrect_bytes [Host] {stackSize : Nat}
               (honestScriptOf (choiceOf x t)))) ∧
         ∀ bytes : Proof, x.proof = some bytes → bytes.length ≤ cap →
           ProverAsm.Statement.status m = 0 ∨ ProverAsm.Statement.status m = 4 := by
-  refine returns_mono (hP hv hr) fun m hm ↦
+  refine returns_mono (hP hv hr) fun m hm' ↦
+    have hm := hpost m hm'
     ⟨fun h0 ↦ ?_, fun bytes hp hcap ↦ ?_⟩
   · rw [h0] at hm
     obtain ⟨t, bytes, he, hc, hb, -, hp, heq⟩ := proveOutcome_ok hm
