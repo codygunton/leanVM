@@ -133,6 +133,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
       (fun p hp ↦ H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (H.on.held.agree hk fun p hp ↦ hsF p (foot_not_frame H.on.held H.frame hp)) rfl
+      fun p hp ↦ mapped_byte H.frame.mapped hp
   have hrows : RowsAt c.σ m.dmem c.R c.s.seg c.rs := by
     refine H.rows.agree (fun p hp ↦ hs p fun hx ↦ ?_) fun b hb ↦ (H.rows.live b hb).1
     have hin := frontW_in HF (hX p hx)

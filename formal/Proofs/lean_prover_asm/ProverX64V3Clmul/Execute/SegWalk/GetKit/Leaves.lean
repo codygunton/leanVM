@@ -550,6 +550,8 @@ theorem push_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(23, 32)] os)
     rw [hev]
     refine stepped_write' H.toHFrame (Q := fun h ↦ h = h2) ⟨σ2, h2, tb2, hs, rfl⟩
       (SA.rsp_at hA hg) hk hwY ?_ rfl (sl_seg_own.trans hbo)
+      (fun p hp ↦ by
+        obtain ⟨r, hr, hin, -⟩ := hY p hp; exact hs.held.isSome_of_regions ⟨r, hr, hin⟩)
     intro σ3 h3 tb3 hs3' e
     subst e
     refine ⟨fun p hp ↦ .inl ?_, fun p hp ↦ ?_, fun l hl i hi hp ↦ ?_, h3, rfl, fun _ h ↦ h,

@@ -65,7 +65,7 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 5749) ∧
       ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes σ2 hk2 st'.data) ∨ AtStop st') st := by
   obtain ⟨M', hS'⟩ := Mid.of_frame H P M hS (L := lOk) lOk_ok (by decide) A.frame A.rsp A.df
-    A.r15
+    A.r15 A.hole
   obtain ⟨hs0, -, hOn, hF, -, -, hbl, -⟩ := hS'
   have hrsp : rspOf st.data = c.R := A.rsp
   obtain ⟨hS8, htop, e8⟩ := nums H

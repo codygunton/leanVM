@@ -133,6 +133,7 @@ theorem ins_at (hp : Placed code k) (hI : CacheInsertSpec c.rt c.S) (H : Handler
       H.on.rt.2.2.1 H.on.rt.2.2.2.2.1 H.on.held.live hk01 hw01 (fun p hp ↦ Or.inr (Or.inr hp))
       (fun p hp ho ↦ H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩ ho)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi hp) hPc.held rfl
+      fun p hp ↦ mapped_byte H.frame.mapped hp
   refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterIns) (σ := []) (res := [])
     (resM := []) (p := 5) (cp := []) (H' := NoH) (P' := PS c o (c.s.gNote (c.fp + o)))
     (Rc := RcIns (cov.envAt k (gC1 k c o) st.data) c) hm hpc
@@ -141,7 +142,7 @@ theorem ins_at (hp : Placed code k) (hI : CacheInsertSpec c.rt c.S) (H : Handler
   · intro st2 hq
     have hg2 : Gh c o (gC [] [] [] (cov.envAt k (gC1 k c o) st.data) st2.data) := hg
     obtain ⟨σ'', h'', tb'', -, -, hs2, -⟩ := SegStep.of_post hq
-    obtain ⟨hdf2, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hq
+    obtain ⟨hdf2, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hq
     -- What the insert changes: the segment, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
         InLim (cov.envAt k (gC1 k c o) st.data) climIns a ∨ Out c a ∨ Unm c.m0 a := by

@@ -311,7 +311,7 @@ theorem wf_rs (H : PPre X) {B : Cut2} (hrs : B.rs = rs) {g : Nat → BitVec 64} 
 theorem stepped_refl (H : PPre X) {fr : List (Nat × Nat)} : Stepped X fr X.s (fun _ ↦ True) X.m :=
   ⟨X.σ1, X.h1, X.tb1, SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1
     H.on.rt.2.2.2.2.1 H.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl, trivial⟩
+    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl (fun _ h ↦ h.elim), trivial⟩
 
 /-- **The entry's state matches the cut `entry`.** -/
 theorem entry_match (H : PPre X) (ht : X.t = X.ac) : Match (entry.envAt k (gE X) X.m) entry.S X.m := by

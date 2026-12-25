@@ -52,7 +52,7 @@ theorem step_refl (H : PathPre c ptr size nf) {d : MachineData}
   SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
     H.on.held.live (fun p hp ↦ by rw [hsame]; exact hp) (fun p _ ↦ hsame p) (fun _ h ↦ h.elim)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) (H.on.held.agree (fun p hp ↦ by rw [hsame]; exact hp)
-      fun p _ ↦ hsame p) rfl
+      fun p _ ↦ hsame p) rfl (fun _ h ↦ h.elim)
 
 /-- The kept ghosts across an edge whose new ghosts `σ` are none of them. -/
 theorem Gh.over {g : Nat → BitVec 64} (hg : Gh c ptr size nf g) {σ : List (Nat × Sym)}

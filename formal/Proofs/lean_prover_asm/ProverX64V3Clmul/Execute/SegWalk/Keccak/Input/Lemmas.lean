@@ -91,6 +91,20 @@ theorem frOff_safe (H : OpPre c) {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow
     · exact hOn.rt.2.2.2.2.2 l hl i hi h
     · exact hF.got l hl i hi h
 
+/-- **`FrOff`'s bytes are data memory**, from a state at RSP `R` on the segment's machine: the
+callees' stack (`StackOk`) and the frame (`FrameOk`). -/
+theorem frOff_mapped (H : OpPre c) {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow}
+    {tb1 : Option GPowHdr} (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
+    (hF : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1) (hrsp : rspOf m = c.R)
+    {L : List (Nat × Nat)} (hL : fwOk L = true) {p : BitVec 64} (hp : FrOff c L p) :
+    (m.dmem.get? p).isSome := by
+  rcases (fr_sound H hL hp).2.1 with h | h
+  · have h' : scratchRet m (c.S + 8) p := by
+      unfold scratchRet at h ⊢
+      rwa [hrsp, ← H.rsp]
+    exact mapped_byte hOn.rt.1.2.2 h'
+  · exact mapped_byte hF.mapped h
+
 /-- **A run's writes in `FrOff c L`** (frame bytes and the callees' stack), from a state at RSP
 `R` on the segment's machine: the runtime's state kept. -/
 theorem frame_of_frOff (H : OpPre c) {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow}

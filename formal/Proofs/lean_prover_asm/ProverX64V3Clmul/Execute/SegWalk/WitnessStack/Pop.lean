@@ -205,7 +205,7 @@ theorem step_same (H : HFrame c) {W : BitVec 64 → Prop} {d : MachineData}
   SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
     H.on.held.live (fun p hp ↦ by rw [he]; exact hp) (fun p _ ↦ he p) (fun _ h ↦ h.elim)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-    (H.on.held.agree (fun p hp ↦ by rw [he]; exact hp) fun p _ ↦ he p) rfl
+    (H.on.held.agree (fun p hp ↦ by rw [he]; exact hp) fun p _ ↦ he p) rfl (fun _ h ↦ h.elim)
 
 /-- A frame byte is none of the runtime's after a step from the handler's entry. -/
 theorem frame_not_own0 (H : HFrame c) {W : BitVec 64 → Prop} {σ0 : RtState} {h0 : SegHdrs}
@@ -687,6 +687,13 @@ theorem pop_ok (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execu
         · exact (SegOn.foot O hp).2.1 (by rw [hscr]; exact h)
         · exact hB.not_foot_step H.toHFrame hsB hp (next_blk H hsid h))
       rfl
+      (fun p hp ↦ by
+        rcases hp with h | h | h
+        · exact mapped_byte F.mapped h
+        · exact mapped_byte O.rt.1.2.2 (by rw [hscr]; exact h)
+        · obtain ⟨i, hi, rfl⟩ := byte_of (next_blk H hsid h)
+          obtain ⟨hmp, -, -, -, -⟩ := hB.keep H.toHFrame i hi
+          exact hsB.frame.1 _ hmp)
   have hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
       (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ0 h0 s0 tb0 c.m0 st2.data :=
     (SegStep.trans H.on.rt.2.2.1 H.on.held.live hsB hs2 ho fun p h1 h2 ↦

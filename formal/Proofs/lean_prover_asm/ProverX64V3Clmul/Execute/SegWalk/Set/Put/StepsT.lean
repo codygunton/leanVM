@@ -333,6 +333,8 @@ theorem ev_next (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : Mac
     refine stepped_write' H (Q := fun h ↦ h = h2) ⟨σ2, h2, tb2, hs, rfl⟩
       (cut_rsp (B := evSlot) (rest := [(23, 32)]) rfl rfl hA hg) hk hwY ?_ rfl
       s2_seg_own
+      (fun p hp ↦ by
+        obtain ⟨r, hr, hin, -⟩ := hY p hp; exact hs.held.isSome_of_regions ⟨r, hr, hin⟩)
     intro σ3 h3 tb3 hs3' e
     subst e
     refine ⟨fun p hp ↦ .inl ?_, fun p hp ↦ ?_, fun l hl i hi hp ↦ ?_, h3, rfl, fun _ h ↦ h,

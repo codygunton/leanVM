@@ -41,7 +41,7 @@ theorem Pre.seg (P : r.Pre) : r.Seg r.s anyH r.m := by
   have O := P.on
   refine ⟨rfl, r.σ, r.h, r.tb, SegStep.of_writes (X := fun _ ↦ False) O.rt.2.1 O.rt.2.2.1
     O.rt.2.2.2.2.1 O.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) O.held rfl, trivial⟩
+    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) O.held rfl (fun _ h ↦ h.elim), trivial⟩
 
 /-- **The entry is at the cut `E`.** -/
 theorem Pre.at (P : r.Pre) : r.At k E r.qE (gE r.c r.isXor r.aa r.ab r.ac r.m)

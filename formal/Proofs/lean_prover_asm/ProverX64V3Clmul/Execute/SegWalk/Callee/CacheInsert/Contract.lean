@@ -312,7 +312,8 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     (hrdi : reg m .rdi = sa + 192#64) {mp : UInt64 → Option UInt32}
     (hmp : ∀ k, (mp k).map UInt32.toNat = s.seg.cache ⟨k⟩)
     (hP : HashTable.TablePost 16 (HashTable.bytesE enc64) foldHash64 0 rt S σ h.cx.ctrl h.cx.t
-      (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m') :
+      (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m')
+    (hhk : HoleKept m m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb (cacheNote s (cacheArgs m).1 (cacheArgs m).2)
       (fun _ ↦ False) (fun _ _ ↦ True) m m' := by
   obtain ⟨hdf, σ', ctrl', t', hrt, hown, hat, hrep', -, hbl', hlive, hmv, -, -⟩ := hP
@@ -435,7 +436,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     · rw [hrdi] at hp; exact .inl (hdr_seg hnwS hp)
     · exact .inr (.inl ⟨q, by rw [hb]; simp [hq], hpq⟩)
   obtain ⟨hs, hinv, hla, hso, ho, hgs⟩ := hrt
-  refine ⟨hdf, σ', { h with cx := ⟨ctrl', t'⟩ }, tb,
+  refine ⟨hdf, hhk, σ', { h with cx := ⟨ctrl', t'⟩ }, tb,
     ⟨hs, hinv, hla, fun p hp ↦ hso p fun hh ↦ hp ?_, fun p hp ↦ ?_, hgs⟩, fun p hp ↦ ?_, held,
     rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hbm ↦ ?_, by simp [htn], hemp, trivial⟩
   · rcases hh with hh | hh | hh | hh
@@ -497,8 +498,8 @@ theorem cacheInsert_seg [Host] {rt : Runtime} {S : Nat} (hI : CacheInsertSpec rt
   intro σ sa h s pg pgt ga n gh tb m ⟨O, hrdi⟩
   obtain ⟨mp, hRep, hmp⟩ := O.held.full.cache.2
   refine (hI σ h.cx.ctrl h.cx.t mp m (O.tablePre hrdi hRep)).mono fun st hst ↦ ?_
-  rcases hst with ⟨hpc, hrsp, hpost, -⟩ | hstop
-  · exact .inl ⟨hpc, hrsp, O.cacheInsert_post hrdi hmp hpost⟩
+  rcases hst with ⟨hpc, hrsp, hpost, hhk⟩ | hstop
+  · exact .inl ⟨hpc, hrsp, O.cacheInsert_post hrdi hmp hpost hhk⟩
   · exact .inr hstop
 
 end

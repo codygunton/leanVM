@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
+public import ProverX64V3Clmul.Execute.SegWalk.Swap
+public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.Runtime.Common
 
@@ -10,7 +12,8 @@ public import ProverX64V3Clmul.Runtime.Common
 
 - `Frame.of_safe`: the handler's own writes, none of the runtime's memory or a GOT slot, keep the
   runtime's state;
-- `SegStep.of_writes`: such writes are a step of the machine, to a machine they hold;
+- `SegStep.of_writes`: such writes, to data memory, are a step of the machine, to a machine they
+  hold;
   `SegStep.of_writes_hdrs`, in new tables of the same blocks;
 - `SegStep.mono`: a step's writes grow;
 - `SegOn.call`: at a call from the handler, RSP `R - 8`, its frame written, the callee's
@@ -35,6 +38,25 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64
 omit [Kraken.Labels] in
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by cases tb <;> rfl
 
+/-- **The machine's regions are data memory.** -/
+theorem SegHeld.regions_mapped {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb) :
+    ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Mapped d r.1 r.2 := by
+  intro r hr
+  by_cases hf : r ∈ (sa, segBytes) :: (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n
+  · exact H.mapped r hf
+  · have : r ∈ h.blocks ∨ r ∈ gh.blocks s.mem.g := by
+      simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr hf
+      tauto
+    rcases this with hb | hb
+    · exact (H.live r hb).2.1
+    · exact (H.gLive r hb).2.1
+
+/-- **A byte of the machine's regions is data memory.** -/
+theorem SegHeld.isSome_of_regions {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb) {p : BitVec 64}
+    (hp : InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p) : (d.get? p).isSome := by
+  obtain ⟨r, hr, hin⟩ := hp
+  exact mapped_byte (H.regions_mapped r hr) hin
+
 /-- **Writes outside the runtime's memory and its GOT slots** keep the runtime's state. -/
 theorem Frame.of_safe (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs : GotSlots σ m.dmem)
     (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ p, W p → ¬ σ.own p)
@@ -46,15 +68,17 @@ theorem Frame.of_safe (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
 
 /-- **The machine's own writes are a step, in new tables**: memory changed only in `X`, inside
-what a call on the segment writes and `W`, none of it the runtime's or a GOT slot, to a machine
-`s'` it holds in the tables `h'` of the same blocks, whose static groups are old ones. -/
+what a call on the segment writes and `W`, data memory (so the hole is left alone), none of it the
+runtime's or a GOT slot, to a machine `s'` it holds in the tables `h'` of the same blocks, whose
+static groups are old ones. -/
 theorem SegStep.of_writes_hdrs {X : BitVec 64 → Prop} {h' : SegHdrs} (hinv : rt.Inv σ m.dmem)
     (hla : LiveApart σ m.dmem) (hgs : GotSlots σ m.dmem) (hl : BlocksLive σ m.dmem h.blocks)
     (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem X)
     (hX : ∀ p, X p → SegW sa h s.seg pg n p ∨ W p) (hown : ∀ p, X p → ¬ σ.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
     (hb : h'.blocks = h.blocks) (he : ∀ c ∈ emptyCtrls h', c ∈ emptyCtrls h)
-    (hh : SegHeld σ m'.dmem sa h' s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g) :
+    (hh : SegHeld σ m'.dmem sa h' s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g)
+    (hXm : ∀ p, X p → (m.dmem.get? p).isSome) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ h' s' tb m m' where
   frame := (Frame.of_safe hinv hla hgs hk hw hown hgot).mono
     (fun p hp ↦ (hX p hp).elim .inl fun h ↦ .inr (.inr h)) fun _ h ↦ h.elim
@@ -69,17 +93,20 @@ theorem SegStep.of_writes_hdrs {X : BitVec 64 → Prop} {h' : SegHdrs} (hinv : r
   handed b hb' := .inl (hb ▸ hb')
   tableHanded b hb := by rw [tableNew_self] at hb; cases hb
   empty := he
+  hole := HoleKept.of_sameOutside hw hXm
 
 /-- **The machine's own writes are a step**: memory changed only in `X`, inside what a call on the
-segment writes and `W`, none of it the runtime's or a GOT slot, to a machine `s'` it holds. -/
+segment writes and `W`, data memory, none of it the runtime's or a GOT slot, to a machine `s'` it
+holds. -/
 theorem SegStep.of_writes {X : BitVec 64 → Prop} (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
     (hgs : GotSlots σ m.dmem) (hl : BlocksLive σ m.dmem h.blocks) (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem X) (hX : ∀ p, X p → SegW sa h s.seg pg n p ∨ W p)
     (hown : ∀ p, X p → ¬ σ.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
-    (hh : SegHeld σ m'.dmem sa h s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g) :
+    (hh : SegHeld σ m'.dmem sa h s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g)
+    (hXm : ∀ p, X p → (m.dmem.get? p).isSome) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ h s' tb m m' :=
-  SegStep.of_writes_hdrs hinv hla hgs hl hk hw hX hown hgot rfl (fun _ hc ↦ hc) hh hg
+  SegStep.of_writes_hdrs hinv hla hgs hl hk hw hX hown hgot rfl (fun _ hc ↦ hc) hh hg hXm
 
 variable {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
 
@@ -95,7 +122,7 @@ theorem SegStep.mono (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' 
 theorem SegStep.of_same {m1 : MachineData} (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m1)
     {m2 : MachineData} (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m2 := by
-  obtain ⟨⟨hk, hinv, hla, hso, hown, hgs⟩, hheld, hg, hts, hlv, hhd, hth, hem⟩ := hs
+  obtain ⟨⟨hk, hinv, hla, hso, hown, hgs⟩, hheld, hg, hts, hlv, hhd, hth, hem, hhk⟩ := hs
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   have hhand : ∀ {b : Region}, Handed S σ σ' (InRegions h.blocks) m m1 b.1 b.2 →
       Handed S σ σ' (InRegions h.blocks) m m2 b.1 b.2 :=
@@ -105,7 +132,7 @@ theorem SegStep.of_same {m1 : MachineData} (hs : SegStep rt S σ sa h s pg pgt g
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs (fun p _ ↦ he p)
       fun _ _ _ _ h ↦ h⟩,
     hheld.agree hk12 fun p _ ↦ he p, hg, hts, hlv, fun b hb ↦ (hhd b hb).imp_right hhand,
-    fun b hb ↦ hhand (hth b hb), hem⟩
+    fun b hb ↦ hhand (hth b hb), hem, fun p hp hn ↦ by rw [he]; exact hhk p hp hn⟩
 
 /-- **`bounded_dlog`'s table under a runtime that keeps the live blocks** and owns none of
 `TABLE`'s bytes it did not. -/

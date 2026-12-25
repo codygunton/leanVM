@@ -115,13 +115,14 @@ theorem start_step (H : HandlerPre c) {m1 : MachineData}
       c.s c.tb c.m0 c.m0 :=
     SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
       H.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
-      (fun _ _ _ _ h ↦ h) H.on.held rfl
+      (fun _ _ _ _ h ↦ h) H.on.held rfl (fun _ h ↦ h.elim)
   exact SegStep.of_writes (X := InRange (c.R + 48#64) 4) H.on.rt.2.1 H.on.rt.2.2.1
     H.on.rt.2.2.2.2.1 H.on.held.live hk hw (fun p hp ↦ .inr (.inr (hF p hp)))
     (fun p hp ho ↦ H.frame.notOwned p ⟨_, List.mem_singleton_self _, hF p hp⟩ ho)
     (fun l hl i hi hp ↦ H.frame.got l hl i hi (hF _ hp))
     (H.on.held.agree hk fun p hf ↦ hw p fun hp ↦
       PutKit.frame_not_foot (X := px c) H.toHFrame hs0 (hF p hp) hf) rfl
+    fun p hp ↦ mapped_byte H.frame.mapped (hF p hp)
 
 /-- **`Alloc`'s contract**: from its entry (507), `Spec`. -/
 theorem spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)

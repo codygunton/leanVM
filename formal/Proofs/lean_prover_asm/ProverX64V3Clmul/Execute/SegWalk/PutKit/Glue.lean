@@ -216,7 +216,7 @@ theorem stepped_write (H : HFrame X.d) {fr : List (Nat × Nat)} {s' s'' : SegMem
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   obtain ⟨hh2, hq'⟩ := hh σ2 h2 tb2 hs hq
   refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.rsp]) hk hw
-    (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_) hh2 hg ho, hq'⟩
+    (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_) hh2 hg ho (fun p hp ↦ ?_), hq'⟩
   · rcases (hY p hp).1 with h | h
     · exact .inl (.inl h)
     · exact .inr ((hY p hp).2 h)
@@ -226,6 +226,9 @@ theorem stepped_write (H : HFrame X.d) {fr : List (Nat × Nat)} {s' s'' : SegMem
   · rcases (hY _ hp).1 with h | h
     · exact H.on.held.got _ List.mem_cons_self l hl i hi h
     · exact H.frame.got l hl i hi h
+  · rcases (hY p hp).1 with h | h
+    · exact mapped_byte (hs.held.mapped _ List.mem_cons_self) h
+    · exact hs.frame.1 p (mapped_byte H.frame.mapped h)
 
 /-- **`Stepped` over the machine's own writes `Y`** to what a call on the segment writes or the
 piece's own bytes, none the runtime's or a GOT slot, to a machine `s''` held in tables `h3` with
@@ -240,13 +243,14 @@ theorem stepped_write' (H : HFrame X.d) {fr : List (Nat × Nat)} {s' s'' : SegMe
       (∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i)) ∧
       ∃ h3 : SegHdrs, h3.blocks = h2.blocks ∧ (∀ c ∈ emptyCtrls h3, c ∈ emptyCtrls h2) ∧
         SegHeld σ2 d2.dmem X.d.sa h3 s'' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 ∧ Q' h3)
-    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.d.s.seg.own) : Stepped X fr s'' Q' d2 := by
+    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.d.s.seg.own)
+    (hYm : ∀ p, Y p → (d1.dmem.get? p).isSome) : Stepped X fr s'' Q' d2 := by
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   obtain ⟨hY, hown, hgot, h3, hbl, hem, hh3, hq'⟩ := hh σ2 h2 tb2 hs hq
   have hs2 : SegStep X.d.rt (X.d.S + 8) σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
       (WP X fr) σ2 h3 s'' tb2 d1 d2 :=
     SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY
-      hown hgot hbl hem hh3 hg
+      hown hgot hbl hem hh3 hg hYm
   refine ⟨σ2, h3, tb2, (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 ho
     fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id, hq'⟩
   unfold scratchRet at h1 ⊢
@@ -331,7 +335,8 @@ theorem stepped_setSlot (H : HFrame X.d) {fr : List (Nat × Nat)} {s' : SegMem G
       (fun l hl i hi hp ↦ by
         obtain ⟨r, hr, hpr⟩ := hin _ hp
         exact hH.got r hr l hl i hi hpr)
-      (hH.setOwn hk (hown' _ hown) hcn (fun p _ hn ↦ hw p hn) hx) (setSlot_g _ _ _) ho, trivial⟩
+      (hH.setOwn hk (hown' _ hown) hcn (fun p _ hn ↦ hw p hn) hx) (setSlot_g _ _ _) ho
+      (fun p hp ↦ hH.isSome_of_regions (hin p hp)), trivial⟩
   · -- any other, in its overlay bucket
     obtain ⟨blk, hblk, o, hoB, hb8⟩ := hH.overCell_at hi hf
     have hnwB : NoWrap blk.1 blk.2 := hH.disj.1 _ (mem_segRegions hblk)
@@ -345,7 +350,9 @@ theorem stepped_setSlot (H : HFrame X.d) {fr : List (Nat × Nat)} {s' : SegMem G
         obtain ⟨b, hb, hpb⟩ := hin _ hp
         exact hH.got b (mem_segRegions hb) l hl j hj hpb)
       rfl (fun c hc ↦ hc) (hH.setOver hk (hown' _ hown) hi hf hkey (fun p _ hn ↦ hw p hn) hx)
-      (setSlot_g _ _ _) ho, trivial⟩
+      (setSlot_g _ _ _) ho (fun p hp ↦ by
+        obtain ⟨b, hb, hpb⟩ := hin p hp
+        exact mapped_byte (hH.live b hb).2.1 hpb), trivial⟩
 
 /-! ## The cuts -/
 
@@ -557,6 +564,7 @@ theorem step_toCall (H : HFrame X.d) {fr : List (Nat × Nat)} {s' : SegMem GPow}
     (fun p hp ↦ .inr (hY p hp).2) (fun p hp ↦ frame_not_own H hs (hY p hp).1)
     (fun l hl i hi hp ↦ H.frame.got l hl i hi (hY _ hp).1)
     (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (hY p h).1 hf) rfl ho
+    fun p hp ↦ hs.frame.1 p (mapped_byte H.frame.mapped (hY p hp).1)
 
 /-- **A call on the segment from a cut, writing `W'`**: the machine at the cut `d` stepped to
 `s'` (RSP `R`) in `σ2`, `h2`, `tb2`, the walk to the call leaf `d1` writing only frame bytes the
@@ -608,7 +616,7 @@ theorem step_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
         · exact .inl (.inl h)
         · exact .inr h
         · exact .inl (.inr (.inr (.inl h)))
-    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    obtain ⟨-, -, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 X.d.S p ∨
         (SegW X.d.sa h2 s'.seg X.d.pg X.d.n p ∨ W' p ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by

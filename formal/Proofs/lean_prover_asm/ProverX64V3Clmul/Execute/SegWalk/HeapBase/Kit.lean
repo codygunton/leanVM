@@ -157,6 +157,7 @@ theorem Body0.write (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st' : MachineDat
     (fun _ hp ↦ .inr hp) (fun p hp ↦ (B.stack1 P (hX p hp)).2.1)
     (fun l hl i hi hp ↦ P.call.rt.2.2.2.2.2 l hl i hi (hX _ hp))
     (B.on.held.agree hk fun p hp ↦ hw p fun hx ↦ B.notFoot P (hX p hx) hp) rfl
+    fun p hp ↦ (B.stack1 P (hX p hp)).1
 
 /-- **A step writing below the pushes keeps the pushes and the return address**, the bytes of the
 call's stack from 48 below the entry's RSP. -/

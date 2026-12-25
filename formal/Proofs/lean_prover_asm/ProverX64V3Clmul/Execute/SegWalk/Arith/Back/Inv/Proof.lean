@@ -279,7 +279,7 @@ theorem Pre.step_X (P : r.Pre) {d : MachineData} (hk : Kept r.m.dmem d.dmem)
   have O := P.on
   refine SegStep.of_writes (X := fun p ↦ r.WrF p ∨ r.Ob p) O.rt.2.1 O.rt.2.2.1 O.rt.2.2.2.2.1
     O.held.live hk hw (fun p hp ↦ .inr ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_)
-    (O.held.agree hk fun p hp ↦ hw p fun hx ↦ ?_) rfl
+    (O.held.agree hk fun p hp ↦ hw p fun hx ↦ ?_) rfl (fun p hp ↦ ?_)
   · rcases hp with hp | hp
     · exact .inr (P.wrF_frame hp)
     · exact .inl (P.ob_scratch0 hp)
@@ -292,6 +292,9 @@ theorem Pre.step_X (P : r.Pre) {d : MachineData} (hk : Kept r.m.dmem d.dmem)
   · rcases hx with hx | hx
     · exact foot_not_frame O.held P.fr hp (P.wrF_frame hx).1
     · exact (O.foot hp).2.1 (P.ob_scratch hx)
+  · rcases hp with hp | hp
+    · exact mapped_byte P.fr.mapped (P.wrF_frame hp).1
+    · exact mapped_byte O.rt.1.2.2 (P.ob_scratch hp)
 
 omit [Host] in
 /-- The quotient's word is `c · k⁻¹`. -/

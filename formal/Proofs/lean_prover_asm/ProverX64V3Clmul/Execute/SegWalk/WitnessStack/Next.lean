@@ -265,6 +265,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk' hw'
       (fun _ hp ↦ .inr (.inr hp)) hnoF (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (hs.held.agree hk' fun p hp ↦ hw' p fun hin ↦ foot_not_frame hs.held F hp hin) rfl
+      fun p hp ↦ mapped_byte F.mapped hp
   have hsT : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
       (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ1 h1 s0 tb1 c.m0 st1.data :=
     (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 ho fun p h1 h2 ↦ by
@@ -343,7 +344,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       keep := fun _ _ _ ↦ rfl
       step := ⟨σ1, h1, tb1, SegStep.of_writes (X := fun _ ↦ False) Hc.on.rt.2.1 Hc.on.rt.2.2.1
         Hc.on.rt.2.2.2.2.1 Hc.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-        (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) Hc.on.held rfl⟩ }
+        (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) Hc.on.held rfl (fun _ h ↦ h.elim)⟩ }
   have hr15' : reg st1.data .r15 = reg c.m0 .r15 := by
     show st1.data.regs.get64 .r15 = _
     rw [hm.regs .r15 _ hr15]

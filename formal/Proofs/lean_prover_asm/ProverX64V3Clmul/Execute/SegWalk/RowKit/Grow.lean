@@ -72,9 +72,9 @@ theorem growVec_segK [Host] {rt : Runtime} {S : Nat} {sym : Label} (v : SegVec) 
   intro σ sa h s pg pgt ga n gh tb m ⟨O, hrdi⟩
   refine (hgrow σ (v.hdr h.x) m (O.growOnePre v hrdi)).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
-  · obtain ⟨hdf, σ', h', tb', a1, a2, a3, a4, a5, a6, a7, a8, a9, hret⟩ :=
+  · obtain ⟨hdf, hhk, σ', h', tb', a1, a2, a3, a4, a5, a6, a7, a8, a9, hret⟩ :=
       O.growOne_post v hrdi hpost
-    exact .inl ⟨hpc, hrsp, hdf, σ', h', tb', a1, a2, a3, a4, a5, a6, a7, a8, a9, hret,
+    exact .inl ⟨hpc, hrsp, hdf, hhk, σ', h', tb', a1, a2, a3, a4, a5, a6, a7, a8, a9, hret,
       O.growOne_keep v hrdi hpost⟩
   · exact .inr hstop
 

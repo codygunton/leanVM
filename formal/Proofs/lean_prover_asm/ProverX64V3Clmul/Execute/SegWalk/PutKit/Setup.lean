@@ -332,7 +332,7 @@ theorem stepped_refl (H : HFrame X.d) {fr : List (Nat × Nat)} :
     Stepped X fr X.d.s (fun _ ↦ True) X.d.m0 :=
   ⟨X.d.σ, X.d.h, X.d.tb, SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1
     H.on.rt.2.2.2.2.1 H.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim)
-    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl, trivial⟩
+    (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) H.on.held rfl (fun _ h ↦ h.elim), trivial⟩
 
 end
 

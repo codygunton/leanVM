@@ -87,7 +87,7 @@ theorem abandon_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hk : Kept m
     O.held.live hk (fun a ha ↦ hs a fun h ↦ ha (hseg a h)) (fun p hp ↦ .inl (.inl hp))
     (fun p hp ↦ O.held.notOwned p ⟨_, List.mem_cons_self, hp⟩)
     (fun l hl i hi hp ↦ O.held.got _ List.mem_cons_self l hl i hi hp)
-    (O.held.abandon hk hs h1) rfl
+    (O.held.abandon hk hs h1) rfl fun p hp ↦ mapped_byte (O.held.mapped _ List.mem_cons_self) hp
 
 /-- The events' new element lies in the events' block, the machine's region. -/
 theorem event_slot_in (H : SegHeld σ d sa h s pg pgt ga n gh tb)
@@ -131,7 +131,11 @@ theorem event_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hk : Kept m.d
     (fun l hl i hi hp ↦ by
       obtain ⟨r, hr, hpr⟩ := hX _ hp
       exact H.got r hr l hl i hi hpr)
-    (H.event hk hlt (fun p _ h1 h2 ↦ hs p fun h ↦ h.elim h1 h2) hlen he) rfl
+    (H.event hk hlt (fun p _ h1 h2 ↦ hs p fun h ↦ h.elim h1 h2) hlen he) rfl fun p hp ↦ by
+      rcases hp with hp | hp
+      · exact mapped_byte (H.mapped _ List.mem_cons_self) (h16 p hp)
+      · obtain ⟨b, hb, hpb⟩ := event_slot_in H hlt hp
+        exact mapped_byte (H.live b hb).2.1 hpb
 
 end
 

@@ -626,7 +626,11 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
         · exact H.got _ hfix l hl i hi (hfok _ h).1
         · exact H.got b0 (List.mem_append_right _ hb0B) l hl i hi (hcwB _ h)
         · exact O.held.got _ hsaS l hl i hi (habS _ h))
-      hSH rfl
+      hSH rfl fun p hw ↦ by
+        rcases hcls p hw with h | h | h
+        · exact mapped_byte H.frame.mapped (hfok p h).1
+        · exact mapped_byte (H.live b0 hb0B).2.1 (hcwB p h)
+        · exact mapped_byte (O.held.mapped _ List.mem_cons_self) (habS p h)
   have hrsp' : rspOf st'.data = c.R := by
     have := hm'.regs .rsp _ hrsp
     show st'.data.regs.get64 .rsp = c.R

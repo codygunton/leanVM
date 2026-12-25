@@ -558,6 +558,7 @@ theorem Pre.step (P : v.Pre) {d : MachineData} (hk : Kept v.d.m0.dmem d.dmem) (h
   refine SegStep.of_writes (X := fun p ↦ v.WrF p ∨ v.d.below p) O.rt.2.1 O.rt.2.2.1
     O.rt.2.2.2.2.1 O.held.live hk hw (fun p hp ↦ .inr ?_) (fun p hp ↦ ?_)
     (fun l hl i hi hp ↦ ?_) (O.held.agree hk fun p hp ↦ hw p fun hx ↦ ?_) rfl
+    (fun p hp ↦ ?_)
   · rcases hp with hp | hp
     · exact .inr (P.wrF_frame hp)
     · exact .inl (P.ob_scratch hp)
@@ -570,6 +571,9 @@ theorem Pre.step (P : v.Pre) {d : MachineData} (hk : Kept v.d.m0.dmem d.dmem) (h
   · rcases hx with hx | hx
     · exact foot_not_frame O.held P.frame hp (P.wrF_frame hx)
     · exact (O.foot hp).2.1 (P.ob_scratch hx)
+  · rcases hp with hp | hp
+    · exact mapped_byte P.frame.mapped (P.wrF_frame hp)
+    · exact mapped_byte O.rt.1.2.2 (P.ob_scratch hp)
 
 end VC
 

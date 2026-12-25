@@ -61,12 +61,16 @@ def cacheInsertLabel : Label :=
 def cacheArgs (m : MachineData) : UInt64 × UInt32 :=
   (UInt64.ofBitVec (reg m .rsi), UInt32.ofBitVec ((reg m .rdx).setWidth 32))
 
-/-- **The cache insert's contract** (`HashTable.InsertSpecFor`): `insert(self, key, exponent)`
-(RDI, RSI, EDX), reading the pools `cachePools`; the old value, which `walk::<Segment>` drops, is
-not stated. -/
+/-- **The cache insert's contract** (`HashTable.InsertSpecFor`'s pre and post): `insert(self, key,
+exponent)` (RDI, RSI, EDX), reading the pools `cachePools`, the hole left alone (`HoleKept`, as
+the allocator calls inside it leave it); the old value, which `walk::<Segment>` drops, is not
+stated. -/
 def CacheInsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  HashTable.InsertSpecFor cacheInsertLabel 16 (HashTable.bytesE enc64) foldHash64 cachePools
-    (fun _ ↦ True) cacheArgs (fun _ _ ↦ True) rt S
+  ∀ σ ctrl (t : HashTable.RawTable UInt64 UInt32) mp, SpecOrStop (Kraken.label! cacheInsertLabel)
+    (HashTable.TablePre 16 (HashTable.bytesE enc64) foldHash64 cachePools (fun _ ↦ True) rt S σ
+      ctrl t mp)
+    (fun m m' ↦ HashTable.TablePost 16 (HashTable.bytesE enc64) foldHash64 0 rt S σ ctrl t
+      (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m' ∧ HoleKept m m')
 
 /-- The cache's control bytes and values. -/
 structure CacheHdr where
@@ -278,12 +282,13 @@ and `bounded_dlog`'s table `tb'` (`SegHeld`, the pages, the g-power table and it
 memory changed only in what a call on the segment writes (`SegW`), in `W` and in `TABLE`'s memory;
 the runtime owns only what it owned, what was unmapped and the segment's old blocks; the
 segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the new
-tables' static groups old ones; the direction flag clear; and the call's own result `ret h'`. -/
+tables' static groups old ones; the direction flag clear; the hole left alone (`HoleKept`); and the
+call's own result `ret h'`. -/
 def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (s' : SegMem GPow) (W : BitVec 64 → Prop)
     (ret : SegHdrs → MachineData → Prop) (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ∃ (σ' : RtState) (h' : SegHdrs) (tb' : Option GPowHdr),
+  m'.df = false ∧ HoleKept m m' ∧ ∃ (σ' : RtState) (h' : SegHdrs) (tb' : Option GPowHdr),
     RtPost rt S σ σ' (fun p ↦ SegW sa h s.seg pg n p ∨ W p ∨ TableMem tb' p) m m' ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions h.blocks p) ∧
     SegHeld σ' m'.dmem sa h' s' pg pgt ga n gh tb' ∧ s'.mem.g = s.mem.g ∧ TableStep tb tb' ∧

@@ -90,6 +90,7 @@ theorem mid_of_cw {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
       (fun p hp ↦ H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (H.on.held.agree hk0 fun p hp ↦ hsF p (foot_not_frame H.on.held H.frame hp)) rfl
+      fun p hp ↦ mapped_byte H.frame.mapped hp
   have hrows : RowsAt c.σ m.dmem c.R c.s.seg c.rs := by
     refine H.rows.agree (fun p hp ↦ hs p fun hx ↦ ?_) fun b hb ↦ (H.rows.live b hb).1
     obtain ⟨q, hq, h1, h2⟩ := cw_in HF hx

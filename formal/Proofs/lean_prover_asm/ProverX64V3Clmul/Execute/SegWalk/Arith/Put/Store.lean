@@ -116,13 +116,14 @@ theorem stepped_write' (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GP
       (∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i)) ∧
       ∃ h3 : SegHdrs, h3.blocks = h2.blocks ∧ (∀ c ∈ emptyCtrls h3, c ∈ emptyCtrls h2) ∧
         SegHeld σ2 d2.dmem X.c.sa h3 s'' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 ∧ Q' h3)
-    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.s.seg.own) : Stepped X fr s'' Q' d2 := by
+    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.s.seg.own)
+    (hYm : ∀ p, Y p → (d1.dmem.get? p).isSome) : Stepped X fr s'' Q' d2 := by
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   obtain ⟨hY, hown, hgot, h3, hbl, hem, hh3, hq'⟩ := hh σ2 h2 tb2 hs hq
   have hs2 : SegStep X.c.rt (X.c.S + 8) σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2
       (WP X fr) σ2 h3 s'' tb2 d1 d2 :=
     SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY
-      hown hgot hbl hem hh3 hg
+      hown hgot hbl hem hh3 hg hYm
   refine ⟨σ2, h3, tb2, (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 ho
     fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id, hq'⟩
   unfold scratchRet at h1 ⊢

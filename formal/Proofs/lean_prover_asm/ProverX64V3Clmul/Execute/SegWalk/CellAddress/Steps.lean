@@ -108,7 +108,7 @@ theorem step_refl (H : HandlerPre c) {d : MachineData}
   SegStep.of_writes (X := fun _ ↦ False) H.on.rt.2.1 H.on.rt.2.2.1 H.on.rt.2.2.2.2.1
     H.on.held.live (fun p hp ↦ by rw [hsame]; exact hp) (fun p _ ↦ hsame p) (fun _ h ↦ h.elim)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) (H.on.held.agree (fun p hp ↦ by rw [hsame]; exact hp)
-      fun p _ ↦ hsame p) rfl
+      fun p _ ↦ hsame p) rfl (fun _ h ↦ h.elim)
 
 /-! ## The table not covering `c` -/
 
@@ -173,6 +173,7 @@ theorem abandon_pw (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) {st' 
       (fun p hp ↦ H.on.held.notOwned p ⟨_, List.mem_cons_self, hp⟩)
       (fun l hl i hi hp ↦ H.on.held.got _ List.mem_cons_self l hl i hi hp)
       (H.on.held.abandon hk' hlim hflag) rfl
+      fun p hp ↦ mapped_byte (H.on.held.mapped _ List.mem_cons_self) hp
   have hg' : Gh c ptr cell (gOf σOne (E0 k c ptr cell)) :=
     hg.over (B := entry) (by decide)
   refine hA.next (B := pw) (σ := σOne) (p := 5) (lim := limAbandon) hm hpc ok_entryPw.1

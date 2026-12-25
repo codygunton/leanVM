@@ -115,6 +115,7 @@ theorem abandon_next (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {st' : Mac
       (fun p hp ↦ H.on.held.notOwned p ⟨_, List.mem_cons_self, hp⟩)
       (fun l hl i hi hp ↦ H.on.held.got _ List.mem_cons_self l hl i hi hp)
       (H.on.held.abandon hk' hlim hflag) rfl
+      fun p hp ↦ mapped_byte (H.on.held.mapped _ List.mem_cons_self) hp
 
 end
 

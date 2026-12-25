@@ -47,11 +47,11 @@ theorem SegStep.then_writes_hdrs {Y : BitVec 64 → Prop}
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i))
     (hbl : h''.blocks = h'.blocks) (he : ∀ c ∈ emptyCtrls h'', c ∈ emptyCtrls h')
     (hh : SegHeld σ' m2.dmem sa h'' s'' pg pgt ga n gh tb') (hg : s''.mem.g = s'.mem.g)
-    (ho : s'.seg.own = s.seg.own) :
+    (ho : s'.seg.own = s.seg.own) (hYm : ∀ p, Y p → (m1.dmem.get? p).isSome) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h'' s'' tb' m m2 := by
   have h2 : SegStep rt S σ' sa h' s' pg pgt ga n gh tb' W σ' h'' s'' tb' m1 m2 :=
     SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY
-      hown hgot hbl he hh hg
+      hown hgot hbl he hh hg hYm
   refine (SegStep.trans hl hb hs h2 ho fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id
   unfold scratchRet at h1 ⊢
   rwa [hr]
@@ -269,7 +269,8 @@ theorem stepped_setSlot (H : PPre X) {fr : List (Nat × Nat)} {s' : SegMem GPow}
       (fun l hl i hi hp ↦ by
         obtain ⟨r, hr, hpr⟩ := hin _ hp
         exact hH.got r hr l hl i hi hpr)
-      (hH.setOwn hk (hown' _ hown) hcn (fun p _ hn ↦ hw p hn) hx) (setSlot_g _ _ _) ho, trivial⟩
+      (hH.setOwn hk (hown' _ hown) hcn (fun p _ hn ↦ hw p hn) hx) (setSlot_g _ _ _) ho
+      (fun p hp ↦ hH.isSome_of_regions (hin p hp)), trivial⟩
   · -- any other, in its overlay bucket
     obtain ⟨blk, hblk, o, hoB, hb8⟩ := hH.overCell_at hi hf
     have hnwB : NoWrap blk.1 blk.2 := hH.disj.1 _ (mem_segRegions hblk)
@@ -283,7 +284,9 @@ theorem stepped_setSlot (H : PPre X) {fr : List (Nat × Nat)} {s' : SegMem GPow}
         obtain ⟨b, hb, hpb⟩ := hin _ hp
         exact hH.got b (mem_segRegions hb) l hl j hj hpb)
       rfl (fun c hc ↦ hc) (hH.setOver hk (hown' _ hown) hi hf hkey (fun p _ hn ↦ hw p hn) hx)
-      (setSlot_g _ _ _) ho, trivial⟩
+      (setSlot_g _ _ _) ho (fun p hp ↦ by
+        obtain ⟨b, hb, hpb⟩ := hin p hp
+        exact mapped_byte (hH.live b hb).2.1 hpb), trivial⟩
 
 end
 

@@ -65,6 +65,7 @@ theorem SegStep.congr' [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtStat
   handed b hb := (hs.handed b hb).imp id fun h ↦ ⟨hd ▸ h.1, h.2⟩
   tableHanded b hb := ⟨hd ▸ (hs.tableHanded b hb).1, (hs.tableHanded b hb).2⟩
   empty := hs.empty
+  hole p hp hn := by rw [hd]; exact hs.hole p hp hn
 
 namespace RC
 
@@ -72,7 +73,7 @@ namespace RC
 theorem Loc.seg (P : r.Loc) : r.Seg r.σ r.h r.s r.tb r.m :=
   ⟨rfl, SegStep.of_writes (X := fun _ ↦ False) P.on.rt.2.1 P.on.rt.2.2.1 P.on.rt.2.2.2.2.1
     P.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
-    (fun _ _ _ _ h ↦ h.elim) P.on.held rfl⟩
+    (fun _ _ _ _ h ↦ h.elim) P.on.held rfl (fun _ h ↦ h.elim)⟩
 
 /-- **The piece's writes are no read-only data.** -/
 theorem Loc.W_ro (P : r.Loc) {p : BitVec 64} (hW : r.W p) : ¬ RoByte p := by
@@ -143,6 +144,8 @@ theorem Seg.write (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
           exact H.got x hx l hl i hi hin)
         fun h ↦ F.got l hl i hi h.1)
       hb he hH hg
+      fun p hp ↦ hp.elim (fun h ↦ H.isSome_of_regions (Arith.Reads.RC.segW_regions (hX p h) hnwP))
+        fun h ↦ mapped_byte F.mapped h.1
   exact ⟨hown.trans hS.own, (SegStep.trans P.on.rt.2.2.1 P.on.held.live hS.step hs2 hS.own
     fun p h1 h2 ↦ absurd (by unfold scratchRet at h1 ⊢; rw [hr, ← P.mid.rsp]; exact h1) h2).mono
     fun p hp ↦ hp.elim id id⟩

@@ -111,6 +111,8 @@ theorem Body.leaf (P : c.Pre) (B : Body c σ1 h1 s1 tb1 st) {rs : List (BitVec 6
         fun h ↦ by
           obtain ⟨r, hr, hin⟩ := H.segW_notOwned h
           exact H.got r hr l hl i hi hin) hh hg
+      fun p hp ↦ (hX p hp).elim (fun h ↦ (B.stack1 P (hLsr p h)).1) fun h ↦
+        H.isSome_of_regions (H.segW_notOwned h)
   have hrsp' : rspOf st' = c.R - 72#64 := by
     rw [show rspOf st' = st'.regs.get64 .rsp from rfl, hm.regs .rsp _ hrsp]
     show (henv c.F c.sa c.out st rs ro (fun _ ↦ 0) rt0).base 0 + BitVec.ofInt 64 8 = _

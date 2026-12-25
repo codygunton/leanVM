@@ -139,7 +139,7 @@ theorem stepped_segW (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GPow
   obtain ⟨hY, hh2, hq'⟩ := hh σ2 h2 tb2 hs hq
   refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk hw
     (fun p hp ↦ .inl (hY p hp).2) (fun p hp ↦ hs.held.notOwned p (hY p hp).1)
-    (fun l hl i hi hp ↦ ?_) hh2 hg ho, hq'⟩
+    (fun l hl i hi hp ↦ ?_) hh2 hg ho fun p hp ↦ hs.held.isSome_of_regions (hY p hp).1, hq'⟩
   obtain ⟨r, hr', hpr⟩ := (hY _ hp).1
   exact hs.held.got r hr' l hl i hi hpr
 

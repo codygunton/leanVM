@@ -185,6 +185,8 @@ theorem Seg.writeX (P : r.Pre) {X X' : SegHdrs → Prop} (hS : r.Seg sc X d)
           exact H.got x hx l hl i hi hin)
         fun h ↦ F.got l hl i hi h.1)
       hH hg
+      fun p hp ↦ hp.elim (fun h ↦ H.isSome_of_regions (segW_regions (hXw p h) hnwP))
+        fun h ↦ mapped_byte F.mapped h.1
   refine ⟨hown.trans hown0, σc, hc, tbc, (SegStep.trans P.on.rt.2.2.1 P.on.held.live hs hs2 hown0
     fun p h1 h2 ↦ absurd (by unfold scratchRet at h1 ⊢; rw [hr, ← P.pre.rsp]; exact h1) h2).mono
     fun p hp ↦ hp.elim id id, hX'⟩
