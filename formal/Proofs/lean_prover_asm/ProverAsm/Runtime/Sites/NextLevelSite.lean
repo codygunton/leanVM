@@ -286,8 +286,10 @@ theorem next_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hlt := hP.2.1.1.2.2.1
   obtain ⟨hu, hh, hc, hinv, hrf, his, hrs, hff, hrace, hat, hcomm⟩ :=
     ChunksView.admissible (nextVals_fits y cur hcur) hlt hcell (fun d ↦ EsAt d cp cur) inputs
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ hu hj hh hc hinv hrf his hrs hff hrace hat hcomm m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hj.in (fun _ ↦ rfl) _) hh hc hinv hrf
+    his hrs hff hrace hat hcomm m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
+      fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
@@ -332,7 +334,7 @@ theorem next_inline [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     ⟨hP.1, heapPre_nil, hP.2.1, hP.2.2.1, hP.2.2.2⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, rfl, hso⟩, hsv⟩, hstep, -⟩
-  refine ⟨hpc, hsp, ⟨fun p hp ↦ ?_, hsv⟩, σ', lines', hstep⟩
+  refine ⟨hpc, hsp, ⟨fun p hp ↦ ?_, hsv.1, hsv.2.1⟩, σ', lines', hstep⟩
   rw [hso p fun h ↦ hp (h.imp_right And.left)]
   refine (get?_nextEff y cur hcur hP.1.2.2.2.2.2.2.2.1.1.2.2.1 ⟨0, y.tasks, w⟩ m.dmem p).trans ?_
   have hiff := inChunks_tasks (y := y) hw p

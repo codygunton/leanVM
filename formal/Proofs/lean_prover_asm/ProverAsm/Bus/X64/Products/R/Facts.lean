@@ -947,7 +947,7 @@ theorem heap_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
     · exact unm h
     · by_cases hij : i = j
       · subst hij
-        exact (htls.2.2.2 x hc).2 h
+        exact (htls.2.2.2 x hc).2.2 h
       · exact htls.2.2.1 j hj hij x (.inl hc) (.inr h)
 
 /-- **A block of the call's** (`CallBlk`) of positive size **is live**: a tree's layers' `Vec`'s

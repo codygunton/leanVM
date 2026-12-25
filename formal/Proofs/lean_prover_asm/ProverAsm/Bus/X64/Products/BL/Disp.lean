@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.Sites.NextLevelSite
 /-!
 # `gkr::prove_products_with`: `BL`'s `next_level` dispatch (directives 704 to 853)
 
-- `Callees.nextLevelJob`: `next_level`'s job's contract (`NextLevelJobSpec`), which `nextLevelJob_spec`
+- `Callees.nextLevelJob`: `next_level`'s job's contract (`NextLevelJobSpec`), which `nextLevelJob_of`
   proves from `products_into`'s and `memcpy`'s with the trampoline placed;
 - `dispView`: the chunks' view the closure's environment holds (`envW`, from the local area `L`):
   `next` the destination, `512` the width, the full rows the length, the chain to the current level;
@@ -29,12 +29,12 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`next_level`'s job's contract** from the callees': `products_into`'s and `memcpy`'s, each on a
-stack below the trampoline's frame within the jobs' (`nextLevelJob_spec`), the trampoline placed. -/
+stack below the trampoline's frame within the jobs' (`nextLevelJob_of`), the trampoline placed. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Callees.nextLevelJob [Host] {k : Nat}
     (hp : Placed ProverX64V3Clmul.Bus.NextLevelClosure0Closure0.code k) {enc rt F X cell dtp}
     (h : Callees enc rt F X cell dtp) (hpi : F.productsInto + 12376 ≤ F.job)
     (hm : F.memcpy + 12376 ≤ F.job) : NextLevelJobSpec rt F.job dtp cell :=
-  NextLevelTramp.nextLevelJob_spec hp h.productsInto h.memcpy hpi hm rt dtp cell
+  NextLevelTramp.nextLevelJob_of hp h.productsInto h.memcpy hpi hm rt dtp cell
 
 /-- **The dispatch's chunks' view** (`envW`) from the local area `L`: the job's data at `L + 992`,
 holding `w0 = L + 2336`, whose word 8 is the view `v = L + 1808` (the destination `dst`, the width

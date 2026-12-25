@@ -502,7 +502,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         exact absurd (regions_lt (B := A) hrb) (by rw [hAl]; decide)
     · exact .inr fun x h st2 => .inr (.inr (hres1 x h))
   intro st2 hq
-  obtain ⟨σ', pv', hpost, hraw, hroom, -, -, hbl2, hby2, hlive2, hmoved, hvno, -, hdf2⟩ := hq
+  obtain ⟨σ', pv', hpost, hraw, hroom, -, -, hbl2, hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ := hq
   rw [hrdi] at hraw hvno
   rw [hrsi, hrdx] at hroom
   rw [hrsi] at hby2

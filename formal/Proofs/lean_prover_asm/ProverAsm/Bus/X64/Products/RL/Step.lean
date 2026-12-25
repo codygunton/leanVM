@@ -864,7 +864,7 @@ theorem PR.alloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hX : (p = 0 ∧ σ'.live = σ.live) ∨
       (p ≠ 0 ∧ σ'.live = (p, n) :: σ.live ∧ Blk σ0 m0 T pool wp cell sc a (p, n)) → X' σ' g' d2) :
     PR rt σ0 m0 T pool wp cell sc a X' g' d2 := by
-  obtain ⟨hpost, hr⟩ := hal
+  obtain ⟨hpost, hr, -⟩ := hal
   have hkl : KeepsLive σ σ' := fun b hb => by
     rcases hr with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
     · exact hb
@@ -1710,8 +1710,11 @@ theorem rl_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (by rw [List.append_nil]; exact hlim) fun σ hrt hlive hpool hc1 hx => ?_
   obtain ⟨hlv0, hB, hnl⟩ := hblk σ hrt hx
   refine ⟨_, _, hral σ, ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hlv0, (hrt.2.1.1.2.2 _ hlv0).1,
-    (hrt.2.1.1.2.2 _ hlv0).2.1, hn, hpw, hm.df.trans hA.p.1.df⟩, fun st2 hq => ?_⟩
-  obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
+    (hrt.2.1.1.2.2 _ hlv0).2.1,
+    fun i hi h => rtMemT_not_stack hpre (hB.1 _ (ProverAsm.Commit.X64.inRange_add _ hi)).2
+      (callee_stack hpre hSr hA.p.1.loc hr h).1,
+    hn, hpw, hm.df.trans hA.p.1.df⟩, fun st2 hq => ?_⟩
+  obtain ⟨⟨σ', hσ, -⟩, hdf⟩ := hq
   rcases hσ with ⟨h0, hpost, hlv⟩ | ⟨h0, hpost, hh, -, -, hlv⟩
   · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => by rw [hlv]; exact hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
