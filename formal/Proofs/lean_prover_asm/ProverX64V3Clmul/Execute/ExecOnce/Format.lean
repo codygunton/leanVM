@@ -33,13 +33,14 @@ def stringDisplayLabel : Label :=
 
 /-- `format_inner(out, template, args)`'s precondition for `format!("witness stream `{}` given
 twice", name)` (RDI, RSI, RDX), with `S` bytes of stack and the runtime at `σ`: the direction flag
-clear, RSP `8` modulo `16`; RSI the template, its bytes; RDX one argument of 16 bytes, the value's
+clear, RSP `8` modulo `16`; RSI the template, its bytes; RDX, even as in `SiteFormatPre`, one argument
+of 16 bytes, the value's
 address `ps` and its formatter's: the value a `String` (its pointer `q` at `8`, its length `sl` at
 `16`, below `2^63`), formatted by `stringDisplayLabel`; RDI the 24 bytes of the returned `String`
 (`OutOk`); every byte the call reads `ReadOk`. -/
 def TwiceFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
-  ∃ ps q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  ∃ ps q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
     reg m .rsi = addrOf twiceTemplateLabel ∧ BytesAt m.dmem (reg m .rsi) twiceTemplateBytes ∧
     WordAt m.dmem a 8 ps ∧ WordAt m.dmem (a + 8#64) 8 (addrOf stringDisplayLabel).toNat ∧
     WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 q ∧ WordAt m.dmem (BitVec.ofNat 64 ps + 16#64) 8 sl ∧
@@ -49,7 +50,8 @@ def TwiceFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : 
 
 /-- **`format_inner`'s contract on `format!("witness stream `{}` given twice", name)`**: as
 `SiteFormatSpec`'s, a fresh `String`, the hole left alone (`SiteFormatPost`). A failed allocation
-ends at a stop entry. -/
+ends at a stop entry. An instance of `FormatInnerSpec` (`Execute/FormatOf.lean`), an open
+hypothesis. -/
 def TwiceFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (TwiceFormatPre rt S σ) (SiteFormatPost rt S σ)
 

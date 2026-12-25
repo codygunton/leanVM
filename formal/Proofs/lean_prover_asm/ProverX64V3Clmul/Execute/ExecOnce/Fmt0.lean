@@ -15,8 +15,7 @@ whose first 24 bytes are the name's `String`, and `<String as Display>::fmt`).
 - `cmp_step`: `cmp`'s four leaves.
 
 `TwiceFormatSpec`, `format_inner`'s contract on this template, is a hypothesis of `fmt_leaf` and
-`cmp_step` only, pending the decision on one generic contract for `format_inner` (which would
-replace `SiteFormatSpec` too). It reaches no end premise.
+`cmp_step` only, an instance of the one open contract `FormatInnerSpec` (`Execute/FormatOf.lean`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -319,11 +318,17 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
     have hF : frameSize = 2896 := rfl
     rw [hrsp1, h4]
     omega
+  have heven : (c.fr.base + 808#64).toNat % 2 = 0 := by
+    have ha := halign
+    rw [hrsp1] at ha
+    rw [show (c.fr.base + 808#64).toNat = c.fr.base.toNat + 808 from
+      frame_off he (o := 808) (by decide)]
+    omega
   have hPc : TwiceFormatPre c.rt c.S c.σ st1.data := by
     dsimp only [TwiceFormatPre]
     rw [hdi, hsi, hdx]
     refine ⟨(c.entryAt (g 23).toNat).toNat, p.toNat, c.names[(g 23).toNat].utf8ByteSize, hpre,
-      hdf1, halign, rfl, htm, h808, h816, ?_, ?_, he.nameLen _ hi,
+      hdf1, halign, heven, rfl, htm, h808, h816, ?_, ?_, he.nameLen _ hi,
       outOk_frame he hrt1.own hrsp1 hkm, ?_⟩
     · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hq
     · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hl

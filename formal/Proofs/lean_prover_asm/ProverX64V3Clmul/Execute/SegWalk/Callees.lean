@@ -146,13 +146,15 @@ def ReadOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (out : Bit
 /-- `format_inner(out, template, args)`'s precondition for `format!("{} (line {})", name, line)`
 (RDI, RSI, RDX), with `S` bytes of stack and the runtime at `σ`: the direction flag clear, RSP
 `8` modulo `16`; RSI the template at `lineTemplateLabel`, its bytes `errConsts`' (`ErrBytesAt`);
-RDX two arguments of 16 bytes each, a value's address and its formatter's: the first's value a
+RDX, even (an odd RDX is `format_inner`'s mark of a template without arguments,
+`ProverAsm/Contract/Runtime/Format.lean`), two arguments of 16 bytes each, a value's address and its
+formatter's: the first's value a
 `&str` (its pointer `q` and length `sl < 2^63`), formatted by `strDisplayLabel`, the second's a
 `u32`, formatted by `u32DisplayLabel`; RDI the 24 bytes of the returned `String` (`OutOk`);
 every byte the call reads `ReadOk`. -/
 def SiteFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
-  ∃ ps pn q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  ∃ ps pn q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
     reg m .rsi = addrOf lineTemplateLabel ∧ ErrBytesAt m.dmem ∧
     WordAt m.dmem a 8 ps ∧ WordAt m.dmem (a + 8#64) 8 (addrOf strDisplayLabel).toNat ∧
     WordAt m.dmem (a + 16#64) 8 pn ∧ WordAt m.dmem (a + 24#64) 8 (addrOf u32DisplayLabel).toNat ∧
@@ -179,7 +181,8 @@ def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m'
 
 /-- **`format_inner`'s contract on `format!("{} (line {})", name, line)`**, standard library code
 (`alloc::fmt`) left as a contract, as lane A's `FormatSpec` on `format!("{}_{}", s, n)`: a fresh
-`String`; its content is not assumed. A failed allocation ends at a stop entry. -/
+`String`; its content is not assumed. A failed allocation ends at a stop entry. An instance of
+`FormatInnerSpec` (`Execute/FormatOf.lean`), an open hypothesis. -/
 def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
 

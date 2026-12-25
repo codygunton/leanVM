@@ -169,12 +169,18 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     rw [hrdx, hrdi, hrsi]
     refine ⟨(rspOf m0 - BitVec.ofNat 64 144 + BitVec.ofNat 64 48).toNat,
       (rspOf m0 - BitVec.ofNat 64 144 + BitVec.ofNat 64 20).toNat, (g 24).toNat, (g 25).toNat,
-      callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2.1, hP1.1, ?_, rfl, errBytes_at hpre hro1,
+      callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2.1, hP1.1, ?_, ?_, rfl,
+      errBytes_at hpre hro1,
       by rw [← e48]; exact w64, by rw [addr_add2]; exact w72, by rw [addr_add2, ← e20]; exact w80,
       by rw [addr_add2]; exact w88, ?_, ?_, hlt63, frame_outOk hpre hS hrsp hk1, ?_⟩
     · rw [hrsp, hbt]
       have := hpre.2.2.1
       have := hst.1
+      omega
+    · have h8 := hpre.2.2.1
+      have h1 := hst.1
+      have h2 := hst.2.1
+      rw [toNat_add_ofNat _ 64 (by rw [hbt]; omega), hbt]
       omega
     · rw [ofNat_toNat']; exact w48
     · rw [ofNat_toNat', addr_add2]; exact w56
