@@ -15,7 +15,8 @@ space-separated, tab-separated. The tables:
 * every `RelJtAt _ _ jt targets` with closed `jt` and `targets` in the type or the value of a declaration of the
   scanned modules (`relJtSites`);
 * `HintsJtAt` (`hintsJtLabel`, `hintsJtTargets`), `ProgramNew.JumpTablesOk` (each of `ProgramNew.jumpTables`) and
-  `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label);
+  `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label); `ValueColumnJtElf` (`valueColumnJtLabel`,
+  `valueColumnArms`, the arms' labels by entry);
 * `DecodeOp.TableAt` and `JumpTableAt`, which state their targets as directive indices of the function's code
   (`armAt`, `jumpTargets`): each target is the label of that directive of the ingested `code`, else
   `?directive<i>`, which the check rejects.
@@ -33,6 +34,7 @@ open Lean Meta
 `JumpTableAt`'s directive indices name (`Shim/Contracts.lean` does not import it). -/
 def roots : Array Name :=
   #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
+    `ProverAsm.Bus.X64.LayoutTables.Contract,
     `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/
@@ -164,6 +166,9 @@ def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
   let proveLabels ← codeLabels env `ProverX64V3Clmul.Prove.LeanvmProverProve
   out := out.push (jtLine `ProverX64V3Clmul.Shim.JumpTableAt (← str (c `ProverX64V3Clmul.Shim.jumpTableLabel))
     ((← idx `ProverX64V3Clmul.Shim.jumpTargets).map (labelAt proveLabels)))
+  out := out.push (jtLine `ProverAsm.Bus.X64.LayoutTables.ValueColumnJtElf
+    (← str (c `ProverAsm.Bus.X64.LayoutTables.valueColumnJtLabel))
+    (← strs (c `ProverAsm.Bus.X64.LayoutTables.valueColumnArms)))
   return out ++ jtLabels env
 
 def main : IO UInt32 := do
