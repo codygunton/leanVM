@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Agree
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 
 /-!
 # `segments::run`'s representations where memory agrees (x86-64)
@@ -99,6 +100,41 @@ theorem WalkKit.outHeap_agree {T : Type} (K : WalkKit T) {o : BitVec 64} {x : Ou
   · unfold outBytes; unfold runBytes at hi; omega
   · unfold outBytes; unfold segBytes at hi; omega
   · unfold outBytes; omega
+
+/-- **A `Rows<_>`** where memory agrees on its `32` bytes and each chunk's `Vec` header. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.RowsAt.agree {a : BitVec 64}
+    {h : WalkMem.RowsHdr} {n : Nat} (hr : WalkMem.RowsAt d a h n) (ha : AgreeAt d d' a 32)
+    (hc : ∀ i < h.chunks.length, AgreeAt d d' (h.outer.ptr + BitVec.ofNat 64 (24 * i)) 24) :
+    WalkMem.RowsAt d' a h n :=
+  ⟨SegWalk.VecHdrAt.agree hr.1 (ha.sub0 (by decide)), wAgreeLit 24 hr.2.1 ha (by decide), hr.2.2.1,
+    fun i hi ↦ ⟨(hr.2.2.2 i hi).1, SegWalk.VecHdrAt.agree (hr.2.2.2 i hi).2 (hc i hi)⟩⟩
+
+/-- **The `RowSet`** where memory agrees on its `192` bytes and each chunk's `Vec` header. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.RowSetAt.agree {a : BitVec 64}
+    {rh : List WalkMem.RowsHdr} (hr : WalkMem.RowSetAt d a rh) (ha : AgreeAt d d' a 192)
+    (hc : ∀ j (hj : j < rh.length), ∀ i < (rh[j]'hj).chunks.length,
+      AgreeAt d d' ((rh[j]'hj).outer.ptr + BitVec.ofNat 64 (24 * i)) 24) :
+    WalkMem.RowSetAt d' a rh := by
+  refine ⟨hr.1, fun j hj ↦ ?_⟩
+  obtain ⟨n, hn⟩ := hr.2 j hj
+  have h6 : j < 6 := hr.1 ▸ hj
+  exact ⟨n, hn.agree (ha.sub (by omega)) (hc j hj)⟩
+
+/-- **The `Mem` held** where memory agrees on its footprint and `TABLE`'s memory, the runtime
+unchanged (`MemHeld.frame`). -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.agree [Kraken.Labels] {σ : RtState}
+    {ma : BitVec 64} {hm : WalkMem.MemHdrs} {x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
+    {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (H : WalkMem.MemHeld σ d ma hm x tb)
+    (hk : Kept d d')
+    (hag : ∀ p, WalkMem.memFoot ma hm x p ∨ ProverX64V3Clmul.Hints.TableMem tb p →
+      d'.get? p = d.get? p) : WalkMem.MemHeld σ d' ma hm x tb :=
+  H.frame hk hag (fun b hb ↦ (H.live b hb).1)
+    (fun g hg b hb ↦ by
+      obtain ⟨-, -, -, -, hw⟩ := H.table
+      subst hg
+      exact (hw.2.2.2.1 b hb).1)
+    (fun b hb hn ↦ absurd hb hn) (G := fun _ ↦ False) (fun p hp ↦ .inl hp)
+    (fun _ hg ↦ False.elim hg)
 
 end
 
