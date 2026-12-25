@@ -137,7 +137,7 @@ theorem quiet_of {R : BitVec 64} {S : Nat} {it : BitVec 64} {T : Nat} {σ : RtSt
 /-- **`finish`'s read-only objects at the site**, the frame at `R` with `S` bytes of stack: the
 `call` words of the fixups' and the count pass's jobs' vtables (holding their trampolines, not
 wrapping, off the stack; the count pass's none of the runtime's and off its GOT slots) and the
-fixups' jump table (`JTEntryAt`, below `2 ^ 63`). -/
+fixups' jump table (`JTEntryAt`, not wrapping). -/
 structure FinishRoSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   fvt : WordAt d (fixVtA + BitVec.ofNat 64 vtableCall) 8
     (Kraken.label! finishFixupsTrampoline).toBitVec.toNat
@@ -149,7 +149,7 @@ structure FinishRoSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : 
   cvtOwn : ∀ i < 8, ¬ σ.own (cntVtSlot + BitVec.ofNat 64 i)
   cvtGot : ∀ i < 8, GotApart (cntVtSlot + BitVec.ofNat 64 i) 1
   jt : ∀ i < 6, JTEntryAt d i
-  jtLow : ∀ q, InRange (addrOf fixupsJT) 24 q → q.toNat < 2 ^ 63
+  jtNw : NoWrap (addrOf fixupsJT) 24
 
 /-- **The fixups' dispatch's facts beyond the cut, the thread, the runtime, the frame and the
 read-only objects** (`FixSite` but `head`, `pub`, `rt`, `outs`, `tls`, `statOff`, `FrameSite`'s and
@@ -292,7 +292,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
       sw := F.sw, sd := F.sd, lowOk := Fr.lowOk, got := Fr.got, rt := hrt, statLow := F.statLow
       cellLow := F.cellLow, itLow := F.itLow, vt := Ro.fvt, vtNw := Ro.fvtNw
       vtOff := fun i hi ↦ ⟨Ro.fvtStk i hi, hL.fixVtIt i hi⟩
-      outs := ho, jt := Ro.jt, jtLow := fun q hq ↦ ⟨by have := Ro.jtLow q hq; omega, F.jtSeg q hq⟩
+      outs := ho, jt := Ro.jt, jtNw := Ro.jtNw, jtSeg := F.jtSeg
       frameSeg := F.frameSeg, far := F.far, tls := PS.tls
       rtOff := F.rtOff, statOff := PS.statOff, statSeg := F.statSeg
       pool := fun hT ↦ by

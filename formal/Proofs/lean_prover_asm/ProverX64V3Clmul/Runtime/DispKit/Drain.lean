@@ -79,7 +79,7 @@ theorem PubMemK.of_low (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T)
   have hsh : ∀ q, c.X.Shared lines d0.dmem q → d.get? q = d1.get? q := fun q hq ↦
     hs q fun h16 ↦ hI.stackX q ((hI.fr.frame_stk (hfr q h16))) hq
   have hPool : ∀ q, InRange c.X.p poolBytes q → d.get? q = d1.get? q := fun q hq ↦
-    hsh q (.inl (.inl ⟨hT, .inl hq⟩))
+    hsh q (.inl (.inl ⟨hT, hT, .inl hq⟩))
   have hP : ∀ {o m v : Nat}, o + m ≤ poolBytes → WordAt d1 (c.X.p + BitVec.ofNat 64 o) m v →
       WordAt d (c.X.p + BitVec.ofNat 64 o) m v := fun hom hw' ↦ hw'.of_agree fun i hi ↦
     hPool _ (by
@@ -88,7 +88,7 @@ theorem PubMemK.of_low (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T)
   refine ⟨⟨fun q hq ↦ hk q (hM.keep.kept q hq), fun q hq ↦ ?_, (hsh _ (shared_it rfl)).trans hM.keep.it,
     fun q hq hin ↦ (hs q fun h16 ↦ hq (.inr (.inl h16))).trans (hM.keep.frame q hq hin),
     fun s hs' ↦ ?_⟩, fun i hi hn' ↦ (hPool _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)).trans
-      (hM.pool i hi hn'), fun q hq ↦ (hsh q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).trans (hM.arr q hq),
+      (hM.pool i hi hn'), fun q hq ↦ (hsh q (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩))).trans (hM.arr q hq),
     hP (by decide) hM.data, hP (by decide) hM.vt, hP (by decide) hM.tasks, hP (by decide) hM.counter,
     hP (by decide) hM.entry, hP (by decide) hM.exited, hP (by decide) hM.lock⟩
   · exact (hs q fun h16 ↦ hq (.inr (.inl (hfr q h16)))).trans (hM.keep.same q hq)

@@ -339,7 +339,7 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
     ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
   have wPool : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d0.dmem (c.X.p + BitVec.ofNat 64 o) n v →
       WordAt st.data.dmem (c.X.p + BitVec.ofNat 64 o) n v := fun hon hw ↦
-    hw.of_agree fun i hi ↦ hpool _ (.inl (inR (by omega) (by decide)))
+    hw.of_agree fun i hi ↦ hpool _ ⟨hT, .inl (inR (by omega) (by decide))⟩
   -- The lock's environment.
   set env := lockEnv K c st.data with henv
   have hwf : env.WFRo := by
@@ -357,14 +357,14 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
         hS0 _ hin (.inr (.inl (hGS i hi)))
     have h03 : Apart c.base K.fsz c.X.p 640 :=
       apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
-        hS0 _ hin (.inl (.inl ⟨hT, .inl (hPm i hi)⟩))
+        hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
     have h31 : Apart c.X.p 640 (addrOf poolLabel) 12 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        PP.not_statics (.inl hin) (by
+        PP.not_statics ⟨hT, .inl hin⟩ (by
           have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this)
     have h32 : Apart c.X.p 640 (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        PP.not_statics (.inl hin) (hGS i hi)
+        PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
     intro r r' b b' m m' hr hne h1 h2
     have hr4 : r < 4 := (List.getElem?_eq_some_iff.mp h1).1
     have hr4' : r' < 4 := (List.getElem?_eq_some_iff.mp h2).1
@@ -509,11 +509,11 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
         · exact hr
   -- Memory.
   have hitF : ¬ InRange c.base K.fsz c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
-  have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart (.inl hin)
+  have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart ⟨hT, .inl hin⟩
   refine ⟨⟨hkd', fun q hq ↦ ?_, (hout _ hitF hitP).trans h.keep.it, fun q hq hin ↦ ?_,
     fun s hs ↦ ?_⟩, fun i hi hn ↦ ?_, fun q hq ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- same
-    refine (hout q (fun h0 ↦ hq (.inr (.inl h0))) fun h3 ↦ hq (.inr (.inr (.inl ⟨hT, .inl h3⟩)))).trans
+    refine (hout q (fun h0 ↦ hq (.inr (.inl h0))) fun h3 ↦ hq (.inr (.inr (.inl ⟨hT, hT, .inl h3⟩)))).trans
       (h.keep.same q hq)
   · -- the frame off `DispW`
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
@@ -589,7 +589,7 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
             simp)
         rwa [hval] at this
   · -- the `Pool` off the publication's offsets
-    refine (rbyte hb3 hi (keepsOff_none hpw hi ?_)).trans (hpool _ (.inl (hPm i hi)))
+    refine (rbyte hb3 hi (keepsOff_none hpw hi ?_)).trans (hpool _ ⟨hT, .inl (hPm i hi)⟩)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     unfold PubOff at hn
     rintro ab (rfl | rfl | rfl | rfl | rfl) <;> simp only <;> omega
@@ -597,8 +597,8 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
     have hnP : ¬ InRange c.X.p 640 q := fun hin ↦
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2
         (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2 hq hin
-    exact (hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) hnP).trans
-      (hpool q (.inr (.inl hq)))
+    exact (hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩))) hnP).trans
+      (hpool q ⟨hT, .inr (.inl hq)⟩)
   · have hd : K.dataSym.eval env = K.e c := by
       unfold DispSite.dataSym
       cases hr : K.dataR with
@@ -781,7 +781,7 @@ theorem pool_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (hp : Pl
       st'.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 ↦
     e6 q fun hx ↦ hx.elim h1 h2
   have hstk : ∀ q, K.Stk c q → q ≠ c.X.it ∧ ¬ InRange c.X.p poolBytes q := fun q hq ↦
-    ⟨fun e ↦ hS0 q hq (shared_it e), fun hp ↦ hS0 q hq (.inl (.inl ⟨hT, .inl hp⟩))⟩
+    ⟨fun e ↦ hS0 q hq (shared_it e), fun hp ↦ hS0 q hq (.inl (.inl ⟨hT, hT, .inl hp⟩))⟩
   have hdrainK : ∀ {q : BitVec 64},
       (c.X.Fixed sh.data.dmem q ∧ ¬ InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q) ∨
         (K.Stk c q ∧ c.base.toNat + 8 ≤ q.toNat) →
@@ -789,9 +789,9 @@ theorem pool_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (hp : Pl
     fun hq ↦ drain_keeps hh hT hSd hd.rsp hd.keep.kept hBf hso hq
   refine done_of (sh := sh) hd.keep.kept hd.keep.same hd.keep.frame hst hsv.2 hso
     (fun q hq ↦ callee_low hf hd.rsp hSd hq) (fun q hq ↦ ⟨hT, counter_pool hq⟩) hval e5 e6
-    (fun q hq ↦ hq.elim (fun e ↦ .inl e) fun hp ↦ .inr (.inr (.inl ⟨hT, .inl hp⟩)))
+    (fun q hq ↦ hq.elim (fun e ↦ .inl e) fun hp ↦ .inr (.inr (.inl ⟨hT, hT, .inl hp⟩)))
     (fun q hq _ ↦ e6 q fun hx ↦ hx.elim (fun e ↦ hq (.inl e))
-      fun hp ↦ hq (.inr (.inr (.inr (.inl ⟨hT, .inl hp⟩))))) (fun s hs ↦ ?_) e7 (fun _ ↦ e8)
+      fun hp ↦ hq (.inr (.inr (.inr (.inl ⟨hT, hT, .inl hp⟩))))) (fun s hs ↦ ?_) e7 (fun _ ↦ e8)
     (fun _ q hq ↦ ?_) e1 e2 e3 e4
   · have hs' := of_decide_eq_true (List.all_eq_true.mp D.okHs s hs)
     have hsl8 := of_decide_eq_true (List.all_eq_true.mp hsl s hs')
@@ -805,8 +805,8 @@ theorem pool_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (hp : Pl
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers
         (ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool).2
         (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hq hin
-    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart (.inr (.inl (he' ▸ hq)))
-    rw [hjoin q hni hnp, hdrainK (.inl ⟨.inl ⟨hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
+    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩
+    rw [hjoin q hni hnp, hdrainK (.inl ⟨.inl ⟨hT, hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
     exact hd.arr q hq
 /-- **The inline path without a zero test** (`InlCodeT`), `0 < n`: from its head, under the
 trampoline's contract with its stops in `Stp`, to a stop in `Stp` or the dispatch's end. -/

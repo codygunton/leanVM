@@ -20,7 +20,8 @@ contracts the walk (`Shim/Main.lean`) takes of them:
 * `CpuProveSpec`: `cpu::prove(res, &program, witness, len, &public, rate)` on a `Program` at RSI
   (`ProgramRepr.programAt`) that `start` returns on the input (`StartProgram`), the witness slice
   and the public input returns `CpuProvePost` in the slot, every live block that is not empty
-  still live (`KeepsLivePos`), or stops on an allocation failure.
+  still live (`KeepsLivePos`), or stops on an allocation failure (`Shim/CpuProveSpec.lean`: it states
+  what the prover's dispatches write).
 * `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
   hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
@@ -80,13 +81,18 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtS
     StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)] ∧
     StartSMApart SM σ m S res outp R
 
-/-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
+/-- `start`'s postcondition at the runtime state `σ'`: the runtime from `σ` to `σ'`, memory changed in the slot, the
 output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`. -/
+def StartPostAt [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+    (σ σ' : RtState) (x : Input) (m m' : MachineData) : Prop :=
+  let res := reg m .rdi; let outp := reg m .rdx
+  RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
+    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem
+
+/-- `start`'s postcondition: `StartPostAt` for some runtime state at the return. -/
 def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
-  let res := reg m .rdi; let outp := reg m .rdx
-  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
-    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem
+  ∃ σ', StartPostAt PR rt S SM σ σ' x m m'
 
 /-- **`start`'s contract**, with the statics memory `SM`. -/
 def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
@@ -109,36 +115,8 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
     d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     SliceAt 48 8 PR.witnessElem d' ptr ws
 
-/-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX,
-R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
-live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
-stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
-input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
--/
-def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
-    (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
-    (m : MachineData) : Prop :=
-  let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
-  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
-    (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
-    SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
-    (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
-    (reg m .rcx).toNat = program.decoded.witness.length ∧
-    (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
-
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live
-
-/-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block that is not
-empty still live, memory changed in the slot, `CpuProvePost`. -/
-def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
-    (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
-    (ρ : Nat) (m m' : MachineData) : Prop :=
-  let res := reg m .rdi
-  ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
-    CpuProvePost C x program ρ res σ m σ' m'.dmem
 
 /-- **`program` is a program `start` returns on the input `x`**: for areas `A` that `x` encodes,
 pointers and an allocation oracle `o` as in `StartPost`, the model's `start` returns a program
@@ -158,14 +136,6 @@ def StartProgram (x : Input) (program : ProverAsm.Model.Shim.Program) : Prop :=
       ProverAsm.Model.Shim.AreaOk pV A.values.length 8) ∧
     ∃ q, startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok q ∧ HintPerm q program
-
-/-- **`cpu::prove`'s contract** on the input `x`, for a program `start` returns on `x`
-(`StartProgram`): the entry calls it on no other. -/
-def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
-    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl ρ, StartProgram x program →
-    SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
-    (CpuProvePostM C rt S σ x program ρ)
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
 precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its
@@ -205,7 +175,8 @@ def JumpTableAt [Host] (d : DataMem) (k : Nat) : Prop :=
 abbrev frameSize : Nat := 912
 
 /-- **A call of the entry**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, the
-callees' stack `S`, the output's buffer `buf` of `cap` bytes. -/
+callees' stack `S`, the output's buffer `buf` of `cap` bytes, and the statics memory `SM` the end
+statements let the run write (decision 13 (a): `Returns`' write set `StaticsMem M`). -/
 structure Ctx where
   k : Nat
   m0 : MachineData
@@ -214,6 +185,7 @@ structure Ctx where
   σ₀ : RtState
   buf : BitVec 64
   cap : Nat
+  SM : BitVec 64 → Prop
 
 namespace Ctx
 
@@ -241,14 +213,28 @@ def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.jt, 20),
     (c.buf, c.cap)]
 
+/-- **The entry's objects apart from the runtime's GOT slots**: `objs` but the input's struct. A run only reads the
+input, and the end statements do not say where the slots are against it (`WrittenObjects`). -/
+def gotObjs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
+  [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.outp, 32), (c.jt, 20), (c.buf, c.cap)]
+
+/-- **The entry's objects a run writes or its caller owns**: `objs` but the jump table. What the other
+read-only data are apart from: two tables of the image are not known to be apart from each other
+(`ImageSectionsApart`), and no proof needs it. -/
+def callObjs (c : Ctx) : List (BitVec 64 × Nat) :=
+  [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.buf, c.cap)]
+
 end Ctx
 
 /-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
 `R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
 it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
-tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart, none of the runtime's
-memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
-the runtime's memory. -/
+tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, those with a
+byte are apart (a buffer of capacity `0` may point anywhere, into the stack or an object too), none of the runtime's
+memory, and all but the input's struct none of its GOT slots; the input's areas
+`R` apart from the output, the buffer, the stack and
+the runtime's memory; the statics memory `c.SM` apart from all of these and from the read-only data
+(`Shim/Absorb.lean`'s `sm_apart` gives it for `StaticsMem M`, from the end statements' `EntryImg`). -/
 structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
   input : InputAt R c.m0.dmem c.inp x
   output : OutputAt c.m0.dmem c.outp c.buf c.cap 1
@@ -258,20 +244,25 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   df : c.m0.df = false
   jt : JumpTableAt c.m0.dmem c.k
   noWrap : ∀ o ∈ c.objs, NoWrap o.1 o.2
-  apart : c.objs.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
+  /-- Apart where the second has a byte: the buffer, the one object that may be empty, is the last. -/
+  apart : c.objs.Pairwise fun o o' ↦ 0 < o'.2 → Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
-  gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
-  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects, none of
-  the runtime's memory nor of its GOT slots. -/
+  gotApart : ∀ o ∈ c.gotObjs, GotApart o.1 o.2
+  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects that have a
+  byte, none of the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.callObjs, 0 < o.2 → Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
-  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
+  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.callObjs
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
+  /-- The statics memory: none of the runtime's memory nor of its GOT slots, off the entry's objects,
+  the input's areas and the read-only data `start` and the hint map's drop read (`startRo`). -/
+  sm : ∀ p, c.SM p → ¬ c.σ₀.own p ∧ GotApart p 1 ∧ (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) ∧ ¬ R p ∧
+    ∀ r ∈ startRo, ¬ InRange r.1 r.2 p
 
 end
 

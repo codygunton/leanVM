@@ -13,6 +13,10 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   a table twice in the assembly, a Lean target outside the table's function, a directive-index target that is not a
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
+* the jump tables of the image's list `proverRelro`: a target changed, one missing, a table listed twice or not at all,
+  a table no proof states and `unstated_jump_tables` does not list (an entry dropped, the key missing, a proof's
+  hypothesis gone, a label named elsewhere but not in the list), and an entry whose table a proof states, that is not in
+  the list, is listed twice, names another function, has no owner, lacks a field or names other files than the sources;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
 * `tableAlign` against the assembly: a label's `.p2align` lowered, dropped or with a bound on its padding, bytes under
   another label before it, an unknown directive before it, a smaller entry size in its mergeable section, a label the
@@ -90,9 +94,9 @@ def jt_line(dump: list[str], label: str, src_part: str = "") -> int:
                 and src_part in ln.split("\t")[1])
 
 
-def set_targets(dump: list[str], label: str, f) -> list[str]:
+def set_targets(dump: list[str], label: str, f, kind: str = "@jt") -> list[str]:
     out = list(dump)
-    i = jt_line(out, label)
+    i = next(i for i, ln in enumerate(out) if ln.split("\t")[0] == kind and ln.split("\t")[2] == label)
     tag, src, lab, _, ts = out[i].split("\t")
     new = f(ts.split(" "))
     out[i] = "\t".join([tag, src, lab, str(len(new)), " ".join(new)])
@@ -126,8 +130,9 @@ def main() -> int:
 
     rep = rep_base = case("base", check(asm, CFG, dump), 0)
 
-    # The jump tables: exactly the 18 the Lean states (lane A's 12, lane B's 6), each once in the dump, and the
-    # 5 of lane B's walks equal to the assembly's entries in order.
+    # The jump tables: exactly the 22 the Lean states (lane A's 13, lane B's walks' 5, the setups' 4), each once in the
+    # dump, and the 5 of lane B's walks equal to the assembly's entries in order; the image's list is those and
+    # the unstated.
     jts = [ln.split("\t")[2] for ln in dump if ln.startswith("@jt\t")]
     walk_jts = {".LJTI484_0": ("ProverX64V3Clmul.Execute.WalkMem.JtAt", 16),
                 ".LJTI484_1": ("ProverX64V3Clmul.Execute.WalkMem.JtAt", 4),
@@ -135,11 +140,17 @@ def main() -> int:
                 ".LJTI520_0": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 16),
                 ".LJTI520_1": ("ProverX64V3Clmul.Execute.SegRun.SegJtAt", 6)}
     want_jts = {".LJTI11_0", ".LJTI12_0", ".LJTI18_0", ".LJTI18_1", ".LJTI20_0", ".LJTI32_0", ".LJTI188_0",
-                ".LJTI188_1", ".LJTI506_0", ".LJTI1183_0", ".LJTI191_0", ".LJTI383_0", ".LJTI627_0"} | set(walk_jts)
-    results.append(("dump: exactly the 18 jump tables, each once", len(jts) == 18 and set(jts) == want_jts,
+                ".LJTI188_1", ".LJTI506_0", ".LJTI1183_0", ".LJTI191_0", ".LJTI383_0", ".LJTI627_0", ".LJTI977_0",
+                ".LJTI1108_0", ".LJTI1119_0", ".LJTI1119_1"} | set(walk_jts)
+    results.append(("dump: exactly the 22 jump tables, each once", len(jts) == 22 and set(jts) == want_jts,
                     f"{len(jts)} @jt lines, {len(set(jts))} labels"))
-    results.append(("config: exactly the 18 jump tables, each once",
+    results.append(("config: exactly the 22 jump tables, each once",
                     sorted(t["label"] for t in CFG["jump_tables"]) == sorted(want_jts), ""))
+    relro_jts = [ln.split("\t")[2] for ln in dump if ln.startswith("@jtrelro\t")]
+    unstated_jts = [t["label"] for t in CFG["unstated_jump_tables"]]
+    results.append(("dump: `proverRelro`'s jump tables are the stated and the unstated ones, each once",
+                    sorted(relro_jts) == sorted([*want_jts, *unstated_jts]),
+                    f"{len(relro_jts)} @jtrelro lines, {len(unstated_jts)} unstated"))
     for lab, (src, n) in walk_jts.items():
         results.append((f"base: {lab} ({src}) equal to the assembly's {n} entries",
                         f"- `{lab}` ({src}): {n} targets equal" in rep, ""))
@@ -210,9 +221,70 @@ def main() -> int:
          "`.LJTI484_0`: stated by 2 jump-table hypotheses of the dump, not one")
     gone = [ln for ln in dump if not (ln.startswith("@jt\t") and ln.split("\t")[2] == ".LJTI506_0")]
     case("Lean: .LJTI506_0's hypothesis gone, its label still named", check(asm, CFG, gone), 1,
-         "`.LJTI506_0`: named by")
+         "`.LJTI506_0`: a jump table of `proverRelro`, but no jump-table hypothesis")
     case("Lean drift: .LJTI506_0 no longer stated, the config still lists it", check(asm, CFG, gone), 1,
          "config `jump_tables` `.LJTI506_0`: no jump-table hypothesis")
+
+    # Jump tables: the image's list.
+    def unstated(f) -> dict:
+        c = copy.deepcopy(CFG)
+        f(c["unstated_jump_tables"])
+        return c
+
+    def without(label: str, kinds: tuple[str, ...]) -> list[str]:
+        return [ln for ln in dump if not (ln.split("\t")[0] in kinds and label in ln.split("\t")[1:3])]
+
+    neither = "`.LJTI66_0`: a jump table of `proverRelro`, but no jump-table hypothesis"
+    entry = "config `unstated_jump_tables` `.LJTI66_0`: "
+    case("list: .LJTI66_0's target 0 changed (no proof states it)",
+         check(asm, CFG, set_targets(dump, ".LJTI66_0", lambda ts: [ts[1]] + ts[1:], "@jtrelro")), 1,
+         "`.LJTI66_0` (proverRelro): different targets, first difference at entry 0")
+    case("list: .LJTI1183_0's last target missing",
+         check(asm, CFG, set_targets(dump, ".LJTI1183_0", lambda ts: ts[:-1], "@jtrelro")), 1,
+         "`.LJTI1183_0` (proverRelro): extra entries")
+    case("list: .LJTI11_0's target changed, the proofs' right",
+         check(asm, CFG, set_targets(dump, ".LJTI11_0", lambda ts: ts[:-1] + [".LIsaRHintHashMap_9"], "@jtrelro")), 1,
+         "`.LJTI11_0` (proverRelro): different targets")
+    case("list: .LJTI1119_0's targets right, the proofs' changed",
+         check(asm, CFG, set_targets(dump, ".LJTI1119_0", lambda ts: [ts[1]] + ts[1:])), 1, "different targets")
+    case("list: .LJTI66_0 twice",
+         check(asm, CFG, dump + [ln for ln in dump if ln.startswith("@jtrelro\tproverRelro\t.LJTI66_0\t")]), 1,
+         "`.LJTI66_0`: 2 entries of `proverRelro`, not one")
+    case("list: no jump table", check(asm, CFG, [ln for ln in dump if not ln.startswith("@jtrelro\t")]), 1,
+         "no jump table of `proverRelro` in the dump")
+    case("list: .LJTI11_0 not in it", check(asm, CFG, without(".LJTI11_0", ("@jtrelro",))), 1,
+         "`.LJTI11_0`: a jump table the proofs state, not in `proverRelro`")
+    case("list: .LJTI66_0 not in it", check(asm, CFG, without(".LJTI66_0", ("@jtrelro", "@jtlabel"))), 1,
+         entry + "not a jump table of `proverRelro`")
+    c = unstated(lambda ts: ts.pop(next(i for i, t in enumerate(ts) if t["label"] == ".LJTI66_0")))
+    case("unstated: .LJTI66_0's entry dropped", check(asm, c, dump), 1, neither)
+    c = copy.deepcopy(CFG)
+    del c["unstated_jump_tables"]
+    case("unstated: no key", check(asm, c, dump), 1, neither)
+    case("unstated: .LJTI1119_0's hypothesis gone, and its config entry",
+         check(asm, no_jt(".LJTI1119_0"), without(".LJTI1119_0", ("@jt",))), 1,
+         "`.LJTI1119_0`: a jump table of `proverRelro`, but no jump-table hypothesis")
+    line = next(ln for ln in dump if ln.startswith("@jtrelro\tproverRelro\t.LJTI66_0\t"))
+    case("unstated: a proof states .LJTI66_0",
+         check(asm, CFG, dump + [line.replace("@jtrelro\tproverRelro", "@jt\tFixture")]), 1,
+         entry + "a jump-table hypothesis of the dump states its targets")
+    i66 = unstated_jts.index(".LJTI66_0")
+    ts66 = CFG["unstated_jump_tables"][i66]
+    case("unstated: .LJTI66_0 twice", check(asm, unstated(lambda ts: ts.append(dict(ts[i66]))), dump), 1,
+         "config `unstated_jump_tables` lists `.LJTI66_0` 2 times")
+    for name, new, phrase in [
+            ("another function", {"function": "FmtPadIntegral"}, "not a table of the function `FmtPadIntegral`"),
+            ("no owner", {"owner": " "}, "no owner"),
+            ("a file that does not name it", {"named_in": ["Fixture.lean"]}, "`named_in` is ['Fixture.lean']"),
+            ("an unknown field", {"targets": [1]}, "its fields are not")]:
+        case(f"unstated: .LJTI66_0, {name}", check(asm, unstated(lambda ts: ts[i66].update(new)), dump), 1,
+             entry + phrase)
+    # No unstated table is named by a Lean file, so a stated one stands in: unstated, with `named_in` empty.
+    c = no_jt(".LJTI627_0")
+    c["unstated_jump_tables"].append({**ts66, "label": ".LJTI627_0", "function": "RunClosure0"})
+    case("unstated: .LJTI627_0, a Lean file that names it not listed",
+         check(asm, c, without(".LJTI627_0", ("@jt",))), 1,
+         "config `unstated_jump_tables` `.LJTI627_0`: `named_in` is [], the files that name it are")
 
     # Jump tables: the assembly's side.
     with tempfile.TemporaryDirectory() as d:
@@ -258,7 +330,8 @@ def main() -> int:
             f.write("\n".join(dump) + "\n")
         lean.load_dump(dp)
         names = rc.function_numbers(asm_path, os.path.join(HERE, "prover-names.txt"))
-        _, bad = rc.check_jump_tables(asm, lean, CFG["jump_tables"], names, rc.source_jt_labels([d]))
+        _, bad = rc.check_jump_tables(asm, lean, CFG["jump_tables"], CFG["unstated_jump_tables"], names,
+                                      rc.source_jt_labels([d]))
         results.append(("source: a .LJTI literal no hypothesis of the dump states",
                         any("`.LJTI77_0`: named at" in b for b in bad), f"{len(bad)} failures"))
 

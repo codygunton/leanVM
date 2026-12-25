@@ -454,7 +454,7 @@ theorem bjoin_post {K0 : Nat} {rt : Runtime} {S Sd : Nat} {tb : Tbl} {A : AGhost
       · obtain ⟨-, h⟩ := h
         obtain ⟨j, hjl, rfl⟩ := eq_off_of_inRange h
         exact hj.lowMay _ (hF.slot_low (by omega))
-      · exact .inr (.inr (.inr (.inl (.inr (.inl ⟨h.1, .inl h.2⟩)))))
+      · exact .inr (.inr (.inr (.inl (.inr (.inl ⟨h.1, h.1, .inl h.2⟩)))))
       · rcases hlk.ownSub q h with (h | h | h) | ⟨t, -, h⟩
         · exact .inl h
         · exact .inr (.inl h)
@@ -591,12 +591,12 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
         obtain ⟨a1, a2, a3, -⟩ := hj.rows q ⟨i, h0, hi, hr⟩
         exact ⟨a1, a2 h2, a3⟩
     rcases hq with hq | hq | hq | hq
-    · exact ⟨⟨(hj.poolOff h2 q (.inl hq)).1, hj.got q (.inr (.inr (.inr (.inl ⟨h2, .inl hq⟩)))),
-        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 (.inl hq)⟩, (hj.poolOff h2 q (.inl hq)).2.1,
-        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 (.inl hq)⟩
-    · exact ⟨⟨(hj.poolOff h2 q (.inr (.inl hq))).1, hj.got q (.inr (.inr (.inr (.inl ⟨h2, .inr (.inl hq)⟩)))),
-        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 (.inr (.inl hq))⟩, (hj.poolOff h2 q (.inr (.inl hq))).2.1,
-        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 (.inr (.inl hq))⟩
+    · exact ⟨⟨(hj.poolOff h2 q (.inl hq)).1, hj.got q (.inr (.inr (.inr (.inl ⟨h2, h2, .inl hq⟩)))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 ⟨h2, .inl hq⟩⟩, (hj.poolOff h2 q (.inl hq)).2.1,
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 ⟨h2, .inl hq⟩⟩
+    · exact ⟨⟨(hj.poolOff h2 q (.inr (.inl hq))).1, hj.got q (.inr (.inr (.inr (.inl ⟨h2, h2, .inr (.inl hq)⟩)))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 ⟨h2, .inr (.inl hq)⟩⟩, (hj.poolOff h2 q (.inr (.inl hq))).2.1,
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 ⟨h2, .inr (.inl hq)⟩⟩
     · have hk : JKeep (tb.idx + 1) A X q := .inr (.inr (.inr (.inr (.inr (.inr hq)))))
       exact ⟨⟨(hj.poolOff h2 q (.inr (.inr hq))).1, hj.got q (.inr (.inr (.inr (.inr hq)))),
         fun i hi hs ↦ ((hli i hi).1 q hs).2.1 hk⟩, (hj.poolOff h2 q (.inr (.inr hq))).2.1,
@@ -612,12 +612,12 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
   obtain ⟨hpc2, hrsp2, hdf2, hk2, hs2, hpool2⟩ := hj2
   have hmv := RtMove.of_rtStep hstep
   have hpoolNo : ∀ q, InRange A.p poolBytes q → ¬ σ'.own q := fun q hq ↦
-    hmv.notOwn (hj.poolOff h2 q (.inl hq)).1 (hj.poolOff h2 q (.inl hq)).2.1 (hnLq q (.inl hq))
+    hmv.notOwn (hj.poolOff h2 q (.inl hq)).1 (hj.poolOff h2 q (.inl hq)).2.1 (hnLq q ⟨h2, .inl hq⟩)
   have hrt : RtAt rt σ' st2.data.dmem :=
     ⟨rt.inv_frame σ' _ _ hstep.1.1 fun q hq ↦ hs2 q fun hp ↦ hpoolNo q hp hq,
       LiveApart.of_kept hstep.1.2.1 hk2,
       GotSlots.of_sameOutside hstep.1.2.2 hs2 fun l hl i hi hp ↦
-        hj.got _ (.inr (.inr (.inr (.inl ⟨h2, .inl hp⟩)))) l hl i hi (inRange_self (by omega))⟩
+        hj.got _ (.inr (.inr (.inr (.inl ⟨h2, h2, .inl hp⟩)))) l hl i hi (inRange_self (by omega))⟩
   have hkd : Kept st.data.dmem st2.data.dmem := fun q hq ↦ hk2 q (hpost.2.1.2 q hq)
   refine bjoin_post hj hzK (lines := lines) (fun _ ↦ htls) hmv (fun q h ↦ ⟨h2, h⟩)
     (fun b h ↦ ⟨h2, h⟩) hrt hrsp2 hdf2 hkd (fun q hq ↦ ?_) (fun _ ↦ hpool2) (fun _ ↦ ?_) rfl
@@ -636,7 +636,7 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
       · exact hq (.inr (.inr (.inr (.inr (.inr (.inl hd))))))
       · exact hq (.inr (.inr (.inr (.inr (.inr (.inr hd))))))
   · refine ⟨lines', TlsScratch.keep hstep.2.1 hk2 hs2 fun i hi q hq hp ↦ ?_, fun i hi q hq ↦ hstep.2.2.1 i hi q hq⟩
-    exact ((hli i hi).1 q (.inl hq)).2.2.2.2.1 (.inl hp)
+    exact ((hli i hi).1 q (.inl hq)).2.2.2.2.1 ⟨h2, .inl hp⟩
 
 end
 
@@ -697,8 +697,8 @@ theorem hjoin_inline (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtim
     rcases h with h | h
     · obtain ⟨a1, a2, -⟩ := hj.rows q h
       rcases hq with hq | hq | hq
-      · exact a2 h2 (.inl hq)
-      · exact a2 h2 (.inr (.inl hq))
+      · exact a2 h2 ⟨h2, .inl hq⟩
+      · exact a2 h2 ⟨h2, .inr (.inl hq)⟩
       · exact a1 (.inr (.inr (.inr (.inr (.inr (.inr hq))))))
     · exact (hj.poolOff h2 q hq).2.2 (hspillLow q h)
   refine bjoin_post hj hzK hl hmv (fun q h ↦ h) (fun b h ↦ h.elim) hrt hrsp'

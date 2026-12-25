@@ -76,8 +76,7 @@ structure ExecOnceRo [Kraken.Labels] (σ : RtState) (d : DataMem) (stk : Region)
     Prop where
   tmpl : BytesAt d (addrOf twiceTemplateLabel) twiceTemplateBytes
   key : BytesAt d (addrOf dbgProfKeyLabel) dbgProfKey
-  /-- `.LCPI475_0`. OPEN until `execOnceRo_of_entry` (`EntryStatics`, the image's `proverRodata` and
-  `tableAlign`) supplies it; owner: EtKeyStatics. -/
+  /-- `.LCPI475_0`, from the image (`execOnceRo_of_entry`, `EntryStatics.lean`). -/
   pool : BytesAt d (addrOf insertPoolLabel) insertPoolBytes ∧ (addrOf insertPoolLabel).toNat % 16 = 0
   noWrap : ∀ r ∈ execOnceRoRegions, NoWrap r.1 r.2
   notOwned : NotOwned σ execOnceRoRegions

@@ -139,7 +139,7 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     obtain ⟨m4, pc4⟩ := s4
     simp only at hpc4 hrsp4 hpost
     rw [hpc4, hcd.ret]
-    refine (counts_join hp h hcd hpost hrsp4).mono
+    refine (counts_join hp h hcd hT2 hpost hrsp4).mono
       fun s5 ⟨hpc5, hrsp5, hrax5, hdf5, hk5, hs5, _⟩ ↦ .inr ⟨hpc5, hrsp5, hrax5, hdf5,
         fun q hq ↦ hk5 q (hpost.2.1.2 q (hcd.kept q (hkd2 q hq))), fun j hj q hq ↦ ?_⟩
     have hrspm : rspOf s3.data = R - 8#64 := hcd.rsp
@@ -149,14 +149,14 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       (hcd.pre.2.2.2.2.1 _ (.inl (.inr ⟨j, hj, slotReg_of hq hi⟩)))
       (hcd.kept _ (hkd2 _ (h.slotOk hj (slotReg_of hq hi)).1))
       (fun hw ↦ (hfar j hj q hq i hi).1 (wakeSt_stk hF h.sd hw))
-      fun hc' ↦ hcd.ppCnt _ (.inl (counter_pool hc')) j hj (slotReg_of hq hi)
+      fun hc' ↦ hcd.ppCnt _ ⟨hT2, .inl (counter_pool hc')⟩ j hj (slotReg_of hq hi)
     have hcnt3 : slotNew tot seg L j s3.data.dmem = slotNew tot seg L j s2.data.dmem :=
       slotNew_congr fun q hq i hi ↦ hcd.same _ fun hc' ↦ hc'.elim (hfar j hj q hq i hi).1
         fun hc' ↦ hc'.elim (hfar j hj q hq i hi).2
           fun hpm ↦ hcd.ppCnt _ hpm j hj (slotReg_of hq hi)
     rw [hcnt3, hcnt2 j hj] at hw
     exact hw.of_agree fun i hi ↦ hs5 _ fun hin ↦
-      hcd.ppCnt _ (.inl hin) j hj (slotReg_of hq hi)
+      hcd.ppCnt _ ⟨hT2, .inl hin⟩ j hj (slotReg_of hq hi)
 
 end
 

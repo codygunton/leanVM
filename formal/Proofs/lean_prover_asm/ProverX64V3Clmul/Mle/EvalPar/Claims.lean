@@ -308,14 +308,14 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
         rw [addr_of_sub'] at this
         exact this.2 hq
   have harrM2 : ∀ (hT : 2 ≤ X.T) q, InRange X.wp (workerBytes * X.T) q → M2.get? q = dz.get? q :=
-    fun hT q hq ↦ hfix q (.inl ⟨hT, .inr (.inl hq)⟩) (hnPO hT q hq) fun he' ↦
-      (hdisp.pool hT).itApart (.inr (.inl (he' ▸ hq)))
+    fun hT q hq ↦ hfix q (.inl ⟨hT, hT, .inr (.inl hq)⟩) (hnPO hT q hq) fun he' ↦
+      (hdisp.pool hT).itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩
   have harr2 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz2.get? q = dz.get? q :=
-    fun hT q hq ↦ (FillTab.clearIt_ne fun he' ↦ (hdisp.pool hT).itApart (.inr (.inl (he' ▸ hq)))).trans
+    fun hT q hq ↦ (FillTab.clearIt_ne fun he' ↦ (hdisp.pool hT).itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩).trans
       (harrM2 hT q hq)
   have hpa2 : 2 ≤ X.T → PoolAt X.p X.wp X.T dz2 := fun hT ↦ by
     have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own
-    exact (P2.of_agree (d' := dz2) (σ' := σc) (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
+    exact (P2.of_agree (d' := dz2) (σ' := σc) hT (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
       subst he'
       exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own).pool
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ FillTab.kept_clearIt q (hk2 q hq)

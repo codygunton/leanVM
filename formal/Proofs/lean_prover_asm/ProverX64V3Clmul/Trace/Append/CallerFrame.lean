@@ -65,7 +65,7 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
       m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q :=
     fun h2 q hq ↦ hag q (.inr (.inl ⟨h2, hq⟩))
   have hpm : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m'.dmem q ↔ PoolMem A.p A.wp A.T m.dmem q :=
-    fun h2 ↦ poolMem_congr fun q hq ↦ (hPM h2 q (.inr (.inl hq))).1
+    fun h2 ↦ poolMem_congr fun q hq ↦ (hPM h2 q ⟨h2, .inr (.inl hq)⟩).1
   -- The tables' lengths.
   have hlenFP : ∀ tb, ∀ i < 8, (A.g tb).FP (A.sf + BitVec.ofNat 64 (tb.H + 24) + BitVec.ofNat 64 i) :=
     fun tb i hi ↦ by
@@ -75,7 +75,7 @@ theorem append_pre_frame (rt : Runtime) (S Sw Sd : Nat) : AppendPreFrame rt S Sw
     fun tb ↦ (hpre.len tb).of_agree fun i hi ↦ hFP tb _ (hlenFP tb i hi)
   -- The pool.
   have hpool : 2 ≤ A.T → PoolPre A.p A.wp A.T A.it A.cell σ' m'.dmem := fun h2 ↦
-    (hpre.pool h2).of_agree
+    (hpre.pool h2).of_agree h2
       (fun q hq ↦ hq.elim (fun h ↦ (hPM h2 q h).1) fun h ↦ hFP .xor q (hpre.fpPub .xor q (.inl h)))
       fun q hq ↦ (hPM h2 q hq).2
   have hpoolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m'.dmem q → A.Kd tb q :=

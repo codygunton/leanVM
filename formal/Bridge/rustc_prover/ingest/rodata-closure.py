@@ -88,9 +88,19 @@ is itself. `--check` fails when a table is not exactly once in the assembly or n
 target is not a block of the table's function, and when the assembly's entries are not the Lean's targets in order,
 repeats included (an entry missing, an extra one, a reordering, a different target; the report names the first entry
 that differs). It also fails on a `.LJTI` label that the dump's scan of the elaborated declarations
-(`@jtlabel`) or a string literal in the Lean sources under `JT_SOURCES` names and no `@jt` line states (the literals are
-a cross-check, not the set of tables). The config's `jump_tables` entries (`label`, `note`) must be exactly the labels the
-Lean states, each once, without `targets`: the targets are the Lean's.
+(`@jtlabel`) or a string literal in the Lean sources under `JT_SOURCES` names, no `@jt` line states and the config does
+not list as unstated (the literals are a cross-check, not the set of tables). The config's `jump_tables` entries
+(`label`, `note`) must be exactly the labels the Lean states, each once, without `targets`: the targets are the Lean's.
+
+The dump's `@jtrelro` lines are the jump tables of the image's list `proverRelro`, whose generator writes the targets
+from the assembly: they are compared with it as the `@jt` lines are, but state nothing for a proof. Each must have an
+`@jt` line of the same label or an entry of the config's `unstated_jump_tables`, never both: a table whose targets no
+proof of this tree states. An entry has `label`; `function`, the function (as `prover-names.txt` names it) whose table
+it is; `owner`, who owes the proof; `named_in`, the Lean files under `JT_SOURCES` that name the label, `proverRelro`'s
+own aside, relative to `formal/`; and `note`. `--check` fails when an entry is not in `proverRelro`, when a proof
+states its table, when the function is not the label's, when the owner is empty and when `named_in` is not the files
+that name it, so a proof that starts to use a table must state it or change its entry. It also fails when a table a
+proof states is not in `proverRelro`.
 """
 
 import argparse
@@ -478,6 +488,8 @@ class Lean:
         # the dump's jump tables: (hypothesis, table label, targets in order), and its `.LJTI` literals: label -> decl
         self.jts: list[tuple[str, str, list[str]]] = []
         self.jt_labels: dict[str, str] = {}
+        # the jump tables of the image's list `proverRelro`, as `jts`
+        self.relro_jts: list[tuple[str, str, list[str]]] = []
         self._stops: frozenset[str] | None = None
         for r in [root, *extra]:
             files = []
@@ -569,18 +581,19 @@ class Lean:
                 if not line.strip():
                     continue
                 fields = line.rstrip("\n").split("\t")
-                want = {"@jt": 5, "@jtlabel": 3}.get(fields[0], 5)
-                if len(fields) != want or (want == 5 and fields[0] != "@jt" and not (
+                want = {"@jt": 5, "@jtrelro": 5, "@jtlabel": 3}.get(fields[0], 5)
+                jt = fields[0] in ("@jt", "@jtrelro")
+                if len(fields) != want or (want == 5 and not jt and not (
                         fields[2].isdigit() and fields[3].isdigit()
                         and re.fullmatch(r"(?:[0-9a-f]{2})*", fields[4]))) or (
-                        fields[0] == "@jt" and not fields[3].isdigit()):
+                        jt and not fields[3].isdigit()):
                     raise SystemExit(f"dump line {i}: {line.rstrip()}: not a dump record")
-                if fields[0] == "@jt":
-                    _, src, label, n, ts = fields
+                if jt:
+                    kind, src, label, n, ts = fields
                     targets = ts.split(" ") if ts else []
                     if len(targets) != int(n):
                         raise SystemExit(f"{path}: jump table {label} ({src}): {n} targets but {len(targets)} listed")
-                    self.jts.append((src, label, targets))
+                    (self.jts if kind == "@jt" else self.relro_jts).append((src, label, targets))
                     continue
                 if fields[0] == "@jtlabel":
                     _, label, src = fields
@@ -855,6 +868,9 @@ def check_table_align(asm: Asm, lean: Lean, constants: list[str]) -> tuple[list[
 JT_LITERAL = re.compile(r'"(\.LJTI\d+_\d+)"')
 # The Lean sources whose `.LJTI` literals `source_jt_labels` cross-checks against the dump, relative to this script.
 JT_SOURCES = ["../../ProverAsm", "../../../Proofs/lean_prover_asm"]
+# The file of `proverRelro`, relative to `formal/` (`JT_ROOT`).
+JT_ROOT = "../../.."
+RELRO_FILE = "Bridge/ProverAsm/StatementX64/Rodata.lean"
 
 
 def function_numbers(asm_path: str, names_path: str) -> dict[str, int]:
@@ -880,10 +896,12 @@ def function_numbers(asm_path: str, names_path: str) -> dict[str, int]:
     return out
 
 
-def source_jt_labels(dirs: list[str]) -> dict[str, str]:
-    """Each string literal `".LJTI<n>_<m>"` in the `.lean` files under `dirs` -> its first `file:line`. Not the set of
-    jump tables the Lean states (the dump's is): only a cross-check that no module the dump does not import names one."""
-    out: dict[str, str] = {}
+def source_jt_labels(dirs: list[str]) -> dict[str, dict[str, int]]:
+    """Each string literal `".LJTI<n>_<m>"` in the `.lean` files under `dirs` -> the files that name it (relative to
+    `formal/`), each with its first line. Not the set of jump tables the Lean states (the dump's is): only a cross-check
+    that no module the dump does not import names one."""
+    out: dict[str, dict[str, int]] = {}
+    root = os.path.normpath(os.path.join(HERE, JT_ROOT))
     for d in dirs:
         for dp, dns, fs in os.walk(d):
             dns[:] = sorted(x for x in dns if x != ".lake")
@@ -894,15 +912,16 @@ def source_jt_labels(dirs: list[str]) -> dict[str, str]:
                 with open(p, encoding="utf-8") as f:
                     for i, ln in enumerate(f, 1):
                         for m in JT_LITERAL.finditer(ln):
-                            out.setdefault(m.group(1), f"{os.path.relpath(p, HERE)}:{i}")
+                            out.setdefault(m.group(1), {}).setdefault(os.path.relpath(p, root), i)
     return out
 
 
-def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str, int],
-                      source: dict[str, str]) -> tuple[list[str], list[str]]:
-    """Each jump table the Lean states (the dump's `@jt` lines) against the assembly's entries, in order; every `.LJTI`
-    label the Lean names (the dump's `@jtlabel` lines, and the sources' literals) stated by a `@jt` line; and the
-    config's `jump_tables` labels exactly the Lean's."""
+def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], unstated: list[dict], names: dict[str, int],
+                      source: dict[str, dict[str, int]]) -> tuple[list[str], list[str]]:
+    """Each jump table the Lean states (the dump's `@jt` lines) and each of the image's list (`@jtrelro`) against the
+    assembly's entries, in order; every `.LJTI` label the Lean names (the list's, the dump's `@jtlabel` lines, and the
+    sources' literals) stated by a `@jt` line or listed in `unstated`, not both; and the config's `jump_tables` labels
+    exactly the Lean's."""
     with open(asm.path, encoding="utf-8", errors="replace") as f:
         text = [ln.strip() for ln in f]
     starts = collections.defaultdict(list)
@@ -923,10 +942,17 @@ def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str,
         return (names[fn], int(k)) if fn in names and k.isdigit() else None
 
     stated = {lab for _, lab, _ in lean.jts}
+    listed = {lab for _, lab, _ in lean.relro_jts}
+    excused = {t.get("label") for t in unstated}
+    if not listed:
+        fail("no jump table of `proverRelro` in the dump (its `@jtrelro` lines)")
     for lab, k in sorted(collections.Counter(lab for _, lab, _ in lean.jts).items()):
         if k > 1:
             fail(f"`{lab}`: stated by {k} jump-table hypotheses of the dump, not one")
-    for src, lab, targets in lean.jts:
+    for lab, k in sorted(collections.Counter(lab for _, lab, _ in lean.relro_jts).items()):
+        if k > 1:
+            fail(f"`{lab}`: {k} entries of `proverRelro`, not one")
+    for src, lab, targets in lean.jts + lean.relro_jts:
         m = re.fullmatch(r"\.LJTI(\d+)_\d+", lab)
         if m is None or len(starts.get(lab, [])) != 1:
             fail(f"`{lab}` ({src}): {len(starts.get(lab, []))} jump tables under the label in the assembly, not one")
@@ -951,13 +977,43 @@ def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str,
                 else "entries reordered" if sorted(got) == sorted(want) else "different targets")
         at = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
         fail(f"`{lab}` ({src}): {kind}, first difference at entry {at}: Lean [{show(want)}], assembly [{show(got)}]")
+    for lab in sorted(stated - listed):
+        fail(f"`{lab}`: a jump table the proofs state, not in `proverRelro`")
+    for lab in sorted(listed - stated - excused):
+        fail(f"`{lab}`: a jump table of `proverRelro`, but no jump-table hypothesis of the dump states its targets and "
+             f"config `unstated_jump_tables` does not list it")
     for lab, src in sorted(lean.jt_labels.items()):
-        if lab not in stated:
+        if lab not in stated | listed | excused:
             fail(f"`{lab}`: named by `{src}`, but no jump-table hypothesis of the dump states its targets")
-    for lab, where in sorted(source.items()):
-        if lab not in stated:
+    for lab, files in sorted(source.items()):
+        if lab not in stated | listed | excused:
+            where = "{}:{}".format(*min(files.items()))
             fail(f"`{lab}`: named at {where}, but no jump-table hypothesis of the dump states its targets "
                  f"(add its module to DumpJumpTables.lean's roots)")
+    for lab, k in sorted(collections.Counter(str(t.get("label")) for t in unstated).items()):
+        if k > 1:
+            fail(f"config `unstated_jump_tables` lists `{lab}` {k} times")
+    for t in unstated:
+        lab, before = str(t.get("label")), len(bad)
+        at = f"config `unstated_jump_tables` `{lab}`"
+        if set(t) != {"label", "function", "owner", "named_in", "note"}:
+            fail(f"{at}: its fields are not `label`, `function`, `owner`, `named_in` and `note`")
+            continue
+        if lab in stated:
+            fail(f"{at}: a jump-table hypothesis of the dump states its targets (move it to `jump_tables`)")
+        if lab not in listed:
+            fail(f"{at}: not a jump table of `proverRelro` (drop it)")
+        m = re.fullmatch(r"\.LJTI(\d+)_\d+", lab)
+        if m is None or names.get(t["function"]) != int(m.group(1)):
+            fail(f"{at}: not a table of the function `{t['function']}`")
+        if not t["owner"].strip():
+            fail(f"{at}: no owner")
+        used = sorted(set(source.get(lab, {})) - {RELRO_FILE})
+        if used != sorted(t["named_in"]):
+            fail(f"{at}: `named_in` is {sorted(t['named_in'])}, the files that name it are {used}")
+        if len(bad) == before:
+            lines.append(f"- `{lab}` of `{t['function']}`: **no proof of this tree states its targets**; "
+                         f"owner: {t['owner']}")
     seen: set[str] = set()
     for t in config:
         lab = t["label"]
@@ -1085,8 +1141,9 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     if lean.dump:
         fn_numbers = function_numbers(asm.path, os.path.join(HERE, "prover-names.txt"))
         source = source_jt_labels([os.path.join(HERE, d) for d in JT_SOURCES])
-        jt_lines, jt_bad = check_jump_tables(asm, lean, cfg.get("jump_tables", []), fn_numbers, source)
-        bodies += ["## Jump tables the Lean states, against the assembly", ""] + jt_lines + [""]
+        jt_lines, jt_bad = check_jump_tables(asm, lean, cfg.get("jump_tables", []),
+                                             cfg.get("unstated_jump_tables", []), fn_numbers, source)
+        bodies += ["## Jump tables the Lean states or lists, against the assembly", ""] + jt_lines + [""]
         bad += jt_bad
         stated_all = set().union(*(r["stated"] for _, r in results))
         cov_lines, cov_bad = check_list_coverage(lean, stated_all)

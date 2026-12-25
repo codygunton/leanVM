@@ -167,7 +167,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
   have hdm : ∀ {q : BitVec 64}, (dS.get? q).isNone → (m0.dmem.get? q).isNone := kept_isNone hl.kept
   -- The workers' array, at the copy's end as at the start.
   have hpa : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → dC.get? q = dS.get? q := fun h2 q hq ↦
-    have hp := hpre.pool_ds tb h2 hl h.ds (.inr (.inl hq))
+    have hp := hpre.pool_ds tb h2 hl h.ds ⟨h2, .inr (.inl hq)⟩
     (hp.2.2.2.2.2.trans hp.2.2.1).trans ((h.arrE h2 q hq).trans (hl.poolArr h2 q hq).symm)
   have hpm : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T dC q ↔ PoolMem A.p A.wp A.T m0.dmem q := fun h2 q ↦
     poolMem_congr (fun q hq ↦ (hpa h2 q hq).trans (hl.poolArr h2 q hq)) q
@@ -391,8 +391,8 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     have hlv : PoolMem A.p A.wp A.T m0.dmem q → InLive σd q := fun hp ↦
       (inLive_congr h.hσ.1).mpr (hpre.pool_ds tb h2 hl h.ds hp).2.2.2.1
     rcases hq with hq | hq | hq
-    · exact ⟨(hlv (.inl hq)).not_own h.rt.2.1, (hlv (.inl hq)).mapped h.rt.2.1⟩
-    · exact ⟨(hlv (.inr (.inl hq))).not_own h.rt.2.1, (hlv (.inr (.inl hq))).mapped h.rt.2.1⟩
+    · exact ⟨(hlv ⟨h2, .inl hq⟩).not_own h.rt.2.1, (hlv ⟨h2, .inl hq⟩).mapped h.rt.2.1⟩
+    · exact ⟨(hlv ⟨h2, .inr (.inl hq)⟩).not_own h.rt.2.1, (hlv ⟨h2, .inr (.inl hq)⟩).mapped h.rt.2.1⟩
     · exact ⟨(hKr q (hpre.stat_krd tb hq)).1, (hKr q (hpre.stat_krd tb hq)).2.2⟩
   have hdp : 2 ≤ A.T → DPool S A σd d := fun h2 ↦ hpre.dpool h2 (hoffP h2)
   -- The frame's words.
@@ -572,7 +572,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · have := low_nums hF hq; have := upper_nums hF224 h1; omega
     · exact hno 128 (by simp) h1
     · exact hno 152 (by simp) h1
-    · exact hpre.pool_not_low h2 (.inr (.inl h1)) hq
+    · exact hpre.pool_not_low h2 ⟨h2, .inr (.inl h1)⟩ hq
     · exact hpre.krd_not_low tb ((hpre.pub tb).pubK q (.inl h1)) hq
   -- Two frame bytes at different offsets differ.
   have hslotNe : ∀ {o i o' i' : Nat}, o + i < 168 → o' + i' < 168 → o + i ≠ o' + i' →

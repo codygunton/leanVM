@@ -6,6 +6,7 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.Whir.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import ProverAsm.Runtime.GPowersSite
+public import ProverAsm.Runtime.PoolFresh
 
 /-!
 # The environment `cpu::prove_execution` runs in (`ProveEnv`)
@@ -22,10 +23,10 @@ union of their table and vtable lists. It is never restated: each fragment's cla
 It has two parts: `ProveFrame`, the read-only data and the stack-relative facts (the caller's at each
 call), and `ProveState`, the runtime's (the pool, `IN_TASK`, `TABLES`, ownership, the hole).
 `ExecuteOncePre` (which dispatches as well, `Contract/Prove/ExecuteOnce.lean`) takes `ProveFrame` and `ProveState`
-(or `ProveStateUninit`, the pool not yet set up), and `ExecuteOncePostM` re-establishes `ProveState` at the runtime
-state it leaves. The bytes both read (`EnvReads`) are off the call's stack and its written objects (`EnvApart`), and a
-call's post reads only what was read or the runtime's at its entry (`EnvGrown`), so the caller's own writes keep the
-environment. The caller (the end theorem) discharges it from `EntryPre`'s statics (decision 13).
+(or `ProveStateUninit`, the pool, and on a process's first call `TOPOLOGY`, not yet set up). The bytes both read
+(`EnvReads`) are off the call's stack and its written objects (`EnvApart`), and a call's post reads only what was
+read or the runtime's at its entry (`EnvGrown`), so the caller's own writes keep the environment. The caller (the
+end theorem) discharges it from `EntryPre`'s statics (decision 13).
 
 The per-call apartness of a fragment's regions from these statics (`RegionsApart`, `ScratchPre`, the
 second half of `PanicFree`) is not here: it follows from `StaticsApart` and the fragment's regions
@@ -91,18 +92,26 @@ def ProveStateReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc 
   PoolReads pool wp T cell sc.tbs sc.off d q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
     InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q ∨ InRegions proveRo q
 
-/-- **The bytes `ProveStateUninit` reads**: `TOPOLOGY`, `POOL`, the panic counter, `IN_TASK`, `TABLES`' 56 bytes and
-its buffers, the read-only data. -/
-def ProveUninitReads [Kraken.Labels] (tb : BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) 16 q ∨
-    InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+/-- **`TOPOLOGY` as the image holds it**: its `Once` word is `3` (`INCOMPLETE`), so the first dispatch
+initializes it. -/
+def TopologyFresh [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d (addrOf topologyLabel + 16#64) 4 3
+
+/-- **The bytes `ProveStateUninit` reads, or the setups write**: `TOPOLOGY`'s 24, `POOL`'s 16, the panic
+counter, the dispatcher's `WORKER_ID` (at `cell`), `IN_TASK`, `SCRATCH` cell and its line, `TABLES`' 56 bytes
+and its buffers, the read-only data. -/
+def ProveUninitReads [Kraken.Labels] (cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
+    InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange cell 8 q ∨
+    InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ InRegions (sc.regions 1) q ∨
     InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q ∨ InRegions proveRo q
 
 /-- **The bytes the environment reads** in `d`, with the pool ready or not: `ProveStateReads` and
 `ProveUninitReads` (the read-only data `ProveFrame` reads, `proveRo`, among them). -/
 def EnvReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
     (q : BitVec 64) : Prop :=
-  ProveStateReads T pool wp cell tb sc d q ∨ ProveUninitReads tb d q
+  ProveStateReads T pool wp cell tb sc d q ∨ ProveUninitReads cell tb sc d q
 
 /-- **The runtime part of `prove_execution`'s environment**, at `m`, the runtime at `σ`: the pool ready
 with `T` workers and the scratches `sc` (`PoolReady`), worker `0`'s block of thread-local storage at `tb`,
@@ -118,18 +127,20 @@ def ProveState [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVe
     (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem ∧
     ∀ q, EnvReads T pool wp cell tb sc m.dmem q → (m.dmem.get? q).isSome
 
-/-- **`ProveState` before the pool's setup**: `POOL` not initialized, with what `PoolInitSpec` asks
-beyond `RtPre` (`TOPOLOGY` with `T` threads, no thread panicked, `POOL`'s 16 bytes data memory, not
-wrapping, off the scratch stack and the return address, apart from the GOT slots), in place of
-`PoolReady`. `cpu::prove`'s first call that dispatches (`execute_with`) leaves `ProveState`. -/
-def ProveStateUninit [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64)
-    (sc : Scratches) (m : MachineData) : Prop :=
-  sc.tbs 0 = tb ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-    Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-    (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧ GotApart (addrOf poolLabel) 16 ∧
-    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
-    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
+/-- **`ProveState` before the pool's setup**: `POOL` not set up (`PoolFresh`, which holds what `PoolReady` needs of
+the dispatcher after the setup); `TOPOLOGY` with `T` threads, or as the image holds it (`TopologyFresh`: before the
+process's first dispatch, `T` then names nothing); its 24 bytes not wrapping and apart from the GOT slots, as its setup
+asks. No pool is named: `PoolReady`'s `pool`, `wp` and the other workers' scratches are the setup's. The bytes are off
+a call's stack by the call's `EnvApart` or `PoolEnv.Off`. A run that dispatches at most one task at a time, or on one
+thread, leaves this state. `T < 2 ^ 64` is open, as in `PoolState`. -/
+def ProveStateUninit [Kraken.Labels] (σ : RtState) (T : Nat) (cell tb : BitVec 64) (sc : Scratches)
+    (m : MachineData) : Prop :=
+  sc.tbs 0 = tb ∧ ((TopologyAt T m.dmem ∧ T < 2 ^ 64) ∨ TopologyFresh m.dmem) ∧ PoolFresh σ cell sc m.dmem ∧
+    NoWrap (addrOf topologyLabel) 24 ∧ GotApart (addrOf topologyLabel) 24 ∧
+    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ m.dmem ∧
+    (∀ r ∈ proveRo, Mapped m.dmem r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem ∧
+    ∀ q, ProveUninitReads cell tb sc m.dmem q → (m.dmem.get? q).isSome
 
 /-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is none
 of the runtime's at `σ`, off the `S` bytes of stack below `m`'s RSP and the return address, and off

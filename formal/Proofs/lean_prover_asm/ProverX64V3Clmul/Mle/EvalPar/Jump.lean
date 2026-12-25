@@ -24,7 +24,7 @@ namespace ProverX64V3Clmul.Mle.EvalPar
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Runtime (poolMem_congr addr_of_sub')
+open ProverX64V3Clmul.Runtime (poolMem_congr_of addr_of_sub')
 
 @[expose] public section
 
@@ -49,14 +49,14 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
     (hst : StackOk m S) (hno : ∀ p, scratch m S p → ¬ σ.own p)
     (hlines : ∀ i < T, ∀ p, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 p →
       ¬ scratch m S p)
-    (harr : ∀ q, InRange wp (workerBytes * T) q → ¬ scratch m S q)
+    (harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → ¬ scratch m S q)
     (hrsp : rspOf m' = rspOf m) (hsv : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
     (hk : Kept m.dmem m'.dmem) (hd : SameOutside m.dmem m'.dmem (scratch m S))
     (h : DispatchPost rt S σ σ' pool wp cell T sc W m'.dmem m' m'') :
     DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m'' := by
   obtain ⟨lines', ⟨hrt, hlive, hready, hpm, hnl, hnew, hown⟩, ⟨hsv', hk'⟩, hdf, hso⟩ := h
   have hpmq : ∀ q, PoolMem pool wp T m'.dmem q ↔ PoolMem pool wp T m.dmem q :=
-    poolMem_congr fun q hq ↦ hd q (harr q hq)
+    poolMem_congr_of fun hT q hq ↦ hd q (harr hT q hq)
   have hrtm : ∀ p, RtMem σ T sc.lines m'.dmem p → RtMem σ T sc.lines m.dmem p :=
     fun p h ↦ h.imp_right (·.imp_left (isNone_of_kept hk))
   have hscr : ∀ p, scratch m' S p ↔ scratch m S p := fun p ↦ by
@@ -109,7 +109,7 @@ theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   refine ⟨⟨σ', DispatchPost.of_stack hrt.1 (fun p hp ↦ hrt.2.2.2.1 p (scratchRet_of_scratch hp))
     (fun i hi p hp hs ↦ hss p ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
       List.mem_cons_of_mem _ List.mem_cons_self⟩, hp⟩ (scratchRet_of_scratch hs))
-    (fun q hq hs ↦ (hsa.2.2.2 q (.inl (.inr (.inl hq)))).1 (scratchRet_of_scratch hs))
+    (fun hT q hq hs ↦ (hsa.2.2.2 q (.inl ⟨hT, .inr (.inl hq)⟩)).1 (scratchRet_of_scratch hs))
     hrsp hsv hk hd hdp, hit, hval⟩,
     (HoleKept.of_sameOutside hd fun _ hp ↦ hrt.1.isSome_of_scratch le_rfl hp).trans hhk⟩
 

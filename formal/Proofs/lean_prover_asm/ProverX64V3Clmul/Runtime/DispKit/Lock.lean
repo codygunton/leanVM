@@ -367,7 +367,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
   have wPool : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d0.dmem (c.X.p + BitVec.ofNat 64 o) n v →
       WordAt st.data.dmem (c.X.p + BitVec.ofNat 64 o) n v := fun hon hw ↦
-    hw.of_agree fun i hi ↦ hpool _ (.inl (inR (by omega) (by decide)))
+    hw.of_agree fun i hi ↦ hpool _ ⟨hT, .inl (inR (by omega) (by decide))⟩
   -- The lock's environment.
   set env := lockEnv K c st.data with henv
   have hwf : env.WFRo := by
@@ -385,14 +385,14 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
         hS0 _ hin (.inr (.inl (hGS i hi)))
     have h03 : Apart c.base K.fsz c.X.p 640 :=
       apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
-        hS0 _ hin (.inl (.inl ⟨hT, .inl (hPm i hi)⟩))
+        hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
     have h31 : Apart c.X.p 640 (addrOf poolLabel) 12 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        PP.not_statics (.inl hin) (by
+        PP.not_statics ⟨hT, .inl hin⟩ (by
           have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this)
     have h32 : Apart c.X.p 640 (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        PP.not_statics (.inl hin) (hGS i hi)
+        PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
     intro r r' b b' m m' hr hne h1 h2
     have hr4 : r < 4 := (List.getElem?_eq_some_iff.mp h1).1
     have hr4' : r' < 4 := (List.getElem?_eq_some_iff.mp h2).1
@@ -537,11 +537,11 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
         · exact hr
   -- Memory.
   have hitF : ¬ InRange c.base K.fsz c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
-  have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart (.inl hin)
+  have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart ⟨hT, .inl hin⟩
   refine ⟨⟨hkd', fun q hq ↦ ?_, (hout _ hitF hitP).trans h.keep.it, fun q hq hin ↦ ?_,
     fun s hs ↦ ?_⟩, fun i hi hn ↦ ?_, fun q hq ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- same
-    refine (hout q (fun h0 ↦ hq (.inr (.inl h0))) fun h3 ↦ hq (.inr (.inr (.inl ⟨hT, .inl h3⟩)))).trans
+    refine (hout q (fun h0 ↦ hq (.inr (.inl h0))) fun h3 ↦ hq (.inr (.inr (.inl ⟨hT, hT, .inl h3⟩)))).trans
       (h.keep.same q hq)
   · -- the frame off `DispW`
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
@@ -617,7 +617,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
             simp)
         rwa [hval] at this
   · -- the `Pool` off the publication's offsets
-    refine (rbyte hb3 hi (keepsOff_none hpw hi ?_)).trans (hpool _ (.inl (hPm i hi)))
+    refine (rbyte hb3 hi (keepsOff_none hpw hi ?_)).trans (hpool _ ⟨hT, .inl (hPm i hi)⟩)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     unfold PubOff at hn
     rintro ab (rfl | rfl | rfl | rfl | rfl) <;> simp only <;> omega
@@ -625,8 +625,8 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     have hnP : ¬ InRange c.X.p 640 q := fun hin ↦
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2
         (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2 hq hin
-    exact (hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) hnP).trans
-      (hpool q (.inr (.inl hq)))
+    exact (hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩))) hnP).trans
+      (hpool q ⟨hT, .inr (.inl hq)⟩)
   · have hd : K.dataSym.eval env = K.e c := by
       unfold DispSite.dataSym
       cases hr : K.dataR with

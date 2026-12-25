@@ -660,6 +660,16 @@ theorem worker_handle {e : UInt64} (i : Nat) (hi : i < 2) :
   · exact (wordAt_slice workersHeld 0 (w := 0x30000000) (by decide) (by decide +kernel)).2
   · exact (wordAt_slice workersHeld 24 (w := 0x30001000) (by decide) (by decide +kernel)).2
 
+/-- The 12 bytes of `POOL` that a dispatch reads are mapped: its address and its `Once` word. -/
+theorem mapped_pool [Kraken.Labels] {d : DataMem} {p s : Nat} (h0 : WordAt d (addrOf poolLabel) 8 p)
+    (h1 : WordAt d (addrOf poolLabel + 8#64) 4 s) : Mapped d (addrOf poolLabel) poolStaticBytes := fun i hi ↦ by
+  have hi' : i < 12 := hi
+  by_cases h : i < 8
+  · exact h0.1 i h
+  · have := h1.1 (i - 8) (by omega)
+    rwa [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 (i - 8) = BitVec.ofNat 64 i by
+      rw [← BitVec.ofNat_add, show 8 + (i - 8) = i by omega]] at this
+
 /-- **The pool between two dispatches**, with `1 + e` started workers. -/
 theorem poolAt {e : UInt64} (he : e.toNat ≤ 1) :
     PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e) := by
@@ -696,7 +706,7 @@ theorem poolAt {e : UInt64} (he : e.toNat ≤ 1) :
   swap
   · show WordAt (dmT e) panicCountAddr 8 0
     rw [panic_eq]; exact wordIdx 12 rfl rfl
-  rcases hq with hq | hq | ⟨i, hi, -, hq⟩
+  rcases hq with ⟨-, hq | hq | ⟨i, hi, -, hq⟩⟩
   · exact isSome_of_mapped (mapped_of hp (by rw [hl]; decide)) hq
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
@@ -715,7 +725,7 @@ theorem vtable_off_pool {e : UInt64} (he : e.toNat ≤ 1) : ∀ i < 48,
   intro i hi hq
   unfold PoolMem at hq
   rw [vtable_eq] at hq
-  rcases hq with hq | hq | ⟨j, hj, -, hq⟩
+  rcases hq with ⟨-, hq | hq | ⟨j, hj, -, hq⟩⟩
   · simp only [InRange, poolBytes, poolA] at hq; bv_omega
   · simp only [InRange, workerBytes, wpA] at hq; bv_omega
   · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 _ at hq
@@ -816,7 +826,7 @@ abbrev poolRegs : List Region :=
 theorem poolMem_of {e : UInt64} (he : e.toNat ≤ 1) {q : BitVec 64}
     (hq : PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e) q) :
     InRegions poolRegs q := by
-  rcases hq with hq | hq | ⟨j, hj, -, hq⟩
+  rcases hq with ⟨-, hq | hq | ⟨j, hj, -, hq⟩⟩
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), ?_⟩
     show InRange (BitVec.ofNat 64 wpA) 48 q
@@ -952,11 +962,12 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   have hforb : stackRegion (mG e) (grindStack 16) :: tableRegions firstNonceTables ++
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
+  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := poolAt he
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
-      by unfold NoWrap; decide, poolLive_w he⟩, cellsGot_w he⟩, fun _ ↦ poolPre_w he,
+    ⟨⟨topologyAt e, fun _ ↦ poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
+      by unfold NoWrap; decide, fun _ ↦ poolLive_w he, mapped_pool hw0 hw1, hpan⟩, cellsGot_w he⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
@@ -982,7 +993,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   revert hf
   unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq, tls_eq, dtp_eq] at hq
-  rcases hq with ((hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq) | hq | hq | hq | hq
+  rcases hq with (⟨-, hq | hq | ⟨i, hi, -, hq⟩⟩ | hq | hq | hq) | hq | hq | hq | hq
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega

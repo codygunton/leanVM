@@ -440,7 +440,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       exact hlowL _ (hF.slot_low (by omega)) hLq
     · obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
       exact hlowL _ (hF.slot_low (by omega)) hLq
-    · exact hchP h2 c hc q hin (.inr (.inl h))
+    · exact hchP h2 c hc q hin ⟨h2, .inr (.inl h)⟩
     · exact hKrdL q (hstK q h) hLq
   -- A chunk's byte the run may write.
   have hchMay : ∀ c < C, ∀ q, InRange (cp c) (tb.kind.size * 16384) q → AppMay S A m0 q := by
@@ -555,7 +555,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
         · exact htkOff h
         · exact h3 (hsrc q h).2
         · exact hnch q h1 h2' (.inr h3) c hc h
-      · rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | ⟨-, h⟩ | h
+      · rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | ⟨hT, h⟩ | h
         · rcases hR with h | h | h | h | h
           · exact b1 (hbS q h)
           · rw [BCtx.r1, hXsf, hXH] at h
@@ -571,7 +571,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
           exact b1 (hF.slot_low (by omega))
         · obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
           exact b1 (hF.slot_low (by omega))
-        · exact b4 (.inr (.inl h))
+        · exact b4 ⟨hT, .inr (.inl h)⟩
         · exact h3 (hpre.kd_of_krd (hstK q h))
       · rcases hf with ⟨-, h⟩ | ⟨ht', h⟩
         · rw [hXdc, hXdp] at h

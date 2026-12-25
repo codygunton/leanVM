@@ -1,0 +1,189 @@
+module
+
+public import ProverAsm.Contract.Prove.EntryPool
+
+/-!
+# `prove_execution`'s read-only regions are the image's (`ProveRoImage`)
+
+`proveRo` (`Contract/Prove/Env`) lists the read-only data `prove_execution` and its callees read; `imageRegions`
+(`StatementX64/Image`) lists the loaded image's tables, relocated tables, statics and `tls_index` words.
+`proveRoImage`: each region of the first is one of the second, of a byte or more.
+
+- The tables are lists of `proverRodata` (`tables_mem`), none empty (`tables_pos`).
+- The vtables are entries of `proverRelro` of the stated size (`vts_relro`).
+- The panic counter and `TABLES` are statics; `g_powers`' constant is one of `proverConstants`.
+-/
+
+namespace ProverAsm.Contract.Prove
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.X64 ProverAsm.Statement.Build.X64
+
+public section
+
+/-- The table lists of `proveTables`. -/
+private abbrev tableLists : List (List (Label × List UInt8)) :=
+  [buildTables, blockLanesTables, runRodata, ProverAsm.Statement.Keccak.linearTables, tableFillTables,
+    keccakPaddingTables, ProverAsm.Statement.Keccak.keccakFTables, commitTables, oodTables,
+    ProverAsm.Statement.Bus.balanceRodata, ProverAsm.Statement.Bus.tableRodata,
+    ProverAsm.Statement.Whir.X64.openTables, ProverAsm.Statement.Whir.X64.calleeTables]
+
+/-- No table is empty. -/
+private theorem tables_pos : ∀ ts ∈ tableLists, ∀ t ∈ ts, 0 < t.2.length := by
+  decide +kernel
+
+/-- Entry `i` of the lists `proverRodata` is made of. -/
+private theorem mem_rodata {i : Nat} {L : List (Label × List UInt8)} {t : Label × List UInt8}
+    (hL : [ProverAsm.Statement.Bus.balanceRodata, blockLanesTables, buildTables,
+      ProverAsm.Statement.Whir.X64.calleeTables, ProverAsm.Statement.Bus.clmulRodata, commitTables,
+      ProverAsm.Statement.Keccak.firstNonceTables, ProverAsm.Statement.Bus.flushesArithRodata,
+      ProverAsm.Statement.Bus.flushesRodata, ProverAsm.Statement.Whir.X64.foldRowsTables,
+      ProverAsm.Statement.Keccak.hashManyTables, ProverAsm.Statement.Keccak.keccakFTables, keccakPaddingTables,
+      keccakWindowsTables, ProverAsm.Statement.Bus.layoutConsts, ProverAsm.Statement.Keccak.linearTables, oodTables,
+      ProverAsm.Statement.Whir.X64.openTables, ProverAsm.Statement.Bus.productsIntoRodata,
+      ProverAsm.Statement.Bus.productsRodata, ProverAsm.Statement.Whir.X64.recTables, runLayersTables, runRodata,
+      ProverAsm.Statement.Bus.squareRodata, standardTables, ProverAsm.Statement.Bus.stateDerivedRodata,
+      tableFillTables, ProverAsm.Statement.Bus.tableRodata, ProverAsm.Statement.Bus.tablesRodata, transformTables,
+      twiddleTables, unwrittenCellTables, proverConstants, proverRelroTargets][i]? = some L)
+    (ht : t ∈ L) : t ∈ proverRodata := by
+  rw [proverRodata, List.mem_eraseDups, List.mem_flatten]
+  exact ⟨L, List.mem_of_getElem? hL, ht⟩
+
+/-- **A table `prove_execution` reads is one of the image's**, not empty. -/
+private theorem tables_mem [Kraken.Labels] {t : Label × List UInt8} (ht : t ∈ proveTables) :
+    t ∈ proverRodata ∧ 0 < t.2.length := by
+  have hf : ∃ ts ∈ tableLists, t ∈ ts := by
+    unfold proveTables at ht
+    simp only [List.mem_append, or_assoc] at ht
+    rcases ht with h | h | h | h | h | h | h | h | h | h | h | h | h
+    · exact ⟨_, List.mem_of_getElem? (i := 0) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 1) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 2) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 3) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 4) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 5) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 6) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 7) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 8) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 9) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 10) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 11) rfl, h⟩
+    · exact ⟨_, List.mem_of_getElem? (i := 12) rfl, h⟩
+  obtain ⟨ts, hts, h⟩ := hf
+  refine ⟨?_, tables_pos ts hts t h⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hts
+  rcases hts with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact mem_rodata (i := 2) rfl h
+  · exact mem_rodata (i := 1) rfl h
+  · exact mem_rodata (i := 22) rfl h
+  · exact mem_rodata (i := 15) rfl h
+  · exact mem_rodata (i := 26) rfl h
+  · exact mem_rodata (i := 12) rfl h
+  · exact mem_rodata (i := 11) rfl h
+  · exact mem_rodata (i := 5) rfl h
+  · exact mem_rodata (i := 16) rfl h
+  · exact mem_rodata (i := 0) rfl h
+  · exact mem_rodata (i := 27) rfl h
+  · exact mem_rodata (i := 17) rfl h
+  · exact mem_rodata (i := 3) rfl h
+
+/-- The vtables of `proveRo`, each with its size: the jobs' and closures', the `dyn Table` ones, `TABLES`'
+initializer's, the Merkle flags' `Once` closure's, the grind's. -/
+private abbrev proveVts : List (Label × Nat) :=
+  dispatchVtables (buildJobVtables ++ tableFillVtables ++ commitVtables ++ transformVtables ++ mleEvalVtables ++
+    fillEqVtables ++ ProverAsm.Statement.Bus.X64.balanceVtables ++ ProverAsm.Statement.Bus.X64.gkrVtables ++
+    ProverAsm.Statement.Bus.X64.tableVtables ++ ProverAsm.Statement.Whir.X64.openVtables ++
+    ProverAsm.Statement.Whir.X64.whirVtables ++ rowsVtables) ++
+  [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
+  [(gPowInitVtableLabel, 40), (claimOnceVtableLabel, 40), (TranscriptTier.grindVtableLabel, 48)]
+
+/-- **Each of these vtables is a relocated table of its size.** -/
+private theorem vts_relro : ∀ v ∈ proveVts, 0 < v.2 ∧
+    ∃ t ∈ proverRelro, t.1 = v.1 ∧ (t.2.map BinaryBridge.RelroItem.size).sum = v.2 := by
+  decide +kernel
+
+private theorem gPowersConst_mem : ∃ t ∈ proverConstants, t.1 = gPowersConst ∧ t.2.length = 16 := by
+  decide +kernel
+
+private theorem tlsIndex_mem : ∀ l ∈ [inTaskTlsIndexLabel, workerIdTlsIndexLabel], l ∈ tlsIndexSyms := by
+  decide +kernel
+
+variable [Kraken.Labels]
+
+private theorem rodata_image {t : Label × List UInt8} (h : t ∈ proverRodata) :
+    ((Kraken.label! t.1).toBitVec, t.2.length) ∈ imageRegions :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun t : Label × List UInt8 ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) h)))
+
+private theorem vt_image {v : Label × Nat} (h : v ∈ proveVts) : 0 < v.2 ∧ (addrOf v.1, v.2) ∈ imageRegions := by
+  obtain ⟨hp, t, ht, e1, e2⟩ := vts_relro v h
+  refine ⟨hp, ?_⟩
+  rw [← e1, ← e2]
+  exact List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun t : Label × List BinaryBridge.RelroItem ↦
+      ((Kraken.label! t.1).toBitVec, (t.2.map BinaryBridge.RelroItem.size).sum)) ht))
+
+private theorem tls_image {l : Label} (h : l ∈ [inTaskTlsIndexLabel, workerIdTlsIndexLabel]) :
+    (addrOf l, 16) ∈ imageRegions := by
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
+  exact List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (tlsIndex_mem l h))
+
+/-- **Each region of `proveRo` is one of the image's**, of a byte or more. -/
+theorem proveRo_image : ∀ r ∈ proveRo, 0 < r.2 ∧ r ∈ imageRegions := by
+  intro r hr
+  have hpan : (TranscriptTier.panicCountAddr, 8) ∈ imageRegions :=
+    static_mem_image (l := TranscriptTier.panicCountLabel) (by decide +kernel)
+  have hrc : (TranscriptTier.rcAddr, TranscriptTier.rcSize) ∈ imageRegions :=
+    rodata_image (t := (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes))
+      (mem_rodata (i := 11) rfl (List.mem_singleton_self _))
+  unfold proveRo at hr
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · unfold tlsIndexRegions at hr
+    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact ⟨Nat.succ_pos _, tls_image List.mem_cons_self⟩
+    · exact ⟨Nat.succ_pos _, tls_image (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · unfold ProverAsm.Statement.Bus.X64.busShared at hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact ⟨Nat.succ_pos _, hpan⟩
+    · exact ⟨Nat.succ_pos _, hrc⟩
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact vt_image (v := (gPowInitVtableLabel, 40)) (List.mem_append_right _ List.mem_cons_self)
+    · exact vt_image (v := (claimOnceVtableLabel, 40))
+        (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact vt_image (v := (TranscriptTier.grindVtableLabel, 48))
+        (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+    · exact ⟨Nat.succ_pos _, hpan⟩
+    · exact ⟨Nat.succ_pos _, hrc⟩
+    · obtain ⟨t, ht, e1, e2⟩ := gPowersConst_mem
+      have h := rodata_image (mem_rodata (i := 32) rfl ht)
+      rw [e1, e2] at h
+      exact ⟨Nat.succ_pos _, h⟩
+    · exact ⟨Nat.succ_pos _, static_mem_image (l := gPowTablesLabel) (by decide +kernel)⟩
+  rcases List.mem_append.mp hr with hr | hr
+  swap
+  · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hr
+    exact vt_image (List.mem_append_left _ (List.mem_append_right _ hv))
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨hm, hp⟩ := tables_mem ht
+    exact ⟨hp, rodata_image hm⟩
+  · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hr
+    exact vt_image (List.mem_append_left _ (List.mem_append_left _ hv))
+
+/-- **`ProveRoImage` holds.** -/
+theorem proveRoImage : ProveRoImage := fun r hr ↦
+  ⟨(proveRo_image r hr).1, r, (proveRo_image r hr).2, fun _ h ↦ h⟩
+
+end
+
+#guard_axioms proveRoImage
+
+end ProverAsm.Contract.Prove
