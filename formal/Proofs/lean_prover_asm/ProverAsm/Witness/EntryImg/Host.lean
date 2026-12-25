@@ -11,9 +11,7 @@ public import ProverAsm.Runtime.LibcWitness.Together
 (`modOff`: `__tls_get_addr` called, or relaxed, where the offsets are negative). The two hosts differ in these offsets
 only: both have the witness's `__tls_get_addr`. On them the runtime's contracts hold at every budget
 (`runtimeContracts`, from the lemmas of `LibcWitness/Together.lean`'s `contracts_hold`, stated over any host that
-places the witness's C library,
-as lane A's `EntryJoint.runtimeContracts` takes them on `LibcWitness.host`), and its labels are as `Layout.lean` puts
-them (`labelPlan`).
+places the witness's C library), and its labels are as `Layout.lean` puts them (`labelPlan`).
 
 Why not `LibcWitness.host` itself: it has no label for the entries' tables, `tls_index`es and most statics, and the
 address of an unresolved label is opaque, so nothing can be proved of `ImageData` or `EntryImg` there. `jhost` runs
