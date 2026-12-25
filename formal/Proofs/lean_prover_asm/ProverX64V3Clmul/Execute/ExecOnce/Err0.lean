@@ -287,8 +287,8 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
     fun f hf => ⟨⟨cap, ptr, hw1, hcap, hw2, heb', hcopy, hwpc⟩, fun i hi => by
       rw [htag i hi, ← hf]
       rfl⟩
-  refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := errRet) (p := 10) (by decide),
-    fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, hdf2, σ'', eb' ++ eb, ?_⟩
+  refine ⟨hce, fun x hx => (by cases hx), fresh2_none (B := errRet) (p := 10) (by decide),
+    fun q hq => (by cases hq), fun q hq => (by cases hq), fun a ha => ?_, hdf2, σ'', eb' ++ eb, ?_⟩
   · exact ha.elim (fun h => .inl (covered_all (gC_gok [] [] [] E st2.data) hcov h))
       fun h => .inr (.inl h)
   rcases hcase with ⟨h29, hmf, rfl⟩ | ⟨h29, hmf, htw, hns⟩
