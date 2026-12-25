@@ -239,7 +239,7 @@ def μ (c : CC) : Nat → (Nat → BitVec 64) → MachineData → Nat
 /-- The return `PlanClaimSpec` asks for, or an allocation failure. -/
 def Q (c : CC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.start c.stop c.m0 st.data) ∨
+    PlanClaimPost c.rt (c.S + frameSize) c.σ c.e c.ls c.hp c.start c.stop c.m0 st.data) ∨
     ProverAsm.Statement.AtAllocFailure st
 
 end

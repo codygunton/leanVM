@@ -45,7 +45,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (RHint numberTask listsPerTask)
 open ProverX64V3Clmul.Execute.WalkMem (MemFullAt MemHdrs memBytes hintTag)
 open ProverX64V3Clmul.Execute.WalkMem.Glue (GluePre GluePost)
-open ProverAsm.Model.End (StrRefAt)
+open ProverAsm.Model.End (StrRefAt ReadsIn)
 
 @[expose] public section
 
@@ -205,6 +205,15 @@ def PartAt (d : DataMem) (a : BitVec 64) (h : PartHdr)
     (∀ i (hi : i < part.2.1.length), WordAt d (h.ids.ptr + BitVec.ofNat 64 (4 * i)) 4 part.2.1[i]) ∧
     WordAt d (a + 48#64) 1 part.2.2.toNat
 
+/-- **A part's names' bytes among `R`**: each entry's `&str` (the `Vec` `h.names`) points at bytes
+of `R`. Under `PlanReads`, they are bytes of a hint's name (`HintNameAt`): the first hint's of the
+task's to pop the stream. -/
+def PartNamesIn (R : BitVec 64 → Prop) (d : DataMem) (h : PartHdr) (names : List (String × Nat)) :
+    Prop :=
+  ∀ i (hi : i < names.length), ∃ p : BitVec 64,
+    WordAt d (h.names.ptr + BitVec.ofNat 64 (24 * i)) 8 p.toNat ∧
+      ReadsIn R p names[i].1.utf8ByteSize
+
 /-- `.LCPI557_0`, the names' `next`'s constant: eight `0` bytes, eight `0xff` (it lowers
 `growth_left` by the slot's `EMPTY` bit and adds one to `items`). -/
 def nextPoolLabel : Label := ".LCPI557_0"
@@ -252,16 +261,19 @@ def PlanClaimPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : Pl
 
 /-- **The closure's postcondition**: the runtime from `σ` to some `σ'`, memory changed only in the
 tasks' slots (and the runtime's, the stack, the handed-out blocks: `RtPost`), the slots not the
-runtime's; task `t`'s slot holds `numberTask` of its hints in the parts `hs t`, whose blocks are
+runtime's; task `t`'s slot holds `numberTask` of its hints in the parts `hs t`, their names' bytes
+the hints' names' the closure read (`PartNamesIn` of `PlanReads`), whose blocks are
 handed out, now live, pairwise apart (the closure's own `FastMap` freed); the hole left alone, the
 direction flag clear. -/
 def PlanClaimPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : PlanEnv)
-    (ls : List (List RHint × Nat)) (start stop : Nat) (m m' : MachineData) : Prop :=
+    (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (start stop : Nat)
+    (m m' : MachineData) : Prop :=
   ∃ σ', ∃ hs : Nat → PartHdr,
     let nb := (List.range' start (stop - start)).flatMap fun t ↦ (hs t).blocks
     RtPost rt S σ σ' (e.Slots start stop) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
       NotOwned σ' [(e.slot start, 56 * (stop - start))] ∧
-      (∀ t, start ≤ t → t < stop → PartAt m'.dmem (e.slot t) (hs t) (numberTask (taskHints ls t))) ∧
+      (∀ t, start ≤ t → t < stop → PartAt m'.dmem (e.slot t) (hs t) (numberTask (taskHints ls t)) ∧
+        PartNamesIn (PlanReads m.dmem e ls hp) m'.dmem (hs t) (numberTask (taskHints ls t)).1) ∧
       LiveSwap σ σ' [] nb ∧ ProverX64V3Clmul.Hints.HandedAll S σ σ' m m' nb ∧ Disjoint nb
 
 /-- **`Plan::new::{closure#0}`'s contract** on a claim of the tasks `[start, stop)`; an allocation
@@ -269,7 +281,7 @@ that fails reaches an allocation failure's entry. -/
 def PlanClaimSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ e ls hp start stop, ProverX64V3Clmul.Shim.SpecOrAlloc
     (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel)
-    (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls start stop)
+    (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls hp start stop)
 
 end
 

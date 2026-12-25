@@ -683,7 +683,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   cursors below `2 ^ 64`), the `n` page
   pointers `pg` (memory's pages, `s.1.pages = n`, holding every cell a segment owns), `par_lo`
   (`parLo p bs`), the run's streams
-  (`StreamAt`, `es`; their first 16 bytes the worker copies), its `pcs` bytecode counts' `Vec`,
+  (`StreamAt`, `es`; their first 16 bytes, their names `StreamNameIn`, the worker copies), its
+  `pcs` bytecode counts' `Vec`,
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
 - what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
@@ -729,6 +730,11 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   stream : ∀ i (hi : i < s.2.1.streams.size),
     StreamAt m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) (es i) s.2.1.streams[i] ∧
       K.Entries m.dmem (es i) s.2.1.streams[i]
+  /-- Each stream's name (`StreamNameIn`) on the shared reads, for `SegWalkPre.names`: the worker
+  copies the 16 bytes (`Worker.Copied`). Producer: the launch, from `Launch.names`
+  (`Launch.launch_names`). -/
+  names : ∀ i < s.2.1.streams.size,
+    SegWalk.StreamNameIn K.reads m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
   counts : VecHdrAt m.dmem E.cv hcv pcs
   /-- The counts' bytes below `2 ^ 63` (`RawVec`'s `isize::MAX` bound of a live `Vec<u32>`): the
   worker's `calloc(4 n_c, 1)` computes its size modulo `2 ^ 64` and does not check it. -/

@@ -390,6 +390,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       objsMapped := ?_
       countsLen := ?_
       planWF := he.planWF
+      names := by rw [hrcx]; exact names_of he hhi hv hF hO hSD hCD hR
       emptyCtrl := ?_
       readsOk := fun p hp ↦ by
         have hq := reads_safe he hp

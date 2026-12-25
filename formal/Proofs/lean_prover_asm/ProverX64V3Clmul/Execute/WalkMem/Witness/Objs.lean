@@ -415,6 +415,13 @@ theorem streamAt : StreamAt wmem (A (blkAddr 10)) (A entA, 1) wStream :=
     fun es h ↦ by cases h; rfl,
     heapWord (o := 0x1440) (by addr) (by omega) (by decide) (by decide)⟩
 
+/-- **The stream's name**, on any reads: the empty `&str` (its pointer and length `0`). -/
+theorem streamNameIn (R : BitVec 64 → Prop) :
+    SegWalk.StreamNameIn R wmem (A (blkAddr 10) + BitVec.ofNat 64 (40 * 0)) :=
+  ⟨0, 0, heapWord (o := 0x1420) (by addr) (by omega) (by decide) (by decide),
+    heapWord (o := 0x1428) (by addr) (by omega) (by decide) (by decide), by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+
 /-- **The `Run` at `runA`.** -/
 theorem runAt : RunAt wmem (A runA) ⟨1, A (blkAddr 10)⟩ (fun _ ↦ (A entA, 1)) ⟨1, A (blkAddr 5)⟩ 1
     wRun := by
@@ -472,7 +479,7 @@ theorem objsAt (K : MemWalkKit)
   ⟨⟨wHm, ⟨1, A (blkAddr 10)⟩, fun _ ↦ (A entA, 1), ⟨1, A (blkAddr 5)⟩, 1, wRh, ⟨0, 8⟩, memFullAt,
     runAt, fun i hi ↦ by
       obtain rfl : i = 0 := by simp [wRun] at hi; omega
-      exact hE, profileNone, rowSetAt, lanesAt, hK, wBl_eq⟩⟩
+      exact ⟨hE, streamNameIn _⟩, profileNone, rowSetAt, lanesAt, hK, wBl_eq⟩⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

@@ -581,8 +581,12 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
     · exact hblk3 (inRegions_mono hrowsSub hp)
   have hlanes3 : VecHdrAt st3.data.dmem c.la s.hk s.ks.size :=
     ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes hla3
-  have hent3 : ∀ i (hi : i < s.r.streams.size), c.K.Entries st3.data.dmem (s.ent i) s.r.streams[i] :=
-    fun i hi ↦ c.K.entries_frame _ _ _ _ (hT.2.1 i hi).2 hreads3
+  have hent3 : ∀ i (hi : i < s.r.streams.size),
+      c.K.Entries st3.data.dmem (s.ent i) s.r.streams[i] ∧
+        SegWalk.StreamNameIn c.K.reads st3.data.dmem (s.hs.ptr + BitVec.ofNat 64 (40 * i)) :=
+    fun i hi ↦ ⟨c.K.entries_frame _ _ _ _ (hT.2.1 i hi).2.1 hreads3,
+      (hT.2.1 i hi).2.2.agree fun p hp ↦ hblk3 (inRegions_mono
+        (fun b hb ↦ by simp [LS.blocks, hb]) (VecHdr.inBlock_of (lt_of_lt_of_le hi hT.1) hp))⟩
   -- The result.
   have wr0 := Match.word_written hm3 hwords2 (o := 0) (n := 8) (v := .lit (2 ^ 64 - 1)) (by decide)
     (c.env_base_fixed _ _ _ _ hR1) (by decide)

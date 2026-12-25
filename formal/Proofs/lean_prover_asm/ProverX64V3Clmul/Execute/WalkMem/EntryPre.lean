@@ -382,7 +382,8 @@ theorem rowSetAt_move {d d' : DataMem} {a a' : BitVec 64} {rh : List RowsHdr} (H
 structure EntryObjs (K : MemWalkKit) (m : MachineData) (s : LS) : Prop where
   mem : MemFullAt m.dmem (reg m .rdx) s.hm s.mem
   run : RunAt m.dmem (reg m .rcx) s.hs s.ent s.hc s.pcs s.r
-  entries : ∀ i (hi : i < s.r.streams.size), K.Entries m.dmem (s.ent i) s.r.streams[i]
+  entries : ∀ i (hi : i < s.r.streams.size), K.Entries m.dmem (s.ent i) s.r.streams[i] ∧
+    SegWalk.StreamNameIn K.reads m.dmem (s.hs.ptr + BitVec.ofNat 64 (40 * i))
   rows : RowSetAt m.dmem (reg m .rcx + 48#64) s.rh
   lanes : VecHdrAt m.dmem (reg m .r8) s.hk s.ks.size
   prof : WordAt m.dmem (reg m .rcx + 240#64) 8 (2 ^ 64 - 1)

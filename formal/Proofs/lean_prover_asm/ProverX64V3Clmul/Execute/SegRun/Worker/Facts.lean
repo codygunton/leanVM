@@ -486,11 +486,15 @@ def PmS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     Own1 c g cc cb sb t0 d ∧ g 130 = c.hs.ptr ∧ 0 < c.ns ∧
     ((g 121 = 0 ∧ xb = []) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
 
-/-- **The copy's first `m` streams**: the run's, their `next` the cursors of `start(a)`. -/
+/-- **The copy's first `m` streams**: the run's, their `next` the cursors of `start(a)`; the words
+at `0` and `8` (each stream's name) as at the entry. -/
 def Copied (c : Call T) (d : DataMem) (b : BitVec 64) (cc m : Nat) : Prop :=
   ∀ i (hi : i < m) (hs : i < c.s.2.1.streams.size),
     StreamAt d (b + BitVec.ofNat 64 (40 * i)) (c.es i)
-      { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat }
+      { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat } ∧
+    ∀ o ∈ [0, 8], ∀ v : Nat,
+      WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v →
+      WordAt d (b + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 o) 8 v
 
 /-- The streams' copy at stream `i` (ghost 131). -/
 def PcS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

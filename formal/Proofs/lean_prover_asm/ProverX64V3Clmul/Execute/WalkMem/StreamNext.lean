@@ -340,8 +340,9 @@ theorem TakenAt.of_next (H : Held c s d) {i : Nat} {st : ProverAsm.Model.Execute
     have hjc : j < s.hs.cap.toNat := lt_of_lt_of_le hj' hsz
     show StreamAt d' (s.hs.ptr + BitVec.ofNat 64 (40 * j)) (s.ent j)
         (s.r.streams.set! i { st with next := k })[j] ∧
-      c.K.Entries d' (s.ent j) (s.r.streams.set! i { st with next := k })[j]
-    obtain ⟨hS, hE⟩ := hstm j hj'
+      c.K.Entries d' (s.ent j) (s.r.streams.set! i { st with next := k })[j] ∧
+      SegWalk.StreamNameIn c.K.reads d' (s.hs.ptr + BitVec.ofNat 64 (40 * j))
+    obtain ⟨hS, hE, hN⟩ := hstm j hj'
     by_cases hji : i = j
     · subst hji
       simp only [Array.set!_eq_setIfInBounds, Array.getElem_setIfInBounds_self]
@@ -353,12 +354,15 @@ theorem TakenAt.of_next (H : Held c s d) {i : Nat} {st : ProverAsm.Model.Execute
       refine ⟨⟨Hints.WordAt.of_agreeIn (N := 32) (o := 16) hS.entries (by decide) (hoff (o := 16) (by decide)),
         Hints.WordAt.of_agreeIn (N := 32) (o := 24) hS.len (by decide) (hoff (o := 24) (by decide)),
         hS.present, hS.size, hnext⟩, c.K.entries_next _ _ _ _
-        (c.K.entries_frame _ _ _ _ hE hreads)⟩
+        (c.K.entries_frame _ _ _ _ hE hreads),
+        hN.transfer (fun _ h ↦ h) fun t ht ↦
+          hoff (o := 0) (by decide) _ (Hints.inRange_off0 (n := 32) (by omega))⟩
     · simp only [Array.set!_eq_setIfInBounds, Array.getElem_setIfInBounds_ne hj' hji]
-      exact ⟨streamAt_of_agree hS fun p hp ↦ hag p
-          (cursor_off hnwB hcap hjc (n := 40) (by simp [Ne.symm hji]) hp)
-          (.inl (VecHdr.inBlock_of hjc hp)),
-        c.K.entries_frame _ _ _ _ hE hreads⟩
+      have hoff : ∀ p, InRange (s.hs.ptr + BitVec.ofNat 64 (40 * j)) 40 p →
+          d'.get? p = d.get? p := fun p hp ↦ hag p
+        (cursor_off hnwB hcap hjc (n := 40) (by simp [Ne.symm hji]) hp)
+        (.inl (VecHdr.inBlock_of hjc hp))
+      exact ⟨streamAt_of_agree hS hoff, c.K.entries_frame _ _ _ _ hE hreads, hN.agree hoff⟩
   · intro hc
     obtain ⟨x, hx, hpx⟩ := VecHdr.inBlock (size := 4) (h := s.hc) (lt_of_lt_of_le hj hpc) ht
     obtain ⟨y, hy, hpy⟩ := hcurB _ hc

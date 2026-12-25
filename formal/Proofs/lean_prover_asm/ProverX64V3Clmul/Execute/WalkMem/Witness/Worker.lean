@@ -252,6 +252,13 @@ theorem wkStreamAt : StreamAt wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) (wEs 0) 
     dataWord (o := 0x978) (by waddr) (by omega) (by decide) (by decide), by decide,
     fun es h ↦ by cases h; rfl, dataWord (o := 0x980) (by waddr) (by omega) (by decide) (by decide)⟩
 
+/-- **The stream's name**, on any reads: the empty `&str` (its pointer and length `0`). -/
+theorem wkStreamNameIn (R : BitVec 64 → Prop) :
+    SegWalk.StreamNameIn R wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) :=
+  ⟨0, 0, dataWord (o := 0x960) (by waddr) (by omega) (by decide) (by decide),
+    dataWord (o := 0x968) (by waddr) (by omega) (by decide) (by decide), by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+
 /-- A byte of the entries' 48 bytes is a shared read. -/
 theorem ent_reads {p : BitVec 64} (h1 : wkEsA ≤ p.toNat) (h2 : p.toNat < wkEsA + 0x30) : wwReads p :=
   .inr (.inr (inRange_of (by rw [toNat_A (by decide)]; exact h1) (by rw [toNat_A (by decide)]; exact h2)))
@@ -1035,6 +1042,9 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   stream i hi := by
     obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
     exact ⟨wkStreamAt, entriesAt_w⟩
+  names i hi := by
+    obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
+    exact wkStreamNameIn _
   counts := countsAt
   countsLow := by decide
   countsLen := by decide

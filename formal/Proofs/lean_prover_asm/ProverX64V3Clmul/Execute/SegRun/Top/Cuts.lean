@@ -449,6 +449,12 @@ structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
     ∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
       ((Pass.bs n c.threads).getD j 0)
+  /-- The run's streams' names on the call's shared reads, for the streams' `Vec` `hs` at the `Run`:
+  what `WorkerPre.names` asks (`Launch.launch_names`). Producer: part (b), from `Ready.pre.objs`
+  (`WalkMem.ObjsAt.names`), the `Run` and its streams' block kept to here. -/
+  names : ∀ (hs : VecHdr) (len : Nat), VecHdrAt st.data.dmem c.ra hs len →
+    ∀ i < yp.2.1.streams.size,
+      SegWalk.StreamNameIn c.K.reads st.data.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
 
 /-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` (the function's own) holds
 segment `j`'s result (`SegRan`, from `yp` with the pages `pg`), owning the blocks `obl j` (the
@@ -487,15 +493,17 @@ def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
     ∀ x ∈ (p.start b).cursors, x < 2 ^ 64
 
 /-- **The objects hold `w` while the segments run and merge**: as `WalkMem.ObjsAt`, but the `Mem`
-held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries,
-its profile `None`, the `RowSet` at `48`), the `Vec<Lanes>`, the steps `es` (`Held`); `bl` the
-objects' blocks; the links' static empty group, if used, off the call's stack and the live blocks. -/
+held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries
+and names, its profile `None`, the `RowSet` at `48`), the `Vec<Lanes>`, the steps `es` (`Held`);
+`bl` the objects' blocks; the links' static empty group, if used, off the call's stack and the live
+blocks. -/
 def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
     (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) : Prop :=
   ∃ (hm : MemHdrs) (hs : VecHdr) (ent : Nat → BitVec 64 × Nat) (hc : VecHdr) (pcs : Nat)
       (rh : List RowsHdr) (hk : VecHdr),
     WalkMem.MemHeld σ d c.ma hm (gless w.1) tb ∧ RunAt d c.ra hs ent hc pcs w.2.1 ∧
-    (∀ i (hi : i < w.2.1.streams.size), c.K.Entries d (ent i) w.2.1.streams[i]) ∧
+    (∀ i (hi : i < w.2.1.streams.size), c.K.Entries d (ent i) w.2.1.streams[i] ∧
+      SegWalk.StreamNameIn c.K.reads d (hs.ptr + BitVec.ofNat 64 (40 * i))) ∧
     WordAt d (c.ra + 240#64) 8 (2 ^ 64 - 1) ∧ RowSetAt d (c.ra + 48#64) rh ∧
     VecHdrAt d c.la hk w.2.2.size ∧
     c.K.Held d (c.ra + 48#64) c.la es w.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧

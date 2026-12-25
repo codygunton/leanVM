@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Hints.DlogUnique
 public import ProverAsm.Model.Segments.E1
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Done
 public import ProverX64V3Clmul.Execute.SegRun.Worker.KitFixups
+public import ProverX64V3Clmul.Execute.LoopEnv
 
 /-!
 # `segments::run` part (c), the serial path: `Launch` (2006) to `Ran` (2131) with one thread
@@ -25,7 +26,8 @@ obligation of part (c), named by its owner:
 - `TABLE` at the entry (`htb0`, `SegRunPre.table`), `TABLE`'s bytes at `Launch` apart from what the
   pool reads (`hEtab`) and from `IN_TASK` (`hitT`); the worker may build the table (`tb → tb'`);
 - the worker's contract (`WorkerSpec`), its
-  precondition at the call (`hpre`: the `Launch` cut lacks `WorkerPre`'s inputs), its writes in the
+  precondition at the call (`hpre`: the `Launch` cut lacks `WorkerPre`'s inputs but the streams'
+  names, `launch_names`), its writes in the
   call's live blocks off the stack (`hWW`);
 - `IN_TASK` none of what the segments' results read (`SegFoot`): no live block's (`hitLive`), none
   of the workers' kit's reads or read-only data (`hitKS`, of this pass's worker's kit
@@ -106,6 +108,24 @@ theorem launch_head {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
       regs := fun _ hr ↦ by rw [hhr] at hr; cases hr
       itW := .inr (.inr (.inl hitW))
       zt := .inl rfl }
+
+/-- **The streams' names at the workers' entry** (`WorkerPre.names`), from the cut `Launch`
+(`Launch.names`): the call's shared reads among the workers' `Kr`, memory `d'` agreeing with
+`Launch`'s on the streams' `Vec`'s header (at the `Run`) and block. Both paths' producers of
+`WorkerPre` take it: `launch_serial`'s `hpre`, and the pool's job. -/
+theorem launch_names {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
+    {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
+    {tb : Option GPowHdr} {st : MachineState} (hL : Launch c s t yp p n es' bl own σ tb st)
+    {Kr : BitVec 64 → Prop} (hKr : ∀ q, c.K.reads q → Kr q) {d' : DataMem} {hs : VecHdr}
+    (hv : VecHdrAt d' c.ra hs yp.2.1.streams.size)
+    (hag : ∀ q, InRange c.ra 24 q ∨ InRegions (hs.block 40) q →
+      d'.get? q = st.data.dmem.get? q) :
+    ∀ i < yp.2.1.streams.size,
+      SegWalk.StreamNameIn Kr d' (hs.ptr + BitVec.ofNat 64 (40 * i)) := by
+  have hv0 : VecHdrAt st.data.dmem c.ra hs yp.2.1.streams.size :=
+    ProverX64V3Clmul.Hints.VecHdrAt.of_agree hv fun q hq ↦ (hag q (.inl hq)).symm
+  exact fun i hi ↦ (hL.names hs _ hv0 i hi).transfer hKr fun j hj ↦
+    hag _ (.inr (LoopEnv.VecHdr.inBlock (size := 40) (Nat.lt_of_lt_of_le hi hv0.2.2.2) (by omega)))
 
 /-- **The frame from `R`, but the dispatch lock's slot (`R + 16`), across a dispatch** to its end
 (`AtDoneK.same`): none of the dispatch's writes (`DispW`), the outputs' bytes `Bf` (off the call's

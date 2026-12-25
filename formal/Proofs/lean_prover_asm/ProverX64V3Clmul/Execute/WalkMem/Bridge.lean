@@ -706,7 +706,8 @@ theorem takenAt_of_agree (h : TakenAt c s d)
   obtain ⟨hsz, hst, hpc, hpl, hcnt⟩ := h
   refine ⟨hsz, fun i hi ↦ ⟨streamAt_of_agree (hst i hi).1 fun p hp ↦
       hag p (.inl (VecHdr.inBlock_of (by omega) hp)),
-    c.K.entries_frame _ _ _ _ (hst i hi).2 fun p hp ↦ hag p (.inr (.inr hp))⟩, hpc, hpl,
+    c.K.entries_frame _ _ _ _ (hst i hi).2.1 fun p hp ↦ hag p (.inr (.inr hp)),
+    (hst i hi).2.2.agree fun p hp ↦ hag p (.inl (VecHdr.inBlock_of (by omega) hp))⟩, hpc, hpl,
     fun i hi ↦ (hcnt i hi).of_agree fun j hj ↦ hag _ (.inr (.inl (VecHdr.inBlock (by omega) hj)))⟩
 
 omit [Host] in

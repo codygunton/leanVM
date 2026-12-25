@@ -211,20 +211,36 @@ structure MemWalkKit where
     Held d' rw la (es ++ [e]) ks (rowSetBlocks rh' ++ hb)
 
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
-(`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries`, its profile `None`,
-the `RowSet` at `48` of the shape `rh`), the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); `bl` the
-`Mem`'s, the streams', the bytecode counts', the rows' and the `Vec`'s blocks. -/
+(`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries` and names on the
+shared reads, `SegWalk.StreamNameIn`, its profile `None`, the `RowSet` at `48` of the shape `rh`),
+the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); `bl` the `Mem`'s, the streams', the bytecode
+counts', the rows' and the `Vec`'s blocks. -/
 structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     (x : Mem GPow × Run × Array KeccakState) (es : List ProverAsm.Model.Trace.Emit)
     (bl : List Region) : Prop where
   objs : ∃ (hm : MemHdrs) (hs : VecHdr) (ent : Nat → BitVec 64 × Nat) (hc : VecHdr) (pcs : Nat)
       (rh : List RowsHdr) (hk : VecHdr),
     MemFullAt d ma hm x.1 ∧ RunAt d ra hs ent hc pcs x.2.1 ∧
-    (∀ i (hi : i < x.2.1.streams.size), K.Entries d (ent i) x.2.1.streams[i]) ∧
+    (∀ i (hi : i < x.2.1.streams.size), K.Entries d (ent i) x.2.1.streams[i] ∧
+      SegWalk.StreamNameIn K.reads d (hs.ptr + BitVec.ofNat 64 (40 * i))) ∧
     WordAt d (ra + 240#64) 8 (2 ^ 64 - 1) ∧ RowSetAt d (ra + 48#64) rh ∧
     VecHdrAt d la hk x.2.2.size ∧
     K.Held d (ra + 48#64) la es x.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
     bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes
+
+/-- **The objects' streams' names**: stream `i`'s `&str` on the shared reads, for the streams' `Vec`
+`hs` at the `Run`. -/
+theorem ObjsAt.names {K : MemWalkKit} {d : DataMem} {ma ra la : BitVec 64}
+    {x : Mem GPow × Run × Array KeccakState} {es : List ProverAsm.Model.Trace.Emit}
+    {bl : List Region} (h : ObjsAt K d ma ra la x es bl) {hs : VecHdr} {len : Nat}
+    (hv : VecHdrAt d ra hs len) :
+    ∀ i < x.2.1.streams.size,
+      SegWalk.StreamNameIn K.reads d (hs.ptr + BitVec.ofNat 64 (40 * i)) := by
+  obtain ⟨_, hs', _, _, _, _, _, -, hR, hE, -⟩ := h
+  have e : hs.ptr = hs'.ptr := BitVec.eq_of_toNat_eq (hv.2.1.2.symm.trans hR.streams.2.1.2)
+  intro i hi
+  rw [e]
+  exact (hE i hi).2
 
 /-- **The `Run` at `ra` with its parts taken**: empty streams and bytecode counts (`Vec`s of
 capacity `0`, dangling pointers `8` and `4`), an empty `RowSet`, the profile `None`: what the walk
