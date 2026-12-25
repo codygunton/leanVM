@@ -223,6 +223,16 @@ def ReleasedLine (off : Nat) (L : ScratchList) (d : DataMem) (p : BitVec 64) : P
   (∃ s ∈ L, InRange (lineBlock s.2).1 (lineBlock s.2).2 p) ∧
     ∀ s ∈ L, ∀ line, HoldsLine d (scratchCell s.1 off) line → ¬ InRange (lineBlock line).1 (lineBlock line).2 p
 
+/-- **The scratches `L` are off the bytes `H`**: no byte of a scratch, its `SCRATCH` cell or its line, is one of
+them. -/
+def ScratchesOff (off : Nat) (L : ScratchList) (H : BitVec 64 → Prop) : Prop :=
+  ∀ s ∈ L, ∀ p, InScratch (scratchCell s.1 off) s.2 p → ¬ H p
+
+/-- **The workers' `SCRATCH` cells are off the dispatcher's thread-local cells** (`TlsCells`), the dispatcher's block of
+thread-local storage being at `tb`: a worker's block is another thread's. -/
+def WorkersOffTls [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (L : ScratchList) : Prop :=
+  ∀ s ∈ L, s.1 ≠ tb → ∀ p, InRange (scratchCell s.1 off) scratchCellBytes p → ¬ TlsCells tb cell off p
+
 /-- **The statics and the dispatcher's thread-locals**, with the runtime at `σ`, the dispatcher's block of
 thread-local storage at `tb`, its `WORKER_ID` at `cell` and `SCRATCH` at `@DTPOFF` `off`, the memory they
 hold outside the image within `M`. Each static is fresh (`Fresh`: as the image holds it) or as an earlier
@@ -248,7 +258,10 @@ call left it:
   of a pool that is set up; no other premise gives it), and `std`'s private statics are unused or as an earlier use of
   `std` leaves them, by the caller too (`StdUsable`; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
 
-`L` lists the scratches of the threads that have one: the dispatcher's, or the pool's workers'.
+`L` lists the scratches of the threads that have one: the dispatcher's, or the pool's workers'. No byte of them is one
+of the pool's memory, of `TABLES`' buffers or of `TABLE`'s blocks (`ScratchesOff`), and the workers' cells are off the
+dispatcher's thread-local cells (`WorkersOffTls`): `TlsScratch` separates the scratches only from each other, from the
+runtime's memory and from their own lines, and a dispatch asks for more (`SharedApart`).
 
 `M` holds the dispatcher's thread-locals (`TlsCells`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
@@ -263,10 +276,14 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
           (∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∧ L = [(tb, line)]) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions ∧
-        (∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧ L = scratchedOf sc T) ∧
-    Build.X64.GPowTablesAt σ d ∧ (∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
+        (∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧ L = scratchedOf sc T ∧
+        ScratchesOff off L (PoolMem pool wp T d) ∧ WorkersOffTls tb cell off L) ∧
+    Build.X64.GPowTablesAt σ d ∧
+    ((∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
+      ScratchesOff off L (InRegions (Build.X64.gPowBlocks d))) ∧
     (Fresh d Build.X64.dlogTableLabel ∨
-      ∃ h, DlogBuilt σ d h ∧ ∀ p, InRegions (h.blocks dlogBaby) p → M p) ∧
+      ∃ h, DlogBuilt σ d h ∧ (∀ p, InRegions (h.blocks dlogBaby) p → M p) ∧
+        ScratchesOff off L (InRegions (h.blocks dlogBaby))) ∧
     NoPanic d ∧ ProverAsm.Runtime.WordAt d (addrOf envLockLabel) 4 0 ∧ RandomStatics d ∧
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     Mapped d (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
