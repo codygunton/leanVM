@@ -29,6 +29,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
 open ProverX64V3Clmul.Trace (ofNat_toNat')
+open ProverX64V3Clmul.Execute.ExecOnce (SegRunPre)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
 open ProverAsm.Commit.X64 (InRange.exists)
 

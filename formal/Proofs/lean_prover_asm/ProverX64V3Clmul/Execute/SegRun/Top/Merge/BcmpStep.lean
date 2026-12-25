@@ -418,10 +418,8 @@ theorem bcmp_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFram
   · rw [hrdi1] at h0
     exact absurd h0 hB0
   rw [hrdi1] at hpost hlive
-  have hS : ∀ q, scratch st1.data (c.S + WalkMem.walkFrame) q → c.callStk q := fun q hq ↦ by
-    unfold scratch at hq
-    rw [hrsp1] at hq
-    exact inRange_sub hq (Nat.le_refl _) (Nat.add_le_add_left (Nat.le_add_right _ _) _)
+  have hS : ∀ q, scratch st1.data (c.S + WalkMem.walkFrame) q → c.callStk q :=
+    fun _ hq ↦ c.callStk_of_scratch hrsp1 hq
   have F : Frame c.rt σ σ' c.callStk (InRange (g 73) (8 * (g 52).toNat)) (c.virt st1.data.dmem)
       (c.virt st2.data.dmem) := (Frame.of_post hpost).mono hS fun _ hq ↦ hq
   have hH2 := hH1.free hL (hoff _ hbx) F hlive hhole
